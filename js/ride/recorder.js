@@ -255,6 +255,7 @@ function newRide(cfg, t0, goal) {
     streams: emptyStreams(),
     laps: [{ index: 1, startIdx: 0, endIdx: null, startT: 0 }],
     lapMoving: 0,
+    gripHrClean: true,                // 1.2: grip heart rate recorded without the console's count-up (D19)
     pending: [],                      // stopped ticks a pending auto-pause may still drop (≤ 2)
     goal,
     band: zoneBand(goal, cfg.ftp),
@@ -419,6 +420,7 @@ function rideFromSnapshot(s, now) {
     rolling: newRolling(streams.power),
     hrSeen: s.hrSeenThisRide === true,
     hrUsed: { strap: used.strap === true, grips: used.grips === true },
+    gripHrClean: s.gripHrClean === true,   // a snapshot from before 1.2 holds count-up seconds: the cleanup does it
   });
   ride.lapMoving = movingFrom(ride, ride.laps[ride.laps.length - 1].startIdx);
   return { ride, cursor };
@@ -586,7 +588,6 @@ export class RideRecorder extends Emitter {
     this.#bikeConnected = next;
     this.#counters = newCounters();
     this.#pedalStreak = 0;
-    this.#gripHr.release();   // a (re)connect starts a new grip contact
     if (!next) {
       this.#seen = newSeen();
       this.#buf = { ...newBuffers(), hrStrap: this.#buf.hrStrap };
@@ -888,7 +889,7 @@ export class RideRecorder extends Emitter {
       onTargetSec: ride.onTargetSec, targetState: ride.targetState, targetCounts: { in: ride.tIn, out: ride.tOut },
       zoneTracker: { power: ride.powerTracker.state, hr: ride.hrTracker.state },
       bests: this.#records ? { ...this.#records } : null, prDone: [...ride.prDone],
-      lockout: this.#lockout, hrSeenThisRide: ride.hrSeen, hrUsed: { ...ride.hrUsed },
+      lockout: this.#lockout, hrSeenThisRide: ride.hrSeen, hrUsed: { ...ride.hrUsed }, gripHrClean: ride.gripHrClean,
       ring: [...this.#ring],
       preview: { movingSec: summary.movingSec, distanceM: summary.distanceM, kcal: summary.kcal },
     };
@@ -1441,7 +1442,7 @@ export class RideRecorder extends Emitter {
       levels: cfg.levels,
       achievements: [],
       autoFinished,
-      gripHrClean: true,   // 1.2: recorded without the console's count-up (the start-up cleanup skips it, D19)
+      ...(ride.gripHrClean === true ? { gripHrClean: true } : {}),   // 1.2 (D19): the cleanup skips it
       schema: 2,
     };
     if (cfg.sources.power === 'estimate') out.powerModel = POWER_MODEL_ID;

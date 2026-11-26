@@ -464,6 +464,33 @@ export function createDb(opts = {}) {
     },
 
     /**
+     * Re-read a ride and its streams and store what `fn(ride, streams)` returns, all in one read-write transaction,
+     * so no edit, delete or restore can land between the read and the write (1.2 grip heart-rate cleanup, D19).
+     * `fn` is synchronous and returns `{ ride, streams? }` to write, or null for nothing.
+     * @param {string} id @param {(ride: Ride, streams: Streams|null) => ({ ride: Ride, streams?: Streams }|null)} fn
+     * @returns {Promise<{ ride: Ride, streams?: Streams }|null>} what was written; null when gone or nothing to do
+     */
+    async rewrite(id, fn) {
+      if (typeof fn !== 'function') throw new TypeError('rides.rewrite: fn must be a function');
+      if (!isKey(id)) return null;
+      return run(['rides', 'streams'], 'readwrite', 'strict', async (tx) => {
+        const rideStore = tx.objectStore('rides');
+        const streamStore = tx.objectStore('streams');
+        const ride = await req(rideStore.get(id));
+        if (!ride) return null;
+        const streams = (await req(streamStore.get(id))) ?? null;
+        const out = fn(ride, streams);
+        if (!out?.ride) return null;
+        assertRide(out.ride);
+        if (out.ride.id !== ride.id) throw new TypeError('rides.rewrite: the id never changes');
+        if (out.streams) assertStreams(out.streams);
+        rideStore.put(out.ride);
+        if (out.streams) streamStore.put(out.streams, id);
+        return out;
+      });
+    },
+
+    /**
      * Save many rides in one transaction (recalculate all, restore), optionally with their streams.
      * @param {Ride[]} list @param {Map<string, Streams>|Record<string, Streams>|null} [streamsById]
      * @returns {Promise<number>} rides written
@@ -621,7 +648,7 @@ const main = createDb();
 
 /** Open (once) the app database; rejects with DbError 'unavailable' (e.g. blocked storage) or 'blocked'. */
 export const openDb = main.openDb;
-/** Ride records: put(ride, streams?), get, list (newest first), count, delete, deleteMany, update, putMany. */
+/** Ride records: put(ride, streams?), get, list (newest first), count, delete, deleteMany, update, rewrite, putMany. */
 export const rides = main.rides;
 /** Per-second streams keyed by ride id: put(id, streams), get(id). */
 export const streams = main.streams;

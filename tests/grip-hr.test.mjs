@@ -26,7 +26,7 @@ const countUp = (to, hold = 2, from = 72) => {
 };
 
 test('the rules in one place', () => {
-  assert.deepEqual({ ...GRIP_WARMUP }, { startMax: 78, step: 3, holdMs: 4000, maxMs: 60000, gapMs: 3000 });
+  assert.deepEqual({ ...GRIP_WARMUP }, { defaultBpm: 72, startMax: 78, step: 3, holdMs: 4000, gapMs: 3000, dropSteps: 2 });
 });
 
 test('a count-up from 72 is not a reading; the first change that is not +3 is', () => {
@@ -66,16 +66,42 @@ test('a new contact after letting go — the console\'s 0, or 3 s without a read
   assert.equal(g.push(72, 6500), null, '3.5 s without a reading: the grips were let go');
 });
 
-test('never measuring for more than 60 s; measuring() only while the readings are fresh', () => {
-  const f = new GripHrFilter();
-  for (let s = 0; s < 60; s += 1) assert.equal(f.push(72, s * 1000), null, `${s} s`);
-  assert.equal(f.push(72, 60_000), 72, 'after maxMs the value counts');
+test('a long count-up (a high pulse) stays out however long it takes; the console\'s 72 alone never counts', () => {
+  const seq = [...countUp(174), 175, 176];                 // 72 → 174 takes 70 s
+  const out = run(seq);
+  assert.ok(seq.indexOf(174) > 60, 'longer than a minute');
+  assert.deepEqual(out.slice(0, seq.indexOf(175)), Array(seq.indexOf(175)).fill(null), 'no count-up value let through');
+  assert.deepEqual(out.slice(-2), [175, 176]);
+  assert.deepEqual(run(Array(120).fill(72)), Array(120).fill(null), 'two minutes at 72: still no measurement');
+  assert.deepEqual(run([75, 75, 75, 75, 75, 75]).slice(-2), [75, 75], 'a steady 75 is a pulse after 4 s');
   const g = new GripHrFilter();
   g.push(72, 0);
   assert.equal(g.measuring(1000, 5000), true);
   assert.equal(g.measuring(5001, 5000), false, 'a stale reading is not "measuring"');
   g.push(80, 6000);
   assert.equal(g.measuring(6000, 5000), false, 'settled');
+});
+
+test('a gap in the middle of a count-up (a lost link): still the same count-up while it climbs in steps', () => {
+  const f = new GripHrFilter();
+  for (const [i, v] of [72, 72, 75, 75, 78, 78, 81].entries()) assert.equal(f.push(v, i * 1000), null);
+  assert.equal(f.push(93, 11_000), null, '4 s later, 12 bpm (4 steps) higher: counting on');
+  assert.equal(f.push(96, 12_000), null);
+  assert.equal(f.push(95, 13_000), 95, 'the first change that is not +3');
+  const g = new GripHrFilter();
+  for (const [i, v] of [72, 72, 75, 75, 78].entries()) g.push(v, i * 1000);
+  assert.equal(g.push(110, 9000), 110, 'after a gap, 32 bpm higher (not whole steps): a new contact above 78');
+});
+
+test('a re-grip within seconds: a counted value that falls at once below the console start begins a count-up', () => {
+  // a ride saved before 1.2 kept the last value 5 s after letting go, so a quick re-grip has no empty second
+  const hr = [...Array(20).fill(141), ...countUp(141), 142, 140, 141];
+  const { hr: out, removed } = cleanGripHr(hr, hr.map((_, i) => i));
+  assert.equal(removed, countUp(141).length);
+  assert.deepEqual(out.filter((v) => v !== null), [...Array(20).fill(141), 142, 140, 141]);
+  const cool = [95, 93, 92, 90, 88, 86, 85, 83, 81, 79, 78, 76, 75, 73, 72, 70, 68, 66];   // a real cool-down
+  assert.deepEqual(cleanGripHr(cool, cool.map((_, i) => i)).hr, cool, 'a falling pulse is kept');
+  assert.equal(new GripHrFilter().push(120, 0), 120);
 });
 
 test('cleanGripHr: saved 1 Hz streams lose each contact\'s count-up, nothing else', () => {
@@ -227,6 +253,11 @@ test('cleanRideGripHr: only the heart-rate figures change; once only; the inputs
   assert.ok(out.ride.laps[1].summary.avgHr > ride.laps[1].summary.avgHr, 'laps too');
   assert.equal(out.streams.hr.filter((v) => v !== null).length, streams.hr.filter((v) => v !== null).length - out.removed);
   assert.equal(metrics.cleanRideGripHr(out.ride, out.streams), null, 'a cleaned ride is never cleaned again');
+  assert.equal(out.streams.gripHrClean, true, 'the streams record is marked too');
+  assert.equal(metrics.cleanRideGripHr(ride, out.streams), null,
+    'an older copy of the ride (a stale writer dropped its mark) is still never cleaned twice');
+  const bare = { ...ride, laps: [{ index: 1, startIdx: 0, endIdx: 600, startT: 0 }] };
+  assert.deepEqual(metrics.cleanRideGripHr(bare, streams).ride.laps, bare.laps, 'a lap without a summary stays as it was');
 });
 
 test('cleanRideGripHr: nothing for strap or mixed heart rate, demo rides, rides recorded since 1.2, no stream', () => {
@@ -239,11 +270,77 @@ test('cleanRideGripHr: nothing for strap or mixed heart rate, demo rides, rides 
   assert.equal(metrics.cleanRideGripHr(null, streams), null);
 });
 
-test('app: the cleanup runs in the background at start-up and after a restore, one run at a time', () => {
+test('app: the cleanup runs in the background at start-up and after a restore (again after a run in flight)', () => {
   const app = read('js/app.js');
   assert.match(app, /await refreshRecords\(\);\n {4}cleanSavedGripHr\(\);/);
   assert.match(app, /if \(p\?\.restored === true \|\| p\?\.reason === 'restore'\) cleanSavedGripHr\(\);/);
-  assert.match(app, /gripCleanRun \?\?= \(async \(\) => \{/);
-  assert.match(app, /const out = metrics\.cleanRideGripHr\(ride, await ctx\.db\.streams\.get\(ride\.id\)\);/);
-  assert.match(app, /ctx\.events\.emit\('ride-updated', \{ all: true, count, reason: 'grip-hr' \}\)/);
+  assert.match(app, /if \(gripCleanRun\) \{\n {4}gripCleanAgain = true;\n {4}return gripCleanRun;\n {2}\}/);
+  assert.match(app, /count \+= await metrics\.cleanSavedGripRides\(ctx\.db, \{\n {10}stop: \(\) => dead,/);
+  assert.match(app, /\} while \(gripCleanAgain && !dead\);/);
+  assert.match(app, /if \(count && !dead\) ctx\.events\.emit\('ride-updated', \{ all: true, count, reason: 'grip-hr' \}\);/);
+});
+
+test('cleanSavedGripRides: each ride re-read and written in one step; edits, deletes and failures are respected', async () => {
+  const { ride, streams } = oldRide();
+  const rows = new Map([
+    ['r1', { ride, streams }],
+    ['r2', { ride: { ...ride, id: 'r2' }, streams }],
+    ['r3', { ride: { ...ride, id: 'r3' }, streams }],
+    ['strap', { ride: { ...ride, id: 'strap', sources: { ...ride.sources, hr: 'strap' } }, streams }],
+    ['new', { ride: { ...ride, id: 'new', gripHrClean: true }, streams }],
+  ]);
+  const listed = [...rows.values()].map((r) => r.ride);
+  let rewrites = 0;
+  const db = { rides: {
+    list: async () => listed,
+    async rewrite(id, fn) {
+      rewrites += 1;
+      if (id === 'r1') rows.get('r1').ride = { ...rows.get('r1').ride, rpe: 7, notes: 'edited meanwhile' };
+      if (id === 'r2') { rows.delete('r2'); return null; }                 // deleted meanwhile
+      if (id === 'r3') throw new Error('IDB says no');
+      const row = rows.get(id);
+      const out = row && fn(row.ride, row.streams);
+      if (out) rows.set(id, { ride: out.ride, streams: out.streams });
+      return out;
+    },
+  } };
+  const errors = [];
+  const count = await metrics.cleanSavedGripRides(db, { onError: (err, id) => errors.push([id, err.message]) });
+  assert.equal(count, 1);
+  assert.equal(rewrites, 3, 'strap rides and rides already marked are not even opened');
+  assert.equal(rows.get('r1').ride.notes, 'edited meanwhile', 'the edit made meanwhile is kept');
+  assert.equal(rows.get('r1').ride.rpe, 7);
+  assert.equal(rows.get('r1').ride.gripHrClean, true);
+  assert.equal(rows.has('r2'), false, 'a deleted ride stays deleted');
+  assert.deepEqual(errors, [['r3', 'IDB says no']], 'one failing ride does not stop the run');
+  let n = 0;
+  const stopped = { rides: { list: async () => listed, rewrite: async () => { n += 1; return {}; } } };
+  assert.equal(await metrics.cleanSavedGripRides(stopped, { stop: () => true }), 0, 'stop() ends the run');
+  assert.equal(n, 0);
+});
+
+test('recorder: a Bluetooth reconnect in the middle of a count-up lets none of it through', () => {
+  const r = rig();
+  r.run(6, (s) => ({ cadence: 80, heartRate: [72, 72, 75, 75, 78, 78][s] }));
+  r.rec.setBikeConnected(false);
+  r.run(4);
+  r.rec.setBikeConnected(true);
+  r.run(10, (s) => ({ cadence: 80, heartRate: [90, 90, 93, 93, 96, 96, 99, 99, 98, 98][s] }));
+  const hr = r.rec.streams.hr.filter((v) => v !== null);
+  assert.deepEqual(hr, [98, 98], 'only the pulse after the count-up');
+});
+
+test('recorder: crash recovery keeps the mark — a snapshot from before 1.2 finishes unmarked, so the cleanup does it', async () => {
+  const { RideRecorder } = await import('../js/ride/recorder.js');
+  const r = rig();
+  r.run(20, { cadence: 80, heartRate: 110 });
+  const snap = r.rec.snapshot();
+  assert.equal(snap.gripHrClean, true);
+  const opts = { now: () => r.clock.now, getSettings: r.getSettings };
+  const marked = RideRecorder.restore(structuredClone(snap), opts).finish();
+  assert.equal(marked.ride.gripHrClean, true);
+  const { gripHrClean, ...old } = snap;   // a 1.1 snapshot has no mark
+  const unmarked = RideRecorder.restore(structuredClone(old), opts).finish();
+  assert.equal('gripHrClean' in unmarked.ride, false);
+  assert.equal(gripHrClean, true);
 });

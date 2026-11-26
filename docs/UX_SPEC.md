@@ -1574,9 +1574,9 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   the `.ride__banner` switches to the no-data banner "No data from the bike — pedal or press M to wake it." (same
   slot, `i-warning`, the pause timer stays; auto-pause has already stopped the clock); after 10 s paused the sheet's
   Auto variant carries the same line. With auto-pause off the banner shows over a running clock.
-- Heart rate silent > 5 s: HR tile `.is-missing` with foot "Hold the grips" (grips; "Measuring…" while the console counts
-  up after the hands take the grips, §7.22; "No reading from the grips — try a strap" after 120 s of riding without any
-  reading) or "Reconnecting strap…" (strap lost; the bike's grip HR is used
+- Heart rate silent > 5 s (grips: at once when the console says they were let go, §7.22): HR tile `.is-missing` with
+  foot "Hold the grips" (grips; "Measuring…" — at once — while the console counts up after the hands take the grips,
+  §7.22; "No reading from the grips — try a strap" after 120 s of riding without any reading) or "Reconnecting strap…" (strap lost; the bike's grip HR is used
   meanwhile if it sends one; toast "Heart-rate strap lost — reconnecting" once; never pauses the ride; "Heart-rate
   strap back" toast when it returns). Heart-rate values of 0 or outside 30–240 bpm count as "no reading" (the TEB6
   family sends 0 while the grips are not held).
@@ -2478,19 +2478,22 @@ pulse — 10 to 42 s later, even 50 minutes into a ride at 200 W. A contact too 
 that is the rider's pulse; over an hour's ride it can be a third of all grip readings, lowering the average by
 about 10 bpm.
 - **Measuring** (the pure `GripHrFilter` of `js/ride/grip-hr.js`, fed every grip reading in the recorder): a contact
-  that starts at 78 bpm or less is *measuring* while each change is +3; it counts from the first change that is not
-  +3 (that value included), or from a value held 4 s once the count-up has moved off its start; never more than
-  60 s. A contact starting above 78 counts at once. A new contact begins after the console's "no contact" or 3 s
-  without a grip reading.
+  that starts at 78 bpm or less is *measuring* while each change is +3 (+6 between two 1 Hz samples; any number of
+  steps after more than 3 s without a reading, e.g. a lost link); it counts from the first other change (that value
+  included), or from a value held 4 s — the console's 72 only once it has moved off it, so a contact stuck at 72 never
+  counts, however long. A contact starting above 78 counts at once. A new contact begins after the console's "no
+  contact", after a gap that breaks the count-up, or when a counted value falls at once by more than two steps to
+  78 or less (a quick re-grip).
 - **While measuring:** the HR tile shows `--` with the foot `tile.hrMeasuring` "Measuring…" (text-2, as "Hold the
   grips"); nothing is recorded for those seconds (no value, like released grips), so averages, zones, best efforts,
-  alerts and spoken updates only ever see the pulse. A strap is never filtered.
+  alerts and spoken updates leave the count-up out. A strap is never filtered.
 - **Letting go:** the first 0x2A37 "no contact" (0 bpm) after a value ends the grip value at once (it no longer
   stays on screen and in the ride for 5 s); the tile goes back to "Hold the grips".
 - **Saved rides:** once, in the background after the update (and after every restore), each saved grip ride loses
   its count-up seconds the same way and its heart-rate figures — average, max, coverage, zones, best efforts,
   efficiency, decoupling, per lap too — are worked out again with the profile it was saved with; everything else
-  stays as saved. Rides recorded since 1.2 never need it.
+  stays as saved, and an edit made meanwhile is kept. Rides recorded since 1.2 never need it; a ride interrupted
+  under 1.1 and saved from crash recovery is cleaned by the next run.
 - **Demo bike:** its teb6 grips behave the same (start at 72, +3 every 2 s until the modelled pulse, then follow it;
   letting go sends 0), so "Measuring…" shows in the demo too.
 

@@ -2315,28 +2315,37 @@ function refreshRecords() {
 }
 
 let gripCleanRun = null;
+let gripCleanAgain = false;
 
 /**
  * 1.2 (UX §7.22, ARCHITECTURE §10 D19): saved grip-heart-rate rides lose the console's count-up, once each (the
- * cleaned ride carries gripHrClean, as every ride recorded since 1.2 does). Runs in the background at start-up and
- * after a restore; one run at a time; open views reload on the 'ride-updated' it emits.
+ * cleaned ride and its streams carry gripHrClean; every ride recorded since 1.2 carries it from the start). Runs in
+ * the background at start-up and after a restore — a restore during a run gets one more run. Each ride is re-read
+ * and written in one transaction (rides.rewrite), so an edit, a delete or a restore landing meanwhile is never
+ * undone; one failing ride doesn't stop the others; a window that lost the one-window lock stops. Open views reload
+ * on the 'ride-updated' it emits.
  * @returns {Promise<number>} rides cleaned
  */
 function cleanSavedGripHr() {
-  gripCleanRun ??= (async () => {
+  if (gripCleanRun) {
+    gripCleanAgain = true;
+    return gripCleanRun;
+  }
+  gripCleanRun = (async () => {
     let count = 0;
-    try {
-      for (const ride of await ctx.db.rides.list()) {
-        if (ride?.gripHrClean === true || ride?.sources?.hr !== 'grips' || metrics.isDemoRide(ride)) continue;
-        const out = metrics.cleanRideGripHr(ride, await ctx.db.streams.get(ride.id));
-        if (!out) continue;
-        await ctx.db.rides.put(out.ride, out.streams);
-        count += 1;
+    do {
+      gripCleanAgain = false;
+      try {
+        count += await metrics.cleanSavedGripRides(ctx.db, {
+          stop: () => dead,
+          onError: (err, id) => console.warn('[app] grip heart-rate cleanup', id, err),
+        });
+      } catch (err) {
+        console.warn('[app] grip heart-rate cleanup', err);
+        break;
       }
-    } catch (err) {
-      console.warn('[app] grip heart-rate cleanup', err);
-    }
-    if (count) ctx.events.emit('ride-updated', { all: true, count, reason: 'grip-hr' });
+    } while (gripCleanAgain && !dead);
+    if (count && !dead) ctx.events.emit('ride-updated', { all: true, count, reason: 'grip-hr' });
     return count;
   })().finally(() => {
     gripCleanRun = null;

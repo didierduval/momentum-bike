@@ -318,14 +318,24 @@ class FakeRequest {
   }
 }
 
-/** A fake Response; reading its body (or a clone's) to the end calls `drained` once — the download is complete. */
+/**
+ * A fake Response; reading its body (or a clone's) to the end calls `drained` once — the download is complete. A body
+ * reads once (bodyUsed), as in a browser: Cache.put refuses a used one.
+ */
 const response = (body, { status = 200, type = 'basic', drained = null } = {}) => {
   let done = false;
+  let used = false;
   const finish = () => { if (!done) { done = true; drained?.(); } };
   return {
     body, status, ok: status >= 200 && status < 300, type,
+    get bodyUsed() { return used; },
     clone() { return response(body, { status, type, drained: finish }); },
-    async arrayBuffer() { finish(); return new TextEncoder().encode(String(body)).buffer; },
+    async arrayBuffer() {
+      if (used) throw new TypeError('Body has already been used');
+      used = true;
+      finish();
+      return new TextEncoder().encode(String(body)).buffer;
+    },
   };
 };
 
@@ -364,6 +374,8 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
         async put(req, res) {
           puts += 1;
           if (puts === failPutAt) throw new Error('QuotaExceededError');
+          if (res?.bodyUsed) throw new TypeError('Cache.put: the response body is already used');
+          await res?.arrayBuffer?.();   // the cache reads the body, as a browser does
           m.set(keyOf(req), res);
         },
       };

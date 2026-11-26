@@ -144,7 +144,8 @@ export function effectiveMaxHr(profile, nowYear) → number|null   // maxHr, els
  *   power?: number, cadence?: number, speed?: number,          // instantaneous
  *   distance?: number, energy?: number,                        // device cumulative counters (may reset!)
  *   resistance?: number, heartRate?: number, elapsed?: number, met?: number,
- *   rr?: number[] }} Reading */                                // RR intervals in ms
+ *   rr?: number[],                                             // RR intervals in ms
+ *   hrContact?: 0 }} Reading */                                // 1.2: the grips were let go (once, §10 D19)
 ```
 Only fields the device actually sent are present (FTMS fields absent from a notification are
 *absent*, not 0). Each notification is emitted immediately as a partial Reading (records split
@@ -579,20 +580,29 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   CONTRACT_CHANGES §1.1–1.2.
 - **D19 Grip heart rate without the console's count-up (1.2).** Real rides showed the TEB6 console starting every
   grip contact at a default of 72 bpm and counting up in +3 bpm steps (about one every 2 s) until it meets the pulse,
-  10 to 42 s later, whatever the rider's real heart rate; a third of an hour's grip readings could be that count-up.
-  Momentum used to record it as-is. **New pure module `js/ride/grip-hr.js`** (tests/grip-hr.test.mjs):
-  `GripHrFilter` — a contact starting at ≤ 78 bpm is *measuring* while each change is +3 and counts from the first
-  other change, or from a value held 4 s after the count-up moved; never longer than 60 s; a contact starting above
-  78 counts at once; a new contact after the console's release or 3 s without a reading (`GRIP_WARMUP`) — and
-  `cleanGripHr()` for saved 1 Hz streams. **Recorder:** every bike `heartRate` goes through the filter in `ingest()`
-  before it is buffered, so the count-up is never shown, recorded, averaged, zoned or spoken; `stats().hrMeasuring`
-  tells the HR tile to say "Measuring…" (`hrMissingKey`). A strap is never filtered. **Release:** `bike.js` sends the
-  first 0x2A37 "no contact" (contact bit off or 0 bpm) after a value once as `Reading.hrContact = 0` (the FTMS HR
-  field's 0 never counts: some modules keep it at 0 while 0x2A37 reads); the recorder then ends the grip value at
-  once (a null entry in its grip buffer) instead of holding it 5 s. **Saved rides:** `metrics.cleanRideGripHr()` —
-  once per non-demo `sources.hr === 'grips'` ride without `gripHrClean`: the count-up seconds lose their value and
-  only the heart-rate figures of the ride and its laps are summarized again with the profile stored in its summary
-  (power, distance, kcal and load untouched); `app.js` runs it in the background at start-up and after a restore and
-  emits `'ride-updated' { all: true, reason: 'grip-hr' }`. Every ride recorded since 1.2 carries `gripHrClean: true`
-  (cleaning twice could take a real low value for a count-up). The demo bike's teb6 grips copy the console. UX §7.22;
-  CONTRACT_CHANGES §2.1, §4 (ride record), the stats shape.
+  10 to 42 s later (longer for a high pulse), whatever the rider's real heart rate; a third of an hour's grip
+  readings could be that count-up. Momentum used to record it as-is. **New pure module `js/ride/grip-hr.js`**
+  (tests/grip-hr.test.mjs), `GRIP_WARMUP` + `GripHrFilter`: a contact starting at ≤ 78 bpm is *measuring* while each
+  change is +3 (+6 between two 1 Hz samples; any number of steps across a gap of more than 3 s, as after a lost link)
+  and counts from the first other change, or from a value held 4 s — the console's 72 only once it has moved off it,
+  so a contact stuck at 72 never counts; a contact starting above 78 counts at once; a new contact starts after the
+  console's release, after a gap that breaks the count-up, or when a counted value falls at once by more than two
+  steps to 78 or less (a quick re-grip). `cleanGripHr()` applies the same rules to saved 1 Hz streams. **Recorder:** every bike
+  `heartRate` goes through the filter in `ingest()` before it is buffered, so the count-up is not shown, recorded,
+  averaged, zoned or spoken; `stats().hrMeasuring` tells the HR tile to say "Measuring…" (`hrMissingKey`); a Bluetooth
+  reconnect keeps the filter's state (the console's contact does not restart). A strap is never filtered. **Release:**
+  `bike.js` sends the first 0x2A37 "no contact" (contact bit off or 0 bpm) after a value once as `Reading.hrContact = 0`
+  (the FTMS HR field's 0 never counts: some modules keep it at 0 while 0x2A37 reads); the recorder then ends the grip
+  value at once (a null entry in its grip buffer) instead of holding it 5 s. **Saved rides:** `metrics.cleanRideGripHr()`
+  — non-demo `sources.hr === 'grips'` rides whose ride and streams records both lack `gripHrClean`: the count-up
+  seconds lose their value and only the heart-rate figures of the ride and its laps are summarized again with the
+  profile stored in its summary (power, distance, kcal and load untouched); both records get `gripHrClean: true` (the
+  streams mark survives a writer working from an older copy of the ride, such as Recalculate all; cleaning twice
+  could take a real low value for a count-up). `metrics.cleanSavedGripRides(db)` runs it per ride through the new
+  `db.rides.rewrite(id, fn)` (ride + streams re-read and written in one strict transaction, so an edit, delete or
+  restore landing meanwhile is never undone); one failing ride doesn't stop the others. `app.js` runs it in the
+  background at start-up and after a restore (a restore during a run gets one more run), stops in a window that lost
+  the one-window lock, and emits `'ride-updated' { all: true, reason: 'grip-hr' }`. Rides recorded since 1.2 carry
+  `gripHrClean`; a crash-recovery snapshot carries it too, so a ride interrupted under 1.1 is saved unmarked and cleaned
+  by the next run. The demo bike's teb6 grips copy the console. UX §7.22; CONTRACT_CHANGES §2.1, §4 (ride record and
+  streams), §3.1 (snapshot), the stats shape.

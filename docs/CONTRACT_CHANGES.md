@@ -578,6 +578,12 @@ Pure (no DOM) so it can be unit-tested; the only place English text lives.
   schema: 2 }                                                    // CHANGED
 ```
 Auto-name at save: `format.rideName(startedAt, goal)`.
+1.2 (D19): the cleanup also marks the ride's **streams** record `gripHrClean: true` (extra keys of a streams record
+are kept by `assertStreams`, the backup, slicing and re-estimation), and skips a ride when either record is marked —
+a writer working from an older copy of the ride (Recalculate all) cannot make it clean twice. `recorder.snapshot()`
+carries `gripHrClean` (a 1.1 snapshot has none, so a ride saved from it stays unmarked and gets cleaned).
+`db.rides.rewrite(id, fn)`: re-reads a ride and its streams and stores what the synchronous `fn(ride, streams)`
+returns (`{ ride, streams? }`, or null for nothing) in one strict read-write transaction; null when the ride is gone.
 
 ### 6.2 `js/data/db.js`
 ```js

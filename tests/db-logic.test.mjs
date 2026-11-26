@@ -729,3 +729,25 @@ test('importBackup: a ride dated past 2200 (or past the Date range) is counted i
   assert.equal((await db.rides.get('r3000')).endedAt, null, 'an unusable end time is cleared, the ride kept');
   assert.deepEqual((await db.rides.list()).map((r) => r.id), ['r3000', 'r2000']);
 });
+
+test('rides.rewrite (1.2): re-reads the ride and its streams and writes the result in one strict transaction', async () => {
+  const { idb, db } = setup();
+  await db.rides.put(ride(1000, { name: 'Before' }), streamsOf(3));
+  const before = idb.log.length;
+  const out = await db.rides.rewrite('r1000', (r, s) => ({ ride: { ...r, name: 'After' }, streams: { ...s, gripHrClean: true } }));
+  assert.equal(out.ride.name, 'After');
+  assert.equal(idb.log.length - before, 1, 'one transaction');
+  assert.deepEqual(lastTx(idb), { stores: ['rides', 'streams'], mode: 'readwrite', durability: 'strict' });
+  assert.equal((await db.rides.get('r1000')).name, 'After');
+  assert.equal((await db.streams.get('r1000')).gripHrClean, true, 'extra keys of a streams record are kept');
+  assert.equal(await db.rides.rewrite('r1000', () => null), null, 'nothing to write');
+  assert.equal((await db.rides.get('r1000')).name, 'After');
+  assert.equal(await db.rides.rewrite('missing', () => { throw new Error('never called'); }), null, 'gone: nothing');
+  await assert.rejects(db.rides.rewrite('r1000', (r) => ({ ride: { ...r, id: 'other' } })), /id never changes/);
+  assert.equal((await db.rides.get('r1000')).name, 'After', 'a refused write leaves the ride as it was');
+  await assert.rejects(db.rides.rewrite('r1000', 'nope'), TypeError);
+  let seen = 'unset';
+  await db.rides.put(ride(2000));
+  await db.rides.rewrite('r2000', (r, s) => { seen = s; return null; });
+  assert.equal(seen, null, 'a ride without streams gets null');
+});

@@ -763,18 +763,19 @@ export function recomputeRide(ride, streams, settings) {
  * 1.2 (UX §7.22, ARCHITECTURE §10 D19): a saved grip-heart-rate ride without the console's count-up. Each contact's
  * warm-up seconds lose their value (cleanGripHr), then only the heart-rate figures of the ride and its laps are
  * worked out again, with the profile the ride was saved with: power, distance, kcal, load and the rest stay as
- * saved. Once only — the result carries gripHrClean (cleaning twice could take a real low value for a count-up).
- * Null for rides that need nothing: already clean (every ride recorded since 1.2), another heart-rate source, demo
- * rides, no heart-rate stream. Inputs are not mutated.
+ * saved. Once only: the ride AND its streams record carry gripHrClean afterwards (cleaning twice could take a real
+ * low value for a count-up; a writer working from an older copy of the ride — Recalculate all — keeps the streams
+ * mark). Null for rides that need nothing: either record already marked (every ride recorded since 1.2), another
+ * heart-rate source, demo rides, no heart-rate stream. Inputs are not mutated.
  * @param {object} ride
  * @param {object} streams
  * @returns {{ ride: object, streams: object, removed: number }|null}
  */
 export function cleanRideGripHr(ride, streams) {
   if (!ride || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) return null;
-  if (!Array.isArray(streams?.hr)) return null;
+  if (!Array.isArray(streams?.hr) || streams.gripHrClean === true) return null;
   const { hr, removed } = cleanGripHr(streams.hr, streams.t);
-  const next = { ...streams, hr };
+  const next = { ...streams, hr, gripHrClean: true };
   const sm = ride.summary ?? {};
   const prof = {
     ftp: sm.ftp, ftpProvisional: sm.ftpProvisional, weightKg: sm.weightKg, maxHr: sm.profileMaxHr,
@@ -788,10 +789,32 @@ export function cleanRideGripHr(ride, streams) {
   });
   const summary = withHr(sm, summarize(next, prof, { ...keep(sm), rpe: ride.rpe }));
   const laps = Array.isArray(ride.laps)
-    ? ride.laps.map((lap) => ({
+    ? ride.laps.map((lap) => (lap?.summary ? {
       ...lap,
       summary: withHr(lap.summary, summarize(sliceStreams(next, lap.startIdx, lap.endIdx), prof, keep(lap.summary))),
-    }))
+    } : lap))
     : ride.laps;
   return { ride: { ...ride, summary, laps, gripHrClean: true }, streams: next, removed };
+}
+
+/**
+ * 1.2 (D19): cleanRideGripHr over every saved ride of `db`. Each ride is re-read and written in one transaction
+ * (`db.rides.rewrite`), so an edit, a delete or a restore that lands meanwhile is never undone. A ride that fails
+ * is skipped (`onError`), `stop()` ends the run early (a window that lost the one-window lock).
+ * @param {{ rides: { list: Function, rewrite: Function } }} db
+ * @param {{ stop?: () => boolean, onError?: (err: unknown, id: string) => void }} [opts]
+ * @returns {Promise<number>} rides cleaned
+ */
+export async function cleanSavedGripRides(db, { stop = () => false, onError = () => {} } = {}) {
+  let count = 0;
+  for (const ride of await db.rides.list()) {
+    if (stop()) break;
+    if (ride?.gripHrClean === true || ride?.sources?.hr !== 'grips' || isDemoRide(ride)) continue;
+    try {
+      if (await db.rides.rewrite(ride.id, (fresh, streams) => cleanRideGripHr(fresh, streams))) count += 1;
+    } catch (err) {
+      onError(err, ride.id);
+    }
+  }
+  return count;
 }

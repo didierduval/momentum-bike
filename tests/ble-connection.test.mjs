@@ -210,6 +210,26 @@ test('TEB6: chooser filters, discovery, readings from trailing-byte frames, bike
   assertNoLeaks(r);
 });
 
+test('1.2 (D19): the grip release only from 0x2A37 — contact bit off or 0 bpm — and only after a value', async () => {
+  const r = rig();
+  await connect(r);
+  const n0 = r.readings.length;
+  r.p.notify(U.HR, '00 00');   // released before any value
+  r.p.notify(U.HR, '04 00');   // contact supported, not detected, still no value
+  assert.equal(r.readings.length, n0, 'no release before a first value');
+  r.p.notify(U.HR, '06 5a');   // contact detected, 90 bpm
+  assert.deepEqual(strip(r.readings.at(-1)), { source: 'bike', heartRate: 90 });
+  r.p.notify(U.HR, '04 5a');   // contact bit off: the value is not a reading, the grips were let go
+  assert.deepEqual(strip(r.readings.at(-1)), { source: 'bike', hrContact: 0 });
+  await r.clock.tick(6000);        // no fresh 0x180D value: the FTMS HR field counts again
+  r.p.notify(U.IBD, IBD_HR80);
+  assert.equal(r.readings.at(-1).heartRate, 80);
+  r.p.notify(U.IBD, IBD_HR80.replace(/50$/, '00'));   // the FTMS field at 0
+  const last = r.readings.at(-1);
+  assert.equal(last.heartRate, undefined);
+  assert.equal(last.hrContact, undefined, 'an FTMS 0 is never a release (some modules keep it at 0)');
+});
+
 test('TEB6: silent FTMS -> read-only FitShow polls fill in, stop when FTMS data arrives', async () => {
   const r = rig();
   await connect(r);
