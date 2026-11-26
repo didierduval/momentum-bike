@@ -851,7 +851,8 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
 - Year in review (D27, `tests/year-review.test.mjs`): year boundaries in local time (DST, 31 Dec 23:59 / 1 Jan
   00:00), months, totals = rideTotals, an empty year, demo rides, imperial, ties (best month, longest ride, streak),
   the streak inside the year (New Year split), `cardYear` in and after January, titles, grouping, dates, the card and
-  page models, the chart scale and scrub, the `#/year` route and the Progress / precache hooks.
+  page models, the page on a minimal DOM (no stray text where the demo note is missing, the chips kept in place), the
+  chart scale and scrub, the `#/year` route and the Progress / precache hooks.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

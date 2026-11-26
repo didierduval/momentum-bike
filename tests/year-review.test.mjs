@@ -1,7 +1,8 @@
 // Unit tests for the 1.4 year in review (UX §7.31, ARCHITECTURE §10 D27): js/ride/year-review.js (year boundaries in
 // local time across DST and New Year's Eve, totals, months, the best month, the longest ride and the streak inside the
 // year, ties, demo rides, which year the card shows), the words of js/ui/views/year.js (titles, card and page models,
-// metric and imperial, grouping, dates), the chart helpers of js/ui/year-chart.js, the #/year route and the hooks.
+// metric and imperial, grouping, dates) and its page on a minimal DOM, the chart helpers of js/ui/year-chart.js, the
+// #/year route and the hooks.
 // Time zone pinned to Berlin before the modules load, so the March and October DST changes are real.
 // Run: node --test tests/year-review.test.mjs
 import { test } from 'node:test';
@@ -395,6 +396,163 @@ test('page model: no non-demo ride at all → the empty state (with the demo not
   const d = V.yearPageModel([ride(at(2026, 4, 4), { demo: true })], null, { now: NOW });
   assert.equal(d.empty, true);
   assert.equal(d.demoNote, "Demo rides don't count toward your year.");
+});
+
+// ---- the page view on a minimal DOM ------------------------------------------------------------------------------
+// What the fake builder above cannot show: the real dom.js h(), Element.append() (which writes a null argument as the
+// text "null"), the chips kept in place and the chart's .chart box. The chart never draws here (no rAF, no canvas).
+
+class MiniText {
+  constructor(data) {
+    this.nodeType = 3;
+    this.data = String(data);
+    this.parentNode = null;
+  }
+
+  get textContent() { return this.data; }
+}
+
+class MiniEl {
+  constructor(tag) {
+    this.nodeType = 1;
+    this.tagName = String(tag).toUpperCase();
+    this.childNodes = [];
+    this.parentNode = null;
+    this.attrs = new Map();
+    this.dataset = {};
+    this.style = { setProperty() {} };
+    this.listeners = [];
+    this.scrollTop = 0;
+    this.hidden = false;
+    const classes = () => String(this.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+    this.classList = {
+      add: (c) => { if (!classes().includes(c)) this.setAttribute('class', [...classes(), c].join(' ')); },
+      contains: (c) => classes().includes(c),
+    };
+  }
+
+  setAttribute(k, v) {
+    this.attrs.set(k, String(v));
+    if (k === 'hidden') this.hidden = true;
+  }
+
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+
+  removeAttribute(k) { this.attrs.delete(k); }
+
+  addEventListener(type, fn) { this.listeners.push({ type, fn }); }
+
+  removeEventListener(type, fn) { this.listeners = this.listeners.filter((l) => l.type !== type || l.fn !== fn); }
+
+  appendChild(n) {
+    n.parentNode?.removeChild(n);
+    n.parentNode = this;
+    this.childNodes.push(n);
+    return n;
+  }
+
+  removeChild(n) {
+    this.childNodes = this.childNodes.filter((c) => c !== n);
+    n.parentNode = null;
+    return n;
+  }
+
+  /** As in browsers: an argument that is not a node becomes a text node — append(null) adds the text "null". */
+  append(...nodes) { for (const n of nodes) this.appendChild(n?.nodeType ? n : new MiniText(n)); }
+
+  replaceChildren(...nodes) {
+    for (const c of [...this.childNodes]) this.removeChild(c);
+    this.append(...nodes);
+  }
+
+  remove() { this.parentNode?.removeChild(this); }
+
+  get children() { return this.childNodes.filter((c) => c.nodeType === 1); }
+
+  get textContent() { return this.childNodes.map((c) => c.textContent).join(''); }
+
+  set textContent(v) { this.replaceChildren(String(v)); }
+
+  closest(sel) {
+    for (let e = this; e; e = e.parentNode) if (e.classList.contains(sel.replace(/^\./, ''))) return e;
+    return null;
+  }
+
+  getContext() { return {}; }
+}
+
+const walk = (n, out = []) => {
+  out.push(n);
+  for (const c of n.childNodes ?? []) walk(c, out);
+  return out;
+};
+const elsOf = (root, cls) => walk(root).filter((n) => n.nodeType === 1 && n.classList.contains(cls));
+const strayText = (root) => walk(root)
+  .filter((n) => n.nodeType === 3 && /^(null|undefined|true|false|NaN)$/.test(n.data)).map((n) => n.data);
+
+test('the #/year page on a minimal DOM: no stray text, the demo note only for a year with demo rides', async () => {
+  const saved = { document: globalThis.document, raf: globalThis.requestAnimationFrame,
+    caf: globalThis.cancelAnimationFrame, now: Date.now };
+  globalThis.document = { createElement: (tag) => new MiniEl(tag), createElementNS: (ns, tag) => new MiniEl(tag),
+    createTextNode: (text) => new MiniText(text) };
+  globalThis.requestAnimationFrame = () => 1;
+  globalThis.cancelAnimationFrame = () => {};
+  Date.now = () => NOW;
+  const settle = () => new Promise((r) => setTimeout(r, 0));
+  try {
+    const dom = await import('../js/ui/dom.js');
+    let rides = yearOfRides();   // 2026 with one demo ride, 2025 without any
+    const ctx = { dom, settings: { units: 'metric' }, router: { go() {}, back() {} },
+      db: { rides: { list: async () => rides } } };
+    const root = new MiniEl('main');
+    V.yearMemory.year = 2026;
+    V.default.mount(root, ctx);
+    await settle();
+    const title = () => walk(root).find((n) => n.tagName === 'H1').textContent;
+    const stack = () => elsOf(root, 'stack')[0];
+    const chips = elsOf(root, 'chip');
+    assert.equal(title(), '2026 so far');
+    assert.deepEqual(chips.map((c) => [c.textContent, c.getAttribute('aria-pressed')]),
+      [['2026', 'true'], ['2025', 'false']]);
+    assert.equal(stack().children.filter((c) => c.classList.contains('card')).length, 3);
+    assert.equal(elsOf(stack(), 'dq').length, 1, '2026 has a demo ride');
+    assert.deepEqual(strayText(root), []);
+    const fig = elsOf(root, 'chart')[0];
+    assert.equal(fig.getAttribute('role'), 'img');
+    assert.equal(fig.getAttribute('aria-label'), 'Distance per month in 2026, best month October with 43.2 km');
+
+    chips[1].listeners.find((l) => l.type === 'click').fn();   // the 2025 chip: in place
+    assert.equal(title(), '2025 in review');
+    assert.deepEqual(elsOf(root, 'chip'), chips, 'the chips stay (and keep the focus)');
+    assert.deepEqual(chips.map((c) => c.getAttribute('aria-pressed')), ['false', 'true']);
+    assert.equal(stack().children.filter((c) => c.classList.contains('card')).length, 3);
+    assert.equal(elsOf(stack(), 'dq').length, 0, 'no demo ride in 2025: no note');
+    assert.deepEqual(strayText(root), [], 'nothing written for the missing note');
+    assert.equal(V.yearMemory.year, 2025);
+
+    V.default.mount(root, ctx);   // Back from a ride opened here: the same year
+    await settle();
+    assert.equal(title(), '2025 in review');
+    assert.deepEqual(strayText(root), []);
+
+    rides = [ride(at(2026, 4, 4), { demo: true })];
+    V.default.mount(root, ctx);
+    await settle();
+    assert.equal(elsOf(root, 'empty').length, 1);
+    assert.equal(elsOf(root, 'dq').length, 1);
+    assert.deepEqual(strayText(root), []);
+    V.default.unmount();
+    assert.equal(root.children.length, 0);
+  } finally {
+    V.default.unmount();
+    V.yearMemory.year = null;
+    Date.now = saved.now;
+    for (const [k, v] of [['document', saved.document], ['requestAnimationFrame', saved.raf],
+      ['cancelAnimationFrame', saved.caf]]) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+  }
 });
 
 // ---- the month chart's maths -------------------------------------------------------------------------------------

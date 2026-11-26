@@ -378,11 +378,13 @@ class YearView {
     const canvas = h('canvas', { class: 'chart__canvas' });
     const fig = h('figure', { class: 'chart', dataset: { chart: 'months' } }, canvas);   // before the chart: it
     this.chart = monthChart(canvas, m.chart);                                           // finds its .chart box
-    this.content.append(
+    // filtered: Element.append() writes a missing demo note (null) as the text "null"
+    this.content.append(...[
       this.card(t('prog.totals'), false, h('div', { class: 'grid year__totals' }, m.totals.map((c) => this.stat(c)))),
       h('section', { class: 'card records' }, this.head(t('year.high')), m.highlights.map((r) => this.row(r))),
       this.card(m.chart.title, m.chart.est, fig),
-      demo);
+      demo,
+    ].filter(Boolean));
     this.page.scrollTop = top;
   }
 
