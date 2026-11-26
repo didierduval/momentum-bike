@@ -318,20 +318,36 @@ class FakeRequest {
   }
 }
 
-const response = (body, { status = 200, type = 'basic' } = {}) => ({
-  body, status, ok: status >= 200 && status < 300, type, clone() { return response(body, { status, type }); },
-});
+/** A fake Response; reading its body (or a clone's) to the end calls `drained` once — the download is complete. */
+const response = (body, { status = 200, type = 'basic', drained = null } = {}) => {
+  let done = false;
+  const finish = () => { if (!done) { done = true; drained?.(); } };
+  return {
+    body, status, ok: status >= 200 && status < 300, type,
+    clone() { return response(body, { status, type, drained: finish }); },
+    async arrayBuffer() { finish(); return new TextEncoder().encode(String(body)).buffer; },
+  };
+};
 
 /**
  * Runs sw.js with fake self / caches / fetch; files: path under the scope → body (missing → 404). serve(url) may
  * answer instead (a URL object → body string, or undefined for the files map); failPutAt: the nth cache.put rejects.
+ * sockets: an HTTP/1.1-style limit of open downloads — a download keeps its connection until its body is read to the
+ * end, and a fetch beyond the limit waits for a free one.
  */
-function loadSw({ files = {}, cacheNames = [], online = true, serve = null, failPutAt = 0 } = {}) {
+function loadSw({ files = {}, cacheNames = [], online = true, serve = null, failPutAt = 0, sockets = Infinity } = {}) {
   const listeners = {};
   const stores = new Map(cacheNames.map((name) => [name, new Map()]));
   const deleted = [];
   const fetched = [];
   let puts = 0;
+  let open = 0;
+  const waiting = [];
+  const release = () => { open -= 1; waiting.shift()?.(); };
+  const connection = () => {   // a slot is taken at once (all downloads start in the same tick)
+    if (open < sockets) { open += 1; return Promise.resolve(); }
+    return new Promise((resolve) => waiting.push(() => { open += 1; resolve(); }));
+  };
   const store = (name) => {
     if (!stores.has(name)) stores.set(name, new Map());
     return stores.get(name);
@@ -368,10 +384,12 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
     const url = new URL(typeof req === 'string' ? req : req.url);
     fetched.push({ url: url.href, cache: req.cache });
     if (!online) throw new TypeError('Failed to fetch');
+    await connection();
     const custom = serve ? serve(url) : undefined;
-    if (typeof custom === 'string') return response(custom);
+    if (typeof custom === 'string') return response(custom, { drained: release });
     const rel = url.pathname.replace(/^\/app\//, '');
-    return Object.hasOwn(files, rel) ? response(files[rel]) : response('not found', { status: 404 });
+    return Object.hasOwn(files, rel) ? response(files[rel], { drained: release })
+      : response('not found', { status: 404, drained: release });
   };
   const self = {
     location: new URL(SW_LOCATION),
@@ -490,6 +508,21 @@ test('sw.js (1.0.1): the install downloads <path>?v=<VERSION> with cache "reload
   assert.ok(keys.includes('https://example.test/app/index.html'));
   assert.equal(s.get('versionedUrl')('./js/app.js'), `https://example.test/app/js/app.js?v=${app.APP_VERSION}`);
   assert.equal(s.get('versionedUrl')('./', '9.9.9'), 'https://example.test/app/?v=9.9.9');
+});
+
+test('sw.js (1.2): the install completes over HTTP/1.1 — each download is read to the end as it arrives', async () => {
+  // 6 connections per host: with every body left unread until all had arrived, download 7 never started (a hang)
+  const s = loadSw({ files: SHELL_FILES(), sockets: 6 });
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve('hung'), 1500); });
+  const result = await Promise.race([dispatch(s, 'install').then((r) => r.waited), timeout]);
+  clearTimeout(timer);
+  assert.equal(result, 'ok', 'the install must not hang');
+  assert.equal(s.fetched.length, PRECACHE.length);
+  const cache = s.stores.get(`momentum-shell-${app.APP_VERSION}`);
+  assert.equal(cache.size, PRECACHE.length);
+  assert.equal(cache.get('https://example.test/app/js/app.js').body, 'body of ./js/app.js', 'the response itself is kept');
+  assert.match(SW_SOURCE, /await response\.clone\(\)\.arrayBuffer\(\);\n {6}return \[shellUrl\(path\), response\];/);
 });
 
 test('sw.js (1.0.1): a CDN edge still serving the old version on plain URLs never reaches the new cache', async () => {

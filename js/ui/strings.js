@@ -270,6 +270,7 @@ export const STRINGS = Object.freeze({
   'tile.avgSpeed': 'Avg speed',
   'tile.avgBpm': 'Avg BPM',
   'tile.avg': 'avg {n}',
+  'tile.hrMeasuring': 'Measuring…',
   'tile.hrGrips': 'Hold the grips',
   'tile.hrGripsNone': 'No reading from the grips — try a strap',
   'tile.hrStrap': 'Reconnecting strap…',

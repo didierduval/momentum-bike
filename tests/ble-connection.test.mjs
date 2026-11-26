@@ -31,7 +31,7 @@ const MIN = 60_000;
 /** Tests run on fake timers and take milliseconds: a hang (missing timeout) fails instead of stalling. */
 const test = (name, fn) => nodeTest(name, { timeout: 10_000 }, fn);
 const READING_KEYS = new Set(['source', 'at', 'first', 'power', 'cadence', 'speed', 'distance', 'energy',
-  'resistance', 'heartRate', 'elapsed', 'met', 'rr']);
+  'resistance', 'heartRate', 'elapsed', 'met', 'rr', 'hrContact']);   // hrContact: 1.2 grip release (D19)
 
 /** A fake bluetooth + clock + one peripheral, and a connection object recording its events. */
 function rig({ spec = teb6Spec(), fake = {}, make = (opts) => new BikeConnection(opts) } = {}) {
@@ -178,8 +178,17 @@ test('TEB6: chooser filters, discovery, readings from trailing-byte frames, bike
   await r.clock.tick(6000);
   r.p.notify(U.IBD, IBD_HR80);
   assert.equal(r.readings.at(-1).heartRate, 80, 'stale 0x180D: FTMS HR passes');
+  const before = r.readings.length;
   r.p.notify(U.HR, '00 00'); // grips released
-  assert.equal(r.readings.at(-1).heartRate, 80, 'HR 0 is never emitted');
+  assert.deepEqual(strip(r.readings.at(-1)), { source: 'bike', hrContact: 0 },
+    '1.2 (D19): HR 0 is never emitted as a value; the release goes out once as hrContact 0');
+  r.p.notify(U.HR, '00 00');
+  r.p.notify(U.HR, '00 00');
+  assert.equal(r.readings.length, before + 1, 'the zeros that follow are not data');
+  r.p.notify(U.HR, '00 4b');
+  assert.deepEqual(strip(r.readings.at(-1)), { source: 'bike', heartRate: 75 });
+  r.p.notify(U.HR, '00 00');
+  assert.deepEqual(strip(r.readings.at(-1)), { source: 'bike', hrContact: 0 }, 'each new release once again');
 
   r.p.notify(U.BATTERY_LEVEL, [86]);
   assert.equal(r.infos.at(-1).info.battery, 86);

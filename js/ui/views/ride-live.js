@@ -277,13 +277,15 @@ export function hrDot({ heartRate, hrmState = 'idle' }) {
 }
 
 /**
- * Why the heart-rate tile shows "--" (UX §5.2.4, §5.2.8): "Reconnecting strap…", "Hold the grips" (grips; after
- * 120 s of riding without a single reading "No reading from the grips — try a strap") or "No heart rate".
- * @param {{ hrSource: string|null, hrmState?: string, hrSeen?: boolean, movingSec?: number }} s
+ * Why the heart-rate tile shows "--" (UX §5.2.4, §5.2.8, §7.22): "Reconnecting strap…", "Measuring…" (1.2: hands
+ * on the grips, the console still counting up from its default), "Hold the grips" (grips; after 120 s of riding
+ * without a single reading "No reading from the grips — try a strap") or "No heart rate".
+ * @param {{ hrSource: string|null, hrmState?: string, hrSeen?: boolean, movingSec?: number, measuring?: boolean }} s
  * @returns {string} strings key
  */
-export function hrMissingKey({ hrSource, hrmState = 'idle', hrSeen = false, movingSec = 0 }) {
+export function hrMissingKey({ hrSource, hrmState = 'idle', hrSeen = false, movingSec = 0, measuring = false }) {
   if (hrmState === 'reconnecting' || hrmState === 'connecting') return 'tile.hrStrap';
+  if (hrSource === 'grips' && measuring) return 'tile.hrMeasuring';
   if (hrSource === 'grips') return !hrSeen && movingSec >= LIVE_RULES.hrNoneSec ? 'tile.hrGripsNone' : 'tile.hrGrips';
   return 'tile.hrNone';
 }
@@ -1451,7 +1453,8 @@ function createLiveView(root, ctx) {
       now, units: units(), levels: frozen.levels, paused: rec.state === 'paused', goal: rec.goal,
       target, chartTarget: stableTarget(target), stale: !connected || (isNum(silent) && silent > LIVE_RULES.staleSec),
       silent, connected, hrMissing: hrMissingKey({ hrSource: lastStats?.hrSource ?? null, hrmState: ctx.hrm?.state,
-        hrSeen: lastStats?.hrSeenThisRide === true, movingSec: lastStats?.movingSec ?? 0 }),
+        hrSeen: lastStats?.hrSeenThisRide === true, movingSec: lastStats?.movingSec ?? 0,
+        measuring: lastStats?.hrMeasuring === true }),
       landscape: landscape(),
     };
   }

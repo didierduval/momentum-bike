@@ -1436,7 +1436,7 @@ ARCHITECTURE §10 D14):
 | Hero foot right | "avg **168** · **86%** FTP" (no FTP: "avg **168**") | |
 | Cadence tile | rpm now; aux "avg 82"; zone rides: `.tgt-chip` with the cadence range for the current level | integer |
 | Level tile | "8 /16"; zone rides: "target 9" (met) or "turn to 9" ▲/▼ | integer |
-| HR tile (label "BPM") | bpm now; `.ztag` HR zone when max HR is known; missing → `--` + foot "Hold the grips" (grips) / "No reading from the grips — try a strap" (grips, once 120 s of riding have passed without a single valid reading since the bike connected — some consoles never send grip heart rate) / "Reconnecting strap…" / "No heart rate" (no source) | integer |
+| HR tile (label "BPM") | bpm now; `.ztag` HR zone when max HR is known; missing → `--` + foot "Measuring…" (grips held, the console still counting up, §7.22) / "Hold the grips" (grips) / "No reading from the grips — try a strap" (grips, once 120 s of riding have passed without a single valid reading since the bike connected — some consoles never send grip heart rate) / "Reconnecting strap…" / "No heart rate" (no source) | integer |
 | Distance tile (label "KM"/"MI") | ride distance | 1 decimal |
 | Kcal tile (label "KCAL" + est. when from estimated power) | ride calories | integer |
 | Trend | power, last 10 min, 5-s zone-coloured bars, FTP line, target band (§10.1) | |
@@ -1574,8 +1574,9 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   the `.ride__banner` switches to the no-data banner "No data from the bike — pedal or press M to wake it." (same
   slot, `i-warning`, the pause timer stays; auto-pause has already stopped the clock); after 10 s paused the sheet's
   Auto variant carries the same line. With auto-pause off the banner shows over a running clock.
-- Heart rate silent > 5 s: HR tile `.is-missing` with foot "Hold the grips" (grips; "No reading from the grips — try a
-  strap" after 120 s of riding without any reading) or "Reconnecting strap…" (strap lost; the bike's grip HR is used
+- Heart rate silent > 5 s: HR tile `.is-missing` with foot "Hold the grips" (grips; "Measuring…" while the console counts
+  up after the hands take the grips, §7.22; "No reading from the grips — try a strap" after 120 s of riding without any
+  reading) or "Reconnecting strap…" (strap lost; the bike's grip HR is used
   meanwhile if it sends one; toast "Heart-rate strap lost — reconnecting" once; never pauses the ride; "Heart-rate
   strap back" toast when it returns). Heart-rate values of 0 or outside 30–240 bpm count as "no reading" (the TEB6
   family sends 0 while the grips are not held).
@@ -1988,7 +1989,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Connect | bike paired (bonded) in Android settings: not listed, or every app fails to connect | help sheet item 4 (the gear next to the bike in Android Bluetooth settings → "Forget" / "Unpair"; Momentum doesn't need pairing) |
 | Live ride | console asleep during a long pause | signal variant "Bike asleep" + the 120-s hint on the auto / manual sheet (§5.2.8) |
 | Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
-| Live ride | grips not held / grips never send heart rate | HR tile `--` + "Hold the grips" / "No reading from the grips — try a strap" |
+| Live ride | grips not held / console still counting up (§7.22) / grips never send heart rate | HR tile `--` + "Hold the grips" / "Measuring…" / "No reading from the grips — try a strap" |
 | Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
 | Any | the app can't start (a file didn't download, two versions mixed, no start signal 10 s after load while visible, or the stylesheet failed twice) | "Momentum couldn't start" + "Reload" (unregisters this app's service worker and deletes its `momentum-shell-*` caches, never the rides; offline it only reloads) |
 
@@ -2470,6 +2471,29 @@ Momentum is closed. The pure `js/core/calendar.js` builds both forms from the sa
 - **Privacy:** the link and the file carry only the title, the times, the rule, the alarm text and the app's own
   address: no name, email, time zone or ride data.
 
+### 7.22 Grip heart rate: the console's count-up (1.2, ARCHITECTURE §10 D19)
+Seen on every grip contact in real rides: the TEB6 console starts at a default of **72 bpm** (the first
+1 Hz sample may read 75) and counts up in steps of exactly **3 bpm**, about one step every 2 s, until it meets the
+pulse — 10 to 42 s later, even 50 minutes into a ride at 200 W. A contact too short to measure stays at 72. None of
+that is the rider's pulse; over an hour's ride it can be a third of all grip readings, lowering the average by
+about 10 bpm.
+- **Measuring** (the pure `GripHrFilter` of `js/ride/grip-hr.js`, fed every grip reading in the recorder): a contact
+  that starts at 78 bpm or less is *measuring* while each change is +3; it counts from the first change that is not
+  +3 (that value included), or from a value held 4 s once the count-up has moved off its start; never more than
+  60 s. A contact starting above 78 counts at once. A new contact begins after the console's "no contact" or 3 s
+  without a grip reading.
+- **While measuring:** the HR tile shows `--` with the foot `tile.hrMeasuring` "Measuring…" (text-2, as "Hold the
+  grips"); nothing is recorded for those seconds (no value, like released grips), so averages, zones, best efforts,
+  alerts and spoken updates only ever see the pulse. A strap is never filtered.
+- **Letting go:** the first 0x2A37 "no contact" (0 bpm) after a value ends the grip value at once (it no longer
+  stays on screen and in the ride for 5 s); the tile goes back to "Hold the grips".
+- **Saved rides:** once, in the background after the update (and after every restore), each saved grip ride loses
+  its count-up seconds the same way and its heart-rate figures — average, max, coverage, zones, best efforts,
+  efficiency, decoupling, per lap too — are worked out again with the profile it was saved with; everything else
+  stays as saved. Rides recorded since 1.2 never need it.
+- **Demo bike:** its teb6 grips behave the same (start at 72, +3 every 2 s until the modelled pulse, then follow it;
+  letting go sends 0), so "Measuring…" shows in the demo too.
+
 ---
 
 ## 8. Feedback events
@@ -2658,7 +2682,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `tile.cadence` / `tile.level` / `tile.resistance` / `tile.bpm` / `tile.km` / `tile.mi` / `tile.kcal` / `tile.speed` / `tile.avgPower` | Cadence / Level / Resistance / BPM / KM / MI / KCAL / Speed / Avg power |
 | `tile.time` / `tile.avgSpeed` / `tile.avgBpm` | Time / Avg speed / Avg BPM |
 | `tile.avg` | avg {n} |
-| `tile.hrGrips` / `tile.hrGripsNone` / `tile.hrStrap` / `tile.hrNone` | Hold the grips / No reading from the grips — try a strap / Reconnecting strap… / No heart rate |
+| `tile.hrMeasuring` / `tile.hrGrips` / `tile.hrGripsNone` / `tile.hrStrap` / `tile.hrNone` | Measuring… / Hold the grips / No reading from the grips — try a strap / Reconnecting strap… / No heart rate |
 | `tile.hrMax` / `tile.kj` | {n}% max / {n} kJ |
 | `zone.full` | Zone {n} · {name} — {descriptor} |
 | `zone.short` | Z{n} {name} |

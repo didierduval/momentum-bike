@@ -7,6 +7,7 @@
 // (every lookup ignores the query), so a CDN edge still holding the previous version's plain URLs right after a
 // deploy can never mix old files into the new cache. VERSION must therefore change with every deploy.
 // 1.1: a tap on an interval-alert notification focuses the open Momentum window, or opens one (notificationclick).
+// 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
 const VERSION = '1.1.0';
@@ -41,6 +42,7 @@ const PRECACHE = [
   './js/ble/protocols/ftms.js',
   './js/ble/protocols/hrs.js',
   './js/ride/alerts.js',
+  './js/ride/grip-hr.js',
   './js/ride/cues.js',
   './js/ride/insights.js',
   './js/ride/metrics.js',
@@ -128,6 +130,10 @@ async function precache() {
     try {
       const response = await fetch(new Request(versionedUrl(path), { cache: 'reload' }));
       if (!response || !response.ok) throw new Error(`HTTP ${response ? response.status : 'error'}`);
+      // 1.2: read a copy of the body to the end now (the response keeps it buffered for cache.put), so each download
+      // finishes at once. Unread, every body held its connection until all were in: over HTTP/1.1 (6 connections
+      // per host) the other downloads then never started and the install hung.
+      await response.clone().arrayBuffer();
       return [shellUrl(path), response];
     } catch (err) {
       failed.push(path);

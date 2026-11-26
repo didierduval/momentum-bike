@@ -17,6 +17,7 @@ import {
 } from './metrics.js';
 import { resolveSources } from './sources.js';
 import { SLOT_KEYS, assignSlots } from './slots.js';
+import { GripHrFilter } from './grip-hr.js';
 
 /** Thresholds and timings (CONTRACT_CHANGES §3.2, UX §7.1–7.12, D5); tests assert them. */
 export const RECORDER_RULES = Object.freeze({
@@ -444,6 +445,7 @@ export class RideRecorder extends Emitter {
   #bikeConnected = false;
   #hrmConnected = false;
   #buf = newBuffers();
+  #gripHr = new GripHrFilter();       // 1.2: the console's count-up at each new grip contact is not a reading (D19)
   #counters = newCounters();
   #lastBikeAt = null;
   #cursor;                            // epoch ms: start of the next tick to process
@@ -557,8 +559,16 @@ export class RideRecorder extends Emitter {
     for (const [field, name] of BIKE_FIELDS) {
       if (!isNum(reading[field])) continue;
       this.#seen[field] = true;
-      const v = GATES[field](reading[field]);
+      let v = GATES[field](reading[field]);
+      if (field === 'heartRate' && v !== null) v = this.#gripHr.push(v, at);   // null while the console counts up
       if (!first && v !== null) pushSorted(this.#buf[name], at, v);
+    }
+    // The grips were let go (the console's 0 bpm: hrContact 0): no grip value from now on, not 5 s later, and
+    // the next reading is a new contact.
+    if (reading.hrContact === 0) {
+      this.#gripHr.release();
+      const grips = this.#buf.hrBike;
+      if (grips.length && grips[grips.length - 1].v !== null) pushSorted(grips, at, null);
     }
   }
 
@@ -576,6 +586,7 @@ export class RideRecorder extends Emitter {
     this.#bikeConnected = next;
     this.#counters = newCounters();
     this.#pedalStreak = 0;
+    this.#gripHr.release();   // a (re)connect starts a new grip contact
     if (!next) {
       this.#seen = newSeen();
       this.#buf = { ...newBuffers(), hrStrap: this.#buf.hrStrap };
@@ -829,6 +840,7 @@ export class RideRecorder extends Emitter {
       goal: goalProgress(ride?.goal ?? null, { movingSec, distanceM: summary.distanceM, kcal: summary.kcal }),
       hrSource: live.hrSource,
       hrStale: live.hrStale,
+      hrMeasuring: live.hrMeasuring,
       hrSeenThisRide: ride?.hrSeen ?? false,
       dataAgeSec: this.#lastBikeAt === null ? null : Math.max(0, (now - this.#lastBikeAt) / 1000),
       pauseKind: this.#pauseKind(now),
@@ -1429,6 +1441,7 @@ export class RideRecorder extends Emitter {
       levels: cfg.levels,
       achievements: [],
       autoFinished,
+      gripHrClean: true,   // 1.2: recorded without the console's count-up (the start-up cleanup skips it, D19)
       schema: 2,
     };
     if (cfg.sources.power === 'estimate') out.powerModel = POWER_MODEL_ID;
@@ -1539,6 +1552,8 @@ export class RideRecorder extends Emitter {
       heartRate,
       hrSource,
       hrStale: heartRate === null && hrSource !== null,
+      // 1.2: the hands are on the grips but the console is still counting up from its default (UX §7.22)
+      hrMeasuring: heartRate === null && hrSource === 'grips' && this.#gripHr.measuring(now, F.hr),
     };
   }
 

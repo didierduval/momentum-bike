@@ -18,6 +18,11 @@ const RECONNECT_DELAYS = Object.freeze([1000, 2000, 4000, 8000, 10000]);   // BL
 const MAX_STEP_S = 5;               // longer timer gaps (suspended tab) are not integrated
 const LOG_MAX = 500;
 const KMH_PER_RPM = 0.2579;         // Toputure firmware: speed is cadence × this constant
+// 1.2 (UX §7.22, D19): like the TEB6 console, the grips' value starts every new contact at 72 bpm and counts up
+// 3 bpm every 2 s until it meets the pulse, then follows it; letting go sends 0 (no contact).
+const GRIP_DEFAULT_BPM = 72;
+const GRIP_STEP_BPM = 3;
+const GRIP_STEP_MS = 2000;
 const WARMUP_S = 180;               // the rider eases in over the first 3 minutes
 const SURGE_EVERY_S = 75;           // mean gap between surges once warmed up
 const COAST_EVERY_S = 300;          // mean gap between short coasting breaks once warmed up
@@ -324,6 +329,7 @@ export class SimulatedBike extends Emitter {
   #retryForever = false;
   #lastDataAt = null;
   #firstPending = false;
+  #grip = { shown: null, stepAt: 0, met: false };   // teb6: the console's grip value (GRIP_* above)
   #mode = 'resistance';     // smart: 'resistance' | 'erg' | 'sim'
   #targetPower = 0;
   #simParams = { windSpeed: 0, grade: 0, crr: 0.004, cw: 0.51 };
@@ -725,6 +731,7 @@ export class SimulatedBike extends Emitter {
     this.#lastError = null;
     this.#drop = null;
     this.#firstPending = true;
+    this.#grip = { shown: null, stepAt: 0, met: false };
     this.#lastTickAt = this.#timers.now();
     this.#ticker = this.#every(TICK_MS, () => this.#tick());
     this.#setState('connected');
@@ -850,7 +857,12 @@ export class SimulatedBike extends Emitter {
       elapsed: Math.floor(this.#elapsedS),
     };
     if (smart) reading.resistance = this.#smartLevelNow();
-    if (heartRate != null) reading.heartRate = heartRate;
+    const gripHr = smart ? heartRate : this.#gripConsole(heartRate, at);
+    if (gripHr != null) reading.heartRate = gripHr;
+    else if (this.#grip.released) {
+      this.#grip.released = false;
+      reading.hrContact = 0;   // the grips were let go (once, as BikeConnection sends it)
+    }
     for (const key of Object.keys(reading)) {
       if (key !== 'source' && !Number.isFinite(reading[key])) delete reading[key];
     }
@@ -864,9 +876,38 @@ export class SimulatedBike extends Emitter {
     if (reading.heartRate != null) {
       this.#addLog('rx', `Heart Rate: ${reading.heartRate} bpm (grips)`,
         { uuid: CHR.HR_MEASUREMENT, hex: toHex([0, reading.heartRate]) });
+    } else if (reading.hrContact === 0) {
+      this.#addLog('rx', 'Heart Rate: 0 bpm (grips released)', { uuid: CHR.HR_MEASUREMENT, hex: toHex([0, 0]) });
     }
     this.#lastDataAt = at;
     this.emit('data', reading);
+  }
+
+  /**
+   * teb6 grips as the console shows them: a new contact starts at GRIP_DEFAULT_BPM and steps up GRIP_STEP_BPM every
+   * GRIP_STEP_MS until within a step of the pulse, then follows the pulse. Letting go marks a release.
+   * @param {number|null} pulse the rider's heart rate while the grips are held, else null
+   * @param {number} at ms
+   * @returns {number|null} the value the console sends, or null while the grips are free
+   */
+  #gripConsole(pulse, at) {
+    const g = this.#grip;
+    if (pulse == null) {
+      if (g.shown !== null) this.#grip = { shown: null, stepAt: 0, met: false, released: true };
+      return null;
+    }
+    if (g.shown === null) {
+      this.#grip = { shown: GRIP_DEFAULT_BPM, stepAt: at, met: false };
+    } else if (!g.met && pulse - g.shown > GRIP_STEP_BPM) {
+      if (at - g.stepAt >= GRIP_STEP_MS) {
+        g.shown += GRIP_STEP_BPM;
+        g.stepAt = at;
+      }
+    } else {
+      g.met = true;
+      g.shown = pulse;
+    }
+    return this.#grip.shown;
   }
 
   /** Smart profile: watts the brake produces at this cadence in the current mode. */

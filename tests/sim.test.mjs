@@ -10,7 +10,7 @@ const TEB6_CAPS = {
   resistance: false, resistanceControl: null, powerControl: null, simulation: false,
 };
 const FIELDS = new Set([
-  'source', 'at', 'first', 'power', 'cadence', 'speed', 'distance', 'energy', 'heartRate', 'elapsed',
+  'source', 'at', 'first', 'power', 'cadence', 'speed', 'distance', 'energy', 'heartRate', 'elapsed', 'hrContact',
 ]);
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const IBD_UUID = '00002ad2-0000-1000-8000-00805f9b34fb';

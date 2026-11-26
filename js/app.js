@@ -760,6 +760,7 @@ async function start() {
     for (const name of Object.keys(LAZY_MODULES)) loadModule(name);
     await loadLastFinished();
     await refreshRecords();
+    cleanSavedGripHr();   // 1.2 (D19): in the background, once per saved grip ride
     startTimers();
     startRouter();
     await runCrashRecovery();
@@ -946,7 +947,11 @@ function wire() {
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
-  ev.on('ride-updated', () => refreshRecords());
+  ev.on('ride-updated', (p) => {
+    refreshRecords();
+    // a restore (History: restored; Settings: reason 'restore') can bring back rides saved before 1.2 (D19)
+    if (p?.restored === true || p?.reason === 'restore') cleanSavedGripHr();
+  });
   ev.on('ride-deleted', (p) => {
     // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)
     const ids = typeof p === 'string' ? [p] : Array.isArray(p?.ids) ? p.ids : [p?.id ?? p?.ride?.id ?? null];
@@ -2307,6 +2312,36 @@ function refreshRecords() {
     recordsRun = null;
   });
   return recordsRun;
+}
+
+let gripCleanRun = null;
+
+/**
+ * 1.2 (UX §7.22, ARCHITECTURE §10 D19): saved grip-heart-rate rides lose the console's count-up, once each (the
+ * cleaned ride carries gripHrClean, as every ride recorded since 1.2 does). Runs in the background at start-up and
+ * after a restore; one run at a time; open views reload on the 'ride-updated' it emits.
+ * @returns {Promise<number>} rides cleaned
+ */
+function cleanSavedGripHr() {
+  gripCleanRun ??= (async () => {
+    let count = 0;
+    try {
+      for (const ride of await ctx.db.rides.list()) {
+        if (ride?.gripHrClean === true || ride?.sources?.hr !== 'grips' || metrics.isDemoRide(ride)) continue;
+        const out = metrics.cleanRideGripHr(ride, await ctx.db.streams.get(ride.id));
+        if (!out) continue;
+        await ctx.db.rides.put(out.ride, out.streams);
+        count += 1;
+      }
+    } catch (err) {
+      console.warn('[app] grip heart-rate cleanup', err);
+    }
+    if (count) ctx.events.emit('ride-updated', { all: true, count, reason: 'grip-hr' });
+    return count;
+  })().finally(() => {
+    gripCleanRun = null;
+  });
+  return gripCleanRun;
 }
 
 async function loadLastFinished() {

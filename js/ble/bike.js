@@ -130,6 +130,7 @@ export class BikeConnection extends BleDevice {
   #encoding = null; // per device: Set Target Resistance encoding that worked
   #lastPrimaryAt = 0;
   #bikeHrAt = 0;
+  #gripContact = false; // 1.2: a valid 0x2A37 value came since the last "no contact" (D19)
   #ctrl = freshControl();
   #fs = freshFitShow();
   #csc = null;
@@ -605,7 +606,15 @@ export class BikeConnection extends BleDevice {
   #onBikeHeartRate(dv) {
     const parsed = parseHeartRate(dv);
     const fields = parsed.contactDetected === false ? {} : heartRateToReading(parsed);
-    if (inRange(fields.heartRate, LIMITS.hrMin, LIMITS.hrMax)) this.#bikeHrAt = this._now();
+    if (inRange(fields.heartRate, LIMITS.hrMin, LIMITS.hrMax)) {
+      this.#bikeHrAt = this._now();
+      this.#gripContact = true;
+    } else if (this.#gripContact && (parsed.contactDetected === false || parsed.heartRate === 0)) {
+      // 1.2 (D19): the grips were let go (the TEB6 sends 0 bpm): one hrContact 0 so the recorder ends the grip value
+      // at once and treats the next one as a new contact; the zeros that follow are not data.
+      this.#gripContact = false;
+      fields.hrContact = 0;
+    }
     const sent = this.#emitBike(fields, 'hrs');
     if (isNum(sent.heartRate)) return `${sent.heartRate} bpm (bike)`;
     return parsed.contactDetected === false ? 'no skin contact' : 'no value (grips released)';
@@ -660,6 +669,7 @@ export class BikeConnection extends BleDevice {
       out.heartRate = f.heartRate;
     }
     if (origin === 'hrs' && Array.isArray(f.rr) && f.rr.length) out.rr = f.rr.filter(isNum);
+    if (origin === 'hrs' && f.hrContact === 0) out.hrContact = 0;
     const learn = [...announced, ...Object.keys(out)];
     if (!Object.keys(out).length) {
       this.#learn(learn);

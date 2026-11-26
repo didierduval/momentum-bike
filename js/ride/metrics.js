@@ -8,7 +8,8 @@
 import {
   estimatePower, kcalFromHr, kcalFromWork, virtualSpeedKmh, POWER_MODEL_ID,
 } from './power-model.js';
-import { BEST_WINDOWS, rpeLoad } from './insights.js';
+import { BEST_WINDOWS, isDemoRide, rpeLoad } from './insights.js';
+import { cleanGripHr } from './grip-hr.js';
 import { ageFromBirthYear, effectiveFtp, effectiveMaxHr, maxHrSource } from '../core/settings.js';
 
 export * from './power-model.js';
@@ -756,4 +757,41 @@ export function recomputeRide(ride, streams, settings) {
     out.powerModel = POWER_MODEL_ID;
   }
   return { ride: out, streams: next };
+}
+
+/**
+ * 1.2 (UX §7.22, ARCHITECTURE §10 D19): a saved grip-heart-rate ride without the console's count-up. Each contact's
+ * warm-up seconds lose their value (cleanGripHr), then only the heart-rate figures of the ride and its laps are
+ * worked out again, with the profile the ride was saved with: power, distance, kcal, load and the rest stay as
+ * saved. Once only — the result carries gripHrClean (cleaning twice could take a real low value for a count-up).
+ * Null for rides that need nothing: already clean (every ride recorded since 1.2), another heart-rate source, demo
+ * rides, no heart-rate stream. Inputs are not mutated.
+ * @param {object} ride
+ * @param {object} streams
+ * @returns {{ ride: object, streams: object, removed: number }|null}
+ */
+export function cleanRideGripHr(ride, streams) {
+  if (!ride || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) return null;
+  if (!Array.isArray(streams?.hr)) return null;
+  const { hr, removed } = cleanGripHr(streams.hr, streams.t);
+  const next = { ...streams, hr };
+  const sm = ride.summary ?? {};
+  const prof = {
+    ftp: sm.ftp, ftpProvisional: sm.ftpProvisional, weightKg: sm.weightKg, maxHr: sm.profileMaxHr,
+    restHr: sm.profileRestHr, hrZoneMethod: sm.hrZoneMethod, maxHrSource: sm.maxHrSource,
+  };
+  const keep = (s) => ({ elapsedSec: s?.elapsedSec, pausedSec: s?.pausedSec, onTargetSec: s?.onTargetSec });
+  const withHr = (old, fresh) => ({
+    ...old,
+    avgHr: fresh.avgHr, maxHr: fresh.maxHr, hrCoverage: fresh.hrCoverage, hrZoneSecs: fresh.hrZoneSecs,
+    ef: fresh.ef, decoupling: fresh.decoupling, best: { ...old?.best, hr: fresh.best.hr },
+  });
+  const summary = withHr(sm, summarize(next, prof, { ...keep(sm), rpe: ride.rpe }));
+  const laps = Array.isArray(ride.laps)
+    ? ride.laps.map((lap) => ({
+      ...lap,
+      summary: withHr(lap.summary, summarize(sliceStreams(next, lap.startIdx, lap.endIdx), prof, keep(lap.summary))),
+    }))
+    : ride.laps;
+  return { ride: { ...ride, summary, laps, gripHrClean: true }, streams: next, removed };
 }

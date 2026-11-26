@@ -201,6 +201,10 @@ Behaviour additions:
 - Heart rate (already in `bike.js`, now contract): a value outside 30–240 bpm — including the 0 that Toputure
   consoles send while the grips are released — is dropped (the `Reading` has no `heartRate`); a fresh 0x180D value
   (≤ 5 s old) wins over the FTMS field. The recorder therefore never sees a fake 0 bpm.
+- Grip release (1.2, D19): the first 0x2A37 "no contact" (contact bit off, or 0 bpm) after a valid grip value goes
+  out once as a `Reading` `{ source: 'bike', at, hrContact: 0 }`; the zeros that follow are not data. The FTMS HR
+  field's 0 is never a release (some modules keep it at 0 while 0x2A37 reads). The recorder ends the grip value at
+  once and treats the next one as a new contact; the demo bike's teb6 grips send it too.
 - `setResistance(level)` resolves `true` when the control point accepts; the UI confirms through the reported
   resistance (UX §7.9).
 - Diagnostics log (1.0.1, `BleDevice` in `js/ble/base.js`, so the strap too): `getLog()` entries are `{ seq, at,
@@ -324,6 +328,7 @@ class RideRecorder extends Emitter {
   target: { zone, lowW, highW, recipe } | null,   // NEW recipe = metrics.powerRecipe(...)
   goal: GoalProgress | null,                      // NEW metrics.goalProgress(goal, stats)
   hrSource: 'strap'|'grips'|null, hrStale: bool,  // NEW
+  hrMeasuring: bool,                              // 1.2: grips held, the console still counting up (no value yet)
   hrSeenThisRide: bool,                           // NEW false until the first valid HR of this ride → the UI says
                                                   //     "No reading from the grips — try a strap" after 120 s moving
   dataAgeSec,                                     // NEW seconds since the last bike reading
@@ -566,6 +571,10 @@ Pure (no DOM) so it can be unit-tested; the only place English text lives.
   calibrationPct: 100, levels: 16,                               // NEW power-model inputs (for recompute)
   achievements: [Achievement],                                   // NEW computed at save, never recomputed
   autoFinished: false,                                           // NEW true when saved after 60 min paused
+  gripHrClean: true,                                             // 1.2: heart rate without the console's grip
+                                                                 //      count-up (set on every ride recorded since
+                                                                 //      1.2; older grip rides get it from the
+                                                                 //      one-time cleanup, D19). Absent = not cleaned.
   schema: 2 }                                                    // CHANGED
 ```
 Auto-name at save: `format.rideName(startedAt, goal)`.
@@ -750,7 +759,9 @@ hidden; drops speech queued > 5 s).
 ```
 No `orientation` member (respect the phone's rotation lock). Service-worker cache prefix `momentum-shell-`; the
 install (1.0.1) fetches each precached file as `<file>?v=<VERSION>` with `cache: 'reload'` and stores it under the
-plain URL (lookups ignore the query), so `VERSION` must change with every deploy; the `activate` step deletes
+plain URL (lookups ignore the query), so `VERSION` must change with every deploy; since 1.2 it reads each download
+to the end as it arrives (a `clone()` drained with `arrayBuffer()`), because unread bodies held their connections
+and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2 hid it); the `activate` step deletes
 **only** caches whose name starts with `momentum-shell-` and is not the current version (on a shared origin such as
 `<user>.github.io` other apps' caches live next to ours).
 

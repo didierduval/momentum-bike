@@ -270,7 +270,7 @@ test('finish(): a schema-2 ride whose summary is metrics.summarize of the return
       source: 'bike', device: { name: 'Toputure TEB6', protocol: 'ftms' }, summary: null, laps: null,
       goal: { type: 'free', value: null, zone: null },
       sources: { power: 'estimate', speed: 'bike', kcal: 'power', hr: 'grips', level: 'manual' },
-      calibrationPct: 100, levels: 16, achievements: [], autoFinished: false, schema: 2,
+      calibrationPct: 100, levels: 16, achievements: [], autoFinished: false, gripHrClean: true, schema: 2,
       powerModel: 'qz-baseline-geo-v1',
     },
   );
