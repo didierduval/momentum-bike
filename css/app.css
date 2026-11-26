@@ -1636,6 +1636,23 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ftp b { font-size: 22px; font-weight: var(--fw-heavy); line-height: 1.2; }
 .ftp :is(small, span) { font-size: 13px; color: var(--c-text-2); }
 
+/* 1.4 Year in review (UX §7.31, ARCHITECTURE §10 D27): the Progress card — a 42 px calendar tile, the year's title,
+   "1240 km · 52 h", the ride count and "See your year" — and the #/year page, whose totals are a 2-column grid of
+   .stat cells (two columns at every width: "52 h 14 min" needs half a 360 px card). The page's highlights reuse
+   .records / .record-row and its chart the .chart container (data-chart="months", drawn by js/ui/year-chart.js). */
+.year-card { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; }
+.year-card__ic { grid-row: 1 / span 2; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+                 background: var(--c-brand-soft); color: var(--c-brand); }
+.year-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.year-card__big { margin-top: 2px; font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.25;
+                  letter-spacing: var(--ls-title); font-variant-numeric: tabular-nums lining-nums; }
+.year-card__sub { font-size: 13px; line-height: 1.4; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.year-card__go { grid-column: 2; justify-self: start; }
+.year__totals { --gap: 16px 12px; }
+.year__totals .stat__val { font-variant-numeric: tabular-nums lining-nums; }
+.year__totals .stat__val .tag { margin-left: 6px; }
+.chart[data-chart="months"] .chart__canvas, .chart__canvas[data-chart="months"] { height: 160px; }
+
 /* Onboarding overlay */
 .onb { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

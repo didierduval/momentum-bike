@@ -14,6 +14,7 @@ import { t } from '../strings.js';
 import { clampStep, pressRepeat } from '../sheets.js';
 import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
 import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
+import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
 
 /** Minutes per week, power curve and records need this many non-demo rides (UX §5.6). */
 export const MIN_RIDES = 3;
@@ -301,6 +302,7 @@ class ProgressView {
       this.ftpSuggestCard(rides, settings, now),
       this.goalCard(rides, settings, now),
       this.streaksCard(rides, settings, now),
+      yearCard(this.ctx, rides, now),   // 1.4 year in review: "2026 so far · 1240 km · 52 h" → #/year (UX §7.31)
       this.loadCard(rides, now),
       this.minutesCard(rides, settings, now, n),
       this.curveCard(rides, now, n),

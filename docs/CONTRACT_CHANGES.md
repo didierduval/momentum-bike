@@ -23,6 +23,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+| Year in review (1.4, D27) | new pure `js/ride/year-review.js` (§5.5), route `#/year` / `data-route="year"` (§8.1), charts.js shares its shell and primitives (§8.4), `js/ui/views/year.js` + `js/ui/year-chart.js` (§8.6). No setting, no stored data. |
 
 ---
 
@@ -570,6 +571,28 @@ export function speech(key, params) → string                         // "about
 ```
 Pure (no DOM) so it can be unit-tested; the only place English text lives.
 
+### 5.5 `js/ride/year-review.js` (NEW 1.4, ARCHITECTURE §10 D27, UX §7.31)
+```js
+YEAR_RANGE = { min: 1970, max: 9999 }; REVIEW_MONTH = 0 /* January */; TIE_METRES = 10
+isReviewYear(year) → boolean
+yearBounds(year) → { from, to } | null        // local midnight of 1 Jan and of the next 1 Jan: the year is [from, to)
+yearOf(ms) → number | null                    // local calendar year
+yearIsOver(year, now) → boolean               // now ≥ next 1 January ("so far" → "in review")
+yearRides(rides, year) → Ride[]               // non-demo rides started in the year, oldest first
+reviewYears(rides, { now }) → number[]        // years with non-demo rides, newest first, never after now's year
+cardYear(rides, { now }) → number | null      // January: last year if it has rides; else the newest year with rides
+bestMonth(months) → { month, rides, distanceM, movingSec } | null   // distance to 10 m → whole seconds → earlier month
+yearReview(rides, year, { now }) →
+  { year, from, to, final /* year over */, current /* holds now */,
+    rides, distanceM, movingSec, kcal,                                 // = rideTotals(rides, { from, to })
+    months: [{ month /* 0–11 */, from, to, rides, distanceM, movingSec, kcal, future, current }],   // January first
+    bestMonth: { month, rides, distanceM, movingSec } | null,
+    longestRide: { rideId, startedAt, movingSec, distanceM /* null without */ } | null,   // records().longestRide
+    longestStreak: { days, from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' } | null,                // inside the year (§7.14)
+    demoRides } | null                                                 // null for anything but a review year
+```
+Pure (no DOM, no clock, no copy). Reads only saved rides (`rides.list()` shape: summary, source, startedAt, id).
+
 ---
 
 ## 6. Data layer
@@ -652,6 +675,9 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
 - Router: parses query strings (`?new=1`, `?go=1`); `data-route` = `ride|history|detail|summary|progress|settings|
   diagnostics`; **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
   `{ overlay: id }` history states (same hash) so Back closes them; the live view pushes a guard state (UX §7.11).
+- NEW 1.4 (D27): `#/year` → `data-route="year"`, view `js/ui/views/year.js`; the Progress tab stays current
+  (`tabFor('year')` = `#/progress`) and `parentHash()` of `year` is `#/progress`. No query: the year shown is the view's
+  session memory (`yearMemory`, set by the Progress card and the year chips).
 
 ### 8.2 `ctx` additions
 ```js
@@ -691,6 +717,12 @@ auto-lock, UX §7.10).
 `trend(canvas, data, opts)` · `lanes(canvas, data, opts)` · `rideChart(canvas, data, opts)` ·
 `powerCurve(canvas, series, opts)` · `fitness(canvas, series, opts)` · `volume(canvas, weeks, opts)` · `ringSvg(size,
 stroke)`; each returns `{ update(data), destroy() }` (UX §10).
+NEW 1.4 (D27): charts.js also exports `shell(canvas, { kind, scrub, draw })` (sizing, scheduling, `palette()` at every
+draw, the redraw on a `data-theme` change, scrub, `.chart` parts; returns `{ now, aria, legend, destroy, … }`) and the
+primitives `label`, `textWidth`, `hline`, `topRounded`, `hairline`, for charts that live in their own module:
+`js/ui/year-chart.js` `monthChart(canvas, { months: [{ letter, value /* display units */, readout, future, current }],
+best, bestLabel, unit, aria, empty })` → `{ update(data), destroy() }` (UX §7.31), with the pure `niceStep()`,
+`axisTicks()`, `tickText()`, `scrubIndex()`.
 
 ### 8.5 `js/ui/feedback.js`
 `unlock()` (call inside the first Connect / Start / Demo / Get started tap) · `play(soundKind)` · `vibrate(pattern)`
@@ -707,6 +739,7 @@ hidden; drops speech queued > 5 s).
 | `views/detail.js` | summary (`?new=1`) and ride detail | §5.3–5.4 |
 | `views/history.js` | month card, week groups, rows, backup / restore | §5.5 |
 | `views/progress.js` | all Progress cards | §5.6 |
+| `views/year.js` (1.4) | the Progress year card (`yearCard()`), the `#/year` page, their pure models | §7.31 |
 | `views/settings.js` | settings list and value sheets | §5.7 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
@@ -815,6 +848,10 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
+- Year in review (D27, `tests/year-review.test.mjs`): year boundaries in local time (DST, 31 Dec 23:59 / 1 Jan
+  00:00), months, totals = rideTotals, an empty year, demo rides, imperial, ties (best month, longest ride, streak),
+  the streak inside the year (New Year split), `cardYear` in and after January, titles, grouping, dates, the card and
+  page models, the chart scale and scrub, the `#/year` route and the Progress / precache hooks.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

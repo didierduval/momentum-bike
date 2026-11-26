@@ -50,6 +50,7 @@ const PRECACHE = [
   './js/ride/recorder.js',
   './js/ride/slots.js',
   './js/ride/sources.js',
+  './js/ride/year-review.js',      // 1.4 year in review
   './js/data/db.js',
   './js/data/export.js',
   './js/ui/charts.js',
@@ -61,6 +62,8 @@ const PRECACHE = [
   './js/ui/live-sheets.js',
   './js/ui/home-cards.js',
   './js/ui/reminders.js',
+  './js/ui/year-chart.js',         // 1.4 year in review
+  './js/ui/views/year.js',         // 1.4 year in review
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

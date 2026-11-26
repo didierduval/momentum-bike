@@ -57,7 +57,8 @@ export const TIMING = Object.freeze({
 export const SHORT_RIDE = Object.freeze({ movingSec: 60, distanceM: 200 });
 
 /** Every data-route value (UX §3.1). */
-export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics']);
+export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics',
+  'year']);   // 1.4 year in review (UX §7.31)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -66,16 +67,19 @@ const VIEW_MODULES = Object.freeze({
   progress: './ui/views/progress.js',
   settings: './ui/views/settings.js',
   diagnostics: './ui/views/diagnostics.js',
+  year: './ui/views/year.js',   // 1.4 year in review (UX §7.31): a Progress sub-page
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
   onboarding: './ui/views/onboarding.js',
 });
-const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics']);
+const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics',
+  'year']);   // 1.4 year in review: #/year
 const TAB_OF = Object.freeze({
   ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
   diagnostics: '#/settings', summary: null,
+  year: '#/progress',   // 1.4 year in review: the Progress tab stays current
 });
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 const STEAL_KEY = 'momentum.steal';
@@ -226,6 +230,7 @@ export function parentHash(r, { rideActive = false } = {}) {
   if (rideActive) return '#/ride';
   if (r?.route === 'detail') return '#/history';
   if (r?.route === 'diagnostics') return '#/settings';
+  if (r?.route === 'year') return '#/progress';   // 1.4 year in review
   return '#/ride';
 }
 

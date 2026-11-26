@@ -960,6 +960,24 @@ export const STRINGS = Object.freeze({
   'prog.empty': 'Ride 3 times to see trends.',
   'prog.noPower': 'Power records need power data.',
 
+  // 1.4 Year in review (UX §7.31, ARCHITECTURE §10 D27): the Progress card and the #/year page (copy deck §9.9); the
+  // page also uses prog.totals.*, prog.rec.longestRide / .longestStreak, hist.week.totals, unit.rides, unit.days,
+  // hist.empty.title / .start and common.back
+  'year.title.sofar': '{year} so far',
+  'year.title.review': '{year} in review',
+  'year.card.line': '{distance} · {time}',
+  'year.card.go': 'See your year',
+  'year.chips': 'Year',
+  'year.high': 'Highlights',
+  'year.best': 'Best month',
+  'year.ride.sub': '{date} · {distance}',
+  'year.chart.title': 'Distance per month',
+  'year.chart.readout': '{month} · {distance} · {rides}',
+  'year.chart.aria': 'Distance per month in {year}, best month {month} with {distance}',
+  'year.chart.empty': 'No distance recorded in {year}.',
+  'year.empty': 'Your year fills in as you ride.',
+  'year.demo': "Demo rides don't count toward your year.",
+
   // §9.10 Settings — §5.7 rows as set.<group>.<row>, .help, .<option>, then the additional strings
   'set.title': 'Settings',
   'set.group.you': 'You',
