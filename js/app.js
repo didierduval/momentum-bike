@@ -57,7 +57,8 @@ export const TIMING = Object.freeze({
 export const SHORT_RIDE = Object.freeze({ movingSec: 60, distanceM: 200 });
 
 /** Every data-route value (UX §3.1). */
-export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics']);
+export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics',
+  'badges']);   // 1.4 badges (UX §5.6.1): a sub-page of Progress
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -66,16 +67,19 @@ const VIEW_MODULES = Object.freeze({
   progress: './ui/views/progress.js',
   settings: './ui/views/settings.js',
   diagnostics: './ui/views/diagnostics.js',
+  badges: './ui/views/badges.js',   // 1.4 badges (UX §5.6.1, D26)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
   onboarding: './ui/views/onboarding.js',
 });
-const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics']);
+const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics',
+  'badges']);   // 1.4 badges
 const TAB_OF = Object.freeze({
   ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
   diagnostics: '#/settings', summary: null,
+  badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
 });
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 const STEAL_KEY = 'momentum.steal';
@@ -212,7 +216,10 @@ export function redirectFor(r, { rideActive = false } = {}) {
   return null;
 }
 
-/** Tab (href) that is current for a route: detail → History, diagnostics → Settings, summary → none. */
+/**
+ * Tab (href) that is current for a route: detail → History, diagnostics → Settings, badges → Progress (1.4),
+ * summary → none.
+ */
 export function tabFor(route) {
   return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
 }
@@ -226,6 +233,7 @@ export function parentHash(r, { rideActive = false } = {}) {
   if (rideActive) return '#/ride';
   if (r?.route === 'detail') return '#/history';
   if (r?.route === 'diagnostics') return '#/settings';
+  if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   return '#/ride';
 }
 

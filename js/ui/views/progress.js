@@ -11,6 +11,7 @@ import {
   suggestFtp, trainingLoad, weekProgress,
 } from '../../ride/metrics.js';
 import { t } from '../strings.js';
+import { badgesCard } from '../badges.js';   // 1.4 badges (UX §7.30): the card lives in its own module
 import { clampStep, pressRepeat } from '../sheets.js';
 import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
 import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
@@ -301,6 +302,7 @@ class ProgressView {
       this.ftpSuggestCard(rides, settings, now),
       this.goalCard(rides, settings, now),
       this.streaksCard(rides, settings, now),
+      badgesCard(this.ctx, rides, settings, now),   // 1.4 badges (UX §5.6, §7.30): count + latest, opens #/badges
       this.loadCard(rides, now),
       this.minutesCard(rides, settings, now, n),
       this.curveCard(rides, now, n),

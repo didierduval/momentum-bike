@@ -79,6 +79,7 @@ js/ble/hub.js           BikeHub — facade forwarding events/methods of the acti
 js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pause, laps
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/metrics.js      all stats math (pure)
+js/ride/badges.js       badges from the ride history: which ride earned each, the next one (pure, 1.4, §10 D26)
 js/data/db.js           IndexedDB persistence
 js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
@@ -86,6 +87,8 @@ js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
+js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
+js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
 docs/                   ARCHITECTURE.md (this), UX_SPEC.md, PROTOCOLS.md
@@ -635,3 +638,25 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `gripHrClean`; a crash-recovery snapshot carries it too, so a ride interrupted under 1.1 is saved unmarked and cleaned
   by the next run. The demo bike's teb6 grips copy the console. UX §7.22; CONTRACT_CHANGES §2.1, §4 (ride record and
   streams), §3.1 (snapshot), the stats shape.
+- **D26 Badges (1.4).** The rider wants "milestones you've earned and the next one to aim for, such as 10, 50 or 100
+  rides, 100, 500 or 1,000 km, hours ridden, and streaks". **Nothing is stored:** badges are a pure function of the ride
+  history, worked out each time Progress, the Badges page or a summary / ride detail renders, so a deleted, restored,
+  merged or recalculated ride, or a change of units, moves them with no migration, no backup field, no setting and no
+  kv record. **New module boundary**, three modules, all precached: **`js/ride/badges.js`** (pure, no copy) sits beside
+  `insights.js` because it is history maths on the same rules — it imports `isDemoRide`, `localDayKey` and `streak()`
+  from `metrics.js`, and `js/core` never imports `js/ride` — with `BADGE_GROUPS` (rides 10–1000, distance 100–10 000 km
+  or mi for imperial riders, moving time 10–500 h, streaks 3–100 days, longest ride 30–120 min: 30 badges),
+  `STREAK_DAY_SEC` (600, the §7.14 day), `badgeBoard(rides, { units, now })` — one pass over the non-demo rides, oldest
+  first: running totals of rides, distance in the rider's unit and moving time, streak days (a day counts once its
+  rides reach 10 min; the ride that takes it there extends the run ending the day before), the best single moving time;
+  every threshold goes to the ride that crossed it, with that ride's `startedAt`; the next badge per group with its
+  progress (the current streak from `metrics.streak()`, grace included); the latest badge — and
+  `badgesOfRide(rides, rideId, { units })`. Its streak runs equal `metrics.streak().bestDays` and
+  `records().longestStreak` (tested on random histories). **`js/ui/badges.js`**: names, progress lines, `DATE_LOCALE`
+  dates and numbers, the models of the page, the Progress card and the summary (header and achievement cards in the
+  shapes of `celebrationModel()` / `achievementCards()`), the medal and the Progress card's DOM. **`js/ui/views/badges.js`**:
+  the `#/badges` view. **Hooks:** `js/app.js` adds the route (`ROUTES`, `VIEW_MODULES`, `SIMPLE_ROUTES`, `TAB_OF` →
+  Progress, `parentHash` → `#/progress`; the active-ride pin covers it); `progress.js` one card after the streaks;
+  `detail.js` the badge cards after the stored achievements and the Badge header when the summary's would be Plain.
+  `index.html` gains `i-medal` and `i-stopwatch`. No new browser API. UX §5.4.1, §5.4.2, §5.6, §5.6.1, §7.30, §9.9.1,
+  §11.1; CONTRACT_CHANGES §5.5, §8.1, §8.6.

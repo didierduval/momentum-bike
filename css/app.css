@@ -1636,6 +1636,44 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ftp b { font-size: 22px; font-weight: var(--fw-heavy); line-height: 1.2; }
 .ftp :is(small, span) { font-size: 13px; color: var(--c-text-2); }
 
+/* 1.4 — Badges (UX §5.6.1, §7.30, ARCHITECTURE §10 D26). The medal: an earned badge is the sunset disc with an
+   on-brand icon (as .celebrate__medal and .ach__ic), the next one a dashed --c-outline ring on surface-2 with a text-2
+   icon (≥ 3:1 on the card in both themes). The Progress card: title and count, then one ≥ 56 px button row that opens
+   #/badges. The page: the count and lead, then one card per group — a three-column grid of earned badges (each a
+   button, ≥ 48 px, opening the ride that earned it) and the next badge with the goal bar's track and gradient fill
+   (--p, §4.6). Names wrap at spaces, never inside a number. Tokens only, so the light theme needs no rule of its own. */
+.medal { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+         background: var(--g-brand); color: var(--c-on-brand); }
+.medal .ic { width: 22px; height: 22px; }
+.medal--next { background: var(--c-surface-2); border: 1.5px dashed var(--c-outline); color: var(--c-text-2); }
+.badges-card__count, .badges-group__count { flex: none; font-size: 13px; line-height: 1.3; color: var(--c-text-2);
+                                            font-variant-numeric: tabular-nums lining-nums; }
+.badges-card__open { display: flex; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 56px; margin: -6px -8px;
+                     padding: 6px 8px; border-radius: var(--r-3); color: var(--c-text-1); text-align: left;
+                     transition: background-color var(--t-fast) var(--ease); }
+.badges-card__open:active { background-color: var(--c-surface-2); }
+.badges-card__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.badges-card__title { font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: break-word; }
+.badges-card__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.badges-lead { display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 0; }
+.badges-lead__count { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title); }
+.badges-lead__text { font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text-2); }
+.badges-group { display: flex; flex-direction: column; gap: 14px; }
+.badges-group > .card__head { margin-bottom: 0; }
+.badges-group__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.badges-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; height: 100%; min-height: 48px;
+               padding: 12px 4px 10px; border-radius: var(--r-3); background: var(--c-surface-2); color: var(--c-text-1); text-align: center;
+               transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.badges-tile:active { transform: scale(.98); background-color: var(--c-surface-3); }
+.badges-tile__label { font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.25; overflow-wrap: break-word; }
+.badges-tile__date { font-size: var(--fs-xs); line-height: 1.3; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.badges-next { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; }
+.badges-next__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.badges-next__main > .overline { margin-bottom: -4px; }
+.badges-next__label { font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.25; }
+.badges-next__progress { font-size: 13px; line-height: 1.35; color: var(--c-text-2); font-variant-numeric: tabular-nums lining-nums; }
+.badges-group__done .ic { color: var(--c-ok); }
+
 /* Onboarding overlay */
 .onb { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

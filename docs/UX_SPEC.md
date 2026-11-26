@@ -551,7 +551,8 @@ tokens (§2.1.1).
 ```
 `app.js` keeps these attributes on `<html>` up to date; CSS keys off them:
 - `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
-- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics`.
+- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges` (`badges`: 1.4,
+  §5.6.1).
 - `data-lock` = `on | off` (touch lock, §7.10).
 - `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
   (§7.23).
@@ -575,6 +576,7 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 | `#/progress` | Progress | `progress` | visible | `.page__head` "Progress" |
 | `#/settings` | Settings | `settings` | visible | `.page__head` "Settings" |
 | `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
+| `#/badges` (1.4) | Badges (§5.6.1) | `badges` | visible (Progress tab active) | `.topbar` back · "Badges" |
 
 Decisions:
 - **Paused hides the tab bar too.** A paused ride is still an active ride: leaving the live view invites forgotten
@@ -1168,6 +1170,18 @@ text-2), `.ride-row__kpi` (right column), `.ride-row__kpi-main` (18 / 700, optio
 `.streak__best` · `.load` (a `.card`), `.load__k` (3 columns), `.load__val` (24 / 700), `.load__label` (with a
 10 × 3 px series key), `.form-word` (12 / 700, info), `.load__note` · `.records`, `.record-row`, `.record-row__name`,
 `.record-row__val` (+ `.badge--new`), `.record-row__sub` (date) · `.totals` (holds a `.table--totals`) · `.ftp`.
+
+**Badges (1.4, §5.6, §5.6.1, §7.30)** — `.medal` (44 px circle: an earned badge `--g-brand` with a 22 px `--c-on-brand`
+icon; `.medal--next`, a badge still to earn: `--c-surface-2`, 1.5 px dashed `--c-outline`, text-2 icon; decorative,
+`aria-hidden`) · the Progress card `.badges-card` (a `.card`: `.card__head` with `.badges-card__count` 13 px text-2 on
+the right), `.badges-card__open` (the ≥ 56 px button row bleeding 8 px into the card padding: `.medal` ·
+`.badges-card__main` with `.badges-card__title` 16 / 700 and `.badges-card__sub` 13 px text-2 · `.list-row__chev`) ·
+the page: `.badges-lead` (`.badges-lead__count` 22 / 800, `.badges-lead__text` 14 px text-2), `.badges-group` (a
+`.card`, column, gap 14: `.card__head` with `.badges-group__count` 13 px text-2), `.badges-group__grid` (a `ul`,
+3 columns, gap 8) of `.badges-tile` (a button on surface-2, radius 16, ≥ 48 px: `.medal`, `.badges-tile__label`
+14 / 700, `.badges-tile__date` 12 px text-2), `.badges-next` (row: `.medal--next` + `.badges-next__main` with an
+`.overline`, `.badges-next__label` 16 / 700, a `.goalbar__track` holding a `.goalbar__fill`, `.badges-next__progress`
+13 px text-2), `.badges-group__done` (a `.dq` whose `i-check` is `--c-ok`).
 
 **Onboarding** — `.onb` (full-screen overlay on `--c-bg`), `.onb__top` (row), `.onb__dots`, `.onb__dot` (8 px; the
 current one 24 px wide in text-1), `.onb__skip` (a `.btn--text`), `.onb__step`, `.onb__icon` (96 px app icon),
@@ -1858,6 +1872,12 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   static `.confetti` (≤ 16 small gradient / zone-coloured pieces kept clear of the text; the medal scales in once,
   320 ms; nothing moves under reduced motion). Plain headers get neither.
 - Demo rides: plain header "Demo ride." with the line "Demo rides aren't counted in your progress."
+- **Badge (1.4, §7.30)**, between Streak and Plain: a non-demo ride with no PR, goal, weekly-goal or streak header
+  that earned a badge (worked out from the history when the summary opens) gets the medal with `i-medal`, the
+  overline "NEW BADGE" (`badge.cel.over`), the badge as headline ("50 rides"; with badges in several groups the first
+  group in page order, with several in one group the biggest) and the sub "Next: 100 rides" (`badge.cel.next`) or "The
+  last badge in this group" (`badge.cel.last`), with the confetti and the medal's scale-in of the other headers. The
+  insight card then shows its title (§5.4.2 item 5: the header is no longer Plain).
 
 #### 5.4.2 Summary order (portrait; landscape uses the same single column, max 640 px)
 1. `.topbar`: ✕ (→ `#/ride`) · "Ride saved" with a 16 px `i-check` in `--c-ok` · share `.icon-btn` (`i-share`) →
@@ -1877,6 +1897,7 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 | Goal | `i-target` | "Goal complete" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 in Zone 3"; others: "+2:14 over" |
 | Weekly goal | `i-ring` | "This week" | "150 of 150 min" | "Weekly goal done" |
 | Streak | `i-flame` | "Streak" | "7 days" / "4 weeks" | "Best: 9 days" / "Best: 11 weeks" |
+| Badge (1.4, §7.30; one per group the ride earned in, after the stored achievements; also in the ride detail) | `i-medal` | "Badge earned" | "50 rides" (with several in one group, the biggest) | "Next: 100 rides" (none once a later ride has earned it) / "The last badge in this group" |
 5. `.insight` card: title (§9.7; omitted when the header is Plain) + effort sentence + week line.
 6. "How did it feel?" `.rpe`: five chips Easy · Moderate · Hard · Very hard · All out (RPE 2 / 4 / 6 / 8 / 10),
    one tap saves immediately (`rides.update`), tap again to clear; caption under: the selected word.
@@ -1960,6 +1981,12 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
 3. **Streaks** (`.streaks`, two cards): "4 days · Ride streak · Best 9" and "6 weeks · Goal streak · Best 11"
    (`.streak__val` = number + `unit.days` / `unit.weeks`, singular for 1; 0 shows "0 days" and the label "Ride
    today to start one").
+
+   1.4 (§7.30): right after the streaks, the **Badges** card (`.badges-card`, title "Badges", the count on the right:
+   "10 of 30 earned", `badge.count`) with one button row that opens the Badges page (§5.6.1): the latest badge on its
+   medal — "25 hours" · "Latest badge · Tue 24 Nov" (`badge.card.latest`) — or, before the first badge, the next one
+   closest to done on a dashed medal — "Next: 30-minute ride" (`badge.card.next`) · "25 of 30 min in one ride". It works
+   from no ride at all ("0 of 30 earned" · "Next: 10 rides" · "0 of 10 rides").
 4. **Fitness & form** (`.load`, title "Fitness & form" + `.tag--est` when any load came from estimated power): three
    values Fitness 23 (CTL) · Fatigue 30 (ATL) · Form −7 with `.form-word` (Fresh / Balanced / Building /
    Overreaching, §7.14); 90-day chart (§10.7); note: "**Fitness +2 this week.** Fitness is your training load averaged
@@ -1982,6 +2009,29 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
   from the first ride; card 4 has its own 28-day rule.
 - No power at all in any ride: power curve and power records show `.chart__empty` "Power records need power data."
 - Landscape: rail + centred 640 px column.
+
+#### 5.6.1 Badges (`#/badges`, 1.4; rules §7.30, ARCHITECTURE §10 D26)
+A sub-page of Progress, opened from its Badges card. `.topbar`: back `.icon-btn` (`i-arrow-left`, "Back" — the
+previous in-app entry, else `#/progress`) · "Badges" (`badge.title`, the page's `h1`) · an empty right cell that keeps
+the title centred. The tab bar stays, with Progress current; while a ride is active the router sends `#/badges` to
+`#/ride` (§3.2). The body, top to bottom:
+1. `.badges-lead`: the count "10 of 30 earned" (`badge.count`) and the line `badge.lead` ("Milestones from your rides,
+   and the next one to aim for. Demo rides don't count.").
+2. One `.badges-group` card per group, in page order — Rides · Distance · Time · Streaks · Longest ride
+   (`badge.group.*`) — headed by its title and its count ("2 of 7", `badge.group.count`):
+   - the badges earned, smallest first, in a three-column grid of `.badges-tile` buttons: the sunset medal with the
+     group's icon, the badge ("25 rides") and the date of the ride that earned it ("Fri 6 Nov"); a tap opens that ride
+     (`#/ride/<id>`, whose Back returns here); its accessible name is "25 rides, earned Fri 6 Nov" (`badge.tile`);
+   - then the next badge (`.badges-next`): the dashed medal, the overline "Next" (`badge.next`), the badge ("50 rides"),
+     a goal bar (`--p` = progress, gradient on surface-3) and the progress line ("37 of 50 rides",
+     `badge.progress.*`); or, with every badge of the group earned, the line "You've earned every badge in this
+     group." (`badge.allDone`, a `.dq` with `i-check` in `--c-ok`).
+- No ride yet, or only demo rides: "0 of 30 earned", and every group shows its first badge as the next one at 0 ("0 of
+  10 rides").
+- The page redraws when a ride is saved, deleted or updated (a restore, a recalculation) and when the units change.
+- 360 × 640 and 390 × 844: three tiles a row (≥ 93 px wide at 360 px; names wrap at spaces, "100-day" / "streak");
+  844 × 390: the centred 640 px column beside the rail; short windows (412 × 430, 360 × 400): the same page, scrolling
+  (§3.14); wide screens: the centred column.
 
 ### 5.7 Settings (`#/settings`)
 `.page` with head "Settings"; groups are `.list__title` + `.list`. Value rows open a sheet with the control named
@@ -2184,6 +2234,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | History | only demo rides | list + note "Demo rides are listed but don't count toward your progress." |
 | Progress | < 3 non-demo rides | placeholders "Ride 3 times to see trends." |
 | Progress | < 28 days of history | Fitness & form placeholder "Building your baseline — {n} more days." |
+| Progress / Badges (1.4) | no non-demo ride | Badges card "0 of 30 earned" · "Next: 10 rides" · "0 of 10 rides"; the page shows each group's first badge as the next one at 0 (§5.6.1) |
 | Progress / summary | no power data | "Power records need power data." / power card line §5.4.2 item 9 |
 | Summary | no FTP at ride time | zones card "Set your FTP to see effort zones." |
 | Summary | < 60 s of heart rate | heart-rate card hidden (no empty axes) |
@@ -2735,6 +2786,65 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.30 Badges (1.4, ARCHITECTURE §10 D26; Progress card §5.6, page §5.6.1, summary §5.4.1–5.4.2)
+Milestones the rider has earned, and the next one to aim for ("10, 50 or 100 rides, 100, 500 or 1,000 km, hours
+ridden, and streaks"). The pure `js/ride/badges.js` works them out from the ride history each time Progress, the
+Badges page or a summary renders; **nothing is stored** (no setting, no kv record, nothing on the ride), so a deleted,
+restored, merged or recalculated ride, or a change of units, moves the badges with it. `js/ui/badges.js` writes the
+words.
+- **Groups and badges** — 30, in page order:
+
+| Group (`badge.group.*`) | Icon (§11.1) | Badges | Counted from |
+|---|---|---|---|
+| Rides | `i-bike` | 10 · 25 · 50 · 100 · 250 · 500 · 1000 rides | every non-demo ride, one each |
+| Distance | `i-route` | 100 · 250 · 500 · 1000 · 2500 · 5000 · 10,000 km — mi for imperial riders, the same numbers | the rides' distance, added up |
+| Time | `i-clock` | 10 · 25 · 50 · 100 · 250 · 500 hours | the rides' moving time, added up |
+| Streaks | `i-flame` | 3- · 7- · 14- · 30- · 60- · 100-day streak | days in a row by the ride-streak rule of §7.14 |
+| Longest ride | `i-stopwatch` | 30-minute · 1-hour · 90-minute · 2-hour ride | the longest single ride's moving time |
+
+- **Earned by the ride that crossed it.** The history is read oldest ride first (non-demo rides by start time); the
+  ride that takes a running total to or past a badge earns it, and the badge carries that ride's date. The 10th ride
+  earns "10 rides"; the ride that takes the distance past 100 km earns "100 km"; a streak badge goes to the ride that
+  brings its day to 10 minutes of moving time (the rides of a day add up, a ride belongs to the day it started) when
+  that day makes the run of consecutive days that long; the first ride of 30 minutes or more earns "30-minute ride".
+  One ride can earn several badges, several in one group too (a first ride of 2 h 10 earns all four longest-ride
+  badges, each with that ride's date).
+- **Demo rides never count** — not as rides, distance, time, streak days or longest ride — and a demo ride's summary
+  never shows a badge.
+- **Imperial riders** count the same numbers in miles ("100 mi" is 160.9 km). Changing units reads the history again
+  in the new unit, so a distance badge can come or go with the change (120 km has earned "100 km"; the same 74.6 mi
+  have not yet earned "100 mi").
+- **The next badge** of a group is its smallest badge not earned, with the rider's progress: rides; distance in km or
+  mi; hours of moving time (one decimal below 10: "6.3 of 10 hours"); the **current** ride streak (§7.14: a streak
+  ending yesterday still counts — the run the rider can extend today, not a past best); the longest ride so far in
+  minutes. Values are rounded down, so a line never shows a badge's number before it is earned ("99 of 100 km"); the
+  bar's `--p` is progress ÷ badge. A group with every badge earned shows `badge.allDone` instead.
+- **The latest badge** (the Progress card) is the badge of the most recent ride that earned one; among one ride's
+  badges, the first group in page order, then that group's biggest. Before the first badge the card shows the next
+  badge closest to done (progress ÷ badge; a tie goes to the first group in page order).
+- **Numbers and dates:** whole numbers without a thousands separator below 10 000 and with the English one from
+  10 000 ("8432 of 10,000 km", §6); dates in `DATE_LOCALE` day-first words, the year only for another year ("Tue 25 Nov
+  2025").
+- **Celebration** (§5.4.1, §5.4.2 item 4): a ride's badges are those it crossed in the history as the summary or the
+  ride detail finds it. Each group the ride earned in adds one achievement card after the stored achievements —
+  "Badge earned" (`badge.ach`) · the badge (the biggest when it crossed several) · "Next: 100 rides" or "The last badge
+  in this group" — in the summary and in the ride detail; an older ride's card leaves the "Next" line out once a later
+  ride has earned that badge (it would no longer be next). When the summary's header would be Plain, the first of them
+  takes the header (Badge, between Streak and Plain). No sound, vibration or announcement of its own: the "Ride saved"
+  sound already plays (§8), and the summary's heading is its `h1`, which the route change brings into focus (§3.6).
+- **Accessibility:** the Progress card is a `section` with its `h2` and one button (≥ 56 px) named by its text; the
+  page has one `h1` (the top bar), a section per group labelled by its `h2`, and the earned badges as a list of
+  buttons (the whole ≥ 48 px tile) named "50 rides, earned Wed 18 Nov" (`badge.tile`) that open the ride that earned
+  them; medals and bars are `aria-hidden` (the words carry the badge and the progress). Focus order: back, then the
+  earned badges group by group. Colour is never alone: an earned medal and a next one differ in fill and outline and
+  the next one is labelled "Next". Contrast, both themes (§2.3, §2.3.1): the medal's icon `--c-on-brand` on the sunset
+  ≥ 5.60:1 dark and ≥ 4.64:1 light; the next medal's icon text-2 on surface-2 (7.49 / 6.97:1) in a `--c-outline` ring
+  (≥ 3.58:1 on surface-2, ≥ 3.89 / 4.25:1 on the card); dates and counts text-2 on surface-1 or -2 (≥ 6.97:1); the
+  bar the goal bar's gradient on surface-3 (≥ 3.18:1); the done check `--c-ok` on surface-1 (9.15 / 5.75:1).
+- **Motion:** the tiles' press scale (120 ms) is all that moves, 1 ms under reduced motion (§3.13); a summary's Badge
+  medal scales in like every celebration medal (static under reduced motion).
+- **Speed:** one pass over the history, sorted once (n log n), when the card, the page or a summary renders.
+
 ---
 
 ## 8. Feedback events
@@ -3195,6 +3305,25 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `prog.ftp.title` / `prog.ftp.user` / `prog.ftp.suggested` / `prog.ftp.none` | FTP / Set by you · {date} / Suggested by Momentum · {date} / Not set — we'll suggest one after a ride with 20 solid minutes. |
 | `prog.empty` / `prog.noPower` | Ride 3 times to see trends. / Power records need power data. |
 
+#### 9.9.1 Badges (1.4, §5.6, §5.6.1, §7.30)
+`badge.distance` and `badge.progress.distance` read "mi" for imperial riders (the same numbers). Numbers are whole
+("10,000" from 10 000, §6); `{date}` is a `DATE_LOCALE` day ("Wed 18 Nov"); `{badge}` is a badge name such as
+"100 rides".
+
+| Key | Text |
+|---|---|
+| `badge.title` / `badge.lead` | Badges / Milestones from your rides, and the next one to aim for. Demo rides don't count. |
+| `badge.count` / `badge.next` | {earned} of {total} earned / Next |
+| `badge.group.rides` / `.distance` / `.time` / `.streak` / `.longest` | Rides / Distance / Time / Streaks / Longest ride |
+| `badge.group.count` / `badge.allDone` | {earned} of {total} / You've earned every badge in this group. |
+| `badge.rides` / `badge.distance` / `badge.time` / `badge.streak` | {n} rides / {n} km / {n} hours / {n}-day streak |
+| `badge.longest` / `.longestHours` | {n}-minute ride / {n}-hour ride |
+| `badge.progress.rides` / `.distance` / `.time` / `.streak` / `.longest` | {value} of {goal} rides / {value} of {goal} km / {value} of {goal} hours / {value} of {goal} days in a row / {value} of {goal} min in one ride |
+| `badge.tile` | {badge}, earned {date} |
+| `badge.card.latest` / `badge.card.next` | Latest badge · {date} / Next: {badge} |
+| `badge.cel.over` / `badge.cel.next` / `badge.cel.last` | New badge / Next: {badge} / The last badge in this group |
+| `badge.ach` | Badge earned |
+
 ### 9.10 Settings
 Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,
 `set.<group>.<row>.help` and `set.<group>.<row>.<option>`. Additional strings:
@@ -3460,6 +3589,8 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
 | `i-weight` | bathroom scale | onboarding weight label |
 | `i-calendar` | month grid | History month card header |
+| `i-medal` (1.4) | a medal on its ribbon (ring with a smaller ring inside, two straps up to a bar) | summary Badge header medal, "Badge earned" achievement cards (§7.30) |
+| `i-stopwatch` (1.4) | stopwatch (dial with one hand, crown button, side tick) | Longest-ride badges (§7.30); the other badge groups reuse `i-bike`, `i-route`, `i-clock`, `i-flame` |
 
 Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
 
