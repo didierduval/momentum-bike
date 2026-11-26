@@ -29,15 +29,16 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 ## About the numbers
 
 - The TEB6 only measures **cadence**. Speed and distance are worked out from cadence. **Power** is estimated from your cadence and the knob level, so those values carry an **est.** tag. If the watts feel too high or too low, adjust **Settings → Power calibration**.
-- Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen).
+- Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen). When you take hold of the grips, the bike's console starts at 72 and counts up for 10–40 seconds before it shows your real pulse. Momentum shows **Measuring…** meanwhile and keeps those numbers out of your rides.
 - Set your weight, age and FTP in **Settings** so calories, zones and training load fit you.
 
-## Alerts, reminders and split screen
+## Alerts, reminders, split screen and light theme
 
 - **Interval alerts:** in **Settings → Alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
 - **Ride reminders:** in **Settings → Goals → Ride reminders**, pick the days and the time. Then add them to **Google Calendar** or to another calendar (an .ics file). Your calendar sends the reminders, because Momentum can't do it while it's closed.
 - **Last week's recap:** from Monday, the Ride screen sums up last week until you close it. When a backup is due, it reminds you too.
 - **Split screen:** Momentum fits half of the screen (or a pop-up window), so you can ride next to a video app. The bike stays connected.
+- **Light theme:** in **Settings → App → Theme**, choose **Dark**, **Light** (easier to read in a bright room) or **Match phone**.
 
 ## Your data
 
