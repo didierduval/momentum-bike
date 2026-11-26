@@ -508,3 +508,18 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   "Changes apply to your next ride." The long-press "Make this the big number" also offers the ride time and the
   distance; with a custom layout it swaps the metric into the hero slot, without one it sets `display.primary`
   (`makeBigPatch()` in `js/ui/live-sheets.js`). UX §5.2.2–5.2.4, §5.7.1, §7.8; CONTRACT_CHANGES §1.1–1.2, §5.2.
+- **D16 Last week's recap and the backup reminder (1.1).** Two cards on Ride home under the greeting and the reminder's
+  banner at the top of Settings › Your data. Their rules and copy are the new module `js/ui/home-cards.js` (pure but for
+  `readCardMemory(db)`; Node-tested, `tests/home-cards.test.mjs`; precached in `sw.js`): `lastWeekRecap(rides, { now,
+  weeklyMinutes })` — the last ISO week with the §7.14 maths Progress and History use (`isoWeekStart`, `rideTotals`,
+  `weekProgress`), the average heart rate weighted by moving time, and `recapTrend()` against the week before —
+  `recapVisible()`, `recapCopy()`, `backupReminder({ rides, lastBackupAt, laterAt, now, rideActive })` (never backed up
+  and ≥ 3 non-demo rides, or ≥ 30 calendar days old with a non-demo ride since; not for 7 days after "Later"; never
+  during a ride), `backupCopy()` and `readCardMemory(db)`; `ride-home.js` and `settings.js` only build the DOM. The
+  dismissals are per-device kv records, not settings, so a backup never carries them: `kv 'recapClosed'` = the recapped
+  week's Monday as 'YYYY-MM-DD' (closed for that week only) and `kv 'backupLaterAt'` = the epoch ms of the "Later" tap
+  (one snooze for the card and the banner). The last backup date stays `settings.data.lastBackupAt`. "Back up now" runs
+  Settings' own backup, now the exported `backupAllRides(ctx)` of `js/ui/views/settings.js` (its "Back up all rides" row
+  calls it too; Ride home imports it on the tap, so the Settings view is not loaded at start-up): the .json download,
+  `data.lastBackupAt` = now, the "Backup saved to Downloads." toast — the 'settings' event then takes the card and the
+  banner away. No new browser API. UX §5.1.1, §5.7, §7.20.
