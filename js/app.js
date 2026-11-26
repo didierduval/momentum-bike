@@ -24,6 +24,7 @@ import * as exporter from './data/export.js';
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
+import { initRace, raceRecordFor } from './ui/race.js';   // 1.4 race your past self (UX §7.28, D24)
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 
@@ -987,6 +988,7 @@ function wire() {
   recorder.on('long-pause', onLongPause);
   cues.on('cue', onCue);
   recorder.on('sample', onAlertSample);
+  initRace(ctx);   // 1.4 (UX §7.28, D24): the ghost loads at ride start; lead lines; goals.race cleared once used
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
@@ -2050,6 +2052,8 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
   applyCarry(ride, kept);
   ride.achievements = safe(() => metrics.achievements(ride, earlier, ctx.settings, { now: Date.now() }),
     'achievements') ?? [];
+  const race = await raceRecordFor(ctx, ride, streams);   // 1.4 race your past self: the result on the record
+  if (race) ride.race = race;
   try {
     if (dead) throw new Error('window lock lost');
     await ctx.db.rides.put(ride, streams);

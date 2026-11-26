@@ -34,6 +34,7 @@ const V2_DEFAULTS = {
   },
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
+    race: null,   // 1.4 race your past self (D24; tests/ghost.test.mjs races it)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
@@ -85,6 +86,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     goals: {
       weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 },
       reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' },
+      race: { rideId: 'r1764000000000', distanceM: 16093.44 },
     },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap' },
@@ -212,6 +214,28 @@ test('validation: an invalid ride goal becomes the free goal', () => {
     [{ type: 'time', value: 1800 }, { type: 'time', value: 1800, zone: null }],
     [{ type: 'walk', value: 10 }, free], [null, free], ['zone', free], [[], free],
   ]);
+});
+
+test('validation: goals.race (1.4) — null or { rideId, distanceM }; a bad id or distance → no race', () => {
+  const race = (v) => merge({ goals: { race: v } }).goals.race;
+  assert.equal(race(undefined), null);
+  assert.deepEqual(race({ rideId: 'r1', distanceM: 10000 }), { rideId: 'r1', distanceM: 10000 });
+  assert.deepEqual(race({ rideId: 'r1', distanceM: null }), { rideId: 'r1', distanceM: null });
+  assert.deepEqual(race({ rideId: 'r1' }), { rideId: 'r1', distanceM: null });                  // an earlier ride
+  assert.deepEqual(race({ rideId: 'r1', distanceM: 8046.72 }), { rideId: 'r1', distanceM: 8046.72 });   // 5 mi
+  assert.deepEqual(race({ rideId: 'r1', distanceM: 10000.00049, extra: 1 }), { rideId: 'r1', distanceM: 10000 });
+  for (const bad of [null, 'r1', 5, [], { rideId: '' }, { rideId: 7 }, { rideId: 'x'.repeat(129) },
+    { rideId: 'r1', distanceM: 999 }, { rideId: 'r1', distanceM: 100001 }, { rideId: 'r1', distanceM: '10000' },
+    { rideId: 'r1', distanceM: NaN }]) {
+    assert.equal(race(bad), null, JSON.stringify(bad));
+  }
+  assert.deepEqual(S.validateRace({ rideId: 'x'.repeat(128), distanceM: 1000 }), { rideId: 'x'.repeat(128), distanceM: 1000 });
+  // independent of the ride goal; a patch replaces it whole (or clears it)
+  const base = merge({ goals: { ride: { type: 'time', value: 1800 }, race: { rideId: 'r1', distanceM: 10000 } } });
+  assert.deepEqual(base.goals.ride, { type: 'time', value: 1800, zone: null });
+  assert.deepEqual(S.patchSettings(base, { goals: { race: { rideId: 'r2' } } }).goals.race, { rideId: 'r2', distanceM: null });
+  assert.equal(S.patchSettings(base, { goals: { race: null } }).goals.race, null);
+  assert.deepEqual(S.patchSettings(base, { goals: { weeklyMinutes: 200 } }).goals.race, { rideId: 'r1', distanceM: 10000 });
 });
 
 test('validation: auto-lap accepts only the listed values', () => {

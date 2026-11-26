@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null },
     reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
+    race: null,                                    // 1.4 race your past self: { rideId, distanceM } (UX §7.28, D24)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
@@ -76,6 +77,7 @@ export const LIMITS = deepFreeze({
   alertDistanceKm: { min: 0.5, max: 100, step: 0.5 },
   alertDistanceMi: { min: 0.5, max: 60, step: 0.5 },
   alertDistanceM: { min: 500, max: 100000 },
+  raceDistanceM: { min: 1000, max: 100000 },      // 1.4 goals.race.distanceM (the sheet offers 5 km … 30 mi)
 });
 
 /** Ride-goal ranges (CONTRACT_CHANGES §1.3). Distance counts whole km or mi (the rider's units). */
@@ -132,7 +134,8 @@ export function mergeSettings(saved, opts) {
 
 /**
  * Apply a partial update (what `ctx.saveSettings(patch)` needs) and re-validate. Plain objects merge key by
- * key, anything else replaces; `goals.ride` is replaced whole (a RideGoal is one value). Never throws.
+ * key, anything else replaces; `goals.ride` (a RideGoal is one value) and `goals.race` (1.4) are replaced whole.
+ * Never throws.
  * @param {unknown} current current settings
  * @param {unknown} patch e.g. `{ profile: { ftp: 186, ftpSource: 'suggested', ftpSetAt: now } }`
  * @param {{ nowYear?: number }} [opts]
@@ -143,6 +146,7 @@ export function patchSettings(current, patch, opts) {
     const p = asObject(patch);
     const merged = mergeDeep(deepClone(asObject(current)), p);
     if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'ride')) merged.goals.ride = deepClone(p.goals.ride);
+    if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'race')) merged.goals.race = deepClone(p.goals.race);
     if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
       merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
     }
@@ -197,7 +201,32 @@ function buildGoals(g, units) {
     weeklyMinutes: stepClampOr(g.weeklyMinutes, LIMITS.weeklyMinutes, D.weeklyMinutes),
     ride: validateRideGoal(g.ride, units),
     reminders: validateReminders(g.reminders),
+    race: validateRace(g.race),
   };
+}
+
+/**
+ * Validate `goals.race` (1.4 race your past self, UX §7.28, ARCHITECTURE §10 D24): null (no race) or `{ rideId,
+ * distanceM }` — the ghost ride's id (a string of 1–128 characters) and, for "your best over a distance", the race
+ * distance in metres (1 000–100 000, to the millimetre), else null ("an earlier ride"). A bad id or a distance that is
+ * neither null nor in range → no race. Extra keys are dropped. It is independent of `goals.ride` (a race combines with
+ * any goal) and is used by the next ride only. Never throws.
+ * @param {unknown} race
+ * @returns {{ rideId: string, distanceM: number|null } | null}
+ */
+export function validateRace(race) {
+  try {
+    if (!isPlainObject(race)) return null;
+    const id = race.rideId;
+    if (typeof id !== 'string' || !id || id.length > LIMITS.deviceStringLength) return null;
+    const d = race.distanceM;
+    const lim = LIMITS.raceDistanceM;
+    if (d === null || d === undefined) return { rideId: id, distanceM: null };
+    if (!isNum(d) || d < lim.min || d > lim.max) return null;
+    return { rideId: id, distanceM: Math.round(d * 1000) / 1000 };
+  } catch {
+    return null;
+  }
 }
 
 /**

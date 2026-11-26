@@ -17,6 +17,7 @@ import {
 import {
   CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from '../home-cards.js';
+import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -539,7 +540,10 @@ function createHome(root, ctx, params) {
     const opt = todayOption(goal, env);
     const chips = todayChips(env.units);
     const pressed = pressedChipId(goal, chips);
-    const key = JSON.stringify([opt, pressed, env.units]);
+    // 1.4 race your past self (UX §5.1.5, §7.28): the "Race…" chip ends the row; a chosen race gets a line
+    const race = raceToday(ctx, s.rides, { onOpen: () => track(openRaceSheet(ctx, { rides: s.rides })),
+      onChange: () => { if (s.alive) renderToday(); } });
+    const key = JSON.stringify([opt, pressed, env.units, race.key]);
     if (key === s.todayKey) return;
     s.todayKey = key;
     const el = h('section', { class: 'card today' },
@@ -551,6 +555,7 @@ function createHome(root, ctx, params) {
       h('span', { class: 'today__opt-ic', dataset: { zone: opt.zone }, 'aria-hidden': 'true' }, icon(opt.icon)),
       h('span', null, h('span', { class: 'today__opt-title' }, opt.title),
         opt.sub && h('span', { class: 'today__opt-sub' }, opt.sub))),
+      race.line,
       h('div', { class: 'chips', role: 'group', 'aria-label': t('goalSheet.title') }, chips.map((c) => h('button', {
         class: 'chip', type: 'button', 'aria-pressed': String(c.id === pressed), dataset: { fk: `chip-${c.id}` },
         'aria-haspopup': c.goal ? null : 'dialog',
@@ -562,7 +567,7 @@ function createHome(root, ctx, params) {
           quiet(ctx.setGoal?.(c.goal), 'setGoal');
           renderToday(c.goal);
         },
-      }, c.label))));
+      }, c.label)), race.chip));
     swapEl(todayEl, el);
     todayEl = el;
     revealChip(el.querySelector('.chip[aria-pressed="true"]'));
@@ -1052,6 +1057,7 @@ function createHome(root, ctx, params) {
       else console.error('[home] rides', err);
     }
     renderWeek();
+    renderToday();   // 1.4: the race line names a ride of the list
     renderInstall();
     renderCards();
     renderBike();

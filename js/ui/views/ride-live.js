@@ -18,6 +18,7 @@ import {
   act, bindStepper, isEstimated, kcalMayBeEstimated, loadSheets, lockOn, metricDisplay, noDataSeconds, openExplain,
   openKnobPicker, openPausedSheet, openRideMenu, setLock, watchLink,
 } from '../live-sheets.js';
+import { createRaceChip, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
 
 /** Timings of the live view (UX §3.7, §5.2.8, §7.1, §7.6, §7.10). */
 export const LIVE_RULES = Object.freeze({
@@ -776,6 +777,7 @@ function createLiveView(root, ctx) {
 
   // ---- hero, tiles, trend ----
   const hero = createHero(slots.hero ?? 'power');
+  const raceChip = createRaceChip(ctx, hero.el);   // 1.4: in the hero's foot, hidden without a race
   const tiles = TILE_SLOTS.map((slot) => createTile(slot, slots[slot]));
   const land = landscapeCells(slots);   // landscape grid cells (CSS only reads them in landscape)
   tiles.forEach((tile, i) => { tile.el.dataset.cell = land.cells[TILE_SLOTS[i]] ?? 'off'; });
@@ -1487,6 +1489,7 @@ function createLiveView(root, ctx) {
     renderHeader(st, env);
     renderPauseState(st, env);
     hero.update(st, env);
+    raceChip?.update(st, env);   // 1.4 race your past self
     for (const tile of tiles) tile.update(st, env);
     if (chartsDue) trend.update({ power: rec.streams.power, target: env.chartTarget });
     const page = memory.page;
@@ -1706,6 +1709,7 @@ function createLiveView(root, ctx) {
         const r = ringState({ progress: st.goal, week: st.goal ? null : weekNow(st) });
         return r.pct === null ? null : { value: String(r.pct), unit: '%' };
       }
+      if (metric === 'race') return raceExplainValue(ctx, units());   // 1.4 the race chip
       return metricDisplay(metric, st, { units: units(), levels: frozen.levels });
     };
     track('explain', openExplain(ctx, metric, { estimated: isEstimated(metric, sources, lastStats?.hrCoverage), getValue,
