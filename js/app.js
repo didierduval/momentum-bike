@@ -26,6 +26,7 @@ import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
+import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -2549,6 +2550,7 @@ async function onLockLost(err) {
   releaseWake();
   await flushed.catch(() => {});
   safe(() => feedback.hush(), 'hush');
+  safe(() => stopFloating('lock'), 'floating');   // 1.5 (UX §7.33): the ride moved, its floating window goes too
   for (const device of [sim, realBike, hrm]) device?.disconnect().catch(() => {});
   safe(() => dom.closeAll('lock'), 'closeAll');
   routerOn = false;

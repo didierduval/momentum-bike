@@ -23,6 +23,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+| Floating numbers (1.5, ARCHITECTURE §10 D29) | No setting and nothing stored. New modules `js/ui/floating.js` (pure, §5.5) and `js/ui/floating-pip.js` (browser, §8.6); strings `float.*`; CSS `.float-src`, `.list-row--na`. |
 
 ---
 
@@ -570,6 +571,30 @@ export function speech(key, params) → string                         // "about
 ```
 Pure (no DOM) so it can be unit-tested; the only place English text lives.
 
+### 5.5 `js/ui/floating.js` (NEW 1.5, ARCHITECTURE §10 D29, UX §7.33)
+```js
+FLOAT_RULES = { width: 480, height: 270, minGapMs: 250, heartbeatMs: 1000, staleSec: 3, firstFrameMs: 2000,
+                replayGapMs: 2000 }
+FLOAT_METRICS = ['time', 'power', 'cadence', 'heartRate', 'distance']
+floatSupport({ pipEnabled, requestPip, captureStream }) → { ok, reason: null | 'pip' | 'capture' }
+floatMenuRow({ support, active }) → { title: 'float.menu' | 'float.stop', sub: 'float.sub' | 'float.na' | null, disabled }
+floatOrder(hero) → ['time', hero ∈ {power, cadence, heartRate, distance} ? hero : 'power', …the other three]
+floatCells(stats, { units, sources, hero, stale }) →
+  [{ key, big, label, num, unit, est, zone: { kind: 'p'|'h', n, text: 'Z3' } | null,
+     tone: 'live'|'frozen'|'stale'|'missing', flag: 'paused' | null }]       // 5 cells, big = the first two
+floatFrame(stats, env) → { cells, paused, key }                   // key: a string of everything drawn
+floatGeometry(width, height) → { pad: 8, gap: 8, cells: [{ x, y, w, h, big }] }
+cellMetrics(big) → { inX, inTop, inBottom, labelPx, numMax, radius };  unitPx(px), unitGap(px)
+fitSize({ num, unit, maxPx, maxWidth, measure, minPx = 12 }) → px
+shouldDraw({ changed, sinceMs, force }) → bool;  checkDue(trigger, sinceCheckMs) → bool
+floatEnds(state) → bool;  bikeStale({ state, dataAgeSec }) → bool
+FLOAT_TOKENS = { bg: '--c-bg', cell: '--c-surface-1', text1…text3, est, estSoft, warn, onZone, font, p1…p7, h1…h5 }
+floatPalette(read) → frozen { [name]: value }                     // read('--c-bg') → '#0A0C10'
+rootTokenReader(document.styleSheets) → (name) => value | null    // the first :root rule defining --c-bg (dark)
+drawFloat(g2d, frame, palette, { width, height }) → { big: px, small: px }
+```
+Nothing is stored: no setting, no ride field, no kv record, no localStorage key.
+
 ---
 
 ## 6. Data layer
@@ -711,6 +736,7 @@ hidden; drops speech queued > 5 s).
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
+| `ui/floating-pip.js` (1.5, D29) | the floating window: `floatSupported(win)`, `isFloating()`, `floatState()` → `{ active, starting, lastStop }`, `onFloatChange(fn)` → off, `startFloating(ctx, { win })` → Promise<bool> (inside a tap), `stopFloating(reason)` → bool, `floatingRow(ctx, { close })` → `{ row, sync, dispose }` (the ride menu's row) | §5.2.9, §7.33 |
 | `ui/strings.js` | all copy | §9 |
 
 ---
@@ -820,3 +846,8 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round
   trip, `swapLayout` and the editor's `layoutOptions` / `layoutAfterPick` / `layoutBike`, `makeBigPatch`, the new
   heroes and tiles (`heroValue`, `tileValue`) and the landscape cells (`landscapeCells`).
+- Floating numbers (1.5, D29, `tests/floating.test.mjs`): `floatSupport`, the menu row, `floatOrder` for every big
+  number, `floatCells` (formats, units, imperial, est., zones, paused / stale / missing tones), the frame key, the
+  layout, `fitSize`, the redraw rules, the palette from the dark `:root` tokens, `drawFloat` on a recording 2D context,
+  and `js/ui/floating-pip.js` on fake browser globals (the start, redraws from samples and notifications without
+  timers, the four ways it stops, a refused request, unsupported browsers, a start called off), plus copy and wiring.

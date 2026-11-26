@@ -1099,6 +1099,18 @@ html:not(:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]) .to
 @keyframes alert-flash { 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .alert-flash { display: none; } }
 
+/* 1.5 Floating numbers (experimental; UX §7.33, ARCHITECTURE §10 D29) ──────────────────────────────────────────────
+   .float-src: the floating window's source at the end of <body> — the 480 × 270 canvas (js/ui/floating.js paints it
+   with the dark :root tokens, so no colour here) and the muted video playing its stream. It stays rendered, so Chrome
+   keeps the stream flowing, but it is 2 px, transparent, out of flow and aria-hidden: never a tap, a row or a word.
+   .list-row--na: a row this phone or browser can't offer (the ride menu's Floating numbers) — a disabled button whose
+   icon and title dim while the sub-line, the reason, stays text-2 (8.14:1 dark, 7.96:1 light on the sheet). */
+.float-src { position: fixed; left: 0; top: 0; z-index: -1; width: 2px; height: 2px; overflow: hidden; opacity: 0;
+             pointer-events: none; }
+.float-src > * { display: block; width: 2px; height: 2px; }
+.list-row.list-row--na:disabled { opacity: 1; }
+.list-row--na:disabled :is(.list-row__ic, .list-row__title) { opacity: .45; }
+
 /* Paused sheet (.sheet.sheet--pause; not dismissible) */
 .sheet--pause .sheet__body { display: flex; flex-direction: column; gap: 14px; padding-top: 18px; }
 /* Landscape phones (≤ 520 px tall): the knob level row comes right after the header, before the so-far stats, so it
