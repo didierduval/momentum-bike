@@ -5,6 +5,7 @@
 // heart-rate strap and demo entry points. Mounted by views/ride.js. Parts are rebuilt only when their structure
 // changes; live numbers update text at ≤ 4 Hz.
 // 1.1: last week's recap and the backup reminder under the greeting (UX §7.20, D16; their rules: ../home-cards.js).
+// 1.3: the coach pick card after them, placed by the same rule (UX §7.27, D23; ../coach-card.js).
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -17,6 +18,7 @@ import {
 import {
   CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from '../home-cards.js';
+import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.27, D23)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -669,6 +671,7 @@ function createHome(root, ctx, params) {
       }
       after = el;
     }
+    coach.move();   // 1.3: the coach pick follows them
   };
   const buildRecap = (week, copy) => {
     const titleId = `recap-${week}`;
@@ -714,6 +717,7 @@ function createHome(root, ctx, params) {
   const renderCards = () => {
     renderRecap();
     renderBackup();
+    coach.render();   // 1.3: a new day, new settings, a new goal
   };
   const loadCardMemory = async () => {
     const memory = await readCardMemory(ctx.db);
@@ -721,6 +725,16 @@ function createHome(root, ctx, params) {
     cards.memory = memory;
     renderCards();
   };
+
+  // ---- 1.3 coach pick (UX §7.27, D23): today's ride, after the 1.1 cards (so it follows them wherever they go) ------
+  const coach = createCoachCard(ctx, {
+    after: () => cards.backup ?? cards.recap ?? cardsAnchor(),
+    rideActive,
+    nextGoal: currentGoal,
+    swap: swapEl,
+    drop: dropCard,
+  });
+  s.offs.push(() => coach.destroy());
 
   // ---- bike card --------------------------------------------------------------------------------------------------
   const deviceName = () => bike.info?.name ?? ctx.settings?.bike?.lastName ?? t('bike.yourBike');
@@ -1051,6 +1065,7 @@ function createHome(root, ctx, params) {
       if (err?.code === 'unavailable') idbDown();
       else console.error('[home] rides', err);
     }
+    coach.render(s.rides);   // 1.3: the coach pick waits for the loaded rides
     renderWeek();
     renderInstall();
     renderCards();

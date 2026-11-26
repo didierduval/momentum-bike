@@ -80,12 +80,14 @@ js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pa
 js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure, §10 D20)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/metrics.js      all stats math (pure)
+js/ride/coach.js        the coach pick: today's ride from the recent rides and the weekly goal (pure, §10 D23)
 js/data/db.js           IndexedDB persistence
 js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
+js/ui/coach-card.js     Ride home's coach pick card: words, kv memory, placement (§10 D23)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -649,3 +651,35 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   time; the ride is named after it); `steadyWorkout`, `step` and `repeat` build plan sessions. Your own workouts
   and the plan you follow live in `settings.training` (so backups carry them): `validateTraining`,
   `validatePlanState`. UX §7.24–§7.27, §9.15.
+- **D23 Coach pick (1.3).** The rider asked for the home screen to suggest today's ride — easy, steady or harder — from
+  the recent rides and what is left of the weekly goal. **New pure module `js/ride/coach.js`** (tests/coach.test.mjs;
+  precached), in the ride layer beside the insights it reuses: `coachPick({ rides, settings, now, t })` →
+  `{ level: 'easy'|'steady'|'hard', workout, reason: { key, params } }` — a library Workout (D20; names through the
+  `t` passed in) or, to catch up on the week, a `steadyWorkout` of 35–60 min (source 'library', id `coach-steady-<n>`,
+  not one of LIBRARY's 11), and a `coach.why.*` key with its params (no English in the module). Seven rules, first match
+  wins (UX §7.27, constants `COACH_RULES`): no ride → Easy spin; a hard ride yesterday or form < −20 → Easy spin, or
+  Recovery ride after two hard days, a hard day with a load ≥ 150 or form < −30; fewer than 3 rides → Steady 30; the
+  last ride ≥ 7 days ago → Steady 30; ≤ 3 days left in the week and 30 < `perDay` ≤ 60 → a steady ride of those
+  minutes; fresh (form > +5, or no hard ride on the last two days and form ≥ −10) → the next hard library workout
+  after the last one ridden (`HARD_ROTATION`, LIBRARY order); otherwise Steady 30 / Cadence builder in turn
+  (`STEADY_ROTATION`) or the catch-up ride. `rideIsHard(ride)`: the rider's RPE when rated (≥ 6), else a hard workout
+  ridden for ≥ half its length, intensity ≥ 0.85 as shown, load ≥ 100, ≥ 5 min in Z5–7 or ≥ 20 min in Z4–7. It reuses
+  `trainingLoad` (form = the TSB Progress shows, only past Progress's 28-day baseline), `weekProgress` (the week card's
+  minutes, days left and per-day need), `rideLoad`, `localDayKey` and `isDemoRide` (demo rides never count), with local
+  calendar days (DST-safe). `coachHidden({ pick, rides, settings, now, hiddenDay, rideActive, nextGoal })` says why the
+  card is not shown ('ride', 'plan' — `settings.training.plan` set, the plan's card takes the place —, 'noBike' — no
+  bike connected yet (`settings.bike.lastName` unset) and no ride, so "Find my bike" keeps its place —, 'notToday',
+  'done' — today has ≥ 10 min of non-demo riding —, 'taken' — the pick is already the next ride's goal —, 'none') or
+  null. **`js/ui/coach-card.js`** (precached): `coachCopy()`, `readCoachMemory(db)`, `COACH_KV` and
+  `createCoachCard(ctx, { after, rideActive, nextGoal, swap, drop })`, which builds, places, swaps and drops the
+  `.coach` card; `ride-home.js` only hooks it in — rendered with the 1.1 cards (`renderCards`, and once the rides are
+  loaded), placed after them (`after: cards.backup ?? cards.recap ?? cardsAnchor()`), moved with them (`moveCards`),
+  handing the focus on with ride-home's own `swapEl` / `dropCard` — so it follows D16's placement rule. "Ride this" =
+  `ctx.setGoal(workoutGoal(workout))` (the recorder takes it and `goals.ride` is saved) + a toast; "Not today" =
+  `kv 'coachHiddenDay'` = the local day as 'YYYY-MM-DD', a per-device record like D16's, never in a backup. No setting,
+  no new browser API. **Shared fix (D20):** a workout started by saving `goals.ride` straight into settings never
+  reached the next ride once a Today chip or the goal sheet had set a goal in the same page life — `recorder.setGoal()`
+  while idle keeps a next-ride goal of its own, and that one won at ride start. `saveSettings()` in `js/app.js` now
+  hands a `goals.ride` patch to `recorder.setGoal()` while no ride is riding or paused (the pure
+  `patchSetsNextGoal(patch, rideActive)`; tests/goal-sync.test.mjs), before the 'settings' event, so every 1.3 start
+  works however the goal is saved. UX §4.10, §5.1.1, §7.27, §9.18; CONTRACT_CHANGES §5.5, §9.

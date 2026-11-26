@@ -74,7 +74,7 @@ put an `<svg class="ic">` next to the text.
 - **ERG / target-power** mode and **slope simulation** (capability hooks exist in the contract; no UI in v1).
 - Colour-blind zone palette (zones are always named and positioned, so colour is never required). (The light theme
   came in 1.2, §7.23.)
-- Ride suggestions ("coach pick"), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
+- Ride suggestions ("coach pick": came in 1.3, §7.27), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
   torque / pedal-force analysis, power / HR histograms, W′ balance, critical power.
 - Data-page / field editor for the other pages and density presets (v1 has one capability-driven Main page whose six
   slots the rider can choose — Settings › Riding › Ride screen, §5.7.1 (1.0.1, ARCHITECTURE §10 D14) — plus the
@@ -1142,6 +1142,11 @@ text-2, tabular), `.recap__coach` (14 px text-1) · `.backup-nudge` (a `.card`: 
 `.backup-nudge__text` (13 px text-2), `.backup-nudge__actions` (wrapping row, gap 8) · Settings: `.backup-banner` (on a
 `.banner--info`: the text on top, its two buttons on a full-width row under it).
 
+**Home cards (1.3, §7.27)** — `.coach` (a `.card`, a 2-column grid: the tile, then the text with the buttons under it),
+`.coach__ic` (42 px tile, `--c-brand-soft` + `--c-brand`, `i-sparkle`), `.coach__text` (column, gap 2: the
+`h2.overline` "Coach pick", `.coach__pick` 16 / 800, `.coach__why` 13 px text-2), `.coach__actions` (wrapping row, gap
+8: `.btn.btn--sm` "Ride this" · `.btn--ghost.btn--sm` "Not today").
+
 **Summary / detail** — `.celebrate`, `.celebrate--plain`, `.celebrate__medal` (84 px gradient disc, 8 px brand-soft
 halo), `.celebrate__over` (overline in brand-text), `.celebrate__title` (`--fs-display` / 800), `.celebrate__sub`
 (row: name + date + rename `.icon-btn`) · `.confetti` (decorative, `aria-hidden`) · `.big3`, `.big3__item`,
@@ -1282,6 +1287,12 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 │     in case it's lost or reset.                    │
 │     [Back up now]  [Later]                         │  .btn.btn--sm · .btn--ghost.btn--sm
 └────────────────────────────────────────────────────┘
+┌ .coach (coach pick, §7.27) ───────────────────────┐  1.3: after the 1.1 cards, the same placement rule
+│ [✦] COACH PICK                                     │  .coach__ic · h2.overline
+│     Easy today · Recovery ride · 15 min            │  .coach__pick
+│     You rode hard yesterday.                       │  .coach__why
+│     [Ride this]  [Not today]                       │  .btn.btn--sm · .btn--ghost.btn--sm
+└────────────────────────────────────────────────────┘
 ┌ .week ────────────────────────────────────────────┐
 │ ( 65 )   THIS WEEK                                 │  ring 120
 │ (of 150) 85 min to go                              │
@@ -1320,6 +1331,13 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   other state they sit under the greeting and push the rest of home down (one tap each puts them away). A move keeps
   the keyboard focus. Landscape: both join the left column (after the greeting, or after today / install while the
   bike is connected). Neither shows during a ride.
+- **Coach pick** (`.coach`, 1.3) comes after them (right under the greeting when neither shows) and moves with them:
+  after the bike card while it is connecting, connected or asleep, under the greeting otherwise; landscape, the left
+  column. Today's ride — "Easy today · Recovery ride · 15 min" and why, in one line — with "Ride this" (the workout
+  becomes the next ride's goal; a `.btn.btn--sm`, as the bike card keeps the view's one primary) and "Not today"
+  (hidden until tomorrow). Not during a ride, nor while a training plan is on (its card takes this place, §7.26),
+  nor on the very first start (no bike connected yet and no ride: "Find my bike" first), nor once today has a ride of
+  10 min or more, nor while the pick already is the next ride's goal. Rules in §7.27.
 
 #### 5.1.2 State resolution (first match wins)
 
@@ -2735,6 +2753,70 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.27 Coach pick (1.3, ARCHITECTURE §10 D23; Ride home, §5.1.1)
+What the rider asked for: the home screen suggests today's ride — easy, steady or hard — from the recent rides and what
+is left of the weekly goal. The pure `coachPick({ rides, settings, now, t })` of `js/ride/coach.js` picks one workout of
+the library (§9.15) — or a steady ride of the minutes the week needs — and a reason (a `coach.why.*` key with its
+params); `js/ui/coach-card.js` shows it as a card (§4.10, copy §9.18). Non-demo rides only; days are local calendar
+days and weeks ISO weeks in local time (DST-safe), as History and Progress count them (§7.14).
+- **A hard ride:** the rider's own rating decides when there is one — Hard, Very hard or All out (RPE 6 or more) is
+  hard, Easy or Moderate is not, whatever the numbers say (a knob set differently from what the app believes skews the
+  estimate). Unrated: a hard workout ridden for at least half its length, an intensity (NP ÷ FTP) of 0.85 or more as
+  the summary shows it (two decimals), a training load of 100 or more (the whole number shown), 5 min or more in power
+  zones 5–7, or 20 min or more in zones 4–7. A day is hard when one of its rides is; its training load is the sum of
+  its rides'.
+- **Form** is the number Progress shows (yesterday's fitness − yesterday's fatigue, as a whole number), used only once
+  Progress has its baseline — the first non-demo ride is 28 days old or more. Before that the coach goes by the last
+  two days.
+- **The rules, first match wins** (constants `COACH_RULES`, tests/coach.test.mjs):
+
+| # | When | Pick | Reason |
+|---|---|---|---|
+| 1 | no non-demo ride yet | easy · Easy spin | `first` |
+| 2 | a hard ride yesterday, or form below −20 | easy · Recovery ride after two hard days in a row, after a hard day with a training load of 150 or more (its summary said "Expect to feel it tomorrow") or with form below −30; else Easy spin | `hardDays`, `hardYesterday`, `tired` (in that order) |
+| 3 | fewer than 3 non-demo rides | steady · Steady 30 | `new` |
+| 4 | the last ride 7 or more calendar days ago | steady · Steady 30 | `back` |
+| 5 | the weekly goal not met, at most 3 days left (today included: Friday to Sunday) and more than 30, at most 60, minutes a day needed (the week card's "about {n} min a day", §5.1.4) | steady · a ride of those minutes rounded up to 5 (35–60): Endurance 45 for 45, else a steady ride of its own, "Steady {n}" | `week` (minutes left, days left) |
+| 6 | fresh: form above +5; or no hard ride yesterday or the day before, with form −10 or above once it counts | hard · the next hard workout after the last one ridden: Pyramid → Hill repeats → Tabata → Sweet spot 2 × 10 → Over-unders → Short sprints → Pyramid; none ridden yet: Pyramid | `fresh`, `rested` |
+| 7 | otherwise | steady · the ride of rule 5 when the week needs more than 30 (at most 60) minutes a day; else Steady 30 and Cadence builder in turn (the one not ridden last) | `week`, `steady` |
+
+- **Why these numbers:** in steady training form hovers around 0, so "form above about −5" alone would make most days
+  hard; a hard day therefore needs two easier days behind it (rest days count), or the form Progress itself calls
+  Fresh (above +5, "Good day for a hard ride."). Form "well below zero" is below −20, deep in Progress's Building;
+  below −30 (Overreaching, "Take a rest day.") the coach offers its gentlest ride. A hard workout is 22–35 minutes, so
+  the week asks for a longer steady ride only when it needs more than 30 minutes a day.
+- **Never guilt** (§0.1): the week is named only while it can still be met with at most an hour a day — further behind,
+  the day is picked as usual — and a day that should be easy stays easy, however much of the week is left. The rotation
+  follows the library workouts the rider rode (any length; your own workouts and demo rides never move it), so the
+  last hard one never comes twice in a row.
+- **The steady ride of its own** (rule 5): `steadyWorkout` of the workout model — 5 min warm-up, the steady part, 5 min
+  cool-down — named `coach.wo.steady` ("Steady 50") with the note `coach.wo.steadyNote`; an app-made workout like the
+  library's (source 'library', id `coach-steady-<n>`, not one of the 11).
+- **The card** (`.coach`): the overline "Coach pick"; the pick `coach.pick` — "Easy today · Recovery ride · 15 min"
+  (`coach.level.*`, the workout's name, its minutes); the reason in one line; "Ride this" (`.btn.btn--sm`: the bike
+  card keeps the view's one primary, §4.2) and "Not today" (`.btn--ghost.btn--sm`).
+- **Ride this:** the workout becomes the next ride's goal, as every 1.3 start does (`goals.ride` = the workout goal,
+  ARCHITECTURE §10 D20) — through `ctx.setGoal()`, so the recorder takes it too — and the toast `coach.set` ("Up next:
+  Recovery ride."). The card goes: Today's ride now shows the workout. A chip or the goal sheet picking another goal
+  brings the card back.
+- **Not today:** hides the card for the rest of the local day: `kv 'coachHiddenDay'` = today as 'YYYY-MM-DD' (per
+  device, not a setting, so a backup never carries it, like §7.20's dismissals). Tomorrow brings a new pick.
+- **When it shows:** never during a ride; not while a training plan is on (`settings.training.plan` set: the plan's
+  card takes this place, §7.26); not on the very first start — no bike connected yet (`settings.bike.lastName` unset)
+  and no non-demo ride — so "Find my bike" keeps its place above the fold (from the first connection on, "Start easy"
+  shows, after the bike card while it is connected); not after Not today, that day; not once today has 10 min or more
+  of non-demo riding (the streak rule: today's ride is done); not while the pick already is the next ride's goal. The
+  pick is worked out again whenever Ride home renders its cards — rides loaded, a ride saved, deleted or resumed,
+  settings changed, and every 30 s (a new day) — and nothing shows before both the rides and the kv memory are in, so
+  a pick never flashes for an empty history.
+- **Placement** (§5.1.1, ARCHITECTURE §10 D16): after last week's recap and the backup reminder, else right under the
+  greeting; while the bike is connecting, connected or asleep it moves with them after the bike card, so the knob-level
+  row and Start ride stay on screen. Landscape: the left column. A move keeps the keyboard focus; when the card goes
+  under the finger or the keyboard (Ride this, Not today), focus moves on to the next card, else the week card.
+- **Accessibility:** a `<section>` labelled by its `h2` ("Coach pick"); "Ride this" is described by the pick line
+  (`aria-describedby`), so TalkBack reads "Ride this, Easy today · Recovery ride · 15 min"; both buttons have 48 px
+  targets; nothing is announced (the toast is a status, as always); nothing moves on its own.
+
 ---
 
 ## 8. Feedback events
@@ -3330,6 +3412,21 @@ The library (`js/core/workouts.js` LIBRARY, in list order; the steps and targets
 | `wo.sweet-spot.name` / `wo.sweet-spot.note` | Sweet spot 2 × 10 / Two 10-minute efforts: hard, but not all out. 35 minutes. |
 | `wo.over-unders.name` / `wo.over-unders.note` | Over-unders / Swing between just under and just over a hard pace. 34 minutes. |
 | `wo.sprints.name` / `wo.sprints.note` | Short sprints / Eight 15-second all-out bursts with long, easy rests. 29 minutes. |
+
+### 9.18 Coach pick (1.3, §7.27)
+
+The card on Ride home (`js/ui/coach-card.js`) and the reasons `js/ride/coach.js` gives, one per rule of §7.27:
+
+| Key | Text |
+|---|---|
+| `coach.title` / `coach.pick` | Coach pick / {level} · {name} · {min} min |
+| `coach.level.easy` / `.steady` / `.hard` | Easy today / Steady today / Hard today |
+| `coach.ride` / `coach.notToday` / `coach.set` | Ride this / Not today / Up next: {name}. |
+| `coach.why.first` / `.new` / `.back` | Start easy and find a pace you like. / A steady half hour builds the habit. / Welcome back: ease in with a steady ride. |
+| `coach.why.hardYesterday` / `.hardDays` / `.tired` | You rode hard yesterday. / Two hard days in a row: keep it light today. / Fatigue is high: keep today easy. |
+| `coach.why.week` (`.one`) | {min} minutes left this week — {n} days to go. (`.one`: {min} minutes left this week — today's the last day.) |
+| `coach.why.fresh` / `.rested` / `.steady` | You're fresh: time for some effort. / After two easier days, time for some effort. / A steady ride keeps the wheel turning. |
+| `coach.wo.steady` / `coach.wo.steadyNote` | Steady {n} / Steady, comfortable pedalling to catch up on your week. {n} minutes. |
 
 ---
 
