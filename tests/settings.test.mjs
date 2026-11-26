@@ -28,7 +28,6 @@ const V2_DEFAULTS = {
   onboarded: false,
   profileSkipped: false,
   units: 'metric',
-  theme: 'dark',
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null, maxHr: null, restHr: null, hrZoneMethod: 'max',
@@ -40,7 +39,7 @@ const V2_DEFAULTS = {
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null },
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -78,7 +77,7 @@ test('mergeSettings: garbage in → fresh, mutable defaults', () => {
 
 test('mergeSettings: a valid v2 object round-trips unchanged', () => {
   const custom = {
-    version: 2, onboarded: true, profileSkipped: true, units: 'imperial', theme: 'dark',
+    version: 2, onboarded: true, profileSkipped: true, units: 'imperial',
     profile: {
       name: 'Alex', weightKg: 78.5, heightCm: 181, birthYear: 1981, sex: 'female', ftp: 175,
       ftpSource: 'suggested', ftpSetAt: 1_764_000_000_000, maxHr: 182, restHr: 52, hrZoneMethod: 'hrr',
@@ -91,7 +90,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap' },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true },
-    display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null },
+    display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light' },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,
@@ -132,9 +131,14 @@ test('mergeSettings: never throws on hostile input', () => {
 
 // ---- validation table (CONTRACT_CHANGES §1.2) ----------------------------------------------
 
-test('validation: units and theme', () => {
+test('validation: units and display.theme (1.2: it replaces the top-level theme, which was always dark)', () => {
   check('units', [['metric', 'metric'], ['imperial', 'imperial'], ['si', 'metric'], [null, 'metric'], [1, 'metric']]);
-  check('theme', [['dark', 'dark'], ['light', 'dark'], ['system', 'dark'], [undefined, 'dark']]);
+  check('display.theme', [['dark', 'dark'], ['light', 'light'], ['system', 'system'], ['Light', 'dark'],
+    ['auto', 'dark'], [null, 'dark'], [1, 'dark'], [true, 'dark'], [undefined, 'dark']]);
+  const old = merge({ version: 2, theme: 'dark', display: { numberSize: 'l' } });   // a 1.1 object
+  assert.equal(Object.hasOwn(old, 'theme'), false, 'the 1.1 top-level theme is dropped');
+  assert.deepEqual([old.display.theme, old.display.numberSize], ['dark', 'l']);
+  assert.equal(merge({ theme: 'light' }).display.theme, 'dark', 'a stray top-level value is not carried over');
 });
 
 test('validation: weight and height clamp; a wrong type takes the default', () => {
@@ -380,7 +384,7 @@ test('migration v1 → v2: source values and theme', () => {
   assert.equal(bike({ calorieSource: 'auto' }).calorieSource, 'power');
   assert.equal(bike({ calorieSource: 'hr' }).calorieSource, 'hr');
   assert.equal(bike({ calorieSource: 'bike' }).calorieSource, 'bike');
-  assert.equal(merge({ version: 1, theme: 'system' }).theme, 'dark');
+  assert.equal(merge({ version: 1, theme: 'system' }).display.theme, 'dark');   // v1 themes became dark
   const s = merge({ version: 1 });
   assert.deepEqual(s.goals, V2_DEFAULTS.goals);
   assert.deepEqual(s.data, V2_DEFAULTS.data);

@@ -1,6 +1,6 @@
-// Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation and
-// the derived profile helpers (effective FTP / max HR). Pure: no DOM, no storage — app.js persists the
-// object through js/data/db.js (kv 'settings').
+// Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation, the
+// derived profile helpers (effective FTP / max HR) and the theme resolution (1.2). Pure: no DOM, no storage —
+// app.js persists the object through js/data/db.js (kv 'settings').
 // Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
 
@@ -30,7 +30,6 @@ export const DEFAULT_SETTINGS = deepFreeze({
   onboarded: false,
   profileSkipped: false,
   units: 'metric',
-  theme: 'dark',
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null,
@@ -45,7 +44,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null },
+  // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
+  // `theme`, which could only be 'dark'
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -89,7 +90,7 @@ export const GOAL_LIMITS = deepFreeze({
 /** Allowed values of every enum setting (CONTRACT_CHANGES §1.2). */
 export const OPTIONS = deepFreeze({
   units: ['metric', 'imperial'],
-  theme: ['dark'],
+  theme: ['dark', 'light', 'system'],              // display.theme (1.2, D18), in Settings order
   sex: ['male', 'female'],
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
@@ -159,7 +160,6 @@ function buildSettings(src, nowYear) {
     onboarded: bool(src.onboarded, D.onboarded),
     profileSkipped: bool(src.profileSkipped, D.profileSkipped),
     units,
-    theme: oneOf(src.theme, OPTIONS.theme, D.theme),
     profile: buildProfile(asObject(src.profile), nowYear),
     goals: buildGoals(asObject(src.goals), units),
     ride: buildRide(asObject(src.ride)),
@@ -278,6 +278,7 @@ function buildDisplay(d) {
     numberSize: oneOf(d.numberSize, OPTIONS.numberSize, D.numberSize),
     fullscreen: bool(d.fullscreen, D.fullscreen),
     layout: validateLayout(d.layout),
+    theme: oneOf(d.theme, OPTIONS.theme, D.theme),
   };
 }
 
@@ -460,6 +461,29 @@ export function effectiveHrZoneMethod(profile) {
 export function numScale(display) {
   const size = asObject(display).numberSize;
   return typeof size === 'string' && Object.hasOwn(NUM_SCALE, size) ? NUM_SCALE[size] : 1;
+}
+
+// ---- theme (1.2, ARCHITECTURE §10 D18, UX §7.23) ------------------------------------------------------------
+
+/**
+ * localStorage key of the theme mirror: settings.display.theme as a plain string, kept by js/app.js so that
+ * index.html's inline script can paint the right theme before IndexedDB has answered (CONTRACT_CHANGES §1.6).
+ */
+export const THEME_KEY = 'momentum.theme';
+
+/** `<meta name="theme-color">` (Android's status bar) of each painted theme: that theme's --c-bg (UX §7.23). */
+export const THEME_COLOR = deepFreeze({ dark: '#0A0C10', light: '#F2F4F7' });
+
+/**
+ * The theme to paint for a `display.theme` setting: 'light' → 'light'; 'system' (Match phone) → the phone's choice,
+ * `prefersLight` being `matchMedia('(prefers-color-scheme: light)').matches`; anything else → 'dark'.
+ * @param {unknown} setting
+ * @param {unknown} prefersLight
+ * @returns {'dark'|'light'}
+ */
+export function resolveTheme(setting, prefersLight) {
+  if (setting === 'light') return 'light';
+  return setting === 'system' && prefersLight === true ? 'light' : 'dark';
 }
 
 // ---- plain-data helpers -----------------------------------------------------------------------

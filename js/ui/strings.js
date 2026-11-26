@@ -1216,6 +1216,13 @@ export const STRINGS = Object.freeze({
   'set.alerts.try': 'Try the alert',
   'set.alerts.try.none': 'Nothing to play — turn on a choice under Alert with.',
 
+  // 1.2 Light theme (UX §5.7, §7.23, ARCHITECTURE §10 D18): Settings › App › Theme (§9.10)
+  'set.app.theme': 'Theme',
+  'set.app.theme.dark': 'Dark',
+  'set.app.theme.light': 'Light',
+  'set.app.theme.system': 'Match phone',
+  'set.app.theme.help': "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting.",
+
   // §9.11 Onboarding
   'onb.skip': 'Skip',
   'onb.1.point1': 'Connects to your bike over Bluetooth',

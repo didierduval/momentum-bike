@@ -67,12 +67,13 @@ put an `<svg class="ic">` next to the text.
 | After the ride | Celebration summary with insight, RPE, analysis (Threshold depth), FTP suggestion (never auto-applied), 5-minute Resume ride, export TCX / CSV, rename, notes, delete + Undo. |
 | History | Month calendar, ISO-week groups with weekly bars and goal bar, ride rows with zone-mix bar, quick actions, backup / restore. |
 | Progress | Weekly goal ring, ride + goal streaks, fitness / fatigue / form chart with plain explanation, minutes-per-week stacked by zone, power curve (all-time vs 90 days), records, totals, FTP card + suggestion. |
-| App | Onboarding (units, weight, age or max HR, FTP), install card, update toast, crash recovery, diagnostics, settings, offline, sounds / haptics / optional voice, dark theme, Chrome on Android (portrait + landscape) and desktop Chrome / Edge. |
+| App | Onboarding (units, weight, age or max HR, FTP), install card, update toast, crash recovery, diagnostics, settings, offline, sounds / haptics / optional voice, dark theme (light and Match phone too since 1.2, §7.23), Chrome on Android (portrait + landscape) and desktop Chrome / Edge. |
 
 ### 1.2 Out of v1 (future)
 - Multi-step **interval workouts** (structured plans, countdowns, "next interval" strip).
 - **ERG / target-power** mode and **slope simulation** (capability hooks exist in the contract; no UI in v1).
-- Light theme and colour-blind zone palette (zones are always named and positioned, so colour is never required).
+- Colour-blind zone palette (zones are always named and positioned, so colour is never required). (The light theme
+  came in 1.2, §7.23.)
 - Ride suggestions ("coach pick"), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
   torque / pedal-force analysis, power / HR histograms, W′ balance, critical power.
 - Data-page / field editor for the other pages and density presets (v1 has one capability-driven Main page whose six
@@ -100,6 +101,7 @@ put an `<svg class="ic">` next to the text.
   --c-line-strong: rgb(255 255 255 / .14); /* sheet top edge, ghost-button border                        */
   --c-outline: #6E7587;                  /* input, switch-track, radio and checkbox boundaries (≥3:1)     */
   --c-scrim: rgb(5 6 9 / .62);           /* behind sheets and dialogs                                    */
+  --c-tint-rgb: 255 255 255;             /* tint of see-through fills: pressed overlays, the plain .tag   */
 
   /* ── Text ─────────────────────────────────────────────────────────────── */
   --c-text-1: #F3F5F9;                   /* numbers, titles, primary text                                */
@@ -117,11 +119,14 @@ put an `<svg class="ic">` next to the text.
   --c-brand-rgb: 255 61 143;
   --c-brand-text: #FF7DB2;               /* brand-coloured TEXT (links, "On target", overlines on brand moments) */
   --c-brand-soft: rgb(255 61 143 / .14); /* selected / on-target backgrounds                             */
+  --g-accent: linear-gradient(135deg, rgb(255 138 76 / .09), rgb(255 46 147 / .11)); /* accent wash */
+  --c-flame: #FF9A52;    --c-flame-soft: rgb(255 138 76 / .16);   /* streak icons                         */
 
   /* ── Status (always icon + words, never colour alone) ─────────────────── */
   --c-ok: #2FD37A;       --c-ok-soft: rgb(47 211 122 / .15);
   --c-warn: #FFB020;     --c-warn-soft: rgb(255 176 32 / .14);
   --c-danger: #FF4D5E;   --c-danger-soft: rgb(255 77 94 / .14);   --c-danger-text: #FF7683;
+  --c-danger-rgb: 255 77 94;             /* danger outlines (55 %) and the hold-to-finish fill (22 %)    */
   --c-info: #4DA3FF;     --c-info-soft: rgb(77 163 255 / .15);
   --c-est: #FFC56B;      --c-est-soft: rgb(255 176 32 / .12);     /* the "est." tag                      */
 
@@ -181,7 +186,8 @@ put an `<svg class="ic">` next to the text.
   /* ── Elevation (dark: surface steps first, shadows only for floating layers) ── */
   --e-1: inset 0 1px 0 rgb(255 255 255 / .04);      /* cards, tiles                                     */
   --e-2: 0 8px 24px rgb(0 0 0 / .40);              /* toasts, banners over content                     */
-  --e-3: 0 -12px 40px rgb(0 0 0 / .55);            /* bottom sheets (side sheets: -12px 0 40px)         */
+  --e-3: 0 -12px 40px rgb(0 0 0 / .55);            /* bottom sheets                                     */
+  --e-3-side: -12px 0 40px rgb(0 0 0 / .55);       /* side sheets (landscape phone)                     */
   --e-4: 0 18px 48px rgb(0 0 0 / .60);             /* dialogs                                          */
   --e-brand: 0 10px 28px rgb(255 46 147 / .32);    /* primary (gradient) button glow                   */
 
@@ -238,6 +244,135 @@ Notes:
 - Long values are fitted by JS (§4.6 "fit rule"), only when the formatted string length changes.
 - The zone **names and plain labels** are data (they appear in text, speech and explanations); their single source
   of truth is `metrics.POWER_ZONES` / `metrics.HR_ZONES` (CONTRACT_CHANGES §4). The comments above mirror them.
+- 1.2: `--c-tint-rgb`, `--g-accent`, `--c-flame` / `--c-flame-soft`, `--c-danger-rgb` and `--e-3-side` name colours
+  that rules used to write out (white press overlays and the plain `.tag`, the accent wash, the streak icon, the danger
+  outlines and hold fill, the side-sheet shadow). Same values, so the dark theme is unchanged; §2.1.1 gives each a
+  light value.
+
+#### 2.1.1 Light theme (1.2; `<html data-theme="light">`, rules §7.23, ARCHITECTURE §10 D18)
+Pasted verbatim as section 1b of `css/app.css`, right after the block above. It redefines every colour, elevation and
+wash token of §2.1 (`tests/theme.test.mjs` checks the list and computes §2.3.1 from these values); type, spacing,
+radii, motion, targets and layers are shared. Design notes:
+- **Surfaces:** a cool light-grey page (`--c-bg` #F2F4F7, also the status bar) under white cards, tiles, sheets and tab
+  bar; two grey steps for buttons and inputs, then tracks and steppers. Ink: text-1 #11141B (18.43:1 on white), text-2
+  #4A5160, text-3 #5D6474 — each ≥ 4.5:1 on every surface, surface-3 included.
+- **The ride screen in a bright room:** near-black numerals on white tiles (18.43:1), the Pause button near-black with
+  white words, labels in text-2 (≥ 6.30:1), − / + on surface-3, banners on bright washes with near-black words, and
+  toasts that stay dark, so they still stand out over white tiles.
+- **Brand:** a deeper sunset (#D85424 → #F0207F) holds on white (≥ 3.18:1 on the ring and goal-bar track) and keeps
+  `--c-on-brand` ≥ 4.64:1 on every point of it; white on it stays rejected (4.02:1). Brand pink as a mark is #D81B60,
+  as text #B8124F.
+- **Status:** dark tones for icons and words (ok #17753F, warn #8C4C00, danger #D42F3F with text #B3261E, info #1565C0,
+  est. #7A4700) on washes of the bright dark-theme hues (the `-soft` tokens).
+- **Zones:** the same seven hues, darker where white needs it. Every fill sits at luminance .23–.25, so #0A0C10 text
+  (`--c-on-zone`, unchanged) stays ≥ 5.18:1 on it and the fill ≥ 3.16:1 against the page and the cards: Z2, Z6 and Z7
+  barely move, Z1, Z3 and Z5 darken, and Z4 turns ochre (no yellow reaches 3:1 on white).
+- **Elevation:** soft ink shadows; cards get a 1 px lift instead of the dark theme's top highlight.
+- **The rules after the tokens** are what a token swap cannot say: the toast keeps its dark surface and re-declares the
+  dark text tokens; the switch's on thumb is white; the rings' `#g-ring` stops (index.html) take the light brand
+  stops; the landscape goal-reached badge gets a white check; `data-zone="none"` tints with the light surface-3; the
+  onboarding icon gets a lighter shadow.
+```css
+/* Light theme (1.2, UX §7.23, ARCHITECTURE §10 D18). <html data-theme> holds the painted theme: index.html's inline
+   script sets it before the first paint, js/app.js after (Settings › App › Theme; Match phone follows the phone).
+   No attribute or "dark" = the :root tokens above. This block gives every colour, elevation and wash token a light
+   value (tests/theme.test.mjs checks the list and computes the §2.3 light pairs); the rules after it are what a
+   token swap cannot say. Zone fills sit at luminance .23–.25, so #0A0C10 text stays ≥ 5.1:1 on them and they stay
+   ≥ 3.1:1 against the page; the sunset gradient is deeper (≥ 4.6:1 with --c-on-brand, ≥ 3.1:1 on ring tracks). */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* ── Surfaces ─────────────────────────────────────────────────────────── */
+  --c-bg: #F2F4F7;                       /* app + ride background (cool light grey); also the status bar  */
+  --c-bar: #FFFFFF;                      /* tab bar and landscape navigation rail                        */
+  --c-surface-1: #FFFFFF;                /* cards, tiles, sheets, dialogs                                */
+  --c-surface-2: #EDF0F4;                /* buttons, chips, inner cells, inputs                          */
+  --c-surface-3: #E1E5EB;                /* pressed, tracks, steppers, knob buttons                      */
+  --c-line: rgb(17 20 27 / .09);         /* decorative hairlines (card borders)                          */
+  --c-line-strong: rgb(17 20 27 / .16);  /* sheet top edge, ghost-button border                          */
+  --c-outline: #737B8C;                  /* input, switch-track, radio and checkbox boundaries (≥3:1)     */
+  --c-scrim: rgb(17 20 27 / .42);        /* behind sheets and dialogs                                    */
+  --c-tint-rgb: 17 20 27;                /* see-through fills tint with ink instead of white             */
+
+  /* ── Text ─────────────────────────────────────────────────────────────── */
+  --c-text-1: #11141B;                   /* numbers, titles, primary text                                */
+  --c-text-2: #4A5160;                   /* labels, units, secondary text, frozen values                 */
+  --c-text-3: #5D6474;                   /* captions, stale values, placeholders (≥4.5:1 on every surface) */
+  --c-on-brand: #1A0711;                 /* text + icons on the sunset gradient (white fails, see §2.3)   */
+  --c-on-light: #FFFFFF;                 /* text on the near-black Pause button and other text-1 fills   */
+  --c-on-zone: #0A0C10;                  /* text on every zone fill                                      */
+
+  /* ── Brand: a deeper sunset, so it holds on white ─────────────────────── */
+  --c-brand-a: #D85424;
+  --c-brand-b: #F0207F;
+  --g-brand: linear-gradient(135deg, var(--c-brand-a) 0%, var(--c-brand-b) 100%);
+  --c-brand: #D81B60;                    /* solid accent: active tab icon, selected ring, focus ring, on-target */
+  --c-brand-rgb: 216 27 96;
+  --c-brand-text: #B8124F;               /* brand-coloured TEXT                                          */
+  --c-brand-soft: rgb(255 61 143 / .12); /* selected / on-target backgrounds                             */
+  --g-accent: linear-gradient(135deg, rgb(216 84 36 / .08), rgb(240 32 127 / .09)); /* accent wash */
+  --c-flame: #B4470E;    --c-flame-soft: rgb(255 138 76 / .18);   /* streak icons                         */
+
+  /* ── Status: dark tones for icons and words, bright washes behind them ── */
+  --c-ok: #17753F;       --c-ok-soft: rgb(47 211 122 / .18);
+  --c-warn: #8C4C00;     --c-warn-soft: rgb(255 176 32 / .20);
+  --c-danger: #D42F3F;   --c-danger-soft: rgb(255 77 94 / .12);   --c-danger-text: #B3261E;
+  --c-danger-rgb: 212 47 63;             /* danger outlines (55 %) and the hold-to-finish fill (22 %)    */
+  --c-info: #1565C0;     --c-info-soft: rgb(77 163 255 / .14);
+  --c-est: #7A4700;      --c-est-soft: rgb(255 176 32 / .18);     /* the "est." tag                      */
+
+  /* ── Data series (marks only — never used for text) ───────────────────── */
+  --c-hr: #E0234E;        --c-cadence: #5A6B84;   --c-level: #8A7443;
+  --c-ctl: #1E6FD9;       --c-atl: #D63A6E;       --c-form-pos: #6B7385;  --c-form-neg: #B86E00;
+  --c-volume: #6B7385;    --c-curve-90: rgb(17 20 27 / .60);
+  --c-grid: rgb(17 20 27 / .08);          --c-axis: rgb(17 20 27 / .16);
+  --c-lap-shade: rgb(17 20 27 / .04);     --c-no-zone: #7D8494;  /* minutes without zone data (≥3:1)   */
+
+  /* ── Power zones: the same hues, darker where needed (≥ 3.1:1 on the page) ── */
+  --pz1: #808A9C; --pz1-rgb: 128 138 156; --pz1-on: #0A0C10; /* Z1 Recovery                              */
+  --pz2: #3A84F2; --pz2-rgb: 58 132 242;  --pz2-on: #0A0C10; /* Z2 Endurance                             */
+  --pz3: #1F9D55; --pz3-rgb: 31 157 85;   --pz3-on: #0A0C10; /* Z3 Tempo                                 */
+  --pz4: #B07F00; --pz4-rgb: 176 127 0;   --pz4-on: #0A0C10; /* Z4 Threshold                             */
+  --pz5: #DB6511; --pz5-rgb: 219 101 17;  --pz5-on: #0A0C10; /* Z5 VO2 max                               */
+  --pz6: #F23F3F; --pz6-rgb: 242 63 63;   --pz6-on: #0A0C10; /* Z6 Anaerobic                             */
+  --pz7: #B15CFF; --pz7-rgb: 177 92 255;  --pz7-on: #0A0C10; /* Z7 Sprint                                */
+
+  /* ── Heart-rate zones ─────────────────────────────────────────────────── */
+  --hz1: #808A9C; --hz1-rgb: 128 138 156; --hz1-on: #0A0C10; /* Z1 Very light                            */
+  --hz2: #3A84F2; --hz2-rgb: 58 132 242;  --hz2-on: #0A0C10; /* Z2 Light                                 */
+  --hz3: #1F9D55; --hz3-rgb: 31 157 85;   --hz3-on: #0A0C10; /* Z3 Moderate                              */
+  --hz4: #DB6511; --hz4-rgb: 219 101 17;  --hz4-on: #0A0C10; /* Z4 Hard                                  */
+  --hz5: #F23F3F; --hz5-rgb: 242 63 63;   --hz5-on: #0A0C10; /* Z5 Maximum                               */
+  --hero-glow: .22;                      /* max zone-tint alpha behind hero text (contrast-checked)      */
+
+  /* ── Elevation (light: soft ink shadows; cards get a 1 px lift) ───────── */
+  --e-1: 0 1px 2px rgb(17 20 27 / .06);            /* cards, tiles                                     */
+  --e-2: 0 8px 24px rgb(17 20 27 / .16);           /* toasts, banners over content                     */
+  --e-3: 0 -12px 40px rgb(17 20 27 / .18);         /* bottom sheets                                    */
+  --e-3-side: -12px 0 40px rgb(17 20 27 / .18);    /* side sheets (landscape phone)                    */
+  --e-4: 0 18px 48px rgb(17 20 27 / .24);          /* dialogs                                          */
+  --e-brand: 0 8px 24px rgb(240 32 127 / .28);     /* primary (gradient) button glow                   */
+}
+/* Toasts stay dark ("inverse"): over any content, in a bright room too, they read at a glance (dark tokens). */
+:root[data-theme="light"] .toast {
+  --c-text-1: #F3F5F9; --c-text-2: #A8AFBD; --c-brand: #FF3D8F; --c-brand-text: #FF7DB2;
+  --c-brand-soft: rgb(255 61 143 / .14); --c-warn: #FFB020; --c-danger: #FF4D5E;
+  --c-line-strong: rgb(255 255 255 / .14);
+}
+/* The switch's on thumb: white on the brand track (text-1 is near-black here). */
+:root[data-theme="light"] .switch[aria-checked="true"] .switch__thumb { background: var(--c-surface-1); }
+/* Ring arcs: index.html's #g-ring gradient takes the deeper sunset (≥ 3.1:1 on the surface-3 track). */
+:root[data-theme="light"] #g-ring > stop:first-child { stop-color: var(--c-brand-a); }
+:root[data-theme="light"] #g-ring > stop:last-child { stop-color: var(--c-brand-b); }
+/* The landscape goal-reached badge: a white check on the darker ok green (black would be 3.66:1, white is 5.75:1). */
+:root[data-theme="light"] .rhead__goal.ring--met::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+}
+/* "No zone" (the PAUSED pill, a .ztag without zone) tints with the light surface-3. */
+:root[data-theme="light"] [data-zone="none"] { --zone-rgb: 225 229 235; }
+/* The onboarding app icon floats on a lighter shadow. */
+:root[data-theme="light"] .onb__icon { box-shadow: 0 10px 28px rgb(17 20 27 / .18); }
+```
 
 ### 2.2 Zone reference table
 
@@ -265,6 +400,9 @@ String formats (used everywhere, built by `strings.zoneFull()` etc.):
 - White text on any zone fill fails AA (1.44–3.59:1) and is **never** used. Zone colours are **never** used as text
   colour (Z2, Z6, Z7 fall below 4.5:1 on surface-3); zone names are written in text-1/text-2 beside a swatch, or in
   `var(--zone-on)` inside a fill (#0A0C10 on a zone, text-2 on `data-zone="none"`).
+- **Light theme (1.2):** the same zones with the fills of §2.1.1 (Z1 #808A9C, Z2 #3A84F2, Z3 #1F9D55, Z4 #B07F00,
+  Z5 #DB6511, Z6 #F23F3F, Z7 #B15CFF; HR zones as in the dark theme: Z4 = power Z5's fill, Z5 = power Z6's): #0A0C10
+  text 5.18–5.62:1, fill vs surface-1 3.48–3.78:1 and vs bg 3.16–3.43:1 (§2.3.1). Zone colours stay marks, never text.
 
 ### 2.3 Contrast table (WCAG 2.x, computed; every text pair ≥ 4.5:1 — the large-text exemption is never used)
 
@@ -321,6 +459,70 @@ Usage rules that keep the table true:
   dashboard behind the paused sheet at 38 % + scrim — both exempt as inactive UI per WCAG).
 - The hero zone glow never exceeds `--hero-glow` (.22) alpha.
 
+#### 2.3.1 Light theme (1.2, §2.1.1) — computed by `tests/theme.test.mjs` from the light tokens
+Every row below is recomputed from `css/app.css` on each test run and must match this table digit for digit, so a
+token change updates it (the test prints the expected row). Same rules as above: text ≥ 4.5:1 with no large-text
+exemption, graphics and UI parts ≥ 3:1. Alpha colours are composited over the background named in the row.
+
+| Pair (light) | Foreground | Background | Ratio |
+|---|---|---|---|
+| text-1 on bg / bar / s-1 / s-2 / s-3 | #11141B | #F2F4F7 / #FFFFFF / #FFFFFF / #EDF0F4 / #E1E5EB | 16.72 / 18.43 / 18.43 / 16.12 / 14.57 |
+| text-2 on bg / bar / s-1 / s-2 / s-3 | #4A5160 | #F2F4F7 / #FFFFFF / #FFFFFF / #EDF0F4 / #E1E5EB | 7.23 / 7.96 / 7.96 / 6.97 / 6.30 |
+| text-3 on bg / bar / s-1 / s-2 / s-3 | #5D6474 | #F2F4F7 / #FFFFFF / #FFFFFF / #EDF0F4 / #E1E5EB | 5.38 / 5.93 / 5.93 / 5.19 / 4.69 |
+| brand-text on bg / s-1 / s-2 / s-3 | #B8124F | #F2F4F7 / #FFFFFF / #EDF0F4 / #E1E5EB | 5.89 / 6.49 / 5.67 / 5.13 |
+| brand-text on brand-soft over s-1 / s-2 (on-target chip, links on selected) | #B8124F | #FFE8F2 / #EFDBE8 | 5.58 / 4.93 |
+| text-1 on brand-soft over s-2 / s-3 (selected chip, knob button) | #11141B | #EFDBE8 / #E5D1E0 | 14.01 / 12.75 |
+| **on-brand on the sunset gradient** — stop A / midpoint / stop B | #1A0711 | #D85424 / #E43A52 / #F0207F | 4.82 / 4.64 / 4.82 |
+| on-light on the near-black Pause button / pressed (text-2) | #FFFFFF | #11141B / #4A5160 | 18.43 / 7.96 |
+| danger-text on bg / s-1 / s-2 / s-3 | #B3261E | #F2F4F7 / #FFFFFF / #EDF0F4 / #E1E5EB | 5.93 / 6.54 / 5.72 / 5.17 |
+| danger-text on danger-soft over bg / on the hold fill (danger 22 % over s-1) | #B3261E | #F4E0E5 / #F6D1D5 | 5.18 / 4.67 |
+| warn on bg / s-1 / s-2 / s-3 / on warn-soft over bg (banner) | #8C4C00 | #F2F4F7 / #FFFFFF / #EDF0F4 / #E1E5EB / #F5E6CC | 6.05 / 6.67 / 5.83 / 5.27 / 5.42 |
+| text-1 on warn-soft over bg (banner text) | #11141B | #F5E6CC | 14.98 |
+| ok on s-1 / on ok-soft over s-1 (GOAL badge) | #17753F | #FFFFFF / #DAF7E7 | 5.75 / 5.05 |
+| info on s-1 / s-2 / on info-soft over s-1 (form word, Diagnostics) | #1565C0 | #FFFFFF / #EDF0F4 / #E6F2FF | 5.75 / 5.03 / 5.06 |
+| est on s-1 / on est-soft over s-1 (the "est." tag) | #7A4700 | #FFFFFF / #FFF1D7 | 7.70 / 6.90 |
+| text-1 on info-soft over bg / on danger-soft over bg (banners) | #11141B | #DBE9F8 / #F4E0E5 | 14.94 / 14.60 |
+| text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #11141B | #E3E5E9 / #D4E4FC / #CEE9DA / #EEE3C7 / #F7DDCB / #FCD5D5 / #EEDBFF | 14.61 / 14.30 / 14.29 / 14.43 / 14.18 / 13.70 / 14.22 |
+| text-2 on the hero glow, Z1 … Z7 | #4A5160 | #E3E5E9 / #D4E4FC / #CEE9DA / #EEE3C7 / #F7DDCB / #FCD5D5 / #EEDBFF | 6.31 / 6.18 / 6.18 / 6.24 / 6.13 / 5.92 / 6.15 |
+| est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #7A4700 | #E8DBC5 / #DCDBD4 / #D7DFB9 / #F1DAA9 / #F8D5AC / #FDCEB4 / #F1D3D7 | 5.63 / 5.54 / 5.55 / 5.62 / 5.54 / 5.37 / 5.51 |
+| on-zone on the zone fills Z1 … Z7 | #0A0C10 | #808A9C / #3A84F2 / #1F9D55 / #B07F00 / #DB6511 / #F23F3F / #B15CFF | 5.62 / 5.37 / 5.60 / 5.48 / 5.48 / 5.18 / 5.45 |
+| on-zone on `.zone-pill__n` (white 25 % over the fill), Z1 … Z7 | #0A0C10 | #A0A7B5 / #6BA3F5 / #57B680 / #C49F40 / #E48C4D / #F56F6F / #C585FF | 8.10 / 7.63 / 7.84 / 7.81 / 7.60 / 6.88 / 7.62 |
+| text-2 on `data-zone="none"` (surface-3) | #4A5160 | #E1E5EB | 6.30 |
+| text-2 on the plain `.tag` (ink 7 % over s-1 / s-2) | #4A5160 | #EEEFEF / #DEE1E5 | 6.91 / 6.07 |
+| text-1 on `.card--accent` over bg / over s-1 (both stops) | #11141B | #F0E7E6 / #F2E1EC / #FCF1ED / #FEEBF3 | 15.16 / 14.70 / 16.62 / 16.14 |
+| text-2 on `.card--accent` over bg / over s-1 (both stops) | #4A5160 | #F0E7E6 / #F2E1EC / #FCF1ED / #FEEBF3 | 6.55 / 6.35 / 7.18 / 6.97 |
+| brand-text on `.card--accent` over bg / over s-1 (both stops) | #B8124F | #F0E7E6 / #F2E1EC / #FCF1ED / #FEEBF3 | 5.34 / 5.18 / 5.85 / 5.68 |
+| text-1 on the alert banner (accent wash over s-2, both stops) | #11141B | #EBE4E3 / #EDDDE9 | 14.69 / 14.14 |
+| text-2 on the alert banner (accent wash over s-2, both stops) | #4A5160 | #EBE4E3 / #EDDDE9 | 6.35 / 6.11 |
+| the dark toast (96 % over white): text-1 / text-2 / brand-text action | #F3F5F9 / #A8AFBD / #FF7DB2 | #242831 | 13.52 / 6.70 / 6.20 |
+| text-1 at 60 % over s-1 (pending level; the 90-day curve uses the same mix) | #707276 | #FFFFFF | 4.82 |
+
+| Part (light) | Colour | Against | Ratio |
+|---|---|---|---|
+| `--c-outline` vs s-1 / s-2 / s-3 | #737B8C | #FFFFFF / #EDF0F4 / #E1E5EB | 4.25 / 3.72 / 3.36 |
+| brand ring (focus, selected) vs bg / s-1 / s-2 / s-3 | #D81B60 | #F2F4F7 / #FFFFFF / #EDF0F4 / #E1E5EB | 4.49 / 4.95 / 4.33 / 3.91 |
+| selected ring vs its brand-soft fill over s-3 (knob button) | #D81B60 | #E5D1E0 | 3.42 |
+| active tab icon on its brand-soft pill over the bar | #D81B60 | #FFE8F2 | 4.26 |
+| switch: the white thumb on the on track (`--c-brand`) | #FFFFFF | #D81B60 | 4.95 |
+| ring and goal-bar gradient — stop A / midpoint / stop B vs the surface-3 track | #D85424 / #E43A52 / #F0207F | #E1E5EB | 3.19 / 3.30 / 3.18 |
+| zone fills Z1 … Z7 vs s-1 | #808A9C / #3A84F2 / #1F9D55 / #B07F00 / #DB6511 / #F23F3F / #B15CFF | #FFFFFF | 3.48 / 3.64 / 3.49 / 3.57 / 3.57 / 3.78 / 3.59 |
+| zone fills Z1 … Z7 vs bg | #808A9C / #3A84F2 / #1F9D55 / #B07F00 / #DB6511 / #F23F3F / #B15CFF | #F2F4F7 | 3.16 / 3.31 / 3.17 / 3.24 / 3.24 / 3.43 / 3.26 |
+| zone-bar marker (text-1) vs the zone fills Z1 … Z7 | #11141B | #808A9C / #3A84F2 / #1F9D55 / #B07F00 / #DB6511 / #F23F3F / #B15CFF | 5.29 / 5.06 / 5.28 / 5.16 / 5.16 / 4.88 / 5.13 |
+| inactive pager dot (`--c-outline`) vs bg | #737B8C | #F2F4F7 | 3.86 |
+| `--c-no-zone` vs s-1 / bg | #7D8494 | #FFFFFF / #F2F4F7 | 3.75 / 3.40 |
+| pause-sheet icons: warn on warn-soft / danger on danger-soft (over s-1) | #8C4C00 / #D42F3F | #FFEFD2 / #FFEAEC | 5.88 / 4.26 |
+| invalid input border (`--c-danger`) vs s-2 | #D42F3F | #EDF0F4 | 4.29 |
+| streak icon: flame on flame-soft over s-1 | #B4470E | #FFEADF | 4.70 |
+| ok check vs s-1 / info icon on info-soft over s-1 | #17753F / #1565C0 | #FFFFFF / #E6F2FF | 5.75 / 5.06 |
+| landscape goal-reached badge: the white check on `--c-ok` | #FFFFFF | #17753F | 5.75 |
+| data series vs s-1: HR / cadence / level / CTL / ATL / form + / form − / volume / 90-day curve | #E0234E / #5A6B84 / #8A7443 / #1E6FD9 / #D63A6E / #6B7385 / #B86E00 / #6B7385 / #707276 | #FFFFFF | 4.65 / 5.42 / 4.51 / 4.85 / 4.48 / 4.76 / 3.99 / 4.76 / 4.82 |
+
+Light-theme notes: white on the deeper sunset stays rejected (4.02 / 4.18 / 4.02 at stop A / midpoint / stop B).
+**Decorative (exempt)** as in the dark theme: ring and goal-bar tracks (surface-3 on white, 1.26:1), unlit zone-bar
+segments (28 % zone tints, 1.35–1.47:1), card hairlines, chart grid lines, the frozen dashboard behind the paused
+sheet. The usage rules above hold unchanged; in addition, toasts always keep their dark surface and the dark text
+tokens (§2.1.1).
+
 ---
 
 ## 3. App shell and layout system
@@ -329,7 +531,8 @@ Usage rules that keep the table true:
 ```html
 <html lang="en" data-ride="idle" data-route="ride" data-lock="off">
 <head> … <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0A0C10"> … </head>
+  <meta name="theme-color" content="#0A0C10"> <meta name="color-scheme" content="dark">
+  <script id="theme-boot">/* 1.2: paints the theme before the first frame (§7.23) */</script> … </head>
 <body class="app">
   <svg class="u-hidden" aria-hidden="true"><!-- icon sprite: every <symbol id="i-…"> of §11 --></svg>
   <main id="view" class="view" tabindex="-1"></main>
@@ -346,10 +549,12 @@ Usage rules that keep the table true:
   <div id="sr-live" class="u-sr" aria-live="polite"></div>   <!-- event announcements only (§12) -->
 </body></html>
 ```
-`app.js` keeps three attributes on `<html>` up to date; CSS keys off them:
+`app.js` keeps these attributes on `<html>` up to date; CSS keys off them:
 - `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
 - `data-route` = `ride | history | detail | summary | progress | settings | diagnostics`.
 - `data-lock` = `on | off` (touch lock, §7.10).
+- `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
+  (§7.23).
 
 **One live window.** Momentum runs in one window at a time (an installed app plus a forgotten browser tab would
 otherwise record the same ride twice). At startup `app.js` requests the Web Lock `momentum-main` with
@@ -603,9 +808,9 @@ added **next to** the base class (`class="btn btn--primary btn--xl"`).
 | `.link` | inline `--c-brand-text`, underline on focus/hover | links inside sentences |
 
 States (all buttons): `:active` scale .98 + one surface step lighter (`.btn--primary`: `filter: brightness(1.06)`,
-which only raises the dark-text contrast; the white Pause button: `--c-text-2` fill); `:focus-visible` 2 px
-`--c-brand` outline at 2 px offset; `[disabled]` / `[aria-disabled="true"]` opacity .4, no pointer events; `.is-busy`
-shows a 20 px spinner in place of the icon and blocks repeat taps.
+which only raises the dark-text contrast; the white Pause button, near-black in the light theme: `--c-text-2` fill);
+`:focus-visible` 2 px `--c-brand` outline at 2 px offset; `[disabled]` / `[aria-disabled="true"]` opacity .4, no pointer
+events; `.is-busy` shows a 20 px spinner in place of the icon and blocks repeat taps.
 **Hit areas larger than the visual** (`.btn--sm`, `.chip`, `.chip-ic`, `.pager__dot`, `.cal__day`): the element gets
 `position: relative` and a transparent `::before { content: ''; position: absolute; inset: -4px 0; }` (sized per
 component so the hit area reaches the stated height); padding alone does not enlarge a painted button. Neighbouring
@@ -648,7 +853,7 @@ label shows "Hold · 50 %" in 25 % steps (0 · 25 · 50 · 75 · 100) instead of
 **Card** `.card`: `--c-surface-1`, 1 px `--c-line`, radius 20, `--e-1`, padding 16. `.card__head` (row-between,
 margin-bottom 12) holds `.card__title` (13 / 800, uppercase, `--ls-label`, text-2, optional `.tag--est` after it) and
 `.card__action` (`.btn--text` or `.icon-btn`). `.card--flat` drops border + shadow. `.card--accent` (brand moments):
-`linear-gradient(135deg, rgb(255 138 76 / .09), rgb(255 46 147 / .11))` + 1 px brand 24 % border.
+`--g-accent` (dark: `linear-gradient(135deg, rgb(255 138 76 / .09), rgb(255 46 147 / .11))`) + 1 px brand 24 % border.
 
 **List** (Settings, sheets): `.list__title` (overline above a group, 24 px top margin) + `.list` (a `.card` with no
 padding) of `.list-row`s: min 56 px, padding 12 × 16, hairline separators. Children: `.list-row__ic` (24 px, text-2),
@@ -668,7 +873,8 @@ whole row is one button / label (48 px+ hit).
 ```
 
 **Switch** `.switch` (`<button role="switch" aria-checked>`): 52 × 32 track inside a 48 px hit area; off: track
-`--c-surface-3` with 1.5 px `--c-outline` border, thumb text-2; on: track `--c-brand`, thumb `--c-text-1`. 120 ms.
+`--c-surface-3` with 1.5 px `--c-outline` border, thumb text-2; on: track `--c-brand`, thumb `--c-text-1` (white in the
+light theme, §2.1.1). 120 ms.
 
 **Segmented** `.seg` + `.seg__btn` (`aria-pressed` or `role="tab"` + `aria-selected`): container 48 px,
 `--c-surface-2`, radius 14, padding 4; buttons 40 px, 14 / 600 text-2; selected = `--c-brand-soft` fill + 1.5 px
@@ -1827,7 +2033,8 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
 | | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride and setting on this phone." |
-| App | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
+| App | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
+| | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (then the "Update ready" `.banner--info` with "Reload" sits at the top of Settings, §3.11; never offered during a ride) |
 | | Help: bike not listed? | row → help sheet | | | — |
 | | About & privacy | row → sheet | | | "No account. Your rides never leave this phone." |
@@ -1836,6 +2043,11 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 sits at the top of Your data, between the group title and its rows: the reminder's title in bold and its line, then
 on a row of their own `.btn--primary.btn--sm` "Back up now" (the Back up all rides flow; the only primary on Settings)
 and `.btn--ghost.btn--sm` "Later" (the same 7 days as on Ride home). A backup takes it away; never during a ride.
+
+**Theme** (1.2, §7.23, ARCHITECTURE §10 D18): the row shows the choice as its value (`set.app.theme.dark` / `.light` /
+`.system`) under the help text; its list sheet (title `set.app.theme`, one `role="radio"` row per choice, the current one
+checked) saves the pick, paints it at once and closes. A list sheet rather than a `.seg`: "Match phone" would wrap
+inside a third of a 360–412 px row.
 
 #### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
 Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
@@ -2497,6 +2709,32 @@ about 10 bpm.
 - **Demo bike:** its teb6 grips behave the same (start at 72, +3 every 2 s until the modelled pulse, then follow it;
   letting go sends 0), so "Measuring…" shows in the demo too.
 
+### 7.23 Theme (1.2, ARCHITECTURE §10 D18; Settings › App › Theme, §5.7)
+- **Setting:** `settings.display.theme` = `'dark'` (default: existing riders see no change) · `'light'` · `'system'`
+  (shown as "Match phone"). `mergeSettings` turns anything else into `'dark'`; backups carry it like every setting. It
+  replaces 1.1's top-level `theme`, which could only be `'dark'` (dropped on load).
+- **Resolution:** `<html data-theme>` always holds the painted theme, `dark` or `light`, from the pure
+  `resolveTheme(setting, prefersLight)` (`js/core/settings.js`): `'light'` → light, `'system'` → light when
+  `matchMedia('(prefers-color-scheme: light)')` matches (Android's Dark theme off), anything else → dark. With
+  Match phone, `js/app.js` follows the query's `change` event live: the phone switching at sunset switches Momentum, even
+  mid-ride. The CSS keys only off `data-theme` (§2.1.1), never off the media query.
+- **No flash at start:** the settings load from IndexedDB after the first paint, so `js/app.js` keeps a mirror of the
+  setting in `localStorage` `momentum.theme` (the plain string; written when the settings load and whenever the theme
+  changes). The inline `<script id="theme-boot">` at the top of `index.html`'s `<head>` — before the watchdog, the
+  stylesheet and the entry module — reads it and sets `data-theme`, the status-bar colour and the color-scheme before
+  the first frame. No mirror, an unknown value or a blocked storage paint dark (so an IndexedDB that loads a light
+  setting switches a moment later, once). "Delete all data" removes the mirror with everything else.
+- **Status bar and native controls:** `<meta name="theme-color">` = the painted theme's `--c-bg` (`#0A0C10` dark,
+  `#F2F4F7` light; `THEME_COLOR` in `js/core/settings.js`), so Android draws dark icons on the light bar. The
+  `<meta name="color-scheme">` and the `color-scheme` property of each token block follow the theme, so the time input
+  of the reminders sheet, scrollbars and other native controls match.
+- **The manifest stays dark:** `background_color` and `theme_color` in `manifest.webmanifest` are static and only paint
+  the splash screen of an installed launch (icon centred on `#0A0C10`, §11.2); the page then sets its own theme-color.
+- **Charts** read their colours from the tokens at every draw; a change of `data-theme` redraws every live chart, so
+  a theme change never leaves a chart in the old colours.
+- **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
+  animation of its own; nothing reloads, no ride state changes.
+
 ---
 
 ## 8. Feedback events
@@ -3005,6 +3243,8 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
 | `set.about` / `set.privacy` | About & privacy / No account. Your rides never leave this phone. |
+| `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
+| `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
 | `valid.high` / `valid.low` | That looks high — check it? / That looks low — check it? |
 
 ### 9.11 Onboarding
@@ -3231,7 +3471,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 - Files: `assets/icons/icon.svg`, `icon-192.png`, `icon-512.png` (purpose `any`, rounded square),
   `icon-maskable-512.png` (full-bleed `#0A0C10`, same artwork — the ring's outer radius is 172 / 512 = 34 % of the
   canvas, inside the 40 % maskable safe radius). Monochrome (Android themed icon / notification badge): ring + chevron
-  in one colour, no track. `theme_color` and `background_color` `#0A0C10`; splash = icon centred on `#0A0C10`.
+  in one colour, no track. `theme_color` and `background_color` `#0A0C10`; splash = icon centred on `#0A0C10` (in both
+  themes: the manifest is static; the page then sets its own theme-color, §7.23).
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
@@ -3250,8 +3491,9 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 
 ## 12. Accessibility
 
-- **Contrast:** every text pair ≥ 4.5:1 and every meaningful non-text mark ≥ 3:1 (§2.3, computed). Dark text on the
-  gradient (5.60:1 worst point) — white on the gradient is never used.
+- **Contrast:** every text pair ≥ 4.5:1 and every meaningful non-text mark ≥ 3:1 (§2.3, computed; the light theme in
+  §2.3.1). Dark text on the gradient (5.60:1 worst point; 4.64:1 on the light theme's deeper sunset) — white on the
+  gradient is never used.
 - **Never colour alone:** zones always carry a number and name ("Z3 Tempo") and a marker position; status uses icon
   + dot + words; "est." is a word; deltas carry ▲ / ▼; PR / GOAL / DEMO are text badges; the selected state adds a
   ring and weight, not only a fill.

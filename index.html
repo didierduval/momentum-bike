@@ -3,13 +3,37 @@
      icon sprite (§11.1, incl. the #g-ring gradient). js/app.js keeps data-ride, data-route and data-lock on <html>
      current and renders every view into #view. All URLs are relative so the app also works under a sub-path.
      The inline boot watchdog in <head> shows "Momentum couldn't start" with a repairing Reload when the app cannot
-     start (1.0.1); js/app.js sets window.__momentumBooted once its whole module graph has loaded and run. -->
+     start (1.0.1); js/app.js sets window.__momentumBooted once its whole module graph has loaded and run.
+     The inline theme script before it paints the light or dark theme before the first frame (1.2). -->
 <html lang="en" data-ride="idle" data-route="ride" data-lock="off">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0A0C10">
   <meta name="color-scheme" content="dark">
+  <script id="theme-boot">
+    // Theme before the first paint (UX_SPEC §7.23, ARCHITECTURE §10 D18). The settings live in IndexedDB and load
+    // later, so this reads js/app.js's localStorage mirror 'momentum.theme' ('dark' | 'light' | 'system'; missing,
+    // unknown or unreadable → dark) and sets <html data-theme>, the status-bar colour (each theme's --c-bg) and the
+    // color-scheme. js/app.js takes over once it runs: settings changes, and Match phone following the phone.
+    (function () {
+      var setting = 'dark';
+      var light = false;
+      try { setting = localStorage.getItem('momentum.theme') || 'dark'; } catch (e) { setting = 'dark'; }
+      if (setting === 'light') light = true;
+      else if (setting === 'system') {
+        try {
+          light = window.matchMedia('(prefers-color-scheme: light)').matches === true;
+        } catch (e) { light = false; }
+      }
+      var theme = light ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+      var color = document.querySelector('meta[name="theme-color"]');
+      if (color) color.setAttribute('content', light ? '#F2F4F7' : '#0A0C10');
+      var scheme = document.querySelector('meta[name="color-scheme"]');
+      if (scheme) scheme.setAttribute('content', theme);
+    })();
+  </script>
   <meta name="description" content="Live stats, goals and a ride log for your exercise bike.">
   <title>Momentum</title>
   <link rel="manifest" href="manifest.webmanifest">

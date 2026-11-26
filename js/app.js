@@ -2,14 +2,15 @@
 // D5, D8): the shared ctx, the hash router (lazy views with a friendly placeholder, active-ride pin, overlay-aware
 // Back, <html data-route / data-ride / data-lock>), BLE → recorder → cue wiring, 250 ms ticks, wake lock, crash-safety
 // snapshots, the finish / discard / resume pipelines, crash recovery, onboarding, the one-window Web Lock, the
-// service-worker update flow, install capture and D13 (letting go of the bike in the background or on an unused
+// service-worker update flow, install capture, the theme (1.2, D18: <html data-theme>, the status-bar colour and the
+// localStorage mirror index.html paints from) and D13 (letting go of the bike in the background or on an unused
 // computer, so another phone or computer can connect). Pure helpers are exported for tests (app-logic, release);
 // nothing runs on import outside a browser. Dev hosts: ?nolock=1, ?db=<name>, ?sw=1 (no SW on localhost without it);
 // ?demo=1.
 
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
-import { mergeSettings, numScale, patchSettings } from './core/settings.js';
+import { THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme } from './core/settings.js';
 import { BikeConnection } from './ble/bike.js';
 import { BikeHub } from './ble/hub.js';
 import { HeartRateMonitor } from './ble/hrm.js';
@@ -704,6 +705,7 @@ function safe(fn, label = 'callback') {
 
 async function boot() {
   flags = parseFlags(location.search, location.hostname);
+  startTheme();
   captureInstall();
   let steal = false;
   try {
@@ -904,12 +906,53 @@ function applySettings(next, prev) {
   const html = rootEl();
   html.style.setProperty('--num-scale', String(numScale(next.display)));
   html.dataset.numSize = next.display?.numberSize ?? 'm';
+  if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
   if (!prev) return;
   if (rideActive() && (prev.units !== next.units || prev.feedback?.voiceEvery !== next.feedback?.voiceEvery)) {
     cues.configure({ units: next.units, voiceEvery: next.feedback?.voiceEvery });
   }
   if (prev.display?.keepAwake !== next.display?.keepAwake) retryWake();
   if (prev.feedback?.voice && !next.feedback?.voice) safe(() => feedback.hush(), 'hush');
+}
+
+// ---- theme (1.2, ARCHITECTURE §10 D18, UX §7.23) -------------------------------------------------------------------
+
+const PREFERS_LIGHT = '(prefers-color-scheme: light)';
+/** settings.display.theme being painted; until the settings load, the one index.html's inline script painted. */
+let themeSetting = 'dark';
+
+/** Boot: take over from index.html's inline script (its setting, the mirror); Match phone follows the phone live. */
+function startTheme() {
+  try {
+    themeSetting = localStorage.getItem(THEME_KEY) ?? 'dark';
+  } catch {
+    themeSetting = 'dark';   // storage blocked: the inline script painted dark too
+  }
+  try {
+    globalThis.matchMedia?.(PREFERS_LIGHT)?.addEventListener?.('change', () => safe(paintTheme, 'theme'));
+  } catch (err) {
+    console.warn('[app] the phone theme cannot be followed', err);
+  }
+}
+
+/** Settings loaded or changed: paint display.theme and keep the localStorage mirror the next launch paints from. */
+function applyTheme(setting) {
+  themeSetting = setting;
+  try {
+    if (localStorage.getItem(THEME_KEY) !== setting) localStorage.setItem(THEME_KEY, setting);
+  } catch {
+    // storage blocked: the next launch paints dark first, then this theme once the settings load
+  }
+  paintTheme();
+}
+
+/** <html data-theme> = the resolved theme; the status-bar colour (theme-color) and the color-scheme meta follow. */
+function paintTheme() {
+  const theme = resolveTheme(themeSetting, globalThis.matchMedia?.(PREFERS_LIGHT)?.matches === true);
+  const html = rootEl();
+  if (html.dataset.theme !== theme) html.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
 }
 
 // ---- wiring (CONTRACT_CHANGES §9 steps 2–6) ----------------------------------------------------------------------
