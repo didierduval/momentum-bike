@@ -78,6 +78,7 @@ js/ble/sim.js           SimulatedBike — same interface as BikeConnection (demo
 js/ble/hub.js           BikeHub — facade forwarding events/methods of the active source
 js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pause, laps
 js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure, §10 D20)
+js/core/plans.js        training plans: the plans, their calendar, today's ride, rides that count (pure, §10 D22)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/metrics.js      all stats math (pure)
 js/data/db.js           IndexedDB persistence
@@ -86,6 +87,7 @@ js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
+js/ui/training-plan.js  Settings › Goals › Training plan: row value + sheet; Ride home's "Today's plan" card (§10 D22)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -649,3 +651,32 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   time; the ride is named after it); `steadyWorkout`, `step` and `repeat` build plan sessions. Your own workouts
   and the plan you follow live in `settings.training` (so backups carry them): `validateTraining`,
   `validatePlanState`. UX §7.24–§7.27, §9.15.
+- **D22 Training plans (1.3).** The rider wants "a 4–8 week plan, such as 'ride 45 minutes non-stop', that schedules
+  workouts for you". **New pure module `js/core/plans.js`** (no DOM, no clock, no copy: `now` and strings.js `t` come
+  in; tests/plans.test.mjs; precached): `PLANS` — four built-in plans of 3 rides a week (Get started 4 weeks, Ride 45
+  minutes non-stop 6, Build stamina to an hour 8, Get faster 6), each ride a library workout by id or a steady / easy
+  ride built with D20's `steadyWorkout()`; `sessionWorkout(plan, week, n, t)` gives a ride's Workout with source
+  `'plan'` and the id `plan-<planId>-w<week>s<n>`, so a saved ride's `goal.workout.id` says which ride of which plan it
+  rode (`sessionOfWorkout`), and the session key `'w<week>s<n>'` is what `settings.training.plan.done` / `.skipped`
+  hold. **Calendar:** `newPlanState()` stores the first day as noon of that local day; `plannedDays()` puts the k-th
+  ride on the k-th riding day (BYDAY) from it; `planStatus(plan, state, { now, rides })` — local days at noon, DST-safe —
+  gives every ride's status and due day: the next ride is the first neither done nor skipped, today's ride is the next
+  one once its planned day has come (a missed ride carries over; riding early or late counts the same), one plan ride a
+  day (from `rides`: a ride of today that completed one), the later rides on the riding days after it, finished when
+  every ride is done or skipped. **Done:** `rideSession(ride)` — a non-demo ride (`source !== 'sim'`) whose goal is a
+  plan ride's workout with ≥ 90 % of its moving time (`PLAN_RULES.donePct`); `afterRideSaved()` marks it done and, when
+  the next ride's goal was that ride, moves the goal to the next ride (`nextPlanGoal`, free once finished);
+  `afterSkip()` likewise; `planAfterResume()` gives a ride back when "Resume ride" takes the saved ride back.
+  **`js/ui/training-plan.js`** (pure helpers unit-tested, then the DOM): `planRowValue()`, `planCardModel()`,
+  `buildPlanCard()`, `openPlanSheet()` (the plans → one plan with its first day and riding days → the plan page with
+  Ride this / Skip this ride / Stop the plan; a finished plan offers another) and the actions, which set the next ride's
+  goal through `ctx.setGoal` (the recorder's idle goal and `goals.ride` in one call, during the save that follows a
+  finished ride too) and save `training.plan` whole. **Hooks** (small, commented): `js/app.js`
+  `'ride-saved'` → `planRideSaved(ctx, ride)` (plan, goal, toast) and `'ride-resumed'` → `planRideResumed(ctx)`;
+  `ride-home.js` places the card with the recap and the backup reminder (D16's `cardsAnchor` rule, `moveCards`);
+  `views/settings.js` adds the Goals row. No new setting (D20's `training.plan`), no new browser API, no new kv record.
+  **Fix to D20's entry point:** the recorder's idle goal (set by `ctx.setGoal`, e.g. a goal chip on Ride home) used to
+  win over `settings.goals.ride` until the next ride, so `saveSettings({ goals: { ride: workoutGoal(w) } })` alone
+  never reached the next ride once a chip had been tapped; `saveSettings()` in `js/app.js` now also calls
+  `recorder.setGoal()` when a patch sets `goals.ride` outside a ride (`syncsNextGoal()`, tested).
+  UX §5.1.1, §5.7, §7.26, §8, §9.17; CONTRACT_CHANGES §1.1, §8.2, §9 step 14.

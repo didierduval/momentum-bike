@@ -1701,6 +1701,65 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .placeholder__caption { position: relative; padding: 6px 14px; border-radius: var(--r-pill); background: var(--c-surface-1); border: 1px solid var(--c-line);
                         font-size: var(--fs-sm); color: var(--c-text-2); text-align: center; }
 
+/* 1.3 — training plans (UX §5.1.1, §7.26, ARCHITECTURE §10 D22): the "Today's plan" card of Ride home (placed with the
+   recap and the backup reminder) and the plan sheet of Settings › Goals › Training plan — the plans, one plan's weeks
+   with its first day and riding days, the plan you follow with every ride's state. Tokens only, so both themes hold;
+   each ride's marker is drawn like the connecting steps of the bike card, and the words beside it carry the state. */
+.plan-card { display: flex; flex-direction: column; gap: 6px; }
+.plan-card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; }
+.plan-card__head .btn--text { margin: -12px -8px -12px 0; }      /* the 48 px targets bleed into the card padding */
+.plan-card__close { margin: -12px -12px -12px 0; }
+.plan-card__line { font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.3; }
+.plan-card__note { font-size: 13px; line-height: 1.4; color: var(--c-text-2); }
+.plan-card__done, .plan-card__set { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); line-height: 1.35;
+                                    color: var(--c-text-1); }
+.plan-card__done .ic, .plan-card__set .ic { flex: none; width: 18px; height: 18px; color: var(--c-ok); }
+.plan-card__set { min-height: var(--btn-h-sm); }                 /* takes the place of "Ride this": nothing jumps */
+.plan-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 6px; }
+
+.plan { display: flex; flex-direction: column; gap: 16px; }
+.plan__head { display: flex; align-items: center; gap: 4px; min-height: 28px; margin-block: -8px -4px; }
+.plan__back { margin-left: -8px; }
+.plan__title { min-width: 0; font-size: var(--fs-h3); font-weight: var(--fw-bold); line-height: 1.3; outline: none; }
+.plan__sub { margin-top: -12px; font-size: 13px; line-height: 1.35; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.plan__lead { font-size: 15px; line-height: 1.45; color: var(--c-text-2); }
+.plan__stop { align-self: center; margin-block: -8px; }
+.plan__foot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.plan__foot > .btn:not(.btn--xl) { padding-inline: 10px; }
+.plan .list .list-row__sub + .list-row__sub { color: var(--c-text-1); }   /* the plan's line under its facts */
+.plan-next { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: var(--r-3); background: var(--c-surface-2); }
+.plan-next__over { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: var(--lh-tight); letter-spacing: var(--ls-overline);
+                   text-transform: uppercase; color: var(--c-text-2); }
+.plan-next.is-today .plan-next__over { color: var(--c-brand-text); }
+.plan-next__name { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: var(--fw-heavy); line-height: 1.25;
+                   letter-spacing: var(--ls-title); }
+.plan-next__name .ic { flex: none; width: 20px; height: 20px; color: var(--c-ok); }
+.plan-next__meta, .plan-next__note { font-size: 13px; line-height: 1.4; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.plan-next .plan-card__set { min-height: 0; margin-top: 4px; }
+.plan-weeks { display: flex; flex-direction: column; gap: 14px; }
+.plan-week { display: flex; flex-direction: column; gap: 4px; }
+.plan-week__title { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: var(--lh-tight); letter-spacing: var(--ls-overline);
+                    text-transform: uppercase; color: var(--c-text-2); }
+.plan-week__rides { font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text-1); }
+.sheet .plan-week__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.sheet li.plan-sess { display: flex; align-items: center; gap: 10px; min-height: 36px; padding-block: 4px; font-size: 15px; line-height: 1.3; }
+.plan-sess::before { content: ""; flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--c-outline); }
+.plan-sess__name { flex: 1 1 auto; min-width: 0; }
+.plan-sess__when { flex: none; font-size: 13px; color: var(--c-text-2); text-align: right; font-variant-numeric: tabular-nums; }
+.plan-sess.is-done::before { box-shadow: none; background: var(--c-ok);
+  -webkit-mask: var(--mask-check) center / contain no-repeat; mask: var(--mask-check) center / contain no-repeat; }
+.plan-sess.is-skipped { color: var(--c-text-2); }
+.plan-sess.is-skipped::before { background: linear-gradient(var(--c-text-3), var(--c-text-3)) center / 8px 2px no-repeat; }
+.plan-sess.is-today { font-weight: var(--fw-bold); }
+.plan-sess.is-today::before { box-shadow: inset 0 0 0 2px var(--c-brand); background: radial-gradient(circle, var(--c-brand) 0 4px, transparent 4.5px); }
+.plan-sess.is-today .plan-sess__when { color: var(--c-brand-text); font-weight: var(--fw-bold); }
+/* the riding days: the reminders sheet's grid — Mon–Fri on the first row, Sat and Sun on the second (§5.7.2) */
+.plan-days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+.plan-days .chip { min-width: 0; padding-inline: 4px; }
+@media (min-width: 700px) and (min-height: 521px) {
+  .plan-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
 /* ==========================================================================================================
    14. BREAKPOINTS (§3.3) — landscape phone: left rail, side sheets, landscape ride cockpit (§5.2.2);
        wide (tablet / desktop): everything in a centred column. Portrait phone is the default above.

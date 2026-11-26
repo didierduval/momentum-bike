@@ -1142,6 +1142,18 @@ text-2, tabular), `.recap__coach` (14 px text-1) · `.backup-nudge` (a `.card`: 
 `.backup-nudge__text` (13 px text-2), `.backup-nudge__actions` (wrapping row, gap 8) · Settings: `.backup-banner` (on a
 `.banner--info`: the text on top, its two buttons on a full-width row under it).
 
+**Training plans (1.3, §7.26)** — Ride home: `.plan-card` (a `.card`, column, gap 6), `.plan-card__head` (row: `h2.overline`
++ `.btn--text`, or the finished plan's `.plan-card__close`, an `.icon-btn` with `i-close`), `.plan-card__line` (16 / 700),
+`.plan-card__note` (13 px text-2), `.plan-card__set` / `.plan-card__done` (14 px text-1 after an 18 px `i-check` in
+`--c-ok`), `.plan-card__actions` (wrapping row, gap 8 × 12) · the sheet `.sheet--plan`: `.plan` (column, gap 16),
+`.plan__head` (Back `.btn--text` + `.plan__title`, an `h3` 18 / 700), `.plan__sub` (13 px text-2), `.plan__lead` (15 px
+text-2), `.plan-next` (surface-2 block, radius 16: `.plan-next__over` overline, brand-text `.is-today`;
+`.plan-next__name` 17 / 800; `.plan-next__meta` and `.plan-next__note` 13 px text-2), `.plan-weeks` / `.plan-week`
+(`.plan-week__title` overline, `.plan-week__rides` 14 px, `.plan-week__list` an `<ol>` of `.plan-sess` rows:
+`.plan-sess__name` + `.plan-sess__when`, states `.is-done` / `.is-skipped` / `.is-today` / `.is-next` / `.is-upcoming`),
+`.plan-days` (the riding-day chips, the reminders' grid), `.plan__stop` (`.btn--text.btn--danger`), `.plan__foot`
+(footer row of equal buttons).
+
 **Summary / detail** — `.celebrate`, `.celebrate--plain`, `.celebrate__medal` (84 px gradient disc, 8 px brand-soft
 halo), `.celebrate__over` (overline in brand-text), `.celebrate__title` (`--fs-display` / 800), `.celebrate__sub`
 (row: name + date + rename `.icon-btn`) · `.confetti` (decorative, `aria-hidden`) · `.big3`, `.big3__item`,
@@ -1320,6 +1332,10 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   other state they sit under the greeting and push the rest of home down (one tap each puts them away). A move keeps
   the keyboard focus. Landscape: both join the left column (after the greeting, or after today / install while the
   bike is connected). Neither shows during a ride.
+- **Today's plan** (`.plan-card`, 1.3, §7.26) shows while a training plan is on: the plan's ride due today with "Ride
+  this" and "Skip", else the next one ("Next: Thursday · Steady 25 min"), or a finished plan's congratulation. It
+  follows the recap and the backup reminder and moves with them by the same rule (under the greeting; after the bike
+  card while it is connecting, connected or asleep), never during a ride.
 
 #### 5.1.2 State resolution (first match wins)
 
@@ -2001,6 +2017,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
 | Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "150 minutes a week is the WHO recommendation for moderate activity." |
 | | Ride reminders | sheet "Ride reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
+| | Training plan | sheet "Training plan" (§7.26) | Off · Get started · Ride 45 minutes non-stop · Build stamina to an hour · Get faster | Off | "Rides picked for you on the days you choose, for 4 to 8 weeks." Value: `set.goals.plan.value` (the plan's short name and the week of its next ride, §7.26), `set.goals.plan.done` or `set.goals.plan.off` |
 | Riding | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
@@ -2735,6 +2752,133 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.26 Training plans (1.3, ARCHITECTURE §10 D22; Settings › Goals › Training plan, §5.7; Ride home, §5.1.1)
+The rider asked for "a 4–8 week plan, such as 'ride 45 minutes non-stop', that schedules workouts for you". The rules
+are the pure `js/core/plans.js`; the row value, the Ride home card and the sheet are `js/ui/training-plan.js`. The code
+calls a plan's rides sessions; the copy always says *ride* (§0.1): "ride 1 of 3", "Skip this ride".
+
+**The plans** (`PLANS`, in this order; names, short names and lines `plan.<id>.name|short|desc`, §9.17). Every plan
+has 3 rides a week, ridden in order. A ride is a library workout (§7.24, §9.15) under the plan's own workout id, or
+a steady or easy ride built with `steadyWorkout()`: **steady** — the usual knob level, 80–90 rpm ("Steady 25 min");
+**easy** — one knob level lighter, 75–85 rpm ("Easy 15 min"); from 20 minutes on, a 5-minute warm-up and cool-down two
+levels lighter frame it (notes `plan.wo.steadyNote` / `plan.wo.easyNote`).
+
+| Plan | Weeks | Week by week: ride 1 · ride 2 · ride 3 (minutes) |
+|---|---|---|
+| Get started (`get-started`) | 4 | Easy 15 · Easy 15 · Steady 15 — Easy 20 · Steady 15 · Easy 20 — Steady 20 · Easy 20 · Steady 25 — Steady 25 · Easy 20 · Steady 30 |
+| Ride 45 minutes non-stop (`ride-45`) | 6 | Steady 20 · Easy 15 · Steady 20 — Steady 25 · Easy 15 · Steady 25 — Steady 30 · Easy 20 · Steady 30 — Steady 35 · Easy 20 · Steady 35 — Steady 40 · Easy 20 · Steady 40 — Steady 40 · Easy 20 · Steady 45 |
+| Build stamina to an hour (`stamina-60`) | 8 | Easy 20 · Cadence builder · Steady 30 — Easy 20 · Cadence builder · Steady 35 — Easy 25 · Pyramid · Steady 40 — Easy 20 · Cadence builder · Steady 35 (an easier week) — Easy 25 · Sweet spot 2 × 10 · Steady 45 — Easy 25 · Hill repeats · Steady 50 — Easy 30 · Over-unders · Steady 55 — Easy 25 · Cadence builder · Steady 60 |
+| Get faster (`get-faster`) | 6 | Sweet spot 2 × 10 · Steady 30 · Short sprints — Pyramid · Steady 30 · Over-unders — Hill repeats · Steady 35 · Tabata — Sweet spot 2 × 10 · Easy 25 · Short sprints (an easier week) — Pyramid · Steady 35 · Over-unders — Hill repeats · Steady 40 · Tabata |
+
+**The plan you follow** (`settings.training.plan`, `validatePlanState`, CONTRACT_CHANGES §1.1): the plan's id; its
+first day, stored as noon of that local day (`newPlanState`); the riding days (BYDAY codes, Monday first — the sheet
+asks for exactly as many as the plan's rides a week, Mon · Wed · Fri to begin with); the rides done and skipped as
+session keys (`'w2s1'` = week 2, ride 1). A new plan replaces the one before (`patchSettings` replaces it whole), "Stop
+the plan" sets it to `null`, and backups carry it like every setting.
+
+**The calendar** (`plannedDays`, `planStatus`; local calendar days held at noon, so a clock change never moves a ride):
+- The k-th ride falls on the k-th riding day from the first day on, that day included: started on Thursday 26
+  November with Mon · Wed · Fri, ride 1 is on Friday 27, ride 2 on Monday 30, ride 3 on Wednesday 2 December. With as
+  many riding days as rides a week, plan week w is the 7 days from the first day + 7 × (w − 1).
+- Rides go in order: the **next ride** is the first one neither done nor skipped.
+- **Today's ride** is the next ride when its planned day is today or earlier. A missed ride **carries over**: it stays
+  today's ride, day after day, until it is ridden or skipped. Riding on another day counts just the same — early, on a
+  rest day, or late.
+- **One plan ride a day:** after a plan ride today (a saved ride of today completed a ride of this plan), the next ride
+  is due tomorrow at the earliest, so a plan that fell behind is never crammed into one day.
+- **Due days** (the card and the plan page): the next ride's day is its planned day, or today (tomorrow after a plan
+  ride today) when it carried over; each later ride falls on the first riding day after the ride before it, or on its
+  planned day when that comes later. A plan that fell behind moves on from today instead of piling up.
+- The plan is **finished** when every ride is done or skipped. There is no end date.
+
+**Done** (`rideSession`, `planAfterRide`; `js/app.js` on `'ride-saved'`):
+- A ride's goal says which ride of the plan it rode: "Ride this" makes that ride's workout the next ride's goal
+  (`workoutGoal`, §7.24), with the workout id `plan-<plan id>-w<week>s<ride>` and source `'plan'`; the ride is named
+  after it ("Steady 25 min").
+- A saved ride completes that ride when it is not a demo ride (`source: 'sim'`, §7.16) and its moving time is at least
+  90 % of the workout's (`PLAN_RULES.donePct`): the session key joins `done` (and leaves `skipped`). Other goals — a
+  free ride, a library or your own workout, another plan's ride — never count, and a ride done once stays done.
+- When the next ride's goal is still the workout of the ride just done, it moves on to the plan's next ride (a free
+  ride once the plan is finished): a finished ride is never ridden again by accident, and the next plan ride needs no
+  tap — just pedal (§0.2).
+- A toast says how far the plan is: `plan.toast.done` ("Plan ride 4 of 18 done.") or, for the last one,
+  `plan.toast.finished`.
+- "Resume ride" (§7.17) takes the saved ride back: its ride of the plan is not done until the ride is saved again
+  (`planAfterResume`; a demo ride never counted). Deleting a ride later changes nothing.
+
+**Ride this, Skip, Stop:**
+- **"Ride this"** (the card and the plan page) makes the ride's workout the next ride's goal through `ctx.setGoal` —
+  the recorder's next-ride goal and `goals.ride`, as the Today's ride card shows (§5.1.5) — with the toast
+  `plan.toast.set`; from Settings the sheet closes and Ride home opens. Starting a plan never changes the next ride's
+  goal: "Ride this" does, and from then on the plan keeps it.
+- **"Skip"** (card) / **"Skip this ride"** (plan page) skips the ride; when it was the next ride's goal the goal moves on
+  as after a done ride. The toast `plan.toast.skipped` has Undo (10 s), which puts both back unless the plan changed
+  since.
+- **"Stop the plan"** (plan page, confirm `plan.stopTitle` / `plan.stopBody`, the danger action never focused first):
+  no plan any more, and a plan ride waiting as the next ride's goal becomes a free ride. The ✕ of a finished plan's
+  card does the same without asking: nothing is left to lose.
+
+**"Today's plan" on Ride home** (`.plan-card`, a `<section>` labelled by its `h2`; while a plan is on, never during a
+ride; after the recap and the backup reminder, moving with them, §5.1.1):
+```
+┌ .plan-card ── TODAY'S PLAN ──────────────── See plan ┐  h2.overline plan.card.title + .btn--text plan.card.see
+│ Week 2 · ride 1 of 3 · Steady 25 min                  │  .plan-card__line (plan.card.session)
+│ Keep pedalling for 25 minutes at a pace you could     │  .plan-card__note: the workout's note
+│ talk at.                                              │
+│ [Ride this]  [Skip]                                   │  .btn.btn--sm · .btn--ghost.btn--sm
+└───────────────────────────────────────────────────────┘
+```
+- **A ride due today:** as drawn. Once the next ride's goal is that ride, "Ride this" gives way to `.plan-card__set`
+  (`i-check` in `--c-ok` + `plan.card.set`). Both buttons are secondary: the bike card holds the view's one primary
+  (§4.2).
+- **Nothing due today:** `plan.card.next`, "Next: Thursday · Steady 25 min" (the day: "tomorrow", the weekday within
+  the week, else "Mon 7 Dec", in `DATE_LOCALE`), after `.plan-card__done` (`i-check` + `plan.card.doneToday`) when a
+  plan ride was done today.
+- **A finished plan:** head `set.goals.plan` with `.plan-card__close` (✕, named `plan.end.close`), then
+  `plan.end.allTitle` (every ride done) or `plan.end.title`, the line `plan.end.line`, and the `.btn.btn--sm`
+  `plan.end.another`, which opens the sheet on the plans.
+- "See plan" opens the plan sheet. The card is rebuilt only when what it shows changes (Ride home's 30-s clock carries it
+  into a new day); a rebuild keeps the keyboard focus (on the card itself when its button went away), and a card that
+  goes away hands the focus on like the recap (§7.20).
+
+**The plan sheet** (`.sheet--plan`, title `set.goals.plan`; from Settings › Goals › Training plan and from the card).
+One sheet whose body changes view; each view's `h3.plan__title` (tabindex −1) takes the focus when the view changes.
+- **The plans** (no plan; a finished one after "Choose another plan"): `.plan__lead` `plan.lead`, then a `.list` of the
+  four plans: `.list-row` buttons with the name, `plan.facts` ("6 weeks · 3 rides a week"), the plan's line and a
+  chevron.
+- **One plan** (a tap on a row): `.plan__head` — Back (`.btn--text`, chevron-left, `common.back`: the plans again, focus
+  on that plan's row) and the name — then `plan.facts`, the plan's line, every week (`.plan-week`: overline
+  `plan.weekN`, then its rides' names joined by " · "), and the start: a `.field` `plan.start.when` holding an
+  `<input type="date" class="input">` (the phone's own date picker; today up to 60 days ahead; a day in the past starts
+  today); a `.field` `plan.start.days` naming a `role="group"` `.plan-days` of seven `.chip`s (multi-select,
+  `aria-pressed`, short day names of `DATE_LOCALE` with the full names as accessible names, the reminders sheet's grid,
+  §5.7.2), described by the hint `plan.start.daysHint` ("Choose 3 days."); and, while the fields make a start, a `.dq`
+  (`i-calendar`) `plan.start.first` ("First ride: Friday 27 November."). Footer: the primary `plan.start.go`, disabled
+  until exactly as many days as the plan's rides a week are chosen and the day is valid; it saves the plan and shows
+  the plan page.
+- **The plan page** (a plan on): the plan's name and `plan.page.progress` ("Week 2 of 6 · 4 of 18 rides done"); the
+  `.plan-next` block — `plan.today` (brand-text) or `plan.nextDay` ("Next: Thursday"), the workout's name (17 / 800),
+  `plan.ride` with the workout's minutes, knob levels against the usual level and cadence range (`plan.targets`: "Week 2
+  · ride 1 of 3 · 25 min · knob 6–8 · 70–90 rpm"), its note, and `plan.card.set` once it is the next ride's goal
+  (`plan.card.doneToday` first after a plan ride today); every week (`.plan-week`: the overline, then an `<ol>` of
+  `.plan-sess` rows — an 18 px marker drawn like the bike card's connecting steps: done a `--c-ok` check, skipped a
+  `--c-text-3` dash, today the brand ring and dot, else an outline ring; the ride's name; on the right `plan.status.*`
+  or its due day, "Thu 3 Dec"; the words carry the state); the `.dq` (`i-info`) `plan.note`; the `.btn--text.btn--danger`
+  `plan.stop`. Footer, two equal buttons: the primary `plan.rideThis` and the `.btn` `plan.skipThis`. The page follows
+  every settings change (Skip, its Undo) and keeps the focus where it was.
+- **A finished plan:** its name, a `.plan-next` with `i-check` + `plan.end.allTitle` / `plan.end.title` and
+  `plan.end.line`, every week; footer: the primary `plan.end.another` (the plans).
+- The sheet opens on the plan page's heading (never on "Stop the plan", the first button in its body) or on the first
+  plan. 360 × 640 and 390 × 844: a bottom sheet whose body scrolls under the sticky footer; 844 × 390: the side sheet
+  (§3.8); short windows such as 412 × 430 (§3.14): the bottom sheet, scrolling the same way.
+
+**Settings › Goals › Training plan** (§5.7, help `set.goals.plan.help`): the value is `set.goals.plan.off`,
+`set.goals.plan.value` — the plan's short name and the week of its next ride, "Ride 45 min · week 2 of 6" — or
+`set.goals.plan.done` once every ride is done or skipped.
+
+**Not in 1.3:** plans of your own, other numbers of rides a week, moving a single ride to another day, and reminders
+per plan ride (Ride reminders, §7.21, already remind on the days you choose).
+
 ---
 
 ## 8. Feedback events
@@ -2768,6 +2912,7 @@ page is hidden.
 | Locked screen touched | — | 30 ms | — | toast | toast once / 3 s |
 | Hold to finish: start · complete | — · — | 10 ms · 40 ms | — | fill → "Saving…" | — |
 | Ride saved (after the save succeeded; also for the "Still riding?" finish and the 60-min auto-finish) | 523 → 659 → 784 Hz | — | "Ride saved. 32 minutes." | summary | — |
+| Plan ride done (1.3, §7.26: the saved ride completed the training plan's ride; the plan's last ride) | — | — | — | toast `plan.toast.done` / `plan.toast.finished` | once per ride |
 | Periodic update (every 1 km / 5 min / lap) | — | — | "20 minutes. 10.4 kilometres. About 172 watts. Heart rate 141." | — | per setting |
 | Interval alert (1.1, §7.19: every n min of ride time / every n km or mi; its own switches, also when Sounds, Spoken updates or Vibration are off) | `alert`: 1175 → 1568 → 1175 → 1568 Hz, 50–70 ms each, gain 0.12 | 180-90-180 ms | "20 minutes. 6.4 kilometres. Heart rate 132." (Voice switch, default off) | `.alert-banner` 6 s + edge flash; while hidden: the phone notification (if on) | each boundary once; time and distance within 3 s → one alert |
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
@@ -3330,6 +3475,46 @@ The library (`js/core/workouts.js` LIBRARY, in list order; the steps and targets
 | `wo.sweet-spot.name` / `wo.sweet-spot.note` | Sweet spot 2 × 10 / Two 10-minute efforts: hard, but not all out. 35 minutes. |
 | `wo.over-unders.name` / `wo.over-unders.note` | Over-unders / Swing between just under and just over a hard pace. 34 minutes. |
 | `wo.sprints.name` / `wo.sprints.note` | Short sprints / Eight 15-second all-out bursts with long, easy rests. 29 minutes. |
+
+### 9.17 Training plans (1.3, §7.26)
+
+Settings › Goals › Training plan (§5.7), the plans (`js/core/plans.js` PLANS, in list order), their steady and easy
+rides, the plan sheet, the "Today's plan" card of Ride home and the toasts:
+
+| Key | Text |
+|---|---|
+| `set.goals.plan` / `set.goals.plan.help` | Training plan / Rides picked for you on the days you choose, for 4 to 8 weeks. |
+| `set.goals.plan.off` / `.value` / `.done` | Off / {name} · week {week} of {weeks} / {name} · done |
+| `plan.get-started.name` / `.short` / `.desc` | Get started / Get started / Short, easy rides of 15 to 30 minutes to make riding a habit. |
+| `plan.ride-45.name` / `.short` / `.desc` | Ride 45 minutes non-stop / Ride 45 min / Steady rides that grow from 20 to 45 minutes, with one easy ride a week. |
+| `plan.stamina-60.name` / `.short` / `.desc` | Build stamina to an hour / Stamina to 1 h / Steady rides that grow to an hour, with one interval workout a week. |
+| `plan.get-faster.name` / `.short` / `.desc` | Get faster / Get faster / Two hard interval workouts a week, with a steady ride between them. |
+| `plan.wo.steady` / `.easy` | Steady {n} min / Easy {n} min |
+| `plan.wo.steadyNote` / `.easyNote` | Keep pedalling for {n} minutes at a pace you could talk at. / An easy {n} minutes, with the knob a little lighter than usual. |
+| `plan.lead` | A plan picks your rides for 4 to 8 weeks, on the days you choose. |
+| `plan.facts` (`.one`) | {weeks} weeks · {n} rides a week (`.one`: {weeks} weeks · 1 ride a week) |
+| `plan.weekN` | Week {n} |
+| `plan.start.when` / `.days` | Starts / Riding days |
+| `plan.start.daysHint` (`.one`) | Choose {n} days. (`.one`: Choose 1 day.) |
+| `plan.start.first` / `.go` | First ride: {date}. / Start this plan |
+| `plan.page.progress` | Week {week} of {weeks} · {done} of {total} rides done |
+| `plan.today` / `plan.nextDay` | Today / Next: {day} |
+| `plan.ride` | Week {week} · ride {n} of {count} |
+| `plan.targets` | {min} min[ · knob {level}][ · {rpm} rpm] (parts without a target left out) |
+| `plan.status.done` / `.skipped` / `.today` | Done / Skipped / Today |
+| `plan.day.today` / `.tomorrow` | today / tomorrow |
+| `plan.rideThis` / `plan.skipThis` / `plan.stop` | Ride this / Skip this ride / Stop the plan |
+| `plan.stopTitle` / `plan.stopBody` | Stop the plan? / Your rides stay in History. You can start a plan again any time. |
+| `plan.note` | A ride counts once you've ridden 90 % of it. Demo rides don't count. |
+| `plan.card.title` / `.see` | Today's plan / See plan |
+| `plan.card.session` | Week {week} · ride {n} of {count} · {name} |
+| `plan.card.next` | Next: {day} · {name} |
+| `plan.card.doneToday` / `.set` / `.skip` | Done for today. / Set as today's ride / Skip |
+| `plan.end.title` / `.allTitle` | Plan complete / Plan complete — every ride done! |
+| `plan.end.line` | You rode {done} of {total} rides of {name}. |
+| `plan.end.another` / `.close` | Choose another plan / Close the finished plan |
+| `plan.toast.set` / `.skipped` | Today's ride: {name} / Skipped: {name} |
+| `plan.toast.done` / `.finished` | Plan ride {n} of {total} done. / Training plan complete! |
 
 ---
 

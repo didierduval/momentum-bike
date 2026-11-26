@@ -9,6 +9,7 @@ import { h, icon } from '../dom.js';
 import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
+import { openPlanSheet, planRowValue } from '../training-plan.js';   // 1.3 training plans (UX §5.7, §7.26, D22)
 import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
 import {
   LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
@@ -1991,6 +1992,9 @@ function createSettings(root, ctx, params) {
       navRow({ onClick: () => openRemindersSheet(ctx, { openSheet, save, download: downloadText }),
         render: () => ({ title: t('set.goals.reminders'), sub: t('set.goals.reminders.help'),
           value: remindersValueText(S().goals.reminders) }) }),
+      // 1.3 training plans (UX §5.7, §7.26, ARCHITECTURE §10 D22): the plans, or the plan you follow
+      navRow({ onClick: () => openPlanSheet(ctx, { openSheet }), render: () => ({ title: t('set.goals.plan'),
+        sub: t('set.goals.plan.help'), value: planRowValue(S().training.plan) }) }),
     ]),
     group('riding', 'set.group.riding', [
       switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),

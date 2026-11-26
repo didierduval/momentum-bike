@@ -26,6 +26,7 @@ import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
+import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -264,6 +265,19 @@ export function routerState(replacedState, depth, { overGuard = false } = {}) {
 /** <html data-ride>: recorder state mapped to idle | riding | paused (finished → idle). */
 export function rideAttr(state) {
   return state === 'riding' || state === 'paused' ? state : 'idle';
+}
+
+/**
+ * 1.3 (ARCHITECTURE §10 D20, D22): whether a settings patch must also set the recorder's next-ride goal — it sets
+ * `goals.ride` while no ride is active. The recorder's idle goal (set by ctx.setGoal, e.g. a goal chip) otherwise wins
+ * over settings until the next ride starts, so `saveSettings({ goals: { ride: workoutGoal(w) } })` would not reach it.
+ * @param {object|null} patch
+ * @param {{ rideActive?: boolean }} [opts]
+ * @returns {boolean}
+ */
+export function syncsNextGoal(patch, { rideActive: active = false } = {}) {
+  const goals = patch && typeof patch === 'object' ? patch.goals : null;
+  return !active && !!goals && typeof goals === 'object' && Object.hasOwn(goals, 'ride');
 }
 
 /**
@@ -893,6 +907,8 @@ function saveSettings(patch) {
   const prev = ctx.settings;
   const next = patchSettings(prev, patch);
   ctx.settings = next;
+  // 1.3 (D20, D22): a new goals.ride is the next ride's goal, also after a goal chip set the recorder's idle goal
+  if (syncsNextGoal(patch, { rideActive: rideActive() })) recorder.setGoal(next.goals.ride);
   applySettings(next, prev);
   ctx.events.emit('settings', { settings: next, prev, patch });
   const write = settingsChain
@@ -990,6 +1006,10 @@ function wire() {
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
+  // 1.3 training plans (UX §7.26, ARCHITECTURE §10 D22): a saved ride may complete the plan's ride of the moment;
+  // "Resume ride" takes it back until the ride is saved again
+  ev.on('ride-saved', (p) => safe(() => planRideSaved(ctx, p?.ride), 'plan'));
+  ev.on('ride-resumed', () => safe(() => planRideResumed(ctx), 'plan'));
   ev.on('ride-updated', (p) => {
     refreshRecords();
     // a restore (History: restored; Settings: reason 'restore') can bring back rides saved before 1.2 (D19)
