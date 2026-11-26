@@ -724,7 +724,8 @@ pictureModel(ride, streams, { units = 'metric', now = Date.now() }) → {
                                       //   missing ones left out; strings as shown ("32:10", "15.42", "km", "Distance")
   highlight: { kind: 'pr'|'goal'|'week'|'streak'|'demo', icon: string|null, text: string, brand: boolean } | null,
   chart: { kind: 'power', columns: ({ watts, zone: number|null } | null)[], peak: number, zoned: boolean,
-           legend: [{ zone, text }] }                       // ≥ MIN_POWER_SAMPLES (60) s of power, POWER_COLUMNS (120)
+           legend: [{ zone, text }],                        // ≥ MIN_POWER_SAMPLES (60) s of power, POWER_COLUMNS (120)
+           fallback: { kind: 'zones', … } | null }          // the zone bar, drawn when the line has no room
        | { kind: 'zones', zoneKind: 'power'|'hr', segments: [{ zone, share }], legend: [{ zone, text }] }
        | null,
   demo: boolean,                      // source 'sim'
@@ -859,8 +860,9 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
 - Ride picture (D28, `tests/ride-picture.test.mjs`): `pictureModel` and its parts (numbers in both unit systems, the
   est. rule, left-out numbers, the highlight and the demo mark, power columns, zone segments and legends, the file name,
   never the profile name), text fitting, the layout (inside the frame and margins, blocks in order, columns that never
-  overlap), the palette against `css/app.css` and its contrast as UX §7.32 prints it, `deliverPicture` (share, cancel,
-  failure, download), the copy and the entry points.
+  overlap, a chart on every ride that has one — the zone bar standing in when a two-line name over a highlight leaves
+  the power line no room), the palette against `css/app.css` and its contrast as UX §7.32 prints it, `deliverPicture`
+  (share, cancel, failure, download), the copy and the entry points.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

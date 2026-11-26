@@ -176,8 +176,14 @@ test('pictureChart: the power line with ≥ 60 s of power, else the zone bar, el
   assert.equal(power.zoned, true);
   assert.equal(Math.round(power.peak), Math.round(Math.max(...power.columns.map((c) => c.watts))));
   assert.deepEqual(power.legend.map((e) => e.zone), [2, 3, 4], 'the power zones of the summary name the colours');
-  const noFtp = L.pictureChart(rideOf({ summary: { ...ride.summary, ftp: null } }), { power: powerOf(300) });
+  assert.deepEqual(power.fallback, { kind: 'zones', ...L.zoneSegments(ride.summary) },
+    'the zone bar stands by for a power line without room');
+  const noFtp = L.pictureChart(rideOf({ summary: { ...ride.summary, ftp: null, powerZoneSecs: null } }),
+    { power: powerOf(300) });
   assert.deepEqual([noFtp.zoned, noFtp.legend, noFtp.columns[0].zone], [false, [], null]);
+  assert.equal(noFtp.fallback.zoneKind, 'hr', 'no power zones: the heart-rate zone bar stands by');
+  const bareLine = L.pictureChart(rideOf({ summary: { movingSec: 300 } }), { power: powerOf(300) });
+  assert.equal(bareLine.fallback, null, 'no zone data: nothing stands by');
   const few = L.pictureChart(ride, { power: powerOf(59) });
   assert.equal(few.kind, 'zones', '59 s of power: the zone bar instead');
   assert.equal(L.pictureChart(ride, null).kind, 'zones');
@@ -306,6 +312,10 @@ function textBox(it) {
 const inside = (b, o, slack = 0.5) => b.x >= o.x - slack && b.y >= o.y - slack && b.x + b.w <= o.x + o.w + slack
   && b.y + b.h <= o.y + o.h + slack;
 const bottom = (b) => b.y + b.h;
+const LONG_NAME = 'Sam and the very long Sunday hill climb';
+const TWO_ZONES = [0, 600, 800, 0, 0, 0, 0];             // legend: Z2 and Z3, one row
+const THREE_LONG_ZONES = [0, 0, 0, 300, 300, 300, 0];    // legend: Z4 Threshold, Z5 VO2 max, Z6 Anaerobic, two rows
+const SHORT = { movingSec: 1930, distanceM: 5000 };       // "32:10", "5.00 km": the hero row at its largest, 136 px
 
 function models() {
   const base = rideOf({ achievements: [pr('power1200', 196, 187)] });
@@ -328,6 +338,12 @@ function models() {
     four: mk(rideOf({ summary: { ...s, avgHr: null } })),
     noFtp: mk(rideOf({ summary: { ...s, ftp: null } })),
     corrupt: mk(null, null),
+    // the tallest header (date, a two-line name, a highlight) over all five numbers at their largest (short values):
+    // the least room for the chart, with a one-row legend (two zones) and a two-row one (three long zone names)
+    longHighlight: mk({ ...base, name: LONG_NAME, summary: { ...s, ...SHORT, powerZoneSecs: TWO_ZONES } }),
+    longDemo: mk(rideOf({ source: 'sim', name: LONG_NAME, summary: { ...s, ...SHORT, powerZoneSecs: TWO_ZONES } })),
+    longWideLegend: mk({ ...base, name: LONG_NAME, summary: { ...s, ...SHORT, powerZoneSecs: THREE_LONG_ZONES } }),
+    longZones: mk({ ...base, name: LONG_NAME, summary: { ...s, ...SHORT, powerZoneSecs: THREE_LONG_ZONES } }, null),
   };
 }
 
@@ -359,6 +375,45 @@ test('layout: header, numbers, chart and footer stack in order without touching'
     assert.ok(bottom(last) <= boxes.footer.y - 48, `${name}: cards above the footer`);
     if (boxes.highlight) assert.ok(boxes.highlight.y >= bottom(boxes.title), `${name}: highlight under the name`);
   }
+});
+
+test('layout: a ride with a chart always shows one; with no room for the power line the zone bar stands in', () => {
+  const all = models();
+  for (const [name, m] of Object.entries(all)) {
+    const { boxes } = L.pictureLayout(m, measure);
+    assert.equal(!!boxes.chart, !!m.chart, `${name}: the chart is ${m.chart ? 'left out' : 'drawn from nothing'}`);
+  }
+  const kinds = (m) => {
+    const { items, boxes } = L.pictureLayout(m, measure);
+    const bars = items.filter((i) => i.kind === 'bar');
+    const segs = items.filter((i) => i.kind === 'rect' && i.h === 56);
+    for (const b of [...bars, ...segs]) assert.ok(inside(b, boxes.chart), 'chart marks inside the card');
+    return { bars: bars.length, segs: segs.length, boxes };
+  };
+  // two-line name + highlight + five numbers + a one-row legend: the power line still fits (≥ 96 px of plot)
+  for (const name of ['longHighlight', 'longDemo']) {
+    const k = kinds(all[name]);
+    const { items } = L.pictureLayout(all[name], measure);
+    assert.ok(all[name].highlight && k.boxes.highlight, `${name}: has the highlight pill`);
+    assert.equal(k.boxes.title.h, 78 + Math.round(72 * 0.98), `${name}: two title lines at 72 px`);
+    assert.deepEqual(items.filter((i) => ['32:10', '5.00'].includes(i.text)).map((i) => i.size), [136, 136],
+      `${name}: the hero numbers at their largest`);
+    assert.equal(all[name].stats.length, 5, `${name}: all five numbers`);
+    assert.equal(k.bars, 120, `${name}: the power line`);
+    assert.ok(k.boxes.chart.h >= 36 + 48 + 96 + 64 + 36, `${name}: ${k.boxes.chart.h} px chart card`);
+  }
+  // … and with a two-row legend the zone bar takes its place, with the same legend
+  const wide = kinds(all.longWideLegend);
+  assert.deepEqual([wide.bars, wide.segs], [0, 3], 'the zone bar stands in for the power line');
+  const legend = L.pictureLayout(all.longWideLegend, measure).items
+    .filter((i) => i.kind === 'text' && /^Z\d /.test(i.text));
+  assert.deepEqual(legend.map((i) => i.text), all.longWideLegend.chart.legend.map((e) => e.text));
+  assert.equal(new Set(legend.map((i) => i.y)).size, 2, 'two legend rows');
+  assert.equal(kinds(all.longZones).segs, 3, 'no streams: the zone bar, as before');
+  // with room, the same ride keeps the power line
+  const wideZones = { ...rideOf().summary, powerZoneSecs: THREE_LONG_ZONES };
+  const roomy = L.pictureModel(rideOf({ summary: wideZones }), { power: powerOf(1930, (i) => 100 + (i % 120)) });
+  assert.equal(kinds(roomy).bars, 120, 'a one-line name: the power line with the two-row legend');
 });
 
 test('layout: the name on one line at 96–72 px, else two at 72–56; long words never leave the frame', () => {

@@ -2779,7 +2779,9 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
      and, on the right, `app.tagline` "Keep the wheel turning." in text-2.
 - **Layout:** 72 px margins. The header stacks down from the top margin, the footer sits on the bottom margin, and the
   two cards are centred between them, at least 48 px clear of each and 32 px apart. The power line takes the height
-  left, at most 440 px, and is left out when less than 110 px of plot would remain; the numbers are never squeezed.
+  left, at most 440 px; when less than 96 px of plot would remain (a two-line name over a highlight, with a second row
+  of numbers and a two-row legend), the ride's zone bar stands in for it. Even the tallest header and numbers leave
+  room for the zone bar, so a ride with power or zone data always has its chart; the numbers are never squeezed.
   Text is set in the app's `--font` with the app's letter spacing (overlines .1em, labels .08em, numerals −.03em). What
   goes on the picture, the numbers as shown, the text fitting and every position are the pure
   `js/ui/ride-picture-layout.js` (`tests/ride-picture.test.mjs`); `js/ui/ride-picture.js` only draws them.

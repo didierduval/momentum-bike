@@ -194,13 +194,19 @@ export function zoneSegments(summary) {
 /**
  * The small chart: the power line when the streams have ≥ MIN_POWER_SAMPLES seconds of power — columns in the zone
  * colours of the FTP the ride was recorded with (neutral without one) and the zone bar's legend of its main power
- * zones, so the colours have names — else the zone bar, else nothing.
+ * zones, so the colours have names — else the zone bar, else nothing. The power line carries the ride's zone bar as
+ * `fallback`: pictureLayout() draws it when the power line has no room (a two-line name over a highlight).
  * @param {object} ride
  * @param {object|null} streams
- * @returns {{ kind: 'power', columns: object[], peak: number, zoned: boolean, legend: object[] }
+ * @returns {{ kind: 'power', columns: object[], peak: number, zoned: boolean, legend: object[],
+ *   fallback: { kind: 'zones', zoneKind: string, segments: object[], legend: object[] } | null }
  *   | { kind: 'zones', zoneKind: string, segments: object[], legend: object[] } | null}
  */
 export function pictureChart(ride, streams) {
+  const zoneBar = () => {
+    const zones = zoneSegments(ride?.summary);
+    return zones ? { kind: 'zones', ...zones } : null;
+  };
   const power = Array.isArray(streams?.power) ? streams.power : [];
   if (power.filter((v) => isNum(v) && v > 0 && v <= 2000).length >= MIN_POWER_SAMPLES) {
     const ftp = ride?.summary?.ftp;
@@ -209,10 +215,9 @@ export function pictureChart(ride, streams) {
     const peak = columns.reduce((m, c) => Math.max(m, c?.watts ?? 0), 0);
     const zoned = Array.isArray(zones);
     const legend = zoned ? zoneSegments({ powerZoneSecs: ride?.summary?.powerZoneSecs })?.legend ?? [] : [];
-    if (peak > 0) return { kind: 'power', columns, peak, zoned, legend };
+    if (peak > 0) return { kind: 'power', columns, peak, zoned, legend, fallback: zoneBar() };
   }
-  const zones = zoneSegments(ride?.summary);
-  return zones ? { kind: 'zones', ...zones } : null;
+  return zoneBar();
 }
 
 /**
@@ -357,7 +362,7 @@ const PILL_H = 68;            // highlight pill
 const EST_H = 34;             // est. tag
 const LEGEND_ROW = 44;        // one row of the zone legend
 const ZONE_BAR = 56;          // height of the zone bar
-const PLOT_MIN = 110;         // the power columns need this much height, else the chart is left out
+const PLOT_MIN = 96;          // the power columns need this much height, else the zone bar stands in for them
 const CHART_MAX = 440;
 
 /**
@@ -366,7 +371,9 @@ const CHART_MAX = 440;
  * size, weight, tracking, colour, align), `glow` (radial wash), `logo` and `icon` (a sprite icon name) — plus the
  * named boxes of each block (`header`, `title`, `highlight`, `stats`, `chart`, `footer`) for the tests. The header
  * stacks from the top margin, the footer sits on the bottom margin and the two cards are centred between them; the
- * power line takes the height left (at most a 440 px card) and is left out when less than 110 px of plot remains.
+ * power line takes the height left (at most a 440 px card), and when less than 96 px of plot would remain its zone
+ * bar (`fallback`) stands in for it — even the tallest header and numbers leave room for that, so a ride with a
+ * chart always shows one.
  * @param {ReturnType<typeof pictureModel>} model
  * @param {(text: string, font: { size: number, weight: number, tracking: number }) => number} measure px width
  * @returns {{ items: object[], boxes: Record<string, { x: number, y: number, w: number, h: number }> }}
@@ -427,9 +434,11 @@ export function pictureLayout(model, measure) {
   let chartH = 0;
   if (chart) {
     const room = regionBottom - regionTop - stats.h - BLOCK_GAP;
-    const need = chartHeight(chart, measure, chart.kind === 'power' ? PLOT_MIN : ZONE_BAR);
-    chartH = chart.kind === 'power' ? Math.min(CHART_MAX, room) : need;   // the power line takes the room left
-    if (room < need) chart = null;
+    const need = (c) => chartHeight(c, measure, c.kind === 'power' ? PLOT_MIN : ZONE_BAR);
+    // A two-line name over a highlight leaves the least room: the 56 px zone bar stands in for the power line.
+    if (chart.kind === 'power' && room < need(chart)) chart = chart.fallback?.kind === 'zones' ? chart.fallback : null;
+    if (chart && room < need(chart)) chart = null;
+    if (chart) chartH = chart.kind === 'power' ? Math.min(CHART_MAX, room) : need(chart);   // the line takes the room
   }
   const groupH = stats.h + (chart ? BLOCK_GAP + chartH : 0);
   const top = regionTop + Math.max(0, Math.round((regionBottom - regionTop - groupH) / 2));

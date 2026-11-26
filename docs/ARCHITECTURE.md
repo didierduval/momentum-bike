@@ -644,9 +644,10 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   average power, average heart rate behind the Heart rate card's 60 s gate, calories; est. from `rideEstimates()`),
   `pictureHighlight()` (the summary's `celebrationModel()`, or the "Demo ride" mark), `pictureChart()`
   (`powerColumns()` of the streams' power with ≥ 60 s of it, else `zoneSegments()` of the summary, each with a legend of
-  its main zones) and `pictureFileName()` — then `fitText()` / `wrapWords()` / `ellipsize()` / `fitSize()` on an
-  injected `measure(text, font)`, and `pictureLayout(model, measure)`, which returns draw items (`rect`, `bar`, `text`,
-  `glow`, `logo`, `icon`) in canvas pixels plus every block's box. It imports the summary's pure helpers from
+  its main zones; the zone bar stands in for a power line without room) and `pictureFileName()` — then `fitText()` /
+  `wrapWords()` / `ellipsize()` / `fitSize()` on an injected `measure(text, font)`, and `pictureLayout(model,
+  measure)`, which returns draw items (`rect`, `bar`, `text`, `glow`, `logo`, `icon`) in canvas pixels plus every
+  block's box. It imports the summary's pure helpers from
   `js/ui/views/detail.js`, so the wording and the est. rule have one source. `js/ui/ride-picture.js` (browser) measures
   with and draws on a 1080 × 1350 canvas, encodes it with `toBlob('image/png')` and hands it over with
   `deliverPicture()`. Both are precached. **Entry points:** `detail.js` adds "Share picture" (`i-image`, new in the
