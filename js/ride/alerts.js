@@ -81,15 +81,17 @@ function nextBoundary(v, step) {
 /**
  * Follows one ride's samples (the recorder 'sample' payload or LiveStats) and returns the alert due on each:
  * `{ update: false, … }` for a new alert, `{ update: true, … }` when a boundary of the other kind came within 3 s of
- * moving time after the last alert (that alert becomes the combined one: no second sound), or null. A boundary is
- * alerted once: one the other kind's alert already took (it was ≤ 3 s ahead) is not alerted again. A new ride —
+ * moving time — and of ride time, pauses included — after the last alert (that alert becomes the combined one: no
+ * second sound), or null. A boundary is alerted once: one the other kind's alert already took (it was ≤ 3 s ahead)
+ * is not alerted again. A sample that arrives paused (the Pause tap processes the seconds due first) leaves the
+ * previous riding one as the reference, so a boundary it reached alerts with the sample that resumes. A new ride —
  * or a ride this tracker joins mid-way (crash recovery) — starts from its first sample, so nothing passed is replayed.
  */
 export class AlertTracker {
   #ride = undefined;   // startedAt of the ride followed
-  #prev = null;        // { movingSec, distanceM } of the previous sample
+  #prev = null;        // { movingSec, distanceM } of the previous riding sample
   #done = { timeSec: 0, distanceM: 0 };   // the latest boundary alerted per kind
-  #last = null;        // { atSec, timeSec, distanceM } of the last alert
+  #last = null;        // { atSec, atRideSec, timeSec, distanceM } of the last alert (moving / ride seconds)
 
   /**
    * @param {object} sample recorder 'sample' payload ({ index, stats }) or LiveStats
@@ -106,15 +108,18 @@ export class AlertTracker {
       this.#prev = cur;
       return null;
     }
+    // never while paused; the riding sample before stays the reference, so the resume alerts what was passed
+    if (st.state !== 'riding') return null;
     const prev = this.#prev;
     this.#prev = cur;
-    if (st.state !== 'riding' || cur.movingSec === null) return null;   // never while paused
+    if (cur.movingSec === null) return null;
     const hit = alertCrossing(prev, cur, cfg);
     let timeSec = hit.timeSec !== null && hit.timeSec > this.#done.timeSec + EPS ? hit.timeSec : null;
     let distanceM = hit.distanceM !== null && hit.distanceM > this.#done.distanceM + EPS ? hit.distanceM : null;
     if (timeSec === null && distanceM === null) return null;
     const last = this.#last;
-    const joins = last && cur.movingSec - last.atSec <= ALERT_RULES.combineSec + EPS
+    const rideSec = num(st.elapsedSec);
+    const joins = last && this.#soonAfter(last, cur.movingSec, rideSec)
       && (timeSec === null || last.timeSec === null) && (distanceM === null || last.distanceM === null);
     if (joins) {
       timeSec ??= last.timeSec;
@@ -126,7 +131,7 @@ export class AlertTracker {
     if (distanceM === null && isNum(cfg?.distanceM)) distanceM = this.#soonDistance(st, cur, cfg.distanceM);
     if (timeSec === null && isNum(cfg?.timeSec)) timeSec = this.#soonTime(cur, cfg.timeSec);
     this.#mark(timeSec, distanceM);
-    this.#last = { atSec: cur.movingSec, timeSec, distanceM };
+    this.#last = { atSec: cur.movingSec, atRideSec: rideSec, timeSec, distanceM };
     return this.#alert(st, cur, cfg, timeSec, distanceM, false);
   }
 
@@ -136,6 +141,16 @@ export class AlertTracker {
     this.#prev = null;
     this.#done = { timeSec: 0, distanceM: 0 };
     this.#last = null;
+  }
+
+  /**
+   * Within 3 s of the last alert in moving time and in ride time (LiveStats elapsedSec, pauses included): after a
+   * pause or a stop the banner of that alert is long gone, so a boundary then is an alert of its own, never a silent
+   * update. Without a ride time (plain stats) moving time decides alone.
+   */
+  #soonAfter(last, movingSec, rideSec) {
+    const near = (now, then) => now === null || then === null || now - then <= ALERT_RULES.combineSec + EPS;
+    return near(movingSec, last.atSec) && near(rideSec, last.atRideSec);
   }
 
   /** The next distance boundary when the current speed reaches it within 3 s (combined now, not alerted again). */
@@ -242,7 +257,9 @@ export function sampleAlert(settings) {
 
 /**
  * The distance alert's stepper in the rider's unit: 0.5–100 km or 0.5–60 mi, step 0.5, one decimal. A distance never
- * chosen is 1 unit; a stored one keeps its metres (5 km shows as 3.1 mi after a switch to imperial).
+ * chosen is 1 unit; a stored one keeps its metres (5 km shows as 3.1 mi after a switch to imperial) and shows as it
+ * is even outside this unit's range — 500 m is 0.3 mi, as the Settings row says — with the range widened to hold it
+ * (+ then goes to 0.5 mi), never clamped to a value the alert does not use.
  * @param {number|null} distanceM settings.alerts.distanceM
  * @param {'metric'|'imperial'} [units]
  * @returns {{ value: number, unit: 'km'|'mi', min: number, max: number, step: number, decimals: number }}
@@ -250,9 +267,10 @@ export function sampleAlert(settings) {
 export function alertDistanceView(distanceM, units = 'metric') {
   const imperial = units === 'imperial';
   const lim = imperial ? LIMITS.alertDistanceMi : LIMITS.alertDistanceKm;
-  const value = isNum(distanceM) && distanceM > 0 ? distanceM / unitMetres(units) : 1;
-  return { value: Math.min(lim.max, Math.max(lim.min, value)), unit: imperial ? 'mi' : 'km', min: lim.min,
-    max: lim.max, step: lim.step, decimals: 1 };
+  // to the stepper's own precision (1e-6), so − at a widened bound is no change rather than a nudge of the metres
+  const value = isNum(distanceM) && distanceM > 0 ? Math.round((distanceM / unitMetres(units)) * 1e6) / 1e6 : 1;
+  return { value, unit: imperial ? 'mi' : 'km', min: Math.min(lim.min, value), max: Math.max(lim.max, value),
+    step: lim.step, decimals: 1 };
 }
 
 /**

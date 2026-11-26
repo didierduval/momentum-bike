@@ -2190,7 +2190,9 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
 - **Settings** (`settings.alerts`): time alert on / off + every 1–120 min (whole minutes, default 10); distance alert
   on / off + every 0.5–100 km or 0.5–60 mi (step 0.5, default 1 km or 1 mi), stored in metres (`null` until chosen =
   1 unit), so switching units keeps the distance and shows it in the new unit rounded to 0.1 ("Every 5 km" reads
-  "Every 3.1 mi"); the four ways — On screen (on), Sound (on), Voice (off), Vibration (on); Phone notification (off).
+  "Every 3.1 mi"; the sheet's stepper shows such a distance as it is even outside the new unit's range — 500 m is
+  0.3 mi, and + goes on to 0.5 mi); the four ways — On screen (on), Sound (on), Voice (off), Vibration (on); Phone
+  notification (off).
   Both alerts may be on at once. They are read at every sample, so a change applies at once (today Settings is out
   of reach during a ride, §3.2).
 - **When** (the pure `alertCrossing()` and `AlertTracker` of `js/ride/alerts.js`, fed every recorder sample): the time
@@ -2198,14 +2200,15 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
   alert each time the **ride distance** reaches a multiple of its interval, on the first sample at or after the
   boundary (like auto lap). Multiples count from the ride start; after an interval change the next multiple of the
   new interval is the next alert (13:00 with a new "every 5 min" → 15:00; nothing passed is alerted). Never while
-  paused (neither number moves); the sample that resumes past a boundary alerts. Several boundaries passed in one
-  update (after a gap) → one alert, for the latest. Each boundary alerts once. Demo rides alert too. A ride restored
-  after a reload starts from its next sample (nothing is replayed).
+  paused (neither number moves); the sample that resumes past a boundary alerts — also a boundary reached by the
+  second a Pause tap processed just before pausing. Several boundaries passed in one update (after a gap) → one
+  alert, for the latest. Each boundary alerts once. Demo rides alert too. A ride restored after a reload starts from
+  its next sample (nothing is replayed).
 - **Both due within 3 s** (of moving time) → **one combined alert**: when one boundary comes due and the other's next
   boundary is at most 3 s ahead (time: exactly; distance: at the current speed), the alert names both and that other
-  boundary is not alerted again; when the other one comes due within 3 s after an alert all the same, it joins that
-  alert — the banner (or the notification) turns into the combined headline, with no second sound, voice or
-  vibration.
+  boundary is not alerted again; when the other one comes due within 3 s after an alert all the same — 3 s of moving
+  time and of ride time, so not after a pause or a stop — it joins that alert: the banner (or the notification)
+  turns into the combined headline, with no second sound, voice or vibration.
 - **On screen** (`.alert-banner`, §4.7): one `<button>`, the first child of `#toast-root`, so it overlays the page and
   the ride layout never moves; a toast stacks under it, never over it. Live ride: where toasts go — 8 px under the
   ride header (under the short-stop banner while one shows), landscape at the top of the pages area right of the left
@@ -2241,9 +2244,11 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
   registration (`showNotification`) — title `app.name` ("Momentum"), text `alert.notify` ("20 minutes · 6.4 km · 132
   bpm"), tag `momentum-alert` with renotify (a joining boundary replaces it quietly and never brings back one the
   rider swiped away), the 192 px app icon. A tap on it focuses the open Momentum window, else opens Momentum (`sw.js`
-  `notificationclick`); back on the page, alert notifications close. A hidden page alerts when Chrome lets it run:
-  its timers may be throttled, so an alert can come late, never early. Without a service worker (localhost without
-  `?sw=1`) there is no notification.
+  `notificationclick`); back on the page, alert notifications close. Chrome can starve a hidden page's timers for
+  minutes (ARCHITECTURE D13), so while the page is hidden during a ride every bike notification also processes the
+  ride's due seconds (they are not timer tasks): the alert comes on time while the bike's data flow; a page Chrome
+  has frozen alerts when it runs again — late, never early. Without a service worker (localhost without `?sw=1`)
+  there is no notification.
 - **Phone notification switch:** turning it on asks for the notification permission inside that tap. Refused or
   dismissed → the switch goes back off; blocked → it stays off and the row's sub-line, in the warn colour, says how
   to allow it (`set.alerts.notify.blocked`); a browser without the Notifications API → the row is disabled with

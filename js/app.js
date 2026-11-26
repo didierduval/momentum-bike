@@ -586,6 +586,17 @@ export function isPedalUse(reading, { real } = {}) {
 }
 
 /**
+ * 1.1 interval alerts (D15): a bike notification also processes the ride's due seconds (recorder.tick()) while the
+ * page is hidden during a ride. Chrome can starve a hidden page's 250 ms tick for minutes (D13 L2) while notifications
+ * are not timer tasks, so the samples — and the phone notifications of interval alerts — stay on time.
+ * @param {{ hidden: boolean, rideActive: boolean }} s
+ * @returns {boolean}
+ */
+export function tickOnBikeData({ hidden, rideActive } = {}) {
+  return hidden === true && rideActive === true;
+}
+
+/**
  * What Momentum lets go of now (D13 R3, R5, UX §7.18): the real bike and the strap while they are connected or
  * reconnecting. Nothing during a ride (riding or paused), and nothing while a chooser is open or a connection is being
  * made on either device ('requesting', 'connecting': `busy` names it, so the caller looks again later). The demo bike
@@ -906,6 +917,10 @@ function wire() {
   hub.on('data', (reading) => {
     recorder.ingest(reading);
     if (isPedalUse(reading, { real: hub.source === realBike })) idle.lastAt = Date.now();   // D13: pedalling is use
+    // D15: a starved hidden page still records its seconds on time, so interval alerts notify on time
+    if (tickOnBikeData({ hidden: document.visibilityState === 'hidden', rideActive: rideActive() })) {
+      safe(() => recorder.tick(), 'recorder.tick');
+    }
     checkBackground();   // D13 L2: notifications are not timer tasks, so a starved hidden page still lets go
   });
   hub.on('info', (payload) => recorder.setCapabilities(payload?.capabilities ?? null, hub.info));

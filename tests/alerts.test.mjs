@@ -1,7 +1,9 @@
 // 1.1 interval alerts (run: node --test tests/alerts.test.mjs; UX_SPEC §7.19, ARCHITECTURE §10 D15): the boundary
 // maths (one crossing, several in one step, paused time, both at once, imperial, off, an interval changed mid-ride),
-// the tracker (first sample at or after a boundary, never paused, one combined alert within 3 s ahead or behind, a
-// new ride starting over), the settings (defaults, validation, metres shown in the rider's unit), what plays where
+// the tracker (first sample at or after a boundary, never paused — a boundary the Pause tap's own sample reached alerts
+// on the resume — one combined alert within 3 s ahead or behind, never as an update after a pause, a new ride starting
+// over), bike notifications ticking a hidden ride (tickOnBikeData), the settings (defaults, validation, metres shown
+// in the rider's unit, also outside that unit's stepper range), what plays where
 // (visible, hidden, update, Try), the copy (headline, sub-line, voice of §9.5), the alert sound, the notification
 // permission and phone notification, and sw.js's notificationclick (focus the Momentum window, else open the scope).
 
@@ -17,6 +19,8 @@ import { DEFAULT_SETTINGS, LIMITS, mergeSettings, patchSettings } from '../js/co
 import * as fb from '../js/ui/feedback.js';
 import { STRINGS, speech, t } from '../js/ui/strings.js';
 import { alertText, deliverAlert, notifyPermission, requestNotifyPermission } from '../js/ui/ride-alert.js';
+import { tickOnBikeData } from '../js/app.js';
+import { stepValue } from '../js/ui/views/settings.js';
 
 const MI = 1609.344;
 const on = (alerts = {}, units = 'metric') => alertConfig({ units, alerts: { ...DEFAULT_SETTINGS.alerts, ...alerts } });
@@ -157,6 +161,47 @@ test('AlertTracker: the other kind within 3 s after an alert joins it as an upda
   assert.deepEqual([second.update, second.timeSec, second.distanceM], [false, null, 5000], '4 s later: its own alert');
 });
 
+test('AlertTracker: a boundary after a pause (within 3 s of moving time) is an alert of its own, not an update', () => {
+  const cfg = on({ timeOn: true, timeMin: 10, distanceOn: true, distanceM: 5000 });
+  const run = (pauseSec) => {
+    const tr = new AlertTracker();
+    const s = ride();
+    tr.step(s(1199, 4950, { elapsedSec: 1199 }), cfg);
+    const a = tr.step(s(1200, 4956, { speed: 0, elapsedSec: 1200 }), cfg);
+    assert.deepEqual([a.update, a.timeSec, a.distanceM], [false, 1200, null]);
+    if (pauseSec) {
+      assert.equal(tr.step(s(1200, 4956, { state: 'paused', elapsedSec: 1201 }), cfg), null);
+      assert.equal(tr.step(s(1200, 4956, { state: 'paused', elapsedSec: 1200 + pauseSec }), cfg), null);
+    }
+    return tr.step(s(1202, 5004, { elapsedSec: 1202 + pauseSec }), cfg);
+  };
+  const joined = run(0);
+  assert.deepEqual([joined.update, joined.timeSec, joined.distanceM], [true, 1200, 5000], 'no pause: joins the banner');
+  const own = run(300);
+  assert.deepEqual([own.update, own.timeSec, own.distanceM], [false, null, 5000],
+    '5 min paused in between: the 20-minute banner is long gone, so 5 km sounds and shows on its own');
+});
+
+test('AlertTracker: a boundary sample that arrives paused (the Pause tap) alerts with the resume sample', () => {
+  const tr = new AlertTracker();
+  const s = ride();
+  const cfg = on({ timeOn: true, timeMin: 10 });
+  tr.step(s(1199, 7000), cfg);
+  // pause() processes the second due first (moving 20:00), then pauses: its sample is delivered paused
+  assert.equal(tr.step(s(1200, 7006, { state: 'paused' }), cfg), null, 'never while paused');
+  assert.equal(tr.step(s(1200, 7006, { state: 'paused' }), cfg), null);
+  const a = tr.step(s(1201, 7012), cfg);
+  assert.deepEqual([a.update, a.timeSec, a.movingSec], [false, 1200, 1201], 'the 20-minute alert is not lost');
+  assert.equal(tr.step(s(1202, 7018), cfg), null);
+});
+
+test('tickOnBikeData: bike notifications tick the recorder only while the page is hidden during a ride', () => {
+  assert.equal(tickOnBikeData({ hidden: true, rideActive: true }), true);
+  assert.equal(tickOnBikeData({ hidden: false, rideActive: true }), false, 'visible: the 250 ms tick does it');
+  assert.equal(tickOnBikeData({ hidden: true, rideActive: false }), false, 'no ride: nothing changes (D13)');
+  assert.equal(tickOnBikeData(), false);
+});
+
 test('AlertTracker: an interval changed mid-ride takes effect at once; nothing passed is replayed', () => {
   const tr = new AlertTracker();
   const s = ride();
@@ -237,7 +282,16 @@ test('Settings › Alerts › Distance alert: metres shown in the rider\'s unit,
   assert.equal(alertDistanceView(2500, 'metric').value, 2.5);
   assert.equal(alertDistanceView(804.672, 'imperial').value, 0.5);
   assert.ok(Math.abs(alertDistanceView(1000, 'imperial').value - 0.621371) < 1e-6, 'off the 0.5 grid until stepped');
-  assert.equal(alertDistanceView(100_000, 'imperial').value, 60, 'clamped to the imperial stepper');
+  // kept from metric outside the imperial range: shown as it is (as the row says), the range widened to hold it
+  const low = alertDistanceView(500, 'imperial');
+  assert.ok(Math.abs(low.value - 0.310686) < 1e-6 && low.min === low.value && low.max === 60, 'never clamped to 0.5');
+  assert.equal(stepValue(low.value, 1, low), 0.5, '+ goes to 0.5 mi');
+  assert.equal(stepValue(low.value, -1, low), low.value, '− stays');
+  assert.equal(alertDistanceCount(500, 'imperial'), 0.3);
+  const high = alertDistanceView(100_000, 'imperial');
+  assert.ok(Math.abs(high.value - 62.137119) < 1e-6 && high.max === high.value && high.min === 0.5);
+  assert.deepEqual(alertDistanceView(500, 'metric'), { value: 0.5, unit: 'km', min: 0.5, max: 100, step: 0.5,
+    decimals: 1 }, 'inside the range: the range as it is');
   assert.equal(alertDistanceFromView(0.5, 'imperial'), 804.672);
   assert.equal(alertDistanceFromView(2.5, 'metric'), 2500);
   assert.equal(alertDistanceFromView(null, 'metric'), null);
