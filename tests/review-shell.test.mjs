@@ -114,6 +114,24 @@ test('data-2: restoredSettings keeps this phone\'s devices, demo switch and last
   assert.equal(S.restoredSettings(used, 'x'), null);
 });
 
+test('1.1: a restore onto a phone without a last backup takes the file\'s own date (backup reminder, UX §7.20)', () => {
+  const day = 86_400_000;
+  const fileAt = Date.UTC(2026, 9, 20);   // the file was made on 20 Oct; the backup before it was on 1 Sep
+  const backup = { data: { lastBackupAt: Date.UTC(2026, 8, 1) } };
+  const fresh = mergeSettings({ onboarded: false });
+  assert.equal(S.restoredSettings(fresh, backup, fileAt).data.lastBackupAt, fileAt, 'not the 1 Sep inside the file');
+  assert.equal(S.restoredSettings(fresh, { data: { lastBackupAt: null } }, fileAt).data.lastBackupAt, fileAt,
+    'a first backup: the file\'s date, so no "Back up your rides" right after restoring every ride');
+  const used = mergeSettings({ onboarded: true, data: { lastBackupAt: fileAt + day } });
+  assert.equal(S.restoredSettings(used, backup, fileAt).data.lastBackupAt, fileAt + day, 'this phone\'s own date wins');
+  for (const bad of [null, undefined, 0, -1, NaN, '2026-10-20']) {
+    assert.equal(S.restoredSettings(fresh, backup, bad).data.lastBackupAt, Date.UTC(2026, 8, 1), String(bad));
+  }
+  for (const file of ['js/ui/views/settings.js', 'js/ui/views/history.js']) {
+    assert.match(read(file), /restoredSettings\((?:S\(\)|ctx\.settings), res\.settings, res\.exportedAt\)/, file);
+  }
+});
+
 // ---- data-3: the backup is built when "Back up all rides" is tapped, not when the menu opens ------------------------
 
 test('data-3: History ⋯ opens without building the backup', () => {

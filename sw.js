@@ -9,7 +9,7 @@
 // 1.1: a tap on an interval-alert notification focuses the open Momentum window, or opens one (notificationclick).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 

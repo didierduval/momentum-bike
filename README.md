@@ -32,9 +32,16 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 - Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen).
 - Set your weight, age and FTP in **Settings** so calories, zones and training load fit you.
 
+## Alerts, reminders and split screen
+
+- **Interval alerts:** in **Settings → Alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
+- **Ride reminders:** in **Settings → Goals → Ride reminders**, pick the days and the time. Then add them to **Google Calendar** or to another calendar (an .ics file). Your calendar sends the reminders, because Momentum can't do it while it's closed.
+- **Last week's recap:** from Monday, the Ride screen sums up last week until you close it. When a backup is due, it reminds you too.
+- **Split screen:** Momentum fits half of the screen (or a pop-up window), so you can ride next to a video app. The bike stays connected.
+
 ## Your data
 
-Rides are stored only in this browser on your phone. Use **Settings → Back up all rides** now and then: uninstalling the app or clearing Chrome's data deletes them. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
+Rides are stored only in this browser on your phone. Use **Settings → Back up all rides** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes the rides. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
 
 ## Updating the site
 

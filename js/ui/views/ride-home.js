@@ -654,6 +654,22 @@ function createHome(root, ctx, params) {
     else if (old) dropCard(old);
     else if (el) after.after(el);
   };
+  // While the bike is connecting, connected or asleep (the states that shrink the week card, §5.1.1) the cards go
+  // after the bike card, so they never push Start ride and the knob-level row off the screen; else under the greeting.
+  const cardsAnchor = () => (COMPACT_KINDS.has(s.kind) ? s.card.el : greetEl);
+  const moveCards = () => {
+    let after = cardsAnchor();
+    for (const el of [cards.recap, cards.backup]) {
+      if (!el) continue;
+      if (after.nextElementSibling !== el) {
+        const active = globalThis.document?.activeElement;
+        const had = !!(active && el.contains(active));
+        after.after(el);
+        if (had) active.focus?.({ preventScroll: true });   // a move must not drop the keyboard focus
+      }
+      after = el;
+    }
+  };
   const buildRecap = (week, copy) => {
     const titleId = `recap-${week}`;
     return h('section', { class: 'card recap', 'aria-labelledby': titleId },
@@ -684,7 +700,7 @@ function createHome(root, ctx, params) {
     if (key === cards.recapKey) return;
     cards.recapKey = key;
     cards.recapWeek = copy ? recap.week : null;
-    placeCard('recap', copy && buildRecap(recap.week, copy), greetEl);
+    placeCard('recap', copy && buildRecap(recap.week, copy), cardsAnchor());
   };
   const renderBackup = () => {
     if (!cards.memory) return;
@@ -693,7 +709,7 @@ function createHome(root, ctx, params) {
     const key = copy ? JSON.stringify(copy) : '';
     if (key === cards.backupKey) return;
     cards.backupKey = key;
-    placeCard('backup', copy && buildBackup(copy), cards.recap ?? greetEl);
+    placeCard('backup', copy && buildBackup(copy), cards.recap ?? cardsAnchor());
   };
   const renderCards = () => {
     renderRecap();
@@ -784,7 +800,10 @@ function createHome(root, ctx, params) {
       s.card = { el: built.el, key: m.key, refs: built.refs, disposers: built.disposers };
     }
     updateCard(m);
-    if (kindChanged) renderWeek();
+    if (kindChanged) {
+      renderWeek();
+      moveCards();
+    }
   };
 
   const devRow = (m, { iconName, pill, second, opener = null }) => {

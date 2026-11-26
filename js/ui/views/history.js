@@ -910,7 +910,8 @@ class HistoryView {
       ctx.ui.toast(t(err?.code === 'not-a-backup' ? 'restore.bad' : 'err.generic'), { kind: 'error' });
       return;
     }
-    let patch = shouldRestoreSettings(mode, before) ? restoredSettings(ctx.settings, res.settings) : null;
+    let patch = shouldRestoreSettings(mode, before)
+      ? restoredSettings(ctx.settings, res.settings, res.exportedAt) : null;
     if (patch) {
       try {
         await ctx.saveSettings(patch);

@@ -1101,17 +1101,19 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   holds the bike card vertically centred (sticky).
 - Greeting: "Good morning" 05:00–11:59, "Good afternoon" 12:00–16:59, "Good evening" 17:00–21:59, "Hello" otherwise;
   ", {name}" appended when a name is set.
-- **Last week** (`.recap`, 1.1) sits right under the greeting — last week, then this week — from Monday 00:00 until
-  the rider closes it (✕, remembered for that week) or the week ends; rules and numbers in §7.20. Head: the overline
-  `recap.title` and `.recap__close`; then the goal line, History's week totals with the average heart rate, and the
-  coach line.
+- **Last week** (`.recap`, 1.1) sits right under the greeting (but see the bike states below) — last week, then this
+  week — from Monday 00:00 until the rider closes it (✕, remembered for that week) or the week ends; rules and
+  numbers in §7.20. Head: the overline `recap.title` and `.recap__close`; then the goal line, History's week totals
+  with the average heart rate, and the coach line.
 - **Backup reminder** (`.backup-nudge`, 1.1) follows it (right under the greeting when there is no recap) while a
   backup is due (§7.20): "Back up now" — a `.btn.btn--sm`, as the bike card keeps the view's one primary (§4.2) — runs
   Settings' Back up all rides; "Later" (`.btn--ghost.btn--sm`) hides it for 7 days. Settings › Your data shows the
   same reminder as a banner (§5.7).
-- Both cards push the rest of home down, so on a phone the bike card may sit below the fold until they are dealt with
-  (one tap each); pedalling still starts a ride on its own. Landscape: both join the left column after the greeting.
-  Neither shows during a ride.
+- While the bike is connecting, connected or asleep — the states that make the week card compact — both cards move
+  after the bike card (recap first), so the knob-level row and Start ride stay above the fold; with the bike in any
+  other state they sit under the greeting and push the rest of home down (one tap each puts them away). A move keeps
+  the keyboard focus. Landscape: both join the left column (after the greeting, or after today / install while the
+  bike is connected). Neither shows during a ride.
 
 #### 5.1.2 State resolution (first match wins)
 
@@ -2392,8 +2394,9 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
   toast `set.alerts.try.none`. Its tap also unlocks audio and speech (§8).
 
 ### 7.20 Weekly recap and backup reminder
-1.1 (ARCHITECTURE §10 D16). The rules are pure functions of `js/ui/home-cards.js`; Ride home shows both as cards under
-the greeting (§5.1.1), Settings › Your data shows the reminder as a banner (§5.7). Neither shows during a ride.
+1.1 (ARCHITECTURE §10 D16). The rules are pure functions of `js/ui/home-cards.js`; Ride home shows both as cards (under
+the greeting, or after the bike card while it is connected, §5.1.1), Settings › Your data shows the reminder as a
+banner (§5.7). Neither shows during a ride.
 
 **Last week** (`.recap`):
 - **When:** all through an ISO week (Monday 00:00 to Sunday 24:00, local time) whose previous week — last week — has

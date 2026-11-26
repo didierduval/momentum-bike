@@ -297,21 +297,25 @@ export function restoreToastKey({ restored, hadSettings }) {
 /**
  * Settings to apply after a restore that brings settings back (shouldRestoreSettings): the backup's settings,
  * keeping what belongs to this phone (paired bike and strap, demo switch, last backup when set) and staying onboarded.
+ * A phone without a last backup takes the file's own date (the settings inside a file are from before that backup, so
+ * their date is the backup before it, or none), so the backup reminder (UX §7.20) counts from the file just restored.
  * Shared by Settings and History › Restore.
  * @param {object} current settings now
  * @param {object|null} backupSettings settings from the backup file
+ * @param {number|null} [exportedAt] the file's exportedAt (importBackup returns it)
  * @returns {object|null} a full Settings object, or null when the backup carries none
  */
-export function restoredSettings(current, backupSettings) {
+export function restoredSettings(current, backupSettings, exportedAt = null) {
   if (!backupSettings || typeof backupSettings !== 'object' || Array.isArray(backupSettings)) return null;
   const restored = mergeSettings(backupSettings);
   const cur = mergeSettings(current);
+  const fileAt = Number.isFinite(exportedAt) && exportedAt > 0 ? exportedAt : null;
   return {
     ...restored,
     onboarded: true,
     bike: { ...restored.bike, lastId: cur.bike.lastId, lastName: cur.bike.lastName, demo: cur.bike.demo },
     hrm: { ...cur.hrm },
-    data: { ...restored.data, lastBackupAt: cur.data.lastBackupAt ?? restored.data.lastBackupAt },
+    data: { ...restored.data, lastBackupAt: cur.data.lastBackupAt ?? fileAt ?? restored.data.lastBackupAt },
   };
 }
 
@@ -1659,7 +1663,7 @@ function createSettings(root, ctx, params) {
         // the rides on this phone before the import decide whether a Merge also brings the settings back
         const before = mode === 'replace' ? [] : await ctx.db.rides.list().catch(() => null);
         const res = await ctx.db.importBackup(text, { mode });
-        const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings) : null;
+        const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings, res.exportedAt) : null;
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });
         closeSheet?.();

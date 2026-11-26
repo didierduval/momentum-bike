@@ -265,3 +265,11 @@ test('UX_SPEC §3.3 lists the queries exactly as app.css, and §3.14 describes t
   assert.ok(s511.includes('- Short windows (§3.14): "Save ride" beside "Discard" under "Resume ride", all 56 px.'),
     '§5.11 points to the short-window layout');
 });
+
+test('merge: the alert banner keeps clear of the level column only in the landscape layout (≥ 700 px wide)', () => {
+  const at = CSS.indexOf('.toast-root > .alert-banner { align-self: flex-start; width: calc(100% - 152px); }');
+  assert.ok(at > 0, 'the banner\'s landscape rule');
+  const open = CSS.lastIndexOf('@media ', at);
+  assert.equal(CSS.slice(open, CSS.indexOf('{', open)).trim(), `@media ${COCKPIT}`,
+    'a 455 × 412 or 640 × 360 window has the portrait layout: a full-width banner under the header');
+});

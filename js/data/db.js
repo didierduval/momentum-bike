@@ -539,10 +539,12 @@ export function createDb(opts = {}) {
   /**
    * Restore a backup in one strict transaction (all or nothing). 'merge' keeps the rides on the phone
    * and adds the missing ones; 'replace' deletes the phone's rides first. Settings are NOT written: they
-   * come back as `settings` for the caller to apply (mergeSettings + saveSettings) if wanted.
+   * come back as `settings` for the caller to apply (mergeSettings + saveSettings) if wanted, with the file's
+   * `exportedAt` (the date of that backup, for the last-backup date of a phone without one).
    * @param {string|object} input file text or parsed object
    * @param {{ mode?: 'merge'|'replace' }} [opts]
-   * @returns {Promise<{ added: number, skipped: number, invalid: number, settings: object|null }>}
+   * @returns {Promise<{ added: number, skipped: number, invalid: number, settings: object|null,
+   *   exportedAt: number|null }>}
    * @throws {DbError} 'not-a-backup' before anything is written; 'quota' when storage is full
    */
   async function importBackup(input, { mode = 'merge' } = {}) {
@@ -559,7 +561,8 @@ export function createDb(opts = {}) {
       }
       for (const ride of plan.rides) rideStore.put(ride);
       for (const [id, s] of plan.streams) streamStore.put(s, id);
-      return { added: plan.added, skipped: plan.skipped, invalid: backup.invalid, settings: backup.settings };
+      return { added: plan.added, skipped: plan.skipped, invalid: backup.invalid, settings: backup.settings,
+        exportedAt: backup.exportedAt ?? null };
     });
   }
 

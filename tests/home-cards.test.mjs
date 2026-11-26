@@ -329,3 +329,12 @@ test('copy: the strings, word for word in UX_SPEC §9.2 (recap) and §9.12 (back
     assert.ok(rules.includes(fact), `§7.20 says ${fact}`);
   }
 });
+
+test('merge: with the bike connecting, connected or asleep the cards go after the bike card (Start ride on screen)', () => {
+  const home = read('js/ui/views/ride-home.js');
+  assert.match(home, /const COMPACT_KINDS = new Set\(\['connecting', 'ready', 'asleep'\]\);/);
+  assert.match(home, /const cardsAnchor = \(\) => \(COMPACT_KINDS\.has\(s\.kind\) \? s\.card\.el : greetEl\);/);
+  assert.match(home, /placeCard\('recap', copy && buildRecap\(recap\.week, copy\), cardsAnchor\(\)\);/);
+  assert.match(home, /placeCard\('backup', copy && buildBackup\(copy\), cards\.recap \?\? cardsAnchor\(\)\);/);
+  assert.match(home, /if \(kindChanged\) \{\n {6}renderWeek\(\);\n {6}moveCards\(\);\n {4}\}/, 'a state change moves them');
+});

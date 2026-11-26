@@ -542,8 +542,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (`clients.matchAll({ type: 'window', includeUncontrolled: true })`, never another app of the shared github.io
   origin), else `clients.openWindow(scope)`. A page Chrome has frozen alerts when it runs again: late, never early.
   UX §7.19, §5.7, §8, §9.5, §9.10, §9.13; CONTRACT_CHANGES §1.1–1.2.
-- **D16 Last week's recap and the backup reminder (1.1).** Two cards on Ride home under the greeting and the reminder's
-  banner at the top of Settings › Your data. Their rules and copy are the new module `js/ui/home-cards.js` (pure but for
+- **D16 Last week's recap and the backup reminder (1.1).** Two cards on Ride home (under the greeting; after the bike
+  card while it is connecting, connected or asleep, so Start ride stays on screen) and the reminder's banner at the top
+  of Settings › Your data. Their rules and copy are the new module `js/ui/home-cards.js` (pure but for
   `readCardMemory(db)`; Node-tested, `tests/home-cards.test.mjs`; precached in `sw.js`): `lastWeekRecap(rides, { now,
   weeklyMinutes })` — the last ISO week with the §7.14 maths Progress and History use (`isoWeekStart`, `rideTotals`,
   `weekProgress`), the average heart rate weighted by moving time, and `recapTrend()` against the week before —
