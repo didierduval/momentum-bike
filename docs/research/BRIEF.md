@@ -1,6 +1,6 @@
 # Toputure TEB6 bike PWA: implementation brief
 
-- **Date:** 2026-11-25.
+- **Date:** 2026-11-25. Updated 2026-11-26 with the owner's findings on the real bike (§1.9).
 - **Basis:** this brief combines nine research reports (§7.1). Where they disagree, this brief wins. The three verification reports (`*.verify.md`) were applied as corrections. **No input file was missing.**
 - **What it covers:** a plain HTML/CSS/JS Progressive Web App for Chrome on Android. It reads live data from a Toputure TEB6 exercise bike over Web Bluetooth, shows live stats and stores rides in IndexedDB. It has no framework, no build step, no backend and no accounts.
 - **Confidence tags:**
@@ -202,7 +202,8 @@ The exact options are in §3.2.
 
 ### 1.8 Open questions
 
-Where they are answered: §6.2 lists the unknowns; §6.3 has the capture checklist.
+Where they are answered: §6.2 lists the unknowns; §6.3 has the capture checklist. §1.9 answers several of them from
+the real bike.
 - The exact advertised name(s), and whether a `Sport0x` twin exists.
 - Which services and characteristics exist, and which 2AD2 fields are sent.
 - Whether the record is split over notifications, and the packet length (MTU).
@@ -211,6 +212,34 @@ Where they are answered: §6.2 lists the unknowns; §6.3 has the capture checkli
 - Whether BLE survives console sleep.
 - Whether imperial mode changes the scale of BLE speed.
 - Whether the Android bond helps or hurts.
+
+### 1.9 Real TEB6 (owner's reports, 2026-11-26)
+
+The owner tried Momentum 1.0.0 with their own TEB6, from a phone and a laptop, and sent the diagnostics report and
+their observations. Where these differ from the expectations above, **these findings win**. All are **H** (seen on
+the real bike).
+
+| Item | What the real bike does |
+|---|---|
+| Bluetooth module | FitShow **FS-BLE-V3X**, firmware **LowCode.2A18** (Device Information). |
+| Protocol | Momentum connects via **FTMS** (0x1826), its first choice (§1.5). |
+| Indoor Bike Data 0x2AD2 | About **2 Hz**, as **two alternating packets**, i.e. each record is split over two notifications: the first has **More Data** set and carries **only the resistance level**; the second carries instantaneous **speed, cadence, total distance, power, expended energy, heart rate and elapsed time**. |
+| Resistance | The FTMS resistance field is **always 0**: the console does not sense the knob (§1.1). |
+| Power | The bike's power is **exactly 2 × cadence** (W per rpm), whatever the knob is set to: a firmware number that ignores the knob. Momentum keeps its own estimate from cadence and the knob level (D4, §2.11). |
+| Heart rate (grips) | Arrives on **0x180D / 2A37 at about 4 Hz**; `00 00` (0 bpm) means no contact. The same value is **duplicated in the FTMS heart-rate field** of 2AD2. |
+| FitShow UART 0xFFF1 | Frames **0x42** (status) and **0x43** (sport data) **also stream** next to FTMS, with no poll. With the console set to **miles** (hold M for 6 s), their **speed is in mph** and their **distance (bit 15 set) in 0.01 mile**, while **FTMS stays metric and correct**. So the imperial switch changes the FitShow scale only: FTMS needs no unit handling, but the FitShow fallback (§2.9) cannot take a speed or distance at face value. |
+| Stop | When the rider stops, the console sends Fitness Machine Status (2ADA) **stoppedOrPausedByUser** and Training Status (2AD3) **manualMode**. |
+| Android pairing | The phone connected **only after the bike was un-paired in Android's Bluetooth settings** (the gear next to *Toputure TEB6* → Forget / Unpair). With the pairing, connections from every app failed, Kinomap's too. **Momentum and Kinomap do not need the pairing**; the app's help says so (UX §5.1.6 help item 4). |
+| One connection at a time | The bike accepts one connection at a time. A Momentum tab left open on a computer (or Momentum in the background on a phone, or another app) silently blocks every other device, and the phone then only says "The bike didn't answer". Momentum 1.0.1 lets go of a bike nobody uses (ARCHITECTURE §10 D13). |
+
+**What this answers** (§1.8, §6.2): the services that matter (FTMS with 2AD2, 2ADA and 2AD3; Heart Rate 0x180D;
+the FitShow UART; Device Information); which 2AD2 fields are sent, and that the record is split (More Data); the
+power behaviour (2 × cadence) and that a resistance field is sent (always 0); the HR path (0x180D at 4 Hz, copied
+into FTMS); that FFF1 streams on its own; that imperial mode changes the FitShow scale but not FTMS; and that the
+Android bond hurts. **Still open** (UX Appendix B): whether data keeps flowing at 0 rpm and for how long, whether BLE
+survives the console's 4-minute sleep, and the speed/cadence ratio on this console. From 1.0.1 the diagnostics log
+folds repeated notifications ("×244 over 61 s"), so a report covers several minutes of this stream instead of about
+one.
 
 ---
 
@@ -1661,7 +1690,7 @@ All thresholds are starting points to tune on the device. Decisions use the 1 s 
 
 ### 6.2 Unknowns
 
-**About the TEB6** (see §1.8):
+**About the TEB6** (see §1.8; §1.9 has the answers from the real bike):
 - the exact advertised name(s), and whether a second module exists;
 - the services and characteristics, and which 2AD2 fields are sent;
 - whether 2ACE is present;

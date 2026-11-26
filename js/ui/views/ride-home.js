@@ -1,8 +1,9 @@
 // Ride home (#/ride while no ride is active, UX_SPEC §5.1): greeting, week card (weekly ring, streak, day strip),
 // Today's ride card (goal chips + goal sheet), install card, and the bike card in every state — unsupported, never
 // paired, known bike, connecting (steps), ready (live readings, knob level, Start ride), asleep / reconnecting
-// (retry countdown), inline connect errors — plus the heart-rate strap and demo entry points. Mounted by
-// views/ride.js. Parts are rebuilt only when their structure changes; live numbers update text at ≤ 4 Hz.
+// (retry countdown), inline connect errors, the line after Momentum let go of an unused bike (D13) — plus the
+// heart-rate strap and demo entry points. Mounted by views/ride.js. Parts are rebuilt only when their structure
+// changes; live numbers update text at ≤ 4 Hz.
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -119,12 +120,16 @@ export function connectSteps({ chooser, phase, name, known, demo = false }) {
  * Not-connected bike card (UX §5.1.3): the primary action and label, the chooser hint or "Choose another bike",
  * the inline error for bike.lastErrorCode and its extra text buttons. After 'no-service' the held device is the wrong
  * one (another gadget, or the console's cadence-only identity): Reconnect would only pick it again, so the chooser
- * leads ("Find my bike" / "Connect bike", with the "choose ‘X’" hint for a known bike).
- * @param {{ known: boolean, canReconnect: boolean, errorCode?: string|null, demo?: boolean }} input
+ * leads ("Find my bike" / "Connect bike", with the "choose ‘X’" hint for a known bike). After Momentum let go of an
+ * unused bike on a computer (`released` 'idle', ARCHITECTURE §10 D13, UX §7.18) a plain line says so (`notice`);
+ * an error, when there is one, says more.
+ * @param {{ known: boolean, canReconnect: boolean, errorCode?: string|null, demo?: boolean,
+ *   released?: 'background'|'idle'|null, idleMin?: number|null }} input released / idleMin: ctx.released
  * @returns {{ primary: { action: 'connect'|'reconnect', key: string, icon: string }, chooseOther: boolean,
- *   chooseHint: boolean, error: { key: string, plain: boolean } | null, errorActions: string[], demo: boolean }}
+ *   chooseHint: boolean, error: { key: string, plain: boolean } | null, errorActions: string[], demo: boolean,
+ *   notice: { key: string, params: object } | null }}
  */
-export function offlineModel({ known, canReconnect, errorCode = null, demo = false }) {
+export function offlineModel({ known, canReconnect, errorCode = null, demo = false, released = null, idleMin = null }) {
   const code = !demo && errorCode && errorCode !== 'unsupported' && Object.hasOwn(ERROR_KEYS, errorCode) ? errorCode : null;
   const held = canReconnect && code !== 'no-service';
   const action = held ? 'reconnect' : 'connect';
@@ -140,6 +145,8 @@ export function offlineModel({ known, canReconnect, errorCode = null, demo = fal
     error: code ? { key: ERROR_KEYS[code], plain: code === 'cancelled' } : null,
     errorActions,
     demo,
+    notice: !demo && !code && released === 'idle' && isNum(idleMin) && idleMin > 0
+      ? { key: 'bike.releasedIdle', params: { min: idleMin } } : null,
   };
 }
 
@@ -612,14 +619,16 @@ function createHome(root, ctx, params) {
         m.key = [kind, m.title, m.extra, m.openChrome];
         break;
       case 'offline': {
-        Object.assign(m, offlineModel({ known: !!lastName, canReconnect: bike.canReconnect, errorCode, demo }));
+        Object.assign(m, offlineModel({ known: !!lastName, canReconnect: bike.canReconnect, errorCode, demo,
+          released: ctx.released?.bike ?? null, idleMin: ctx.released?.idleMin ?? null }));
         m.known = !!lastName;
         m.lastName = lastName;
         // never title the card with a device that turned out not to be a bike ('no-service')
         m.name = demo ? deviceName()
           : lastName ?? ((bike.canReconnect && errorCode !== 'no-service' && bike.info?.name) || t('bike.yourBike'));
         m.strapOn = strapOn;
-        m.key = [kind, demo, m.name, m.known, m.primary, m.chooseOther, m.chooseHint, m.error, m.errorActions, strapOn];
+        m.key = [kind, demo, m.name, m.known, m.primary, m.chooseOther, m.chooseHint, m.error, m.errorActions, strapOn,
+          m.notice];
         break;
       }
       case 'connecting':
@@ -727,6 +736,8 @@ function createHome(root, ctx, params) {
     refs.meta = h('span', { class: 'bikecard__meta' });
     const errorEl = m.error && (m.error.plain ? h('p', { class: 'bikecard__line' }, t(m.error.key))
       : h('p', { class: 'bikecard__error' }, icon('warning'), t(m.error.key)));
+    // D13: Momentum let go of an unused bike (plain, not an error; never announced: nobody was looking)
+    const noticeEl = m.notice && h('p', { class: 'bikecard__line' }, t(m.notice.key, m.notice.params));
     const extra = m.errorActions.map((a) => (a === 'fix' ? textBtn('err.permissionFix', act.notListed, 'fix')
       : a === 'showAll' ? textBtn('help.showAll', () => act.connect(true), 'showAll')
         : textBtn('err.diagnostics', act.diagnostics, 'diag')));
@@ -736,6 +747,7 @@ function createHome(root, ctx, params) {
     return h('section', { class: 'card bikecard', tabindex: '-1' },
       devRow(m, { iconName: 'bike', pill: ['pill.notConnected', 'off'], second: refs.meta }),
       errorEl,
+      noticeEl,
       extra.length > 1 ? h('div', { class: 'bikecard__alt' }, extra) : extra,
       primary,
       m.chooseOther && textBtn('bike.chooseOther', () => act.connect(), 'other'),

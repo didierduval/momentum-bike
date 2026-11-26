@@ -1,7 +1,9 @@
 <!doctype html>
 <!-- Momentum app shell (UX_SPEC §3.1): view outlet, tab bar, overlay / toast roots, live region and the inline
      icon sprite (§11.1, incl. the #g-ring gradient). js/app.js keeps data-ride, data-route and data-lock on <html>
-     current and renders every view into #view. All URLs are relative so the app also works under a sub-path. -->
+     current and renders every view into #view. All URLs are relative so the app also works under a sub-path.
+     The inline boot watchdog in <head> shows "Momentum couldn't start" with a repairing Reload when the app cannot
+     start (1.0.1); js/app.js sets window.__momentumBooted once its whole module graph has loaded and run. -->
 <html lang="en" data-ride="idle" data-route="ride" data-lock="off">
 <head>
   <meta charset="utf-8">
@@ -14,36 +16,163 @@
   <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
   <link rel="icon" href="assets/icons/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/app.css">
-  <script type="module" src="js/app.js" id="app-entry"></script>
-  <script>
-    // The module script fires 'error' when js/app.js or any module it imports cannot be fetched (offline with an
-    // incomplete cache). js/ui/strings.js is part of what failed, so this one message lives here, like <noscript>.
-    document.getElementById('app-entry').addEventListener('error', function () {
-      var view = document.getElementById('view');
-      var tabs = document.getElementById('tabs');
-      if (!view || view.getAttribute('data-boot') === 'failed') return;
-      view.setAttribute('data-boot', 'failed');
-      if (tabs) tabs.hidden = true;
-      var el = function (tag, cls, text) {
+  <script id="boot-watchdog">
+    // Boot watchdog. It runs before the stylesheet and the entry module, so its capturing 'error' listener also sees
+    // their load errors. It shows "Momentum couldn't start" when js/app.js or a module it imports cannot be
+    // downloaded, when a module fails to load (a SyntaxError from this app before js/app.js signalled, e.g. two
+    // versions mixed after an update), when js/app.js has not signalled (window.__momentumBooted) 10 s after the load
+    // event while the page is visible (the load event waits for every module, so a slow phone never trips it), or
+    // when css/app.css fails twice (one retry as css/app.css?r=1; the service worker ignores the query).
+    // js/ui/strings.js may be part of what failed, so this copy lives here, like <noscript>. Reload repairs first:
+    // it unregisters this app's service worker and deletes only its momentum-shell-* caches (never IndexedDB, never
+    // another app's caches), then reloads; offline it only reloads (the cache may be all there is).
+    (function () {
+      var WAIT_MS = 10000;
+      var REPAIR_MS = 4000;
+      var CACHE_PREFIX = 'momentum-shell-';
+      var base = new URL('./', location.href).href;
+      var state = { failed: false, deferred: false, timeUp: false, cssRetried: false, cssFailed: false };
+
+      /** js/app.js ran (its flag), or an older js/app.js without the flag rendered a view. */
+      function booted() {
+        if (window.__momentumBooted === true) return true;
+        var view = document.getElementById('view');
+        var kids = view ? view.children : [];
+        for (var i = 0; i < kids.length; i++) if (kids[i].tagName !== 'NOSCRIPT') return true;
+        return false;
+      }
+
+      /** A SyntaxError reported from a file of this app: a module that cannot be parsed or linked. */
+      function ownSyntaxError(event) {
+        var err = event.error;
+        var syntax = (err && err.name === 'SyntaxError') || /SyntaxError/.test(String(event.message || ''));
+        return syntax && String(event.filename || '').indexOf(base) === 0;
+      }
+
+      window.addEventListener('error', function (event) {
+        var target = event.target;
+        var id = target && target.nodeType === 1 ? target.id : '';
+        if (id === 'app-entry') fail();
+        else if (id === 'app-css') retryCss(target);
+        else if (id === 'app-css-retry') {
+          state.cssFailed = true;
+          fail();
+        } else if (!id && !booted() && ownSyntaxError(event)) fail();
+      }, true);
+
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          state.timeUp = true;
+          check();
+        }, WAIT_MS);
+      });
+      document.addEventListener('visibilitychange', check);
+
+      function check() {
+        if (!state.timeUp || state.failed || booted() || document.visibilityState === 'hidden') return;
+        fail();
+      }
+
+      function retryCss(link) {
+        if (state.cssRetried) return;
+        state.cssRetried = true;
+        var again = document.createElement('link');
+        again.rel = 'stylesheet';
+        again.href = 'css/app.css?r=1';
+        again.id = 'app-css-retry';
+        link.parentNode.insertBefore(again, link.nextSibling);
+      }
+
+      function el(tag, cls, text) {
         var node = document.createElement(tag);
         if (cls) node.className = cls;
         if (text) node.textContent = text;
         return node;
-      };
-      var box = el('div', 'empty');
-      box.setAttribute('role', 'alert');
-      var reload = el('button', 'btn btn--primary btn--xl', 'Reload');
-      reload.type = 'button';
-      reload.addEventListener('click', function () { location.reload(); });
-      var actions = el('div', 'empty__actions');
-      actions.appendChild(reload);
-      box.appendChild(el('h1', 'empty__title', "Momentum couldn't start"));
-      box.appendChild(el('p', 'empty__body', "Part of the app didn't download. Connect to the internet once, then reload."));
-      box.appendChild(actions);
-      view.replaceChildren(box);
-    });
+      }
+
+      /** The box, in its own outlet; #view, the tab bar and the overlay / toast roots are hidden behind it. */
+      function fail() {
+        if (state.failed) return;
+        if (document.readyState === 'loading') {
+          if (!state.deferred) document.addEventListener('DOMContentLoaded', fail);
+          state.deferred = true;
+          return;
+        }
+        state.failed = true;
+        var view = document.getElementById('view');
+        if (view) {
+          view.setAttribute('data-boot', 'failed');
+          view.hidden = true;
+        }
+        ['tabs', 'overlay-root', 'toast-root'].forEach(function (id) {
+          var node = document.getElementById(id);
+          if (node) node.hidden = true;
+        });
+        var sprite = document.querySelector('svg.u-hidden');
+        if (state.cssFailed && sprite) sprite.style.display = 'none';   // unstyled, it would be a blank 300 × 150 box
+        var box = el('div', 'empty');
+        box.setAttribute('role', 'alert');
+        var reload = el('button', 'btn btn--primary btn--xl', 'Reload');
+        reload.type = 'button';
+        reload.addEventListener('click', function () { repair(reload); });
+        var actions = el('div', 'empty__actions');
+        actions.appendChild(reload);
+        box.appendChild(el('h1', 'empty__title', "Momentum couldn't start"));
+        box.appendChild(el('p', 'empty__body', "Part of the app didn't download. Connect to the internet once, then reload."));
+        box.appendChild(actions);
+        var outlet = el('div', 'view');
+        outlet.id = 'boot-failed';
+        outlet.appendChild(box);
+        if (state.cssFailed) {   // no stylesheet: at least readable type and a button a thumb can hit
+          outlet.style.cssText = 'padding: 24px 16px; font: 16px/1.5 system-ui, sans-serif';
+          reload.style.cssText = 'min-height: 48px; min-width: 160px; margin-top: 8px; font: inherit; font-weight: 600';
+        }
+        document.body.insertBefore(outlet, view ? view.nextSibling : null);
+      }
+
+      function repair(button) {
+        button.disabled = true;
+        var done = false;
+        var go = function () {
+          if (done) return;
+          done = true;
+          location.reload();
+        };
+        setTimeout(go, REPAIR_MS);   // a hanging unregister() never keeps the page from reloading
+        if (navigator.onLine === false) {
+          go();
+          return;
+        }
+        var work;
+        try {
+          work = Promise.all([unregisterOwnWorker(), deleteOwnCaches()]);
+        } catch (err) {
+          work = Promise.resolve();
+        }
+        work.then(go, go);
+      }
+
+      /** Only the registration of this folder (other apps on a github.io origin have their own). */
+      function unregisterOwnWorker() {
+        var container = navigator.serviceWorker;
+        if (!container || typeof container.getRegistrations !== 'function') return Promise.resolve();
+        return container.getRegistrations().then(function (regs) {
+          return Promise.all(regs.filter(function (reg) { return reg.scope === base; })
+            .map(function (reg) { return reg.unregister(); }));
+        });
+      }
+
+      function deleteOwnCaches() {
+        if (typeof caches === 'undefined' || !caches || typeof caches.keys !== 'function') return Promise.resolve();
+        return caches.keys().then(function (names) {
+          return Promise.all(names.filter(function (name) { return name.indexOf(CACHE_PREFIX) === 0; })
+            .map(function (name) { return caches.delete(name); }));
+        });
+      }
+    })();
   </script>
+  <link rel="stylesheet" href="css/app.css" id="app-css">
+  <script type="module" src="js/app.js" id="app-entry"></script>
 </head>
 <body class="app">
   <svg class="u-hidden" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">

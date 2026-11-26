@@ -10,7 +10,8 @@ import { goalText, explain as explainCopy, t, tParts, zoneDescriptor, zoneName, 
 import {
   DASH, isNum, fmtDec, fmtDuration, fmtInt, fmtWkg, distance as fmtDistance, speed as fmtSpeed, weight as fmtWeight,
 } from '../core/format.js';
-import { effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource } from '../core/settings.js';
+import { effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, validateLayout } from '../core/settings.js';
+import { slotMetricFor, swapLayout } from '../ride/slots.js';
 import { vibrate } from './feedback.js';
 
 /** Timings and thresholds of the paused sheet (UX §5.2.8, §7.4–7.6). */
@@ -775,16 +776,35 @@ export function openKnobPicker(ctx, { level, levels = 16, control = false, onPic
 
 // ---- explanation sheet -------------------------------------------------------------------------------------
 
-/** Metrics that can become the big number (UX §7.8) → settings.display.primary value. */
-const PRIMARY = Object.freeze({ power: 'power', cadence: 'cadence', heartRate: 'hr', speed: 'speed' });
+/** Metrics that can become the big number (UX §7.8, D14) → settings.display.primary value. */
+const PRIMARY = Object.freeze({ power: 'power', cadence: 'cadence', heartRate: 'hr', speed: 'speed', movingTime: 'time',
+  distance: 'distance' });
 
 /**
  * settings.display.primary value for a metric that can be the big number, else null.
- * @param {string} metric
- * @returns {'power'|'cadence'|'hr'|'speed'|null}
+ * @param {string} metric data-metric key ('movingTime' is the ride time)
+ * @returns {'power'|'cadence'|'hr'|'speed'|'time'|'distance'|null}
  */
 export function primaryForMetric(metric) {
   return PRIMARY[metric] ?? null;
+}
+
+/**
+ * What "Make this the big number" saves (UX §7.8, D14), or null when the metric is the big number already (or cannot
+ * be one): with a custom layout, that layout with the metric swapped into the hero slot; otherwise display.primary.
+ * @param {string} metric data-metric key
+ * @param {object|null} display settings.display
+ * @returns {{ display: { primary: string } | { layout: object } } | null} a settings patch
+ */
+export function makeBigPatch(metric, display) {
+  const primary = primaryForMetric(metric);
+  if (!primary) return null;
+  const layout = validateLayout(display?.layout);
+  if (layout) {
+    const hero = slotMetricFor(metric);
+    return layout.hero === hero ? null : { display: { layout: swapLayout(layout, 'hero', hero) } };
+  }
+  return display?.primary === primary ? null : { display: { primary } };
 }
 
 /**
@@ -904,7 +924,8 @@ function explainInfo(ctx, context) {
 /**
  * Explanation sheet (UX §4.7, §7.8, §9.6) for a data-metric key, app-wide through ctx.ui.explain: name and jargon,
  * the value (refreshed ≤ 1 / s while a ride records, "est." when estimated), what it means, "How it's worked out",
- * and — only when no ride is recording — "Make this the big number" for power, cadence, heart rate and speed.
+ * and — only when no ride is recording — "Make this the big number" for power, cadence, heart rate, speed, the ride
+ * time and the distance (makeBigPatch()).
  * @param {object} ctx app context
  * @param {string} metricKey data-metric key (aliases of UX §9.6 allowed)
  * @param {{ getValue?: () => any, estimated?: boolean, context?: string|object, params?: Record<string, any> }} [opts]
@@ -940,9 +961,8 @@ export function openExplain(ctx, metricKey, { getValue, estimated, context, para
     }
   };
   read();
-  const primary = primaryForMetric(metricKey);
-  const makeBig = !info.recording && primary && ctx?.settings?.display?.primary !== primary
-    ? h('button', { class: 'btn btn--ghost', type: 'button' }, t('explain.makeBig')) : null;
+  const bigPatch = info.recording ? null : makeBigPatch(metricKey, ctx?.settings?.display);
+  const makeBig = bigPatch ? h('button', { class: 'btn btn--ghost', type: 'button' }, t('explain.makeBig')) : null;
   const body = [
     h('header', { class: 'explain__head' }, h('h2', null, name), cut > 0 && h('span', null, copy.title)),
     valueLine,
@@ -954,7 +974,7 @@ export function openExplain(ctx, metricKey, { getValue, estimated, context, para
   const close = dom.sheet(body, { cls: 'sheet--explain', onClose: () => clearInterval(timer) });
   if (typeof getValue === 'function' && info.recording) timer = setInterval(read, PAUSE_RULES.explainMs);
   makeBig?.addEventListener('click', () => {
-    act(ctx, 'saveSettings', { display: { primary } });
+    act(ctx, 'saveSettings', bigPatch);
     close('done');
   });
   return close;

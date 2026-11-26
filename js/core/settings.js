@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   goals: { weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null } },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false },
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -84,12 +84,19 @@ export const OPTIONS = deepFreeze({
   hrZoneMethod: ['max', 'hrr'],
   goalType: ['free', 'time', 'distance', 'kcal', 'zone'],
   voiceEvery: ['km', '5min', 'lap'],
-  primary: ['power', 'cadence', 'hr', 'speed'],
+  primary: ['power', 'cadence', 'hr', 'speed', 'time', 'distance'],
+  // display.layout (ARCHITECTURE §10 D14): what each slot of the live Main page may hold, in picker order
+  layoutHero: ['heartRate', 'time', 'distance', 'speed', 'cadence', 'power'],
+  layoutTile: ['heartRate', 'avgHeartRate', 'distance', 'time', 'speed', 'avgSpeed', 'cadence', 'level', 'power',
+    'avgPower', 'kcal'],
   numberSize: ['s', 'm', 'l'],
   powerSource: ['auto', 'estimate', 'bike'],
   speedSource: ['bike', 'power'],
   calorieSource: ['power', 'hr', 'bike'],
 });
+
+/** Slots of the live Main page (UX §5.2.3): the hero, two medium tiles, three small tiles. */
+export const LAYOUT_SLOTS = Object.freeze(['hero', 'b1', 'b2', 's1', 's2', 's3']);
 
 // ---- merge, validate, migrate ------------------------------------------------------------
 
@@ -122,6 +129,9 @@ export function patchSettings(current, patch, opts) {
     const p = asObject(patch);
     const merged = mergeDeep(deepClone(asObject(current)), p);
     if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'ride')) merged.goals.ride = deepClone(p.goals.ride);
+    if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
+      merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
+    }
     return mergeSettings(merged, opts);
   } catch {
     return mergeSettings(current, opts);
@@ -203,7 +213,35 @@ function buildDisplay(d) {
     primary: oneOf(d.primary, OPTIONS.primary, D.primary),
     numberSize: oneOf(d.numberSize, OPTIONS.numberSize, D.numberSize),
     fullscreen: bool(d.fullscreen, D.fullscreen),
+    layout: validateLayout(d.layout),
   };
+}
+
+/**
+ * Validate `display.layout` (ARCHITECTURE §10 D14): null (automatic) or `{ hero, b1, b2, s1, s2, s3 }`, each a metric
+ * key the slot may hold (OPTIONS.layoutHero / layoutTile) or null (automatic for that slot). An unknown or disallowed
+ * value, or a metric already chosen for an earlier slot (hero, b1, b2, s1, s2, s3 order), becomes null; a layout with
+ * no choice left is null. Never throws.
+ * @param {unknown} layout
+ * @returns {{ hero: string|null, b1: string|null, b2: string|null, s1: string|null, s2: string|null,
+ *   s3: string|null } | null}
+ */
+export function validateLayout(layout) {
+  try {
+    if (!isPlainObject(layout)) return null;
+    const out = {};
+    const seen = new Set();
+    for (const slot of LAYOUT_SLOTS) {
+      const v = layout[slot];
+      const allowed = slot === 'hero' ? OPTIONS.layoutHero : OPTIONS.layoutTile;
+      const ok = typeof v === 'string' && allowed.includes(v) && !seen.has(v);
+      out[slot] = ok ? v : null;
+      if (ok) seen.add(v);
+    }
+    return seen.size ? out : null;
+  } catch {
+    return null;
+  }
 }
 
 function buildBike(b, legacy) {

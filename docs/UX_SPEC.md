@@ -1,8 +1,8 @@
 # Momentum — UX specification (final, v1)
 
 Status: **final, implementation-ready** · 2026-11-25, reviewed 2026-11-26 (contrast, touch targets, copy deck,
-day-one bike states — see Appendix A items 15–19) · supersedes the three exploration specs (Momentum/coach,
-Steady/calm, Threshold/performance).
+day-one bike states — see Appendix A items 15–19) · 1.0.1: Momentum lets go of a bike nobody uses (§7.18, D13) ·
+supersedes the three exploration specs (Momentum/coach, Steady/calm, Threshold/performance).
 Contract: `docs/ARCHITECTURE.md` plus every addition in `docs/CONTRACT_CHANGES.md` (read both before coding).
 Inputs: the three directions, research `product.md`, `opensource.md`, `metrics.md`, `ux.md`, `webbt.md`.
 
@@ -75,8 +75,9 @@ put an `<svg class="ic">` next to the text.
 - Light theme and colour-blind zone palette (zones are always named and positioned, so colour is never required).
 - Ride suggestions ("coach pick"), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
   torque / pedal-force analysis, power / HR histograms, W′ balance, critical power.
-- Data-page / field editor and density presets (v1 has one fixed, capability-driven layout + "Big number" and
-  "Number size" settings).
+- Data-page / field editor for the other pages and density presets (v1 has one capability-driven Main page whose six
+  slots the rider can choose — Settings › Riding › Ride screen, §5.7.1 (1.0.1, ARCHITECTURE §10 D14) — plus the
+  "Number size" setting).
 - Accounts, cloud sync, Strava / Garmin upload, FIT export, multiple riders, languages other than English
   (all strings live in one dictionary so translation is a later drop-in).
 
@@ -640,7 +641,8 @@ ring + a check icon in the centre; values over 100 % keep the full ring (no seco
 as direct children, the header parts below, `.ride__banner`, `.ride__pages` (scroll-snap container, §3.7) with four
 `.ride__page` (`data-page="main|numbers|graph|laps"`), `.pager` and `.rc`. Page 1 is `.dash` (grid + size container)
 holding `.hero`, `.tiles2` (2-column grid, gap 10), `.tiles3` (3-column grid, gap 10) and `.trend`; every tile carries
-`data-slot="b1|b2|s1|s2|s3"`.
+`data-slot="b1|b2|s1|s2|s3"` and its landscape cell `data-cell="c1…c5|off"` (§5.2.2; `.dash` carries the count in
+`data-cells`).
 
 **Ride header** (portrait, direct grid children of `.ride`, §5.2):
 - `.rhead__goal` — `.ring.ring--52` + `.rhead__pct` ("79%", 12.5 / 800) in `.ring__center`.
@@ -704,6 +706,12 @@ number) shows until the bike confirms (§7.9). Landscape: buttons 48 × 56. **Co
 `(max-width: 159px)` on `.tile--level`, i.e. the 142 px landscape tile): the "/16" unit is hidden, the `.tgt-chip`
 shows only its arrow / check icon + the level number ("▲ 9"; its `aria-label` keeps the words "Turn to level 9"),
 and the number uses the fit rule below.
+**In a small slot** (a custom layout, §5.2.3) the level tile is `.tile.tile--sm.tile--level`, in every orientation
+(portrait 102–113 × 87–105 px, landscape 142 or 91 px wide): the label (its icon hidden; in zone rides the `.tgt-chip`
+takes the label's place) and `.level-num` share the top row, and − / + sit side by side below (− left, + right), 48 px
+tall, their hit areas taking the 4 px gap and margins (≈ 48 px wide on a 360 px phone). In an 87 px tile (360 × 640)
+the number is 24 px (× `--num-scale`) so − / + keep their 48 px; in a 91 px landscape cell the number wraps under the
+label.
 `.stepper--row` is the compact horizontal variant used on the home level row and the paused sheet: − (48 × 48) ·
 `.level-num` (28 / 700 + "/16") · + (48 × 48), gap 8.
 ```html
@@ -790,7 +798,7 @@ gap 12).
   NP"), `.explain__value` (the live value, 40 / 700, updated ≤ 1 / s; `.tag--est` when estimated), `.explain__text`
   (2–3 sentences, 16 / 1.45 text-1), `<details class="explain__how"><summary>How it's worked out</summary>…</details>`,
   `.explain__actions` (only when no ride is recording: "Make this the big number" for power, cadence, heart rate,
-  speed).
+  speed, the ride time and the distance, §7.8).
 - **Dialog** `.dialog` > `.dialog__title`, `.dialog__body`, `.dialog__actions`.
 - **Toast** `.toast` (+ `--lap` with 22 / 700 numbers, `--cue` with a brand icon tile, `--warn`, `--error`) >
   `.toast__ic`, `.toast__text`, `.toast__action`.
@@ -1024,6 +1032,11 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 - If `hub.canReconnect` (the device object is still held in this page life): primary **"Reconnect"** →
   `hub.reconnect()` (no chooser) and a `.btn--text` "Choose another bike" (chooser). Otherwise primary
   **"Connect bike"** → chooser, with the line "In the list, choose ‘Toputure TEB6’." under it.
+- After Momentum let go of the bike on a computer left unused (§7.18, D13), a plain line (`.bikecard__line`, text-2,
+  no icon, never announced) above the primary: "Momentum let go of the bike after 3 minutes without use, so another
+  phone or computer can connect." (`bike.releasedIdle`). The primary is the normal "Reconnect"; any tap, click or key
+  press (not a modifier key alone) reconnects too, quietly. No line after a background release: it reconnects as soon
+  as the page is shown again. An inline error, when there is one, replaces the line.
 - Alt buttons, hint and "Bike not listed?" as above.
 
 **Inline errors** (`.bikecard__error`: icon + one sentence; the primary button stays):
@@ -1034,8 +1047,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 | `permission` (also Bluetooth blocked for the site) | "Chrome can't use Bluetooth. Allow Nearby devices in Android Settings › Apps › Chrome › Permissions, and Bluetooth for this site in Chrome › Settings › Site settings." | `.btn--text` "How to fix" → help sheet |
 | `permission-location` (Android 10–11) | "Chrome needs Location permission, with Location turned on." | `.btn--text` "How to fix" → help sheet |
 | `bt-off` | "Bluetooth is off. Turn it on, then tap Connect bike." | — |
-| `gatt` (after 3 silent retries) | "Couldn't connect. Check that Bluetooth is on, wake the bike (pedal or press M) and close FitShow or any other bike app, then try again." | primary label "Try again"; `.btn--text` "Diagnostics" |
-| `timeout` (20 s) | "The bike didn't answer. Check that Bluetooth is on, wake the bike and close other bike apps, then try again." | primary "Try again" |
+| `gatt` (after 3 silent retries) | "Couldn't connect. Wake the bike (pedal or press M) and make sure no other phone, computer or app is connected to it — it talks to one at a time. Check that Bluetooth is on, then try again." | primary label "Try again"; `.btn--text` "Diagnostics" |
+| `timeout` (20 s) | "The bike didn't answer. It talks to one device at a time: disconnect it on any other phone, computer or app. Check that Bluetooth is on, wake the bike, then try again." | primary "Try again" |
 | `no-service` | "This device doesn't share ride data Momentum understands. Is it the right bike?" | `.btn--text` "Show all devices" · `.btn--text` "Diagnostics" |
 | `unsupported` | — (the home switches to the Unsupported card, §5.1.2 row 1; not on Android with Web Bluetooth in a secure context, where the card stays and its button retries) | — |
 
@@ -1046,7 +1059,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   connect needs no chooser (`hub.reconnect()` or the silent `reconnectKnown()` at launch) the first row is
   "Reconnecting to ‘Toputure TEB6’…" and is current from the start.
 - After 3 s: `.btn--ghost` "Cancel" (→ `bike.disconnect()`). Success: toast "Connected — start pedalling" (after a
-  silent or automatic reconnect: "Bike reconnected").
+  silent or automatic reconnect: "Bike reconnected"; nothing at all when Momentum reconnects a bike it let go of,
+  §7.18 — nobody saw it go).
 
 **Ready (connected, idle)** — "Ready — start pedalling"
 ```
@@ -1088,6 +1102,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   "Connection lost" / "Reconnecting… attempt {n}.") · meta (text-3) "Next try in {s} s".
 - `.btn.btn--xl` (secondary, not gradient) "Reconnect now" → `hub.reconnect()` · `.btn--text` "Bike not listed?".
 - When the idle retry window (5 min) ends → Not connected (known bike) with `hub.canReconnect = true`.
+- Never shown after Momentum let go of the bike (§7.18): the release stops the reconnect loop, so the card is Not
+  connected, or Connecting ("Reconnecting to ‘Toputure TEB6’…") while Momentum takes the bike back.
 
 **Unsupported** (replaces the bike card; everything else on home works)
 - `.unsupported` card: 56 px warn-soft circle with the bluetooth-off icon · title "Bluetooth bikes need Chrome on
@@ -1151,9 +1167,9 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 #### 5.1.6 Sheets opened from home
 **Bike not listed?** (`.sheet`, title "Bike not listed?"), numbered list:
 1. "Wake the console: pedal or press M. It sleeps after 4 minutes."
-2. "Close FitShow, Kinomap, Zwift or MyWhoosh — your bike talks to one app at a time."
+2. "Close FitShow, Kinomap, Zwift or MyWhoosh, and disconnect Momentum on any other phone or computer — your bike talks to one device at a time."
 3. "Move the phone closer to the bike."
-4. "Still missing? In Android Settings › Bluetooth, tap the bike and choose Forget, then try again."
+4. "Won't connect or still missing? In Android Settings › Bluetooth, if the bike is listed under paired devices, tap the gear next to it and choose Forget (or Unpair) — Momentum doesn't need pairing. Then try again."
 5. "Check that Chrome has the Nearby devices permission (Android Settings › Apps › Chrome › Permissions) and that Bluetooth is allowed for this site (Chrome › Settings › Site settings)."
 Actions: primary "Show all devices" (`bike.connect({ acceptAll: true })`) · ghost "Open diagnostics".
 
@@ -1244,30 +1260,61 @@ padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inse
   week"; paused: "Paused") — JS rewrites it on orientation change; `.rhead__pct` hidden) · `.rhead__dist` (distance
   `--fs-clock-l` / 700 + unit 16 px; only visible in landscape) · `.rc` as a column: Pause 64 px, Lap 52 px, gap 8.
 - `.ride__pages` fills the right area above the `.pager` row; `.ride__banner` overlays the top edge of the pages
-  (`grid-area: pages; align-self: start`).
+  (`grid-area: pages; align-self: start`) and stops short of the level tile's column (its left edge minus the 10 px
+  gap: `calc(100% - 152px)` for the right column, `calc(100% - 304px)` for the middle one; in a five-tile layout the
+  bottom cells give `304px`, `202.67px`, `101.33px`), so − / + stay usable while stopped — wherever the level tile
+  sits (any slot of a custom layout, either row); without a level tile it keeps its full width.
 - `.dash` (page 1): `grid-template-columns: minmax(0, 1fr) 142px 142px; grid-template-rows: 1fr 1fr;
-  grid-template-areas: "hero b1 b2" "hero s1 s3"`; `.tiles2`/`.tiles3` are `display: contents`; each tile carries
-  `data-slot` (`b1 b2 s1 s2 s3`) → grid area; **slot `s2` (always distance, §5.2.3) is hidden** because distance is in
-  the left column. The landscape tiles use `--fs-tile-big` with the fit rule; the HR tile adds the foot "78% max",
-  kcal adds "239 kJ"; the level tile is in compact mode (§4.6: no "/16", chip "▲ 9", stepper 48 × 56).
+  grid-template-areas: "hero c1 c2" "hero c3 c4"`; `.tiles2`/`.tiles3` are `display: contents`. **A tile showing the
+  distance or the ride time is hidden** (`data-cell="off"`) because the left column shows both; the other tiles take
+  the cells in slot order (b1, b2, s1, s2, s3; the pure `landscapeCells()` of `ride-live.js`, set once at mount):
+  the automatic layout gives b1 → c1, b2 → c2, s1 → c3, s3 → c4 with s2 (distance, §5.2.3) hidden. A custom layout
+  (§5.2.3) may leave 3 tiles (`data-cells="3"`: the third spans the bottom row, `"hero c1 c2" "hero c3 c3"`) or 5
+  (`data-cells="5"`: six 40.7 px sub-columns, `"hero c1 c1 c1 c2 c2 c2" "hero c3 c3 c4 c4 c5 c5"` — three 91 px
+  tiles below, where (container `(max-width: 100px) and (min-height: 120px)`) labels may wrap and a unit gives way to
+  the number). The landscape tiles use `--fs-tile-big` with the fit rule; the HR tile adds
+  the foot "78% max", kcal adds "239 kJ"; the level tile of a medium slot is in compact mode (§4.6: no "/16", chip
+  "▲ 9", stepper 48 × 56) in whichever cell it sits, one of a small slot uses the small-slot variant (§4.6).
 - `.trend` sits inside the hero cell (`grid-area: hero; align-self: end; height: 66px; margin: 0 14px 12px`, no card
   background) and `.hero` gets `padding-bottom: 90px`. Below 360 px viewport height the trend is hidden and the hero
   padding returns to 14 px.
 - Rotation never rebuilds the DOM or changes slot contents; only CSS changes (plus the sub-line text).
 
 #### 5.2.3 Slot assignment (capability-driven, frozen at recording start)
-Computed once by `slots.assignSlots()` (CONTRACT_CHANGES §5) when the recorder enters `riding` for the first time;
-stored with the recorder snapshot; never changed until the ride ends.
-- **Hero** = `settings.display.primary` if available, else the first available of power → cadence → heart rate →
+Computed once by `slots.assignSlots({ sources, capabilities, primary, layout })` (CONTRACT_CHANGES §5.2) when the
+recorder enters `riding` for the first time; stored with the recorder snapshot; never changed until the ride ends.
+**Automatic** (`settings.display.layout` null — the default for new and existing riders):
+- **Hero** = `settings.display.primary` if available (power, cadence, heart rate, speed, or — set by "Make this the
+  big number", §7.8 — the ride time or the distance), else the first available of power → cadence → heart rate →
   speed. Power is available when the resolved power source is not `null`; cadence when the bike reports cadence;
-  heart rate always (it may show `--`); speed when the bike reports speed or power exists (virtual speed).
+  heart rate always (it may show `--`); speed when the resolved speed source is not `null` (the bike's speed, cadence
+  × 0.258 (D2) or virtual speed); the ride time and the distance always.
 - **Big tiles b1, b2** = the first two available of [cadence, level, speed, avgPower] that are not the hero.
   Level is always available (manual knob, or resistance on controllable bikes).
 - **Small tiles s1, s2, s3** = [heart rate, distance, kcal]; when heart rate is the hero, s1 = speed (or avgPower
-  when there is no speed). **s2 is always distance.**
+  when there is no speed). **s2 is distance** — under a distance hero s2 is speed instead (else avgPower, else the
+  ride time).
 - TEB6 result: hero **power (est.)** · b1 **cadence** · b2 **level** · s1 **heart rate** · s2 **distance** · s3
   **kcal**.
-- A source that vanishes mid-ride shows `--` in place (`.is-missing`); nothing reflows. Changing "Big number" or
+
+**Custom** (`display.layout` = `{ hero, b1, b2, s1, s2, s3 }`, chosen in Settings › Riding › Ride screen, §5.7.1;
+ARCHITECTURE §10 D14):
+- The tiles may hold heart rate, avg heart rate, distance, the ride time (the moving time the header clock shows),
+  speed, avg speed, cadence, level, power, avg power and kcal; the hero heart rate, the ride time, distance, speed,
+  cadence or power. A `null` slot is automatic.
+- A chosen metric is used when this ride can show it — power and avg power need a power source, speed and avg speed a
+  speed source, cadence the cadence capability, the others always; otherwise its slot falls back.
+- Fallbacks never repeat a metric. An automatic hero is the primary metric, else power → cadence → heart rate →
+  speed → ride time → distance, skipping metrics the tiles hold (were every one of them on a tile, the first chosen
+  tile a hero may show moves up). Every other open slot then takes, in slot order: the metric the automatic
+  arrangement around that hero puts there, if not shown yet; else the first automatic metric the rider's choices
+  pushed out; else the first metric not shown yet (heart rate, distance, ride time, kcal, level, cadence, speed,
+  power, avg heart rate, avg speed, avg power).
+- Example (the owner's): hero **heart rate** · b1 **distance** · b2 **ride time** · s1 **speed** · s2 **cadence** ·
+  s3 **kcal**. A layout without a level tile is fine: the knob stays adjustable from the paused sheet's knob row
+  (§5.2.8) and the home card (§5.1.3).
+
+- A source that vanishes mid-ride shows `--` in place (`.is-missing`); nothing reflows. Changing "Ride screen" or
   "Number size" during a ride applies to the next ride (Settings says so); units apply immediately.
 
 #### 5.2.4 Main page contents
@@ -1289,7 +1336,21 @@ stored with the recorder snapshot; never changed until the ride ends.
 
 Other heroes: heart rate (label "Heart rate", 5-segment HR bar, pill "Z3 Moderate", foot "avg **132** · **78%** max");
 cadence (label "Cadence", `.zbar--neutral` 40–120 rpm, no pill, foot "avg **82**"); speed (label "Speed", no bar,
-foot "avg **21.4**").
+foot "avg **21.4**"); the ride time (label "Time", `data-metric="movingTime"`, neutral: no bar, no pill, empty foot;
+the moving time formatted like the header clock, "23:41" / "1:02:15", no unit; accessible name "Moving time, 23:41");
+distance (label "Distance", neutral like the ride time; 1 decimal + "km" / "mi" in the rider's units, like the
+distance tile; `est.` with virtual speed).
+
+Tiles of a custom layout (§5.2.3) — labels, units and formatting as on All numbers (§5.2.5), the accessible name uses
+the `label.<key>` string: **ride time** (label "Time", `data-metric="movingTime"`, m:ss / h:mm:ss, no unit, never stale);
+**avg speed** (label "Avg speed", 1 decimal + km/h / mph, `est.` with virtual speed); **avg heart rate** (label
+"Avg BPM", `data-metric="avgHr"`, whole bpm, unit "bpm" on a medium tile only). Any metric works in any slot: a medium
+tile shows what a big tile shows (unit, "avg 82" aux for cadence and speed, foot), a small tile what a small tile
+shows; the `est.` tags, the missing heart-rate reason (tile and heart-rate hero), stale styling, the fit rule and the
+accessible names follow the metric, not the slot. A short medium tile (portrait 360 × 640: 126 px) drops a heart-rate
+or kcal foot ("78% max", "239 kJ"); its missing reason stays and, with number size L, takes the dashes' place as on a
+small tile. A small tile too narrow for its label and a target chip (cadence in zone rides) shows the chip in the
+label's place; otherwise it keeps its label icon. The level tile works in every slot (§4.6 small variant).
 
 #### 5.2.5 Page 2 — All numbers (`.nums`, scrolls vertically)
 Three `.nums__group` cards. Every value is long-pressable (explain). Values `--` when unavailable; power-derived
@@ -1626,7 +1687,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | Riding | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
-| | Big number | list sheet | Power · Cadence · Heart rate · Speed | Power | "The number shown largest on the ride screen. Changes apply to your next ride." |
+| | Ride screen | sheet "Customise ride screen" (§5.7.1) | Automatic · Custom | Automatic | "Choose the numbers on the ride screen. Changes apply to your next ride." Value "Automatic" (`display.layout` null) or "Custom". |
 | | Number size | `.seg` | S · M · L | M | "Size of the numbers on the ride screen." |
 | | Keep screen on | switch | | on | on: "Keeps the screen awake while the bike is connected or a ride is running." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
 | | Lock the screen while riding | switch | | off | "Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock." |
@@ -1654,6 +1715,36 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (then the "Update ready" `.banner--info` with "Reload" sits at the top of Settings, §3.11; never offered during a ride) |
 | | Help: bike not listed? | row → help sheet | | | — |
 | | About & privacy | row → sheet | | | "No account. Your rides never leave this phone." |
+
+#### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
+Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
+- **Schematic** (opens first): `.sheet__lead` `layout.lead`; `.layout-map` (`role="group"`, named `set.riding.layout`)
+  — a small picture of the Main page in portrait: the big number across the top, two medium tiles, three small tiles
+  (a 6-column grid: spans 6 · 3 + 3 · 2 + 2 + 2; boxes ≥ 56 px tall, the hero 88 px, so every target is ≥ 48 px).
+  Each box is a `<button>` showing the metric's tile icon and its `layout.metric.<key>` name (the hero also the
+  overline `layout.slot.hero`), named `sr.layoutSlot` ("Big number: Heart rate"). It shows what the next ride would
+  show on this bike: `assignSlots()` with the saved layout and the connected — or this session's last — bike's
+  capabilities; before any bike has reported its capabilities this session every metric counts as available. Below:
+  `set.applyNext` ("Changes apply to your next ride.") as a `.field__hint`. Footer: `.btn--ghost` `layout.reset`
+  (refresh icon), disabled while the layout is automatic; it saves `display.layout = null` and puts focus on the big
+  number.
+- **Picker** (a tap on a box; the same sheet, the schematic and the footer hidden): a head row with a `.btn--text`
+  "Back" (`common.back`, chevron-left) and an `h3` naming the slot (`layout.slot.<slot>`), then a `.list` radiogroup
+  labelled by that heading with one `.list-row` `role="radio"` per metric the slot may hold, in the order of §5.2.3
+  (hero: Heart rate · Time · Distance · Speed · Cadence · Power; tiles: Heart rate · Avg heart rate · Distance · Time ·
+  Speed · Avg speed · Cadence · Knob level · Power · Avg power · Calories), each with its tile icon. The metric shown
+  now is checked (check icon, bold); one this bike cannot show is `disabled` (icon and name dimmed, the reason in the
+  sub-line stays readable: `layout.why.power` / `.speed` / `.cadence`); one shown in another slot says so in its
+  sub-line: `layout.swap` ("Swaps with Small tile 2") when the two swap, `layout.from` when that slot cannot hold this
+  slot's metric (a tile metric never moves into the big number) and turns automatic instead. Focus goes to the
+  checked row.
+- **Picking** saves at once (`display.layout` = the schematic's six metrics with the pick swapped in, the pure
+  `swapLayout()` / `layoutAfterPick()`) and returns to the schematic with focus on that box; picking the checked row or
+  "Back" returns without a change. The first pick turns an automatic screen into a custom one with exactly what was
+  shown, so nothing else moves. Esc, Back, the scrim or a drag close the whole sheet.
+- 360 × 640 and 390 × 844: a bottom sheet; the picker scrolls inside the sheet body. 844 × 390: the side sheet
+  (§3.8) with a tighter schematic (gap 6, hero 64 px, medium 52 px, small 48 px), so the schematic, its note and the
+  footer fit without scrolling. In small boxes the icon sits above the name, so no word breaks at 360 px.
 
 ### 5.8 Diagnostics (`#/diagnostics`)
 `.topbar` back · "Diagnostics" · `.btn--text` "Copy report" (a `.txt` via Web Share or clipboard; no personal
@@ -1742,8 +1833,8 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Save | quota | dialog §5.3 item 5 |
 | Connect | each error code | inline messages §5.1.3 |
 | Connect | console asleep, so the bike is missing from the chooser and the rider cancels | "No bike selected. Not in the list? Pedal or press M to wake it, then try again." + "Bike not listed?" |
-| Connect | FitShow / Zwift / Kinomap still holds the bike | not listed (help sheet item 2) or `gatt` / `timeout` messages that say to close other bike apps |
-| Connect | bike bonded in Android settings and not listed | help sheet item 4 ("Forget" in Android Bluetooth settings) |
+| Connect | FitShow / Zwift / Kinomap, or Momentum on another phone or computer, still holds the bike | not listed (help sheet item 2) or the `gatt` / `timeout` messages: the bike talks to one device at a time. Momentum itself lets go of a bike nobody uses (§7.18) |
+| Connect | bike paired (bonded) in Android settings: not listed, or every app fails to connect | help sheet item 4 (the gear next to the bike in Android Bluetooth settings → "Forget" / "Unpair"; Momentum doesn't need pairing) |
 | Live ride | console asleep during a long pause | signal variant "Bike asleep" + the 120-s hint on the auto / manual sheet (§5.2.8) |
 | Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
 | Live ride | grips not held / grips never send heart rate | HR tile `--` + "Hold the grips" / "No reading from the grips — try a strap" |
@@ -1771,7 +1862,7 @@ below 1 h and `h:mm:ss` above; `null` → `--` (text-3); a real zero → `0`.
 
 | Metric (key) | Label | Unit · decimals | Main | Nums | Graph | Laps | Summary | Hist | Prog | est. | When unavailable |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| Moving time (`movingTime`) | "Time" / "Moving time" | m:ss | header clock (landscape: in ring) | This ride | axis | lap time | big3, laps | meta | totals, Longest ride | no | always |
+| Moving time (`movingTime`) | "Time" / "Moving time" | m:ss | header clock (landscape: in ring); hero or tile of a custom layout (slot key `time`, §5.2.3) | This ride | axis | lap time | big3, laps | meta | totals, Longest ride | no | always |
 | Elapsed (`elapsed`) | "Elapsed" | m:ss | — | This ride + group meta | — | — | big3 caption "Elapsed 41:12 · paused 2:05" | — | — | no | always |
 | Paused (`paused`) | "Paused" | m:ss | pause timer | This ride | gaps | — | big3 caption | — | — | no | 0:00 |
 | Power 3 s (`power`) | "Power" | W · 0 | **hero** | Right now | power lane (1 s values) | — | chart | — | — | yes | no source → `--`; hero falls back (§5.2.3) |
@@ -1798,12 +1889,12 @@ below 1 h and `h:mm:ss` above; `null` → `--` (text-3); a real zero → `0`.
 | Avg / max level (`avgLevel`, `maxLevel`) | "Avg level" / "Max level" | 1 / 0 | — | This ride (avg) | — | — | Cadence card | — | — | no | `--` |
 | Time per level (`timePerLevel`) | "Time per level" | m:ss | — | — | — | — | Cadence card bars | — | — | no | hidden |
 | Speed (`speed`) | "Speed" | km/h or mph · 1 | hero option | Right now | — | — | — | — | — | when virtual | `--` |
-| Avg / max speed (`avgSpeed`, `maxSpeed`) | "Avg speed" / "Max speed" | 1 (avg over moving time) | hero foot (speed hero) | This ride | — | — | Cadence card | — | — | when virtual | `--` |
-| Distance (`distance`) | "Distance" (tile label "KM"/"MI") | km or mi · 1 in the small tile, 2 elsewhere | small tile s2 (landscape: under the ring, 2 dec) | This ride | — | lap km | big3, laps | meta | totals, Farthest ride | when virtual | `--` |
+| Avg / max speed (`avgSpeed`, `maxSpeed`) | "Avg speed" / "Max speed" | 1 (avg over moving time) | hero foot (speed hero); avg: tile of a custom layout | This ride | — | — | Cadence card | — | — | when virtual | `--` |
+| Distance (`distance`) | "Distance" (tile label "KM"/"MI") | km or mi · 1 in the small tile, 2 elsewhere | small tile s2 (landscape: under the ring, 2 dec); hero option (1 dec) | This ride | — | lap km | big3, laps | meta | totals, Farthest ride | when virtual | `--` |
 | Heart rate (`heartRate`) | "Heart rate" (tile label "BPM") | bpm · 0 | small tile s1 (landscape big) | Right now | HR lane | avg bpm | chart lane | KPI fallback | — | no | `--` + "Hold the grips" / "Reconnecting strap…" / "No heart rate" |
 | HR zone (`hrZone`) | "Z3" tag / full sentence | — | `.ztag` on HR tile | Right now (wide) | — | — | Zones card (HR tab) | `.zmix` fallback | — | no | no max HR (no age, not set) → hidden |
 | % of max HR (`hrPctMax`) | "% of max" | % · 0 | landscape HR foot "78% max" | Right now | — | — | HR card (avg) | — | — | no | hidden |
-| Avg / max HR (`avgHr`, `maxHr`) | "Avg heart rate" / "Max heart rate" | bpm · 0 | — | This ride | — | ✓ | HR card, laps, sofar | — | — | no | `--` |
+| Avg / max HR (`avgHr`, `maxHr`) | "Avg heart rate" / "Max heart rate" | bpm · 0 | avg: tile of a custom layout (slot key `avgHeartRate`, label "Avg BPM") | This ride | — | ✓ | HR card, laps, sofar | — | — | no | `--` |
 | Efficiency (`ef`) | "Efficiency · EF" | 2 | — | — | — | — | HR card | — | — | yes | needs NP and ≥ 80 % HR coverage |
 | HR drift (`decoupling`) | "HR drift · Pw:HR" | % · 1 | — | — | — | — | HR card | — | — | yes | needs ≥ 20 min and ≥ 80 % HR coverage |
 | Calories (`kcal`) | "Calories" (tile label "KCAL") | kcal · 0 | small tile s3 | This ride (+ source) | — | — | big3 | KPI sub | totals | when from estimated power | fallback chain §7.15; nothing → `--` |
@@ -1905,7 +1996,10 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - **Long-press any number** (tiles, hero, All-numbers stats, paused-sheet stats, summary and detail stats, Progress
   values) opens the Explain sheet for its `data-metric`. Keyboard: Enter on a focused metric. While the ride
   records, the sheet shows the live value (≤ 1 update / s) and no layout actions; when no ride is recording it offers
-  "Make this the big number" (power, cadence, heart rate, speed → `display.primary`).
+  "Make this the big number" for power, cadence, heart rate, speed, the ride time (`movingTime`) and the distance —
+  unless it already is the big number (the pure `makeBigPatch()`): with a custom layout (§5.2.3) it swaps that metric
+  into the hero slot (`swapLayout()`: the slot that showed it takes the old hero's metric); without one it sets
+  `display.primary` (power, cadence, hr, speed, time, distance).
 
 ### 7.9 Knob level (stepper and picker)
 - **Manual knob** (TEB6; `resistanceControl` is null): − / + change the level by 1 within 1…N (N = `bike.levels`,
@@ -1941,9 +2035,11 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - `beforeunload` warns whenever a ride is active.
 - **Wake lock** (setting `display.keepAwake`, default on): held while a ride is active, or while the bike is
   connected and `#/ride` is shown; re-requested on every `visibilitychange` to visible; refused → toast once per ride
-  (§5.12). Setting off → never requested.
+  (§5.12). Setting off → never requested. A phone left on the Ride screen with the bike connected therefore keeps
+  the bike until the console sleeps (§7.18, known limits).
 - **Hidden page:** flush a recorder snapshot on `visibilitychange` → hidden and on `freeze`; on return compute the gap
-  (§5.2.8 toast when ≥ 10 s). Sounds and voice are muted while hidden.
+  (§5.2.8 toast when ≥ 10 s). Sounds and voice are muted while hidden. With no ride active Momentum lets go of the
+  bike after 3 min hidden on a phone or tablet, 30 s on a computer, and at once on `freeze` (§7.18).
 - **Orientation:** CSS only (§3.3); slots, page and scroll position are kept; charts redraw on `ResizeObserver`.
 - **Full screen:** ⋯ switch; leaving full screen by the system gesture updates the switch and `display.fullscreen`.
   Browsers allow `requestFullscreen()` only inside a tap, so when `display.fullscreen` is on the app requests it at
@@ -2022,6 +2118,52 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - `kv 'lastFinished'` keeps the pre-finish snapshot for **300 s**; cleared when it expires, when another ride starts,
   or when the ride is deleted.
 
+### 7.18 Letting go of the bike (D13: Momentum holds the bike only while it's in use)
+A Bluetooth bike — and a strap — talks to **one** phone, computer or app at a time. A Momentum tab left open on a
+computer, or the app left in the background on a phone, would silently block every other device ("The bike didn't
+answer"). So, **only while no ride is running**, Momentum lets go of the **real** bike and the strap (connected or
+reconnecting) when nobody uses them:
+- **In the background:** the page hidden with no ride active for **3 min on a phone or tablet** — its screen often
+  goes dark before the first pedal stroke, and within those 3 min pedalling still auto-starts a ride as before — or
+  **30 s on a computer**; at once on `freeze` (a frozen page records nothing anyway). The time counts from the moment
+  the page was hidden, or from the end of a ride that ended while it was hidden. Momentum checks it on every bike or
+  strap notification, connection change, tick, `resume` and visibility change, not only with a timer (Chrome can
+  starve a hidden page's timers). Shown again → each device it let go of is reconnected **once**, without a tap or
+  the chooser (the held device, else the saved one), and auto-start works again as soon as the bike is back. No line
+  on the card: the reconnect starts as soon as the page is visible.
+- **Unused on a computer** (never a phone or tablet: UA client hints neither mobile nor platform Android — Chrome's
+  desktop-site mode keeps that platform —, a user agent naming no phone or tablet, and not a touch screen without a
+  fine pointer): visible, no ride, and no tap, click, key, wheel or pedalling for **3 min**, counted again from each
+  of them and from the page being shown → the same release; the Not connected card says so (§5.1.3,
+  `bike.releasedIdle`). A modifier key alone (Alt, AltGraph, Control, Meta, OS, Shift) is not use, so starting
+  Alt+Tab never takes the bike back; pedalling is a reading from the real bike with cadence or power above 0 (the
+  demo rider doesn't count). The next tap, click or key press anywhere on the page reconnects once, after that tap
+  has done its own work (a tap on Reconnect, Choose another bike or Demo ride does just that); a page hidden by then
+  (Ctrl+T) takes nothing back until the next use. One timeout, re-armed from the last activity — no polling.
+- **Never:** during a ride (riding or paused; a ride starting cancels the timers, and a device let go of is
+  reconnected at once), the demo bike (a real strap during a demo follows these rules), and nothing while a chooser
+  is open or a connection is being made on either device (Momentum looks again when it ends in the background, or
+  3 min later on a computer).
+- **Quiet both ways** (nobody is looking, and nobody saw the bike go): no toast, sound, voice or announcement when
+  Momentum lets go, nor when it reconnects afterwards ("Bike reconnected" is not played). It is an ordinary
+  disconnect: the device object stays held (`hub.canReconnect`), so Reconnect needs no chooser; the diagnostics log
+  says "Let go of the bike: Momentum in the background" / "Let go of the bike: unused for 3 minutes".
+- **Honest card:** after a release the bike card never shows "Bike asleep … we'll reconnect on our own". While the
+  reconnect runs it shows the usual connecting steps ("Reconnecting to ‘Toputure TEB6’…"); otherwise the Not
+  connected card with Reconnect (plus the `bike.releasedIdle` line after an idle release). A reconnect that fails
+  shows its inline error with Try again (announced once, like any connect error) — no new retry loop.
+- What Momentum let go of is forgotten when the rider connects, reconnects, disconnects or forgets the device, starts
+  or leaves the demo (bike), or a ride starts.
+- **Known limits** (no rule of their own): a phone left on the Ride screen with the bike connected keeps holding it
+  while the wake lock keeps its screen on (§7.11; phones have no idle rule). The console's own sleep (~4 min without
+  pedalling) ends it: the link drops, the wake lock goes (it is held only while the bike is connected), the screen
+  goes dark, and the 3-min phone grace then lets go and stops the reconnect loop. A hidden page that gets neither
+  timers nor notifications lets go at the latest at that drop. On a computer, a Momentum tab hidden for more than
+  30 s before the first pedal stroke records nothing until it is shown again (it reconnects at once).
+- The connect errors and the help sheet say the bike talks to one device at a time and that Momentum doesn't need
+  the bike paired in Android settings (a pairing there commonly breaks connections from every app; Forget or Unpair
+  is behind the gear next to the bike).
+
 ---
 
 ## 8. Feedback events
@@ -2049,7 +2191,7 @@ page is hidden.
 | Target zone: drifted above / below (state change after 10 s) | 2 × 520 Hz, 80 ms | — | "Ease off a little." / "Push a little." | chip | ≥ 60 s between drift cues |
 | Live personal best (1, 5, 20, 60 min) | 1320 + 1760 Hz chime | — | "New 5-minute best. About 231 watts." | cue toast | 1 / min, once per window per ride |
 | Bike disconnected | 3 × 330 Hz | — | "Bike disconnected. Reconnecting." | sheet | — |
-| Bike reconnected | 990 Hz | — | "Bike reconnected." | toast | — |
+| Bike reconnected (not when Momentum takes back a bike it let go of, §7.18: that is silent) | 990 Hz | — | "Bike reconnected." | toast | — |
 | Heart-rate strap lost / back | 440 Hz / — | — | "Heart-rate strap lost." / — | toast | once per minute |
 | Locked screen touched | — | 30 ms | — | toast | toast once / 3 s |
 | Hold to finish: start · complete | — · — | 10 ms · 40 ms | — | fill → "Saving…" | — |
@@ -2138,6 +2280,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `bike.hrStrap` / `bike.hrStrapOn` / `bike.demo` / `bike.disconnect` | HR strap / {bpm} · Strap (after an `i-heart` icon) / Demo ride / Disconnect |
 | `bike.tip` | Tip: pedal a few strokes to wake the console first. |
 | `bike.notListed` | Bike not listed? |
+| `bike.releasedIdle` | Momentum let go of the bike after {min} minutes without use, so another phone or computer can connect. |
 | `connect.step.choose` / `.chooseFirst` | Choose ‘{name}’ in the list / Choose your bike in the list |
 | `connect.step.connecting` / `.reading` / `.reconnecting` | Connecting… / Reading what your bike can share / Reconnecting to ‘{name}’… |
 | `connect.ok` | Connected — start pedalling |
@@ -2146,8 +2289,8 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `err.permissionLegacy` (code `permission-location`) | Chrome needs Location permission, with Location turned on. |
 | `err.permissionFix` | How to fix |
 | `err.btOff` | Bluetooth is off. Turn it on, then tap Connect bike. |
-| `err.gatt` | Couldn't connect. Check that Bluetooth is on, wake the bike (pedal or press M) and close FitShow or any other bike app, then try again. |
-| `err.timeout` | The bike didn't answer. Check that Bluetooth is on, wake the bike and close other bike apps, then try again. |
+| `err.gatt` | Couldn't connect. Wake the bike (pedal or press M) and make sure no other phone, computer or app is connected to it — it talks to one at a time. Check that Bluetooth is on, then try again. |
+| `err.timeout` | The bike didn't answer. It talks to one device at a time: disconnect it on any other phone, computer or app. Check that Bluetooth is on, wake the bike, then try again. |
 | `err.noService` | This device doesn't share ride data Momentum understands. Is it the right bike? |
 | `err.diagnostics` | Diagnostics |
 | `ready.title` / `ready.line` | Ready — start pedalling / Recording starts on its own. |
@@ -2168,9 +2311,9 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `unsup.openChrome` / `unsup.copy` / `unsup.copied` / `unsup.demo` | Open in Chrome / Copy link / Link copied / Try the demo ride |
 | `help.title` | Bike not listed? |
 | `help.1` | Wake the console: pedal or press M. It sleeps after 4 minutes. |
-| `help.2` | Close FitShow, Kinomap, Zwift or MyWhoosh — your bike talks to one app at a time. |
+| `help.2` | Close FitShow, Kinomap, Zwift or MyWhoosh, and disconnect Momentum on any other phone or computer — your bike talks to one device at a time. |
 | `help.3` | Move the phone closer to the bike. |
-| `help.4` | Still missing? In Android Settings › Bluetooth, tap the bike and choose Forget, then try again. |
+| `help.4` | Won't connect or still missing? In Android Settings › Bluetooth, if the bike is listed under paired devices, tap the gear next to it and choose Forget (or Unpair) — Momentum doesn't need pairing. Then try again. |
 | `help.5` | Check that Chrome has the Nearby devices permission (Android Settings › Apps › Chrome › Permissions) and that Bluetooth is allowed for this site (Chrome › Settings › Site settings). |
 | `help.showAll` / `help.diag` | Show all devices / Open diagnostics |
 | `strap.title` | Heart-rate strap |
@@ -2195,11 +2338,12 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `banner.short` | Paused · pedal to carry on |
 | `banner.noData` | No data from the bike — pedal or press M to wake it. |
 | `rc.lap` / `rc.pause` / `rc.resume` | Lap / Pause / Resume |
-| `hero.power` / `hero.hr` / `hero.cadence` / `hero.speed` | Power / Heart rate / Cadence / Speed |
+| `hero.power` / `hero.hr` / `hero.cadence` / `hero.speed` / `hero.time` / `hero.distance` | Power / Heart rate / Cadence / Speed / Time / Distance |
 | `hero.ctxPower` / `hero.ctxPowerNoFtp` | avg {avg} · {pct}% FTP / avg {avg} |
 | `hero.ctxHr` / `hero.ctxOther` | avg {avg} · {pct}% max / avg {avg} |
 | `hero.paused` | Paused |
 | `tile.cadence` / `tile.level` / `tile.resistance` / `tile.bpm` / `tile.km` / `tile.mi` / `tile.kcal` / `tile.speed` / `tile.avgPower` | Cadence / Level / Resistance / BPM / KM / MI / KCAL / Speed / Avg power |
+| `tile.time` / `tile.avgSpeed` / `tile.avgBpm` | Time / Avg speed / Avg BPM |
 | `tile.avg` | avg {n} |
 | `tile.hrGrips` / `tile.hrGripsNone` / `tile.hrStrap` / `tile.hrNone` | Hold the grips / No reading from the grips — try a strap / Reconnecting strap… / No heart rate |
 | `tile.hrMax` / `tile.kj` | {n}% max / {n} kJ |
@@ -2479,6 +2623,13 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.ftp.know` / `set.ftp.auto` / `set.ftp.autoSub` | I know my FTP / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
 | `set.autolap.off` / `.5min` / `.10min` / `.5km` / `.10km` | Off / Every 5 min / Every 10 min / Every 5 km / Every 10 km |
 | `set.applyNext` | Changes apply to your next ride. |
+| `set.riding.layout.auto` / `set.riding.layout.custom` | Automatic / Custom |
+| `layout.title` / `layout.lead` | Customise ride screen / Tap a box to choose what it shows. |
+| `layout.slot.hero` / `.b1` / `.b2` / `.s1` / `.s2` / `.s3` | Big number / Medium tile 1 / Medium tile 2 / Small tile 1 / Small tile 2 / Small tile 3 |
+| `layout.metric.heartRate` / `.avgHeartRate` / `.distance` / `.time` / `.speed` / `.avgSpeed` / `.cadence` / `.level` / `.power` / `.avgPower` / `.kcal` | Heart rate / Avg heart rate / Distance / Time / Speed / Avg speed / Cadence / Knob level / Power / Avg power / Calories |
+| `layout.swap` / `layout.from` | Swaps with {slot} / Moves here from {slot} |
+| `layout.why.power` / `.speed` / `.cadence` | Needs cadence or power from your bike / Needs speed or cadence from your bike / Needs cadence from your bike |
+| `layout.reset` | Reset to automatic |
 | `set.wake.offWarn` | Without this, Android may stop Momentum when the screen turns off and your ride stops recording. |
 | `set.test` / `set.testVoice` | Play a test / Momentum is ready. |
 | `set.bike.forget` / `set.bike.forgetConfirm` | Forget this bike / Forget {name}? You'll pick it from the list next time. |
@@ -2544,6 +2695,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `sr.locked` / `sr.unlocked` | Screen locked. Hold the lock button for 1 second to unlock. / Screen unlocked |
 | `sr.tile` | {label}, {value} {unit}{, estimated}{, zone {n}, {zoneName}}{, target {low} to {high}} |
 | `sr.holdHint` | Press and hold, or activate to confirm. |
+| `sr.layoutSlot` | {slot}: {metric} |
 
 ### 9.14 Charts (readouts and accessible summaries)
 
@@ -2775,9 +2927,10 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 ---
 
 ## Appendix A — Merge decisions (beyond the binding decisions)
-1. **One fixed, capability-driven layout** (Momentum) instead of Threshold's page editor; customisation limited to
-   "Big number" and "Number size". The slot algorithm guarantees `s2 = distance` so landscape can show distance under
-   the ring without reflowing.
+1. **One capability-driven layout** (Momentum) instead of Threshold's page editor; customisation limited to the six
+   slots of the Main page (Settings › Riding › Ride screen, 1.0.1, ARCHITECTURE §10 D14) and "Number size". Landscape
+   shows the ride time and the distance in the left column, so a tile showing either is hidden there (the automatic
+   layout keeps `s2 = distance` for that) and the other tiles take the cells next to the hero without reflowing.
 2. **Tab bar hidden for the whole active ride, paused included**; the router pins `#/ride` during a ride (only
    Diagnostics is reachable, with "Back to ride").
 3. **No separate "Ready" ride mode** (Momentum had one): home *is* the ready screen (binding route rule), with the
@@ -2817,7 +2970,12 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 ## Appendix B — To verify on the real TEB6 (affects copy and defaults, not structure)
 - Which 2AD2 fields arrive (power, heart rate, energy, resistance); whether grip heart rate arrives on 2AD2 or 0x180D.
 - Exact speed ratio (assumed ≈ 0.258 km/h per rpm) — used only for the distance-goal time hint.
-- Whether the BLE link drops when the console sleeps (4 min) or the console keeps notifying zeros.
+- Whether the BLE link drops when the console sleeps (4 min) or the console keeps notifying zeros. §7.18 relies on
+  it: a phone left on the Ride screen holds the bike until that drop.
+- §7.18 on the phone: with no ride, screen off for 2 min then pedalling still auto-starts; after 3 min hidden (or
+  when Chrome freezes the page) Momentum lets go, and a laptop can then connect; turning the screen on again
+  reconnects silently. On a laptop: a covered or minimised Chrome window counts as hidden (30 s).
+- Whether removing the Android pairing (gear → Forget / Unpair) lets Momentum and Kinomap connect again.
 - Whether the advertised name is exactly "Toputure TEB6" (chooser hint) and whether a second "Sport0x-…" identity
   appears.
 - Whether the power model (k from 0.60 to 1.80 over 16 levels) feels right; default calibration stays 100 %.

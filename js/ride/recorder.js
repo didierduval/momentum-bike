@@ -499,7 +499,9 @@ export class RideRecorder extends Emitter {
   get slots() {
     if (this.#isActive()) return { ...this.#ride.cfg.slots };
     const cfg = this.#liveCfg();
-    return assignSlots({ sources: cfg.sources, capabilities: cfg.caps, primary: this.#settings().display?.primary });
+    const display = this.#settings().display;
+    return assignSlots({ sources: cfg.sources, capabilities: cfg.caps, primary: display?.primary,
+      layout: display?.layout });
   }
 
   /** RideGoal of the active ride, else of the next ride. */
@@ -990,7 +992,8 @@ export class RideRecorder extends Emitter {
     const ftp = effectiveFtp(profile);
     return {
       ...base,
-      slots: assignSlots({ sources: base.sources, capabilities: base.caps, primary: settings.display?.primary }),
+      slots: assignSlots({ sources: base.sources, capabilities: base.caps, primary: settings.display?.primary,
+        layout: settings.display?.layout }),
       ftp: ftp?.watts ?? null,
       ftpProvisional: ftp?.provisional === true,
       maxHr: effectiveMaxHr(profile, year),

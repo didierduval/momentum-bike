@@ -20,8 +20,8 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 
 ## If the bike doesn't show up
 
-- Close any other app that connects to the bike: **FitShow**, **Zwift**, **Kinomap**. The bike talks to one app at a time.
-- In Android **Settings → Bluetooth**, if *Toputure TEB6* is listed as a paired device, tap it and choose **Forget**. A paired bike can be hidden from Chrome's list.
+- Close any other app that connects to the bike: **FitShow**, **Zwift**, **Kinomap**. The bike talks to one phone, computer or app at a time, so if Momentum is open on another phone or computer, tap **Disconnect** there (or close it). When no ride is running, Momentum also lets go of the bike by itself: after 3 minutes in the background on a phone (30 seconds on a computer), or after 3 minutes unused on a computer. During a ride it never does. When you come back to Momentum, it reconnects by itself.
+- In Android **Settings → Bluetooth**, if *Toputure TEB6* is listed under paired devices, tap the gear next to it and choose **Forget** (or **Unpair**). Momentum doesn't need the pairing, and a paired bike can be hidden from Chrome's list or refuse to connect.
 - Make sure Bluetooth is on and that Chrome is allowed to find nearby devices (Android asks the first time).
 - Still nothing? Tap **Bike not listed?** → **Show all devices** and pick the bike from the full list.
 - **Settings → Diagnostics → Copy report** collects what the bike sends, to help find the problem.

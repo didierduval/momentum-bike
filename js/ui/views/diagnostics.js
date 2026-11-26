@@ -3,7 +3,9 @@
 // data-quality checks, machine status, demo-bike controls, the raw Bluetooth log (filters, pause, auto-scroll, copy,
 // share or download as a .txt capture), the GATT tree, sound / voice / vibration tests and app info. Reachable
 // during a ride ("Back to ride"). "Copy report" carries no personal data. Pure helpers are exported for
-// tests/settings-view-logic.test.mjs; all copy lives in js/ui/strings.js (D10).
+// tests/settings-view-logic.test.mjs and tests/polish-shell.test.mjs; all copy lives in js/ui/strings.js (D10).
+// 1.0.1: folded log entries (base.js: `count` identical notifications from `at` to `lastAt`) read "… · ×244 over
+// 61 s" and update in place while repeats arrive; the Name row falls back to the bike's saved name.
 
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
@@ -71,9 +73,28 @@ export function clockTime(ms, { millis = false } = {}) {
 }
 
 /**
+ * The repeat marker of a folded log entry (base.js: `count` ≥ 2 identical notifications, the first at `at`, the last
+ * at `lastAt`): " · ×244 over 61 s" (whole seconds from 10 s, else one decimal), with millis also ", last
+ * 18:13:05.373"; '' for an ordinary entry.
+ * @param {{ at?: number, count?: number, lastAt?: number }} entry
+ * @param {{ millis?: boolean }} [opts]
+ * @returns {string}
+ */
+export function foldText(entry, { millis = false } = {}) {
+  const n = entry?.count;
+  if (!Number.isInteger(n) || n < 2) return '';
+  const span = isNum(entry.at) && isNum(entry.lastAt) ? Math.max(0, entry.lastAt - entry.at) / 1000 : null;
+  const tenths = isNum(span) ? Math.round(span * 10) / 10 : null;
+  const over = isNum(tenths) ? ` over ${tenths >= 10 ? Math.round(span) : fmtDec(tenths, 1)} s` : '';
+  const last = millis && isNum(entry.lastAt) ? `, last ${clockTime(entry.lastAt, { millis: true })}` : '';
+  return ` · ×${n}${over}${last}`;
+}
+
+/**
  * One log line: "18:12:04 rx 2AD2 Indoor Bike Data: 80 rpm · 44 02 9A" (hex grouped by byte, upper case);
- * strap entries are marked "HR".
- * @param {{ at: number, kind: string, text: string, uuid?: string, hex?: string, src?: string }} entry
+ * strap entries are marked "HR"; a folded entry ends with its repeat marker (foldText).
+ * @param {{ at: number, kind: string, text: string, uuid?: string, hex?: string, src?: string, count?: number,
+ *   lastAt?: number }} entry
  * @param {{ millis?: boolean }} [opts]
  * @returns {string}
  */
@@ -85,7 +106,7 @@ export function formatLogEntry(entry, { millis = false } = {}) {
   if (short) parts.push(short);
   parts.push(String(e.text ?? ''));
   const hex = typeof e.hex === 'string' && e.hex ? ` · ${e.hex.trim().toUpperCase()}` : '';
-  return parts.join(' ') + hex;
+  return parts.join(' ') + hex + foldText(e, { millis });
 }
 
 /**
@@ -99,7 +120,8 @@ export function logMatches(entry, filter) {
 }
 
 /**
- * Bike and strap logs merged by time (stable), tagged with `src`, newest `limit` entries kept.
+ * Bike and strap logs merged by time (stable), tagged with `src`, newest `limit` entries kept. "Newest" counts a
+ * folded entry by its last repeat (`lastAt`), so a run still going on is never cut because it started long ago.
  * @param {object[]} bikeLog
  * @param {object[]} [hrmLog]
  * @param {number} [limit]
@@ -109,7 +131,27 @@ export function mergeLogs(bikeLog, hrmLog = [], limit = LOG_MAX) {
   const tag = (list, src) => (Array.isArray(list) ? list : []).filter(Boolean).map((e, i) => ({ ...e, src, i }));
   const all = [...tag(bikeLog, 'bike'), ...tag(hrmLog, 'hrm')];
   all.sort((a, b) => (num(a.at) - num(b.at)) || (a.src === b.src ? a.i - b.i : a.src === 'bike' ? -1 : 1));
-  return all.slice(-limit).map(({ i, ...e }) => e);
+  let kept = all;
+  if (all.length > limit) {
+    const recent = all.map((e, k) => ({ k, t: isNum(e.lastAt) ? e.lastAt : num(e.at) }))
+      .sort((a, b) => (b.t - a.t) || (b.k - a.k))
+      .slice(0, Math.max(0, limit));
+    const keep = new Set(recent.map((r) => r.k));
+    kept = all.filter((_, k) => keep.has(k));
+  }
+  return kept.map(({ i, ...e }) => e);
+}
+
+/**
+ * The Connection card's name: the one the device gives, else — for the real bike only, never the demo — the name
+ * saved when it was set up (settings.bike.lastName), since a device can come back without exposing one.
+ * @param {{ name?: string|null }|null} info bike.info
+ * @param {{ savedName?: string|null, sim?: boolean }} [opts]
+ * @returns {string|null}
+ */
+export function deviceName(info, { savedName = null, sim = false } = {}) {
+  if (typeof info?.name === 'string' && info.name.trim()) return info.name;
+  return !sim && typeof savedName === 'string' && savedName.trim() ? savedName : null;
 }
 
 /**
@@ -327,6 +369,7 @@ function createDiagnostics(root, ctx) {
   const level = () => (rideActive() && isNum(ctx.recorder?.level) ? ctx.recorder.level : ctx.settings.bike.level);
   const liveValue = (key) => st.live.get(key)?.value ?? null;
   const connected = () => bike?.state === 'connected';
+  const bikeName = () => deviceName(bike?.info, { savedName: ctx.settings.bike?.lastName, sim: bike?.isSim === true });
 
   // ---- top bar ----
   const leftSlot = h('div');
@@ -388,7 +431,7 @@ function createDiagnostics(root, ctx) {
     const info = bike?.info ?? {};
     const r = conn.refs;
     setText(r.state.dd, bike?.state ?? DASH);
-    setText(r.name.dd, info.name ?? DASH);
+    setText(r.name.dd, bikeName() ?? DASH);
     setText(r.protocol.dd, protocolLabel(info.protocol));
     setText(r.manufacturer.dd, info.manufacturer ?? DASH);
     setText(r.model.dd, info.model ?? DASH);
@@ -624,7 +667,17 @@ function createDiagnostics(root, ctx) {
     h('div', { class: 'row--wrap' }, pauseChip, followChip), pausedNote, logEmpty, logList, logActions));
   const allLog = () => mergeLogs(bike?.getLog?.() ?? [], hrm?.getLog?.() ?? []);
   const rowKind = (kind) => (['rx', 'tx', 'error'].includes(kind) ? kind : 'info');
-  const logRow = (e) => h('li', { class: ['diag__logrow', `diag__logrow--${rowKind(e.kind)}`] }, formatLogEntry(e));
+  const rows = new Map();   // `${src}:${seq}` -> its <li> while on screen: a folded entry's repeats update it in place
+  const rowKey = (e) => (Number.isInteger(e?.seq) ? `${e.src}:${e.seq}` : null);
+  const logRow = (e) => {
+    const li = h('li', { class: ['diag__logrow', `diag__logrow--${rowKind(e.kind)}`] }, formatLogEntry(e));
+    const key = rowKey(e);
+    if (key) {
+      li.dataset.key = key;
+      rows.set(key, li);
+    }
+    return li;
+  };
   const scrollLogEnd = () => { logList.scrollTop = logList.scrollHeight; };
   const syncPausedNote = () => {
     pausedNote.hidden = !st.paused || st.pendingWhilePaused === 0;
@@ -632,6 +685,8 @@ function createDiagnostics(root, ctx) {
   };
   function renderLog() {
     const entries = allLog().filter((e) => logMatches(e, st.filter));
+    rows.clear();
+    st.queue = [];
     logList.replaceChildren(...entries.map(logRow));
     logEmpty.hidden = entries.length > 0;
     logList.hidden = entries.length === 0;
@@ -646,13 +701,35 @@ function createDiagnostics(root, ctx) {
     st.queue = [];
     if (!batch.length) return;
     logList.append(...batch.map(logRow));
-    while (logList.childElementCount > LOG_MAX) logList.firstElementChild.remove();
+    while (logList.childElementCount > LOG_MAX) {
+      const first = logList.firstElementChild;
+      if (first.dataset.key) rows.delete(first.dataset.key);
+      first.remove();
+    }
     logEmpty.hidden = true;
     logList.hidden = false;
     if (st.follow) scrollLogEnd();
   };
+  /** A repeat folded into an entry already listed (or still queued): its line changes, no new row. */
+  const updateRow = (e) => {
+    const key = rowKey(e);
+    if (!key || st.paused) return;   // after a pause the whole list is rendered again
+    const queued = st.queue.findIndex((q) => rowKey(q) === key);
+    if (queued >= 0) {
+      st.queue[queued] = e;
+      return;
+    }
+    const li = rows.get(key);
+    if (li) setText(li, formatLogEntry(e));
+  };
   const onLog = (src) => (entry) => {
-    if (src === 'bike' && entry?.uuid === CHR.HR_MEASUREMENT && entry.kind === 'rx') st.lastHrsAt = entry.at ?? Date.now();
+    if (src === 'bike' && entry?.uuid === CHR.HR_MEASUREMENT && entry.kind === 'rx') {
+      st.lastHrsAt = entry.lastAt ?? entry.at ?? Date.now();
+    }
+    if (Number.isInteger(entry?.count) && entry.count > 1) {
+      updateRow({ ...entry, src });
+      return;
+    }
     if (st.paused) {
       st.pendingWhilePaused += 1;
       syncPausedNote();
@@ -751,7 +828,7 @@ function createDiagnostics(root, ctx) {
       sections: [
         { title: t('diag.section.app'), rows: appInfo() },
         { title: t('diag.section.connection'), rows: [
-          [t('diag.kv.state'), bike?.state], [t('diag.kv.name'), info.name],
+          [t('diag.kv.state'), bike?.state], [t('diag.kv.name'), bikeName()],
           [t('diag.kv.protocol'), protocolLabel(info.protocol)], [t('diag.kv.manufacturer'), info.manufacturer],
           [t('diag.kv.model'), info.model], [t('diag.kv.firmware'), info.firmware],
           [t('diag.kv.battery'), isNum(info.battery) ? `${info.battery} %` : null],
@@ -775,7 +852,7 @@ function createDiagnostics(root, ctx) {
       ],
     });
   };
-  const deviceLabel = () => `${bike?.info?.name ?? DASH} · ${protocolLabel(bike?.info?.protocol)}`;
+  const deviceLabel = () => `${bikeName() ?? DASH} · ${protocolLabel(bike?.info?.protocol)}`;
   /** Web Share a .txt file when the browser can; else run `fallback`. Must start inside the tap (no await before). */
   const shareFile = (text, name, fallback) => {
     const nav = globalThis.navigator;

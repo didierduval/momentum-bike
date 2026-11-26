@@ -77,7 +77,7 @@ test('slots: the TEB6 vector', () => {
   assert.deepEqual(assignSlots({ sources, capabilities: TEB6, primary: 'power' }),
     { hero: 'power', b1: 'cadence', b2: 'level', s1: 'heartRate', s2: 'distance', s3: 'kcal' });
   assert.deepEqual(slotAvailability(sources, TEB6), { power: true, avgPower: true, cadence: true, speed: true,
-    heartRate: true, level: true, distance: true, kcal: true });
+    avgSpeed: true, heartRate: true, avgHeartRate: true, level: true, distance: true, kcal: true, time: true });
 });
 
 /** Expected slots: s2 is always distance, s3 kcal. */

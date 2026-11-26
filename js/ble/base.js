@@ -20,6 +20,17 @@
 // device is released (canReconnect false, the UI offers the chooser). A device set up once in this page life never
 // gets a "not supported" verdict (Android reports a failed discovery as an empty service table), and a first
 // incomplete discovery is retried inside the budget before it does. forget() lets go of the device for good.
+// D13 (1.0.1): disconnect({ reason }) is the app letting go of a device nobody uses (background, idle computer); only
+// the diagnostics line names the reason, and the held device stays so reconnect() needs no chooser. disconnect(),
+// disconnect(null) and any other argument behave exactly as before.
+// Log folding (1.0.1): repeats of a notification (same characteristic, bytes and decoded text) fold into one entry
+// with an exact `count` and `lastAt` (the time span is at…lastAt), so the 500 entries cover many minutes instead of
+// about one (the real TEB6 sends ~8 notifications a second, many of them repeats: the grips' "00 00", the
+// resistance-only 2AD2 half). A characteristic keeps its last two different packets open, so alternating packets
+// (the two 2AD2 halves, FitShow 0x42 / 0x43) fold too, and notifications of other characteristics do not break a run;
+// any other entry (info, read, write, error) breaks every run, so events and data stay in order. Entries: { seq, at,
+// kind, text, uuid?, hex?, count?, lastAt? } (seq: per device, never reused); a repeat emits 'log' with the updated
+// entry (same seq); trimming to the limit drops the oldest entry that is not an open run.
 
 import { Emitter } from '../core/emitter.js';
 import { GattQueue, GattTimeoutError, GattQueueClearedError } from './gatt-queue.js';
@@ -249,6 +260,8 @@ export class BleDevice extends Emitter {
   #lastDataAt = null;
   #firstPending = false; // the next bike Reading with a FIRST_FIELDS value gets first: true
   #log = [];
+  #logSeq = 0;
+  #runs = new Map(); // uuid -> open runs of identical notifications: ≤ 2 log entries, the most recently seen first
 
   /**
    * @param {{ bluetooth?: object, now?: () => number, setTimeout?: Function, clearTimeout?: Function,
@@ -430,8 +443,15 @@ export class BleDevice extends Emitter {
     }
   }
 
-  /** User-initiated disconnect: tears everything down; nothing reconnects by itself afterwards. */
-  async disconnect() {
+  /**
+   * User-initiated disconnect: tears everything down; nothing reconnects by itself afterwards. The held
+   * BluetoothDevice stays (canReconnect), so reconnect() needs no chooser.
+   * @param {{ reason?: string }|null} [opts] reason: why the app let go of the device (ARCHITECTURE §10 D13). It only
+   *   changes the diagnostics line: "Let go of the bike: Momentum in the background" instead of "Disconnected by user".
+   *   undefined, null or any other value is a plain disconnect() (never a throw: the teardown always runs)
+   */
+  async disconnect(opts) {
+    const reason = opts !== null && typeof opts === 'object' ? opts.reason : undefined;
     const was = this.#state;
     this.#wanted = false;
     this.#flow++;
@@ -442,7 +462,10 @@ export class BleDevice extends Emitter {
     this.#unwatchDevice();
     this.#errorCode = null;
     if (was === 'idle') return;
-    if (was !== 'disconnected') this._log('info', 'Disconnected by user');
+    if (was !== 'disconnected') {
+      const why = typeof reason === 'string' ? reason.trim() : '';
+      this._log('info', why ? `Let go of the ${this._noun}: ${why}` : 'Disconnected by user');
+    }
     this.#setState('disconnected');
   }
 
@@ -470,7 +493,10 @@ export class BleDevice extends Emitter {
     }
   }
 
-  /** Diagnostics ring buffer, oldest first: copies of { at, kind, text, uuid?, hex? }. */
+  /**
+   * Diagnostics ring buffer, oldest first: copies of { seq, at, kind, text, uuid?, hex?, count?, lastAt? }. An entry
+   * with `count` (≥ 2) stands for that many identical notifications, the first at `at`, the last at `lastAt`.
+   */
   getLog() {
     return this.#log.map((entry) => ({ ...entry }));
   }
@@ -644,12 +670,47 @@ export class BleDevice extends Emitter {
    * @param {{ uuid?: string, hex?: string }} [extra]
    */
   _log(kind, text, extra = {}) {
-    const entry = { at: this.#now(), kind, text: String(text) };
+    this.#runs.clear(); // any entry that is not a notification breaks every run of identical notifications
+    const entry = { seq: ++this.#logSeq, at: this.#now(), kind, text: String(text) };
     if (typeof extra.uuid === 'string') entry.uuid = extra.uuid;
     if (typeof extra.hex === 'string') entry.hex = extra.hex;
+    this.#append(entry);
+  }
+
+  /**
+   * Log one received notification. A repeat of one of the last two different packets of its characteristic (same
+   * bytes and decoded text) folds into that packet's entry in place: count + 1, lastAt = now, and 'log' is emitted
+   * with the updated entry. Anything else is a new entry that stays open; a third different packet closes the run
+   * of the characteristic seen least recently.
+   * @param {string} uuid @param {string} text @param {string} hex
+   */
+  #logNotification(uuid, text, hex) {
+    const now = this.#now();
+    const runs = this.#runs.get(uuid) ?? [];
+    const run = runs.find((e) => e.hex === hex && e.text === text);
+    if (run) {
+      run.count = (run.count ?? 1) + 1;
+      run.lastAt = now;
+      if (runs[0] !== run) this.#runs.set(uuid, [run, runs[0]]);
+      this.emit('log', { ...run });
+      return;
+    }
+    const entry = { seq: ++this.#logSeq, at: now, kind: 'rx', text, uuid, hex };
+    this.#runs.set(uuid, runs.length ? [entry, runs[0]] : [entry]);
+    this.#append(entry);
+  }
+
+  /** Push, trim to the limit (an open run's entry goes last, so its count stays whole), emit 'log' (a copy). */
+  #append(entry) {
     this.#log.push(entry);
-    if (this.#log.length > this.#logLimit) this.#log.splice(0, this.#log.length - this.#logLimit);
-    this.emit('log', entry);
+    while (this.#log.length > this.#logLimit) {
+      const open = new Set([...this.#runs.values()].flat());
+      const i = this.#log.findIndex((e) => !open.has(e));
+      const [gone] = this.#log.splice(Math.max(0, i), 1);
+      const runs = this.#runs.get(gone.uuid);
+      if (runs?.includes(gone)) this.#runs.set(gone.uuid, runs.filter((e) => e !== gone));
+    }
+    this.emit('log', { ...entry });
   }
 
   /**
@@ -1403,7 +1464,7 @@ export class BleDevice extends Emitter {
       this._log('error', `${name}: handler failed (${describeError(err)})`, { uuid, hex });
       return;
     }
-    this._log('rx', typeof summary === 'string' && summary ? `${name}: ${summary}` : name, { uuid, hex });
+    this.#logNotification(uuid, typeof summary === 'string' && summary ? `${name}: ${summary}` : name, hex);
   }
 
   #armWatchdog() {

@@ -1,7 +1,8 @@
 // Unit tests for the pure helpers of js/app.js (route parsing, the active-ride redirect rule, history depth, snapshot
 // cadence, the short-ride rule, the resume window, cue rendering and announcements, connection cue kinds, wake / lock
 // policy, dev flags) plus sw.js run in a sandbox (precache list vs the files on disk, install / activate / fetch
-// behaviour, own-cache cleanup, version) and manifest.webmanifest against CONTRACT_CHANGES §10. Run: npm test.
+// behaviour, own-cache cleanup, version; 1.0.1: downloads as <path>?v=<VERSION> stored under the plain URLs, a stale
+// CDN edge, all-or-nothing storing) and manifest.webmanifest against CONTRACT_CHANGES §10. Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -321,12 +322,16 @@ const response = (body, { status = 200, type = 'basic' } = {}) => ({
   body, status, ok: status >= 200 && status < 300, type, clone() { return response(body, { status, type }); },
 });
 
-/** Runs sw.js with fake self / caches / fetch; files: path under the scope → body (missing → 404). */
-function loadSw({ files = {}, cacheNames = [], online = true } = {}) {
+/**
+ * Runs sw.js with fake self / caches / fetch; files: path under the scope → body (missing → 404). serve(url) may
+ * answer instead (a URL object → body string, or undefined for the files map); failPutAt: the nth cache.put rejects.
+ */
+function loadSw({ files = {}, cacheNames = [], online = true, serve = null, failPutAt = 0 } = {}) {
   const listeners = {};
   const stores = new Map(cacheNames.map((name) => [name, new Map()]));
   const deleted = [];
   const fetched = [];
+  let puts = 0;
   const store = (name) => {
     if (!stores.has(name)) stores.set(name, new Map());
     return stores.get(name);
@@ -339,7 +344,13 @@ function loadSw({ files = {}, cacheNames = [], online = true } = {}) {
   const caches = {
     async open(name) {
       const m = store(name);
-      return { async put(req, res) { m.set(keyOf(req), res); } };
+      return {
+        async put(req, res) {
+          puts += 1;
+          if (puts === failPutAt) throw new Error('QuotaExceededError');
+          m.set(keyOf(req), res);
+        },
+      };
     },
     async keys() { return [...stores.keys()]; },
     async delete(name) { deleted.push(name); return stores.delete(name); },
@@ -357,6 +368,8 @@ function loadSw({ files = {}, cacheNames = [], online = true } = {}) {
     const url = new URL(typeof req === 'string' ? req : req.url);
     fetched.push({ url: url.href, cache: req.cache });
     if (!online) throw new TypeError('Failed to fetch');
+    const custom = serve ? serve(url) : undefined;
+    if (typeof custom === 'string') return response(custom);
     const rel = url.pathname.replace(/^\/app\//, '');
     return Object.hasOwn(files, rel) ? response(files[rel]) : response('not found', { status: 404 });
   };
@@ -451,6 +464,68 @@ test('sw.js: install precaches every shell file with cache "reload"', async () =
   assert.equal(cache.size, PRECACHE.length);
   assert.ok(cache.has('https://example.test/app/js/app.js'));
   assert.ok(cache.has('https://example.test/app/js/ride/recorder.js'));
+});
+
+const SHELL_FILES = () => {
+  const files = Object.fromEntries(PRECACHE.filter((p) => p !== './').map((p) => [p.slice(2), `body of ${p}`]));
+  files[''] = 'index';
+  return files;
+};
+
+test('sw.js (1.0.1): the install downloads <path>?v=<VERSION> with cache "reload" and caches the plain URLs', async () => {
+  const s = loadSw({ files: SHELL_FILES() });
+  assert.equal((await dispatch(s, 'install')).waited, 'ok');
+  assert.equal(s.fetched.length, PRECACHE.length);
+  for (const f of s.fetched) {
+    const url = new URL(f.url);
+    assert.equal(f.cache, 'reload', f.url);
+    assert.equal(url.search, `?v=${app.APP_VERSION}`, f.url);
+  }
+  const fetchedPaths = s.fetched.map((f) => new URL(f.url).pathname).sort();
+  assert.deepEqual(fetchedPaths, PRECACHE.map((p) => new URL(p, SW_LOCATION).pathname).sort());
+  const keys = [...s.stores.get(`momentum-shell-${app.APP_VERSION}`).keys()];
+  assert.equal(keys.length, PRECACHE.length);
+  assert.ok(keys.every((k) => new URL(k).search === ''), 'stored under the plain URLs');
+  assert.ok(keys.includes('https://example.test/app/'));
+  assert.ok(keys.includes('https://example.test/app/index.html'));
+  assert.equal(s.get('versionedUrl')('./js/app.js'), `https://example.test/app/js/app.js?v=${app.APP_VERSION}`);
+  assert.equal(s.get('versionedUrl')('./', '9.9.9'), 'https://example.test/app/?v=9.9.9');
+});
+
+test('sw.js (1.0.1): a CDN edge still serving the old version on plain URLs never reaches the new cache', async () => {
+  // right after a deploy: plain URLs answer from the edge's copy of the previous version, ?v=<new> URLs from GitHub
+  const fresh = `?v=${app.APP_VERSION}`;
+  const s = loadSw({ serve: (url) => `${url.search === fresh ? 'NEW' : 'OLD'} ${url.pathname}` });
+  assert.equal((await dispatch(s, 'install')).waited, 'ok');
+  const cache = s.stores.get(`momentum-shell-${app.APP_VERSION}`);
+  assert.equal(cache.size, PRECACHE.length);
+  const bodies = [...cache.values()].map((r) => r.body);
+  assert.deepEqual(bodies.filter((b) => !b.startsWith('NEW ')), [], 'only new bytes');
+  // the pages that the cache then serves are the new ones, whatever query the page asks with
+  const req = (url, init) => new FakeRequest(url, init);
+  const offline = loadSw({ online: false, cacheNames: [`momentum-shell-${app.APP_VERSION}`] });
+  for (const [k, v] of cache) offline.stores.get(`momentum-shell-${app.APP_VERSION}`).set(k, v);
+  let r = await dispatch(offline, 'fetch', { request: req('https://example.test/app/?go=1', { mode: 'navigate' }) });
+  assert.equal(r.responded.body, 'NEW /app/index.html');
+  r = await dispatch(offline, 'fetch', { request: req('https://example.test/app/css/app.css?r=1') });
+  assert.equal(r.responded.body, 'NEW /app/css/app.css', 'the index.html CSS retry (?r=1) is served from the cache');
+  r = await dispatch(offline, 'fetch', { request: req('https://example.test/app/js/ui/strings.js') });
+  assert.equal(r.responded.body, 'NEW /app/js/ui/strings.js');
+});
+
+test('sw.js (1.0.1): all or nothing — storing that fails part-way leaves no cache of this version behind', async () => {
+  const s = loadSw({ files: SHELL_FILES(), failPutAt: 10 });
+  const { waited } = await dispatch(s, 'install');
+  assert.notEqual(waited, 'ok');
+  assert.match(String(waited?.message), /Quota/);
+  assert.equal(s.stores.has(`momentum-shell-${app.APP_VERSION}`), false, 'the half-filled cache is deleted');
+  // a cache of this version that already existed (a worker of the same version uses it) is never deleted
+  const current = `momentum-shell-${app.APP_VERSION}`;
+  const again = loadSw({ files: SHELL_FILES(), failPutAt: 3, cacheNames: [current, 'momentum-shell-0.9.0'] });
+  again.stores.get(current).set('https://example.test/app/index.html', response('kept'));
+  assert.notEqual((await dispatch(again, 'install')).waited, 'ok');
+  assert.equal(again.stores.has(current), true);
+  assert.deepEqual(again.deleted, []);
 });
 
 test('sw.js: install fails when any shell file is missing — no partial cache (pwa-2)', async () => {

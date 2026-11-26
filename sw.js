@@ -1,11 +1,14 @@
 // Momentum service worker (ARCHITECTURE §3, CONTRACT_CHANGES §10, UX §5.10, lead decision D3): precaches the app
-// shell into the versioned cache momentum-shell-<VERSION> with cache: 'reload' — all or nothing, so a half-cached
-// update never replaces a complete one — answers app navigations with the cached index.html, serves every other
-// same-origin GET cache-first, deletes only its own older momentum-shell-* caches on activate (other apps share a
-// github.io origin) and activates a waiting update on SKIP_WAITING.
+// shell into the versioned cache momentum-shell-<VERSION> — all or nothing, so a half-cached update never replaces a
+// complete one — answers app navigations with the cached index.html, serves every other same-origin GET cache-first,
+// deletes only its own older momentum-shell-* caches on activate (other apps share a github.io origin) and activates
+// a waiting update on SKIP_WAITING.
+// 1.0.1: the install fetches every file as <path>?v=<VERSION> with cache: 'reload' and stores it under the plain URL
+// (every lookup ignores the query), so a CDN edge still holding the previous version's plain URLs right after a
+// deploy can never mix old files into the new cache. VERSION must therefore change with every deploy.
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -86,6 +89,16 @@ function shellUrl(path) {
   return new URL(path, self.location.href).href;
 }
 
+/**
+ * The URL the install downloads a shell path from: the plain URL plus ?v=<VERSION>. A CDN caches every distinct URL
+ * on its own, so this one cannot be answered from a copy of the previous version (the plain URL can, for minutes).
+ */
+function versionedUrl(path, version = VERSION) {
+  const url = new URL(path, self.location.href);
+  url.searchParams.set('v', version);
+  return url.href;
+}
+
 /** Path of `url` relative to the scope folder, or null when it lies outside it. */
 function scopeRelative(url) {
   const base = new URL('./', self.location.href).pathname;
@@ -97,18 +110,19 @@ self.addEventListener('install', (event) => {
 });
 
 /**
- * Install: fetch every shell file, then cache them. Any failure (one dropped download on a weak signal) fails the
+ * Install: download every shell file (<path>?v=<VERSION>, cache: 'reload' so the browser's HTTP cache is skipped
+ * too), then cache them under their plain URLs. Any failure (one dropped download on a weak signal) fails the
  * install, so the old, complete worker and cache stay; the next update check retries. A partial cache would
- * activate later and leave an offline launch with a module graph that cannot load (a blank screen).
+ * activate later and leave an offline launch with a module graph that cannot load (a blank screen). A cache this
+ * install created is deleted again when storing fails part-way (never one that was already there).
  */
 async function precache() {
   const failed = [];
   const fetched = await Promise.all(PRECACHE.map(async (path) => {
     try {
-      const request = new Request(shellUrl(path), { cache: 'reload' });
-      const response = await fetch(request);
+      const response = await fetch(new Request(versionedUrl(path), { cache: 'reload' }));
       if (!response || !response.ok) throw new Error(`HTTP ${response ? response.status : 'error'}`);
-      return [request, response];
+      return [shellUrl(path), response];
     } catch (err) {
       failed.push(path);
       console.warn(`[sw] could not precache ${path}`, err);
@@ -120,8 +134,14 @@ async function precache() {
     const rest = failed.filter((path) => !CORE_FILES.includes(path));
     throw new Error(`[sw] app shell incomplete: ${[...core, ...rest].join(', ')}`);
   }
+  const existed = (await caches.keys()).includes(CACHE_NAME);
   const cache = await caches.open(CACHE_NAME);
-  await Promise.all(fetched.map(([request, response]) => cache.put(request, response)));
+  try {
+    await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));
+  } catch (err) {
+    if (!existed) await caches.delete(CACHE_NAME).catch(() => {});
+    throw err;
+  }
 }
 
 self.addEventListener('activate', (event) => {

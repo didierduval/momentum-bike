@@ -12,6 +12,7 @@ import {
   DASH, isNum, fmtCountdown, fmtDuration, fmtInt, fmtRange, distance as fmtDistance, speed as fmtSpeed,
 } from '../../core/format.js';
 import { hrZones, largestRemainder, powerZones, weekProgress } from '../../ride/metrics.js';
+import { TILE_SLOTS, statKey } from '../../ride/slots.js';
 import { vibrate } from '../feedback.js';
 import {
   act, bindStepper, isEstimated, kcalMayBeEstimated, loadSheets, lockOn, metricDisplay, noDataSeconds, openExplain,
@@ -77,6 +78,88 @@ export function zoneBarPos(value, zones, capTop = null) {
  */
 export function neutralPos(cadence) {
   return isNum(cadence) ? clamp((cadence - 40) / 80, 0, 1) : 0;
+}
+
+/**
+ * The hero's number and unit (UX §5.2.4, ARCHITECTURE §10 D14): 3-s power in W, heart rate in bpm, cadence in rpm,
+ * speed in km/h | mph (1 dp), the moving time like the header clock (m:ss, h:mm:ss above an hour, no unit), the
+ * distance like the distance tile (1 dp) with km | mi. `raw` drives the zone bar, `zone` the zone pill.
+ * @param {string} kind slot metric ('power', 'heartRate', 'cadence', 'speed', 'time', 'distance')
+ * @param {object|null} st LiveStats
+ * @param {'metric'|'imperial'} [units]
+ * @returns {{ num: string, unit: string, raw: number|null, zone: number|null }}
+ */
+export function heroValue(kind, st, units = 'metric') {
+  const s = st ?? {};
+  const u = units === 'imperial' ? 'imperial' : 'metric';
+  const zone = (z) => (Number.isInteger(z) ? z : null);
+  switch (kind) {
+    case 'heartRate':
+      return { num: fmtInt(s.heartRate), unit: t('unit.bpm'), raw: s.heartRate ?? null, zone: zone(s.hrZone) };
+    case 'cadence': return { num: fmtInt(s.cadence), unit: t('unit.rpm'), raw: s.cadence ?? null, zone: null };
+    case 'speed': {
+      const d = fmtSpeed(s.speed, u);
+      return { num: d.value, unit: d.unit, raw: s.speed ?? null, zone: null };
+    }
+    case 'time': return { num: fmtDuration(s.movingSec), unit: '', raw: s.movingSec ?? null, zone: null };
+    case 'distance': {
+      const d = fmtDistance(s.distanceM, u, { decimals: 1 });
+      return { num: d.value, unit: d.unit, raw: s.distanceM ?? null, zone: null };
+    }
+    default: {
+      const p = s.power3s ?? s.power ?? null;
+      return { num: fmtInt(p), unit: t('unit.w'), raw: p, zone: zone(s.powerZone) };
+    }
+  }
+}
+
+/**
+ * A Main-page tile's number and unit (UX §5.2.4, D14), formatted as on All numbers: distance 1 dp (the label says KM /
+ * MI, no unit), speed and avg speed 1 dp in km/h | mph, the moving time like the header clock, heart rate and avg
+ * heart rate in whole bpm (the unit only on a big tile), kcal whole (no unit), cadence, power and avg power per
+ * metricDisplay().
+ * @param {string} metric slot metric
+ * @param {object|null} st LiveStats
+ * @param {{ units?: 'metric'|'imperial', levels?: number, big?: boolean }} [env]
+ * @returns {{ num: string, unit: string }}
+ */
+export function tileValue(metric, st, { units = 'metric', levels, big = false } = {}) {
+  const s = st ?? {};
+  const u = units === 'imperial' ? 'imperial' : 'metric';
+  switch (metric) {
+    case 'distance': return { num: fmtDistance(s.distanceM, u, { decimals: 1 }).value, unit: '' };
+    case 'speed':
+    case 'avgSpeed': {
+      const d = fmtSpeed(metric === 'speed' ? s.speed : s.avgSpeed, u);
+      return { num: d.value, unit: d.unit };
+    }
+    case 'heartRate': return { num: fmtInt(s.heartRate), unit: big ? t('unit.bpm') : '' };
+    case 'avgHeartRate': return { num: fmtInt(s.avgHr), unit: big ? t('unit.bpm') : '' };
+    case 'kcal': return { num: fmtInt(s.kcal), unit: '' };
+    case 'time': return { num: fmtDuration(s.movingSec), unit: '' };
+    default: {
+      const d = metricDisplay(statKey(metric) ?? '', s, { units: u, levels });
+      return { num: d.value, unit: d.unit };
+    }
+  }
+}
+
+/** Metrics the landscape left column already shows (the clock in the ring, the distance under it). */
+const LEFT_COLUMN = new Set(['time', 'distance']);
+
+/**
+ * Landscape cells of the Main page's tiles (UX §5.2.2, ARCHITECTURE §10 D14): a tile showing the time or the distance
+ * is hidden (the left column shows both); the other tiles take the cells next to the hero in slot order — 4 tiles:
+ * c1 c2 / c3 c4 (the automatic layout: b1 b2 / s1 s3, distance hidden), 3 tiles: c1 c2 / c3 across the row, 5 tiles:
+ * c1 c2 / c3 c4 c5. Decided once at mount: rotating never moves a tile.
+ * @param {Record<string, string|null>} slots recorder.slots
+ * @returns {{ cells: Record<string, string|null>, count: number }} cells: slot → 'c1'…'c5', or null (hidden)
+ */
+export function landscapeCells(slots) {
+  const shown = TILE_SLOTS.filter((slot) => !LEFT_COLUMN.has(slots?.[slot] ?? null));
+  const cells = Object.fromEntries(TILE_SLOTS.map((slot) => [slot, null]));
+  shown.forEach((slot, i) => { cells[slot] = `c${i + 1}`; });
+  return { cells, count: shown.length };
 }
 
 /** "6:19 left" · "2.4 km to go" · "62 kcal to go". */
@@ -690,10 +773,12 @@ function createLiveView(root, ctx) {
 
   // ---- hero, tiles, trend ----
   const hero = createHero(slots.hero ?? 'power');
-  const tiles = ['b1', 'b2', 's1', 's2', 's3'].map((slot) => createTile(slot, slots[slot]));
+  const tiles = TILE_SLOTS.map((slot) => createTile(slot, slots[slot]));
+  const land = landscapeCells(slots);   // landscape grid cells (CSS only reads them in landscape)
+  tiles.forEach((tile, i) => { tile.el.dataset.cell = land.cells[TILE_SLOTS[i]] ?? 'off'; });
   const trendCanvas = h('canvas', { class: 'chart__canvas', dataset: { chart: 'trend' } });
   const trendBox = h('div', { class: 'trend' }, h('span', { class: 'trend__label' }, t('chart.trend')), trendCanvas);
-  const dash = h('div', { class: 'ride__page dash', dataset: { page: 'main' } }, hero.el,
+  const dash = h('div', { class: 'ride__page dash', dataset: { page: 'main', cells: String(land.count) } }, hero.el,
     h('div', { class: 'tiles2' }, tiles[0].el, tiles[1].el), h('div', { class: 'tiles3' }, tiles[2].el, tiles[3].el, tiles[4].el),
     trendBox);
 
@@ -730,18 +815,23 @@ function createLiveView(root, ctx) {
   // Hero
   // =========================================================================================================
 
-  /** The hero (UX §4.6, §5.2.4) for power, heart rate, cadence or speed. */
+  /** The hero (UX §4.6, §5.2.4) for power, heart rate, cadence, speed, or (D14) the moving time or the distance. */
   function createHero(kind) {
-    const spec = {
+    const SPECS = {
       power: { icon: 'power', label: 'hero.power', zoneKind: 'power' },
       heartRate: { icon: 'heart', label: 'hero.hr', zoneKind: 'hr' },
       cadence: { icon: 'cadence', label: 'hero.cadence', neutral: true },
       speed: { icon: 'speed', label: 'hero.speed' },
-    }[kind] ?? { icon: 'power', label: 'hero.power', zoneKind: 'power' };
+      // neutral heroes without a bar or a foot; their accessible name uses the All-numbers label
+      time: { icon: 'clock', label: 'hero.time', sr: 'label.movingTime', bare: true },
+      distance: { icon: 'route', label: 'hero.distance', sr: 'label.distance', bare: true },
+    };
+    const spec = SPECS[kind] ?? SPECS.power;
     const z = spec.zoneKind === 'hr' ? zones.hr : spec.zoneKind === 'power' ? zones.power : null;
     const est = isEstimated(kind, sources);
-    const el = h('section', { class: ['hero', !z && 'hero--neutral'], dataset: { metric: kind, zone: 'none' }, role: 'group',
-      tabindex: '0' });
+    const metricKey = SPECS[kind] ? statKey(kind) : 'power';   // data-metric: the explanation key ('movingTime')
+    const el = h('section', { class: ['hero', !z && 'hero--neutral'], dataset: { metric: metricKey, zone: 'none' },
+      role: 'group', tabindex: '0' });
     const pillN = h('span', { class: 'zone-pill__n' });
     const pillName = h('span', { class: 'zone-pill__name' });   // a narrow hero shows "Z4" only (CSS)
     const pill = h('span', { class: 'zone-pill', hidden: true }, pillN, pillName);
@@ -769,18 +859,12 @@ function createLiveView(root, ctx) {
     if (kind === 'power' && z) { ctxKey = 'hero.ctxPower'; names = ['avg', 'pct']; }
     else if (kind === 'power') ctxKey = 'hero.ctxPowerNoFtp';
     else if (kind === 'heartRate' && z) { ctxKey = 'hero.ctxHr'; names = ['avg', 'pct']; }
-    const ctxTpl = liveTemplate(ctxKey, names, { wrapBefore: names.includes('pct') ? 'pct' : null });
+    const ctxTpl = spec.bare ? { nodes: [], set() {} }
+      : liveTemplate(ctxKey, names, { wrapBefore: names.includes('pct') ? 'pct' : null });
     el.append(h('div', { class: 'hero__foot' }, desc, onTarget, h('span', { class: 'hero__ctx' }, ctxTpl.nodes)));
     let pillPaused = null;
 
-    function value(st, u) {
-      switch (kind) {
-        case 'heartRate': return { num: fmtInt(st.heartRate), unit: t('unit.bpm'), raw: st.heartRate, zone: st.hrZone };
-        case 'cadence': return { num: fmtInt(st.cadence), unit: t('unit.rpm'), raw: st.cadence, zone: null };
-        case 'speed': { const d = fmtSpeed(st.speed, u); return { num: d.value, unit: d.unit, raw: st.speed, zone: null }; }
-        default: return { num: fmtInt(st.power3s ?? st.power), unit: t('unit.w'), raw: st.power3s ?? st.power, zone: st.powerZone };
-      }
-    }
+    const value = (st, u) => heroValue(kind, st, u);
 
     function update(st, e) {
       const v = value(st, e.units);
@@ -856,7 +940,7 @@ function createLiveView(root, ctx) {
       const v = value(st, e.units);
       const zone = Number.isInteger(v.zone) && spec.zoneKind ? v.zone : null;
       const reason = kind === 'heartRate' && !isNum(st.heartRate) ? t(e.hrMissing) : null;
-      setAria(el, t('sr.tile', { label: t(spec.label), value: v.num, unit: v.unit, est,
+      setAria(el, t('sr.tile', { label: t(spec.sr ?? spec.label), value: v.num, unit: v.unit, est,
         n: zone, zoneName: zone !== null ? zoneName(zone, spec.zoneKind) : null, reason }));
     }
 
@@ -873,15 +957,19 @@ function createLiveView(root, ctx) {
     if (metric === 'level') return createLevelTile(slot);
     if (!metric) return { el: h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm'], dataset: { slot } }), update() {}, aria() {} };
     const SPECS = {
-      cadence: { icon: 'cadence', label: () => t('tile.cadence'), unit: () => t('unit.rpm'), live: true },
-      speed: { icon: 'speed', label: () => t('tile.speed'), unit: (e) => fmtSpeed(null, e.units).unit, live: true },
-      avgPower: { icon: 'power', label: () => t('tile.avgPower'), unit: () => t('unit.w') },
-      heartRate: { icon: 'heart', label: () => t('tile.bpm'), unit: () => (big ? t('unit.bpm') : '') },
-      distance: { icon: 'route', label: (e) => t(e.units === 'imperial' ? 'tile.mi' : 'tile.km'), unit: () => '' },
-      kcal: { icon: 'flame', label: () => t('tile.kcal'), unit: () => '' },
-      power: { icon: 'power', label: () => t('hero.power'), unit: () => t('unit.w'), live: true },
+      cadence: { icon: 'cadence', label: () => t('tile.cadence'), live: true },
+      speed: { icon: 'speed', label: () => t('tile.speed'), live: true },
+      avgSpeed: { icon: 'speed', label: () => t('tile.avgSpeed') },
+      avgPower: { icon: 'power', label: () => t('tile.avgPower') },
+      heartRate: { icon: 'heart', label: () => t('tile.bpm') },
+      avgHeartRate: { icon: 'heart', label: () => t('tile.avgBpm') },
+      distance: { icon: 'route', label: (e) => t(e.units === 'imperial' ? 'tile.mi' : 'tile.km') },
+      time: { icon: 'clock', label: () => t('tile.time') },
+      kcal: { icon: 'flame', label: () => t('tile.kcal') },
+      power: { icon: 'power', label: () => t('hero.power'), live: true },
     };
-    const spec = SPECS[metric] ?? { icon: 'info', label: () => t(`label.${metric}`), unit: () => '' };
+    const key = statKey(metric);   // data-metric, explanation and All-numbers key ('movingTime', 'avgHr')
+    const spec = SPECS[metric] ?? { icon: 'info', label: () => t(`label.${key}`) };
     // Heart-rate calories turn "est." once a second without heart rate falls back to estimated power (stats-3).
     const estLive = metric === 'kcal' && kcalMayBeEstimated(sources);
     let est = isEstimated(metric, sources);
@@ -898,15 +986,12 @@ function createLiveView(root, ctx) {
     const auxTpl = big && (metric === 'cadence' || metric === 'speed') ? liveTemplate('tile.avg', ['n']) : null;
     const aux = auxTpl ? h('span', { class: 'tile__aux' }, auxTpl.nodes) : null;
     const foot = h('div', { class: 'tile__foot' });
-    const el = h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm'], dataset: { metric, slot }, role: 'group', tabindex: '0' },
-      h('div', { class: 'tile__top' }, label, chip), h('div', { class: 'tile__val', 'aria-hidden': 'true' }, num, unit, aux), foot);
+    const el = h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm'], dataset: { metric: key, slot }, role: 'group',
+      tabindex: '0' }, h('div', { class: 'tile__top' }, label, chip),
+      h('div', { class: 'tile__val', 'aria-hidden': 'true' }, num, unit, aux), foot);
     let chipState = null;
 
-    function display(st, e) {
-      if (metric === 'distance') return fmtDistance(st.distanceM, e.units, { decimals: 1 }).value;
-      if (metric === 'speed') return fmtSpeed(st.speed, e.units).value;
-      return metricDisplay(metric, st, e).value;
-    }
+    const value = (st, e) => tileValue(metric, st, { units: e.units, levels: e.levels, big });
 
     function update(st, e) {
       if (labelText.data !== spec.label(e)) labelText.data = spec.label(e);
@@ -914,9 +999,10 @@ function createLiveView(root, ctx) {
         est = isEstimated(metric, sources, st.hrCoverage);
         show(estEl, est);
       }
-      if (setText(num, display(st, e))) fit(num);
-      setText(unit, spec.unit(e));
-      show(unit, !!spec.unit(e));
+      const v = value(st, e);
+      if (setText(num, v.num)) fit(num);
+      setText(unit, v.unit);
+      show(unit, !!v.unit);
       const missing = metric === 'heartRate' && !isNum(st.heartRate);
       el.classList.toggle('is-missing', missing);
       el.classList.toggle('is-stale', !!spec.live && e.stale);
@@ -950,9 +1036,9 @@ function createLiveView(root, ctx) {
 
     function aria(st, e) {
       const zone = metric === 'heartRate' && Number.isInteger(st.hrZone) && zones.hr ? st.hrZone : null;
-      const d = metricDisplay(metric, st, e);
+      const d = metricDisplay(key, st, e);
       const reason = metric === 'heartRate' && !isNum(st.heartRate) ? t(e.hrMissing) : null;   // "Hold the grips"
-      setAria(el, t('sr.tile', { label: t(`label.${metric}`), value: display(st, e), unit: d.unit, est,
+      setAria(el, t('sr.tile', { label: t(`label.${key}`), value: value(st, e).num, unit: d.unit, est,
         n: zone, zoneName: zone !== null ? zoneName(zone, 'hr') : null, low: chipState?.low ?? null, high: chipState?.high ?? null,
         reason }));
     }
@@ -960,8 +1046,10 @@ function createLiveView(root, ctx) {
     return { el, update, aria };
   }
 
-  /** Level tile (UX §4.6): level number (knob picker) · target chip · vertical − / + stepper. */
+  /** Level tile (UX §4.6): level number (knob picker) · target chip · vertical − / + stepper; in a small slot (D14)
+   *  label and number share a row and − / + sit side by side below (CSS, `.tile--sm.tile--level`). */
   function createLevelTile(slot) {
+    const big = slot === 'b1' || slot === 'b2';
     const control = sources.level === 'control';
     const num = h('span', { class: 'tile__num' });
     const unit = h('span', { class: 'tile__unit' });
@@ -972,7 +1060,8 @@ function createLiveView(root, ctx) {
     const chip = h('span', { class: 'tgt-chip', hidden: true }, chipIcon, chipWord, chipN);
     const up = h('button', { class: 'stepper__btn', type: 'button', 'aria-label': t('sr.levelUp') }, dom.icon('plus'));
     const down = h('button', { class: 'stepper__btn', type: 'button', 'aria-label': t('sr.levelDown') }, dom.icon('minus'));
-    const el = h('div', { class: 'tile tile--big tile--level', dataset: { metric: 'level', slot }, role: 'group' },
+    const el = h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm', 'tile--level'], dataset: { metric: 'level', slot },
+      role: 'group' },
       h('div', { class: 'tile__main' }, h('span', { class: 'tile__label' }, dom.icon('level'), t(control ? 'tile.resistance' : 'tile.level')),
         levelBtn, chip),
       h('div', { class: 'stepper' }, up, down));

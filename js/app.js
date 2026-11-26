@@ -2,8 +2,10 @@
 // D5, D8): the shared ctx, the hash router (lazy views with a friendly placeholder, active-ride pin, overlay-aware
 // Back, <html data-route / data-ride / data-lock>), BLE → recorder → cue wiring, 250 ms ticks, wake lock, crash-safety
 // snapshots, the finish / discard / resume pipelines, crash recovery, onboarding, the one-window Web Lock, the
-// service-worker update flow and install capture. Pure helpers are exported for tests/app-logic.test.mjs; nothing
-// runs on import outside a browser. Dev hosts: ?nolock=1, ?db=<name>, ?sw=1 (no SW on localhost without it); ?demo=1.
+// service-worker update flow, install capture and D13 (letting go of the bike in the background or on an unused
+// computer, so another phone or computer can connect). Pure helpers are exported for tests (app-logic, release);
+// nothing runs on import outside a browser. Dev hosts: ?nolock=1, ?db=<name>, ?sw=1 (no SW on localhost without it);
+// ?demo=1.
 
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
@@ -25,7 +27,7 @@ import * as strings from './ui/strings.js';
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.0.1';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -42,6 +44,10 @@ export const TIMING = Object.freeze({
   historySettleMs: 200,     // router.go() waits this long for an overlay / guard history.back() to land
   transitionGuardMs: 600,   // a view transition whose update callback has not run by then (no frames) swaps anyway
   updateCheckMs: 3_600_000, // look for a new service worker at most hourly (on return to the page)
+  backgroundReleaseMs: 30_000, // D13, a computer: hidden this long with no ride → let go of the bike and the strap
+  phoneBackgroundReleaseMs: 180_000, // D13 (L1), a phone or tablet: the same after 3 min (the screen goes dark first)
+  idleReleaseMs: 180_000,   // D13, computers only: visible, no ride, no tap / key / wheel / pedalling this long → same
+  gestureEndMs: 1000,       // D13: after an idle release a tap reconnects once it ended (its click), at the latest then
 });
 
 /** Short-ride rule (UX §5.3 item 3, §7.5): moving time < 60 s or distance < 200 m. */
@@ -71,6 +77,19 @@ const TAB_OF = Object.freeze({
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 const STEAL_KEY = 'momentum.steal';
 const EMPTY_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
+// D13: the devices Momentum lets go of, the states that hold one, and those of a chooser or a connect in progress
+const RELEASE_DEVICES = Object.freeze(['bike', 'hrm']);
+const HELD_STATES = new Set(['connected', 'reconnecting']);
+const BUSY_STATES = new Set(['requesting', 'connecting']);
+const MOBILE_UA_RE = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle/i;
+// D13 (L8): a key press of a modifier alone is not use (Alt as Alt+Tab starts must not take the bike back)
+const MODIFIER_KEYS = new Set(['Alt', 'AltGraph', 'Control', 'Meta', 'OS', 'Shift']);
+const USE_EVENTS = new Set(['pointerdown', 'keydown', 'wheel', 'touchstart']);
+/** Diagnostics wording of a release (BleDevice.disconnect({ reason }): "Let go of the bike: <reason>"). */
+const RELEASE_LOG = Object.freeze({
+  background: 'Momentum in the background',
+  idle: `unused for ${TIMING.idleReleaseMs / 60_000} minutes`,
+});
 
 const isNum = format.isNum;
 const t = strings.t;
@@ -491,6 +510,116 @@ export function validSnapshot(snap) {
     && Array.isArray(snap.streams.t);
 }
 
+/**
+ * A computer, not a phone or tablet (D13 R2: only computers let go of the bike after TIMING.idleReleaseMs unused, and
+ * after TIMING.backgroundReleaseMs in the background; phones and tablets after TIMING.phoneBackgroundReleaseMs):
+ * UA client hints don't say mobile nor platform Android (Chrome's desktop-site mode keeps the platform, L7), the user
+ * agent names no phone or tablet, and it is not a touch screen without any fine pointer.
+ * @param {{ uaDataMobile?: boolean, uaDataPlatform?: string, userAgent?: string, coarsePointer?: boolean,
+ *   finePointer?: boolean }} env navigator.userAgentData.mobile, navigator.userAgentData.platform,
+ *   navigator.userAgent, (any-pointer: coarse), (any-pointer: fine)
+ * @returns {boolean}
+ */
+export function isComputer({ uaDataMobile, uaDataPlatform, userAgent, coarsePointer, finePointer } = {}) {
+  if (uaDataMobile === true) return false;
+  if (typeof uaDataPlatform === 'string' && uaDataPlatform.trim().toLowerCase() === 'android') return false;
+  if (MOBILE_UA_RE.test(String(userAgent ?? ''))) return false;
+  return !(coarsePointer === true && finePointer !== true);
+}
+
+/**
+ * How long Momentum waits in the background, with no ride, before it lets go (D13 R1, L1): 30 s on a computer, 3 min
+ * on a phone or tablet, whose screen often goes dark before the first pedal stroke (auto-start must still work then).
+ * @param {boolean} computer isComputer()
+ * @returns {number} ms
+ */
+export function backgroundGraceMs(computer) {
+  return computer === true ? TIMING.backgroundReleaseMs : TIMING.phoneBackgroundReleaseMs;
+}
+
+/**
+ * Start of the current spell "hidden with no ride" (D13 L2), from which the background grace counts: kept while it
+ * lasts, now when it begins (the page hidden, or a ride ending while hidden), null while visible or riding.
+ * @param {number|null} since the previous value
+ * @param {{ hidden: boolean, rideActive: boolean, now: number }} s
+ * @returns {number|null} epoch ms
+ */
+export function hiddenSpell(since, { hidden, rideActive, now } = {}) {
+  if (hidden !== true || rideActive === true) return null;
+  return isNum(since) ? since : isNum(now) ? now : null;
+}
+
+/**
+ * The background grace has passed (D13 L2): checked on every bike and strap notification, connection change, tick,
+ * 'resume' and visibility change as well as by a timer, because Chrome can starve a hidden page's timers.
+ * @param {{ since: number|null, now: number, computer: boolean }} s since: hiddenSpell()
+ * @returns {boolean}
+ */
+export function backgroundDue({ since, now, computer } = {}) {
+  if (!isNum(since) || !isNum(now)) return false;
+  return now - since >= backgroundGraceMs(computer);
+}
+
+/**
+ * A page event that is use of an unattended computer (D13 R2, L8): pointerdown, touchstart, wheel, and a keydown other
+ * than a modifier alone (Alt, AltGraph, Control, Meta, OS, Shift — Alt+Tab starts with Alt).
+ * @param {{ type?: string, key?: string }} e
+ * @returns {boolean}
+ */
+export function isUseEvent(e) {
+  const type = e?.type;
+  if (!USE_EVENTS.has(type)) return false;
+  return type !== 'keydown' || !MODIFIER_KEYS.has(e.key);
+}
+
+/**
+ * A bike Reading that is pedalling, so use (D13 R2, L8): cadence or power above 0 from the real bike — never the
+ * simulator (the demo rider pedals on its own).
+ * @param {object|null} reading
+ * @param {{ real: boolean }} s real: the reading came from the real BikeConnection (hub.source === realBike)
+ * @returns {boolean}
+ */
+export function isPedalUse(reading, { real } = {}) {
+  return real === true && (reading?.cadence > 0 || reading?.power > 0);
+}
+
+/**
+ * What Momentum lets go of now (D13 R3, R5, UX §7.18): the real bike and the strap while they are connected or
+ * reconnecting. Nothing during a ride (riding or paused), and nothing while a chooser is open or a connection is being
+ * made on either device ('requesting', 'connecting': `busy` names it, so the caller looks again later). The demo bike
+ * is never an input: `bike` is the state of the real BikeConnection, which rests while the simulator runs.
+ * @param {{ bike?: string, hrm?: string, rideActive?: boolean }} s states of the real BikeConnection and the strap
+ * @returns {{ release: ('bike'|'hrm')[], busy: ('bike'|'hrm')[] }}
+ */
+export function releasePlan({ bike = 'idle', hrm = 'idle', rideActive = false } = {}) {
+  if (rideActive === true) return { release: [], busy: [] };
+  const states = { bike, hrm };
+  const busy = RELEASE_DEVICES.filter((d) => BUSY_STATES.has(states[d]));
+  if (busy.length) return { release: [], busy };
+  return { release: RELEASE_DEVICES.filter((d) => HELD_STATES.has(states[d])), busy: [] };
+}
+
+/**
+ * What to take back after a release (D13 R4, R5), one silent attempt each, never the chooser: on 'visible' the
+ * devices let go of for 'background', on 'activity' (a tap, click or key press) those let go of for 'idle', on 'ride'
+ * (a ride became active) every one. `how`: 'reconnect' — reconnect() on the BluetoothDevice still held — or 'known'
+ * — reconnectKnown() with the saved id. The real bike is not taken back while the demo bike is in the hub.
+ * @param {{ released?: { bike?: string|null, hrm?: string|null }, trigger: 'visible'|'activity'|'ride',
+ *   demo?: boolean, canReconnect?: { bike?: boolean, hrm?: boolean } }} s
+ * @returns {{ which: 'bike'|'hrm', how: 'reconnect'|'known' }[]}
+ */
+export function reconnectPlan({ released = {}, trigger, demo = false, canReconnect = {} } = {}) {
+  const reason = trigger === 'visible' ? 'background' : trigger === 'activity' ? 'idle' : null;
+  if (!reason && trigger !== 'ride') return [];
+  return RELEASE_DEVICES
+    .filter((which) => {
+      const why = released?.[which] ?? null;
+      return (why === 'background' || why === 'idle') && (trigger === 'ride' || why === reason)
+        && !(which === 'bike' && demo === true);
+    })
+    .map((which) => ({ which, how: canReconnect?.[which] === true ? 'reconnect' : 'known' }));
+}
+
 // ---- runtime state (browser only) --------------------------------------------------------------------------------
 
 let ctx = null;
@@ -523,7 +652,14 @@ let settingsChain = Promise.resolve();
 let unloadGuard = false;
 const lockState = { wanted: false, engaged: false };
 const wakeState = { sentinel: null, busy: false, toastFor: null, refused: false };   // refused: no retry until reset
-const timers = { tick: 0, demo: 0, level: 0, lastFinished: 0 };
+const timers = { tick: 0, demo: 0, level: 0, lastFinished: 0, background: 0, idle: 0 };
+// D13: why Momentum let go of each device (null | 'background' | 'idle'), the hidden spell, a computer's idle clock
+const released = { bike: null, hrm: null };
+const bg = { since: null };                     // hiddenSpell(): start of "hidden with no ride" (null: visible / ride)
+const idle = { lastAt: 0, returning: false };   // lastAt: last tap, click, key, wheel or pedalling (or page shown)
+let computer = false;                           // isComputer(): only computers let go after TIMING.idleReleaseMs
+let releasing = false;                          // release() runs: its own 'state' events must not release again
+let checkQueued = false;                        // a checkBackground() microtask is pending
 const update = { available: false, apply: () => applyUpdate() };
 const install = { canPrompt: false, installed: false, prompt: () => promptInstall() };
 let deferredInstall = null;
@@ -701,6 +837,11 @@ function build(db, settings) {
     version: APP_VERSION,
     update,                       // extension: { available, apply() } for the Settings update banner
     dbError,                      // extension: null | 'unavailable' | 'blocked' | 'failed' (private mode banner)
+    released: {                   // extension (D13): why Momentum let go of each device, for the home card's line
+      get bike() { return released.bike; },   // null | 'background' | 'idle'
+      get hrm() { return released.hrm; },
+      idleMin: TIMING.idleReleaseMs / 60_000,
+    },
     connectBike,
     reconnectBike,
     disconnectBike,
@@ -758,10 +899,17 @@ function applySettings(next, prev) {
 // ---- wiring (CONTRACT_CHANGES §9 steps 2–6) ----------------------------------------------------------------------
 
 function wire() {
-  hub.on('data', (reading) => recorder.ingest(reading));
+  hub.on('data', (reading) => {
+    recorder.ingest(reading);
+    if (isPedalUse(reading, { real: hub.source === realBike })) idle.lastAt = Date.now();   // D13: pedalling is use
+    checkBackground();   // D13 L2: notifications are not timer tasks, so a starved hidden page still lets go
+  });
   hub.on('info', (payload) => recorder.setCapabilities(payload?.capabilities ?? null, hub.info));
   hub.on('state', onBikeState);
-  hrm.on('data', (reading) => recorder.ingest(reading));
+  hrm.on('data', (reading) => {
+    recorder.ingest(reading);
+    checkBackground();
+  });
   hrm.on('state', onStrapState);
   recorder.setCapabilities(hub.capabilities, hub.info);
   recorder.setBikeConnected(hub.state === 'connected');
@@ -787,12 +935,30 @@ function wire() {
   });
 
   document.addEventListener('visibilitychange', onVisibility);
-  document.addEventListener('freeze', () => writeSnapshot());
+  document.addEventListener('freeze', onFreeze);
+  document.addEventListener('resume', () => syncRelease());   // D13 L2: unfrozen, still hidden: due by now?
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('pagehide', () => {
     writeSnapshot();
     flushLevelSave();
   });
+
+  // D13 R2: on a computer, a tap, click, key or wheel is use (pedalling too, above); phones never let go while shown
+  computer = isComputer(deviceEnv());
+  idle.lastAt = Date.now();
+  if (computer) {
+    for (const type of USE_EVENTS) document.addEventListener(type, onActivity, { capture: true, passive: true });
+  }
+  syncRelease();   // a page opened in the background lets go after its grace too
+}
+
+/** isComputer() input from this browser: UA client hints, the user agent and the pointer media queries. */
+function deviceEnv() {
+  const nav = globalThis.navigator;
+  const mq = (query) => globalThis.matchMedia?.(query).matches === true;
+  return { uaDataMobile: nav?.userAgentData?.mobile, uaDataPlatform: nav?.userAgentData?.platform,
+    userAgent: nav?.userAgent ?? '', coarsePointer: mq('(any-pointer: coarse)'),
+    finePointer: mq('(any-pointer: fine)') };
 }
 
 function onBikeState(state) {
@@ -804,6 +970,7 @@ function onBikeState(state) {
   if (['connected', 'error', 'disconnected'].includes(state)) connectIntent = null;
   if (kind) cues.onEvent(kind, kind === 'bike-connected' ? { fromTap: true } : {});
   syncWake();
+  syncRelease();
 }
 
 function onStrapState(state) {
@@ -813,6 +980,7 @@ function onStrapState(state) {
   if (state === 'connected') rememberDevice('hrm');
   const kind = strapCueFor(was, state);
   if (kind) cues.onEvent(kind);
+  syncRelease();
 }
 
 /** Save settings.bike / settings.hrm { lastId, lastName } of a real device once it is connected. */
@@ -837,6 +1005,9 @@ function onRideState(p) {
   applyLock();
   syncWake();
   syncUnloadGuard(active);
+  // D13 R5: nothing stays let go of during a ride (after this event: the reconnect emits states of its own)
+  if (active && (released.bike || released.hrm)) queueMicrotask(() => reconnectReleased('ride'));
+  syncRelease();   // a ride cancels the release timers; its end arms them again (hidden: the grace starts now, L2)
   if (state === 'paused') requestSnapshot();
   if (active) {
     if (current && redirectFor(current, { rideActive: true })) go('#/ride');
@@ -878,13 +1049,178 @@ function onVisibility() {
   if (document.visibilityState === 'hidden') {
     writeSnapshot();
     flushLevelSave();
+    syncRelease();                // D13 R1, L1: no ride → let go of the bike after 30 s (computer) / 3 min (phone)
     return;
   }
+  idle.lastAt = Date.now();       // D13: back on the page, the idle count of a computer starts again
+  syncRelease();
+  reconnectReleased('visible');   // D13 R4: take back what the background let go of, without the chooser
   retryWake();
   if (swReg && Date.now() - lastUpdateCheck > TIMING.updateCheckMs) {
     lastUpdateCheck = Date.now();
     swReg.update().catch(() => {});
   }
+}
+
+/** 'freeze' (D8, D13 R1): flush the ride; with no ride, let go of the bike at once (a frozen page runs no timers). */
+function onFreeze() {
+  writeSnapshot();
+  if (!dead && ctx && !rideActive()) release('background');
+}
+
+// ---- letting go of the bike (ARCHITECTURE §10 D13, UX §7.18) -------------------------------------------------------
+
+/**
+ * Follow the page, ride and connection state (on every visibility, ride and connection change, and 'resume'). The
+ * hidden spell (bg.since, hiddenSpell()) starts when the page is hidden with no ride — or when a ride ends while it
+ * is hidden — and the release comes once it lasted backgroundGraceMs(): checked here and on every notification and
+ * tick (checkBackground), with one timer as the fallback, armed only while something can be let go of. A computer,
+ * visible, no ride, a device held or connecting: let go TIMING.idleReleaseMs after the last activity — one timeout,
+ * re-armed from the last activity when it fires (activity itself only moves idle.lastAt).
+ */
+function syncRelease() {
+  if (!ctx || dead) return;
+  const hidden = document.visibilityState === 'hidden';
+  const riding = rideActive();
+  bg.since = hiddenSpell(bg.since, { hidden, rideActive: riding, now: Date.now() });
+  checkBackground();   // decides in a microtask; a release then calls here again for the timers
+  const now = Date.now();
+  const holding = releasePlan({ bike: realBike.state, hrm: hrm.state, rideActive: riding }).release.length > 0;
+  if (bg.since === null || !holding) {   // shown, a ride, nothing held, or a chooser / connect runs (its end calls here)
+    clearTimeout(timers.background);
+    timers.background = 0;
+  } else if (!timers.background) {
+    timers.background = setTimeout(onBackgroundTimer, Math.max(0, bg.since + backgroundGraceMs(computer) - now));
+  }
+  const watch = computer && !hidden && !riding
+    && [realBike.state, hrm.state].some((s) => HELD_STATES.has(s) || BUSY_STATES.has(s));
+  if (!watch) {
+    clearTimeout(timers.idle);
+    timers.idle = 0;
+  } else if (!timers.idle) {
+    timers.idle = setTimeout(onIdleTimer, Math.max(0, idle.lastAt + TIMING.idleReleaseMs - now));
+  }
+}
+
+/**
+ * Let go when the page has been hidden with no ride for its grace (D13 R1, L1, L2). Cheap: it runs on every bike and
+ * strap notification, connection change and tick. It decides in a microtask (never throttled), once the 'state' or
+ * 'data' event being delivered has reached every listener: a release inside that emit would hand later listeners the
+ * device's 'disconnected' before the event itself.
+ */
+function checkBackground() {
+  if (checkQueued || bg.since === null) return;
+  checkQueued = true;
+  queueMicrotask(() => {
+    checkQueued = false;
+    if (!ctx || dead || releasing || bg.since === null) return;
+    if (!HELD_STATES.has(realBike.state) && !HELD_STATES.has(hrm.state)) return;
+    if (document.visibilityState !== 'hidden' || rideActive()) return;
+    if (backgroundDue({ since: bg.since, now: Date.now(), computer })) release('background');
+  });
+}
+
+function onBackgroundTimer() {
+  timers.background = 0;
+  syncRelease();   // releases when due; not due yet (the wall clock moved) → armed again for what is left
+}
+
+function onIdleTimer() {
+  timers.idle = 0;
+  if (dead || !computer || document.visibilityState !== 'visible' || rideActive()) return;
+  const left = idle.lastAt + TIMING.idleReleaseMs - Date.now();
+  if (left > 0) {
+    timers.idle = setTimeout(onIdleTimer, left);   // used since it was armed: count from the last activity
+    return;
+  }
+  if (release('idle')) timers.idle = setTimeout(onIdleTimer, TIMING.idleReleaseMs);   // a chooser or a connect
+}
+
+/**
+ * Let go of the real bike and the strap (releasePlan) — a disconnect whose diagnostics line names the reason; the
+ * held BluetoothDevice stays, so they come back without the chooser. Silent: no toast, sound or announcement.
+ * @param {'background'|'idle'} reason
+ * @returns {boolean} a chooser is open or a connect runs: nothing was released, look again later
+ */
+function release(reason) {
+  if (!ctx || dead || releasing) return false;
+  const plan = releasePlan({ bike: realBike.state, hrm: hrm.state, rideActive: rideActive() });
+  releasing = true;
+  try {
+    for (const which of plan.release) released[which] = reason;   // before the 'state' events: the home card reads it
+    for (const which of plan.release) {
+      const device = which === 'bike' ? realBike : hrm;
+      device.disconnect({ reason: RELEASE_LOG[reason] }).catch(() => {});
+    }
+  } finally {
+    releasing = false;
+  }
+  return plan.busy.length > 0;
+}
+
+/**
+ * Take back what was let go of (reconnectPlan), once each and without the chooser: reconnect() on the held device
+ * (the bike through the hub), else reconnectKnown() with the saved id. Quiet (L3): nobody saw the bike go, so no
+ * toast, sound, voice or announcement when it is back; the card shows the usual "Reconnecting to ‘X’…" steps. A
+ * failure leaves the normal resting card (Try again); no new loop.
+ * @param {'visible'|'activity'|'ride'} trigger
+ */
+function reconnectReleased(trigger) {
+  if (!ctx || dead) return;
+  const plan = reconnectPlan({ released, trigger, demo: hub.source !== realBike,
+    canReconnect: { bike: realBike.canReconnect, hrm: hrm.canReconnect } });
+  for (const { which, how } of plan) {
+    released[which] = null;
+    if (which === 'bike') {
+      const id = ctx.settings.bike?.lastId ?? null;
+      if (how === 'reconnect') quietly(() => hub.reconnect());
+      else if (id) quietly(() => hub.reconnectKnown(id));
+    } else if (how === 'reconnect') {
+      hrm.reconnect().catch(() => false);   // the strap has no cue for disconnected → connected
+    } else if (ctx.settings.hrm?.lastId) {
+      hrm.reconnectKnown(ctx.settings.hrm.lastId).catch(() => false);
+    }
+  }
+}
+
+/**
+ * Run a bike connect with the quiet intent (bikeCueFor: no cue when it connects). A tap meanwhile (Reconnect, Choose
+ * another bike) makes the intent the rider's; whatever is left is cleared when the attempt settles.
+ * @param {() => Promise<boolean>} run
+ */
+function quietly(run) {
+  connectIntent = 'quiet';
+  return Promise.resolve(run()).catch(() => false).finally(() => {
+    if (connectIntent === 'quiet') connectIntent = null;
+  });
+}
+
+/**
+ * A tap, click, key or wheel on the page (computers; capture, passive; isUseEvent: a modifier key alone is not use):
+ * the idle count starts again. After an idle release the next tap, click or key press takes the devices back — once
+ * that gesture has ended (its click), so the click still reaches its button: one that connects (Reconnect, Choose
+ * another bike, Demo ride) clears the flags itself, and a bike card rebuilt under the pointer would swallow it. A page
+ * hidden by then (Ctrl+T, Ctrl+Tab) takes nothing back; the next use on the page does.
+ * @param {Event} e
+ */
+function onActivity(e) {
+  if (dead || !isUseEvent(e)) return;
+  idle.lastAt = Date.now();
+  if (e.type === 'wheel' || idle.returning || (released.bike !== 'idle' && released.hrm !== 'idle')) return;
+  idle.returning = true;
+  const ends = ['click', 'keyup', 'pointercancel', 'touchcancel'];
+  let fallback = 0;
+  const done = () => {
+    if (!idle.returning) return;
+    idle.returning = false;
+    clearTimeout(fallback);
+    for (const type of ends) document.removeEventListener(type, done, true);
+    setTimeout(() => {   // after the click's own handlers
+      if (!dead && document.visibilityState === 'visible') reconnectReleased('activity');
+    }, 0);
+  };
+  for (const type of ends) document.addEventListener(type, done, true);
+  fallback = setTimeout(done, TIMING.gestureEndMs);
 }
 
 /** Leaving full screen by the system gesture during a ride turns the remembered switch off (UX §7.11). */
@@ -902,7 +1238,7 @@ function startTimers() {
 
 function stopTimers() {
   clearInterval(timers.tick);
-  for (const key of ['demo', 'level', 'lastFinished']) clearTimeout(timers[key]);
+  for (const key of ['demo', 'level', 'lastFinished', 'background', 'idle']) clearTimeout(timers[key]);
 }
 
 function onTick() {
@@ -914,6 +1250,7 @@ function onTick() {
     safe(() => cues.onTick(recorder.stats()), 'cues.onTick');
   }
   if (rideActive() && snapshotDue(now, lastSnapshotAt)) writeSnapshot();
+  if (bg.since !== null) checkBackground();   // D13 L2: hidden with no ride; a throttled tick is one more chance
 }
 
 // ---- crash-safety snapshots (D8, CONTRACT_CHANGES §3.5) -----------------------------------------------------------
@@ -1380,6 +1717,7 @@ function lazyOverlay(name, open) {
  */
 function connectBike({ acceptAll = false } = {}) {
   feedback.unlock();
+  released.bike = null;   // D13 R4: the rider takes over (also in the functions below)
   if (sim && !rideActive()) stopDemo();
   connectIntent = 'user';
   return hub.connect({ acceptAll: acceptAll === true }).finally(() => {
@@ -1393,6 +1731,7 @@ function connectBike({ acceptAll = false } = {}) {
  */
 function reconnectBike() {
   feedback.unlock();
+  released.bike = null;
   connectIntent = 'user';
   const run = hub.canReconnect || hub.isSim ? hub.reconnect() : hub.connect();
   return Promise.resolve(run).finally(() => {
@@ -1403,6 +1742,7 @@ function reconnectBike() {
 /** User disconnect (no auto-reconnect); in demo mode this leaves the demo. */
 function disconnectBike() {
   connectIntent = null;
+  released.bike = null;
   if (sim) {
     if (!rideActive()) stopDemo();
     return Promise.resolve();
@@ -1417,17 +1757,20 @@ function disconnectBike() {
  */
 function forgetBike() {
   if (rideActive() && !sim) return Promise.resolve();
+  released.bike = null;
   return realBike.forget();
 }
 
 /** Open the heart-rate strap chooser (call synchronously in the tap). @returns {Promise<boolean>} */
 function connectHrm() {
   feedback.unlock();
+  released.hrm = null;
   return hrm.connect();
 }
 
 /** @returns {Promise<void>} */
 function disconnectHrm() {
+  released.hrm = null;
   return hrm.disconnect();
 }
 
@@ -1439,6 +1782,7 @@ function disconnectHrm() {
 function startDemo({ autoPedal = true, intent = 'user' } = {}) {
   if (rideActive() && !sim) return false;
   if (intent === 'user') feedback.unlock();
+  released.bike = null;
   if (!sim) {
     if (!['idle', 'disconnected', 'error'].includes(realBike.state)) realBike.disconnect();
     sim = new SimulatedBike({ profile: 'teb6' });
@@ -1465,6 +1809,7 @@ function startDemo({ autoPedal = true, intent = 'user' } = {}) {
  */
 function stopDemo({ force = false } = {}) {
   if (!sim || (rideActive() && !force)) return false;
+  released.bike = null;
   clearTimeout(timers.demo);
   const bike = sim;
   sim = null;
@@ -2162,6 +2507,7 @@ function h(...args) {
 // ---- auto boot (browsers only; Node imports this module for the pure helpers) --------------------------------------
 
 if (IS_BROWSER) {
+  window.__momentumBooted = true;   // index.html's boot watchdog: every module of the app loaded and ran
   boot().catch((err) => {
     console.error('[app] boot failed', err);
     renderFatal();

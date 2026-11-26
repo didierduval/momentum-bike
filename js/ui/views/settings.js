@@ -12,6 +12,10 @@ import {
   LIMITS, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear, mergeSettings,
 } from '../../core/settings.js';
 import { eftp, estimatePower, isDemoRide, recomputeRide, suggestFtp } from '../../ride/metrics.js';
+import {
+  HERO_METRICS, SLOT_KEYS, TILE_METRICS, assignSlots, slotAllows, slotAvailability, swapLayout,
+} from '../../ride/slots.js';
+import { resolveSources } from '../../ride/sources.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
 import { parseBackup } from '../../data/db.js';
 
@@ -27,8 +31,6 @@ const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM']);
 
 /** Auto-lap choices of the list sheet, in order (UX §5.7). */
 export const AUTO_LAP_OPTIONS = Object.freeze(['off', '5min', '10min', '5km', '10km']);
-/** Big-number choices (settings.display.primary), in order. */
-export const PRIMARY_OPTIONS = Object.freeze(['power', 'cadence', 'hr', 'speed']);
 
 // ---- pure helpers (unit-tested) --------------------------------------------------------------------------------
 
@@ -374,6 +376,80 @@ export async function recalcAllRides(db, settings, { recompute = recomputeRide }
   }
   if (updated.length) await db.rides.putMany(updated, streamsById);
   return updated.map((r) => r.id);
+}
+
+// ---- Customise ride screen (ARCHITECTURE §10 D14, UX §5.7.1) ---------------------------------------------------
+
+/** Icons of the slot metrics (as on the ride screen's tiles). */
+export const LAYOUT_ICONS = Object.freeze({ heartRate: 'heart', avgHeartRate: 'heart', distance: 'route', time: 'clock',
+  speed: 'speed', avgSpeed: 'speed', cadence: 'cadence', level: 'level', power: 'power', avgPower: 'power',
+  kcal: 'flame' });
+
+/** Why a metric is greyed out in the picker: what the bike would have to send. */
+const LAYOUT_WHY = Object.freeze({ power: 'layout.why.power', avgPower: 'layout.why.power', speed: 'layout.why.speed',
+  avgSpeed: 'layout.why.speed', cadence: 'layout.why.cadence' });
+
+const CAP_FLAGS = Object.freeze(['power', 'cadence', 'speed', 'distance', 'energy', 'heartRate']);
+
+/**
+ * The bike the editor previews (D14): the connected — or this session's last — bike, with the sources a ride would
+ * resolve from its capabilities. Until a bike has reported any capability this session nothing is known, so every
+ * metric counts as available (a ride still falls back per slot when it starts).
+ * @param {object} settings
+ * @param {object|null} capabilities ctx.bike.capabilities
+ * @param {{ hrmConnected?: boolean }} [opts]
+ * @returns {{ known: boolean, sources: object, capabilities: object, has: Record<string, boolean> }}
+ */
+export function layoutBike(settings, capabilities, { hrmConnected = false } = {}) {
+  const c = capabilities && typeof capabilities === 'object' ? capabilities : null;
+  const known = !!c && CAP_FLAGS.some((k) => c[k] === true);
+  const sources = known ? resolveSources(settings, c, { hrmConnected }) : { power: 'estimate', speed: 'cadence' };
+  const caps = known ? c : { cadence: true };
+  return { known, sources, capabilities: caps, has: slotAvailability(sources, caps) };
+}
+
+/**
+ * The six slots the next ride would show on this bike, from the saved layout (the editor's schematic).
+ * @param {object} settings
+ * @param {{ sources: object, capabilities: object }} bike layoutBike()
+ * @returns {Record<string, string|null>}
+ */
+export function layoutShown(settings, bike) {
+  const display = settings?.display ?? {};
+  return assignSlots({ sources: bike?.sources, capabilities: bike?.capabilities, primary: display.primary,
+    layout: display.layout ?? null });
+}
+
+/**
+ * One slot's picker (D14): every metric the slot may hold, in order — the one it shows checked; one this bike cannot
+ * show disabled with a short reason (`why`, a strings key); one shown in another slot names it: `swap` when picking
+ * swaps the two, `from` when that slot turns automatic instead (a tile's metric never moves into the big number).
+ * @param {string} slot 'hero' | 'b1' … 's3'
+ * @param {Record<string, string|null>} shown layoutShown()
+ * @param {Record<string, boolean>} has layoutBike().has
+ * @returns {{ metric: string, checked: boolean, disabled: boolean, why: string|null, swap: string|null,
+ *   from: string|null }[]}
+ */
+export function layoutOptions(slot, shown, has) {
+  const list = slot === 'hero' ? HERO_METRICS : TILE_METRICS;
+  return list.map((metric) => {
+    const disabled = has?.[metric] !== true;
+    const other = disabled ? null : SLOT_KEYS.find((s) => s !== slot && shown?.[s] === metric) ?? null;
+    const swaps = other !== null && slotAllows(other, shown?.[slot] ?? null);
+    return { metric, checked: shown?.[slot] === metric, disabled, why: disabled ? LAYOUT_WHY[metric] ?? null : null,
+      swap: swaps ? other : null, from: other !== null && !swaps ? other : null };
+  });
+}
+
+/**
+ * The layout saved when the rider picks `metric` for `slot`: the arrangement on the schematic with that pick, swapped
+ * with the slot that showed it (swapLayout()). The result is always a custom layout.
+ * @param {Record<string, string|null>} shown layoutShown()
+ * @param {string} slot
+ * @param {string} metric
+ */
+export function layoutAfterPick(shown, slot, metric) {
+  return swapLayout(shown, slot, metric);
 }
 
 function clamp(v, lo, hi) {
@@ -1320,11 +1396,128 @@ function createSettings(root, ctx, params) {
     });
   };
 
-  const openPrimarySheet = () => {
-    openListSheet({
-      title: t('set.riding.primary'), lead: t('set.riding.primary.help'), value: S().display.primary,
-      options: PRIMARY_OPTIONS.map((v) => ({ value: v, label: t(`set.riding.primary.${v}`) })),
-      onPick: (v) => save({ display: { primary: v } }),
+  /** Customise ride screen (D14, UX §5.7.1): the schematic of the Main page; a tap on a slot shows its picker in the
+   *  same sheet; a pick saves at once (swapping with the slot that showed the metric) and returns to the schematic. */
+  const openLayoutSheet = () => {
+    const offs = [];
+    const lead = h('p', { class: 'sheet__lead' }, t('layout.lead'));
+    const mapEl = h('div', { class: 'layout-map', role: 'group', 'aria-label': t('set.riding.layout') });
+    const note = h('p', { class: 'field__hint' }, t('set.applyNext'));
+    const mapView = h('div', { class: 'layout-ed__map' }, lead, mapEl, note);
+    const pickTitle = h('h3', { class: 'layout-pick__title', id: uid('pick') });
+    const backBtn = h('button', { class: 'btn btn--text layout-pick__back', type: 'button' }, icon('chevron-left'),
+      t('common.back'));
+    const pickList = h('div', { class: 'list', role: 'radiogroup', 'aria-labelledby': pickTitle.id });
+    const pickView = h('div', { class: 'layout-pick', hidden: true },
+      h('div', { class: 'layout-pick__head' }, backBtn, pickTitle), pickList);
+    const resetBtn = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('refresh'), t('layout.reset'));
+    const slotBtns = Object.fromEntries(SLOT_KEYS.map((slot) => {
+      const btn = h('button', { class: `layout-map__slot layout-map__slot--${slot}`, type: 'button', dataset: { slot } });
+      btn.addEventListener('click', () => showPicker(slot));
+      mapEl.append(btn);
+      return [slot, btn];
+    }));
+    let editing = null;
+    let busy = false;
+    const bike = () => layoutBike(S(), ctx.bike?.capabilities ?? null, { hrmConnected: ctx.hrm?.state === 'connected' });
+    const metricName = (m) => t(`layout.metric.${m}`);
+
+    const renderMap = () => {
+      const shown = layoutShown(S(), bike());
+      for (const slot of SLOT_KEYS) {
+        const m = shown[slot];
+        const btn = slotBtns[slot];
+        const name = m ? metricName(m) : DASH;
+        const kind = slot === 'hero' ? h('span', { class: 'layout-map__kind' }, t('layout.slot.hero')) : null;
+        btn.replaceChildren(...[kind, h('span', { class: 'layout-map__name' }, m ? icon(LAYOUT_ICONS[m] ?? 'info') : null,
+          h('span', null, name))].filter(Boolean));
+        btn.setAttribute('aria-label', t('sr.layoutSlot', { slot: t(`layout.slot.${slot}`), metric: name }));
+      }
+      resetBtn.disabled = !S().display.layout;
+    };
+
+    const showMap = (focusSlot = null) => {
+      editing = null;
+      pickView.hidden = true;
+      mapView.hidden = false;
+      resetBtn.hidden = false;
+      renderMap();
+      if (focusSlot) slotBtns[focusSlot]?.focus();
+    };
+
+    const pick = (slot, metric) => {
+      if (busy) return;
+      busy = true;
+      const next = layoutAfterPick(layoutShown(S(), bike()), slot, metric);
+      save({ display: { layout: next } }).finally(() => {
+        busy = false;
+        if (!state.disposed && editing === slot) showMap(slot);
+      });
+    };
+
+    /** @param {string} slot @param {string|null} [focusMetric] keep focus on this row (a re-render), else the checked one */
+    function showPicker(slot, focusMetric = null) {
+      const refresh = editing === slot && focusMetric !== null;
+      editing = slot;
+      const b = bike();
+      const shown = layoutShown(S(), b);
+      setText(pickTitle, t(`layout.slot.${slot}`));
+      let checkedRow = null;
+      let firstRow = null;
+      const rows = layoutOptions(slot, shown, b.has).map((o) => {
+        const sub = o.disabled ? (o.why ? t(o.why) : '')
+          : o.swap ? t('layout.swap', { slot: t(`layout.slot.${o.swap}`) })
+            : o.from ? t('layout.from', { slot: t(`layout.slot.${o.from}`) }) : '';
+        const row = h('button', { class: 'list-row', type: 'button', role: 'radio', aria: { checked: String(o.checked) },
+          disabled: o.disabled, dataset: { metric: o.metric } },
+        icon(LAYOUT_ICONS[o.metric] ?? 'info', 'list-row__ic'),
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, metricName(o.metric)),
+          sub ? h('span', { class: 'list-row__sub' }, sub) : null),
+        h('span', { class: 'list-row__value' }, o.checked ? icon('check') : null));
+        row.addEventListener('click', () => {
+          if (o.checked) showMap(slot);
+          else pick(slot, o.metric);
+        });
+        if (o.checked) checkedRow = row;
+        if (!o.disabled) firstRow ??= row;
+        return row;
+      });
+      pickList.replaceChildren(...rows);
+      mapView.hidden = true;
+      resetBtn.hidden = true;
+      pickView.hidden = false;
+      if (refresh) {
+        const again = rows.find((r) => r.dataset.metric === focusMetric && !r.disabled);
+        if (again) again.focus();
+        return;
+      }
+      pickView.closest('.sheet__body')?.scrollTo?.({ top: 0 });
+      (checkedRow ?? firstRow ?? backBtn).focus();
+    }
+
+    backBtn.addEventListener('click', () => showMap(editing));
+    resetBtn.addEventListener('click', () => {
+      if (busy || !S().display.layout) return;
+      busy = true;
+      save({ display: { layout: null } }).finally(() => {
+        busy = false;
+        if (!state.disposed) showMap();
+        slotBtns.hero?.focus();
+      });
+    });
+    const sync = () => {   // settings or the bike changed elsewhere: redraw in place, focus stays where it was
+      if (state.disposed) return;
+      const focused = pickList.contains(globalThis.document?.activeElement) ? globalThis.document.activeElement : null;
+      if (editing) showPicker(editing, focused?.dataset?.metric ?? '');
+      else renderMap();
+    };
+    for (const [emitter, type] of [[ctx.events, 'settings'], [ctx.bike, 'info'], [ctx.bike, 'source']]) {
+      if (typeof emitter?.on === 'function') offs.push(emitter.on(type, () => { if (!busy) sync(); }));
+    }
+    renderMap();
+    openSheet([mapView, pickView], {
+      title: t('layout.title'), cls: 'sheet--layout', actions: resetBtn, initialFocus: slotBtns.hero,
+      onClose: () => { for (const off of offs.splice(0)) off?.(); },
     });
   };
 
@@ -1633,8 +1826,8 @@ function createSettings(root, ctx, params) {
         checked: S().ride.autoPause }), onToggle: (on) => save({ ride: { autoPause: on } }) }),
       navRow({ onClick: openAutoLapSheet, render: () => ({ title: t('set.riding.autoLap'),
         value: t(`set.riding.autoLap.${autoLapOption(S().ride)}`, { units: units() }) }) }),
-      navRow({ onClick: openPrimarySheet, render: () => ({ title: t('set.riding.primary'), sub: t('set.riding.primary.help'),
-        value: t(`set.riding.primary.${S().display.primary}`) }) }),
+      navRow({ onClick: openLayoutSheet, render: () => ({ title: t('set.riding.layout'), sub: t('set.riding.layout.help'),
+        value: t(S().display.layout ? 'set.riding.layout.custom' : 'set.riding.layout.auto') }) }),
       segRow({ title: t('set.riding.numberSize'),
         options: ['s', 'm', 'l'].map((v) => ({ value: v, label: t(`set.riding.numberSize.${v}`) })),
         render: () => ({ value: S().display.numberSize, sub: t('set.riding.numberSize.help') }),

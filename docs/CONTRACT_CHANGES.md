@@ -14,12 +14,12 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
-| New pure modules | `js/ride/sources.js`, `js/ride/slots.js`, `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). |
-| App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix. |
+| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). |
+| App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix; 1.0.1 (D13): lets go of the bike and the strap in the background or on an unused computer (`disconnect({ reason })`, `ctx.released`, §2.4, §9 step 13). |
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
@@ -59,10 +59,13 @@ export const DEFAULT_SETTINGS = {
   },
   display: {
     keepAwake: true,
-    primary: 'power',                           //      'power' | 'cadence' | 'hr' | 'speed'
+    primary: 'power',                           //      'power' | 'cadence' | 'hr' | 'speed' | 'time' | 'distance'
+                                                //      (1.0.1: time and distance, set by "Make this the big number")
     numberSize: 'm',                            // NEW  's' | 'm' | 'l'  → --num-scale .9 / 1 / 1.1
     fullscreen: false,                          // NEW  remembered ride full-screen switch; applied at the next tap
                                                 //      on the live ride (requestFullscreen needs a gesture)
+    layout: null,                               // NEW 1.0.1 (ARCHITECTURE §10 D14) null = automatic, or the rider's
+                                                //      { hero, b1, b2, s1, s2, s3 } (metric key | null each; §5.2)
   },
   bike: {
     lastId: null, lastName: null,
@@ -105,7 +108,8 @@ export const DEFAULT_SETTINGS = {
 | `ride.autoLapMin` | int | 0, 5, 10 | 0 |
 | `ride.autoLapKm` | number | 0, 5, 10, 8.04672, 16.09344 | 0 |
 | `feedback.voiceEvery` | enum | km, 5min, lap | '5min' |
-| `display.primary` | enum | power, cadence, hr, speed | 'power' |
+| `display.primary` | enum | power, cadence, hr, speed, time, distance | 'power' |
+| `display.layout` | null or `{ hero, b1, b2, s1, s2, s3 }` | each slot: a metric it may hold (`OPTIONS.layoutHero` for the hero: heartRate, time, distance, speed, cadence, power; `OPTIONS.layoutTile` for b1–s3: heartRate, avgHeartRate, distance, time, speed, avgSpeed, cadence, level, power, avgPower, kcal) or null; no metric twice | that slot null (also a repeat: the later slot); no slot left → null. `validateLayout()`; `patchSettings` replaces it whole |
 | `display.numberSize` | enum | s, m, l | 'm' |
 | `bike.levels` | int | 4–32 | 16 |
 | `bike.level` | int | 1 … `bike.levels` | clamp |
@@ -209,6 +213,21 @@ demo disconnects a connected real bike (user-initiated, no auto-reconnect); leav
 
 ### 2.3 `HeartRateMonitor`
 NEW `lastDataAt`; NEW `canReconnect` / `reconnect()` with the same meaning as the bike.
+
+### 2.4 Letting go of a device nobody uses (1.0.1, ARCHITECTURE §10 D13, UX §7.18)
+```js
+// BleDevice (js/ble/base.js), so BikeConnection and HeartRateMonitor:
+async disconnect(opts)              // CHANGED optional { reason } — why the app let go of the device. It only changes
+                                    // the diagnostics line: "Let go of the bike: Momentum in the background" /
+                                    // "Let go of the heart-rate monitor: unused for 3 minutes" instead of
+                                    // "Disconnected by user". Everything else is disconnect() as before: state
+                                    // 'disconnected', lastErrorCode null, nothing reconnects by itself, and the
+                                    // held BluetoothDevice stays (canReconnect true, reconnect() needs no chooser).
+                                    // opts undefined, null or any non-object: exactly the 1.0.0 disconnect() (it
+                                    // never throws, so the teardown always runs).
+```
+`BikeHub.disconnect()` and `SimulatedBike.disconnect()` take no reason: the app releases the real `BikeConnection`
+directly, and the simulator is never released.
 
 ---
 
@@ -446,11 +465,28 @@ resolveSources(settings, capabilities, { hrmConnected }) →
 
 ### 5.2 `js/ride/slots.js`
 ```js
-assignSlots({ sources, capabilities, primary }) → { hero, b1, b2, s1, s2, s3 }   // metric keys of UX §6
-// hero: primary if available, else power → cadence → heartRate → speed
-// b1, b2: first two available of [cadence, level, speed, avgPower] ≠ hero (level always available)
-// s1, s2, s3: [heartRate, distance, kcal]; if hero is heartRate, s1 = speed (else avgPower). s2 is ALWAYS distance.
-// TEB6 → { hero: 'power', b1: 'cadence', b2: 'level', s1: 'heartRate', s2: 'distance', s3: 'kcal' }
+assignSlots({ sources, capabilities, primary, layout }) → { hero, b1, b2, s1, s2, s3 }   // slot metric keys
+// CHANGED 1.0.1 (ARCHITECTURE §10 D14): `layout` = settings.display.layout; the recorder passes it at both call sites
+// (ride start and the idle preview getter). Keys: UX §6 data-metric keys plus `time` (moving time; data-metric
+// 'movingTime') and `avgHeartRate` (data-metric 'avgHr'); statKey() / slotMetricFor() map between them.
+// layout null — exactly the 1.0.0 result:
+//   hero: primary if available, else power → cadence → heartRate → speed (primary may now be time or distance)
+//   b1, b2: first two available of [cadence, level, speed, avgPower] ≠ hero (level always available)
+//   s1, s2, s3: [heartRate, distance, kcal]; if hero is heartRate, s1 = speed (else avgPower); s2 is distance (a
+//   distance hero: speed, else avgPower, else time)
+//   TEB6 → { hero: 'power', b1: 'cadence', b2: 'level', s1: 'heartRate', s2: 'distance', s3: 'kcal' }
+// layout { hero, b1, …, s3 } (validateLayout()): each chosen metric when available on this ride (power / avgPower
+//   need a power source, speed / avgSpeed a speed source, cadence caps.cadence; heartRate, avgHeartRate, level,
+//   distance, kcal, time always); an automatic hero = primary, else power → cadence → heartRate → speed → time →
+//   distance, skipping metrics the tiles hold; every other open slot: its metric in the automatic arrangement around
+//   that hero if not placed yet, else the first automatic metric the choices displaced, else the first unplaced of
+//   [heartRate, distance, time, kcal, level, cadence, speed, power, avgHeartRate, avgSpeed, avgPower]. Never a metric
+//   twice; with a custom layout no slot is null.
+slotAvailability(sources, capabilities) → { power, avgPower, cadence, speed, avgSpeed, heartRate, avgHeartRate,
+  level, distance, kcal, time }                 // CHANGED 1.0.1: avgSpeed, avgHeartRate, time added
+swapLayout(layout, slot, metric) → layout       // NEW 1.0.1: `slot` shows `metric`; the slot that showed it takes this
+                                                //   slot's old metric, or null when it may not hold it
+statKey(metric), slotMetricFor(key), slotAllows(slot, metric), SLOT_KEYS, TILE_SLOTS, HERO_METRICS, TILE_METRICS
 ```
 
 ### 5.3 `js/ride/cues.js` — `CueEngine` (rate limits live here, testable)
@@ -585,6 +621,9 @@ ctx.ui.holdButton(button, { ms = 1200, onDone, confirm /* {title, body, okText} 
 ctx.ui.explain(metricKey, { getValue, estimated, context })                           // NEW (UX §9.6 content)
 ctx.ui.knobPicker({ level, levels, control, onPick })                                 // NEW
 ctx.ui.lock                   // NEW { on, set(bool) } — mirrors <html data-lock>
+ctx.released                  // NEW (1.0.1, D13) { bike, hrm, idleMin } — read-only: why Momentum let go of each
+                              //     device, null | 'background' | 'idle' (home card line `bike.releasedIdle` with
+                              //     {min} = idleMin = TIMING.idleReleaseMs in minutes)
 // NEW events on ctx.events: 'ride-updated', 'ride-resumed', 'install-available', 'installed', 'lock'
 ```
 
@@ -649,6 +688,17 @@ hidden; drops speech queued > 5 s).
     from an auto-start); `fullscreenchange` keeps the setting in sync (UX §7.11).
 12. Auto-lock: while riding with `ride.autoLock` on, `dom.idleTimer(rideRoot, 10000, () => ctx.ui.lock.set(true))`;
     pausing suspends the lock, finishing clears it (UX §7.10).
+13. Letting go (1.0.1, ARCHITECTURE §10 D13, UX §7.18): with no ride active, `realBike` and `hrm` (connected or
+    reconnecting) get `disconnect({ reason })` once the page has been hidden with no ride (`hiddenSpell()`, from the
+    hide or from a ride ending while hidden) for `backgroundGraceMs()` — 30 s on a computer
+    (`TIMING.backgroundReleaseMs`), 3 min on a phone or tablet (`TIMING.phoneBackgroundReleaseMs`) — checked
+    (`backgroundDue()`) on every bike and strap notification, connection change, tick, `resume` and
+    `visibilitychange`, with one timer as the fallback; at once on `freeze`; and — computers only (`isComputer()`,
+    client hints platform `Android` included) — after 3 min visible without use (`TIMING.idleReleaseMs`;
+    `isUseEvent()`: tap, wheel, key other than a modifier alone; `isPedalUse()`: real-bike pedalling, never the
+    simulator); never while a chooser or a connect runs (`releasePlan()`). Visible again / the next tap, click or key
+    press on the visible page / a ride starting → one reconnect each without the chooser (`reconnectPlan()`), the bike
+    with the quiet connect intent (no cue).
 
 ---
 
@@ -695,3 +745,14 @@ shared origin such as `<user>.github.io` other apps' caches live next to ours).
   short goals, state / restore), `strings` (every key used by views exists; `.one` plural selection).
 - BLE: heart rate 0 / out-of-range dropped, 0x180D precedence, the 20 s connect budget with 3 fast retries,
   `lastErrorCode` set by failed reconnect attempts.
+- Letting go (D13, `tests/release.test.mjs`): `isComputer` (client-hint platform included), the background grace
+  (`backgroundGraceMs`, `hiddenSpell`, `backgroundDue`: phone 2 min held / 3 min released, computer 30 s, a ride
+  ending while hidden), `isUseEvent` / `isPedalUse`, `releasePlan` / `reconnectPlan` for every state, reason and
+  trigger (rides, demo, chooser open, strap), `disconnect({ reason })` keeping `canReconnect` and naming the reason
+  in the log, `disconnect(null)` and other arguments as the plain disconnect, `reconnect()` without the chooser
+  afterwards and without a cue, the honest card (never "asleep" after a release), the home card's idle line.
+- Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
+  ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
+  `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round
+  trip, `swapLayout` and the editor's `layoutOptions` / `layoutAfterPick` / `layoutBike`, `makeBigPatch`, the new
+  heroes and tiles (`heroValue`, `tileValue`) and the landscape cells (`landscapeCells`).

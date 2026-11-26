@@ -429,3 +429,78 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 - **D11 Partial readings.** See §5: notifications are emitted immediately; no More-Data merging.
 - **D12 Tests.** `npm test` stays green. Every pure module has unit tests, including the vectors in
   `CONTRACT_CHANGES.md` §4.2 and research BRIEF §4.14 items 1–5, 8 (GE 0.22: 720 kJ → 782 kcal), 12.
+- **D13 Momentum holds the bike only while it's in use (1.0.1).** A Bluetooth bike (and a strap) accepts one
+  connection at a time, so a Momentum tab left open on a computer, or the app left in the background on a phone,
+  silently blocks every other phone, computer or app. `js/app.js` lets go of the **real** bike (`realBike`, never the
+  `SimulatedBike`) and the strap while they are `connected` or `reconnecting` — never during a ride (riding or
+  paused: a ride starting cancels the timers), never while a chooser is open or a connection is being made on either
+  device (`requesting`, `connecting`; looked at again when it ends) — the pure `releasePlan()`:
+  (1) **background** — the page hidden with no ride for `backgroundGraceMs()`: `TIMING.backgroundReleaseMs` = 30 s on
+  a computer, `TIMING.phoneBackgroundReleaseMs` = 3 min on a phone or tablet (its screen often goes dark before the
+  first pedal stroke, and within those 3 min auto-start must work exactly as in 1.0.0); the `freeze` event releases at
+  once (a frozen page records nothing anyway). The grace counts from the start of the spell "hidden with no ride"
+  (the pure `hiddenSpell()`: the page hidden, or a ride ending while it is hidden) and is checked (`backgroundDue()`)
+  on every bike and strap notification, connection change, tick, `resume` and `visibilitychange`, with one timer only
+  as the fallback: Chrome can starve a hidden page's timers for minutes (after a ride recorded in the background its
+  timer budget is spent), while notifications are not timer tasks. Becoming visible ends the spell.
+  (2) **idle**, on a computer only — the pure `isComputer({ uaDataMobile, uaDataPlatform, userAgent, coarsePointer,
+  finePointer })`: client hints neither mobile nor platform `Android` (Chrome's desktop-site mode keeps it), no
+  Android / iPhone / iPad / iPod / Mobile / Silk / Kindle in the user agent, not a coarse pointer without a fine one —
+  when the page is visible with no ride and no use for `TIMING.idleReleaseMs` = 3 min. Use = `pointerdown`,
+  `keydown` (not a modifier alone: Alt, AltGraph, Control, Meta, OS, Shift — Alt+Tab must not take the bike back),
+  `wheel`, `touchstart` on the document (capture, passive; the pure `isUseEvent()`), a Reading **from the real bike**
+  with cadence or power > 0 (never the simulator; `isPedalUse()`), and the page becoming visible; one timeout
+  re-armed from the last use, no polling.
+  A release is `disconnect({ reason })` (base.js: only the diagnostics line changes; the held `BluetoothDevice`
+  stays, so `canReconnect` stays true; `disconnect()`, `disconnect(null)` and any other argument are the 1.0.0
+  disconnect), with no toast, sound or announcement; the app remembers why per device (`ctx.released`).
+  **Coming back** — the page visible again after a background release, the next tap, click or key press on the
+  still-visible page (once its click has run) after an idle release, or a ride starting after either — reconnects
+  each released device once without the chooser (the pure `reconnectPlan()`: `hub.reconnect()` / `hrm.reconnect()`
+  on the held device, else `reconnectKnown()` with the saved id). It is **quiet**: the bike connect runs with the
+  quiet connect intent, so no toast, sound, voice or announcement ("Bike reconnected" would report a drop nobody
+  saw). The card is **honest**: while that reconnect runs it shows the usual "Reconnecting to ‘X’…" steps, never the
+  "asleep, we'll reconnect on our own" card; otherwise the normal Not connected card with Reconnect (and
+  `bike.releasedIdle` after an idle release); a failure shows its inline error with Try again — no new loop.
+  Connecting, reconnecting, disconnecting, forgetting, starting or leaving the demo, or a ride starting clears the
+  remembered reason. **Known limits** (no rule of their own): a phone left on the Ride screen with the bike
+  connected keeps holding it while the wake lock keeps its screen on; the console's own ~4-minute sleep bounds it
+  (the link drops, the wake lock — held only while the bike is connected — is released, the screen goes dark, then
+  the phone grace lets go and stops the reconnect loop). A hidden page whose timers are starved and that receives no
+  notification lets go at the latest at that drop (a connection change). On a computer a Momentum tab hidden for
+  more than 30 s before the first pedal stroke records nothing until it is shown again (it reconnects at once and
+  auto-start works again). The copy of `err.gatt`, `err.timeout`, `help.2` and `help.4` says the bike talks to one
+  device at a time and that Momentum needs no Android pairing (Forget or Unpair behind the gear next to the bike in
+  Android's Bluetooth settings). UX §7.18, §5.1.3; CONTRACT_CHANGES §2.4.
+- **D14 Customise ride screen (1.0.1).** The rider chooses what the six slots of the live Main page show (the owner
+  rides for duration, distance and heart rate and does not care about power). `settings.display.layout` is `null`
+  (**automatic**: exactly the 1.0.0 screen — the default for new and existing riders) or `{ hero, b1, b2, s1, s2, s3 }`,
+  validated by `validateLayout()` in `js/core/settings.js`: each slot holds a metric it may show or `null` (automatic
+  for that slot); an unknown or disallowed value, or a repeat, becomes `null`; no choice left → `null`. Tiles may hold
+  heartRate, avgHeartRate, distance, time (the moving time the header clock shows), speed, avgSpeed, cadence, level,
+  power, avgPower, kcal; the hero heartRate, time, distance, speed, cadence or power. `patchSettings` replaces the
+  layout whole; backups and restore carry it like every other setting. `display.primary` also takes `time` and
+  `distance`. `slots.assignSlots({ sources, capabilities, primary, layout })` (both recorder call sites pass
+  `settings.display.layout`; frozen at ride start as before): a chosen metric is used when this ride can show it
+  (power / avgPower need a power source, speed / avgSpeed a speed source, cadence the cadence capability, the others
+  always); every other slot falls back to the automatic rule around the hero, skipping metrics already placed (its own
+  automatic metric, else one the choices displaced, else the first metric not shown yet) — never a metric twice; a
+  null layout gives the 1.0.0 result (a distance hero puts speed, else avgPower, else time in s2). Slot keys `time` and
+  `avgHeartRate` map to the `movingTime` / `avgHr` explanation and All-numbers keys (`statKey()`).
+  **Live view** (`js/ui/views/ride-live.js`): time and distance heroes are neutral (no bar, no pill, empty foot; the
+  time formatted like the header clock, the distance with 1 decimal and km / mi), tiles for time, avg speed and avg
+  heart rate (labels "Time", "Avg speed", "Avg BPM"); est. tags, the missing heart-rate reason, stale styling, the fit
+  rule and accessible names follow the metric in any slot; the level tile's − / + work in any slot (a small slot puts
+  them side by side under the number). Landscape (only CSS reads it, decided once at mount): a tile showing
+  the time or the distance is hidden because the left column shows both, the others fill the cells next to the hero
+  in slot order (`landscapeCells()`: 4 cells as in 1.0.0, 3 with the last across the row, or 5 with three narrower
+  ones below), and the short-stop banner stops short of the level tile's column wherever it is (full width without
+  one). Without a level tile the knob stays adjustable from the paused sheet's knob row and the home card.
+  **Settings › Riding › Ride screen** (value Automatic / Custom; it replaces the "Big number" row) opens "Customise ride
+  screen": a schematic of the six slots showing what the next ride would show on the connected (or this session's
+  last) bike — every metric counts as available until a bike has reported its capabilities — a per-slot picker in the
+  same sheet (unavailable metrics disabled with a short reason; picking a metric another slot shows swaps the two,
+  `swapLayout()`; the first pick saves the arrangement shown, so nothing else moves), "Reset to automatic" and
+  "Changes apply to your next ride." The long-press "Make this the big number" also offers the ride time and the
+  distance; with a custom layout it swaps the metric into the hero slot, without one it sets `display.primary`
+  (`makeBigPatch()` in `js/ui/live-sheets.js`). UX §5.2.2–5.2.4, §5.7.1, §7.8; CONTRACT_CHANGES §1.1–1.2, §5.2.
