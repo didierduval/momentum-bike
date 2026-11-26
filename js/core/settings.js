@@ -39,6 +39,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   goals: { weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null } },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
+  // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
+  alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
+    vibrate: true, notify: false },
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
@@ -64,6 +67,11 @@ export const LIMITS = deepFreeze({
   deviceStringLength: 128,
   autoLapMin: [0, 5, 10],
   autoLapKm: [0, 5, 10, 8.04672, 16.09344],        // 5 / 10 km or 5 / 10 mi
+  // Settings › Alerts (1.1, D15): the steppers; the distance is stored in metres (0.5 km … 100 km)
+  alertTimeMin: { min: 1, max: 120, step: 1 },
+  alertDistanceKm: { min: 0.5, max: 100, step: 0.5 },
+  alertDistanceMi: { min: 0.5, max: 60, step: 0.5 },
+  alertDistanceM: { min: 500, max: 100000 },
 });
 
 /** Ride-goal ranges (CONTRACT_CHANGES §1.3). Distance counts whole km or mi (the rider's units). */
@@ -151,6 +159,7 @@ function buildSettings(src, nowYear) {
     goals: buildGoals(asObject(src.goals), units),
     ride: buildRide(asObject(src.ride)),
     feedback: buildFeedback(asObject(src.feedback)),
+    alerts: buildAlerts(asObject(src.alerts)),
     display: buildDisplay(asObject(src.display)),
     bike: buildBike(asObject(src.bike), isLegacy(src)),
     hrm: buildDevice(asObject(src.hrm)),
@@ -203,6 +212,23 @@ function buildFeedback(f) {
     haptics: bool(f.haptics, D.haptics),
     voice: bool(f.voice, D.voice),
     voiceEvery: oneOf(f.voiceEvery, OPTIONS.voiceEvery, D.voiceEvery),
+  };
+}
+
+/** Interval alerts (1.1, D15): whole minutes 1–120; metres clamped to 500–100 000 (null: not chosen yet). */
+function buildAlerts(a) {
+  const D = DEFAULT_SETTINGS.alerts;
+  const m = LIMITS.alertDistanceM;
+  return {
+    timeOn: bool(a.timeOn, D.timeOn),
+    timeMin: stepClampOr(a.timeMin, LIMITS.alertTimeMin, D.timeMin),
+    distanceOn: bool(a.distanceOn, D.distanceOn),
+    distanceM: isNum(a.distanceM) ? Math.round(clamp(a.distanceM, m.min, m.max) * 1000) / 1000 : null,
+    screen: bool(a.screen, D.screen),
+    sound: bool(a.sound, D.sound),
+    voice: bool(a.voice, D.voice),
+    vibrate: bool(a.vibrate, D.vibrate),
+    notify: bool(a.notify, D.notify),
   };
 }
 

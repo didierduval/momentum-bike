@@ -45,6 +45,9 @@ export const SOUNDS = Object.freeze({
   saved: [tone(523, 0, 90), tone(659, 90, 90), tone(784, 180, 90)],          // 523 → 659 → 784 Hz
   drift: [tone(520, 0, 80, { rel: 60 }), tone(520, 150, 80, { rel: 60 })],   // 2 × 520 Hz, 80 ms
   error: [tone(220, 0, 120, { rel: 80, type: 'triangle' })],                 // 220 Hz, 200 ms
+  // 1.1 interval alert (UX §7.19): a quick 1175 / 1568 Hz trill, unlike every cue above; played with { force: true }
+  alert: [tone(1175, 0, 50, { rel: 40, gain: 0.12 }), tone(1568, 90, 50, { rel: 40, gain: 0.12 }),
+    tone(1175, 180, 50, { rel: 40, gain: 0.12 }), tone(1568, 270, 70, { rel: 50, gain: 0.12 })],
 });
 
 /** Every kind play() knows. */
@@ -373,10 +376,11 @@ function spaced(kind) {
  * Play a sound of SOUNDS (silent while the page is hidden). A suspended AudioContext is resumed first; if that
  * takes longer than 400 ms the sound is dropped rather than played late.
  * @param {string} kind
- * @param {{ force?: boolean }} [opts] force: ignore settings.feedback.sounds
+ * @param {{ force?: boolean, lateMs?: number }} [opts] force: ignore settings.feedback.sounds; lateMs (1.1 extension):
+ *   how late a sound may still start after that resume (the interval alert, which the rider asked for, allows 1.5 s)
  * @returns {boolean} whether the sound was started or is starting
  */
-export function play(kind, { force = false } = {}) {
+export function play(kind, { force = false, lateMs = LATE_SOUND_MS } = {}) {
   if (!Object.hasOwn(SOUNDS, kind ?? '') || pageHidden() || !gate('sounds', force) || !spaced(kind)) return false;
   const nav = globalThis.navigator;
   if (nav?.userActivation && !nav.userActivation.hasBeenActive) return false;   // before the first tap Chrome refuses (and warns)
@@ -391,7 +395,7 @@ export function play(kind, { force = false } = {}) {
     }
     const askedAt = Date.now();
     ctx.resume().then(() => {
-      if (ctx.state !== 'running' || Date.now() - askedAt > LATE_SOUND_MS) return;
+      if (ctx.state !== 'running' || Date.now() - askedAt > lateMs) return;
       scheduleTones(ctx, audio.out, SOUNDS[kind]);
       idleSuspend(ctx);
     }).catch(() => {});

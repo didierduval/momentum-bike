@@ -57,6 +57,12 @@ export const DEFAULT_SETTINGS = {
     sounds: true, haptics: true, voice: false,
     voiceEvery: '5min',                         // CHANGED default (was 'km'); 'km' | '5min' | 'lap'
   },
+  alerts: {                                     // NEW 1.1 interval alerts (ARCHITECTURE §10 D15, UX §7.19)
+    timeOn: false, timeMin: 10,                 //      every timeMin minutes of moving time
+    distanceOn: false, distanceM: null,         //      every distanceM metres; null = 1 km (1 mi in imperial)
+    screen: true, sound: true, voice: false, vibrate: true,   // the alert's own ways (override feedback.*)
+    notify: false,                              //      phone notification while the page is hidden
+  },
   display: {
     keepAwake: true,
     primary: 'power',                           //      'power' | 'cadence' | 'hr' | 'speed' | 'time' | 'distance'
@@ -108,6 +114,9 @@ export const DEFAULT_SETTINGS = {
 | `ride.autoLapMin` | int | 0, 5, 10 | 0 |
 | `ride.autoLapKm` | number | 0, 5, 10, 8.04672, 16.09344 | 0 |
 | `feedback.voiceEvery` | enum | km, 5min, lap | '5min' |
+| `alerts.timeMin` (1.1, D15) | int | 1–120, step 1 | clamp + round (not a number → 10) |
+| `alerts.distanceM` (1.1, D15) | number or null | 500–100 000 m, to the millimetre | clamp; not a number → null |
+| `alerts.timeOn`, `.distanceOn`, `.screen`, `.sound`, `.voice`, `.vibrate`, `.notify` (1.1, D15) | boolean | true, false | default |
 | `display.primary` | enum | power, cadence, hr, speed, time, distance | 'power' |
 | `display.layout` | null or `{ hero, b1, b2, s1, s2, s3 }` | each slot: a metric it may hold (`OPTIONS.layoutHero` for the hero: heartRate, time, distance, speed, cadence, power; `OPTIONS.layoutTile` for b1–s3: heartRate, avgHeartRate, distance, time, speed, avgSpeed, cadence, level, power, avgPower, kcal) or null; no metric twice | that slot null (also a repeat: the later slot); no slot left → null. `validateLayout()`; `patchSettings` replaces it whole |
 | `display.numberSize` | enum | s, m, l | 'm' |

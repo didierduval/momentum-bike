@@ -460,11 +460,14 @@ Desktop Chrome / Edge therefore always gets the portrait layouts, centred.
 - Max width 560 px, `--c-surface-2` at 96 % opacity, border `--c-line-strong`, radius 18, `--e-2`, 14 px text with an
   optional 20 px icon and one `.toast__action` text button (brand-text, 48 px hit).
 - Toasts never carry the only copy of critical information (that lives in banners or sheets).
+- The interval alert's `.alert-banner` (§7.19, 1.1) is not a toast: it sits first in `#toast-root`, so a toast
+  stacks under it and never covers it.
 
 ### 3.11 Banners (`.banner`)
 - Persistent state messages, in flow (they push content down, never cover controls): at the top of a page body, or in
   the live ride directly under the ride header (`.ride__banner`). Stay until the state resolves.
-- Always icon + words; optional actions on the right. The complete list (no other banners exist in v1):
+- Always icon + words; optional actions on the right. The complete list (no other banners exist in v1; the 1.1
+  interval alert's `.alert-banner` is an overlay in `#toast-root`, §7.19, not one of these):
 
 | Banner | Kind · icon | Where | Text (§9) | Shown while |
 |---|---|---|---|---|
@@ -485,7 +488,7 @@ Desktop Chrome / Edge therefore always gets the portrait layouts, centred.
 - All `--t-*` durations become 1 ms (token block); sheets fade instead of slide; no view transitions; smooth
   scrolling off.
 - No medal scale-in, no ring sweep, no pulsing (Resume nudge, connecting spinner become static icons); the confetti
-  is static anyway and stays.
+  is static anyway and stays. No interval-alert edge flash (§7.19; the banner still shows).
 - Hold buttons show a stepped "0 % … 100 %" label instead of a sweeping fill.
 - Nothing ever flashes more than 3 times per second (zone hysteresis guarantees it for zone changes).
 
@@ -804,6 +807,8 @@ gap 12).
   `.toast__ic`, `.toast__text`, `.toast__action`.
 - **Banner** `.banner` (+ `--warn`, `--danger`, `--info`) > `.banner__ic`, `.banner__text` (14 px, `<b>` title),
   `.banner__actions`. Background: the kind's `-soft` token over the page; text-1 text; icon in the kind colour.
+- **Alert banner** `.alert-banner` (a `<button>`) > `.alert-banner__ic`, `.alert-banner__text` > `.alert-banner__head`
+  + `.alert-banner__sub`, and the edge pulse `.alert-flash` — the 1.1 interval alerts, §7.19.
 
 ### 4.8 Data display
 - `.stat` (generic value cell): `.stat__val` (22 / 700), `.stat__unit`, `.stat__label` (10.5 / 700 uppercase text-3).
@@ -1692,6 +1697,11 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Number size | `.seg` | S · M · L | M | "Size of the numbers on the ride screen." |
 | | Keep screen on | switch | | on | on: "Keeps the screen awake while the bike is connected or a ride is running." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
 | | Lock the screen while riding | switch | | off | "Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock." |
+| Alerts | Time alert | sheet: a `.switch` row + `.num-stepper` labelled "Every" (min; dimmed while off) | 1–120 min, step 1 | off · 10 min | Value "Off" / "Every {n} min"; sheet text "Counts ride time, like the clock on the ride screen. Pauses don't count." (1.1, §7.19) |
+| | Distance alert | sheet: a `.switch` row + `.num-stepper` labelled "Every" (km or mi; dimmed while off) | 0.5–100 km or 0.5–60 mi, step 0.5; stored in metres | off · 1 km (1 mi in imperial) | Value "Off" / "Every {n} km" in the rider's unit, rounded to 0.1 (5 km reads 3.1 mi after a switch to imperial); sheet text "Counts your ride's distance from the start." |
+| | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound & voice." |
+| | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
+| | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
 | Sound & voice | Sounds | switch | | on | — |
 | | Vibration | switch | | on | "Confirms taps. A phone in a holder may not feel it." |
 | | Spoken updates | switch | | off | "Uses your phone's voice." |
@@ -2174,12 +2184,83 @@ reconnecting) when nobody uses them:
   the bike paired in Android settings (a pairing there commonly breaks connections from every app; Forget or Unpair
   is behind the gear next to the bike).
 
+### 7.19 Interval alerts (1.1, ARCHITECTURE §10 D15)
+The rider asked to be told, on screen and / or by sound, each time a time or distance interval of the ride is
+reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is and may be on as well.
+- **Settings** (`settings.alerts`): time alert on / off + every 1–120 min (whole minutes, default 10); distance alert
+  on / off + every 0.5–100 km or 0.5–60 mi (step 0.5, default 1 km or 1 mi), stored in metres (`null` until chosen =
+  1 unit), so switching units keeps the distance and shows it in the new unit rounded to 0.1 ("Every 5 km" reads
+  "Every 3.1 mi"); the four ways — On screen (on), Sound (on), Voice (off), Vibration (on); Phone notification (off).
+  Both alerts may be on at once. They are read at every sample, so a change applies at once (today Settings is out
+  of reach during a ride, §3.2).
+- **When** (the pure `alertCrossing()` and `AlertTracker` of `js/ride/alerts.js`, fed every recorder sample): the time
+  alert each time the ride's **moving time** — the header clock — reaches a multiple of its interval, the distance
+  alert each time the **ride distance** reaches a multiple of its interval, on the first sample at or after the
+  boundary (like auto lap). Multiples count from the ride start; after an interval change the next multiple of the
+  new interval is the next alert (13:00 with a new "every 5 min" → 15:00; nothing passed is alerted). Never while
+  paused (neither number moves); the sample that resumes past a boundary alerts. Several boundaries passed in one
+  update (after a gap) → one alert, for the latest. Each boundary alerts once. Demo rides alert too. A ride restored
+  after a reload starts from its next sample (nothing is replayed).
+- **Both due within 3 s** (of moving time) → **one combined alert**: when one boundary comes due and the other's next
+  boundary is at most 3 s ahead (time: exactly; distance: at the current speed), the alert names both and that other
+  boundary is not alerted again; when the other one comes due within 3 s after an alert all the same, it joins that
+  alert — the banner (or the notification) turns into the combined headline, with no second sound, voice or
+  vibration.
+- **On screen** (`.alert-banner`, §4.7): one `<button>`, the first child of `#toast-root`, so it overlays the page and
+  the ride layout never moves; a toast stacks under it, never over it. Live ride: where toasts go — 8 px under the
+  ride header (under the short-stop banner while one shows), landscape at the top of the pages area right of the left
+  column, stopping short of the level tile's column like the short-stop banner (§5.2.2), so − / + stay usable.
+  Anywhere else (Diagnostics during a ride, Try the alert in Settings) the root moves to the top of the screen
+  (safe area + 8 px) while it holds the banner. Width min(560 px, 100 %), min 64 px tall, radius 20, surface-2 with
+  the accent wash of `.card--accent` and a 1.5 px brand border at 55 %, `--e-2`: a 44 px `--g-brand` icon tile
+  (`i-clock` for a time or combined alert, `i-route` for a distance alert; on-brand icon), the headline (28 px / 800,
+  text-1, `--fs-display`; it wraps rather than clips) and the sub-line (15 px, text-2). It stays **6 s**; a tap
+  closes it (accessible name = its text, description `sr.alertClose`); keyboard focus on it holds the timer; a new
+  alert replaces the one shown. With a new alert, `.alert-flash`: one pulse of the screen edge in `--c-brand` (a 4 px
+  inset ring plus a soft inner glow, in and out once over 700 ms — never more than one flash a second); none under
+  reduced motion. It fits a 390 × 844 phone, 844 × 390 landscape and a 412 × 430 split-screen window; it is drawn on
+  the toast layer, so it also shows above an open sheet.
+- **Copy** (§9.5): headline `alert.time` "20 minutes" (`.one`: "1 minute"; 90 min reads "90 minutes"),
+  `alert.distance` "5 km" (in the rider's unit, one decimal at most: "0.5 km", "1.5 mi"), combined `alert.both`
+  "20 minutes · 5 km". Sub-line = the other numbers now: after a time alert `alert.subTime` "6.4 km · 132 bpm",
+  after a distance alert `alert.subDistance` "15:12 · 132 bpm", after a combined alert `alert.subHr` "132 bpm"; parts
+  without data are left out (no heart rate: "6.4 km"; nothing left: no sub-line).
+- **Screen readers:** `#sr-live` (polite) announces the voice text below, 0.5 s after the banner appears (so a cue of
+  the same second is read too). It comes with the banner: On screen off → no announcement; a boundary that joins the
+  shown alert is not announced again.
+- **Sound** — the `alert` sound (§8), not the lap sound; when the audio has to wake up first it may start up to 1.5 s
+  late rather than be dropped (a cue's sound is dropped after 400 ms). **Voice** — the voice texts of §9.5 in the §9.5
+  formats, high priority (never cut off; it cuts off a periodic update): "20 minutes. 6.4 kilometres. Heart rate
+  132." · "5 kilometres. 15 minutes. Heart rate 132." · "20 minutes. 5 kilometres. Heart rate 132.". **Vibration** —
+  180-90-180 ms, the one vibration that does not confirm a touch (the rider chose it; a phone in a holder may damp it,
+  so it is never the only signal unless the rider turned the others off).
+- **The alert's own choices:** On screen, Sound, Voice and Vibration apply even when Sound & voice's Sounds, Spoken
+  updates or Vibration are off — the rider asked for these alerts (the Alert with sheet says so).
+- **Hidden page** (another app in front, a video, the screen off): no sound, voice, vibration or banner in the page
+  (as §7.11). With Phone notification on and the permission granted: a notification through the service-worker
+  registration (`showNotification`) — title `app.name` ("Momentum"), text `alert.notify` ("20 minutes · 6.4 km · 132
+  bpm"), tag `momentum-alert` with renotify (a joining boundary replaces it quietly and never brings back one the
+  rider swiped away), the 192 px app icon. A tap on it focuses the open Momentum window, else opens Momentum (`sw.js`
+  `notificationclick`); back on the page, alert notifications close. A hidden page alerts when Chrome lets it run:
+  its timers may be throttled, so an alert can come late, never early. Without a service worker (localhost without
+  `?sw=1`) there is no notification.
+- **Phone notification switch:** turning it on asks for the notification permission inside that tap. Refused or
+  dismissed → the switch goes back off; blocked → it stays off and the row's sub-line, in the warn colour, says how
+  to allow it (`set.alerts.notify.blocked`); a browser without the Notifications API → the row is disabled with
+  `set.alerts.notify.na`. The row follows the permission when it changes in Android settings.
+- **Try the alert** (button row): plays the alert as configured with the headline the intervals give — "10 minutes",
+  "1 km", or "10 minutes · 1 km" when both are on; with neither on, the time alert's interval — and no sub-line
+  (there are no ride numbers): the banner at the top of the screen with its flash, the sound, voice and vibration
+  that are on, and the phone notification when it is on and allowed (even on the visible page). Nothing switched on →
+  toast `set.alerts.try.none`. Its tap also unlocks audio and speech (§8).
+
 ---
 
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
-Haptics: `navigator.vibrate` — only to confirm a touch (a phone in a holder damps vibration; never the only signal).
+Haptics: `navigator.vibrate` — only to confirm a touch (a phone in a holder damps vibration; never the only signal),
+plus the interval alert's own vibration, which the rider chooses (§7.19).
 Voice: `speechSynthesis` in the page language, rate 1.0, **off by default**; queued utterances older than 5 s are
 dropped; a new utterance never interrupts a lap or goal message. All three are unlocked inside the first Connect /
 Start ride / Demo / Get started tap (resume the `AudioContext`, speak an empty utterance). Nothing plays while the
@@ -2207,15 +2288,16 @@ page is hidden.
 | Hold to finish: start · complete | — · — | 10 ms · 40 ms | — | fill → "Saving…" | — |
 | Ride saved (after the save succeeded; also for the "Still riding?" finish and the 60-min auto-finish) | 523 → 659 → 784 Hz | — | "Ride saved. 32 minutes." | summary | — |
 | Periodic update (every 1 km / 5 min / lap) | — | — | "20 minutes. 10.4 kilometres. About 172 watts. Heart rate 141." | — | per setting |
+| Interval alert (1.1, §7.19: every n min of ride time / every n km or mi; its own switches, also when Sounds, Spoken updates or Vibration are off) | `alert`: 1175 → 1568 → 1175 → 1568 Hz, 50–70 ms each, gain 0.12 | 180-90-180 ms | "20 minutes. 6.4 kilometres. Heart rate 132." (Voice switch, default off) | `.alert-banner` 6 s + edge flash; while hidden: the phone notification (if on) | each boundary once; time and distance within 3 s → one alert |
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
 | Long-press explain opened | — | 10 ms | — | sheet | — |
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
 
 Rules: coach cues (halfway, final stretch, drift, live PR, weekly goal) are not fired in the first **60 s** of a ride
 and are at least **60 s** apart from each other (lap, goal-complete and connection events are exempt). Any one event
-type plays at most once per **30 s** except Lap and the hold. A halfway, final-stretch or weekly-goal cue that is
-blocked by the spacing waits until it is allowed (at most 60 s, then it is dropped); a blocked drift or live-PR cue is
-dropped at once (it would be stale). Zone-change announcements do not exist in v1. Voice numbers use "about" for
+type plays at most once per **30 s** except Lap, the hold and interval alerts (§7.19: they follow the rider's
+interval). A halfway, final-stretch or weekly-goal cue that is blocked by the spacing waits until it is allowed (at
+most 60 s, then it is dropped); a blocked drift or live-PR cue is dropped at once (it would be stale). Zone-change announcements do not exist in v1. Voice numbers use "about" for
 estimated values and the user's units ("miles", "kilometres").
 
 ---
@@ -2446,10 +2528,17 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `toast.wake` | Screen may turn off. Increase the screen timeout in Android settings. | — |
 | `toast.level` | Level {n} | — |
 | `toast.connected` | Connected — start pedalling | Bike connected. |
+| `alert.time` (`.one`) | {n} minutes (`.one`: 1 minute) — interval alert headline, §7.19 | {minutes}. {distance}. Heart rate {bpm}. |
+| `alert.distance` | {n} km (the boundary, one decimal at most) | {distance}. {minutes}. Heart rate {bpm}. |
+| `alert.both` | {time} · {distance} ("20 minutes · 5 km") | {minutes}. {distance}. Heart rate {bpm}. |
+| `alert.subTime` / `alert.subDistance` / `alert.subHr` | {distance} · {bpm} bpm / {time} · {bpm} bpm / {bpm} bpm (the banner's sub-line) | — |
+| `alert.notify` | {headline} · {sub} (the phone notification's text; its title is `app.name`) | — |
 
 Voice formats: minutes as "20 minutes" / "1 hour 5 minutes" ("1 minute" for one); distance "10.4 kilometres" /
 "6.5 miles" ("1 kilometre", "1 mile"); windows "1-minute", "5-minute", "20-minute", "60-minute". Parts without data
-are left out of `cue.lap` and `cue.periodic` (no "Heart rate --").
+are left out of `cue.lap`, `cue.periodic` and the `alert.*` texts (no "Heart rate --"). An alert's voice says the
+boundary first ("20 minutes", "5 kilometres"), then the other number now ("6.4 kilometres", "15 minutes", minutes
+rounded down).
 
 ### 9.6 Metric explanations (long-press sheet)
 Each entry: **title · jargon** (sheet head), **what it means** (`.explain__text`), **how it's worked out**
@@ -2627,7 +2716,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `set.title` | Settings |
-| groups | You · Goals · Riding · Sound & voice · Bike · Heart-rate strap · Your data · App |
+| groups | You · Goals · Riding · Alerts · Sound & voice · Bike · Heart-rate strap · Your data · App |
 | `set.units.metric` / `set.units.imperial` | Metric · kg, km / Imperial · lb, mi |
 | `set.maxhr.age` / `set.maxhr.known` | From my age (≈ {n} bpm) / I know mine |
 | `set.ftp.know` / `set.ftp.auto` / `set.ftp.autoSub` | I know my FTP / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
@@ -2641,6 +2730,12 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `layout.why.power` / `.speed` / `.cadence` | Needs cadence or power from your bike / Needs speed or cadence from your bike / Needs cadence from your bike |
 | `layout.reset` | Reset to automatic |
 | `set.wake.offWarn` | Without this, Android may stop Momentum when the screen turns off and your ride stops recording. |
+| `set.alerts.time.every` / `set.alerts.distance.every` | Every {n} min / Every {n} km |
+| `set.alerts.every` | Every |
+| `set.alerts.with.screen` / `.sound` / `.voice` / `.vibrate` | On screen / Sound / Voice / Vibration |
+| `set.alerts.notify.blocked` | Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications. |
+| `set.alerts.notify.na` | This browser can't show notifications. |
+| `set.alerts.try.none` | Nothing to play — turn on a choice under Alert with. |
 | `set.test` / `set.testVoice` | Play a test / Momentum is ready. |
 | `set.bike.forget` / `set.bike.forgetConfirm` | Forget this bike / Forget {name}? You'll pick it from the list next time. |
 | `set.power.bikeWarn` | Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better. |
@@ -2706,6 +2801,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `sr.tile` | {label}, {value} {unit}{, estimated}{, zone {n}, {zoneName}}{, target {low} to {high}} |
 | `sr.holdHint` | Press and hold, or activate to confirm. |
 | `sr.layoutSlot` | {slot}: {metric} |
+| `sr.alertClose` | Closes the alert |
 
 ### 9.14 Charts (readouts and accessible summaries)
 
@@ -2913,7 +3009,7 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
     3, Tempo" or "Cadence, 84 rpm, target 81 to 89", refreshed at most every 5 s; the numerals themselves are
     `aria-hidden="true"` (values are never `aria-live`).
   - `#sr-live` (polite) announces only events: ride started, paused, resumed, lap {n}, bike disconnected, bike
-    reconnected, goal complete, new personal best, ride saved, screen locked / unlocked.
+    reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19).
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.

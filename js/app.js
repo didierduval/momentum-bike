@@ -14,6 +14,7 @@ import { BikeConnection } from './ble/bike.js';
 import { BikeHub } from './ble/hub.js';
 import { HeartRateMonitor } from './ble/hrm.js';
 import { SimulatedBike } from './ble/sim.js';
+import { AlertTracker, alertConfig } from './ride/alerts.js';
 import { CueEngine } from './ride/cues.js';
 import * as metrics from './ride/metrics.js';
 import { RideRecorder } from './ride/recorder.js';
@@ -22,6 +23,7 @@ import * as exporter from './data/export.js';
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
+import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 
 // ---- constants ---------------------------------------------------------------------------------------------------
@@ -630,6 +632,7 @@ let hub = null;
 let hrm = null;
 let recorder = null;
 let cues = null;
+let alerts = null;                // 1.1 interval alerts (AlertTracker, UX §7.19, D15)
 let dbError = null;
 let started = false;
 let dead = false;                 // the window lock went to another window: no timers, no storage writes
@@ -793,6 +796,7 @@ function build(db, settings) {
   hrm = new HeartRateMonitor();
   recorder = new RideRecorder({ getSettings });
   cues = new CueEngine();
+  alerts = new AlertTracker();
   feedback.configure({ getSettings });
   ctx = {
     settings,
@@ -923,6 +927,7 @@ function wire() {
   recorder.on('autostart', () => go('#/ride'));
   recorder.on('long-pause', onLongPause);
   cues.on('cue', onCue);
+  recorder.on('sample', onAlertSample);
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
@@ -1042,6 +1047,13 @@ function onCue(cue) {
   if (text) dom.toast(text, { kind: cue.toast?.kind ?? 'cue' });
   const sr = cueAnnouncement(cue, t);
   if (sr) dom.announce(sr);
+}
+
+/** 1.1 interval alerts (UX §7.19, D15): every sample against the settings now; demo rides alert too. */
+function onAlertSample(payload) {
+  if (dead) return;
+  const alert = safe(() => alerts.step(payload, alertConfig(ctx.settings)), 'alerts.step');
+  if (alert) safe(() => rideAlert.deliverAlert(alert, ctx), 'alert delivery');
 }
 
 function onVisibility() {

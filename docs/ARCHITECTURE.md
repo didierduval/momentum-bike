@@ -508,3 +508,31 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   "Changes apply to your next ride." The long-press "Make this the big number" also offers the ride time and the
   distance; with a custom layout it swaps the metric into the hero slot, without one it sets `display.primary`
   (`makeBigPatch()` in `js/ui/live-sheets.js`). UX §5.2.2–5.2.4, §5.7.1, §7.8; CONTRACT_CHANGES §1.1–1.2, §5.2.
+- **D15 Interval alerts (1.1).** The rider wants an alert — on screen and / or by sound — every n minutes of ride time
+  and / or every n km (mi), apart from auto lap (unchanged). **Settings** `settings.alerts` = `{ timeOn, timeMin,
+  distanceOn, distanceM, screen, sound, voice, vibrate, notify }` (defaults false, 10, false, null, true, true, false,
+  true, false; `timeMin` whole minutes 1–120; `distanceM` metres clamped to 500–100 000, `null` = 1 km, or 1 mi in
+  imperial, until the rider picks one; the steppers' ranges are `LIMITS.alertTimeMin` / `alertDistanceKm` (0.5–100) /
+  `alertDistanceMi` (0.5–60), step 0.5) — validated by `mergeSettings`, carried by backups like every setting.
+  **New module boundary:** `js/ride/alerts.js` (pure, tests/alerts.test.mjs) holds `alertConfig(settings)` (canonical
+  units, read at every sample so a change applies at once), the boundary maths `alertCrossing(prev, cur, cfg)` (the
+  latest multiple of each interval, counted from the ride start, with prev < k × interval ≤ cur),
+  `AlertTracker.step(sample, cfg)` (one alert per boundary, never while paused; time and distance due within
+  `ALERT_RULES.combineSec` = 3 s of moving time give one combined alert — by looking ahead, or as an `update` of the
+  last alert; a ride joined mid-way starts from its next sample, so nothing is stored with the ride or the snapshot),
+  `alertPlan(cfg, { hidden, permission, update, test })`, `alertCopy(alert)` (string keys and typed params, no
+  English) and the Settings distance-stepper helpers. `js/ui/ride-alert.js` (browser) delivers:
+  `deliverAlert(alert, ctx)` — the `.alert-banner` and `.alert-flash` in `#toast-root`, `feedback.play('alert')`,
+  `vibrate([180, 90, 180])` and `say()` with `{ force: true }` (the alert's own switches override `settings.feedback`;
+  `play()` gained `lateMs`, so the alert's sound may start up to 1.5 s after waking the audio instead of being dropped
+  at 400 ms), the `#sr-live` announcement — and `notifyPermission()`, `requestNotifyPermission()` (inside the Settings
+  tap), `tryAlert(ctx)`. `js/app.js` subscribes the tracker to every recorder `'sample'` (demo rides included) and
+  hands an alert to `deliverAlert`.
+  **New browser API: notifications.** Only while the page is hidden, with `notify` on and `Notification.permission`
+  granted: `registration.showNotification('Momentum', { body, tag: 'momentum-alert', renotify, icon })` on the
+  service-worker registration (Chrome on Android has no page-level `new Notification()`; without a registration —
+  localhost without `?sw=1` — there is none); an update replaces a notification still shown quietly; back on the page
+  they are closed. `sw.js` handles `notificationclick`: close it, focus an open window under its own scope
+  (`clients.matchAll({ type: 'window', includeUncontrolled: true })`, never another app of the shared github.io
+  origin), else `clients.openWindow(scope)`. A hidden page's timers may be throttled, so a hidden alert can come late.
+  UX §7.19, §5.7, §8, §9.5, §9.10, §9.13; CONTRACT_CHANGES §1.1–1.2.
