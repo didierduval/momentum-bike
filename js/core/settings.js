@@ -5,6 +5,7 @@
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
 
 import { KM_PER_MI } from './format.js';
+import { WORKOUT_LIMITS, validateWorkout, workoutSec } from './workouts.js';
 
 /** Schema version written by mergeSettings(). */
 export const SETTINGS_VERSION = 2;
@@ -17,9 +18,11 @@ const EPS = 1e-6;
 const NUM_SCALE = { s: 0.9, m: 1, l: 1.1 };
 
 /**
- * @typedef {{ type: 'free'|'time'|'distance'|'kcal'|'zone',
- *   value: number|null,   // time & zone: seconds of moving time; distance: metres; kcal: kcal; free: null
- *   zone: 1|2|3|4|5|null  // only for type 'zone'
+ * @typedef {{ type: 'free'|'time'|'distance'|'kcal'|'zone'|'workout',
+ *   value: number|null,   // time & zone: seconds of moving time; distance: metres; kcal: kcal; workout: its total
+ *                         // seconds; free: null
+ *   zone: 1|2|3|4|5|null, // only for type 'zone'
+ *   workout?: import('./workouts.js').Workout,  // only for type 'workout' (1.3, UX §7.24, ARCHITECTURE §10 D20)
  * }} RideGoal
  * @typedef {object} Settings  the v2 shape of DEFAULT_SETTINGS (CONTRACT_CHANGES §1.1)
  */
@@ -54,6 +57,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   },
   hrm: { lastId: null, lastName: null },
   data: { lastBackupAt: null, ftpDismissedW: null },
+  // 1.3 workouts (ARCHITECTURE §10 D20): your own workouts (≤ 30, validateWorkout) and the training plan you follow
+  // (null, or validatePlanState: which plan, from when, on which days, which sessions are done or skipped)
+  training: { custom: [], plan: null },
 });
 
 /** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
@@ -94,7 +100,7 @@ export const OPTIONS = deepFreeze({
   sex: ['male', 'female'],
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
-  goalType: ['free', 'time', 'distance', 'kcal', 'zone'],
+  goalType: ['free', 'time', 'distance', 'kcal', 'zone', 'workout'],
   // goals.reminders.days (UX §7.21): RFC 5545 BYDAY codes, Monday first — the order stored, shown and written
   reminderDays: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'],
   voiceEvery: ['km', '5min', 'lap'],
@@ -146,6 +152,9 @@ export function patchSettings(current, patch, opts) {
     if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
       merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
     }
+    if (isPlainObject(p.training) && Object.hasOwn(p.training, 'plan')) {
+      merged.training.plan = deepClone(p.training.plan);     // a plan state is one value, replaced whole
+    }
     return mergeSettings(merged, opts);
   } catch {
     return mergeSettings(current, opts);
@@ -169,6 +178,7 @@ function buildSettings(src, nowYear) {
     bike: buildBike(asObject(src.bike), isLegacy(src)),
     hrm: buildDevice(asObject(src.hrm)),
     data: buildData(asObject(src.data)),
+    training: validateTraining(src.training),
   };
 }
 
@@ -218,6 +228,48 @@ export function validateReminders(reminders) {
   } catch {
     return deepClone(DEFAULT_SETTINGS.goals.reminders);
   }
+}
+
+/**
+ * Validate `settings.training` (1.3, ARCHITECTURE §10 D20): `custom` — your own workouts (validateWorkout, source
+ * 'custom', unique ids, at most WORKOUT_LIMITS.custom, the first ones kept) — and `plan` (validatePlanState).
+ * @param {unknown} training
+ * @returns {{ custom: import('./workouts.js').Workout[], plan: object|null }}
+ */
+export function validateTraining(training) {
+  const t = isPlainObject(training) ? training : {};
+  const seen = new Set();
+  const custom = [];
+  for (const w of Array.isArray(t.custom) ? t.custom : []) {
+    const v = validateWorkout(w);
+    if (!v || seen.has(v.id) || custom.length >= WORKOUT_LIMITS.custom) continue;
+    seen.add(v.id);
+    custom.push({ ...v, source: 'custom' });
+  }
+  return { custom, plan: validatePlanState(t.plan) };
+}
+
+const PLAN_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const PLAN_KEY_RE = /^w\d{1,2}s\d{1,2}$/;
+
+/**
+ * Validate the training plan you follow (1.3, UX §7.26): `{ id, startedAt, days, done, skipped }` — the plan's id
+ * (a–z, 0–9, '-'), when you started it (epoch ms), your riding days as BYDAY codes (Monday first, at least one), and
+ * the sessions done or skipped as plan session keys ('w2s3': week 2, session 3; unique, ≤ 200 each). Anything
+ * unusable → null (no plan).
+ * @param {unknown} plan
+ * @returns {{ id: string, startedAt: number, days: string[], done: string[], skipped: string[] }|null}
+ */
+export function validatePlanState(plan) {
+  if (!isPlainObject(plan)) return null;
+  const id = typeof plan.id === 'string' && PLAN_ID_RE.test(plan.id) ? plan.id : null;
+  const startedAt = epochOrNull(plan.startedAt);
+  const want = new Set(Array.isArray(plan.days) ? plan.days : []);
+  const days = OPTIONS.reminderDays.filter((d) => want.has(d));
+  if (!id || startedAt === null || !days.length) return null;
+  const keys = (list) => [...new Set((Array.isArray(list) ? list : [])
+    .filter((k) => typeof k === 'string' && PLAN_KEY_RE.test(k)))].slice(0, 200);
+  return { id, startedAt, days, done: keys(plan.done), skipped: keys(plan.skipped) };
 }
 
 /**
@@ -362,6 +414,7 @@ export function validateRideGoal(goal, units = 'metric') {
     case 'kcal': return steppedGoal('kcal', g.value, GOAL_LIMITS.kcal);
     case 'distance': return distanceGoal(g.value, units);
     case 'zone': return zoneGoal(g);
+    case 'workout': return workoutRideGoal(g);
     default: return freeGoal();
   }
 }
@@ -381,6 +434,11 @@ function distanceGoal(value, units) {
   const lim = GOAL_LIMITS.distance;
   const count = clamp(Math.round(value / unitM), lim.min, lim.max);
   return { type: 'distance', value: Math.round(count * unitM * 1000) / 1000, zone: null };
+}
+
+function workoutRideGoal(g) {
+  const workout = validateWorkout(g.workout);
+  return workout ? { type: 'workout', value: workoutSec(workout), zone: null, workout } : freeGoal();
 }
 
 function zoneGoal(g) {

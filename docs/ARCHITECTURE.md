@@ -77,6 +77,7 @@ js/ble/hrm.js           HeartRateMonitor (Web Bluetooth)
 js/ble/sim.js           SimulatedBike — same interface as BikeConnection (demo + tests)
 js/ble/hub.js           BikeHub — facade forwarding events/methods of the active source
 js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pause, laps
+js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure, §10 D20)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/metrics.js      all stats math (pure)
 js/data/db.js           IndexedDB persistence
@@ -635,3 +636,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `gripHrClean`; a crash-recovery snapshot carries it too, so a ride interrupted under 1.1 is saved unmarked and cleaned
   by the next run. The demo bike's teb6 grips copy the console. UX §7.22; CONTRACT_CHANGES §2.1, §4 (ride record and
   streams), §3.1 (snapshot), the stats shape.
+- **D20 Workouts: one shared model (1.3).** Guided workouts, your own workouts, training plans and the coach pick
+  all work on the same **Workout** (`js/core/workouts.js`, pure, no copy: library names and notes are the strings.js
+  keys `wo.<id>.name|note`, resolved with the `t` passed in): steps with a kind, seconds, a knob level or an offset
+  from the rider's usual level, and a cadence range (CONTRACT_CHANGES §1.1). The TEB6's knob can't be read or set, so
+  a step only says where to put it: the 11 library workouts (`LIBRARY`) use offsets so they suit every rider, your own
+  workouts may use absolute levels, and `resolveWorkout(w, { base, levels })` turns offsets into levels against
+  `settings.bike.level` when a ride starts. `stepAt(w, movingSec)` says where a ride is in it (step, countdown,
+  next, done); `validateWorkout`/`validateStep` clamp everything; `workoutGoal(w)` makes the ride goal
+  `{ type: 'workout', value, zone: null, workout }` that every 1.3 feature uses to start a workout (`goals.ride`,
+  validated by `validateRideGoal`; the recorder's `cleanGoal` keeps the workout; goal progress counts its moving
+  time; the ride is named after it); `steadyWorkout`, `step` and `repeat` build plan sessions. Your own workouts
+  and the plan you follow live in `settings.training` (so backups carry them): `validateTraining`,
+  `validatePlanState`. UX §7.24–§7.27, §9.15.

@@ -94,9 +94,20 @@ export const DEFAULT_SETTINGS = {
     lastBackupAt: null,                         //      epoch ms
     ftpDismissedW: null,                        //      eFTP watts the user said "Not now" to
   },
+  training: {                                   // 1.3 (ARCHITECTURE §10 D20)
+    custom: [],                                 //      your own workouts: Workout[] (≤ 30, validateTraining)
+    plan: null,                                 //      the plan you follow: { id, startedAt, days, done, skipped }
+  },                                            //      (validatePlanState; patchSettings replaces it whole)
 };
 // REMOVED: bike.powerScale
 ```
+1.3 workouts (`js/core/workouts.js`, D20): a **Workout** is `{ id, name, note, intensity: 'easy'|'steady'|'hard',
+source: 'library'|'custom'|'plan', steps }` and each **step** `{ kind: 'warmup'|'work'|'rest'|'cooldown', sec,
+level, offset, cadence }` — `sec` 10–3600, an absolute knob `level` (1…levels) or an `offset` from the rider's usual
+level (−10…+10; a level wins), `cadence` `[low, high]` rpm (30–160) or null; 1–60 steps, ≤ 4 h. The ride goal
+type `'workout'` is `{ type: 'workout', value: total seconds, zone: null, workout }` (`goals.ride`, and so the
+ride record's `goal`); `validateRideGoal` validates the workout (unusable → a free ride). A plan session key is
+`'w<week>s<session>'`, e.g. `'w2s3'`.
 
 ### 1.2 Validation (`mergeSettings`) — clamp or reset to default, never throw
 

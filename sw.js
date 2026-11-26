@@ -28,6 +28,7 @@ const PRECACHE = [
   './js/core/emitter.js',
   './js/core/format.js',
   './js/core/settings.js',
+  './js/core/workouts.js',
   './js/ble/base.js',
   './js/ble/bike.js',
   './js/ble/gatt-queue.js',

@@ -3313,6 +3313,24 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `chart.ftp` / `chart.goal` / `chart.empty.power` | FTP / Goal {goal} / Power records need power data. |
 | `zmix.aria` | Mostly zone {a} and zone {b} (one zone: Mostly zone {a}) |
 
+### 9.15 Workouts (1.3, §7.24)
+
+The library (`js/core/workouts.js` LIBRARY, in list order; the steps and targets are in §7.24):
+
+| Key | Text |
+|---|---|
+| `wo.recovery-15.name` / `wo.recovery-15.note` | Recovery ride / Very light pedalling for a day after hard riding. 15 minutes. |
+| `wo.easy-20.name` / `wo.easy-20.note` | Easy spin / Gentle, steady pedalling to loosen the legs. 20 minutes. |
+| `wo.steady-30.name` / `wo.steady-30.note` | Steady 30 / Half an hour at a pace you could keep talking at. |
+| `wo.endurance-45.name` / `wo.endurance-45.note` | Endurance 45 / Steady, comfortable and long: builds stamina. 45 minutes. |
+| `wo.cadence-builder.name` / `wo.cadence-builder.note` | Cadence builder / Short spells of quick pedalling with the knob kept easy. 25 minutes. |
+| `wo.pyramid.name` / `wo.pyramid.note` | Pyramid / Hard efforts from 1 up to 4 minutes and back down, with short rests. 32 minutes. |
+| `wo.hill-repeats.name` / `wo.hill-repeats.note` | Hill repeats / Six 2-minute climbs: a heavy knob at a slow cadence. 34 minutes. |
+| `wo.tabata.name` / `wo.tabata.note` | Tabata / Two blocks of eight: 20 seconds flat out, 10 seconds easy. 22 minutes. |
+| `wo.sweet-spot.name` / `wo.sweet-spot.note` | Sweet spot 2 × 10 / Two 10-minute efforts: hard, but not all out. 35 minutes. |
+| `wo.over-unders.name` / `wo.over-unders.note` | Over-unders / Swing between just under and just over a hard pace. 34 minutes. |
+| `wo.sprints.name` / `wo.sprints.note` | Short sprints / Eight 15-second all-out bursts with long, easy rests. 29 minutes. |
+
 ---
 
 ## 10. Charts

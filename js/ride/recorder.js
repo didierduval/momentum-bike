@@ -18,6 +18,7 @@ import {
 import { resolveSources } from './sources.js';
 import { SLOT_KEYS, assignSlots } from './slots.js';
 import { GripHrFilter } from './grip-hr.js';
+import { validateWorkout } from '../core/workouts.js';
 
 /** Thresholds and timings (CONTRACT_CHANGES §3.2, UX §7.1–7.12, D5); tests assert them. */
 export const RECORDER_RULES = Object.freeze({
@@ -65,7 +66,7 @@ export const SNAPSHOT_VERSION = 1;
 const R = RECORDER_RULES;
 const PAUSE_REASONS = ['manual', 'auto', 'disconnect'];
 const PAUSE_RANK = Object.freeze({ auto: 1, disconnect: 2, manual: 3 });   // a pause only gets stronger
-const GOAL_TYPES = ['free', 'time', 'distance', 'kcal', 'zone'];
+const GOAL_TYPES = ['free', 'time', 'distance', 'kcal', 'zone', 'workout'];
 const CAP_FLAGS = ['power', 'cadence', 'speed', 'distance', 'energy', 'heartRate', 'resistance', 'simulation'];
 const SOURCE_VALUES = Object.freeze({
   power: ['estimate', 'bike'], speed: ['bike', 'cadence', 'virtual'], kcal: ['power', 'hr', 'bike'],
@@ -283,7 +284,11 @@ function summaryProfile(cfg) {
 
 function cleanGoal(goal) {
   if (!goal || typeof goal !== 'object' || !GOAL_TYPES.includes(goal.type)) return null;
-  return { type: goal.type, value: posNum(goal.value), zone: Number.isInteger(goal.zone) ? goal.zone : null };
+  const out = { type: goal.type, value: posNum(goal.value), zone: Number.isInteger(goal.zone) ? goal.zone : null };
+  if (goal.type !== 'workout') return out;
+  // 1.3 (UX §7.24, D20): a workout goal carries its steps; without a usable workout there is no goal
+  const workout = validateWorkout(goal.workout);
+  return workout ? { ...out, workout } : null;
 }
 
 function cleanCaps(caps) {

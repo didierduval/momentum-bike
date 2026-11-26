@@ -107,6 +107,7 @@ const weekMinutes = (sec) => Math.floor(sec / 60);
 
 const GOAL_FIELDS = {
   time: ['movingSec', 's'], zone: ['movingSec', 's'], distance: ['distanceM', 'm'], kcal: ['kcal', 'kcal'],
+  workout: ['movingSec', 's'],   // 1.3: a workout is done when its steps' total moving time has passed
 };
 
 /**

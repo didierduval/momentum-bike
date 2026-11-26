@@ -206,6 +206,9 @@ const RIDE_SLOT_NAMES = {
  * @param {{ type?: string, zone?: number|null }|null} [goal] RideGoal
  */
 export function rideName(startedAt, goal) {
+  // 1.3 (UX §7.24): a workout ride is named after the workout
+  const workoutName = goal?.type === 'workout' && typeof goal.workout?.name === 'string' ? goal.workout.name.trim() : '';
+  if (workoutName) return workoutName;
   const zone = goal?.type === 'zone' && Number.isInteger(goal.zone) ? RIDE_ZONE_NAMES[goal.zone - 1] : null;
   if (zone) return `${zone} ride`;
   const d = toDate(startedAt);

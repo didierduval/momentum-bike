@@ -1429,6 +1429,30 @@ export const STRINGS = Object.freeze({
 
   // Spoken calories for { kcal } values (durations and distances come from format.sayDuration / sayDistance)
   'say.kcal': '{n} kcal',
+
+  // 1.3 the workout library (UX §7.24, §9.15; js/core/workouts.js LIBRARY): wo.<id>.name / wo.<id>.note
+  'wo.recovery-15.name': 'Recovery ride',
+  'wo.recovery-15.note': 'Very light pedalling for a day after hard riding. 15 minutes.',
+  'wo.easy-20.name': 'Easy spin',
+  'wo.easy-20.note': 'Gentle, steady pedalling to loosen the legs. 20 minutes.',
+  'wo.steady-30.name': 'Steady 30',
+  'wo.steady-30.note': 'Half an hour at a pace you could keep talking at.',
+  'wo.endurance-45.name': 'Endurance 45',
+  'wo.endurance-45.note': 'Steady, comfortable and long: builds stamina. 45 minutes.',
+  'wo.cadence-builder.name': 'Cadence builder',
+  'wo.cadence-builder.note': 'Short spells of quick pedalling with the knob kept easy. 25 minutes.',
+  'wo.pyramid.name': 'Pyramid',
+  'wo.pyramid.note': 'Hard efforts from 1 up to 4 minutes and back down, with short rests. 32 minutes.',
+  'wo.hill-repeats.name': 'Hill repeats',
+  'wo.hill-repeats.note': 'Six 2-minute climbs: a heavy knob at a slow cadence. 34 minutes.',
+  'wo.tabata.name': 'Tabata',
+  'wo.tabata.note': 'Two blocks of eight: 20 seconds flat out, 10 seconds easy. 22 minutes.',
+  'wo.sweet-spot.name': 'Sweet spot 2 × 10',
+  'wo.sweet-spot.note': 'Two 10-minute efforts: hard, but not all out. 35 minutes.',
+  'wo.over-unders.name': 'Over-unders',
+  'wo.over-unders.note': 'Swing between just under and just over a hard pace. 34 minutes.',
+  'wo.sprints.name': 'Short sprints',
+  'wo.sprints.note': 'Eight 15-second all-out bursts with long, easy rests. 29 minutes.',
 });
 
 /** lastErrorCode (CONTRACT_CHANGES §2.1) → inline error key of the bike card (UX §5.1.3). */

@@ -46,6 +46,7 @@ const V2_DEFAULTS = {
   },
   hrm: { lastId: null, lastName: null },
   data: { lastBackupAt: null, ftpDismissedW: null },
+  training: { custom: [], plan: null },   // 1.3 (D20)
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -97,6 +98,12 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     },
     hrm: { lastId: 'c3RyYXA=', lastName: 'HRM-Pro' },
     data: { lastBackupAt: 1_763_000_000_000, ftpDismissedW: 186 },
+    training: {   // 1.3 (D20): your own workouts and the plan you follow
+      custom: [{ id: 'my-sam1', name: "Sam's hills", note: '', intensity: 'hard', source: 'custom',
+        steps: [{ kind: 'warmup', sec: 300, level: 6, offset: null, cadence: [80, 90] },
+          { kind: 'work', sec: 120, level: 12, offset: null, cadence: [60, 70] }] }],
+      plan: { id: 'ride-45', startedAt: 1_763_000_000_000, days: ['MO', 'WE', 'FR'], done: ['w1s1'], skipped: [] },
+    },
   };
   assert.deepEqual(merge(custom), custom);
   assert.deepEqual(merge(merge(custom)), custom);
