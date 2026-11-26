@@ -56,6 +56,7 @@ const PRECACHE = [
   './js/ui/strings.js',
   './js/ui/sheets.js',
   './js/ui/live-sheets.js',
+  './js/ui/home-cards.js',
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

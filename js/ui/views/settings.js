@@ -20,6 +20,7 @@ import {
 import { resolveSources } from '../../ride/sources.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
 import { parseBackup } from '../../data/db.js';
+import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
 
 const SAVE_MS = 350;              // debounce of stepper / typing saves (flushed when the sheet closes)
 const HOLD_DELAY_MS = 500;        // UX §4.4: press-and-hold repeats after 500 ms …
@@ -867,6 +868,26 @@ export function downloadText(text, name, mime) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+/**
+ * Back up all rides: Settings › Your data › "Back up all rides", and "Back up now" on the backup reminder (Ride home
+ * and the Your data banner, UX §7.20). The backup as a .json download, its date in settings.data.lastBackupAt (which
+ * ends the reminder), then the toast "Backup saved to Downloads." Rejects when the backup could not be built; the
+ * caller shows the error.
+ * @param {{ db: { exportBackup: Function }, saveSettings: (patch: object) => any, ui: { toast: Function } }} ctx
+ * @param {{ now?: number, save?: (text: string, name: string, mime: string) => void }} [opts] save: the download
+ * @returns {Promise<void>}
+ */
+export async function backupAllRides(ctx, { now = Date.now(), save = downloadText } = {}) {
+  const data = await ctx.db.exportBackup({ now });
+  save(toBackupText(data), backupFileName(now, 'json'), EXPORT_MIME.json);
+  try {
+    await ctx.saveSettings({ data: { lastBackupAt: now } });
+  } catch (err) {
+    console.warn('[settings] last backup date not saved', err);   // the file is saved either way
+  }
+  ctx.ui.toast(t('backup.saved'));
+}
+
 // ---- the view ---------------------------------------------------------------------------------------------------
 
 let active = null;
@@ -1587,11 +1608,7 @@ function createSettings(root, ctx, params) {
     state.busy.add('backup');
     setBusy(rowEl, true);
     try {
-      const now = Date.now();
-      const data = await ctx.db.exportBackup({ now });
-      downloadText(toBackupText(data), backupFileName(now, 'json'), EXPORT_MIME.json);
-      await save({ data: { lastBackupAt: now } });
-      ctx.ui.toast(t('backup.saved'));
+      await backupAllRides(ctx);
     } catch (err) {
       toastError(err);
     } finally {
@@ -1861,6 +1878,42 @@ function createSettings(root, ctx, params) {
     banner.hidden = !show;
   };
 
+  // ---- backup reminder (UX §7.20, D16): a banner at the top of Your data while a backup is due ----
+  const reminder = { slot: h('div'), laterAt: null, loaded: false, key: '', remove: null };
+  const syncReminder = () => {
+    if (!reminder.loaded || !Array.isArray(state.rides)) return;   // unchanged while the rides (re)load
+    const copy = backupCopy(backupReminder({ rides: state.rides, lastBackupAt: S().data.lastBackupAt,
+      laterAt: reminder.laterAt, now: Date.now(), rideActive: rideActive() }));
+    const key = copy ? JSON.stringify(copy) : '';
+    if (key === reminder.key) return;
+    reminder.key = key;
+    const hadFocus = reminder.slot.contains(globalThis.document?.activeElement);
+    reminder.remove?.();
+    reminder.remove = null;
+    if (copy) {
+      const goBtn = h('button', { class: 'btn btn--primary btn--sm', type: 'button' }, t('backup.nudge.go'));
+      goBtn.addEventListener('click', () => {
+        goBtn.classList.add('is-busy');
+        backup(null, null).finally(() => goBtn.classList.remove('is-busy'));
+      });
+      const laterBtn = h('button', { class: 'btn btn--ghost btn--sm', type: 'button' }, t('common.later'));
+      laterBtn.addEventListener('click', putOffReminder);
+      reminder.remove = ctx.ui.banner(reminder.slot, { kind: 'info', icon: 'download', cls: 'backup-banner',
+        text: [h('b', null, copy.title), ' ', copy.body], actions: [goBtn, laterBtn] });
+    }
+    // Focus never drops to the page: into the new banner, or on to "Back up all rides" once it went (backed up, Later).
+    const next = hadFocus ? reminder.slot.querySelector('button') ?? groups.data?.querySelector('.list-row') : null;
+    next?.focus({ preventScroll: true });
+  };
+  const putOffReminder = () => {
+    const at = Date.now();
+    reminder.laterAt = at;
+    Promise.resolve().then(() => ctx.db.kv.set(CARD_KV.backupLaterAt, at))
+      .catch((err) => console.warn('[settings] "Later" not saved', err));
+    syncReminder();
+  };
+  updaters.push(syncReminder);
+
   // ---- row state helpers ----
   const rowStatusText = () => {
     const bike = ctx.bike;
@@ -2057,6 +2110,7 @@ function createSettings(root, ctx, params) {
         render: () => ({ title: t('set.app.about'), sub: t('set.app.about.help') }) }),
     ]),
     filePicker);
+  groups.data.querySelector('.list').before(reminder.slot);   // the backup reminder sits above the Your data rows
 
   async function protect() {
     let ok = false;
@@ -2094,6 +2148,12 @@ function createSettings(root, ctx, params) {
   refresh();
   loadStorage();
   reloadRides();
+  readCardMemory(ctx.db).then((mem) => {
+    if (state.disposed) return;
+    reminder.laterAt = mem.backupLaterAt;
+    reminder.loaded = true;
+    syncReminder();
+  });
   if (!state.updateReady) {
     try {
       globalThis.navigator?.serviceWorker?.getRegistration?.().then((reg) => {

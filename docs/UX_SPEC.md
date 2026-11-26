@@ -481,6 +481,7 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 | Rides can't be saved | `--danger` · `i-warning` | Ride home, top of the page body | `err.idb` | IndexedDB unavailable |
 | Auto-saved ride | `--info` · `i-info` | summary, under the celebration | `autoFinish.banner` | ride saved after 60 min paused |
 | Update ready | `--info` · `i-refresh` + `.btn--text` "Reload" | Settings, top of the page body | `set.updateReady` | a new service worker waits and no ride is active |
+| Backup reminder (1.1) | `--info` · `i-download` + `.btn--primary.btn--sm` "Back up now" · `.btn--ghost.btn--sm` "Later" (`.backup-banner`: the buttons on a row under the text) | Settings › Your data, between the group title and its rows | `backup.nudge.*` | a backup is due and was not put off (§7.20) |
 
 ### 3.12 View transitions and motion
 - Route changes and the home ↔ live switch use `document.startViewTransition()` when available (default crossfade,
@@ -927,6 +928,14 @@ Heights: trend 66–92 (flex), lanes chart 220, ride chart 200, fitness 140, pow
 `.level-row`, `.level-row__label` (+ sub-line), compact stepper (`.stepper` horizontal: `.stepper--row`) around a
 `.level-num` · `.unsupported` (card with a 56 px warn-soft icon circle).
 
+**Home cards (1.1, §7.20)** — `.recap` (a `.card`, column, gap 4), `.recap__head` (row: `h2.overline` with the week +
+`.recap__close`, an `.icon-btn` with `i-close` whose 48 × 48 target bleeds into the card padding), `.recap__goal`
+(17 / 800; a 20 px `i-check` in `--c-ok` when the goal was met, else `i-ring` in text-2), `.recap__totals` (13 px
+text-2, tabular), `.recap__coach` (14 px text-1) · `.backup-nudge` (a `.card`: 42 px tile, then text and buttons),
+`.backup-nudge__ic` (42 px tile, `--c-info-soft` + `--c-info`, `i-download`), `.backup-nudge__title` (15 / 700),
+`.backup-nudge__text` (13 px text-2), `.backup-nudge__actions` (wrapping row, gap 8) · Settings: `.backup-banner` (on a
+`.banner--info`: the text on top, its two buttons on a full-width row under it).
+
 **Summary / detail** — `.celebrate`, `.celebrate--plain`, `.celebrate__medal` (84 px gradient disc, 8 px brand-soft
 halo), `.celebrate__over` (overline in brand-text), `.celebrate__title` (`--fs-display` / 800), `.celebrate__sub`
 (row: name + date + rename `.icon-btn`) · `.confetti` (decorative, `aria-hidden`) · `.big3`, `.big3__item`,
@@ -1055,6 +1064,18 @@ Portrait (`.page` > `.page__body.home`, gaps 12, no page head):
 ```
 WEDNESDAY 25 NOVEMBER                                   ← .greet__date (overline)
 Good evening, Alex                     [DEMO]           ← .greet__title 27/800 (+ .badge--demo in demo)
+┌ .recap (last week, §7.20) ─────────────────── [✕] ┐  1.1: from Monday until closed or the week ends
+│ LAST WEEK · 16–22 NOV                              │  .recap__head (overline)
+│ [✓] Weekly goal met · 160 of 150 min               │  .recap__goal (not met: [ring] 110 of 150 min)
+│ 3 rides · 2 h 40 min · 32.5 km · avg 142 bpm       │  .recap__totals
+│ 25 min more than the week before. Keep it rolling. │  .recap__coach
+└────────────────────────────────────────────────────┘
+┌ .backup-nudge (a backup is due, §7.20) ───────────┐  1.1: under the recap when both show
+│ [↓] Back up your rides                             │
+│     They're only stored on this phone. Save a copy │
+│     in case it's lost or reset.                    │
+│     [Back up now]  [Later]                         │  .btn.btn--sm · .btn--ghost.btn--sm
+└────────────────────────────────────────────────────┘
 ┌ .week ────────────────────────────────────────────┐
 │ ( 65 )   THIS WEEK                                 │  ring 120
 │ (of 150) 85 min to go                              │
@@ -1080,6 +1101,17 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   holds the bike card vertically centred (sticky).
 - Greeting: "Good morning" 05:00–11:59, "Good afternoon" 12:00–16:59, "Good evening" 17:00–21:59, "Hello" otherwise;
   ", {name}" appended when a name is set.
+- **Last week** (`.recap`, 1.1) sits right under the greeting — last week, then this week — from Monday 00:00 until
+  the rider closes it (✕, remembered for that week) or the week ends; rules and numbers in §7.20. Head: the overline
+  `recap.title` and `.recap__close`; then the goal line, History's week totals with the average heart rate, and the
+  coach line.
+- **Backup reminder** (`.backup-nudge`, 1.1) follows it (right under the greeting when there is no recap) while a
+  backup is due (§7.20): "Back up now" — a `.btn.btn--sm`, as the bike card keeps the view's one primary (§4.2) — runs
+  Settings' Back up all rides; "Later" (`.btn--ghost.btn--sm`) hides it for 7 days. Settings › Your data shows the
+  same reminder as a banner (§5.7).
+- Both cards push the rest of home down, so on a phone the bike card may sit below the fold until they are dealt with
+  (one tap each); pedalling still starts a ride on its own. Landscape: both join the left column after the greeting.
+  Neither shows during a ride.
 
 #### 5.1.2 State resolution (first match wins)
 
@@ -1796,6 +1828,11 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Help: bike not listed? | row → help sheet | | | — |
 | | About & privacy | row → sheet | | | "No account. Your rides never leave this phone." |
 
+**Backup reminder banner** (1.1, §7.20): while a backup is due, a `.banner.banner--info.backup-banner` (`i-download`)
+sits at the top of Your data, between the group title and its rows: the reminder's title in bold and its line, then
+on a row of their own `.btn--primary.btn--sm` "Back up now" (the Back up all rides flow; the only primary on Settings)
+and `.btn--ghost.btn--sm` "Later" (the same 7 days as on Ride home). A backup takes it away; never during a ride.
+
 #### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
 Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
 - **Schematic** (opens first): `.sheet__lead` `layout.lead`; `.layout-map` (`role="group"`, named `set.riding.layout`)
@@ -2330,6 +2367,50 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
   that are on, and the phone notification when it is on and allowed (even on the visible page). Nothing switched on →
   toast `set.alerts.try.none`. Its tap also unlocks audio and speech (§8).
 
+### 7.20 Weekly recap and backup reminder
+1.1 (ARCHITECTURE §10 D16). The rules are pure functions of `js/ui/home-cards.js`; Ride home shows both as cards under
+the greeting (§5.1.1), Settings › Your data shows the reminder as a banner (§5.7). Neither shows during a ride.
+
+**Last week** (`.recap`):
+- **When:** all through an ISO week (Monday 00:00 to Sunday 24:00, local time) whose previous week — last week — has
+  at least one non-demo ride, until the rider closes it. ✕ stores the recapped week's Monday in `kv 'recapClosed'`
+  ('2026-11-16'), so it stays closed for that week only: next Monday's recap shows again.
+- **Numbers:** the week maths of §7.14, as Progress and History count them — ISO weeks in local time (DST-safe),
+  non-demo rides **started** that week (a ride started Sunday 23:59 belongs to that week, one started Monday 00:00 to
+  the next), whole moving minutes (rounded down like the ring), the current weekly goal.
+- **Lines:** the overline `recap.title` with the week in `DATE_LOCALE` ("Last week · 16–22 Nov"; across months "30 Nov
+  – 6 Dec") · the goal line: met → `recap.goalMet` "Weekly goal met · 160 of 150 min" with `i-check` in `--c-ok`, else
+  `recap.goal` "110 of 150 min" with `i-ring` · History's week totals `hist.week.totals` ("3 rides · 2 h 40 min · 32.5
+  km", distance in the rider's units, 1 decimal below 100 and whole above), followed by " · avg 142 bpm"
+  (`recap.totals`): the average heart rate weighted by moving time over the rides that have one (average heart rate
+  and moving time above 0), left out when none has · the coach line, last week's minutes against the week before's:
+  - first — no non-demo ride started before last week: "Your first week with Momentum. Good start."
+  - about the same — within 5 min, or within 10 % of the week before when that is more: "About the same as the week
+    before. Steady does it."
+  - more / less — "25 min more than the week before. Keep it rolling." / "20 min less than the week before. Rest
+    counts too." (the gap as "1 h 35 min" past an hour; a week without rides before last week counts as 0 min; never
+    guilt, §0.1, and never the week card's "New week, fresh ring.", which can show right under it on a Monday).
+
+**Backup reminder** (`.backup-nudge` on Ride home, under the recap when both show; the Settings › Your data banner):
+- **Due:** never backed up and at least 3 non-demo rides saved — or the last backup at least 30 days old (calendar
+  days, local time) with at least one non-demo ride started after it. The last backup is `data.lastBackupAt`, the
+  date every "Back up all rides" (Settings or History) saves; a restore onto a phone without one brings the backup's.
+- **Words:** never backed up: "Back up your rides" / "They're only stored on this phone. Save a copy in case it's lost
+  or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've ridden 9 times
+  since." (one ride: "… you've ridden once since.").
+- **Buttons:** "Back up now" runs Settings' own backup, `backupAllRides()` — the `momentum-backup-YYYY-MM-DD.json`
+  download, `data.lastBackupAt` = now, the toast "Backup saved to Downloads." — busy (spinner, no repeat taps) while
+  the file is built, the error toast if it fails. On Ride home it is a `.btn.btn--sm` (the bike card holds the view's
+  one primary, §4.2), on the Settings banner `.btn--primary.btn--sm`. "Later" (`.btn--ghost.btn--sm`) hides the
+  reminder in both places for 7 days: `kv 'backupLaterAt'` = the time of the tap.
+- **Ends:** a successful backup (the card, the banner, Settings or History) takes it away at once; it comes back only
+  when the rule holds again.
+
+**Both:** each card is a `<section>` labelled by its `h2`; the recap's ✕ is a 48 px `.icon-btn` named "Close last
+week's recap"; `.btn--sm` targets are 48 px. When a card goes away under the finger or the keyboard (✕, Later, a
+backup), focus moves on to the next card (the reminder, else the week card; in Settings the "Back up all rides" row).
+Nothing is announced (the backup's toast is a status as always), nothing moves.
+
 ---
 
 ## 8. Feedback events
@@ -2422,6 +2503,11 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `streak.tomorrow` | Back tomorrow to make it {n} |
 | `streak.start` | Ride today to start a streak |
 | `streak.fresh` | New week, fresh ring. |
+| `recap.title` / `recap.close` | Last week · {range} / Close last week's recap |
+| `recap.goalMet` / `recap.goal` | Weekly goal met · {value} of {goal} min / {value} of {goal} min |
+| `recap.totals` | {totals} · avg {bpm} bpm |
+| `recap.coach.more` / `.less` | {time} more than the week before. Keep it rolling. / {time} less than the week before. Rest counts too. |
+| `recap.coach.same` / `.first` | About the same as the week before. Steady does it. / Your first week with Momentum. Good start. |
 | `today.title` / `today.change` | Today's ride / Change |
 | `goal.free` / `goal.freeSub` | Free ride / Ride as long as you like — the ring shows your week. |
 | `goal.time` / `goal.timeSub` | {n} minutes / Pauses don't count. |
@@ -2856,6 +2942,9 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `window.title` / `window.body` / `window.use` | Momentum is open in another window / Use that window, or move Momentum here. / Use here |
 | `err.generic` | Something went wrong. Try again — your rides are safe. |
 | `export.saved` | Saved to Downloads. |
+| `backup.nudge.title` / `backup.nudge.body` | Back up your rides / They're only stored on this phone. Save a copy in case it's lost or reset. |
+| `backup.nudge.oldTitle` / `backup.nudge.go` | Time for a backup / Back up now |
+| `backup.nudge.oldBody` (`.one`) | Your last backup was {days} days ago, and you've ridden {n} times since. (`.one`: Your last backup was {days} days ago, and you've ridden once since.) |
 | `diag.title` / `diag.copy` / `diag.copied` / `diag.back` / `diag.noBike` | Diagnostics / Copy report / Report copied / Back to ride / No bike connected. Connect one to see live data. |
 | `diag.sections` | Connection · What your bike shares · Live values · Power check · Machine status · Log · Bluetooth services · Tools |
 | `diag.caps.declared` / `.seen` / `.used` | Declared / Seen in data / Used as |
