@@ -1409,6 +1409,7 @@ class DetailView {
   openShareSheet() {
     if (!this.ride) return;
     this.openMenuSheet(t('sum.share'), [
+      ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('sum.export.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('sum.export.csv'), () => this.exportCsv()],
       ['copy', t('sum.export.copy'), () => this.copySummary()],
@@ -1419,6 +1420,7 @@ class DetailView {
     if (!this.ride) return;
     this.openMenuSheet(displayName(this.ride), [
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
+      ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('hist.row.sheet.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('hist.row.sheet.csv'), () => this.exportCsv()],
       this.streams && ['refresh', t('detail.recalc'), () => this.recalculate()],
@@ -1530,6 +1532,17 @@ class DetailView {
       return;
     }
     this.download(f);
+  }
+
+  /**
+   * 1.4 "Share picture" (UX §7.32, ARCHITECTURE §10 D28): js/ui/ride-picture.js draws the ride's picture and shares
+   * or downloads it. Loaded on the tap; the share call follows well within the tap's user activation, which Web
+   * Share needs.
+   */
+  sharePicture() {
+    const { ctx, ride, streams } = this;
+    if (!ride) return;
+    import('../ride-picture.js').then((m) => m.shareRidePicture(ctx, ride, streams)).catch((err) => this.fail(err));
   }
 
   copySummary() {

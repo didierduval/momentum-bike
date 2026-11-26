@@ -1861,8 +1861,8 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 
 #### 5.4.2 Summary order (portrait; landscape uses the same single column, max 640 px)
 1. `.topbar`: ✕ (→ `#/ride`) · "Ride saved" with a 16 px `i-check` in `--c-ok` · share `.icon-btn` (`i-share`) →
-   export sheet ("Export TCX (Strava, Garmin)", "Export CSV", "Copy summary text"; files via Web Share when
-   available, else download).
+   export sheet ("Share picture" — 1.4, the ride as a picture, §7.32 —, "Export TCX (Strava, Garmin)", "Export CSV",
+   "Copy summary text"; files via Web Share when available, else download).
 2. `.celebrate`: medal · overline · headline · `.celebrate__sub` = ride name + "Wed 25 Nov, 18:12" + rename
    `.icon-btn` (pencil → sheet with an `.input`, max 40 characters). Auto-finished rides add `.banner--info` "Saved
    after 60 minutes paused."
@@ -1912,11 +1912,11 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 
 #### 5.4.3 Ride detail (`#/ride/<id>`)
 Same sections 3–19 without the celebration, the FTP nudge, the one-time nudge and the sticky bar. Header: `.topbar`
-back · ride name · ⋯ (Rename · Export TCX · Export CSV · Recalculate with current settings · Delete ride). Below the
-top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL, DEMO) and `.tag--est` when power
-was estimated. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
-re-computes zones / load with the current FTP, weight and max HR after a confirm ("This updates this ride's power,
-zones and training load.").
+back · ride name · ⋯ (Rename · Share picture (1.4, §7.32) · Export TCX · Export CSV · Recalculate with current
+settings · Delete ride). Below the top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL,
+DEMO) and `.tag--est` when power was estimated. "Recalculate with current settings" re-estimates power (cadence ×
+level, current calibration) and re-computes zones / load with the current FTP, weight and max HR after a confirm ("This
+updates this ride's power, zones and training load.").
 
 ### 5.5 History (`#/history`)
 Portrait (`.page`; head "History" + ⋯ → "Back up all rides" · "Restore a backup"):
@@ -2735,6 +2735,79 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.32 Ride picture (1.4, ARCHITECTURE §10 D28)
+Riders send a ride to friends by WhatsApp or another app. "Share picture" makes one **1080 × 1350 PNG** of a saved
+ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's share sheet.
+- **Where:** the first row of the summary's share sheet (§5.4.2 item 1) and the row after Rename in the ride detail's ⋯
+  menu (§5.4.3): `picture.share` with `i-image`. Demo rides too, marked as such (below). The row closes its sheet; the
+  picture is made and handed over well within the tap's user activation, which Web Share needs (`js/ui/views/detail.js`
+  loads `js/ui/ride-picture.js` on that tap). One picture at a time: a tap while one is on its way does nothing.
+- **Share or download:** when `navigator.canShare({ files })` accepts the PNG (Chrome on Android, and desktop Chrome
+  where the system has a share menu), `navigator.share({ files: [new File([png], name, { type: 'image/png' })],
+  title })` with the ride name as the title. The rider closing the share sheet (`AbortError`) is not an error: nothing
+  more happens. Without file sharing, or when sharing fails another way (the tap's activation ran out, a target
+  failed), the picture downloads as `picture.file` ("momentum-ride-2026-11-25.png", the ride's local start date) with
+  the info toast `picture.saved` (4 s). A picture that can't be made shows `err.generic` (error toast and sound, as
+  every failed export).
+- **What it shows**, top to bottom:
+  1. the date as an overline in brand-text, always with the year (a picture travels): `picture.when`, uppercased,
+     "WED 25 NOV 2026 · 18:12" (`DATE_LOCALE` day words, the phone's clock);
+  2. the ride name as named or auto-named (§9.7), text-1 800: one line from 96 down to 72 px, else two lines from 72
+     down to 56 px (words kept whole), the second cut with "…" if it still doesn't fit;
+  3. a 68 px pill: the summary's celebration (§5.4.1) on the sunset gradient, its medal icon and words in on-brand —
+     `picture.highlight` "New personal best · 20-min power · 196 W est." / "Goal complete · 30 min · Tempo" / "Weekly
+     goal · 150 of 150 minutes" / "Streak · 7 days in a row" — or on a demo ride `picture.demo` "Demo ride" in text-2 on
+     surface-3 (a simulated ride is never passed off as a real one); nothing for a plain header;
+  4. the numbers card (surface-1, radius 40, hairline border): moving time and distance big, in one shared size (136
+     down to 72 px, the largest at which both fit their halves), then under a hairline average power, average heart
+     rate and calories (80 down to 44 px). Each value has its unit beside it in text-2 and its label under it,
+     uppercased (`label.movingTime`, `label.distance`, `label.avgPower`, `label.avgHr`, `label.kcal`), with the est.
+     tag after the label wherever the summary tags the value (estimated power, virtual speed, calories from estimated
+     power, §6). Values are written as the summary writes them and distances follow Settings › Units (km or mi). A
+     number the ride doesn't have is left out — distance or power at 0 or missing, heart rate unless the summary shows
+     its Heart rate card (≥ 60 s of readings, §5.4.2 item 12) — and the rest close up: three share a row in thirds, one
+     or two sit in the halves of the row above;
+  5. the chart card: with ≥ 60 s of power, the **power line** — the ride's power over its moving time as 120 columns
+     (the mean of each slice, coasting zeros included; one per second on a ride under 2 minutes) in the power-zone
+     colours of the FTP the ride was recorded with (text-2 at 60 % without one), titled "POWER" (`chart.lanes.power`);
+     otherwise the **zone bar** — time in power zones, else heart-rate zones, as one 56 px bar of zone segments (zones
+     under 1 % left out), titled "TIME IN ZONES" with "POWER" or "HEART RATE" on the right (`label.timeInZones`,
+     `graph.zonesPower`, `graph.zonesHr`). Under either, the legend of the zones holding ≥ 10 % of the ride, the three
+     largest, in zone order, each a swatch and `picture.zone` "Z3 Tempo · 41 %" (largest-remainder percentages, as the
+     Zones card), so the colours always have names. Without power and zone data there is no chart card;
+  6. the footer on the bottom margin: the app icon (§11.2) at 72 px, the wordmark `app.name` "Momentum" in text-1 800
+     and, on the right, `app.tagline` "Keep the wheel turning." in text-2.
+- **Layout:** 72 px margins. The header stacks down from the top margin, the footer sits on the bottom margin, and the
+  two cards are centred between them, at least 48 px clear of each and 32 px apart. The power line takes the height
+  left, at most 440 px, and is left out when less than 110 px of plot would remain; the numbers are never squeezed.
+  Text is set in the app's `--font` with the app's letter spacing (overlines .1em, labels .08em, numerals −.03em). What
+  goes on the picture, the numbers as shown, the text fitting and every position are the pure
+  `js/ui/ride-picture-layout.js` (`tests/ride-picture.test.mjs`); `js/ui/ride-picture.js` only draws them.
+- **One look: the dark theme.** The picture always uses the dark tokens of §2.1, whatever theme the app shows: it is
+  made for other people, Momentum can't know the theme of the chat it lands in, a near-black card with the sunset
+  reads well on light and dark chat backgrounds alike and matches the app icon and splash, and the same ride always
+  gives the same picture. Brand accents: the sunset pill, the logo's ring, the brand-text date and two faint sunset
+  washes (brand-b at 16 % in the top-right corner, brand-a at 10 % in the bottom-left one; decorative). Contrast,
+  computed by the test from those tokens (the washes at their strongest; text ≥ 4.5:1, chart marks ≥ 3:1):
+
+| Pair (picture) | Foreground | Background | Ratio |
+|---|---|---|---|
+| text-1 on bg / surface-1 / top-right wash / bottom-left wash | #F3F5F9 | #0A0C10 / #14171E / #311125 / #231916 | 17.93 / 16.43 / 15.55 / 15.74 |
+| text-2 on bg / surface-1 / top-right wash / bottom-left wash | #A8AFBD | #0A0C10 / #14171E / #311125 / #231916 | 8.88 / 8.14 / 7.70 / 7.80 |
+| brand-text (the date) on bg / top-right wash | #FF7DB2 | #0A0C10 / #311125 | 8.23 / 7.13 |
+| on-brand on the highlight sunset — stop A / midpoint / stop B | #1A0711 | #FF8A4C / #FF5C70 / #FF2E93 | 8.31 / 6.48 / 5.60 |
+| text-2 on surface-3 (the demo mark) | #A8AFBD | #262B37 | 6.43 |
+| est on est-soft over surface-1 (the est. tag) | #FFC56B | #30291E | 9.20 |
+| power zone fills Z1 … Z7 vs surface-1 (heart-rate zones use the same fills) | #8A94A6 / #3D8BFF / #2FD37A / #FFD23F / #FF8A2A / #FF4A4A / #B15CFF | #14171E | 5.86 / 5.41 / 9.15 / 12.42 / 7.62 / 5.41 / 4.99 |
+| neutral columns (text-2 at 60 % over surface-1, no FTP) vs surface-1 | #6D727D | #14171E | 3.72 |
+
+- **Privacy:** the picture shows the ride's name, date, numbers and chart and the app's name — never the rider's own
+  name (Settings › You), weight, age, FTP or bike. It is made on the phone and leaves it only through the share sheet
+  or the download the rider chose; nothing is stored.
+- **Accessibility:** both rows are ordinary 56 px `.list-row` buttons named by their words (48 px targets, focus
+  returns to the opener as the sheet closes); the share sheet shows the picture before anything is sent; the download's
+  toast is a status, like every export's. No `#sr-live` announcement (exports never announce).
+
 ---
 
 ## 8. Feedback events
@@ -3088,6 +3161,8 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 |---|---|
 | `sum.saved` / `sum.share` | Ride saved / Share |
 | `sum.export.tcx` / `.csv` / `.copy` / `.copied` | Export TCX (Strava, Garmin) / Export CSV / Copy summary text / Summary copied |
+| `picture.share` / `picture.saved` / `picture.file` | Share picture / Picture saved to Downloads. / momentum-ride-{date}.png |
+| `picture.when` / `picture.highlight` / `picture.demo` / `picture.zone` | {day} · {time} / {over} · {title} {est} / Demo ride / {zone} · {pct} % |
 | `cel.pr.over` / `cel.pr.title` / `cel.pr.sub` | New personal best / {record} · {value} / +{delta} on your best |
 | `cel.goal.over` / `cel.goal.sub` / `cel.goal.subZone` | Goal complete / +{amount} over / {time} on target |
 | `cel.week.over` / `cel.week.title` / `cel.week.sub` (`.one`) / `cel.week.subLast` | Weekly goal / {value} of {goal} minutes / Done with {n} days to spare (`.one`: Done with 1 day to spare) / Done on the last day of the week (n = 0) |
@@ -3454,6 +3529,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-install` | phone with a down arrow | install card and row |
 | `i-refresh` | circular arrow | reconnect, update, recalculate |
 | `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome |
+| `i-image` | picture frame with a sun and a hill line | "Share picture" rows (1.4, §7.32) |
 | `i-edit` / `i-trash` | pencil / bin | rename, delete, discard |
 | `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows |
 | `i-fullscreen` | four corner brackets | full-screen row |

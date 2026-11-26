@@ -61,6 +61,8 @@ const PRECACHE = [
   './js/ui/live-sheets.js',
   './js/ui/home-cards.js',
   './js/ui/reminders.js',
+  './js/ui/ride-picture.js',          // 1.4 ride picture (UX §7.32, D28)
+  './js/ui/ride-picture-layout.js',
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

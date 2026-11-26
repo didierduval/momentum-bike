@@ -714,6 +714,15 @@ export const STRINGS = Object.freeze({
   'sum.export.csv': 'Export CSV',
   'sum.export.copy': 'Copy summary text',
   'sum.export.copied': 'Summary copied',
+  // 1.4 Ride picture (UX §7.32, ARCHITECTURE §10 D28): the row of the share sheet and the ⋯ menu, the download, and
+  // the lines drawn on the picture (its numbers reuse label.*, unit.* and common.est; its footer app.name, app.tagline)
+  'picture.share': 'Share picture',
+  'picture.saved': 'Picture saved to Downloads.',
+  'picture.file': 'momentum-ride-{date}.png',
+  'picture.when': '{day} · {time}',
+  'picture.highlight': '{over} · {title}[ {est}]',
+  'picture.demo': 'Demo ride',
+  'picture.zone': '{zone} · {pct} %',
   'cel.pr.over': 'New personal best',
   'cel.pr.title': '{record} · {value}',
   'cel.pr.sub': '+{delta} on your best',

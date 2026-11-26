@@ -85,6 +85,8 @@ js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
+js/ui/ride-picture-layout.js  ride picture: what goes on it, text fitting, layout as draw items (pure, §10 D28)
+js/ui/ride-picture.js   ride picture: draws the PNG on a canvas, shares or downloads it (§10 D28)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -635,3 +637,28 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `gripHrClean`; a crash-recovery snapshot carries it too, so a ride interrupted under 1.1 is saved unmarked and cleaned
   by the next run. The demo bike's teb6 grips copy the console. UX §7.22; CONTRACT_CHANGES §2.1, §4 (ride record and
   streams), §3.1 (snapshot), the stats shape.
+- **D28 Ride picture to share (1.4).** The rider wants "a summary image of a ride to send by WhatsApp or another app".
+  **New module boundary:** `js/ui/ride-picture-layout.js` (pure: no DOM, `tests/ride-picture.test.mjs`) decides what
+  goes on the 1080 × 1350 picture and where — `pictureModel(ride, streams, { units })`: the ride's display name,
+  `pictureWhen()` (DATE_LOCALE day words with the year, the phone's clock), `pictureStats()` (moving time, distance,
+  average power, average heart rate behind the Heart rate card's 60 s gate, calories; est. from `rideEstimates()`),
+  `pictureHighlight()` (the summary's `celebrationModel()`, or the "Demo ride" mark), `pictureChart()`
+  (`powerColumns()` of the streams' power with ≥ 60 s of it, else `zoneSegments()` of the summary, each with a legend of
+  its main zones) and `pictureFileName()` — then `fitText()` / `wrapWords()` / `ellipsize()` / `fitSize()` on an
+  injected `measure(text, font)`, and `pictureLayout(model, measure)`, which returns draw items (`rect`, `bar`, `text`,
+  `glow`, `logo`, `icon`) in canvas pixels plus every block's box. It imports the summary's pure helpers from
+  `js/ui/views/detail.js`, so the wording and the est. rule have one source. `js/ui/ride-picture.js` (browser) measures
+  with and draws on a 1080 × 1350 canvas, encodes it with `toBlob('image/png')` and hands it over with
+  `deliverPicture()`. Both are precached. **Entry points:** `detail.js` adds "Share picture" (`i-image`, new in the
+  sprite) as the first row of the summary's share sheet and after Rename in the ride ⋯ menu, and loads
+  `ride-picture.js` with `import()` on that tap: no static import, so no import cycle with the layout module and no cost
+  before the first picture. **New browser APIs:** Canvas 2D drawing and PNG encoding (`toBlob`; `createConicGradient`
+  for the logo's ring and `letterSpacing` where Chrome has them, plain fallbacks elsewhere; `Path2D` for the sprite
+  icons, read from `index.html`'s `<symbol>`s), and Web Share with a file: `navigator.canShare({ files })`, then
+  `navigator.share({ files: [new File([png], name, { type: 'image/png' })], title })`. `AbortError` (the rider closed
+  the share sheet) is silent; no file sharing, or any other failure → the `<a download>` fallback (an object URL, as the
+  TCX and CSV exports) with the toast `picture.saved`. **One fixed look:** `PICTURE_COLORS` are the dark theme's tokens
+  whatever `data-theme` says, because the picture is for other people's chats; the test holds them to `css/app.css`
+  `:root` and computes their contrast (UX §7.32). Nothing personal is drawn (no profile name, weight, age, FTP or
+  device), and nothing is stored: no setting, no ride field, no kv key. UX §5.4.2, §5.4.3, §7.32, §9.7, §11.1;
+  CONTRACT_CHANGES §8.7.

@@ -23,6 +23,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+| Ride picture (1.4, D28) | `js/ui/ride-picture-layout.js` (pure model, fitting and layout) + `js/ui/ride-picture.js` (canvas, PNG, Web Share or download); nothing stored (§8.7). |
 
 ---
 
@@ -713,6 +714,46 @@ hidden; drops speech queued > 5 s).
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/strings.js` | all copy | §9 |
 
+### 8.7 Ride picture (NEW 1.4, ARCHITECTURE §10 D28, UX §7.32)
+```js
+// js/ui/ride-picture-layout.js (pure)
+pictureModel(ride, streams, { units = 'metric', now = Date.now() }) → {
+  name: string,                       // ride display name (named, else format.rideName)
+  when: string,                       // "Wed 25 Nov 2026 · 18:12" (DATE_LOCALE words + phone clock), '' without a start
+  stats: [{ key, value, unit, label, est }],   // key: movingTime | distance | avgPower | avgHr | kcal, in that order;
+                                      //   missing ones left out; strings as shown ("32:10", "15.42", "km", "Distance")
+  highlight: { kind: 'pr'|'goal'|'week'|'streak'|'demo', icon: string|null, text: string, brand: boolean } | null,
+  chart: { kind: 'power', columns: ({ watts, zone: number|null } | null)[], peak: number, zoned: boolean,
+           legend: [{ zone, text }] }                       // ≥ MIN_POWER_SAMPLES (60) s of power, POWER_COLUMNS (120)
+       | { kind: 'zones', zoneKind: 'power'|'hr', segments: [{ zone, share }], legend: [{ zone, text }] }
+       | null,
+  demo: boolean,                      // source 'sim'
+  title: string,                      // share title (= name)
+  fileName: string,                   // "momentum-ride-YYYY-MM-DD.png", local start date (today's without one)
+}
+pictureLayout(model, measure /* (text, { size, weight, tracking }) → px */) →
+  { items: [ { kind: 'rect', x, y, w, h, r, fill /* colour | 'brand' */, stroke? }
+           | { kind: 'bar', x, y, w, h, r, fill }   /* a column with rounded top */
+           | { kind: 'text', text, x, y /* baseline */, size, weight, tracking, color, align: 'left'|'right' }
+           | { kind: 'glow', x, y, r, color } | { kind: 'logo', x, y, size }
+           | { kind: 'icon', name, x, y, size, color } ],
+    boxes: { header, title, highlight?, stats, chart?, footer } }      // { x, y, w, h } in canvas px
+fitText(text, measure, { maxWidth, max, min, step, maxLines, weight, tracking }) → { size, lines, fits }
+wrapWords(text, measure, font, maxWidth) → string[]; ellipsize(text, measure, font, maxWidth) → string;
+fitSize(widthAt, maxWidth, { max, min, step }) → number
+pictureWhen(ms), pictureFileName(ms, now), pictureStats(ride, units), pictureHighlight(ride, units),
+powerColumns(power, { count, zones }), zoneSegments(summary), pictureChart(ride, streams)
+PICTURE = { width: 1080, height: 1350, margin: 72, ascent: .74, descent: .24 }; PICTURE_COLORS (the dark tokens of
+UX §2.1); PICTURE_TYPE (sizes, weights, tracking); POWER_COLUMNS = 120; MIN_POWER_SAMPLES = 60
+
+// js/ui/ride-picture.js (browser; nothing runs at import time)
+shareRidePicture(ctx, ride, streams) → Promise<'shared'|'cancelled'|'downloaded'|'busy'>   // rejects if no picture
+deliverPicture(blob, { fileName, title, nav, download, toast }) → Promise<'shared'|'cancelled'|'downloaded'>
+renderPicture(model, doc) → HTMLCanvasElement; pictureBlob(canvas) → Promise<Blob /* image/png */>
+```
+Nothing new is stored: no setting, no ride or streams field, no kv key. `detail.js` imports `ride-picture.js` on the
+tap (`import()`), never statically.
+
 ---
 
 ## 9. App wiring changes (`js/app.js`)
@@ -815,6 +856,11 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
+- Ride picture (D28, `tests/ride-picture.test.mjs`): `pictureModel` and its parts (numbers in both unit systems, the
+  est. rule, left-out numbers, the highlight and the demo mark, power columns, zone segments and legends, the file name,
+  never the profile name), text fitting, the layout (inside the frame and margins, blocks in order, columns that never
+  overlap), the palette against `css/app.css` and its contrast as UX §7.32 prints it, `deliverPicture` (share, cancel,
+  failure, download), the copy and the entry points.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round
