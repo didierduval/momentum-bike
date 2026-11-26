@@ -503,7 +503,9 @@ function restoreFocusAfter(o) {
 }
 
 function isSideSheet() {
-  return globalThis.matchMedia?.('(orientation: landscape) and (max-height: 520px)').matches === true;
+  // the landscape-phone query of css/app.css section 14 (short narrow windows keep bottom sheets, UX §3.14)
+  const query = '(orientation: landscape) and (max-height: 520px) and (min-width: 700px)';
+  return globalThis.matchMedia?.(query).matches === true;
 }
 
 /**

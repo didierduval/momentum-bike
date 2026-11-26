@@ -385,10 +385,14 @@ Decisions:
 | Name | Media query | Effect |
 |---|---|---|
 | Portrait phone (default) | — | single column, bottom tab bar, portrait ride template |
-| **Landscape phone** | `(orientation: landscape) and (max-height: 520px)` | tab bar becomes an 80 px **left rail**; ride uses the landscape template (§5.2.2); sheets become **side sheets**; page content is a centred column (max 640 px) except Ride home (2 columns) |
+| **Landscape phone** | `(orientation: landscape) and (max-height: 520px) and (min-width: 700px)` | tab bar becomes an 80 px **left rail**; ride uses the landscape template (§5.2.2); sheets become **side sheets**; page content is a centred column (max 640 px) except Ride home (2 columns). 1.1: the cockpit's fixed columns (216 + 2 × 142 px) need 700 px of width, so a narrower landscape window (a split-screen half, a pop-up view, a 640 × 360 phone) is a short window instead |
+| **Short window** (split screen, pop-up view) | `(max-height: 609px)` and not the landscape phone | the portrait layouts with a compact live ride: 48 px ride header, 24 px pager, 56 px ride controls and a Main page that fits without scrolling; bottom sheets; 56 px tab bar (§3.14) |
 | Wide (tablet, desktop) | `(min-width: 700px) and (min-height: 521px)` | everything renders in a centred column: pages max 600 px, the live ride max 520 px wide × 920 px tall (portrait template), tab bar inside the same column |
 
-Desktop Chrome / Edge therefore always gets the portrait layouts, centred.
+Desktop Chrome / Edge therefore always gets the portrait layouts, centred (a desktop window under 610 px tall is wide
+and short at once: the centred column with the short-window frame). The landscape-phone query lives in three places
+that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: the header sub-line and the ring) and
+`dom.js` (the side sheet's drag direction).
 
 ### 3.4 Safe areas, standalone, viewport
 - `viewport-fit=cover`; heights use `100dvh`. Padding adds `env(safe-area-inset-*)`: tab bar bottom, ride controls
@@ -406,6 +410,7 @@ Desktop Chrome / Edge therefore always gets the portrait layouts, centred.
   58 × 30 px `.tab__ic` pill, 12 px / 600 label. Active (`aria-current="page"`): pill `--c-brand-soft`, icon
   `--c-brand`, label `--c-text-1` weight 700. Inactive: icon + label `--c-text-2`.
 - Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals.
+- Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
 - Tapping the active tab scrolls its page to the top.
 
 ### 3.6 Page scaffold
@@ -488,6 +493,67 @@ Desktop Chrome / Edge therefore always gets the portrait layouts, centred.
   is static anyway and stays.
 - Hold buttons show a stepped "0 % … 100 %" label instead of a sweeping fill.
 - Nothing ever flashes more than 3 times per second (zone hysteresis guarantees it for zone changes).
+
+### 3.14 Short windows (split screen, pop-up view)
+1.1. Riders put Momentum in Android split screen or the pop-up view to watch YouTube or Netflix in the other part of
+the screen. Target windows: split screen stacked on a portrait phone, about **412 × 430** and **360 × 400** per app;
+side by side on a landscape phone, about **455 × 412**; a small pop-up view, about **360 × 320**. The same rules serve
+short browser tabs, 2 : 1 splits (600 × 412) and 640 × 360 phones in landscape. It is CSS (`css/app.css` §14b) plus
+two small JS parts: the landscape-phone query shared with `ride-live.js` and `dom.js` (§3.3) and the heart-rate hero's
+`.is-missing` class (§4.6). Rotating, resizing or dragging the split divider never rebuilds the DOM or changes the
+slots, and the fit rule (§4.6) refits the numerals on resize.
+
+**Which windows.** `(max-height: 609px)` and not the landscape phone (§3.3): below 610 px the portrait Main page no
+longer fits (ride header 62 + rows 440 + pager 28 + controls 80). Such a window keeps the portrait layouts — single
+column, bottom tab bar, bottom sheets (never side sheets) — with the changes below. 390 × 844, 360 × 640 and the
+landscape phone (844 × 390) are unchanged, except a 360 × 640 Main page under the short-stop banner (see Result).
+
+**Live ride frame.** Ride header 48 px: goal ring 40 px ("79%" 11 px), clock 28 px × `--num-scale`, sub-line 12 px;
+the three 44 px chips keep their 48 px hit areas. Pager 24 px (dots 48 × 24, still ≥ 24 px for WCAG 2.5.8). Ride
+controls 56 px (Lap 1fr · Pause 2fr, gap 12, row 64 px with the 8 px bottom padding). Toasts sit 8 px under the 48 px
+header (§3.10). Tokens in the short-window block: `--rhead-h` 48, `--pager-h` 24, `--rc-h` 64, `--ride-ctl-h` 56,
+`--tabbar-h` 56.
+
+**Main page.** It adapts to its own height (container queries on `.ride__pages`, `.hero` and `.tile`), so it also
+copes when a banner (§3.11) takes room above it:
+
+| Main page height | Rows | What shows |
+|---|---|---|
+| ≥ 440 px | portrait rows (§5.2.1; the trend hides at ≤ 560 px as before) | everything |
+| < 440 px | `minmax(0, 1fr) clamp(80px, 29%, 116px) clamp(56px, 23%, 84px)`, gaps 8 | hero, medium and small tiles; under 400 px the medium level tile puts − / + side by side under its label and number, as in a small slot (§4.6) |
+| < 234 px | `minmax(0, 1fr) clamp(80px, 40%, 116px)` | hero and medium tiles; the small tiles stay one swipe away on All numbers |
+| 150–439 px and at least twice as wide as tall | two columns: `"hero t2" "hero t3"` | the hero on the left, the medium tiles over the small ones on the right (640 × 360, 600 × 412) |
+
+- **Hero** by its own height: under 220 px insets of 10 px; under 180 px the zone bar gives way (the zone pill keeps
+  the zone in words); under 133 px the foot gives way — in a target-zone ride its on-target chip takes the zone
+  pill's place in the top row, and a heart-rate hero without a reading (`.is-missing`) keeps its foot, which says
+  why; under 76 px (only under a banner in a pop-up view) the label row goes too. The numeral fills the room left:
+  (height − insets and rows) × .98, i.e. ÷ (.92 line height × 1.1), so Number size L fills it and S / M are smaller.
+- **Tiles** by their own height: a medium tile under 116 px has 8 px insets and a 20 px label row, a small tile under
+  84 px 6 px insets and an 18 px label row (target chips 20 / 18 px tall); numerals fill the room left the same way.
+  A medium tile without a heart-rate reading shows the reason in place of the dashes; on a small tile under 63 px the
+  reason gets one line.
+- **Medium level tile** (Main page under 400 px, where the medium row drops under the vertical stepper's 116 px): −
+  and + are 48 px tall, side by side; the level number (the knob-picker button) gets the top row, 18–54 px tall with
+  a numeral of 18 px or more — the picker is also on the paused sheet and the home card (§12).
+- Result (Number size M, TEB6 automatic layout; card height, then numeral size): 412 × 430 → hero 125 px (74 px),
+  medium tiles 85 px (46 px), small 68 px (35 px) · 360 × 400 → hero 107 (56), medium 80 (41), small 61 (28) ·
+  455 × 412 → hero 117 (65), medium 80 (41), small 63 (31) · 360 × 320 → hero 96 (45) and the two medium tiles,
+  80 (41) · 640 × 360 → a 300 × 224 hero (107) beside the five tiles · under the short-stop banner on a 360 × 640
+  phone the Main page is 414 px: hero 198 (88), tiles unchanged, so the small tiles are no longer cut off.
+
+**Other screens.**
+- Paused sheet (bottom sheet): icon tile 48 px, title 22 px; the knob level row comes first (as in landscape,
+  §5.2.8); Resume (or Reconnect now / Connect bike) sits beside Hold to finish, each half the width and 56 px tall;
+  the rest scrolls in the sheet body.
+- Summary: the resume link and Done share one row (Done 52 px, at most 132 px wide beside the link); the link's parts
+  wrap as whole phrases ("Ended too soon?" / "Resume ride · 4:51" beside Done in a 360 px window), never a word per
+  line; toasts sit 92 px above the bottom.
+- Crash recovery (§5.11): "Save ride" and "Discard" share a row under "Resume ride", all three 56 px, so the 360 × 320
+  pop-up view keeps every button and the lines that say which ride it is on screen.
+- Customise ride screen (§5.7.1): the tighter schematic of the landscape side sheet.
+- Ride home, History, Progress, Settings, Diagnostics, onboarding, sheets and dialogs keep their portrait layouts and
+  scroll; nothing is wider than the window. The tab bar is 56 px (icon pill 30 px, label 12 px).
 
 ---
 
@@ -676,7 +742,8 @@ border. Children:
   an `.on-target` chip (target-zone rides); right `.hero__ctx` (13.5 px text-2 with `<b>` values in text-1:
   "avg **168** · **86%** FTP").
 - `.hero--neutral` (no zone): no glow, `.zone-pill` hidden. Frozen (`.is-frozen` on `.ride`): numerals text-2,
-  pill shows "PAUSED" on `data-zone="none"`.
+  pill shows "PAUSED" on `data-zone="none"`. `.is-missing` (1.1): a heart-rate hero without a reading, whose foot
+  says why — a short hero keeps that foot (§3.14).
 
 **Tiles** `.tile` (container `size`): radius 18, `--c-surface-1`, 1 px `--c-line`, padding 13 × 14, flex column
 space-between. Children: `.tile__top` (row-between: `.tile__label` — 15 px icon + 11 / 700 uppercase `.09em`
@@ -739,13 +806,13 @@ Never re-measure every second. Applies to `.hero__num`, `.tile__num`, `.level-nu
 in `--c-outline` (4.25:1 on bg) centred in a 48 × 28 px hit area that stays inside the pager row (it never reaches
 the dashboard above or the ride controls below); the current dot is 20 × 6 px text-1 with `aria-current="true"`. The
 28 px hit height is a documented exception to the 48 px rule (§12): it meets WCAG 2.5.8 (≥ 24 px), and swipe and the
-← / → keys do the same job.
+← / → keys do the same job. Short windows (§3.14): a 24 px row, 48 × 24 hit areas.
 
 **Ride controls** `.rc` (80 px + bottom inset, grid `1fr 2fr`, gap 12, side padding 16):
 `.rc__lap` (72 px, radius 22, surface-2, flag icon + "LAP" 11 / 800 uppercase, `.rc__count` lap-number badge
 top-right) and `.rc__pause` (72 px, radius 22, background `--c-text-1`, text `--c-on-light` 19 / 700, pause icon;
 in the short-stop state it reads "Resume" with the play icon). Landscape: stacked in the left column, Pause 64 px,
-Lap 52 px.
+Lap 52 px. Short windows (§3.14): both 56 px tall in a 64 px row.
 
 **All numbers** `.nums` > `.nums__group` (a `.card`) > `.nums__head` (`.nums__title` 15 / 700 text-1 +
 `.nums__meta` 12.5 px text-2) + `.nums__grid` (3 columns, gap 14 × 10) of `.nstat` (`data-metric`, `tabindex="0"`;
@@ -1217,7 +1284,8 @@ grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages
 - `.dash` (page 1): `grid-template-rows: minmax(220px, 2.9fr) minmax(116px, 1.5fr) minmax(84px, 1.05fr)
   minmax(56px, 1fr)`, gap 10. Container query `(max-height: 560px)` hides `.trend` (the Graph page has it) and the
   rows become `minmax(220px, 3fr) minmax(116px, 1.6fr) minmax(84px, 1.1fr)` — a 640 px-tall phone still fits
-  (220 + 116 + 84 + 2 × 10 = 440 px of the 470 px page: 640 − 62 header − 28 pager − 80 controls).
+  (220 + 116 + 84 + 2 × 10 = 440 px of the 470 px page: 640 − 62 header − 28 pager − 80 controls). Shorter windows
+  (split screen, pop-up view) and a Main page under 440 px: §3.14.
 - Header: `.rhead__goal` ring 52 with "79%" · `.rhead__clock` = **moving time** · `.rhead__sub` by goal type:
 
 | Goal | Riding | Paused (`.is-paused`: warn colour + `i-pause` icon) | Goal reached |
@@ -1433,7 +1501,8 @@ variants) · so-far grid · goal bar (goal rides) · knob level row · nudge / s
 - Bike reconnects → toast "Bike reconnected"; the sheet switches to the Auto or Manual variant; Auto resumes on
   pedalling.
 - Landscape: the sheet is a side sheet; the left column (time, distance) stays visible. At `max-height: 520px` the
-  knob level row comes before the so-far grid.
+  knob level row comes before the so-far grid. Short windows (§3.14): a bottom sheet with the knob level row first
+  and Resume beside Hold to finish.
 
 **Target-zone ride** (goal type `zone`)
 - `.zbar__seg.is-target` bracket on the target zone; trend shows the target band.
@@ -1745,7 +1814,8 @@ Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`
   shown, so nothing else moves. Esc, Back, the scrim or a drag close the whole sheet.
 - 360 × 640 and 390 × 844: a bottom sheet; the picker scrolls inside the sheet body. 844 × 390: the side sheet
   (§3.8) with a tighter schematic (gap 6, hero 64 px, medium 52 px, small 48 px), so the schematic, its note and the
-  footer fit without scrolling. In small boxes the icon sits above the name, so no word breaks at 360 px.
+  footer fit without scrolling. In small boxes the icon sits above the name, so no word breaks at 360 px. Short
+  windows (§3.14) use the same tighter schematic in their bottom sheet.
 
 ### 5.8 Diagnostics (`#/diagnostics`)
 `.topbar` back · "Diagnostics" · `.btn--text` "Copy report" (a `.txt` via Web Share or clipboard; no personal
@@ -1817,6 +1887,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 - `.btn` "Save ride" → finish from the snapshot → summary (no Resume link).
 - `.btn--danger` "Discard" → confirm "Discard this ride? It can't be undone." → home.
 - Snapshot older than 6 h: "Resume ride" is hidden and "Save ride" becomes primary.
+- Short windows (§3.14): "Save ride" beside "Discard" under "Resume ride", all 56 px.
 - Onboarding never shows while this dialog is pending; auto-start is suppressed until it is answered.
 
 ### 5.12 Empty states and errors (index)
@@ -2902,10 +2973,13 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
   + dot + words; "est." is a word; deltas carry ▲ / ▼; PR / GOAL / DEMO are text badges; the selected state adds a
   ring and weight, not only a fill.
 - **Targets:** every interactive element ≥ 48 × 48 px hit area (level steppers 48 × 48, landscape 48 × 56; the level
-  number button ≥ 48 × 48); ride controls ≥ 72 px tall (landscape Pause 64 px, Lap 52 px × 216 px); ≥ 12 px between
-  ride controls (landscape Pause–Lap gap 8 px, both full-width 216 px bars); knob buttons 60 px (52 px in the
-  landscape side sheet). **Documented exceptions** (both ≥ 24 × 24 px, WCAG 2.5.8, and both have an alternative):
-  pager dots 48 × 28 (swipe, ← / →) and calendar days ≥ 44 × 44 on 360 px phones (the ride rows below).
+  number button ≥ 48 × 48); ride controls ≥ 72 px tall (landscape Pause 64 px, Lap 52 px × 216 px; short windows
+  56 px, §3.14); ≥ 12 px between ride controls (landscape Pause–Lap gap 8 px, both full-width 216 px bars); knob
+  buttons 60 px (52 px in the landscape side sheet). **Documented exceptions** (both ≥ 24 × 24 px, WCAG 2.5.8, and
+  both have an alternative): pager dots 48 × 28 (48 × 24 in a short window; swipe, ← / →) and calendar days
+  ≥ 44 × 44 on 360 px phones (the ride rows below). The level number of a level tile with − / + side by side (a
+  small slot, or a short Main page, §3.14) is as tall as its row: − / + beside it do the same job (WCAG 2.5.8's
+  equivalent-control exception), and the paused sheet and the home card open the same picker.
 - **TalkBack:**
   - Landmarks: `<main id="view">`, `<nav aria-label="Main">`; one `<h1>` per page (the live ride's h1 is visually
     hidden: "Ride in progress").

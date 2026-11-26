@@ -40,7 +40,8 @@ export const LIVE_RULES = Object.freeze({
 
 const PAGES = Object.freeze(['main', 'numbers', 'graph', 'laps']);
 const PAGE_LABELS = Object.freeze({ main: 'page.main', numbers: 'page.numbers', graph: 'page.graph', laps: 'page.laps' });
-const LANDSCAPE_MQ = '(orientation: landscape) and (max-height: 520px)';
+// the landscape cockpit, exactly as css/app.css section 14 (narrower windows keep the portrait header, UX §3.14)
+const LANDSCAPE_MQ = '(orientation: landscape) and (max-height: 520px) and (min-width: 700px)';
 const UI_KEY = 'momentum.ui';
 const BEST_WINDOWS = Object.freeze({ best60: 60, best300: 300, best1200: 1200 });
 
@@ -871,6 +872,8 @@ function createLiveView(root, ctx) {
       if (setText(num, v.num)) fit(num);
       setText(unit, v.unit);
       el.classList.toggle('is-stale', e.stale && (kind === 'power' || kind === 'cadence' || kind === 'speed'));
+      // a short hero keeps its foot while it explains a missing heart rate (UX §3.14)
+      el.classList.toggle('is-missing', kind === 'heartRate' && !isNum(st.heartRate));
       const zone = Number.isInteger(v.zone) ? v.zone : null;
       const prefix = spec.zoneKind === 'hr' ? 'h' : 'p';
       setData(el, 'zone', z && !e.paused && zone !== null ? `${prefix}${zone}` : 'none');

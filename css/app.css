@@ -615,7 +615,7 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 .tiles2, .tiles3 { display: grid; gap: 10px; min-width: 0; min-height: 0; }
 .tiles2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media not ((orientation: landscape) and (max-height: 520px)) {
+@media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
   @container ride-pages (max-height: 560px) {
     .dash { grid-template-rows: minmax(220px, 3fr) minmax(116px, 1.6fr) minmax(84px, 1.1fr); }
     .dash > .trend { display: none; }
@@ -1526,8 +1526,11 @@ button.cal__day:active::before { filter: brightness(1.06); }
 /* ==========================================================================================================
    14. BREAKPOINTS (§3.3) — landscape phone: left rail, side sheets, landscape ride cockpit (§5.2.2);
        wide (tablet / desktop): everything in a centred column. Portrait phone is the default above.
+       The landscape phone needs 700 px of width (1.1): the cockpit's fixed columns (216 + 2 × 142 px) leave a
+       narrower window no room for the big number; split-screen halves and pop-up views get the short-window
+       layout of section 14b instead. ride-live.js (LANDSCAPE_MQ) and dom.js (isSideSheet) use the same query.
    ========================================================================================================== */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
   body.app { flex-direction: row; }
   .tabbar { order: -1; display: flex; flex-direction: column; justify-content: center; gap: 8px; height: auto;
             width: calc(var(--rail-w) + env(safe-area-inset-left)); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
@@ -1637,7 +1640,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
   .dash > .trend > .chart__canvas { inset: 18px 0 0; width: 100%; height: calc(100% - 18px); }
   .nums__grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
-@media (orientation: landscape) and (max-height: 359px) {
+@media (orientation: landscape) and (max-height: 359px) and (min-width: 700px) {
   .dash > .trend { display: none; }
   .dash > .hero::after { height: 14px; }
 }
@@ -1646,6 +1649,153 @@ button.cal__day:active::before { filter: brightness(1.06); }
   body.app { width: 100%; max-width: 600px; margin-inline: auto; border-inline: 1px solid var(--c-line); }
   .ride { width: 100%; max-width: 520px; max-height: 920px; margin: auto; }
   .sheet { width: min(100%, 560px); margin-inline: auto; }
+}
+
+/* ==========================================================================================================
+   14b. SHORT WINDOWS (§3.14, 1.1) — Android split screen (412 × 430 and 360 × 400 stacked, 455 × 412 side by
+        side), the pop-up view (360 × 320) and short browser tabs: every window under 610 px tall (the portrait
+        Main page needs 62 + 440 + 28 + 80 px) that is not the landscape cockpit. The live ride keeps the
+        portrait template with a 48 px header, a 24 px pager and 56 px controls. A Main page shorter than the
+        440 px its portrait rows need (here, or under a banner) shrinks its rows; the hero and the tiles then
+        adapt to their own height: tighter insets, the zone bar and then the hero foot give way, numbers are
+        sized to the room left (for Number size L, so S / M / L all fit), the medium level tile puts − / + side
+        by side, under 234 px only the hero and the medium tiles stay, and a page twice as wide as tall puts the
+        hero beside the tiles. The paused sheet puts the knob row first and Resume beside Hold to finish; the
+        summary's Done bar is one row; crash recovery puts Save beside Discard; the tab bar is 56 px.
+        ride-live.js marks a heart-rate hero without a reading .is-missing, so a short hero keeps the foot that
+        says why.
+   ========================================================================================================== */
+@media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {
+  :root { --rhead-h: 48px; --pager-h: 24px; --rc-h: 64px; --ride-ctl-h: 56px; --tabbar-h: 56px; }
+  .tab { gap: 2px; }
+  /* Ride header: 40 px goal ring, 28 px clock, 12 px sub-line; the 44 px chips keep their 48 px hit areas. */
+  .ride { grid-template-columns: 40px minmax(0, 1fr) auto; column-gap: 10px; }
+  .rhead__goal.ring, .rhead__goal .ring { --ring-sw: 12.5; width: 40px; height: 40px; }
+  .rhead__goal.ring--done .ring__center::after { width: 18px; height: 18px; }
+  .rhead__pct { font-size: 11px; }
+  .rhead__time { gap: 2px; }
+  .rhead__clock { font-size: calc(28px * var(--num-scale)); }
+  .rhead__sub { font-size: var(--fs-xs); }
+  /* Paused sheet: a 48 px icon tile and a 22 px title, the knob row first (riders turn the knob while stopped),
+     Resume beside Hold to finish. */
+  .sheet--pause .sheet__body { gap: 12px; padding-top: 14px; }
+  .pause__head { grid-template-columns: 48px minmax(0, 1fr) auto auto; }
+  .pause__ic { width: 48px; height: 48px; border-radius: 16px; }
+  .pause__ic .ic { width: 28px; height: 28px; }
+  .pause__title { font-size: 22px; }
+  .sheet--pause .pause__level { order: 1; }
+  .sheet--pause :is(.sofar, .goalbar, .pause__nudge, .pause__still, .pause__hint) { order: 2; }
+  .sheet--pause .sheet__actions { flex-direction: row; gap: 10px; }
+  .sheet--pause .sheet__actions > .btn { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); padding-inline: 12px; }
+  /* Summary: the resume link and Done share one row, as in landscape. Beside a 132 px Done the link has 184–236 px
+     (360–412 px windows): its parts wrap as whole phrases ("Ended too soon?" / "Resume ride · 4:57"), never a
+     word per line. */
+  .sticky-cta { flex-direction: row; align-items: center; gap: 12px; padding-top: 16px;
+                background: linear-gradient(to bottom, rgb(10 12 16 / 0), var(--c-bg) 16px); }
+  .sticky-cta > .btn--xl { flex: 1 1 0; width: auto; min-width: 0; min-height: 52px; }
+  .sticky-cta > .resume-link { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; column-gap: 6px; row-gap: 0;
+                               min-width: 0; min-height: 48px; padding-inline: 4px; text-align: left; }
+  .sticky-cta > .resume-link:not([hidden]) + .btn--xl { flex: 0 1 132px; }
+  html[data-route="summary"] .toast-root, html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root {
+    bottom: calc(env(safe-area-inset-bottom) + 92px); }
+  /* Crash recovery (§5.11): Save ride beside Discard under Resume ride, all 56 px, so a 320 px pop-up view keeps
+     every button on screen and the lines that say which ride it is (three stacked 64 px buttons left them 16 px). */
+  .sheet--recovery .sheet__actions { flex-flow: row wrap; gap: 10px; }
+  .sheet--recovery .sheet__actions > .btn { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); padding-inline: 12px; }
+  .sheet--recovery .sheet__actions > .btn:first-child:nth-last-child(3) { flex-basis: 100%; }
+  /* Customise ride screen: the tighter schematic of the landscape side sheet. */
+  .sheet--layout .sheet__lead { margin-bottom: 6px; }
+  .layout-map { gap: 6px; margin-bottom: 8px; padding: 8px; }
+  .layout-map__slot { min-height: 48px; padding-block: 6px; }
+  .layout-map__slot--b1, .layout-map__slot--b2 { min-height: 52px; }
+  .layout-map__slot--hero { min-height: 64px; }
+}
+@media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
+  @container ride-pages (max-height: 439px) {
+    .dash { gap: 8px; grid-template-rows: minmax(0, 1fr) clamp(80px, 29%, 116px) clamp(56px, 23%, 84px); }
+    .dash > :is(.tiles2, .tiles3) { gap: 8px; }
+  }
+  /* Medium tiles under 116 px (the vertical − / + stepper needs 8 + 48 + 4 + 48 + 8): a medium level tile puts its
+     label (or target chip) and number on top and − / + side by side below, as in a small slot. */
+  @container ride-pages (max-height: 399px) {
+    .tile--level.tile--big { flex-direction: column; }
+    .tile--level.tile--big::before, .tile--level.tile--big::after { width: auto; height: 4px; }
+    .tile--level.tile--big .tile__main { flex: 1 1 0; min-height: 0; flex-direction: row; align-items: center; gap: 4px;
+                                          margin: 0 6px 0 14px; }
+    .tile--level.tile--big .tile__label { margin-top: 0; }
+    .tile--level.tile--big .tile__main:has(> .tgt-chip:not([hidden])) > .tile__label { display: none; }
+    .tile--level.tile--big .tgt-chip { order: -1; margin-top: 0; }
+    .tile--level.tile--big .level-num { align-self: stretch; align-items: center; justify-content: flex-end; min-height: 0;
+                                         margin: 0 0 0 auto; }
+    .tile--level.tile--big .level-num .tile__num { font-size: calc(clamp(18px, (100cqh - 62px) * .9, 72px) * var(--num-scale)); }
+    .tile--level.tile--big .stepper { flex: none; height: 48px; flex-direction: row-reverse; gap: 4px; margin: 4px 4px 0; }
+    .tile--level.tile--big .stepper__btn { position: relative; flex: 1 1 0; width: auto; height: 100%; min-height: 0; }
+    .tile--level.tile--big .stepper__btn::before { content: ""; position: absolute; inset: 0 -2px; }
+  }
+  @container ride-pages (max-height: 233px) {
+    .dash { grid-template-rows: minmax(0, 1fr) clamp(80px, 40%, 116px); }
+    .dash > .tiles3 { display: none; }
+  }
+  /* A wide, short Main page (twice as wide as tall: 640 × 360, 600 × 412): the hero on the left, the medium tiles
+     over the small ones on the right, so all five tiles stay (not under 150 px, e.g. under a banner in a pop-up
+     view, where the stacked hero and medium tiles keep − / + usable). */
+  @container ride-pages (150px <= height <= 439px) and (min-aspect-ratio: 2) {
+    .dash { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
+            grid-template-areas: "hero t2" "hero t3"; }
+    .dash > .hero { grid-area: hero; }
+    .dash > .tiles2 { grid-area: t2; }
+    .dash > .tiles3 { grid-area: t3; display: grid; }
+  }
+  /* The hero under its portrait minimum (220 px; the queries read the content box, 2 px less): tighter insets;
+     under 180 px the zone bar and under 133 px the foot give way (a target-zone ride's on-target chip then takes
+     the zone pill's place; a heart-rate hero without a reading, .is-missing, keeps the foot that says why), under
+     76 px the label row too. The number fills what is left: (height − insets and rows) ÷ (.92 line height × 1.1
+     for Number size L). */
+  @container (max-height: 217px) {
+    .hero::before, .hero::after { height: 10px; }
+    .hero .zbar { margin-top: 6px; }
+    .hero__foot { margin-top: 4px; min-height: 26px; }
+    .hero__num { --fs-hero-p: clamp(32px, min((100cqh - 106px) * .98, 36cqi), 150px); }
+  }
+  @container (max-height: 177px) {
+    .hero .zbar { display: none; }
+    .hero__num { --fs-hero-p: clamp(32px, min((100cqh - 78px) * .98, 36cqi), 150px); }
+  }
+  @container (max-height: 130px) {
+    .hero:not(.is-missing) .hero__foot { display: none; }
+    .hero:not(.is-missing) .hero__foot:has(> .on-target:not([hidden])) { position: absolute; top: 9px; right: 16px; display: flex;
+                                                                          margin: 0; }
+    .hero:not(.is-missing) .hero__foot > :not(.on-target) { display: none; }
+    .hero:not(.is-missing):has(.on-target:not([hidden])) .zone-pill { display: none; }
+    .hero:not(.is-missing) .hero__num { --fs-hero-p: clamp(32px, min((100cqh - 48px) * .98, 36cqi), 150px); }
+  }
+  @container (max-height: 73px) {
+    .hero::before, .hero::after { height: 4px; }
+    .hero__top, .hero.is-missing .hero__foot,
+    .hero:not(.is-missing) .hero__foot:has(> .on-target:not([hidden])) { display: none; }
+    .hero .hero__num, .hero:not(.is-missing) .hero__num { --fs-hero-p: clamp(20px, min((100cqh - 8px) * .98, 36cqi), 150px); }
+  }
+  /* Tiles under their portrait minimum (medium 116 px, small 84 px; content box 2 px less): tighter insets and label
+     row, numbers sized to the room left (for Number size L); a missing heart-rate reason takes the dashes' place on
+     a medium tile and gets one line on a small tile under 63 px. */
+  @container (max-height: 113px) {
+    .tile--big:not(.tile--level)::before, .tile--big:not(.tile--level)::after { height: 8px; }
+    .tile--big .tile__top { min-height: 20px; }
+    .tile--big .tgt-chip { height: 20px; }
+    .tile--big .tile__num { --fs-tile-big: clamp(26px, min((100cqh - 36px) * .98, 44cqi), 72px); }
+    .tile--big.is-missing .tile__val { display: none; }
+    .tile--big.is-missing .tile__foot { display: -webkit-box; margin-top: auto; white-space: normal;
+                                        -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  }
+  @container (max-height: 81px) {
+    .tile--sm:not(.tile--level)::before, .tile--sm:not(.tile--level)::after { height: 6px; }
+    .tile--sm .tile__top { min-height: 18px; }
+    .tile--sm .tgt-chip { height: 18px; }
+    .tile--sm .tile__num { --fs-tile-sm: clamp(20px, min((100cqh - 30px) * .98, 34cqi), 44px); }
+  }
+  @container (max-height: 60px) {
+    .tile--sm.is-missing .tile__foot { -webkit-line-clamp: 1; line-clamp: 1; }
+  }
 }
 
 /* ==========================================================================================================
