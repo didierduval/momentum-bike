@@ -14,6 +14,7 @@ const WHOLE_MS = 5000;      // live lanes, "Whole ride": full redraw every 5 s
 const HIDE_MS = 2000;       // the scrub readout hides 2 s after release
 const XAXIS = 16;           // x-axis label row
 const HEAD = 14;            // lane header row: label left, value right
+const TICK_CLEAR = 4;       // pause ticks keep this far from the top lane's label and value
 const GAP = 4;              // space under each lane
 const FALLBACK = '#808080'; // used only when a token is missing (stylesheet not loaded)
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -704,7 +705,7 @@ function laneHeader(ctx, pal, lane, value, y0, left, right) {
   const vw = value
     ? label(ctx, pal, value, right, y0 + 11, { size: 12, weight: 700, color: '--c-text-1', align: 'right' })
     : 0;
-  return { labelRight: left + lw, valueLeft: right - vw };
+  return { labelLeft: left, labelRight: left + lw, valueLeft: right - vw };
 }
 
 function lapShade(ctx, pal, spans, x, left, right, bottom) {
@@ -729,13 +730,33 @@ function lapNumbers(ctx, pal, spans, x, left, right, head) {
   });
 }
 
-/** Pauses are not drawn (moving-time axis): a 4 px text-3 tick at the top edge marks each one. */
-function pauseTicks(ctx, pal, times, from, n, x) {
+/**
+ * x of each pause tick (a pause is a > 1.5 s step in `times`). Ticks that would touch the top lane's label or value
+ * (`head`, from laneHeader) are left out: right after "POWER" a tick reads as an apostrophe ("POWER'").
+ * @param {(number|null)[]} times streams.t
+ * @param {number} from first sample shown
+ * @param {number} n samples
+ * @param {(i: number) => number} x sample index → x
+ * @param {{ labelLeft: number, labelRight: number, valueLeft: number }|null} [head]
+ * @returns {number[]}
+ */
+export function pauseTickXs(times, from, n, x, head = null) {
   const ts = arr(times);
-  ctx.fillStyle = pal.get('--c-text-3');
+  const out = [];
   for (let i = Math.max(1, from); i < Math.min(n, ts.length); i += 1) {
-    if (isNum(ts[i]) && isNum(ts[i - 1]) && ts[i] - ts[i - 1] > 1.5) ctx.fillRect(x(i) - 0.75, 0, 1.5, 4);
+    if (!(isNum(ts[i]) && isNum(ts[i - 1]) && ts[i] - ts[i - 1] > 1.5)) continue;
+    const px = x(i);
+    if (head && ((px >= head.labelLeft - TICK_CLEAR && px <= head.labelRight + TICK_CLEAR)
+      || px >= head.valueLeft - TICK_CLEAR)) continue;
+    out.push(px);
   }
+  return out;
+}
+
+/** Pauses are not drawn (moving-time axis): a 4 px text-3 tick at the top edge marks each one. */
+function pauseTicks(ctx, pal, times, from, n, x, head) {
+  ctx.fillStyle = pal.get('--c-text-3');
+  for (const px of pauseTickXs(times, from, n, x, head)) ctx.fillRect(px - 0.75, 0, 1.5, 4);
 }
 
 /** Best-effort window: white 12 % across the lanes and a 2 px white bracket above the power lane. */
@@ -809,7 +830,7 @@ function drawLanes({ ctx, w, pal, scrubX }, st, live, opts) {
     y0 += lane.h;
   });
   lapNumbers(ctx, pal, spans, x, left, w, head);
-  pauseTicks(ctx, pal, s.t, from, n, x);
+  pauseTicks(ctx, pal, s.t, from, n, x, head);
   if (!live) xAxis(ctx, pal, n, x, w, bottom);
   if (live || scrubX === null || !bins.length) return {};
   const bn = bins[nearest(bins.map((it) => (it.x0 + it.x1) / 2), scrubX)];

@@ -8,7 +8,7 @@
 // deploy can never mix old files into the new cache. VERSION must therefore change with every deploy.
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 

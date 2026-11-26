@@ -623,7 +623,7 @@ export function openBikeNotListedSheet(ctx) {
       quiet(ctx.connectBike?.({ acceptAll: true }), 'connectBike');   // first: the chooser needs the tap
       ctx.feedback?.unlock?.();
       close();
-    }, icon('bluetooth'));
+    }, icon('bluetooth'), { 'data-chooser': 'true' });
   const diag = button('btn btn--ghost', t('help.diag'), () => {
     close();
     ctx.router?.go('#/diagnostics');
@@ -695,12 +695,13 @@ function connectionActions(ctx, close) {
   if (state !== 'connected') {
     if (bike.canReconnect || busy) {
       out.push(button(['btn btn--xl', busy && 'is-busy'], t('asleep.reconnectNow'),
-        () => quiet(ctx.reconnectBike?.(), 'reconnectBike'), icon('refresh'), { 'aria-busy': busy ? 'true' : null }));
+        () => quiet(ctx.reconnectBike?.(), 'reconnectBike'), icon('refresh'),
+        { 'aria-busy': busy ? 'true' : null, 'data-chooser': 'true' }));
     } else {
       out.push(button('btn btn--primary btn--xl', t('bike.connect'), () => {
         quiet(ctx.connectBike?.(), 'connectBike');
         ctx.feedback?.unlock?.();
-      }, icon('bluetooth')));
+      }, icon('bluetooth'), { 'data-chooser': 'true' }));
     }
   } else if (!rideActive(ctx)) {
     out.push(button('btn btn--ghost', t('bike.disconnect'), () => {
@@ -794,7 +795,7 @@ export function openHrStrapSheet(ctx) {
         () => {
           quiet(ctx.connectHrm?.(), 'connectHrm');   // first: the chooser needs the tap
           ctx.feedback?.unlock?.();
-        }, icon('heart'), { 'aria-busy': kind === 'busy' ? 'true' : null }));
+        }, icon('heart'), { 'aria-busy': kind === 'busy' ? 'true' : null, 'data-chooser': 'true' }));
     }
   };
   const onData = (r) => {

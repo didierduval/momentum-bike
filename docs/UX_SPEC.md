@@ -1432,7 +1432,8 @@ variants) · so-far grid · goal bar (goal rides) · knob level row · nudge / s
   pedal or press M to wake it."
 - Bike reconnects → toast "Bike reconnected"; the sheet switches to the Auto or Manual variant; Auto resumes on
   pedalling.
-- Landscape: the sheet is a side sheet; the left column (time, distance) stays visible.
+- Landscape: the sheet is a side sheet; the left column (time, distance) stays visible. At `max-height: 520px` the
+  knob level row comes before the so-far grid.
 
 **Target-zone ride** (goal type `zone`)
 - `.zbar__seg.is-target` bracket on the target zone; trend shows the target band.
@@ -1486,8 +1487,8 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   (or "from the bike"); actions "Reconnect now" (when not connected), `.btn--text` "Bike not listed?",
   `.btn--text` "Diagnostics".
 - **Demo bike sheet** (tap the bike chip in demo): "Cadence" range slider 0–120 rpm (default 85) · switch "Hold the
-  grips" · `.btn` "Stop pedalling" · `.btn` "Drop the connection" (simulates an 8 s disconnect) · `.btn--text` "Leave
-  demo" (only when no ride is active).
+  grips" · `.btn` "Stop pedalling" (Resume then lets the demo rider pedal again) · `.btn` "Drop the connection"
+  (simulates an 8 s disconnect) · `.btn--text` "Leave demo" (only when no ride is active).
 - **Heart-rate strap**: same sheet as on home.
 - **Knob picker** (tap the level number anywhere): title "Knob level", sub "now 8", lead "Turn the knob on your bike,
   then tap the same number." `.knob` grid 1–N; one tap selects, closes, 10 ms vibration, toast "Level 9";
@@ -1617,9 +1618,9 @@ Portrait (`.page`; head "History" + ⋯ → "Back up all rides" · "Restore a ba
    - `.wkbars`: 7 day bars, height = minutes that day ÷ max(60, the week's highest day); day letters M–S.
    - `.wk__goal`: 4 px bar, gradient fill = week minutes ÷ weekly goal (capped at 100 %).
 3. **Ride rows** (`.ride-row`, ≥ 76 px, a `.card`): date block (`.ride-row__dow` "WED", `.ride-row__dom` "25") ·
-   name + badges (PR, GOAL, DEMO) · meta "18:12 · 32:10 · 15.42 km" · KPI right: "171 W" + `.tag--est` (no power:
-   "142 bpm"; neither: "84 rpm") over "329 kcal" · bottom `.zmix` from `summary.powerZoneSecs` (else `hrZoneSecs`;
-   neither → no strip).
+   name + badges (PR, GOAL, DEMO) · meta "18:12 · 32:10 · 15.42 km" (on rows 340 px wide or less it wraps instead
+   of cutting off the distance) · KPI right: "171 W" + `.tag--est` (no power: "142 bpm"; neither: "84 rpm") over
+   "329 kcal" · bottom `.zmix` from `summary.powerZoneSecs` (else `hrZoneSecs`; neither → no strip).
    - Tap → `#/ride/<id>`. Long-press (500 ms) → sheet: Rename · Export TCX · Export CSV · Delete (confirm + Undo).
    - **No swipe-to-delete.** Months load progressively (infinite scroll by month).
 - Demo rides are listed (badge "DEMO") but excluded from month stats, week totals and bars.
@@ -1698,7 +1699,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Play a test | button row | | | plays the "ride started" sound + "Momentum is ready." |
 | Bike | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
 | | Knob levels | `.num-stepper` sheet | 4–32 | 16 | "How many clicks your resistance knob has." |
-| | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure ignores the knob. Use Estimate unless you know better." |
+| | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better." |
 | | Power calibration | `.num-stepper` sheet, step 5 % | 50–200 % | 100 % | "If the watts feel too high or low, nudge them here. Example: 90 rpm at level 8 → {w} W." (live example updates); sheet note "Changes make new rides harder to compare with old ones. Apply to earlier rides too?" + "Apply to earlier rides" |
 | | Speed | `.seg` | Bike · Virtual | Bike | "Bike matches your console. Virtual is the speed you'd ride on a flat road at this power (shown as est.)." |
 | | Calories from | `.seg` | Power · Heart rate · Bike | Power | "Heart rate needs steady readings (a strap is best) and your age." |
@@ -1749,8 +1750,10 @@ Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`
 ### 5.8 Diagnostics (`#/diagnostics`)
 `.topbar` back · "Diagnostics" · `.btn--text` "Copy report" (a `.txt` via Web Share or clipboard; no personal
 data). Sections (`.card`s):
-1. **Connection** (`.diag__kv`): state · name · protocol (FTMS / FitShow / CPS / CSC / demo) · manufacturer / model /
-   firmware · battery · notifications per second · last data age · reconnect attempts · `getDevices()` available.
+1. **Connection** (`.diag__kv`): state · name (when the device exposes none, the bike's saved name — real bike only,
+   never the demo; also in the report and the log capture header) · protocol (FTMS / FitShow / CPS / CSC / demo) ·
+   manufacturer / model / firmware · battery · notifications per second · last data age · reconnect attempts ·
+   `getDevices()` available.
    Buttons: "Connect (show all devices)" · "Disconnect" · "Use the demo bike".
 2. **What your bike shares** (`.diag__caps`): power, cadence, speed, distance, energy, heart rate, resistance,
    resistance control, power control — columns *declared* / *seen in data* / *used as* (e.g. "Power — firmware value
@@ -1759,13 +1762,16 @@ data). Sections (`.card`s):
 4. **Power check**: bike power vs estimate side by side, live ("Bike 13 W · Estimate 148 W at 80 rpm, level 8").
 5. **Machine status**: last FTMS status event.
 6. **Log** (`.diag__log`, 500 entries): `.chips` All · Received · Sent · Errors; pause / auto-scroll toggle;
-   monospace hex grouped by byte; "Copy log".
+   monospace hex grouped by byte; repeated notifications (same characteristic, bytes and decoded text) fold into one
+   line ending "· ×244 over 61 s" that updates in place (the copied log and the report add ", last 18:13:05.373");
+   any entry that is not a notification ends every run; "Copy log".
 7. **Bluetooth services** (`.diag__tree`): collapsible services → characteristics with properties.
 8. **Tools**: "Test sound" · "Test voice" · "Test vibration".
 While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
 
 ### 5.9 Onboarding (first launch overlay, `.onb`)
-Three steps; `.onb__dots` shows progress; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
+Three steps; `.onb__dots` shows progress; at first launch the onboarding title takes focus for screen readers,
+without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
 (`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
 1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: bluetooth
    "Connects to your bike over Bluetooth" · target "Goals and streaks that keep you going" · shield "Your rides
@@ -1799,7 +1805,8 @@ and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
   screen’)."
 - **Update**: when a new service worker is waiting and no ride is active → toast "A new version of Momentum is
   ready." with action "Reload" (10 s). If ignored, Settings › Version shows the update banner. During a ride the offer
-  waits until the ride is saved. Reload = `postMessage('SKIP_WAITING')` → page reloads once.
+  waits until the ride is saved. Reload = `postMessage('SKIP_WAITING')` → page reloads once. The new version
+  downloads as `<file>?v=<version>` and is stored under the plain URL.
 
 ### 5.11 Crash-recovery dialog (on launch with `kv 'activeRide'`)
 Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
@@ -1839,6 +1846,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
 | Live ride | grips not held / grips never send heart rate | HR tile `--` + "Hold the grips" / "No reading from the grips — try a strap" |
 | Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
+| Any | the app can't start (a file didn't download, two versions mixed, no start signal 10 s after load while visible, or the stylesheet failed twice) | "Momentum couldn't start" + "Reload" (unregisters this app's service worker and deletes its `momentum-shell-*` caches, never the rides; offline it only reloads) |
 
 ---
 
@@ -1857,7 +1865,8 @@ can see where the watts came from.
 
 Formatting: integers have no thousands separator below 10 000; decimals use `Intl.NumberFormat` with the phone's
 locale (`navigator.language`: decimal comma on a de-DE phone); date words follow the English UI with day-first
-'en-GB' patterns ("Wed 25 Nov", "November 2026") while the 12 / 24-hour clock follows the phone; times are `m:ss`
+'en-GB' patterns (`DATE_LOCALE`: "Wed 25 Nov", "November 2026" — History, Detail, Progress, and the home greeting date
+and week-strip letters) while the 12 / 24-hour clock follows the phone; times are `m:ss`
 below 1 h and `h:mm:ss` above; `null` → `--` (text-3); a real zero → `0`.
 
 | Metric (key) | Label | Unit · decimals | Main | Nums | Graph | Laps | Summary | Hist | Prog | est. | When unavailable |
@@ -1978,9 +1987,9 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 
 | Control | Rule |
 |---|---|
-| Hold to finish | **1200 ms** linear; vibrate 10 ms at start, 40 ms at completion; early release rewinds in **150 ms** + hint for 2 s; plain click → confirm dialog |
+| Hold to finish | **1200 ms** linear; vibrate 10 ms at start, 40 ms at completion; early release rewinds in **150 ms** + hint for 2 s; plain click → confirm dialog; after a completed hold the next click and context menu within about **800 ms** are swallowed, so the release can't land on the control that replaced the button |
 | Unlock (lock chip) | **1000 ms**; same fill / rewind / dialog fallback ("Unlock the screen?" Unlock / Keep locked) |
-| Long-press (explain, history row actions) | **500 ms**; cancelled if the pointer moves > **10 px** (it is a swipe); 10 ms vibration when it fires |
+| Long-press (explain, history row actions) | **500 ms**; cancelled if the pointer moves > **10 px** (it is a swipe); 10 ms vibration when it fires; the next click and context menu within about **800 ms** are swallowed, so the release can't land on the control that replaced the pressed one |
 | Pause | 600 ms debounce · Resume 600 ms · Lap **2 s** · Start ride 1 s · level − / + 150 ms, held → repeat 4 / s after 500 ms · all other buttons 300 ms |
 | Destructive actions | never one tap: Finish = hold (the "Still riding?" card's one-tap "Finish and save" is the single exception — the app asked first and Resume ride undoes it); Discard / Delete = confirm + 10 s Undo; Delete all data = confirm + type DELETE |
 
@@ -2043,7 +2052,8 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - **Orientation:** CSS only (§3.3); slots, page and scroll position are kept; charts redraw on `ResizeObserver`.
 - **Full screen:** ⋯ switch; leaving full screen by the system gesture updates the switch and `display.fullscreen`.
   Browsers allow `requestFullscreen()` only inside a tap, so when `display.fullscreen` is on the app requests it at
-  the next tap on the live ride (Start ride, Resume, Lap or anywhere) — never from an auto-start.
+  the next tap on the live ride (Start ride, Resume, Lap or anywhere) — never from an auto-start, and never from a tap
+  on a control that opens the Bluetooth chooser (marked `data-chooser`).
 - **One window:** §3.1 (Web Lock `momentum-main`).
 
 ### 7.12 Zones, target zones and the bike recipe
@@ -2633,7 +2643,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.wake.offWarn` | Without this, Android may stop Momentum when the screen turns off and your ride stops recording. |
 | `set.test` / `set.testVoice` | Play a test / Momentum is ready. |
 | `set.bike.forget` / `set.bike.forgetConfirm` | Forget this bike / Forget {name}? You'll pick it from the list next time. |
-| `set.power.bikeWarn` | Your bike's own figure ignores the knob. Use Estimate unless you know better. |
+| `set.power.bikeWarn` | Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better. |
 | `set.cal.example` | Example: 90 rpm at level 8 → {w} W. |
 | `set.cal.note` | Changes make new rides harder to compare with old ones. Apply to earlier rides too? |
 | `set.storage.ok` / `set.storage.no` / `set.storage.protect` / `set.storage.na` | {size} · protected (+ `i-check`) / {size} · not protected / Protect / Storage details aren't available in this browser. |
@@ -2719,7 +2729,8 @@ Shared rules (`js/ui/charts.js`):
 - No animation anywhere in charts (rings are SVG, §10.11). In the live ride, drawing never exceeds 1 frame per second.
 - Gridlines 1 px solid `--c-grid`; axis labels 11 px text-3, tabular; at most one y-axis per lane (no dual axes); a
   second measure gets its own lane on the same time axis. Text is never drawn in a series colour.
-- Pauses are not drawn (the x-axis is moving time); pause positions get a 4 px text-3 tick at the top edge.
+- Pauses are not drawn (the x-axis is moving time); pause positions get a 4 px text-3 tick at the top edge, left out
+  where it would touch the top lane's label or value (next to "POWER" it reads as an apostrophe).
   Missing samples are gaps (no interpolation across `null`).
 - A legend (`.chart__legend`) whenever two or more series share a panel. `role="img"` + an `aria-label` summary on
   every `.chart` (e.g. "Power over 32 minutes, average 168 watts, mostly zone 3").
@@ -2751,8 +2762,8 @@ Shared rules (`js/ui/charts.js`):
   ≥ 2 px rule). Defaults: HR and Cadence on; Level on for manual-knob rides.
 - y labels on the power lane every 100 W (11 px text-3, left); x labels every 5 / 10 / 15 / 30 min (whichever gives
   4–7 labels).
-- Lap shading + numbers; tapping a Best-efforts row highlights that window across lanes (white 12 % fill, 2 px white
-  bracket above the power lane) and scrolls the chart into view.
+- Lap shading + numbers (a lap number or pause tick never touches the POWER lane label); tapping a Best-efforts row highlights
+  that window across lanes (white 12 % fill, 2 px white bracket above the power lane) and scrolls the chart into view.
 - Scrub readout: "31:14 · 229 W · Z4 · 161 bpm · 92 rpm · level 9".
 - No power: the Power lane is replaced by the Cadence lane at 104 px.
 
@@ -2859,9 +2870,10 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
 
 ### 11.2 App icon concept ("ring + go", from the Momentum direction)
-- Near-black rounded square `#0A0C10`; a thick **80 % progress ring** in the sunset gradient (`#FF8A4C` →
-  `#FF2E93`, top-left to bottom-right) on a `#262B37` track, starting at 12 o'clock; a bold `#F3F5F9` **forward
-  chevron** in the centre (momentum, play, keep going). Reads at 48 px and in one colour.
+- Near-black rounded square `#0A0C10`; a thick **80 % progress ring** in the sunset gradient (`#FF8A4C` at the
+  start of the arc → `#FF2E93` at its end, as in the PNGs; in the SVG the stops run `#FF2E93` → `#FF8A4C`, and the
+  ring's rotate(-90) puts them bottom-left → top-right) on a `#262B37` track, starting at 12 o'clock; a bold
+  `#F3F5F9` **forward chevron** in the centre (momentum, play, keep going). Reads at 48 px and in one colour.
 - Files: `assets/icons/icon.svg`, `icon-192.png`, `icon-512.png` (purpose `any`, rounded square),
   `icon-maskable-512.png` (full-bleed `#0A0C10`, same artwork — the ring's outer radius is 172 / 512 = 34 % of the
   canvas, inside the 40 % maskable safe radius). Monochrome (Android themed icon / notification badge): ring + chevron
@@ -2869,7 +2881,7 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-    <stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/></linearGradient></defs>
+    <stop offset="0" stop-color="#FF2E93"/><stop offset="1" stop-color="#FF8A4C"/></linearGradient></defs>
   <rect width="512" height="512" rx="112" fill="#0A0C10"/>
   <circle cx="256" cy="256" r="150" fill="none" stroke="#262B37" stroke-width="44"/>
   <circle cx="256" cy="256" r="150" fill="none" stroke="url(#g)" stroke-width="44" stroke-linecap="round"
@@ -2969,6 +2981,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 
 ## Appendix B — To verify on the real TEB6 (affects copy and defaults, not structure)
 - Which 2AD2 fields arrive (power, heart rate, energy, resistance); whether grip heart rate arrives on 2AD2 or 0x180D.
+  **Answered** (BRIEF §1.9): all four arrive, each record split over two notifications (resistance always 0, power
+  exactly 2 × cadence); grip heart rate arrives on 0x180D at about 4 Hz and is copied into 2AD2.
 - Exact speed ratio (assumed ≈ 0.258 km/h per rpm) — used only for the distance-goal time hint.
 - Whether the BLE link drops when the console sleeps (4 min) or the console keeps notifying zeros. §7.18 relies on
   it: a phone left on the Ride screen holds the bike until that drop.
@@ -2976,17 +2990,21 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
   when Chrome freezes the page) Momentum lets go, and a laptop can then connect; turning the screen on again
   reconnects silently. On a laptop: a covered or minimised Chrome window counts as hidden (30 s).
 - Whether removing the Android pairing (gear → Forget / Unpair) lets Momentum and Kinomap connect again.
+  **Answered** (BRIEF §1.9): yes — with the pairing every app failed to connect; neither app needs it.
 - Whether the advertised name is exactly "Toputure TEB6" (chooser hint) and whether a second "Sport0x-…" identity
   appears.
 - Whether the power model (k from 0.60 to 1.80 over 16 levels) feels right; default calibration stays 100 %.
 - Haptic strength in the user's holder; Chrome behaviour with the screen off (wake lock is mandatory).
 - Whether the FTMS heart-rate field is 0 while the grips are released (handled as "no reading") and whether the TEB6
   ever sends grip heart rate at all (if not, the HR tile says "No reading from the grips — try a strap").
+  **Answered** (BRIEF §1.9): the field is 0 while the grips are released (the same `00 00` as 0x180D), and grip
+  heart rate does arrive.
 - If the TEB6 sends **no speed field**, the "Bike" speed source falls back to virtual speed (est.), which won't match
   the console; a cadence × 0.258 km/h fallback would — decide after the capture.
 - Whether the console sends notifications while the pedals are still (the Ready card's 15 s / 30 s "no data" copy
   assumes it may not).
 - Whether switching the console to imperial (hold M for 6 s) changes the BLE speed values (FTMS should stay km/h;
-  Momentum converts units itself).
+  Momentum converts units itself). **Answered** (BRIEF §1.9): only the FitShow frames change (speed in mph, distance
+  in 0.01 mile); FTMS stays metric.
 - The error text Chrome gives when a reconnect fails with Bluetooth switched off (drives the "Bluetooth is off"
   variant; if it can't be told apart, that variant never shows and the normal reconnecting variants apply).

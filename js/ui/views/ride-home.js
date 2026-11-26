@@ -7,7 +7,7 @@
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
-import { DASH, isNum, fmtInt, fmtDayLabel, greetingKey } from '../../core/format.js';
+import { DASH, DATE_LOCALE, isNum, fmtInt, fmtDayLabel, greetingKey } from '../../core/format.js';
 import { weekProgress, streak, isDemoRide } from '../../ride/metrics.js';
 import {
   openGoalSheet, openConnectionSheet, openBikeNotListedSheet, openHrStrapSheet, openDemoSheet, pressRepeat, goalEnv,
@@ -201,7 +201,7 @@ export function streakLine(st, week) {
  * @param {object[]} rides saved rides (any order)
  * @param {{ weeklyMinutes?: number, now?: number, locale?: string }} [opts]
  */
-export function weekModel(rides, { weeklyMinutes = 150, now = Date.now(), locale } = {}) {
+export function weekModel(rides, { weeklyMinutes = 150, now = Date.now(), locale = DATE_LOCALE } = {}) {
   const w = weekProgress(rides, weeklyMinutes, now);
   const st = streak(rides, now, { weeklyMinutes: w.goal });
   const letter = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
@@ -236,11 +236,12 @@ export function greetingText(name, now = Date.now()) {
 }
 
 /**
- * Greeting date line, e.g. "Wednesday 25 November" (device locale, lead decision D10; CSS uppercases it).
+ * Greeting date line, e.g. "Wednesday 25 November": English words in DATE_LOCALE like History, Detail and Progress
+ * (1.0.2; clock times keep the device locale); CSS uppercases it.
  * @param {number} [now]
  * @param {string} [locale]
  */
-export function greetDate(now = Date.now(), locale) {
+export function greetDate(now = Date.now(), locale = DATE_LOCALE) {
   return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(now));
 }
 

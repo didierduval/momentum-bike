@@ -6,6 +6,8 @@
 // copy of UX_SPEC §9.5 / §9.7 (CONTRACT_CHANGES §7 puts them here because ride names are stored data).
 
 export const DASH = '--';
+/** Date words follow the English UI with day-first 'en-GB' patterns (UX §6): History, Detail, Progress, Ride home. */
+export const DATE_LOCALE = 'en-GB';
 export const KM_PER_MI = 1.609344;
 export const LB_PER_KG = 2.2046226218;
 /** True minus sign (U+2212) for signed values. */

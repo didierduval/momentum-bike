@@ -26,6 +26,7 @@ const DRAG_DISMISS_PX = 80;      // UX §3.8: drag the handle > 80 px
 const HOLD_TAP_MAX_MS = 250;     // a shorter press is a tap → the confirm dialog
 const HOLD_HINT_MS = 2000;       // "Hold a little longer to finish"
 const HOLD_SLIDE_PX = 16;        // the finger may drift this far outside a hold button
+const RELEASE_SWALLOW_MS = 800;  // after a completed hold / long-press, the release's click is swallowed this long
 const LOCK_TOAST_MS = 3000;      // UX §7.10: locked-touch toast at most every 3 s
 const FIT_RATIO = 0.58;          // UX §4.6 fit rule: average numeral width / font size
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
@@ -760,6 +761,52 @@ export function holdReleaseAction(pressMs, holdMs, tapMaxMs = HOLD_TAP_MAX_MS) {
 }
 
 /**
+ * After a completed hold or long-press: swallow the next click and context menu anywhere on the page, so lifting the
+ * finger cannot activate the control that replaced the pressed one (the summary's Done after Hold to finish, a sheet
+ * that opened under the finger). With `pointerId` the finger is still down and the `ms` window starts when it lifts.
+ * The guard goes after one swallowed click, on the next pointerdown or keydown (a new, deliberate action, so keyboard
+ * activation is never eaten), after the window, or after 10 s at most.
+ * @param {{ pointerId?: number|null, ms?: number, target?: EventTarget|null }} [opts]
+ * @returns {() => void} remove the guard
+ */
+export function swallowNextClick({ pointerId = null, ms = RELEASE_SWALLOW_MS, target = globalThis } = {}) {
+  if (typeof target?.addEventListener !== 'function') return () => {};
+  let held = pointerId;
+  let timer = 0;
+  let cap = 0;
+  let on = true;
+  const off = () => {
+    if (!on) return;
+    on = false;
+    clearTimeout(timer);
+    clearTimeout(cap);
+    for (const [type, fn] of types) target.removeEventListener(type, fn, CAPTURE);
+  };
+  const startWindow = () => {
+    clearTimeout(timer);
+    timer = setTimeout(off, ms);
+  };
+  const onClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation?.();
+    off();
+  };
+  const onMenu = (e) => e.preventDefault();
+  const onLift = (e) => {
+    if (held === null || e.pointerId !== held) return;
+    held = null;
+    startWindow();
+  };
+  const types = [['click', onClick], ['contextmenu', onMenu], ['pointerdown', off], ['keydown', off],
+    ['pointerup', onLift], ['pointercancel', onLift]];
+  for (const [type, fn] of types) target.addEventListener(type, fn, CAPTURE);
+  if (held === null) startWindow();
+  cap = setTimeout(off, 10_000);
+  return off;
+}
+
+/**
  * Make `button` a hold-to-confirm control (`.btn--hold`, or the lock chip): `--p` 0→1 while held (`.is-holding`),
  * 10 ms vibration at the start and 40 ms at completion, `.is-done` + "Saving…" when done, rewind + hint on an
  * early release (`.is-early` for 2 s). A click without a completed hold (tap, Enter / Space, TalkBack) opens
@@ -809,7 +856,7 @@ export function holdButton(button, opts = {}) {
       if (words && st.state === 'idle') setText(idleText);
     }, HOLD_HINT_MS);
   };
-  const complete = (fromHold) => {
+  const complete = (fromHold, heldPointer = null) => {
     cancelAnimationFrame(st.raf);
     clearHint();
     Object.assign(st, { state: 'done', pointer: null, raf: 0 });
@@ -818,7 +865,10 @@ export function holdButton(button, opts = {}) {
     button.setAttribute('aria-busy', 'true');
     setP(1);
     if (words) setText(words.done);
-    if (fromHold) vibrate(40);
+    if (fromHold) {
+      vibrate(40);
+      swallowNextClick({ pointerId: heldPointer });   // the release must not land on what replaces this button
+    }
     finishDone(onDone, () => { if (!st.disposed) toIdle(); });
   };
   const frame = () => {
@@ -832,14 +882,15 @@ export function holdButton(button, opts = {}) {
       st.raf = requestAnimationFrame(frame);
       return;
     }
-    st.awaitUp = st.pointer;                         // the finger is still down: swallow the click after it lifts
-    complete(true);
+    const held = st.pointer;
+    st.awaitUp = held;                               // the finger is still down: swallow the click after it lifts
+    complete(true, held);
   };
-  const release = (cancelled) => {
+  const release = (cancelled, stillDown = false) => {
     const action = holdReleaseAction(performance.now() - st.pressAt, ms, tapMaxMs);
     if (action === 'done') {
       st.mute = cancelled ? 0 : performance.now() + 500;
-      complete(true);
+      complete(true, stillDown ? st.pointer : null);
       return;
     }
     toIdle();
@@ -859,7 +910,7 @@ export function holdButton(button, opts = {}) {
   };
   const onMove = (e) => {
     if (st.state !== 'holding' || e.pointerId !== st.pointer) return;
-    if (outsideRect(button.getBoundingClientRect(), e.clientX, e.clientY, HOLD_SLIDE_PX)) release(true);
+    if (outsideRect(button.getBoundingClientRect(), e.clientX, e.clientY, HOLD_SLIDE_PX)) release(true, true);
   };
   const onUp = (e) => {
     if (e.pointerId === st.awaitUp) {
@@ -997,10 +1048,12 @@ export function longPress(el, { ms = 500, tolerancePx = 10, onFire, selector = n
   };
   const fire = () => {
     const target = press?.target;
+    const pointerId = press?.id ?? null;
     cancel();
     if (!target) return;
     swallowClick = true;
     vibrate(10);
+    swallowNextClick({ pointerId });   // the release must not land on a control onFire puts under the finger
     safeCall(onFire, target);
   };
   const onDown = (e) => {

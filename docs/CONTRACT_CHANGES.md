@@ -191,6 +191,11 @@ Behaviour additions:
   (≤ 5 s old) wins over the FTMS field. The recorder therefore never sees a fake 0 bpm.
 - `setResistance(level)` resolves `true` when the control point accepts; the UI confirms through the reported
   resistance (UX §7.9).
+- Diagnostics log (1.0.1, `BleDevice` in `js/ble/base.js`, so the strap too): `getLog()` entries are `{ seq, at,
+  kind, text, uuid?, hex?, count?, lastAt? }` (`seq` per device, never reused). Repeats of a notification (same
+  characteristic, bytes and decoded text) fold into one entry: `count` (≥ 2) identical notifications, the first at
+  `at`, the last at `lastAt`; a repeat emits `'log'` with the updated entry (same `seq`). Any other entry (info, read,
+  write, error) ends every run (UX §5.8).
 
 `BikeHub` proxies the new members (`lastErrorCode`, `reconnectAttempt`, `nextRetryAt`, `lastDataAt`,
 `canReconnect`, `reconnect()`, `setRetryForever()`) and forwards `'retry'`.
@@ -595,6 +600,12 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
 ### 8.1 Shell and router
 - `index.html` adds the icon sprite (UX §11.1, incl. `#g-ring`), `#sr-live`, and `<html data-ride data-route
   data-lock>`; `app.js` keeps them current.
+- Boot watchdog (1.0.1): an inline script in the `<head>` of `index.html`, before the stylesheet and the entry
+  module, shows "Momentum couldn't start" with Reload (it first unregisters this app's service worker and deletes only
+  its `momentum-shell-*` caches; offline it only reloads; UX §5.12) when `js/app.js` or a module it imports
+  can't be downloaded, a module of this app fails to load (a SyntaxError, e.g. two versions mixed), no start signal
+  arrives 10 s after `load` while the page is visible, or `css/app.css` fails twice (one retry as `css/app.css?r=1`).
+  The signal: `window.__momentumBooted = true`, the first statement of the `if (IS_BROWSER)` block in `js/app.js`.
 - Router: parses query strings (`?new=1`, `?go=1`); `data-route` = `ride|history|detail|summary|progress|settings|
   diagnostics`; **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
   `{ overlay: id }` history states (same hash) so Back closes them; the live view pushes a guard state (UX §7.11).
@@ -685,7 +696,8 @@ hidden; drops speech queued > 5 s).
 9. SW update offers are deferred while a ride is active (UX §5.10).
 10. Records cache → `recorder.setRecords(bests)` at each ride start (null when fewer than 3 earlier non-demo rides).
 11. `display.fullscreen` on → the live view calls `requestFullscreen()` inside the next tap on the ride screen (never
-    from an auto-start); `fullscreenchange` keeps the setting in sync (UX §7.11).
+    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser);
+    `fullscreenchange` keeps the setting in sync (UX §7.11).
 12. Auto-lock: while riding with `ride.autoLock` on, `dom.idleTimer(rideRoot, 10000, () => ctx.ui.lock.set(true))`;
     pausing suspends the lock, finishing clears it (UX §7.10).
 13. Letting go (1.0.1, ARCHITECTURE §10 D13, UX §7.18): with no ride active, `realBike` and `hrm` (connected or
@@ -725,8 +737,10 @@ hidden; drops speech queued > 5 s).
 }
 ```
 No `orientation` member (respect the phone's rotation lock). Service-worker cache prefix `momentum-shell-`; the
-`activate` step deletes **only** caches whose name starts with `momentum-shell-` and is not the current version (on a
-shared origin such as `<user>.github.io` other apps' caches live next to ours).
+install (1.0.1) fetches each precached file as `<file>?v=<VERSION>` with `cache: 'reload'` and stores it under the
+plain URL (lookups ignore the query), so `VERSION` must change with every deploy; the `activate` step deletes
+**only** caches whose name starts with `momentum-shell-` and is not the current version (on a shared origin such as
+`<user>.github.io` other apps' caches live next to ours).
 
 ---
 

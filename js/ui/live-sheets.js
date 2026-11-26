@@ -549,10 +549,11 @@ export function openPausedSheet(ctx, opts = {}) {
   // actions
   const resumeBtn = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, dom.icon('play', 'ic--fill'),
     t('pause.resume'));
-  const reconnectBtn = h('button', { class: 'btn btn--xl', type: 'button', hidden: true }, dom.icon('refresh'),
-    t('pause.reconnect'));
-  const connectBtn = h('button', { class: 'btn btn--primary btn--xl', type: 'button', hidden: true },
-    dom.icon('bluetooth'), t('pause.connect'));
+  // data-chooser: the ride screen's full-screen request leaves these taps alone (a chooser needs the activation)
+  const reconnectBtn = h('button', { class: 'btn btn--xl', type: 'button', hidden: true, 'data-chooser': 'true' },
+    dom.icon('refresh'), t('pause.reconnect'));
+  const connectBtn = h('button', { class: 'btn btn--primary btn--xl', type: 'button', hidden: true,
+    'data-chooser': 'true' }, dom.icon('bluetooth'), t('pause.connect'));
   const holdBtn = h('button', { class: 'btn btn--hold', type: 'button' }, h('span', { class: 'btn__fill', 'aria-hidden': 'true' }),
     h('span', { class: 'btn__label' }, dom.icon('stop', 'ic--sm ic--fill'), t('hold.label')));
   const finishAsk = { title: t('finish.title'), body: '', okText: t('finish.save'), cancelText: t('finish.keep') };

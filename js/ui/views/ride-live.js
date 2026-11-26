@@ -1895,7 +1895,9 @@ function createLiveView(root, ctx) {
 
   // ---- full screen at the next tap when remembered (UX §7.11) ----
   let requestedFullscreen = false;
-  listen(globalThis.document, 'click', () => {
+  listen(globalThis.document, 'click', (e) => {
+    // requestFullscreen() uses up the tap's user activation, which the Bluetooth chooser (requestDevice) needs
+    if (e?.target?.closest?.('[data-chooser]')) return;
     const doc = globalThis.document;
     if (ctx.settings?.display?.fullscreen !== true || doc.fullscreenElement || doc.fullscreenEnabled === false) return;
     const req = doc.documentElement?.requestFullscreen;

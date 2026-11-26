@@ -174,11 +174,14 @@ class BikeConnection extends Emitter {
   // Control (resolve true on success, false/throw-free when unsupported or rejected):
   async setResistance(level), async setTargetPower(watts), async setSimulation({ grade, windSpeed, crr, cw }),
   async startWorkout(), async pauseWorkout(), async stopWorkout()   // FTMS start/resume, pause, stop (no-op if unsupported)
-  getLog()                        // diagnostics ring buffer (max 500): { at, kind: 'info'|'rx'|'tx'|'error', text, uuid?, hex? }
+  getLog()                        // diagnostics ring buffer (max 500): { seq, at, kind: 'info'|'rx'|'tx'|'error', text,
+                                  //   uuid?, hex?, count?, lastAt? } — `count` (≥ 2) identical notifications folded
+                                  //   into one entry, the first at `at`, the last at `lastAt`
   getGattTree()                   // [{ uuid, name, characteristics: [{ uuid, name, properties: string[] }] }]
 }
 // events: 'state' (state string), 'data' (Reading), 'info' ({info, capabilities}),
-//         'log' (entry), 'machine-status' ({ code, name, ... } from FTMS 0x2ADA), 'error' (message)
+//         'log' (entry; a repeat emits the updated entry, same seq), 'machine-status' ({ code, name, ... } from
+//         FTMS 0x2ADA), 'error' (message)
 ```
 Behaviour:
 - `connect()`: `requestDevice` with filters (services FTMS / CPS / CSC / FitShow, name prefixes
@@ -425,7 +428,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `reading.first`, HR filter 30–240, simulator profiles + `dropConnection`) is binding and is
   layered on top of the existing BLE modules.
 - **D10 Copy and locale.** All UI strings live in `js/ui/strings.js` (English). Numbers use `.` as
-  the decimal separator (`js/core/format.js`); dates/times use `Intl` with the device locale.
+  the decimal separator (`js/core/format.js`); dates/times use `Intl`: date words with the day-first
+  `DATE_LOCALE` ('en-GB', UX §6), clock times with the device locale.
 - **D11 Partial readings.** See §5: notifications are emitted immediately; no More-Data merging.
 - **D12 Tests.** `npm test` stays green. Every pure module has unit tests, including the vectors in
   `CONTRACT_CHANGES.md` §4.2 and research BRIEF §4.14 items 1–5, 8 (GE 0.22: 720 kJ → 782 kcal), 12.

@@ -5,7 +5,7 @@
 // never counted. Pure helpers are exported for tests/history-logic.test.mjs; the view reaches the app only via `ctx`.
 
 import {
-  DASH, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
+  DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
 import { parseBackup as parseBackupText } from '../../data/db.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
@@ -16,8 +16,11 @@ import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './sett
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
 
-/** Date words follow the English UI with day-first 'en-GB' patterns (UX §6). */
-export const DATE_LOCALE = 'en-GB';
+/** Date words follow the English UI with day-first 'en-GB' patterns (UX §6); one constant, in core/format.js. */
+export { DATE_LOCALE };
+
+/** "13.35 km" → "13.35 km" with a no-break space, so a wrapping line never splits a value from its unit. */
+export const keepTogether = (text) => String(text ?? '').replace(/ /g, ' ');
 const HIGHLIGHT_MS = 1000;          // calendar tap → the ride row is highlighted for 1 s (UX §5.5)
 const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight starts counting
 const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
@@ -562,8 +565,10 @@ class HistoryView {
       h('span', { class: 'ride-row__main' },
         h('span', { class: 'ride-row__name' }, h('span', null, displayName(ride)),
           rideBadges(ride).map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
+        // non-breaking spaces inside each part: a narrow row wraps the line at the " · " only, never "13.35 / km"
         h('span', { class: 'ride-row__meta' }, t('hist.row.meta', {
-          clock: fmtClock(ride.startedAt), time: fmtDuration(s.movingSec), distance: distanceText(s.distanceM, units),
+          clock: keepTogether(fmtClock(ride.startedAt)), time: fmtDuration(s.movingSec),
+          distance: keepTogether(distanceText(s.distanceM, units)),
         }))),
       h('span', { class: 'ride-row__kpi' },
         kpi && h('span', { class: 'ride-row__kpi-main' }, `${kpi.value} ${kpi.unit}`,

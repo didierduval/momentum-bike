@@ -41,7 +41,7 @@ Rides are stored only in this browser on your phone. Use **Settings → Back up 
 The site is served by GitHub Pages straight from the `main` branch (**Settings → Pages → Deploy from a branch → main, / (root)**). Every push to `main` goes live about a minute later.
 
 - Keep the empty **`.nojekyll`** file at the root. It turns off GitHub's Jekyll build, which otherwise fails on the design notes in `docs/` and publishes nothing. Without Jekyll the branch is published exactly as it is (including `docs/` and `dev/`), so keep local files such as `.claude/` out of it; `.gitignore` already skips that folder.
-- To ship an update, change `APP_VERSION` in `js/app.js` and `VERSION` in `sw.js` to the same new value (the tests check that they match). Installed copies then download the new version and offer **Reload**.
+- Every deploy needs a new `VERSION` in `sw.js` and the same value as `APP_VERSION` in `js/app.js` (the tests check that they match), even for a small fix: the app downloads each file as `?v=<VERSION>`, and GitHub's CDN caches each `?v=` URL separately, so a reused version could serve old bytes. Installed copies then download the new version and offer **Reload**.
 
 ## For developers
 

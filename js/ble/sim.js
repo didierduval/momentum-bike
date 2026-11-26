@@ -379,6 +379,9 @@ export class SimulatedBike extends Emitter {
   /** @returns {boolean} the rider model pedals on its own */
   get autoPedal() { return this.#autoPedal; }
 
+  /** @returns {number|null} the cadence forced with setRider() (0 = "Stop pedalling"), null when the model decides */
+  get forcedCadence() { return this.#forcedCadence; }
+
   /** @returns {string} 'idle'|'connecting'|'connected'|'reconnecting'|'disconnected' */
   get state() { return this.#state; }
 
@@ -621,6 +624,19 @@ export class SimulatedBike extends Emitter {
     }
     if (grips === null) this.#forcedGrips = null;
     else if (typeof grips === 'boolean') this.#forcedGrips = grips;
+  }
+
+  /**
+   * Demo: Resume after "Stop pedalling" (a forced 0 rpm) or with an idle rider hands the cadence back to the model
+   * and lets the rider pedal on their own, so the demo can't dead-end in auto-pause. A chosen cadence (> 0) stays.
+   * @returns {boolean} whether the rider was released
+   */
+  resumePedalling() {
+    if (this.#forcedCadence !== null && this.#forcedCadence > 0) return false;
+    const changed = this.#forcedCadence === 0 || !this.#autoPedal;
+    this.#forcedCadence = null;
+    this.setAutoPedal(true);
+    return changed;
   }
 
   /**

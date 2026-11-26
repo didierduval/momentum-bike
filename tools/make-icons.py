@@ -1,7 +1,9 @@
 """Generate the Momentum app icons (PNG + SVG) — "ring + go" concept from docs/UX_SPEC.md.
 
-Near-black rounded square, an 80 % progress ring in the sunset gradient (#FF8A4C → #FF2E93)
-starting at 12 o'clock on a dark track, and a bold white forward chevron in the centre.
+Near-black rounded square, an 80 % progress ring in the sunset gradient (#FF8A4C at the start of
+the arc → #FF2E93 at its end) starting at 12 o'clock on a dark track, and a bold white forward
+chevron in the centre. In the SVG the stops run #FF2E93 → #FF8A4C: the ring's rotate(-90) puts
+them bottom-left → top-right, which matches the PNGs.
 Usage:  python tools/make-icons.py      (writes assets/icons/*; needs Pillow)
 """
 import math
@@ -72,7 +74,7 @@ def draw_icon(size, *, maskable=False):
 SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/>
+      <stop offset="0" stop-color="#FF2E93"/><stop offset="1" stop-color="#FF8A4C"/>
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="113" fill="#0A0C10"/>
@@ -92,7 +94,8 @@ def main():
     draw_icon(512, maskable=True).save(OUT / "icon-maskable-512.png", optimize=True)
     draw_icon(180).save(OUT / "apple-touch-icon.png", optimize=True)
     draw_icon(32).save(OUT / "favicon-32.png", optimize=True)
-    (OUT / "icon.svg").write_text(SVG, encoding="utf-8")
+    with open(OUT / "icon.svg", "w", encoding="utf-8", newline="\n") as f:   # LF on every platform
+        f.write(SVG)
     print("wrote", sorted(p.name for p in OUT.iterdir()))
 
 
