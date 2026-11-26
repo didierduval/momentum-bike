@@ -524,6 +524,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   new tab); the .ics goes out like a backup (Blob + `<a download>`). `settings.goals.reminders` = `{ days: ['MO', …],
   time: 'HH:MM' }` (default `{ days: [], time: '18:00' }`, `validateReminders()` / `reminderTime()` in
   `js/core/settings.js`; arrays replace whole in `patchSettings`), saved only when either button is used, so the row
-  shows what a calendar was given. Times are floating (no TZID, no `Z`, no time zone in the link), and nothing
+  shows what a calendar was given, or set back to no day (Off) when the rider clears every day and closes the sheet
+  (`reminderOffChoice()`). Times are floating (no TZID, no `Z`, no time zone in the link), and nothing
   personal goes out: title, times, rule, alarm text and the app's address only. UX §5.7, §5.7.2, §7.21;
   CONTRACT_CHANGES §1.1–1.2.

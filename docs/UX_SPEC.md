@@ -1765,7 +1765,9 @@ Opened from Settings › Goals › Ride reminders: one sheet, title `set.goals.r
 - **Saving** is the one exception to "every change saves immediately": a chip or the time saves nothing on its own.
   Either button hands the event to a calendar in the same tap (§7.21), then saves `goals.reminders` (the row shows the
   choice) and closes the sheet; the .ics button also shows the toast `remind.saved`. Closing the sheet any other way
-  keeps the saved choice.
+  (Esc, Back, the scrim, a drag) sends nothing and keeps the saved choice — except when every day has been cleared:
+  then it saves no day (the saved time kept), so the row reads `set.goals.reminders.off` again; the event stays in
+  the calendar until the rider deletes it there (`remind.change`).
 - Focus starts on the Monday chip and returns to the row. 360 × 640, 390 × 844 and short windows such as 412 × 430: a
   bottom sheet whose body scrolls under the sticky footer when it doesn't fit; 844 × 390: the side sheet (§3.8).
 
@@ -2223,8 +2225,8 @@ Momentum is closed. The pure `js/core/calendar.js` builds both forms from the sa
   in a row as a range, "Mon–Fri"; all seven `set.goals.reminders.daily`), and the time in the phone's clock format
   ("18:00", or "6:00 PM" on a 12-hour phone); no day → `set.goals.reminders.off`.
 - **Momentum can't see or change the calendar:** every button press adds a new event, so the sheet shows
-  `remind.change` once a choice is saved; to stop the reminders the rider deletes the event in the calendar. Backups
-  carry the choice like every setting.
+  `remind.change` once a choice is saved; to stop the reminders the rider deletes the event in the calendar, and
+  clearing every day in the sheet sets the row back to Off (§5.7.2). Backups carry the choice like every setting.
 - **Privacy:** the link and the file carry only the title, the times, the rule, the alarm text and the app's own
   address: no name, email, time zone or ride data.
 

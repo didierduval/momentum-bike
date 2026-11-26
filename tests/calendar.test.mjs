@@ -1,7 +1,8 @@
 // Unit tests for ride reminders through the calendar (UX §5.7.2, §7.21, ARCHITECTURE §10 D17): js/core/calendar.js
 // (first start, weekly rule, the Google Calendar link, the .ics text with CRLF, 75-octet folding and RFC 5545
 // escaping), the goals.reminders setting (validation, patch, backup round trip), js/ui/reminders.js (row value, day
-// names, the sheet's choice) and the copy against UX_SPEC. Dates are built in local time, so any time zone works.
+// names, the sheet's choice, and the sheet itself on light DOM fakes: what each way out sends and saves) and the copy
+// against UX_SPEC. Dates are built in local time, so any time zone works.
 // Run: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,8 @@ import { buildBackup, toBackupText } from '../js/data/export.js';
 import { parseBackup } from '../js/data/db.js';
 import { restoredSettings } from '../js/ui/views/settings.js';
 import {
-  reminderChoice, reminderDays, reminderDaysText, reminderTexts, reminderTimeText, remindersValueText,
+  openRemindersSheet, reminderChoice, reminderDays, reminderDaysText, reminderOffChoice, reminderTexts,
+  reminderTimeText, remindersValueText,
 } from '../js/ui/reminders.js';
 import { STRINGS } from '../js/ui/strings.js';
 
@@ -254,6 +256,201 @@ test('the sheet saves and sends only a full choice: a day and a time (both butto
   assert.equal(reminderChoice(null, '18:00'), null);
   assert.deepEqual(reminderChoice(new Set(['FR', 'MO']), '18:00'), { days: ['MO', 'FR'], time: '18:00' });
   assert.deepEqual(reminderChoice(['SU'], '06:30:00'), { days: ['SU'], time: '06:30' });
+});
+
+test('reminderOffChoice: clearing every day of a saved choice turns the reminders off; nothing else saves', () => {
+  assert.deepEqual(reminderOffChoice(MWF, new Set()), OFF, 'every day cleared → Off');
+  assert.deepEqual(reminderOffChoice({ days: ['TU'], time: '07:30' }, []), { days: [], time: '07:30' }, 'time kept');
+  assert.deepEqual(reminderOffChoice({ days: ['TU'], time: 'nope' }, null), OFF, 'a bad saved time → 18:00');
+  assert.equal(reminderOffChoice(MWF, new Set(['MO'])), null, 'a day left: the saved choice stays');
+  assert.equal(reminderOffChoice(MWF, new Set(['TU', 'TH'])), null, 'other days, not sent: the saved choice stays');
+  assert.equal(reminderOffChoice(OFF, new Set()), null, 'already off: nothing to save');
+  assert.equal(reminderOffChoice(null, new Set()), null);
+  assert.equal(reminderOffChoice(undefined, undefined), null);
+});
+
+// ---- the sheet on light DOM fakes: each way out (Google, .ics, Esc / Back / scrim) -------------------------------
+
+class FakeEl {
+  constructor(tag) {
+    this.nodeType = 1;
+    this.tagName = tag.toUpperCase();
+    this.children = [];
+    this.attrs = new Map();
+    this.listeners = new Map();
+    this.dataset = {};
+    this.style = { setProperty() {} };
+    this.disabled = false;
+    this.value = '';
+  }
+
+  setAttribute(k, v) { this.attrs.set(k, String(v)); }
+
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+
+  appendChild(c) {
+    this.children.push(c);
+    return c;
+  }
+
+  addEventListener(type, fn) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]); }
+
+  get textContent() { return this.children.map((c) => c.textContent).join(''); }
+}
+
+const FAKE_DOCUMENT = Object.freeze({
+  createElement: (tag) => new FakeEl(tag),
+  createElementNS: (ns, tag) => new FakeEl(tag),
+  createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+});
+const fire = (el, type) => { for (const fn of el.listeners.get(type) ?? []) fn({ type, target: el }); };
+const tap = (el) => { if (!el.disabled) fire(el, 'click'); };   // as a browser does: a disabled button gets no click
+const setTime = (input, v) => {
+  input.value = v;
+  fire(input, 'input');
+};
+const findAll = (el, pred, out = []) => {
+  if (el?.nodeType !== 1) return out;
+  if (pred(el)) out.push(el);
+  for (const c of el.children) findAll(c, pred, out);
+  return out;
+};
+
+/**
+ * Run `fn` with a fake document, window.open and location; `fn(sheetFor)` opens the sheet with a saved choice and
+ * gets its parts plus a log of what it saved, sent, downloaded, toasted and how it closed.
+ */
+function withSheetFakes(fn) {
+  const keys = ['document', 'open', 'location'];
+  const before = keys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const opened = [];
+  Object.assign(globalThis, {
+    document: FAKE_DOCUMENT,
+    open: (...args) => {
+      opened.push(args);
+      return null;
+    },
+    location: { href: `${APP}?db=sam-test&nolock=1#/settings` },
+  });
+  const sheetFor = (reminders) => {
+    const log = { saves: [], downloads: [], toasts: [], closes: [], opened };
+    let sheet = null;
+    const ctx = { settings: { goals: { reminders } }, ui: { toast: (msg) => log.toasts.push(msg) } };
+    openRemindersSheet(ctx, {
+      openSheet: (content, opts) => {
+        let closed = false;
+        const close = (reason = 'close') => {   // like the Settings view: every way out calls opts.onClose once
+          if (closed) return;
+          closed = true;
+          log.closes.push(reason);
+          opts.onClose?.(reason);
+        };
+        sheet = { content, opts, close };
+        return close;
+      },
+      save: (patch) => { log.saves.push(patch); },
+      download: (text, name, mime) => { log.downloads.push({ text, name, mime }); },
+    });
+    const [google, file] = sheet.opts.actions;
+    return {
+      ...sheet, log, google, file,
+      chips: findAll(sheet.content, (e) => e.getAttribute('class') === 'chip'),
+      time: findAll(sheet.content, (e) => e.tagName === 'INPUT')[0],
+      notes: findAll(sheet.content, (e) => e.getAttribute('class') === 'dq').map((e) => e.textContent),
+      pressed: () => findAll(sheet.content, (e) => e.getAttribute('class') === 'chip')
+        .map((c) => c.getAttribute('aria-pressed')).join(),
+    };
+  };
+  try {
+    return fn(sheetFor, opened);
+  } finally {
+    for (const [k, d] of before) {
+      if (d) Object.defineProperty(globalThis, k, d);
+      else delete globalThis[k];
+    }
+  }
+}
+
+test('the sheet: a calendar button sends the event, saves the choice and closes; closing alone sends nothing', () => {
+  withSheetFakes((sheetFor, opened) => {
+    // first time: no day, 18:00, both buttons disabled, one note
+    const a = sheetFor(OFF);
+    assert.equal(a.opts.title, 'Ride reminders');
+    assert.equal(a.opts.cls, 'sheet--remind');
+    assert.equal(a.chips.length, 7);
+    assert.equal(a.pressed(), 'false,false,false,false,false,false,false');
+    assert.equal(a.time.value, '18:00');
+    assert.deepEqual([a.google.disabled, a.file.disabled], [true, true]);
+    assert.deepEqual(a.notes, [STRINGS['remind.note']]);
+    tap(a.google);
+    assert.equal(opened.length, 0, 'a disabled button sends nothing');
+    for (const i of [0, 2, 4]) tap(a.chips[i]);
+    assert.equal(a.pressed(), 'true,false,true,false,true,false,false');
+    assert.deepEqual([a.google.disabled, a.file.disabled], [false, false]);
+    setTime(a.time, '');
+    assert.deepEqual([a.google.disabled, a.file.disabled], [true, true], 'no time: disabled again');
+    setTime(a.time, '18:00');
+    assert.deepEqual(a.log.saves, [], 'chips and the time save nothing on their own');
+    tap(a.google);
+    assert.equal(opened.length, 1);
+    const [url, target, features] = opened[0];
+    assert.deepEqual([target, features], ['_blank', 'noopener']);
+    const u = new URL(url);
+    assert.equal(u.searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR');
+    assert.match(u.searchParams.get('dates'), /^\d{8}T180000\/\d{8}T183000$/);
+    assert.equal(u.searchParams.get('details'), `Open Momentum: ${APP}`, 'the app address, without db or route');
+    assert.deepEqual(a.log.saves, [{ goals: { reminders: { days: ['MO', 'WE', 'FR'], time: '18:00' } } }]);
+    assert.deepEqual(a.log.closes, ['close'], 'the sheet closes, and its close saves nothing more');
+
+    // saved Mon, Wed, Fri: prefilled with the change note; 07:30 as an .ics file
+    const b = sheetFor(MWF);
+    assert.equal(b.pressed(), 'true,false,true,false,true,false,false');
+    assert.deepEqual(b.notes, [STRINGS['remind.note'], STRINGS['remind.change']]);
+    setTime(b.time, '07:30');
+    tap(b.file);
+    assert.equal(b.log.downloads.length, 1);
+    const { text, name, mime } = b.log.downloads[0];
+    assert.deepEqual([name, mime], ['momentum-ride-reminders.ics', 'text/calendar;charset=utf-8']);
+    assert.match(unfold(text),
+      /\r\nDTSTART:\d{8}T073000\r\nDTEND:\d{8}T080000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR\r\n/);
+    assert.match(unfold(text), /\r\nUID:[0-9a-z-]+@momentum\r\n/);
+    assert.ok(unfold(text).includes(`\r\nURL:${APP}\r\n`));
+    assert.deepEqual(b.log.saves, [{ goals: { reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' } } }]);
+    assert.deepEqual(b.log.toasts, [STRINGS['remind.saved']]);
+    assert.deepEqual(b.log.closes, ['close']);
+    assert.equal(opened.length, 1, 'the .ics button opens no tab');
+
+    // changes without a button, then Esc / Back / the scrim: nothing sent, nothing saved
+    const c = sheetFor(MWF);
+    tap(c.chips[1]);
+    setTime(c.time, '20:15');
+    c.close('escape');
+    const d = sheetFor(OFF);
+    tap(d.chips[6]);
+    d.close('scrim');
+    assert.deepEqual([...c.log.saves, ...d.log.saves], []);
+    assert.equal(opened.length, 1);
+    assert.equal([...b.log.downloads, ...c.log.downloads, ...d.log.downloads].length, 1);
+  });
+});
+
+test('the sheet: clearing every day of a saved choice and closing turns the row back to Off', () => {
+  withSheetFakes((sheetFor, opened) => {
+    const s = sheetFor({ days: ['MO', 'WE', 'FR'], time: '07:30' });
+    for (const i of [0, 2, 4]) tap(s.chips[i]);
+    assert.equal(s.pressed(), 'false,false,false,false,false,false,false');
+    assert.deepEqual([s.google.disabled, s.file.disabled], [true, true]);
+    assert.deepEqual(s.log.saves, [], 'nothing saved while the sheet is open');
+    s.close('back');
+    assert.deepEqual(s.log.saves, [{ goals: { reminders: { days: [], time: '07:30' } } }]);
+    assert.equal(remindersValueText(s.log.saves[0].goals.reminders), 'Off', 'the row says Off again');
+    assert.equal(opened.length, 0, 'nothing goes to a calendar');
+    // a day picked again before closing keeps the saved choice
+    const again = sheetFor(MWF);
+    for (const i of [0, 2, 4, 6]) tap(again.chips[i]);
+    again.close('drag');
+    assert.deepEqual(again.log.saves, []);
+  });
 });
 
 // ---- copy and shell ----------------------------------------------------------------------------------------------

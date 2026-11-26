@@ -1,12 +1,13 @@
 // Ride reminders (Settings › Goals, UX §5.7.2, §7.21, ARCHITECTURE §10 D17): the row value and the day names
 // (pure, unit-tested) and the sheet: seven day chips and a time. Either calendar button saves the choice and hands
-// the weekly event to Google Calendar (a new tab) or to any other calendar (an .ics download); Momentum itself never
-// notifies. The link and the file come from js/core/calendar.js; all copy lives in js/ui/strings.js (D10).
+// the weekly event to Google Calendar (a new tab) or to any other calendar (an .ics download); clearing every day and
+// closing the sheet turns the row back to Off. Momentum itself never notifies. The link and the file come from
+// js/core/calendar.js; all copy lives in js/ui/strings.js (D10).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DASH, DATE_LOCALE, EN_DASH } from '../core/format.js';
-import { reminderTime } from '../core/settings.js';
+import { reminderTime, validateReminders } from '../core/settings.js';
 import { ICS_MIME, WEEK_DAYS, appUrl, googleCalendarUrl, icsText, orderedDays } from '../core/calendar.js';
 
 const RANGE_MIN = 3;                        // three or more days in a row read as a range: "Mon–Fri"
@@ -94,6 +95,19 @@ export function reminderChoice(days, time) {
 }
 
 /**
+ * What closing the sheet without a calendar button saves: when a choice was saved and the rider has cleared every
+ * day, no day (Off, the saved time kept), so the row can say Off again; otherwise nothing (null). The calendar keeps
+ * its event until the rider deletes it there (`remind.change`).
+ * @param {{ days?: string[], time?: string }|null} saved settings.goals.reminders when the sheet opened
+ * @param {Iterable<string>|null} days the days chosen in the sheet when it closes
+ * @returns {{ days: string[], time: string } | null}
+ */
+export function reminderOffChoice(saved, days) {
+  if (!orderedDays(saved?.days).length || orderedDays([...(days ?? [])]).length) return null;
+  return validateReminders({ days: [], time: saved.time });
+}
+
+/**
  * The texts both calendars get (from strings.js), with the app's own address in the details.
  * @param {string} href location.href
  * @returns {{ title: string, details: string, alarm: string, url: string }}
@@ -108,13 +122,14 @@ export function reminderTexts(href) {
 
 /**
  * Open the Ride reminders sheet (UX §5.7.2), prefilled with the saved choice. Either button hands the event to a
- * calendar in the same tap, saves the choice (the row then shows it) and closes the sheet.
+ * calendar in the same tap, saves the choice (the row then shows it) and closes the sheet; closing it any other way
+ * with every day cleared saves Off (reminderOffChoice).
  * @param {{ settings: object, ui: { toast: Function } }} ctx
  * @param {{ openSheet: (content: any, opts: object) => Function, save: (patch: object) => any,
  *   download: (text: string, name: string, mime: string) => void }} deps the Settings view's helpers
  */
 export function openRemindersSheet(ctx, { openSheet, save, download }) {
-  const saved = ctx.settings?.goals?.reminders ?? { days: [], time: '18:00' };
+  const saved = validateReminders(ctx.settings?.goals?.reminders);   // never undefined days: no day, 18:00
   const days = new Set(saved.days);
   idSeq += 1;
   const daysId = `remind-days-${idSeq}`;
@@ -140,9 +155,16 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
     file.disabled = off;
   };
   let close = null;
+  let sent = false;
   const done = (choice) => {
+    sent = true;
     save({ goals: { reminders: choice } });
     close?.();
+  };
+  // Esc, Back, the scrim or a drag: nothing goes to a calendar, but clearing every day turns the reminders off
+  const onClose = () => {
+    const off = sent ? null : reminderOffChoice(saved, days);
+    if (off) save({ goals: { reminders: off } });
   };
   google.addEventListener('click', () => {
     const choice = reminderChoice(days, time.value);
@@ -171,7 +193,8 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
       h('div', { class: 'remind__days', role: 'group', 'aria-labelledby': daysId }, chips)),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: timeId }, t('remind.time')), time),
     h('div', null, notes));
-  close = openSheet(content, { title: t('set.goals.reminders'), cls: 'sheet--remind', actions: [google, file] });
+  close = openSheet(content, { title: t('set.goals.reminders'), cls: 'sheet--remind', actions: [google, file],
+    onClose });
 }
 
 /** A UID for one .ics file: unique per file (a random UUID where the browser has one). */
