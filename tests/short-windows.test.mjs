@@ -3,7 +3,8 @@
 // other window under 610 px tall gets the short-window frame (48 px header, 24 px pager, 56 px controls); the Main
 // page's container queries keep the big number, the tiles and the controls on screen without scrolling in the target
 // windows (412 × 430, 360 × 400, 455 × 412; hero and medium tiles at 360 × 320); the normal sizes (390 × 844,
-// 844 × 390, 360 × 640) match none of the new queries. A small media-condition evaluator reads the queries as written.
+// 844 × 390, 360 × 640) match none of the new queries; the crash-recovery sheet and the summary's resume link fit
+// the small windows. A small media-condition evaluator reads the queries as written.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -209,6 +210,49 @@ test('Main page container queries: compact cards, wide-short arrangement, Number
   assert.match(CSS, /\.hero:not\(\.is-missing\) \.hero__foot \{ display: none; \}/);
 });
 
+test('crash recovery in a short window: Save beside Discard under Resume keeps every button and the ride on screen', () => {
+  const body = block(`@media ${SHORT}`);
+  const row = body.match(/\.sheet--recovery \.sheet__actions \{ flex-flow: row wrap; gap: (\d+)px; \}/);
+  assert.ok(row, 'the recovery buttons wrap in rows');
+  assert.match(body, /\.sheet--recovery \.sheet__actions > \.btn \{ flex: 1 1 0; min-width: 0; min-height: var\(--btn-h\);/);
+  assert.match(body, /\.sheet--recovery \.sheet__actions > \.btn:first-child:nth-last-child\(3\) \{ flex-basis: 100%; \}/,
+    'Resume ride takes the first row (a stale snapshot has no Resume: Save and Discard share one row)');
+  const tokens = block(':root');
+  const btn = px(/--btn-h: (\d+)px/, tokens);
+  const btnXl = px(/--btn-h-xl: (\d+)px/, tokens);
+  assert.ok(btn >= 48, 'buttons keep 48 px targets');
+  // the not-dismissible sheet (no grab handle) in the 360 × 320 pop-up view: 1 px top border, head, body padding
+  const maxH = (px(/\.sheet \{[^}]*max-height: (\d+)dvh/) / 100) * 320;
+  const inset = String.raw`calc\(16px \+ env\(safe-area-inset-right\)\)`;
+  const head = CSS.match(new RegExp(String.raw`\.sheet__head \{[^}]*padding: (\d+)px ${inset} (\d+)px`));
+  const title = CSS.match(/\.sheet__title \{[^}]*font-size: (\d+)px;[^}]*line-height: ([\d.]+);/);
+  const headH = Number(head[1]) + Number(head[2]) + Number(title[1]) * Number(title[2]);
+  const acts = CSS.match(new RegExp(String.raw`\.sheet__actions \{[^}]*gap: (\d+)px;\s*padding: (\d+)px ${inset} (\d+)px`));
+  const [actGap, actTop, actBottom] = acts.slice(1).map(Number);
+  const bodyPad = px(/\.sheet__head \+ \.sheet__body \{ padding-top: (\d+)px; \}/)
+    + px(/\.sheet__body:has\(\+ \.sheet__actions\) \{ padding-bottom: (\d+)px; \}/);
+  const lead = CSS.match(/\.sheet__lead \{ margin-bottom: \d+px; font-size: (\d+)px; line-height: ([\d.]+);/);
+  const leadLine = Number(lead[1]) * Number(lead[2]);
+  const room = (footer) => maxH - 1 - headH - bodyPad - footer;
+  const stacked = actTop + 3 * btnXl + 2 * actGap + actBottom;
+  const rows = actTop + 2 * btn + Number(row[1]) + actBottom;
+  assert.ok(room(stacked) < 0, `three stacked ${btnXl} px buttons: Discard is cut and the explanation hidden`);
+  assert.ok(room(rows) >= 2 * leadLine, `${Math.round(room(rows))} px keep two lines of "Unfinished ride from …"`);
+});
+
+test('summary in a short window: the resume link wraps as whole phrases beside Done, a 48 px target', () => {
+  const body = block(`@media ${SHORT}`);
+  const link = body.match(/\.sticky-cta > \.resume-link \{([^}]*)\}/)[1];
+  assert.match(link, /flex-wrap: wrap;/, '"Ended too soon?" / "Resume ride · 4:51", not a word per line');
+  assert.match(link, /row-gap: 0;/);
+  assert.match(link, /min-height: 48px;/);
+  const done = px(/\.sticky-cta > \.resume-link:not\(\[hidden\]\) \+ \.btn--xl \{ flex: 0 1 (\d+)px; \}/, body);
+  const gap = px(/\.sticky-cta \{ flex-direction: row; align-items: center; gap: (\d+)px;/, body);
+  const gutter = px(/--gutter: (\d+)px/, block(':root'));
+  // a 360 px window leaves the link 184 px: its longest phrase, icon + "Ended too soon?" at 14 px, needs about 130
+  assert.ok(360 - 2 * gutter - gap - done >= 160, 'room for the longest phrase on one line');
+});
+
 test('UX_SPEC §3.3 lists the queries exactly as app.css, and §3.14 describes the short windows', () => {
   const s33 = UX.slice(UX.indexOf('### 3.3 Breakpoints'), UX.indexOf('### 3.4 '));
   assert.ok(s33.includes(`| **Landscape phone** | \`${COCKPIT}\` |`));
@@ -216,4 +260,8 @@ test('UX_SPEC §3.3 lists the queries exactly as app.css, and §3.14 describes t
   const s314 = UX.slice(UX.indexOf('### 3.14 Short windows (split screen, pop-up view)'), UX.indexOf('## 4. Component inventory'));
   assert.ok(s314.length > 500, '§3.14 exists');
   for (const size of ['412 × 430', '360 × 400', '455 × 412', '360 × 320']) assert.ok(s314.includes(size), size);
+  assert.ok(s314.includes('- Crash recovery (§5.11): "Save ride" and "Discard" share a row under "Resume ride"'));
+  const s511 = UX.slice(UX.indexOf('### 5.11 Crash-recovery dialog'), UX.indexOf('### 5.12 '));
+  assert.ok(s511.includes('- Short windows (§3.14): "Save ride" beside "Discard" under "Resume ride", all 56 px.'),
+    '§5.11 points to the short-window layout');
 });

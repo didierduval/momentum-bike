@@ -1661,8 +1661,9 @@ button.cal__day:active::before { filter: brightness(1.06); }
         sized to the room left (for Number size L, so S / M / L all fit), the medium level tile puts − / + side
         by side, under 234 px only the hero and the medium tiles stay, and a page twice as wide as tall puts the
         hero beside the tiles. The paused sheet puts the knob row first and Resume beside Hold to finish; the
-        summary's Done bar is one row; the tab bar is 56 px. ride-live.js marks a heart-rate hero without a
-        reading .is-missing, so a short hero keeps the foot that says why.
+        summary's Done bar is one row; crash recovery puts Save beside Discard; the tab bar is 56 px.
+        ride-live.js marks a heart-rate hero without a reading .is-missing, so a short hero keeps the foot that
+        says why.
    ========================================================================================================== */
 @media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {
   :root { --rhead-h: 48px; --pager-h: 24px; --rc-h: 64px; --ride-ctl-h: 56px; --tabbar-h: 56px; }
@@ -1686,15 +1687,22 @@ button.cal__day:active::before { filter: brightness(1.06); }
   .sheet--pause :is(.sofar, .goalbar, .pause__nudge, .pause__still, .pause__hint) { order: 2; }
   .sheet--pause .sheet__actions { flex-direction: row; gap: 10px; }
   .sheet--pause .sheet__actions > .btn { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); padding-inline: 12px; }
-  /* Summary: the resume link and Done share one row, as in landscape. */
+  /* Summary: the resume link and Done share one row, as in landscape. Beside a 132 px Done the link has 184–236 px
+     (360–412 px windows): its parts wrap as whole phrases ("Ended too soon?" / "Resume ride · 4:57"), never a
+     word per line. */
   .sticky-cta { flex-direction: row; align-items: center; gap: 12px; padding-top: 16px;
                 background: linear-gradient(to bottom, rgb(10 12 16 / 0), var(--c-bg) 16px); }
   .sticky-cta > .btn--xl { flex: 1 1 0; width: auto; min-width: 0; min-height: 52px; }
-  .sticky-cta > .resume-link { flex: 1 1 auto; justify-content: flex-start; min-width: 0; min-height: 48px; padding-inline: 4px;
-                               text-align: left; }
+  .sticky-cta > .resume-link { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-start; column-gap: 6px; row-gap: 0;
+                               min-width: 0; min-height: 48px; padding-inline: 4px; text-align: left; }
   .sticky-cta > .resume-link:not([hidden]) + .btn--xl { flex: 0 1 132px; }
   html[data-route="summary"] .toast-root, html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root {
     bottom: calc(env(safe-area-inset-bottom) + 92px); }
+  /* Crash recovery (§5.11): Save ride beside Discard under Resume ride, all 56 px, so a 320 px pop-up view keeps
+     every button on screen and the lines that say which ride it is (three stacked 64 px buttons left them 16 px). */
+  .sheet--recovery .sheet__actions { flex-flow: row wrap; gap: 10px; }
+  .sheet--recovery .sheet__actions > .btn { flex: 1 1 0; min-width: 0; min-height: var(--btn-h); padding-inline: 12px; }
+  .sheet--recovery .sheet__actions > .btn:first-child:nth-last-child(3) { flex-basis: 100%; }
   /* Customise ride screen: the tighter schematic of the landscape side sheet. */
   .sheet--layout .sheet__lead { margin-bottom: 6px; }
   .layout-map { gap: 6px; margin-bottom: 8px; padding: 8px; }

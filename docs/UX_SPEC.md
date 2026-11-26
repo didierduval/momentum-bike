@@ -506,7 +506,7 @@ slots, and the fit rule (§4.6) refits the numerals on resize.
 **Which windows.** `(max-height: 609px)` and not the landscape phone (§3.3): below 610 px the portrait Main page no
 longer fits (ride header 62 + rows 440 + pager 28 + controls 80). Such a window keeps the portrait layouts — single
 column, bottom tab bar, bottom sheets (never side sheets) — with the changes below. 390 × 844, 360 × 640 and the
-landscape phone (844 × 390) are unchanged.
+landscape phone (844 × 390) are unchanged, except a 360 × 640 Main page under the short-stop banner (see Result).
 
 **Live ride frame.** Ride header 48 px: goal ring 40 px ("79%" 11 px), clock 28 px × `--num-scale`, sub-line 12 px;
 the three 44 px chips keep their 48 px hit areas. Pager 24 px (dots 48 × 24, still ≥ 24 px for WCAG 2.5.8). Ride
@@ -546,8 +546,11 @@ copes when a banner (§3.11) takes room above it:
 - Paused sheet (bottom sheet): icon tile 48 px, title 22 px; the knob level row comes first (as in landscape,
   §5.2.8); Resume (or Reconnect now / Connect bike) sits beside Hold to finish, each half the width and 56 px tall;
   the rest scrolls in the sheet body.
-- Summary: the resume link and Done share one row (Done 52 px, at most 132 px wide beside the link); toasts sit 92 px
-  above the bottom.
+- Summary: the resume link and Done share one row (Done 52 px, at most 132 px wide beside the link); the link's parts
+  wrap as whole phrases ("Ended too soon?" / "Resume ride · 4:51" beside Done in a 360 px window), never a word per
+  line; toasts sit 92 px above the bottom.
+- Crash recovery (§5.11): "Save ride" and "Discard" share a row under "Resume ride", all three 56 px, so the 360 × 320
+  pop-up view keeps every button and the lines that say which ride it is on screen.
 - Customise ride screen (§5.7.1): the tighter schematic of the landscape side sheet.
 - Ride home, History, Progress, Settings, Diagnostics, onboarding, sheets and dialogs keep their portrait layouts and
   scroll; nothing is wider than the window. The tab bar is 56 px (icon pill 30 px, label 12 px).
@@ -1884,6 +1887,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 - `.btn` "Save ride" → finish from the snapshot → summary (no Resume link).
 - `.btn--danger` "Discard" → confirm "Discard this ride? It can't be undone." → home.
 - Snapshot older than 6 h: "Resume ride" is hidden and "Save ride" becomes primary.
+- Short windows (§3.14): "Save ride" beside "Discard" under "Resume ride", all 56 px.
 - Onboarding never shows while this dialog is pending; auto-start is suppressed until it is answered.
 
 ### 5.12 Empty states and errors (index)
