@@ -14,7 +14,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
@@ -35,7 +35,8 @@ export const DEFAULT_SETTINGS = {
   onboarded: false,
   profileSkipped: false,                        // NEW  onboarding skipped → first summary shows the profile nudge
   units: 'metric',                              //      'metric' | 'imperial'
-  theme: 'dark',                                // CHANGED v1 accepts only 'dark' (light theme is future)
+                                                // REMOVED 1.2 (ARCHITECTURE §10 D18): top-level theme (v1 accepted
+                                                //      only 'dark'); the theme is display.theme
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,   // sex: 'male'|'female'|null
     ftp: null,
@@ -74,6 +75,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      on the live ride (requestFullscreen needs a gesture)
     layout: null,                               // NEW 1.0.1 (ARCHITECTURE §10 D14) null = automatic, or the rider's
                                                 //      { hero, b1, b2, s1, s2, s3 } (metric key | null each; §5.2)
+    theme: 'dark',                              // NEW 1.2 (ARCHITECTURE §10 D18) 'dark' | 'light' | 'system' (Match
+                                                //      phone); <html data-theme> holds the resolved one (UX §7.23)
   },
   bike: {
     lastId: null, lastName: null,
@@ -100,7 +103,6 @@ export const DEFAULT_SETTINGS = {
 | Key | Type | Valid | Invalid → |
 |---|---|---|---|
 | `units` | enum | metric, imperial | default |
-| `theme` | enum | dark | 'dark' |
 | `profile.weightKg` | number | 30–250 | clamp |
 | `profile.heightCm` | number | 120–230 | clamp |
 | `profile.name` | string | trimmed, ≤ 30 characters | truncate |
@@ -123,6 +125,7 @@ export const DEFAULT_SETTINGS = {
 | `display.primary` | enum | power, cadence, hr, speed, time, distance | 'power' |
 | `display.layout` | null or `{ hero, b1, b2, s1, s2, s3 }` | each slot: a metric it may hold (`OPTIONS.layoutHero` for the hero: heartRate, time, distance, speed, cadence, power; `OPTIONS.layoutTile` for b1–s3: heartRate, avgHeartRate, distance, time, speed, avgSpeed, cadence, level, power, avgPower, kcal) or null; no metric twice | that slot null (also a repeat: the later slot); no slot left → null. `validateLayout()`; `patchSettings` replaces it whole |
 | `display.numberSize` | enum | s, m, l | 'm' |
+| `display.theme` (1.2, D18) | enum | dark, light, system (`OPTIONS.theme`, Settings order) | 'dark' |
 | `bike.levels` | int | 4–32 | 16 |
 | `bike.level` | int | 1 … `bike.levels` | clamp |
 | `bike.powerSource` | enum | auto, estimate, bike | 'auto' |
@@ -147,7 +150,9 @@ kcal 50–2 000 (step 50); zone duration 600–7 200 s (step 300, default 1 800)
 ### 1.4 Migration v1 → v2 (inside `mergeSettings`)
 - `bike.powerScale` (if present) → `bike.powerCalibration = clamp(round5(powerScale × 100))`, then dropped.
 - `bike.speedSource: 'auto'` → `'bike'`; `bike.calorieSource: 'auto'` → `'power'`.
-- `theme` other than `'dark'` → `'dark'`. Missing objects (`goals`, `data`) take defaults. `version = 2`.
+- `theme` other than `'dark'` → `'dark'` (1.2: the top-level `theme` is dropped and `display.theme` takes its default,
+  `'dark'`, so a v1 light or system theme still ends up dark). Missing objects (`goals`, `data`) take defaults.
+  `version = 2`.
 
 ### 1.5 Helpers (pure, `settings.js`)
 ```js
@@ -155,11 +160,20 @@ effectiveMaxHr(profile, nowYear) → number|null        // unchanged: maxHr, els
 maxHrSource(profile) → 'user'|'age'|null              // NEW for "max HR 182 (from age)" copy
 ageFromBirthYear(birthYear, nowYear) → number|null    // NEW
 numScale(display) → .9 | 1 | 1.1                      // NEW
+resolveTheme(setting, prefersLight) → 'dark'|'light'  // NEW 1.2 (D18): 'light' → light, 'system' → prefersLight, else dark
+THEME_KEY = 'momentum.theme'                          // NEW 1.2: the localStorage mirror (§1.6)
+THEME_COLOR = { dark: '#0A0C10', light: '#F2F4F7' }   // NEW 1.2: <meta name="theme-color"> = each theme's --c-bg
 ```
 
 ### 1.6 Per-device UI memory (not settings)
 `localStorage` key `momentum.ui` (JSON, every access in try/catch; absence is fine): `{ cmLevel: bool, swipeHints:
 number, installDismissedAt: epochMs|null }`.
+
+`localStorage` key `momentum.theme` (NEW 1.2, ARCHITECTURE §10 D18; `THEME_KEY`): a plain-string mirror of
+`settings.display.theme` (`'dark' | 'light' | 'system'`), written by `js/app.js` when the settings load and whenever
+the theme changes, read by `index.html`'s inline `<script id="theme-boot">` to paint the theme before IndexedDB has
+answered (UX §7.23). Every access in try/catch; missing, unknown or unreadable → dark. Not a setting: backups carry
+`display.theme`, never this key; "Delete all data" removes it with `momentum.ui`.
 
 ---
 
@@ -611,7 +625,9 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
 
 ### 8.1 Shell and router
 - `index.html` adds the icon sprite (UX §11.1, incl. `#g-ring`), `#sr-live`, and `<html data-ride data-route
-  data-lock>`; `app.js` keeps them current.
+  data-lock>`; `app.js` keeps them current. 1.2 (D18): `<html data-theme="dark|light">` (the painted theme, UX §7.23),
+  set before the first paint by the inline `<script id="theme-boot">` — the first script of the `<head>`, right after
+  the theme-color and color-scheme metas it updates — from the `momentum.theme` mirror (§1.6), then by `app.js`.
 - Boot watchdog (1.0.1): an inline script in the `<head>` of `index.html`, before the stylesheet and the entry
   module, shows "Momentum couldn't start" with Reload (it first unregisters this app's service worker and deletes only
   its `momentum-shell-*` caches; offline it only reloads; UX §5.12) when `js/app.js` or a module it imports
@@ -748,7 +764,8 @@ hidden; drops speech queued > 5 s).
                    "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ] } ]
 }
 ```
-No `orientation` member (respect the phone's rotation lock). Service-worker cache prefix `momentum-shell-`; the
+No `orientation` member (respect the phone's rotation lock). The colours stay `#0A0C10` in both themes (1.2, D18):
+the manifest is static and only paints the installed splash; the page sets its own theme-color (UX §7.23). Service-worker cache prefix `momentum-shell-`; the
 install (1.0.1) fetches each precached file as `<file>?v=<VERSION>` with `cache: 'reload'` and stores it under the
 plain URL (lookups ignore the query), so `VERSION` must change with every deploy; the `activate` step deletes
 **only** caches whose name starts with `momentum-shell-` and is not the current version (on a shared origin such as
@@ -777,6 +794,10 @@ plain URL (lookups ignore the query), so `VERSION` must change with every deploy
   trigger (rides, demo, chooser open, strap), `disconnect({ reason })` keeping `canReconnect` and naming the reason
   in the log, `disconnect(null)` and other arguments as the plain disconnect, `reconnect()` without the chooser
   afterwards and without a cue, the honest card (never "asleep" after a release), the home card's idle line.
+- Light theme (D18, `tests/theme.test.mjs`): `display.theme` defaults, validation, patching and the backup round trip;
+  `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
+  verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
+  digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

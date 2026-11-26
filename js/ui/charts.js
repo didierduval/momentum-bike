@@ -1,7 +1,8 @@
 // Canvas charts of UX_SPEC §10 — live trend, live lanes, ride chart, power curve, fitness & form, minutes per
 // week — plus the SVG ring (§10.11). Canvas 2D, devicePixelRatio-aware, sized by ResizeObserver, drawn in
-// requestAnimationFrame with the colours of the UX §2.1 custom properties read once per draw. Every factory
-// returns { update(data), destroy() } (CONTRACT_CHANGES §8.4). CSS (app.css §12) sizes `.chart__canvas`; only
+// requestAnimationFrame with the colours of the UX §2.1 custom properties read once per draw (a theme change on
+// <html data-theme> redraws every live chart, 1.2). Every factory returns { update(data), destroy() }
+// (CONTRACT_CHANGES §8.4). CSS (app.css §12) sizes `.chart__canvas`; only
 // the lane charts set an inline height (sum of the visible lanes, so toggled-off lanes collapse). Charts
 // find-or-create .chart__empty / .chart__readout / .chart__legend in their `.chart` container and put
 // role="img" + the aria-label summary on that container (on the canvas itself when there is none).
@@ -252,6 +253,22 @@ function nearest(xs, px) {
   return best;
 }
 
+// ---- theme changes (1.2, ARCHITECTURE §10 D18) ------------------------------------------------------------
+
+/** Redraw callbacks of the live charts; one observer of <html data-theme> calls them when the theme changes. */
+const themed = new Set();
+let themeObserver = null;
+
+/** Redraw `fn` whenever <html data-theme> changes (colours are read per draw); returns the unsubscribe. */
+function onThemeChange(fn) {
+  themed.add(fn);
+  if (!themeObserver && typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+    themeObserver = new MutationObserver(() => { for (const redraw of themed) redraw(); });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }
+  return () => themed.delete(fn);
+}
+
 // ---- chart shell: sizing, scheduling, scrub, container parts ---------------------------------------------
 
 /**
@@ -285,6 +302,7 @@ function shell(canvas, spec) {
     });
     try { ro.observe(canvas, { box: 'device-pixel-content-box' }); } catch { ro.observe(canvas); }
   }
+  offs.push(onThemeChange(() => now()));
 
   /** Backing store = CSS size × devicePixelRatio; false while the canvas has no size (hidden page). */
   function backing() {

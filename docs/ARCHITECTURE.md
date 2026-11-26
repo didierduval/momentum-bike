@@ -576,3 +576,32 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (`reminderOffChoice()`). Times are floating (no TZID, no `Z`, no time zone in the link), and nothing
   personal goes out: title, times, rule, alarm text and the app's address only. UX §5.7, §5.7.2, §7.21;
   CONTRACT_CHANGES §1.1–1.2.
+- **D18 Light theme (1.2).** The rider wants a theme that reads in a bright room. **Setting**
+  `settings.display.theme` = `'dark' | 'light' | 'system'` (shown as Dark · Light · Match phone in Settings › App ›
+  Theme, a list sheet); default `'dark'`, so existing riders see no change; anything else → `'dark'` in `mergeSettings`;
+  backups carry it like every setting. It replaces the v1 placeholder top-level `theme`, which 1.1 accepted only as
+  `'dark'` and which is now dropped on load. **Resolution:** the pure `resolveTheme(setting, prefersLight)` in
+  `js/core/settings.js` gives the painted theme (`'system'` asks `matchMedia('(prefers-color-scheme: light)')`);
+  `<html data-theme="dark|light">` holds it and the CSS keys only off that attribute, never off the media query.
+  **No flash at start:** the settings live in IndexedDB and load after the first paint, so `js/app.js` keeps a
+  `localStorage` mirror, `momentum.theme` (`THEME_KEY`: the plain setting string, a second per-device key beside D3's
+  `momentum.ui`), written when the settings load and whenever the theme changes, and removed by "Delete all data"; a
+  tiny inline `<script id="theme-boot">` at the top of `index.html`'s `<head>` (before the watchdog, the stylesheet and
+  the entry module) reads it — every access in try/catch; missing, unknown or blocked → dark — and sets `data-theme`,
+  `<meta name="theme-color">` (`THEME_COLOR`: each theme's `--c-bg`, `#0A0C10` / `#F2F4F7`) and
+  `<meta name="color-scheme">` before the first frame. `js/app.js` takes over first thing in `boot()` (before the window
+  lock, so a window showing "open in another window" still follows the phone): it repaints on every settings load and
+  theme change and, with Match phone, on the media query's `change` event. **Styles:** `css/app.css` section 1b (UX
+  §2.1.1) — `:root[data-theme="light"]` redefines every colour, elevation and wash token and sets `color-scheme: light`,
+  then six rules a token swap cannot say (the toast keeps its dark surface and text, the switch's on thumb is white,
+  the rings' `#g-ring` stops, the landscape goal badge's white check, `data-zone="none"`, the onboarding icon's
+  shadow). Five new tokens name colours that rules
+  used to write out — `--c-tint-rgb`, `--g-accent`, `--c-flame` / `--c-flame-soft`, `--c-danger-rgb`, `--e-3-side` —
+  with the old values, so the dark theme does not change. Light zone fills sit at luminance .23–.25, so
+  `--c-on-zone` (#0A0C10) stays the text on every fill in both themes. Charts read the token colours at every draw;
+  `js/ui/charts.js` redraws every live chart when `data-theme` changes (one MutationObserver for all of them). The
+  manifest's `background_color` / `theme_color` stay `#0A0C10`: they are static and only paint the installed app's
+  splash. Every light text pair is ≥ 4.5:1 and every graphic ≥ 3:1, computed from `css/app.css` by
+  `tests/theme.test.mjs`, which also holds UX §2.3.1 to the computed numbers and runs the inline script in a sandbox.
+  No new module; no new browser API beyond `localStorage` and the media query's `change` event. UX §2.1.1, §2.3.1,
+  §5.7, §7.23; CONTRACT_CHANGES §1.1–1.2, §1.4–1.6, §8.1.

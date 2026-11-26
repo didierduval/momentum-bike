@@ -11,7 +11,8 @@ import { t } from '../strings.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
 import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
 import {
-  LIMITS, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear, mergeSettings,
+  LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
+  mergeSettings,
 } from '../../core/settings.js';
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
 import { eftp, estimatePower, isDemoRide, recomputeRide, suggestFtp } from '../../ride/metrics.js';
@@ -1424,6 +1425,13 @@ function createSettings(root, ctx, params) {
     });
   };
 
+  /** Settings › App › Theme (1.2, UX §5.7, §7.23): Dark · Light · Match phone; the pick saves and paints at once. */
+  const openThemeSheet = () => openListSheet({
+    title: t('set.app.theme'), value: S().display.theme,
+    options: OPTIONS.theme.map((v) => ({ value: v, label: t(`set.app.theme.${v}`) })),
+    onPick: (v) => save({ display: { theme: v } }),
+  });
+
   /** Customise ride screen (D14, UX §5.7.1): the schematic of the Main page; a tap on a slot shows its picker in the
    *  same sheet; a pick saves at once (swapping with the slot that showed the metric) and returns to the schematic. */
   const openLayoutSheet = () => {
@@ -1713,7 +1721,10 @@ function createSettings(root, ctx, params) {
       go.classList.add('is-busy');
       try {
         await ctx.db.clearAll();
-        try { globalThis.localStorage?.removeItem('momentum.ui'); } catch { /* per-device memory is optional */ }
+        try {
+          globalThis.localStorage?.removeItem('momentum.ui');
+          globalThis.localStorage?.removeItem(THEME_KEY);   // the theme mirror: the reload paints the default (dark)
+        } catch { /* per-device memory is optional */ }
         globalThis.location.reload();
       } catch (err) {
         go.classList.remove('is-busy');
@@ -2103,6 +2114,10 @@ function createSettings(root, ctx, params) {
         render: () => ({ title: t('set.data.deleteAll'), sub: t('set.data.deleteAll.help') }) }),
     ]),
     group('app', 'set.group.app', [
+      // 1.2 light theme (UX §5.7, §7.23, ARCHITECTURE §10 D18): a list sheet, as "Match phone" would wrap in a
+      // segment on a 360–412 px phone; app.js paints the pick at once
+      navRow({ onClick: openThemeSheet, render: () => ({ title: t('set.app.theme'), sub: t('set.app.theme.help'),
+        value: t(`set.app.theme.${S().display.theme}`) }) }),
       eitherRow(
         navRow({ ic: 'install', chevron: false, onClick: install, render: () => ({ title: t('set.app.install'),
           sub: t('set.app.install.help') }) }),
