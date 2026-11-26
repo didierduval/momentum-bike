@@ -6,6 +6,7 @@
 // 1.0.1: the install fetches every file as <path>?v=<VERSION> with cache: 'reload' and stores it under the plain URL
 // (every lookup ignores the query), so a CDN edge still holding the previous version's plain URLs right after a
 // deploy can never mix old files into the new cache. VERSION must therefore change with every deploy.
+// 1.1: a tap on an interval-alert notification focuses the open Momentum window, or opens one (notificationclick).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
 const VERSION = '1.0.2';
@@ -38,6 +39,7 @@ const PRECACHE = [
   './js/ble/protocols/fitshow.js',
   './js/ble/protocols/ftms.js',
   './js/ble/protocols/hrs.js',
+  './js/ride/alerts.js',
   './js/ride/cues.js',
   './js/ride/insights.js',
   './js/ride/metrics.js',
@@ -50,6 +52,7 @@ const PRECACHE = [
   './js/ui/charts.js',
   './js/ui/dom.js',
   './js/ui/feedback.js',
+  './js/ui/ride-alert.js',
   './js/ui/strings.js',
   './js/ui/sheets.js',
   './js/ui/live-sheets.js',
@@ -156,6 +159,28 @@ self.addEventListener('message', (event) => {
   const data = event.data;
   if (data === 'SKIP_WAITING' || (data && data.type === 'SKIP_WAITING')) self.skipWaiting();
 });
+
+// 1.1 interval alerts (UX §7.19, ARCHITECTURE §10 D15): a tap on the phone notification brings Momentum back.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(focusMomentum());
+});
+
+/**
+ * Focus an open Momentum window (only pages under this scope: other apps share a github.io origin), else open the
+ * scope. Never a second window next to an open one (the one-window lock would refuse it).
+ */
+async function focusMomentum() {
+  const scope = new URL('./', self.location.href).href;
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const mine = windows.filter((c) => typeof c.url === 'string' && c.url.startsWith(scope));
+  const win = mine.find((c) => c.focused) ?? mine.find((c) => c.visibilityState === 'visible') ?? mine[0];
+  if (win) {
+    try { await win.focus(); } catch (err) { console.warn('[sw] could not focus Momentum', err); }
+    return;
+  }
+  if (self.clients.openWindow) await self.clients.openWindow(scope);
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;

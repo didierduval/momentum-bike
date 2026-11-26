@@ -1,16 +1,18 @@
-// Settings view (#/settings, UX_SPEC §5.7): the You · Goals · Riding · Sound & voice · Bike · Heart-rate strap ·
-// Your data · App groups in order, each row with its control (switch in place, segmented control in a stacked row,
+// Settings view (#/settings, UX_SPEC §5.7): the You · Goals · Riding · Alerts · Sound & voice · Bike · Heart-rate strap
+// · Your data · App groups in order, each row with its control (switch in place, segmented control in a stacked row,
 // or a value sheet) and help text. Every change saves at once through ctx.saveSettings (validated by
 // core/settings.js); there are no Save buttons. Also exports the form controls shared with onboarding.js (number
 // stepper, segmented control, switch, choice cards, number field) and the pure helpers of
 // tests/settings-view-logic.test.mjs. All copy lives in js/ui/strings.js (D10).
 
 import { h, icon } from '../dom.js';
+import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
 import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
 import {
   LIMITS, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear, mergeSettings,
 } from '../../core/settings.js';
+import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
 import { eftp, estimatePower, isDemoRide, recomputeRide, suggestFtp } from '../../ride/metrics.js';
 import {
   HERO_METRICS, SLOT_KEYS, TILE_METRICS, assignSlots, slotAllows, slotAvailability, swapLayout,
@@ -1711,6 +1713,105 @@ function createSettings(root, ctx, params) {
     later(() => fb?.say?.(t('set.testVoice'), { force: true }), 260);
   };
 
+  // ---- Alerts (1.1 interval alerts, UX §7.19, ARCHITECTURE §10 D15) ----
+  const ALERT_WAYS = ['screen', 'sound', 'voice', 'vibrate'];
+  const alertValue = (kind) => {
+    const a = S().alerts;
+    if (kind === 'time') return a.timeOn ? t('set.alerts.time.every', { n: a.timeMin }) : t('common.off');
+    if (!a.distanceOn) return t('common.off');
+    return t('set.alerts.distance.every', { n: alertDistanceCount(a.distanceM, units()), units: units() });
+  };
+  const alertWays = () => {
+    const on = ALERT_WAYS.filter((k) => S().alerts[k]).map((k) => t(`set.alerts.with.${k}`));
+    return on.length ? on.join(' · ') : t('common.off');
+  };
+  /** A switch row inside a sheet; the whole row toggles it. */
+  const sheetSwitch = (title, checked, onToggle) => {
+    const sw = switchControl({ label: title, checked, onToggle });
+    const row = h('div', { class: 'list-row list-row--static' },
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, title)), sw.el);
+    row.addEventListener('click', (e) => { if (!sw.el.contains(e.target)) sw.el.click(); });
+    return { row, sw };
+  };
+  /** Time or distance alert: the on / off switch and its interval stepper (dimmed while off; metres stored). */
+  const openAlertSheet = (kind) => {
+    const time = kind === 'time';
+    const a = S().alerts;
+    const u = units();
+    const onKey = time ? 'timeOn' : 'distanceOn';
+    const title = t(time ? 'set.alerts.time' : 'set.alerts.distance');
+    const dist = alertDistanceView(a.distanceM, u);
+    const spec = time ? { value: a.timeMin, ...LIMITS.alertTimeMin, decimals: 0, unit: t('unit.min') }
+      : { ...dist, unit: t(`unit.${dist.unit}`) };
+    const labelId = uid('alr');
+    const err = fieldError();
+    const saver = debounced((v) => save({ alerts: time ? { timeMin: v }
+      : { distanceM: alertDistanceFromView(v, u) } }));
+    const stepper = numStepper({ value: spec.value, min: spec.min, max: spec.max, step: spec.step,
+      decimals: spec.decimals, unit: spec.unit, labelledBy: labelId, onChange: (v) => saver.push(v),
+      onMessage: (key) => err.show(key) });
+    const dim = (on) => { for (const b of stepper.el.querySelectorAll('button')) b.disabled = !on; };
+    const toggle = sheetSwitch(title, a[onKey], (on) => {
+      dim(on);
+      save({ alerts: { [onKey]: on } });
+    });
+    dim(a[onKey]);
+    openSheet([
+      h('p', { class: 'sheet__lead' }, t(time ? 'set.alerts.time.help' : 'set.alerts.distance.help')),
+      h('div', { class: 'stack' }, h('div', { class: 'list' }, toggle.row),
+        h('div', { class: 'field' }, h('span', { class: 'field__label', id: labelId }, t('set.alerts.every')),
+          stepper.el, err.el)),
+    ], {
+      title, initialFocus: toggle.sw.el,
+      onClose: () => {
+        stepper.commit();
+        saver.flush();
+        stepper.destroy();
+      },
+    });
+  };
+  /** Alert with: the alert's own four switches (they apply even when Sound & voice is off). */
+  const openAlertWaysSheet = () => {
+    const rows = ALERT_WAYS.map((k) => sheetSwitch(t(`set.alerts.with.${k}`), S().alerts[k],
+      (on) => save({ alerts: { [k]: on } })).row);
+    openSheet([h('p', { class: 'sheet__lead' }, t('set.alerts.with.help')), h('div', { class: 'list' }, rows)],
+      { title: t('set.alerts.with') });
+  };
+  const notifyRow = () => {
+    const perm = notifyPermission();
+    const title = t('set.alerts.notify');
+    if (perm === 'unsupported') return { title, sub: t('set.alerts.notify.na'), checked: false, disabled: true };
+    if (perm === 'denied') return { title, sub: t('set.alerts.notify.blocked'), warn: true, checked: false };
+    return { title, sub: t('set.alerts.notify.help'), checked: S().alerts.notify && perm === 'granted' };
+  };
+  const toggleNotify = (on) => {
+    if (!on) {
+      save({ alerts: { notify: false } });
+      return;
+    }
+    // asked inside this tap (Chrome needs it); refused or dismissed: the switch goes back off and the row says why
+    requestNotifyPermission().then((perm) => {
+      if (state.disposed) return;
+      if (perm === 'granted') save({ alerts: { notify: true } });
+      else refresh();
+    });
+  };
+  const tryAlertNow = () => {
+    let plan = null;
+    try { plan = tryAlert(ctx); } catch (err) { console.error('[settings] try alert', err); }
+    const played = plan && ['banner', 'sound', 'voice', 'vibrate', 'notify'].some((k) => plan[k]);
+    if (plan && !played) ctx.ui.toast(t('set.alerts.try.none'));
+  };
+  // The Phone notification row follows the permission when it changes outside this tap (Android settings).
+  try {
+    globalThis.navigator?.permissions?.query?.({ name: 'notifications' })?.then((status) => {
+      if (state.disposed || typeof status?.addEventListener !== 'function') return;
+      const onChange = () => refresh();
+      status.addEventListener('change', onChange);
+      offs.push(() => status.removeEventListener('change', onChange));
+    }).catch(() => {});
+  } catch { /* no Permissions API */ }
+
   const install = async () => {
     const inst = ctx.install;
     if (inst?.canPrompt && typeof inst.prompt === 'function') {
@@ -1841,6 +1942,15 @@ function createSettings(root, ctx, params) {
       }, onToggle: (on) => save({ display: { keepAwake: on } }) }),
       switchRow({ render: () => ({ title: t('set.riding.autoLock'), sub: t('set.riding.autoLock.help'),
         checked: S().ride.autoLock }), onToggle: (on) => save({ ride: { autoLock: on } }) }),
+    ]),
+    group('alerts', 'set.group.alerts', [
+      navRow({ onClick: () => openAlertSheet('time'),
+        render: () => ({ title: t('set.alerts.time'), value: alertValue('time') }) }),
+      navRow({ onClick: () => openAlertSheet('distance'),
+        render: () => ({ title: t('set.alerts.distance'), value: alertValue('distance') }) }),
+      navRow({ onClick: openAlertWaysSheet, render: () => ({ title: t('set.alerts.with'), sub: alertWays() }) }),
+      switchRow({ render: notifyRow, onToggle: toggleNotify }),
+      navRow({ ic: 'volume', chevron: false, onClick: tryAlertNow, render: () => ({ title: t('set.alerts.try') }) }),
     ]),
     group('sound', 'set.group.sound', [
       switchRow({ render: () => ({ title: t('set.sound.sounds'), checked: S().feedback.sounds }),

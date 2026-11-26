@@ -36,6 +36,8 @@ const V2_DEFAULTS = {
   goals: { weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null } },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
+  alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
+    vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
@@ -82,6 +84,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     goals: { weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 } },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap' },
+    alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
+      vibrate: false, notify: true },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
@@ -102,7 +106,7 @@ test('mergeSettings: unknown keys are dropped at every level', () => {
   });
   assert.equal(Object.hasOwn(s, 'extra'), false);
   assert.deepEqual(Object.keys(s).sort(), Object.keys(V2_DEFAULTS).sort());
-  for (const group of ['profile', 'goals', 'ride', 'feedback', 'display', 'bike', 'hrm', 'data']) {
+  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data']) {
     assert.deepEqual(Object.keys(s[group]).sort(), Object.keys(V2_DEFAULTS[group]).sort(), group);
   }
   assert.deepEqual(s.goals.ride, { type: 'time', value: 1800, zone: null });

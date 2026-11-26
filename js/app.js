@@ -14,6 +14,7 @@ import { BikeConnection } from './ble/bike.js';
 import { BikeHub } from './ble/hub.js';
 import { HeartRateMonitor } from './ble/hrm.js';
 import { SimulatedBike } from './ble/sim.js';
+import { AlertTracker, alertConfig } from './ride/alerts.js';
 import { CueEngine } from './ride/cues.js';
 import * as metrics from './ride/metrics.js';
 import { RideRecorder } from './ride/recorder.js';
@@ -22,6 +23,7 @@ import * as exporter from './data/export.js';
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
+import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 
 // ---- constants ---------------------------------------------------------------------------------------------------
@@ -584,6 +586,17 @@ export function isPedalUse(reading, { real } = {}) {
 }
 
 /**
+ * 1.1 interval alerts (D15): a bike notification also processes the ride's due seconds (recorder.tick()) while the
+ * page is hidden during a ride. Chrome can starve a hidden page's 250 ms tick for minutes (D13 L2) while notifications
+ * are not timer tasks, so the samples — and the phone notifications of interval alerts — stay on time.
+ * @param {{ hidden: boolean, rideActive: boolean }} s
+ * @returns {boolean}
+ */
+export function tickOnBikeData({ hidden, rideActive } = {}) {
+  return hidden === true && rideActive === true;
+}
+
+/**
  * What Momentum lets go of now (D13 R3, R5, UX §7.18): the real bike and the strap while they are connected or
  * reconnecting. Nothing during a ride (riding or paused), and nothing while a chooser is open or a connection is being
  * made on either device ('requesting', 'connecting': `busy` names it, so the caller looks again later). The demo bike
@@ -630,6 +643,7 @@ let hub = null;
 let hrm = null;
 let recorder = null;
 let cues = null;
+let alerts = null;                // 1.1 interval alerts (AlertTracker, UX §7.19, D15)
 let dbError = null;
 let started = false;
 let dead = false;                 // the window lock went to another window: no timers, no storage writes
@@ -793,6 +807,7 @@ function build(db, settings) {
   hrm = new HeartRateMonitor();
   recorder = new RideRecorder({ getSettings });
   cues = new CueEngine();
+  alerts = new AlertTracker();
   feedback.configure({ getSettings });
   ctx = {
     settings,
@@ -902,6 +917,10 @@ function wire() {
   hub.on('data', (reading) => {
     recorder.ingest(reading);
     if (isPedalUse(reading, { real: hub.source === realBike })) idle.lastAt = Date.now();   // D13: pedalling is use
+    // D15: a starved hidden page still records its seconds on time, so interval alerts notify on time
+    if (tickOnBikeData({ hidden: document.visibilityState === 'hidden', rideActive: rideActive() })) {
+      safe(() => recorder.tick(), 'recorder.tick');
+    }
     checkBackground();   // D13 L2: notifications are not timer tasks, so a starved hidden page still lets go
   });
   hub.on('info', (payload) => recorder.setCapabilities(payload?.capabilities ?? null, hub.info));
@@ -923,6 +942,7 @@ function wire() {
   recorder.on('autostart', () => go('#/ride'));
   recorder.on('long-pause', onLongPause);
   cues.on('cue', onCue);
+  recorder.on('sample', onAlertSample);
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
@@ -1042,6 +1062,13 @@ function onCue(cue) {
   if (text) dom.toast(text, { kind: cue.toast?.kind ?? 'cue' });
   const sr = cueAnnouncement(cue, t);
   if (sr) dom.announce(sr);
+}
+
+/** 1.1 interval alerts (UX §7.19, D15): every sample against the settings now; demo rides alert too. */
+function onAlertSample(payload) {
+  if (dead) return;
+  const alert = safe(() => alerts.step(payload, alertConfig(ctx.settings)), 'alerts.step');
+  if (alert) safe(() => rideAlert.deliverAlert(alert, ctx), 'alert delivery');
 }
 
 function onVisibility() {
