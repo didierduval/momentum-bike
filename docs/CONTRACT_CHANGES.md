@@ -47,6 +47,8 @@ export const DEFAULT_SETTINGS = {
   goals: {                                      // NEW
     weeklyMinutes: 150,
     ride: { type: 'free', value: null, zone: null },   // last-used ride goal, see 1.3
+    reminders: { days: [], time: '18:00' },     // NEW 1.1 (ARCHITECTURE §10 D17) ride reminders last sent to a
+                                                //      calendar: BYDAY codes Monday first, 'HH:MM'; no day = off
   },
   ride: {
     autoStart: true, autoPause: true,
@@ -105,6 +107,7 @@ export const DEFAULT_SETTINGS = {
 | `profile.hrZoneMethod` | enum | max, hrr (`hrr` requires `restHr`, else stored but resolved as `max`) | 'max' |
 | `goals.weeklyMinutes` | int | 30–1200, step 10 | clamp + round |
 | `goals.ride` | object | see 1.3 | `{ type: 'free', value: null, zone: null }` |
+| `goals.reminders` | `{ days, time }` | `days`: any of MO, TU, WE, TH, FR, SA, SU (`OPTIONS.reminderDays`), stored Monday first, each once; `time`: 'HH:MM' 00:00–23:59 ('H:MM' and seconds accepted) | unknown days dropped (not an array → none); time → '18:00'. `validateReminders()` |
 | `ride.autoLapMin` | int | 0, 5, 10 | 0 |
 | `ride.autoLapKm` | number | 0, 5, 10, 8.04672, 16.09344 | 0 |
 | `feedback.voiceEvery` | enum | km, 5min, lap | '5min' |

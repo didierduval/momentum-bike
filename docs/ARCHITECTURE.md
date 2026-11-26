@@ -61,6 +61,7 @@ sw.js                   service worker: versioned cache-first app shell + update
 assets/icons/           icon-192.png, icon-512.png, icon-maskable-512.png, icon.svg
 css/app.css             design tokens + components + view styles (sectioned)
 js/app.js               bootstrap & wiring (context, router, timers, wake lock, SW, recovery)
+js/core/calendar.js     ride reminders: next start, Google Calendar link, .ics file (pure, §10 D17)
 js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
 js/core/settings.js     default settings, deep-merge, validation (pure)
@@ -82,6 +83,7 @@ js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
+js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -508,3 +510,20 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   "Changes apply to your next ride." The long-press "Make this the big number" also offers the ride time and the
   distance; with a custom layout it swaps the metric into the hero slot, without one it sets `display.primary`
   (`makeBigPatch()` in `js/ui/live-sheets.js`). UX §5.2.2–5.2.4, §5.7.1, §7.8; CONTRACT_CHANGES §1.1–1.2, §5.2.
+- **D17 Ride reminders through the calendar (1.1).** A web app can't reliably wake itself up to notify (a closed page
+  runs no code; there is no push server), so Momentum never reminds by itself: Settings › Goals › Ride reminders hands
+  one weekly event to the rider's calendar. Two new modules. **`js/core/calendar.js`** (pure: no DOM, no clock, no
+  copy; `now` and the strings.js texts are passed in): `nextStart()` (the first chosen weekday at the time still ahead
+  of `now`, local time), `weeklyRule()`, `reminderEvent()` (floating `YYYYMMDDTHHMMSS` start, end 30 min later,
+  `FREQ=WEEKLY;BYDAY=…` Monday first), `googleCalendarUrl()` (`calendar.google.com/calendar/render?action=TEMPLATE`
+  with text, dates, recur, details, every value `encodeURIComponent`-ed, no `ctz`), `icsText()` (RFC 5545 VCALENDAR /
+  VEVENT / VALARM at the start; CRLF, `foldLine()` at 75 UTF-8 octets, `escapeText()`), `appUrl()` (the page's folder
+  without query, hash or credentials). **`js/ui/reminders.js`**: the row value (`remindersValueText()`, DATE_LOCALE
+  day names, device clock format) and the sheet; `js/ui/views/settings.js` only adds the row and passes its
+  `openSheet` / `save` / `downloadText`. New browser use: `window.open(url, '_blank', 'noopener')` inside the tap (a
+  new tab); the .ics goes out like a backup (Blob + `<a download>`). `settings.goals.reminders` = `{ days: ['MO', …],
+  time: 'HH:MM' }` (default `{ days: [], time: '18:00' }`, `validateReminders()` / `reminderTime()` in
+  `js/core/settings.js`; arrays replace whole in `patchSettings`), saved only when either button is used, so the row
+  shows what a calendar was given. Times are floating (no TZID, no `Z`, no time zone in the link), and nothing
+  personal goes out: title, times, rule, alarm text and the app's address only. UX §5.7, §5.7.2, §7.21;
+  CONTRACT_CHANGES §1.1–1.2.

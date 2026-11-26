@@ -7,6 +7,7 @@
 
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
+import { openRemindersSheet, remindersValueText } from '../reminders.js';
 import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
 import {
   LIMITS, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear, mergeSettings,
@@ -1818,6 +1819,9 @@ function createSettings(root, ctx, params) {
     group('goals', 'set.group.goals', [
       navRow({ onClick: openWeeklySheet, render: () => ({ title: t('set.goals.weekly'), sub: t('set.goals.weekly.help'),
         value: `${fmtInt(S().goals.weeklyMinutes)} ${t('unit.min')}` }) }),
+      navRow({ onClick: () => openRemindersSheet(ctx, { openSheet, save, download: downloadText }),
+        render: () => ({ title: t('set.goals.reminders'), sub: t('set.goals.reminders.help'),
+          value: remindersValueText(S().goals.reminders) }) }),
     ]),
     group('riding', 'set.group.riding', [
       switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),

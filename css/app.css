@@ -1055,6 +1055,17 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"] .toast.is
 .layout-pick .list-row:disabled :is(.list-row__ic, .list-row__title) { opacity: .45; }
 .layout-pick .list-row[aria-checked="true"] .list-row__title { font-weight: var(--fw-bold); }
 
+/* Ride reminders (.sheet--remind, Settings › Goals, §5.7.2, §7.21, D17): the day chips fill a five-column grid, so
+   Mon–Fri make the first row and Sat, Sun the second (one row of seven in the wide 560 px sheet); each chip stretches
+   to its cell (≥ 59 px at 360 px) and the 12 px row gap keeps the two rows' 48 px hit areas apart. Then the time
+   field and the calendar note. */
+.remind { display: flex; flex-direction: column; gap: 20px; }
+.remind__days { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+.remind__days .chip { min-width: 0; padding-inline: 4px; }
+@media (min-width: 700px) and (min-height: 521px) {
+  .remind__days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+
 /* ==========================================================================================================
    11. DATA DISPLAY (§4.8) and HTML-DRAWN CHARTS (§10.4, 10.5, 10.9, 10.10, 10.12)
    ========================================================================================================== */
