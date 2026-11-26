@@ -1791,6 +1791,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
 | | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
 | Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "150 minutes a week is the WHO recommendation for moderate activity." |
+| | Ride reminders | sheet "Ride reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | Riding | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
@@ -1863,6 +1864,29 @@ Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`
   (§3.8) with a tighter schematic (gap 6, hero 64 px, medium 52 px, small 48 px), so the schematic, its note and the
   footer fit without scrolling. In small boxes the icon sits above the name, so no word breaks at 360 px. Short
   windows (§3.14) use the same tighter schematic in their bottom sheet.
+
+#### 5.7.2 Ride reminders (`.sheet--remind`; §7.21, ARCHITECTURE §10 D17)
+Opened from Settings › Goals › Ride reminders: one sheet, title `set.goals.reminders`, prefilled with the saved choice
+(`goals.reminders`; before the first one: no day, 18:00). Top to bottom:
+- **Days:** the label `remind.days` (`.field__label`) names a `role="group"` `.remind__days` of seven `.chip`s
+  (multi-select, `aria-pressed`), Monday first, with the short day names of `DATE_LOCALE` ("Mon" … "Sun"; each chip's
+  accessible name is the full name, "Monday"). A five-column grid: the weekdays fill the first row, Sat and Sun the
+  second (seven in one row in the wide 560 px sheet); each chip stretches to its cell (≥ 59 px wide at 360 px), and
+  the 12 px row gap keeps the 48 px hit areas of the two rows apart.
+- **Time:** a `.field` with the label `remind.time` and an `<input type="time" class="input">` (the phone's own time
+  picker; its value is 24-hour 'HH:MM').
+- **Note:** a `.dq` (`i-info`) with `remind.note`; once a choice has been saved, a second `.dq` (`i-calendar`) with
+  `remind.change`.
+- **Footer** (`.sheet__actions`, sticky): the primary `remind.google` (`i-calendar`) and the `.btn--ghost`
+  `remind.ics` (`i-download`), both `disabled` until at least one day is chosen and the time is set.
+- **Saving** is the one exception to "every change saves immediately": a chip or the time saves nothing on its own.
+  Either button hands the event to a calendar in the same tap (§7.21), then saves `goals.reminders` (the row shows the
+  choice) and closes the sheet; the .ics button also shows the toast `remind.saved`. Closing the sheet any other way
+  (Esc, Back, the scrim, a drag) sends nothing and keeps the saved choice — except when every day has been cleared:
+  then it saves no day (the saved time kept), so the row reads `set.goals.reminders.off` again; the event stays in
+  the calendar until the rider deletes it there (`remind.change`).
+- Focus starts on the Monday chip and returns to the row. 360 × 640, 390 × 844 and short windows such as 412 × 430: a
+  bottom sheet whose body scrolls under the sticky footer when it doesn't fit; 844 × 390: the side sheet (§3.8).
 
 ### 5.8 Diagnostics (`#/diagnostics`)
 `.topbar` back · "Diagnostics" · `.btn--text` "Copy report" (a `.txt` via Web Share or clipboard; no personal
@@ -2411,6 +2435,38 @@ week's recap"; `.btn--sm` targets are 48 px. When a card goes away under the fin
 backup), focus moves on to the next card (the reminder, else the week card; in Settings the "Back up all rides" row).
 Nothing is announced (the backup's toast is a status as always), nothing moves.
 
+### 7.21 Ride reminders (ARCHITECTURE §10 D17; Settings › Goals, §5.7.2)
+A web app can't reliably wake itself up to notify (a closed web app runs no code, and Momentum has no server to push
+from), so Momentum never reminds by itself: it hands **one weekly event** to the rider's calendar, which reminds while
+Momentum is closed. The pure `js/core/calendar.js` builds both forms from the same event.
+- **Choice** (`goals.reminders`, CONTRACT_CHANGES §1.2): `days` = BYDAY codes MO TU WE TH FR SA SU, Monday first,
+  each once; `time` = 'HH:MM', 00:00–23:59. Default: no day (Off), 18:00.
+- **First start:** the first chosen weekday at the time that is still **ahead of now**, in local time: today counts
+  until its time has come, at the latest it is the same weekday next week. On Thursday 26 Nov 2026 at 19:00 with
+  Mon, Wed, Fri at 18:00 → Friday 27 Nov 18:00; Thursday at 20:00 → today 20:00; Thursday at 18:00 → Thursday 3 Dec.
+- **The event:** title `remind.event.title`; 30 minutes long (it may end after midnight); repeats every week on the
+  chosen days with no end (`RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR`, days Monday first); **floating local time**, with no
+  time zone anywhere, so the calendar uses its own and 18:00 stays 18:00 after a move or a clock change; details
+  `remind.event.details` with the app's own address (the folder of the page, without query, hash or credentials).
+- **Google Calendar** (`remind.google`): a new tab (`noopener`, opened inside the tap) at
+  `https://calendar.google.com/calendar/render?action=TEMPLATE` with `text`, `dates` (start/end as
+  YYYYMMDDTHHMMSS/YYYYMMDDTHHMMSS), `recur` (RRULE:…) and `details`; every value percent-encoded, no `ctz`. Google
+  gives the event the calendar's default notification (the link has no alarm field).
+- **Other calendars** (`remind.ics`): downloads `remind.file` (`text/calendar`, UTF-8): a VCALENDAR (VERSION 2.0,
+  PRODID, CALSCALE, METHOD:PUBLISH) with one VEVENT (UID = a random UUID + "@momentum", new for every file; DTSTAMP =
+  now in UTC; floating DTSTART and DTEND; RRULE; SUMMARY; DESCRIPTION; URL) holding a VALARM (ACTION:DISPLAY,
+  TRIGGER:PT0S = at the start, DESCRIPTION `remind.event.alarm`). CRLF line endings; lines folded at 75 octets of
+  UTF-8 (every continuation starts with one space, a character is never split); TEXT values escape backslash,
+  semicolon, comma and line breaks (RFC 5545 §3.3.11).
+- **The row** (`set.goals.reminders.value`): the days by their `DATE_LOCALE` short names, Monday first (three or more
+  in a row as a range, "Mon–Fri"; all seven `set.goals.reminders.daily`), and the time in the phone's clock format
+  ("18:00", or "6:00 PM" on a 12-hour phone); no day → `set.goals.reminders.off`.
+- **Momentum can't see or change the calendar:** every button press adds a new event, so the sheet shows
+  `remind.change` once a choice is saved; to stop the reminders the rider deletes the event in the calendar, and
+  clearing every day in the sheet sets the row back to Off (§5.7.2). Backups carry the choice like every setting.
+- **Privacy:** the link and the file carry only the title, the times, the rule, the alarm text and the app's own
+  address: no name, email, time zone or ride data.
+
 ---
 
 ## 8. Feedback events
@@ -2882,6 +2938,13 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.units.metric` / `set.units.imperial` | Metric · kg, km / Imperial · lb, mi |
 | `set.maxhr.age` / `set.maxhr.known` | From my age (≈ {n} bpm) / I know mine |
 | `set.ftp.know` / `set.ftp.auto` / `set.ftp.autoSub` | I know my FTP / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
+| `set.goals.reminders.off` / `.daily` / `.value` | Off / Every day / {days} · {time} |
+| `remind.days` / `remind.time` | Days / Time |
+| `remind.google` / `remind.ics` | Add to Google Calendar / Other calendar (.ics file) |
+| `remind.note` | Your calendar sends the reminders. Momentum can't remind you by itself while it's closed. |
+| `remind.change` | Changing the days or time adds a new event: delete the old one in your calendar. |
+| `remind.saved` / `remind.file` | Saved to Downloads. Open the file to add the reminders to your calendar. / momentum-ride-reminders.ics |
+| `remind.event.title` / `.details` / `.alarm` | Ride with Momentum / Open Momentum: {url} / Time to ride |
 | `set.autolap.off` / `.5min` / `.10min` / `.5km` / `.10km` | Off / Every 5 min / Every 10 min / Every 5 km / Every 10 km |
 | `set.applyNext` | Changes apply to your next ride. |
 | `set.riding.layout.auto` / `set.riding.layout.custom` | Automatic / Custom |

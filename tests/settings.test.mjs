@@ -33,7 +33,9 @@ const V2_DEFAULTS = {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null, maxHr: null, restHr: null, hrZoneMethod: 'max',
   },
-  goals: { weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null } },
+  goals: {
+    weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
+  },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
@@ -81,7 +83,10 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       name: 'Alex', weightKg: 78.5, heightCm: 181, birthYear: 1981, sex: 'female', ftp: 175,
       ftpSource: 'suggested', ftpSetAt: 1_764_000_000_000, maxHr: 182, restHr: 52, hrZoneMethod: 'hrr',
     },
-    goals: { weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 } },
+    goals: {
+      weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 },
+      reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' },
+    },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap' },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,

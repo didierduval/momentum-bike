@@ -36,7 +36,10 @@ export const DEFAULT_SETTINGS = deepFreeze({
     ftp: null, ftpSource: null, ftpSetAt: null,
     maxHr: null, restHr: null, hrZoneMethod: 'max',
   },
-  goals: { weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null } },
+  goals: {
+    weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null },
+    reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
+  },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
@@ -91,6 +94,8 @@ export const OPTIONS = deepFreeze({
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
   goalType: ['free', 'time', 'distance', 'kcal', 'zone'],
+  // goals.reminders.days (UX §7.21): RFC 5545 BYDAY codes, Monday first — the order stored, shown and written
+  reminderDays: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'],
   voiceEvery: ['km', '5min', 'lap'],
   primary: ['power', 'cadence', 'hr', 'speed', 'time', 'distance'],
   // display.layout (ARCHITECTURE §10 D14): what each slot of the live Main page may hold, in picker order
@@ -191,7 +196,40 @@ function buildGoals(g, units) {
   return {
     weeklyMinutes: stepClampOr(g.weeklyMinutes, LIMITS.weeklyMinutes, D.weeklyMinutes),
     ride: validateRideGoal(g.ride, units),
+    reminders: validateReminders(g.reminders),
   };
+}
+
+/**
+ * Validate `goals.reminders` (UX §7.21, ARCHITECTURE §10 D17): the chosen weekdays as BYDAY codes in Monday-first
+ * order, each once (unknown values dropped; not an array → none), and the time as 'HH:MM' (anything else → 18:00).
+ * No days means the reminders are off. Never throws.
+ * @param {unknown} reminders
+ * @returns {{ days: string[], time: string }}
+ */
+export function validateReminders(reminders) {
+  try {
+    const r = asObject(reminders);
+    const chosen = new Set(Array.isArray(r.days) ? r.days : []);
+    return {
+      days: OPTIONS.reminderDays.filter((d) => chosen.has(d)),
+      time: reminderTime(r.time) ?? DEFAULT_SETTINGS.goals.reminders.time,
+    };
+  } catch {
+    return deepClone(DEFAULT_SETTINGS.goals.reminders);
+  }
+}
+
+/**
+ * A reminder time as 'HH:MM' (24-hour, 00:00–23:59). 'H:MM' gets its leading zero and seconds are dropped
+ * ('18:00:00', which an <input type="time"> may give). Anything else → null.
+ * @param {unknown} v
+ * @returns {string|null}
+ */
+export function reminderTime(v) {
+  const m = typeof v === 'string' ? /^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?$/.exec(v.trim()) : null;
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
 function buildRide(r) {
