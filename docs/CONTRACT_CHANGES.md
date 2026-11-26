@@ -18,7 +18,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
-| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). |
+| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). 1.4 (D25): `js/core/challenge.js`, the monthly challenge from the ride history (§5.5; nothing stored). |
 | App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix; 1.0.1 (D13): lets go of the bike and the strap in the background or on an unused computer (`disconnect({ reason })`, `ctx.released`, §2.4, §9 step 13). |
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
@@ -570,6 +570,39 @@ export function speech(key, params) → string                         // "about
 ```
 Pure (no DOM) so it can be unit-tested; the only place English text lives.
 
+### 5.5 `js/core/challenge.js` (NEW 1.4, ARCHITECTURE §10 D25, UX §7.29)
+Pure; reads saved rides (`source`, `startedAt`, `summary.distanceM`) and returns numbers and level codes — **nothing is
+stored** (no setting, no ride, database or backup field changes). Distances are in the rider's unit (km, or mi for
+`units: 'imperial'`); a level is `'bronze' | 'silver' | 'gold'`, no medal is `null`.
+```js
+CHALLENGE_RULES = { months: 3, factor: 1.25, silver: 0.75, bronze: 0.5, roundTo: 5,
+  steps: [{ upTo: 100, step: 10 }, { upTo: 500, step: 25 }, { upTo: Infinity, step: 50 }], minGold: 20, history: 6,
+  fallback: { metric: { bronze: 50, silver: 100, gold: 150 }, imperial: { bronze: 30, silver: 60, gold: 90 } } }
+LEVELS = ['bronze', 'silver', 'gold']
+monthStart(ms, n = 0) → epoch ms   // local 1st 00:00, moved n months; monthKey(ms) → 'YYYY-MM' | null
+daysLeft(now) → int                // today included: 1 on the last day
+toUnit(m, units) → km | mi;  roundGold(raw) → int;  roundTo5(x) → int;  levelOf(distance, targets) → level | null
+nextLevel(level) → level | null    // null → 'bronze' … 'gold' → null
+challengeTargets(base, units) → { bronze, silver, gold, fallback: boolean }   // base null / 0 → the starter levels
+monthDistances(rides) → { byMonth: Map<'YYYY-MM', metres>, firstMonth: epoch ms | null }   // non-demo only
+monthChallenge(rides, monthMs, { units, totals }) →   // whole months only: not the first ride's month nor earlier
+  { start, end, key, units, months /* months averaged, 0–3 */, base /* km | mi | null */,
+    targets: { bronze, silver, gold, fallback }, distanceM, distance, level }
+challengeOverview(rides, { now, units, history = 6 }) →
+  { current: monthChallenge() + { daysLeft }, past: monthChallenge()[] /* oldest first, from the first ride's month */ }
+rideChallenge(ride, rides, { units }) →
+  { start, key, units, targets, before, after /* the month's distance without / with this ride */, from: level | null,
+    to: level, crossed: level[] /* e.g. ['bronze', 'silver'] */ } | null   // null: demo, no distance, no new level
+```
+`js/ui/challenge.js` (UI, pure models + one DOM builder): `challengeCardModel(rides, { now, units })` → the Progress
+card's strings and numbers (`title`, `sub`, `value`, `p` (0–1), `bar`, `level`, `next`, `levels[]` with `pos` (0–1)
+and `reached`, `history[]` with `short`, `level`, `word`, `sr`); `challengeCard(ctx, rides, settings, now)` →
+`<section class="card chal">`; `challengeCelebration(rideChallenge())` → `{ level: 'challenge', icon: 'route', over,
+title, est: false, line }` (the summary header, `detail.celebrationModel()`'s shape; `level` gains the value
+`'challenge'` there only — `insights.celebration()` is unchanged); `challengeHeader(cel, ride, rides, units)` (that
+header in place of a streak or plain one); `challengeAchievement(rideChallenge())` → `{ type: 'challenge', icon, k, v,
+est, d }` and `withChallengeCard(cards, ride, rides, units)` (the strip card after PR, goal and week cards).
+
 ---
 
 ## 6. Data layer
@@ -712,6 +745,7 @@ hidden; drops speech queued > 5 s).
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/strings.js` | all copy | §9 |
+| `ui/challenge.js` (1.4, D25) | the monthly challenge's Progress card, summary header and strip card (hooked from `views/progress.js` and `views/detail.js`) | §5.4.1, §5.6, §7.29 |
 
 ---
 
@@ -815,6 +849,12 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
+- Monthly challenge (D25, `tests/challenge.test.mjs`, time zone pinned to Berlin): local month boundaries around
+  midnight and the DST changes, `daysLeft`, `roundGold` steps and boundaries (no float bump), the targets (silver /
+  bronze rounding, distinct levels for every base, the starter levels in km and mi), imperial, months before the first
+  ride, demo rides, past months, a ride crossing one or two levels (and later rides, other months and demo rides never
+  counting before it), the Progress card's copy, the numbers as shown (rounded down, never a level early), the summary
+  header's priority and the strip order, the copy in UX §9 and the hooks.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

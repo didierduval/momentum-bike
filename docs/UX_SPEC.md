@@ -49,9 +49,9 @@ put an `<svg class="ic">` next to the text.
    power **estimated** from cadence × knob level and tagged "est.", `--` for "no data", `0` only for a real zero.
 4. **Words beside every number.** Plain-language zone labels, sentence-style insights, and a long-press
    explanation for every number in the app.
-5. **Every ride counts — and nothing is lost.** Honest celebrations (PR › goal › weekly goal › streak › plain),
-   automatic reconnects, crash recovery, a 5-minute "Resume ride" undo, local-only data with one-tap backup.
-   Calm chrome, colour only where it means something ("nothing fancy").
+5. **Every ride counts — and nothing is lost.** Honest celebrations (PR › goal › weekly goal › monthly challenge
+   (1.4) › streak › plain), automatic reconnects, crash recovery, a 5-minute "Resume ride" undo, local-only data with
+   one-tap backup. Calm chrome, colour only where it means something ("nothing fancy").
 
 ---
 
@@ -1169,6 +1169,17 @@ text-2), `.ride-row__kpi` (right column), `.ride-row__kpi-main` (18 / 700, optio
 10 × 3 px series key), `.form-word` (12 / 700, info), `.load__note` · `.records`, `.record-row`, `.record-row__name`,
 `.record-row__val` (+ `.badge--new`), `.record-row__sub` (date) · `.totals` (holds a `.table--totals`) · `.ftp`.
 
+**Monthly challenge (1.4, §7.29)** — `.chal` (a `.card`; sets `--medal-bronze` / `--medal-silver` / `--medal-gold` =
+`--pz5` / `--pz1` / `--pz4`, and `[data-level]` children take theirs as `--medal`), `.chal__top` (the goal line's block:
+long-press / Enter target, ≥ 48 px), `.chal__big` (22 / 800), `.chal__sub` (13 px text-2) · `.chal__bar` (10 px
+surface-3 track, `role="img"`), `.chal__fill` (`--g-brand`, `width: calc(var(--p) * 100%)`), `.chal__mark` (4 × 22 px
+medal-coloured bar with a 2 px surface-1 halo at `left: calc(var(--pos) * 100%)`; the gold one ends at the track's end)
+· `.chal__levels` (3-column list), `.chal__level` (`.is-reached`), `.chal__name` (13 / 700), `.chal__km` (12 px text-2)
+· `.chal__medal` (24 px circle — 16 px in the legend: an outline in `--medal`, filled once reached and in the months
+row) · `.chal__next` (14 px) · `.chal__history` (hairline above; holds an `.overline`), `.chal__months` (a row of
+sixths, right-aligned), `.chal__month`, `.chal__month-name` (11 / 700 uppercase text-2), `.chal__dash` ("—" in place
+of a medal), `.chal__month-level` (12 px text-2).
+
 **Onboarding** — `.onb` (full-screen overlay on `--c-bg`), `.onb__top` (row), `.onb__dots`, `.onb__dot` (8 px; the
 current one 24 px wide in text-1), `.onb__skip` (a `.btn--text`), `.onb__step`, `.onb__icon` (96 px app icon),
 `.onb__title` (`--fs-display` / 800), `.onb__lead` (16 px text-2), `.onb__points`, `.onb__point` (icon + 15 px
@@ -1848,6 +1859,7 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 | 1 PR | any personal best (below) strictly greater than the previous best; needs ≥ 1 earlier non-demo ride that covered the same window | trophy | "NEW PERSONAL BEST" | "20-min power · 196 W" (+ `.tag--est`) | "+9 W on your best" |
 | 2 Goal | the ride goal was reached (time / distance / kcal, or the zone ride's duration) | target | "GOAL COMPLETE" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 on target"; others: "+2:14 over" |
 | 3 Weekly goal | this ride took the week from below to at/above the weekly goal | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with {n} days to spare" (n = days after today; 1 → "Done with 1 day to spare"; 0 → "Done on the last day of the week") |
+| 3b Challenge (1.4, §7.29) | this ride took the distance of the month it started in past one or more levels of the monthly challenge (the highest one shows) | route | "DECEMBER CHALLENGE" (`cel.chal.over`) | "Silver reached" | "152 km so far · 48 km to gold" (after gold: "205 km so far · all three medals") |
 | 4 Streak | a milestone reached today: 3, 7, 14, 21, 30, 50, 100 days, or 2, 4, 8, 12, 26, 52 goal weeks | flame | "STREAK" | "7 days in a row" / "4 weeks in a row" | "Best: 9 days" / "Best: 11 weeks" |
 | 5 Plain | anything else, and every demo ride | none (`.celebrate--plain`) | — | the insight title ("Nice ride.", §9.7) | ride name + date |
 
@@ -1856,7 +1868,8 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   achievements strip.
 - PR / goal / weekly / streak headers get the medal (84 px gradient disc, on-brand icon, 8 px brand-soft halo) and
   static `.confetti` (≤ 16 small gradient / zone-coloured pieces kept clear of the text; the medal scales in once,
-  320 ms; nothing moves under reduced motion). Plain headers get neither.
+  320 ms; nothing moves under reduced motion). Plain headers get neither. The challenge header (1.4) gets the same
+  medal (`i-route`) and confetti; it is worked out from the ride history, not stored on the ride (§7.29).
 - Demo rides: plain header "Demo ride." with the line "Demo rides aren't counted in your progress."
 
 #### 5.4.2 Summary order (portrait; landscape uses the same single column, max 640 px)
@@ -1876,6 +1889,7 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 | PR (each) | `i-trophy` | record name ("20-min power", "Longest ride") | "196 W" + est. / "32:10" / "15.42 km" | "+9 W on your best" / "+2:05 on your best" / "+1.20 km on your best" |
 | Goal | `i-target` | "Goal complete" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 in Zone 3"; others: "+2:14 over" |
 | Weekly goal | `i-ring` | "This week" | "150 of 150 min" | "Weekly goal done" |
+| Challenge (1.4, §7.29) | `i-route` | "December challenge" | "Silver" (the highest level reached, `chal.level.*`) | "152 km so far" |
 | Streak | `i-flame` | "Streak" | "7 days" / "4 weeks" | "Best: 9 days" / "Best: 11 weeks" |
 5. `.insight` card: title (§9.7; omitted when the header is Plain) + effort sentence + week line.
 6. "How did it feel?" `.rpe`: five chips Easy · Moderate · Hard · Very hard · All out (RPE 2 / 4 / 6 / 8 / 10),
@@ -1957,6 +1971,10 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
 2. **Weekly goal** (`.goal`): `.ring--132` "98" over "of 150 min" · overline "WEEKLY GOAL · 65%" · big "52 min to go"
    · sub "4 days left · about 13 min a day" · `.btn--ghost.btn--sm` "Edit goal" (stepper sheet 30–1200 min, step 10)
    · `.daystrip`. Met: `.ring--done`, "Goal done — 162 of 150 min".
+   - Right under it (1.4): the **monthly challenge** (`.chal`; rules and layout in §7.29) — "MONTHLY CHALLENGE" ·
+     "December: 200 km" · "120 km so far · 5 days left" · the bar with its bronze / silver / gold marks · the legend
+     Bronze 100 km · Silver 150 km · Gold 200 km · "Bronze reached · 30 km to silver" · the "Last 6 months" medals.
+     It works from the first day (no ride yet: the starter levels 50 / 100 / 150 km).
 3. **Streaks** (`.streaks`, two cards): "4 days · Ride streak · Best 9" and "6 weeks · Goal streak · Best 11"
    (`.streak__val` = number + `unit.days` / `unit.weeks`, singular for 1; 0 shows "0 days" and the label "Ride
    today to start one").
@@ -2735,6 +2753,66 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.29 Monthly challenge (1.4, ARCHITECTURE §10 D25)
+The rider asked for a goal per month, "for example 'December: 200 km', with bronze, silver and gold levels". The pure
+`js/core/challenge.js` works it out from the ride history alone: nothing is stored, there is no setting, and the same
+rides always give the same challenge. `js/ui/challenge.js` writes the Progress card and the summary's words.
+- **Month and distance:** calendar months in local time, from the 1st at 00:00 to the 1st of the next month at 00:00,
+  built from dates (a 23- or 25-hour DST day changes nothing). A ride counts in the month it **started** in (as weeks
+  do, §7.14), with its `summary.distanceM`; a ride without a distance adds 0. **Demo rides never count:** not for the
+  distance, not for the targets, not as the first ride.
+- **Unit:** everything in the rider's unit, km or mi (1 mi = 1.609344 km). After a switch of units every month is
+  worked out again in the new unit, and its targets stay round numbers there, so a medal won within a few hundred
+  metres of a target can differ between km and mi.
+- **Gold** = the average distance of the **three months before** this one × 1.25, rounded **up** to 10 while it is at
+  most 100, to 25 up to 500 and to 50 above (187.5 → 200, 101 → 125, 501 → 550), and never below 20. Only **whole
+  months with Momentum** count in that average: the month of the rider's **first non-demo ride** holds just part of a
+  month's riding (counting it made gold far too easy: 17.5 km in the last ten days of August gave September a gold of
+  30 km for a rider of 130 km a month), and the months before it none. With a first ride in October, October and
+  November use the starter levels, December averages November alone, January (November + December) ÷ 2 and February
+  all three. After that first month, a month without rides counts as 0.
+- **Silver** = 75 % and **bronze** = 50 % of gold, each rounded to the nearest 5, halves up: gold 200 → 150 and 100,
+  gold 125 → 95 and 65, gold 20 → 15 and 10. (The floor of 20 keeps the three apart: a gold of 10 would make silver 10.)
+- **Starter challenge:** no whole month to average (the first two months: the first ride's and the next), or no
+  distance in those months → bronze, silver, gold = **50 / 100 / 150 km** (**30 / 60 / 90 mi**).
+- **Reached:** a level is reached when the month's distance is at least its target; a target met exactly counts. The
+  card shows the distance **rounded down** — to 0.1 below 100, to whole units from 100 ("99.9 km so far", never "100"
+  before bronze at 100) — and what is left to the next level from that number, so the two always add up ("120 km so far
+  · 30 km to silver"); a rest of 100 or more is rounded up.
+- **Progress card** (`.chal`, §4.10, right under the weekly goal, §5.6), top to bottom:
+  - the heading `chal.title` "Monthly challenge";
+  - the goal line `chal.goal` "December: 200 km" (the month's name in `DATE_LOCALE`, the gold target) over `chal.sub`
+    "120 km so far · 5 days left" — the days left count today, and the last day reads "120 km so far · Last day"
+    (`.one`). The two lines are one long-press / Enter target (≥ 48 px) with the explanation `explain.challenge.*`
+    (§9.6), like every number on Progress;
+  - a 10 px bar: surface-3 track, `--g-brand` fill = the distance ÷ gold (full from gold on), and three 4 × 22 px
+    marks at bronze ÷ gold, silver ÷ gold and the bar's end, each in its medal colour with a 2 px surface-1 halo (as
+    the zone bar's marker), so they read on the track and on the fill;
+  - a 3-column legend: a 16 px medal, the level's name and its target ("Bronze" / "100 km") — reached medals filled,
+    the others an outline in their colour, so the state never rests on colour alone;
+  - the next-level line `chal.next.*`: "45 km to bronze" · "Bronze reached · 30 km to silver" · "Silver reached · 48 km
+    to gold" · "Gold reached — all three medals";
+  - over a hairline, the overline "Last 6 months" and one cell per month, oldest first, the newest on the right: the
+    short month name ("Jun"), then a 24 px filled medal with its word, or "—" for no medal. Each past month is worked
+    out exactly as its own card was (its targets from the three months before it). Only months from the month of the
+    first non-demo ride on are drawn, right-aligned in sixths of the row; with none, the row is left out, so a new
+    rider never sees a line of dashes for months before Momentum.
+- **Medal colours** (marks, never text): bronze `--pz5`, silver `--pz1`, gold `--pz4` — the zone fills whose hues read
+  as the three metals in both themes, ≥ 3.48:1 against the card (§2.2, §2.3.1). A medal always sits beside its word.
+- **Summary** (§5.4.1, §5.4.2): a ride that takes its month's distance past one or more levels gets the header
+  "DECEMBER CHALLENGE" (`cel.chal.over`) · "Silver reached" (`cel.chal.title`, the highest level it crossed) with the
+  medal (`i-route`) and the static confetti, and the line `cel.chal.sub.*` "152 km so far · 48 km to gold" (after gold:
+  "205 km so far · all three medals"). Priority: PR › goal › weekly goal › **challenge** › streak › plain; when a higher
+  header wins, the challenge still shows in the achievement strip, after the weekly goal: `ach.chal` "December
+  challenge" · "Silver" · "152 km so far" (`ach.chal.delta`). The detail of the ride shows the same card. Demo rides
+  keep "Demo ride.". A ride's levels come from the rides of its month that **started before it** (never from later
+  ones), so the summary and every later look at the ride agree; deleting or restoring rides can move a medal to
+  another ride.
+- **Accessibility:** the card is a `<section>` labelled by its heading; the bar is `role="img"` named `sr.chalBar`
+  ("120 of 200 km this month"); each legend cell reads `sr.chalLevel` / `sr.chalLevelReached` ("Bronze, 100 km,
+  reached"), each month `sr.chalMonth` ("June 2026: Gold, 213 of 200 km"; without one "No medal"). Nothing is announced
+  (`#sr-live` stays for ride events, §12) and nothing moves, so there is no motion to reduce.
+
 ---
 
 ## 8. Feedback events
@@ -3081,6 +3159,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `form` | Form · TSB | Fitness minus fatigue, as of yesterday. Positive means fresh; slightly negative means you're building; very negative means time to rest. | Yesterday's fitness − yesterday's fatigue. |
 | `records` | Records | Your best numbers ever (or this year, or the last 90 days). Demo rides don't count. | {est} Estimated-power records only compare with your own rides on this bike. |
 | `rpe` | How did it feel? | Your own rating of the effort, from Easy to All out. | Used for training load when there's no FTP. |
+| `challenge` | Monthly challenge | A distance to ride each calendar month, with bronze, silver and gold. Gold asks a quarter more than your average month before it; silver is three quarters of gold and bronze half. | Gold is your average distance over the three months before × 1.25, rounded up to the next 10 (below 100), 25 (up to 500) or 50; silver and bronze are rounded to 5. Only whole months with Momentum count — not the month of your first ride — and never demo rides. Until there is one: 50, 100 and 150 kilometres (30, 60 and 90 miles). |
 
 ### 9.7 Summary, celebrations, insights
 
@@ -3093,6 +3172,9 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `cel.week.over` / `cel.week.title` / `cel.week.sub` (`.one`) / `cel.week.subLast` | Weekly goal / {value} of {goal} minutes / Done with {n} days to spare (`.one`: Done with 1 day to spare) / Done on the last day of the week (n = 0) |
 | `cel.streak.over` / `cel.streak.days` / `cel.streak.weeks` / `cel.streak.sub` | Streak / {n} days in a row / {n} weeks in a row / Best: {best} ("9 days" / "11 weeks") |
 | `cel.demo.title` / `cel.demo.line` | Demo ride. / Demo rides aren't counted in your progress. |
+| `cel.chal.over` / `cel.chal.title` | {month} challenge / {level} reached |
+| `cel.chal.sub.silver` / `cel.chal.sub.gold` / `cel.chal.sub.done` | {value} km so far · {left} km to silver / {value} km so far · {left} km to gold / {value} km so far · all three medals |
+| `ach.chal` / `ach.chal.delta` | {month} challenge / {value} km so far |
 | record names | 5-s power · 1-min power · 5-min power · 20-min power · 60-min power · Longest ride · Farthest ride |
 | `ach.goal` / `ach.week` / `ach.streak` | Goal complete / This week / Streak |
 | `ach.delta.best` / `ach.delta.zone` / `ach.delta.over` | +{delta} on your best / {time} in Zone {z} / +{amount} over |
@@ -3194,6 +3276,11 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `prog.totals` / columns / rows | Totals / This week · This month · This year · All time / Rides · Time · Distance · Calories |
 | `prog.ftp.title` / `prog.ftp.user` / `prog.ftp.suggested` / `prog.ftp.none` | FTP / Set by you · {date} / Suggested by Momentum · {date} / Not set — we'll suggest one after a ride with 20 solid minutes. |
 | `prog.empty` / `prog.noPower` | Ride 3 times to see trends. / Power records need power data. |
+| `chal.title` / `chal.goal` | Monthly challenge / {month}: {gold} km |
+| `chal.sub` (`.one`) | {value} km so far · {n} days left (`.one`: {value} km so far · Last day) |
+| `chal.level.bronze` / `.silver` / `.gold` / `.none` | Bronze / Silver / Gold / No medal |
+| `chal.km` / `chal.none` / `chal.history` | {n} km / — / Last 6 months |
+| `chal.next.bronze` / `.silver` / `.gold` / `.done` | {left} km to bronze / Bronze reached · {left} km to silver / Silver reached · {left} km to gold / Gold reached — all three medals |
 
 ### 9.10 Settings
 Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,
@@ -3300,6 +3387,8 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `sr.holdHint` | Press and hold, or activate to confirm. |
 | `sr.layoutSlot` | {slot}: {metric} |
 | `sr.alertClose` | Closes the alert |
+| `sr.chalBar` / `sr.chalMonth` | {value} of {gold} km this month / {month}: {level}, {value} of {gold} km |
+| `sr.chalLevel` / `sr.chalLevelReached` | {level}, {target} km / {level}, {target} km, reached |
 
 ### 9.14 Charts (readouts and accessible summaries)
 
@@ -3430,7 +3519,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-cadence` | circular arrow around a crank dot | cadence tile, auto-paused icon |
 | `i-power` | lightning bolt | power hero, FTP |
 | `i-level` | knob: circle with an indicator tick | level tile, knob rows |
-| `i-route` | wavy path with end dots | distance, distance goal |
+| `i-route` | wavy path with end dots | distance, distance goal, monthly-challenge medal (1.4) |
 | `i-speed` | gauge with needle | speed |
 | `i-flame` | flame | calories tile, calorie goal, streaks |
 | `i-clock` | clock face | time goal, moving time |
