@@ -1,0 +1,990 @@
+// History view (#/history, UX_SPEC §5.5): the month card (totals, trend vs the previous month, Monday-first calendar),
+// ISO-week groups (totals, day bars, weekly-goal bar) of ride rows with zone-mix strips, newest first and rendered a
+// month at a time as the list scrolls; long-press row actions (rename, TCX, CSV, delete + Undo); backup (built when
+// tapped; Web Share .txt, else a .json download) and restore (file → Merge / Replace sheet). Demo rides are listed,
+// never counted. Pure helpers are exported for tests/history-logic.test.mjs; the view reaches the app only via `ctx`.
+
+import {
+  DASH, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
+} from '../../core/format.js';
+import { parseBackup as parseBackupText } from '../../data/db.js';
+import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
+import { t } from '../strings.js';
+import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
+import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
+
+// One restore rule for Settings and History (data-2): the helpers live in settings.js.
+export { restoredSettings, shouldRestoreSettings };
+
+/** Date words follow the English UI with day-first 'en-GB' patterns (UX §6). */
+export const DATE_LOCALE = 'en-GB';
+const HIGHLIGHT_MS = 1000;          // calendar tap → the ride row is highlighted for 1 s (UX §5.5)
+const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight starts counting
+const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
+const BADGE = { pr: ['badge--pr', 'hist.pr'], goal: ['badge--goal', 'hist.goal'], demo: ['badge--demo', 'hist.demo'] };
+
+// ---- pure helpers -----------------------------------------------------------------------------------------
+
+/**
+ * Local midnight of the 1st of the month containing `ms`, moved by `n` months.
+ * @param {number} ms epoch ms
+ * @param {number} [n]
+ * @returns {number}
+ */
+export function monthStart(ms, n = 0) {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth() + n, 1).getTime();
+}
+
+/**
+ * Local midnight `n` calendar days after the day of `ms` (DST-safe).
+ * @param {number} ms
+ * @param {number} n
+ */
+export function addDays(ms, n) {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n).getTime();
+}
+
+/**
+ * Narrow weekday letters, Monday first ("M T W T F S S" in en-GB).
+ * @param {string} [locale]
+ * @returns {string[]}
+ */
+export function weekdayLetters(locale = DATE_LOCALE) {
+  const fmt = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
+  return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2024, 0, 1 + i)));   // 1 Jan 2024: a Monday
+}
+
+/**
+ * The 42 cells (6 Monday-first weeks) of the month calendar (UX §10.10). `ride` = a non-demo ride that day
+ * (.has-ride), `demo` = only demo rides (.has-demo); `out` = another month (empty cell); rideIds newest first.
+ * @param {number} monthMs any time in the month
+ * @param {object[]} rides
+ * @param {number} [now]
+ * @returns {{ ms: number, key: string, day: number, out: boolean, today: boolean, future: boolean, ride: boolean,
+ *   demo: boolean, rideIds: string[] }[]}
+ */
+export function calendarCells(monthMs, rides, now = Date.now()) {
+  const first = new Date(monthStart(monthMs));
+  const lead = (first.getDay() + 6) % 7;
+  const todayKey = localDayKey(now);
+  const byDay = new Map();
+  for (const r of [...(Array.isArray(rides) ? rides : [])].sort((a, b) => b.startedAt - a.startedAt)) {
+    if (!r || !isNum(r.startedAt)) continue;
+    const key = localDayKey(r.startedAt);
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key).push(r);
+  }
+  const cells = [];
+  for (let i = 0; i < 42; i += 1) {
+    const d = new Date(first.getFullYear(), first.getMonth(), 1 - lead + i);
+    const key = localDayKey(d.getTime());
+    const out = d.getMonth() !== first.getMonth();
+    const list = out ? [] : byDay.get(key) ?? [];
+    const real = list.some((r) => !isDemoRide(r));
+    cells.push({ ms: d.getTime(), key, day: d.getDate(), out, today: key === todayKey, future: key > todayKey,
+      ride: real, demo: !real && list.length > 0, rideIds: list.map((r) => r.id) });
+  }
+  return cells;
+}
+
+/**
+ * Moving-time trend of a month vs the previous one ("18% vs October"): null when the previous month has none.
+ * @param {number} curSec
+ * @param {number} prevSec
+ * @returns {{ pct: number, dir: 'up'|'down' } | null}
+ */
+export function monthTrend(curSec, prevSec) {
+  if (!isNum(prevSec) || prevSec <= 0) return null;
+  const cur = isNum(curSec) && curSec > 0 ? curSec : 0;
+  return { pct: Math.round((Math.abs(cur - prevSec) / prevSec) * 100), dir: cur >= prevSec ? 'up' : 'down' };
+}
+
+/**
+ * Rides grouped by ISO week (local Monday 00:00), newest week first, rides newest first inside.
+ * @param {object[]} rides
+ * @returns {{ monday: number, rides: object[] }[]}
+ */
+export function groupByWeek(rides) {
+  const groups = [];
+  const index = new Map();
+  const list = (Array.isArray(rides) ? rides : []).filter((r) => r && isNum(r.startedAt))
+    .sort((a, b) => b.startedAt - a.startedAt);
+  for (const r of list) {
+    const monday = isoWeekStart(r.startedAt);
+    let g = index.get(monday);
+    if (!g) {
+      g = { monday, rides: [] };
+      index.set(monday, g);
+      groups.push(g);
+    }
+    g.rides.push(r);
+  }
+  return groups;
+}
+
+/**
+ * Week groups in month chunks (the month of each week's Monday), newest first: the list renders a chunk at a time.
+ * @param {{ monday: number, rides: object[] }[]} groups groupByWeek()
+ * @returns {{ month: number, groups: object[] }[]}
+ */
+export function chunkByMonth(groups) {
+  const chunks = [];
+  for (const g of groups) {
+    const month = monthStart(g.monday);
+    const last = chunks[chunks.length - 1];
+    if (last && last.month === month) last.groups.push(g);
+    else chunks.push({ month, groups: [g] });
+  }
+  return chunks;
+}
+
+/**
+ * Week header numbers (UX §5.5 item 2) from the non-demo rides of one ISO week: moving minutes vs the weekly goal,
+ * totals, and 7 day bars with height = minutes ÷ max(60, the week's top day).
+ * @param {object[]} weekRides
+ * @param {number} monday local midnight of the week's Monday
+ * @param {number} weeklyMinutes settings.goals.weeklyMinutes
+ * @param {number} [now]
+ */
+export function weekSummary(weekRides, monday, weeklyMinutes, now = Date.now()) {
+  const m = new Date(monday);
+  const noon = new Date(m.getFullYear(), m.getMonth(), m.getDate(), 12).getTime();
+  const wp = weekProgress(weekRides, weeklyMinutes, noon);
+  const totals = rideTotals(weekRides, { from: monday, to: addDays(monday, 7) });
+  const todayKey = localDayKey(now);
+  const top = Math.max(60, ...wp.days.map((d) => d.minutes));
+  return {
+    minutes: wp.minutes,
+    goal: wp.goal,
+    met: wp.met,
+    share: Math.min(1, wp.minutes / wp.goal),
+    rides: totals.rides,
+    seconds: totals.seconds,
+    distance: totals.distance,
+    days: wp.days.map((d) => ({ date: d.date, minutes: d.minutes, h: Math.min(1, d.minutes / top),
+      today: d.date === todayKey, future: d.date > todayKey })),
+  };
+}
+
+/**
+ * "This week" / "Last week" title key for a week, or null (older weeks show only their range).
+ * @param {number} monday
+ * @param {number} [now]
+ * @returns {'hist.week.this'|'hist.week.last'|null}
+ */
+export function weekTitleKey(monday, now = Date.now()) {
+  const cur = isoWeekStart(now);
+  if (monday === cur) return 'hist.week.this';
+  return monday === addDays(cur, -7) ? 'hist.week.last' : null;
+}
+
+/**
+ * Row KPI (UX §5.5 item 3): average power (+ est.), else average heart rate, else average cadence.
+ * @param {object} ride
+ * @returns {{ value: string, unit: string, est: boolean, metric: string } | null}
+ */
+export function rideKpi(ride) {
+  const s = ride?.summary ?? {};
+  if (isNum(s.avgPower)) return { value: fmtInt(s.avgPower), unit: t('unit.w'), est: rideEstimates(ride).power, metric: 'avgPower' };
+  if (isNum(s.avgHr)) return { value: fmtInt(s.avgHr), unit: t('unit.bpm'), est: false, metric: 'avgHr' };
+  if (isNum(s.avgCadence)) return { value: fmtInt(s.avgCadence), unit: t('unit.rpm'), est: false, metric: 'avgCadence' };
+  return null;
+}
+
+/**
+ * Zone-mix strip (UX §10.5): power-zone seconds, else heart-rate-zone seconds, in zone order; segments under 1 % of
+ * the ride dropped; moving time without zone data last ('none'). label = "Mostly zone 2 and zone 3" by the insight's
+ * dominant-zone rule. Null when the ride has neither.
+ * @param {object} summary
+ * @returns {{ kind: 'power'|'hr', segments: { zone: string, sec: number }[], label: string } | null}
+ */
+export function zmixModel(summary) {
+  const s = summary ?? {};
+  const usable = (secs) => (Array.isArray(secs) && secs.some((v) => isNum(v) && v > 0) ? secs : null);
+  const power = usable(s.powerZoneSecs);
+  const secs = power ?? usable(s.hrZoneSecs);
+  if (!secs) return null;
+  const prefix = power ? 'p' : 'h';
+  const vals = secs.map((v) => (isNum(v) && v > 0 ? v : 0));
+  const zoned = vals.reduce((a, v) => a + v, 0);
+  const total = Math.max(zoned, isNum(s.movingSec) ? s.movingSec : 0);
+  const segments = vals.map((sec, i) => ({ zone: `${prefix}${i + 1}`, sec }))
+    .filter((x) => x.sec > 0 && x.sec >= total * 0.01);
+  if (total - zoned >= total * 0.01 && total - zoned > 0) segments.push({ zone: 'none', sec: total - zoned });
+  // metrics.insights() applies the summary sentence's rule (zones ≥ 10 %, one zone at ≥ 70 %) to any zone seconds
+  const zones = insights({ powerZoneSecs: vals, avgPower: 0 }, { ftp: 1 }).zones ?? [];
+  let label = '';
+  if (zones.length >= 2) label = t('zmix.aria', { a: zones[0], b: zones[1] });
+  else if (zones.length === 1) label = t('zmix.aria1', { a: zones[0] });
+  return { kind: power ? 'power' : 'hr', segments, label };
+}
+
+/**
+ * format.fmtMinutes() split for `.stat__unit` spans: 40500 s → [{ value: '11', unit: 'h' }, { value: '15', unit: 'min' }].
+ * @param {number|null} sec
+ * @returns {{ value: string, unit: string }[]}
+ */
+export function durationParts(sec) {
+  const text = fmtMinutes(sec);
+  if (text === DASH) return [{ value: DASH, unit: '' }];
+  const tokens = text.split(' ');
+  const parts = [];
+  for (let i = 0; i < tokens.length; i += 2) parts.push({ value: tokens[i], unit: tokens[i + 1] ?? '' });
+  return parts;
+}
+
+/**
+ * Distance for compact cells (month stats, week totals, Progress totals): 1 decimal below 100, whole units above.
+ * @param {number|null} m metres
+ * @param {'metric'|'imperial'} [units]
+ * @returns {{ value: string, unit: string }}
+ */
+export function shortDistance(m, units = 'metric') {
+  const d = distance(m, units, { decimals: 1 });
+  if (d.value === DASH) return d;
+  return Math.abs(Number(d.value)) >= 100 ? distance(m, units, { decimals: 0 }) : d;
+}
+
+/** "32.5 km" / "--". */
+function distanceText(m, units, compact = false) {
+  const d = compact ? shortDistance(m, units) : distance(m, units);
+  return d.value === DASH ? DASH : `${d.value} ${d.unit}`;
+}
+
+/**
+ * Week goal-bar label of a History week group: "162 of 200 min this week" for the current week only, the
+ * period-neutral "167 of 200 min" for every other week (stats-7).
+ * @param {{ minutes: number, goal: number }} w weekSummary()
+ * @param {string|null} titleKey weekTitleKey()
+ * @returns {string}
+ */
+export function weekGoalLabel(w, titleKey) {
+  return t(titleKey === 'hist.week.this' ? 'week.compact' : 'hist.week.goalAria', { value: w?.minutes, goal: w?.goal });
+}
+
+const monthNameFmt = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long' });
+const weekdayFmt = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'short' });
+let letterCache = null;
+const dayLetters = () => (letterCache ??= weekdayLetters());
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+const round3 = (v) => Math.round(v * 1000) / 1000;
+
+// ---- files (exports and backup) -------------------------------------------------------------------------
+
+/** Save text as a file through a temporary download link. */
+function download({ text, name, type }) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/**
+ * Web Share with one file: 'shared' | 'cancelled' | 'unsupported' | 'blocked' | 'failed'. 'blocked' = the tap's user
+ * activation has run out (a large backup took seconds to build): share() needs a fresh tap.
+ */
+async function shareFile({ text, name, type }, title) {
+  const nav = globalThis.navigator;
+  if (typeof File !== 'function' || typeof nav?.share !== 'function') return 'unsupported';
+  const file = new File([text], name, { type });
+  if (!nav.canShare?.({ files: [file] })) return 'unsupported';
+  if (nav.userActivation && nav.userActivation.isActive === false) return 'blocked';
+  try {
+    await nav.share({ files: [file], title: title ?? name });
+    return 'shared';
+  } catch (err) {
+    if (err?.name === 'AbortError') return 'cancelled';
+    return err?.name === 'NotAllowedError' ? 'blocked' : 'failed';
+  }
+}
+
+/** Resolve after the next frame (or 60 ms without frames), so a busy state paints before a long synchronous job. */
+function nextPaint() {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 60);
+    globalThis.requestAnimationFrame?.(() => setTimeout(() => {
+      clearTimeout(timer);
+      resolve();
+    }, 0));
+  });
+}
+
+// ---- the view -----------------------------------------------------------------------------------------------
+
+const memory = { monthMs: null, chunks: 0, scrollTop: 0, at: 0 };
+
+class HistoryView {
+  constructor(root, ctx) {
+    this.root = root;
+    this.ctx = ctx;
+    this.alive = true;
+    this.rides = [];
+    this.error = null;
+    this.loaded = false;
+    this.offs = [];
+    this.listOffs = [];
+    this.closers = new Set();
+    this.timers = new Set();
+    this.io = null;
+    this.chunks = [];
+    this.shown = 0;
+    this.picker = null;
+    const fresh = Date.now() - memory.at < MEMORY_MS;
+    this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : monthStart(Date.now());
+    this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
+    this.restoreTop = fresh ? memory.scrollTop : 0;
+    this.build();
+    const ev = ctx.events;
+    if (ev?.on) {
+      for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
+      this.offs.push(ev.on('settings', () => { if (this.loaded) this.render(); }));
+    }
+    this.load(true);
+  }
+
+  get h() { return this.ctx.dom.h; }
+
+  icon(name, cls) { return this.ctx.dom.icon(name, cls); }
+
+  build() {
+    const { h } = this;
+    this.menuBtn = h('button', {
+      class: 'icon-btn', type: 'button', 'aria-haspopup': 'dialog',
+      'aria-label': t('hist.menu'), onClick: () => this.openMenu(),
+    }, this.icon('more'));
+    this.body = h('div', { class: 'page__body' });
+    this.page = h('div', { class: 'page' },
+      h('header', { class: 'page__head' }, h('h1', { class: 'page__title' }, t('hist.title')),
+        h('div', { class: 'page__actions' }, this.menuBtn)),
+      this.body);
+    this.ctx.dom.clear(this.root);
+    this.root.append(this.page);
+  }
+
+  async load(first = false) {
+    let rides;
+    try {
+      rides = await this.ctx.db.rides.list();
+      this.error = null;
+    } catch (err) {
+      console.warn('[history]', err);
+      rides = [];
+      this.error = err;
+    }
+    if (!this.alive) return;
+    this.rides = Array.isArray(rides) ? rides.filter((r) => r && isNum(r.startedAt)) : [];
+    this.loaded = true;
+    this.render();
+    if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
+  }
+
+  // ---- rendering --------------------------------------------------------------------------------------------
+
+  render() {
+    const top = this.page.scrollTop;
+    const want = Math.max(this.wantChunks, this.shown, 1);   // a re-render keeps the months already shown
+    this.teardownList();
+    this.ctx.dom.clear(this.body);
+    if (this.error) {
+      this.body.append(this.emptyState(t('err.idb'), false));
+      return;
+    }
+    if (!this.rides.length) {
+      this.body.append(this.emptyState(t('hist.empty.body'), true));
+      return;
+    }
+    const oldest = Math.min(...this.rides.map((r) => r.startedAt));
+    this.monthMs = Math.min(monthStart(Date.now()), Math.max(monthStart(oldest), this.monthMs));
+    this.monthEl = this.monthCard();
+    this.body.append(this.monthEl);
+    if (this.rides.every(isDemoRide)) {
+      this.body.append(this.h('p', { class: 'dq' }, this.icon('info'), t('hist.demoOnly')));
+    }
+    this.listEl = this.h('div', { class: 'stack' });
+    this.sentinel = this.h('div', { 'aria-hidden': 'true' });
+    this.body.append(this.listEl, this.sentinel);
+    this.chunks = chunkByMonth(groupByWeek(this.rides));
+    this.shown = 0;
+    this.showMore(want);
+    this.wireList();
+    this.page.scrollTop = top;
+  }
+
+  emptyState(body, actions) {
+    const { h } = this;
+    const ctx = this.ctx;
+    const start = () => ctx.router.go('#/ride');
+    const demo = () => {
+      try {
+        ctx.startDemo?.({ autoPedal: true });   // inside the tap: it also unlocks audio
+      } catch (err) {
+        console.warn('[history] demo', err);
+      }
+      ctx.router.go('#/ride');
+    };
+    return h('div', { class: 'empty' },
+      h('div', { class: 'empty__art' }, this.icon('history', 'ic--lg')),
+      h('h2', { class: 'empty__title' }, t('hist.empty.title')),
+      h('p', { class: 'empty__body' }, body),
+      actions && h('div', { class: 'empty__actions' },
+        h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: start }, t('hist.empty.start')),
+        h('button', { class: 'btn btn--ghost', type: 'button', onClick: demo }, this.icon('play-circle'), t('hist.empty.demo'))));
+  }
+
+  monthCard() {
+    const { h } = this;
+    const units = this.ctx.settings?.units;
+    const m0 = this.monthMs;
+    const prev = monthStart(m0, -1);
+    const next = monthStart(m0, 1);
+    const now = Date.now();
+    const cur = rideTotals(this.rides, { from: m0, to: next });
+    const before = rideTotals(this.rides, { from: prev, to: m0 });
+    const trend = monthTrend(cur.seconds, before.seconds);
+    const oldest = Math.min(...this.rides.map((r) => r.startedAt));
+    const canPrev = prev >= monthStart(oldest);
+    const canNext = next <= monthStart(now);
+    const stat = (value, label) => h('div', { class: 'stat' }, h('div', { class: 'stat__val' }, value),
+      h('div', { class: 'stat__label' }, label));
+    const time = durationParts(cur.seconds).flatMap((p, i) => [i ? ' ' : null, p.value,
+      p.unit && h('span', { class: 'stat__unit' }, p.unit)]);
+    const dist = shortDistance(cur.distance, units);
+    const navBtn = (dir, ok, target, ic) => h('button', {
+      class: 'icon-btn', type: 'button', disabled: !ok, dataset: { dir },
+      'aria-label': t(`hist.month.${dir}`, { month: monthLabel(target, DATE_LOCALE) }),
+      onClick: () => this.setMonth(target, dir),
+    }, this.icon(ic));
+    return h('section', { class: 'month card' },
+      h('header', { class: 'month__head' },
+        h('h2', { class: 'month__title' }, this.icon('calendar'), monthLabel(m0, DATE_LOCALE)),
+        h('div', { class: 'month__nav' }, navBtn('prev', canPrev, prev, 'chevron-left'),
+          navBtn('next', canNext, next, 'chevron-right'))),
+      h('div', { class: 'month__stats' },
+        stat(String(cur.rides), t('hist.month.rides')),
+        stat(time, t('hist.month.time')),
+        stat(dist.value, t(`unit.${dist.unit}`)),
+        stat(fmtInt(cur.kcal), t('hist.month.kcal'))),
+      trend && h('p', { class: 'month__trend' }, this.icon(trend.dir === 'up' ? 'arrow-up' : 'arrow-down'),
+        t('hist.month.trend', { pct: trend.pct, month: monthNameFmt.format(prev) })),
+      this.calendar(m0, now));
+  }
+
+  calendar(m0, now) {
+    const { h } = this;
+    const letters = dayLetters();
+    const cells = calendarCells(m0, this.rides, now);
+    return h('div', { class: 'cal' },
+      letters.map((l) => h('span', { class: 'cal__dow', 'aria-hidden': 'true' }, l)),
+      cells.map((c) => {
+        if (c.out) return h('span', { class: 'cal__day is-out', 'aria-hidden': 'true' });
+        const cls = ['cal__day', c.ride && 'has-ride', c.demo && 'has-demo', c.today && 'is-today',
+          c.future && 'is-future'];
+        if (!c.rideIds.length) return h('span', { class: cls, 'aria-hidden': 'true' }, String(c.day));
+        const label = [dayLabel(c.ms, now), t('unit.rides', { n: c.rideIds.length }), c.demo && t('hist.demo')]
+          .filter(Boolean).join(' · ');
+        return h('button', { class: cls, type: 'button', 'aria-label': label, dataset: { day: c.key },
+          onClick: () => this.onDay(c) }, String(c.day));
+      }));
+  }
+
+  setMonth(ms, dir) {
+    const hadFocus = this.monthEl.contains(document.activeElement);
+    this.monthMs = monthStart(ms);
+    const el = this.monthCard();
+    this.monthEl.replaceWith(el);
+    this.monthEl = el;
+    if (!hadFocus) return;   // keep keyboard focus on the arrow (or the other one at the end of the range)
+    const same = el.querySelector(`.month__nav [data-dir="${dir}"]:not([disabled])`);
+    (same ?? el.querySelector('.month__nav .icon-btn:not([disabled])'))?.focus({ preventScroll: true });
+  }
+
+  showMore(n) {
+    const end = Math.min(this.chunks.length, this.shown + Math.max(0, n));
+    const weekly = this.ctx.settings?.goals?.weeklyMinutes;
+    const now = Date.now();
+    for (let i = this.shown; i < end; i += 1) {
+      for (const g of this.chunks[i].groups) {
+        try {
+          this.listEl.append(this.weekGroup(g, weekly, now));
+        } catch (err) {
+          console.error('[history] week skipped', g.monday, err);   // one unreadable ride never empties the list
+        }
+      }
+    }
+    this.shown = end;
+    if (this.shown >= this.chunks.length) {
+      this.io?.disconnect();
+      this.io = null;
+    }
+  }
+
+  weekGroup(g, weekly, now) {
+    const { h } = this;
+    const units = this.ctx.settings?.units;
+    const w = weekSummary(g.rides, g.monday, weekly, now);
+    const titleKey = weekTitleKey(g.monday, now);
+    const range = weekRangeLabel(g.monday, DATE_LOCALE);
+    const counted = w.rides > 0;
+    const letters = dayLetters();
+    const head = h('header', { class: 'wk__head' },
+      h('h2', { class: 'wk__title' },
+        titleKey ? [t(titleKey), h('span', { class: 'wk__range' }, range)] : range,
+        w.met && h('span', { class: 'badge badge--goal' }, t('hist.goal'))),
+      counted && h('span', { class: 'wk__totals' }, t('hist.week.totals', {
+        n: w.rides, time: fmtMinutes(w.seconds), distance: distanceText(w.distance, units, true),
+      })));
+    const bars = counted && h('div', { class: 'wkbars', 'aria-hidden': 'true' }, w.days.map((d, i) => h('div', {
+      class: ['wkbars__col', d.today && 'is-today', d.future && 'is-future'],
+    }, h('i', { class: 'wkbars__bar', style: { '--h': round3(d.h) } }), h('span', null, letters[i]))));
+    const goal = counted && h('div', { class: 'wk__goal', style: { '--p': round3(w.share) }, role: 'img',
+      'aria-label': weekGoalLabel(w, titleKey) });
+    return h('section', { class: 'wk', dataset: { week: String(g.monday) } }, head, bars, goal,
+      g.rides.map((r) => this.rideRow(r)));
+  }
+
+  rideRow(ride) {
+    const { h } = this;
+    const s = ride.summary ?? {};
+    const units = this.ctx.settings?.units;
+    const kpi = rideKpi(ride);
+    const mix = zmixModel(s);
+    const date = new Date(ride.startedAt);
+    return h('a', { class: 'card ride-row', href: `#/ride/${encodeURIComponent(ride.id)}`, dataset: { id: ride.id } },
+      h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
+        h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
+      h('span', { class: 'ride-row__main' },
+        h('span', { class: 'ride-row__name' }, h('span', null, displayName(ride)),
+          rideBadges(ride).map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
+        h('span', { class: 'ride-row__meta' }, t('hist.row.meta', {
+          clock: fmtClock(ride.startedAt), time: fmtDuration(s.movingSec), distance: distanceText(s.distanceM, units),
+        }))),
+      h('span', { class: 'ride-row__kpi' },
+        kpi && h('span', { class: 'ride-row__kpi-main' }, `${kpi.value} ${kpi.unit}`,
+          kpi.est && h('span', { class: 'tag tag--est' }, t('common.est'))),
+        isNum(s.kcal) && h('span', { class: 'ride-row__kpi-sub' }, `${fmtInt(s.kcal)} ${t('unit.kcal')}`)),
+      mix && h('span', { class: 'zmix', ...(mix.label ? { role: 'img', 'aria-label': mix.label } : { 'aria-hidden': 'true' }) },
+        mix.segments.map((seg) => h('i', { class: 'zmix__seg', dataset: { zone: seg.zone }, style: { '--h': seg.sec } }))));
+  }
+
+  wireList() {
+    const list = this.listEl;
+    let pointer = 'touch';
+    const onDown = (e) => { pointer = e.pointerType || 'touch'; };
+    const onMenu = (e) => {
+      const row = e.target.closest?.('.ride-row');
+      if (!row || !list.contains(row)) return;
+      e.preventDefault();
+      if (pointer === 'mouse') this.openRowSheet(row.dataset.id);   // touch: the long-press opens it
+    };
+    list.addEventListener('pointerdown', onDown, true);
+    list.addEventListener('contextmenu', onMenu);
+    this.listOffs.push(
+      () => list.removeEventListener('pointerdown', onDown, true),
+      () => list.removeEventListener('contextmenu', onMenu),
+      this.ctx.dom.longPress(list, { selector: '.ride-row', keyboard: false,
+        onFire: (row) => this.openRowSheet(row.dataset.id) }),
+    );
+    if (this.shown < this.chunks.length && typeof IntersectionObserver === 'function') {
+      this.io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) this.showMore(1);
+      }, { root: this.page, rootMargin: '0px 0px 900px 0px' });
+      this.io.observe(this.sentinel);
+    }
+  }
+
+  teardownList() {
+    for (const off of this.listOffs.splice(0)) {
+      try { off(); } catch { /* already gone */ }
+    }
+    this.io?.disconnect();
+    this.io = null;
+  }
+
+  // ---- calendar → list --------------------------------------------------------------------------------------
+
+  onDay(cell) {
+    if (cell.rideIds.length === 1) {
+      this.focusRide(cell.rideIds[0]);
+      return;
+    }
+    const { h } = this;
+    const units = this.ctx.settings?.units;
+    const rides = cell.rideIds.map((id) => this.rides.find((r) => r.id === id)).filter(Boolean)
+      .sort((a, b) => a.startedAt - b.startedAt);
+    let close = () => {};
+    const list = h('div', { class: 'list' }, rides.map((r) => h('button', {
+      class: 'list-row', type: 'button',
+      onClick: () => { close(); this.later(() => this.focusRide(r.id), 250); },
+    }, h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, displayName(r)),
+      h('span', { class: 'list-row__sub' }, t('hist.row.meta', {
+        clock: fmtClock(r.startedAt), time: fmtDuration(r.summary?.movingSec), distance: distanceText(r.summary?.distanceM, units),
+      }))),
+    rideBadges(r).includes('demo') && h('span', { class: 'badge badge--demo' }, t('hist.demo')),
+    this.icon('chevron-right', 'list-row__chev'))));
+    close = this.sheet(list, { title: t('hist.dayRides', { day: dayLabel(cell.ms) }), cls: 'sheet--menu' });
+  }
+
+  focusRide(id) {
+    if (!this.alive || !this.listEl) return;
+    const idx = this.chunks.findIndex((c) => c.groups.some((g) => g.rides.some((r) => r.id === id)));
+    if (idx >= this.shown) this.showMore(idx + 1 - this.shown);
+    const row = [...this.listEl.querySelectorAll('.ride-row')].find((el) => el.dataset.id === id);
+    if (!row) return;
+    const smooth = !reducedMotion();
+    row.scrollIntoView({ block: 'center', behavior: smooth ? 'smooth' : 'auto' });
+    row.focus({ preventScroll: true });
+    row.classList.add('is-highlight');
+    this.later(() => row.classList.remove('is-highlight'), HIGHLIGHT_MS + (smooth ? SCROLL_SETTLE_MS : 0));
+  }
+
+  // ---- row actions ------------------------------------------------------------------------------------------
+
+  openRowSheet(id) {
+    const ride = this.rides.find((r) => r.id === id);
+    if (!ride) return;
+    const { h } = this;
+    const ex = this.ctx.exporter;
+    const files = { tcx: null, csv: null };
+    const ready = Promise.resolve(this.ctx.db.streams.get(id)).then((streams) => {
+      files.tcx = { text: ex.toTCX(ride, streams), name: ex.rideFileName(ride, 'tcx'), type: ex.EXPORT_MIME.tcx };
+      files.csv = { text: ex.toCSV(ride, streams), name: ex.rideFileName(ride, 'csv'), type: ex.EXPORT_MIME.csv };
+    }).catch((err) => console.warn('[history] export', err));
+    let close = () => {};
+    const item = (ic, key, fn, danger = false) => h('button', {
+      class: ['list-row', danger && 'list-row--danger'], type: 'button', onClick: () => { close(); fn(); },
+    }, this.icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(key))));
+    const list = h('div', { class: 'list' },
+      item('edit', 'hist.row.sheet.rename', () => this.later(() => this.openRename(ride), 250)),
+      item('download', 'hist.row.sheet.tcx', () => this.exportFile(ride, files, ready, 'tcx')),
+      item('share', 'hist.row.sheet.csv', () => this.exportFile(ride, files, ready, 'csv')),
+      item('trash', 'hist.row.sheet.delete', () => this.deleteRide(ride), true));
+    close = this.sheet(list, { title: displayName(ride), sub: dayLabel(ride.startedAt), cls: 'sheet--menu' });
+  }
+
+  async exportFile(ride, files, ready, kind) {
+    if (!files[kind]) await ready;
+    const f = files[kind];
+    if (!f) {
+      this.fail();
+      return;
+    }
+    if (kind === 'csv') {
+      const res = await shareFile(f, displayName(ride));   // Web Share takes .csv; .tcx always downloads
+      if (res === 'shared' || res === 'cancelled') return;
+    }
+    download(f);
+    this.ctx.ui.toast(t('export.saved'));
+  }
+
+  openRename(ride) {
+    if (!this.alive) return;
+    const { h } = this;
+    const auto = displayName({ startedAt: ride.startedAt, goal: ride.goal });
+    const input = h('input', { class: 'input', type: 'text', maxlength: NAME_MAX, value: displayName(ride),
+      placeholder: auto, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': t('rename.title') });
+    const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('common.save'));
+    const close = this.sheet(h('div', { class: 'field' }, input), { title: t('rename.title'), actions: save,
+      initialFocus: input });
+    const commit = async () => {
+      const name = cleanRideName(input.value, auto);
+      close();
+      if (name === displayName(ride)) return;
+      try {
+        const saved = await this.ctx.db.rides.update(ride.id, { name });
+        this.ctx.events?.emit('ride-updated', { id: ride.id, ride: saved });
+      } catch (err) {
+        this.fail(err);
+      }
+    };
+    save.addEventListener('click', commit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      }
+    });
+  }
+
+  async deleteRide(ride) {
+    const ctx = this.ctx;
+    const ok = await ctx.ui.confirm({ title: t('sum.deleteConfirm'), okText: t('sum.delete'), danger: true });
+    if (!ok) return;
+    let removed;
+    try {
+      removed = await ctx.db.rides.delete(ride.id);
+    } catch (err) {
+      this.fail(err);
+      return;
+    }
+    if (!removed?.ride) removed = { ride, streams: null };
+    ctx.events?.emit('ride-deleted', { id: ride.id, ride: removed.ride });
+    ctx.ui.toast(t('sum.deleted'), {
+      action: {
+        label: t('common.undo'),
+        onClick: async () => {
+          try {
+            await ctx.db.rides.put(removed.ride, removed.streams ?? null);
+            ctx.events?.emit('ride-saved', { id: removed.ride.id, ride: removed.ride, restored: true });
+          } catch {
+            ctx.ui.toast(t('err.generic'), { kind: 'error' });
+          }
+        },
+      },
+    });
+  }
+
+  // ---- backup and restore -----------------------------------------------------------------------------------
+
+  openMenu() {
+    const { h } = this;
+    let close = () => {};
+    const item = (ic, key, fn) => h('button', { class: 'list-row', type: 'button', onClick: () => { close(); fn(); } },
+      this.icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(key))));
+    const last = this.ctx.settings?.data?.lastBackupAt;
+    // The backup is built only when this row is tapped (a year of rides is tens of MB): the row shows a spinner
+    // meanwhile, and the menu closes once the file is ready.
+    const backupRow = h('button', { class: 'list-row', type: 'button', onClick: () => this.backup(backupRow, () => close()) },
+      this.icon('download', 'list-row__ic'),
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('hist.backup')),
+        h('span', { class: 'list-row__sub' }, isNum(last) ? t('set.backup.last', { date: dayLabel(last) }) : t('set.backup.never'))));
+    const list = h('div', { class: 'list' }, backupRow, item('upload', 'hist.restore', () => this.pickFile()));
+    close = this.sheet(list, { label: t('hist.title'), cls: 'sheet--menu' });
+  }
+
+  async prepareBackup() {
+    const ex = this.ctx.exporter;
+    const obj = await this.ctx.db.exportBackup();
+    const text = ex.toBackupText(obj);
+    const now = Date.now();
+    return {
+      json: { text, name: ex.backupFileName(now, 'json'), type: ex.EXPORT_MIME.json },
+      txt: { text, name: ex.backupFileName(now, 'txt'), type: ex.EXPORT_MIME.txt },
+    };
+  }
+
+  /** "Back up all rides": build the file (row busy), close the menu, then share it or save it to Downloads. */
+  async backup(row, closeMenu) {
+    if (this.backingUp) return;
+    this.backingUp = true;
+    const busy = (on) => {
+      row.classList.toggle('is-busy', on);
+      row.setAttribute('aria-busy', String(on));
+      const spin = row.querySelector(':scope > .spinner');
+      if (on && !spin) row.append(this.h('span', { class: 'spinner', 'aria-hidden': 'true' }));
+      else if (!on) spin?.remove();
+    };
+    busy(true);
+    let files = null;
+    try {
+      await nextPaint();
+      files = await this.prepareBackup();
+    } catch (err) {
+      this.fail(err);
+    } finally {
+      this.backingUp = false;
+      busy(false);
+      closeMenu();
+    }
+    if (files && this.alive) await this.deliverBackup(files);
+  }
+
+  /** Web Share the .txt; when the tap's activation ran out while building, a "Backup ready" sheet asks for a new tap. */
+  async deliverBackup(files) {
+    const res = await shareFile(files.txt, t('hist.backup'));
+    if (res === 'cancelled') return;
+    if (res === 'blocked') {
+      this.openBackupReady(files);
+      return;
+    }
+    if (res !== 'shared') this.saveBackupFile(files);
+    this.backedUp();
+  }
+
+  openBackupReady(files) {
+    if (!this.alive) return;
+    const { h } = this;
+    const share = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, this.icon('share'),
+      t('backup.ready.share'));
+    const save = h('button', { class: 'btn btn--ghost', type: 'button' }, this.icon('download'), t('backup.ready.download'));
+    const close = this.sheet(h('p', { class: 'sheet__lead' }, t('backup.ready.body')),
+      { title: t('backup.ready.title'), actions: [share, save] });
+    share.addEventListener('click', async () => {
+      close();
+      const res = await shareFile(files.txt, t('hist.backup'));   // inside this tap: a fresh user activation
+      if (res === 'cancelled') return;
+      if (res !== 'shared') this.saveBackupFile(files);
+      this.backedUp();
+    });
+    save.addEventListener('click', () => {
+      close();
+      this.saveBackupFile(files);
+      this.backedUp();
+    });
+  }
+
+  saveBackupFile(files) {
+    download(files.json);
+    this.ctx.ui.toast(t('backup.saved'));
+  }
+
+  backedUp() {
+    Promise.resolve(this.ctx.saveSettings?.({ data: { lastBackupAt: Date.now() } }))
+      .catch((err) => console.warn('[history] lastBackupAt', err));
+  }
+
+  pickFile() {
+    this.picker?.remove();
+    const input = this.h('input', { type: 'file', accept: '.json,.txt,application/json,text/plain', hidden: true });
+    const done = () => {
+      input.remove();
+      if (this.picker === input) this.picker = null;
+    };
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      done();
+      if (file) this.restoreFile(file);
+    }, { once: true });
+    input.addEventListener('cancel', done, { once: true });
+    document.body.append(input);
+    this.picker = input;
+    input.click();
+  }
+
+  async restoreFile(file) {
+    let backup;
+    try {
+      const text = await file.text();
+      backup = (this.ctx.db.parseBackup ?? parseBackupText)(text);
+    } catch (err) {
+      if (err?.code !== 'not-a-backup') console.warn('[history] restore', err);
+      this.ctx.ui.toast(t('restore.bad'), { kind: 'error' });
+      return;
+    }
+    if (this.alive) this.openRestoreSheet(backup);
+  }
+
+  openRestoreSheet(backup) {
+    const { h } = this;
+    let mode = 'merge';
+    const n = backup.rides.length;
+    const buttons = ['merge', 'replace'].map((m) => h('button', { class: 'seg__btn', type: 'button',
+      'aria-pressed': String(m === mode), onClick: () => { mode = m; sync(); } }, t(`restore.${m}`)));
+    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'), t('restore.replaceWarn'));
+    const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('restore.go'));
+    const sync = () => {
+      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(['merge', 'replace'][i] === mode)));
+      warn.hidden = mode !== 'replace';
+    };
+    const close = this.sheet(h('div', { class: 'stack' },
+      h('div', { class: 'seg', role: 'group', 'aria-label': t('restore.title', { n }) }, buttons), warn),
+    { title: t('restore.title', { n }), actions: go });
+    go.addEventListener('click', async () => {
+      go.classList.add('is-busy');
+      go.disabled = true;
+      await this.restore(backup, mode);
+      close();
+    });
+  }
+
+  async restore(backup, mode) {
+    const ctx = this.ctx;
+    // the rides on this phone before the import decide whether a Merge also brings the settings back (data-2)
+    const before = mode === 'replace' ? [] : await Promise.resolve().then(() => ctx.db.rides.list()).catch(() => null);
+    let res;
+    try {
+      res = await ctx.db.importBackup(backup, { mode });
+    } catch (err) {
+      ctx.ui.toast(t(err?.code === 'not-a-backup' ? 'restore.bad' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    let patch = shouldRestoreSettings(mode, before) ? restoredSettings(ctx.settings, res.settings) : null;
+    if (patch) {
+      try {
+        await ctx.saveSettings(patch);
+      } catch (err) {
+        console.warn('[history] restore settings', err);
+        patch = null;
+      }
+    }
+    ctx.events?.emit('ride-updated', { all: true, restored: true, count: res.added });
+    const key = restoreToastKey({ restored: !!patch, hadSettings: !!res.settings });
+    ctx.ui.toast(t(key, { added: res.added, skipped: res.skipped }));
+  }
+
+  // ---- plumbing ---------------------------------------------------------------------------------------------
+
+  sheet(content, opts) {
+    let close = () => {};
+    const onClose = opts.onClose;
+    close = this.ctx.ui.sheet(content, {
+      ...opts,
+      onClose: (reason) => {
+        this.closers.delete(close);
+        onClose?.(reason);
+      },
+    });
+    this.closers.add(close);
+    return close;
+  }
+
+  later(fn, ms) {
+    const id = setTimeout(() => {
+      this.timers.delete(id);
+      if (this.alive) fn();
+    }, ms);
+    this.timers.add(id);
+  }
+
+  fail(err) {
+    if (err) console.warn('[history]', err);
+    this.ctx.ui.toast(t('err.generic'), { kind: 'error' });
+  }
+
+  destroy() {
+    if (!this.alive) return;
+    memory.monthMs = this.monthMs;
+    memory.chunks = this.shown;
+    memory.scrollTop = this.page.scrollTop;
+    memory.at = Date.now();
+    this.alive = false;
+    this.teardownList();
+    for (const off of this.offs.splice(0)) {
+      try { off?.(); } catch { /* already gone */ }
+    }
+    for (const id of this.timers) clearTimeout(id);
+    this.timers.clear();
+    for (const close of [...this.closers]) {
+      try { close('close'); } catch { /* already closed */ }
+    }
+    this.closers.clear();
+    this.picker?.remove();
+    this.picker = null;
+    this.page.remove();
+  }
+}
+
+let active = null;
+
+export default {
+  id: 'history',
+  /**
+   * @param {HTMLElement} root view outlet
+   * @param {object} ctx app context
+   */
+  mount(root, ctx) {
+    active?.destroy();
+    active = new HistoryView(root, ctx);
+  },
+  unmount() {
+    active?.destroy();
+    active = null;
+  },
+};

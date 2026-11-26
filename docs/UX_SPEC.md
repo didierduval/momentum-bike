@@ -1,0 +1,2834 @@
+# Momentum — UX specification (final, v1)
+
+Status: **final, implementation-ready** · 2026-11-25, reviewed 2026-11-26 (contrast, touch targets, copy deck,
+day-one bike states — see Appendix A items 15–19) · supersedes the three exploration specs (Momentum/coach,
+Steady/calm, Threshold/performance).
+Contract: `docs/ARCHITECTURE.md` plus every addition in `docs/CONTRACT_CHANGES.md` (read both before coding).
+Inputs: the three directions, research `product.md`, `opensource.md`, `metrics.md`, `ux.md`, `webbt.md`.
+
+**How to use this file.** One engineer builds the design system (§2 tokens, §3 shell, §4 components) into
+`css/app.css` + `js/ui/dom.js` + `js/ui/charts.js`. Others build views (§5) using **only** the classes of §4 and the
+strings of §9 (`js/ui/strings.js`). Numbers and timings live in §7; feedback in §8; charts in §10. When this file and
+an exploration mockup disagree, **this file wins**. Words in `code` are class names, keys or API names.
+
+Conventions: sizes are CSS px at the 390 × 844 portrait reference (landscape reference 844 × 390); "≥" means
+"at least"; `--x` is a token from §2; `{x}` is a copy placeholder; "TEB6" means the user's Toputure TEB6.
+**Example numbers** assume FTP 200 W, weight 75 kg, a 16-level knob at level 8, calibration 100 %, metric units
+(so 80 rpm ≈ 148 W est., Zone 3 = 150–179 W); they follow the rules of this file, so tests may reuse them. In ASCII
+sketches, glyphs such as ♥ ⏸ ✓ ↻ stand for the `i-…` icons of §11: **strings never contain icon glyphs** — views
+put an `<svg class="ic">` next to the text.
+
+---
+
+## 0. Product
+
+**Name:** Momentum. **Tagline:** "Keep the wheel turning." Manifest `name` "Momentum", `short_name` "Momentum".
+**Promise (onboarding, About):** "Live stats for your bike · Goals that keep you going · Your rides stay on this phone."
+
+### 0.1 Tone of voice — a good coach beside you
+- **Warm, brief, specific, honest.** Numbers before adjectives: "+9 W on your 20-min best", never "Amazing!!!".
+- **Plain words first, jargon second:** "Training load · TSS", "Weighted power · NP", "Zone 3 · Tempo — comfortably
+  hard". Abbreviations only where space forces them, always explained in the long-press sheet.
+- **At most one "!" per message, and only for real wins.** Never in errors. No emoji anywhere (icons instead).
+- **Never guilt.** "New week, fresh ring." — never "You missed your goal".
+- **Every problem message says three things:** what happened, what to do, whether the ride is safe.
+- **Honest qualifiers:** "est." on estimated values, "about" in speech, never false precision.
+- **Sentence case in code.** Short labels are uppercased by CSS (`.overline`, `.tile__label`, `.card__title`), so
+  screen readers read words, not letters.
+- **Vocabulary (use exactly these words):** *Ride* (not workout/session) · *Pause / Resume* · *Finish* (not End/Stop)
+  · *Lap* · *Knob level* (TEB6; *Resistance* only on bikes the app controls) · *Heart-rate strap* · *grips* · *Bike*
+  (not device/trainer/FTMS) · *Goal* · *Target zone* · *Training load* · *Fitness / Fatigue / Form* · *Personal best*
+  (badge "PR") · *Demo ride*. The coach says "you"; the app says "we" ("We'll suggest one after a ride").
+
+### 0.2 Five design principles
+1. **Glance first.** One hero number in its zone colour *and* its zone in words, readable at arm's length; at most
+   7 numbers on the Main ride page; everything else one swipe or one long-press away.
+2. **Pedal to ride.** Pedalling starts, stopping pauses, pedalling resumes. Zero taps on the happy path; no
+   destructive single tap anywhere (Finish = hold on the paused sheet; Discard = confirm + Undo).
+3. **Honest about the bike.** Show what the bike can do and nothing it can't: no resistance controls on the TEB6,
+   power **estimated** from cadence × knob level and tagged "est.", `--` for "no data", `0` only for a real zero.
+4. **Words beside every number.** Plain-language zone labels, sentence-style insights, and a long-press
+   explanation for every number in the app.
+5. **Every ride counts — and nothing is lost.** Honest celebrations (PR › goal › weekly goal › streak › plain),
+   automatic reconnects, crash recovery, a 5-minute "Resume ride" undo, local-only data with one-tap backup.
+   Calm chrome, colour only where it means something ("nothing fancy").
+
+---
+
+## 1. v1 scope
+
+### 1.1 In v1
+
+| Area | Included |
+|---|---|
+| Connect | Web Bluetooth FTMS bike (TEB6 first) via Chrome chooser; reconnect within the page life without the chooser; "Bike not listed?" help; optional BLE heart-rate strap; demo bike (simulated TEB6). |
+| Ride | Auto-start / auto-pause / auto-resume; short-stop banner then paused sheet; manual pause; hold-to-finish; laps (manual + auto); ride goals (free, time, distance, calories) and target-zone rides with a bike recipe; live weekly ring; knob-level stepper + 16-button picker; capability-driven resistance control **only** for bikes whose FTMS control point supports it; touch lock; 4 swipe pages (Main, All numbers, Graph, Laps); long-press explanations; portrait + landscape. |
+| Numbers | Every metric in §6: estimated power and everything derived (NP, IF, training load, VI, kJ, W/kg, zones, best efforts, power curve), cadence, revolutions, level, speed, distance, heart rate (+ zones, EF, HR drift), calories (power / HR / bike), moving / elapsed / paused time, laps. |
+| After the ride | Celebration summary with insight, RPE, analysis (Threshold depth), FTP suggestion (never auto-applied), 5-minute Resume ride, export TCX / CSV, rename, notes, delete + Undo. |
+| History | Month calendar, ISO-week groups with weekly bars and goal bar, ride rows with zone-mix bar, quick actions, backup / restore. |
+| Progress | Weekly goal ring, ride + goal streaks, fitness / fatigue / form chart with plain explanation, minutes-per-week stacked by zone, power curve (all-time vs 90 days), records, totals, FTP card + suggestion. |
+| App | Onboarding (units, weight, age or max HR, FTP), install card, update toast, crash recovery, diagnostics, settings, offline, sounds / haptics / optional voice, dark theme, Chrome on Android (portrait + landscape) and desktop Chrome / Edge. |
+
+### 1.2 Out of v1 (future)
+- Multi-step **interval workouts** (structured plans, countdowns, "next interval" strip).
+- **ERG / target-power** mode and **slope simulation** (capability hooks exist in the contract; no UI in v1).
+- Light theme and colour-blind zone palette (zones are always named and positioned, so colour is never required).
+- Ride suggestions ("coach pick"), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
+  torque / pedal-force analysis, power / HR histograms, W′ balance, critical power.
+- Data-page / field editor and density presets (v1 has one fixed, capability-driven layout + "Big number" and
+  "Number size" settings).
+- Accounts, cloud sync, Strava / Garmin upload, FIT export, multiple riders, languages other than English
+  (all strings live in one dictionary so translation is a later drop-in).
+
+---
+
+## 2. Design tokens
+
+### 2.1 Ready-to-paste `:root` block (top of `css/app.css`)
+```css
+:root {
+  color-scheme: dark;
+
+  /* ── Surfaces ─────────────────────────────────────────────────────────── */
+  --c-bg: #0A0C10;                       /* app + ride background (near-black, OLED friendly)            */
+  --c-bar: #0D0F14;                      /* tab bar and landscape navigation rail                        */
+  --c-surface-1: #14171E;                /* cards, tiles, sheets, dialogs                                */
+  --c-surface-2: #1B1F28;                /* buttons, chips, inner cells, inputs                          */
+  --c-surface-3: #262B37;                /* pressed, tracks, steppers, knob buttons                      */
+  --c-line: rgb(255 255 255 / .07);      /* decorative hairlines (card borders)                          */
+  --c-line-strong: rgb(255 255 255 / .14); /* sheet top edge, ghost-button border                        */
+  --c-outline: #6E7587;                  /* input, switch-track, radio and checkbox boundaries (≥3:1)     */
+  --c-scrim: rgb(5 6 9 / .62);           /* behind sheets and dialogs                                    */
+
+  /* ── Text ─────────────────────────────────────────────────────────────── */
+  --c-text-1: #F3F5F9;                   /* numbers, titles, primary text                                */
+  --c-text-2: #A8AFBD;                   /* labels, units, secondary text, frozen values                 */
+  --c-text-3: #8E95A8;                   /* captions, stale values, placeholders (≥4.5:1 on every surface) */
+  --c-on-brand: #1A0711;                 /* text + icons on the sunset gradient (white fails, see §2.3)   */
+  --c-on-light: #0A0C10;                 /* text on the white Pause button and other text-1 fills        */
+  --c-on-zone: #0A0C10;                  /* text on every zone fill                                      */
+
+  /* ── Brand: "sunset" — primary actions, rings, brand moments ONLY ─────── */
+  --c-brand-a: #FF8A4C;
+  --c-brand-b: #FF2E93;
+  --g-brand: linear-gradient(135deg, var(--c-brand-a) 0%, var(--c-brand-b) 100%);
+  --c-brand: #FF3D8F;                    /* solid accent: active tab icon, selected ring, focus ring, on-target */
+  --c-brand-rgb: 255 61 143;
+  --c-brand-text: #FF7DB2;               /* brand-coloured TEXT (links, "On target", overlines on brand moments) */
+  --c-brand-soft: rgb(255 61 143 / .14); /* selected / on-target backgrounds                             */
+
+  /* ── Status (always icon + words, never colour alone) ─────────────────── */
+  --c-ok: #2FD37A;       --c-ok-soft: rgb(47 211 122 / .15);
+  --c-warn: #FFB020;     --c-warn-soft: rgb(255 176 32 / .14);
+  --c-danger: #FF4D5E;   --c-danger-soft: rgb(255 77 94 / .14);   --c-danger-text: #FF7683;
+  --c-info: #4DA3FF;     --c-info-soft: rgb(77 163 255 / .15);
+  --c-est: #FFC56B;      --c-est-soft: rgb(255 176 32 / .12);     /* the "est." tag                      */
+
+  /* ── Data series (marks only — never used for text) ───────────────────── */
+  --c-hr: #FF5C7A;        --c-cadence: #C9D1DB;   --c-level: #C7B28A;
+  --c-ctl: #4DA3FF;       --c-atl: #FF5C8A;       --c-form-pos: #A8AFBD;  --c-form-neg: #FFB020;
+  --c-volume: #A8AFBD;    --c-curve-90: rgb(243 245 249 / .60);
+  --c-grid: rgb(255 255 255 / .07);       --c-axis: rgb(255 255 255 / .14);
+  --c-lap-shade: rgb(255 255 255 / .04);  --c-no-zone: #5F6678;  /* minutes without zone data (≥3:1)   */
+
+  /* ── Power zones: Coggan 7, lower-inclusive % of FTP ──────────────────── */
+  --pz1: #8A94A6; --pz1-rgb: 138 148 166; --pz1-on: #0A0C10; /* Z1 Recovery  · "very easy"              ·   0–55 % */
+  --pz2: #3D8BFF; --pz2-rgb: 61 139 255;  --pz2-on: #0A0C10; /* Z2 Endurance · "all-day pace"           ·  55–75 % */
+  --pz3: #2FD37A; --pz3-rgb: 47 211 122;  --pz3-on: #0A0C10; /* Z3 Tempo     · "comfortably hard"       ·  75–90 % */
+  --pz4: #FFD23F; --pz4-rgb: 255 210 63;  --pz4-on: #0A0C10; /* Z4 Threshold · "hard, steady breathing" ·  90–105 % */
+  --pz5: #FF8A2A; --pz5-rgb: 255 138 42;  --pz5-on: #0A0C10; /* Z5 VO2 max   · "very hard, minutes only"· 105–120 % */
+  --pz6: #FF4A4A; --pz6-rgb: 255 74 74;   --pz6-on: #0A0C10; /* Z6 Anaerobic · "brief, hard bursts"     · 120–150 % */
+  --pz7: #B15CFF; --pz7-rgb: 177 92 255;  --pz7-on: #0A0C10; /* Z7 Sprint    · "all-out, seconds only"  · ≥150 %   */
+
+  /* ── Heart-rate zones: 5, lower-inclusive % of max HR (or of reserve) ── */
+  --hz1: #8A94A6; --hz1-rgb: 138 148 166; --hz1-on: #0A0C10; /* Z1 Very light · "easy, relaxed"           · <60 % */
+  --hz2: #3D8BFF; --hz2-rgb: 61 139 255;  --hz2-on: #0A0C10; /* Z2 Light      · "easy, you can chat"      · 60–70 % */
+  --hz3: #2FD37A; --hz3-rgb: 47 211 122;  --hz3-on: #0A0C10; /* Z3 Moderate   · "steady, short sentences" · 70–80 % */
+  --hz4: #FF8A2A; --hz4-rgb: 255 138 42;  --hz4-on: #0A0C10; /* Z4 Hard       · "hard, only a few words"  · 80–90 % */
+  --hz5: #FF4A4A; --hz5-rgb: 255 74 74;   --hz5-on: #0A0C10; /* Z5 Maximum    · "all-out"                 · ≥90 %  */
+  --hero-glow: .22;                      /* max zone-tint alpha behind hero text (contrast-checked)      */
+
+  /* ── Typography (system fonts only; no web fonts) ─────────────────────── */
+  --font: Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Roboto Mono", "Cascadia Mono", Consolas, monospace;
+  --num-scale: 1;                        /* "Number size": S .9 · M 1 · L 1.1 (ride numerals only)       */
+  --fs-hero-p: clamp(96px, min(50cqh, 36cqi), 150px);  /* portrait hero numeral; ref 132 px in a 358×262 card */
+  --fs-hero-l: clamp(88px, min(35cqh, 46cqi), 140px);  /* landscape hero numeral; ref 118 px in a 276×362 card */
+  --fs-tile-big: clamp(48px, min(48cqh, 44cqi), 72px); /* big tiles; ref 64 px in a 174×134 tile (landscape 62) */
+  --fs-tile-sm: clamp(32px, min(40cqh, 34cqi), 44px);  /* small tiles; ref 38 px in a 113×94 tile          */
+  --fs-clock: 36px;                      /* moving time in the portrait ride header                      */
+  --fs-clock-l: 32px;                    /* moving time inside the landscape ring; also landscape distance */
+  --fs-stat: 22px;                       /* All numbers values, paused "so far", summary stats           */
+  --fs-big3: 29px;                       /* summary headline trio                                        */
+  --fs-display: 28px;                    /* celebration headline, onboarding titles                      */
+  --fs-h1: 30px;                         /* page titles                                                  */
+  --fs-h2: 22px; --fs-h3: 18px; --fs-body: 16px; --fs-sm: 14px; --fs-xs: 12px; --fs-2xs: 11px;
+  --fw-regular: 400; --fw-medium: 600; --fw-bold: 700; --fw-heavy: 800;
+  --lh-num: .92; --lh-tight: 1.15; --lh-body: 1.4;
+  --ls-num: -.03em; --ls-title: -.015em; --ls-label: .08em; --ls-overline: .1em;
+
+  /* ── Spacing (4-pt) ───────────────────────────────────────────────────── */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 32px; --sp-8: 40px;
+  --gutter: 16px;                        /* page side padding (plus safe-area insets)                    */
+  --gap-ride: 12px;                      /* minimum gap between ride controls                            */
+
+  /* ── Radii ────────────────────────────────────────────────────────────── */
+  --r-1: 8px;  /* tags, badges, small swatches */   --r-2: 12px; /* chips, inputs, stepper buttons */
+  --r-3: 16px; /* icon buttons, ghost buttons  */   --r-4: 20px; /* cards, tiles, xl buttons      */
+  --r-5: 24px; /* hero, ride controls          */   --r-sheet: 28px;                 --r-pill: 999px;
+
+  /* ── Elevation (dark: surface steps first, shadows only for floating layers) ── */
+  --e-1: inset 0 1px 0 rgb(255 255 255 / .04);      /* cards, tiles                                     */
+  --e-2: 0 8px 24px rgb(0 0 0 / .40);              /* toasts, banners over content                     */
+  --e-3: 0 -12px 40px rgb(0 0 0 / .55);            /* bottom sheets (side sheets: -12px 0 40px)         */
+  --e-4: 0 18px 48px rgb(0 0 0 / .60);             /* dialogs                                          */
+  --e-brand: 0 10px 28px rgb(255 46 147 / .32);    /* primary (gradient) button glow                   */
+
+  /* ── Motion ───────────────────────────────────────────────────────────── */
+  --t-fast: 120ms; --t-base: 200ms; --t-sheet: 280ms; --t-slow: 320ms; --t-ring: 600ms; --t-celebrate: 900ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);  --ease-out: cubic-bezier(.05, .7, .1, 1);  --ease-in: cubic-bezier(.3, 0, 1, 1);
+  --hold-ms: 1200ms; --unlock-ms: 1000ms; --longpress-ms: 500ms; --rewind-ms: 150ms;
+
+  /* ── Touch targets and fixed chrome sizes ─────────────────────────────── */
+  --tap-min: 48px;          /* every interactive element's hit area                                     */
+  --chip-h: 40px;           /* chips: 40 px visual + 4 px transparent padding top/bottom = 48 px hit    */
+  --btn-h-sm: 40px; --btn-h: 56px; --btn-h-xl: 64px;
+  --ride-ctl-h: 72px;       /* Pause / Lap in portrait                                                  */
+  --ride-ctl-h-l: 64px;     /* Pause in landscape (Lap 52 px)                                           */
+  --rc-h: 80px;             /* ride controls row (72 + 8)                                               */
+  --stepper-w: 48px; --stepper-h: 48px;            /* level − / + buttons (portrait; landscape 48 × 56) */
+  --knob-btn: 60px;         /* knob-picker buttons                                                      */
+  --rhead-h: 62px; --page-head-h: 64px; --topbar-h: 56px; --tabbar-h: 64px; --rail-w: 80px; --pager-h: 28px;
+
+  /* ── Layers ───────────────────────────────────────────────────────────── */
+  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --t-fast: 1ms; --t-base: 1ms; --t-sheet: 1ms; --t-slow: 1ms; --t-ring: 1ms; --t-celebrate: 1ms; }
+}
+
+/* Zone mapping: views set data-zone="p1".."p7" | "h1".."h5" | "none" — never inline colours.
+   --zone-on is the text/icon colour on a --zone fill (.zone-pill, .ztag): #0A0C10 on every zone, text-2 on "none". */
+[data-zone^="p"], [data-zone^="h"] { --zone-on: var(--c-on-zone); }
+[data-zone="p1"] { --zone: var(--pz1); --zone-rgb: var(--pz1-rgb); }
+[data-zone="p2"] { --zone: var(--pz2); --zone-rgb: var(--pz2-rgb); }
+[data-zone="p3"] { --zone: var(--pz3); --zone-rgb: var(--pz3-rgb); }
+[data-zone="p4"] { --zone: var(--pz4); --zone-rgb: var(--pz4-rgb); }
+[data-zone="p5"] { --zone: var(--pz5); --zone-rgb: var(--pz5-rgb); }
+[data-zone="p6"] { --zone: var(--pz6); --zone-rgb: var(--pz6-rgb); }
+[data-zone="p7"] { --zone: var(--pz7); --zone-rgb: var(--pz7-rgb); }
+[data-zone="h1"] { --zone: var(--hz1); --zone-rgb: var(--hz1-rgb); }
+[data-zone="h2"] { --zone: var(--hz2); --zone-rgb: var(--hz2-rgb); }
+[data-zone="h3"] { --zone: var(--hz3); --zone-rgb: var(--hz3-rgb); }
+[data-zone="h4"] { --zone: var(--hz4); --zone-rgb: var(--hz4-rgb); }
+[data-zone="h5"] { --zone: var(--hz5); --zone-rgb: var(--hz5-rgb); }
+[data-zone="none"] { --zone: var(--c-surface-3); --zone-rgb: 38 43 55; --zone-on: var(--c-text-2); }
+
+html, body { background: var(--c-bg); color: var(--c-text-1); overscroll-behavior: none; }
+body { font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); -webkit-tap-highlight-color: transparent;
+       -webkit-font-smoothing: antialiased; touch-action: manipulation; }
+.u-num, .hero__num, .tile__num, .rhead__clock, .nstat__val, .stat__val, .big3__val
+       { font-variant-numeric: tabular-nums lining-nums; }
+```
+Notes:
+- `--fs-hero-*` and `--fs-tile-*` use container units: `.hero`, `.tile` and `.dash` are `container-type: size`.
+  Every ride numeral is multiplied by `--num-scale`, e.g. `font-size: calc(var(--fs-hero-p) * var(--num-scale))`.
+- Long values are fitted by JS (§4.6 "fit rule"), only when the formatted string length changes.
+- The zone **names and plain labels** are data (they appear in text, speech and explanations); their single source
+  of truth is `metrics.POWER_ZONES` / `metrics.HR_ZONES` (CONTRACT_CHANGES §4). The comments above mirror them.
+
+### 2.2 Zone reference table
+
+| Zone | Name | Plain label (UI) | Bounds | Fill token | Text on fill | Contrast text/fill | Fill vs surface-1 |
+|---|---|---|---|---|---|---|---|
+| Power Z1 | Recovery | very easy | 0 – <55 % FTP | `--pz1` #8A94A6 | #0A0C10 | 6.40 | 5.86 |
+| Power Z2 | Endurance | all-day pace | 55 – <75 % | `--pz2` #3D8BFF | #0A0C10 | 5.90 | 5.41 |
+| Power Z3 | Tempo | comfortably hard | 75 – <90 % | `--pz3` #2FD37A | #0A0C10 | 9.99 | 9.15 |
+| Power Z4 | Threshold | hard, steady breathing | 90 – <105 % | `--pz4` #FFD23F | #0A0C10 | 13.55 | 12.42 |
+| Power Z5 | VO2 max | very hard, minutes only | 105 – <120 % | `--pz5` #FF8A2A | #0A0C10 | 8.31 | 7.62 |
+| Power Z6 | Anaerobic | brief, hard bursts | 120 – <150 % | `--pz6` #FF4A4A | #0A0C10 | 5.90 | 5.41 |
+| Power Z7 | Sprint | all-out, seconds only | ≥ 150 % | `--pz7` #B15CFF | #0A0C10 | 5.45 | 4.99 |
+| HR Z1 | Very light | easy, relaxed | < 60 % max (incl. < 50 %) | `--hz1` | #0A0C10 | 6.40 | 5.86 |
+| HR Z2 | Light | easy, you can chat | 60 – <70 % | `--hz2` | #0A0C10 | 5.90 | 5.41 |
+| HR Z3 | Moderate | steady, short sentences | 70 – <80 % | `--hz3` | #0A0C10 | 9.99 | 9.15 |
+| HR Z4 | Hard | hard, only a few words | 80 – <90 % | `--hz4` | #0A0C10 | 8.31 | 7.62 |
+| HR Z5 | Maximum | all-out | ≥ 90 % | `--hz5` | #0A0C10 | 5.90 | 5.41 |
+
+String formats (used everywhere, built by `strings.zoneFull()` etc.):
+- **Full:** "Zone 3 · Tempo — comfortably hard" · **Short (pill / tag / bars):** "Z3 Tempo" (pill shows it uppercased
+  by CSS) · **Descriptor:** "Comfortably hard" (sentence case when it starts a line) · **Watts:** "150–179 W"
+  (low = ⌈lo × FTP⌉, high = ⌈hi × FTP⌉ − 1; Z1: "< 110 W"; Z7: "≥ 300 W"). Heart-rate zones use the same rules in
+  bpm (max HR 182: Z1 "< 110 bpm", Z3 "128–145 bpm", Z5 "≥ 164 bpm").
+- With heart-rate reserve (`profile.hrZoneMethod = 'hrr'`): bound = rest + k × (max − rest), same k.
+- White text on any zone fill fails AA (1.44–3.59:1) and is **never** used. Zone colours are **never** used as text
+  colour (Z2, Z6, Z7 fall below 4.5:1 on surface-3); zone names are written in text-1/text-2 beside a swatch, or in
+  `var(--zone-on)` inside a fill (#0A0C10 on a zone, text-2 on `data-zone="none"`).
+
+### 2.3 Contrast table (WCAG 2.x, computed; every text pair ≥ 4.5:1 — the large-text exemption is never used)
+
+| Pair | Foreground | Background | Ratio |
+|---|---|---|---|
+| text-1 on bg / bar / surface-1 / surface-2 / surface-3 | #F3F5F9 | #0A0C10 / #0D0F14 / #14171E / #1B1F28 / #262B37 | 17.93 / 17.56 / 16.43 / 15.11 / 12.97 |
+| text-2 on bg / bar / s-1 / s-2 / s-3 | #A8AFBD | (same) | 8.88 / 8.70 / 8.14 / 7.49 / 6.43 |
+| text-3 on bg / bar / s-1 / s-2 / s-3 | #8E95A8 | (same) | 6.54 / 6.40 / 5.99 / 5.51 / 4.73 |
+| brand-text on bg / s-1 / s-2 / s-3 | #FF7DB2 | | 8.23 / 7.54 / 6.93 / 5.95 |
+| brand-text on brand-soft over s-1 / s-2 (on-target chip, links on selected) | #FF7DB2 | #351C2E / #3B2336 | 6.50 / 5.96 |
+| text-1 on brand-soft over s-2 / s-3 (selected chip, knob button) | #F3F5F9 | #3B2336 / #442E43 | 12.98 / 11.23 |
+| **on-brand on sunset gradient** — stop A / midpoint / stop B (worst point of the whole gradient) | #1A0711 | #FF8A4C / #FF5C70 / #FF2E93 | **8.31 / 6.48 / 5.60** |
+| white on sunset gradient — stop A / stop B (**rejected**, fails 4.5) | #FFFFFF | #FF8A4C / #FF2E93 | 2.34 / 3.46 |
+| on-light on the white Pause button | #0A0C10 | #F3F5F9 | 17.93 |
+| danger-text on bg / s-1 / s-2 / s-3 | #FF7683 | | 7.62 / 6.98 / 6.42 / 5.51 |
+| danger-text on danger-soft over bg / on hold fill (danger 22 % over s-1) | #FF7683 | #2C151B / #48232C | 6.63 / 5.28 |
+| warn on bg / s-1 / s-2 / s-3 · on warn-soft over bg (banner) | #FFB020 | | 10.70 / 9.81 / 9.02 / 7.74 · 8.46 |
+| text-1 on warn-soft over bg (banner text) | #F3F5F9 | #2C2312 | 14.18 |
+| ok on s-1 · on ok-soft over s-1 (GOAL badge) | #2FD37A | #14171E / #18332C | 9.15 / 6.91 |
+| info on s-1 · on info-soft over s-1 | #4DA3FF | #14171E / #1D2C40 | 6.83 / 5.39 |
+| est on s-1 · on est-soft over s-1 (the "est." tag) | #FFC56B | #14171E / #30291E | 11.49 / 9.16 |
+| Hero glow worst case (Z4 tint at `--hero-glow` .22 over s-1): text-1 / text-2 / est tag (est on est-soft over the glow) | | #484025 | 9.45 / 4.68 / 5.22 |
+| text-3 on the hero glow (Z1–Z7; best Z6, worst Z4) — **why text-3 is banned inside the hero** | #8E95A8 | #482228 … #484025 | 4.57 … **3.44** |
+| Frozen value: text-1 at 60 % opacity over s-1 (charts' 90-day curve uses the same mix) | #9A9CA1 | #14171E | 6.54 |
+| Zone fills with #0A0C10 text | | see §2.2 | 5.45 – 13.55 |
+| `.zone-pill__n` inner pill = white 25 % over the zone fill, #0A0C10 text (Z7 worst / Z4 best) | #0A0C10 | #C585FF / #FFDD6F | 7.59 / 14.77 |
+| (rejected) black 16 % inner pill: Z2 / Z6 / Z7 | #0A0C10 | #3375D6 / #D63E3E / #954DD6 | 4.33 / 4.31 / 4.02 |
+| `data-zone="none"` fill ("PAUSED" pill, `.ztag` without zone): `--zone-on` = text-2 on surface-3 | #A8AFBD | #262B37 | 6.43 |
+| (rejected) #0A0C10 on surface-3 | #0A0C10 | #262B37 | 1.38 |
+| plain `.tag` (white 7 % over s-1 / s-2): text-2 | #A8AFBD | #24272E / #2B2F37 | 6.76 / 6.11 |
+| `.card--accent` over bg / over s-1 (insight, still-riding): text-1 / text-2 / brand-text (worst stop) | | #25101E / #2E1A2B | 16.06 / 7.96 / 7.54 · 14.87 / 7.12 / 6.82 |
+| text-1 on info-soft over bg (info banner) · on danger-soft over bg (danger banner) | #F3F5F9 | #142334 / #2C151B | 14.63 / 15.61 |
+| toast (surface-2 at 96 %) over the brightest content (a Z4 fill): text-1 / brand-text action | | #242629 | 13.88 / 6.37 |
+
+Non-text contrast (WCAG 1.4.11, ≥ 3:1): `--c-outline` vs s-1 / s-2 / s-3 = 3.89 / 3.58 / 3.07; brand ring
+(focus, selected) vs bg / s-1 / s-2 / s-3 = 5.89 / 5.39 / 4.96 / 4.26; selected ring vs its own brand-soft fill over
+s-3 (knob button) = 3.69; active tab icon `--c-brand` on its brand-soft pill = 5.02; switch thumb (text-1) vs the on
+track (`--c-brand`) = 3.05; ring gradient end `#FF2E93` vs its surface-3 track = 4.09 (start 6.06); every zone fill vs
+surface-1 ≥ 4.99; inactive pager dot (`--c-outline`) vs bg = 4.25; `--c-no-zone` vs s-1 / bg = 3.12 / 3.41 (it was
+#4A5163 = 2.26, too faint); pause-sheet icons: warn on warn-soft = 7.47, danger on danger-soft = 4.72; data series vs
+surface-1: HR 6.03, cadence 11.64, level 8.68, CTL 6.83, ATL 6.11, form + / − 8.14 / 9.81, volume 8.14, 90-day curve
+6.54.
+**Decorative (exempt, never the only carrier of information):** ring tracks (surface-3, 1.27:1 on s-1 — the value arc
+carries the data), unlit zone-bar segments (28 % zone tint, 1.45–2.08:1 — the lit segment, the white marker and the
+zone name carry the data), card hairlines, chart grid lines, the frozen dashboard behind the paused sheet.
+
+Usage rules that keep the table true:
+- **No text-3 for anything the rider must read mid-ride.** On the live Main page, tile aux ("avg 82") and foot lines
+  ("Hold the grips") are text-2; text-3 appears there only as stale or `--` numerals (deliberate de-emphasis, still
+  5.99:1 on s-1). Inside the hero use only text-1, text-2 and the est. tag (text-3 drops to 3.44:1 on the glow).
+- Zone fills carry text only in `var(--zone-on)` (#0A0C10 on zones, text-2 on `none`).
+- Brand pink **text** is always `--c-brand-text`, never `--c-brand`. Danger **text** is always `--c-danger-text`.
+- Opacity dimming is allowed only on text-1 (≥ 60 %) or on inactive content (disabled controls at 40 %, the frozen
+  dashboard behind the paused sheet at 38 % + scrim — both exempt as inactive UI per WCAG).
+- The hero zone glow never exceeds `--hero-glow` (.22) alpha.
+
+---
+
+## 3. App shell and layout system
+
+### 3.1 Shell (`index.html`)
+```html
+<html lang="en" data-ride="idle" data-route="ride" data-lock="off">
+<head> … <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0A0C10"> … </head>
+<body class="app">
+  <svg class="u-hidden" aria-hidden="true"><!-- icon sprite: every <symbol id="i-…"> of §11 --></svg>
+  <main id="view" class="view" tabindex="-1"></main>
+  <nav id="tabs" class="tabbar" aria-label="Main">
+    <a class="tab" href="#/ride" aria-current="page">
+      <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-bike"/></svg></span>
+      <span class="tab__label">Ride</span></a>
+    <a class="tab" href="#/history">…#i-history… History</a>
+    <a class="tab" href="#/progress">…#i-progress… Progress</a>
+    <a class="tab" href="#/settings">…#i-settings… Settings</a>
+  </nav>
+  <div id="overlay-root"></div>                 <!-- sheets, dialogs, onboarding -->
+  <div id="toast-root" class="toast-root"></div>
+  <div id="sr-live" class="u-sr" aria-live="polite"></div>   <!-- event announcements only (§12) -->
+</body></html>
+```
+`app.js` keeps three attributes on `<html>` up to date; CSS keys off them:
+- `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
+- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics`.
+- `data-lock` = `on | off` (touch lock, §7.10).
+
+**One live window.** Momentum runs in one window at a time (an installed app plus a forgotten browser tab would
+otherwise record the same ride twice). At startup `app.js` requests the Web Lock `momentum-main` with
+`ifAvailable: true` and holds it for the page life. Without the lock the window renders only the `.empty` state
+"Momentum is open in another window" / "Use that window, or move Momentum here." with primary "Use here" (requests
+the lock with `steal: true`) — no Bluetooth, no recorder. The window that loses the lock flushes its recorder snapshot
+to `kv 'activeRide'`, disconnects the bike and strap, and shows the same empty state; the window that took over then
+starts normally (crash recovery picks up an active ride). Browsers without `navigator.locks` skip this check.
+
+### 3.2 Routes and chrome
+
+| Route | View | `data-route` | Tab bar | Header |
+|---|---|---|---|---|
+| `#/ride` (default; `?go=1` from the manifest shortcut focuses the Connect button) | Ride: **home** when `data-ride="idle"`, **live** when `riding`/`paused` | `ride` | visible on home; **hidden while a ride is active (riding and paused)** | home: none (greeting); live: ride header |
+| `#/history` | History | `history` | visible | `.page__head` "History" |
+| `#/ride/<id>` | Ride detail | `detail` | visible (History tab active) | `.topbar` back · name · ⋯ |
+| `#/ride/<id>?new=1` | Post-ride summary | `summary` | **hidden** | `.topbar` ✕ · "Ride saved" · share |
+| `#/progress` | Progress | `progress` | visible | `.page__head` "Progress" |
+| `#/settings` | Settings | `settings` | visible | `.page__head` "Settings" |
+| `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
+
+Decisions:
+- **Paused hides the tab bar too.** A paused ride is still an active ride: leaving the live view invites forgotten
+  rides, and everything needed while paused (Resume, Finish, goal, HR strap, sounds, diagnostics) is on the paused
+  sheet and the ⋯ menu. CSS: `html:is([data-ride="riding"],[data-ride="paused"]) .tabbar,
+  html[data-route="summary"] .tabbar { display: none }`.
+- **While a ride is active the router forces `#/ride`**, except `#/diagnostics` opened from the ride ⋯ menu (it shows
+  a "Back to ride" button in its top bar). Any other hash change is replaced by `#/ride`.
+- Onboarding is an overlay (`.onb` in `#overlay-root`) on first launch, above everything (`--z-onb`).
+
+### 3.3 Breakpoints
+
+| Name | Media query | Effect |
+|---|---|---|
+| Portrait phone (default) | — | single column, bottom tab bar, portrait ride template |
+| **Landscape phone** | `(orientation: landscape) and (max-height: 520px)` | tab bar becomes an 80 px **left rail**; ride uses the landscape template (§5.2.2); sheets become **side sheets**; page content is a centred column (max 640 px) except Ride home (2 columns) |
+| Wide (tablet, desktop) | `(min-width: 700px) and (min-height: 521px)` | everything renders in a centred column: pages max 600 px, the live ride max 520 px wide × 920 px tall (portrait template), tab bar inside the same column |
+
+Desktop Chrome / Edge therefore always gets the portrait layouts, centred.
+
+### 3.4 Safe areas, standalone, viewport
+- `viewport-fit=cover`; heights use `100dvh`. Padding adds `env(safe-area-inset-*)`: tab bar bottom, ride controls
+  bottom, rail left, landscape ride left **and** right (camera cut-out can be on either side), sheets bottom.
+- Same layout in a browser tab and installed (`display-mode: standalone`); only install UI is hidden when
+  `matchMedia('(display-mode: standalone)').matches`.
+- No manifest `orientation` (respect the phone's rotation lock). Optional **Full screen** (ride ⋯ menu, a tap) calls
+  `document.documentElement.requestFullscreen()`; off by default so the clock and battery stay visible.
+- Global: `overscroll-behavior: none` on `html, body` (pull-to-refresh would reload the page and drop Bluetooth);
+  `touch-action: manipulation` (no double-tap zoom). In the live ride: `user-select: none`,
+  `-webkit-touch-callout: none`, and `contextmenu` is prevented.
+
+### 3.5 Tab bar and rail (`.tabbar`)
+- Portrait: 64 px + bottom inset, background `--c-bar`, top hairline `--c-line`, 4 equal `.tab` cells: 24 px icon in a
+  58 × 30 px `.tab__ic` pill, 12 px / 600 label. Active (`aria-current="page"`): pill `--c-brand-soft`, icon
+  `--c-brand`, label `--c-text-1` weight 700. Inactive: icon + label `--c-text-2`.
+- Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals.
+- Tapping the active tab scrolls its page to the top.
+
+### 3.6 Page scaffold
+- Normal views: `.page` (vertical scroll container, `scroll-padding-top: 64px`) → `.page__head` (64 px,
+  `position: sticky; top: 0`, background `--c-bg`; `.page__title` 30 / 800, `.page__actions` with `.icon-btn`s) →
+  `.page__body` (gutter 16 px, `.stack` with 12 px gaps, bottom padding 24 px).
+- Drill-down views (detail, summary, diagnostics): `.topbar` (56 px: left `.icon-btn` back/close, centre
+  `.topbar__title` 15 / 600 text-2, right actions) + `.page__body`.
+- Focus: on route change, focus moves to `#view` (tabindex −1) and the page title is announced by its heading.
+
+### 3.7 Ride page swiper (live ride)
+- `.ride__pages` is a horizontal **scroll-snap** container: `display: grid; grid-auto-flow: column;
+  grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none`. Each `.ride__page` has `scroll-snap-align: start`; pages 2–4 scroll vertically inside.
+- Order: **1 Main · 2 All numbers · 3 Graph · 4 Laps**. The ride header and the controls never move.
+- Current page = the page ≥ 60 % visible (IntersectionObserver); `.pager__dot[aria-current="true"]` follows.
+  Tapping a dot scrolls to its page (`behavior: smooth`, `auto` under reduced motion).
+- Every ride starts on Main; pause / resume and rotation keep the current page.
+- First two rides: after 20 s of riding, toast "Swipe for all numbers →" (4 s) once per ride.
+
+### 3.8 Sheets (`.sheet`)
+- Portrait: bottom sheet, full width, max-height 88dvh, top radius 28 px, `--c-surface-1`, top edge
+  `--c-line-strong`, `--e-3`, 40 × 4 px grab handle, content scrolls inside `.sheet__body`. Landscape phone: **side
+  sheet** from the right, width `min(420px, 62vw)`, full height, left radius 28 px. Wide screens: centred bottom sheet
+  max 560 px wide.
+- Open: slide 280 ms `--ease-out` (fade 120 ms under reduced motion) with `.scrim` fading in. Close: 200 ms
+  `--ease-in`.
+- Dismiss: tap scrim, drag the handle down > 80 px, Back gesture, Esc — **unless** opened with `dismissible: false`
+  (paused sheet, crash recovery). Each open sheet pushes one history state (`{ overlay: id }`, same hash) so Back
+  closes it — except the live ride's "Ride in progress" sheet, which Back itself opens (no tap, so no history entry;
+  the live view's `CloseWatcher` closes it, §7.11).
+- Focus: trapped in the sheet, first focusable element (or the title) receives focus, focus returns to the opener on
+  close. Stacking: the paused sheet is opened with `base: true` and stays as a base layer — one more sheet (ride
+  menu, knob picker, explain, goal, strap, connection, demo) may open above it; elsewhere a new sheet replaces the open
+  one; a dialog may open on top of any sheet.
+- `.sheet__actions` is a sticky footer inside the sheet (it never scrolls away): on the paused sheet Resume /
+  Reconnect / Connect and Hold to finish stay visible on a 640 px-tall phone and in the 390 px-tall landscape side
+  sheet, while the rest of the content scrolls in `.sheet__body`.
+- Behind the paused sheet the live dashboard gets `.is-dim` (opacity .38, saturate .4) — inactive content.
+
+### 3.9 Dialogs (`.dialog`)
+- Centred card, max 340 px wide, `--c-surface-1`, radius 20, `--e-4`, scrim. Title 20 / 700, body 15 / 400 text-2,
+  actions in a row (stacked full-width when there are 3, or when the screen is narrower than 340 px).
+- The destructive action uses `.btn--danger` and is **never** the default focus; focus goes to the safe action.
+- `ctx.ui.confirm()` resolves `true`/`false`; Back / Esc / scrim = the safe answer (except recovery: not dismissible).
+
+### 3.10 Toasts (`.toast`)
+- One at a time; a new toast replaces the current one. Placement: **live ride → top**, 8 px under the ride header,
+  or under the `.ride__banner` while one is shown (a toast never covers a banner); in landscape at the top of the
+  pages area; everywhere else → bottom, 12 px above the tab bar (or the sticky Done bar).
+- Durations: info 4 s; lap and cue toasts 6 s; toasts with an action (Undo, Reload) 10 s; errors 6 s.
+- Max width 560 px, `--c-surface-2` at 96 % opacity, border `--c-line-strong`, radius 18, `--e-2`, 14 px text with an
+  optional 20 px icon and one `.toast__action` text button (brand-text, 48 px hit).
+- Toasts never carry the only copy of critical information (that lives in banners or sheets).
+
+### 3.11 Banners (`.banner`)
+- Persistent state messages, in flow (they push content down, never cover controls): at the top of a page body, or in
+  the live ride directly under the ride header (`.ride__banner`). Stay until the state resolves.
+- Always icon + words; optional actions on the right. The complete list (no other banners exist in v1):
+
+| Banner | Kind · icon | Where | Text (§9) | Shown while |
+|---|---|---|---|---|
+| Short stop | `--warn` · `i-pause` | live, `.ride__banner` | `banner.short` + pause timer | auto-paused < 10 s |
+| No data | `--warn` · `i-warning` | live, `.ride__banner` (replaces the short-stop banner, keeps its timer) | `banner.noData` | bike connected, no notification for ≥ 10 s |
+| Rides can't be saved | `--danger` · `i-warning` | Ride home, top of the page body | `err.idb` | IndexedDB unavailable |
+| Auto-saved ride | `--info` · `i-info` | summary, under the celebration | `autoFinish.banner` | ride saved after 60 min paused |
+| Update ready | `--info` · `i-refresh` + `.btn--text` "Reload" | Settings, top of the page body | `set.updateReady` | a new service worker waits and no ride is active |
+
+### 3.12 View transitions and motion
+- Route changes and the home ↔ live switch use `document.startViewTransition()` when available (default crossfade,
+  `--t-base`); no slide or zoom transitions anywhere. Without the API, swap instantly.
+- Live values never animate (no tweening, no counting up). Zone colour changes are instant.
+- Rings sweep once on first paint (`--t-ring`, `--ease-out`); later updates jump.
+- Buttons: `:active` → `transform: scale(.98)` and one surface step lighter, 120 ms.
+
+### 3.13 Reduced motion (`prefers-reduced-motion: reduce`)
+- All `--t-*` durations become 1 ms (token block); sheets fade instead of slide; no view transitions; smooth
+  scrolling off.
+- No medal scale-in, no ring sweep, no pulsing (Resume nudge, connecting spinner become static icons); the confetti
+  is static anyway and stays.
+- Hold buttons show a stepped "0 % … 100 %" label instead of a sweeping fill.
+- Nothing ever flashes more than 3 times per second (zone hysteresis guarantees it for zone changes).
+
+---
+
+## 4. Component inventory
+
+Rules for everyone: build views **only** from these classes. State is expressed with `.is-*` classes and ARIA
+(`aria-pressed`, `aria-selected`, `aria-current`, `aria-disabled`, `aria-checked`), never with inline styles —
+except three numeric custom properties set by JS: `--p` (progress 0–1), `--pos` (marker position 0–1) and `--h`
+(bar height 0–1). Icons are `<svg class="ic"><use href="#i-…"/></svg>` (§11).
+
+Notation: in the tables, a block followed by `(__x, __y)` means its element classes `block__x`, `block__y`, and
+`--z` after a block means the modifier `block--z` (e.g. `.week` (`__ring`) = `.week__ring`). Modifiers are always
+added **next to** the base class (`class="btn btn--primary btn--xl"`).
+
+### 4.1 Utilities and layout primitives
+
+| Class | Effect |
+|---|---|
+| `.u-sr` | visually hidden, readable by screen readers |
+| `.u-hidden` | `display: none` |
+| `.u-num` | tabular, lining numerals |
+| `.u-muted` / `.u-faint` | text-2 / text-3 colour |
+| `.overline` | 11 px / 700 / uppercase / `--ls-overline` / text-2 |
+| `.stack` | flex column, gap `var(--gap, 12px)` |
+| `.row` / `.row--between` / `.row--wrap` | flex row, centre-aligned, gap 8 px / space-between / wrapping |
+| `.grid` | `display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: var(--gap, 10px)` |
+| `.spacer` | `flex: 1` |
+| `.ic` / `.ic--sm` / `.ic--xs` / `.ic--lg` / `.ic--fill` | 24 / 16 / 14 / 32 px icon; stroke 2, round caps; `--fill` uses fill instead of stroke |
+
+### 4.2 Buttons
+
+| Class | Look | Use |
+|---|---|---|
+| `.btn` | 56 px, radius 18, `--c-surface-2`, text-1 17 / 700, icon + label gap 10 | default secondary action |
+| `.btn--primary` | `--g-brand` background, `--c-on-brand` text + icon, `--e-brand` glow | **the** primary action of a screen (max one per view) |
+| `.btn--xl` | 64 px, full width, radius 20, 18 / 700 | primary actions on home, sheets, summary |
+| `.btn--sm` | 40 px tall (48 px hit via padding), 14 / 600, radius 12 | inline actions in cards |
+| `.btn--ghost` | transparent, 1 px `--c-line-strong` border, 48 px, 15 / 600 | tertiary actions ("HR strap", "Demo ride") |
+| `.btn--danger` | transparent, 1.5 px `--c-danger` 55 % border, `--c-danger-text` text | destructive confirmations |
+| `.btn--text` | no background, `--c-brand-text`, 15 / 600, 48 px hit | links ("Bike not listed?", "Change") |
+| `.btn--block` | width 100 % | |
+| `.icon-btn` / `.icon-btn--soft` | 48 × 48, radius 16, icon 24 px; `--soft` adds `--c-surface-2` | top-bar and card actions |
+| `.link` | inline `--c-brand-text`, underline on focus/hover | links inside sentences |
+
+States (all buttons): `:active` scale .98 + one surface step lighter (`.btn--primary`: `filter: brightness(1.06)`,
+which only raises the dark-text contrast; the white Pause button: `--c-text-2` fill); `:focus-visible` 2 px
+`--c-brand` outline at 2 px offset; `[disabled]` / `[aria-disabled="true"]` opacity .4, no pointer events; `.is-busy`
+shows a 20 px spinner in place of the icon and blocks repeat taps.
+**Hit areas larger than the visual** (`.btn--sm`, `.chip`, `.chip-ic`, `.pager__dot`, `.cal__day`): the element gets
+`position: relative` and a transparent `::before { content: ''; position: absolute; inset: -4px 0; }` (sized per
+component so the hit area reaches the stated height); padding alone does not enlarge a painted button. Neighbouring
+hit areas never overlap (the ride controls in particular never receive taps meant for the pager).
+```html
+<button class="btn btn--primary btn--xl"><svg class="ic"><use href="#i-bluetooth"/></svg>Connect bike</button>
+<button class="btn btn--ghost"><svg class="ic ic--sm"><use href="#i-heart"/></svg>HR strap</button>
+<button class="btn btn--text">Bike not listed?</button>
+```
+
+**Hold-to-confirm** (`.btn--hold`, built by `ctx.ui.holdButton(el, { ms, onDone, confirm })`): 56 px, full width,
+transparent, 1.5 px `--c-danger` 55 % border, `--c-danger-text` label. `.btn__fill` is an absolutely positioned layer
+`width: calc(var(--p) * 100%)`, background `--c-danger` at 22 %. States: idle → `.is-holding` (label "Keep holding to
+finish…", `--p` 0→1 linear over `--hold-ms`) → `.is-done` (spinner + "Saving…"); early release rewinds `--p` to 0 in
+`--rewind-ms` and shows the hint "Hold a little longer to finish" for 2 s. A `click` without a completed hold
+(short tap, keyboard Enter/Space, TalkBack double-tap) opens the `confirm` dialog instead (§7.6). Reduced motion: the
+label shows "Hold · 50 %" in 25 % steps (0 · 25 · 50 · 75 · 100) instead of the fill.
+```html
+<button class="btn btn--hold" aria-describedby="hold-hint">
+  <span class="btn__fill" aria-hidden="true"></span>
+  <span class="btn__label"><svg class="ic ic--sm"><use href="#i-stop"/></svg>Hold to finish</span>
+</button>
+```
+
+### 4.3 Chips, pills, badges, tags
+
+| Class | Look | Use / states |
+|---|---|---|
+| `.chips` | horizontal scroll row, gap 8, edge-to-edge (negative right margin to the screen edge), no scrollbar | goal chips, scope chips, lane toggles |
+| `.chip` | 40 px (48 px hit), radius 12, `--c-surface-2`, 1 px `--c-line`, 14 / 600 | `aria-pressed="true"` → `--c-brand-soft` + 1.5 px inset `--c-brand` ring + text-1 |
+| `.pill` + `.dot` | 28 px, radius pill, `--c-surface-2`, 12 / 700 text-2, 8 px dot | status: "● Connected" (`.dot--ok`, 8.42:1 on s-2), "◌ Reconnecting" (`.dot--warn`, 9.02:1), "○ Not connected" (`.dot--off`: 1.5 px `--c-outline` hollow ring, 3.58:1), "● Recording" (`.dot--live` = brand, 4.96:1) — the words always carry the state |
+| `.badge` | 10.5 px / 800 / uppercase, radius 6, padding 3 × 6 | `--pr` gradient + on-brand text ("PR"); `--goal` ok-soft + ok ("GOAL"); `--demo` surface-3 + text-2 ("DEMO"); `--new` brand-soft + brand-text ("NEW") |
+| `.tag` / `.tag--est` | 11 px / 700, radius 6, padding 2 × 6, **not** uppercased | `--est`: `--c-est-soft` + `--c-est`, text "est."; `.tag` plain: rgb(255 255 255 / .07) + text-2 |
+| `.ztag` | like `.badge`, `background: var(--zone)`, `color: var(--zone-on)` | "Z3" on HR tile, zone tables; needs `data-zone` |
+| `.zone-pill` | 28 px pill, `background: var(--zone)`, `color: var(--zone-on)`, 12 / 800 uppercase `.07em`; `.zone-pill__n` lighter inner pill (`rgb(255 255 255 / .25)`, radius pill, padding 0 6 px) holding "Z3" | hero: "Z3 TEMPO"; `data-zone="none"` + text "PAUSED" (text-2 on surface-3, no inner pill) while frozen |
+| `.tgt-chip` | 24 px pill, 12 / 700, icon 13 px | `--met`: brand-soft + brand-text + check icon; default (not met): surface-2 + text-1 + ▲/▼ icon |
+| `.on-target` | 30 px pill, 13 / 700 | `--in`: brand-soft + inset brand ring 35 % + brand-text, check icon, "On target · 14:52"; `--above` / `--below`: surface-2 + text-1, arrow icon, "Ease off · 12 W over" / "Push · 9 W to go" |
+
+### 4.4 Cards, lists, forms
+**Card** `.card`: `--c-surface-1`, 1 px `--c-line`, radius 20, `--e-1`, padding 16. `.card__head` (row-between,
+margin-bottom 12) holds `.card__title` (13 / 800, uppercase, `--ls-label`, text-2, optional `.tag--est` after it) and
+`.card__action` (`.btn--text` or `.icon-btn`). `.card--flat` drops border + shadow. `.card--accent` (brand moments):
+`linear-gradient(135deg, rgb(255 138 76 / .09), rgb(255 46 147 / .11))` + 1 px brand 24 % border.
+
+**List** (Settings, sheets): `.list__title` (overline above a group, 24 px top margin) + `.list` (a `.card` with no
+padding) of `.list-row`s: min 56 px, padding 12 × 16, hairline separators. Children: `.list-row__ic` (24 px, text-2),
+`.list-row__main` (`.list-row__title` 16 / 500 text-1, `.list-row__sub` 13 / 400 text-2), `.list-row__value`
+(15 / 400 text-2), then a control (`.switch`, `.seg`) or `.list-row__chev` (chevron). Modifiers: `--danger` (title
+danger-text), `--static` (not interactive), `--stack` (title and sub on top, the control full width below with 8 px
+gap — used for every row holding a `.seg`, because three segments never fit beside a title on a 360 px phone). The
+whole row is one button / label (48 px+ hit).
+```html
+<button class="list-row">                      <!-- .list-row__ic is optional (only navigation rows use it) -->
+  <span class="list-row__main"><span class="list-row__title">Weight</span>
+    <span class="list-row__sub">Used for watts per kg and calories.</span></span>
+  <span class="list-row__value">78 kg</span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+<div class="list-row list-row--static">       <!-- a row holding a control: the control is the only button -->
+  <span class="list-row__main"><span class="list-row__title">Sounds</span></span>
+  <button class="switch" role="switch" aria-checked="true" aria-label="Sounds"><span class="switch__thumb"></span></button></div>
+```
+
+**Switch** `.switch` (`<button role="switch" aria-checked>`): 52 × 32 track inside a 48 px hit area; off: track
+`--c-surface-3` with 1.5 px `--c-outline` border, thumb text-2; on: track `--c-brand`, thumb `--c-text-1`. 120 ms.
+
+**Segmented** `.seg` + `.seg__btn` (`aria-pressed` or `role="tab"` + `aria-selected`): container 48 px,
+`--c-surface-2`, radius 14, padding 4; buttons 40 px, 14 / 600 text-2; selected = `--c-brand-soft` fill + 1.5 px
+inset `--c-brand` ring + text-1 weight 700.
+
+**Field** `.field` > `.field__label` (14 / 600 text-1) + `.input` (52 px, `--c-surface-2`, 1.5 px `--c-outline`
+border, radius 12, 17 px text; focus: 2 px brand border) + `.field__hint` (13 px text-2) + `.field__error` (13 px
+danger-text, icon). Numbers use `inputmode="decimal"`; out-of-range values show an inline message ("That looks high
+— check it?") but are not blocked unless outside the hard range of CONTRACT_CHANGES §1.
+
+**Range slider** `.range` (`<input type="range">`, demo cadence only): 48 px hit area, 6 px `--c-surface-3` track,
+the filled part `--c-brand`, 24 px `--c-text-1` thumb with a 2 px `--c-bg` ring; the value is shown in a label
+beside it ("85 rpm").
+
+**Number stepper** `.num-stepper` (forms, onboarding): row of `.num-stepper__btn` (−, 56 × 56, radius 16, surface-3)
++ `.num-stepper__value` (a button; 40 / 700 value + 16 px `.num-stepper__unit`; tap → turns into an `.input` for
+typing) + `.num-stepper__btn` (+). Press-and-hold repeats at 4 / s after 500 ms.
+
+**Choice card** `.choice` (`role="radio"` in a `role="radiogroup"`): 1.5 px `--c-outline` border, radius 18, padding
+14; `.choice__radio` (20 px circle), `.choice__title` (15.5 / 600), `.choice__sub` (13 / 400 text-2). Checked:
+brand-soft fill + 2 px brand ring + filled radio. May reveal a nested `.field` when checked.
+
+### 4.5 Rings (`.ring`, SVG)
+`<div class="ring ring--120" style="--p:.43">` containing `<svg class="ring__svg" viewBox="0 0 100 100">` with
+`<circle class="ring__track">` and `<circle class="ring__val">` (stroke `url(#g-ring)` — the sprite defines the
+`linearGradient id="g-ring"` with the two brand stops; round caps; starts at 12 o'clock; dash offset from `--p`),
+plus `.ring__center` (absolutely centred text). Sizes (outer px / stroke): `.ring--52` 52 / 6 · `.ring--64` 64 / 7 ·
+`.ring--120` 120 / 10 · `.ring--128` 128 / 10 · `.ring--132` 132 / 11. Track `--c-surface-3`. `.ring--done` → full
+ring + a check icon in the centre; values over 100 % keep the full ring (no second lap).
+```html
+<div class="ring ring--120" style="--p:.43" role="img" aria-label="65 of 150 minutes this week">
+  <svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true">
+    <circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg>
+  <div class="ring__center"><b>65</b><span>of 150 min</span></div>
+</div>
+```
+
+### 4.6 Ride components
+**Ride frame:** `.ride` (the live root; a CSS grid, §5.2.1 / §5.2.2; `.is-frozen` during the short-stop banner) holds,
+as direct children, the header parts below, `.ride__banner`, `.ride__pages` (scroll-snap container, §3.7) with four
+`.ride__page` (`data-page="main|numbers|graph|laps"`), `.pager` and `.rc`. Page 1 is `.dash` (grid + size container)
+holding `.hero`, `.tiles2` (2-column grid, gap 10), `.tiles3` (3-column grid, gap 10) and `.trend`; every tile carries
+`data-slot="b1|b2|s1|s2|s3"`.
+
+**Ride header** (portrait, direct grid children of `.ride`, §5.2):
+- `.rhead__goal` — `.ring.ring--52` + `.rhead__pct` ("79%", 12.5 / 800) in `.ring__center`.
+- `.rhead__time` — `.rhead__clock` (moving time, `--fs-clock` 36 / 700, `--ls-num`) and `.rhead__sub` (13 px text-2,
+  one line, ellipsis): two spans `.rhead__left` ("6:19 left") and `.rhead__goaltext` (" · 30 min"); while paused the
+  sub-line gets `.is-paused` (`--c-warn` text, a 14 px `i-pause` icon before the words).
+- `.rhead__chips` — three `.chip-ic`: bike, heart rate, more (⋯).
+- `.rhead__dist` — landscape only (`display: none` in portrait): distance value (`--fs-clock-l`, 700) + unit
+  (16 px text-2), centred under the ring.
+- `.chip-ic`: 44 × 44 visual (48 hit), radius 14, `--c-surface-2`, 22 px icon, status `.dot` top-right with a 2 px
+  ring in the chip colour. Variants: `.chip-ic--demo` (play-circle icon; header sub-line starts "Demo · "),
+  `.chip-ic--lock` (replaces ⋯ while locked: lock icon, 2 px brand ring whose sweep = `--p` during the 1 s unlock
+  hold).
+
+**Short-stop banner** `.banner.banner--warn.ride__banner`: "Paused · pedal to carry on" + pause timer on the right.
+
+**Hero** `.hero` (`data-zone`, container `size`): radius 24, padding 14 × 16, background
+`radial-gradient(120% 85% at 50% -12%, rgb(var(--zone-rgb) / var(--hero-glow)), rgb(var(--zone-rgb) / 0) 62%),
+var(--c-surface-1)`, border 1 px `rgb(var(--zone-rgb) / .32)`; `data-zone="none"` → plain surface-1 + `--c-line`
+border. Children:
+- `.hero__top` (28 px row): `.hero__label` (16 px icon + label 12 / 700 uppercase text-2 + optional `.tag--est`) and
+  `.zone-pill` on the right.
+- `.hero__value`: `.hero__num` (`--fs-hero-p` × `--num-scale` in portrait, `--fs-hero-l` × `--num-scale` in
+  landscape; 700, `--lh-num`, `--ls-num`) + `.hero__unit` (28 / 600 text-2, baseline).
+- `.zbar` (22 px): 7 (power) or 5 (HR) `.zbar__seg` each with its own `data-zone`; unlit segments 8 px tall at 28 %
+  alpha of their zone colour, the current segment `.is-on` 12 px at full colour; `.is-target` draws a 2 px white
+  bracket 8 px above the segment; `.zbar__marker` is a 4 × 22 px white bar with a 2 px surface-1 halo at
+  `left: calc(var(--pos) * 100%)`. Cadence hero uses the same element with `.zbar--neutral` (one surface-3 track
+  40–120 rpm + marker).
+- `.hero__foot` (30 px row): left `.hero__desc` (15 px text-2, the zone descriptor, e.g. "Comfortably hard") **or**
+  an `.on-target` chip (target-zone rides); right `.hero__ctx` (13.5 px text-2 with `<b>` values in text-1:
+  "avg **168** · **86%** FTP").
+- `.hero--neutral` (no zone): no glow, `.zone-pill` hidden. Frozen (`.is-frozen` on `.ride`): numerals text-2,
+  pill shows "PAUSED" on `data-zone="none"`.
+
+**Tiles** `.tile` (container `size`): radius 18, `--c-surface-1`, 1 px `--c-line`, padding 13 × 14, flex column
+space-between. Children: `.tile__top` (row-between: `.tile__label` — 15 px icon + 11 / 700 uppercase `.09em`
+text-2, optional `.tag--est` / `.ztag` — and, on the right, an optional `.tgt-chip`), `.tile__val` (baseline row:
+`.tile__num` + `.tile__unit` 16 / 600 text-2 + optional `.tile__aux`, 12.5 px text-2 with `<b>` in text-1, e.g.
+"avg **82**"), optional `.tile__foot` (12 px text-2, one line, ellipsis). Sizes: `.tile--big`
+(`--fs-tile-big`), `.tile--sm` (`--fs-tile-sm`; unit sits in the label, e.g. label "BPM"). States: `.is-stale`
+(numerals text-3), `.is-missing` (numerals "--" in text-3 and `.tile__foot` shows the reason, e.g. "Hold the grips"),
+`.is-frozen` (numerals text-2). Every tile has `data-metric` (§6 keys), `role="group"`, `tabindex="0"` and an
+`aria-label` (§12).
+```html
+<div class="tile tile--big" data-metric="cadence" role="group" tabindex="0" aria-label="Cadence, 84 rpm">
+  <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-cadence"/></svg>Cadence</span>
+    <span class="tgt-chip tgt-chip--met"><svg class="ic"><use href="#i-check"/></svg>81–89</span></div>
+  <div class="tile__val"><span class="tile__num">84</span><span class="tile__unit">rpm</span>
+    <span class="tile__aux">avg <b>82</b></span></div>
+</div>
+```
+
+**Level tile** `.tile.tile--big.tile--level`: row with `.tile__main` (label "Level" with `#i-level`, then
+`.level-num` — a `<button>` (min 48 × 48) showing "8" at `--fs-tile-big` + "/16" at 16 px text-2, opens the knob
+picker — then an optional `.tgt-chip` "target 9" / "turn to 9") and a vertical `.stepper` (`.stepper__btn` + on top,
+− below; 48 × 48 each, radius 14, `--c-surface-3`, 22 px icon, 4 px gap, vertically centred). The level tile's
+vertical padding is 8 px (not 13), so the stepper (8 + 48 + 4 + 48 + 8 = 116 px) fits the smallest `.tiles2` row
+(116 px, §5.2.1). On bikes with resistance control the label reads "Resistance" and `.is-pending` (spinner on the
+number) shows until the bike confirms (§7.9). Landscape: buttons 48 × 56. **Compact mode** (container query
+`(max-width: 159px)` on `.tile--level`, i.e. the 142 px landscape tile): the "/16" unit is hidden, the `.tgt-chip`
+shows only its arrow / check icon + the level number ("▲ 9"; its `aria-label` keeps the words "Turn to level 9"),
+and the number uses the fit rule below.
+`.stepper--row` is the compact horizontal variant used on the home level row and the paused sheet: − (48 × 48) ·
+`.level-num` (28 / 700 + "/16") · + (48 × 48), gap 8.
+```html
+<div class="tile tile--big tile--level" data-metric="level" role="group" aria-label="Knob level 8 of 16">
+  <div class="tile__main">
+    <span class="tile__label"><svg class="ic"><use href="#i-level"/></svg>Level</span>
+    <button class="level-num" aria-haspopup="dialog" aria-label="Knob level 8 of 16. Choose level">
+      <span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+    <span class="tgt-chip"><svg class="ic"><use href="#i-arrow-up"/></svg>turn to 9</span>
+  </div>
+  <div class="stepper"><button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button>
+    <button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button></div>
+</div>
+```
+
+**Fit rule** (JS, `dom.fitNumber(el)`): when a numeral's formatted string **length** changes (or on resize /
+rotation), set `font-size = min(token size, (available width − unit width) / (length × 0.58))` on that element only.
+Never re-measure every second. Applies to `.hero__num`, `.tile__num`, `.level-num .tile__num` and the landscape
+`.rhead__clock` (available width = the ring's inner diameter − 12 px, so "1:02:05" fits a 128 px ring at ≈ 23 px).
+
+**Trend** `.trend`: radius 16, surface-1, hairline; `.trend__label` (10 / 700 uppercase `.1em` text-2, top-left);
+`<canvas class="chart__canvas" data-chart="trend">` inset 8 px (§10.1).
+
+**Pager** `.pager` (28 px = `--pager-h`) of `<button class="pager__dot" aria-label="All numbers">` — 6 × 6 px dots
+in `--c-outline` (4.25:1 on bg) centred in a 48 × 28 px hit area that stays inside the pager row (it never reaches
+the dashboard above or the ride controls below); the current dot is 20 × 6 px text-1 with `aria-current="true"`. The
+28 px hit height is a documented exception to the 48 px rule (§12): it meets WCAG 2.5.8 (≥ 24 px), and swipe and the
+← / → keys do the same job.
+
+**Ride controls** `.rc` (80 px + bottom inset, grid `1fr 2fr`, gap 12, side padding 16):
+`.rc__lap` (72 px, radius 22, surface-2, flag icon + "LAP" 11 / 800 uppercase, `.rc__count` lap-number badge
+top-right) and `.rc__pause` (72 px, radius 22, background `--c-text-1`, text `--c-on-light` 19 / 700, pause icon;
+in the short-stop state it reads "Resume" with the play icon). Landscape: stacked in the left column, Pause 64 px,
+Lap 52 px.
+
+**All numbers** `.nums` > `.nums__group` (a `.card`) > `.nums__head` (`.nums__title` 15 / 700 text-1 +
+`.nums__meta` 12.5 px text-2) + `.nums__grid` (3 columns, gap 14 × 10) of `.nstat` (`data-metric`, `tabindex="0"`;
+`.nstat__label` 11 / 700 uppercase text-2 with optional `.tag--est`, then `.nstat__val` 22 / 700 + `.nstat__unit`
+12 / 600 text-2, then an optional `.nstat__foot` 11.5 px text-2 for "after 20:00" or "from power").
+`.nstat--wide` spans 3 columns (zone sentences). `.laps-mini` is a 6-column mini table (13 px, tabular: label ·
+Time · km · W · rpm · bpm).
+
+**Laps page**: `.lapcard` (a `.card`: `.lapcard__head` "Lap 3", `.lapcard__time` 40 / 700, `.lapcard__stats` row of
+`.stat`) and `.table.table--laps` (sticky header row 11 / 700 uppercase text-2; rows 44 px, 15 px tabular; current
+lap row `.is-current` with brand-soft background). `.delta` (`--up` ▲ / `--down` ▼) is always text-2 — deltas are
+neutral, never green/red.
+
+**Graph page**: `.graph` > `.graph__bar` (row: `.seg` "Whole ride | Last 10 min" + `.chips` lane toggles) + `.chart`
+(§10.2) + `.zone-bars`.
+
+**Paused sheet** `.sheet.sheet--pause` (not dismissible): `.pause__head` (row: `.pause__ic` 60 px radius 20 warn-soft
+with a 32 px warn icon — `.pause__ic--danger` uses danger-soft and a danger icon; `.pause__title` 24 / 800 and `.pause__line` 15 px text-2; `.pause__timer` right: 22 / 700 warn
+value over an 11 px uppercase "PAUSED" caption; then `.pause__more`, an `.icon-btn` ⋯ that opens the ride menu — the
+ride header behind the scrim is not interactive while the sheet is open), `.pause__safe` (signal variant: 14 px
+text-2 with shield icon),
+`.sofar` (3 × 2 grid of `.stat` cells on surface-2, radius 14, padding 10 × 12: `.stat__val` 22 / 700 +
+`.stat__unit` 12 px text-2, `.stat__label` 10.5 / 700 uppercase text-3), `.goalbar` (`.goalbar__top` row text
+13.5 px + `.goalbar__track` 8 px surface-3 with `.goalbar__fill` gradient width `calc(var(--p) * 100%)`),
+`.pause__level` (row "Knob level" + compact stepper − 8/16 +, manual knob only), `.pause__nudge` (brand-soft row,
+text-1: "You're pedalling — tap Resume to record"), `.pause__still` (a `.card--accent` with "Still riding?" + two
+buttons), `.pause__hint` (12.5 px text-2, moon icon), then the sticky `.sheet__actions` footer (Resume / Reconnect now
+/ Connect bike `.btn--primary.btn--xl` — or `.btn.btn--xl` for the secondary "Reconnect now" — then `.btn--hold`,
+gap 12).
+
+### 4.7 Overlays
+```html
+<div class="scrim"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="s-title">
+  <div class="sheet__grab" aria-hidden="true"></div>
+  <header class="sheet__head"><h2 class="sheet__title" id="s-title">Knob level</h2>
+    <span class="sheet__sub">now 8</span></header>
+  <div class="sheet__body">…</div>
+  <footer class="sheet__actions">…</footer>
+</section>
+```
+- `.sheet` modifiers: `--pause`, `--explain`, `--knob`, `--goal`, `--menu`, `--recovery`. `.sheet__title` 20 / 700;
+  `.sheet__sub` 14 px text-2 right-aligned.
+- **Knob picker** `.knob` (inside `.sheet--knob`): lead text, then a 4-column grid (gap 10) of
+  `<button class="knob__btn" aria-pressed>` 60 px tall, radius 18, surface-3, 24 / 600 numerals; pressed = brand-soft
+  + 2 px brand ring + text-1. N buttons for an N-level knob: 4 columns in portrait and on wide screens, 6 columns
+  (buttons 52 px tall) in the landscape side sheet so 16 levels fit in 3 rows without scrolling. `.knob__note` (13 px
+  text-2, info icon) explains the estimate.
+- **Explain sheet** `.sheet--explain`: `.explain__head` (name 20 / 700 + jargon 14 px text-2, e.g. "Weighted power ·
+  NP"), `.explain__value` (the live value, 40 / 700, updated ≤ 1 / s; `.tag--est` when estimated), `.explain__text`
+  (2–3 sentences, 16 / 1.45 text-1), `<details class="explain__how"><summary>How it's worked out</summary>…</details>`,
+  `.explain__actions` (only when no ride is recording: "Make this the big number" for power, cadence, heart rate,
+  speed).
+- **Dialog** `.dialog` > `.dialog__title`, `.dialog__body`, `.dialog__actions`.
+- **Toast** `.toast` (+ `--lap` with 22 / 700 numbers, `--cue` with a brand icon tile, `--warn`, `--error`) >
+  `.toast__ic`, `.toast__text`, `.toast__action`.
+- **Banner** `.banner` (+ `--warn`, `--danger`, `--info`) > `.banner__ic`, `.banner__text` (14 px, `<b>` title),
+  `.banner__actions`. Background: the kind's `-soft` token over the page; text-1 text; icon in the kind colour.
+
+### 4.8 Data display
+- `.stat` (generic value cell): `.stat__val` (22 / 700), `.stat__unit`, `.stat__label` (10.5 / 700 uppercase text-3).
+  `.stats4` = 4-column grid of `.stat` (summary cards), `.sofar` = 3-column (paused sheet).
+- `.big3` (summary trio): 3 columns separated by hairlines; `.big3__val` 29 / 700, `.big3__label` 11 / 700 uppercase
+  text-2.
+- `.zone-bars` > `.zone-bar` rows (40 px): `.zone-bar__sw` (12 px swatch, `data-zone`), `.zone-bar__name`
+  ("Z3 Tempo" 14 / 600 + descriptor 12 px text-2 on a second line), `.zone-bar__track` (8 px surface-3) with
+  `.zone-bar__fill` (`width: calc(var(--p) * 100%)`, zone colour), `.zone-bar__time` (14 px tabular), `.zone-bar__pct`
+  (14 px text-2). Zones with 0 s are listed with an empty track.
+- `.zmix` (zone-mix strip): 6 px tall flex row, radius 3, 1.5 px gaps, children `.zmix__seg` with `data-zone` and
+  `flex-grow` = seconds, in zone order (Z1 first); a `data-zone="none"` segment (`--c-no-zone`) always comes last.
+- `.wkbars` (history week bars): 7 `.wkbars__col` (bar area 32 px + day letter 11 px text-3); `.wkbars__bar` height
+  `calc(var(--h) * 100%)`, min 3 px stub, radius 3, `--c-volume`; today's column `.is-today` (letter text-1, 2 px
+  brand underline); future `.is-future` (stub at 40 % opacity).
+- `.cal` (month calendar): 7-column grid filling the card (the `.month` card uses 8 px side padding, so a cell is
+  ≥ 48 px wide on a 390 px phone and ≥ 44 px on a 360 px phone — a documented exception to the 48 px rule that still
+  meets WCAG 2.5.8; every ridden day is also reachable as a full-width ride row below); `.cal__dow` (11 / 700 text-3
+  header letters); `.cal__day` (the whole cell is the button, 44–48 × 44 px; it draws a 36 px circle, 14 / 600
+  tabular): `.has-ride` → `--g-brand` fill + on-brand text; `.has-demo` (demo only) →
+  1.5 px dashed text-2 ring; `.is-today` → 2 px brand ring; `.is-out` (other month) → an empty cell (no number); `.is-future`
+  → text-3. Ridden days are buttons; others are inert.
+- `.daystrip` (7-day strip in goal cards): 7 × `.daystrip__day` (30 px, radius 10, 12 / 700): `.is-done` gradient +
+  on-brand text; `.is-today` 2 px brand inset ring; default surface-2 + text-3.
+- `.table` (+ `--laps`, `--efforts`, `--totals`): rows 44 px, numbers right-aligned and tabular, header 11 / 700
+  uppercase text-2.
+- `.dq` (data-quality line): 13 px text-2 with info icon, e.g. "Power estimated from cadence × knob level ·
+  Heart rate from grips (62 % of the ride)".
+
+### 4.9 Charts (containers only; drawing in §10)
+`<figure class="chart" data-chart="ride" role="img" aria-label="…">` > `<canvas class="chart__canvas">` +
+`.chart__legend` (row of `.legend-item`: 10 × 3 px swatch + 12 px text-2 label) + `.chart__readout` (scrub readout
+card, surface-2, 13 px, hidden until touched) + `.chart__empty` (centred 14 px text-3 message when there is no data).
+Heights: trend 66–92 (flex), lanes chart 220, ride chart 200, fitness 140, power curve 160, volume 120.
+
+### 4.10 Screen-specific blocks (full class names)
+**Home** — `.home` (page body) ·
+`.greet`, `.greet__date` (overline), `.greet__title` (27 / 800) ·
+`.week`, `.week--compact`, `.week__ring`, `.week__big` (21 / 800), `.week__sub` (13 px text-2) ·
+`.streak-line`, `.streak-line__ic` (34 px flame tile on rgb(255 138 76 / .16), icon #FF9A52) ·
+`.today`, `.today__head`, `.today__opt` (selected-goal button, surface-2, 1.5 px inset brand ring, radius 16),
+`.today__opt-ic` (42 px tile), `.today__opt-title` (16 / 700), `.today__opt-sub` (12.5 px text-2) + a `.chips` row ·
+`.install`, `.install__ic`, `.install__text`, `.install__close` (an `.icon-btn` with `i-close`, 48 × 48) ·
+`.bikecard` (a `.card`), `.bikecard__dev` (row), `.bikecard__dev-ic` (46 px tile), `.bikecard__name` (16 / 700),
+`.bikecard__meta` (12.5 px text-2), `.bikecard__live` (14 px text-1, tabular), `.bikecard__state` (block holding
+`.bikecard__title` 22 / 800 and `.bikecard__line` 15 px text-2), `.bikecard__steps` with `.bikecard__step` rows
+(state classes `.is-done` / `.is-current`), `.bikecard__alt` (2-column grid of ghost buttons), `.bikecard__error`
+(icon + text, danger-text), `.bikecard__hint` (12.5 px text-3, centred) ·
+`.level-row`, `.level-row__label` (+ sub-line), compact stepper (`.stepper` horizontal: `.stepper--row`) around a
+`.level-num` · `.unsupported` (card with a 56 px warn-soft icon circle).
+
+**Summary / detail** — `.celebrate`, `.celebrate--plain`, `.celebrate__medal` (84 px gradient disc, 8 px brand-soft
+halo), `.celebrate__over` (overline in brand-text), `.celebrate__title` (`--fs-display` / 800), `.celebrate__sub`
+(row: name + date + rename `.icon-btn`) · `.confetti` (decorative, `aria-hidden`) · `.big3`, `.big3__item`,
+`.big3__val`, `.big3__label`, `.big3__caption` · `.ach` (horizontal scroll), `.ach__card` (146 px `.card`),
+`.ach__ic`, `.ach__k`, `.ach__v`, `.ach__d` · `.insight` (with `.card--accent`), `.insight__ic` (36 px gradient
+tile), `.insight__title` (17 / 700), `.insight__text` (14.5 / 1.42, text-1) · `.rpe` (5 `.chip`s in a **wrapping**
+row, gap 8 — "Easy · Moderate · Hard" / "Very hard · All out" on a 390 px phone; never a horizontal scroller) +
+`.rpe__caption` (13 px text-2) ·
+`.ftp-suggest` (with `.card--accent`) · `.notes` (an `.input` textarea, 96 px) · `.sticky-cta` (fixed bottom, fade
+from transparent to bg) containing `.resume-link` (40 px row) and the Done `.btn.btn--primary.btn--xl`.
+
+**History** — `.month` (a `.card`, side padding 8 px), `.month__head`, `.month__title`, `.month__nav` (two
+`.icon-btn`s), `.month__stats` (a 4-column grid of `.stat` cells: value + `.stat__unit` + `.stat__label`),
+`.month__trend` (12 / 700 text-2, with a 14 px `i-arrow-up` / `i-arrow-down`) · `.cal` (§4.8) · `.wk`, `.wk__head`,
+`.wk__title` (15 / 700), `.wk__range` (13 px text-2), `.wk__totals` (13 px text-2), `.wk__goal` (4 px goal bar,
+gradient fill `--p`) · `.wkbars` (§4.8) · `.ride-row` (a `.card`), `.ride-row__date`, `.ride-row__dow` (10.5 / 800
+text-2),
+`.ride-row__dom` (23 / 700), `.ride-row__main`, `.ride-row__name` (16 / 700 + badges), `.ride-row__meta` (13 px
+text-2), `.ride-row__kpi` (right column), `.ride-row__kpi-main` (18 / 700, optional `.tag--est`),
+`.ride-row__kpi-sub` (12 px text-2) · `.zmix` (§4.8).
+
+**Progress** — `.goal` (a `.card`), `.goal__ring` (holds a `.ring--132`), `.goal__big` (22 / 800), `.goal__sub` ·
+`.streaks` (2-column grid), `.streak` (a `.card`), `.streak__ic`, `.streak__val` (26 / 800), `.streak__label`,
+`.streak__best` · `.load` (a `.card`), `.load__k` (3 columns), `.load__val` (24 / 700), `.load__label` (with a
+10 × 3 px series key), `.form-word` (12 / 700, info), `.load__note` · `.records`, `.record-row`, `.record-row__name`,
+`.record-row__val` (+ `.badge--new`), `.record-row__sub` (date) · `.totals` (holds a `.table--totals`) · `.ftp`.
+
+**Onboarding** — `.onb` (full-screen overlay on `--c-bg`), `.onb__top` (row), `.onb__dots`, `.onb__dot` (8 px; the
+current one 24 px wide in text-1), `.onb__skip` (a `.btn--text`), `.onb__step`, `.onb__icon` (96 px app icon),
+`.onb__title` (`--fs-display` / 800), `.onb__lead` (16 px text-2), `.onb__points`, `.onb__point` (icon + 15 px
+text), `.onb__actions` (sticky bottom stack).
+
+**Diagnostics** — `.diag__kv` (2-column key / value grid, monospace values), `.diag__caps` (capability rows),
+`.diag__log` (monospace 12 px list, max-height 50dvh, scrolls), `.diag__logrow` with `.diag__logrow--rx`,
+`--tx`, `--error`, `--info`, `.diag__tree` (nested `<details>`), `.code` (monospace block, surface-2, radius 12).
+
+**Empty states** — `.empty`, `.empty__art` (96 px icon in a surface-2 circle), `.empty__title` (20 / 700),
+`.empty__body` (15 px text-2), `.empty__actions` · `.placeholder` (greyed preview: text-free skeleton shapes in surface-3 +
+a centred caption `.placeholder__caption` in text-2 — no dimmed text, so contrast rules hold).
+
+### 4.11 Reference snippets for the remaining components
+```html
+<!-- Hero (power, zone 3, target-zone ride) -->
+<section class="hero" data-zone="p3" data-metric="power" role="group" tabindex="0"
+         aria-label="Power, 172 watts, estimated, zone 3, Tempo">
+  <div class="hero__top">
+    <span class="hero__label"><svg class="ic ic--sm"><use href="#i-power"/></svg>Power<span class="tag tag--est">est.</span></span>
+    <span class="zone-pill" aria-label="Zone 3, Tempo, comfortably hard"><span class="zone-pill__n">Z3</span>Tempo</span>
+  </div>
+  <div class="hero__value" aria-hidden="true"><span class="hero__num">172</span><span class="hero__unit">W</span></div>
+  <div class="zbar" aria-hidden="true" style="--pos:.39">
+    <i class="zbar__seg" data-zone="p1"></i><i class="zbar__seg" data-zone="p2"></i>
+    <i class="zbar__seg is-on is-target" data-zone="p3"></i><i class="zbar__seg" data-zone="p4"></i>
+    <i class="zbar__seg" data-zone="p5"></i><i class="zbar__seg" data-zone="p6"></i><i class="zbar__seg" data-zone="p7"></i>
+    <b class="zbar__marker"></b></div>
+  <div class="hero__foot">
+    <span class="on-target on-target--in"><svg class="ic ic--sm"><use href="#i-check"/></svg>On target · 14:52</span>
+    <span class="hero__ctx">avg <b>168</b> · <b>86%</b> FTP</span></div>
+</section>
+
+<!-- Chips, badges, tags, pill -->
+<div class="chips" role="group" aria-label="Ride goal">
+  <button class="chip" aria-pressed="true">Free ride</button><button class="chip" aria-pressed="false">20 min</button></div>
+<span class="badge badge--pr">PR</span> <span class="badge badge--goal">Goal</span> <span class="badge badge--demo">Demo</span>
+<span class="tag tag--est">est.</span> <span class="ztag" data-zone="h3">Z3</span>
+<span class="pill"><span class="dot dot--ok"></span>Connected</span>
+
+<!-- Segmented control -->
+<div class="seg" role="group" aria-label="Units">
+  <button class="seg__btn" aria-pressed="true">Metric · kg, km</button>
+  <button class="seg__btn" aria-pressed="false">Imperial · lb, mi</button></div>
+
+<!-- Knob picker (inside .sheet.sheet--knob) -->
+<p class="sheet__lead">Turn the knob on your bike, then tap the same number.</p>
+<div class="knob" role="group" aria-label="Knob level">
+  <button class="knob__btn" aria-pressed="false" aria-label="Level 1">1</button> …
+  <button class="knob__btn" aria-pressed="true" aria-label="Level 8">8</button> … (up to N)</div>
+<p class="knob__note"><svg class="ic ic--sm"><use href="#i-info"/></svg>Your bike doesn't measure power. …</p>
+
+<!-- Card -->
+<section class="card"><header class="card__head"><h2 class="card__title">Power<span class="tag tag--est">est.</span></h2>
+  <button class="card__action btn btn--text">Change</button></header> … </section>
+
+<!-- Toast (in #toast-root) and banner (in flow) -->
+<div class="toast toast--lap" role="status"><svg class="ic toast__ic"><use href="#i-flag"/></svg>
+  <span class="toast__text">Lap 2 · 10:00 · 172 W (+6) · 85 rpm · 141 bpm</span></div>
+<div class="toast" role="status"><span class="toast__text">Ride deleted</span>
+  <button class="toast__action">Undo</button></div>
+<div class="banner banner--warn ride__banner" role="status"><svg class="ic banner__ic"><use href="#i-pause"/></svg>
+  <span class="banner__text">Paused · pedal to carry on</span><span class="banner__actions u-num">0:07</span></div>
+
+<!-- Empty state -->
+<div class="empty"><div class="empty__art"><svg class="ic ic--lg"><use href="#i-history"/></svg></div>
+  <h2 class="empty__title">No rides yet</h2>
+  <p class="empty__body">Your rides will show up here. They stay on this phone.</p>
+  <div class="empty__actions"><button class="btn btn--primary btn--xl">Start a ride</button>
+    <button class="btn btn--ghost">Try a demo ride</button></div></div>
+
+<!-- Pager dots and ride controls -->
+<nav class="pager" aria-label="Ride pages">
+  <button class="pager__dot" aria-current="true" aria-label="Main"></button>
+  <button class="pager__dot" aria-label="All numbers"></button>
+  <button class="pager__dot" aria-label="Graph"></button><button class="pager__dot" aria-label="Laps"></button></nav>
+<div class="rc">
+  <button class="rc__lap"><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="rc__count">3</span></button>
+  <button class="rc__pause"><svg class="ic ic--fill"><use href="#i-pause"/></svg>Pause</button></div>
+
+<!-- Paused sheet head -->
+<header class="pause__head">
+  <span class="pause__ic"><svg class="ic ic--lg"><use href="#i-cadence"/></svg></span>
+  <div><h2 class="pause__title">Auto-paused</h2><p class="pause__line">Start pedalling to resume</p></div>
+  <div class="pause__timer"><b class="u-num">0:42</b><small>Paused</small></div></header>
+```
+`.sheet__lead` (15 px text-2, margin-bottom 16) is the lead paragraph of any sheet. The tab bar markup is in §3.1.
+
+---
+
+## 5. Screens and states
+
+Text in quotes is final copy (canonical list in §9). "Primary" = `.btn--primary.btn--xl` unless stated.
+
+### 5.1 Ride home (`#/ride`, `data-ride="idle"`)
+
+#### 5.1.1 Layout
+Portrait (`.page` > `.page__body.home`, gaps 12, no page head):
+```
+WEDNESDAY 25 NOVEMBER                                   ← .greet__date (overline)
+Good evening, Alex                     [DEMO]           ← .greet__title 27/800 (+ .badge--demo in demo)
+┌ .week ────────────────────────────────────────────┐
+│ ( 65 )   THIS WEEK                                 │  ring 120
+│ (of 150) 85 min to go                              │
+│  min     5 days left · about 17 min a day          │
+│          [flame] 3-day streak · Ride today to make it 4
+│ [M][T][W][T][F][S][S]                               │  .daystrip
+└────────────────────────────────────────────────────┘
+┌ .today ── TODAY'S RIDE ─────────────────── Change ┐
+│ [◎] 30 min · Zone 3 Tempo                          │  .today__opt (brand ring)
+│     Comfortably hard · 150–179 W · 78–85 rpm at level 9
+│ [Free ride][20 min][30 min][45 min][10 km][300 kcal][Zone…][Custom…] → scrolls
+└────────────────────────────────────────────────────┘
+┌ .install (only when eligible, §5.10) ─────────────┐
+┌ .bikecard (state-dependent, §5.1.3) ──────────────┐  margin-top:auto → sits above the tab bar
+└────────────────────────────────────────────────────┘
+[ tab bar ]
+```
+- `.week` renders as `.week--compact` (ring 64, one line "65 of 150 min this week", the streak line as sub-text, no day
+  strip) whenever the viewport is less than 800 px tall **or** the bike is connecting, connected or asleep — so the
+  bike card (with the knob-level row and Start ride) stays above the fold (e.g. 64 + 96 + 150 + 330 + gaps = 676 px
+  of a 716 px home on a 780 px viewport).
+- Landscape phone: rail + two columns (gap 16): left column scrolls (greeting, week, today, install), right column
+  holds the bike card vertically centred (sticky).
+- Greeting: "Good morning" 05:00–11:59, "Good afternoon" 12:00–16:59, "Good evening" 17:00–21:59, "Hello" otherwise;
+  ", {name}" appended when a name is set.
+
+#### 5.1.2 State resolution (first match wins)
+
+| # | Condition | Home state |
+|---|---|---|
+| 1 | `!BikeConnection.isSupported()` and the demo bike is not active | Unsupported |
+| 2 | `bike.state ∈ {requesting, connecting}` | Connecting |
+| 3 | `bike.state === 'connected'` | Ready ("Ready — start pedalling") |
+| 4 | `bike.state === 'reconnecting'` | Asleep / reconnecting |
+| 5 | otherwise (`idle`, `disconnected`, `error`) | Not connected (+ inline error when `bike.lastErrorCode` is set) |
+
+#### 5.1.3 Bike card per state (`.bikecard`)
+**Not connected, never paired** (`settings.bike.lastName === null`)
+- `.bikecard__dev`: bike icon tile · "Your bike" / "Not connected yet" · pill "○ Not connected".
+- Primary "Find my bike" (bluetooth icon) → Chrome chooser (call `bike.connect()` synchronously in the tap).
+- `.bikecard__alt` (2 columns): `.btn--ghost` "HR strap" (heart) · `.btn--ghost` "Demo ride" (play).
+- `.bikecard__hint`: "Tip: pedal a few strokes to wake the console first." · `.btn--text` "Bike not listed?" (help sheet).
+
+**Not connected, known bike**
+- Dev row: "Toputure TEB6" (`bike.lastName`) / "Last ride yesterday" (`fmtDayLabel`; "No rides yet") · pill
+  "○ Not connected".
+- If `hub.canReconnect` (the device object is still held in this page life): primary **"Reconnect"** →
+  `hub.reconnect()` (no chooser) and a `.btn--text` "Choose another bike" (chooser). Otherwise primary
+  **"Connect bike"** → chooser, with the line "In the list, choose ‘Toputure TEB6’." under it.
+- Alt buttons, hint and "Bike not listed?" as above.
+
+**Inline errors** (`.bikecard__error`: icon + one sentence; the primary button stays):
+
+| `lastErrorCode` | Message | Change |
+|---|---|---|
+| `cancelled` | "No bike selected. Not in the list? Pedal or press M to wake it, then try again." (text-2, no icon — most cancels happen because a sleeping bike wasn't listed) | `.btn--text` "Bike not listed?" stays visible |
+| `permission` (also Bluetooth blocked for the site) | "Chrome can't use Bluetooth. Allow Nearby devices in Android Settings › Apps › Chrome › Permissions, and Bluetooth for this site in Chrome › Settings › Site settings." | `.btn--text` "How to fix" → help sheet |
+| `permission-location` (Android 10–11) | "Chrome needs Location permission, with Location turned on." | `.btn--text` "How to fix" → help sheet |
+| `bt-off` | "Bluetooth is off. Turn it on, then tap Connect bike." | — |
+| `gatt` (after 3 silent retries) | "Couldn't connect. Check that Bluetooth is on, wake the bike (pedal or press M) and close FitShow or any other bike app, then try again." | primary label "Try again"; `.btn--text` "Diagnostics" |
+| `timeout` (20 s) | "The bike didn't answer. Check that Bluetooth is on, wake the bike and close other bike apps, then try again." | primary "Try again" |
+| `no-service` | "This device doesn't share ride data Momentum understands. Is it the right bike?" | `.btn--text` "Show all devices" · `.btn--text` "Diagnostics" |
+| `unsupported` | — (the home switches to the Unsupported card, §5.1.2 row 1; not on Android with Web Bluetooth in a secure context, where the card stays and its button retries) | — |
+
+**Connecting**
+- Pill "◌ Connecting…"; the dev icon gets a rotating ring (static under reduced motion).
+- `.bikecard__steps` (3 rows, check icon when done, the current one in text-1): "Choose ‘Toputure TEB6’ in the
+  list" (first ever: "Choose your bike in the list") → "Connecting…" → "Reading what your bike can share". When the
+  connect needs no chooser (`hub.reconnect()` or the silent `reconnectKnown()` at launch) the first row is
+  "Reconnecting to ‘Toputure TEB6’…" and is current from the start.
+- After 3 s: `.btn--ghost` "Cancel" (→ `bike.disconnect()`). Success: toast "Connected — start pedalling" (after a
+  silent or automatic reconnect: "Bike reconnected").
+
+**Ready (connected, idle)** — "Ready — start pedalling"
+```
+┌ [bike] Toputure TEB6                       ● Connected ┐
+│        80 rpm · ♥ 92 · 148 W est.                       │ .bikecard__live (≤ 4 updates/s)
+├─────────────────────────────────────────────────────────┤
+│ Knob level                         [−]  8 /16  [+]      │ .level-row (manual knob)
+│ Match the knob on your bike                             │
+├─────────────────────────────────────────────────────────┤
+│ Ready — start pedalling                                 │ .bikecard__title 22/800
+│ Recording starts on its own.                            │ .bikecard__line
+│ [ ▶  Start ride ]                                       │ primary
+│ [ ♥ HR strap ]   [ Disconnect ]                         │ ghosts
+└─────────────────────────────────────────────────────────┘
+```
+- Live line = cadence ("80 rpm") · heart rate (`i-heart` `.ic--xs` + "92") · power ("148 W" + `.tag--est`, the
+  estimate at the current knob level); parts are omitted when unavailable; stopped shows "0 rpm". Demo: name "Demo
+  bike" + `.badge--demo`, the ghost "Disconnect" becomes "Leave demo", and the dev row opens the demo bike sheet
+  (§5.2.9).
+- `.level-row`: compact stepper (− / + 48 × 48) around a `.level-num` button (opens the knob picker). Bikes with
+  resistance control: label "Starting resistance", the stepper sends `setResistance`.
+- First connection ever: a coach mark (`.bikecard__coach`, headed "Knob level") — "Set this to your knob position —
+  it makes the power estimate right." `.btn--text` "Got it" (remembered as `cmLevel` in the `momentum.ui`
+  localStorage entry, CONTRACT_CHANGES §1.6). It sits under Start ride, not under the level row, so the coach mark
+  never pushes Start ride below the fold.
+- Title/line variants: auto-start off → "Ready when you are" / "Tap Start ride to begin." · auto-start lock-out
+  active and pedalling → "Cooling down?" / "This isn't recorded. Tap Start ride to begin a new ride." · connected
+  but no data for 15 s → "Connected, but no ride data yet" / "Pedal a few strokes." · 30 s → line "Still no data. If
+  you're pedalling, open Diagnostics." + `.btn--text` "Diagnostics" (a TEB6 may send nothing until the pedals turn,
+  so the copy never claims the bike is incompatible).
+- Primary "Start ride" (play) → `recorder.start()` (also clears the lock-out) → live.
+- Ghosts: "HR strap" (when a strap is connected: `i-heart` + "72 · Strap") → strap sheet · "Disconnect" →
+  `bike.disconnect()`.
+
+**Asleep / reconnecting (idle)**
+- Moon icon tile · name · pill "◌ Asleep" (dot warn) when the last pedalling was ≥ 210 s ago or no ride happened
+  since connecting, else "◌ Reconnecting".
+- Title/line: "Bike asleep" / "Pedal or press M on the console — we'll reconnect on our own." (reconnecting:
+  "Connection lost" / "Reconnecting… attempt {n}.") · meta (text-3) "Next try in {s} s".
+- `.btn.btn--xl` (secondary, not gradient) "Reconnect now" → `hub.reconnect()` · `.btn--text` "Bike not listed?".
+- When the idle retry window (5 min) ends → Not connected (known bike) with `hub.canReconnect = true`.
+
+**Unsupported** (replaces the bike card; everything else on home works)
+- `.unsupported` card: 56 px warn-soft circle with the bluetooth-off icon · title "Bluetooth bikes need Chrome on
+  Android" · body "This browser can't talk to your bike. Open Momentum in Chrome on your Android phone. Your rides and
+  settings stay here either way."
+- Variants: iPhone / iPad → extra line "iPhone browsers don't support Web Bluetooth." · `!isSecureContext` → title
+  "This page needs a secure address", body "Bluetooth only works on https:// pages. Open the https address of
+  Momentum." · desktop with `getAvailability() === false` → title "No Bluetooth on this computer", body "Turn
+  Bluetooth on, or use Chrome on an Android phone."
+- Buttons: Android in another browser → primary "Open in Chrome" (intent URL) + ghost "Copy link"; elsewhere →
+  primary "Copy link" (toast "Link copied"); always ghost "Try the demo ride".
+
+#### 5.1.4 Week card (`.week`)
+- `.ring--120`, `--p` = week minutes ÷ goal (non-demo rides, ISO week Monday–Sunday, local time); centre "65"
+  (34 / 700) over "of 150 min" (12 px text-2).
+- Right: overline "THIS WEEK" · `.week__big` "85 min to go" · `.week__sub` "5 days left · about 17 min a day"
+  (days left include today; per day = ⌈remaining ÷ daysLeft⌉; on Sunday, daysLeft = 1: "Last day of the week") ·
+  `.streak-line` "3-day streak" / "Ride today to make
+  it 4" (no streak: "Ride today to start a streak"; today already counted: "4-day streak" / "Back tomorrow to make it
+  5").
+- `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time (the ride-streak rule, §7.14, so the
+  strip and the streak line never disagree); today `.is-today`.
+- Goal met: `.ring--done`, big "Goal done — 162 of 150 min", sub "{n} days left this week" (n = daysLeft incl.
+  today; n = 1 → "Last day of the week").
+- Monday with nothing ridden and last week's goal missed: streak line "New week, fresh ring."
+- Tap anywhere → `#/progress`.
+
+#### 5.1.5 Today's ride card and goal chooser
+`.today`: head overline "TODAY'S RIDE" + `.btn--text` "Change" (goal sheet). `.today__opt` shows the current goal
+(`settings.goals.ride`; default Free):
+
+| Goal | Icon tile | Title | Sub |
+|---|---|---|---|
+| Free | `i-infinity` | "Free ride" | "Ride as long as you like — the ring shows your week." |
+| Time | `i-clock` | "30 minutes" | "Pauses don't count." |
+| Distance | `i-route` | "10 km" | bike speed with cadence: "About {m} min at 80 rpm" (m = distance ÷ (80 × 0.258 km/h), rounded to 5 → "About 30 min at 80 rpm"); virtual speed: "Counted from your virtual speed (est.)"; bike without cadence: "Counted from your bike's distance" |
+| Calories | `i-flame` | "300 kcal" | "Counted from your estimated power" (or the active calorie source) |
+| Target zone | swatch tile in the zone colour | "30 min · Zone 3 Tempo" | "Comfortably hard · 150–179 W · 78–85 rpm at level 9" |
+
+`.chips` (presets select immediately and persist): Free ride · 20 min · 30 min · 45 min · 10 km (imperial 5 mi) ·
+300 kcal · Zone… (goal sheet, Zone tab) · Custom… (goal sheet, Time tab).
+
+**Goal sheet** (`.sheet--goal`, title "Ride goal"; "Change goal" when opened during a paused ride):
+- `.seg` tabs: Free · Time · Distance · Calories · Zone.
+- Free: "Ride as long as you like. The ring shows your weekly goal."
+- Time: chips 10 · 20 · 30 · 45 · 60 · 90 min + `.num-stepper` 5–240 min, step 5.
+- Distance: chips 5 · 10 · 15 · 20 · 30 km (imperial 3 · 5 · 10 · 15 · 20 mi) + stepper 1–200, step 1.
+- Calories: chips 100 · 200 · 300 · 500 · 750 kcal + stepper 50–2000, step 50.
+- Zone: five `.choice` cards Z1–Z5, each: swatch (`data-zone`) · "Zone 3 · Tempo — comfortably hard" · sub
+  "150–179 W · 78–85 rpm at level 9" (recipe at the suggested level, §7.12; Z1: "< 110 W · 50–90 rpm at level 1");
+  then "How long?" chips 20 · 30 · 45 · 60 min + stepper 10–120, step 5 (default 30). Zones 6–7 are not offered (they
+  are bursts of seconds to minutes, not something to hold for 20 minutes).
+  - No FTP: the cards are replaced by "Target zones need your FTP — the power you could hold for about an hour."
+    + `.btn.btn--sm` "Set FTP" (FTP sheet) + "Not sure? Ride with 20 solid minutes and we'll suggest one."
+  - No power source at all: tab disabled, text "This bike doesn't give us power, so target zones aren't available."
+- Footer: primary "Use this goal" → saves `settings.goals.ride`; during a paused ride also `recorder.setGoal()`
+  (moving time, distance and calories so far count toward the new goal; a new or changed target zone counts
+  on-target time from the change, and cues already played — halfway, final stretch — are re-armed only if the new
+  goal is not yet past them).
+
+#### 5.1.6 Sheets opened from home
+**Bike not listed?** (`.sheet`, title "Bike not listed?"), numbered list:
+1. "Wake the console: pedal or press M. It sleeps after 4 minutes."
+2. "Close FitShow, Kinomap, Zwift or MyWhoosh — your bike talks to one app at a time."
+3. "Move the phone closer to the bike."
+4. "Still missing? In Android Settings › Bluetooth, tap the bike and choose Forget, then try again."
+5. "Check that Chrome has the Nearby devices permission (Android Settings › Apps › Chrome › Permissions) and that Bluetooth is allowed for this site (Chrome › Settings › Site settings)."
+Actions: primary "Show all devices" (`bike.connect({ acceptAll: true })`) · ghost "Open diagnostics".
+
+**Heart-rate strap** (title "Heart-rate strap"):
+- Not connected: "A chest strap is steadier than the hand grips. Wet the strap, put it on, then tap Connect strap."
+  · primary "Connect strap" (HRS chooser) · hint "Strap not listed? Touch both electrodes to wake it."
+- Connected: row "{strap name} · 72 bpm · Connected" (`i-heart` before the bpm) · ghost "Disconnect" ·
+  `.btn--text` (danger-text) "Forget" (disconnects and clears `settings.hrm`; no confirm — nothing is lost).
+- Footer note: "Hand grips: your bike reads heart rate only while you hold both grips."
+
+---
+
+### 5.2 Live ride (`#/ride`, `data-ride="riding" | "paused"`)
+
+#### 5.2.1 Portrait template
+`.ride` is a grid filling `100dvh`, side padding `16px + inset`:
+```
+grid-template-columns: 52px 1fr auto;  column-gap: 12px;
+grid-template-rows: var(--rhead-h) auto 1fr var(--pager-h) calc(var(--rc-h) + env(safe-area-inset-bottom));
+grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages" "pager pager pager" "rc rc rc";
+```
+```
+┌───────────────────────────────────────────────────── 390 ┐
+│ (79%)  23:41                          [bike•] [♥•] [⋯]   │ ride header 62
+│        6:19 left · 30 min                                 │
+│ ⏸ Paused · pedal to carry on                    0:07     │ .ride__banner (short stops only)
+├───────────────────────────── page 1 "Main" (.dash) ───────┤
+│ ┌ ⚡ POWER  est.                          [Z3 TEMPO] ┐    │ .hero  min 220, ≈262
+│ │                    172 W                           │    │ --fs-hero-p ≈132
+│ │ ▬  ▬ ▕████▏ ▬  ▬  ▬  ▬    (7 zones, marker, bracket)│    │ .zbar
+│ │ Comfortably hard                 avg 168 · 86% FTP │    │ .hero__foot
+│ └────────────────────────────────────────────────────┘    │
+│ ┌ ↻ CADENCE    ✓81–89 ┐ ┌ ◎ LEVEL          [+] ┐          │ .tiles2  min 116, ≈134
+│ │ 84 rpm      avg 82  │ │ 8 /16  ↑turn to 9 [−] │          │ --fs-tile-big ≈64
+│ └─────────────────────┘ └───────────────────────┘          │
+│ ┌ ♥ BPM  Z3 ┐ ┌ ↝ KM    ┐ ┌ ⛁ KCAL est. ┐                 │ .tiles3  min 84, ≈94
+│ │ 142       │ │ 11.2    │ │ 238          │                 │ --fs-tile-sm ≈38
+│ └───────────┘ └─────────┘ └──────────────┘                 │
+│ ┌ POWER · LAST 10 MIN  ▁▂▅▇▅▂▁▅▇▅  ┄ target band ┐          │ .trend  min 56, ≈92
+│ └───────────────────────────────────────────────┘          │
+│                         ━ • • •                            │ .pager 28
+│ [ ⚑ LAP  ³ ]   [          ❚❚  Pause           ]            │ .rc 80
+└────────────────────────────────────────────────────────────┘
+```
+- `.dash` (page 1): `grid-template-rows: minmax(220px, 2.9fr) minmax(116px, 1.5fr) minmax(84px, 1.05fr)
+  minmax(56px, 1fr)`, gap 10. Container query `(max-height: 560px)` hides `.trend` (the Graph page has it) and the
+  rows become `minmax(220px, 3fr) minmax(116px, 1.6fr) minmax(84px, 1.1fr)` — a 640 px-tall phone still fits
+  (220 + 116 + 84 + 2 × 10 = 440 px of the 470 px page: 640 − 62 header − 28 pager − 80 controls).
+- Header: `.rhead__goal` ring 52 with "79%" · `.rhead__clock` = **moving time** · `.rhead__sub` by goal type:
+
+| Goal | Riding | Paused (`.is-paused`: warn colour + `i-pause` icon) | Goal reached |
+|---|---|---|---|
+| Time | "6:19 left · 30 min" | "Paused · 6:19 left" | "+2:14 · 30 min done" |
+| Zone | "6:19 left · Tempo" | "Paused · 6:19 left" | "+2:14 · 30 min done" |
+| Distance | "2.4 km to go · 10 km" | "Paused · 2.4 km to go" | "+0.4 km · 10 km done" |
+| Calories | "62 kcal to go · 300 kcal" | "Paused · 62 kcal to go" | "+12 kcal · 300 kcal done" |
+| Free | "Free ride · 89 of 150 min this week" (ring = live weekly progress incl. this ride) | "Paused" | weekly goal met: "Free ride · 162 of 150 min this week" + `.ring--done` |
+
+  With the demo bike every variant is prefixed "Demo · ".
+- Chips: bike (dot ok / warn while reconnecting or stale / off; tap → connection sheet, or the demo bike sheet in
+  demo), heart rate (dot ok when a fresh reading exists, warn while a strap reconnects, hollow when there is no fresh
+  reading; tap → Heart-rate strap sheet), ⋯ (ride menu; replaced by the lock chip while locked). Accessible names:
+  `chip.bike` / `chip.hr` / `chip.more` (§9.3).
+
+#### 5.2.2 Landscape template (phone on the console)
+```
+grid-template-columns: 216px minmax(0, 1fr);  column-gap: 12px;  row-gap: 8px;
+grid-template-rows: 44px minmax(0, 1fr) auto auto var(--pager-h);
+grid-template-areas: "chips pages" "goal pages" "dist pages" "rc pages" "rc pager";
+padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+```
+```
+┌───────────────────────────────────────────────────────────────────────── 844 ┐
+│ [bike•][♥•][⋯]    ┌ ⚡ POWER est.            [Z3 TEMPO] ┐ ┌ CADENCE ┐┌ LEVEL [+]┐│
+│   ╭──────────╮     │                                    │ │ 84 rpm  ││ 8 /16    ││
+│  │   23:41    │    │               172 W                │ │ ✓81–89  ││ ▲9 [−]   ││
+│  │ 79% · 6:19 │    │ ▬ ▬ ▕███▏ ▬ ▬ ▬ ▬                  │ └─────────┘└──────────┘│
+│   ╰──────────╯     │ ✓ On target · 14:52    86% FTP     │ ┌ HEART Z3┐┌ KCAL est.┐│
+│     11.25 km       │ LAST 10 MIN ▁▂▅▇▅▂▁▅▇▅▂▁▅           │ │ 142     ││ 238      ││
+│ [   ❚❚  Pause   ]  └────────────────────────────────────┘ │ 78% max ││ 239 kJ   ││
+│ [ ⚑ Lap 3       ]                                         └─────────┘└──────────┘│
+└────────────────────────────────────────────────────────────────────────────────────┘
+```
+- Left column: `.rhead__chips` (row) · `.rhead__goal` as `.ring--128` with `.rhead__time` centred inside it
+  (`grid-area: goal` for both; the ring is `height: 100%; max-height: 128px; aspect-ratio: 1; justify-self: center`
+  so it shrinks with its row on 360 px-tall phones; clock `--fs-clock-l` with the fit rule of §4.6 — rides over an
+  hour get a smaller clock, never an overflow; `.rhead__sub` 12 px reads "{pct}% · {left} left" (free ride: "{pct}% ·
+  week"; paused: "Paused") — JS rewrites it on orientation change; `.rhead__pct` hidden) · `.rhead__dist` (distance
+  `--fs-clock-l` / 700 + unit 16 px; only visible in landscape) · `.rc` as a column: Pause 64 px, Lap 52 px, gap 8.
+- `.ride__pages` fills the right area above the `.pager` row; `.ride__banner` overlays the top edge of the pages
+  (`grid-area: pages; align-self: start`).
+- `.dash` (page 1): `grid-template-columns: minmax(0, 1fr) 142px 142px; grid-template-rows: 1fr 1fr;
+  grid-template-areas: "hero b1 b2" "hero s1 s3"`; `.tiles2`/`.tiles3` are `display: contents`; each tile carries
+  `data-slot` (`b1 b2 s1 s2 s3`) → grid area; **slot `s2` (always distance, §5.2.3) is hidden** because distance is in
+  the left column. The landscape tiles use `--fs-tile-big` with the fit rule; the HR tile adds the foot "78% max",
+  kcal adds "239 kJ"; the level tile is in compact mode (§4.6: no "/16", chip "▲ 9", stepper 48 × 56).
+- `.trend` sits inside the hero cell (`grid-area: hero; align-self: end; height: 66px; margin: 0 14px 12px`, no card
+  background) and `.hero` gets `padding-bottom: 90px`. Below 360 px viewport height the trend is hidden and the hero
+  padding returns to 14 px.
+- Rotation never rebuilds the DOM or changes slot contents; only CSS changes (plus the sub-line text).
+
+#### 5.2.3 Slot assignment (capability-driven, frozen at recording start)
+Computed once by `slots.assignSlots()` (CONTRACT_CHANGES §5) when the recorder enters `riding` for the first time;
+stored with the recorder snapshot; never changed until the ride ends.
+- **Hero** = `settings.display.primary` if available, else the first available of power → cadence → heart rate →
+  speed. Power is available when the resolved power source is not `null`; cadence when the bike reports cadence;
+  heart rate always (it may show `--`); speed when the bike reports speed or power exists (virtual speed).
+- **Big tiles b1, b2** = the first two available of [cadence, level, speed, avgPower] that are not the hero.
+  Level is always available (manual knob, or resistance on controllable bikes).
+- **Small tiles s1, s2, s3** = [heart rate, distance, kcal]; when heart rate is the hero, s1 = speed (or avgPower
+  when there is no speed). **s2 is always distance.**
+- TEB6 result: hero **power (est.)** · b1 **cadence** · b2 **level** · s1 **heart rate** · s2 **distance** · s3
+  **kcal**.
+- A source that vanishes mid-ride shows `--` in place (`.is-missing`); nothing reflows. Changing "Big number" or
+  "Number size" during a ride applies to the next ride (Settings says so); units apply immediately.
+
+#### 5.2.4 Main page contents
+
+| Element | Content (TEB6) | Format |
+|---|---|---|
+| Hero label | "Power" + `.tag--est` (when the power source is the estimate) | |
+| Hero number | 3-s power | integer W; `0` when stopped; `--` without a power source |
+| Zone pill | "Z3 Tempo" (`data-zone` from the hysteresis-stable zone); hidden without FTP | |
+| Zone bar | 7 power segments, marker at `--pos` = (zone index + position inside the zone) ÷ 7 (Z7 position capped at 2 × FTP); target bracket in zone rides; without FTP: hidden | |
+| Hero foot left | free / goal ride: zone descriptor ("Comfortably hard"); target-zone ride: `.on-target` chip; no FTP: empty (`.hero--neutral`, no pill, no bar) | |
+| Hero foot right | "avg **168** · **86%** FTP" (no FTP: "avg **168**") | |
+| Cadence tile | rpm now; aux "avg 82"; zone rides: `.tgt-chip` with the cadence range for the current level | integer |
+| Level tile | "8 /16"; zone rides: "target 9" (met) or "turn to 9" ▲/▼ | integer |
+| HR tile (label "BPM") | bpm now; `.ztag` HR zone when max HR is known; missing → `--` + foot "Hold the grips" (grips) / "No reading from the grips — try a strap" (grips, once 120 s of riding have passed without a single valid reading since the bike connected — some consoles never send grip heart rate) / "Reconnecting strap…" / "No heart rate" (no source) | integer |
+| Distance tile (label "KM"/"MI") | ride distance | 1 decimal |
+| Kcal tile (label "KCAL" + est. when from estimated power) | ride calories | integer |
+| Trend | power, last 10 min, 5-s zone-coloured bars, FTP line, target band (§10.1) | |
+
+Other heroes: heart rate (label "Heart rate", 5-segment HR bar, pill "Z3 Moderate", foot "avg **132** · **78%** max");
+cadence (label "Cadence", `.zbar--neutral` 40–120 rpm, no pill, foot "avg **82**"); speed (label "Speed", no bar,
+foot "avg **21.4**").
+
+#### 5.2.5 Page 2 — All numbers (`.nums`, scrolls vertically)
+Three `.nums__group` cards. Every value is long-pressable (explain). Values `--` when unavailable; power-derived
+labels carry `.tag--est` when power is estimated. Each `.nstat` label is the `label.<metric key>` string of §9.3
+(exact text), and its `data-metric` is that key.
+1. **Right now** (meta: "{moving} · Lap {n}"): Power 3 s · Power 30 s · W/kg · % of FTP · Cadence · Speed · Heart
+   rate · % of max HR · Knob level; then `.nstat--wide` rows: "Power zone — Zone 3 · Tempo — comfortably hard" and
+   "Heart-rate zone — Zone 3 · Moderate — steady, short sentences".
+2. **This ride** (meta: "Elapsed {elapsed} incl. pauses"): Moving time · Elapsed · Paused · Distance · Avg speed ·
+   Max speed · Avg power · Max power · Weighted power (NP) · Intensity (IF) · Training load (TSS) · Variability (VI) ·
+   Work (kJ) · Calories (`.nstat__foot` "from power" / "from heart rate" / "from bike") · Avg cadence · Max cadence ·
+   Revolutions · Avg heart rate · Max heart rate · Avg level · Best 1 min · Best 5 min · Best 20 min (`--` with the
+   `.nstat__foot` "after 1:00" / "after 5:00" / "after 20:00" until that window of moving time has elapsed) · On
+   target (zone rides only); then a "Time in zones" block with two compact `.zone-bars` (Power, Heart rate; each hidden
+   when unavailable).
+3. **Laps** (meta: "Auto lap every 10 min" / "Tap Lap to split your ride"): `.laps-mini` rows "This lap" and
+   "Last lap" × Time · km · W · rpm · bpm.
+Landscape: `.nums__grid` uses `repeat(auto-fill, minmax(110px, 1fr))`.
+
+#### 5.2.6 Page 3 — Graph (`.graph`)
+- `.graph__bar`: `.seg` "Whole ride | Last 10 min" (default Whole ride) + `.chips` toggles "Heart rate", "Cadence",
+  "Level" (all on by default; chips for unavailable metrics are not rendered).
+- Lanes chart (§10.2): power lane always; HR, cadence, level lanes per toggle; lap shading; FTP line; target band.
+- Below: card "Time in zones" with `.seg` "Power | Heart rate" and `.zone-bars` (§10.4).
+- Empty (first 10 s): `.chart__empty` "The graph fills in as you ride."
+
+#### 5.2.7 Page 4 — Laps
+- `.lapcard` (current lap): head "Lap 3" + "started at 20:00"; `.lapcard__time` lap moving time (40 / 700); stats row:
+  avg W (est.) · avg rpm · avg bpm · km; under each a `.delta` vs the previous lap ("▲ 6 W", "▼ 2 rpm"), neutral
+  colours.
+- `.table--laps`: # · Time · km · W · rpm · bpm (current lap first, `.is-current`).
+- Footer note: "Auto lap: every 10 min · change in Settings" or "Tap Lap to split your ride."
+- No laps yet beyond lap 1: the card shows lap 1 (= whole ride) and the table is hidden.
+
+#### 5.2.8 States
+**Riding** — as above. Clock runs; values update ≤ 4 / s (`textContent` only when the formatted string changes).
+
+**Short-stop banner** (auto-paused for less than 10 s, §7.3)
+- `.ride.is-frozen`: `.ride__banner.banner--warn` "Paused · pedal to carry on" + pause timer; clock stopped; hero
+  and tile numerals in text-2 (instant values keep showing the live reading — "0 W", "0 rpm" while stopped — and
+  ride totals simply stop changing); zone pill shows "PAUSED" (`data-zone="none"`, text-2 on surface-3); `.rc__pause`
+  reads "Resume" (play icon); Lap disabled; the level stepper and picker stay usable (and the touch lock is suspended,
+  §7.10). Pedalling clears it (§7.4); otherwise at 10 s the auto-paused sheet slides up.
+
+**Paused sheet** (`.sheet--pause`, not dismissible; dashboard behind gets `.is-dim`; the header stays visible but
+is not interactive — the sheet head has its own ⋯). Order: head · safe line (signal
+variants) · so-far grid · goal bar (goal rides) · knob level row · nudge / still-riding rows · actions · hint.
+
+| Variant | Icon | Title | Line | Actions |
+|---|---|---|---|---|
+| Auto (`pauseReason` auto/disconnect, bike connected) | cadence (slow spin; static RM), warn | "Auto-paused" | "Start pedalling to resume" | primary "Resume" · hold "Hold to finish" |
+| Manual | pause, warn | "Paused" | "Tap Resume when you're ready" | primary "Resume" · hold |
+| Signal — reconnecting | bluetooth-off, warn | "Bike disconnected" | "Reconnecting… attempt {n} · next try in {s} s" | `.btn--xl` "Reconnect now" · hold |
+| Signal — asleep (last pedalling ≥ 210 s before the drop) | moon, warn | "Bike asleep" | "Pedal or press M on the console — we'll reconnect on our own." | `.btn--xl` "Reconnect now" · hold |
+| Signal — failing ≥ 60 s | bluetooth-off, danger (`.pause__ic--danger`: danger-soft tile, danger icon) | "Still can't reach the bike" | "Check that Bluetooth is on. Pedal or press M to wake the bike, then tap Reconnect." | primary "Reconnect now" · hold |
+| Signal — Bluetooth off (the last reconnect error was `bt-off`, CONTRACT_CHANGES §2.1) | bluetooth-off, danger | "Bluetooth is off" | "Turn Bluetooth on — we'll reconnect on our own." | `.btn--xl` "Reconnect now" · hold |
+| Signal — no device (after reload / crash recovery, no `BluetoothDevice` held) | bluetooth, warn | "Connect your bike to continue" | "Pedal or press M to wake it, then tap Connect bike." | primary "Connect bike" (chooser) · hold |
+
+- Signal variants add `.pause__safe` "Your ride is safe — {moving} recorded." and hide Resume. The variant is chosen
+  from `bike.state` first (not connected → signal; within the signal family: no device → Bluetooth off → failing ≥ 60 s
+  → asleep → reconnecting, first match), then `pauseReason` (manual → Manual, else Auto). When `getDevices()` exists
+  (a Chrome flag today) the app first tries a silent `reconnectKnown()` and shows the reconnecting variant; only if
+  that fails does "Connect your bike to continue" appear.
+- Auto variant while the bike is connected but silent for ≥ 10 s (console stopped notifying): the line reads "No data
+  from the bike — pedal or press M to wake it." instead of "Start pedalling to resume".
+- `.pause__timer`: time since `pausedAt` ("0:42"), caption "PAUSED".
+- `.sofar` (3 × 2): Time (moving) · Distance · Calories / Avg power (est.; no power → Avg cadence) · Avg heart rate
+  (none → Avg level) · third cell by goal: zone ride "On target", time/distance/kcal goal "To go", free ride "Avg
+  cadence" (or "Avg speed" if cell 4 already shows cadence).
+- `.goalbar`: "30 min · Tempo" left, "23:41 / 30:00" right, gradient fill `--p`.
+- `.pause__level`: "Knob level" + compact stepper (manual knob) — riders often turn the knob while stopped.
+- `.pause__nudge` (manual pause and pedalling ≥ 10 rpm for 3 s): "You're pedalling — tap Resume to record." Resume
+  pulses twice (none under RM) and a soft beep plays once per pause.
+- `.pause__still` (paused ≥ 10 min): "Still riding?" · `.btn.btn--sm` "Keep paused" (hides it for 10 min) ·
+  `.btn.btn--sm` "Finish and save" (one tap — the only one-tap finish, allowed because the app asked and the 5-minute
+  Resume ride undoes it; it saves, so it is not styled as destructive). At 60 min paused the ride finishes and saves
+  itself (§7.5).
+- `.pause__hint` (auto / manual, after 120 s paused, real bike): "Your bike sleeps after 4 minutes without pedalling —
+  pedal or press M to wake it."
+- Bike reconnects → toast "Bike reconnected"; the sheet switches to the Auto or Manual variant; Auto resumes on
+  pedalling.
+- Landscape: the sheet is a side sheet; the left column (time, distance) stays visible.
+
+**Target-zone ride** (goal type `zone`)
+- `.zbar__seg.is-target` bracket on the target zone; trend shows the target band.
+- Hero foot left `.on-target`: `--in` "On target · 14:52" (cumulative) · `--above` "Ease off · 12 W over" · `--below`
+  "Push · 9 W to go" (n = distance from the band edge using 3-s power). State hysteresis §7.12.
+- Cadence `.tgt-chip`: the cadence range for the **current** level (`--met` with check when cadence is inside;
+  ▲ when below, ▼ when above). Hidden when the range at the current level is not feasible (§7.12: outside 50–110 rpm
+  or narrower than 3 rpm) — the level chip then says which way to turn.
+- Level `.tgt-chip`: "target 9" with check (`--met`) when the current level equals the suggested level, else
+  "turn to 9" with ▲ / ▼.
+- Zone 1 (band 0 – < 55 % FTP) never shows "Push"; only "On target" and "Ease off".
+- Header sub "6:19 left · Tempo"; ring = moving time ÷ duration.
+
+**Goal reached** (any goal): ring becomes `.ring--done` (check replaces the %); sub "+2:14 · 30 min done" /
+"+0.4 km · 10 km done" / "+12 kcal · 300 kcal done"; one cue (§8); the ride never stops by itself. Landscape keeps
+the clock in the ring: a check badge sits on the ring's edge (`.ring--met`) and the sub reads "+2:14 · done"
+(`rhead.landDone`); the ring's accessible name is "{pct}% · " + the portrait sub-line in both orientations.
+
+**Weekly goal crossed during the ride** (goal not met at the start): cue toast "That's your weekly goal — 150
+minutes!" and the free-ride ring turns `.ring--done`.
+
+**Touch lock** (`data-lock="on"`, §7.10): `.rc` and the bike / HR chips render disabled (opacity .4 — inactive
+controls); the numbers keep full contrast; the ⋯ chip becomes
+`.chip-ic--lock`; taps anywhere on the ride (except the lock chip) are swallowed and show the toast "Locked — hold the
+lock for 1 second" (max once per 3 s) with a 30 ms vibration; page swipes and vertical scrolling still work.
+Auto-pause / resume keep working. The lock is suspended while the ride is paused and re-engages on resume.
+
+**Stale and missing data**
+- Bike silent > 3 s: bike values read 0 (contract), bike-chip dot warn. Silent ≥ 10 s while GATT is still connected:
+  the `.ride__banner` switches to the no-data banner "No data from the bike — pedal or press M to wake it." (same
+  slot, `i-warning`, the pause timer stays; auto-pause has already stopped the clock); after 10 s paused the sheet's
+  Auto variant carries the same line. With auto-pause off the banner shows over a running clock.
+- Heart rate silent > 5 s: HR tile `.is-missing` with foot "Hold the grips" (grips; "No reading from the grips — try a
+  strap" after 120 s of riding without any reading) or "Reconnecting strap…" (strap lost; the bike's grip HR is used
+  meanwhile if it sends one; toast "Heart-rate strap lost — reconnecting" once; never pauses the ride; "Heart-rate
+  strap back" toast when it returns). Heart-rate values of 0 or outside 30–240 bpm count as "no reading" (the TEB6
+  family sends 0 while the grips are not held).
+- Page was hidden: on return, if a data gap ≥ 10 s exists, toast "No data for {gap} while the screen was off."
+
+**Saving**: the completed hold shows "Saving…" with a spinner (normally < 300 ms) → §5.3.
+
+#### 5.2.9 Ride sheets
+- **⋯ Ride menu** (`.sheet--menu`, title "Ride"; opened from the ⋯ chip while riding and from `.pause__more` while
+  paused), `.list-row`s: "Lock screen" (riding only) · "Change goal" (paused
+  only) · "Heart-rate strap" · "Sounds" (switch) · "Spoken updates" (switch) · "Full screen" (switch; the tap itself
+  calls `requestFullscreen()`, and the choice is remembered in `display.fullscreen` — §7.11) · "Help & diagnostics"
+  (→ `#/diagnostics`) · "Discard ride" (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`,
+  `i-volume`, `i-voice`, `i-fullscreen`, `i-diagnostics`, `i-trash`.
+- **Connection sheet** (tap the bike chip, real bike): title = bike name; rows "Status — Connected / Reconnecting
+  (attempt 3)", "Last data — 0.4 s ago", "Battery — 80 %" (when known), "Power — estimated from cadence × knob level"
+  (or "from the bike"); actions "Reconnect now" (when not connected), `.btn--text` "Bike not listed?",
+  `.btn--text` "Diagnostics".
+- **Demo bike sheet** (tap the bike chip in demo): "Cadence" range slider 0–120 rpm (default 85) · switch "Hold the
+  grips" · `.btn` "Stop pedalling" · `.btn` "Drop the connection" (simulates an 8 s disconnect) · `.btn--text` "Leave
+  demo" (only when no ride is active).
+- **Heart-rate strap**: same sheet as on home.
+- **Knob picker** (tap the level number anywhere): title "Knob level", sub "now 8", lead "Turn the knob on your bike,
+  then tap the same number." `.knob` grid 1–N; one tap selects, closes, 10 ms vibration, toast "Level 9";
+  `.knob__note` "Your bike doesn't measure power. Momentum estimates it from your cadence and this level — great for
+  comparing your own rides." On controllable bikes: title "Resistance", the tap sends `setResistance`.
+- **Explain sheet** (long-press any number, §7.8).
+
+### 5.3 Finish flow
+1. **Finish lives only on the paused sheet** as "Hold to finish" (1200 ms) — plus the one-tap "Finish and save" of
+   the "Still riding?" card after 10 min paused (§5.2.8). Completing the hold: 40 ms vibration, label "Saving…" with
+   a spinner; the "Ride saved" sound (§8) plays when the save has succeeded, never before.
+2. A plain tap / keyboard / TalkBack activation opens the dialog "Finish this ride?" — body "{moving} · {distance}
+   will be saved. Tip: press and hold to finish straight away." — buttons `.btn` "Keep riding" (focus) and
+   `.btn--primary` "Finish and save".
+3. **Short ride** (moving time < 60 s **or** distance < 200 m): dialog "That was a short one ({moving}). Save it
+   anyway?" — `.btn--danger` "Discard" and `.btn` "Save" (focus, the safe action). Discard → home + toast "Ride
+   discarded" with Undo (10 s).
+4. **Save**: `recorder.finish()` → compute achievements → `db.rides.put` + `db.streams.put` → `kv 'lastFinished'`
+   (snapshot, kept 5 min) → clear `kv 'activeRide'` → route `#/ride/<id>?new=1`. After the first saved ride ever:
+   `navigator.storage.persist()` and toast "Rides are stored on this phone. Back them up in Settings."
+5. **Save error** (quota or IndexedDB failure): dialog "We couldn't save this ride" — "Your phone's storage is full.
+   Free some space, then try again. The ride is safe until then." — `.btn` "Export as file" (TCX download) and
+   `.btn--primary` "Try again". The recovery snapshot is kept until a save succeeds.
+6. **Resume ride (5-minute escape hatch)**: while `now − finishedAt < 300 s`, the summary shows the sticky
+   `.resume-link` "Ended too soon? **Resume ride** · 4:51" (countdown). Tap → `ctx.resumeLastRide()`: the saved ride
+   and its streams are deleted, the recorder is restored **paused (manual)**, route `#/ride` (live), toast "Ride
+   resumed — tap Resume when you're ready." Works for demo rides (the demo bike is restarted if needed) and after a
+   reload (a real bike may need reconnecting: the signal variant handles it). Disappears silently after 5 min or once
+   another ride starts.
+7. **Discard during a ride** (⋯ › Discard ride, paused only): dialog "Discard this ride?" — "{moving} of riding will
+   be deleted." — `.btn` "Keep ride" (focus) and `.btn--danger` "Discard". Then home + toast "Ride discarded" with
+   "Undo" (10 s, restores the snapshot paused-manual and returns to live).
+8. After finishing or discarding, **auto-start is locked out** until the rider stops pedalling for 10 s or taps
+   Start ride (§7.2).
+
+### 5.4 Post-ride summary (`#/ride/<id>?new=1`) and ride detail (`#/ride/<id>`)
+
+#### 5.4.1 Celebration rule (summary only) — exactly one header, first match wins
+
+| Priority | Condition (non-demo rides only) | Medal icon | Overline | Headline | Sub |
+|---|---|---|---|---|---|
+| 1 PR | any personal best (below) strictly greater than the previous best; needs ≥ 1 earlier non-demo ride that covered the same window | trophy | "NEW PERSONAL BEST" | "20-min power · 196 W" (+ `.tag--est`) | "+9 W on your best" |
+| 2 Goal | the ride goal was reached (time / distance / kcal, or the zone ride's duration) | target | "GOAL COMPLETE" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 on target"; others: "+2:14 over" |
+| 3 Weekly goal | this ride took the week from below to at/above the weekly goal | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with {n} days to spare" (n = days after today; 1 → "Done with 1 day to spare"; 0 → "Done on the last day of the week") |
+| 4 Streak | a milestone reached today: 3, 7, 14, 21, 30, 50, 100 days, or 2, 4, 8, 12, 26, 52 goal weeks | flame | "STREAK" | "7 days in a row" / "4 weeks in a row" | "Best: 9 days" / "Best: 11 weeks" |
+| 5 Plain | anything else, and every demo ride | none (`.celebrate--plain`) | — | the insight title ("Nice ride.", §9.7) | ride name + date |
+
+- Personal bests compared, in header priority order: best 60-min, 20-min and 5-min power, longest ride (moving time),
+  farthest ride, best 1-min and 5-s power — the header shows the first one that is a PR; all PRs appear in the
+  achievements strip.
+- PR / goal / weekly / streak headers get the medal (84 px gradient disc, on-brand icon, 8 px brand-soft halo) and
+  static `.confetti` (≤ 16 small gradient / zone-coloured pieces kept clear of the text; the medal scales in once,
+  320 ms; nothing moves under reduced motion). Plain headers get neither.
+- Demo rides: plain header "Demo ride." with the line "Demo rides aren't counted in your progress."
+
+#### 5.4.2 Summary order (portrait; landscape uses the same single column, max 640 px)
+1. `.topbar`: ✕ (→ `#/ride`) · "Ride saved" with a 16 px `i-check` in `--c-ok` · share `.icon-btn` (`i-share`) →
+   export sheet ("Export TCX (Strava, Garmin)", "Export CSV", "Copy summary text"; files via Web Share when
+   available, else download).
+2. `.celebrate`: medal · overline · headline · `.celebrate__sub` = ride name + "Wed 25 Nov, 18:12" + rename
+   `.icon-btn` (pencil → sheet with an `.input`, max 40 characters). Auto-finished rides add `.banner--info` "Saved
+   after 60 minutes paused."
+3. `.big3`: Time (moving) · Distance · Calories (labels `sum.big3.*`, units in the label: "TIME", "KM", "KCAL").
+   Fallbacks: no distance → Avg power; no power either → Avg heart rate. Caption under it (13 px text-2, centred):
+   "Elapsed 41:12 · paused 2:05" (omitted when nothing was paused).
+4. `.ach` strip (only when ≥ 1 achievement), one `.ach__card` per achievement, in celebration priority order:
+
+| Type | Icon | `.ach__k` | `.ach__v` | `.ach__d` |
+|---|---|---|---|---|
+| PR (each) | `i-trophy` | record name ("20-min power", "Longest ride") | "196 W" + est. / "32:10" / "15.42 km" | "+9 W on your best" / "+2:05 on your best" / "+1.20 km on your best" |
+| Goal | `i-target` | "Goal complete" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 in Zone 3"; others: "+2:14 over" |
+| Weekly goal | `i-ring` | "This week" | "150 of 150 min" | "Weekly goal done" |
+| Streak | `i-flame` | "Streak" | "7 days" / "4 weeks" | "Best: 9 days" / "Best: 11 weeks" |
+5. `.insight` card: title (§9.7; omitted when the header is Plain) + effort sentence + week line.
+6. "How did it feel?" `.rpe`: five chips Easy · Moderate · Hard · Very hard · All out (RPE 2 / 4 / 6 / 8 / 10),
+   one tap saves immediately (`rides.update`), tap again to clear; caption under: the selected word.
+7. `.ftp-suggest` (when §7.13 conditions hold; example rider with FTP 175 W): "Your best 20 minutes today: 196 W.
+   That suggests an FTP of 186 W (now 175 W)." · `.btn.btn--sm` "Use 186 W" · `.btn--text` "Not now" (the summary's
+   one primary action is Done; on Progress the same card uses `.btn--primary.btn--sm`).
+8. One-time nudge card (onboarding skipped and weight/age never set): "Add your weight and age so calories and heart
+   zones fit you." · `.btn.btn--sm` "Add" (→ Settings › You) · `.btn--text` "Later".
+9. **Power** card (title "Power" + `.tag--est`): `.stats4` row 1 Avg · Weighted (NP) · Max · Intensity (IF); row 2
+   Training load (TSS) · Variability (VI) · Work (kJ) · W/kg (avg). `.dq` line ("Power estimated from your cadence ×
+   knob level · calibration 100 %"). Without power: card replaced by one line "This bike doesn't give us power, so
+   these numbers aren't available."
+10. **Ride chart** card (title "Power · heart rate · cadence"): lanes chart §10.3 with lap shading; toggles HR /
+    Cadence / Level; touch-scrub readout.
+11. **Zones** card: `.seg` "Power | Heart rate"; `.zone-bars` "Z3 Tempo — comfortably hard · 11:30 · 36 %"
+    (largest-remainder percentages). Without FTP: "Set your FTP to see effort zones." + "Set FTP"; HR tab hidden
+    without heart rate.
+12. **Heart rate** card (only with ≥ 60 s of heart-rate data): Avg · Max · % of max (avg) · Efficiency (EF) · HR
+    drift (Pw:HR, rides ≥ 20 min with ≥ 80 % HR coverage) · `.dq` "From the grips — 62 % of the ride had a reading" /
+    "From your strap".
+13. **Cadence, speed & level** card: Avg cadence · Max cadence · Revolutions · Avg speed · Max speed (+ est. when
+    virtual) · Avg level · Max level; "Time per level" mini bars (one row per used level: "Level 8 · 14:20").
+14. **Best efforts** table: 5 s · 1 min · 5 min · 20 min · 60 min (only windows the ride covered): W (est.) · W/kg ·
+    rank chip (`.badge--pr` "PR", "2nd", "3rd" vs all earlier non-demo rides) · delta vs the all-time best.
+15. **Laps** table (≥ 2 laps): # · Time · km · Avg W · NP · rpm · bpm · Δ W vs the previous lap (neutral).
+16. **Power curve** card (+ est.): this ride vs all-time best (§10.6).
+17. **Notes**: `.notes` textarea, saved on blur.
+18. **About this data**: `.dq` lines for power, heart rate, speed, calories sources; profile snapshot "FTP 175 W ·
+    78 kg · max HR 182 (from age)"; device "Toputure TEB6 · FTMS".
+19. Footer actions: "Export TCX" · "Export CSV" · `.btn--danger` "Delete ride" (confirm "Delete this ride? You can
+    undo for 10 seconds." → toast "Ride deleted" Undo).
+- `.sticky-cta` (always visible): `.resume-link` (5-minute window only) + primary "Done" (→ `#/ride`).
+
+#### 5.4.3 Ride detail (`#/ride/<id>`)
+Same sections 3–19 without the celebration, the FTP nudge, the one-time nudge and the sticky bar. Header: `.topbar`
+back · ride name · ⋯ (Rename · Export TCX · Export CSV · Recalculate with current settings · Delete ride). Below the
+top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL, DEMO) and `.tag--est` when power
+was estimated. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
+re-computes zones / load with the current FTP, weight and max HR after a confirm ("This updates this ride's power,
+zones and training load.").
+
+### 5.5 History (`#/history`)
+Portrait (`.page`; head "History" + ⋯ → "Back up all rides" · "Restore a backup"):
+1. **Month card** (`.month`): title "November 2026" + `‹ ›` (`.icon-btn`s; › disabled on the current month) ·
+   `.month__stats`, four `.stat` cells (non-demo): "17" RIDES · "11 h 15 min" TIME · "317" KM (MI) · "6480" KCAL
+   (labels `hist.month.*`) · `.month__trend` `i-arrow-up` "18% vs October" (moving minutes; neutral text-2; down
+   arrow when lower; hidden when the previous month has 0) · `.cal` grid Monday-first (6 rows ×
+   7): ridden days `.has-ride`, demo-only days `.has-demo`, today `.is-today`. Tapping a ridden day scrolls the list to
+   that day's ride and highlights it for 1 s (several rides that day → a sheet listing them).
+2. **Week groups** (ISO weeks, newest first, `.wk` header sticky under the page head):
+   - `.wk__title` "This week" / "Last week" (with `.wk__range` "23–29 Nov" after it) or, for older weeks, just the
+     range "16–22 Nov"; `.badge--goal` "GOAL" when the weekly goal was met.
+   - `.wk__totals` "3 rides · 1 h 38 min · 32.5 km".
+   - `.wkbars`: 7 day bars, height = minutes that day ÷ max(60, the week's highest day); day letters M–S.
+   - `.wk__goal`: 4 px bar, gradient fill = week minutes ÷ weekly goal (capped at 100 %).
+3. **Ride rows** (`.ride-row`, ≥ 76 px, a `.card`): date block (`.ride-row__dow` "WED", `.ride-row__dom` "25") ·
+   name + badges (PR, GOAL, DEMO) · meta "18:12 · 32:10 · 15.42 km" · KPI right: "171 W" + `.tag--est` (no power:
+   "142 bpm"; neither: "84 rpm") over "329 kcal" · bottom `.zmix` from `summary.powerZoneSecs` (else `hrZoneSecs`;
+   neither → no strip).
+   - Tap → `#/ride/<id>`. Long-press (500 ms) → sheet: Rename · Export TCX · Export CSV · Delete (confirm + Undo).
+   - **No swipe-to-delete.** Months load progressively (infinite scroll by month).
+- Demo rides are listed (badge "DEMO") but excluded from month stats, week totals and bars.
+- Empty: `.empty` (icon `i-history`) "No rides yet" / "Your rides will show up here. They stay on this phone." ·
+  primary "Start a ride" (→ `#/ride`) · ghost "Try a demo ride". Only demo rides: list + note "Demo rides are listed
+  but don't count toward your progress."
+- Landscape: rail + centred 640 px column.
+- Backup: "Back up all rides" downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
+  "Restore a backup" → file picker → sheet "Restore {n} rides?" with `.seg` "Merge | Replace" (Replace shows the
+  danger line "This deletes the rides on this phone first.") → toast "Restored: 12 added, 3 already here." Invalid
+  file → toast "This file isn't a Momentum backup."
+
+### 5.6 Progress (`#/progress`)
+Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
+1. **FTP suggestion** (`.ftp-suggest`, only when §7.13 holds): "Your best 20 minutes (196 W, Thu 19 Nov) suggests an
+   FTP of 186 W. Now: 175 W." (no FTP set: "You haven't set an FTP. Your rides suggest 186 W.") ·
+   `.btn--primary.btn--sm` "Use 186 W" · `.btn--text` "Not now" (hides it until a different suggestion appears).
+   Never applied automatically.
+2. **Weekly goal** (`.goal`): `.ring--132` "98" over "of 150 min" · overline "WEEKLY GOAL · 65%" · big "52 min to go"
+   · sub "4 days left · about 13 min a day" · `.btn--ghost.btn--sm` "Edit goal" (stepper sheet 30–1200 min, step 10)
+   · `.daystrip`. Met: `.ring--done`, "Goal done — 162 of 150 min".
+3. **Streaks** (`.streaks`, two cards): "4 days · Ride streak · Best 9" and "6 weeks · Goal streak · Best 11"
+   (`.streak__val` = number + `unit.days` / `unit.weeks`, singular for 1; 0 shows "0 days" and the label "Ride
+   today to start one").
+4. **Fitness & form** (`.load`, title "Fitness & form" + `.tag--est` when any load came from estimated power): three
+   values Fitness 23 (CTL) · Fatigue 30 (ATL) · Form −7 with `.form-word` (Fresh / Balanced / Building /
+   Overreaching, §7.14); 90-day chart (§10.7); note: "**Fitness +2 this week.** Fitness is your training load averaged
+   over six weeks, fatigue over one. Form is fitness minus fatigue — slightly negative means you're building." + the
+   form advice line. Fewer than 28 days since the first ride: `.placeholder` "Building your baseline — {n} more
+   days."
+5. **Minutes per week** (`.card`, title "Minutes per week"): 12 weekly bars stacked by power zone with a dashed goal
+   line (§10.8); `.chips` "12 weeks | 1 year".
+6. **Power curve** (title "Power curve" + est.): all-time vs last 90 days (§10.6); tap a point → readout; tap the
+   readout → that ride.
+7. **Records** (`.records`, title "Records"; power-based rows carry `.tag--est` when estimated): `.chips` "All time |
+   This year | 90 days"; rows: Best 5 s ·
+   1 min · 5 min · 20 min · 60 min (W, W/kg, date) · Longest ride · Farthest ride · Most work (kJ) · Highest training
+   load · Longest ride streak. `.badge--new` "NEW" on records set in the last 7 days; tap → ride.
+8. **Totals** (`.table--totals`): columns This week · This month · This year · All time; rows Rides · Time ·
+   Distance · Calories.
+9. **FTP** card (`.ftp`): "FTP 175 W" · "Set by you · 12 Nov" or "Suggested by Momentum · 19 Nov" · "2.33 W/kg" ·
+   `.btn--text` "Change" (FTP sheet).
+- Fewer than 3 non-demo rides: cards 5–7 render as `.placeholder` with "Ride 3 times to see trends."; cards 2–3 work
+  from the first ride; card 4 has its own 28-day rule.
+- No power at all in any ride: power curve and power records show `.chart__empty` "Power records need power data."
+- Landscape: rail + centred 640 px column.
+
+### 5.7 Settings (`#/settings`)
+`.page` with head "Settings"; groups are `.list__title` + `.list`. Value rows open a sheet with the control named
+below; switches toggle in place; rows whose control is a `.seg` are `.list-row--stack` (title on top, segments full
+width below). Every change saves immediately (`ctx.saveSettings`) — no Save buttons.
+
+| Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
+|---|---|---|---|---|---|
+| You | Name | text sheet | 0–30 chars | empty | "Used in the greeting. Optional." |
+| | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
+| | Weight | `.num-stepper` sheet, step 0.5 kg / 1 lb | 30–250 kg | 75 kg | "Used for watts per kg and calories." |
+| | Age | `.num-stepper` sheet (stores birth year) | 10–100 | not set | "Used to estimate your max heart rate." |
+| | Sex | `.seg` | Female · Male · Not set | Not set | "Only used for heart-rate calories." |
+| | Max heart rate | `.choice` sheet: "From my age (≈ {n} bpm)" / "I know mine" + input | 120–230 bpm | from age | "Sets your heart-rate zones." |
+| | Resting heart rate | number sheet | 30–100 bpm or not set | not set | "Only needed for heart-rate-reserve zones." |
+| | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
+| | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
+| Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "150 minutes a week is the WHO recommendation for moderate activity." |
+| Riding | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
+| | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
+| | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
+| | Big number | list sheet | Power · Cadence · Heart rate · Speed | Power | "The number shown largest on the ride screen. Changes apply to your next ride." |
+| | Number size | `.seg` | S · M · L | M | "Size of the numbers on the ride screen." |
+| | Keep screen on | switch | | on | on: "Keeps the screen awake while the bike is connected or a ride is running." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
+| | Lock the screen while riding | switch | | off | "Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock." |
+| Sound & voice | Sounds | switch | | on | — |
+| | Vibration | switch | | on | "Confirms taps. A phone in a holder may not feel it." |
+| | Spoken updates | switch | | off | "Uses your phone's voice." |
+| | Speak every | `.seg` (shown when spoken updates are on) | 1 km (1 mi) · 5 min · Lap | 5 min | — |
+| | Play a test | button row | | | plays the "ride started" sound + "Momentum is ready." |
+| Bike | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
+| | Knob levels | `.num-stepper` sheet | 4–32 | 16 | "How many clicks your resistance knob has." |
+| | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure ignores the knob. Use Estimate unless you know better." |
+| | Power calibration | `.num-stepper` sheet, step 5 % | 50–200 % | 100 % | "If the watts feel too high or low, nudge them here. Example: 90 rpm at level 8 → {w} W." (live example updates); sheet note "Changes make new rides harder to compare with old ones. Apply to earlier rides too?" + "Apply to earlier rides" |
+| | Speed | `.seg` | Bike · Virtual | Bike | "Bike matches your console. Virtual is the speed you'd ride on a flat road at this power (shown as est.)." |
+| | Calories from | `.seg` | Power · Heart rate · Bike | Power | "Heart rate needs steady readings (a strap is best) and your age." |
+| | Demo bike | switch (disabled during a ride) | | off | "A simulated bike for trying Momentum without pedalling." |
+| | Diagnostics | nav row → `#/diagnostics` | | | "Connection details, live data and a log for troubleshooting." |
+| Heart-rate strap | {strap name} or "Add a strap" | row → strap sheet | | | "Connected" / "Not connected" |
+| Your data | Back up all rides | button row | | | "Last backup: never" / "Last backup: 12 Nov" |
+| | Restore a backup | button row → file picker → Merge / Replace sheet | | | — |
+| | Storage | status row | | | "2.4 MB · protected" (+ `i-check` in `--c-ok`) or "2.4 MB · not protected" + `.btn--text` "Protect" (`storage.persist()`) |
+| | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
+| | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
+| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride and setting on this phone." |
+| App | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
+| | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (then the "Update ready" `.banner--info` with "Reload" sits at the top of Settings, §3.11; never offered during a ride) |
+| | Help: bike not listed? | row → help sheet | | | — |
+| | About & privacy | row → sheet | | | "No account. Your rides never leave this phone." |
+
+### 5.8 Diagnostics (`#/diagnostics`)
+`.topbar` back · "Diagnostics" · `.btn--text` "Copy report" (a `.txt` via Web Share or clipboard; no personal
+data). Sections (`.card`s):
+1. **Connection** (`.diag__kv`): state · name · protocol (FTMS / FitShow / CPS / CSC / demo) · manufacturer / model /
+   firmware · battery · notifications per second · last data age · reconnect attempts · `getDevices()` available.
+   Buttons: "Connect (show all devices)" · "Disconnect" · "Use the demo bike".
+2. **What your bike shares** (`.diag__caps`): power, cadence, speed, distance, energy, heart rate, resistance,
+   resistance control, power control — columns *declared* / *seen in data* / *used as* (e.g. "Power — firmware value
+   ignored; estimated from cadence × level").
+3. **Live values**: field · value · age (ms) · source (2AD2 / 180D / strap / user / model).
+4. **Power check**: bike power vs estimate side by side, live ("Bike 13 W · Estimate 148 W at 80 rpm, level 8").
+5. **Machine status**: last FTMS status event.
+6. **Log** (`.diag__log`, 500 entries): `.chips` All · Received · Sent · Errors; pause / auto-scroll toggle;
+   monospace hex grouped by byte; "Copy log".
+7. **Bluetooth services** (`.diag__tree`): collapsible services → characteristics with properties.
+8. **Tools**: "Test sound" · "Test voice" · "Test vibration".
+While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
+
+### 5.9 Onboarding (first launch overlay, `.onb`)
+Three steps; `.onb__dots` shows progress; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
+(`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
+1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: bluetooth
+   "Connects to your bike over Bluetooth" · target "Goals and streaks that keep you going" · shield "Your rides
+   stay on this phone — no account" · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
+   demo bike, `profileSkipped = true`).
+2. **A little about you** ("So calories, zones and power fit you. Change it any time in Settings."):
+   - Units `.seg` "Metric · kg, km" / "Imperial · lb, mi" (preset from the locale).
+   - Weight `.num-stepper` (default 75 kg / 165 lb).
+   - Age `.field` (numeric, optional, placeholder "e.g. 45"); once filled: "Estimated max heart rate: {n} bpm ·
+     **I know mine**" — the link reveals a "Max heart rate" field (120–230).
+   - FTP — "the power you could hold for about an hour": `.choice` "I know my FTP" (reveals a W field, 50–600) /
+     `.choice` (default, checked) "Not sure — work it out for me" with sub "We'll suggest one after a ride with 20
+     solid minutes."
+   - Primary "Continue".
+3. **Your weekly goal**: "How many minutes a week?" chips 60 · 90 · 150 (selected) · 200 · Custom (stepper sheet)
+   with "150 minutes a week is the WHO recommendation for moderate activity." · install card (when
+   `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · the hint "Tip:
+   pedal a few strokes to wake the console first." (`bike.tip`, 13 px text-2) · primary "Connect bike" (the tap opens
+   the Chrome chooser; success or failure closes onboarding and lands on home, where the bike card shows the result
+   or the inline error of §5.1.3) · ghost "Later" (→ home). Unsupported browser: primary replaced by the line "Open
+   Momentum in Chrome on Android to connect your bike." + ghost "Try a demo ride".
+Validation: out-of-range values show the inline message "That looks high — check it?" / "That looks low — check it?"
+and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
+
+### 5.10 Install card and update toast
+- **Install card** (`.install`) on Ride home, between the today card and the bike card, when all hold: ≥ 1 saved
+  ride, not standalone, `beforeinstallprompt` captured, not dismissed in the last 30 days. Content: icon tile
+  `i-install` · "Install Momentum" / "Full screen, works offline, one tap from your home screen." · `.btn.btn--sm`
+  "Install" · ✕ (`.install__close`, stores the dismissal date). Accepted → toast "Momentum installed." Without the
+  prompt, Settings › Install shows the manual steps: "In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home
+  screen’)."
+- **Update**: when a new service worker is waiting and no ride is active → toast "A new version of Momentum is
+  ready." with action "Reload" (10 s). If ignored, Settings › Version shows the update banner. During a ride the offer
+  waits until the ride is saved. Reload = `postMessage('SKIP_WAITING')` → page reloads once.
+
+### 5.11 Crash-recovery dialog (on launch with `kv 'activeRide'`)
+Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
+- Title "Pick up where you left off?" · body "Unfinished ride from {day}, {clock} — {moving} · {distance} · {kcal}."
+- Primary "Resume ride" → recorder restored **paused (manual)**, live view with the signal variant "Connect your bike
+  to continue" (the Connect tap opens the chooser). A **demo** ride (`source: 'sim'`) restarts the demo bike instead
+  (no chooser, rider at 0 rpm) and lands on the Manual paused variant.
+- `.btn` "Save ride" → finish from the snapshot → summary (no Resume link).
+- `.btn--danger` "Discard" → confirm "Discard this ride? It can't be undone." → home.
+- Snapshot older than 6 h: "Resume ride" is hidden and "Save ride" becomes primary.
+- Onboarding never shows while this dialog is pending; auto-start is suppressed until it is answered.
+
+### 5.12 Empty states and errors (index)
+
+| Where | Condition | What the user sees |
+|---|---|---|
+| History | 0 rides | `.empty` "No rides yet" + Start a ride / Try a demo ride |
+| History | only demo rides | list + note "Demo rides are listed but don't count toward your progress." |
+| Progress | < 3 non-demo rides | placeholders "Ride 3 times to see trends." |
+| Progress | < 28 days of history | Fitness & form placeholder "Building your baseline — {n} more days." |
+| Progress / summary | no power data | "Power records need power data." / power card line §5.4.2 item 9 |
+| Summary | no FTP at ride time | zones card "Set your FTP to see effort zones." |
+| Summary | < 60 s of heart rate | heart-rate card hidden (no empty axes) |
+| Live Graph | first 10 s | "The graph fills in as you ride." |
+| Diagnostics | no bike | "No bike connected. Connect one to see live data." |
+| Settings › Storage | API missing | "Storage details aren't available in this browser." |
+| Any | wake lock refused | toast (once per ride) "Screen may turn off. Increase the screen timeout in Android settings." |
+| Any | IndexedDB unavailable (private mode) | `.banner--danger` on home "Rides can't be saved in this browser mode. Open Momentum normally to keep your rides." |
+| Export | Web Share unavailable | file downloads; toast "Saved to Downloads." |
+| Import | wrong file | toast "This file isn't a Momentum backup." |
+| Save | quota | dialog §5.3 item 5 |
+| Connect | each error code | inline messages §5.1.3 |
+| Connect | console asleep, so the bike is missing from the chooser and the rider cancels | "No bike selected. Not in the list? Pedal or press M to wake it, then try again." + "Bike not listed?" |
+| Connect | FitShow / Zwift / Kinomap still holds the bike | not listed (help sheet item 2) or `gatt` / `timeout` messages that say to close other bike apps |
+| Connect | bike bonded in Android settings and not listed | help sheet item 4 ("Forget" in Android Bluetooth settings) |
+| Live ride | console asleep during a long pause | signal variant "Bike asleep" + the 120-s hint on the auto / manual sheet (§5.2.8) |
+| Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
+| Live ride | grips not held / grips never send heart rate | HR tile `--` + "Hold the grips" / "No reading from the grips — try a strap" |
+| Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
+
+---
+
+## 6. Metric placement matrix
+
+Columns: **Main** = live Main page (portrait; landscape differences noted) · **Nums** = All numbers page ·
+**Graph** · **Laps** = Laps page / lap toast · **Summary** = summary and detail · **Hist** = history row ·
+**Prog** = Progress. The *key* is the `data-metric` value and the explain-sheet key (§9.6).
+**"est." rule:** a value is *estimated* when it is derived from estimated power (resolved power source =
+`estimate`) or from virtual speed. Show `.tag--est` (a) on the hero label, (b) on each All-numbers label,
+(c) once on any card / section title whose numbers all depend on it, (d) after standalone values (history KPI,
+records rows, celebration headline). Toasts and the lap banner omit the tag; speech says "about". Exports carry the
+raw numbers: the CSV column `power_source` says `estimate`, and a TCX with estimated power puts "Power estimated from
+cadence × knob level by Momentum." in the activity `<Notes>` (TCX has no per-sample flag), so Strava / Garmin users
+can see where the watts came from.
+
+Formatting: integers have no thousands separator below 10 000; decimals use `Intl.NumberFormat` with the phone's
+locale (`navigator.language`: decimal comma on a de-DE phone); date words follow the English UI with day-first
+'en-GB' patterns ("Wed 25 Nov", "November 2026") while the 12 / 24-hour clock follows the phone; times are `m:ss`
+below 1 h and `h:mm:ss` above; `null` → `--` (text-3); a real zero → `0`.
+
+| Metric (key) | Label | Unit · decimals | Main | Nums | Graph | Laps | Summary | Hist | Prog | est. | When unavailable |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Moving time (`movingTime`) | "Time" / "Moving time" | m:ss | header clock (landscape: in ring) | This ride | axis | lap time | big3, laps | meta | totals, Longest ride | no | always |
+| Elapsed (`elapsed`) | "Elapsed" | m:ss | — | This ride + group meta | — | — | big3 caption "Elapsed 41:12 · paused 2:05" | — | — | no | always |
+| Paused (`paused`) | "Paused" | m:ss | pause timer | This ride | gaps | — | big3 caption | — | — | no | 0:00 |
+| Power 3 s (`power`) | "Power" | W · 0 | **hero** | Right now | power lane (1 s values) | — | chart | — | — | yes | no source → `--`; hero falls back (§5.2.3) |
+| Power 30 s (`power30s`) | "Power 30 s" | W · 0 | — | Right now | — | — | — | — | — | yes | `--` |
+| Avg power (`avgPower`) | "Avg power" | W · 0 (zeros included) | hero foot "avg 168" | This ride | — | avg W | Power card, laps, big3 fallback, sofar | KPI "171 W est." | — | yes | `--` |
+| Max power (`maxPower`) | "Max power" | W · 0 | — | This ride | — | — | Power card | — | — | yes | `--` |
+| W/kg (`wkg`) | "W/kg" | 1 live, 2 summary | — | Right now | — | — | Power card (avg), best efforts | — | records | yes | needs power |
+| % of FTP (`pctFtp`) | "% of FTP" | % · 0 | hero foot "89% FTP" | Right now | — | — | — | — | — | yes | no FTP → hidden |
+| Weighted power (`np`) | "Weighted · NP" | W · 0 | — | This ride | — | — | Power card, laps | — | — | yes | `--` for the first 30 s |
+| Intensity (`if`) | "Intensity · IF" | 2 | — | This ride | — | — | Power card | — | — | yes | no FTP → `--` |
+| Training load (`tss`) | "Training load · TSS" | 0 | — | This ride ("so far") | — | — | Power card, insight | — | fitness chart, Highest load | yes | no FTP → RPE load "from your effort rating" (§7.14); neither → `--` |
+| Variability (`vi`) | "Variability · VI" | 2 | — | This ride | — | — | Power card | — | — | yes | `--` |
+| Work (`kj`) | "Work" | kJ · 0 | landscape kcal foot | This ride | — | — | Power card | — | Most work | yes | `--` |
+| Power zone (`powerZone`) | "Z3 Tempo" / full sentence | — | pill, bar, descriptor | Right now (wide) | bar colours | — | — | — | — | via hero | no FTP → hidden |
+| Time in power zones (`timeInZones`) | "Time in zones" | m:ss + % (largest remainder) | — | This ride (mini) | below chart | — | Zones card | `.zmix` | Minutes per week (stack) | yes | no FTP → HR zones; neither → hidden |
+| Best efforts (`bestEfforts`) | "Best 5 s · 1 min · 5 min · 20 min · 60 min" | W · 0 (+ W/kg 2) | live PR cue | This ride (1, 5, 20 min) | — | — | table, celebration | PR badge | Records | yes | `--` + "after 5:00" until the window elapsed |
+| Power curve (`powerCurve`) | "Power curve" | W | — | — | — | — | card | — | card | yes | "Power records need power data." |
+| FTP suggestion (`ftp`) | "FTP" | W · 0 | — | — | — | — | suggestion card | — | suggestion + FTP card | yes | hidden |
+| Cadence (`cadence`) | "Cadence" | rpm · 0 | big tile b1 | Right now | cadence lane | avg rpm | chart lane | KPI fallback | — | no | no sensor → slot reassigned |
+| Avg cadence (`avgCadence`) | "Avg cadence" | rpm · 0 (zeros excluded) | b1 aux "avg 82" | This ride | — | ✓ | Cadence card, laps | — | — | no | `--` |
+| Max cadence (`maxCadence`) | "Max cadence" | rpm · 0 | — | This ride | — | — | Cadence card | — | — | no | `--` |
+| Revolutions (`revolutions`) | "Revolutions" | 0 | — | This ride | — | — | Cadence card | — | — | no | `--` |
+| Knob level (`level`) | "Level" ("Resistance" on controllable bikes) | /N · 0 | big tile b2 + stepper | Right now | level lane (step) | — | chart lane | — | — | no (entered) | always (last level) |
+| Avg / max level (`avgLevel`, `maxLevel`) | "Avg level" / "Max level" | 1 / 0 | — | This ride (avg) | — | — | Cadence card | — | — | no | `--` |
+| Time per level (`timePerLevel`) | "Time per level" | m:ss | — | — | — | — | Cadence card bars | — | — | no | hidden |
+| Speed (`speed`) | "Speed" | km/h or mph · 1 | hero option | Right now | — | — | — | — | — | when virtual | `--` |
+| Avg / max speed (`avgSpeed`, `maxSpeed`) | "Avg speed" / "Max speed" | 1 (avg over moving time) | hero foot (speed hero) | This ride | — | — | Cadence card | — | — | when virtual | `--` |
+| Distance (`distance`) | "Distance" (tile label "KM"/"MI") | km or mi · 1 in the small tile, 2 elsewhere | small tile s2 (landscape: under the ring, 2 dec) | This ride | — | lap km | big3, laps | meta | totals, Farthest ride | when virtual | `--` |
+| Heart rate (`heartRate`) | "Heart rate" (tile label "BPM") | bpm · 0 | small tile s1 (landscape big) | Right now | HR lane | avg bpm | chart lane | KPI fallback | — | no | `--` + "Hold the grips" / "Reconnecting strap…" / "No heart rate" |
+| HR zone (`hrZone`) | "Z3" tag / full sentence | — | `.ztag` on HR tile | Right now (wide) | — | — | Zones card (HR tab) | `.zmix` fallback | — | no | no max HR (no age, not set) → hidden |
+| % of max HR (`hrPctMax`) | "% of max" | % · 0 | landscape HR foot "78% max" | Right now | — | — | HR card (avg) | — | — | no | hidden |
+| Avg / max HR (`avgHr`, `maxHr`) | "Avg heart rate" / "Max heart rate" | bpm · 0 | — | This ride | — | ✓ | HR card, laps, sofar | — | — | no | `--` |
+| Efficiency (`ef`) | "Efficiency · EF" | 2 | — | — | — | — | HR card | — | — | yes | needs NP and ≥ 80 % HR coverage |
+| HR drift (`decoupling`) | "HR drift · Pw:HR" | % · 1 | — | — | — | — | HR card | — | — | yes | needs ≥ 20 min and ≥ 80 % HR coverage |
+| Calories (`kcal`) | "Calories" (tile label "KCAL") | kcal · 0 | small tile s3 | This ride (+ source) | — | — | big3 | KPI sub | totals | when from estimated power | fallback chain §7.15; nothing → `--` |
+| Goal progress (`goal`) | ring + "6:19 left" | % · 0 | header ring + sub | — | — | — | celebration, achievements | GOAL badge | — | no | free ride → weekly ring |
+| On target (`onTarget`) | "On target" | m:ss | hero foot chip | This ride | target band | — | celebration sub, Zones note | — | — | yes | zone rides only |
+| Week minutes (`weeklyGoal`) | "This week" | min · 0 | free-ride header ring | — | — | — | week line | week header | goal card | no | 0 |
+| Streaks (`streak`) | "Ride streak" / "Goal streak" | days / weeks | — | — | — | — | celebration | — | streak cards | no | 0 |
+| Fitness / Fatigue / Form (`fitness`, `fatigue`, `form`) | "Fitness" · "Fatigue" · "Form" | 0 (form signed) | — | — | — | — | — | — | Fitness & form | yes (card tag) | placeholder < 28 days |
+| Ramp (`fitness`) | "Fitness +2 this week" | signed 0 | — | — | — | — | — | — | Fitness note | yes | hidden < 28 days |
+| Records (`records`) | row names §5.6 | per row | — | — | — | — | celebration | — | Records | power rows yes | rows without data hidden |
+| Effort rating (`rpe`) | "How did it feel?" | Easy…All out | — | — | — | — | chips | — | feeds load | no | not set |
+| Lap set (`lap`) | "Lap 3" | time, km, W, NP, rpm, bpm, Δ | Lap badge | Laps group | lap shading | ✓ | laps table | — | — | W yes | single lap → table hidden |
+
+**Not shown in v1** (metrics.md items left for later): xPower, W′ balance, critical power, TRIMP variants and hrTSS,
+VO₂max estimate, torque and pedal-force quadrants, power / cadence / HR histograms, ACSM and active-calorie variants,
+monotony / strain, per-km splits, best heart-rate efforts (computed in `Summary.best.hr`, not displayed).
+
+---
+
+## 7. Interaction rules (exact numbers)
+
+All thresholds below are constants in `js/ride/recorder.js` / `js/ride/cues.js` (CONTRACT_CHANGES §3, §5); tests
+assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §6).
+
+### 7.1 Sampling, staleness, "pedalling"
+- A bike field not refreshed for **3 s** reads 0 (power, cadence, speed); heart rate not refreshed for **5 s** reads
+  `null` (contract). A heart-rate value of 0 or outside 30–240 bpm is "no reading" (never shown, never averaged);
+  when the bike sends both an FTMS heart-rate field and the 0x180D service, 0x180D wins while it is fresh.
+- **Pedalling** = fresh cadence ≥ **10 rpm** (bikes without cadence: power ≥ 10 W). **Stopped** = cadence < **5 rpm**
+  and, when the power source is `bike`, bike power ≤ 5 W (bikes without cadence: power ≤ 5 W and speed ≤ 1 km/h).
+- The **first bike notification after every (re)connect is ignored** for auto-start (stale totals).
+- UI refresh ≤ 4 × / s; a node's `textContent` is written only when its formatted string changed. Accessible
+  labels refresh at most every 5 s.
+
+### 7.2 Auto-start (setting `ride.autoStart`, default on)
+- **Trigger:** recorder `idle`, bike connected (or demo), not suppressed, and **2 consecutive pedalling samples**
+  → `recorder.start()` with the 2 samples back-filled (start time = the first pedalling sample).
+- **Suppressed while:** onboarding is open · the crash-recovery dialog is open · the post-ride summary
+  (`#/ride/<id>?new=1`) is open · the **lock-out** is active.
+- **Lock-out:** armed when a ride is finished, saved, discarded or auto-finished. Cleared by **10 consecutive
+  seconds** without pedalling (cadence < 5 rpm or no bike data) **or** a tap on "Start ride". While armed and
+  pedalling, home shows "Cooling down? This isn't recorded. Tap Start ride to begin a new ride."
+- Auto-start from any other tab routes to `#/ride` (live) and plays the start cue.
+- Auto-start off: home shows "Ready when you are" and only "Start ride" starts (no countdown).
+
+### 7.3 Auto-pause and the short-stop banner (setting `ride.autoPause`, default on)
+- **Trigger:** riding and **3 consecutive stopped samples** → `pause('auto')`. Those 3 samples are removed from the
+  moving streams (they count as paused time); `pausedAt` = time of the first stopped sample.
+- **0 – < 10 s paused** (measured from `pausedAt`): short-stop banner (§5.2.8). **≥ 10 s:** the auto-paused sheet
+  slides up. So stops shorter than 10 s never cover the screen.
+- **No visible rewind:** while 1–2 stopped samples are pending (an auto-pause may still remove them), the header clock
+  and the "moving" values hold still (`LiveStats.movingSec` excludes the pending samples, CONTRACT_CHANGES §3.4), so
+  the 3-sample rollback never makes the clock jump back. Auto-start and auto-resume back-fill make it jump forward by
+  2 s, which reads naturally.
+- Auto-pause off: stopped seconds are recorded as riding; manual Pause is the only pause.
+
+### 7.4 Resuming
+- **Auto-resume:** paused with reason `auto` or `disconnect`, the bike connected and **2 consecutive pedalling
+  samples** → `resume()` (2 samples back-filled). Works from the banner and from the sheet.
+- **Manual pause needs a manual resume** (tap Resume). If pedalling lasts **3 s** during a manual pause → nudge row,
+  2 pulses on Resume, one soft beep (once per pause).
+- Tapping "Resume" in the short-stop banner (the Pause button relabelled) resumes immediately.
+
+### 7.5 Disconnects, sleep, long pauses
+- Riding and the bike leaves `connected` → `pause('disconnect')` immediately; the signal sheet shows at once (no
+  banner phase). Heart-rate strap loss never pauses.
+- Reconnect backoff (BLE layer): 1, 2, 4, 8 s, then every 10 s. **Idle:** give up after 5 min → `disconnected`.
+  **During an active ride:** keep retrying every 10 s until the ride ends (CONTRACT_CHANGES §2).
+- **Asleep wording** when the drop happens ≥ **210 s** after the last pedalling sample (TEB6 console sleeps after
+  4 min). **Escalation** after **60 s** of failed retries: "Still can't reach the bike" + primary "Reconnect now".
+  **Bluetooth off:** when the latest reconnect attempt failed with `lastErrorCode = 'bt-off'` (the adapter error
+  text; `getAvailability()` cannot tell "off" from "on"), the sheet shows the "Bluetooth is off" variant; retries
+  continue, so switching Bluetooth on reconnects without a tap.
+- **Long pause:** at **10 min** paused (any reason) show "Still riding?"; "Keep paused" hides it for 10 min. At **60 min**
+  paused → auto-finish: rides with moving time ≥ 60 s and distance ≥ 200 m are saved (summary banner "Saved after 60
+  minutes paused."), shorter ones are discarded with the toast "Short ride discarded after 60 minutes paused."
+- No data for **10 s** while GATT reports connected → "No data from the bike" banner (the ride is already
+  auto-paused by staleness).
+
+### 7.6 Holds, taps, confirmations
+
+| Control | Rule |
+|---|---|
+| Hold to finish | **1200 ms** linear; vibrate 10 ms at start, 40 ms at completion; early release rewinds in **150 ms** + hint for 2 s; plain click → confirm dialog |
+| Unlock (lock chip) | **1000 ms**; same fill / rewind / dialog fallback ("Unlock the screen?" Unlock / Keep locked) |
+| Long-press (explain, history row actions) | **500 ms**; cancelled if the pointer moves > **10 px** (it is a swipe); 10 ms vibration when it fires |
+| Pause | 600 ms debounce · Resume 600 ms · Lap **2 s** · Start ride 1 s · level − / + 150 ms, held → repeat 4 / s after 500 ms · all other buttons 300 ms |
+| Destructive actions | never one tap: Finish = hold (the "Still riding?" card's one-tap "Finish and save" is the single exception — the app asked first and Resume ride undoes it); Discard / Delete = confirm + 10 s Undo; Delete all data = confirm + type DELETE |
+
+### 7.7 Laps
+- Lap 1 starts with the ride. **Manual:** Lap button (riding only; disabled while paused) closes the current lap.
+- **Auto lap** (setting): every 5 or 10 min of moving time, or every 5 / 10 km (5 / 10 mi in imperial), closing on the
+  sample that first reaches the boundary.
+- Each lap: lap toast for **6 s** — "Lap 2 · 10:00 · 172 W (+6) · 85 rpm · 141 bpm" (delta vs the previous lap; parts
+  without data omitted) — sound + optional voice; the Lap button badge shows the current lap number.
+
+### 7.8 Swipe pages and long-press explanations
+- Pages: native horizontal scroll-snap; dots tappable; no swipe while a sheet is open; locked screens still swipe.
+- **Long-press any number** (tiles, hero, All-numbers stats, paused-sheet stats, summary and detail stats, Progress
+  values) opens the Explain sheet for its `data-metric`. Keyboard: Enter on a focused metric. While the ride
+  records, the sheet shows the live value (≤ 1 update / s) and no layout actions; when no ride is recording it offers
+  "Make this the big number" (power, cadence, heart rate, speed → `display.primary`).
+
+### 7.9 Knob level (stepper and picker)
+- **Manual knob** (TEB6; `resistanceControl` is null): − / + change the level by 1 within 1…N (N = `bike.levels`,
+  default 16); tapping the number opens the picker (one tap sets the level and closes it). Every change:
+  `recorder.setLevel(L)` (applies from the current second), `settings.bike.level = L` (next ride starts there), 10 ms
+  vibration; from the picker also the toast "Level {L}". Available on home (Ready), Main page, paused sheet.
+- **Controllable bike** (`resistanceControl` present): label "Resistance"; changes call `bike.setResistance(L)`
+  debounced **300 ms** (last value wins); `.is-pending` until the bike reports a resistance within one step of the
+  target or **3 s** pass (then toast "The bike didn't change resistance." and the tile shows the reported value).
+  Power source `auto` then resolves to the bike's power.
+
+### 7.10 Touch lock
+- **Lock:** ⋯ › "Lock screen" (riding only), or automatically when "Lock the screen while riding" is on: after
+  **10 s** without a touch on the ride screen while riding (this covers the start, every resume and every unlock —
+  so turning the level up mid-ride needs one 1-s unlock, then the lock returns by itself).
+- **While locked:** clicks, long-presses and context menus on the live ride are swallowed in the capture phase,
+  except on the lock chip; scrolling (page swipes, vertical scroll) still works; toast "Locked — hold the lock for 1
+  second" at most every **3 s**, with a 30 ms vibration.
+- **Unlock:** hold the lock chip **1000 ms**. Pausing (auto, manual, disconnect) suspends the lock; resuming re-locks
+  if it was locked. Finishing clears it.
+
+### 7.11 Back gesture, unload, wake lock, visibility, orientation
+- **Back during an active ride:** while the live view is mounted a `CloseWatcher` catches Android's system Back
+  before history (a new watcher is made in each `close` event; Esc is a close request too). A guard history state is
+  also kept (desktop Back button, browsers without `CloseWatcher`), but it is pushed only after a tap or key press that
+  followed the browser's last Back — at mount when the ride started from a tap, else at the rider's next tap — and
+  never from `popstate`: Chrome marks the entry below an entry pushed without such an activation as skippable, and
+  its Back then jumps over it and closes the installed app. A Back (close request, or a `popstate` that leaves the
+  guard — that re-arms it for the next tap), while **riding**, opens the sheet "Ride in progress" (no history entry of
+  its own) — "Pause first, then hold Finish to end it." — `.btn` "Keep riding" (focus) and `.btn` "Pause ride"; while
+  **paused** (banner or sheet) it shows the toast "Your ride is paused. Hold Finish to end it." instead. With a
+  dismissible sheet or dialog open, Back closes that overlay first.
+- `beforeunload` warns whenever a ride is active.
+- **Wake lock** (setting `display.keepAwake`, default on): held while a ride is active, or while the bike is
+  connected and `#/ride` is shown; re-requested on every `visibilitychange` to visible; refused → toast once per ride
+  (§5.12). Setting off → never requested.
+- **Hidden page:** flush a recorder snapshot on `visibilitychange` → hidden and on `freeze`; on return compute the gap
+  (§5.2.8 toast when ≥ 10 s). Sounds and voice are muted while hidden.
+- **Orientation:** CSS only (§3.3); slots, page and scroll position are kept; charts redraw on `ResizeObserver`.
+- **Full screen:** ⋯ switch; leaving full screen by the system gesture updates the switch and `display.fullscreen`.
+  Browsers allow `requestFullscreen()` only inside a tap, so when `display.fullscreen` is on the app requests it at
+  the next tap on the live ride (Start ride, Resume, Lap or anywhere) — never from an auto-start.
+- **One window:** §3.1 (Web Lock `momentum-main`).
+
+### 7.12 Zones, target zones and the bike recipe
+- **Live zone** (hero, pill, bar): from **3-s power** (HR hero: HR). The shown zone changes only after **2
+  consecutive samples** in the new zone, or at once when the value is more than **2 % of FTP** (HR: 2 % of max HR)
+  beyond the boundary. Colour changes are instant (no animation).
+- **On-target time** counts moving samples with 3-s power inside **[low W, high W)** of the target band.
+- **On-target state** (chip): starts `in` when the first sample is inside, else `below`/`above`; leaves `in` after
+  **10 consecutive samples** outside the band widened by **3 % of FTP**; returns to `in` after **3 consecutive
+  samples** inside the band.
+- **Target bands = the zone bounds** (binding rule): Z1 0 – < 55 % FTP · Z2 55–75 % · Z3 75–90 % · Z4 90–105 % ·
+  Z5 105–120 %. Zones 6–7 can't be targets (bursts, not something to hold for 20 minutes).
+- **Recipe** (`metrics.powerRecipe`, CONTRACT_CHANGES §4): suggested level = the level whose estimated power at
+  **80 rpm** is closest to the band middle (ties → the lower level); cadence range for a level = the cadences whose
+  estimate equals the band edges, rounded inward (⌈low⌉ … ⌊high⌋) and clipped to **50–110 rpm** (a band edge of 0 W
+  maps to 50 rpm); the range is **feasible** when it is at least 3 rpm wide (high − low ≥ 2), otherwise that level
+  "can't reach" the zone. Examples (FTP 200, 16 levels, calibration 100 %): Z3 150–180 W → suggested level 9,
+  "78–85 rpm at level 9", and at level 8 the range is 81–89 rpm · Z2 110–150 W → "74–87 rpm at level 6" (level 8:
+  68–80) · Z1 0–110 W → "50–90 rpm at level 1" (level 8: 50–67).
+- Recipes recompute when the level changes. FTP, calibration and the number of levels are frozen at ride start
+  (stored on the ride), so the recipe can't shift under the rider for any other reason.
+
+### 7.13 FTP suggestion (never applied automatically)
+- eFTP = **0.95 × best 20-min power** over non-demo rides in the last **90 days** (`metrics.eftp`).
+- Show the suggestion (summary item 7 for the ride that produced it; Progress card) when an eFTP exists and either no
+  FTP is set, or |eFTP − FTP| ≥ **3 %** of FTP. "Use {w} W" sets `profile.ftp`, `ftpSource = 'suggested'`,
+  `ftpSetAt = now` and offers "Apply to earlier rides". "Not now" stores the dismissed watts; the card returns only
+  for a different value (±3 %).
+
+### 7.14 Weekly goal, streaks, personal bests, load, form
+- **Week** = ISO week, Monday 00:00 to Sunday 24:00 local; minutes = moving minutes of non-demo rides started that
+  week (a ride belongs to its start date).
+- **Ride streak:** consecutive days with ≥ **10 min** moving (non-demo); today has grace until midnight (a streak
+  ending yesterday still counts). **Goal streak:** consecutive ISO weeks meeting the weekly goal; the current week
+  counts once met.
+- **Personal bests:** strictly greater than the previous best; ties keep the earlier record; demo rides never count;
+  summary PRs need ≥ 1 earlier non-demo ride covering the window; **live** PR cues need ≥ 3 earlier non-demo rides.
+- **Training load** per ride: power TSS with the ride's FTP snapshot; no FTP → **RPE load** = 100 × (moving s ÷ 3600)
+  × (RPE ÷ 10)², flagged "from your effort rating"; neither → 0 (excluded from the chart's "est." tag).
+- **Fitness / fatigue:** EWMA of daily load, τ = 42 / 7 days, k = 1 − e^(−1/τ); **form** = yesterday's fitness −
+  yesterday's fatigue. Labels: form > +5 **Fresh** ("Good day for a hard ride.") · −10 ≤ form ≤ +5 **Balanced** ("Steady
+  training — keep mixing easy and harder rides.") · −30 ≤ form < −10 **Building** ("Fitness is growing. Keep easy days
+  easy.") · form < −30 **Overreaching** ("Fatigue is high. Take a rest day."). Ramp = fitness today − fitness 7 days ago ("Fitness +2 this
+  week").
+
+### 7.15 Power, speed and calorie sources (resolved at ride start, stored in `ride.sources`)
+- **Power** (`bike.powerSource`): `estimate` → P = max(0, B(c) × k(L) × calibration) with B(c) = 0.01243107769 c² +
+  1.145964912 c − 23.50977444, k(L) = 0.6 × 3^((L−1)/(N−1)); `bike` → the bike's power field; `auto` → `bike` when
+  the bike has resistance control **and** sends power, otherwise `estimate` (needs cadence), otherwise `bike` if it
+  sends power, otherwise none.
+- **Speed** (`bike.speedSource`): `bike` (default; the console's cadence-derived speed and distance) or `power`
+  (virtual speed from power, tagged est.). Bike selected but no speed field → virtual (est.).
+- **Calories** (`bike.calorieSource`): `power` (default; kcal = kJ ÷ (4.184 × 0.24) ≈ kJ) → falls back to `hr` →
+  `bike`; `hr` (Keytel; needs age, uses weight and sex — unknown sex averages the two equations) → per second without
+  a valid HR the power formula is used, falls back to `power` → `bike` when there is no HR source; `bike` (the bike's
+  energy counter) → falls back to `power` → `hr`. The used source is shown ("from power", "from heart rate", "from
+  bike").
+
+### 7.16 Demo mode
+- Entry: home "Demo ride", onboarding "Try a demo ride", unsupported card, Settings › Demo bike, Diagnostics.
+  Starting the demo connects the simulated TEB6 (`SimulatedBike` profile `teb6`: cadence, cadence-derived speed,
+  meaningless firmware power, intermittent grip heart rate, no resistance field, no control); from "Demo ride" the
+  simulated rider starts pedalling at 85 rpm after 2 s, so auto-start shows the real flow.
+- Everything works as with a real bike; the header sub-line starts "Demo ·"; the bike chip opens the demo sheet.
+- Demo rides are saved with `source: 'sim'` and badge "DEMO", and are **excluded** from weekly minutes, streaks,
+  records, PRs, eFTP, fitness / fatigue, totals and celebrations. Settings › "Delete demo rides" removes them.
+- Leaving the demo (sheet or Settings, never during a ride) disconnects the simulator.
+
+### 7.17 Crash safety and the resume window
+- Recorder snapshot to `kv 'activeRide'` every **10 s** while a ride is active, plus on pause, lap, level change,
+  `visibilitychange` → hidden and `freeze`.
+- `kv 'lastFinished'` keeps the pre-finish snapshot for **300 s**; cleared when it expires, when another ride starts,
+  or when the ride is deleted.
+
+---
+
+## 8. Feedback events
+
+Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
+Haptics: `navigator.vibrate` — only to confirm a touch (a phone in a holder damps vibration; never the only signal).
+Voice: `speechSynthesis` in the page language, rate 1.0, **off by default**; queued utterances older than 5 s are
+dropped; a new utterance never interrupts a lap or goal message. All three are unlocked inside the first Connect /
+Start ride / Demo / Get started tap (resume the `AudioContext`, speak an empty utterance). Nothing plays while the
+page is hidden.
+
+| Event | Sound (default on) | Haptic (default on) | Voice (default off) | Visual | Rate limit |
+|---|---|---|---|---|---|
+| Bike connected | 523 → 784 Hz | 10 ms (when from a tap) | "Bike connected." | toast | — |
+| Ride started (auto or tap) | 660 → 880 Hz, 120 ms each | — | "Ride started." | live view | once per ride |
+| Auto-paused (only when the sheet appears, i.e. 10 s after `pausedAt`; short stops are silent) | 880 → 660 Hz | — | "Paused." | banner → sheet | — |
+| Manual pause | 660 Hz | 10 ms | "Paused." | sheet | — |
+| Resumed (after a manual pause or a pause that reached the sheet; resuming from the short-stop banner is silent) | 660 → 880 Hz | — (10 ms when tapped) | "Resumed." | — | — |
+| Pedalling while manually paused | soft 440 Hz, 80 ms | — | — | nudge row | once per pause |
+| Lap | 880 Hz | 20-40-20 ms when tapped | "Lap 3. 10 minutes. About 172 watts." | lap toast 6 s | Lap debounce 2 s |
+| Halfway (goal) | 2 × 990 Hz | — | "Halfway. 15 minutes to go." | cue toast | once per ride |
+| Final stretch (5 min / 1 km or 1 mi / 10 % kcal left; when this point comes at or before halfway — time goals ≤ 10 min, distance goals ≤ 2 km or 2 mi — the Halfway cue is dropped and only this one plays) | 2 × 990 Hz | — | "5 minutes left. Finish strong." | cue toast | once per ride |
+| Goal complete | C-E-G chord, 400 ms | — | "Goal complete. 30 minutes done." | ring ✓ + cue toast | once per ride |
+| Weekly goal reached | C-E-G chord | — | "That's your weekly goal. 150 minutes." | cue toast | once per week |
+| Target zone: drifted above / below (state change after 10 s) | 2 × 520 Hz, 80 ms | — | "Ease off a little." / "Push a little." | chip | ≥ 60 s between drift cues |
+| Live personal best (1, 5, 20, 60 min) | 1320 + 1760 Hz chime | — | "New 5-minute best. About 231 watts." | cue toast | 1 / min, once per window per ride |
+| Bike disconnected | 3 × 330 Hz | — | "Bike disconnected. Reconnecting." | sheet | — |
+| Bike reconnected | 990 Hz | — | "Bike reconnected." | toast | — |
+| Heart-rate strap lost / back | 440 Hz / — | — | "Heart-rate strap lost." / — | toast | once per minute |
+| Locked screen touched | — | 30 ms | — | toast | toast once / 3 s |
+| Hold to finish: start · complete | — · — | 10 ms · 40 ms | — | fill → "Saving…" | — |
+| Ride saved (after the save succeeded; also for the "Still riding?" finish and the 60-min auto-finish) | 523 → 659 → 784 Hz | — | "Ride saved. 32 minutes." | summary | — |
+| Periodic update (every 1 km / 5 min / lap) | — | — | "20 minutes. 10.4 kilometres. About 172 watts. Heart rate 141." | — | per setting |
+| Level changed (stepper / picker) | — | 10 ms | — | value | — |
+| Long-press explain opened | — | 10 ms | — | sheet | — |
+| Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
+
+Rules: coach cues (halfway, final stretch, drift, live PR, weekly goal) are not fired in the first **60 s** of a ride
+and are at least **60 s** apart from each other (lap, goal-complete and connection events are exempt). Any one event
+type plays at most once per **30 s** except Lap and the hold. A halfway, final-stretch or weekly-goal cue that is
+blocked by the spacing waits until it is allowed (at most 60 s, then it is dropped); a blocked drift or live-PR cue is
+dropped at once (it would be stale). Zone-change announcements do not exist in v1. Voice numbers use "about" for
+estimated values and the user's units ("miles", "kilometres").
+
+---
+
+## 9. Copy deck
+
+All strings live in `js/ui/strings.js` as `{ key: 'text' }` (English, sentence case; CSS uppercases labels).
+Placeholders are `{name}`; numbers inside strings are pre-formatted by `js/core/format.js`. Units follow the
+setting (km ↔ mi, km/h ↔ mph, kg ↔ lb): a string written with "km" uses "mi" in imperial (format.js supplies the
+unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `–` an en dash for ranges without spaces
+("150–179 W").
+- **Plurals:** a string whose count placeholder is `{n}` may have a `.one` variant (listed as "`.one`: …"); `t(key,
+  params)` uses `key + '.one'` when `params.n === 1` and that key exists. Every count in the app goes through `{n}`.
+- **No icon glyphs in strings** (no ♥ ✓ ⏸ ▲ ↑): views add `i-…` icons beside the text. Typographic characters
+  (· — – › → ≈ ≥) are fine.
+
+### 9.1 App, navigation, generic
+
+| Key | Text |
+|---|---|
+| `app.name` / `app.tagline` | Momentum / Keep the wheel turning. |
+| `app.promise` | Live stats for your bike · Goals that keep you going · Your rides stay on this phone. |
+| `tab.ride` / `tab.history` / `tab.progress` / `tab.settings` | Ride / History / Progress / Settings |
+| `common.done` / `common.cancel` / `common.close` / `common.back` / `common.save` / `common.undo` | Done / Cancel / Close / Back / Save / Undo |
+| `common.gotIt` / `common.later` / `common.notNow` / `common.tryAgain` / `common.change` / `common.edit` | Got it / Later / Not now / Try again / Change / Edit |
+| `common.on` / `common.off` / `common.notSet` / `common.dash` | On / Off / Not set / -- |
+| `common.est` | est. |
+| `unit.w` `unit.wkg` `unit.rpm` `unit.bpm` `unit.km` `unit.mi` `unit.kmh` `unit.mph` `unit.kcal` `unit.kj` `unit.kg` `unit.lb` `unit.min` | W · W/kg · rpm · bpm · km · mi · km/h · mph · kcal · kJ · kg · lb · min |
+| `unit.days` (`.one`) / `unit.weeks` (`.one`) / `unit.rides` (`.one`) | {n} days (1 day) / {n} weeks (1 week) / {n} rides (1 ride) |
+
+### 9.2 Ride home
+
+| Key | Text |
+|---|---|
+| `home.greet.morning` / `.afternoon` / `.evening` / `.night` | Good morning / Good afternoon / Good evening / Hello |
+| `home.greet.withName` | {greeting}, {name} |
+| `week.title` | This week |
+| `week.toGo` | {n} min to go |
+| `week.perDay` (`.one`) | {n} days left · about {perDay} min a day (`.one`: Last day of the week) |
+| `week.done` | Goal done — {value} of {goal} min |
+| `week.doneSub` (`.one`) | {n} days left this week (`.one`: Last day of the week) |
+| `week.ringCentre` | of {goal} min |
+| `week.compact` | {value} of {goal} min this week |
+| `streak.days` | {n}-day streak |
+| `streak.makeIt` | Ride today to make it {n} |
+| `streak.tomorrow` | Back tomorrow to make it {n} |
+| `streak.start` | Ride today to start a streak |
+| `streak.fresh` | New week, fresh ring. |
+| `today.title` / `today.change` | Today's ride / Change |
+| `goal.free` / `goal.freeSub` | Free ride / Ride as long as you like — the ring shows your week. |
+| `goal.time` / `goal.timeSub` | {n} minutes / Pauses don't count. |
+| `goal.distance` / `goal.distanceSub` | {n} km / About {m} min at 80 rpm |
+| `goal.distanceSubPlain` / `goal.distanceSubVirtual` | Counted from your bike's distance / Counted from your virtual speed (est.) |
+| `goal.kcal` / `goal.kcalSub` | {n} kcal / Counted from your estimated power |
+| `goal.zone` / `goal.zoneSub` | {n} min · Zone {z} {name} / {descriptor} · {low}–{high} W · {recipe} |
+| `goal.chip.free` / `.zone` / `.custom` | Free ride / Zone… / Custom… |
+| `goalSheet.title` / `.titlePaused` | Ride goal / Change goal |
+| `goalSheet.tab.free` / `.time` / `.distance` / `.kcal` / `.zone` | Free / Time / Distance / Calories / Zone |
+| `goalSheet.freeText` | Ride as long as you like. The ring shows your weekly goal. |
+| `goalSheet.howLong` | How long? |
+| `goalSheet.noFtp` | Target zones need your FTP — the power you could hold for about an hour. |
+| `goalSheet.noFtpHint` | Not sure? Ride with 20 solid minutes and we'll suggest one. |
+| `goalSheet.setFtp` | Set FTP |
+| `goalSheet.noPower` | This bike doesn't give us power, so target zones aren't available. |
+| `goalSheet.use` | Use this goal |
+| `recipe` | {low}–{high} rpm at level {level} |
+| `bike.yourBike` / `bike.notYet` | Your bike / Not connected yet |
+| `bike.lastRide` / `bike.noRides` | Last ride {day} / No rides yet |
+| `pill.notConnected` / `.connecting` / `.connected` / `.asleep` / `.reconnecting` | Not connected / Connecting… / Connected / Asleep / Reconnecting |
+| `bike.find` / `bike.connect` / `bike.reconnect` / `bike.chooseOther` | Find my bike / Connect bike / Reconnect / Choose another bike |
+| `bike.chooseHint` | In the list, choose ‘{name}’. |
+| `bike.hrStrap` / `bike.hrStrapOn` / `bike.demo` / `bike.disconnect` | HR strap / {bpm} · Strap (after an `i-heart` icon) / Demo ride / Disconnect |
+| `bike.tip` | Tip: pedal a few strokes to wake the console first. |
+| `bike.notListed` | Bike not listed? |
+| `connect.step.choose` / `.chooseFirst` | Choose ‘{name}’ in the list / Choose your bike in the list |
+| `connect.step.connecting` / `.reading` / `.reconnecting` | Connecting… / Reading what your bike can share / Reconnecting to ‘{name}’… |
+| `connect.ok` | Connected — start pedalling |
+| `err.cancelled` | No bike selected. Not in the list? Pedal or press M to wake it, then try again. |
+| `err.permission` | Chrome can't use Bluetooth. Allow Nearby devices in Android Settings › Apps › Chrome › Permissions, and Bluetooth for this site in Chrome › Settings › Site settings. |
+| `err.permissionLegacy` (code `permission-location`) | Chrome needs Location permission, with Location turned on. |
+| `err.permissionFix` | How to fix |
+| `err.btOff` | Bluetooth is off. Turn it on, then tap Connect bike. |
+| `err.gatt` | Couldn't connect. Check that Bluetooth is on, wake the bike (pedal or press M) and close FitShow or any other bike app, then try again. |
+| `err.timeout` | The bike didn't answer. Check that Bluetooth is on, wake the bike and close other bike apps, then try again. |
+| `err.noService` | This device doesn't share ride data Momentum understands. Is it the right bike? |
+| `err.diagnostics` | Diagnostics |
+| `ready.title` / `ready.line` | Ready — start pedalling / Recording starts on its own. |
+| `ready.manualTitle` / `ready.manualLine` | Ready when you are / Tap Start ride to begin. |
+| `ready.cooldownTitle` / `ready.cooldownLine` | Cooling down? / This isn't recorded. Tap Start ride to begin a new ride. |
+| `ready.noDataTitle` / `ready.noDataLine` | Connected, but no ride data yet / Pedal a few strokes. |
+| `ready.noData30` | Still no data. If you're pedalling, open Diagnostics. |
+| `ready.start` | Start ride |
+| `level.row` / `level.rowSub` / `level.rowControl` | Knob level / Match the knob on your bike / Starting resistance |
+| `level.coach` | Set this to your knob position — it makes the power estimate right. |
+| `asleep.title` / `asleep.line` | Bike asleep / Pedal or press M on the console — we'll reconnect on our own. |
+| `lost.title` / `lost.line` | Connection lost / Reconnecting… attempt {n}. |
+| `asleep.next` / `asleep.reconnectNow` | Next try in {s} s / Reconnect now |
+| `unsup.title` / `unsup.body` | Bluetooth bikes need Chrome on Android / This browser can't talk to your bike. Open Momentum in Chrome on your Android phone. Your rides and settings stay here either way. |
+| `unsup.ios` | iPhone browsers don't support Web Bluetooth. |
+| `unsup.httpsTitle` / `unsup.httpsBody` | This page needs a secure address / Bluetooth only works on https:// pages. Open the https address of Momentum. |
+| `unsup.noAdapterTitle` / `unsup.noAdapterBody` | No Bluetooth on this computer / Turn Bluetooth on, or use Chrome on an Android phone. |
+| `unsup.openChrome` / `unsup.copy` / `unsup.copied` / `unsup.demo` | Open in Chrome / Copy link / Link copied / Try the demo ride |
+| `help.title` | Bike not listed? |
+| `help.1` | Wake the console: pedal or press M. It sleeps after 4 minutes. |
+| `help.2` | Close FitShow, Kinomap, Zwift or MyWhoosh — your bike talks to one app at a time. |
+| `help.3` | Move the phone closer to the bike. |
+| `help.4` | Still missing? In Android Settings › Bluetooth, tap the bike and choose Forget, then try again. |
+| `help.5` | Check that Chrome has the Nearby devices permission (Android Settings › Apps › Chrome › Permissions) and that Bluetooth is allowed for this site (Chrome › Settings › Site settings). |
+| `help.showAll` / `help.diag` | Show all devices / Open diagnostics |
+| `strap.title` | Heart-rate strap |
+| `strap.body` | A chest strap is steadier than the hand grips. Wet the strap, put it on, then tap Connect strap. |
+| `strap.connect` / `strap.hint` | Connect strap / Strap not listed? Touch both electrodes to wake it. |
+| `strap.connected` | {name} · {bpm} bpm · Connected (an `i-heart` icon precedes the bpm) |
+| `strap.disconnect` / `strap.forget` | Disconnect / Forget |
+| `strap.grips` | Hand grips: your bike reads heart rate only while you hold both grips. |
+
+### 9.3 Live ride
+
+| Key | Text |
+|---|---|
+| `rhead.left` / `rhead.toGoKm` / `rhead.toGoKcal` | {time} left / {value} km to go / {value} kcal to go |
+| `rhead.withGoal` | {left} · {goal} ("6:19 left · 30 min", "2.4 km to go · 10 km", "6:19 left · Tempo") |
+| `rhead.free` | Free ride · {value} of {goal} min this week |
+| `rhead.demoPrefix` | Demo · |
+| `rhead.paused` / `rhead.pausedFree` | Paused · {left} / Paused (the view adds the `i-pause` icon) |
+| `rhead.over` | +{amount} · {goal} done |
+| `rhead.landSub` / `rhead.landWeek` | {pct}% · {left} / {pct}% · week |
+| `chip.bike` / `chip.hr` / `chip.more` / `chip.lock` (a11y names) | Bike: {status} / Heart rate: {status} / Ride menu / Screen locked — hold to unlock |
+| `banner.short` | Paused · pedal to carry on |
+| `banner.noData` | No data from the bike — pedal or press M to wake it. |
+| `rc.lap` / `rc.pause` / `rc.resume` | Lap / Pause / Resume |
+| `hero.power` / `hero.hr` / `hero.cadence` / `hero.speed` | Power / Heart rate / Cadence / Speed |
+| `hero.ctxPower` / `hero.ctxPowerNoFtp` | avg {avg} · {pct}% FTP / avg {avg} |
+| `hero.ctxHr` / `hero.ctxOther` | avg {avg} · {pct}% max / avg {avg} |
+| `hero.paused` | Paused |
+| `tile.cadence` / `tile.level` / `tile.resistance` / `tile.bpm` / `tile.km` / `tile.mi` / `tile.kcal` / `tile.speed` / `tile.avgPower` | Cadence / Level / Resistance / BPM / KM / MI / KCAL / Speed / Avg power |
+| `tile.avg` | avg {n} |
+| `tile.hrGrips` / `tile.hrGripsNone` / `tile.hrStrap` / `tile.hrNone` | Hold the grips / No reading from the grips — try a strap / Reconnecting strap… / No heart rate |
+| `tile.hrMax` / `tile.kj` | {n}% max / {n} kJ |
+| `zone.full` | Zone {n} · {name} — {descriptor} |
+| `zone.short` | Z{n} {name} |
+| `zone.watts` / `zone.wattsTop` / `zone.wattsBottom` | {low}–{high} W / ≥ {low} W / < {limit} W (Z1; limit = ⌈0.55 × FTP⌉) |
+| `zone.bpm` / `zone.bpmTop` / `zone.bpmBottom` | {low}–{high} bpm / ≥ {low} bpm / < {limit} bpm |
+| `target.in` / `target.above` / `target.below` | On target · {time} / Ease off · {n} W over / Push · {n} W to go |
+| `target.level` / `target.turn` | target {n} / turn to {n} |
+| `page.main` / `page.numbers` / `page.graph` / `page.laps` | Main / All numbers / Graph / Laps |
+| `swipeHint` | Swipe for all numbers → |
+| `nums.now` / `nums.ride` / `nums.laps` | Right now / This ride / Laps |
+| `nums.nowMeta` / `nums.rideMeta` | {time} · Lap {n} / Elapsed {time} incl. pauses |
+| `nums.lapsAuto` / `nums.lapsManual` | Auto lap every {every} / Tap Lap to split your ride |
+| `nums.after` | after {time} |
+| `nums.zonePower` / `nums.zoneHr` | Power zone / Heart-rate zone |
+| `nums.thisLap` / `nums.lastLap` | This lap / Last lap |
+| `nums.kcalFrom.power` / `.hr` / `.bike` | from power / from heart rate / from bike |
+| `label.<key>` (All numbers `.nstat` labels; the key is the §6 `data-metric`) | `power` Power 3 s · `power30s` Power 30 s · `wkg` W/kg · `pctFtp` % of FTP · `cadence` Cadence · `speed` Speed · `heartRate` Heart rate · `hrPctMax` % of max HR · `level` Knob level (controllable bike: Resistance) · `movingTime` Moving time · `elapsed` Elapsed · `paused` Paused · `distance` Distance · `avgSpeed` Avg speed · `maxSpeed` Max speed · `avgPower` Avg power · `maxPower` Max power · `np` Weighted · NP · `if` Intensity · IF · `tss` Training load · TSS · `vi` Variability · VI · `kj` Work · `kcal` Calories · `avgCadence` Avg cadence · `maxCadence` Max cadence · `revolutions` Revolutions · `avgHr` Avg heart rate · `maxHr` Max heart rate · `avgLevel` Avg level · `best60` Best 1 min · `best300` Best 5 min · `best1200` Best 20 min · `onTarget` On target · `timeInZones` Time in zones |
+| `nums.zoneLine` | {label} — Zone {n} · {name} — {descriptor} |
+| `graph.whole` / `graph.last10` / `graph.lane.hr` / `.cadence` / `.level` / `graph.empty` | Whole ride / Last 10 min / Heart rate / Cadence / Level / The graph fills in as you ride. |
+| `graph.zones` / `graph.zonesPower` / `graph.zonesHr` | Time in zones / Power / Heart rate |
+| `laps.card` / `laps.started` / `laps.autoNote` / `laps.manualNote` | Lap {n} / started at {time} / Auto lap: every {every} · change in Settings / Tap Lap to split your ride. |
+| `laps.col` | # · Time · km · W · rpm · bpm |
+| `lock.toast` | Locked — hold the lock for 1 second |
+| `lock.dialogTitle` / `lock.unlock` / `lock.keep` | Unlock the screen? / Unlock / Keep locked |
+| `menu.title` / `menu.lock` / `menu.goal` / `menu.strap` / `menu.sounds` / `menu.voice` / `menu.fullscreen` / `menu.diag` / `menu.discard` | Ride / Lock screen / Change goal / Heart-rate strap / Sounds / Spoken updates / Full screen / Help & diagnostics / Discard ride |
+| `conn.status` / `conn.connected` / `conn.reconnecting` | Status / Connected / Reconnecting (attempt {n}) |
+| `conn.lastData` / `conn.lastDataValue` / `conn.battery` / `conn.batteryValue` | Last data / {s} s ago / Battery / {n} % |
+| `conn.power` / `conn.powerEst` / `conn.powerBike` | Power / estimated from cadence × knob level / from the bike |
+| `demo.title` / `demo.cadence` / `demo.grips` / `demo.stop` / `demo.drop` / `demo.leave` | Demo bike / Cadence / Hold the grips / Stop pedalling / Drop the connection / Leave demo |
+| `knob.title` / `knob.titleControl` / `knob.now` / `knob.lead` | Knob level / Resistance / now {n} / Turn the knob on your bike, then tap the same number. |
+| `knob.note` | Your bike doesn't measure power. Momentum estimates it from your cadence and this level — great for comparing your own rides. |
+| `knob.set` / `knob.noChange` | Level {n} / The bike didn't change resistance. |
+| `back.title` / `back.body` / `back.keep` / `back.pause` | Ride in progress / Pause first, then hold Finish to end it. / Keep riding / Pause ride |
+| `back.pausedToast` | Your ride is paused. Hold Finish to end it. |
+| `explain.makeBig` | Make this the big number |
+| `explain.how` | How it's worked out |
+
+### 9.4 Paused, finish, resume, discard
+
+| Key | Text |
+|---|---|
+| `pause.auto.title` / `.line` | Auto-paused / Start pedalling to resume |
+| `pause.manual.title` / `.line` | Paused / Tap Resume when you're ready |
+| `pause.lost.title` / `.line` | Bike disconnected / Reconnecting… attempt {n} · next try in {s} s |
+| `pause.asleep.title` / `.line` | Bike asleep / Pedal or press M on the console — we'll reconnect on our own. |
+| `pause.failing.title` / `.line` | Still can't reach the bike / Check that Bluetooth is on. Pedal or press M to wake the bike, then tap Reconnect. |
+| `pause.noDevice.title` / `.line` | Connect your bike to continue / Pedal or press M to wake it, then tap Connect bike. |
+| `pause.btOff.title` / `.line` | Bluetooth is off / Turn Bluetooth on — we'll reconnect on our own. |
+| `pause.auto.noData` | No data from the bike — pedal or press M to wake it. (same text as `banner.noData`) |
+| `pause.safe` | Your ride is safe — {time} recorded. |
+| `pause.timerCaption` | Paused |
+| `pause.sofar.time` / `.distance` / `.kcal` / `.avgPower` / `.avgCadence` / `.avgHr` / `.avgLevel` / `.onTarget` / `.toGo` / `.avgSpeed` | Time / Distance / Calories / Avg power / Avg cadence / Avg HR / Avg level / On target / To go / Avg speed |
+| `pause.goalbar` | {goal} · {value} / {target} |
+| `pause.level` | Knob level |
+| `pause.nudge` | You're pedalling — tap Resume to record. |
+| `pause.still` / `pause.keep` / `pause.finishSave` | Still riding? / Keep paused / Finish and save |
+| `pause.hint` | Your bike sleeps after 4 minutes without pedalling — pedal or press M to wake it. |
+| `pause.resume` / `pause.reconnect` / `pause.connect` | Resume / Reconnect now / Connect bike |
+| `hold.label` / `hold.holding` / `hold.early` / `hold.saving` / `hold.reduced` | Hold to finish / Keep holding to finish… / Hold a little longer to finish / Saving… / Hold · {pct} % |
+| `finish.title` / `finish.body` | Finish this ride? / {time} · {distance} will be saved. Tip: press and hold to finish straight away. |
+| `finish.keep` / `finish.save` | Keep riding / Finish and save |
+| `short.title` / `short.discard` / `short.save` | That was a short one ({time}). Save it anyway? / Discard / Save |
+| `saveErr.title` / `saveErr.body` / `saveErr.export` / `saveErr.retry` | We couldn't save this ride / Your phone's storage is full. Free some space, then try again. The ride is safe until then. / Export as file / Try again |
+| `resume.link` | Ended too soon? **Resume ride** · {countdown} |
+| `resume.toast` | Ride resumed — tap Resume when you're ready. |
+| `discard.title` / `discard.body` / `discard.keep` / `discard.ok` / `discard.toast` | Discard this ride? / {time} of riding will be deleted. / Keep ride / Discard / Ride discarded |
+| `autoFinish.banner` / `autoFinish.short` | Saved after 60 minutes paused. / Short ride discarded after 60 minutes paused. |
+| `persist.toast` | Rides are stored on this phone. Back them up in Settings. |
+
+### 9.5 Cues and toasts
+
+| Key | Toast text | Voice text |
+|---|---|---|
+| `cue.start` | Ride started | Ride started. |
+| `cue.pause` / `cue.resume` | — | Paused. / Resumed. |
+| `cue.lap` | Lap {n} · {time} · {watts} W ({delta}) · {rpm} rpm · {bpm} bpm | Lap {n}. {minutes}. About {watts} watts. |
+| `cue.half` | Halfway — {left} to go | Halfway. {left} to go. |
+| `cue.lastTime` / `cue.lastKm` / `cue.lastKcal` | 5 minutes left. Finish strong. / {n} km to go. / {n} kcal to go. | same without "Finish strong." for km / kcal |
+| `cue.goal` | Goal complete! Keep going or stop when you're ready. | Goal complete. {goal} done. |
+| `cue.week` | That's your weekly goal — {goal} minutes! | That's your weekly goal. {goal} minutes. |
+| `cue.above` / `cue.below` | Ease off — aim for {low}–{high} W | Ease off a little. / Push a little. |
+| `cue.pr` | New {window} best — {watts} W est. | New {window} best. About {watts} watts. |
+| `cue.bikeLost` / `cue.bikeBack` | — (sheet) / Bike reconnected | Bike disconnected. Reconnecting. / Bike reconnected. |
+| `cue.strapLost` / `cue.strapBack` | Heart-rate strap lost — reconnecting / Heart-rate strap back | Heart-rate strap lost. / — |
+| `cue.periodic` | — | {minutes}. {distance}. About {watts} watts. Heart rate {bpm}. |
+| `cue.saved` | — | Ride saved. {minutes}. |
+| `toast.gap` | No data for {gap} while the screen was off. | — |
+| `toast.wake` | Screen may turn off. Increase the screen timeout in Android settings. | — |
+| `toast.level` | Level {n} | — |
+| `toast.connected` | Connected — start pedalling | Bike connected. |
+
+Voice formats: minutes as "20 minutes" / "1 hour 5 minutes" ("1 minute" for one); distance "10.4 kilometres" /
+"6.5 miles" ("1 kilometre", "1 mile"); windows "1-minute", "5-minute", "20-minute", "60-minute". Parts without data
+are left out of `cue.lap` and `cue.periodic` (no "Heart rate --").
+
+### 9.6 Metric explanations (long-press sheet)
+Each entry: **title · jargon** (sheet head), **what it means** (`.explain__text`), **how it's worked out**
+(`.explain__how`). `{est}` sentences are added only when the value is estimated; `{teb6}` lines only on manual-knob
+bikes. Keys stored as `explain.<key>.title` / `.text` / `.how`. Aliases (no own row): `best60`, `best300`,
+`best1200` → `bestEfforts`; `timePerLevel` → `level`; `lap` → `movingTime`. With heart-rate-reserve zones (the
+ride's, or the profile's effective zone method, is `hrr`) `hrZone` uses `explain.hrZone.howHrr`: "Based on your
+heart-rate reserve: max {maxHr} bpm ({from}) minus resting {restHr} bpm. Each zone starts at your resting heart rate
+plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
+
+| Key | Title · jargon | What it means | How it's worked out |
+|---|---|---|---|
+| `power` | Power · watts | How hard you're pushing the pedals right now, averaged over 3 seconds. More watts means more work. | {est} Your bike can't measure power. Momentum estimates it from your cadence and the knob level you set, using a model for this kind of bike, then applies your calibration ({cal} %). Great for comparing your own rides — not comparable with a power meter. (bike source: "Reported by your bike.") |
+| `power30s` | Power, 30-second average | Your power smoothed over the last 30 seconds — steadier than the big number. | Average of the last 30 seconds of power. |
+| `avgPower` | Average power | Your average power since the start. Moments of coasting count as zero. | Total work divided by recorded time, so short stops count as 0 W. |
+| `maxPower` | Max power | Your highest one-second power in this ride. | Highest single reading. |
+| `np` | Weighted power · NP | Surges cost more than steady riding. This is the steady power that would have felt the same as your ride. | 30-second rolling power, raised to the 4th power, averaged, then the 4th root. Needs 30 seconds of riding. |
+| `if` | Intensity · IF | How hard the ride was compared with your FTP. 0.75 is an endurance ride, 0.85 tempo, 1.00 an all-out hour. | Weighted power ÷ FTP ({ftp} W). |
+| `tss` | Training load · TSS | How much training this ride gave you, from its length and intensity. One all-out hour is 100. | 100 × hours × intensity². Without an FTP we use your "How did it feel?" answer instead. |
+| `vi` | Variability · VI | How even your effort was. 1.00 is perfectly steady; above 1.10 means lots of surges. | Weighted power ÷ average power. |
+| `kj` | Work · kJ | The energy your legs put into the pedals. On a bike, kilojoules of work are close to the calories you burn. | Sum of power × time, in kilojoules. |
+| `wkg` | Watts per kg | Power divided by your weight — fair when comparing riders or yourself at a different weight. | Power ÷ your weight ({weight}). |
+| `pctFtp` | % of FTP | Today's effort as a share of the power you could hold for about an hour. | Power ÷ FTP ({ftp} W). |
+| `ftp` | FTP · functional threshold power | The highest power you could hold for about an hour. It sets your power zones and training load. | Set by you, or suggested as 95 % of your best 20 minutes. We never change it without asking. |
+| `powerZone` | Power zone | Seven effort bands from Recovery to Sprint, based on your FTP. Right now: Zone {n} · {name} — {descriptor}. | Uses your 3-second power. Z1 under 55 % of FTP · Z2 55–75 % · Z3 75–90 % · Z4 90–105 % · Z5 105–120 % · Z6 120–150 % · Z7 above 150 %. |
+| `timeInZones` | Time in zones | How long you spent in each effort band during this ride. | Every second of riding counts in the zone of that second's power (or heart rate). |
+| `bestEfforts` | Best efforts | Your highest average power over 5 seconds, 1, 5, 20 and 60 minutes. A PR beats every earlier ride. | The best stretch of each length anywhere in the ride. |
+| `powerCurve` | Power curve | Your best average power for every duration, from a few seconds to the whole ride. Higher is stronger. | The best effort of each length, drawn on a time scale that stretches short efforts. |
+| `cadence` | Cadence · rpm | Pedal turns per minute. 80–95 rpm suits most riders. | {teb6} Measured by your bike's pedal sensor — the one number your bike truly measures. |
+| `avgCadence` | Average cadence | Your average pedalling speed, not counting stops. | Average of every second with cadence above zero. |
+| `maxCadence` | Max cadence | Your fastest pedalling in this ride. | Highest single reading. |
+| `revolutions` | Revolutions | How many times the pedals went round. | Cadence added up over time. |
+| `level` | Knob level | The resistance you set with the knob on your bike: 1 is lightest, {n} is hardest. Your bike can't report it, so tell Momentum when you turn the knob — it's used to estimate your power. (controllable bike: "The resistance Momentum sets on your bike.") | Tap − or +, or tap the number to pick a level. |
+| `speed` | Speed | Exercise bikes don't move. This is the speed your bike's console shows, worked out from your cadence. (virtual: "The speed you'd ride on a flat road at this power, for your weight.") | {est} for virtual: road physics with your weight and a typical road position. |
+| `avgSpeed` / `maxSpeed` | Average / max speed | Your average speed while pedalling (pauses don't count) and your fastest moment. | Distance ÷ moving time; highest single reading. |
+| `avgLevel` / `maxLevel` | Average / max knob level | The knob level you rode at on average (weighted by time) and the highest one you used. | From the levels you set during the ride. |
+| `distance` | Distance | How far you'd have gone at that speed. | Speed added up over moving time. |
+| `heartRate` | Heart rate · bpm | Beats per minute, from the hand grips (only while you hold them) or a chest strap. | Hold both grips with relaxed hands for a reading. A strap is steadier and works hands-free. |
+| `hrZone` | Heart-rate zone | Five bands from Very light to Maximum. Right now: Zone {n} · {name} — {descriptor}. | Based on your max heart rate ({maxHr} bpm, {from}): Z1 under 60 % · Z2 60–70 % · Z3 70–80 % · Z4 80–90 % · Z5 above 90 %. |
+| `hrPctMax` | % of max heart rate | Your heart rate as a share of your maximum. | Heart rate ÷ max heart rate ({maxHr} bpm). |
+| `avgHr` / `maxHr` | Average / max heart rate | Your average and highest heart rate, not counting moments without a reading. | — |
+| `ef` | Efficiency · EF | Weighted power ÷ average heart rate. It rises as your aerobic fitness improves — compare similar rides. | Needs a steady heart-rate reading for most of the ride. |
+| `decoupling` | Heart-rate drift · Pw:HR | How much your heart rate crept up compared with your power in the second half. Under 5 % means solid endurance. | Compares power ÷ heart rate in the two halves of the ride. Needs 20 minutes with heart rate. |
+| `kcal` | Calories · kcal | The energy your body used. Every calorie number is an estimate. | From power (default): work in kJ ≈ calories, assuming your body is about 24 % efficient. From heart rate: the Keytel formula with your age, weight and sex. From the bike: your console's own figure. |
+| `movingTime` | Moving time | Time you were pedalling. Pauses don't count. | — |
+| `elapsed` | Elapsed time | Time since the ride started, pauses included. | — |
+| `paused` | Paused time | Time the ride was paused. | Time the ride was paused, automatically or by you: elapsed time minus recorded time. |
+| `onTarget` | On target | Time your power was inside {zoneShort} ({low}–{high} W). Recipe for your bike: {recipe}. | Counts every second with 3-second power inside the band. |
+| `goal` | Ride goal | Your goal for this ride: {goal}. The ring fills as you go; the ride never stops on its own. | — |
+| `weeklyGoal` | Weekly goal | Minutes of riding this week, Monday to Sunday. 150 minutes is the WHO recommendation for moderate activity. | Demo rides don't count. |
+| `streak` | Streaks | Ride streak: days in a row with at least 10 minutes of riding. Goal streak: weeks in a row you reached your weekly goal. | Today still counts until midnight. |
+| `fitness` | Fitness · CTL | Your training load averaged over the last six weeks. It rises slowly as you train regularly. | Exponential average of daily training load over 42 days. |
+| `fatigue` | Fatigue · ATL | Your training load averaged over the last week. It jumps after hard days and drops with rest. | Exponential average over 7 days. |
+| `form` | Form · TSB | Fitness minus fatigue, as of yesterday. Positive means fresh; slightly negative means you're building; very negative means time to rest. | Yesterday's fitness − yesterday's fatigue. |
+| `records` | Records | Your best numbers ever (or this year, or the last 90 days). Demo rides don't count. | {est} Estimated-power records only compare with your own rides on this bike. |
+| `rpe` | How did it feel? | Your own rating of the effort, from Easy to All out. | Used for training load when there's no FTP. |
+
+### 9.7 Summary, celebrations, insights
+
+| Key | Text |
+|---|---|
+| `sum.saved` / `sum.share` | Ride saved / Share |
+| `sum.export.tcx` / `.csv` / `.copy` / `.copied` | Export TCX (Strava, Garmin) / Export CSV / Copy summary text / Summary copied |
+| `cel.pr.over` / `cel.pr.title` / `cel.pr.sub` | New personal best / {record} · {value} / +{delta} on your best |
+| `cel.goal.over` / `cel.goal.sub` / `cel.goal.subZone` | Goal complete / +{amount} over / {time} on target |
+| `cel.week.over` / `cel.week.title` / `cel.week.sub` (`.one`) / `cel.week.subLast` | Weekly goal / {value} of {goal} minutes / Done with {n} days to spare (`.one`: Done with 1 day to spare) / Done on the last day of the week (n = 0) |
+| `cel.streak.over` / `cel.streak.days` / `cel.streak.weeks` / `cel.streak.sub` | Streak / {n} days in a row / {n} weeks in a row / Best: {best} ("9 days" / "11 weeks") |
+| `cel.demo.title` / `cel.demo.line` | Demo ride. / Demo rides aren't counted in your progress. |
+| record names | 5-s power · 1-min power · 5-min power · 20-min power · 60-min power · Longest ride · Farthest ride |
+| `ach.goal` / `ach.week` / `ach.streak` | Goal complete / This week / Streak |
+| `ach.delta.best` / `ach.delta.zone` / `ach.delta.over` | +{delta} on your best / {time} in Zone {z} / +{amount} over |
+| `ach.week.value` / `ach.week.delta` | {value} of {goal} min / Weekly goal done |
+| `sum.big3.time` / `sum.big3.kcal` / `sum.big3.avgPower` / `sum.big3.avgHr` | Time / kcal / Avg W / Avg bpm (the distance label is the unit word, "km" / "mi") |
+| `bests.title` / `bests.col` | Best efforts / Time · W · W/kg · Rank · vs best |
+| `bests.window.5` / `.60` / `.300` / `.1200` / `.3600` | 5 s / 1 min / 5 min / 20 min / 60 min |
+| `bests.rank.1` / `.2` / `.3` / `bests.vsBest` | PR / 2nd / 3rd / {signed} W |
+| `sum.laps.col` | # · Time · km · Avg W · NP · rpm · bpm · Δ W |
+| `rename.title` / `rename.placeholder` | Ride name / Evening ride |
+| `rideName.morning` / `.lunch` / `.afternoon` / `.evening` / `.night` / `.zone` | Morning ride / Lunch ride / Afternoon ride / Evening ride / Night ride / {zoneName} ride — chosen by start hour: 05:00–10:59 morning, 11:00–13:59 lunch, 14:00–16:59 afternoon, 17:00–21:59 evening, else night; zone goals use the zone name ("Tempo ride") |
+| `rpe.title` / `rpe.2` / `.4` / `.6` / `.8` / `.10` | How did it feel? / Easy / Moderate / Hard / Very hard / All out |
+| `ftp.suggest.ride` | Your best 20 minutes today: {best} W. That suggests an FTP of {ftp} W (now {current} W). |
+| `ftp.suggest.progress` | Your best 20 minutes ({best} W, {date}) suggests an FTP of {ftp} W. Now: {current} W. |
+| `ftp.suggest.none` | You haven't set an FTP. Your rides suggest {ftp} W. |
+| `ftp.use` / `ftp.applied` / `ftp.applyEarlier` | Use {ftp} W / FTP updated / Apply to earlier rides |
+| `nudge.profile` / `nudge.add` | Add your weight and age so calories and heart zones fit you. / Add |
+| card titles | Power · Power · heart rate · cadence · Zones · Heart rate · Cadence, speed & level · Best efforts · Laps · Power curve · Notes · About this data |
+| `sum.noPower` | This bike doesn't give us power, so these numbers aren't available. |
+| `sum.noFtp` / `sum.setFtp` | Set your FTP to see effort zones. / Set FTP |
+| `sum.loadRpe` | from your effort rating |
+| `sum.elapsedCaption` | Elapsed {elapsed} · paused {paused} |
+| `dq.powerEst` / `dq.powerBike` | Power estimated from your cadence × knob level · calibration {cal} % / Power from the bike |
+| `dq.hrGrips` / `dq.hrStrap` | From the grips — {pct} % of the ride had a reading / From your strap |
+| `dq.speedBike` / `dq.speedVirtual` | Speed and distance from your bike (worked out from cadence) / Speed and distance estimated from power |
+| `dq.kcal` | Calories {from} |
+| `dq.profile` | FTP {ftp} W · {weight} · max HR {maxHr} ({from}) |
+| `dq.device` | {name} · {protocol} |
+| `sum.timePerLevel` | Level {n} · {time} |
+| `sum.delete` / `sum.deleteConfirm` / `sum.deleted` | Delete ride / Delete this ride? You can undo for 10 seconds. / Ride deleted |
+| `detail.recalc` / `detail.recalcConfirm` | Recalculate with current settings / This updates this ride's power, zones and training load. |
+| `notes.placeholder` | How was it? Anything to remember? |
+
+**Insight** (`metrics.insights`, shown in the `.insight` card; the title also feeds the Plain celebration):
+- **Title** (first match): demo → "Demo ride." · first non-demo ride → "Good start." · any personal best, or training
+  load ≥ 100 → "Strong ride." · training load < 25 or moving time < 15 min → "Easy does it." · else "Nice ride."
+  (Load unknown — no FTP and no rating yet — skips the load tests; the insight is not recomputed after the rating.)
+  A ride that averaged Tempo or harder (intensity ≥ 0.76 as shown) is never "Easy does it.": a short hard ride gets
+  "Nice ride.", and its recovery hint below uses the 25–149 sentence instead of the easy-spin one.
+- **Effort sentence:**
+  - With power zones: take zones holding ≥ 10 % of the ride, by time. One zone ≥ 70 % → "Mostly **{A}**." Otherwise
+    → "Mostly **{A}** and **{B}**." Then add, first match: best 5-min ≥ 105 % FTP → ", with one strong 5-minute push";
+    best 1-min ≥ 120 % FTP → ", with a hard 1-minute burst". Then the recovery hint by training load: < 25 → "An easy
+    spin — good for recovery." · 25–149 → "You should feel fresh again by tomorrow." · 150–300 → "Expect to feel it
+    tomorrow; fine the day after." · > 300 → "Take a few easy days."
+    Example: "Mostly **Endurance** and **Tempo**, with one strong 5-minute push. You should feel fresh again by
+    tomorrow."
+  - Power but no FTP: "{duration} at {avg} W on average. Set your FTP to see which effort zones you rode in."
+  - No power: "{duration} at {avgCadence} rpm on average."
+- **Week line:** goal met → "Weekly goal done: {week} of {goal} min." · else "This week: {week} of {goal} min —
+  {remaining} to go." · demo → "Demo rides don't count toward your week."
+- **Insight keys** (`strings.insightText` composes them; `{a}`, `{b}` are zone names in `<b>`):
+
+| Key | Text |
+|---|---|
+| `ins.title.<code>` for the codes of `metrics.insights`: `demo` / `good-start` / `strong` / `easy` / `nice` | Demo ride. / Good start. / Strong ride. / Easy does it. / Nice ride. |
+| `ins.mostly1` / `ins.mostly2` | Mostly {a}{push}. / Mostly {a} and {b}{push}. |
+| `ins.push.5min` / `ins.push.1min` | , with one strong 5-minute push / , with a hard 1-minute burst |
+| `ins.rec.easy` / `.fresh` / `.tomorrow` / `.rest` | An easy spin — good for recovery. / You should feel fresh again by tomorrow. / Expect to feel it tomorrow; fine the day after. / Take a few easy days. |
+| `ins.noFtp` / `ins.noPower` | {duration} at {avg} W on average. Set your FTP to see which effort zones you rode in. / {duration} at {avgCadence} rpm on average. |
+| `ins.week.met` / `ins.week.left` / `ins.week.demo` | Weekly goal done: {week} of {goal} min. / This week: {week} of {goal} min — {remaining} to go. / Demo rides don't count toward your week. |
+
+### 9.8 History
+
+| Key | Text |
+|---|---|
+| `hist.title` / `hist.backup` / `hist.restore` | History / Back up all rides / Restore a backup |
+| `hist.month.rides` / `.time` / `.kcal` | Rides / Time / kcal (the distance cell's label is the unit word "km" / "mi") |
+| `hist.month.trend` | {pct}% vs {month} (the view adds `i-arrow-up` / `i-arrow-down`) |
+| `hist.week.this` / `hist.week.last` | This week / Last week |
+| `hist.week.totals` (`.one`) | {n} rides · {time} · {distance} (`.one`: 1 ride · {time} · {distance}) |
+| `hist.goal` / `hist.demo` / `hist.pr` | Goal / Demo / PR |
+| `hist.row.meta` | {clock} · {time} · {distance} |
+| `hist.row.sheet.rename` / `.tcx` / `.csv` / `.delete` | Rename / Export TCX / Export CSV / Delete |
+| `hist.dayRides` | Rides on {day} |
+| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides yet / Your rides will show up here. They stay on this phone. / Start a ride / Try a demo ride |
+| `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
+| `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
+| `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} rides? (`.one`: Restore 1 ride?) / Merge / Replace / This deletes the rides on this phone first. / Restore |
+| `restore.done` / `restore.bad` | Restored: {added} added, {skipped} already here. / This file isn't a Momentum backup. |
+
+### 9.9 Progress
+
+| Key | Text |
+|---|---|
+| `prog.title` | Progress |
+| `prog.goal.over` / `prog.goal.big` / `prog.goal.sub` / `prog.goal.edit` | Weekly goal · {pct}% / {value} min to go / same text as `week.perDay` (with its `.one`) / Edit goal |
+| `prog.streak.ride` / `prog.streak.goal` / `prog.streak.best` / `prog.streak.zero` | Ride streak / Goal streak / Best {value} / Ride today to start one |
+| `prog.load.title` / `prog.fitness` / `prog.fatigue` / `prog.form` | Fitness & form / Fitness / Fatigue / Form |
+| `prog.form.fresh` / `.balanced` / `.building` / `.over` | Fresh / Balanced / Building / Overreaching |
+| `prog.advice.fresh` / `.balanced` / `.building` / `.over` | Good day for a hard ride. / Steady training — keep mixing easy and harder rides. / Fitness is growing. Keep easy days easy. / Fatigue is high. Take a rest day. |
+| `prog.ramp` | Fitness {signed} this week. |
+| `prog.loadNote` | Fitness is your training load averaged over six weeks, fatigue over one. Form is fitness minus fatigue — slightly negative means you're building. |
+| `prog.baseline` (`.one`) | Building your baseline — {n} more days. (`.one`: Building your baseline — 1 more day.) |
+| `prog.minutes.title` / `prog.range.12w` / `prog.range.1y` / `prog.goalLine` | Minutes per week / 12 weeks / 1 year / Goal |
+| `prog.curve.title` / `prog.curve.all` / `prog.curve.90` / `prog.curve.ride` | Power curve / All time / Last 90 days / This ride |
+| `prog.rec.title` / `prog.rec.all` / `prog.rec.year` / `prog.rec.90` / `prog.rec.new` | Records / All time / This year / 90 days / New |
+| record rows | Best 5 s · Best 1 min · Best 5 min · Best 20 min · Best 60 min · Longest ride · Farthest ride · Most work · Highest training load · Longest ride streak |
+| `prog.totals` / columns / rows | Totals / This week · This month · This year · All time / Rides · Time · Distance · Calories |
+| `prog.ftp.title` / `prog.ftp.user` / `prog.ftp.suggested` / `prog.ftp.none` | FTP / Set by you · {date} / Suggested by Momentum · {date} / Not set — we'll suggest one after a ride with 20 solid minutes. |
+| `prog.empty` / `prog.noPower` | Ride 3 times to see trends. / Power records need power data. |
+
+### 9.10 Settings
+Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,
+`set.<group>.<row>.help` and `set.<group>.<row>.<option>`. Additional strings:
+
+| Key | Text |
+|---|---|
+| `set.title` | Settings |
+| groups | You · Goals · Riding · Sound & voice · Bike · Heart-rate strap · Your data · App |
+| `set.units.metric` / `set.units.imperial` | Metric · kg, km / Imperial · lb, mi |
+| `set.maxhr.age` / `set.maxhr.known` | From my age (≈ {n} bpm) / I know mine |
+| `set.ftp.know` / `set.ftp.auto` / `set.ftp.autoSub` | I know my FTP / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
+| `set.autolap.off` / `.5min` / `.10min` / `.5km` / `.10km` | Off / Every 5 min / Every 10 min / Every 5 km / Every 10 km |
+| `set.applyNext` | Changes apply to your next ride. |
+| `set.wake.offWarn` | Without this, Android may stop Momentum when the screen turns off and your ride stops recording. |
+| `set.test` / `set.testVoice` | Play a test / Momentum is ready. |
+| `set.bike.forget` / `set.bike.forgetConfirm` | Forget this bike / Forget {name}? You'll pick it from the list next time. |
+| `set.power.bikeWarn` | Your bike's own figure ignores the knob. Use Estimate unless you know better. |
+| `set.cal.example` | Example: 90 rpm at level 8 → {w} W. |
+| `set.cal.note` | Changes make new rides harder to compare with old ones. Apply to earlier rides too? |
+| `set.storage.ok` / `set.storage.no` / `set.storage.protect` / `set.storage.na` | {size} · protected (+ `i-check`) / {size} · not protected / Protect / Storage details aren't available in this browser. |
+| `set.backup.last` / `set.backup.never` | Last backup: {date} / Last backup: never |
+| `set.recalc` / `set.recalcConfirm` / `set.recalcDone` (`.one`) | Recalculate all rides / This updates power, zones and training load of every ride with your current settings. / Updated {n} rides. (`.one`: Updated 1 ride.) |
+| `set.demoDelete` / `set.demoDeleteConfirm` (`.one`) | Delete demo rides / Delete {n} demo rides? (`.one`: Delete 1 demo ride?) |
+| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride and setting on this phone? / Type DELETE to confirm. / DELETE |
+| `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
+| `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
+| `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
+| `set.about` / `set.privacy` | About & privacy / No account. Your rides never leave this phone. |
+| `valid.high` / `valid.low` | That looks high — check it? / That looks low — check it? |
+
+### 9.11 Onboarding
+
+| Key | Text |
+|---|---|
+| `onb.skip` | Skip |
+| `onb.1.point1` / `.point2` / `.point3` | Connects to your bike over Bluetooth / Goals and streaks that keep you going / Your rides stay on this phone — no account |
+| `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
+| `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
+| `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
+| `onb.2.maxhrEst` / `onb.2.maxhrKnow` / `onb.2.maxhr` | Estimated max heart rate: {n} bpm · / I know mine / Max heart rate |
+| `onb.2.ftp` / `onb.2.ftpKnow` / `onb.2.ftpKnowSub` / `onb.2.ftpAuto` / `onb.2.ftpAutoSub` | FTP — the power you could hold for about an hour / I know my FTP / Enter it in watts / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
+| `onb.2.continue` | Continue |
+| `onb.3.title` / `onb.3.lead` / `onb.3.who` / `onb.3.custom` | Your weekly goal / How many minutes a week? / 150 minutes a week is the WHO recommendation for moderate activity. / Custom |
+| `onb.3.install` / `onb.3.installBtn` | Install Momentum — opens full screen, works offline. / Install |
+| `onb.3.connect` / `onb.3.later` / `onb.3.unsupported` | Connect bike / Later / Open Momentum in Chrome on Android to connect your bike. |
+
+### 9.12 Install, update, recovery, data, errors
+
+| Key | Text |
+|---|---|
+| `install.title` / `install.body` / `install.btn` / `install.done` | Install Momentum / Full screen, works offline, one tap from your home screen. / Install / Momentum installed. |
+| `update.toast` / `update.reload` | A new version of Momentum is ready. / Reload |
+| `recover.title` / `recover.body` | Pick up where you left off? / Unfinished ride from {day}, {clock} — {time} · {distance} · {kcal} kcal. |
+| `recover.resume` / `recover.save` / `recover.discard` / `recover.discardConfirm` | Resume ride / Save ride / Discard / Discard this ride? It can't be undone. |
+| `err.idb` | Rides can't be saved in this browser mode. Open Momentum normally to keep your rides. |
+| `window.title` / `window.body` / `window.use` | Momentum is open in another window / Use that window, or move Momentum here. / Use here |
+| `err.generic` | Something went wrong. Try again — your rides are safe. |
+| `export.saved` | Saved to Downloads. |
+| `diag.title` / `diag.copy` / `diag.copied` / `diag.back` / `diag.noBike` | Diagnostics / Copy report / Report copied / Back to ride / No bike connected. Connect one to see live data. |
+| `diag.sections` | Connection · What your bike shares · Live values · Power check · Machine status · Log · Bluetooth services · Tools |
+| `diag.caps.declared` / `.seen` / `.used` | Declared / Seen in data / Used as |
+| `diag.powerCheck` | Bike {bike} W · Estimate {est} W at {rpm} rpm, level {level} |
+| `diag.log.all` / `.rx` / `.tx` / `.err` / `diag.log.copy` | All / Received / Sent / Errors / Copy log |
+| `diag.test.sound` / `.voice` / `.vibrate` | Test sound / Test voice / Test vibration |
+| `diag.connectAll` / `diag.useDemo` | Connect (show all devices) / Use the demo bike |
+
+### 9.13 Screen-reader strings (`#sr-live` announcements and hidden labels)
+
+| Key | Text |
+|---|---|
+| `sr.rideH1` | Ride in progress |
+| `sr.started` / `sr.paused` / `sr.autoPaused` / `sr.resumed` | Ride started / Ride paused / Ride paused automatically / Ride resumed |
+| `sr.lap` | Lap {n} started. Last lap {time}, {watts} watts. |
+| `sr.bikeLost` / `sr.bikeBack` | Bike disconnected. Your ride is safe. / Bike reconnected |
+| `sr.goal` / `sr.pr` / `sr.saved` | Goal complete / New personal best: {record}, {value} / Ride saved |
+| `sr.locked` / `sr.unlocked` | Screen locked. Hold the lock button for 1 second to unlock. / Screen unlocked |
+| `sr.tile` | {label}, {value} {unit}{, estimated}{, zone {n}, {zoneName}}{, target {low} to {high}} |
+| `sr.holdHint` | Press and hold, or activate to confirm. |
+
+### 9.14 Charts (readouts and accessible summaries)
+
+| Key | Text |
+|---|---|
+| `chart.trend` / `chart.lanes.power` / `.hr` / `.cadence` / `.level` | Power · last 10 min / Power / Heart rate / Cadence / Level |
+| `chart.readout.ride` | {time} · {watts} W · Z{z} · {bpm} bpm · {rpm} rpm · level {level} (parts without data left out) |
+| `chart.readout.curve` / `chart.readout.volume` / `chart.readout.fitness` | {window} · {watts} W · {date} / Week of {date} · {minutes} min · {rides} / {date} · Fitness {ctl} · Fatigue {atl} · Form {tsb} |
+| `chart.aria.ride` | Power over {duration}, average {avg} watts, mostly zone {z} |
+| `chart.aria.curve` / `chart.aria.fitness` / `chart.aria.volume` | Power curve, best 5 minutes {w5} watts, best 20 minutes {w20} watts / Fitness {ctl}, fatigue {atl}, form {tsb} / Minutes per week for {weeks} weeks, this week {minutes} |
+| `chart.ftp` / `chart.goal` / `chart.empty.power` | FTP / Goal {goal} / Power records need power data. |
+| `zmix.aria` | Mostly zone {a} and zone {b} (one zone: Mostly zone {a}) |
+
+---
+
+## 10. Charts
+
+Shared rules (`js/ui/charts.js`):
+- `<canvas>` inside `.chart`; size from `ResizeObserver`, backing store × `devicePixelRatio`; draw in
+  `requestAnimationFrame`; colours read from CSS custom properties once per draw (never hard-coded).
+- No animation anywhere in charts (rings are SVG, §10.11). In the live ride, drawing never exceeds 1 frame per second.
+- Gridlines 1 px solid `--c-grid`; axis labels 11 px text-3, tabular; at most one y-axis per lane (no dual axes); a
+  second measure gets its own lane on the same time axis. Text is never drawn in a series colour.
+- Pauses are not drawn (the x-axis is moving time); pause positions get a 4 px text-3 tick at the top edge.
+  Missing samples are gaps (no interpolation across `null`).
+- A legend (`.chart__legend`) whenever two or more series share a panel. `role="img"` + an `aria-label` summary on
+  every `.chart` (e.g. "Power over 32 minutes, average 168 watts, mostly zone 3").
+- Touch scrub (summary, detail, Progress only): a vertical 1 px text-1 hairline snaps to the nearest bin; the
+  `.chart__readout` card lists every visible lane's value at that point; it hides 2 s after release.
+
+### 10.1 Live trend (Main page, `data-chart="trend"`)
+- **Data:** power, last 600 s of moving time, grouped into 120 bins of 5 s (mean). Landscape: same.
+- **Marks:** one bar per bin, 1 px gap, rounded 1 px top, colour = zone of the bin mean at 85 % opacity
+  (no FTP → `--c-text-2` at 60 %). FTP: 1 px dashed line `--c-text-2` at 60 % with "FTP" (10 px text-3) at the right
+  end. Zone rides: target band = `rgb(255 255 255 / .08)` fill with 1 px dashed white-50 % edges.
+- **Scale:** y from 0 to max(1.5 × FTP, window peak) (no FTP: max(300 W, peak)); grows instantly, shrinks by at most
+  10 % per minute. No axis labels.
+- **Update:** when a bin completes, shift the bitmap left one bin (`drawImage`) and paint the newest bar only.
+  Frozen while paused. Fewer than 5 s of data: empty canvas, label only. Not interactive.
+
+### 10.2 Live lanes (Graph page, `data-chart="lanes"`, 220 px)
+- **Window:** "Whole ride" (default) or "Last 10 min". Lanes top to bottom: **Power** 96 px (zone-coloured columns;
+  bin size = ⌈samples ÷ (width ÷ 3)⌉ so each column is ≥ 2 px; FTP dashed line; target band) · **Heart rate** 48 px
+  (2 px `--c-hr` line; y = [min − 5, max + 5] rounded to 10 bpm) · **Cadence** 48 px (2 px `--c-cadence`; y 40–120
+  rpm, extended if exceeded) · **Level** 28 px (step line `--c-level`, y 1…N). Each lane: label top-left (10 / 700
+  uppercase text-2) and its current value top-right (12 / 700 text-1).
+- **Laps:** alternate laps get a `--c-lap-shade` band across all lanes; lap numbers (10 px text-3) at the top.
+- **Update:** Last 10 min → shift every second; Whole ride → full redraw every 5 s. Toggled-off lanes collapse.
+- Empty (< 10 s): `.chart__empty` "The graph fills in as you ride."
+
+### 10.3 Ride chart (summary and detail, `data-chart="ride"`, 200 px)
+- Same lanes as 10.2 over the whole ride (Power 104, HR 48, Cadence 48; Level 32 when toggled on), 10-s bins (or the
+  ≥ 2 px rule). Defaults: HR and Cadence on; Level on for manual-knob rides.
+- y labels on the power lane every 100 W (11 px text-3, left); x labels every 5 / 10 / 15 / 30 min (whichever gives
+  4–7 labels).
+- Lap shading + numbers; tapping a Best-efforts row highlights that window across lanes (white 12 % fill, 2 px white
+  bracket above the power lane) and scrolls the chart into view.
+- Scrub readout: "31:14 · 229 W · Z4 · 161 bpm · 92 rpm · level 9".
+- No power: the Power lane is replaced by the Cadence lane at 104 px.
+
+### 10.4 Time in zones (`.zone-bars`, HTML)
+- Rows for all 7 power zones (or 5 HR zones) in zone order, so positions never move. Fill width = the zone's share of
+  the ride; text "Z3 Tempo" + descriptor (second line), time m:ss, percentage (largest-remainder rounding, total 100).
+  Zones with 0 s show "0:00 · 0 %" in text-3 and an empty track.
+- Power zones count every moving second (zeros fall in Z1); HR zones count seconds with a valid HR only.
+
+### 10.5 Zone-mix strip (`.zmix`, HTML)
+6 px, flex segments by seconds per zone from `summary.powerZoneSecs` (fallback `hrZoneSecs`), 1.5 px gaps, rounded
+ends; segments under 1 % of the ride are dropped. `aria-label` "Mostly zone 2 and zone 3".
+
+### 10.6 Power curve (`data-chart="curve"`, 160 px)
+- **x:** log scale from 1 s to max(ride length, or 2 h on Progress); ticks 5 s · 30 s · 1 min · 5 min · 20 min · 1 h
+  (· 2 h). **y:** watts from 0 to 1.1 × max, ticks every 100 W.
+- **Summary / detail:** this ride (2 px text-1 line + 8 % text-1 wash) and all-time best (2 px `--c-curve-90` line,
+  dashed 4 / 3, excluding this ride). PR points (a brand moment): 8 px `--c-brand` dots with a 2 px surface ring where
+  this ride beats the all-time best. (Data lines never use the sunset gradient — it is reserved for primary actions,
+  rings and brand moments.)
+- **Progress:** all-time (2 px text-1 line + 8 % wash) and last 90 days (2 px `--c-curve-90`, dashed 4 / 3). Legend
+  with both (the legend swatch shows the dash).
+- Data: `summary.curve` (≤ 30 log-spaced points per ride, CONTRACT_CHANGES §4) so no streams are loaded. Tap → readout
+  "5 min · 231 W · 19 Nov"; tapping the readout opens that ride.
+- Empty: "Power records need power data."
+
+### 10.7 Fitness and form (`data-chart="fitness"`, 140 px)
+- Last 90 days. Panel 1 (100 px): fitness 2.5 px `--c-ctl` line with a 10 % wash; fatigue 1.6 px `--c-atl` line;
+  end dots (6 px, 2 px surface ring) with end labels "23" / "30" (11 px text-2). Panel 2 (40 px): form as daily
+  columns around a zero line (`--c-axis`): positive `--c-form-pos`, negative `--c-form-neg`.
+- x labels: month names at month starts (11 px text-3). Today = last point.
+- Scrub readout: "12 Nov · Fitness 21 · Fatigue 34 · Form −9". Placeholder rule in §5.6.
+
+### 10.8 Minutes per week (`data-chart="volume"`, 120 px)
+- 12 columns (or 52 for "1 year"), ≤ 16 px wide (52: 4 px), 4 px rounded tops, stacked bottom-up by minutes per
+  power zone (Z1 at the bottom); minutes without zone data at the bottom in `--c-no-zone`.
+- Goal line: 1 px dashed `--c-text-2` at 70 % at the weekly goal, label "Goal 150" (11 px text-3) at the right.
+- Current week: 1.5 px text-1 outline (partial week). x labels every 4 weeks ("7 Sep"); y ticks 60 / 120 / 180 min
+  (or every 60 up to the max).
+- Tap a column → readout "Week of 16 Nov · 162 min · 4 rides".
+
+### 10.9 History week bars (`.wkbars`, HTML) and 10.10 Month calendar (`.cal`, HTML)
+Pure CSS (§4.8); no canvas. Bar height via `--h`; calendar states via classes.
+
+### 10.11 Rings (SVG, `.ring`)
+Track `--c-surface-3`; value stroke = brand gradient (`#g-ring`), round caps, start at 12 o'clock, clockwise.
+First paint sweeps from 0 in `--t-ring` with `--ease-out`; later updates jump (live rings update at most 1 / s).
+Done → full ring + centred check (`.ring--done`).
+
+### 10.12 Time per level (summary, HTML)
+Rows "Level 8 · 14:20" with a neutral bar (`--c-level`) whose width = share of moving time; levels with 0 s omitted.
+
+---
+
+## 11. Icons and app icon
+
+### 11.1 Icon set (inline SVG sprite in `index.html`)
+24 × 24 viewBox, 2 px stroke, round caps and joins, `fill="none"`, `stroke="currentColor"` (`.ic--fill` icons use
+fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="g-ring">` (stops `#FF8A4C`,
+`#FF2E93`).
+
+| Name | Drawing | Used in |
+|---|---|---|
+| `i-bike` | exercise bike side view (saddle, frame, flywheel) | Ride tab, bike chip, bike card, Settings bike row |
+| `i-history` | calendar page with two lines | History tab, History empty state |
+| `i-progress` | rising line with arrow up-right | Progress tab |
+| `i-settings` | three horizontal sliders | Settings tab |
+| `i-bluetooth` / `i-bluetooth-off` | Bluetooth rune / the rune struck through | Connect buttons, signal sheet, unsupported card |
+| `i-heart` | heart outline | HR tile, HR chip, strap rows, bike-card live line, "HR strap" ghost |
+| `i-cadence` | circular arrow around a crank dot | cadence tile, auto-paused icon |
+| `i-power` | lightning bolt | power hero, FTP |
+| `i-level` | knob: circle with an indicator tick | level tile, knob rows |
+| `i-route` | wavy path with end dots | distance, distance goal |
+| `i-speed` | gauge with needle | speed |
+| `i-flame` | flame | calories tile, calorie goal, streaks |
+| `i-clock` | clock face | time goal, moving time |
+| `i-infinity` | infinity loop | free ride |
+| `i-target` | concentric circles | zone goals, goal-complete medal, "Change goal" |
+| `i-ring` | 3/4 progress ring | weekly-goal medal |
+| `i-trophy` | cup | PR medal, records |
+| `i-flag` | flag on a pole | Lap button, laps |
+| `i-pause` / `i-play` / `i-stop` (`.ic--fill`) | two bars / triangle / rounded square | ride controls, Start ride, Hold to finish, Demo ride, short-stop banner, paused header sub-line |
+| `i-play-circle` | triangle in a circle | demo bike chip |
+| `i-check` / `i-close` / `i-more` | check / X / three horizontal dots | chips, "Ride saved", "Installed", storage "protected", top bars, install card ✕, ride menu chip |
+| `i-plus` / `i-minus` | + / − | steppers |
+| `i-chevron-right` / `i-chevron-left` / `i-chevron-down` | chevrons | list rows, month navigation, `<details>` |
+| `i-arrow-left` | arrow left | back buttons |
+| `i-arrow-up` / `i-arrow-down` | small arrows | target chips (▲ / ▼), deltas, month trend |
+| `i-lock` / `i-unlock` | padlock closed / open | touch lock chip, menu row |
+| `i-moon` | crescent | bike asleep |
+| `i-shield` | shield with check | "Your ride is safe", privacy |
+| `i-info` / `i-warning` / `i-help` | i in circle / triangle with ! / ? in circle | data-quality lines, info banner / errors, no-data and storage banners / help rows |
+| `i-sparkle` | four-point star | insight card |
+| `i-install` | phone with a down arrow | install card and row |
+| `i-refresh` | circular arrow | reconnect, update, recalculate |
+| `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome |
+| `i-edit` / `i-trash` | pencil / bin | rename, delete, discard |
+| `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows |
+| `i-fullscreen` | four corner brackets | full-screen row |
+| `i-diagnostics` | pulse line in a box | diagnostics rows |
+| `i-weight` | bathroom scale | onboarding weight label |
+| `i-calendar` | month grid | History month card header |
+
+Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
+
+### 11.2 App icon concept ("ring + go", from the Momentum direction)
+- Near-black rounded square `#0A0C10`; a thick **80 % progress ring** in the sunset gradient (`#FF8A4C` →
+  `#FF2E93`, top-left to bottom-right) on a `#262B37` track, starting at 12 o'clock; a bold `#F3F5F9` **forward
+  chevron** in the centre (momentum, play, keep going). Reads at 48 px and in one colour.
+- Files: `assets/icons/icon.svg`, `icon-192.png`, `icon-512.png` (purpose `any`, rounded square),
+  `icon-maskable-512.png` (full-bleed `#0A0C10`, same artwork — the ring's outer radius is 172 / 512 = 34 % of the
+  canvas, inside the 40 % maskable safe radius). Monochrome (Android themed icon / notification badge): ring + chevron
+  in one colour, no track. `theme_color` and `background_color` `#0A0C10`; splash = icon centred on `#0A0C10`.
+```svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/></linearGradient></defs>
+  <rect width="512" height="512" rx="112" fill="#0A0C10"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#262B37" stroke-width="44"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="url(#g)" stroke-width="44" stroke-linecap="round"
+          stroke-dasharray="754 943" transform="rotate(-90 256 256)"/>
+  <path d="M228 184 L300 256 L228 328" fill="none" stroke="#F3F5F9" stroke-width="44"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+```
+(The maskable PNG drops `rx`; the 192 / 512 PNGs are rendered from this SVG.)
+
+---
+
+## 12. Accessibility
+
+- **Contrast:** every text pair ≥ 4.5:1 and every meaningful non-text mark ≥ 3:1 (§2.3, computed). Dark text on the
+  gradient (5.60:1 worst point) — white on the gradient is never used.
+- **Never colour alone:** zones always carry a number and name ("Z3 Tempo") and a marker position; status uses icon
+  + dot + words; "est." is a word; deltas carry ▲ / ▼; PR / GOAL / DEMO are text badges; the selected state adds a
+  ring and weight, not only a fill.
+- **Targets:** every interactive element ≥ 48 × 48 px hit area (level steppers 48 × 48, landscape 48 × 56; the level
+  number button ≥ 48 × 48); ride controls ≥ 72 px tall (landscape Pause 64 px, Lap 52 px × 216 px); ≥ 12 px between
+  ride controls (landscape Pause–Lap gap 8 px, both full-width 216 px bars); knob buttons 60 px (52 px in the
+  landscape side sheet). **Documented exceptions** (both ≥ 24 × 24 px, WCAG 2.5.8, and both have an alternative):
+  pager dots 48 × 28 (swipe, ← / →) and calendar days ≥ 44 × 44 on 360 px phones (the ride rows below).
+- **TalkBack:**
+  - Landmarks: `<main id="view">`, `<nav aria-label="Main">`; one `<h1>` per page (the live ride's h1 is visually
+    hidden: "Ride in progress").
+  - Live metrics: each tile / hero is `role="group"` with an `aria-label` such as "Power, 172 watts, estimated, zone
+    3, Tempo" or "Cadence, 84 rpm, target 81 to 89", refreshed at most every 5 s; the numerals themselves are
+    `aria-hidden="true"` (values are never `aria-live`).
+  - `#sr-live` (polite) announces only events: ride started, paused, resumed, lap {n}, bike disconnected, bike
+    reconnected, goal complete, new personal best, ride saved, screen locked / unlocked.
+  - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
+    `aria-describedby` hints ("Press and hold, or activate to confirm").
+  - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.
+  - Controls: switches `role="switch"` + `aria-checked`; segmented and chips `aria-pressed`; pager dots and tabs
+    `aria-current`; steppers "Level up" / "Level down" with the value in the group label; knob buttons "Level 9"
+    with `aria-pressed`; zone pill `aria-label` "Zone 3, Tempo, comfortably hard".
+  - Charts: `role="img"` with a summary label; the data also exists as text (zone bars, best-efforts table, laps
+    table, records list).
+- **Keyboard (desktop):** logical tab order; visible focus (2 px `--c-brand` outline, 2 px offset); Esc closes
+  dismissible overlays; in the live ride (when focus is on the page itself, not on a control or field) Space = Pause /
+  Resume, L = Lap, ← / → = previous / next page; Enter on a focused metric opens its explanation; Enter on a hold
+  button opens its dialog.
+- **Gestures:** every gesture has a tap alternative — pages: dots; finish / unlock: dialog; history row
+  long-press: the detail ⋯ menu; explanations: keyboard or TalkBack long-press (double-tap and hold).
+- **Motion:** §3.13; nothing flashes more than 3 times per second; no auto-playing animation is longer than 1 s.
+- **Text size:** pages use `rem` (16 px root) and follow Android font scaling up to 200 % without loss (text wraps,
+  rows grow, no essential text truncated; one-line ellipsis only on ride names and the ride sub-line). Ride numerals
+  are container-sized and follow the in-app "Number size" (S / M / L).
+- **Timing:** nothing important lives only in a toast; Undo toasts last 10 s and every deletion asks first.
+- **Language:** `<html lang="en">`; numbers and dates via `Intl`; speech uses a voice matching `lang`.
+- **Forms:** labels are real `<label>`s; hints and errors are tied with `aria-describedby`; errors use icon + text.
+
+---
+
+## Appendix A — Merge decisions (beyond the binding decisions)
+1. **One fixed, capability-driven layout** (Momentum) instead of Threshold's page editor; customisation limited to
+   "Big number" and "Number size". The slot algorithm guarantees `s2 = distance` so landscape can show distance under
+   the ring without reflowing.
+2. **Tab bar hidden for the whole active ride, paused included**; the router pins `#/ride` during a ride (only
+   Diagnostics is reachable, with "Back to ride").
+3. **No separate "Ready" ride mode** (Momentum had one): home *is* the ready screen (binding route rule), with the
+   knob-level row, live readings and Start ride on the bike card.
+4. **Short-stop timing:** auto-pause after 3 stopped samples, banner until 10 s paused, then the sheet (Steady's
+   10 s, Threshold's sample rules). The pause sheet gained a knob-level row (riders turn the knob while stopped).
+5. **Touch lock** lives in the ⋯ menu (header width allows only three chips) plus an opt-in auto-lock (after 10 s
+   without a touch while riding); the lock is suspended while paused so the sheet is always usable.
+6. **Reconnect never gives up during an active ride** (contract §5 window applies only when idle); "asleep" wording
+   after 210 s without pedalling; escalation at 60 s.
+7. **Celebration ranking** adds Longest / Farthest ride to PRs (meaningful on an estimated-power bike); PRs need an
+   earlier comparable ride (no "PR" on ride one); live PR cues need 3 earlier rides.
+8. **Training load fallback** = RPE load (100 × h × (RPE/10)²) instead of hrTSS — grip heart rate is too patchy on
+   the TEB6; hrTSS is future.
+9. **"est." placement rule** (hero label, All-numbers labels, card titles, standalone values; never in toasts) keeps
+   honesty without tagging every number.
+10. **Recalculate rides** (per ride and all rides) so calibration or FTP changes keep history comparable.
+11. **Selection language unified:** brand-soft fill + brand ring + text-1 for chips, segments, knob buttons, choices.
+12. **Text-3 lightened to #8E95A8** and dedicated `--c-brand-text` / `--c-danger-text` tokens so every text pair passes
+    4.5:1 on every surface; hero glow capped at 22 % alpha.
+13. **History weekly bars show minutes** (neutral colour), the weekly goal bar uses the gradient, zone colours stay in
+    the per-ride zone-mix strip.
+14. **Demo = simulated TEB6** by default (manual knob, estimated power), so the demo teaches the real experience; a
+    "smart" simulator profile remains for tests of the resistance-control path.
+15. **Target bands = zone bounds** (binding decision 5, restored after review): Zone 1 is 0 – < 55 % FTP, so the
+    recipe is "50–90 rpm at level 1" at FTP 200 and a recovery ride never says "Push"; zones 6–7 are not offered as
+    targets. Recipes clip cadence to 50–110 rpm and need a band ≥ 3 rpm wide.
+16. **Desktop and tablets** reuse the portrait layouts in a centred column; the landscape cockpit is for phones only.
+17. **One live window** (Web Lock): a second Momentum window shows "Momentum is open in another window" instead of
+    recording the same ride twice.
+18. **Plurals and icons in copy:** counts go through `{n}` with `.one` variants; strings never contain icon glyphs.
+19. **Review fixes (contrast and targets):** `.zone-pill__n` became a light inner pill (the dark one failed for
+    Z2 / Z6 / Z7), "PAUSED" uses text-2 on surface-3, `--c-no-zone` lightened to #5F6678, inactive pager dots use
+    `--c-outline`, tile aux / foot text moved from text-3 to text-2, level steppers grew to 48 × 48 (landscape
+    48 × 56), the pager row grew to 28 px.
+
+## Appendix B — To verify on the real TEB6 (affects copy and defaults, not structure)
+- Which 2AD2 fields arrive (power, heart rate, energy, resistance); whether grip heart rate arrives on 2AD2 or 0x180D.
+- Exact speed ratio (assumed ≈ 0.258 km/h per rpm) — used only for the distance-goal time hint.
+- Whether the BLE link drops when the console sleeps (4 min) or the console keeps notifying zeros.
+- Whether the advertised name is exactly "Toputure TEB6" (chooser hint) and whether a second "Sport0x-…" identity
+  appears.
+- Whether the power model (k from 0.60 to 1.80 over 16 levels) feels right; default calibration stays 100 %.
+- Haptic strength in the user's holder; Chrome behaviour with the screen off (wake lock is mandatory).
+- Whether the FTMS heart-rate field is 0 while the grips are released (handled as "no reading") and whether the TEB6
+  ever sends grip heart rate at all (if not, the HR tile says "No reading from the grips — try a strap").
+- If the TEB6 sends **no speed field**, the "Bike" speed source falls back to virtual speed (est.), which won't match
+  the console; a cadence × 0.258 km/h fallback would — decide after the capture.
+- Whether the console sends notifications while the pedals are still (the Ready card's 15 s / 30 s "no data" copy
+  assumes it may not).
+- Whether switching the console to imperial (hold M for 6 s) changes the BLE speed values (FTMS should stay km/h;
+  Momentum converts units itself).
+- The error text Chrome gives when a reconnect fails with Bluetooth switched off (drives the "Bluetooth is off"
+  variant; if it can't be told apart, that variant never shows and the normal reconnecting variants apply).

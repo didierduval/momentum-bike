@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Momentum · Coach mockups</title>
+<style>
+/* =====================================================================
+   DESIGN TOKENS  (same names as SPEC.md §17 — copy into css/app.css)
+   ===================================================================== */
+:root {
+  /* surfaces (dark first) */
+  --c-bg: #0A0C10;
+  --c-surface-1: #14171E;
+  --c-surface-2: #1B1F28;
+  --c-surface-3: #262B37;
+  --c-line: rgb(255 255 255 / .07);
+  --c-line-strong: rgb(255 255 255 / .14);
+  --c-scrim: rgb(5 6 9 / .62);
+  /* text */
+  --c-text-1: #F3F5F9;
+  --c-text-2: #A8AFBD;
+  --c-text-3: #858CA0;
+  --c-on-color: #0A0C10;
+  --c-on-brand: #1A0711;
+  /* brand */
+  --c-brand: #FF3D8F;
+  --c-brand-soft: rgb(255 61 143 / .14);
+  --c-brand-a: #FF8A4C;
+  --c-brand-b: #FF2E93;
+  --g-brand: linear-gradient(135deg, var(--c-brand-a) 0%, var(--c-brand-b) 100%);
+  /* status */
+  --c-ok: #2FD37A;
+  --c-warn: #FFB020;
+  --c-danger: #FF4D5E;
+  --c-info: #4DA3FF;
+  /* data colours */
+  --c-hr: #FF5C7A;
+  --c-ctl: #4DA3FF;
+  --c-atl: #FF5C8A;
+  /* power zones (Coggan 7) */
+  --pz1: #8A94A6; --pz1-rgb: 138 148 166;
+  --pz2: #3D8BFF; --pz2-rgb: 61 139 255;
+  --pz3: #2FD37A; --pz3-rgb: 47 211 122;
+  --pz4: #FFD23F; --pz4-rgb: 255 210 63;
+  --pz5: #FF8A2A; --pz5-rgb: 255 138 42;
+  --pz6: #FF4A4A; --pz6-rgb: 255 74 74;
+  --pz7: #B15CFF; --pz7-rgb: 177 92 255;
+  /* heart-rate zones (5) */
+  --hz1: #8A94A6; --hz2: #3D8BFF; --hz3: #2FD37A; --hz4: #FF8A2A; --hz5: #FF4A4A;
+  /* type */
+  --font: Roboto, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --fs-hero: 132px; --fs-xl: 38px; --fs-l: 30px; --fs-h1: 28px; --fs-h2: 22px; --fs-h3: 18px;
+  --fs-body: 16px; --fs-sm: 14px; --fs-xs: 12px; --fs-2xs: 11px;
+  /* spacing / radii / elevation / motion */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 32px;
+  --r-1: 8px; --r-2: 12px; --r-3: 16px; --r-4: 20px; --r-5: 28px; --r-pill: 999px;
+  --e-1: inset 0 1px 0 rgb(255 255 255 / .04);
+  --e-2: 0 8px 24px rgb(0 0 0 / .4);
+  --e-3: 0 -12px 40px rgb(0 0 0 / .55);
+  --e-brand: 0 10px 28px rgb(255 46 147 / .32);
+  --t-fast: 120ms; --t-base: 200ms; --t-slow: 320ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --hold-ms: 1200ms;
+}
+
+/* =====================================================================
+   MOCKUP BOARD (not part of the app)
+   ===================================================================== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: inherit; }
+html, body { background: #8C9097; }
+body { padding: 36px 40px 64px; font-family: var(--font); color: #121419; -webkit-font-smoothing: antialiased; }
+.doc { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 48px; margin-bottom: 28px; }
+.doc__brand { display: flex; align-items: center; gap: 16px; }
+.doc__icon { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 10px 24px rgb(0 0 0 / .3); flex: none; }
+.doc h1 { font-size: 28px; font-weight: 800; letter-spacing: -.01em; }
+.doc p { font-size: 14px; color: #1E2127; max-width: 600px; margin-top: 3px; line-height: 1.45; }
+.legend { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #15171C; }
+.legend__row { display: flex; align-items: center; gap: 5px; }
+.legend__row > span:first-child { width: 84px; }
+.sw { height: 22px; min-width: 24px; padding: 0 7px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 11px; font-weight: 800; color: #0A0C10; }
+.board { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.shot { display: flex; flex-direction: column; gap: 10px; }
+.shot__label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #15171C; }
+.shot__label b { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: #15171C; color: #fff; font-size: 12px; }
+.phone { position: relative; width: 390px; height: 844px; overflow: hidden; border-radius: 40px; background: var(--c-bg); box-shadow: 0 0 0 1px rgb(0 0 0 / .55), 0 22px 44px -14px rgb(0 0 0 / .55); isolation: isolate; }
+.phone--land { width: 844px; height: 390px; border-radius: 36px; }
+
+/* =====================================================================
+   APP — base
+   ===================================================================== */
+.app { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1); font-family: var(--font); font-size: var(--fs-body); line-height: 1.35; font-variant-numeric: tabular-nums; }
+.ic { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; display: block; }
+.ic--fill { fill: currentColor; stroke: none; }
+.ic--sm { width: 16px; height: 16px; }
+.ic--xs { width: 14px; height: 14px; }
+.c-hr { color: var(--c-hr); }
+.overline { font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--c-text-2); }
+.muted { color: var(--c-text-2); }
+.card { background: var(--c-surface-1); border: 1px solid var(--c-line); border-radius: var(--r-4); box-shadow: var(--e-1); }
+
+/* Android system bars (mock) */
+.sysbar { height: 28px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 2px 26px 0 32px; font-size: 13px; font-weight: 500; }
+.sysbar__r { display: flex; align-items: center; gap: 6px; }
+.sysbar__r .ic { width: 15px; height: 15px; stroke-width: 2.2; }
+.batt { width: 22px; height: 11px; border: 1.5px solid currentColor; border-radius: 3px; padding: 1px; position: relative; }
+.batt::after { content: ""; position: absolute; right: -4px; top: 2.5px; width: 2px; height: 4px; background: currentColor; border-radius: 0 1px 1px 0; }
+.batt i { display: block; height: 100%; background: currentColor; border-radius: 1px; }
+.gesture { height: 18px; flex: none; display: grid; place-items: center; }
+.gesture::before { content: ""; width: 108px; height: 4px; border-radius: 2px; background: rgb(255 255 255 / .55); }
+
+/* Tab bar */
+.tabbar { height: 68px; flex: none; display: grid; grid-template-columns: repeat(4, 1fr); padding-top: 7px; background: #0D0F14; border-top: 1px solid var(--c-line); position: relative; z-index: 2; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--c-text-2); }
+.tab__ic { width: 58px; height: 30px; border-radius: 15px; display: grid; place-items: center; }
+.tab.is-active { color: var(--c-text-1); }
+.tab.is-active .tab__ic { background: var(--c-brand-soft); color: var(--c-brand); }
+
+/* Buttons & chips */
+.btn { height: 56px; padding: 0 20px; border-radius: 18px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-size: 17px; font-weight: 700; background: var(--c-surface-2); color: var(--c-text-1); }
+.btn--primary { background: var(--g-brand); color: var(--c-on-brand); box-shadow: var(--e-brand); }
+.btn--xl { height: 64px; width: 100%; font-size: 18px; border-radius: 20px; }
+.btn--ghost { height: 48px; font-size: 15px; font-weight: 600; background: transparent; border: 1px solid var(--c-line-strong); border-radius: 16px; }
+.btn--hold { height: 56px; width: 100%; background: transparent; border: 1.5px solid rgb(255 77 94 / .55); color: #FF7683; position: relative; overflow: hidden; font-size: 16px; }
+.btn--hold .hold-fill { position: absolute; inset: 0; width: 0%; background: rgb(255 77 94 / .18); }
+.icon-btn { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; color: var(--c-text-1); flex: none; }
+.icon-btn--soft { background: var(--c-surface-2); }
+.chip { position: relative; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--c-surface-2); border: 1px solid var(--c-line); display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; flex: none; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); font-size: 12px; font-weight: 700; background: var(--c-surface-2); color: var(--c-text-2); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-text-3); flex: none; }
+.badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; padding: 3px 6px; border-radius: 6px; text-transform: uppercase; line-height: 1.1; }
+.badge--pr { background: var(--g-brand); color: var(--c-on-brand); }
+.badge--goal { background: rgb(47 211 122 / .15); color: var(--c-ok); }
+
+/* Rings */
+.ring { display: block; }
+.ring__track { fill: none; stroke: var(--c-surface-3); }
+.ring__val { fill: none; stroke: url(#g-ring); stroke-linecap: round; }
+.ring-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+
+/* =====================================================================
+   (a) COACH HOME — not connected
+   ===================================================================== */
+.home { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 6px 16px 14px; overflow: hidden; }
+.home__head { padding: 6px 4px 4px; }
+.home__title { font-size: 27px; font-weight: 800; letter-spacing: -.01em; margin-top: 4px; }
+.week { display: grid; grid-template-columns: 120px 1fr; gap: 14px 18px; align-items: center; padding: 16px; }
+.week__ring { position: relative; width: 120px; height: 120px; }
+.week__ring .ring-c b { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.week__ring .ring-c span { font-size: 12px; color: var(--c-text-2); margin-top: 4px; }
+.week__big { font-size: 21px; font-weight: 800; margin-top: 3px; letter-spacing: -.01em; }
+.week__sub { font-size: 13px; color: var(--c-text-2); margin-top: 2px; }
+.streak-line { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.streak-line b { display: block; font-size: 15px; }
+.streak-line small { display: block; font-size: 12.5px; color: var(--c-text-2); }
+.flame { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; background: rgb(255 138 76 / .16); color: #FF9A52; flex: none; }
+.days { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.day { height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--c-text-3); background: var(--c-surface-2); }
+.day.is-done { background: var(--g-brand); color: var(--c-on-brand); }
+.day.is-today { background: transparent; box-shadow: inset 0 0 0 2px var(--c-brand); color: var(--c-text-1); }
+.today { padding: 14px 16px 16px; }
+.today__head { display: flex; justify-content: space-between; align-items: center; }
+.coach-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--c-brand); }
+.target { margin-top: 10px; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 16px; background: var(--c-surface-2); box-shadow: inset 0 0 0 1.5px var(--c-brand); }
+.target__ic { width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: rgb(var(--pz3-rgb) / .16); color: var(--pz3); flex: none; }
+.target__t b { font-size: 16px; display: block; }
+.target__t small { display: block; font-size: 12.5px; color: var(--c-text-2); margin-top: 1px; }
+.target__chk { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; background: var(--c-brand); color: var(--c-on-brand); display: grid; place-items: center; flex: none; }
+.chips { display: flex; gap: 8px; margin-top: 12px; overflow: hidden; margin-right: -16px; }
+.connect { padding: 16px; margin-top: auto; }
+.dev { display: flex; align-items: center; gap: 12px; }
+.dev__ic { width: 46px; height: 46px; border-radius: 14px; background: var(--c-surface-2); display: grid; place-items: center; flex: none; }
+.dev__t b { display: block; font-size: 16px; }
+.dev__t small { display: block; font-size: 12.5px; color: var(--c-text-2); }
+.dev .pill { margin-left: auto; }
+.connect .btn--xl { margin-top: 14px; }
+.connect__alt { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.hint { font-size: 12.5px; color: var(--c-text-3); text-align: center; margin-top: 12px; }
+
+/* =====================================================================
+   RIDE — header, hero, tiles, trend, controls
+   ===================================================================== */
+.rhead { height: 62px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.ring-sm { position: relative; width: 52px; height: 52px; flex: none; }
+.ring-sm .ring-c { font-size: 12.5px; font-weight: 800; }
+.rhead__clock { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.rhead__sub { font-size: 13px; color: var(--c-text-2); margin-top: 4px; white-space: nowrap; }
+.rhead__chips { margin-left: auto; display: flex; gap: 6px; }
+.chip-ic { position: relative; width: 44px; height: 44px; border-radius: 14px; background: var(--c-surface-2); display: grid; place-items: center; flex: none; }
+.chip-ic .dot { position: absolute; top: 7px; right: 7px; background: var(--c-ok); box-shadow: 0 0 0 2px var(--c-surface-2); }
+.chip-ic .ic { width: 22px; height: 22px; }
+.paused-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--c-warn); font-weight: 700; }
+
+.dash { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 2px 16px 0; overflow: hidden; }
+.hero { --zone: var(--pz3); --zone-rgb: var(--pz3-rgb); position: relative; flex: none; height: 262px; border-radius: 24px; padding: 14px 16px; overflow: hidden;
+  background: radial-gradient(120% 85% at 50% -12%, rgb(var(--zone-rgb) / .30), rgb(var(--zone-rgb) / 0) 62%), var(--c-surface-1);
+  border: 1px solid rgb(var(--zone-rgb) / .32); }
+.hero__top { display: flex; align-items: center; justify-content: space-between; height: 28px; }
+.hero__label { display: flex; align-items: center; gap: 7px; }
+.hero__label .ic { width: 16px; height: 16px; color: var(--c-text-2); }
+.tag { font-size: 11px; font-weight: 700; color: var(--c-text-2); background: rgb(255 255 255 / .07); border-radius: 6px; padding: 2px 6px; }
+.zone-pill { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 11px 0 5px; border-radius: var(--r-pill); background: var(--zone); color: var(--c-on-color); font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
+.zone-pill i { font-style: normal; background: rgb(0 0 0 / .16); border-radius: 999px; padding: 3px 7px; letter-spacing: .02em; }
+.hero__value { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 2px; }
+.hero__num { font-size: var(--fs-hero); font-weight: 700; line-height: .92; letter-spacing: -.035em; text-shadow: 0 0 46px rgb(var(--zone-rgb) / .38); }
+.hero__unit { font-size: 28px; font-weight: 600; color: var(--c-text-2); }
+.zbar { position: relative; display: flex; gap: 3px; align-items: center; height: 22px; margin-top: 10px; }
+.zbar > i { position: relative; flex: 1; height: 8px; border-radius: 4px; background: rgb(var(--seg-rgb) / .28); }
+.zbar > i.on { height: 12px; background: var(--seg); box-shadow: 0 0 14px rgb(var(--seg-rgb) / .55); }
+.zbar > i.tgt::before { content: ""; position: absolute; left: -1px; right: -1px; top: -8px; height: 5px; border: 2px solid rgb(255 255 255 / .8); border-bottom: 0; border-radius: 4px 4px 0 0; }
+.zbar__marker { position: absolute; top: 0; width: 4px; height: 22px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 2px var(--c-surface-1), 0 2px 6px rgb(0 0 0 / .6);
+  left: calc((100% - 18px) / 7 * var(--pos) + 3px * var(--gaps) - 2px); }
+.hero__foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 13.5px; color: var(--c-text-2); }
+.hero__foot b { color: var(--c-text-1); font-weight: 700; }
+.on-target { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px 0 8px; border-radius: var(--r-pill); background: var(--c-brand-soft); box-shadow: inset 0 0 0 1px rgb(255 61 143 / .35); color: #FF8DBB; font-weight: 700; font-size: 13px; }
+.on-target .ic { width: 16px; height: 16px; stroke-width: 2.6; }
+.on-target b { color: #FFB3D1; }
+.tag--est { color: #FFC56B; background: rgb(255 176 32 / .12); }
+
+/* big (secondary) and small (tertiary) ride tiles */
+.tiles2 { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tiles3 { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.tile.tile--big { height: 134px; padding: 13px 14px 14px; }
+.tile.tile--big .tile__num { font-size: 64px; line-height: .9; letter-spacing: -.03em; }
+.tile.tile--big .tile__unit { font-size: 16px; }
+.tile.tile--sm { height: 94px; padding: 11px 12px 12px; }
+.tile.tile--sm .tile__num { font-size: 38px; letter-spacing: -.025em; }
+.tile.tile--sm .tile__label { letter-spacing: .07em; }
+.tgt-chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: var(--r-pill); font-size: 12px; font-weight: 700; background: var(--c-brand-soft); color: #FF8DBB; white-space: nowrap; }
+.tgt-chip .ic { width: 13px; height: 13px; stroke-width: 2.6; }
+.tile.tile--level { flex-direction: row; gap: 10px; }
+.tile__main { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.stepper { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.stepper button { width: 48px; height: 46px; border-radius: 14px; background: var(--c-surface-3); display: grid; place-items: center; color: var(--c-text-1); }
+.stepper .ic { width: 22px; height: 22px; stroke-width: 2.6; }
+
+.tiles { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { position: relative; height: 90px; border-radius: 18px; padding: 12px 14px; background: var(--c-surface-1); border: 1px solid var(--c-line); display: flex; flex-direction: column; justify-content: space-between; }
+.tile__top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.tile__label { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--c-text-2); white-space: nowrap; }
+.tile__label .ic { width: 15px; height: 15px; }
+.tile__aux { font-size: 12.5px; color: var(--c-text-3); white-space: nowrap; }
+.tile__aux b { color: var(--c-text-2); font-weight: 600; }
+.tile__val { display: flex; align-items: baseline; gap: 5px; }
+.tile__num { font-size: var(--fs-xl); font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.tile__unit { font-size: 14px; font-weight: 600; color: var(--c-text-2); }
+.ztag { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; padding: 2px 6px; border-radius: 6px; color: var(--c-on-color); }
+.levels { display: flex; gap: 2px; align-items: flex-end; margin-left: auto; height: 22px; }
+.levels i { width: 4px; border-radius: 1px; background: var(--c-surface-3); }
+.levels i.on { background: var(--c-text-1); }
+
+.trend { position: relative; flex: none; height: 92px; border-radius: 16px; background: var(--c-surface-1); border: 1px solid var(--c-line); overflow: hidden; }
+.trend__label { position: absolute; left: 10px; top: 7px; z-index: 1; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--c-text-2); }
+.trend .chart { position: absolute; left: 8px; right: 8px; top: 8px; bottom: 6px; }
+.pager { height: 22px; flex: none; display: flex; justify-content: center; align-items: center; gap: 6px; }
+.pager i { width: 6px; height: 6px; border-radius: 3px; background: var(--c-surface-3); }
+.pager i.on { width: 20px; background: var(--c-text-1); }
+
+.rc { flex: none; height: 80px; display: grid; grid-template-columns: 1fr 2fr; gap: 12px; padding: 4px 16px 0; }
+.rc__btn { height: 72px; border-radius: 22px; background: var(--c-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--c-text-1); position: relative; }
+.rc__btn .count { position: absolute; top: 9px; right: 14px; min-width: 20px; height: 20px; border-radius: 10px; background: var(--c-surface-3); font-size: 11px; display: grid; place-items: center; letter-spacing: 0; }
+.rc__pause { flex-direction: row; gap: 10px; background: var(--c-text-1); color: var(--c-on-color); font-size: 19px; letter-spacing: 0; text-transform: none; }
+.rc__pause .ic { width: 26px; height: 26px; }
+.hold { position: relative; width: 34px; height: 34px; display: grid; place-items: center; }
+.hold svg.hold__ring { position: absolute; inset: 0; width: 34px; height: 34px; }
+.hold__ring circle { fill: none; stroke: rgb(255 77 94 / .55); stroke-width: 2.5; stroke-dasharray: 3 3.2; }
+.hold .ic { width: 15px; height: 15px; color: #FF7683; }
+
+/* coach cue toast (in-ride) */
+.cue { position: absolute; left: 16px; right: 16px; top: 98px; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 18px; background: rgb(27 31 40 / .96); border: 1px solid var(--c-line-strong); box-shadow: var(--e-2); }
+
+/* =====================================================================
+   (c) LANDSCAPE
+   ===================================================================== */
+.land { display: grid; grid-template-columns: 200px 1fr 296px; gap: 12px; padding: 14px 16px; }
+.land__left { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.land__status { display: flex; gap: 6px; align-items: center; height: 44px; }
+.land__status .pill { margin-left: auto; }
+.land__time { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.ring-lg { position: relative; width: 112px; height: 112px; }
+.ring-lg .ring-c b { font-size: 27px; font-weight: 700; line-height: 1; letter-spacing: -.01em; }
+.ring-lg .ring-c span { font-size: 11.5px; font-weight: 800; color: var(--c-text-2); margin-top: 4px; }
+.land__sub { font-size: 12.5px; color: var(--c-text-2); }
+.land__ctl { display: flex; flex-direction: column; gap: 8px; }
+.land__ctl .rc__pause { height: 64px; border-radius: 20px; }
+.land__row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.land__row .rc__btn { height: 56px; border-radius: 18px; flex-direction: row; gap: 8px; }
+.hero--land { height: auto; display: flex; flex-direction: column; padding: 14px 16px 12px; }
+.hero--land .hero__num { font-size: 116px; }
+.hero--land .trend-in { position: relative; margin-top: auto; height: 66px; }
+.hero--land .trend-in .chart { position: absolute; inset: 0; }
+.tiles--land { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; min-height: 0; }
+.tiles--land .tile { height: auto; padding: 13px 12px 12px 14px; border-radius: 18px; }
+.tiles--land .tile__num { font-size: 64px; line-height: .9; letter-spacing: -.03em; }
+.tiles--land .tile--level { gap: 6px; }
+.tile__foot { font-size: 12px; color: var(--c-text-3); white-space: nowrap; }
+.tile__foot b { color: var(--c-text-2); font-weight: 600; }
+
+/* =====================================================================
+   (d) PAUSED
+   ===================================================================== */
+.is-dim { opacity: .38; filter: saturate(.4); }
+.scrim { position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(5 6 9 / .15), rgb(5 6 9 / .55) 45%); z-index: 3; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; background: var(--c-surface-1); border-radius: 28px 28px 0 0; border-top: 1px solid var(--c-line-strong); box-shadow: var(--e-3); padding: 10px 16px 0; }
+.sheet__grab { width: 40px; height: 4px; border-radius: 2px; background: var(--c-surface-3); margin: 0 auto 14px; }
+.pause__head { display: flex; align-items: center; gap: 14px; }
+.pause__ic { width: 60px; height: 60px; border-radius: 20px; display: grid; place-items: center; background: rgb(255 176 32 / .14); color: var(--c-warn); flex: none; }
+.pause__ic .ic { width: 32px; height: 32px; }
+.pause__head h2 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.pause__head p { font-size: 15px; color: var(--c-text-2); margin-top: 2px; }
+.pause__timer { margin-left: auto; text-align: right; }
+.pause__timer b { display: block; font-size: 22px; font-weight: 700; color: var(--c-warn); }
+.pause__timer small { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-text-3); }
+.sofar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.sofar > div { background: var(--c-surface-2); border-radius: 14px; padding: 10px 12px; }
+.sofar b { display: block; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.sofar b small { font-size: 12px; font-weight: 600; color: var(--c-text-2); margin-left: 2px; letter-spacing: 0; }
+.sofar span { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-text-3); }
+.goalbar { margin-top: 16px; }
+.goalbar__top { display: flex; justify-content: space-between; font-size: 13.5px; color: var(--c-text-2); }
+.goalbar__top b { color: var(--c-text-1); }
+.goalbar__track { height: 8px; border-radius: 4px; background: var(--c-surface-3); margin-top: 8px; overflow: hidden; }
+.goalbar__track i { display: block; height: 100%; border-radius: 4px; background: var(--g-brand); }
+.pause .btn--xl { margin-top: 18px; }
+.pause .btn--hold { margin-top: 10px; }
+.pause .gesture { margin-top: 8px; }
+
+/* =====================================================================
+   (e) SUMMARY
+   ===================================================================== */
+.topbar { height: 56px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; position: relative; z-index: 2; }
+.topbar__title { display: flex; align-items: center; gap: 7px; font-size: 15px; font-weight: 600; color: var(--c-text-2); }
+.topbar__title .okdot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: rgb(47 211 122 / .18); color: var(--c-ok); }
+.scroll { flex: 1; overflow: hidden; position: relative; }
+.celebrate { position: relative; text-align: center; padding: 4px 24px 22px; }
+.celebrate::before { content: ""; position: absolute; left: -40px; right: -40px; top: -120px; bottom: -10px; z-index: -1;
+  background: radial-gradient(46% 52% at 50% 46%, rgb(255 46 147 / .30), transparent 70%), radial-gradient(34% 36% at 72% 30%, rgb(255 138 76 / .26), transparent 70%); }
+.confetti i { position: absolute; width: 6px; height: 12px; border-radius: 2px; opacity: .9; }
+.medal { position: relative; width: 84px; height: 84px; margin: 8px auto 14px; border-radius: 50%; display: grid; place-items: center; background: var(--g-brand); color: var(--c-on-brand); box-shadow: 0 0 0 8px rgb(255 61 143 / .14), 0 16px 40px rgb(255 46 147 / .45); }
+.medal .ic { width: 40px; height: 40px; stroke-width: 2.1; }
+.celebrate .overline { color: #FF7DB2; }
+.celebrate h2 { font-size: 28px; font-weight: 800; letter-spacing: -.015em; margin-top: 6px; }
+.celebrate__sub { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--c-text-2); margin-top: 6px; }
+.big3 { margin: 0 16px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 0; }
+.big3 > div { text-align: center; border-left: 1px solid var(--c-line); }
+.big3 > div:first-child { border-left: 0; }
+.big3 b { display: block; font-size: 29px; font-weight: 700; letter-spacing: -.015em; line-height: 1.1; }
+.big3 span { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--c-text-2); }
+.ach { display: flex; gap: 10px; padding: 14px 16px 0; overflow: hidden; }
+.ach__card { flex: none; width: 146px; padding: 12px; border-radius: 18px; }
+.ach__ic { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; }
+.ach__ic .ic { width: 19px; height: 19px; }
+.ach__k { font-size: 12px; color: var(--c-text-2); margin-top: 10px; }
+.ach__v { font-size: 18px; font-weight: 700; margin-top: 1px; letter-spacing: -.01em; }
+.ach__d { font-size: 12px; font-weight: 700; margin-top: 2px; color: var(--c-text-3); }
+.coach { display: flex; gap: 12px; align-items: flex-start; margin: 14px 16px 0; padding: 14px; border-radius: 18px; background: linear-gradient(135deg, rgb(255 138 76 / .09), rgb(255 46 147 / .11)); border: 1px solid rgb(255 61 143 / .24); }
+.coach__av { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--g-brand); color: var(--c-on-brand); flex: none; }
+.coach__av .ic { width: 20px; height: 20px; }
+.coach p { font-size: 14.5px; line-height: 1.42; }
+.coach p span { color: var(--c-text-2); }
+.sec { margin: 14px 16px 0; padding: 14px 14px 12px; }
+.sec__h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.sec__h h3 { font-size: 13px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--c-text-2); }
+.stats4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.stat b { display: block; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.stat b small { font-size: 12px; font-weight: 600; color: var(--c-text-2); margin-left: 2px; letter-spacing: 0; }
+.stat span { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--c-text-3); }
+.chart-ride { height: 128px; margin-top: 12px; }
+.sticky-cta { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 30px 16px 0; background: linear-gradient(to bottom, rgb(10 12 16 / 0), var(--c-bg) 30%); }
+.resume-link { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; height: 40px; margin-bottom: 6px; font-size: 14px; color: var(--c-text-2); }
+.resume-link b { color: var(--c-text-1); }
+
+/* =====================================================================
+   (f) HISTORY  /  (g) PROGRESS
+   ===================================================================== */
+.page-h { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 8px 12px 10px 20px; height: 64px; }
+.page-h h1 { font-size: 30px; font-weight: 800; letter-spacing: -.015em; }
+.view { flex: 1; overflow: hidden; padding: 0 16px; }
+.month { padding: 14px 16px 12px; }
+.month__h { display: flex; justify-content: space-between; align-items: center; }
+.month__trend { font-size: 12px; font-weight: 700; color: var(--c-ok); display: inline-flex; gap: 3px; align-items: center; }
+.month__stats { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 10px; }
+.month__stats b { display: block; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.month__stats span { font-size: 11.5px; color: var(--c-text-2); }
+.month .chart { height: 34px; margin-top: 12px; }
+.wk { display: flex; justify-content: space-between; align-items: flex-end; padding: 16px 4px 8px; }
+.wk b { font-size: 15px; font-weight: 700; }
+.wk b span { font-weight: 500; color: var(--c-text-2); margin-left: 6px; font-size: 13px; }
+.wk__r { font-size: 13px; color: var(--c-text-2); display: flex; align-items: center; gap: 8px; }
+.wk__bar { height: 4px; border-radius: 2px; background: var(--c-surface-3); overflow: hidden; margin: 0 4px 10px; }
+.wk__bar i { display: block; height: 100%; background: var(--g-brand); border-radius: 2px; }
+.ride { display: grid; grid-template-columns: 44px 1fr auto; column-gap: 12px; align-items: center; padding: 12px 14px 0; margin-bottom: 8px; border-radius: 18px; }
+.ride__date { text-align: center; }
+.ride__date small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; color: var(--c-text-2); }
+.ride__date b { display: block; font-size: 23px; font-weight: 700; line-height: 1.05; }
+.ride__name { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.ride__meta { font-size: 13px; color: var(--c-text-2); margin-top: 3px; white-space: nowrap; }
+.ride__kpi { text-align: right; }
+.ride__kpi b { display: block; font-size: 18px; font-weight: 700; }
+.ride__kpi small { font-size: 12px; color: var(--c-text-2); }
+.zstrip { grid-column: 1 / -1; display: flex; gap: 1.5px; height: 5px; margin: 11px 0 12px; border-radius: 3px; overflow: hidden; }
+.seg { display: inline-flex; padding: 4px; gap: 2px; border-radius: 14px; background: var(--c-surface-2); }
+.seg button { height: 40px; padding: 0 13px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--c-text-2); }
+.seg button.on { background: var(--c-surface-3); color: var(--c-text-1); box-shadow: 0 1px 2px rgb(0 0 0 / .35); }
+.goal { display: grid; grid-template-columns: 132px 1fr; gap: 14px 18px; align-items: center; padding: 16px; }
+.goal__ring { position: relative; width: 132px; height: 132px; }
+.goal__ring .ring-c b { font-size: 36px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
+.goal__ring .ring-c span { font-size: 12px; color: var(--c-text-2); margin-top: 4px; }
+.goal__big { font-size: 22px; font-weight: 800; letter-spacing: -.01em; margin-top: 3px; }
+.goal__sub { font-size: 13px; color: var(--c-text-2); margin-top: 2px; }
+.goal .btn--ghost { height: 40px; font-size: 13.5px; padding: 0 12px; margin-top: 12px; border-radius: 12px; }
+.streaks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.streak { padding: 14px; display: flex; gap: 12px; align-items: center; }
+.streak b { display: block; font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.streak b small { font-size: 14px; font-weight: 600; color: var(--c-text-2); margin-left: 5px; letter-spacing: 0; }
+.streak span.streak__best { font-size: 12px; color: var(--c-text-3); margin-top: 1px; }
+.streak span { display: block; font-size: 12.5px; color: var(--c-text-2); margin-top: 3px; }
+.streak .wkic { background: rgb(77 163 255 / .15); color: var(--c-info); }
+.load { margin-top: 12px; padding: 14px 16px; }
+.load__k { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.load__k b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.load__k span { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--c-text-2); }
+.load__k i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+.load__k span.form-word { font-weight: 700; color: var(--c-info); margin-top: 2px; }
+.load .chart { height: 112px; margin-top: 12px; }
+.load__note { font-size: 13.5px; color: var(--c-text-2); margin-top: 10px; line-height: 1.4; }
+.load__note b { color: var(--c-text-1); }
+.weeks { margin-top: 12px; padding: 14px 16px; }
+.weeks .chart { height: 96px; margin-top: 12px; }
+</style>
+</head>
+<body>
+
+<!-- ===================== icon sprite + gradients ===================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/></linearGradient>
+    <linearGradient id="g-hr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF5C7A" stop-opacity=".45"/><stop offset="1" stop-color="#FF5C7A" stop-opacity="0"/></linearGradient>
+  </defs>
+  <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5 9 9h6.5L11 16.5zM9 9l2 7.5M15.5 9l3 7.5M9 9V6.8M7.4 6.8h3.4M15.5 9l-.8-2.7H17"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3s-7.6-4.6-7.6-10.2A4.2 4.2 0 0 1 12 7.5a4.2 4.2 0 0 1 7.6 2.6c0 5.6-7.6 10.2-7.6 10.2z"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.2 2.8 5 13.6h6.3l-1 7.6 8.2-10.8h-6.3z"/></symbol>
+  <symbol id="i-cadence" viewBox="0 0 24 24"><path d="M19.4 13.2A7.5 7.5 0 1 1 16.9 6.3"/><path d="M18.6 2.9v4.4h-4.4"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.2 17.5a8.2 8.2 0 1 1 15.6 0"/><path d="M12 15l3.6-4.4"/><circle cx="12" cy="15.3" r="1.3"/></symbol>
+  <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21.4c-3.9 0-6.8-2.7-6.8-6.4 0-3.3 2.3-5.2 3.6-7.6.4 1.7 1.3 2.7 2.4 3.1.1-3 1.6-5.6 4.2-7.1-.3 2.5.6 4.4 2 6.1 1.2 1.5 2.1 3.3 2.1 5.5 0 3.7-3.1 6.4-7.5 6.4z"/></symbol>
+  <symbol id="i-dial" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7.6"/><path d="M12 13l3.8-3M12 5.4v1.6M5.4 13H7M18.6 13H17M7.3 8.3l1.1 1.1"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V3.8M5.5 4.5h11.5l-2.4 4 2.4 4H5.5"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.3" height="15" rx="1.4"/><rect x="13.7" y="4.5" width="4.3" height="15" rx="1.4"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 4.9v14.2a1.1 1.1 0 0 0 1.7.9l11-7.1a1.1 1.1 0 0 0 0-1.8l-11-7.1A1.1 1.1 0 0 0 8 4.9z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="18.5" cy="12" r="1.9"/></symbol>
+  <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7.4l10 9.1-5 4.6V2.9l5 4.6-10 9.1"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.6 9.2a14 14 0 0 1 18.8 0M5.9 12.6a9.2 9.2 0 0 1 12.2 0M9.2 16a4.4 4.4 0 0 1 5.6 0"/><circle cx="12" cy="19.3" r=".9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.4 4.4L19 7.4"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 3.8h8v5.6a4 4 0 0 1-8 0z"/><path d="M8 5.8H5.4a2.6 2.6 0 0 0 2.8 3.7M16 5.8h2.6a2.6 2.6 0 0 1-2.8 3.7M12 13.4v3.4M8.6 20.4h6.8M9.6 16.8h4.8v3.6H9.6z"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.8V3.6M7.6 8 12 3.6 16.4 8"/><path d="M5 13.5v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.6v11.2M7.6 10.4 12 14.8l4.4-4.4"/><path d="M5 19.6h14"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9.5M17.8 7H20M4 17h2.6M11 17h9"/><circle cx="15.6" cy="7" r="2.2"/><circle cx="8.8" cy="17" r="2.2"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="4" y="5.4" width="16" height="15" rx="2.6"/><path d="M4 10h16M8.5 3.4v4M15.5 3.4v4"/></symbol>
+  <symbol id="i-calcheck" viewBox="0 0 24 24"><rect x="4" y="5.4" width="16" height="15" rx="2.6"/><path d="M4 10h16M8.5 3.4v4M15.5 3.4v4M9 15l2 2 4-4"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M4 19.6h16"/><path d="M5 15.4l4.2-4.2 3.3 3.3L19 8"/><path d="M14.6 8H19v4.4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M11 3.5l1.8 5 5 1.8-5 1.8-1.8 5-1.8-5-5-1.8 5-1.8z"/><path d="M18.5 15.5v4.4M16.3 17.7h4.4"/></symbol>
+  <symbol id="i-crank" viewBox="0 0 24 24"><circle cx="10" cy="13" r="5.2"/><circle cx="10" cy="13" r="1.1"/><path d="M10 13l6 6M14.2 19.6h4.6"/><path d="M15.6 4.6a8.6 8.6 0 0 1 3.9 5.9M19.9 7.4l-.3 3.1-2.9-1.1"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.6 19.4l.9-3.9L15.6 5.4a2 2 0 0 1 2.9 0l.1.1a2 2 0 0 1 0 2.9L8.5 18.5z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.4M12 7.8v.3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+</svg>
+
+<!-- ===================== board header ===================== -->
+<header class="doc">
+  <div class="doc__brand">
+    <svg class="doc__icon" viewBox="0 0 512 512" role="img" aria-label="Momentum app icon">
+      <defs><linearGradient id="g-icon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/></linearGradient></defs>
+      <rect width="512" height="512" rx="112" fill="#0A0C10"/>
+      <circle cx="256" cy="256" r="148" fill="none" stroke="#1F232D" stroke-width="46"/>
+      <circle cx="256" cy="256" r="148" fill="none" stroke="url(#g-icon)" stroke-width="46" stroke-linecap="round" stroke-dasharray="720 930" transform="rotate(-90 256 256)"/>
+      <path d="M226 184 300 256 226 328" fill="none" stroke="#F3F5F9" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div>
+      <h1>Momentum</h1>
+      <p>Direction “Motivating coach” for the Toputure TEB6 PWA — live zones and targets, a weekly goal ring, streaks, honest PRs and a celebratory summary, while the ride screen stays glanceable at arm’s length. Dark theme, system fonts, fake data.</p>
+    </div>
+  </div>
+  <div class="legend">
+    <div class="legend__row"><span>Power zones</span>
+      <i class="sw" style="background:var(--pz1)">Z1</i><i class="sw" style="background:var(--pz2)">Z2</i><i class="sw" style="background:var(--pz3)">Z3</i><i class="sw" style="background:var(--pz4)">Z4</i><i class="sw" style="background:var(--pz5)">Z5</i><i class="sw" style="background:var(--pz6)">Z6</i><i class="sw" style="background:var(--pz7)">Z7</i></div>
+    <div class="legend__row"><span>HR zones</span>
+      <i class="sw" style="background:var(--hz1)">Z1</i><i class="sw" style="background:var(--hz2)">Z2</i><i class="sw" style="background:var(--hz3)">Z3</i><i class="sw" style="background:var(--hz4)">Z4</i><i class="sw" style="background:var(--hz5)">Z5</i></div>
+    <div class="legend__row"><span>Brand</span><i class="sw" style="background:var(--g-brand);width:120px;color:#1A0711">Sunset</i><i class="sw" style="background:#FF3D8F">Accent</i><i class="sw" style="background:#0A0C10;color:#F3F5F9">Ink</i></div>
+  </div>
+</header>
+
+<div class="board">
+
+<!-- =====================================================================
+     (a) RIDE — NOT CONNECTED  (coach home)
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>a</b> Ride — not connected (coach home)</div>
+  <div class="phone">
+    <div class="app">
+      <div class="sysbar"><span>18:10</span><span class="sysbar__r"><svg class="ic"><use href="#i-wifi"/></svg><span class="batt"><i style="width:82%"></i></span></span></div>
+
+      <main class="home">
+        <header class="home__head">
+          <div class="overline">Wednesday 25 November</div>
+          <h1 class="home__title">Good evening, Alex</h1>
+        </header>
+
+        <section class="card week" aria-label="Weekly goal">
+          <div class="week__ring">
+            <svg class="ring" viewBox="0 0 120 120" width="120" height="120"><circle class="ring__track" cx="60" cy="60" r="52" stroke-width="12"/><circle class="ring__val" cx="60" cy="60" r="52" stroke-width="12" stroke-dasharray="141.6 326.7" transform="rotate(-90 60 60)"/></svg>
+            <div class="ring-c"><b>65</b><span>of 150 min</span></div>
+          </div>
+          <div>
+            <div class="overline">This week</div>
+            <div class="week__big">85 min to go</div>
+            <div class="week__sub">5 days left · about 17 min a day</div>
+            <div class="streak-line">
+              <span class="flame"><svg class="ic ic--sm"><use href="#i-flame"/></svg></span>
+              <div><b>3-day streak</b><small>Ride today to make it 4</small></div>
+            </div>
+          </div>
+          <div class="days" aria-label="Ride days this week">
+            <span class="day is-done">M</span><span class="day is-done">T</span><span class="day is-today">W</span><span class="day">T</span><span class="day">F</span><span class="day">S</span><span class="day">S</span>
+          </div>
+        </section>
+
+        <section class="card today" aria-label="Today's ride">
+          <div class="today__head">
+            <span class="overline">Today’s ride</span>
+            <span class="coach-tag"><svg class="ic ic--xs"><use href="#i-spark"/></svg>Coach pick</span>
+          </div>
+          <button class="target" aria-pressed="true">
+            <span class="target__ic"><svg class="ic"><use href="#i-target"/></svg></span>
+            <span class="target__t"><b>30 min · Tempo</b><small>Zone 3 · 159–189 W · steady</small></span>
+            <span class="target__chk"><svg class="ic ic--sm" style="stroke-width:3"><use href="#i-check"/></svg></span>
+          </button>
+          <div class="chips">
+            <button class="chip">Free ride</button><button class="chip">20 min</button><button class="chip">45 min</button><button class="chip">10 km</button><button class="chip">300 kcal</button><button class="chip">More…</button>
+          </div>
+        </section>
+
+        <section class="card connect" aria-label="Bike">
+          <div class="dev">
+            <span class="dev__ic"><svg class="ic"><use href="#i-bike"/></svg></span>
+            <div class="dev__t"><b>Toputure TEB6</b><small>Last ride yesterday</small></div>
+            <span class="pill"><i class="dot"></i>Not connected</span>
+          </div>
+          <button class="btn btn--primary btn--xl"><svg class="ic"><use href="#i-bt"/></svg>Connect bike</button>
+          <div class="connect__alt">
+            <button class="btn btn--ghost"><svg class="ic ic--sm c-hr"><use href="#i-heart"/></svg>HR strap</button>
+            <button class="btn btn--ghost"><svg class="ic ic--sm ic--fill"><use href="#i-play"/></svg>Demo ride</button>
+          </div>
+          <p class="hint">Tip: pedal a few strokes to wake the console first.</p>
+        </section>
+      </main>
+
+      <nav class="tabbar">
+        <a class="tab is-active"><span class="tab__ic"><svg class="ic"><use href="#i-bike"/></svg></span>Ride</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-cal"/></svg></span>History</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-trend"/></svg></span>Progress</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-sliders"/></svg></span>Settings</a>
+      </nav>
+      <div class="gesture"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     (b) RIDE — RIDING, PORTRAIT
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>b</b> Ride — riding, portrait</div>
+  <div class="phone">
+    <div class="app">
+      <div class="sysbar"><span>18:36</span><span class="sysbar__r"><svg class="ic"><use href="#i-bt"/></svg><svg class="ic"><use href="#i-wifi"/></svg><span class="batt"><i style="width:78%"></i></span></span></div>
+
+      <header class="rhead">
+        <div class="ring-sm">
+          <svg class="ring" viewBox="0 0 52 52" width="52" height="52"><circle class="ring__track" cx="26" cy="26" r="22" stroke-width="6"/><circle class="ring__val" cx="26" cy="26" r="22" stroke-width="6" stroke-dasharray="109.2 138.3" transform="rotate(-90 26 26)"/></svg>
+          <div class="ring-c">79%</div>
+        </div>
+        <div>
+          <div class="rhead__clock">23:41</div>
+          <div class="rhead__sub">6:19 left · 30 min Tempo</div>
+        </div>
+        <div class="rhead__chips">
+          <button class="chip-ic" aria-label="Bike connected"><svg class="ic"><use href="#i-bike"/></svg><i class="dot"></i></button>
+          <button class="chip-ic" aria-label="Heart-rate strap connected"><svg class="ic c-hr"><use href="#i-heart"/></svg><i class="dot"></i></button>
+          <button class="chip-ic" aria-label="Ride menu"><svg class="ic ic--fill"><use href="#i-more"/></svg></button>
+        </div>
+      </header>
+
+      <main class="dash">
+        <section class="hero" aria-label="Estimated power 186 watts, zone 3 tempo, on target">
+          <div class="hero__top">
+            <div class="hero__label"><svg class="ic"><use href="#i-bolt"/></svg><span class="overline">Power</span><span class="tag tag--est">est.</span></div>
+            <span class="zone-pill"><i>Z3</i>Tempo</span>
+          </div>
+          <div class="hero__value"><span class="hero__num">186</span><span class="hero__unit">W</span></div>
+          <div class="zbar" style="--pos:2.9;--gaps:2">
+            <i style="--seg:var(--pz1);--seg-rgb:var(--pz1-rgb)"></i><i style="--seg:var(--pz2);--seg-rgb:var(--pz2-rgb)"></i><i class="on tgt" style="--seg:var(--pz3);--seg-rgb:var(--pz3-rgb)"></i><i style="--seg:var(--pz4);--seg-rgb:var(--pz4-rgb)"></i><i style="--seg:var(--pz5);--seg-rgb:var(--pz5-rgb)"></i><i style="--seg:var(--pz6);--seg-rgb:var(--pz6-rgb)"></i><i style="--seg:var(--pz7);--seg-rgb:var(--pz7-rgb)"></i>
+            <b class="zbar__marker"></b>
+          </div>
+          <div class="hero__foot">
+            <span class="on-target"><svg class="ic"><use href="#i-check"/></svg>On target · <b>14:52</b></span>
+            <span>avg <b>168</b> · <b>89%</b> FTP</span>
+          </div>
+        </section>
+
+        <section class="tiles2">
+          <div class="tile tile--big">
+            <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-cadence"/></svg>Cadence</span><span class="tgt-chip"><svg class="ic"><use href="#i-check"/></svg>80–90</span></div>
+            <div class="tile__val"><span class="tile__num">84</span><span class="tile__unit">rpm</span><span class="tile__aux" style="margin-left:auto">avg <b>82</b></span></div>
+          </div>
+          <div class="tile tile--big tile--level">
+            <div class="tile__main">
+              <span class="tile__label"><svg class="ic"><use href="#i-dial"/></svg>Level</span>
+              <div class="tile__val"><span class="tile__num">8</span><span class="tile__unit">/ 16</span></div>
+              <span class="tgt-chip" style="align-self:flex-start"><svg class="ic"><use href="#i-check"/></svg>target 8</span>
+            </div>
+            <div class="stepper"><button aria-label="Knob level up"><svg class="ic"><use href="#i-plus"/></svg></button><button aria-label="Knob level down"><svg class="ic"><use href="#i-minus"/></svg></button></div>
+          </div>
+        </section>
+
+        <section class="tiles3">
+          <div class="tile tile--sm">
+            <div class="tile__top"><span class="tile__label"><svg class="ic c-hr"><use href="#i-heart"/></svg>bpm</span><span class="ztag" style="background:var(--hz3)">Z3</span></div>
+            <span class="tile__num">142</span>
+          </div>
+          <div class="tile tile--sm">
+            <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-route"/></svg>km</span></div>
+            <span class="tile__num">11.2</span>
+          </div>
+          <div class="tile tile--sm">
+            <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-flame"/></svg>kcal</span></div>
+            <span class="tile__num">238</span>
+          </div>
+        </section>
+
+        <section class="trend" aria-label="Power, last 10 minutes">
+          <span class="trend__label">Power · last 10 min</span>
+          <div class="chart" data-chart="live"></div>
+        </section>
+      </main>
+
+      <div class="pager" aria-label="Page 1 of 4: Dashboard"><i class="on"></i><i></i><i></i><i></i></div>
+
+      <nav class="rc">
+        <button class="rc__btn" aria-label="Lap, current lap 3"><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="count">3</span></button>
+        <button class="rc__btn rc__pause"><svg class="ic ic--fill"><use href="#i-pause"/></svg>Pause</button>
+      </nav>
+      <div class="gesture"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     (c) RIDE — RIDING, LANDSCAPE  (844 × 390, fullscreen on the console)
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>c</b> Ride — riding, landscape (phone on the console, optional fullscreen)</div>
+  <div class="phone phone--land">
+    <div class="app land">
+      <aside class="land__left">
+        <div class="land__status">
+          <button class="chip-ic" aria-label="Bike connected"><svg class="ic"><use href="#i-bike"/></svg><i class="dot"></i></button>
+          <button class="chip-ic" aria-label="Heart-rate strap connected"><svg class="ic c-hr"><use href="#i-heart"/></svg><i class="dot"></i></button>
+          <button class="chip-ic" aria-label="Ride menu" style="margin-left:auto"><svg class="ic ic--fill"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="card land__time">
+          <div class="ring-lg">
+            <svg class="ring" viewBox="0 0 112 112" width="112" height="112"><circle class="ring__track" cx="56" cy="56" r="49" stroke-width="9"/><circle class="ring__val" cx="56" cy="56" r="49" stroke-width="9" stroke-dasharray="243.2 307.9" transform="rotate(-90 56 56)"/></svg>
+            <div class="ring-c"><b>23:41</b><span>79%</span></div>
+          </div>
+          <div class="land__sub"><b style="color:var(--c-text-1);font-size:15px">11.25 km</b> · 6:19 left</div>
+        </div>
+        <div class="land__ctl">
+          <button class="rc__btn rc__pause"><svg class="ic ic--fill"><use href="#i-pause"/></svg>Pause</button>
+          <button class="rc__btn" style="height:52px;border-radius:18px;flex-direction:row;gap:8px"><svg class="ic"><use href="#i-flag"/></svg>Lap 3</button>
+        </div>
+      </aside>
+
+      <section class="hero hero--land" aria-label="Estimated power 186 watts, zone 3 tempo">
+        <div class="hero__top">
+          <div class="hero__label"><svg class="ic"><use href="#i-bolt"/></svg><span class="overline">Power</span><span class="tag tag--est">est.</span></div>
+          <span class="zone-pill"><i>Z3</i>Tempo</span>
+        </div>
+        <div class="hero__value"><span class="hero__num">186</span><span class="hero__unit">W</span></div>
+        <div class="zbar" style="--pos:2.9;--gaps:2;margin-top:6px">
+          <i style="--seg:var(--pz1);--seg-rgb:var(--pz1-rgb)"></i><i style="--seg:var(--pz2);--seg-rgb:var(--pz2-rgb)"></i><i class="on tgt" style="--seg:var(--pz3);--seg-rgb:var(--pz3-rgb)"></i><i style="--seg:var(--pz4);--seg-rgb:var(--pz4-rgb)"></i><i style="--seg:var(--pz5);--seg-rgb:var(--pz5-rgb)"></i><i style="--seg:var(--pz6);--seg-rgb:var(--pz6-rgb)"></i><i style="--seg:var(--pz7);--seg-rgb:var(--pz7-rgb)"></i>
+          <b class="zbar__marker"></b>
+        </div>
+        <div class="hero__foot" style="margin-top:10px">
+          <span class="on-target"><svg class="ic"><use href="#i-check"/></svg>On target · <b>14:52</b></span>
+          <span><b>89%</b> FTP</span>
+        </div>
+        <div class="trend-in"><span class="trend__label" style="left:0;top:-4px">Last 10 min</span><div class="chart" data-chart="live"></div></div>
+      </section>
+
+      <section class="tiles tiles--land">
+        <div class="tile"><span class="tile__label"><svg class="ic"><use href="#i-cadence"/></svg>Cadence</span><span class="tile__num">84</span><span class="tgt-chip" style="align-self:flex-start"><svg class="ic"><use href="#i-check"/></svg>80–90 rpm</span></div>
+        <div class="tile tile--level">
+          <div class="tile__main"><span class="tile__label"><svg class="ic"><use href="#i-dial"/></svg>Level</span><span class="tile__num">8<span class="tile__unit" style="font-size:15px"> /16</span></span><span class="tile__foot">target <b>8</b></span></div>
+          <div class="stepper"><button aria-label="Knob level up" style="width:44px;height:56px"><svg class="ic"><use href="#i-plus"/></svg></button><button aria-label="Knob level down" style="width:44px;height:56px"><svg class="ic"><use href="#i-minus"/></svg></button></div>
+        </div>
+        <div class="tile"><div class="tile__top"><span class="tile__label"><svg class="ic c-hr"><use href="#i-heart"/></svg>Heart</span><span class="ztag" style="background:var(--hz3)">Z3</span></div><span class="tile__num">142</span><span class="tile__foot">bpm · <b>78%</b> max</span></div>
+        <div class="tile"><span class="tile__label"><svg class="ic"><use href="#i-flame"/></svg>Calories</span><span class="tile__num">238</span><span class="tile__foot">kcal · <b>239</b> kJ</span></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     (d) RIDE — PAUSED (auto-pause)
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>d</b> Ride — paused (auto-pause)</div>
+  <div class="phone">
+    <div class="app">
+      <div class="sysbar"><span>18:37</span><span class="sysbar__r"><svg class="ic"><use href="#i-bt"/></svg><svg class="ic"><use href="#i-wifi"/></svg><span class="batt"><i style="width:78%"></i></span></span></div>
+      <header class="rhead">
+        <div class="ring-sm">
+          <svg class="ring" viewBox="0 0 52 52" width="52" height="52"><circle class="ring__track" cx="26" cy="26" r="22" stroke-width="6"/><circle class="ring__val" cx="26" cy="26" r="22" stroke-width="6" stroke-dasharray="109.2 138.3" transform="rotate(-90 26 26)"/></svg>
+          <div class="ring-c">79%</div>
+        </div>
+        <div>
+          <div class="rhead__clock">23:41</div>
+          <div class="rhead__sub"><span class="paused-tag"><svg class="ic ic--xs ic--fill"><use href="#i-pause"/></svg>Paused</span> · 6:19 left</div>
+        </div>
+        <div class="rhead__chips">
+          <button class="chip-ic"><svg class="ic"><use href="#i-bike"/></svg><i class="dot"></i></button>
+          <button class="chip-ic"><svg class="ic c-hr"><use href="#i-heart"/></svg><i class="dot"></i></button>
+          <button class="chip-ic"><svg class="ic ic--fill"><use href="#i-more"/></svg></button>
+        </div>
+      </header>
+      <main class="dash is-dim" aria-hidden="true">
+        <section class="hero" style="--zone:var(--pz1);--zone-rgb:var(--pz1-rgb)">
+          <div class="hero__top">
+            <div class="hero__label"><svg class="ic"><use href="#i-bolt"/></svg><span class="overline">Power</span><span class="tag tag--est">est.</span></div>
+            <span class="zone-pill" style="background:var(--c-warn)">Paused</span>
+          </div>
+          <div class="hero__value"><span class="hero__num">0</span><span class="hero__unit">W</span></div>
+        </section>
+        <section class="tiles2">
+          <div class="tile tile--big"><div class="tile__top"><span class="tile__label">Cadence</span></div><div class="tile__val"><span class="tile__num">0</span><span class="tile__unit">rpm</span></div></div>
+          <div class="tile tile--big"><div class="tile__top"><span class="tile__label">Level</span></div><div class="tile__val"><span class="tile__num">8</span><span class="tile__unit">/ 16</span></div></div>
+        </section>
+      </main>
+      <div class="scrim"></div>
+
+      <section class="sheet pause" role="dialog" aria-label="Ride paused">
+        <div class="sheet__grab"></div>
+        <div class="pause__head">
+          <span class="pause__ic"><svg class="ic"><use href="#i-cadence"/></svg></span>
+          <div><h2>Auto-paused</h2><p>Start pedalling to resume</p></div>
+          <div class="pause__timer"><b>0:42</b><small>paused</small></div>
+        </div>
+        <div class="sofar">
+          <div><b>23:41</b><span>Time</span></div>
+          <div><b>11.25<small>km</small></b><span>Distance</span></div>
+          <div><b>238<small>kcal</small></b><span>Calories</span></div>
+          <div><b>168<small>W</small></b><span>Avg power</span></div>
+          <div><b>139<small>bpm</small></b><span>Avg HR</span></div>
+          <div><b>14:52</b><span>In target</span></div>
+        </div>
+        <div class="goalbar">
+          <div class="goalbar__top"><span>30 min Tempo</span><b>23:41 / 30:00</b></div>
+          <div class="goalbar__track"><i style="width:79%"></i></div>
+        </div>
+        <button class="btn btn--primary btn--xl"><svg class="ic ic--fill"><use href="#i-play"/></svg>Resume</button>
+        <button class="btn btn--hold"><span class="hold-fill"></span><span style="position:relative;display:inline-flex;align-items:center;gap:9px"><svg class="ic ic--sm ic--fill"><use href="#i-stop"/></svg>Hold to end ride</span></button>
+        <div class="gesture"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     (e) POST-RIDE SUMMARY  (#/ride/r…?new=1)
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>e</b> Post-ride summary (celebration)</div>
+  <div class="phone">
+    <div class="app">
+      <div class="sysbar"><span>18:45</span><span class="sysbar__r"><svg class="ic"><use href="#i-bt"/></svg><svg class="ic"><use href="#i-wifi"/></svg><span class="batt"><i style="width:76%"></i></span></span></div>
+      <div class="topbar">
+        <button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <span class="topbar__title"><span class="okdot"><svg class="ic ic--xs" style="stroke-width:3"><use href="#i-check"/></svg></span>Ride saved</span>
+        <button class="icon-btn" aria-label="Export or share"><svg class="ic"><use href="#i-share"/></svg></button>
+      </div>
+      <div class="scroll">
+        <section class="celebrate">
+          <div class="confetti" aria-hidden="true">
+            <i style="left:16%;top:7%;background:#FF8A4C;transform:rotate(-24deg)"></i>
+            <i style="left:25%;top:30%;background:var(--pz4);transform:rotate(38deg);height:8px"></i>
+            <i style="left:9%;top:40%;background:#FF2E93;transform:rotate(12deg)"></i>
+            <i style="left:30%;top:4%;background:var(--pz2);width:5px;height:5px;border-radius:50%"></i>
+            <i style="left:13%;top:22%;background:var(--pz3);transform:rotate(-50deg);height:9px"></i>
+            <i style="left:79%;top:9%;background:var(--pz3);transform:rotate(30deg)"></i>
+            <i style="left:70%;top:30%;background:#FF2E93;transform:rotate(-14deg);height:9px"></i>
+            <i style="left:88%;top:38%;background:var(--pz4);transform:rotate(70deg)"></i>
+            <i style="left:66%;top:5%;background:#fff;width:5px;height:5px;border-radius:50%"></i>
+            <i style="left:84%;top:22%;background:var(--pz7);transform:rotate(-36deg);height:8px"></i>
+            <i style="left:93%;top:12%;background:#FF8A4C;transform:rotate(-60deg);height:7px"></i>
+            <i style="left:4%;top:16%;background:var(--pz7);transform:rotate(45deg);height:7px"></i>
+          </div>
+          <div class="medal"><svg class="ic"><use href="#i-trophy"/></svg></div>
+          <div class="overline">New personal best</div>
+          <h2>20-min power · 196 W</h2>
+          <div class="celebrate__sub">Evening ride · Wed 25 Nov, 18:12 <svg class="ic ic--xs"><use href="#i-pencil"/></svg></div>
+        </section>
+
+        <section class="card big3">
+          <div><b>32:10</b><span>Time</span></div>
+          <div><b>15.42</b><span>km</span></div>
+          <div><b>329</b><span>kcal</span></div>
+        </section>
+
+        <section class="ach" aria-label="Achievements">
+          <div class="card ach__card">
+            <span class="ach__ic" style="background:var(--g-brand);color:var(--c-on-brand)"><svg class="ic"><use href="#i-trophy"/></svg></span>
+            <div class="ach__k">20-min power</div><div class="ach__v">196 W</div><div class="ach__d" style="color:#FF7DB2">+9 W on your best</div>
+          </div>
+          <div class="card ach__card">
+            <span class="ach__ic" style="background:rgb(47 211 122 / .16);color:var(--c-ok)"><svg class="ic"><use href="#i-target"/></svg></span>
+            <div class="ach__k">Goal complete</div><div class="ach__v">30 min Tempo</div><div class="ach__d">21:40 in Zone 3</div>
+          </div>
+          <div class="card ach__card">
+            <span class="ach__ic" style="background:rgb(255 138 76 / .16);color:#FF9A52"><svg class="ic"><use href="#i-flame"/></svg></span>
+            <div class="ach__k">Streak</div><div class="ach__v">4 days</div><div class="ach__d">Best: 9 days</div>
+          </div>
+        </section>
+
+        <section class="coach">
+          <span class="coach__av"><svg class="ic"><use href="#i-spark"/></svg></span>
+          <p>Solid tempo work — <b>21 min in Zones 3–4</b>. <span>Your week is at 98 of 150 min. An easy 20-min spin tomorrow keeps the streak going and your legs fresh.</span></p>
+        </section>
+
+        <section class="card sec">
+          <div class="sec__h"><h3>Power <span class="tag tag--est" style="vertical-align:2px;margin-left:4px">est.</span></h3><span class="pill" style="height:24px">FTP 210 W</span></div>
+          <div class="stats4">
+            <div class="stat"><b>171<small>W</small></b><span>Avg</span></div>
+            <div class="stat"><b>184<small>W</small></b><span>NP</span></div>
+            <div class="stat"><b>486<small>W</small></b><span>Max</span></div>
+            <div class="stat"><b>0.88</b><span>IF</span></div>
+          </div>
+          <div class="chart chart-ride" data-chart="ride"></div>
+        </section>
+      </div>
+      <div class="sticky-cta">
+        <button class="resume-link"><svg class="ic ic--sm"><use href="#i-undo"/></svg>Ended too soon? <b>Resume ride</b></button>
+        <button class="btn btn--primary btn--xl">Done</button>
+        <div class="gesture"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     (f) HISTORY
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>f</b> History</div>
+  <div class="phone">
+    <div class="app">
+      <div class="sysbar"><span>18:47</span><span class="sysbar__r"><svg class="ic"><use href="#i-bt"/></svg><svg class="ic"><use href="#i-wifi"/></svg><span class="batt"><i style="width:76%"></i></span></span></div>
+      <header class="page-h">
+        <h1>History</h1>
+        <button class="icon-btn icon-btn--soft" aria-label="Export backup"><svg class="ic"><use href="#i-download"/></svg></button>
+      </header>
+      <main class="view">
+        <section class="card month">
+          <div class="month__h"><span class="overline">November 2026</span><span class="month__trend"><svg class="ic ic--xs" style="stroke-width:2.6"><use href="#i-up"/></svg>18% vs October</span></div>
+          <div class="month__stats">
+            <div><b>17</b><span>rides</span></div>
+            <div><b>11:15</b><span>hours</span></div>
+            <div><b>317</b><span>km</span></div>
+            <div><b>6,480</b><span>kcal</span></div>
+          </div>
+          <div class="chart" data-chart="month"></div>
+        </section>
+
+        <div class="wk"><b>This week<span>23–29 Nov</span></b><span class="wk__r">3 rides · 1:38 h</span></div>
+        <div class="wk__bar" title="98 of 150 min"><i style="width:65%"></i></div>
+
+        <article class="card ride">
+          <div class="ride__date"><small>WED</small><b>25</b></div>
+          <div><div class="ride__name">Evening ride <span class="badge badge--pr">PR</span></div><div class="ride__meta">18:12 · 32:10 · 15.42 km</div></div>
+          <div class="ride__kpi"><b>171 W</b><small>329 kcal</small></div>
+          <div class="zstrip" data-zones="160,555,690,365,110,35,15"></div>
+        </article>
+        <article class="card ride">
+          <div class="ride__date"><small>TUE</small><b>24</b></div>
+          <div><div class="ride__name">Recovery spin</div><div class="ride__meta">07:05 · 20:05 · 8.90 km</div></div>
+          <div class="ride__kpi"><b>118 W</b><small>142 kcal</small></div>
+          <div class="zstrip" data-zones="520,640,45,0,0,0,0"></div>
+        </article>
+        <article class="card ride">
+          <div class="ride__date"><small>MON</small><b>23</b></div>
+          <div><div class="ride__name">Endurance Z2 <span class="badge badge--goal">Goal</span></div><div class="ride__meta">18:40 · 45:20 · 21.40 km</div></div>
+          <div class="ride__kpi"><b>149 W</b><small>405 kcal</small></div>
+          <div class="zstrip" data-zones="210,1890,520,100,0,0,0"></div>
+        </article>
+
+        <div class="wk"><b>Last week<span>16–22 Nov</span></b><span class="wk__r"><span class="badge badge--goal"><svg class="ic ic--xs" style="stroke-width:3"><use href="#i-check"/></svg>Goal</span>5 rides · 3:21 h</span></div>
+        <article class="card ride">
+          <div class="ride__date"><small>SUN</small><b>22</b></div>
+          <div><div class="ride__name">Long Sunday ride</div><div class="ride__meta">10:15 · 1:06:00 · 31.60 km</div></div>
+          <div class="ride__kpi"><b>162 W</b><small>642 kcal</small></div>
+          <div class="zstrip" data-zones="300,1800,1300,450,110,0,0"></div>
+        </article>
+        <article class="card ride">
+          <div class="ride__date"><small>FRI</small><b>20</b></div>
+          <div><div class="ride__name">Intervals 5 × 3 min</div><div class="ride__meta">18:30 · 42:00 · 18.90 km</div></div>
+          <div class="ride__kpi"><b>176 W</b><small>444 kcal</small></div>
+          <div class="zstrip" data-zones="600,700,300,300,520,90,10"></div>
+        </article>
+      </main>
+      <nav class="tabbar">
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-bike"/></svg></span>Ride</a>
+        <a class="tab is-active"><span class="tab__ic"><svg class="ic"><use href="#i-cal"/></svg></span>History</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-trend"/></svg></span>Progress</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-sliders"/></svg></span>Settings</a>
+      </nav>
+      <div class="gesture"></div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     (g) PROGRESS
+     ===================================================================== -->
+<div class="shot">
+  <div class="shot__label"><b>g</b> Progress</div>
+  <div class="phone">
+    <div class="app">
+      <div class="sysbar"><span>18:47</span><span class="sysbar__r"><svg class="ic"><use href="#i-bt"/></svg><svg class="ic"><use href="#i-wifi"/></svg><span class="batt"><i style="width:76%"></i></span></span></div>
+      <header class="page-h">
+        <h1>Progress</h1>
+        <div class="seg" role="tablist"><button class="on" role="tab" aria-selected="true">Week</button><button role="tab">Month</button><button role="tab">Year</button></div>
+      </header>
+      <main class="view">
+        <section class="card goal">
+          <div class="goal__ring">
+            <svg class="ring" viewBox="0 0 132 132" width="132" height="132"><circle class="ring__track" cx="66" cy="66" r="57" stroke-width="13"/><circle class="ring__val" cx="66" cy="66" r="57" stroke-width="13" stroke-dasharray="233.2 358.1" transform="rotate(-90 66 66)"/></svg>
+            <div class="ring-c"><b>98</b><span>of 150 min</span></div>
+          </div>
+          <div>
+            <div class="overline">Weekly goal · 65%</div>
+            <div class="goal__big">52 min to go</div>
+            <div class="goal__sub">4 days left<br>About 13 min a day</div>
+            <button class="btn btn--ghost"><svg class="ic ic--sm"><use href="#i-pencil"/></svg>Edit goal</button>
+          </div>
+          <div class="days">
+            <span class="day is-done">M</span><span class="day is-done">T</span><span class="day is-done">W</span><span class="day">T</span><span class="day">F</span><span class="day">S</span><span class="day">S</span>
+          </div>
+        </section>
+
+        <section class="streaks">
+          <div class="card streak"><span class="flame"><svg class="ic ic--sm"><use href="#i-flame"/></svg></span><div><b>4<small>days</small></b><span>Ride streak</span><span class="streak__best">Best 9</span></div></div>
+          <div class="card streak"><span class="flame wkic"><svg class="ic ic--sm"><use href="#i-calcheck"/></svg></span><div><b>6<small>weeks</small></b><span>Goal streak</span><span class="streak__best">Best 11</span></div></div>
+        </section>
+
+        <section class="card load">
+          <div class="sec__h" style="margin-bottom:0"><span class="overline">Training load · 90 days</span><svg class="ic ic--sm muted"><use href="#i-info"/></svg></div>
+          <div class="load__k">
+            <div><b data-out="ctl">23</b><span><i style="background:var(--c-ctl)"></i>Fitness</span></div>
+            <div><b data-out="atl">30</b><span><i style="background:var(--c-atl)"></i>Fatigue</span></div>
+            <div><b data-out="tsb">−7</b><span><i style="background:var(--c-warn)"></i>Form</span><span class="form-word" data-out="form">Balanced</span></div>
+          </div>
+          <div class="chart" data-chart="load"></div>
+          <p class="load__note"><b>Fitness +<span data-out="ctl7">2</span> this week.</b> A balanced load — keep mixing easy spins with one or two harder rides.</p>
+        </section>
+
+        <section class="card weeks">
+          <div class="sec__h" style="margin-bottom:0"><span class="overline">Minutes per week · goal 150</span><span class="pill" style="height:24px">12 weeks</span></div>
+          <div class="chart" data-chart="weeks"></div>
+        </section>
+      </main>
+      <nav class="tabbar">
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-bike"/></svg></span>Ride</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-cal"/></svg></span>History</a>
+        <a class="tab is-active"><span class="tab__ic"><svg class="ic"><use href="#i-trend"/></svg></span>Progress</a>
+        <a class="tab"><span class="tab__ic"><svg class="ic"><use href="#i-sliders"/></svg></span>Settings</a>
+      </nav>
+      <div class="gesture"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /board -->
+
+<script>
+/* Chart drawing for the mockup only: inline SVG, colours read from CSS custom properties,
+   deterministic fake data (seeded PRNG). The real app draws the same charts on <canvas>. */
+(() => {
+  const css = getComputedStyle(document.documentElement);
+  const cv = (n) => css.getPropertyValue(n).trim();
+  const PZ = [1, 2, 3, 4, 5, 6, 7].map((i) => cv('--pz' + i));
+  const T3 = cv('--c-text-3');
+  const FTP = 210;
+  const zoneIdx = (w) => { const r = w / FTP; return r < 0.56 ? 0 : r < 0.76 ? 1 : r < 0.91 ? 2 : r < 1.06 ? 3 : r < 1.21 ? 4 : r < 1.51 ? 5 : 6; };
+  const rng = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const f = (n) => (Math.round(n * 10) / 10).toString();
+  const wrap = (W, H, body) => `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${body}</svg>`;
+
+  /* ---- live: last 10 min of power, 5-s bars, zone coloured, target band ---- */
+  const r1 = rng(11);
+  const live = Array.from({ length: 120 }, (_, i) => {
+    let w = 180 + 8 * Math.sin(i / 7) + (r1() - 0.5) * 22;
+    if (i > 60 && i < 68) w += 62 + r1() * 25;
+    if (i > 84 && i < 88) w -= 40;
+    if (i > 112) w = 184 + (r1() - 0.5) * 6;
+    return Math.round(w);
+  });
+  document.querySelectorAll('[data-chart="live"]').forEach((el) => {
+    const W = el.clientWidth, H = el.clientHeight, max = 290, gap = 1;
+    const bw = (W - gap * (live.length - 1)) / live.length;
+    const y = (v) => H - (v / max) * H;
+    let s = `<rect x="0" y="${f(y(189))}" width="${W}" height="${f(y(159) - y(189))}" fill="#2FD37A" fill-opacity=".09"/>`;
+    live.forEach((v, i) => { const h = (v / max) * H; s += `<rect x="${f(i * (bw + gap))}" y="${f(H - h)}" width="${f(bw)}" height="${f(h)}" rx="1" fill="${PZ[zoneIdx(v)]}"/>`; });
+    s += `<line x1="0" x2="${W}" y1="${f(y(189))}" y2="${f(y(189))}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
+    s += `<line x1="0" x2="${W}" y1="${f(y(159))}" y2="${f(y(159))}" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
+    el.innerHTML = wrap(W, H, s);
+  });
+
+  /* ---- ride: full 32-min ride, 10-s bins, zone-coloured area + lap markers ---- */
+  const r2 = rng(42);
+  const ride = [];
+  for (let i = 0; i < 193; i++) {
+    const m = i / 6;
+    let base = m < 4 ? 105 + (m / 4) * 60 : m < 8 ? 165 : m < 28 ? 184 + 9 * Math.sin(m * 1.3) : 190 - ((m - 28) / 4.2) * 85;
+    let w = base + (r2() - 0.5) * 30;
+    if (Math.abs(m - 12) < 0.35) w += 105;
+    if (Math.abs(m - 19.5) < 0.3) w += 90;
+    if (Math.abs(m - 24.2) < 0.1) w = 486;
+    ride.push(Math.max(60, Math.round(w)));
+  }
+  document.querySelectorAll('[data-chart="ride"]').forEach((el) => {
+    const W = el.clientWidth, H = el.clientHeight, padL = 28, padB = 16, padT = 4, max = 500;
+    const cw = W - padL, ch = H - padB - padT, bw = cw / ride.length;
+    let s = '';
+    [100, 200, 300, 400].forEach((v) => { const yy = padT + ch - (v / max) * ch; s += `<line x1="${padL}" x2="${W}" y1="${f(yy)}" y2="${f(yy)}" stroke="#fff" stroke-opacity=".07"/><text x="${padL - 6}" y="${f(yy + 3.5)}" text-anchor="end" font-size="10" fill="${T3}">${v}</text>`; });
+    ride.forEach((v, i) => { const h = (v / max) * ch; s += `<rect x="${f(padL + i * bw)}" y="${f(padT + ch - h)}" width="${f(bw + 0.4)}" height="${f(h)}" fill="${PZ[zoneIdx(v)]}" fill-opacity=".9"/>`; });
+    const ftpY = padT + ch - (FTP / max) * ch;
+    s += `<line x1="${padL}" x2="${W}" y1="${f(ftpY)}" y2="${f(ftpY)}" stroke="#fff" stroke-opacity=".5" stroke-dasharray="4 3"/><text x="${W - 2}" y="${f(ftpY - 4)}" text-anchor="end" font-size="10" font-weight="700" fill="#fff" fill-opacity=".75">FTP</text>`;
+    [10, 20, 30].forEach((mm) => { const x = padL + mm * 6 * bw; s += `<line x1="${f(x)}" x2="${f(x)}" y1="${padT}" y2="${padT + ch}" stroke="#fff" stroke-opacity=".28" stroke-dasharray="2 3"/>`; });
+    [0, 10, 20, 30].forEach((mm) => { const x = padL + mm * 6 * bw; s += `<text x="${f(x)}" y="${H - 3}" font-size="10" fill="${T3}" text-anchor="${mm ? 'middle' : 'start'}">${mm ? mm + "'" : '0'}</text>`; });
+    el.innerHTML = wrap(W, H, s);
+  });
+
+  /* ---- history: minutes per day in November (future days dimmed) ---- */
+  const nov = [40, 0, 41, 0, 35, 22, 0, 65, 0, 38, 33, 0, 51, 52, 0, 30, 0, 38, 25, 42, 0, 66, 45, 20, 32, null, null, null, null, null];
+  document.querySelectorAll('[data-chart="month"]').forEach((el) => {
+    const W = el.clientWidth, H = el.clientHeight, gap = 3, n = nov.length, bw = (W - gap * (n - 1)) / n, max = 70;
+    let s = '';
+    nov.forEach((v, i) => {
+      const x = i * (bw + gap);
+      if (v === null) { s += `<rect x="${f(x)}" y="${H - 3}" width="${f(bw)}" height="3" rx="1.5" fill="#fff" fill-opacity=".06"/>`; return; }
+      if (!v) { s += `<rect x="${f(x)}" y="${H - 3}" width="${f(bw)}" height="3" rx="1.5" fill="#fff" fill-opacity=".16"/>`; return; }
+      const h = Math.max(4, (v / max) * (H - 7));
+      s += `<rect x="${f(x)}" y="${f(H - h)}" width="${f(bw)}" height="${f(h)}" rx="2" fill="url(#g-ring)"/>`;
+      if (i === 24) s += `<circle cx="${f(x + bw / 2)}" cy="${f(H - h - 5)}" r="2.2" fill="#fff"/>`;
+    });
+    el.innerHTML = wrap(W, H, s);
+  });
+
+  /* ---- zone strips on ride cards (from summary.powerZoneSecs) ---- */
+  document.querySelectorAll('.zstrip[data-zones]').forEach((el) => {
+    const secs = el.dataset.zones.split(',').map(Number);
+    el.innerHTML = secs.map((v, i) => (v ? `<i style="flex:${v};background:${PZ[i]}"></i>` : '')).join('');
+  });
+
+  /* ---- training load: 90 days (28 Aug – 25 Nov) of daily TSS derived from the same rides
+          as History; CTL = 42-day EWMA, ATL = 7-day EWMA, Form = CTL − ATL ---- */
+  const tssDays = [0,0,27,26,0,20,17,0,0,30,24,0,19,16,0,0,28,33,0,25,23,0,0,39,39,0,30,26,0,0,46,44,0,34,29,0,0,52,31,0,24,21,0,0,36,41,0,32,27,0,0,48,40,0,31,26,0,0,47,47,0,37,31,0,0,38,0,39,0,33,21,0,70,0,36,31,0,48,55,0,25,0,36,20,51,0,72,41,10,41];
+  let ctl = 19.2, atl = 15.5;
+  const C = [], A = [], B = [];
+  tssDays.forEach((tss) => {
+    B.push(ctl - atl);
+    ctl += (tss - ctl) / 42; atl += (tss - atl) / 7;
+    C.push(ctl); A.push(atl);
+  });
+  const L = tssDays.length - 1;
+  const tsb = Math.round(C[L]) - Math.round(A[L]);
+  const minus = (n) => (n < 0 ? '−' + Math.abs(n) : (n > 0 ? '+' : '') + n);
+  const out = { ctl: Math.round(C[L]), atl: Math.round(A[L]), tsb: minus(tsb), ctl7: Math.max(0, Math.round(C[L] - C[L - 7])),
+    form: tsb > 5 ? 'Fresh' : tsb >= -10 ? 'Balanced' : tsb >= -30 ? 'Building' : 'Overreaching' };
+  document.querySelectorAll('[data-out]').forEach((el) => { if (out[el.dataset.out] !== undefined) el.textContent = out[el.dataset.out]; });
+  document.querySelectorAll('[data-chart="load"]').forEach((el) => {
+    const W = el.clientWidth, H = el.clientHeight, top = 42, zeroY = H * 0.64, k = (zeroY - 6) / top, bw = W / tssDays.length;
+    let s = `<line x1="0" x2="${W}" y1="${f(zeroY)}" y2="${f(zeroY)}" stroke="#fff" stroke-opacity=".12"/>`;
+    B.forEach((v, i) => { const h = Math.min(Math.abs(v) * k * 0.8, H - zeroY - 15); s += `<rect x="${f(i * bw + 0.4)}" y="${f(v >= 0 ? zeroY - h : zeroY)}" width="${f(bw - 0.8)}" height="${f(h)}" rx=".8" fill="${v >= 0 ? cv('--c-ok') : cv('--c-warn')}" fill-opacity=".6"/>`; });
+    const line = (arr, col, w) => `<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" points="${arr.map((v, i) => f(i * bw + bw / 2) + ',' + f(zeroY - v * k)).join(' ')}"/>`;
+    s += line(A, cv('--c-atl'), 1.6) + line(C, cv('--c-ctl'), 2.6);
+    s += `<circle cx="${f(89 * bw + bw / 2)}" cy="${f(zeroY - C[89] * k)}" r="3.5" fill="${cv('--c-ctl')}" stroke="${cv('--c-surface-1')}" stroke-width="2"/>`;
+    s += `<text x="${f(W * 0.044)}" y="${H - 2}" font-size="10" fill="${T3}">Sep</text><text x="${f(W * 0.378)}" y="${H - 2}" font-size="10" fill="${T3}">Oct</text><text x="${f(W * 0.722)}" y="${H - 2}" font-size="10" fill="${T3}">Nov</text>`;
+    el.innerHTML = wrap(W, H, s);
+  });
+
+  /* ---- minutes per week, 12 weeks, goal line ---- */
+  const weeks = [95, 128, 152, 171, 118, 160, 155, 182, 163, 174, 201, 98];
+  document.querySelectorAll('[data-chart="weeks"]').forEach((el) => {
+    const W = el.clientWidth, H = el.clientHeight, padB = 14, max = 220, gap = 8, n = weeks.length, bw = (W - gap * (n - 1)) / n, ch = H - padB;
+    let s = '';
+    weeks.forEach((v, i) => {
+      const h = (v / max) * ch, x = i * (bw + gap), cur = i === n - 1;
+      s += `<rect x="${f(x)}" y="${f(ch - h)}" width="${f(bw)}" height="${f(h)}" rx="4" fill="${v >= 150 ? 'url(#g-ring)' : cv('--c-surface-3')}" fill-opacity="${cur ? 0.45 : 1}"${cur ? ' stroke="#FF3D8F" stroke-dasharray="3 2"' : ''}/>`;
+    });
+    const gy = ch - (150 / max) * ch;
+    s += `<line x1="0" x2="${W}" y1="${f(gy)}" y2="${f(gy)}" stroke="#fff" stroke-opacity=".5" stroke-dasharray="4 3"/>`;
+    [['Sep', 0], ['Oct', 4], ['Nov', 8]].forEach(([t, i]) => { s += `<text x="${f(i * (bw + gap))}" y="${H - 1}" font-size="10" fill="${T3}">${t}</text>`; });
+    el.innerHTML = wrap(W, H, s);
+  });
+})();
+</script>
+</body>
+</html>

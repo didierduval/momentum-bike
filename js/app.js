@@ -1,0 +1,2169 @@
+// Momentum bootstrap and wiring (ARCHITECTURE §9, CONTRACT_CHANGES §8.1–8.2 and §9 steps 0–12, lead decisions D3,
+// D5, D8): the shared ctx, the hash router (lazy views with a friendly placeholder, active-ride pin, overlay-aware
+// Back, <html data-route / data-ride / data-lock>), BLE → recorder → cue wiring, 250 ms ticks, wake lock, crash-safety
+// snapshots, the finish / discard / resume pipelines, crash recovery, onboarding, the one-window Web Lock, the
+// service-worker update flow and install capture. Pure helpers are exported for tests/app-logic.test.mjs; nothing
+// runs on import outside a browser. Dev hosts: ?nolock=1, ?db=<name>, ?sw=1 (no SW on localhost without it); ?demo=1.
+
+import { Emitter } from './core/emitter.js';
+import * as format from './core/format.js';
+import { mergeSettings, numScale, patchSettings } from './core/settings.js';
+import { BikeConnection } from './ble/bike.js';
+import { BikeHub } from './ble/hub.js';
+import { HeartRateMonitor } from './ble/hrm.js';
+import { SimulatedBike } from './ble/sim.js';
+import { CueEngine } from './ride/cues.js';
+import * as metrics from './ride/metrics.js';
+import { RideRecorder } from './ride/recorder.js';
+import * as dbModule from './data/db.js';
+import * as exporter from './data/export.js';
+import * as charts from './ui/charts.js';
+import * as dom from './ui/dom.js';
+import * as feedback from './ui/feedback.js';
+import * as strings from './ui/strings.js';
+
+// ---- constants ---------------------------------------------------------------------------------------------------
+
+/** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
+export const APP_VERSION = '1.0.0';
+
+/** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
+export const LOCK_NAME = 'momentum-main';
+
+/** Timings in ms. */
+export const TIMING = Object.freeze({
+  tickMs: 250,              // D5: recorder.tick() cadence
+  cueTickMs: 1000,          // cues.onTick(recorder.stats())
+  snapshotMs: 5000,         // D8: crash-safety snapshot while a ride is active
+  resumeWindowMs: 300_000,  // kv 'lastFinished' / "Resume ride" (UX §5.3 item 6)
+  demoPedalMs: 2000,        // UX §7.16: the demo rider starts pedalling after 2 s
+  levelSaveMs: 600,         // settings.bike.level is persisted this long after the last change
+  stealSettleMs: 500,       // after "Use here": time for the other window to flush its snapshot
+  historySettleMs: 200,     // router.go() waits this long for an overlay / guard history.back() to land
+  transitionGuardMs: 600,   // a view transition whose update callback has not run by then (no frames) swaps anyway
+  updateCheckMs: 3_600_000, // look for a new service worker at most hourly (on return to the page)
+});
+
+/** Short-ride rule (UX §5.3 item 3, §7.5): moving time < 60 s or distance < 200 m. */
+export const SHORT_RIDE = Object.freeze({ movingSec: 60, distanceM: 200 });
+
+/** Every data-route value (UX §3.1). */
+export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics']);
+
+const VIEW_MODULES = Object.freeze({
+  ride: './ui/views/ride.js',
+  detail: './ui/views/detail.js',
+  history: './ui/views/history.js',
+  progress: './ui/views/progress.js',
+  settings: './ui/views/settings.js',
+  diagnostics: './ui/views/diagnostics.js',
+});
+const LAZY_MODULES = Object.freeze({
+  sheets: './ui/sheets.js',
+  liveSheets: './ui/live-sheets.js',
+  onboarding: './ui/views/onboarding.js',
+});
+const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics']);
+const TAB_OF = Object.freeze({
+  ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
+  diagnostics: '#/settings', summary: null,
+});
+const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
+const STEAL_KEY = 'momentum.steal';
+const EMPTY_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
+
+const isNum = format.isNum;
+const t = strings.t;
+
+// ---- pure helpers (exported for tests) ---------------------------------------------------------------------------
+
+/**
+ * True on local development hosts: localhost, 127.0.0.1, [::1] and *.localhost.
+ * @param {string} hostname
+ */
+export function isDevHost(hostname) {
+  const name = String(hostname ?? '').toLowerCase();
+  return name === 'localhost' || name === '127.0.0.1' || name === '[::1]' || name === '::1'
+    || name.endsWith('.localhost');
+}
+
+/**
+ * URL flags. ?nolock=1, ?db=<name> (letters, digits, '-', '_'; ≤ 64) and ?sw=1 count on dev hosts only; ?demo=1
+ * everywhere (a shareable demo link).
+ * @param {string} search location.search
+ * @param {string} hostname location.hostname
+ * @returns {{ dev: boolean, nolock: boolean, db: string|null, demo: boolean, sw: boolean }}
+ */
+export function parseFlags(search, hostname) {
+  let q;
+  try {
+    q = new URLSearchParams(search ?? '');
+  } catch {
+    q = new URLSearchParams();
+  }
+  const dev = isDevHost(hostname);
+  const db = q.get('db');
+  return {
+    dev,
+    nolock: dev && q.get('nolock') === '1',
+    db: dev && typeof db === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(db) ? db : null,
+    demo: q.get('demo') === '1',
+    sw: dev && q.get('sw') === '1',
+  };
+}
+
+/**
+ * Web Lock name: 'momentum-main' for the real database, 'momentum-main:<db>' for a separate dev database.
+ * @param {string|null} dbName
+ */
+export function lockNameFor(dbName) {
+  return dbName ? `${LOCK_NAME}:${dbName}` : LOCK_NAME;
+}
+
+function safeDecode(s) {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Parse a location hash ('#/ride/r123?new=1'). `route` is the data-route value, `view` the module key (detail and
+ * summary share detail.js); an unknown hash parses as the ride route with `unknown: true` (the router replaces it).
+ * @param {string} hash
+ * @returns {{ route: string, view: string, id: string|null, query: Record<string, string>, unknown: boolean }}
+ */
+export function parseRoute(hash) {
+  let raw = String(hash ?? '').trim();
+  if (raw.startsWith('#')) raw = raw.slice(1);
+  const qi = raw.indexOf('?');
+  const path = qi === -1 ? raw : raw.slice(0, qi);
+  const query = {};
+  if (qi !== -1) {
+    for (const [k, v] of new URLSearchParams(raw.slice(qi + 1))) {
+      if (k !== '__proto__' && !Object.hasOwn(query, k)) query[k] = v;
+    }
+  }
+  const segs = path.split('/').filter(Boolean);
+  const out = (route, view, id = null, unknown = false) => ({ route, view, id, query: unknown ? {} : query, unknown });
+  if (segs.length === 0 || (segs[0] === 'ride' && segs.length === 1)) return out('ride', 'ride');
+  if (segs[0] === 'ride' && segs.length === 2) {
+    const id = safeDecode(segs[1]);
+    if (id) return out(query.new === '1' ? 'summary' : 'detail', 'detail', id);
+  }
+  if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
+  return out('ride', 'ride', null, true);
+}
+
+/**
+ * Canonical hash of a parsed route ('#/ride/r1?new=1'); unknown routes give '#/ride'.
+ * @param {{ route: string, view: string, id?: string|null, query?: object, unknown?: boolean }} r
+ */
+export function routeHash(r) {
+  let path = '#/ride';
+  if (!r || r.unknown) return path;
+  if (r.view === 'detail' && r.id) path = `#/ride/${encodeURIComponent(r.id)}`;
+  else if (SIMPLE_ROUTES.has(r.route)) path = `#/${r.route}`;
+  const query = new URLSearchParams(Object.entries(r.query ?? {})).toString();
+  return query ? `${path}?${query}` : path;
+}
+
+/** Same view, id and query (a re-render is not needed). */
+export function sameRoute(a, b) {
+  if (!a || !b || a.route !== b.route || a.view !== b.view || (a.id ?? null) !== (b.id ?? null)) return false;
+  const qa = Object.entries(a.query ?? {}).sort();
+  const qb = Object.entries(b.query ?? {}).sort();
+  return qa.length === qb.length && qa.every(([k, v], i) => qb[i][0] === k && qb[i][1] === v);
+}
+
+/**
+ * Redirect rule (UX §3.2): unknown hashes → '#/ride'; while a ride is active every route except the ride and
+ * diagnostics → '#/ride'. Null = show the route.
+ * @param {{ route: string, unknown?: boolean }} r
+ * @param {{ rideActive?: boolean }} [opts]
+ * @returns {string|null}
+ */
+export function redirectFor(r, { rideActive = false } = {}) {
+  if (!r || r.unknown) return '#/ride';
+  if (rideActive && r.route !== 'ride' && r.route !== 'diagnostics') return '#/ride';
+  return null;
+}
+
+/** Tab (href) that is current for a route: detail → History, diagnostics → Settings, summary → none. */
+export function tabFor(route) {
+  return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
+}
+
+/**
+ * Where router.back() goes when there is no earlier in-app history entry.
+ * @param {{ route: string }} r
+ * @param {{ rideActive?: boolean }} [opts]
+ */
+export function parentHash(r, { rideActive = false } = {}) {
+  if (rideActive) return '#/ride';
+  if (r?.route === 'detail') return '#/history';
+  if (r?.route === 'diagnostics') return '#/settings';
+  return '#/ride';
+}
+
+/**
+ * In-app history depth after a hashchange: a stamped entry carries its depth, a fresh entry (state null, e.g. a
+ * link click) is one deeper, someone else's entry (an overlay or the live-ride guard) leaves it unchanged.
+ * @param {any} state history.state
+ * @param {number} depth
+ */
+export function nextDepth(state, depth) {
+  const d = isNum(depth) && depth > 0 ? depth : 0;
+  if (state && typeof state === 'object' && isNum(state.mDepth)) return state.mDepth;
+  return state === null || state === undefined ? d + 1 : d;
+}
+
+/** A history entry pushed by someone else (dom.js overlays, the live-ride guard). */
+export function isForeignState(state) {
+  return state !== null && typeof state === 'object' && !isNum(state.mDepth);
+}
+
+/**
+ * History state the router writes. With `overGuard`, replacing the live ride's guard entry ({ rideGuard }) marks the
+ * new entry `overRide: true`: the summary that took the guard's place sits right above the entry the ride started
+ * from, so its Done steps back to it instead of leaving two #/ride entries (one dead Back; lifecycle-2).
+ * @param {any} replacedState history.state of the entry being replaced
+ * @param {number} depth
+ * @param {{ overGuard?: boolean }} [opts]
+ * @returns {{ mDepth: number, overRide?: true }}
+ */
+export function routerState(replacedState, depth, { overGuard = false } = {}) {
+  const st = { mDepth: isNum(depth) && depth > 0 ? depth : 0 };
+  const wasGuard = overGuard && replacedState !== null && typeof replacedState === 'object' && !!replacedState.rideGuard;
+  return wasGuard ? { ...st, overRide: true } : st;
+}
+
+/** <html data-ride>: recorder state mapped to idle | riding | paused (finished → idle). */
+export function rideAttr(state) {
+  return state === 'riding' || state === 'paused' ? state : 'idle';
+}
+
+/**
+ * Short-ride rule: moving time < 60 s, or a known distance < 200 m (bikes without distance: time only).
+ * @param {{ movingSec?: number|null, distanceM?: number|null }} stats
+ */
+export function isShortRide(stats) {
+  const moving = isNum(stats?.movingSec) ? stats.movingSec : 0;
+  if (moving < SHORT_RIDE.movingSec) return true;
+  return isNum(stats?.distanceM) && stats.distanceM < SHORT_RIDE.distanceM;
+}
+
+/**
+ * Periodic snapshot due (D8: every 5 s while a ride is active; a clock that went backwards writes at once).
+ * @param {number} now
+ * @param {number|null} lastAt epoch ms of the last write (0 / null: never)
+ * @param {number} [everyMs]
+ */
+export function snapshotDue(now, lastAt, everyMs = TIMING.snapshotMs) {
+  if (!isNum(now)) return false;
+  if (!isNum(lastAt) || lastAt <= 0 || now < lastAt) return true;
+  return now - lastAt >= everyMs;
+}
+
+/**
+ * Milliseconds left in the 5-minute "Resume ride" window (0 when expired or unknown).
+ * @param {number} finishedAt
+ * @param {number} now
+ * @param {number} [windowMs]
+ */
+export function resumeLeftMs(finishedAt, now, windowMs = TIMING.resumeWindowMs) {
+  if (!isNum(finishedAt) || !isNum(now)) return 0;
+  const age = Math.max(0, now - finishedAt);
+  return age >= windowMs ? 0 : windowMs - age;
+}
+
+/**
+ * Moving seconds of the non-demo rides started in the ISO week of `at` (the weekly-goal base of a ride's cues).
+ * @param {object[]} rides
+ * @param {number} at epoch ms (the ride start)
+ * @param {{ excludeId?: string|null }} [opts] the ride itself, when it is already stored
+ */
+export function weekBaseSec(rides, at, { excludeId = null } = {}) {
+  if (!isNum(at)) return 0;
+  const monday = metrics.isoWeekStart(at);
+  let sec = 0;
+  for (const r of Array.isArray(rides) ? rides : []) {
+    if (!r || r.id === excludeId || metrics.isDemoRide(r) || !isNum(r.startedAt)) continue;
+    if (metrics.isoWeekStart(r.startedAt) !== monday) continue;
+    const m = r.summary?.movingSec;
+    if (isNum(m) && m > 0) sec += m;
+  }
+  return sec;
+}
+
+/**
+ * CueEngine.configure() input for a ride from its (recorder) snapshot and the current settings.
+ * @param {object|null} snap recorder snapshot (goal, ftp, source, sources, startedAt)
+ * @param {object} settings
+ * @param {object[]} rides stored rides (for the weekly goal)
+ * @param {number} [now]
+ */
+export function cueConfigFor(snap, settings, rides, now = Date.now()) {
+  const s = settings ?? {};
+  const startedAt = isNum(snap?.startedAt) ? snap.startedAt : now;
+  const weekly = isNum(s.goals?.weeklyMinutes) && s.goals.weeklyMinutes > 0 ? s.goals.weeklyMinutes : 150;
+  const base = weekBaseSec(rides, startedAt, { excludeId: `r${startedAt}` });
+  return {
+    goal: snap?.goal ?? null,
+    ftp: isNum(snap?.ftp) ? snap.ftp : null,
+    units: s.units === 'imperial' ? 'imperial' : 'metric',
+    voiceEvery: s.feedback?.voiceEvery ?? '5min',
+    weekBaseSec: base,
+    weeklyGoalSec: weekly * 60,
+    weekMetAtStart: Math.floor(base / 60) >= weekly,
+    demo: snap?.source === 'sim',
+    estimated: snap?.sources?.power !== 'bike',
+  };
+}
+
+/**
+ * Connection cue for a bike state change: 'bike-connected' after a user-started connect while no ride is active,
+ * 'bike-back' after any other (automatic, silent, mid-ride) reconnect, 'bike-lost' on a drop; nothing for a quiet
+ * connect (the demo bike restarted under a restored ride or at launch).
+ * @param {{ was: string, state: string, intent?: 'user'|'quiet'|null, rideActive?: boolean }} change
+ * @returns {'bike-connected'|'bike-back'|'bike-lost'|null}
+ */
+export function bikeCueFor({ was, state, intent = null, rideActive = false } = {}) {
+  if (state === 'connected' && was !== 'connected') {
+    if (intent === 'quiet') return null;
+    return intent === 'user' && !rideActive ? 'bike-connected' : 'bike-back';
+  }
+  if (was === 'connected' && state === 'reconnecting') return 'bike-lost';
+  return null;
+}
+
+/**
+ * Strap cue for a heart-rate monitor state change (automatic drops and returns only).
+ * @param {string} was
+ * @param {string} state
+ * @returns {'strap-lost'|'strap-back'|null}
+ */
+export function strapCueFor(was, state) {
+  if (was === 'connected' && state === 'reconnecting') return 'strap-lost';
+  if (was === 'reconnecting' && state === 'connected') return 'strap-back';
+  return null;
+}
+
+/**
+ * Screen wake lock wanted (UX §7.11): setting on, and a ride is active or the bike is connected on #/ride.
+ * @param {{ keepAwake: boolean, rideActive: boolean, bikeConnected: boolean, route: string|null }} s
+ */
+export function wantWakeLock({ keepAwake, rideActive, bikeConnected, route }) {
+  if (keepAwake === false) return false;
+  return rideActive === true || (bikeConnected === true && route === 'ride');
+}
+
+/**
+ * Touch lock engaged (UX §7.10): asked for and riding; a pause suspends it, the end of the ride clears it.
+ * @param {boolean} wanted
+ * @param {string} recorderState
+ */
+export function lockEngaged(wanted, recorderState) {
+  return wanted === true && recorderState === 'riding';
+}
+
+/**
+ * Toast text of a cue (strings.t with the rider's units), or null when the cue has no toast.
+ * @param {object} cue CueEngine 'cue' payload
+ * @param {(key: string, params?: object) => string} tr strings.t
+ * @param {'metric'|'imperial'} [units]
+ */
+export function cueToastText(cue, tr, units = 'metric') {
+  const key = cue?.toast?.key;
+  if (typeof key !== 'string' || !key) return null;
+  const text = tr(key, { units, ...(cue.toast.params ?? {}) });
+  return typeof text === 'string' && text !== '' && text !== key ? text : null;
+}
+
+/**
+ * #sr-live announcement of a cue (UX §9.13, §12: events only), or null.
+ * @param {object} cue
+ * @param {(key: string, params?: object) => string} tr strings.t
+ */
+export function cueAnnouncement(cue, tr) {
+  if (!cue || typeof cue.kind !== 'string') return null;
+  const p = cue.toast?.params ?? {};
+  switch (cue.kind) {
+    case 'start': return tr('sr.started');
+    case 'pause': return tr(cue.reason === 'auto' ? 'sr.autoPaused' : 'sr.paused');
+    case 'resume': return tr('sr.resumed');
+    case 'lap': return tr('sr.lap', { n: isNum(p.n) ? p.n + 1 : null, time: p.time ?? null, watts: p.watts ?? null });
+    case 'bike-lost': return tr('sr.bikeLost');
+    case 'bike-back': return tr('sr.bikeBack');
+    case 'goal': return tr('sr.goal');
+    case 'saved': return tr('sr.saved');
+    case 'pr': {
+      const record = typeof p.window?.key === 'string' ? tr(p.window.key) : null;
+      const value = isNum(p.watts) ? `${Math.round(p.watts)} ${tr('unit.w')}` : null;
+      return record && value ? tr('sr.pr', { record, value }) : null;
+    }
+    default: return null;
+  }
+}
+
+/** An effort rating worth keeping (a whole 1–10, the summary chips' 2 · 4 · 6 · 8 · 10 included), else null. */
+function carriedRpe(v) {
+  return Number.isInteger(v) && v >= 1 && v <= 10 ? v : null;
+}
+
+/**
+ * What "Resume ride" keeps from the deleted ride for its next save: a name the rider typed (not the automatic one),
+ * notes and the effort rating ("How did it feel?", ux-4). Null when there is nothing to keep.
+ * @param {object|null} ride the stored ride being resumed
+ * @param {(startedAt: number, goal: object|null) => string} autoName format.rideName
+ * @returns {{ startedAt: number, name: string|null, notes: string|null, rpe?: number }|null}
+ */
+export function resumeCarry(ride, autoName) {
+  if (!ride || !isNum(ride.startedAt)) return null;
+  const name = typeof ride.name === 'string' && ride.name.trim() && ride.name !== autoName(ride.startedAt, ride.goal ?? null)
+    ? ride.name : null;
+  const notes = typeof ride.notes === 'string' && ride.notes.trim() ? ride.notes : null;
+  const rpe = carriedRpe(ride.rpe);
+  if (!name && !notes && rpe === null) return null;
+  return { startedAt: ride.startedAt, name, notes, ...(rpe !== null ? { rpe } : {}) };
+}
+
+/**
+ * Put what "Resume ride" kept back on the re-finished ride (changed in place): name, notes and the effort rating.
+ * A rating also gives a ride without a power TSS its RPE load, as rating it on the summary does (detail.js rpePatch).
+ * @param {object} ride recorder.finish().ride
+ * @param {{ name?: string|null, notes?: string|null, rpe?: number }|null} kept resumeCarry()
+ * @returns {object} the ride
+ */
+export function applyCarry(ride, kept) {
+  if (!ride || !kept) return ride;
+  if (kept.name) ride.name = kept.name;
+  if (kept.notes) ride.notes = kept.notes;
+  const rpe = carriedRpe(kept.rpe);
+  if (rpe === null) return ride;
+  ride.rpe = rpe;
+  const s = ride.summary;
+  if (s && typeof s === 'object' && !isNum(s.tss)) {
+    const load = metrics.rpeLoad(rpe, s.movingSec);
+    ride.summary = { ...s, load, loadSource: load === null ? null : 'rpe' };
+  }
+  return ride;
+}
+
+/**
+ * Warning toast for a crash-safety snapshot that did not reach storage (data-1), or null when the home banner already
+ * says storage is unavailable (ctx.dbError).
+ * @param {{ code?: string }|null} err the DbError of the write
+ * @param {{ dbError?: string|null }} [opts]
+ * @returns {'snapshot.quota'|'snapshot.failed'|null}
+ */
+export function snapshotWarningKey(err, { dbError = null } = {}) {
+  if (!err || dbError) return null;
+  return err.code === 'quota' ? 'snapshot.quota' : 'snapshot.failed';
+}
+
+/**
+ * The save-error dialog (UX §5.3 item 5) after rides.put failed. While the ride is still protected (its crash-safety
+ * snapshot is on the phone) it says "The ride is safe until then" with Try again as the main button; when it is not,
+ * the body says so and Export as file becomes the main button (Try again is still offered).
+ * @param {boolean} protectedNow
+ * @returns {{ body: string, okText: string, cancelText: string, okIs: 'retry'|'export', focus: 'ok'|'cancel' }}
+ */
+export function saveErrorDialog(protectedNow) {
+  return protectedNow
+    ? { body: 'saveErr.body', okText: 'saveErr.retry', cancelText: 'saveErr.export', okIs: 'retry', focus: 'cancel' }
+    : { body: 'saveErr.bodyUnsafe', okText: 'saveErr.export', cancelText: 'saveErr.retry', okIs: 'export', focus: 'ok' };
+}
+
+/**
+ * Ask for storage protection at launch (pwa-3): only in the installed app (display-mode standalone), where Chromium
+ * grants it silently; a browser tab already asked after the first saved ride, and other browsers may show a prompt.
+ * @param {{ installed: boolean, chromium: boolean, dbError?: string|null }} s
+ */
+export function persistOnLaunch({ installed, chromium, dbError: storageError = null }) {
+  return installed === true && chromium === true && !storageError;
+}
+
+/** A stored recorder snapshot that can be resumed or saved. */
+export function validSnapshot(snap) {
+  return !!snap && typeof snap === 'object' && isNum(snap.startedAt) && !!snap.streams
+    && Array.isArray(snap.streams.t);
+}
+
+// ---- runtime state (browser only) --------------------------------------------------------------------------------
+
+let ctx = null;
+let flags = { dev: false, nolock: false, db: null, demo: false, sw: false };
+let realBike = null;
+let sim = null;
+let hub = null;
+let hrm = null;
+let recorder = null;
+let cues = null;
+let dbError = null;
+let started = false;
+let dead = false;                 // the window lock went to another window: no timers, no storage writes
+let rideCache = [];               // stored rides (newest first), refreshed with ctx.records
+let connectIntent = null;         // 'user' while a tapped connect runs, 'quiet' for a silent demo start
+let bikeWas = 'idle';
+let strapWas = 'idle';
+let finishing = null;             // the running finishRide() promise
+let undoDiscard = null;           // { snapshot, cueState } of the last discarded ride
+let carry = null;                 // resumeCarry() of the ride taken back by "Resume ride", for its next save
+let persistAsked = false;         // the first-save storage toast was shown in this page's life
+let pendingLevel = null;
+let lastSnapshotAt = 0;
+let lastCueTickAt = 0;
+let snapshotChain = Promise.resolve();
+let snapshotQueued = false;
+// Whether the last crash-safety snapshot reached storage (data-1): a full disk must not fail silently.
+const snapshotHealth = { ok: true, error: null, lastOkAt: 0, warnedFor: null };
+let settingsChain = Promise.resolve();
+let unloadGuard = false;
+const lockState = { wanted: false, engaged: false };
+const wakeState = { sentinel: null, busy: false, toastFor: null, refused: false };   // refused: no retry until reset
+const timers = { tick: 0, demo: 0, level: 0, lastFinished: 0 };
+const update = { available: false, apply: () => applyUpdate() };
+const install = { canPrompt: false, installed: false, prompt: () => promptInstall() };
+let deferredInstall = null;
+let swReg = null;
+let updateAsked = false;
+let updateOffered = false;
+let reloading = false;
+let lastUpdateCheck = 0;
+
+const IS_BROWSER = typeof window !== 'undefined' && typeof document !== 'undefined';
+const rootEl = () => document.documentElement;
+const viewEl = () => document.getElementById('view');
+const tabsEl = () => document.getElementById('tabs');
+const rideActive = () => recorder?.state === 'riding' || recorder?.state === 'paused';
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+
+function safe(fn, label = 'callback') {
+  try {
+    return fn();
+  } catch (err) {
+    console.error(`[app] ${label} failed`, err);
+    return undefined;
+  }
+}
+
+// ---- boot: window lock, settings, ctx, launch sequence (CONTRACT_CHANGES §9 steps 0, 1, 8) ------------------------
+
+async function boot() {
+  flags = parseFlags(location.search, location.hostname);
+  captureInstall();
+  let steal = false;
+  try {
+    steal = sessionStorage.getItem(STEAL_KEY) === '1';
+    sessionStorage.removeItem(STEAL_KEY);
+  } catch {
+    steal = false;
+  }
+  const lock = await acquireLock({ steal });
+  if (lock === 'busy') {
+    renderWindowState(false);
+    return;
+  }
+  if (steal) await delay(TIMING.stealSettleMs);
+  await start();
+}
+
+/**
+ * Step 0: hold the Web Lock for the page life ('granted'), or learn that another window has it ('busy').
+ * 'skipped' with ?nolock=1 or without navigator.locks. Losing it later (stolen) runs onLockLost().
+ */
+function acquireLock({ steal = false } = {}) {
+  const locks = globalThis.navigator?.locks;
+  if (flags.nolock || typeof locks?.request !== 'function') return Promise.resolve('skipped');
+  return new Promise((resolve) => {
+    let granted = false;
+    const opts = steal ? { steal: true } : { ifAvailable: true };
+    locks.request(lockNameFor(flags.db), opts, (lock) => {
+      if (!lock) {
+        resolve('busy');
+        return null;
+      }
+      granted = true;
+      resolve('granted');
+      return new Promise(() => {});   // released only when the page goes away (or the lock is stolen)
+    }).catch((err) => {
+      if (granted) onLockLost(err);
+      else resolve('busy');
+    });
+  });
+}
+
+async function start() {
+  if (started) return;
+  started = true;
+  try {
+    const db = openDatabase();
+    const settings = await loadSettings(db);
+    build(db, settings);
+    wire();
+    if (flags.dev) globalThis.__momentum = ctx;
+    applySettings(ctx.settings, null);
+    registerServiceWorker();
+    for (const name of Object.keys(LAZY_MODULES)) loadModule(name);
+    await loadLastFinished();
+    await refreshRecords();
+    startTimers();
+    startRouter();
+    await runCrashRecovery();
+    await runOnboarding();
+    connectOnLaunch();
+    // Installed (standalone) launch: ask again for storage protection. Chromium grants or declines it silently (other
+    // browsers may prompt, so only there); requestPersistence() returns at once when it is already granted.
+    if (persistOnLaunch({ installed: install.installed, chromium: !!globalThis.navigator?.userAgentData, dbError })) {
+      askPersistence('launch');
+    }
+  } catch (err) {
+    console.error('[app] start failed', err);
+    renderFatal();
+  }
+}
+
+/** ctx.db: the db.js namespace, bound to a separate database with ?db=<name>. */
+function openDatabase() {
+  const own = flags.db ? dbModule.createDb({ name: flags.db }) : null;
+  return { ...dbModule, ...(own ?? {}), name: own?.name ?? dbModule.DB_NAME };
+}
+
+async function loadSettings(db) {
+  let stored = null;
+  try {
+    await db.openDb();
+    stored = await db.kv.get('settings', null);
+  } catch (err) {
+    dbError = err?.code ?? 'failed';
+    console.warn('[app] storage unavailable; settings and rides will not be kept', err);
+  }
+  const settings = mergeSettings(stored);
+  if (stored && !dbError && stored.version !== settings.version) {
+    db.kv.set('settings', settings).catch((err) => console.warn('[app] settings migration not saved', err));
+  }
+  return settings;
+}
+
+// ---- ctx ----------------------------------------------------------------------------------------------------------
+
+function build(db, settings) {
+  const getSettings = () => (ctx ? ctx.settings : settings);
+  realBike = new BikeConnection({ wheelCircumferenceMm: settings.bike?.wheelMm });
+  hub = new BikeHub(realBike);
+  hrm = new HeartRateMonitor();
+  recorder = new RideRecorder({ getSettings });
+  cues = new CueEngine();
+  feedback.configure({ getSettings });
+  ctx = {
+    settings,
+    saveSettings,
+    bike: hub,
+    hrm,
+    recorder,
+    cues,
+    db,
+    exporter,
+    metrics,
+    format,
+    strings,
+    charts,
+    dom,
+    feedback,
+    ui: {
+      toast: dom.toast,
+      confirm: dom.confirm,
+      sheet: dom.sheet,
+      banner: dom.banner,
+      holdButton: dom.holdButton,
+      explain: (metricKey, opts = {}) => lazyOverlay('liveSheets', (m) => m.openExplain?.(ctx, metricKey, opts)),
+      knobPicker: (opts = {}) => lazyOverlay('liveSheets', (m) => m.openKnobPicker?.(ctx, opts)),
+      lock: {
+        get on() { return lockState.engaged; },
+        set: (on) => setLock(on),
+      },
+    },
+    router: {
+      go: (hash, opts) => go(hash, opts),
+      back: () => back(),
+      get current() {
+        return current ? { route: current.route, id: current.id, query: { ...current.query } } : null;
+      },
+    },
+    events: new Emitter(),
+    records: emptyRecords(),
+    install,
+    wake: { held: false, refused: false },
+    lastFinished: null,
+    version: APP_VERSION,
+    update,                       // extension: { available, apply() } for the Settings update banner
+    dbError,                      // extension: null | 'unavailable' | 'blocked' | 'failed' (private mode banner)
+    connectBike,
+    reconnectBike,
+    disconnectBike,
+    forgetBike,
+    connectHrm,
+    disconnectHrm,
+    startDemo,
+    stopDemo,
+    startRide,
+    pauseRide,
+    resumeRide,
+    lap,
+    setLevel,
+    setGoal,
+    finishRide,
+    discardRide,
+    resumeLastRide,
+  };
+}
+
+function emptyRecords() {
+  return { records: metrics.records([], { now: Date.now() }), bests: null, nonDemoCount: 0 };
+}
+
+/**
+ * Persist a settings patch: settings.patchSettings → ctx.settings (replaced) → 'settings' event → kv (in order).
+ * @param {object} patch
+ * @returns {Promise<object>} the new Settings (also when storage failed: it then lives in memory only)
+ */
+function saveSettings(patch) {
+  const prev = ctx.settings;
+  const next = patchSettings(prev, patch);
+  ctx.settings = next;
+  applySettings(next, prev);
+  ctx.events.emit('settings', { settings: next, prev, patch });
+  const write = settingsChain
+    .then(() => (dead ? undefined : ctx.db.kv.set('settings', next)))
+    .catch((err) => console.warn('[app] settings not saved', err));
+  settingsChain = write;
+  return write.then(() => next);
+}
+
+function applySettings(next, prev) {
+  const html = rootEl();
+  html.style.setProperty('--num-scale', String(numScale(next.display)));
+  html.dataset.numSize = next.display?.numberSize ?? 'm';
+  if (!prev) return;
+  if (rideActive() && (prev.units !== next.units || prev.feedback?.voiceEvery !== next.feedback?.voiceEvery)) {
+    cues.configure({ units: next.units, voiceEvery: next.feedback?.voiceEvery });
+  }
+  if (prev.display?.keepAwake !== next.display?.keepAwake) retryWake();
+  if (prev.feedback?.voice && !next.feedback?.voice) safe(() => feedback.hush(), 'hush');
+}
+
+// ---- wiring (CONTRACT_CHANGES §9 steps 2–6) ----------------------------------------------------------------------
+
+function wire() {
+  hub.on('data', (reading) => recorder.ingest(reading));
+  hub.on('info', (payload) => recorder.setCapabilities(payload?.capabilities ?? null, hub.info));
+  hub.on('state', onBikeState);
+  hrm.on('data', (reading) => recorder.ingest(reading));
+  hrm.on('state', onStrapState);
+  recorder.setCapabilities(hub.capabilities, hub.info);
+  recorder.setBikeConnected(hub.state === 'connected');
+  bikeWas = hub.state;
+  strapWas = hrm.state;
+
+  recorder.on('state', onRideState);
+  recorder.on('sample', (payload) => cues.onSample(payload));
+  for (const type of RECORDER_CUE_EVENTS) recorder.on(type, (payload) => cues.onEvent(type, payload));
+  recorder.on('lap', () => requestSnapshot());
+  recorder.on('autostart', () => go('#/ride'));
+  recorder.on('long-pause', onLongPause);
+  cues.on('cue', onCue);
+
+  const ev = ctx.events;
+  ev.on('ride-saved', () => refreshRecords());
+  ev.on('ride-updated', () => refreshRecords());
+  ev.on('ride-deleted', (p) => {
+    // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)
+    const ids = typeof p === 'string' ? [p] : Array.isArray(p?.ids) ? p.ids : [p?.id ?? p?.ride?.id ?? null];
+    if (ctx.lastFinished && ids.includes(ctx.lastFinished.rideId)) clearLastFinished();
+    refreshRecords();
+  });
+
+  document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('freeze', () => writeSnapshot());
+  document.addEventListener('fullscreenchange', onFullscreenChange);
+  window.addEventListener('pagehide', () => {
+    writeSnapshot();
+    flushLevelSave();
+  });
+}
+
+function onBikeState(state) {
+  const was = bikeWas;
+  bikeWas = state;
+  recorder.setBikeConnected(state === 'connected');
+  const kind = bikeCueFor({ was, state, intent: connectIntent, rideActive: rideActive() });
+  if (state === 'connected') rememberDevice('bike');
+  if (['connected', 'error', 'disconnected'].includes(state)) connectIntent = null;
+  if (kind) cues.onEvent(kind, kind === 'bike-connected' ? { fromTap: true } : {});
+  syncWake();
+}
+
+function onStrapState(state) {
+  const was = strapWas;
+  strapWas = state;
+  recorder.setHrmConnected(state === 'connected');
+  if (state === 'connected') rememberDevice('hrm');
+  const kind = strapCueFor(was, state);
+  if (kind) cues.onEvent(kind);
+}
+
+/** Save settings.bike / settings.hrm { lastId, lastName } of a real device once it is connected. */
+function rememberDevice(which) {
+  const source = which === 'bike' ? hub : hrm;
+  if (which === 'bike' && (hub.isSim || sim)) return;
+  const info = source.info ?? {};
+  if (source.state !== 'connected' || typeof info.id !== 'string' || !info.id) return;
+  const saved = ctx.settings[which] ?? {};
+  const name = typeof info.name === 'string' && info.name ? info.name : saved.lastName ?? null;
+  if (saved.lastId === info.id && saved.lastName === name) return;
+  saveSettings({ [which]: { lastId: info.id, lastName: name } });
+}
+
+function onRideState(p) {
+  const state = p?.state;
+  const active = state === 'riding' || state === 'paused';
+  rootEl().dataset.ride = rideAttr(state);
+  hub.setRetryForever(active);
+  if (state === 'riding' && p.prev !== 'riding' && p.prev !== 'paused') onRideStart();
+  cues.onEvent('state', p);
+  applyLock();
+  syncWake();
+  syncUnloadGuard(active);
+  if (state === 'paused') requestSnapshot();
+  if (active) {
+    if (current && redirectFor(current, { rideActive: true })) go('#/ride');
+  } else {
+    maybeOfferUpdate();
+  }
+}
+
+/** A new ride (auto-start or Start ride): records for live PRs, cue context, the old resume window ends. */
+function onRideStart() {
+  clearLastFinished();
+  undoDiscard = null;
+  carry = null;
+  recorder.setRecords(ctx.records?.bests ?? null);
+  const snap = safe(() => recorder.snapshot(), 'snapshot') ?? null;
+  cues.configure(cueConfigFor(snap, ctx.settings, rideCache));
+  lastSnapshotAt = 0;
+  wakeState.refused = false;   // a new ride asks for the wake lock again (onRideState syncs it next)
+}
+
+function onLongPause(p) {
+  if (!(p?.minutes >= 60)) return;   // the 10-minute "Still riding?" card is the live view's
+  setTimeout(() => {
+    if (!dead && recorder.state === 'paused') finishRide({ autoFinished: true });
+  }, 0);
+}
+
+function onCue(cue) {
+  if (dead || !cue) return;
+  safe(() => feedback.handleCue(cue), 'cue feedback');
+  const text = cueToastText(cue, t, ctx.settings.units);
+  if (text) dom.toast(text, { kind: cue.toast?.kind ?? 'cue' });
+  const sr = cueAnnouncement(cue, t);
+  if (sr) dom.announce(sr);
+}
+
+function onVisibility() {
+  if (dead) return;
+  if (document.visibilityState === 'hidden') {
+    writeSnapshot();
+    flushLevelSave();
+    return;
+  }
+  retryWake();
+  if (swReg && Date.now() - lastUpdateCheck > TIMING.updateCheckMs) {
+    lastUpdateCheck = Date.now();
+    swReg.update().catch(() => {});
+  }
+}
+
+/** Leaving full screen by the system gesture during a ride turns the remembered switch off (UX §7.11). */
+function onFullscreenChange() {
+  if (dead || document.fullscreenElement || !rideActive()) return;
+  if (ctx.settings.display?.fullscreen) saveSettings({ display: { fullscreen: false } });
+}
+
+// ---- timers (D5: tick every 250 ms; cues 1 Hz; D8 snapshots every 5 s) --------------------------------------------
+
+function startTimers() {
+  clearInterval(timers.tick);
+  timers.tick = setInterval(onTick, TIMING.tickMs);
+}
+
+function stopTimers() {
+  clearInterval(timers.tick);
+  for (const key of ['demo', 'level', 'lastFinished']) clearTimeout(timers[key]);
+}
+
+function onTick() {
+  if (dead) return;
+  const now = Date.now();
+  safe(() => recorder.tick(), 'recorder.tick');
+  if (now - lastCueTickAt >= TIMING.cueTickMs - 25) {
+    lastCueTickAt = now;
+    safe(() => cues.onTick(recorder.stats()), 'cues.onTick');
+  }
+  if (rideActive() && snapshotDue(now, lastSnapshotAt)) writeSnapshot();
+}
+
+// ---- crash-safety snapshots (D8, CONTRACT_CHANGES §3.5) -----------------------------------------------------------
+
+/** Snapshot soon (after the recorder event being delivered has finished). */
+function requestSnapshot() {
+  if (snapshotQueued) return;
+  snapshotQueued = true;
+  queueMicrotask(() => {
+    snapshotQueued = false;
+    writeSnapshot();
+  });
+}
+
+/**
+ * Write kv 'activeRide' = { ...recorder.snapshot(), cues: cues.state() } while a ride is active; writes are chained
+ * so they land in order (the finish pipeline waits for them before it clears the key).
+ * @returns {Promise<void>}
+ */
+function writeSnapshot() {
+  if (dead || !recorder || !rideActive()) return snapshotChain;
+  lastSnapshotAt = Date.now();
+  let data = null;
+  try {
+    recorder.tick();
+    const snap = recorder.snapshot();
+    if (snap) data = { ...snap, cues: cues.state(), ...(carryFor(snap.startedAt) ? { carry } : {}) };
+  } catch (err) {
+    console.error('[app] snapshot failed', err);
+  }
+  if (!data) return snapshotChain;
+  snapshotChain = snapshotChain
+    .then(() => ctx.db.kv.set('activeRide', data))
+    .then(() => safe(() => noteSnapshot(null), 'snapshot note'),
+      (err) => safe(() => noteSnapshot(err ?? new Error('snapshot failed')), 'snapshot note'));   // never rejects
+  return snapshotChain;
+}
+
+/**
+ * Record how a snapshot write went (D8 keeps retrying every 5 s either way); the first failure of a ride shows one
+ * warning, unless the home banner already says that storage is unavailable (ctx.dbError).
+ * @param {any} err null on success
+ */
+function noteSnapshot(err) {
+  if (!err) {
+    snapshotHealth.ok = true;
+    snapshotHealth.error = null;
+    snapshotHealth.lastOkAt = Date.now();
+    return;
+  }
+  console.warn('[app] ride snapshot not saved', err);
+  snapshotHealth.ok = false;
+  snapshotHealth.error = err;
+  const key = snapshotWarningKey(err, { dbError: ctx?.dbError ?? dbError });
+  const ride = recorder?.startedAt ?? null;
+  if (!key || dead || !rideActive() || snapshotHealth.warnedFor === ride) return;
+  snapshotHealth.warnedFor = ride;
+  dom.toast(t(key), { kind: 'warn' });
+}
+
+/** The carried name / notes / rating when they belong to the ride that started at `startedAt`. */
+function carryFor(startedAt) {
+  return carry && isNum(startedAt) && carry.startedAt === startedAt ? carry : null;
+}
+
+/** Carry kept in a stored snapshot (crash recovery of a resumed ride), validated. */
+function carryOf(snap) {
+  const c = snap?.carry;
+  if (!c || typeof c !== 'object' || c.startedAt !== snap.startedAt) return null;
+  const text = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  const rpe = carriedRpe(c.rpe);
+  if (!text(c.name) && !text(c.notes) && rpe === null) return null;
+  return { startedAt: c.startedAt, name: text(c.name), notes: text(c.notes), ...(rpe !== null ? { rpe } : {}) };
+}
+
+async function clearActiveRide() {
+  await snapshotChain;
+  if (dead) return;
+  await ctx.db.kv.delete('activeRide').catch((err) => console.warn('[app] could not clear activeRide', err));
+}
+
+// ---- touch lock, wake lock, unload guard (UX §7.10, §7.11) -------------------------------------------------------
+
+function setLock(on) {
+  const before = lockState.engaged;
+  lockState.wanted = on === true && rideActive();
+  applyLock();
+  if (lockState.engaged !== before) dom.announce(t(lockState.engaged ? 'sr.locked' : 'sr.unlocked'));
+}
+
+function applyLock() {
+  if (!rideActive()) lockState.wanted = false;
+  const next = lockEngaged(lockState.wanted, recorder?.state);
+  if (next === lockState.engaged) return;
+  lockState.engaged = next;
+  rootEl().dataset.lock = next ? 'on' : 'off';
+  ctx.events.emit('lock', { on: next, wanted: lockState.wanted });
+}
+
+function setWake(held, refused) {
+  if (ctx.wake.held === held && ctx.wake.refused === refused) return;
+  ctx.wake.held = held;
+  ctx.wake.refused = refused;
+  ctx.events.emit('wake', { ...ctx.wake });
+}
+
+function syncWake() {
+  if (!ctx || dead) return;
+  const want = wantWakeLock({
+    keepAwake: ctx.settings.display?.keepAwake !== false,
+    rideActive: rideActive(),
+    bikeConnected: hub.state === 'connected',
+    route: current?.route ?? null,
+  });
+  if (!want) {
+    releaseWake();
+    return;
+  }
+  if (document.visibilityState !== 'visible' || wakeState.sentinel || wakeState.busy) return;
+  if (wakeState.refused) {
+    wakeRefusedToast();
+    return;
+  }
+  const api = globalThis.navigator?.wakeLock;
+  if (typeof api?.request !== 'function') {
+    wakeState.refused = true;
+    setWake(false, true);
+    wakeRefusedToast();
+    return;
+  }
+  wakeState.busy = true;
+  api.request('screen').then((sentinel) => {
+    wakeState.busy = false;
+    if (dead || !wantWakeNow()) {
+      sentinel.release().catch(() => {});
+      return;
+    }
+    wakeState.sentinel = sentinel;
+    sentinel.addEventListener('release', () => {
+      if (wakeState.sentinel !== sentinel) return;
+      wakeState.sentinel = null;
+      setWake(false, false);
+    });
+    setWake(true, false);
+  }).catch((err) => {
+    wakeState.busy = false;
+    wakeState.refused = true;
+    console.warn('[app] screen wake lock refused', err);
+    setWake(false, true);
+    wakeRefusedToast();
+  });
+}
+
+/** Ask for the wake lock again (page visible again, a new ride, the setting changed). */
+function retryWake() {
+  wakeState.refused = false;
+  syncWake();
+}
+
+function wantWakeNow() {
+  return wantWakeLock({
+    keepAwake: ctx.settings.display?.keepAwake !== false, rideActive: rideActive(),
+    bikeConnected: hub.state === 'connected', route: current?.route ?? null,
+  });
+}
+
+function releaseWake() {
+  const sentinel = wakeState.sentinel;
+  wakeState.sentinel = null;
+  if (sentinel) sentinel.release().catch(() => {});
+  if (ctx?.wake.held) setWake(false, ctx.wake.refused);
+}
+
+/** UX §5.12: "Screen may turn off…" once per ride. */
+function wakeRefusedToast() {
+  if (!rideActive() || document.visibilityState !== 'visible') return;
+  const key = recorder.startedAt;
+  if (wakeState.toastFor === key) return;
+  wakeState.toastFor = key;
+  dom.toast(t('toast.wake'), { kind: 'warn' });
+}
+
+function onBeforeUnload(e) {
+  if (dead || !rideActive()) return;
+  e.preventDefault();
+  e.returnValue = '';
+}
+
+function syncUnloadGuard(on) {
+  if (on === unloadGuard) return;
+  unloadGuard = on;
+  if (on) window.addEventListener('beforeunload', onBeforeUnload);
+  else window.removeEventListener('beforeunload', onBeforeUnload);
+}
+
+// ---- router (CONTRACT_CHANGES §8.1, UX §3.2) ----------------------------------------------------------------------
+
+let current = null;           // parsed route being shown
+let mounted = null;           // { view, r, failed? }
+let pendingSwap = null;       // { r } of a swap waiting for its view-transition callback (not mounted yet)
+let swapSeq = 0;
+let routerOn = false;
+let renderSeq = 0;
+let goSeq = 0;
+let depth = 0;                // in-app history entries below the current one
+const moduleCache = new Map();    // key → import promise (resolves to the module or null)
+const loadedModules = new Map();  // key → module, once loaded (synchronous openers)
+const retryNext = new Set();      // keys whose next import bypasses the failed module-map entry
+
+function startRouter() {
+  const st = history.state;
+  depth = isNum(st?.mDepth) ? st.mDepth : 0;
+  history.replaceState({ mDepth: depth }, '', routeHash(parseRoute(location.hash)));
+  routerOn = true;
+  window.addEventListener('hashchange', onHashChange);
+  tabsEl()?.addEventListener('click', onTabClick);
+  render();
+}
+
+function onHashChange() {
+  if (!routerOn) return;
+  const st = history.state;
+  depth = nextDepth(st, depth);
+  if (st === null || st === undefined) history.replaceState({ mDepth: depth }, '');
+  render();
+}
+
+/**
+ * Navigate. While someone else's history entry is on top (a closing overlay or the live-ride guard may be
+ * rewinding it), wait up to 200 ms for that history.back() to land first, so it cannot undo this navigation.
+ * @param {string} hash
+ * @param {{ replace?: boolean, overGuard?: boolean }} [opts] overGuard: mark a replaced live-ride guard entry
+ *   (routerState), so the summary's Done can step back instead of stacking another #/ride
+ */
+function go(hash, { replace = false, overGuard = false } = {}) {
+  if (!routerOn) return;
+  const seq = ++goSeq;
+  const st = history.state;
+  if (!isForeignState(st)) {
+    navigate(hash, replace, overGuard);
+    return;
+  }
+  waitForHistory(st).then(() => {
+    if (seq === goSeq) navigate(hash, replace, overGuard);
+  });
+}
+
+function navigate(hash, replace, overGuard = false) {
+  if (!routerOn || dead) return;
+  const target = routeHash(parseRoute(hash));
+  if (routeHash(parseRoute(location.hash)) !== target) {
+    if (replace) {
+      history.replaceState(routerState(history.state, depth, { overGuard }), '', target);
+    } else {
+      depth += 1;
+      history.pushState({ mDepth: depth }, '', target);
+    }
+  }
+  render();
+}
+
+function waitForHistory(observed) {
+  const print = (s) => {
+    try {
+      return `${location.href}|${JSON.stringify(s)}`;
+    } catch {
+      return `${location.href}|?`;
+    }
+  };
+  const before = print(observed);
+  const startedAt = Date.now();
+  return new Promise((resolve) => {
+    const poll = () => {
+      if (print(history.state) !== before || Date.now() - startedAt >= TIMING.historySettleMs) resolve();
+      else setTimeout(poll, 16);
+    };
+    setTimeout(poll, 0);
+  });
+}
+
+/** Back button of drill-down views: the previous in-app entry, else the parent route (overlay entries pop first). */
+function back() {
+  if (!routerOn) return;
+  if (isForeignState(history.state) || depth > 0) {
+    history.back();
+    return;
+  }
+  go(parentHash(current, { rideActive: rideActive() }), { replace: true });
+}
+
+async function render() {
+  if (!routerOn || dead) return;
+  let r = parseRoute(location.hash);
+  const redirect = redirectFor(r, { rideActive: rideActive() });
+  if (redirect) {
+    history.replaceState({ mDepth: depth }, '', redirect);
+    r = parseRoute(redirect);
+  }
+  current = r;
+  recorder.suppressAutoStart('summary', r.route === 'summary');
+  syncWake();
+  // Compare with the route on its way in (a swap still waiting for its transition callback), not only the mounted
+  // one: otherwise a quick A → B → A leaves B on screen while the hash says A.
+  const shown = pendingSwap?.r ?? mounted?.r ?? null;
+  if (shown && sameRoute(shown, r)) {
+    renderSeq += 1;                   // and drop a render for another route still loading its module
+    return;
+  }
+  const seq = ++renderSeq;
+  const mod = await loadView(r.view);
+  if (seq !== renderSeq || dead || !routerOn) return;
+  swapView(mod, r);
+}
+
+function loadView(view) {
+  const path = VIEW_MODULES[view] ?? VIEW_MODULES.ride;
+  return importModule(`view:${view}`, path, (m) => typeof m?.default?.mount === 'function');
+}
+
+/** Lazy modules (sheets, live sheets, onboarding); a failure resolves to null. */
+function loadModule(name) {
+  return importModule(name, LAZY_MODULES[name], (m) => !!m);
+}
+
+function importModule(key, path, ok) {
+  if (!path) return Promise.resolve(null);
+  const retry = retryNext.delete(key);
+  if (!retry && moduleCache.has(key)) return moduleCache.get(key);
+  const url = retry ? `${path}?retry=${Date.now()}` : path;
+  const p = import(url).then((m) => (ok(m) ? m : null)).catch((err) => {
+    console.warn(`[app] ${path} did not load`, err);
+    return null;
+  }).then((m) => {
+    if (m) {
+      loadedModules.set(key, m);
+    } else {
+      moduleCache.delete(key);
+      retryNext.add(key);
+    }
+    return m;
+  });
+  moduleCache.set(key, p);
+  return p;
+}
+
+function swapView(mod, r) {
+  const seq = ++swapSeq;
+  let ran = false;
+  pendingSwap = { r };
+  const swap = () => {
+    if (ran) return;
+    ran = true;
+    if (seq !== swapSeq || dead) return;   // a newer swap replaced this one before it ran (or the window lock went)
+    pendingSwap = null;
+    if (mounted) safe(() => mounted.view.unmount?.(), 'view unmount');
+    mounted = null;
+    const root = viewEl();
+    dom.clear(root);
+    setRouteAttrs(r);
+    const view = mod?.default;
+    if (view) {
+      try {
+        view.mount(root, ctx, { id: r.id, query: { ...r.query } });
+        mounted = { view, r };
+      } catch (err) {
+        console.error(`[app] the ${r.view} view failed to mount`, err);
+        safe(() => view.unmount?.(), 'view unmount');
+        dom.clear(root);
+      }
+    }
+    if (!mounted) {
+      renderViewError(root, r);
+      mounted = { view: { unmount() {} }, r, failed: true };
+    }
+    root.focus({ preventScroll: true });
+  };
+  const animate = typeof document.startViewTransition === 'function' && mounted && !mounted.failed
+    && !reducedMotion() && document.visibilityState === 'visible';
+  if (animate) {
+    try {
+      const vt = document.startViewTransition(swap);
+      // A transition skipped by a newer one rejects these promises ("Transition was skipped"): expected, not an error.
+      for (const p of [vt?.ready, vt?.finished, vt?.updateCallbackDone]) p?.catch?.(() => {});
+      // Without rendering frames (a hidden pane, a busy page) the transition stalls, and its overlay swallows taps:
+      // skip it and swap anyway (swap() runs once; a finished transition ignores skipTransition()).
+      setTimeout(() => {
+        safe(() => vt?.skipTransition?.(), 'skipTransition');
+        swap();
+      }, TIMING.transitionGuardMs);
+      return;
+    } catch {
+      // fall through: swap at once
+    }
+  }
+  swap();
+}
+
+function setRouteAttrs(r) {
+  rootEl().dataset.route = r.route;
+  const want = tabFor(r.route);
+  for (const a of tabsEl()?.querySelectorAll('a.tab') ?? []) {
+    if (a.getAttribute('href') === want) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+}
+
+/** Tabs navigate through the router; the active tab scrolls its page to the top (UX §3.5). */
+function onTabClick(e) {
+  const a = e.target?.closest?.('a.tab');
+  const href = a?.getAttribute('href');
+  if (!href?.startsWith('#/') || e.defaultPrevented || e.button !== 0) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const target = parseRoute(href);
+  if (current && current.route === target.route) {
+    const page = viewEl()?.querySelector('.page');
+    page?.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
+    return;
+  }
+  go(href);
+}
+
+function renderViewError(root, r) {
+  const retry = h('button', {
+    class: 'btn btn--primary btn--xl', type: 'button',
+    onClick: () => {
+      retryNext.add(`view:${r.view}`);
+      moduleCache.delete(`view:${r.view}`);
+      mounted = null;
+      render();
+    },
+  }, t('common.tryAgain'));
+  root.append(h('div', { class: 'empty', role: 'alert' },
+    h('div', { class: 'empty__art' }, dom.icon('warning', 'ic--lg')),
+    h('h1', { class: 'empty__title' }, t('err.generic')),
+    h('div', { class: 'empty__actions' }, retry)));
+}
+
+/** A lazily loaded overlay opener; returns close() at once even while the module is still loading. */
+function lazyOverlay(name, open) {
+  let closed = false;
+  let close = null;
+  const run = (m) => {
+    if (closed || !m) return;
+    const res = safe(() => open(m), `${name} overlay`);
+    close = typeof res === 'function' ? res : null;
+  };
+  const loaded = loadedModules.get(name);
+  if (loaded) run(loaded);
+  else loadModule(name).then(run);
+  return (...args) => {
+    closed = true;
+    if (close) safe(() => close(...args), `${name} close`);
+  };
+}
+
+// ---- connections and the demo bike (CONTRACT_CHANGES §2.2, UX §7.16) ---------------------------------------------
+
+/**
+ * Open the bike chooser. Call synchronously at the top of the tap handler (requestDevice needs the gesture).
+ * Leaves the demo first (not during a ride).
+ * @param {{ acceptAll?: boolean }} [opts]
+ * @returns {Promise<boolean>}
+ */
+function connectBike({ acceptAll = false } = {}) {
+  feedback.unlock();
+  if (sim && !rideActive()) stopDemo();
+  connectIntent = 'user';
+  return hub.connect({ acceptAll: acceptAll === true }).finally(() => {
+    connectIntent = null;   // the 'connected' state (and its cue) comes before the promise settles
+  });
+}
+
+/**
+ * Reconnect the held device without the chooser ("Reconnect", "Reconnect now"; always this mid-ride). When no device
+ * is held (a real-bike ride restored after a reload) it opens the chooser instead, so call it synchronously in the tap.
+ */
+function reconnectBike() {
+  feedback.unlock();
+  connectIntent = 'user';
+  const run = hub.canReconnect || hub.isSim ? hub.reconnect() : hub.connect();
+  return Promise.resolve(run).finally(() => {
+    connectIntent = null;
+  });
+}
+
+/** User disconnect (no auto-reconnect); in demo mode this leaves the demo. */
+function disconnectBike() {
+  connectIntent = null;
+  if (sim) {
+    if (!rideActive()) stopDemo();
+    return Promise.resolve();
+  }
+  return hub.disconnect();
+}
+
+/**
+ * "Forget this bike": the real BikeConnection (also while the demo bike is in the hub) disconnects and lets go of its
+ * device, so the next connection needs the chooser. The caller clears settings.bike. Not during a real-bike ride.
+ * @returns {Promise<void>}
+ */
+function forgetBike() {
+  if (rideActive() && !sim) return Promise.resolve();
+  return realBike.forget();
+}
+
+/** Open the heart-rate strap chooser (call synchronously in the tap). @returns {Promise<boolean>} */
+function connectHrm() {
+  feedback.unlock();
+  return hrm.connect();
+}
+
+/** @returns {Promise<void>} */
+function disconnectHrm() {
+  return hrm.disconnect();
+}
+
+/**
+ * Use the simulated TEB6 (a real bike is disconnected first); autoPedal → the rider pedals after 2 s.
+ * @param {{ autoPedal?: boolean, intent?: 'user'|'silent' }} [opts] intent 'silent': no "Connected" toast
+ * @returns {boolean} false during a real ride
+ */
+function startDemo({ autoPedal = true, intent = 'user' } = {}) {
+  if (rideActive() && !sim) return false;
+  if (intent === 'user') feedback.unlock();
+  if (!sim) {
+    if (!['idle', 'disconnected', 'error'].includes(realBike.state)) realBike.disconnect();
+    sim = new SimulatedBike({ profile: 'teb6' });
+    sim.setLevel(recorder.level);
+    hub.use(sim);
+    if (!ctx.settings.bike?.demo) saveSettings({ bike: { demo: true } });
+  }
+  const bike = sim;
+  if (bike.state !== 'connected') connectIntent = intent === 'user' ? 'user' : 'quiet';
+  bike.connect();
+  if (autoPedal) {
+    clearTimeout(timers.demo);
+    timers.demo = setTimeout(() => {
+      if (sim === bike) bike.setAutoPedal(true);
+    }, TIMING.demoPedalMs);
+  }
+  return true;
+}
+
+/**
+ * Leave the demo: the simulator disconnects and the real BikeConnection is back in the hub, resting.
+ * @param {{ force?: boolean }} [opts] force: also during a ride (internal: restoring a real ride)
+ * @returns {boolean}
+ */
+function stopDemo({ force = false } = {}) {
+  if (!sim || (rideActive() && !force)) return false;
+  clearTimeout(timers.demo);
+  const bike = sim;
+  sim = null;
+  bike.disconnect();
+  hub.use(realBike);
+  if (ctx.settings.bike?.demo) saveSettings({ bike: { demo: false } });
+  return true;
+}
+
+/**
+ * Launch: silent reconnects (getDevices, when available), or the demo bike (?demo=1, or remembered). Leaves alone a
+ * demo already started by onboarding or by a restored demo ride.
+ */
+function connectOnLaunch() {
+  if (dead) return;
+  if (sim) {
+    // the demo already runs (onboarding "Try a demo ride", a restored demo ride)
+  } else if (rideActive()) {
+    reconnectKnownBike();
+  } else if (flags.demo) {
+    startDemo({ autoPedal: true });
+  } else if (ctx.settings.bike?.demo) {
+    startDemo({ autoPedal: false, intent: 'silent' });
+  } else {
+    reconnectKnownBike();
+  }
+  const strapId = ctx.settings.hrm?.lastId;
+  if (strapId && hrm.state !== 'connected') hrm.reconnectKnown(strapId).catch(() => false);
+}
+
+function reconnectKnownBike() {
+  const id = ctx.settings.bike?.lastId;
+  if (id && !hub.isSim && hub.state !== 'connected') hub.reconnectKnown(id).catch(() => false);
+}
+
+// ---- ride actions ---------------------------------------------------------------------------------------------------
+
+/** "Start ride" (also clears the lock-out). @returns {boolean} */
+function startRide() {
+  feedback.unlock();
+  return recorder.start();
+}
+
+/** @returns {boolean} */
+function pauseRide() {
+  return recorder.pause('manual');
+}
+
+/** @returns {boolean} */
+function resumeRide() {
+  feedback.unlock();
+  return recorder.resume();
+}
+
+/** Lap button (the recorder's lap payload carries manual: true). @returns {object|null} */
+function lap() {
+  return recorder.lap();
+}
+
+/**
+ * Knob level: recorder (from this second), the demo bike, settings.bike.level (debounced), a snapshot (D8).
+ * @param {number} level
+ * @returns {number} the level in use
+ */
+function setLevel(level) {
+  const used = recorder.setLevel(level);
+  if (sim) sim.setLevel(used);
+  if (isNum(used) && ctx.settings.bike?.level !== used) {
+    pendingLevel = used;
+    clearTimeout(timers.level);
+    timers.level = setTimeout(flushLevelSave, TIMING.levelSaveMs);
+  }
+  if (rideActive()) requestSnapshot();
+  return used;
+}
+
+function flushLevelSave() {
+  clearTimeout(timers.level);
+  timers.level = 0;
+  const level = pendingLevel;
+  pendingLevel = null;
+  if (level !== null && !dead && ctx.settings.bike?.level !== level) saveSettings({ bike: { level } });
+}
+
+/**
+ * Ride goal: the next ride's (idle) or the paused ride's (recorder.setGoal), remembered in settings.goals.ride.
+ * @param {object|null} goal RideGoal
+ * @returns {boolean} false while riding (the recorder refuses; the choice is still remembered)
+ */
+function setGoal(goal) {
+  const ok = recorder.setGoal(goal);
+  const chosen = ok ? recorder.goal : goal;
+  saveSettings({ goals: { ride: chosen ?? { ...EMPTY_GOAL } } });
+  if (ok && rideActive()) {
+    cues.configure({ goal: recorder.goal });
+    requestSnapshot();
+  }
+  return ok;
+}
+
+// ---- finish, discard, resume (CONTRACT_CHANGES §9.7, UX §5.3, §7.5) ------------------------------------------------
+
+/**
+ * Finish the active ride: short-ride rule (dialog; silent with autoFinished) → recorder.finish() → achievements →
+ * rides.put(ride, streams) → kv 'lastFinished' (5-minute Resume ride) → clear 'activeRide' → records → summary.
+ * @param {{ autoFinished?: boolean }} [opts] autoFinished: 60 min paused
+ * @returns {Promise<string|null>} the saved ride id, or null (discarded, nothing to finish, save failed)
+ */
+function finishRide({ autoFinished = false } = {}) {
+  if (finishing) return finishing;
+  if (!rideActive()) return Promise.resolve(null);
+  finishing = finishFlow({ autoFinished: autoFinished === true }).catch((err) => {
+    console.error('[app] finish failed', err);
+    dom.toast(t('err.generic'), { kind: 'error' });
+    return null;
+  }).finally(() => {
+    finishing = null;
+  });
+  return finishing;
+}
+
+async function finishFlow({ autoFinished, skipShortRule = false }) {
+  recorder.tick();
+  if (!skipShortRule && isShortRide(recorder.stats())) {
+    if (autoFinished) {
+      await discardFlow({ toastKey: 'autoFinish.short' });
+      return null;
+    }
+    const moving = recorder.stats().movingSec;
+    const choice = await confirmChoice({
+      title: t('short.title', { time: { sec: isNum(moving) ? moving : 0 } }),
+      okText: t('short.discard'), cancelText: t('short.save'), danger: true,
+    });
+    if (!rideActive()) return null;
+    if (choice === 'ok') {
+      await discardFlow({});
+      return null;
+    }
+  }
+  const cueState = cues.state();
+  const result = recorder.finish({ autoFinished });
+  if (!result) return null;
+  return persistRide(result, { cueState, autoFinished, resumable: true, restoreOnError: true });
+}
+
+/**
+ * Save a finished ride (shared by finishRide and the crash-recovery "Save ride").
+ * @param {{ ride: object, streams: object, snapshot: object|null }} result recorder.finish()
+ * @param {{ cueState?: object|null, autoFinished?: boolean, resumable?: boolean, restoreOnError?: boolean }} opts
+ * @returns {Promise<string|null>}
+ */
+async function persistRide(result, { cueState = null, autoFinished = false, resumable = true, restoreOnError = true }) {
+  const { ride, streams, snapshot } = result;
+  let earlier = rideCache;
+  try {
+    earlier = await ctx.db.rides.list();
+  } catch {
+    earlier = rideCache;
+  }
+  // "Resume ride" took this ride back: keep the typed name, notes and effort rating (first: a rating can set the load)
+  const kept = carryFor(ride.startedAt);
+  applyCarry(ride, kept);
+  ride.achievements = safe(() => metrics.achievements(ride, earlier, ctx.settings, { now: Date.now() }),
+    'achievements') ?? [];
+  try {
+    if (dead) throw new Error('window lock lost');
+    await ctx.db.rides.put(ride, streams);
+  } catch (err) {
+    return onSaveError(err, result, { cueState, autoFinished, resumable, restoreOnError });
+  }
+  if (kept) carry = null;
+  const finishedAt = Date.now();
+  if (resumable && snapshot) {
+    const entry = { snapshot: { ...snapshot, cues: cueState }, rideId: ride.id, finishedAt };
+    await ctx.db.kv.set('lastFinished', entry).catch((err) => console.warn('[app] resume window not saved', err));
+    setLastFinished({ rideId: ride.id, finishedAt });
+  } else {
+    clearLastFinished();
+  }
+  await clearActiveRide();
+  cues.onEvent('saved', { movingSec: ride.summary?.movingSec ?? null });
+  ctx.events.emit('ride-saved', { id: ride.id, ride });
+  if (!earlier.length && !persistAsked) {   // first save ever (not again when "Resume ride" took the only ride back)
+    persistAsked = true;
+    askPersistence('first-save');
+    dom.toast(t('persist.toast'));
+  }
+  go(`#/ride/${encodeURIComponent(ride.id)}?new=1`, { replace: true, overGuard: true });
+  return ride.id;
+}
+
+/**
+ * Save failed (quota / IndexedDB): the ride is put back (paused) until a save succeeds, and its crash-safety snapshot
+ * is written again. Only when that write lands does the dialog promise "The ride is safe until then"; otherwise it
+ * says the ride is not on the phone and offers Export as file first (data-1).
+ */
+async function onSaveError(err, result, opts) {
+  console.error('[app] saving the ride failed', err);
+  if (opts.restoreOnError && result.snapshot && !rideActive()) {
+    cues.restore(opts.cueState);
+    recorder.loadSnapshot(result.snapshot, { pauseReason: 'manual' });
+    configureCues(result.snapshot);
+  }
+  // Crash-recovery "Save ride" (restoreOnError false): its snapshot was just read from storage and is still there.
+  let protectedNow = !opts.restoreOnError;
+  if (opts.restoreOnError && rideActive()) {
+    snapshotHealth.warnedFor = recorder.startedAt;   // the dialog below says it; no extra toast
+    await writeSnapshot();
+    protectedNow = snapshotHealth.ok;
+  }
+  const plan = saveErrorDialog(protectedNow);
+  const choice = await confirmChoice({
+    title: t('saveErr.title'), body: t(plan.body), okText: t(plan.okText), cancelText: t(plan.cancelText),
+    focus: plan.focus,
+  });
+  const exported = plan.okIs === 'export' ? choice === 'ok' : choice === 'cancel';
+  const retry = plan.okIs === 'retry' ? choice === 'ok' : choice === 'cancel';
+  if (exported) downloadTcx(result.ride, result.streams);
+  if (!retry) return null;
+  if (!opts.restoreOnError) return persistRide(result, opts);   // crash-recovery save: retry the same record
+  return rideActive() ? finishFlow({ autoFinished: opts.autoFinished, skipShortRule: true }) : null;
+}
+
+/**
+ * Discard the active ride (⋯ › Discard ride, after the live view's confirm): home + "Ride discarded" with Undo
+ * (10 s), which restores the snapshot paused (manual).
+ * @returns {Promise<void>}
+ */
+async function discardRide() {
+  await discardFlow({});
+}
+
+async function discardFlow({ toastKey = 'discard.toast' }) {
+  if (!rideActive()) return;
+  const cueState = cues.state();
+  const snapshot = recorder.discard();
+  if (!snapshot) return;
+  const entry = { snapshot, cueState };
+  undoDiscard = entry;
+  await clearActiveRide();
+  go('#/ride');
+  dom.toast(t(toastKey), {
+    action: {
+      label: t('common.undo'),
+      onClick: () => {
+        if (undoDiscard !== entry || rideActive()) return;
+        undoDiscard = null;
+        restoreRide(entry.snapshot, entry.cueState);
+      },
+    },
+  });
+}
+
+/**
+ * Summary "Resume ride" (≤ 5 min after the save): delete the saved ride + streams, restore paused (manual), live.
+ * @returns {Promise<boolean>}
+ */
+async function resumeLastRide() {
+  if (rideActive() || dead) return false;
+  let entry = null;
+  try {
+    entry = await ctx.db.kv.get('lastFinished', null);
+  } catch {
+    entry = null;
+  }
+  if (!entry || !validSnapshot(entry.snapshot) || resumeLeftMs(entry.finishedAt, Date.now()) <= 0) {
+    clearLastFinished();
+    return false;
+  }
+  let removed = null;
+  try {
+    removed = await ctx.db.rides.delete(entry.rideId);
+  } catch (err) {
+    console.error('[app] resume: could not delete the saved ride', err);
+    dom.toast(t('err.generic'), { kind: 'error' });
+    return false;
+  }
+  clearLastFinished();
+  carry = resumeCarry(removed?.ride ?? null, format.rideName);
+  if (!restoreRide(entry.snapshot, entry.snapshot.cues)) return false;
+  ctx.events.emit('ride-deleted', { id: entry.rideId, resumed: true });
+  ctx.events.emit('ride-resumed', { id: entry.rideId });
+  dom.toast(t('resume.toast'));
+  return true;
+}
+
+/**
+ * Continue a ride from a snapshot, paused (manual): the matching bike (a demo ride restarts the demo bike, a real one
+ * leaves it), cue memory, cue context, snapshot, live route.
+ * @returns {boolean}
+ */
+function restoreRide(snapshot, cueState) {
+  if (!validSnapshot(snapshot) || rideActive()) return false;
+  if (snapshot.source === 'sim') {
+    if (!sim) startDemo({ autoPedal: false, intent: 'silent' });
+  } else {
+    if (sim) stopDemo({ force: true });
+    if (ctx.settings.bike?.demo) saveSettings({ bike: { demo: false } });
+  }
+  cues.restore(cueState ?? null);
+  if (!recorder.loadSnapshot(snapshot, { pauseReason: 'manual' })) return false;
+  configureCues(snapshot);
+  requestSnapshot();
+  go('#/ride');
+  return true;
+}
+
+function configureCues(snap) {
+  cues.configure(cueConfigFor(snap, ctx.settings, rideCache));
+}
+
+/**
+ * dom.confirm() that also tells the cancel button apart from a dismissal (Back, Esc, scrim).
+ * @returns {Promise<'ok'|'cancel'|'dismiss'>}
+ */
+function confirmChoice(opts) {
+  const answer = dom.confirm(opts);
+  const dialogs = document.querySelectorAll('#overlay-root .dialog');
+  const cancel = dialogs[dialogs.length - 1]?.querySelector('.dialog__actions .btn');
+  let cancelled = false;
+  cancel?.addEventListener('click', () => { cancelled = true; }, { capture: true, once: true });
+  return answer.then((ok) => (ok ? 'ok' : cancelled ? 'cancel' : 'dismiss'));
+}
+
+function downloadTcx(ride, streams) {
+  try {
+    const text = exporter.toTCX(ride, streams);
+    const blob = new Blob([text], { type: exporter.EXPORT_MIME.tcx });
+    const url = URL.createObjectURL(blob);
+    const a = h('a', { href: url, download: exporter.rideFileName(ride, 'tcx'), hidden: true });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    dom.toast(t('export.saved'));
+  } catch (err) {
+    console.error('[app] TCX export failed', err);
+    dom.toast(t('err.generic'), { kind: 'error' });
+  }
+}
+
+// ---- crash recovery and onboarding (CONTRACT_CHANGES §9 steps 4, 8; UX §5.9, §5.11) --------------------------------
+
+async function runCrashRecovery() {
+  let snap = null;
+  try {
+    snap = await ctx.db.kv.get('activeRide', null);
+  } catch {
+    return;
+  }
+  if (!snap || rideActive() || dead) return;
+  if (!validSnapshot(snap)) {
+    ctx.db.kv.delete('activeRide').catch(() => {});
+    return;
+  }
+  recorder.suppressAutoStart('recovery', true);
+  try {
+    const choice = await askRecovery(snap);
+    if (dead) return;
+    carry = carryOf(snap);
+    if (choice === 'resume') {
+      restoreRide(snap, snap.cues);
+    } else if (choice === 'save') {
+      const result = RideRecorder.restore(snap, { getSettings: () => ctx.settings }).finish();
+      if (result) await persistRide(result, { resumable: false, restoreOnError: false });
+      else await clearActiveRide();
+    } else if (choice === 'discard') {
+      await clearActiveRide();
+    }
+  } catch (err) {
+    console.error('[app] crash recovery failed', err);
+  } finally {
+    recorder.suppressAutoStart('recovery', false);
+  }
+}
+
+async function askRecovery(snap) {
+  const mod = await loadModule('sheets');
+  if (typeof mod?.openCrashRecovery === 'function') {
+    try {
+      return await mod.openCrashRecovery(ctx, snap);
+    } catch (err) {
+      console.error('[app] crash-recovery sheet failed', err);
+    }
+  }
+  return fallbackRecovery(snap);
+}
+
+/** Minimal recovery sheet, used only when js/ui/sheets.js cannot be loaded. */
+function fallbackRecovery(snap) {
+  return new Promise((resolve) => {
+    let close = () => {};
+    const pick = (choice) => {
+      close();
+      resolve(choice);
+    };
+    const preview = snap.preview ?? {};
+    const body = h('p', { class: 'sheet__lead' }, t('recover.body', {
+      day: format.fmtDayLabel(snap.startedAt), clock: format.fmtClock(snap.startedAt),
+      time: { sec: isNum(preview.movingSec) ? preview.movingSec : 0 },
+      distance: isNum(preview.distanceM) ? { m: preview.distanceM } : null,
+      kcal: isNum(preview.kcal) ? Math.round(preview.kcal) : null, units: ctx.settings.units,
+    }));
+    const actions = [
+      h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => pick('resume') },
+        t('recover.resume')),
+      h('button', { class: 'btn', type: 'button', onClick: () => pick('save') }, t('recover.save')),
+      h('button', {
+        class: 'btn btn--danger', type: 'button',
+        onClick: async () => {
+          const ok = await dom.confirm({ title: t('recover.discardConfirm'), okText: t('recover.discard'), danger: true });
+          if (ok) pick('discard');
+        },
+      }, t('recover.discard')),
+    ];
+    close = dom.sheet(body, { title: t('recover.title'), dismissible: false, actions, cls: 'sheet--recovery' });
+  });
+}
+
+async function runOnboarding() {
+  if (dead || ctx.settings.onboarded) return;
+  const mod = await loadModule('onboarding');
+  if (typeof mod?.open !== 'function') return;
+  recorder.suppressAutoStart('onboarding', true);
+  try {
+    await mod.open(ctx);
+  } catch (err) {
+    console.error('[app] onboarding failed', err);
+  } finally {
+    recorder.suppressAutoStart('onboarding', false);
+  }
+}
+
+// ---- records and the resume window (CONTRACT_CHANGES §8.2, §9 step 10) --------------------------------------------
+
+let recordsRun = null;
+let recordsAgain = false;
+
+/** Refresh ctx.records (and the stored-ride cache) from the database; concurrent calls coalesce. */
+function refreshRecords() {
+  if (!ctx || dead) return Promise.resolve(ctx?.records ?? null);
+  if (recordsRun) {
+    recordsAgain = true;
+    return recordsRun;
+  }
+  recordsRun = (async () => {
+    do {
+      recordsAgain = false;
+      let rides;
+      try {
+        rides = await ctx.db.rides.list();
+      } catch (err) {
+        if (!dbError) console.warn('[app] rides not readable', err);
+        break;
+      }
+      rideCache = rides;
+      ctx.records = {
+        records: metrics.records(rides, { now: Date.now() }),
+        bests: metrics.liveBests(rides),
+        nonDemoCount: rides.filter((r) => !metrics.isDemoRide(r)).length,
+      };
+      if (!rideActive()) recorder.setRecords(ctx.records.bests);
+      ctx.events.emit('records', ctx.records);
+    } while (recordsAgain && !dead);
+    return ctx.records;
+  })().finally(() => {
+    recordsRun = null;
+  });
+  return recordsRun;
+}
+
+async function loadLastFinished() {
+  let entry = null;
+  try {
+    entry = await ctx.db.kv.get('lastFinished', null);
+  } catch {
+    return;
+  }
+  if (!entry) return;
+  if (resumeLeftMs(entry.finishedAt, Date.now()) > 0 && typeof entry.rideId === 'string') {
+    setLastFinished({ rideId: entry.rideId, finishedAt: entry.finishedAt });
+  } else {
+    ctx.db.kv.delete('lastFinished').catch(() => {});
+  }
+}
+
+function setLastFinished({ rideId, finishedAt }) {
+  clearTimeout(timers.lastFinished);
+  ctx.lastFinished = { rideId, finishedAt };
+  timers.lastFinished = setTimeout(() => {
+    if (ctx.lastFinished?.rideId === rideId) clearLastFinished();
+  }, resumeLeftMs(finishedAt, Date.now()) + 50);
+}
+
+function clearLastFinished() {
+  clearTimeout(timers.lastFinished);
+  const had = ctx.lastFinished !== null;
+  ctx.lastFinished = null;
+  if (had && !dead) ctx.db.kv.delete('lastFinished').catch(() => {});
+}
+
+// ---- service worker and install (UX §5.10) -------------------------------------------------------------------------
+
+function registerServiceWorker() {
+  const container = globalThis.navigator?.serviceWorker;
+  if (!container) return;
+  if (flags.dev && !flags.sw) {
+    // localhost: a cache-first worker would serve stale modules to every tab of the dev server
+    container.getRegistrations?.().then((regs) => regs.forEach((reg) => reg.unregister())).catch(() => {});
+    return;
+  }
+  container.addEventListener('controllerchange', () => {
+    if (updateAsked && !reloading && !rideActive()) {
+      reloading = true;
+      location.reload();
+    }
+  });
+  container.register('./sw.js').then((reg) => {
+    swReg = reg;
+    lastUpdateCheck = Date.now();
+    if (reg.waiting && container.controller) onUpdateWaiting();
+    reg.addEventListener('updatefound', () => {
+      const worker = reg.installing;
+      worker?.addEventListener('statechange', () => {
+        if (worker.state === 'installed' && container.controller) onUpdateWaiting();
+      });
+    });
+  }).catch((err) => console.warn('[app] service worker not registered', err));
+}
+
+function onUpdateWaiting() {
+  if (update.available) return;
+  update.available = true;
+  ctx.events.emit('sw-update', { available: true, apply: update.apply });
+  maybeOfferUpdate();
+}
+
+/** "A new version of Momentum is ready." — never during a ride (offered again once it is saved). */
+function maybeOfferUpdate() {
+  if (!update.available || updateOffered || rideActive() || dead) return;
+  updateOffered = true;
+  dom.toast(t('update.toast'), { action: { label: t('update.reload'), onClick: () => applyUpdate() } });
+}
+
+/** Activate the waiting worker; the page reloads once it takes control. @returns {boolean} */
+function applyUpdate() {
+  if (rideActive() || dead) return false;
+  const waiting = swReg?.waiting;
+  updateAsked = true;
+  if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
+  else if (update.available && !reloading) {
+    reloading = true;
+    location.reload();
+  }
+  return true;
+}
+
+function captureInstall() {
+  install.installed = globalThis.matchMedia?.('(display-mode: standalone)').matches === true
+    || globalThis.navigator?.standalone === true;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstall = e;
+    install.canPrompt = true;
+    ctx?.events.emit('install-available', { canPrompt: true });
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    install.canPrompt = false;
+    install.installed = true;
+    if (!ctx) return;
+    askPersistence('installed');   // BRIEF §3.10: an installed app is granted storage protection (silently in Chrome)
+    ctx.events.emit('installed', { installed: true });
+    dom.toast(t('install.done'));
+  });
+}
+
+/**
+ * Ask the browser to protect the ride database from eviction (pwa-3). Chrome decides silently from its own heuristics
+ * (installed, bookmarked, engagement), so it is asked again once the app is installed — the first-save request
+ * usually comes from a browser tab and is declined.
+ * @param {'first-save'|'installed'|'launch'} why
+ * @returns {Promise<boolean>} protected
+ */
+function askPersistence(why) {
+  if (!ctx || dead || dbError) return Promise.resolve(false);
+  return Promise.resolve()
+    .then(() => ctx.db.requestPersistence())
+    .then((ok) => {
+      if (!ok) console.info(`[app] storage not protected yet (${why})`);
+      return ok === true;
+    })
+    .catch(() => false);
+}
+
+/** @returns {Promise<'accepted'|'dismissed'>} */
+async function promptInstall() {
+  const e = deferredInstall;
+  if (!e) return 'dismissed';
+  deferredInstall = null;
+  install.canPrompt = false;
+  try {
+    await e.prompt();
+    const choice = await e.userChoice;
+    return choice?.outcome === 'accepted' ? 'accepted' : 'dismissed';
+  } catch {
+    return 'dismissed';
+  }
+}
+
+// ---- one live window (UX §3.1) ----------------------------------------------------------------------------------------
+
+/** Another window took the lock: flush the ride, let go of Bluetooth, stop everything, show "Use here". */
+async function onLockLost(err) {
+  if (dead) return;
+  console.warn('[app] Momentum moved to another window', err);
+  const flushed = writeSnapshot();
+  flushLevelSave();
+  dead = true;
+  stopTimers();
+  syncUnloadGuard(false);
+  releaseWake();
+  await flushed.catch(() => {});
+  safe(() => feedback.hush(), 'hush');
+  for (const device of [sim, realBike, hrm]) device?.disconnect().catch(() => {});
+  safe(() => dom.closeAll('lock'), 'closeAll');
+  routerOn = false;
+  swapSeq += 1;                       // a swap still waiting for its transition callback must not mount
+  pendingSwap = null;
+  if (mounted) safe(() => mounted.view.unmount?.(), 'view unmount');
+  mounted = null;
+  // overlays outside dom.js's stack (onboarding) and toasts go too, so "Use here" is reachable
+  for (const id of ['overlay-root', 'toast-root']) dom.clear(document.getElementById(id));
+  for (const el of [viewEl(), tabsEl()]) if (el) el.inert = false;
+  renderWindowState(true);
+}
+
+function renderWindowState(lost) {
+  const root = viewEl();
+  if (!root) return;
+  dom.clear(root);
+  Object.assign(rootEl().dataset, { route: 'ride', ride: 'idle', lock: 'off' });
+  const tabs = tabsEl();
+  if (tabs) tabs.hidden = true;
+  const use = h('button', {
+    class: 'btn btn--primary btn--xl', type: 'button',
+    onClick: () => useHere(lost, use),
+  }, t('window.use'));
+  root.append(h('div', { class: 'empty' },
+    h('div', { class: 'empty__art' }, dom.icon('external', 'ic--lg')),
+    h('h1', { class: 'empty__title' }, t('window.title')),
+    h('p', { class: 'empty__body' }, t('window.body')),
+    h('div', { class: 'empty__actions' }, use)));
+}
+
+async function useHere(lost, button) {
+  button.disabled = true;
+  if (lost) {
+    try {
+      sessionStorage.setItem(STEAL_KEY, '1');
+    } catch {
+      // without sessionStorage the reloaded page shows "Use here" once more
+    }
+    location.reload();
+    return;
+  }
+  const res = await acquireLock({ steal: true });
+  if (res === 'busy') {
+    button.disabled = false;
+    return;
+  }
+  const tabs = tabsEl();
+  if (tabs) tabs.hidden = false;
+  dom.clear(viewEl());
+  await delay(TIMING.stealSettleMs);
+  await start();
+}
+
+function renderFatal() {
+  const root = viewEl();
+  if (!root) return;
+  dom.clear(root);
+  root.append(h('div', { class: 'empty', role: 'alert' },
+    h('div', { class: 'empty__art' }, dom.icon('warning', 'ic--lg')),
+    h('h1', { class: 'empty__title' }, t('err.generic')),
+    h('div', { class: 'empty__actions' }, h('button', {
+      class: 'btn btn--primary btn--xl', type: 'button', onClick: () => location.reload(),
+    }, t('common.tryAgain')))));
+}
+
+function h(...args) {
+  return dom.h(...args);
+}
+
+// ---- auto boot (browsers only; Node imports this module for the pure helpers) --------------------------------------
+
+if (IS_BROWSER) {
+  boot().catch((err) => {
+    console.error('[app] boot failed', err);
+    renderFatal();
+  });
+}

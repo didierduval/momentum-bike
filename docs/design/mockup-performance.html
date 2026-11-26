@@ -1,0 +1,1063 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threshold · performance cockpit · mockups</title>
+<style>
+/* =====================================================================
+   1. DESIGN TOKENS  (subset of SPEC.md §17 — dark theme, the default)
+   ===================================================================== */
+:root{
+  color-scheme:dark;
+  /* surfaces (OLED black base, elevation = lighter surface, not shadow) */
+  --bg:#000000; --surface-1:#121418; --surface-2:#1A1D22; --surface-3:#23272E; --surface-4:#2D323A;
+  --line:#252A31; --line-strong:#3A404A; --scrim:rgba(0,0,0,.62);
+  /* text */
+  --text-1:#F2F4F7; --text-2:#A9B2BF; --text-3:#8A93A0; --on-zone:#000000; --on-primary:#000000;
+  /* interaction: chrome is monochrome, cyan only for selection / link / connected */
+  --primary:#F2F4F7; --primary-press:#C9D0D9; --accent:#64D2FF; --on-accent:#000000; --focus:#64D2FF;
+  /* status (always paired with an icon + words) */
+  --rec:#FF3B30; --ok:#30D158; --warn:#FFB020; --danger:#FF453A; --pr:#FFD166;
+  /* power zones — Coggan 7 (validated: adjacent CVD dE >= 8, normal dE >= 15, black text >= 4.9:1) */
+  --pz1:#8B95A5; --pz2:#3B82F6; --pz3:#1FBF5F; --pz4:#FFD43B; --pz5:#FF8A1F; --pz6:#E8304A; --pz7:#B15CFF;
+  /* heart-rate zones — 5 (Garmin order) */
+  --hz1:#8B95A5; --hz2:#3B82F6; --hz3:#1FBF5F; --hz4:#FF8A1F; --hz5:#E8304A;
+  /* chart series (each lives in its own panel — never a 2nd y-axis) */
+  --c-hr:#FF5A7A; --c-cadence:#3FD0E0; --c-speed:#C9D1DB; --c-level:#C7B28A;
+  --c-fitness:#4DA3FF; --c-fatigue:#F472B6; --c-form-pos:#C9D1DB; --c-form-neg:#FFB020;
+  --c-now:#F2F4F7; --c-ref:#7D8694; --grid:#1F232A;
+  /* type */
+  --font-ui:Roboto,system-ui,-apple-system,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+  --font-num:"Roboto Condensed","sans-serif-condensed","Bahnschrift SemiCondensed",Bahnschrift,"Arial Narrow",Roboto,system-ui,sans-serif;
+  --track:.06em;
+  /* space / radius / elevation / motion / targets */
+  --s-1:4px; --s-2:8px; --s-3:12px; --s-4:16px; --s-5:20px; --s-6:24px; --s-8:32px;
+  --r-xs:6px; --r-s:10px; --r-m:14px; --r-l:16px; --r-xl:20px; --r-pill:999px;
+  --e-1:inset 0 1px 0 rgba(255,255,255,.04); --e-2:0 -10px 40px rgba(0,0,0,.6);
+  --m-fast:120ms; --m-base:200ms; --m-slow:300ms; --ease:cubic-bezier(.2,.8,.2,1); --hold-ms:1200ms;
+  --tap:48px; --tap-ride:76px; --gap-ride:12px;
+}
+
+/* =====================================================================
+   2. BOARD (presentation page only)
+   ===================================================================== */
+*{box-sizing:border-box}
+html,body{margin:0}
+body.board{background:#8C8F94;color:#0E1013;font-family:var(--font-ui);padding:32px 32px 56px}
+.board__head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px 40px;margin:0 8px 28px}
+.board__brand{display:flex;align-items:center;gap:16px}
+.board__brand svg{width:56px;height:56px;border-radius:13px;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.board__brand h1{margin:0;font:700 28px/1.1 var(--font-ui);letter-spacing:-.01em}
+.board__brand p{margin:6px 0 0;font:500 14px/1.45 var(--font-ui);color:#1E2126;max-width:760px}
+.legend{display:flex;flex-direction:column;gap:8px}
+.legend__row{display:flex;align-items:center;gap:10px;font:600 12px/1 var(--font-ui);color:#14171b}
+.legend__row b{width:86px;font-weight:700}
+.legend__sw{display:inline-flex;align-items:center;gap:5px;margin-right:8px}
+.legend__sw i{width:14px;height:14px;border-radius:4px;background:var(--z);box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.frames{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.frame{margin:0;padding:8px;display:flex;flex-direction:column;gap:14px}
+.frame__label{font:700 15px/1.25 var(--font-ui);color:#0E1013;display:flex;flex-direction:column;gap:3px;max-width:390px}
+.frame--land .frame__label{max-width:844px}
+.frame__label span{font:500 13px/1.3 var(--font-ui);color:#262a30}
+
+/* =====================================================================
+   3. PHONE + SYSTEM CHROME
+   ===================================================================== */
+.phone{position:relative;width:390px;height:844px;overflow:hidden;border-radius:34px;background:var(--bg);color:var(--text-1);
+  font-family:var(--font-ui);font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased;isolation:isolate;
+  box-shadow:0 0 0 7px #050607,0 0 0 8px #5B616A,0 32px 64px -22px rgba(0,0,0,.65)}
+.phone--land{width:844px;height:390px}
+.phone button{font-family:inherit}
+.num{font-family:var(--font-num);font-variant-numeric:tabular-nums lining-nums;font-stretch:semi-condensed}
+.sysbar{position:absolute;left:0;right:0;top:0;height:24px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 18px 0 22px;font:500 12px/1 var(--font-ui);color:var(--text-1);z-index:5}
+.sysbar__icons{display:flex;align-items:center;gap:5px}
+.si{width:14px;height:14px;fill:currentColor}
+.gesture{position:absolute;left:0;right:0;bottom:0;height:16px;display:flex;align-items:center;justify-content:center;z-index:30}
+.gesture::after{content:"";width:108px;height:4px;border-radius:2px;background:rgba(242,244,247,.6)}
+.phone--land .gesture{height:14px}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ic--16{width:16px;height:16px}.ic--18{width:18px;height:18px}.ic--20{width:20px;height:20px}.ic--28{width:28px;height:28px}.ic--32{width:32px;height:32px}
+
+/* app bar + tab bar */
+.appbar{position:absolute;left:0;right:0;top:24px;height:56px;display:flex;align-items:center;gap:6px;padding:0 4px 0 16px;z-index:4;background:var(--bg)}
+.appbar--detail{padding-left:4px}
+.appbar__logo{width:28px;height:28px;border-radius:7px;margin-right:6px}
+.appbar__title{margin:0;font:700 22px/1 var(--font-ui);letter-spacing:-.01em}
+.appbar__title--s{font-size:19px;font-weight:600}
+.appbar__sp{flex:1}
+.icon-btn{width:48px;height:48px;display:grid;place-items:center;border:0;border-radius:var(--r-pill);background:transparent;color:var(--text-2);padding:0}
+.icon-btn--on{color:var(--text-1)}
+.tabbar{position:absolute;left:0;right:0;bottom:16px;height:64px;display:grid;grid-template-columns:repeat(4,1fr);
+  background:var(--bg);border-top:1px solid var(--line);z-index:6}
+.tabbar::after{content:"";position:absolute;left:0;right:0;top:64px;height:16px;background:var(--bg)}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text-2);font:600 12px/1 var(--font-ui)}
+.tab__pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+.tab--on{color:var(--text-1)}
+.tab--on .tab__pill{background:var(--surface-3)}
+.tab--on .tab__pill .ic{color:var(--accent)}
+.scroll{position:absolute;left:0;right:0;top:80px;bottom:80px;overflow:hidden;padding-top:4px}
+.scroll--full{bottom:0}
+
+/* =====================================================================
+   4. BASE COMPONENTS
+   ===================================================================== */
+.btn{height:48px;padding:0 18px;border:0;border-radius:var(--r-m);display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  font:600 16px/1 var(--font-ui);color:var(--text-1);background:var(--surface-3);white-space:nowrap}
+.btn--primary{background:var(--primary);color:var(--on-primary)}
+.btn--ghost{background:transparent;color:var(--accent)}
+.btn--quiet{background:transparent;color:var(--text-2)}
+.btn--lg{height:56px;font-size:17px;border-radius:var(--r-l)}
+.btn--ride{height:var(--tap-ride);font-size:19px;border-radius:var(--r-xl);width:100%}
+.btn--block{width:100%}
+.btn--danger{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 2px var(--danger)}
+.btn-hold{position:relative;overflow:hidden;isolation:isolate}
+.btn-hold::before{content:"";position:absolute;inset:0;background:var(--danger);opacity:.26;transform-origin:left center;transform:scaleX(var(--p,0));z-index:-1}
+.hold-ring{width:28px;height:28px;border-radius:50%;flex:none;
+  background:conic-gradient(var(--danger) calc(var(--p,0)*1turn),rgba(255,69,58,.22) 0);
+  -webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px)}
+.card{background:var(--surface-1);border-radius:var(--r-l);margin:0 12px 12px;padding:16px;box-shadow:var(--e-1)}
+.card__head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.card__title{margin:0;font:600 13px/1.2 var(--font-ui);letter-spacing:var(--track);text-transform:uppercase;color:var(--text-2)}
+.card__sub{font:500 13px/1.3 var(--font-ui);color:var(--text-2)}
+.lbl{font:600 14px/1 var(--font-ui);letter-spacing:var(--track);text-transform:uppercase;color:var(--text-2);white-space:nowrap}
+.unit{font:600 14px/1 var(--font-ui);color:var(--text-2);white-space:nowrap}
+.pill{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border-radius:var(--r-pill);background:var(--surface-3);
+  font:600 13px/1 var(--font-ui);color:var(--text-1);white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:var(--text-3)}
+.pill--warn{background:rgba(255,176,32,.16);color:#FFCF73}.pill--warn i{background:var(--warn)}
+.pill--ready{background:rgba(100,210,255,.14);color:#9BE2FF}.pill--ready i{background:var(--accent)}
+.chip{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:var(--r-s);background:var(--surface-3);
+  color:var(--text-2);font:600 13px/1 var(--font-ui);white-space:nowrap;border:0}
+.chip--on{background:rgba(100,210,255,.14);color:var(--text-1);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.chip .key{width:12px;height:3px;border-radius:2px;background:var(--k)}
+.zchip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:7px;background:var(--surface-3);
+  color:var(--text-1);font:700 13px/1 var(--font-ui);letter-spacing:.03em;white-space:nowrap;text-transform:uppercase}
+.zchip::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--zone)}
+.zchip--fill{background:rgba(0,0,0,.86);color:#F2F4F7}
+.formchip{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 11px;border-radius:var(--r-pill);background:var(--surface-3);
+  font:600 13px/1 var(--font-ui);color:var(--text-1)}
+.formchip i{width:8px;height:8px;border-radius:50%;background:var(--f)}
+.lrow{display:grid;grid-template-columns:40px 1fr auto;align-items:center;gap:12px;min-height:64px}
+.lrow+.lrow{border-top:1px solid var(--line)}
+.lrow__ic{width:40px;height:40px;border-radius:50%;background:var(--surface-3);display:grid;place-items:center;color:var(--text-1)}
+.lrow__t b{display:block;font:600 16px/1.25 var(--font-ui)}
+.lrow__t small{display:block;font:500 13px/1.35 var(--font-ui);color:var(--text-2);margin-top:2px}
+.kpi{display:flex;flex-direction:column;gap:6px;min-width:0}
+.kpi__l{font:600 12px/1 var(--font-ui);letter-spacing:var(--track);text-transform:uppercase;color:var(--text-2);white-space:nowrap}
+.kpi__v{font-family:var(--font-num);font-stretch:semi-condensed;font-weight:600;font-size:28px;line-height:1;white-space:nowrap}
+.kpi__v small{font:600 13px/1 var(--font-ui);color:var(--text-2);margin-left:3px}
+
+/* =====================================================================
+   5. COCKPIT (Ride view while riding)
+   ===================================================================== */
+.strip{position:absolute;left:0;right:0;top:24px;height:44px;display:flex;align-items:center;gap:12px;padding:0 4px 0 14px;z-index:4}
+.rec{display:inline-flex;align-items:center;gap:7px;font:700 13px/1 var(--font-ui);letter-spacing:.08em}
+.rec i{width:10px;height:10px;border-radius:50%;background:var(--rec);box-shadow:0 0 0 3px rgba(255,59,48,.28)}
+.strip__t{font:600 13px/1 var(--font-ui);letter-spacing:.08em;color:var(--text-2)}
+.pagedots{display:flex;align-items:center;gap:6px;margin:0 auto}
+.pagedots i{width:7px;height:7px;border-radius:4px;background:var(--line-strong)}
+.pagedots i.on{width:20px;background:var(--text-1)}
+.conn{display:flex;align-items:center;gap:12px;color:var(--text-1)}
+.conn__i{display:inline-flex;align-items:center;gap:5px;font:700 11px/1 var(--font-ui);letter-spacing:.06em;color:var(--text-2)}
+.conn__i .ic{color:var(--text-1)}
+.cdot{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.lockbtn{width:48px;height:44px;border:0;background:transparent;color:var(--text-2);display:grid;place-items:center;padding:0}
+
+.cockpit{position:absolute;left:12px;right:12px;top:72px;height:660px;display:grid;gap:8px;
+  grid-template-columns:repeat(6,1fr);
+  grid-template-rows:60px 200px 112px 96px 96px 56px}
+.tstrip{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;background:var(--surface-1);border-radius:var(--r-m);padding:0 16px;box-shadow:var(--e-1)}
+.tstrip__c{display:flex;align-items:baseline;gap:10px}
+.tstrip__v{font-weight:600;font-size:46px;line-height:1}
+.tstrip__v small,.df__v small{font:600 15px/1 var(--font-ui);color:var(--text-2);margin-left:5px;letter-spacing:0}
+.df{position:relative;min-width:0;background:var(--surface-1);border-radius:var(--r-m);padding:10px 12px 10px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--e-1)}
+.df__top{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:20px}
+.df__v{font-family:var(--font-num);font-stretch:semi-condensed;font-weight:600;line-height:.9;margin-top:auto;display:flex;align-items:baseline;white-space:nowrap;letter-spacing:-.005em}
+.df__sub{font:500 13px/1.1 var(--font-ui);color:var(--text-2);margin-top:6px;white-space:nowrap}
+.df--hero{grid-column:1/-1;background:var(--zone);color:var(--on-zone);padding:12px 14px 12px;transition:background-color var(--m-slow) linear}
+.df--hero .lbl{color:rgba(0,0,0,.74)}
+.df--hero .df__v{font-size:128px;margin-top:2px;justify-content:center;line-height:.86}
+.df--hero .df__v small{font-size:28px;color:rgba(0,0,0,.72);margin-left:8px}
+.df--neutral{background:var(--surface-1);color:var(--text-1)}
+.df--neutral .lbl{color:var(--text-2)}
+.df--neutral .df__v small{color:var(--text-2)}
+.est{font-style:normal;margin-left:6px;padding:2px 5px;border-radius:4px;background:rgba(0,0,0,.14);font-size:11px;letter-spacing:.08em}
+.df--neutral .est{background:var(--surface-3)}
+.zbar{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:3px;height:10px;margin-top:12px}
+.zbar i{border-radius:3px;background:rgba(0,0,0,.2)}
+.zbar i.on{background:rgba(0,0,0,.86)}
+.zbar b{position:absolute;top:-8px;width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #000;transform:translateX(-50%)}
+.df--neutral .zbar i{background:var(--surface-3)}
+.df__meta{display:flex;justify-content:space-between;margin-top:10px;font:600 16px/1 var(--font-num);font-stretch:semi-condensed;color:rgba(0,0,0,.8)}
+.df--neutral .df__meta{color:var(--text-2)}
+.df--l{grid-column:span 3}
+.df--l .df__v{font-size:64px}
+.df--m{grid-column:span 2}
+.df--m .df__v{font-size:44px}
+.df--edge::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--zone)}
+.df--edge{padding-left:16px}
+.df--dim .df__v{color:var(--text-3)}
+.hint{font:500 13px/1.25 var(--font-ui);color:var(--text-2);margin-top:6px;white-space:nowrap}
+.livechart{grid-column:1/-1;position:relative;background:var(--surface-1);border-radius:var(--r-m);overflow:hidden;box-shadow:var(--e-1)}
+.livechart svg{position:absolute;inset:0;width:100%;height:100%}
+.livechart .lbl{position:absolute;left:10px;top:8px;font-size:11px;z-index:1}
+.ctrlbar{position:absolute;left:12px;right:12px;bottom:24px;display:grid;grid-template-columns:1fr 1.45fr 1fr;gap:var(--gap-ride);z-index:6}
+.ctrl{height:var(--tap-ride);border:0;border-radius:var(--r-xl);background:var(--surface-2);color:var(--text-1);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:6px;font:600 14px/1 var(--font-ui);padding:0;box-shadow:inset 0 0 0 1px var(--line)}
+.ctrl--primary{background:var(--primary);color:var(--on-primary);flex-direction:row;gap:10px;font-size:18px;box-shadow:none}
+.ctrl__k{font:600 12px/1 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--text-2)}
+.ctrl__n{font-weight:600;font-size:34px;line-height:.9}
+.ctrl__n small{font:600 13px/1 var(--font-ui);color:var(--text-2);margin-left:2px}
+.ctrl:disabled{opacity:.38}
+
+/* landscape cockpit */
+.ride--land .strip{right:116px;top:24px;height:36px;padding-left:16px}
+.cockpit--land{left:12px;right:116px;top:64px;height:306px;grid-template-columns:262px repeat(3,1fr);grid-template-rows:80px 80px 80px 42px}
+.cockpit--land .df--hero{grid-column:1;grid-row:1/4}
+.cockpit--land .df--hero .df__v{font-size:118px}
+.cockpit--land .df--m{grid-column:auto}
+.cockpit--land .df--m .df__v{font-size:42px}
+.cockpit--land .df{padding:9px 12px}
+.cockpit--land .livechart{grid-column:1/-1}
+.rail{position:absolute;right:12px;top:30px;bottom:20px;width:92px;display:grid;grid-template-rows:96px 1fr 96px;gap:12px;z-index:6}
+.rail .ctrl{height:auto}
+.rail .ctrl--primary{flex-direction:column;gap:8px;font-size:16px}
+
+/* paused sheet */
+.dim{opacity:.32;filter:saturate(.55)}
+.scrim{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.15),rgba(0,0,0,.55));z-index:7}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface-1);border-radius:24px 24px 0 0;box-shadow:var(--e-2);z-index:8;padding:8px 16px 0}
+.sheet__handle{width:40px;height:4px;border-radius:2px;background:var(--line-strong);margin:2px auto 10px}
+.ps-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ps-head h2{margin:0;font:700 22px/1 var(--font-ui);display:flex;align-items:center;gap:10px}
+.ps-timer{font:600 18px/1 var(--font-num);font-stretch:semi-condensed;color:#FFCF73;display:inline-flex;align-items:center;gap:6px}
+.ps-time{display:flex;align-items:flex-end;justify-content:space-between;margin:12px 0 14px}
+.ps-time__v{font-family:var(--font-num);font-stretch:semi-condensed;font-weight:600;font-size:72px;line-height:.86}
+.ps-time__side{text-align:right;font:500 13px/1.45 var(--font-ui);color:var(--text-2)}
+.ps-time__side b{color:var(--text-1);font:600 15px/1 var(--font-num);font-stretch:semi-condensed}
+.ps-grid{display:grid;grid-template-columns:repeat(3,1fr);background:var(--surface-2);border-radius:var(--r-m);padding:4px 0}
+.ps-grid .kpi{padding:10px 12px}
+.ps-grid .kpi:nth-child(-n+3){border-bottom:1px solid var(--line)}
+.ps-grid .kpi:not(:nth-child(3n)){border-right:1px solid var(--line)}
+.ps-grid .kpi__v{font-size:30px}
+.segbar{display:flex;gap:2px;height:28px;margin-top:14px}
+.segbar i{display:flex;align-items:center;padding-left:6px;border-radius:4px;background:var(--zone);color:#000;font:700 12px/1 var(--font-num);font-stretch:semi-condensed;min-width:0;overflow:visible;white-space:nowrap}
+.seglegend{display:flex;justify-content:space-between;margin-top:7px;font:600 11px/1 var(--font-ui);color:var(--text-2);letter-spacing:.04em}
+.ps-actions{display:grid;gap:12px;margin-top:16px}
+.ps-hint{margin:12px 2px 0;font:500 13px/1.4 var(--font-ui);color:var(--text-2);display:flex;gap:8px}
+.ps-hint .ic{color:var(--text-3);margin-top:1px}
+
+/* =====================================================================
+   6. APP SCREENS
+   ===================================================================== */
+/* not connected */
+.connect{padding:0 0 12px;overflow:hidden}
+.connect__art{height:112px;background:radial-gradient(120% 90% at 70% 0%,#1B232E 0%,var(--surface-1) 65%);display:grid;place-items:center;position:relative}
+.connect__art svg{width:214px;height:120px}
+.connect__body{padding:4px 16px 0}
+.connect__title{margin:10px 0 6px;font:700 24px/1.15 var(--font-ui);letter-spacing:-.01em}
+.connect__hint{margin:0 0 16px;font:500 15px/1.45 var(--font-ui);color:var(--text-2)}
+.connect__links{display:flex;justify-content:space-between;margin-top:6px}
+.today__kpis{display:grid;grid-template-columns:repeat(3,auto) 1fr;gap:18px;align-items:end}
+.today__spark{justify-self:end;width:96px;height:40px}
+.today__week{display:flex;justify-content:space-between;align-items:baseline;gap:8px;border-top:1px solid var(--line);margin-top:14px;padding-top:12px;font:500 14px/1.3 var(--font-ui);color:var(--text-2)}
+.today__week b{font:600 15px/1.2 var(--font-num);font-stretch:semi-condensed;color:var(--text-1)}
+
+/* summary */
+.titleblock{padding:4px 16px 10px}
+.titleblock h1{margin:0;font:700 26px/1.15 var(--font-ui);letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+.titleblock h1 .ic{color:var(--text-3)}
+.titleblock p{margin:5px 0 0;font:500 14px/1.35 var(--font-ui);color:var(--text-2)}
+.titleblock p.hatch{margin-top:6px;font-size:13px}
+.hatch a{color:var(--accent);font-weight:600;text-decoration:none}
+.prs{display:flex;gap:8px;padding:0 12px 10px;overflow:hidden}
+.pr{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px 0 10px;border-radius:var(--r-s);background:rgba(255,209,102,.12);
+  font:600 13px/1 var(--font-ui);color:var(--text-1);white-space:nowrap}
+.pr .ic{color:var(--pr)}
+.pr b{font:600 15px/1 var(--font-num);font-stretch:semi-condensed}
+.pr--2{background:var(--surface-2)}.pr--2 .ic{color:#C9D1DB}
+.resume{margin:0 12px 12px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 14px;height:48px;border-radius:var(--r-m);
+  background:var(--surface-1);font:500 14px/1.2 var(--font-ui);color:var(--text-2)}
+.resume b{color:var(--text-1);font-weight:600}
+.big3{display:grid;grid-template-columns:repeat(3,1fr)}
+.big3 .kpi+.kpi{border-left:1px solid var(--line);padding-left:14px}
+.big3 .kpi__v{font-size:36px}
+.kgrid{display:grid;grid-template-columns:repeat(4,1fr);row-gap:14px;column-gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.kgrid .kpi__v{font-size:24px}
+.kgrid .kpi__l{font-size:11px}
+.dq{display:flex;align-items:center;gap:8px;margin-top:12px;font:500 13px/1.3 var(--font-ui);color:var(--text-2)}
+.dq b{color:var(--text-1);font-weight:600}
+.dq a{color:var(--accent);text-decoration:none;font-weight:600;margin-left:auto}
+.chartcard .chips{display:flex;gap:6px}
+.chart{display:block;width:100%}
+.actionbar{position:absolute;left:0;right:0;bottom:16px;padding:12px 12px 8px;display:grid;grid-template-columns:1fr 1.6fr;gap:12px;
+  background:linear-gradient(to top,var(--bg) 72%,rgba(0,0,0,0));z-index:6}
+
+/* history */
+.week{padding-bottom:12px}
+.week__tot{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 14px;font:500 13px/1.2 var(--font-ui);color:var(--text-2)}
+.week__tot b{font:600 20px/1 var(--font-num);font-stretch:semi-condensed;color:var(--text-1);margin-right:3px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:84px;align-items:end}
+.day{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.day__bar{width:22px;border-radius:4px 4px 0 0;background:var(--zone)}
+.day__bar--empty{height:3px!important;border-radius:2px;background:var(--surface-3)}
+.day__n{font:600 11px/1 var(--font-ui);color:var(--text-3)}
+.day__d{font:600 12px/1 var(--font-ui);color:var(--text-2)}
+.day--today .day__d{color:var(--text-1);box-shadow:0 2px 0 var(--accent);padding-bottom:3px}
+.gh{display:flex;align-items:baseline;justify-content:space-between;padding:14px 16px 8px;font:600 13px/1 var(--font-ui);letter-spacing:var(--track);text-transform:uppercase;color:var(--text-2)}
+.gh span{text-transform:none;letter-spacing:0;font-weight:500}
+.rrow{display:grid;grid-template-columns:46px 1fr auto;gap:12px;align-items:center;padding:12px 16px;min-height:80px;border-bottom:1px solid var(--line)}
+.datebox{width:46px;height:52px;border-radius:var(--r-s);background:var(--surface-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.datebox small{font:700 11px/1 var(--font-ui);letter-spacing:.06em;color:var(--text-2)}
+.datebox b{font:600 22px/1 var(--font-num);font-stretch:semi-condensed}
+.rrow__t{display:flex;align-items:center;gap:6px;font:600 16px/1.2 var(--font-ui);white-space:nowrap;overflow:hidden}
+.rrow__t .ic{color:var(--pr)}
+.rrow__m{margin-top:4px;font:500 13px/1.2 var(--font-num);font-stretch:semi-condensed;font-size:15px;color:var(--text-2);white-space:nowrap}
+.zmini{display:flex;gap:2px;height:6px;margin-top:9px}
+.zmini i{background:var(--zone);border-radius:3px;min-width:0}
+.rrow__tss{text-align:right}
+.rrow__tss b{display:block;font:600 26px/1 var(--font-num);font-stretch:semi-condensed}
+.rrow__tss small{font:600 11px/1 var(--font-ui);letter-spacing:.06em;color:var(--text-2)}
+
+/* progress */
+.seg{display:flex;margin:0 12px 12px;background:var(--surface-1);border-radius:var(--r-m);padding:4px}
+.seg button{flex:1;height:40px;border:0;border-radius:10px;background:transparent;color:var(--text-2);font:600 14px/1 var(--font-ui)}
+.seg .on{background:var(--surface-3);color:var(--text-1)}
+.form3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:start}
+.form3 .kpi__v{font-size:34px}
+.form3 .kpi__d{font:600 12px/1 var(--font-ui);color:var(--text-2)}
+.formchip--s{height:22px;padding:0 9px;font-size:12px;align-self:flex-start;margin-top:-2px}
+.advice{margin:12px 0 2px;font:500 14px/1.35 var(--font-ui);color:var(--text-2)}
+.advice b{color:var(--text-1);font-weight:600}
+.banner{display:grid;grid-template-columns:36px 1fr auto;align-items:center;gap:12px;padding:12px 6px 12px 14px;box-shadow:inset 0 0 0 1px rgba(100,210,255,.35)}
+.banner__ic{width:36px;height:36px;border-radius:50%;background:rgba(100,210,255,.14);color:var(--accent);display:grid;place-items:center}
+.banner__t b{display:block;font:700 15px/1.25 var(--font-ui)}
+.banner__t small{display:block;font:500 13px/1.35 var(--font-ui);color:var(--text-2);margin-top:2px}
+.legendrow{display:flex;flex-wrap:wrap;gap:6px 14px;font:500 12px/1 var(--font-ui);color:var(--text-2);margin:10px 0 4px}
+.legendrow span{display:inline-flex;align-items:center;gap:6px}
+.lk{width:14px;height:3px;border-radius:2px;background:var(--k)}
+.bk{width:8px;height:10px;border-radius:2px;background:var(--k)}
+.ftp{display:flex;align-items:baseline;gap:10px}
+.ftp .kpi__v{font-size:40px}
+.ftp small{font:500 14px/1 var(--font-ui);color:var(--text-2)}
+.suggest{margin-top:14px;border-radius:var(--r-m);background:var(--surface-2);padding:14px;box-shadow:inset 0 0 0 1px rgba(100,210,255,.35)}
+.suggest p{margin:0 0 12px;font:500 14px/1.45 var(--font-ui);color:var(--text-2)}
+.suggest p b{color:var(--text-1)}
+.suggest__h{display:flex;align-items:center;gap:8px;font:700 15px/1 var(--font-ui);margin-bottom:8px}
+.suggest__h .ic{color:var(--accent)}
+.suggest__a{display:grid;grid-template-columns:1.3fr 1fr;gap:10px}
+
+/* ready + picker extras */
+.readycard{position:absolute;left:12px;right:12px;bottom:116px;z-index:6;background:var(--surface-2);border-radius:var(--r-xl);padding:16px;box-shadow:inset 0 0 0 1px var(--line),0 -12px 40px rgba(0,0,0,.6)}
+.readycard h3{margin:0;font:700 20px/1.2 var(--font-ui);display:flex;align-items:center;gap:12px}
+.readycard p{margin:6px 0 0;font:500 14px/1.4 var(--font-ui);color:var(--text-2)}
+.crank{width:44px;height:44px;border-radius:50%;background:rgba(100,210,255,.14);display:grid;place-items:center;color:var(--accent);flex:none}
+.caps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.cap{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:var(--r-pill);background:var(--surface-3);font:600 12px/1 var(--font-ui);color:var(--text-1)}
+.cap i{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.cap--est i{background:var(--warn)}
+.cap--off{color:var(--text-3)}.cap--off i{background:transparent;box-shadow:inset 0 0 0 1.5px var(--text-3)}
+.picker{top:250px}
+.picker__cats{display:flex;gap:6px;overflow:hidden;margin:12px -16px 4px;padding:0 16px}
+.prow{display:grid;grid-template-columns:1fr auto 28px;align-items:center;gap:12px;min-height:58px;border-bottom:1px solid var(--line)}
+.prow b{display:block;font:600 16px/1.2 var(--font-ui)}
+.prow small{display:block;font:500 13px/1.3 var(--font-ui);color:var(--text-2);margin-top:2px}
+.prow__v{font:600 22px/1 var(--font-num);font-stretch:semi-condensed}
+.prow__v small{display:inline;font:600 12px/1 var(--font-ui);color:var(--text-2);margin-left:3px}
+.prow .ic{color:var(--accent)}
+.prow--off b,.prow--off .prow__v{color:var(--text-3)}
+.slotmark{box-shadow:0 0 0 3px var(--accent)!important}
+</style>
+</head>
+<body class="board">
+
+<!-- ============ ICON SPRITE (inline SVG, no external resources) ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="logo" viewBox="0 0 512 512">
+      <rect width="512" height="512" rx="112" fill="#000"/>
+      <rect x="104" y="300" width="48" height="76" rx="11" fill="#3B82F6"/>
+      <rect x="168" y="252" width="48" height="124" rx="11" fill="#1FBF5F"/>
+      <rect x="232" y="198" width="48" height="178" rx="11" fill="#FFD43B"/>
+      <rect x="296" y="150" width="48" height="226" rx="11" fill="#FF8A1F"/>
+      <rect x="360" y="112" width="48" height="264" rx="11" fill="#E8304A"/>
+      <rect x="84" y="178" width="344" height="28" rx="14" fill="#000"/>
+      <rect x="92" y="184" width="328" height="16" rx="8" fill="#F2F4F7"/>
+    </symbol>
+    <symbol id="i-bt" viewBox="0 0 24 24"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.3s-7.6-4.6-7.6-10.3A4.2 4.2 0 0 1 12 7.5a4.2 4.2 0 0 1 7.6 2.5c0 5.7-7.6 10.3-7.6 10.3z"/></symbol>
+    <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5L9.5 8h5.5l3.5 8.5M9.5 8l3 8.5h-7M13.5 5h2.6"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.5" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11.5l-2.2 4 2.2 4H5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V8a4 4 0 0 1 7.7-1.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8M5 13v5.5A2.5 2.5 0 0 0 7.5 21h9a2.5 2.5 0 0 0 2.5-2.5V13"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4.5M16 6h3a3 3 0 0 1-3 4.5M12 13v3.5M8.5 20.5h7M10 16.5h4v4h-4z"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4.2L19.5 8.7a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8zM13.8 6l4.2 4.2"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.5-6 5 12 2.5-6H21"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-demo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 8.4v7.2l6-3.6z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-knob" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v5.5"/></symbol>
+    <symbol id="i-pedal" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><path d="M12 9.5L8 3.5M12 14.5l4 6M5.5 3.5h5M13.5 20.5h5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+    <symbol id="i-signal" viewBox="0 0 24 24"><path d="M3 20h3v-4H3zM8.5 20h3v-8h-3zM14 20h3V8h-3zM19.5 20h3V4h-3z" stroke="none"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20.5l-10-11.2a14.5 14.5 0 0 1 20 0z" stroke="none"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><path d="M9 2.5h6v2h2.2A1.8 1.8 0 0 1 19 6.3v14A1.7 1.7 0 0 1 17.3 22H6.7A1.7 1.7 0 0 1 5 20.3v-14A1.8 1.8 0 0 1 6.8 4.5H9z" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<header class="board__head">
+  <div class="board__brand">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><use href="#logo"/></svg>
+    <div>
+      <h1>Threshold — performance cockpit</h1>
+      <p>Indoor ride computer PWA for the Toputure TEB6 (Chrome on Android, Web Bluetooth/FTMS, offline, data on the phone).
+         Dark theme, portrait 390×844 and landscape 844×390. Fake rider: FTP 240 W, 78 kg, max HR 186. TEB6 realities designed in:
+         power is a bike estimate (EST), resistance is a manual 16-click knob (Level button), heart rate comes from the grips.</p>
+    </div>
+  </div>
+  <div class="legend" aria-label="Zone colours">
+    <div class="legend__row"><b>Power zones</b>
+      <span class="legend__sw"><i style="--z:var(--pz1)"></i>Z1</span><span class="legend__sw"><i style="--z:var(--pz2)"></i>Z2</span>
+      <span class="legend__sw"><i style="--z:var(--pz3)"></i>Z3</span><span class="legend__sw"><i style="--z:var(--pz4)"></i>Z4</span>
+      <span class="legend__sw"><i style="--z:var(--pz5)"></i>Z5</span><span class="legend__sw"><i style="--z:var(--pz6)"></i>Z6</span>
+      <span class="legend__sw"><i style="--z:var(--pz7)"></i>Z7</span></div>
+    <div class="legend__row"><b>HR zones</b>
+      <span class="legend__sw"><i style="--z:var(--hz1)"></i>Z1</span><span class="legend__sw"><i style="--z:var(--hz2)"></i>Z2</span>
+      <span class="legend__sw"><i style="--z:var(--hz3)"></i>Z3</span><span class="legend__sw"><i style="--z:var(--hz4)"></i>Z4</span>
+      <span class="legend__sw"><i style="--z:var(--hz5)"></i>Z5</span></div>
+  </div>
+</header>
+
+<main class="frames">
+
+<!-- =================================================================== (a) -->
+<figure class="frame">
+  <figcaption class="frame__label">a · Ride — not connected<span>Returning rider, cold start: one tap + Chrome's chooser</span></figcaption>
+  <div class="phone">
+    <div class="sysbar"><span>18:02</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>84%</span></div>
+    <header class="appbar">
+      <svg class="appbar__logo" viewBox="0 0 512 512"><use href="#logo"/></svg>
+      <h1 class="appbar__title">Ride</h1><span class="appbar__sp"></span>
+      <button class="icon-btn" aria-label="Diagnostics"><svg class="ic"><use href="#i-pulse"/></svg></button>
+    </header>
+    <div class="scroll">
+      <section class="card connect">
+        <div class="connect__art">
+          <svg viewBox="0 0 250 140" aria-hidden="true">
+            <g fill="none" stroke="#3A404A" stroke-width="2" stroke-linecap="round">
+              <path d="M190 30a16 16 0 0 1 16 16"/><path d="M190 18a28 28 0 0 1 28 28"/><path d="M190 6a40 40 0 0 1 40 40"/>
+            </g>
+            <g fill="none" stroke="#A9B2BF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M34 128h58M138 128h64"/>
+              <path d="M58 128L84 58"/>
+              <path d="M70 52c8-3 22-3 30 0"/>
+              <path d="M78 74l70 26"/>
+              <path d="M172 128l-24-28 10-58"/>
+              <path d="M146 40h22c6 0 9 4 9 9"/>
+              <circle cx="148" cy="100" r="22"/>
+              <circle cx="108" cy="90" r="6"/>
+              <path d="M108 90l11 19M115 110h12"/>
+            </g>
+            <rect x="152" y="16" width="30" height="20" rx="4" fill="#23272E" stroke="#A9B2BF" stroke-width="2.4"/>
+            <rect x="156" y="20" width="22" height="12" rx="2" fill="#FFD43B"/>
+          </svg>
+        </div>
+        <div class="connect__body">
+          <span class="pill"><i></i>Not connected</span>
+          <h2 class="connect__title">Connect your bike</h2>
+          <p class="connect__hint">Pedal a few strokes (or press M) to wake the console, then tap Connect.</p>
+          <button class="btn btn--primary btn--lg btn--block"><svg class="ic"><use href="#i-bt"/></svg>Connect Toputure TEB6</button>
+          <div class="connect__links">
+            <button class="btn btn--ghost">Bike not listed?</button>
+            <button class="btn btn--quiet">Other bike</button>
+          </div>
+        </div>
+      </section>
+      <section class="card" style="padding:4px 16px">
+        <div class="lrow">
+          <span class="lrow__ic"><svg class="ic ic--20"><use href="#i-heart"/></svg></span>
+          <span class="lrow__t"><b>Heart-rate strap</b><small>Optional · grips work too</small></span>
+          <button class="btn">Pair</button>
+        </div>
+        <div class="lrow">
+          <span class="lrow__ic"><svg class="ic ic--20"><use href="#i-demo"/></svg></span>
+          <span class="lrow__t"><b>Demo mode</b><small>Simulated bike, no setup</small></span>
+          <button class="btn">Try</button>
+        </div>
+      </section>
+      <section class="card">
+        <div class="card__head"><h2 class="card__title">Before you ride</h2><span class="formchip" style="--f:var(--text-2)"><i></i>Neutral form</span></div>
+        <div class="today__kpis">
+          <div class="kpi"><span class="kpi__l">Fitness</span><span class="kpi__v">40</span></div>
+          <div class="kpi"><span class="kpi__l">Fatigue</span><span class="kpi__v">50</span></div>
+          <div class="kpi"><span class="kpi__l">Form</span><span class="kpi__v">−9</span></div>
+          <svg class="today__spark" data-chart="spark" viewBox="0 0 96 40" aria-label="Fitness and fatigue, last 6 weeks"></svg>
+        </div>
+        <div class="today__week"><span>This week</span><b>2 rides · 1:50:40 · TSS 109</b></div>
+      </section>
+    </div>
+    <nav class="tabbar">
+      <div class="tab tab--on"><span class="tab__pill"><svg class="ic"><use href="#i-bike"/></svg></span>Ride</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-list"/></svg></span>History</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-trend"/></svg></span>Progress</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-sliders"/></svg></span>Settings</div>
+    </nav>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (b) -->
+<figure class="frame">
+  <figcaption class="frame__label">b · Ride — riding, portrait<span>Page 1 "Cockpit" · 31:14 into an over-under interval, Z4</span></figcaption>
+  <div class="phone ride">
+    <div class="sysbar"><span>18:36</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>71%</span></div>
+    <div class="strip">
+      <span class="rec"><i></i>REC</span>
+      <span class="strip__t">LAP 4</span>
+      <span class="pagedots" aria-label="Page 1 of 4"><i class="on"></i><i></i><i></i><i></i></span>
+      <span class="conn">
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-bike"/></svg><b class="cdot"></b></span>
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-heart"/></svg>GRIPS</span>
+      </span>
+      <button class="lockbtn" aria-label="Lock screen"><svg class="ic ic--20"><use href="#i-unlock"/></svg></button>
+    </div>
+    <div class="cockpit">
+      <div class="tstrip">
+        <div class="tstrip__c"><span class="lbl">Time</span><span class="num tstrip__v">31:14</span></div>
+        <div class="tstrip__c"><span class="lbl">Dist</span><span class="num tstrip__v">14.68<small>km</small></span></div>
+      </div>
+      <div class="df df--hero" style="--zone:var(--pz4)">
+        <div class="df__top"><span class="lbl">Power · 3 s<em class="est">EST</em></span><span class="zchip zchip--fill" style="--zone:var(--pz4)">Z4 Threshold</span></div>
+        <div class="df__v">229<small>W</small></div>
+        <div class="zbar" aria-hidden="true"><i></i><i></i><i></i><i class="on"></i><i></i><i></i><i></i><b style="left:47.5%"></b></div>
+        <div class="df__meta"><span>avg 202</span><span>95% FTP</span><span>2.94 W/kg</span></div>
+      </div>
+      <div class="df df--l"><div class="df__top"><span class="lbl">Cadence</span><span class="unit">avg 88</span></div><div class="df__v">92<small>rpm</small></div></div>
+      <div class="df df--l df--edge" style="--zone:var(--hz4)"><div class="df__top"><span class="lbl">Heart rate</span><span class="zchip" style="--zone:var(--hz4)">Z4</span></div><div class="df__v">161<small>bpm</small></div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Speed</span><span class="unit">km/h</span></div><div class="df__v">30.6</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">NP</span><span class="unit">W</span></div><div class="df__v">214</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">TSS</span><span class="unit">IF .89</span></div><div class="df__v">41</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Avg</span><span class="unit">W</span></div><div class="df__v">202</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Kcal</span><span class="unit">est</span></div><div class="df__v">377</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Lap</span><span class="unit">W</span></div><div class="df__v">240</div><div class="df__sub num" style="font-size:14px">7:14 in lap</div></div>
+      <div class="livechart"><span class="lbl">Last 5 min</span><svg data-chart="live" data-end="1874" data-win="300" aria-label="Power, last 5 minutes"></svg></div>
+    </div>
+    <div class="ctrlbar">
+      <button class="ctrl"><svg class="ic ic--28"><use href="#i-flag"/></svg>Lap</button>
+      <button class="ctrl ctrl--primary"><svg class="ic ic--28"><use href="#i-pause"/></svg>Pause</button>
+      <button class="ctrl"><span class="ctrl__k">Level</span><span class="num ctrl__n">9<small>/16</small></span></button>
+    </div>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (c) -->
+<figure class="frame frame--land">
+  <figcaption class="frame__label">c · Ride — riding, landscape (phone on the console)<span>Same page, landscape template · 40:40, an "over" in Z5 · controls on a right rail</span></figcaption>
+  <div class="phone phone--land ride ride--land">
+    <div class="sysbar"><span>18:45</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>68%</span></div>
+    <div class="strip">
+      <span class="rec"><i></i>REC</span>
+      <span class="strip__t">LAP 6</span>
+      <span class="pagedots"><i class="on"></i><i></i><i></i><i></i></span>
+      <span class="conn">
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-bike"/></svg><b class="cdot"></b>TEB6</span>
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-heart"/></svg>GRIPS</span>
+      </span>
+      <button class="lockbtn" aria-label="Lock screen"><svg class="ic ic--20"><use href="#i-unlock"/></svg></button>
+    </div>
+    <div class="cockpit cockpit--land">
+      <div class="df df--hero" style="--zone:var(--pz5)">
+        <div class="df__top"><span class="lbl">Power · 3 s<em class="est">EST</em></span><span class="zchip zchip--fill" style="--zone:var(--pz5)">Z5 VO2</span></div>
+        <div class="df__v">271<small>W</small></div>
+        <div class="zbar" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="on"></i><i></i><i></i><b style="left:63.3%"></b></div>
+        <div class="df__meta"><span>113% FTP</span><span>3.47 W/kg</span></div>
+      </div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Time</span></div><div class="df__v">40:40</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Dist</span><span class="unit">km</span></div><div class="df__v">19.25</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Cadence</span><span class="unit">rpm</span></div><div class="df__v">97</div></div>
+      <div class="df df--m df--edge" style="--zone:var(--hz4)"><div class="df__top"><span class="lbl">HR</span><span class="zchip" style="--zone:var(--hz4)">Z4</span></div><div class="df__v">166</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Speed</span><span class="unit">km/h</span></div><div class="df__v">32.4</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">NP</span><span class="unit">W</span></div><div class="df__v">217</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">TSS</span><span class="unit">IF .90</span></div><div class="df__v">55</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Avg</span><span class="unit">W</span></div><div class="df__v">198</div></div>
+      <div class="df df--m"><div class="df__top"><span class="lbl">Lap</span><span class="unit">2:40</span></div><div class="df__v">238<small>W</small></div></div>
+      <div class="livechart"><span class="lbl">Last 10 min</span><svg data-chart="live" data-end="2440" data-win="600" aria-label="Power, last 10 minutes"></svg></div>
+    </div>
+    <div class="rail">
+      <button class="ctrl"><svg class="ic ic--28"><use href="#i-flag"/></svg>Lap</button>
+      <button class="ctrl ctrl--primary"><svg class="ic ic--32"><use href="#i-pause"/></svg>Pause</button>
+      <button class="ctrl"><span class="ctrl__k">Level</span><span class="num ctrl__n">10<small>/16</small></span></button>
+    </div>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (d) -->
+<figure class="frame">
+  <figcaption class="frame__label">d · Ride — paused (manual)<span>Pause sheet over the frozen cockpit · "Hold to finish" being held (62 %)</span></figcaption>
+  <div class="phone ride">
+    <div class="sysbar"><span>18:57</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>63%</span></div>
+    <div class="strip">
+      <span class="pill pill--warn"><i></i>PAUSED</span>
+      <span class="strip__t">LAP 7</span>
+      <span class="pagedots"><i class="on"></i><i></i><i></i><i></i></span>
+      <span class="conn">
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-bike"/></svg><b class="cdot"></b></span>
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-heart"/></svg>GRIPS</span>
+      </span>
+    </div>
+    <div class="cockpit dim" style="height:300px;grid-template-rows:60px 200px">
+      <div class="tstrip">
+        <div class="tstrip__c"><span class="lbl">Time</span><span class="num tstrip__v">52:14</span></div>
+        <div class="tstrip__c"><span class="lbl">Dist</span><span class="num tstrip__v">24.72<small>km</small></span></div>
+      </div>
+      <div class="df df--hero df--neutral">
+        <div class="df__top"><span class="lbl">Power · 3 s<em class="est">EST</em></span><span class="zchip">Paused</span></div>
+        <div class="df__v">0<small>W</small></div>
+        <div class="zbar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="df__meta"><span>avg 199</span><span>NP 219</span><span>2.55 W/kg</span></div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <section class="sheet" style="top:230px">
+      <div class="sheet__handle"></div>
+      <div class="ps-head">
+        <h2>Paused <span class="ps-timer"><svg class="ic ic--16"><use href="#i-pause"/></svg>0:24</span></h2>
+        <button class="icon-btn" aria-label="More: discard ride, add lap"><svg class="ic"><use href="#i-more"/></svg></button>
+      </div>
+      <div class="ps-time">
+        <div class="kpi"><span class="kpi__l">Ride time</span><span class="ps-time__v">52:14</span></div>
+        <div class="ps-time__side"><b>52:59</b> elapsed<br>♥ <b>132</b> bpm · −29 in 1 min</div>
+      </div>
+      <div class="ps-grid">
+        <div class="kpi"><span class="kpi__l">Distance</span><span class="kpi__v">24.72<small>km</small></span></div>
+        <div class="kpi"><span class="kpi__l">Avg power</span><span class="kpi__v">199<small>W</small></span></div>
+        <div class="kpi"><span class="kpi__l">NP</span><span class="kpi__v">219<small>W</small></span></div>
+        <div class="kpi"><span class="kpi__l">TSS</span><span class="kpi__v">72</span></div>
+        <div class="kpi"><span class="kpi__l">Calories</span><span class="kpi__v">621</span></div>
+        <div class="kpi"><span class="kpi__l">Avg HR</span><span class="kpi__v">149</span></div>
+      </div>
+      <div class="segbar" role="img" aria-label="Time in power zones: Z1 18%, Z2 19%, Z3 8%, Z4 37%, Z5 16%, Z6 2%">
+        <i style="flex:574;--zone:var(--pz1)">18%</i><i style="flex:600;--zone:var(--pz2)">19%</i><i style="flex:250;--zone:var(--pz3)">8%</i>
+        <i style="flex:1150;--zone:var(--pz4)">37% · Z4</i><i style="flex:500;--zone:var(--pz5)">16%</i><i style="flex:58;--zone:var(--pz6)"></i><i style="flex:2;--zone:var(--pz7)"></i>
+      </div>
+      <div class="seglegend"><span>TIME IN POWER ZONES</span><span>Z1 → Z7</span></div>
+      <div class="ps-actions">
+        <button class="btn btn--primary btn--ride"><svg class="ic ic--28"><use href="#i-play"/></svg>Resume</button>
+        <button class="btn btn--danger btn--ride btn-hold" style="--p:.62"><span class="hold-ring"></span>Keep holding to finish…</button>
+      </div>
+      <p class="ps-hint"><svg class="ic ic--18"><use href="#i-moon"/></svg>Bike sleeps after 4 min idle; pedal to reconnect.</p>
+    </section>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (e) -->
+<figure class="frame">
+  <figcaption class="frame__label">e · Post-ride summary<span>Opens right after "Hold to finish" (#/ride/&lt;id&gt;?new=1)</span></figcaption>
+  <div class="phone">
+    <div class="sysbar"><span>18:58</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>63%</span></div>
+    <header class="appbar appbar--detail">
+      <button class="icon-btn icon-btn--on" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+      <h1 class="appbar__title appbar__title--s">Ride saved</h1><span class="appbar__sp"></span>
+      <button class="icon-btn" aria-label="Export"><svg class="ic"><use href="#i-share"/></svg></button>
+      <button class="icon-btn" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button>
+    </header>
+    <div class="scroll scroll--full">
+      <div class="titleblock">
+        <h1>Evening intervals <svg class="ic ic--20"><use href="#i-edit"/></svg></h1>
+        <p>Wed 25 Nov · 18:04–18:57 · Toputure TEB6 · 7 laps</p>
+        <p class="hatch">Finished by mistake? <a href="#">Resume ride</a> · <span class="num">4:51</span></p>
+      </div>
+      <div class="prs">
+        <span class="pr"><svg class="ic ic--20"><use href="#i-trophy"/></svg>New best · 1 min <b>312 W</b></span>
+        <span class="pr pr--2"><svg class="ic ic--20"><use href="#i-trophy"/></svg>2nd · 30 s <b>338 W</b></span>
+      </div>
+      <section class="card">
+        <div class="big3">
+          <div class="kpi"><span class="kpi__l">Ride time</span><span class="kpi__v">52:14</span></div>
+          <div class="kpi"><span class="kpi__l">Distance</span><span class="kpi__v">24.72<small>km</small></span></div>
+          <div class="kpi"><span class="kpi__l">Avg power</span><span class="kpi__v">199<small>W</small></span></div>
+        </div>
+        <div class="kgrid">
+          <div class="kpi"><span class="kpi__l">NP</span><span class="kpi__v">219<small>W</small></span></div>
+          <div class="kpi"><span class="kpi__l">IF</span><span class="kpi__v">0.91</span></div>
+          <div class="kpi"><span class="kpi__l">TSS</span><span class="kpi__v">72</span></div>
+          <div class="kpi"><span class="kpi__l">VI</span><span class="kpi__v">1.10</span></div>
+          <div class="kpi"><span class="kpi__l">Work</span><span class="kpi__v">624<small>kJ</small></span></div>
+          <div class="kpi"><span class="kpi__l">Calories</span><span class="kpi__v">621</span></div>
+          <div class="kpi"><span class="kpi__l">Avg HR</span><span class="kpi__v">149</span></div>
+          <div class="kpi"><span class="kpi__l">Cadence</span><span class="kpi__v">88</span></div>
+        </div>
+        <div class="dq"><svg class="ic ic--18" style="color:var(--warn)"><use href="#i-info"/></svg><span><b>Power is estimated</b> by the bike from cadence + level</span><a href="#">Calibrate</a></div>
+      </section>
+      <section class="card chartcard">
+        <div class="card__head"><h2 class="card__title">Power · heart rate</h2>
+          <div class="chips"><span class="chip chip--on">Laps</span><span class="chip">Cadence</span></div></div>
+        <svg class="chart" data-chart="ride" style="height:206px" aria-label="Power by zone and heart rate over 52 minutes"></svg>
+      </section>
+      <section class="card">
+        <div class="card__head"><h2 class="card__title">Time in power zones</h2><span class="card__sub">52:14</span></div>
+      </section>
+    </div>
+    <div class="actionbar">
+      <button class="btn btn--lg">Export</button>
+      <button class="btn btn--primary btn--lg">Done</button>
+    </div>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (f) -->
+<figure class="frame">
+  <figcaption class="frame__label">f · History<span>Grouped by week, weekly totals, zone mix per ride</span></figcaption>
+  <div class="phone">
+    <div class="sysbar"><span>18:59</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>62%</span></div>
+    <header class="appbar">
+      <h1 class="appbar__title">History</h1><span class="appbar__sp"></span>
+      <button class="icon-btn" aria-label="Calendar view"><svg class="ic"><use href="#i-cal"/></svg></button>
+      <button class="icon-btn" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button>
+    </header>
+    <div class="scroll">
+      <section class="card week">
+        <div class="card__head" style="margin-bottom:6px"><h2 class="card__title">This week</h2><span class="card__sub">23–29 Nov</span></div>
+        <div class="week__tot">
+          <span><b class="num">3</b>rides</span><span><b class="num">2:42:54</b></span><span><b class="num">75.7</b>km</span><span><b class="num">181</b>TSS</span>
+        </div>
+        <div class="days" aria-label="Training load per day, coloured by ride intensity">
+          <div class="day"><span class="day__n num">61</span><span class="day__bar" style="height:44px;--zone:var(--pz2)"></span><span class="day__d">M</span></div>
+          <div class="day"><span class="day__n num">48</span><span class="day__bar" style="height:35px;--zone:var(--pz3)"></span><span class="day__d">T</span></div>
+          <div class="day day--today"><span class="day__n num">72</span><span class="day__bar" style="height:52px;--zone:var(--pz4)"></span><span class="day__d">W</span></div>
+          <div class="day"><span class="day__bar day__bar--empty"></span><span class="day__d">T</span></div>
+          <div class="day"><span class="day__bar day__bar--empty"></span><span class="day__d">F</span></div>
+          <div class="day"><span class="day__bar day__bar--empty"></span><span class="day__d">S</span></div>
+          <div class="day"><span class="day__bar day__bar--empty"></span><span class="day__d">S</span></div>
+        </div>
+      </section>
+      <div class="rrow">
+        <span class="datebox"><small>WED</small><b>25</b></span>
+        <div><div class="rrow__t">Evening intervals <svg class="ic ic--16"><use href="#i-trophy"/></svg></div>
+          <div class="rrow__m">52:14 · 24.72 km · 199 W</div>
+          <div class="zmini"><i style="flex:18;--zone:var(--pz1)"></i><i style="flex:19;--zone:var(--pz2)"></i><i style="flex:8;--zone:var(--pz3)"></i><i style="flex:37;--zone:var(--pz4)"></i><i style="flex:16;--zone:var(--pz5)"></i><i style="flex:2;--zone:var(--pz6)"></i></div></div>
+        <div class="rrow__tss"><b>72</b><small>TSS</small></div>
+      </div>
+      <div class="rrow">
+        <span class="datebox"><small>TUE</small><b>24</b></span>
+        <div><div class="rrow__t">Cadence drills</div>
+          <div class="rrow__m">45:10 · 20.60 km · 158 W</div>
+          <div class="zmini"><i style="flex:12;--zone:var(--pz1)"></i><i style="flex:48;--zone:var(--pz2)"></i><i style="flex:34;--zone:var(--pz3)"></i><i style="flex:6;--zone:var(--pz4)"></i></div></div>
+        <div class="rrow__tss"><b>48</b><small>TSS</small></div>
+      </div>
+      <div class="rrow">
+        <span class="datebox"><small>MON</small><b>23</b></span>
+        <div><div class="rrow__t">Endurance spin</div>
+          <div class="rrow__m">1:05:30 · 30.40 km · 165 W</div>
+          <div class="zmini"><i style="flex:8;--zone:var(--pz1)"></i><i style="flex:74;--zone:var(--pz2)"></i><i style="flex:16;--zone:var(--pz3)"></i><i style="flex:2;--zone:var(--pz4)"></i></div></div>
+        <div class="rrow__tss"><b>61</b><small>TSS</small></div>
+      </div>
+      <div class="gh">16–22 Nov<span>5 rides · 4:42:17 · 132.8 km · TSS 326</span></div>
+      <div class="rrow">
+        <span class="datebox"><small>SUN</small><b>22</b></span>
+        <div><div class="rrow__t">Long endurance</div>
+          <div class="rrow__m">1:31:05 · 43.90 km · 168 W</div>
+          <div class="zmini"><i style="flex:10;--zone:var(--pz1)"></i><i style="flex:66;--zone:var(--pz2)"></i><i style="flex:20;--zone:var(--pz3)"></i><i style="flex:4;--zone:var(--pz4)"></i></div></div>
+        <div class="rrow__tss"><b>89</b><small>TSS</small></div>
+      </div>
+      <div class="rrow">
+        <span class="datebox"><small>SAT</small><b>21</b></span>
+        <div><div class="rrow__t">Recovery spin</div>
+          <div class="rrow__m">30:12 · 12.10 km · 121 W</div>
+          <div class="zmini"><i style="flex:70;--zone:var(--pz1)"></i><i style="flex:30;--zone:var(--pz2)"></i></div></div>
+        <div class="rrow__tss"><b>17</b><small>TSS</small></div>
+      </div>
+      <div class="rrow">
+        <span class="datebox"><small>FRI</small><b>20</b></span>
+        <div><div class="rrow__t">Tempo 2×15</div>
+          <div class="rrow__m">50:00 · 23.40 km · 183 W</div>
+          <div class="zmini"><i style="flex:14;--zone:var(--pz1)"></i><i style="flex:26;--zone:var(--pz2)"></i><i style="flex:54;--zone:var(--pz3)"></i><i style="flex:6;--zone:var(--pz4)"></i></div></div>
+        <div class="rrow__tss"><b>58</b><small>TSS</small></div>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-bike"/></svg></span>Ride</div>
+      <div class="tab tab--on"><span class="tab__pill"><svg class="ic"><use href="#i-list"/></svg></span>History</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-trend"/></svg></span>Progress</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-sliders"/></svg></span>Settings</div>
+    </nav>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (g) -->
+<figure class="frame">
+  <figcaption class="frame__label">g · Progress<span>Fitness · fatigue · form, FTP suggestion, power curve (3-month range)</span></figcaption>
+  <div class="phone">
+    <div class="sysbar"><span>19:00</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>62%</span></div>
+    <header class="appbar">
+      <h1 class="appbar__title">Progress</h1><span class="appbar__sp"></span>
+      <button class="icon-btn" aria-label="Explain these numbers"><svg class="ic"><use href="#i-info"/></svg></button>
+    </header>
+    <div class="scroll">
+      <div class="seg" role="tablist"><button>6 W</button><button class="on">3 M</button><button>1 Y</button><button>All</button></div>
+      <section class="card banner">
+        <span class="banner__ic"><svg class="ic ic--20"><use href="#i-up"/></svg></span>
+        <span class="banner__t"><b>New FTP suggested: 246 W</b><small>95 % of your best 20 min (259 W, Thu 19 Nov). Now 240 W.</small></span>
+        <button class="btn btn--ghost" style="padding:0 10px">Review</button>
+      </section>
+      <section class="card">
+        <div class="form3">
+          <div class="kpi"><span class="kpi__l">Fitness</span><span class="kpi__v">41</span><span class="kpi__d">+3.5 / week</span></div>
+          <div class="kpi"><span class="kpi__l">Fatigue</span><span class="kpi__v">53</span><span class="kpi__d">last 7 days</span></div>
+          <div class="kpi"><span class="kpi__l">Form</span><span class="kpi__v">−12</span><span class="formchip formchip--s" style="--f:var(--ok)"><i></i>Productive</span></div>
+        </div>
+        <div class="advice">Building fitness. <b>Keep easy days easy.</b></div>
+        <div class="legendrow"><span><i class="lk" style="--k:var(--c-fitness)"></i>Fitness (CTL)</span><span><i class="lk" style="--k:var(--c-fatigue)"></i>Fatigue (ATL)</span><span><i class="bk" style="--k:var(--c-form-neg)"></i>Form (TSB)</span></div>
+        <svg class="chart" data-chart="pmc" style="height:160px" aria-label="Fitness, fatigue and form over 3 months"></svg>
+      </section>
+      <section class="card">
+        <div class="card__head" style="margin-bottom:4px"><h2 class="card__title">Power curve</h2><span class="card__sub">best average per duration</span></div>
+        <div class="legendrow"><span><i class="lk" style="--k:var(--c-now)"></i>Last 3 months</span><span><i class="lk" style="--k:var(--c-ref)"></i>3 months before</span><span><i class="lk" style="--k:var(--pr);height:8px;width:8px;border-radius:50%"></i>New best</span></div>
+        <svg class="chart" data-chart="curve" style="height:150px" aria-label="Power curve"></svg>
+      </section>
+    </div>
+    <nav class="tabbar">
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-bike"/></svg></span>Ride</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-list"/></svg></span>History</div>
+      <div class="tab tab--on"><span class="tab__pill"><svg class="ic"><use href="#i-trend"/></svg></span>Progress</div>
+      <div class="tab"><span class="tab__pill"><svg class="ic"><use href="#i-sliders"/></svg></span>Settings</div>
+    </nav>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (h) extra -->
+<figure class="frame">
+  <figcaption class="frame__label">h · extra — Ride, connected and ready<span>Live values, nothing recorded yet · pedalling starts the ride</span></figcaption>
+  <div class="phone ride">
+    <div class="sysbar"><span>18:03</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>84%</span></div>
+    <div class="strip">
+      <span class="pill pill--ready"><i></i>READY</span>
+      <span class="pagedots"><i class="on"></i><i></i><i></i><i></i></span>
+      <span class="conn">
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-bike"/></svg><b class="cdot"></b>TEB6</span>
+        <span class="conn__i"><svg class="ic ic--18"><use href="#i-heart"/></svg>GRIPS</span>
+      </span>
+      <button class="lockbtn" aria-label="More"><svg class="ic ic--20"><use href="#i-more"/></svg></button>
+    </div>
+    <div class="cockpit" style="height:400px;grid-template-rows:60px 200px 112px">
+      <div class="tstrip">
+        <div class="tstrip__c"><span class="lbl">Time</span><span class="num tstrip__v" style="color:var(--text-3)">0:00</span></div>
+        <div class="tstrip__c"><span class="lbl">Dist</span><span class="num tstrip__v" style="color:var(--text-3)">0.00<small>km</small></span></div>
+      </div>
+      <div class="df df--hero df--neutral">
+        <div class="df__top"><span class="lbl">Power · 3 s<em class="est">EST</em></span><span class="zchip" style="--zone:var(--text-3)">No zone yet</span></div>
+        <div class="df__v">0<small>W</small></div>
+        <div class="zbar"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="df__meta"><span>FTP 240</span><span>78 kg</span><span>level 4</span></div>
+      </div>
+      <div class="df df--l"><div class="df__top"><span class="lbl">Cadence</span></div><div class="df__v">0<small>rpm</small></div></div>
+      <div class="df df--l df--dim"><div class="df__top"><span class="lbl">Heart rate</span></div><div class="df__v">--</div><div class="hint">Hold the grips</div></div>
+    </div>
+    <section class="readycard">
+      <h3><span class="crank"><svg class="ic ic--28"><use href="#i-pedal"/></svg></span>Start pedalling to begin</h3>
+      <p>Recording starts after 2 s of pedalling and pauses when you stop. Set the knob level first so power is estimated right.</p>
+      <div class="caps">
+        <span class="cap"><i></i>Cadence</span><span class="cap"><i></i>Speed</span><span class="cap cap--est"><i></i>Power (bike estimate)</span>
+        <span class="cap"><i></i>HR via grips</span><span class="cap cap--off"><i></i>Resistance not sent</span>
+      </div>
+    </section>
+    <div class="ctrlbar">
+      <button class="ctrl"><svg class="ic ic--28"><use href="#i-heart"/></svg>Add strap</button>
+      <button class="ctrl ctrl--primary"><svg class="ic ic--28"><use href="#i-play"/></svg>Start</button>
+      <button class="ctrl slotmark"><span class="ctrl__k">Level</span><span class="num ctrl__n">4<small>/16</small></span></button>
+    </div>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+<!-- =================================================================== (i) extra -->
+<figure class="frame">
+  <figcaption class="frame__label">i · extra — Change a data field<span>Long-press a field (Ready or Paused) · live preview values, unavailable ones explained</span></figcaption>
+  <div class="phone ride">
+    <div class="sysbar"><span>18:03</span><span class="sysbar__icons"><svg class="si"><use href="#i-signal"/></svg><svg class="si"><use href="#i-wifi"/></svg><svg class="si"><use href="#i-battery"/></svg>84%</span></div>
+    <div class="strip">
+      <span class="pill pill--ready"><i></i>READY</span>
+      <span class="pagedots"><i class="on"></i><i></i><i></i><i></i></span>
+    </div>
+    <div class="cockpit" style="height:220px;grid-template-rows:60px 112px">
+      <div class="tstrip">
+        <div class="tstrip__c"><span class="lbl">Time</span><span class="num tstrip__v">0:00</span></div>
+        <div class="tstrip__c"><span class="lbl">Dist</span><span class="num tstrip__v">0.00<small>km</small></span></div>
+      </div>
+      <div class="df df--l"><div class="df__top"><span class="lbl">Cadence</span></div><div class="df__v">0<small>rpm</small></div></div>
+      <div class="df df--l slotmark" style="z-index:9"><div class="df__top"><span class="lbl">Heart rate</span><span class="unit" style="color:var(--accent)">editing</span></div><div class="df__v" style="color:var(--text-3)">--</div></div>
+    </div>
+    <div class="scrim"></div>
+    <section class="sheet picker" style="top:262px">
+      <div class="sheet__handle"></div>
+      <div class="ps-head"><h2>Change field</h2><button class="btn btn--ghost" style="padding:0 8px">Reset page</button></div>
+      <p class="card__sub" style="margin:6px 0 0">Page 1 · slot 4 · used in portrait and landscape</p>
+      <div class="picker__cats">
+        <span class="chip">Power</span><span class="chip chip--on">Heart</span><span class="chip">Cadence</span><span class="chip">Speed</span><span class="chip">Time</span><span class="chip">Energy</span><span class="chip">Lap</span>
+      </div>
+      <div class="prow"><span><b>Heart rate</b><small>bpm · grips or strap</small></span><span class="prow__v num">--</span><svg class="ic"><use href="#i-check"/></svg></div>
+      <div class="prow"><span><b>Heart rate % max</b><small>of 186 bpm</small></span><span class="prow__v num">--</span><span></span></div>
+      <div class="prow"><span><b>Heart-rate zone</b><small>Z1–Z5, % of max HR</small></span><span class="prow__v num">--</span><span></span></div>
+      <div class="prow"><span><b>Average heart rate</b><small>whole ride</small></span><span class="prow__v num">--</span><span></span></div>
+      <div class="prow"><span><b>Efficiency factor (EF)</b><small>NP ÷ average HR</small></span><span class="prow__v num">--</span><span></span></div>
+      <div class="prow prow--off"><span><b>HR variability (RR)</b><small>Needs a chest strap</small></span><span class="prow__v num">--</span><span></span></div>
+      <div class="prow"><span><b>Calories</b><small>estimate · from power</small></span><span class="prow__v num">0<small>kcal</small></span><span></span></div>
+    </section>
+    <div class="gesture"></div>
+  </div>
+</figure>
+
+</main>
+
+<script>
+/* Small inline chart renderer for the mockup only (production uses <canvas>, see SPEC §19). Deterministic fake data. */
+(function () {
+  'use strict';
+  const css = getComputedStyle(document.documentElement);
+  const tok = (n) => css.getPropertyValue(n).trim();
+  const PZ = [1, 2, 3, 4, 5, 6, 7].map((i) => tok('--pz' + i));
+  const FTP = 240;
+  const zoneOf = (w) => { const p = w / FTP; return p < 0.55 ? 0 : p < 0.75 ? 1 : p < 0.90 ? 2 : p < 1.05 ? 3 : p < 1.20 ? 4 : p < 1.50 ? 5 : 6; };
+  const NS = 'http://www.w3.org/2000/svg';
+  const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+  const txt = (parent, x, y, s, attrs) => { const t = mk('text', Object.assign({ x: x, y: y, fill: tok('--text-3'), 'font-size': 10, 'font-family': tok('--font-ui'), 'font-weight': 600 }, attrs || {}), parent); t.textContent = s; return t; };
+  const fit = (svg) => { const r = svg.getBoundingClientRect(); const w = Math.round(r.width), h = Math.round(r.height); svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); return [w, h]; };
+  let seed = 11; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+  /* ---- 1 Hz ride model: warm-up, 3 x 10 min over-unders, last minute all-out, cool-down ---- */
+  const interval = (k) => { const seq = [[2, 228], [1, 270], [2, 228], [1, 270], [2, 228], [1, 270], [1, 228]]; let a = 0; for (const s of seq) { if (k < a + s[0]) return s[1]; a += s[0]; } return 228; };
+  const target = (s) => { const m = s / 60;
+    if (m < 10) return 130 + 70 * (m / 10);
+    if (m < 20) return interval(m - 10);
+    if (m < 24) return 128;
+    if (m < 34) return interval(m - 24);
+    if (m < 38) return 128;
+    if (m < 47) return interval(m - 38);
+    if (m < 48) return 312;
+    return 122 - (m - 48) * 2.5; };
+  const N = 3134, P = new Float32Array(N), H = new Float32Array(N);
+  let p = 130, h = 96;
+  for (let s = 0; s < N; s++) {
+    const t = target(s); p += (t - p) * 0.35;
+    const w = Math.max(0, p + (rnd() - 0.5) * 20 + Math.sin(s / 6.3) * 4); P[s] = w;
+    const ht = 90 + 0.27 * w + 9 * s / N; h += (ht - h) * (ht > h ? 1 / 24 : 1 / 40); H[s] = h + (rnd() - 0.5) * 1.2;
+  }
+  const bucket = (arr, from, to, size) => { const out = []; for (let i = from; i < to; i += size) { let a = 0, n = 0; for (let j = i; j < Math.min(to, i + size); j++) { a += arr[j]; n++; } out.push(a / n); } return out; };
+
+  /* ---- live rolling power strip (cockpit) ---- */
+  function drawLive(svg) {
+    const [W, Hh] = fit(svg); const end = +svg.dataset.end, win = +svg.dataset.win;
+    const step = win > 300 ? 4 : 2; const vals = bucket(P, Math.max(0, end - win), end, step);
+    const top = 22, base = Hh - 6, maxW = FTP * 1.5; const bw = (W - 16) / vals.length;
+    const y = (w) => base - Math.min(w, maxW) / maxW * (base - top);
+    const d = Array(7).fill('');
+    vals.forEach((w, i) => { const x = 8 + i * bw; d[zoneOf(w)] += 'M' + x.toFixed(2) + ' ' + y(w).toFixed(1) + 'h' + Math.max(0.6, bw - 0.7).toFixed(2) + 'V' + base + 'h-' + Math.max(0.6, bw - 0.7).toFixed(2) + 'z'; });
+    d.forEach((pth, z) => { if (pth) mk('path', { d: pth, fill: PZ[z] }, svg); });
+    mk('line', { x1: 8, x2: W - 8, y1: y(FTP), y2: y(FTP), stroke: tok('--text-2'), 'stroke-width': 1, opacity: 0.7 }, svg);
+    txt(svg, W - 10, y(FTP) - 4, 'FTP', { 'text-anchor': 'end', fill: tok('--text-2') });
+  }
+
+  /* ---- post-ride chart: power panel (zone columns) + HR panel; one y-axis per panel ---- */
+  function drawRide(svg) {
+    const [W, Hh] = fit(svg);
+    const L = 30, R = 6, T = 14, PH = 118, GAP = 16, HH = 44, B = 16;
+    const pw = W - L - R; const bp = bucket(P, 0, N, 10), bh = bucket(H, 0, N, 10); const n = bp.length, bw = pw / n;
+    const yP = (w) => T + PH - Math.min(w, 400) / 400 * PH;
+    [100, 200, 300, 400].forEach((g) => { mk('line', { x1: L, x2: W - R, y1: yP(g), y2: yP(g), stroke: tok('--grid'), 'stroke-width': 1 }, svg); txt(svg, L - 6, yP(g) + 3.5, g, { 'text-anchor': 'end' }); });
+    const d = Array(7).fill('');
+    bp.forEach((w, i) => { const x = L + i * bw; d[zoneOf(w)] += 'M' + x.toFixed(2) + ' ' + yP(w).toFixed(1) + 'h' + (bw + 0.2).toFixed(2) + 'V' + (T + PH) + 'h-' + (bw + 0.2).toFixed(2) + 'z'; });
+    d.forEach((pth, z) => { if (pth) mk('path', { d: pth, fill: PZ[z] }, svg); });
+    mk('line', { x1: L, x2: W - R, y1: yP(FTP), y2: yP(FTP), stroke: tok('--text-1'), 'stroke-width': 1, opacity: 0.55 }, svg);
+    txt(svg, L + 4, yP(FTP) - 5, 'FTP 240', { fill: tok('--text-2') });
+    [10, 20, 24, 34, 38, 48].forEach((m, k) => { const x = L + (m * 60) / N * pw; mk('line', { x1: x, x2: x, y1: T - 3, y2: T + PH + GAP + HH, stroke: tok('--line-strong'), 'stroke-width': 1 }, svg); txt(svg, x + 3, T - 4, String(k + 2), { 'font-size': 9 }); });
+    txt(svg, L, T - 4, 'LAP 1', { 'font-size': 9 });
+    const y0 = T + PH + GAP; const yH = (b) => y0 + HH - (b - 90) / (190 - 90) * HH;
+    [100, 150].forEach((g) => { mk('line', { x1: L, x2: W - R, y1: yH(g), y2: yH(g), stroke: tok('--grid'), 'stroke-width': 1 }, svg); txt(svg, L - 6, yH(g) + 3.5, g, { 'text-anchor': 'end' }); });
+    let line = ''; bh.forEach((b, i) => { line += (i ? 'L' : 'M') + (L + (i + 0.5) * bw).toFixed(1) + ' ' + yH(b).toFixed(1); });
+    mk('path', { d: line + 'L' + (L + pw).toFixed(1) + ' ' + (y0 + HH) + 'L' + L + ' ' + (y0 + HH) + 'Z', fill: tok('--c-hr'), opacity: 0.1 }, svg);
+    mk('path', { d: line, fill: 'none', stroke: tok('--c-hr'), 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, svg);
+    txt(svg, L + 4, y0 + 9, 'HR bpm', { fill: tok('--text-2'), 'font-size': 9 });
+    txt(svg, L - 6, T - 4, 'W', { fill: tok('--text-2'), 'font-size': 9, 'text-anchor': 'end' });
+    [0, 10, 20, 30, 40, 50].forEach((m) => txt(svg, L + (m * 60) / N * pw, Hh - 3, m === 50 ? '50 min' : String(m), { 'text-anchor': m === 0 ? 'start' : 'middle' }));
+  }
+
+  /* ---- fitness / fatigue / form (one axis per panel) ---- */
+  const weeks = [[0,55,0,60,0,85,40],[0,62,0,65,0,90,30],[45,0,70,0,58,0,95],[0,40,0,45,0,50,0],[50,0,72,0,66,98,0],[0,75,0,70,30,0,102],
+    [55,0,80,0,68,0,105],[0,42,0,48,0,60,0],[58,0,78,0,70,0,108],[0,80,0,74,35,0,112],[60,0,84,0,62,90,0],[0,83,0,79,58,17,89],[61,48,72]];
+  const days = weeks.flat(); const C = [], A = []; let c = 38, a = 40;
+  days.forEach((t) => { c += (t - c) / 42; a += (t - a) / 7; C.push(c); A.push(a); });
+  function drawPMC(svg) {
+    const [W, Hh] = fit(svg); const n = days.length;
+    const L = 24, R = 30, T = 6, PH = 98, GAP = 14, FH = 38, B = 16; const pw = W - L - R;
+    const x = (i) => L + i / (n - 1) * pw; const y = (v) => T + PH - (v - 20) / (60 - 20) * PH;
+    [30, 40, 50].forEach((g) => { mk('line', { x1: L, x2: L + pw, y1: y(g), y2: y(g), stroke: tok('--grid'), 'stroke-width': 1 }, svg); txt(svg, L - 5, y(g) + 3.5, g, { 'text-anchor': 'end' }); });
+    const path = (arr) => arr.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
+    mk('path', { d: path(C) + 'L' + x(n - 1) + ' ' + (T + PH) + 'L' + x(0) + ' ' + (T + PH) + 'Z', fill: tok('--c-fitness'), opacity: 0.1 }, svg);
+    mk('path', { d: path(A), fill: 'none', stroke: tok('--c-fatigue'), 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+    mk('path', { d: path(C), fill: 'none', stroke: tok('--c-fitness'), 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+    [[C, '--c-fitness'], [A, '--c-fatigue']].forEach(([arr, k]) => { const v = arr[n - 1]; mk('circle', { cx: x(n - 1), cy: y(v), r: 4, fill: tok(k), stroke: tok('--surface-1'), 'stroke-width': 2 }, svg); txt(svg, x(n - 1) + 8, y(v) + 4, Math.round(v), { fill: tok('--text-1'), 'font-size': 11, 'font-weight': 700 }); });
+    const f0 = T + PH + GAP, mid = f0 + FH / 2; const yf = (v) => mid - v / 20 * (FH / 2); const bw = pw / n;
+    mk('line', { x1: L, x2: L + pw, y1: mid, y2: mid, stroke: tok('--line-strong'), 'stroke-width': 1 }, svg);
+    txt(svg, L - 5, mid + 3.5, '0', { 'text-anchor': 'end' }); txt(svg, L - 5, f0 + 4, '+', { 'text-anchor': 'end' }); txt(svg, L - 5, f0 + FH + 2, '−', { 'text-anchor': 'end' });
+    let pos = '', neg = '';
+    for (let i = 1; i < n; i++) { const v = C[i - 1] - A[i - 1]; const xx = L + i * bw; const yy = yf(v); const seg = 'M' + xx.toFixed(1) + ' ' + Math.min(mid, yy).toFixed(1) + 'h' + Math.max(1, bw - 1).toFixed(2) + 'V' + Math.max(mid, yy).toFixed(1) + 'h-' + Math.max(1, bw - 1).toFixed(2) + 'z'; if (v >= 0) pos += seg; else neg += seg; }
+    mk('path', { d: pos, fill: tok('--c-form-pos'), opacity: 0.85 }, svg); mk('path', { d: neg, fill: tok('--c-form-neg') }, svg);
+    txt(svg, L + pw + 6, mid + 4, '−12', { fill: tok('--text-1'), 'font-size': 11, 'font-weight': 700 });
+    [[1, 'Sep'], [31, 'Oct'], [62, 'Nov']].forEach(([i, s]) => txt(svg, x(i), Hh - 3, s, { 'text-anchor': 'start' }));
+  }
+  function drawSpark(svg) {
+    const n = days.length - 1, from = n - 42, W = 96, Hh = 40; const x = (i) => 2 + (i - from) / 42 * (W - 8);
+    const y = (v) => Hh - 4 - (v - 28) / (54 - 28) * (Hh - 8);
+    const path = (arr) => { let s = ''; for (let i = from; i < n; i++) s += (i === from ? 'M' : 'L') + x(i).toFixed(1) + ' ' + y(arr[i]).toFixed(1); return s; };
+    mk('path', { d: path(A), fill: 'none', stroke: tok('--c-fatigue'), 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+    mk('path', { d: path(C), fill: 'none', stroke: tok('--c-fitness'), 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
+  }
+
+  /* ---- power curve (log time axis), two series, PR marker ---- */
+  function drawCurve(svg) {
+    const [W, Hh] = fit(svg);
+    const now = [[1, 655], [5, 610], [15, 455], [30, 352], [60, 312], [120, 288], [300, 276], [600, 266], [1200, 259], [1800, 236], [3600, 214]];
+    const prev = [[1, 620], [5, 580], [15, 430], [30, 335], [60, 298], [120, 270], [300, 262], [600, 250], [1200, 244], [1800, 225], [3600, 205]];
+    const L = 30, R = 10, T = 8, B = 18; const lx = (s) => L + Math.log(s) / Math.log(3600) * (W - L - R);
+    const y = (w) => T + (Hh - T - B) - (w - 150) / (700 - 150) * (Hh - T - B);
+    [200, 300, 400, 500, 600].forEach((g) => { mk('line', { x1: L, x2: W - R, y1: y(g), y2: y(g), stroke: tok('--grid'), 'stroke-width': 1 }, svg); txt(svg, L - 5, y(g) + 3.5, g, { 'text-anchor': 'end' }); });
+    const spline = (pts) => { const P2 = pts.map(([s, w]) => [lx(s), y(w)]); let d = 'M' + P2[0][0].toFixed(1) + ' ' + P2[0][1].toFixed(1);
+      for (let i = 0; i < P2.length - 1; i++) { const p0 = P2[i - 1] || P2[i], p1 = P2[i], p2 = P2[i + 1], p3 = P2[i + 2] || p2;
+        d += 'C' + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + ' ' + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + ' ' + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) + ' ' + p2[0].toFixed(1) + ' ' + p2[1].toFixed(1); }
+      return d; };
+    mk('path', { d: spline(now) + 'L' + lx(3600) + ' ' + (Hh - B) + 'L' + lx(1) + ' ' + (Hh - B) + 'Z', fill: tok('--c-now'), opacity: 0.08 }, svg);
+    mk('path', { d: spline(prev), fill: 'none', stroke: tok('--c-ref'), 'stroke-width': 2 }, svg);
+    mk('path', { d: spline(now), fill: 'none', stroke: tok('--c-now'), 'stroke-width': 2 }, svg);
+    mk('circle', { cx: lx(60), cy: y(312), r: 5, fill: tok('--pr'), stroke: tok('--surface-1'), 'stroke-width': 2 }, svg);
+    txt(svg, lx(60) + 9, y(312) - 6, '1 min · 312 W · today', { fill: tok('--text-1'), 'font-size': 11, 'font-weight': 700 });
+    [[5, '5 s'], [30, '30 s'], [60, '1 m'], [300, '5 m'], [1200, '20 m'], [3600, '1 h']].forEach(([s, l]) => txt(svg, lx(s), Hh - 3, l, { 'text-anchor': s === 3600 ? 'end' : 'middle' }));
+  }
+
+  document.querySelectorAll('svg[data-chart]').forEach((svg) => {
+    const k = svg.dataset.chart;
+    if (k === 'live') drawLive(svg); else if (k === 'ride') drawRide(svg); else if (k === 'pmc') drawPMC(svg);
+    else if (k === 'spark') drawSpark(svg); else if (k === 'curve') drawCurve(svg);
+  });
+})();
+</script>
+</body>
+</html>

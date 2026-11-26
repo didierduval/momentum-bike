@@ -1,0 +1,1358 @@
+<!doctype html>
+<!-- Momentum kitchen sink: every component and state of UX_SPEC §4 rendered with the real classes of css/app.css,
+     plus phone-sized mock-ups of the key screens. Mock-ups are same-origin srcdoc iframes built from the <template>s
+     at the end (tiny inline script, no app code), so the real portrait / landscape media queries apply inside them.
+     Open via the dev server (npm run serve → /dev/kitchen-sink.html) or straight from disk. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Momentum · kitchen sink</title>
+  <link rel="stylesheet" href="../css/app.css">
+  <style>
+    /* Kitchen-sink scaffolding only (ks-*); never used by the app. */
+    body.ks { padding: 24px 32px 80px; max-width: 1480px; margin: 0 auto; }
+    .ks-top { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-bottom: 8px; }
+    .ks-top img { width: 56px; height: 56px; border-radius: 14px; }
+    .ks-top h1 { font-size: 28px; font-weight: 800; }
+    .ks-top p { color: var(--c-text-2); font-size: 14px; max-width: 760px; }
+    .ks-nav { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 16px 0 8px; font-size: 13px; }
+    .ks-nav a { color: var(--c-brand-text); }
+    .ks-sec { margin-top: 48px; }
+    .ks-sec > h2 { margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--c-line-strong); font-size: 20px; font-weight: 800; }
+    .ks-sec > h2 small { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--c-text-3); }
+    .ks-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
+    .ks-grid--wide { grid-template-columns: repeat(auto-fill, minmax(390px, 1fr)); }
+    .ks-box { min-width: 0; padding: 16px; border: 1px dashed rgb(255 255 255 / .12); border-radius: 14px; }
+    .ks-box > .ks-l:first-child { margin-top: 0; }
+    .ks-l { margin: 14px 0 8px; font: 12px/1.4 var(--font-mono); color: var(--c-text-3); }
+    .ks-col { width: 358px; max-width: 100%; }
+    .ks-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+    .ks-sw { display: flex; flex-direction: column; gap: 4px; font: 11px/1.3 var(--font-mono); color: var(--c-text-2); }
+    .ks-sw i { height: 44px; border-radius: 10px; border: 1px solid var(--c-line); }
+    .ks-cell { display: grid; }
+    .ks-frames { display: flex; flex-wrap: wrap; gap: 36px 32px; align-items: flex-start; }
+    .ks-frame { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+    .ks-frame iframe { display: block; border: 0; border-radius: 30px; background: var(--c-bg);
+                       box-shadow: 0 0 0 1px rgb(255 255 255 / .14), 0 24px 60px rgb(0 0 0 / .55); }
+    .ks-frame figcaption { font-size: 13px; font-weight: 600; color: var(--c-text-2); }
+    .ks-frame figcaption code { font: 12px var(--font-mono); color: var(--c-text-3); }
+    .ks-fixed-off .sheet, .ks-fixed-off .dialog { position: relative; inset: auto; animation: none; }
+  </style>
+</head>
+<body class="ks">
+  <svg id="ks-sprite" class="u-hidden" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/></linearGradient>
+    </defs>
+    <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="16" cy="15" r="4.5"/><path d="M3 20.5h18M5.5 20.5 8.5 10M5.5 7h6M8.5 10l-.3-3M8.5 10l7.5 5M17 10.5 14.5 4H18"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M8 11.5h8M8 15.5h5"/></symbol>
+    <symbol id="i-progress" viewBox="0 0 24 24"><path d="M4 17.5l5-5 3.5 3.5L20 8.5"/><path d="M15 8.5h5v5"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6.5h9M17 6.5h3M4 12h3M11 12h9M4 17.5h11M19 17.5h1"/><circle cx="15" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17.5" r="2"/></symbol>
+    <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></symbol>
+    <symbol id="i-bluetooth-off" viewBox="0 0 24 24"><path d="M12 8.2V3l5 4.5-2.6 2.3M14.6 14.6 17 16.5 12 21v-9L7 16.5M7 7.5l3 2.7"/><path d="M4 4l16 16"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.2s-7.6-4.6-7.6-10.3A4.3 4.3 0 0 1 12 7.4a4.3 4.3 0 0 1 7.6 2.5c0 5.7-7.6 10.3-7.6 10.3z"/></symbol>
+    <symbol id="i-cadence" viewBox="0 0 24 24"><path d="M18.5 12a6.5 6.5 0 1 1-1.9-4.6"/><path d="M16.6 4v3.4h-3.4"/><circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5l-1 8 8.5-11h-6.5z"/></symbol>
+    <symbol id="i-level" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3.6-3.6"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7.5a3 3 0 0 0 0-6h-7a3 3 0 0 1 0-6H16"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><path d="M4.6 17.5a8 8 0 1 1 14.8 0"/><path d="M12 14.5l3.5-4"/><circle cx="12" cy="14.5" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3 2-4.9 3.3-7.1.3 1.6 1.1 2.6 2.2 3C11 8 12.4 5.3 15 3.5c-.4 2.6.6 4.4 2 6.1 1 1.3 1.5 2.9 1.5 4.6C18.5 18.4 15.9 21 12 21z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12c-1.7-2.3-3.2-3.5-5-3.5a3.5 3.5 0 0 0 0 7c1.8 0 3.3-1.2 5-3.5s3.2-3.5 5-3.5a3.5 3.5 0 0 1 0 7c-1.8 0-3.3-1.2-5-3.5z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.75"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-ring" viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M8 4h8v5.5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.8 3.7M16 6h2.5a2.5 2.5 0 0 1-2.8 3.7M12 13.5V17M9.5 17h5l.5 3.5H9z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4M6 4.5h11.5l-2.5 4 2.5 4H6"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4.5" height="15" rx="1.5" fill="currentColor"/><rect x="13.5" y="4.5" width="4.5" height="15" rx="1.5" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.7v12.6a1 1 0 0 0 1.5.86l10.1-6.3a1 1 0 0 0 0-1.7L9.5 4.84A1 1 0 0 0 8 5.7z" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-play-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M10.2 9v6l5-3z" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5.5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 18.5V6M6.5 11.5 12 6l5.5 5.5"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5.5V18M6.5 12.5 12 18l5.5-5.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 6.8-1.2M12 14.5v2"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.6A7.8 7.8 0 1 1 9.4 4.5a6.3 6.3 0 0 0 10.1 10.1z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.5 7 9 4.1-1.5 7-4.8 7-9V6z"/><path d="M9 12l2.2 2.2L15.2 10"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.1"/></symbol>
+    <symbol id="i-warning" viewBox="0 0 24 24"><path d="M10.3 4.5 3.3 16.8A2 2 0 0 0 5 19.8h14a2 2 0 0 0 1.7-3L13.7 4.5a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4.5M12 17v.1"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.1-2.5 3.7M12 17v.1"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 5Q11.8 11.2 18 12Q11.8 12.8 11 19Q10.2 12.8 4 12Q10.2 11.2 11 5z"/><path d="M19 3v4M17 5h4"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3M10.5 18.5h3"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M17.3 3.3v3.4h-3.4"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 15.5V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 15.5V18a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2.5"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 14.5v-11M8 7.5l4-4 4 4"/><path d="M8.5 10H7a2 2 0 0 0-2 2v6.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V12a2 2 0 0 0-2-2h-1.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11.5" rx="2"/><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M13.5 4.5h6v6M19.5 4.5 11 13"/><path d="M17.5 13.5v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h4"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L15.6 5.2a2.1 2.1 0 0 1 3 0l.2.2a2.1 2.1 0 0 1 0 3L8.7 18.5z"/><path d="M13.8 7l3.2 3.2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V5.2a1.7 1.7 0 0 1 1.7-1.7h1.6a1.7 1.7 0 0 1 1.7 1.7V7M6.5 7l.9 11.6a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9L17.5 7M10 11v5.5M14 11v5.5"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18.2 6.4a7.6 7.6 0 0 1 0 11.2"/></symbol>
+    <symbol id="i-voice" viewBox="0 0 24 24"><path d="M5.5 4.5h13a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2H11l-4.5 3.5V17h-1a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="M8 9h8M8 12.5h5"/></symbol>
+    <symbol id="i-vibrate" viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 8.5v7M19.5 8.5v7M2 10.5v3M22 10.5v3"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4.5 9V5.5a1 1 0 0 1 1-1H9M15 4.5h3.5a1 1 0 0 1 1 1V9M19.5 15v3.5a1 1 0 0 1-1 1H15M9 19.5H5.5a1 1 0 0 1-1-1V15"/></symbol>
+    <symbol id="i-diagnostics" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M6.5 12.5H9l1.5-3.5 3 7 1.5-3.5h2.5"/></symbol>
+    <symbol id="i-weight" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 9.5a5.6 5.6 0 0 1 8 0"/><path d="M12 11.5l1.5-2.5"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15.5" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4M8 13.5h.01M12 13.5h.01M16 13.5h.01M8 17h.01M12 17h.01"/></symbol>
+  </svg>
+<header class="ks-top">
+  <img src="../assets/icons/icon.svg" alt="">
+  <div>
+    <h1>Momentum — design system</h1>
+    <p>Every class of <code>css/app.css</code> (UX_SPEC §4) with realistic data: FTP 200 W, 75 kg, 16-level knob at level 8,
+      metric. Phone mock-ups at the bottom are iframes, so their portrait / landscape layouts come from the real media queries.</p>
+  </div>
+</header>
+<nav class="ks-nav" aria-label="Sections">
+  <a href="#tokens">Tokens</a><a href="#utils">Utilities</a><a href="#buttons">Buttons</a><a href="#chips">Chips &amp; tags</a>
+  <a href="#forms">Cards, lists, forms</a><a href="#rings">Rings</a><a href="#ride">Ride components</a><a href="#overlays">Overlays</a>
+  <a href="#data">Data display</a><a href="#charts">Charts</a><a href="#home">Home</a><a href="#summary">Summary</a>
+  <a href="#history">History</a><a href="#progress">Progress</a><a href="#misc">Diagnostics &amp; empty</a><a href="#screens">Screen mock-ups</a>
+</nav>
+
+<!-- ============================================================ TOKENS -->
+<section class="ks-sec" id="tokens">
+  <h2>Tokens <small>§2.1 — colours, zones, type</small></h2>
+  <div class="ks-swatches">
+    <div class="ks-sw"><i style="background:var(--c-bg)"></i>--c-bg</div>
+    <div class="ks-sw"><i style="background:var(--c-bar)"></i>--c-bar</div>
+    <div class="ks-sw"><i style="background:var(--c-surface-1)"></i>--c-surface-1</div>
+    <div class="ks-sw"><i style="background:var(--c-surface-2)"></i>--c-surface-2</div>
+    <div class="ks-sw"><i style="background:var(--c-surface-3)"></i>--c-surface-3</div>
+    <div class="ks-sw"><i style="background:var(--c-outline)"></i>--c-outline</div>
+    <div class="ks-sw"><i style="background:var(--c-text-1)"></i>--c-text-1</div>
+    <div class="ks-sw"><i style="background:var(--c-text-2)"></i>--c-text-2</div>
+    <div class="ks-sw"><i style="background:var(--c-text-3)"></i>--c-text-3</div>
+    <div class="ks-sw"><i style="background:var(--g-brand)"></i>--g-brand</div>
+    <div class="ks-sw"><i style="background:var(--c-brand)"></i>--c-brand</div>
+    <div class="ks-sw"><i style="background:var(--c-brand-text)"></i>--c-brand-text</div>
+    <div class="ks-sw"><i style="background:var(--c-ok)"></i>--c-ok</div>
+    <div class="ks-sw"><i style="background:var(--c-warn)"></i>--c-warn</div>
+    <div class="ks-sw"><i style="background:var(--c-danger)"></i>--c-danger</div>
+    <div class="ks-sw"><i style="background:var(--c-info)"></i>--c-info</div>
+    <div class="ks-sw"><i style="background:var(--c-est)"></i>--c-est</div>
+    <div class="ks-sw"><i style="background:var(--c-hr)"></i>--c-hr</div>
+    <div class="ks-sw"><i style="background:var(--c-cadence)"></i>--c-cadence</div>
+    <div class="ks-sw"><i style="background:var(--c-level)"></i>--c-level</div>
+    <div class="ks-sw"><i style="background:var(--c-ctl)"></i>--c-ctl</div>
+    <div class="ks-sw"><i style="background:var(--c-atl)"></i>--c-atl</div>
+    <div class="ks-sw"><i style="background:var(--c-no-zone)"></i>--c-no-zone</div>
+  </div>
+  <p class="ks-l">Zones — data-zone="p1…p7" | "h1…h5" | "none" (.ztag / .zone-pill)</p>
+  <div class="row--wrap">
+    <span class="zone-pill" data-zone="p1"><span class="zone-pill__n">Z1</span>Recovery</span>
+    <span class="zone-pill" data-zone="p2"><span class="zone-pill__n">Z2</span>Endurance</span>
+    <span class="zone-pill" data-zone="p3"><span class="zone-pill__n">Z3</span>Tempo</span>
+    <span class="zone-pill" data-zone="p4"><span class="zone-pill__n">Z4</span>Threshold</span>
+    <span class="zone-pill" data-zone="p5"><span class="zone-pill__n">Z5</span>VO2 max</span>
+    <span class="zone-pill" data-zone="p6"><span class="zone-pill__n">Z6</span>Anaerobic</span>
+    <span class="zone-pill" data-zone="p7"><span class="zone-pill__n">Z7</span>Sprint</span>
+    <span class="zone-pill" data-zone="none">Paused</span>
+  </div>
+  <div class="row--wrap" style="margin-top:10px">
+    <span class="ztag" data-zone="h1">Z1</span><span class="ztag" data-zone="h2">Z2</span><span class="ztag" data-zone="h3">Z3</span>
+    <span class="ztag" data-zone="h4">Z4</span><span class="ztag" data-zone="h5">Z5</span><span class="ztag" data-zone="none">Z–</span>
+  </div>
+  <p class="ks-l">Type scale</p>
+  <div class="stack" style="--gap:6px">
+    <div style="font-size:var(--fs-h1);font-weight:800;letter-spacing:var(--ls-title)">Page title 30 / 800</div>
+    <div style="font-size:var(--fs-display);font-weight:800">Display 28 / 800 — 20-min power · 196 W</div>
+    <div style="font-size:var(--fs-h2);font-weight:700">Heading 22 / 700</div>
+    <div style="font-size:var(--fs-body)">Body 16 / 1.4 — Pedal to ride. Stopping pauses, pedalling resumes.</div>
+    <div class="u-muted" style="font-size:var(--fs-sm)">Secondary 14 text-2 — Recording starts on its own.</div>
+    <div class="u-faint" style="font-size:var(--fs-xs)">Caption 12 text-3 — Tip: pedal a few strokes to wake the console first.</div>
+    <div class="overline">Overline · this week</div>
+    <div class="u-num" style="font-size:44px;font-weight:700;letter-spacing:var(--ls-num)">1:02:05 · 172 W · 11.25 km</div>
+  </div>
+</section>
+
+<!-- ============================================================ UTILITIES -->
+<section class="ks-sec" id="utils">
+  <h2>Utilities and icons <small>§4.1, §11.1</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box">
+      <p class="ks-l">.row / .row--between / .row--wrap / .spacer</p>
+      <div class="row"><span class="pill"><span class="dot dot--ok"></span>Connected</span><span class="spacer"></span><span class="u-muted">.spacer pushes right</span></div>
+      <div class="row--between" style="margin-top:10px"><span>Left</span><span class="u-faint">Right</span></div>
+      <p class="ks-l">.grid (--cols: 3) and .stack</p>
+      <div class="grid" style="--cols:3"><div class="card card--flat">1</div><div class="card card--flat">2</div><div class="card card--flat">3</div></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.ic · .ic--lg · .ic--sm · .ic--xs · .ic--fill</p>
+      <div class="row" style="gap:14px">
+        <svg class="ic ic--lg"><use href="#i-heart"/></svg><svg class="ic"><use href="#i-heart"/></svg>
+        <svg class="ic ic--sm"><use href="#i-heart"/></svg><svg class="ic ic--xs"><use href="#i-heart"/></svg>
+        <svg class="ic ic--fill"><use href="#i-pause"/></svg><svg class="ic ic--fill"><use href="#i-play"/></svg><svg class="ic ic--fill"><use href="#i-stop"/></svg>
+      </div>
+      <p class="ks-l">every symbol of the sprite (§11.1)</p>
+      <div class="row--wrap" id="ks-icons" style="gap:12px;color:var(--c-text-1)">
+        <span class="ks-ic" title="i-bike"><svg class="ic"><use href="#i-bike"/></svg></span>
+        <span class="ks-ic" title="i-history"><svg class="ic"><use href="#i-history"/></svg></span>
+        <span class="ks-ic" title="i-progress"><svg class="ic"><use href="#i-progress"/></svg></span>
+        <span class="ks-ic" title="i-settings"><svg class="ic"><use href="#i-settings"/></svg></span>
+        <span class="ks-ic" title="i-bluetooth"><svg class="ic"><use href="#i-bluetooth"/></svg></span>
+        <span class="ks-ic" title="i-bluetooth-off"><svg class="ic"><use href="#i-bluetooth-off"/></svg></span>
+        <span class="ks-ic" title="i-heart"><svg class="ic"><use href="#i-heart"/></svg></span>
+        <span class="ks-ic" title="i-cadence"><svg class="ic"><use href="#i-cadence"/></svg></span>
+        <span class="ks-ic" title="i-power"><svg class="ic"><use href="#i-power"/></svg></span>
+        <span class="ks-ic" title="i-level"><svg class="ic"><use href="#i-level"/></svg></span>
+        <span class="ks-ic" title="i-route"><svg class="ic"><use href="#i-route"/></svg></span>
+        <span class="ks-ic" title="i-speed"><svg class="ic"><use href="#i-speed"/></svg></span>
+        <span class="ks-ic" title="i-flame"><svg class="ic"><use href="#i-flame"/></svg></span>
+        <span class="ks-ic" title="i-clock"><svg class="ic"><use href="#i-clock"/></svg></span>
+        <span class="ks-ic" title="i-infinity"><svg class="ic"><use href="#i-infinity"/></svg></span>
+        <span class="ks-ic" title="i-target"><svg class="ic"><use href="#i-target"/></svg></span>
+        <span class="ks-ic" title="i-ring"><svg class="ic"><use href="#i-ring"/></svg></span>
+        <span class="ks-ic" title="i-trophy"><svg class="ic"><use href="#i-trophy"/></svg></span>
+        <span class="ks-ic" title="i-flag"><svg class="ic"><use href="#i-flag"/></svg></span>
+        <span class="ks-ic" title="i-pause"><svg class="ic"><use href="#i-pause"/></svg></span>
+        <span class="ks-ic" title="i-play"><svg class="ic"><use href="#i-play"/></svg></span>
+        <span class="ks-ic" title="i-stop"><svg class="ic"><use href="#i-stop"/></svg></span>
+        <span class="ks-ic" title="i-play-circle"><svg class="ic"><use href="#i-play-circle"/></svg></span>
+        <span class="ks-ic" title="i-check"><svg class="ic"><use href="#i-check"/></svg></span>
+        <span class="ks-ic" title="i-close"><svg class="ic"><use href="#i-close"/></svg></span>
+        <span class="ks-ic" title="i-more"><svg class="ic"><use href="#i-more"/></svg></span>
+        <span class="ks-ic" title="i-plus"><svg class="ic"><use href="#i-plus"/></svg></span>
+        <span class="ks-ic" title="i-minus"><svg class="ic"><use href="#i-minus"/></svg></span>
+        <span class="ks-ic" title="i-chevron-right"><svg class="ic"><use href="#i-chevron-right"/></svg></span>
+        <span class="ks-ic" title="i-chevron-left"><svg class="ic"><use href="#i-chevron-left"/></svg></span>
+        <span class="ks-ic" title="i-chevron-down"><svg class="ic"><use href="#i-chevron-down"/></svg></span>
+        <span class="ks-ic" title="i-arrow-left"><svg class="ic"><use href="#i-arrow-left"/></svg></span>
+        <span class="ks-ic" title="i-arrow-up"><svg class="ic"><use href="#i-arrow-up"/></svg></span>
+        <span class="ks-ic" title="i-arrow-down"><svg class="ic"><use href="#i-arrow-down"/></svg></span>
+        <span class="ks-ic" title="i-lock"><svg class="ic"><use href="#i-lock"/></svg></span>
+        <span class="ks-ic" title="i-unlock"><svg class="ic"><use href="#i-unlock"/></svg></span>
+        <span class="ks-ic" title="i-moon"><svg class="ic"><use href="#i-moon"/></svg></span>
+        <span class="ks-ic" title="i-shield"><svg class="ic"><use href="#i-shield"/></svg></span>
+        <span class="ks-ic" title="i-info"><svg class="ic"><use href="#i-info"/></svg></span>
+        <span class="ks-ic" title="i-warning"><svg class="ic"><use href="#i-warning"/></svg></span>
+        <span class="ks-ic" title="i-help"><svg class="ic"><use href="#i-help"/></svg></span>
+        <span class="ks-ic" title="i-sparkle"><svg class="ic"><use href="#i-sparkle"/></svg></span>
+        <span class="ks-ic" title="i-install"><svg class="ic"><use href="#i-install"/></svg></span>
+        <span class="ks-ic" title="i-refresh"><svg class="ic"><use href="#i-refresh"/></svg></span>
+        <span class="ks-ic" title="i-download"><svg class="ic"><use href="#i-download"/></svg></span>
+        <span class="ks-ic" title="i-upload"><svg class="ic"><use href="#i-upload"/></svg></span>
+        <span class="ks-ic" title="i-share"><svg class="ic"><use href="#i-share"/></svg></span>
+        <span class="ks-ic" title="i-copy"><svg class="ic"><use href="#i-copy"/></svg></span>
+        <span class="ks-ic" title="i-external"><svg class="ic"><use href="#i-external"/></svg></span>
+        <span class="ks-ic" title="i-edit"><svg class="ic"><use href="#i-edit"/></svg></span>
+        <span class="ks-ic" title="i-trash"><svg class="ic"><use href="#i-trash"/></svg></span>
+        <span class="ks-ic" title="i-volume"><svg class="ic"><use href="#i-volume"/></svg></span>
+        <span class="ks-ic" title="i-voice"><svg class="ic"><use href="#i-voice"/></svg></span>
+        <span class="ks-ic" title="i-vibrate"><svg class="ic"><use href="#i-vibrate"/></svg></span>
+        <span class="ks-ic" title="i-fullscreen"><svg class="ic"><use href="#i-fullscreen"/></svg></span>
+        <span class="ks-ic" title="i-diagnostics"><svg class="ic"><use href="#i-diagnostics"/></svg></span>
+        <span class="ks-ic" title="i-weight"><svg class="ic"><use href="#i-weight"/></svg></span>
+        <span class="ks-ic" title="i-calendar"><svg class="ic"><use href="#i-calendar"/></svg></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ BUTTONS -->
+<section class="ks-sec" id="buttons">
+  <h2>Buttons <small>§4.2 — states: :active, [disabled], [aria-disabled], .is-busy, hold</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col">
+      <p class="ks-l">.btn.btn--primary.btn--xl</p>
+      <button class="btn btn--primary btn--xl"><svg class="ic"><use href="#i-bluetooth"/></svg>Connect bike</button>
+      <p class="ks-l">.btn.btn--xl (secondary) · .btn--primary.btn--xl.is-busy</p>
+      <div class="stack"><button class="btn btn--xl"><svg class="ic"><use href="#i-refresh"/></svg>Reconnect now</button>
+        <button class="btn btn--primary btn--xl is-busy"><svg class="ic"><use href="#i-bluetooth"/></svg>Connecting…</button></div>
+      <p class="ks-l">.btn · .btn.btn--primary · [disabled]</p>
+      <div class="row--wrap"><button class="btn">Keep riding</button><button class="btn btn--primary">Finish and save</button><button class="btn" disabled>Lap</button></div>
+    </div>
+    <div class="ks-box ks-col">
+      <p class="ks-l">.btn--ghost (.btn--block in .bikecard__alt)</p>
+      <div class="bikecard__alt"><button class="btn btn--ghost"><svg class="ic ic--sm"><use href="#i-heart"/></svg>HR strap</button>
+        <button class="btn btn--ghost"><svg class="ic ic--sm ic--fill"><use href="#i-play"/></svg>Demo ride</button></div>
+      <p class="ks-l">.btn--sm (40 px, 48 px hit) · .btn--ghost.btn--sm · .btn--primary.btn--sm</p>
+      <div class="row--wrap"><button class="btn btn--sm">Install</button><button class="btn btn--ghost btn--sm"><svg class="ic"><use href="#i-edit"/></svg>Edit goal</button>
+        <button class="btn btn--primary btn--sm">Use 186 W</button><button class="btn btn--sm" aria-disabled="true">Set FTP</button></div>
+      <p class="ks-l">.btn--text · .btn--text.btn--danger · .link</p>
+      <div class="row--wrap"><button class="btn btn--text">Bike not listed?</button><button class="btn btn--text">Change</button>
+        <button class="btn btn--text btn--danger">Forget</button></div>
+      <p style="font-size:15px;margin-top:6px">Read the <a class="link" href="#buttons">privacy note</a> in Settings.</p>
+    </div>
+    <div class="ks-box ks-col">
+      <p class="ks-l">.btn--danger (destructive confirmations)</p>
+      <div class="row--wrap"><button class="btn btn--danger">Discard</button><button class="btn btn--danger"><svg class="ic"><use href="#i-trash"/></svg>Delete ride</button></div>
+      <p class="ks-l">.btn--hold — idle · .is-holding (--p:.45) · .is-done</p>
+      <div class="stack">
+        <button class="btn btn--hold"><span class="btn__fill" aria-hidden="true"></span><span class="btn__label"><svg class="ic ic--sm ic--fill"><use href="#i-stop"/></svg>Hold to finish</span></button>
+        <button class="btn btn--hold is-holding" style="--p:.45"><span class="btn__fill" aria-hidden="true"></span><span class="btn__label"><svg class="ic ic--sm ic--fill"><use href="#i-stop"/></svg>Keep holding to finish…</span></button>
+        <button class="btn btn--hold is-done"><span class="btn__fill" aria-hidden="true"></span><span class="btn__label"><svg class="ic ic--sm ic--fill"><use href="#i-stop"/></svg>Saving…</span></button>
+      </div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.icon-btn · .icon-btn--soft · disabled</p>
+      <div class="row"><button class="icon-btn" aria-label="Back"><svg class="ic"><use href="#i-arrow-left"/></svg></button>
+        <button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <button class="icon-btn" aria-label="Share"><svg class="ic"><use href="#i-share"/></svg></button>
+        <button class="icon-btn icon-btn--soft" aria-label="Ride menu"><svg class="ic"><use href="#i-more"/></svg></button>
+        <button class="icon-btn icon-btn--soft" aria-label="Back up"><svg class="ic"><use href="#i-download"/></svg></button>
+        <button class="icon-btn" aria-label="Next month" disabled><svg class="ic"><use href="#i-chevron-right"/></svg></button></div>
+      <p class="ks-l">.topbar (summary) and .page__head (history)</p>
+      <div class="topbar" style="position:relative"><button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+        <span class="topbar__title"><svg class="ic"><use href="#i-check"/></svg>Ride saved</span>
+        <button class="icon-btn" aria-label="Share"><svg class="ic"><use href="#i-share"/></svg></button></div>
+      <div class="page__head" style="position:relative"><h1 class="page__title">History</h1>
+        <div class="page__actions"><button class="icon-btn" aria-label="More"><svg class="ic"><use href="#i-more"/></svg></button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CHIPS -->
+<section class="ks-sec" id="chips">
+  <h2>Chips, pills, badges, tags <small>§4.3</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col">
+      <p class="ks-l">.chips (scrolls, bleeds right) · .chip[aria-pressed]</p>
+      <div class="chips" role="group" aria-label="Ride goal">
+        <button class="chip" aria-pressed="true">Free ride</button><button class="chip" aria-pressed="false">20 min</button>
+        <button class="chip" aria-pressed="false">30 min</button><button class="chip" aria-pressed="false">45 min</button>
+        <button class="chip" aria-pressed="false">10 km</button><button class="chip" aria-pressed="false">300 kcal</button>
+        <button class="chip" aria-pressed="false">Zone…</button><button class="chip" aria-pressed="false">Custom…</button></div>
+      <p class="ks-l">.pill + .dot--ok / --warn / --off / --live</p>
+      <div class="row--wrap"><span class="pill"><span class="dot dot--ok"></span>Connected</span><span class="pill"><span class="dot dot--warn"></span>Reconnecting</span>
+        <span class="pill"><span class="dot dot--off"></span>Not connected</span><span class="pill"><span class="dot dot--live"></span>Recording</span></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.badge--pr / --goal / --demo / --new · .tag · .tag--est · .ztag</p>
+      <div class="row--wrap"><span class="badge badge--pr">PR</span><span class="badge badge--goal">Goal</span><span class="badge badge--demo">Demo</span>
+        <span class="badge badge--new">New</span><span class="badge">2nd</span><span class="tag">from power</span><span class="tag tag--est">est.</span><span class="ztag" data-zone="h3">Z3</span></div>
+      <p class="ks-l">.tgt-chip (default ▲ / ▼, --met) · .tgt-chip__word hides in compact tiles</p>
+      <div class="row--wrap"><span class="tgt-chip tgt-chip--met"><svg class="ic"><use href="#i-check"/></svg>81–89</span>
+        <span class="tgt-chip"><svg class="ic"><use href="#i-arrow-up"/></svg><span class="tgt-chip__word">turn to </span>9</span>
+        <span class="tgt-chip"><svg class="ic"><use href="#i-arrow-down"/></svg>78–85</span>
+        <span class="tgt-chip tgt-chip--met"><svg class="ic"><use href="#i-check"/></svg><span class="tgt-chip__word">target </span>9</span></div>
+      <p class="ks-l">.on-target--in / --above / --below</p>
+      <div class="row--wrap"><span class="on-target on-target--in"><svg class="ic"><use href="#i-check"/></svg>On target · 14:52</span>
+        <span class="on-target on-target--above"><svg class="ic"><use href="#i-arrow-down"/></svg>Ease off · 12 W over</span>
+        <span class="on-target on-target--below"><svg class="ic"><use href="#i-arrow-up"/></svg>Push · 9 W to go</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CARDS, LISTS, FORMS -->
+<section class="ks-sec" id="forms">
+  <h2>Cards, lists, forms <small>§4.4</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col stack">
+      <section class="card"><header class="card__head"><h2 class="card__title">Power<span class="tag tag--est">est.</span></h2>
+        <button class="card__action btn btn--text">Change</button></header>
+        <div class="stats4"><div class="stat"><div class="stat__val">168<span class="stat__unit">W</span></div><div class="stat__label">Avg</div></div>
+          <div class="stat"><div class="stat__val">176<span class="stat__unit">W</span></div><div class="stat__label">Weighted · NP</div></div>
+          <div class="stat"><div class="stat__val">312<span class="stat__unit">W</span></div><div class="stat__label">Max</div></div>
+          <div class="stat"><div class="stat__val">0.88</div><div class="stat__label">Intensity · IF</div></div></div></section>
+      <section class="card card--flat"><p class="u-muted">.card--flat — no border, no shadow.</p></section>
+      <section class="card card--accent"><p>.card--accent — brand moments (insight, still riding, FTP suggestion).</p></section>
+    </div>
+    <div class="ks-box ks-col">
+      <h3 class="list__title">You</h3>
+      <div class="list">
+        <button class="list-row"><span class="list-row__main"><span class="list-row__title">Weight</span>
+          <span class="list-row__sub">Used for watts per kg and calories.</span></span>
+          <span class="list-row__value">78 kg</span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+        <div class="list-row list-row--stack"><span class="list-row__main"><span class="list-row__title">Units</span></span>
+          <div class="seg" role="group" aria-label="Units"><button class="seg__btn" aria-pressed="true">Metric · kg, km</button><button class="seg__btn" aria-pressed="false">Imperial · lb, mi</button></div></div>
+        <div class="list-row list-row--static"><span class="list-row__main"><span class="list-row__title">Sounds</span></span>
+          <button class="switch" role="switch" aria-checked="true" aria-label="Sounds"><span class="switch__thumb"></span></button></div>
+        <div class="list-row list-row--static"><span class="list-row__main"><span class="list-row__title">Keep screen on</span>
+          <span class="list-row__sub is-warn">Without this, Android may stop Momentum when the screen turns off and your ride stops recording.</span></span>
+          <button class="switch" role="switch" aria-checked="false" aria-label="Keep screen on"><span class="switch__thumb"></span></button></div>
+        <a class="list-row" href="#forms"><svg class="ic list-row__ic"><use href="#i-diagnostics"/></svg><span class="list-row__main"><span class="list-row__title">Diagnostics</span>
+          <span class="list-row__sub">Connection details, live data and a log for troubleshooting.</span></span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></a>
+        <div class="list-row list-row--static"><span class="list-row__main"><span class="list-row__title">Demo bike</span></span>
+          <button class="switch" role="switch" aria-checked="false" aria-label="Demo bike" disabled><span class="switch__thumb"></span></button></div>
+        <button class="list-row list-row--danger"><svg class="ic list-row__ic"><use href="#i-trash"/></svg><span class="list-row__main"><span class="list-row__title">Delete all data</span>
+          <span class="list-row__sub">Deletes every ride and setting on this phone.</span></span></button>
+      </div>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.seg (3 options, one disabled; role=tab variant)</p>
+      <div class="seg" role="group" aria-label="Number size"><button class="seg__btn" aria-pressed="false">S</button><button class="seg__btn" aria-pressed="true">M</button><button class="seg__btn" aria-pressed="false">L</button></div>
+      <div class="seg" role="tablist"><button class="seg__btn" role="tab" aria-selected="true">% of max</button><button class="seg__btn" role="tab" aria-selected="false" disabled>Heart-rate reserve</button></div>
+      <p class="ks-l">.field · .input · hint · error</p>
+      <label class="field"><span class="field__label">Age (optional)</span><input class="input" inputmode="decimal" placeholder="e.g. 45">
+        <span class="field__hint">Estimated max heart rate: 182 bpm · <button class="link" type="button">I know mine</button></span></label>
+      <label class="field"><span class="field__label">Max heart rate</span><input class="input" inputmode="decimal" value="245" aria-invalid="true">
+        <span class="field__error"><svg class="ic"><use href="#i-warning"/></svg>That looks high — check it?</span></label>
+      <textarea class="input notes" placeholder="How was it? Anything to remember?"></textarea>
+      <p class="ks-l">.range (--p) · .num-stepper</p>
+      <div class="row"><input class="range" type="range" min="0" max="120" value="85" style="--p:.708" aria-label="Cadence"><span class="u-num" style="flex:none;width:64px;text-align:right">85 rpm</span></div>
+      <div class="num-stepper"><button class="num-stepper__btn" aria-label="Less"><svg class="ic"><use href="#i-minus"/></svg></button>
+        <button class="num-stepper__value">75<span class="num-stepper__unit">kg</span></button>
+        <button class="num-stepper__btn" aria-label="More"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+    </div>
+    <div class="ks-box ks-col stack" role="radiogroup" aria-label="FTP">
+      <p class="ks-l">.choice (role=radio) — checked reveals its .field; zone swatch .choice__sw</p>
+      <div class="choice" role="radio" aria-checked="true" tabindex="0"><span class="choice__radio"></span><span class="choice__title">I know my FTP</span>
+        <span class="choice__sub">Enter it in watts</span><label class="field"><span class="field__label">FTP</span><input class="input" value="200" inputmode="decimal"></label></div>
+      <div class="choice" role="radio" aria-checked="false" tabindex="-1"><span class="choice__radio"></span><span class="choice__title">Not sure — work it out for me</span>
+        <span class="choice__sub">We'll suggest one after a ride with 20 solid minutes.</span></div>
+      <div class="choice" role="radio" aria-checked="false" tabindex="-1"><span class="choice__radio"></span><span class="choice__title"><i class="choice__sw" data-zone="p3"></i>Zone 3 · Tempo — comfortably hard</span>
+        <span class="choice__sub">150–179 W · 78–85 rpm at level 9</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ RINGS -->
+<section class="ks-sec" id="rings">
+  <h2>Rings <small>§4.5 — .ring--52 · 64 · 120 · 128 · 132, --p, .ring--done</small></h2>
+  <div class="row--wrap" style="gap:24px;align-items:center">
+    <div class="ring ring--52" style="--p:.79" role="img" aria-label="79 percent"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><span class="rhead__pct">79%</span></div></div>
+    <div class="ring ring--52 ring--done" style="--p:1" role="img" aria-label="Goal done"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><span class="rhead__pct">100%</span></div></div>
+    <div class="ring ring--64" style="--p:.43"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>65</b></div></div>
+    <div class="ring ring--120" style="--p:.43"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>65</b><span>of 150 min</span></div></div>
+    <div class="ring ring--120" style="--p:0"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>0</b><span>of 150 min</span></div></div>
+    <div class="ring ring--128" style="--p:.79"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>79%</b></div></div>
+    <div class="ring ring--132" style="--p:.65"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>98</b><span>of 150 min</span></div></div>
+    <div class="ring ring--132 ring--done" style="--p:1.08"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>162</b><span>of 150 min</span></div></div>
+  </div>
+</section>
+
+<!-- ============================================================ RIDE COMPONENTS -->
+<section class="ks-sec" id="ride">
+  <h2>Ride components <small>§4.6 — hero, tiles, level, trend, pager, controls (sizes as on a 390 × 844 phone)</small></h2>
+  <div class="ks-grid ks-grid--wide">
+    <div class="ks-box">
+      <p class="ks-l">.hero[data-zone=p3] — target-zone ride (.on-target, .zbar__seg.is-target)</p>
+      <div class="ks-cell" style="width:358px;height:262px">
+        <section class="hero" data-zone="p3" data-metric="power" role="group" tabindex="0" aria-label="Power, 172 watts, estimated, zone 3, Tempo">
+          <div class="hero__top"><span class="hero__label"><svg class="ic ic--sm"><use href="#i-power"/></svg>Power<span class="tag tag--est">est.</span></span>
+            <span class="zone-pill" aria-label="Zone 3, Tempo, comfortably hard"><span class="zone-pill__n">Z3</span>Tempo</span></div>
+          <div class="hero__value" aria-hidden="true"><span class="hero__num">172</span><span class="hero__unit">W</span></div>
+          <div class="zbar" aria-hidden="true" style="--pos:.39"><i class="zbar__seg" data-zone="p1"></i><i class="zbar__seg" data-zone="p2"></i>
+            <i class="zbar__seg is-on is-target" data-zone="p3"></i><i class="zbar__seg" data-zone="p4"></i><i class="zbar__seg" data-zone="p5"></i>
+            <i class="zbar__seg" data-zone="p6"></i><i class="zbar__seg" data-zone="p7"></i><b class="zbar__marker"></b></div>
+          <div class="hero__foot"><span class="on-target on-target--in"><svg class="ic ic--sm"><use href="#i-check"/></svg>On target · 14:52</span>
+            <span class="hero__ctx"><span class="hero__avg">avg <b>168</b> · </span><b>86%</b> FTP</span></div>
+        </section></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.hero[data-zone=p5] — free ride (descriptor)</p>
+      <div class="ks-cell" style="width:358px;height:262px">
+        <section class="hero" data-zone="p5" role="group" tabindex="0" aria-label="Power, 228 watts, estimated, zone 5, VO2 max">
+          <div class="hero__top"><span class="hero__label"><svg class="ic ic--sm"><use href="#i-power"/></svg>Power<span class="tag tag--est">est.</span></span>
+            <span class="zone-pill"><span class="zone-pill__n">Z5</span>VO2 max</span></div>
+          <div class="hero__value" aria-hidden="true"><span class="hero__num">228</span><span class="hero__unit">W</span></div>
+          <div class="zbar" aria-hidden="true" style="--pos:.64"><i class="zbar__seg" data-zone="p1"></i><i class="zbar__seg" data-zone="p2"></i>
+            <i class="zbar__seg" data-zone="p3"></i><i class="zbar__seg" data-zone="p4"></i><i class="zbar__seg is-on" data-zone="p5"></i>
+            <i class="zbar__seg" data-zone="p6"></i><i class="zbar__seg" data-zone="p7"></i><b class="zbar__marker"></b></div>
+          <div class="hero__foot"><span class="hero__desc">Very hard, minutes only</span><span class="hero__ctx">avg <b>171</b> · <b>114%</b> FTP</span></div>
+        </section></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.hero[data-zone=h4] — heart-rate hero (5 segments)</p>
+      <div class="ks-cell" style="width:358px;height:262px">
+        <section class="hero" data-zone="h4" role="group" tabindex="0" aria-label="Heart rate, 154 bpm, zone 4, Hard">
+          <div class="hero__top"><span class="hero__label"><svg class="ic ic--sm"><use href="#i-heart"/></svg>Heart rate</span>
+            <span class="zone-pill"><span class="zone-pill__n">Z4</span>Hard</span></div>
+          <div class="hero__value" aria-hidden="true"><span class="hero__num">154</span><span class="hero__unit">bpm</span></div>
+          <div class="zbar" aria-hidden="true" style="--pos:.69"><i class="zbar__seg" data-zone="h1"></i><i class="zbar__seg" data-zone="h2"></i>
+            <i class="zbar__seg" data-zone="h3"></i><i class="zbar__seg is-on" data-zone="h4"></i><i class="zbar__seg" data-zone="h5"></i><b class="zbar__marker"></b></div>
+          <div class="hero__foot"><span class="hero__desc">Hard, only a few words</span><span class="hero__ctx">avg <b>141</b> · <b>77%</b> max</span></div>
+        </section></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.hero.hero--neutral — cadence (.zbar--neutral 40–120 rpm)</p>
+      <div class="ks-cell" style="width:358px;height:262px">
+        <section class="hero hero--neutral" data-zone="none" role="group" tabindex="0" aria-label="Cadence, 84 rpm">
+          <div class="hero__top"><span class="hero__label"><svg class="ic ic--sm"><use href="#i-cadence"/></svg>Cadence</span></div>
+          <div class="hero__value" aria-hidden="true"><span class="hero__num">84</span><span class="hero__unit">rpm</span></div>
+          <div class="zbar zbar--neutral" aria-hidden="true" style="--pos:.55"><b class="zbar__marker"></b></div>
+          <div class="hero__foot"><span class="hero__desc"></span><span class="hero__ctx">avg <b>82</b></span></div>
+        </section></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">frozen (.is-frozen ancestor) — pill "PAUSED" on data-zone=none</p>
+      <div class="ks-cell is-frozen" style="width:358px;height:262px">
+        <section class="hero" data-zone="none" role="group" tabindex="0" aria-label="Power, 0 watts, paused">
+          <div class="hero__top"><span class="hero__label"><svg class="ic ic--sm"><use href="#i-power"/></svg>Power<span class="tag tag--est">est.</span></span>
+            <span class="zone-pill" data-zone="none">Paused</span></div>
+          <div class="hero__value" aria-hidden="true"><span class="hero__num">0</span><span class="hero__unit">W</span></div>
+          <div class="zbar" aria-hidden="true" style="--pos:0"><i class="zbar__seg" data-zone="p1"></i><i class="zbar__seg" data-zone="p2"></i>
+            <i class="zbar__seg" data-zone="p3"></i><i class="zbar__seg" data-zone="p4"></i><i class="zbar__seg" data-zone="p5"></i>
+            <i class="zbar__seg" data-zone="p6"></i><i class="zbar__seg" data-zone="p7"></i><b class="zbar__marker"></b></div>
+          <div class="hero__foot"><span class="hero__desc">Very easy</span><span class="hero__ctx">avg <b>168</b> · <b>84%</b> FTP</span></div>
+        </section></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.tiles2 — .tile--big (cadence, met target) · .tile--level (turn to 9)</p>
+      <div class="tiles2" style="width:358px;height:134px">
+        <div class="tile tile--big" data-metric="cadence" data-slot="b1" role="group" tabindex="0" aria-label="Cadence, 84 rpm, target 81 to 89">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-cadence"/></svg>Cadence</span>
+            <span class="tgt-chip tgt-chip--met"><svg class="ic"><use href="#i-check"/></svg>81–89</span></div>
+          <div class="tile__val"><span class="tile__num">84</span><span class="tile__unit">rpm</span><span class="tile__aux">avg <b>82</b></span></div></div>
+        <div class="tile tile--big tile--level" data-metric="level" data-slot="b2" role="group" aria-label="Knob level 8 of 16">
+          <div class="tile__main"><span class="tile__label"><svg class="ic"><use href="#i-level"/></svg>Level</span>
+            <button class="level-num" aria-haspopup="dialog" aria-label="Knob level 8 of 16. Choose level"><span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+            <span class="tgt-chip" aria-label="Turn to level 9"><svg class="ic"><use href="#i-arrow-up"/></svg><span class="tgt-chip__word">turn to </span>9</span></div>
+          <div class="stepper"><button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button>
+            <button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button></div></div>
+      </div>
+      <p class="ks-l">.tiles3 — .tile--sm (BPM + .ztag, KM, KCAL est.)</p>
+      <div class="tiles3" style="width:358px;height:94px">
+        <div class="tile tile--sm" data-metric="heartRate" data-slot="s1" role="group" tabindex="0" aria-label="Heart rate, 142 bpm, zone 3">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-heart"/></svg>BPM<span class="ztag" data-zone="h3">Z3</span></span></div>
+          <div class="tile__val"><span class="tile__num">142</span></div><div class="tile__foot">78% max</div></div>
+        <div class="tile tile--sm" data-metric="distance" data-slot="s2" role="group" tabindex="0" aria-label="Distance, 11.2 km">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-route"/></svg>KM</span></div>
+          <div class="tile__val"><span class="tile__num">11.2</span></div></div>
+        <div class="tile tile--sm" data-metric="kcal" data-slot="s3" role="group" tabindex="0" aria-label="Calories, 238, estimated">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-flame"/></svg>KCAL<span class="tag tag--est">est.</span></span></div>
+          <div class="tile__val"><span class="tile__num">238</span></div><div class="tile__foot">239 kJ</div></div>
+      </div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">tile states — .is-missing (reason in .tile__foot) · .is-stale · .is-frozen</p>
+      <div class="tiles3" style="width:358px;height:94px">
+        <div class="tile tile--sm is-missing" role="group" tabindex="0" aria-label="Heart rate, no reading">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-heart"/></svg>BPM</span></div>
+          <div class="tile__val"><span class="tile__num">--</span></div><div class="tile__foot">Hold the grips</div></div>
+        <div class="tile tile--sm is-stale" role="group" tabindex="0" aria-label="Distance">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-route"/></svg>KM</span></div>
+          <div class="tile__val"><span class="tile__num">11.2</span></div></div>
+        <div class="tile tile--sm is-frozen" role="group" tabindex="0" aria-label="Calories">
+          <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-flame"/></svg>KCAL</span></div>
+          <div class="tile__val"><span class="tile__num">238</span></div></div>
+      </div>
+      <p class="ks-l">compact level tile (142 × 158, landscape) · .is-pending · cadence tile below target</p>
+      <div class="row" style="align-items:stretch;gap:10px">
+        <div class="ks-cell" style="width:142px;height:158px">
+          <div class="tile tile--big tile--level" role="group" aria-label="Knob level 8 of 16">
+            <div class="tile__main"><span class="tile__label"><svg class="ic"><use href="#i-level"/></svg>Level</span>
+              <button class="level-num"><span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+              <span class="tgt-chip" aria-label="Turn to level 9"><svg class="ic"><use href="#i-arrow-up"/></svg><span class="tgt-chip__word">turn to </span>9</span></div>
+            <div class="stepper"><button class="stepper__btn" style="height:56px" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button>
+              <button class="stepper__btn" style="height:56px" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button></div></div></div>
+        <div class="ks-cell" style="width:174px;height:134px">
+          <div class="tile tile--big tile--level is-pending" role="group" aria-label="Resistance 12, changing">
+            <div class="tile__main"><span class="tile__label"><svg class="ic"><use href="#i-level"/></svg>Resistance</span>
+              <button class="level-num"><span class="tile__num">12</span><span class="tile__unit">/24</span></button></div>
+            <div class="stepper"><button class="stepper__btn" aria-label="Up"><svg class="ic"><use href="#i-plus"/></svg></button>
+              <button class="stepper__btn" aria-label="Down"><svg class="ic"><use href="#i-minus"/></svg></button></div></div></div>
+      </div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.stepper.stepper--row (home level row, paused sheet)</p>
+      <div class="stepper stepper--row"><button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button>
+        <button class="level-num" aria-label="Knob level 8 of 16. Choose level"><span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+        <button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button></div>
+      <p class="ks-l">.trend (canvas drawn by charts.js; empty here)</p>
+      <div class="trend" style="width:358px;height:92px"><span class="trend__label">Power · last 10 min</span><canvas class="chart__canvas" data-chart="trend"></canvas></div>
+      <p class="ks-l">.pager (48 × 28 hit areas)</p>
+      <nav class="pager" aria-label="Ride pages" style="width:358px"><button class="pager__dot" aria-current="true" aria-label="Main"></button>
+        <button class="pager__dot" aria-label="All numbers"></button><button class="pager__dot" aria-label="Graph"></button><button class="pager__dot" aria-label="Laps"></button></nav>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.rc — riding · short stop (Resume, Lap disabled)</p>
+      <div class="rc" style="width:358px;height:80px"><button class="rc__lap"><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="rc__count">3</span></button>
+        <button class="rc__pause"><svg class="ic ic--fill"><use href="#i-pause"/></svg>Pause</button></div>
+      <div class="rc" style="width:358px;height:80px"><button class="rc__lap" disabled><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="rc__count">3</span></button>
+        <button class="rc__pause"><svg class="ic ic--fill"><use href="#i-play"/></svg>Resume</button></div>
+      <p class="ks-l">.chip-ic — dot ok · hollow · warn · ⋯ · --demo · --lock (--p:.6 during the unlock hold)</p>
+      <div class="row" style="gap:8px">
+        <button class="chip-ic" aria-label="Bike: connected"><svg class="ic"><use href="#i-bike"/></svg><span class="dot dot--ok"></span></button>
+        <button class="chip-ic" aria-label="Heart rate: no reading"><svg class="ic"><use href="#i-heart"/></svg><span class="dot dot--off"></span></button>
+        <button class="chip-ic" aria-label="Bike: reconnecting"><svg class="ic"><use href="#i-bike"/></svg><span class="dot dot--warn"></span></button>
+        <button class="chip-ic" aria-label="Ride menu"><svg class="ic"><use href="#i-more"/></svg></button>
+        <button class="chip-ic chip-ic--demo" aria-label="Demo bike"><svg class="ic"><use href="#i-play-circle"/></svg><span class="dot dot--ok"></span></button>
+        <button class="chip-ic chip-ic--lock" style="--p:.6" aria-label="Screen locked — hold to unlock"><svg class="ic"><use href="#i-lock"/></svg></button></div>
+      <p class="ks-l">.banner.banner--warn.ride__banner (short stop) · no-data variant</p>
+      <div class="banner banner--warn ride__banner" role="status"><svg class="ic banner__ic"><use href="#i-pause"/></svg>
+        <span class="banner__text">Paused · pedal to carry on</span><span class="banner__actions u-num">0:07</span></div>
+      <div class="banner banner--warn ride__banner" role="status"><svg class="ic banner__ic"><use href="#i-warning"/></svg>
+        <span class="banner__text">No data from the bike — pedal or press M to wake it.</span><span class="banner__actions u-num">0:14</span></div>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.nums__group (page 2) — .nstat, .nstat--wide, .nstat__foot</p>
+      <section class="nums__group card">
+        <header class="nums__head"><h3 class="nums__title">Right now</h3><span class="nums__meta">23:41 · Lap 3</span></header>
+        <div class="nums__grid">
+          <div class="nstat" data-metric="power" tabindex="0"><div class="nstat__label">Power 3 s<span class="tag tag--est">est.</span></div><span class="nstat__val">172</span><span class="nstat__unit">W</span></div>
+          <div class="nstat" data-metric="wkg" tabindex="0"><div class="nstat__label">W/kg<span class="tag tag--est">est.</span></div><span class="nstat__val">2.3</span></div>
+          <div class="nstat" data-metric="pctFtp" tabindex="0"><div class="nstat__label">% of FTP</div><span class="nstat__val">86</span><span class="nstat__unit">%</span></div>
+          <div class="nstat" data-metric="cadence" tabindex="0"><div class="nstat__label">Cadence</div><span class="nstat__val">84</span><span class="nstat__unit">rpm</span></div>
+          <div class="nstat" data-metric="speed" tabindex="0"><div class="nstat__label">Speed</div><span class="nstat__val">21.7</span><span class="nstat__unit">km/h</span></div>
+          <div class="nstat" data-metric="best1200" tabindex="0"><div class="nstat__label">Best 20 min</div><span class="nstat__val">--</span><div class="nstat__foot">after 20:00</div></div>
+          <div class="nstat nstat--wide" data-metric="powerZone" tabindex="0"><div class="nstat__label">Power zone</div><span class="nstat__val">Zone 3 · Tempo — comfortably hard</span></div>
+        </div>
+      </section>
+      <p class="ks-l">.laps-mini</p>
+      <table class="laps-mini"><thead><tr><th></th><th>Time</th><th>km</th><th>W</th><th>rpm</th><th>bpm</th></tr></thead>
+        <tbody><tr><td>This lap</td><td>3:41</td><td>1.42</td><td>176</td><td>85</td><td>144</td></tr><tr><td>Last lap</td><td>10:00</td><td>3.68</td><td>172</td><td>84</td><td>141</td></tr></tbody></table>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.lapcard + .delta · .table.table--laps (.is-current)</p>
+      <section class="lapcard card"><header class="lapcard__head"><span>Lap 3</span><span>started at 20:00</span></header>
+        <div class="lapcard__time">3:41</div>
+        <div class="lapcard__stats">
+          <div class="stat"><div class="stat__val">176<span class="stat__unit">W</span></div><div class="stat__label">Avg W est.</div><div class="delta delta--up"><svg class="ic"><use href="#i-arrow-up"/></svg>4 W</div></div>
+          <div class="stat"><div class="stat__val">85<span class="stat__unit">rpm</span></div><div class="stat__label">Avg rpm</div><div class="delta delta--up"><svg class="ic"><use href="#i-arrow-up"/></svg>1 rpm</div></div>
+          <div class="stat"><div class="stat__val">144</div><div class="stat__label">Avg bpm</div><div class="delta delta--up"><svg class="ic"><use href="#i-arrow-up"/></svg>3 bpm</div></div>
+          <div class="stat"><div class="stat__val">1.42</div><div class="stat__label">km</div><div class="delta delta--down"><svg class="ic"><use href="#i-arrow-down"/></svg>0.04</div></div></div></section>
+      <table class="table table--laps" style="margin-top:8px"><thead><tr><th>#</th><th>Time</th><th>km</th><th>W</th><th>rpm</th><th>bpm</th></tr></thead>
+        <tbody><tr class="is-current"><td>3</td><td>3:41</td><td>1.42</td><td>176</td><td>85</td><td>144</td></tr>
+          <tr><td>2</td><td>10:00</td><td>3.68</td><td>172</td><td>84</td><td>141</td></tr>
+          <tr><td>1</td><td>10:00</td><td>3.61</td><td>166</td><td>82</td><td>133</td></tr></tbody></table>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.graph__bar — .seg + lane toggles (.chips)</p>
+      <div class="graph__bar" style="width:358px"><div class="seg" role="group" aria-label="Window"><button class="seg__btn" aria-pressed="true">Whole ride</button><button class="seg__btn" aria-pressed="false">Last 10 min</button></div>
+        <div class="chips" style="--bleed:0px"><button class="chip" aria-pressed="true">Heart rate</button><button class="chip" aria-pressed="true">Cadence</button><button class="chip" aria-pressed="false">Level</button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ OVERLAYS -->
+<section class="ks-sec" id="overlays">
+  <h2>Overlays <small>§4.7 — shown in place here (.ks-fixed-off); live versions in the mock-ups below</small></h2>
+  <div class="ks-grid ks-grid--wide ks-fixed-off">
+    <div class="ks-box">
+      <p class="ks-l">.sheet.sheet--knob — .knob (4 columns; 6 in the landscape side sheet)</p>
+      <section class="sheet sheet--knob" role="dialog" aria-labelledby="k-title" style="width:390px">
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <header class="sheet__head"><h2 class="sheet__title" id="k-title">Knob level</h2><span class="sheet__sub">now 8</span></header>
+        <div class="sheet__body"><p class="sheet__lead">Turn the knob on your bike, then tap the same number.</p>
+          <div class="knob" role="group" aria-label="Knob level">
+            <button class="knob__btn" aria-pressed="false">1</button><button class="knob__btn" aria-pressed="false">2</button><button class="knob__btn" aria-pressed="false">3</button><button class="knob__btn" aria-pressed="false">4</button>
+            <button class="knob__btn" aria-pressed="false">5</button><button class="knob__btn" aria-pressed="false">6</button><button class="knob__btn" aria-pressed="false">7</button><button class="knob__btn" aria-pressed="true">8</button>
+            <button class="knob__btn" aria-pressed="false">9</button><button class="knob__btn" aria-pressed="false">10</button><button class="knob__btn" aria-pressed="false">11</button><button class="knob__btn" aria-pressed="false">12</button>
+            <button class="knob__btn" aria-pressed="false">13</button><button class="knob__btn" aria-pressed="false">14</button><button class="knob__btn" aria-pressed="false">15</button><button class="knob__btn" aria-pressed="false">16</button></div>
+          <p class="knob__note"><svg class="ic ic--sm"><use href="#i-info"/></svg>Your bike doesn't measure power. Momentum estimates it from your cadence and this level — great for comparing your own rides.</p></div>
+      </section>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.sheet.sheet--explain</p>
+      <section class="sheet sheet--explain" role="dialog" style="width:390px">
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <div class="sheet__body">
+          <header class="explain__head"><h2>Weighted power</h2><span>Weighted power · NP</span></header>
+          <div class="explain__value">176<small>W</small><span class="tag tag--est">est.</span></div>
+          <p class="explain__text">What your ride felt like if you had held one steady power. Surges count extra, because they tire you more than steady riding.</p>
+          <details class="explain__how" open><summary>How it's worked out</summary><p>A 30-second rolling average of power, raised to the 4th power, averaged, then the 4th root is taken.</p></details>
+          <div class="explain__actions"><button class="btn btn--ghost">Make this the big number</button></div></div>
+      </section>
+    </div>
+    <div class="ks-box">
+      <p class="ks-l">.sheet.sheet--menu (list rows) and .sheet__actions</p>
+      <section class="sheet sheet--menu" role="dialog" style="width:390px">
+        <div class="sheet__grab" aria-hidden="true"></div>
+        <header class="sheet__head"><h2 class="sheet__title">Ride</h2></header>
+        <div class="sheet__body"><div class="list">
+          <button class="list-row"><svg class="ic list-row__ic"><use href="#i-target"/></svg><span class="list-row__main"><span class="list-row__title">Change goal</span></span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+          <div class="list-row list-row--static"><svg class="ic list-row__ic"><use href="#i-volume"/></svg><span class="list-row__main"><span class="list-row__title">Sounds</span></span><button class="switch" role="switch" aria-checked="true" aria-label="Sounds"><span class="switch__thumb"></span></button></div>
+          <div class="list-row list-row--static"><svg class="ic list-row__ic"><use href="#i-voice"/></svg><span class="list-row__main"><span class="list-row__title">Spoken updates</span></span><button class="switch" role="switch" aria-checked="false" aria-label="Spoken updates"><span class="switch__thumb"></span></button></div>
+          <button class="list-row"><svg class="ic list-row__ic"><use href="#i-diagnostics"/></svg><span class="list-row__main"><span class="list-row__title">Help &amp; diagnostics</span></span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+          <button class="list-row list-row--danger"><svg class="ic list-row__ic"><use href="#i-trash"/></svg><span class="list-row__main"><span class="list-row__title">Discard ride</span></span></button></div></div>
+        <footer class="sheet__actions"><button class="btn btn--primary btn--xl"><svg class="ic ic--fill"><use href="#i-play"/></svg>Resume</button></footer>
+      </section>
+    </div>
+    <div class="ks-box stack">
+      <p class="ks-l">.dialog (2 actions; 3 actions stack)</p>
+      <div class="dialog" role="alertdialog" aria-labelledby="d1"><h2 class="dialog__title" id="d1">Finish this ride?</h2>
+        <p class="dialog__body">32:10 · 15.42 km will be saved. Tip: press and hold to finish straight away.</p>
+        <div class="dialog__actions"><button class="btn">Keep riding</button><button class="btn btn--primary">Finish and save</button></div></div>
+      <div class="dialog" role="alertdialog" aria-labelledby="d2"><h2 class="dialog__title" id="d2">Pick up where you left off?</h2>
+        <p class="dialog__body">Unfinished ride from Wed 25 Nov, 18:12 — 23:41 · 11.25 km · 238 kcal.</p>
+        <div class="dialog__actions"><button class="btn btn--primary">Resume ride</button><button class="btn">Save ride</button><button class="btn btn--danger">Discard</button></div></div>
+    </div>
+    <div class="ks-box stack" style="--gap:10px">
+      <p class="ks-l">.toast · --lap · --cue · --warn · --error · .toast__action</p>
+      <div class="toast" role="status"><span class="toast__text">Ride deleted</span><button class="toast__action">Undo</button></div>
+      <div class="toast toast--lap" role="status"><svg class="ic toast__ic"><use href="#i-flag"/></svg><span class="toast__text">Lap <b>2</b> · <b>10:00</b> · <b>172</b> W (+6) · 85 rpm · 141 bpm</span></div>
+      <div class="toast toast--cue" role="status"><svg class="ic toast__ic"><use href="#i-target"/></svg><span class="toast__text">Halfway — 15:00 to go</span></div>
+      <div class="toast toast--warn" role="status"><svg class="ic toast__ic"><use href="#i-heart"/></svg><span class="toast__text">Heart-rate strap lost — reconnecting</span></div>
+      <div class="toast toast--error" role="status"><svg class="ic toast__ic"><use href="#i-warning"/></svg><span class="toast__text">This file isn't a Momentum backup.</span></div>
+      <div class="toast" role="status"><svg class="ic toast__ic"><use href="#i-refresh"/></svg><span class="toast__text">A new version of Momentum is ready.</span><button class="toast__action">Reload</button></div>
+    </div>
+    <div class="ks-box stack" style="--gap:10px">
+      <p class="ks-l">.banner--danger · --info (+ .banner__actions .btn--text) · --warn</p>
+      <div class="banner banner--danger" role="status"><svg class="ic banner__ic"><use href="#i-warning"/></svg><span class="banner__text"><b>Rides can't be saved in this browser mode.</b> Open Momentum normally to keep your rides.</span></div>
+      <div class="banner banner--info" role="status"><svg class="ic banner__ic"><use href="#i-refresh"/></svg><span class="banner__text">Update ready</span><span class="banner__actions"><button class="btn btn--text">Reload</button></span></div>
+      <div class="banner banner--info" role="status"><svg class="ic banner__ic"><use href="#i-info"/></svg><span class="banner__text">Saved after 60 minutes paused.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ DATA DISPLAY -->
+<section class="ks-sec" id="data">
+  <h2>Data display and HTML charts <small>§4.8, §10.4–10.12</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.big3 + .big3__caption</p>
+      <div class="big3"><div class="big3__item"><div class="big3__val">32:10</div><div class="big3__label">Time</div></div>
+        <div class="big3__item"><div class="big3__val">15.42</div><div class="big3__label">km</div></div>
+        <div class="big3__item"><div class="big3__val">329</div><div class="big3__label">kcal</div></div>
+        <p class="big3__caption">Elapsed 34:15 · paused 2:05</p></div>
+      <p class="ks-l">.sofar (paused sheet)</p>
+      <div class="sofar"><div class="stat"><div class="stat__val">23:41</div><div class="stat__label">Time</div></div>
+        <div class="stat"><div class="stat__val">11.25<span class="stat__unit">km</span></div><div class="stat__label">Distance</div></div>
+        <div class="stat"><div class="stat__val">238<span class="stat__unit">kcal</span></div><div class="stat__label">Calories</div></div>
+        <div class="stat"><div class="stat__val">168<span class="stat__unit">W</span></div><div class="stat__label">Avg power</div></div>
+        <div class="stat"><div class="stat__val">139<span class="stat__unit">bpm</span></div><div class="stat__label">Avg HR</div></div>
+        <div class="stat"><div class="stat__val">14:52</div><div class="stat__label">On target</div></div></div>
+      <p class="ks-l">.goalbar (--p)</p>
+      <div class="goalbar" style="--p:.79"><div class="goalbar__top"><span>30 min · Tempo</span><span>23:41 / 30:00</span></div><div class="goalbar__track"><div class="goalbar__fill"></div></div></div>
+    </div>
+    <div class="ks-box ks-col">
+      <p class="ks-l">.zone-bars (all 7 zones; .is-empty rows)</p>
+      <div class="zone-bars">
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="p1"></i><span class="zone-bar__name">Z1 Recovery<small>very easy</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p1" style="--p:.12"></i></span><span class="zone-bar__time">3:52</span><span class="zone-bar__pct">12 %</span></div>
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="p2"></i><span class="zone-bar__name">Z2 Endurance<small>all-day pace</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p2" style="--p:.30"></i></span><span class="zone-bar__time">9:39</span><span class="zone-bar__pct">30 %</span></div>
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="p3"></i><span class="zone-bar__name">Z3 Tempo<small>comfortably hard</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p3" style="--p:.36"></i></span><span class="zone-bar__time">11:30</span><span class="zone-bar__pct">36 %</span></div>
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="p4"></i><span class="zone-bar__name">Z4 Threshold<small>hard, steady breathing</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p4" style="--p:.16"></i></span><span class="zone-bar__time">5:09</span><span class="zone-bar__pct">16 %</span></div>
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="p5"></i><span class="zone-bar__name">Z5 VO2 max<small>very hard, minutes only</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p5" style="--p:.06"></i></span><span class="zone-bar__time">2:00</span><span class="zone-bar__pct">6 %</span></div>
+        <div class="zone-bar is-empty"><i class="zone-bar__sw" data-zone="p6"></i><span class="zone-bar__name">Z6 Anaerobic<small>brief, hard bursts</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p6" style="--p:0"></i></span><span class="zone-bar__time">0:00</span><span class="zone-bar__pct">0 %</span></div>
+        <div class="zone-bar is-empty"><i class="zone-bar__sw" data-zone="p7"></i><span class="zone-bar__name">Z7 Sprint<small>all-out, seconds only</small></span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="p7" style="--p:0"></i></span><span class="zone-bar__time">0:00</span><span class="zone-bar__pct">0 %</span></div>
+      </div>
+      <p class="ks-l">.zone-bars--compact (All numbers page, HR)</p>
+      <div class="zone-bars zone-bars--compact">
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="h2"></i><span class="zone-bar__name">Z2 Light</span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="h2" style="--p:.41"></i></span><span class="zone-bar__time">9:43</span><span class="zone-bar__pct">41 %</span></div>
+        <div class="zone-bar"><i class="zone-bar__sw" data-zone="h3"></i><span class="zone-bar__name">Z3 Moderate</span><span class="zone-bar__track"><i class="zone-bar__fill" data-zone="h3" style="--p:.47"></i></span><span class="zone-bar__time">11:08</span><span class="zone-bar__pct">47 %</span></div>
+      </div>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.zmix (flex-grow via --h; trailing data-zone=none)</p>
+      <div class="zmix" aria-label="Mostly zone 2 and zone 3"><i class="zmix__seg" data-zone="p1" style="--h:12"></i><i class="zmix__seg" data-zone="p2" style="--h:30"></i><i class="zmix__seg" data-zone="p3" style="--h:36"></i><i class="zmix__seg" data-zone="p4" style="--h:16"></i><i class="zmix__seg" data-zone="p5" style="--h:6"></i><i class="zmix__seg" data-zone="none" style="--h:4"></i></div>
+      <p class="ks-l">.wkbars (--h; .is-today, .is-future)</p>
+      <div class="wkbars"><div class="wkbars__col"><i class="wkbars__bar" style="--h:.54"></i><span>M</span></div><div class="wkbars__col"><i class="wkbars__bar" style="--h:0"></i><span>T</span></div>
+        <div class="wkbars__col is-today"><i class="wkbars__bar" style="--h:1"></i><span>W</span></div><div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>T</span></div>
+        <div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>F</span></div><div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>S</span></div><div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>S</span></div></div>
+      <p class="ks-l">.daystrip (.is-done, .is-today)</p>
+      <div class="daystrip"><span class="daystrip__day is-done">M</span><span class="daystrip__day is-done">T</span><span class="daystrip__day is-today">W</span><span class="daystrip__day">T</span><span class="daystrip__day">F</span><span class="daystrip__day">S</span><span class="daystrip__day">S</span></div>
+      <p class="ks-l">.lvlbars (time per level, §10.12)</p>
+      <div class="lvlbars"><div class="lvlbar"><span class="lvlbar__name">Level 7</span><span class="lvlbar__track"><i class="lvlbar__fill" style="--p:.22"></i></span><span class="lvlbar__time">7:05</span></div>
+        <div class="lvlbar"><span class="lvlbar__name">Level 8</span><span class="lvlbar__track"><i class="lvlbar__fill" style="--p:.45"></i></span><span class="lvlbar__time">14:20</span></div>
+        <div class="lvlbar"><span class="lvlbar__name">Level 9</span><span class="lvlbar__track"><i class="lvlbar__fill" style="--p:.33"></i></span><span class="lvlbar__time">10:45</span></div></div>
+      <p class="ks-l">.dq</p>
+      <p class="dq"><svg class="ic"><use href="#i-info"/></svg>Power estimated from your cadence × knob level · calibration 100 %</p>
+      <p class="dq"><svg class="ic"><use href="#i-info"/></svg>From the grips — 62 % of the ride had a reading</p>
+    </div>
+    <div class="ks-box ks-col">
+      <p class="ks-l">.month card · .month__stats · .month__trend · .cal</p>
+      <section class="month card">
+        <header class="month__head"><h2 class="month__title"><svg class="ic"><use href="#i-calendar"/></svg>November 2026</h2>
+          <div class="month__nav"><button class="icon-btn" aria-label="Previous month"><svg class="ic"><use href="#i-chevron-left"/></svg></button><button class="icon-btn" aria-label="Next month" disabled><svg class="ic"><use href="#i-chevron-right"/></svg></button></div></header>
+        <div class="month__stats"><div class="stat"><div class="stat__val">17</div><div class="stat__label">Rides</div></div><div class="stat"><div class="stat__val">11<span class="stat__unit">h</span> 15<span class="stat__unit">min</span></div><div class="stat__label">Time</div></div>
+          <div class="stat"><div class="stat__val">317</div><div class="stat__label">km</div></div><div class="stat"><div class="stat__val">6480</div><div class="stat__label">kcal</div></div></div>
+        <p class="month__trend"><svg class="ic"><use href="#i-arrow-up"/></svg>18% vs October</p>
+        <div class="cal">
+          <span class="cal__dow">M</span><span class="cal__dow">T</span><span class="cal__dow">W</span><span class="cal__dow">T</span><span class="cal__dow">F</span><span class="cal__dow">S</span><span class="cal__dow">S</span>
+          <span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><button class="cal__day has-ride">1</button>
+          <span class="cal__day">2</span><button class="cal__day has-ride">3</button><span class="cal__day">4</span><button class="cal__day has-ride">5</button><span class="cal__day">6</span><button class="cal__day has-ride">7</button><span class="cal__day">8</span>
+          <button class="cal__day has-ride">9</button><span class="cal__day">10</span><button class="cal__day has-ride">11</button><button class="cal__day has-demo">12</button><button class="cal__day has-ride">13</button><span class="cal__day">14</span><button class="cal__day has-ride">15</button>
+          <span class="cal__day">16</span><button class="cal__day has-ride">17</button><button class="cal__day has-ride">18</button><button class="cal__day has-ride">19</button><span class="cal__day">20</span><button class="cal__day has-ride">21</button><button class="cal__day has-ride">22</button>
+          <button class="cal__day has-ride">23</button><button class="cal__day has-ride">24</button><button class="cal__day has-ride is-today">25</button><span class="cal__day is-future">26</span><span class="cal__day is-future">27</span><span class="cal__day is-future">28</span><span class="cal__day is-future">29</span>
+          <span class="cal__day is-future">30</span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span>
+        </div>
+      </section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.table--efforts (rank badges) · .table--totals</p>
+      <table class="table table--efforts"><thead><tr><th>Time</th><th>W</th><th>W/kg</th><th>Rank</th><th>vs best</th></tr></thead>
+        <tbody><tr><td>5 s</td><td>312</td><td>4.16</td><td><span class="badge">3rd</span></td><td>−24 W</td></tr>
+          <tr><td>1 min</td><td>251</td><td>3.35</td><td><span class="badge">2nd</span></td><td>−6 W</td></tr>
+          <tr><td>20 min</td><td>196</td><td>2.61</td><td><span class="badge badge--pr">PR</span></td><td>+9 W</td></tr></tbody></table>
+      <div class="totals"><table class="table table--totals"><thead><tr><th>Totals</th><th>Week</th><th>Month</th><th>Year</th><th>All</th></tr></thead>
+        <tbody><tr><td>Rides</td><td>3</td><td>17</td><td>164</td><td>212</td></tr><tr><td>Time</td><td>1:38</td><td>11:15</td><td>98 h</td><td>131 h</td></tr>
+          <tr><td>km</td><td>32.5</td><td>317</td><td>2841</td><td>3790</td></tr><tr><td>kcal</td><td>655</td><td>6480</td><td>58 k</td><td>77 k</td></tr></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CHART CONTAINERS -->
+<section class="ks-sec" id="charts">
+  <h2>Chart containers <small>§4.9 — canvases are drawn by js/ui/charts.js (dev/charts.html)</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col"><section class="card"><header class="card__head"><h2 class="card__title">Power · heart rate · cadence</h2></header>
+      <figure class="chart" data-chart="ride" role="img" aria-label="Power over 32 minutes, average 168 watts, mostly zone 3">
+        <canvas class="chart__canvas"></canvas><div class="chart__readout">31:14 · 229 W · Z4 · 161 bpm · 92 rpm · level 9</div>
+        <figcaption class="chart__legend"><span class="legend-item" data-series="power">Power</span><span class="legend-item" data-series="hr">Heart rate</span><span class="legend-item" data-series="cadence">Cadence</span><span class="legend-item" data-series="level">Level</span></figcaption></figure></section></div>
+    <div class="ks-box ks-col"><section class="card"><header class="card__head"><h2 class="card__title">Power curve<span class="tag tag--est">est.</span></h2></header>
+      <figure class="chart" data-chart="curve" role="img" aria-label="Power curve"><canvas class="chart__canvas"></canvas><div class="chart__empty">Power records need power data.</div>
+        <figcaption class="chart__legend"><span class="legend-item" data-series="power">All time</span><span class="legend-item legend-item--dash" data-series="curve-90">Last 90 days</span></figcaption></figure></section></div>
+    <div class="ks-box ks-col"><section class="card"><header class="card__head"><h2 class="card__title">Minutes per week</h2></header>
+      <div class="placeholder"><p class="placeholder__caption">Ride 3 times to see trends.</p></div></section></div>
+  </div>
+</section>
+
+<!-- ============================================================ HOME BLOCKS -->
+<section class="ks-sec" id="home">
+  <h2>Home blocks <small>§4.10, §5.1 — bike card states (Ready and Not connected are in the mock-ups)</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.week--compact (short viewports / bike connected)</p>
+      <section class="card week week--compact" tabindex="0">
+        <div class="ring ring--120 week__ring" style="--p:.43"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>65</b><span>of 150 min</span></div></div>
+        <div><span class="week__big">65 of 150 min this week</span>
+          <div class="streak-line"><span class="streak-line__ic"><svg class="ic"><use href="#i-flame"/></svg></span><div><b>3-day streak</b><span>Ride today to make it 4</span></div></div></div>
+      </section>
+      <p class="ks-l">.install</p>
+      <section class="card install"><span class="install__ic"><svg class="ic"><use href="#i-install"/></svg></span>
+        <p class="install__text"><b>Install Momentum</b>Full screen, works offline, one tap from your home screen.</p>
+        <button class="btn btn--sm">Install</button><button class="icon-btn install__close" aria-label="Dismiss"><svg class="ic"><use href="#i-close"/></svg></button></section>
+      <p class="ks-l">.today — target-zone goal (.today__opt-ic[data-zone])</p>
+      <section class="card today"><header class="today__head"><h2 class="overline">Today's ride</h2><button class="btn btn--text">Change</button></header>
+        <button class="today__opt"><span class="today__opt-ic" data-zone="p3"><svg class="ic"><use href="#i-target"/></svg></span>
+          <span><span class="today__opt-title">30 min · Zone 3 Tempo</span><span class="today__opt-sub">Comfortably hard · 150–179 W · 78–85 rpm at level 9</span></span></button>
+        <div class="chips" role="group" aria-label="Ride goal"><button class="chip" aria-pressed="false">Free ride</button><button class="chip" aria-pressed="false">20 min</button><button class="chip" aria-pressed="false">30 min</button><button class="chip" aria-pressed="false">45 min</button><button class="chip" aria-pressed="true">Zone…</button></div></section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.bikecard — never paired + inline error (.bikecard__error)</p>
+      <section class="card bikecard">
+        <div class="bikecard__dev"><span class="bikecard__dev-ic"><svg class="ic"><use href="#i-bike"/></svg></span>
+          <div><span class="bikecard__name">Your bike</span><span class="bikecard__meta">Not connected yet</span></div><span class="pill"><span class="dot dot--off"></span>Not connected</span></div>
+        <p class="bikecard__error"><svg class="ic"><use href="#i-warning"/></svg>Bluetooth is off. Turn it on, then tap Connect bike.</p>
+        <button class="btn btn--primary btn--xl"><svg class="ic"><use href="#i-bluetooth"/></svg>Find my bike</button>
+        <div class="bikecard__alt"><button class="btn btn--ghost"><svg class="ic ic--sm"><use href="#i-heart"/></svg>HR strap</button><button class="btn btn--ghost"><svg class="ic ic--sm ic--fill"><use href="#i-play"/></svg>Demo ride</button></div>
+        <p class="bikecard__hint">Tip: pedal a few strokes to wake the console first.</p>
+        <button class="btn btn--text">Bike not listed?</button>
+      </section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.bikecard.is-connecting — .bikecard__steps (.is-done / .is-current)</p>
+      <section class="card bikecard is-connecting">
+        <div class="bikecard__dev"><span class="bikecard__dev-ic"><svg class="ic"><use href="#i-bike"/></svg></span>
+          <div><span class="bikecard__name">Toputure TEB6</span><span class="bikecard__meta">Last ride yesterday</span></div><span class="pill"><span class="dot dot--warn"></span>Connecting…</span></div>
+        <ol class="bikecard__steps"><li class="bikecard__step is-done">Choose ‘Toputure TEB6’ in the list</li><li class="bikecard__step is-current">Connecting…</li><li class="bikecard__step">Reading what your bike can share</li></ol>
+        <button class="btn btn--ghost">Cancel</button>
+      </section>
+      <p class="ks-l">.bikecard — asleep / reconnecting</p>
+      <section class="card bikecard">
+        <div class="bikecard__dev"><span class="bikecard__dev-ic"><svg class="ic"><use href="#i-moon"/></svg></span>
+          <div><span class="bikecard__name">Toputure TEB6</span><span class="bikecard__meta">Next try in 8 s</span></div><span class="pill"><span class="dot dot--warn"></span>Asleep</span></div>
+        <div class="bikecard__state"><h2 class="bikecard__title">Bike asleep</h2><p class="bikecard__line">Pedal or press M on the console — we'll reconnect on our own.</p></div>
+        <button class="btn btn--xl"><svg class="ic"><use href="#i-refresh"/></svg>Reconnect now</button>
+        <button class="btn btn--text">Bike not listed?</button>
+      </section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.unsupported (+ .unsupported__ic)</p>
+      <section class="card unsupported"><span class="unsupported__ic"><svg class="ic ic--lg"><use href="#i-bluetooth-off"/></svg></span>
+        <h2>Bluetooth bikes need Chrome on Android</h2>
+        <p>This browser can't talk to your bike. Open Momentum in Chrome on your Android phone. Your rides and settings stay here either way.</p>
+        <button class="btn btn--primary btn--xl"><svg class="ic"><use href="#i-copy"/></svg>Copy link</button><button class="btn btn--ghost">Try the demo ride</button></section>
+      <p class="ks-l">.level-row (inside the Ready bike card)</p>
+      <div class="level-row"><span class="level-row__label">Knob level<span>Match the knob on your bike</span></span>
+        <div class="stepper stepper--row"><button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button>
+          <button class="level-num"><span class="tile__num">8</span><span class="tile__unit">/16</span></button><button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SUMMARY BLOCKS -->
+<section class="ks-sec" id="summary">
+  <h2>Summary and detail blocks <small>§4.10, §5.4</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.celebrate--plain (no medal, no confetti)</p>
+      <header class="celebrate celebrate--plain"><h1 class="celebrate__title">Nice ride.</h1>
+        <p class="celebrate__sub">Evening ride · Wed 25 Nov, 18:12<button class="icon-btn" aria-label="Rename"><svg class="ic"><use href="#i-edit"/></svg></button></p></header>
+      <p class="ks-l">.ach strip</p>
+      <div class="ach"><article class="card ach__card"><span class="ach__ic"><svg class="ic"><use href="#i-trophy"/></svg></span><span class="ach__k">20-min power</span><span class="ach__v">196 W<span class="tag tag--est">est.</span></span><span class="ach__d">+9 W on your best</span></article>
+        <article class="card ach__card"><span class="ach__ic"><svg class="ic"><use href="#i-target"/></svg></span><span class="ach__k">Goal complete</span><span class="ach__v">30 min · Tempo</span><span class="ach__d">21:40 in Zone 3</span></article>
+        <article class="card ach__card"><span class="ach__ic"><svg class="ic"><use href="#i-flame"/></svg></span><span class="ach__k">Streak</span><span class="ach__v">4 days</span><span class="ach__d">Best: 9 days</span></article></div>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.insight.card--accent</p>
+      <section class="card card--accent insight"><span class="insight__ic"><svg class="ic"><use href="#i-sparkle"/></svg></span>
+        <h2 class="insight__title">Strong ride.</h2><p class="insight__text">Mostly <b>Endurance</b> and <b>Tempo</b>, with one strong 5-minute push. You should feel fresh again by tomorrow.</p>
+        <p class="insight__text">This week: 98 of 150 min — 52 to go.</p></section>
+      <p class="ks-l">.rpe (wrapping chips) + .rpe__caption</p>
+      <section class="card"><header class="card__head"><h2 class="card__title">How did it feel?</h2></header>
+        <div class="rpe" role="group" aria-label="How did it feel?"><button class="chip" aria-pressed="false">Easy</button><button class="chip" aria-pressed="false">Moderate</button><button class="chip" aria-pressed="true">Hard</button><button class="chip" aria-pressed="false">Very hard</button><button class="chip" aria-pressed="false">All out</button></div>
+        <p class="rpe__caption">Hard</p></section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.ftp-suggest.card--accent · .notes</p>
+      <section class="card card--accent ftp-suggest"><p>Your best 20 minutes today: 196 W. That suggests an FTP of 186 W (now 175 W).</p>
+        <div class="row"><button class="btn btn--sm">Use 186 W</button><button class="btn btn--text">Not now</button></div></section>
+      <section class="card"><header class="card__head"><h2 class="card__title">Notes</h2></header><textarea class="input notes" placeholder="How was it? Anything to remember?"></textarea></section>
+      <p class="ks-l">.resume-link (inside .sticky-cta)</p>
+      <button class="resume-link"><svg class="ic"><use href="#i-refresh"/></svg>Ended too soon? <b>Resume ride</b> · 4:51</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ HISTORY / PROGRESS BLOCKS -->
+<section class="ks-sec" id="history">
+  <h2>History and Progress blocks <small>§4.10, §5.5, §5.6</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.wk group head (sticky under the page head) · .ride-row (+ .is-highlight)</p>
+      <div class="wk"><header class="wk__head" style="position:relative;top:0"><h2 class="wk__title">This week<span class="wk__range">23–29 Nov</span><span class="badge badge--goal">Goal</span></h2>
+        <span class="wk__totals">3 rides · 1 h 38 min · 32.5 km</span><div class="wk__goal" style="--p:1"></div></header>
+        <a class="card ride-row is-highlight" href="#history"><span class="ride-row__date"><span class="ride-row__dow">Wed</span><span class="ride-row__dom">25</span></span>
+          <span class="ride-row__main"><span class="ride-row__name"><span>Evening ride</span><span class="badge badge--pr">PR</span></span><span class="ride-row__meta">18:12 · 32:10 · 15.42 km</span></span>
+          <span class="ride-row__kpi"><span class="ride-row__kpi-main">171 W<span class="tag tag--est">est.</span></span><span class="ride-row__kpi-sub">329 kcal</span></span>
+          <span class="zmix"><i class="zmix__seg" data-zone="p1" style="--h:12"></i><i class="zmix__seg" data-zone="p2" style="--h:30"></i><i class="zmix__seg" data-zone="p3" style="--h:36"></i><i class="zmix__seg" data-zone="p4" style="--h:16"></i><i class="zmix__seg" data-zone="p5" style="--h:6"></i></span></a>
+        <a class="card ride-row" href="#history"><span class="ride-row__date"><span class="ride-row__dow">Tue</span><span class="ride-row__dom">24</span></span>
+          <span class="ride-row__main"><span class="ride-row__name"><span>Demo ride with a rather long name that gets cut</span><span class="badge badge--demo">Demo</span></span><span class="ride-row__meta">07:05 · 20:05 · 8.90 km</span></span>
+          <span class="ride-row__kpi"><span class="ride-row__kpi-main">142 bpm</span><span class="ride-row__kpi-sub">142 kcal</span></span></a></div>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.streaks / .streak · .ftp</p>
+      <div class="streaks"><section class="card streak"><span class="streak__ic"><svg class="ic"><use href="#i-flame"/></svg></span><span class="streak__val">4<span>days</span></span><span class="streak__label">Ride streak</span><span class="streak__best">Best 9</span></section>
+        <section class="card streak"><span class="streak__ic"><svg class="ic"><use href="#i-ring"/></svg></span><span class="streak__val">0<span>weeks</span></span><span class="streak__label">Goal streak</span><span class="streak__best">Ride today to start one</span></section></div>
+      <section class="card ftp"><div><span class="overline">FTP</span><b>175 W</b><span>Set by you · 12 Nov · 2.33 W/kg</span></div><button class="btn btn--text card__action">Change</button></section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <p class="ks-l">.load (.load__k, data-series keys, .form-word, .placeholder)</p>
+      <section class="card load"><header class="card__head"><h2 class="card__title">Fitness &amp; form<span class="tag tag--est">est.</span></h2></header>
+        <div class="load__k"><div><div class="load__val">23</div><div class="load__label" data-series="ctl">Fitness</div></div>
+          <div><div class="load__val">30</div><div class="load__label" data-series="atl">Fatigue</div></div>
+          <div><div class="load__val">−7</div><div class="load__label" data-series="form">Form</div><span class="form-word">Balanced</span></div></div>
+        <div class="placeholder"><p class="placeholder__caption">Building your baseline — 12 more days.</p></div>
+        <p class="load__note"><b>Fitness +2 this week.</b> Fitness is your training load averaged over six weeks, fatigue over one.</p></section>
+      <p class="ks-l">.records / .record-row (+ .badge--new)</p>
+      <section class="card records"><header class="card__head"><h2 class="card__title">Records</h2></header>
+        <button class="record-row"><span class="record-row__name">Best 20 min<span class="record-row__sub">Wed 25 Nov</span></span><span class="record-row__val">196 W<span class="tag tag--est">est.</span><span class="badge badge--new">New</span></span></button>
+        <button class="record-row"><span class="record-row__name">Longest ride<span class="record-row__sub">Sun 22 Nov</span></span><span class="record-row__val">1:06:00</span></button></section>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ DIAGNOSTICS / EMPTY -->
+<section class="ks-sec" id="misc">
+  <h2>Diagnostics, empty states, placeholders <small>§4.10</small></h2>
+  <div class="ks-grid">
+    <div class="ks-box ks-col stack">
+      <section class="card"><header class="card__head"><h2 class="card__title">Connection</h2></header>
+        <dl class="diag__kv"><dt>State</dt><dd>connected</dd><dt>Name</dt><dd>Toputure TEB6</dd><dt>Protocol</dt><dd>FTMS</dd><dt>Notifications</dt><dd>4.0 / s</dd><dt>Last data</dt><dd>0.4 s ago</dd></dl></section>
+      <section class="card"><header class="card__head"><h2 class="card__title">What your bike shares</h2></header>
+        <div class="diag__caps"><div><span></span><span>Declared</span><span>Seen</span><span>Used as</span></div>
+          <div><span>Power</span><span>yes</span><span>13 W</span><span>estimate</span></div><div><span>Cadence</span><span>yes</span><span>yes</span><span>bike</span></div></div></section>
+    </div>
+    <div class="ks-box ks-col stack">
+      <section class="card"><header class="card__head"><h2 class="card__title">Log</h2></header>
+        <ol class="diag__log"><li class="diag__logrow diag__logrow--info">18:12:03 info connected · FTMS</li><li class="diag__logrow diag__logrow--tx">18:12:03 tx 2AD9 00</li>
+          <li class="diag__logrow diag__logrow--rx">18:12:04 rx 2AD2 44 02 9A 08 A8 00 …</li><li class="diag__logrow diag__logrow--error">18:14:40 error GATT operation timed out</li></ol></section>
+      <section class="card diag__tree"><details open><summary>Fitness Machine · 1826</summary><ul><li>2AD2 Indoor Bike Data · notify</li><li>2AD9 Control Point · write, indicate</li></ul></details>
+        <details><summary>Heart Rate · 180D</summary><ul><li>2A37 Measurement · notify</li></ul></details></section>
+      <code class="code">Momentum 1.0.0 · Chrome 131 · Android 14
+Bike: Toputure TEB6 · FTMS</code>
+    </div>
+    <div class="ks-box ks-col">
+      <div class="empty"><div class="empty__art"><svg class="ic ic--lg"><use href="#i-history"/></svg></div>
+        <h2 class="empty__title">No rides yet</h2><p class="empty__body">Your rides will show up here. They stay on this phone.</p>
+        <div class="empty__actions"><button class="btn btn--primary btn--xl">Start a ride</button><button class="btn btn--ghost">Try a demo ride</button></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SCREEN MOCK-UPS -->
+<section class="ks-sec" id="screens">
+  <h2>Screen mock-ups <small>iframes: the phone size drives the real media and container queries</small></h2>
+  <div class="ks-frames">
+    <figure class="ks-frame" data-frame="t-home" data-size="390x844" data-html="data-ride='idle' data-route='ride' data-lock='off'"><figcaption>Ride home — known bike, not connected <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-home-ready" data-size="390x844" data-html="data-ride='idle' data-route='ride' data-lock='off'"><figcaption>Ride home — ready (compact week) <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-live" data-size="390x844" data-sub="6:19 left · Tempo" data-html="data-ride='riding' data-route='ride' data-lock='off'"><figcaption>Live ride — portrait, target-zone ride <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-stop" data-size="390x844" data-html="data-ride='paused' data-route='ride' data-lock='off'"><figcaption>Short stop — banner, frozen numerals, toast <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-paused" data-size="390x844" data-html="data-ride='paused' data-route='ride' data-lock='off'"><figcaption>Paused sheet — auto-paused <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-live" data-size="360x640" data-sub="6:19 left · Tempo" data-html="data-ride='riding' data-route='ride' data-lock='on'"><figcaption>Live ride — 360 × 640, locked (trend hidden) <code>360 × 640</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-live" data-size="844x390" data-sub="79% · 6:19 left" data-html="data-ride='riding' data-route='ride' data-lock='off'"><figcaption>Live ride — landscape (phone on the console) <code>844 × 390</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-paused" data-size="844x390" data-html="data-ride='paused' data-route='ride' data-lock='off'"><figcaption>Paused — landscape side sheet <code>844 × 390</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-home-ready" data-size="844x390" data-html="data-ride='idle' data-route='ride' data-lock='off'"><figcaption>Ride home — landscape (rail, two columns) <code>844 × 390</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-summary" data-size="390x844" data-html="data-ride='idle' data-route='summary' data-lock='off'"><figcaption>Post-ride summary — top <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-history" data-size="390x844" data-html="data-ride='idle' data-route='history' data-lock='off'"><figcaption>History <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-progress" data-size="390x844" data-html="data-ride='idle' data-route='progress' data-lock='off'"><figcaption>Progress <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-settings" data-size="390x844" data-html="data-ride='idle' data-route='settings' data-lock='off'"><figcaption>Settings <code>390 × 844</code></figcaption></figure>
+    <figure class="ks-frame" data-frame="t-onb" data-size="390x844" data-html="data-ride='idle' data-route='ride' data-lock='off'"><figcaption>Onboarding — step 2 <code>390 × 844</code></figcaption></figure>
+  </div>
+</section>
+
+<!-- Shared tab bars (pasted into templates by the script: {{TABS:ride}} etc.) -->
+<template id="t-tabs">
+  <nav class="tabbar" aria-label="Main">
+    <a class="tab" href="#/ride" data-tab="ride"><span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-bike"/></svg></span><span class="tab__label">Ride</span></a>
+    <a class="tab" href="#/history" data-tab="history"><span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></span><span class="tab__label">History</span></a>
+    <a class="tab" href="#/progress" data-tab="progress"><span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg></span><span class="tab__label">Progress</span></a>
+    <a class="tab" href="#/settings" data-tab="settings"><span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="tab__label">Settings</span></a>
+  </nav>
+</template>
+
+<template id="t-home">
+  <main id="view" class="view"><div class="page"><div class="page__body home">
+    <header class="greet"><p class="greet__date">Wednesday 25 November</p><h1 class="greet__title">Good evening, Alex</h1></header>
+    <section class="card week" tabindex="0" aria-label="This week: 65 of 150 minutes">
+      <div class="ring ring--120 week__ring" style="--p:.43"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>65</b><span>of 150 min</span></div></div>
+      <div><span class="overline">This week</span><span class="week__big">85 min to go</span><span class="week__sub">5 days left · about 17 min a day</span>
+        <div class="streak-line"><span class="streak-line__ic"><svg class="ic"><use href="#i-flame"/></svg></span><div><b>3-day streak</b><span>Ride today to make it 4</span></div></div></div>
+      <div class="daystrip"><span class="daystrip__day is-done">M</span><span class="daystrip__day is-done">T</span><span class="daystrip__day is-today">W</span><span class="daystrip__day">T</span><span class="daystrip__day">F</span><span class="daystrip__day">S</span><span class="daystrip__day">S</span></div>
+    </section>
+    <section class="card today"><header class="today__head"><h2 class="overline">Today's ride</h2><button class="btn btn--text">Change</button></header>
+      <button class="today__opt"><span class="today__opt-ic"><svg class="ic"><use href="#i-infinity"/></svg></span><span><span class="today__opt-title">Free ride</span><span class="today__opt-sub">Ride as long as you like — the ring shows your week.</span></span></button>
+      <div class="chips" role="group" aria-label="Ride goal"><button class="chip" aria-pressed="true">Free ride</button><button class="chip" aria-pressed="false">20 min</button><button class="chip" aria-pressed="false">30 min</button><button class="chip" aria-pressed="false">45 min</button><button class="chip" aria-pressed="false">10 km</button><button class="chip" aria-pressed="false">300 kcal</button><button class="chip" aria-pressed="false">Zone…</button></div></section>
+    <section class="card bikecard">
+      <div class="bikecard__dev"><span class="bikecard__dev-ic"><svg class="ic"><use href="#i-bike"/></svg></span>
+        <div><span class="bikecard__name">Toputure TEB6</span><span class="bikecard__meta">Last ride yesterday</span></div><span class="pill"><span class="dot dot--off"></span>Not connected</span></div>
+      <button class="btn btn--primary btn--xl"><svg class="ic"><use href="#i-bluetooth"/></svg>Connect bike</button>
+      <p class="bikecard__hint">In the list, choose ‘Toputure TEB6’.</p>
+      <div class="bikecard__alt"><button class="btn btn--ghost"><svg class="ic ic--sm"><use href="#i-heart"/></svg>HR strap</button><button class="btn btn--ghost"><svg class="ic ic--sm ic--fill"><use href="#i-play"/></svg>Demo ride</button></div>
+      <p class="bikecard__hint">Tip: pedal a few strokes to wake the console first.</p>
+    </section>
+  </div></div></main>
+  {{TABS:ride}}
+</template>
+
+<template id="t-home-ready">
+  <main id="view" class="view"><div class="page"><div class="page__body home">
+    <header class="greet"><p class="greet__date">Wednesday 25 November</p><h1 class="greet__title">Good evening, Alex</h1></header>
+    <section class="card week week--compact" tabindex="0" aria-label="This week: 65 of 150 minutes">
+      <div class="ring ring--64 week__ring" style="--p:.43"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>65</b></div></div>
+      <div><span class="week__big">65 of 150 min this week</span><div class="streak-line"><span class="streak-line__ic"><svg class="ic"><use href="#i-flame"/></svg></span><div><b>3-day streak</b><span>Ride today to make it 4</span></div></div></div>
+    </section>
+    <section class="card today"><header class="today__head"><h2 class="overline">Today's ride</h2><button class="btn btn--text">Change</button></header>
+      <button class="today__opt"><span class="today__opt-ic" data-zone="p3"><svg class="ic"><use href="#i-target"/></svg></span><span><span class="today__opt-title">30 min · Zone 3 Tempo</span><span class="today__opt-sub">Comfortably hard · 150–179 W · 78–85 rpm at level 9</span></span></button>
+      <div class="chips" role="group" aria-label="Ride goal"><button class="chip" aria-pressed="false">Free ride</button><button class="chip" aria-pressed="false">20 min</button><button class="chip" aria-pressed="false">30 min</button><button class="chip" aria-pressed="false">45 min</button><button class="chip" aria-pressed="true">Zone…</button><button class="chip" aria-pressed="false">Custom…</button></div></section>
+    <section class="card bikecard">
+      <div class="bikecard__dev"><span class="bikecard__dev-ic"><svg class="ic"><use href="#i-bike"/></svg></span>
+        <div><span class="bikecard__name">Toputure TEB6</span><span class="bikecard__live">80 rpm · <svg class="ic ic--xs"><use href="#i-heart"/></svg>92 · 148 W<span class="tag tag--est">est.</span></span></div>
+        <span class="pill"><span class="dot dot--ok"></span>Connected</span></div>
+      <div class="level-row"><span class="level-row__label">Knob level<span>Match the knob on your bike</span></span>
+        <div class="stepper stepper--row"><button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button>
+          <button class="level-num" aria-label="Knob level 8 of 16. Choose level"><span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+          <button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
+      <div class="bikecard__state"><h2 class="bikecard__title">Ready — start pedalling</h2><p class="bikecard__line">Recording starts on its own.</p></div>
+      <button class="btn btn--primary btn--xl"><svg class="ic ic--fill"><use href="#i-play"/></svg>Start ride</button>
+      <div class="bikecard__alt"><button class="btn btn--ghost"><svg class="ic ic--sm"><use href="#i-heart"/></svg>HR strap</button><button class="btn btn--ghost">Disconnect</button></div>
+    </section>
+  </div></div></main>
+  {{TABS:ride}}
+</template>
+
+<!-- Ride header + Main page pieces shared by the live templates ({{RHEAD}}, {{DASH}}, {{RC}}). -->
+<template id="t-rhead">
+  <h1 class="u-sr">Ride in progress</h1>
+  <div class="rhead__goal ring ring--52" style="--p:.79" role="img" aria-label="Goal 79 percent"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><span class="rhead__pct">79%</span></div></div>
+  <div class="rhead__time"><span class="rhead__clock" aria-hidden="true">23:41</span>{{SUBLINE}}</div>
+  <div class="rhead__chips"><button class="chip-ic" aria-label="Bike: connected"><svg class="ic"><use href="#i-bike"/></svg><span class="dot dot--ok"></span></button>
+    <button class="chip-ic" aria-label="Heart rate: connected"><svg class="ic"><use href="#i-heart"/></svg><span class="dot dot--ok"></span></button>
+    {{MORECHIP}}</div>
+  <div class="rhead__dist"><b>11.25</b><span>km</span></div>
+</template>
+
+<template id="t-dash">
+  <div class="ride__page dash" data-page="main">
+    <section class="hero" data-zone="{{HZ}}" data-metric="power" role="group" tabindex="0" aria-label="Power, 172 watts, estimated, zone 3, Tempo">
+      <div class="hero__top"><span class="hero__label"><svg class="ic ic--sm"><use href="#i-power"/></svg>Power<span class="tag tag--est">est.</span></span>
+        {{PILL}}</div>
+      <div class="hero__value" aria-hidden="true"><span class="hero__num">{{W}}</span><span class="hero__unit">W</span></div>
+      <div class="zbar" aria-hidden="true" style="--pos:{{POS}}"><i class="zbar__seg" data-zone="p1"></i><i class="zbar__seg" data-zone="p2"></i>
+        <i class="zbar__seg {{ON}} is-target" data-zone="p3"></i><i class="zbar__seg" data-zone="p4"></i><i class="zbar__seg" data-zone="p5"></i>
+        <i class="zbar__seg" data-zone="p6"></i><i class="zbar__seg" data-zone="p7"></i><b class="zbar__marker"></b></div>
+      <div class="hero__foot"><span class="on-target on-target--in"><svg class="ic ic--sm"><use href="#i-check"/></svg>On target · 14:52</span>
+        <span class="hero__ctx"><span class="hero__avg">avg <b>168</b> · </span><b>86%</b> FTP</span></div>
+    </section>
+    <div class="tiles2">
+      <div class="tile tile--big" data-metric="cadence" data-slot="b1" role="group" tabindex="0" aria-label="Cadence, 84 rpm, target 81 to 89">
+        <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-cadence"/></svg>Cadence</span>
+          <span class="tgt-chip tgt-chip--met"><svg class="ic"><use href="#i-check"/></svg>81–89</span></div>
+        <div class="tile__val"><span class="tile__num">{{RPM}}</span><span class="tile__unit">rpm</span><span class="tile__aux">avg <b>82</b></span></div></div>
+      <div class="tile tile--big tile--level" data-metric="level" data-slot="b2" role="group" aria-label="Knob level 8 of 16">
+        <div class="tile__main"><span class="tile__label"><svg class="ic"><use href="#i-level"/></svg>Level</span>
+          <button class="level-num" aria-haspopup="dialog" aria-label="Knob level 8 of 16. Choose level"><span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+          <span class="tgt-chip" aria-label="Turn to level 9"><svg class="ic"><use href="#i-arrow-up"/></svg><span class="tgt-chip__word">turn to </span>9</span></div>
+        <div class="stepper"><button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button>
+          <button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button></div></div>
+    </div>
+    <div class="tiles3">
+      <div class="tile tile--sm" data-metric="heartRate" data-slot="s1" role="group" tabindex="0" aria-label="Heart rate, 142 bpm, zone 3">
+        <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-heart"/></svg>BPM<span class="ztag" data-zone="h3">Z3</span></span></div>
+        <div class="tile__val"><span class="tile__num">142</span></div><div class="tile__foot">78% max</div></div>
+      <div class="tile tile--sm" data-metric="distance" data-slot="s2" role="group" tabindex="0" aria-label="Distance, 11.2 km">
+        <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-route"/></svg>KM</span></div>
+        <div class="tile__val"><span class="tile__num">11.2</span></div></div>
+      <div class="tile tile--sm" data-metric="kcal" data-slot="s3" role="group" tabindex="0" aria-label="Calories, 260, estimated">
+        <div class="tile__top"><span class="tile__label"><svg class="ic"><use href="#i-flame"/></svg>KCAL<span class="tag tag--est">est.</span></span></div>
+        <div class="tile__val"><span class="tile__num">260</span></div><div class="tile__foot">239 kJ</div></div>
+    </div>
+    <div class="trend"><span class="trend__label">Power · last 10 min</span><canvas class="chart__canvas" data-chart="trend" aria-hidden="true"></canvas></div>
+  </div>
+</template>
+
+<template id="t-live">
+  <main id="view" class="view"><div class="ride">
+    {{RHEAD}}
+    <div class="ride__pages">
+      {{DASH}}
+      <div class="ride__page" data-page="numbers"><div class="nums">
+        <section class="nums__group card"><header class="nums__head"><h2 class="nums__title">Right now</h2><span class="nums__meta">23:41 · Lap 3</span></header>
+          <div class="nums__grid"><div class="nstat" tabindex="0"><div class="nstat__label">Power 3 s<span class="tag tag--est">est.</span></div><span class="nstat__val">172</span><span class="nstat__unit">W</span></div>
+            <div class="nstat" tabindex="0"><div class="nstat__label">Cadence</div><span class="nstat__val">84</span><span class="nstat__unit">rpm</span></div>
+            <div class="nstat" tabindex="0"><div class="nstat__label">Heart rate</div><span class="nstat__val">142</span><span class="nstat__unit">bpm</span></div></div></section></div></div>
+      <div class="ride__page" data-page="graph"><div class="graph"><div class="graph__bar"><div class="seg" role="group" aria-label="Window"><button class="seg__btn" aria-pressed="true">Whole ride</button><button class="seg__btn" aria-pressed="false">Last 10 min</button></div></div>
+        <figure class="chart" data-chart="lanes" role="img" aria-label="Power, heart rate and cadence"><canvas class="chart__canvas"></canvas></figure></div></div>
+      <div class="ride__page" data-page="laps"><div class="laps"><section class="lapcard card"><header class="lapcard__head"><span>Lap 3</span><span>started at 20:00</span></header><div class="lapcard__time">3:41</div></section></div></div>
+    </div>
+    <nav class="pager" aria-label="Ride pages"><button class="pager__dot" aria-current="true" aria-label="Main"></button><button class="pager__dot" aria-label="All numbers"></button><button class="pager__dot" aria-label="Graph"></button><button class="pager__dot" aria-label="Laps"></button></nav>
+    <div class="rc"><button class="rc__lap"><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="rc__count">3</span></button>
+      <button class="rc__pause"><svg class="ic ic--fill"><use href="#i-pause"/></svg>Pause</button></div>
+  </div></main>
+  <div id="toast-root" class="toast-root"></div>
+</template>
+
+<template id="t-stop">
+  <main id="view" class="view"><div class="ride is-frozen">
+    {{RHEAD}}
+    <div class="banner banner--warn ride__banner" role="status"><svg class="ic banner__ic"><use href="#i-pause"/></svg><span class="banner__text">Paused · pedal to carry on</span><span class="banner__actions u-num">0:07</span></div>
+    <div class="ride__pages">{{DASH}}</div>
+    <nav class="pager" aria-label="Ride pages"><button class="pager__dot" aria-current="true" aria-label="Main"></button><button class="pager__dot" aria-label="All numbers"></button><button class="pager__dot" aria-label="Graph"></button><button class="pager__dot" aria-label="Laps"></button></nav>
+    <div class="rc"><button class="rc__lap" disabled><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="rc__count">3</span></button>
+      <button class="rc__pause"><svg class="ic ic--fill"><use href="#i-play"/></svg>Resume</button></div>
+  </div></main>
+  <div id="toast-root" class="toast-root"><div class="toast toast--cue" role="status"><svg class="ic toast__ic"><use href="#i-target"/></svg><span class="toast__text">Halfway — 15:00 to go</span></div></div>
+</template>
+
+<template id="t-paused">
+  <main id="view" class="view"><div class="ride">
+    {{RHEAD}}
+    <div class="ride__pages is-dim">{{DASH}}</div>
+    <nav class="pager" aria-label="Ride pages"><button class="pager__dot" aria-current="true" aria-label="Main"></button><button class="pager__dot" aria-label="All numbers"></button><button class="pager__dot" aria-label="Graph"></button><button class="pager__dot" aria-label="Laps"></button></nav>
+    <div class="rc"><button class="rc__lap" disabled><svg class="ic"><use href="#i-flag"/></svg>Lap<span class="rc__count">3</span></button>
+      <button class="rc__pause"><svg class="ic ic--fill"><use href="#i-play"/></svg>Resume</button></div>
+  </div></main>
+  <div id="overlay-root">
+    <div class="scrim"></div>
+    <section class="sheet sheet--pause" role="dialog" aria-modal="true" aria-labelledby="p-title">
+      <div class="sheet__body">
+        <header class="pause__head"><span class="pause__ic"><svg class="ic ic--lg"><use href="#i-cadence"/></svg></span>
+          <div><h2 class="pause__title" id="p-title">Auto-paused</h2><p class="pause__line">Start pedalling to resume</p></div>
+          <div class="pause__timer"><b class="u-num">0:42</b><small>Paused</small></div>
+          <button class="icon-btn pause__more" aria-label="Ride menu"><svg class="ic"><use href="#i-more"/></svg></button></header>
+        <div class="sofar"><div class="stat"><div class="stat__val">23:41</div><div class="stat__label">Time</div></div>
+          <div class="stat"><div class="stat__val">11.25<span class="stat__unit">km</span></div><div class="stat__label">Distance</div></div>
+          <div class="stat"><div class="stat__val">260<span class="stat__unit">kcal</span></div><div class="stat__label">Calories</div></div>
+          <div class="stat"><div class="stat__val">168<span class="stat__unit">W</span></div><div class="stat__label">Avg power</div></div>
+          <div class="stat"><div class="stat__val">139<span class="stat__unit">bpm</span></div><div class="stat__label">Avg HR</div></div>
+          <div class="stat"><div class="stat__val">14:52</div><div class="stat__label">On target</div></div></div>
+        <div class="goalbar" style="--p:.79"><div class="goalbar__top"><span>30 min · Tempo</span><span>23:41 / 30:00</span></div><div class="goalbar__track"><div class="goalbar__fill"></div></div></div>
+        <div class="pause__level"><span>Knob level</span><div class="stepper stepper--row"><button class="stepper__btn" aria-label="Level down"><svg class="ic"><use href="#i-minus"/></svg></button>
+          <button class="level-num" aria-label="Knob level 8 of 16. Choose level"><span class="tile__num">8</span><span class="tile__unit">/16</span></button>
+          <button class="stepper__btn" aria-label="Level up"><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
+        <p class="pause__hint"><svg class="ic"><use href="#i-moon"/></svg>Your bike sleeps after 4 minutes without pedalling — pedal or press M to wake it.</p>
+      </div>
+      <footer class="sheet__actions"><button class="btn btn--primary btn--xl"><svg class="ic ic--fill"><use href="#i-play"/></svg>Resume</button>
+        <button class="btn btn--hold" aria-describedby="hold-hint"><span class="btn__fill" aria-hidden="true"></span><span class="btn__label"><svg class="ic ic--sm ic--fill"><use href="#i-stop"/></svg>Hold to finish</span></button>
+        <span id="hold-hint" class="u-sr">Press and hold, or activate to confirm.</span></footer>
+    </section>
+  </div>
+</template>
+
+<template id="t-summary">
+  <main id="view" class="view"><div class="page">
+    <header class="topbar"><button class="icon-btn" aria-label="Close"><svg class="ic"><use href="#i-close"/></svg></button>
+      <span class="topbar__title"><svg class="ic"><use href="#i-check"/></svg>Ride saved</span>
+      <button class="icon-btn" aria-label="Share"><svg class="ic"><use href="#i-share"/></svg></button></header>
+    <div class="page__body">
+      <header class="celebrate"><div class="confetti" aria-hidden="true"></div>
+        <span class="celebrate__medal"><svg class="ic"><use href="#i-trophy"/></svg></span>
+        <p class="celebrate__over">New personal best</p>
+        <h1 class="celebrate__title">20-min power · 196 W<span class="tag tag--est">est.</span></h1>
+        <p class="celebrate__sub">Evening ride · Wed 25 Nov, 18:12<button class="icon-btn" aria-label="Rename"><svg class="ic"><use href="#i-edit"/></svg></button></p></header>
+      <div class="big3"><div class="big3__item"><div class="big3__val">32:10</div><div class="big3__label">Time</div></div>
+        <div class="big3__item"><div class="big3__val">15.42</div><div class="big3__label">km</div></div>
+        <div class="big3__item"><div class="big3__val">350</div><div class="big3__label">kcal</div></div>
+        <p class="big3__caption">Elapsed 34:15 · paused 2:05</p></div>
+      <div class="ach"><article class="card ach__card"><span class="ach__ic"><svg class="ic"><use href="#i-trophy"/></svg></span><span class="ach__k">20-min power</span><span class="ach__v">196 W<span class="tag tag--est">est.</span></span><span class="ach__d">+9 W on your best</span></article>
+        <article class="card ach__card"><span class="ach__ic"><svg class="ic"><use href="#i-target"/></svg></span><span class="ach__k">Goal complete</span><span class="ach__v">30 min · Tempo</span><span class="ach__d">21:40 in Zone 3</span></article>
+        <article class="card ach__card"><span class="ach__ic"><svg class="ic"><use href="#i-flame"/></svg></span><span class="ach__k">Streak</span><span class="ach__v">4 days</span><span class="ach__d">Best: 9 days</span></article></div>
+      <section class="card card--accent insight"><span class="insight__ic"><svg class="ic"><use href="#i-sparkle"/></svg></span>
+        <h2 class="insight__title">Strong ride.</h2><p class="insight__text">Mostly <b>Endurance</b> and <b>Tempo</b>, with one strong 5-minute push. You should feel fresh again by tomorrow.</p></section>
+      <section class="card"><header class="card__head"><h2 class="card__title">How did it feel?</h2></header>
+        <div class="rpe" role="group" aria-label="How did it feel?"><button class="chip" aria-pressed="false">Easy</button><button class="chip" aria-pressed="false">Moderate</button><button class="chip" aria-pressed="true">Hard</button><button class="chip" aria-pressed="false">Very hard</button><button class="chip" aria-pressed="false">All out</button></div>
+        <p class="rpe__caption">Hard</p></section>
+      <section class="card"><header class="card__head"><h2 class="card__title">Power<span class="tag tag--est">est.</span></h2></header>
+        <div class="stats4"><div class="stat"><div class="stat__val">171<span class="stat__unit">W</span></div><div class="stat__label">Avg</div></div><div class="stat"><div class="stat__val">179<span class="stat__unit">W</span></div><div class="stat__label">NP</div></div>
+          <div class="stat"><div class="stat__val">312<span class="stat__unit">W</span></div><div class="stat__label">Max</div></div><div class="stat"><div class="stat__val">0.90</div><div class="stat__label">IF</div></div></div>
+        <p class="dq"><svg class="ic"><use href="#i-info"/></svg>Power estimated from your cadence × knob level · calibration 100 %</p></section>
+    </div>
+    <div class="sticky-cta"><button class="resume-link"><svg class="ic"><use href="#i-refresh"/></svg>Ended too soon? <b>Resume ride</b> · 4:51</button>
+      <button class="btn btn--primary btn--xl">Done</button></div>
+  </div></main>
+</template>
+
+<template id="t-history">
+  <main id="view" class="view"><div class="page">
+    <header class="page__head"><h1 class="page__title">History</h1><div class="page__actions"><button class="icon-btn" aria-label="Backup and restore"><svg class="ic"><use href="#i-more"/></svg></button></div></header>
+    <div class="page__body">
+      <section class="month card">
+        <header class="month__head"><h2 class="month__title"><svg class="ic"><use href="#i-calendar"/></svg>November 2026</h2>
+          <div class="month__nav"><button class="icon-btn" aria-label="Previous month"><svg class="ic"><use href="#i-chevron-left"/></svg></button><button class="icon-btn" aria-label="Next month" disabled><svg class="ic"><use href="#i-chevron-right"/></svg></button></div></header>
+        <div class="month__stats"><div class="stat"><div class="stat__val">17</div><div class="stat__label">Rides</div></div><div class="stat"><div class="stat__val">11<span class="stat__unit">h</span> 15<span class="stat__unit">m</span></div><div class="stat__label">Time</div></div>
+          <div class="stat"><div class="stat__val">317</div><div class="stat__label">km</div></div><div class="stat"><div class="stat__val">6480</div><div class="stat__label">kcal</div></div></div>
+        <p class="month__trend"><svg class="ic"><use href="#i-arrow-up"/></svg>18% vs October</p>
+        <div class="cal">
+          <span class="cal__dow">M</span><span class="cal__dow">T</span><span class="cal__dow">W</span><span class="cal__dow">T</span><span class="cal__dow">F</span><span class="cal__dow">S</span><span class="cal__dow">S</span>
+          <span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><button class="cal__day has-ride">1</button>
+          <span class="cal__day">2</span><button class="cal__day has-ride">3</button><span class="cal__day">4</span><button class="cal__day has-ride">5</button><span class="cal__day">6</span><button class="cal__day has-ride">7</button><span class="cal__day">8</span>
+          <button class="cal__day has-ride">9</button><span class="cal__day">10</span><button class="cal__day has-ride">11</button><button class="cal__day has-demo">12</button><button class="cal__day has-ride">13</button><span class="cal__day">14</span><button class="cal__day has-ride">15</button>
+          <span class="cal__day">16</span><button class="cal__day has-ride">17</button><button class="cal__day has-ride">18</button><button class="cal__day has-ride">19</button><span class="cal__day">20</span><button class="cal__day has-ride">21</button><button class="cal__day has-ride">22</button>
+          <button class="cal__day has-ride">23</button><button class="cal__day has-ride">24</button><button class="cal__day has-ride is-today">25</button><span class="cal__day is-future">26</span><span class="cal__day is-future">27</span><span class="cal__day is-future">28</span><span class="cal__day is-future">29</span>
+          <span class="cal__day is-future">30</span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span><span class="cal__day is-out"></span></div>
+      </section>
+      <div class="wk"><header class="wk__head"><h2 class="wk__title">This week<span class="wk__range">23–29 Nov</span></h2><span class="wk__totals">3 rides · 1 h 38 min · 32.5 km</span></header>
+          <div class="wkbars"><div class="wkbars__col"><i class="wkbars__bar" style="--h:.54"></i><span>M</span></div><div class="wkbars__col"><i class="wkbars__bar" style="--h:.33"></i><span>T</span></div>
+            <div class="wkbars__col is-today"><i class="wkbars__bar" style="--h:.54"></i><span>W</span></div><div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>T</span></div><div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>F</span></div>
+            <div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>S</span></div><div class="wkbars__col is-future"><i class="wkbars__bar" style="--h:0"></i><span>S</span></div></div>
+          <div class="wk__goal" style="--p:.65"></div>
+        <a class="card ride-row" href="#/ride/r1"><span class="ride-row__date"><span class="ride-row__dow">Wed</span><span class="ride-row__dom">25</span></span>
+          <span class="ride-row__main"><span class="ride-row__name"><span>Evening ride</span><span class="badge badge--pr">PR</span></span><span class="ride-row__meta">18:12 · 32:10 · 15.42 km</span></span>
+          <span class="ride-row__kpi"><span class="ride-row__kpi-main">171 W<span class="tag tag--est">est.</span></span><span class="ride-row__kpi-sub">350 kcal</span></span>
+          <span class="zmix"><i class="zmix__seg" data-zone="p1" style="--h:12"></i><i class="zmix__seg" data-zone="p2" style="--h:30"></i><i class="zmix__seg" data-zone="p3" style="--h:36"></i><i class="zmix__seg" data-zone="p4" style="--h:16"></i><i class="zmix__seg" data-zone="p5" style="--h:6"></i></span></a>
+        <a class="card ride-row" href="#/ride/r2"><span class="ride-row__date"><span class="ride-row__dow">Tue</span><span class="ride-row__dom">24</span></span>
+          <span class="ride-row__main"><span class="ride-row__name"><span>Recovery spin</span></span><span class="ride-row__meta">07:05 · 20:05 · 8.90 km</span></span>
+          <span class="ride-row__kpi"><span class="ride-row__kpi-main">118 W<span class="tag tag--est">est.</span></span><span class="ride-row__kpi-sub">156 kcal</span></span>
+          <span class="zmix"><i class="zmix__seg" data-zone="p1" style="--h:40"></i><i class="zmix__seg" data-zone="p2" style="--h:60"></i></span></a>
+        <a class="card ride-row" href="#/ride/r3"><span class="ride-row__date"><span class="ride-row__dow">Mon</span><span class="ride-row__dom">23</span></span>
+          <span class="ride-row__main"><span class="ride-row__name"><span>Tempo ride</span><span class="badge badge--goal">Goal</span></span><span class="ride-row__meta">18:40 · 45:20 · 21.40 km</span></span>
+          <span class="ride-row__kpi"><span class="ride-row__kpi-main">149 W<span class="tag tag--est">est.</span></span><span class="ride-row__kpi-sub">440 kcal</span></span>
+          <span class="zmix"><i class="zmix__seg" data-zone="p1" style="--h:10"></i><i class="zmix__seg" data-zone="p2" style="--h:44"></i><i class="zmix__seg" data-zone="p3" style="--h:40"></i><i class="zmix__seg" data-zone="p4" style="--h:6"></i></span></a>
+      </div>
+    </div>
+  </div></main>
+  {{TABS:history}}
+</template>
+
+<template id="t-progress">
+  <main id="view" class="view"><div class="page">
+    <header class="page__head"><h1 class="page__title">Progress</h1></header>
+    <div class="page__body">
+      <section class="card goal">
+        <div class="ring ring--132 goal__ring" style="--p:.65"><svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true"><circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg><div class="ring__center"><b>98</b><span>of 150 min</span></div></div>
+        <div><span class="overline">Weekly goal · 65%</span><span class="goal__big">52 min to go</span><span class="goal__sub">4 days left · about 13 min a day</span>
+          <button class="btn btn--ghost btn--sm"><svg class="ic"><use href="#i-edit"/></svg>Edit goal</button></div>
+        <div class="daystrip"><span class="daystrip__day is-done">M</span><span class="daystrip__day is-done">T</span><span class="daystrip__day is-done is-today">W</span><span class="daystrip__day">T</span><span class="daystrip__day">F</span><span class="daystrip__day">S</span><span class="daystrip__day">S</span></div>
+      </section>
+      <div class="streaks"><section class="card streak"><span class="streak__ic"><svg class="ic"><use href="#i-flame"/></svg></span><span class="streak__val">4<span>days</span></span><span class="streak__label">Ride streak</span><span class="streak__best">Best 9</span></section>
+        <section class="card streak"><span class="streak__ic"><svg class="ic"><use href="#i-ring"/></svg></span><span class="streak__val">6<span>weeks</span></span><span class="streak__label">Goal streak</span><span class="streak__best">Best 11</span></section></div>
+      <section class="card load"><header class="card__head"><h2 class="card__title">Fitness &amp; form<span class="tag tag--est">est.</span></h2></header>
+        <div class="load__k"><div><div class="load__val">23</div><div class="load__label" data-series="ctl">Fitness</div></div><div><div class="load__val">30</div><div class="load__label" data-series="atl">Fatigue</div></div>
+          <div><div class="load__val">−7</div><div class="load__label" data-series="form">Form</div><span class="form-word">Balanced</span></div></div>
+        <figure class="chart" data-chart="fitness" role="img" aria-label="Fitness 23, fatigue 30, form minus 7"><canvas class="chart__canvas"></canvas></figure>
+        <p class="load__note"><b>Fitness +2 this week.</b> Fitness is your training load averaged over six weeks, fatigue over one. Form is fitness minus fatigue — slightly negative means you're building.</p></section>
+      <section class="card"><header class="card__head"><h2 class="card__title">Minutes per week</h2></header><div class="placeholder"><p class="placeholder__caption">Ride 3 times to see trends.</p></div></section>
+    </div>
+  </div></main>
+  {{TABS:progress}}
+</template>
+
+<template id="t-settings">
+  <main id="view" class="view"><div class="page">
+    <header class="page__head"><h1 class="page__title">Settings</h1></header>
+    <div class="page__body">
+      <div class="banner banner--info" role="status"><svg class="ic banner__ic"><use href="#i-refresh"/></svg><span class="banner__text">Update ready</span><span class="banner__actions"><button class="btn btn--text">Reload</button></span></div>
+      <div><h2 class="list__title">You</h2><div class="list">
+        <button class="list-row"><span class="list-row__main"><span class="list-row__title">Name</span><span class="list-row__sub">Used in the greeting. Optional.</span></span><span class="list-row__value">Alex</span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+        <div class="list-row list-row--stack"><span class="list-row__main"><span class="list-row__title">Units</span></span><div class="seg" role="group" aria-label="Units"><button class="seg__btn" aria-pressed="true">Metric · kg, km</button><button class="seg__btn" aria-pressed="false">Imperial · lb, mi</button></div></div>
+        <button class="list-row"><span class="list-row__main"><span class="list-row__title">Weight</span><span class="list-row__sub">Used for watts per kg and calories.</span></span><span class="list-row__value">75 kg</span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+        <button class="list-row"><span class="list-row__main"><span class="list-row__title">FTP</span><span class="list-row__sub">The power you could hold for about an hour.</span></span><span class="list-row__value">150 W · provisional</span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button></div></div>
+      <div><h2 class="list__title">Riding</h2><div class="list">
+        <div class="list-row list-row--static"><span class="list-row__main"><span class="list-row__title">Start automatically when I pedal</span><span class="list-row__sub">Recording starts after 2 seconds of pedalling.</span></span><button class="switch" role="switch" aria-checked="true" aria-label="Start automatically"><span class="switch__thumb"></span></button></div>
+        <div class="list-row list-row--static"><span class="list-row__main"><span class="list-row__title">Lock the screen while riding</span><span class="list-row__sub">Locks after 10 seconds without a touch while you ride.</span></span><button class="switch" role="switch" aria-checked="false" aria-label="Lock the screen while riding"><span class="switch__thumb"></span></button></div>
+        <div class="list-row list-row--stack"><span class="list-row__main"><span class="list-row__title">Number size</span><span class="list-row__sub">Size of the numbers on the ride screen.</span></span><div class="seg" role="group" aria-label="Number size"><button class="seg__btn" aria-pressed="false">S</button><button class="seg__btn" aria-pressed="true">M</button><button class="seg__btn" aria-pressed="false">L</button></div></div></div></div>
+      <div><h2 class="list__title">App</h2><div class="list">
+        <button class="list-row"><svg class="ic list-row__ic"><use href="#i-diagnostics"/></svg><span class="list-row__main"><span class="list-row__title">Diagnostics</span></span><svg class="ic list-row__chev"><use href="#i-chevron-right"/></svg></button>
+        <div class="list-row list-row--static"><span class="list-row__main"><span class="list-row__title">Version</span></span><span class="list-row__value">1.0.0 · Update ready</span></div></div></div>
+    </div>
+  </div></main>
+  {{TABS:settings}}
+</template>
+
+<template id="t-onb">
+  <main id="view" class="view"></main>
+  <div id="overlay-root"><div class="onb" role="dialog" aria-modal="true" aria-labelledby="o-title">
+    <div class="onb__top"><div class="onb__dots" aria-label="Step 2 of 3"><span class="onb__dot"></span><span class="onb__dot is-current"></span><span class="onb__dot"></span></div><button class="btn btn--text onb__skip">Skip</button></div>
+    <div class="onb__step">
+      <h1 class="onb__title" id="o-title">A little about you</h1>
+      <p class="onb__lead">So calories, zones and power fit you. Change it any time in Settings.</p>
+      <div class="field"><span class="field__label">Units</span><div class="seg" role="group" aria-label="Units"><button class="seg__btn" aria-pressed="true">Metric · kg, km</button><button class="seg__btn" aria-pressed="false">Imperial · lb, mi</button></div></div>
+      <div class="field"><span class="field__label">Weight</span><div class="num-stepper"><button class="num-stepper__btn" aria-label="Less"><svg class="ic"><use href="#i-minus"/></svg></button><button class="num-stepper__value">75<span class="num-stepper__unit">kg</span></button><button class="num-stepper__btn" aria-label="More"><svg class="ic"><use href="#i-plus"/></svg></button></div></div>
+      <label class="field"><span class="field__label">Age (optional)</span><input class="input" inputmode="decimal" value="45"><span class="field__hint">Estimated max heart rate: 176 bpm · <button class="link" type="button">I know mine</button></span></label>
+      <div class="field" role="radiogroup" aria-label="FTP"><span class="field__label">FTP — the power you could hold for about an hour</span>
+        <div class="choice" role="radio" aria-checked="false" tabindex="-1"><span class="choice__radio"></span><span class="choice__title">I know my FTP</span><span class="choice__sub">Enter it in watts</span></div>
+        <div class="choice" role="radio" aria-checked="true" tabindex="0"><span class="choice__radio"></span><span class="choice__title">Not sure — work it out for me</span><span class="choice__sub">We'll suggest one after a ride with 20 solid minutes.</span></div></div>
+    </div>
+    <div class="onb__actions"><button class="btn btn--primary btn--xl">Continue</button></div>
+  </div></div>
+</template>
+
+<script>
+  /* Builds each mock-up as a same-origin srcdoc iframe: shared pieces ({{RHEAD}}, {{DASH}}, {{TABS:x}}) are pasted from
+     <template>s, the sprite is copied in, and the Main-page trend gets fake 5-s bars so the cockpit reads true. */
+  (() => {
+    const css = new URL('../css/app.css', location.href).href;
+    const sprite = document.getElementById('ks-sprite').outerHTML;
+    const tpl = (id) => document.getElementById(id).innerHTML;
+    const PILL_Z3 = '<span class="zone-pill" aria-label="Zone 3, Tempo, comfortably hard"><span class="zone-pill__n">Z3</span>Tempo</span>';
+    const PILL_PAUSED = '<span class="zone-pill" data-zone="none">Paused</span>';
+    const MORE = '<button class="chip-ic" aria-label="Ride menu"><svg class="ic"><use href="#i-more"/></svg></button>';
+    const LOCK = '<button class="chip-ic chip-ic--lock" style="--p:0" aria-label="Screen locked — hold to unlock"><svg class="ic"><use href="#i-lock"/></svg></button>';
+    const fill = (s, map) => {
+      for (let i = 0; i < 4; i += 1) {
+        s = s.replace(/\{\{(\w+)(?::(\w+))?\}\}/g, (m, k, arg) => (k in map ? (typeof map[k] === 'function' ? map[k](arg) : map[k]) : m));
+      }
+      return s;
+    };
+    for (const fig of document.querySelectorAll('[data-frame]')) {
+      const [w, h] = fig.dataset.size.split('x').map(Number);
+      const attrs = fig.dataset.html || '';
+      const paused = attrs.includes("'paused'");
+      const map = {
+        RHEAD: tpl('t-rhead'), DASH: tpl('t-dash'),
+        TABS: (tab) => tpl('t-tabs').replace(`data-tab="${tab}"`, `data-tab="${tab}" aria-current="page"`),
+        SUBLINE: paused ? '<span class="rhead__sub is-paused"><svg class="ic"><use href="#i-pause"/></svg>Paused · 6:19 left</span>'
+                        : `<span class="rhead__sub"><span class="rhead__left">${fig.dataset.sub || ''}</span></span>`,
+        MORECHIP: attrs.includes("data-lock='on'") ? LOCK : MORE,
+        HZ: paused ? 'none' : 'p3', PILL: paused ? PILL_PAUSED : PILL_Z3, W: paused ? '0' : '172', POS: paused ? '0' : '.39',
+        ON: paused ? '' : 'is-on', RPM: paused ? '0' : '84',
+      };
+      const body = fill(tpl(fig.dataset.frame), map);
+      const iframe = document.createElement('iframe');
+      iframe.width = w; iframe.height = h; iframe.loading = 'eager';
+      iframe.title = fig.querySelector('figcaption').textContent;
+      iframe.srcdoc = `<!doctype html><html lang="en" ${attrs}><head><meta charset="utf-8">`
+        + `<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${css}"></head>`
+        + `<body class="app">${sprite}${body}</body></html>`;
+      iframe.addEventListener('load', () => paintTrends(iframe.contentDocument, paused));
+      fig.prepend(iframe);
+    }
+    function paintTrends(doc, frozen) {
+      if (!doc) return;
+      const root = getComputedStyle(doc.documentElement);
+      const zoneColor = (w) => root.getPropertyValue(`--pz${[0, 110, 150, 180, 210, 240, 300].filter((b) => w >= b).length}`).trim();
+      for (const cv of doc.querySelectorAll('canvas[data-chart="trend"]')) {
+        const r = cv.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const dpr = 2; cv.width = r.width * dpr; cv.height = r.height * dpr;
+        const g = cv.getContext('2d'); g.scale(dpr, dpr);
+        const top = 18, H = r.height - top, max = 300, n = 120, bw = r.width / n;
+        g.fillStyle = 'rgb(255 255 255 / .08)';
+        g.fillRect(0, top + H * (1 - 180 / max), r.width, H * 30 / max);
+        for (let i = 0; i < n; i += 1) {
+          const w = 160 + 14 * Math.sin(i / 5) + 9 * Math.sin(i * 1.7) + (i > 70 && i < 80 ? 70 : 0) + (i < 12 ? -60 + i * 5 : 0);
+          g.globalAlpha = frozen ? .5 : .85; g.fillStyle = zoneColor(w);
+          g.fillRect(i * bw + .5, top + H * (1 - w / max), Math.max(1, bw - 1), H * w / max);
+        }
+        g.globalAlpha = 1; g.strokeStyle = 'rgb(168 175 189 / .6)'; g.setLineDash([3, 3]);
+        const y = Math.round(top + H * (1 - 200 / max)) + .5;
+        g.beginPath(); g.moveTo(0, y); g.lineTo(r.width - 22, y); g.stroke();
+        g.fillStyle = root.getPropertyValue('--c-text-3').trim(); g.font = '700 10px system-ui'; g.fillText('FTP', r.width - 19, y + 3);
+      }
+    }
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+# Momentum
+
+A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes): live stats, goals, a ride log and progress charts, on your Android phone. It's a web app: nothing to download from a store, no account, and your rides stay on your phone.
+
+**Open it:** https://didierduval.github.io/momentum-bike/ (in Chrome on Android)
+
+## Install on your phone
+
+1. Open the link above in **Chrome** on your Android phone.
+2. Tap **Install** when Momentum offers it, or Chrome's **⋮** menu → **Add to Home screen** → **Install**.
+3. Start Momentum from its home-screen icon. It opens full screen and works offline.
+
+## Your first ride
+
+1. **Wake the bike's console:** pedal a few strokes or press **M**. The console turns itself off after about 4 minutes of rest.
+2. In Momentum, tap **Find my bike**, then pick **Toputure TEB6** in Chrome's list. After you reopen the app, Chrome usually asks again: tap **Connect bike** and pick the bike.
+3. Set the **knob level** in the app to the position of the knob on your bike (1–16). The bike can't send its knob position, and the app needs it to estimate your power.
+4. Start pedalling. The ride starts on its own and pauses when you stop. Hold the handlebar grips if you want your heart rate.
+5. To end the ride, tap **Pause**, then press and hold **Hold to finish**.
+
+## If the bike doesn't show up
+
+- Close any other app that connects to the bike: **FitShow**, **Zwift**, **Kinomap**. The bike talks to one app at a time.
+- In Android **Settings → Bluetooth**, if *Toputure TEB6* is listed as a paired device, tap it and choose **Forget**. A paired bike can be hidden from Chrome's list.
+- Make sure Bluetooth is on and that Chrome is allowed to find nearby devices (Android asks the first time).
+- Still nothing? Tap **Bike not listed?** → **Show all devices** and pick the bike from the full list.
+- **Settings → Diagnostics → Copy report** collects what the bike sends, to help find the problem.
+
+## About the numbers
+
+- The TEB6 only measures **cadence**. Speed and distance are worked out from cadence. **Power** is estimated from your cadence and the knob level, so those values carry an **est.** tag. If the watts feel too high or too low, adjust **Settings → Power calibration**.
+- Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen).
+- Set your weight, age and FTP in **Settings** so calories, zones and training load fit you.
+
+## Your data
+
+Rides are stored only in this browser on your phone. Use **Settings → Back up all rides** now and then: uninstalling the app or clearing Chrome's data deletes them. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
+
+## Updating the site
+
+The site is served by GitHub Pages straight from the `main` branch (**Settings → Pages → Deploy from a branch → main, / (root)**). Every push to `main` goes live about a minute later.
+
+- Keep the empty **`.nojekyll`** file at the root. It turns off GitHub's Jekyll build, which otherwise fails on the design notes in `docs/` and publishes nothing. Without Jekyll the branch is published exactly as it is (including `docs/` and `dev/`), so keep local files such as `.claude/` out of it; `.gitignore` already skips that folder.
+- To ship an update, change `APP_VERSION` in `js/app.js` and `VERSION` in `sw.js` to the same new value (the tests check that they match). Installed copies then download the new version and offer **Reload**.
+
+## For developers
+
+Plain HTML, CSS and JavaScript modules, with no dependencies and no build step.
+
+```
+npm test        # unit tests (Node 24+)
+npm run serve   # http://localhost:5173
+```
+
+Useful URL flags on localhost: `?demo=1` (simulated bike), `?db=<name>` (separate database), `?nolock=1` (no one-window lock), `?sw=1` (enable the service worker). `dev/seed.html` fills a separate database with realistic rides (localhost only). Design and protocol notes are in [`docs/`](docs/).

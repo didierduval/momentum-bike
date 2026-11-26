@@ -1,0 +1,3 @@
+# Local tooling: never published (GitHub Pages serves the whole branch as-is once .nojekyll turns Jekyll off)
+.claude/
+node_modules/

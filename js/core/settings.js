@@ -1,0 +1,479 @@
+// Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation and
+// the derived profile helpers (effective FTP / max HR). Pure: no DOM, no storage — app.js persists the
+// object through js/data/db.js (kv 'settings').
+// Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
+// docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
+
+import { KM_PER_MI } from './format.js';
+
+/** Schema version written by mergeSettings(). */
+export const SETTINGS_VERSION = 2;
+
+/** W/kg behind the provisional FTP used while `profile.ftp` is null (§10 D1: 75 kg → 150 W). */
+export const PROVISIONAL_FTP_WKG = 2.0;
+
+const M_PER_MI = KM_PER_MI * 1000;
+const EPS = 1e-6;
+const NUM_SCALE = { s: 0.9, m: 1, l: 1.1 };
+
+/**
+ * @typedef {{ type: 'free'|'time'|'distance'|'kcal'|'zone',
+ *   value: number|null,   // time & zone: seconds of moving time; distance: metres; kcal: kcal; free: null
+ *   zone: 1|2|3|4|5|null  // only for type 'zone'
+ * }} RideGoal
+ * @typedef {object} Settings  the v2 shape of DEFAULT_SETTINGS (CONTRACT_CHANGES §1.1)
+ */
+
+/** Defaults (CONTRACT_CHANGES §1.1). Deep-frozen: use mergeSettings() or deepClone() for a mutable copy. */
+export const DEFAULT_SETTINGS = deepFreeze({
+  version: 2,
+  onboarded: false,
+  profileSkipped: false,
+  units: 'metric',
+  theme: 'dark',
+  profile: {
+    name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
+    ftp: null, ftpSource: null, ftpSetAt: null,
+    maxHr: null, restHr: null, hrZoneMethod: 'max',
+  },
+  goals: { weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null } },
+  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
+  feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false },
+  bike: {
+    lastId: null, lastName: null, levels: 16, level: 8,
+    powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
+    wheelMm: 2105, demo: false,
+  },
+  hrm: { lastId: null, lastName: null },
+  data: { lastBackupAt: null, ftpDismissedW: null },
+});
+
+/** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
+export const LIMITS = deepFreeze({
+  weightKg: { min: 30, max: 250 },
+  heightCm: { min: 120, max: 230 },
+  age: { min: 10, max: 100 },                      // birthYear range = nowYear − 100 … nowYear − 10
+  ftp: { min: 50, max: 600 },                      // also data.ftpDismissedW
+  maxHr: { min: 120, max: 230 },
+  restHr: { min: 30, max: 100 },
+  weeklyMinutes: { min: 30, max: 1200, step: 10 },
+  levels: { min: 4, max: 32 },
+  powerCalibration: { min: 50, max: 200, step: 5 },
+  nameLength: 30,
+  deviceStringLength: 128,
+  autoLapMin: [0, 5, 10],
+  autoLapKm: [0, 5, 10, 8.04672, 16.09344],        // 5 / 10 km or 5 / 10 mi
+});
+
+/** Ride-goal ranges (CONTRACT_CHANGES §1.3). Distance counts whole km or mi (the rider's units). */
+export const GOAL_LIMITS = deepFreeze({
+  time: { min: 300, max: 14400, step: 300 },
+  distance: { min: 1, max: 200, step: 1 },
+  kcal: { min: 50, max: 2000, step: 50 },
+  zone: { min: 600, max: 7200, step: 300, default: 1800 },
+  zones: [1, 2, 3, 4, 5],
+});
+
+/** Allowed values of every enum setting (CONTRACT_CHANGES §1.2). */
+export const OPTIONS = deepFreeze({
+  units: ['metric', 'imperial'],
+  theme: ['dark'],
+  sex: ['male', 'female'],
+  ftpSource: ['user', 'suggested'],
+  hrZoneMethod: ['max', 'hrr'],
+  goalType: ['free', 'time', 'distance', 'kcal', 'zone'],
+  voiceEvery: ['km', '5min', 'lap'],
+  primary: ['power', 'cadence', 'hr', 'speed'],
+  numberSize: ['s', 'm', 'l'],
+  powerSource: ['auto', 'estimate', 'bike'],
+  speedSource: ['bike', 'power'],
+  calorieSource: ['power', 'hr', 'bike'],
+});
+
+// ---- merge, validate, migrate ------------------------------------------------------------
+
+/**
+ * Validate stored settings against the v2 schema: merge onto the defaults, drop unknown keys, clamp or
+ * reset invalid values (CONTRACT_CHANGES §1.2) and migrate v1 objects (§1.4). A value of the wrong type
+ * takes the default. Never throws.
+ * @param {unknown} saved stored settings in any shape (null / garbage → defaults)
+ * @param {{ nowYear?: number }} [opts] nowYear: year for the birth-year range (default: the current year)
+ * @returns {Settings} a fresh, mutable object
+ */
+export function mergeSettings(saved, opts) {
+  try {
+    return buildSettings(asObject(saved), validYear(opts?.nowYear));
+  } catch {
+    return deepClone(DEFAULT_SETTINGS);
+  }
+}
+
+/**
+ * Apply a partial update (what `ctx.saveSettings(patch)` needs) and re-validate. Plain objects merge key by
+ * key, anything else replaces; `goals.ride` is replaced whole (a RideGoal is one value). Never throws.
+ * @param {unknown} current current settings
+ * @param {unknown} patch e.g. `{ profile: { ftp: 186, ftpSource: 'suggested', ftpSetAt: now } }`
+ * @param {{ nowYear?: number }} [opts]
+ * @returns {Settings}
+ */
+export function patchSettings(current, patch, opts) {
+  try {
+    const p = asObject(patch);
+    const merged = mergeDeep(deepClone(asObject(current)), p);
+    if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'ride')) merged.goals.ride = deepClone(p.goals.ride);
+    return mergeSettings(merged, opts);
+  } catch {
+    return mergeSettings(current, opts);
+  }
+}
+
+function buildSettings(src, nowYear) {
+  const D = DEFAULT_SETTINGS;
+  const units = oneOf(src.units, OPTIONS.units, D.units);
+  return {
+    version: SETTINGS_VERSION,
+    onboarded: bool(src.onboarded, D.onboarded),
+    profileSkipped: bool(src.profileSkipped, D.profileSkipped),
+    units,
+    theme: oneOf(src.theme, OPTIONS.theme, D.theme),
+    profile: buildProfile(asObject(src.profile), nowYear),
+    goals: buildGoals(asObject(src.goals), units),
+    ride: buildRide(asObject(src.ride)),
+    feedback: buildFeedback(asObject(src.feedback)),
+    display: buildDisplay(asObject(src.display)),
+    bike: buildBike(asObject(src.bike), isLegacy(src)),
+    hrm: buildDevice(asObject(src.hrm)),
+    data: buildData(asObject(src.data)),
+  };
+}
+
+function buildProfile(p, nowYear) {
+  const D = DEFAULT_SETTINGS.profile;
+  const ftp = intOrNull(p.ftp, LIMITS.ftp);
+  const years = { min: nowYear - LIMITS.age.max, max: nowYear - LIMITS.age.min };
+  return {
+    name: cleanName(p.name),
+    weightKg: clampOr(p.weightKg, LIMITS.weightKg, D.weightKg),
+    heightCm: clampOr(p.heightCm, LIMITS.heightCm, D.heightCm),
+    birthYear: intOrNull(p.birthYear, years),
+    sex: oneOf(p.sex, OPTIONS.sex, null),
+    ftp,
+    ftpSource: ftp === null ? null : oneOf(p.ftpSource, OPTIONS.ftpSource, null),   // no FTP → no source
+    ftpSetAt: epochOrNull(p.ftpSetAt),
+    maxHr: intOrNull(p.maxHr, LIMITS.maxHr),
+    restHr: intOrNull(p.restHr, LIMITS.restHr),
+    hrZoneMethod: oneOf(p.hrZoneMethod, OPTIONS.hrZoneMethod, D.hrZoneMethod),   // 'hrr' kept without restHr
+  };
+}
+
+function buildGoals(g, units) {
+  const D = DEFAULT_SETTINGS.goals;
+  return {
+    weeklyMinutes: stepClampOr(g.weeklyMinutes, LIMITS.weeklyMinutes, D.weeklyMinutes),
+    ride: validateRideGoal(g.ride, units),
+  };
+}
+
+function buildRide(r) {
+  const D = DEFAULT_SETTINGS.ride;
+  return {
+    autoStart: bool(r.autoStart, D.autoStart),
+    autoPause: bool(r.autoPause, D.autoPause),
+    autoLapKm: listed(r.autoLapKm, LIMITS.autoLapKm, D.autoLapKm),
+    autoLapMin: listed(r.autoLapMin, LIMITS.autoLapMin, D.autoLapMin),
+    autoLock: bool(r.autoLock, D.autoLock),
+  };
+}
+
+function buildFeedback(f) {
+  const D = DEFAULT_SETTINGS.feedback;
+  return {
+    sounds: bool(f.sounds, D.sounds),
+    haptics: bool(f.haptics, D.haptics),
+    voice: bool(f.voice, D.voice),
+    voiceEvery: oneOf(f.voiceEvery, OPTIONS.voiceEvery, D.voiceEvery),
+  };
+}
+
+function buildDisplay(d) {
+  const D = DEFAULT_SETTINGS.display;
+  return {
+    keepAwake: bool(d.keepAwake, D.keepAwake),
+    primary: oneOf(d.primary, OPTIONS.primary, D.primary),
+    numberSize: oneOf(d.numberSize, OPTIONS.numberSize, D.numberSize),
+    fullscreen: bool(d.fullscreen, D.fullscreen),
+  };
+}
+
+function buildBike(b, legacy) {
+  const D = DEFAULT_SETTINGS.bike;
+  const levels = intOrNull(b.levels, LIMITS.levels) ?? D.levels;
+  return {
+    ...buildDevice(b),
+    levels,
+    level: clamp(Math.round(isNum(b.level) ? b.level : D.level), 1, levels),
+    powerSource: oneOf(b.powerSource, OPTIONS.powerSource, D.powerSource),
+    powerCalibration: calibrationOf(b, legacy),
+    speedSource: oneOf(b.speedSource === 'auto' ? 'bike' : b.speedSource, OPTIONS.speedSource, D.speedSource),
+    calorieSource: oneOf(b.calorieSource === 'auto' ? 'power' : b.calorieSource, OPTIONS.calorieSource,
+      D.calorieSource),
+    wheelMm: isNum(b.wheelMm) && b.wheelMm > 0 ? b.wheelMm : D.wheelMm,
+    demo: bool(b.demo, D.demo),
+  };
+}
+
+/** v1 `powerScale` (a factor) becomes the v2 percentage, rounded to 5 and clamped (§1.4). */
+function calibrationOf(b, legacy) {
+  const lim = LIMITS.powerCalibration;
+  if (legacy && isNum(b.powerScale)) return stepClamp(b.powerScale * 100, lim);
+  return stepClampOr(b.powerCalibration, lim, DEFAULT_SETTINGS.bike.powerCalibration);
+}
+
+function buildDevice(d) {
+  return { lastId: deviceString(d.lastId), lastName: deviceString(d.lastName) };
+}
+
+function buildData(d) {
+  return { lastBackupAt: epochOrNull(d.lastBackupAt), ftpDismissedW: intOrNull(d.ftpDismissedW, LIMITS.ftp) };
+}
+
+function isLegacy(src) {
+  return !(isNum(src.version) && src.version >= SETTINGS_VERSION);
+}
+
+// ---- ride goal ------------------------------------------------------------------------------
+
+/**
+ * Normalise a ride goal (CONTRACT_CHANGES §1.3). Values snap to their step and clamp to the range; a
+ * distance snaps to whole km or mi of `units`. Unknown type, missing / non-positive value or a bad zone
+ * → the free goal; a zone goal without a duration gets 1800 s. Extra keys are dropped. Never throws.
+ * @param {unknown} goal
+ * @param {'metric'|'imperial'} [units]
+ * @returns {RideGoal}
+ */
+export function validateRideGoal(goal, units = 'metric') {
+  const g = asObject(goal);
+  switch (g.type) {
+    case 'time': return steppedGoal('time', g.value, GOAL_LIMITS.time);
+    case 'kcal': return steppedGoal('kcal', g.value, GOAL_LIMITS.kcal);
+    case 'distance': return distanceGoal(g.value, units);
+    case 'zone': return zoneGoal(g);
+    default: return freeGoal();
+  }
+}
+
+function freeGoal() {
+  return { type: 'free', value: null, zone: null };
+}
+
+function steppedGoal(type, value, lim) {
+  if (!isNum(value) || value <= 0) return freeGoal();
+  return { type, value: stepClamp(value, lim), zone: null };
+}
+
+function distanceGoal(value, units) {
+  if (!isNum(value) || value <= 0) return freeGoal();
+  const unitM = units === 'imperial' ? M_PER_MI : 1000;
+  const lim = GOAL_LIMITS.distance;
+  const count = clamp(Math.round(value / unitM), lim.min, lim.max);
+  return { type: 'distance', value: Math.round(count * unitM * 1000) / 1000, zone: null };
+}
+
+function zoneGoal(g) {
+  if (!GOAL_LIMITS.zones.includes(g.zone)) return freeGoal();
+  const lim = GOAL_LIMITS.zone;
+  const value = isNum(g.value) && g.value > 0 ? stepClamp(g.value, lim) : lim.default;
+  return { type: 'zone', value, zone: g.zone };
+}
+
+// ---- derived profile values (§1.5, §10 D1) -----------------------------------------------
+
+/**
+ * FTP to compute with: the rider's own, else the provisional 2.0 W/kg × weight rounded to 5 W
+ * (kept within 50–600 W). Null only when there is no usable weight either.
+ * @param {object|null|undefined} profile settings.profile (or a profile frozen on a ride)
+ * @returns {{ watts: number, provisional: boolean } | null}
+ */
+export function effectiveFtp(profile) {
+  const p = asObject(profile);
+  if (isNum(p.ftp) && p.ftp > 0) return { watts: Math.round(p.ftp), provisional: false };
+  if (!isNum(p.weightKg) || p.weightKg <= 0) return null;
+  const watts = clamp(roundTo(PROVISIONAL_FTP_WKG * p.weightKg, 5), LIMITS.ftp.min, LIMITS.ftp.max);
+  return { watts, provisional: true };
+}
+
+/**
+ * Age from a birth year (birthday unknown, so simply nowYear − birthYear).
+ * @param {number|null} birthYear
+ * @param {number} [nowYear] defaults to the current year
+ * @returns {number|null} null when unknown or in the future
+ */
+export function ageFromBirthYear(birthYear, nowYear = currentYear()) {
+  if (!isNum(birthYear) || !isNum(nowYear)) return null;
+  const age = Math.round(nowYear) - Math.round(birthYear);
+  return age >= 0 ? age : null;
+}
+
+/**
+ * Max heart rate to compute with: the rider's own, else Tanaka round(208 − 0.7 × age).
+ * @param {object|null|undefined} profile
+ * @param {number} [nowYear] defaults to the current year
+ * @returns {number|null} null when neither max HR nor birth year is known
+ */
+export function effectiveMaxHr(profile, nowYear = currentYear()) {
+  const p = asObject(profile);
+  if (isNum(p.maxHr) && p.maxHr > 0) return Math.round(p.maxHr);
+  const age = ageFromBirthYear(p.birthYear, nowYear);
+  return age === null ? null : Math.round(208 - 0.7 * age);
+}
+
+/**
+ * Where effectiveMaxHr() comes from, for the "max HR 182 (from age)" copy.
+ * @param {object|null|undefined} profile
+ * @param {number} [nowYear]
+ * @returns {'user'|'age'|null}
+ */
+export function maxHrSource(profile, nowYear = currentYear()) {
+  const p = asObject(profile);
+  if (isNum(p.maxHr) && p.maxHr > 0) return 'user';
+  return ageFromBirthYear(p.birthYear, nowYear) === null ? null : 'age';
+}
+
+/**
+ * Heart-rate zone method actually used: 'hrr' needs a resting HR, otherwise 'max' (§1.2).
+ * @param {object|null|undefined} profile
+ * @returns {'max'|'hrr'}
+ */
+export function effectiveHrZoneMethod(profile) {
+  const p = asObject(profile);
+  return p.hrZoneMethod === 'hrr' && isNum(p.restHr) && p.restHr > 0 ? 'hrr' : 'max';
+}
+
+/**
+ * `--num-scale` for the ride numbers: s → 0.9, m → 1, l → 1.1 (anything else → 1).
+ * @param {object|null|undefined} display settings.display
+ * @returns {number}
+ */
+export function numScale(display) {
+  const size = asObject(display).numberSize;
+  return typeof size === 'string' && Object.hasOwn(NUM_SCALE, size) ? NUM_SCALE[size] : 1;
+}
+
+// ---- plain-data helpers -----------------------------------------------------------------------
+
+/**
+ * Deep copy of JSON-like data (plain objects, arrays, primitives). Other objects are shared as-is.
+ * The copy is never frozen, so it is safe to use on DEFAULT_SETTINGS.
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+export function deepClone(value) {
+  if (Array.isArray(value)) return value.map(deepClone);
+  if (!isPlainObject(value)) return value;
+  const out = {};
+  for (const [key, v] of Object.entries(value)) setOwn(out, key, deepClone(v));
+  return out;
+}
+
+function mergeDeep(base, patch) {
+  for (const [key, v] of Object.entries(patch)) {
+    const both = Object.hasOwn(base, key) && isPlainObject(base[key]) && isPlainObject(v);
+    setOwn(base, key, both ? mergeDeep(base[key], v) : deepClone(v));
+  }
+  return base;
+}
+
+/** Plain assignment, except a "__proto__" key stays an own data property (no prototype change). */
+function setOwn(obj, key, value) {
+  if (key === '__proto__') {
+    Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+  } else {
+    obj[key] = value;
+  }
+}
+
+function deepFreeze(obj) {
+  for (const v of Object.values(obj)) if (v !== null && typeof v === 'object') deepFreeze(v);
+  return Object.freeze(obj);
+}
+
+// ---- validators --------------------------------------------------------------------------------
+
+function isNum(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function isPlainObject(v) {
+  if (v === null || typeof v !== 'object') return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function asObject(v) {
+  return isPlainObject(v) ? v : {};
+}
+
+function currentYear() {
+  return new Date().getFullYear();
+}
+
+function validYear(y) {
+  return isNum(y) ? Math.round(y) : currentYear();
+}
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function roundTo(v, step) {
+  return Math.round(v / step) * step;
+}
+
+function bool(v, fallback) {
+  return typeof v === 'boolean' ? v : fallback;
+}
+
+function oneOf(v, list, fallback) {
+  return list.includes(v) ? v : fallback;
+}
+
+/** A number equal (± 1e-6) to one of `list` → that list value, else the fallback. */
+function listed(v, list, fallback) {
+  if (!isNum(v)) return fallback;
+  return list.find((x) => Math.abs(x - v) < EPS) ?? fallback;
+}
+
+function clampOr(v, { min, max }, fallback) {
+  return isNum(v) ? clamp(v, min, max) : fallback;
+}
+
+function stepClamp(v, { min, max, step }) {
+  return clamp(roundTo(v, step), min, max);
+}
+
+function stepClampOr(v, lim, fallback) {
+  return isNum(v) ? stepClamp(v, lim) : fallback;
+}
+
+/** Rounded to an integer; outside [min, max] → null. */
+function intOrNull(v, { min, max }) {
+  if (!isNum(v)) return null;
+  const n = Math.round(v);
+  return n >= min && n <= max ? n : null;
+}
+
+function epochOrNull(v) {
+  return isNum(v) && v > 0 ? v : null;
+}
+
+function deviceString(v) {
+  return typeof v === 'string' && Array.from(v).length <= LIMITS.deviceStringLength ? v : null;
+}
+
+/** Trimmed, at most 30 characters (code points, so an emoji is never cut in half). */
+function cleanName(v) {
+  if (typeof v !== 'string') return DEFAULT_SETTINGS.profile.name;
+  return Array.from(v.trim()).slice(0, LIMITS.nameLength).join('').trim();
+}

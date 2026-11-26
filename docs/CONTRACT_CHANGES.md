@@ -1,0 +1,697 @@
+# Contract changes required by the Momentum UX (v1)
+
+Companion to `docs/UX_SPEC.md`. Everything here **extends** `docs/ARCHITECTURE.md`; items marked **CHANGED**
+alter an existing shape or default, **NEW** items are additive, **REMOVED** items disappear. Module owners fold these
+into `ARCHITECTURE.md` when they implement them (same rule as the contract: never silently change a shape another
+module consumes). UX section references (`UX §x`) point into `docs/UX_SPEC.md`.
+
+Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-free and are unit-tested with
+`node --test`, `null` = no value, internal units canonical (W, rpm, km/h, m, bpm, kcal, kJ, s, epoch ms).
+
+---
+
+## 0. Summary
+
+| Area | Change |
+|---|---|
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. |
+| BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
+| Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
+| Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
+| New pure modules | `js/ride/sources.js`, `js/ride/slots.js`, `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). |
+| App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix. |
+| Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
+| UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
+| Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+
+---
+
+## 1. Settings (`js/core/settings.js`)
+
+### 1.1 `DEFAULT_SETTINGS` (v2)
+```js
+export const DEFAULT_SETTINGS = {
+  version: 2,                                   // CHANGED (was 1)
+  onboarded: false,
+  profileSkipped: false,                        // NEW  onboarding skipped → first summary shows the profile nudge
+  units: 'metric',                              //      'metric' | 'imperial'
+  theme: 'dark',                                // CHANGED v1 accepts only 'dark' (light theme is future)
+  profile: {
+    name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,   // sex: 'male'|'female'|null
+    ftp: null,
+    ftpSource: null,                            // NEW  'user' | 'suggested' | null
+    ftpSetAt: null,                             // NEW  epoch ms of the last FTP change
+    maxHr: null, restHr: null,
+    hrZoneMethod: 'max',                        // NEW  'max' (% of max HR) | 'hrr' (heart-rate reserve)
+  },
+  goals: {                                      // NEW
+    weeklyMinutes: 150,
+    ride: { type: 'free', value: null, zone: null },   // last-used ride goal, see 1.3
+  },
+  ride: {
+    autoStart: true, autoPause: true,
+    autoLapKm: 0, autoLapMin: 0,                //      autoLapKm may be fractional (5 mi = 8.04672)
+    autoLock: false,                            // NEW  lock after 10 s without a touch while riding (UX §7.10)
+  },
+  feedback: {
+    sounds: true, haptics: true, voice: false,
+    voiceEvery: '5min',                         // CHANGED default (was 'km'); 'km' | '5min' | 'lap'
+  },
+  display: {
+    keepAwake: true,
+    primary: 'power',                           //      'power' | 'cadence' | 'hr' | 'speed'
+    numberSize: 'm',                            // NEW  's' | 'm' | 'l'  → --num-scale .9 / 1 / 1.1
+    fullscreen: false,                          // NEW  remembered ride full-screen switch; applied at the next tap
+                                                //      on the live ride (requestFullscreen needs a gesture)
+  },
+  bike: {
+    lastId: null, lastName: null,
+    levels: 16,                                 // NEW  knob clicks (resistance levels)
+    level: 8,                                   // NEW  last knob level; the next ride starts here
+    powerSource: 'auto',                        // NEW  'auto' | 'estimate' | 'bike'
+    powerCalibration: 100,                      // NEW  percent applied to the estimate (replaces powerScale)
+    speedSource: 'bike',                        // CHANGED values 'bike' | 'power' (default 'bike')
+    calorieSource: 'power',                     // CHANGED values 'power' | 'hr' | 'bike' (default 'power')
+    wheelMm: 2105,
+    demo: false,                                // NEW  demo bike selected
+  },
+  hrm: { lastId: null, lastName: null },
+  data: {                                       // NEW
+    lastBackupAt: null,                         //      epoch ms
+    ftpDismissedW: null,                        //      eFTP watts the user said "Not now" to
+  },
+};
+// REMOVED: bike.powerScale
+```
+
+### 1.2 Validation (`mergeSettings`) — clamp or reset to default, never throw
+
+| Key | Type | Valid | Invalid → |
+|---|---|---|---|
+| `units` | enum | metric, imperial | default |
+| `theme` | enum | dark | 'dark' |
+| `profile.weightKg` | number | 30–250 | clamp |
+| `profile.heightCm` | number | 120–230 | clamp |
+| `profile.name` | string | trimmed, ≤ 30 characters | truncate |
+| `profile.birthYear` | int or null | currentYear − 100 … currentYear − 10 (age 10–100, as in the UX) | null |
+| `profile.sex` | enum or null | male, female | null |
+| `profile.ftp` | int or null | 50–600 | null |
+| `profile.ftpSource` | enum or null | user, suggested | null |
+| `profile.maxHr` | int or null | 120–230 | null |
+| `profile.restHr` | int or null | 30–100 | null |
+| `profile.hrZoneMethod` | enum | max, hrr (`hrr` requires `restHr`, else stored but resolved as `max`) | 'max' |
+| `goals.weeklyMinutes` | int | 30–1200, step 10 | clamp + round |
+| `goals.ride` | object | see 1.3 | `{ type: 'free', value: null, zone: null }` |
+| `ride.autoLapMin` | int | 0, 5, 10 | 0 |
+| `ride.autoLapKm` | number | 0, 5, 10, 8.04672, 16.09344 | 0 |
+| `feedback.voiceEvery` | enum | km, 5min, lap | '5min' |
+| `display.primary` | enum | power, cadence, hr, speed | 'power' |
+| `display.numberSize` | enum | s, m, l | 'm' |
+| `bike.levels` | int | 4–32 | 16 |
+| `bike.level` | int | 1 … `bike.levels` | clamp |
+| `bike.powerSource` | enum | auto, estimate, bike | 'auto' |
+| `bike.powerCalibration` | int | 50–200, step 5 | clamp + round to 5 |
+| `bike.speedSource` | enum | bike, power | 'bike' |
+| `bike.calorieSource` | enum | power, hr, bike | 'power' |
+| every boolean (`onboarded`, `profileSkipped`, `ride.*` switches, `feedback.sounds/haptics/voice`, `display.keepAwake`, `display.fullscreen`, `bike.demo`) | boolean | true, false | default |
+| epoch fields (`profile.ftpSetAt`, `data.lastBackupAt`) | number or null | finite, > 0 | null |
+| `data.ftpDismissedW` | int or null | 50–600 | null |
+| `bike.lastId`, `bike.lastName`, `hrm.lastId`, `hrm.lastName` | string or null | ≤ 128 characters | null |
+
+### 1.3 Ride goal shape (stored in settings and on the ride)
+```js
+/** @typedef {{ type: 'free'|'time'|'distance'|'kcal'|'zone',
+ *   value: number|null,   // time & zone: seconds of moving time; distance: metres; kcal: kcal; free: null
+ *   zone: 1|2|3|4|5|null  // only for type 'zone'
+ * }} RideGoal */
+```
+Ranges: time 300–14 400 s (step 300); distance 1 000–321 869 m (1–200 km or mi, whole units of the rider's setting);
+kcal 50–2 000 (step 50); zone duration 600–7 200 s (step 300, default 1 800).
+
+### 1.4 Migration v1 → v2 (inside `mergeSettings`)
+- `bike.powerScale` (if present) → `bike.powerCalibration = clamp(round5(powerScale × 100))`, then dropped.
+- `bike.speedSource: 'auto'` → `'bike'`; `bike.calorieSource: 'auto'` → `'power'`.
+- `theme` other than `'dark'` → `'dark'`. Missing objects (`goals`, `data`) take defaults. `version = 2`.
+
+### 1.5 Helpers (pure, `settings.js`)
+```js
+effectiveMaxHr(profile, nowYear) → number|null        // unchanged: maxHr, else round(208 − 0.7 × age)
+maxHrSource(profile) → 'user'|'age'|null              // NEW for "max HR 182 (from age)" copy
+ageFromBirthYear(birthYear, nowYear) → number|null    // NEW
+numScale(display) → .9 | 1 | 1.1                      // NEW
+```
+
+### 1.6 Per-device UI memory (not settings)
+`localStorage` key `momentum.ui` (JSON, every access in try/catch; absence is fine): `{ cmLevel: bool, swipeHints:
+number, installDismissedAt: epochMs|null }`.
+
+---
+
+## 2. Bluetooth layer
+
+### 2.1 `BikeConnection` / `SimulatedBike` / `BikeHub` additions
+```js
+class BikeConnection extends Emitter {
+  // NEW members
+  lastErrorCode     // null | 'cancelled' | 'permission' | 'permission-location' | 'bt-off' | 'gatt' | 'timeout'
+                    //      | 'unsupported' | 'no-service'   (lastError keeps the human text for Diagnostics)
+  reconnectAttempt  // number, 0 when connected
+  nextRetryAt       // epoch ms | null — drives "Next try in 4 s"
+  lastDataAt        // epoch ms of the last notification | null
+  get canReconnect()// true when a BluetoothDevice object from this page life is held (no chooser needed)
+  async reconnect() // NEW device.gatt.connect() + full re-discovery + re-subscribe; no chooser, no gesture → boolean
+  setRetryForever(on) // NEW true while a ride is active: after the 1, 2, 4, 8 s backoff keep retrying every 10 s
+                      //     with no 5-min limit; false (default) → contract behaviour (give up after 5 min)
+}
+// NEW event: 'retry' ({ attempt, nextRetryAt, errorCode })   // errorCode = lastErrorCode of the failed attempt
+```
+Behaviour additions:
+- `connect()`: a **20 s budget** starts when the chooser closes and covers GATT connect + discovery + subscribe. A
+  GATT attempt that fails fast (an error, not a hang) is retried silently, 1 s apart, up to **3** times inside the
+  budget → then `lastErrorCode = 'gatt'`; running out of budget (Android can hang ~30 s on an absent device, so each
+  attempt's own timeout is `min(BLE_TIMING.connectTimeout, budget left)`) → `'timeout'`. Chooser cancel →
+  `'cancelled'` (not an error state in the UI). This replaces base.js's "one retry" for user-started connects.
+- Reconnect attempts (backoff loop, `reconnect()`, `reconnectKnown()`) also set `lastErrorCode` from the failure
+  (`bt-off` when the error text says the adapter is off or unavailable; `gatt` / `timeout` otherwise) and clear it on
+  success; the UX shows the "Bluetooth is off" paused variant from it (UX §7.5).
+- Error mapping (Blink messages, see research `webbt.md` §4.6): `NotFoundError` + "cancelled" → cancelled;
+  `NotFoundError` + "permission to scan" → permission (Android < 12 → permission-location); "adapter not available" →
+  bt-off; `SecurityError` gesture → retried by the next tap (no code); `NetworkError` / `NotSupportedError` → gatt.
+- The **first notification after every (re)connect** is still emitted but flagged `reading.first = true` so the
+  recorder can ignore it for auto-start (contract `Reading` gets the optional boolean `first`).
+- `capabilities.heartRate` becomes true when the FTMS flags announce an HR field **or** the 0x180D service exists
+  (learned, as today). `capabilities.resistance` stays informational: the UX never uses a reported resistance on a
+  bike without `resistanceControl` (manual knob).
+- Heart rate (already in `bike.js`, now contract): a value outside 30–240 bpm — including the 0 that Toputure
+  consoles send while the grips are released — is dropped (the `Reading` has no `heartRate`); a fresh 0x180D value
+  (≤ 5 s old) wins over the FTMS field. The recorder therefore never sees a fake 0 bpm.
+- `setResistance(level)` resolves `true` when the control point accepts; the UI confirms through the reported
+  resistance (UX §7.9).
+
+`BikeHub` proxies the new members (`lastErrorCode`, `reconnectAttempt`, `nextRetryAt`, `lastDataAt`,
+`canReconnect`, `reconnect()`, `setRetryForever()`) and forwards `'retry'`.
+
+### 2.2 `SimulatedBike` (`js/ble/sim.js`)
+```js
+new SimulatedBike({ profile = 'teb6', setInterval, clearInterval, now, random })   // CHANGED (profile)
+// profile 'teb6' (demo default): info { name: 'Demo bike', protocol: 'sim' }
+//   capabilities { power: true /* firmware ≈ cadence ÷ 5 W, meaningless */, cadence: true, speed: true,
+//     distance: true, energy: true, heartRate: true, resistance: false,
+//     resistanceControl: null, powerControl: null, simulation: false }
+//   speed = cadence × 0.258 km/h; HR only while holdGrips is true
+// profile 'smart': the contract's full-capability simulator (resistance / power control) for tests
+sim.setRider({ cadence, holdGrips })   // CHANGED (holdGrips added); cadence 0 = stopped
+sim.dropConnection(ms = 8000)         // NEW emits 'reconnecting' then 'connected' (tests the signal UI)
+```
+The demo starts with cadence 0; `ctx.startDemo({ autoPedal: true })` sets 85 rpm after 2 s (UX §7.16). Starting the
+demo disconnects a connected real bike (user-initiated, no auto-reconnect); leaving it puts the real
+`BikeConnection` back in the hub in its resting state (`canReconnect` keeps any device object it held).
+
+### 2.3 `HeartRateMonitor`
+NEW `lastDataAt`; NEW `canReconnect` / `reconnect()` with the same meaning as the bike.
+
+---
+
+## 3. Ride layer — `RideRecorder` (`js/ride/recorder.js`, pure)
+
+### 3.1 New members and methods
+```js
+class RideRecorder extends Emitter {
+  // NEW state
+  sources        // frozen at start: { power, speed, kcal, hr, level } (see §5.1)
+  slots          // frozen at start: { hero, b1, b2, s1, s2, s3 } (see §5.2)
+  goal           // RideGoal | null
+  level          // current knob level (manual) or last reported resistance (control)
+  pausedAt       // epoch ms of the first stopped sample of the current pause | null
+  lastPedalAt    // epoch ms of the last pedalling sample | null
+  targetState    // 'in' | 'above' | 'below' | null (zone rides)
+  get autoStartBlocked()   // true while the lock-out is armed or any suppression reason is active
+
+  // NEW methods
+  setCapabilities(caps)            // app wires hub 'info'
+  setHrmConnected(bool)
+  setLevel(level)                  // clamp 1…levels; applies from the current second (streams.resistance);
+                                   // allowed idle, riding and paused (incl. the short-stop phase);
+                                   // ignored in 'control' mode (the reported resistance is recorded instead)
+  setGoal(goal)                    // allowed idle or paused; moving time / distance / kcal so far count toward the
+                                   // new goal; a new or changed zone resets targetState and counts onTargetSec from
+                                   // now (earlier on-target seconds of another zone are dropped)
+  suppressAutoStart(reason, on)    // reason: 'onboarding' | 'recovery' | 'summary'
+  setRecords(bests)                // { 60, 300, 1200, 3600 } previous all-time bests in W, or null when the rider
+                                   // has < 3 earlier non-demo rides (live PRs off)
+  finish() → { ride, streams, snapshot }   // CHANGED snapshot = pre-finish snapshot (Resume ride)
+  discard() → snapshot                     // CHANGED returns the pre-discard snapshot (Undo)
+  static restore(snapshot, { now, getSettings, pauseReason = 'manual' })   // CHANGED restores into 'paused'
+}
+```
+
+### 3.2 Rules (constants exported as `RECORDER_RULES` for tests)
+
+| Rule | Value |
+|---|---|
+| Pedalling | fresh cadence ≥ 10 rpm (no cadence capability: power ≥ 10 W) |
+| Stopped | cadence < 5 rpm and (power source `bike` → bike power ≤ 5 W); no cadence capability: power ≤ 5 W and speed ≤ 1 km/h |
+| Auto-start | idle, bike connected, `!autoStartBlocked`, 2 consecutive pedalling samples (readings with `first: true` ignored) → `start()`; the 2 samples are back-filled; emits `'autostart'` |
+| Lock-out | armed by `finish()`, `discard()` and auto-finish; cleared after 10 consecutive non-pedalling seconds (or no bike data) or by `start()`; emits `'lockout'` ({ active }) |
+| Auto-pause | riding, 3 consecutive stopped samples → `pause('auto')`; the 3 samples are removed from the streams (paused time); `pausedAt` = first stopped sample; emits `'autopause'` |
+| Auto-resume | paused with reason `auto` or `disconnect`, bike connected, 2 consecutive pedalling samples → `resume()` with back-fill; emits `'autoresume'` |
+| Manual pause | no auto-resume; 3 s of pedalling → `'nudge'` ({ kind: 'pedalling-while-paused' }) once per pause |
+| Disconnect | `setBikeConnected(false)` while riding → `pause('disconnect')` |
+| Long pause | `'long-pause'` ({ minutes: 10 }) at 10 min paused, ({ minutes: 60 }) at 60 min — the app then auto-finishes |
+| Auto-lap | every `autoLapMin` × 60 s of moving time or `autoLapKm` × 1000 m of distance (whichever is set) |
+| Zone tracker | 3-s power (HR hero: HR); change after 2 samples in the new zone or > 2 % of FTP (max HR) beyond the edge |
+| Target state | band from `metrics.targetBand(goal.zone, ftp)`; on-target sample = 3-s power in [low, high); leave `in` after 10 samples outside the band ± 3 % FTP; back to `in` after 3 samples inside; emits `'target'` ({ state }); Zone 1 (low = 0) can only be `in` or `above` |
+| Frozen at start | `sources`, `slots`, FTP, weight, max HR, `calibrationPct`, `levels`, auto-lap / auto-pause settings (stored on the ride or in the snapshot); changes to them apply to the next ride. Units, sounds, voice, haptics and full screen apply at once |
+| Display moving time | `LiveStats.movingSec` excludes the 1–2 trailing stopped samples that a pending auto-pause may still remove, so the UI clock never jumps back (UX §7.3) |
+| Live PR | when a rolling best (60, 300, 1200, 3600 s) first exceeds `bests[w]` in this ride → `'pr'` ({ window, watts, prev }); once per window per ride |
+
+### 3.3 Per-sample values
+- **Power:** `sources.power === 'estimate'` → `metrics.estimatePower(cadence, level, { levels, calibrationPct })`;
+  `'bike'` → the reading's power; `null` → `null`. The result is what `streams.power` stores.
+- **Level:** `streams.resistance` stores the manual level (manual mode) or the reported resistance (control mode).
+- **Speed / distance:** `sources.speed === 'bike'` → the contract's bike rules; `'virtual'` →
+  `metrics.virtualSpeedKmh(power, { massKg: weightKg + 9 })` integrated.
+- **Calories:** `sources.kcal` (UX §7.15): `'power'` → `kcalFromWork` per second; `'hr'` → `kcalFromHr` when the HR
+  is valid, else the power formula for that second; `'bike'` → device counter deltas.
+- **Heart rate:** strap (hrm) preferred over the bike (contract); `LiveStats.hrSource` says which.
+
+### 3.4 `LiveStats` additions (all numbers or `null`)
+```js
+{ ...Summary, ...contractLiveFields,              // contract: power, power3s, power30s, cadence, speed, heartRate,
+                                                  //           resistance, powerZone, hrZone, lap, prevLap
+  movingSec, elapsedSec, pauseSec,                // NEW pauseSec = current pause length (0 when riding)
+  wkg, pctFtp, hrPctMax,                          // NEW from power3s / heartRate
+  level, levels,                                  // NEW
+  revolutions,                                    // NEW
+  best: { 60, 300, 1200, 3600 },                  // NEW live rolling bests this ride (W | null)
+  onTargetSec, targetState,                       // NEW zone rides
+  target: { zone, lowW, highW, recipe } | null,   // NEW recipe = metrics.powerRecipe(...)
+  goal: GoalProgress | null,                      // NEW metrics.goalProgress(goal, stats)
+  hrSource: 'strap'|'grips'|null, hrStale: bool,  // NEW
+  hrSeenThisRide: bool,                           // NEW false until the first valid HR of this ride → the UI says
+                                                  //     "No reading from the grips — try a strap" after 120 s moving
+  dataAgeSec,                                     // NEW seconds since the last bike reading
+  pauseKind: 'short'|'sheet'|null,                // NEW 'short' while auto-paused < 10 s, 'sheet' after (manual and
+                                                  //     disconnect pauses are 'sheet' at once); drives banner vs sheet
+  lapCount }                                      // NEW
+```
+`powerZone` / `hrZone` are the hysteresis-stable zones (CHANGED meaning: previously raw).
+
+### 3.5 Snapshot additions
+`goal, level, sources, slots, ftp, calibrationPct, levels, pausedAt, lastPedalAt, onTargetSec, targetState,
+zoneTracker state, bests, lockout, laps, hrSeenThisRide` (everything needed so `restore()` continues identically).
+`app.js` stores `kv 'activeRide'` / `kv 'lastFinished'` as `{ ...recorder.snapshot(), cues: cues.state() }`, so
+halfway / final-stretch / goal cues are not replayed after Resume ride or crash recovery.
+
+---
+
+## 4. `js/ride/metrics.js` additions (pure; may re-export from `js/ride/power-model.js` and `js/ride/insights.js`)
+
+### 4.1 Zones
+```js
+export const POWER_ZONES = [   // lower-inclusive fraction of FTP
+  { zone: 1, lo: 0,    name: 'Recovery',  label: 'very easy' },
+  { zone: 2, lo: 0.55, name: 'Endurance', label: 'all-day pace' },
+  { zone: 3, lo: 0.75, name: 'Tempo',     label: 'comfortably hard' },
+  { zone: 4, lo: 0.90, name: 'Threshold', label: 'hard, steady breathing' },
+  { zone: 5, lo: 1.05, name: 'VO2 max',   label: 'very hard, minutes only' },
+  { zone: 6, lo: 1.20, name: 'Anaerobic', label: 'brief, hard bursts' },
+  { zone: 7, lo: 1.50, name: 'Sprint',    label: 'all-out, seconds only' } ];
+export const HR_ZONES = [      // lower-inclusive fraction of max HR (or of the reserve with 'hrr')
+  { zone: 1, lo: 0,    name: 'Very light', label: 'easy, relaxed' },
+  { zone: 2, lo: 0.60, name: 'Light',      label: 'easy, you can chat' },
+  { zone: 3, lo: 0.70, name: 'Moderate',   label: 'steady, short sentences' },
+  { zone: 4, lo: 0.80, name: 'Hard',       label: 'hard, only a few words' },
+  { zone: 5, lo: 0.90, name: 'Maximum',    label: 'all-out' } ];
+export const TARGET_BANDS = { 1: [0, 0.55], 2: [0.55, 0.75], 3: [0.75, 0.90], 4: [0.90, 1.05], 5: [1.05, 1.20] };
+// = the zone bounds (binding decision); zones 6–7 are not targets.
+
+powerZones(ftp) → [{ zone, name, label, min, max, color }]   // CHANGED label added; min/max in W (Z7 max Infinity)
+hrZones(maxHr, restHr, method = 'max') → same shape          // CHANGED label added; 'hrr' = rest + k(max − rest)
+createZoneTracker({ need = 2, marginRatio = 0.02 }) → { update(value, zones, ref) → zone|null, state, reset() }
+                                                              // NEW ref = FTP (power) or max HR (HR)
+targetBand(zone, ftp) → { lowW, highW, midW } | null          // NEW from TARGET_BANDS
+```
+
+### 4.2 Power model (estimated power for manual-knob bikes)
+```js
+// B(c) = 0.01243107769·c² + 1.145964912·c − 23.50977444        (c in rpm)
+// k(L) = 0.6 · 3^((L − 1)/(N − 1))                              (N-level knob; N = 16 → 0.60 … 1.80)
+// P    = max(0, B(c) · k(L) · calibrationPct / 100)             (W; rounding only at display)
+levelFactor(level, levels = 16) → number
+estimatePower(cadenceRpm, level, { levels = 16, calibrationPct = 100 } = {}) → number|null   // null if cadence null
+cadenceForPower(watts, level, { levels = 16, calibrationPct = 100 } = {}) → number|null      // inverse of B·k·cal:
+//   c = (−b + √(b² − 4a(c0 − W/(k·cal)))) / (2a), a = 0.01243107769, b = 1.145964912, c0 = −23.50977444,
+//   k = levelFactor(level, levels), cal = calibrationPct / 100;  watts ≤ 0 → null
+powerRecipe({ lowW, highW }, { levels = 16, calibrationPct = 100, currentLevel, minRpm = 50, maxRpm = 110 })
+  → { suggestedLevel,                                    // level whose P(80 rpm) is closest to (lowW+highW)/2; ties → lower
+      suggested: { level, lowRpm, highRpm, feasible },   // at suggestedLevel
+      current:   { level, lowRpm, highRpm, feasible } }  // at currentLevel
+//   lowRpm  = lowW ≤ 0 ? minRpm : max(ceil(cadenceForPower(lowW, level)), minRpm)
+//   highRpm = min(floor(cadenceForPower(highW, level)), maxRpm)
+//   feasible = highRpm − lowRpm ≥ 2   (a band at least 3 rpm wide; UI hides the cadence chip when false)
+```
+Test vectors (N = 16, calibration 100 % unless stated): k(1) = 0.6000, k(8) = 1.0019, k(16) = 1.8000 ·
+B(80) = 147.73 · estimatePower(80, 8) = 148.00 · (90, 8) = 180.65 · (60, 1) = 54.00 · (100, 16) = 387.72 ·
+(85, 12) = 219.85 · (80, 8, cal 120) = 177.60 · (70, 4, cal 80) = 70.33 · (15, 8) = 0 · (0, 8) = 0 ·
+cadenceForPower(150, 9) = 77.233 · (180, 9) = 85.998 · (150, 8) = 80.635 · (180, 8) = 89.807 ·
+powerRecipe({ lowW: 150, highW: 180 }, { currentLevel: 8 }) → suggestedLevel 9 (P(80) = 159.25 vs 171.35 at level 10),
+suggested 78–85 rpm, current 81–89 rpm · powerRecipe({ lowW: 262.5, highW: 300 }, { currentLevel: 8 }) (FTP 250, Z5)
+→ suggestedLevel 16 with 80–85 rpm; current raw 112.3–121.5 → lowRpm 113, highRpm 110 → feasible false ·
+powerRecipe({ lowW: 110, highW: 150 }, { currentLevel: 8 }) (FTP 200, Z2) → suggestedLevel 6 (74–87 rpm), current
+68–80 rpm · powerRecipe({ lowW: 0, highW: 110 }, { currentLevel: 8 }) (FTP 200, Z1) → suggestedLevel 1 (P(80) =
+88.64), suggested 50–90 rpm (raw high 90.89), current 50–67 rpm (raw high 67.26) · powerRecipe({ lowW: 0, highW: 66 },
+{ currentLevel: 8 }) (FTP 120, Z1) → suggestedLevel 1, suggested 50–67 rpm (raw high 67.33); current raw high 50.42 →
+50–50 → feasible false.
+
+### 4.3 Goals, weeks, streaks, FTP, load
+```js
+goalProgress(goal, stats) → { pct /*0…∞*/, done, remaining, over, unit: 's'|'m'|'kcal'|null } | null
+//   time/zone: movingSec vs value; distance: distanceM vs value; kcal: kcal vs value; free → null
+eftp(rides, { now, days = 90 }) → { watts, best20, rideId, date } | null
+//   watts = round(0.95 × best 20-min power) over non-demo rides started within `days`
+weekProgress(rides, weeklyMinutes, now, { extraSec = 0 } = {})
+  → { minutes, goal, pct, remaining, daysLeft /*incl. today*/, perDay, met,
+      days: [{ date: 'YYYY-MM-DD', minutes, done, today, future }] }      // ISO week, local time, non-demo;
+                                                                          // done = minutes ≥ 10 (the streak rule)
+streak(rides, now, { minMinutes = 10, weeklyMinutes } = {})
+  → { days, bestDays, todayCounted, weeks, bestWeeks, thisWeekMet }       // CHANGED (was { days, weeks })
+rpeLoad(rpe, movingSec) → number          // 100 × (movingSec / 3600) × (rpe / 10)²; rpe null → null
+dailyLoad(rides) → [{ date, load, source: 'power'|'rpe' }]   // CHANGED uses summary.tss, else rpeLoad; skips demo
+trainingLoad(rides, days, now) → [{ date, ctl, atl, tsb, ramp }]
+//   CHANGED: k = 1 − e^(−1/τ), τ 42 / 7; tsb = previous day's ctl − atl; ramp = ctl − ctl 7 days earlier
+formLabel(tsb) → 'fresh' (tsb > 5) | 'balanced' (−10 ≤ tsb ≤ 5) | 'building' (−30 ≤ tsb < −10) | 'overreaching' (tsb < −30)
+```
+
+### 4.4 Records, achievements, celebration, insights
+```js
+export const BEST_WINDOWS = [5, 60, 300, 1200, 3600];
+records(rides, { scope = 'all' /*'all'|'year'|'90d'*/, now }) →            // CHANGED shape; demo excluded
+  { power: { [sec]: { watts, wkg, rideId, date } | null },
+    longestRide: { sec, rideId, date } | null, farthestRide: { m, rideId, date } | null,
+    mostKj: { kj, rideId, date } | null, highestLoad: { load, rideId, date } | null,
+    longestStreak: { days, endDate } | null }
+achievements(ride, previousRides, settings, { now })
+  → [{ type: 'pr'|'goal'|'week'|'streak', key, value, prev, delta, rank /*1|2|3|null*/ }]
+//   PR keys in priority order: power3600, power1200, power300, longestRide, farthestRide, power60, power5;
+//   a PR needs ≥ 1 earlier non-demo ride covering the window; strictly greater; ties keep the earlier record.
+//   goal: goal reached; week: the week went from < goal to ≥ goal with this ride;
+//   streak milestones: days 3, 7, 14, 21, 30, 50, 100 · weeks 2, 4, 8, 12, 26, 52. Demo rides → [].
+celebration(achievements, { isDemo }) → { level: 'pr'|'goal'|'week'|'streak'|'plain', achievement|null }
+insights(summary, { ftp, isFirst, isDemo, hasPr, week /* weekProgress() */ })
+  → { title: 'demo'|'good-start'|'strong'|'easy'|'nice',
+      zones: [zoneA, zoneB?] | null,           // zones with ≥ 10 % of the ride, by time; one if ≥ 70 %
+      push: '5min'|'1min'|null,                // best 5 min ≥ 1.05 FTP, else best 1 min ≥ 1.20 FTP
+      recovery: 'easy'|'fresh'|'tomorrow'|'rest'|null,   // load < 25 · < 150 · 150–300 · > 300
+                                               // (load < 25 at intensity ≥ 0.76 → 'fresh'; title never 'easy' then)
+      fallback: 'no-ftp'|'no-power'|null,
+      week: { minutes, goal, met, remaining } }
+//   Returns codes, not English; js/ui/strings.js composes the sentences (UX §9.7).
+largestRemainder(values) → int[]               // percentages summing to 100
+```
+
+### 4.5 `Summary` additions (stored on the ride; old rides may lack them → treat as null)
+```js
+{ ...contractSummary,
+  pausedSec, revolutions,
+  avgLevel, maxLevel, levelSecs /* { [level]: sec } */,
+  onTargetSec,                     // zone rides
+  hrCoverage,                      // 0–1 share of moving seconds with a valid HR
+  load, loadSource: 'power'|'rpe'|null,       // tss (power) or rpeLoad
+  curve: [{ sec, watts }],         // ≤ 30 log-spaced points: 1,2,3,5,8,10,15,20,30,45,60,90,120,180,300,480,600,
+                                   // 900,1200,1800,2700,3600,5400,7200 s (only ≤ ride length)
+}
+// best.power keeps the contract windows { 5, 60, 300, 1200, 3600 }.
+recomputeRide(ride, streams, settings) → { ride, streams }
+//   NEW: when ride.sources.power === 'estimate', re-estimates streams.power from cadence + resistance (level) with
+//   the current calibration and the ride's own `levels` (the recorded levels were picked on that scale); then
+//   summarize() with the current FTP / weight / max HR; updates ride.calibrationPct; achievements unchanged.
+//   Demo rides are recomputed too but stay excluded everywhere.
+```
+
+---
+
+## 5. New pure modules
+
+### 5.1 `js/ride/sources.js`
+```js
+resolveSources(settings, capabilities, { hrmConnected }) →
+  { power: 'estimate'|'bike'|null,      // UX §7.15: auto → bike if resistanceControl && caps.power,
+                                        //   else estimate if caps.cadence, else bike if caps.power, else null
+    speed: 'bike'|'virtual'|null,       // 'bike' needs caps.speed, else virtual when power exists
+    kcal: 'power'|'hr'|'bike'|null,     // chosen source with its fallback chain
+    hr: 'strap'|'grips'|null,
+    level: 'manual'|'control' }         // control when capabilities.resistanceControl is non-null
+```
+
+### 5.2 `js/ride/slots.js`
+```js
+assignSlots({ sources, capabilities, primary }) → { hero, b1, b2, s1, s2, s3 }   // metric keys of UX §6
+// hero: primary if available, else power → cadence → heartRate → speed
+// b1, b2: first two available of [cadence, level, speed, avgPower] ≠ hero (level always available)
+// s1, s2, s3: [heartRate, distance, kcal]; if hero is heartRate, s1 = speed (else avgPower). s2 is ALWAYS distance.
+// TEB6 → { hero: 'power', b1: 'cadence', b2: 'level', s1: 'heartRate', s2: 'distance', s3: 'kcal' }
+```
+
+### 5.3 `js/ride/cues.js` — `CueEngine` (rate limits live here, testable)
+```js
+class CueEngine extends Emitter {
+  constructor({ now = Date.now })
+  configure({ goal, ftp, units, voiceEvery, weekBaseSec, weeklyGoalSec, weekMetAtStart })
+  onSample(stats)              // once per recorder 'sample'
+  onTick(stats)                // every second from the app's 1 Hz timer, in every recorder state (samples stop while
+                               // paused): fires the delayed auto-pause cue when stats.pauseKind turns 'sheet' and
+                               // releases coach cues that were waiting for the 60 s spacing
+  onEvent(type, payload)       // recorder: 'state','lap','autopause','autoresume','nudge','target','pr';
+                               // app: 'bike-connected','bike-lost','bike-back','strap-lost','strap-back','saved'
+  state() → object             // once-per-ride flags + last-fired times (app.js stores it beside the recorder
+                               // snapshot, §3.5)
+  restore(state)
+  reset()
+}
+// emits 'cue' { kind, toast: { key, params, kind: 'cue'|'lap'|'warn' } | null,
+//               speech: { key, params } | null,
+//               sound: 'connected'|'start'|'pause'|'pause-manual'|'resume'|'lap'|'coach'|'goal'|'pr'|'lost'|'back'
+//                      |'strap'|'nudge'|'saved'|null,
+//               haptic: number|number[]|null }
+// kinds: connected, start, pause (payload reason auto|manual), resume, lap, half, last, goal, week, above, below,
+//        pr, bike-lost, bike-back, strap-lost, strap-back, nudge, periodic, saved
+// UI-local feedback (not cues): error sound, hold / level / long-press / locked-touch haptics → feedback.* directly.
+// Rules (UX §8): coach cues (half, last, above/below, pr, week) not in the first 60 s and ≥ 60 s apart; a blocked
+// half / last / week cue waits ≤ 60 s then is dropped, a blocked above / below / pr cue is dropped at once;
+// any kind ≤ 1 per 30 s except lap; half / last / goal once per ride; week once per ISO week; pr 1 / min.
+// 'pause' (reason auto) fires only when pauseKind becomes 'sheet' (short stops are silent); 'resume' fires only
+// after a manual pause or a 'sheet' pause; 'half' is skipped when 'last' would come at or before halfway
+// (time goals ≤ 10 min, distance goals ≤ 2 km / 2 mi); there is no hold-complete sound — 'saved' plays after the
+// save succeeded.
+```
+
+### 5.4 `js/ui/strings.js`
+```js
+export const STRINGS = { 'home.greet.morning': 'Good morning', … }   // every key of UX §9
+export function t(key, params = {}) → string                         // {placeholder} substitution; missing → key;
+                                                                     // uses key + '.one' when params.n === 1 and
+                                                                     // that key exists (UX §9 plural rule)
+export function zoneFull(z, kind) / zoneShort(z, kind) / zoneDescriptor(z, kind)
+export function insightText(insights, summary, settings) → { title, sentence, weekLine }
+export function speech(key, params) → string                         // "about" for estimated values, unit words
+```
+Pure (no DOM) so it can be unit-tested; the only place English text lives.
+
+---
+
+## 6. Data layer
+
+### 6.1 Ride record (schema 2)
+```js
+{ id, startedAt, endedAt, name, notes: '', rpe: null /* 1–10; chips write 2/4/6/8/10 */,
+  source: 'bike'|'sim', device: { name, protocol },
+  summary: Summary, laps: [{ index, startIdx, endIdx, summary }],
+  goal: RideGoal | null,                                         // NEW
+  sources: { power, speed, kcal, hr, level },                    // NEW (resolveSources at start; hr may become
+                                                                 //      'mixed' if both strap and grips were used)
+  calibrationPct: 100, levels: 16,                               // NEW power-model inputs (for recompute)
+  achievements: [Achievement],                                   // NEW computed at save, never recomputed
+  autoFinished: false,                                           // NEW true when saved after 60 min paused
+  schema: 2 }                                                    // CHANGED
+```
+Auto-name at save: `format.rideName(startedAt, goal)`.
+
+### 6.2 `js/data/db.js`
+```js
+rides.update(id, patch) → Ride              // NEW shallow merge for name, notes, rpe (and recompute results).
+                                             //     When rpe changes and summary.tss is null, the caller also sets
+                                             //     summary.load = metrics.rpeLoad(rpe, movingSec), loadSource 'rpe'.
+rides.putMany(rides)                         // NEW one transaction (recalculate all, restore)
+kv keys: 'settings', 'activeRide', 'lastFinished' /* NEW { snapshot, rideId, finishedAt } kept 300 s */
+exportBackup() → { app: 'momentum', schema: 2, exportedAt, settings, rides, streams }   // CHANGED app id
+importBackup(obj, { mode }) → { added, skipped }   // CHANGED accepts app 'momentum' or 'bike', schema 1 or 2;
+                                                   //   anything else throws a typed error 'not-a-backup'
+```
+Unchanged: DB name `'bike-app'`, stores, `requestPersistence()`, `estimate()`.
+
+### 6.3 `js/data/export.js`
+`backupFileName(date)` → `momentum-backup-YYYY-MM-DD.json` (CHANGED). `toCSV` adds columns `level` and
+`power_source`. `toTCX` writes `<Notes>Power estimated from cadence × knob level by Momentum.</Notes>` on the
+activity when `ride.sources.power === 'estimate'` (plus the ride's own notes after it). `rideFileName(ride, ext)` →
+`momentum-YYYY-MM-DD-HHmm-<slug>.<ext>`.
+
+---
+
+## 7. `js/core/format.js` additions
+```js
+fmtSigned(n, digits = 0) → '+9' | '−7'                 // true minus U+2212
+distance(m, units, { decimals } = {})                  // CHANGED optional fixed decimals (1 in small tiles)
+fmtMinutes(sec) → '1 h 38 min' | '32 min'
+fmtCountdown(sec) → '4:51'
+fmtRange(a, b) → '150–179'                             // en dash
+weekRangeLabel(mondayMs) → '23–29 Nov'
+monthLabel(ms) → 'November 2026'
+greetingKey(nowMs) → 'morning'|'afternoon'|'evening'|'night'
+rideName(startedAt, goal) → 'Evening ride' | 'Tempo ride'
+sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) → '10.4 kilometres'
+```
+
+---
+
+## 8. UI layer
+
+### 8.1 Shell and router
+- `index.html` adds the icon sprite (UX §11.1, incl. `#g-ring`), `#sr-live`, and `<html data-ride data-route
+  data-lock>`; `app.js` keeps them current.
+- Router: parses query strings (`?new=1`, `?go=1`); `data-route` = `ride|history|detail|summary|progress|settings|
+  diagnostics`; **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
+  `{ overlay: id }` history states (same hash) so Back closes them; the live view pushes a guard state (UX §7.11).
+
+### 8.2 `ctx` additions
+```js
+ctx.cues                      // NEW CueEngine
+ctx.records                   // NEW { records, bests /* for setRecords */, nonDemoCount } — refreshed on
+                              //     'ride-saved' | 'ride-deleted' | 'ride-updated'
+ctx.install                   // NEW { canPrompt, installed, prompt() → Promise<'accepted'|'dismissed'> }
+ctx.wake                      // NEW { held, refused }
+ctx.lastFinished              // NEW { rideId, finishedAt } | null
+ctx.resumeLastRide() → Promise<boolean>     // NEW delete saved ride + streams, restore paused (manual)
+ctx.startDemo({ autoPedal = false })        // NEW hub.use(new SimulatedBike({ profile: 'teb6' })), settings.bike.demo
+ctx.stopDemo()                              // NEW
+ctx.ui.toast(msg, { kind = 'info' /*'info'|'lap'|'cue'|'warn'|'error'*/, action /*{ label, onClick }*/, duration })
+                                            // CHANGED kinds + duration (defaults UX §3.10)
+ctx.ui.sheet(contentEl, { title, sub, dismissible = true, base = false, onClose }) → close()
+                                            // CHANGED dismissible; base: true keeps this sheet open under one more
+                                            // sheet (the paused sheet, UX §3.8); otherwise a new sheet replaces it
+ctx.ui.confirm({ title, body, okText, cancelText, danger, focus = 'cancel' }) → Promise<bool>   // CHANGED focus
+ctx.ui.banner(container, { kind, icon, text, actions }) → remove()                     // NEW
+ctx.ui.holdButton(button, { ms = 1200, onDone, confirm /* {title, body, okText} */ }) → dispose()   // NEW
+ctx.ui.explain(metricKey, { getValue, estimated, context })                           // NEW (UX §9.6 content)
+ctx.ui.knobPicker({ level, levels, control, onPick })                                 // NEW
+ctx.ui.lock                   // NEW { on, set(bool) } — mirrors <html data-lock>
+// NEW events on ctx.events: 'ride-updated', 'ride-resumed', 'install-available', 'installed', 'lock'
+```
+
+### 8.3 `js/ui/dom.js` additions
+`fitNumber(el)` (UX §4.6 fit rule; hero, tiles, level number, landscape clock) · `longPress(el, { ms = 500,
+tolerancePx = 10, onFire })` · `holdButton` · `trapFocus(container)` · `announce(text)` (writes `#sr-live`) ·
+`swallowWhenLocked(root, allowEl)` (capture-phase lock) · `idleTimer(root, ms, onIdle)` (touch-idle timer for the
+auto-lock, UX §7.10).
+
+### 8.4 `js/ui/charts.js`
+`trend(canvas, data, opts)` · `lanes(canvas, data, opts)` · `rideChart(canvas, data, opts)` ·
+`powerCurve(canvas, series, opts)` · `fitness(canvas, series, opts)` · `volume(canvas, weeks, opts)` · `ringSvg(size,
+stroke)`; each returns `{ update(data), destroy() }` (UX §10).
+
+### 8.5 `js/ui/feedback.js`
+`unlock()` (call inside the first Connect / Start / Demo / Get started tap) · `play(soundKind)` · `vibrate(pattern)`
+· `say(text, { priority })` · `handleCue(cue)` (plays sound / haptic / speech per settings; silent when the page is
+hidden; drops speech queued > 5 s).
+
+### 8.6 View modules and responsibilities
+
+| Module | Owns | UX |
+|---|---|---|
+| `views/ride.js` | `#/ride`; switches home ↔ live on recorder state; back guard; `?go=1` | §5.1–5.2 |
+| `views/ride-home.js` | greeting, week card, today card, install card, bike card states | §5.1 |
+| `views/ride-live.js` | live grid, pages, header, controls, paused sheet, lock, ride sheets | §5.2 |
+| `views/detail.js` | summary (`?new=1`) and ride detail | §5.3–5.4 |
+| `views/history.js` | month card, week groups, rows, backup / restore | §5.5 |
+| `views/progress.js` | all Progress cards | §5.6 |
+| `views/settings.js` | settings list and value sheets | §5.7 |
+| `views/diagnostics.js` | diagnostics | §5.8 |
+| `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
+| `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
+| `ui/strings.js` | all copy | §9 |
+
+---
+
+## 9. App wiring changes (`js/app.js`)
+0. Request the Web Lock `momentum-main` (`ifAvailable: true`, held for the page life; UX §3.1). Not granted → render
+   only the "open in another window" empty state with "Use here" (`steal: true`) and stop. Lock lost later (the
+   promise rejects with `AbortError`) → flush the recorder snapshot, `bike.disconnect()`, `hrm.disconnect()`, render
+   the same state. No `navigator.locks` → skip.
+1. Load settings (v2 migration) → apply `--num-scale` → register SW → capture `beforeinstallprompt` / `appinstalled`
+   into `ctx.install`.
+2. Wire `hub 'info'` → `recorder.setCapabilities`; `hrm 'state'` → `recorder.setHrmConnected`; recorder
+   `'state'` → `<html data-ride>`, `bike.setRetryForever(active)`, wake-lock policy (UX §7.11), lock suspension.
+3. Recorder `'autostart'` → `router.go('#/ride')`; CueEngine fed from recorder `'sample'` and events, plus
+   `cues.onTick(recorder.stats())` from the same 1 Hz timer that calls `recorder.tick()`; cues → toast +
+   `feedback.handleCue` + `dom.announce`. On restore / Resume ride → `cues.restore(snapshot.cues)`.
+4. Suppress auto-start while onboarding, crash recovery or the summary route is open
+   (`recorder.suppressAutoStart`).
+5. Snapshots: every 10 s while active, and on pause, lap, level change, `visibilitychange` → hidden, `freeze`;
+   stored as `{ ...recorder.snapshot(), cues: cues.state() }` (§3.5).
+6. `'long-pause'` 60 → auto-finish (short-ride rule applied silently, UX §7.5).
+7. Finish pipeline: `finish()` → `metrics.achievements` → save ride + streams → `kv 'lastFinished'` (300 s) → clear
+   `activeRide` → `ctx.records` refresh → route `#/ride/<id>?new=1`; first save ever → `storage.persist()`.
+8. On launch: crash-recovery dialog (before onboarding) → onboarding if `!onboarded` → silent `reconnectKnown`
+   (getDevices, when available).
+9. SW update offers are deferred while a ride is active (UX §5.10).
+10. Records cache → `recorder.setRecords(bests)` at each ride start (null when fewer than 3 earlier non-demo rides).
+11. `display.fullscreen` on → the live view calls `requestFullscreen()` inside the next tap on the ride screen (never
+    from an auto-start); `fullscreenchange` keeps the setting in sync (UX §7.11).
+12. Auto-lock: while riding with `ride.autoLock` on, `dom.idleTimer(rideRoot, 10000, () => ctx.ui.lock.set(true))`;
+    pausing suspends the lock, finishing clears it (UX §7.10).
+
+---
+
+## 10. Manifest (`manifest.webmanifest`)
+```json
+{
+  "id": "momentum",
+  "name": "Momentum",
+  "short_name": "Momentum",
+  "description": "Live stats, goals and a ride log for your exercise bike.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0A0C10",
+  "theme_color": "#0A0C10",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [ { "name": "Start ride", "url": "./#/ride?go=1",
+                   "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ] } ]
+}
+```
+No `orientation` member (respect the phone's rotation lock). Service-worker cache prefix `momentum-shell-`; the
+`activate` step deletes **only** caches whose name starts with `momentum-shell-` and is not the current version (on a
+shared origin such as `<user>.github.io` other apps' caches live next to ours).
+
+---
+
+## 11. Unit tests to add
+- `settings`: v1 → v2 migration, clamping table §1.2 (incl. booleans, birth-year range, name length).
+- `metrics`: power-model vectors §4.2, recipe vectors (incl. Zone 1 with lowW 0 and the 3-rpm feasibility rule),
+  zone tracker hysteresis, `targetBand` (Z1 low = 0), `goalProgress`,
+  `weekProgress` (ISO week across a DST change), `streak` (grace until midnight), `eftp`, `rpeLoad`,
+  `trainingLoad` (k = 1 − e^(−1/τ), TSB from yesterday), `formLabel` edges, `records` (demo excluded, ties),
+  `achievements` priority, `insights` codes, `largestRemainder`.
+- `recorder`: auto-start back-fill and first-notification ignore, auto-pause rollback of 3 samples with
+  `movingSec` never decreasing between two `stats()` calls, `pauseKind` short → sheet at 10 s, auto-resume, manual
+  nudge, lock-out clearing after 10 s, long-pause events, live PR once per window, `setGoal` zone change resets
+  on-target, `hrSeenThisRide`, snapshot round-trip.
+- `slots`, `sources`, `cues` (rate limits, delayed vs dropped coach cues, silent short stops, halfway skipped on
+  short goals, state / restore), `strings` (every key used by views exists; `.one` plural selection).
+- BLE: heart rate 0 / out-of-range dropped, 0x180D precedence, the 20 s connect budget with 3 fast retries,
+  `lastErrorCode` set by failed reconnect attempts.

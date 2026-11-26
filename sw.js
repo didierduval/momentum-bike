@@ -1,0 +1,187 @@
+// Momentum service worker (ARCHITECTURE §3, CONTRACT_CHANGES §10, UX §5.10, lead decision D3): precaches the app
+// shell into the versioned cache momentum-shell-<VERSION> with cache: 'reload' — all or nothing, so a half-cached
+// update never replaces a complete one — answers app navigations with the cached index.html, serves every other
+// same-origin GET cache-first, deletes only its own older momentum-shell-* caches on activate (other apps share a
+// github.io origin) and activates a waiting update on SKIP_WAITING.
+// VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
+
+const VERSION = '1.0.0';
+const CACHE_PREFIX = 'momentum-shell-';
+const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
+
+/** The page, its stylesheet and the entry module (listed first in an install failure). Every PRECACHE file counts. */
+const CORE_FILES = ['./', './index.html', './css/app.css', './js/app.js', './manifest.webmanifest'];
+
+/** The whole app shell, relative to this file (= the scope). Every module, views included. */
+const PRECACHE = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/app.css',
+  './js/app.js',
+  './js/core/emitter.js',
+  './js/core/format.js',
+  './js/core/settings.js',
+  './js/ble/base.js',
+  './js/ble/bike.js',
+  './js/ble/gatt-queue.js',
+  './js/ble/hrm.js',
+  './js/ble/hub.js',
+  './js/ble/sim.js',
+  './js/ble/uuids.js',
+  './js/ble/protocols/bytes.js',
+  './js/ble/protocols/cps.js',
+  './js/ble/protocols/csc.js',
+  './js/ble/protocols/fitshow.js',
+  './js/ble/protocols/ftms.js',
+  './js/ble/protocols/hrs.js',
+  './js/ride/cues.js',
+  './js/ride/insights.js',
+  './js/ride/metrics.js',
+  './js/ride/power-model.js',
+  './js/ride/recorder.js',
+  './js/ride/slots.js',
+  './js/ride/sources.js',
+  './js/data/db.js',
+  './js/data/export.js',
+  './js/ui/charts.js',
+  './js/ui/dom.js',
+  './js/ui/feedback.js',
+  './js/ui/strings.js',
+  './js/ui/sheets.js',
+  './js/ui/live-sheets.js',
+  './js/ui/views/ride.js',
+  './js/ui/views/ride-home.js',
+  './js/ui/views/ride-live.js',
+  './js/ui/views/detail.js',
+  './js/ui/views/history.js',
+  './js/ui/views/progress.js',
+  './js/ui/views/settings.js',
+  './js/ui/views/diagnostics.js',
+  './js/ui/views/onboarding.js',
+  './assets/icons/icon.svg',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-512.png',
+  './assets/icons/favicon-32.png',
+  './assets/icons/apple-touch-icon.png',
+];
+
+/** Same-origin responses under these folders are added to the cache when they were missing from it. */
+const RUNTIME_DIRS = ['js/', 'css/', 'assets/'];
+
+/**
+ * Cache names the activate step deletes: ours (momentum-shell-*) except the current one. Never another app's.
+ * @param {string[]} names caches.keys()
+ * @param {string} [current]
+ * @returns {string[]}
+ */
+function cachesToDelete(names, current = CACHE_NAME) {
+  return (Array.isArray(names) ? names : [])
+    .filter((name) => typeof name === 'string' && name.startsWith(CACHE_PREFIX) && name !== current);
+}
+
+/** Absolute URL of a shell path ('./js/app.js') under this worker's folder. */
+function shellUrl(path) {
+  return new URL(path, self.location.href).href;
+}
+
+/** Path of `url` relative to the scope folder, or null when it lies outside it. */
+function scopeRelative(url) {
+  const base = new URL('./', self.location.href).pathname;
+  return url.pathname.startsWith(base) ? url.pathname.slice(base.length) : null;
+}
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(precache());
+});
+
+/**
+ * Install: fetch every shell file, then cache them. Any failure (one dropped download on a weak signal) fails the
+ * install, so the old, complete worker and cache stay; the next update check retries. A partial cache would
+ * activate later and leave an offline launch with a module graph that cannot load (a blank screen).
+ */
+async function precache() {
+  const failed = [];
+  const fetched = await Promise.all(PRECACHE.map(async (path) => {
+    try {
+      const request = new Request(shellUrl(path), { cache: 'reload' });
+      const response = await fetch(request);
+      if (!response || !response.ok) throw new Error(`HTTP ${response ? response.status : 'error'}`);
+      return [request, response];
+    } catch (err) {
+      failed.push(path);
+      console.warn(`[sw] could not precache ${path}`, err);
+      return null;
+    }
+  }));
+  if (failed.length) {
+    const core = failed.filter((path) => CORE_FILES.includes(path));
+    const rest = failed.filter((path) => !CORE_FILES.includes(path));
+    throw new Error(`[sw] app shell incomplete: ${[...core, ...rest].join(', ')}`);
+  }
+  const cache = await caches.open(CACHE_NAME);
+  await Promise.all(fetched.map(([request, response]) => cache.put(request, response)));
+}
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(cachesToDelete(names).map((name) => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (data === 'SKIP_WAITING' || (data && data.type === 'SKIP_WAITING')) self.skipWaiting();
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  const rel = scopeRelative(url);
+  if (rel === null) return;
+  if (request.mode === 'navigate') {
+    event.respondWith(navigation(request, rel));
+    return;
+  }
+  event.respondWith(cacheFirst(request, rel));
+});
+
+/** The app page (scope root or index.html, any query / hash) comes from the cache; other pages network first. */
+async function navigation(request, rel) {
+  if (rel === '' || rel === 'index.html') {
+    const shell = await cachedShell();
+    if (shell) return shell;
+    return fetch(request);
+  }
+  try {
+    return await fetch(request);
+  } catch (err) {
+    const shell = await cachedShell();
+    if (shell) return shell;
+    throw err;
+  }
+}
+
+async function cachedShell() {
+  for (const path of ['./index.html', './']) {
+    const hit = await caches.match(shellUrl(path), { cacheName: CACHE_NAME });
+    if (hit) return hit;
+  }
+  return null;
+}
+
+async function cacheFirst(request, rel) {
+  const cached = await caches.match(request, { cacheName: CACHE_NAME, ignoreSearch: true });
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response && response.ok && response.type === 'basic' && RUNTIME_DIRS.some((dir) => rel.startsWith(dir))) {
+    const copy = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
+  return response;
+}

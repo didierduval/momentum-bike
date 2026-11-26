@@ -1,0 +1,344 @@
+<!doctype html>
+<!-- Dev page for js/ui/charts.js: every chart of UX_SPEC §10 with generated (seeded) ride data at phone width,
+     empty states included. ES modules do not load from file:// — run `node tools/serve.mjs 5199` and open
+     http://localhost:5199/dev/charts.html. Query flags for screenshots: ?scrub (show the scrub readouts),
+     ?highlight (best 5-min window on the ride chart), ?last10 / ?nohr (lanes window and HR lane toggle),
+     ?live (feed the live charts at 10× speed). Script errors appear in a box under the title. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Momentum · charts</title>
+<style>
+  /* Fallback subset of the UX §2.1 tokens + chart containers; ../css/app.css (loaded next) overrides them. */
+  :root {
+    color-scheme: dark;
+    --c-bg: #0A0C10; --c-surface-1: #14171E; --c-surface-2: #1B1F28; --c-surface-3: #262B37;
+    --c-line: rgb(255 255 255 / .07); --c-line-strong: rgb(255 255 255 / .14);
+    --c-text-1: #F3F5F9; --c-text-2: #A8AFBD; --c-text-3: #8E95A8;
+    --c-brand: #FF3D8F; --c-brand-soft: rgb(255 61 143 / .14);
+    --c-hr: #FF5C7A; --c-cadence: #C9D1DB; --c-level: #C7B28A;
+    --c-ctl: #4DA3FF; --c-atl: #FF5C8A; --c-form-pos: #A8AFBD; --c-form-neg: #FFB020;
+    --c-volume: #A8AFBD; --c-curve-90: rgb(243 245 249 / .60);
+    --c-grid: rgb(255 255 255 / .07); --c-axis: rgb(255 255 255 / .14);
+    --c-lap-shade: rgb(255 255 255 / .04); --c-no-zone: #5F6678;
+    --pz1: #8A94A6; --pz2: #3D8BFF; --pz3: #2FD37A; --pz4: #FFD23F; --pz5: #FF8A2A; --pz6: #FF4A4A; --pz7: #B15CFF;
+    --hz1: #8A94A6; --hz2: #3D8BFF; --hz3: #2FD37A; --hz4: #FF8A2A; --hz5: #FF4A4A;
+    --font: Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --t-ring: 600ms; --ease-out: cubic-bezier(.05, .7, .1, 1);
+  }
+  body { margin: 0; background: var(--c-bg); color: var(--c-text-1); font: 16px/1.4 var(--font); }
+  .chart { position: relative; margin: 0; }
+  .chart__canvas { display: block; width: 100%; height: 160px; }
+  .chart__readout { position: absolute; top: 6px; transform: translateX(-50%); padding: 6px 10px; border-radius: 10px;
+                    background: var(--c-surface-2); font-size: 13px; white-space: nowrap; }
+  .chart__empty { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--c-text-3); }
+  .card { padding: 16px; border-radius: 20px; background: var(--c-surface-1); border: 1px solid var(--c-line); }
+  .trend { position: relative; border-radius: 16px; background: var(--c-surface-1); border: 1px solid var(--c-line); }
+  .trend > .chart__canvas { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); }
+  svg.u-hidden { position: absolute; width: 0; height: 0; overflow: hidden; }
+</style>
+<link rel="stylesheet" href="../css/app.css">
+<style>
+  /* Page layout only (dev- prefix): a 390 px phone column. */
+  .dev { box-sizing: border-box; max-width: 390px; margin: 0 auto; padding: 16px 16px 48px; display: grid; gap: 12px; }
+  .dev h1 { font-size: 24px; margin: 0; }
+  .dev h2 { margin: 18px 0 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--c-text-2); }
+  .dev__note { margin: 0; font-size: 13px; color: var(--c-text-2); }
+  .dev__sub { margin: 0 0 10px; font-size: 12px; color: var(--c-text-3); }
+  .dev-trend { height: 92px; }
+  .dev-trend--land { height: 66px; }
+  .dev-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .dev-bar button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 10px; font: 600 12px var(--font);
+                    color: var(--c-text-2); background: var(--c-surface-2); }
+  .dev-bar button[aria-pressed="true"] { color: var(--c-text-1); background: var(--c-brand-soft);
+                    box-shadow: inset 0 0 0 1.5px var(--c-brand); }
+  .dev-rings { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+  .dev-log { font: 12px var(--font-mono, monospace); color: var(--c-text-3); min-height: 16px; }
+</style>
+</head>
+<body>
+<svg class="u-hidden" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs>
+  <linearGradient id="g-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#FF2E93"/></linearGradient>
+</defs></svg>
+<main class="dev">
+  <h1>Charts</h1>
+  <pre class="dev-log" id="dev-errors" hidden></pre>
+  <script>
+    // Visible error trap (classic script, so it also catches a module that fails to load or throws).
+    const devError = (msg) => { const el = document.getElementById('dev-errors'); el.hidden = false; el.textContent += `${msg}\n`; };
+    addEventListener('error', (e) => devError(e.message || `failed to load ${e.target?.src || e.target?.href || ''}`), true);
+    addEventListener('unhandledrejection', (e) => devError(String(e.reason)));
+  </script>
+  <p class="dev__note">UX §10 · seeded fake rides · FTP 175 W · tap or drag the summary / Progress charts to scrub.</p>
+
+  <h2>10.1 Live trend</h2>
+  <div class="trend dev-trend"><span class="trend__label">Power · last 10 min</span><canvas id="trend"></canvas></div>
+  <p class="dev__sub">Zone ride (Z3 band), 25 min in.</p>
+  <div class="trend dev-trend dev-trend--land"><canvas id="trend-noftp"></canvas></div>
+  <p class="dev__sub">No FTP → neutral bars, no FTP line (66 px, landscape height).</p>
+  <div class="trend dev-trend"><span class="trend__label">Power · last 10 min</span><canvas id="trend-empty"></canvas></div>
+  <p class="dev__sub">Empty: 4 s of data → label only.</p>
+
+  <h2>10.2 Live lanes</h2>
+  <section class="card">
+    <div class="dev-bar" id="lanes-bar">
+      <button data-win="whole" aria-pressed="true">Whole ride</button><button data-win="last10" aria-pressed="false">Last 10 min</button>
+      <button data-lane="hr" aria-pressed="true">Heart rate</button><button data-lane="cadence" aria-pressed="true">Cadence</button>
+      <button data-lane="level" aria-pressed="true">Level</button>
+    </div>
+    <figure class="chart" data-chart="lanes"><canvas id="lanes"></canvas></figure>
+  </section>
+  <section class="card"><figure class="chart" data-chart="lanes"><canvas id="lanes-empty"></canvas></figure></section>
+
+  <h2>10.3 Ride chart</h2>
+  <section class="card">
+    <div class="dev-bar" id="ride-bar">
+      <button data-best="0" aria-pressed="true">No highlight</button><button data-best="300" aria-pressed="false">Best 5 min</button>
+      <button data-best="1200" aria-pressed="false">Best 20 min</button>
+    </div>
+    <figure class="chart" data-chart="ride"><canvas id="ride"></canvas></figure>
+  </section>
+  <section class="card">
+    <p class="dev__sub">No power (cadence takes the power lane), no heart rate.</p>
+    <figure class="chart" data-chart="ride"><canvas id="ride-nopower"></canvas></figure>
+  </section>
+
+  <h2>10.6 Power curve</h2>
+  <section class="card"><p class="dev__sub">Summary: this ride vs all-time best (PR dots).</p>
+    <figure class="chart" data-chart="curve"><canvas id="curve-ride"></canvas></figure></section>
+  <section class="card"><p class="dev__sub">Progress: all time vs last 90 days (tap the readout → onOpen).</p>
+    <figure class="chart" data-chart="curve"><canvas id="curve-prog"></canvas></figure>
+    <div class="dev-log" id="curve-log"></div></section>
+  <section class="card"><figure class="chart" data-chart="curve"><canvas id="curve-empty"></canvas></figure></section>
+
+  <h2>10.7 Fitness and form</h2>
+  <section class="card"><figure class="chart" data-chart="fitness"><canvas id="fitness"></canvas></figure></section>
+
+  <h2>10.8 Minutes per week</h2>
+  <section class="card"><figure class="chart" data-chart="volume"><canvas id="volume12"></canvas></figure></section>
+  <section class="card"><figure class="chart" data-chart="volume"><canvas id="volume52"></canvas></figure></section>
+
+  <h2>10.11 Rings</h2>
+  <section class="card dev-rings" id="rings"></section>
+</main>
+
+<script type="module">
+import { trend, lanes, rideChart, powerCurve, fitness, volume, ringSvg } from '../js/ui/charts.js';
+import { powerZones, targetBand, powerCurve as curveOf } from '../js/ride/metrics.js';
+
+const FTP = 175;
+const zones = powerZones(FTP);
+const flags = new URLSearchParams(location.search);
+const $ = (id) => document.getElementById(id);
+
+/** Seeded PRNG (mulberry32) so screenshots are stable. */
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Moving-time Streams for segments of [seconds, fraction of FTP, knob level]; pauses = { index: seconds }. */
+function makeRide({ seed, segments, power = true, hr = true, gripsGaps = [], pauses = {}, ftp = FTP }) {
+  const r = rng(seed);
+  const s = { t: [], power: [], cadence: [], speed: [], hr: [], distance: [], kcal: [], resistance: [] };
+  let pulse = 92;
+  let wall = 0;
+  let dist = 0;
+  let kcal = 0;
+  let i = 0;
+  for (const [dur, frac, level] of segments) {
+    for (let k = 0; k < dur; k += 1, i += 1) {
+      wall += 1 + (pauses[i] || 0);
+      const burst = r() < 0.004 ? 1.7 : 1;
+      const watts = Math.max(0, ftp * frac * burst * (1 + (r() - 0.5) * 0.16));
+      const cad = Math.round(60 + 24 * Math.min(1.4, frac) + (r() - 0.5) * 8);
+      pulse += (100 + 75 * Math.min(1.3, frac) - pulse) * 0.03 + (r() - 0.5) * 0.8;
+      const grips = hr && !gripsGaps.some(([a, b]) => i >= a && i < b);
+      dist += (cad * 0.258) / 3.6;
+      kcal += watts / 1000 / (4.184 * 0.22);
+      s.t.push(wall);
+      s.power.push(power ? Math.round(watts) : null);
+      s.cadence.push(cad);
+      s.speed.push(Number((cad * 0.258).toFixed(1)));
+      s.hr.push(grips ? Math.round(pulse) : null);
+      s.distance.push(Math.round(dist));
+      s.kcal.push(Number(kcal.toFixed(1)));
+      s.resistance.push(level);
+    }
+  }
+  return s;
+}
+
+const slice = (s, n) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.slice(0, n)]));
+
+const ride = makeRide({
+  seed: 7,
+  segments: [[300, 0.5, 6], [240, 0.68, 8], [300, 0.82, 9], [180, 0.58, 7], [300, 0.98, 11], [180, 0.6, 7],
+    [300, 1.07, 12], [240, 0.78, 9], [45, 1.55, 14], [195, 0.5, 5]],
+  gripsGaps: [[400, 470], [1310, 1340]],
+  pauses: { 700: 45, 1500: 130 },
+});
+for (let i = 905; i < 912; i += 1) ride.power[i] = null;   // a short dropout: a gap, never interpolated
+const N = ride.power.length;
+const laps = [0, 600, 1200, 1800].map((a, i, all) => ({ index: i + 1, startIdx: a, endIdx: all[i + 1] ?? null }));
+const lapsUpTo = (n) => laps.filter((l) => l.startIdx < n).map((l) => ({ ...l, endIdx: l.endIdx !== null && l.endIdx < n ? l.endIdx : null }));
+
+/** Start index of the best `sec`-second window (what a Best-efforts row highlights). */
+function bestWindow(power, sec) {
+  let sum = 0;
+  let best = -1;
+  let start = 0;
+  for (let i = 0; i < power.length; i += 1) {
+    sum += power[i] ?? 0;
+    if (i >= sec) sum -= power[i - sec] ?? 0;
+    if (i >= sec - 1 && sum > best) { best = sum; start = i - sec + 1; }
+  }
+  return { start, end: start + sec };
+}
+
+// ---- 10.1 trend ----
+const LIVE0 = 1500;
+const live = slice(ride, LIVE0);
+const trendChart = trend($('trend'), live.power, { zones, ftp: FTP, target: targetBand(3, FTP) });
+trend($('trend-noftp'), ride.power.slice(0, 900), {});
+trend($('trend-empty'), [120, 132, 140, 151], { zones, ftp: FTP });
+
+// ---- 10.2 lanes ----
+const lanesState = { window: 'whole', show: { hr: true, cadence: true, level: true } };
+const lanesChart = lanes($('lanes'), { streams: live, laps: lapsUpTo(LIVE0), target: targetBand(3, FTP), ...lanesState },
+  { zones, ftp: FTP, levels: 16 });
+lanes($('lanes-empty'), { streams: slice(ride, 6) }, { zones, ftp: FTP, levels: 16 });
+$('lanes-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.win) {
+    lanesState.window = b.dataset.win;
+    $('lanes-bar').querySelectorAll('[data-win]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  } else {
+    lanesState.show[b.dataset.lane] = !lanesState.show[b.dataset.lane];
+    b.setAttribute('aria-pressed', String(lanesState.show[b.dataset.lane]));
+  }
+  lanesChart.update({ window: lanesState.window, show: { ...lanesState.show } });
+});
+
+// ---- 10.3 ride chart ----
+const rideCh = rideChart($('ride'), { streams: ride, laps }, { zones, ftp: FTP, levels: 16 });
+$('ride-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  $('ride-bar').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  const sec = Number(b.dataset.best);
+  rideCh.update({ highlight: sec ? bestWindow(ride.power, sec) : null });
+});
+const noPower = makeRide({ seed: 3, power: false, hr: false, segments: [[600, 0.6, 6], [600, 0.9, 10], [420, 0.7, 8]] });
+rideChart($('ride-nopower'), { streams: noPower, laps: [] }, { levels: 16 });
+
+// ---- 10.6 power curve ----
+const day = 86_400_000;
+const today = new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()).getTime();
+const history = [11, 12, 13, 14, 15, 16].map((seed, k) => {
+  const sprint = k < 2 ? 1.9 : 1.4;   // the two oldest rides (> 90 days) hold the short-duration records
+  const r = makeRide({ seed, segments: [[600, 0.6, 7], [1200 + k * 300, 0.9 + k * 0.02, 10], [60, sprint, 14], [600, 0.55, 6]] });
+  return { id: `r${seed}`, date: today - (120 - k * 22) * day, curve: curveOf(r.power) };
+});
+const merge = (rides) => {
+  const best = new Map();
+  rides.forEach((r) => r.curve.forEach((p) => {
+    if (!best.has(p.sec) || p.watts > best.get(p.sec).watts) best.set(p.sec, { ...p, date: r.date, rideId: r.id });
+  }));
+  return [...best.values()].sort((a, b) => a.sec - b.sec);
+};
+powerCurve($('curve-ride'), { main: curveOf(ride.power).map((p) => ({ ...p, date: today })), ref: merge(history) },
+  { mode: 'ride', maxSec: N });
+powerCurve($('curve-prog'), { main: merge(history), ref: merge(history.filter((r) => r.date > today - 90 * day)) },
+  { mode: 'progress', onOpen: (p) => { $('curve-log').textContent = `onOpen → ${p.rideId} (${p.sec} s, ${Math.round(p.watts)} W)`; } });
+powerCurve($('curve-empty'), { main: [] }, { mode: 'progress' });
+
+// ---- 10.7 fitness (90 days of CTL / ATL from a weekly riding pattern) ----
+const rows = [];
+let ctl = 14;
+let atl = 18;
+const r9 = rng(9);
+for (let i = 179; i >= 0; i -= 1) {
+  const d = new Date(today - i * day);
+  const dow = (d.getDay() + 6) % 7;
+  const load = [1, 3, 5].includes(dow) || (dow === 6 && r9() < 0.7) ? 35 + r9() * 55 + (179 - i) * 0.12 : 0;
+  const tsb = ctl - atl;
+  ctl += (load - ctl) * (1 - Math.exp(-1 / 42));
+  atl += (load - atl) * (1 - Math.exp(-1 / 7));
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  rows.push({ date: iso, ctl, atl, tsb });
+}
+fitness($('fitness'), rows);
+
+// ---- 10.8 volume ----
+const monday = (() => { const d = new Date(today); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); })();
+const makeWeeks = (count, seed) => {
+  const r = rng(seed);
+  return Array.from({ length: count }, (_, i) => {
+    const current = i === count - 1;
+    const rides = current ? 2 : Math.floor(r() * 5);
+    const minutes = current ? 74 : rides * (25 + r() * 25);
+    const zoned = minutes * (r() < 0.15 ? 0.6 : 1);
+    const mix = [0.18, 0.34, 0.26, 0.14, 0.06, 0.015, 0.005];
+    return { start: monday - (count - 1 - i) * 7 * day, minutes, rides, zoneMinutes: mix.map((m) => m * zoned) };
+  });
+};
+volume($('volume12'), makeWeeks(12, 21), { goal: 150 });
+volume($('volume52'), makeWeeks(52, 22), { goal: 150 });
+
+// ---- 10.11 rings ----
+[[52, 6, 0.79, '79%'], [64, 7, 0.3, '30%'], [120, 10, 0.43, '65', 'of 150 min'], [128, 10, 0, '0', 'of 150 min'],
+  [132, 11, 1.08, '162', 'of 150 min', true]].forEach(([size, stroke, p, big, small, done]) => {
+  const wrap = document.createElement('div');
+  wrap.className = `ring ring--${size}${done ? ' ring--done' : ''}`;
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', `${big} ${small ?? ''}`.trim());
+  const ring = ringSvg(size, stroke);
+  ring.update(p);
+  const centre = document.createElement('div');
+  centre.className = 'ring__center';
+  centre.innerHTML = `<b>${big}</b>${small ? `<span>${small}</span>` : ''}`;
+  wrap.append(ring.el, centre);
+  $('rings').append(wrap);
+});
+
+// ---- screenshot helpers ----
+function scrubAt(id, frac) {
+  const c = $(id);
+  const r = c.getBoundingClientRect();
+  const init = { clientX: r.left + r.width * frac, clientY: r.top + r.height / 2, pointerId: 1, bubbles: true, isPrimary: true };
+  c.dispatchEvent(new PointerEvent('pointerdown', init));
+}
+if (flags.has('highlight')) $('ride-bar').querySelector('[data-best="300"]').click();
+if (flags.has('last10')) $('lanes-bar').querySelector('[data-win="last10"]').click();
+if (flags.has('nohr')) $('lanes-bar').querySelector('[data-lane="hr"]').click();
+if (flags.has('scrub')) {
+  setTimeout(() => {
+    scrubAt('ride', 0.62);
+    scrubAt('curve-ride', 0.55);
+    scrubAt('curve-prog', 0.7);
+    scrubAt('fitness', 0.8);
+    scrubAt('volume12', 0.75);
+  }, 300);
+}
+if (flags.has('live')) {
+  let n = LIVE0;
+  setInterval(() => {
+    n = Math.min(N, n + 1);
+    const s = slice(ride, n);
+    trendChart.update(s.power);
+    lanesChart.update({ streams: s, laps: lapsUpTo(n) });
+    document.body.dataset.live = String(n);
+  }, 100);
+}
+document.body.dataset.ready = '1';
+</script>
+</body>
+</html>

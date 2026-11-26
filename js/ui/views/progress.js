@@ -1,0 +1,785 @@
+// Progress view (#/progress, UX_SPEC §5.6): FTP suggestion (never applied on its own), weekly goal ring with the day
+// strip, ride and goal streaks, fitness & form (90-day chart, plain-language form word and advice), minutes per week
+// (12 weeks | 1 year, stacked by power zone), power curve (all time vs last 90 days), records (all time | this year |
+// 90 days), totals (week · month · year · all time) and the FTP card with its sheet. Demo rides never count. Pure
+// helpers are exported for tests/history-logic.test.mjs; the view reaches the app only through `ctx`.
+
+import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum } from '../../core/format.js';
+import { LIMITS, effectiveFtp } from '../../core/settings.js';
+import {
+  BEST_WINDOWS, dailyLoad, eftp, formLabel, isDemoRide, isoWeekStart, periodTotals, records, rideTotals, streak,
+  suggestFtp, trainingLoad, weekProgress,
+} from '../../ride/metrics.js';
+import { t } from '../strings.js';
+import { clampStep, pressRepeat } from '../sheets.js';
+import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
+import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
+
+/** Minutes per week, power curve and records need this many non-demo rides (UX §5.6). */
+export const MIN_RIDES = 3;
+/** Fitness & form shows its chart once the first ride is this many days old (UX §5.6 item 4). */
+export const BASELINE_DAYS = 28;
+/** Records scope chips → metrics.records() scope. */
+export const RECORD_SCOPES = Object.freeze({ all: 'all', year: 'year', 90: '90d' });
+const DAY_MS = 86_400_000;
+const NEW_MS = 7 * DAY_MS;          // .badge--new on records set in the last 7 days
+
+// ---- pure helpers -----------------------------------------------------------------------------------------
+
+/** Whole calendar days from the day of `a` to the day of `b` (DST-safe). */
+function calendarDays(a, b) {
+  const x = new Date(a);
+  const y = new Date(b);
+  return Math.round((Date.UTC(y.getFullYear(), y.getMonth(), y.getDate())
+    - Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())) / DAY_MS);
+}
+
+/**
+ * Days until the fitness chart has its 28-day baseline: 28 − days since the first non-demo ride (no rides → 28);
+ * 0 once there is enough history.
+ * @param {object[]} rides
+ * @param {number} [now]
+ * @returns {number}
+ */
+export function baselineDaysLeft(rides, now = Date.now()) {
+  const starts = (Array.isArray(rides) ? rides : [])
+    .filter((r) => r && !isDemoRide(r) && isNum(r.startedAt) && r.startedAt <= now).map((r) => r.startedAt);
+  if (!starts.length) return BASELINE_DAYS;
+  return Math.max(0, BASELINE_DAYS - calendarDays(Math.min(...starts), now));
+}
+
+/**
+ * The FTP suggestion card (UX §7.13, D1), or null: an eFTP from the last 90 days that metrics.suggestFtp() offers
+ * (FTP unset or provisional, or ≥ 3 % away; not the dismissed value). lines = the card's sentences.
+ * @param {object[]} rides
+ * @param {object} settings
+ * @param {number} [now]
+ * @returns {{ watts: number, best20: number, rideId: string, date: number, current: number|null,
+ *   provisional: boolean, lines: string[] } | null}
+ */
+export function ftpSuggestionModel(rides, settings, now = Date.now()) {
+  const est = eftp(rides, { now });
+  if (!est) return null;
+  const eff = effectiveFtp(settings?.profile);
+  const provisional = eff?.provisional === true;
+  const watts = suggestFtp(est, { ftp: eff?.watts ?? null, provisional, dismissedW: settings?.data?.ftpDismissedW ?? null });
+  if (watts === null) return null;
+  const lines = [];
+  if (!eff) {
+    lines.push(t('ftp.suggest.none', { ftp: watts }));
+  } else {
+    if (provisional) lines.push(t('ftp.suggest.provisional'));
+    lines.push(t('ftp.suggest.progress', { best: Math.round(est.best20), date: dayLabel(est.date, now), ftp: watts,
+      current: eff.watts }));
+  }
+  return { watts, best20: est.best20, rideId: est.rideId, date: est.date, current: eff?.watts ?? null, provisional, lines };
+}
+
+/**
+ * Weeks for the minutes-per-week chart (UX §10.8): `count` ISO weeks ending with this one, minutes and minutes per
+ * power zone of non-demo rides (metrics.periodTotals); the last week is the current one.
+ * @param {object[]} rides
+ * @param {number} now
+ * @param {number} count 12 or 52
+ */
+export function volumeWeeks(rides, now, count) {
+  const list = periodTotals(rides, 'week', { now, count });
+  return list.map((w, i) => ({ start: w.start, minutes: w.seconds / 60, zoneMinutes: w.zoneSecs.map((s) => s / 60),
+    rides: w.rides, current: i === list.length - 1 }));
+}
+
+/**
+ * Whole goal percent as shown: rounded, but never 100 before the goal is met (199.5 of 200 min → 99, not "100%"
+ * beside "1 min to go"); the live ride header's ring uses the same rule (stats-4).
+ * @param {number|null} pct
+ * @param {boolean} met
+ * @returns {number}
+ */
+export function goalPct(pct, met) {
+  if (!isNum(pct)) return 0;
+  const r = Math.round(Math.max(0, pct));
+  return met ? r : Math.min(99, r);
+}
+
+/**
+ * "4 days" → { num: '4', unit: 'days' }; "1 day" → { num: '1', unit: 'day' } (streak values with a smaller unit).
+ * @param {string} text t('unit.days', { n }) and friends
+ * @param {number} n
+ */
+export function countParts(text, n) {
+  const s = String(n);
+  return text.startsWith(s) ? { num: s, unit: text.slice(s.length).trim() } : { num: s, unit: text };
+}
+
+const keyMs = (key) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(key ?? ''));
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : null;
+};
+
+/**
+ * Record rows (UX §5.6 item 7) from metrics.records(): best 5 s … 60 min (W, W/kg, date), longest and farthest ride,
+ * most work, highest training load, longest ride streak. Rows without data are left out (UX §6); `est` follows the
+ * "est." rule (power-based rows of estimated-power rides); `isNew` = set in the last 7 days.
+ * @param {object} rec metrics.records() result
+ * @param {object[]} rides the rides it was computed from
+ * @param {{ units?: 'metric'|'imperial', now?: number }} [opts]
+ * @returns {{ key: string, label: string, value: string, sub: string, rideId: string|null, est: boolean,
+ *   isNew: boolean, power: boolean }[]}
+ */
+export function recordRows(rec, rides, { units = 'metric', now = Date.now() } = {}) {
+  const byId = new Map((Array.isArray(rides) ? rides : []).map((r) => [r.id, r]));
+  const est = (id) => rideEstimates(byId.get(id)).power;
+  const fresh = (ms) => isNum(ms) && ms <= now && now - ms < NEW_MS;
+  const row = (key, value, at, extra = {}) => ({
+    key, label: t(`prog.rec.${key}`), value, sub: dayLabel(at.date, now), rideId: at.rideId ?? null, est: false,
+    isNew: fresh(at.date), power: false, ...extra,
+  });
+  const rows = [];
+  for (const w of BEST_WINDOWS) {
+    const p = rec?.power?.[w];
+    if (!p || !isNum(p.watts)) continue;
+    const wkg = isNum(p.wkg) ? `${fmtWkg(p.wkg)} ${t('unit.wkg')}` : null;
+    rows.push(row(`power${w}`, `${fmtInt(p.watts)} ${t('unit.w')}`, p, {
+      sub: [wkg, dayLabel(p.date, now)].filter(Boolean).join(' · '), est: est(p.rideId), power: true,
+    }));
+  }
+  if (rec?.longestRide) rows.push(row('longestRide', fmtDuration(rec.longestRide.sec), rec.longestRide));
+  if (rec?.farthestRide) {
+    const d = distance(rec.farthestRide.m, units);
+    rows.push(row('farthestRide', `${d.value} ${d.unit}`, rec.farthestRide,
+      { est: rideEstimates(byId.get(rec.farthestRide.rideId)).distance }));
+  }
+  if (rec?.mostKj) {
+    rows.push(row('mostKj', `${fmtInt(rec.mostKj.kj)} ${t('unit.kj')}`, rec.mostKj, { est: est(rec.mostKj.rideId), power: true }));
+  }
+  if (rec?.highestLoad) {
+    const ride = byId.get(rec.highestLoad.rideId);
+    const fromPower = isNum(ride?.summary?.tss);
+    rows.push(row('highestLoad', fmtInt(rec.highestLoad.load), rec.highestLoad,
+      { est: fromPower && est(rec.highestLoad.rideId), power: fromPower }));
+  }
+  if (rec?.longestStreak) {
+    const end = keyMs(rec.longestStreak.endDate);
+    rows.push(row('longestStreak', t('unit.days', { n: rec.longestStreak.days }), { date: end, rideId: null }));
+  }
+  return rows;
+}
+
+/**
+ * Totals table columns (UX §5.6 item 8): this week, this month, this year, all time (non-demo rides).
+ * @param {object[]} rides
+ * @param {number} [now]
+ * @returns {{ label: string, rides: number, seconds: number, distance: number, kcal: number }[]}
+ */
+export function totalsColumns(rides, now = Date.now()) {
+  const week = isoWeekStart(now);
+  const year = new Date(new Date(now).getFullYear(), 0, 1).getTime();
+  const pick = (label, range) => {
+    const r = rideTotals(rides, range);
+    return { label, rides: r.rides, seconds: r.seconds, distance: r.distance, kcal: r.kcal };
+  };
+  return [
+    pick('prog.totals.week', { from: week, to: addDays(week, 7) }),
+    pick('prog.totals.month', { from: monthStart(now), to: monthStart(now, 1) }),
+    pick('prog.totals.year', { from: year, to: new Date(new Date(now).getFullYear() + 1, 0, 1).getTime() }),
+    pick('prog.totals.all', {}),
+  ];
+}
+
+/**
+ * Compact time for the totals table (kitchen-sink mock-up): "2:07", "26:20" (h:mm) below 100 h, "131 h" above.
+ * @param {number|null} sec moving seconds
+ * @returns {string}
+ */
+export function totalsTime(sec) {
+  if (!isNum(sec) || sec < 0) return DASH;
+  const min = Math.floor(sec / 60);
+  const h = Math.floor(min / 60);
+  return h >= 100 ? `${h} h` : `${h}:${String(min % 60).padStart(2, '0')}`;
+}
+
+/**
+ * A column label split at its last space ("This month" → ['This', 'month']) so a narrow phone shows it on two
+ * lines; a single word stays whole.
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function twoLines(text) {
+  const s = String(text ?? '').trim();
+  const at = s.lastIndexOf(' ');
+  return at > 0 ? [s.slice(0, at), s.slice(at + 1)] : [s];
+}
+
+/**
+ * The FTP card line (UX §5.6 item 9): "Set by you · Thu 12 Nov · 2.24 W/kg", "Suggested by Momentum · …", or the
+ * provisional explanation (D1); value = effective FTP.
+ * @param {object} settings
+ * @param {number} [now]
+ * @returns {{ watts: number|null, provisional: boolean, line: string, wkg: number|null }}
+ */
+export function ftpCardModel(settings, now = Date.now()) {
+  const prof = settings?.profile ?? {};
+  const eff = effectiveFtp(prof);
+  if (!eff) return { watts: null, provisional: false, line: t('prog.ftp.none'), wkg: null };
+  const wkg = isNum(prof.weightKg) && prof.weightKg > 0 ? eff.watts / prof.weightKg : null;
+  let source;
+  if (eff.provisional) {
+    source = t('prog.ftp.provisional');
+  } else {
+    const key = prof.ftpSource === 'suggested' ? 'prog.ftp.suggested' : 'prog.ftp.user';
+    source = isNum(prof.ftpSetAt) ? t(key, { date: dayLabel(prof.ftpSetAt, now) }) : t(key, { date: '' }).replace(/\s*·\s*$/, '');
+  }
+  const line = [source, wkg === null ? null : `${fmtWkg(wkg)} ${t('unit.wkg')}`].filter(Boolean).join(' · ');
+  return { watts: eff.watts, provisional: eff.provisional, line, wkg };
+}
+
+/** "Apply to earlier rides" (toast action, outlives the view): confirm, then recalculate every ride. */
+async function applyToEarlierRides(ctx) {
+  const ok = await ctx.ui.confirm({ title: t('ftp.applyEarlier'), body: t('set.recalcConfirm'), okText: t('ftp.applyEarlier') });
+  if (ok) await recalculateAll(ctx);
+}
+
+// ---- the view -----------------------------------------------------------------------------------------------
+
+const memory = { range: '12w', scope: 'all' };
+
+class ProgressView {
+  constructor(root, ctx) {
+    this.root = root;
+    this.ctx = ctx;
+    this.alive = true;
+    this.rides = [];
+    this.loaded = false;
+    this.charts = [];
+    this.offs = [];
+    this.closers = new Set();
+    this.build();
+    const ev = ctx.events;
+    if (ev?.on) {
+      for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
+      this.offs.push(ev.on('settings', () => { if (this.loaded) this.render(); }));
+    }
+    this.offs.push(ctx.dom.longPress(this.page, { selector: '[data-metric]', onFire: (el) => this.explain(el) }));
+    this.load();
+  }
+
+  get h() { return this.ctx.dom.h; }
+
+  icon(name, cls) { return this.ctx.dom.icon(name, cls); }
+
+  build() {
+    const { h } = this;
+    this.body = h('div', { class: 'page__body' });
+    this.page = h('div', { class: 'page' },
+      h('header', { class: 'page__head' }, h('h1', { class: 'page__title' }, t('prog.title'))), this.body);
+    this.ctx.dom.clear(this.root);
+    this.root.append(this.page);
+  }
+
+  async load() {
+    let rides = [];
+    try {
+      rides = await this.ctx.db.rides.list();
+    } catch (err) {
+      console.warn('[progress]', err);
+    }
+    if (!this.alive) return;
+    this.rides = Array.isArray(rides) ? rides.filter((r) => r && isNum(r.startedAt)) : [];
+    this.loaded = true;
+    this.render();
+  }
+
+  render() {
+    const top = this.page.scrollTop;
+    this.destroyCharts();
+    this.ctx.dom.clear(this.body);
+    const now = Date.now();
+    const settings = this.ctx.settings ?? {};
+    const rides = this.rides;
+    const n = rides.filter((r) => !isDemoRide(r)).length;
+    const cards = [
+      this.ftpSuggestCard(rides, settings, now),
+      this.goalCard(rides, settings, now),
+      this.streaksCard(rides, settings, now),
+      this.loadCard(rides, now),
+      this.minutesCard(rides, settings, now, n),
+      this.curveCard(rides, now, n),
+      this.recordsCard(rides, settings, now, n),
+      this.totalsCard(rides, settings, now),
+      this.ftpCard(settings, now),
+    ].filter(Boolean);
+    this.body.append(...cards);
+    this.page.scrollTop = top;
+  }
+
+  // ---- cards ------------------------------------------------------------------------------------------------
+
+  cardHead(title, est = false, action = null) {
+    const { h } = this;
+    return h('header', { class: 'card__head' },
+      h('h2', { class: 'card__title' }, title, est && h('span', { class: 'tag tag--est' }, t('common.est'))), action);
+  }
+
+  placeholder(text) {
+    return this.h('div', { class: 'placeholder' }, this.h('p', { class: 'placeholder__caption' }, text));
+  }
+
+  chips(options, current, label, onPick) {
+    const { h } = this;
+    const buttons = options.map(([id, key]) => h('button', { class: 'chip', type: 'button',
+      'aria-pressed': String(id === current), onClick: () => {
+        buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === id)));
+        onPick(id);
+      } }, t(key)));
+    return h('div', { class: 'chips', role: 'group', 'aria-label': label }, buttons);
+  }
+
+  ftpSuggestCard(rides, settings, now) {
+    const m = ftpSuggestionModel(rides, settings, now);
+    if (!m) return null;
+    const { h } = this;
+    return h('section', { class: 'card card--accent ftp-suggest' },
+      m.lines.map((line) => h('p', null, line)),
+      h('div', { class: 'row--wrap' },
+        h('button', { class: 'btn btn--primary btn--sm', type: 'button', onClick: () => this.useFtp(m.watts, 'suggested') },
+          t('ftp.use', { ftp: m.watts })),
+        h('button', { class: 'btn btn--text', type: 'button', onClick: () => this.dismissFtp(m.watts) }, t('common.notNow'))));
+  }
+
+  goalCard(rides, settings, now) {
+    const { h } = this;
+    const wp = weekProgress(rides, settings.goals?.weeklyMinutes, now);
+    const ring = this.ctx.charts.ringSvg(132, 11);
+    ring.update(Math.min(1, wp.minutes / wp.goal));
+    const letters = weekdayLetters();
+    const ringEl = h('div', {
+      class: ['ring', 'ring--132', 'goal__ring', wp.met && 'ring--done'], role: 'img', tabindex: 0,
+      'aria-label': t('week.compact', { value: wp.minutes, goal: wp.goal }),
+      dataset: { metric: 'weeklyGoal', value: String(wp.minutes), unit: t('unit.min') },
+    }, ring.el, h('div', { class: 'ring__center' }, h('b', null, String(wp.minutes)),
+      h('span', null, t('week.ringCentre', { goal: wp.goal }))));
+    return h('section', { class: 'card goal' }, ringEl,
+      h('div', null,
+        h('span', { class: 'overline' }, t('prog.goal.over', { pct: goalPct(wp.pct, wp.met) })),
+        h('span', { class: 'goal__big' }, wp.met ? t('week.done', { value: wp.minutes, goal: wp.goal })
+          : t('prog.goal.big', { value: wp.remaining })),
+        h('span', { class: 'goal__sub' }, wp.met ? t('week.doneSub', { n: wp.daysLeft })
+          : t('prog.goal.sub', { n: wp.daysLeft, perDay: wp.perDay })),
+        h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onClick: () => this.openGoalEditor() },
+          this.icon('edit'), t('prog.goal.edit'))),
+      h('div', { class: 'daystrip', 'aria-hidden': 'true' }, wp.days.map((d, i) => h('span', {
+        class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today'] }, letters[i]))));
+  }
+
+  streaksCard(rides, settings, now) {
+    const { h } = this;
+    const st = streak(rides, now, { weeklyMinutes: settings.goals?.weeklyMinutes });
+    const cell = (ic, n, unitKey, labelKey, best) => {
+      const cp = countParts(t(unitKey, { n }), n);
+      return h('section', { class: 'card streak', tabindex: 0, dataset: { metric: 'streak', value: cp.num, unit: cp.unit } },
+        h('span', { class: 'streak__ic' }, this.icon(ic)),
+        h('span', { class: 'streak__val' }, cp.num, h('span', null, cp.unit)),
+        h('span', { class: 'streak__label' }, t(labelKey)),
+        h('span', { class: 'streak__best' }, n > 0 ? t('prog.streak.best', { value: best }) : t('prog.streak.zero')));
+    };
+    return h('div', { class: 'streaks' },
+      cell('flame', st.days, 'unit.days', 'prog.streak.ride', st.bestDays),
+      cell('ring', st.weeks, 'unit.weeks', 'prog.streak.goal', st.bestWeeks));
+  }
+
+  loadCard(rides, now) {
+    const { h } = this;
+    const rows = trainingLoad(rides, 90, now);
+    const last = rows[rows.length - 1] ?? null;
+    const left = baselineDaysLeft(rides, now);
+    const code = left === 0 ? formLabel(last?.tsb) : null;
+    const from = rows[0]?.date ?? '';
+    const est = dailyLoad(rides).some((d) => d.estimated && d.date >= from);
+    const value = (metric, text, labelKey, series, extra = null) => h('div', {
+      tabindex: 0, dataset: { metric, value: text, unit: '' },
+    }, h('div', { class: 'load__val' }, text), h('div', { class: 'load__label', dataset: { series } }, t(labelKey)), extra);
+    let chart;
+    if (left > 0) {
+      chart = this.placeholder(t('prog.baseline', { n: left }));
+    } else {
+      const canvas = h('canvas', { class: 'chart__canvas' });
+      chart = h('figure', { class: 'chart', dataset: { chart: 'fitness' } }, canvas);
+      this.charts.push(this.ctx.charts.fitness(canvas, rows));
+    }
+    return h('section', { class: 'card load' }, this.cardHead(t('prog.load.title'), est),
+      h('div', { class: 'load__k' },
+        value('fitness', fmtInt(last?.ctl), 'prog.fitness', 'ctl'),
+        value('fatigue', fmtInt(last?.atl), 'prog.fatigue', 'atl'),
+        value('form', fmtSigned(last?.tsb), 'prog.form', 'form',
+          code && h('span', { class: 'form-word' }, t(`prog.form.${code}`)))),
+      chart,
+      h('p', { class: 'load__note' },
+        left === 0 && isNum(last?.ramp) && h('b', null, t('prog.ramp', { signed: { signed: last.ramp } })),
+        left === 0 && ' ', t('prog.loadNote')),
+      code && h('p', { class: 'load__note' }, t(`prog.advice.${code}`)));
+  }
+
+  minutesCard(rides, settings, now, n) {
+    const { h } = this;
+    const head = this.cardHead(t('prog.minutes.title'));
+    if (n < MIN_RIDES) return h('section', { class: 'card' }, head, this.placeholder(t('prog.empty')));
+    const weeksFor = (range) => volumeWeeks(rides, now, range === '1y' ? 52 : 12);
+    const canvas = h('canvas', { class: 'chart__canvas' });
+    const fig = h('figure', { class: 'chart', dataset: { chart: 'volume' } }, canvas);   // before the chart: it
+    const chart = this.ctx.charts.volume(canvas, weeksFor(memory.range),                // finds its .chart box
+      { goal: settings.goals?.weeklyMinutes });
+    this.charts.push(chart);
+    const chips = this.chips([['12w', 'prog.range.12w'], ['1y', 'prog.range.1y']], memory.range,
+      t('prog.minutes.title'), (id) => {
+        memory.range = id;
+        chart.update(weeksFor(id));
+      });
+    return h('section', { class: 'card' }, head, h('div', { class: 'stack' }, chips, fig));
+  }
+
+  curveCard(rides, now, n) {
+    const { h } = this;
+    const est = n >= MIN_RIDES && rides.some((r) => !isDemoRide(r) && rideEstimates(r).power
+      && Array.isArray(r.summary?.curve) && r.summary.curve.length > 0);
+    const head = this.cardHead(t('prog.curve.title'), est);
+    if (n < MIN_RIDES) return h('section', { class: 'card' }, head, this.placeholder(t('prog.empty')));
+    const from = addDays(now, -89);
+    const canvas = h('canvas', { class: 'chart__canvas' });
+    const fig = h('figure', { class: 'chart', dataset: { chart: 'curve' } }, canvas);
+    this.charts.push(this.ctx.charts.powerCurve(canvas, {
+      main: bestCurve(rides), ref: bestCurve(rides.filter((r) => r.startedAt >= from)),
+    }, { mode: 'progress', onOpen: (p) => this.openRide(p.rideId) }));
+    return h('section', { class: 'card' }, head, fig);
+  }
+
+  recordsCard(rides, settings, now, n) {
+    const { h } = this;
+    const head = this.cardHead(t('prog.rec.title'));
+    if (n < MIN_RIDES) return h('section', { class: 'card records' }, head, this.placeholder(t('prog.empty')));
+    const list = h('div');
+    const fill = () => {
+      const rec = records(rides, { scope: RECORD_SCOPES[memory.scope] ?? 'all', now });
+      const rows = recordRows(rec, rides, { units: settings.units, now });
+      const anyPower = rides.some((r) => !isDemoRide(r) && isNum(r.summary?.avgPower));
+      this.ctx.dom.clear(list);
+      const nodes = [!anyPower && h('p', { class: 'dq' }, this.icon('info'), t('prog.noPower')),
+        ...rows.map((r) => this.recordRow(r))].filter(Boolean);
+      list.append(...nodes);
+    };
+    fill();
+    const chips = this.chips([['all', 'prog.rec.all'], ['year', 'prog.rec.year'], ['90', 'prog.rec.90']], memory.scope,
+      t('prog.rec.title'), (id) => {
+        memory.scope = id;
+        fill();
+      });
+    return h('section', { class: 'card records' }, head, h('div', { class: 'stack' }, chips, list));
+  }
+
+  recordRow(r) {
+    const { h } = this;
+    const name = h('span', { class: 'record-row__name' }, r.label, h('span', { class: 'record-row__sub' }, r.sub));
+    const val = h('span', { class: 'record-row__val' }, r.value,
+      r.est && h('span', { class: 'tag tag--est' }, t('common.est')),
+      r.isNew && h('span', { class: 'badge badge--new' }, t('prog.rec.new')));
+    if (!r.rideId) return h('div', { class: 'record-row' }, name, val);
+    return h('button', { class: 'record-row', type: 'button', onClick: () => this.openRide(r.rideId) }, name, val);
+  }
+
+  totalsCard(rides, settings, now) {
+    const { h } = this;
+    const units = settings.units;
+    const cols = totalsColumns(rides, now);
+    const unitOf = shortDistance(0, units).unit;
+    const label = (key, unit = '') => h('td', null, t(key), unit && ' ', unit && h('span', { class: 'u-faint' }, unit));
+    const rows = [
+      [label('prog.totals.rides'), (c) => fmtInt(c.rides)],
+      [label('prog.totals.time'), (c) => totalsTime(c.seconds)],
+      [label('prog.totals.distance', unitOf), (c) => shortDistance(c.distance, units).value],
+      [label('prog.totals.kcal', t('unit.kcal')), (c) => fmtInt(c.kcal)],
+    ];
+    const head = (text) => twoLines(text).flatMap((part, i) => (i ? [h('br'), part] : [part]));
+    return h('section', { class: 'card' }, this.cardHead(t('prog.totals')),
+      h('div', { class: 'totals' }, h('table', { class: 'table table--totals' },
+        h('thead', null, h('tr', null, h('th', { scope: 'col' }, t('prog.totals')),
+          cols.map((c) => h('th', { scope: 'col', 'aria-label': t(c.label) }, head(t(c.label)))))),
+        h('tbody', null, rows.map(([first, fn]) => h('tr', null, first, cols.map((c) => h('td', null, fn(c)))))))));
+  }
+
+  ftpCard(settings, now) {
+    const { h } = this;
+    const m = ftpCardModel(settings, now);
+    const value = m.watts === null ? DASH : `${m.watts} ${t('unit.w')}`;
+    return h('section', { class: 'card ftp' },
+      h('div', { tabindex: 0, dataset: { metric: 'ftp', value: m.watts === null ? '' : String(m.watts), unit: t('unit.w') } },
+        h('span', { class: 'overline' }, t('prog.ftp.title')),
+        h('b', null, value, m.provisional && ' ', m.provisional && h('span', { class: 'tag' }, t('ftp.provisional'))),
+        h('span', null, m.line)),
+      h('button', { class: 'btn btn--text card__action', type: 'button', onClick: () => this.openFtpSheet() },
+        t('common.change')));
+  }
+
+  // ---- actions ----------------------------------------------------------------------------------------------
+
+  openRide(id) {
+    if (id) this.ctx.router.go(`#/ride/${encodeURIComponent(id)}`);
+  }
+
+  async useFtp(watts, source) {
+    const ctx = this.ctx;
+    try {
+      await ctx.saveSettings({ profile: { ftp: watts, ftpSource: source, ftpSetAt: Date.now() } });
+    } catch (err) {
+      this.fail(err);
+      return;
+    }
+    ctx.ui.toast(t('ftp.applied'), { action: { label: t('ftp.applyEarlier'), onClick: () => applyToEarlierRides(ctx) } });
+  }
+
+  async dismissFtp(watts) {
+    try {
+      await this.ctx.saveSettings({ data: { ftpDismissedW: watts } });
+    } catch (err) {
+      this.fail(err);
+    }
+  }
+
+  explain(el) {
+    const { metric, value = '', unit = '' } = el.dataset;
+    const provisional = metric === 'ftp' && effectiveFtp(this.ctx.settings?.profile)?.provisional === true;
+    const close = this.ctx.ui.explain?.(metric, {
+      getValue: () => (value && value !== DASH ? { value, unit } : null),
+      estimated: false,
+      context: { kind: 'progress', provisional },
+    });
+    if (typeof close === 'function') this.closers.add(close);
+  }
+
+  /** Weekly goal stepper sheet (30–1200 min, step 10); the new goal is saved when the sheet closes. */
+  openGoalEditor() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const range = LIMITS.weeklyMinutes;
+    const start = clampStep(ctx.settings?.goals?.weeklyMinutes ?? 150, range);
+    const unit = t('unit.min');
+    let value = start;
+    const num = h('span', null, String(value));
+    const valueBtn = h('button', { class: 'num-stepper__value', type: 'button' }, num,
+      h('span', { class: 'num-stepper__unit' }, unit));
+    const minus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': `${fmtSigned(-range.step)} ${unit}` },
+      this.icon('minus'));
+    const plus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': `${fmtSigned(range.step)} ${unit}` },
+      this.icon('plus'));
+    const show = () => {
+      num.textContent = String(value);
+      valueBtn.setAttribute('aria-label', `${value} ${unit}`);
+      minus.setAttribute('aria-disabled', String(value <= range.min));
+      plus.setAttribute('aria-disabled', String(value >= range.max));
+    };
+    const set = (v) => {
+      const next = clampStep(v, range);
+      const changed = next !== value;
+      value = next;
+      show();
+      return changed;
+    };
+    const edit = () => {
+      const input = h('input', { class: 'input', type: 'text', inputmode: 'numeric', enterkeyhint: 'done',
+        'aria-label': t('set.goals.weekly'), value: String(value) });
+      let done = false;
+      const finish = (apply) => {
+        if (done) return;
+        done = true;
+        const v = Number(String(input.value).trim());
+        input.replaceWith(valueBtn);
+        if (apply && input.value.trim() !== '' && isNum(v)) set(v);
+        valueBtn.focus({ preventScroll: true });
+      };
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+      });
+      input.addEventListener('blur', () => finish(true));
+      valueBtn.replaceWith(input);
+      input.focus();
+      input.select();
+    };
+    valueBtn.addEventListener('click', edit);
+    const offs = [
+      pressRepeat(minus, () => set(value - range.step) && value > range.min),
+      pressRepeat(plus, () => set(value + range.step) && value < range.max),
+    ];
+    show();
+    const doneBtn = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('common.done'));
+    const close = this.sheet(h('div', null, h('p', { class: 'sheet__lead' }, t('set.goals.weekly.help')),
+      h('div', { class: 'num-stepper', role: 'group', 'aria-label': t('set.goals.weekly') }, minus, valueBtn, plus)), {
+      title: t('set.goals.weekly'),
+      actions: doneBtn,
+      onClose: () => {
+        offs.forEach((off) => off());
+        if (value !== start) {
+          Promise.resolve(ctx.saveSettings({ goals: { weeklyMinutes: value } })).catch((err) => this.fail(err));
+        }
+      },
+    });
+    doneBtn.addEventListener('click', () => close());
+  }
+
+  /** FTP sheet (UX §5.7 row FTP): "I know my FTP" + watts, or "Not sure — work it out for me"; the latest eFTP. */
+  openFtpSheet() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const prof = ctx.settings?.profile ?? {};
+    const eff = effectiveFtp(prof);
+    const lim = LIMITS.ftp;
+    let mode = isNum(prof.ftp) ? 'know' : 'auto';
+    const errId = `ftp-err-${Date.now().toString(36)}`;
+    const input = h('input', { class: 'input', type: 'text', inputmode: 'numeric', enterkeyhint: 'done', autocomplete: 'off',
+      value: isNum(prof.ftp) ? String(prof.ftp) : '', placeholder: eff ? String(eff.watts) : '',
+      'aria-label': `${t('set.you.ftp')} (${t('unit.w')})`, 'aria-describedby': errId });
+    const errText = h('span');
+    const err = h('p', { class: 'field__error', id: errId, hidden: true }, this.icon('warning'), errText);
+    const field = h('div', { class: 'field' }, h('div', { class: 'row' }, input, h('span', { class: 'u-muted' }, t('unit.w'))), err);
+    const choice = (id, title, sub, extra = null) => h('div', { class: 'choice', role: 'radio', dataset: { choice: id } },
+      h('span', { class: 'choice__radio' }), h('span', { class: 'choice__title' }, title),
+      sub && h('span', { class: 'choice__sub' }, sub), extra);
+    const choices = [choice('know', t('set.you.ftp.know'), null, field), choice('auto', t('set.you.ftp.auto'), t('set.ftp.autoSub'))];
+    const select = (id, focus = false) => {
+      mode = id;
+      for (const c of choices) {
+        const on = c.dataset.choice === id;
+        c.setAttribute('aria-checked', String(on));
+        c.tabIndex = on ? 0 : -1;
+        if (on && focus) c.focus();
+      }
+      err.hidden = true;
+      if (id === 'know' && focus) input.focus();
+    };
+    const group = h('div', { class: 'stack', role: 'radiogroup', 'aria-label': t('set.you.ftp') }, choices);
+    group.addEventListener('click', (e) => {
+      const c = e.target.closest('.choice');
+      if (c && c.dataset.choice !== mode) select(c.dataset.choice, c.dataset.choice === 'know' && e.target === c);
+    });
+    group.addEventListener('keydown', (e) => {
+      if (e.target === input) return;
+      const i = choices.findIndex((c) => c.dataset.choice === mode);
+      if (['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft'].includes(e.key)) {
+        e.preventDefault();
+        const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
+        select(choices[(i + step + choices.length) % choices.length].dataset.choice, true);
+      } else if ((e.key === ' ' || e.key === 'Enter') && e.target.classList.contains('choice')) {
+        e.preventDefault();
+        select(e.target.dataset.choice, true);
+      }
+    });
+    select(mode);
+    const est = eftp(this.rides, { now: Date.now() });
+    const suggestion = est && est.watts !== prof.ftp && h('div', { class: 'card card--accent ftp-suggest' },
+      h('p', null, t('ftp.suggest.progress', { best: Math.round(est.best20), date: dayLabel(est.date), ftp: est.watts,
+        current: eff?.watts ?? DASH })),
+      h('div', { class: 'row--wrap' }, h('button', { class: 'btn btn--sm', type: 'button', onClick: () => {
+        close();
+        this.useFtp(est.watts, 'suggested');
+      } }, t('ftp.use', { ftp: est.watts }))));
+    const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('common.save'));
+    const close = this.sheet(h('div', { class: 'stack' }, h('p', { class: 'sheet__lead' }, t('set.you.ftp.help')), group, suggestion),
+      { title: t('set.you.ftp'), actions: save });
+    const commit = () => {
+      if (mode === 'auto') {
+        close();
+        if (isNum(prof.ftp)) this.saveFtp({ ftp: null, ftpSource: null, ftpSetAt: Date.now() });
+        return;
+      }
+      const v = Math.round(Number(String(input.value).trim()));
+      if (!isNum(v) || v < lim.min || v > lim.max) {
+        errText.textContent = isNum(v) && v > lim.max ? t('valid.high') : t('valid.low');
+        err.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        input.focus();
+        return;
+      }
+      close();
+      if (v !== prof.ftp) this.saveFtp({ ftp: v, ftpSource: 'user', ftpSetAt: Date.now() });
+    };
+    save.addEventListener('click', commit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      }
+    });
+    input.addEventListener('input', () => {
+      err.hidden = true;
+      input.removeAttribute('aria-invalid');
+    });
+  }
+
+  async saveFtp(profile) {
+    const ctx = this.ctx;
+    try {
+      await ctx.saveSettings({ profile });
+    } catch (err) {
+      this.fail(err);
+      return;
+    }
+    ctx.ui.toast(t('ftp.applied'), { action: { label: t('ftp.applyEarlier'), onClick: () => applyToEarlierRides(ctx) } });
+  }
+
+  // ---- plumbing ---------------------------------------------------------------------------------------------
+
+  sheet(content, opts) {
+    let close = () => {};
+    const onClose = opts.onClose;
+    close = this.ctx.ui.sheet(content, {
+      ...opts,
+      onClose: (reason) => {
+        this.closers.delete(close);
+        onClose?.(reason);
+      },
+    });
+    this.closers.add(close);
+    return close;
+  }
+
+  destroyCharts() {
+    for (const c of this.charts.splice(0)) {
+      try { c.destroy(); } catch { /* already gone */ }
+    }
+  }
+
+  fail(err) {
+    if (err) console.warn('[progress]', err);
+    this.ctx.ui.toast(t('err.generic'), { kind: 'error' });
+  }
+
+  destroy() {
+    if (!this.alive) return;
+    this.alive = false;
+    this.destroyCharts();
+    for (const off of this.offs.splice(0)) {
+      try { off?.(); } catch { /* already gone */ }
+    }
+    for (const close of [...this.closers]) {
+      try { close('close'); } catch { /* already closed */ }
+    }
+    this.closers.clear();
+    this.page.remove();
+  }
+}
+
+let active = null;
+
+export default {
+  id: 'progress',
+  /**
+   * @param {HTMLElement} root view outlet
+   * @param {object} ctx app context
+   */
+  mount(root, ctx) {
+    active?.destroy();
+    active = new ProgressView(root, ctx);
+  },
+  unmount() {
+    active?.destroy();
+    active = null;
+  },
+};

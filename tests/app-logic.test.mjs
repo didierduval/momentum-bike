@@ -1,0 +1,565 @@
+// Unit tests for the pure helpers of js/app.js (route parsing, the active-ride redirect rule, history depth, snapshot
+// cadence, the short-ride rule, the resume window, cue rendering and announcements, connection cue kinds, wake / lock
+// policy, dev flags) plus sw.js run in a sandbox (precache list vs the files on disk, install / activate / fetch
+// behaviour, own-cache cleanup, version) and manifest.webmanifest against CONTRACT_CHANGES §10. Run: npm test.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import * as app from '../js/app.js';
+import { t } from '../js/ui/strings.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+// ---- routes ---------------------------------------------------------------------------------------------------------
+
+test('parseRoute: every route of UX §3.2', () => {
+  const cases = [
+    ['', { route: 'ride', view: 'ride', id: null, query: {}, unknown: false }],
+    ['#', { route: 'ride', view: 'ride', id: null, query: {}, unknown: false }],
+    ['#/', { route: 'ride', view: 'ride', id: null, query: {}, unknown: false }],
+    ['#/ride', { route: 'ride', view: 'ride', id: null, query: {}, unknown: false }],
+    ['#/ride?go=1', { route: 'ride', view: 'ride', id: null, query: { go: '1' }, unknown: false }],
+    ['#/ride/r1700000000000', { route: 'detail', view: 'detail', id: 'r1700000000000', query: {}, unknown: false }],
+    ['#/ride/r17?new=1', { route: 'summary', view: 'detail', id: 'r17', query: { new: '1' }, unknown: false }],
+    ['#/ride/r17?new=0', { route: 'detail', view: 'detail', id: 'r17', query: { new: '0' }, unknown: false }],
+    ['#/history', { route: 'history', view: 'history', id: null, query: {}, unknown: false }],
+    ['#/progress', { route: 'progress', view: 'progress', id: null, query: {}, unknown: false }],
+    ['#/settings', { route: 'settings', view: 'settings', id: null, query: {}, unknown: false }],
+    ['#/diagnostics', { route: 'diagnostics', view: 'diagnostics', id: null, query: {}, unknown: false }],
+    ['#history', { route: 'history', view: 'history', id: null, query: {}, unknown: false }],
+  ];
+  for (const [hash, want] of cases) assert.deepEqual(app.parseRoute(hash), want, hash);
+});
+
+test('parseRoute: unknown hashes, encoded ids and hostile query keys', () => {
+  for (const hash of ['#/nope', '#/history/extra', '#/ride/a/b', '#/ride/%E0%A4%A']) {
+    const r = app.parseRoute(hash);
+    assert.equal(r.route, 'ride', hash);
+    assert.equal(r.unknown, true, hash);
+    assert.deepEqual(r.query, {}, hash);
+  }
+  assert.equal(app.parseRoute('#/ride/a%20b').id, 'a b');
+  const r = app.parseRoute('#/ride?__proto__=x&go=1&go=2');
+  assert.deepEqual(r.query, { go: '1' });
+  assert.equal(Object.getPrototypeOf(r.query), Object.prototype);
+  assert.equal(app.parseRoute(null).route, 'ride');
+});
+
+test('routeHash: canonical round trip', () => {
+  for (const hash of ['#/ride', '#/ride?go=1', '#/ride/r17', '#/ride/r17?new=1', '#/history', '#/progress',
+    '#/settings', '#/diagnostics']) {
+    assert.equal(app.routeHash(app.parseRoute(hash)), hash);
+  }
+  assert.equal(app.routeHash(app.parseRoute('')), '#/ride');
+  assert.equal(app.routeHash(app.parseRoute('#/nope?x=1')), '#/ride');
+  assert.equal(app.routeHash(app.parseRoute('#/ride/a%20b')), '#/ride/a%20b');
+  assert.equal(app.routeHash(null), '#/ride');
+});
+
+test('sameRoute compares view, id and query (order-insensitive)', () => {
+  const p = app.parseRoute;
+  assert.equal(app.sameRoute(p('#/ride/r1'), p('#/ride/r1')), true);
+  assert.equal(app.sameRoute(p('#/ride/r1'), p('#/ride/r1?new=1')), false);
+  assert.equal(app.sameRoute(p('#/ride/r1'), p('#/ride/r2')), false);
+  assert.equal(app.sameRoute(p('#/ride?a=1&b=2'), p('#/ride?b=2&a=1')), true);
+  assert.equal(app.sameRoute(p('#/ride?go=1'), p('#/ride')), false);
+  assert.equal(app.sameRoute(null, p('#/ride')), false);
+});
+
+test('redirectFor: an active ride pins every route except the ride and diagnostics', () => {
+  const p = app.parseRoute;
+  for (const hash of ['#/history', '#/progress', '#/settings', '#/ride/r1', '#/ride/r1?new=1']) {
+    assert.equal(app.redirectFor(p(hash), { rideActive: true }), '#/ride', hash);
+    assert.equal(app.redirectFor(p(hash), { rideActive: false }), null, hash);
+  }
+  assert.equal(app.redirectFor(p('#/ride'), { rideActive: true }), null);
+  assert.equal(app.redirectFor(p('#/ride?go=1'), { rideActive: true }), null);
+  assert.equal(app.redirectFor(p('#/diagnostics'), { rideActive: true }), null);
+  assert.equal(app.redirectFor(p('#/what'), { rideActive: false }), '#/ride');
+  assert.equal(app.redirectFor(null), '#/ride');
+});
+
+test('tabFor and parentHash', () => {
+  assert.equal(app.tabFor('ride'), '#/ride');
+  assert.equal(app.tabFor('detail'), '#/history');
+  assert.equal(app.tabFor('diagnostics'), '#/settings');
+  assert.equal(app.tabFor('summary'), null);
+  assert.equal(app.tabFor('toString'), null);
+  const p = app.parseRoute;
+  assert.equal(app.parentHash(p('#/ride/r1')), '#/history');
+  assert.equal(app.parentHash(p('#/diagnostics')), '#/settings');
+  assert.equal(app.parentHash(p('#/diagnostics'), { rideActive: true }), '#/ride');
+  assert.equal(app.parentHash(p('#/ride/r1?new=1')), '#/ride');
+  assert.equal(app.parentHash(null), '#/ride');
+});
+
+test('history depth: stamped entries, fresh entries and foreign (overlay / guard) entries', () => {
+  assert.equal(app.nextDepth({ mDepth: 3 }, 7), 3);
+  assert.equal(app.nextDepth(null, 2), 3);
+  assert.equal(app.nextDepth(undefined, -4), 1);
+  assert.equal(app.nextDepth({ overlay: 'ov-1' }, 2), 2);
+  assert.equal(app.isForeignState({ overlay: 'ov-1' }), true);
+  assert.equal(app.isForeignState({ guard: true }), true);
+  assert.equal(app.isForeignState({ mDepth: 0 }), false);
+  assert.equal(app.isForeignState(null), false);
+});
+
+// ---- ride rules -------------------------------------------------------------------------------------------------------
+
+test('rideAttr maps the recorder state to <html data-ride>', () => {
+  assert.equal(app.rideAttr('riding'), 'riding');
+  assert.equal(app.rideAttr('paused'), 'paused');
+  assert.equal(app.rideAttr('finished'), 'idle');
+  assert.equal(app.rideAttr('idle'), 'idle');
+  assert.equal(app.rideAttr(undefined), 'idle');
+});
+
+test('isShortRide: moving < 60 s or distance < 200 m (UX §5.3 item 3)', () => {
+  assert.equal(app.isShortRide({ movingSec: 59, distanceM: 5000 }), true);
+  assert.equal(app.isShortRide({ movingSec: 60, distanceM: 200 }), false);
+  assert.equal(app.isShortRide({ movingSec: 600, distanceM: 199.9 }), true);
+  assert.equal(app.isShortRide({ movingSec: 600, distanceM: null }), false);
+  assert.equal(app.isShortRide({ movingSec: null, distanceM: 1000 }), true);
+  assert.equal(app.isShortRide(null), true);
+  assert.deepEqual(app.SHORT_RIDE, { movingSec: 60, distanceM: 200 });
+});
+
+test('snapshotDue: every 5 s (D8), at once when never written or the clock went back', () => {
+  assert.equal(app.TIMING.snapshotMs, 5000);
+  assert.equal(app.TIMING.tickMs, 250);
+  assert.equal(app.snapshotDue(10_000, 0), true);
+  assert.equal(app.snapshotDue(10_000, null), true);
+  assert.equal(app.snapshotDue(10_000, 6000), false);
+  assert.equal(app.snapshotDue(11_000, 6000), true);
+  assert.equal(app.snapshotDue(5000, 6000), true);
+  assert.equal(app.snapshotDue(NaN, 6000), false);
+});
+
+test('resumeLeftMs: the 300 s Resume-ride window', () => {
+  assert.equal(app.resumeLeftMs(1_000_000, 1_000_000), 300_000);
+  assert.equal(app.resumeLeftMs(1_000_000, 1_000_000 + 9_000), 291_000);
+  assert.equal(app.resumeLeftMs(1_000_000, 1_000_000 + 300_000), 0);
+  assert.equal(app.resumeLeftMs(1_000_000, 900_000), 300_000);
+  assert.equal(app.resumeLeftMs(null, 1), 0);
+});
+
+const ride = (id, startedAt, movingSec, source = 'bike') => ({ id, startedAt, source, summary: { movingSec } });
+
+test('weekBaseSec: moving seconds of the ISO week of the start, demo rides and the ride itself excluded', () => {
+  const wed = new Date(2026, 10, 25, 18, 0).getTime();   // Wednesday 25 Nov 2026
+  const rides = [
+    ride('a', new Date(2026, 10, 23, 7, 0).getTime(), 1200),         // Monday, same week
+    ride('b', new Date(2026, 10, 22, 20, 0).getTime(), 3000),        // Sunday before: previous week
+    ride('c', new Date(2026, 10, 24, 12, 0).getTime(), 600, 'sim'),  // demo
+    ride('d', new Date(2026, 10, 25, 7, 0).getTime(), 900),
+    ride(`r${wed}`, wed, 450),
+    { id: 'x', startedAt: 'bad' },
+    null,
+  ];
+  assert.equal(app.weekBaseSec(rides, wed, { excludeId: `r${wed}` }), 2100);
+  assert.equal(app.weekBaseSec(rides, wed), 2550);
+  assert.equal(app.weekBaseSec(null, wed), 0);
+  assert.equal(app.weekBaseSec(rides, null), 0);
+});
+
+test('cueConfigFor: ride context for CueEngine.configure()', () => {
+  const start = new Date(2026, 10, 25, 18, 0).getTime();
+  const settings = { units: 'imperial', feedback: { voiceEvery: 'km' }, goals: { weeklyMinutes: 30 } };
+  const rides = [ride('a', new Date(2026, 10, 23, 7, 0).getTime(), 1800)];
+  const snap = { startedAt: start, goal: { type: 'time', value: 1800, zone: null }, ftp: 200, source: 'bike',
+    sources: { power: 'estimate' } };
+  assert.deepEqual(app.cueConfigFor(snap, settings, rides), {
+    goal: { type: 'time', value: 1800, zone: null }, ftp: 200, units: 'imperial', voiceEvery: 'km',
+    weekBaseSec: 1800, weeklyGoalSec: 1800, weekMetAtStart: true, demo: false, estimated: true,
+  });
+  const demo = app.cueConfigFor({ ...snap, source: 'sim', sources: { power: 'bike' } }, {}, [], start);
+  assert.equal(demo.demo, true);
+  assert.equal(demo.estimated, false);
+  assert.equal(demo.units, 'metric');
+  assert.equal(demo.weeklyGoalSec, 9000);
+  assert.equal(demo.weekMetAtStart, false);
+  const none = app.cueConfigFor(null, null, null, start);
+  assert.equal(none.goal, null);
+  assert.equal(none.ftp, null);
+});
+
+// ---- connections, wake lock, touch lock --------------------------------------------------------------------------------
+
+test('bikeCueFor: connected / back / lost / quiet', () => {
+  const f = app.bikeCueFor;
+  assert.equal(f({ was: 'connecting', state: 'connected', intent: 'user' }), 'bike-connected');
+  assert.equal(f({ was: 'connecting', state: 'connected', intent: 'user', rideActive: true }), 'bike-back');
+  assert.equal(f({ was: 'reconnecting', state: 'connected' }), 'bike-back');
+  assert.equal(f({ was: 'connecting', state: 'connected', intent: null }), 'bike-back');
+  assert.equal(f({ was: 'connecting', state: 'connected', intent: 'quiet' }), null);
+  assert.equal(f({ was: 'connected', state: 'reconnecting' }), 'bike-lost');
+  assert.equal(f({ was: 'connected', state: 'disconnected' }), null);
+  assert.equal(f({ was: 'connected', state: 'connected' }), null);
+  assert.equal(f({ was: 'idle', state: 'requesting', intent: 'user' }), null);
+  assert.equal(f(), null);
+});
+
+test('strapCueFor: automatic drops and returns only', () => {
+  assert.equal(app.strapCueFor('connected', 'reconnecting'), 'strap-lost');
+  assert.equal(app.strapCueFor('reconnecting', 'connected'), 'strap-back');
+  assert.equal(app.strapCueFor('connecting', 'connected'), null);
+  assert.equal(app.strapCueFor('connected', 'disconnected'), null);
+});
+
+test('wantWakeLock follows UX §7.11', () => {
+  const base = { keepAwake: true, rideActive: false, bikeConnected: false, route: 'ride' };
+  assert.equal(app.wantWakeLock(base), false);
+  assert.equal(app.wantWakeLock({ ...base, rideActive: true, route: 'diagnostics' }), true);
+  assert.equal(app.wantWakeLock({ ...base, bikeConnected: true }), true);
+  assert.equal(app.wantWakeLock({ ...base, bikeConnected: true, route: 'history' }), false);
+  assert.equal(app.wantWakeLock({ ...base, keepAwake: false, rideActive: true }), false);
+});
+
+test('lockEngaged: only while riding (a pause suspends it)', () => {
+  assert.equal(app.lockEngaged(true, 'riding'), true);
+  assert.equal(app.lockEngaged(true, 'paused'), false);
+  assert.equal(app.lockEngaged(false, 'riding'), false);
+  assert.equal(app.lockEngaged(true, 'finished'), false);
+});
+
+// ---- cues -----------------------------------------------------------------------------------------------------------------
+
+test('cueToastText renders the toast key with the rider units', () => {
+  const lapCue = { kind: 'lap', toast: { key: 'cue.lap', params: { n: 2, time: { sec: 600 }, watts: 172,
+    delta: { signed: 6 }, rpm: 85, bpm: 141 }, kind: 'lap' } };
+  assert.equal(app.cueToastText(lapCue, t), 'Lap 2 · 10:00 · 172 W (+6) · 85 rpm · 141 bpm');
+  assert.equal(app.cueToastText({ kind: 'last', toast: { key: 'cue.lastKm', params: { n: 1 } } }, t, 'imperial'),
+    '1 mi to go.');
+  assert.equal(app.cueToastText({ kind: 'connected', toast: { key: 'toast.connected', params: {} } }, t),
+    'Connected — start pedalling');
+  assert.equal(app.cueToastText({ kind: 'pause', toast: null }, t), null);
+  assert.equal(app.cueToastText({ kind: 'x', toast: { key: 'no.such.key' } }, t), null);
+  assert.equal(app.cueToastText(null, t), null);
+});
+
+test('cueAnnouncement: #sr-live events only (UX §9.13)', () => {
+  const a = (cue) => app.cueAnnouncement(cue, t);
+  assert.equal(a({ kind: 'start' }), 'Ride started');
+  assert.equal(a({ kind: 'pause', reason: 'auto' }), 'Ride paused automatically');
+  assert.equal(a({ kind: 'pause', reason: 'manual' }), 'Ride paused');
+  assert.equal(a({ kind: 'resume' }), 'Ride resumed');
+  assert.equal(a({ kind: 'lap', toast: { params: { n: 2, time: { sec: 600 }, watts: 172 } } }),
+    'Lap 3 started. Last lap 10:00, 172 watts.');
+  assert.equal(a({ kind: 'lap', toast: { params: { n: 1 } } }), 'Lap 2 started.');
+  assert.equal(a({ kind: 'bike-lost' }), 'Bike disconnected. Your ride is safe.');
+  assert.equal(a({ kind: 'bike-back' }), 'Bike reconnected');
+  assert.equal(a({ kind: 'goal' }), 'Goal complete');
+  assert.equal(a({ kind: 'saved' }), 'Ride saved');
+  assert.equal(a({ kind: 'pr', toast: { params: { window: { key: 'cue.window.300' }, watts: 231.4 } } }),
+    'New personal best: 5-min, 231 W');
+  assert.equal(a({ kind: 'pr', toast: { params: {} } }), null);
+  for (const kind of ['half', 'last', 'week', 'above', 'below', 'nudge', 'periodic', 'connected', 'strap-lost']) {
+    assert.equal(a({ kind }), null, kind);
+  }
+  assert.equal(a(null), null);
+});
+
+test('validSnapshot', () => {
+  assert.equal(app.validSnapshot({ startedAt: 1, streams: { t: [] } }), true);
+  assert.equal(app.validSnapshot({ startedAt: 1 }), false);
+  assert.equal(app.validSnapshot({ streams: { t: [] } }), false);
+  assert.equal(app.validSnapshot('x'), false);
+  assert.equal(app.validSnapshot(null), false);
+});
+
+test('resumeCarry: keeps a typed name and notes, never the automatic name', () => {
+  const auto = (startedAt, goal) => (goal?.type === 'zone' ? 'Tempo ride' : 'Night ride');
+  const ride = { startedAt: 1000, goal: null, name: 'Night ride', notes: '' };
+  assert.equal(app.resumeCarry(ride, auto), null);
+  assert.deepEqual(app.resumeCarry({ ...ride, name: 'Hill reps' }, auto), { startedAt: 1000, name: 'Hill reps', notes: null });
+  assert.deepEqual(app.resumeCarry({ ...ride, notes: 'legs ok' }, auto), { startedAt: 1000, name: null, notes: 'legs ok' });
+  assert.equal(app.resumeCarry({ ...ride, name: 'Tempo ride', goal: { type: 'zone', zone: 3 } }, auto), null);
+  assert.equal(app.resumeCarry({ ...ride, name: '   ', notes: '  ' }, auto), null);
+  assert.equal(app.resumeCarry(null, auto), null);
+  assert.equal(app.resumeCarry({ name: 'X' }, auto), null);
+});
+
+// ---- flags --------------------------------------------------------------------------------------------------------------
+
+test('parseFlags: dev flags on dev hosts only, ?demo=1 anywhere', () => {
+  assert.deepEqual(app.parseFlags('?nolock=1&db=dev-history&demo=1&sw=1', 'localhost'),
+    { dev: true, nolock: true, db: 'dev-history', demo: true, sw: true });
+  assert.deepEqual(app.parseFlags('?nolock=1&db=dev-history&demo=1&sw=1', 'user.github.io'),
+    { dev: false, nolock: false, db: null, demo: true, sw: false });
+  assert.equal(app.parseFlags('?db=../x', '127.0.0.1').db, null);
+  assert.equal(app.parseFlags(`?db=${'a'.repeat(65)}`, 'localhost').db, null);
+  assert.equal(app.parseFlags('', 'app.localhost').dev, true);
+  assert.equal(app.parseFlags(undefined, undefined).dev, false);
+  assert.equal(app.isDevHost('[::1]'), true);
+  assert.equal(app.isDevHost('localhost.example.com'), false);
+});
+
+test('lockNameFor: one window per database (D3)', () => {
+  assert.equal(app.LOCK_NAME, 'momentum-main');
+  assert.equal(app.lockNameFor(null), 'momentum-main');
+  assert.equal(app.lockNameFor('dev-a'), 'momentum-main:dev-a');
+});
+
+// ---- sw.js (run in a sandbox) -----------------------------------------------------------------------------------------
+
+const SW_SOURCE = readFileSync(join(ROOT, 'sw.js'), 'utf8');
+const SW_LOCATION = 'https://example.test/app/sw.js';
+
+class FakeRequest {
+  constructor(url, init = {}) {
+    this.url = String(url);
+    this.cache = init.cache ?? 'default';
+    this.method = init.method ?? 'GET';
+    this.mode = init.mode ?? 'cors';
+  }
+}
+
+const response = (body, { status = 200, type = 'basic' } = {}) => ({
+  body, status, ok: status >= 200 && status < 300, type, clone() { return response(body, { status, type }); },
+});
+
+/** Runs sw.js with fake self / caches / fetch; files: path under the scope → body (missing → 404). */
+function loadSw({ files = {}, cacheNames = [], online = true } = {}) {
+  const listeners = {};
+  const stores = new Map(cacheNames.map((name) => [name, new Map()]));
+  const deleted = [];
+  const fetched = [];
+  const store = (name) => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    return stores.get(name);
+  };
+  const keyOf = (req, ignoreSearch) => {
+    const url = new URL(typeof req === 'string' ? req : req.url);
+    if (ignoreSearch) url.search = '';
+    return url.href;
+  };
+  const caches = {
+    async open(name) {
+      const m = store(name);
+      return { async put(req, res) { m.set(keyOf(req), res); } };
+    },
+    async keys() { return [...stores.keys()]; },
+    async delete(name) { deleted.push(name); return stores.delete(name); },
+    async match(req, opts = {}) {
+      const names = opts.cacheName ? [opts.cacheName] : [...stores.keys()];
+      for (const name of names) {
+        const m = stores.get(name);
+        if (!m) continue;
+        for (const [key, res] of m) if (keyOf(key, opts.ignoreSearch) === keyOf(req, opts.ignoreSearch)) return res;
+      }
+      return undefined;
+    },
+  };
+  const fetch = async (req) => {
+    const url = new URL(typeof req === 'string' ? req : req.url);
+    fetched.push({ url: url.href, cache: req.cache });
+    if (!online) throw new TypeError('Failed to fetch');
+    const rel = url.pathname.replace(/^\/app\//, '');
+    return Object.hasOwn(files, rel) ? response(files[rel]) : response('not found', { status: 404 });
+  };
+  const self = {
+    location: new URL(SW_LOCATION),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    skipWaiting() { self.skipped = (self.skipped ?? 0) + 1; },
+    clients: { claim: async () => { self.claimed = true; } },
+  };
+  const context = vm.createContext({ self, caches, fetch, Request: FakeRequest, URL, console: { warn() {}, log() {} } });
+  vm.runInContext(SW_SOURCE, context, { filename: 'sw.js' });
+  const get = (name) => vm.runInContext(name, context);
+  return { listeners, stores, deleted, fetched, self, get };
+}
+
+/** Dispatch a fake event; resolves with what waitUntil / respondWith received. */
+async function dispatch(sw, type, extra = {}) {
+  let waited = null;
+  let responded = null;
+  const event = { ...extra, waitUntil(p) { waited = p; }, respondWith(p) { responded = p; } };
+  sw.listeners[type](event);
+  return { waited: waited && (await waited.then(() => 'ok', (err) => err)), responded: responded && (await responded) };
+}
+
+const sw = loadSw();
+const PRECACHE = Array.from(sw.get('PRECACHE'));
+const CORE_FILES = Array.from(sw.get('CORE_FILES'));
+
+function walk(dir) {
+  const out = [];
+  for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    const rel = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) out.push(...walk(rel));
+    else out.push(rel);
+  }
+  return out;
+}
+
+test('sw.js: version and cache name match the app (D3)', () => {
+  assert.equal(sw.get('VERSION'), app.APP_VERSION);
+  assert.equal(sw.get('CACHE_PREFIX'), 'momentum-shell-');
+  assert.equal(sw.get('CACHE_NAME'), `momentum-shell-${app.APP_VERSION}`);
+  assert.equal(new Set(PRECACHE).size, PRECACHE.length, 'no duplicate precache entries');
+  for (const core of CORE_FILES) assert.ok(PRECACHE.includes(core), core);
+});
+
+test('sw.js: every shell file on disk is precached', () => {
+  const onDisk = [
+    ...walk('js').filter((f) => f.endsWith('.js')),
+    ...walk('css').filter((f) => f.endsWith('.css')),
+    ...walk('assets/icons'),
+    'index.html',
+    'manifest.webmanifest',
+  ];
+  const missing = onDisk.filter((f) => !PRECACHE.includes(`./${f}`));
+  assert.deepEqual(missing, [], 'add these to PRECACHE in sw.js');
+  assert.ok(PRECACHE.includes('./'));
+});
+
+// Case-sensitive (GitHub Pages serves from Linux; existsSync on Windows ignores case): compare with the real names.
+const onDiskExact = (rel) => {
+  const parts = rel.split('/');
+  let dir = ROOT;
+  for (const part of parts) {
+    let names;
+    try {
+      names = readdirSync(dir);
+    } catch {
+      return false;
+    }
+    if (!names.includes(part)) return false;
+    dir = join(dir, part);
+  }
+  return true;
+};
+
+test('sw.js: every precache entry exists on disk (exact case)', () => {
+  const notOnDisk = PRECACHE.filter((p) => p !== './' && !onDiskExact(p.slice(2)));
+  assert.deepEqual(notOnDisk, []);
+  assert.equal(existsSync(join(ROOT, 'index.html')), true);
+});
+
+test('sw.js: install precaches every shell file with cache "reload"', async () => {
+  const files = Object.fromEntries(PRECACHE.filter((p) => p !== './').map((p) => [p.slice(2), `body of ${p}`]));
+  files[''] = 'index';
+  const s = loadSw({ files });
+  const { waited } = await dispatch(s, 'install');
+  assert.equal(waited, 'ok');
+  assert.ok(s.fetched.every((f) => f.cache === 'reload'));
+  assert.equal(s.fetched.length, PRECACHE.length);
+  const cache = s.stores.get(`momentum-shell-${app.APP_VERSION}`);
+  assert.equal(cache.size, PRECACHE.length);
+  assert.ok(cache.has('https://example.test/app/js/app.js'));
+  assert.ok(cache.has('https://example.test/app/js/ride/recorder.js'));
+});
+
+test('sw.js: install fails when any shell file is missing — no partial cache (pwa-2)', async () => {
+  for (const missing of ['./js/ride/recorder.js', './js/ui/sheets.js', './assets/icons/icon-192.png']) {
+    const files = Object.fromEntries(PRECACHE.filter((p) => p !== './' && p !== missing)
+      .map((p) => [p.slice(2), `body of ${p}`]));
+    files[''] = 'index';
+    const s = loadSw({ files });
+    const { waited } = await dispatch(s, 'install');
+    assert.notEqual(waited, 'ok', missing);
+    assert.match(String(waited?.message), new RegExp(missing.slice(2).replace(/[.]/g, '\\.')), missing);
+    assert.equal(s.stores.has(`momentum-shell-${app.APP_VERSION}`), false, `${missing}: nothing cached`);
+  }
+});
+
+test('sw.js: install fails when a core file is missing (the old worker stays)', async () => {
+  const s = loadSw({ files: { 'index.html': 'x', '': 'x', 'css/app.css': 'x', 'manifest.webmanifest': 'x' } });
+  const { waited } = await dispatch(s, 'install');
+  assert.notEqual(waited, 'ok');
+  assert.equal(typeof waited?.message, 'string');   // an Error from the sandbox realm
+  assert.match(waited.message, /js\/app\.js/);
+});
+
+test('sw.js: activate deletes only its own older caches, then claims', async () => {
+  const current = `momentum-shell-${app.APP_VERSION}`;
+  const s = loadSw({ cacheNames: ['momentum-shell-0.9.0', current, 'other-app-v3', 'momentum-ui', 'workbox-precache'] });
+  const { waited } = await dispatch(s, 'activate');
+  assert.equal(waited, 'ok');
+  assert.deepEqual(s.deleted, ['momentum-shell-0.9.0']);
+  assert.equal(s.self.claimed, true);
+  assert.deepEqual(Array.from(s.get('cachesToDelete')(['momentum-shell-a', current, 'x'], current)),
+    ['momentum-shell-a']);
+  assert.deepEqual(Array.from(s.get('cachesToDelete')(null)), []);
+});
+
+test('sw.js: SKIP_WAITING message (string or { type })', () => {
+  const s = loadSw();
+  s.listeners.message({ data: 'SKIP_WAITING' });
+  s.listeners.message({ data: { type: 'SKIP_WAITING' } });
+  s.listeners.message({ data: { type: 'OTHER' } });
+  s.listeners.message({ data: null });
+  assert.equal(s.self.skipped, 2);
+});
+
+test('sw.js: navigations get the cached shell, other GETs cache-first, the rest passes through', async () => {
+  const current = `momentum-shell-${app.APP_VERSION}`;
+  const s = loadSw({ online: false, cacheNames: [current] });
+  const cache = s.stores.get(current);
+  cache.set('https://example.test/app/index.html', response('shell'));
+  cache.set('https://example.test/app/js/app.js', response('app.js'));
+  const req = (url, init) => new FakeRequest(url, init);
+
+  let r = await dispatch(s, 'fetch', { request: req('https://example.test/app/?demo=1', { mode: 'navigate' }) });
+  assert.equal(r.responded.body, 'shell');
+  r = await dispatch(s, 'fetch', { request: req('https://example.test/app/index.html', { mode: 'navigate' }) });
+  assert.equal(r.responded.body, 'shell');
+  r = await dispatch(s, 'fetch', { request: req('https://example.test/app/dev/kitchen-sink.html', { mode: 'navigate' }) });
+  assert.equal(r.responded.body, 'shell', 'offline: other pages fall back to the shell');
+  r = await dispatch(s, 'fetch', { request: req('https://example.test/app/js/app.js?retry=1') });
+  assert.equal(r.responded.body, 'app.js');
+  for (const request of [
+    req('https://example.test/app/js/app.js', { method: 'POST' }),
+    req('https://cdn.example.org/x.js'),
+    req('https://example.test/other-app/index.html', { mode: 'navigate' }),
+  ]) {
+    r = await dispatch(s, 'fetch', { request });
+    assert.equal(r.responded, null, request.url);
+  }
+});
+
+test('sw.js: a cache miss goes to the network and app files are cached for next time', async () => {
+  const s = loadSw({ files: { 'js/new-module.js': 'fresh', 'docs/x.md': 'doc' } });
+  const current = `momentum-shell-${app.APP_VERSION}`;
+  let r = await dispatch(s, 'fetch', { request: new FakeRequest('https://example.test/app/js/new-module.js') });
+  assert.equal(r.responded.body, 'fresh');
+  r = await dispatch(s, 'fetch', { request: new FakeRequest('https://example.test/app/docs/x.md') });
+  assert.equal(r.responded.body, 'doc');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  const cache = s.stores.get(current);
+  assert.ok(cache.has('https://example.test/app/js/new-module.js'));
+  assert.ok(!cache.has('https://example.test/app/docs/x.md'));
+});
+
+// ---- manifest ---------------------------------------------------------------------------------------------------------------
+
+test('manifest.webmanifest is exactly CONTRACT_CHANGES §10 and its icons exist', () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  assert.deepEqual(manifest, {
+    id: 'momentum',
+    name: 'Momentum',
+    short_name: 'Momentum',
+    description: 'Live stats, goals and a ride log for your exercise bike.',
+    start_url: './',
+    scope: './',
+    display: 'standalone',
+    background_color: '#0A0C10',
+    theme_color: '#0A0C10',
+    icons: [
+      { src: 'assets/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: 'assets/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: 'assets/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: 'assets/icons/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+    ],
+    shortcuts: [{ name: 'Start ride', url: './#/ride?go=1',
+      icons: [{ src: 'assets/icons/icon-192.png', sizes: '192x192' }] }],
+  });
+  assert.equal('orientation' in manifest, false);
+  for (const icon of [...manifest.icons, ...manifest.shortcuts[0].icons]) {
+    assert.ok(existsSync(join(ROOT, icon.src)), icon.src);
+    assert.ok(PRECACHE.includes(`./${icon.src}`), icon.src);
+  }
+});

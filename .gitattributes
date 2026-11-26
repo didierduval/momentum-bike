@@ -1,0 +1,4 @@
+# Keep LF line endings on every platform: the tests compare docs/UX_SPEC.md text with the code word for word,
+# and GitHub Pages serves the files exactly as committed.
+* text=auto eol=lf
+*.png binary
