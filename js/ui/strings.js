@@ -987,7 +987,7 @@ export const STRINGS = Object.freeze({
   'ach.chal.delta': '{value} km so far',
   'explain.challenge.title': 'Monthly challenge',
   'explain.challenge.text': 'A distance to ride each calendar month, with bronze, silver and gold. Gold asks a quarter more than your average month before it; silver is three quarters of gold and bronze half.',
-  'explain.challenge.how': 'Gold is your average distance over the three months before × 1.25, rounded up to the next 10 (below 100), 25 (up to 500) or 50; silver and bronze are rounded to 5. Only whole months with Momentum count — not the month of your first ride — and never demo rides. Until there is one: 50, 100 and 150 kilometres (30, 60 and 90 miles).',
+  'explain.challenge.how': 'Gold is your average distance over the three months before × 1.25, rounded up to the next 10 (below 100), 25 (up to 500) or 50; silver and bronze are rounded to 5. Only whole months with Momentum count — not the month of your first ride — and never demo rides. With no whole month yet, or no distance in those months: 50, 100 and 150 kilometres (30, 60 and 90 miles).',
   'sr.chalBar': '{value} of {gold} km this month',
   'sr.chalLevel': '{level}, {target} km',
   'sr.chalLevelReached': '{level}, {target} km, reached',

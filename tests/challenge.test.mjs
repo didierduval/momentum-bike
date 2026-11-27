@@ -413,6 +413,18 @@ test('copy: the strings word for word in UX_SPEC §9 (§9.6, §9.7, §9.9, §9.1
   assert.doesNotMatch(STRINGS['explain.challenge.how'], /\bkm\b|\bmi\b/, 'units spelt out: reads right in both');
 });
 
+test('the explanation names both starter cases: no whole month yet, and whole months without distance', () => {
+  // a rider back after three months off has whole months, but nothing in them: the starter, as for a new rider
+  const back = C.monthChallenge([...month(2026, 5, [120, 90]), ...month(2026, 6, [150])], at(2026, 10, 5));
+  assert.deepEqual([back.months, back.base, back.targets.fallback], [3, null, true]);
+  const fresh = C.monthChallenge(month(2026, 10, [40]), at(2026, 11, 5));
+  assert.deepEqual([fresh.months, fresh.targets.fallback], [0, true]);
+  const how = STRINGS['explain.challenge.how'];
+  assert.match(how, /no whole month yet/, 'the new rider');
+  assert.match(how, /no distance in those months/, 'the rider back from a break');
+  assert.match(how, /50, 100 and 150 kilometres \(30, 60 and 90 miles\)/);
+});
+
 test('spec and hooks: §7.29, the §5.4.1 row, D25, PRECACHE and the one-line hooks in Progress and the summary', () => {
   const ux = read('docs/UX_SPEC.md');
   assert.match(ux, /\n### 7\.29 Monthly challenge \(1\.4, ARCHITECTURE §10 D25\)\n/);
