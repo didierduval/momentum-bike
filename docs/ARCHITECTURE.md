@@ -1239,9 +1239,26 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   rebuilds a workout summary an older app's "Recalculate all rides" rewrote. **2.1:** `goals.strengthDays` (0–7,
   default 2, shown once a strength record exists, 0 = off) with the strength-day rule of the build plan §2-A #31; the
   week card and Progress show it ("Strength · 1 of 2 days").
-- **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** *Pre-numbered by the 2.0 scaffold; H9 writes the
-  tab's part from the build plan §2-B, 2.1 the hub's. The scaffold's part: the fifth tab (Ride · Workouts · History ·
-  Progress · Settings) in index.html with `i-dumbbell`, labels from the `tab.*` keys, `.tabbar` columns from `--tabs`.*
+- **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** A fifth tab **Workouts** (`#/workouts`,
+  between Ride and History, `i-dumbbell`; the scaffold's index.html cells, labels from the `tab.*` keys within a 64 px
+  budget, `.tabbar` columns from `--tabs`, a 348 px landscape rail) holds every piece of workout content: the strength
+  workouts and the exercises (2.0), the bike library, My bike workouts and the training plans (listed from 2.0 and
+  opening today's sheets — the D20 Workouts sheet at a workout's steps, the D21 My workouts sheet, the D22 plan sheet —
+  while their Settings rows stay until 2.1), own workouts (2.1), challenges and "Add a shared workout or challenge"
+  (2.3), sessions (2.4). **New module boundary (2.0):** the views `js/ui/views/workouts.js` (the tab; sub-lists
+  through `?section=mine | library | exercises | plans`, `&kind=strength | bike`, `?ex=<id>` the exercise sheet over
+  any of them) and `js/ui/views/workout.js` (`#/workout/<id>`, the page before you start), the browser modules
+  `js/ui/exercise-sheet.js` (`openExerciseSheet(ctx, id, { context })`, also opened by the player) and
+  `js/ui/whats-new.js` (Ride home's once-per-release card, and the first visit's "What do you have at home?" chips,
+  which write My equipment's `kinds` and `props` through `ctx.library.update(fn)`), and the pure
+  `js/ui/workouts-model.js`: rows and their meta, filters, the doses from `itemTarget()`, the estimate from
+  `estimateSec()` and the counts from `workoutTotals()`, "last done" and an exercise's records from the stored
+  records (strength only, never demo or away sets), all as copy keys with typed params. The catalogue's search is
+  `exercises.searchExercises()` — one matcher for the tab and 2.1's picker. A workout starts only through
+  `ctx.train.start({ workout, from })`, which refuses while another activity runs (the view says so). The tab has no
+  primary in 2.0 (2.4's Up next brings it). In 2.0 the workout options live in a sheet (the tab's ⋯ menu opens it).
+  A tap on the current tab returns from a sub-page or a query to the tab's root (`tabTap()`), and Back without history
+  goes to the tab's root (`parentHash()`). *The Settings hub's part (2.1) is written by 2.1, from the build plan §2-B.*
 - **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
   engine and re-exports it as `STRINGS`, so its importers and the copy-deck tests are unchanged and UX §9 stays the
   English master. All new code follows the build plan's i18n-ready rules (§1.0): every visible text is a key with its

@@ -1,18 +1,207 @@
-// The exercise sheet (2.0 H9; UX_SPEC §5.14, PLAN §4.3): a 280 px stage with the moving figure (js/ui/figure.js) and
-// its pause button, the name, tags, USUAL dose, HOW TO (three tips), EASIER AND HARDER (open in the same sheet), YOUR
-// RECORDS once done, the safety line "Start light. Stop if anything hurts." and a footer by context. Opened from a
-// catalogue tile, a workout-page row, the player's ⋯ ("How to do this exercise"), the editor's and picker's ⓘ (2.1);
-// deep link #/workouts?ex=<id>. Styles css/workouts.css.
-// S0 STUB: the final export name and signature; H9 builds the sheet.
+// The exercise sheet (2.0 H9; UX_SPEC §5.14, PLAN §4.3): a 280 px stage (240 px under 700 px tall) with the moving
+// figure (js/ui/figure.js, in time with the exercise's tempo) and its 48 px pause button, the name, tags for the
+// equipment, the props, the body areas and each side, USUAL (the default sets × the usual reps or seconds and the one
+// default rest), HOW TO (the three tips), EASIER AND HARDER (they open in the same sheet, with a way back), YOUR
+// RECORDS once done (best set, longest hold, heaviest, last time — worked out from the stored workouts, never demo
+// records or sets that ended while away), and the safety line "Start light. Stop if anything hurts." Still pictures
+// (Settings' Moving pictures off, or the phone's reduced motion): start and end side by side, no pause button. A
+// figure not drawn yet shows the dumbbell icon instead. Opened from a catalogue tile, a workout-page row, the player's
+// ⋯ "How to do this exercise", the editor's and picker's ⓘ (2.1); deep link #/workouts?ex=<id>. The footer by
+// context (Add to workout, Add to a workout…) comes with the editor in 2.1. Styles css/workouts.css.
+
+import { t } from './strings.js';
+import { fmtDuration, fmtLoad } from '../core/format.js';
+import { figureInfo, mountFigure, stillFigure } from './figure.js';
+import {
+  dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, usualDose, variants,
+} from './workouts-model.js';
+
+const TIPS = [1, 2, 3];
+
+/** Whether the phone asks for reduced motion (figures then show still). */
+function reducedMotion() {
+  try { return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; } catch { return false; }
+}
+
+/** A catalogue exercise, else one of the rider's own (2.1, kv 'library'.exercises), else null. */
+function findExercise(ctx, id) {
+  const lib = ctx.library?.get?.();
+  return exerciseOf(id, { exercises: Array.isArray(lib?.exercises) ? lib.exercises : [] });
+}
+
+/** A name or a copy key as text. */
+const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
+
+/**
+ * A " · " line as nodes that wrap at their separators: each part an inline block ("rest 0:45" never splits from its
+ * time; a part wider than the line still wraps inside itself).
+ * @param {Function} h ctx.dom.h
+ * @param {string} line
+ * @returns {Node[]}
+ */
+export function dotParts(h, line) {
+  return String(line ?? '').split(' · ').flatMap((p, i) => [i ? ' · ' : null, h('span', { class: 'wt-part' }, p)])
+    .filter((n) => n !== null);
+}
 
 /**
  * Open the sheet of one exercise.
  * @param {object} ctx app context
  * @param {string} id a catalogue id or 'cx-…'
- * @param {{ context?: 'catalogue'|'workout'|'player'|'picker'|'editor' }} [opts] decides the footer
+ * @param {{ context?: 'catalogue'|'workout'|'player'|'picker'|'editor', onClose?: (reason: string) => void }} [opts]
+ *   context decides the footer (none in 2.0); onClose: the sheet went away
  * @returns {() => void} close
  */
-export function openExerciseSheet(ctx, id, { context = 'catalogue' } = {}) {
-  void ctx; void id; void context;
-  return () => {};
+export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = null } = {}) {
+  void context;
+  const first = findExercise(ctx, id);
+  if (!first || !ctx?.dom) return () => {};
+  const { h, icon } = ctx.dom;
+  const st = { x: first, stack: [], fig: null, playing: true, alive: true, records: null, loading: null };
+
+  const back = h('button', { class: 'btn btn--text exs-back', type: 'button', hidden: true }, icon('chevron-left'), '');
+  const figEl = h('div', { class: 'exs-fig' });
+  const pause = h('button', { class: 'icon-btn exs-pause', type: 'button' }, icon('pause'));
+  const stage = h('div', { class: 'exs-stage' }, figEl, pause);
+  const name = h('h2', { class: 'exs-name', tabindex: '-1' });
+  const tags = h('div', { class: 'exs-tags' });
+  const usual = h('p', { class: 'exs-usual' });
+  const tips = h('ol', { class: 'exs-tips' });
+  const variantsBox = h('section', { class: 'exs-section' });
+  const recordsBox = h('section', { class: 'exs-section', 'aria-live': 'polite' });
+  const body = h('div', { class: 'exs' },
+    back, stage, name, tags,
+    h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.usual')), usual),
+    h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.howTo')), tips),
+    variantsBox, recordsBox,
+    h('p', { class: 'exs-safety' }, icon('info', 'ic--sm'), h('span', null, t('exc.safety'))));
+
+  const nameText = (x) => text(exerciseName(x.id, { exercises: [x] }));
+
+  const setPauseLabel = () => {
+    pause.setAttribute('aria-label', t(st.playing ? 'exc.pause' : 'exc.play'));
+    pause.replaceChildren(icon(st.playing ? 'pause' : 'play', st.playing ? '' : 'ic--fill'));
+  };
+  pause.addEventListener('click', () => {
+    st.playing = !st.playing;
+    if (st.playing) st.fig?.play();
+    else st.fig?.pause();
+    setPauseLabel();
+  });
+
+  const mount = (x) => {
+    st.fig?.destroy();   // before the next figure mounts into the same element (destroy() clears it)
+    st.fig = null;
+    figEl.replaceChildren();
+    const still = ctx.settings?.display?.figures === 'still' || reducedMotion();
+    const info = typeof x.fig === 'string' ? figureInfo(x.fig) : null;
+    if (!info) {
+      // a figure not drawn yet (a later pose pack): the stage still names the exercise
+      figEl.append(h('span', { class: 'exs-fig__none', role: 'img', 'aria-label': t('fig.aria', { name: nameText(x) }) },
+        icon('dumbbell', 'ic--lg')));
+      pause.hidden = true;
+      return;
+    }
+    st.playing = !still;
+    st.fig = mountFigure(figEl, x.fig, { mode: still ? 'still' : 'animated', tempo: x.tempo ?? null, playing: !still,
+      name: nameText(x) });
+    pause.hidden = still || info.hold;
+    setPauseLabel();
+  };
+
+  const renderVariants = (x) => {
+    const vs = variants(x);
+    variantsBox.hidden = !vs.length;
+    variantsBox.replaceChildren(...(vs.length ? [h('h3', { class: 'overline' }, t('exc.variants')),
+      h('div', { class: 'list exs-variants' }, vs.map((v) => {
+        const other = findExercise(ctx, v.id);
+        const thumb = other?.fig ? stillFigure(other.fig, { pose: 'clear' }) : null;
+        return h('button', { class: 'list-row exs-variant', type: 'button', dataset: { ex: v.id },
+          onClick: () => show(v.id, { push: true }) },
+        h('span', { class: 'exs-variant__thumb', 'aria-hidden': 'true' }, thumb ?? icon('dumbbell')),
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' },
+          t(`exc.${v.which}`, { name: other ? nameText(other) : v.id }))),
+        icon('chevron-right', 'list-row__chev'));
+      }))] : []));
+  };
+
+  const recordRow = (label, value, at) => h('div', { class: 'exs-rec' },
+    h('span', { class: 'exs-rec__label' }, t(label)),
+    h('span', { class: 'exs-rec__value u-num' }, dotParts(h, t('exc.rec.line', { value, day: dayValue(at, Date.now()) }))));
+
+  const renderRecords = (x) => {
+    const rec = Array.isArray(st.records) ? exerciseRecords(st.records, x.id) : null;
+    recordsBox.hidden = !rec;
+    if (!rec) {
+      recordsBox.replaceChildren();
+      return;
+    }
+    const units = ctx.settings?.units === 'imperial' ? 'imperial' : 'metric';
+    recordsBox.replaceChildren(h('h3', { class: 'overline' }, t('exc.records')),
+      h('div', { class: 'exs-recs' },
+        rec.best && recordRow('exc.best', { key: 'wt.count.reps', params: { n: rec.best.reps } }, rec.best.at),
+        rec.hold && recordRow('exc.longest', fmtDuration(rec.hold.sec), rec.hold.at),
+        rec.heaviest && recordRow('exc.heaviest', fmtLoad(rec.heaviest.kg, units, { pair: rec.heaviest.pair }),
+          rec.heaviest.at),
+        recordRow('exc.last', lastValue(rec.last), rec.last.at)));
+  };
+
+  const loadRecords = () => {
+    if (st.loading) return st.loading;
+    st.loading = Promise.resolve().then(() => ctx.db?.rides?.list?.()).then((rides) => {
+      if (!st.alive) return;
+      st.records = Array.isArray(rides) ? rides : [];
+      renderRecords(st.x);
+    }).catch((err) => {
+      console.warn('[exercise] records not readable', err);
+    });
+    return st.loading;
+  };
+
+  function show(nextId, { push = false } = {}) {
+    const x = findExercise(ctx, nextId);
+    if (!x || !st.alive) return;
+    if (push && st.x) st.stack.push(st.x.id);
+    st.x = x;
+    name.textContent = nameText(x);
+    tags.replaceChildren(...exerciseTags(x).map((k) => h('span', { class: 'tag' }, t(k))));
+    usual.replaceChildren(...dotParts(h, text(usualDose(x))));
+    tips.replaceChildren(...TIPS.map((n) => {
+      const key = `ex.${x.id}.cue.${n}`;
+      const own = Array.isArray(x.tips) ? x.tips[n - 1] : null;   // an own exercise's typed tips (2.1)
+      const tip = typeof own === 'string' ? own : t(key);
+      return tip && tip !== key ? h('li', null, tip) : null;
+    }).filter(Boolean));
+    const prev = st.stack.length ? findExercise(ctx, st.stack[st.stack.length - 1]) : null;
+    back.hidden = !prev;
+    back.lastChild.textContent = prev ? t('exc.backTo', { name: nameText(prev) }) : '';
+    mount(x);
+    renderVariants(x);
+    renderRecords(x);
+    body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
+  }
+
+  back.addEventListener('click', () => {
+    const prevId = st.stack.pop();
+    if (prevId) show(prevId);
+    name.focus({ preventScroll: true });
+  });
+  variantsBox.addEventListener('click', () => {
+    // the swap moved the content: the keyboard focus goes to the new name (UX §5.14)
+    queueMicrotask(() => name.focus({ preventScroll: true }));
+  });
+
+  show(first.id);
+  const close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, {
+    cls: 'sheet--exercise',
+    initialFocus: name,
+    onClose: (reason) => {
+      st.alive = false;
+      st.fig?.destroy();
+      st.fig = null;
+      try { onClose?.(reason); } catch (err) { console.error('[exercise] onClose', err); }
+    },
+  });
+  loadRecords();
+  return close;
 }

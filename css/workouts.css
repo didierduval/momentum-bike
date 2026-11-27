@@ -2,4 +2,170 @@
    Workouts tab, workout page and exercise sheet (2.0 H9; UX_SPEC §5.13–5.14, PLAN §4.2–4.5, merge rule 3).
    Linked from index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1), never new colours.
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   Classes: .wt-* the tab and its sub-lists (and the "What do you have at home?" card), .exc-* the catalogue,
+   .wp-* the workout page, .exs-* the exercise sheet, .whatsnew the card on Ride home (js/ui/whats-new.js).
+   Figures: every stage and thumbnail sits on --c-stage (the figure's knockout outline is drawn in it).
    ========================================================================================================== */
+
+/* ---- figures in thumbnails, tiles and rows: the still SVG fills its box ----------------------------------- */
+:is(.wt-thumb, .wt-figs__one, .exc-tile__fig, .wp-ex__fig, .exs-variant__thumb) > svg.fig {
+  display: block; width: 100%; height: 100%; }
+:is(.wt-thumb, .wt-figs__one, .exc-tile__fig, .wp-ex__fig, .exs-variant__thumb) {
+  display: grid; place-items: center; flex: none; overflow: hidden; background: var(--c-stage); color: var(--c-text-2); }
+
+/* ---- the tab: sections, rows with a play button, navigation rows -------------------------------------------- */
+.wt-body { gap: 8px; }
+.wt-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wt-sec__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px;
+                margin: 12px 4px 0; }
+.wt-sec:first-child .wt-sec__head { margin-top: 4px; }
+.wt-sec__title { min-width: 0; }
+.wt-sec__more { flex: none; margin: -8px -8px -8px 0; }
+
+.list-row.wt-row { gap: 0; padding: 0 12px 0 0; }
+.wt-row__main { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; min-height: 72px;
+                padding: 12px 8px 12px 16px; border-radius: var(--r-4); background: transparent; color: inherit;
+                text-align: left; transition: background-color var(--t-fast) var(--ease); }
+.wt-row__main:active { background-color: var(--c-surface-2); }
+.wt-row__main:focus-visible { outline-offset: -2px; }
+.wt-row__title { font-weight: var(--fw-medium); hyphens: auto; }
+.wt-row__meta { overflow-wrap: anywhere; }
+.wt-row__tag { align-self: flex-start; margin-top: 4px; }
+/* A " · " line wraps at its separators: each part stays whole while it fits the line (js dotParts()). */
+.wt-part { display: inline-block; max-width: 100%; }
+.wt-row__play { flex: none; color: var(--c-text-1); }
+.wt-thumb { width: 48px; height: 48px; border-radius: var(--r-2); }
+.wt-thumb--icon { color: var(--c-text-2); }
+.wt-nav { min-height: 72px; }
+.wt-nav .list-row__title { hyphens: auto; }
+.wt-figs { display: flex; flex: none; gap: 4px; }
+.wt-figs__one { width: 40px; height: 40px; border-radius: 10px; }
+.wt-mybike { margin-top: 4px; }
+.wt-lead, .wt-empty { padding: 0 4px; font-size: 15px; line-height: 1.45; color: var(--c-text-2); hyphens: auto; }
+.wt-lead { margin-top: 4px; }
+.wt-seg { margin-top: 8px; }
+.wt-chips { margin-top: 4px; }
+
+/* ---- "What do you have at home?" (the tab's first visit; the ⋯ menu's My equipment sheet) --------------- */
+.wt-kit { display: flex; flex-direction: column; gap: 10px; }
+.wt-kit__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.wt-kit__title { min-width: 0; font-size: 17px; font-weight: var(--fw-heavy); line-height: 1.25;
+                 letter-spacing: var(--ls-title); hyphens: auto; }
+.wt-kit__close { margin: -12px -12px -12px 0; }
+.wt-kit__lead { font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text-2); }
+.wt-kit__chips { margin-block: 2px; }
+.wt-kit__actions { display: flex; justify-content: flex-end; }
+.sheet--kit .sheet__lead { margin-bottom: 4px; color: var(--c-text-1); font-weight: var(--fw-medium); }
+.sheet--kit .wt-kit__lead { margin-bottom: 12px; }
+
+/* ---- the catalogue (?section=exercises): search, chips, count, tiles ---------------------------------------- */
+.wt-search { position: relative; margin-top: 8px; }
+.wt-search__ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--c-text-2);
+                 pointer-events: none; }
+.wt-search__input { padding-left: 46px; }
+.wt-search__input::-webkit-search-cancel-button { cursor: pointer; }
+.exc-chips + .exc-chips { margin-top: 2px; }
+.exc-count { padding: 0 4px; font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.exc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; }
+.exc-tile { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; min-height: 196px;
+            padding: 10px 10px 12px; border-radius: var(--r-4); background: var(--c-surface-1); border: 1px solid var(--c-line);
+            box-shadow: var(--e-1); color: var(--c-text-1); text-align: left;
+            transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.exc-tile:active { transform: scale(.98); background-color: var(--c-surface-2); }
+.exc-tile__fig { height: 120px; border-radius: 14px; }
+.exc-tile__fig--icon .ic { color: var(--c-text-3); }
+.exc-tile__name { font-size: 15px; font-weight: var(--fw-medium); line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.exc-tile__meta { font-size: var(--fs-xs); line-height: 1.35; color: var(--c-text-2); overflow-wrap: anywhere; }
+.exc-tile__tag { align-self: flex-start; margin-top: auto; }
+.exc-none { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px 8px;
+            font-size: 15px; line-height: 1.45; color: var(--c-text-2); text-align: center; }
+
+/* ---- the workout page (#/workout/<id>) ----------------------------------------------------------------------- */
+.wp-headblock { display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 0; }
+.wp-title { font-size: 26px; font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title);
+            overflow-wrap: anywhere; hyphens: auto; }
+.wp-head { font-size: 17px; font-weight: var(--fw-bold); line-height: 1.3; }
+.wp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.wp-tag--intensity { background: var(--c-brand-soft); color: var(--c-brand-text); }
+.wp-note { font-size: 15px; line-height: 1.45; color: var(--c-text-2); hyphens: auto; }
+.wp-note.is-clamped { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+                      line-clamp: 3; }
+.wp-more { align-self: flex-start; margin: -10px 0 -4px -8px; }
+.wp-last { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.wp-needs { margin-top: 2px; }
+.wp-block { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wp-block__title { margin: 16px 4px 0; }
+.wp-ex { min-height: 72px; }
+.wp-ex__fig { width: 56px; height: 56px; border-radius: var(--r-2); }
+.wp-ex__name { hyphens: auto; }
+.wp-ex__dose { overflow-wrap: anywhere; }
+.wp-ex__info { flex: none; width: 20px; height: 20px; color: var(--c-text-3); }
+.wp-rest { padding: 0 4px; }
+.wp-foot { position: sticky; bottom: 0; z-index: 2; padding: 16px calc(var(--gutter) + env(safe-area-inset-right)) 16px
+           calc(var(--gutter) + env(safe-area-inset-left)); background: linear-gradient(to bottom, transparent, var(--c-bg) 16px); }
+.wp-foot:empty { display: none; }
+.wp-missing { min-height: 60dvh; }
+/* Toasts (an Undo after a discarded workout lands here) sit above the sticky Start bar, never over it. */
+html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 100px); }
+
+/* ---- the exercise sheet (.sheet--exercise) ------------------------------------------------------------------- */
+.sheet--exercise .sheet__body { padding-top: 12px; }
+.exs { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.exs-back { align-self: flex-start; margin: -6px 0 -6px -8px; }
+.exs-stage { position: relative; flex: none; height: 280px; overflow: hidden; border-radius: var(--r-4);
+             background: var(--c-stage); }
+/* css/figure.css (linked after this file) makes every .fig-host position: relative; the stage's picture is pinned
+   inside the stage, so a wide stage scales the figure down instead of growing past its height */
+.exs-stage > .exs-fig { position: absolute; inset: 8px; }
+.exs-fig > .fig-still { padding: 8px 0; }
+.exs-fig__none { display: grid; place-items: center; width: 100%; height: 100%; color: var(--c-text-3); }
+.exs-pause { position: absolute; top: 8px; right: 8px; background: rgb(var(--c-tint-rgb) / .07); }
+.exs-name { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title);
+            overflow-wrap: anywhere; hyphens: auto; }
+.exs-name:focus { outline: none; }
+.exs-name:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; border-radius: 4px; }
+.exs-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.exs-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: 4px; }
+.exs-usual { font-size: 15px; line-height: 1.45; }
+.sheet .exs-tips { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 0; padding: 0; list-style: none;
+                   counter-reset: tip; }
+.sheet .exs-tips > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: start; column-gap: 10px;
+                        padding: 0; counter-increment: tip; hyphens: auto; }
+.exs-tips > li::before { content: counter(tip); display: grid; place-items: center; width: 24px; height: 24px;
+                         border-radius: 50%; background: var(--c-surface-2); color: var(--c-text-2);
+                         font-size: 13px; font-weight: var(--fw-bold); line-height: 1; }
+.exs-variants { margin-inline: -4px; }
+.exs-variant__thumb { width: 40px; height: 40px; border-radius: 10px; }
+.exs-recs { display: flex; flex-direction: column; gap: 10px; }
+.exs-rec { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.exs-rec__label { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.exs-rec__value { font-size: var(--fs-body); font-weight: var(--fw-medium); line-height: 1.35; overflow-wrap: anywhere; }
+.exs-safety { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 13px; line-height: 1.4;
+              color: var(--c-text-2); }
+.exs-safety .ic { margin-top: 1px; }
+@media (max-height: 699px) { .exs-stage { height: 240px; } }
+@media (max-height: 499px) { .exs-stage { height: 200px; } }
+
+/* ---- what's new on Ride home (one card per release) -------------------------------------------------------- */
+.whatsnew { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: start; column-gap: 12px;
+            row-gap: 10px; }
+.whatsnew__ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+                background: var(--c-brand-soft); color: var(--c-brand-text); }
+.whatsnew__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.whatsnew__title { font-size: 15px; font-weight: var(--fw-bold); line-height: 1.3; hyphens: auto; }
+.whatsnew__text p { font-size: 13px; line-height: 1.4; color: var(--c-text-2); hyphens: auto; }
+.whatsnew__close { margin: -12px -12px -12px 0; }
+.whatsnew__actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---- short windows (split screen, pop-up view; css/app.css 14b): a slimmer sticky Start bar ---------------- */
+@media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {
+  .wp-foot { padding-block: 8px; }
+  .wp-start { min-height: 52px; }
+  html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 76px); }
+}
+
+/* ---- landscape phone (the rail): the sticky Start bar keeps to the page's centred column -------------------- */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  .wp-foot { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }
+  html[data-route="workout"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 100px); }
+}
