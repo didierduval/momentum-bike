@@ -65,6 +65,8 @@ const PRECACHE = [
   './js/ui/charts.js',
   './js/ui/dom.js',
   './js/ui/feedback.js',
+  './js/ui/floating.js',          // 1.5 floating numbers (UX §7.33, ARCHITECTURE §10 D29)
+  './js/ui/floating-pip.js',
   './js/ui/ride-alert.js',
   './js/ui/race.js',
   './js/ui/strings.js',

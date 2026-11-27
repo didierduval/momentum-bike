@@ -94,6 +94,8 @@ js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
+js/ui/floating.js       1.5 floating numbers: what the floating window shows and how it is drawn (pure, §10 D29)
+js/ui/floating-pip.js   1.5 floating numbers: the picture-in-picture window and the ride menu's row (§10 D29)
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
 js/ui/workout-panel.js  the live ride's workout panel (§10 D20)
 js/ui/workout-picker.js Today's ride workout chip, the Workouts sheet, the summary's workout card (§10 D20)
@@ -920,3 +922,33 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `:root` and computes their contrast (UX §7.32). Nothing personal is drawn (no profile name, weight, age, FTP or
   device), and nothing is stored: no setting, no ride field, no kv key. UX §5.4.2, §5.4.3, §7.32, §9.7, §11.1;
   CONTRACT_CHANGES §8.7.
+- **D29 Floating numbers (1.5, experimental).** The rider wants the ride's numbers in a small window over a
+  full-screen video. **New browser APIs: video Picture-in-Picture and canvas capture.** Chrome on Android has no
+  Document Picture-in-Picture, so Momentum uses video picture-in-picture everywhere — one path, the same on the phone
+  and on a computer (Document PiP on desktop is left out on purpose). **New module boundary:** the pure
+  `js/ui/floating.js` (tests/floating.test.mjs) decides what is drawn — `floatSupport()`
+  (`document.pictureInPictureEnabled`, `HTMLVideoElement#requestPictureInPicture`, `HTMLCanvasElement#captureStream`),
+  `floatMenuRow()`, `floatOrder()` (the moving time, then the ride's frozen hero when it is power, cadence, heart rate
+  or distance, else power, then the other three), `floatCells()` / `floatFrame()` (the live screen's formats, est.
+  tags, zone tags, tones; a key that changes only when something drawn changes), `floatGeometry()` (480 × 270),
+  `fitSize()`, `shouldDraw()` / `checkDue()` (a change at most every 250 ms, a frame at least every second;
+  notifications read the ride at most every 250 ms), `floatEnds()`, `bikeStale()`, `floatPalette()` /
+  `rootTokenReader()` (the dark tokens of the first `:root` rule defining `--c-bg`, read through the CSSOM, so the
+  window keeps the dark style in both themes — like the toast — with no colour in code; the computed style of `<html>`
+  when the stylesheet can't be read) and `drawFloat()` on an injected 2D context. `js/ui/floating-pip.js` (browser;
+  nothing at import time) is the thin wrapper: inside the rider's tap on the ride menu's row (marked `data-chooser`,
+  so the live view's full screen at the next tap, UX §7.11, leaves the tap's activation to it) it builds the canvas,
+  `captureStream()` (no frame rate: a frame per drawing), a muted inline `<video>` playing that stream in a hidden
+  `.float-src` holder at the end of `<body>`, waits ≤ 2 s for the first frame (`loadedmetadata`) and calls
+  `requestPictureInPicture()` (it needs the tap's transient activation, 5 s in Chrome). It redraws on recorder
+  `'sample'` and `'state'`, hub and strap `'data'`, ctx `'settings'` and a 1 s timer — not on timers alone: Chrome
+  starves a hidden page's timers (D13 L2) while notifications keep coming and, during a ride, `tickOnBikeData()` (D15)
+  turns them into samples. It stops on the end of the ride (recorder state neither riding nor paused),
+  `leavepictureinpicture` (the window's close, back-to-tab or expand), the menu's Stop, and `onLockLost()` in
+  `js/app.js`; a `pause` from the window's controls is undone (at most every 2 s). Stopping removes every listener and
+  the timer, stops the stream's track and removes the holder; a start still running is called off. No setting and
+  nothing stored (a floating window only opens from a tap, so there is nothing to remember). Hooks in shared code: the
+  row in `openRideMenu()` (`js/ui/live-sheets.js`, after Full screen), the `stopFloating('lock')` line in
+  `onLockLost()`, both modules in `sw.js` PRECACHE, the `float.*` strings and one CSS block (`.float-src`,
+  `.list-row--na`). What Android does with it is not known yet and is written down in UX §7.33 and Appendix B. UX
+  §4.4, §4.10, §5.2.9, §7.33, §8, §9.3; CONTRACT_CHANGES §5.9, §8.6.

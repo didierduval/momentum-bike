@@ -26,6 +26,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Badges (1.4, D26) | NEW pure `js/ride/badges.js` (§5.7): badges worked out from the ride history, nothing stored (no setting, kv record or ride field); `js/ui/badges.js` (copy, Progress card, summary header and cards); route `#/badges` (`data-route="badges"`, §8.1) with `views/badges.js` (§8.6). |
 | Year in review (1.4, D27) | new pure `js/ride/year-review.js` (§5.8), route `#/year` / `data-route="year"` (§8.1), charts.js shares its shell and primitives (§8.4), `js/ui/views/year.js` + `js/ui/year-chart.js` (§8.6). No setting, no stored data. |
 | Ride picture (1.4, D28) | `js/ui/ride-picture-layout.js` (pure model, fitting and layout) + `js/ui/ride-picture.js` (canvas, PNG, Web Share or download); nothing stored (§8.7). |
+| Floating numbers (1.5, ARCHITECTURE §10 D29) | No setting and nothing stored. New modules `js/ui/floating.js` (pure, §5.9) and `js/ui/floating-pip.js` (browser, §8.6); strings `float.*`; CSS `.float-src`, `.list-row--na`. |
 
 ---
 
@@ -735,6 +736,30 @@ yearReview(rides, year, { now }) →
 ```
 Pure (no DOM, no clock, no copy). Reads only saved rides (`rides.list()` shape: summary, source, startedAt, id).
 
+### 5.9 `js/ui/floating.js` (NEW 1.5, ARCHITECTURE §10 D29, UX §7.33)
+```js
+FLOAT_RULES = { width: 480, height: 270, minGapMs: 250, heartbeatMs: 1000, staleSec: 3, firstFrameMs: 2000,
+                replayGapMs: 2000 }
+FLOAT_METRICS = ['time', 'power', 'cadence', 'heartRate', 'distance']
+floatSupport({ pipEnabled, requestPip, captureStream }) → { ok, reason: null | 'pip' | 'capture' }
+floatMenuRow({ support, active }) → { title: 'float.menu' | 'float.stop', sub: 'float.sub' | 'float.na' | null, disabled }
+floatOrder(hero) → ['time', hero ∈ {power, cadence, heartRate, distance} ? hero : 'power', …the other three]
+floatCells(stats, { units, sources, hero, stale }) →
+  [{ key, big, label, num, unit, est, zone: { kind: 'p'|'h', n, text: 'Z3' } | null,
+     tone: 'live'|'frozen'|'stale'|'missing', flag: 'paused' | null }]       // 5 cells, big = the first two
+floatFrame(stats, env) → { cells, paused, key }                   // key: a string of everything drawn
+floatGeometry(width, height) → { pad: 8, gap: 8, cells: [{ x, y, w, h, big }] }
+cellMetrics(big) → { inX, inTop, inBottom, labelPx, numMax, radius };  unitPx(px), unitGap(px)
+fitSize({ num, unit, maxPx, maxWidth, measure, minPx = 12 }) → px
+shouldDraw({ changed, sinceMs, force }) → bool;  checkDue(trigger, sinceCheckMs) → bool
+floatEnds(state) → bool;  bikeStale({ state, dataAgeSec }) → bool
+FLOAT_TOKENS = { bg: '--c-bg', cell: '--c-surface-1', text1…text3, est, estSoft, warn, onZone, font, p1…p7, h1…h5 }
+floatPalette(read) → frozen { [name]: value }                     // read('--c-bg') → '#0A0C10'
+rootTokenReader(document.styleSheets) → (name) => value | null    // the first :root rule defining --c-bg (dark)
+drawFloat(g2d, frame, palette, { width, height }) → { big: px, small: px }
+```
+Nothing is stored: no setting, no ride field, no kv record, no localStorage key.
+
 ---
 
 ## 6. Data layer
@@ -901,6 +926,7 @@ hidden; drops speech queued > 5 s).
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/training-plan.js` | 1.3 (D22): Settings › Goals › Training plan row value and sheet, Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.7, §7.26 |
+| `ui/floating-pip.js` (1.5, D29) | the floating window: `floatSupported(win)`, `isFloating()`, `floatState()` → `{ active, starting, lastStop }`, `onFloatChange(fn)` → off, `startFloating(ctx, { win })` → Promise<bool> (inside a tap), `stopFloating(reason)` → bool, `floatingRow(ctx, { close })` → `{ row, sync, dispose }` (the ride menu's row) | §5.2.9, §7.33 |
 | `ui/strings.js` | all copy | §9 |
 | `ui/race.js` (1.4, D24) | race your past self: the ride's ghost and lead lines, the saved result, Ride home's chip / line / sheet, the live chip, the result card, "Race this ride" | §5.1.5, §5.2.4, §5.4.2, §7.28 |
 | `ui/challenge.js` (1.4, D25) | the monthly challenge's Progress card, summary header and strip card (hooked from `views/progress.js` and `views/detail.js`) | §5.4.1, §5.6, §7.29 |
@@ -972,7 +998,8 @@ tap (`import()`), never statically.
 9. SW update offers are deferred while a ride is active (UX §5.10).
 10. Records cache → `recorder.setRecords(bests)` at each ride start (null when fewer than 3 earlier non-demo rides).
 11. `display.fullscreen` on → the live view calls `requestFullscreen()` inside the next tap on the ride screen (never
-    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser);
+    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser — 1.5: or
+    floats the numbers, UX §7.33);
     `fullscreenchange` keeps the setting in sync (UX §7.11).
 12. Auto-lock: while riding with `ride.autoLock` on, `dom.idleTimer(rideRoot, 10000, () => ctx.ui.lock.set(true))`;
     pausing suspends the lock, finishing clears it (UX §7.10).
@@ -1101,3 +1128,8 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round
   trip, `swapLayout` and the editor's `layoutOptions` / `layoutAfterPick` / `layoutBike`, `makeBigPatch`, the new
   heroes and tiles (`heroValue`, `tileValue`) and the landscape cells (`landscapeCells`).
+- Floating numbers (1.5, D29, `tests/floating.test.mjs`): `floatSupport`, the menu row, `floatOrder` for every big
+  number, `floatCells` (formats, units, imperial, est., zones, paused / stale / missing tones), the frame key, the
+  layout, `fitSize`, the redraw rules, the palette from the dark `:root` tokens, `drawFloat` on a recording 2D context,
+  and `js/ui/floating-pip.js` on fake browser globals (the start, redraws from samples and notifications without
+  timers, the four ways it stops, a refused request, unsupported browsers, a start called off), plus copy and wiring.

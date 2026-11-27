@@ -876,8 +876,9 @@ padding) of `.list-row`s: min 56 px, padding 12 × 16, hairline separators. Chil
 `.list-row__main` (`.list-row__title` 16 / 500 text-1, `.list-row__sub` 13 / 400 text-2), `.list-row__value`
 (15 / 400 text-2), then a control (`.switch`, `.seg`) or `.list-row__chev` (chevron). Modifiers: `--danger` (title
 danger-text), `--static` (not interactive), `--stack` (title and sub on top, the control full width below with 8 px
-gap — used for every row holding a `.seg`, because three segments never fit beside a title on a 360 px phone). The
-whole row is one button / label (48 px+ hit).
+gap — used for every row holding a `.seg`, because three segments never fit beside a title on a 360 px phone), `--na`
+(1.5, §7.33: a disabled row this phone or browser can't offer — its icon and title at 45 % opacity while the
+sub-line, the reason, keeps text-2). The whole row is one button / label (48 px+ hit).
 ```html
 <button class="list-row">                      <!-- .list-row__ic is optional (only navigation rows use it) -->
   <span class="list-row__main"><span class="list-row__title">Weight</span>
@@ -1278,6 +1279,11 @@ text), `.onb__actions` (sticky bottom stack).
 **Empty states** — `.empty`, `.empty__art` (96 px icon in a surface-2 circle), `.empty__title` (20 / 700),
 `.empty__body` (15 px text-2), `.empty__actions` · `.placeholder` (greyed preview: text-free skeleton shapes in surface-3 +
 a centred caption `.placeholder__caption` in text-2 — no dimmed text, so contrast rules hold).
+
+**Floating numbers (1.5, §7.33)** — `.float-src` (the floating window's source at the end of `<body>`: the 480 × 270
+canvas and the muted video playing its stream; rendered, but 2 px, transparent, out of flow and `aria-hidden`, so it
+never takes a tap, a layout row or a screen reader's attention) · the ride menu's row is a `.list-row` (`--na` where
+the browser can't, §4.4).
 
 ### 4.11 Reference snippets for the remaining components
 ```html
@@ -1961,9 +1967,11 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 - **⋯ Ride menu** (`.sheet--menu`, title "Ride"; opened from the ⋯ chip while riding and from `.pause__more` while
   paused), `.list-row`s: "Lock screen" (riding only) · "Change goal" (paused
   only) · "Heart-rate strap" · "Sounds" (switch) · "Spoken updates" (switch) · "Full screen" (switch; the tap itself
-  calls `requestFullscreen()`, and the choice is remembered in `display.fullscreen` — §7.11) · "Help & diagnostics"
-  (→ `#/diagnostics`) · "Discard ride" (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`,
-  `i-volume`, `i-voice`, `i-fullscreen`, `i-diagnostics`, `i-trash`.
+  calls `requestFullscreen()`, and the choice is remembered in `display.fullscreen` — §7.11) · "Floating numbers
+  (experimental)" (1.5, §7.33: its line `float.sub`; "Stop floating numbers", `float.stop`, while the window is up;
+  disabled with `float.na` where the browser can't) · "Help & diagnostics" (→ `#/diagnostics`) · "Discard ride"
+  (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`, `i-volume`, `i-voice`, `i-fullscreen`,
+  `i-external`, `i-diagnostics`, `i-trash`.
 - **Connection sheet** (tap the bike chip, real bike): title = bike name; rows "Status — Connected / Reconnecting
   (attempt 3)", "Last data — 0.4 s ago", "Battery — 80 %" (when known), "Power — estimated from cadence × knob level"
   (or "from the bike"); actions "Reconnect now" (when not connected), `.btn--text` "Bike not listed?",
@@ -2698,7 +2706,8 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - **Full screen:** ⋯ switch; leaving full screen by the system gesture updates the switch and `display.fullscreen`.
   Browsers allow `requestFullscreen()` only inside a tap, so when `display.fullscreen` is on the app requests it at
   the next tap on the live ride (Start ride, Resume, Lap or anywhere) — never from an auto-start, and never from a tap
-  on a control that opens the Bluetooth chooser (marked `data-chooser`).
+  on a control that opens the Bluetooth chooser (marked `data-chooser`; 1.5: also the ride menu's Floating numbers
+  row, whose picture-in-picture needs the tap's activation too, §7.33).
 - **One window:** §3.1 (Web Lock `momentum-main`).
 
 ### 7.12 Zones, target zones and the bike recipe
@@ -3739,6 +3748,84 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
   returns to the opener as the sheet closes); the share sheet shows the picture before anything is sent; the download's
   toast is a status, like every export's. No `#sr-live` announcement (exports never announce).
 
+### 7.33 Floating numbers (experimental)
+1.5, ARCHITECTURE §10 D29. The rider asked for the ride's numbers in a small window floating over a full-screen video
+(YouTube, Netflix) — the split screen of §3.14 without the split. It is labelled **experimental**: Chrome on Android
+only partly supports what it needs, and Android may pause Momentum while another app fills the screen, so it is tried
+on the rider's phone first (Appendix B). The ride never depends on it.
+- **How:** video picture-in-picture, the one kind Chrome on Android has (it has no Document Picture-in-Picture).
+  Momentum draws the numbers on a 480 × 270 canvas (the pure `js/ui/floating.js`), streams it with
+  `canvas.captureStream()` (no frame rate: one video frame per drawing) into a muted, inline `<video>` in the hidden
+  `.float-src` holder (§4.10), waits at most 2 s for its first frame and calls `video.requestPictureInPicture()`
+  (`js/ui/floating-pip.js`). The browser allows that only inside a tap (Chrome: within 5 s of it), so the window opens
+  only from the rider's tap — never by itself, never at a ride's start. One path everywhere: desktop Chrome and Edge
+  get the same video window, not a Document Picture-in-Picture page.
+- **Where:** the ride menu (⋯ while riding, the paused sheet's ⋯; §5.2.9), after Full screen: the row
+  "Floating numbers (experimental)" (`float.menu`, icon `i-external`) with the line `float.sub` "Your numbers in a
+  small window over a video". While the window is up — or opening — it reads "Stop floating numbers" (`float.stop`,
+  no line). Where the browser can't (no `document.pictureInPictureEnabled`, no `HTMLVideoElement#requestPictureInPicture`
+  or no `HTMLCanvasElement#captureStream`) the row is disabled (`.list-row--na`: icon and title dimmed, the reason
+  readable) with the line `float.na` "This browser can't show a floating window." A tap closes the menu first (as
+  Lock screen does), then opens or closes the window ("Stop floating numbers" while it is still opening calls the
+  start off). The row is marked `data-chooser`, so the ride screen's full screen at the next tap (§7.11) leaves its
+  tap alone: `requestFullscreen()` would use up the tap's activation, and the window would then be refused.
+- **The window:** 16:9, in the app's dark style in both themes — like the toast it keeps the dark tokens (§2.1, read
+  from the stylesheet's `:root` block, so no colour is written in code), because it floats over a video, which is
+  dark more often than not; the §2.3 pairs hold (text-1 / text-2 / text-3 on surface-1 16.43 / 8.14 / 5.99, est on
+  est-soft 9.16, warn on surface-1 9.81, #0A0C10 on the zone fills ≥ 5.45). On `--c-bg`, with 8 px margins and gaps:
+  - a top row (56 % of the height) of two big cells: the **moving time** (54 % of the width; the header clock's
+    format, "23:41", "1:02:05"), then the ride screen's big number (§5.2.3) when it is power, cadence, heart rate or
+    distance, else **power** — with the hero's words and its unit ("172 W", "142 bpm", "11.2 km");
+  - a bottom row of three equal small cells: the other three of power · cadence · heart rate · distance, in that
+    order, with the small tiles' words and no unit ("Power", "Cadence", "BPM", "KM" / "MI").
+  - TEB6 automatic screen: Time · Power over Cadence · BPM · KM. A heart-rate big number (the owner's custom screen):
+    Time · Heart rate over Power · Cadence · KM.
+  - Cells on surface-1, radius 18 / 16; labels uppercase, 17 / 15 px 700, text-2, with the `est.` tag (power from the
+    estimate, distance from virtual speed — never dropped) and the zone tag "Z3" while riding (power and heart-rate
+    zones, on the zone fill, right-aligned; none on "--", as on the heart-rate tile; when a label row is too narrow
+    its words shrink, down to 11 px, and only then the zone tag gives way); numbers 700 in text-1, one size per row —
+    the largest at which the row's numbers fit (at most 120 / 88 px), so it changes only when a number gets longer or
+    shorter — text-2 while paused, text-3 for "--" and for power and cadence once the bike has been silent for more
+    than 3 s (the live tiles' rule, §5.2.8); units 30 % of the number, 600, text-2. The live screen's formats: 3-s
+    power, whole rpm and bpm, the distance with one decimal in the rider's units — a units change shows at the next
+    drawing.
+  - Paused (short stop or sheet): the clock's label reads "Paused" (`hero.paused`) in warn after a pause mark, the
+    numbers freeze in text-2 and the zone tags go.
+- **Updates:** drawn again on every recorder sample (once a second while riding), at once on pause and resume, on
+  every bike or strap notification, on a settings change and on a 1 s timer — a changed number at most 4 times a
+  second, the window at least once a second while any of them comes. Not on timers alone: Chrome starves a hidden
+  page's timers (§7.18, D13) but not its notifications, and during a ride each notification also processes the ride's
+  due seconds (§7.19, D15), so the numbers move on for as long as Chrome runs Momentum at all.
+- **Stops** — quietly, no toast: the menu's Stop; the end of the ride (finished, saved, discarded or auto-finished);
+  the window's own close, back-to-tab or expand control (`leavepictureinpicture`); Momentum moving to another window
+  (§3.1); the page reloading or closing. A pause from the window's own controls is undone (at most once per 2 s), so
+  the numbers never freeze by accident. Nothing is stored — no setting, no ride data: the window opens only from a
+  tap, so there is nothing to remember, and the next ride starts without it.
+- **Feedback** (§8): opening shows the toast `float.on` "Floating numbers on. Switch to your video — they stay on
+  top."; a refusal (no tap left, the browser said no, no first frame within 2 s) shows the error toast `float.failed`
+  "The floating window didn't open. Try again — your ride is safe." and leaves nothing behind.
+- **Accessibility:** the row is a 56 px `.list-row` button named by its title and line (a disabled row keeps its
+  reason in its name); the holder is `aria-hidden`; the toasts are statuses, so screen readers hear them; the window
+  is a picture of the numbers (a video), so TalkBack users keep the live screen and its labels. Nothing animates.
+- **Known:** desktop Chrome and Edge offer all of this — an always-on-top window the rider can move and resize, with
+  the browser's own close and back-to-tab buttons. In the 1.5 test runs (headless Chrome 157, desktop engine) the tap
+  opened a real picture-in-picture window (284 × 160); the video carried the canvas's frames (about 2 a second while
+  riding); the numbers moved on with the module's own timer starved (samples alone) and with Momentum's tab hidden
+  behind another one (the window's video too: a new frame each second while hidden); closing the window
+  (`exitPictureInPicture`) and finishing the ride stopped it. A start without a tap is refused (checked with a
+  stand-in for `requestPictureInPicture()` that refuses like Chrome without user activation), and so is a tap whose
+  activation something else used up first: with Full screen remembered on and the page not in full screen, the ride
+  screen's full-screen request did, until the row was marked `data-chooser` (Where).
+- **Not known — to try on the phone (Appendix B):** whether Chrome on Android offers the picture-in-picture API to a
+  page at all (`document.pictureInPictureEnabled`; if not, the row stays disabled with its reason), in a tab and in
+  the installed app; whether the small window stays on top while YouTube or Netflix plays full screen; whether Android
+  keeps Momentum running meanwhile — if it pauses or freezes the page, the window keeps its last frame, and a frozen
+  page records nothing (§7.11: the gap becomes paused time once it runs again); whether the bike's notifications still
+  arrive in the background (they move the numbers on when the timers are starved); and how big the window is (Android
+  chooses, by default about a quarter of the screen's short side; a pinch makes it bigger). A possible later route if
+  the API is missing on the phone: Android's own picture-in-picture for a full-screen video (play it full screen,
+  press Home) — not built.
+
 ---
 
 ## 8. Feedback events
@@ -3779,6 +3866,8 @@ page is hidden.
 | Workout countdown (the last 3 s of a step) | `count`: 880 Hz, 60 ms, at 3, 2 and 1 s left | — | — | the panel's countdown | once per second |
 | Workout done | `done`: 523 → 659 → 784 → 1047 Hz | 80-60-80 ms | "Workout done." | cue toast `wo.cue.done`; the panel; `#sr-live` | once per ride |
 | Pedalling beat (1.3, its own switch, default off) | `beat`: a 1320 Hz triangle tick of about 40 ms, one per pedal revolution at the middle of the step's cadence range | — | — | the panel's switch | while riding a step with a cadence target |
+| Floating numbers opened (1.5, §7.33; closing them is silent) | — | — | — | toast `float.on`; the floating window | — |
+| Floating window didn't open (1.5, §7.33) | — | — | — | error toast `float.failed` | — |
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
 | Long-press explain opened | — | 10 ms | — | sheet | — |
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
@@ -3963,6 +4052,9 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `lock.toast` | Locked — hold the lock for 1 second |
 | `lock.dialogTitle` / `lock.unlock` / `lock.keep` | Unlock the screen? / Unlock / Keep locked |
 | `menu.title` / `menu.lock` / `menu.goal` / `menu.strap` / `menu.sounds` / `menu.voice` / `menu.fullscreen` / `menu.diag` / `menu.discard` | Ride / Lock screen / Change goal / Heart-rate strap / Sounds / Spoken updates / Full screen / Help & diagnostics / Discard ride |
+| `float.menu` | Floating numbers (experimental) |
+| `float.sub` / `float.stop` / `float.na` | Your numbers in a small window over a video / Stop floating numbers / This browser can't show a floating window. |
+| `float.on` / `float.failed` | Floating numbers on. Switch to your video — they stay on top. / The floating window didn't open. Try again — your ride is safe. |
 | `conn.status` / `conn.connected` / `conn.reconnecting` | Status / Connected / Reconnecting (attempt {n}) |
 | `conn.lastData` / `conn.lastDataValue` / `conn.battery` / `conn.batteryValue` | Last data / {s} s ago / Battery / {n} % |
 | `conn.power` / `conn.powerEst` / `conn.powerBike` | Power / estimated from cadence × knob level / from the bike |
@@ -4687,7 +4779,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-sparkle` | four-point star | insight card |
 | `i-install` | phone with a down arrow | install card and row |
 | `i-refresh` | circular arrow | reconnect, update, recalculate |
-| `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome |
+| `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome, the ride menu's Floating numbers (1.5) |
 | `i-image` | picture frame with a sun and a hill line | "Share picture" rows (1.4, §7.32) |
 | `i-edit` / `i-trash` | pencil / bin | rename, delete, discard |
 | `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows |
@@ -4849,3 +4941,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
   in 0.01 mile); FTMS stays metric.
 - The error text Chrome gives when a reconnect fails with Bluetooth switched off (drives the "Bluetooth is off"
   variant; if it can't be told apart, that variant never shows and the normal reconnecting variants apply).
+- 1.5 floating numbers (§7.33), on the phone, in a Chrome tab and in the installed app: is the ride menu's "Floating
+  numbers (experimental)" row enabled (else it says "This browser can't show a floating window.")? Does a tap open the
+  small window, and does it stay on top while YouTube plays full screen? Does its clock keep ticking for 5 minutes or
+  more meanwhile, and does the ride's moving time afterwards match? Does closing the small window (✕) turn the row back
+  to "Floating numbers (experimental)", and does finishing the ride close it?

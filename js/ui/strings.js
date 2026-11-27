@@ -400,6 +400,14 @@ export const STRINGS = Object.freeze({
   'menu.sounds': 'Sounds',
   'menu.voice': 'Spoken updates',
   'menu.fullscreen': 'Full screen',
+  // 1.5 Floating numbers (experimental; UX §5.2.9, §7.33, ARCHITECTURE §10 D29): the ride menu's row and its two
+  // toasts (§9.3); the window itself reuses the hero, tile and unit words
+  'float.menu': 'Floating numbers (experimental)',
+  'float.sub': 'Your numbers in a small window over a video',
+  'float.stop': 'Stop floating numbers',
+  'float.na': "This browser can't show a floating window.",
+  'float.on': 'Floating numbers on. Switch to your video — they stay on top.',
+  'float.failed': "The floating window didn't open. Try again — your ride is safe.",
   'menu.diag': 'Help & diagnostics',
   'menu.discard': 'Discard ride',
   'conn.status': 'Status',
