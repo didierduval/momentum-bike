@@ -54,7 +54,9 @@
 /* ---- the stage: the moving figure (≤ 86 % of its height) on --c-stage; a Done target during rep sets ---------- */
 .sp-stage { position: relative; flex: 1 1 0px; min-height: 0; max-height: 400px; display: grid; place-items: center;
             border-radius: var(--r-5); background: var(--c-stage); overflow: hidden; }
-.sp-stage__fig { position: absolute; inset: 7%; }
+/* two classes: css/figure.css, linked after this file, makes every figure host `position: relative` (.fig-host), which
+   left the figure at the SVG's default 300 × 225 — small on a 400 px stage, cut on a short one */
+.sp-stage > .sp-stage__fig { position: absolute; inset: 7%; }
 .sp-stage.is-target { cursor: pointer; }
 .sp-stage.is-target:active::after { content: ""; position: absolute; inset: 0; background: rgb(var(--c-tint-rgb) / .05); }
 .sp-stage__none { color: var(--c-text-3); }
@@ -131,7 +133,9 @@
 /* portrait: the ring takes the room left, up to its size (long words or a short phone shrink it, never the controls) */
 .sp-rest { flex: 1 1 0px; min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 16px; }
 .sp-rest__ring.ring { --ring-sw: 6; width: auto; height: min(var(--sp-ring), 100%); aspect-ratio: 1; container-type: size; }
-.sp-rest__num { font-size: calc(28cqh * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1; letter-spacing: var(--ls-num); }
+/* two classes: app.css's `.ring__center b` (34px, 700) beat one, and the time stayed 34 px in every ring */
+.sp-rest__ring .sp-rest__num { font-size: calc(28cqh * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1;
+                               letter-spacing: var(--ls-num); }
 .sp-rest__adj { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 4px; border-radius: 50%;
                 background: var(--c-surface-2); border: 1px solid var(--c-line-strong); color: var(--c-text-1); font-size: 15px;
                 font-weight: var(--fw-bold); line-height: 1.05; text-align: center; overflow-wrap: anywhere;
@@ -231,13 +235,24 @@ html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px
 .sp[data-layout="landscape"] .sp-rest { grid-row: 5; min-height: 0; }
 .sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-rest__ring.ring { width: var(--sp-ring);
   height: var(--sp-ring); }
+/* a rest: the ring's row takes the room left (the empty row before the Done block gives it up), and the ring shrinks
+   below its size rather than run into the overline and the "what you did" row when that row wraps (a band or weight
+   chip, long words: 844 × 390 overlapped by 7 px, 740 × 360 by 22, 360 × 400 by 37) */
+.sp[data-layout="landscape"][data-screen="rest"] { grid-template-rows: minmax(var(--sp-head-h), auto) auto auto auto
+  minmax(0, 1fr) auto auto 0 auto auto; }
+.sp:is([data-layout="compact"], [data-layout="popup"])[data-screen="rest"] { grid-template-rows: minmax(var(--sp-head-h), auto)
+  auto auto auto auto minmax(0, 1fr) auto auto auto 0 auto auto; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"])[data-screen="rest"] .sp-rest__ring.ring {
+  width: auto; height: min(var(--sp-ring), 100%); }
 .sp[data-layout="landscape"] .sp-fix { grid-row: 6; }
 .sp[data-layout="landscape"] .sp-did { grid-row: 7; }
 .sp[data-layout="landscape"] .sp-act { grid-row: 9; margin-top: 0; }
 .sp[data-layout="landscape"] .sp-ctl { grid-row: 10; }
-.sp[data-layout="landscape"] :is(.sp-next, .sp-notes) { grid-column: 1; grid-row: 8 / -1; align-self: end; z-index: 1;
+.sp[data-layout="landscape"] :is(.sp-next, .sp-notes) { grid-column: 1; grid-row: 1 / -1; align-self: end; z-index: 1;
   margin: 0 10px 10px; padding: 8px 12px; border-radius: var(--r-4); background: var(--c-surface-1); border: 1px solid var(--c-line);
   box-shadow: var(--e-2); }
+/* the figure stands above that card, never behind it (--sp-foot: the card's height, set by js/ui/views/train.js) */
+.sp[data-layout="landscape"] .sp-stage__fig { bottom: max(7%, calc(var(--sp-foot, 0px) + 14px)); }
 .sp[data-layout="landscape"] .sp-next { grid-template-columns: minmax(0, 1fr); }
 .sp[data-layout="landscape"] .sp-next__fig { display: none; }
 .sp[data-layout="landscape"] .sp-name { font-size: 22px; }
@@ -252,6 +267,20 @@ html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px
 .sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-did { flex-direction: row; flex-wrap: wrap;
   align-items: center; padding-block: 4px; }
 .sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-did__title { flex: 1 1 110px; }
+/* The right column holds 366 px at 844 × 390, 336 at 740 × 360 (a 360 px phone turned); three things kept the controls
+   on screen there. A set after an away keeps its "what you did" row over the stage's foot, as a rest's next-up card
+   (the figure stands above it), not in the column — with it there the waiting screen ran 5 px past 844 × 390. */
+.sp[data-layout="landscape"]:not([data-screen="rest"]) .sp-did { grid-column: 1; grid-row: 1 / -1; align-self: end; z-index: 1;
+  margin: 0 10px 10px; box-shadow: var(--e-2); }
+/* a timed set: the timer and Done early side by side (stacked they took 140 px) */
+.sp[data-layout="landscape"] .sp-act { flex-direction: row; align-items: stretch; }
+.sp[data-layout="landscape"] .sp-timer { flex: 1 1 0px; min-width: 0; }
+.sp[data-layout="landscape"] .sp-early { flex: 0 1 auto; width: auto; max-width: 50%; min-height: 0; padding-inline: 20px; }
+/* a landscape frame under 400 px tall (844 × 390 fits them in English, not with longer words): the get-ready's links stay
+   in ⋯, as in short windows */
+@media (max-height: 399.98px) {
+  .sp[data-layout="landscape"][data-screen="ready"] .sp-links { display: none; }
+}
 
 /* ==========================================================================================================
    Short windows (under 560 px tall: 412 × 430, 360 × 400, 455 × 412): a 96 px still beside the name, header
@@ -292,6 +321,10 @@ html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px
 .sp:is([data-layout="compact"], [data-layout="popup"]) .sp-early { min-height: var(--tap-min); }
 /* the get-ready's Workout options and voice links stay in the ⋯ menu here: the lines and the countdown need the room */
 .sp[data-layout="compact"][data-screen="ready"] .sp-links { display: none; }
+/* …and with the lines (the first workouts), or a set after an away with its "what you did" row, the block is 88 px
+   (PLAN's least): at 360 × 400 the controls ran 13 px and 4 px past the frame */
+.sp[data-layout="compact"]:is(:has(.sp-notes:not([hidden])), :not([data-screen="rest"]):has(.sp-did:not([hidden]))) {
+  --sp-done-h: 88px; }
 .sp:is([data-layout="compact"], [data-layout="popup"]) .sp-ctl__btn { flex-direction: row; gap: 8px; }
 .sp:is([data-layout="compact"], [data-layout="popup"]) .sp-ctl__btn .ic { width: 22px; height: 22px; }
 /* the next-up card on one line: "Next · Push-up · 10 reps" (two lines at most, no clipped nowrap text) */

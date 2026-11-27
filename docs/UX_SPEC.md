@@ -2716,8 +2716,8 @@ once (a timed one after its 3 s lead-in).
 #### 5.16.3 A rep set
 - **Wait for Done** (default): the figure loops one rep per tempo; an each-side exercise shows the side pill (Left,
   Right; the right side is drawn mirrored). **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
-  not a second button in the tab order), each with a 600 ms debounce — logs the target reps and moves on: to the right
-  side at once, else to the rest, else to the next exercise.
+  not a second button in the tab order, behind the same 600 ms debounce: a double tap that lands once on each logs one
+  set) — logs the target reps and moves on: to the right side at once, else to the rest, else to the next exercise.
 - **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came
   before it); the block reads "Ends on its own · tap to end now" over the numeral, with a thin bar that fills until the
   set ends by itself (reps × tempo + 5 s per side); a tap on the block or the stage ends it now. The rest's "what you
@@ -2740,7 +2740,9 @@ primary).
 
 #### 5.16.6 Rest
 - The stage gives way (portrait) to the overline — "Rest", "Rest · next exercise", "Round 2 of 3 next", "Next:
-  cool-down" — and the 200 px ring (180 under 700 px tall) with the time left (56/800); the ring empties as the rest runs.
+  cool-down" — and the 200 px ring (180 under 700 px tall) with the time left (56/800: 28 % of the ring, in every
+  layout); the ring empties as the rest runs. Where the room is short (a "what you did" row that wraps, a small window)
+  the ring shrinks to the room left, never over the overline or that row.
   **−15 s / +15 s** sit beside it (56 px round buttons, 300 ms debounce): the rest stays within 0:00–10:00, and −15 s with
   15 s or less left ends it.
 - **What you did:** the set just done, fixable — "Push-up · set 2 of 3", [−] 12 reps [+] (0–200; 0 marks it skipped), or
@@ -2768,7 +2770,9 @@ primary).
   rest or switch → ends now). Each label and accessible name is the model's ("Skip rest", "Restart this set" …).
 - The whole stage is a Done target whenever the Done block's action is Done or Start (rep sets, "Time · tap Done", a
   set waiting for Start), never in a timed set (Done early is a deliberate tap).
-- Desktop keys: Space Pause / Resume, Enter the Done block, → Skip, ← Back (not while a control or a sheet has focus).
+- Desktop keys: Space Pause / Resume, Enter the Done block, → Skip, ← Back — also after a click, which leaves the
+  focus on the control clicked; a control reached with Tab keeps its own Space and Enter, and an open sheet keeps the
+  keys.
 - **System Back** never leaves a live workout (the guard of §7.11 as `createBackGuard`, armed while the workout runs or
   is paused, released when it ends): while running, the sheet "Workout in progress — Pause first, then hold Finish to
   end it." (Keep going · Pause workout); while paused, the toast "Your workout is paused. Hold Finish to end it."; an
@@ -2780,7 +2784,9 @@ primary).
   rep sets; kcal from the rider's weight); a line after the idle pause or a restore; **Resume** (primary); **Hold to
   finish** (1,200 ms); **Skip this exercise (3 sets left)** (with the same 6 s Undo); ⋯ How to do this exercise ·
   Workout options · Discard workout. After 10 minutes: the card "Still there? You've been paused for 10 minutes." with
-  **Finish and save** (one tap). After 60 minutes the workout is saved on its own (§7.37).
+  **Finish and save** (one tap). After 60 minutes the workout is saved on its own (§7.37). For the Pause debounce
+  (600 ms) after it opens the sheet takes no press: the second tap of a double tap on Pause lands where it opens (its
+  last row lies over the Pause control).
 - **Finish** (a completed hold, Finish and save): no set done yet → "Nothing to save yet" (Keep going · Discard); under a
   minute of active time → "That was a short one (0:45). Save it anyway?" (Discard · Save); else it is saved. A plain tap
   on Hold to finish asks first ("Finish this workout? 12:40 · 7 sets will be saved.", or the question above). Saving and
@@ -2805,9 +2811,9 @@ The layout follows the player's own frame, not the device: split screen and pop-
 | Window | Layout |
 |---|---|
 | Portrait (390 × 844; 360 × 640) | §5.16.1; Done 144 (120 under 700 px tall), rest ring 200 (180) |
-| Landscape (≥ 700 × ≤ 520, wider than tall; 844 × 390) | two columns: the stage a ≈ 366 px square on the left (a rest shows the next exercise there, its next-up card over the stage's foot; the get-ready's lines too); header 48, bar, the card, the 112 px Done or timer block and 56 px controls on the right; rest ring 150 with ±15 s beside it and a one-row fix row |
-| Short windows (under 560 px tall: 412 × 430, 360 × 400, 455 × 412) | a 96 px still beside the name (a still: start pose), header 48, Done 104, ring 140, controls 56; the next-up card on one line; the get-ready's links stay in ⋯ |
-| Pop-up view (under 360 px tall: 360 × 320) | no stage; Done 88, ring 112, the next-up card on one line beside the "Fix" chip, which shows the fix row in the ring's place |
+| Landscape (≥ 700 × ≤ 520, wider than tall; 844 × 390) | two columns: the stage a ≈ 366 px square on the left (a rest shows the next exercise there, its next-up card over the stage's foot; the get-ready's lines and the "what you did" row of a set that ended while away go there too; the figure then stands above the card, whole); header 48, bar, the card, the 112 px Done block (a timed set: the timer and Done early side by side) and 56 px controls on the right; rest ring up to 150 with ±15 s beside it and a one-row fix row; under 400 px tall (a 360 px phone turned, or longer words at 390) the get-ready's links stay in ⋯ |
+| Short windows (under 560 px tall: 412 × 430, 360 × 400, 455 × 412) | a 96 px still beside the name (a still: start pose), header 48, Done 104 (88 on the get-ready with its lines), ring up to 140, controls 56; the next-up card on one line; the get-ready's links stay in ⋯ |
+| Pop-up view (under 360 px tall: 360 × 320) | no stage; Done 88, ring up to 112, the next-up card on one line beside the "Fix" chip, which shows the fix row in the ring's place |
 
 Rotation or a resize never restarts a set or changes what is logged.
 

@@ -7,8 +7,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as dom from '../js/ui/dom.js';
+import { STRINGS } from '../js/ui/strings.js';
 import {
-  PLAYER_ACTIONS, PLAYER_VIEW_RULES, barSegments, figureMode, finishQuestion, frameLayout, isAlternating,
+  PLAYER_ACTIONS, PLAYER_VIEW_RULES, barSegments, figureMode, finishQuestion, frameLayout, holdFinishButton, isAlternating,
+  keyAction, sheetSettled, stageIsDone,
 } from '../js/ui/views/train.js';
 import {
   WORKOUT_OPTION_IDS, applyWorkoutOption, engineOptionsFor, workoutOptionPatch, workoutOptionSpecs, workoutOptionValues,
@@ -18,6 +21,118 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf
 const VIEW = read('js/ui/views/train.js');
 const SHEET = read('js/ui/workout-options-sheet.js');
 const CSS = read('css/player.css');
+
+// ---- a small fake DOM: enough for dom.js's h(), icon() and holdButton() ------------------------------------------------
+
+class FakeText {
+  constructor(data) {
+    this.nodeType = 3;
+    this.data = String(data);
+    this.parentNode = null;
+  }
+
+  get textContent() { return this.data; }
+}
+
+class FakeEl extends EventTarget {
+  constructor(tag) {
+    super();
+    this.nodeType = 1;
+    this.tagName = tag;
+    this.childNodes = [];
+    this.parentNode = null;
+    this.attrs = new Map();
+    this.dataset = {};
+    const cls = new Set();
+    this.classList = {
+      add: (...c) => c.forEach((x) => cls.add(x)), remove: (...c) => c.forEach((x) => cls.delete(x)),
+      contains: (c) => cls.has(c), toggle: (c, on = !cls.has(c)) => (on ? cls.add(c) : cls.delete(c)),
+    };
+    const props = new Map();
+    this.style = { setProperty: (k, v) => props.set(k, String(v)), getPropertyValue: (k) => props.get(k) ?? '' };
+  }
+
+  setAttribute(k, v) {
+    this.attrs.set(k, String(v));
+    if (k === 'class') for (const c of String(v).split(/\s+/).filter(Boolean)) this.classList.add(c);
+  }
+
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+
+  hasAttribute(k) { return this.attrs.has(k); }
+
+  removeAttribute(k) { this.attrs.delete(k); }
+
+  get id() { return this.getAttribute('id') ?? ''; }
+
+  appendChild(n) {
+    this.childNodes.push(n);
+    n.parentNode = this;
+    return n;
+  }
+
+  after(n) {
+    const list = this.parentNode?.childNodes;
+    if (!list) return;
+    list.splice(list.indexOf(this) + 1, 0, n);
+    n.parentNode = this.parentNode;
+  }
+
+  remove() {
+    const list = this.parentNode?.childNodes;
+    if (list) list.splice(list.indexOf(this), 1);
+    this.parentNode = null;
+  }
+
+  get textContent() { return this.childNodes.map((c) => c.textContent).join(''); }
+
+  /** '.a-class' only, depth first. */
+  querySelector(sel) {
+    for (const n of this.childNodes) {
+      if (n.nodeType !== 1) continue;
+      if (n.classList.contains(sel.slice(1))) return n;
+      const deep = n.querySelector(sel);
+      if (deep) return deep;
+    }
+    return null;
+  }
+
+  getBoundingClientRect() { return { left: 0, top: 0, right: 300, bottom: 56, width: 300, height: 56 }; }
+}
+
+const fakeDocument = {
+  createElement: (tag) => new FakeEl(tag),
+  createElementNS: (ns, tag) => new FakeEl(tag),
+  createTextNode: (text) => new FakeText(text),
+};
+
+/** Run `fn({ frames, clock })` with the fake document, a manual animation frame and a manual performance.now(). */
+function withFakeDom(fn) {
+  const keep = { doc: globalThis.document, raf: globalThis.requestAnimationFrame, caf: globalThis.cancelAnimationFrame };
+  const frames = [];
+  const clock = { now: 0 };
+  globalThis.document = fakeDocument;
+  globalThis.requestAnimationFrame = (cb) => frames.push(cb);
+  globalThis.cancelAnimationFrame = () => {};
+  Object.defineProperty(globalThis.performance, 'now', { value: () => clock.now, configurable: true, writable: true });
+  try {
+    return fn({ frames, clock });
+  } finally {
+    if (keep.doc === undefined) delete globalThis.document;
+    else globalThis.document = keep.doc;
+    globalThis.requestAnimationFrame = keep.raf;
+    globalThis.cancelAnimationFrame = keep.caf;
+    delete globalThis.performance.now;   // back to the prototype's now()
+  }
+}
+
+/** A primary touch pointer event on `target`. */
+function pointer(target, type, id = 1) {
+  const e = new Event(type, { cancelable: true });
+  Object.assign(e, { pointerId: id, isPrimary: true, pointerType: 'touch', button: 0, clientX: 10, clientY: 10 });
+  target.dispatchEvent(e);
+  return e;
+}
 
 // ---- the layout ------------------------------------------------------------------------------------------------------
 
@@ -52,6 +167,29 @@ test('figureMode: a set plays, a pause freezes it mid-rep, everything else shows
   assert.equal(figureMode(m('reps', { stage: { ex: null } })), null, 'no exercise, no figure');
   assert.equal(figureMode({ phase: null }), null, 'the S0 stub model');
   assert.equal(figureMode(null), null);
+});
+
+test('the stage is the Done block\'s own target, behind the same 600 ms debounce (PLAN §4.7 "same debounce")', () => {
+  const m = (phase, action, extra = {}) => ({ phase, state: 'running', stage: { ex: 'push-up', tap: action },
+    done: { kind: 'done', action, enabled: true, primary: true }, ...extra });
+  assert.equal(stageIsDone(m('reps', 'completeSet')), true, 'a rep set');
+  assert.equal(stageIsDone(m('waiting', 'go')), true, 'a set waiting for Start');
+  assert.equal(stageIsDone(m('timeUp', 'completeSet')), true, '"Time · tap Done"');
+  assert.equal(stageIsDone(m('timed', null, { done: { kind: 'doneEarly', action: 'completeSet', primary: false } })), false,
+    'a timed set: Done early is a deliberate tap');
+  assert.equal(stageIsDone(m('ready', null, { done: { kind: 'startNow', action: 'skip', primary: true } })), false);
+  assert.equal(stageIsDone(m('reps', 'completeSet', { state: 'paused' })), false, 'paused');
+  assert.equal(stageIsDone(m('reps', 'completeSet', { done: { action: 'completeSet', enabled: false } })), false);
+  assert.equal(stageIsDone(m('reps', 'go', { done: { action: 'completeSet', enabled: true } })), false,
+    'the stage only ever repeats the block\'s action');
+  assert.equal(stageIsDone({ phase: null, done: null, stage: null }), false, 'the S0 stub model');
+  assert.equal(stageIsDone(null), false);
+  // one guard for both: the stage's tap goes through tapDone, no debounce of its own
+  assert.match(VIEW, /const tapStage = \(\) => \{ if \(stageIsDone\(lastModel\)\) tapDone\(\); \};/);
+  assert.match(VIEW, /stage\.addEventListener\('click', tapStage\);/);
+  assert.doesNotMatch(VIEW, /const tapStage = dom\.tapGuard\(/, 'no debounce of its own');
+  assert.match(VIEW, /doneBtn\.addEventListener\('click', tapDone\);\n\s+earlyBtn\.addEventListener\('click', tapDone\);/,
+    'the block and Done early share it too');
 });
 
 test('isAlternating: an each-side exercise played as one set mirrors every other loop', () => {
@@ -101,6 +239,70 @@ test('finishQuestion: nothing done → Keep going · Discard; under a minute →
   assert.equal(finishQuestion(null).kind, 'nothing');
 });
 
+test('Hold to finish: one text in the label — "Keep holding to finish…" while held, the hint after an early release', () => {
+  withFakeDom(({ clock }) => {
+    const btn = holdFinishButton(dom, STRINGS['hold.label']);
+    const label = btn.querySelector('.btn__label');
+    assert.equal(label.textContent, STRINGS['hold.label'], 'the label has its words before holdButton() takes it');
+    assert.equal(holdFinishButton(dom, '').querySelector('.btn__label').textContent, STRINGS['hold.label'], 'S0 stub model');
+    const dispose = dom.holdButton(btn, { ms: PLAYER_VIEW_RULES.holdMs, onDone: () => {} });
+    assert.equal(label.childNodes.filter((n) => n.nodeType === 3).length, 1, 'holdButton() adds no second text node');
+    pointer(btn, 'pointerdown');
+    assert.ok(btn.classList.contains('is-holding'));
+    assert.equal(label.textContent, STRINGS['hold.holding'], 'not "Hold to finishKeep holding to finish…"');
+    clock.now = 500;
+    pointer(btn, 'pointerup');
+    assert.equal(label.textContent, STRINGS['hold.early'], 'released early: the hint alone');
+    dispose();
+    assert.equal(label.textContent, STRINGS['hold.label']);
+  });
+  // the paused sheet builds it so, and nothing writes into the label afterwards
+  assert.match(VIEW, /const holdBtn = holdFinishButton\(dom, lastModel\?\.pausedSheet\?\.hold\?\.label\);/);
+  assert.doesNotMatch(VIEW, /createTextNode\(/);
+  assert.doesNotMatch(VIEW, /holdText/);
+});
+
+test('the paused sheet takes no press for the Pause debounce after it opens (a double tap on Pause)', () => {
+  // 390 × 844: Pause is the control at y 772–836 and the sheet's last row, "Skip this exercise", opens at 780–828;
+  // in landscape the side sheet's row opens over Pause too — the second tap of a double tap skipped the exercise
+  assert.equal(sheetSettled(1000, 1000), false);
+  assert.equal(sheetSettled(1000, 1180), false, 'a double tap\'s second tap');
+  assert.equal(sheetSettled(1000, 1000 + PLAYER_VIEW_RULES.tapMs - 1), false);
+  assert.equal(sheetSettled(1000, 1000 + PLAYER_VIEW_RULES.tapMs), true);
+  assert.equal(sheetSettled(null, 5000), false);
+  assert.equal(sheetSettled(1000, NaN), false);
+  // the guard: on the sheet's panel, capture phase, both the press (a hold would start) and the click
+  assert.match(VIEW, /const openedAt = performance\.now\(\);\n\s+const early = \(ev\) => \{\n\s+if \(sheetSettled\(openedAt, performance\.now\(\)\)\) return;\n\s+ev\.preventDefault\(\);\n\s+ev\.stopPropagation\(\);/);
+  assert.match(VIEW, /for \(const type of \['pointerdown', 'click'\]\) \{\n\s+panel\?\.addEventListener\(type, early, \{ capture: true \}\);\n\s+disposers\.push\(/);
+  assert.match(VIEW, /const panel = headEl\.closest\?\.\('\.sheet'\) \?\? null;/);
+});
+
+test('desktop keys: Space Pause, Enter Done, → Skip, ← Back — also on a control a pointer pressed, not on one reached by Tab', () => {
+  const el = (matches) => ({ closest: (sel) => (sel.split(/,\s*/).some((s) => matches.includes(s)) ? {} : null) });
+  const key = (k, extra = {}) => ({ key: k, target: el([]), ...extra });
+  assert.equal(keyAction(key(' ')), 'pause');
+  assert.equal(keyAction(key('Spacebar')), 'pause');
+  assert.equal(keyAction(key('Enter')), 'done');
+  assert.equal(keyAction(key('ArrowRight')), 'skip');
+  assert.equal(keyAction(key('ArrowLeft')), 'back');
+  assert.equal(keyAction(key('a')), null);
+  assert.equal(keyAction(key('Tab')), null);
+  for (const mod of ['altKey', 'ctrlKey', 'metaKey', 'defaultPrevented']) assert.equal(keyAction(key(' ', { [mod]: true })), null, mod);
+  // the Done block just clicked keeps the focus: Space still pauses (it logged the next set)
+  const button = el(['button']);
+  assert.equal(keyAction({ key: ' ', target: button }), 'pause', 'a clicked button keeps the focus, not the keys');
+  assert.equal(keyAction({ key: 'ArrowRight', target: button }), 'skip');
+  assert.equal(keyAction({ key: ' ', target: button }, { tabbed: true }), null, 'reached by Tab: its own Space');
+  assert.equal(keyAction({ key: 'Enter', target: el(['[role="switch"]']) }, { tabbed: true }), null);
+  assert.equal(keyAction({ key: ' ', target: el(['input']) }), null, 'typing');
+  assert.equal(keyAction({ key: 'Enter', target: el(['textarea']) }, { tabbed: true }), null);
+  assert.equal(keyAction(null), null);
+  // the wiring: Tab marks the focus as the keyboard's, a pointer press clears it; a handled key is prevented
+  assert.match(VIEW, /listen\(globalThis\.document, 'pointerdown', \(\) => \{ tabbed = false; \}, \{ capture: true \}\);/);
+  assert.match(VIEW, /if \(ev\.key === 'Tab'\) tabbed = true;/);
+  assert.match(VIEW, /const action = keyAction\(ev, \{ tabbed \}\);\n\s+if \(!action\) return;\n\s+ev\.preventDefault\(\);/);
+});
+
 test('the player finishes and discards only through ctx.train, never on the engine (H5, D36)', () => {
   assert.ok(!PLAYER_ACTIONS.includes('finish') && !PLAYER_ACTIONS.includes('discard'));
   assert.deepEqual([...PLAYER_ACTIONS].sort(), ['addRest', 'back', 'completeSet', 'go', 'pause', 'resume', 'skip',
@@ -141,6 +343,84 @@ test('css/player.css: tokens only (no colour literal), the 144 px Done, rings an
   assert.match(code, /--sp-done-h: 104px/, 'short windows');
   assert.match(code, /--sp-done-h: 88px/, 'the pop-up view');
   assert.match(code, /\.sp-stage \{[^}]*background: var\(--c-stage\)/, 'the knockout outline is drawn in --c-stage');
+});
+
+test('the stage\'s figure box is 86 % of the stage, whatever css/figure.css says about figure hosts', () => {
+  const code = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  const FIG_CSS = read('css/figure.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const INDEX = read('index.html');
+  // figure.css comes after player.css and makes every host relative: one class would lose to it (the box was the
+  // SVG's default 300 × 225, small on a 400 px stage and cut on a 71 px one)
+  assert.ok(INDEX.indexOf('css/figure.css') > INDEX.indexOf('css/player.css'), 'figure.css is linked after player.css');
+  assert.match(FIG_CSS, /\.fig-host \{ position: relative; \}/);
+  assert.match(code, /\.sp-stage > \.sp-stage__fig \{ position: absolute; inset: 7%; \}/, 'two classes beat .fig-host');
+  assert.doesNotMatch(code, /(^|\n)\.sp-stage__fig \{/, 'no one-class rule for the box');
+});
+
+test('landscape keeps the controls on screen: the away\'s did row over the stage, the timer beside Done early, links in ⋯', () => {
+  const code = CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+  // the waiting screen after an away with its did row ran 5 px past 844 × 390 (35 px past 740 × 360)
+  assert.match(code, /\.sp\[data-layout="landscape"\]:not\(\[data-screen="rest"\]\) \.sp-did \{ grid-column: 1; grid-row: 1 \/ -1; align-self: end; z-index: 1;/);
+  assert.match(code, /\.sp\[data-layout="landscape"\] \.sp-did \{ grid-row: 7; \}/, 'a rest\'s did row stays in the column');
+  // a timed set's stacked timer and Done early (140 px) ran 22 px past 740 × 360
+  assert.match(code, /\.sp\[data-layout="landscape"\] \.sp-act \{ flex-direction: row; align-items: stretch; \}/);
+  assert.match(code, /\.sp\[data-layout="landscape"\] \.sp-timer \{ flex: 1 1 0px; min-width: 0; \}/);
+  assert.match(code, /\.sp\[data-layout="landscape"\] \.sp-early \{ flex: 0 1 auto; width: auto; max-width: 50%;/);
+  // the get-ready ran 11 px past 740 × 360 (21 px past 844 × 390 under ?lang=qps): under 400 px tall its links stay in
+  // ⋯ (as in short windows)
+  assert.match(code, /@media \(max-height: 399\.98px\) \{ \.sp\[data-layout="landscape"\]\[data-screen="ready"\] \.sp-links \{ display: none; \} \}/);
+  // a short window's get-ready with its lines (the first workouts) ran 13 px past 360 × 400, and a set after an away
+  // with its "what you did" row 4 px: the 88 px block there (a rest's did row keeps the block)
+  assert.match(code, /\.sp\[data-layout="compact"\]:is\(:has\(\.sp-notes:not\(\[hidden\]\)\), :not\(\[data-screen="rest"\]\):has\(\.sp-did:not\(\[hidden\]\)\)\) \{ --sp-done-h: 88px; \}/);
+  const doneHeights = [...code.matchAll(/--sp-done-h: (\d+)px/g)].map((m) => Number(m[1]));
+  assert.ok(doneHeights.length >= 6 && doneHeights.every((px) => px >= 88), `PLAN §4.7: Done ≥ 88 px in every window (${doneHeights})`);
+});
+
+test('a rest in the grid layouts: the ring takes the room left and shrinks, never over the overline or the did row', () => {
+  const code = CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+  const rows = (sel) => new RegExp(`${sel} \\{ grid-template-rows: ([^;]+);`).exec(code)?.[1].trim().split(/ (?![^(]*\))/);
+  // landscape: row 5, the ring's, takes the room left (the empty row 8 before the Done block gives it up in a rest)
+  const land = rows('\\.sp\\[data-layout="landscape"\\]\\[data-screen="rest"\\]');
+  assert.equal(land?.length, 10);
+  assert.equal(land[4], 'minmax(0, 1fr)');
+  assert.equal(land[7], '0');
+  assert.match(code, /\.sp\[data-layout="landscape"\] \.sp-rest \{ grid-row: 5;/);
+  // short windows and the pop-up view: row 6
+  const short = rows('\\.sp:is\\(\\[data-layout="compact"\\], \\[data-layout="popup"\\]\\)\\[data-screen="rest"\\]');
+  assert.equal(short?.length, 12);
+  assert.equal(short[5], 'minmax(0, 1fr)');
+  assert.equal(short[9], '0');
+  assert.match(code, /\.sp:is\(\[data-layout="compact"\], \[data-layout="popup"\]\) \.sp-rest \{ grid-row: 6;/);
+  // the ring follows its row there, up to its size (a fixed 150 px ring overlapped the overline by 7 px at 844 × 390)
+  assert.match(code, /\[data-screen="rest"\] \.sp-rest__ring\.ring \{ width: auto; height: min\(var\(--sp-ring\), 100%\); \}/);
+  // the landscape cards over the stage span the whole column, so they never stretch the right column's rows
+  assert.match(code, /\.sp\[data-layout="landscape"\] :is\(\.sp-next, \.sp-notes\) \{ grid-column: 1; grid-row: 1 \/ -1; align-self: end;/);
+});
+
+test('the rest\'s time is 28 % of its ring (56/800 in the 200 px ring), not app.css\'s 34 px of every ring centre', () => {
+  const code = CSS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s+/g, ' ');
+  const APP = read('css/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  // `.ring__center b` (one class and an element) beats one class, whatever the order: the time was 34 px / 700 in
+  // every layout, and overflowed a small ring
+  assert.match(APP, /\.ring__center b \{ font-size: 34px; font-weight: var\(--fw-bold\);/);
+  assert.match(code, /\.sp-rest__ring \.sp-rest__num \{ font-size: calc\(28cqh \* var\(--num-scale\)\); font-weight: var\(--fw-heavy\);/);
+  assert.doesNotMatch(code, /(^|\}) ?\.sp-rest__num \{/, 'no one-class rule for it');
+  assert.match(code, /\.sp-rest__ring\.ring \{[^}]*container-type: size;/, 'cqh: the ring\'s own height');
+  assert.match(VIEW, /const restNum = h\('b', \{ class: 'sp-rest__num u-num'/);
+});
+
+test('landscape: the figure stands above the card over the stage\'s foot (a rest\'s next-up card, the get-ready\'s lines)', () => {
+  const code = CSS.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(code, /\.sp\[data-layout="landscape"\] \.sp-stage__fig \{ bottom: max\(7%, calc\(var\(--sp-foot, 0px\) \+ 14px\)\); \}/,
+    'the card is 10 px above the stage\'s bottom edge: its height + 14 px keeps the figure clear of it');
+  assert.match(code, /\.sp\[data-layout="landscape"\] :is\(\.sp-next, \.sp-notes\) \{[^}]*margin: 0 10px 10px;/);
+  // the view measures the card in landscape only, after it has its words, and only when it changes: a rest's next-up
+  // card, else the get-ready's lines or the "what you did" row of a set that ended while away
+  assert.match(VIEW, /const cards = el\.dataset\.screen === 'rest' \? \[nextEl\] : \[notes, didEl\];/);
+  assert.match(VIEW, /const over = layout === 'landscape' \? cards\.find\(\(x\) => !x\.hasAttribute\('hidden'\)\) \?\? null : null;/);
+  assert.match(VIEW, /if \(key === footKey\) return;/);
+  assert.match(VIEW, /setVar\(el, '--sp-foot', over \? `\$\{Math\.ceil\(over\.offsetHeight \|\| 0\)\}px` : '0px'\);/);
+  assert.match(VIEW, /renderNext\(m\);\n\s+syncFoot\(\);/);
 });
 
 // ---- the Workout options sheet ---------------------------------------------------------------------------------------

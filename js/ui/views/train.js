@@ -87,6 +87,20 @@ export function figureMode(model, layout = 'portrait') {
 }
 
 /**
+ * Whether a tap on the stage is the Done block's own tap now (PLAN §4.7: rep sets, "Time · tap Done", a set waiting
+ * for Start — the model's stage.tap, the block's action, while the workout runs); the view sends it through the Done
+ * block's debounce.
+ * @param {object|null} model PlayerModel
+ * @returns {boolean}
+ */
+export function stageIsDone(model) {
+  const m = isObj(model) ? model : {};
+  const tap = m.stage?.tap;
+  return typeof tap === 'string' && tap !== '' && m.state === 'running' && tap === m.done?.action
+    && m.done?.enabled !== false;
+}
+
+/**
  * An alternating item: an each-side exercise played as one set (the 7-minute circuit's reverse lunge, Core 10's dead
  * bug and bird dog). Its figure is mirrored on every other loop.
  * @param {object|null} step StepView
@@ -139,6 +153,55 @@ export function finishQuestion(st) {
   }
   return { kind: 'save', title: t('sp.finishTitle'), body: t('sp.finishBody', { time, n: sets }),
     buttons: [keep, { id: 'save', label: t('sp.finishOk'), danger: false }] };
+}
+
+/** The desktop keys and what each does (PLAN §4.7). */
+const KEY_ACTIONS = Object.freeze({ ' ': 'pause', Spacebar: 'pause', Enter: 'done', ArrowRight: 'skip', ArrowLeft: 'back' });
+
+/**
+ * What a key press does on the player (desktop): Space Pause / Resume, Enter the Done block, → Skip, ← Back; null
+ * with a modifier held, in a text field, and on a control the rider reached with Tab (its own Space and Enter stand).
+ * A control a pointer pressed keeps the focus but not the keys: else Space on the Done block just clicked would log
+ * the next set, and the arrows would do nothing.
+ * @param {{ key?: string, target?: { closest?: (sel: string) => any }|null, altKey?: boolean, ctrlKey?: boolean,
+ *   metaKey?: boolean, defaultPrevented?: boolean }|null} ev a keydown event
+ * @param {{ tabbed?: boolean }} [opts] tabbed: the focus came by Tab (no pointer press since)
+ * @returns {'pause'|'done'|'skip'|'back'|null}
+ */
+export function keyAction(ev, { tabbed = false } = {}) {
+  if (!isObj(ev) || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return null;
+  const action = KEY_ACTIONS[ev.key] ?? null;
+  if (!action) return null;
+  const target = ev.target;
+  if (target?.closest?.('input, select, textarea, [contenteditable="true"]')) return null;
+  if (tabbed && target?.closest?.('button, a, [role="switch"], [role="radio"]')) return null;
+  return action;
+}
+
+/**
+ * Whether the paused sheet takes a tap yet: the second tap of a double tap on Pause lands where the sheet opens (its
+ * last row, "Skip this exercise", lies over the Pause control), so for the Pause debounce (PLAN §4.7: 600 ms) after it
+ * opens the sheet takes none.
+ * @param {number} openedAt performance.now() when it opened
+ * @param {number} now
+ * @returns {boolean}
+ */
+export function sheetSettled(openedAt, now) {
+  return isNum(openedAt) && isNum(now) && now - openedAt >= V.tapMs;
+}
+
+/**
+ * The paused sheet's Hold to finish button (`.btn--hold`, made a hold control by dom.holdButton()). Its label carries
+ * its words from the start: holdButton() writes "Keep holding to finish…", the early-release hint and "Saving…" into
+ * the label's last text node, and adds a node of its own to an empty label — the label then read "Hold to finishKeep
+ * holding to finish…".
+ * @param {{ h: Function, icon: Function }} dom ctx.dom (h, icon)
+ * @param {string} [label] the model's pausedSheet.hold.label (else "Hold to finish")
+ * @returns {HTMLButtonElement}
+ */
+export function holdFinishButton({ h, icon }, label) {
+  return h('button', { class: 'btn btn--hold', type: 'button' }, h('span', { class: 'btn__fill', 'aria-hidden': 'true' }),
+    h('span', { class: 'btn__label' }, icon('stop', 'ic--sm ic--fill'), str(label) || t('hold.label')));
 }
 
 // ---- the view (browser) -----------------------------------------------------------------------------------------
@@ -480,6 +543,19 @@ function createPlayer(root, ctx) {
     nextFig.replaceChildren(svg ?? icon('dumbbell'));
   }
 
+  // ---- landscape: a card over the stage's foot (a rest's next-up card, the get-ready's lines, the "what you did" row of
+  // a set that ended while away) — the figure stands above it, whole: --sp-foot is the card's height (css/player.css),
+  // measured only when the card, its words or the frame change
+  let footKey = '';
+  function syncFoot() {
+    const cards = el.dataset.screen === 'rest' ? [nextEl] : [notes, didEl];   // a rest's did row stays in the column
+    const over = layout === 'landscape' ? cards.find((x) => !x.hasAttribute('hidden')) ?? null : null;
+    const key = over ? `${size.width}x${size.height}|${over.className}|${over.textContent}` : '';
+    if (key === footKey) return;
+    footKey = key;
+    setVar(el, '--sp-foot', over ? `${Math.ceil(over.offsetHeight || 0)}px` : '0px');
+  }
+
   // ---- the bar ----
   let barSegs = [];
   let barSig = '';
@@ -561,6 +637,7 @@ function createPlayer(root, ctx) {
     renderRest(m);
     renderDid(m);
     renderNext(m);
+    syncFoot();
     renderAct(m);
     renderControls(m);
     syncPaused(st, m);
@@ -763,10 +840,9 @@ function createPlayer(root, ctx) {
     if (!isObj(d) || d.enabled === false || !d.action) return;
     act(d.action, d.arg);
   }, V.tapMs);
-  const tapStage = dom.tapGuard(() => {
-    const tap = lastModel?.stage?.tap;
-    if (tap && lastModel?.state === 'running') act(tap);
-  }, V.tapMs);
+  // the stage is the same Done target behind the same 600 ms debounce: a double tap that lands once on the block and
+  // once on the stage logs one set (a tap on a stage that is no target leaves the debounce alone)
+  const tapStage = () => { if (stageIsDone(lastModel)) tapDone(); };
   const control = (c) => dom.tapGuard(() => {
     const b = c.model;
     if (!b || b.enabled === false || !b.action) return;
@@ -930,9 +1006,7 @@ function createPlayer(root, ctx) {
     const stillCard = h('div', { class: 'card card--accent pause__still sp-paused__still', hidden: true }, stillText, stillSave);
     const resumeText = h('span');
     const resumeBtn = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('play', 'ic--fill'), resumeText);
-    const holdText = document.createTextNode('');
-    const holdBtn = h('button', { class: 'btn btn--hold', type: 'button' }, h('span', { class: 'btn__fill', 'aria-hidden': 'true' }),
-      h('span', { class: 'btn__label' }, icon('stop', 'ic--sm ic--fill'), holdText));
+    const holdBtn = holdFinishButton(dom, lastModel?.pausedSheet?.hold?.label);
     const skipExBtn = h('button', { class: 'btn btn--text sp-paused__skip', type: 'button', hidden: true });
     const ask = { title: '', body: '', okText: '', cancelText: '', danger: false };
     let askKind = null;
@@ -956,8 +1030,6 @@ function createPlayer(root, ctx) {
           h('div', { class: 'stat__val' }, str(r.value)), h('div', { class: 'stat__label' }, str(r.label)))));
       }
       setText(resumeText, str(p.resume?.label));
-      if (holdText.data !== str(p.hold?.label) && !holdBtn.classList.contains('is-holding')
-        && !holdBtn.classList.contains('is-done')) holdText.data = str(p.hold?.label);
       const sx = isObj(p.skipExercise) ? p.skipExercise : null;
       show(skipExBtn, !!sx);
       if (sx) {
@@ -1016,6 +1088,19 @@ function createPlayer(root, ctx) {
         el.classList.remove('is-dim');
       },
     });
+    // A double tap on Pause: its second tap lands where this sheet opens ("Skip this exercise" lies over the Pause
+    // control, Hold to finish or Resume while it slides in) — the sheet takes no press until it has settled.
+    const openedAt = performance.now();
+    const early = (ev) => {
+      if (sheetSettled(openedAt, performance.now())) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
+    const panel = headEl.closest?.('.sheet') ?? null;
+    for (const type of ['pointerdown', 'click']) {
+      panel?.addEventListener(type, early, { capture: true });
+      disposers.push(() => panel?.removeEventListener(type, early, { capture: true }));
+    }
     pausedSheet = { close, update };
     track('paused', close);
     el.classList.add('is-dim');
@@ -1114,15 +1199,17 @@ function createPlayer(root, ctx) {
   if (isLive(engine?.state)) guard.arm();
   offs.push(() => guard.dispose());
 
-  // ---- keyboard (desktop): Space Pause / Resume, Enter Done, → Skip, ← Back ----
+  // ---- keyboard (desktop): Space Pause / Resume, Enter Done, → Skip, ← Back (keyAction) ----
   const overlayOpen = () => globalThis.document?.getElementById('view')?.inert === true || root.inert === true;
+  let tabbed = false;   // the focus came by Tab: a focused control keeps its own Space and Enter
+  listen(globalThis.document, 'pointerdown', () => { tabbed = false; }, { capture: true });
   listen(globalThis.document, 'keydown', (ev) => {
-    if (dead || ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || overlayOpen()) return;
-    if (ev.target?.closest?.('button, a, input, select, textarea, [role="switch"], [role="radio"], [contenteditable="true"]')) return;
-    if (ev.key === ' ' || ev.key === 'Spacebar') { ev.preventDefault(); tapPause(); }
-    else if (ev.key === 'Enter') { ev.preventDefault(); tapDone(); }
-    else if (ev.key === 'ArrowRight') { ev.preventDefault(); tapSkip(); }
-    else if (ev.key === 'ArrowLeft') { ev.preventDefault(); tapBack(); }
+    if (ev.key === 'Tab') tabbed = true;
+    if (dead || overlayOpen()) return;
+    const action = keyAction(ev, { tabbed });
+    if (!action) return;
+    ev.preventDefault();   // a clicked control keeps the focus: its own Space or Enter would press it as well
+    ({ pause: tapPause, done: tapDone, skip: tapSkip, back: tapBack })[action]();
   });
 
   // ---- the engine and the app ----
