@@ -1691,6 +1691,41 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ftp b { font-size: 22px; font-weight: var(--fw-heavy); line-height: 1.2; }
 .ftp :is(small, span) { font-size: 13px; color: var(--c-text-2); }
 
+/* 1.4 — monthly challenge (UX §5.6, §7.29, ARCHITECTURE §10 D25): the Progress card's goal line, the bar with a mark
+   at each level, the level legend, the next-level line and the last months' medals. A medal is the zone fill whose
+   hue reads as its metal in both themes — bronze Z5, silver Z1, gold Z4, ≥ 3.48:1 against the card (UX §2.2, §2.3.1)
+   — and always sits beside its word: filled once reached, an outline before. The marks get the zone-bar marker's
+   surface-1 halo, so they read on the track and on the fill. Nothing animates. */
+.chal { --medal-bronze: var(--pz5); --medal-silver: var(--pz1); --medal-gold: var(--pz4); }
+.chal [data-level="bronze"] { --medal: var(--medal-bronze); }
+.chal [data-level="silver"] { --medal: var(--medal-silver); }
+.chal [data-level="gold"] { --medal: var(--medal-gold); }
+.chal__top { display: flex; flex-direction: column; gap: 2px; min-height: var(--tap-min); border-radius: var(--r-1); }
+.chal__big { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title); }
+.chal__sub { font-size: 13px; line-height: 1.4; color: var(--c-text-2); font-variant-numeric: tabular-nums lining-nums; }
+.chal__bar { position: relative; height: 10px; margin: 20px 0 16px; border-radius: var(--r-pill); background: var(--c-surface-3); }
+.chal__fill { position: absolute; inset: 0 auto 0 0; width: calc(clamp(0, var(--p, 0), 1) * 100%); border-radius: inherit;
+              background: var(--g-brand); }
+.chal__mark { position: absolute; top: 50%; left: calc(clamp(0, var(--pos, 0), 1) * 100%); width: 4px; height: 22px; border-radius: 2px;
+              background: var(--medal); box-shadow: 0 0 0 2px var(--c-surface-1); transform: translate(-50%, -50%); }
+.chal__mark[data-level="gold"] { transform: translate(-100%, -50%); }   /* the bar's end: stays inside the track */
+.chal__levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chal__level { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 2px 8px; min-width: 0; }
+.chal__level .chal__medal { width: 16px; height: 16px; }
+.chal__name { min-width: 0; font-size: 13px; font-weight: var(--fw-bold); line-height: 1.25; }
+.chal__km { grid-column: 2; font-size: var(--fs-xs); line-height: 1.25; color: var(--c-text-2); white-space: nowrap;
+            font-variant-numeric: tabular-nums lining-nums; }
+.chal__medal { display: block; flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--medal); }
+.chal :is(.chal__level.is-reached, .chal__month) .chal__medal { background: var(--medal); box-shadow: inset 0 0 0 2px rgb(var(--c-tint-rgb) / .2); }
+.chal__next { margin-top: 12px; font-size: var(--fs-sm); line-height: 1.4; }
+.chal__history { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--c-line); }
+.chal__months { display: flex; justify-content: flex-end; margin: 10px 0 0; padding: 0; list-style: none; }   /* newest last */
+.chal__month { flex: 0 0 calc(100% / 6); display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.chal__month-name { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: 1.2; letter-spacing: var(--ls-label);
+                    text-transform: uppercase; color: var(--c-text-2); }
+.chal__dash { display: grid; place-items: center; width: 24px; height: 24px; color: var(--c-text-2); }
+.chal__month-level { min-height: 1.25em; font-size: var(--fs-xs); line-height: 1.25; color: var(--c-text-2); }
+
 /* Onboarding overlay */
 .onb { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);

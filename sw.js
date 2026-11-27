@@ -25,6 +25,7 @@ const PRECACHE = [
   './css/app.css',
   './js/app.js',
   './js/core/calendar.js',
+  './js/core/challenge.js',
   './js/core/emitter.js',
   './js/core/format.js',
   './js/core/settings.js',
@@ -75,6 +76,7 @@ const PRECACHE = [
   './js/ui/workout-picker.js',    // 1.3 guided workouts: Today's ride, the Workouts sheet, the summary card
   './js/ui/workout-editor.js',
   './js/ui/training-plan.js',
+  './js/ui/challenge.js',
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

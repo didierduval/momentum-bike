@@ -11,6 +11,7 @@ import {
   suggestFtp, trainingLoad, weekProgress,
 } from '../../ride/metrics.js';
 import { t } from '../strings.js';
+import { challengeCard } from '../challenge.js';   // 1.4 monthly challenge card (UX §5.6, §7.29)
 import { clampStep, pressRepeat } from '../sheets.js';
 import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
 import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
@@ -300,6 +301,7 @@ class ProgressView {
     const cards = [
       this.ftpSuggestCard(rides, settings, now),
       this.goalCard(rides, settings, now),
+      challengeCard(this.ctx, rides, settings, now),   // 1.4 monthly challenge (js/ui/challenge.js, UX §7.29)
       this.streaksCard(rides, settings, now),
       this.loadCard(rides, now),
       this.minutesCard(rides, settings, now, n),

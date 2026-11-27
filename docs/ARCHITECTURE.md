@@ -62,6 +62,7 @@ assets/icons/           icon-192.png, icon-512.png, icon-maskable-512.png, icon.
 css/app.css             design tokens + components + view styles (sectioned)
 js/app.js               bootstrap & wiring (context, router, timers, wake lock, SW, recovery)
 js/core/calendar.js     ride reminders: next start, Google Calendar link, .ics file (pure, §10 D17)
+js/core/challenge.js    monthly challenge: each month's bronze / silver / gold from the ride history (pure, §10 D25)
 js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
 js/core/settings.js     default settings, deep-merge, validation (pure)
@@ -99,6 +100,7 @@ js/ui/workout-editor.js Settings › Goals › My workouts: the list, library an
 js/ui/training-plan.js  Settings › Goals › Training plan: row value + sheet; Ride home's "Today's plan" card (§10 D22)
 js/ui/coach-card.js     Ride home's coach pick card: words, kv memory, placement (§10 D23)
 js/ui/race.js           race your past self: the ride's ghost, lead lines, result, home chip / sheet, live chip (§10 D24)
+js/ui/challenge.js      monthly challenge: the Progress card, the summary header and strip card (§10 D25)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -816,3 +818,25 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `kv 'raceSplits'`, `{ v: 1, rides: { [id]: { d, n, s } } }` (summary distance and moving time as the fingerprint,
   split seconds by whole metres), pruned to the rides that exist; not a setting, never in a backup. No new browser
   API. UX §5.1.5, §5.2.4, §5.4.2–5.4.3, §7.28, §8, §9.3.1; CONTRACT_CHANGES §1.1–1.2, §6.1–6.2.
+- **D25 Monthly challenge (1.4).** The rider wants a distance goal per month with bronze, silver and gold ("December:
+  200 km"). **Nothing is stored and there is no setting:** every month's challenge is a pure function of the ride
+  history and the rider's units, so backups, restores, deletions and the ride detail need nothing new, and no shape of
+  the ride, the settings or the database changes. **New module boundary: `js/core/challenge.js`** (pure: no DOM, no
+  clock, no copy; tests/challenge.test.mjs; precached) — `monthStart()` / `monthKey()` / `daysLeft()` (local months
+  built from dates, DST-safe), `toUnit()`, `roundGold()` (average × 1.25 rounded up to 10 / 25 / 50 while ≤ 100 /
+  ≤ 500 / above, at least 20), `roundTo5()`, `challengeTargets(base, units)` (silver 75 %, bronze 50 % of gold; no base
+  → the 50 / 100 / 150 km or 30 / 60 / 90 mi starter), `levelOf()`, `nextLevel()`, `monthDistances(rides)` (non-demo
+  metres per local month and the month of the first non-demo ride), `monthChallenge(rides, monthMs, { units })` (the
+  three months before, whole months with Momentum only: the first ride's month is partial and is left out with the
+  ones before it), `challengeOverview(rides, { now, units })` (this month and the six before it, from the first
+  ride's month on) and `rideChallenge(ride, rides, { units })` (the levels one ride crossed, from the rides of its
+  month that started before it — the same answer at any later time). Like calendar.js it imports only core: its demo
+  rule is metrics.isDemoRide's `source === 'sim'`, which the tests hold equal.
+  **`js/ui/challenge.js`** writes the words and the DOM: `challengeCardModel()` and `challengeCard(ctx, rides,
+  settings, now)` for Progress (one line in `progress.js`'s card list, right after the weekly goal; the long-press
+  explanation comes from the view's own `[data-metric]` handler), `challengeCelebration()` / `challengeHeader()` (the
+  summary header in `celebrationModel()`'s shape; it replaces only a streak or plain header — PR › goal › weekly goal ›
+  challenge › streak › plain — while `insights.celebration()` and the stored `ride.achievements` stay as they are) and
+  `challengeAchievement()` / `withChallengeCard()` (the strip card after PR, goal and weekly goal); `detail.js` calls
+  them in one line each. The medal colours reuse the zone fills Z5 / Z1 / Z4 (no new token). No new browser API. UX
+  §5.4.1, §5.4.2, §5.6, §7.29; CONTRACT_CHANGES §5.6.
