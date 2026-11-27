@@ -251,7 +251,7 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
 
   const st = {
     alive: true, open: false, view: 'list', close: null, child: null, offs: [],
-    draft: null, start: null, isNew: false, token: 0, lastFocus: null, scroll: 0, saving: false, asking: false,
+    draft: null, start: null, isNew: false, token: 0, lastFocus: null, scroll: 0, saving: false, asking: null,
   };
 
   // ---- views ----
@@ -366,7 +366,7 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
   };
 
   const remove = async (w) => {
-    const ok = await ctx.ui.confirm({ title: t('wo.my.deleteConfirm', { name: w.name }), okText: t('wo.my.deleteOk'),
+    const ok = await ask({ title: t('wo.my.deleteConfirm', { name: w.name }), okText: t('wo.my.deleteOk'),
       danger: true });
     if (!ok) return;
     const r = D.removeWorkout(mine(), w.id);
@@ -583,19 +583,19 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
     showList(id ? { act: 'edit', id } : { act: 'new' });
   };
 
-  const askLeave = () => {
-    st.asking = true;
-    return Promise.resolve(ctx.ui.confirm({ title: t('wo.my.leave.title'), body: t('wo.my.leave.body'),
-      okText: t('wo.my.leave.discard'), cancelText: t('wo.my.leave.keep'), danger: true }))
-      .finally(() => { st.asking = false; });
+  /** A question of this sheet (ctx.ui.confirm); st.asking holds its title while it is open. */
+  const ask = (opts) => {
+    st.asking = opts.title;
+    return Promise.resolve(ctx.ui.confirm(opts)).finally(() => { if (st.asking === opts.title) st.asking = null; });
   };
-  /** The leave question still open when the app closes everything (a ride starting): it goes too (= keep). */
-  const dropLeaveQuestion = () => {
+  const askLeave = () => ask({ title: t('wo.my.leave.title'), body: t('wo.my.leave.body'),
+    okText: t('wo.my.leave.discard'), cancelText: t('wo.my.leave.keep'), danger: true });
+  /** A question still open when the app closes everything (a ride starting): it goes too, as Cancel — the leave
+   * question keeps the draft, the delete question keeps the workout. */
+  const dropQuestion = () => {
     const top = [...document.querySelectorAll('#overlay-root > .sheet, #overlay-root > .dialog')]
       .filter((el) => !el.classList.contains('is-closing')).pop();
-    if (top?.matches('.dialog') && top.querySelector('.dialog__title')?.textContent === t('wo.my.leave.title')) {
-      closeTopOverlay();
-    }
+    if (top?.matches('.dialog') && top.querySelector('.dialog__title')?.textContent === st.asking) closeTopOverlay();
   };
 
   // ---- the step sheet (above the base sheet) ----
@@ -684,8 +684,12 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
       st.child?.('close');
     };
     done.addEventListener('click', () => closeStep({ act: 'step', id: String(index) }));
+    // a value still being typed belongs to this step: apply it before the steps move (a click without a blur first —
+    // TalkBack, a keyboard — would else apply it on close, by place, to the step after a deleted one)
+    const commitTyping = () => { for (const c of controls) c.commit(); };
     dupBtn.addEventListener('click', () => {
       if (token !== st.token || !st.draft) return;
+      commitTyping();
       const r = D.duplicateStep(st.draft.steps, index);
       if (r.index === null) return;
       st.draft.steps = r.steps;
@@ -693,6 +697,7 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
     });
     delBtn.addEventListener('click', () => {
       if (token !== st.token || !st.draft) return;
+      commitTyping();
       const r = D.deleteStep(st.draft.steps, index);
       if (!r.removed) return;
       st.draft.steps = r.steps;
@@ -700,6 +705,9 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
       closeStep(n ? { act: 'step', id: String(Math.min(index, n - 1)) } : { act: 'add' });
       toast('wo.my.step.deleted', null, { action: { label: t('common.undo'), onClick: () => {
         if (token !== st.token || !st.draft) return;
+        // the toast stays usable over a step or repeat sheet opened since, which edit steps by their place: close it
+        // first (its changes apply where it pointed) so that putting the step back cannot shift its target
+        st.child?.('close');
         const back = D.restoreStep(st.draft.steps, r.removed, r.index);
         if (!back) return;
         st.draft.steps = back;
@@ -774,6 +782,7 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
     let after = null;
     ok.addEventListener('click', () => {
       if (token !== st.token || !st.draft) return;
+      for (const c of controls) c.commit();   // a number still being typed counts (a click without a blur first)
       const r = D.repeatSteps(st.draft.steps, pick);
       if (r.error) return;
       st.draft.steps = r.steps;
@@ -869,7 +878,12 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
     st.token += 1;
   };
   const reopen = () => {
-    const focus = st.lastFocus?.isConnected && edView.contains(st.lastFocus) ? st.lastFocus : ed.head.back;
+    const last = st.lastFocus?.isConnected && edView.contains(st.lastFocus) ? st.lastFocus : null;
+    const key = last?.dataset?.act ? `[data-act="${last.dataset.act}"][data-id="${last.dataset.id ?? ''}"]` : null;
+    // the toast's step Undo stays usable while the question is open and changes the draft behind the closed sheet:
+    // rebuild the rows (focus goes back to the same control in the new rows)
+    renderSteps();
+    const focus = last?.isConnected ? last : (key && edView.querySelector(key)) || ed.head.back;
     openBase(focus);
     const body = listView.parentElement;
     if (body) requestAnimationFrame(() => { body.scrollTop = st.scroll; });
@@ -877,7 +891,7 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
 
   const closeAll = () => {
     st.alive = false;
-    if (st.asking) dropLeaveQuestion();
+    if (st.asking) dropQuestion();
     st.child?.('close');
     if (st.open) st.close?.('close');
   };

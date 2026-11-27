@@ -439,8 +439,8 @@ export function restoreWorkout(list, removed, index) {
 }
 
 /**
- * Duplicate workout `id` (UX §7.25): a copy right after it, with a new id and the name "Copy of …" (made unique), unless
- * the list is full.
+ * Duplicate workout `id` (UX §7.25): a copy right after it, with a new id, the name "Copy of …" (made unique) and its
+ * steps exactly as stored, unless the list is full.
  * @param {Workout[]} list
  * @param {string} id
  * @param {{ now: number, t: (key: string, params?: object) => string }} opts
@@ -455,7 +455,9 @@ export function duplicateWorkout(list, id, { now, t }) {
     ...orig,
     id: newWorkoutId(now, src.map((w) => w.id)),
     name: uniqueName(t('wo.my.copyName', { name: orig.name }), src.map((w) => w.name)),
-    steps: orig.steps.map(stepCopy),
+    // step for step as stored: stepCopy() would drop an offset (the editor never stores one, but settings accept a
+    // custom workout with offsets, and its copy must not turn them into "your choice")
+    steps: orig.steps.map((s) => ({ ...stepCopy(s), offset: isNum(s.offset) ? s.offset : null })),
   };
   const out = src.slice();
   out.splice(i + 1, 0, workout);

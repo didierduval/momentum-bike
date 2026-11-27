@@ -2768,7 +2768,8 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
     is your next ride."). The Today's ride card shows it (§7.24) and the next ride takes it.
   - **Edit** opens the editor on the workout.
   - **Duplicate** saves a copy right after it at once: a new id and the name `wo.my.copyName` ("Copy of Sam's hills";
-    " 2", " 3" … added when that name is taken; at most 40 characters). Focus goes to the copy's Edit.
+    " 2", " 3" … added when that name is taken; at most 40 characters), its steps exactly as stored. Focus goes to the
+    copy's Edit.
   - **Delete** asks (`wo.my.deleteConfirm` "Delete {name}? You can undo for 10 seconds.", danger `wo.my.deleteOk`),
     removes it and shows the toast `wo.my.deleted` with Undo (10 s), which puts it back in its place — unless the
     list is full again, then the toast `wo.my.full` says so. A ride goal already set to it stays: the goal holds its
@@ -2809,9 +2810,12 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
     steppers `wo.my.step.low` and `wo.my.step.high` (rpm, 30–160, steps of 5; the other end follows so low ≤ high),
     dimmed while off.
   - Then `wo.my.step.duplicate` (`.btn--ghost`: a copy right after it) and `wo.my.step.delete`
-    (`.btn--ghost.btn--danger`), both closing the sheet; a delete shows the toast `wo.my.step.deleted` with Undo (10 s).
-    Footer: the primary `common.done`. Back, Esc, the scrim or a drag close the step sheet only; focus returns to the
-    step's row.
+    (`.btn--ghost.btn--danger`), both closing the sheet (a value still being typed applies to this step first); a
+    delete shows the toast `wo.my.step.deleted` with Undo (10 s), which puts the step back in its place. The toast stays
+    usable over the step and repeat sheets and the leave question: Undo first closes a step or repeat sheet opened
+    since (its changes stay), because the steps it points at by number would move, and a step put back behind the
+    leave question shows when Keep editing brings the sheet back. Footer: the primary `common.done`. Back, Esc, the
+    scrim or a drag close the step sheet only; focus returns to the step's row.
 - **Repeat sheet** (`.sheet--worepeat`, title `wo.my.repeat`): the lead `wo.my.repeat.lead`; the steppers
   `wo.my.repeat.from` and `wo.my.repeat.to` (step numbers; the other follows so from ≤ to; at first the last two
   steps), the run under them (`wo.my.repeat.run` "2 steps, 3:00 each time"), `wo.my.repeat.times` (**2–20**, the first
@@ -2833,7 +2837,9 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
   the dialog `wo.my.leave.title` / `wo.my.leave.body` with `wo.my.leave.keep` (focused) and the danger
   `wo.my.leave.discard`; Keep editing brings the sheet back as it was (view, draft, scroll position, focus). When the
   app closes the sheet itself — a ride starting (auto-start opens the live ride), the Settings view going — the draft
-  is kept in memory (a leave question still open closes too) and the next My workouts opens on it.
+  is kept in memory and the next My workouts opens on it; a question of the sheet still open closes too, as Cancel
+  (the leave question keeps the draft, the delete question `wo.my.deleteConfirm` keeps the workout), so nothing of
+  My workouts stays over the live ride.
 - **Windows:** 390 × 844 and 360 × 640 a bottom sheet whose body scrolls under the sticky footer; 844 × 390 the side
   sheet (§3.8); short windows (412 × 430, §3.14) the bottom sheet, scrolling. Under 610 px tall (short windows and the
   landscape side sheet) the list's two footer buttons sit side by side, 56 px tall with 15 px labels (the library one

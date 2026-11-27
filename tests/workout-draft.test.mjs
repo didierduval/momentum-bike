@@ -310,6 +310,23 @@ test('the list: save in place or at the end, delete + Undo in place, duplicate r
   assert.equal(new Set(again.list.map((w) => w.id)).size, again.list.length);
 });
 
+test('check fix: Duplicate copies a stored workout step for step — an offset stays an offset', () => {
+  // the editor stores absolute levels only, but settings accept a custom workout with offsets (validateTraining)
+  const lib = W.libraryWorkout('pyramid', t);
+  const stored = W.validateWorkout({ ...lib, id: 'my-lib', name: 'Sam pyramid', source: 'custom' });
+  const s = patchSettings(mergeSettings({}), { training: { custom: [stored] } });
+  assert.equal(s.training.custom[0].steps[1].offset, 1, 'settings keep it');
+  const dup = D.duplicateWorkout(s.training.custom, 'my-lib', { now: 36 ** 3, t });
+  assert.deepEqual(dup.workout.steps, stored.steps, 'the same steps: offsets, levels and cadences');
+  assert.ok(dup.workout.steps.every((x, i) => x !== stored.steps[i] && x.cadence !== stored.steps[i].cadence),
+    'copies, not shared objects');
+  assert.ok(dup.workout.steps.every((x) => x.level === null && Number.isInteger(x.offset)), 'never "your choice"');
+  assert.deepEqual(W.validateWorkout(dup.workout), dup.workout, 'the copy is a valid workout as it is');
+  // an absolute level stays one, a free target stays free
+  const own = mine('my-a', 'Sam hills', [st('work', 120, 9), st('rest', 60, null, null)]);
+  assert.deepEqual(D.duplicateWorkout([own], 'my-a', { now: 1, t }).workout.steps, own.steps);
+});
+
 test('the 30 cap: no new workout, no duplicate, no Undo into a full list; settings keep the first 30', () => {
   const full = Array.from({ length: 30 }, (_, i) => mine(`my-${i}`, `W${i}`));
   assert.equal(D.isFull(full), true);
