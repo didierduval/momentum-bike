@@ -6,7 +6,8 @@
 // localStorage mirror index.html paints from) and D13 (letting go of the bike in the background or on an unused
 // computer, so another phone or computer can connect). Pure helpers are exported for tests (app-logic, release);
 // nothing runs on import outside a browser. Dev hosts: ?nolock=1, ?db=<name>, ?sw=1 (no SW on localhost without it);
-// ?demo=1.
+// ?demo=1. 2.0 (S0): the routes of the Workouts tab, a workout page and the player (#/workouts, #/workout/<id>,
+// #/train), the five tabs (TABS, tabsFor, tabTap) and the pure pinRoute() / activityKind() of PLAN §3.11.
 
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
@@ -62,7 +63,8 @@ export const SHORT_RIDE = Object.freeze({ movingSec: 60, distanceM: 200 });
 
 /** Every data-route value (UX §3.1). */
 export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics',
-  'badges', 'year']);   // 1.4 badges (UX §5.6.1), year in review (UX §7.31): sub-pages of Progress
+  'badges', 'year',   // 1.4 badges (UX §5.6.1), year in review (UX §7.31): sub-pages of Progress
+  'workouts', 'workout', 'train']);   // 2.0 the Workouts tab, a workout page, the player (UX §3.2, D36, D39)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -73,6 +75,9 @@ const VIEW_MODULES = Object.freeze({
   diagnostics: './ui/views/diagnostics.js',
   badges: './ui/views/badges.js',   // 1.4 badges (UX §5.6.1, D26)
   year: './ui/views/year.js',   // 1.4 year in review (UX §7.31): a Progress sub-page
+  workouts: './ui/views/workouts.js',   // 2.0 the Workouts tab (UX §5.13, D39)
+  workout: './ui/views/workout.js',   // 2.0 a workout page, #/workout/<id> (UX §5.13)
+  train: './ui/views/train.js',   // 2.0 the player, #/train (UX §5.16, D36)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -80,13 +85,27 @@ const LAZY_MODULES = Object.freeze({
   onboarding: './ui/views/onboarding.js',
 });
 const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics',
-  'badges', 'year']);   // 1.4 badges, year in review (#/year)
+  'badges', 'year',   // 1.4 badges, year in review (#/year)
+  'workouts', 'train']);   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
 const TAB_OF = Object.freeze({
   ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
   diagnostics: '#/settings', summary: null,
   badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
   year: '#/progress',   // 1.4 year in review: the Progress tab stays current
+  workouts: '#/workouts', workout: '#/workouts',   // 2.0 the Workouts tab and its workout pages (D39)
+  train: null,   // 2.0 the player: no tab (the bar is hidden there)
 });
+/**
+ * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39): Ride · Workouts · History · Progress · Settings. `label` is
+ * the copy key of the tab's name, `icon` its sprite symbol; index.html holds the same five links.
+ */
+export const TABS = Object.freeze([
+  Object.freeze({ id: 'ride', href: '#/ride', icon: 'bike', label: 'tab.ride' }),
+  Object.freeze({ id: 'workouts', href: '#/workouts', icon: 'dumbbell', label: 'tab.workouts' }),
+  Object.freeze({ id: 'history', href: '#/history', icon: 'history', label: 'tab.history' }),
+  Object.freeze({ id: 'progress', href: '#/progress', icon: 'progress', label: 'tab.progress' }),
+  Object.freeze({ id: 'settings', href: '#/settings', icon: 'settings', label: 'tab.settings' }),
+]);
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 const STEAL_KEY = 'momentum.steal';
 const EMPTY_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
@@ -184,6 +203,10 @@ export function parseRoute(hash) {
     const id = safeDecode(segs[1]);
     if (id) return out(query.new === '1' ? 'summary' : 'detail', 'detail', id);
   }
+  if (segs[0] === 'workout' && segs.length === 2) {   // 2.0: a workout page, #/workout/<id> (UX §3.2)
+    const id = safeDecode(segs[1]);
+    if (id) return out('workout', 'workout', id);
+  }
   if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
   return out('ride', 'ride', null, true);
 }
@@ -196,6 +219,7 @@ export function routeHash(r) {
   let path = '#/ride';
   if (!r || r.unknown) return path;
   if (r.view === 'detail' && r.id) path = `#/ride/${encodeURIComponent(r.id)}`;
+  else if (r.view === 'workout' && r.id) path = `#/workout/${encodeURIComponent(r.id)}`;
   else if (SIMPLE_ROUTES.has(r.route)) path = `#/${r.route}`;
   const query = new URLSearchParams(Object.entries(r.query ?? {})).toString();
   return query ? `${path}?${query}` : path;
@@ -209,39 +233,98 @@ export function sameRoute(a, b) {
   return qa.length === qb.length && qa.every(([k, v], i) => qb[i][0] === k && qb[i][1] === v);
 }
 
+/** The live route that pins the router (pinRoute()): the given `pin`, else '#/ride' for `rideActive: true`. */
+const pinOf = (pin, rideActive) => (typeof pin === 'string' && pin ? pin : rideActive ? '#/ride' : null);
+
 /**
- * Redirect rule (UX §3.2): unknown hashes → '#/ride'; while a ride is active every route except the ride and
- * diagnostics → '#/ride'. Null = show the route.
+ * Redirect rule (UX §3.2): unknown hashes → '#/ride'; while an activity is live (2.0: `pin` = pinRoute(); 1.x:
+ * `rideActive: true` = pin '#/ride') every route except the pinned one and diagnostics → the pin. Null = show the
+ * route.
  * @param {{ route: string, unknown?: boolean }} r
- * @param {{ rideActive?: boolean }} [opts]
+ * @param {{ rideActive?: boolean, pin?: string|null }} [opts]
  * @returns {string|null}
  */
-export function redirectFor(r, { rideActive = false } = {}) {
+export function redirectFor(r, { rideActive = false, pin = null } = {}) {
   if (!r || r.unknown) return '#/ride';
-  if (rideActive && r.route !== 'ride' && r.route !== 'diagnostics') return '#/ride';
+  const at = pinOf(pin, rideActive);
+  if (at && r.route !== parseRoute(at).route && r.route !== 'diagnostics') return at;
   return null;
 }
 
 /**
  * Tab (href) that is current for a route: detail → History, diagnostics → Settings, badges → Progress (1.4),
- * summary → none.
+ * workout → Workouts (2.0), summary and train → none.
  */
 export function tabFor(route) {
   return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
 }
 
 /**
- * Where router.back() goes when there is no earlier in-app history entry.
- * @param {{ route: string }} r
- * @param {{ rideActive?: boolean }} [opts]
+ * Where router.back() goes when there is no earlier in-app history entry: the pin while an activity is live, else
+ * the route's parent — a sub-page or a sub-list (a query) of a tab goes to the tab's root.
+ * @param {{ route: string, query?: Record<string, string> }} r
+ * @param {{ rideActive?: boolean, pin?: string|null }} [opts]
  */
-export function parentHash(r, { rideActive = false } = {}) {
-  if (rideActive) return '#/ride';
+export function parentHash(r, { rideActive = false, pin = null } = {}) {
+  const at = pinOf(pin, rideActive);
+  if (at) return at;
   if (r?.route === 'detail') return '#/history';
   if (r?.route === 'diagnostics') return '#/settings';
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
+  if (r?.route === 'workout' || r?.route === 'train') return '#/workouts';   // 2.0 (UX §3.2)
+  if (r?.route === 'workouts' && Object.keys(r.query ?? {}).length) return '#/workouts';   // a sub-list → the tab
   return '#/ride';
+}
+
+/**
+ * Which live route pins the router (2.0, PLAN §3.11, ARCHITECTURE §10 D36): a ride riding or paused → '#/ride'; a
+ * strength workout running or paused → '#/train'; a session (2.4) waiting on an armed bike part → '#/ride', between
+ * parts → '#/train'; else null.
+ * @param {{ rideState?: string|null, strengthState?: string|null, comboPhase?: string|null, partKind?: string|null }} [s]
+ * @returns {'#/ride'|'#/train'|null}
+ */
+export function pinRoute({ rideState = null, strengthState = null, comboPhase = null, partKind = null } = {}) {
+  if (rideState === 'riding' || rideState === 'paused') return '#/ride';
+  if (strengthState === 'running' || strengthState === 'paused') return '#/train';
+  if (comboPhase === 'part' && partKind === 'bike') return '#/ride';
+  if (comboPhase === 'ready' || comboPhase === 'transition') return '#/train';
+  return null;
+}
+
+/**
+ * The live activity (2.0, PLAN §3.11): 'ride' (riding or paused), 'strength' (running or paused), 'combo' (2.4: a
+ * session between or around its parts), else null — what the wake lock, the unload guard, the D13 release, the
+ * snapshots, the recovery chain and the update deferral ask.
+ * @param {{ rideState?: string|null, strengthState?: string|null, comboActive?: boolean }} [s]
+ * @returns {'ride'|'strength'|'combo'|null}
+ */
+export function activityKind({ rideState = null, strengthState = null, comboActive = false } = {}) {
+  if (rideState === 'riding' || rideState === 'paused') return 'ride';
+  if (strengthState === 'running' || strengthState === 'paused') return 'strength';
+  return comboActive === true ? 'combo' : null;
+}
+
+/**
+ * The tabs to show (UX §3.5, D39): all five in 2.0. 2.3 (D44) leaves out the Ride tab when settings.activities.bike
+ * is off (four tabs).
+ * @param {object|null|undefined} settings
+ * @returns {readonly { id: string, href: string, icon: string, label: string }[]}
+ */
+export function tabsFor(settings) {
+  void settings;
+  return TABS;
+}
+
+/**
+ * What a tap on a tab does (UX §3.5, D39): on the tab's own root page it scrolls that page to the top ('scroll');
+ * anywhere else — a sub-page or a query of that tab, another tab — it goes to the tab's root ('go').
+ * @param {{ route: string, view?: string, id?: string|null, query?: object }|null} current the route shown
+ * @param {string} href the tab's link ('#/workouts')
+ * @returns {'scroll'|'go'}
+ */
+export function tabTap(current, href) {
+  return current && sameRoute(current, parseRoute(href)) ? 'scroll' : 'go';
 }
 
 /**
@@ -1626,6 +1709,7 @@ function startRouter() {
   routerOn = true;
   window.addEventListener('hashchange', onHashChange);
   tabsEl()?.addEventListener('click', onTabClick);
+  syncTabs();
   render();
 }
 
@@ -1816,20 +1900,43 @@ function setRouteAttrs(r) {
   }
 }
 
-/** Tabs navigate through the router; the active tab scrolls its page to the top (UX §3.5). */
+/**
+ * Tabs navigate through the router; a tap on the current tab's root scrolls its page to the top, from a sub-page or
+ * a query of that tab it returns to the root (UX §3.5, D39: tabTap()).
+ */
 function onTabClick(e) {
   const a = e.target?.closest?.('a.tab');
   const href = a?.getAttribute('href');
   if (!href?.startsWith('#/') || e.defaultPrevented || e.button !== 0) return;
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  const target = parseRoute(href);
-  if (current && current.route === target.route) {
+  if (tabTap(current, href) === 'scroll') {
     const page = viewEl()?.querySelector('.page');
     page?.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' });
     return;
   }
   go(href);
+}
+
+/**
+ * The tab bar as tabsFor() wants it (2.0, D39): each link's label from its `tab.*` key (so the pseudo-locale and,
+ * from 2.2, the languages reach it), links not wanted hidden (2.3: no Ride tab without the bike), --tabs = the cells.
+ */
+function syncTabs() {
+  const nav = tabsEl();
+  if (!nav) return;
+  const wanted = tabsFor(ctx?.settings);
+  let cells = 0;
+  for (const a of nav.querySelectorAll('a.tab')) {
+    const tab = wanted.find((x) => x.href === a.getAttribute('href'));
+    a.hidden = !tab;
+    if (!tab) continue;
+    cells += 1;
+    const label = a.querySelector('.tab__label');
+    const text = t(tab.label);
+    if (label && label.textContent !== text) label.textContent = text;
+  }
+  nav.style.setProperty('--tabs', String(cells));
 }
 
 function renderViewError(root, r) {

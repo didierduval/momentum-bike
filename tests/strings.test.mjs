@@ -1,6 +1,7 @@
 // Unit tests for js/ui/strings.js (run: node --test tests/strings.test.mjs). Keys and copy are checked against
 // docs/UX_SPEC.md itself: every key referenced in §5–10 exists, §9 / §5.7 copy is verbatim, plus placeholder,
-// plural, optional-part, unit, zone, insight, explanation and speech rendering.
+// plural, optional-part, unit, zone, insight, explanation and speech rendering. 2.0: the dictionary lives in
+// js/i18n/en.js (re-exported by strings.js; its source rules: tests/i18n-keys.test.mjs).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -232,9 +233,9 @@ test('templates are well formed and every placeholder gets substituted', () => {
   }
 });
 
-test('no icon glyphs in copy and every .one variant has a {n} base string', () => {
+test('no icon glyphs in copy (2.0: legend marks ● ■ ▲ ★ are drawn too) and every .one variant has a {n} base string', () => {
   for (const [key, v] of Object.entries(STRINGS)) {
-    assert.doesNotMatch(v, /[♥✓⏸▲▼↑↓↻⚡⚑✕]/u, key);
+    assert.doesNotMatch(v, /[♥✓⏸▲▼↑↓↻⚡⚑✕●■★]/u, key);
     if (key.endsWith('.one')) assert.ok(placeholders(STRINGS[key.slice(0, -4)] ?? '').includes('n'), key);
   }
   for (const key of Object.values(ERROR_KEYS)) assert.equal(typeof STRINGS[key], 'string', key);

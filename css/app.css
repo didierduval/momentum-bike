@@ -3,7 +3,9 @@
    no build step.
    State lives in .is-* classes and ARIA; JS sets only --p, --pos, --h (plus --num-scale on <html>, fitNumber's font-size).
    Overlays (.scrim, .sheet, .dialog, .toast, .onb) animate in on insertion; add .is-closing to animate them
-   out and remove the node on 'animationend'. Reference page: dev/kitchen-sink.html. */
+   out and remove the node on 'animationend'. Reference page: dev/kitchen-sink.html.
+   2.x: each feature has its own stylesheet (css/workouts.css, player.css, figure.css, strength-log.css …; merge
+   rule 3), linked from index.html after this one; only the scaffold edits this file (tokens, the tab bar). */
 
 /* ==========================================================================================================
    1. TOKENS — UX_SPEC §2.1, pasted verbatim (do not edit here; change the spec first)
@@ -56,6 +58,12 @@
   --c-volume: #A8AFBD;    --c-curve-90: rgb(243 245 249 / .60);
   --c-grid: rgb(255 255 255 / .07);       --c-axis: rgb(255 255 255 / .14);
   --c-lap-shade: rgb(255 255 255 / .04);  --c-no-zone: #5F6678;  /* minutes without zone data (≥3:1)   */
+
+  /* ── Exercise figures and strength (2.0, ARCHITECTURE §10 D37, D38) ───── */
+  --c-fig: #E9ECF2;                      /* figure body (≥ 7:1 on the stage)                             */
+  --c-fig-far: #7A8191;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
+  --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: Coggan 7, lower-inclusive % of FTP ──────────────────── */
   --pz1: #8A94A6; --pz1-rgb: 138 148 166; --pz1-on: #0A0C10; /* Z1 Recovery  · "very easy"              ·   0–55 % */
@@ -215,6 +223,12 @@ body { font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); -webki
   --c-volume: #6B7385;    --c-curve-90: rgb(17 20 27 / .60);
   --c-grid: rgb(17 20 27 / .08);          --c-axis: rgb(17 20 27 / .16);
   --c-lap-shade: rgb(17 20 27 / .04);     --c-no-zone: #7D8494;  /* minutes without zone data (≥3:1)   */
+
+  /* ── Exercise figures and strength (2.0, ARCHITECTURE §10 D37, D38) ───── */
+  --c-fig: #232A36;                      /* figure body (≥ 7:1 on the stage)                             */
+  --c-fig-far: #7D8494;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
+  --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: the same hues, darker where needed (≥ 3.1:1 on the page) ── */
   --pz1: #808A9C; --pz1-rgb: 128 138 156; --pz1-on: #0A0C10; /* Z1 Recovery                              */
@@ -402,8 +416,10 @@ body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidd
 .view > :is(.page, .ride, .empty) { flex: 1 1 auto; min-height: 0; }
 #overlay-root { display: contents; }
 
-/* Tab bar (portrait) — 64 px + bottom inset; becomes the left rail in landscape (§3.5). */
-.tabbar { flex: none; z-index: var(--z-tabbar); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Tab bar (portrait) — 64 px + bottom inset; becomes the left rail in landscape (§3.5). 2.0: one cell per tab shown,
+   --tabs (5: Ride · Workouts · History · Progress · Settings; js/app.js sets it from tabsFor(), 2.3 has 4). */
+.tabbar { --tabs: 5;
+          flex: none; z-index: var(--z-tabbar); display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
           height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
           padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
           background: var(--c-bar); border-top: 1px solid var(--c-line); }
@@ -411,7 +427,8 @@ body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidd
        color: var(--c-text-2); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .tab__ic { display: grid; place-items: center; width: 58px; height: 30px; border-radius: var(--r-pill);
            transition: background-color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease); }
-.tab__label { font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.2; white-space: nowrap; }
+.tab__label { font-size: var(--fs-xs); font-weight: var(--fw-medium); line-height: 1.2; white-space: nowrap;
+              max-width: 100%; overflow: hidden; text-overflow: ellipsis; }   /* 2.0: a long label never spills */
 .tab:active .tab__ic { background: rgb(var(--c-tint-rgb) / .06); transform: scale(.96); }
 .tab[aria-current="page"] { color: var(--c-text-1); }
 .tab[aria-current="page"] .tab__ic { background: var(--c-brand-soft); color: var(--c-brand); }
@@ -419,6 +436,11 @@ body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidd
 .tab:focus-visible { outline-offset: -4px; border-radius: var(--r-3); }
 /* A ride in progress (riding or paused) and the post-ride summary hide the tab bar (§3.2). */
 html:is([data-ride="riding"], [data-ride="paused"]) .tabbar, html[data-route="summary"] .tabbar { display: none; }
+/* 2.0 (§3.2, D36): so do a live workout or session (<html data-player="active">, set by js/app.js) and the player. */
+html[data-player="active"] .tabbar, html[data-route="train"] .tabbar { display: none; }
+/* 2.0 hook slots: Ride home's what's-new card (js/ui/whats-new.js) and Progress's strength cards
+   (js/ui/strength-cards.js) fill these or leave them empty; an empty slot takes no room and no gap. */
+:is(.whats-new-slot, .strength-slot):empty { display: none; }
 
 /* Page scaffold (§3.6): .page scrolls; .page__head is sticky; drill-down views use .topbar instead. */
 .page { height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;

@@ -292,6 +292,23 @@ export function weight(kg, units = 'metric') {
   return { value: (units === 'imperial' ? kgToLb(kg) : kg).toFixed(1), unit };
 }
 
+/**
+ * A training load for display (2.0, ARCHITECTURE §10 D40): kg in metric, lb in imperial, to one decimal with a whole
+ * number shown whole ("8 kg", "2.5 kg", "17.6 lb"); a pair of dumbbells "2 × 8 kg". Every load in the copy goes
+ * through here — never a literal "kg" or "lb" in a template, which the imperial swap would relabel unconverted.
+ * '--' without a usable weight.
+ * @param {number|null} kg stored in kg
+ * @param {'metric'|'imperial'} [units]
+ * @param {{ pair?: boolean }} [opts]
+ * @returns {string}
+ */
+export function fmtLoad(kg, units = 'metric', { pair = false } = {}) {
+  if (!isNum(kg) || kg < 0) return DASH;
+  const imperial = units === 'imperial';
+  const text = `${Number((imperial ? kgToLb(kg) : kg).toFixed(1))} ${imperial ? 'lb' : 'kg'}`;
+  return pair ? `2 × ${text}` : text;
+}
+
 // ---- internals ------------------------------------------------------------------------------
 
 /** A valid Date for epoch ms, else null (so Intl never throws on a corrupt timestamp). */

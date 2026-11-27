@@ -3,7 +3,8 @@
 // block of css/app.css (every colour, elevation and wash token of the dark :root, nothing else, both blocks verbatim in
 // UX_SPEC §2.1 / §2.1.1), the WCAG 2.x contrast of the light theme computed from those tokens — every text pair
 // ≥ 4.5:1, graphics and UI parts ≥ 3:1, each row exactly as UX_SPEC §2.3 prints it — and index.html's inline theme
-// script run in a sandbox for every mirror value (no storage, no matchMedia), placed before the stylesheet.
+// script run in a sandbox for every mirror value (no storage, no matchMedia), placed before the stylesheet. 2.0: the
+// figure and strength tokens (--c-fig ≥ 7:1 and --c-fig-far ≥ 3:1 on --c-stage, the --c-strength hatch) in both themes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -254,6 +255,10 @@ const PARTS = [
   ['data series vs s-1: HR / cadence / level / CTL / ATL / form + / form − / volume / 90-day curve',
     ['c-hr', 'c-cadence', 'c-level', 'c-ctl', 'c-atl', 'c-form-pos', 'c-form-neg', 'c-volume']
       .map((n) => [T(n), B.s1]).concat([[over(T('c-curve-90'), B.s1), B.s1]])],
+  // 2.0 exercise figures and strength minutes (PLAN §4.12; the body's 7:1 is its own test below)
+  ['figure body / far limbs (`--c-fig` / `--c-fig-far`) on the stage (`--c-stage`)',
+    [[T('c-fig'), T('c-stage')], [T('c-fig-far'), T('c-stage')]]],
+  ['the strength hatch (`--c-strength`) vs s-1', [[T('c-strength'), B.s1]]],
 ];
 
 /** One colour when every pair shares it, else one per pair (in the order of the ratios). */
@@ -282,6 +287,26 @@ test('light graphics and UI parts are ≥ 3:1', () => {
       assert.ok(r >= 3, `${label}: ${hex(fg)} vs ${hex(bg)} = ${r.toFixed(2)}`);
     }
   }
+});
+
+test('2.0 figure and strength tokens: body ≥ 7:1 and far limbs ≥ 3:1 on the stage, the hatch ≥ 3:1, both themes', () => {
+  const D = (name) => colourOf(DARK, `var(--${name})`);
+  for (const [theme, C] of [['dark', D], ['light', T]]) {
+    assert.ok(ratio(C('c-fig'), C('c-stage')) >= 7, `${theme}: figure body on the stage`);
+    assert.ok(ratio(C('c-fig-far'), C('c-stage')) >= 3, `${theme}: far limbs on the stage`);
+    assert.ok(ratio(C('c-fig'), C('c-fig-far')) >= 2, `${theme}: near and far limbs read apart`);
+    assert.ok(ratio(C('c-strength'), C('c-surface-1')) >= 3, `${theme}: the hatch on a card`);
+  }
+  for (const tokens of [DARK, LIGHT_ONLY]) {
+    assert.equal(tokens.get('--c-stage'), 'var(--c-surface-2)', 'the stage is surface-2');
+    assert.equal(tokens.get('--c-strength'), 'var(--c-text-2)', 'the hatch is drawn in text-2');
+  }
+  // the dark theme's ratios, printed in §2.3's non-text paragraph
+  const r = (a, b) => ratio(D(a), D(b)).toFixed(2);
+  const want = `figure body / far limbs on the stage (surface-2) = ${r('c-fig', 'c-stage')} / ${r('c-fig-far', 'c-stage')}; `
+    + `the strength hatch (text-2) vs surface-1 = ${r('c-strength', 'c-surface-1')}`;
+  const s23dark = UX.slice(UX.indexOf('\n### 2.3 Contrast table'), UX.indexOf('\n#### 2.3.1 ')).replace(/\s+/g, ' ');
+  assert.ok(s23dark.includes(want), `UX_SPEC §2.3 says: ${want}`);
 });
 
 test('UX_SPEC §2.3.1 prints every light pair exactly as computed', () => {

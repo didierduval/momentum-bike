@@ -1,0 +1,6 @@
+/* ==========================================================================================================
+   Exercise figures (2.0 F4; ARCHITECTURE §10 D37, PLAN §8.1, merge rule 3): the classes js/figure/rig.js draws
+   (.fig .ko .ink .far .br .brf .ga .gb .floor .shadow .mat .post .knot .band .bandf .ring .kring) in the tokens
+   --c-fig, --c-fig-far, --c-stage and the brand gradient (css/app.css §1, UX §2.1). Linked after css/app.css.
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */

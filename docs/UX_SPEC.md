@@ -40,6 +40,14 @@ put an `<svg class="ic">` next to the text.
   (not device/trainer/FTMS) · *Goal* · *Target zone* · *Training load* · *Fitness / Fatigue / Form* · *Personal best*
   (badge "PR") · *Demo ride*. The coach says "you"; the app says "we" ("We'll suggest one after a ride"). 1.3: a
   *workout* is a set of steps you ride ("Ride this workout", "Workout done", §7.24) — never a word for the ride itself.
+- **2.0 vocabulary (home workouts; defined once, here).** *Ride*: a bike activity. *Workout*: a plan you follow — a
+  bike workout or a strength workout — and a strength workout you did. *Exercise*: one movement ("Push-up"; never
+  "move"). *Session*: several parts in a row, such as a ride and then a workout (a word of the copy only; in code a
+  multi-part run is a *combo*). *Counted workout*: a strength workout with at least 3 done sets — what "Workouts"
+  counts, and it keeps your day streak. *Strength day*: a day with at least 3 done sets of strength exercises
+  (stretches and cardio don't count). *Day streak* (not "ride streak"): days in a row with at least 10 minutes or a
+  counted workout. The weekly minutes count your riding plus the time you spend exercising in workouts — rests never
+  count — and no text calls those mixed minutes WHO's.
 
 ### 0.2 Five design principles
 1. **Glance first.** One hero number in its zone colour *and* its zone in words, readable at arm's length; at most
@@ -138,6 +146,12 @@ put an `<svg class="ic">` next to the text.
   --c-volume: #A8AFBD;    --c-curve-90: rgb(243 245 249 / .60);
   --c-grid: rgb(255 255 255 / .07);       --c-axis: rgb(255 255 255 / .14);
   --c-lap-shade: rgb(255 255 255 / .04);  --c-no-zone: #5F6678;  /* minutes without zone data (≥3:1)   */
+
+  /* ── Exercise figures and strength (2.0, ARCHITECTURE §10 D37, D38) ───── */
+  --c-fig: #E9ECF2;                      /* figure body (≥ 7:1 on the stage)                             */
+  --c-fig-far: #7A8191;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
+  --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
 
   /* ── Power zones: Coggan 7, lower-inclusive % of FTP ──────────────────── */
   --pz1: #8A94A6; --pz1-rgb: 138 148 166; --pz1-on: #0A0C10; /* Z1 Recovery  · "very easy"              ·   0–55 % */
@@ -330,6 +344,12 @@ radii, motion, targets and layers are shared. Design notes:
   --c-grid: rgb(17 20 27 / .08);          --c-axis: rgb(17 20 27 / .16);
   --c-lap-shade: rgb(17 20 27 / .04);     --c-no-zone: #7D8494;  /* minutes without zone data (≥3:1)   */
 
+  /* ── Exercise figures and strength (2.0, ARCHITECTURE §10 D37, D38) ───── */
+  --c-fig: #232A36;                      /* figure body (≥ 7:1 on the stage)                             */
+  --c-fig-far: #7D8494;                  /* far-side limbs, receding (≥ 3:1 on the stage)                */
+  --c-stage: var(--c-surface-2);         /* the figure's stage                                           */
+  --c-strength: var(--c-text-2);         /* strength minutes in charts: a 45° hatch of 2 px lines        */
+
   /* ── Power zones: the same hues, darker where needed (≥ 3.1:1 on the page) ── */
   --pz1: #808A9C; --pz1-rgb: 128 138 156; --pz1-on: #0A0C10; /* Z1 Recovery                              */
   --pz2: #3A84F2; --pz2-rgb: 58 132 242;  --pz2-on: #0A0C10; /* Z2 Endurance                             */
@@ -449,7 +469,9 @@ track (`--c-brand`) = 3.05; ring gradient end `#FF2E93` vs its surface-3 track =
 surface-1 ≥ 4.99; inactive pager dot (`--c-outline`) vs bg = 4.25; `--c-no-zone` vs s-1 / bg = 3.12 / 3.41 (it was
 #4A5163 = 2.26, too faint); pause-sheet icons: warn on warn-soft = 7.47, danger on danger-soft = 4.72; data series vs
 surface-1: HR 6.03, cadence 11.64, level 8.68, CTL 6.83, ATL 6.11, form + / − 8.14 / 9.81, volume 8.14, 90-day curve
-6.54.
+6.54. 2.0 (exercise figures, strength minutes; computed by `tests/theme.test.mjs`): figure body / far limbs on the
+stage (surface-2) = 13.94 / 4.22; the strength hatch (text-2) vs surface-1 = 8.14 — the body stays ≥ 7:1 so a figure
+reads from 2 m.
 **Decorative (exempt, never the only carrier of information):** ring tracks (surface-3, 1.27:1 on s-1 — the value arc
 carries the data), unlit zone-bar segments (28 % zone tint, 1.45–2.08:1 — the lit segment, the white marker and the
 zone name carry the data), card hairlines, chart grid lines, the frozen dashboard behind the paused sheet.
@@ -523,6 +545,8 @@ exemption, graphics and UI parts ≥ 3:1. Alpha colours are composited over the 
 | ok check vs s-1 / info icon on info-soft over s-1 | #17753F / #1565C0 | #FFFFFF / #E6F2FF | 5.75 / 5.06 |
 | landscape goal-reached badge: the white check on `--c-ok` | #FFFFFF | #17753F | 5.75 |
 | data series vs s-1: HR / cadence / level / CTL / ATL / form + / form − / volume / 90-day curve | #E0234E / #5A6B84 / #8A7443 / #1E6FD9 / #D63A6E / #6B7385 / #B86E00 / #6B7385 / #707276 | #FFFFFF | 4.65 / 5.42 / 4.51 / 4.85 / 4.48 / 4.76 / 3.99 / 4.76 / 4.82 |
+| figure body / far limbs (`--c-fig` / `--c-fig-far`) on the stage (`--c-stage`) | #232A36 / #7D8494 | #EDF0F4 | 12.62 / 3.28 |
+| the strength hatch (`--c-strength`) vs s-1 | #4A5160 | #FFFFFF | 7.96 |
 
 Light-theme notes: white on the deeper sunset stays rejected (4.02 / 4.18 / 4.02 at stop A / midpoint / stop B).
 **Decorative (exempt)** as in the dark theme: ring and goal-bar tracks (surface-3 on white, 1.26:1), unlit zone-bar
@@ -536,10 +560,12 @@ tokens (§2.1.1).
 
 ### 3.1 Shell (`index.html`)
 ```html
-<html lang="en" data-ride="idle" data-route="ride" data-lock="off">
+<html lang="en" data-ride="idle" data-route="ride" data-lock="off" data-player="idle">
 <head> … <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0A0C10"> <meta name="color-scheme" content="dark">
-  <script id="theme-boot">/* 1.2: paints the theme before the first frame (§7.23) */</script> … </head>
+  <script id="theme-boot">/* 1.2: paints the theme before the first frame (§7.23) */</script> …
+  <link rel="stylesheet" href="css/app.css" id="app-css">     <!-- 2.0: then one stylesheet per feature -->
+  <link rel="stylesheet" href="css/workouts.css"> … </head>
 <body class="app">
   <svg class="u-hidden" aria-hidden="true"><!-- icon sprite: every <symbol id="i-…"> of §11 --></svg>
   <main id="view" class="view" tabindex="-1"></main>
@@ -547,6 +573,7 @@ tokens (§2.1.1).
     <a class="tab" href="#/ride" aria-current="page">
       <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-bike"/></svg></span>
       <span class="tab__label">Ride</span></a>
+    <a class="tab" href="#/workouts">…#i-dumbbell… Workouts</a>   <!-- 2.0 -->
     <a class="tab" href="#/history">…#i-history… History</a>
     <a class="tab" href="#/progress">…#i-progress… Progress</a>
     <a class="tab" href="#/settings">…#i-settings… Settings</a>
@@ -558,8 +585,10 @@ tokens (§2.1.1).
 ```
 `app.js` keeps these attributes on `<html>` up to date; CSS keys off them:
 - `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
-- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges | year` (`badges`:
-  1.4, §5.6.1; `year`: 1.4, §7.31).
+- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges | year | workouts |
+  workout | train` (`badges`: 1.4, §5.6.1; `year`: 1.4, §7.31; `workouts`, `workout`, `train`: 2.0, §3.2).
+- `data-player` = `idle | active` (2.0): `active` while a strength workout or a session runs (`app.js`); it hides the
+  tab bar (§3.2).
 - `data-lock` = `on | off` (touch lock, §7.10).
 - `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
   (§7.23).
@@ -586,6 +615,9 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 | `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
 | `#/badges` (1.4) | Badges (§5.6.1) | `badges` | visible (Progress tab active) | `.topbar` back · "Badges" |
 | `#/year` (1.4) | Year in review (§7.31), opened from the Progress card | `year` | visible (Progress tab active) | `.topbar` back · "2026 so far" / "2026 in review" |
+| `#/workouts` (2.0; `?section=mine \| library \| exercises \| plans` — 2.3 `challenges`, 2.4 `combos` — and `?ex=<id>`, the exercise sheet) | The Workouts tab (§5.13) and its sub-lists | `workouts` | visible (Workouts tab active) | `.page__head` "Workouts"; a sub-list: `.topbar` back |
+| `#/workout/<id>` (2.0) | A workout page (§5.13) | `workout` | visible (Workouts tab active) | `.topbar` back · name · ⋯ |
+| `#/train` (2.0) | The player (§5.16) | `train` | **hidden** | the player's own header |
 
 Decisions:
 - **Paused hides the tab bar too.** A paused ride is still an active ride: leaving the live view invites forgotten
@@ -594,6 +626,11 @@ Decisions:
   html[data-route="summary"] .tabbar { display: none }`.
 - **While a ride is active the router forces `#/ride`**, except `#/diagnostics` opened from the ride ⋯ menu (it shows
   a "Back to ride" button in its top bar). Any other hash change is replaced by `#/ride`.
+- **2.0: a live workout pins `#/train` the same way** (`app.js` `pinRoute()`: a ride riding or paused → `#/ride`; a
+  strength workout running or paused → `#/train`; 2.4: a session between parts → `#/train`, during a bike part
+  `#/ride`); `#/diagnostics` stays reachable. The tab bar hides while a workout or a session is live
+  (`html[data-player="active"] .tabbar`) and on `#/train` itself. Back with no earlier in-app entry goes to the pin,
+  else to the parent: `#/workout/<id>` and `#/train` → `#/workouts`, a Workouts sub-list → `#/workouts`.
 - Onboarding is an overlay (`.onb` in `#overlay-root`) on first launch, above everything (`--z-onb`).
 
 ### 3.3 Breakpoints
@@ -622,12 +659,18 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   `-webkit-touch-callout: none`, and `contextmenu` is prevented.
 
 ### 3.5 Tab bar and rail (`.tabbar`)
-- Portrait: 64 px + bottom inset, background `--c-bar`, top hairline `--c-line`, 4 equal `.tab` cells: 24 px icon in a
-  58 × 30 px `.tab__ic` pill, 12 px / 600 label. Active (`aria-current="page"`): pill `--c-brand-soft`, icon
-  `--c-brand`, label `--c-text-1` weight 700. Inactive: icon + label `--c-text-2`.
-- Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals.
+- Portrait: 64 px + bottom inset, background `--c-bar`, top hairline `--c-line`, equal `.tab` cells (2.0: five — Ride ·
+  Workouts · History · Progress · Settings — `grid-template-columns: repeat(var(--tabs), minmax(0, 1fr))`, `--tabs`
+  set by `app.js` from `tabsFor()`; 2.3 has four without the bike): 24 px icon in a 58 × 30 px `.tab__ic` pill, 12 px /
+  600 label. Active (`aria-current="page"`): pill `--c-brand-soft`, icon `--c-brand`, label `--c-text-1` weight 700.
+  Inactive: icon + label `--c-text-2`. At 360 px a cell is 72 px (the pill + 7 px each side); a label stays within
+  64 px of 12 px bold (about 10 characters; "Workouts" is 51.6 px). Labels come from the `tab.*` keys (`app.js` sets
+  them; the inline HTML is the English first paint).
+- Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals (five
+  60 px items + 4 × 8 + 16 = 348 px, which fits a 390 px-tall phone).
 - Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
-- Tapping the active tab scrolls its page to the top.
+- Tapping the active tab scrolls its page to the top; 2.0: on a sub-page or a query of that tab (a Workouts sub-list,
+  `#/workout/<id>`, `#/badges`) it returns to the tab's root (`app.js` `tabTap()`).
 
 ### 3.6 Page scaffold
 - Normal views: `.page` (vertical scroll container, `scroll-padding-top: 64px`) → `.page__head` (64 px,
@@ -1447,8 +1490,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   with the average heart rate, and the coach line.
 - **Backup reminder** (`.backup-nudge`, 1.1) follows it (right under the greeting when there is no recap) while a
   backup is due (§7.20): "Back up now" — a `.btn.btn--sm`, as the bike card keeps the view's one primary (§4.2) — runs
-  Settings' Back up all rides; "Later" (`.btn--ghost.btn--sm`) hides it for 7 days. Settings › Your data shows the
-  same reminder as a banner (§5.7).
+  Settings' Back up everything (2.0; 1.x: Back up all rides); "Later" (`.btn--ghost.btn--sm`) hides it for 7 days.
+  Settings › Your data shows the same reminder as a banner (§5.7).
 - While the bike is connecting, connected or asleep — the states that make the week card compact — both cards move
   after the bike card (recap first), so the knob-level row and Start ride stay above the fold; with the bike in any
   other state they sit under the greeting and push the rest of home down (one tap each puts them away). A move keeps
@@ -2391,7 +2434,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Resting heart rate | number sheet | 30–100 bpm or not set | not set | "Only needed for heart-rate-reserve zones." |
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
 | | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
-| Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "150 minutes a week is the WHO recommendation for moderate activity." |
+| Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of riding, plus the time you spend exercising in workouts (rests don't count)." (2.0; no WHO attribution for mixed minutes, PLAN §4.13) |
 | | Ride reminders | sheet "Ride reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | | My workouts | sheet "My workouts" (1.3, §7.25): the list, the library to copy from and the editor | up to 30 workouts | none | "Build rides in steps and save them to ride again." Value: `set.goals.workouts.value` (how many) or `set.goals.workouts.none` |
 | | Training plan | sheet "Training plan" (§7.26) | Off · Get started · Ride 45 minutes non-stop · Build stamina to an hour · Get faster | Off | "Rides picked for you on the days you choose, for 4 to 8 weeks." Value: `set.goals.plan.value` (the plan's short name and the week of its next ride, §7.26), `set.goals.plan.done` or `set.goals.plan.off` |
@@ -2421,12 +2464,12 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Demo bike | switch (disabled during a ride) | | off | "A simulated bike for trying Momentum without pedalling." |
 | | Diagnostics | nav row → `#/diagnostics` | | | "Connection details, live data and a log for troubleshooting." |
 | Heart-rate strap | {strap name} or "Add a strap" | row → strap sheet | | | "Connected" / "Not connected" |
-| Your data | Back up all rides | button row | | | "Last backup: never" / "Last backup: 12 Nov" |
+| Your data | Back up everything | button row | | | "Rides, workouts and settings. Last backup: never" / "Rides, workouts and settings. Last backup: 12 Nov" (2.0) |
 | | Restore a backup | button row → file picker → Merge / Replace sheet | | | — |
 | | Storage | status row | | | "2.4 MB · protected" (+ `i-check` in `--c-ok`) or "2.4 MB · not protected" + `.btn--text` "Protect" (`storage.persist()`) |
 | | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
-| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride and setting on this phone." |
+| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout and setting on this phone." |
 | App | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
 | | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
@@ -2615,6 +2658,24 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
 | Race sheet (1.4) | no earlier non-demo ride with a distance | the `.dq` line "Ride once, then race your past self here. Demo rides don't count." (§5.1.5) |
 | Any | the app can't start (a file didn't download, two versions mixed, no start signal 10 s after load while visible, or the stylesheet failed twice) | "Momentum couldn't start" + "Reload" (unregisters this app's service worker and deletes its `momentum-shell-*` caches, never the rides; offline it only reloads) |
+
+### 5.13 Workouts tab and workout page (`#/workouts`, `#/workout/<id>`; 2.0)
+*Pre-numbered by the 2.0 scaffold; written by H9 (the build plan §4.2, §4.5). Until then the Workouts tab shows a
+placeholder page: its title and an empty state with the dumbbell icon. Styles: `css/workouts.css`.*
+
+### 5.14 Exercise catalogue and exercise sheet (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H9 (the build plan §4.3). Deep link `#/workouts?ex=<id>`.*
+
+### 5.15 Editor, your own exercises and My equipment (reserved for 2.1)
+*Reserved by the 2.0 scaffold for 2.1 (the build plan §4.4, §4.6).*
+
+### 5.16 Player (`#/train`; 2.0)
+*Pre-numbered by the 2.0 scaffold; written by H7 (the build plan §4.7). The route is pinned while a workout runs and
+hides the tab bar (§3.2). Styles: `css/player.css`.*
+
+### 5.17 Strength summary and detail (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H10 (the build plan §4.8), who also amends §5.4–5.6 and §7.14. Records of
+every non-ride kind open here from `#/ride/<id>` (§3.2). Styles: `css/strength-log.css`.*
 
 ---
 
@@ -3046,7 +3107,7 @@ banner (§5.7). Neither shows during a ride.
 **Backup reminder** (`.backup-nudge` on Ride home, under the recap when both show; the Settings › Your data banner):
 - **Due:** never backed up and at least 3 non-demo rides saved — or the last backup at least 30 days old (calendar
   days, local time) with at least one non-demo ride started after it. The last backup is `data.lastBackupAt`, the
-  date every "Back up all rides" (Settings or History) saves; a restore onto a phone without one brings the backup's.
+  date every backup (Settings › Back up everything, History › Back up all rides) saves; a restore onto a phone without one brings the backup's.
 - **Words:** never backed up: "Back up your rides" / "They're only stored on this phone. Save a copy in case it's lost
   or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've ridden 9 times
   since." (one ride: "… you've ridden once since.").
@@ -3060,7 +3121,7 @@ banner (§5.7). Neither shows during a ride.
 
 **Both:** each card is a `<section>` labelled by its `h2`; the recap's ✕ is a 48 px `.icon-btn` named "Close last
 week's recap"; `.btn--sm` targets are 48 px. When a card goes away under the finger or the keyboard (✕, Later, a
-backup), focus moves on to the next card (the reminder, else the week card; in Settings the "Back up all rides" row).
+backup), focus moves on to the next card (the reminder, else the week card; in Settings the "Back up everything" row).
 Nothing is announced (the backup's toast is a status as always), nothing moves.
 
 ### 7.21 Ride reminders (ARCHITECTURE §10 D17; Settings › Goals, §5.7.2)
@@ -4199,6 +4260,25 @@ internet, and YouTube may show ads". Any YouTube video can be used: the rider pa
 - **Not in 1.5:** keeping a video's position from one ride to the next, a video per goal, searching YouTube inside
   Momentum.
 
+### 7.36 Strength workout rules and limits (2.0, ARCHITECTURE §10 D34)
+*Pre-numbered by the 2.0 scaffold; written by F2 (the build plan §2-A #27–#33, §3.4); the editor's limits are added
+in 2.1.*
+
+### 7.37 Player timing, the away rule and recovery (2.0, ARCHITECTURE §10 D35, D36)
+*Pre-numbered by the 2.0 scaffold; written by F3 (the build plan §3.12).*
+
+### 7.38 Counting across activities (2.0, ARCHITECTURE §10 D32, D38)
+*Pre-numbered by the 2.0 scaffold; written by H4 from the build plan §3.10. The rules are code in
+`js/core/activity.js` (CONTRACT_CHANGES §5.10): the weekly minutes count ride moving time plus the time spent
+exercising in workouts — rests never count (the rider's answer to R2); a counted workout (≥ 3 done sets) keeps the day
+streak.*
+
+### 7.39 Exercise pictures (2.0, ARCHITECTURE §10 D37)
+*Pre-numbered by the 2.0 scaffold; written by F4 (the build plan §8.1).*
+
+### 7.40 Settings hub (reserved for 2.1)
+*Reserved by the 2.0 scaffold for 2.1 (the build plan §5).*
+
 ---
 
 ## 8. Feedback events
@@ -4279,7 +4359,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 |---|---|
 | `app.name` / `app.tagline` | Momentum / Keep the wheel turning. |
 | `app.promise` | Live stats for your bike · Goals that keep you going · Your rides stay on this phone. |
-| `tab.ride` / `tab.history` / `tab.progress` / `tab.settings` | Ride / History / Progress / Settings |
+| `tab.ride` / `tab.workouts` / `tab.history` / `tab.progress` / `tab.settings` | Ride / Workouts / History / Progress / Settings |
 | `common.done` / `common.cancel` / `common.close` / `common.back` / `common.save` / `common.undo` | Done / Cancel / Close / Back / Save / Undo |
 | `common.gotIt` / `common.later` / `common.notNow` / `common.tryAgain` / `common.change` / `common.edit` | Got it / Later / Not now / Try again / Change / Edit |
 | `common.on` / `common.off` / `common.notSet` / `common.dash` | On / Off / Not set / -- |
@@ -4787,7 +4867,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.backup.last` / `set.backup.never` | Last backup: {date} / Last backup: never |
 | `set.recalc` / `set.recalcConfirm` / `set.recalcDone` (`.one`) | Recalculate all rides / This updates power, zones and training load of every ride with your current settings. / Updated {n} rides. (`.one`: Updated 1 ride.) |
 | `set.demoDelete` / `set.demoDeleteConfirm` (`.one`) | Delete demo rides / Delete {n} demo rides? (`.one`: Delete 1 demo ride?) |
-| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride and setting on this phone? / Type DELETE to confirm. / DELETE |
+| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride, workout and setting on this phone? / Type DELETE to confirm. / DELETE |
 | `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
@@ -5063,6 +5143,44 @@ The card on Ride home (`js/ui/coach-card.js`) and the reasons `js/ride/coach.js`
 | `video.broken.body` | The YouTube player ran into a problem. Your ride goes on — try again, or choose another video. |
 | `video.srError` | The video can't play. Your ride goes on. |
 
+### 9.20 Exercises and library names (2.0)
+*Pre-numbered by the 2.0 scaffold; written by F1 — the F1 block of `js/i18n/en.js`: exercise names, tips and voice
+forms, the library workouts' names and notes, the equipment, band and area words. Every key here is word for word
+what `js/i18n/en.js` holds (`tests/strings.test.mjs`); the blocks' namespaces are listed at their head
+(`tests/i18n-keys.test.mjs`).*
+
+#### 9.20.1 Exercise pictures (2.0)
+*Pre-numbered by the 2.0 scaffold; written by F4 — the F4 block: the stage's accessible name, the Start / End / Hold
+captions.*
+
+### 9.21 Workouts tab (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H9 — the H9 block: the tab, the workout page, the exercise sheet's
+chrome.*
+
+### 9.22 Editor and equipment (reserved for 2.1)
+*Reserved by the 2.0 scaffold for 2.1.*
+
+### 9.23 Player screen and workout options (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H8 — the H8 block: the player's screen copy, the Workout options sheet,
+the safety line.*
+
+#### 9.23.1 Recovery and live notices (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H5 — the H5 block: what `js/app.js` says about a workout (recovery,
+the update that waits).*
+
+### 9.24 Player voice (2.0)
+*Pre-numbered by the 2.0 scaffold; written by F3 — the F3 block: the spoken lines with their short and minimal forms.*
+
+### 9.25 Summary, History, Progress (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H10 — the H10 block: the strength summary and detail, the new History and
+Progress lines, the chart's legend words. (H4's new streak lines go beside their 1.x siblings in §9.2 and §9.9.)*
+
+### 9.26 Settings hub (reserved for 2.1)
+*Reserved by the 2.0 scaffold for 2.1.*
+
+### 9.27 What's new (2.0)
+*Pre-numbered by the 2.0 scaffold; written by H9 — the H9 block: the one-time card on Ride home.*
+
 ---
 
 ## 10. Charts
@@ -5215,6 +5333,11 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-beat` (1.3) | metronome: a tall trapezoid with a swinging arm | the workout panel's pedalling-beat switch (§5.2.10) |
 | `i-medal` (1.4) | a medal on its ribbon (ring with a smaller ring inside, two straps up to a bar) | summary Badge header medal, "Badge earned" achievement cards (§7.30) |
 | `i-stopwatch` (1.4) | stopwatch (dial with one hand, crown button, side tick) | Longest-ride badges (§7.30); the other badge groups reuse `i-bike`, `i-route`, `i-clock`, `i-flame` |
+| `i-dumbbell` (2.0) | a dumbbell: two plates and the bar, end caps | Workouts tab, strength rows, the equipment chips |
+| `i-kettlebell` / `i-band` (2.0) | a kettlebell (bell and handle) / a resistance band between two handles | equipment tags and chips, the catalogue's filters |
+| `i-stretch` (2.0) | a figure with its arms out to the side | stretch routines (warm-up, stretch after riding) |
+| `i-skip-forward` / `i-skip-back` (2.0) | a play triangle against a bar / the same mirrored | the player's Skip and Back |
+| `i-search` (2.0) | a magnifier | the exercise catalogue's search field |
 
 Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
 

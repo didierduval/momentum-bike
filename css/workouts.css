@@ -1,0 +1,5 @@
+/* ==========================================================================================================
+   Workouts tab, workout page and exercise sheet (2.0 H9; UX_SPEC §5.13–5.14, PLAN §4.2–4.5, merge rule 3).
+   Linked from index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1), never new colours.
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */

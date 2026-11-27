@@ -97,6 +97,95 @@ test('tabFor and parentHash', () => {
   assert.equal(app.parentHash(null), '#/ride');
 });
 
+// ---- 2.0 routes and tabs (UX §3.2, §3.5, PLAN §3.11, §4.1, ARCHITECTURE §10 D36, D39) ---------------------------------
+
+test('2.0 routes: #/workouts (+ its sub-lists), the two-segment #/workout/<id>, #/train', () => {
+  const p = app.parseRoute;
+  assert.deepEqual(p('#/workouts'), { route: 'workouts', view: 'workouts', id: null, query: {}, unknown: false });
+  assert.deepEqual(p('#/workouts?section=exercises'),
+    { route: 'workouts', view: 'workouts', id: null, query: { section: 'exercises' }, unknown: false });
+  assert.deepEqual(p('#/workouts?ex=push-up'), { route: 'workouts', view: 'workouts', id: null, query: { ex: 'push-up' },
+    unknown: false });
+  assert.deepEqual(p('#/workout/st-7min'), { route: 'workout', view: 'workout', id: 'st-7min', query: {}, unknown: false });
+  assert.deepEqual(p('#/train'), { route: 'train', view: 'train', id: null, query: {}, unknown: false });
+  for (const hash of ['#/workout', '#/workout/a/b', '#/workouts/x', '#/train/x', '#/workout/%E0%A4%A']) {
+    assert.equal(p(hash).unknown, true, hash);
+  }
+  for (const hash of ['#/workouts', '#/workouts?section=mine', '#/workout/st-7min', '#/workout/sw-l3k9q2', '#/train']) {
+    assert.equal(app.routeHash(p(hash)), hash);
+  }
+  assert.equal(app.routeHash(p('#/workout/a%20b')), '#/workout/a%20b');
+  for (const r of ['workouts', 'workout', 'train']) assert.ok(app.ROUTES.includes(r), r);
+  assert.equal(app.tabFor('workouts'), '#/workouts');
+  assert.equal(app.tabFor('workout'), '#/workouts');
+  assert.equal(app.tabFor('train'), null);
+  assert.equal(app.parentHash(p('#/workout/st-7min')), '#/workouts');
+  assert.equal(app.parentHash(p('#/workouts?section=exercises')), '#/workouts', 'a sub-list goes to the tab\'s root');
+  assert.equal(app.parentHash(p('#/workouts')), '#/ride', 'the tab root, like the other tabs');
+  assert.equal(app.parentHash(p('#/train')), '#/workouts');
+  assert.equal(app.parentHash(p('#/workout/st-7min'), { pin: '#/train' }), '#/train');
+});
+
+test('2.0 pins: pinRoute, activityKind, and redirectFor / parentHash with a pin (rideActive stays an alias)', () => {
+  assert.equal(app.pinRoute({ rideState: 'riding' }), '#/ride');
+  assert.equal(app.pinRoute({ rideState: 'paused', strengthState: 'running' }), '#/ride');
+  assert.equal(app.pinRoute({ strengthState: 'running' }), '#/train');
+  assert.equal(app.pinRoute({ strengthState: 'paused' }), '#/train');
+  assert.equal(app.pinRoute({ comboPhase: 'part', partKind: 'bike' }), '#/ride', '2.4: an armed bike part');
+  assert.equal(app.pinRoute({ comboPhase: 'transition' }), '#/train');
+  assert.equal(app.pinRoute({ comboPhase: 'ready' }), '#/train');
+  for (const s of [{}, { rideState: 'idle' }, { rideState: 'finished', strengthState: 'finished' }, { comboPhase: 'done' }]) {
+    assert.equal(app.pinRoute(s), null, JSON.stringify(s));
+  }
+  assert.equal(app.pinRoute(), null);
+  assert.equal(app.activityKind({ rideState: 'riding' }), 'ride');
+  assert.equal(app.activityKind({ strengthState: 'paused' }), 'strength');
+  assert.equal(app.activityKind({ comboActive: true }), 'combo');
+  assert.equal(app.activityKind({ rideState: 'idle', strengthState: 'idle' }), null);
+  assert.equal(app.activityKind(), null);
+  const p = app.parseRoute;
+  for (const hash of ['#/history', '#/ride', '#/workouts', '#/workout/st-7min', '#/ride/r1', '#/settings']) {
+    assert.equal(app.redirectFor(p(hash), { pin: '#/train' }), '#/train', hash);
+  }
+  assert.equal(app.redirectFor(p('#/train'), { pin: '#/train' }), null);
+  assert.equal(app.redirectFor(p('#/diagnostics'), { pin: '#/train' }), null);
+  assert.equal(app.redirectFor(p('#/train'), { rideActive: true }), '#/ride');
+  assert.equal(app.redirectFor(p('#/train'), { pin: null }), null, 'no pin: the player shows whatever it has');
+  assert.equal(app.redirectFor(p('#/workouts'), { pin: '#/ride' }), '#/ride');
+  assert.equal(app.parentHash(p('#/diagnostics'), { pin: '#/train' }), '#/train');
+});
+
+test('2.0 tabs: Ride · Workouts · History · Progress · Settings — TABS, tabsFor, index.html, labels and icons', () => {
+  assert.deepEqual(app.TABS.map((x) => x.href), ['#/ride', '#/workouts', '#/history', '#/progress', '#/settings']);
+  assert.deepEqual(app.TABS.map((x) => x.label), ['tab.ride', 'tab.workouts', 'tab.history', 'tab.progress', 'tab.settings']);
+  assert.equal(app.tabsFor({}), app.TABS, '2.0: every tab (2.3 drops Ride without the bike)');
+  assert.equal(app.tabsFor(null), app.TABS);
+  assert.ok(Object.isFrozen(app.TABS) && app.TABS.every(Object.isFrozen));
+  const index = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const nav = index.slice(index.indexOf('<nav id="tabs"'), index.indexOf('</nav>'));
+  const links = [...nav.matchAll(/<a class="tab" href="(#\/[a-z]+)"[^>]*>\s*<span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-([a-z-]+)"\/><\/svg><\/span>\s*<span class="tab__label">([^<]+)<\/span><\/a>/g)];
+  assert.deepEqual(links.map((m) => m[1]), app.TABS.map((x) => x.href), 'index.html holds the five links in order');
+  assert.deepEqual(links.map((m) => m[2]), app.TABS.map((x) => x.icon));
+  assert.deepEqual(links.map((m) => m[3]), app.TABS.map((x) => t(x.label)), 'first paint = the tab.* copy');
+  for (const name of ['dumbbell', 'kettlebell', 'band', 'stretch', 'skip-forward', 'skip-back', 'search', ...app.TABS.map((x) => x.icon)]) {
+    assert.match(index, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
+  }
+  // each 72 px cell at 360 px holds its label: ≤ 64 px of 12 px bold text, about 10 characters (UX §3.5, PLAN §4.11)
+  for (const tab of app.TABS) assert.ok(t(tab.label).length <= 10, tab.label);
+});
+
+test('2.0 tab taps (D39): the tab\'s root scrolls to the top; a sub-page or query of it, or another tab, goes there', () => {
+  const p = app.parseRoute;
+  assert.equal(app.tabTap(p('#/workouts'), '#/workouts'), 'scroll');
+  assert.equal(app.tabTap(p('#/workouts?section=exercises'), '#/workouts'), 'go');
+  assert.equal(app.tabTap(p('#/workout/st-7min'), '#/workouts'), 'go');
+  assert.equal(app.tabTap(p('#/history'), '#/history'), 'scroll');
+  assert.equal(app.tabTap(p('#/ride/r1'), '#/history'), 'go');
+  assert.equal(app.tabTap(p('#/badges'), '#/progress'), 'go');
+  assert.equal(app.tabTap(p('#/settings'), '#/progress'), 'go');
+  assert.equal(app.tabTap(null, '#/ride'), 'go');
+});
+
 test('history depth: stamped entries, fresh entries and foreign (overlay / guard) entries', () => {
   assert.equal(app.nextDepth({ mDepth: 3 }, 7), 3);
   assert.equal(app.nextDepth(null, 2), 3);

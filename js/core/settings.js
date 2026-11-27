@@ -1,5 +1,6 @@
 // Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation, the
-// derived profile helpers (effective FTP / max HR), the theme resolution (1.2) and the scenic video settings (1.5).
+// derived profile helpers (effective FTP / max HR), the theme resolution (1.2), the scenic video settings (1.5) and
+// the strength workout options (2.0: `strength`, `display.figures`; additive, SETTINGS_VERSION stays 2, PLAN §3.8).
 // Pure: no DOM, no storage — app.js persists the object through js/data/db.js (kv 'settings').
 // Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
@@ -50,9 +51,10 @@ export const DEFAULT_SETTINGS = deepFreeze({
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
-  // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette)
+  // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette).
+  // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
-    zoneColors: 'standard' },
+    zoneColors: 'standard', figures: 'animated' },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -66,6 +68,11 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 1.5 scenic video rides (UX §7.34, ARCHITECTURE §10 D30): the YouTube video of the next ride (null = none), the
   // last five videos used ({ id, title }, newest first) and the video speed: the km/h at which it plays at 1×
   scenic: { videoId: null, recent: [], refKmh: 25 },
+  // 2.0 strength workouts (PLAN §3.8, §2-A #29, #52; ARCHITECTURE §10 D35): the get-ready countdown (s), whether
+  // timed sets and rests move on by themselves, whether a rep set waits for Done ('tap') or ends after about the time
+  // its reps take ('auto'), the default rests of a new item (s; used from 2.1) and the editor's weight step (kg,
+  // shown as 1 · 2.5 · 5 lb in imperial; used from 2.1)
+  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1 },
 });
 
 /** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
@@ -89,6 +96,9 @@ export const LIMITS = deepFreeze({
   alertDistanceMi: { min: 0.5, max: 60, step: 0.5 },
   alertDistanceM: { min: 500, max: 100000 },
   raceDistanceM: { min: 1000, max: 100000 },      // 1.4 goals.race.distanceM (the sheet offers 5 km … 30 mi)
+  // 2.0 strength (PLAN §3.8): the default rests, 0:00–5:00 in 15 s steps (an item's own rest may go to 10:00)
+  restSetSec: { min: 0, max: 300, step: 15 },
+  restMoveSec: { min: 0, max: 300, step: 15 },
 });
 
 /** Ride-goal ranges (CONTRACT_CHANGES §1.3). Distance counts whole km or mi (the rider's units). */
@@ -121,6 +131,12 @@ export const OPTIONS = deepFreeze({
   powerSource: ['auto', 'estimate', 'bike'],
   speedSource: ['bike', 'power'],
   calorieSource: ['power', 'hr', 'bike'],
+  // 2.0 strength workouts (PLAN §3.8), in the order the workout options sheet shows them
+  prepSec: [0, 5, 10, 15],                         // strength.prepSec: Off · 5 · 10 · 15 s
+  repSets: ['tap', 'auto'],                        // strength.repSets: Wait for Done · End on their own
+  weightStep: [0.5, 1, 2.5],                       // strength.weightStep, stored in kg…
+  weightStepLb: [1, 2.5, 5],                       // …and what imperial shows for each, index for index
+  figures: ['animated', 'still'],                  // display.figures: Moving · Still (+ 'art' in 2.5 if adopted)
 });
 
 /** Slots of the live Main page (UX §5.2.3): the hero, two medium tiles, three small tiles. */
@@ -190,6 +206,7 @@ function buildSettings(src, nowYear) {
     data: buildData(asObject(src.data)),
     training: validateTraining(src.training),
     scenic: validateScenic(src.scenic),   // 1.5 scenic video rides (D30)
+    strength: validateStrengthSettings(src.strength),   // 2.0 strength workouts (PLAN §3.8)
   };
 }
 
@@ -369,6 +386,7 @@ function buildDisplay(d) {
     layout: validateLayout(d.layout),
     theme: oneOf(d.theme, OPTIONS.theme, D.theme),
     zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
+    figures: oneOf(d.figures, OPTIONS.figures, D.figures),               // 2.0 (D37): anything else → animated
   };
 }
 
@@ -613,6 +631,34 @@ function cleanTitle(v) {
   if (typeof v !== 'string') return null;
   const title = Array.from(v.trim()).slice(0, SCENIC_LIMITS.titleLength).join('').trim();
   return title || null;
+}
+
+// ---- strength workouts (2.0, PLAN §3.8, ARCHITECTURE §10 D35) ---------------------------------------------------
+
+/**
+ * Validate `settings.strength` (PLAN §3.8): `prepSec` one of 0, 5, 10, 15 (else 10); `autoNext` a boolean (else true);
+ * `repSets` 'tap' (wait for Done) or 'auto' (end after about the time the reps take; else 'tap'); `restSetSec` and
+ * `restMoveSec` clamped to 0–300 s and rounded to 15 s (not a number → 60 / 90); `weightStep` one of 0.5, 1, 2.5 kg
+ * (else 1; imperial shows 1, 2.5, 5 lb, OPTIONS.weightStepLb). Extra keys are dropped. Never throws.
+ * @param {unknown} strength
+ * @returns {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto', restSetSec: number, restMoveSec: number,
+ *   weightStep: number }}
+ */
+export function validateStrengthSettings(strength) {
+  try {
+    const s = asObject(strength);
+    const D = DEFAULT_SETTINGS.strength;
+    return {
+      prepSec: oneOf(s.prepSec, OPTIONS.prepSec, D.prepSec),
+      autoNext: bool(s.autoNext, D.autoNext),
+      repSets: oneOf(s.repSets, OPTIONS.repSets, D.repSets),
+      restSetSec: stepClampOr(s.restSetSec, LIMITS.restSetSec, D.restSetSec),
+      restMoveSec: stepClampOr(s.restMoveSec, LIMITS.restMoveSec, D.restMoveSec),
+      weightStep: listed(s.weightStep, OPTIONS.weightStep, D.weightStep),
+    };
+  } catch {
+    return deepClone(DEFAULT_SETTINGS.strength);
+  }
 }
 
 // ---- theme (1.2, ARCHITECTURE §10 D18, UX §7.23) ------------------------------------------------------------

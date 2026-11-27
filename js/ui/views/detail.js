@@ -19,6 +19,8 @@ import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided worko
 import { canRaceRide, raceResultCard, raceThisRide } from '../race.js';   // 1.4 race your past self (UX §7.28)
 import { challengeHeader, withChallengeCard } from '../challenge.js';   // 1.4 monthly challenge (UX §5.4.1, §7.29)
 import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';   // 1.4 badges (UX §7.30)
+import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-ride kind) have their own pages (D32)
+import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -761,6 +763,11 @@ class DetailView {
     if (!this.alive) return;
     if (!ride) {
       this.ctx.router.go(this.isSummary ? '#/ride' : '#/history', { replace: true });
+      return;
+    }
+    if (!isRide(ride)) {   // 2.0: a workout's summary or detail is views/strength-detail.js's (H10)
+      if (typeof this.offKind === 'function') this.offKind();
+      this.offKind = (this.isSummary ? renderStrengthSummary : renderStrengthDetail)(this.root, ride, this.ctx);
       return;
     }
     this.ride = ride;
@@ -1673,6 +1680,7 @@ class DetailView {
     this.alive = false;
     document.removeEventListener('visibilitychange', this.onHidden);
     if (typeof this.offUpdated === 'function') this.offUpdated();
+    if (typeof this.offKind === 'function') this.offKind();   // 2.0: a workout's page (views/strength-detail.js)
     this.cancelIdle();
     this.teardownContent();
     for (const close of [...this.closers]) {

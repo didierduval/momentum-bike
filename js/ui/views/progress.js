@@ -17,6 +17,7 @@ import { clampStep, pressRepeat } from '../sheets.js';
 import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
 import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
 import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
+import { mountStrengthCards } from '../strength-cards.js';   // 2.0 strength after Totals (UX §5.17, PLAN §4.8)
 
 /** Minutes per week, power curve and records need this many non-demo rides (UX §5.6). */
 export const MIN_RIDES = 3;
@@ -312,6 +313,7 @@ class ProgressView {
       this.curveCard(rides, now, n),
       this.recordsCard(rides, settings, now, n),
       this.totalsCard(rides, settings, now),
+      this.strengthSlot(rides, now),   // 2.0: the strength cards (js/ui/strength-cards.js) in a slot after Totals
       this.ftpCard(settings, now),
     ].filter(Boolean);
     this.body.append(...cards);
@@ -319,6 +321,20 @@ class ProgressView {
   }
 
   // ---- cards ------------------------------------------------------------------------------------------------
+
+  /** 2.0 (H10): a fresh slot each render for js/ui/strength-cards.js; empty, it takes no room (css/app.css). */
+  strengthSlot(rides, now) {
+    this.offStrength?.();
+    this.offStrength = null;
+    const el = this.h('div', { class: 'strength-slot' });
+    try {
+      const off = mountStrengthCards(el, this.ctx, { records: rides, now });
+      if (typeof off === 'function') this.offStrength = off;
+    } catch (err) {
+      console.error('[progress] strength cards', err);
+    }
+    return el;
+  }
 
   cardHead(title, est = false, action = null) {
     const { h } = this;
@@ -761,6 +777,7 @@ class ProgressView {
     if (!this.alive) return;
     this.alive = false;
     this.destroyCharts();
+    try { this.offStrength?.(); } catch { /* already gone */ }
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* already gone */ }
     }

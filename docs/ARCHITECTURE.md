@@ -24,9 +24,10 @@ shape that another module consumes.
 - All URLs relative (`./`), so the app works under a sub-path (e.g. GitHub Pages
   `https://<user>.github.io/<repo>/`).
 - **Pure modules** (`js/core/*`, `js/ble/protocols/*`, `js/ble/uuids.js`, `js/ble/sim.js`,
-  `js/ride/*`, `js/data/export.js`) must not touch `window`, `document`, `navigator`,
-  `indexedDB`, `localStorage` at import time or inside their logic (inject clocks/timers when
-  needed). They are unit-tested in Node 24 with `node --test tests/`.
+  `js/ride/*`, `js/data/export.js`; 2.0: the folders `js/i18n/*`, `js/train/*`, `js/figure/*`) must not touch
+  `window`, `document`, `navigator`, `indexedDB`, `localStorage` at import time or inside their logic (inject
+  clocks/timers when needed). They are unit-tested in Node 24 with `node --test tests/`. `js/core` never imports
+  `js/ride`, `js/train` or `js/figure` (§10 D32).
 - Browser-only modules: `js/ble/bike.js`, `js/ble/hrm.js`, `js/ble/hub.js`, `js/data/db.js`,
   `js/ui/**`, `js/app.js`, `sw.js`.
 - Style: 2-space indent, semicolons, single quotes, JSDoc on exported functions/classes,
@@ -66,6 +67,10 @@ js/core/challenge.js    monthly challenge: each month's bronze / silver / gold f
 js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
 js/core/settings.js     default settings, deep-merge, validation (pure)
+js/core/activity.js     2.0: kinds of activity record and the counting policy (pure, §10 D32)
+js/i18n/en.js           2.0: the English dictionary, re-exported by js/ui/strings.js (data, §10 D40)
+js/train/               2.0: the strength engine, its cues, the run cursor, summaries and records (pure, §10 D35, D38)
+js/figure/              2.0: the figure rig and one pose file per figure helper (pure, §10 D37)
 js/ble/uuids.js         service/characteristic UUID constants, OPTIONAL_SERVICES
 js/ble/gatt-queue.js    serialized GATT operation queue with timeouts
 js/ble/protocols/ftms.js  FTMS parsers + command encoders (pure)
@@ -462,7 +467,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   layered on top of the existing BLE modules.
 - **D10 Copy and locale.** All UI strings live in `js/ui/strings.js` (English). Numbers use `.` as
   the decimal separator (`js/core/format.js`); dates/times use `Intl`: date words with the day-first
-  `DATE_LOCALE` ('en-GB', UX §6), clock times with the device locale.
+  `DATE_LOCALE` ('en-GB', UX §6), clock times with the device locale. (2.0, D40: the dictionary itself moved to
+  `js/i18n/en.js`; `js/ui/strings.js` is the engine and re-exports it.)
 - **D11 Partial readings.** See §5: notifications are emitted immediately; no More-Data merging.
 - **D12 Tests.** `npm test` stays green. Every pure module has unit tests, including the vectors in
   `CONTRACT_CHANGES.md` §4.2 and research BRIEF §4.14 items 1–5, 8 (GE 0.22: 720 kJ → 782 kcal), 12.
@@ -1016,3 +1022,50 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   in `render()`, destroys it with the view, and rebuilds itself (`remount`, passed to `createLiveView`) when a settings
   change adds or drops the page; live-sheets.js adds the "Scenic video" row to the ride menu (a dynamic import of
   `js/ui/scenic.js`). UX §3.7, §3.14, §5.1.5–5.1.6, §5.2.9, 5.2.11, §7.34, §9.19; CONTRACT_CHANGES §1.1–1.2.
+- **D32 Activities beyond the bike (2.0).** Strength (and from 2.4 timed cardio) records live in the existing `rides`
+  store with a `kind`; a record without `kind` is a ride, so every 1.x record and every pinned bike test stays as it
+  is. `DB_VERSION` stays 1, the backup schema stays 2 and `SETTINGS_VERSION` stays 2: a version bump is a one-way door
+  (a rolled-back 1.5.0 would get `VersionError` and run with no storage). Strength records have id `'s' + startedAt`,
+  schema 3, `name: null` for an automatic name, `goal: null`, the sets as the source of truth and a common `summary`
+  for cross-kind code (`movingSec` = active time, `workSec` = work time). **New module boundary:** the pure
+  `js/core/activity.js` (`kindOf`, `isRide`, `isStrength`, `isDemo`, `counted`, `activeSec`, `goalSec`, `comboKey`,
+  `countedFor`; also `isCountedWorkout`, `strengthSetCount`, `streakDayKeys`, `strengthDayKeys` and the `SCOPES` table
+  of every number), written by 2.0's S0, is applied inside the pure aggregators, never in view hooks pinned by
+  source-text tests, following the build plan's counting table (§3.10; CONTRACT_CHANGES §5.10), which also lists every
+  `db.rides.list()` caller with its owner. `goalSec()` follows the rider's answer to R2 (option c, 27 Nov 2026): the
+  weekly minutes count a ride's moving time and a workout's work time — rests never count. Guards:
+  `metrics.recomputeRide()` leaves other kinds unchanged and both recalculation loops skip them (Settings'
+  `recalcAllRides()` since the 2.0 scaffold); the grip clean-up touches rides only; `race.js` and `planRideSaved`
+  ignore other kinds; TCX, ride CSV and the ride picture are ride-only. `'ride-saved'`, `'ride-deleted'` and
+  `'ride-updated'` stay store-level events for every kind with `kind` in the payload. `db.js checkRide` is kind-aware
+  (unknown kinds are kept and counted in all-kinds rows only). A background repair pass rebuilds strength summaries an
+  older app's "Recalculate all rides" rewrote; the rollback is rehearsed and has a runbook (build plan §1.8).
+- **D33 Your library (2.0).** *Pre-numbered by the 2.0 scaffold; written by F2 (with F1) from the build plan §2-B.*
+- **D34 Exercises and strength workouts (2.0; completed in 2.1).** *Pre-numbered by the 2.0 scaffold; written by F2
+  (with F1) from the build plan §2-B.*
+- **D35 The strength engine (2.0).** *Pre-numbered by the 2.0 scaffold; written by F3 from the build plan §2-B.*
+- **D36 Live activity plumbing (2.0).** *Pre-numbered by the 2.0 scaffold; written by H5 from the build plan §2-B.
+  The scaffold's part: the router tables (`#/workouts`, `#/workout/<id>`, `#/train`; `TAB_OF`; `parentHash` and
+  `redirectFor` with a `pin`) and the pure `pinRoute()`, `activityKind()`, `tabsFor()`, `tabTap()` in `js/app.js`.*
+- **D37 Exercise figures (2.0; optional art 2.5).** *Pre-numbered by the 2.0 scaffold; written by F4 from the build plan
+  §2-B. The scaffold copied the prototype rig into `js/figure/rig.js` (an ES module; its pose format frozen and
+  documented there as `PoseDef`).*
+- **D38 Strength in the log, goals and progress (2.0; strength days 2.1).** *Pre-numbered by the 2.0 scaffold; written
+  by H4 (with H10) from the build plan §2-B.*
+- **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** *Pre-numbered by the 2.0 scaffold; H9 writes the
+  tab's part from the build plan §2-B, 2.1 the hub's. The scaffold's part: the fifth tab (Ride · Workouts · History ·
+  Progress · Settings) in index.html with `i-dumbbell`, labels from the `tab.*` keys, `.tabbar` columns from `--tabs`.*
+- **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
+  engine and re-exports it as `STRINGS`, so its importers and the copy-deck tests are unchanged and UX §9 stays the
+  English master. All new code follows the build plan's i18n-ready rules (§1.0): every visible text is a key with its
+  UX §9 line; pure modules return keys and typed params, never English; every "{n} …" template has its `.one` twin
+  and no sentence holds two counts; numbers only through `format.js` helpers and loads only through `fmtLoad` (never
+  a literal "kg" or "lb" in a template: the imperial swap would relabel it unconverted); dates only through the
+  `DATE_LOCALE` helpers; voice lines take typed params rendered by `strings.speech()`; records store ids, never names;
+  no copy and no `Intl` formatter built at import time; no icon glyphs in copy (● ■ ▲ ★ ✓ ↑ ↓ ✕ are drawn). A dev-only
+  pseudo-locale (`?lang=qps` on localhost, 127.0.0.1, [::1], `*.localhost` or `*.test`: `dev/pseudo-locale.js`,
+  never precached, loaded by strings.js before the first string is drawn) stretches and marks every displayed string —
+  short labels the most, as German does — so text built outside `t()` shows up in headless checks. Copy is added in
+  per-package blocks at the end of the `STRINGS` literal, each owning its namespaces (the list at their head), and
+  `tests/i18n-keys.test.mjs` refuses a key written twice, a key outside its owner's block and a literal kg / lb in a
+  block.

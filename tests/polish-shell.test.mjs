@@ -200,7 +200,11 @@ test('index.html: the watchdog runs before the stylesheet and the entry module; 
   const iCss = head.indexOf('<link rel="stylesheet" href="css/app.css" id="app-css">');
   const iEntry = head.indexOf('<script type="module" src="js/app.js" id="app-entry"></script>');
   assert.ok(iWatch >= 0 && iCss > iWatch && iEntry > iCss, 'watchdog → stylesheet → entry module, all in <head>');
-  assert.equal((INDEX.match(/<link rel="stylesheet"/g) ?? []).length, 1);
+  // 2.0 (merge rule 3): the per-feature stylesheets follow css/app.css, the only one the watchdog retries
+  const sheets = (INDEX.match(/<link rel="stylesheet"[^>]*>/g) ?? []);
+  assert.equal(sheets[0], '<link rel="stylesheet" href="css/app.css" id="app-css">');
+  for (const s of sheets.slice(1)) assert.match(s, /^<link rel="stylesheet" href="css\/[a-z-]+\.css">$/, s);
+  assert.ok(head.lastIndexOf('<link rel="stylesheet"') < iEntry, 'every stylesheet before the entry module');
   assert.doesNotMatch(INDEX, /getElementById\('app-entry'\)\.addEventListener/, 'the 1.0.0 listener is replaced');
   assert.match(WATCHDOG, /window\.__momentumBooted === true/);
   // js/app.js: the first statement of the browser block, before boot(); Node imports never set it

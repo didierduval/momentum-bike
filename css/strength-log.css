@@ -1,0 +1,6 @@
+/* ==========================================================================================================
+   Workouts in the log (2.0 H10; UX_SPEC §5.17, PLAN §4.8, merge rule 3): the strength summary and detail, the
+   History rows and marks, Progress's strength cards (the .strength-slot after Totals) and the chart's hatched
+   strength segment (--c-strength). Linked from index.html after css/app.css; tokens only.
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */

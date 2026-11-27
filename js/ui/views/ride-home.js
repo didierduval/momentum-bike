@@ -7,6 +7,7 @@
 // 1.1: last week's recap and the backup reminder under the greeting (UX §7.20, D16; their rules: ../home-cards.js).
 // 1.3: the coach pick card after them, placed by the same rule (UX §7.27, D23; ../coach-card.js).
 // 1.5: the Today card's "Video…" chip, last in its row (UX §5.1.5, D30; built by ../scenic.js).
+// 2.0: a slot for the what's-new card at the end of those cards (UX §9.27, PLAN §4.10; filled by ../whats-new.js).
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -24,6 +25,7 @@ import { buildPlanCard, planCardModel } from '../training-plan.js';   // 1.3 tra
 import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.27, D23)
 import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
 import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
+import { mountWhatsNew } from '../whats-new.js';   // 2.0 what's new (UX §9.27, PLAN §4.10): its card fills a slot here
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -421,6 +423,10 @@ function createHome(root, ctx, params) {
   let todayEl = h('section', { class: 'card today' });
   s.card.el = h('section', { class: 'card bikecard' });
   body.append(greetEl, weekEl, todayEl, s.card.el);
+  // 2.0 (PLAN §4.10): the what's-new slot rides at the end of the cards below the greeting (moveCards keeps it there);
+  // js/ui/whats-new.js fills it or leaves it empty, and an empty slot takes no room (css/app.css)
+  const whatsNew = h('div', { class: 'whats-new-slot' });
+  greetEl.after(whatsNew);
   page.append(body);
   root.replaceChildren(page);
 
@@ -682,6 +688,12 @@ function createHome(root, ctx, params) {
       }
       after = el;
     }
+    if (after.nextElementSibling !== whatsNew) {   // 2.0: the what's-new slot follows them (the coach pick goes before)
+      const active = globalThis.document?.activeElement;
+      const had = !!(active && whatsNew.contains(active));
+      after.after(whatsNew);
+      if (had) active.focus?.({ preventScroll: true });
+    }
     coach.move();   // 1.3: the coach pick follows them
   };
   const buildRecap = (week, copy) => {
@@ -757,6 +769,14 @@ function createHome(root, ctx, params) {
     drop: dropCard,
   });
   s.offs.push(() => coach.destroy());
+
+  // ---- 2.0 what's new (UX §9.27): one closable card per release, in the slot that follows the cards -------------------
+  try {
+    const offWhatsNew = mountWhatsNew(whatsNew, ctx);
+    if (typeof offWhatsNew === 'function') s.offs.push(offWhatsNew);
+  } catch (err) {
+    console.error('[home] what\'s new', err);
+  }
 
   // ---- bike card --------------------------------------------------------------------------------------------------
   const deviceName = () => bike.info?.name ?? ctx.settings?.bike?.lastName ?? t('bike.yourBike');

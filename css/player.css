@@ -1,0 +1,6 @@
+/* ==========================================================================================================
+   The player, #/train (2.0 H7; UX_SPEC §5.16, PLAN §4.7, merge rule 3): get ready, sets, rests, the waiting
+   screen, the paused sheet, done; portrait, landscape and short windows. The tab bar is hidden by css/app.css
+   (html[data-player="active"], data-route="train"). Linked from index.html after css/app.css; tokens only.
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */

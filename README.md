@@ -63,7 +63,7 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 
 ## Your data
 
-Rides are stored only in this browser on your phone. Use **Settings → Back up all rides** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes the rides. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
+Rides are stored only in this browser on your phone. Use **Settings → Back up everything** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes the rides. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
 
 To send a ride to friends, tap the share button after the ride (or **⋯** on a ride in History) → **Share picture**. Momentum makes a picture of the ride (name, date, time, distance, power, heart rate, calories and a small chart) and opens your phone's share menu, for WhatsApp or any other app. Your own name is never on it.
 

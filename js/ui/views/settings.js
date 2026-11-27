@@ -12,6 +12,7 @@ import { openRemindersSheet, remindersValueText } from '../reminders.js';
 import { openMyWorkouts, workoutsValueText } from '../workout-editor.js';   // 1.3 My workouts (UX §7.25, D21)
 import { openPlanSheet, planRowValue } from '../training-plan.js';   // 1.3 training plans (UX §5.7, §7.26, D22)
 import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
+import { isRide } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
   LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
   mergeSettings,
@@ -373,6 +374,7 @@ export async function recalcAllRides(db, settings, { recompute = recomputeRide }
   const updated = [];
   const streamsById = new Map();
   for (const ride of Array.isArray(list) ? list : []) {
+    if (!isRide(ride)) continue;   // 2.0: a workout's summary comes from its sets, never from a ride recalculation
     let streams = null;
     try {
       streams = await db.streams.get(ride.id);

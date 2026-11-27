@@ -89,6 +89,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      phone); <html data-theme> holds the resolved one (UX §7.23)
     zoneColors: 'standard',                     // NEW 1.5 (ARCHITECTURE §10 D31) 'standard' | 'cb' (Colour-blind
                                                 //      friendly); <html data-zones> holds it (UX §7.35)
+    figures: 'animated',                        // NEW 2.0 (ARCHITECTURE §10 D37) 'animated' | 'still' (start and end
+                                                //      side by side); 'art' in 2.5 if the Gemini set is adopted
   },
   bike: {
     lastId: null, lastName: null,
@@ -114,6 +116,17 @@ export const DEFAULT_SETTINGS = {
                                                 //      YouTube video of the next ride (an 11-character id | null), the
                                                 //      last five used ({ id, title }, newest first), the video speed:
                                                 //      the km/h at which the video plays at 1× (UX §7.34)
+  strength: {                                   // NEW 2.0 strength workouts (ARCHITECTURE §10 D35; additive keys:
+                                                //      SETTINGS_VERSION stays 2, an older app drops them harmlessly)
+    prepSec: 10,                                //      the get-ready countdown: 0 (off) | 5 | 10 | 15 s
+    autoNext: true,                             //      timed sets and rests move on by themselves (off: tap)
+    repSets: 'tap',                             //      'tap' (a rep set waits for Done) | 'auto' (it ends after about
+                                                //      the time its reps take: reps × tempo + 5 s)
+    restSetSec: 60,                             //      a new item's rest between sets (s; used from 2.1)
+    restMoveSec: 90,                            //      a new item's rest before the next exercise (s; used from 2.1)
+    weightStep: 1,                              //      the editor's weight step in kg: 0.5 | 1 | 2.5 (imperial shows
+                                                //      1 | 2.5 | 5 lb, OPTIONS.weightStepLb; used from 2.1)
+  },
 };
 // REMOVED: bike.powerScale
 ```
@@ -188,6 +201,12 @@ settings key, kv record or ride field.
 | `scenic.videoId` (1.5, D30) | string or null | a YouTube video id: 11 characters of A–Z a–z 0–9 - _ (`isVideoId()`) | null |
 | `scenic.recent` (1.5, D30) | array of `{ id, title }` | at most 5 (`SCENIC_LIMITS.recent`), distinct video ids, stored order (newest first); `title` trimmed to 100 characters (code points), or null | an entry that is not a plain object or whose id is no video id is dropped, so is a repeat (the later one) and the sixth and later; '' or a non-string title → null; not an array → []. `patchSettings` replaces it whole. `validateScenic()` |
 | `scenic.refKmh` (1.5, D30) | number | 15–35 km/h (`SCENIC_LIMITS.refKmh`), to the 0.001 (an imperial step is 1.609344 km/h) | clamp; not a number → 25 |
+| `display.figures` (2.0, D37) | enum | animated, still (`OPTIONS.figures`) | 'animated' |
+| `strength.prepSec` (2.0) | enum | 0, 5, 10, 15 (`OPTIONS.prepSec`) | 10 |
+| `strength.autoNext` (2.0) | boolean | true, false | true |
+| `strength.repSets` (2.0) | enum | tap, auto (`OPTIONS.repSets`) | 'tap' |
+| `strength.restSetSec`, `strength.restMoveSec` (2.0) | int | 0–300 s, step 15 (`LIMITS.restSetSec`, `LIMITS.restMoveSec`; an item's own rest may go to 600) | clamp + round; not a number → 60 / 90 |
+| `strength.weightStep` (2.0) | enum | 0.5, 1, 2.5 kg (`OPTIONS.weightStep`; imperial shows `OPTIONS.weightStepLb` 1, 2.5, 5 lb, index for index) | 1. The group: `validateStrengthSettings()`; extra keys dropped, never throws |
 
 ### 1.3 Ride goal shape (stored in settings and on the ride)
 ```js
@@ -638,6 +657,10 @@ export function insightText(insights, summary, settings) → { title, sentence, 
 export function speech(key, params) → string                         // "about" for estimated values, unit words
 ```
 Pure (no DOM) so it can be unit-tested; the only place English text lives.
+2.0 (ARCHITECTURE §10 D40): the dictionary moved verbatim to `js/i18n/en.js` (data only; 2.x copy in per-package
+blocks, each key once: `tests/i18n-keys.test.mjs`); `strings.js` imports and re-exports it as `STRINGS`, so the API
+above is unchanged. Added: `setPseudoLocale(fn | null)` and `pseudoLocaleWanted(location)` — the dev-only `?lang=qps`
+pseudo-locale (`dev/pseudo-locale.js`), which t() and tParts() apply to every template and speech() never.
 
 ### 5.5 `js/ride/coach.js` — the coach pick (NEW 1.3, ARCHITECTURE §10 D23, UX §7.27)
 ```js
@@ -771,6 +794,55 @@ drawFloat(g2d, frame, palette, { width, height }) → { big: px, small: px }
 ```
 Nothing is stored: no setting, no ride field, no kv record, no localStorage key.
 
+### 5.10 `js/core/activity.js` — kinds and the counting policy (NEW 2.0, ARCHITECTURE §10 D32, D38)
+Pure, written by the 2.0 scaffold (`tests/activity.test.mjs`); the aggregators apply it inside (2.0 H4), never the
+view hooks that source-text tests pin. `js/core` code: no js/ride, js/train or js/figure import.
+```js
+KINDS = ['ride', 'strength', 'cardio']           // any other string is an unknown kind: kept, all-kinds rows only
+COUNTING = { workoutSets: 3, strengthDaySets: 3, streakDaySec: 600 }
+NON_STRENGTH_PATTERNS = ['stretch', 'cardio']    DONE_STATUSES = ['done', 'partial']
+WEEKLY_RULES = ['work', 'active', 'rides']       // R2 (c) · (a) · (b)
+WEEKLY_RULE = 'work'                             // the rider's answer (27 Nov 2026): rests never count
+SCOPES = { weeklyMinutes: 'goal', dayStreak: 'goal', load: 'all', time: 'all', rides: 'rides', distance: 'rides',
+  workoutCount: 'strength', exercisePrs: 'strength', strengthDays: 'strengthDay', workoutsFilter: 'workouts', … }
+kindOf(r) → 'ride' (no kind) | its kind | 'unknown' | null (no record)
+isRide(r) · isStrength(r) · isCardio(r) · isWorkout(r) (every non-ride kind) · isKnownKind(r) · isDemo(r) (source 'sim')
+counted(r) → a record, not demo, finite startedAt
+activeSec(r) → summary.movingSec ≥ 0 (a workout's ACTIVE time)   workSec(r) → a workout's summary.workSec; rides, cardio: movingSec
+goalSec(r, { rule = WEEKLY_RULE }) → what r adds to the weekly goal: ride moving time; workout work time ('work'),
+  active time ('active') or 0 ('rides'); cardio moving time (0 under 'rides'); unknown kinds, demo: 0
+doneSets(r) · isCountedWorkout(r) (non-demo strength, ≥ 3 done sets, any pattern)
+patternOf(exerciseId, record) → the record's own exercise, else the catalogue (js/core/exercises.js), else null
+strengthSetCount(r, { patternOf }) → done sets whose pattern is not stretch or cardio (an unknown pattern counts)
+countsIn(r, scopeOrNumber, { rule }) · countedFor(records, policy, { rule }) → the counted records of a scope / number
+comboKey(r) → r.combo.id ?? r.id   activityCount(records) → a session counts once
+dayKeyOf(ms) → local 'YYYY-MM-DD'
+streakDayKeys(records, { minSec = 600, rule, now }) → days with ≥ 600 s of goal time, summed, or a counted workout
+strengthDayKeys(records, { minSets = 3, now, patternOf }) → days with ≥ 3 done sets of strength exercises
+```
+The policy, number by number (the build plan §3.10 has the owner of every `db.rides.list()` caller): weekly minutes,
+the day streak and the goal streak → 'goal' (rides' moving time + workouts' work time; a counted workout keeps the day
+streak); training load, time, calories, the History list, calendar and month card, the backup reminder, the install
+card → 'all' (unknown kinds through `summary.movingSec`, `kcal`, `load`); ride counts, distance, speed, power, FTP,
+the Records card and ride PRs, live bests, the 3-ride gates, the zone colours of Minutes per week, the monthly km
+challenge, races, the ride badges, the ride picture, TCX / CSV, recalculation, the grip clean-up, bike plans and Ride
+home's last-ride line → 'rides'; the Workouts count, sets, reps, volume, exercise PRs, "last time", strength badges and
+the monthly workouts challenge → 'strength'; strength days and Up next → 'strengthDay'; the History / Progress
+"Workouts" filter → 'workouts'. Demo records never count anywhere.
+
+### 5.11 `js/core/exercises.js` and `js/core/strength.js` — exercises and the strength model (NEW 2.0, D34)
+*Pre-numbered by the 2.0 scaffold; written by F2 (the model) and F1 (the catalogue). The stubs hold the final export
+names and JSDoc shapes.*
+
+### 5.12 `js/core/library.js` — your library (NEW 2.0, D33)
+*Pre-numbered by the 2.0 scaffold; written by F2.*
+
+### 5.13 `js/train/strength-run.js`, `strength-cues.js`, `run-cursor.js` — the strength engine (NEW 2.0, D35)
+*Pre-numbered by the 2.0 scaffold; written by F3.*
+
+### 5.14 `js/figure/rig.js`, `poses*.js`, `js/ui/figure.js` — exercise figures (NEW 2.0, D37)
+*Pre-numbered by the 2.0 scaffold; written by F4. The rig is the prototype's (`PoseDef`, the frozen pose format).*
+
 ---
 
 ## 6. Data layer
@@ -843,6 +915,7 @@ monthLabel(ms) → 'November 2026'
 greetingKey(nowMs) → 'morning'|'afternoon'|'evening'|'night'
 rideName(startedAt, goal) → 'Evening ride' | 'Tempo ride'
 sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) → '10.4 kilometres'
+fmtLoad(kg, units, { pair } = {}) → '8 kg' | '17.6 lb' | '2 × 8 kg' | '--'   // NEW 2.0 (D40): every load in the copy
 ```
 
 ---
@@ -868,6 +941,14 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
 - NEW 1.4 (D27): `#/year` → `data-route="year"`, view `js/ui/views/year.js`; the Progress tab stays current
   (`tabFor('year')` = `#/progress`) and `parentHash()` of `year` is `#/progress`. No query: the year shown is the view's
   session memory (`yearMemory`, set by the Progress card and the year chips).
+- NEW 2.0 (D36, D39; UX §3.2, §3.5): `#/workouts` (`?section=…`, `?ex=<id>`; view `js/ui/views/workouts.js`, the
+  Workouts tab), `#/workout/<id>` (two segments like `#/ride/<id>`; `views/workout.js`, Workouts tab current) and
+  `#/train` (`views/train.js`, no tab, the bar hidden); `<html data-player="idle|active">`. Pure helpers: `TABS`,
+  `tabsFor(settings)` (five tabs; 2.3 four without the bike), `tabTap(current, href)` ('scroll' on the tab's root, else
+  'go': a tap returns from a sub-page or query to the root), `pinRoute({ rideState, strengthState, comboPhase,
+  partKind })` ('#/ride' | '#/train' | null) and `activityKind({ rideState, strengthState, comboActive })`;
+  `redirectFor(r, { pin })` and `parentHash(r, { pin })` take the pin (`{ rideActive: true }` stays an alias of pin
+  '#/ride'); `parentHash` of `workout` and `train` is `#/workouts`, of a Workouts sub-list `#/workouts`.
 
 ### 8.2 `ctx` additions
 ```js

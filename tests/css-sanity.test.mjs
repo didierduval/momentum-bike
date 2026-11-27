@@ -1,10 +1,12 @@
-// css/app.css parses as written: every comment closed, braces and parentheses balanced outside comments and strings,
-// and no prose left outside a comment. A merge that keeps both sides of two blocks appended after the same comment
-// opener can leave the second block's header ("   17. 1.4 RACE …") outside any comment; the browser then drops the
-// rules after it without a word (1.4 merge: the race chip lost its styles). Run: node --test tests/css-sanity.test.mjs
+// Every stylesheet parses as written: every comment closed, braces and parentheses balanced outside comments and
+// strings, and no prose left outside a comment. A merge that keeps both sides of two blocks appended after the same
+// comment opener can leave the second block's header ("   17. 1.4 RACE …") outside any comment; the browser then drops
+// the rules after it without a word (1.4 merge: the race chip lost its styles). 2.0 (merge rule 3): every css/*.css
+// file — each feature has its own — starts with its header comment and is linked from index.html after css/app.css.
+// Run: node --test tests/css-sanity.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const BACKSLASH = String.fromCharCode(92);
 
@@ -56,6 +58,27 @@ export function cssProblems(src) {
 
 test('css/app.css: comments closed, braces and parentheses balanced, no prose outside comments', () => {
   assert.deepEqual(cssProblems(readFileSync(new URL('../css/app.css', import.meta.url), 'utf8')), []);
+});
+
+const CSS_FILES = readdirSync(new URL('../css/', import.meta.url)).filter((f) => f.endsWith('.css')).sort();
+
+test('every css/*.css file: sound as written, opening with its header comment', () => {
+  for (const f of ['app.css', 'workouts.css', 'player.css', 'figure.css', 'strength-log.css']) {
+    assert.ok(CSS_FILES.includes(f), `css/${f}`);
+  }
+  for (const f of CSS_FILES) {
+    const src = readFileSync(new URL(`../css/${f}`, import.meta.url), 'utf8');
+    assert.deepEqual(cssProblems(src), [], `css/${f}`);
+    assert.match(src, /^\/\*[\s\S]*?\*\//, `css/${f} starts with its header comment`);
+  }
+});
+
+test('index.html links every stylesheet once, css/app.css first (merge rule 3)', () => {
+  const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const linked = [...index.matchAll(/<link rel="stylesheet" href="css\/([a-z-]+\.css)"/g)].map((m) => m[1]);
+  assert.equal(linked[0], 'app.css');
+  assert.deepEqual([...linked].sort(), CSS_FILES, 'each css/*.css file linked once, none missing');
+  assert.equal(new Set(linked).size, linked.length);
 });
 
 test('the check catches a section header left outside its comment, and unclosed comments and braces', () => {

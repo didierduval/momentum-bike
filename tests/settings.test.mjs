@@ -1,6 +1,7 @@
 // Unit tests for js/core/settings.js (run: npm test).
 // Covers the v2 defaults, every row of the CONTRACT_CHANGES §1.2 validation table, ride goals (§1.3),
-// the v1 → v2 migration (§1.4) and the derived helpers (§1.5, ARCHITECTURE §10 D1).
+// the v1 → v2 migration (§1.4) and the derived helpers (§1.5, ARCHITECTURE §10 D1); 2.0 adds the strength workout
+// options and display.figures (PLAN §3.8: additive, SETTINGS_VERSION stays 2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../js/core/settings.js';
@@ -41,7 +42,8 @@ const V2_DEFAULTS = {
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
-    zoneColors: 'standard' },   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
+    zoneColors: 'standard',   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
+    figures: 'animated' },    // 2.0 exercise pictures (D37)
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -50,6 +52,7 @@ const V2_DEFAULTS = {
   data: { lastBackupAt: null, ftpDismissedW: null },
   training: { custom: [], plan: null },   // 1.3 (D20)
   scenic: { videoId: null, recent: [], refKmh: 25 },   // 1.5 scenic video rides (D30; tests/scenic.test.mjs validates it)
+  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1 },   // 2.0
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -96,7 +99,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
-      zoneColors: 'cb' },
+      zoneColors: 'cb', figures: 'still' },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,
@@ -111,6 +114,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     },
     scenic: { videoId: 'M7lc1UVf-VE', recent: [{ id: 'M7lc1UVf-VE', title: 'Alpine pass climb' },
       { id: 'a1B2c3D4e5_', title: null }], refKmh: 25.75 },
+    strength: { prepSec: 15, autoNext: false, repSets: 'auto', restSetSec: 45, restMoveSec: 120, weightStep: 2.5 },
   };
   assert.deepEqual(merge(custom), custom);
   assert.deepEqual(merge(merge(custom)), custom);
@@ -124,7 +128,8 @@ test('mergeSettings: unknown keys are dropped at every level', () => {
   });
   assert.equal(Object.hasOwn(s, 'extra'), false);
   assert.deepEqual(Object.keys(s).sort(), Object.keys(V2_DEFAULTS).sort());
-  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data', 'scenic']) {
+  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data', 'scenic',
+    'strength']) {
     assert.deepEqual(Object.keys(s[group]).sort(), Object.keys(V2_DEFAULTS[group]).sort(), group);
   }
   assert.deepEqual(s.goals.ride, { type: 'time', value: 1800, zone: null });
@@ -291,11 +296,51 @@ test('validation: every boolean accepts only true / false, else its default', ()
   const paths = [
     'onboarded', 'profileSkipped', 'ride.autoStart', 'ride.autoPause', 'ride.autoLock', 'feedback.sounds',
     'feedback.haptics', 'feedback.voice', 'feedback.beat', 'display.keepAwake', 'display.fullscreen', 'bike.demo',
+    'strength.autoNext',   // 2.0
   ];
   for (const path of paths) {
     const def = get(DEFAULT_SETTINGS, path);
     check(path, [[true, true], [false, false], ['true', def], [1, def], [0, def], [null, def]]);
   }
+});
+
+const OPTIONS_OF = (name) => [...S.OPTIONS[name]];
+
+test('validation (2.0, PLAN §3.8): the strength workout options and display.figures', () => {
+  check('strength.prepSec', [[0, 0], [5, 5], [10, 10], [15, 15], [3, 10], [12, 10], ['10', 10], [null, 10], [-5, 10]]);
+  check('strength.repSets', [['tap', 'tap'], ['auto', 'auto'], ['Auto', 'tap'], ['done', 'tap'], [1, 'tap'], [null, 'tap']]);
+  for (const path of ['strength.restSetSec', 'strength.restMoveSec']) {
+    const def = get(DEFAULT_SETTINGS, path);
+    check(path, [[0, 0], [15, 15], [45, 45], [300, 300], [301, 300], [600, 300], [-30, 0], [52, 45], [53, 60],
+      [7.4, 0], [7.5, 15], ['60', def], [NaN, def], [null, def]]);
+  }
+  check('strength.weightStep', [[0.5, 0.5], [1, 1], [2.5, 2.5], [2, 1], [5, 1], [0, 1], ['1', 1], [null, 1]]);
+  check('display.figures', [['animated', 'animated'], ['still', 'still'], ['art', 'animated'], ['Still', 'animated'],
+    [null, 'animated'], [true, 'animated']]);
+  assert.deepEqual(OPTIONS_OF('prepSec'), [0, 5, 10, 15]);
+  assert.deepEqual(OPTIONS_OF('repSets'), ['tap', 'auto']);
+  assert.deepEqual(OPTIONS_OF('weightStep'), [0.5, 1, 2.5]);
+  assert.deepEqual(OPTIONS_OF('weightStepLb'), [1, 2.5, 5], 'imperial labels, index for index');
+  assert.deepEqual(OPTIONS_OF('figures'), ['animated', 'still']);
+  assert.deepEqual(S.LIMITS.restSetSec, { min: 0, max: 300, step: 15 });
+  assert.deepEqual(S.LIMITS.restMoveSec, { min: 0, max: 300, step: 15 });
+  assert.equal(S.SETTINGS_VERSION, 2, 'additive keys: no version bump (a one-way door, D32)');
+  // a 1.5.0 settings object (no strength group, no display.figures) gets the defaults; extra keys are dropped
+  const old = merge({ version: 2, onboarded: true, display: { theme: 'light' } });
+  assert.deepEqual(old.strength, V2_DEFAULTS.strength);
+  assert.equal(old.display.figures, 'animated');
+  assert.deepEqual(S.validateStrengthSettings({ prepSec: 5, notify: true, repBeep: 'tempo' }),
+    { ...V2_DEFAULTS.strength, prepSec: 5 }, 'the first drafts\' notify and repBeep are not settings');
+  assert.deepEqual(S.validateStrengthSettings(JSON.parse('{"__proto__":{"prepSec":5},"repSets":"auto"}')),
+    { ...V2_DEFAULTS.strength, repSets: 'auto' });
+  for (const bad of [undefined, null, 'x', 7, [], [1]]) assert.deepEqual(S.validateStrengthSettings(bad), V2_DEFAULTS.strength);
+  const trap = new Proxy({}, { get() { throw new Error('trap'); } });
+  assert.deepEqual(S.validateStrengthSettings(trap), V2_DEFAULTS.strength, 'never throws');
+  // a patch merges into the group; the rest of display is kept
+  const base = merge({ display: { theme: 'light' } });
+  const next = S.patchSettings(base, { strength: { repSets: 'auto' }, display: { figures: 'still' } });
+  assert.deepEqual(next.strength, { ...V2_DEFAULTS.strength, repSets: 'auto' });
+  assert.deepEqual([next.display.figures, next.display.theme], ['still', 'light']);
 });
 
 test('validation: device ids and names are strings of ≤ 128 characters, else null', () => {
