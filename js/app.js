@@ -8,9 +8,17 @@
 // nothing runs on import outside a browser. Dev hosts: ?nolock=1, ?db=<name>, ?sw=1 (no SW on localhost without it);
 // ?demo=1. 2.0 (S0): the routes of the Workouts tab, a workout page and the player (#/workouts, #/workout/<id>,
 // #/train), the five tabs (TABS, tabsFor, tabTap) and the pure pinRoute() / activityKind() of PLAN §3.11.
+// 2.0 (H5, ARCHITECTURE §10 D35, D36): the live strength workout — ctx.strength (the engine, ticked here like the
+// recorder), ctx.train (js/ui/train-controller.js), ctx.library (kv 'library'), ctx.activity(); rideActive() split
+// into the bike-only rideActive() and activityActive() / liveKind() (PLAN §3.11's 22 + 22 call sites); the away rule's
+// setHidden() from the visibility, freeze, resume and pagehide handlers; kv 'activeStrength' snapshots, the recovery
+// chain ride → strength, persistStrength, the wake lock for any workout, no ride during a workout, the update toast
+// after it, ?fast=<n> on dev hosts (the engine's clock n times faster) and the strength repair pass at start-up.
 
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
+import { goalSec, isRide } from './core/activity.js';
+import { LIBRARY_KV, LIBRARY_LIMITS, LIBRARY_VERSION, validateLibrary } from './core/library.js';
 import { THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme } from './core/settings.js';
 import { BikeConnection } from './ble/bike.js';
 import { BikeHub } from './ble/hub.js';
@@ -20,8 +28,13 @@ import { AlertTracker, alertConfig } from './ride/alerts.js';
 import { CueEngine } from './ride/cues.js';
 import * as metrics from './ride/metrics.js';
 import { RideRecorder } from './ride/recorder.js';
+import { STRENGTH_EVENTS, STRENGTH_SNAPSHOT_KIND, STRENGTH_SNAPSHOT_VERSION, StrengthRecorder } from './train/strength-run.js';
+import { StrengthCues } from './train/strength-cues.js';
+import { strengthAchievements } from './train/strength-records.js';
+import { summarizeStrength } from './train/strength-summary.js';
 import * as dbModule from './data/db.js';
 import * as exporter from './data/export.js';
+import { repairStrengthRecords } from './data/strength-repair.js';   // 2.0 (D32, PLAN §1.8): the repair pass
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
@@ -31,6 +44,8 @@ import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
+import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
+import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -107,6 +122,10 @@ export const TABS = Object.freeze([
   Object.freeze({ id: 'settings', href: '#/settings', icon: 'settings', label: 'tab.settings' }),
 ]);
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
+/** 2.0 (PLAN §3.9): the crash-safety snapshot of a live strength workout (per device, never in a backup). */
+export const STRENGTH_KV = 'activeStrength';
+/** Engine events worth a snapshot at once (D8 extended; the 5 s timer covers the rest). */
+const STRENGTH_SNAPSHOT_EVENTS = Object.freeze(['step', 'set', 'away']);
 const STEAL_KEY = 'momentum.steal';
 const EMPTY_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
 // D13: the devices Momentum lets go of, the states that hold one, and those of a chooser or a connect in progress
@@ -423,8 +442,10 @@ export function resumeLeftMs(finishedAt, now, windowMs = TIMING.resumeWindowMs) 
 }
 
 /**
- * Moving seconds of the non-demo rides started in the ISO week of `at` (the weekly-goal base of a ride's cues).
- * @param {object[]} rides
+ * The weekly-goal seconds of the records started in the ISO week of `at` (the base of a ride's live `week` cue): each
+ * record's activity.goalSec() — a ride's moving time, a workout's work time (R2 option c, PLAN §3.10); demo records
+ * and the ride itself count nothing.
+ * @param {object[]} rides every stored record (rides, workouts, …)
  * @param {number} at epoch ms (the ride start)
  * @param {{ excludeId?: string|null }} [opts] the ride itself, when it is already stored
  */
@@ -435,8 +456,7 @@ export function weekBaseSec(rides, at, { excludeId = null } = {}) {
   for (const r of Array.isArray(rides) ? rides : []) {
     if (!r || r.id === excludeId || metrics.isDemoRide(r) || !isNum(r.startedAt)) continue;
     if (metrics.isoWeekStart(r.startedAt) !== monday) continue;
-    const m = r.summary?.movingSec;
-    if (isNum(m) && m > 0) sec += m;
+    sec += goalSec(r);
   }
   return sec;
 }
@@ -495,12 +515,16 @@ export function strapCueFor(was, state) {
 }
 
 /**
- * Screen wake lock wanted (UX §7.11): setting on, and a ride is active or the bike is connected on #/ride.
- * @param {{ keepAwake: boolean, rideActive: boolean, bikeConnected: boolean, route: string|null }} s
+ * Screen wake lock wanted (UX §7.11): a strength workout (or, 2.4, a session) always holds it, whatever the Keep
+ * screen on setting says (2.0, D36: its timers run only while the page runs); otherwise the setting on, and a ride is
+ * active or the bike is connected on #/ride. `rideActive: true` is the 1.x spelling of `activity: 'ride'`.
+ * @param {{ keepAwake: boolean, rideActive?: boolean, activity?: 'ride'|'strength'|'combo'|null,
+ *   bikeConnected: boolean, route: string|null }} s
  */
-export function wantWakeLock({ keepAwake, rideActive, bikeConnected, route }) {
+export function wantWakeLock({ keepAwake, rideActive = false, activity = null, bikeConnected, route }) {
+  if (activity === 'strength' || activity === 'combo') return true;
   if (keepAwake === false) return false;
-  return rideActive === true || (bikeConnected === true && route === 'ride');
+  return rideActive === true || activity === 'ride' || (bikeConnected === true && route === 'ride');
 }
 
 /**
@@ -675,13 +699,15 @@ export function backgroundGraceMs(computer) {
 
 /**
  * Start of the current spell "hidden with no ride" (D13 L2), from which the background grace counts: kept while it
- * lasts, now when it begins (the page hidden, or a ride ending while hidden), null while visible or riding.
+ * lasts, now when it begins (the page hidden, or a ride ending while hidden), null while visible or riding. 2.0
+ * (D36): any live activity counts as a ride here (`active`: a workout keeps the strap, a session's next bike part the
+ * bike); `rideActive` stays the 1.x spelling.
  * @param {number|null} since the previous value
- * @param {{ hidden: boolean, rideActive: boolean, now: number }} s
+ * @param {{ hidden: boolean, rideActive?: boolean, active?: boolean, now: number }} s
  * @returns {number|null} epoch ms
  */
-export function hiddenSpell(since, { hidden, rideActive, now } = {}) {
-  if (hidden !== true || rideActive === true) return null;
+export function hiddenSpell(since, { hidden, rideActive, active = false, now } = {}) {
+  if (hidden !== true || rideActive === true || active === true) return null;
   return isNum(since) ? since : isNum(now) ? now : null;
 }
 
@@ -722,24 +748,34 @@ export function isPedalUse(reading, { real } = {}) {
 /**
  * 1.1 interval alerts (D15): a bike notification also processes the ride's due seconds (recorder.tick()) while the
  * page is hidden during a ride. Chrome can starve a hidden page's 250 ms tick for minutes (D13 L2) while notifications
- * are not timer tasks, so the samples — and the phone notifications of interval alerts — stay on time.
- * @param {{ hidden: boolean, rideActive: boolean }} s
+ * are not timer tasks, so the samples — and the phone notifications of interval alerts — stay on time. 2.0 (D35, D36):
+ * a bike or strap notification ticks the live activity whatever it is (`activity`: the recorder during a ride, the
+ * strength engine during a workout, whose away rule makes those ticks change nothing that matters); `rideActive: true`
+ * is the 1.x spelling of `activity: 'ride'`.
+ * @param {{ hidden: boolean, activity?: 'ride'|'strength'|'combo'|null, rideActive?: boolean }} s
  * @returns {boolean}
  */
-export function tickOnBikeData({ hidden, rideActive } = {}) {
-  return hidden === true && rideActive === true;
+export function tickOnSensorData({ hidden, activity = null, rideActive = false } = {}) {
+  const live = activity === 'ride' || activity === 'strength' || activity === 'combo' || rideActive === true;
+  return hidden === true && live;
 }
+
+/** The 1.1 name of tickOnSensorData (tests/alerts.test.mjs imports it). */
+export const tickOnBikeData = tickOnSensorData;
 
 /**
  * What Momentum lets go of now (D13 R3, R5, UX §7.18): the real bike and the strap while they are connected or
  * reconnecting. Nothing during a ride (riding or paused), and nothing while a chooser is open or a connection is being
  * made on either device ('requesting', 'connecting': `busy` names it, so the caller looks again later). The demo bike
- * is never an input: `bike` is the state of the real BikeConnection, which rests while the simulator runs.
- * @param {{ bike?: string, hrm?: string, rideActive?: boolean }} s states of the real BikeConnection and the strap
+ * is never an input: `bike` is the state of the real BikeConnection, which rests while the simulator runs. 2.0
+ * (D36): nothing during any live activity either (`active`: a workout records the strap's heart rate); `rideActive`
+ * stays the 1.x spelling.
+ * @param {{ bike?: string, hrm?: string, rideActive?: boolean, active?: boolean }} s states of the real
+ *   BikeConnection and the strap
  * @returns {{ release: ('bike'|'hrm')[], busy: ('bike'|'hrm')[] }}
  */
-export function releasePlan({ bike = 'idle', hrm = 'idle', rideActive = false } = {}) {
-  if (rideActive === true) return { release: [], busy: [] };
+export function releasePlan({ bike = 'idle', hrm = 'idle', rideActive = false, active = false } = {}) {
+  if (rideActive === true || active === true) return { release: [], busy: [] };
   const states = { bike, hrm };
   const busy = RELEASE_DEVICES.filter((d) => BUSY_STATES.has(states[d]));
   if (busy.length) return { release: [], busy };
@@ -780,6 +816,317 @@ export function patchSetsNextGoal(patch, rideActive) {
   return idleGoalFollows(patch, rideActive === true);   // one rule with setsRideGoal / syncsNextGoal (1.3 merge)
 }
 
+// ---- 2.0: the live activity (ARCHITECTURE §10 D35, D36; PLAN §3.9–3.12) ---------------------------------------------
+
+/**
+ * <html data-player>: 'active' while a strength workout (2.4: or a session) is live — the tab bar hides — else 'idle'.
+ * @param {'ride'|'strength'|'combo'|null} kind liveKind()
+ * @returns {'active'|'idle'}
+ */
+export function playerAttr(kind) {
+  return kind === 'strength' || kind === 'combo' ? 'active' : 'idle';
+}
+
+/**
+ * The player with nothing to play (no workout running, paused or being saved, no session): a stale #/train entry of
+ * the history (Back after a workout, a reload before crash recovery asks) shows the Workouts tab instead. Applied by
+ * the router after redirectFor(); null = show the route.
+ * @param {{ route: string }|null} r
+ * @param {{ active?: boolean }} [s] active: an activity is live or ctx.train holds a run
+ * @returns {'#/workouts'|null}
+ */
+export function idleTrainRedirect(r, { active = false } = {}) {
+  return r?.route === 'train' && active !== true ? '#/workouts' : null;
+}
+
+/**
+ * The away rule's input from a page-lifecycle event (D35, PLAN §3.11): whether the strength engine must treat the page
+ * as hidden now — true on 'freeze' and 'pagehide'; the page's own visibility on 'visibilitychange', 'resume' and
+ * 'pageshow' (a frozen tab may be resumed while still in the background, which is still away); null for other events.
+ * @param {string} type the event's type
+ * @param {string} visibilityState document.visibilityState
+ * @returns {boolean|null}
+ */
+export function awayFor(type, visibilityState) {
+  switch (type) {
+    case 'freeze':
+    case 'pagehide':
+      return true;
+    case 'visibilitychange':
+    case 'resume':
+    case 'pageshow':
+      return visibilityState !== 'visible';
+    default:
+      return null;
+  }
+}
+
+/**
+ * ?fast=<n> on a dev host (2–20; the release checks use 10): the strength engine's clock runs n times faster, for
+ * headless checks of whole workouts. 1 everywhere else (parseFlags() keeps its 1.x shape).
+ * @param {string} search location.search
+ * @param {string} hostname location.hostname
+ * @returns {number}
+ */
+export function fastFactor(search, hostname) {
+  if (!isDevHost(hostname)) return 1;
+  let raw = null;
+  try {
+    raw = new URLSearchParams(search ?? '').get('fast');
+  } catch {
+    raw = null;
+  }
+  if (typeof raw !== 'string' || !/^\d{1,2}$/.test(raw)) return 1;
+  const n = Number(raw);
+  return n >= 2 && n <= 20 ? n : 1;
+}
+
+/**
+ * The strength engine's clock: `realNow` itself, or with a factor above 1 a clock that runs that much faster from
+ * its last rebase() (each workout's start, so the record's start is still the real time).
+ * @param {number} [factor] fastFactor()
+ * @param {() => number} [realNow]
+ * @returns {{ factor: number, now: () => number, rebase: () => void }}
+ */
+export function fastClock(factor = 1, realNow = Date.now) {
+  const f = isNum(factor) && factor > 1 ? factor : 1;
+  let base = realNow();
+  return {
+    factor: f,
+    now: () => (f === 1 ? realNow() : base + (realNow() - base) * f),
+    rebase() { base = realNow(); },
+  };
+}
+
+/**
+ * The page side of the away rule and of the engine's clock (D35, D36; PLAN §3.11), as app.js runs it: a
+ * page-lifecycle event tells the engine whether the page is hidden (awayFor()); tick() processes its due seconds and
+ * gives the cues the 250 ms stats (every timer tick, and while hidden every strap or bike notification); a strap
+ * reading becomes the engine's heart rate; snapshot() is kv 'activeStrength' (the engine's snapshot with the cues'
+ * memory) and restore() its way back, paused, with the page's visibility. Whatever ticks a hidden page gets — Chrome's
+ * throttled timer, a strap, none at all — the engine hears hidden first, and visible again before it processes the
+ * seconds of the return. Exported for tests (tests/app-activity.test.mjs drives it with a fake engine).
+ * @param {{ engine: object|null, cues?: object|null, now?: () => number }} deps
+ */
+export function strengthPlumbing({ engine, cues = null, now = Date.now } = {}) {
+  const live = () => engine?.state === 'running' || engine?.state === 'paused';
+  const call = (fn, label) => {
+    try {
+      return fn();
+    } catch (err) {
+      console.error(`[app] strength ${label} failed`, err);
+      return undefined;
+    }
+  };
+  return {
+    /** @returns {boolean|null} what the engine was told (null: nothing) */
+    page(type, visibilityState) {
+      const hidden = awayFor(type, visibilityState);
+      if (hidden === null || typeof engine?.setHidden !== 'function') return null;
+      call(() => engine.setHidden(hidden, now()), 'setHidden');
+      return hidden;
+    },
+    /** @returns {boolean} the engine was ticked */
+    tick() {
+      if (!live()) return false;
+      call(() => engine.tick(now()), 'tick');
+      call(() => cues?.onTick?.(engine.stats()), 'cues');
+      return true;
+    },
+    /** @returns {boolean} the reading went to the engine */
+    heartRate(bpm) {
+      if (!live() || !isNum(bpm)) return false;
+      call(() => engine.ingestHr(bpm, now()), 'heart rate');
+      return true;
+    },
+    /** @returns {object|null} kv 'activeStrength' now, or null when no workout runs */
+    snapshot() {
+      if (!live()) return null;
+      const snap = call(() => {
+        engine.tick(now());
+        return engine.snapshot();
+      }, 'snapshot');
+      if (!snap || typeof snap !== 'object') return null;
+      return { ...snap, cues: call(() => cues?.state?.() ?? null, 'cues') ?? null };
+    },
+    /** @returns {boolean} the engine runs the snapshot again (paused) */
+    restore(snap, visibilityState) {
+      if (!snap || typeof snap !== 'object' || live()) return false;
+      call(() => cues?.restore?.(snap.cues ?? null), 'cues');
+      const ok = call(() => engine.loadSnapshot(snap, { now: now() }), 'restore') === true;
+      if (ok) call(() => engine.setHidden(visibilityState !== 'visible', now()), 'setHidden');
+      return ok;
+    },
+  };
+}
+
+/**
+ * A kv 'activeStrength' snapshot worth offering back (PLAN §3.9): this app's kind and version, a start, the workout
+ * as run and its expanded steps.
+ * @param {unknown} snap
+ * @returns {boolean}
+ */
+export function validStrengthSnapshot(snap) {
+  return !!snap && typeof snap === 'object' && snap.kind === STRENGTH_SNAPSHOT_KIND
+    && snap.v === STRENGTH_SNAPSHOT_VERSION && isNum(snap.startedAt) && !!snap.workout
+    && typeof snap.workout === 'object' && Array.isArray(snap.steps);
+}
+
+/**
+ * The crash-recovery chain (PLAN §3.11): the unfinished activities to offer, in order — a ride (kv 'activeRide'), then
+ * a strength workout (kv 'activeStrength'; 2.4 adds a session's kv 'activeCombo') — and the stored keys whose
+ * snapshot is unusable (dropped without a word).
+ * @param {{ ride?: unknown, strength?: unknown }} stored what kv holds
+ * @returns {{ order: ('ride'|'strength')[], drop: string[] }}
+ */
+export function recoveryChain({ ride = null, strength = null } = {}) {
+  const order = [];
+  const drop = [];
+  if (ride) {
+    if (validSnapshot(ride)) order.push('ride');
+    else drop.push('activeRide');
+  }
+  if (strength) {
+    if (validStrengthSnapshot(strength)) order.push('strength');
+    else drop.push(STRENGTH_KV);
+  }
+  return { order, drop };
+}
+
+/**
+ * Complete a finished workout's record before it is stored (changed in place): an id ('s' + startedAt) and a kind
+ * when the engine left none, the summary derived again with the rider's profile (the engine has none: calories from
+ * the weight or the strap, the heart-rate zones), the heart-rate and calorie sources, and the strap that gave the
+ * readings. A record without its sets keeps the engine's summary.
+ * @param {object} record StrengthRecorder.finish().record
+ * @param {{ t?: number[], hr?: (number|null)[] }|null} streams
+ * @param {{ profile?: object|null, device?: { name: string|null, protocol: string }|null,
+ *   summarize?: (record: object, opts: object) => object }} [opts]
+ * @returns {object} the record
+ */
+export function completeStrengthRecord(record, streams, { profile = null, device = null,
+  summarize = summarizeStrength } = {}) {
+  if (!record || typeof record !== 'object') return record;
+  if ((typeof record.id !== 'string' || !record.id) && isNum(record.startedAt)) record.id = `s${record.startedAt}`;
+  if (typeof record.kind !== 'string' || !record.kind) record.kind = 'strength';
+  const strap = Array.isArray(streams?.hr) && streams.hr.some((v) => isNum(v) && v > 0);
+  let summary = null;
+  if (Array.isArray(record.strength?.sets)) {
+    try {
+      summary = summarize(record, { profile, streams });
+    } catch (err) {
+      console.error('[app] strength summary failed', err);
+    }
+  }
+  const old = record.summary && typeof record.summary === 'object' ? record.summary : {};
+  if (summary && typeof summary === 'object') record.summary = { ...old, ...summary };
+  const sources = record.sources && typeof record.sources === 'object' ? record.sources : {};
+  record.sources = { ...sources, hr: strap ? 'strap' : sources.hr ?? null,
+    kcal: summary?.kcalSource ?? sources.kcal ?? null };
+  if (strap && !record.device && device) record.device = { ...device };
+  return record;
+}
+
+/**
+ * A finished workout's achievements (PLAN §3.10, §3.11): its exercise PRs against the earlier records
+ * (js/train/strength-records.js keeps to strength, never away or demo sets), then the week and streak achievements,
+ * which count every kind (js/ride/insights.js). The record itself is never one of the earlier ones.
+ * @param {object} record
+ * @param {object[]} earlier every stored record
+ * @param {object} settings
+ * @param {{ now?: number, prs?: Function, all?: Function }} [opts] prs: strengthAchievements; all: metrics.achievements
+ * @returns {object[]}
+ */
+export function strengthAchievementsFor(record, earlier, settings, { now = Date.now(), prs = strengthAchievements,
+  all = metrics.achievements } = {}) {
+  const prev = (Array.isArray(earlier) ? earlier : []).filter((r) => r && r.id !== record?.id);
+  const out = [];
+  try {
+    out.push(...(prs(record, prev) ?? []));
+  } catch (err) {
+    console.error('[app] exercise PRs failed', err);
+  }
+  try {
+    out.push(...(all(record, prev, settings, { now }) ?? []).filter((a) => a?.type === 'week' || a?.type === 'streak'));
+  } catch (err) {
+    console.error('[app] week and streak achievements failed', err);
+  }
+  return out;
+}
+
+/**
+ * A finished ride's achievements (PLAN §3.10: ride PRs count rides; week and streak every kind): PRs and the goal
+ * against the earlier rides, the week and streak achievements against every earlier record — one call when every
+ * earlier record is a ride (1.x histories: unchanged).
+ * @param {object} ride
+ * @param {object[]} earlier every stored record
+ * @param {object} settings
+ * @param {{ now?: number, all?: Function }} [opts] all: metrics.achievements
+ * @returns {object[]}
+ */
+export function rideAchievementsFor(ride, earlier, settings, { now = Date.now(), all = metrics.achievements } = {}) {
+  const prev = Array.isArray(earlier) ? earlier : [];
+  const rides = prev.filter(isRide);
+  if (rides.length === prev.length) return all(ride, prev, settings, { now });
+  const mixed = (a) => a?.type === 'week' || a?.type === 'streak';
+  return [...all(ride, rides, settings, { now }).filter((a) => !mixed(a)),
+    ...all(ride, prev, settings, { now }).filter(mixed)];
+}
+
+const utf8Bytes = (text) => new TextEncoder().encode(text).length;
+
+/**
+ * ctx.library (D33, PLAN §3.7): the kv 'library' record — My equipment (2.0), own exercises and workouts (2.1),
+ * challenges (2.3), sessions (2.4). load() reads and validates it (at start-up and after a restore); get() is that
+ * validated copy, to be read, never changed in place; update(fn) is a serialized read-modify-write — the stored record
+ * read again, fn(copy) changes the copy or returns the next library, which is validated, stamped (v, updatedAt), kept
+ * within 512 KB, written, then emitted as 'library' { library, prev }. It rejects, leaving everything as it was, for
+ * a library saved by a newer Momentum (read-only, err.code 'readonly'), one over 512 KB ('too-big'), a throwing fn or
+ * a failed write.
+ * @param {{ kv: { get: (key: string, fallback: any) => Promise<any>, set: (key: string, value: any) => Promise<any> },
+ *   emit?: (type: string, payload: object) => void, validate?: (raw: unknown) => object, now?: () => number }} deps
+ * @returns {{ get(): object, load(): Promise<object>, update(fn: (lib: object) => object|void): Promise<object> }}
+ */
+export function createLibraryStore({ kv, emit = () => {}, validate = validateLibrary, now = Date.now } = {}) {
+  let lib = validate(null);
+  let chain = Promise.resolve();
+  const queue = (job) => {
+    const run = chain.then(job);
+    chain = run.catch(() => {});
+    return run;
+  };
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  const reread = async () => {
+    try {
+      lib = validate(await kv.get(LIBRARY_KV, null));
+    } catch (err) {
+      console.warn('[app] library not readable', err);
+    }
+    return lib;
+  };
+  return {
+    get: () => lib,
+    load: () => queue(reread),
+    update: (fn) => queue(async () => {
+      await reread();
+      if (lib?.readOnly === true) throw fail('readonly', 'the library was saved by a newer Momentum');
+      const draft = structuredClone(lib);
+      const out = await fn(draft);
+      const next = validate({ ...(out && typeof out === 'object' ? out : draft), v: LIBRARY_VERSION, updatedAt: now() });
+      if (utf8Bytes(JSON.stringify(next)) > LIBRARY_LIMITS.bytes) throw fail('too-big', 'the library would pass 512 KB');
+      await kv.set(LIBRARY_KV, next);
+      const prev = lib;
+      lib = next;
+      try {
+        emit('library', { library: next, prev });
+      } catch (err) {
+        console.error('[app] library event failed', err);
+      }
+      return next;
+    }),
+  };
+}
+
 // ---- runtime state (browser only) --------------------------------------------------------------------------------
 
 let ctx = null;
@@ -791,6 +1138,11 @@ let hrm = null;
 let recorder = null;
 let cues = null;
 let alerts = null;                // 1.1 interval alerts (AlertTracker, UX §7.19, D15)
+let strength = null;              // 2.0 the strength engine (StrengthRecorder = ctx.strength, D35), ticked like recorder
+let strengthCues = null;          // 2.0 its cues (keys + typed params), fed here, delivered by ui/strength-audio.js
+let away = null;                  // 2.0 strengthPlumbing(): the away rule's page side, the engine's ticks, snapshots
+let strengthClock = fastClock(1); // 2.0 the engine's clock: Date.now, or ?fast=<n> on a dev host
+let strengthWas = false;          // the engine was running or paused at its last 'state' event
 let dbError = null;
 let started = false;
 let dead = false;                 // the window lock went to another window: no timers, no storage writes
@@ -836,6 +1188,16 @@ const viewEl = () => document.getElementById('view');
 const tabsEl = () => document.getElementById('tabs');
 const rideActive = () => recorder?.state === 'riding' || recorder?.state === 'paused';
 const workoutRideActive = () => rideActive() && recorder.goal?.type === 'workout';   // 1.3 guided workouts
+// 2.0 (PLAN §3.11, D36): the live activity. rideActive() stays the bike's (its 22 bike-only call sites); the 22 that
+// any activity concerns ask activityActive() or liveKind() (not named activityKind: that is the exported pure helper).
+const strengthActive = () => strength?.state === 'running' || strength?.state === 'paused';
+const comboActive = () => ctx?.train?.active === true && ctx.train.count > 1;   // 2.4: a session's multi-part run
+const activityActive = () => rideActive() || strengthActive() || comboActive();
+const liveKind = () => activityKind({ rideState: recorder?.state ?? null, strengthState: strength?.state ?? null,
+  comboActive: comboActive() });
+const livePin = () => pinRoute({ rideState: recorder?.state ?? null, strengthState: strength?.state ?? null,
+  comboPhase: comboActive() ? ctx.train.phase : null, partKind: comboActive() ? ctx.train.part?.kind ?? null : null });
+const strengthNow = () => strengthClock.now();
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
@@ -908,8 +1270,10 @@ async function start() {
     registerServiceWorker();
     for (const name of Object.keys(LAZY_MODULES)) loadModule(name);
     await loadLastFinished();
+    await ctx.library.load();   // 2.0 (D33): kv 'library' before the router (the Workouts tab, the player's equipment)
     await refreshRecords();
     cleanSavedGripHr();   // 1.2 (D19): in the background, once per saved grip ride
+    repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
     startTimers();
     startRouter();
     await runCrashRecovery();
@@ -958,6 +1322,12 @@ function build(db, settings) {
   recorder = new RideRecorder({ getSettings });
   cues = new CueEngine();
   alerts = new AlertTracker();
+  // 2.0 (D35, D36): the strength engine and its cues share one clock (?fast=<n> on a dev host runs it n times faster)
+  strengthClock = fastClock(fastFactor(location.search, location.hostname));
+  strength = new StrengthRecorder({ now: strengthNow });
+  strengthCues = new StrengthCues({ now: strengthNow });
+  away = strengthPlumbing({ engine: strength, cues: strengthCues, now: strengthNow });
+  const library = createLibraryStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
   feedback.configure({ getSettings });
   ctx = {
     settings,
@@ -1024,7 +1394,24 @@ function build(db, settings) {
     finishRide,
     discardRide,
     resumeLastRide,
+    // 2.0 (D33, D35, D36): the strength engine, the library, the live activity; ctx.train below (it reads ctx)
+    strength,
+    library,
+    activity: () => liveKind(),
   };
+  ctx.train = createTrainController(ctx, {
+    persist: persistStrength,
+    now: strengthNow,
+    snapshot: () => away.snapshot(),
+    restore: (snap) => restoreStrength(snap),
+    clearSnapshot: () => clearActiveStrength(),
+    records: () => rideCache,
+    prepare: () => {
+      strengthClock.rebase();   // ?fast: the record starts at the real time
+      safe(() => strengthCues.reset(), 'strength cues');
+      configureStrengthCues();
+    },
+  });
 }
 
 function emptyRecords() {
@@ -1115,16 +1502,17 @@ function wire() {
   hub.on('data', (reading) => {
     recorder.ingest(reading);
     if (isPedalUse(reading, { real: hub.source === realBike })) idle.lastAt = Date.now();   // D13: pedalling is use
-    // D15: a starved hidden page still records its seconds on time, so interval alerts notify on time
-    if (tickOnBikeData({ hidden: document.visibilityState === 'hidden', rideActive: rideActive() })) {
-      safe(() => recorder.tick(), 'recorder.tick');
-    }
+    // D15: a starved hidden page still records its seconds on time, so interval alerts notify on time (2.0: and a
+    // workout's rests run on; the away rule keeps any new work step waiting)
+    if (tickOnSensorData({ hidden: document.visibilityState === 'hidden', activity: liveKind() })) tickLive();
     checkBackground();   // D13 L2: notifications are not timer tasks, so a starved hidden page still lets go
   });
   hub.on('info', (payload) => recorder.setCapabilities(payload?.capabilities ?? null, hub.info));
   hub.on('state', onBikeState);
   hrm.on('data', (reading) => {
     recorder.ingest(reading);
+    away.heartRate(reading?.heartRate);   // 2.0: the strap's heart rate into a workout (gated by the engine)
+    if (tickOnSensorData({ hidden: document.visibilityState === 'hidden', activity: liveKind() })) tickLive();
     checkBackground();
   });
   hrm.on('state', onStrapState);
@@ -1151,7 +1539,16 @@ function wire() {
   startWorkoutFeedback({ recorder, ctx, feedback, dom });
   initRace(ctx);   // 1.4 (UX §7.28, D24): the ghost loads at ride start; lead lines; goals.race cleared once used
 
+  // 2.0 (D35, D36): the strength engine. Its 'state' first (pins, wake lock, auto-start suppression…), then every
+  // event into the cues (keys + typed params, as the recorder's into the CueEngine), which ui/strength-audio.js
+  // delivers (tones, vibration, the voice); a step, a set and an away are worth a snapshot at once (D8).
+  strength.on('state', onStrengthState);
+  for (const type of STRENGTH_EVENTS) strength.on(type, (payload) => safe(() => strengthCues.onEvent(type, payload), 'strength cue'));
+  for (const type of STRENGTH_SNAPSHOT_EVENTS) strength.on(type, () => requestSnapshot());
+  safe(() => startStrengthFeedback({ engine: strength, cues: strengthCues, ctx }), 'strength feedback');
+
   const ev = ctx.events;
+  ev.on('settings', () => { if (strengthActive()) configureStrengthCues(); });   // units, sounds, voice mid-workout
   ev.on('ride-saved', () => refreshRecords());
   // 1.3 training plans (UX §7.26, ARCHITECTURE §10 D22): a saved ride may complete the plan's ride of the moment;
   // "Resume ride" takes it back until the ride is saved again
@@ -1161,6 +1558,11 @@ function wire() {
     refreshRecords();
     // a restore (History: restored; Settings: reason 'restore') can bring back rides saved before 1.2 (D19)
     if (p?.restored === true || p?.reason === 'restore') cleanSavedGripHr();
+    // 2.0: … and workouts an older app recalculated (D32), and a library (D33)
+    if (p?.restored === true || p?.reason === 'restore') {
+      repairStrength();
+      ctx.library.load();
+    }
   });
   ev.on('ride-deleted', (p) => {
     // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)
@@ -1171,12 +1573,17 @@ function wire() {
 
   document.addEventListener('visibilitychange', onVisibility);
   document.addEventListener('freeze', onFreeze);
-  document.addEventListener('resume', () => syncRelease());   // D13 L2: unfrozen, still hidden: due by now?
+  document.addEventListener('resume', () => {
+    syncAway('resume');   // D35: unfrozen — hidden still, or back (the page's own visibility)
+    syncRelease();        // D13 L2: unfrozen, still hidden: due by now?
+  });
   document.addEventListener('fullscreenchange', onFullscreenChange);
   window.addEventListener('pagehide', () => {
+    syncAway('pagehide');   // D35: away before the last snapshot
     writeSnapshot();
     flushLevelSave();
   });
+  window.addEventListener('pageshow', () => syncAway('pageshow'));   // D35: back from the back-forward cache
 
   // D13 R2: on a computer, a tap, click, key or wheel is use (pedalling too, above); phones never let go while shown
   computer = isComputer(deviceEnv());
@@ -1239,7 +1646,7 @@ function onRideState(p) {
   cues.onEvent('state', p);
   applyLock();
   syncWake();
-  syncUnloadGuard(active);
+  syncUnloadGuard(activityActive());
   // D13 R5: nothing stays let go of during a ride (after this event: the reconnect emits states of its own)
   if (active && (released.bike || released.hrm)) queueMicrotask(() => reconnectReleased('ride'));
   syncRelease();   // a ride cancels the release timers; its end arms them again (hidden: the grace starts now, L2)
@@ -1270,6 +1677,68 @@ function onLongPause(p) {
   }, 0);
 }
 
+// ---- the live strength workout (2.0, ARCHITECTURE §10 D35, D36; PLAN §3.11) -----------------------------------------
+
+/**
+ * The engine's state: <html data-player>, auto-start suppressed (reason 'strength') while a workout runs or is
+ * paused — pedalling next to the bike during a plank never starts a ride —, the wake lock, the unload guard, the D13
+ * release timers, a snapshot on pause, the #/train pin; once a workout is discarded, the update toast it held back (a
+ * finished one is offered it by persistStrength once it is saved; the 'idle' of a new workout loading offers nothing).
+ */
+function onStrengthState(p) {
+  const active = strengthActive();
+  if (active && !strengthWas) onStrengthBegin();
+  strengthWas = active;
+  rootEl().dataset.player = playerAttr(liveKind());
+  recorder.suppressAutoStart('strength', active);
+  syncWake();
+  syncUnloadGuard(activityActive());
+  syncRelease();   // a workout holds the strap and the bike like a ride; its end arms the release timers again
+  if (p?.state === 'paused') requestSnapshot();
+  if (active) {
+    const pin = livePin();
+    if (current && pin && redirectFor(current, { pin })) go(pin);
+  } else if (p?.state === 'idle' && p?.reason !== 'load') {
+    maybeOfferUpdate();
+  }
+}
+
+/** A workout started or came back (crash recovery, Undo, a failed save): the last ride's 5-minute Resume window ends,
+ * the first snapshot is due at once, the wake lock is asked for again. */
+function onStrengthBegin() {
+  clearLastFinished();
+  lastSnapshotAt = 0;
+  wakeState.refused = false;
+}
+
+/** The cues follow the rider's units, sounds and voice (Spoken updates), at each start and on a settings change. */
+function configureStrengthCues() {
+  const s = ctx.settings;
+  const voice = s.feedback?.voice === true;
+  safe(() => strengthCues.configure({ units: s.units === 'imperial' ? 'imperial' : 'metric',
+    sounds: s.feedback?.sounds !== false, voice, spoken: voice }), 'strength cues');
+}
+
+/** A bike or strap notification while hidden (D15, D35): the live activity processes its due seconds. */
+function tickLive() {
+  const kind = liveKind();
+  if (kind === 'ride') safe(() => recorder.tick(), 'recorder.tick');
+  else if (kind === 'strength') away.tick();
+}
+
+/** D35: tell the engine whether the page is away now (visibilitychange, freeze, resume, pagehide, pageshow). */
+function syncAway(type) {
+  if (!dead && away) away.page(type, document.visibilityState);
+}
+
+/** A snapshot back into the engine — crash recovery's Resume, the Undo, a failed save —, paused, with its cues. */
+function restoreStrength(snap) {
+  if (dead || activityActive()) return false;
+  const ok = away.restore(snap, document.visibilityState);
+  if (ok) configureStrengthCues();
+  return ok;
+}
+
 function onCue(cue) {
   if (dead || !cue) return;
   safe(() => feedback.handleCue(cue), 'cue feedback');
@@ -1288,6 +1757,7 @@ function onAlertSample(payload) {
 
 function onVisibility() {
   if (dead) return;
+  syncAway('visibilitychange');   // D35: hidden → no new work step starts by itself; shown → the engine catches up first
   if (document.visibilityState === 'hidden') {
     writeSnapshot();
     flushLevelSave();
@@ -1304,10 +1774,12 @@ function onVisibility() {
   }
 }
 
-/** 'freeze' (D8, D13 R1): flush the ride; with no ride, let go of the bike at once (a frozen page runs no timers). */
+/** 'freeze' (D8, D13 R1): flush the ride or the workout (away first, D35); with no activity, let go of the bike at
+ * once (a frozen page runs no timers). */
 function onFreeze() {
+  syncAway('freeze');
   writeSnapshot();
-  if (!dead && ctx && !rideActive()) release('background');
+  if (!dead && ctx && !activityActive()) release('background');
 }
 
 // ---- letting go of the bike (ARCHITECTURE §10 D13, UX §7.18) -------------------------------------------------------
@@ -1323,11 +1795,11 @@ function onFreeze() {
 function syncRelease() {
   if (!ctx || dead) return;
   const hidden = document.visibilityState === 'hidden';
-  const riding = rideActive();
-  bg.since = hiddenSpell(bg.since, { hidden, rideActive: riding, now: Date.now() });
+  const riding = activityActive();   // 2.0 (D36): a workout holds the strap (and a session's next part the bike)
+  bg.since = hiddenSpell(bg.since, { hidden, active: riding, now: Date.now() });
   checkBackground();   // decides in a microtask; a release then calls here again for the timers
   const now = Date.now();
-  const holding = releasePlan({ bike: realBike.state, hrm: hrm.state, rideActive: riding }).release.length > 0;
+  const holding = releasePlan({ bike: realBike.state, hrm: hrm.state, active: riding }).release.length > 0;
   if (bg.since === null || !holding) {   // shown, a ride, nothing held, or a chooser / connect runs (its end calls here)
     clearTimeout(timers.background);
     timers.background = 0;
@@ -1357,7 +1829,7 @@ function checkBackground() {
     checkQueued = false;
     if (!ctx || dead || releasing || bg.since === null) return;
     if (!HELD_STATES.has(realBike.state) && !HELD_STATES.has(hrm.state)) return;
-    if (document.visibilityState !== 'hidden' || rideActive()) return;
+    if (document.visibilityState !== 'hidden' || activityActive()) return;
     if (backgroundDue({ since: bg.since, now: Date.now(), computer })) release('background');
   });
 }
@@ -1369,7 +1841,7 @@ function onBackgroundTimer() {
 
 function onIdleTimer() {
   timers.idle = 0;
-  if (dead || !computer || document.visibilityState !== 'visible' || rideActive()) return;
+  if (dead || !computer || document.visibilityState !== 'visible' || activityActive()) return;
   const left = idle.lastAt + TIMING.idleReleaseMs - Date.now();
   if (left > 0) {
     timers.idle = setTimeout(onIdleTimer, left);   // used since it was armed: count from the last activity
@@ -1386,7 +1858,7 @@ function onIdleTimer() {
  */
 function release(reason) {
   if (!ctx || dead || releasing) return false;
-  const plan = releasePlan({ bike: realBike.state, hrm: hrm.state, rideActive: rideActive() });
+  const plan = releasePlan({ bike: realBike.state, hrm: hrm.state, active: activityActive() });
   releasing = true;
   try {
     for (const which of plan.release) released[which] = reason;   // before the 'state' events: the home card reads it
@@ -1465,9 +1937,9 @@ function onActivity(e) {
   fallback = setTimeout(done, TIMING.gestureEndMs);
 }
 
-/** Leaving full screen by the system gesture during a ride turns the remembered switch off (UX §7.11). */
+/** Leaving full screen by the system gesture during a ride or a workout turns the remembered switch off (UX §7.11). */
 function onFullscreenChange() {
-  if (dead || document.fullscreenElement || !rideActive()) return;
+  if (dead || document.fullscreenElement || !activityActive()) return;
   if (ctx.settings.display?.fullscreen) saveSettings({ display: { fullscreen: false } });
 }
 
@@ -1487,11 +1959,12 @@ function onTick() {
   if (dead) return;
   const now = Date.now();
   safe(() => recorder.tick(), 'recorder.tick');
+  away.tick();   // 2.0 (D35): a workout's due seconds and its cues' 3-2-1 (nothing while no workout runs)
   if (now - lastCueTickAt >= TIMING.cueTickMs - 25) {
     lastCueTickAt = now;
     safe(() => cues.onTick(recorder.stats()), 'cues.onTick');
   }
-  if (rideActive() && snapshotDue(now, lastSnapshotAt)) writeSnapshot();
+  if (activityActive() && snapshotDue(now, lastSnapshotAt)) writeSnapshot();
   if (bg.since !== null) checkBackground();   // D13 L2: hidden with no ride; a throttled tick is one more chance
 }
 
@@ -1508,12 +1981,15 @@ function requestSnapshot() {
 }
 
 /**
- * Write kv 'activeRide' = { ...recorder.snapshot(), cues: cues.state() } while a ride is active; writes are chained
- * so they land in order (the finish pipeline waits for them before it clears the key).
+ * Write kv 'activeRide' = { ...recorder.snapshot(), cues: cues.state() } while a ride is active — 2.0: kv
+ * 'activeStrength' = { ...strength.snapshot(), cues: strengthCues.state() } while a workout is (PLAN §3.9, §3.11) —;
+ * writes are chained so they land in order (the finish pipelines wait for them before they clear the key).
  * @returns {Promise<void>}
  */
 function writeSnapshot() {
-  if (dead || !recorder || !rideActive()) return snapshotChain;
+  if (dead || !recorder || !activityActive()) return snapshotChain;
+  if (strengthActive()) return writeStrengthSnapshot();
+  if (!rideActive()) return snapshotChain;   // 2.4: a session between its parts writes kv 'activeCombo' instead
   lastSnapshotAt = Date.now();
   let data = null;
   try {
@@ -1531,9 +2007,27 @@ function writeSnapshot() {
   return snapshotChain;
 }
 
+/** 2.0: kv 'activeStrength' now (the same chain as the ride's, so the writes and the clearing keep their order). */
+function writeStrengthSnapshot() {
+  lastSnapshotAt = Date.now();
+  const data = away.snapshot();
+  if (!data) return snapshotChain;
+  snapshotChain = snapshotChain
+    .then(() => ctx.db.kv.set(STRENGTH_KV, data))
+    .then(() => safe(() => noteSnapshot(null), 'snapshot note'),
+      (err) => safe(() => noteSnapshot(err ?? new Error('snapshot failed')), 'snapshot note'));   // never rejects
+  return snapshotChain;
+}
+
+/** Whose snapshot a warning is about: the ride's start, or the workout's run (one warning each). */
+function snapshotOwner() {
+  return strengthActive() ? `strength:${ctx?.train?.run?.id ?? ''}` : recorder?.startedAt ?? null;
+}
+
 /**
- * Record how a snapshot write went (D8 keeps retrying every 5 s either way); the first failure of a ride shows one
- * warning, unless the home banner already says that storage is unavailable (ctx.dbError).
+ * Record how a snapshot write went (D8 keeps retrying every 5 s either way); the first failure of a ride (2.0: of a
+ * workout, in its own words) shows one warning, unless the home banner already says that storage is unavailable
+ * (ctx.dbError).
  * @param {any} err null on success
  */
 function noteSnapshot(err) {
@@ -1547,10 +2041,10 @@ function noteSnapshot(err) {
   snapshotHealth.ok = false;
   snapshotHealth.error = err;
   const key = snapshotWarningKey(err, { dbError: ctx?.dbError ?? dbError });
-  const ride = recorder?.startedAt ?? null;
-  if (!key || dead || !rideActive() || snapshotHealth.warnedFor === ride) return;
-  snapshotHealth.warnedFor = ride;
-  dom.toast(t(key), { kind: 'warn' });
+  const owner = snapshotOwner();
+  if (!key || dead || !activityActive() || snapshotHealth.warnedFor === owner) return;
+  snapshotHealth.warnedFor = owner;
+  dom.toast(t(strengthActive() ? `run.${key}` : key), { kind: 'warn' });
 }
 
 /** The carried name / notes / rating when they belong to the ride that started at `startedAt`. */
@@ -1572,6 +2066,13 @@ async function clearActiveRide() {
   await snapshotChain;
   if (dead) return;
   await ctx.db.kv.delete('activeRide').catch((err) => console.warn('[app] could not clear activeRide', err));
+}
+
+/** 2.0: the workout is saved or discarded — its crash-safety snapshot goes, after the writes still on their way. */
+async function clearActiveStrength() {
+  await snapshotChain;
+  if (dead) return;
+  await ctx.db.kv.delete(STRENGTH_KV).catch((err) => console.warn('[app] could not clear activeStrength', err));
 }
 
 // ---- touch lock, wake lock, unload guard (UX §7.10, §7.11) -------------------------------------------------------
@@ -1603,7 +2104,7 @@ function syncWake() {
   if (!ctx || dead) return;
   const want = wantWakeLock({
     keepAwake: ctx.settings.display?.keepAwake !== false,
-    rideActive: rideActive(),
+    activity: liveKind(),   // 2.0 (D36): a workout always holds it
     bikeConnected: hub.state === 'connected',
     route: current?.route ?? null,
   });
@@ -1654,7 +2155,7 @@ function retryWake() {
 
 function wantWakeNow() {
   return wantWakeLock({
-    keepAwake: ctx.settings.display?.keepAwake !== false, rideActive: rideActive(),
+    keepAwake: ctx.settings.display?.keepAwake !== false, activity: liveKind(),
     bikeConnected: hub.state === 'connected', route: current?.route ?? null,
   });
 }
@@ -1666,17 +2167,19 @@ function releaseWake() {
   if (ctx?.wake.held) setWake(false, ctx.wake.refused);
 }
 
-/** UX §5.12: "Screen may turn off…" once per ride. */
+/** UX §5.12: "Screen may turn off…" once per ride; 2.0: once per workout, in its words (PLAN §4.7). */
 function wakeRefusedToast() {
-  if (!rideActive() || document.visibilityState !== 'visible') return;
-  const key = recorder.startedAt;
+  const kind = liveKind();
+  if (!kind || document.visibilityState !== 'visible') return;
+  const workout = kind === 'strength';
+  const key = workout ? `strength:${ctx.train?.run?.id ?? ''}` : recorder.startedAt;
   if (wakeState.toastFor === key) return;
   wakeState.toastFor = key;
-  dom.toast(t('toast.wake'), { kind: 'warn' });
+  dom.toast(t(workout ? 'run.wake' : 'toast.wake'), { kind: 'warn' });
 }
 
 function onBeforeUnload(e) {
-  if (dead || !rideActive()) return;
+  if (dead || !activityActive()) return;
   e.preventDefault();
   e.returnValue = '';
 }
@@ -1781,13 +2284,15 @@ function back() {
     history.back();
     return;
   }
-  go(parentHash(current, { rideActive: rideActive() }), { replace: true });
+  go(parentHash(current, { pin: livePin() }), { replace: true });
 }
 
 async function render() {
   if (!routerOn || dead) return;
   let r = parseRoute(location.hash);
-  const redirect = redirectFor(r, { rideActive: rideActive() });
+  // 2.0 (D36): the live activity's pin (#/ride, #/train); a player with nothing to play shows the Workouts tab
+  const redirect = redirectFor(r, { pin: livePin() })
+    ?? idleTrainRedirect(r, { active: activityActive() || ctx.train?.active === true });
   if (redirect) {
     history.replaceState({ mDepth: depth }, '', redirect);
     r = parseRoute(redirect);
@@ -2113,8 +2618,9 @@ function reconnectKnownBike() {
 
 // ---- ride actions ---------------------------------------------------------------------------------------------------
 
-/** "Start ride" (also clears the lock-out). @returns {boolean} */
+/** "Start ride" (also clears the lock-out); 2.0 (D36): never while a workout runs. @returns {boolean} */
 function startRide() {
+  if (strengthActive() || comboActive()) return false;
   feedback.unlock();
   flushLevelSave();   // 1.3: a workout resolves against the usual level, so a level set just now counts (UX §7.24)
   return recorder.start();
@@ -2241,7 +2747,8 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
   // "Resume ride" took this ride back: keep the typed name, notes and effort rating (first: a rating can set the load)
   const kept = carryFor(ride.startedAt);
   applyCarry(ride, kept);
-  ride.achievements = safe(() => metrics.achievements(ride, earlier, ctx.settings, { now: Date.now() }),
+  // 2.0 (PLAN §3.10): ride PRs against rides only; the week and streak achievements count every kind
+  ride.achievements = safe(() => rideAchievementsFor(ride, earlier, ctx.settings, { now: Date.now() }),
     'achievements') ?? [];
   const race = await raceRecordFor(ctx, ride, streams);   // 1.4 race your past self: the result on the record
   if (race) ride.race = race;
@@ -2262,7 +2769,7 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
   }
   await clearActiveRide();
   cues.onEvent('saved', { movingSec: ride.summary?.movingSec ?? null });
-  ctx.events.emit('ride-saved', { id: ride.id, ride });
+  ctx.events.emit('ride-saved', { id: ride.id, ride, kind: 'ride' });
   if (!earlier.length && !persistAsked) {   // first save ever (not again when "Resume ride" took the only ride back)
     persistAsked = true;
     askPersistence('first-save');
@@ -2305,6 +2812,84 @@ async function onSaveError(err, result, opts) {
 }
 
 /**
+ * 2.0: save a finished workout (ctx.train.finish(), crash recovery's "Save workout"; PLAN §3.11): the record completed
+ * with the rider's profile and the strap → its exercise PRs and the week / streak achievements → rides.put(record,
+ * streams) → kv 'activeStrength' cleared → 'ride-saved' { id, ride, kind: 'strength' } → the summary
+ * (#/ride/<id>?new=1), and the update toast a workout held back. The first save ever asks for persistent storage, as
+ * a ride's does. The id is 's' + startedAt, so the same workout saved again (a crash after the write) stays one
+ * record. A failed save puts a live workout back on the player, paused, from `snapshot`, and asks Try again / Not now.
+ * @param {{ record: object, streams: object|null }} result StrengthRecorder.finish()
+ * @param {{ snapshot?: object|null, autoFinished?: boolean, restoreOnError?: boolean }} [opts] snapshot: kv
+ *   'activeStrength' just before finish(); restoreOnError false: crash recovery (its snapshot is still stored)
+ * @returns {Promise<string|null>} the record id; RETRY: the workout is back and the controller finishes it again
+ */
+async function persistStrength(result, { snapshot = null, restoreOnError = true } = {}) {
+  const record = result?.record;
+  if (!record || typeof record !== 'object') return null;
+  const streams = result.streams ?? null;
+  let earlier = rideCache;
+  try {
+    earlier = await ctx.db.rides.list();
+  } catch {
+    earlier = rideCache;
+  }
+  completeStrengthRecord(record, streams, { profile: ctx.settings.profile ?? null, device: strapDevice() });
+  record.achievements = strengthAchievementsFor(record, earlier, ctx.settings, { now: Date.now() });
+  try {
+    if (dead) throw new Error('window lock lost');
+    await ctx.db.rides.put(record, streams);
+  } catch (err) {
+    return onStrengthSaveError(err, result, { snapshot, restoreOnError });
+  }
+  await clearActiveStrength();
+  ctx.events.emit('ride-saved', { id: record.id, ride: record, kind: 'strength' });
+  let firstSave = false;
+  if (!earlier.length && !persistAsked) {   // first save ever
+    persistAsked = true;
+    firstSave = true;
+    askPersistence('first-save');
+    dom.toast(t('run.persist.toast'));
+  }
+  go(`#/ride/${encodeURIComponent(record.id)}?new=1`, { replace: true, overGuard: true });
+  // the update toast the workout held back, now that it is saved — never over the first save's toast (one toast at a
+  // time: it would replace it), so then it waits for the next chance (a later end; Settings shows it meanwhile)
+  if (!firstSave) maybeOfferUpdate();
+  return record.id;
+}
+
+/**
+ * A workout's save failed (quota / IndexedDB). A live one goes back on the player, paused, and its snapshot is
+ * written again; only when that write lands does the dialog say "The workout is safe until then". Try again: the
+ * controller finishes it again (RETRY) — or, when nothing could be put back (crash recovery, a failed restore), the
+ * same record is saved again. Not now: it stays paused on the player (or, from crash recovery, in kv for the next
+ * launch).
+ */
+async function onStrengthSaveError(err, result, { snapshot, restoreOnError }) {
+  console.error('[app] saving the workout failed', err);
+  if (dead) return null;   // the window lock went: the workout's last snapshot is the other window's to offer
+  const back = restoreOnError && !!snapshot && !activityActive() && restoreStrength(snapshot);
+  let protectedNow = !restoreOnError;   // crash recovery: the snapshot it read is still stored
+  if (back) {
+    snapshotHealth.warnedFor = snapshotOwner();   // the dialog below says it; no extra toast
+    await writeSnapshot();
+    protectedNow = snapshotHealth.ok;
+  }
+  const choice = await confirmChoice({
+    title: t('run.saveErr.title'), body: t(protectedNow ? 'run.saveErr.body' : 'run.saveErr.bodyUnsafe'),
+    okText: t('saveErr.retry'), cancelText: t('common.notNow'), focus: 'ok',
+  });
+  if (choice !== 'ok' || dead) return null;
+  if (back) return strengthActive() ? RETRY : null;
+  return persistStrength(result, { snapshot: null, restoreOnError });
+}
+
+/** The strap a workout's heart rate came from (record.device), as a ride names its bike. */
+function strapDevice() {
+  const name = hrm?.info?.name ?? ctx.settings.hrm?.lastName ?? null;
+  return { name: typeof name === 'string' && name ? name : null, protocol: 'hrs' };
+}
+
+/**
  * Discard the active ride (⋯ › Discard ride, after the live view's confirm): home + "Ride discarded" with Undo
  * (10 s), which restores the snapshot paused (manual).
  * @returns {Promise<void>}
@@ -2339,7 +2924,7 @@ async function discardFlow({ toastKey = 'discard.toast' }) {
  * @returns {Promise<boolean>}
  */
 async function resumeLastRide() {
-  if (rideActive() || dead) return false;
+  if (activityActive() || dead) return false;
   let entry = null;
   try {
     entry = await ctx.db.kv.get('lastFinished', null);
@@ -2361,7 +2946,7 @@ async function resumeLastRide() {
   clearLastFinished();
   carry = resumeCarry(removed?.ride ?? null, format.rideName);
   if (!restoreRide(entry.snapshot, entry.snapshot.cues)) return false;
-  ctx.events.emit('ride-deleted', { id: entry.rideId, resumed: true });
+  ctx.events.emit('ride-deleted', { id: entry.rideId, resumed: true, kind: 'ride' });
   ctx.events.emit('ride-resumed', { id: entry.rideId });
   dom.toast(t('resume.toast'));
   return true;
@@ -2373,7 +2958,7 @@ async function resumeLastRide() {
  * @returns {boolean}
  */
 function restoreRide(snapshot, cueState) {
-  if (!validSnapshot(snapshot) || rideActive()) return false;
+  if (!validSnapshot(snapshot) || activityActive()) return false;
   if (snapshot.source === 'sim') {
     if (!sim) startDemo({ autoPedal: false, intent: 'silent' });
   } else {
@@ -2424,18 +3009,31 @@ function downloadTcx(ride, streams) {
 
 // ---- crash recovery and onboarding (CONTRACT_CHANGES §9 steps 4, 8; UX §5.9, §5.11) --------------------------------
 
+/**
+ * Crash recovery, before onboarding (PLAN §3.11): the chain ride → strength (→ a session, 2.4). An unfinished ride
+ * (kv 'activeRide') gets today's sheet; else — or once that ride is saved or discarded — an unfinished workout (kv
+ * 'activeStrength') gets "Pick up where you left off?". Unusable snapshots go without a word; auto-start waits
+ * (reason 'recovery') while a sheet is open.
+ */
 async function runCrashRecovery() {
-  let snap = null;
+  let stored = null;
   try {
-    snap = await ctx.db.kv.get('activeRide', null);
+    stored = { ride: await ctx.db.kv.get('activeRide', null), strength: await ctx.db.kv.get(STRENGTH_KV, null) };
   } catch {
     return;
   }
-  if (!snap || rideActive() || dead) return;
-  if (!validSnapshot(snap)) {
-    ctx.db.kv.delete('activeRide').catch(() => {});
-    return;
+  if (activityActive() || dead) return;
+  const chain = recoveryChain(stored);
+  for (const key of chain.drop) ctx.db.kv.delete(key).catch(() => {});
+  for (const kind of chain.order) {
+    if (activityActive() || dead) return;   // a ride resumed: its workout snapshot waits for the next launch
+    if (kind === 'ride') await recoverRide(stored.ride);
+    else await recoverStrength(stored.strength);
   }
+}
+
+/** Today's sheet for an unfinished ride: Resume (paused) · Save · Discard. */
+async function recoverRide(snap) {
   recorder.suppressAutoStart('recovery', true);
   try {
     const choice = await askRecovery(snap);
@@ -2453,6 +3051,36 @@ async function runCrashRecovery() {
     }
   } catch (err) {
     console.error('[app] crash recovery failed', err);
+  } finally {
+    recorder.suppressAutoStart('recovery', false);
+  }
+}
+
+/**
+ * 2.0: "Pick up where you left off?" for an unfinished workout (PLAN §4.7): Resume workout (paused, on the player;
+ * not after 6 h) · Save workout (what was done, saved now) · Discard.
+ */
+async function recoverStrength(snap) {
+  recorder.suppressAutoStart('recovery', true);
+  try {
+    const choice = await ctx.train.askRecovery(snap);
+    if (dead) return;
+    if (choice === 'resume') {
+      if (!ctx.train.restore(snap)) dom.toast(t('err.generic'), { kind: 'error' });
+    } else if (choice === 'save') {
+      const rec = StrengthRecorder.restore(snap, { now: strengthNow });
+      const result = rec ? safe(() => rec.finish(), 'workout recovery') ?? null : null;
+      if (result) {
+        await persistStrength(result, { restoreOnError: false });
+      } else {
+        await clearActiveStrength();   // unusable, or no set done: nothing to keep
+        dom.toast(t(rec ? 'run.recover.nothing' : 'err.generic'), { kind: rec ? 'info' : 'error' });
+      }
+    } else if (choice === 'discard') {
+      await clearActiveStrength();
+    }
+  } catch (err) {
+    console.error('[app] workout recovery failed', err);
   } finally {
     recorder.suppressAutoStart('recovery', false);
   }
@@ -2537,11 +3165,12 @@ function refreshRecords() {
         if (!dbError) console.warn('[app] rides not readable', err);
         break;
       }
-      rideCache = rides;
+      rideCache = rides;   // every kind (the weekly goal's base, "Last time")
+      const bike = rides.filter(isRide);   // 2.0 (PLAN §3.10): the records and the live bests are rides only
       ctx.records = {
-        records: metrics.records(rides, { now: Date.now() }),
-        bests: metrics.liveBests(rides),
-        nonDemoCount: rides.filter((r) => !metrics.isDemoRide(r)).length,
+        records: metrics.records(bike, { now: Date.now() }),
+        bests: metrics.liveBests(bike),
+        nonDemoCount: bike.filter((r) => !metrics.isDemoRide(r)).length,
       };
       if (!rideActive()) recorder.setRecords(ctx.records.bests);
       ctx.events.emit('records', ctx.records);
@@ -2592,6 +3221,44 @@ function cleanSavedGripHr() {
   return gripCleanRun;
 }
 
+let repairRun = null;
+let repairAgain = false;
+
+/**
+ * 2.0 (ARCHITECTURE §10 D32, PLAN §1.8): rebuild the strength summaries an older app's "Recalculate all rides"
+ * rewrote (js/data/strength-repair.js, which writes each record once and says so with its own 'ride-updated'), in
+ * the background at start-up and after a restore — a restore during a run gets one more run, as the grip clean-up.
+ * Like the grip clean-up, a window that lost the one-window lock stops writing (`stop`), and one record that fails is
+ * logged while the others go on (`onError`).
+ * @returns {Promise<number>} records repaired
+ */
+function repairStrength() {
+  if (repairRun) {
+    repairAgain = true;
+    return repairRun;
+  }
+  repairRun = (async () => {
+    let repaired = 0;
+    do {
+      repairAgain = false;
+      try {
+        const res = await repairStrengthRecords(ctx, {
+          stop: () => dead,
+          onError: (err, id) => console.warn('[app] strength repair', id, err),
+        });
+        if (isNum(res?.repaired)) repaired += res.repaired;
+      } catch (err) {
+        console.warn('[app] strength repair', err);
+        break;
+      }
+    } while (repairAgain && !dead);
+    return repaired;
+  })().finally(() => {
+    repairRun = null;
+  });
+  return repairRun;
+}
+
 async function loadLastFinished() {
   let entry = null;
   try {
@@ -2633,7 +3300,7 @@ function registerServiceWorker() {
     return;
   }
   container.addEventListener('controllerchange', () => {
-    if (updateAsked && !reloading && !rideActive()) {
+    if (updateAsked && !reloading && !activityActive()) {
       reloading = true;
       location.reload();
     }
@@ -2658,16 +3325,20 @@ function onUpdateWaiting() {
   maybeOfferUpdate();
 }
 
-/** "A new version of Momentum is ready." — never during a ride (offered again once it is saved). */
+/** "A new version of Momentum is ready." — never during a ride or a workout (offered once it is saved or gone). */
 function maybeOfferUpdate() {
-  if (!update.available || updateOffered || rideActive() || dead) return;
+  if (!update.available || updateOffered || activityActive() || dead) return;
   updateOffered = true;
   dom.toast(t('update.toast'), { action: { label: t('update.reload'), onClick: () => applyUpdate() } });
 }
 
-/** Activate the waiting worker; the page reloads once it takes control. @returns {boolean} */
+/** Activate the waiting worker; the page reloads once it takes control. Never mid-activity. @returns {boolean} */
 function applyUpdate() {
-  if (rideActive() || dead) return false;
+  if (strengthActive() && !dead) {   // 2.0: a Reload tapped mid-workout waits; the toast comes again at its end
+    updateOffered = false;
+    dom.toast(t('run.update.later'));
+  }
+  if (activityActive() || dead) return false;
   const waiting = swReg?.waiting;
   updateAsked = true;
   if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
@@ -2763,7 +3434,7 @@ function renderWindowState(lost) {
   const root = viewEl();
   if (!root) return;
   dom.clear(root);
-  Object.assign(rootEl().dataset, { route: 'ride', ride: 'idle', lock: 'off' });
+  Object.assign(rootEl().dataset, { route: 'ride', ride: 'idle', lock: 'off', player: 'idle' });
   const tabs = tabsEl();
   if (tabs) tabs.hidden = true;
   const use = h('button', {

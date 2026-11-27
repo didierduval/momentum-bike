@@ -2089,6 +2089,22 @@ export const STRINGS = Object.freeze({
   // ── end H4 ──
 
   // ── 2.0 · H5 Live plumbing (UX §9.23.1) ──
+  'run.workout': 'Workout',
+  'run.recover.body': 'Unfinished workout from {day}, {clock} — {name} · exercise {n} of {count} · {time}.',
+  'run.recover.resume': 'Resume workout',
+  'run.recover.save': 'Save workout',
+  'run.recover.discardConfirm': "Discard this workout? It can't be undone.",
+  'run.recover.nothing': 'That workout had no finished set, so there was nothing to save.',
+  'run.discard.toast': 'Workout discarded',
+  'run.autoFinish.nothing': 'Workout discarded after 60 minutes paused: no set was done.',
+  'run.wake': 'The screen may turn off. If it does, the next exercise waits for you.',
+  'run.snapshot.quota': "Your phone's storage is full, so this workout isn't protected if the app closes. Free some space.",
+  'run.snapshot.failed': "This workout can't be stored on the phone right now, so it isn't protected if the app closes.",
+  'run.saveErr.title': "We couldn't save this workout",
+  'run.saveErr.body': "Your phone's storage is full. Free some space, then try again. The workout is safe until then.",
+  'run.saveErr.bodyUnsafe': "It isn't saved on this phone yet. Keep Momentum open, free some space, then try again.",
+  'run.persist.toast': 'Workouts are stored on this phone. Back them up in Settings.',
+  'run.update.later': 'The new version installs after your workout.',
   // ── end H5 ──
 
   // ── 2.0 · H8 Player logic and sound (UX §9.23) ──
