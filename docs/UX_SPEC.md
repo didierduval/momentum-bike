@@ -1527,10 +1527,12 @@ menu's "Scenic video" during a ride, §5.2.9; rules §7.34), top to bottom:
   repeat while held; each step saves) and the hint `video.speedHelp`.
 - **Footer** (`.sheet__actions`, sticky): the primary `video.use` (`i-play-circle`; `aria-disabled` while the field is
   empty) and, while a video is chosen, the `.btn--ghost` `video.off`.
-- Focus starts on the chosen video's row (else the first row, else the link field) and returns to the opener. From
-  Ride home a pick shows the toast `video.setToast`, No video `video.offToast`; during a ride the Video page shows the
-  change instead. 360 × 640, 390 × 844 and the short windows: a bottom sheet whose body scrolls under the sticky footer;
-  844 × 390: the side sheet (§3.8).
+- Focus starts on the chosen video's row (else the first row, else the link field) and returns to the opener: a pick
+  or No video closes the sheet first and saves after, so on Ride home focus lands on the rebuilt card's "Video…" chip
+  (also after a Remove that rebuilt the card while the sheet was open); a live view rebuilt by the change (§7.34) puts
+  it on its ⋯ chip. From Ride home a pick shows the toast `video.setToast`, No video `video.offToast`; during a ride the
+  Video page shows the change instead. 360 × 640, 390 × 844 and the short windows: a bottom sheet whose body scrolls
+  under the sticky footer; 844 × 390: the side sheet (§3.8).
 
 ---
 
@@ -2835,13 +2837,15 @@ The rider asked for "a YouTube cycling video that speeds up and slows down with 
 internet, and YouTube may show ads". Any YouTube video can be used: the rider pastes its link.
 - **Settings** (`settings.scenic`, CONTRACT_CHANGES §1.1–1.2): `scenic.videoId` — the video of the next ride, null for
   none; `scenic.recent` — the last five videos used, `{ id, title }`, newest first (a title is learned from the player
-  the first time a ride plays the video); `scenic.refKmh` — the video speed, 15–35 km/h, default 25. Backups carry them
-  like every setting; nothing else is kept (no position, no thumbnail).
+  the first time a ride plays the video, only once the player's data names that video — right after another video is
+  cued it still describes the previous one); `scenic.refKmh` — the video speed, 15–35 km/h, default 25. Backups carry
+  them like every setting; nothing else is kept (no position, no thumbnail).
 - **The link** (the pure `parseVideoLink()` of `js/ride/scenic.js`): youtube.com, www., m. and music.youtube.com
   `watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/` and `v/` links and youtube-nocookie.com `embed/` links, with or
   without https://, other parameters ignored (`t=`, `si=`, `list=`, `feature=`); in a longer shared text, the first
-  YouTube address. The id is 11 characters of A–Z, a–z, 0–9, - and _. Not a YouTube address → `video.err.notYoutube`;
-  a YouTube address that is not one video (a channel, a playlist, a search, a broken id) → `video.err.noVideo`.
+  YouTube address, without the brackets, quotes or full stop around it ("(youtu.be/…)." works). The id is 11 characters
+  of A–Z, a–z, 0–9, - and _. Not a YouTube address → `video.err.notYoutube`; a YouTube address that is not one video (a
+  channel, a playlist — `embed/videoseries` too —, a search, a broken id) → `video.err.noVideo`.
 - **Choosing:** the video sheet (§5.1.6), from the Today card's "Video…" chip or the ride menu's "Scenic video". The
   video picked — a pasted link or a recent row — becomes `scenic.videoId` and moves to the top of the recent list (a
   sixth video drops the oldest); "No video" sets it to null; Remove deletes a recent row (the chosen one: no video). On
@@ -2876,8 +2880,10 @@ internet, and YouTube may show ads". Any YouTube video can be used: the rider pa
 - **Problems** — the screen shows the message, the ride goes on, and `#sr-live` says `video.srError` once per problem:
   offline when the video should load (`navigator.onLine` false, or the script fails offline) → `video.offline.title` /
   `.body`, no button: the page loads the video by itself on the `online` event · the API script fails or YouTube does
-  not answer within **15 s** → `video.failed.*` + `common.tryAgain` · errors 101 and 150 (the owner allows no embedding;
-  YouTube also answers 150 for some missing videos, so the words name both) → `video.blocked.*` + `video.choose` · 2 and
+  not answer within **15 s**, or the player itself is not ready **30 s** after the API came (the network failed in
+  between; offline then → the offline message) → `video.failed.*` + `common.tryAgain` (a player that gets ready later
+  still clears the message and plays) · errors 101 and 150 (the owner allows no embedding; YouTube also answers 150
+  for some missing videos, so the words name both) → `video.blocked.*` + `video.choose` · 2 and
   100 (no such video, private or removed) → `video.missing.*` +
   `video.choose` · 5, 153 and any other (the player itself) → `video.broken.*` + `common.tryAgain` + `video.choose`.
   The video's end → `video.ended` + `video.again` (from its start) + `video.choose`.

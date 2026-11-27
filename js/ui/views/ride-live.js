@@ -652,9 +652,12 @@ export default {
   mount(root, ctx, params = {}) {
     live?.destroy();
     live = null;
-    // 1.5 (UX §7.34): a video chosen or switched off from the ride menu rebuilds the view with or without its page
+    // 1.5 (UX §7.34): a video chosen or switched off from the ride menu rebuilds the view with or without its page;
+    // focus that was in the old view (the ⋯ chip the closing sheet gave it back to) goes to the new view's ⋯ chip
     const remount = () => {
       if (!live) return;
+      const active = globalThis.document?.activeElement;
+      const focused = !!active && active !== root && root.contains(active);
       live.destroy();
       live = null;
       try {
@@ -662,6 +665,7 @@ export default {
       } catch (err) {
         console.error('[ride-live] remount failed', err);
       }
+      if (focused) root.querySelector('.rhead__chips .chip-ic:last-child')?.focus({ preventScroll: true });
     };
     try {
       live = createLiveView(root, ctx, params, remount);

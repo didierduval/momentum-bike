@@ -823,13 +823,16 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
-- Scenic video rides (D30, `tests/scenic.test.mjs`): `parseVideoLink` (every link form, the two errors), `isVideoId`,
+- Scenic video rides (D30, `tests/scenic.test.mjs`): `parseVideoLink` (every link form, a link inside brackets / quotes
+  / before a full stop, `embed/videoseries`, the two errors), `isVideoId`,
   `settings.scenic` defaults / validation / patching / backup round trip, the recent list helpers, the video speed in
   both units, `snapRate` (nearest, ends, ties, hysteresis), `RateGovernor` (2 s), `pedalling` / `shouldPlay`,
   `videoVolume`, `statusOf`, `ScenicController` (play at the speed's rate, pause at once on a stop or a tap's pause,
   play again on pedalling during an automatic pause, commands re-sent after 2 s, no room for the player, sound and
-  ducking), `hudMetrics`, `errorKind` / `messageFor`, the YouTube loader and player wrapper with fakes, the copy (UX
-  §9.15 word for word) and the wiring (hooks, precache, docs, the CSS block).
+  ducking), `hudMetrics`, `errorKind` / `messageFor`, the YouTube loader and player wrapper with fakes (`title(id)` of
+  the asked video only), the video sheet on DOM fakes (a pick and No video close the sheet before they save, Remove,
+  the link messages, the speed in both units), the copy (UX §9.15 word for word) and the wiring (hooks, precache, docs,
+  the CSS block, focus after the sheet and after a rebuilt live view, the player's 30 s ready timeout).
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

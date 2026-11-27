@@ -15,8 +15,9 @@ import {
   DEFAULT_SETTINGS, SCENIC_LIMITS, isVideoId, mergeSettings, patchSettings, validateScenic,
 } from '../js/core/settings.js';
 import {
-  API_TIMEOUT_MS, YT_API_URL, YT_HOST, createPlayer, loadYouTubeApi, playerOptions,
+  API_TIMEOUT_MS, PLAYER_TIMEOUT_MS, YT_API_URL, YT_HOST, createPlayer, loadYouTubeApi, playerOptions,
 } from '../js/ui/scenic-player.js';
+import { openVideoSheet } from '../js/ui/scenic.js';
 import { STRINGS, t } from '../js/ui/strings.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -66,6 +67,18 @@ test('parseVideoLink: empty, not YouTube, or not one video — each its own mess
     'https://www.youtube.com/channel/UC1234567890', `https://www.youtube.com/watch?v=${ID.slice(0, 10)}!`]) {
     assert.deepEqual(parseVideoLink(v), { error: 'noVideo' }, v);
   }
+});
+
+test('parseVideoLink: a link copied out of a sentence (brackets, quotes, a full stop) still gives its id', () => {
+  for (const link of [`(https://youtu.be/${ID})`, `https://youtu.be/${ID}.`, `"https://www.youtube.com/watch?v=${ID}",`,
+    `<https://youtu.be/${ID}>`, `Try this one (youtu.be/${ID}).`, `‘https://youtu.be/${ID}?si=Ab12’`,
+    `https://www.youtube.com/watch?v=${ID}&t=42s!`, `Have you seen https://youtu.be/${ID}?`,
+    `https://youtu.be/${ID}…`]) {
+    assert.deepEqual(parseVideoLink(link), { id: ID }, link);
+  }
+  // a playlist's embed link has an id-shaped 'videoseries': not one video
+  assert.deepEqual(parseVideoLink('https://www.youtube.com/embed/videoseries?list=PLabc123'), { error: 'noVideo' });
+  assert.deepEqual(parseVideoLink('(https://vimeo.com/123456)'), { error: 'notYoutube' });
 });
 
 test('isVideoId: exactly 11 of A–Z a–z 0–9 - _', () => {
@@ -576,6 +589,215 @@ test('player: a throwing call or a missing method never throws out of the wrappe
   }
 });
 
+test('player: title(id) is only the asked video\'s (after a cue the player still describes the one before)', () => {
+  const p = createPlayer({}, { YT: { Player: FakePlayer }, videoId: ID });
+  const fake = FakePlayer.last;
+  fake.opts.events.onReady();
+  assert.equal(p.title(ID), 'Lakeside loop');
+  assert.equal(p.title(), 'Lakeside loop', 'no id: whatever it plays');
+  p.cue(ID2);
+  assert.equal(p.title(ID2), null, 'still the previous video\'s data: no title for the new one yet');
+  fake.getVideoData = () => ({ title: 'Forest track', video_id: ID2 });
+  assert.equal(p.title(ID2), 'Forest track');
+  fake.getVideoData = () => ({ title: 'No id given' });
+  assert.equal(p.title(ID2), 'No id given', 'a player without video_id is trusted');
+  assert.equal(PLAYER_TIMEOUT_MS, 30000, 'a player that never gets ready is a problem after 30 s');
+});
+
+// ---- the video sheet on light DOM fakes: close before save, Remove, the link message, the speed --------------------
+
+class FakeNode {
+  constructor(tag) {
+    this.nodeType = 1;
+    this.tagName = String(tag).toUpperCase();
+    this.children = [];
+    this.attrs = new Map();
+    this.listeners = new Map();
+    this.dataset = {};
+    this.style = { setProperty() {} };
+    this.value = '';
+  }
+
+  setAttribute(k, v) { this.attrs.set(k, String(v)); }
+
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+
+  removeAttribute(k) { this.attrs.delete(k); }
+
+  hasAttribute(k) { return this.attrs.has(k); }
+
+  get hidden() { return this.attrs.has('hidden'); }
+
+  set hidden(v) {
+    if (v) this.attrs.set('hidden', '');
+    else this.attrs.delete('hidden');
+  }
+
+  appendChild(c) {
+    this.children.push(c);
+    return c;
+  }
+
+  replaceChildren(...list) { this.children = list; }
+
+  addEventListener(type, fn) { this.listeners.set(type, [...(this.listeners.get(type) ?? []), fn]); }
+
+  removeEventListener(type, fn) { this.listeners.set(type, (this.listeners.get(type) ?? []).filter((f) => f !== fn)); }
+
+  focus() { FakeNode.focused = this; }
+
+  get textContent() { return this.children.map((c) => c.textContent).join(''); }
+
+  set textContent(v) { this.children = [{ nodeType: 3, textContent: String(v) }]; }
+
+  /** '.class' or '.class[attr="value"]', depth first. */
+  querySelector(sel) {
+    const m = /^\.([\w-]+)(?:\[([\w-]+)="([^"]*)"\])?$/.exec(sel);
+    const hit = (e) => e.nodeType === 1 && (e.getAttribute('class') ?? '').split(' ').includes(m[1])
+      && (!m[2] || e.getAttribute(m[2]) === m[3]);
+    const walk = (e) => {
+      for (const c of e.children ?? []) {
+        if (hit(c)) return c;
+        const deeper = walk(c);
+        if (deeper) return deeper;
+      }
+      return null;
+    };
+    return m ? walk(this) : null;
+  }
+}
+
+const fireOn = (el, type, extra = {}) => {
+  for (const fn of el.listeners.get(type) ?? []) fn({ type, target: el, preventDefault() {}, ...extra });
+};
+const allIn = (el, pred, out = []) => {
+  if (el?.nodeType !== 1) return out;
+  if (pred(el)) out.push(el);
+  for (const c of el.children) allIn(c, pred, out);
+  return out;
+};
+const hasClass = (cls) => (e) => (e.getAttribute('class') ?? '').split(' ').includes(cls);
+
+/** Open the video sheet on fakes; `fn` gets its parts and a log of the saves and closes, in order. */
+function withVideoSheet(scenic, fn, more = {}) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  globalThis.document = {
+    createElement: (tag) => new FakeNode(tag),
+    createElementNS: (ns, tag) => new FakeNode(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+  };
+  try {
+    const log = [];
+    const ctx = {
+      settings: mergeSettings({ ...more, scenic }),
+      saveSettings(patch) {
+        log.push(['save', patch]);
+        ctx.settings = patchSettings(ctx.settings, patch);
+        return Promise.resolve(ctx.settings);
+      },
+    };
+    let sheet = null;
+    openVideoSheet(ctx, {
+      openSheet: (content, opts) => {
+        let closed = false;
+        sheet = { content, opts };
+        return (reason = 'close') => {   // like dom.sheet: focus goes back to the opener here, then onClose
+          if (closed) return;
+          closed = true;
+          log.push(['close', reason]);
+          opts.onClose?.(reason);
+        };
+      },
+    });
+    const [use, off] = sheet.opts.actions;
+    return fn({
+      ctx, log, sheet, use, off,
+      input: allIn(sheet.content, (e) => e.tagName === 'INPUT')[0],
+      error: allIn(sheet.content, hasClass('field__error'))[0],
+      rows: () => allIn(sheet.content, hasClass('scenic__pick')),
+      removes: () => allIn(sheet.content, hasClass('scenic__remove')),
+      steppers: allIn(sheet.content, hasClass('num-stepper__btn')),
+    });
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'document', before);
+    else delete globalThis.document;
+  }
+}
+
+// dom.sheet gives focus back to the opener as it closes: closing first, the chip has it when the save rebuilds the card
+test('video sheet: a pasted link closes the sheet first, then saves', () => {
+  withVideoSheet({}, ({ log, use, input, ctx, sheet }) => {
+    assert.equal(sheet.opts.title, 'Scenic video');
+    input.value = `Ride along (https://youtu.be/${ID}?si=Ab12).`;
+    fireOn(input, 'input');
+    assert.equal(use.getAttribute('aria-disabled'), 'false');
+    fireOn(use, 'click');
+    assert.deepEqual(log, [['close', 'picked'],
+      ['save', { scenic: { videoId: ID, recent: [{ id: ID, title: null }] } }]]);
+    assert.equal(ctx.settings.scenic.videoId, ID);
+  });
+});
+
+test('video sheet: a link that is not one YouTube video shows its message and keeps the sheet open', () => {
+  withVideoSheet({}, ({ log, use, input, error }) => {
+    fireOn(use, 'click');
+    assert.deepEqual(log, [], 'an empty field does nothing');
+    input.value = 'https://vimeo.com/123456';
+    fireOn(input, 'input');
+    assert.equal(error.hidden, true, 'never while typing');
+    fireOn(input, 'keydown', { key: 'Enter' });
+    assert.equal(error.hidden, false);
+    assert.equal(error.textContent, "That isn't a YouTube link.");
+    assert.equal(input.getAttribute('aria-invalid'), 'true');
+    input.value = 'https://www.youtube.com/embed/videoseries?list=PLabc123';
+    fireOn(use, 'click');
+    assert.equal(error.textContent, "That link doesn't open one video. Copy the link of the video itself.");
+    input.value = `https://youtu.be/${ID}`;
+    fireOn(input, 'input');
+    assert.equal(error.hidden, true, 'a valid link clears it');
+    assert.equal(input.getAttribute('aria-invalid'), null);
+    assert.deepEqual(log, []);
+  });
+});
+
+test('video sheet: a recent row and No video close first, then save; Remove saves and keeps the sheet open', () => {
+  const recent = [{ id: ID, title: 'Coast road' }, { id: ID2, title: null }];
+  withVideoSheet({ videoId: ID, recent }, ({ log, rows }) => {
+    assert.deepEqual(rows().map((r) => [r.textContent, r.getAttribute('aria-pressed')]),
+      [['Coast road', 'true'], [`YouTube video ${ID2}`, 'false']], 'the chosen video first, checked');
+    fireOn(rows()[1], 'click');
+    assert.deepEqual(log.map((e) => e[0]), ['close', 'save']);
+    assert.deepEqual(log[1][1].scenic,
+      { videoId: ID2, recent: [{ id: ID2, title: null }, { id: ID, title: 'Coast road' }] });
+  });
+  withVideoSheet({ videoId: ID, recent }, ({ log, off }) => {
+    assert.equal(off.hidden, false, 'No video is offered while a video is chosen');
+    fireOn(off, 'click');
+    assert.deepEqual(log, [['close', 'off'], ['save', { scenic: { videoId: null } }]]);
+  });
+  withVideoSheet({ videoId: ID, recent }, ({ log, rows, removes, off }) => {
+    fireOn(removes()[0], 'click');
+    assert.deepEqual(log, [['save', { scenic: { recent: [{ id: ID2, title: null }], videoId: null } }]],
+      'removing the chosen video switches the video off; the sheet stays open');
+    assert.deepEqual(rows().map((r) => r.textContent), [`YouTube video ${ID2}`]);
+    assert.equal(off.hidden, true);
+    assert.equal(FakeNode.focused, rows()[0], 'focus on the first row');
+  });
+});
+
+test('video sheet: the video speed steps and saves at once, in mph too', () => {
+  withVideoSheet({}, ({ log, steppers }) => {
+    fireOn(steppers[1], 'click');
+    assert.deepEqual(log, [['save', { scenic: { refKmh: 26 } }]]);
+  });
+  withVideoSheet({}, ({ log, steppers, sheet }) => {
+    const label = allIn(sheet.content, hasClass('num-stepper'))[0].getAttribute('aria-label');
+    assert.equal(label, 'Video speed, 16 mph');
+    fireOn(steppers[0], 'click');
+    assert.deepEqual(log, [['save', { scenic: { refKmh: 24.14 } }]], '15 mph');
+  }, { units: 'imperial' });
+});
+
 // ---- copy (UX §9.15) and wiring -------------------------------------------------------------------------------------
 
 test('copy: every video.* string is in UX §9.15, word for word, and every key the code uses exists', () => {
@@ -621,6 +843,25 @@ test('wiring: the chip on Ride home, the Video page in the live view, the ride m
   assert.match(UX, /\n### 7\.34 Scenic video rides/);
   assert.match(UX, /\n#### 5\.2\.10 Video page/);
   assert.match(read('docs/CONTRACT_CHANGES.md'), /scenic: \{ videoId: null, recent: \[\], refKmh: 25 \}/);
+});
+
+test('wiring (check fixes): focus after the sheet and the rebuilt live view, a player that never gets ready', () => {
+  const ui = read('js/ui/scenic.js');
+  // Ride home: a save that rebuilt the Today card while the sheet was open → focus to the new chip
+  assert.match(ui, /openVideoSheet\(ctx, \{ toasts: true, onClose: refocusChip \}\)/);
+  // (focus left in the closing sheet counts as lost: Chrome blurs an element of an inert subtree only later)
+  assert.match(ui, /function refocusChip\(\) \{[\s\S]*?active\.isConnected && !active\.closest\?\.\('\[inert\]'\)\) return;\n\s*doc\?\.querySelector\?\.\('\[data-fk="chip-video"\]'\)\?\.focus\(/);
+  // the live view rebuilt mid-ride (a video added or removed): focus that was in it goes to the new ⋯ chip
+  const live = read('js/ui/views/ride-live.js');
+  assert.match(live, /const focused = !!active && active !== root && root\.contains\(active\);[\s\S]*?live = createLiveView\(root, ctx, params, remount\);[\s\S]*?if \(focused\) root\.querySelector\('\.rhead__chips \.chip-ic:last-child'\)\?\.focus\(\{ preventScroll: true \}\);/);
+  // the player itself: 30 s to be ready once the API is there, else "YouTube didn't load" (offline: the offline
+  // message); a player ready later still plays; a restart or the end of the page clears the timer
+  assert.match(ui, /st\.readyTimer = setTimeout\(\(\) => \{[\s\S]*?if \(st\.dead \|\| gen !== st\.gen \|\| st\.ready \|\| st\.error\) return;\n\s*fail\(globalThis\.navigator\?\.onLine === false \? 'offline' : 'failed', true\);\n\s*\}, PLAYER_TIMEOUT_MS\);/);
+  assert.match(ui, /onReady: \(\) => \{\n\s*if \(st\.dead\) return;\n\s*clearTimeout\(st\.readyTimer\);[\s\S]*?if \(st\.timedOut\) \{[\s\S]*?st\.error = null;/);
+  assert.equal(ui.match(/clearTimeout\(st\.readyTimer\);/g)?.length, 4, 'set, ready, restart, destroy');
+  assert.match(ui, /const title = st\.player\.title\(videoId\);/);
+  assert.match(ui, /if \(!st\.titled && st\.ytState === YT_STATE\.playing\) learnTitle\(\);/,
+    'tried again while it plays: the data that names the video can come after the PLAYING event');
 });
 
 test('css: one commented block, tokens only (no literal colours), container queries for the layout', () => {
