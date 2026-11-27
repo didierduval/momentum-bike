@@ -117,9 +117,11 @@ function estimated(key, sources) {
  * The five cells (UX §7.33), as the live screen shows them: 3-s power, whole rpm and bpm, the moving time like the
  * header clock, the distance with one decimal in the rider's units; "--" without a value. Big cells (the clock and
  * the one beside it) carry the hero's words and a unit, small cells the small tiles' words ("BPM", "KM" / "MI") and no
- * unit. est. on estimated power and on virtual-speed distance; zone tags only while riding. Tone: 'missing' (text-3)
- * for "--", 'frozen' (text-2) while paused, 'stale' (text-3) for power and cadence when the bike is silent, else
- * 'live' (text-1). While paused the clock's label reads "Paused" (flag 'paused': warn colour and a pause mark).
+ * unit. est. on estimated power and on virtual-speed distance; zone tags only while riding and with a value (the HR
+ * tile's rule: the zone tracker can hold the last zone for a second after the reading is gone, and "-- Z3" would
+ * read as a zone without a number). Tone: 'missing' (text-3) for "--", 'frozen' (text-2) while paused, 'stale'
+ * (text-3) for power and cadence when the bike is silent, else 'live' (text-1). While paused the clock's label reads
+ * "Paused" (flag 'paused': warn colour and a pause mark).
  * @param {object|null} st LiveStats (recorder.stats())
  * @param {{ units?: string, sources?: object|null, hero?: string|null, stale?: boolean }} [env]
  * @returns {{ key: string, big: boolean, label: string, num: string, unit: string, est: boolean,
@@ -139,7 +141,7 @@ export function floatCells(st, env = {}) {
     const flag = key === 'time' && paused ? 'paused' : null;
     return {
       key, big, label: t(flag ? 'hero.paused' : labelKey(key, big, units)), num: v.num, unit: big ? v.unit : '',
-      est: estimated(key, env.sources), zone: paused ? null : v.zone, tone, flag,
+      est: estimated(key, env.sources), zone: paused || v.num === DASH ? null : v.zone, tone, flag,
     };
   });
 }

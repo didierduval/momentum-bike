@@ -2418,7 +2418,8 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - **Full screen:** ⋯ switch; leaving full screen by the system gesture updates the switch and `display.fullscreen`.
   Browsers allow `requestFullscreen()` only inside a tap, so when `display.fullscreen` is on the app requests it at
   the next tap on the live ride (Start ride, Resume, Lap or anywhere) — never from an auto-start, and never from a tap
-  on a control that opens the Bluetooth chooser (marked `data-chooser`).
+  on a control that opens the Bluetooth chooser (marked `data-chooser`; 1.5: also the ride menu's Floating numbers
+  row, whose picture-in-picture needs the tap's activation too, §7.33).
 - **One window:** §3.1 (Web Lock `momentum-main`).
 
 ### 7.12 Zones, target zones and the bike recipe
@@ -2761,7 +2762,9 @@ on the rider's phone first (Appendix B). The ride never depends on it.
   no line). Where the browser can't (no `document.pictureInPictureEnabled`, no `HTMLVideoElement#requestPictureInPicture`
   or no `HTMLCanvasElement#captureStream`) the row is disabled (`.list-row--na`: icon and title dimmed, the reason
   readable) with the line `float.na` "This browser can't show a floating window." A tap closes the menu first (as
-  Lock screen does), then opens or closes the window; a second tap while it opens waits for the same start.
+  Lock screen does), then opens or closes the window ("Stop floating numbers" while it is still opening calls the
+  start off). The row is marked `data-chooser`, so the ride screen's full screen at the next tap (§7.11) leaves its
+  tap alone: `requestFullscreen()` would use up the tap's activation, and the window would then be refused.
 - **The window:** 16:9, in the app's dark style in both themes — like the toast it keeps the dark tokens (§2.1, read
   from the stylesheet's `:root` block, so no colour is written in code), because it floats over a video, which is
   dark more often than not; the §2.3 pairs hold (text-1 / text-2 / text-3 on surface-1 16.43 / 8.14 / 5.99, est on
@@ -2775,12 +2778,13 @@ on the rider's phone first (Appendix B). The ride never depends on it.
     Time · Heart rate over Power · Cadence · KM.
   - Cells on surface-1, radius 18 / 16; labels uppercase, 17 / 15 px 700, text-2, with the `est.` tag (power from the
     estimate, distance from virtual speed — never dropped) and the zone tag "Z3" while riding (power and heart-rate
-    zones, on the zone fill, right-aligned; when a label row is too narrow its words shrink, down to 11 px, and only
-    then the zone tag gives way); numbers 700 in text-1, one size per row — the largest at which the row's numbers
-    fit (at most 120 / 88 px), so it changes only when a number gets longer or shorter — text-2 while paused, text-3
-    for "--" and for power and cadence once the bike has been silent for more than 3 s (the live tiles' rule, §5.2.8);
-    units 30 % of the number, 600, text-2. The live screen's formats: 3-s power, whole rpm and bpm, the distance with
-    one decimal in the rider's units — a units change shows at the next drawing.
+    zones, on the zone fill, right-aligned; none on "--", as on the heart-rate tile; when a label row is too narrow
+    its words shrink, down to 11 px, and only then the zone tag gives way); numbers 700 in text-1, one size per row —
+    the largest at which the row's numbers fit (at most 120 / 88 px), so it changes only when a number gets longer or
+    shorter — text-2 while paused, text-3 for "--" and for power and cadence once the bike has been silent for more
+    than 3 s (the live tiles' rule, §5.2.8); units 30 % of the number, 600, text-2. The live screen's formats: 3-s
+    power, whole rpm and bpm, the distance with one decimal in the rider's units — a units change shows at the next
+    drawing.
   - Paused (short stop or sheet): the clock's label reads "Paused" (`hero.paused`) in warn after a pause mark, the
     numbers freeze in text-2 and the zone tags go.
 - **Updates:** drawn again on every recorder sample (once a second while riding), at once on pause and resume, on
@@ -2803,9 +2807,11 @@ on the rider's phone first (Appendix B). The ride never depends on it.
   the browser's own close and back-to-tab buttons. In the 1.5 test runs (headless Chrome 157, desktop engine) the tap
   opened a real picture-in-picture window (284 × 160); the video carried the canvas's frames (about 2 a second while
   riding); the numbers moved on with the module's own timer starved (samples alone) and with Momentum's tab hidden
-  behind another one; closing the window (`exitPictureInPicture`) and finishing the ride stopped it. A start without a
-  tap is refused (checked with a stand-in for `requestPictureInPicture()` that refuses like Chrome without user
-  activation).
+  behind another one (the window's video too: a new frame each second while hidden); closing the window
+  (`exitPictureInPicture`) and finishing the ride stopped it. A start without a tap is refused (checked with a
+  stand-in for `requestPictureInPicture()` that refuses like Chrome without user activation), and so is a tap whose
+  activation something else used up first: with Full screen remembered on and the page not in full screen, the ride
+  screen's full-screen request did, until the row was marked `data-chooser` (Where).
 - **Not known — to try on the phone (Appendix B):** whether Chrome on Android offers the picture-in-picture API to a
   page at all (`document.pictureInPictureEnabled`; if not, the row stays disabled with its reason), in a tab and in
   the installed app; whether the small window stays on top while YouTube or Netflix plays full screen; whether Android

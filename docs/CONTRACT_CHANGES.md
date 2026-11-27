@@ -765,7 +765,8 @@ hidden; drops speech queued > 5 s).
 9. SW update offers are deferred while a ride is active (UX §5.10).
 10. Records cache → `recorder.setRecords(bests)` at each ride start (null when fewer than 3 earlier non-demo rides).
 11. `display.fullscreen` on → the live view calls `requestFullscreen()` inside the next tap on the ride screen (never
-    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser);
+    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser — 1.5: or
+    floats the numbers, UX §7.33);
     `fullscreenchange` keeps the setting in sync (UX §7.11).
 12. Auto-lock: while riding with `ride.autoLock` on, `dom.idleTimer(rideRoot, 10000, () => ctx.ui.lock.set(true))`;
     pausing suspends the lock, finishing clears it (UX §7.10).

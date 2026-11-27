@@ -14,7 +14,7 @@ import {
   shouldDraw, unitGap, unitPx,
 } from '../js/ui/floating.js';
 import {
-  floatState, floatSupported, isFloating, onFloatChange, startFloating, stopFloating,
+  floatState, floatSupported, floatingRow, isFloating, onFloatChange, startFloating, stopFloating,
 } from '../js/ui/floating-pip.js';
 import { STRINGS, t } from '../js/ui/strings.js';
 
@@ -140,6 +140,13 @@ test('cells: paused (clock says Paused, numbers frozen, no zones), stale bike va
     assert.equal(none[k].tone, 'missing', k);
   }
   assert.equal(none.power.est, false, 'no sources: no est.');
+  // no zone tag on "--" (the HR tile's rule): the zone tracker can hold the last zone for a second after the reading
+  const gone = byKey(floatCells({ ...ST, heartRate: null, power3s: null, power: null }, ENV));
+  assert.deepEqual([gone.heartRate.num, gone.heartRate.zone, gone.power.num, gone.power.zone], ['--', null, '--', null]);
+  assert.deepEqual(byKey(floatCells({ ...ST, heartRate: 0 }, ENV)).heartRate.zone, { kind: 'h', n: 3, text: 'Z3' },
+    'a value (even 0) keeps its zone');
+  assert.equal(floatFrame({ ...ST, heartRate: null }, ENV).key, floatFrame({ ...ST, heartRate: null, hrZone: null }, ENV).key,
+    'a held zone on "--" draws nothing different');
   const empty = floatCells(null);
   assert.equal(empty.length, 5);
   assert.ok(empty.every((x) => typeof x.label === 'string' && x.label && !/undefined|NaN/.test(x.num + x.unit)));
@@ -344,6 +351,7 @@ test('drawFloat: paused (warn "PAUSED" with its mark, frozen text-2), stale (tex
   assert.equal(fill('84'), PALETTE.text3);
   assert.equal(fill('--'), PALETTE.text3);
   assert.equal(fill('23:41'), PALETTE.text1);
+  assert.equal(s.texts.filter((x) => x.text === 'Z3').length, 1, 'the power zone only: no zone tag on the "--" heart rate');
   // every colour the drawing used came from the palette
   const colours = new Set(Object.values(PALETTE));
   for (const used of [...g.fills, ...g.texts, ...s.fills, ...s.texts].map((x) => x.fill)) assert.ok(colours.has(used), used);
@@ -734,6 +742,134 @@ test('a second tap while it opens waits for the same start; Stop while it opens 
   assert.deepEqual(env2.doc.body.children, []);
   assert.deepEqual(ctx2.toasts, [], 'no error toast for a Stop');
   assert.equal(stopFloating('menu'), false, 'nothing left to stop');
+});
+
+/** A light element for dom.h() (the ride menu's row): attributes, children, text, classList and listeners. */
+class RowEl {
+  constructor(tag, ns = null) {
+    this.nodeType = 1;
+    this.tagName = tag.toUpperCase();
+    this.namespaceURI = ns;
+    this.childNodes = [];
+    this.attrs = new Map();
+    this.dataset = {};
+    this.listeners = new Map();
+    this.hidden = false;
+    this.disabled = false;
+    this.text = null;
+    const classes = new Set();
+    this.classList = {
+      add: (c) => { classes.add(c); },
+      remove: (c) => { classes.delete(c); },
+      contains: (c) => classes.has(c),
+      toggle: (c, on) => {
+        const want = on === undefined ? !classes.has(c) : on === true;
+        if (want) classes.add(c);
+        else classes.delete(c);
+        return want;
+      },
+    };
+  }
+
+  setAttribute(k, v) {
+    this.attrs.set(k, String(v));
+    if (k === 'class') for (const c of String(v).split(/\s+/).filter(Boolean)) this.classList.add(c);
+  }
+
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+
+  appendChild(n) {
+    this.childNodes.push(n);
+    return n;
+  }
+
+  addEventListener(type, fn) {
+    if (!this.listeners.has(type)) this.listeners.set(type, new Set());
+    this.listeners.get(type).add(fn);
+  }
+
+  get textContent() { return this.text ?? this.childNodes.map((c) => c.textContent ?? '').join(''); }
+
+  set textContent(v) {
+    this.text = String(v);
+    this.childNodes = [];
+  }
+
+  /** The handlers of a tap (also on a disabled row, so the row's own guard is what is tested). */
+  dispatch(type) { for (const fn of [...(this.listeners.get(type) ?? [])]) fn({ type, target: this }); }
+}
+
+const ROW_DOC = {
+  createElement: (tag) => new RowEl(tag),
+  createElementNS: (ns, tag) => new RowEl(tag, ns),
+  createTextNode: (text) => ({ nodeType: 3, textContent: String(text) }),
+};
+
+/** floatingRow() with dom.h() on the light document above (Node has none). */
+function makeRow(ctx, opts) {
+  const had = Object.hasOwn(globalThis, 'document');
+  const prev = globalThis.document;
+  globalThis.document = ROW_DOC;
+  try {
+    return floatingRow(ctx, opts);
+  } finally {
+    if (had) globalThis.document = prev;
+    else delete globalThis.document;
+  }
+}
+
+test('the ride menu\'s row: data-chooser (full screen at the next tap leaves its tap alone), its states, the tap', async () => {
+  const env = fakeEnv();
+  const ctx = fakeCtx();
+  const closed = [];
+  const { row, dispose } = makeRow(ctx, { close: (reason) => closed.push(reason), win: env.win });
+  // The ride screen's full screen at the next tap (UX §7.11) skips [data-chooser] taps: its requestFullscreen() would
+  // use up the tap's user activation and requestPictureInPicture() would be refused (seen in Chrome with Full screen on
+  // and the page not in full screen: NotAllowedError, "The floating window didn't open").
+  assert.equal(row.getAttribute('data-chooser'), 'true');
+  assert.deepEqual([row.tagName, row.getAttribute('type'), row.getAttribute('class')], ['BUTTON', 'button', 'list-row']);
+  const live = read('js/ui/views/ride-live.js');
+  const fsBlock = live.slice(live.indexOf('// ---- full screen at the next tap'), live.indexOf('// ---- hidden page'));
+  const skip = fsBlock.indexOf("closest?.('[data-chooser]')) return;");
+  assert.ok(skip > 0 && skip < fsBlock.indexOf('req.call('), 'ride-live.js asks for full screen only after the data-chooser check');
+  const [icon, main] = row.childNodes;
+  const [title, sub] = main.childNodes;
+  assert.equal(icon.childNodes[0].getAttribute('href'), '#i-external');
+  const look = () => ({ title: title.textContent, sub: sub.hidden ? null : sub.textContent, disabled: row.disabled,
+    na: row.classList.contains('list-row--na') });
+  assert.deepEqual(look(), { title: t('float.menu'), sub: t('float.sub'), disabled: false, na: false });
+  // the tap: the menu closes first, then the window starts inside the same tap (play() before the handler returns)
+  row.dispatch('click');
+  assert.deepEqual(closed, ['floating']);
+  assert.equal(env.video?.playCalls, 1, 'started inside the tap');
+  assert.deepEqual(look(), { title: t('float.stop'), sub: null, disabled: false, na: false }, 'opening: Stop');
+  await flush();
+  assert.equal(isFloating(), true);
+  assert.equal(env.video.pipCalls, 1);
+  assert.deepEqual(look(), { title: t('float.stop'), sub: null, disabled: false, na: false });
+  // a tap on Stop closes the menu and the window
+  row.dispatch('click');
+  assert.deepEqual(closed, ['floating', 'floating']);
+  assert.equal(isFloating(), false);
+  assert.equal(floatState().lastStop, 'menu');
+  assert.deepEqual(look(), { title: t('float.menu'), sub: t('float.sub'), disabled: false, na: false });
+  dispose();
+  // unsupported: disabled with the reason, and a tap does nothing at all
+  for (const opts of [{ pip: false }, { capture: false }]) {
+    const e2 = fakeEnv(opts);
+    const shut = [];
+    const r2 = makeRow(fakeCtx(), { close: (reason) => shut.push(reason), win: e2.win });
+    const [, m2] = r2.row.childNodes;
+    const [t2, s2] = m2.childNodes;
+    assert.deepEqual({ title: t2.textContent, sub: s2.hidden ? null : s2.textContent, disabled: r2.row.disabled,
+      na: r2.row.classList.contains('list-row--na') }, { title: t('float.menu'), sub: t('float.na'), disabled: true, na: true },
+    JSON.stringify(opts));
+    r2.row.dispatch('click');
+    assert.deepEqual(shut, [], 'the menu stays');
+    assert.deepEqual(e2.made, [], 'nothing made');
+    r2.dispose();
+  }
+  assert.equal(isFloating(), false);
 });
 
 // ---- copy, spec and wiring ---------------------------------------------------------------------------------------

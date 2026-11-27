@@ -130,7 +130,9 @@ export function stopFloating(reason = 'stop') {
 /**
  * The ride menu's row (UX §5.2.9, §7.33): a list-row button that floats the numbers inside its tap, reads "Stop
  * floating numbers" while the window is up or opening, and is disabled with the reason where the browser can't (the
- * reason stays readable: `.list-row--na`). The menu closes first, as for Lock screen.
+ * reason stays readable: `.list-row--na`). The menu closes first, as for Lock screen. Marked `data-chooser`, so the
+ * ride screen's full screen at the next tap (UX §7.11) leaves this tap alone: its requestFullscreen() would use up the
+ * tap's user activation, and requestPictureInPicture() would then be refused.
  * @param {object} ctx app context
  * @param {{ close?: (reason?: string) => void, win?: object }} [opts]
  * @returns {{ row: HTMLButtonElement, sync: () => void, dispose: () => void }}
@@ -138,8 +140,8 @@ export function stopFloating(reason = 'stop') {
 export function floatingRow(ctx, { close = () => {}, win = globalThis } = {}) {
   const titleEl = dom.h('span', { class: 'list-row__title' });
   const subEl = dom.h('span', { class: 'list-row__sub' });
-  const row = dom.h('button', { class: 'list-row', type: 'button' }, dom.icon('external', 'list-row__ic'),
-    dom.h('span', { class: 'list-row__main' }, titleEl, subEl));
+  const row = dom.h('button', { class: 'list-row', type: 'button', 'data-chooser': 'true' },
+    dom.icon('external', 'list-row__ic'), dom.h('span', { class: 'list-row__main' }, titleEl, subEl));
   const busy = () => session !== null || (pending !== null && !pending.cancelled);
   const sync = () => {
     const r = floatMenuRow({ support: floatSupported(win), active: busy() });

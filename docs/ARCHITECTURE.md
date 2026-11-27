@@ -651,7 +651,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `rootTokenReader()` (the dark tokens of the first `:root` rule defining `--c-bg`, read through the CSSOM, so the
   window keeps the dark style in both themes — like the toast — with no colour in code; the computed style of `<html>`
   when the stylesheet can't be read) and `drawFloat()` on an injected 2D context. `js/ui/floating-pip.js` (browser;
-  nothing at import time) is the thin wrapper: inside the rider's tap on the ride menu's row it builds the canvas,
+  nothing at import time) is the thin wrapper: inside the rider's tap on the ride menu's row (marked `data-chooser`,
+  so the live view's full screen at the next tap, UX §7.11, leaves the tap's activation to it) it builds the canvas,
   `captureStream()` (no frame rate: a frame per drawing), a muted inline `<video>` playing that stream in a hidden
   `.float-src` holder at the end of `<body>`, waits ≤ 2 s for the first frame (`loadedmetadata`) and calls
   `requestPictureInPicture()` (it needs the tap's transient activation, 5 s in Chrome). It redraws on recorder
