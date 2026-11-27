@@ -9,7 +9,7 @@ import { DASH, fmtDuration, fmtInt, fmtLoad, isNum, kgToLb, lbToKg } from '../..
 import { DONE_STATUSES, WEEKLY_RULE, isDemo, isStrength } from '../../core/activity.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
 import { STRENGTH_LIMITS, workoutTotals } from '../../core/strength.js';
-import { summarizeStrength } from '../../train/strength-summary.js';
+import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
 import { STRINGS, t } from '../strings.js';
 import {
@@ -137,8 +137,8 @@ function setsLine(list, { units = 'metric', pair = false } = {}) {
   return load ? t('ssum.ex.withLoad', { sets: line, load }) : line;
 }
 
-/** Whether an exercise's sets were done with a pair of dumbbells (the set's target says so). */
-const pairOfSets = (list) => list.some((s) => s?.target?.pair === true || s?.pair === true);
+/** Whether an exercise's sets were done with a pair of dumbbells: the summary's rule (the set, its target, its item). */
+const pairOfSets = (list, workout = null) => list.some((s) => pairOf(s, workout));
 
 /**
  * The Exercises card (UX §5.17): one row per exercise in the order first done, its sets ("12 · 12 · 10 reps · 8 kg",
@@ -169,7 +169,7 @@ export function exerciseRows(record, { units = 'metric', records = [] } = {}) {
     const list = byEx.get(ex);
     const earlier = Array.isArray(prev[ex]) ? prev[ex].map((p) => ({ ...p, status: p.status ?? 'done' })) : null;
     return {
-      ex, name: exerciseName(ex, workout), line: setsLine(list, { units, pair: pairOfSets(list) }),
+      ex, name: exerciseName(ex, workout), line: setsLine(list, { units, pair: pairOfSets(list, workout) }),
       last: earlier?.length ? t('ssum.ex.last', { sets: setsLine(earlier, { units, pair: earlier.some((p) => p.pair) }) }) : null,
       pr: prs.has(ex), skipped: list.every((s) => s.status === SKIPPED), sets: list,
     };
@@ -248,6 +248,16 @@ function activeSecOf(record) {
 
 // ---- the headline -----------------------------------------------------------------------------------------------
 
+/** Reps and done sets of a workout: its summary's, else counted from its done sets. */
+function countsOf(record) {
+  const s = isObj(record?.summary) ? record.summary : {};
+  const done = setsOf(record).filter(isDoneSet);
+  return {
+    reps: isNum(s.reps) && s.reps >= 0 ? s.reps : done.reduce((a, x) => a + pos(x.reps), 0),
+    sets: isNum(s.sets) && s.sets >= 0 ? s.sets : done.length,
+  };
+}
+
 /**
  * The trio under the header (UX §5.17): TIME (active) · REPS (SETS when no set counts reps) · KCAL (est.); without
  * calories the heart rate, else the exercises — a tile never shows "--".
@@ -257,8 +267,7 @@ function activeSecOf(record) {
 export function strengthBig3(record) {
   const s = isObj(record?.summary) ? record.summary : {};
   const sets = setsOf(record);
-  const reps = isNum(s.reps) && s.reps >= 0 ? s.reps : sets.filter(isDoneSet).reduce((a, x) => a + pos(x.reps), 0);
-  const doneN = isNum(s.sets) && s.sets >= 0 ? s.sets : sets.filter(isDoneSet).length;
+  const { reps, sets: doneN } = countsOf(record);
   const items = [{ key: 'time', label: t('sum.big3.time'), value: fmtDuration(activeSecOf(record)), est: false }];
   if (!isStrength(record)) {
     // a newer app's kind: what every kind has (summary.movingSec, kcal)
@@ -281,7 +290,9 @@ export function strengthBig3(record) {
  */
 export function strengthCaption(record, units = 'metric') {
   const s = isObj(record?.summary) ? record.summary : {};
-  const volume = isNum(s.volumeKg) && s.volumeKg > 0 ? fmtLoad(Math.round(s.volumeKg), units) : null;
+  // a whole number in the rider's unit: "Volume 1301 lb", never the rounded kilograms converted ("1300.7 lb")
+  const whole = (kg) => (units === 'imperial' ? lbToKg(Math.round(kgToLb(kg))) : Math.round(kg));
+  const volume = isNum(s.volumeKg) && s.volumeKg > 0 ? fmtLoad(whole(s.volumeKg), units) : null;
   const paused = isNum(s.pausedSec) && s.pausedSec >= 1 ? fmtDuration(s.pausedSec) : null;
   if (volume && paused) return t('ssum.caption.volumePaused', { volume, paused });
   if (volume) return t('ssum.caption.volume', { volume });
@@ -415,7 +426,9 @@ export function strengthBadges(record) {
 export function strengthInsight(record, records = []) {
   const list = (Array.isArray(records) ? records : []).filter((r) => r && r.id !== record?.id);
   const earlier = list.filter((r) => isStrength(r) && !isDemo(r) && isNum(r.startedAt) && r.startedAt < record?.startedAt);
-  const title = isDemo(record) ? t('ssum.demo.title') : earlier.length === 0 ? t('ssum.first') : t('ssum.plain');
+  // "Your first workout" only for a workout: another kind (a newer app's) is never called one
+  const title = isDemo(record) ? t('ssum.demo.title')
+    : isStrength(record) && earlier.length === 0 ? t('ssum.first') : t('ssum.plain');
   if (!isStrength(record) || isDemo(record)) return { title, sentence: '' };
   const workout = record.strength?.workout ?? null;
   let best = null;
@@ -467,13 +480,22 @@ export function strengthHeadLine(record, now = Date.now()) {
 }
 
 /**
- * Plain text for "Copy summary text": name · date, time · reps · kcal, one line per exercise, the notes.
+ * Plain text for "Copy summary text", as a ride's (detail.summaryText): name · date, then time · reps (sets when no
+ * set counts reps) · kcal · avg bpm — counts and unit words from their own keys, never a tile label lower-cased (a
+ * language keeps its own case) — one line per exercise, the notes.
  * @param {object} record
  * @param {'metric'|'imperial'} [units]
  * @param {number} [now]
  */
 export function strengthSummaryText(record, units = 'metric', now = Date.now()) {
-  const bits = strengthBig3(record).map((it) => (it.key === 'time' ? it.value : `${it.value} ${it.label.toLowerCase()}`));
+  const s = isObj(record?.summary) ? record.summary : {};
+  const bits = [fmtDuration(activeSecOf(record))];
+  if (isStrength(record)) {
+    const n = countsOf(record);
+    bits.push(n.reps > 0 ? t('ssum.val.reps', { n: Math.round(n.reps) }) : t('ssum.val.sets', { n: Math.round(n.sets) }));
+  }
+  if (isNum(s.kcal)) bits.push(`${fmtInt(s.kcal)} ${t('unit.kcal')}`);
+  if (isNum(s.avgHr)) bits.push(`${fmtInt(s.avgHr)} ${t('unit.bpm')}`);
   const lines = [`${strengthName(record)} · ${dateTimeLabel(record?.startedAt, now)}`, bits.join(' · ')];
   for (const row of exerciseRows(record, { units })) lines.push(t('ssum.copyRow', { name: row.name, sets: row.line }));
   const notes = typeof record?.notes === 'string' ? record.notes.trim() : '';
@@ -560,10 +582,17 @@ export function applySetEdits(record, edits, { profile = null, streams = null, r
   return out;
 }
 
-/** A set editor value as shown: reps "12", seconds "0:45", a weight "8 kg" / "17.6 lb", a band "Heavy band". */
-function fieldText(field, value, units) {
+/**
+ * A set editor value as shown: reps "12", seconds "0:45", a weight "8 kg" / "17.6 lb" — a pair of dumbbells "2 × 8 kg",
+ * as the exercise's row says it (the stepper still steps one dumbbell) — a band "Heavy band".
+ * @param {'reps'|'sec'|'kg'|'band'} field
+ * @param {number} value
+ * @param {{ units?: 'metric'|'imperial', pair?: boolean }} [opts]
+ * @returns {string}
+ */
+export function setFieldText(field, value, { units = 'metric', pair = false } = {}) {
   if (field === 'sec') return fmtDuration(value);
-  if (field === 'kg') return fmtLoad(value, units);
+  if (field === 'kg') return fmtLoad(value, units, { pair });
   if (field === 'band') return bandText({ level: value }, { levelOnly: true }) ?? fmtInt(value);
   return fmtInt(value);
 }
@@ -987,13 +1016,15 @@ class StrengthPage {
       if (!order.includes(key)) order.push(key);
       return order.indexOf(key) + 1;
     };
+    const workout = this.record.strength?.workout ?? null;
     const lines = idx.map(([s, i]) => {
       const sideKey = s.side === 'L' || s.side === 'R' ? `ssum.sets.side.${s.side}` : null;
       const label = t(sideKey ? 'ssum.sets.setSide' : 'ssum.sets.set', { at: ordinal(s), side: sideKey ? t(sideKey) : null });
+      const shown = { units, pair: pairOf(s, workout) };
       const fields = setFields(s).map((f) => {
         let value = f.field === 'band' ? s.band.level : f.field === 'kg' ? s.kg : pos(s[f.field]);
         const imperialKg = f.field === 'kg' && units === 'imperial';
-        const text = h('span', { class: 'num-stepper__value u-num', 'aria-live': 'polite' }, fieldText(f.field, value, units));
+        const text = h('span', { class: 'num-stepper__value u-num', 'aria-live': 'polite' }, setFieldText(f.field, value, shown));
         const step = (dir) => {
           let next;
           if (imperialKg) next = lbToKg(Math.round(kgToLb(value)) + dir);       // whole pounds, stored in kg
@@ -1001,7 +1032,7 @@ class StrengthPage {
           next = Math.max(f.min, Math.min(f.max, next));
           if (next === value) return;
           value = next;
-          text.textContent = fieldText(f.field, value, units);
+          text.textContent = setFieldText(f.field, value, shown);
           edits.set(i, { ...(edits.get(i) ?? {}), [f.field]: value });
         };
         const fieldLabel = t(`ssum.sets.${f.field}`);

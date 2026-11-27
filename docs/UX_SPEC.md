@@ -1629,7 +1629,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 - `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time — 2.0: of weekly-goal time, or a
   counted workout (the day-streak rule, §7.14, §7.38, so the strip and the streak line never disagree); today
   `.is-today`; 2.0 (H10): a day with a counted workout also draws a 5 px square at its foot (`.has-workout`, in the
-  day's text colour; the strip is `aria-hidden`, the ring's label says the minutes).
+  day's text colour; the strip's letters then sit 2–3 px higher, all in line, so the square never touches a letter;
+  the strip is `aria-hidden`, the ring's label says the minutes).
 - Goal met: `.ring--done`, big "Goal done — 162 of 150 min", sub "{n} days left this week" (n = daysLeft incl.
   today; n = 1 → "Last day of the week").
 - Monday with nothing ridden and last week's goal missed: streak line "New week, fresh ring."
@@ -2777,7 +2778,8 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
    "Last time: 10 · 10 · 10 reps" (the newest earlier workout with that exercise). Each row is a button (chevron) to the
    **set editor** (`.sheet--sets`), read-only on a demo record: the exercise as title, the lead "Fix what you did.
    Totals and bests follow.", one block per set in the order done ("Set 2", "Set 2 · Left") with 48 px steppers — reps
-   (0–100) or seconds (steps of 5, shown m:ss), and the weight (0.5 kg or whole pounds, through `fmtLoad`) or the band
+   (0–100) or seconds (steps of 5, shown m:ss), and the weight (0.5 kg or whole pounds, through `fmtLoad`; a pair
+   reads "2 × 8 kg" as its row does, the stepper moving one dumbbell) or the band
    level (Extra light … Extra heavy). Done, or closing the sheet, saves once: each changed set's status follows (0 →
    skipped; a hold short of its target → partial), the summary is derived again with the rider's profile and the
    record's streams (the rating kept), the exercise bests are worked out again against the earlier workouts (the week
@@ -2793,9 +2795,10 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
     strap." / "Calories estimated from the workout's intensity and your weight (78 kg)." / without a weight "Add your
     weight in Settings to see calories."), "A rest counts up to 1 minute longer than planned.", "Your weekly minutes
     count the time you were exercising." (R2 = c, §7.38), the strap ("Polar H10 · HRS").
-12. `.btn--danger` "Delete workout" (confirm "Delete this workout? You can undo for 10 seconds." → `#/workouts`, toast
-    "Workout deleted" with Undo, which puts the record and its streams back). `.sticky-cta`: primary Done. ("Resume
-    workout" after Hold to finish comes later.)
+12. `.btn--danger` "Delete workout" (confirm "Delete this workout? You can undo for 10 seconds." → `#/workouts` from
+    the summary, `#/history` from the detail, toast "Workout deleted" with Undo, which puts the record and its streams
+    back and, while that page still shows, opens the workout again). `.sticky-cta`: primary Done. ("Resume workout"
+    after Hold to finish comes later.)
 
 **Detail** (`#/ride/<id>`): items 3–12 without the celebration and the sticky bar; under the top bar "Fri 27 Nov ·
 07:00–07:08 · Strength" and the badges PR · GOAL (every set done) · DEMO. `.topbar` back · name · ⋯ (Rename · Do it
@@ -6023,7 +6026,9 @@ ends; segments under 1 % of the ride are dropped. `aria-label` "Mostly zone 2 an
   number); the workouts' minutes stack on top of the zones as a hatched segment — 2 px lines at 45° in `--c-strength`,
   a 55 % fill of it on 4 px columns — inside the same rounded top. With a workout in the chart's weeks: the legend
   "Rides" · "Strength" (zone swatch, hatch swatch), the readout "Week of 16 Nov · 63 min · 5 activities · strength
-  12 min" and the aria text "Minutes per week for 12 weeks, all activities, this week 63, strength 12".
+  12 min" and the aria text "Minutes per week for 12 weeks, all activities, this week 63, strength 12". This chart's
+  readout may take two lines (a phone in portrait: 390 px holds about 50 characters), broken only between its " · "
+  parts, never cut by an ellipsis (`charts.volumeReadout`, css/strength-log.css).
 
 ### 10.9 History week bars (`.wkbars`, HTML) and 10.10 Month calendar (`.cal`, HTML)
 Pure CSS (§4.8); no canvas. Bar height via `--h`; calendar states via classes.

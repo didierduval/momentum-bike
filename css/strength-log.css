@@ -50,7 +50,7 @@ button.ssum-ex__row:focus-visible { outline-offset: -2px; border-radius: var(--r
 .ride-row__kind { flex: none; width: 16px; height: 16px; color: var(--c-text-2); }
 .ride-row--strength .ride-row__kpi-main { font-size: 17px; }
 
-.cal__day.has-workout::after { content: ""; position: absolute; bottom: 6px; left: 50%; width: 6px; height: 6px;
+.cal__day.has-workout::after { content: ""; position: absolute; bottom: 7px; left: 50%; width: 6px; height: 6px;
                                margin-left: -3px; border-radius: 1px; background: var(--c-text-1); pointer-events: none; }
 .cal__day.has-workout:not(.has-ride) { color: var(--c-text-1); font-weight: var(--fw-bold); }
 .cal__day.has-workout.has-ride::after { background: var(--c-on-brand); }
@@ -62,6 +62,8 @@ button.ssum-ex__row:focus-visible { outline-offset: -2px; border-radius: var(--r
 .cal-legend__item--workout::before { width: 6px; height: 6px; margin: 0 3px; border-radius: 1px; background: var(--c-text-1); }
 
 /* ---- 3. The week card's and the goal card's day strip: a drawn mark on a day with a counted workout ------- */
+/* a strip with a mark lifts all its letters a little (still in line), so the mark never touches a letter's foot */
+.daystrip:has(.has-workout) .daystrip__day { padding-bottom: 5px; }
 .daystrip__day.has-workout { position: relative; }
 .daystrip__day.has-workout::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px;
                                     margin-left: -2.5px; border-radius: 1px; background: currentColor; }
@@ -83,3 +85,7 @@ button.ssum-ex__row:focus-visible { outline-offset: -2px; border-radius: var(--r
 .legend-item[data-series="strength"]::before {
   background: repeating-linear-gradient(-45deg, var(--c-strength) 0 2px, transparent 2px 4.5px);
   box-shadow: inset 0 0 0 1px var(--c-strength); }
+/* its readout says more with workouts ("Week of 23 Nov · 159 min · 6 activities · strength 15 min"): on a phone in
+   portrait it takes two lines, broken between its parts (charts.volumeReadout keeps each part together), instead of
+   an ellipsis over the strength minutes; max-content keeps the box as wide as the chart allows before it wraps */
+.chart[data-chart="volume"] .chart__readout { width: max-content; white-space: normal; text-align: center; }

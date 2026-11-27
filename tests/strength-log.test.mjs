@@ -202,7 +202,7 @@ test('strengthBig3 / strengthCaption: TIME · REPS · KCAL (est.); fallbacks nev
   for (const r of [fb1.rec, fb2.rec, core.rec, demo7.rec, X1, noKcal, nothing, { kind: 'strength' }]) assertShown(SD.strengthBig3(r));
   const vol = { ...fb1.rec, summary: { ...fb1.rec.summary, volumeKg: 4200, pausedSec: 65 } };
   assert.equal(SD.strengthCaption(vol), `Volume ${fmtLoad(4200)} · paused 1:05`);
-  assert.equal(SD.strengthCaption(vol, 'imperial'), `Volume ${fmtLoad(4200, 'imperial')} · paused 1:05`);
+  assert.equal(SD.strengthCaption(vol, 'imperial'), 'Volume 9259 lb · paused 1:05', 'whole pounds (H10 check)');
   assert.equal(SD.strengthCaption({ ...vol, summary: { ...vol.summary, pausedSec: 0 } }), `Volume ${fmtLoad(4200)}`);
   assert.match(SD.strengthCaption({ ...vol, summary: { ...vol.summary, volumeKg: null } }), /^Elapsed \d+:\d\d · paused 1:05$/);
   assert.equal(SD.strengthCaption({ ...vol, summary: { ...vol.summary, volumeKg: null, pausedSec: 0 } }), null);
@@ -284,7 +284,7 @@ test('strengthAboutLines / strengthHeadLine / strengthSummaryText: the calorie s
   assert.match(SD.strengthHeadLine(X1, NOW), / · Activity$/);
   const text = SD.strengthSummaryText({ ...fb2.rec, notes: 'Felt strong' }, 'metric', NOW).split('\n');
   assert.match(text[0], /^Full body circuit · Wed 25 Nov, /);
-  assert.match(text[1], /^\d+:\d\d · \d+ reps · \d+ kcal$/);
+  assert.match(text[1], /^\d+:\d\d · \d+ reps · \d+ kcal · 120 bpm$/, 'the strap\'s average, as a ride\'s copy text');
   assert.ok(text.includes('Push-up: 12 · 12 · 12 reps'));
   assert.equal(text[text.length - 1], 'Felt strong');
   assertShown(text);
@@ -615,6 +615,82 @@ test('the views write no markup as HTML strings; the stylesheet uses tokens only
     '.legend-item[data-series="strength"]::before', '.wo__seg.is-skipped', '.ssum-ex__row', '.str-card']) {
     assert.ok(code.includes(sel), sel);
   }
+});
+
+// ---- the checker's fixes (2.0 H10 check) -------------------------------------------------------------------------------
+
+test('check: Minutes per week\'s readout keeps each part together and may wrap (390 px cut "strength 15 min")', async () => {
+  const C = await import('../js/ui/charts.js');
+  const NB = '\u00a0';
+  const words = (text) => text.split(' · ').slice(1).map((p) => p.replaceAll(NB, ' '));
+  const mixed = C.volumeReadout({ start: '2026-11-16', minutes: 63.4, strength: 12.7, rides: 3, activities: 5 }, { mixed: true });
+  assert.equal(mixed.split(' · ').length, 4);
+  assert.ok(mixed.split(' · ').every((p) => !p.includes(' ')), 'no plain space inside a part: a wrap falls between parts');
+  assert.match(mixed.split(' · ')[0].replaceAll(NB, ' '), /^Week of /);
+  assert.deepEqual(words(mixed), ['63 min', '5 activities', 'strength 12 min']);
+  assert.deepEqual(words(C.volumeReadout({ start: '2026-11-16', minutes: 40, strength: 0, rides: 1, activities: 2 },
+    { mixed: true })), ['40 min', '2 activities'], 'no strength that week: the part goes');
+  assert.deepEqual(words(C.volumeReadout({ start: '2026-11-16', minutes: 162, strength: 0, rides: 4, activities: 4 })),
+    ['162 min', '4 rides'], 'a rides-only chart: the 1.x words');
+  assert.match(read('js/ui/charts.js'), /readout: \{ text: volumeReadout\(wk, \{ mixed: st\.mixed \}\), x: xc\(i\) \}/);
+  const css = read('css/strength-log.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.chart\[data-chart="volume"\] \.chart__readout \{[^}]*width: max-content;[^}]*white-space: normal;/,
+    'this chart\'s readout wraps instead of an ellipsis');
+});
+
+test('check: the copy text says counts and units through keys, never a tile label lower-cased', () => {
+  const second = (r) => SD.strengthSummaryText(r, 'metric', NOW).split('\n')[1];
+  assert.match(second(demo7.rec), /^\d+:\d\d · 13 sets · \d+ kcal$/, 'timed sets only: sets');
+  assert.match(second({ ...fb2.rec, summary: { ...fb2.rec.summary, kcal: null } }), /^\d+:\d\d · \d+ reps · 120 bpm$/,
+    'was "120 avg bpm" (the tile label "Avg bpm" lower-cased)');
+  assert.match(second({ ...fb1.rec, summary: { ...fb1.rec.summary, kcal: null, avgHr: null } }), /^\d+:\d\d · \d+ reps$/,
+    'was "… · 6 exercises" (a tile label)');
+  assert.match(second({ ...fb1.rec, summary: { ...fb1.rec.summary, reps: 1, kcal: null } }), / · 1 rep$/, 'the .one twin');
+  assert.equal(second(X1), '20:00 · 150 kcal', 'another kind: its time and calories');
+  assert.doesNotMatch(read('js/ui/views/strength-detail.js'), /toLowerCase\(\)/, 'no copy made by changing a label\'s case');
+});
+
+test('check: another kind is never "Your first workout"', () => {
+  const alone = SD.strengthInsight(X1, [R1, X1]);
+  assert.equal(alone.title, 'Good work.', 'was "Your first workout. Good start." (no workout before it)');
+  assert.equal(SD.strengthCelebration(X1, { plainTitle: alone.title }).title, 'Good work.', 'its summary\'s plain header');
+  assert.equal(SD.strengthInsight(band.rec, [R1, band.rec]).title, 'Your first workout. Good start.', 'a workout still is');
+});
+
+test('check: a pair of dumbbells reads "2 × 8 kg" in the set editor too, and from the workout\'s item', () => {
+  assert.equal(SD.setFieldText('kg', 8, { pair: true }), fmtLoad(8, 'metric', { pair: true }));
+  assert.equal(SD.setFieldText('kg', 8, { units: 'imperial', pair: true }), fmtLoad(8, 'imperial', { pair: true }));
+  assert.equal(SD.setFieldText('kg', 8), fmtLoad(8));
+  assert.deepEqual([SD.setFieldText('sec', 45), SD.setFieldText('band', 4), SD.setFieldText('reps', 12)],
+    ['0:45', 'Heavy band', '12']);
+  // the set says nothing about a pair; its workout item's load does (as the summary's volume counts it twice)
+  const workout = { id: 'sw-db', name: 'Dumbbells', blocks: [{ kind: 'main', format: 'sets', rounds: 1, items: [
+    { ex: 'bodyweight-squat', mode: 'reps', reps: 10, sets: 2, restSec: 60, load: { kg: 8, pair: true } }] }], exercises: [] };
+  const set = (n) => ({ ex: 'bodyweight-squat', block: 0, round: 1, set: n, mode: 'reps', reps: 10, kg: 8, status: 'done',
+    target: { reps: 10, kg: 8 } });
+  const rec = { ...fb1.rec, strength: { v: 1, workout, sets: [set(1), set(2)] } };
+  assert.equal(SD.exerciseRows(rec)[0].line, `10 · 10 reps · ${fmtLoad(8, 'metric', { pair: true })}`, 'was "… · 8 kg"');
+  assert.equal(summarizeStrength(rec).volumeKg, 2 * 10 * 8 * 2, 'the volume counted the pair all along');
+});
+
+test('check: the volume is a whole number in either unit ("1301 lb", never "1300.7 lb")', () => {
+  const vol = (kg) => ({ ...fb1.rec, summary: { ...fb1.rec.summary, volumeKg: kg, pausedSec: 0 } });
+  assert.equal(SD.strengthCaption(vol(590), 'imperial'), 'Volume 1301 lb', 'was "Volume 1300.7 lb"');
+  assert.equal(SD.strengthCaption(vol(590.4)), `Volume ${fmtLoad(590)}`);
+  assert.equal(SD.strengthCaption(vol(4200), 'imperial'), 'Volume 9259 lb');
+});
+
+test('check: the day strip\'s mark and the calendar\'s square keep clear of the letters and the today ring', () => {
+  const css = read('css/strength-log.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.daystrip:has\(\.has-workout\) \.daystrip__day \{ padding-bottom: 5px; \}/,
+    'a strip with a mark lifts all its letters (they stay in line)');
+  const square = /\.cal__day\.has-workout::after \{([^}]*)\}/.exec(css)?.[1] ?? '';
+  const bottom = Number(/bottom: (\d+)px/.exec(square)?.[1]);
+  const app = read('css/app.css');
+  const cell = Number(/\.cal__day \{[^}]*?; height: (\d+)px/.exec(app)?.[1]);
+  const disc = /\.cal__day::before \{[^}]*top: (\d+)px;[^}]*; height: (\d+)px/.exec(app);
+  const ringInside = cell - Number(disc[1]) - Number(disc[2]) + 2;   // the today ring: a 2 px inset on the disc
+  assert.ok(Number.isFinite(ringInside) && bottom > ringInside, `the square (bottom ${bottom}px) clears the ring (${ringInside}px)`);
 });
 
 test('every helper over every record of a mixed history (and broken ones) shows no NaN, null, undefined or "--"', () => {

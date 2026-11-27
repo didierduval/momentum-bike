@@ -1218,6 +1218,26 @@ function normWeek(wk) {
     current: wk.current === true };
 }
 
+/**
+ * Minutes per week's readout for one week of the chart (normWeek): "Week of 16 Nov · 162 min · 4 rides"; once the
+ * chart holds another kind than rides (2.0, `mixed`) "Week of 16 Nov · 63 min · 5 activities · strength 12 min". Each
+ * " · " part keeps its spaces (no-break), so a readout too long for one line — a phone in portrait, a long language —
+ * wraps between its parts, never inside "12 min" (css/strength-log.css gives this chart's readout two lines).
+ * @param {{ start: number|string, minutes: number, strength?: number, rides?: number|null,
+ *   activities?: number|null }} wk
+ * @param {{ mixed?: boolean }} [opts]
+ * @returns {string}
+ */
+export function volumeReadout(wk, { mixed = false } = {}) {
+  const text = mixed
+    ? t('chart.readout.volumeMixed', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
+      activities: isNum(wk.activities) ? t('hist.count.activities', { n: wk.activities }) : null,
+      strength: wk.strength > 0 ? weekMinutes(wk.strength) : null })
+    : t('chart.readout.volume', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
+      rides: isNum(wk.rides) ? t('unit.rides', { n: wk.rides }) : null });
+  return dropMissing(text, ' · ').split(' · ').map((part) => part.replace(/ /g, '\u00a0')).join(' · ');
+}
+
 /** 2.0: the strength segment — a 45° hatch of 2 px lines in --c-strength (the seven zone hues are taken). */
 function hatch(ctx, pal, x, y0, w, h) {
   ctx.save();
@@ -1360,13 +1380,7 @@ export function volume(canvas, weeks, opts = {}) {
     const i = clamp(Math.floor((scrubX - L) / slot), 0, n - 1);
     const wk = list[i];
     hairline(ctx, pal, xc(i), T, B);
-    const text = st.mixed
-      ? t('chart.readout.volumeMixed', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
-        activities: wk.activities === null ? null : t('hist.count.activities', { n: wk.activities }),
-        strength: wk.strength > 0 ? weekMinutes(wk.strength) : null })
-      : t('chart.readout.volume', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
-        rides: wk.rides === null ? null : t('unit.rides', { n: wk.rides }) });
-    return { readout: { text: dropMissing(text, ' · '), x: xc(i) } };
+    return { readout: { text: volumeReadout(wk, { mixed: st.mixed }), x: xc(i) } };
   }
 
   update(weeks);
