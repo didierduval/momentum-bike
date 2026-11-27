@@ -68,13 +68,12 @@ test('every figure passes the quality bar and its form checks (tests/figure-chec
   for (const id of Object.keys(SPECS)) assert.ok(figureById(id), `checks for ${id}, which no pose file defines`);
 });
 
-test('catalogue: every exercise\'s figure is drawn, or is one of the 2.0 figures still to come from H1–H3 and H6', () => {
-  const later = new Set(['plank', 'crunch', 'dead-bug', 'bird-dog', 'mountain-climber', 'knee-push-up', 'reverse-lunge',
-    'high-knees', 'band-chest-press', 'band-overhead-press', 'band-bicep-curl', 'jumping-jack', 'side-plank',
-    'band-pull-apart', 'bench-dip', 'wall-sit']);
+test('catalogue: every exercise\'s figure is drawn, in the catalogue\'s view', () => {
+  assert.ok(CATALOGUE.length >= 20, 'the 20 exercises of 2.0 at least');
   for (const x of CATALOGUE) {
-    if (figureById(x.fig)) continue;
-    assert.ok(later.has(x.fig) || later.has(x.id), `${x.id}: figure ${x.fig} is not drawn`);
+    const fig = figureById(x.fig);
+    assert.ok(fig, `${x.id}: figure ${x.fig} is not drawn`);
+    assert.equal(fig.view ?? 'side', x.view, `${x.id}: the figure's view is the catalogue's`);
   }
 });
 
