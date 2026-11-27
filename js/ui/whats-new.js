@@ -210,6 +210,18 @@ export function kitDue({ library = null, ui = null } = {}) {
   return !(isObj(ui) && ui.kitClosed);
 }
 
+let savedToast = null;   // the dismiss of the "Saved. You can change it in My equipment…" toast
+
+/**
+ * Let the "Saved… in the Workouts menu" toast go: the ⋯ menu it points to opens as a bottom sheet, and the toast
+ * (over sheets, above the tab bar) would cover its My equipment row.
+ */
+export function dismissKitToast() {
+  const dismiss = savedToast;
+  savedToast = null;
+  try { dismiss?.(); } catch { /* gone */ }
+}
+
 /**
  * Save the chips' answer into My equipment (ctx.library.update, serialized; it emits 'library'). A library saved by
  * a newer Momentum, or one over 512 KB, refuses: the rider is told, nothing changes.
@@ -223,7 +235,8 @@ export async function saveKit(ctx, pressed) {
     await ctx.library.update((lib) => {
       lib.equipment = applyKit(lib.equipment, chosen);
     });
-    ctx.ui?.toast?.(t('wt.kit.saved'));
+    const dismiss = ctx.ui?.toast?.(t('wt.kit.saved'));
+    savedToast = typeof dismiss === 'function' ? dismiss : null;
     return true;
   } catch (err) {
     console.warn('[workouts] equipment not saved', err);
@@ -279,17 +292,31 @@ export function kitCard(ctx, { onClose = null } = {}) {
     h('p', { class: 'wt-kit__lead' }, t('wt.kit.lead')),
     chips.el,
     h('div', { class: 'wt-kit__actions' }, done));
-  done.addEventListener('click', async () => {
-    if (done.disabled) return;
-    done.disabled = true;
-    const ok = await saveKit(ctx, chips.pressed);
-    if (!ok) done.disabled = false;   // the 'library' event redraws the tab without the card once saved
-  });
+  done.addEventListener('click', () => saveOnce(ctx, done, chips.pressed));
   return card;
 }
 
 /**
- * The ⋯ menu's My equipment (2.0: the same chips in a sheet, the rider's answer pressed; Done saves and closes).
+ * Done: save the chips' answer once. The button stays enabled (aria-disabled) while it saves: a disabled button
+ * drops the keyboard focus to the page, and the tab's redraw ('library') hands it to the page's heading only while
+ * it is still on the card. A refusal makes it usable again.
+ * @param {object} ctx
+ * @param {HTMLElement} done
+ * @param {Set<string>} pressed
+ * @returns {Promise<boolean>} saved (false: refused, or nothing chosen, or a save already running)
+ */
+async function saveOnce(ctx, done, pressed) {
+  if (done.disabled || done.getAttribute('aria-disabled') === 'true' || !pressed.size) return false;
+  done.setAttribute('aria-disabled', 'true');
+  const ok = await saveKit(ctx, pressed);
+  if (!ok) done.removeAttribute('aria-disabled');
+  return ok;
+}
+
+/**
+ * The ⋯ menu's My equipment (2.0: the same chips in a sheet, the rider's answer pressed; Done saves and closes). As
+ * on the card, Done waits for a chip (Nothing is an answer): an empty answer would forget the rider's and bring the
+ * first-visit card back.
  * @param {object} ctx
  * @returns {() => void} close
  */
@@ -297,14 +324,14 @@ export function openKitSheet(ctx) {
   const { h, icon } = ctx.dom;
   kitSeq += 1;
   const titleId = `wt-kit-sheet-${kitSeq}`;
-  const chips = kitChips(ctx, { labelledBy: titleId, pressed: kitPressed(ctx.library?.get?.()?.equipment) });
-  const done = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('check'), t('common.done'));
+  let done = null;
+  const chips = kitChips(ctx, { labelledBy: titleId, pressed: kitPressed(ctx.library?.get?.()?.equipment),
+    onChange: (p) => { done.disabled = p.size === 0; } });
+  done = h('button', { class: 'btn btn--primary btn--xl', type: 'button', disabled: chips.pressed.size === 0 },
+    icon('check'), t('common.done'));
   let close = () => {};
   done.addEventListener('click', async () => {
-    done.disabled = true;
-    const ok = await saveKit(ctx, chips.pressed);
-    if (ok) close('done');
-    else done.disabled = false;
+    if (await saveOnce(ctx, done, chips.pressed)) close('done');
   });
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)([
     h('p', { class: 'sheet__lead', id: titleId }, t('wt.kit.title')),

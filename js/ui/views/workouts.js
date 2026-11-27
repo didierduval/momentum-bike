@@ -18,7 +18,7 @@ import { library as bikeLibraryOf, workoutGoal } from '../../core/workouts.js';
 import { PLANS } from '../../core/plans.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
-import { kitCard, markWhatsNewSeen, openKitSheet } from '../whats-new.js';
+import { dismissKitToast, kitCard, markWhatsNewSeen, openKitSheet } from '../whats-new.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
 import { openMyWorkouts } from '../workout-editor.js';
 import { openPlanSheet, planRowValue } from '../training-plan.js';
@@ -81,6 +81,7 @@ class WorkoutsView {
     this.alive = true;
     this.offs = [];
     this.closers = new Set();
+    this.started = false;   // a play button worked: this page is on its way out
     this.st = { kind: this.route.kind, chip: 'all', search: '', equip: new Set(), areas: new Set() };
     markWhatsNewSeen();   // the tab has been found: Ride home's what's-new card has done its job
     this.build();
@@ -432,6 +433,7 @@ class WorkoutsView {
   openMenu() {
     const { h } = this;
     const ctx = this.ctx;
+    dismissKitToast();   // "Saved… in the Workouts menu" has been followed: it would cover the My equipment row
     const row = (fk, iconName, label, onClick) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
       onClick }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, t(label))));
@@ -447,17 +449,21 @@ class WorkoutsView {
 
   startStrength(id) {
     const ctx = this.ctx;
+    // a second tap while the player opens (a double tap, a slow first load of the player): the workout runs already,
+    // so no "Another activity is running" over it
+    if (this.started) return;
     const own = ctx.library?.get?.()?.workouts ?? [];
     const workout = strengthWorkoutById(id) ?? own.find((w) => w?.id === id) ?? null;
     if (!workout) return;
     // inside the tap: the player's get-ready voice and tones may play (ctx.train.start unlocks audio)
     const ok = ctx.train?.start?.({ workout, from: '#/workouts' }) === true;
-    if (!ok) ctx.ui?.toast?.(t(activityOf(ctx) ? 'wt.busy' : 'err.generic'), { kind: 'warn' });
+    if (ok) this.started = true;
+    else ctx.ui?.toast?.(t(activityOf(ctx) ? 'wt.busy' : 'err.generic'), { kind: 'warn' });
   }
 
   rideBike(w) {
     const ctx = this.ctx;
-    if (!w) return;
+    if (!w || this.started) return;
     if (activityOf(ctx)) {
       ctx.ui?.toast?.(t('wt.busy'), { kind: 'warn' });
       return;
@@ -471,6 +477,7 @@ class WorkoutsView {
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
       return;
     }
+    this.started = true;   // on the way to Ride home: a second tap neither sets it again nor toasts twice
     ctx.router.go('#/ride');
     ctx.ui?.toast?.(t('wo.my.next', { name: w.name }));
   }

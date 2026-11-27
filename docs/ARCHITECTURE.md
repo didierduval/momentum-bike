@@ -1253,7 +1253,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   which write My equipment's `kinds` and `props` through `ctx.library.update(fn)`), and the pure
   `js/ui/workouts-model.js`: rows and their meta, filters, the doses from `itemTarget()`, the estimate from
   `estimateSec()` and the counts from `workoutTotals()`, "last done" and an exercise's records from the stored
-  records (strength only, never demo or away sets), all as copy keys with typed params. The catalogue's search is
+  records (strength only, never demo; a set that ended while away is never a record, and the last time is
+  `lastSets()`, the player's), all as copy keys with typed params. The catalogue's search is
   `exercises.searchExercises()` — one matcher for the tab and 2.1's picker. A workout starts only through
   `ctx.train.start({ workout, from })`, which refuses while another activity runs (the view says so). The tab has no
   primary in 2.0 (2.4's Up next brings it). In 2.0 the workout options live in a sheet (the tab's ⋯ menu opens it).

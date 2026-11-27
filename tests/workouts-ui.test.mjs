@@ -18,13 +18,15 @@ import { validateEquipment, validateLibrary } from '../js/core/library.js';
 import { DEFAULT_SETTINGS } from '../js/core/settings.js';
 import * as M from '../js/ui/workouts-model.js';
 import {
-  KIT_CHIPS, WHATS_NEW_RELEASE, applyKit, kitCard, kitDue, kitPressed, markWhatsNewSeen, mountWhatsNew, readUiMemory,
-  saveKit, toggleKit, whatsNewDue, writeUiMemory,
+  KIT_CHIPS, WHATS_NEW_RELEASE, applyKit, dismissKitToast, kitCard, kitDue, kitPressed, markWhatsNewSeen, mountWhatsNew,
+  openKitSheet, readUiMemory, saveKit, toggleKit, whatsNewDue, writeUiMemory,
 } from '../js/ui/whats-new.js';
-import { SECTIONS, workoutsHash, workoutsRoute } from '../js/ui/views/workouts.js';
-import { findWorkout } from '../js/ui/views/workout.js';
+import workoutsView, { SECTIONS, workoutsHash, workoutsRoute } from '../js/ui/views/workouts.js';
+import workoutView, { findWorkout } from '../js/ui/views/workout.js';
 import { dotParts } from '../js/ui/exercise-sheet.js';
 import { createLibraryStore, parentHash, parseRoute, tabTap } from '../js/app.js';
+import { fmtLoad } from '../js/core/format.js';
+import { lastSets } from '../js/train/strength-records.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
@@ -51,6 +53,11 @@ function fakeDom() {
       dataset: { ...(props?.dataset ?? {}) }, disabled: props?.disabled === true,
       setAttribute(k, v) { this.attrs[k] = String(v); },
       getAttribute(k) { return this.attrs[k] ?? null; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      replaceChildren(...kids) {
+        this.children = [];
+        kids.forEach(add);
+      },
       addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); },
       remove() { this.removed = true; },
       click() {
@@ -173,32 +180,66 @@ test('the sheet\'s tags, its easier and harder exercises (only those the catalog
   assert.equal(t('exc.safety'), 'Start light. Stop if anything hurts.');
 });
 
-test('exerciseRecords: best set, longest hold, heaviest, last time — never demo records, skipped or away sets', () => {
+test('exerciseRecords: best set, longest hold, heaviest — never demo records, skipped or away sets; last time as the player', () => {
   const set = (ex, extra) => ({ ex, status: 'done', away: false, mode: 'reps', target: {}, ...extra });
   const records = [
     strengthRecord('s1', NOW - 3 * DAY, [set('push-up', { reps: 12 }), set('push-up', { reps: 14 }),
       set('plank', { mode: 'time', sec: 45 })]),
     strengthRecord('s2', NOW - DAY, [set('push-up', { reps: 10 }), set('push-up', { reps: 9 }),
       set('push-up', { reps: 30, status: 'skipped' }), set('push-up', { reps: 40, away: true }),
-      set('plank', { mode: 'time', sec: 30 })]),
+      set('plank', { mode: 'time', sec: 30 }), set('plank', { mode: 'time', sec: 60, away: true })]),
     strengthRecord('s3', NOW - 2 * DAY, [set('push-up', { reps: 50 })], { source: 'sim' }),   // demo: never
     { id: 'r1', startedAt: NOW - 4 * DAY, summary: {} },                                     // a ride
     strengthRecord('s4', NOW - 5 * DAY, [set('band-bicep-curl', { reps: 12, kg: 8, target: { pair: true } })]),
   ];
   const push = M.exerciseRecords(records, 'push-up');
-  assert.deepEqual(push.best, { reps: 14, at: NOW - 3 * DAY });
+  assert.deepEqual(push.best, { reps: 14, at: NOW - 3 * DAY }, 'the away 40 and the skipped 30 are never a record');
   assert.equal(push.hold, null);
   assert.equal(push.heaviest, null);
-  assert.deepEqual(push.last, { at: NOW - DAY, mode: 'reps', values: [10, 9] }, 'the newest workout, its done sets');
-  assert.equal(text(M.lastValue(push.last)), '10 · 9 reps');
+  // the last time: the newest workout's done sets, as the player's "Last time" (lastSets) lists them — an away set
+  // is a logged set (the rider could fix or skip it on the waiting screen), only never a record
+  assert.deepEqual(push.last, { at: NOW - DAY, mode: 'reps', values: [10, 9, 40] });
+  assert.equal(text(M.lastValue(push.last)), '10 · 9 · 40 reps');
   const plank = M.exerciseRecords(records, 'plank');
-  assert.deepEqual(plank.hold, { sec: 45, at: NOW - 3 * DAY });
-  assert.equal(M.lastValue(plank.last), '0:30');
+  assert.deepEqual(plank.hold, { sec: 45, at: NOW - 3 * DAY }, 'the away 1:00 is not the longest hold');
+  assert.equal(M.lastValue(plank.last), '0:30 · 1:00');
   const curl = M.exerciseRecords(records, 'band-bicep-curl');
   assert.deepEqual(curl.heaviest, { kg: 8, pair: true, at: NOW - 5 * DAY });
   assert.equal(text(M.lastValue(curl.last)), '12 reps', 'one set: "12 reps"');
   assert.equal(M.exerciseRecords(records, 'crunch'), null, 'never done: no records section');
   assert.equal(M.exerciseRecords(null, 'push-up'), null);
+  // only away sets: no record, but the exercise was done — its last time shows
+  const awayOnly = M.exerciseRecords([strengthRecord('s5', NOW - DAY, [set('crunch', { reps: 15, away: true })])],
+    'crunch');
+  assert.deepEqual(awayOnly, { best: null, hold: null, heaviest: null,
+    last: { at: NOW - DAY, mode: 'reps', values: [15] } });
+});
+
+test('exerciseRecords reads sets as strength-records.js does: lastSets() for the last time, pairOf() for a pair, no weight = none', () => {
+  const set = (ex, extra) => ({ ex, block: 0, status: 'done', away: false, mode: 'reps', target: {}, ...extra });
+  const workout = { id: 'sw-db', blocks: [{ kind: 'main', items: [{ ex: 'band-bicep-curl', mode: 'reps', reps: 10,
+    load: { kg: 6, pair: true } }] }] };
+  const curl = (extra) => set('band-bicep-curl', { reps: 10, ...extra });
+  const records = [
+    // the newest: the rider logged the curls without a weight ("what you did"): none lifted, whatever the target said
+    strengthRecord('s9', NOW - DAY, [curl({ kg: null, target: { reps: 10, kg: 12 } })]),
+    // older: a pair of 6 kg dumbbells known only from the workout's item (no pair on the set or its target)
+    { ...strengthRecord('s8', NOW - 2 * DAY, []),
+      strength: { v: 1, workout, sets: [curl({ kg: 6, target: { reps: 10, kg: 6 } })] } },
+  ];
+  const rec = M.exerciseRecords(records, 'band-bicep-curl');
+  assert.deepEqual(rec.heaviest, { kg: 6, pair: true, at: NOW - 2 * DAY },
+    'not the 12 kg target of a set logged without weight');
+  assert.equal(fmtLoad(rec.heaviest.kg, 'metric', { pair: rec.heaviest.pair }), '2 × 6 kg');
+  // one reader of "last time": the sheet says what the player says
+  const all = [...records, strengthRecord('s7', NOW - 3 * DAY, [set('push-up', { reps: 12 }),
+    set('push-up', { reps: 11, away: true }), set('plank', { mode: 'time', sec: 40 })])];
+  for (const id of ['band-bicep-curl', 'push-up', 'plank']) {
+    const want = lastSets(all, [id])[id];
+    const got = M.exerciseRecords(all, id).last;
+    assert.equal(got.at, want[0].at, id);
+    assert.deepEqual(got.values, want.map((s) => (s.mode === 'time' ? s.sec : s.reps)), id);
+  }
 });
 
 test('days in words: today, yesterday, else "Tue 24 Nov" (DATE_LOCALE); another year adds it', () => {
@@ -508,6 +549,89 @@ test('the card: chips toggle, Done waits for a chip, then saves; the close butto
   }
 });
 
+test('the card\'s Done keeps the keyboard focus while it saves (aria-disabled, never disabled), saves once, and comes back after a refusal', async () => {
+  const dom = fakeDom();
+  const storage = memoryStorage();
+  const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    let calls = 0;
+    let settle = null;
+    const library = {
+      get: () => validateLibrary(null),
+      // a save that waits: the 'library' redraw of the tab runs while the button still holds the focus
+      update: (fn) => {
+        calls += 1;
+        return new Promise((resolve, reject) => {
+          settle = (code) => (code ? reject(Object.assign(new Error(code), { code })) : resolve(fn({ equipment: {} })));
+        });
+      },
+    };
+    const toasts = [];
+    const ctx = { dom, library, ui: { toast: (msg) => toasts.push(msg) } };
+    const nodes = dom.all(kitCard(ctx));
+    const done = nodes.find((n) => n.dataset?.fk === 'kit-done');
+    nodes.find((n) => n.dataset?.kit === 'bands').click();
+    const first = done.click();
+    assert.equal(done.disabled, false, 'a disabled button would drop the focus to the page (Chrome)');
+    assert.equal(done.getAttribute('aria-disabled'), 'true');
+    await done.click();
+    assert.equal(calls, 1, 'a second tap while it saves does nothing');
+    settle('readonly');
+    await first;
+    assert.equal(toasts.at(-1), t('wt.kit.readonly'));
+    assert.equal(done.getAttribute('aria-disabled'), null, 'refused: Done works again');
+    const again = done.click();
+    assert.equal(calls, 2);
+    settle(null);
+    await again;
+    assert.equal(toasts.at(-1), t('wt.kit.saved'));
+    assert.equal(done.getAttribute('aria-disabled'), 'true', 'saved: the card goes with the tab\'s redraw');
+    // the source keeps it so: no `done.disabled = true` anywhere in the module
+    assert.doesNotMatch(read('js/ui/whats-new.js'), /done\.disabled = true/);
+  } finally {
+    console.warn = warn;
+    if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('the ⋯ menu\'s My equipment sheet: the answer pressed, Done waits for a chip (an empty answer would bring the card back)', async () => {
+  const dom = fakeDom();
+  const sheets = [];
+  const sheet = (content, opts) => {
+    const s = { content, opts, closed: null };
+    sheets.push(s);
+    return (reason) => { s.closed = reason ?? 'close'; };
+  };
+  const library = createLibraryStore({ kv: memoryKv(), now: () => NOW });
+  await library.update((lib) => { lib.equipment = applyKit(lib.equipment, new Set(['bands'])); });
+  const ctx = { dom, library, ui: { toast() {}, sheet } };
+  openKitSheet(ctx);
+  const s = sheets.at(-1);
+  assert.equal(s.opts.title, t('wt.menu.equipment'));
+  const done = s.opts.actions;
+  const chip = (id) => s.content.flatMap(dom.all).find((n) => n.dataset?.kit === id);
+  assert.equal(chip('bands').attrs['aria-pressed'], 'true', 'the saved answer is pressed');
+  assert.equal(done.disabled, false);
+  chip('bands').click();
+  assert.equal(done.disabled, true, 'every chip let go: Done waits');
+  await done.click();
+  assert.deepEqual(library.get().equipment.kinds, ['band'], 'nothing saved');
+  assert.equal(kitDue({ library: library.get(), ui: {} }), false, 'still answered: no first-visit card');
+  assert.equal(s.closed, null);
+  chip('nothing').click();
+  assert.equal(done.disabled, false);
+  await done.click();
+  assert.deepEqual(library.get().equipment.kinds, ['none'], 'Nothing is an answer');
+  assert.equal(s.closed, 'done');
+  // a phone that never answered: nothing pressed, Done waits from the start
+  openKitSheet({ dom, library: createLibraryStore({ kv: memoryKv(), now: () => NOW }), ui: { toast() {}, sheet } });
+  assert.equal(sheets.at(-1).opts.actions.disabled, true);
+});
+
 // ---- what's new --------------------------------------------------------------------------------------------------------
 
 test('what\'s new: due once per release, never during an activity; closing, opening Workouts or a visit remembers it', () => {
@@ -604,6 +728,93 @@ test('a " · " line wraps at its separators: one inline part per item', () => {
   assert.equal(dotParts(dom.h, 'one').length, 1);
 });
 
+test('a double tap on Start or a play button starts once, and never says "Another activity is running" over the player', () => {
+  const dom = fakeDom();
+  const prevLs = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true });
+  const prevRaf = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = () => 0;
+  try {
+    let live = null;
+    const starts = [];
+    const toasts = [];
+    const ctx = {
+      dom, settings: DEFAULT_SETTINGS, library: createLibraryStore({ kv: memoryKv(), now: () => NOW }),
+      router: { go() {}, back() {} },
+      ui: { toast: (msg) => toasts.push(msg) },
+      activity: () => live,
+      // as train-controller.js start(): refused while a workout runs (the first tap's, while the player opens)
+      train: { start: (def) => { starts.push(def); if (live) return false; live = 'strength'; return true; } },
+    };
+    const root = dom.h('main', {});
+    workoutView.mount(root, ctx, { id: 'st-core-10', query: {} });
+    const start = dom.all(root).find((n) => n.dataset?.fk === 'start');
+    start.click();
+    start.click();
+    assert.equal(starts.length, 1, 'the workout page starts once');
+    assert.equal(starts[0].from, '#/workout/st-core-10');
+    assert.equal(starts[0].workout, strengthWorkoutById('st-core-10'));
+    assert.deepEqual(toasts, [], 'no "Another activity is running" over the player that just opened');
+    workoutView.unmount();
+    live = null;
+    workoutsView.mount(root, ctx, { query: {} });
+    const play = dom.all(root).find((n) => n.dataset?.fk === 'play-strength-st-7min');
+    play.click();
+    play.click();
+    assert.equal(starts.length, 2, 'the row\'s play button starts once');
+    assert.equal(starts[1].from, '#/workouts');
+    assert.deepEqual(toasts, []);
+    workoutsView.unmount();
+    // a real refusal (another activity runs) still says so, and the next tap may try again
+    workoutsView.mount(root, ctx, { query: {} });
+    const other = dom.all(root).find((n) => n.dataset?.fk === 'play-strength-st-full-body');
+    other.click();
+    assert.deepEqual(toasts, [t('wt.busy')]);
+    live = null;
+    other.click();
+    assert.equal(starts.length, 4);
+    assert.equal(starts[3].workout.id, 'st-full-body');
+    workoutsView.unmount();
+  } finally {
+    workoutView.unmount();
+    workoutsView.unmount();
+    if (prevRaf) globalThis.requestAnimationFrame = prevRaf;
+    else delete globalThis.requestAnimationFrame;
+    if (prevLs) Object.defineProperty(globalThis, 'localStorage', prevLs);
+    else delete globalThis.localStorage;
+  }
+});
+
+test('the "Saved… in the Workouts menu" toast goes when that menu opens (over the sheet it would cover My equipment)', async () => {
+  const dom = fakeDom();
+  const prevLs = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { value: memoryStorage(), configurable: true });
+  try {
+    let dismissed = 0;
+    const sheets = [];
+    const ctx = {
+      dom, settings: DEFAULT_SETTINGS, library: createLibraryStore({ kv: memoryKv(), now: () => NOW }),
+      router: { go() {}, back() {} },
+      ui: { toast: () => () => { dismissed += 1; }, sheet: (content, opts) => { sheets.push(opts); return () => {}; } },
+    };
+    assert.equal(await saveKit(ctx, new Set(['bands'])), true);
+    const root = dom.h('main', {});
+    workoutsView.mount(root, ctx, { query: {} });
+    const menu = dom.all(root).find((n) => n.dataset?.fk === 'menu');
+    menu.click();
+    assert.equal(sheets.at(-1).title, t('tab.workouts'), 'the ⋯ menu opened');
+    assert.equal(dismissed, 1, 'and the toast that pointed to it went');
+    menu.click();
+    assert.equal(dismissed, 1, 'once: nothing left to dismiss');
+    dismissKitToast();
+    assert.equal(dismissed, 1);
+  } finally {
+    workoutsView.unmount();
+    if (prevLs) Object.defineProperty(globalThis, 'localStorage', prevLs);
+    else delete globalThis.localStorage;
+  }
+});
+
 test('the views start a workout through ctx.train.start({ workout, from }) and say so when another activity runs', () => {
   for (const file of ['js/ui/views/workouts.js', 'js/ui/views/workout.js']) {
     const src = read(file);
@@ -691,4 +902,17 @@ test('css/workouts.css: tokens only (no colour literal), every stage and thumbna
   assert.match(css, /\.exs-stage \{[^}]*background: var\(--c-stage\)/);
   assert.match(css, /\.exs-stage \{[^}]*height: 280px/);
   assert.match(css, /@media \(max-height: 699px\) \{ \.exs-stage \{ height: 240px; \} \}/);
+});
+
+test('css/workouts.css: every figure box is one track of its own size, so a wide tile scales its still down instead of cutting it', () => {
+  // An auto grid track grows to the SVG's width ÷ aspect ratio: a 185 px tile (844 × 390, three columns) made the still
+  // 138 px tall in its 120 px box, and the box cut its feet, hands and floor off.
+  const css = read('css/workouts.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const box = /:is\(\.wt-thumb, \.wt-figs__one, \.exc-tile__fig, \.wp-ex__fig, \.exs-variant__thumb\) \{([^}]*)\}/.exec(css);
+  assert.ok(box, 'the figure boxes\' rule');
+  assert.match(box[1], /display: grid;/);
+  assert.match(box[1], /grid-template: minmax\(0, 1fr\) \/ minmax\(0, 1fr\);/);
+  assert.match(box[1], /overflow: hidden;/);
+  assert.match(css, /:is\(\.wt-thumb, [^)]*\) > svg\.fig \{[^}]*width: 100%; height: 100%;/);
+  assert.match(css, /\.exc-tile__fig \{[^}]*height: 120px/);
 });

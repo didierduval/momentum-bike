@@ -41,6 +41,7 @@ class WorkoutView {
     this.closers = new Set();
     this.records = null;
     this.noteOpen = false;
+    this.started = false;   // Start worked: this page is on its way out
     this.build();
     this.render();
     const ev = ctx.events;
@@ -182,11 +183,15 @@ class WorkoutView {
 
   start() {
     const ctx = this.ctx;
+    // a second tap while the player opens (a double tap, a slow first load of the player): the workout runs already,
+    // so no "Another activity is running" over it
+    if (this.started) return;
     const workout = this.workout();
     if (!workout) return;
     // inside the tap: the player's get-ready voice and tones may play (ctx.train.start unlocks audio)
     const ok = ctx.train?.start?.({ workout, from: `#/workout/${encodeURIComponent(workout.id)}` }) === true;
-    if (!ok) {
+    if (ok) this.started = true;
+    else {
       let busy = false;
       try { busy = typeof ctx.activity === 'function' && ctx.activity() !== null; } catch { busy = false; }
       ctx.ui?.toast?.(t(busy ? 'wt.busy' : 'err.generic'), { kind: 'warn' });

@@ -2,8 +2,8 @@
 // figure (js/ui/figure.js, in time with the exercise's tempo) and its 48 px pause button, the name, tags for the
 // equipment, the props, the body areas and each side, USUAL (the default sets × the usual reps or seconds and the one
 // default rest), HOW TO (the three tips), EASIER AND HARDER (they open in the same sheet, with a way back), YOUR
-// RECORDS once done (best set, longest hold, heaviest, last time — worked out from the stored workouts, never demo
-// records or sets that ended while away), and the safety line "Start light. Stop if anything hurts." Still pictures
+// RECORDS once done (best set, longest hold, heaviest — never demo records or sets that ended while away — and the
+// last time as the player shows it), and the safety line "Start light. Stop if anything hurts." Still pictures
 // (Settings' Moving pictures off, or the phone's reduced motion): start and end side by side, no pause button. A
 // figure not drawn yet shows the dumbbell icon instead. Opened from a catalogue tile, a workout-page row, the player's
 // ⋯ "How to do this exercise", the editor's and picker's ⓘ (2.1); deep link #/workouts?ex=<id>. The footer by
@@ -143,7 +143,7 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
         rec.hold && recordRow('exc.longest', fmtDuration(rec.hold.sec), rec.hold.at),
         rec.heaviest && recordRow('exc.heaviest', fmtLoad(rec.heaviest.kg, units, { pair: rec.heaviest.pair }),
           rec.heaviest.at),
-        recordRow('exc.last', lastValue(rec.last), rec.last.at)));
+        rec.last && recordRow('exc.last', lastValue(rec.last), rec.last.at)));
   };
 
   const loadRecords = () => {

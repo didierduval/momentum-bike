@@ -2713,15 +2713,19 @@ PLANS
   (`wt.seeAll`) shows past five. The Library lists the strength workouts themselves (four in 2.0) and the bike
   library as one row.
 - **⋯ menu** (a sheet of list rows): Workout options (the player's options sheet, §5.16) · My equipment (in 2.0 the
-  chips below in a sheet; 2.1's My equipment replaces it) · How workouts count (the weekly goal's explanation, §9.6).
+  chips below in a sheet, the rider's answer pressed, its Done waiting for a chip as the card's — an empty answer
+  would bring the card back; 2.1's My equipment replaces it) · How workouts count (the weekly goal's explanation,
+  §9.6).
 - **What do you have at home?** (the first visit; `.card.wt-kit`): eight chips, Mat · Chair · Bands · Mini-band ·
   Dumbbells · Kettlebell · Door anchor · Nothing — the F1 equipment words, and the H9 block's "Bands" and "Nothing".
   Nothing clears the others and any other chip clears Nothing; Done (`.btn--sm`, waiting for a chip) writes the
   answer into My equipment — `kinds` (band, mini-band, dumbbells, kettlebell; Nothing = body weight only) and `props`
   (mat, chair, door anchor; other props kept) of kv `'library'`, through `ctx.library.update(fn)` — then the toast
-  `wt.kit.saved`, and the card goes for good (on every phone the library reaches). A library saved by a newer Momentum
-  (`wt.kit.readonly`) or one over 512 KB (`wt.kit.full`) refuses, nothing changes. ✕ ("Not now") hides it on this
-  phone (`momentum.ui` `kitClosed`). In 2.0 the answer feeds the workout page's "Needs …" line; band colours and
+  `wt.kit.saved` (it goes as soon as the ⋯ menu it names opens, whose My equipment row it would cover), and the card
+  goes for good (on every phone the library reaches), the keyboard focus moving to the page's heading (Done stays
+  focusable while it saves, `aria-disabled`, so the focus never drops to the page). A library saved by a newer
+  Momentum (`wt.kit.readonly`) or one over 512 KB (`wt.kit.full`) refuses, nothing changes. ✕ ("Not now") hides it on
+  this phone (`momentum.ui` `kitClosed`). In 2.0 the answer feeds the workout page's "Needs …" line; band colours and
   weights come with My equipment in 2.1.
 - **What's new on Ride home** (§9.27, PLAN §4.10): one `.card.card--accent.whatsnew` in the slot after the recap,
   backup and plan cards — "New: workouts with your body weight and bands", a line, "Open Workouts" (`.btn--sm`; the
@@ -2776,7 +2780,8 @@ CIRCUIT · 1 ROUND                                            h2.overline per bl
   (§5.14) over the page.
 - **Start workout**: `ctx.train.start({ workout, from: '#/workout/<id>' })` inside the tap; the player opens
   (`#/train`, §5.16). Refused while another activity runs: the toast `wt.busy` (the router normally pins the live
-  activity's own route, so this is a safeguard).
+  activity's own route, so this is a safeguard). Once it has started, a second tap while the player opens (a double
+  tap) does nothing — no `wt.busy` over the workout it just started; the tab's play buttons do the same.
 - **Last done** (`wp.lastDone`): the newest non-demo strength record that ran this workout (`strength.workout.id`),
   "today" / "yesterday" / "Tue 24 Nov" (DATE_LOCALE) and the clock time; it follows saves and deletions.
 - **Unknown id**: "This workout isn't on this phone." (`wp.missing`) and Open Workouts.
@@ -2850,9 +2855,11 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
   still and "Easier · Knee push-up" (`exc.easier` / `exc.harder`). It opens that exercise in the same sheet, scrolled
   to the top with the focus on the new name, and "Back to {name}" (`exc.backTo`) returns.
 - **YOUR RECORDS**, once the exercise was done: Best set (most reps in one set), Longest hold, Heaviest (through
-  `format.fmtLoad`) and Last time (that workout's sets of it, "12 · 12 · 10 reps" or "0:30 · 0:30"), each with its
-  day — worked out from the stored workouts at each opening, nothing stored; never demo records, skipped sets or sets
-  that ended while away (D35).
+  `format.fmtLoad`, a pair "2 × 8 kg") and Last time (the done sets of the newest workout that has it, "12 · 12 · 10
+  reps" or "0:30 · 0:30" — F2's `lastSets()`, the player's "Last time"), each with its day — worked out from the
+  stored workouts at each opening, nothing stored; never demo records or skipped sets, and a set that ended while
+  away is never a record (D35), though Last time lists it as the player does. A set logged without a weight lifted
+  none, whatever its target said.
 - **Footer by context**: none in 2.0 — from a tile (`catalogue`), a workout-page row (`workout`), the player's ⋯
   (`player`) or the deep link it closes with Back, Esc, the scrim or a drag; 2.1 adds Add to workout (the picker) and
   Add to a workout… (the catalogue).

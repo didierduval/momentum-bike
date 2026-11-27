@@ -15,6 +15,8 @@ import { STRENGTH_LIBRARY } from '../core/strength-library.js';
 import { workoutRange, workoutSec } from '../core/workouts.js';
 import { DATE_LOCALE, EN_DASH, fmtDuration, fmtLoad, isNum } from '../core/format.js';
 import { DONE_STATUSES, counted, isStrength } from '../core/activity.js';
+import { lastSets } from '../train/strength-records.js';
+import { pairOf } from '../train/strength-summary.js';
 
 /** The catalogue's area chips in the UX order (UX §5.14; AREAS of js/core/exercises.js is the data order). */
 export const AREA_ORDER = Object.freeze(['legs', 'glutes', 'core', 'chest', 'back', 'shoulders', 'arms', 'full', 'cardio',
@@ -260,11 +262,11 @@ export function missingEquipment(eq, equipment) {
     ...list(eq?.props).filter((p) => ASKED_PROPS.includes(p) && !props.includes(p))].map((k) => `equip.short.${k}`);
 }
 
-/** The figure of a workout's thumbnail: its first main exercise with a figure (else the first exercise's). */
+/** The figures to try for a workout's thumbnail: its main exercises' figures in order (the view draws the first one
+ * drawn yet, else the dumbbell icon). */
 function thumbFig(w) {
   const items = list(w.blocks).filter((b) => b.kind === 'main').flatMap((b) => b.items);
-  const figs = items.map((it) => exerciseOf(it.ex, w)?.fig).filter((f) => typeof f === 'string' && f);
-  return figs;
+  return items.map((it) => exerciseOf(it.ex, w)?.fig).filter((f) => typeof f === 'string' && f);
 }
 
 /** A library workout's name and note are copy keys; an own workout's are typed. */
@@ -528,22 +530,26 @@ export function workoutPage(workout, { equipment = null, defaults = {}, units = 
 
 // ---- an exercise's records (the sheet's YOUR RECORDS) ----------------------------------------------------------------
 
-/** The done sets of an exercise that count for records: done or partial, not ended while away. */
+/** The done sets of an exercise that count for records: done or partial, not ended while away (D35: never a PR). */
 function recordSets(r, id) {
   return list(r.strength?.sets).filter((s) => isObj(s) && s.ex === id && DONE_STATUSES.includes(s.status)
     && s.away !== true);
 }
 
-const own = (s, key) => (s[key] !== undefined && s[key] !== null ? s[key] : s.target?.[key]);
+/** A set's own value, else its target's when the set leaves it out (as strength-records.js reads a set): a set
+ * logged without a weight (null) lifted none, whatever its target said. */
+const own = (s, key) => (s[key] !== undefined ? s[key] : s.target?.[key]);
 
 /**
- * An exercise's records from the stored workouts (UX §5.14; worked out, nothing stored; never demo records or sets
- * that ended while away): the best set (most reps), the longest hold, the heaviest weight (for ≥ 1 rep), and the
- * last time (that workout's sets of it and its day). Null when the exercise was never done.
+ * An exercise's records from the stored workouts (UX §5.14; worked out, nothing stored, never demo records): the best
+ * set (most reps), the longest hold and the heaviest weight (for ≥ 1 rep) — never from a set that ended while away
+ * (D35) — and the last time: the done sets of the newest workout that has it, as the player's "Last time" shows them
+ * (strength-records.js lastSets(), the one reader of "last time"). Null when the exercise was never done.
  * @param {object[]} records every stored record
  * @param {string} id the exercise's id
  * @returns {null|{ best: { reps: number, at: number }|null, hold: { sec: number, at: number }|null,
- *   heaviest: { kg: number, pair: boolean, at: number }|null, last: { at: number, mode: string, values: number[] } }}
+ *   heaviest: { kg: number, pair: boolean, at: number }|null,
+ *   last: { at: number, mode: string, values: number[] }|null }}
  */
 export function exerciseRecords(records, id) {
   const rs = list(records).filter((r) => counted(r) && isStrength(r) && Array.isArray(r.strength?.sets))
@@ -551,15 +557,8 @@ export function exerciseRecords(records, id) {
   let best = null;
   let hold = null;
   let heaviest = null;
-  let last = null;
   for (const r of rs) {
-    const sets = recordSets(r, id);
-    if (!sets.length) continue;
-    if (!last) {
-      const mode = sets[0].mode === 'time' ? 'time' : 'reps';
-      last = { at: r.startedAt, mode, values: sets.map((s) => own(s, mode === 'time' ? 'sec' : 'reps')).filter(isNum) };
-    }
-    for (const s of sets) {
+    for (const s of recordSets(r, id)) {
       const reps = own(s, 'reps');
       const sec = own(s, 'sec');
       const kg = own(s, 'kg');
@@ -568,12 +567,16 @@ export function exerciseRecords(records, id) {
       } else if (isNum(reps) && reps > 0) {
         if (!best || reps > best.reps) best = { reps: Math.round(reps), at: r.startedAt };
         if (isNum(kg) && kg > 0 && (!heaviest || kg > heaviest.kg)) {
-          heaviest = { kg, pair: s.target?.pair === true, at: r.startedAt };
+          heaviest = { kg, pair: pairOf(s, r.strength.workout), at: r.startedAt };
         }
       }
     }
   }
-  return last ? { best, hold, heaviest, last } : null;
+  const sets = typeof id === 'string' ? lastSets(rs, [id])[id] ?? [] : [];
+  const mode = sets[0]?.mode === 'time' ? 'time' : 'reps';
+  const values = sets.map((s) => (mode === 'time' ? s.sec : s.reps)).filter((v) => isNum(v) && v > 0);
+  const last = values.length ? { at: sets[0].at, mode, values } : null;
+  return best || hold || heaviest || last ? { best, hold, heaviest, last } : null;
 }
 
 /**
