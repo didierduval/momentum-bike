@@ -1050,8 +1050,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   a newer app's exercises, sessions and challenges as they are (a release that changes the workout model raises `v`);
   a newer `v` is read with this app's rules and marked `readOnly`, the stored record staying untouched (writes
   refused, a backup copies the stored record) — merges (Restore › Merge: by id, the phone's items
-  first and kept, then the file's new ids up to the caps; equipment field by field: kinds, props and weights joined,
-  bands by id with the phone's first; a newer library on either side is not merged) and resolves equipment
+  first and kept, then the file's new ids up to the caps; equipment field by field: kinds, props and weights joined
+  (a full weight list keeps the phone's), bands by id with the phone's first; a newer library on either side is not
+  merged) and resolves equipment
   (`nearestBand`, `nearestWeight`: the closest, the lighter on a tie). Bands are `b1`…`b8`, mini-bands `m1`…`m6`, with a
   level 1–5 (`BAND_LEVELS`: extra light … extra heavy) and a colour of `BAND_COLOURS` (copy keys `band.level.*`,
   `band.color.*`), never kilograms; dumbbells (≤ 12, 0.5–50 kg) and kettlebells (≤ 8, 2–48 kg) are stored to 0.01 kg so

@@ -231,6 +231,15 @@ test('mergeLibrary: equipment field by field — kinds, props and weights joined
   const many = Lib.mergeLibrary({ equipment: { dumbbells: Array.from({ length: 10 }, (_, i) => i + 1) } },
     { equipment: { dumbbells: [20, 22, 24, 26] } });
   assert.equal(many.equipment.dumbbells.length, 12);
+  // … and a full list keeps the phone's weights: lighter ones from the backup never push the phone's heavy ones out
+  const rack = Array.from({ length: 12 }, (_, i) => 10 + 2 * i);                 // 10 … 32 kg
+  assert.deepEqual(Lib.mergeLibrary({ equipment: { dumbbells: rack } }, { equipment: { dumbbells: [2, 4] } })
+    .equipment.dumbbells, rack);
+  const almost = Lib.mergeLibrary({ equipment: { dumbbells: rack.slice(1) } }, { equipment: { dumbbells: [2, 4, 10] } });
+  assert.deepEqual(almost.equipment.dumbbells, [2, ...rack.slice(1)], 'the room left takes the backup\'s first');
+  const bells = [8, 12, 16, 20, 24, 28, 32, 36];
+  assert.deepEqual(Lib.mergeLibrary({ equipment: { kettlebells: bells } }, { equipment: { kettlebells: [4, 6] } })
+    .equipment.kettlebells, bells);
 });
 
 test('mergeLibrary: a newer library on either side is not merged: the phone\'s comes back as it is', () => {

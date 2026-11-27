@@ -164,6 +164,18 @@ test('validateBlock: kind, format, rounds and round rest defaulted and clamped; 
   for (const raw of [null, 'block', [], 3]) assert.equal(S.validateBlock(raw), null);
 });
 
+test('validateItem and validateBlock never throw: a throwing getter or proxy is dropped like any junk', () => {
+  const angry = new Proxy({}, { get() { throw new Error('boom'); } });
+  assert.equal(S.validateItem(angry), null);
+  assert.equal(S.validateItem({ ex: 'squat', mode: 'reps', get reps() { throw new Error('boom'); } }), null);
+  assert.equal(S.validateBlock(angry), null);
+  assert.deepEqual(S.validateBlock({ items: [angry, item('ok')] }).items.map((it) => it.ex), ['ok']);
+  assert.equal(S.validateBlock({ items: [item('ok')], get rounds() { throw new Error('boom'); } }), null);
+  // inside a workout the bad item goes and the rest stays
+  const w = S.validateStrengthWorkout(workout([block([angry, item('ok')])]));
+  assert.deepEqual(w.blocks[0].items.map((it) => it.ex), ['ok']);
+});
+
 // ---- validation: workouts -----------------------------------------------------------------------------------------------
 
 test('validateStrengthWorkout: ids, names, note, language, source and intensity', () => {

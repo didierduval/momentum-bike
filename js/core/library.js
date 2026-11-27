@@ -170,9 +170,9 @@ function plainData(v, depth) {
 /**
  * Merge a backup's library into the phone's (Restore › Merge): each list by id — the phone's items first and kept as
  * they are, then the backup's items of new ids, up to the cap; equipment field by field (kinds, props and weights
- * joined; bands by id, the phone's first; the phone's pairs unless it lists no dumbbells). A newer library on either
- * side cannot be merged item by item: the phone's is returned as it is. (Replace takes the file's library only when
- * the file has one: js/data, not here.)
+ * joined — a full list keeps the phone's weights; bands by id, the phone's first; the phone's pairs unless it lists
+ * no dumbbells). A newer library on either side cannot be merged item by item: the phone's is returned as it is.
+ * (Replace takes the file's library only when the file has one: js/data, not here.)
  * @param {Library} phone
  * @param {Library} incoming
  * @returns {Library}
@@ -205,10 +205,16 @@ function mergeEquipment(a, b) {
     props: [...a.props, ...b.props],
     bands: [...a.bands, ...b.bands.filter((x) => !haveBands.has(x.id))],
     minibands: [...a.minibands, ...b.minibands.filter((x) => !haveMinis.has(x.id))],
-    dumbbells: [...a.dumbbells, ...b.dumbbells],
+    dumbbells: joinWeights(a.dumbbells, b.dumbbells, LIM.dumbbells),
     pairs: a.dumbbells.length || !b.dumbbells.length ? a.pairs : b.pairs,
-    kettlebells: [...a.kettlebells, ...b.kettlebells],
+    kettlebells: joinWeights(a.kettlebells, b.kettlebells, LIM.kettlebells),
   });
+}
+
+/** The phone's weights, then the backup's other weights while the cap has room (never pushing the phone's out). */
+function joinWeights(mine, theirs, cap) {
+  const have = new Set(mine);
+  return [...mine, ...theirs.filter((v) => !have.has(v)).slice(0, Math.max(0, cap - mine.length))];
 }
 
 /**

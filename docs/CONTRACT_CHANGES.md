@@ -894,7 +894,8 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
 **The numbers of a done workout — `js/train/strength-summary.js`, `js/train/strength-records.js`** (pure,
 `tests/strength-summary.test.mjs`, `tests/strength-records.test.mjs`; record shape §6.1).
 ```js
-summarizeStrength(runOrRecord, { profile = settings.profile, rpe = null, metOf = null, streams = null }) → StrengthSummary
+summarizeStrength(runOrRecord, { profile = settings.profile, rpe, metOf = null, streams = null }) → StrengthSummary
+  // rpe: 1–10 = that rating; null = none (a cleared rating → the 'est' load); left out = the record's own rpe
   // { elapsedSec, movingSec, pausedSec, workSec, restSec, sets, reps, volumeKg, kcal, kcalSource: 'met'|'hr'|null,
   //   avgHr, maxHr, hrCoverage, hrZoneSecs, load, loadSource: 'rpe'|'est', weightKg, profileMaxHr, distanceM: null }
 SUMMARY_RULES = { restExtraSec: 60, hrMinReadings: 60, hrMinCoverage: 0.5, hrGate: [30, 240] }
@@ -909,17 +910,21 @@ lastSets(records, exerciseIds, { before = Infinity }) → { [ex]: [{ recordId, a
 - **`summarizeStrength`** reads `run` = the engine's result `{ startedAt, endedAt, pausedSec, workout, sets, hr }` or a
   saved record (`strength.workout`, `strength.sets`, `rpe`, `summary.pausedSec`, `summary.weightKg`) — the same numbers
   either way, from the record's own fields only. Sets count done when their status is in `activity.DONE_STATUSES`.
-  `workSec` = Σ the done sets' `sec` (their span `t1 − t0` without one); `restSec` = Σ every set's `rest`; `movingSec`
-  = workSec + Σ min(rest, plan + 60) + the running time no set or rest holds (get-ready, switches: the session clock to
-  the end of the last set or rest, minus the sets' spans and the rests), ≤ elapsedSec — the plan is the set's
-  `restPlan` when stored, else `restAfter()` of the workout (found by `set.item`, else by `ex` in its block); skipped
-  sets and the idle part of a rep set count nothing. `pausedSec`: given, else wall − session clock; `elapsedSec`: wall,
-  else clock + paused. `reps`: Σ the done rep sets'; `volumeKg`: Σ reps × kg × 2 for a pair (`pairOf`: the set's
-  `pair`, its target's, else its item's load), null without weights. `kcal`: Keytel (`power-model.kcalFromHr`, an
-  unknown sex averaging the equations) on the average of the gated readings × active time when ≥ 60 readings cover
-  ≥ half the clock and age and weight are known (`'hr'`), else MET × weight × active hours with the done sets' MET
-  (`metOf`, the catalogue's, an own exercise's) weighted by work seconds, `INTENSITY_MET` when none is known (`'met'`);
-  null without a weight. `load` = 100 × active h × (RPE/10)² — the rating (`rpe`, else the record's) as `'rpe'`, else
+  `workSec` = Σ the done sets' `sec` (their span `t1 − t0` without one); `restSec` = Σ every set's `rest` and
+  `restBefore`; `movingSec` = workSec + Σ min(rest, plan + 60) + Σ min(restBefore, `restBeforePlan` (default 0) + 60)
+  + the running time no set or rest holds (get-ready, switches: the session clock to the end of the last set or rest,
+  minus the sets' spans and the rests), ≤ elapsedSec — the plan is the set's `restPlan` when stored, else
+  `restAfter()` of the workout (found by `set.item`, else by `ex` in its block). A set's optional `restBefore` holds
+  the rest or waiting before it that no earlier set's `rest` holds — waiting in `await` to start the first set (the
+  page hidden during get-ready, or "Move on by itself" off) — with `restBeforePlan` its plan (0 for a wait); without
+  it that wait would count in full as running time. Skipped sets and the idle part of a rep set count nothing.
+  `pausedSec`: given, else wall − session clock; `elapsedSec`: wall, else clock + paused. `reps`: Σ the done rep sets';
+  `volumeKg`: Σ reps × kg × 2 for a pair (`pairOf`: the set's `pair`, its target's, else its item's load), null
+  without weights. `kcal`: Keytel (`power-model.kcalFromHr`, an unknown sex averaging the equations) on the average
+  of the gated readings × active time when ≥ 60 readings cover ≥ half the clock and age and weight are known
+  (`'hr'`), else MET × weight × active hours with the done sets' MET (`metOf`, the catalogue's, an own exercise's)
+  weighted by work seconds, `INTENSITY_MET` when none is known (`'met'`); null without a weight. `load` = 100 ×
+  active h × (RPE/10)² — the rating (`rpe` when given, else the record's) as `'rpe'`, else
   `INTENSITY_RPE` as `'est'`. Heart rate: average, maximum, coverage of the session clock, seconds per zone
   (`metrics.hrZones` from `profileMaxHr` — the rider's, else Tanaka — and the resting rate under `'hrr'`).
 - **`needsRepair`**: a non-demo strength record of `strength.v` 1 with a sets list whose summary is missing or whose
@@ -969,8 +974,9 @@ nearestWeight(equipment, kg, { kind = 'dumbbell' | 'kettlebell' }) → kg | null
   kettlebells 2–48 kg clamped, to 0.01 kg (pounds survive), once each, lightest first, capped; `pairs` default true.
 - **`mergeLibrary`** (Restore › Merge): both sides validated; a `readOnly` side → the phone's library as it is;
   otherwise each list = the phone's items, then the file's new ids, capped (the phone's are never pushed out);
-  equipment: kinds, props, dumbbells and kettlebells joined (then validated), bands and mini-bands by id with the
-  phone's first, `pairs` the phone's unless it lists no dumbbells; `updatedAt` the later. Replace (not here) takes the
+  equipment: kinds, props, dumbbells and kettlebells joined (then validated; a full weight list keeps the phone's
+  weights, the file's fill the room left), bands and mini-bands by id with the phone's first, `pairs` the phone's
+  unless it lists no dumbbells; `updatedAt` the later. Replace (not here) takes the
   file's library only when the file carries one.
 - **`nearestBand` / `nearestWeight`**: the same level or weight, else the closest, the lighter on a tie, the first
   listed among equal bands; null when the rider lists none (the exercise then runs as body weight with a note) or the

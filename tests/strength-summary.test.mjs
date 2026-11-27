@@ -91,6 +91,31 @@ test('summarizeStrength: the rest cap — the stored plan (with the rider\'s ±1
   assert.equal(Sum.summarizeStrength(run({ workout: null })).movingSec, 150 + (60 + 60 + 60 + 30 + 0) + 10);
 });
 
+test('summarizeStrength: waiting before the first set (restBefore) is a rest planned at 0 s — up to 60 s active', () => {
+  const base = Sum.summarizeStrength(run());
+  // the page was hidden during get-ready: the first set waited 240 s to start (no earlier set holds that wait)
+  const shift = (list, by) => list.map((s) => ({ ...s, t0: s.t0 + by, t1: s.t1 + by }));
+  const waited = shift(SETS(), 240);
+  waited[0] = { ...waited[0], restBefore: 240 };
+  const s = Sum.summarizeStrength(run({ sets: waited, endedAt: START + 745_000 }));
+  assert.equal(s.movingSec, base.movingSec + 60, 'the get-ready counts, the wait 60 s of its 240');
+  assert.equal(s.restSec, base.restSec + 240, 'rest taken: the wait included');
+  assert.equal(s.workSec, base.workSec);
+  // a plan of its own (a rest that lost its set to an Undo): up to that plan + 60 s
+  const orphan = shift(SETS(), 240);
+  orphan[0] = { ...orphan[0], restBefore: 240, restBeforePlan: 30 };
+  assert.equal(Sum.summarizeStrength(run({ sets: orphan, endedAt: START + 745_000 })).movingSec, base.movingSec + 90);
+  // without the field the gap is running time no set or rest holds, as before (the engine should say restBefore)
+  assert.equal(Sum.summarizeStrength(run({ sets: shift(SETS(), 240), endedAt: START + 745_000 })).movingSec,
+    base.movingSec + 240);
+  // the record path reads it the same way, and junk counts nothing
+  assert.deepEqual(Sum.summarizeStrength(record({ endedAt: START + 745_000, strength: { v: 1, workout: WORKOUT,
+    sets: waited } })), s);
+  const junk = SETS();
+  junk[0] = { ...junk[0], restBefore: -5, restBeforePlan: 'x' };
+  assert.equal(Sum.summarizeStrength(run({ sets: junk })).movingSec, base.movingSec);
+});
+
 test('summarizeStrength: skipped sets count nothing; an idle rep set counts its 120 s; switches and get-ready count', () => {
   const skipped = [
     repSet({ set: 1, t0: 10, t1: 40, sec: 30, rest: 60 }),
@@ -213,6 +238,13 @@ test('summarizeStrength: load — rated: 100 × active h × (RPE/10)²; unrated:
   near(Sum.summarizeStrength(record({ rpe: 6 })).load, 100 * h * 0.36, 1e-9);
   assert.equal(Sum.summarizeStrength(record({ rpe: 6 }), { rpe: 10 }).load, 100 * h, 'the rating given wins');
   for (const bad of [0, 11, '8', NaN]) assert.equal(Sum.summarizeStrength(run(), { rpe: bad }).loadSource, 'est', String(bad));
+  // a cleared rating (rpe: null, as detail.js passes it) gives back the estimated load, even on a rated record;
+  // left out, the record's own rating stands
+  const cleared = Sum.summarizeStrength(record({ rpe: 6 }), { rpe: null });
+  assert.equal(cleared.loadSource, 'est');
+  near(cleared.load, 100 * h * 0.25);
+  assert.equal(Sum.summarizeStrength(record({ rpe: 6 }), { rpe: undefined }).loadSource, 'rpe');
+  assert.equal(Sum.summarizeStrength(record({ rpe: 6 }), { rpe: 0 }).loadSource, 'est', 'a rating out of range is none');
   assert.deepEqual(Sum.INTENSITY_RPE, { easy: 3, steady: 5, hard: 7 });
   near(Sum.summarizeStrength(run({ workout: { ...WORKOUT, intensity: 'hard' } })).load, 100 * h * 0.49);
   near(Sum.summarizeStrength(run({ workout: { ...WORKOUT, intensity: 'easy' } })).load, 100 * h * 0.09);

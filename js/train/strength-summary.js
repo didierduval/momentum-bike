@@ -53,13 +53,14 @@ const isDone = (s) => isObj(s) && DONE_STATUSES.includes(s.status);
  * `{ startedAt, endedAt, pausedSec, workout, sets, hr }`) or a saved strength record (`strength.workout`,
  * `strength.sets`, its `rpe`; the summary's pausedSec, which an older app's recalculation keeps, and weightKg).
  * - workSec: Σ the done sets' `sec` (DONE_STATUSES; a set's span t1 − t0 when it has no `sec`); skipped sets count
- *   nothing. restSec: Σ every set's `rest` (rest taken after it, waiting to start included).
- * - movingSec (active): workSec + Σ min(rest, its plan + 60 s) + the running time no set or rest holds (get-ready,
- *   side switches: the session clock up to the end of the last set or rest, minus the sets' spans and the rests).
- *   A rest's plan is the set's `restPlan` (the rest with the rider's ±15 s) when the engine stored it, else the
- *   workout's (strength.restAfter). Never more than elapsedSec.
+ *   nothing. restSec: Σ every set's `rest` (rest taken after it, waiting to start included) and `restBefore` (rest or
+ *   waiting before a set that no earlier set's `rest` holds: waiting to start the first set).
+ * - movingSec (active): workSec + Σ min(rest, its plan + 60 s) + Σ min(restBefore, its `restBeforePlan` (0) + 60 s)
+ *   + the running time no set or rest holds (get-ready, side switches: the session clock up to the end of the last
+ *   set or rest, minus the sets' spans and the rests). A rest's plan is the set's `restPlan` (the rest with the
+ *   rider's ±15 s) when the engine stored it, else the workout's (strength.restAfter). Never more than elapsedSec.
  * - pausedSec: the run's (or the saved summary's), else the wall time the session clock did not count.
- * - kcal: Keytel (kcalFromHr) on the average heart rate over the active time when a strap gave ≥ 60 readings over
+ * - kcal: Keytel (kcalFromHr) on the readings' average, for the active time, when a strap gave ≥ 60 readings over
  *   ≥ half of the running time and age and weight are known (kcalSource 'hr'); else MET × weight × active hours, the
  *   MET being the done sets' MET (`metOf`, else the catalogue's) weighted by their work time, the intensity's when none
  *   is known (kcalSource 'met'); null without a weight.
@@ -67,11 +68,11 @@ const isDone = (s) => isObj(s) && DONE_STATUSES.includes(s.status);
  * @param {object} run
  * @param {{ profile?: object|null, rpe?: number|null, metOf?: ((ex: string) => number|null)|null,
  *   streams?: { t?: number[], hr?: (number|null)[] }|null }} [opts] profile: settings.profile (weightKg, heightCm,
- *   birthYear or age, sex, maxHr, restHr, hrZoneMethod); rpe: the rating (else the record's); streams: the record's
- *   streams when `run` has no `hr`
+ *   birthYear or age, sex, maxHr, restHr, hrZoneMethod); rpe: the rating 1–10, or null for none (a cleared rating:
+ *   the 'est' load) — left out, the record's own `rpe`; streams: the record's streams when `run` has no `hr`
  * @returns {StrengthSummary}
  */
-export function summarizeStrength(run, { profile = null, rpe = null, metOf = null, streams = null } = {}) {
+export function summarizeStrength(run, { profile = null, rpe = undefined, metOf = null, streams = null } = {}) {
   const src = isObj(run) ? run : {};
   const saved = isObj(src.strength) ? src.strength : null;
   const workout = saved ? saved.workout : src.workout;
@@ -89,7 +90,8 @@ export function summarizeStrength(run, { profile = null, rpe = null, metOf = nul
   const hr = hrFigures(src.hr ?? streams, time.clockEnd, prof);
   const intensity = INTENSITY_RPE[workout?.intensity] ? workout.intensity : 'steady';
   const kcal = kcalFigures({ sets, workout, movingSec, prof, hr, intensity, metOf });
-  const rating = [rpe, src.rpe].find((v) => isNum(v) && v >= 1 && v <= 10) ?? null;
+  const given = rpe === undefined ? src.rpe : rpe;
+  const rating = isNum(given) && given >= 1 && given <= 10 ? given : null;
   const hours = movingSec / 3600;
   return {
     elapsedSec,
@@ -116,6 +118,7 @@ export function summarizeStrength(run, { profile = null, rpe = null, metOf = nul
 
 /** Work, rest and active seconds from the sets, and where the session clock ended (null without set times). */
 function timeFigures(sets, workout) {
+  const extra = SUMMARY_RULES.restExtraSec;
   let work = 0;
   let rest = 0;
   let capped = 0;
@@ -126,9 +129,11 @@ function timeFigures(sets, workout) {
     const t1 = isNum(s.t1) ? s.t1 : null;
     const span = t0 !== null && t1 !== null && t1 >= t0 ? t1 - t0 : null;
     const taken = nonNeg(s.rest);
+    // waiting before a set that no earlier set's rest holds (before the first set): a rest planned at 0 s
+    const before = nonNeg(s.restBefore);
     if (isDone(s)) work += isNum(s.sec) && s.sec >= 0 ? s.sec : span ?? 0;
-    rest += taken;
-    capped += Math.min(taken, planOf(s, workout) + SUMMARY_RULES.restExtraSec);
+    rest += taken + before;
+    capped += Math.min(taken, planOf(s, workout) + extra) + Math.min(before, nonNeg(s.restBeforePlan) + extra);
     spans += span ?? 0;
     if (t1 !== null) clockEnd = Math.max(clockEnd ?? 0, t1 + taken);
   }

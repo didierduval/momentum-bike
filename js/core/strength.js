@@ -116,11 +116,19 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /**
  * Validate one item: an exercise id (catalogue or own, by its form: a newer app's exercise is kept), a mode (inferred
  * from reps / sec when missing), its dose clamped to the limits (a missing reps or seconds drops the item), sets 1–10
- * (default 1), rest 0–600 s (default 0), a load and the each-side flag.
+ * (default 1), rest 0–600 s (default 0), a load and the each-side flag. Never throws.
  * @param {unknown} raw
  * @returns {StrengthItem|null}
  */
 export function validateItem(raw) {
+  try {
+    return validateItemInner(raw);
+  } catch {
+    return null;   // a getter or a proxy that throws: nothing valid
+  }
+}
+
+function validateItemInner(raw) {
   if (!isObj(raw)) return null;
   const ex = typeof raw.ex === 'string' && STRENGTH_ID_RE.test(raw.ex) ? raw.ex : null;
   if (!ex) return null;
@@ -158,10 +166,19 @@ function validateLoad(raw) {
 /**
  * Validate one block: kind (else 'main'), format (else 'circuit' with rounds > 1, 'sets' otherwise), rounds 1–20
  * (default 1), round rest 0–600 s (default 0), its items validated and the first 12 kept; null without an item.
+ * Never throws.
  * @param {unknown} raw
  * @returns {StrengthBlock|null}
  */
 export function validateBlock(raw) {
+  try {
+    return validateBlockInner(raw);
+  } catch {
+    return null;
+  }
+}
+
+function validateBlockInner(raw) {
   if (!isObj(raw)) return null;
   const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 4 * L.itemsPerBlock).map(validateItem)
     .filter(Boolean).slice(0, L.itemsPerBlock);
