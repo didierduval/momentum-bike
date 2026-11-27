@@ -32,13 +32,19 @@ function tone(f, at, on, { rel = 80, gain = 0.13, type = 'sine' } = {}) {
 /**
  * The workout's own sounds (UX §8): `count` a short pip at 3, 2 and 1 s left · `step` a rising 660 → 990 Hz pair (a
  * new step: unlike the lap's 880 Hz and the coach's 2 × 990 Hz) · `done` a C-E-G-C run · `beat` the metronome tick, a
- * 1320 Hz triangle blip of about 40 ms. Times in ms.
+ * 1320 Hz triangle blip of about 40 ms. 2.0 strength workouts (PLAN §4.7, UX §7.37; js/ui/strength-audio.js): `go` a
+ * 990 Hz, 150 ms tone (a timed set starts) · `rest` a falling 784 → 523 Hz pair · `pause` 660 Hz · `resume` a rising
+ * 660 → 880 Hz pair. Times in ms.
  */
 export const WORKOUT_TONES = Object.freeze({
   count: Object.freeze([tone(880, 0, 60, { rel: 60 })]),
   step: Object.freeze([tone(660, 0, 90), tone(990, 100, 150, { rel: 120 })]),
   done: Object.freeze([523, 659, 784, 1047].map((f, i) => tone(f, i * 110, i === 3 ? 260 : 90, { gain: 0.12 }))),
   beat: Object.freeze([tone(1320, 0, 12, { rel: 30, gain: 0.11, type: 'triangle' })]),
+  go: Object.freeze([tone(990, 0, 150, { rel: 120 })]),
+  rest: Object.freeze([tone(784, 0, 90), tone(523, 100, 150, { rel: 120 })]),
+  pause: Object.freeze([tone(660, 0, 140)]),
+  resume: Object.freeze([tone(660, 0, 80), tone(880, 90, 110, { rel: 120 })]),
 });
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -180,7 +186,7 @@ function schedule(ctx, tones, t0) {
 /**
  * Play one of WORKOUT_TONES now (silent while the page is hidden or before the first tap). A context that has to wake
  * up first plays it only when that takes under 400 ms (a late countdown pip would be wrong).
- * @param {'count'|'step'|'done'} kind
+ * @param {'count'|'step'|'done'|'go'|'rest'|'pause'|'resume'} kind
  * @returns {boolean} whether it is playing or about to
  */
 export function playTone(kind) {
