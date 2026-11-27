@@ -17,6 +17,9 @@ export const WORKOUT_LIMITS = Object.freeze({
   totalSec: 4 * 3600,                                // longest workout
   cadence: Object.freeze({ min: 30, max: 160 }),     // rpm of a target range
   offset: Object.freeze({ min: -10, max: 10 }),      // knob levels from the usual level
+  // 1.3 (UX §7.25): validating without the rider's knob keeps every level a knob can have (Settings › Knob levels
+  // goes up to 32), so a stored workout never loses a level 18 of a 20-level knob; a ride clamps to the knob
+  levels: 32,
   name: 40,                                          // characters
   note: 200,
   custom: 30,                                        // your own workouts kept in settings
@@ -41,10 +44,10 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  * A valid step or null. Seconds are rounded and clamped; a level is clamped to 1…levels; an offset to ±10; a level
  * wins over an offset; a cadence range is ordered and clamped (null when unusable).
  * @param {unknown} step
- * @param {number} [levels] the knob's top level (16 on the TEB6)
+ * @param {number} [levels] the knob's top level (16 on the TEB6); without it, the largest knob Momentum supports
  * @returns {WorkoutStep|null}
  */
-export function validateStep(step, levels = 16) {
+export function validateStep(step, levels = WORKOUT_LIMITS.levels) {
   if (!step || typeof step !== 'object') return null;
   const kind = STEP_KINDS.includes(step.kind) ? step.kind : null;
   if (!kind || !isNum(step.sec)) return null;
@@ -66,12 +69,13 @@ function cadenceRange(c) {
 
 /**
  * A valid workout or null: an id (a–z, 0–9, '-', ≤ 40), a name (trimmed, ≤ 40 characters, not empty), a note
- * (≤ 200), 1–60 valid steps and at most 4 hours in all. Steps that are not valid are dropped.
+ * (≤ 200), 1–60 valid steps and at most 4 hours in all. Steps that are not valid are dropped. Without `levels`
+ * (settings, the recorder) a knob level is kept up to WORKOUT_LIMITS.levels; resolveWorkout() fits it to the knob.
  * @param {unknown} w
  * @param {{ levels?: number }} [opts]
  * @returns {Workout|null}
  */
-export function validateWorkout(w, { levels = 16 } = {}) {
+export function validateWorkout(w, { levels = WORKOUT_LIMITS.levels } = {}) {
   if (!w || typeof w !== 'object') return null;
   const id = typeof w.id === 'string' && ID_RE.test(w.id) ? w.id : null;
   const name = typeof w.name === 'string' ? w.name.trim().replace(/\s+/g, ' ').slice(0, WORKOUT_LIMITS.name) : '';

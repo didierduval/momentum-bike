@@ -1209,6 +1209,50 @@ html:not(:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]) .to
   .remind__days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
 
+/* 1.3 Your own workouts (.sheet--workouts, Settings › Goals › My workouts, UX §7.25, ARCHITECTURE §10 D21): one sheet
+   with three views — the list (.wo-list: a .list of .wo-item rows, each with Ride · Edit · Duplicate · Delete), the
+   library to copy from (.wo-lib) and the editor (.wo-ed: name, note, the .wo-steps rows, Add step / Repeat steps, and
+   in the footer the live total beside Save, .wo-save) — and above it the step sheet (.sheet--wostep) and the repeat
+   sheet (.sheet--worepeat), both a .wo-form. The step type is a .seg of 2 × 2 buttons, one row of four where the
+   sheet is at least 380 px wide (390 px phones, the landscape side sheet). Every target is ≥ 48 px. */
+.wo-head { display: flex; align-items: center; gap: 4px; margin: -8px 0 12px -8px; }
+.wo-head__title { min-width: 0; font-size: var(--fs-h3); line-height: 1.3; }
+.wo-head__title:focus { outline: none; }                  /* focused by script when its view opens, never tabbed to */
+.wo-item .list-row__title { font-weight: var(--fw-bold); }
+.wo-item__actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.wo-ed { display: flex; flex-direction: column; gap: 20px; }
+.wo-ed > .wo-head { margin-bottom: -8px; }                 /* 12 px to the name field, as in the library view */
+textarea.input.wo-ed__note { min-height: 72px; }
+.wo-ed__steps { display: flex; flex-direction: column; gap: 10px; }
+/* A step row: the step itself is a button (number, type, then "2:00 · level 9 · 80–90 rpm") that opens the step
+   sheet; move up / move down are 48 px icon buttons beside it. */
+.wo-step { gap: 0; padding: 4px 4px 4px 0; }
+.wo-step__main { flex: 1; align-self: stretch; display: flex; align-items: center; gap: 12px; min-width: 0;
+                 min-height: 56px; padding: 6px 8px 6px 12px; border-radius: 14px; color: var(--c-text-1); text-align: left;
+                 transition: background-color var(--t-fast) var(--ease); }
+.wo-step__main:active { background-color: var(--c-surface-2); }
+.wo-step__main:focus-visible { outline-offset: -2px; }
+.wo-step__n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+              background: var(--c-surface-2); color: var(--c-text-2); font-size: 13px; font-weight: var(--fw-bold);
+              font-variant-numeric: tabular-nums; }
+.wo-save { display: flex; align-items: center; gap: 12px; }
+.wo-save__total { flex: 1; min-width: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.3;
+                  font-variant-numeric: tabular-nums; }
+.wo-save > .btn { flex: none; min-width: 128px; }
+/* Short windows and the landscape side sheet (under 610 px tall): New workout and Start from a library workout side
+   by side, 56 px tall (the library label on two lines), so the list keeps room above the sticky footer. */
+@media (max-height: 609px) {
+  .wo-start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+  .wo-start > .dq { grid-column: 1 / -1; }
+  .wo-start > .btn { min-height: var(--btn-h); padding-inline: 12px; font-size: 15px; }
+}
+.wo-form { display: flex; flex-direction: column; gap: 20px; container-type: inline-size; }
+.wo-kind.seg { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (min-width: 380px) {
+  .wo-kind.seg { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wo-kind .seg__btn { padding-inline: 4px; }
+}
+
 /* ==========================================================================================================
    11. DATA DISPLAY (§4.8) and HTML-DRAWN CHARTS (§10.4, 10.5, 10.9, 10.10, 10.12)
    ========================================================================================================== */

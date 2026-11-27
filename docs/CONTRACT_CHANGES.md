@@ -113,6 +113,14 @@ ride record's `goal`); `validateRideGoal` validates the workout (unusable → a 
 workout **resolved** on the ride goal (every step an absolute `level`, `offset: null`, clamped to the bike's knob), so
 the snapshot, the ride record and its summary hold the levels ridden; `goals.ride` keeps the workout as chosen. The
 recorder, like `validateRideGoal`, takes a workout goal's `value` from its workout (`workoutSec`), whatever it was given.
+1.3 your own workouts (Settings › Goals › My workouts, UX §7.25, ARCHITECTURE §10 D21): `training.custom` holds what
+the editor saves — source `'custom'`, an id `'my-<base-36 time>'` (`newWorkoutId`, unique in the list), every step with
+an absolute `level` (1…`bike.levels`) or `null` ("your choice") and never an `offset`, `cadence` a range or `null`;
+intensity `'steady'` for a new workout, a library copy's own otherwise; in the rider's order, at most 30. Validating
+without the rider's knob (`mergeSettings`, the recorder's goal) keeps a level up to `WORKOUT_LIMITS.levels` (32, the
+top of Knob levels) — it was 16 — and a ride resolves it against `bike.levels`. A settings patch that sets `goals.ride`
+also becomes the idle recorder's next goal (`setsRideGoal(patch)`, `js/app.js` `saveSettings`), so a goal saved there
+wins over a Today chip tapped earlier.
 
 ### 1.2 Validation (`mergeSettings`) — clamp or reset to default, never throw
 
