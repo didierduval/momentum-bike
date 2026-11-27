@@ -234,26 +234,13 @@ test('a round rest reads "Round 2 of 2 next", a block rest before a cool-down "N
   assert.equal(c.m().overline, 'Cool-down', 'one set of one round in the cool-down');
 });
 
-test('timed sets: the lead-in "Starts in" 3-2-1, the timer and Done early, "Time · tap Done", Start after a wait', () => {
+test('timed sets: the timer and Done early, "Time · tap Done", Start after a rest, the lead-in "Starts in" 3-2-1', () => {
+  // Move on by itself off waits only after a rest (2.0 I1, CONTRACT_CHANGES §5.13): the first set starts by itself
+  // when the get-ready ends; the set after a rest that ran out waits for Start.
   const r = engine('st-7min', { autoNext: false }).start().run(10.25);
   let m = r.m();
-  assert.equal(m.phase, 'waiting', 'Move on by itself off: a timed set after the get-ready waits for Start');
-  assert.deepEqual(m.waiting, { cause: 'autoNext', wait: 'start' });
+  assert.equal(m.phase, 'timed', 'Move on by itself off: the first set still starts by itself after the get-ready');
   assert.equal(m.overline, 'Exercise 1 of 12', 'one set of one round');
-  assert.deepEqual([m.done.kind, m.done.label, m.done.value, m.done.primary, m.done.action, m.stage.tap],
-    ['start', 'Start', '0:30', true, 'go', 'go']);
-  assert.equal(m.done.aria, 'Start, Jumping jack');
-  r.e.go();
-  r.run(0.25);
-  m = r.m();
-  assert.equal(m.phase, 'lead');
-  assert.deepEqual([m.done.kind, m.done.label, m.done.value, m.done.primary, m.done.action, m.stage.tap, m.stage.playing],
-    ['lead', 'Starts in', '3', false, 'completeSet', null, false]);
-  assert.equal(m.done.aria, 'Start now, Jumping jack');
-  assert.deepEqual([m.countdown.left, m.countdown.total], [3, 3]);
-  r.run(3);
-  m = r.m();
-  assert.equal(m.phase, 'timed');
   assert.deepEqual([m.done.kind, m.done.label, m.done.value, m.done.primary, m.stage.tap, m.stage.playing],
     ['doneEarly', 'Done early', '0:30', false, null, true], 'the stage never ends a timed set by accident');
   r.run(10);
@@ -268,6 +255,29 @@ test('timed sets: the lead-in "Starts in" 3-2-1, the timer and Done early, "Time
   assert.deepEqual(m.waiting, { cause: 'autoNext', wait: 'done' });
   assert.equal(m.bar.fill, 1);
   assertClean(m, 'timeUp');
+  r.e.completeSet();
+  r.run(0.25);
+  assert.equal(r.m().phase, 'rest');
+  r.until((s) => s.phase === 'await', 120);   // the rest runs out by itself
+  m = r.m();
+  assert.equal(m.phase, 'waiting', 'Move on by itself off: the timed set after a rest waits for Start');
+  assert.deepEqual(m.waiting, { cause: 'autoNext', wait: 'start' });
+  assert.equal(m.overline, 'Exercise 2 of 12');
+  assert.deepEqual([m.done.kind, m.done.label, m.done.primary, m.done.action, m.stage.tap], ['start', 'Start', true, 'go', 'go']);
+  assert.match(m.done.value, /^\d+:\d\d$/);
+  assert.match(m.done.aria, /^Start, \S/);
+  const name = m.done.aria.slice('Start, '.length);
+  assertClean(m, 'waiting');
+  r.e.go();
+  r.run(0.25);
+  m = r.m();
+  assert.equal(m.phase, 'lead');
+  assert.deepEqual([m.done.kind, m.done.label, m.done.value, m.done.primary, m.done.action, m.stage.tap, m.stage.playing],
+    ['lead', 'Starts in', '3', false, 'completeSet', null, false]);
+  assert.equal(m.done.aria, `Start now, ${name}`);
+  assert.deepEqual([m.countdown.left, m.countdown.total], [3, 3]);
+  r.run(3);
+  assert.equal(r.m().phase, 'timed');
 });
 
 test('a rep set that ends on its own: "Ends on its own · tap to end now", its countdown, the stage ends it now', () => {
@@ -499,8 +509,8 @@ test('every frame of every library workout, both ways of running rep sets, Move 
             r.e.completeSet();
           } else if (s.phase === 'await' && s.phaseElapsedSec >= 1) {
             if (s.wait === 'start') r.e.go(); else r.e.completeSet();
-          } else if (s.phase === 'rest' && s.remainingSec > 6 && k % 7 === 0) {
-            r.e.addRest(-15);
+          } else if (autoNext && s.phase === 'rest' && s.remainingSec > 6 && k % 7 === 0) {
+            r.e.addRest(-15);   // with Move on by itself off, rests run out by themselves: the waits after them (I1)
           }
           if (k % 3) return;
           const [width, height] = SIZES[k % SIZES.length];
