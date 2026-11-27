@@ -5606,15 +5606,19 @@ stats into these lines (`playerModel`), and `js/ui/views/train.js` draws them �
 uppercases the overlines ("SET 2 OF 3 · ROUND 1 OF 3"; the round part is dropped when the line would pass 200 px, a
 single set of a single round reads "Warm-up", "Cool-down" or "Exercise 3 of 12"). {name} is an exercise's name
 (`ex.<id>.name`, your own exercise as typed); after "Your" in `sp.gap.set` it is the spoken form (`ex.<id>.voice`:
-"Your plank ended at 0:30"). {time}, {low} and {high} are clocks ("0:30"), {gap} a length in words ("1 minute 30
-seconds"); loads reach {value} and {what} through `format.fmtLoad` ("8 kg", "2 × 8 kg"), never a unit in a template;
-a band reads `sp.band` "Red · Medium" or, with no band of the rider's listed yet, `sp.bandLevel` "Medium band". Lines
-are joined with " · " (the target "12 reps · 8 kg · Left", the next-up line). The `sp.sr.*` lines are accessible
-names, never shown: the work card's (refreshed at most every 5 s; the rest's moves in 5 s steps), the Done button's,
-the controls'. #sr-live is never the view's: it gets the voice lines of §9.24 for set starts, switch sides, rests,
-paused / resumed and done (js/ui/strength-audio.js), never a countdown. The player reuses `hold.label` (Hold to
-finish), `short.title` / `short.discard` / `short.save` (under 60 s of active time), `run.discard.toast` and
-`run.wake` (§9.23.1), `common.undo`, `common.on` / `common.off` and `fig.aria` (the stage's figure).
+"Your plank ended at 0:30"). {time} is a clock ("0:30", "12:40") — in `sp.left` whole minutes ("11 min"), in the
+accessible names `sp.sr.clock` and `sp.sr.rest` a length in words ("45 seconds") —, {low} and {high} are clocks, {gap}
+a length in words ("1 minute 30 seconds"); loads reach {value} and {what} through `format.fmtLoad` ("8 kg",
+"2 × 8 kg"), never a unit in a template; a band reads `sp.band` "Red · Medium" or, with no band of the rider's listed
+yet, `sp.bandLevel` "Medium band". Lines are joined with " · " (the target "12 reps · 8 kg · Left", the next-up line).
+After an away of 10 s or more the toast is `sp.gap.set` when a set ended meanwhile, `sp.gap.rest` when a rest did,
+else `sp.gap.wait` (also when what ran out was the get-ready or a side switch); it shows once, on the screen the rider
+came back to — never on a step that began by itself after it. The `sp.sr.*` lines are accessible names, never shown:
+the work card's (refreshed at most every 5 s; the rest's moves in 5 s steps), the Done button's, the controls'.
+#sr-live is never the view's: it gets the voice lines of §9.24 for set starts, switch sides, rests, paused / resumed,
+the idle pause and done (js/ui/strength-audio.js), never a countdown. The player reuses `hold.label` (Hold to finish),
+`short.title` / `short.discard` / `short.save` (under 60 s of active time), `run.discard.toast` and `run.wake`
+(§9.23.1), `common.undo`, `common.on` / `common.off` and `fig.aria` (the stage's figure).
 
 | Key | Text |
 |---|---|

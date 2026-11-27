@@ -267,9 +267,9 @@ function countParts(n) {
   const text = t('sp.reps', { n });
   const parts = tParts('sp.reps', { n });
   const num = parts.filter((p) => p.param === 'n').map((p) => p.text).join('').trim();
-  const value = num || String(n);
+  const value = num || fmtInt(n);
   const unit = num ? parts.filter((p) => p.param !== 'n').map((p) => p.text).join('').trim()
-    : text.replace(String(n), '').trim();
+    : text.replace(fmtInt(n), '').trim();
   return { value, unit, text };
 }
 
@@ -303,6 +303,28 @@ export function playerPhase(stats) {
 
 /** The phases of a work card (the set itself is on the screen). */
 const WORK = Object.freeze(['lead', 'reps', 'auto', 'timed', 'timeUp', 'waiting']);
+
+/**
+ * Whether stats().away still describes the screen. The engine keeps it until the next tap, but only the screen the
+ * rider came back to is about the away: the set waiting for Start, a rep set that started from the return, or — after
+ * a set that ended while he was away (its entry `away: true`) — the rest or side switch straight after that set, a rep
+ * set that started from the return straight after it, and the right side after that switch. A step that began by
+ * itself later (in a circuit that needs no tap, every later step) is not: no "Welcome back" there, no "what you did"
+ * row of an older set, no toast.
+ * @param {object} s StrengthStats
+ * @param {string|null} phase playerPhase(s)
+ * @returns {boolean}
+ */
+function awayCurrent(s, phase) {
+  const a = isObj(s.away) ? s.away : null;
+  if (!a || !phase || phase === 'done') return false;
+  if (a.waiting === true) return phase === 'waiting';
+  if (a.restsDone > 0) return WORK.includes(phase);   // a rest ended meanwhile: a rep set started from the return
+  const last = isObj(s.last) && s.last.away === true && isNum(s.last.i) ? s.last : null;
+  if (!(a.setsEnded > 0) || !last || !isNum(s.index)) return false;
+  if (s.index === last.i + 1) return phase === 'rest' || phase === 'switch' || WORK.includes(phase);
+  return s.index === last.i + 2 && last.side === 'L' && s.step?.side === 'R' && WORK.includes(phase);
+}
 
 /** The work step a frame is about: the step itself, or the next work step (get-ready, switch, rest). */
 function cardStep(stats, phase) {
@@ -383,7 +405,8 @@ function restOverline(stats) {
  *   setNo: number|null, setCount: number|null, roundNo: number|null, roundCount: number|null,
  *   done: DoneBlock|null, buttons: PlayerButton[], rest: { minus: PlayerButton, plus: PlayerButton }|null,
  *   did: DidRow|null, waiting: { cause: 'away'|'autoNext'|'restore'|null, wait: 'start'|'done' }|null,
- *   away: { gapSec: number, waiting: boolean, setsEnded: number, restsDone: number, notice: string|null }|null,
+ *   away: { gapSec: number, waiting: boolean, setsEnded: number, restsDone: number, at: number,
+ *     notice: string|null }|null,
  *   undo: { until: number, leftMs: number, text: string, label: string, action: 'undoSkip' }|null,
  *   ready: { keepOn: string|null, safety: string|null, voice: { on: boolean, label: string, value: string },
  *     options: string }|null,
@@ -397,8 +420,9 @@ function restOverline(stats) {
  *   pictures setting, reduced motion); stage.playing: the figure moves (get-ready, sets) — paused: frozen; title: the
  *   exercise's name (wraps, never ellipsized; "Workout done" at the end; '' in a rest); last: "Last time: 12 reps ·
  *   8 kg" or "Usual: 3 × 12–15 reps"; big: the frame's numeral; next: "Next: …" during a set; nextUp: a rest's card;
- *   waiting: why a set waits; away: the waiting screen after an away (overline "Welcome back" on the set until the
- *   first tap) and its toast; undo: the 6 s Undo of a skipped set; ready: the get-ready's lines and its one-tap voice;
+ *   waiting: why a set waits; away: the screen the rider came back to after an away (overline "Welcome back" on its
+ *   set until the first tap; null once a later step began by itself) and its toast — show `notice` once per `at`;
+ *   undo: the 6 s Undo of a skipped set; ready: the get-ready's lines and its one-tap voice;
  *   pausedSheet: pausedModel(); h1, cardLabel (refresh at most every 5 s), stageLabel, restLabel: accessible names
  */
 
@@ -434,7 +458,8 @@ export function playerModel(stats, opts = {}) {
   const name = exerciseName(ex, names);
   const side = step?.side === 'L' || step?.side === 'R' ? step.side : null;
   const info = ex ? exerciseInfo(ex, names.workout) : { fig: null, tempo: null, dose: null, mode: null };
-  const welcome = isObj(s.away) && WORK.includes(phase);
+  const back = awayCurrent(s, phase);
+  const welcome = back && WORK.includes(phase);
 
   const countdown = countdownOf(s, phase);
   const overline = !phase || phase === 'done' ? ''
@@ -476,10 +501,10 @@ export function playerModel(stats, opts = {}) {
     done,
     buttons: controls(s, phase, live),
     rest: restButtons(s, phase, live),
-    did: didRow(s, phase, { units, names, layout }),
+    did: didRow(s, phase, { units, names, layout, back }),
     waiting: phase === 'waiting' || phase === 'timeUp'
       ? { cause: s.waitCause ?? null, wait: phase === 'timeUp' ? 'done' : 'start' } : null,
-    away: awayModel(s, names),
+    away: back ? awayModel(s, names) : null,
     undo: isObj(s.undo) && isNum(s.undo.until) ? {
       until: s.undo.until, leftMs: Math.max(0, s.undo.until - (isNum(s.at) ? s.at : s.undo.until)),
       text: t('sp.skipped'), label: t('common.undo'), action: 'undoSkip',
@@ -548,12 +573,12 @@ function countdownOf(s, phase) {
   if (phase === 'lead') {
     const total = STRENGTH_RULES.leadInSec;
     const left = clamp(Math.round(s.leadInSec), 0, total);
-    return { left, total, frac: left / total, text: String(left) };
+    return { left, total, frac: left / total, text: fmtInt(left) };
   }
   if (!['ready', 'timed', 'auto', 'switch', 'rest'].includes(phase) || !isNum(s.remainingSec)) return null;
   const left = Math.max(0, Math.round(s.remainingSec));
   const total = isNum(s.phaseSec) && s.phaseSec > 0 ? Math.max(Math.round(s.phaseSec), left) : Math.max(left, 1);
-  const text = phase === 'ready' || phase === 'switch' ? String(left) : fmtDuration(left);
+  const text = phase === 'ready' || phase === 'switch' ? fmtInt(left) : fmtDuration(left);
   return { left, total, frac: clamp(left / total, 0, 1), text };
 }
 
@@ -650,10 +675,10 @@ function nextUpModel(next, { units, names, layout }) {
   };
 }
 
-/** "What you did": in a rest, and on the waiting screen when a set ended while the rider was away. */
-function didRow(s, phase, { units, names, layout }) {
+/** "What you did": in a rest, and on the waiting screen when a set ended while the rider was away (`back`). */
+function didRow(s, phase, { units, names, layout, back }) {
   const e = isObj(s.last) ? s.last : null;
-  const show = phase === 'rest' || (isObj(s.away) && s.away.setsEnded > 0 && WORK.includes(phase));
+  const show = phase === 'rest' || (back && s.away.setsEnded > 0 && WORK.includes(phase));
   if (!show || !e || typeof e.ex !== 'string') return null;
   const name = exerciseName(e.ex, names);
   const timed = e.mode === 'time';
@@ -676,13 +701,15 @@ function didRow(s, phase, { units, names, layout }) {
   };
 }
 
-/** The waiting screen after an away (stats().away, until the first tap) and its toast. */
+/** The screen the rider came back to after an away (stats().away while awayCurrent()) and its toast; `at` (the
+ * engine's stamp of the return) tells one away from the next, so the toast shows once per away. */
 function awayModel(s, names) {
   const a = isObj(s.away) ? s.away : null;
   if (!a) return null;
   return {
     gapSec: isNum(a.gapSec) ? a.gapSec : 0, waiting: a.waiting === true,
     setsEnded: isNum(a.setsEnded) ? a.setsEnded : 0, restsDone: isNum(a.restsDone) ? a.restsDone : 0,
+    at: isNum(a.at) ? a.at : 0,
     notice: awayNotice(s, names),
   };
 }
@@ -712,7 +739,9 @@ function restLabel(s, { units, names }) {
 /**
  * The toast after an away of 10 s or more (PLAN §4.7; 6 s): "You were away for 2 minutes. The rest ended; Push-up
  * waits for you." · "You were away for 45 seconds. Your plank ended at 0:30: fix it below if you stopped early." ·
- * "You were away for 1 minute. Push-up waits for you."; null when there is nothing worth saying.
+ * "You were away for 1 minute. Push-up waits for you." (nothing ended, or what ended was the get-ready before the
+ * first set or the side switch before a right side — the engine counts those with the rests); null when there is
+ * nothing worth saying.
  * @param {object|null} stats StrengthStats
  * @param {{ nameOf?: ((ex: string) => string)|null, workout?: object|null }} [opts]
  * @returns {string|null}
@@ -729,7 +758,10 @@ export function awayNotice(stats, { nameOf = null, workout = null } = {}) {
   const step = isObj(stats.step) && stats.step.kind === 'work' ? stats.step : isObj(stats.next) ? stats.next : null;
   const name = exerciseName(step?.ex ?? null, names);
   if (!name) return null;
-  return t(a.restsDone > 0 ? 'sp.gap.rest' : 'sp.gap.wait', { gap, name });
+  // a countdown ended meanwhile: a rest — unless the step waiting is the first set (the get-ready ended) or a right
+  // side (its switch ended)
+  const rest = a.restsDone > 0 && stats.workIndex !== 0 && step?.side !== 'R';
+  return t(rest ? 'sp.gap.rest' : 'sp.gap.wait', { gap, name });
 }
 
 /**

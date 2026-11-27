@@ -333,6 +333,85 @@ test('the waiting screen after an away: "Welcome back", the set that ended while
   assertClean(m, 'away');
 });
 
+test('back during the rest after a set that ended while away: the toast and the row there, then never again — the '
+  + 'engine keeps stats().away until a tap, and a circuit that moves on by itself never gets one', () => {
+  // the 7-minute circuit: away from 10 s into the first set until 5 s into the 10 s rest after it
+  const r = engine('st-7min').start().run(20.25);
+  r.hide().run(25, { hidden: true }).show().run(0.25);
+  let m = r.m();
+  assert.equal(m.phase, 'rest');
+  assert.equal(m.away.notice,
+    'You were away for 25 seconds. Your jumping jacks ended at 0:30: fix it below if you stopped early.');
+  assert.equal(m.away.at, r.e.stats().away.at, 'the toast\'s key: once per away');
+  assert.deepEqual([m.did.name, m.did.text, m.did.away], ['Jumping jack', '0:30', true], 'the row to fix it');
+  let sets = 0;
+  r.run(500, { each: (s) => {
+    const x = playerModel(s, { workout: r.e.workout });
+    if (!['lead', 'timed', 'waiting', 'timeUp', 'reps', 'auto', 'rest', 'switch'].includes(x.phase)) return;
+    if (!sets && x.phase === 'rest') return;   // still the rest he came back to
+    if (x.phase !== 'rest') {
+      sets += 1;
+      assert.notEqual(x.overline, 'Welcome back', `${s.step.ex}: a set that began by itself in sight`);
+      assert.equal(x.did, null, `${s.step.ex}: no "what you did" row of an older set on its card`);
+    }
+    assert.equal(x.away, null, `${x.phase} ${s.step?.ex ?? ''}: no toast, no away screen any more`);
+  } });
+  assert.equal(r.e.stats().phase, 'complete');
+  assert.ok(sets > 100, `${sets} later frames checked`);
+  // the left side of a side plank ends while away, back during the switch: the toast there, the left side's row on the
+  // right side's card ("Welcome back"), and neither after it
+  const k = engine('st-core-10').start();
+  k.until((s) => s.phase === 'work' && s.step?.ex === 'side-plank' && s.step.side === 'L' && s.leadInSec === 0
+    && s.remainingSec <= 8);
+  k.hide().run(10, { hidden: true }).show().run(0.25);
+  m = k.m();
+  assert.equal(m.phase, 'switch');
+  assert.equal(m.away.notice,
+    'You were away for 10 seconds. Your side plank ended at 0:20: fix it below if you stopped early.');
+  k.until((s) => s.phase === 'work' && s.step?.side === 'R');
+  m = k.m();
+  assert.deepEqual([m.overline, m.side, m.did?.away, m.did?.text], ['Welcome back', 'R', true, '0:20']);
+  k.until((s) => s.phase === 'rest');
+  assert.deepEqual([k.m().away, k.m().did.away], [null, false], 'the rest after the right side is a plain rest');
+  k.until((s) => s.phase === 'work' && s.leadInSec === 0);
+  assert.deepEqual([k.m().overline, k.m().did], ['Round 1 of 2', null]);
+  // no rest between: a timed set ends while away, the rep set after it starts from the return — "Welcome back", the
+  // timed set's row, the toast; Done ends all of it
+  const custom = { id: 'sw-norest', name: 'No rest', source: 'custom', intensity: 'steady', blocks: [
+    { kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
+      { ex: 'plank', mode: 'time', sec: 20, sets: 1, restSec: 0, load: null, perSide: false },
+      { ex: 'push-up', mode: 'reps', reps: 10, sets: 2, restSec: 30, load: null, perSide: false }] }] };
+  const n = engine(custom).start();
+  n.until((s) => s.phase === 'work' && s.step?.ex === 'plank' && s.leadInSec === 0 && s.remainingSec <= 5);
+  n.hide().run(20, { hidden: true }).show().run(0.25);
+  m = n.m();
+  assert.deepEqual([m.phase, m.overline, m.title, m.did?.name, m.did?.away],
+    ['reps', 'Welcome back', 'Push-up', 'Plank', true]);
+  assert.equal(m.away.notice,
+    'You were away for 20 seconds. Your plank ended at 0:20: fix it below if you stopped early.');
+  n.e.completeSet();
+  n.run(0.5);
+  assert.deepEqual([n.m().phase, n.m().away, n.m().did.name], ['rest', null, 'Push-up']);
+});
+
+test('the toast says "The rest ended" only for a rest: a get-ready or a side switch that ended while away is not '
+  + 'one', () => {
+  // the get-ready ran out while away: the first set (a rep set) starts from the return
+  const g = engine('st-band-upper').start().run(3);
+  g.hide().run(30, { hidden: true }).show().run(0.25);
+  assert.equal(g.m().overline, 'Welcome back');
+  assert.equal(g.m().away.notice, 'You were away for 30 seconds. Band pull-apart waits for you.');
+  // the switch ran out while away (the left side ended in sight): the right side waits for Start
+  const k = engine('st-core-10').start();
+  k.until((s) => s.phase === 'switch');
+  k.hide().run(30, { hidden: true }).show().run(0.25);
+  assert.deepEqual([k.m().phase, k.m().side, k.m().overline], ['waiting', 'R', 'Welcome back']);
+  assert.equal(k.m().away.notice, 'You were away for 30 seconds. Side plank waits for you.');
+  // a rest (the earlier test: "The rest ended; Band pull-apart waits for you.") keeps its words
+  const stats = { ...k.e.stats(), workIndex: 3, step: { ...k.e.stats().step, side: null } };
+  assert.equal(awayNotice(stats), 'You were away for 30 seconds. The rest ended; Side plank waits for you.');
+});
+
 test('paused: the frame frozen behind the sheet, Resume; the sheet\'s lines; "Still there?" after 10 minutes', () => {
   const r = engine('st-core-10').start().run(15);
   r.e.pause();
@@ -993,6 +1072,8 @@ test('every key the player\'s modules use exists; no copy, no Intl and no t() at
     for (const [lit] of code.matchAll(/'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`/g)) {
       assert.doesNotMatch(lit, /(^|[^A-Za-z])(kg|lb)s?(?![A-Za-z])/i, `${file}: ${lit}`);
     }
+    // numbers only through format.js helpers (PLAN §1.0): no String(n), toFixed or toLocaleString of its own
+    assert.doesNotMatch(code, /\bString\(|\.toFixed\(|\.toLocaleString\(/, `${file} formats a number itself`);
   }
   for (const key of ['ex.push-up.name', 'band.level.3', 'fig.aria', 'hold.label', 'short.title', 'run.workout']) {
     assert.equal(typeof STRINGS[key], 'string', `the player reuses ${key}`);
