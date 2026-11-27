@@ -5213,6 +5213,191 @@ forms, the library workouts' names and notes, the equipment, band and area words
 what `js/i18n/en.js` holds (`tests/strings.test.mjs`); the blocks' namespaces are listed at their head
 (`tests/i18n-keys.test.mjs`).*
 
+The 20 exercises of 2.0 (ids as the build plan's §8.4; `js/core/exercises.js`) each have a name, three tips — one sentence of at
+most 70 characters with a full stop, the exercise sheet's How to (§5.14) — and a spoken form, `.voice`: the plural
+people say ("Next: push-ups, 12."), used by the player's voice lines (§9.24). The four library workouts
+(`js/core/strength-library.js`) have a name (at most 40 characters) and a note (at most 200); their minutes are the
+estimate's, never written in the copy: 7-minute circuit about 8 min, Full body circuit about 16 min, Core 10 about
+10 min, Band upper body about 23 min. Equipment words come twice: `equip.<kind>` on chips and tags ("Body weight",
+"Door anchor") and `equip.short.<kind>` inside a line ("23 min · 6 exercises · band, door anchor"). A band reads
+"Red · Medium" — its colour and its level, never the colour alone and never kilograms. `exc.area.mobility` is the
+Stretch chip. `tests/exercises.test.mjs` checks this table against `en.js` both ways.
+
+**Exercises**
+
+| Key | Text |
+|---|---|
+| `ex.bodyweight-squat.name` | Bodyweight squat |
+| `ex.bodyweight-squat.cue.1` | Feet shoulder-width apart, toes slightly out. |
+| `ex.bodyweight-squat.cue.2` | Hips back and down, chest up. |
+| `ex.bodyweight-squat.cue.3` | Knees follow the toes, whole foot on the floor. |
+| `ex.bodyweight-squat.voice` | squats |
+| `ex.reverse-lunge.name` | Reverse lunge |
+| `ex.reverse-lunge.cue.1` | Step back and lower the back knee towards the floor. |
+| `ex.reverse-lunge.cue.2` | Keep the front knee over the middle of the foot. |
+| `ex.reverse-lunge.cue.3` | Push up through the front heel. |
+| `ex.reverse-lunge.voice` | reverse lunges |
+| `ex.glute-bridge.name` | Glute bridge |
+| `ex.glute-bridge.cue.1` | Feet flat, heels close to the hips. |
+| `ex.glute-bridge.cue.2` | Squeeze your glutes to lift the hips. |
+| `ex.glute-bridge.cue.3` | Ribs down, no arch in the lower back. |
+| `ex.glute-bridge.voice` | glute bridges |
+| `ex.wall-sit.name` | Wall sit |
+| `ex.wall-sit.cue.1` | Back flat against the wall. |
+| `ex.wall-sit.cue.2` | Knees at about 90 degrees, above the ankles. |
+| `ex.wall-sit.cue.3` | Breathe steadily. |
+| `ex.wall-sit.voice` | wall sit |
+| `ex.push-up.name` | Push-up |
+| `ex.push-up.cue.1` | Hands under the shoulders. |
+| `ex.push-up.cue.2` | Body in one line, glutes tight. |
+| `ex.push-up.cue.3` | Chest close to the floor, elbows about 45 degrees. |
+| `ex.push-up.voice` | push-ups |
+| `ex.knee-push-up.name` | Knee push-up |
+| `ex.knee-push-up.cue.1` | Knees down, hips in line with the shoulders. |
+| `ex.knee-push-up.cue.2` | Lower the chest between the hands. |
+| `ex.knee-push-up.cue.3` | Push the floor away. |
+| `ex.knee-push-up.voice` | knee push-ups |
+| `ex.bench-dip.name` | Chair dip |
+| `ex.bench-dip.cue.1` | Hands on a stable chair edge, fingers forward. |
+| `ex.bench-dip.cue.2` | Lower until the elbows are at about 90 degrees. |
+| `ex.bench-dip.cue.3` | Shoulders down, back close to the chair. |
+| `ex.bench-dip.voice` | chair dips |
+| `ex.plank.name` | Plank |
+| `ex.plank.cue.1` | Elbows under the shoulders. |
+| `ex.plank.cue.2` | Straight line from head to heels. |
+| `ex.plank.cue.3` | Squeeze the glutes and keep breathing. |
+| `ex.plank.voice` | plank |
+| `ex.side-plank.name` | Side plank |
+| `ex.side-plank.cue.1` | Elbow under the shoulder. |
+| `ex.side-plank.cue.2` | Hips lifted, body in one line. |
+| `ex.side-plank.cue.3` | Feet stacked or staggered. |
+| `ex.side-plank.voice` | side plank |
+| `ex.dead-bug.name` | Dead bug |
+| `ex.dead-bug.cue.1` | Press the lower back into the floor. |
+| `ex.dead-bug.cue.2` | Slowly extend the opposite arm and leg. |
+| `ex.dead-bug.cue.3` | Breathe out as you reach. |
+| `ex.dead-bug.voice` | dead bugs |
+| `ex.bird-dog.name` | Bird dog |
+| `ex.bird-dog.cue.1` | Hands under the shoulders, knees under the hips. |
+| `ex.bird-dog.cue.2` | Reach the opposite arm and leg long. |
+| `ex.bird-dog.cue.3` | Keep the hips level. |
+| `ex.bird-dog.voice` | bird dogs |
+| `ex.crunch.name` | Crunch |
+| `ex.crunch.cue.1` | Knees bent, fingertips by the ears. |
+| `ex.crunch.cue.2` | Curl the shoulders off the floor. |
+| `ex.crunch.cue.3` | Breathe out on the way up, lower slowly. |
+| `ex.crunch.voice` | crunches |
+| `ex.mountain-climber.name` | Mountain climber |
+| `ex.mountain-climber.cue.1` | High plank, hands under the shoulders. |
+| `ex.mountain-climber.cue.2` | Drive the knees to the chest, alternating. |
+| `ex.mountain-climber.cue.3` | Hips low and steady. |
+| `ex.mountain-climber.voice` | mountain climbers |
+| `ex.jumping-jack.name` | Jumping jack |
+| `ex.jumping-jack.cue.1` | Jump the feet wide and the arms overhead. |
+| `ex.jumping-jack.cue.2` | Land softly on the balls of the feet. |
+| `ex.jumping-jack.cue.3` | Keep a steady rhythm. |
+| `ex.jumping-jack.voice` | jumping jacks |
+| `ex.high-knees.name` | High knees |
+| `ex.high-knees.cue.1` | Run on the spot. |
+| `ex.high-knees.cue.2` | Knees up to hip height. |
+| `ex.high-knees.cue.3` | Pump the arms and stay tall. |
+| `ex.high-knees.voice` | high knees |
+| `ex.band-pull-apart.name` | Band pull-apart |
+| `ex.band-pull-apart.cue.1` | Arms straight at shoulder height. |
+| `ex.band-pull-apart.cue.2` | Pull the band to your chest by squeezing the shoulder blades. |
+| `ex.band-pull-apart.cue.3` | Control the return. |
+| `ex.band-pull-apart.voice` | band pull-aparts |
+| `ex.banded-row.name` | Band row |
+| `ex.banded-row.cue.1` | Anchor the band at chest height and step back. |
+| `ex.banded-row.cue.2` | Pull the elbows back, chest tall. |
+| `ex.banded-row.cue.3` | Squeeze the shoulder blades together. |
+| `ex.banded-row.voice` | band rows |
+| `ex.band-chest-press.name` | Band chest press |
+| `ex.band-chest-press.cue.1` | Anchor the band behind you at chest height. |
+| `ex.band-chest-press.cue.2` | Press the hands forward until the arms are straight. |
+| `ex.band-chest-press.cue.3` | Staggered stance, core tight. |
+| `ex.band-chest-press.voice` | band chest presses |
+| `ex.band-overhead-press.name` | Band overhead press |
+| `ex.band-overhead-press.cue.1` | Stand on the band, hands at the shoulders. |
+| `ex.band-overhead-press.cue.2` | Press straight up. |
+| `ex.band-overhead-press.cue.3` | Ribs down, don't arch your back. |
+| `ex.band-overhead-press.voice` | band overhead presses |
+| `ex.band-bicep-curl.name` | Band biceps curl |
+| `ex.band-bicep-curl.cue.1` | Stand on the band, elbows by your sides. |
+| `ex.band-bicep-curl.cue.2` | Curl up with the palms facing forward. |
+| `ex.band-bicep-curl.cue.3` | Lower slowly. |
+| `ex.band-bicep-curl.voice` | band curls |
+
+**Library workouts** (keys `sw.<id>.name` and `sw.<id>.note`; one row per workout id)
+
+| Workout | Name | Note |
+|---|---|---|
+| st-7min | 7-minute circuit | Twelve classic exercises, 30 seconds each, with short rests in between. You need a chair and a wall. |
+| st-full-body | Full body circuit | Three rounds of six exercises for legs, arms and core. A mat helps. |
+| st-core-10 | Core 10 | Two rounds for your core: holds, slow reaches and mountain climbers, on a mat. |
+| st-band-upper | Band upper body | Band pulls and presses for back, chest, shoulders and arms, then a plank. The row and the chest press need a door anchor. |
+
+**Equipment**
+
+| Key | Text |
+|---|---|
+| `equip.none` | Body weight |
+| `equip.band` | Band |
+| `equip.miniband` | Mini-band |
+| `equip.dumbbell` | Dumbbells |
+| `equip.kettlebell` | Kettlebell |
+| `equip.mat` | Mat |
+| `equip.chair` | Chair |
+| `equip.wall` | Wall |
+| `equip.door` | Door anchor |
+| `equip.bench` | Bench |
+| `equip.towel` | Towel |
+| `equip.short.none` | body weight |
+| `equip.short.band` | band |
+| `equip.short.miniband` | mini-band |
+| `equip.short.dumbbell` | dumbbells |
+| `equip.short.kettlebell` | kettlebell |
+| `equip.short.mat` | mat |
+| `equip.short.chair` | chair |
+| `equip.short.wall` | wall |
+| `equip.short.door` | door anchor |
+| `equip.short.bench` | bench |
+| `equip.short.towel` | towel |
+
+**Bands**
+
+| Key | Text |
+|---|---|
+| `band.color.yellow` | Yellow |
+| `band.color.red` | Red |
+| `band.color.green` | Green |
+| `band.color.blue` | Blue |
+| `band.color.black` | Black |
+| `band.color.purple` | Purple |
+| `band.color.orange` | Orange |
+| `band.color.grey` | Grey |
+| `band.color.pink` | Pink |
+| `band.level.1` | Extra light |
+| `band.level.2` | Light |
+| `band.level.3` | Medium |
+| `band.level.4` | Heavy |
+| `band.level.5` | Extra heavy |
+
+**Body areas**
+
+| Key | Text |
+|---|---|
+| `exc.area.legs` | Legs |
+| `exc.area.glutes` | Glutes |
+| `exc.area.chest` | Chest |
+| `exc.area.back` | Back |
+| `exc.area.shoulders` | Shoulders |
+| `exc.area.arms` | Arms |
+| `exc.area.core` | Core |
+| `exc.area.full` | Full body |
+| `exc.area.cardio` | Cardio |
+| `exc.area.mobility` | Stretch |
+
 #### 9.20.1 Exercise pictures (2.0)
 *Pre-numbered by the 2.0 scaffold; written by F4 — the F4 block: the stage's accessible name, the Start / End / Hold
 captions.*

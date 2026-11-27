@@ -939,6 +939,80 @@ lastSets(records, exerciseIds, { before = Infinity }) → { [ex]: [{ recordId, a
 - **`lastSets`**: per id, the done sets of the newest counted strength record started before `before` that has it, in
   order, as fresh copies (`at` = that workout's start); an id never done is left out.
 
+**The catalogue and the library (F1).** Two pure data modules with no import (`tests/exercises.test.mjs`); names,
+tips, spoken forms and the library's names and notes are copy keys (UX_SPEC §9.20), never stored or shared as text.
+```js
+// js/core/exercises.js
+EQUIPMENT = ['none', 'band', 'miniband', 'dumbbell', 'kettlebell']   PROPS = ['mat', 'chair', 'wall', 'door', 'bench', 'towel']
+AREAS = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core', 'full', 'cardio', 'mobility']
+PATTERNS = ['squat', 'hinge', 'lunge', 'push', 'pull', 'press', 'plank', 'carry', 'jump', 'core', 'stretch', 'cardio']
+CATALOGUE      // frozen all the way down: the 2.0 block (20, the build plan's §8.4 order), then the 2.1 block (empty)
+  { id, equip, equipAlt, props, area, pattern, mode: 'reps' | 'time', perSide, load: 'body' | 'band' | 'weight',
+    dose: { sets, reps | null, sec | null, restSec, range: [low, high] },   // range: the usual reps (or seconds) a set
+    tempo: { down, up, hold },   // seconds a rep: figure cycle, estimate, auto rep sets; a hold { 0, 0, 3 }, cardio
+                                 //   { 0.5, 0.5, 0 } (≈ 1 Hz); `up` the lift, pull or press, `down` its return
+    met,                         // 2011 Compendium of Physical Activities (code below); kcal from it is always "est."
+    easier, harder,              // §8.4 ids or null; a later release's id shows once that exercise exists
+    fig, view: 'side' | 'front', // fig = the exercise's own id: the figure helpers' pose id (js/figure/poses*.js)
+    since: '2.0' }
+exerciseById(id) → the frozen entry | null
+searchExercises(query, { exercises = CATALOGUE, nameOf, locale = 'en' }) → a new array of the same entries: every
+  word of the query in the name (accents, case, spaces and dashes ignored: "epaule", "pushup", "band press"), sorted
+  by Intl.Collator(locale, base, numeric) then id; nameOf(x) is the displayed name (t(`ex.${id}.name`)), by default
+  an own exercise's typed name, else the id; never throws (a failing nameOf falls back, a bad locale reads 'en')
+validateOwnExercise(raw) → null   // S0 stub until 2.1 (own exercises)
+// js/core/strength-library.js
+STRENGTH_LIBRARY   // frozen: StrengthWorkout { id: 'st-…', name: null, note: '', lang: 'en', source: 'library',
+                   //   intensity, blocks: [one main block], exercises: [] } — every item with all eight fields
+strengthWorkoutById(id) → the frozen workout | null
+```
+
+| Id | Kit (equip · props) | Areas · pattern | Mode · usual dose (default, range, rest) | Tempo | MET · code | Easier · harder | View |
+|---|---|---|---|---|---|---|---|
+| bodyweight-squat | none | legs, glutes · squat | reps · 3 × 12 (12–15), 60 s | 2-1-0 | 3.8 · 02022 | — · jump-squat | side |
+| reverse-lunge | none | legs, glutes · lunge | reps each side · 3 × 8 (8–10), 60 s | 2-1-0 | 3.8 · 02022 | bodyweight-squat · split-squat | side |
+| glute-bridge | none · mat | glutes, legs · hinge | reps · 3 × 12 (12–15), 45 s | 1-1-1 | 3.5 · 02030 | — · single-leg-glute-bridge | side |
+| wall-sit | none · wall | legs, glutes · squat | time · 3 × 30 s (30–45), 45 s | 0-0-3 | 3.5 · 02030 | — · — | side |
+| push-up | none · mat | chest, arms · push | reps · 3 × 10 (6–12), 60 s | 2-1-0 | 3.8 · 02022 | knee-push-up · pike-push-up | side |
+| knee-push-up | none · mat | chest, arms · push | reps · 3 × 10 (8–15), 60 s | 2-1-0 | 3.5 · 02030 | incline-push-up · push-up | side |
+| bench-dip | none · chair | arms · push | reps · 3 × 10 (8–12), 60 s | 2-1-0 | 3.8 · 02022 | — · — | side |
+| plank | none · mat | core · plank | time · 3 × 30 s (20–45), 30 s | 0-0-3 | 3.5 · 02030 | dead-bug · mountain-climber | side |
+| side-plank | none · mat | core · plank | time each side · 2 × 20 s (20–30), 30 s | 0-0-3 | 3.5 · 02030 | plank · — | front |
+| dead-bug | none · mat | core · core | reps each side · 3 × 8, 45 s | 2-2-0 | 2.8 · 02024 | — · plank | side |
+| bird-dog | none · mat | core, back · core | reps each side · 3 × 8, 45 s | 1-1-2 | 3.5 · 02030 | — · plank | side |
+| crunch | none · mat | core · core | reps · 3 × 15 (12–20), 45 s | 2-1-0 | 2.8 · 02024 | — · bicycle-crunch | side |
+| mountain-climber | none · mat | core, cardio · cardio | time · 3 × 30 s (20–40), 20 s | 0.5-0.5-0 | 8.0 · 02020 | plank · burpee | side |
+| jumping-jack | none | full, cardio · cardio | time · 3 × 30 s (30–45), 15 s | 0.5-0.5-0 | 8.0 · 02020 | — · burpee | front |
+| high-knees | none | cardio · cardio | time · 4 × 20 s (20–30), 30 s | 0.5-0.5-0 | 8.0 · 12025 | — · burpee | side |
+| band-pull-apart | band | back, shoulders · pull | reps · 3 × 15 (15–20), 45 s | 2-1-0 | 3.5 · 02054 | — · — | front |
+| banded-row | band · door | back · pull | reps · 3 × 12 (12–15), 60 s | 2-1-0 | 3.5 · 02054 | — · one-arm-dumbbell-row | side |
+| band-chest-press | band · door | chest · push | reps · 3 × 12 (10–15), 60 s | 2-1-0 | 3.5 · 02054 | — · dumbbell-floor-press | side |
+| band-overhead-press | band | shoulders · press | reps · 3 × 10 (10–12), 60 s | 2-1-0 | 3.5 · 02054 | — · standing-dumbbell-press | side |
+| band-bicep-curl | band | arms · pull | reps · 3 × 12 (12–15), 45 s | 2-1-0 | 3.5 · 02054 | — · bicep-curl | side |
+
+Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
+light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance
+training, multiple exercises, 8–15 repetitions (3.5) · 12025 jogging, in place (8.0). The three cardio patterns
+(mountain climber, jumping jack, high knees) never make a strength day (CONTRACT_CHANGES §5.10).
+
+The library of 2.0 (the build plan §3.5; R3: the fourth is Band upper body). Each minute figure is the estimate of the
+build plan §3.4 (`estimateSec`) with the default settings — get-ready 0:10, rep sets on Wait for Done — rounded to whole
+minutes; `tests/exercises.test.mjs` computes it and compares it with `estimateSec` and with this table.
+
+| Id | Name | Block | Items (rest after each) | Estimate |
+|---|---|---|---|---|
+| `st-7min` | 7-minute circuit · hard | circuit, 1 round | jumping-jack, wall-sit, push-up, crunch, reverse-lunge (alternating), bodyweight-squat, bench-dip, plank, high-knees, glute-bridge, knee-push-up 0:30 each; side-plank 0:15 each side; 0:10 between | 485 s → 8 min |
+| `st-full-body` | Full body circuit · steady | circuit, 3 rounds, 1:00 between rounds | bodyweight-squat 12 · push-up 10 · reverse-lunge 8 each side · glute-bridge 12 · plank 0:30 · mountain-climber 0:30; 0:15 between | 985 s → 16 min |
+| `st-core-10` | Core 10 · steady | circuit, 2 rounds, 1:00 between rounds | dead-bug 0:40 · plank 0:40 · bird-dog 0:40 (both alternating) · side-plank 0:20 each side · mountain-climber 0:30; 0:15 between | 580 s → 10 min |
+| `st-band-upper` | Band upper body · steady | sets, 1 round | band-pull-apart 3 × 15 (band level 2, 0:45) · banded-row 3 × 12 (3, 1:00) · band-chest-press 3 × 12 (3, 1:00) · band-overhead-press 3 × 10 (2, 1:00) · band-bicep-curl 2 × 12 (2, 0:45) · plank 2 × 0:30 (0:30) | 1,378 s → 23 min |
+
+Copy keys (block F1 of `js/i18n/en.js`, UX_SPEC §9.20): `ex.<id>.name`, `ex.<id>.cue.1` … `.cue.3` (one sentence ≤ 70
+characters with a full stop), `ex.<id>.voice` (the spoken plural, "push-ups"); `sw.<id>.name` (≤ 40) and `.note`
+(≤ 200, never a minute figure); `equip.<kind>` (chips, tags: "Body weight") and `equip.short.<kind>` (inside a line:
+"body weight") for every EQUIPMENT and PROPS kind; `band.color.<colour>` for yellow, red, green, blue, black, purple,
+orange, grey, pink; `band.level.1` … `.5` (Extra light · Light · Medium · Heavy · Extra heavy); `exc.area.<area>` for
+every AREAS entry (`mobility` reads "Stretch").
+
 ### 5.12 `js/core/library.js` — your library (NEW 2.0, D33)
 Pure (`tests/library.test.mjs`); imports `exercises.js` (`EQUIPMENT`, `PROPS`) and `strength.js`
 (`validateStrengthWorkout`). The kv record is written by `ctx.library` (js/app.js, H5), backed up and restored by js/data

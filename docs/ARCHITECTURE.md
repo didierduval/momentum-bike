@@ -1060,6 +1060,10 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   512 KB) and emit `'library'`. Backups add an optional top-level `library` at schema 2, which 1.5.0 ignores while
   still restoring every record; Replace replaces the library only when the file carries one. Bike workouts and the
   plan stay in `settings.training` (D20–D22).
+  **The vocabulary (F1):** My equipment's `kinds` and `props` are the catalogue's `EQUIPMENT` and `PROPS` words
+  (`js/core/exercises.js`; their names `equip.<kind>` and, inside a line, `equip.short.<kind>`), and a band's colour
+  and level are the copy keys `band.color.<colour>` (yellow, red, green, blue, black, purple, orange, grey, pink) and
+  `band.level.1`–`5` (Extra light to Extra heavy): a band reads "Red · Medium", never kilograms.
 - **D34 Exercises and strength workouts (2.0; completed in 2.1).** **New module boundary:** `js/core/exercises.js`
   holds the catalogue (20 in 2.0, 36 in 2.1, 48 in 2.2, 58 in 2.5) with stable ids (a frozen list in tests), equipment,
   props, areas, pattern, default mode, each-side flag, load kind, default dose, tempo, MET, easier and harder ids and a
@@ -1084,6 +1088,18 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   as each is logged. `js/core/strength-library.js` holds the ten library workouts `st-*` (4 in 2.0), each checked
   against `estimateSec`; `js/core/strength-draft.js` (2.1) is the editor's model. Dumbbell pairs count twice in volume;
   own exercises borrow a catalogue figure. The rules for the rider: UX §7.36.
+  **The content (F1):** `js/core/exercises.js` holds the catalogue — 20
+  exercises in 2.0 (36 in 2.1, 48 in 2.2, 58 in 2.5) whose ids are the build plan's §8.4 list, frozen per release in
+  `tests/exercises.test.mjs` — with equipment, props, areas, pattern, default mode, each-side flag, load kind, a
+  default dose and its usual range, a tempo (seconds per rep phase: the figure's cycle, the estimate and rep sets that
+  end on their own), a MET from the 2011 Compendium of Physical Activities (its code beside each value; kcal from it is
+  always "est."), easier and harder ids (a later batch's id shows once it exists) and a figure id, which is the
+  exercise's own id and the figure helpers' pose id. Names, three tips (≤ 70 characters each) and the spoken plural are
+  copy keys (`ex.<id>.name`, `.cue.1–3`, `.voice`), never stored or shared as text, and the search folds accents and
+  case in the UI language and sorts with `Intl.Collator`. `js/core/strength-library.js` holds the library workouts
+  `st-*` (4 in 2.0: 7-minute circuit, Full body circuit, Core 10, Band upper body; 6 more in 2.1), built only from the
+  catalogue, named by `sw.<id>.name|note` keys, band exercises carrying band-level hints (1–5, resolved against My
+  equipment), each minute figure the model's estimate (8, 16, 10 and 23 min), checked by the same test.
 - **D35 The strength engine (2.0).** *Pre-numbered by the 2.0 scaffold; written by F3 from the build plan §2-B.*
 - **D36 Live activity plumbing (2.0).** *Pre-numbered by the 2.0 scaffold; written by H5 from the build plan §2-B.
   The scaffold's part: the router tables (`#/workouts`, `#/workout/<id>`, `#/train`; `TAB_OF`; `parentHash` and
