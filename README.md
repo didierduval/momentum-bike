@@ -32,6 +32,13 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 - Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen). When you take hold of the grips, the bike's console starts at 72 and counts up for 10–40 seconds before it shows your real pulse. Momentum shows **Measuring…** meanwhile and keeps those numbers out of your rides.
 - Set your weight, age and FTP in **Settings** so calories, zones and training load fit you.
 
+## Workouts, plans and the coach pick
+
+- **Guided workouts:** on the Ride screen, tap **Workout…** under Today's ride and pick one of the 11 ready-made rides (Pyramid, Hill repeats, Tabata, Sweet spot…). During the ride a panel shows the step, the knob level to set, the cadence to hold, a countdown and what comes next, with beeps and voice cues. The **beat** button on the panel plays a click at the target cadence (off by default). The knob levels are set around your usual knob level, the one you set on the Ride screen.
+- **Your own workouts:** in **Settings → Goals → My workouts**, build a ride in steps (warm-up, efforts, rests, cool-down, with repeats), or start from a copy of a library workout. Tap **Ride** to make it your next ride.
+- **Training plans:** in **Settings → Goals → Training plan**, pick a 4–8 week plan such as **Ride 45 minutes non-stop** and the days you ride. The Ride screen then shows today's plan ride with **Ride this** or **Skip**, and ticks rides off as you finish them.
+- **Coach pick:** without a plan, the Ride screen suggests today's ride (easy, steady or harder) from your recent rides and what's left of your weekly goal. **Ride this** sets it up; **Not today** hides it until tomorrow.
+
 ## Alerts, reminders, split screen and light theme
 
 - **Interval alerts:** in **Settings → Alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
