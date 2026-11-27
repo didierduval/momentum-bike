@@ -65,7 +65,7 @@ export const SCOPES = Object.freeze({
   zoneMinutes: 'rides',       // the Minutes-per-week zone colours (strength is its own hatched segment)
   monthKm: 'rides',           // the monthly km challenge, its first month included
   race: 'rides',
-  rideBadges: 'rides',        // the 25 non-streak ride badges
+  rideBadges: 'rides',        // the 24 non-streak ride badges (30 less the 6 streak badges)
   ridePicture: 'rides',
   exports: 'rides',           // TCX and ride CSV
   recalculate: 'rides',       // Recalculate all rides, Apply to earlier rides, the grip clean-up

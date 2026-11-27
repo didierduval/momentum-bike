@@ -173,7 +173,7 @@ test('the update toast waits for the workout: never offered or applied mid-worko
     'offered after the save');
   assert.match(persist, /firstSave = true;[\s\S]*dom\.toast\(t\('run\.persist\.toast'\)\);[\s\S]*if \(!firstSave\) maybeOfferUpdate\(\);/,
     'never over the first save\'s own toast (one toast at a time)');
-  assert.equal(t('run.update.later'), 'The new version installs after your workout.');
+  assert.equal(t('run.update.later'), 'The new version is offered again after your workout.');
 });
 
 test('check fix: the repair pass stops in a window that lost the one-window lock, and logs a failing record', () => {

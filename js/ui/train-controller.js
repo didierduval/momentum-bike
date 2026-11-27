@@ -10,6 +10,7 @@
 // at import time; created by app.js build(); the pure helpers are exported for tests/train-flow.test.mjs.
 
 import { isNum, fmtClock, fmtDayLabel, fmtDuration } from '../core/format.js';
+import { resolveLoads } from '../core/strength.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { beginPart, partDone, startRun } from '../train/run-cursor.js';
 import { lastSets } from '../train/strength-records.js';
@@ -192,8 +193,10 @@ export function openStrengthRecovery(ctx, snap, { now = Date.now() } = {}) {
 /**
  * The controller app.js puts on ctx.train.
  * - start({ workout, from }) — inside the Start tap: refused while any activity runs; unlocks audio; loads the engine
- *   with My equipment, settings.strength, "Last time" and the rider's profile (a strap's live zone); starts it (get
- *   ready first); asks for full screen when display.fullscreen is on; opens #/train. → true when the workout runs.
+ *   with the workout as it will be run (strength.resolveLoads against My equipment, so record.strength.workout holds
+ *   the rider's own bands and weights), My equipment, settings.strength, "Last time" (lastSets before now) and the
+ *   rider's profile (a strap's live zone); starts it (get ready first); asks for full screen when display.fullscreen
+ *   is on; opens #/train. → true when the workout runs.
  * - finish({ autoFinished }) — the engine's result through deps.persist (app.js persistStrength: achievements, the
  *   save, 'ride-saved', the summary). → the record id, or null: no set done (the engine says "nothing to save" and the
  *   workout goes on), or the save failed and the rider chose Not now (the workout is back, paused). A failed save
@@ -287,12 +290,16 @@ export function createTrainController(ctx, {
     guard(() => prepare?.());
     const t0 = now();
     const prev = guard(() => lastSets(records?.() ?? [], workoutExerciseIds(workout), { before: t0 }), {}) ?? {};
+    const equipment = guard(() => ctx.library?.get?.()?.equipment ?? null, null);
+    // the plan as run (PLAN §3.1, record.strength.workout): its loads resolved against My equipment — a band level
+    // turned into the rider's own band, a weight hint into his nearest dumbbell — else the workout as it is
+    const planned = guard(() => resolveLoads(workout, { equipment }), null) ?? workout;
     begin(workout, t0, typeof def?.from === 'string' ? def.from : null);
     let ok = false;
     starting = true;
     try {
-      ok = e.load(workout, {
-        equipment: ctx.library?.get?.()?.equipment ?? null,
+      ok = e.load(planned, {
+        equipment,
         defaults: { ...(ctx.settings?.strength ?? {}) },
         prev,
         // the rider's profile: the live heart-rate zone of a strap and the engine's own summary (kept in the snapshot)

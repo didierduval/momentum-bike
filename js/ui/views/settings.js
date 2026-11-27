@@ -24,7 +24,7 @@ import {
 } from '../../ride/slots.js';
 import { resolveSources } from '../../ride/sources.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
-import { parseBackup } from '../../data/db.js';
+import { parseBackup, restoredLibrary } from '../../data/db.js';
 import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
 
 const SAVE_MS = 350;              // debounce of stepper / typing saves (flushed when the sheet closes)
@@ -321,6 +321,30 @@ export function restoredSettings(current, backupSettings, exportedAt = null) {
     hrm: { ...cur.hrm },
     data: { ...restored.data, lastBackupAt: cur.data.lastBackupAt ?? fileAt ?? restored.data.lastBackupAt },
   };
+}
+
+/**
+ * 2.0 (ARCHITECTURE §10 D33): the library a restore leaves on this phone (My equipment, and from 2.1 the own
+ * workouts and exercises), written through ctx.library.update() only when db.restoredLibrary() gives one — the file's
+ * with Replace, both merged with Merge (the phone's item wins). A file without a library, or a library saved by a
+ * newer Momentum on either side, leaves the phone's exactly as stored: nothing is written back. A failed write is
+ * logged; the restored rides and workouts stand.
+ * @param {object} ctx app context (ctx.library: { get(), update(fn) })
+ * @param {{ library?: object|null }|null} res what db.importBackup() answered
+ * @param {'merge'|'replace'} mode
+ * @returns {Promise<object|null>} the library written, or null when the phone's was left as it is
+ */
+export async function restoreLibrary(ctx, res, mode) {
+  const lib = ctx?.library;
+  if (!res?.library || typeof lib?.get !== 'function' || typeof lib?.update !== 'function') return null;
+  const next = restoredLibrary(lib.get(), res.library, mode);
+  if (!next || typeof next !== 'object') return null;
+  try {
+    return await lib.update(() => next);
+  } catch (err) {
+    console.warn('[settings] the backup\'s library was not restored', err);
+    return null;
+  }
 }
 
 /**
@@ -1697,6 +1721,7 @@ function createSettings(root, ctx, params) {
         // the rides on this phone before the import decide whether a Merge also brings the settings back
         const before = mode === 'replace' ? [] : await ctx.db.rides.list().catch(() => null);
         const res = await ctx.db.importBackup(text, { mode });
+        await restoreLibrary(ctx, res, mode);   // 2.0: importBackup returns the file's library and never writes it
         const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings, res.exportedAt) : null;
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });

@@ -139,6 +139,8 @@ function cleanStep(s) {
     kind: 'work', ex: s.ex, mode, sec: posInt(s.sec), target,
     side: s.side === 'L' || s.side === 'R' ? s.side : null, restKind: null,
     prev: isObj(s.prev) || Array.isArray(s.prev) ? json(s.prev) : null, last: s.last === true, ...common,
+    // the expansion's index of the item in its block (strength.expandSteps); normalizeSteps numbers the others
+    item: Number.isInteger(s.item) && s.item >= 0 ? s.item : null,
   };
 }
 
@@ -148,7 +150,8 @@ const sameSet = (a, b) => a.ex === b.ex && a.block === b.block && a.round === b.
  * The engine's own copy of expandSteps()'s queue (CONTRACT_CHANGES §5.13): invalid steps and 0:00 rests dropped, a
  * get-ready step first (its length is the run's prepSec, 0 = none), a 5 s switch between the two sides of every
  * per-side set (between rep sides it only plays while rep sets end on their own: `repPair`), the items of each block
- * numbered (`item`, `exNo`) and the first work step of every round after the first marked (`roundStart`).
+ * numbered (`item`: the expansion's index in the block when it gives one, else counted in order; `exNo`) and the
+ * first work step of every round after the first marked (`roundStart`).
  * @param {unknown} raw
  * @returns {object[]}
  */
@@ -189,6 +192,7 @@ export function normalizeSteps(raw) {
   let lastKey = null;
   let item = -1;
   out.forEach((s, i) => {
+    const given = s.kind === 'work' && Number.isInteger(s.item) ? s.item : null;
     s.i = i;
     s.repPair = false;
     s.roundStart = false;
@@ -202,7 +206,7 @@ export function normalizeSteps(raw) {
       lastKey = key;
     }
     if (s.side !== 'R' && (s.set === 1 || item < 0)) item += 1;
-    s.item = Math.max(0, item);
+    s.item = given ?? Math.max(0, item);
     blockItems.set(s.block, Math.max(blockItems.get(s.block) ?? 0, s.item + 1));
   });
   const offsets = new Map();
@@ -237,6 +241,8 @@ function emptyPos() {
   return {
     index: 0, phase: null, phaseSec: null, remaining: null, elapsed: 0, leadIn: 0, workDone: 0, t0: null,
     wait: null, cause: null, mode: null, idleRun: 0, dropped: [], sets: [], log: [], seg: null,
+    // rest or waiting no set's `rest` holds ({ taken, plan }): the set logged next keeps it as restBefore
+    before: null,
   };
 }
 
@@ -539,11 +545,17 @@ export class StrengthRecorder extends Emitter {
       return false;
     }
     this.#undo = null;
+    let lostPlan = 0;
     for (const entry of run.pos.sets) {
       if (u.pos.sets.some((e) => e.i === entry.i)) continue;
+      lostPlan += nonNeg(entry.restPlan);
       this.#fire('set', { set: json(entry), at: run.cursor, removed: true });
     }
+    // the rest taken since the skip was held by the sets the Undo takes away: the set logged next keeps it
+    const lost = heldRest(run.pos) - heldRest(u.pos);
+    if (run.pos.seg?.owner === null) lostPlan += nonNeg(run.pos.seg.plan);
     run.pos = u.pos;
+    if (lost > 0) this.#holdBefore(lost, lostPlan);
     run.seq += 1;
     this.#leaveComplete();   // an Undo from the end: the skipped set is back
     const p = run.pos;
@@ -618,7 +630,9 @@ export class StrengthRecorder extends Emitter {
           this.#unlog(k, run.cursor);
           this.#undrop(k);
           this.#undropOwnRest(k);
-          p.seg = null;
+          // a wait no set holds (a set waiting for Start after a restore, or after a lead-in that ended while away)
+          // stays rest: the set logged next keeps it (restBefore), as the rest of the set taken back does
+          this.#segClose();
           this.#leaveComplete();   // Back from the end: the workout is not complete any more
           const mode = this.#modeOf(run.steps[k]);
           this.#beginWork(k, run.cursor, { leadIn: mode === 'tap' ? 0 : R.leadInSec, by: 'user' });
@@ -804,7 +818,10 @@ export class StrengthRecorder extends Emitter {
 
   /**
    * Finish: the record and its streams, or null when no set is done ("Nothing to save yet"). A trailing pause is not
-   * part of the workout (endedAt = the pause's start); an open set is not logged.
+   * part of the workout (endedAt = the pause's start); an open set is not logged, though its counted work seconds are
+   * work (`openWorkSec`). The run carries the clock's explicit totals (the stats() the player read: clock, active,
+   * work, rest, get-ready, switch, elapsed and paused seconds), which the summary uses and the record keeps
+   * (`strength.totals`), so the saved summary is the live one.
    * @param {{ autoFinished?: boolean, kind?: 'strength'|'cardio', profile?: object|null,
    *   metOf?: (ex: string) => number|null }} [opts]
    * @returns {{ record: object, streams: object|null, snapshot: object, run: object }|null} snapshot: before the
@@ -825,13 +842,18 @@ export class StrengthRecorder extends Emitter {
     const endedAt = run.completeAt ?? (prev === 'paused' ? run.pause.at : run.cursor);
     // a pause before the end is part of the workout (it became complete while paused); one after it is not
     const pausedSec = t.pausedSec + (prev === 'paused' ? Math.max(0, (endedAt - run.pause.at) / SEC) : 0);
+    // an open set is not logged, but the work seconds it counted are work, as the player showed them
+    const openWorkSec = p.phase === 'work' && p.leadIn === 0 ? p.workDone : 0;
+    const workSec = this.#workSecLive();
     this.#segClose();
     const sets = json(p.sets);
     const hr = run.hr.t.length ? json(run.hr) : null;
+    // the explicit totals are the clock's — the very numbers stats() gave the player — and summarizeStrength uses them
+    // (time in a set before Skip, a rest abandoned by Back and an open set count as they were counted live)
     const input = {
       startedAt: run.startedAt, endedAt, pausedSec, workout: json(run.workout), steps: json(run.steps),
       sets, hr, elapsedSec: Math.max(0, Math.round((endedAt - run.startedAt) / SEC)), clockSec: t.clockSec,
-      workSec: sets.filter((e) => DONE.includes(e.status)).reduce((a, e) => a + nonNeg(e.sec), 0),
+      workSec, openWorkSec,
       restSec: t.restSec, activeSec: Math.max(0, t.clockSec - t.excessSec - t.idleExcessSec), prepSec: t.prepSec,
       switchSec: t.switchSec, autoFinished: autoFinished === true, kind: kind === 'cardio' ? 'cardio' : 'strength',
     };
@@ -888,7 +910,7 @@ export class StrengthRecorder extends Emitter {
       index: p.index, phase: p.phase, phaseSec: p.phaseSec, phaseElapsedSec: p.elapsed, remainingSec: p.remaining,
       leadInSec: p.leadIn, workDoneSec: p.workDone, t0: p.t0, wait: p.wait, waitCause: p.cause, mode: p.mode,
       idleRunSec: p.idleRun, dropped: [...p.dropped], sets: json(p.sets),
-      log: [...p.log], seg: p.seg ? { ...p.seg } : null,
+      log: [...p.log], seg: p.seg ? { ...p.seg } : null, before: p.before ? { ...p.before } : null,
       clockSec: t.clockSec, pausedSec: t.pausedSec, time: { ...t },
       pausedAt: run.pause?.at ?? null, pauseReason: run.pause?.reason ?? null, completeAt: run.completeAt,
       seq: run.seq, hidden: this.#hidden, awaySince: this.#spell?.since ?? null, hr: json(run.hr),
@@ -1261,8 +1283,12 @@ export class StrengthRecorder extends Emitter {
     this.#fireStep(at, { by: 'auto' });
   }
 
-  /** The start decision of a work step (the away rule and "Move on by itself"). */
-  #enterWork(i, at, { by = 'auto', away = false, fromCountdown = false } = {}) {
+  /**
+   * The start decision of a work step (the away rule and "Move on by itself"). With "Move on by itself" off a timed
+   * set waits for Start only after a rest that ended by itself (`afterRest`); after the get-ready, a side switch or
+   * another set it starts by itself (UX §7.37).
+   */
+  #enterWork(i, at, { by = 'auto', away = false, fromCountdown = false, afterRest = false } = {}) {
     const run = this.#run;
     const mode = this.#modeOf(run.steps[i]);
     const auto = by === 'auto';
@@ -1270,7 +1296,7 @@ export class StrengthRecorder extends Emitter {
       this.#enterAwait(i, at, 'away', mode);
       return;
     }
-    if (auto && mode === 'time' && !run.opts.autoNext) {
+    if (auto && afterRest && mode === 'time' && !run.opts.autoNext) {
       this.#enterAwait(i, at, 'autoNext', mode);
       return;
     }
@@ -1399,21 +1425,28 @@ export class StrengthRecorder extends Emitter {
     };
   }
 
-  /** Log the current work step (or step `i`): the entry replaces any earlier one of that step; its rest begins. */
+  /**
+   * Log the current work step (or step `i`): the entry replaces any earlier one of that step; its rest begins. The
+   * current step's entry also takes the rest or waiting before it that no earlier set holds (`restBefore`).
+   */
   #logWork({ status, reps, sec, kg, band, away, at }, i = this.#run.pos.index) {
     const run = this.#run;
     const p = run.pos;
     const step = run.steps[i];
     const now = run.time.clockSec;
     const entry = {
-      i, ex: step.ex, block: step.block, round: step.round, set: step.set, sets: step.sets, side: step.side,
-      mode: step.mode, target: json(step.target), reps: step.mode === 'reps' ? reps ?? null : null,
+      i, ex: step.ex, block: step.block, item: step.item ?? null, round: step.round, set: step.set, sets: step.sets,
+      side: step.side, mode: step.mode, target: json(step.target), reps: step.mode === 'reps' ? reps ?? null : null,
       sec: Math.max(0, Math.round(sec ?? 0)), kg: kg ?? null, band: band ?? null, status, away: away === true,
       t0: i === p.index && p.t0 !== null ? p.t0 : now, t1: now, rest: 0, restPlan: null,
     };
     if (step.mode === 'time' && entry.reps !== null) entry.reps = null;
     const k = p.sets.findIndex((e) => e.i === i);
-    if (k >= 0) p.sets.splice(k, 1);
+    if (k >= 0) {
+      const [old] = p.sets.splice(k, 1);
+      if (p.seg?.owner === i) p.seg = null;
+      this.#holdRestOf(old);   // whatever rest the replaced entry held stays counted
+    }
     let at2 = p.sets.length;
     while (at2 > 0 && p.sets[at2 - 1].i > i) at2 -= 1;
     p.sets.splice(at2, 0, entry);
@@ -1423,6 +1456,7 @@ export class StrengthRecorder extends Emitter {
       // exercise" logged as skipped ahead of time
       p.log.push(i);
       this.#segClose();   // a step skipped while it waited ends the rest before it
+      this.#giveBefore(entry);
       this.#segOpen(i);
     }
     this.#fire('set', { set: json(entry), at });
@@ -1442,7 +1476,8 @@ export class StrengthRecorder extends Emitter {
     if (k < 0) return;
     const [entry] = p.sets.splice(k, 1);
     p.log = p.log.filter((x) => x !== i);
-    if (p.seg?.owner === i) p.seg = null;
+    if (p.seg?.owner === i) p.seg = null;   // its rest so far is the entry's `rest` (kept up to date every second)
+    this.#holdRestOf(entry);   // Back: the rest it held is abandoned, not undone — the set logged next keeps it
     this.#fire('set', { set: json(entry), at, removed: true });
   }
 
@@ -1492,11 +1527,39 @@ export class StrengthRecorder extends Emitter {
     const p = this.#run.pos;
     const seg = p.seg;
     p.seg = null;
-    if (!seg || seg.owner === null) return;
-    const entry = this.#entryOf(seg.owner);
+    if (!seg) return;
+    const entry = seg.owner === null ? null : this.#entryOf(seg.owner);
+    if (entry) {
+      entry.rest = seg.taken;
+      entry.restPlan = seg.plan;
+      return;
+    }
+    // a rest or a wait no set holds (waiting after the get-ready, a rest whose set is gone): the next set keeps it
+    this.#holdBefore(seg.taken, seg.plan);
+  }
+
+  /** Rest seconds no set holds (with their plan; 0 for a wait in 'await'), kept for the set logged next. */
+  #holdBefore(taken, plan) {
+    const p = this.#run.pos;
+    if (!(taken > 0)) return;
+    p.before = { taken: nonNeg(p.before?.taken) + taken, plan: nonNeg(p.before?.plan) + nonNeg(plan) };
+  }
+
+  /** The rest a removed entry held (after it, and before it) goes to the set logged next. */
+  #holdRestOf(entry) {
     if (!entry) return;
-    entry.rest = seg.taken;
-    entry.restPlan = seg.plan;
+    this.#holdBefore(nonNeg(entry.restBefore), nonNeg(entry.restBeforePlan));
+    this.#holdBefore(nonNeg(entry.rest), nonNeg(entry.restPlan));
+  }
+
+  /** The set logged on the current step takes the rest held for it: `restBefore` (seconds), `restBeforePlan`. */
+  #giveBefore(entry) {
+    const p = this.#run.pos;
+    const b = p.before;
+    p.before = null;
+    if (!b || !(b.taken > 0)) return;
+    entry.restBefore = Math.round(b.taken);
+    entry.restBeforePlan = Math.round(nonNeg(b.plan));
   }
 
   #restSecond() {
@@ -1613,7 +1676,7 @@ export class StrengthRecorder extends Emitter {
     if (p.remaining > 0) return;
     if (away && this.#spell) this.#spell.restsDone += 1;
     const fromCountdown = p.phaseSec >= R.countdownMinSec;
-    this.#enter(p.index + 1, e, { by: 'auto', away, fromCountdown });
+    this.#enter(p.index + 1, e, { by: 'auto', away, fromCountdown, afterRest: p.phase === 'rest' });
   }
 
   #workSecond(e, away) {
@@ -1792,6 +1855,18 @@ export class StrengthRecorder extends Emitter {
   }
 }
 
+/**
+ * The rest seconds a position holds: every set's `rest` and `restBefore`, the rest kept for the next set, and an open
+ * segment no set holds (an open segment of a logged set is already in its entry's `rest`).
+ */
+function heldRest(pos) {
+  let n = nonNeg(pos?.before?.taken);
+  for (const e of pos?.sets ?? []) n += nonNeg(e.rest) + nonNeg(e.restBefore);
+  const seg = pos?.seg;
+  if (seg && (seg.owner === null || !pos.sets.some((e) => e.i === seg.owner))) n += nonNeg(seg.taken);
+  return n;
+}
+
 /** A set entry's copy (the record, stats().last). */
 function copyEntry(e) {
   return {
@@ -1821,7 +1896,22 @@ function fallbackSummary(input) {
   };
 }
 
-/** The saved record (PLAN §3.1): id 's' + startedAt (app.js adds 1 ms on a collision), schema 3, sets as run. */
+/**
+ * The clock's totals a strength record keeps (`strength.totals`), so its summary can be rebuilt from the record with
+ * the numbers the player showed: elapsed, clock, paused, active, work, rest, get-ready and lead-in, switch seconds,
+ * and the work seconds of an open set that was not logged.
+ */
+function totalsOf(input) {
+  const keys = ['elapsedSec', 'clockSec', 'pausedSec', 'activeSec', 'workSec', 'restSec', 'prepSec', 'switchSec',
+    'openWorkSec'];
+  return Object.fromEntries(keys.map((k) => [k, Math.max(0, Math.round(nonNeg(input[k])))]));
+}
+
+/**
+ * The saved record (PLAN §3.1): id 's' + startedAt — one workout, one id: app.js persistStrength keeps it as it is (no
+ * "+1 ms on a collision"), so a workout saved twice (a crash after the write, then recovery's Save) stays one record —
+ * schema 3, the sets as run and the clock's totals.
+ */
 function buildRecord(input, summary, { autoFinished }) {
   const s = isObj(summary) ? summary : {};
   const kind = input.kind;
@@ -1839,7 +1929,7 @@ function buildRecord(input, summary, { autoFinished }) {
     const plannedSec = input.steps.filter((x) => x.kind === 'work').reduce((a, x) => a + (x.target?.sec ?? 0), 0);
     record.cardio = { v: 1, plannedSec, goal: null };
   } else {
-    record.strength = { v: 1, workout: input.workout, sets: input.sets };
+    record.strength = { v: 1, workout: input.workout, sets: input.sets, totals: totalsOf(input) };
   }
   return record;
 }
@@ -1849,20 +1939,30 @@ function buildRecord(input, summary, { autoFinished }) {
 function cleanEntry(e, steps) {
   if (!isObj(e) || !Number.isInteger(e.i) || e.i < 0 || e.i >= steps.length || steps[e.i].kind !== 'work') return null;
   const step = steps[e.i];
-  return {
-    i: e.i, ex: step.ex, block: step.block, round: step.round, set: step.set, sets: step.sets, side: step.side,
-    mode: step.mode, target: isObj(e.target) ? json(e.target) : json(step.target),
+  const out = {
+    i: e.i, ex: step.ex, block: step.block, item: step.item ?? null, round: step.round, set: step.set, sets: step.sets,
+    side: step.side, mode: step.mode, target: isObj(e.target) ? json(e.target) : json(step.target),
     reps: step.mode === 'reps' && isNum(e.reps) && e.reps >= 0 ? Math.min(R.repsMax, Math.round(e.reps)) : null,
     sec: isNum(e.sec) ? Math.max(0, Math.round(e.sec)) : 0, kg: num(e.kg), band: cleanBand(e.band),
     status: oneOf(e.status, STATUSES, 'done'), away: e.away === true, t0: nonNeg(e.t0), t1: nonNeg(e.t1),
     rest: nonNeg(e.rest), restPlan: isNum(e.restPlan) ? Math.max(0, e.restPlan) : null,
   };
+  if (isNum(e.restBefore) && e.restBefore > 0) {
+    out.restBefore = Math.round(e.restBefore);
+    out.restBeforePlan = Math.round(nonNeg(e.restBeforePlan));
+  }
+  return out;
 }
 
 function cleanSeg(seg, steps) {
   if (!isObj(seg)) return null;
   const owner = Number.isInteger(seg.owner) && seg.owner >= 0 && seg.owner < steps.length ? seg.owner : null;
   return { owner, taken: nonNeg(seg.taken), plan: nonNeg(seg.plan), excess: nonNeg(seg.excess) };
+}
+
+/** The rest a snapshot kept for the next set ({ taken, plan }), or null. */
+function cleanBefore(b) {
+  return isObj(b) && isNum(b.taken) && b.taken > 0 ? { taken: b.taken, plan: nonNeg(b.plan) } : null;
 }
 
 /** A run continuing a snapshot, paused at `now`; null when the snapshot is unusable. */
@@ -1911,6 +2011,7 @@ function runFromSnapshot(snap, now) {
       sets,
       log: (Array.isArray(snap.log) ? snap.log : []).filter((i) => sets.some((e) => e.i === i)),
       seg: cleanSeg(snap.seg, steps),
+      before: cleanBefore(snap.before),
     },
     time: {
       clockSec: nonNeg(time.clockSec ?? snap.clockSec), prepSec: nonNeg(time.prepSec), switchSec: nonNeg(time.switchSec),

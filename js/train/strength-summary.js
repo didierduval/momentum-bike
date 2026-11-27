@@ -6,8 +6,9 @@
 // all rides" rewrote (js/data/strength-repair.js rebuilds it). Pure: no DOM, no clock.
 //
 // The same numbers come out of the engine's result at the end of a workout and out of the saved record later (the
-// repair pass): everything is read from the record's own fields — the sets (t0, t1, sec, rest, status), the workout
-// as run, the start and end — never from the engine's step queue.
+// repair pass): everything is read from the record's own fields — the clock's totals (`strength.totals`, the numbers
+// the player showed), else the sets (t0, t1, sec, rest, restBefore, status), the workout as run, the start and end —
+// never from the engine's step queue.
 
 import { DONE_STATUSES } from '../core/activity.js';
 import { exerciseById } from '../core/exercises.js';
@@ -50,16 +51,24 @@ const isDone = (s) => isObj(s) && DONE_STATUSES.includes(s.status);
 
 /**
  * The summary of a finished (or restored, or saved) workout. `run` is the engine's result (strength-run.js finish():
- * `{ startedAt, endedAt, pausedSec, workout, sets, hr }`) or a saved strength record (`strength.workout`,
- * `strength.sets`, its `rpe`; the summary's pausedSec, which an older app's recalculation keeps, and weightKg).
+ * `{ startedAt, endedAt, pausedSec, workout, sets, hr }` and the clock's explicit totals `elapsedSec, clockSec,
+ * activeSec, workSec, openWorkSec, restSec, prepSec, switchSec`, or those under `run.totals`) or a saved strength
+ * record (`strength.workout`, `strength.sets`, `strength.totals`, its `rpe`; the summary's pausedSec, which an older
+ * app's recalculation keeps, and weightKg).
+ * - The clock's totals, when they are numbers, are the times: movingSec = activeSec, restSec, elapsedSec, pausedSec,
+ *   and workSec (Σ the done sets' `sec` + `openWorkSec`, the work seconds of an open set at the finish: a set fixed
+ *   later changes it; else the given workSec) — the very numbers the player showed, also for the time spent in a set
+ *   before Skip, a rest left by Back and an open set at Hold to finish. Without them (an older record, the repair
+ *   pass's run) the sets give them:
  * - workSec: Σ the done sets' `sec` (DONE_STATUSES; a set's span t1 − t0 when it has no `sec`); skipped sets count
  *   nothing. restSec: Σ every set's `rest` (rest taken after it, waiting to start included) and `restBefore` (rest or
- *   waiting before a set that no earlier set's `rest` holds: waiting to start the first set).
+ *   waiting before a set that no earlier set's `rest` holds: waiting to start the first set, a rest whose set an Undo
+ *   or Back took away).
  * - movingSec (active): workSec + Σ min(rest, its plan + 60 s) + Σ min(restBefore, its `restBeforePlan` (0) + 60 s)
  *   + the running time no set or rest holds (get-ready, side switches: the session clock up to the end of the last
  *   set or rest, minus the sets' spans and the rests). A rest's plan is the set's `restPlan` (the rest with the
  *   rider's ±15 s) when the engine stored it, else the workout's (strength.restAfter). Never more than elapsedSec.
- * - pausedSec: the run's (or the saved summary's), else the wall time the session clock did not count.
+ * - pausedSec: the clock's (the run's, or the saved summary's), else the wall time the session clock did not count.
  * - kcal: Keytel (kcalFromHr) on the readings' average, for the active time, when a strap gave ≥ 60 readings over
  *   ≥ half of the running time and age and weight are known (kcalSource 'hr'); else MET × weight × active hours, the
  *   MET being the done sets' MET (`metOf`, else the catalogue's) weighted by their work time, the intensity's when none
@@ -79,15 +88,20 @@ export function summarizeStrength(run, { profile = null, rpe = undefined, metOf 
   const list = saved ? saved.sets : src.sets;
   const sets = (Array.isArray(list) ? list : []).filter(isObj);
   const time = timeFigures(sets, workout);
+  const clock = clockTotals(saved ? saved.totals : isObj(src.totals) ? src.totals : src);
+  const clockEnd = clock.clockSec ?? time.clockEnd;
   const wall = isNum(src.startedAt) && isNum(src.endedAt) && src.endedAt >= src.startedAt
     ? Math.round((src.endedAt - src.startedAt) / 1000) : null;
-  const pausedGiven = [src.pausedSec, src.summary?.pausedSec].find((v) => isNum(v) && v >= 0);
-  const pausedSec = Math.round(pausedGiven ?? (wall !== null && time.clockEnd !== null
-    ? Math.max(0, wall - time.clockEnd) : 0));
-  const elapsedSec = wall ?? Math.round((time.clockEnd ?? time.movingSec) + pausedSec);
-  const movingSec = elapsedSec > 0 ? Math.min(time.movingSec, elapsedSec) : time.movingSec;
+  const pausedGiven = [clock.pausedSec, src.pausedSec, src.summary?.pausedSec].find((v) => isNum(v) && v >= 0);
+  const pausedSec = Math.round(pausedGiven ?? (wall !== null && clockEnd !== null
+    ? Math.max(0, wall - clockEnd) : 0));
+  const elapsedSec = clock.elapsedSec ?? wall ?? Math.round((clockEnd ?? time.movingSec) + pausedSec);
+  const active = clock.activeSec ?? time.movingSec;
+  const movingSec = elapsedSec > 0 ? Math.min(active, elapsedSec) : active;
+  const workSec = clock.openWorkSec !== null ? time.workSec + clock.openWorkSec : clock.workSec ?? time.workSec;
+  const restSec = clock.restSec ?? time.restSec;
   const prof = readProfile(profile, src);
-  const hr = hrFigures(src.hr ?? streams, time.clockEnd, prof);
+  const hr = hrFigures(src.hr ?? streams, clockEnd, prof);
   const intensity = INTENSITY_RPE[workout?.intensity] ? workout.intensity : 'steady';
   const kcal = kcalFigures({ sets, workout, movingSec, prof, hr, intensity, metOf });
   const given = rpe === undefined ? src.rpe : rpe;
@@ -97,8 +111,8 @@ export function summarizeStrength(run, { profile = null, rpe = undefined, metOf 
     elapsedSec,
     movingSec,
     pausedSec,
-    workSec: time.workSec,
-    restSec: time.restSec,
+    workSec,
+    restSec,
     sets: sets.filter(isDone).length,
     reps: repsOf(sets),
     volumeKg: volumeOf(sets, workout),
@@ -114,6 +128,18 @@ export function summarizeStrength(run, { profile = null, rpe = undefined, metOf 
     profileMaxHr: prof.maxHr,
     distanceM: null,
   };
+}
+
+/**
+ * The clock's explicit totals (strength-run.js finish(): the stats() the player read; a record's `strength.totals`),
+ * each a whole number of seconds, or null when it is not a number ≥ 0.
+ */
+function clockTotals(t) {
+  const out = {};
+  for (const k of ['elapsedSec', 'clockSec', 'pausedSec', 'activeSec', 'workSec', 'openWorkSec', 'restSec']) {
+    out[k] = isObj(t) && isNum(t[k]) && t[k] >= 0 ? Math.round(t[k]) : null;
+  }
+  return out;
 }
 
 /** Work, rest and active seconds from the sets, and where the session clock ended (null without set times). */
@@ -288,8 +314,9 @@ export function keytelKcal({ avgHr, weightKg, age, sex = null, sec, heightCm = n
 /**
  * Whether a strength record's summary was rewritten by an older app (its sets disagree with it): a non-demo
  * strength record of strength v1 with a sets list whose summary is missing, or whose done sets, reps, work seconds or
- * active seconds differ from what summarizeStrength() derives (1 s tolerance). Rebuilding it makes this false
- * (idempotent). A newer `strength.v` is never rewritten.
+ * active seconds differ from what summarizeStrength() derives (1 s tolerance) — from the record's clock totals, or
+ * from its sets alone (what a rebuild without those totals gives, so that one is never redone at every start-up).
+ * Rebuilding it makes this false (idempotent). A newer `strength.v` is never rewritten.
  * @param {object} record
  * @returns {boolean}
  */
@@ -299,8 +326,9 @@ export function needsRepair(record) {
   if (!isObj(st) || !Array.isArray(st.sets) || (isNum(st.v) && st.v > 1)) return false;
   const s = record.summary;
   if (!isObj(s)) return true;
-  const fresh = summarizeStrength(record);
   const same = (a, b, tol = 0) => isNum(a) && Math.abs(a - b) <= tol;
-  return !(same(s.sets, fresh.sets) && same(s.reps, fresh.reps) && same(s.workSec, fresh.workSec, 1)
-    && same(s.movingSec, fresh.movingSec, 1));
+  const agrees = (fresh) => same(s.sets, fresh.sets) && same(s.reps, fresh.reps) && same(s.workSec, fresh.workSec, 1)
+    && same(s.movingSec, fresh.movingSec, 1);
+  if (agrees(summarizeStrength(record))) return false;
+  return !(isObj(st.totals) && agrees(summarizeStrength({ ...record, strength: { ...st, totals: null } })));
 }
