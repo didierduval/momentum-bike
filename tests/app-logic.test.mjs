@@ -91,7 +91,7 @@ test('tabFor and parentHash', () => {
   assert.equal(app.tabFor('toString'), null);
   const p = app.parseRoute;
   assert.equal(app.parentHash(p('#/ride/r1')), '#/history');
-  assert.equal(app.parentHash(p('#/diagnostics')), '#/settings');
+  assert.equal(app.parentHash(p('#/diagnostics')), '#/settings?section=devices');   // 2.1: its page of the hub
   assert.equal(app.parentHash(p('#/diagnostics'), { rideActive: true }), '#/ride');
   assert.equal(app.parentHash(p('#/ride/r1?new=1')), '#/ride');
   assert.equal(app.parentHash(null), '#/ride');
@@ -172,6 +172,52 @@ test('2.0 tabs: Ride · Workouts · History · Progress · Settings — TABS, ta
   }
   // each 72 px cell at 360 px holds its label: ≤ 64 px of 12 px bold text, about 10 characters (UX §3.5, PLAN §4.11)
   for (const tab of app.TABS) assert.ok(t(tab.label).length <= 10, tab.label);
+});
+
+// ---- 2.1 routes (UX §3.2, §5.15, §7.40, PLAN §4.1, §5, ARCHITECTURE §10 D39) -----------------------------------------
+
+test('2.1 routes: the two-segment #/edit/<id> — no tab, the bar hidden, Back to its workout page or the Workouts tab', () => {
+  const p = app.parseRoute;
+  assert.deepEqual(p('#/edit/sw-l3k9q2'), { route: 'edit', view: 'edit', id: 'sw-l3k9q2', query: {}, unknown: false });
+  assert.deepEqual(p('#/edit/new?kind=strength&t=circuit'),
+    { route: 'edit', view: 'edit', id: 'new', query: { kind: 'strength', t: 'circuit' }, unknown: false });
+  for (const hash of ['#/edit', '#/edit/a/b', '#/edit/%E0%A4%A']) assert.equal(p(hash).unknown, true, hash);
+  for (const hash of ['#/edit/sw-l3k9q2', '#/edit/new?kind=strength&t=sets', '#/edit/new?kind=strength&t=circuit&from=st-legs']) {
+    assert.equal(app.routeHash(p(hash)), hash);
+  }
+  assert.equal(app.routeHash(p('#/edit/a%20b')), '#/edit/a%20b');
+  assert.ok(app.ROUTES.includes('edit'));
+  assert.equal(app.tabFor('edit'), null, 'no tab is current in the editor');
+  assert.equal(app.parentHash(p('#/edit/sw-l3k9q2')), '#/workout/sw-l3k9q2', 'Back: its workout page');
+  assert.equal(app.parentHash(p('#/edit/new?kind=strength&t=circuit')), '#/workouts', 'a new workout: the tab');
+  assert.equal(app.parentHash(p('#/edit/new?kind=strength&t=sets&from=st-legs')), '#/workout/st-legs',
+    '"Copy to my workouts": the library workout it copies');
+  assert.equal(app.parentHash(p('#/edit/sw-l3k9q2'), { pin: '#/train' }), '#/train', 'a live workout pins');
+  assert.equal(app.redirectFor(p('#/edit/sw-l3k9q2'), { pin: '#/train' }), '#/train');
+  assert.equal(app.redirectFor(p('#/edit/sw-l3k9q2'), { rideActive: true }), '#/ride');
+  assert.equal(app.redirectFor(p('#/edit/sw-l3k9q2')), null);
+  assert.equal(app.tabTap(p('#/edit/sw-l3k9q2'), '#/workouts'), 'go');
+  // the bar hides on the route, like #/train (css/app.css, outside its comments)
+  const css = readFileSync(join(ROOT, 'css', 'app.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\nhtml\[data-route="edit"\] \.tabbar \{ display: none; \}/);
+});
+
+test('2.1 Settings hub routes: every page\'s parent is the hub, #/diagnostics goes back to Bike & heart-rate strap', () => {
+  const p = app.parseRoute;
+  for (const key of ['profile', 'goals', 'ride', 'strength', 'general', 'sound', 'devices', 'data', 'about',
+    'you', 'riding', 'alerts', 'bike', 'strap', 'app']) {   // the nine pages and the 1.x aliases (PLAN §5)
+    const r = p(`#/settings?section=${key}`);
+    assert.equal(r.route, 'settings', key);
+    assert.equal(app.parentHash(r), '#/settings', key);
+    assert.equal(app.tabFor(r.route), '#/settings');
+    assert.equal(app.tabTap(r, '#/settings'), 'go', `${key}: a tap on Settings returns to the hub`);
+  }
+  assert.equal(app.parentHash(p('#/settings?open=ftp')), '#/settings', 'a deep link\'s page too');
+  assert.equal(app.parentHash(p('#/settings')), '#/ride', 'the hub itself: a tab root, like the other tabs');
+  assert.equal(app.tabTap(p('#/settings'), '#/settings'), 'scroll');
+  assert.equal(app.parentHash(p('#/diagnostics')), '#/settings?section=devices');
+  assert.equal(app.parentHash(p('#/settings?section=goals'), { pin: '#/ride' }), '#/ride', 'a live ride pins');
+  assert.equal(app.routeHash(p('#/settings?section=devices')), '#/settings?section=devices');
 });
 
 test('2.0 tab taps (D39): the tab\'s root scrolls to the top; a sub-page or query of it, or another tab, goes there', () => {

@@ -3,7 +3,9 @@
 // key once; the per-package blocks opened and closed in order, each with its owner's namespaces only (the "Key
 // blocks" list at their head: the longest prefix decides); no literal "kg" or "lb" in a 2.x block (loads go through
 // format.fmtLoad, tested here too) and no 2.x namespace outside its block. Also: js/ui/strings.js re-exports the
-// same object, and the dev-only pseudo-locale (dev/pseudo-locale.js and its hook in strings.js). Run: npm test.
+// same object, and the dev-only pseudo-locale (dev/pseudo-locale.js and its hook in strings.js). 2.1 (S0): a block
+// and its namespaces belong to a package of a release ("2.1 F1" is not "2.0 F1"); 2.1's blocks close with
+// "end <release> · <package>"; a release's namespace list may go on under a package's first line. Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,20 +13,28 @@ import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS, pseudoLocaleWanted, setPseudoLocale, speech, t, tList, tParts } from '../js/ui/strings.js';
 import { fmtLoad } from '../js/core/format.js';
 import { PSEUDO_RULES, pseudo, pseudoLength } from '../dev/pseudo-locale.js';
+import { EXERCISES_2_1, WORKOUTS_2_1 } from './exercises-2-1.mjs';
 
 const SRC = readFileSync(new URL('../js/i18n/en.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
 /** Namespaces no 1.5.0 key used: only their 2.x block may hold them (frozen at 2.0 S0). */
 const NEW_IN_2_0 = Object.freeze(['ex.', 'sw.', 'equip.', 'band.', 'exc.', 'sp.', 'run.', 'fig.', 'wt.', 'wp.', 'new.',
   'ssum.', 'str.', 'wopt.']);
+/** The same for 2.1 (frozen at 2.1 S0): no key before 2.1 began with these. */
+const NEW_IN_2_1 = Object.freeze(['sed.', 'picker.', 'blockmenu.', 'myex.', 'equipSheet.', 'set.sum.', 'set.strength.',
+  'week.strength.', 'prog.goal.strength.', 'cel.strength.', 'explain.counting.']);
+const NEW_IN_2X = Object.freeze([...NEW_IN_2_0, ...NEW_IN_2_1]);
 const KEY_LINE = /^\s*(['"])((?:\\.|(?!\1).)+)\1\s*:/;
 const OPEN = /^\s*\/\/ ── (\d+\.\d+) · ([A-Z]\d*) (.+?) ──\s*$/;
-const CLOSE = /^\s*\/\/ ── end ([A-Z]\d*) ──\s*$/;
+const CLOSE = /^\s*\/\/ ── end (?:(\d+\.\d+) · )?([A-Z]\d*) ──\s*$/;
+const OWNERS_HEAD = /^\s*\/\/ Namespaces in (\d+\.\d+):\s*$/;
 const OWNER_LINE = /^\s*\/\/ {3}([A-Z]\d*)\s{2,}(\S.*)$/;
+const OWNER_MORE = /^\s*\/\/ {8}(\S.*)$/;
 const UNIT_WORD = /(^|[^A-Za-z])(kg|lb)s?(?![A-Za-z])/i;
 
 /**
- * Reads a dictionary's source: its keys (with line and block), its blocks and the namespace owners.
+ * Reads a dictionary's source: its keys (with line and block), its blocks and the namespace owners. A block and an
+ * owner are named "<release> <package>" ('2.0 F1').
  * @param {string} src
  */
 export function parseDictionary(src) {
@@ -37,37 +47,53 @@ export function parseDictionary(src) {
   const problems = [];
   if (start < 0 || end < start) return { keys, blocks, owners, problems: ['no STRINGS literal'] };
   let open = null;
-  let inOwners = false;
+  let ownersOf = null;   // the release whose namespace list is being read
+  let lastOwner = null;  // the package whose line a continuation line goes on
   for (let i = start + 1; i < end; i += 1) {
     const line = lines[i];
-    if (/^\s*\/\/ Namespaces in \d+\.\d+:\s*$/.test(line)) { inOwners = true; continue; }
-    const own = inOwners ? OWNER_LINE.exec(line) : null;
-    if (own) {
-      if (owners.has(own[1])) problems.push(`${own[1]} listed twice`);
-      owners.set(own[1], own[2].trim().split(/\s+/));
-      continue;
+    const head = OWNERS_HEAD.exec(line);
+    if (head) { ownersOf = head[1]; lastOwner = null; continue; }
+    if (ownersOf) {
+      const own = OWNER_LINE.exec(line);
+      if (own) {
+        const label = `${ownersOf} ${own[1]}`;
+        if (owners.has(label)) problems.push(`${label} listed twice`);
+        owners.set(label, own[2].trim().split(/\s+/));
+        lastOwner = label;
+        continue;
+      }
+      const more = lastOwner ? OWNER_MORE.exec(line) : null;
+      if (more) {
+        owners.get(lastOwner).push(...more[1].trim().split(/\s+/));
+        continue;
+      }
     }
-    inOwners = false;
+    ownersOf = null;
+    lastOwner = null;
     const o = OPEN.exec(line);
     if (o) {
-      if (open) problems.push(`line ${i + 1}: block ${o[2]} opens inside block ${open.pkg}`);
-      if (blocks.some((b) => b.pkg === o[2])) problems.push(`line ${i + 1}: a second block ${o[2]}`);
-      open = { release: o[1], pkg: o[2], name: o[3], from: i + 1, to: null };
+      const label = `${o[1]} ${o[2]}`;
+      if (open) problems.push(`line ${i + 1}: block ${label} opens inside block ${open.label}`);
+      if (blocks.some((b) => b.label === label)) problems.push(`line ${i + 1}: a second block ${label}`);
+      open = { release: o[1], pkg: o[2], label, name: o[3], from: i + 1, to: null };
       blocks.push(open);
       continue;
     }
     const c = CLOSE.exec(line);
     if (c) {
-      if (!open || open.pkg !== c[1]) problems.push(`line ${i + 1}: "end ${c[1]}" closes ${open ? open.pkg : 'nothing'}`);
+      // 2.0's blocks close with "end <package>", every later release's with "end <release> · <package>"
+      const closes = open && open.pkg === c[2] && (c[1] ? c[1] === open.release : open.release === '2.0');
+      const what = c[1] ? `${c[1]} · ${c[2]}` : c[2];
+      if (!closes) problems.push(`line ${i + 1}: "end ${what}" closes ${open ? open.label : 'nothing'}`);
       else open.to = i + 1;
       open = null;
       continue;
     }
     if (/^\s*\/\/ ── /.test(line) && !/Key blocks of/.test(line)) problems.push(`line ${i + 1}: a block marker out of form`);
     const k = KEY_LINE.exec(line);
-    if (k) keys.push({ key: k[2], line: i + 1, block: open ? open.pkg : null });
+    if (k) keys.push({ key: k[2], line: i + 1, block: open ? open.label : null });
   }
-  if (open) problems.push(`block ${open.pkg} is never closed`);
+  if (open) problems.push(`block ${open.label} is never closed`);
   return { keys, blocks, owners, problems };
 }
 
@@ -102,14 +128,14 @@ export function dictionaryProblems(src, strings) {
       prefixOwner.set(p, pkg);
     }
   }
-  for (const b of blocks) if (!owners.has(b.pkg)) out.push(`block ${b.pkg} has no namespaces in the list`);
+  for (const b of blocks) if (!owners.has(b.label)) out.push(`block ${b.label} has no namespaces in the list`);
   for (const { key, block } of keys) {
     if (block) {
       const owner = ownerOf(key, owners);
       if (owner !== block) out.push(`${key} in block ${block} belongs to ${owner ?? 'no package'}`);
       const v = strings[key];
       if (typeof v === 'string' && UNIT_WORD.test(v)) out.push(`${key}: a literal kg / lb (use format.fmtLoad)`);
-    } else if (NEW_IN_2_0.some((p) => key.startsWith(p))) {
+    } else if (NEW_IN_2X.some((p) => key.startsWith(p))) {
       out.push(`${key} is outside its block`);
     }
   }
@@ -122,26 +148,56 @@ test('js/i18n/en.js: every key once, every block closed, every key in its owner\
   assert.deepEqual(dictionaryProblems(SRC, EN), []);
 });
 
-test('the 2.0 blocks: F1, F3, F4, H4, H5, H8, H9, H10 in merge order, each naming its UX §9 table', () => {
+/** Every block in order: 2.0's in its merge order, then 2.1's in its own (PLAN §1.1, §1.2: F1 → H1–H4 → H7 → H5 → H6). */
+const BLOCKS = Object.freeze(['2.0 F1', '2.0 F3', '2.0 F4', '2.0 H4', '2.0 H5', '2.0 H8', '2.0 H9', '2.0 H10',
+  '2.1 F1', '2.1 H7', '2.1 H5', '2.1 H6']);
+
+test('the 2.x blocks: 2.0 F1 F3 F4 H4 H5 H8 H9 H10, then 2.1 F1 H7 H5 H6, in merge order, each naming its UX §9 table', () => {
   const { blocks, owners } = parseDictionary(SRC);
-  assert.deepEqual(blocks.map((b) => b.pkg), ['F1', 'F3', 'F4', 'H4', 'H5', 'H8', 'H9', 'H10']);
+  assert.deepEqual(blocks.map((b) => b.label), BLOCKS);
   for (const b of blocks) {
-    assert.equal(b.release, '2.0', b.pkg);
-    assert.match(b.name, /\(UX §9\.\d+(\.\d+)?(, §9\.\d+(\.\d+)?)*\)$/, `${b.pkg} names its §9 table`);
-    assert.ok(b.to > b.from, `${b.pkg} is closed after it opens`);
+    assert.match(b.name, /\(UX §9\.\d+(\.\d+)?(, §9\.\d+(\.\d+)?)*\)$/, `${b.label} names its §9 table`);
+    assert.ok(b.to > b.from, `${b.label} is closed after it opens`);
   }
-  assert.deepEqual([...owners.keys()], ['F1', 'F3', 'F4', 'H4', 'H5', 'H8', 'H9', 'H10']);
-  // the plan's namespaces (PLAN §1.0 rule 4, §1.1, §3.14)
-  for (const [pkg, ns] of [['F1', ['ex.', 'sw.', 'equip.', 'band.color.', 'band.level.', 'exc.area.']], ['F3', ['sp.say.']],
-    ['F4', ['fig.']], ['H8', ['sp.']], ['H9', ['wt.', 'wp.', 'exc.', 'new.']], ['H10', ['ssum.', 'hist.', 'prog.']]]) {
+  assert.deepEqual([...owners.keys()], BLOCKS, 'each release lists its packages\' namespaces, in block order');
+  // the plan's namespaces (PLAN §1.0 rule 4, §1.1, §1.2, §3.14)
+  for (const [pkg, ns] of [['2.0 F1', ['ex.', 'sw.', 'equip.', 'band.color.', 'band.level.', 'exc.area.']],
+    ['2.0 F3', ['sp.say.']], ['2.0 F4', ['fig.']], ['2.0 H8', ['sp.']], ['2.0 H9', ['wt.', 'wp.', 'exc.', 'new.']],
+    ['2.0 H10', ['ssum.', 'hist.', 'prog.']],
+    ['2.1 H5', ['sed.', 'picker.', 'blockmenu.', 'myex.', 'equipSheet.']], ['2.1 H6', ['set.group.', 'set.sum.']],
+    ['2.1 H7', ['week.strength.', 'prog.goal.strength.', 'cel.strength.', 'explain.counting.']]]) {
     for (const p of ns) assert.ok(owners.get(pkg).includes(p), `${pkg} owns ${p}`);
   }
   const ux = readFileSync(new URL('../docs/UX_SPEC.md', import.meta.url), 'utf8');
   for (const b of blocks) {
     for (const [, sec] of b.name.matchAll(/§(9\.\d+(?:\.\d+)?)/g)) {
-      assert.match(ux, new RegExp(`\\n#{3,4} ${sec.replace('.', '\\.')} `), `UX_SPEC has §${sec} for ${b.pkg}`);
+      assert.match(ux, new RegExp(`\\n#{3,4} ${sec.replaceAll('.', '\\.')} `), `UX_SPEC has §${sec} for ${b.label}`);
     }
   }
+});
+
+test('2.1 F1 owns exactly the 16 exercises and 6 workouts of 2.1 (tests/exercises-2-1.mjs); 2.0 F1 keeps ex. and sw.', () => {
+  const { owners } = parseDictionary(SRC);
+  assert.deepEqual(owners.get('2.1 F1'), [...EXERCISES_2_1.map((x) => `ex.${x.id}.`), ...WORKOUTS_2_1.map((id) => `sw.${id}.`)]);
+  const owner = (key) => {
+    let best = null;
+    for (const [pkg, prefixes] of owners) {
+      for (const p of prefixes) if (key.startsWith(p) && (!best || p.length > best.p.length)) best = { pkg, p };
+    }
+    return best?.pkg ?? null;
+  };
+  assert.equal(owner('ex.calf-raise.name'), '2.1 F1');
+  assert.equal(owner('sw.st-legs.note'), '2.1 F1');
+  assert.equal(owner('ex.push-up.name'), '2.0 F1', '2.0\'s exercises stay 2.0 F1\'s');
+  assert.equal(owner('ex.superman.name'), '2.0 F1', 'a 2.2 exercise is no 2.1 key: it would fail in the 2.1 block');
+  assert.equal(owner('set.goals.strengthDays'), '2.1 H6', 'a new Settings row is H6\'s');
+  assert.equal(owner('set.group.profile'), '2.1 H6');
+  assert.equal(owner('prog.goal.strength.line'), '2.1 H7', 'the longest prefix of any release decides');
+  assert.equal(owner('prog.goal.edit'), '2.0 H10');
+  assert.equal(owner('equipSheet.title'), '2.1 H5');
+  assert.equal(owner('equip.dumbbell'), '2.0 F1');
+  // no key written before 2.1 is in a 2.1-only namespace, so a 2.1 key outside its block fails the first test
+  for (const p of NEW_IN_2_1) assert.ok(owner(`${p}x`)?.startsWith('2.1 '), `${p} is a 2.1 package's`);
 });
 
 test('the check has teeth: a duplicate, a stray namespace, a key of another block, a kg literal, a broken block', () => {
@@ -153,16 +209,35 @@ test('the check has teeth: a duplicate, a stray namespace, a key of another bloc
   assert.ok(probs("  'a.b': 'y',", {}).some((p) => /a\.b written twice/.test(p)));
   assert.ok(probs("  'ex.c': 'z',", { 'ex.c': 'z' }).some((p) => /outside its block/.test(p)));
   assert.ok(probs("  // ── 2.0 · F1 Content (UX §9.20) ──\n  'wt.x': 'Tab',\n  // ── end F1 ──", { 'wt.x': 'Tab' })
-    .some((p) => /wt\.x in block F1 belongs to H9/.test(p)));
+    .some((p) => /wt\.x in block 2\.0 F1 belongs to 2\.0 H9/.test(p)));
   assert.ok(probs("  // ── 2.0 · F1 Content (UX §9.20) ──\n  'ex.l': '{n} kg',\n  // ── end F1 ──", { 'ex.l': '{n} kg' })
     .some((p) => /literal kg/.test(p)));
   assert.ok(probs("  // ── 2.0 · F1 Content (UX §9.20) ──\n  'ex.l': 'a 12lb bell',\n  // ── end F1 ──", { 'ex.l': 'a 12lb bell' })
     .some((p) => /literal kg/.test(p)));
   assert.ok(probs("  // ── 2.0 · F1 Content (UX §9.20) ──\n  'ex.d': 'Dead bug',", { 'ex.d': 'Dead bug' })
     .some((p) => /never closed/.test(p)));
-  assert.ok(probs("  // ── 2.0 · H4 Data (UX §9.9) ──\n  // ── end H4 ──", {}).some((p) => /H4 has no namespaces/.test(p)));
+  assert.ok(probs("  // ── 2.0 · H4 Data (UX §9.9) ──\n  // ── end H4 ──", {}).some((p) => /2\.0 H4 has no namespaces/.test(p)));
   assert.ok(probs('  plain: \'x\',', { plain: 'x' }).some((p) => /1 key lines for 2 keys/.test(p)), 'a key not on its line');
   assert.ok(probs('  // ── 2.0 · F1 Content (UX §9.20)', {}).some((p) => /out of form/.test(p)));
+  // 2.1 (S0): packages are named by their release; a later release's block closes with its release; lists go on
+  const head21 = `${head}  // Namespaces in 2.1:\n  //   F1   ex.calf-raise.\n  //        sw.st-legs.\n  //   H5   sed.\n`;
+  const probs21 = (body, strings) => dictionaryProblems(src(head21 + body), { 'a.b': 'x', ...strings });
+  const f21 = (keys) => `  // ── 2.1 · F1 Content (UX §9.20.2) ──\n${keys}\n  // ── end 2.1 · F1 ──`;
+  assert.deepEqual(probs21(f21("  'ex.calf-raise.name': 'Calf raise',\n  'sw.st-legs.name': 'Legs and glutes',"),
+    { 'ex.calf-raise.name': 'Calf raise', 'sw.st-legs.name': 'Legs and glutes' }), [], 'a continuation line counts');
+  assert.ok(probs21(f21("  'ex.push-up.cue.4': 'More.',"), { 'ex.push-up.cue.4': 'More.' })
+    .some((p) => /ex\.push-up\.cue\.4 in block 2\.1 F1 belongs to 2\.0 F1/.test(p)), 'another release\'s namespace');
+  assert.ok(probs21("  // ── 2.0 · F1 Content (UX §9.20) ──\n  'ex.calf-raise.name': 'Calf raise',\n  // ── end F1 ──",
+    { 'ex.calf-raise.name': 'Calf raise' }).some((p) => /in block 2\.0 F1 belongs to 2\.1 F1/.test(p)));
+  assert.ok(probs21("  // ── 2.1 · H5 Editor (UX §9.22) ──\n  // ── end H5 ──", {})
+    .some((p) => /"end H5" closes 2\.1 H5/.test(p)), 'a 2.1 block closes with its release');
+  assert.ok(probs21("  // ── 2.0 · F1 Content (UX §9.20) ──\n  // ── end 2.1 · F1 ──", {})
+    .some((p) => /"end 2\.1 · F1" closes 2\.0 F1/.test(p)));
+  assert.ok(probs21(`${f21('')}\n${f21('')}`, {}).some((p) => /a second block 2\.1 F1/.test(p)));
+  assert.ok(probs21("  'sed.title': 'Edit',", { 'sed.title': 'Edit' }).some((p) => /sed\.title is outside its block/.test(p)),
+    'a 2.1 namespace outside its block');
+  assert.ok(dictionaryProblems(src(`${head}  // Namespaces in 2.1:\n  //   F1   ex.\n`), { 'a.b': 'x' })
+    .some((p) => /ex\. belongs to 2\.0 F1 and 2\.1 F1/.test(p)), 'one namespace, one package of one release');
 });
 
 test('js/ui/strings.js re-exports the dictionary of js/i18n/en.js (the same object, frozen)', () => {

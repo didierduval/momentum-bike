@@ -131,8 +131,11 @@ const fromSets = (record) => summarizeStrength({ ...record, strength: { ...recor
 // ---- live and saved totals agree ------------------------------------------------------------------------------------
 
 test('the four library workouts, played through ctx.train with the rider\'s equipment: the saved summary is the live one', async () => {
-  assert.equal(STRENGTH_LIBRARY.length, 4);
-  for (const w of STRENGTH_LIBRARY) {
+  // 2.1 (S0): 2.0's four (2.1 adds six, F1)
+  const LIBRARY_2_0 = STRENGTH_LIBRARY.filter((w) => ['st-7min', 'st-full-body', 'st-core-10', 'st-band-upper']
+    .includes(w.id));
+  assert.equal(LIBRARY_2_0.length, 4);
+  for (const w of LIBRARY_2_0) {
     const r = trainRig();
     assert.equal(r.train.start({ workout: w, from: 'test' }), true, w.id);
     // Core 10 with a strap (the heart-rate stream and Keytel's calories go the same way)

@@ -6,7 +6,8 @@
      start (1.0.1); js/app.js sets window.__momentumBooted once its whole module graph has loaded and run.
      The inline theme script before it paints the light or dark theme before the first frame (1.2).
      2.0: five tabs (Ride · Workouts · History · Progress · Settings; js/app.js labels them from the tab.* keys),
-     data-player (a live workout hides the tab bar) and the per-feature stylesheets after css/app.css. -->
+     data-player (a live workout hides the tab bar) and the per-feature stylesheets after css/app.css (2.1: the
+     editor's and the Settings hub's). -->
 <html lang="en" data-ride="idle" data-route="ride" data-lock="off" data-player="idle">
 <head>
   <meta charset="utf-8">
@@ -202,6 +203,8 @@
   <link rel="stylesheet" href="css/player.css">
   <link rel="stylesheet" href="css/figure.css">
   <link rel="stylesheet" href="css/strength-log.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/hub.css">
   <script type="module" src="js/app.js" id="app-entry"></script>
 </head>
 <body class="app">
@@ -283,6 +286,9 @@
     <symbol id="i-skip-forward" viewBox="0 0 24 24"><path d="M6.5 6.8v10.4a.8.8 0 0 0 1.2.7l8.1-5.2a.8.8 0 0 0 0-1.4L7.7 6.1a.8.8 0 0 0-1.2.7z"/><path d="M18.5 6v12"/></symbol>
     <symbol id="i-skip-back" viewBox="0 0 24 24"><path d="M17.5 6.8v10.4a.8.8 0 0 1-1.2.7l-8.1-5.2a.8.8 0 0 1 0-1.4l8.1-5.2a.8.8 0 0 1 1.2.7z"/><path d="M5.5 6v12"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
+    <!-- 2.1 the Settings hub (UX §11.1, PLAN §4.12): Profile; General (2.2: its Language row) -->
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.75"/><path d="M5 20c.6-3.7 3.4-6.25 7-6.25s6.4 2.55 7 6.25"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-2.3 2.3-3.5 5.2-3.5 8.5s1.2 6.2 3.5 8.5M12 3.5c2.3 2.3 3.5 5.2 3.5 8.5s-1.2 6.2-3.5 8.5"/></symbol>
   </svg>
   <main id="view" class="view" tabindex="-1">
     <noscript><div class="empty"><h1 class="empty__title">Momentum needs JavaScript</h1>

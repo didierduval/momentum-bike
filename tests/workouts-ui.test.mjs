@@ -31,6 +31,11 @@ import { lastSets } from '../js/train/strength-records.js';
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
 const nameOf = (x) => t(`ex.${x.id}.name`);
+// 2.1 (S0): the counts, chips and rows below describe 2.0's content — its 20 exercises and 4 workouts — so the 16
+// exercises and 6 workouts 2.1 adds (F1) leave them as they are; 2.1's content is tested by the 2.1 packages.
+const CATALOGUE_2_0 = CATALOGUE.filter((x) => x.since === '2.0');
+const LIBRARY_2_0 = STRENGTH_LIBRARY.filter((w) => ['st-7min', 'st-full-body', 'st-core-10', 'st-band-upper']
+  .includes(w.id));
 const NOW = new Date(2026, 10, 27, 18, 0, 0).getTime();   // Friday 27 Nov 2026, 18:00 local
 const DAY = 86_400_000;
 
@@ -96,15 +101,15 @@ test('the area chips run in the UX order (Legs · Glutes · Core · …), a perm
   assert.deepEqual([...M.AREA_ORDER].sort(), [...AREAS].sort());
   assert.deepEqual(M.AREA_ORDER.map((a) => t(`exc.area.${a}`)),
     ['Legs', 'Glutes', 'Core', 'Chest', 'Back', 'Shoulders', 'Arms', 'Full body', 'Cardio', 'Stretch']);
-  assert.deepEqual(M.catalogueKinds(CATALOGUE), ['none', 'band'], '2.0: body weight and bands');
-  assert.deepEqual(M.catalogueAreas(CATALOGUE), ['legs', 'glutes', 'core', 'chest', 'back', 'shoulders', 'arms', 'full',
+  assert.deepEqual(M.catalogueKinds(CATALOGUE_2_0), ['none', 'band'], '2.0: body weight and bands');
+  assert.deepEqual(M.catalogueAreas(CATALOGUE_2_0), ['legs', 'glutes', 'core', 'chest', 'back', 'shoulders', 'arms', 'full',
     'cardio'], 'no stretch in 2.0, so no Stretch chip');
   assert.deepEqual(M.catalogueKinds([{ id: 'a', equip: 'dumbbell', equipAlt: ['kettlebell'] }]), ['dumbbell', 'kettlebell']);
   assert.deepEqual(M.catalogueKinds(null), []);
 });
 
 test('tiles: the 20 sorted by name, "Body weight · 3 × 12", each side tagged; chips OR within a row, rows AND', () => {
-  const all = M.exerciseTiles(CATALOGUE, { nameOf });
+  const all = M.exerciseTiles(CATALOGUE_2_0, { nameOf });
   assert.equal(all.length, 20);
   const names = all.map((x) => x.name);
   assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'en', { sensitivity: 'base' })));
@@ -114,24 +119,25 @@ test('tiles: the 20 sorted by name, "Body weight · 3 × 12", each side tagged; 
   assert.equal(text(all.find((x) => x.id === 'plank').meta), 'Body weight · 3 × 0:30');
   assert.equal(text(all.find((x) => x.id === 'banded-row').meta), 'Band · 3 × 12');
   assert.deepEqual(all.filter((x) => x.perSide).map((x) => x.id).sort(),
-    CATALOGUE.filter((x) => x.perSide).map((x) => x.id).sort());
+    CATALOGUE_2_0.filter((x) => x.perSide).map((x) => x.id).sort());
   assert.ok(all.every((x) => x.own === false));
   // equipment OR: band only, then band or body weight
-  const band = M.exerciseTiles(CATALOGUE, { nameOf, equip: ['band'] });
-  assert.deepEqual(band.map((x) => x.id).sort(), CATALOGUE.filter((x) => x.equip === 'band').map((x) => x.id).sort());
-  assert.equal(M.exerciseTiles(CATALOGUE, { nameOf, equip: ['band', 'none'] }).length, 20);
+  const band = M.exerciseTiles(CATALOGUE_2_0, { nameOf, equip: ['band'] });
+  assert.deepEqual(band.map((x) => x.id).sort(),
+    CATALOGUE_2_0.filter((x) => x.equip === 'band').map((x) => x.id).sort());
+  assert.equal(M.exerciseTiles(CATALOGUE_2_0, { nameOf, equip: ['band', 'none'] }).length, 20);
   // areas OR, and AND with the equipment row
-  const coreOrBack = M.exerciseTiles(CATALOGUE, { nameOf, areas: ['core', 'back'] }).map((x) => x.id);
-  assert.deepEqual(coreOrBack.sort(), CATALOGUE.filter((x) => x.area.some((a) => a === 'core' || a === 'back'))
+  const coreOrBack = M.exerciseTiles(CATALOGUE_2_0, { nameOf, areas: ['core', 'back'] }).map((x) => x.id);
+  assert.deepEqual(coreOrBack.sort(), CATALOGUE_2_0.filter((x) => x.area.some((a) => a === 'core' || a === 'back'))
     .map((x) => x.id).sort());
-  const bandBack = M.exerciseTiles(CATALOGUE, { nameOf, equip: ['band'], areas: ['back'] }).map((x) => x.id).sort();
+  const bandBack = M.exerciseTiles(CATALOGUE_2_0, { nameOf, equip: ['band'], areas: ['back'] }).map((x) => x.id).sort();
   assert.deepEqual(bandBack, ['band-pull-apart', 'banded-row']);
-  assert.deepEqual(M.exerciseTiles(CATALOGUE, { nameOf, equip: ['dumbbell'] }), [], 'no match: an empty list');
+  assert.deepEqual(M.exerciseTiles(CATALOGUE_2_0, { nameOf, equip: ['dumbbell'] }), [], 'no match: an empty list');
   assert.deepEqual(M.exerciseTiles(null), []);
 });
 
 test('search: case- and accent-blind, every word, in the UI language, through exercises.searchExercises (one matcher)', () => {
-  const find = (query, opts = {}) => M.exerciseTiles(CATALOGUE, { nameOf, query, ...opts }).map((x) => x.name);
+  const find = (query, opts = {}) => M.exerciseTiles(CATALOGUE_2_0, { nameOf, query, ...opts }).map((x) => x.name);
   assert.deepEqual(find('PÚSH ÛP'), ['Knee push-up', 'Push-up']);
   assert.deepEqual(find('pushup'), ['Knee push-up', 'Push-up']);
   assert.deepEqual(find('band press'), ['Band chest press', 'Band overhead press']);
@@ -263,7 +269,7 @@ test('strength rows: the estimate (estimateMinutes of estimateSec), "N exercises
     'st-core-10': '10 min · 5 exercises · mat',
     'st-band-upper': '23 min · 6 exercises · band, door anchor',
   };
-  for (const w of STRENGTH_LIBRARY) {
+  for (const w of LIBRARY_2_0) {
     const r = M.strengthRow(w, { defaults: DEFAULT_SETTINGS.strength });
     assert.equal(text(r.meta), want[w.id], w.id);
     assert.equal(r.minutes, estimateMinutes(estimateSec(w, { defaults: DEFAULT_SETTINGS.strength })), w.id);
@@ -307,10 +313,13 @@ test('bike rows: "32 min · bike · knob 6–12" against the usual level; one nu
 
 test('the tab\'s sections: My workouts (hidden while empty; five shown, all counted), Library, Exercises, Plans', () => {
   const lib = bikeLibrary(t).filter(Boolean);
-  const empty = M.workoutsModel({ settings: DEFAULT_SETTINGS, library: null, bikeLibrary: lib });
+  const empty = M.workoutsModel({ settings: DEFAULT_SETTINGS, library: null, bikeLibrary: lib,
+    strengthLibrary: LIBRARY_2_0, exercises: CATALOGUE_2_0 });
   assert.deepEqual(empty.sections.map((s) => s.id), ['library', 'exercises', 'plans']);
   const library = empty.sections.find((s) => s.id === 'library');
-  assert.deepEqual(library.rows.map((r) => r.id), STRENGTH_LIBRARY.map((w) => w.id));
+  assert.deepEqual(library.rows.map((r) => r.id), LIBRARY_2_0.map((w) => w.id));
+  assert.equal(M.workoutsModel({ bikeLibrary: lib }).sections.find((s) => s.id === 'library').rows.length,
+    STRENGTH_LIBRARY.length, 'by default every library workout');
   assert.equal(library.bikeCount, 11);
   const ex = empty.sections.find((s) => s.id === 'exercises');
   assert.equal(ex.count, 20);
@@ -330,7 +339,7 @@ test('the tab\'s sections: My workouts (hidden while empty; five shown, all coun
 });
 
 test('the Library\'s equipment chips (All · Body weight · Band) and their rows', () => {
-  const rows = STRENGTH_LIBRARY.map((w) => M.strengthRow(w));
+  const rows = LIBRARY_2_0.map((w) => M.strengthRow(w));
   assert.deepEqual(M.libraryChips(rows), ['all', 'none', 'band']);
   assert.deepEqual(M.filterByKind(rows, 'all').map((r) => r.id), rows.map((r) => r.id));
   assert.deepEqual(M.filterByKind(rows, 'band').map((r) => r.id), ['st-band-upper']);

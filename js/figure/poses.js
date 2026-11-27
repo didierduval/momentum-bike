@@ -10,9 +10,16 @@ import { POSES as FLOOR } from './poses-floor.js';
 import { POSES as MOVING } from './poses-moving.js';
 import { POSES as BAND } from './poses-band.js';
 import { POSES as FRONT } from './poses-front.js';
+// 2.1 (S0): one pose file per figure helper — H1 stretches, H2 standing and mini-band, H3 mini-band and dumbbells,
+// H4 dumbbells (the frozen list of their figures: tests/exercises-2-1.mjs)
+import { POSES as STRETCH } from './poses-stretch.js';
+import { POSES as STANDING } from './poses-standing.js';
+import { POSES as WEIGHTS } from './poses-weights.js';
+import { POSES as DUMBBELL } from './poses-dumbbell.js';
 
-/** Every pose definition of 2.0, in registry order (2.1 adds its four files). */
-export const POSE_DEFS = Object.freeze([...PROTO, ...FLOOR, ...MOVING, ...BAND, ...FRONT]);
+/** Every pose definition of 2.0 and 2.1, in registry order. */
+export const POSE_DEFS = Object.freeze([...PROTO, ...FLOOR, ...MOVING, ...BAND, ...FRONT,
+  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL]);
 
 let compiled = null;
 

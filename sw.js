@@ -27,6 +27,8 @@ const PRECACHE = [
   './css/player.css',
   './css/figure.css',
   './css/strength-log.css',
+  './css/editor.css',              // 2.1 the strength editor, My equipment, your own exercises
+  './css/hub.css',                 // 2.1 the Settings hub
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -138,6 +140,19 @@ const PRECACHE = [
   './js/ui/views/workout.js',
   './js/ui/views/train.js',
   './js/ui/views/strength-detail.js',
+  // 2.1 Your own workouts and a tidy Settings (PLAN §3.13): the editor and its model, My equipment, your own
+  // exercises, the shared form controls, strength days and the four pose files of the 2.1 figures
+  './js/core/strength-draft.js',
+  './js/train/strength-week.js',
+  './js/figure/poses-stretch.js',
+  './js/figure/poses-standing.js',
+  './js/figure/poses-weights.js',
+  './js/figure/poses-dumbbell.js',
+  './js/ui/controls.js',
+  './js/ui/strength-editor.js',
+  './js/ui/equipment-sheet.js',
+  './js/ui/my-exercise-sheet.js',
+  './js/ui/views/edit.js',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',

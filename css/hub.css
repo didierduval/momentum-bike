@@ -1,0 +1,6 @@
+/* ==========================================================================================================
+   The Settings hub (2.1 H6; UX_SPEC §5.7, §7.40, PLAN §5, merge rule 3): the nine 72 px hub rows (icon, title,
+   summary line, chevron), each page at #/settings?section=<key> with its top bar, and the "moved to Workouts" notes.
+   Linked from index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1), never new colours.
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */

@@ -1251,7 +1251,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   1.5.0 restores (tests/backup-compat.test.mjs runs 1.5.0's own code); the repair pass (`js/data/strength-repair.js`)
   rebuilds a workout summary an older app's "Recalculate all rides" rewrote. **2.1:** `goals.strengthDays` (0–7,
   default 2, shown once a strength record exists, 0 = off) with the strength-day rule of the build plan §2-A #31; the
-  week card and Progress show it ("Strength · 1 of 2 days").
+  week card and Progress show it ("Strength · 1 of 2 days"). The setting is in place since the 2.1 scaffold
+  (`js/core/settings.js`, CONTRACT_CHANGES §1.7). *2.1 amendment (H7): to be written — the new module boundary
+  `js/train/strength-week.js` (`strengthDaysThisWeek`, the strength-day rule, `strengthGoalShown`,
+  `reachedStrengthGoal`), the week card's and the Progress goal card's lines, the summary's STRENGTH GOAL header and
+  "How workouts count".*
 - **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** A fifth tab **Workouts** (`#/workouts`,
   between Ride and History, `i-dumbbell`; the scaffold's index.html cells, labels from the `tab.*` keys within a 64 px
   budget, `.tabbar` columns from `--tabs`, a 348 px landscape rail) holds every piece of workout content: the strength
@@ -1272,7 +1276,13 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `ctx.train.start({ workout, from })`, which refuses while another activity runs (the view says so). The tab has no
   primary in 2.0 (2.4's Up next brings it). In 2.0 the workout options live in a sheet (the tab's ⋯ menu opens it).
   A tap on the current tab returns from a sub-page or a query to the tab's root (`tabTap()`), and Back without history
-  goes to the tab's root (`parentHash()`). *The Settings hub's part (2.1) is written by 2.1, from the build plan §2-B.*
+  goes to the tab's root (`parentHash()`). **The Settings hub (2.1).** *Pre-numbered by the 2.1 scaffold; H6 writes
+  it from the build plan §2-B D39 and §5 — nine pages at `#/settings?section=<key>` (parseRoute and routeHash
+  unchanged), ≤ 11 rows a page, a summary line per hub row, the old `section` and `open` values kept as aliases, every
+  string key and settings path unchanged; the new module boundary `js/ui/controls.js` (the form controls, moved out of
+  `views/settings.js`, which re-exports them). In place since the scaffold: `parentHash()` of a page is `#/settings`,
+  of `#/diagnostics` `#/settings?section=devices`, and the editor's route `#/edit/<id>` (no tab, the bar hidden, Back
+  to its workout page; the editor itself is D34's).*
 - **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
   engine and re-exports it as `STRINGS`, so its importers and the copy-deck tests are unchanged and UX §9 stays the
   English master. All new code follows the build plan's i18n-ready rules (§1.0): every visible text is a key with its

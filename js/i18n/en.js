@@ -1671,8 +1671,8 @@ export const STRINGS = Object.freeze({
   'wo.sheet.lead': 'Rides in steps: each tells you where to set the knob and how fast to pedal, with a countdown.',
   'wo.sheet.library': 'Library',
   'wo.sheet.mine': 'My workouts',
-  'wo.sheet.mineEmpty': 'Make your own in Settings › Goals › My workouts.',
-  'wo.sheet.openSettings': 'Open Settings',
+  'wo.sheet.mineEmpty': 'Make your own in Workouts.',   // 2.1 (S0, PLAN §4.13): My workouts left Settings
+  'wo.sheet.openSettings': 'Open Workouts',   // 2.1 (S0): the key keeps its name; it opens Workouts › My workouts
   'wo.sheet.chosen': 'Next ride',
   'wo.sheet.back': 'All workouts',
   'wo.sheet.steps': '{n} steps',
@@ -1863,6 +1863,9 @@ export const STRINGS = Object.freeze({
   // keys and typed params; every "{n} …" template has its `.one` twin; no sentence holds two counts; loads only
   // through format.fmtLoad — never a literal "kg" or "lb" in a block (the test refuses one); no icon glyphs. A
   // namespace a package needs and does not own is a "needs: …" for the integrator, who adds it to this list.
+  // Each release lists its packages' namespaces; a package is named by its release ("2.1 F1" is not "2.0 F1"), the
+  // longest prefix of any release decides, and a long list goes on under its first line. 2.0's blocks close with
+  // "end <package>", every later block with "end <release> · <package>".
   // Namespaces in 2.0:
   //   F1   ex. sw. equip. band.color. band.level. exc.area.
   //   F3   sp.say.
@@ -1873,6 +1876,19 @@ export const STRINGS = Object.freeze({
   //   H9   wt. wp. exc. new.
   //   H10  ssum. str. hist. prog. chart. ach.ex.
   // S0's own 2.0 keys sit with their siblings above: tab.workouts in §9.1, and PLAN §4.13's changed texts in place.
+  // Namespaces in 2.1:
+  //   F1   ex.calf-raise. ex.burpee. ex.cat-cow-stretch. ex.worlds-greatest-stretch. ex.kneeling-hip-flexor-stretch.
+  //        ex.hamstring-stretch. ex.banded-squat. ex.banded-glute-bridge. ex.banded-lateral-walk. ex.goblet-squat.
+  //        ex.dumbbell-romanian-deadlift. ex.one-arm-dumbbell-row. ex.dumbbell-floor-press.
+  //        ex.standing-dumbbell-press. ex.bicep-curl. ex.kettlebell-swing.
+  //        sw.st-legs. sw.st-band-lower. sw.st-dumbbell. sw.st-kettlebell. sw.st-warmup. sw.st-stretch.
+  //   H7   week.strength. prog.goal.strength. cel.strength. explain.counting.
+  //   H5   sed. picker. blockmenu. myex. equipSheet.
+  //   H6   set.group. set.sum. set.strength. set.
+  // 2.1: F1 holds the 16 exercises and 6 workouts of 2.1 (frozen in tests/exercises-2-1.mjs; 2.0's F1 keeps ex. and
+  // sw. for 2.0's); H6's set. takes every new Settings key (the hub's rows and summaries, the Strength page, the new
+  // rows of the other pages); a 2.1 text that changes an existing key stays in place (PLAN §4.13: S0 wo.sheet.*, H6
+  // its set.* lines and the others it lists).
 
   // ── 2.0 · F1 Exercise content (UX §9.20) ──
   // Exercises (js/core/exercises.js CATALOGUE, PLAN §8.4): the name, three tips (one sentence of at most 70
@@ -2480,4 +2496,24 @@ export const STRINGS = Object.freeze({
   'chart.readout.volumeMixed': 'Week of {date} · {minutes} min · {activities}[ · strength {strength} min]',
   'chart.aria.volumeMixed': 'Minutes per week for {weeks} weeks, all activities, this week {minutes}[, strength {strength}]',
   // ── end H10 ──
+
+  // ── 2.1 · F1 Exercise content of 2.1 (UX §9.20.2) ──
+  // The 16 exercises of 2.1 (PLAN §8.4) as 2.0's are written — name, three tips of at most 70 characters, the spoken
+  // form — then the names and notes of the 6 workouts of 2.1 (PLAN §3.5), in that order.
+  // ── end 2.1 · F1 ──
+
+  // ── 2.1 · H7 Strength days (UX §9.25.1) ──
+  // The week card's strength line, the Progress goal card's, the summary's STRENGTH GOAL header and the "How workouts
+  // count" sheet (explain.counting.title / .text / .how). No guilt in the words; WHO is cited only for what it says.
+  // ── end 2.1 · H7 ──
+
+  // ── 2.1 · H5 Editor and equipment (UX §9.22) ──
+  // The editor (sed.*), the picker (picker.*), a block's menu (blockmenu.*), your own exercises (myex.*) and the My
+  // equipment sheet (equipSheet.*; the names of kinds, colours and strengths stay F1's equip.* and band.*).
+  // ── end 2.1 · H5 ──
+
+  // ── 2.1 · H6 Settings hub (UX §9.26) ──
+  // The hub's rows (set.group.*) and summary lines (set.sum.*), the Strength page (set.strength.*), the new rows of the
+  // other pages and the "moved to Workouts" notes (set.*); the set.* texts 2.1 changes stay where they are (§9.10).
+  // ── end 2.1 · H6 ──
 });

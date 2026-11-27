@@ -63,7 +63,8 @@ test('css/app.css: comments closed, braces and parentheses balanced, no prose ou
 const CSS_FILES = readdirSync(new URL('../css/', import.meta.url)).filter((f) => f.endsWith('.css')).sort();
 
 test('every css/*.css file: sound as written, opening with its header comment', () => {
-  for (const f of ['app.css', 'workouts.css', 'player.css', 'figure.css', 'strength-log.css']) {
+  for (const f of ['app.css', 'workouts.css', 'player.css', 'figure.css', 'strength-log.css',
+    'editor.css', 'hub.css']) {   // 2.1: the editor's and the Settings hub's
     assert.ok(CSS_FILES.includes(f), `css/${f}`);
   }
   for (const f of CSS_FILES) {

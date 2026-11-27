@@ -1,6 +1,7 @@
 // Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation, the
 // derived profile helpers (effective FTP / max HR), the theme resolution (1.2), the scenic video settings (1.5) and
-// the strength workout options (2.0: `strength`, `display.figures`; additive, SETTINGS_VERSION stays 2, PLAN §3.8).
+// the strength workout options (2.0: `strength`, `display.figures`; additive, SETTINGS_VERSION stays 2, PLAN §3.8) and
+// the strength-days goal (2.1: `goals.strengthDays`, additive too).
 // Pure: no DOM, no storage — app.js persists the object through js/data/db.js (kv 'settings').
 // Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
@@ -43,6 +44,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null },
     reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
     race: null,                                    // 1.4 race your past self: { rideId, distanceM } (UX §7.28, D24)
+    strengthDays: 2,                               // 2.1 strength days a week, 0–7, 0 = off (PLAN §3.8, D38)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
@@ -84,6 +86,7 @@ export const LIMITS = deepFreeze({
   maxHr: { min: 120, max: 230 },
   restHr: { min: 30, max: 100 },
   weeklyMinutes: { min: 30, max: 1200, step: 10 },
+  strengthDays: { min: 0, max: 7 },                // 2.1 goals.strengthDays: whole days a week, 0 = off
   levels: { min: 4, max: 32 },
   powerCalibration: { min: 50, max: 200, step: 5 },
   nameLength: 30,
@@ -236,6 +239,8 @@ function buildGoals(g, units) {
     ride: validateRideGoal(g.ride, units),
     reminders: validateReminders(g.reminders),
     race: validateRace(g.race),
+    // 2.1 (PLAN §3.8): a whole number of days 0–7 (rounded first, like the other integer settings); else the default
+    strengthDays: intOrNull(g.strengthDays, LIMITS.strengthDays) ?? D.strengthDays,
   };
 }
 

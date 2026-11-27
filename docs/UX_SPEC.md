@@ -612,13 +612,14 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 | `#/ride/<id>` | Ride detail | `detail` | visible (History tab active) | `.topbar` back · name · ⋯ |
 | `#/ride/<id>?new=1` | Post-ride summary | `summary` | **hidden** | `.topbar` ✕ · "Ride saved" · share |
 | `#/progress` | Progress | `progress` | visible | `.page__head` "Progress" |
-| `#/settings` | Settings | `settings` | visible | `.page__head` "Settings" |
+| `#/settings` (2.1: the hub; `?section=<key>` one of its nine pages, §5.7, §7.40) | Settings | `settings` | visible | `.page__head` "Settings"; a page: its own top bar (§5.7) |
 | `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
 | `#/badges` (1.4) | Badges (§5.6.1) | `badges` | visible (Progress tab active) | `.topbar` back · "Badges" |
 | `#/year` (1.4) | Year in review (§7.31), opened from the Progress card | `year` | visible (Progress tab active) | `.topbar` back · "2026 so far" / "2026 in review" |
 | `#/workouts` (2.0; `?section=mine \| library \| exercises \| plans` — 2.3 `challenges`, 2.4 `combos` — and `?ex=<id>`, the exercise sheet) | The Workouts tab (§5.13) and its sub-lists | `workouts` | visible (Workouts tab active) | `.page__head` "Workouts"; a sub-list: `.topbar` back |
 | `#/workout/<id>` (2.0) | A workout page (§5.13) | `workout` | visible (Workouts tab active) | `.topbar` back · name · ⋯ |
 | `#/train` (2.0) | The player (§5.16) | `train` | **hidden** | the player's own header |
+| `#/edit/<id>` (2.1; `#/edit/new?kind=strength&t=circuit \| sets \| intervals \| superset`, `&from=<id>` for "Copy to my workouts"; 2.4 `kind=combo`) | The strength editor (§5.15) | `edit` | **hidden** (no tab current) | the editor's own top bar (§5.15) |
 
 Decisions:
 - **Paused hides the tab bar too.** A paused ride is still an active ride: leaving the live view invites forgotten
@@ -632,6 +633,11 @@ Decisions:
   `#/ride`); `#/diagnostics` stays reachable. The tab bar hides while a workout or a session is live
   (`html[data-player="active"] .tabbar`) and on `#/train` itself. Back with no earlier in-app entry goes to the pin,
   else to the parent: `#/workout/<id>` and `#/train` → `#/workouts`, a Workouts sub-list → `#/workouts`.
+- **2.1:** the editor hides the tab bar too (`html[data-route="edit"] .tabbar`) and no tab is current there; Back
+  with no earlier entry goes from `#/edit/<id>` to its workout page `#/workout/<id>` (a new workout: to the page of the
+  workout it copies, `from`, else `#/workouts`), from a Settings page (`#/settings?section=…`) to the hub
+  `#/settings`, and from `#/diagnostics` to its page of the hub, `#/settings?section=devices` (`app.js`
+  `parentHash()`).
 - Onboarding is an overlay (`.onb` in `#overlay-root`) on first launch, above everything (`--z-onb`).
 
 ### 3.3 Breakpoints
@@ -671,7 +677,7 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   60 px items + 4 × 8 + 16 = 348 px, which fits a 390 px-tall phone).
 - Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
 - Tapping the active tab scrolls its page to the top; 2.0: on a sub-page or a query of that tab (a Workouts sub-list,
-  `#/workout/<id>`, `#/badges`) it returns to the tab's root (`app.js` `tabTap()`).
+  `#/workout/<id>`, `#/badges`; 2.1 a Settings page) it returns to the tab's root (`app.js` `tabTap()`).
 
 ### 3.6 Page scaffold
 - Normal views: `.page` (vertical scroll container, `scroll-padding-top: 64px`) → `.page__head` (64 px,
@@ -1660,8 +1666,8 @@ the chip's selected look) while the next ride has a scenic video. It is not a go
 - **List** (opens first; or the chosen workout's steps when opened from its `.today__opt` or from a pressed
   "Workout…"): `.sheet__lead` `wo.sheet.lead`; `.list__title` "Library" and a `.list` of the 11 library workouts
   (§9.15, in list order), then `.list__title` "My workouts" and your own workouts (`settings.training.custom`, made in
-  Settings › Goals › My workouts; read only here) — none yet: "Make your own in Settings › Goals › My workouts." with a
-  `.btn--text` "Open Settings" (→ `#/settings?section=goals`, Settings scrolled to its Goals group). Each row
+  Workouts › My workouts — Settings › Goals › My workouts until 2.1; read only here) — none yet: "Make your own in
+  Workouts." with a `.btn--text` "Open Workouts" (2.1: → `#/workouts?section=mine`, `WORKOUTS_MINE`). Each row
   (`.list-row`, a button): the name, the sub-line `wo.meta` "32 min · Hard · knob 6–12 · 75–100 rpm" (whole minutes,
   the intensity, `workoutRange()` against your usual level `settings.bike.level`, the cadence range), a chevron; the
   chosen workout carries `aria-current` and the value "Next ride".
@@ -2483,6 +2489,10 @@ the title centred. The tab bar stays, with Progress current; while a ride is act
   (§3.14); wide screens: the centred column.
 
 ### 5.7 Settings (`#/settings`)
+*2.1: rewritten by H6 for the Settings hub — nine pages at `#/settings?section=<key>`, every row of 1.5 kept once, the
+old `section` and `open` values kept as aliases (the build plan §5; rules §7.40, copy §9.26; styles `css/hub.css`).
+Until it lands, this section describes the one-page Settings of 1.5–2.0.*
+
 `.page` with head "Settings"; groups are `.list__title` + `.list`. Value rows open a sheet with the control named
 below; switches toggle in place; rows whose control is a `.seg` are `.list-row--stack` (title on top, segments full
 width below). Every change saves immediately (`ctx.saveSettings`) — no Save buttons.
@@ -2926,8 +2936,11 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
   Add to a workout… (the catalogue).
 - Portrait: a bottom sheet (88 dvh at most); a landscape phone: the side sheet (§3.8).
 
-### 5.15 Editor, your own exercises and My equipment (reserved for 2.1)
-*Reserved by the 2.0 scaffold for 2.1 (the build plan §4.4, §4.6).*
+### 5.15 Editor, your own exercises and My equipment (`#/edit/<id>`; 2.1)
+*Pre-numbered by the 2.0 scaffold, routed by the 2.1 scaffold; written by H5 (the build plan §4.4, §4.6): the editor
+(`js/ui/views/edit.js`; "How should it run?", the blocks, the dose sheet, the picker), your own exercises and My
+equipment. `#/edit/<id>` hides the tab bar and has no current tab; Back without history goes to its workout page
+(§3.2). Rules §7.36.1, copy §9.22; styles `css/editor.css`.*
 
 ### 5.16 Player (`#/train`; 2.0)
 Everything the rider sees during a strength workout, built to be read and tapped from 2 m away with the phone propped up.
@@ -4830,6 +4843,11 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
   (2–48 kg), stored to the hundredth of a kilogram so pounds stay exact. A library saved by a newer Momentum is shown
   but never rewritten.
 
+#### 7.36.1 The editor's limits and checks (2.1)
+*Pre-numbered by the 2.1 scaffold; written by H5 (the build plan §4.6): what the editor allows and how it says so —
+the format presets, the dose ranges and steps, Undo, leaving with unsaved changes, the save checks, the 50-workout and
+50-exercise caps (`js/core/strength-draft.js`).*
+
 ### 7.37 Player timing, the away rule and recovery (2.0, ARCHITECTURE §10 D35, D36)
 A strength workout is played by the engine `js/train/strength-run.js` (CONTRACT_CHANGES §5.13) and voiced by
 `js/train/strength-cues.js`; the player (§5.16) draws what they say and js/app.js ticks them. Every number below is
@@ -5025,8 +5043,10 @@ band pull-apart from the front; world's greatest stretch, Russian twist and bicy
   most 2,048 characters of path data a frame (the knockout copies aside), and its own form checks (squat depth, a
   straight push-up, the bridge's hips 8 units up in one line, the swing a hinge, a band never slack).
 
-### 7.40 Settings hub (reserved for 2.1)
-*Reserved by the 2.0 scaffold for 2.1 (the build plan §5).*
+### 7.40 Settings hub (2.1, ARCHITECTURE §10 D39)
+*Pre-numbered by the 2.0 scaffold; written by H6 (the build plan §5): the nine pages and their order, where every row
+of 1.5 went, at most 11 rows a page, the aliases kept forever and the deep links. The routes are in place since the
+2.1 scaffold: a page's Back goes to the hub, `#/diagnostics`'s to Bike & heart-rate strap (§3.2).*
 
 ---
 
@@ -5737,7 +5757,7 @@ card §5.4.2):
 | `wo.today` / `wo.todaySub` | {name} · {n} min / {intensity}[ · knob {knob}][ · {cadence} rpm] |
 | `wo.meta` | {n} min · {intensity}[ · knob {knob}][ · {cadence} rpm] |
 | `wo.sheet.title` / `.lead` | Workouts / Rides in steps: each tells you where to set the knob and how fast to pedal, with a countdown. |
-| `wo.sheet.library` / `.mine` / `.mineEmpty` / `.openSettings` | Library / My workouts / Make your own in Settings › Goals › My workouts. / Open Settings |
+| `wo.sheet.library` / `.mine` / `.mineEmpty` / `.openSettings` | Library / My workouts / Make your own in Workouts. / Open Workouts |
 | `wo.sheet.chosen` / `.back` / `.ride` | Next ride / All workouts / Ride this workout |
 | `wo.sheet.steps` (`.one`) | {n} steps (`.one`: 1 step) |
 | `wo.sheet.detailMeta` / `.base` / `.repeat` | {n} min · {intensity} · {steps} / Knob levels around your usual level, {n}. / {n} × |
@@ -6095,6 +6115,11 @@ Thumbnails beside their exercise's name have no name of their own.
 | `fig.aria` | {name}: a figure shows the movement. |
 | `fig.start` / `fig.end` / `fig.hold` | Start / End / Hold |
 
+#### 9.20.2 Exercises and library names of 2.1 (2.1)
+*Pre-numbered by the 2.1 scaffold; written by F1 — the 2.1 F1 block of `js/i18n/en.js`: the names, tips and voice
+forms of the 16 exercises of 2.1 and the names and notes of its 6 workouts, written as §9.20 writes 2.0's (the frozen
+ids: `tests/exercises-2-1.mjs`).*
+
 ### 9.21 Workouts tab (2.0)
 The H9 block of `js/i18n/en.js`: the Workouts tab and its sub-lists, "What do you have at home?", the catalogue, the
 exercise sheet's chrome and the workout page (§5.13, §5.14). Counts and times are typed values nested in the lines
@@ -6209,8 +6234,10 @@ unit) or a band (`wp.band`, `wp.bandLevel` with the `band.color.*` and `band.lev
 | `wp.missing` | This workout isn't on this phone. |
 | `wp.toWorkouts` | Open Workouts |
 
-### 9.22 Editor and equipment (reserved for 2.1)
-*Reserved by the 2.0 scaffold for 2.1.*
+### 9.22 Editor and equipment (2.1)
+*Pre-numbered by the 2.0 scaffold; written by H5 — the 2.1 H5 block of `js/i18n/en.js`: the editor (`sed.*`), the
+picker (`picker.*`), a block's menu (`blockmenu.*`), your own exercises (`myex.*`) and the My equipment sheet
+(`equipSheet.*`). The equipment, colour and strength names stay F1's (§9.20).*
 
 ### 9.23 Player screen and workout options (2.0)
 The H8 block of `js/i18n/en.js`: what the player shows (§5.16, §7.37) — `js/ui/strength-live.js` turns the engine's
@@ -6472,8 +6499,16 @@ out a zero; the Monday recap (§7.20) reads the same line. `hist.row.kind.*` beg
 hidden "Strength workout, "). `chart.readout.volumeMixed` and `chart.aria.volumeMixed` replace `chart.readout.volume` /
 `chart.aria.volume` once the chart's weeks hold another kind than rides (a rides-only chart reads as in 1.x).
 
-### 9.26 Settings hub (reserved for 2.1)
-*Reserved by the 2.0 scaffold for 2.1.*
+#### 9.25.1 Strength days (2.1)
+*Pre-numbered by the 2.1 scaffold; written by H7 — the 2.1 H7 block of `js/i18n/en.js`: the week card's strength line
+(`week.strength.*`), the Progress goal card's (`prog.goal.strength.*`), the summary's STRENGTH GOAL header
+(`cel.strength.*`) and the "How workouts count" sheet (`explain.counting.*`: title, text, how).*
+
+### 9.26 Settings hub (2.1)
+*Pre-numbered by the 2.0 scaffold; written by H6 — the 2.1 H6 block of `js/i18n/en.js`: the hub's rows (`set.group.*`)
+and summary lines (`set.sum.*`), the Strength page (`set.strength.*`), the new rows of the other pages and the "moved
+to Workouts" notes (`set.*`). Texts that 2.1 changes in existing keys (the build plan §4.13) keep their place, in §9.10
+and beside their siblings.*
 
 ### 9.27 What's new (2.0)
 The H9 block's one-time card on Ride home (§5.13, PLAN §4.10; `js/ui/whats-new.js`): once per release, never during
@@ -6649,6 +6684,8 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-stretch` (2.0) | a figure with its arms out to the side | stretch routines (warm-up, stretch after riding) |
 | `i-skip-forward` / `i-skip-back` (2.0) | a play triangle against a bar / the same mirrored | the player's Skip and Back |
 | `i-search` (2.0) | a magnifier | the exercise catalogue's search field |
+| `i-user` (2.1) | a head and shoulders | the Settings hub's Profile row (§5.7) |
+| `i-globe` (2.1) | a globe: a circle with its equator and two meridians | the Settings hub's General row (§5.7; 2.2 its Language row) |
 
 Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
 

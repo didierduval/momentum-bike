@@ -1,7 +1,7 @@
 // Unit tests for js/core/settings.js (run: npm test).
 // Covers the v2 defaults, every row of the CONTRACT_CHANGES §1.2 validation table, ride goals (§1.3),
 // the v1 → v2 migration (§1.4) and the derived helpers (§1.5, ARCHITECTURE §10 D1); 2.0 adds the strength workout
-// options and display.figures (PLAN §3.8: additive, SETTINGS_VERSION stays 2).
+// options and display.figures, 2.1 goals.strengthDays (PLAN §3.8: additive, SETTINGS_VERSION stays 2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../js/core/settings.js';
@@ -36,6 +36,7 @@ const V2_DEFAULTS = {
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
     race: null,   // 1.4 race your past self (D24; tests/ghost.test.mjs races it)
+    strengthDays: 2,   // 2.1 strength days a week (PLAN §3.8, D38)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
@@ -93,6 +94,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 },
       reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' },
       race: { rideId: 'r1764000000000', distanceM: 16093.44 },
+      strengthDays: 3,
     },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },
@@ -341,6 +343,24 @@ test('validation (2.0, PLAN §3.8): the strength workout options and display.fig
   const next = S.patchSettings(base, { strength: { repSets: 'auto' }, display: { figures: 'still' } });
   assert.deepEqual(next.strength, { ...V2_DEFAULTS.strength, repSets: 'auto' });
   assert.deepEqual([next.display.figures, next.display.theme], ['still', 'light']);
+});
+
+test('validation (2.1, PLAN §3.8): goals.strengthDays — a whole number of days 0–7 (0 = off), anything else 2', () => {
+  check('goals.strengthDays', [
+    [0, 0], [1, 1], [2, 2], [3, 3], [7, 7], [2.4, 2], [6.6, 7], [8, 2], [-1, 2], [14, 2], ['3', 2], [true, 2],
+    [null, 2], [NaN, 2], [Infinity, 2],
+  ]);
+  assert.equal(DEFAULT_SETTINGS.goals.strengthDays, 2, 'WHO: strength exercises on 2 or more days a week');
+  assert.deepEqual(S.LIMITS.strengthDays, { min: 0, max: 7 });
+  assert.equal(S.SETTINGS_VERSION, 2, 'additive: no version bump (a one-way door, D32)');
+  // a 2.0 settings object (no strengthDays) gets the default; a patch sets it and keeps the other goals
+  const old = merge({ version: 2, onboarded: true, goals: { weeklyMinutes: 200 } });
+  assert.equal(old.goals.strengthDays, 2);
+  assert.equal(old.goals.weeklyMinutes, 200);
+  const next = S.patchSettings(old, { goals: { strengthDays: 0 } });
+  assert.deepEqual([next.goals.strengthDays, next.goals.weeklyMinutes], [0, 200], 'Off is kept, not the default');
+  assert.equal(S.patchSettings(next, { goals: { weeklyMinutes: 150 } }).goals.strengthDays, 0);
+  assert.equal(S.patchSettings(old, { goals: { strengthDays: 9 } }).goals.strengthDays, 2, 'out of range: the default');
 });
 
 test('validation: device ids and names are strings of ≤ 128 characters, else null', () => {

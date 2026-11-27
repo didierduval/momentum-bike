@@ -15,10 +15,10 @@ import {
 import { Emitter } from '../js/core/emitter.js';
 import { CADENCE_RULES, cadenceTracker, panelLabel, panelModel, profileSegments } from '../js/ui/workout-panel.js';
 import {
-  SETTINGS_GOALS, stepCells, stepGroups, usualLevel, workoutFacts, workoutMeta, workoutOption, workoutSummary,
+  WORKOUTS_MINE, stepCells, stepGroups, usualLevel, workoutFacts, workoutMeta, workoutOption, workoutSummary,
 } from '../js/ui/workout-picker.js';
 import { CueEngine } from '../js/ride/cues.js';
-import { idleGoalFollows } from '../js/app.js';
+import { idleGoalFollows, parseRoute } from '../js/app.js';
 import { STRINGS, goalText, speech, t } from '../js/ui/strings.js';
 
 const lib = (id) => W.libraryWorkout(id, t);
@@ -330,11 +330,15 @@ test('workoutSummary: a saved ride\'s workout is read back through the model, so
   assert.equal(workoutSummary(big).segments.length, 1, 'a 24-level bike\'s level 20 is kept');
 });
 
-test('the empty My workouts hint opens Settings at its Goals group', () => {
-  assert.equal(SETTINGS_GOALS, '#/settings?section=goals');
-  const view = readFileSync(new URL('../js/ui/views/settings.js', import.meta.url), 'utf8');
-  assert.match(view, /group\('goals', 'set\.group\.goals'/, 'the Goals group exists');
-  assert.match(view, /const section = query\.section/, 'and ?section= scrolls to a group');
+test('the empty My workouts hint opens Workouts › My workouts (2.1: the bike workouts\' Settings rows are gone)', () => {
+  assert.equal(WORKOUTS_MINE, '#/workouts?section=mine');
+  const picker = readFileSync(new URL('../js/ui/workout-picker.js', import.meta.url), 'utf8');
+  assert.match(picker, /ctx\.router\?\.go\?\.\(WORKOUTS_MINE\);/, 'Open Workouts goes there');
+  assert.doesNotMatch(picker, /#\/settings/, 'the sheet links no Settings page any more');
+  assert.equal(t('wo.sheet.mineEmpty'), 'Make your own in Workouts.');
+  assert.equal(t('wo.sheet.openSettings'), 'Open Workouts', 'the key keeps its name (PLAN §4.13)');
+  assert.deepEqual(parseRoute(WORKOUTS_MINE), { route: 'workouts', view: 'workouts', id: null, query: { section: 'mine' },
+    unknown: false }, 'the Workouts tab\'s My workouts sub-list');
 });
 
 test('panel CSS: the knob never shrinks and "now N" sits under the word Knob; only the cadence chip gives way', () => {

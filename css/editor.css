@@ -1,0 +1,7 @@
+/* ==========================================================================================================
+   The strength editor, #/edit/<id> (2.1 H5; UX_SPEC §5.15, PLAN §4.4, §4.6, merge rule 3): the format chooser, the
+   page's blocks and exercise rows, the sticky footer, the dose sheet, the block menu and the picker; your own
+   exercises (.sheet--myex) and My equipment (.sheet--equipment). The tab bar is hidden by css/app.css
+   (html[data-route="edit"]). Linked from index.html after css/app.css; tokens only, never new colours.
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */

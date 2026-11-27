@@ -15,8 +15,11 @@ import {
 import { profileSegments } from './workout-panel.js';
 
 const MAX_REPEAT_PERIOD = 6;   // steps in one repeated group ("8 × Work 0:20 · Rest 0:10")
-/** Where "Open Settings" of the empty My workouts list goes: Settings scrolled to its Goals group. */
-export const SETTINGS_GOALS = '#/settings?section=goals';
+/**
+ * Where "Open Workouts" of the empty My workouts list goes (2.1, PLAN §5: your bike workouts live in the Workouts tab,
+ * their Settings rows are gone): Workouts › My workouts.
+ */
+export const WORKOUTS_MINE = '#/workouts?section=mine';
 
 // ---- pure helpers ----------------------------------------------------------------------------------------------
 
@@ -213,8 +216,8 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
     ? h('div', { class: 'list' }, mine.map(row))
     : h('div', { class: 'wo-pick__empty' }, h('p', null, t('wo.sheet.mineEmpty')),
       h('button', { class: 'btn btn--text', type: 'button', onClick: () => {
-        close?.('settings');
-        ctx.router?.go?.(SETTINGS_GOALS);   // the Goals group, where My workouts lives (the hint names it)
+        close?.('workouts');
+        ctx.router?.go?.(WORKOUTS_MINE);   // Workouts › My workouts, where your bike workouts are made (2.1)
       } }, t('wo.sheet.openSettings')));
   listView.append(
     h('p', { class: 'sheet__lead' }, t('wo.sheet.lead')),

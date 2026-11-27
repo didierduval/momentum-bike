@@ -15,6 +15,7 @@ import { CATALOGUE } from '../js/core/exercises.js';
 import { FIGURE_RULES, createFigureLoop, figureInfo, figureMotion, mountFigure, repTimeline, stillFigure } from '../js/ui/figure.js';
 import { STRINGS } from '../js/ui/strings.js';
 import { CHECKS, RIG_TEST_CHECKS, RIG_TEST_POSES, TOL, boneError, checkFigure, failures, lowest, pathChars } from './figure-checks.mjs';
+import { EXERCISES_2_1, NEW_FIGURES_2_1 } from './exercises-2-1.mjs';
 
 const { define, keyPhases, frame, fit, markup, solve, norm, checkPoseDef, ankleFromHeel, B, FRONT } = rig;
 const close = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;
@@ -68,12 +69,52 @@ test('every figure passes the quality bar and its form checks (tests/figure-chec
   for (const id of Object.keys(SPECS)) assert.ok(figureById(id), `checks for ${id}, which no pose file defines`);
 });
 
+/** Whether the code is a release before major.minor (sw.js VERSION, which equals APP_VERSION). */
+function releaseBefore(major, minor) {
+  const m = /const VERSION = '(\d+)\.(\d+)\.\d+/.exec(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'));
+  assert.ok(m, 'sw.js VERSION');
+  return Number(m[1]) < major || (Number(m[1]) === major && Number(m[2]) < minor);
+}
+
+/**
+ * 2.1 (S0) — the one allowance of the catalogue test, release-gated: F1 adds the 16 exercises of 2.1 to the catalogue
+ * before H1–H4 have drawn their figures, so until then exactly these 15 figures may be missing (tests/exercises-2-1.mjs;
+ * the kettlebell swing's figure is 2.0's). The integrator deletes this constant and its one use below once H1–H4 are
+ * merged; it also lapses by itself as soon as sw.js VERSION reaches 2.1, so 2.1 is never published with a figure
+ * missing. A pending figure that is drawn, and every other one, is checked as before.
+ */
+const PENDING_2_1_FIGURES = releaseBefore(2, 1) ? NEW_FIGURES_2_1 : Object.freeze([]);
+
 test('catalogue: every exercise\'s figure is drawn, in the catalogue\'s view', () => {
   assert.ok(CATALOGUE.length >= 20, 'the 20 exercises of 2.0 at least');
   for (const x of CATALOGUE) {
     const fig = figureById(x.fig);
+    if (!fig && PENDING_2_1_FIGURES.includes(x.fig)) continue;   // 2.1 S0: H1–H4 draw it (PENDING_2_1_FIGURES)
     assert.ok(fig, `${x.id}: figure ${x.fig} is not drawn`);
     assert.equal(fig.view ?? 'side', x.view, `${x.id}: the figure's view is the catalogue's`);
+  }
+});
+
+test('2.1: the pending figures are exactly the 15 new ones, each drawn only in its own helper\'s pose file', async () => {
+  assert.equal(EXERCISES_2_1.length, 16);
+  assert.equal(NEW_FIGURES_2_1.length, 15);
+  assert.ok(!NEW_FIGURES_2_1.includes('kettlebell-swing') && figureById('kettlebell-swing'), 'the swing is 2.0\'s');
+  for (const x of EXERCISES_2_1) assert.equal(x.fig, x.id, `${x.id}: a figure's id is its exercise's`);
+  // the allowance never excuses a 2.0 figure: none of them is pending (so the catalogue test above checks each)
+  for (const x of CATALOGUE.filter((e) => e.since === '2.0')) assert.ok(!PENDING_2_1_FIGURES.includes(x.fig), x.id);
+  if (!releaseBefore(2, 1)) assert.deepEqual(PENDING_2_1_FIGURES, [], '2.1 ships strict');
+  // one pose file per figure helper (merge rule 2): a 2.1 file holds only its own figures, registered by poses.js
+  const files = [...new Set(EXERCISES_2_1.filter((x) => x.fig !== 'kettlebell-swing').map((x) => x.file))];
+  assert.deepEqual(files, ['js/figure/poses-standing.js', 'js/figure/poses-stretch.js', 'js/figure/poses-weights.js',
+    'js/figure/poses-dumbbell.js']);
+  for (const file of files) {
+    const { POSES } = await import(new URL(`../${file}`, import.meta.url));
+    const own = EXERCISES_2_1.filter((x) => x.file === file).map((x) => x.fig);
+    for (const d of POSES) {
+      assert.ok(own.includes(d.id), `${file} draws ${d.id}, which is not its figure (${own.join(', ')})`);
+      assert.equal(figureById(d.id)?.view ?? 'side', EXERCISES_2_1.find((x) => x.fig === d.id).view, d.id);
+      assert.ok(POSE_DEFS.includes(d), `${d.id}: registered by js/figure/poses.js`);
+    }
   }
 });
 

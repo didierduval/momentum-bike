@@ -58,6 +58,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      { rideId, distanceM } — distanceM null = "an earlier ride", else
                                                 //      "your best over" that many metres; cleared once that ride is
                                                 //      saved or discarded; independent of goals.ride (UX §7.28)
+    strengthDays: 2,                            // NEW 2.1 (ARCHITECTURE §10 D38) strength days a week, 0–7, 0 = off
+                                                //      (§1.7)
   },
   ride: {
     autoStart: true, autoPause: true,
@@ -207,6 +209,7 @@ settings key, kv record or ride field.
 | `strength.repSets` (2.0) | enum | tap, auto (`OPTIONS.repSets`) | 'tap' |
 | `strength.restSetSec`, `strength.restMoveSec` (2.0) | int | 0–300 s, step 15 (`LIMITS.restSetSec`, `LIMITS.restMoveSec`; an item's own rest may go to 600) | clamp + round; not a number → 60 / 90 |
 | `strength.weightStep` (2.0) | enum | 0.5, 1, 2.5 kg (`OPTIONS.weightStep`; imperial shows `OPTIONS.weightStepLb` 1, 2.5, 5 lb, index for index) | 1. The group: `validateStrengthSettings()`; extra keys dropped, never throws |
+| `goals.strengthDays` (2.1, D38) | int | 0–7 (`LIMITS.strengthDays`; 0 = off), rounded first like the other integer settings | 2 (§1.7) |
 
 ### 1.3 Ride goal shape (stored in settings and on the ride)
 ```js
@@ -245,6 +248,17 @@ number, installDismissedAt: epochMs|null }`.
 the theme changes, read by `index.html`'s inline `<script id="theme-boot">` to paint the theme before IndexedDB has
 answered (UX §7.23). Every access in try/catch; missing, unknown or unreadable → dark. Not a setting: backups carry
 `display.theme`, never this key; "Delete all data" removes it with `momentum.ui`.
+
+### 1.7 `goals.strengthDays` (NEW 2.1, ARCHITECTURE §10 D38)
+The strength-days goal: how many **strength days** a week the rider aims for — a local day with at least 3 done sets
+of strength exercises (patterns other than stretch and cardio; the rule of the build plan §2-A #31, counted by
+`js/train/strength-week.js`). An integer 0–7, **default 2** (WHO advises strength exercises on 2 or more days a week);
+0 = off. `mergeSettings` rounds a number and keeps it when it lies in 0–7; anything else (out of range, a string,
+missing) becomes 2 — a 2.0 settings object therefore gets 2 and `SETTINGS_VERSION` stays 2 (an additive key, like
+2.0's `strength` group; an older app's `mergeSettings` drops it harmlessly at its next save). `patchSettings` sets it
+like any number and keeps the other goals. Shown (Settings › Goals, the week card, Progress) only once a strength
+workout exists, so a rider who never does strength sees nothing new (UX §9.25.1, §9.26). (The build plan numbered
+this section §1.3, which is the ride goal shape since 1.0.)
 
 ---
 
@@ -1467,6 +1481,13 @@ fmtLoad(kg, units, { pair } = {}) → '8 kg' | '17.6 lb' | '2 × 8 kg' | '--'   
   partKind })` ('#/ride' | '#/train' | null) and `activityKind({ rideState, strengthState, comboActive })`;
   `redirectFor(r, { pin })` and `parentHash(r, { pin })` take the pin (`{ rideActive: true }` stays an alias of pin
   '#/ride'); `parentHash` of `workout` and `train` is `#/workouts`, of a Workouts sub-list `#/workouts`.
+- NEW 2.1 (D34, D39; UX §3.2, §5.15, §7.40): `#/edit/<id>` → `data-route="edit"`, view `js/ui/views/edit.js` (two
+  segments like `#/workout/<id>`; `#/edit/new?kind=strength&t=<format>` starts a new workout, `&from=<id>` copies one),
+  no current tab (`tabFor('edit')` = null) and the tab bar hidden (`html[data-route="edit"] .tabbar`); `parentHash` of
+  `edit` is its workout page `#/workout/<id>` (a new one: `#/workout/<from>`, else `#/workouts`), of a Settings page
+  (`#/settings` with a query) `#/settings`, and of `diagnostics` **CHANGED** to `#/settings?section=devices` (was
+  `#/settings`). The empty My workouts line of the Workouts sheet links `WORKOUTS_MINE` = `#/workouts?section=mine`
+  (`js/ui/workout-picker.js`; was `SETTINGS_GOALS` = `#/settings?section=goals`).
 
 ### 8.2 `ctx` additions
 ```js

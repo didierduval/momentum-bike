@@ -14,6 +14,8 @@
 // setHidden() from the visibility, freeze, resume and pagehide handlers; kv 'activeStrength' snapshots, the recovery
 // chain ride → strength, persistStrength, the wake lock for any workout, no ride during a workout, the update toast
 // after it, ?fast=<n> on dev hosts (the engine's clock n times faster) and the strength repair pass at start-up.
+// 2.1 (S0; 2.1 has no app.js owner): the strength editor's route (#/edit/<id>, two segments, no tab, the tab bar hidden)
+// and the parents of the Settings hub's pages (→ #/settings) and of #/diagnostics (→ #/settings?section=devices).
 
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
@@ -79,7 +81,8 @@ export const SHORT_RIDE = Object.freeze({ movingSec: 60, distanceM: 200 });
 /** Every data-route value (UX §3.1). */
 export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics',
   'badges', 'year',   // 1.4 badges (UX §5.6.1), year in review (UX §7.31): sub-pages of Progress
-  'workouts', 'workout', 'train']);   // 2.0 the Workouts tab, a workout page, the player (UX §3.2, D36, D39)
+  'workouts', 'workout', 'train',   // 2.0 the Workouts tab, a workout page, the player (UX §3.2, D36, D39)
+  'edit']);   // 2.1 the strength editor, #/edit/<id> (UX §3.2, §5.15; 2.4 the session builder)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -93,6 +96,7 @@ const VIEW_MODULES = Object.freeze({
   workouts: './ui/views/workouts.js',   // 2.0 the Workouts tab (UX §5.13, D39)
   workout: './ui/views/workout.js',   // 2.0 a workout page, #/workout/<id> (UX §5.13)
   train: './ui/views/train.js',   // 2.0 the player, #/train (UX §5.16, D36)
+  edit: './ui/views/edit.js',   // 2.1 the strength editor, #/edit/<id> (UX §5.15, D34)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -109,6 +113,7 @@ const TAB_OF = Object.freeze({
   year: '#/progress',   // 1.4 year in review: the Progress tab stays current
   workouts: '#/workouts', workout: '#/workouts',   // 2.0 the Workouts tab and its workout pages (D39)
   train: null,   // 2.0 the player: no tab (the bar is hidden there)
+  edit: null,   // 2.1 the strength editor: no tab (the bar is hidden there)
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39): Ride · Workouts · History · Progress · Settings. `label` is
@@ -226,6 +231,10 @@ export function parseRoute(hash) {
     const id = safeDecode(segs[1]);
     if (id) return out('workout', 'workout', id);
   }
+  if (segs[0] === 'edit' && segs.length === 2) {   // 2.1: the strength editor, #/edit/<id> or #/edit/new?… (UX §3.2)
+    const id = safeDecode(segs[1]);
+    if (id) return out('edit', 'edit', id);
+  }
   if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
   return out('ride', 'ride', null, true);
 }
@@ -239,6 +248,7 @@ export function routeHash(r) {
   if (!r || r.unknown) return path;
   if (r.view === 'detail' && r.id) path = `#/ride/${encodeURIComponent(r.id)}`;
   else if (r.view === 'workout' && r.id) path = `#/workout/${encodeURIComponent(r.id)}`;
+  else if (r.view === 'edit' && r.id) path = `#/edit/${encodeURIComponent(r.id)}`;
   else if (SIMPLE_ROUTES.has(r.route)) path = `#/${r.route}`;
   const query = new URLSearchParams(Object.entries(r.query ?? {})).toString();
   return query ? `${path}?${query}` : path;
@@ -272,7 +282,7 @@ export function redirectFor(r, { rideActive = false, pin = null } = {}) {
 
 /**
  * Tab (href) that is current for a route: detail → History, diagnostics → Settings, badges → Progress (1.4),
- * workout → Workouts (2.0), summary and train → none.
+ * workout → Workouts (2.0), summary, train and edit (2.1) → none.
  */
 export function tabFor(route) {
   return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
@@ -280,19 +290,26 @@ export function tabFor(route) {
 
 /**
  * Where router.back() goes when there is no earlier in-app history entry: the pin while an activity is live, else
- * the route's parent — a sub-page or a sub-list (a query) of a tab goes to the tab's root.
- * @param {{ route: string, query?: Record<string, string> }} r
+ * the route's parent — a sub-page or a sub-list (a query) of a tab goes to the tab's root. 2.1: the editor goes to
+ * its workout page (a new workout: to its `from` workout's page, else #/workouts), #/diagnostics to the Bike &
+ * heart-rate strap page of the Settings hub.
+ * @param {{ route: string, id?: string|null, query?: Record<string, string> }} r
  * @param {{ rideActive?: boolean, pin?: string|null }} [opts]
  */
 export function parentHash(r, { rideActive = false, pin = null } = {}) {
   const at = pinOf(pin, rideActive);
   if (at) return at;
   if (r?.route === 'detail') return '#/history';
-  if (r?.route === 'diagnostics') return '#/settings';
+  if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
   if (r?.route === 'workout' || r?.route === 'train') return '#/workouts';   // 2.0 (UX §3.2)
   if (r?.route === 'workouts' && Object.keys(r.query ?? {}).length) return '#/workouts';   // a sub-list → the tab
+  if (r?.route === 'edit') {   // 2.1 (UX §3.2): #/edit/<id> → its workout page; #/edit/new?…&from=<id> → that one's
+    const id = r.id === 'new' ? r.query?.from : r.id;
+    return typeof id === 'string' && id ? `#/workout/${encodeURIComponent(id)}` : '#/workouts';
+  }
+  if (r?.route === 'settings' && Object.keys(r.query ?? {}).length) return '#/settings';   // 2.1: a page → the hub
   return '#/ride';
 }
 

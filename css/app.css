@@ -438,6 +438,8 @@ body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidd
 html:is([data-ride="riding"], [data-ride="paused"]) .tabbar, html[data-route="summary"] .tabbar { display: none; }
 /* 2.0 (§3.2, D36): so do a live workout or session (<html data-player="active">, set by js/app.js) and the player. */
 html[data-player="active"] .tabbar, html[data-route="train"] .tabbar { display: none; }
+/* 2.1 (§3.2, §5.15): and the strength editor, #/edit/<id>, whose sticky footer holds the estimate and Save. */
+html[data-route="edit"] .tabbar { display: none; }
 /* 2.0 hook slots: Ride home's what's-new card (js/ui/whats-new.js) and Progress's strength cards
    (js/ui/strength-cards.js) fill these or leave them empty; an empty slot takes no room and no gap. */
 :is(.whats-new-slot, .strength-slot):empty { display: none; }
