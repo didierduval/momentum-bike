@@ -46,8 +46,10 @@ export function strengthDaysThisWeek(records, { now, goal = 2, patternOf } = {})
 }
 
 /**
- * Whether the strength-days goal shows (D38): a goal above 0 and at least one strength workout on this phone (not a
- * demo) — a rider who never does strength sees nothing new.
+ * Whether the strength-days goal shows (D38) on the week card, in Progress and in the summary: a goal above 0 and at
+ * least one strength workout on this phone (not a demo) — a rider who never does strength sees nothing new. (Settings
+ * › Goals' Strength days row is another rule: it shows once a strength workout exists whatever the goal, since its
+ * Off must stay reachable — PLAN §5.)
  * @param {readonly object[]} records
  * @param {number} goal settings.goals.strengthDays
  * @returns {boolean}

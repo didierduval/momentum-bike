@@ -587,7 +587,8 @@ tokens (§2.1.1).
 `app.js` keeps these attributes on `<html>` up to date; CSS keys off them:
 - `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
 - `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges | year | workouts |
-  workout | train` (`badges`: 1.4, §5.6.1; `year`: 1.4, §7.31; `workouts`, `workout`, `train`: 2.0, §3.2).
+  workout | train | edit` (`badges`: 1.4, §5.6.1; `year`: 1.4, §7.31; `workouts`, `workout`, `train`: 2.0, §3.2;
+  `edit`: 2.1, the strength editor, §3.2, §5.15).
 - `data-player` = `idle | active` (2.0): `active` while a strength workout or a session runs (`app.js`); it hides the
   tab bar (§3.2).
 - `data-lock` = `on | off` (touch lock, §7.10).

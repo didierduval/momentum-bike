@@ -56,7 +56,10 @@ test('registry: every pose file\'s definitions, unique ids, sound and small (≤
 test('poses-proto: the five prototyped figures under the catalogue\'s ids, frozen; the two-handed dumbbell row is gone', () => {
   assert.deepEqual(PROTO.map((d) => d.id), ['bodyweight-squat', 'push-up', 'glute-bridge', 'banded-row', 'kettlebell-swing']);
   assert.ok(Object.isFrozen(PROTO) && PROTO.every((d) => Object.isFrozen(d)));
-  assert.ok(!figureIds().some((id) => /dbrow|dumbbell-row/.test(id)));
+  // 2.1 (S0 check): the catalogue's one-arm-dumbbell-row is a new figure of its own (2.1 H3, poses-weights.js, checked
+  // with the 2.1 figures below), not the prototype's two-handed row ('dbrow'), which stays out under any other id
+  const rows = figureIds().filter((id) => /dbrow|dumbbell-row/.test(id));
+  assert.deepEqual(rows.filter((id) => id !== 'one-arm-dumbbell-row'), [], 'the two-handed row is gone');
   for (const d of PROTO) assert.equal(d.view ?? 'side', 'side');
 });
 
@@ -81,15 +84,17 @@ function releaseBefore(major, minor) {
  * before H1–H4 have drawn their figures, so until then exactly these 15 figures may be missing (tests/exercises-2-1.mjs;
  * the kettlebell swing's figure is 2.0's). The integrator deletes this constant and its one use below once H1–H4 are
  * merged; it also lapses by itself as soon as sw.js VERSION reaches 2.1, so 2.1 is never published with a figure
- * missing. A pending figure that is drawn, and every other one, is checked as before.
+ * missing. A pending figure that is drawn, and every other one, is checked as before. The allowance is the exercise's,
+ * not only its figure id's: one of those 15 exercises of 2.1 whose figure is its own id (pendingFigure).
  */
 const PENDING_2_1_FIGURES = releaseBefore(2, 1) ? NEW_FIGURES_2_1 : Object.freeze([]);
+const pendingFigure = (x) => x.since === '2.1' && x.fig === x.id && PENDING_2_1_FIGURES.includes(x.id);
 
 test('catalogue: every exercise\'s figure is drawn, in the catalogue\'s view', () => {
   assert.ok(CATALOGUE.length >= 20, 'the 20 exercises of 2.0 at least');
   for (const x of CATALOGUE) {
     const fig = figureById(x.fig);
-    if (!fig && PENDING_2_1_FIGURES.includes(x.fig)) continue;   // 2.1 S0: H1–H4 draw it (PENDING_2_1_FIGURES)
+    if (!fig && pendingFigure(x)) continue;   // 2.1 S0: H1–H4 draw it (PENDING_2_1_FIGURES)
     assert.ok(fig, `${x.id}: figure ${x.fig} is not drawn`);
     assert.equal(fig.view ?? 'side', x.view, `${x.id}: the figure's view is the catalogue's`);
   }
@@ -101,12 +106,21 @@ test('2.1: the pending figures are exactly the 15 new ones, each drawn only in i
   assert.ok(!NEW_FIGURES_2_1.includes('kettlebell-swing') && figureById('kettlebell-swing'), 'the swing is 2.0\'s');
   for (const x of EXERCISES_2_1) assert.equal(x.fig, x.id, `${x.id}: a figure's id is its exercise's`);
   // the allowance never excuses a 2.0 figure: none of them is pending (so the catalogue test above checks each)
-  for (const x of CATALOGUE.filter((e) => e.since === '2.0')) assert.ok(!PENDING_2_1_FIGURES.includes(x.fig), x.id);
+  for (const x of CATALOGUE.filter((e) => e.since === '2.0')) assert.ok(!pendingFigure(x), x.id);
   if (!releaseBefore(2, 1)) assert.deepEqual(PENDING_2_1_FIGURES, [], '2.1 ships strict');
+  // strict otherwise (S0 check): only those 15 exercises of 2.1, each with its own id as its figure
+  const ex = (id, fig, since) => ({ id, fig, since });
+  if (releaseBefore(2, 1)) assert.ok(pendingFigure(ex('calf-raise', 'calf-raise', '2.1')));
+  for (const x of [ex('calf-raise', 'burpee', '2.1'), ex('calf-raise', 'calf-raise', '2.0'),
+    ex('push-up', 'push-up', '2.0'), ex('kettlebell-swing', 'kettlebell-swing', '2.1'),
+    ex('superman', 'superman', '2.2'), ex('jump-squat', 'burpee', '2.2')]) {
+    assert.equal(pendingFigure(x), false, `${x.id} (figure ${x.fig}, ${x.since}) is not pending`);
+  }
   // one pose file per figure helper (merge rule 2): a 2.1 file holds only its own figures, registered by poses.js
   const files = [...new Set(EXERCISES_2_1.filter((x) => x.fig !== 'kettlebell-swing').map((x) => x.file))];
   assert.deepEqual(files, ['js/figure/poses-standing.js', 'js/figure/poses-stretch.js', 'js/figure/poses-weights.js',
     'js/figure/poses-dumbbell.js']);
+  const drawn = new Map();
   for (const file of files) {
     const { POSES } = await import(new URL(`../${file}`, import.meta.url));
     const own = EXERCISES_2_1.filter((x) => x.file === file).map((x) => x.fig);
@@ -115,6 +129,11 @@ test('2.1: the pending figures are exactly the 15 new ones, each drawn only in i
       assert.equal(figureById(d.id)?.view ?? 'side', EXERCISES_2_1.find((x) => x.fig === d.id).view, d.id);
       assert.ok(POSE_DEFS.includes(d), `${d.id}: registered by js/figure/poses.js`);
     }
+    drawn.set(file, POSES.map((d) => d.id));
+  }
+  // and the other way round (S0 check): a 2.1 figure that is drawn is drawn in its helper's file, never in a 2.0 one
+  for (const x of EXERCISES_2_1.filter((e) => NEW_FIGURES_2_1.includes(e.fig) && figureById(e.fig))) {
+    assert.ok(drawn.get(x.file).includes(x.fig), `${x.fig} is drawn in ${x.file} (${x.pkg})`);
   }
 });
 

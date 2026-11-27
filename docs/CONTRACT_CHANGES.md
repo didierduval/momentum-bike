@@ -220,6 +220,8 @@ settings key, kv record or ride field.
 ```
 Ranges: time 300–14 400 s (step 300); distance 1 000–321 869 m (1–200 km or mi, whole units of the rider's setting);
 kcal 50–2 000 (step 50); zone duration 600–7 200 s (step 300, default 1 800).
+The strength-days goal `goals.strengthDays` (NEW 2.1), which the build plan files under this number, is no ride goal:
+see §1.7.
 
 ### 1.4 Migration v1 → v2 (inside `mergeSettings`)
 - `bike.powerScale` (if present) → `bike.powerCalibration = clamp(round5(powerScale × 100))`, then dropped.

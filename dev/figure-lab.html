@@ -80,7 +80,8 @@ const link = (params) => { const p = new URLSearchParams(location.search); for (
 
 // every figure: the catalogue's (poses.js) and the rig's test poses; every spec: this repo's check files
 const specs = { ...CHECKS, ...RIG_TEST_CHECKS };
-for (const pack of ['floor', 'moving', 'band', 'front']) { // the 2.0 figure helpers' check files (2.1 adds its own)
+// the figure helpers' check files: 2.0's four, then 2.1's (H1 stretch, H2 standing, H3 weights, H4 dumbbell; 2.1 S0)
+for (const pack of ['floor', 'moving', 'band', 'front', 'stretch', 'standing', 'weights', 'dumbbell']) {
   try { Object.assign(specs, (await import(`../tests/figure-checks-${pack}.mjs`)).CHECKS || {}); } catch { /* not written yet */ }
 }
 const catalogue = figureIds();
