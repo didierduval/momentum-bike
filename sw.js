@@ -45,6 +45,7 @@ const PRECACHE = [
   './js/ble/protocols/ftms.js',
   './js/ble/protocols/hrs.js',
   './js/ride/alerts.js',
+  './js/ride/coach.js',
   './js/ride/grip-hr.js',
   './js/ride/cues.js',
   './js/ride/insights.js',
@@ -65,6 +66,7 @@ const PRECACHE = [
   './js/ui/sheets.js',
   './js/ui/live-sheets.js',
   './js/ui/home-cards.js',
+  './js/ui/coach-card.js',
   './js/ui/reminders.js',
   './js/ui/workout-audio.js',     // 1.3 guided workouts: tones, the pedalling beat, cue delivery
   './js/ui/workout-panel.js',     // 1.3 guided workouts: the live panel

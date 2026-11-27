@@ -1651,6 +1651,28 @@ export const STRINGS = Object.freeze({
   'plan.toast.skipped': 'Skipped: {name}',
   'plan.toast.done': 'Plan ride {n} of {total} done.',
   'plan.toast.finished': 'Training plan complete!',
+  // 1.3 coach pick (UX §7.27, §9.18; js/ride/coach.js picks, js/ui/coach-card.js shows the card on Ride home)
+  'coach.title': 'Coach pick',
+  'coach.pick': '{level} · {name} · {min} min',
+  'coach.level.easy': 'Easy today',
+  'coach.level.steady': 'Steady today',
+  'coach.level.hard': 'Hard today',
+  'coach.ride': 'Ride this',
+  'coach.notToday': 'Not today',
+  'coach.set': 'Up next: {name}.',
+  'coach.why.first': 'Start easy and find a pace you like.',
+  'coach.why.new': 'A steady half hour builds the habit.',
+  'coach.why.back': 'Welcome back: ease in with a steady ride.',
+  'coach.why.hardYesterday': 'You rode hard yesterday.',
+  'coach.why.hardDays': 'Two hard days in a row: keep it light today.',
+  'coach.why.tired': 'Fatigue is high: keep today easy.',
+  'coach.why.week': '{min} minutes left this week — {n} days to go.',
+  'coach.why.week.one': "{min} minutes left this week — today's the last day.",
+  'coach.why.fresh': "You're fresh: time for some effort.",
+  'coach.why.rested': 'After two easier days, time for some effort.',
+  'coach.why.steady': 'A steady ride keeps the wheel turning.',
+  'coach.wo.steady': 'Steady {n}',
+  'coach.wo.steadyNote': 'Steady, comfortable pedalling to catch up on your week. {n} minutes.',
 });
 
 /** lastErrorCode (CONTRACT_CHANGES §2.1) → inline error key of the bike card (UX §5.1.3). */

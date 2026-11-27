@@ -620,6 +620,26 @@ export function speech(key, params) → string                         // "about
 ```
 Pure (no DOM) so it can be unit-tested; the only place English text lives.
 
+### 5.5 `js/ride/coach.js` — the coach pick (NEW 1.3, ARCHITECTURE §10 D23, UX §7.27)
+```js
+coachPick({ rides, settings, now, t }) →        // rides: saved rides (non-demo used); settings.goals.weeklyMinutes;
+  { level: 'easy'|'steady'|'hard',              // t: strings.js t() for the library names
+    workout: Workout,                           // a libraryWorkout(id, t), or (catching up on the week) a
+                                                //   steadyWorkout of 35–60 min: source 'library', id 'coach-steady-<n>',
+                                                //   name t('coach.wo.steady', { n }), note t('coach.wo.steadyNote', { n })
+    reason: { key: 'coach.why.<rule>', params } }   // first | hardYesterday | hardDays | tired | new | back |
+                                                //   week ({ min: minutes left, n: days left }) | fresh | rested | steady
+rideIsHard(ride) → boolean                      // RPE ≥ 6 when rated; else a hard workout ridden ≥ ½, IF ≥ 0.85 as
+                                                //   shown, load ≥ 100, ≥ 300 s in Z5–7 or ≥ 1200 s in Z4–7
+coachHidden({ pick, rides, settings, now, hiddenDay, rideActive, nextGoal })
+  → 'ride'|'plan'|'noBike'|'notToday'|'done'|'taken'|'none'|null   // null = Ride home shows the card
+COACH_RULES, HARD_ROTATION, STEADY_ROTATION    // the numbers of UX §7.27; the hard / steady workout turns
+```
+`js/ui/coach-card.js` (NEW): `coachCopy(pick) → { pick, why, name } | null`, `readCoachMemory(db) → { hiddenDay }`,
+`COACH_KV = { hiddenDay: 'coachHiddenDay' }`, `createCoachCard(ctx, { after, rideActive, nextGoal, swap, drop })
+→ { render(rides?), move(), destroy(), el }`. **kv** `'coachHiddenDay'` (NEW): the local day 'YYYY-MM-DD' "Not today"
+was tapped on — per device, not a setting, never in a backup (like `'recapClosed'` and `'backupLaterAt'`, D16).
+
 ---
 
 ## 6. Data layer
@@ -813,6 +833,11 @@ hidden; drops speech queued > 5 s).
     `'ride-resumed'` → `planRideResumed(ctx)` — the session of the ride "Resume ride" took back is not done until it is
     saved again, and a next ride's goal that the save had moved on goes back to it (`goals.ride` only, by
     `saveSettings`: the resumed ride is paused and keeps its own goal). Both inside `safe()`.
+15. The next ride's goal (1.3, ARCHITECTURE §10 D20–D23): `saveSettings(patch)` with `goals.ride` while no ride is
+    riding or paused also calls `recorder.setGoal(next.goals.ride)` (inside `safe()`), after `applySettings` and before
+    the 'settings' event — a workout started by saving `goals.ride` wins over a goal a Today chip gave the recorder.
+    The four 1.3 features each found this; the merge keeps one rule, `setsRideGoal(patch)` with no ride active
+    (`idleGoalFollows`; `syncsNextGoal` and `patchSetsNextGoal` are the same rule under the names their tests use).
 
 ---
 

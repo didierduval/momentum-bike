@@ -671,6 +671,19 @@ export function reconnectPlan({ released = {}, trigger, demo = false, canReconne
     .map((which) => ({ which, how: canReconnect?.[which] === true ? 'reconnect' : 'known' }));
 }
 
+/**
+ * 1.3 (ARCHITECTURE §10 D20, D23): whether a settings patch also gives the recorder the next ride's goal — it holds
+ * `goals.ride` and no ride is active. A Today chip or the goal sheet goes through setGoal(), which gives the recorder
+ * a next-ride goal of its own; a workout started by saving `goals.ride` straight into settings (a card, a list) must
+ * then replace it, or the next ride would still take the chip's goal.
+ * @param {unknown} patch a ctx.saveSettings() patch
+ * @param {boolean} rideActive a ride is riding or paused (a paused ride's goal changes only through setGoal())
+ * @returns {boolean}
+ */
+export function patchSetsNextGoal(patch, rideActive) {
+  return idleGoalFollows(patch, rideActive === true);   // one rule with setsRideGoal / syncsNextGoal (1.3 merge)
+}
+
 // ---- runtime state (browser only) --------------------------------------------------------------------------------
 
 let ctx = null;
