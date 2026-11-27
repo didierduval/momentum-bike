@@ -18,7 +18,8 @@ import {
 import { resolveSources } from './sources.js';
 import { SLOT_KEYS, assignSlots } from './slots.js';
 import { GripHrFilter } from './grip-hr.js';
-import { validateWorkout } from '../core/workouts.js';
+import { resolveWorkout, validateWorkout } from '../core/workouts.js';
+import { advanceRun, createRun, runView } from './workout-run.js';   // 1.3 guided workouts (UX §7.24, D20)
 
 /** Thresholds and timings (CONTRACT_CHANGES §3.2, UX §7.1–7.12, D5); tests assert them. */
 export const RECORDER_RULES = Object.freeze({
@@ -57,7 +58,8 @@ export const RECORDER_RULES = Object.freeze({
 
 /** Event names; payloads are listed on the class. */
 export const RECORDER_EVENTS = Object.freeze(['state', 'sample', 'lap', 'autostart', 'autopause', 'autoresume',
-  'lockout', 'nudge', 'long-pause', 'target', 'pr']);
+  'lockout', 'nudge', 'long-pause', 'target', 'pr',
+  'workout-step', 'workout-done']);   // 1.3 guided workouts (UX §7.24, D20)
 
 /** snapshot().kind / .v */
 export const SNAPSHOT_KIND = 'momentum-ride';
@@ -75,6 +77,7 @@ const SOURCE_VALUES = Object.freeze({
 const BIKE_FIELDS = [['power', 'power'], ['cadence', 'cadence'], ['speed', 'speed'], ['heartRate', 'hrBike'],
   ['resistance', 'resistance']];
 const DEFAULT_LEVELS = 16;
+const MAX_LEVELS = 32;                // the largest knob scale (settings LIMITS.levels): a resolved workout keeps its levels
 const MAX_BUFFERED = 4000;            // per field, in case tick() is not called for a long time
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -274,6 +277,7 @@ function newRide(cfg, t0, goal) {
     hrUsed: { strap: false, grips: false },
     shownMoving: 0,
     version: 0, cache: null, closedLaps: new Map(),
+    wo: null,                         // 1.3: the guided workout's run (workout-run.js), null without a workout goal
   };
 }
 
@@ -286,8 +290,9 @@ function cleanGoal(goal) {
   if (!goal || typeof goal !== 'object' || !GOAL_TYPES.includes(goal.type)) return null;
   const out = { type: goal.type, value: posNum(goal.value), zone: Number.isInteger(goal.zone) ? goal.zone : null };
   if (goal.type !== 'workout') return out;
-  // 1.3 (UX §7.24, D20): a workout goal carries its steps; without a usable workout there is no goal
-  const workout = validateWorkout(goal.workout);
+  // 1.3 (UX §7.24, D20): a workout goal carries its steps; without a usable workout there is no goal. A resolved
+  // workout's levels may go up to the largest knob (a snapshot of a ride on a 24-level bike keeps its level 20 steps).
+  const workout = validateWorkout(goal.workout, { levels: MAX_LEVELS });
   return workout ? { ...out, workout } : null;
 }
 
@@ -441,7 +446,9 @@ function rideFromSnapshot(s, now) {
  * 'lap' { index, startIdx, endIdx, startT, auto, manual, stats } · 'autostart' { startedAt } ·
  * 'autopause' { pausedAt } · 'autoresume' { samples } · 'lockout' { active } ·
  * 'nudge' { kind: 'pedalling-while-paused' } · 'long-pause' { minutes } · 'target' { state, prev } ·
- * 'pr' { window, watts, prev }.
+ * 'pr' { window, watts, prev } · 1.3 guided workouts (UX §7.24): 'workout-step' { index, count, step, next, level,
+ * at } (a step starts: the knob level is set to its level; a lap of the workout carries `workout: true`) ·
+ * 'workout-done' { count, totalSec, at }.
  */
 export class RideRecorder extends Emitter {
   #now;
@@ -844,6 +851,7 @@ export class RideRecorder extends Emitter {
       targetState: ride?.targetState ?? null,
       target: this.#targetInfo(),
       goal: goalProgress(ride?.goal ?? null, { movingSec, distanceM: summary.distanceM, kcal: summary.kcal }),
+      workout: active ? runView(ride.wo) : null,   // 1.3: step, countdown, next (UX §7.24)
       hrSource: live.hrSource,
       hrStale: live.hrStale,
       hrMeasuring: live.hrMeasuring,
@@ -927,6 +935,7 @@ export class RideRecorder extends Emitter {
     this.#ride = ride;
     this.#cursor = cursor;
     this.#level = clamp(Math.round(num(snapshot.level) ?? this.#level), 1, ride.cfg.levels);
+    this.#startWorkout({ announce: false });   // 1.3: the workout continues in the step it was in (no event, level kept)
     this.#lastPedalAt = num(snapshot.lastPedalAt);
     this.#ring = (Array.isArray(snapshot.ring) ? snapshot.ring : []).slice(-R.powerRing).map((v) => num(v));
     this.setRecords(snapshot.bests);
@@ -1252,6 +1261,7 @@ export class RideRecorder extends Emitter {
     this.#pedalStreak = 0;
     this.#setLockout(false);
     this.#fire('state', { state: 'riding', reason, prev });
+    this.#startWorkout({ announce: true });   // 1.3: a workout goal starts with its first step
   }
 
   #autoPause() {
@@ -1312,6 +1322,10 @@ export class RideRecorder extends Emitter {
     if (zone(goal) !== zone(ride.goal)) Object.assign(ride, { targetState: null, tIn: 0, tOut: 0, onTargetSec: 0 });
     ride.goal = goal;
     ride.band = zoneBand(goal, ride.cfg.ftp);
+    // 1.3: a workout chosen while paused follows the moving time so far (its current step starts, unless it is the
+    // workout already running); any other goal ends the workout (its laps stay)
+    const running = ride.wo?.workout?.id ?? null;
+    this.#startWorkout({ announce: goal?.type !== 'workout' || goal.workout?.id !== running });
   }
 
   // ---- private: samples ---------------------------------------------------------------------------------
@@ -1347,7 +1361,8 @@ export class RideRecorder extends Emitter {
     if (moving) ride.lapMoving += 1;
     this.#updateTarget(c.power3s, moving);
     this.#checkLivePr();
-    this.#checkAutoLap(i, c);
+    if (ride.wo) this.#workoutSecond(i, c, moving);   // 1.3: a workout ride's laps are its steps (no auto lap)
+    else this.#checkAutoLap(i, c);
     this.#fireSample(i);
   }
 
@@ -1405,16 +1420,86 @@ export class RideRecorder extends Emitter {
     if (byTime || byDist) this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true);
   }
 
-  #closeLap(endIdx, startT, auto) {
+  #closeLap(endIdx, startT, auto, workout = false) {
     const ride = this.#ride;
     const lap = ride.laps[ride.laps.length - 1];
     lap.endIdx = endIdx;
     ride.laps.push({ index: lap.index + 1, startIdx: endIdx, endIdx: null, startT });
     ride.lapMoving = 0;
     ride.version += 1;
-    const closed = { ...lap, auto, manual: !auto, stats: this.#lapStats(ride.laps.length - 2, null) };
+    const closed = { ...lap, auto, manual: !auto, ...(workout ? { workout: true } : {}),   // 1.3: a workout step's lap
+      stats: this.#lapStats(ride.laps.length - 2, null) };
     this.#fire('lap', closed);
     return closed;
+  }
+
+  // ---- private: guided workouts (1.3, UX §7.24, ARCHITECTURE §10 D20) -------------------------------------------
+
+  /**
+   * Follow the ride's workout goal, if it has one: resolved against the usual knob level (settings.bike.level) and
+   * stored resolved on the ride goal, on the ride's moving time so far. `announce`: its current step starts now
+   * (the knob level is set and 'workout-step' fires); a restored ride continues without either.
+   */
+  #startWorkout({ announce }) {
+    const ride = this.#ride;
+    ride.wo = null;
+    if (ride.goal?.type !== 'workout' || !ride.goal.workout) return;
+    const base = num(this.#settings().bike?.level) ?? this.#level;
+    const workout = resolveWorkout(ride.goal.workout, { base, levels: ride.cfg.levels });
+    ride.goal = { ...ride.goal, workout };
+    const run = createRun(workout, { moving: movingFrom(ride, 0) });
+    ride.wo = run;
+    if (run.done) run.endIdx = this.#workoutEndIdx();
+    else if (announce) this.#enterStep(run.index, this.#cursor);
+  }
+
+  /** One recorded second of a workout ride: a new step (its knob level, maybe its lap), the end, the after-lap. */
+  #workoutSecond(i, c, moving) {
+    const ride = this.#ride;
+    const run = ride.wo;
+    const ev = advanceRun(run, moving);
+    run.lastAt = c.e;
+    if (ev.lap) this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true, true);
+    if (ev.step !== null) this.#enterStep(ev.step, c.e);
+    if (ev.done) {
+      run.endIdx = i + 1;
+      this.#fire('workout-done', { count: run.workout.steps.length, totalSec: run.total, at: c.e });
+    }
+    if (ev.split) this.#splitAfterWorkout();
+  }
+
+  /** A step starts: the app's knob level becomes the step's (as if the rider turned the knob; −/+ win until the next). */
+  #enterStep(index, at) {
+    const ride = this.#ride;
+    const steps = ride.wo.workout.steps;
+    const step = steps[index];
+    if (!step) return;
+    if (ride.cfg.sources.level !== 'control' && isNum(step.level)) this.#level = clamp(step.level, 1, ride.cfg.levels);
+    const copy = (s) => (s ? { ...s, cadence: s.cadence ? [...s.cadence] : null } : null);
+    this.#fire('workout-step', { index, count: steps.length, step: copy(step), next: copy(steps[index + 1]),
+      level: this.#levelIn(ride.cfg), at });
+  }
+
+  /** A minute past the end the rest of the ride becomes a lap of its own, from the end (a few seconds stay in the last). */
+  #splitAfterWorkout() {
+    const ride = this.#ride;
+    const end = ride.wo.endIdx ?? this.#workoutEndIdx();
+    const lap = ride.laps[ride.laps.length - 1];
+    if (!isNum(end) || end <= lap.startIdx || end >= ride.streams.t.length) return;
+    this.#closeLap(end, Math.round(ride.streams.t[end - 1]) + 1, true, true);
+    ride.lapMoving = movingFrom(ride, end);
+  }
+
+  /** Streams length at the moment the workout's moving time was complete (a restored ride), else null. */
+  #workoutEndIdx() {
+    const ride = this.#ride;
+    const st = ride.streams;
+    let n = 0;
+    for (let i = 0; i < st.t.length; i += 1) {
+      if (isMoving(st.cadence[i], st.power[i], st.speed[i], ride.cfg.hasCadence)) n += 1;
+      if (n >= ride.wo.total) return i + 1;
+    }
+    return null;
   }
 
   // ---- private: finishing -------------------------------------------------------------------------------

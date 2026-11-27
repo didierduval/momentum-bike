@@ -51,6 +51,8 @@ const PRECACHE = [
   './js/ride/recorder.js',
   './js/ride/slots.js',
   './js/ride/sources.js',
+  './js/ride/workout-run.js',     // 1.3 guided workouts: the live engine
+  './js/ride/workout-cues.js',    // 1.3 guided workouts: step, countdown and done cues
   './js/data/db.js',
   './js/data/export.js',
   './js/ui/charts.js',
@@ -62,6 +64,9 @@ const PRECACHE = [
   './js/ui/live-sheets.js',
   './js/ui/home-cards.js',
   './js/ui/reminders.js',
+  './js/ui/workout-audio.js',     // 1.3 guided workouts: tones, the pedalling beat, cue delivery
+  './js/ui/workout-panel.js',     // 1.3 guided workouts: the live panel
+  './js/ui/workout-picker.js',    // 1.3 guided workouts: Today's ride, the Workouts sheet, the summary card
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

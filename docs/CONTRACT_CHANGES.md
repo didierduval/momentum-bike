@@ -59,6 +59,8 @@ export const DEFAULT_SETTINGS = {
   feedback: {
     sounds: true, haptics: true, voice: false,
     voiceEvery: '5min',                         // CHANGED default (was 'km'); 'km' | '5min' | 'lap'
+    beat: false,                                // NEW 1.3 guided workouts: the pedalling beat (UX §7.24), switched on
+                                                //      the workout panel; its own switch (plays with sounds off too)
   },
   alerts: {                                     // NEW 1.1 interval alerts (ARCHITECTURE §10 D15, UX §7.19)
     timeOn: false, timeMin: 10,                 //      every timeMin minutes of moving time
@@ -107,7 +109,9 @@ level, offset, cadence }` — `sec` 10–3600, an absolute knob `level` (1…lev
 level (−10…+10; a level wins), `cadence` `[low, high]` rpm (30–160) or null; 1–60 steps, ≤ 4 h. The ride goal
 type `'workout'` is `{ type: 'workout', value: total seconds, zone: null, workout }` (`goals.ride`, and so the
 ride record's `goal`); `validateRideGoal` validates the workout (unusable → a free ride). A plan session key is
-`'w<week>s<session>'`, e.g. `'w2s3'`.
+`'w<week>s<session>'`, e.g. `'w2s3'`. 1.3 guided workouts (UX §7.24): when a ride starts, the recorder stores the
+workout **resolved** on the ride goal (every step an absolute `level`, `offset: null`, clamped to the bike's knob), so
+the snapshot, the ride record and its summary hold the levels ridden; `goals.ride` keeps the workout as chosen.
 
 ### 1.2 Validation (`mergeSettings`) — clamp or reset to default, never throw
 
@@ -143,7 +147,7 @@ ride record's `goal`); `validateRideGoal` validates the workout (unusable → a 
 | `bike.powerCalibration` | int | 50–200, step 5 | clamp + round to 5 |
 | `bike.speedSource` | enum | bike, power | 'bike' |
 | `bike.calorieSource` | enum | power, hr, bike | 'power' |
-| every boolean (`onboarded`, `profileSkipped`, `ride.*` switches, `feedback.sounds/haptics/voice`, `display.keepAwake`, `display.fullscreen`, `bike.demo`) | boolean | true, false | default |
+| every boolean (`onboarded`, `profileSkipped`, `ride.*` switches, `feedback.sounds/haptics/voice/beat`, `display.keepAwake`, `display.fullscreen`, `bike.demo`) | boolean | true, false | default |
 | epoch fields (`profile.ftpSetAt`, `data.lastBackupAt`) | number or null | finite, > 0 | null |
 | `data.ftpDismissedW` | int or null | 50–600 | null |
 | `bike.lastId`, `bike.lastName`, `hrm.lastId`, `hrm.lastName` | string or null | ≤ 128 characters | null |
@@ -309,6 +313,14 @@ class RideRecorder extends Emitter {
   static restore(snapshot, { now, getSettings, pauseReason = 'manual' })   // CHANGED restores into 'paused'
 }
 ```
+1.3 guided workouts (UX §7.24, ARCHITECTURE §10 D20 — the live engine `js/ride/workout-run.js`): a ride whose goal is
+a workout follows it on its moving time. NEW events (in `RECORDER_EVENTS`): **'workout-step'** `{ index, count, step,
+next, level, at }` — a step starts (also the first, at the ride start, and the current one when a paused ride is given a
+workout); `#level` was just set to the step's level (manual mode; `null` levels leave it) — and **'workout-done'**
+`{ count, totalSec, at }`; `at` = epoch ms of the second that caused it. CHANGED 'lap' payload: a lap the workout closes
+carries `workout: true` (a step of ≥ 60 s, a run of short steps, or the rest of the ride a minute after the end, closed
+retroactively at the end). Auto lap waits during a workout ride. A restored ride rebuilds its workout run from its
+streams: no event, the snapshot's level kept; nothing new in the snapshot.
 
 ### 3.2 Rules (constants exported as `RECORDER_RULES` for tests)
 
@@ -359,7 +371,11 @@ class RideRecorder extends Emitter {
   dataAgeSec,                                     // NEW seconds since the last bike reading
   pauseKind: 'short'|'sheet'|null,                // NEW 'short' while auto-paused < 10 s, 'sheet' after (manual and
                                                   //     disconnect pauses are 'sheet' at once); drives banner vs sheet
-  lapCount }                                      // NEW
+  lapCount,                                       // NEW
+  workout }                                       // NEW 1.3 (UX §7.24) null, or while a workout ride is active
+                                                  //     { id, name, steps (resolved), index, count, step, next, sec,
+                                                  //     totalSec, startSec, stepSec, remainingSec, done, afterSec, at }
+                                                  //     on the workout's own moving seconds (= the header clock)
 ```
 `powerZone` / `hrZone` are the hysteresis-stable zones (CHANGED meaning: previously raw).
 
@@ -568,6 +584,11 @@ class CueEngine extends Emitter {
 // (time goals ≤ 10 min, distance goals ≤ 2 km / 2 mi); there is no hold-complete sound — 'saved' plays after the
 // save succeeded.
 ```
+1.3 guided workouts: a 'lap' with `workout: true` is counted (the numbers and delta of a later lap) but not cued — the
+workout's own cues say it. Those come from the pure `WorkoutCues` of `js/ride/workout-cues.js` (`step(p)` for
+'workout-step', `done(p)` for 'workout-done', `sample(stats)` for the 3-2-1 countdown; payloads `{ kind, sound, speech,
+haptic, toast, announce }` with strings.js keys; nothing for a second processed more than 2.5 s late) delivered by
+`js/ui/workout-audio.js` `startWorkoutFeedback()` (UX §7.24, §8).
 
 ### 5.4 `js/ui/strings.js`
 ```js

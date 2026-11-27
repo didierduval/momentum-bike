@@ -26,6 +26,7 @@ import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
+import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -391,6 +392,18 @@ export function lockEngaged(wanted, recorderState) {
 }
 
 /**
+ * 1.3 (ARCHITECTURE §10 D20): whether a settings patch carries a ride goal the recorder's next ride must take — any
+ * `goals.ride` saved while no ride is active (ctx.saveSettings({ goals: { ride: workoutGoal(w) } }) from Settings, a
+ * plan or the coach pick; ctx.setGoal() saves its own goal the same way). During a ride only ctx.setGoal() changes it.
+ * @param {object|null} patch
+ * @param {boolean} rideActive
+ */
+export function idleGoalFollows(patch, rideActive) {
+  const goals = patch?.goals;
+  return !rideActive && !!goals && typeof goals === 'object' && Object.hasOwn(goals, 'ride');
+}
+
+/**
  * Toast text of a cue (strings.t with the rider's units), or null when the cue has no toast.
  * @param {object} cue CueEngine 'cue' payload
  * @param {(key: string, params?: object) => string} tr strings.t
@@ -689,6 +702,7 @@ const rootEl = () => document.documentElement;
 const viewEl = () => document.getElementById('view');
 const tabsEl = () => document.getElementById('tabs');
 const rideActive = () => recorder?.state === 'riding' || recorder?.state === 'paused';
+const workoutRideActive = () => rideActive() && recorder.goal?.type === 'workout';   // 1.3 guided workouts
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 
@@ -894,6 +908,9 @@ function saveSettings(patch) {
   const next = patchSettings(prev, patch);
   ctx.settings = next;
   applySettings(next, prev);
+  // 1.3 (D20): a ride goal saved straight to settings (a workout started from Settings, a plan, the coach pick) is the
+  // next ride's goal — the recorder's idle goal follows it, as ctx.setGoal() does
+  if (idleGoalFollows(patch, rideActive())) safe(() => recorder?.setGoal(next.goals.ride), 'idle goal');
   ctx.events.emit('settings', { settings: next, prev, patch });
   const write = settingsChain
     .then(() => (dead ? undefined : ctx.db.kv.set('settings', next)))
@@ -987,6 +1004,14 @@ function wire() {
   recorder.on('long-pause', onLongPause);
   cues.on('cue', onCue);
   recorder.on('sample', onAlertSample);
+  // 1.3 guided workouts (UX §7.24, D20): the demo bike follows a step's knob level, a step is worth a snapshot (D8),
+  // and the step / countdown / done cues and the pedalling beat (js/ui/workout-audio.js)
+  recorder.on('workout-step', () => {
+    if (sim) sim.setLevel(recorder.level);
+    requestSnapshot();
+  });
+  recorder.on('workout-done', () => requestSnapshot());
+  startWorkoutFeedback({ recorder, ctx, feedback, dom });
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
@@ -1925,6 +1950,7 @@ function reconnectKnownBike() {
 /** "Start ride" (also clears the lock-out). @returns {boolean} */
 function startRide() {
   feedback.unlock();
+  flushLevelSave();   // 1.3: a workout resolves against the usual level, so a level set just now counts (UX §7.24)
   return recorder.start();
 }
 
@@ -1953,7 +1979,8 @@ function lap() {
 function setLevel(level) {
   const used = recorder.setLevel(level);
   if (sim) sim.setLevel(used);
-  if (isNum(used) && ctx.settings.bike?.level !== used) {
+  // 1.3 guided workouts (UX §7.24): the knob changes of a workout ride never move the usual level its steps are set on
+  if (isNum(used) && ctx.settings.bike?.level !== used && !workoutRideActive()) {
     pendingLevel = used;
     clearTimeout(timers.level);
     timers.level = setTimeout(flushLevelSave, TIMING.levelSaveMs);

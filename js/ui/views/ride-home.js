@@ -17,6 +17,7 @@ import {
 import {
   CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from '../home-cards.js';
+import { openWorkoutsSheet, workoutChip, workoutOption } from '../workout-picker.js';   // 1.3 guided workouts
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -536,9 +537,10 @@ function createHome(root, ctx, params) {
   const renderToday = (goalOverride = null) => {
     const env = goalEnv(ctx);
     const goal = goalOverride ?? currentGoal();
-    const opt = todayOption(goal, env);
+    // 1.3 guided workouts (UX §5.1.5): a workout goal shows as itself, and its "Workout…" chip is the pressed one
+    const opt = workoutOption(goal, ctx.settings) ?? todayOption(goal, env);
     const chips = todayChips(env.units);
-    const pressed = pressedChipId(goal, chips);
+    const pressed = goal?.type === 'workout' ? 'workout' : pressedChipId(goal, chips);
     const key = JSON.stringify([opt, pressed, env.units]);
     if (key === s.todayKey) return;
     s.todayKey = key;
@@ -547,7 +549,7 @@ function createHome(root, ctx, params) {
         h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'change' }, 'aria-haspopup': 'dialog',
           onClick: () => act.goal() }, t('today.change'))),
       h('button', { class: 'today__opt', type: 'button', dataset: { fk: 'opt' }, 'aria-haspopup': 'dialog',
-        onClick: () => act.goal() },
+        onClick: () => (opt.workoutId ? track(openWorkoutsSheet(ctx, { workoutId: opt.workoutId })) : act.goal()) },
       h('span', { class: 'today__opt-ic', dataset: { zone: opt.zone }, 'aria-hidden': 'true' }, icon(opt.icon)),
       h('span', null, h('span', { class: 'today__opt-title' }, opt.title),
         opt.sub && h('span', { class: 'today__opt-sub' }, opt.sub))),
@@ -563,6 +565,7 @@ function createHome(root, ctx, params) {
           renderToday(c.goal);
         },
       }, c.label))));
+    el.querySelector('.chips')?.append(workoutChip(ctx, { goal, track }));   // 1.3 guided workouts: "Workout…"
     swapEl(todayEl, el);
     todayEl = el;
     revealChip(el.querySelector('.chip[aria-pressed="true"]'));

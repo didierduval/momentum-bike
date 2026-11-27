@@ -43,7 +43,8 @@ export const DEFAULT_SETTINGS = deepFreeze({
     reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
-  feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
+  // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
+  feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },
@@ -302,6 +303,7 @@ function buildFeedback(f) {
     haptics: bool(f.haptics, D.haptics),
     voice: bool(f.voice, D.voice),
     voiceEvery: oneOf(f.voiceEvery, OPTIONS.voiceEvery, D.voiceEvery),
+    beat: bool(f.beat, D.beat),   // 1.3 guided workouts: the pedalling beat (UX §7.24)
   };
 }
 
