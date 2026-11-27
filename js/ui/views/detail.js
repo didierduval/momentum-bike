@@ -16,6 +16,9 @@ import {
 } from '../../ride/metrics.js';
 import { goalText, insightText, t, tList, tParts, zoneDescriptor, zoneShort } from '../strings.js';
 import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided workouts (UX §5.4.2 item 3b)
+import { canRaceRide, raceResultCard, raceThisRide } from '../race.js';   // 1.4 race your past self (UX §7.28)
+import { challengeHeader, withChallengeCard } from '../challenge.js';   // 1.4 monthly challenge (UX §5.4.1, §7.29)
+import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';   // 1.4 badges (UX §7.30)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -794,11 +797,17 @@ class DetailView {
     this.est = rideEstimates(ride);
     this.insight = insightModel(ride, this.rides, this.ctx.settings);
     this.cel = celebrationModel(ride, { units: this.units, plainTitle: this.insight.title });
+    // 1.4: a monthly-challenge level reached on this ride outranks a streak or plain header (js/ui/challenge.js)
+    this.cel = challengeHeader(this.cel, ride, this.rides, this.units);
+    // 1.4 badges (UX §5.4.1, §7.30): the badges this ride earned — achievement cards, and the summary's header when
+    // nothing else celebrates (worked out from the history, never stored)
+    this.badgeWins = rideBadgeWins(ride, this.rides, this.ctx.settings);
+    if (this.isSummary && this.cel.level === 'plain') this.cel = badgeCelebration(this.badgeWins) ?? this.cel;
     const plain = this.cel.level === 'plain';   // a Plain header already shows the insight title (UX §5.4.2 item 5)
     const sections = this.isSummary ? [
-      this.celebrate(), this.autoFinishedBanner(), this.big3(), this.achStrip(), this.insightCard(plain),
+      this.celebrate(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
       this.rpeCard(), this.ftpCard(), this.nudgeCard(),
-    ] : [this.detailHead(), this.big3(), this.achStrip(), this.insightCard(false), this.rpeCard()];
+    ] : [this.detailHead(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
     sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
       this.bestsCard(), this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
     // 1.3 guided workouts: "Pyramid · stopped at step 9 of 15" right under the headline trio
@@ -946,9 +955,18 @@ class DetailView {
       caption);
   }
 
+  /** 1.4 race your past self (UX §5.4.2, §7.28): the result when this ride raced an earlier one (long-press explains). */
+  raceCard() {
+    const card = raceResultCard(this.ride, { rides: this.rides, streams: this.streams, units: this.units });
+    if (card) this.infos.set(card.el, card.info);
+    return card?.el ?? null;
+  }
+
   achStrip() {
     const { h, icon } = this;
-    const cards = achievementCards(this.ride, this.units);
+    // 1.4: plus the monthly-challenge card, after PR, goal and weekly goal (js/ui/challenge.js), then the badges
+    const cards = [...withChallengeCard(achievementCards(this.ride, this.units), this.ride, this.rides, this.units),
+      ...badgeAchCards(this.badgeWins)];
     if (!cards.length) return null;
     return h('div', { class: 'ach', role: 'list' }, cards.map((c) => h('article',
       { class: 'card ach__card', role: 'listitem' },
@@ -1412,6 +1430,7 @@ class DetailView {
   openShareSheet() {
     if (!this.ride) return;
     this.openMenuSheet(t('sum.share'), [
+      ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('sum.export.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('sum.export.csv'), () => this.exportCsv()],
       ['copy', t('sum.export.copy'), () => this.copySummary()],
@@ -1422,9 +1441,11 @@ class DetailView {
     if (!this.ride) return;
     this.openMenuSheet(displayName(this.ride), [
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
+      ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('hist.row.sheet.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('hist.row.sheet.csv'), () => this.exportCsv()],
       this.streams && ['refresh', t('detail.recalc'), () => this.recalculate()],
+      canRaceRide(this.ride) && ['flag', t('race.this'), () => raceThisRide(this.ctx, this.ride)],   // 1.4
       ['trash', t('sum.delete'), () => this.deleteRide(), { danger: true }],
     ]);
   }
@@ -1533,6 +1554,17 @@ class DetailView {
       return;
     }
     this.download(f);
+  }
+
+  /**
+   * 1.4 "Share picture" (UX §7.32, ARCHITECTURE §10 D28): js/ui/ride-picture.js draws the ride's picture and shares
+   * or downloads it. Loaded on the tap; the share call follows well within the tap's user activation, which Web
+   * Share needs.
+   */
+  sharePicture() {
+    const { ctx, ride, streams } = this;
+    if (!ride) return;
+    import('../ride-picture.js').then((m) => m.shareRidePicture(ctx, ride, streams)).catch((err) => this.fail(err));
   }
 
   copySummary() {

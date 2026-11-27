@@ -50,9 +50,9 @@ put an `<svg class="ic">` next to the text.
    power **estimated** from cadence × knob level and tagged "est.", `--` for "no data", `0` only for a real zero.
 4. **Words beside every number.** Plain-language zone labels, sentence-style insights, and a long-press
    explanation for every number in the app.
-5. **Every ride counts — and nothing is lost.** Honest celebrations (PR › goal › weekly goal › streak › plain),
-   automatic reconnects, crash recovery, a 5-minute "Resume ride" undo, local-only data with one-tap backup.
-   Calm chrome, colour only where it means something ("nothing fancy").
+5. **Every ride counts — and nothing is lost.** Honest celebrations (PR › goal › weekly goal › monthly challenge
+   (1.4) › streak › plain), automatic reconnects, crash recovery, a 5-minute "Resume ride" undo, local-only data with
+   one-tap backup. Calm chrome, colour only where it means something ("nothing fancy").
 
 ---
 
@@ -553,7 +553,8 @@ tokens (§2.1.1).
 ```
 `app.js` keeps these attributes on `<html>` up to date; CSS keys off them:
 - `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
-- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics`.
+- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges | year` (`badges`:
+  1.4, §5.6.1; `year`: 1.4, §7.31).
 - `data-lock` = `on | off` (touch lock, §7.10).
 - `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
   (§7.23).
@@ -577,6 +578,8 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 | `#/progress` | Progress | `progress` | visible | `.page__head` "Progress" |
 | `#/settings` | Settings | `settings` | visible | `.page__head` "Settings" |
 | `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
+| `#/badges` (1.4) | Badges (§5.6.1) | `badges` | visible (Progress tab active) | `.topbar` back · "Badges" |
+| `#/year` (1.4) | Year in review (§7.31), opened from the Progress card | `year` | visible (Progress tab active) | `.topbar` back · "2026 so far" / "2026 in review" |
 
 Decisions:
 - **Paused hides the tab bar too.** A paused ride is still an active ride: leaving the live view invites forgotten
@@ -758,6 +761,11 @@ copes when a banner (§3.11) takes room above it:
   medium tiles 80: a Main page under 560 px wide keeps these stacked rows even when it is more than twice as wide as
   tall (beside the hero its tiles would be 100 and 65 px wide); 600 × 412 keeps the hero beside the tiles. Under the
   short-stop banner too (360 × 400: hero 34, the medium tiles unchanged), the ride controls stay where they are.
+
+- **Race chip** (1.4, §7.28): a hero too short for its foot lifts the race chip into the top row, in the zone pill's
+  place (in a target-zone ride the on-target chip gives way to it); it is never wider than the hero minus 152 px, so it
+  never covers the label, and at the race's end it keeps the gap and drops "Your past self stopped here". 412 × 430 and
+  455 × 412 show "0.12 km ahead · +0:14" there; 360-px-wide windows drop the time gap (§5.2.4).
 
 **Other screens.**
 - Paused sheet (bottom sheet): icon tile 48 px, title 22 px; the knob level row comes first (as in landscape,
@@ -942,6 +950,17 @@ holding `.hero`, `.tiles2` (2-column grid, gap 10), `.tiles3` (3-column grid, ga
   hold).
 
 **Short-stop banner** `.banner.banner--warn.ride__banner`: "Paused · pedal to carry on" + pause timer on the right.
+
+**Race chip** `.race` (1.4, §7.28, §5.2.4): built like `.on-target` — a 30 px pill (28 px in the hero's top row),
+13 / 700 tabular, line height 1.5 (the ellipsis parts would clip descenders at 1), a 16 px icon, padding 0 12 0 9 —
+holding `.race__main` (the distance gap or the result; ellipsis), `.race__sep` (a middle dot, `aria-hidden`) and
+`.race__aux` (the time gap, or "Your past self stopped here"; 600, text-2). Looks: `--ahead` (brand-soft over
+surface-1 + an inset 1.5 px brand ring at 35 % + brand-text, `i-arrow-up`), the default and `--behind` (surface-2 +
+text-1, `i-arrow-down`), `--plain` (no icon: level), `--end` (the ghost stopped or the line was reached: `i-flag`;
+`--done` too when the line was reached). The fills are opaque, so over any zone glow the pairs are the table's
+brand-text on brand-soft over s-1 (6.50 dark / 5.58 light) and text-1 / text-2 on s-2. `role="img"` with the
+`aria-label` `sr.race` ("Race: 0.12 km ahead, +0:14", refreshed at most every 5 s), `data-metric="race"` (long-press
+explains it), `tabindex="0"`.
 
 **Hero** `.hero` (`data-zone`, container `size`): radius 24, padding 14 × 16, background
 `radial-gradient(120% 85% at 50% -12%, rgb(var(--zone-rgb) / var(--hero-glow)), rgb(var(--zone-rgb) / 0) 62%),
@@ -1142,6 +1161,12 @@ Heights: trend 66–92 (flex), lanes chart 220, ride chart 200, fitness 140, pow
 `.level-row`, `.level-row__label` (+ sub-line), compact stepper (`.stepper` horizontal: `.stepper--row`) around a
 `.level-num` · `.unsupported` (card with a 56 px warn-soft icon circle).
 
+**Race your past self (1.4, §7.28)** — Home: `.today__race` (the line between the goal option and the chips: 13 px
+text-2 after a 16 px `i-flag` in `--c-brand`, one line, ellipsis) · the sheet `.sheet--race` (`.list__title` groups of
+`.list-row` radios) · summary / detail: `.race-result` (a `.card`, 2-column grid, gap 2 × 12), `.race-result__ic` (42 px
+tile, brand-soft + brand `i-flag`), `.race-result__title` (17 / 800), `.race-result__sub` (13 px text-2) · live:
+`.race` (§4.6).
+
 **Home cards (1.1, §7.20)** — `.recap` (a `.card`, column, gap 4), `.recap__head` (row: `h2.overline` with the week +
 `.recap__close`, an `.icon-btn` with `i-close` whose 48 × 48 target bleeds into the card padding), `.recap__goal`
 (17 / 800; a 20 px `i-check` in `--c-ok` when the goal was met, else `i-ring` in text-2), `.recap__totals` (13 px
@@ -1212,6 +1237,34 @@ text-2), `.ride-row__kpi` (right column), `.ride-row__kpi-main` (18 / 700, optio
 `.streak__best` · `.load` (a `.card`), `.load__k` (3 columns), `.load__val` (24 / 700), `.load__label` (with a
 10 × 3 px series key), `.form-word` (12 / 700, info), `.load__note` · `.records`, `.record-row`, `.record-row__name`,
 `.record-row__val` (+ `.badge--new`), `.record-row__sub` (date) · `.totals` (holds a `.table--totals`) · `.ftp`.
+
+**Monthly challenge (1.4, §7.29)** — `.chal` (a `.card`; sets `--medal-bronze` / `--medal-silver` / `--medal-gold` =
+`--pz5` / `--pz1` / `--pz4`, and `[data-level]` children take theirs as `--medal`), `.chal__top` (the goal line's block:
+long-press / Enter target, ≥ 48 px), `.chal__big` (22 / 800), `.chal__sub` (13 px text-2) · `.chal__bar` (10 px
+surface-3 track, `role="img"`), `.chal__fill` (`--g-brand`, `width: calc(var(--p) * 100%)`), `.chal__mark` (4 × 22 px
+medal-coloured bar with a 2 px surface-1 halo at `left: calc(var(--pos) * 100%)`; the gold one ends at the track's end)
+· `.chal__levels` (3-column list), `.chal__level` (`.is-reached`), `.chal__name` (13 / 700), `.chal__km` (12 px text-2)
+· `.chal__medal` (24 px circle — 16 px in the legend: an outline in `--medal`, filled once reached and in the months
+row) · `.chal__next` (14 px) · `.chal__history` (hairline above; holds an `.overline`), `.chal__months` (a row of
+sixths, right-aligned), `.chal__month`, `.chal__month-name` (11 / 700 uppercase text-2), `.chal__dash` ("—" in place
+of a medal), `.chal__month-level` (12 px text-2).
+**Badges (1.4, §5.6, §5.6.1, §7.30)** — `.medal` (44 px circle: an earned badge `--g-brand` with a 22 px `--c-on-brand`
+icon; `.medal--next`, a badge still to earn: `--c-surface-2`, 1.5 px dashed `--c-outline`, text-2 icon; decorative,
+`aria-hidden`) · the Progress card `.badges-card` (a `.card`: `.card__head` with `.badges-card__count` 13 px text-2 on
+the right), `.badges-card__open` (the ≥ 56 px button row bleeding 8 px into the card padding: `.medal` ·
+`.badges-card__main` with `.badges-card__title` 16 / 700 and `.badges-card__sub` 13 px text-2 · `.list-row__chev`) ·
+the page: `.badges-lead` (`.badges-lead__count` 22 / 800, `.badges-lead__text` 14 px text-2), `.badges-group` (a
+`.card`, column, gap 14: `.card__head` with `.badges-group__count` 13 px text-2), `.badges-group__grid` (a `ul`,
+3 columns, gap 8) of `.badges-tile` (a button on surface-2, radius 16, ≥ 48 px: `.medal`, `.badges-tile__label`
+14 / 700, `.badges-tile__date` 12 px text-2), `.badges-next` (row: `.medal--next` + `.badges-next__main` with an
+`.overline`, `.badges-next__label` 16 / 700, a `.goalbar__track` holding a `.goalbar__fill`, `.badges-next__progress`
+13 px text-2), `.badges-group__done` (a `.dq` whose `i-check` is `--c-ok`).
+**Year in review (1.4, §7.31)** — Progress card: `.year-card` (a `.card`: a 42 px tile beside the text, the button
+under the text), `.year-card__ic` (42 px tile, `--c-brand-soft` + `--c-brand`, `i-calendar`), `.year-card__text`
+(column: `h2.overline` title, `.year-card__big` 22 / 800, `.year-card__sub` 13 px text-2), `.year-card__go` (the
+`.btn.btn--sm`) · page: `.year` (the `.page`), `.year__totals` (a `.grid` of four `.stat` cells, gap 16 × 12, two
+columns at every width), its highlights a `.card.records` of `.record-row`s, its chart a
+`.chart[data-chart="months"]` (160 px).
 
 **Onboarding** — `.onb` (full-screen overlay on `--c-bg`), `.onb__top` (row), `.onb__dots`, `.onb__dot` (8 px; the
 current one 24 px wide in text-1), `.onb__skip` (a `.btn--text`), `.onb__step`, `.onb__icon` (96 px app icon),
@@ -1557,6 +1610,21 @@ Workouts sheet at its steps; "Change" still opens the goal sheet (any goal there
   on-target time from the change, and cues already played — halfway, final stretch — are re-armed only if the new
   goal is not yet past them).
 
+**Race your past self** (1.4, §7.28): a "Race…" chip (`race.chip`) ends the chip row — after "Custom…" — and opens the
+sheet "Race your past self" (`.sheet--race`, title `race.title`); it is pressed while a race is chosen, and a
+`.today__race` line between the goal option and the chips says which: `race.home.best` "Race: your best over 10 km ·
+21:40" (the time once it is worked out) or `race.home.ride` "Race: your ride of Wed 18 Nov · 10.42 km". The sheet, top
+to bottom: `.sheet__lead` `race.lead`; a one-row radiogroup "No race" (`race.none`); `.list__title` "Your best over a
+distance" (`race.best`) over a radiogroup of the distances 5 · 10 · 20 · 30 km (mi in imperial) that some earlier
+non-demo ride reached — title `goal.distance` ("10 km"), sub `race.bestSub` "Best 21:40 · Wed 18 Nov" (the row is
+disabled with `race.finding` "Finding your best…" until the streams of every ride that got that far are read; one that
+no ride's streams reached after all is dropped); `.list__title` "An earlier ride" (`race.rides`) over a radiogroup of the
+last 20 non-demo rides with a distance, newest first — title `race.rideTitle` "Wed 18 Nov, 18:12", sub `race.rideSub`
+"10.42 km · 32:10". The current choice is checked (`i-check` in `.list-row__value`) and takes the focus; a tap saves
+`goals.race` and closes the sheet (Esc, Back, the scrim or a drag close it without a change). Without any earlier
+non-demo ride the two groups give way to the `.dq` line `race.empty`. 360 × 640 and 390 × 844: a bottom sheet whose
+body scrolls; 844 × 390: the side sheet (§3.8); short windows: a bottom sheet.
+
 #### 5.1.6 Sheets opened from home
 **Bike not listed?** (`.sheet`, title "Bike not listed?"), numbered list:
 1. "Wake the console: pedal or press M. It sleeps after 4 minutes."
@@ -1747,6 +1815,20 @@ accessible names follow the metric, not the slot. A short medium tile (portrait 
 or kcal foot ("78% max", "239 kJ"); its missing reason stays and, with number size L, takes the dashes' place as on a
 small tile. A small tile too narrow for its label and a target chip (cadence in zone rides) shows the chip in the
 label's place; otherwise it keeps its label icon. The level tile works in every slot (§4.6 small variant).
+
+**Race chip** (1.4, §7.28): while the ride races its past self, the `.race` chip (§4.6) is the first item of the
+hero's foot, in the zone descriptor's place — the zone pill still names the zone, and the foot's right side keeps
+"avg 168 · 86% FTP". While the foot's left side holds something it must keep — the on-target chip of a target-zone
+ride, or why a heart-rate hero has no reading — the chip sits in the hero's top row instead, in the zone pill's place;
+a hero too short for its foot (§3.14) lifts it there too. It never adds a row or moves a tile: the Main page keeps its
+layout in every orientation. Copy: `race.ahead` "0.12 km ahead" + "+0:14" · `race.behind` "0.09 km behind" + "−0:09" ·
+`race.level` "Side by side" · `race.done` "You 18:20 · best 18:42" · the final gap + `race.stopped` "Your past self
+stopped here". A hero narrower than 340 px (landscape 844 × 390, 360 px phones) drops the time gap and the "stopped
+here" words (the race's end also comes as a cue toast, §7.28). At the race's end the chip takes the whole foot (the
+hero's context gives way) in a hero of 340 px or more, where it keeps its words, and for a best-over-distance result
+("You 18:20 · best 18:42") in any hero; a narrower hero keeps its context beside the final gap. Results at 390 × 844
+(portrait foot, 324 px): "0.12 km ahead · +0:14" beside "avg 168 · 86% FTP"; 844 × 390 (a 280 px hero): "0.12 km
+ahead" beside "86% FTP"; 412 × 430 and 455 × 412: in the top row (§3.14).
 
 #### 5.2.5 Page 2 — All numbers (`.nums`, scrolls vertically)
 Three `.nums__group` cards. Every value is long-pressable (explain). Values `--` when unavailable; power-derived
@@ -1986,6 +2068,7 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
 | 1 PR | any personal best (below) strictly greater than the previous best; needs ≥ 1 earlier non-demo ride that covered the same window | trophy | "NEW PERSONAL BEST" | "20-min power · 196 W" (+ `.tag--est`) | "+9 W on your best" |
 | 2 Goal | the ride goal was reached (time / distance / kcal, or the zone ride's duration) | target | "GOAL COMPLETE" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 on target"; others: "+2:14 over" |
 | 3 Weekly goal | this ride took the week from below to at/above the weekly goal | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with {n} days to spare" (n = days after today; 1 → "Done with 1 day to spare"; 0 → "Done on the last day of the week") |
+| 3b Challenge (1.4, §7.29) | this ride took the distance of the month it started in past one or more levels of the monthly challenge (the highest one shows) | route | "DECEMBER CHALLENGE" (`cel.chal.over`) | "Silver reached" | "152 km so far · 48 km to gold" (after gold: "205 km so far · all three medals") |
 | 4 Streak | a milestone reached today: 3, 7, 14, 21, 30, 50, 100 days, or 2, 4, 8, 12, 26, 52 goal weeks | flame | "STREAK" | "7 days in a row" / "4 weeks in a row" | "Best: 9 days" / "Best: 11 weeks" |
 | 5 Plain | anything else, and every demo ride | none (`.celebrate--plain`) | — | the insight title ("Nice ride.", §9.7) | ride name + date |
 
@@ -1994,13 +2077,20 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
   achievements strip.
 - PR / goal / weekly / streak headers get the medal (84 px gradient disc, on-brand icon, 8 px brand-soft halo) and
   static `.confetti` (≤ 16 small gradient / zone-coloured pieces kept clear of the text; the medal scales in once,
-  320 ms; nothing moves under reduced motion). Plain headers get neither.
+  320 ms; nothing moves under reduced motion). Plain headers get neither. The challenge header (1.4) gets the same
+  medal (`i-route`) and confetti; it is worked out from the ride history, not stored on the ride (§7.29).
 - Demo rides: plain header "Demo ride." with the line "Demo rides aren't counted in your progress."
+- **Badge (1.4, §7.30)**, between Streak and Plain: a non-demo ride with no PR, goal, weekly-goal or streak header
+  that earned a badge (worked out from the history when the summary opens) gets the medal with `i-medal`, the
+  overline "NEW BADGE" (`badge.cel.over`), the badge as headline ("50 rides"; with badges in several groups the first
+  group in page order, with several in one group the biggest) and the sub "Next: 100 rides" (`badge.cel.next`) or "The
+  last badge in this group" (`badge.cel.last`), with the confetti and the medal's scale-in of the other headers. The
+  insight card then shows its title (§5.4.2 item 5: the header is no longer Plain).
 
 #### 5.4.2 Summary order (portrait; landscape uses the same single column, max 640 px)
 1. `.topbar`: ✕ (→ `#/ride`) · "Ride saved" with a 16 px `i-check` in `--c-ok` · share `.icon-btn` (`i-share`) →
-   export sheet ("Export TCX (Strava, Garmin)", "Export CSV", "Copy summary text"; files via Web Share when
-   available, else download).
+   export sheet ("Share picture" — 1.4, the ride as a picture, §7.32 —, "Export TCX (Strava, Garmin)", "Export CSV",
+   "Copy summary text"; files via Web Share when available, else download).
 2. `.celebrate`: medal · overline · headline · `.celebrate__sub` = ride name + "Wed 25 Nov, 18:12" + rename
    `.icon-btn` (pencil → sheet with an `.input`, max 40 characters). Auto-finished rides add `.banner--info` "Saved
    after 60 minutes paused."
@@ -2020,7 +2110,9 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
 | PR (each) | `i-trophy` | record name ("20-min power", "Longest ride") | "196 W" + est. / "32:10" / "15.42 km" | "+9 W on your best" / "+2:05 on your best" / "+1.20 km on your best" |
 | Goal | `i-target` | "Goal complete" | "30 min · Tempo" / "30 minutes" / "10 km" / "300 kcal" | zone: "21:40 in Zone 3"; others: "+2:14 over" |
 | Weekly goal | `i-ring` | "This week" | "150 of 150 min" | "Weekly goal done" |
+| Challenge (1.4, §7.29) | `i-route` | "December challenge" | "Silver" (the highest level reached, `chal.level.*`) | "152 km so far" |
 | Streak | `i-flame` | "Streak" | "7 days" / "4 weeks" | "Best: 9 days" / "Best: 11 weeks" |
+| Badge (1.4, §7.30; one per group the ride earned in, after the stored achievements; also in the ride detail) | `i-medal` | "Badge earned" | "50 rides" (with several in one group, the biggest) | "Next: 100 rides" (none once a later ride has earned it) / "The last badge in this group" |
 5. `.insight` card: title (§9.7; omitted when the header is Plain) + effort sentence + week line.
 6. "How did it feel?" `.rpe`: five chips Easy · Moderate · Hard · Very hard · All out (RPE 2 / 4 / 6 / 8 / 10),
    one tap saves immediately (`rides.update`), tap again to clear; caption under: the selected word.
@@ -2054,11 +2146,17 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
     undo for 10 seconds." → toast "Ride deleted" Undo).
 - `.sticky-cta` (always visible): `.resume-link` (5-minute window only) + primary "Done" (→ `#/ride`).
 
+- 1.4 (§7.28): a ride that raced its past self shows the `.race-result` card right after the `.big3` (item 3) — the
+  headline `race.result.*` ("You beat your past self by 0:42") over what was raced (`race.result.best` / `.ride`);
+  long-press explains it (§9.6 `race`). The ride detail shows it in the same place.
+
 #### 5.4.3 Ride detail (`#/ride/<id>`)
 Same sections 3–19 without the celebration, the FTP nudge, the one-time nudge and the sticky bar. Header: `.topbar`
-back · ride name · ⋯ (Rename · Export TCX · Export CSV · Recalculate with current settings · Delete ride). Below the
-top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL, DEMO) and `.tag--est` when power
-was estimated. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
+back · ride name · ⋯ (Rename · Share picture (1.4, §7.32) · Export TCX · Export CSV · Recalculate with current
+settings · Delete ride). Below the top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL,
+DEMO) and `.tag--est` when power was estimated. 1.4 (§7.28): the ⋯ menu adds "Race this ride" (`race.this`, `i-flag`)
+before Delete ride, for a ride that can be a ghost (not a demo ride, with a distance): the next ride races it, toast
+`race.set`. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
 re-computes zones / load with the current FTP, weight and max HR after a confirm ("This updates this ride's power,
 zones and training load.").
 
@@ -2101,9 +2199,19 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
 2. **Weekly goal** (`.goal`): `.ring--132` "98" over "of 150 min" · overline "WEEKLY GOAL · 65%" · big "52 min to go"
    · sub "4 days left · about 13 min a day" · `.btn--ghost.btn--sm` "Edit goal" (stepper sheet 30–1200 min, step 10)
    · `.daystrip`. Met: `.ring--done`, "Goal done — 162 of 150 min".
+   - Right under it (1.4): the **monthly challenge** (`.chal`; rules and layout in §7.29) — "MONTHLY CHALLENGE" ·
+     "December: 200 km" · "120 km so far · 5 days left" · the bar with its bronze / silver / gold marks · the legend
+     Bronze 100 km · Silver 150 km · Gold 200 km · "Bronze reached · 30 km to silver" · the "Last 6 months" medals.
+     It works from the first day (no ride yet: the starter levels 50 / 100 / 150 km).
 3. **Streaks** (`.streaks`, two cards): "4 days · Ride streak · Best 9" and "6 weeks · Goal streak · Best 11"
    (`.streak__val` = number + `unit.days` / `unit.weeks`, singular for 1; 0 shows "0 days" and the label "Ride
    today to start one").
+
+   1.4 (§7.30): right after the streaks, the **Badges** card (`.badges-card`, title "Badges", the count on the right:
+   "10 of 30 earned", `badge.count`) with one button row that opens the Badges page (§5.6.1): the latest badge on its
+   medal — "25 hours" · "Latest badge · Tue 24 Nov" (`badge.card.latest`) — or, before the first badge, the next one
+   closest to done on a dashed medal — "Next: 30-minute ride" (`badge.card.next`) · "25 of 30 min in one ride". It works
+   from no ride at all ("0 of 30 earned" · "Next: 10 rides" · "0 of 10 rides").
 4. **Fitness & form** (`.load`, title "Fitness & form" + `.tag--est` when any load came from estimated power): three
    values Fitness 23 (CTL) · Fatigue 30 (ATL) · Form −7 with `.form-word` (Fresh / Balanced / Building /
    Overreaching, §7.14); 90-day chart (§10.7); note: "**Fitness +2 this week.** Fitness is your training load averaged
@@ -2126,6 +2234,32 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
   from the first ride; card 4 has its own 28-day rule.
 - No power at all in any ride: power curve and power records show `.chart__empty` "Power records need power data."
 - Landscape: rail + centred 640 px column.
+- 1.4: the **year card** (`.year-card`, §7.31) — "2026 so far · 1240 km · 52 h" and "See your year" (→ `#/year`) —
+  sits between the streaks (3) and Fitness & form (4), from the first non-demo ride on.
+
+#### 5.6.1 Badges (`#/badges`, 1.4; rules §7.30, ARCHITECTURE §10 D26)
+A sub-page of Progress, opened from its Badges card. `.topbar`: back `.icon-btn` (`i-arrow-left`, "Back" — the
+previous in-app entry, else `#/progress`) · "Badges" (`badge.title`, the page's `h1`) · an empty right cell that keeps
+the title centred. The tab bar stays, with Progress current; while a ride is active the router sends `#/badges` to
+`#/ride` (§3.2). The body, top to bottom:
+1. `.badges-lead`: the count "10 of 30 earned" (`badge.count`) and the line `badge.lead` ("Milestones from your rides,
+   and the next one to aim for. Demo rides don't count.").
+2. One `.badges-group` card per group, in page order — Rides · Distance · Time · Streaks · Longest ride
+   (`badge.group.*`) — headed by its title and its count ("2 of 7", `badge.group.count`):
+   - the badges earned, smallest first, in a three-column grid of `.badges-tile` buttons: the sunset medal with the
+     group's icon, the badge ("25 rides") and the date of the ride that earned it ("Fri 6 Nov"); a tap opens that ride
+     (`#/ride/<id>`, whose Back returns here, to the same place on the page — within 10 minutes, as History does; the
+     visit after that starts at the top again); its accessible name is "25 rides, earned Fri 6 Nov" (`badge.tile`);
+   - then the next badge (`.badges-next`): the dashed medal, the overline "Next" (`badge.next`), the badge ("50 rides"),
+     a goal bar (`--p` = progress, gradient on surface-3) and the progress line ("37 of 50 rides",
+     `badge.progress.*`); or, with every badge of the group earned, the line "You've earned every badge in this
+     group." (`badge.allDone`, a `.dq` with `i-check` in `--c-ok`).
+- No ride yet, or only demo rides: "0 of 30 earned", and every group shows its first badge as the next one at 0 ("0 of
+  10 rides").
+- The page redraws when a ride is saved, deleted or updated (a restore, a recalculation) and when the units change.
+- 360 × 640 and 390 × 844: three tiles a row (≥ 93 px wide at 360 px; names wrap at spaces, "100-day" / "streak");
+  844 × 390: the centred 640 px column beside the rail; short windows (412 × 430, 360 × 400): the same page, scrolling
+  (§3.14); wide screens: the centred column.
 
 ### 5.7 Settings (`#/settings`)
 `.page` with head "Settings"; groups are `.list__title` + `.list`. Value rows open a sheet with the control named
@@ -2336,6 +2470,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | History | only demo rides | list + note "Demo rides are listed but don't count toward your progress." |
 | Progress | < 3 non-demo rides | placeholders "Ride 3 times to see trends." |
 | Progress | < 28 days of history | Fitness & form placeholder "Building your baseline — {n} more days." |
+| Progress / Badges (1.4) | no non-demo ride | Badges card "0 of 30 earned" · "Next: 10 rides" · "0 of 10 rides"; the page shows each group's first badge as the next one at 0 (§5.6.1) |
 | Progress / summary | no power data | "Power records need power data." / power card line §5.4.2 item 9 |
 | Summary | no FTP at ride time | zones card "Set your FTP to see effort zones." |
 | Summary | < 60 s of heart rate | heart-rate card hidden (no empty axes) |
@@ -2355,6 +2490,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
 | Live ride | grips not held / console still counting up (§7.22) / grips never send heart rate | HR tile `--` + "Hold the grips" / "Measuring…" / "No reading from the grips — try a strap" |
 | Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
+| Race sheet (1.4) | no earlier non-demo ride with a distance | the `.dq` line "Ride once, then race your past self here. Demo rides don't count." (§5.1.5) |
 | Any | the app can't start (a file didn't download, two versions mixed, no start signal 10 s after load while visible, or the stylesheet failed twice) | "Momentum couldn't start" + "Reload" (unregisters this app's service worker and deletes its `momentum-shell-*` caches, never the rides; offline it only reloads) |
 
 ---
@@ -3275,6 +3411,334 @@ days and weeks ISO weeks in local time (DST-safe), as History and Progress count
   (`aria-describedby`), so TalkBack reads "Ride this, Easy today · Recovery ride · 15 min"; both buttons have 48 px
   targets; nothing is announced (the toast is a status, as always); nothing moves on its own.
 
+### 7.28 Race your past self (1.4, ARCHITECTURE §10 D24)
+The rider asked to "pick an earlier ride, or your best ride of the same length, and see live whether you're ahead or
+behind". The rules are the pure `js/ride/ghost.js`; `js/ui/race.js` loads the ghost, shows the race and stores the
+result.
+- **Choosing** (Ride home, §5.1.5): the "Race…" chip at the end of Today's ride's chip row opens the sheet "Race your
+  past self": "No race"; **Your best over a distance** — 5 · 10 · 20 · 30 km (mi for imperial riders), only those some
+  earlier non-demo ride reached (by its summary distance); the ghost is your fastest earlier ride to that distance:
+  the moving time at which its distance stream first reached it (interpolated within the second; a tie keeps the
+  earlier ride); **An earlier ride** — the last 20 non-demo rides with a distance (date, distance, moving time), newest
+  first. From a ride's detail page (History), ⋯ › "Race this ride" chooses that ride. Demo rides are never offered as
+  ghosts, nor rides without a distance; a demo ride may race a real ghost.
+- **The choice** is the setting `goals.race` = `{ rideId, distanceM }` or null (CONTRACT_CHANGES §1.1–1.2; `distanceM`
+  null for an earlier ride), independent of `goals.ride`: a race combines with any goal, target zones included. It
+  applies to the next ride and is cleared once that ride is saved or discarded — a crash-recovery Discard included; a
+  ride taken back by Undo or "Resume ride" keeps its race (none if it had none) and neither repeats the end toast nor
+  a lead line, and a race chosen meanwhile stays for the next ride (after a reload the 5-minute "Resume ride"
+  continues without its race, and a race chosen since still waits for the next ride). A race whose ghost ride was
+  deleted means no race, quietly: no line on Ride home, no chip, "No race" checked in the sheet.
+- **Best times** come from the rides' streams, read one at a time the first time they are needed (longest ride first,
+  so the longest distances settle first) and kept per device in `kv 'raceSplits'` with each ride's summary distance and
+  moving time as a fingerprint: a recalculation that changes a ride's distance makes its entry stale. Backups never
+  carry it; "Delete all data" removes it.
+- **Live** (§5.2.4): when the ride starts, the ghost's streams load from IndexedDB (`ctx.db.streams.get`). The two rides
+  are compared at **equal moving time** — the moving seconds of `metrics.summarize()` (cadence ≥ 1 rpm, D6), so pauses
+  and stops count for neither side:
+  - the **distance gap** = your distance − the ghost's after as many moving seconds: "0.12 km ahead" / "0.09 km
+    behind", in the app's distance format (km or mi, 2 decimals, §6); "Side by side" while it reads 0.00 (never
+    "Level", the knob's word);
+  - the **time gap** = the moving time the ghost needed to reach your distance − yours: "+0:14" / "−0:09" (true minus);
+    past everything the ghost rode, the ghost's time to its own end − yours to that point; none before either side has
+    a distance, and none beside "Side by side";
+  - **best over a distance**: the ghost rides to the line and waits there (what it rode after the line does not count);
+    when you reach the distance the chip shows the result, "You 18:20 · best 18:42" (both times to the line, to the
+    nearest second), and stops comparing;
+  - **an earlier ride that ends before you**: the chip keeps the final gap — the gap at the ghost's last moving second —
+    beside "Your past self stopped here", and it no longer changes;
+  - **the end** comes once as a cue toast (6 s, `i-flag`): `race.toastStopped` "Your past self stopped here · 0.07 km
+    ahead" or the result "You 18:20 · best 18:42" — a narrow hero's chip (landscape, 360 px) has no room for the words.
+- **Voice** (§8, §9.5): with Spoken updates on, one short line when you take or lose the lead — "You're ahead of your
+  past self." / "Your past self is ahead." The lead changes hands only 10 m past level (so a level race never flips it
+  every second); the first line comes once a side leads, never in the first minute of moving time; at most one line a
+  minute; none after the race has an end. `#sr-live` announces the same lines (voice on or off) and, once, the end (the
+  toast's words).
+- **Result** (§5.4.2): stored on the ride record as `race: { rideId, distanceM, gapM, gapSec, complete }` (CONTRACT_CHANGES
+  §6.1): the gaps at the end of the ride, to 0.1 m and 0.1 s; `complete` when the race had an end (the ghost stopped
+  first, or you reached the line). The summary and the ride detail show it in the `.race-result` card under the
+  headline trio — a complete race: "You beat your past self by 0:42" (the time gap; the distance when there is none) /
+  "0.12 km behind your past self" (a best-over-distance race says the time: "0:23 behind your past self") / "Level with
+  your past self"; a ride that ended first: "0.25 km ahead of your past self" / "0.25 km behind your past self" — a lead,
+  not a win. Under it, what was raced: "Your best over 10 km · you 18:20 · best 18:42" (the times when you reached the
+  line) / "Your ride of Wed 18 Nov · 10.42 km · 32:10" (while that ride is still here). A demo ride keeps its result like
+  any ride; a race never counts toward weekly minutes, streaks, records, totals, badges or challenges.
+- **Explanations:** a long-press on the chip or the card opens the explanation of `race` (§9.6); the chip's live value
+  is its words with the time gap small.
+
+### 7.29 Monthly challenge (1.4, ARCHITECTURE §10 D25)
+The rider asked for a goal per month, "for example 'December: 200 km', with bronze, silver and gold levels". The pure
+`js/core/challenge.js` works it out from the ride history alone: nothing is stored, there is no setting, and the same
+rides always give the same challenge. `js/ui/challenge.js` writes the Progress card and the summary's words.
+- **Month and distance:** calendar months in local time, from the 1st at 00:00 to the 1st of the next month at 00:00,
+  built from dates (a 23- or 25-hour DST day changes nothing). A ride counts in the month it **started** in (as weeks
+  do, §7.14), with its `summary.distanceM`; a ride without a distance adds 0. **Demo rides never count:** not for the
+  distance, not for the targets, not as the first ride.
+- **Unit:** everything in the rider's unit, km or mi (1 mi = 1.609344 km). After a switch of units every month is
+  worked out again in the new unit, and its targets stay round numbers there, so a medal won within a few hundred
+  metres of a target can differ between km and mi.
+- **Gold** = the average distance of the **three months before** this one × 1.25, rounded **up** to 10 while it is at
+  most 100, to 25 up to 500 and to 50 above (187.5 → 200, 101 → 125, 501 → 550), and never below 20. Only **whole
+  months with Momentum** count in that average: the month of the rider's **first non-demo ride** holds just part of a
+  month's riding (counting it made gold far too easy: 17.5 km in the last ten days of August gave September a gold of
+  30 km for a rider of 130 km a month), and the months before it none. With a first ride in October, October and
+  November use the starter levels, December averages November alone, January (November + December) ÷ 2 and February
+  all three. After that first month, a month without rides counts as 0.
+- **Silver** = 75 % and **bronze** = 50 % of gold, each rounded to the nearest 5, halves up: gold 200 → 150 and 100,
+  gold 125 → 95 and 65, gold 20 → 15 and 10. (The floor of 20 keeps the three apart: a gold of 10 would make silver 10.)
+- **Starter challenge:** no whole month to average (the first two months: the first ride's and the next), or no
+  distance in those months → bronze, silver, gold = **50 / 100 / 150 km** (**30 / 60 / 90 mi**).
+- **Reached:** a level is reached when the month's distance is at least its target; a target met exactly counts. The
+  card shows the distance **rounded down** — to 0.1 below 100, to whole units from 100 ("99.9 km so far", never "100"
+  before bronze at 100) — and what is left to the next level from that number, so the two always add up ("120 km so far
+  · 30 km to silver"); a rest of 100 or more is rounded up.
+- **Progress card** (`.chal`, §4.10, right under the weekly goal, §5.6), top to bottom:
+  - the heading `chal.title` "Monthly challenge";
+  - the goal line `chal.goal` "December: 200 km" (the month's name in `DATE_LOCALE`, the gold target) over `chal.sub`
+    "120 km so far · 5 days left" — the days left count today, and the last day reads "120 km so far · Last day"
+    (`.one`). The two lines are one long-press / Enter target (≥ 48 px) with the explanation `explain.challenge.*`
+    (§9.6), like every number on Progress;
+  - a 10 px bar: surface-3 track, `--g-brand` fill = the distance ÷ gold (full from gold on), and three 4 × 22 px
+    marks at bronze ÷ gold, silver ÷ gold and the bar's end, each in its medal colour with a 2 px surface-1 halo (as
+    the zone bar's marker), so they read on the track and on the fill;
+  - a 3-column legend: a 16 px medal, the level's name and its target ("Bronze" / "100 km") — reached medals filled,
+    the others an outline in their colour, so the state never rests on colour alone;
+  - the next-level line `chal.next.*`: "45 km to bronze" · "Bronze reached · 30 km to silver" · "Silver reached · 48 km
+    to gold" · "Gold reached — all three medals";
+  - over a hairline, the overline "Last 6 months" and one cell per month, oldest first, the newest on the right: the
+    short month name ("Jun"), then a 24 px filled medal with its word, or "—" for no medal. Each past month is worked
+    out exactly as its own card was (its targets from the three months before it). Only months from the month of the
+    first non-demo ride on are drawn, right-aligned in sixths of the row; with none, the row is left out, so a new
+    rider never sees a line of dashes for months before Momentum.
+- **Medal colours** (marks, never text): bronze `--pz5`, silver `--pz1`, gold `--pz4` — the zone fills whose hues read
+  as the three metals in both themes, ≥ 3.48:1 against the card (§2.2, §2.3.1). A medal always sits beside its word.
+- **Summary** (§5.4.1, §5.4.2): a ride that takes its month's distance past one or more levels gets the header
+  "DECEMBER CHALLENGE" (`cel.chal.over`) · "Silver reached" (`cel.chal.title`, the highest level it crossed) with the
+  medal (`i-route`) and the static confetti, and the line `cel.chal.sub.*` "152 km so far · 48 km to gold" (after gold:
+  "205 km so far · all three medals"). Priority: PR › goal › weekly goal › **challenge** › streak › plain; when a higher
+  header wins, the challenge still shows in the achievement strip, after the weekly goal: `ach.chal` "December
+  challenge" · "Silver" · "152 km so far" (`ach.chal.delta`). The detail of the ride shows the same card. Demo rides
+  keep "Demo ride.". A ride's levels come from the rides of its month that **started before it** (never from later
+  ones), so the summary and every later look at the ride agree; deleting or restoring rides can move a medal to
+  another ride.
+- **Accessibility:** the card is a `<section>` labelled by its heading; the bar is `role="img"` named `sr.chalBar`
+  ("120 of 200 km this month"); each legend cell reads `sr.chalLevel` / `sr.chalLevelReached` ("Bronze, 100 km,
+  reached"), each month `sr.chalMonth` ("June 2026: Gold, 213 of 200 km"; without one "No medal"). Nothing is announced
+  (`#sr-live` stays for ride events, §12) and nothing moves, so there is no motion to reduce.
+
+### 7.30 Badges (1.4, ARCHITECTURE §10 D26; Progress card §5.6, page §5.6.1, summary §5.4.1–5.4.2)
+Milestones the rider has earned, and the next one to aim for ("10, 50 or 100 rides, 100, 500 or 1,000 km, hours
+ridden, and streaks"). The pure `js/ride/badges.js` works them out from the ride history each time Progress, the
+Badges page or a summary renders; **nothing is stored** (no setting, no kv record, nothing on the ride), so a deleted,
+restored, merged or recalculated ride, or a change of units, moves the badges with it. `js/ui/badges.js` writes the
+words.
+- **Groups and badges** — 30, in page order:
+
+| Group (`badge.group.*`) | Icon (§11.1) | Badges | Counted from |
+|---|---|---|---|
+| Rides | `i-bike` | 10 · 25 · 50 · 100 · 250 · 500 · 1000 rides | every non-demo ride, one each |
+| Distance | `i-route` | 100 · 250 · 500 · 1000 · 2500 · 5000 · 10,000 km — mi for imperial riders, the same numbers | the rides' distance, added up |
+| Time | `i-clock` | 10 · 25 · 50 · 100 · 250 · 500 hours | the rides' moving time, added up |
+| Streaks | `i-flame` | 3- · 7- · 14- · 30- · 60- · 100-day streak | days in a row by the ride-streak rule of §7.14 |
+| Longest ride | `i-stopwatch` | 30-minute · 1-hour · 90-minute · 2-hour ride | the longest single ride's moving time |
+
+- **Earned by the ride that crossed it.** The history is read oldest ride first (non-demo rides by start time); the
+  ride that takes a running total to or past a badge earns it, and the badge carries that ride's date. The 10th ride
+  earns "10 rides"; the ride that takes the distance past 100 km earns "100 km"; a streak badge goes to the ride that
+  brings its day to 10 minutes of moving time (the rides of a day add up, a ride belongs to the day it started) when
+  that day makes the run of consecutive days that long; the first ride of 30 minutes or more earns "30-minute ride".
+  One ride can earn several badges, several in one group too (a first ride of 2 h 10 earns all four longest-ride
+  badges, each with that ride's date).
+- **Demo rides never count** — not as rides, distance, time, streak days or longest ride — and a demo ride's summary
+  never shows a badge.
+- **Imperial riders** count the same numbers in miles ("100 mi" is 160.9 km). Changing units reads the history again
+  in the new unit, so a distance badge can come or go with the change (120 km has earned "100 km"; the same 74.6 mi
+  have not yet earned "100 mi").
+- **The next badge** of a group is its smallest badge not earned, with the rider's progress: rides; distance in km or
+  mi; hours of moving time (one decimal below 10: "6.3 of 10 hours"); the **current** ride streak (§7.14: a streak
+  ending yesterday still counts — the run the rider can extend today, not a past best); the longest ride so far in
+  minutes. Values are rounded down, so a line never shows a badge's number before it is earned ("99 of 100 km"); the
+  bar's `--p` is progress ÷ badge. A group with every badge earned shows `badge.allDone` instead.
+- **The latest badge** (the Progress card) is the badge of the most recent ride that earned one; among one ride's
+  badges, the first group in page order, then that group's biggest. Before the first badge the card shows the next
+  badge closest to done (progress ÷ badge; a tie goes to the first group in page order).
+- **Numbers and dates:** whole numbers without a thousands separator below 10 000 and with the English one from
+  10 000 ("8432 of 10,000 km", §6); dates in `DATE_LOCALE` day-first words, the year only for another year ("Tue 25 Nov
+  2025").
+- **Celebration** (§5.4.1, §5.4.2 item 4): a ride's badges are those it crossed in the history as the summary or the
+  ride detail finds it. Each group the ride earned in adds one achievement card after the stored achievements —
+  "Badge earned" (`badge.ach`) · the badge (the biggest when it crossed several) · "Next: 100 rides" or "The last badge
+  in this group" — in the summary and in the ride detail; an older ride's card leaves the "Next" line out once a later
+  ride has earned that badge (it would no longer be next). When the summary's header would be Plain, the first of them
+  takes the header (Badge, between Streak and Plain). No sound, vibration or announcement of its own: the "Ride saved"
+  sound already plays (§8), and the summary's heading is its `h1`, which the route change brings into focus (§3.6).
+- **Accessibility:** the Progress card is a `section` with its `h2` and one button (≥ 56 px) named by its text; the
+  page has one `h1` (the top bar), a section per group labelled by its `h2`, and the earned badges as a list of
+  buttons (the whole ≥ 48 px tile) named "50 rides, earned Wed 18 Nov" (`badge.tile`) that open the ride that earned
+  them; medals and bars are `aria-hidden` (the words carry the badge and the progress). Focus order: back, then the
+  earned badges group by group. Colour is never alone: an earned medal and a next one differ in fill and outline and
+  the next one is labelled "Next". Contrast, both themes (§2.3, §2.3.1): the medal's icon `--c-on-brand` on the sunset
+  ≥ 5.60:1 dark and ≥ 4.64:1 light; the next medal's icon text-2 on surface-2 (7.49 / 6.97:1) in a `--c-outline` ring
+  (≥ 3.58:1 on surface-2, ≥ 3.89 / 4.25:1 on the card); dates and counts text-2 on surface-1 or -2 (≥ 6.97:1); the
+  bar the goal bar's gradient on surface-3 (≥ 3.18:1); the done check `--c-ok` on surface-1 (9.15 / 5.75:1).
+- **Motion:** the tiles' press scale (120 ms) is all that moves, 1 ms under reduced motion (§3.13); a summary's Badge
+  medal scales in like every celebration medal (static under reduced motion).
+- **Speed:** one pass over the history, sorted once (n log n), when the card, the page or a summary renders.
+
+### 7.31 Year in review (1.4, ARCHITECTURE §10 D27; a Progress card and the `#/year` page)
+The rider's year in one place: total distance and moving time, the best month, the longest ride and the longest ride
+streak. The numbers are pure functions of `js/ride/year-review.js`; `js/ui/views/year.js` builds the Progress card and
+the page, `js/ui/year-chart.js` draws the month chart. Nothing is stored: it is all worked out from the saved rides.
+
+**What counts**
+- **The year** is a calendar year in local time, from 1 January 00:00 up to 1 January 00:00 of the next year (local
+  midnights, DST-safe). A ride belongs to the year, the month and the day it **started** in: one started on
+  31 December at 23:59 counts in full to the old year, one started on 1 January at 00:00 to the new one. Demo rides
+  never count (§7.16); they only add the note `year.demo` to the page of a year that has some.
+- **Totals:** rides, distance, moving time and calories — the very sums of Progress › Totals "This year" (§5.6 item 8).
+- **Months:** the twelve months, January first, each with its rides, distance and moving time. **Best month** = the
+  most distance, compared to the 10 m (as Farthest ride is); equal distance → the more moving time (whole seconds);
+  still equal → the earlier month. Only months with a ride compete, so a year with rides always has one.
+- **Longest ride** = the most moving time (whole seconds); a tie keeps the earlier ride (Records' Longest ride, §5.6
+  item 7). Shown with its date and distance; the row opens that ride.
+- **Longest ride streak** = the longest run of consecutive days with at least 10 minutes of riding (the ride-streak
+  rule of §7.14; the rides of one day add up), counting only days inside the year: a streak over New Year is
+  29–31 Dec in the old year and 1–3 Jan in the new one. A tie keeps the earlier run; no such day → no row.
+- **Title:** `year.title.sofar` "2026 so far" while the year runs (up to 31 December 24:00), `year.title.review` "2026
+  in review" from 1 January on.
+- **The card's year** (`cardYear()`): during January, last year (in review) when it has a ride; otherwise the newest
+  year with rides — this year once it has one, else the latest earlier one. No non-demo ride at all → no card. So on
+  1 January the card becomes "2026 in review" and stays so for the month; from 1 February it shows "2027 so far" (still
+  "2026 in review" until the first ride of 2027).
+- **Numbers:** distance as History's week totals show it (1 decimal below 100, whole from 100, km or mi as set);
+  integers of 10 000 and more grouped with a narrow no-break space, none below (§6 Formatting): "1240 km",
+  "48 210 kcal"; screen readers get the plain number. `.tag--est` (§6): on the distance when any of the year's rides
+  has virtual distance, on the calories when any ride's calories came from estimated power (every TEB6 ride).
+
+**Progress card** (`.card.year-card`, between the streaks and Fitness & form, §5.6): a 42 px `i-calendar` tile
+(brand-soft + brand), the title as an `h2.overline` (the `<section>` is labelled by it), the big line `year.card.line`
+"1240 km · 52 h" (time in whole hours rounded down, "45 min" under an hour; est. after the distance as above), the
+ride count (`unit.rides`) and the `.btn.btn--sm` `year.card.go` "See your year" with `i-chevron-right` → `#/year` on
+the card's year.
+
+**The page** (`#/year`; a drill-down of Progress, so the Progress tab stays current, §3.2): `.topbar` with the back
+`.icon-btn` (`common.back`: the previous entry, else Progress), the title as `h1.topbar__title`, an empty right cell.
+`.page__body`, top to bottom:
+1. **Year chips** (`.chips`, `role="group"` named `year.chips`): one `.chip` per year with non-demo rides, newest
+   first, the shown year `aria-pressed="true"`; none when there is only one year. A tap shows that year in place —
+   the title and the cards change, the chips and the focus stay. The page remembers the year for the session (not
+   stored), so Back from a ride opened here returns to the same year; the card's tap sets it to the card's year.
+2. **Totals** (`.card`, title `prog.totals`): `.year__totals`, a two-column `.grid` of `.stat` cells — Distance ·
+   Time / Rides · Calories (`prog.totals.distance`, `.time`, `.rides`, `.kcal`): "1240 km" · "52 h 14 min" / "87" ·
+   "48 210 kcal". Each cell is a `role="group"` named like a tile (`sr.tile`: "Calories, 48210 kcal, estimated").
+3. **Highlights** (`.card.records`, title `year.high`): `.record-row`s — Best month (`year.best`): the month's name
+   ("October"), sub `hist.week.totals` "14 rides · 9 h 5 min · 212 km"; Longest ride (`prog.rec.longestRide`, a
+   button → `#/ride/<id>`): "1:12:05", sub `year.ride.sub` "Sat 14 Mar · 31.2 km" (the date alone without distance);
+   Longest ride streak (`prog.rec.longestStreak`): `unit.days` "12 days", sub the dates "3–14 Mar" ("28 Feb – 3 Mar"
+   across months, "14 Mar" for one day). Dates in DATE_LOCALE, never with the year (the page is about that year).
+4. **Distance per month** (`.card`, title `year.chart.title` + `.tag--est` when the distance is): the month chart
+   below, in `<figure class="chart" data-chart="months">`.
+5. `.dq` (`i-info`) `year.demo` when that year has demo rides.
+- **No non-demo ride at all** (the page opened by its address, or every ride deleted): `.empty` (`i-calendar`) with
+  `hist.empty.title` "No rides yet" / `year.empty` "Your year fills in as you ride.", the demo note when demo rides
+  exist, and the primary `hist.empty.start` "Start a ride" (→ `#/ride`).
+- A ride saved, deleted or recalculated reloads the page; a change of units redraws it. While a ride is active the
+  router pins `#/ride` (§3.2), as for every page but Diagnostics. The numbers have no long-press explanation (they
+  are totals, like the Totals table).
+
+**Month chart** (`js/ui/year-chart.js`, 160 px; the §10 shared rules hold): twelve columns, ≤ 18 px wide with 4 px
+rounded tops, in `--c-volume`; the best month in `--c-brand` (a brand moment, like a PR dot on the power curve, §10.6)
+with its distance above it (11 px text-2, the number only); the running month of the current year outlined 1.5 px in
+text-1 (a partial month, like the current week of §10.8), a 1.5 px line at the base while it has no distance; months
+not begun yet have no column; a month with a little distance shows at least a 2 px stub. y: the rider's distance unit
+from 0, the unit word (11 px text-3) over the labels, the smallest nice step (1 · 2 · 2.5 · 5 × 10ⁿ) giving at most
+5 gridlines over the highest month + 10 % (212 km → 50 … 250), labels 11 px text-3 on the left; x: narrow month
+letters (11 px text-3, DATE_LOCALE). Tap or drag → a hairline and the readout `year.chart.readout` "October · 212 km
+· 14 rides" (never on a month not begun). `role="img"` with `year.chart.aria` "Distance per month in 2026, best month
+October with 212 km". A year without any distance → `.chart__empty` `year.chart.empty`. Colours come from the tokens at
+every draw and a theme change redraws it (charts.js's shell, §7.23), so both themes hold: `--c-volume` and
+`--c-brand` are ≥ 3:1 on surface-1 in both (§2.3, §2.3.1).
+
+**Layouts and access:** portrait, the landscape phone (the centred 640 px column, §3.3) and short windows (§3.14:
+412 × 430, 360 × 400 — the page scrolls above the 56 px tab bar) use the same single column; the chips scroll sideways
+when there are many years. Targets ≥ 48 px (the back button, chips, `.btn--sm`, the 56 px record rows); nothing moves
+on its own and nothing is announced (no event happens); the chart's numbers are also text (totals, highlights).
+
+### 7.32 Ride picture (1.4, ARCHITECTURE §10 D28)
+Riders send a ride to friends by WhatsApp or another app. "Share picture" makes one **1080 × 1350 PNG** of a saved
+ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's share sheet.
+- **Where:** the first row of the summary's share sheet (§5.4.2 item 1) and the row after Rename in the ride detail's ⋯
+  menu (§5.4.3): `picture.share` with `i-image`. Demo rides too, marked as such (below). The row closes its sheet; the
+  picture is made and handed over well within the tap's user activation, which Web Share needs (`js/ui/views/detail.js`
+  loads `js/ui/ride-picture.js` on that tap). One picture at a time: a tap while one is on its way does nothing.
+- **Share or download:** when `navigator.canShare({ files })` accepts the PNG (Chrome on Android, and desktop Chrome
+  where the system has a share menu), `navigator.share({ files: [new File([png], name, { type: 'image/png' })],
+  title })` with the ride name as the title. The rider closing the share sheet (`AbortError`) is not an error: nothing
+  more happens. Without file sharing, or when sharing fails another way (the tap's activation ran out, a target
+  failed), the picture downloads as `picture.file` ("momentum-ride-2026-11-25.png", the ride's local start date) with
+  the info toast `picture.saved` (4 s). A picture that can't be made shows `err.generic` (error toast and sound, as
+  every failed export).
+- **What it shows**, top to bottom:
+  1. the date as an overline in brand-text, always with the year (a picture travels): `picture.when`, uppercased,
+     "WED 25 NOV 2026 · 18:12" (`DATE_LOCALE` day words, the phone's clock);
+  2. the ride name as named or auto-named (§9.7), text-1 800: one line from 96 down to 72 px, else two lines from 72
+     down to 56 px (words kept whole), the second cut with "…" if it still doesn't fit;
+  3. a 68 px pill: the summary's celebration (§5.4.1) on the sunset gradient, its medal icon and words in on-brand —
+     `picture.highlight` "New personal best · 20-min power · 196 W est." / "Goal complete · 30 min · Tempo" / "Weekly
+     goal · 150 of 150 minutes" / "Streak · 7 days in a row" — or on a demo ride `picture.demo` "Demo ride" in text-2 on
+     surface-3 (a simulated ride is never passed off as a real one); nothing for a plain header;
+  4. the numbers card (surface-1, radius 40, hairline border): moving time and distance big, in one shared size (136
+     down to 72 px, the largest at which both fit their halves), then under a hairline average power, average heart
+     rate and calories (80 down to 44 px). Each value has its unit beside it in text-2 and its label under it,
+     uppercased (`label.movingTime`, `label.distance`, `label.avgPower`, `label.avgHr`, `label.kcal`), with the est.
+     tag after the label wherever the summary tags the value (estimated power, virtual speed, calories from estimated
+     power, §6). Values are written as the summary writes them and distances follow Settings › Units (km or mi). A
+     number the ride doesn't have is left out — distance or power at 0 or missing, heart rate unless the summary shows
+     its Heart rate card (≥ 60 s of readings, §5.4.2 item 12) — and the rest close up: three share a row in thirds, one
+     or two sit in the halves of the row above;
+  5. the chart card: with ≥ 60 s of power, the **power line** — the ride's power over its moving time as 120 columns
+     (the mean of each slice, coasting zeros included; one per second on a ride under 2 minutes) in the power-zone
+     colours of the FTP the ride was recorded with (text-2 at 60 % without one), titled "POWER" (`chart.lanes.power`);
+     otherwise the **zone bar** — time in power zones, else heart-rate zones, as one 56 px bar of zone segments (zones
+     under 1 % left out), titled "TIME IN ZONES" with "POWER" or "HEART RATE" on the right (`label.timeInZones`,
+     `graph.zonesPower`, `graph.zonesHr`). Under either, the legend of the zones holding ≥ 10 % of the ride, the three
+     largest, in zone order, each a swatch and `picture.zone` "Z3 Tempo · 41 %" (largest-remainder percentages, as the
+     Zones card), so the colours always have names. Without power and zone data there is no chart card;
+  6. the footer on the bottom margin: the app icon (§11.2) at 72 px, the wordmark `app.name` "Momentum" in text-1 800
+     and, on the right, `app.tagline` "Keep the wheel turning." in text-2.
+- **Layout:** 72 px margins. The header stacks down from the top margin, the footer sits on the bottom margin, and the
+  two cards are centred between them, at least 48 px clear of each and 32 px apart. The power line takes the height
+  left, at most 440 px; when less than 96 px of plot would remain (a two-line name over a highlight, with a second row
+  of numbers and a two-row legend), the ride's zone bar stands in for it. Even the tallest header and numbers leave
+  room for the zone bar, so a ride with power or zone data always has its chart; the numbers are never squeezed.
+  Text is set in the app's `--font` with the app's letter spacing (overlines .1em, labels .08em, numerals −.03em). What
+  goes on the picture, the numbers as shown, the text fitting and every position are the pure
+  `js/ui/ride-picture-layout.js` (`tests/ride-picture.test.mjs`); `js/ui/ride-picture.js` only draws them.
+- **One look: the dark theme.** The picture always uses the dark tokens of §2.1, whatever theme the app shows: it is
+  made for other people, Momentum can't know the theme of the chat it lands in, a near-black card with the sunset
+  reads well on light and dark chat backgrounds alike and matches the app icon and splash, and the same ride always
+  gives the same picture. Brand accents: the sunset pill, the logo's ring, the brand-text date and two faint sunset
+  washes (brand-b at 16 % in the top-right corner, brand-a at 10 % in the bottom-left one; decorative). Contrast,
+  computed by the test from those tokens (the washes at their strongest; text ≥ 4.5:1, chart marks ≥ 3:1):
+
+| Pair (picture) | Foreground | Background | Ratio |
+|---|---|---|---|
+| text-1 on bg / surface-1 / top-right wash / bottom-left wash | #F3F5F9 | #0A0C10 / #14171E / #311125 / #231916 | 17.93 / 16.43 / 15.55 / 15.74 |
+| text-2 on bg / surface-1 / top-right wash / bottom-left wash | #A8AFBD | #0A0C10 / #14171E / #311125 / #231916 | 8.88 / 8.14 / 7.70 / 7.80 |
+| brand-text (the date) on bg / top-right wash | #FF7DB2 | #0A0C10 / #311125 | 8.23 / 7.13 |
+| on-brand on the highlight sunset — stop A / midpoint / stop B | #1A0711 | #FF8A4C / #FF5C70 / #FF2E93 | 8.31 / 6.48 / 5.60 |
+| text-2 on surface-3 (the demo mark) | #A8AFBD | #262B37 | 6.43 |
+| est on est-soft over surface-1 (the est. tag) | #FFC56B | #30291E | 9.20 |
+| power zone fills Z1 … Z7 vs surface-1 (heart-rate zones use the same fills) | #8A94A6 / #3D8BFF / #2FD37A / #FFD23F / #FF8A2A / #FF4A4A / #B15CFF | #14171E | 5.86 / 5.41 / 9.15 / 12.42 / 7.62 / 5.41 / 4.99 |
+| neutral columns (text-2 at 60 % over surface-1, no FTP) vs surface-1 | #6D727D | #14171E | 3.72 |
+
+- **Privacy:** the picture shows the ride's name, date, numbers and chart and the app's name — never the rider's own
+  name (Settings › You), weight, age, FTP or bike. It is made on the phone and leaves it only through the share sheet
+  or the download the rider chose; nothing is stored.
+- **Accessibility:** both rows are ordinary 56 px `.list-row` buttons named by their words (48 px targets, focus
+  returns to the opener as the sheet closes); the share sheet shows the picture before anything is sent; the download's
+  toast is a status, like every export's. No `#sr-live` announcement (exports never announce).
+
 ---
 
 ## 8. Feedback events
@@ -3318,6 +3782,8 @@ page is hidden.
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
 | Long-press explain opened | — | 10 ms | — | sheet | — |
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
+| Race: you take / lose the lead (1.4, §7.28) | — | — | "You're ahead of your past self." / "Your past self is ahead." (Spoken updates) | the race chip; `#sr-live` | the first once a side leads; not in the first minute; ≥ 60 s apart; none after the race's end |
+| Race: the end — the ghost stopped first, or you reached the line (1.4, §7.28) | — | — | — | cue toast "Your past self stopped here · 0.07 km ahead" / "You 18:20 · best 18:42"; `#sr-live` | once per ride |
 
 Rules: coach cues (halfway, final stretch, drift, live PR, weekly goal) are not fired in the first **60 s** of a ride
 and are at least **60 s** apart from each other (lap, goal-complete and connection events are exempt). Any one event
@@ -3509,6 +3975,27 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `explain.makeBig` | Make this the big number |
 | `explain.how` | How it's worked out |
 
+#### 9.3.1 Race your past self (1.4, §7.28)
+Ride home (chip, line, sheet), the live chip, the summary / detail result and the detail menu. Distances are
+pre-formatted in the rider's unit ("0.12 km", "10 mi"); times are m:ss ("21:40"); `{day}` is "Wed 18 Nov" (DATE_LOCALE).
+
+| Key | Text |
+|---|---|
+| `race.chip` | Race… |
+| `race.home.best` / `race.home.ride` | Race: your best over {distance} · {time} / Race: your ride of {day} · {distance} |
+| `race.title` / `race.lead` | Race your past self / Pick an earlier ride, or your best over a distance, and see live whether you're ahead or behind. |
+| `race.none` / `race.best` / `race.rides` | No race / Your best over a distance / An earlier ride |
+| `race.bestSub` / `race.finding` | Best {time} · {day} / Finding your best… |
+| `race.rideTitle` / `race.rideSub` | {day}, {clock} / {distance} · {time} |
+| `race.empty` | Ride once, then race your past self here. Demo rides don't count. |
+| `race.ahead` / `race.behind` / `race.level` | {distance} ahead / {distance} behind / Side by side |
+| `race.stopped` / `race.done` | Your past self stopped here / You {you} · best {best} |
+| `race.toastStopped` | Your past self stopped here · {gap} |
+| `race.result.won` / `.lost` / `.ahead` / `.level` | You beat your past self by {gap} / {gap} behind your past self / {gap} ahead of your past self / Level with your past self |
+| `race.result.best` / `race.result.ride` | Your best over {distance} · you {you} · best {best} / Your ride of {day} · {distance} · {time} |
+| `race.this` / `race.set` | Race this ride / Your next ride races this one. |
+| `sr.race` | Race: {text} |
+
 ### 9.4 Paused, finish, resume, discard
 
 | Key | Text |
@@ -3567,6 +4054,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `alert.both` | {time} · {distance} ("20 minutes · 5 km") | {minutes}. {distance}. Heart rate {bpm}. |
 | `alert.subTime` / `alert.subDistance` / `alert.subHr` | {distance} · {bpm} bpm / {time} · {bpm} bpm / {bpm} bpm (the banner's sub-line) | — |
 | `alert.notify` | {headline} · {sub} (the phone notification's text; its title is `app.name`) | — |
+| `race.cue.ahead` / `race.cue.behind` | — (the race chip shows it; 1.4, §7.28) | You're ahead of your past self. / Your past self is ahead. |
 
 Voice formats: minutes as "20 minutes" / "1 hour 5 minutes" ("1 minute" for one); distance "10.4 kilometres" /
 "6.5 miles" ("1 kilometre", "1 mile"); windows "1-minute", "5-minute", "20-minute", "60-minute". Parts without data
@@ -3629,6 +4117,8 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `form` | Form · TSB | Fitness minus fatigue, as of yesterday. Positive means fresh; slightly negative means you're building; very negative means time to rest. | Yesterday's fitness − yesterday's fatigue. |
 | `records` | Records | Your best numbers ever (or this year, or the last 90 days). Demo rides don't count. | {est} Estimated-power records only compare with your own rides on this bike. |
 | `rpe` | How did it feel? | Your own rating of the effort, from Easy to All out. | Used for training load when there's no FTP. |
+| `race` | Race your past self | How far ahead of or behind an earlier ride you are at the same riding time. Pauses don't count, for either ride. | Both rides are compared second by second of moving time: the distance your past self had covered by then, and the time it needed to reach your distance. Racing your best over a distance, the race ends at the line. |
+| `challenge` | Monthly challenge | A distance to ride each calendar month, with bronze, silver and gold. Gold asks a quarter more than your average month before it; silver is three quarters of gold and bronze half. | Gold is your average distance over the three months before × 1.25, rounded up to the next 10 (below 100), 25 (up to 500) or 50; silver and bronze are rounded to 5. Only whole months with Momentum count — not the month of your first ride — and never demo rides. With no whole month yet, or no distance in those months: 50, 100 and 150 kilometres (30, 60 and 90 miles). |
 
 ### 9.7 Summary, celebrations, insights
 
@@ -3636,11 +4126,16 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 |---|---|
 | `sum.saved` / `sum.share` | Ride saved / Share |
 | `sum.export.tcx` / `.csv` / `.copy` / `.copied` | Export TCX (Strava, Garmin) / Export CSV / Copy summary text / Summary copied |
+| `picture.share` / `picture.saved` / `picture.file` | Share picture / Picture saved to Downloads. / momentum-ride-{date}.png |
+| `picture.when` / `picture.highlight` / `picture.demo` / `picture.zone` | {day} · {time} / {over} · {title} {est} / Demo ride / {zone} · {pct} % |
 | `cel.pr.over` / `cel.pr.title` / `cel.pr.sub` | New personal best / {record} · {value} / +{delta} on your best |
 | `cel.goal.over` / `cel.goal.sub` / `cel.goal.subZone` | Goal complete / +{amount} over / {time} on target |
 | `cel.week.over` / `cel.week.title` / `cel.week.sub` (`.one`) / `cel.week.subLast` | Weekly goal / {value} of {goal} minutes / Done with {n} days to spare (`.one`: Done with 1 day to spare) / Done on the last day of the week (n = 0) |
 | `cel.streak.over` / `cel.streak.days` / `cel.streak.weeks` / `cel.streak.sub` | Streak / {n} days in a row / {n} weeks in a row / Best: {best} ("9 days" / "11 weeks") |
 | `cel.demo.title` / `cel.demo.line` | Demo ride. / Demo rides aren't counted in your progress. |
+| `cel.chal.over` / `cel.chal.title` | {month} challenge / {level} reached |
+| `cel.chal.sub.silver` / `cel.chal.sub.gold` / `cel.chal.sub.done` | {value} km so far · {left} km to silver / {value} km so far · {left} km to gold / {value} km so far · all three medals |
+| `ach.chal` / `ach.chal.delta` | {month} challenge / {value} km so far |
 | record names | 5-s power · 1-min power · 5-min power · 20-min power · 60-min power · Longest ride · Farthest ride |
 | `ach.goal` / `ach.week` / `ach.streak` | Goal complete / This week / Streak |
 | `ach.delta.best` / `ach.delta.zone` / `ach.delta.over` | +{delta} on your best / {time} in Zone {z} / +{amount} over |
@@ -3742,6 +4237,45 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `prog.totals` / columns / rows | Totals / This week · This month · This year · All time / Rides · Time · Distance · Calories |
 | `prog.ftp.title` / `prog.ftp.user` / `prog.ftp.suggested` / `prog.ftp.none` | FTP / Set by you · {date} / Suggested by Momentum · {date} / Not set — we'll suggest one after a ride with 20 solid minutes. |
 | `prog.empty` / `prog.noPower` | Ride 3 times to see trends. / Power records need power data. |
+| `chal.title` / `chal.goal` | Monthly challenge / {month}: {gold} km |
+| `chal.sub` (`.one`) | {value} km so far · {n} days left (`.one`: {value} km so far · Last day) |
+| `chal.level.bronze` / `.silver` / `.gold` / `.none` | Bronze / Silver / Gold / No medal |
+| `chal.km` / `chal.none` / `chal.history` | {n} km / — / Last 6 months |
+| `chal.next.bronze` / `.silver` / `.gold` / `.done` | {left} km to bronze / Bronze reached · {left} km to silver / Silver reached · {left} km to gold / Gold reached — all three medals |
+
+#### 9.9.1 Badges (1.4, §5.6, §5.6.1, §7.30)
+`badge.distance` and `badge.progress.distance` read "mi" for imperial riders (the same numbers). Numbers are whole
+("10,000" from 10 000, §6); `{date}` is a `DATE_LOCALE` day ("Wed 18 Nov"); `{badge}` is a badge name such as
+"100 rides".
+
+| Key | Text |
+|---|---|
+| `badge.title` / `badge.lead` | Badges / Milestones from your rides, and the next one to aim for. Demo rides don't count. |
+| `badge.count` / `badge.next` | {earned} of {total} earned / Next |
+| `badge.group.rides` / `.distance` / `.time` / `.streak` / `.longest` | Rides / Distance / Time / Streaks / Longest ride |
+| `badge.group.count` / `badge.allDone` | {earned} of {total} / You've earned every badge in this group. |
+| `badge.rides` / `badge.distance` / `badge.time` / `badge.streak` | {n} rides / {n} km / {n} hours / {n}-day streak |
+| `badge.longest` / `.longestHours` | {n}-minute ride / {n}-hour ride |
+| `badge.progress.rides` / `.distance` / `.time` / `.streak` / `.longest` | {value} of {goal} rides / {value} of {goal} km / {value} of {goal} hours / {value} of {goal} days in a row / {value} of {goal} min in one ride |
+| `badge.tile` | {badge}, earned {date} |
+| `badge.card.latest` / `badge.card.next` | Latest badge · {date} / Next: {badge} |
+| `badge.cel.over` / `badge.cel.next` / `badge.cel.last` | New badge / Next: {badge} / The last badge in this group |
+| `badge.ach` | Badge earned |
+
+1.4 Year in review (§7.31) — the Progress card and the `#/year` page (they also use `prog.totals` and its rows,
+`prog.rec.longestRide`, `prog.rec.longestStreak`, `hist.week.totals`, `unit.rides`, `unit.days`, `hist.empty.title`,
+`hist.empty.start` and `common.back`):
+
+| Key | Text |
+|---|---|
+| `year.title.sofar` / `year.title.review` | {year} so far / {year} in review |
+| `year.card.line` / `year.card.go` | {distance} · {time} / See your year |
+| `year.chips` / `year.high` / `year.best` | Year / Highlights / Best month |
+| `year.ride.sub` | {date} · {distance} |
+| `year.chart.title` / `year.chart.readout` | Distance per month / {month} · {distance} · {rides} |
+| `year.chart.aria` | Distance per month in {year}, best month {month} with {distance} |
+| `year.chart.empty` | No distance recorded in {year}. |
+| `year.empty` / `year.demo` | Your year fills in as you ride. / Demo rides don't count toward your year. |
 
 ### 9.10 Settings
 Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,
@@ -3848,6 +4382,8 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `sr.holdHint` | Press and hold, or activate to confirm. |
 | `sr.layoutSlot` | {slot}: {metric} |
 | `sr.alertClose` | Closes the alert |
+| `sr.chalBar` / `sr.chalMonth` | {value} of {gold} km this month / {month}: {level}, {value} of {gold} km |
+| `sr.chalLevel` / `sr.chalLevelReached` | {level}, {target} km / {level}, {target} km, reached |
 
 ### 9.14 Charts (readouts and accessible summaries)
 
@@ -4128,7 +4664,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-cadence` | circular arrow around a crank dot | cadence tile, auto-paused icon |
 | `i-power` | lightning bolt | power hero, FTP |
 | `i-level` | knob: circle with an indicator tick | level tile, knob rows |
-| `i-route` | wavy path with end dots | distance, distance goal |
+| `i-route` | wavy path with end dots | distance, distance goal, monthly-challenge medal (1.4) |
 | `i-speed` | gauge with needle | speed |
 | `i-flame` | flame | calories tile, calorie goal, streaks |
 | `i-clock` | clock face | time goal, moving time |
@@ -4152,6 +4688,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-install` | phone with a down arrow | install card and row |
 | `i-refresh` | circular arrow | reconnect, update, recalculate |
 | `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome |
+| `i-image` | picture frame with a sun and a hill line | "Share picture" rows (1.4, §7.32) |
 | `i-edit` / `i-trash` | pencil / bin | rename, delete, discard |
 | `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows |
 | `i-fullscreen` | four corner brackets | full-screen row |
@@ -4160,6 +4697,8 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-calendar` | month grid | History month card header |
 | `i-workout` (1.3) | a stepped profile over a baseline | Today's ride workout option, the summary's workout card (§7.24) |
 | `i-beat` (1.3) | metronome: a tall trapezoid with a swinging arm | the workout panel's pedalling-beat switch (§5.2.10) |
+| `i-medal` (1.4) | a medal on its ribbon (ring with a smaller ring inside, two straps up to a bar) | summary Badge header medal, "Badge earned" achievement cards (§7.30) |
+| `i-stopwatch` (1.4) | stopwatch (dial with one hand, crown button, side tick) | Longest-ride badges (§7.30); the other badge groups reuse `i-bike`, `i-route`, `i-clock`, `i-flame` |
 
 Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
 
@@ -4214,7 +4753,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
   - `#sr-live` (polite) announces only events: ride started, paused, resumed, lap {n}, bike disconnected, bike
     reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19), a
     workout's step starts and its end (1.3, §7.24; the workout panel is a group with a 5-s label, §5.2.10).
-    1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved.
+    1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved; 1.4 the race's lead changes
+    and its end (§7.28).
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.

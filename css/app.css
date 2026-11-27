@@ -1691,6 +1691,94 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ftp b { font-size: 22px; font-weight: var(--fw-heavy); line-height: 1.2; }
 .ftp :is(small, span) { font-size: 13px; color: var(--c-text-2); }
 
+/* 1.4 — monthly challenge (UX §5.6, §7.29, ARCHITECTURE §10 D25): the Progress card's goal line, the bar with a mark
+   at each level, the level legend, the next-level line and the last months' medals. A medal is the zone fill whose
+   hue reads as its metal in both themes — bronze Z5, silver Z1, gold Z4, ≥ 3.48:1 against the card (UX §2.2, §2.3.1)
+   — and always sits beside its word: filled once reached, an outline before. The marks get the zone-bar marker's
+   surface-1 halo, so they read on the track and on the fill. Nothing animates. */
+.chal { --medal-bronze: var(--pz5); --medal-silver: var(--pz1); --medal-gold: var(--pz4); }
+.chal [data-level="bronze"] { --medal: var(--medal-bronze); }
+.chal [data-level="silver"] { --medal: var(--medal-silver); }
+.chal [data-level="gold"] { --medal: var(--medal-gold); }
+.chal__top { display: flex; flex-direction: column; gap: 2px; min-height: var(--tap-min); border-radius: var(--r-1); }
+.chal__big { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title); }
+.chal__sub { font-size: 13px; line-height: 1.4; color: var(--c-text-2); font-variant-numeric: tabular-nums lining-nums; }
+.chal__bar { position: relative; height: 10px; margin: 20px 0 16px; border-radius: var(--r-pill); background: var(--c-surface-3); }
+.chal__fill { position: absolute; inset: 0 auto 0 0; width: calc(clamp(0, var(--p, 0), 1) * 100%); border-radius: inherit;
+              background: var(--g-brand); }
+.chal__mark { position: absolute; top: 50%; left: calc(clamp(0, var(--pos, 0), 1) * 100%); width: 4px; height: 22px; border-radius: 2px;
+              background: var(--medal); box-shadow: 0 0 0 2px var(--c-surface-1); transform: translate(-50%, -50%); }
+.chal__mark[data-level="gold"] { transform: translate(-100%, -50%); }   /* the bar's end: stays inside the track */
+.chal__levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.chal__level { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: center; gap: 2px 8px; min-width: 0; }
+.chal__level .chal__medal { width: 16px; height: 16px; }
+.chal__name { min-width: 0; font-size: 13px; font-weight: var(--fw-bold); line-height: 1.25; }
+.chal__km { grid-column: 2; font-size: var(--fs-xs); line-height: 1.25; color: var(--c-text-2); white-space: nowrap;
+            font-variant-numeric: tabular-nums lining-nums; }
+.chal__medal { display: block; flex: none; width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--medal); }
+.chal :is(.chal__level.is-reached, .chal__month) .chal__medal { background: var(--medal); box-shadow: inset 0 0 0 2px rgb(var(--c-tint-rgb) / .2); }
+.chal__next { margin-top: 12px; font-size: var(--fs-sm); line-height: 1.4; }
+.chal__history { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--c-line); }
+.chal__months { display: flex; justify-content: flex-end; margin: 10px 0 0; padding: 0; list-style: none; }   /* newest last */
+.chal__month { flex: 0 0 calc(100% / 6); display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.chal__month-name { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: 1.2; letter-spacing: var(--ls-label);
+                    text-transform: uppercase; color: var(--c-text-2); }
+.chal__dash { display: grid; place-items: center; width: 24px; height: 24px; color: var(--c-text-2); }
+.chal__month-level { min-height: 1.25em; font-size: var(--fs-xs); line-height: 1.25; color: var(--c-text-2); }
+/* 1.4 — Badges (UX §5.6.1, §7.30, ARCHITECTURE §10 D26). The medal: an earned badge is the sunset disc with an
+   on-brand icon (as .celebrate__medal and .ach__ic), the next one a dashed --c-outline ring on surface-2 with a text-2
+   icon (≥ 3:1 on the card in both themes). The Progress card: title and count, then one ≥ 56 px button row that opens
+   #/badges. The page: the count and lead, then one card per group — a three-column grid of earned badges (each a
+   button, ≥ 48 px, opening the ride that earned it) and the next badge with the goal bar's track and gradient fill
+   (--p, §4.6). Names wrap at spaces, never inside a number. Tokens only, so the light theme needs no rule of its own. */
+.medal { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+         background: var(--g-brand); color: var(--c-on-brand); }
+.medal .ic { width: 22px; height: 22px; }
+.medal--next { background: var(--c-surface-2); border: 1.5px dashed var(--c-outline); color: var(--c-text-2); }
+.badges-card__count, .badges-group__count { flex: none; font-size: 13px; line-height: 1.3; color: var(--c-text-2);
+                                            font-variant-numeric: tabular-nums lining-nums; }
+.badges-card__open { display: flex; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 56px; margin: -6px -8px;
+                     padding: 6px 8px; border-radius: var(--r-3); color: var(--c-text-1); text-align: left;
+                     transition: background-color var(--t-fast) var(--ease); }
+.badges-card__open:active { background-color: var(--c-surface-2); }
+.badges-card__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.badges-card__title { font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: break-word; }
+.badges-card__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.badges-lead { display: flex; flex-direction: column; gap: 4px; padding: 4px 4px 0; }
+.badges-lead__count { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title); }
+.badges-lead__text { font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text-2); }
+.badges-group { display: flex; flex-direction: column; gap: 14px; }
+.badges-group > .card__head { margin-bottom: 0; }
+.badges-group__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.badges-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; height: 100%; min-height: 48px;
+               padding: 12px 4px 10px; border-radius: var(--r-3); background: var(--c-surface-2); color: var(--c-text-1); text-align: center;
+               transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.badges-tile:active { transform: scale(.98); background-color: var(--c-surface-3); }
+.badges-tile__label { font-size: var(--fs-sm); font-weight: var(--fw-bold); line-height: 1.25; overflow-wrap: break-word; }
+.badges-tile__date { font-size: var(--fs-xs); line-height: 1.3; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.badges-next { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 12px; }
+.badges-next__main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.badges-next__main > .overline { margin-bottom: -4px; }
+.badges-next__label { font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.25; }
+.badges-next__progress { font-size: 13px; line-height: 1.35; color: var(--c-text-2); font-variant-numeric: tabular-nums lining-nums; }
+.badges-group__done .ic { color: var(--c-ok); }
+/* 1.4 Year in review (UX §7.31, ARCHITECTURE §10 D27): the Progress card — a 42 px calendar tile, the year's title,
+   "1240 km · 52 h", the ride count and "See your year" — and the #/year page, whose totals are a 2-column grid of
+   .stat cells (two columns at every width: "52 h 14 min" needs half a 360 px card). The page's highlights reuse
+   .records / .record-row and its chart the .chart container (data-chart="months", drawn by js/ui/year-chart.js). */
+.year-card { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: start; gap: 12px; }
+.year-card__ic { grid-row: 1 / span 2; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+                 background: var(--c-brand-soft); color: var(--c-brand); }
+.year-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.year-card__big { margin-top: 2px; font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.25;
+                  letter-spacing: var(--ls-title); font-variant-numeric: tabular-nums lining-nums; }
+.year-card__sub { font-size: 13px; line-height: 1.4; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.year-card__go { grid-column: 2; justify-self: start; }
+.year__totals { --gap: 16px 12px; }
+.year__totals .stat__val { font-variant-numeric: tabular-nums lining-nums; }
+.year__totals .stat__val .tag { margin-left: 6px; }
+.chart[data-chart="months"] .chart__canvas, .chart__canvas[data-chart="months"] { height: 160px; }
+
 /* Onboarding overlay */
 .onb { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -2292,3 +2380,61 @@ ul.wo-steps { display: flex; flex-direction: column; margin: 14px 0 0; padding: 
 .wo-sum__line > .ic:has(use[href="#i-check"]) { color: var(--c-ok); }
 .wo__bar--sum { height: 24px; margin-top: 12px; }
 .wo-sum__time { margin-top: 8px; font-size: 13px; color: var(--c-text-2); }
+
+/* ==========================================================================================================
+   17. 1.4 RACE YOUR PAST SELF (UX §7.28, §4.6, §4.10, ARCHITECTURE §10 D24) — one block, after 14b on purpose (it
+       overrides the short hero's foot rules).
+   Live chip (.race): first in the hero's foot, in the zone descriptor's place (the zone pill still names the zone);
+   js/ui/race.js puts it in the top row, in the zone pill's place, while the foot keeps an on-target chip or a missing
+   heart rate's reason, and a hero too short for its foot (§3.14) lifts it there too. Opaque fills (a soft tint over
+   surface-1), so its words read the same over any zone glow. A hero under 340 px (landscape, 360 px phones) drops
+   the time gap and "stopped here" (the race's end also comes as a toast); at the end the chip takes the whole foot
+   where it keeps those words, and for a best-over-distance result (long) in any hero.
+   Ride home: the line under the goal; the sheet's rows are .list-rows; summary / detail: the result card.
+   ========================================================================================================== */
+/* line-height 1.5, not 1: the ellipsis spans clip what leaves their line box ("Side by side", "stopped here") */
+.race { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 12px 0 9px;
+        border-radius: var(--r-pill); background: var(--c-surface-2); color: var(--c-text-1); font-size: 13px;
+        font-weight: var(--fw-bold); line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.race .ic { flex: none; width: 16px; height: 16px; stroke-width: 2.4; }
+.race--plain > .ic { display: none; }
+.race__main { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.race__sep { flex: none; color: var(--c-text-2); }
+.race__aux { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-medium); color: var(--c-text-2); }
+.race--ahead { background: linear-gradient(var(--c-brand-soft), var(--c-brand-soft)) var(--c-surface-1);
+               box-shadow: inset 0 0 0 1.5px rgb(var(--c-brand-rgb) / .35); color: var(--c-brand-text); }
+.race--ahead :is(.race__sep, .race__aux) { color: var(--c-brand-text); }
+.hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) > .hero__desc { display: none; }
+.hero__foot:has(> .race--done:not([hidden])) > .hero__ctx { display: none; }
+.hero__top > .race { height: 28px; }
+.hero__top:has(> .race:not([hidden])) > .zone-pill { display: none; }
+.hero__top > .race--end :is(.race__sep, .race__aux) { display: none; }
+@container (min-width: 340px) {
+  .hero__foot:has(> .race--end:not([hidden])) > .hero__ctx { display: none; }
+}
+@container (max-width: 339px) {
+  .race :is(.race__sep, .race__aux) { display: none; }   /* the end's words are in its toast (UX §7.28) */
+}
+@media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
+  @container (max-height: 130px) {
+    .hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) { position: absolute; top: 9px; right: 16px; display: flex;
+      max-width: calc(100% - 152px); margin: 0; }
+    .hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) > :not(.race) { display: none; }
+    .hero:not(.is-missing) .hero__foot > .race:not([hidden]) { display: inline-flex; height: 28px; }
+    .hero:has(> .hero__foot > .race:not([hidden])) .zone-pill { display: none; }
+    .hero:has(> .hero__top > .race:not([hidden])) > .hero__foot:has(> .on-target) { display: none; }
+    .race--end :is(.race__sep, .race__aux) { display: none; }
+  }
+}
+
+.today__race { display: flex; align-items: center; gap: 8px; min-width: 0; margin: -2px 0 12px; font-size: 13px; line-height: 1.35;
+               color: var(--c-text-2); }
+.today__race .ic { flex: none; width: 16px; height: 16px; color: var(--c-brand); }
+.today__race > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-result { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 2px 12px; }
+.race-result__ic { grid-row: 1 / span 2; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+                   background: var(--c-brand-soft); color: var(--c-brand); }
+.race-result:not(:has(> .race-result__sub)) > .race-result__ic { grid-row: 1; }
+.race-result__title { grid-column: 2; font-size: 17px; font-weight: var(--fw-heavy); line-height: 1.25;
+                      letter-spacing: var(--ls-title); }
+.race-result__sub { grid-column: 2; font-size: 13px; line-height: 1.4; color: var(--c-text-2); }

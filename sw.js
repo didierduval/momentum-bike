@@ -25,6 +25,7 @@ const PRECACHE = [
   './css/app.css',
   './js/app.js',
   './js/core/calendar.js',
+  './js/core/challenge.js',
   './js/core/emitter.js',
   './js/core/format.js',
   './js/core/settings.js',
@@ -46,6 +47,8 @@ const PRECACHE = [
   './js/ble/protocols/hrs.js',
   './js/ride/alerts.js',
   './js/ride/coach.js',
+  './js/ride/ghost.js',
+  './js/ride/badges.js',
   './js/ride/grip-hr.js',
   './js/ride/cues.js',
   './js/ride/insights.js',
@@ -56,12 +59,14 @@ const PRECACHE = [
   './js/ride/sources.js',
   './js/ride/workout-run.js',     // 1.3 guided workouts: the live engine
   './js/ride/workout-cues.js',    // 1.3 guided workouts: step, countdown and done cues
+  './js/ride/year-review.js',      // 1.4 year in review
   './js/data/db.js',
   './js/data/export.js',
   './js/ui/charts.js',
   './js/ui/dom.js',
   './js/ui/feedback.js',
   './js/ui/ride-alert.js',
+  './js/ui/race.js',
   './js/ui/strings.js',
   './js/ui/sheets.js',
   './js/ui/live-sheets.js',
@@ -73,6 +78,12 @@ const PRECACHE = [
   './js/ui/workout-picker.js',    // 1.3 guided workouts: Today's ride, the Workouts sheet, the summary card
   './js/ui/workout-editor.js',
   './js/ui/training-plan.js',
+  './js/ui/challenge.js',
+  './js/ui/badges.js',
+  './js/ui/year-chart.js',         // 1.4 year in review
+  './js/ui/views/year.js',         // 1.4 year in review
+  './js/ui/ride-picture.js',          // 1.4 ride picture (UX §7.32, D28)
+  './js/ui/ride-picture-layout.js',
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',
@@ -82,6 +93,7 @@ const PRECACHE = [
   './js/ui/views/settings.js',
   './js/ui/views/diagnostics.js',
   './js/ui/views/onboarding.js',
+  './js/ui/views/badges.js',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',

@@ -24,6 +24,7 @@ import * as exporter from './data/export.js';
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
+import { initRace, raceRecordFor, raceRecoveryDiscarded } from './ui/race.js';   // 1.4 race your past self (D24)
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
@@ -59,7 +60,8 @@ export const TIMING = Object.freeze({
 export const SHORT_RIDE = Object.freeze({ movingSec: 60, distanceM: 200 });
 
 /** Every data-route value (UX §3.1). */
-export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics']);
+export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'progress', 'settings', 'diagnostics',
+  'badges', 'year']);   // 1.4 badges (UX §5.6.1), year in review (UX §7.31): sub-pages of Progress
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -68,16 +70,21 @@ const VIEW_MODULES = Object.freeze({
   progress: './ui/views/progress.js',
   settings: './ui/views/settings.js',
   diagnostics: './ui/views/diagnostics.js',
+  badges: './ui/views/badges.js',   // 1.4 badges (UX §5.6.1, D26)
+  year: './ui/views/year.js',   // 1.4 year in review (UX §7.31): a Progress sub-page
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
   onboarding: './ui/views/onboarding.js',
 });
-const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics']);
+const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics',
+  'badges', 'year']);   // 1.4 badges, year in review (#/year)
 const TAB_OF = Object.freeze({
   ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
   diagnostics: '#/settings', summary: null,
+  badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
+  year: '#/progress',   // 1.4 year in review: the Progress tab stays current
 });
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 const STEAL_KEY = 'momentum.steal';
@@ -214,7 +221,10 @@ export function redirectFor(r, { rideActive = false } = {}) {
   return null;
 }
 
-/** Tab (href) that is current for a route: detail → History, diagnostics → Settings, summary → none. */
+/**
+ * Tab (href) that is current for a route: detail → History, diagnostics → Settings, badges → Progress (1.4),
+ * summary → none.
+ */
 export function tabFor(route) {
   return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
 }
@@ -228,6 +238,8 @@ export function parentHash(r, { rideActive = false } = {}) {
   if (rideActive) return '#/ride';
   if (r?.route === 'detail') return '#/history';
   if (r?.route === 'diagnostics') return '#/settings';
+  if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
+  if (r?.route === 'year') return '#/progress';   // 1.4 year in review
   return '#/ride';
 }
 
@@ -1049,6 +1061,7 @@ function wire() {
   });
   recorder.on('workout-done', () => requestSnapshot());
   startWorkoutFeedback({ recorder, ctx, feedback, dom });
+  initRace(ctx);   // 1.4 (UX §7.28, D24): the ghost loads at ride start; lead lines; goals.race cleared once used
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
@@ -2118,6 +2131,8 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
   applyCarry(ride, kept);
   ride.achievements = safe(() => metrics.achievements(ride, earlier, ctx.settings, { now: Date.now() }),
     'achievements') ?? [];
+  const race = await raceRecordFor(ctx, ride, streams);   // 1.4 race your past self: the result on the record
+  if (race) ride.race = race;
   try {
     if (dead) throw new Error('window lock lost');
     await ctx.db.rides.put(ride, streams);
@@ -2322,6 +2337,7 @@ async function runCrashRecovery() {
       else await clearActiveRide();
     } else if (choice === 'discard') {
       await clearActiveRide();
+      raceRecoveryDiscarded(ctx);   // 1.4: the race chosen for the discarded ride is used up (UX §7.28)
     }
   } catch (err) {
     console.error('[app] crash recovery failed', err);

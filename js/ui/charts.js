@@ -1370,3 +1370,8 @@ export function ringSvg(size = 120, stroke = 10) {
 
   return { el: svg, update, destroy };
 }
+
+// ---- 1.4: shared with charts that live in their own module (js/ui/year-chart.js, UX §7.31) ------------------------
+// The shell (sizing, scheduling, palette() at every draw, the redraw on a data-theme change, scrub, the .chart parts)
+// and the drawing primitives, so such a chart draws and behaves exactly like the ones above.
+export { shell, label, textWidth, hline, topRounded, hairline };

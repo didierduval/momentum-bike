@@ -14,15 +14,18 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. 1.4 (D24): `goals.race` (the next ride's past self to race). |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
-| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). |
+| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals); 1.4 (D24): `js/ride/ghost.js` (race your past self); 1.4 (D25): `js/core/challenge.js`, the monthly challenge from the ride history (§5.6; nothing stored). |
 | App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix; 1.0.1 (D13): lets go of the bike and the strap in the background or on an unused computer (`disconnect({ reason })`, `ctx.released`, §2.4, §9 step 13). |
-| Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
+| Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. 1.4 (D24): the ride record's `race` result, `kv 'raceSplits'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+| Badges (1.4, D26) | NEW pure `js/ride/badges.js` (§5.7): badges worked out from the ride history, nothing stored (no setting, kv record or ride field); `js/ui/badges.js` (copy, Progress card, summary header and cards); route `#/badges` (`data-route="badges"`, §8.1) with `views/badges.js` (§8.6). |
+| Year in review (1.4, D27) | new pure `js/ride/year-review.js` (§5.8), route `#/year` / `data-route="year"` (§8.1), charts.js shares its shell and primitives (§8.4), `js/ui/views/year.js` + `js/ui/year-chart.js` (§8.6). No setting, no stored data. |
+| Ride picture (1.4, D28) | `js/ui/ride-picture-layout.js` (pure model, fitting and layout) + `js/ui/ride-picture.js` (canvas, PNG, Web Share or download); nothing stored (§8.7). |
 
 ---
 
@@ -50,6 +53,10 @@ export const DEFAULT_SETTINGS = {
     ride: { type: 'free', value: null, zone: null },   // last-used ride goal, see 1.3
     reminders: { days: [], time: '18:00' },     // NEW 1.1 (ARCHITECTURE §10 D17) ride reminders last sent to a
                                                 //      calendar: BYDAY codes Monday first, 'HH:MM'; no day = off
+    race: null,                                 // NEW 1.4 (ARCHITECTURE §10 D24) the next ride's past self to race:
+                                                //      { rideId, distanceM } — distanceM null = "an earlier ride", else
+                                                //      "your best over" that many metres; cleared once that ride is
+                                                //      saved or discarded; independent of goals.ride (UX §7.28)
   },
   ride: {
     autoStart: true, autoPause: true,
@@ -148,6 +155,7 @@ settings key, kv record or ride field.
 | `profile.hrZoneMethod` | enum | max, hrr (`hrr` requires `restHr`, else stored but resolved as `max`) | 'max' |
 | `goals.weeklyMinutes` | int | 30–1200, step 10 | clamp + round |
 | `goals.ride` | object | see 1.3 | `{ type: 'free', value: null, zone: null }` |
+| `goals.race` (1.4, D24) | null or `{ rideId, distanceM }` | `rideId` a string of 1–128 characters; `distanceM` null, or 1 000–100 000 m (to the millimetre); extra keys dropped; `patchSettings` replaces it whole | null (no race). `validateRace()` |
 | `goals.reminders` | `{ days, time }` | `days`: any of MO, TU, WE, TH, FR, SA, SU (`OPTIONS.reminderDays`), stored Monday first, each once; `time`: 'HH:MM' 00:00–23:59 ('H:MM' and seconds accepted) | unknown days dropped (not an array → none); time → '18:00'. `validateReminders()` |
 | `ride.autoLapMin` | int | 0, 5, 10 | 0 |
 | `ride.autoLapKm` | number | 0, 5, 10, 8.04672, 16.09344 | 0 |
@@ -640,6 +648,93 @@ COACH_RULES, HARD_ROTATION, STEADY_ROTATION    // the numbers of UX §7.27; the 
 → { render(rides?), move(), destroy(), el }`. **kv** `'coachHiddenDay'` (NEW): the local day 'YYYY-MM-DD' "Not today"
 was tapped on — per device, not a setting, never in a backup (like `'recapClosed'` and `'backupLaterAt'`, D16).
 
+### 5.6 `js/core/challenge.js` (NEW 1.4, ARCHITECTURE §10 D25, UX §7.29)
+Pure; reads saved rides (`source`, `startedAt`, `summary.distanceM`) and returns numbers and level codes — **nothing is
+stored** (no setting, no ride, database or backup field changes). Distances are in the rider's unit (km, or mi for
+`units: 'imperial'`); a level is `'bronze' | 'silver' | 'gold'`, no medal is `null`.
+```js
+CHALLENGE_RULES = { months: 3, factor: 1.25, silver: 0.75, bronze: 0.5, roundTo: 5,
+  steps: [{ upTo: 100, step: 10 }, { upTo: 500, step: 25 }, { upTo: Infinity, step: 50 }], minGold: 20, history: 6,
+  fallback: { metric: { bronze: 50, silver: 100, gold: 150 }, imperial: { bronze: 30, silver: 60, gold: 90 } } }
+LEVELS = ['bronze', 'silver', 'gold']
+monthStart(ms, n = 0) → epoch ms   // local 1st 00:00, moved n months; monthKey(ms) → 'YYYY-MM' | null
+daysLeft(now) → int                // today included: 1 on the last day
+toUnit(m, units) → km | mi;  roundGold(raw) → int;  roundTo5(x) → int;  levelOf(distance, targets) → level | null
+nextLevel(level) → level | null    // null → 'bronze' … 'gold' → null
+challengeTargets(base, units) → { bronze, silver, gold, fallback: boolean }   // base null / 0 → the starter levels
+monthDistances(rides) → { byMonth: Map<'YYYY-MM', metres>, firstMonth: epoch ms | null }   // non-demo only
+monthChallenge(rides, monthMs, { units, totals }) →   // whole months only: not the first ride's month nor earlier
+  { start, end, key, units, months /* months averaged, 0–3 */, base /* km | mi | null */,
+    targets: { bronze, silver, gold, fallback }, distanceM, distance, level }
+challengeOverview(rides, { now, units, history = 6 }) →
+  { current: monthChallenge() + { daysLeft }, past: monthChallenge()[] /* oldest first, from the first ride's month */ }
+rideChallenge(ride, rides, { units }) →
+  { start, key, units, targets, before, after /* the month's distance without / with this ride */, from: level | null,
+    to: level, crossed: level[] /* e.g. ['bronze', 'silver'] */ } | null   // null: demo, no distance, no new level
+```
+`js/ui/challenge.js` (UI, pure models + one DOM builder): `challengeCardModel(rides, { now, units })` → the Progress
+card's strings and numbers (`title`, `sub`, `value`, `p` (0–1), `bar`, `level`, `next`, `levels[]` with `pos` (0–1)
+and `reached`, `history[]` with `short`, `level`, `word`, `sr`); `challengeCard(ctx, rides, settings, now)` →
+`<section class="card chal">`; `challengeCelebration(rideChallenge())` → `{ level: 'challenge', icon: 'route', over,
+title, est: false, line }` (the summary header, `detail.celebrationModel()`'s shape; `level` gains the value
+`'challenge'` there only — `insights.celebration()` is unchanged); `challengeHeader(cel, ride, rides, units)` (that
+header in place of a streak or plain one); `challengeAchievement(rideChallenge())` → `{ type: 'challenge', icon, k, v,
+est, d }` and `withChallengeCard(cards, ride, rides, units)` (the strip card after PR, goal and week cards).
+
+### 5.7 `js/ride/badges.js` (NEW 1.4, ARCHITECTURE §10 D26, UX §7.30) — pure, nothing stored
+```js
+BADGE_GROUPS → [{ id, counts, thresholds }]   // page order, frozen; 30 badges (BADGE_TOTAL)
+//   rides    'rides'    10 25 50 100 250 500 1000
+//   distance 'distance' 100 250 500 1000 2500 5000 10000      km, or mi for imperial riders (the same numbers)
+//   time     'hours'    10 25 50 100 250 500                  hours of moving time
+//   streak   'days'     3 7 14 30 60 100                      days in a row (UX §7.14: a day = ≥ 10 min, rides summed)
+//   longest  'minutes'  30 60 90 120                          the longest single ride's moving time
+BADGE_GROUP_IDS → ['rides', 'distance', 'time', 'streak', 'longest'];  BADGE_TOTAL → 30;  STREAK_DAY_SEC → 600
+badgeBoard(rides, { units = 'metric', now = Date.now() } = {}) →
+  { groups: [{ id, thresholds,
+               value,                                   // progress: rides · km or mi · hours · the CURRENT ride streak
+                                                        //   (metrics.streak(rides, now).days) · longest ride in min
+               earned: [{ threshold, rideId, date }],  // date = startedAt of the ride that crossed it; smallest first
+               next: { threshold, value, fraction /* 0–1 */ } | null }],   // null: every badge of the group earned
+    earned /* count */, total: 30,
+    latest: { group, threshold, rideId, date } | null }   // newest ride; one ride: first group, then its biggest
+badgesOfRide(rides, rideId, { units = 'metric' } = {}) →
+  [{ group, thresholds /* all it crossed */, threshold /* the biggest */, next: number|null,
+     nextEarned /* a later ride earned `next` since */, date }]   // page order
+// Non-demo rides with a numeric startedAt only (junk skipped), oldest first, id as the tie-break; a ride without
+// numbers still counts as a ride. Comparisons in canonical units (m, s) with a 1e-6 tolerance for float sums.
+```
+`js/ui/badges.js` (1.4, not pure-only: two DOM builders work through `ctx.dom`): `BADGE_ICONS` (rides `bike`,
+distance `route`, time `clock`, streak `flame`, longest `stopwatch`), `BADGE_ICON` (`medal`), `BADGES_HASH`,
+`badgeNumber(n)`, `badgeLabel(group, threshold, units)`, `badgeProgress(group, value, threshold, units)`,
+`badgeDate(ms, now)`, `badgePageModel(rides, { units, now })`, `badgesCardModel(rides, { units, now })`,
+`rideBadgeWins(ride, rides, settings)` → `[{ group, icon, label, next /* string | null */ }]`,
+`badgeCelebration(wins)` → the shape of detail.js `celebrationModel()` with `level: 'badge'` (or null),
+`badgeAchCards(wins)` → the shape of `achievementCards()` with `type: 'badge'`, `medal(dom, icon, next)`,
+`badgesCard(ctx, rides, settings, now)`.
+
+### 5.8 `js/ride/year-review.js` (NEW 1.4, ARCHITECTURE §10 D27, UX §7.31)
+```js
+YEAR_RANGE = { min: 1970, max: 9999 }; REVIEW_MONTH = 0 /* January */; TIE_METRES = 10
+isReviewYear(year) → boolean
+yearBounds(year) → { from, to } | null        // local midnight of 1 Jan and of the next 1 Jan: the year is [from, to)
+yearOf(ms) → number | null                    // local calendar year
+yearIsOver(year, now) → boolean               // now ≥ next 1 January ("so far" → "in review")
+yearRides(rides, year) → Ride[]               // non-demo rides started in the year, oldest first
+reviewYears(rides, { now }) → number[]        // years with non-demo rides, newest first, never after now's year
+cardYear(rides, { now }) → number | null      // January: last year if it has rides; else the newest year with rides
+bestMonth(months) → { month, rides, distanceM, movingSec } | null   // distance to 10 m → whole seconds → earlier month
+yearReview(rides, year, { now }) →
+  { year, from, to, final /* year over */, current /* holds now */,
+    rides, distanceM, movingSec, kcal,                                 // = rideTotals(rides, { from, to })
+    months: [{ month /* 0–11 */, from, to, rides, distanceM, movingSec, kcal, future, current }],   // January first
+    bestMonth: { month, rides, distanceM, movingSec } | null,
+    longestRide: { rideId, startedAt, movingSec, distanceM /* null without */ } | null,   // records().longestRide
+    longestStreak: { days, from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' } | null,                // inside the year (§7.14)
+    demoRides } | null                                                 // null for anything but a review year
+```
+Pure (no DOM, no clock, no copy). Reads only saved rides (`rides.list()` shape: summary, source, startedAt, id).
+
 ---
 
 ## 6. Data layer
@@ -655,6 +750,13 @@ was tapped on — per device, not a setting, never in a backup (like `'recapClos
   calibrationPct: 100, levels: 16,                               // NEW power-model inputs (for recompute)
   achievements: [Achievement],                                   // NEW computed at save, never recomputed
   autoFinished: false,                                           // NEW true when saved after 60 min paused
+  race: { rideId, distanceM, gapM, gapSec, complete },          // NEW 1.4 (D24, UX §7.28) only on a ride that raced
+                                                                 //      its past self: the ghost ride, the race
+                                                                 //      distance (null = an earlier ride), the gaps at
+                                                                 //      the ride's end (m and s, 0.1; > 0 = ahead; gapSec
+                                                                 //      may be null), complete = the race had an end
+                                                                 //      (the ghost stopped first, or the line was
+                                                                 //      reached). Computed at save, never recomputed.
   gripHrClean: true,                                             // 1.2: heart rate without the console's grip
                                                                  //      count-up (set on every ride recorded since
                                                                  //      1.2; older grip rides get it from the
@@ -675,7 +777,10 @@ rides.update(id, patch) → Ride              // NEW shallow merge for name, not
                                              //     When rpe changes and summary.tss is null, the caller also sets
                                              //     summary.load = metrics.rpeLoad(rpe, movingSec), loadSource 'rpe'.
 rides.putMany(rides)                         // NEW one transaction (recalculate all, restore)
-kv keys: 'settings', 'activeRide', 'lastFinished' /* NEW { snapshot, rideId, finishedAt } kept 300 s */
+kv keys: 'settings', 'activeRide', 'lastFinished' /* NEW { snapshot, rideId, finishedAt } kept 300 s */,
+         'raceSplits' /* NEW 1.4 (D24) per-device cache of best-over-distance split times:
+                         { v: 1, rides: { [rideId]: { d: summary distance (0.1 m), n: summary moving s,
+                         s: { '5000': s, '8047': s, … } } } } — stale when d or n differ; never in a backup */
 exportBackup() → { app: 'momentum', schema: 2, exportedAt, settings, rides, streams }   // CHANGED app id
 importBackup(obj, { mode }) → { added, skipped }   // CHANGED accepts app 'momentum' or 'bike', schema 1 or 2;
                                                    //   anything else throws a typed error 'not-a-backup'
@@ -720,8 +825,11 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
   arrives 10 s after `load` while the page is visible, or `css/app.css` fails twice (one retry as `css/app.css?r=1`).
   The signal: `window.__momentumBooted = true`, the first statement of the `if (IS_BROWSER)` block in `js/app.js`.
 - Router: parses query strings (`?new=1`, `?go=1`); `data-route` = `ride|history|detail|summary|progress|settings|
-  diagnostics`; **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
+  diagnostics|badges` (`#/badges` 1.4, D26: a sub-page of Progress — Progress tab current, back → `#/progress`); **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
   `{ overlay: id }` history states (same hash) so Back closes them; the live view pushes a guard state (UX §7.11).
+- NEW 1.4 (D27): `#/year` → `data-route="year"`, view `js/ui/views/year.js`; the Progress tab stays current
+  (`tabFor('year')` = `#/progress`) and `parentHash()` of `year` is `#/progress`. No query: the year shown is the view's
+  session memory (`yearMemory`, set by the Progress card and the year chips).
 
 ### 8.2 `ctx` additions
 ```js
@@ -763,6 +871,12 @@ auto-lock, UX §7.10).
 `trend(canvas, data, opts)` · `lanes(canvas, data, opts)` · `rideChart(canvas, data, opts)` ·
 `powerCurve(canvas, series, opts)` · `fitness(canvas, series, opts)` · `volume(canvas, weeks, opts)` · `ringSvg(size,
 stroke)`; each returns `{ update(data), destroy() }` (UX §10).
+NEW 1.4 (D27): charts.js also exports `shell(canvas, { kind, scrub, draw })` (sizing, scheduling, `palette()` at every
+draw, the redraw on a `data-theme` change, scrub, `.chart` parts; returns `{ now, aria, legend, destroy, … }`) and the
+primitives `label`, `textWidth`, `hline`, `topRounded`, `hairline`, for charts that live in their own module:
+`js/ui/year-chart.js` `monthChart(canvas, { months: [{ letter, value /* display units */, readout, future, current }],
+best, bestLabel, unit, aria, empty })` → `{ update(data), destroy() }` (UX §7.31), with the pure `niceStep()`,
+`axisTicks()`, `tickText()`, `scrubIndex()`.
 
 ### 8.5 `js/ui/feedback.js`
 `unlock()` (call inside the first Connect / Start / Demo / Get started tap) · `play(soundKind)` · `vibrate(pattern)`
@@ -779,12 +893,58 @@ hidden; drops speech queued > 5 s).
 | `views/detail.js` | summary (`?new=1`) and ride detail | §5.3–5.4 |
 | `views/history.js` | month card, week groups, rows, backup / restore | §5.5 |
 | `views/progress.js` | all Progress cards | §5.6 |
+| `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride within `BADGES_RETURN_MS` (10 min) returns to the same place (`badgesStartTop(memory, now)`) | §5.6.1, §7.30 |
+| `ui/badges.js` (1.4) | badge copy and models, the Progress Badges card, the summary's Badge header and cards | §5.4.1, §5.6, §7.30 |
+| `views/year.js` (1.4) | the Progress year card (`yearCard()`), the `#/year` page, their pure models | §7.31 |
 | `views/settings.js` | settings list and value sheets | §5.7 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/training-plan.js` | 1.3 (D22): Settings › Goals › Training plan row value and sheet, Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.7, §7.26 |
 | `ui/strings.js` | all copy | §9 |
+| `ui/race.js` (1.4, D24) | race your past self: the ride's ghost and lead lines, the saved result, Ride home's chip / line / sheet, the live chip, the result card, "Race this ride" | §5.1.5, §5.2.4, §5.4.2, §7.28 |
+| `ui/challenge.js` (1.4, D25) | the monthly challenge's Progress card, summary header and strip card (hooked from `views/progress.js` and `views/detail.js`) | §5.4.1, §5.6, §7.29 |
+
+### 8.7 Ride picture (NEW 1.4, ARCHITECTURE §10 D28, UX §7.32)
+```js
+// js/ui/ride-picture-layout.js (pure)
+pictureModel(ride, streams, { units = 'metric', now = Date.now() }) → {
+  name: string,                       // ride display name (named, else format.rideName)
+  when: string,                       // "Wed 25 Nov 2026 · 18:12" (DATE_LOCALE words + phone clock), '' without a start
+  stats: [{ key, value, unit, label, est }],   // key: movingTime | distance | avgPower | avgHr | kcal, in that order;
+                                      //   missing ones left out; strings as shown ("32:10", "15.42", "km", "Distance")
+  highlight: { kind: 'pr'|'goal'|'week'|'streak'|'demo', icon: string|null, text: string, brand: boolean } | null,
+  chart: { kind: 'power', columns: ({ watts, zone: number|null } | null)[], peak: number, zoned: boolean,
+           legend: [{ zone, text }],                        // ≥ MIN_POWER_SAMPLES (60) s of power, POWER_COLUMNS (120)
+           fallback: { kind: 'zones', … } | null }          // the zone bar, drawn when the line has no room
+       | { kind: 'zones', zoneKind: 'power'|'hr', segments: [{ zone, share }], legend: [{ zone, text }] }
+       | null,
+  demo: boolean,                      // source 'sim'
+  title: string,                      // share title (= name)
+  fileName: string,                   // "momentum-ride-YYYY-MM-DD.png", local start date (today's without one)
+}
+pictureLayout(model, measure /* (text, { size, weight, tracking }) → px */) →
+  { items: [ { kind: 'rect', x, y, w, h, r, fill /* colour | 'brand' */, stroke? }
+           | { kind: 'bar', x, y, w, h, r, fill }   /* a column with rounded top */
+           | { kind: 'text', text, x, y /* baseline */, size, weight, tracking, color, align: 'left'|'right' }
+           | { kind: 'glow', x, y, r, color } | { kind: 'logo', x, y, size }
+           | { kind: 'icon', name, x, y, size, color } ],
+    boxes: { header, title, highlight?, stats, chart?, footer } }      // { x, y, w, h } in canvas px
+fitText(text, measure, { maxWidth, max, min, step, maxLines, weight, tracking }) → { size, lines, fits }
+wrapWords(text, measure, font, maxWidth) → string[]; ellipsize(text, measure, font, maxWidth) → string;
+fitSize(widthAt, maxWidth, { max, min, step }) → number
+pictureWhen(ms), pictureFileName(ms, now), pictureStats(ride, units), pictureHighlight(ride, units),
+powerColumns(power, { count, zones }), zoneSegments(summary), pictureChart(ride, streams)
+PICTURE = { width: 1080, height: 1350, margin: 72, ascent: .74, descent: .24 }; PICTURE_COLORS (the dark tokens of
+UX §2.1); PICTURE_TYPE (sizes, weights, tracking); POWER_COLUMNS = 120; MIN_POWER_SAMPLES = 60
+
+// js/ui/ride-picture.js (browser; nothing runs at import time)
+shareRidePicture(ctx, ride, streams) → Promise<'shared'|'cancelled'|'downloaded'|'busy'>   // rejects if no picture
+deliverPicture(blob, { fileName, title, nav, download, toast }) → Promise<'shared'|'cancelled'|'downloaded'>
+renderPicture(model, doc) → HTMLCanvasElement; pictureBlob(canvas) → Promise<Blob /* image/png */>
+```
+Nothing new is stored: no setting, no ride or streams field, no kv key. `detail.js` imports `ride-picture.js` on the
+tap (`import()`), never statically.
 
 ---
 
@@ -904,6 +1064,38 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   (carry-over, riding early, done / skipped, one plan ride a day, the end), completion (90 %, demo rides and other
   workouts ignored, a ride recorded by the recorder rig), the next ride's goal moving on, the app hooks and the actions
   on a fake ctx (Undo, Stop), the card, row and sheet helpers, the copy in UX §9.17 and the wiring.
+- Race your past self (D24, `tests/ghost.test.mjs`): moving tracks (the summary's moving seconds), ahead / behind and
+  the time gap, a crossing and the lead lines (margin, first minute, once a minute), the ghost ending first, pauses,
+  imperial, a ghost without a distance stream, a deleted or demo ghost, best-over-distance selection and the line, the
+  stored result and its copy; `goals.race` validation in `tests/settings.test.mjs`; the lifecycle of `js/ui/race.js`
+  (armed at the ride's start, cleared by a save or a discard, back with Undo and "Resume ride" — none for a ride that
+  had none, no second end toast or lead line, none after a reload — a race chosen meanwhile kept, the crash-recovery
+  save and Discard, a deleted ghost) in `tests/race.test.mjs`; the chip's CSS (no clipped descenders, the end's
+  context rule) in `tests/ghost.test.mjs`.
+- Monthly challenge (D25, `tests/challenge.test.mjs`, time zone pinned to Berlin): local month boundaries around
+  midnight and the DST changes, `daysLeft`, `roundGold` steps and boundaries (no float bump), the targets (silver /
+  bronze rounding, distinct levels for every base, the starter levels in km and mi), imperial, months before the first
+  ride, demo rides, past months, a ride crossing one or two levels (and later rides, other months and demo rides never
+  counting before it), the Progress card's copy, the numbers as shown (rounded down, never a level early), the summary
+  header's priority and the strip order, the copy in UX §9 and the hooks.
+- Badges (D26, `tests/badges.test.mjs`): the thresholds; the ride that crossed each badge and its date (rides,
+  distance metric and imperial, time, longest ride with several badges at once, streak days with rides summed and the
+  DST change); the streak runs against `metrics.streak()` / `records()` on random histories; demo rides, no rides and
+  junk input; the next badge (the current streak's grace) and the latest; the names, progress lines, numbers and dates;
+  the page, Progress-card and summary models; Back from a badge's ride returning to the same place on the page (once,
+  for 10 minutes); the route, the Progress and summary hooks, the precache, the icons, the CSS block (tokens only) and
+  the §9.9.1 copy.
+- Year in review (D27, `tests/year-review.test.mjs`): year boundaries in local time (DST, 31 Dec 23:59 / 1 Jan
+  00:00), months, totals = rideTotals, an empty year, demo rides, imperial, ties (best month, longest ride, streak),
+  the streak inside the year (New Year split), `cardYear` in and after January, titles, grouping, dates, the card and
+  page models, the page on a minimal DOM (no stray text where the demo note is missing, the chips kept in place), the
+  chart scale and scrub, the `#/year` route and the Progress / precache hooks.
+- Ride picture (D28, `tests/ride-picture.test.mjs`): `pictureModel` and its parts (numbers in both unit systems, the
+  est. rule, left-out numbers, the highlight and the demo mark, power columns, zone segments and legends, the file name,
+  never the profile name), text fitting, the layout (inside the frame and margins, blocks in order, columns that never
+  overlap, a chart on every ride that has one — the zone bar standing in when a two-line name over a highlight leaves
+  the power line no room), the palette against `css/app.css` and its contrast as UX §7.32 prints it, `deliverPicture`
+  (share, cancel, failure, download), the copy and the entry points.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

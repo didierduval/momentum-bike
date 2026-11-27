@@ -217,7 +217,8 @@ test('goals.reminders: default, validation, patch and the backup round trip', ()
   }
   const base = mergeSettings({ goals: { weeklyMinutes: 200, reminders: MWF } });
   const next = patchSettings(base, { goals: { reminders: { days: ['TU'], time: '06:30' } } });
-  assert.deepEqual(next.goals, { weeklyMinutes: 200, ride: base.goals.ride, reminders: { days: ['TU'], time: '06:30' } });
+  // every other goal stays as it was (1.4 added goals.race)
+  assert.deepEqual(next.goals, { ...base.goals, weeklyMinutes: 200, reminders: { days: ['TU'], time: '06:30' } });
   assert.deepEqual(patchSettings(next, { goals: { weeklyMinutes: 300 } }).goals.reminders,
     { days: ['TU'], time: '06:30' }, 'other goal changes keep the reminders');
   assert.deepEqual(patchSettings(next, { goals: { reminders: OFF } }).goals.reminders, OFF, 'days replace whole');
