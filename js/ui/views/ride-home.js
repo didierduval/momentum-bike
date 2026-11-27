@@ -5,6 +5,7 @@
 // heart-rate strap and demo entry points. Mounted by views/ride.js. Parts are rebuilt only when their structure
 // changes; live numbers update text at ≤ 4 Hz.
 // 1.1: last week's recap and the backup reminder under the greeting (UX §7.20, D16; their rules: ../home-cards.js).
+// 1.5: the Today card's "Video…" chip, last in its row (UX §5.1.5, D30; built by ../scenic.js).
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -17,6 +18,7 @@ import {
 import {
   CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from '../home-cards.js';
+import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -539,7 +541,7 @@ function createHome(root, ctx, params) {
     const opt = todayOption(goal, env);
     const chips = todayChips(env.units);
     const pressed = pressedChipId(goal, chips);
-    const key = JSON.stringify([opt, pressed, env.units]);
+    const key = JSON.stringify([opt, pressed, env.units, videoChipKey(ctx.settings)]);   // 1.5: + the Video… chip
     if (key === s.todayKey) return;
     s.todayKey = key;
     const el = h('section', { class: 'card today' },
@@ -562,7 +564,8 @@ function createHome(root, ctx, params) {
           quiet(ctx.setGoal?.(c.goal), 'setGoal');
           renderToday(c.goal);
         },
-      }, c.label))));
+      }, c.label)),
+      videoChip(ctx, { track })));   // 1.5 scenic video rides: last in the row, opens the video sheet (UX §5.1.5)
     swapEl(todayEl, el);
     todayEl = el;
     revealChip(el.querySelector('.chip[aria-pressed="true"]'));

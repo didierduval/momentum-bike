@@ -40,6 +40,11 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 - **Split screen:** Momentum fits half of the screen (or a pop-up window), so you can ride next to a video app. The bike stays connected.
 - **Light theme:** in **Settings → App → Theme**, choose **Dark**, **Light** (easier to read in a bright room) or **Match phone**.
 
+## Scenic video rides
+
+- On the Ride screen, tap **Video…** under **Today's ride** and paste a YouTube link (in YouTube: **Share** → **Copy link**). The video speeds up and slows down with your pedalling and pauses when you stop. It needs internet, and YouTube may show ads.
+- During the ride the video is the first page; swipe for all your numbers. **Sound** turns the video's own sound on (spoken updates stay easy to hear). **Video speed**, in the same sheet, is the speed at which the video plays normally. Change the video or switch it off from the ride's **⋯** menu.
+
 ## Your data
 
 Rides are stored only in this browser on your phone. Use **Settings → Back up all rides** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes the rides. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.

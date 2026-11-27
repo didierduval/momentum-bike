@@ -48,6 +48,7 @@ const PRECACHE = [
   './js/ride/metrics.js',
   './js/ride/power-model.js',
   './js/ride/recorder.js',
+  './js/ride/scenic.js',
   './js/ride/slots.js',
   './js/ride/sources.js',
   './js/data/db.js',
@@ -61,6 +62,8 @@ const PRECACHE = [
   './js/ui/live-sheets.js',
   './js/ui/home-cards.js',
   './js/ui/reminders.js',
+  './js/ui/scenic.js',          // 1.5 scenic video rides (D30): the sheet, the chip, the Video page
+  './js/ui/scenic-player.js',   // 1.5: the YouTube player (its API itself is never cached: it comes from YouTube)
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

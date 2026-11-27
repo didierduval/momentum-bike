@@ -14,7 +14,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. 1.5 (D30): `scenic` — the YouTube video of the next ride, the last five videos, the video speed. |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
@@ -94,6 +94,10 @@ export const DEFAULT_SETTINGS = {
     lastBackupAt: null,                         //      epoch ms
     ftpDismissedW: null,                        //      eFTP watts the user said "Not now" to
   },
+  scenic: { videoId: null, recent: [], refKmh: 25 },   // NEW 1.5 (ARCHITECTURE §10 D30) scenic video rides: the
+                                                //      YouTube video of the next ride (an 11-character id | null), the
+                                                //      last five used ({ id, title }, newest first), the video speed:
+                                                //      the km/h at which the video plays at 1× (UX §7.34)
 };
 // REMOVED: bike.powerScale
 ```
@@ -136,6 +140,9 @@ export const DEFAULT_SETTINGS = {
 | epoch fields (`profile.ftpSetAt`, `data.lastBackupAt`) | number or null | finite, > 0 | null |
 | `data.ftpDismissedW` | int or null | 50–600 | null |
 | `bike.lastId`, `bike.lastName`, `hrm.lastId`, `hrm.lastName` | string or null | ≤ 128 characters | null |
+| `scenic.videoId` (1.5, D30) | string or null | a YouTube video id: 11 characters of A–Z a–z 0–9 - _ (`isVideoId()`) | null |
+| `scenic.recent` (1.5, D30) | array of `{ id, title }` | at most 5 (`SCENIC_LIMITS.recent`), distinct video ids, stored order (newest first); `title` trimmed to 100 characters (code points), or null | an entry that is not a plain object or whose id is no video id is dropped, so is a repeat (the later one) and the sixth and later; '' or a non-string title → null; not an array → []. `patchSettings` replaces it whole. `validateScenic()` |
+| `scenic.refKmh` (1.5, D30) | number | 15–35 km/h (`SCENIC_LIMITS.refKmh`), to the 0.001 (an imperial step is 1.609344 km/h) | clamp; not a number → 25 |
 
 ### 1.3 Ride goal shape (stored in settings and on the ride)
 ```js
@@ -712,6 +719,7 @@ hidden; drops speech queued > 5 s).
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/strings.js` | all copy | §9 |
+| `ui/scenic.js` (1.5, D30) | the Today card's "Video…" chip, the video sheet, the live Video page (with `ui/scenic-player.js`, the YouTube player) | §5.1.5–5.1.6, §5.2.10, §7.34 |
 
 ---
 
@@ -815,6 +823,13 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
+- Scenic video rides (D30, `tests/scenic.test.mjs`): `parseVideoLink` (every link form, the two errors), `isVideoId`,
+  `settings.scenic` defaults / validation / patching / backup round trip, the recent list helpers, the video speed in
+  both units, `snapRate` (nearest, ends, ties, hysteresis), `RateGovernor` (2 s), `pedalling` / `shouldPlay`,
+  `videoVolume`, `statusOf`, `ScenicController` (play at the speed's rate, pause at once on a stop or a tap's pause,
+  play again on pedalling during an automatic pause, commands re-sent after 2 s, no room for the player, sound and
+  ducking), `hudMetrics`, `errorKind` / `messageFor`, the YouTube loader and player wrapper with fakes, the copy (UX
+  §9.15 word for word) and the wiring (hooks, precache, docs, the CSS block).
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

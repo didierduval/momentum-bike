@@ -1022,8 +1022,9 @@ function switchRow(iconName, title, read, write) {
 }
 
 /**
- * Ride menu (UX §5.2.9): Lock screen (riding) · Change goal (paused) · Heart-rate strap · Sounds · Spoken updates ·
- * Full screen · Help & diagnostics · Discard ride (paused, confirm → ctx.discardRide; the app shows the Undo toast).
+ * Ride menu (UX §5.2.9): Lock screen (riding) · Change goal (paused) · Heart-rate strap · Scenic video (1.5) · Sounds ·
+ * Spoken updates · Full screen · Help & diagnostics · Discard ride (paused, confirm → ctx.discardRide; the app shows
+ * the Undo toast).
  * Rows follow the recorder state while the menu is open.
  * @param {object} ctx app context
  * @returns {(reason?: string) => void} close
@@ -1048,6 +1049,12 @@ export function openRideMenu(ctx) {
     if (typeof mod?.openHrStrapSheet === 'function') mod.openHrStrapSheet(ctx);
     else close('strap');
   }), { chev: true });
+  // 1.5 scenic video rides (UX §5.2.9, §7.34): choose another video, change its speed or switch it off mid-ride
+  const video = menuRow('play-circle', t('video.title'), later(async () => {
+    const mod = await import('./scenic.js');
+    if (typeof mod?.openVideoSheet === 'function') mod.openVideoSheet(ctx);   // its sheet replaces this menu
+    else close('video');
+  }), { chev: true });
   const sounds = switchRow('volume', t('menu.sounds'), () => settings().feedback?.sounds === true,
     (on) => act(ctx, 'saveSettings', { feedback: { sounds: on } }));
   const voice = switchRow('voice', t('menu.voice'), () => settings().feedback?.voice === true,
@@ -1070,7 +1077,8 @@ export function openRideMenu(ctx) {
   const sync = () => {
     const riding = rec?.state === 'riding';
     const paused = rec?.state === 'paused';
-    const rows = [riding && lock, paused && goal, strap, sounds.row, voice.row, full?.row, diag, paused && discard];
+    const rows = [riding && lock, paused && goal, strap, video, sounds.row, voice.row, full?.row, diag,
+      paused && discard];
     list.replaceChildren(...rows.filter(Boolean));
     sounds.sync();
     voice.sync();
