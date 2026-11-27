@@ -1112,7 +1112,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   plays its own normalized copy of `expandSteps()`'s queue (a get-ready first; a 5 s switch between the sides of every
   per-side set, between rep sides only while rep sets end on their own) with two live options, `autoNext` (Move on by
   itself) and `repSets` (a rep set waits for Done, or ends after reps × tempo + 5 s). Rests and timed sets move on by
-  themselves (with `autoNext` off a timed set waits at 0:00 for Done, and one after a rest waits for Start); a timed set
+  themselves (with `autoNext` off a timed set waits at 0:00 for Done, and one after a rest that ran out waits for Start —
+  never after the get-ready or a side switch); a timed set
   gets a 3-2-1 lead-in inside it when no countdown of 5 s or more came first; 300 s without a tap on an open rep set
   pauses the workout and counts 120 s. **The away rule:** the engine never starts a work step by itself while the page
   is hidden (`setHidden(true, now)`, called by app.js from its visibility, freeze, resume and pagehide handlers) nor when
@@ -1125,7 +1126,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   strap, or none when frozen): `tests/strength-rig.mjs` drives all three, and a 200-seed property test with random jitter
   and spells finds the same sets, state and events. Waiting in `await` counts as rest, and 300 s of it pauses the workout
   like an idle rep set. Active time counts each rest up to its plan (with the rider's ±15 s) + 60 s and never counts
-  pauses; work time is the done and partial sets' seconds (the weekly minutes, R2); 60 min paused emits `'long-pause'`
+  pauses; work time is the done and partial sets' seconds (the weekly minutes, R2). The saved record keeps the clock's
+  totals (`strength.totals`), so a summary rebuilt later — on save, in the set editor, by the repair pass — gives the
+  numbers the player showed (the per-set formula is the fallback for records without them); 60 min paused emits `'long-pause'`
   at 3600 s and app.js saves (`autoFinished`; the trailing pause is not part of the workout). Skip on a work set drops its
   own rest and can be undone for 6 s; Back redoes the set just done or the previous one, and restarts a timed set more
   than 3 s in. Snapshots (`'momentum-strength'` v1, the queue inside) restore paused: a rest keeps its remaining time, a

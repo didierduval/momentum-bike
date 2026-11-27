@@ -955,6 +955,11 @@ lastSets(records, exerciseIds, { before = Infinity }) → { [ex]: [{ recordId, a
   the rest or waiting before it that no earlier set's `rest` holds — waiting in `await` to start the first set (the
   page hidden during get-ready, or "Move on by itself" off) — with `restBeforePlan` its plan (0 for a wait); without
   it that wait would count in full as running time. Skipped sets and the idle part of a rep set count nothing.
+  **The clock's totals come first** (2.0 I1): when the run (`run.totals`, or the record's `strength.totals`) carries
+  them as numbers, `elapsedSec`, `movingSec`, `pausedSec` and `restSec` are the clock's, and `workSec` = the done sets'
+  seconds + `openWorkSec` (so a set fixed later in the set editor still changes it); the per-set formula above is the
+  fallback for records without totals. `needsRepair` also accepts a summary rebuilt from the sets alone, so a record
+  repaired without totals is not rewritten at every start.
   `pausedSec`: given, else wall − session clock; `elapsedSec`: wall, else clock + paused. `reps`: Σ the done rep sets';
   `volumeKg`: Σ reps × kg × 2 for a pair (`pairOf`: the set's `pair`, its target's, else its item's load), null
   without weights. `kcal`: Keytel (`power-model.kcalFromHr`, an unknown sex averaging the equations) on the average
@@ -1162,27 +1167,39 @@ new StrengthRecorder({ now = Date.now, expand = strength.expandSteps,
   `last` is the set the rider was on: "Skip this exercise" logs the later sets as skipped without making them the "what
   you did" row's. `clockSec + pausedSec = elapsedSec` always: a pause during which the workout became complete counts
   up to the end, and Back or an Undo from the end counts the time it stood complete as paused.
-- **A set entry** (the record's `strength.sets`, in step order; a step done again replaces its entry): `{ i, ex, block,
-  round, set, sets, side, mode, target, reps, sec, kg, band, status: 'done' | 'partial' | 'skipped', away, t0, t1, rest,
-  restPlan }` — `sec` the work seconds counted (a timed set's planned time when it ran out; the idle cut applied), `t0` /
-  `t1` session-clock seconds, `rest` the rest taken after it (rests and waiting, up to the next set), `restPlan` that
-  rest's plan with ±15 s (NEW beside PLAN §3.1: active time caps `rest` at `restPlan` + 60 s).
+- **A set entry** (the record's `strength.sets`, in step order; a step done again replaces its entry): `{ i, ex, item,
+  block, round, set, sets, side, mode, target, reps, sec, kg, band, status: 'done' | 'partial' | 'skipped', away, t0,
+  t1, rest, restPlan, restBefore?, restBeforePlan? }` — `item` the expansion's index of the set's item in its block (a
+  set finds its workout item by it), `sec` the work seconds counted (a timed set's planned time when it ran out; the
+  idle cut applied), `t0` / `t1` session-clock seconds, `rest` the rest taken after it (rests and waiting, up to the
+  next set), `restPlan` that rest's plan with ±15 s (NEW beside PLAN §3.1: active time caps `rest` at `restPlan` +
+  60 s); `restBefore` / `restBeforePlan` (2.0 I1, only when there is one) a rest or wait before the set that no earlier
+  set's `rest` holds and its plan — the wait after a hidden get-ready (plan 0), a rest an Undo or Back took away (its
+  plan), and Back also keeps a wait no set holds.
+- **"Move on by itself" off** (`autoNext: false`; 2.0 I1) waits for Start only before a timed set that follows a rest
+  that ran out by itself; after the get-ready or a side switch the timed set starts by itself (UX §7.37). A timed set
+  still waits for Done at 0:00 ("Time · tap Done").
 - **finish()** advances first; with no done or partial set it returns null and changes nothing. Else the record of PLAN
-  §3.1: `id: 's' + startedAt` (persistStrength adds 1 ms on a collision), `kind`, `schema: 3`, `endedAt` (the pause's
+  §3.1: `id: 's' + startedAt` (one workout, one id: persistStrength keeps it as it is, no "+1 ms", so a workout saved
+  twice — a crash after the write, then recovery's Save — stays one record), `kind`, `schema: 3`, `endedAt` (the pause's
   start when paused — a trailing pause is not saved — the completion when complete, else the last second), `name: null,
   notes: '', rpe: null, source: 'timer', device: null` (app.js sets the strap's), `sources { hr: 'strap' | null, kcal }`
   (`kcal`: the summary's `kcalSource` when it says 'met' or 'hr', else 'hr' with a strap's average and calories, else
   'met'),
-  `summary` = `summarize(run, { profile, rpe: null, metOf })`, `strength { v: 1, workout, sets }` (or `cardio { v: 1,
-  plannedSec, goal: null }` for kind `'cardio'`, 2.4), `goal: null, combo: null, plan: null, laps: [], achievements: [],
-  autoFinished`; `streams { t, hr }` with a strap (session-clock seconds, one reading a second, a reading serving 5 s),
-  else null; `snapshot` from before the finish; `run` = what `summarize` got: `{ startedAt, endedAt, pausedSec,
-  workout, steps, sets, hr, elapsedSec, clockSec, workSec, restSec, activeSec, prepSec, switchSec, autoFinished, kind }`.
-  An open set is not logged.
+  `summary` = `summarize(run, { profile, rpe: null, metOf })`, `strength { v: 1, workout, sets, totals }` (or `cardio
+  { v: 1, plannedSec, goal: null }` for kind `'cardio'`, 2.4), `goal: null, combo: null, plan: null, laps: [],
+  achievements: [], autoFinished`; `streams { t, hr }` with a strap (session-clock seconds, one reading a second, a
+  reading serving 5 s), else null; `snapshot` from before the finish; `run` = what `summarize` got: `{ startedAt,
+  endedAt, pausedSec, workout, steps, sets, hr, elapsedSec, clockSec, workSec, restSec, activeSec, prepSec, switchSec,
+  openWorkSec, autoFinished, kind }`. An open set is not logged, but its counted seconds are (`openWorkSec`, included in
+  `workSec`). **`strength.totals`** (2.0 I1) keeps the clock's explicit totals `{ elapsedSec, clockSec, pausedSec,
+  activeSec, workSec, restSec, prepSec, switchSec, openWorkSec }` (whole seconds), so the summary rebuilt from the
+  record later (app.js completeStrengthRecord, the set editor, the repair pass) gives the numbers the player showed.
 - **snapshot()** (a pure read; tick first) → `{ kind, v, savedAt, state, startedAt, cursorSec, workout, steps, profile,
   autoNext, repSets, prepSec, expandedRepSets, index, phase, phaseSec, phaseElapsedSec, remainingSec, leadInSec,
   workDoneSec, t0, wait, waitCause, mode, idleRunSec, dropped, sets, log, seg, clockSec, pausedSec, time,
-  pausedAt, pauseReason, completeAt, seq, hidden, awaySince, hr }` (JSON-safe; app.js adds `cues` and, in 2.4, `combo`).
+  pausedAt, pauseReason, completeAt, seq, hidden, awaySince, hr, before }` (JSON-safe; app.js adds `cues` and, in 2.4,
+  `combo`; `before` the pending `restBefore` the next logged set will carry, so crash recovery keeps it).
   **loadSnapshot()** validates and cleans it (null-safe; junk sets dropped) and always restores paused, reason
   `'restore'`: a rest keeps its time left, a timed or auto-ending set comes back waiting for Start with its full time, an
   open rep set comes back open; the time between the snapshot and `now` is part of the pause (`pausedAt` = where the
@@ -1325,7 +1342,7 @@ activity record: `kind` absent (or `'ride'`) is a ride — every 1.x record, unc
 strength workout (schema 3, below); `'cardio'` timed cardio (2.4); any other string a newer app's kind, kept as it is
 and counted in the all-kinds numbers only (§5.10). No version bump anywhere (DB 1, backup schema 2, settings 2).
 ```js
-{ id: 's' + startedAt /* +1 ms on a collision */, kind: 'strength', schema: 3, startedAt, endedAt,
+{ id: 's' + startedAt /* one workout, one id (no +1 ms) */, kind: 'strength', schema: 3, startedAt, endedAt,
   name: null /* automatic: a library name by id, else "Evening workout"; a rename stores the typed text */,
   notes: '', rpe: null /* the five effort chips 2/4/6/8/10 */, source: 'timer' /* 'sim': demo data only */,
   device: null | { name, protocol: 'hrs' }, sources: { hr: 'strap' | null, kcal: 'met' | 'hr' },
@@ -1334,8 +1351,10 @@ and counted in the all-kinds numbers only (§5.10). No version bump anywhere (DB
     kcal, avgHr, maxHr, hrCoverage, hrZoneSecs, load, loadSource /* 'rpe' | 'est' */, weightKg, profileMaxHr,
     distanceM: null },
   strength: { v: 1, workout: StrengthWorkout /* as run, frozen */,
-    sets: [{ i, ex, block, round, set, sets, side, mode, target: { reps, sec, kg, band }, reps, sec, kg, band,
-      status: 'done' | 'skipped' | 'partial', away, t0, t1, rest }] },
+    sets: [{ i, ex, item, block, round, set, sets, side, mode, target: { reps, sec, kg, band }, reps, sec, kg, band,
+      status: 'done' | 'skipped' | 'partial', away, t0, t1, rest, restPlan, restBefore?, restBeforePlan? }],
+    totals: { elapsedSec, clockSec, pausedSec, activeSec, workSec, restSec, prepSec, switchSec, openWorkSec }
+      /* 2.0 I1: the clock's, the summary rebuilt from them (§5.11) */ },
   goal: null /* never a bike workout goal */, combo: null /* 2.4 */, plan: null /* 2.4 */,
   laps: [], achievements: [ /* { type: 'pr', key: 'ex:<id>:reps|hold|kg|band', value, prev }, week, streak */ ],
   autoFinished: false }

@@ -2,7 +2,7 @@
 // events and its stats, keys and typed params for the voice (`sp.say.*`, js/i18n/en.js block F3, with `.short` /
 // `.min` forms) and the tones — the 3-2-1, a set's start, "switch sides", "rest", halfway and 10 s left, "done",
 // paused / resumed; reps are never counted aloud; nothing plays while the page is hidden and a cue processed more than
-// 2.5 s late plays nothing. Delivered by js/ui/strength-audio.js through workout-audio.js's deliverCue. Pure: an
+// 2.5 s late plays nothing. Delivered by js/ui/strength-audio.js (playTone, feedback.say and feedback.vibrate, dom.announce). Pure: an
 // Emitter with an injected clock, no DOM, no English (strings.speech() renders the keys); state() / restore() for the
 // snapshot, so a restored workout replays nothing.
 
