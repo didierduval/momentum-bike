@@ -1040,9 +1040,49 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `'ride-updated'` stay store-level events for every kind with `kind` in the payload. `db.js checkRide` is kind-aware
   (unknown kinds are kept and counted in all-kinds rows only). A background repair pass rebuilds strength summaries an
   older app's "Recalculate all rides" rewrote; the rollback is rehearsed and has a runbook (build plan §1.8).
-- **D33 Your library (2.0).** *Pre-numbered by the 2.0 scaffold; written by F2 (with F1) from the build plan §2-B.*
-- **D34 Exercises and strength workouts (2.0; completed in 2.1).** *Pre-numbered by the 2.0 scaffold; written by F2
-  (with F1) from the build plan §2-B.*
+- **D33 Your library (2.0).** My equipment (the first-visit chips in 2.0, the details in 2.1), own exercises and
+  strength workouts (2.1), challenges and friends' results (2.3) and sessions (2.4) live in one kv record `'library'`
+  `{ v: 1, exercises, workouts, combos, challenges, equipment, updatedAt }`, never in settings (an older app's
+  `mergeSettings` would drop them). **New module boundary:** the pure `js/core/library.js` (CONTRACT_CHANGES §5.12)
+  validates — never throws, a fresh object, unknown keys and `__proto__` dropped, the first item of each id, caps
+  50 / 50 / 20 / 40; workouts are validated as strength workouts (D34), while own exercises, combos and challenges are
+  kept as plain data until the release that uses them validates them, so an older app that writes its equipment keeps
+  a newer app's exercises, sessions and challenges as they are (a release that changes the workout model raises `v`);
+  a newer `v` is read with this app's rules and marked `readOnly`, the stored record staying untouched (writes
+  refused, a backup copies the stored record) — merges (Restore › Merge: by id, the phone's items
+  first and kept, then the file's new ids up to the caps; equipment field by field: kinds, props and weights joined,
+  bands by id with the phone's first; a newer library on either side is not merged) and resolves equipment
+  (`nearestBand`, `nearestWeight`: the closest, the lighter on a tie). Bands are `b1`…`b8`, mini-bands `m1`…`m6`, with a
+  level 1–5 (`BAND_LEVELS`: extra light … extra heavy) and a colour of `BAND_COLOURS` (copy keys `band.level.*`,
+  `band.color.*`), never kilograms; dumbbells (≤ 12, 0.5–50 kg) and kettlebells (≤ 8, 2–48 kg) are stored to 0.01 kg so
+  pound values survive. Writes go through `ctx.library.update(fn)` (serialized read-modify-write, `libraryBytes()` ≤
+  512 KB) and emit `'library'`. Backups add an optional top-level `library` at schema 2, which 1.5.0 ignores while
+  still restoring every record; Replace replaces the library only when the file carries one. Bike workouts and the
+  plan stay in `settings.training` (D20–D22).
+- **D34 Exercises and strength workouts (2.0; completed in 2.1).** **New module boundary:** `js/core/exercises.js`
+  holds the catalogue (20 in 2.0, 36 in 2.1, 48 in 2.2, 58 in 2.5) with stable ids (a frozen list in tests), equipment,
+  props, areas, pattern, default mode, each-side flag, load kind, default dose, tempo, MET, easier and harder ids and a
+  figure id; names, tips and voice forms are copy keys (`ex.<id>.name`, `.cue.1–3`, `.voice`), never stored or shared
+  as text. The pure `js/core/strength.js` (CONTRACT_CHANGES §5.11) holds the model — item `{ ex, mode, reps | sec,
+  sets, restSec, load, perSide }`, block `{ kind: warmup | main | cooldown, format: circuit | sets | intervals |
+  superset, rounds, roundRestSec, items }`, workout `{ id, name, note, lang, source, intensity, blocks, exercises }` —
+  and the limits of the build plan §2-A #28 (an optional warm-up, 1–4 main blocks, an optional cool-down; ≤ 12
+  exercises a block, ≤ 40 in all; sets 1–10, reps 1–100, time 0:05–10:00, rests 0:00–10:00, rounds 1–20; ≤ 300 work
+  steps and ≤ 3 h, the block that crosses a limit keeping the rounds, then the exercises, then the sets that fit),
+  with clamp-and-drop validation (an exercise id is checked by its form, so a newer app's exercise keeps its place).
+  The format only presets the editor: **one expansion rule** — `expandSteps()` — plays all four: get-ready first, then
+  per block, round, exercise, set and side a work step and the item's rest; the rest after a round's last exercise is
+  the round rest; a block ends in a 15 s block rest when another block follows (a cool-down too) and in nothing at the
+  end; a rest of 0 s is none; each side is two work steps (left, right) with a 5 s switch for a timed set (and for a
+  rep set that ends on its own, which lasts reps × tempo + 5 s); a timed work step gets a 3 s lead-in unless a rest
+  or a get-ready of ≥ 5 s comes right before it. Loads resolve there (`itemTarget`, `resolveLoads`: a library or plan
+  weight hint snaps to the rider's nearest weight; his own and shared workouts keep theirs; a band id or level becomes
+  his band, or the level alone when he lists none) and `prev` (`lastSets()`, D38) fills "Last time". `estimateSec()` =
+  get-ready + Σ work (reps × tempo — 3 s a rep when unknown — or seconds, per side) + Σ rests + 5 s per timed side
+  switch, shown in whole minutes (UX §5.2's example: 508 s → "About 8 min"); `workoutTotals()` counts each side as a set,
+  as each is logged. `js/core/strength-library.js` holds the ten library workouts `st-*` (4 in 2.0), each checked
+  against `estimateSec`; `js/core/strength-draft.js` (2.1) is the editor's model. Dumbbell pairs count twice in volume;
+  own exercises borrow a catalogue figure. The rules for the rider: UX §7.36.
 - **D35 The strength engine (2.0).** *Pre-numbered by the 2.0 scaffold; written by F3 from the build plan §2-B.*
 - **D36 Live activity plumbing (2.0).** *Pre-numbered by the 2.0 scaffold; written by H5 from the build plan §2-B.
   The scaffold's part: the router tables (`#/workouts`, `#/workout/<id>`, `#/train`; `TAB_OF`; `parentHash` and

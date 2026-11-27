@@ -831,11 +831,150 @@ the monthly workouts challenge → 'strength'; strength days and Up next → 'st
 "Workouts" filter → 'workouts'. Demo records never count anywhere.
 
 ### 5.11 `js/core/exercises.js` and `js/core/strength.js` — exercises and the strength model (NEW 2.0, D34)
-*Pre-numbered by the 2.0 scaffold; written by F2 (the model) and F1 (the catalogue). The stubs hold the final export
-names and JSDoc shapes.*
+*The catalogue part (`js/core/exercises.js`, `js/core/strength-library.js`): written by F1.*
+
+**The model — `js/core/strength.js`** (pure, `tests/strength-model.test.mjs`; imports `exercises.js` for tempo and
+equipment kind and `library.js` for `nearestBand` / `nearestWeight`, which imports it back: neither uses the other's
+exports at import time). Units: seconds, kg (per dumbbell), band levels.
+```js
+StrengthItem   { ex, mode: 'reps'|'time', reps: 1–100|null, sec: 5–600|null, sets: 1–10, restSec: 0–600,
+                 load: null | { kg: 0.5–200 (0.01 kg), pair } | { band: 'b1'…'b8'|'m1'…'m6', bandLevel? } | { bandLevel: 1–5 },
+                 perSide }
+StrengthBlock  { kind: 'warmup'|'main'|'cooldown', format: 'circuit'|'sets'|'intervals'|'superset', rounds: 1–20,
+                 roundRestSec: 0–600, items: StrengthItem[1–12] }
+StrengthWorkout { id: STRENGTH_ID_RE, name: 1–40 | null (library 'st-…' only), note ≤ 200, lang, source:
+                 'library'|'custom'|'shared'|'plan', intensity: 'easy'|'steady'|'hard', blocks, exercises: own copies }
+SetTarget      { reps, sec, kg, band: { level, colour|null } | null, pair }   // colour null: a level hint, no band of his
+StrengthStep   { i, kind: 'prep'|'work'|'rest'|'switch', sec|null, ex, mode, target,   // ex/mode/target: work, switch
+                 set, sets, round, rounds, side: null|'L'|'R', block, blockKind, item, restKind: null|'set'|'next'|'round'|'block',
+                 auto, leadInSec: 0|3, prev, last }
+STRENGTH_LIMITS { mainBlocks {1,4}, itemsPerBlock 12, items 40, sets {1,10}, reps {1,100}, sec {5,600}, restSec {0,600},
+                 rounds {1,20}, roundRestSec {0,600}, blockRestSec 15, switchSec 5, leadInSec 3, workSteps 300,
+                 totalSec 10800, nameLength 40, noteLength 200, kg {0.5,200}, bandLevel {1,5}, tempoSec 3,
+                 repAutoExtraSec 5, leadInAfterSec 5 }
+BLOCK_KINDS · BLOCK_FORMATS · ITEM_MODES · INTENSITIES · WORKOUT_SOURCES · STEP_KINDS · REST_KINDS · STRENGTH_ID_RE
+STEP_DEFAULTS = { prepSec: 10, autoNext: true, repSets: 'tap' }          // = DEFAULT_SETTINGS.strength (pinned)
+validateItem(raw) → StrengthItem | null          validateBlock(raw) → StrengthBlock | null
+validateStrengthWorkout(raw, { exerciseKnown = null, tempoOf = null }) → StrengthWorkout | null
+expandSteps(workout, { equipment, defaults: settings.strength, prev: lastSets(…), tempoOf }) → StrengthStep[]
+restAfter(workout, { block, round, item, set, side }) → { kind, sec } | null
+itemTarget(item, { equipment, workout }) → SetTarget          resolveLoads(workout, { equipment }) → StrengthWorkout | null
+estimateSec(workout, { defaults, tempoOf }) → s     estimateMinutes(sec) → whole minutes (nearest; 0 = "under 1 min")
+workoutTotals(workout, { tempoOf }) → { exercises, sets, workSec, restSec, switchSec }
+newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
+```
+- **Validation** never throws and builds fresh objects (unknown keys and `__proto__` dropped): numbers rounded and
+  clamped; an item without its reps (or seconds) or with an id not of the form `STRENGTH_ID_RE` is dropped (a newer
+  app's exercise keeps its place unless `exerciseKnown` is passed); a mode is inferred from reps / sec; sets default 1,
+  rests 0; a block without an item is dropped; the first warm-up, the first four main blocks and the first cool-down
+  are kept, in that order; a workout without a main block, an id, or (not `st-…`) a name is null; then ≤ 40 items in
+  all, ≤ 300 work steps and ≤ 3 h of blocks (the estimate without get-ready), the block that crosses keeping the
+  rounds, then the items, then the first item's sets that fit, later blocks dropped. Validating twice changes nothing.
+  Formats are not enforced (a circuit item with 3 sets plays 3 sets a round): they preset the editor only.
+- **`expandSteps`** — the build plan §3.4 rule as UX §7.36 tells it: `prep` (settings' get-ready; none at 0 s, 0–60 s
+  kept); per block, round, item, set and side a `work` step; then the rest after the set (`restAfter`): `set` (more
+  sets: the item's rest), `next` (the next item: the item's rest), `round` (the round's last item when a round
+  follows: the block's round rest), `block` (the block's last set when a block follows: 15 s), none at the end or
+  after a left side or for 0 s. Each side: `work L`, `work R`, with a 5 s `switch` (side `'R'`, the set's target) for
+  a timed set and, under `repSets: 'auto'`, for a rep set. Work `sec`: a timed set's seconds; an auto rep set's reps ×
+  tempo + 5 (`auto: true`); an open rep set `null`. `leadInSec` 3 on a timed or auto work step unless the step before is
+  a `rest` or `prep` of ≥ 5 s. Rest and prep steps carry the place (block, round, item, set) of the set they follow
+  (prep: the first set's), no exercise. `target` per `itemTarget`; `prev` = the earlier set with the same place among
+  that exercise's sets on that side (all of them when none was on that side), else the last; `last` on the final work
+  step. Not a valid workout → `[]`.
+- **Loads** (`itemTarget`, `resolveLoads`): a library or plan workout's `{ kg }` snaps to the rider's nearest dumbbell
+  (or kettlebell, by the exercise's `equip` / `equipAlt`) when he lists any, the lighter on a tie, else stays; an own or
+  shared workout's weight is kept; a band: his band of that id, else his nearest to `bandLevel` (mini-bands for an
+  `m…` id or a mini-band exercise), else `{ level, colour: null }`; nothing known → body weight. `resolveLoads` writes
+  the result back as loads (`{ band: id, bandLevel }`) — the workout a record keeps ("the plan as run").
+- **Estimate** = get-ready + Σ work (reps × (down + up + hold) of `tempoOf(ex)`, else the catalogue's, else 3 s; or
+  seconds; per side) + Σ rests (as expanded) + 5 s per timed side switch, whatever `repSets` says; no lead-ins.
+  `workoutTotals` counts each side as one set (each is logged); `estimateSec = prepSec + workSec + restSec + switchSec`.
+
+**The numbers of a done workout — `js/train/strength-summary.js`, `js/train/strength-records.js`** (pure,
+`tests/strength-summary.test.mjs`, `tests/strength-records.test.mjs`; record shape §6.1).
+```js
+summarizeStrength(runOrRecord, { profile = settings.profile, rpe = null, metOf = null, streams = null }) → StrengthSummary
+  // { elapsedSec, movingSec, pausedSec, workSec, restSec, sets, reps, volumeKg, kcal, kcalSource: 'met'|'hr'|null,
+  //   avgHr, maxHr, hrCoverage, hrZoneSecs, load, loadSource: 'rpe'|'est', weightKg, profileMaxHr, distanceM: null }
+SUMMARY_RULES = { restExtraSec: 60, hrMinReadings: 60, hrMinCoverage: 0.5, hrGate: [30, 240] }
+INTENSITY_RPE = { easy: 3, steady: 5, hard: 7 }    INTENSITY_MET = { easy: 2.8, steady: 3.8, hard: 8.0 }
+metKcal(met, weightKg, sec) → kcal | null          keytelKcal({ avgHr, weightKg, age, sex, sec, heightCm }) → kcal | null
+pairOf(set, workout) → boolean                     needsRepair(record) → boolean
+PR_MEASURES = ['reps', 'hold', 'kg', 'band']       prKey(ex, measure) → 'ex:<ex>:<measure>'   parsePrKey(key) → { ex, measure } | null
+strengthAchievements(record, earlier) → [{ type: 'pr', key, value, prev, delta, rank: 1, reps? (kg), colour? (band) }]
+lastSets(records, exerciseIds, { before = Infinity }) → { [ex]: [{ recordId, at, set, sets, round, side, mode, reps,
+  sec, kg, band, pair, status, away }] }
+```
+- **`summarizeStrength`** reads `run` = the engine's result `{ startedAt, endedAt, pausedSec, workout, sets, hr }` or a
+  saved record (`strength.workout`, `strength.sets`, `rpe`, `summary.pausedSec`, `summary.weightKg`) — the same numbers
+  either way, from the record's own fields only. Sets count done when their status is in `activity.DONE_STATUSES`.
+  `workSec` = Σ the done sets' `sec` (their span `t1 − t0` without one); `restSec` = Σ every set's `rest`; `movingSec`
+  = workSec + Σ min(rest, plan + 60) + the running time no set or rest holds (get-ready, switches: the session clock to
+  the end of the last set or rest, minus the sets' spans and the rests), ≤ elapsedSec — the plan is the set's
+  `restPlan` when stored, else `restAfter()` of the workout (found by `set.item`, else by `ex` in its block); skipped
+  sets and the idle part of a rep set count nothing. `pausedSec`: given, else wall − session clock; `elapsedSec`: wall,
+  else clock + paused. `reps`: Σ the done rep sets'; `volumeKg`: Σ reps × kg × 2 for a pair (`pairOf`: the set's
+  `pair`, its target's, else its item's load), null without weights. `kcal`: Keytel (`power-model.kcalFromHr`, an
+  unknown sex averaging the equations) on the average of the gated readings × active time when ≥ 60 readings cover
+  ≥ half the clock and age and weight are known (`'hr'`), else MET × weight × active hours with the done sets' MET
+  (`metOf`, the catalogue's, an own exercise's) weighted by work seconds, `INTENSITY_MET` when none is known (`'met'`);
+  null without a weight. `load` = 100 × active h × (RPE/10)² — the rating (`rpe`, else the record's) as `'rpe'`, else
+  `INTENSITY_RPE` as `'est'`. Heart rate: average, maximum, coverage of the session clock, seconds per zone
+  (`metrics.hrZones` from `profileMaxHr` — the rider's, else Tanaka — and the resting rate under `'hrr'`).
+- **`needsRepair`**: a non-demo strength record of `strength.v` 1 with a sets list whose summary is missing or whose
+  `sets`, `reps`, `workSec` or `movingSec` differ from `summarizeStrength(record)` (1 s tolerance) — the trace of an older
+  app's "Recalculate all rides"; rebuilding with `summarizeStrength(record, { profile, streams })` makes it false.
+- **PRs** (`strengthAchievements`): against non-demo strength records started earlier (not itself); done sets only,
+  never `away`; `reps` — the most in one set that beats every earlier set at the same or a lighter load (kg and band
+  level; none = 0); `hold` — the longest timed set (whole s); `kg` — the heaviest weight for ≥ 1 rep (0.01 kg; `reps`:
+  the most at it); `band` — the highest band level of a set that met its target (`colour`). Strictly greater, a tie
+  keeps the earlier, the first time sets none (an earlier value is needed). Order: PR_MEASURES, then the exercise's
+  first set in the record.
+- **`lastSets`**: per id, the done sets of the newest counted strength record started before `before` that has it, in
+  order, as fresh copies (`at` = that workout's start); an id never done is left out.
 
 ### 5.12 `js/core/library.js` — your library (NEW 2.0, D33)
-*Pre-numbered by the 2.0 scaffold; written by F2.*
+Pure (`tests/library.test.mjs`); imports `exercises.js` (`EQUIPMENT`, `PROPS`) and `strength.js`
+(`validateStrengthWorkout`). The kv record is written by `ctx.library` (js/app.js, H5), backed up and restored by js/data
+(H4).
+```js
+LIBRARY_VERSION = 1     LIBRARY_KV = 'library'
+LIBRARY_LIMITS = { exercises: 50, workouts: 50, combos: 20, challenges: 40, bands: 8, minibands: 6, dumbbells: 12,
+  kettlebells: 8, bytes: 524288, labelLength: 24, bandLevel: { min: 1, max: 5 }, dumbbellKg: { min: 0.5, max: 50 },
+  kettlebellKg: { min: 2, max: 48 } }
+BAND_COLOURS = ['yellow', 'red', 'green', 'blue', 'black', 'purple', 'orange', 'grey', 'pink']   // band.color.<c>
+BAND_LEVELS = [1, 2, 3, 4, 5]                                                                    // band.level.<n>
+Library   { v, exercises, workouts, combos, challenges, equipment, updatedAt, readOnly? }
+Equipment { kinds: EQUIPMENT[], props: PROPS[], bands: Band[], minibands: Band[], dumbbells: kg[], pairs, kettlebells: kg[] }
+Band      { id: 'b1'…'b8' | 'm1'…'m6', level: 1–5, colour: BAND_COLOURS | null, label: ≤ 24 }
+emptyLibrary(now = null) → Library        emptyEquipment() → Equipment
+validateLibrary(raw) → Library            validateEquipment(raw) → Equipment
+mergeLibrary(phone, incoming) → Library   libraryBytes(lib) → UTF-8 bytes of the JSON (Infinity when not JSON)
+nearestBand(equipment, level, { mini = false }) → Band (a copy) | null
+nearestWeight(equipment, kg, { kind = 'dumbbell' | 'kettlebell' }) → kg | null
+```
+- **`validateLibrary`** never throws (absent or garbage → `emptyLibrary()`); a fresh object with the seven keys; each
+  list keeps the first item of each id (a challenge entry's id is `def.id`) up to its cap: workouts through
+  `validateStrengthWorkout` (§5.11); own exercises (`cx-…` with a name, cleaned to ≤ 40), combos and challenges as
+  plain JSON data (unsafe keys dropped, non-JSON values null), validated in detail by the release that uses them, so
+  an older app keeps a newer app's items (a release that changes the strength workout model must raise
+  `LIBRARY_VERSION`, since workouts are validated with this release's model); `updatedAt` a positive number or null.
+  A finite `v` above 1: the same read,
+  `v` kept, `readOnly: true` — the stored record must stay untouched: `ctx.library.update()` refuses to write, and a
+  backup copies the kv record itself, not this view. Validating twice changes nothing.
+- **`validateEquipment`**: kinds and props once each in `EQUIPMENT` / `PROPS` order ('none' dropped beside a real
+  kind); bands and mini-bands in the rider's order, dropped without a valid id, with an id seen before or without a
+  level (rounded, clamped 1–5), colour of `BAND_COLOURS` else null, label cleaned to ≤ 24; dumbbells 0.5–50 kg and
+  kettlebells 2–48 kg clamped, to 0.01 kg (pounds survive), once each, lightest first, capped; `pairs` default true.
+- **`mergeLibrary`** (Restore › Merge): both sides validated; a `readOnly` side → the phone's library as it is;
+  otherwise each list = the phone's items, then the file's new ids, capped (the phone's are never pushed out);
+  equipment: kinds, props, dumbbells and kettlebells joined (then validated), bands and mini-bands by id with the
+  phone's first, `pairs` the phone's unless it lists no dumbbells; `updatedAt` the later. Replace (not here) takes the
+  file's library only when the file carries one.
+- **`nearestBand` / `nearestWeight`**: the same level or weight, else the closest, the lighter on a tie, the first
+  listed among equal bands; null when the rider lists none (the exercise then runs as body weight with a note) or the
+  level / kg is not a number.
 
 ### 5.13 `js/train/strength-run.js`, `strength-cues.js`, `run-cursor.js` — the strength engine (NEW 2.0, D35)
 *Pre-numbered by the 2.0 scaffold; written by F3.*

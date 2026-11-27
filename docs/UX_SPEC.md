@@ -4261,8 +4261,72 @@ internet, and YouTube may show ads". Any YouTube video can be used: the rider pa
   Momentum.
 
 ### 7.36 Strength workout rules and limits (2.0, ARCHITECTURE §10 D34)
-*Pre-numbered by the 2.0 scaffold; written by F2 (the build plan §2-A #27–#33, §3.4); the editor's limits are added
-in 2.1.*
+The rules behind every strength workout — the ready-made ones of 2.0, your own from 2.1, shared ones from 2.3 — as
+`js/core/strength.js`, `js/core/library.js`, `js/train/strength-summary.js` and `js/train/strength-records.js` apply
+them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are added in 2.1.
+- **A workout** is an optional warm-up, 1–4 main blocks and an optional cool-down, in that order; ≤ 12 exercises a
+  block and ≤ 40 in all; at most 300 sets once played (each side counts) and about 3 hours. A block runs its
+  exercises for 1–20 rounds, with 0:00–10:00 between rounds. An exercise in a block has reps (1–100) or a time
+  (0:05–10:00), 1–10 sets, a rest after each set (0:00–10:00), "each side" or not, and a load: body weight, a weight
+  (per dumbbell; "2 × 8 kg" for a pair) or a band.
+- **Formats** — Circuit (every exercise once, round after round), Sets (all sets of one exercise, then the next),
+  Intervals (work and rest by the clock: the exercises take turns; with one exercise the rest between intervals is
+  the rest between rounds), Superset (two exercises back to back, then a rest) — only preset the editor. One rule
+  plays them all:
+  1. **Get ready** first (Workout options: Off · 5 · 10 · 15 s, default 10; Off = none).
+  2. Then, block by block, round by round, exercise by exercise, set by set: the set, then **its rest** — between two
+     sets of an exercise its rest after each set; before the next exercise the same rest; after a round's last
+     exercise the **rest between rounds** instead (never both); after a block's last set **0:15** when another block
+     follows (the cool-down too: "Next: cool-down"), nothing at the very end. A rest of 0:00 is no rest: the next set
+     starts at once.
+  3. **Each side**: left, then right, each logged as its own set. A timed set switches sides with a 5 s "Switch
+     sides"; a rep set goes to the right side at once (with Rep sets "End on their own", a 5 s switch too).
+  4. **A rep set** waits for Done; with "End on their own" it lasts reps × the exercise's tempo (3 s a rep when
+     unknown) + 5 s per side and logs the target reps. **A timed set** counts down its time.
+  5. **The 3-2-1:** a timed set (or a rep set that ends on its own) right after a rest or a get-ready of 5 s or more
+     starts at 0 — that countdown's last 3 s are its 3-2-1; anywhere else (after a rep set, after a side switch, with
+     get-ready Off, after a rest under 5 s) it gets a 3 s "Starts in" first.
+- **Loads:** a ready-made workout's weight is a suggestion: the rider's nearest dumbbell (or kettlebell) when My
+  equipment lists any, the lighter one on a tie, else the suggestion itself. His own and shared workouts keep the
+  weights they say. A band is a strength level, never kilograms: 1 Extra light · 2 Light · 3 Medium · 4 Heavy · 5 Extra
+  heavy, with a colour (yellow, red, green, blue, black, purple, orange, grey, pink; "Red · Medium", never the colour
+  alone); a workout names the rider's band (or a level, for ready-made and shared ones), which becomes his band of
+  that level, else his nearest (the lighter on a tie), else the level alone ("Medium band") when he lists no band yet.
+  A workout keeps the loads it was done with; history keeps the level and colour, not the rider's band list.
+- **"Last time"** shows the same exercise's sets from the newest earlier workout that had it (never a demo): the set
+  at the same place (per side), else the last one done.
+- **The estimate** ("About 8 min") = get-ready + the work (reps × tempo, or the time, for each side) + every rest as
+  played + 5 s per timed side switch, in whole minutes rounded to the nearest ("under 1 min" below 60 s); it does not
+  change with Rep sets. UX §5.2's example: a circuit of 3 rounds of band row 12 reps (3 s a rep), push-up 10 reps,
+  plank 0:30, 0:15 between exercises, 1:00 between rounds, get-ready 0:10 → 10 + 3 × (36 + 30 + 30) + 3 × 2 × 15 +
+  2 × 60 = 508 s → "About 8 min". "6 exercises · 18 sets" counts different exercises and sets as played (a set done
+  each side counts twice, as it is logged).
+- **Too much** (a shared workout, an old file, the editor's input before 2.1's checks): numbers are kept in range; an
+  exercise without its reps or time is left out; beyond one warm-up, four main blocks and one cool-down, the rest is
+  left out; past 40 exercises, 300 sets or 3 hours, the block that crosses the line keeps the rounds (then the
+  exercises, then the sets) that fit and later blocks are left out. An exercise this version does not know (added by a
+  newer Momentum) keeps its place.
+- **What a workout records** (always from its sets): **work time** — the time spent on sets done (a set skipped counts
+  nothing; a rep set left open until "Still there?" counts 2:00); **active time** — work, get-ready and side switches,
+  plus each rest **up to 1 minute longer than planned** (the plan with the rider's −15 s / +15 s; time waiting for him
+  to start counts as rest); pauses never count. **Sets and reps** — sets done (a timed set ended early with Done is
+  done, with the seconds held); **volume** — reps × weight, a pair of dumbbells twice, only with weights. **Calories**
+  (always "est.") — with a chest strap worn for at least half the workout (60 readings or more) and the age and weight
+  set: from heart rate (Keytel, as rides; an unknown sex averages the two formulas); else MET × weight × active hours,
+  the MET of the exercises done weighted by their time. **Load** — rated: 100 × active hours × (rating ÷ 10)²; until
+  then estimated from the workout's intensity (easy 3, steady 5, hard 7). The weekly minutes take the work time only
+  (the rider's answer to R2, §7.38); a counted workout and a strength day are defined in §7.38.
+- **Personal bests** (per exercise, PR keys `ex:<id>:reps|hold|kg|band`): **reps** — most in one set, beating every
+  earlier set done with the same or a lighter weight and band (15 light reps never beat 10 heavy ones); **hold** — the
+  longest timed set; **kg** — the heaviest weight for at least 1 rep; **band** — the strongest band of a set that met
+  its target. A best must beat an earlier value strictly (a tie keeps the earlier; the first time an exercise is done
+  sets none) and only from sets done — never a set that ended while the phone was away (§7.37), never a demo, never
+  a ride. Celebrated in this order: reps, hold, kg, band, then the exercises in workout order.
+- **My equipment** (`kv 'library'`, D33): what the rider has (body weight only, bands, mini-bands, dumbbells,
+  kettlebells; a mat, a chair or bench, a door anchor …); up to 8 bands and 6 mini-bands, each with a level, a colour
+  and an optional label (≤ 24 characters); up to 12 dumbbell weights (0.5–50 kg, in pairs or not) and 8 kettlebells
+  (2–48 kg), stored to the hundredth of a kilogram so pounds stay exact. A library saved by a newer Momentum is shown
+  but never rewritten.
 
 ### 7.37 Player timing, the away rule and recovery (2.0, ARCHITECTURE §10 D35, D36)
 *Pre-numbered by the 2.0 scaffold; written by F3 (the build plan §3.12).*

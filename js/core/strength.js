@@ -3,17 +3,25 @@
 // limits, clamp-and-drop validation (never throws; a fresh object; unknown keys and __proto__ dropped; null when
 // nothing valid is left), expandSteps() into the prep / work / rest / switch queue the engine plays, the estimate
 // and the totals. Pure: no DOM, no clock (ids take `now`). Copy is never here: views turn ids into keys.
-// S0 STUB: the final export names, shapes and limits; F2 writes the bodies and tests/strength-model.test.mjs.
+//
+// Imports: js/core/exercises.js (tempo, equipment kind) and js/core/library.js (nearestBand, nearestWeight), which
+// imports this module back for validateStrengthWorkout — so neither module uses the other's exports at import time,
+// only inside functions (ES modules resolve such a cycle in either load order).
+
+import { exerciseById } from './exercises.js';
+import { nearestBand, nearestWeight } from './library.js';
 
 /**
- * @typedef {{ kg: number, pair?: boolean } | { band: string } | { bandLevel: number } | null} ItemLoad
- *   null = body weight · { kg, pair } dumbbells or a kettlebell · { band: 'b2' } one of My equipment's bands ·
- *   { bandLevel: 3 } a band level (shared and library workouts)
+ * @typedef {{ kg: number, pair?: boolean } | { band: string, bandLevel?: number } | { bandLevel: number } | null}
+ *   ItemLoad
+ *   null = body weight · { kg, pair } dumbbells or a kettlebell (kg per dumbbell) · { band: 'b2' } one of My
+ *   equipment's bands (with an optional level hint, used when that band is gone) · { bandLevel: 3 } a band level
+ *   (shared and library workouts)
  * @typedef {{
  *   ex: string,                 // catalogue id or 'cx-…'
  *   mode: 'reps'|'time',
- *   reps: number|null,          // 1–100
- *   sec: number|null,           // 5–600
+ *   reps: number|null,          // 1–100 (mode 'reps')
+ *   sec: number|null,           // 5–600 (mode 'time')
  *   sets: number,               // 1–10 (Sets format); 1 in Circuit, Intervals and Superset
  *   restSec: number,            // 0–600: after each set (Sets) or before the next exercise (Circuit)
  *   load: ItemLoad,
@@ -35,21 +43,24 @@
  *   blocks: StrengthBlock[],    // an optional warm-up, 1–4 main, an optional cool-down
  *   exercises: object[],        // own exercises it uses, copied in (js/core/exercises.js OwnExercise)
  * }} StrengthWorkout
- * @typedef {{ reps: number|null, sec: number|null, kg: number|null, band: { level: number, colour: string }|null }} SetTarget
+ * @typedef {{ reps: number|null, sec: number|null, kg: number|null, band: { level: number, colour: string|null }|null,
+ *   pair: boolean }} SetTarget   kg per dumbbell; pair: two dumbbells ("2 × 8 kg", volume counts both)
  * @typedef {{
  *   i: number, kind: 'prep'|'work'|'rest'|'switch',
  *   sec: number|null,           // timed phases (and rep sets under repSets 'auto'); null for an open rep set
- *   ex: string|null, mode: 'reps'|'time'|null, target: SetTarget|null,
+ *   ex: string|null, mode: 'reps'|'time'|null, target: SetTarget|null,   // work and switch steps; null otherwise
  *   set: number, sets: number, round: number, rounds: number, side: null|'L'|'R',
- *   block: number, blockKind: 'warmup'|'main'|'cooldown', restKind: null|'set'|'next'|'round'|'block',
+ *   block: number, blockKind: 'warmup'|'main'|'cooldown', item: number,  // item: its index in the block
+ *   restKind: null|'set'|'next'|'round'|'block',
+ *   auto: boolean,              // a rep set that ends on its own (repSets 'auto')
  *   leadInSec: number,          // the 3 s lead-in inside a timed work step not preceded by a rest of ≥ 5 s
  *   prev: object|null,          // "Last time" (strength-records.lastSets)
- *   last: boolean,
+ *   last: boolean,              // the workout's last work step
  * }} StrengthStep
  * @typedef {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto' }} StepDefaults  settings.strength
  */
 
-/** The limits of PLAN §2-A #28 (seconds where a time). */
+/** The limits of PLAN §2-A #28 (seconds where a time) and the expansion's fixed times (§3.4). */
 export const STRENGTH_LIMITS = Object.freeze({
   mainBlocks: Object.freeze({ min: 1, max: 4 }),
   itemsPerBlock: 12,
@@ -61,12 +72,17 @@ export const STRENGTH_LIMITS = Object.freeze({
   rounds: Object.freeze({ min: 1, max: 20 }),
   roundRestSec: Object.freeze({ min: 0, max: 600 }),
   blockRestSec: 15,           // between blocks
-  switchSec: 5,               // a timed per-side set's "Switch sides"
+  switchSec: 5,               // a timed per-side set's "Switch sides" (and a rep set's under repSets 'auto')
   leadInSec: 3,
   workSteps: 300,
   totalSec: 10_800,           // ≤ 3 h
   nameLength: 40,
   noteLength: 200,
+  kg: Object.freeze({ min: 0.5, max: 200 }),       // a load per dumbbell, kept to 0.01 kg (pounds survive)
+  bandLevel: Object.freeze({ min: 1, max: 5 }),    // extra light, light, medium, heavy, extra heavy
+  tempoSec: 3,                // seconds per rep when an exercise's tempo is unknown
+  repAutoExtraSec: 5,         // a rep set that ends on its own lasts reps × tempo + 5 s (per side)
+  leadInAfterSec: 5,          // a rest (or get-ready) this long ends with the 3-2-1 itself: no lead-in after it
 });
 
 export const BLOCK_KINDS = Object.freeze(['warmup', 'main', 'cooldown']);
@@ -74,67 +90,550 @@ export const BLOCK_FORMATS = Object.freeze(['circuit', 'sets', 'intervals', 'sup
 export const ITEM_MODES = Object.freeze(['reps', 'time']);
 export const INTENSITIES = Object.freeze(['easy', 'steady', 'hard']);
 export const WORKOUT_SOURCES = Object.freeze(['library', 'custom', 'shared', 'plan']);
+/** Expanded step kinds and rest kinds (PLAN §3.4). */
+export const STEP_KINDS = Object.freeze(['prep', 'work', 'rest', 'switch']);
+export const REST_KINDS = Object.freeze(['set', 'next', 'round', 'block']);
 /** Ids of workouts and exercises (PLAN §3.14). */
 export const STRENGTH_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
+/** The step defaults when settings.strength gives none (DEFAULT_SETTINGS.strength; pinned equal by the tests). */
+export const STEP_DEFAULTS = Object.freeze({ prepSec: 10, autoNext: true, repSets: 'tap' });
+
+const BAND_ID_RE = /^(b[1-8]|m[1-6])$/;
+const OWN_ID_RE = /^cx-[a-z0-9][a-z0-9-]{0,36}$/;
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const L = STRENGTH_LIMITS;
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const intIn = (v, { min, max }) => clamp(Math.round(v), min, max);
+const round2 = (v) => Math.round(v * 100) / 100;
+
+// ---- validation -------------------------------------------------------------------------------------------------
+
 /**
- * Validate one item. @param {unknown} raw @returns {StrengthItem|null}
+ * Validate one item: an exercise id (catalogue or own, by its form: a newer app's exercise is kept), a mode (inferred
+ * from reps / sec when missing), its dose clamped to the limits (a missing reps or seconds drops the item), sets 1–10
+ * (default 1), rest 0–600 s (default 0), a load and the each-side flag.
+ * @param {unknown} raw
+ * @returns {StrengthItem|null}
  */
 export function validateItem(raw) {
-  void raw;
+  if (!isObj(raw)) return null;
+  const ex = typeof raw.ex === 'string' && STRENGTH_ID_RE.test(raw.ex) ? raw.ex : null;
+  if (!ex) return null;
+  const mode = ITEM_MODES.includes(raw.mode) ? raw.mode
+    : isNum(raw.reps) ? 'reps' : isNum(raw.sec) ? 'time' : null;
+  if (mode === 'reps' && !isNum(raw.reps)) return null;
+  if (mode === 'time' && !isNum(raw.sec)) return null;
+  if (!mode) return null;
+  return {
+    ex,
+    mode,
+    reps: mode === 'reps' ? intIn(raw.reps, L.reps) : null,
+    sec: mode === 'time' ? intIn(raw.sec, L.sec) : null,
+    sets: isNum(raw.sets) ? intIn(raw.sets, L.sets) : 1,
+    restSec: isNum(raw.restSec) ? intIn(raw.restSec, L.restSec) : 0,
+    load: validateLoad(raw.load),
+    perSide: raw.perSide === true,
+  };
+}
+
+/** A load: kg (> 0; 0.5–200, to 0.01 kg) with pair, else a band id and / or a band level, else null (body weight). */
+function validateLoad(raw) {
+  if (!isObj(raw)) return null;
+  if (isNum(raw.kg)) {
+    return raw.kg > 0 ? { kg: round2(clamp(raw.kg, L.kg.min, L.kg.max)), pair: raw.pair === true } : null;
+  }
+  const band = typeof raw.band === 'string' && BAND_ID_RE.test(raw.band) ? raw.band : null;
+  const level = isNum(raw.bandLevel) ? intIn(raw.bandLevel, L.bandLevel) : null;
+  if (band && level !== null) return { band, bandLevel: level };
+  if (band) return { band };
+  if (level !== null) return { bandLevel: level };
   return null;
 }
 
 /**
- * Validate one block (its items validated, ≤ 12 kept). @param {unknown} raw @returns {StrengthBlock|null}
+ * Validate one block: kind (else 'main'), format (else 'circuit' with rounds > 1, 'sets' otherwise), rounds 1–20
+ * (default 1), round rest 0–600 s (default 0), its items validated and the first 12 kept; null without an item.
+ * @param {unknown} raw
+ * @returns {StrengthBlock|null}
  */
 export function validateBlock(raw) {
-  void raw;
-  return null;
+  if (!isObj(raw)) return null;
+  const items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 4 * L.itemsPerBlock).map(validateItem)
+    .filter(Boolean).slice(0, L.itemsPerBlock);
+  if (!items.length) return null;
+  const rounds = isNum(raw.rounds) ? intIn(raw.rounds, L.rounds) : 1;
+  return {
+    kind: BLOCK_KINDS.includes(raw.kind) ? raw.kind : 'main',
+    format: BLOCK_FORMATS.includes(raw.format) ? raw.format : rounds > 1 ? 'circuit' : 'sets',
+    rounds,
+    roundRestSec: isNum(raw.roundRestSec) ? intIn(raw.roundRestSec, L.roundRestSec) : 0,
+    items,
+  };
 }
 
 /**
  * Validate a strength workout: clamp and drop, never throw; null when no main block with an item is left.
+ * - id (STRENGTH_ID_RE) required; a name (controls and bidi overrides stripped, spaces collapsed, ≤ 40 characters)
+ *   required except for a library workout (`st-…`), whose name is always null (its copy key names it);
+ * - note ≤ 200, lang (a language tag, default 'en'), source (default 'library' for `st-…`, else 'custom'; 'library'
+ *   only with an `st-…` id), intensity (default 'steady');
+ * - blocks: the first warm-up, the first four main blocks and the first cool-down, in that order (other blocks
+ *   dropped); ≤ 40 items in all (later items dropped); then ≤ 300 work steps and ≤ 3 h of blocks (the estimate without
+ *   get-ready): the block that crosses a limit keeps the rounds, then the items, then the sets that fit, later blocks
+ *   are dropped;
+ * - exercises: the own exercises (`cx-…`) the items use, as plain data (a later release validates their fields).
+ * An exercise this app does not know keeps its place unless `exerciseKnown` is given (then such items are dropped).
  * @param {unknown} raw
+ * @param {{ exerciseKnown?: ((id: string, workout: object) => boolean)|null,
+ *   tempoOf?: ((ex: string) => { down: number, up: number, hold: number }|null)|null }} [opts]
  * @returns {StrengthWorkout|null}
  */
-export function validateStrengthWorkout(raw) {
-  void raw;
-  return null;
+export function validateStrengthWorkout(raw, { exerciseKnown = null, tempoOf = null } = {}) {
+  try {
+    return validateWorkoutInner(raw, { exerciseKnown, tempoOf });
+  } catch {
+    return null;   // never throws, whatever a getter or a proxy does
+  }
+}
+
+function validateWorkoutInner(raw, { exerciseKnown, tempoOf }) {
+  if (!isObj(raw)) return null;
+  const id = typeof raw.id === 'string' && STRENGTH_ID_RE.test(raw.id) ? raw.id : null;
+  if (!id) return null;
+  const library = id.startsWith('st-');
+  // 'library' only for a library id (its name is a copy key); any other id that says so is the rider's own
+  const source = WORKOUT_SOURCES.includes(raw.source) && (raw.source !== 'library' || library) ? raw.source
+    : library ? 'library' : 'custom';
+  const typed = cleanText(raw.name, L.nameLength);
+  const name = source === 'library' ? null : typed || null;
+  if (name === null && source !== 'library' && !library) return null;
+  const own = ownExercises(raw.exercises);
+  const known = typeof exerciseKnown === 'function'
+    ? (item) => own.has(item.ex) || exerciseKnown(item.ex, raw) === true : () => true;
+  const all = (Array.isArray(raw.blocks) ? raw.blocks : []).slice(0, 24).map(validateBlock).filter(Boolean)
+    .map((b) => ({ ...b, items: b.items.filter(known) })).filter((b) => b.items.length);
+  const warmup = all.find((b) => b.kind === 'warmup');
+  const mains = all.filter((b) => b.kind === 'main').slice(0, L.mainBlocks.max);
+  const cooldown = all.find((b) => b.kind === 'cooldown');
+  if (!mains.length) return null;
+  const ordered = [warmup, ...mains, cooldown].filter(Boolean);
+  const blocks = fitBlocks(capItems(ordered), { tempoOf, own });
+  if (!blocks.some((b) => b.kind === 'main')) return null;
+  const used = new Set(blocks.flatMap((b) => b.items.map((it) => it.ex)));
+  return {
+    id,
+    name,
+    note: cleanText(raw.note, L.noteLength, { multiline: true }),
+    lang: typeof raw.lang === 'string' && raw.lang.length <= 35 && LANG_RE.test(raw.lang) ? raw.lang : 'en',
+    source,
+    intensity: INTENSITIES.includes(raw.intensity) ? raw.intensity : 'steady',
+    blocks,
+    exercises: [...own.values()].filter((x) => used.has(x.id)).slice(0, L.items),
+  };
+}
+
+/** The first 40 items of the workout, in order; blocks left empty are dropped. */
+function capItems(blocks) {
+  let left = L.items;
+  const out = [];
+  for (const b of blocks) {
+    if (left <= 0) break;
+    const items = b.items.slice(0, left);
+    left -= items.length;
+    out.push(items.length === b.items.length ? b : { ...b, items });
+  }
+  return out;
 }
 
 /**
- * The queue the engine plays (PLAN §3.4 expansion rule): `prep` first, then per block, round, item, set (and side) a
- * `work` step and its rest; loads resolved against My equipment; `prev` fills "Last time".
+ * Keeps blocks while the work steps (≤ 300) and the blocks' estimate (≤ 3 h, block rests included) fit; the first
+ * block that does not fit keeps as many rounds as fit, else its first items (one round), else its first item's sets;
+ * the blocks after it are dropped.
+ */
+function fitBlocks(blocks, ctx) {
+  const out = [];
+  let steps = 0;
+  let sec = 0;
+  for (const block of blocks) {
+    const gap = out.length ? L.blockRestSec : 0;
+    const fits = (b) => {
+      const f = blockFigures(b, ctx);
+      return steps + f.steps <= L.workSteps && sec + gap + f.sec <= L.totalSec ? f : null;
+    };
+    let kept = block;
+    let got = fits(kept);
+    if (got) {
+      out.push(kept);
+      steps += got.steps;
+      sec += gap + got.sec;
+      continue;
+    }
+    for (let r = block.rounds - 1; r >= 1 && !got; r -= 1) got = fits(kept = { ...block, rounds: r });
+    for (let n = block.items.length - 1; n >= 1 && !got; n -= 1) {
+      got = fits(kept = { ...block, rounds: 1, items: block.items.slice(0, n) });
+    }
+    for (let s = block.items[0].sets - 1; s >= 1 && !got; s -= 1) {
+      got = fits(kept = { ...block, rounds: 1, items: [{ ...block.items[0], sets: s }] });
+    }
+    if (got) out.push(kept);
+    break;
+  }
+  return out;
+}
+
+/** Work steps and estimated seconds of one block (rests inside it; no rest after its last set; no switch times
+ * for rep sets — the estimate's rule). */
+function blockFigures(block, ctx) {
+  let steps = 0;
+  let round = 0;
+  block.items.forEach((it, k) => {
+    const sides = it.perSide ? 2 : 1;
+    steps += it.sets * sides;
+    round += it.sets * sides * workSecOf(it, ctx) + (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
+    round += (it.sets - 1) * it.restSec + (k < block.items.length - 1 ? it.restSec : 0);
+  });
+  return { steps: steps * block.rounds, sec: round * block.rounds + (block.rounds - 1) * block.roundRestSec };
+}
+
+/** Own exercises copied into a workout: plain data under a `cx-…` id (first one of an id kept). */
+function ownExercises(list) {
+  const out = new Map();
+  for (const x of Array.isArray(list) ? list.slice(0, 4 * L.items) : []) {
+    if (!isObj(x) || typeof x.id !== 'string' || !OWN_ID_RE.test(x.id) || out.has(x.id)) continue;
+    const copy = plainData(x, 0);
+    if (copy) out.set(x.id, copy);
+  }
+  return out;
+}
+
+/** A JSON-safe copy (plain objects, arrays, strings, finite numbers, booleans, null), unsafe keys dropped. */
+function plainData(v, depth) {
+  if (v === null || typeof v === 'boolean') return v;
+  if (typeof v === 'string') return v.slice(0, 4000);
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (depth > 6) return null;
+  if (Array.isArray(v)) return v.slice(0, 100).map((x) => plainData(x, depth + 1) ?? null);
+  if (!isObj(v)) return null;
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) return null;
+  const out = {};
+  for (const key of Object.keys(v).slice(0, 100)) {
+    if (UNSAFE_KEYS.has(key)) continue;
+    const x = plainData(v[key], depth + 1);
+    if (x !== undefined) out[key] = x;
+  }
+  return out;
+}
+
+/** Typed text: controls and bidi overrides stripped, trimmed, at most `max` characters (code points). One line
+ * (spaces collapsed) unless `multiline` (line breaks kept). */
+function cleanText(v, max, { multiline = false } = {}) {
+  if (typeof v !== 'string') return '';
+  let s = v.replace(/[‪-‮⁦-⁩‎‏؜]/g, '').replace(/\r\n?/g, '\n');
+  s = multiline
+    ? s.replace(/[\t\v\f]/g, ' ').replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, '')
+    : s.replace(/\s+/g, ' ').replace(/[\u0000-\u001F\u007F-\u009F]/g, '');
+  return Array.from(s.trim()).slice(0, max).join('').trim();
+}
+
+// ---- the queue ----------------------------------------------------------------------------------------------------
+
+/** settings.strength → the step defaults: prepSec 0–60 s (0 = no get-ready), autoNext, repSets. */
+function stepDefaults(d) {
+  const src = isObj(d) ? d : {};
+  return {
+    prepSec: isNum(src.prepSec) ? clamp(Math.round(src.prepSec), 0, 60) : STEP_DEFAULTS.prepSec,
+    autoNext: typeof src.autoNext === 'boolean' ? src.autoNext : STEP_DEFAULTS.autoNext,
+    repSets: src.repSets === 'auto' ? 'auto' : 'tap',
+  };
+}
+
+/**
+ * The rest after one set (PLAN §3.4), or null when none follows: 'set' (more sets of this item: its restSec),
+ * 'next' (the next item of the round: its restSec), 'round' (another round follows: the block's round rest),
+ * 'block' (another block follows: 15 s), nothing after the workout's last set or after a left side. A rest of 0 s is
+ * no rest.
+ * @param {StrengthWorkout} workout a validated workout
+ * @param {{ block: number, round: number, item: number, set: number, side?: null|'L'|'R' }} at
+ * @returns {{ kind: 'set'|'next'|'round'|'block', sec: number }|null}
+ */
+export function restAfter(workout, { block: b, round: r, item: k, set: s, side = null }) {
+  const blocks = workout?.blocks;
+  const block = blocks?.[b];
+  const item = block?.items?.[k];
+  if (!item || side === 'L') return null;
+  let rest;
+  if (s < item.sets) rest = { kind: 'set', sec: item.restSec };
+  else if (k < block.items.length - 1) rest = { kind: 'next', sec: item.restSec };
+  else if (r < block.rounds) rest = { kind: 'round', sec: block.roundRestSec };
+  else if (b < blocks.length - 1) rest = { kind: 'block', sec: L.blockRestSec };
+  else return null;
+  return isNum(rest.sec) && rest.sec > 0 ? rest : null;
+}
+
+/** The skeleton of the queue: prep, then per block, round, item, set and side a work step, the switch between two
+ * sides (timed sets, and rep sets under repSets 'auto') and the rest after the set. */
+function skeleton(w, { prepSec, repSets }) {
+  const out = [];
+  if (prepSec > 0) out.push({ kind: 'prep', sec: prepSec, b: 0, r: 1, k: 0, s: 1 });
+  w.blocks.forEach((block, b) => {
+    for (let r = 1; r <= block.rounds; r += 1) {
+      block.items.forEach((item, k) => {
+        for (let s = 1; s <= item.sets; s += 1) {
+          const at = { b, r, k, s };
+          if (item.perSide) {
+            out.push({ kind: 'work', ...at, side: 'L' });
+            if (item.mode === 'time' || repSets === 'auto') {
+              out.push({ kind: 'switch', sec: L.switchSec, ...at, side: 'R' });
+            }
+            out.push({ kind: 'work', ...at, side: 'R' });
+          } else {
+            out.push({ kind: 'work', ...at, side: null });
+          }
+          const rest = restAfter(w, { block: b, round: r, item: k, set: s });
+          if (rest) out.push({ kind: 'rest', sec: rest.sec, restKind: rest.kind, ...at, side: null });
+        }
+      });
+    }
+  });
+  return out;
+}
+
+/**
+ * The queue the engine plays (PLAN §3.4 expansion rule): `prep` first (the get-ready setting; none at 0), then per
+ * block, round, item, set (and side) a `work` step, then a `rest` of the item's restSec — the rest after the last
+ * item of a round is the round rest, the last set of a block is followed by a 15 s `block` rest when another block
+ * follows and by nothing at the end; a rest of 0 s is left out. Each side: `work L`, then `work R` — with a 5 s
+ * `switch` between them for a timed set (and for a rep set under repSets 'auto'). A rep set under repSets 'auto'
+ * lasts reps × tempo + 5 s (`auto: true`). A timed work step (or an auto-ending rep set) gets a 3 s lead-in unless a
+ * rest or a get-ready of ≥ 5 s comes right before it (its last 3 s are the 3-2-1). Loads resolve against My
+ * equipment (`itemTarget`); `prev` (strength-records.lastSets) fills "Last time": the earlier set with the same
+ * place among that exercise's sets (per side), else the last one. Not a valid workout → [].
  * @param {StrengthWorkout} workout
- * @param {{ equipment?: object|null, defaults?: Partial<StepDefaults>, prev?: Record<string, object[]> }} [opts]
+ * @param {{ equipment?: object|null, defaults?: Partial<StepDefaults>, prev?: Record<string, object[]>,
+ *   tempoOf?: ((ex: string) => { down: number, up: number, hold: number }|null)|null }} [opts]
  * @returns {StrengthStep[]}
  */
-export function expandSteps(workout, { equipment = null, defaults = {}, prev = {} } = {}) {
-  void workout; void equipment; void defaults; void prev;
-  return [];
+export function expandSteps(workout, { equipment = null, defaults = {}, prev = {}, tempoOf = null } = {}) {
+  const w = validateStrengthWorkout(workout, { tempoOf });
+  if (!w) return [];
+  const d = stepDefaults(defaults);
+  const ctx = { tempoOf, own: ownMap(w) };
+  const raw = skeleton(w, d);
+  let lastWork = -1;
+  raw.forEach((x, i) => { if (x.kind === 'work') lastWork = i; });
+  const firstWork = raw.find((x) => x.kind === 'work');
+  const seen = new Map();
+  const targets = new Map();
+  return raw.map((x, i) => {
+    const at = x.kind === 'prep' ? firstWork : x;
+    const block = w.blocks[at.b];
+    const item = block.items[at.k];
+    const base = {
+      i, kind: x.kind, sec: null, ex: null, mode: null, target: null,
+      set: at.s, sets: item.sets, round: at.r, rounds: block.rounds, side: x.kind === 'rest' ? null : x.side ?? null,
+      block: at.b, blockKind: block.kind, item: at.k, restKind: null, auto: false, leadInSec: 0, prev: null,
+      last: i === lastWork,
+    };
+    if (x.kind === 'prep') return { ...base, side: null, sec: x.sec };
+    if (x.kind === 'rest') return { ...base, sec: x.sec, restKind: x.restKind };
+    const key = `${at.b}:${at.k}`;
+    if (!targets.has(key)) targets.set(key, itemTarget(item, { equipment, workout: w }));
+    const target = { ...targets.get(key), band: targets.get(key).band ? { ...targets.get(key).band } : null };
+    if (x.kind === 'switch') return { ...base, sec: x.sec, ex: item.ex, mode: item.mode, target };
+    const auto = item.mode === 'reps' && d.repSets === 'auto';
+    const timed = item.mode === 'time' || auto;
+    const before = raw[i - 1];
+    const countdown = before && (before.kind === 'rest' || before.kind === 'prep') && before.sec >= L.leadInAfterSec;
+    const n = seen.get(`${item.ex}|${x.side}`) ?? 0;
+    seen.set(`${item.ex}|${x.side}`, n + 1);
+    return {
+      ...base, ex: item.ex, mode: item.mode, target, auto,
+      sec: item.mode === 'time' ? item.sec : auto ? item.reps * repSecOf(item.ex, ctx) + L.repAutoExtraSec : null,
+      leadInSec: timed && !countdown ? L.leadInSec : 0,
+      prev: lastTimeFor(prev?.[item.ex], x.side, n),
+    };
+  });
+}
+
+/** "Last time" for the n-th set (0-based) of an exercise on a side: the earlier sets on that side (all of them when
+ * none was on that side), the same place when it exists, else the last one. */
+function lastTimeFor(list, side, n) {
+  if (!Array.isArray(list) || !list.length) return null;
+  const valid = list.filter(isObj);
+  const same = valid.filter((e) => (e.side ?? null) === (side ?? null));
+  const pool = same.length ? same : valid;
+  return pool[n] ?? pool[pool.length - 1] ?? null;
 }
 
 /**
- * The estimate in seconds (PLAN §3.4): get-ready + Σ work (reps × tempo, 3 s a rep when unknown, or seconds, per
- * side) + Σ rests + 5 s per timed side switch. Shown as whole minutes ("under 1 min" below 60 s).
+ * The target of an item's sets: reps or seconds, the load resolved against My equipment. A weight hint of a library
+ * or plan workout snaps to the rider's nearest dumbbell (or kettlebell, by the exercise's equipment) when he lists
+ * any, else stays as it is; an own or shared workout's weight is kept as typed. A band: the rider's band of that id,
+ * else his band nearest to the level hint, else the level alone (`colour: null`: no band of his listed yet).
+ * @param {StrengthItem} item
+ * @param {{ equipment?: object|null, workout?: StrengthWorkout|null }} [opts]
+ * @returns {SetTarget}
+ */
+export function itemTarget(item, { equipment = null, workout = null } = {}) {
+  const out = {
+    reps: item?.mode === 'reps' && isNum(item.reps) ? item.reps : null,
+    sec: item?.mode === 'time' && isNum(item.sec) ? item.sec : null,
+    kg: null, band: null, pair: false,
+  };
+  const load = item?.load;
+  if (!isObj(load)) return out;
+  if (isNum(load.kg) && load.kg > 0) {
+    out.pair = load.pair === true;
+    out.kg = resolveKg(item, load.kg, equipment, workout);
+    return out;
+  }
+  const band = resolveBand(item, load, equipment, workout);
+  if (band) out.band = { level: band.level, colour: band.colour };
+  return out;
+}
+
+/** A weight: a library or plan hint snapped to the rider's nearest of the exercise's kind, else as it is. */
+function resolveKg(item, kg, equipment, workout) {
+  if (workout?.source !== 'library' && workout?.source !== 'plan') return kg;
+  const info = exerciseInfo(item.ex, workout);
+  const kinds = [info.equip, ...info.equipAlt].filter((k) => k === 'dumbbell' || k === 'kettlebell');
+  for (const kind of kinds.length ? kinds : ['dumbbell']) {
+    const mine = nearestWeight(equipment, kg, { kind });
+    if (mine !== null) return mine;
+  }
+  return kg;
+}
+
+/** A band: the rider's band of that id, else his nearest to the level hint, else the level alone (id null, colour
+ * null); null when nothing is known. Mini-bands for an 'm…' id or a mini-band exercise. */
+function resolveBand(item, load, equipment, workout) {
+  const mini = typeof load.band === 'string' ? load.band.startsWith('m')
+    : exerciseInfo(item.ex, workout).equip === 'miniband';
+  const list = Array.isArray(equipment?.[mini ? 'minibands' : 'bands']) ? equipment[mini ? 'minibands' : 'bands'] : [];
+  const mine = typeof load.band === 'string'
+    ? list.find((b) => isObj(b) && b.id === load.band && isNum(b.level)) : null;
+  const level = isNum(load.bandLevel) ? load.bandLevel : null;
+  const band = mine ?? (level !== null ? nearestBand(equipment, level, { mini }) : null);
+  if (band) return { id: band.id, level: band.level, colour: typeof band.colour === 'string' ? band.colour : null };
+  return level !== null ? { id: null, level, colour: null } : null;
+}
+
+/**
+ * The workout as it is run (record.strength.workout, "the plan as run"): a validated copy whose loads are the ones
+ * the rider uses — a library or plan weight hint snapped as itemTarget() does, a band level (or a band that is gone)
+ * turned into his nearest band `{ band: id, bandLevel: its level }`; a level with no band listed stays a level, a band
+ * that is gone without a level becomes body weight. Not a valid workout → null.
  * @param {StrengthWorkout} workout
- * @param {{ defaults?: Partial<StepDefaults>, tempoOf?: (ex: string) => { down: number, up: number, hold: number }|null }} [opts]
+ * @param {{ equipment?: object|null }} [opts]
+ * @returns {StrengthWorkout|null}
+ */
+export function resolveLoads(workout, { equipment = null } = {}) {
+  const w = validateStrengthWorkout(workout);
+  if (!w) return null;
+  const loadOf = (it) => {
+    const load = it.load;
+    if (!load) return null;
+    if (isNum(load.kg)) return { kg: resolveKg(it, load.kg, equipment, w), pair: load.pair === true };
+    const band = resolveBand(it, load, equipment, w);
+    if (!band) return null;
+    return band.id ? { band: band.id, bandLevel: band.level } : { bandLevel: band.level };
+  };
+  return { ...w, blocks: w.blocks.map((b) => ({ ...b, items: b.items.map((it) => ({ ...it, load: loadOf(it) })) })) };
+}
+
+/** The equipment and tempo an exercise id has: the catalogue's, else the workout's own exercise, else none. */
+function exerciseInfo(ex, workout) {
+  const cat = exerciseById(ex);
+  const own = cat ? null : (Array.isArray(workout?.exercises) ? workout.exercises : []).find((x) => x?.id === ex);
+  const src = cat ?? own ?? {};
+  return {
+    equip: typeof src.equip === 'string' ? src.equip : 'none',
+    equipAlt: Array.isArray(src.equipAlt) ? src.equipAlt : [],
+    tempo: isObj(src.tempo) ? src.tempo : null,
+  };
+}
+
+function ownMap(w) {
+  return new Map((w.exercises ?? []).map((x) => [x.id, x]));
+}
+
+/** Seconds a rep takes: `tempoOf(ex)` when given, else the catalogue's tempo (down + up + hold), else 3 s. */
+function repSecOf(ex, { tempoOf, own } = {}) {
+  const fromOpt = typeof tempoOf === 'function' ? tempoOf(ex) : null;
+  const tempo = isObj(fromOpt) ? fromOpt : exerciseById(ex)?.tempo ?? own?.get?.(ex)?.tempo ?? null;
+  if (isObj(tempo)) {
+    const sum = [tempo.down, tempo.up, tempo.hold].reduce((a, v) => a + (isNum(v) && v > 0 ? v : 0), 0);
+    if (sum > 0) return sum;
+  }
+  return L.tempoSec;
+}
+
+/** A work set's estimated seconds: reps × seconds per rep, or its seconds (one side). */
+function workSecOf(item, ctx) {
+  return item.mode === 'time' ? item.sec : item.reps * repSecOf(item.ex, ctx);
+}
+
+// ---- estimate and totals ------------------------------------------------------------------------------------------
+
+/** Sums of a validated workout's plan: work (reps × tempo or seconds, per side), rests, timed side switches. */
+function planSums(w, { prepSec, tempoOf }) {
+  const ctx = { tempoOf, own: ownMap(w) };
+  const sums = { prepSec, workSec: 0, restSec: 0, switchSec: 0, sets: 0 };
+  for (const x of skeleton(w, { prepSec, repSets: 'tap' })) {
+    if (x.kind === 'rest') sums.restSec += x.sec;
+    else if (x.kind === 'switch') sums.switchSec += x.sec;
+    else if (x.kind === 'work') {
+      sums.sets += 1;
+      sums.workSec += workSecOf(w.blocks[x.b].items[x.k], ctx);
+    }
+  }
+  return sums;
+}
+
+/**
+ * The estimate in seconds (PLAN §3.4): get-ready + Σ work (reps × tempo — the catalogue's down + up + hold, 3 s a rep
+ * when unknown — or seconds, per side) + Σ rests (as expandSteps places them) + 5 s per timed side switch. The same
+ * whatever repSets says. Shown as whole minutes (estimateMinutes). Not a valid workout → 0.
+ * @param {StrengthWorkout} workout
+ * @param {{ defaults?: Partial<StepDefaults>,
+ *   tempoOf?: (ex: string) => { down: number, up: number, hold: number }|null }} [opts]
  * @returns {number}
  */
-export function estimateSec(workout, { defaults = {} } = {}) {
-  void workout; void defaults;
-  return 0;
+export function estimateSec(workout, { defaults = {}, tempoOf = null } = {}) {
+  const w = validateStrengthWorkout(workout, { tempoOf });
+  if (!w) return 0;
+  const s = planSums(w, { prepSec: stepDefaults(defaults).prepSec, tempoOf });
+  return s.prepSec + s.workSec + s.restSec + s.switchSec;
 }
 
 /**
- * Totals of a workout as planned: exercises (distinct ids), work sets, planned work and rest seconds.
- * @param {StrengthWorkout} workout
- * @returns {{ exercises: number, sets: number, workSec: number, restSec: number }}
+ * The estimate as whole minutes, rounded to the nearest (508 s → 8); 0 below 60 s, which views show as "under 1 min".
+ * @param {number} sec
+ * @returns {number}
  */
-export function workoutTotals(workout) {
-  void workout;
-  return { exercises: 0, sets: 0, workSec: 0, restSec: 0 };
+export function estimateMinutes(sec) {
+  return isNum(sec) && sec >= 60 ? Math.round(sec / 60) : 0;
+}
+
+/**
+ * Totals of a workout as planned: exercises (distinct ids), work sets (each side counts, as each is logged), planned
+ * work, rest and timed-switch seconds (without get-ready). Not a valid workout → zeros.
+ * @param {StrengthWorkout} workout
+ * @param {{ tempoOf?: (ex: string) => { down: number, up: number, hold: number }|null }} [opts]
+ * @returns {{ exercises: number, sets: number, workSec: number, restSec: number, switchSec: number }}
+ */
+export function workoutTotals(workout, { tempoOf = null } = {}) {
+  const w = validateStrengthWorkout(workout, { tempoOf });
+  if (!w) return { exercises: 0, sets: 0, workSec: 0, restSec: 0, switchSec: 0 };
+  const s = planSums(w, { prepSec: 0, tempoOf });
+  const exercises = new Set(w.blocks.flatMap((b) => b.items.map((it) => it.ex))).size;
+  return { exercises, sets: s.sets, workSec: s.workSec, restSec: s.restSec, switchSec: s.switchSec };
 }
 
 /**
