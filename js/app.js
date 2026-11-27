@@ -24,7 +24,7 @@ import * as exporter from './data/export.js';
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
-import { initRace, raceRecordFor } from './ui/race.js';   // 1.4 race your past self (UX §7.28, D24)
+import { initRace, raceRecordFor, raceRecoveryDiscarded } from './ui/race.js';   // 1.4 race your past self (D24)
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 
@@ -2258,6 +2258,7 @@ async function runCrashRecovery() {
       else await clearActiveRide();
     } else if (choice === 'discard') {
       await clearActiveRide();
+      raceRecoveryDiscarded(ctx);   // 1.4: the race chosen for the discarded ride is used up (UX §7.28)
     }
   } catch (err) {
     console.error('[app] crash recovery failed', err);

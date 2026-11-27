@@ -458,3 +458,24 @@ test('spec and shell: UX §7.28, D24, the contract, PRECACHE and the hooks are t
     assert.ok(block.includes(cls), cls);
   }
 });
+
+test('the live chip\'s CSS: no clipped descenders; a narrow hero keeps its context beside the final gap', () => {
+  const css = read('css/app.css');
+  const block = css.slice(css.indexOf('16. 1.4 RACE YOUR PAST SELF'));
+  const rule = (sel) => {
+    const at = block.indexOf(`\n${sel} {`);
+    assert.ok(at >= 0, `no rule ${sel}`);
+    return block.slice(at, block.indexOf('}', at));
+  };
+  // the ellipsis parts clip whatever leaves their line box: "Side by side", "Your past self stopped here"
+  for (const sel of ['.race__main', '.race__aux']) assert.match(rule(sel), /overflow: hidden/);
+  const lh = Number(rule('.race').match(/line-height: ([\d.]+)/)?.[1]);
+  assert.ok(lh >= 1.3, `.race line-height ${lh}`);
+  // the end hides the hero's context only where the chip keeps its words (≥ 340 px) or shows a line result
+  const at = block.indexOf('.hero__foot:has(> .race--end:not([hidden])) > .hero__ctx { display: none; }');
+  assert.ok(at > 0, 'the end rule');
+  assert.match(block.slice(block.lastIndexOf('@container', at), at), /^@container \(min-width: 340px\) \{\n\s*$/,
+    'only inside @container (min-width: 340px)');
+  assert.ok(block.includes('.hero__foot:has(> .race--done:not([hidden])) > .hero__ctx { display: none; }'));
+  assert.match(read('js/ui/race.js'), /m\.phase === 'done' && 'race--done'/, 'race.js marks a reached line');
+});

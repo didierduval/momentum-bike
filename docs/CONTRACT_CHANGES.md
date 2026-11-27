@@ -835,8 +835,10 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   the time gap, a crossing and the lead lines (margin, first minute, once a minute), the ghost ending first, pauses,
   imperial, a ghost without a distance stream, a deleted or demo ghost, best-over-distance selection and the line, the
   stored result and its copy; `goals.race` validation in `tests/settings.test.mjs`; the lifecycle of `js/ui/race.js`
-  (armed at the ride's start, cleared by a save or a discard, back with Undo and "Resume ride", the crash-recovery
-  save, a deleted ghost) in `tests/race.test.mjs`.
+  (armed at the ride's start, cleared by a save or a discard, back with Undo and "Resume ride" — none for a ride that
+  had none, no second end toast or lead line, none after a reload — a race chosen meanwhile kept, the crash-recovery
+  save and Discard, a deleted ghost) in `tests/race.test.mjs`; the chip's CSS (no clipped descenders, the end's
+  context rule) in `tests/ghost.test.mjs`.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

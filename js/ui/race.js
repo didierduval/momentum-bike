@@ -51,6 +51,7 @@ export function initRace(ctx) {
   ctx.recorder.on('state', onRideState);
   ctx.recorder.on('sample', onRideSample);
   ctx.events?.on?.('ride-saved', onRideSaved);
+  ctx.events?.on?.('ride-resumed', onRideResumed);
   onRideState({ state: ctx.recorder.state });
 }
 
@@ -78,26 +79,53 @@ function onRideSaved(p) {
 }
 
 /**
- * A ride was saved or discarded: its race is used up. goals.race is cleared when the ride took it from there (a ride
- * taken back by Undo or "Resume ride" raced its own, and a race chosen since stays for the next ride); the race is
- * remembered for the ride's comeback (same start).
+ * "Resume ride" after a reload (js/app.js emits 'ride-resumed' right after it restored the ride): this page never saw
+ * the ride's race, which its save used up, so the ride goes on without one, and a race chosen since stays for the
+ * next ride (UX §7.28). A comeback in the same page already races what it raced (ctl.kept).
  */
-function used(a) {
-  if (a?.race) ctl.kept = { startedAt: a.startedAt, race: a.race };
-  if (a?.fromSetting) clearRaceSetting();
+function onRideResumed() {
+  const a = ctl.active;
+  if (!a?.fromSetting || a.startedAt !== ctl.ctx.recorder.startedAt) return;
+  ctl.seq += 1;   // a ghost still loading is dropped
+  Object.assign(a, { race: null, taken: null, fromSetting: false, ghost: null, ghostRide: null });
 }
 
-function clearRaceSetting() {
+/**
+ * A ride was saved or discarded: its race is used up. goals.race is cleared when the ride took it from there and it
+ * still names that race (a race chosen since stays for the next ride; a ride taken back by Undo or "Resume ride"
+ * races its own). The ride's race (none included), lead and end are kept for its comeback (same start), so the
+ * comeback neither takes the next ride's race nor repeats the end toast or a lead line.
+ */
+function used(a) {
+  if (isNum(a?.startedAt)) ctl.kept = { startedAt: a.startedAt, race: a.race ?? null, lead: a.lead, ended: a.ended };
+  if (a?.fromSetting) clearRaceSetting(a.taken);
+}
+
+/** Clear goals.race; with `taken` (the race a ride took at its start) only while the setting still names it. */
+function clearRaceSetting(taken) {
   const ctx = ctl.ctx;
-  if (ctx.settings?.goals?.race) quiet(ctx.saveSettings?.({ goals: { race: null } }), 'clearing goals.race');
+  const now = validateRace(ctx.settings?.goals?.race);
+  if (!now || (taken !== undefined && (now.rideId !== taken?.rideId || now.distanceM !== taken?.distanceM))) return;
+  quiet(ctx.saveSettings?.({ goals: { race: null } }), 'clearing goals.race');
+}
+
+/**
+ * Crash recovery's Discard (js/app.js): the ride the race was chosen for is thrown away, so goals.race is used up as
+ * it is by any discarded ride (UX §7.28). Nothing while a ride is in progress.
+ * @param {object} ctx
+ */
+export function raceRecoveryDiscarded(ctx) {
+  if (ctl?.ctx !== ctx || ctl.active) return;
+  clearRaceSetting();
 }
 
 function arm(startedAt) {
   const seq = ++ctl.seq;
-  const comeback = ctl.kept?.startedAt === startedAt;
-  const race = comeback ? ctl.kept.race : validateRace(ctl.ctx.settings?.goals?.race);
-  ctl.active = { startedAt, race, fromSetting: !comeback, ghost: null, ghostRide: null, mine: null, mineN: -1,
-    lead: new LeadTracker(), ended: null };
+  const kept = ctl.kept?.startedAt === startedAt ? ctl.kept : null;   // Undo or "Resume ride": the same ride back
+  const taken = kept ? null : validateRace(ctl.ctx.settings?.goals?.race);
+  const race = kept ? kept.race : taken;
+  ctl.active = { startedAt, race, taken, fromSetting: !kept, ghost: null, ghostRide: null, mine: null, mineN: -1,
+    lead: kept?.lead ?? new LeadTracker(), ended: kept?.ended ?? null };
   if (!race) return;
   loadGhost(ctl.ctx, race).then((g) => {
     const a = ctl.active;
@@ -440,8 +468,8 @@ export function createRaceChip(ctx, heroEl) {
       const next = JSON.stringify([m.look, m.phase, m.icon, mainText, auxText]);
       if (next !== sig) {
         sig = next;
-        el.className = ['race', `race--${m.look}`, m.phase !== 'racing' && 'race--end', !m.icon && 'race--plain']
-          .filter(Boolean).join(' ');
+        el.className = ['race', `race--${m.look}`, m.phase !== 'racing' && 'race--end',
+          m.phase === 'done' && 'race--done', !m.icon && 'race--plain'].filter(Boolean).join(' ');
         if (m.icon) use?.setAttribute('href', `#i-${m.icon}`);
         main.textContent = mainText;
         aux.textContent = auxText;

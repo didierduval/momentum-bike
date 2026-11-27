@@ -1997,12 +1997,14 @@ button.cal__day:active::before { filter: brightness(1.06); }
    js/ui/race.js puts it in the top row, in the zone pill's place, while the foot keeps an on-target chip or a missing
    heart rate's reason, and a hero too short for its foot (§3.14) lifts it there too. Opaque fills (a soft tint over
    surface-1), so its words read the same over any zone glow. A hero under 340 px (landscape, 360 px phones) drops
-   the time gap and "stopped here" (the race's end also comes as a toast); at the end the chip takes the whole foot.
+   the time gap and "stopped here" (the race's end also comes as a toast); at the end the chip takes the whole foot
+   where it keeps those words, and for a best-over-distance result (long) in any hero.
    Ride home: the line under the goal; the sheet's rows are .list-rows; summary / detail: the result card.
    ========================================================================================================== */
+/* line-height 1.5, not 1: the ellipsis spans clip what leaves their line box ("Side by side", "stopped here") */
 .race { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 12px 0 9px;
         border-radius: var(--r-pill); background: var(--c-surface-2); color: var(--c-text-1); font-size: 13px;
-        font-weight: var(--fw-bold); line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+        font-weight: var(--fw-bold); line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .race .ic { flex: none; width: 16px; height: 16px; stroke-width: 2.4; }
 .race--plain > .ic { display: none; }
 .race__main { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -2012,10 +2014,13 @@ button.cal__day:active::before { filter: brightness(1.06); }
                box-shadow: inset 0 0 0 1.5px rgb(var(--c-brand-rgb) / .35); color: var(--c-brand-text); }
 .race--ahead :is(.race__sep, .race__aux) { color: var(--c-brand-text); }
 .hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) > .hero__desc { display: none; }
-.hero__foot:has(> .race--end:not([hidden])) > .hero__ctx { display: none; }
+.hero__foot:has(> .race--done:not([hidden])) > .hero__ctx { display: none; }
 .hero__top > .race { height: 28px; }
 .hero__top:has(> .race:not([hidden])) > .zone-pill { display: none; }
 .hero__top > .race--end :is(.race__sep, .race__aux) { display: none; }
+@container (min-width: 340px) {
+  .hero__foot:has(> .race--end:not([hidden])) > .hero__ctx { display: none; }
+}
 @container (max-width: 339px) {
   .race :is(.race__sep, .race__aux) { display: none; }   /* the end's words are in its toast (UX §7.28) */
 }

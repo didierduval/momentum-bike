@@ -940,14 +940,16 @@ holding `.hero`, `.tiles2` (2-column grid, gap 10), `.tiles3` (3-column grid, ga
 
 **Short-stop banner** `.banner.banner--warn.ride__banner`: "Paused · pedal to carry on" + pause timer on the right.
 
-**Race chip** `.race` (1.4, §7.28, §5.2.4): built like `.on-target` — a 30 px pill (28 px in the hero's top row), 13 / 700
-tabular, a 16 px icon, padding 0 12 0 9 — holding `.race__main` (the distance gap or the result; ellipsis), `.race__sep`
-(a middle dot, `aria-hidden`) and `.race__aux` (the time gap, or "Your past self stopped here"; 600, text-2). Looks:
-`--ahead` (brand-soft over surface-1 + an inset 1.5 px brand ring at 35 % + brand-text, `i-arrow-up`), the default and
-`--behind` (surface-2 + text-1, `i-arrow-down`), `--plain` (no icon: level), `--end` (the ghost stopped or the line was
-reached: `i-flag`). The fills are opaque, so over any zone glow the pairs are the table's brand-text on brand-soft over
-s-1 (6.50 dark / 5.58 light) and text-1 / text-2 on s-2. `role="img"` with the `aria-label` `sr.race` ("Race: 0.12 km
-ahead, +0:14", refreshed at most every 5 s), `data-metric="race"` (long-press explains it), `tabindex="0"`.
+**Race chip** `.race` (1.4, §7.28, §5.2.4): built like `.on-target` — a 30 px pill (28 px in the hero's top row),
+13 / 700 tabular, line height 1.5 (the ellipsis parts would clip descenders at 1), a 16 px icon, padding 0 12 0 9 —
+holding `.race__main` (the distance gap or the result; ellipsis), `.race__sep` (a middle dot, `aria-hidden`) and
+`.race__aux` (the time gap, or "Your past self stopped here"; 600, text-2). Looks: `--ahead` (brand-soft over
+surface-1 + an inset 1.5 px brand ring at 35 % + brand-text, `i-arrow-up`), the default and `--behind` (surface-2 +
+text-1, `i-arrow-down`), `--plain` (no icon: level), `--end` (the ghost stopped or the line was reached: `i-flag`;
+`--done` too when the line was reached). The fills are opaque, so over any zone glow the pairs are the table's
+brand-text on brand-soft over s-1 (6.50 dark / 5.58 light) and text-1 / text-2 on s-2. `role="img"` with the
+`aria-label` `sr.race` ("Race: 0.12 km ahead, +0:14", refreshed at most every 5 s), `data-metric="race"` (long-press
+explains it), `tabindex="0"`.
 
 **Hero** `.hero` (`data-zone`, container `size`): radius 24, padding 14 × 16, background
 `radial-gradient(120% 85% at 50% -12%, rgb(var(--zone-rgb) / var(--hero-glow)), rgb(var(--zone-rgb) / 0) 62%),
@@ -1700,17 +1702,19 @@ or kcal foot ("78% max", "239 kJ"); its missing reason stays and, with number si
 small tile. A small tile too narrow for its label and a target chip (cadence in zone rides) shows the chip in the
 label's place; otherwise it keeps its label icon. The level tile works in every slot (§4.6 small variant).
 
-**Race chip** (1.4, §7.28): while the ride races its past self, the `.race` chip (§4.6) is the first item of the hero's
-foot, in the zone descriptor's place — the zone pill still names the zone, and the foot's right side keeps "avg 168 ·
-86% FTP". While the foot's left side holds something it must keep — the on-target chip of a target-zone ride, or why a
-heart-rate hero has no reading — the chip sits in the hero's top row instead, in the zone pill's place; a hero too short
-for its foot (§3.14) lifts it there too. It never adds a row or moves a tile: the Main page keeps its layout in every
-orientation. Copy: `race.ahead` "0.12 km ahead" + "+0:14" · `race.behind` "0.09 km behind" + "−0:09" · `race.level`
-"Side by side" · `race.done` "You 18:20 · best 18:42" · the final gap + `race.stopped` "Your past self stopped here". A hero
-narrower than 340 px (landscape 844 × 390, 360 px phones) drops the time gap and the "stopped here" words (the race's
-end also comes as a cue toast, §7.28); at the race's end the chip takes the whole foot (the hero's context gives way). Results at 390 × 844 (portrait foot, 324 px):
-"0.12 km ahead · +0:14" beside "avg 168 · 86% FTP"; 844 × 390 (a 280 px hero): "0.12 km ahead" beside "86% FTP";
-412 × 430 and 455 × 412: in the top row (§3.14).
+**Race chip** (1.4, §7.28): while the ride races its past self, the `.race` chip (§4.6) is the first item of the
+hero's foot, in the zone descriptor's place — the zone pill still names the zone, and the foot's right side keeps
+"avg 168 · 86% FTP". While the foot's left side holds something it must keep — the on-target chip of a target-zone
+ride, or why a heart-rate hero has no reading — the chip sits in the hero's top row instead, in the zone pill's place;
+a hero too short for its foot (§3.14) lifts it there too. It never adds a row or moves a tile: the Main page keeps its
+layout in every orientation. Copy: `race.ahead` "0.12 km ahead" + "+0:14" · `race.behind` "0.09 km behind" + "−0:09" ·
+`race.level` "Side by side" · `race.done` "You 18:20 · best 18:42" · the final gap + `race.stopped` "Your past self
+stopped here". A hero narrower than 340 px (landscape 844 × 390, 360 px phones) drops the time gap and the "stopped
+here" words (the race's end also comes as a cue toast, §7.28). At the race's end the chip takes the whole foot (the
+hero's context gives way) in a hero of 340 px or more, where it keeps its words, and for a best-over-distance result
+("You 18:20 · best 18:42") in any hero; a narrower hero keeps its context beside the final gap. Results at 390 × 844
+(portrait foot, 324 px): "0.12 km ahead · +0:14" beside "avg 168 · 86% FTP"; 844 × 390 (a 280 px hero): "0.12 km
+ahead" beside "86% FTP"; 412 × 430 and 455 × 412: in the top row (§3.14).
 
 #### 5.2.5 Page 2 — All numbers (`.nums`, scrolls vertically)
 Three `.nums__group` cards. Every value is long-pressable (explain). Values `--` when unavailable; power-derived
@@ -2800,10 +2804,11 @@ result.
   ghosts, nor rides without a distance; a demo ride may race a real ghost.
 - **The choice** is the setting `goals.race` = `{ rideId, distanceM }` or null (CONTRACT_CHANGES §1.1–1.2; `distanceM`
   null for an earlier ride), independent of `goals.ride`: a race combines with any goal, target zones included. It
-  applies to the next ride and is cleared once that ride is saved or discarded; a ride taken back by Undo or "Resume
-  ride" keeps its race, and a race chosen meanwhile stays for the next ride (after a reload the 5-minute "Resume ride"
-  continues without its race). A race whose ghost ride was deleted means no race, quietly: no line on Ride home, no
-  chip, "No race" checked in the sheet. A crash-recovery Discard keeps the choice for the next ride.
+  applies to the next ride and is cleared once that ride is saved or discarded — a crash-recovery Discard included; a
+  ride taken back by Undo or "Resume ride" keeps its race (none if it had none) and neither repeats the end toast nor
+  a lead line, and a race chosen meanwhile stays for the next ride (after a reload the 5-minute "Resume ride"
+  continues without its race, and a race chosen since still waits for the next ride). A race whose ghost ride was
+  deleted means no race, quietly: no line on Ride home, no chip, "No race" checked in the sheet.
 - **Best times** come from the rides' streams, read one at a time the first time they are needed (longest ride first,
   so the longest distances settle first) and kept per device in `kv 'raceSplits'` with each ride's summary distance and
   moving time as a fingerprint: a recalculation that changes a ride's distance makes its entry stale. Backups never
