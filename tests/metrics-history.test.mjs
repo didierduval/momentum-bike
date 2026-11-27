@@ -94,7 +94,8 @@ test('weekProgress: mid-week numbers, the live ride and a met goal', () => {
   const now = at(2026, 11, 26, 10);
   const w = m.weekProgress(rides, 150, now, { extraSec: 600 });
   assert.equal(w.minutes, 80);
-  assert.deepEqual(w.days[3], { date: '2026-11-26', minutes: 10, done: true, today: true, future: false });
+  assert.deepEqual(w.days[3], { date: '2026-11-26', minutes: 10, done: true, today: true, future: false,
+    workout: false });
   assert.deepEqual(w.days.map((d) => d.future), [false, false, false, false, true, true, true]);
   assert.equal(w.daysLeft, 4);
   assert.equal(w.remaining, 70);

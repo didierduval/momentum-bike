@@ -8,6 +8,7 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DATE_LOCALE, fmtRange } from '../core/format.js';
 import { workoutGoal, workoutRange, workoutSec } from '../core/workouts.js';
+import { isRide } from '../core/activity.js';   // 2.0 (D32): a bike plan's days are done by rides only
 import {
   PLANS, addDays, afterResume, afterRideSaved, afterSkip, afterUndoSkip, dayKey, defaultDays, isPlanGoal, newPlanState,
   noonOf, parseDayKey, parseSessionKey, planById, planShape, planStatus, plannedDays, sessionWorkout,
@@ -282,12 +283,14 @@ export function startPlan(ctx, state) {
 /**
  * 'ride-saved': a non-demo ride that rode the plan's session workout for ≥ 90 % of its moving time marks the session
  * done; when that session was still the next ride's goal, the goal moves on to the next session (a free ride once the
- * plan is finished). A toast says how far the plan is.
+ * plan is finished). A toast says how far the plan is. 2.0: 'ride-saved' fires for every kind of record; any other
+ * kind (a workout) leaves the plan as it is.
  * @param {object} ctx
  * @param {object|null} ride the saved ride record
  * @returns {boolean} whether the plan changed
  */
 export function planRideSaved(ctx, ride) {
+  if (!isRide(ride)) return false;
   const change = afterRideSaved({ plan: ctx.settings?.training?.plan ?? null, goal: nextGoalOf(ctx) }, ride, t);
   if (!change) return false;
   ctx.saveSettings({ training: { plan: change.plan } });

@@ -3,8 +3,15 @@
 // 'strict' durability, kv writes (settings, activeRide snapshots) 'relaxed'; a full disk surfaces as a
 // DbError with code 'quota'. Backup checks and import planning are pure exported helpers (validateBackup,
 // parseBackup, mergeBackup) and nothing touches browser globals at import time, so Node tests load it.
+// 2.0 (ARCHITECTURE §10 D32, D33; CONTRACT_CHANGES §6.1–6.2): the `rides` store holds every kind of activity record
+// (`kind`: none for a ride, 'strength', from 2.4 'cardio', or a newer app's kind, kept as it is). DB_VERSION stays 1
+// and the backup schema 2: the backup checks are kind-aware (a strength record's sets stay a list of objects; an
+// unknown kind passes on the common rules only), and a backup carries kv 'library' as an optional top-level `library`,
+// which importBackup hands back for the caller to apply through ctx.library (restoredLibrary), as it does settings.
 
 import { BACKUP_APP, BACKUP_SCHEMA, buildBackup } from './export.js';
+import { kindOf } from '../core/activity.js';
+import { LIBRARY_KV, LIBRARY_VERSION, mergeLibrary, validateLibrary } from '../core/library.js';
 
 export const DB_NAME = 'momentum-bike';
 export const DB_VERSION = 1;
@@ -25,9 +32,9 @@ const MAX_ID_LENGTH = 128;
 /**
  * @typedef {import('./export.js').Streams} Streams
  * @typedef {{ id: string, startedAt: number, endedAt?: number|null, name?: string, summary: object,
- *   laps: object[], schema?: number }} Ride
+ *   laps: object[], schema?: number, kind?: string }} Ride  any activity record; no `kind` = a ride
  * @typedef {{ app: string, schema: number, exportedAt: number|null, settings: object|null, rides: Ride[],
- *   streams: Record<string, Streams>, invalid: number }} CheckedBackup
+ *   streams: Record<string, Streams>, invalid: number, library: object|null }} CheckedBackup
  * @typedef {{ mode: 'merge'|'replace', clear: boolean, rides: Ride[], streams: Array<[string, Streams]>,
  *   added: number, skipped: number }} ImportPlan
  */
@@ -70,9 +77,27 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const notABackup = (reason) => new DbError('not-a-backup', `Not a Momentum backup (${reason})`, { reason });
 
 /**
- * A usable ride record, or null: a string id, a startedAt in (0, RIDE_TIME_MAX) and a summary object. Missing `laps`
- * become []; an `endedAt` that is not a time from the start up to RIDE_TIME_MAX becomes null (it only labels the ride's
- * time span, so the ride itself is kept).
+ * A strength record's `strength` part as a backup may keep it (2.0, kind-aware checks): a newer Momentum's (`v` > 1)
+ * as it is, never touched; otherwise an object whose `sets` is a list of set objects — anything else in that list is
+ * dropped, a missing list becomes [], a missing part `{ v: 1, workout: null, sets: [] }` (the record then shows from
+ * its summary). The sets themselves are not re-validated: a saved workout is history, not a plan to clamp.
+ * @param {unknown} raw
+ * @returns {object}
+ */
+function checkStrength(raw) {
+  if (!isObj(raw)) return { v: 1, workout: null, sets: [] };
+  if (isNum(raw.v) && raw.v > 1) return raw;
+  if (Array.isArray(raw.sets) && raw.sets.every(isObj)) return raw;
+  return { ...raw, sets: Array.isArray(raw.sets) ? raw.sets.filter(isObj) : [] };
+}
+
+/**
+ * A usable record, or null: a string id, a startedAt in (0, RIDE_TIME_MAX) and a summary object — the common rules of
+ * every kind (and 1.5.0's, so a 2.0 backup restores there too). Missing `laps` become []; an `endedAt` that is not a
+ * time from the start up to RIDE_TIME_MAX becomes null (it only labels the record's time span, so the record itself is
+ * kept). 2.0, kind-aware: a strength record's `strength` part goes through checkStrength(); any other kind — a ride,
+ * timed cardio, a newer app's kind — passes on the common rules alone and is kept as it is (unknown kinds count in the
+ * all-kinds numbers only, PLAN §3.10).
  */
 function checkRide(raw) {
   if (!isObj(raw) || typeof raw.id !== 'string') return null;
@@ -81,9 +106,11 @@ function checkRide(raw) {
   if (!isNum(start) || start <= 0 || start >= RIDE_TIME_MAX || !isObj(raw.summary)) return null;
   const end = raw.endedAt;
   const badEnd = end !== undefined && end !== null && !(isNum(end) && end >= start && end < RIDE_TIME_MAX);
-  if (Array.isArray(raw.laps) && !badEnd) return raw;
+  const strength = kindOf(raw) === 'strength' ? checkStrength(raw.strength) : raw.strength;
+  if (Array.isArray(raw.laps) && !badEnd && strength === raw.strength) return raw;
   const out = { ...raw, laps: Array.isArray(raw.laps) ? raw.laps : [] };
   if (badEnd) out.endedAt = null;
+  if (strength !== raw.strength) out.strength = strength;
   return out;
 }
 
@@ -131,7 +158,9 @@ function toEpoch(v) {
 /**
  * Check a parsed backup (app 'momentum' or 'bike', schema 1 or 2) and return a clean copy: rides with an
  * id, a startedAt before RIDE_TIME_MAX and a summary (first of each id kept), streams only for those rides
- * and only when every channel is well-formed. `invalid` counts dropped rides.
+ * and only when every channel is well-formed. `invalid` counts dropped rides. 2.0: `rides` holds every kind of
+ * record (checkRide is kind-aware), and `library` is the file's library object, or null when it has none — checked
+ * like `settings` only for its shape here (validateLibrary is the caller's, through restoredLibrary()).
  * @param {unknown} obj
  * @returns {CheckedBackup}
  * @throws {DbError} code 'not-a-backup' (err.reason: 'shape' | 'app' | 'schema' | 'rides')
@@ -162,7 +191,31 @@ export function validateBackup(obj) {
     rides,
     streams: Object.fromEntries(streams),
     invalid: obj.rides.length - rides.length,
+    library: isObj(obj.library) ? obj.library : null,
   };
+}
+
+/** A library record of a newer format than this app writes (kept untouched and read-only, never rewritten). */
+const newerLibrary = (lib) => isObj(lib) && isNum(lib.v) && lib.v > LIBRARY_VERSION;
+
+/**
+ * The library a restore leaves on this phone (2.0, ARCHITECTURE §10 D33): 'replace' takes the file's library, 'merge'
+ * adds the file's items to the phone's (by id, the phone's item wins: library.mergeLibrary); a file without a library
+ * changes nothing (null). A library saved by a newer Momentum (a `v` above LIBRARY_VERSION, or validateLibrary's
+ * `readOnly`) is never written, on either side and in either mode: this app's read of one drops what it does not
+ * know (a newer workout format, unknown fields), so storing that read would lose the newer app's content — the phone
+ * keeps its own library and the file keeps the newer one. The caller writes the result through ctx.library.update().
+ * @param {unknown} phone the library on this phone (kv 'library', or null)
+ * @param {unknown} incoming CheckedBackup.library
+ * @param {'merge'|'replace'} [mode]
+ * @returns {object|null} the library to store, or null to leave the phone's as it is
+ */
+export function restoredLibrary(phone, incoming, mode = 'merge') {
+  if (!isObj(incoming) || newerLibrary(phone) || newerLibrary(incoming)) return null;
+  const mine = validateLibrary(phone);
+  const file = validateLibrary(incoming);
+  if (mine?.readOnly || file?.readOnly) return null;
+  return mode === 'replace' ? file : mergeLibrary(mine, file);
 }
 
 /**
@@ -548,7 +601,9 @@ export function createDb(opts = {}) {
 
   /**
    * Everything needed to restore this phone: `{ app: 'momentum', schema: 2, exportedAt, settings, rides,
-   * streams }` (streams keyed by ride id). Turn it into a file with toBackupText() from export.js.
+   * streams }` (streams keyed by ride id; rides: every kind of record) plus, when the phone has one, `library`
+   * (kv 'library', 2.0). Turn it into a file with toBackupText() from export.js. Per-device records (activeRide,
+   * activeStrength, the caches, the card memory) never go in.
    * @param {{ now?: number }} [opts]
    */
   async function exportBackup({ now = Date.now() } = {}) {
@@ -557,21 +612,26 @@ export function createDb(opts = {}) {
       req(tx.objectStore('streams').getAllKeys()),
       req(tx.objectStore('streams').getAll()),
       req(tx.objectStore('kv').get('settings')),
+      req(tx.objectStore('kv').get(LIBRARY_KV)),
     ]));
-    const [rideList, ids, values, settings] = parts;
+    const [rideList, ids, values, settings, library] = parts;
     const map = new Map(ids.map((id, i) => [id, values[i]]));
-    return buildBackup({ settings: settings ?? null, rides: rideList, streams: map, exportedAt: now });
+    return buildBackup({ settings: settings ?? null, rides: rideList, streams: map, exportedAt: now,
+      library: library ?? null });
   }
 
   /**
    * Restore a backup in one strict transaction (all or nothing). 'merge' keeps the rides on the phone
    * and adds the missing ones; 'replace' deletes the phone's rides first. Settings are NOT written: they
    * come back as `settings` for the caller to apply (mergeSettings + saveSettings) if wanted, with the file's
-   * `exportedAt` (the date of that backup, for the last-backup date of a phone without one).
+   * `exportedAt` (the date of that backup, for the last-backup date of a phone without one). 2.0: every kind of
+   * record is restored the same way (Replace removes the phone's workouts too), and the library is not written
+   * either: it comes back as `library` (null when the file has none) for the caller to apply through
+   * ctx.library.update((lib) => restoredLibrary(lib, library, mode) ?? lib).
    * @param {string|object} input file text or parsed object
    * @param {{ mode?: 'merge'|'replace' }} [opts]
    * @returns {Promise<{ added: number, skipped: number, invalid: number, settings: object|null,
-   *   exportedAt: number|null }>}
+   *   exportedAt: number|null, library: object|null }>}
    * @throws {DbError} 'not-a-backup' before anything is written; 'quota' when storage is full
    */
   async function importBackup(input, { mode = 'merge' } = {}) {
@@ -589,7 +649,7 @@ export function createDb(opts = {}) {
       for (const ride of plan.rides) rideStore.put(ride);
       for (const [id, s] of plan.streams) streamStore.put(s, id);
       return { added: plan.added, skipped: plan.skipped, invalid: backup.invalid, settings: backup.settings,
-        exportedAt: backup.exportedAt ?? null };
+        exportedAt: backup.exportedAt ?? null, library: backup.library ?? null };
     });
   }
 

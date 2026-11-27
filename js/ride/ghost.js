@@ -7,6 +7,7 @@
 
 import { DASH, KM_PER_MI, MINUS, distance as fmtDistance, fmtDuration, isNum } from '../core/format.js';
 import { validateRace } from '../core/settings.js';
+import { isRide } from '../core/activity.js';   // 2.0 (D32): only a ride can be a ghost
 import { isDemoRide } from './insights.js';
 
 /** Rules of UX §7.28 (tests assert them). */
@@ -214,11 +215,12 @@ export function storedRace(race) {
 
 // ---- which ghosts the sheet offers ------------------------------------------------------------------------------
 
-const counted = (r) => !!r && !isDemoRide(r) && typeof r.id === 'string' && isNum(r.startedAt)
+const counted = (r) => !!r && isRide(r) && !isDemoRide(r) && typeof r.id === 'string' && isNum(r.startedAt)
   && isNum(r.summary?.distanceM) && r.summary.distanceM > 0 && isNum(r.summary?.movingSec) && r.summary.movingSec > 0;
 
 /**
- * A ride that can be a ghost: not a demo ride (demo rides never are), with a distance and a moving time.
+ * A ride that can be a ghost: not a demo ride (demo rides never are), with a distance and a moving time. Rides only:
+ * a workout or any other kind of record never is (2.0, PLAN §3.10).
  * @param {object|null} ride
  */
 export function canBeGhost(ride) {

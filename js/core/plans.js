@@ -7,6 +7,7 @@
 
 import { orderedDays } from './calendar.js';
 import { libraryWorkout, steadyWorkout, workoutGoal, workoutSec } from './workouts.js';
+import { isRide } from './activity.js';   // 2.0 (D32): the bike plans count rides only
 
 /** A ride completes its session once it covered this share of the session's moving time; plans last 4–8 weeks. */
 export const PLAN_RULES = Object.freeze({ donePct: 0.9, minWeeks: 4, maxWeeks: 8 });
@@ -305,13 +306,14 @@ export function planStatus(p, state, { now, rides = [] } = {}) {
 // ---- rides and the plan ---------------------------------------------------------------------------------------
 
 /**
- * The plan session a saved ride completed, or null: not a demo ride, its goal a plan session's workout, and at least
- * 90 % of that workout's moving time ridden (PLAN_RULES.donePct).
+ * The plan session a saved ride completed, or null: a ride (2.0: never a workout or any other kind of record), not a
+ * demo ride, its goal a plan session's workout, and at least 90 % of that workout's moving time ridden
+ * (PLAN_RULES.donePct).
  * @param {{ source?: string, goal?: object, summary?: { movingSec?: number } }|null} ride the saved ride record
  * @returns {{ planId: string, key: string, week: number, n: number } | null}
  */
 export function rideSession(ride) {
-  if (!ride || ride.source === 'sim' || ride.goal?.type !== 'workout') return null;
+  if (!ride || !isRide(ride) || ride.source === 'sim' || ride.goal?.type !== 'workout') return null;
   const s = sessionOfWorkout(ride.goal.workout?.id);
   const total = workoutSec(ride.goal.workout);
   const moving = ride.summary?.movingSec;

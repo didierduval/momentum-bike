@@ -2,8 +2,12 @@
 // ride, the JSON backup (saved as .json; Chrome's Web Share only takes it as a .txt / text/plain file) and
 // the file names. Values come straight from the stored streams (ARCHITECTURE §6–7, CONTRACT_CHANGES §6.3);
 // a missing value is left out of the file, so "NaN", "null" or "undefined" never appear in an export.
+// 2.0 (ARCHITECTURE §10 D32, D33; CONTRACT_CHANGES §6.2): TCX and the per-second CSV are for rides only (a workout is
+// not a bike activity: toTCX / toCSV refuse any other kind of record); the backup carries every kind of record and,
+// when the phone has one, the library (kv 'library') as an optional top-level `library` at the same schema 2.
 
 import { isNum } from '../core/format.js';
+import { kindOf } from '../core/activity.js';
 
 export const BACKUP_APP = 'momentum';
 export const BACKUP_SCHEMA = 2;
@@ -50,6 +54,22 @@ const at = (arr, i) => (Array.isArray(arr) ? num(arr[i]) : null);
 const iso = (ms) => new Date(ms).toISOString();
 const pad2 = (n) => String(n).padStart(2, '0');
 const sampleCount = (streams) => (Array.isArray(streams?.t) ? streams.t.length : 0);
+
+/**
+ * A record TCX and the ride CSV can carry: a ride (no kind, or kind 'ride') with an epoch-ms start (2.0: never a
+ * workout or any other kind of record).
+ * @param {unknown} record
+ * @returns {boolean}
+ */
+export function isRideExport(record) {
+  return kindOf(record) === 'ride' && isNum(record.startedAt);
+}
+
+/** The guard of toTCX / toCSV: a ride with a start time, else a TypeError (a programming error, never a file). */
+function assertRide(record, fn) {
+  if (!isNum(record?.startedAt)) throw new TypeError(`${fn}: ride.startedAt (epoch ms) is required`);
+  if (kindOf(record) !== 'ride') throw new TypeError(`${fn}: rides only (this record is a ${kindOf(record)})`);
+}
 
 /** Round to `digits` decimals and print without trailing zeros: (12.50, 2) → "12.5", -0 → "0". */
 function decimal(v, digits) {
@@ -269,10 +289,10 @@ function activityNotes(ride) {
  * @param {RideLike} ride
  * @param {Streams|null} streams
  * @returns {string} UTF-8 XML text (starts with the XML declaration, no BOM)
- * @throws {TypeError} when ride.startedAt is not an epoch-ms number
+ * @throws {TypeError} when ride.startedAt is not an epoch-ms number, or the record is not a ride (2.0, isRideExport)
  */
 export function toTCX(ride, streams) {
-  if (!isNum(ride?.startedAt)) throw new TypeError('toTCX: ride.startedAt (epoch ms) is required');
+  assertRide(ride, 'toTCX');
   const n = sampleCount(streams);
   const laps = n > 0
     ? streamLaps(ride, streams, n)
@@ -320,10 +340,10 @@ function csvRow(s, i, timeMs, t, lap, source) {
  * @param {RideLike} ride
  * @param {Streams|null} streams
  * @returns {string} header only when there are no streams
- * @throws {TypeError} when ride.startedAt is not an epoch-ms number
+ * @throws {TypeError} when ride.startedAt is not an epoch-ms number, or the record is not a ride (2.0, isRideExport)
  */
 export function toCSV(ride, streams) {
-  if (!isNum(ride?.startedAt)) throw new TypeError('toCSV: ride.startedAt (epoch ms) is required');
+  assertRide(ride, 'toCSV');
   const lines = [CSV_COLUMNS.join(',')];
   const n = sampleCount(streams);
   if (n > 0) {
@@ -343,11 +363,14 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 
 /**
  * The backup object (CONTRACT_CHANGES §6.2): `{ app: 'momentum', schema: 2, exportedAt, settings,
- * rides, streams }` with `streams` an object keyed by ride id.
+ * rides, streams }` with `streams` an object keyed by ride id; `rides` holds every kind of record. 2.0 (D33): plus
+ * `library` (kv 'library' as stored) when there is one — additive at schema 2, so 1.5.0 restores the file and
+ * ignores it; without a library the file has no `library` key at all.
  * @param {{ settings?: object|null, rides?: object[], streams?: Map<string, Streams>|Record<string, Streams>,
- *   exportedAt?: number }} [parts]
+ *   exportedAt?: number, library?: object|null }} [parts]
  */
-export function buildBackup({ settings = null, rides = [], streams = {}, exportedAt = Date.now() } = {}) {
+export function buildBackup({ settings = null, rides = [], streams = {}, exportedAt = Date.now(),
+  library = null } = {}) {
   let map = {};
   if (streams instanceof Map) map = Object.fromEntries(streams);
   else if (isPlainObject(streams)) map = { ...streams };
@@ -358,6 +381,7 @@ export function buildBackup({ settings = null, rides = [], streams = {}, exporte
     settings: isPlainObject(settings) ? settings : null,
     rides: Array.isArray(rides) ? rides : [],
     streams: map,
+    ...(isPlainObject(library) ? { library } : {}),
   };
 }
 

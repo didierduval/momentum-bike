@@ -1,0 +1,757 @@
+// Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation, the
+// derived profile helpers (effective FTP / max HR), the theme resolution (1.2) and the scenic video settings (1.5).
+// Pure: no DOM, no storage — app.js persists the object through js/data/db.js (kv 'settings').
+// Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
+// docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
+
+import { KM_PER_MI } from './format.js';
+import { WORKOUT_LIMITS, validateWorkout, workoutSec } from './workouts.js';
+
+/** Schema version written by mergeSettings(). */
+export const SETTINGS_VERSION = 2;
+
+/** W/kg behind the provisional FTP used while `profile.ftp` is null (§10 D1: 75 kg → 150 W). */
+export const PROVISIONAL_FTP_WKG = 2.0;
+
+const M_PER_MI = KM_PER_MI * 1000;
+const EPS = 1e-6;
+const NUM_SCALE = { s: 0.9, m: 1, l: 1.1 };
+
+/**
+ * @typedef {{ type: 'free'|'time'|'distance'|'kcal'|'zone'|'workout',
+ *   value: number|null,   // time & zone: seconds of moving time; distance: metres; kcal: kcal; workout: its total
+ *                         // seconds; free: null
+ *   zone: 1|2|3|4|5|null, // only for type 'zone'
+ *   workout?: import('./workouts.js').Workout,  // only for type 'workout' (1.3, UX §7.24, ARCHITECTURE §10 D20)
+ * }} RideGoal
+ * @typedef {object} Settings  the v2 shape of DEFAULT_SETTINGS (CONTRACT_CHANGES §1.1)
+ */
+
+/** Defaults (CONTRACT_CHANGES §1.1). Deep-frozen: use mergeSettings() or deepClone() for a mutable copy. */
+export const DEFAULT_SETTINGS = deepFreeze({
+  version: 2,
+  onboarded: false,
+  profileSkipped: false,
+  units: 'metric',
+  profile: {
+    name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
+    ftp: null, ftpSource: null, ftpSetAt: null,
+    maxHr: null, restHr: null, hrZoneMethod: 'max',
+  },
+  goals: {
+    weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null },
+    reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
+    race: null,                                    // 1.4 race your past self: { rideId, distanceM } (UX §7.28, D24)
+  },
+  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
+  // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
+  feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },
+  // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
+  alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
+    vibrate: true, notify: false },
+  // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
+  // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette)
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
+    zoneColors: 'standard' },
+  bike: {
+    lastId: null, lastName: null, levels: 16, level: 8,
+    powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
+    wheelMm: 2105, demo: false,
+  },
+  hrm: { lastId: null, lastName: null },
+  data: { lastBackupAt: null, ftpDismissedW: null },
+  // 1.3 workouts (ARCHITECTURE §10 D20): your own workouts (≤ 30, validateWorkout) and the training plan you follow
+  // (null, or validatePlanState: which plan, from when, on which days, which sessions are done or skipped)
+  training: { custom: [], plan: null },
+  // 1.5 scenic video rides (UX §7.34, ARCHITECTURE §10 D30): the YouTube video of the next ride (null = none), the
+  // last five videos used ({ id, title }, newest first) and the video speed: the km/h at which it plays at 1×
+  scenic: { videoId: null, recent: [], refKmh: 25 },
+});
+
+/** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
+export const LIMITS = deepFreeze({
+  weightKg: { min: 30, max: 250 },
+  heightCm: { min: 120, max: 230 },
+  age: { min: 10, max: 100 },                      // birthYear range = nowYear − 100 … nowYear − 10
+  ftp: { min: 50, max: 600 },                      // also data.ftpDismissedW
+  maxHr: { min: 120, max: 230 },
+  restHr: { min: 30, max: 100 },
+  weeklyMinutes: { min: 30, max: 1200, step: 10 },
+  levels: { min: 4, max: 32 },
+  powerCalibration: { min: 50, max: 200, step: 5 },
+  nameLength: 30,
+  deviceStringLength: 128,
+  autoLapMin: [0, 5, 10],
+  autoLapKm: [0, 5, 10, 8.04672, 16.09344],        // 5 / 10 km or 5 / 10 mi
+  // Settings › Alerts (1.1, D15): the steppers; the distance is stored in metres (0.5 km … 100 km)
+  alertTimeMin: { min: 1, max: 120, step: 1 },
+  alertDistanceKm: { min: 0.5, max: 100, step: 0.5 },
+  alertDistanceMi: { min: 0.5, max: 60, step: 0.5 },
+  alertDistanceM: { min: 500, max: 100000 },
+  raceDistanceM: { min: 1000, max: 100000 },      // 1.4 goals.race.distanceM (the sheet offers 5 km … 30 mi)
+});
+
+/** Ride-goal ranges (CONTRACT_CHANGES §1.3). Distance counts whole km or mi (the rider's units). */
+export const GOAL_LIMITS = deepFreeze({
+  time: { min: 300, max: 14400, step: 300 },
+  distance: { min: 1, max: 200, step: 1 },
+  kcal: { min: 50, max: 2000, step: 50 },
+  zone: { min: 600, max: 7200, step: 300, default: 1800 },
+  zones: [1, 2, 3, 4, 5],
+});
+
+/** Allowed values of every enum setting (CONTRACT_CHANGES §1.2). */
+export const OPTIONS = deepFreeze({
+  units: ['metric', 'imperial'],
+  theme: ['dark', 'light', 'system'],              // display.theme (1.2, D18), in Settings order
+  zoneColors: ['standard', 'cb'],                  // display.zoneColors (1.5, D31): Standard · Colour-blind friendly
+  sex: ['male', 'female'],
+  ftpSource: ['user', 'suggested'],
+  hrZoneMethod: ['max', 'hrr'],
+  goalType: ['free', 'time', 'distance', 'kcal', 'zone', 'workout'],
+  // goals.reminders.days (UX §7.21): RFC 5545 BYDAY codes, Monday first — the order stored, shown and written
+  reminderDays: ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'],
+  voiceEvery: ['km', '5min', 'lap'],
+  primary: ['power', 'cadence', 'hr', 'speed', 'time', 'distance'],
+  // display.layout (ARCHITECTURE §10 D14): what each slot of the live Main page may hold, in picker order
+  layoutHero: ['heartRate', 'time', 'distance', 'speed', 'cadence', 'power'],
+  layoutTile: ['heartRate', 'avgHeartRate', 'distance', 'time', 'speed', 'avgSpeed', 'cadence', 'level', 'power',
+    'avgPower', 'kcal'],
+  numberSize: ['s', 'm', 'l'],
+  powerSource: ['auto', 'estimate', 'bike'],
+  speedSource: ['bike', 'power'],
+  calorieSource: ['power', 'hr', 'bike'],
+});
+
+/** Slots of the live Main page (UX §5.2.3): the hero, two medium tiles, three small tiles. */
+export const LAYOUT_SLOTS = Object.freeze(['hero', 'b1', 'b2', 's1', 's2', 's3']);
+
+// ---- merge, validate, migrate ------------------------------------------------------------
+
+/**
+ * Validate stored settings against the v2 schema: merge onto the defaults, drop unknown keys, clamp or
+ * reset invalid values (CONTRACT_CHANGES §1.2) and migrate v1 objects (§1.4). A value of the wrong type
+ * takes the default. Never throws.
+ * @param {unknown} saved stored settings in any shape (null / garbage → defaults)
+ * @param {{ nowYear?: number }} [opts] nowYear: year for the birth-year range (default: the current year)
+ * @returns {Settings} a fresh, mutable object
+ */
+export function mergeSettings(saved, opts) {
+  try {
+    return buildSettings(asObject(saved), validYear(opts?.nowYear));
+  } catch {
+    return deepClone(DEFAULT_SETTINGS);
+  }
+}
+
+/**
+ * Apply a partial update (what `ctx.saveSettings(patch)` needs) and re-validate. Plain objects merge key by
+ * key, anything else replaces; `goals.ride` (a RideGoal is one value) and `goals.race` (1.4) are replaced whole.
+ * Never throws.
+ * @param {unknown} current current settings
+ * @param {unknown} patch e.g. `{ profile: { ftp: 186, ftpSource: 'suggested', ftpSetAt: now } }`
+ * @param {{ nowYear?: number }} [opts]
+ * @returns {Settings}
+ */
+export function patchSettings(current, patch, opts) {
+  try {
+    const p = asObject(patch);
+    const merged = mergeDeep(deepClone(asObject(current)), p);
+    if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'ride')) merged.goals.ride = deepClone(p.goals.ride);
+    if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'race')) merged.goals.race = deepClone(p.goals.race);
+    if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
+      merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
+    }
+    if (isPlainObject(p.training) && Object.hasOwn(p.training, 'plan')) {
+      merged.training.plan = deepClone(p.training.plan);     // a plan state is one value, replaced whole
+    }
+    return mergeSettings(merged, opts);
+  } catch {
+    return mergeSettings(current, opts);
+  }
+}
+
+function buildSettings(src, nowYear) {
+  const D = DEFAULT_SETTINGS;
+  const units = oneOf(src.units, OPTIONS.units, D.units);
+  return {
+    version: SETTINGS_VERSION,
+    onboarded: bool(src.onboarded, D.onboarded),
+    profileSkipped: bool(src.profileSkipped, D.profileSkipped),
+    units,
+    profile: buildProfile(asObject(src.profile), nowYear),
+    goals: buildGoals(asObject(src.goals), units),
+    ride: buildRide(asObject(src.ride)),
+    feedback: buildFeedback(asObject(src.feedback)),
+    alerts: buildAlerts(asObject(src.alerts)),
+    display: buildDisplay(asObject(src.display)),
+    bike: buildBike(asObject(src.bike), isLegacy(src)),
+    hrm: buildDevice(asObject(src.hrm)),
+    data: buildData(asObject(src.data)),
+    training: validateTraining(src.training),
+    scenic: validateScenic(src.scenic),   // 1.5 scenic video rides (D30)
+  };
+}
+
+function buildProfile(p, nowYear) {
+  const D = DEFAULT_SETTINGS.profile;
+  const ftp = intOrNull(p.ftp, LIMITS.ftp);
+  const years = { min: nowYear - LIMITS.age.max, max: nowYear - LIMITS.age.min };
+  return {
+    name: cleanName(p.name),
+    weightKg: clampOr(p.weightKg, LIMITS.weightKg, D.weightKg),
+    heightCm: clampOr(p.heightCm, LIMITS.heightCm, D.heightCm),
+    birthYear: intOrNull(p.birthYear, years),
+    sex: oneOf(p.sex, OPTIONS.sex, null),
+    ftp,
+    ftpSource: ftp === null ? null : oneOf(p.ftpSource, OPTIONS.ftpSource, null),   // no FTP → no source
+    ftpSetAt: epochOrNull(p.ftpSetAt),
+    maxHr: intOrNull(p.maxHr, LIMITS.maxHr),
+    restHr: intOrNull(p.restHr, LIMITS.restHr),
+    hrZoneMethod: oneOf(p.hrZoneMethod, OPTIONS.hrZoneMethod, D.hrZoneMethod),   // 'hrr' kept without restHr
+  };
+}
+
+function buildGoals(g, units) {
+  const D = DEFAULT_SETTINGS.goals;
+  return {
+    weeklyMinutes: stepClampOr(g.weeklyMinutes, LIMITS.weeklyMinutes, D.weeklyMinutes),
+    ride: validateRideGoal(g.ride, units),
+    reminders: validateReminders(g.reminders),
+    race: validateRace(g.race),
+  };
+}
+
+/**
+ * Validate `goals.race` (1.4 race your past self, UX §7.28, ARCHITECTURE §10 D24): null (no race) or `{ rideId,
+ * distanceM }` — the ghost ride's id (a string of 1–128 characters) and, for "your best over a distance", the race
+ * distance in metres (1 000–100 000, to the millimetre), else null ("an earlier ride"). A bad id or a distance that is
+ * neither null nor in range → no race. Extra keys are dropped. It is independent of `goals.ride` (a race combines with
+ * any goal) and is used by the next ride only. Never throws.
+ * @param {unknown} race
+ * @returns {{ rideId: string, distanceM: number|null } | null}
+ */
+export function validateRace(race) {
+  try {
+    if (!isPlainObject(race)) return null;
+    const id = race.rideId;
+    if (typeof id !== 'string' || !id || id.length > LIMITS.deviceStringLength) return null;
+    const d = race.distanceM;
+    const lim = LIMITS.raceDistanceM;
+    if (d === null || d === undefined) return { rideId: id, distanceM: null };
+    if (!isNum(d) || d < lim.min || d > lim.max) return null;
+    return { rideId: id, distanceM: Math.round(d * 1000) / 1000 };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Validate `goals.reminders` (UX §7.21, ARCHITECTURE §10 D17): the chosen weekdays as BYDAY codes in Monday-first
+ * order, each once (unknown values dropped; not an array → none), and the time as 'HH:MM' (anything else → 18:00).
+ * No days means the reminders are off. Never throws.
+ * @param {unknown} reminders
+ * @returns {{ days: string[], time: string }}
+ */
+export function validateReminders(reminders) {
+  try {
+    const r = asObject(reminders);
+    const chosen = new Set(Array.isArray(r.days) ? r.days : []);
+    return {
+      days: OPTIONS.reminderDays.filter((d) => chosen.has(d)),
+      time: reminderTime(r.time) ?? DEFAULT_SETTINGS.goals.reminders.time,
+    };
+  } catch {
+    return deepClone(DEFAULT_SETTINGS.goals.reminders);
+  }
+}
+
+/**
+ * Validate `settings.training` (1.3, ARCHITECTURE §10 D20): `custom` — your own workouts (validateWorkout, source
+ * 'custom', unique ids, at most WORKOUT_LIMITS.custom, the first ones kept) — and `plan` (validatePlanState).
+ * @param {unknown} training
+ * @returns {{ custom: import('./workouts.js').Workout[], plan: object|null }}
+ */
+export function validateTraining(training) {
+  const t = isPlainObject(training) ? training : {};
+  const seen = new Set();
+  const custom = [];
+  for (const w of Array.isArray(t.custom) ? t.custom : []) {
+    const v = validateWorkout(w);
+    if (!v || seen.has(v.id) || custom.length >= WORKOUT_LIMITS.custom) continue;
+    seen.add(v.id);
+    custom.push({ ...v, source: 'custom' });
+  }
+  return { custom, plan: validatePlanState(t.plan) };
+}
+
+const PLAN_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const PLAN_KEY_RE = /^w\d{1,2}s\d{1,2}$/;
+
+/**
+ * Validate the training plan you follow (1.3, UX §7.26): `{ id, startedAt, days, done, skipped }` — the plan's id
+ * (a–z, 0–9, '-'), when you started it (epoch ms), your riding days as BYDAY codes (Monday first, at least one), and
+ * the sessions done or skipped as plan session keys ('w2s3': week 2, session 3; unique, ≤ 200 each). Anything
+ * unusable → null (no plan).
+ * @param {unknown} plan
+ * @returns {{ id: string, startedAt: number, days: string[], done: string[], skipped: string[] }|null}
+ */
+export function validatePlanState(plan) {
+  if (!isPlainObject(plan)) return null;
+  const id = typeof plan.id === 'string' && PLAN_ID_RE.test(plan.id) ? plan.id : null;
+  const startedAt = epochOrNull(plan.startedAt);
+  const want = new Set(Array.isArray(plan.days) ? plan.days : []);
+  const days = OPTIONS.reminderDays.filter((d) => want.has(d));
+  if (!id || startedAt === null || !days.length) return null;
+  const keys = (list) => [...new Set((Array.isArray(list) ? list : [])
+    .filter((k) => typeof k === 'string' && PLAN_KEY_RE.test(k)))].slice(0, 200);
+  return { id, startedAt, days, done: keys(plan.done), skipped: keys(plan.skipped) };
+}
+
+/**
+ * A reminder time as 'HH:MM' (24-hour, 00:00–23:59). 'H:MM' gets its leading zero and seconds are dropped
+ * ('18:00:00', which an <input type="time"> may give). Anything else → null.
+ * @param {unknown} v
+ * @returns {string|null}
+ */
+export function reminderTime(v) {
+  const m = typeof v === 'string' ? /^(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d{1,3})?)?$/.exec(v.trim()) : null;
+  if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) return null;
+  return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+
+function buildRide(r) {
+  const D = DEFAULT_SETTINGS.ride;
+  return {
+    autoStart: bool(r.autoStart, D.autoStart),
+    autoPause: bool(r.autoPause, D.autoPause),
+    autoLapKm: listed(r.autoLapKm, LIMITS.autoLapKm, D.autoLapKm),
+    autoLapMin: listed(r.autoLapMin, LIMITS.autoLapMin, D.autoLapMin),
+    autoLock: bool(r.autoLock, D.autoLock),
+  };
+}
+
+function buildFeedback(f) {
+  const D = DEFAULT_SETTINGS.feedback;
+  return {
+    sounds: bool(f.sounds, D.sounds),
+    haptics: bool(f.haptics, D.haptics),
+    voice: bool(f.voice, D.voice),
+    voiceEvery: oneOf(f.voiceEvery, OPTIONS.voiceEvery, D.voiceEvery),
+    beat: bool(f.beat, D.beat),   // 1.3 guided workouts: the pedalling beat (UX §7.24)
+  };
+}
+
+/** Interval alerts (1.1, D15): whole minutes 1–120; metres clamped to 500–100 000 (null: not chosen yet). */
+function buildAlerts(a) {
+  const D = DEFAULT_SETTINGS.alerts;
+  const m = LIMITS.alertDistanceM;
+  return {
+    timeOn: bool(a.timeOn, D.timeOn),
+    timeMin: stepClampOr(a.timeMin, LIMITS.alertTimeMin, D.timeMin),
+    distanceOn: bool(a.distanceOn, D.distanceOn),
+    distanceM: isNum(a.distanceM) ? Math.round(clamp(a.distanceM, m.min, m.max) * 1000) / 1000 : null,
+    screen: bool(a.screen, D.screen),
+    sound: bool(a.sound, D.sound),
+    voice: bool(a.voice, D.voice),
+    vibrate: bool(a.vibrate, D.vibrate),
+    notify: bool(a.notify, D.notify),
+  };
+}
+
+function buildDisplay(d) {
+  const D = DEFAULT_SETTINGS.display;
+  return {
+    keepAwake: bool(d.keepAwake, D.keepAwake),
+    primary: oneOf(d.primary, OPTIONS.primary, D.primary),
+    numberSize: oneOf(d.numberSize, OPTIONS.numberSize, D.numberSize),
+    fullscreen: bool(d.fullscreen, D.fullscreen),
+    layout: validateLayout(d.layout),
+    theme: oneOf(d.theme, OPTIONS.theme, D.theme),
+    zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
+  };
+}
+
+/**
+ * Validate `display.layout` (ARCHITECTURE §10 D14): null (automatic) or `{ hero, b1, b2, s1, s2, s3 }`, each a metric
+ * key the slot may hold (OPTIONS.layoutHero / layoutTile) or null (automatic for that slot). An unknown or disallowed
+ * value, or a metric already chosen for an earlier slot (hero, b1, b2, s1, s2, s3 order), becomes null; a layout with
+ * no choice left is null. Never throws.
+ * @param {unknown} layout
+ * @returns {{ hero: string|null, b1: string|null, b2: string|null, s1: string|null, s2: string|null,
+ *   s3: string|null } | null}
+ */
+export function validateLayout(layout) {
+  try {
+    if (!isPlainObject(layout)) return null;
+    const out = {};
+    const seen = new Set();
+    for (const slot of LAYOUT_SLOTS) {
+      const v = layout[slot];
+      const allowed = slot === 'hero' ? OPTIONS.layoutHero : OPTIONS.layoutTile;
+      const ok = typeof v === 'string' && allowed.includes(v) && !seen.has(v);
+      out[slot] = ok ? v : null;
+      if (ok) seen.add(v);
+    }
+    return seen.size ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildBike(b, legacy) {
+  const D = DEFAULT_SETTINGS.bike;
+  const levels = intOrNull(b.levels, LIMITS.levels) ?? D.levels;
+  return {
+    ...buildDevice(b),
+    levels,
+    level: clamp(Math.round(isNum(b.level) ? b.level : D.level), 1, levels),
+    powerSource: oneOf(b.powerSource, OPTIONS.powerSource, D.powerSource),
+    powerCalibration: calibrationOf(b, legacy),
+    speedSource: oneOf(b.speedSource === 'auto' ? 'bike' : b.speedSource, OPTIONS.speedSource, D.speedSource),
+    calorieSource: oneOf(b.calorieSource === 'auto' ? 'power' : b.calorieSource, OPTIONS.calorieSource,
+      D.calorieSource),
+    wheelMm: isNum(b.wheelMm) && b.wheelMm > 0 ? b.wheelMm : D.wheelMm,
+    demo: bool(b.demo, D.demo),
+  };
+}
+
+/** v1 `powerScale` (a factor) becomes the v2 percentage, rounded to 5 and clamped (§1.4). */
+function calibrationOf(b, legacy) {
+  const lim = LIMITS.powerCalibration;
+  if (legacy && isNum(b.powerScale)) return stepClamp(b.powerScale * 100, lim);
+  return stepClampOr(b.powerCalibration, lim, DEFAULT_SETTINGS.bike.powerCalibration);
+}
+
+function buildDevice(d) {
+  return { lastId: deviceString(d.lastId), lastName: deviceString(d.lastName) };
+}
+
+function buildData(d) {
+  return { lastBackupAt: epochOrNull(d.lastBackupAt), ftpDismissedW: intOrNull(d.ftpDismissedW, LIMITS.ftp) };
+}
+
+function isLegacy(src) {
+  return !(isNum(src.version) && src.version >= SETTINGS_VERSION);
+}
+
+// ---- ride goal ------------------------------------------------------------------------------
+
+/**
+ * Normalise a ride goal (CONTRACT_CHANGES §1.3). Values snap to their step and clamp to the range; a
+ * distance snaps to whole km or mi of `units`. Unknown type, missing / non-positive value or a bad zone
+ * → the free goal; a zone goal without a duration gets 1800 s. Extra keys are dropped. Never throws.
+ * @param {unknown} goal
+ * @param {'metric'|'imperial'} [units]
+ * @returns {RideGoal}
+ */
+export function validateRideGoal(goal, units = 'metric') {
+  const g = asObject(goal);
+  switch (g.type) {
+    case 'time': return steppedGoal('time', g.value, GOAL_LIMITS.time);
+    case 'kcal': return steppedGoal('kcal', g.value, GOAL_LIMITS.kcal);
+    case 'distance': return distanceGoal(g.value, units);
+    case 'zone': return zoneGoal(g);
+    case 'workout': return workoutRideGoal(g);
+    default: return freeGoal();
+  }
+}
+
+function freeGoal() {
+  return { type: 'free', value: null, zone: null };
+}
+
+function steppedGoal(type, value, lim) {
+  if (!isNum(value) || value <= 0) return freeGoal();
+  return { type, value: stepClamp(value, lim), zone: null };
+}
+
+function distanceGoal(value, units) {
+  if (!isNum(value) || value <= 0) return freeGoal();
+  const unitM = units === 'imperial' ? M_PER_MI : 1000;
+  const lim = GOAL_LIMITS.distance;
+  const count = clamp(Math.round(value / unitM), lim.min, lim.max);
+  return { type: 'distance', value: Math.round(count * unitM * 1000) / 1000, zone: null };
+}
+
+function workoutRideGoal(g) {
+  const workout = validateWorkout(g.workout);
+  return workout ? { type: 'workout', value: workoutSec(workout), zone: null, workout } : freeGoal();
+}
+
+function zoneGoal(g) {
+  if (!GOAL_LIMITS.zones.includes(g.zone)) return freeGoal();
+  const lim = GOAL_LIMITS.zone;
+  const value = isNum(g.value) && g.value > 0 ? stepClamp(g.value, lim) : lim.default;
+  return { type: 'zone', value, zone: g.zone };
+}
+
+// ---- derived profile values (§1.5, §10 D1) -----------------------------------------------
+
+/**
+ * FTP to compute with: the rider's own, else the provisional 2.0 W/kg × weight rounded to 5 W
+ * (kept within 50–600 W). Null only when there is no usable weight either.
+ * @param {object|null|undefined} profile settings.profile (or a profile frozen on a ride)
+ * @returns {{ watts: number, provisional: boolean } | null}
+ */
+export function effectiveFtp(profile) {
+  const p = asObject(profile);
+  if (isNum(p.ftp) && p.ftp > 0) return { watts: Math.round(p.ftp), provisional: false };
+  if (!isNum(p.weightKg) || p.weightKg <= 0) return null;
+  const watts = clamp(roundTo(PROVISIONAL_FTP_WKG * p.weightKg, 5), LIMITS.ftp.min, LIMITS.ftp.max);
+  return { watts, provisional: true };
+}
+
+/**
+ * Age from a birth year (birthday unknown, so simply nowYear − birthYear).
+ * @param {number|null} birthYear
+ * @param {number} [nowYear] defaults to the current year
+ * @returns {number|null} null when unknown or in the future
+ */
+export function ageFromBirthYear(birthYear, nowYear = currentYear()) {
+  if (!isNum(birthYear) || !isNum(nowYear)) return null;
+  const age = Math.round(nowYear) - Math.round(birthYear);
+  return age >= 0 ? age : null;
+}
+
+/**
+ * Max heart rate to compute with: the rider's own, else Tanaka round(208 − 0.7 × age).
+ * @param {object|null|undefined} profile
+ * @param {number} [nowYear] defaults to the current year
+ * @returns {number|null} null when neither max HR nor birth year is known
+ */
+export function effectiveMaxHr(profile, nowYear = currentYear()) {
+  const p = asObject(profile);
+  if (isNum(p.maxHr) && p.maxHr > 0) return Math.round(p.maxHr);
+  const age = ageFromBirthYear(p.birthYear, nowYear);
+  return age === null ? null : Math.round(208 - 0.7 * age);
+}
+
+/**
+ * Where effectiveMaxHr() comes from, for the "max HR 182 (from age)" copy.
+ * @param {object|null|undefined} profile
+ * @param {number} [nowYear]
+ * @returns {'user'|'age'|null}
+ */
+export function maxHrSource(profile, nowYear = currentYear()) {
+  const p = asObject(profile);
+  if (isNum(p.maxHr) && p.maxHr > 0) return 'user';
+  return ageFromBirthYear(p.birthYear, nowYear) === null ? null : 'age';
+}
+
+/**
+ * Heart-rate zone method actually used: 'hrr' needs a resting HR, otherwise 'max' (§1.2).
+ * @param {object|null|undefined} profile
+ * @returns {'max'|'hrr'}
+ */
+export function effectiveHrZoneMethod(profile) {
+  const p = asObject(profile);
+  return p.hrZoneMethod === 'hrr' && isNum(p.restHr) && p.restHr > 0 ? 'hrr' : 'max';
+}
+
+/**
+ * `--num-scale` for the ride numbers: s → 0.9, m → 1, l → 1.1 (anything else → 1).
+ * @param {object|null|undefined} display settings.display
+ * @returns {number}
+ */
+export function numScale(display) {
+  const size = asObject(display).numberSize;
+  return typeof size === 'string' && Object.hasOwn(NUM_SCALE, size) ? NUM_SCALE[size] : 1;
+}
+
+// ---- scenic video rides (1.5, ARCHITECTURE §10 D30, UX §7.34) ------------------------------------------------
+
+/** `settings.scenic` limits: the video speed in km/h, how many recent videos are kept, a title's length. */
+export const SCENIC_LIMITS = deepFreeze({ refKmh: { min: 15, max: 35 }, recent: 5, titleLength: 100 });
+
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Whether `v` is a YouTube video id: exactly 11 characters of A–Z, a–z, 0–9, '-' and '_'.
+ * @param {unknown} v
+ * @returns {boolean}
+ */
+export function isVideoId(v) {
+  return typeof v === 'string' && VIDEO_ID_RE.test(v);
+}
+
+/**
+ * Validate `settings.scenic` (UX §7.34, ARCHITECTURE §10 D30): `videoId` a video id or null; `recent` at most five
+ * `{ id, title }` with distinct video ids, in the stored order (newest first), titles trimmed to 100 characters or
+ * null (entries that are not plain objects, or whose id is not a video id, are dropped; not an array → none);
+ * `refKmh` clamped to 15–35 km/h, to the metre per hour (an imperial step is 1.609344 km/h), not a number → 25.
+ * Never throws.
+ * @param {unknown} scenic
+ * @returns {{ videoId: string|null, recent: { id: string, title: string|null }[], refKmh: number }}
+ */
+export function validateScenic(scenic) {
+  try {
+    const s = asObject(scenic);
+    const lim = SCENIC_LIMITS;
+    const recent = [];
+    const seen = new Set();
+    for (const item of Array.isArray(s.recent) ? s.recent : []) {
+      const e = asObject(item);
+      if (!isVideoId(e.id) || seen.has(e.id)) continue;
+      seen.add(e.id);
+      recent.push({ id: e.id, title: cleanTitle(e.title) });
+      if (recent.length >= lim.recent) break;
+    }
+    return {
+      videoId: isVideoId(s.videoId) ? s.videoId : null,
+      recent,
+      refKmh: isNum(s.refKmh) ? Math.round(clamp(s.refKmh, lim.refKmh.min, lim.refKmh.max) * 1000) / 1000
+        : DEFAULT_SETTINGS.scenic.refKmh,
+    };
+  } catch {
+    return deepClone(DEFAULT_SETTINGS.scenic);
+  }
+}
+
+/** A video title as stored: trimmed, at most 100 characters (code points), '' or not a string → null. */
+function cleanTitle(v) {
+  if (typeof v !== 'string') return null;
+  const title = Array.from(v.trim()).slice(0, SCENIC_LIMITS.titleLength).join('').trim();
+  return title || null;
+}
+
+// ---- theme (1.2, ARCHITECTURE §10 D18, UX §7.23) ------------------------------------------------------------
+
+/**
+ * localStorage key of the theme mirror: settings.display.theme as a plain string, kept by js/app.js so that
+ * index.html's inline script can paint the right theme before IndexedDB has answered (CONTRACT_CHANGES §1.6).
+ */
+export const THEME_KEY = 'momentum.theme';
+
+/** `<meta name="theme-color">` (Android's status bar) of each painted theme: that theme's --c-bg (UX §7.23). */
+export const THEME_COLOR = deepFreeze({ dark: '#0A0C10', light: '#F2F4F7' });
+
+/**
+ * The theme to paint for a `display.theme` setting: 'light' → 'light'; 'system' (Match phone) → the phone's choice,
+ * `prefersLight` being `matchMedia('(prefers-color-scheme: light)').matches`; anything else → 'dark'.
+ * @param {unknown} setting
+ * @param {unknown} prefersLight
+ * @returns {'dark'|'light'}
+ */
+export function resolveTheme(setting, prefersLight) {
+  if (setting === 'light') return 'light';
+  return setting === 'system' && prefersLight === true ? 'light' : 'dark';
+}
+
+// ---- plain-data helpers -----------------------------------------------------------------------
+
+/**
+ * Deep copy of JSON-like data (plain objects, arrays, primitives). Other objects are shared as-is.
+ * The copy is never frozen, so it is safe to use on DEFAULT_SETTINGS.
+ * @template T
+ * @param {T} value
+ * @returns {T}
+ */
+export function deepClone(value) {
+  if (Array.isArray(value)) return value.map(deepClone);
+  if (!isPlainObject(value)) return value;
+  const out = {};
+  for (const [key, v] of Object.entries(value)) setOwn(out, key, deepClone(v));
+  return out;
+}
+
+function mergeDeep(base, patch) {
+  for (const [key, v] of Object.entries(patch)) {
+    const both = Object.hasOwn(base, key) && isPlainObject(base[key]) && isPlainObject(v);
+    setOwn(base, key, both ? mergeDeep(base[key], v) : deepClone(v));
+  }
+  return base;
+}
+
+/** Plain assignment, except a "__proto__" key stays an own data property (no prototype change). */
+function setOwn(obj, key, value) {
+  if (key === '__proto__') {
+    Object.defineProperty(obj, key, { value, enumerable: true, writable: true, configurable: true });
+  } else {
+    obj[key] = value;
+  }
+}
+
+function deepFreeze(obj) {
+  for (const v of Object.values(obj)) if (v !== null && typeof v === 'object') deepFreeze(v);
+  return Object.freeze(obj);
+}
+
+// ---- validators --------------------------------------------------------------------------------
+
+function isNum(v) {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function isPlainObject(v) {
+  if (v === null || typeof v !== 'object') return false;
+  const proto = Object.getPrototypeOf(v);
+  return proto === Object.prototype || proto === null;
+}
+
+function asObject(v) {
+  return isPlainObject(v) ? v : {};
+}
+
+function currentYear() {
+  return new Date().getFullYear();
+}
+
+function validYear(y) {
+  return isNum(y) ? Math.round(y) : currentYear();
+}
+
+function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
+
+function roundTo(v, step) {
+  return Math.round(v / step) * step;
+}
+
+function bool(v, fallback) {
+  return typeof v === 'boolean' ? v : fallback;
+}
+
+function oneOf(v, list, fallback) {
+  return list.includes(v) ? v : fallback;
+}
+
+/** A number equal (± 1e-6) to one of `list` → that list value, else the fallback. */
+function listed(v, list, fallback) {
+  if (!isNum(v)) return fallback;
+  return list.find((x) => Math.abs(x - v) < EPS) ?? fallback;
+}
+
+function clampOr(v, { min, max }, fallback) {
+  return isNum(v) ? clamp(v, min, max) : fallback;
+}
+
+function stepClamp(v, { min, max, step }) {
+  return clamp(roundTo(v, step), min, max);
+}
+
+function stepClampOr(v, lim, fallback) {
+  return isNum(v) ? stepClamp(v, lim) : fallback;
+}
+
+/** Rounded to an integer; outside [min, max] → null. */
+function intOrNull(v, { min, max }) {
+  if (!isNum(v)) return null;
+  const n = Math.round(v);
+  return n >= min && n <= max ? n : null;
+}
+
+function epochOrNull(v) {
+  return isNum(v) && v > 0 ? v : null;
+}
+
+function deviceString(v) {
+  return typeof v === 'string' && Array.from(v).length <= LIMITS.deviceStringLength ? v : null;
+}
+
+/** Trimmed, at most 30 characters (code points, so an emoji is never cut in half). */
+function cleanName(v) {
+  if (typeof v !== 'string') return DEFAULT_SETTINGS.profile.name;
+  return Array.from(v.trim()).slice(0, LIMITS.nameLength).join('').trim();
+}

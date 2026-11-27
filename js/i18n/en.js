@@ -10,7 +10,7 @@ export const STRINGS = Object.freeze({
   // §9.1 App, navigation, generic
   'app.name': 'Momentum',
   'app.tagline': 'Keep the wheel turning.',
-  'app.promise': 'Live stats for your bike · Goals that keep you going · Your rides stay on this phone.',
+  'app.promise': 'Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone.',
   'tab.ride': 'Ride',
   'tab.workouts': 'Workouts',   // 2.0 (S0): the fifth tab, between Ride and History (UX §3.5, ARCHITECTURE §10 D39)
   'tab.history': 'History',
@@ -691,7 +691,7 @@ export const STRINGS = Object.freeze({
   'explain.goal.text': 'Your goal for this ride: {goal}. The ring fills as you go; the ride never stops on its own.',
   'explain.goal.how': '',
   'explain.weeklyGoal.title': 'Weekly goal',
-  'explain.weeklyGoal.text': 'Minutes of riding this week, Monday to Sunday. 150 minutes is the WHO recommendation for moderate activity.',
+  'explain.weeklyGoal.text': "Minutes of riding this week, plus the time you spent exercising in workouts (rests don't count), Monday to Sunday. WHO advises 150–300 minutes of moderate aerobic activity a week, such as riding, and strength exercises on 2 or more days.",
   'explain.weeklyGoal.how': "Demo rides don't count.",
   'explain.streak.title': 'Streaks',
   'explain.streak.text': 'Ride streak: days in a row with at least 10 minutes of riding. Goal streak: weeks in a row you reached your weekly goal.',
@@ -879,7 +879,7 @@ export const STRINGS = Object.freeze({
   'hist.row.sheet.delete': 'Delete',
   'hist.dayRides': 'Rides on {day}',
   'hist.empty.title': 'No rides yet',
-  'hist.empty.body': 'Your rides will show up here. They stay on this phone.',
+  'hist.empty.body': "They'll show up here and stay on this phone.",
   'hist.empty.start': 'Start a ride',
   'hist.empty.demo': 'Try a demo ride',
   'hist.demoOnly': "Demo rides are listed but don't count toward your progress.",
@@ -911,7 +911,7 @@ export const STRINGS = Object.freeze({
   'prog.goal.sub': '{n} days left · about {perDay} min a day',
   'prog.goal.sub.one': 'Last day of the week',
   'prog.goal.edit': 'Edit goal',
-  'prog.streak.ride': 'Ride streak',
+  'prog.streak.ride': 'Day streak',
   'prog.streak.goal': 'Goal streak',
   'prog.streak.best': 'Best {value}',
   'prog.streak.zero': 'Ride today to start one',
@@ -956,7 +956,7 @@ export const STRINGS = Object.freeze({
   'prog.rec.farthestRide': 'Farthest ride',
   'prog.rec.mostKj': 'Most work',
   'prog.rec.highestLoad': 'Highest training load',
-  'prog.rec.longestStreak': 'Longest ride streak',
+  'prog.rec.longestStreak': 'Longest streak',
   'prog.totals': 'Totals',
   'prog.totals.week': 'This week',
   'prog.totals.month': 'This month',
@@ -1409,7 +1409,7 @@ export const STRINGS = Object.freeze({
   'onb.skip': 'Skip',
   'onb.1.point1': 'Connects to your bike over Bluetooth',
   'onb.1.point2': 'Goals and streaks that keep you going',
-  'onb.1.point3': 'Your rides stay on this phone — no account',
+  'onb.1.point3': 'Everything stays on this phone — no account',
   'onb.1.start': 'Get started',
   'onb.1.demo': 'Try a demo ride',
   'onb.2.title': 'A little about you',
@@ -2082,6 +2082,10 @@ export const STRINGS = Object.freeze({
   // ── end F4 ──
 
   // ── 2.0 · H4 Counting and data (UX §9.2, §9.9) ──
+  // the zero lines once workouts keep the day streak (metrics.streak().withWorkouts); the 1.x lines stay for a rider
+  // without workouts (PLAN §4.13)
+  'streak.startBoth': 'Ride or work out today to start a streak',
+  'prog.streak.zeroBoth': 'Ride or work out today to start one',
   // ── end H4 ──
 
   // ── 2.0 · H5 Live plumbing (UX §9.23.1) ──

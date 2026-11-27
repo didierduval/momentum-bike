@@ -23,7 +23,8 @@ put an `<svg class="ic">` next to the text.
 ## 0. Product
 
 **Name:** Momentum. **Tagline:** "Keep the wheel turning." Manifest `name` "Momentum", `short_name` "Momentum".
-**Promise (onboarding, About):** "Live stats for your bike · Goals that keep you going · Your rides stay on this phone."
+**Promise (onboarding, About):** "Rides and workouts with live guidance · Goals that keep you going · Your data stays on
+this phone." (2.0; 1.x: "Live stats for your bike · … · Your rides stay on this phone.")
 
 ### 0.1 Tone of voice — a good coach beside you
 - **Warm, brief, specific, honest.** Numbers before adjectives: "+9 W on your 20-min best", never "Amazing!!!".
@@ -1407,7 +1408,7 @@ container) > `.scenic__wrap` (column; a grid in a page twice as wide as tall) ho
 <!-- Empty state -->
 <div class="empty"><div class="empty__art"><svg class="ic ic--lg"><use href="#i-history"/></svg></div>
   <h2 class="empty__title">No rides yet</h2>
-  <p class="empty__body">Your rides will show up here. They stay on this phone.</p>
+  <p class="empty__body">They'll show up here and stay on this phone.</p>
   <div class="empty__actions"><button class="btn btn--primary btn--xl">Start a ride</button>
     <button class="btn btn--ghost">Try a demo ride</button></div></div>
 
@@ -1617,15 +1618,17 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   primary "Copy link" (toast "Link copied"); always ghost "Try the demo ride".
 
 #### 5.1.4 Week card (`.week`)
-- `.ring--120`, `--p` = week minutes ÷ goal (non-demo rides, ISO week Monday–Sunday, local time); centre "65"
+- `.ring--120`, `--p` = week minutes ÷ goal (non-demo rides' moving time, 2.0: plus workouts' work time, §7.38; ISO
+  week Monday–Sunday, local time); centre "65"
   (34 / 700) over "of 150 min" (12 px text-2).
 - Right: overline "THIS WEEK" · `.week__big` "85 min to go" · `.week__sub` "5 days left · about 17 min a day"
   (days left include today; per day = ⌈remaining ÷ daysLeft⌉; on Sunday, daysLeft = 1: "Last day of the week") ·
   `.streak-line` "3-day streak" / "Ride today to make
-  it 4" (no streak: "Ride today to start a streak"; today already counted: "4-day streak" / "Back tomorrow to make it
-  5").
-- `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time (the ride-streak rule, §7.14, so the
-  strip and the streak line never disagree); today `.is-today`.
+  it 4" (no streak: "Ride today to start a streak" — 2.0: "Ride or work out today to start a streak" once a workout
+  keeps the streak, §7.38; today already counted: "4-day streak" / "Back tomorrow to make it 5").
+- `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time — 2.0: of weekly-goal time, or a
+  counted workout (the day-streak rule, §7.14, §7.38, so the strip and the streak line never disagree); today
+  `.is-today`.
 - Goal met: `.ring--done`, big "Goal done — 162 of 150 min", sub "{n} days left this week" (n = daysLeft incl.
   today; n = 1 → "Last day of the week").
 - Monday with nothing ridden and last week's goal missed: streak line "New week, fresh ring."
@@ -2338,7 +2341,7 @@ Portrait (`.page`; head "History" + ⋯ → "Back up all rides" · "Restore a ba
    - Tap → `#/ride/<id>`. Long-press (500 ms) → sheet: Rename · Export TCX · Export CSV · Delete (confirm + Undo).
    - **No swipe-to-delete.** Months load progressively (infinite scroll by month).
 - Demo rides are listed (badge "DEMO") but excluded from month stats, week totals and bars.
-- Empty: `.empty` (icon `i-history`) "No rides yet" / "Your rides will show up here. They stay on this phone." ·
+- Empty: `.empty` (icon `i-history`) "No rides yet" / "They'll show up here and stay on this phone." ·
   primary "Start a ride" (→ `#/ride`) · ghost "Try a demo ride". Only demo rides: list + note "Demo rides are listed
   but don't count toward your progress."
 - Landscape: rail + centred 640 px column.
@@ -2360,9 +2363,9 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
      "December: 200 km" · "120 km so far · 5 days left" · the bar with its bronze / silver / gold marks · the legend
      Bronze 100 km · Silver 150 km · Gold 200 km · "Bronze reached · 30 km to silver" · the "Last 6 months" medals.
      It works from the first day (no ride yet: the starter levels 50 / 100 / 150 km).
-3. **Streaks** (`.streaks`, two cards): "4 days · Ride streak · Best 9" and "6 weeks · Goal streak · Best 11"
+3. **Streaks** (`.streaks`, two cards): "4 days · Day streak · Best 9" and "6 weeks · Goal streak · Best 11"
    (`.streak__val` = number + `unit.days` / `unit.weeks`, singular for 1; 0 shows "0 days" and the label "Ride
-   today to start one").
+   today to start one", 2.0: "Ride or work out today to start one" once a workout keeps the streak, §7.38).
 
    1.4 (§7.30): right after the streaks, the **Badges** card (`.badges-card`, title "Badges", the count on the right:
    "10 of 30 earned", `badge.count`) with one button row that opens the Badges page (§5.6.1): the latest badge on its
@@ -2382,7 +2385,7 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
 7. **Records** (`.records`, title "Records"; power-based rows carry `.tag--est` when estimated): `.chips` "All time |
    This year | 90 days"; rows: Best 5 s ·
    1 min · 5 min · 20 min · 60 min (W, W/kg, date) · Longest ride · Farthest ride · Most work (kJ) · Highest training
-   load · Longest ride streak. `.badge--new` "NEW" on records set in the last 7 days; tap → ride.
+   load · Longest streak. `.badge--new` "NEW" on records set in the last 7 days; tap → ride.
 8. **Totals** (`.table--totals`): columns This week · This month · This year · All time; rows Rides · Time ·
    Distance · Calories.
 9. **FTP** card (`.ftp`): "FTP 175 W" · "Set by you · 12 Nov" or "Suggested by Momentum · 19 Nov" · "2.33 W/kg" ·
@@ -2739,7 +2742,7 @@ below 1 h and `h:mm:ss` above; `null` → `--` (text-3); a real zero → `0`.
 | Goal progress (`goal`) | ring + "6:19 left" | % · 0 | header ring + sub | — | — | — | celebration, achievements | GOAL badge | — | no | free ride → weekly ring |
 | On target (`onTarget`) | "On target" | m:ss | hero foot chip | This ride | target band | — | celebration sub, Zones note | — | — | yes | zone rides only |
 | Week minutes (`weeklyGoal`) | "This week" | min · 0 | free-ride header ring | — | — | — | week line | week header | goal card | no | 0 |
-| Streaks (`streak`) | "Ride streak" / "Goal streak" | days / weeks | — | — | — | — | celebration | — | streak cards | no | 0 |
+| Streaks (`streak`) | "Day streak" / "Goal streak" | days / weeks | — | — | — | — | celebration | — | streak cards | no | 0 |
 | Fitness / Fatigue / Form (`fitness`, `fatigue`, `form`) | "Fitness" · "Fatigue" · "Form" | 0 (form signed) | — | — | — | — | — | — | Fitness & form | yes (card tag) | placeholder < 28 days |
 | Ramp (`fitness`) | "Fitness +2 this week" | signed 0 | — | — | — | — | — | — | Fitness note | yes | hidden < 28 days |
 | Records (`records`) | row names §5.6 | per row | — | — | — | — | celebration | — | Records | power rows yes | rows without data hidden |
@@ -2915,8 +2918,9 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 
 ### 7.14 Weekly goal, streaks, personal bests, load, form
 - **Week** = ISO week, Monday 00:00 to Sunday 24:00 local; minutes = moving minutes of non-demo rides started that
-  week (a ride belongs to its start date).
-- **Ride streak:** consecutive days with ≥ **10 min** moving (non-demo); today has grace until midnight (a streak
+  week (a ride belongs to its start date); 2.0: plus the work time of the week's workouts — rests never count (§7.38).
+- **Day streak** (1.x "Ride streak"): consecutive days with ≥ **10 min** moving (non-demo; 2.0: rides' moving time
+  and workouts' work time added up) or, from 2.0, a counted workout (§7.38); today has grace until midnight (a streak
   ending yesterday still counts). **Goal streak:** consecutive ISO weeks meeting the weekly goal; the current week
   counts once met.
 - **Personal bests:** strictly greater than the previous best; ties keep the earlier record; demo rides never count;
@@ -3724,7 +3728,7 @@ words.
 | Rides | `i-bike` | 10 · 25 · 50 · 100 · 250 · 500 · 1000 rides | every non-demo ride, one each |
 | Distance | `i-route` | 100 · 250 · 500 · 1000 · 2500 · 5000 · 10,000 km — mi for imperial riders, the same numbers | the rides' distance, added up |
 | Time | `i-clock` | 10 · 25 · 50 · 100 · 250 · 500 hours | the rides' moving time, added up |
-| Streaks | `i-flame` | 3- · 7- · 14- · 30- · 60- · 100-day streak | days in a row by the ride-streak rule of §7.14 |
+| Streaks | `i-flame` | 3- · 7- · 14- · 30- · 60- · 100-day streak | days in a row by the day-streak rule of §7.14 (2.0: a workout's day too, §7.38) |
 | Longest ride | `i-stopwatch` | 30-minute · 1-hour · 90-minute · 2-hour ride | the longest single ride's moving time |
 
 - **Earned by the ride that crossed it.** The history is read oldest ride first (non-demo rides by start time); the
@@ -3740,7 +3744,7 @@ words.
   in the new unit, so a distance badge can come or go with the change (120 km has earned "100 km"; the same 74.6 mi
   have not yet earned "100 mi").
 - **The next badge** of a group is its smallest badge not earned, with the rider's progress: rides; distance in km or
-  mi; hours of moving time (one decimal below 10: "6.3 of 10 hours"); the **current** ride streak (§7.14: a streak
+  mi; hours of moving time (one decimal below 10: "6.3 of 10 hours"); the **current** day streak (§7.14: a streak
   ending yesterday still counts — the run the rider can extend today, not a past best); the longest ride so far in
   minutes. Values are rounded down, so a line never shows a badge's number before it is earned ("99 of 100 km"); the
   bar's `--p` is progress ÷ badge. A group with every badge earned shows `badge.allDone` instead.
@@ -3786,9 +3790,10 @@ the page, `js/ui/year-chart.js` draws the month chart. Nothing is stored: it is 
   still equal → the earlier month. Only months with a ride compete, so a year with rides always has one.
 - **Longest ride** = the most moving time (whole seconds); a tie keeps the earlier ride (Records' Longest ride, §5.6
   item 7). Shown with its date and distance; the row opens that ride.
-- **Longest ride streak** = the longest run of consecutive days with at least 10 minutes of riding (the ride-streak
-  rule of §7.14; the rides of one day add up), counting only days inside the year: a streak over New Year is
-  29–31 Dec in the old year and 1–3 Jan in the new one. A tie keeps the earlier run; no such day → no row.
+- **Longest streak** (1.x "Longest ride streak") = the longest run of consecutive days of the day streak (§7.14;
+  2.0, §7.38: at least 10 minutes of riding and of workouts' work time, the records of one day added up, or a counted
+  workout), counting only days inside the year: a streak over New Year is 29–31 Dec in the old year and 1–3 Jan in
+  the new one. A tie keeps the earlier run; no such day → no row.
 - **Title:** `year.title.sofar` "2026 so far" while the year runs (up to 31 December 24:00), `year.title.review` "2026
   in review" from 1 January on.
 - **The card's year** (`cardYear()`): during January, last year (in review) when it has a ride; otherwise the newest
@@ -3819,7 +3824,7 @@ the card's year.
 3. **Highlights** (`.card.records`, title `year.high`): `.record-row`s — Best month (`year.best`): the month's name
    ("October"), sub `hist.week.totals` "14 rides · 9 h 5 min · 212 km"; Longest ride (`prog.rec.longestRide`, a
    button → `#/ride/<id>`): "1:12:05", sub `year.ride.sub` "Sat 14 Mar · 31.2 km" (the date alone without distance);
-   Longest ride streak (`prog.rec.longestStreak`): `unit.days` "12 days", sub the dates "3–14 Mar" ("28 Feb – 3 Mar"
+   Longest streak (`prog.rec.longestStreak`): `unit.days` "12 days", sub the dates "3–14 Mar" ("28 Feb – 3 Mar"
    across months, "14 Mar" for one day). Dates in DATE_LOCALE, never with the year (the page is about that year).
 4. **Distance per month** (`.card`, title `year.chart.title` + `.tag--est` when the distance is): the month chart
    below, in `<figure class="chart" data-chart="months">`.
@@ -4434,10 +4439,50 @@ the rig `tests/strength-rig.mjs`).
   paused, resumed, idle and done lines are also what `#sr-live` announces; the countdown never is.
 
 ### 7.38 Counting across activities (2.0, ARCHITECTURE §10 D32, D38)
-*Pre-numbered by the 2.0 scaffold; written by H4 from the build plan §3.10. The rules are code in
-`js/core/activity.js` (CONTRACT_CHANGES §5.10): the weekly minutes count ride moving time plus the time spent
-exercising in workouts — rests never count (the rider's answer to R2); a counted workout (≥ 3 done sets) keeps the day
-streak.*
+The rules are code in `js/core/activity.js` (CONTRACT_CHANGES §5.10), applied inside the pure aggregators that every
+view already calls (CONTRACT_CHANGES §4.4): views hand over every record, and a history of rides alone gives exactly
+the 1.x numbers. The rider's answer to R2 (27 Nov 2026) is option (c): the weekly minutes count riding plus the time
+spent exercising in workouts, never the rests. This amends §7.14 (week, streaks), §7.29 (the km challenge), §7.30
+(badges) and §7.31 (the year).
+- **Two words, defined once.** A **counted workout** is a non-demo strength workout with at least 3 done sets (a set
+  ended early with Done counts), any exercise, stretches included: what "Workouts" counts and what keeps a day streak.
+  A **strength day** is a day with at least 3 done sets of strength exercises (not stretches or cardio): only the
+  strength-days goal (2.1) and Up next (2.4) use it.
+- **Weekly minutes** — the week card and its ring, the live ride's ring, Progress's goal card, History's week bars and
+  goal bar, the Monday recap, the live "week" cue and the weekly-goal celebration: a ride's moving time plus a workout's
+  work time (its work steps only: never get-ready, side switches, rests or pauses); timed cardio (2.4) its moving time.
+  A day of the day strip is done at 10 minutes of that time or with a counted workout, and a counted workout marks its
+  day (a drawn mark, 2.0 data: `weekProgress().days[].workout`).
+- **Day streak** (1.x "Ride streak"): days in a row with at least 10 minutes of weekly-goal time, the day's rides and
+  workouts added up, or with a counted workout; today has grace until midnight, as before. A 9-minute workout of two
+  sets alone keeps no day; with a 1-minute ride it does. The **goal streak** counts weeks whose weekly minutes reach the
+  goal. The **longest streak** (Records, Your year) and the **streak badges** use the same days, so a workout can earn
+  a streak badge (the badge opens that workout).
+- **Training load, Fitness & form**: every kind. A workout's load is its session-RPE load once rated ("How did it
+  feel?"), else an estimate from the workout's intensity — the Fitness card then shows "est.". The 28-day baseline
+  counts any activity.
+- **Time and calories** (History's month card and week header, Progress › Totals, Your year, the Monday recap): every
+  kind — a workout's active time (each rest counted up to its plan + 1 minute) and its calories (always "est.").
+- **Rides only**: ride counts, distance, speed, power and the power curve, FTP and eFTP, the Records card and ride
+  personal bests, live bests and every "Ride 3 times" gate, the zone colours of Minutes per week, the monthly km
+  challenge (its first month is the first ride's), race your past self, the rides, distance, time and longest-ride
+  badges, the ride picture, TCX and CSV, Recalculate, Apply to earlier rides and the grip clean-up, the bike plans and
+  Ride home's last-ride line. The year needs a ride to have a review; its best month and longest ride are rides'.
+- **The coach** (§7.27): its bike rules — first ride, a new rider (fewer than 3 rides), welcome back, a hard ride
+  yesterday, done for today, no bike yet, the rotations — look at rides only (2.4 adds a workout rated Hard or more to
+  "hard yesterday"); form and its baseline count every kind, and the week's catch-up the weekly minutes above.
+- **Workouts, sets, reps and volume**: strength workouts (not cardio); Workouts counts counted workouts.
+- **History and the backup reminder**: every kind; a session (2.4) is one activity in the month card; the reminder
+  counts workouts like rides (3 records, or one since the last backup). The Monday recap shows a week of workouts only
+  too, with its time alone ("30 min · avg 118 bpm").
+- **Demo records** never count anywhere. **A newer app's kind** counts only in time, calories, load and the activity
+  count, and is never dropped from a backup (CONTRACT_CHANGES §6.1).
+- **The copy follows** (§9.2, §9.9, §9.6): "Day streak", "Longest streak"; the zero lines stay "Ride today to start a
+  streak" / "Ride today to start one" for a rider without workouts and become "Ride or work out today to start a
+  streak" / "… to start one" once a workout keeps the streak (`streak().withWorkouts`); the weekly goal's explanation
+  says what counts and cites WHO only for what WHO says.
+- **Had R2 been answered otherwise** (kept in code for tests): (a) a workout's whole active time counts in the weekly
+  minutes; (b) rides only — no workout in the weekly minutes or the day streak.
 
 ### 7.39 Exercise pictures (2.0, ARCHITECTURE §10 D37)
 Every exercise has its own figure, drawn in code in the app's colours: thick rounded limbs in `--c-fig`, the far-side
@@ -4560,7 +4605,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | Key | Text |
 |---|---|
 | `app.name` / `app.tagline` | Momentum / Keep the wheel turning. |
-| `app.promise` | Live stats for your bike · Goals that keep you going · Your rides stay on this phone. |
+| `app.promise` | Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone. |
 | `tab.ride` / `tab.workouts` / `tab.history` / `tab.progress` / `tab.settings` | Ride / Workouts / History / Progress / Settings |
 | `common.done` / `common.cancel` / `common.close` / `common.back` / `common.save` / `common.undo` | Done / Cancel / Close / Back / Save / Undo |
 | `common.gotIt` / `common.later` / `common.notNow` / `common.tryAgain` / `common.change` / `common.edit` | Got it / Later / Not now / Try again / Change / Edit |
@@ -4586,6 +4631,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `streak.makeIt` | Ride today to make it {n} |
 | `streak.tomorrow` | Back tomorrow to make it {n} |
 | `streak.start` | Ride today to start a streak |
+| `streak.startBoth` | Ride or work out today to start a streak |
 | `streak.fresh` | New week, fresh ring. |
 | `recap.title` / `recap.close` | Last week · {range} / Close last week's recap |
 | `recap.goalMet` / `recap.goal` | Weekly goal met · {value} of {goal} min / {value} of {goal} min |
@@ -4859,7 +4905,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `paused` | Paused time | Time the ride was paused. | Time the ride was paused, automatically or by you: elapsed time minus recorded time. |
 | `onTarget` | On target | Time your power was inside {zoneShort} ({low}–{high} W). Recipe for your bike: {recipe}. | Counts every second with 3-second power inside the band. |
 | `goal` | Ride goal | Your goal for this ride: {goal}. The ring fills as you go; the ride never stops on its own. | — |
-| `weeklyGoal` | Weekly goal | Minutes of riding this week, Monday to Sunday. 150 minutes is the WHO recommendation for moderate activity. | Demo rides don't count. |
+| `weeklyGoal` | Weekly goal | Minutes of riding this week, plus the time you spent exercising in workouts (rests don't count), Monday to Sunday. WHO advises 150–300 minutes of moderate aerobic activity a week, such as riding, and strength exercises on 2 or more days. | Demo rides don't count. |
 | `streak` | Streaks | Ride streak: days in a row with at least 10 minutes of riding. Goal streak: weeks in a row you reached your weekly goal. | Today still counts until midnight. |
 | `fitness` | Fitness · CTL | Your training load averaged over the last six weeks. It rises slowly as you train regularly. | Exponential average of daily training load over 42 days. |
 | `fatigue` | Fatigue · ATL | Your training load averaged over the last week. It jumps after hard days and drops with rest. | Exponential average over 7 days. |
@@ -4960,7 +5006,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.row.meta` | {clock} · {time} · {distance} |
 | `hist.row.sheet.rename` / `.tcx` / `.csv` / `.delete` | Rename / Export TCX / Export CSV / Delete |
 | `hist.dayRides` | Rides on {day} |
-| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides yet / Your rides will show up here. They stay on this phone. / Start a ride / Try a demo ride |
+| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides yet / They'll show up here and stay on this phone. / Start a ride / Try a demo ride |
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
 | `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} rides? (`.one`: Restore 1 ride?) / Merge / Replace / This deletes the rides on this phone first. / Restore |
@@ -4972,7 +5018,8 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 |---|---|
 | `prog.title` | Progress |
 | `prog.goal.over` / `prog.goal.big` / `prog.goal.sub` / `prog.goal.edit` | Weekly goal · {pct}% / {value} min to go / same text as `week.perDay` (with its `.one`) / Edit goal |
-| `prog.streak.ride` / `prog.streak.goal` / `prog.streak.best` / `prog.streak.zero` | Ride streak / Goal streak / Best {value} / Ride today to start one |
+| `prog.streak.ride` / `prog.streak.goal` / `prog.streak.best` / `prog.streak.zero` | Day streak / Goal streak / Best {value} / Ride today to start one |
+| `prog.streak.zeroBoth` | Ride or work out today to start one |
 | `prog.load.title` / `prog.fitness` / `prog.fatigue` / `prog.form` | Fitness & form / Fitness / Fatigue / Form |
 | `prog.form.fresh` / `.balanced` / `.building` / `.over` | Fresh / Balanced / Building / Overreaching |
 | `prog.advice.fresh` / `.balanced` / `.building` / `.over` | Good day for a hard ride. / Steady training — keep mixing easy and harder rides. / Fitness is growing. Keep easy days easy. / Fatigue is high. Take a rest day. |
@@ -4982,7 +5029,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `prog.minutes.title` / `prog.range.12w` / `prog.range.1y` / `prog.goalLine` | Minutes per week / 12 weeks / 1 year / Goal |
 | `prog.curve.title` / `prog.curve.all` / `prog.curve.90` / `prog.curve.ride` | Power curve / All time / Last 90 days / This ride |
 | `prog.rec.title` / `prog.rec.all` / `prog.rec.year` / `prog.rec.90` / `prog.rec.new` | Records / All time / This year / 90 days / New |
-| record rows | Best 5 s · Best 1 min · Best 5 min · Best 20 min · Best 60 min · Longest ride · Farthest ride · Most work · Highest training load · Longest ride streak |
+| record rows | Best 5 s · Best 1 min · Best 5 min · Best 20 min · Best 60 min · Longest ride · Farthest ride · Most work · Highest training load · Longest streak |
 | `prog.totals` / columns / rows | Totals / This week · This month · This year · All time / Rides · Time · Distance · Calories |
 | `prog.ftp.title` / `prog.ftp.user` / `prog.ftp.suggested` / `prog.ftp.none` | FTP / Set by you · {date} / Suggested by Momentum · {date} / Not set — we'll suggest one after a ride with 20 solid minutes. |
 | `prog.empty` / `prog.noPower` | Ride 3 times to see trends. / Power records need power data. |
@@ -5085,7 +5132,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.point1` / `.point2` / `.point3` | Connects to your bike over Bluetooth / Goals and streaks that keep you going / Your rides stay on this phone — no account |
+| `onb.1.point1` / `.point2` / `.point3` | Connects to your bike over Bluetooth / Goals and streaks that keep you going / Everything stays on this phone — no account |
 | `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
 | `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
 | `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
