@@ -2,7 +2,8 @@
 // (js/figure/rig.js define + solve), sampled 240 times a loop, in the true side-view geometry (the far limbs' drawing
 // shift left out). First the bar every figure meets: the frozen pose format, a side view on a floor and a mat only,
 // ≤ 1 KB raw; constant bones; nothing NaN; drawn path data ≤ 2 KB a frame; resting on the mat (lowest point ±0.4);
-// planted contacts (≤ 0.3 drift); joint ranges; a seamless loop with no jumps; u = 0 and u = 0.5 inside held poses.
+// planted contacts (≤ 0.3 drift); joint ranges; a seamless loop with no jumps; u = 0 and u = 0.5 inside held poses;
+// short authored pauses (≤ 0.2 of the loop at either end: the player adds the tempo's hold at the end pose).
 // Then each figure against its exercise's three tips (the exercises research behind PLAN §8.4; F1 words them as
 // ex.<id>.cue.1–3):
 //   plank    — Elbows under the shoulders · Straight line from head to heels · Squeeze the glutes and keep breathing
@@ -11,9 +12,13 @@
 //   dead-bug — Lower back pressed to the floor · Extend the opposite arm and leg slowly · Breathe out as you reach
 //   bird-dog — Hands under the shoulders, knees under the hips · Reach the opposite arm and leg long · Keep the hips
 //              level
-// Pure checks (`genericChecks`, `tipChecks`, `floorChecks` return rows; the lab page can import them). Under Node the
-// file also registers its node:test tests, so tests/figure.test.mjs (F4) can import it into the suite; alone:
-// node --test tests/figure-checks-floor.mjs (`node tests/figure-checks-floor.mjs --table` also prints every row).
+// `CHECKS` gives the same figures to the shared harness (tests/figure-checks.mjs `checkFigure`, F4) in its vocabulary
+// (the prototype's check blocks): tests/figure.test.mjs and dev/figure-lab.html read `CHECKS` from every
+// tests/figure-checks-<pack>.mjs, and `specChecks` runs those specs here too.
+// Pure checks (`genericChecks`, `tipChecks`, `specChecks`, `floorChecks` return rows; the lab page can import them).
+// Under Node the file also registers its node:test tests, so tests/figure.test.mjs (F4), which imports it, runs them
+// in the suite; alone: node --test tests/figure-checks-floor.mjs (`node tests/figure-checks-floor.mjs --table` also
+// prints every row).
 import { define, checkPoseDef, B, FOOT, util, fit, frame } from '../js/figure/rig.js';
 import { POSES } from '../js/figure/poses-floor.js';
 
@@ -81,6 +86,19 @@ function riseFall(vals, eps = 1e-3) {
 }
 const spanOf = (vals) => Math.max(...vals) - Math.min(...vals);
 const sample = (fig) => Array.from({ length: N }, (_, i) => fig.solve(i / N));
+const maxMove = (a, b) => Math.max(...Object.keys(a.P).map((k) => dist(a.P[k], b.P[k])));
+// the share of the loop the keys hold a pose still: consecutive keys (cyclically) that both solve to it — between
+// two equal keys the rig's monotone cubic stays put, so this is the authored pause (1 for a one-pose hold)
+function pauseShare(fig, pose) {
+  const ts = fig.keys.map(([t]) => t), same = (u) => maxMove(fig.solve(u), pose) < 0.05;
+  let share = 0;
+  ts.forEach((t, i) => {
+    const next = i + 1 < ts.length ? ts[i + 1] : ts[0] + 1;
+    if (same(t) && same(next % 1)) share += next - t;
+  });
+  return share;
+}
+const deepFrozen = (o) => !o || typeof o !== 'object' || (Object.isFrozen(o) && Object.values(o).every(deepFrozen));
 
 // ── rows ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** @typedef {{ group: string, check: string, value: string, want: string, ok: boolean }} CheckRow */
@@ -116,7 +134,7 @@ export function genericChecks(def) {
     kinds.every((k) => k === 'floor' || k === 'mat'), kinds.join(' '));
   truth(G, 'the mat is the surface of the checks', (def.props || []).some((p) => p.type === 'mat' && p.h === MAT_TOP));
   range(G, 'pose definition, bytes of JSON (≤ 1 KB raw)', JSON.stringify(def).length, 1, 1024);
-  truth(G, 'frozen', Object.isFrozen(def) && Object.isFrozen(def.keys) && Object.isFrozen(def.base ?? {}));
+  truth(G, 'frozen, every nested object too', deepFrozen(def));
 
   const fig = define(def), S = sample(fig);
   truth(G, 'every point finite',
@@ -162,6 +180,15 @@ export function genericChecks(def) {
   range(G, 'u = 0 is a held start pose (max move to u = 0.02)', moveBetween(0, START), 0, 0.05);
   range(G, 'u = 0.5 is a held end pose (max move, u = 0.48 to 0.52)',
     Math.max(moveBetween(0.48, END), moveBetween(END, 0.52)), 0, 0.05);
+  // The player re-times a loop to the exercise's tempo (js/ui/figure.js repTimeline, F4): the moves out and back take
+  // the tempo's down and up, the tempo's hold is spent at the end pose, and the keys' own pauses keep their share of
+  // the moving time. So the keys pause only briefly at either end, as the prototype's figures do (0.08–0.20), and the
+  // hold stays the tempo's: a 0.4 pause made the bird dog reach in 0.56 s and hold 2.8 s at its 1 s / 2 s tempo.
+  const startPause = pauseShare(fig, fig.solve(0));
+  if (startPause < 1) {
+    range(G, 'authored pause at the start pose (share of the loop)', startPause, 0, 0.2);
+    range(G, 'authored pause at the end pose (share of the loop)', pauseShare(fig, fig.solve(END)), 0.04, 0.2);
+  }
   return rows;
 }
 
@@ -290,7 +317,8 @@ const TIPS = {
     t.range(LONG, 'reach: near ankle at hip height', z.P.ankleN[1] - z.P.hip[1], -5, 5);
     t.range(LONG, 'reach: near ankle a leg behind the hip', z.P.hip[0] - z.P.ankleN[0], 45, 49);
     const held = S.filter((s) => Math.abs(s.A.uarmF - z.A.uarmF) < 0.5 && Math.abs(s.A.thighN - z.A.thighN) < 0.5);
-    t.range(LONG, 'the reach is held, s at the reference tempo (2 s)', (held.length / N) * fig.dur / 1000, 1.8, 2.5);
+    t.range(LONG, 'the reach settles before the way back (share of the loop; the 2 s hold is the tempo\'s)',
+      held.length / N, 0.12, 0.25);
     t.range(LEVEL, 'trunk angle span, every phase', spanOf(S.map((s) => s.A.trunk)), 0, 0.01);
     t.span(LEVEL, 'back flat (spine), every phase', S.map((s) => s.J.spine), -2, 2);
     t.range(LEVEL, 'hip height span, every phase', spanOf(S.map((s) => s.P.hip[1])), 0, 0.01);
@@ -312,13 +340,130 @@ export function tipChecks(def) {
   return rows;
 }
 
+// ── the shared harness's specs ──────────────────────────────────────────────────────────────────────────────────────
+// A measure is (sol, fig, ctx) → number | boolean, ctx.floorY the spec's surface (here the mat's top).
+const onSurface = (k, r) => (s, f, c) => s.P[k][1] - r - c.floorY;
+const offShoulder = (k) => (s) => s.P[k][0] - s.P.sho[0];
+const freezeSpec = (o) => {
+  for (const v of Object.values(o)) if (v && typeof v === 'object') freezeSpec(v);
+  return Object.freeze(o);
+};
+
 /**
- * Every check of one floor figure: the bar, then its exercise's tips.
+ * The floor figures' specs for the shared check harness (tests/figure-checks.mjs `checkFigure`, F4), in its
+ * vocabulary — the prototype's check blocks: `floorY` (the surface), `fixed` (planted points), `spine`, `bodyLine`,
+ * `rise`, `ranges` (joint ranges replacing the defaults), `measures` and phase checks `{ at, <measure>: [lo, hi] |
+ * true }` (`all`: every phase). tests/figure.test.mjs requires a `CHECKS` entry for every figure of the registry and
+ * dev/figure-lab.html shows the rows live; the tips' own rows above stay this file's.
+ * @type {Readonly<Record<string, object>>}
+ */
+export const CHECKS = freezeSpec({
+  plank: {
+    floorY: MAT_TOP, fixed: PLANTED.plank, spine: [-2, 2], bodyLine: 1.5,
+    measures: { elbowAheadN: offShoulder('elbowN'), elbowAheadF: offShoulder('elbowF'),
+      forearmOnMatN: onSurface('wristN', B.rFarm[1]), forearmOnMatF: onSurface('wristF', B.rFarm[1]),
+      headOffLine: (s) => lineDev(s.P.head, s.P.ankleN, s.P.sho), pelvisOffMat: onSurface('pelvisC', B.rPelvis),
+      toesOnMat: onSurface('toeCN', B.rToe), heelsOverToes: (s) => s.P.heelCN[1] - s.P.toeCN[1] },
+    hold: { at: 0, elbowAheadN: [-2, 2], elbowAheadF: [-2, 2], forearmOnMatN: [-0.4, 0.4], forearmOnMatF: [-0.4, 0.4],
+      hipN: [-3, 3], kneeN: [-1, 3], neck: [-5, 5], headOffLine: [-2.5, 2.5], pelvisOffMat: [5, 99],
+      toesOnMat: [-0.4, 0.4], heelsOverToes: [3, 99] },
+  },
+  crunch: {
+    floorY: MAT_TOP, fixed: PLANTED.crunch, rise: { sho: [START, END, 6, 15] },
+    measures: { footAngleN: (s) => s.A.footN, fistToHeadN: (s) => dist(s.P.fistN, s.P.head),
+      fistToHeadF: (s) => dist(s.P.fistF, s.P.head), lowBackOnMat: onSurface('waistC', B.rWaist),
+      pelvisOnMat: onSurface('pelvisC', B.rPelvis), upperBackOffMat: onSurface('chestC', B.rChest),
+      headOffMat: onSurface('head', B.headR), upperArmAngleN: (s) => s.A.uarmN },
+    all: { kneeN: [80, 115], footAngleN: [-2, 2], fistToHeadN: [0, 2.5], fistToHeadF: [0, 2.5],
+      lowBackOnMat: [-0.4, 0.4], pelvisOnMat: [-0.4, 0.4], neck: [5, 20] },
+    start: { at: START, spine: [-2, 2], upperBackOffMat: [-0.4, 0.4], headOffMat: [-0.4, 0.4] },
+    top: { at: END, spine: [25, 40], upperBackOffMat: [3, 15], upperArmAngleN: [70, 135] },
+  },
+  'dead-bug': {
+    floorY: MAT_TOP, fixed: PLANTED['dead-bug'], spine: [-2, 2],
+    measures: { lowBackOnMat: onSurface('waistC', B.rWaist), pelvisOnMat: onSurface('pelvisC', B.rPelvis),
+      upperBackOnMat: onSurface('chestC', B.rChest), headOnMat: onSurface('head', B.headR),
+      upperArmAngleN: (s) => s.A.uarmN, upperArmAngleF: (s) => s.A.uarmF, shinAngleN: (s) => s.A.shinN,
+      shinAngleF: (s) => s.A.shinF, thighAngleN: (s) => s.A.thighN,
+      legOverMat: (s, f, c) => Math.min(s.P.ankleN[1] - B.rShin[1], s.P.heelCN[1] - B.rHeel, s.P.toeCN[1] - B.rToe) -
+        c.floorY,
+      handPastCrownF: (s) => s.P.fistF[0] < s.P.crown[0] },
+    all: { lowBackOnMat: [-0.4, 0.4], pelvisOnMat: [-0.4, 0.4], upperBackOnMat: [-0.4, 0.4], headOnMat: [-0.4, 0.4] },
+    start: { at: START, upperArmAngleN: [85, 95], upperArmAngleF: [85, 95], elN: [-2, 5], elF: [-2, 5],
+      hipN: [80, 95], hipF: [80, 95], kneeN: [80, 95], kneeF: [80, 95], shinAngleN: [-8, 8], shinAngleF: [-8, 8] },
+    reach: { at: END, upperArmAngleF: [155, 185], elF: [-2, 5], handPastCrownF: true, kneeN: [-2, 5],
+      thighAngleN: [0, 20], legOverMat: [2, 15], kneeF: [80, 95] },
+  },
+  'bird-dog': {
+    floorY: MAT_TOP, fixed: PLANTED['bird-dog'], spine: [-2, 2], ranges: OWN_RANGES['bird-dog'],
+    measures: { handUnderShoN: offShoulder('wristN'), handUnderShoF: offShoulder('wristF'),
+      kneeUnderHipN: (s) => s.P.kneeN[0] - s.P.hip[0], kneeUnderHipF: (s) => s.P.kneeF[0] - s.P.hip[0],
+      kneeOnMatN: onSurface('kneeN', B.rThigh[1]), kneeOnMatF: onSurface('kneeF', B.rThigh[1]),
+      upperArmAngleF: (s) => s.A.uarmF, handAtShoulderF: (s) => s.P.wristF[1] - s.P.sho[1],
+      handPastHeadF: (s) => s.P.wristF[0] > s.P.crown[0], legOffLevelN: (s) => wrap(s.A.thighN - 180),
+      ankleAtHipN: (s) => s.P.ankleN[1] - s.P.hip[1] },
+    start: { at: START, handUnderShoN: [-2, 2], handUnderShoF: [-2, 2], elN: [-2, 5], elF: [-2, 5],
+      kneeUnderHipN: [-2, 2], kneeUnderHipF: [-2, 2], kneeOnMatN: [-0.4, 0.4], kneeOnMatF: [-0.4, 0.4] },
+    reach: { at: END, elF: [-2, 5], upperArmAngleF: [-10, 15], handAtShoulderF: [-5, 5], handPastHeadF: true,
+      kneeN: [-2, 5], legOffLevelN: [-10, 10], ankleAtHipN: [-5, 5] },
+  },
+});
+
+/** The spec keys that are not phase checks (the shared harness's vocabulary). */
+const SPEC_KEYS = Object.freeze(['floorY', 'ground', 'fixed', 'feetFixed', 'balance', 'spine', 'bodyLine', 'bandTaut',
+  'rise', 'ranges', 'measures']);
+
+/**
+ * One floor figure against its CHECKS spec, read as the shared harness reads it (a phase check's measure is the
+ * spec's own or a joint); [] for an id without a spec.
+ * @param {import('../js/figure/rig.js').PoseDef} def
+ * @returns {CheckRow[]}
+ */
+export function specChecks(def) {
+  const spec = CHECKS[def.id];
+  if (!spec) return [];
+  const { rows, range, span, truth } = rowsFor();
+  const G = 'shared spec (CHECKS)', fig = define(def), S = sample(fig), ctx = { floorY: spec.floorY ?? 0 };
+  span(G, 'floorY: lowest point vs the surface, every phase', S.map((s) => lowest(s) + MAT_TOP - ctx.floorY),
+    -0.4, 0.4);
+  for (const k of spec.fixed || []) {
+    range(G, `fixed: ${k} (max drift)`, Math.max(...S.map((s) => dist(s.P[k], S[0].P[k]))), 0, 0.3);
+  }
+  if (spec.spine) span(G, 'spine, every phase', S.map((s) => s.J.spine), spec.spine[0], spec.spine[1]);
+  if (spec.bodyLine) {
+    range(G, 'bodyLine: hip off the ankle–shoulder line (max)',
+      Math.max(...S.map((s) => Math.abs(lineDev(s.P.hip, s.P.ankleN, s.P.sho)))), 0, spec.bodyLine);
+  }
+  for (const [k, [u0, u1, lo, hi]] of Object.entries(spec.rise || {})) {
+    range(G, `rise: ${k} from u = ${u0} to ${u1}`, fig.solve(u1).P[k][1] - fig.solve(u0).P[k][1], lo, hi);
+  }
+  for (const [j, [lo, hi]] of Object.entries(spec.ranges || {})) {
+    for (const k of ['N', 'F']) span(G, `ranges: ${j}${k}`, S.map((s) => s.J[j + k]), lo, hi);
+  }
+  for (const [name, phase] of Object.entries(spec)) {
+    if (SPEC_KEYS.includes(name)) continue;
+    const sols = name === 'all' ? S : [fig.solve(phase.at)];
+    truth(G, `${name}: a phase in [0, 1)`, name === 'all' || (phase.at >= 0 && phase.at < 1),
+      name === 'all' ? 'every phase' : String(phase.at));
+    for (const [k, want] of Object.entries(phase)) {
+      if (k === 'at') continue;
+      const fn = spec.measures?.[k];
+      if (!fn && !(k in S[0].J)) { truth(G, `${name}: ${k}`, false, 'no such measure or joint'); continue; }
+      const vals = sols.map((s) => (fn ? fn(s, fig, ctx) : s.J[k]));
+      if (Array.isArray(want)) span(G, `${name}: ${k}`, vals, want[0], want[1]);
+      else truth(G, `${name}: ${k}`, vals.every((v) => v === want), String(vals.every((v) => v === want)));
+    }
+  }
+  return rows;
+}
+
+/**
+ * Every check of one floor figure: the bar, its exercise's tips, then its shared spec (CHECKS).
  * @param {import('../js/figure/rig.js').PoseDef} def
  * @returns {CheckRow[]}
  */
 export function floorChecks(def) {
-  return [...genericChecks(def), ...tipChecks(def)];
+  return [...genericChecks(def), ...tipChecks(def), ...specChecks(def)];
 }
 
 // ── node:test (Node only; a browser page imports the checks above) ────────────────────────────────────────────────
@@ -333,6 +478,22 @@ if (globalThis.process?.versions?.node) {
     assert.deepEqual(POSES.map((d) => d.id), FLOOR_IDS);
     for (const d of POSES) assert.deepEqual(checkPoseDef(d), [], d.id);
   });
+  test('CHECKS: a spec for each floor figure in the shared harness\'s vocabulary (tests/figure.test.mjs reads it)',
+    () => {
+      assert.deepEqual(Object.keys(CHECKS), FLOOR_IDS);
+      assert.ok(deepFrozen(CHECKS));
+      for (const [id, spec] of Object.entries(CHECKS)) {
+        assert.equal(spec.floorY, MAT_TOP, `${id}: the checks' surface is the mat`);
+        assert.ok(spec.fixed?.length, `${id}: planted points`);
+        const phases = Object.keys(spec).filter((k) => !SPEC_KEYS.includes(k));
+        assert.ok(phases.length >= 1, `${id}: form checks`);
+        for (const k of phases) {
+          assert.ok(spec[k] && typeof spec[k] === 'object' && !Array.isArray(spec[k]), `${id}.${k}: a phase check`);
+        }
+        for (const [m, fn] of Object.entries(spec.measures || {})) assert.equal(typeof fn, 'function', `${id}: ${m}`);
+      }
+      assert.deepEqual(CHECKS['bird-dog'].ranges, { ankle: [-80, 45] }, 'kneeling on the tops of the feet');
+    });
   for (const def of POSES) {
     test(`${def.id}: the figure bar — format, bones, path data, on the mat, planted contacts, joint ranges, loop`,
       () => assert.deepEqual(failing(genericChecks(def)), []));
@@ -340,6 +501,7 @@ if (globalThis.process?.versions?.node) {
     for (const group of new Set(rows.map((r) => r.group))) {
       test(`${def.id}: ${group}`, () => assert.deepEqual(failing(rows.filter((r) => r.group === group)), []));
     }
+    test(`${def.id}: its shared spec (CHECKS) holds`, () => assert.deepEqual(failing(specChecks(def)), []));
   }
   if (globalThis.process.argv.includes('--table')) {
     for (const def of POSES) {

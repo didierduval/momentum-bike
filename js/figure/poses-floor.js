@@ -2,8 +2,10 @@
 // bird dog. Each entry is a PoseDef of js/figure/rig.js, the frozen format: no copy (names and tips are ex.<id>.*
 // keys) and no form checks (they live in tests/figure-checks-floor.mjs). js/figure/poses.js registers them.
 // Side views on a mat (props floor and mat only). u = 0 is the start pose and u = 0.5 lies in the held end pose, so a
-// still pair can take those two phases. The dead bug and the bird dog move one diagonal — the far arm with the near
-// leg, so the head never hides the arm in front of it; the player mirrors the figure for the other side.
+// still pair can take those two phases. The keys pause only briefly at either end (≤ 0.2 of the loop): the player
+// re-times a loop to the exercise's tempo and adds the tempo's hold at the end pose. The dead bug and the bird dog
+// move one diagonal — the far arm with the near leg, so the head never hides the arm in front of it; the player
+// mirrors the figure for the other side.
 
 const MAT = 1.6; // the mat's thickness: the floor figures lie, kneel or rest on its top
 
@@ -54,20 +56,21 @@ export const POSES = freeze([
     ],
   },
   // Bird dog: hands under the shoulders, knees under the hips, tops of the feet on the mat; the far arm and the near
-  // leg reach out level and long and hold (0.4 of the loop), the trunk and hips still. The in-between keys flex the
-  // near foot only once its knee is off the mat.
+  // leg reach out level and long and settle there, the trunk and hips still. The 2 s hold is the tempo's (the player
+  // spends tempo.hold at the end pose, on top of the keys' own pauses), so the keys pause only briefly at the reach.
+  // The in-between keys flex the near foot only once its knee is off the mat.
   {
-    id: 'bird-dog', dur: 5000, focus: ['pelvis', 'chest'],
+    id: 'bird-dog', dur: 4000, focus: ['pelvis', 'chest'],
     props: [{ type: 'floor' }, { type: 'mat', x0: -44, x1: 50, h: MAT }],
     base: { x: 0, y: MAT + 28.2, trunk: 12.32, neck: 8, hands: 'flat',
       abs: { uarm: -90, farm: -90, hand: -4.53, thigh: -90, shin: 183.1, foot: 198 } },
     keys: [
       [0.00, {}],
       [0.04, {}],
-      [0.12, { abs: { uarmF: -68.5, farmF: -68.5, handF: -2.4, thighN: -110.3, shinN: 182.4, footN: 203 } }],
-      [0.30, REACH],
-      [0.70, REACH],
-      [0.90, { abs: { uarmF: -65.4, farmF: -65.4, handF: -2.1, thighN: -113.3, shinN: 182.3, footN: 205 } }],
+      [0.157, { abs: { uarmF: -68.5, farmF: -68.5, handF: -2.4, thighN: -110.3, shinN: 182.4, footN: 203 } }],
+      [0.42, REACH],
+      [0.58, REACH],
+      [0.86, { abs: { uarmF: -65.4, farmF: -65.4, handF: -2.1, thighN: -113.3, shinN: 182.3, footN: 205 } }],
     ],
   },
 ]);
