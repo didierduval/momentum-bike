@@ -469,6 +469,7 @@ test('mountFigure: draws the start pose, plays at most 30 fps, stops when hidden
   const c = fakeFrames(60), dom = fakeDom(), el = dom.element();
   const keep = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
   globalThis.requestAnimationFrame = c.raf;
+  Object.defineProperty(globalThis.performance, 'now', { value: c.now, configurable: true, writable: true });
   globalThis.cancelAnimationFrame = c.caf;
   try {
     const h = mountFigure(el, 'push-up', { name: 'Push-up' });
@@ -503,6 +504,7 @@ test('mountFigure: draws the start pose, plays at most 30 fps, stops when hidden
     assert.equal(none.moving, false);
   } finally {
     [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = keep;
+    delete globalThis.performance.now;   // back to the prototype's now()
   }
 });
 
@@ -510,6 +512,7 @@ test('mountFigure: a set that starts, or a figure mounted, under an open sheet w
   const c = fakeFrames(60), dom = fakeDom();
   const keep = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
   globalThis.requestAnimationFrame = c.raf;
+  Object.defineProperty(globalThis.performance, 'now', { value: c.now, configurable: true, writable: true });
   globalThis.cancelAnimationFrame = c.caf;
   try {
     const stage = dom.element({ placed: true }), sheetStage = dom.element({ placed: true });
@@ -533,6 +536,7 @@ test('mountFigure: a set that starts, or a figure mounted, under an open sheet w
     assert.equal(figureMotion.size, 0);
   } finally {
     [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = keep;
+    delete globalThis.performance.now;   // back to the prototype's now()
   }
 });
 
