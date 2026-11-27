@@ -3,8 +3,9 @@
 // (two in a row, a big one), form with and without Progress's 28-day baseline, a break, the weekly goal to catch up
 // (minutes and days left, out of reach, met), fresh and rested days, otherwise steady — the hard and steady rotations,
 // demo rides left out, today / yesterday in local time across a DST change, when the card hides (ride, plan, Not
-// today, done today, already the next goal), its words, its kv memory and the goal the next ride takes. Sam rides a
-// Toputure TEB6. Time zone pinned to Berlin before the modules load, so the DST days are real.
+// today, done today, already the next goal), its words, its kv memory, the goal the next ride takes and its Ride home
+// hooks (only rides that could be read). Sam rides a Toputure TEB6. Time zone pinned to Berlin before the modules
+// load, so the DST days are real.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -421,6 +422,19 @@ test('Ride this: the pick becomes the next goal — settings keep it, the record
     assert.equal(M.goalProgress(r.rec.goal, { movingSec: W.workoutSec(p.workout) }).done, true);
     assert.equal(rideName(r.now, r.rec.goal), p.workout.name, 'Easy spin, Steady 50');
   }
+});
+
+test('Ride home hooks: placed after the 1.1 cards (D16), moved and re-rendered with them; only rides it could read', () => {
+  const home = read('js/ui/views/ride-home.js');
+  assert.match(home, /after: \(\) => cards\.backup \?\? cards\.recap \?\? cardsAnchor\(\),/, 'after the recap / reminder');
+  assert.match(home, /\n {4}coach\.move\(\);[^\n]*\n {2}\};\n {2}const buildRecap/, 'moveCards ends by moving it');
+  assert.match(home, /renderBackup\(\);\n {4}coach\.render\(\);/, 'renderCards renders it');
+  // a failed rides.list() must not hand over an empty history: the pick would say "Start easy" to a rider with rides
+  const load = home.slice(home.indexOf('const loadRides = async () => {'), home.indexOf('// ---- subscriptions'));
+  const read0 = load.indexOf('s.rides = Array.isArray(list) ? list : [];');
+  const hook = load.indexOf('coach.render(s.rides);');
+  assert.ok(read0 > 0 && hook > read0 && hook < load.indexOf('} catch (err) {'), 'only once the list was read');
+  assert.equal(load.split('coach.render(').length, 2, 'and nowhere else in loadRides');
 });
 
 // ---- spec and copy -------------------------------------------------------------------------------------------------

@@ -1336,8 +1336,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   column. Today's ride — "Easy today · Recovery ride · 15 min" and why, in one line — with "Ride this" (the workout
   becomes the next ride's goal; a `.btn.btn--sm`, as the bike card keeps the view's one primary) and "Not today"
   (hidden until tomorrow). Not during a ride, nor while a training plan is on (its card takes this place, §7.26),
-  nor on the very first start (no bike connected yet and no ride: "Find my bike" first), nor once today has a ride of
-  10 min or more, nor while the pick already is the next ride's goal. Rules in §7.27.
+  nor on the very first start (no bike connected yet and no ride: "Find my bike" first), nor once today has 10 min or
+  more of riding (one ride or several), nor while the pick already is the next ride's goal. Rules in §7.27.
 
 #### 5.1.2 State resolution (first match wins)
 
@@ -2808,7 +2808,7 @@ days and weeks ISO weeks in local time (DST-safe), as History and Progress count
   of non-demo riding (the streak rule: today's ride is done); not while the pick already is the next ride's goal. The
   pick is worked out again whenever Ride home renders its cards — rides loaded, a ride saved, deleted or resumed,
   settings changed, and every 30 s (a new day) — and nothing shows before both the rides and the kv memory are in, so
-  a pick never flashes for an empty history.
+  a pick never flashes for an empty history (when the rides cannot be read, no pick shows either).
 - **Placement** (§5.1.1, ARCHITECTURE §10 D16): after last week's recap and the backup reminder, else right under the
   greeting; while the bike is connecting, connected or asleep it moves with them after the bike card, so the knob-level
   row and Start ride stay on screen. Landscape: the left column. A move keeps the keyboard focus; when the card goes

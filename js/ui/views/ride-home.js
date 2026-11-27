@@ -1060,12 +1060,12 @@ function createHome(root, ctx, params) {
       const list = await ctx.db.rides.list();
       if (!s.alive) return;
       s.rides = Array.isArray(list) ? list : [];
+      coach.render(s.rides);   // 1.3: the coach pick waits for the loaded rides (none read: no pick)
     } catch (err) {
       if (!s.alive) return;
       if (err?.code === 'unavailable') idbDown();
       else console.error('[home] rides', err);
     }
-    coach.render(s.rides);   // 1.3: the coach pick waits for the loaded rides
     renderWeek();
     renderInstall();
     renderCards();

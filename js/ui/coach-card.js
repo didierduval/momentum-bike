@@ -57,7 +57,8 @@ function quiet(run, what) {
 /**
  * The card on Ride home. render(rides) builds, swaps or drops it — rides once loaded, render() again for a new day,
  * new settings or a new goal; move() puts it back after `after()` when the bike card changes state; destroy() stops.
- * Nothing shows before both the rides and the kv memory are in, so a pick never flashes for an empty history.
+ * Nothing shows before both the rides and the kv memory are in, so a pick never flashes for an empty history
+ * (ride-home.js hands the rides over only once rides.list() has read them).
  * @param {object} ctx view context (js/app.js)
  * @param {{ after: () => Element, rideActive: () => boolean, nextGoal: () => object|null,
  *   swap: (oldEl: Element, newEl: Element) => void, drop: (el: Element) => void, now?: () => number }} opts
