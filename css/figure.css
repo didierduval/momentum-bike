@@ -1,6 +1,49 @@
 /* ==========================================================================================================
-   Exercise figures (2.0 F4; ARCHITECTURE §10 D37, PLAN §8.1, merge rule 3): the classes js/figure/rig.js draws
-   (.fig .ko .ink .far .br .brf .ga .gb .floor .shadow .mat .post .knot .band .bandf .ring .kring) in the tokens
-   --c-fig, --c-fig-far, --c-stage and the brand gradient (css/app.css §1, UX §2.1). Linked after css/app.css.
+   Exercise figures (2.0 F4; ARCHITECTURE §10 D37, PLAN §8.1, UX_SPEC §7.39, merge rule 3): the classes
+   js/figure/rig.js draws (.fig .ko .ink .far .br .brf .ga .gb .floor .shadow .mat .post .knot .band .bandf .ring
+   .kring .chair .wall) in the tokens --c-fig, --c-fig-far, --c-stage and the brand gradient (css/app.css §1, UX
+   §2.1), and what js/ui/figure.js builds around them (.fig-host, the still pair .fig-still). One drawing serves the
+   dark, light and colour-blind themes: no zone colour, no text, no arrows. Sizes come from the element a figure is
+   mounted in (the player's stage, the exercise sheet, a tile): the picture fills it, centred, 4:3.
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
    ========================================================================================================== */
+
+/* ---- the picture ------------------------------------------------------------------------------------------ */
+.fig-host { position: relative; }
+.fig-host > .fig { display: block; width: 100%; height: 100%; }
+.fig { overflow: visible; }
+.fig.is-mirrored { transform: scaleX(-1); }
+
+/* Body: a knockout in the stage colour around every layer (overlaps read apart), the body tone, the far side
+   lighter; prime movers and equipment in the brand gradient. Stroke widths are in drawing units (a 400 px stage
+   shows about 2.8 px per unit). */
+.fig .ko { fill: var(--c-stage); stroke: var(--c-stage); stroke-width: 3.2px; stroke-linejoin: round; }
+.fig .ink { fill: var(--c-fig); }
+.fig .far { fill: var(--c-fig-far); }
+.fig .brf { opacity: .55; }
+.fig .ga { stop-color: var(--c-brand-a); }
+.fig .gb { stop-color: var(--c-brand-b); }
+
+/* Surroundings: a ground line, a soft contact shadow, and the mat, door post, chair, bench and wall in a quiet
+   --c-outline tint (they are context, never confused with the far limbs). */
+.fig .floor { fill: none; stroke: var(--c-line-strong); stroke-width: 1.6px; stroke-linecap: round; }
+.fig .shadow { fill: #000; opacity: .45; }
+.fig :is(.mat, .post, .chair, .wall) { fill: var(--c-outline); fill-opacity: .3; }
+.fig .knot { fill: var(--c-fig-far); }
+.fig .band { fill: none; stroke-linecap: round; }
+.fig .bandf { opacity: .5; }
+.fig .ring { fill: none; stroke-width: 2.4px; }
+.fig .kring { fill: none; stroke-width: 5.6px; }
+:root[data-theme="light"] .fig .shadow { opacity: .08; }
+
+/* ---- still pictures: start and end side by side (UX §13.3), or one pose captioned Hold ---------------------- */
+.fig-still { display: flex; align-items: center; justify-content: center; gap: 2%; width: 100%; height: 100%;
+             min-height: 0; }
+.fig-still__pose { display: flex; flex: 0 1 48%; flex-direction: column; align-items: center; justify-content: center;
+                   min-width: 0; height: 100%; }
+.fig-still__pose > .fig { display: block; width: 100%; height: auto; max-height: calc(100% - 20px); min-height: 0; }
+.fig-still__cap { margin-top: var(--sp-1); color: var(--c-text-2); font-size: var(--fs-xs); line-height: 16px;
+                  white-space: nowrap; }
+.fig-still__chev { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--c-text-3); stroke-width: 2px;
+                   stroke-linecap: round; stroke-linejoin: round; }
+.fig-still--hold .fig-still__pose { flex-basis: 72%; }

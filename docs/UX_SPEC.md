@@ -4440,7 +4440,43 @@ exercising in workouts — rests never count (the rider's answer to R2); a count
 streak.*
 
 ### 7.39 Exercise pictures (2.0, ARCHITECTURE §10 D37)
-*Pre-numbered by the 2.0 scaffold; written by F4 (the build plan §8.1).*
+Every exercise has its own figure, drawn in code in the app's colours: thick rounded limbs in `--c-fig`, the far-side
+limbs lighter (`--c-fig-far`), the working muscles and the equipment in the brand gradient, the mat, door post,
+chair, bench and wall in a quiet `--c-outline` tint, a ground line in `--c-line-strong`, on the stage colour
+(`--c-stage`). **No text and no arrows** in a picture (the tips are words beside it); one drawing serves the dark,
+light and colour-blind themes (no zone colour). Most exercises are drawn from the side; jumping jack, side plank and
+band pull-apart from the front; world's greatest stretch, Russian twist and bicycle crunch (2.1–2.2) turn the torso.
+
+| Place | Size | Picture |
+|---|---|---|
+| Player stage (§5.16) | up to 400 px; ≈ 342 px square in landscape; a 96 px still in short windows | moving in time with the reps |
+| Exercise sheet (§5.14) | 280 px (240 px under 700 px tall) | moving, with a pause button |
+| Catalogue tile (§5.14) | 120 px | still, the clearest pose (the grid never moves) |
+| Rows: workout page, Workouts tab, the next-up card | 48–72 px | still (the next-up card: the next exercise's start pose) |
+| The picture to share (2.3) | ≈ 360 px | still |
+
+- **Motion.** One cycle per rep at the exercise's tempo (squat: 2 s down, 1 s up; the tempo's hold is spent at the
+  end pose), started with each set and frozen by Pause, so the figure moves with the rider and the beeps. A hold
+  (plank, wall sit, side plank) shows its pose still; cardio (jumping jack, high knees) loops at about 1 Hz. Rests and
+  get-ready show the next exercise's start pose, not moving. The second side of an each-side exercise mirrors the
+  figure. At most 30 drawings a second; **one moving figure at a time** (a sheet over the player moves, the player's
+  figure waits); nothing moves while the page is hidden or the figure is scrolled off-screen.
+- **Still pictures.** With Exercise pictures = Still (`display.figures`) or the phone's reduced-motion setting, a
+  stage shows the start and end poses side by side (each ≈ 48 % wide, a drawn chevron between), captioned
+  `fig.start` "Start" and `fig.end` "End" (12 px, `--c-text-2`); a hold shows its one pose captioned `fig.hold`
+  "Hold". A change of the phone's setting is followed at once. The player's rhythm then comes from the timer, the
+  beeps and the voice.
+- **Pausing (WCAG 2.2.2).** Anything that moves for more than 5 s can be paused: the sheet's pause button, the
+  player's Pause, the Still setting.
+- **Accessibility.** A figure that is the picture itself (the player's stage, the exercise sheet) is an image named
+  `fig.aria` "{name}: a figure shows the movement."; a thumbnail beside its exercise's name is hidden from assistive
+  technology. Nothing is only in a picture: the tips, the dose and the side are text.
+- **Authoring** (developers): `dev/figure-lab.html` (not in the app) shows every figure on a stage with a scrub bar,
+  its tempo and mirror, still mode and its checks live; a contact sheet in either theme or both side by side; and
+  the pose guides for the Gemini pilot (1024 × 1024 grey mannequins, PNG download). Each figure passes the checks of
+  ARCHITECTURE §10 D37: constant bones, planted contacts, floor contact, joint ranges, a seamless loop, no NaN, at
+  most 2,048 characters of path data a frame (the knockout copies aside), and its own form checks (squat depth, a
+  straight push-up, the bridge's hips 8 units up in one line, the swing a hinge, a band never slack).
 
 ### 7.40 Settings hub (reserved for 2.1)
 *Reserved by the 2.0 scaffold for 2.1 (the build plan §5).*
@@ -5501,8 +5537,14 @@ Stretch chip. `tests/exercises.test.mjs` checks this table against `en.js` both 
 | `exc.area.mobility` | Stretch |
 
 #### 9.20.1 Exercise pictures (2.0)
-*Pre-numbered by the 2.0 scaffold; written by F4 — the F4 block: the stage's accessible name, the Start / End / Hold
-captions.*
+The F4 block of `js/i18n/en.js` (`fig.*`, §7.39): the name of a figure that is the picture itself (the player's stage,
+the exercise sheet), and the captions of still pictures (start and end side by side; a hold shows one pose).
+Thumbnails beside their exercise's name have no name of their own.
+
+| Key | Text |
+|---|---|
+| `fig.aria` | {name}: a figure shows the movement. |
+| `fig.start` / `fig.end` / `fig.hold` | Start / End / Hold |
 
 ### 9.21 Workouts tab (2.0)
 *Pre-numbered by the 2.0 scaffold; written by H9 — the H9 block: the tab, the workout page, the exercise sheet's

@@ -1,42 +1,51 @@
-// The figure rig (2.0; ARCHITECTURE §10 D37, PLAN §8.1): our own exercise figures, drawn in code. A side-view
-// mannequin posed by joint angles — forward kinematics from the hip, optional 2-bone IK for wrists and ankles, a pin
-// that glues one body point to the world (a heel, the toes, the upper back), keys interpolated per channel by a
-// periodic monotone cubic (smooth, no overshoot, holds stay still, seamless loop) and a few props — drawn as tapered
-// SVG capsules classed for CSS custom properties, so one drawing serves both themes. S0 copied it from the prototype
-// (figure-proto/rig.js) unchanged but for three things: an ES module; the player loop (mount) left to js/ui/figure.js;
-// the view-box override renamed `box`, since `view` is the projection. F4 adds the front view, the torso twist and the
-// chair, wall and bench. Pure: no DOM, no timers — it builds path data and markup strings (runs in Node for checks).
-// World: y up, floor y = 0, standing figure about 99 tall, facing +x. Angles in degrees. Joint signs: + is flexion
-// (hip / shoulder: limb forward, knee: shin back, elbow: forearm forward, ankle: toes up, spine / neck: bend forward).
+// The figure rig (2.0; ARCHITECTURE §10 D37, PLAN §8.1): our own exercise figures, drawn in code. A mannequin posed
+// by joint angles — forward kinematics from the hip, optional 2-bone IK for wrists and ankles, a pin that glues one
+// body point to the world (a heel, the toes, the upper back), keys interpolated per channel by a periodic monotone
+// cubic (smooth, no overshoot, holds stay still, seamless loop) and props — drawn as tapered SVG capsules classed for
+// CSS custom properties, so one drawing serves both themes. S0 copied it from the prototype (figure-proto/rig.js);
+// F4 added the front view, the torso twist, the chair, wall and bench props and keyPhases() — side-view figures
+// without a twist draw exactly as before. Pure: no DOM, no timers — it builds path data and markup strings.
+// World: y up, floor y = 0, standing figure about 99 tall. Angles in degrees. SIDE VIEW (default): the figure faces
+// +x; joint signs: + is flexion (hip / shoulder: limb forward, knee: shin back, elbow: forearm forward, ankle: toes
+// up, spine / neck: bend forward); N = the near side, F = the far side (drawn lighter and shifted, a slight 3/4 view).
+// FRONT VIEW (view 'front'): the figure faces the viewer, N = its right side (image left), F = its left side; the
+// same channels are frontal-plane angles mirrored per side (hip / sh: + away from the midline, knee: + knee out,
+// el / wr: + turning the way sh raises the arm, spine / neck: lateral bends) and `ankle` / abs.foot is the foot's
+// pitch. In both views `fwd` tilts a segment out of the picture toward the viewer (front view: forward; side view:
+// sideways), drawn foreshortened. `twist` turns the thorax about the spine: the shoulder line foreshortens (side: the
+// shoulders part along the chest's facing; front: they close in).
 // abs.<segment> sets a segment's world direction instead of its joint angle.
 
 /**
  * A pose: joint channels (degrees) and placement. Every channel exists once per key after `norm` (shorthands
- * expand: `hip` → hipN + hipF, `abs.foot` → footN + footF, `ik.leg` → legN + legF; N = near side, F = far side).
+ * expand: `hip` → hipN + hipF, `abs.foot` → footN + footF, `ik.leg` → legN + legF, `fwd.sh` → shN + shF).
  * @typedef {{
- *   x?: number, y?: number,                 // the hip's world position (before the pin)
+ *   x?: number, y?: number,                 // the hip's world position (before the pin); front view: mid-hip
  *   trunk?: number, spine?: number, neck?: number,
+ *   twist?: number,                         // thorax turned about the spine (side view: + brings the near shoulder
+ *                                           //   forward; front view: the shoulders close in by its cosine)
  *   pin?: [string, number, number]|null,    // [body point, world x, world y]: the whole body moves so it sits there
  *   hands?: 'fist'|'flat', handsN?: 'fist'|'flat', handsF?: 'fist'|'flat',
  *   hip?: number, knee?: number, ankle?: number, sh?: number, el?: number, wr?: number,   // + hipN, hipF, …
  *   abs?: Record<string, number>,           // thigh shin foot uarm farm hand (+N / F): a world direction
  *   ik?: Record<string, [number, number]>,  // arm, leg (+N / F): a world target for the wrist / ankle
+ *   fwd?: Record<string, number>,           // hip knee sh el (+N / F): a tilt out of the picture toward the viewer
  *   headRest?: number,                      // lying: the head rests on the surface at this y
  * }} Pose
  * A pose definition — THE FORMAT THE FIGURE HELPERS WRITE (js/figure/poses-*.js), frozen for 2.x (PLAN §1.1). No
  * names, tips or other copy (those are `ex.<id>.*` keys) and no form checks (those live in tests/figure-checks*.mjs).
  * @typedef {{
  *   id: string,                             // the figure id (the catalogue's `fig`)
- *   view?: 'side'|'front',                  // the projection: 'side' (default); 'front' arrives with F4
+ *   view?: 'side'|'front',                  // the projection: 'side' (default) or 'front'
  *   dur?: number,                           // ms per loop at the reference tempo (the player re-times it)
  *   base?: Pose,                            // what every key starts from (defaults for every channel the keys move)
- *   keys: [number, Pose][],                 // [u in [0, 1), partial pose], u ascending
+ *   keys: [number, Pose][],                 // [u in [0, 1), partial pose], u ascending; key 0 is the start pose
  *   focus?: string[],                       // segments in the brand gradient: 'thigh', 'shinN', 'chest', 'head' …
- *   far?: [number, number],                 // the far-side limbs' shift (a slight 3/4 view; default [4.5, 1.4])
+ *   far?: [number, number],                 // the far-side limbs' shift (side default [4.5, 1.4], front [0, 0])
  *   farArm?: [number, number],              // the far arm's own shift (0 when both hands hold one object)
- *   props?: object[],                       // { type: 'floor'|'shadow'|'mat'|'post'|'band'|'kettlebell'|'dumbbell',
- *                                           //   z?: layer, …type fields } (PROPS below)
- *   order?: string[],                       // layer order (default DEFAULT_ORDER)
+ *   props?: object[],                       // { type: 'floor'|'shadow'|'mat'|'post'|'band'|'kettlebell'|'dumbbell'|
+ *                                           //   'chair'|'wall'|'bench', z?: layer, …type fields } (PROPS below)
+ *   order?: string[],                       // layer order (default DEFAULT_ORDER, front view FRONT_ORDER)
  *   minH?: number,                          // the view box's least height
  *   box?: [number, number, number, number], // a fixed view box [left, bottom, width, height] instead of fit()
  *   mass?: { kettlebell?: number, dumbbells?: number },   // carried weight as a body fraction (balance checks)
@@ -49,6 +58,9 @@ export const POSE_FIELDS = Object.freeze(['id', 'view', 'dur', 'base', 'keys', '
 
 /** Layers, back to front, when a definition has no `order`. */
 export const DEFAULT_ORDER = Object.freeze(['back', 'farArm', 'farLeg', 'torso', 'head', 'nearLeg', 'mid', 'nearArm',
+  'front']);
+/** The front view's default layers: legs behind the pelvis, both arms in front of the torso. */
+export const FRONT_ORDER = Object.freeze(['back', 'farLeg', 'nearLeg', 'torso', 'head', 'mid', 'farArm', 'nearArm',
   'front']);
 
 const RAD = Math.PI / 180;
@@ -68,6 +80,13 @@ export const B = Object.freeze({
   rShin: Object.freeze([4.2, 2.9]), rNeck: 2.9,
   rPelvis: 7.3, rWaist: 7.62, rChest: 7.9, rHeel: 2.6, rToe: 1.7, rPalm: 2.6, rFingers: 2.0, palm: 7.6,
 });
+/**
+ * The body's widths (front view, and the shoulder line of a twist): half the distance between the hip joints, the
+ * waist, chest and shoulder circles, their radii, and the toes' turn-out.
+ */
+export const FRONT = Object.freeze({
+  hipW: 4.6, rHip: 6.4, waistW: 3.4, rWaist: 6.2, chestW: 4.4, rChest: 7.2, shoW: 9.5, rSho: 4.0, toeOut: 15,
+});
 /** Foot points in the foot frame (x along the foot, y up from its sole line through the ankle at 0,0). */
 export const FOOT = Object.freeze({
   heelC: Object.freeze([-1.4, -1.0]), toeC: Object.freeze([9.6, -1.9]), heel: Object.freeze([-1.4, -3.6]),
@@ -76,6 +95,8 @@ export const FOOT = Object.freeze({
 const SIDES = ['N', 'F'];
 const JOINTS = ['hip', 'knee', 'ankle', 'sh', 'el', 'wr'];
 const SEGS = ['thigh', 'shin', 'foot', 'uarm', 'farm', 'hand'];
+const FWD = ['hip', 'knee', 'sh', 'el'];
+const side = (s) => (s === 'F' ? 1 : -1); // front view: the figure's left (F) is image +x
 
 // ── geometry ───────────────────────────────────────────────────────────────────────────────────────────────
 // Every closed shape winds clockwise on screen, so overlapping parts of one path union under nonzero fill.
@@ -94,10 +115,30 @@ function capsule(a, ra, b, rb) { // tapered capsule: hull of circle (a, ra) and 
   return `M${pt(P(a, ra, e1))}L${pt(P(b, rb, e1))}A${r1(rb)} ${r1(rb)} 0 ${c < 0 ? 1 : 0} 1 ${pt(P(b, rb, e2))}` +
     `L${pt(P(a, ra, e2))}A${r1(ra)} ${r1(ra)} 0 ${c > 0 ? 1 : 0} 1 ${pt(P(a, ra, e1))}Z`;
 }
+function hull(all) { // outline of [x, y, r] circles in convex position, counter-clockwise in the world (y up)
+  let c = all.filter((p, i) => dist(p, all[(i + 1) % all.length]) > 0.05);
+  if (!c.length) c = [all[0]];
+  if (c.length < 3) return c.length === 2 ? capsule(c[0], c[0][2], c[1], c[1][2]) : circle(c[0], c[0][2]);
+  const n = c.length, N = [];
+  for (let i = 0; i < n; i += 1) { // outer tangent of each edge: its normal, on the right of the travel
+    const a = c[i], b = c[(i + 1) % n], d = dist(a, b), k = (a[2] - b[2]) / d, ux = (b[0] - a[0]) / d, uy = (b[1] - a[1]) / d;
+    if (Math.abs(k) >= 0.999) return c.map((p, j) => capsule(p, p[2], c[(j + 1) % n], c[(j + 1) % n][2])).join('');
+    const s = Math.sqrt(1 - k * k);
+    N.push([k * ux + s * uy, k * uy - s * ux]);
+  }
+  const T = (i, j) => [c[i][0] + c[i][2] * N[j][0], c[i][1] + c[i][2] * N[j][1]];
+  let d = `M${pt(T(0, 0))}`;
+  for (let i = 0; i < n; i += 1) {
+    const j = (i + 1) % n, turn = (((Math.atan2(N[j][1], N[j][0]) - Math.atan2(N[i][1], N[i][0])) / RAD) % 360 + 360) % 360;
+    d += `L${pt(T(j, i))}A${r1(c[j][2])} ${r1(c[j][2])} 0 ${turn > 180 ? 1 : 0} 1 ${pt(T(j, j))}`;
+  }
+  return d + 'Z';
+}
 function ellipse(c, rx, ry, a) { // rx along world angle a
   const p = at(c, a, rx), q = at(c, a, -rx), h = `A${r1(rx)} ${r1(ry)} ${r1(-a)} 1 1 `;
   return `M${pt(p)}${h}${pt(q)}${h}${pt(p)}Z`;
 }
+const box = (x0, y0, x1, y1) => `M${r1(x0)} ${r1(-y0)}V${r1(-y1)}H${r1(x1)}V${r1(-y0)}Z`; // clockwise on screen
 function ik2(p, t, a, b, sign) { // 2-bone IK; sign +1 bends like an elbow, -1 like a knee
   const d = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, dist(p, t)));
   const base = angTo(p, t), end = at(p, base, d);
@@ -123,11 +164,12 @@ export function merge(a, b) {
 }
 
 /**
- * Expand a pose's shorthands: hip -> hipN + hipF, abs.foot -> footN + footF, ik.leg -> legN + legF.
+ * Expand a pose's shorthands: hip -> hipN + hipF, abs.foot -> footN + footF, ik.leg -> legN + legF, fwd.sh -> shN +
+ * shF; `twist` defaults to 0.
  * @param {Pose} p @returns {object}
  */
 export function norm(p) {
-  const q = { x: 0, y: 0, trunk: 90, spine: 0, neck: 0, pin: null, hands: 'fist', ...p, abs: {}, ik: {} };
+  const q = { x: 0, y: 0, trunk: 90, spine: 0, neck: 0, twist: 0, pin: null, hands: 'fist', ...p, abs: {}, ik: {}, fwd: {} };
   for (const j of JOINTS) for (const s of SIDES) if (q[j + s] === undefined) q[j + s] = p[j] ?? 0;
   for (const g of SEGS) for (const s of SIDES) {
     const v = p.abs?.[g + s] ?? p.abs?.[g];
@@ -137,56 +179,82 @@ export function norm(p) {
     const v = p.ik?.[l + s] ?? p.ik?.[l];
     if (v) q.ik[l + s] = v;
   }
+  for (const j of FWD) for (const s of SIDES) {
+    const v = p.fwd?.[j + s] ?? p.fwd?.[j];
+    if (v !== undefined) q.fwd[j + s] = v;
+  }
   for (const j of JOINTS) delete q[j];
   return q;
 }
 
 /**
- * Solve a normalised pose: body points P, segment directions A and joint angles J (read back, for checks).
+ * Solve a normalised pose: body points P, segment directions A (in the picture), tilts T (out of the picture, toward
+ * the viewer) and joint angles J (read back, for checks). Every view has hipN / hipF and shoN / shoF.
  * @param {object} q norm(pose)
- * @returns {{ P: Record<string, [number, number]>, A: Record<string, number>, J: Record<string, number>, q: object }}
+ * @param {'side'|'front'} [view]
+ * @returns {{ P: Record<string, [number, number]>, A: Record<string, number>, T: Record<string, number>,
+ *   J: Record<string, number>, q: object, view: string }}
  */
-export function solve(q) {
-  const P = {}, A = {}, J = {};
-  const tr = q.trunk, up = tr - q.spine, hd = up - q.neck, abs = q.abs, ik = q.ik;
+export function solve(q, view = 'side') {
+  const front = view === 'front', P = {}, A = {}, T = {}, J = {};
+  const tr = q.trunk, up = tr - q.spine, hd = up - q.neck, abs = q.abs, ik = q.ik, fw = q.fwd, tw = q.twist || 0;
   Object.assign(A, { trunk: tr, up, head: hd });
   P.hip = [q.x, q.y];
   P.waist = at(P.hip, tr, B.lumbar);
   P.sho = at(P.waist, up, B.thorax);
   P.head = at(P.sho, hd, B.neck);
   P.crown = at(P.head, hd, B.headR);
-  P.pelvisC = loc(P.hip, tr, 0.8, 1.0);
-  P.waistC = loc(P.waist, tr, 0, -0.28); // on the pelvis-chest hull: a straight spine draws a flat back
-  P.chestC = loc(P.waist, up, 10.6, -1.4);
-  P.back = loc(P.chestC, up, 0, B.rChest);
-  P.chest = loc(P.chestC, up, 0, -B.rChest);
-  P.butt = loc(P.pelvisC, tr, 0, B.rPelvis);
-  P.chestLow = [P.chestC[0], P.chestC[1] - B.rChest]; // lowest point of the rib cage: rolling contact when lying
+  if (front) {
+    P.pelvisC = P.hip;
+    P.waistC = P.waist;
+    P.chestC = at(P.waist, up, 10.6);
+    P.back = P.chest = P.chestC;
+    P.butt = at(P.hip, tr, -FRONT.rHip);
+    P.chestLow = [P.chestC[0], P.chestC[1] - FRONT.rChest];
+  } else {
+    P.pelvisC = loc(P.hip, tr, 0.8, 1.0);
+    P.waistC = loc(P.waist, tr, 0, -0.28); // on the pelvis-chest hull: a straight spine draws a flat back
+    P.chestC = loc(P.waist, up, 10.6, -1.4);
+    P.back = loc(P.chestC, up, 0, B.rChest);
+    P.chest = loc(P.chestC, up, 0, -B.rChest);
+    P.butt = loc(P.pelvisC, tr, 0, B.rPelvis);
+    P.chestLow = [P.chestC[0], P.chestC[1] - B.rChest]; // lowest point of the rib cage: rolling contact when lying
+  }
+  for (const s of SIDES) { // hip joints and shoulders: apart in the front view, on the shoulder line under a twist
+    const m = side(s);
+    P['hip' + s] = front ? at(P.hip, tr - 90, m * FRONT.hipW) : P.hip;
+    P['sho' + s] = front ? at(P.sho, up - 90, m * FRONT.shoW * cs(tw)) : tw ? at(P.sho, up - 90, -m * FRONT.shoW * sn(tw)) : P.sho;
+  }
   const foot = (s) => {
-    const f = A['foot' + s] = abs['foot' + s] ?? A['shin' + s] + 90 + q['ankle' + s];
-    for (const k in FOOT) P[k + s] = loc(P['ankle' + s], f, FOOT[k][0], FOOT[k][1]);
+    const m = side(s), f = A['foot' + s] = abs['foot' + s] ?? (front ? T['shin' + s] + q['ankle' + s] : A['shin' + s] + 90 + q['ankle' + s]);
+    for (const k in FOOT) {
+      if (!front) { P[k + s] = loc(P['ankle' + s], f, FOOT[k][0], FOOT[k][1]); continue; }
+      const [fx, fy] = FOOT[k], h = fx * sn(f) + fy * cs(f), o = m * fx * cs(f) * sn(FRONT.toeOut); // up the body, out
+      P[k + s] = [P['ankle' + s][0] + cs(tr) * h + cs(tr - 90) * o, P['ankle' + s][1] + sn(tr) * h + sn(tr - 90) * o];
+    }
   };
-  const hand = (s) => {
-    const h = A['hand' + s] = abs['hand' + s] ?? A['farm' + s] + q['wr' + s];
-    P['fist' + s] = at(P['wrist' + s], h, B.fist);
-    P['fingers' + s] = at(P['wrist' + s], h, B.palm);
+  const hand = (s) => { // the hand tilts with the forearm, so it foreshortens with it (both views)
+    const h = A['hand' + s] = abs['hand' + s] ?? A['farm' + s] + (front ? side(s) : 1) * q['wr' + s], k = cs(T['farm' + s]);
+    P['fist' + s] = at(P['wrist' + s], h, B.fist * k);
+    P['fingers' + s] = at(P['wrist' + s], h, B.palm * k);
   };
-  const leg = (s, th, sh) => {
-    A['thigh' + s] = th; P['knee' + s] = at(P.hip, th, B.thigh);
-    A['shin' + s] = sh; P['ankle' + s] = at(P['knee' + s], sh, B.shin); foot(s);
+  const leg = (s, th, sh, t1 = 0, t2 = 0) => {
+    A['thigh' + s] = th; T['thigh' + s] = t1; P['knee' + s] = at(P['hip' + s], th, B.thigh * cs(t1));
+    A['shin' + s] = sh; T['shin' + s] = t2; P['ankle' + s] = at(P['knee' + s], sh, B.shin * cs(t2)); foot(s);
   };
-  const arm = (s, ua, fa) => {
-    A['uarm' + s] = ua; P['elbow' + s] = at(P.sho, ua, B.uarm);
-    A['farm' + s] = fa; P['wrist' + s] = at(P['elbow' + s], fa, B.farm); hand(s);
+  const arm = (s, ua, fa, t1 = 0, t2 = 0) => {
+    A['uarm' + s] = ua; T['uarm' + s] = t1; P['elbow' + s] = at(P['sho' + s], ua, B.uarm * cs(t1));
+    A['farm' + s] = fa; T['farm' + s] = t2; P['wrist' + s] = at(P['elbow' + s], fa, B.farm * cs(t2)); hand(s);
   };
   for (const s of SIDES) {
+    const m = front ? side(s) : 1;
     if (!ik['leg' + s]) {
-      const th = abs['thigh' + s] ?? tr - 180 + q['hip' + s];
-      leg(s, th, abs['shin' + s] ?? th - q['knee' + s]);
+      const th = abs['thigh' + s] ?? tr - 180 + m * q['hip' + s], t1 = fw['hip' + s] ?? 0;
+      leg(s, th, abs['shin' + s] ?? th - m * q['knee' + s], t1, t1 - (fw['knee' + s] ?? 0));
     }
     if (!ik['arm' + s]) {
-      const ua = abs['uarm' + s] ?? up - 180 + q['sh' + s];
-      arm(s, ua, abs['farm' + s] ?? ua + q['el' + s]);
+      const ua = abs['uarm' + s] ?? up - 180 + m * q['sh' + s], t1 = fw['sh' + s] ?? 0;
+      arm(s, ua, abs['farm' + s] ?? ua + m * q['el' + s], t1, t1 + (fw['el' + s] ?? 0));
     }
   }
   if (q.pin) { // move the whole body so the pinned point sits on its world spot
@@ -203,17 +271,22 @@ export function solve(q) {
       P.head = at(P.sho, pick, B.neck); P.crown = at(P.head, pick, B.headR);
     }
   }
-  for (const s of SIDES) { // IK after the pin: targets are world points (ankle, wrist)
-    if (ik['leg' + s]) leg(s, ...ik2(P.hip, ik['leg' + s], B.thigh, B.shin, -1));
-    if (ik['arm' + s]) arm(s, ...ik2(P.sho, ik['arm' + s], B.uarm, B.farm, 1));
+  for (const s of SIDES) { // IK after the pin: targets are world points (ankle, wrist); front view: knees and elbows out
+    const m = front ? side(s) : 1;
+    if (ik['leg' + s]) leg(s, ...ik2(P['hip' + s], ik['leg' + s], B.thigh, B.shin, -m));
+    if (ik['arm' + s]) arm(s, ...ik2(P['sho' + s], ik['arm' + s], B.uarm, B.farm, m));
   }
-  for (const s of SIDES) { // joint angles read back (for checks)
-    J['hip' + s] = wrap(A['thigh' + s] - tr + 180); J['knee' + s] = wrap(A['thigh' + s] - A['shin' + s]);
-    J['ankle' + s] = wrap(A['foot' + s] - A['shin' + s] - 90); J['sh' + s] = wrap(A['uarm' + s] - up + 180);
-    J['el' + s] = wrap(A['farm' + s] - A['uarm' + s]); J['wr' + s] = wrap(A['hand' + s] - A['farm' + s]);
+  for (const s of SIDES) { // joint angles read back (for checks); front view: frontal-plane angles, mirrored
+    const m = front ? side(s) : 1;
+    J['hip' + s] = m * wrap(A['thigh' + s] - tr + 180); J['knee' + s] = m * wrap(A['thigh' + s] - A['shin' + s]);
+    J['ankle' + s] = front ? A['foot' + s] - T['shin' + s] : wrap(A['foot' + s] - A['shin' + s] - 90);
+    J['sh' + s] = m * wrap(A['uarm' + s] - up + 180);
+    J['el' + s] = m * wrap(A['farm' + s] - A['uarm' + s]); J['wr' + s] = m * wrap(A['hand' + s] - A['farm' + s]);
+    J['hipFwd' + s] = T['thigh' + s]; J['kneeFwd' + s] = T['thigh' + s] - T['shin' + s];
+    J['shFwd' + s] = T['uarm' + s]; J['elFwd' + s] = T['farm' + s] - T['uarm' + s];
   }
-  J.spine = q.spine; J.neck = q.neck;
-  return { P, A, J, q };
+  J.spine = q.spine; J.neck = q.neck; J.twist = tw;
+  return { P, A, T, J, q, view: front ? 'front' : 'side' };
 }
 
 // Periodic monotone cubic (Fritsch-Carlson slopes): C1-smooth through the keys, never overshoots a key.
@@ -265,14 +338,14 @@ export function define(def) {
   const tracks = paths.map((p) => track(ts, keys.map((k) => get(k, p))));
   const tpl = JSON.stringify(keys[0]);
   const pose = (u) => { const q = JSON.parse(tpl); paths.forEach((p, i) => put(q, p, tracks[i](u))); return q; };
-  const fig = { ...def, pose, solve: (u) => solve(pose(u)), order: def.order || [...DEFAULT_ORDER] };
+  const fig = { ...def, pose, solve: (u) => solve(pose(u), def.view), order: def.order || [...(def.view === 'front' ? FRONT_ORDER : DEFAULT_ORDER)] };
   ex[def.id] = fig;
   return fig;
 }
 
 /**
  * Problems of a pose definition against the frozen format ([] when it is sound): unknown fields, a missing id or keys,
- * keys out of order or outside [0, 1), and the channel mismatch define() would throw on.
+ * keys out of order or outside [0, 1), an unknown prop, and the channel mismatch define() would throw on.
  * @param {unknown} def
  * @returns {string[]}
  */
@@ -282,6 +355,7 @@ export function checkPoseDef(def) {
   for (const k of Object.keys(def)) if (!POSE_FIELDS.includes(k)) out.push(`unknown field ${k}`);
   if (typeof def.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(def.id)) out.push('id');
   if (def.view !== undefined && def.view !== 'side' && def.view !== 'front') out.push('view');
+  for (const pr of Array.isArray(def.props) ? def.props : []) if (!Object.hasOwn(PROPS, pr?.type)) out.push(`prop ${pr?.type}`);
   if (!Array.isArray(def.keys) || !def.keys.length) return [...out, 'keys'];
   let prev = -1;
   for (const [t] of def.keys) {
@@ -298,41 +372,106 @@ export function checkPoseDef(def) {
   return out;
 }
 
+/**
+ * The phases of a figure's loop, from its keys: `start` (the start pose: key 0's plateau, what a rest shows), `end`
+ * (the pose farthest from it, the middle of its plateau), `clear` (a thumbnail's pose: the end, or the hold),
+ * `hold` (every key the same pose: a still figure), the plateaus [s0, s1] (s0 ≤ 0 ≤ s1) and [e0, e1], and `first`,
+ * the tempo phase of the move from start to end ('up' when a band stretches or the body and hands rise, else 'down').
+ * @param {object} fig a defined figure
+ * @returns {{ start: number, end: number, clear: number, hold: boolean, s0: number, s1: number, e0: number,
+ *   e1: number, first: 'down'|'up' }}
+ */
+export function keyPhases(fig) {
+  const ts = fig.keys.map(([t]) => t), n = ts.length, S = ts.map((t) => fig.solve(t));
+  const gap = (a, b) => Math.max(...Object.keys(a.P).map((k) => dist(a.P[k], b.P[k])));
+  const same = (i, j) => gap(S[((i % n) + n) % n], S[((j % n) + n) % n]) < 0.05;
+  const T = (i) => ts[((i % n) + n) % n] + Math.floor(i / n);
+  const far = S.map((s) => gap(s, S[0])), top = Math.max(...far);
+  if (top < 0.05) return { start: 0, end: 0, clear: 0, hold: true, s0: 0, s1: 0, e0: 0, e1: 0, first: 'down' };
+  let a = 0, b = 0;
+  while (b + 1 < n && same(b + 1, 0)) b += 1;
+  while (a - 1 > b - n && same(a - 1, 0)) a -= 1;
+  const j = far.indexOf(top);
+  let c = j, d = j;
+  while (c - 1 > b && same(c - 1, j)) c -= 1;
+  while (d + 1 < n + a && same(d + 1, j)) d += 1;
+  const s0 = T(a), s1 = T(b), e0 = T(c), e1 = T(d), mid = (x, y) => (((x + y) / 2) % 1 + 1) % 1;
+  const st = fig.solve(mid(s0, s1)), en = fig.solve(mid(e0, e1));
+  let lift = ['hip', 'sho', 'fistN'].reduce((acc, k) => acc + en.P[k][1] - st.P[k][1], 0);
+  const band = (fig.props || []).find((p) => p.type === 'band' && !p.far) || (fig.props || []).find((p) => p.type === 'band');
+  if (band) {
+    const len = (s) => { const q = (k) => (Array.isArray(k) ? k : s.P[k]); return dist(q(band.from), q(band.to)); };
+    if (Math.abs(len(en) - len(st)) > 0.5) lift = len(en) - len(st);
+  }
+  return { start: mid(s0, s1), end: mid(e0, e1), clear: mid(e0, e1), hold: false, s0, s1, e0, e1, first: lift > 0 ? 'up' : 'down' };
+}
+
 // ── drawing ────────────────────────────────────────────────────────────────────────────────────────────────
 // One frame = a fixed list of elements (so the player can patch attributes in place). Each body layer gives
 // three paths: a knockout (page-coloured fill + outline, so layers read apart where they overlap), the body
 // tone, and the brand-gradient "focus" parts (the prime movers).
 // Depth: the far-side limbs are drawn in a receding tone and shifted like a slight 3/4 view, so a symmetric pose
-// still shows two legs. Arms get their own shift (0 when both hands hold one object, e.g. a kettlebell).
-const farLegOff = (fig) => fig.far || [4.5, 1.4];
-const farArmOff = (fig) => fig.farArm || farLegOff(fig);
-function bodyLayers(sol, fig) {
-  const P = sol.P, L = { farArm: [], farLeg: [], torso: [], head: [], nearLeg: [], nearArm: [] };
+// still shows two legs. Arms get their own shift (0 when both hands hold one object, e.g. a kettlebell); a twist
+// brings the far shoulder level with the near one, so the arm shift shrinks with it. The front view draws both sides
+// in the body tone, unshifted unless the definition says otherwise.
+const farLegOff = (fig) => fig.far || (fig.view === 'front' ? [0, 0] : [4.5, 1.4]);
+const farArmOff = (fig, sol) => {
+  const o = fig.farArm || farLegOff(fig), c = sol?.q.twist ? cs(sol.q.twist) : 1;
+  return c === 1 ? o : [o[0] * c, o[1] * c];
+};
+const C = (p, r) => [p[0], p[1], r];
+function parts(sol, fig) { // [layer, part, shapes]: a shape is 1 circle, a capsule (2) or a hull (3+) of [x, y, r]
+  const P = sol.P, q = sol.q, out = [], front = sol.view === 'front';
   for (const s of SIDES) {
-    const leg = s === 'N' ? L.nearLeg : L.farLeg, arm = s === 'N' ? L.nearArm : L.farArm;
-    for (const [o, list, parts] of [[s === 'F' ? farLegOff(fig) : [0, 0], leg, 'leg'], [s === 'F' ? farArmOff(fig) : [0, 0], arm, 'arm']]) {
-      const f = (k) => [P[k + s][0] + o[0], P[k + s][1] + o[1]], g = (k) => [P[k][0] + o[0], P[k][1] + o[1]];
-      if (parts === 'leg') {
-        list.push(['thigh' + s, capsule(g('hip'), B.rThigh[0], f('knee'), B.rThigh[1])]);
-        list.push(['shin' + s, capsule(f('knee'), B.rShin[0], f('ankle'), B.rShin[1])]);
-        list.push(['foot' + s, capsule(f('heelC'), B.rHeel, f('toeC'), B.rToe)]);
-      } else {
-        list.push(['uarm' + s, capsule(g('sho'), B.rUarm[0], f('elbow'), B.rUarm[1])]);
-        list.push(['farm' + s, capsule(f('elbow'), B.rFarm[0], f('wrist'), B.rFarm[1])]);
-        const flat = (sol.q.hands === 'flat') || sol.q['hands' + s] === 'flat';
-        list.push(['hand' + s, flat ? capsule(f('wrist'), B.rPalm, f('fingers'), B.rFingers) : circle(f('fist'), B.fist)]);
-      }
-    }
+    const flat = q.hands === 'flat' || q['hands' + s] === 'flat';
+    const leg = s === 'N' ? 'nearLeg' : 'farLeg', arm = s === 'N' ? 'nearArm' : 'farArm';
+    out.push([leg, 'thigh' + s, [[C(P['hip' + s], B.rThigh[0]), C(P['knee' + s], B.rThigh[1])]]],
+      [leg, 'shin' + s, [[C(P['knee' + s], B.rShin[0]), C(P['ankle' + s], B.rShin[1])]]],
+      [leg, 'foot' + s, [[C(P['heelC' + s], B.rHeel), C(P['toeC' + s], B.rToe)]]],
+      [arm, 'uarm' + s, [[C(P['sho' + s], B.rUarm[0]), C(P['elbow' + s], B.rUarm[1])]]],
+      [arm, 'farm' + s, [[C(P['elbow' + s], B.rFarm[0]), C(P['wrist' + s], B.rFarm[1])]]],
+      [arm, 'hand' + s, [flat ? [C(P['wrist' + s], B.rPalm), C(P['fingers' + s], B.rFingers)] : [C(P['fist' + s], B.fist)]]]);
   }
-  L.torso.push(['pelvis', capsule(P.pelvisC, B.rPelvis, P.waistC, B.rWaist)]);
-  L.torso.push(['chest', capsule(P.waistC, B.rWaist, P.chestC, B.rChest)]);
-  L.torso.push(['neck', capsule(P.sho, B.rNeck, P.head, B.rNeck)]);
-  L.head.push(['head', circle(P.head, B.headR)]);
+  const tw = Math.abs(sn(q.twist || 0)), shoulders = tw > 0.02 ? [[C(P.shoN, FRONT.rSho * Math.min(1, tw / 0.35)),
+    C(P.shoF, FRONT.rSho * Math.min(1, tw / 0.35))]] : [];
+  if (front) { // a hull from the hip joints through the waist to the chest, the shoulder line on top
+    const F = FRONT, lat = (p, a, w, r) => [C(at(p, a - 90, -w), r), C(at(p, a - 90, w), r)];
+    const [hN, hF] = [C(P.hipN, F.rHip), C(P.hipF, F.rHip)], [wN, wF] = lat(P.waist, (sol.A.trunk + sol.A.up) / 2, F.waistW, F.rWaist);
+    const [cN, cF] = lat(P.chestC, sol.A.up, F.chestW * Math.max(0.25, Math.abs(cs(q.twist || 0))), F.rChest);
+    out.push(['torso', 'pelvis', [[hN, hF, wF, wN]]],
+      ['torso', 'chest', [[wN, wF, cF, cN], [C(P.shoN, F.rSho), C(P.shoF, F.rSho)]]]);
+  } else {
+    out.push(['torso', 'pelvis', [[C(P.pelvisC, B.rPelvis), C(P.waistC, B.rWaist)]]],
+      ['torso', 'chest', [[C(P.waistC, B.rWaist), C(P.chestC, B.rChest)], ...shoulders]]);
+  }
+  out.push(['torso', 'neck', [[C(P.sho, B.rNeck), C(P.head, B.rNeck)]]], ['head', 'head', [[C(P.head, B.headR)]]]);
+  return out;
+}
+const shapePath = (c) => (c.length === 1 ? circle(c[0], c[0][2]) : c.length === 2 ? capsule(c[0], c[0][2], c[1], c[1][2]) : hull(c));
+function bodyLayers(sol, fig) {
+  const L = { farArm: [], farLeg: [], torso: [], head: [], nearLeg: [], nearArm: [] };
+  const off = { farLeg: farLegOff(fig), farArm: farArmOff(fig, sol) };
+  for (const [layer, part, shapes] of parts(sol, fig)) {
+    const o = off[layer] || [0, 0];
+    L[layer].push([part, shapes.map((c) => shapePath(c.map((p) => [p[0] + o[0], p[1] + o[1], p[2]]))).join('')]);
+  }
   return L;
+}
+
+/**
+ * Every circle the body's shapes are hulls of, in world units without the far-side shift: [x, y, r, part] (the
+ * figure checks: floor contact, the lowest point).
+ * @param {object} sol a solved pose @param {object} fig its figure
+ * @returns {[number, number, number, string][]}
+ */
+export function outline(sol, fig) {
+  const out = [];
+  for (const [, part, shapes] of parts(sol, fig)) for (const c of shapes) for (const p of c) out.push([p[0], p[1], p[2], part]);
+  return out;
 }
 const el = (t, a) => ({ t, a });
 function layerEls(name, parts, fig, uid) {
-  const far = name.startsWith('far'), fo = fig.focus || [];
+  const far = fig.view !== 'front' && name.startsWith('far'), fo = fig.focus || [];
   const hit = (p) => fo.includes(p) || fo.includes(p.replace(/[NF]$/, ''));
   let all = '', base = '', br = '';
   for (const [p, d] of parts) { all += d; if (hit(p)) br += d; else base += d; }
@@ -341,7 +480,7 @@ function layerEls(name, parts, fig, uid) {
 }
 const pointOf = (sol, fig, k) => { // a body point by name, far-side points shifted like the far limbs
   if (Array.isArray(k)) return k;
-  const p = sol.P[k], o = /^(elbow|wrist|fist|fingers)F$/.test(k) ? farArmOff(fig) : /F$/.test(k) ? farLegOff(fig) : [0, 0];
+  const p = sol.P[k], o = /^(sho|elbow|wrist|fist|fingers)F$/.test(k) ? farArmOff(fig, sol) : /F$/.test(k) ? farLegOff(fig) : [0, 0];
   return [p[0] + o[0], p[1] + o[1]];
 };
 /** Props: each returns its elements for one frame. */
@@ -358,7 +497,7 @@ export const PROPS = Object.freeze({
       el('path', { class: 'knot', d: capsule([x - 2.5, pr.y], 2.1, [x + 0.5, pr.y], 2.1) })];
   },
   band: (pr, sol, fig, vb, uid) => { // elastic: sags when slack, thins when stretched
-    const o = pr.far && Array.isArray(pr.from) ? farArmOff(fig) : [0, 0], a0 = pointOf(sol, fig, pr.from);
+    const o = pr.far && Array.isArray(pr.from) ? farArmOff(fig, sol) : [0, 0], a0 = pointOf(sol, fig, pr.from);
     const a = [a0[0] + o[0], a0[1] + o[1]], b = pointOf(sol, fig, pr.to), d = dist(a, b), L = pr.rest; // far strand: anchor shifts too
     const sag = d < L ? Math.sqrt((3 * d * (L - d)) / 8) : 0, w = (pr.w || 2.8) * Math.sqrt(L / Math.max(d, L));
     const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 2 * sag];
@@ -379,6 +518,21 @@ export const PROPS = Object.freeze({
     const d = capsule(loc(h, a, -6, 0), 1.5, loc(h, a, 6, 0), 1.5) + head(-7.6) + head(7.6);
     return [el('path', { class: 'ko', d }), el('path', { class: k, fill: `url(#${uid}b)`, d })];
   },
+  chair: (pr) => { // side profile: x = the seat's front edge, y = its height (25), d = its depth (24); the backrest
+    // on the `back` side (-1: at x - d, the chair faces +x; +1: at x + d; 0: a stool)
+    const y = pr.y ?? 25, d = pr.d ?? 24, bk = pr.back ?? -1, dir = bk || -1, x0 = pr.x, x1 = pr.x + dir * d;
+    const leg = (x, top) => box(x - 1.2, 0, x + 1.2, top);
+    return [el('path', { class: 'chair', d: rrect([(x0 + x1) / 2, y - 1.3], 0, d, 2.6, 1.2) + leg(x0 + dir * 1.8, y - 2.6) +
+      (bk ? rrect([x1 - dir * 1.5, (y + 22) / 2], 90, y + 22, 3, 1.4) : leg(x1 - dir * 1.8, y - 2.6)) })];
+  },
+  wall: (pr, sol, fig, vb) => { // x = the wall's face; it stands on the `side` (-1 left, +1 right) up to the view's top
+    const x = pr.x, s = pr.side ?? -1, top = vb[1] + vb[3] + 2;
+    return [el('path', { class: 'wall', d: box(Math.min(x, x + s * 8), 0, Math.max(x, x + s * 8), top) })];
+  },
+  bench: (pr) => { // a low bench from x0 to x1, its top at y
+    const y = pr.y ?? 24, leg = (x) => box(x - 1.4, 0, x + 1.4, y - 3);
+    return [el('path', { class: 'chair', d: rrect([(pr.x0 + pr.x1) / 2, y - 1.5], 0, pr.x1 - pr.x0, 3, 1.4) + leg(pr.x0 + 4) + leg(pr.x1 - 4) })];
+  },
 });
 function propPoints(fig, sol) { // extra points the view must include
   const out = [];
@@ -387,6 +541,9 @@ function propPoints(fig, sol) { // extra points the view must include
     if (pr.type === 'kettlebell') { const h = pointOf(sol, fig, pr.hand || 'fistN'); out.push(at(h, sol.A.farmN, 24)); }
     if (pr.type === 'mat') out.push([pr.x0, 0], [pr.x1, 0]);
     if (pr.type === 'post') out.push([pr.x + 3, pr.y]);
+    if (pr.type === 'chair') out.push([pr.x, 0], [pr.x + (pr.back || -1) * (pr.d ?? 24), (pr.y ?? 25) + (pr.back === 0 ? 0 : 22)]);
+    if (pr.type === 'wall') out.push([pr.x + (pr.side ?? -1) * 3, 0]);
+    if (pr.type === 'bench') out.push([pr.x0, 0], [pr.x1, pr.y ?? 24]);
   }
   return out;
 }
@@ -462,4 +619,4 @@ export function svg(id, u, label = '') {
 export const ankleFromHeel = (x, y, a = 0) => loc([x, y], a, -FOOT.heel[0], -FOOT.heel[1]);
 
 /** Geometry helpers for poses and checks. */
-export const util = Object.freeze({ at, loc, angTo, dist, wrap, track });
+export const util = Object.freeze({ at, loc, angTo, dist, wrap, track, cs, sn });

@@ -1135,9 +1135,33 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 - **D36 Live activity plumbing (2.0).** *Pre-numbered by the 2.0 scaffold; written by H5 from the build plan §2-B.
   The scaffold's part: the router tables (`#/workouts`, `#/workout/<id>`, `#/train`; `TAB_OF`; `parentHash` and
   `redirectFor` with a `pin`) and the pure `pinRoute()`, `activityKind()`, `tabsFor()`, `tabTap()` in `js/app.js`.*
-- **D37 Exercise figures (2.0; optional art 2.5).** *Pre-numbered by the 2.0 scaffold; written by F4 from the build plan
-  §2-B. The scaffold copied the prototype rig into `js/figure/rig.js` (an ES module; its pose format frozen and
-  documented there as `PoseDef`).*
+- **D37 Exercise figures (2.0; optional art 2.5).** Every exercise is illustrated by our own animated SVG figure. **New
+  module boundary:** the pure `js/figure/rig.js` (forward kinematics, two-bone IK, pins, periodic monotone cubic keys,
+  tapered capsule paths, props; the prototype's, its pose format `PoseDef` frozen at the 2.0 scaffold) and the pose
+  files under `js/figure/` (one per figure helper, each a frozen array of definitions, registered by
+  `js/figure/poses.js`; a figure's id is its exercise's id), drawn by `js/ui/figure.js` in theme tokens (body
+  `--c-fig`, far limbs `--c-fig-far`, a knockout in `--c-stage`, prime movers and equipment in the brand gradient,
+  props in a quiet `--c-outline` tint; no text, no arrows). The rig draws side views (the prototype's 3/4-ish
+  mannequin, byte-identical since the scaffold) and, from 2.0, **front views** (frontal-plane angles mirrored per
+  side, `fwd` tilting a segment toward the viewer, drawn foreshortened) and a **torso twist** that foreshortens the
+  shoulder line (side view: it opens toward the chest's facing, for world's greatest stretch, Russian twist and
+  bicycle crunch; front view: it narrows), with three new props (chair, wall, bench). `keyPhases()` reads a figure's
+  start pose (key 0, what a rest shows), its end pose and whether its first move is the tempo's `down` or `up`, so
+  the player plays one cycle per rep at the exercise's tempo (`down + up + hold` seconds, the hold at the end pose),
+  holds stay still, ≤ 30 fps, one moving figure at a time (the one drawn on top, last in document order: a sheet's
+  figure over the player's, even when a set starts under the sheet), and stops when the page is hidden or the figure
+  off-screen; start and end side by side under reduced motion or `display.figures: 'still'`. Form checks per pose
+  live in tests (`tests/figure-checks.mjs`, the harness, and one `tests/figure-checks-<pack>.mjs` per helper);
+  `dev/figure-lab.html` is the authoring page (contact sheet in
+  both themes, scrub bar, live checks, the Gemini pilot's pose guides). Budget: the plan's "rig ≤ 24 KB raw" was the
+  prototype's size; with the front view and the twist the rig is 38 KB raw (27 KB without comments), 13.6 KB gzip,
+  and the rig, the screen module and the five prototyped figures 22 KB gzip; at ≈ 0.4 KB gzip a figure, all 58 will
+  be ≈ 44 KB gzip (≈ 1.6 % of the shell) rather than the plan's ≈ 20 KB. Each definition stays ≤ 1 KB, and
+  `tests/figure.test.mjs` holds the rig to 15 KB gzip and the screen module to 7 KB. ExerciseDB, Gym visual, DAREBEE,
+  free-exercise-db images and Lottie are not used. An
+  optional Gemini art set (start and end WebP frames cross-faded) may replace the drawing per exercise after a pilot
+  the rider approves; it is served from its own cache `momentum-art-<v>` (with `assets/art/` out of the shell's
+  runtime cache), never precached, and credited in About.
 - **D38 Strength in the log, goals and progress (2.0; strength days 2.1).** *Pre-numbered by the 2.0 scaffold; written
   by H4 (with H10) from the build plan §2-B.*
 - **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** *Pre-numbered by the 2.0 scaffold; H9 writes the

@@ -1185,7 +1185,67 @@ snapshotRun(cursor, now) → { ...cursor, savedAt }    restoreRun(snap) → RunC
 Every run-cursor function is pure: it returns a new cursor, or the same one when the step does not apply.
 
 ### 5.14 `js/figure/rig.js`, `poses*.js`, `js/ui/figure.js` — exercise figures (NEW 2.0, D37)
-*Pre-numbered by the 2.0 scaffold; written by F4. The rig is the prototype's (`PoseDef`, the frozen pose format).*
+The rig is the prototype's, its pose format (`PoseDef`) frozen at the 2.0 scaffold; F4 added the front view, the
+twist, three props and `keyPhases()` without changing a side-view drawing (a test pins the bytes). `js/figure/*` is
+pure (no DOM, no copy, imports only itself); `js/ui/figure.js` is the browser side.
+```js
+// js/figure/rig.js — the pose format, documented in full in the file (JSDoc PoseDef, Pose)
+PoseDef = { id, view?: 'side' | 'front', dur? /* ms a loop */, base?, keys: [[u, Pose], …] /* key 0 = the start pose */,
+  focus?, far?, farArm?, props?, order?, minH?, box?, mass? }            // POSE_FIELDS; no copy, no form checks
+Pose channels: x y trunk spine neck pin hands(N|F) · hip knee ankle sh el wr (+N/F) · abs.<seg>(N|F) · ik.arm|leg(N|F)
+  · headRest · NEW twist (thorax about the spine, default 0) · NEW fwd.hip|knee|sh|el(N|F) (a tilt out of the
+  picture toward the viewer — front view: forward, side view: sideways — drawn foreshortened)
+side view (default): faces +x, + = flexion; N = the near side (the figure's right), F drawn lighter and shifted
+front view: faces the viewer, N = its right (image left), F = its left; hip / sh = abduction (+ away from the
+  midline), knee = knee out (+), el / wr turn the way sh raises, spine / neck lateral, ankle / abs.foot = the foot's
+  pitch; IK bends knees and elbows outward; both sides in the body tone, unshifted (far default [0, 0])
+twist: side view + brings the near shoulder forward (the shoulder line opens toward the chest's facing, the far arm's
+  shift × cos twist); front view: the shoulders close in by cos twist
+B (proportions) · FOOT · NEW FRONT = { hipW 4.6, rHip, waistW, rWaist, chestW, rChest, shoW 9.5, rSho, toeOut 15 }
+DEFAULT_ORDER · NEW FRONT_ORDER (legs behind the pelvis, both arms in front)
+PROPS: floor · shadow { at, rx?, ry? } · mat { x0, x1, h } · post { x, y } · band { from, to, rest, far?, w? } ·
+  kettlebell { hand?, tilt? } · dumbbell { hand?, far? } · NEW chair { x /* seat's front edge */, y = 25, d = 24,
+  back = -1 | 1 | 0 } · NEW wall { x /* its face */, side = -1 | 1 } · NEW bench { x0, x1, y = 24 }   (+ z: a layer)
+merge(a, b) · norm(pose) · solve(q, view = 'side') → { P, A, T /* tilts */, J, q, view }   // every view: hipN/F, shoN/F
+define(def) → figure { …def, pose(u), solve(u), order }      // registers in ex[id]; def not changed
+checkPoseDef(def) → string[]                                 // + an unknown prop
+NEW keyPhases(fig) → { start, end, clear, hold, s0, s1, e0, e1, first: 'down' | 'up' }   // from the keys: the start
+  // plateau, the farthest pose's plateau; first = the tempo phase of the move start → end ('up' when a band
+  // stretches or the hips, shoulders and near hand rise)
+NEW outline(sol, fig) → [x, y, r, part][]                    // the circles the body's shapes are hulls of (checks)
+fit(fig) → [left, bottom, width, height] · frame(fig, u, uid, vb) → [{ t, a }] · markup(els) · defs(uid, vb)
+svg(id, u, label) · ankleFromHeel(x, y, a) · util { at, loc, angTo, dist, wrap, track, cs, sn }
+
+// js/figure/poses.js and the pose files (one per figure helper, each `export const POSES` = frozen PoseDef[])
+POSE_DEFS (proto, floor, moving, band, front; 2.1 adds its files) · figureIds() → string[] · figureById(id) → figure | null
+poses-proto.js: bodyweight-squat, push-up, glute-bridge, banded-row, kettlebell-swing (figure id = exercise id)
+
+// js/ui/figure.js
+FIGURE_RULES = { maxFps: 30, slackMs: 3, defaultMs: 3000 }
+mountFigure(el, figId, { mode = 'animated' | 'still', tempo = { down, up, hold } | null, playing = false, label,
+  name /* → fig.aria */, mirror = false, exclusive = true }) →
+  { setTempo(tempo|null), play(), pause(), setPhase(p /* rep phase, 0 = the move starts */), still(on), mirror(on),
+    destroy(), playing /* asked */, moving /* frames running */ }
+stillFigure(figId, { pose = 'clear' | 'start' | 'end' | u, size, label, mirror }) → SVGElement | null
+figureInfo(figId) → { start, end, clear, hold, first, s0, s1, e0, e1, vb } | null
+repTimeline(fig, tempo|null) → { hold, periodMs, uAt(w) }   // pure: one rep = down + up + hold s; start → end takes
+  // tempo[first], the hold sits at the end pose, the authored pauses keep their share; null → dur, authored timing
+createFigureLoop({ timeline, draw, now, raf, caf, maxFps }) → { running, phase, set(key, on), setPhase, setTimeline,
+  redraw, stop }     // keys: playing visible onScreen suspended still; ≤ maxFps; frames only while all allow
+figureMotion = { claim(loop, el?), release(loop), size }     // one moving figure at a time: of those that claimed,
+  // the one drawn on top moves (its el last in document order: a sheet over the player; else the newest claim)
+
+// tests/figure-checks.mjs (shared harness; each helper's tests/figure-checks-<pack>.mjs exports CHECKS)
+checkFigure(fig, spec) → [{ name, value, ok, want }] · failures(rows) · CHECKS { [figure id]: spec }
+spec: floorY · ground 'always'|'once'|false · fixed · feetFixed · balance · spine · bodyLine · bandTaut · rise ·
+  ranges · measures · <name>: { at, <measure>: [lo, hi] | true } · all: {…}
+SAMPLES 120 · TOL { bone .05, drift .3, floor .4, reach .3, pathChars 2048 /* knockout copies aside */ } · RANGES
+  { side, front } · MEASURES
+RIG_TEST_POSES · RIG_TEST_CHECKS (the rig's own front-view, twist, chair, wall and bench poses)
+```
+Nothing is stored: no setting beyond `display.figures` (§1.1), no record field, no kv record. The figures never travel
+in a link or a file; own exercises borrow a catalogue figure (2.1). Copy: `fig.aria`, `fig.start`, `fig.end`,
+`fig.hold` (UX §9.20.1), looked up when a figure mounts.
 
 ---
 
