@@ -1,11 +1,34 @@
 // Badges page (#/badges, UX §5.6.1 and §7.30, ARCHITECTURE §10 D26): a sub-page of Progress with a back button (the
 // tab bar stays, Progress current). The count and a one-line lead, then one card per badge group: the badges earned —
-// medal, name, the date of the ride that earned it; a tap opens that ride — and the next badge with a progress bar,
-// or the line that every badge of the group is earned. Words from js/ui/badges.js, maths from js/ride/badges.js; the
-// view reaches the app only through `ctx` and redraws when a ride is saved, deleted or updated, or the units change.
+// medal, name, the date of the ride that earned it; a tap opens that ride, and Back from it returns to the same place
+// on the page — and the next badge with a progress bar, or the line that every badge of the group is earned. Words
+// from js/ui/badges.js, maths from js/ride/badges.js; the view reaches the app only through `ctx` and redraws when a
+// ride is saved, deleted or updated, or the units change.
 
+import { isNum } from '../../core/format.js';
 import { badgePageModel, medal } from '../badges.js';
 import { t } from '../strings.js';
+
+/**
+ * Back from a ride opened from a badge within this long → the page opens where it was, not at the top (UX §5.6.1;
+ * the same 10 minutes as History's return from a ride).
+ */
+export const BADGES_RETURN_MS = 10 * 60 * 1000;
+
+// Where the page was when one of its badges opened a ride; the next Badges page uses it once.
+const memory = { top: 0, at: null };
+
+/**
+ * Scroll position a new Badges page starts at (UX §5.6.1): where the page was when one of its badges opened a ride,
+ * when that was less than BADGES_RETURN_MS ago (the rider came Back from that ride), else the top.
+ * @param {{ top?: number, at?: number|null }|null} mem
+ * @param {number} now epoch ms
+ * @returns {number}
+ */
+export function badgesStartTop(mem, now) {
+  const age = isNum(mem?.at) && isNum(now) ? now - mem.at : NaN;
+  return isNum(mem?.top) && mem.top > 0 && age >= 0 && age < BADGES_RETURN_MS ? mem.top : 0;
+}
 
 class BadgesView {
   constructor(root, ctx) {
@@ -15,6 +38,8 @@ class BadgesView {
     this.rides = [];
     this.loaded = false;
     this.offs = [];
+    this.restoreTop = badgesStartTop(memory, Date.now());
+    memory.at = null;   // used once: the visit after it starts at the top again
     this.build();
     const ev = ctx.events;
     if (ev?.on) {
@@ -57,7 +82,8 @@ class BadgesView {
 
   render() {
     const { h } = this;
-    const top = this.page.scrollTop;
+    const top = this.restoreTop || this.page.scrollTop;   // the first render after Back from a badge's ride: that place
+    this.restoreTop = 0;
     const units = this.ctx.settings?.units === 'imperial' ? 'imperial' : 'metric';
     const m = badgePageModel(this.rides, { units, now: Date.now() });
     this.ctx.dom.clear(this.body);
@@ -94,7 +120,10 @@ class BadgesView {
   }
 
   openRide(id) {
-    if (id) this.ctx.router.go(`#/ride/${encodeURIComponent(id)}`);
+    if (!id) return;
+    memory.top = this.page.scrollTop;
+    memory.at = Date.now();
+    this.ctx.router.go(`#/ride/${encodeURIComponent(id)}`);
   }
 
   destroy() {

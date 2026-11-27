@@ -2021,7 +2021,8 @@ the title centred. The tab bar stays, with Progress current; while a ride is act
    (`badge.group.*`) — headed by its title and its count ("2 of 7", `badge.group.count`):
    - the badges earned, smallest first, in a three-column grid of `.badges-tile` buttons: the sunset medal with the
      group's icon, the badge ("25 rides") and the date of the ride that earned it ("Fri 6 Nov"); a tap opens that ride
-     (`#/ride/<id>`, whose Back returns here); its accessible name is "25 rides, earned Fri 6 Nov" (`badge.tile`);
+     (`#/ride/<id>`, whose Back returns here, to the same place on the page — within 10 minutes, as History does; the
+     visit after that starts at the top again); its accessible name is "25 rides, earned Fri 6 Nov" (`badge.tile`);
    - then the next badge (`.badges-next`): the dashed medal, the overline "Next" (`badge.next`), the badge ("50 rides"),
      a goal bar (`--p` = progress, gradient on surface-3) and the progress line ("37 of 50 rides",
      `badge.progress.*`); or, with every badge of the group earned, the line "You've earned every badge in this

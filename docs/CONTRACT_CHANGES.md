@@ -740,7 +740,7 @@ hidden; drops speech queued > 5 s).
 | `views/detail.js` | summary (`?new=1`) and ride detail | §5.3–5.4 |
 | `views/history.js` | month card, week groups, rows, backup / restore | §5.5 |
 | `views/progress.js` | all Progress cards | §5.6 |
-| `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one) | §5.6.1, §7.30 |
+| `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride within `BADGES_RETURN_MS` (10 min) returns to the same place (`badgesStartTop(memory, now)`) | §5.6.1, §7.30 |
 | `ui/badges.js` (1.4) | badge copy and models, the Progress Badges card, the summary's Badge header and cards | §5.4.1, §5.6, §7.30 |
 | `views/settings.js` | settings list and value sheets | §5.7 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
@@ -854,8 +854,9 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   distance metric and imperial, time, longest ride with several badges at once, streak days with rides summed and the
   DST change); the streak runs against `metrics.streak()` / `records()` on random histories; demo rides, no rides and
   junk input; the next badge (the current streak's grace) and the latest; the names, progress lines, numbers and dates;
-  the page, Progress-card and summary models; the route, the Progress and summary hooks, the precache, the icons, the
-  CSS block (tokens only) and the §9.9.1 copy.
+  the page, Progress-card and summary models; Back from a badge's ride returning to the same place on the page (once,
+  for 10 minutes); the route, the Progress and summary hooks, the precache, the icons, the CSS block (tokens only) and
+  the §9.9.1 copy.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

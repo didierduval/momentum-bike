@@ -2,7 +2,8 @@
 // js/ride/badges.js: the agreed thresholds, the ride that crossed each one and its date, metric and imperial
 // distances, demo rides left out, the §7.14 streak rule (rides of a day summed, the DST change, the same runs as
 // metrics.streak() and records()), the next badge and its progress, the latest badge, no rides, junk input.
-// js/ui/badges.js: names, progress lines, dates and numbers, the page / Progress card / summary models. Then the wiring
+// js/ui/badges.js: names, progress lines, dates and numbers, the page / Progress card / summary models.
+// js/ui/views/badges.js: Back from a badge's ride returns to the same place on the page (a fake DOM). Then the wiring
 // (route, Progress and summary hooks, precache, icons, CSS tokens) and the copy in UX_SPEC. Time zone pinned to Berlin
 // before the modules load, so the DST weeks are real.
 import { test } from 'node:test';
@@ -13,6 +14,7 @@ process.env.TZ = 'Europe/Berlin';
 const B = await import('../js/ride/badges.js');
 const U = await import('../js/ui/badges.js');
 const M = await import('../js/ride/metrics.js');
+const V = await import('../js/ui/views/badges.js');
 const app = await import('../js/app.js');
 const { STRINGS, t } = await import('../js/ui/strings.js');
 
@@ -327,6 +329,84 @@ test('rideBadgeWins, badgeCelebration, badgeAchCards: the summary\'s Badge heade
   assert.equal(U.badgeAchCards(since)[2].d, null);
   assert.deepEqual(U.rideBadgeWins({ ...tenth, source: 'sim' }, [...rides, tenth]), [], 'demo rides earn nothing');
   assert.deepEqual(U.rideBadgeWins(null, rides), []);
+});
+
+// ---- js/ui/views/badges.js: Back from a badge's ride returns to the same place on the page --------------------------
+
+test('badgesStartTop: the place a badge opened its ride from, for 10 minutes; otherwise the top', () => {
+  const { badgesStartTop, BADGES_RETURN_MS } = V;
+  assert.equal(BADGES_RETURN_MS, 10 * 60 * 1000);
+  const t0 = NOW;
+  assert.equal(badgesStartTop({ top: 640, at: t0 }, t0 + 1500), 640, 'Back from the ride a moment later');
+  assert.equal(badgesStartTop({ top: 640, at: t0 }, t0 + BADGES_RETURN_MS - 1), 640);
+  assert.equal(badgesStartTop({ top: 640, at: t0 }, t0 + BADGES_RETURN_MS), 0, 'too long ago: the top');
+  assert.equal(badgesStartTop({ top: 640, at: t0 }, t0 - 1), 0, 'a clock that went back: the top');
+  assert.equal(badgesStartTop({ top: 640, at: null }, t0), 0, 'used already (or never set)');
+  assert.equal(badgesStartTop({ top: 0, at: t0 }, t0), 0);
+  assert.equal(badgesStartTop({ top: NaN, at: t0 }, t0), 0);
+  assert.equal(badgesStartTop(null, t0), 0);
+});
+
+/** Just enough of an element for the thin view code: props, children, scrollTop, append, remove. */
+function fakeDom() {
+  const flat = (list) => list.flat(Infinity).filter((c) => c !== null && c !== undefined && typeof c !== 'boolean');
+  const el = (tag, props, children) => ({
+    tag, props: props ?? {}, children: flat(children), scrollTop: 0, parent: null,
+    append(...c) {
+      for (const k of flat(c)) {
+        if (k && typeof k === 'object') k.parent = this;
+        this.children.push(k);
+      }
+    },
+    remove() { if (this.parent) this.parent.children = this.parent.children.filter((k) => k !== this); },
+  });
+  const h = (tag, props, ...children) => {
+    const plain = props && typeof props === 'object' && !Array.isArray(props) && !('tag' in props);
+    return el(tag, plain ? props : null, plain ? children : [props, ...children]);
+  };
+  return { h, icon: (name) => el('svg', { icon: name }, []), clear: (node) => { node.children = []; } };
+}
+
+const find = (node, pred) => {
+  if (!node || typeof node !== 'object') return null;
+  if (pred(node)) return node;
+  for (const c of node.children ?? []) {
+    const hit = find(c, pred);
+    if (hit) return hit;
+  }
+  return null;
+};
+
+test('Badges page: Back from a badge\'s ride returns to the same place; the visit after starts at the top', async () => {
+  const view = V.default;
+  const rides = daily(12, { min: 35, km: 15, from: at(2026, 11, 1) });
+  const dom = fakeDom();
+  const went = [];
+  const ctx = { dom, settings: { units: 'metric' }, db: { rides: { list: async () => rides } },
+    router: { go: (hash) => went.push(hash), back() {} } };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const mount = async () => {
+    const root = dom.h('main', { id: 'view' });
+    view.mount(root, ctx);
+    await settle();
+    return root.children[0];   // the .page scroll container
+  };
+  let page = await mount();
+  assert.equal(page.props.class, 'page');
+  assert.equal(page.scrollTop, 0);
+  page.scrollTop = 640;   // the rider scrolled down to a badge and taps it
+  const tile = find(page, (n) => n.props?.class === 'badges-tile');
+  assert.ok(tile, 'a badge tile');
+  tile.props.onClick();
+  assert.equal(went.length, 1);
+  assert.match(went[0], /^#\/ride\/r\d+$/);
+  view.unmount();
+  page = await mount();   // Back from the ride
+  assert.equal(page.scrollTop, 640, 'the same place on the page');
+  view.unmount();
+  page = await mount();   // the next visit (from the Progress card)
+  assert.equal(page.scrollTop, 0, 'the top: the place was used once');
+  view.unmount();
 });
 
 // ---- wiring ------------------------------------------------------------------------------------------------------
