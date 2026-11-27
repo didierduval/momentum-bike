@@ -2,9 +2,10 @@
 // D31): settings.display.zoneColors (default standard, Settings order, validation, patching, the backup round trip),
 // the copy, css/app.css section 1c (both "cb" blocks name every power, heart-rate and no-zone token with agreeing -rgb
 // and -on companions, HR zones reuse the power fills, the text-colour mapping, verbatim in UX_SPEC §7.35), the
-// colour-vision check — every pair of neighbouring zones ≥ 15 ΔE00 (CIEDE2000) apart in normal vision and as simulated
-// for protanopia, deuteranopia and tritanopia with two models (Machado et al. 2009; Viénot et al. 1999 / Brettel et al.
-// 1997) — the §2.3 contrast rules in both themes, UX_SPEC §7.35's tables digit for digit, and the wiring.
+// colour-vision check — every pair of neighbouring zones, and "no zone" next to each zone (also along real zone-mix
+// strips), ≥ 15 ΔE00 (CIEDE2000) apart in normal vision and as simulated for protanopia, deuteranopia and tritanopia
+// with two models (Machado et al. 2009; Viénot et al. 1999 / Brettel et al. 1997) — the §2.3 contrast rules in both
+// themes, UX_SPEC §7.35's tables digit for digit, and the wiring.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,6 +13,7 @@ import { DEFAULT_SETTINGS, OPTIONS, mergeSettings, patchSettings } from '../js/c
 import { buildBackup, toBackupText } from '../js/data/export.js';
 import { parseBackup } from '../js/data/db.js';
 import { restoredSettings, withZoneStrip } from '../js/ui/views/settings.js';
+import { zmixModel } from '../js/ui/views/history.js';
 import { STRINGS } from '../js/ui/strings.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -286,11 +288,13 @@ function colourOf(tokens, value) {
 
 const MIN_DE = 15;
 /** Pairs that sit side by side: neighbouring zones, HR Z3 / Z4 (= power Z3 / Z5, the one HR pair that is not also a
- *  power pair), "no zone" under Z1 in the minutes-per-week columns and after Z7 in the zone-mix strip. */
+ *  power pair), and "no zone" next to every zone: it sits under the lowest zone with minutes in the minutes-per-week
+ *  columns and right after the last zone with time in a zone-mix strip (history.js zmixModel), which can be any power
+ *  or heart-rate zone (the heart-rate fills are power fills). */
 const NEIGHBOURS = [
   ['Z1 / Z2', 'pz1', 'pz2'], ['Z2 / Z3', 'pz2', 'pz3'], ['Z3 / Z4', 'pz3', 'pz4'], ['Z4 / Z5', 'pz4', 'pz5'],
   ['Z5 / Z6', 'pz5', 'pz6'], ['Z6 / Z7', 'pz6', 'pz7'], ['HR Z3 / Z4', 'hz3', 'hz4'],
-  ['no zone / Z1', 'c-no-zone', 'pz1'], ['Z7 / no zone', 'pz7', 'c-no-zone'],
+  ...ZN.map((z) => [`Z${z} / no zone`, `pz${z}`, 'c-no-zone']),
 ];
 const T = (tokens, name) => colourOf(tokens, `var(--${name})`);
 const THEME_NAME = { dark: 'Dark', light: 'Light' };
@@ -312,6 +316,38 @@ test(`neighbouring zones stay ≥ ${MIN_DE} ΔE00 apart for protanopia, deuteran
       for (const j of ZN.filter((k) => k > i)) {
         const d = dE(T(tokens, `pz${i}`), T(tokens, `pz${j}`), VIEWS[0]);
         assert.ok(d >= MIN_DE, `${theme} Z${i} / Z${j} in normal vision: ${d.toFixed(1)}`);
+      }
+    }
+  }
+});
+
+/** Token of a zone-mix segment: 'p3' → 'pz3', 'h5' → 'hz5', 'none' → 'c-no-zone'. */
+const segToken = (zone) => (zone === 'none' ? 'c-no-zone' : `${zone[0]}z${zone.slice(1)}`);
+
+test('zone-mix strips: segments side by side stay apart, also "no zone" after a heart-rate Z5 or a power Z6', () => {
+  // 1.5 check fix: "no zone" follows the last zone with time, not Z7. Heart-rate strips (no FTP yet) with grip-free
+  // minutes end "… HR Z5 · no zone"; in the first dark palette protanopia saw the two 6.2 ΔE00 apart.
+  const strips = [
+    zmixModel({ movingSec: 2400, powerZoneSecs: null, hrZoneSecs: [300, 600, 500, 300, 200] }),
+    zmixModel({ movingSec: 2400, powerZoneSecs: [200, 600, 500, 300, 200, 150, 0] }),
+    zmixModel({ movingSec: 2400, powerZoneSecs: [0, 900, 400, 600, 0, 0, 0] }),
+  ];
+  assert.deepEqual(strips.map((s) => s.segments.map((x) => x.zone).slice(-2)),
+    [['h5', 'none'], ['p6', 'none'], ['p4', 'none']]);
+  for (const [theme, tokens] of Object.entries(CB)) {
+    for (const strip of strips) {
+      const names = strip.segments.map((x) => segToken(x.zone));
+      for (let i = 1; i < names.length; i += 1) {
+        for (const view of VIEWS) {
+          const d = dE(T(tokens, names[i - 1]), T(tokens, names[i]), view);
+          assert.ok(d >= MIN_DE, `${theme} ${names[i - 1]} · ${names[i]}, ${view[0]}: ${d.toFixed(1)}`);
+        }
+      }
+    }
+    for (const z of HN) {   // every heart-rate fill against "no zone", in every vision
+      for (const view of VIEWS) {
+        const d = dE(T(tokens, `hz${z}`), T(tokens, 'c-no-zone'), view);
+        assert.ok(d >= MIN_DE, `${theme} HR Z${z} / no zone, ${view[0]}: ${d.toFixed(1)}`);
       }
     }
   }

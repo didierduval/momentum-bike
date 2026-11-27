@@ -824,8 +824,9 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   backup round trip; both "cb" blocks of `css/app.css` name every `--pz*` / `--hz*` token (with matching `-rgb` and
   `-on`) and `--c-no-zone`, HR zones reuse the power fills, the `--zone-on` mapping and the outlined inner pill, section
   1c verbatim in UX §7.35; CIEDE2000 (Sharma's test data) and the dichromacy simulations (Machado 2009; Viénot 1999 /
-  Brettel 1997); every pair of neighbouring zones ≥ 15 ΔE00 apart for protanopia, deuteranopia and tritanopia in both
-  themes, the §2.3 contrast rules, UX §7.35's tables digit for digit; the app.js / charts.js / Settings wiring.
+  Brettel 1997); every pair of neighbouring zones, and no zone next to each zone (also along real `zmixModel` strips),
+  ≥ 15 ΔE00 apart for protanopia, deuteranopia and tritanopia in both themes, the §2.3 contrast rules, UX §7.35's
+  tables digit for digit; the app.js / charts.js / Settings wiring.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

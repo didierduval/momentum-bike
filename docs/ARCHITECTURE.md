@@ -643,7 +643,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   written only when the value changes — with no localStorage mirror or inline script: the shell shows no zone colour
   before the settings load. **Styles:** `css/app.css` section 1c, verbatim in UX §7.35: `html[data-zones="cb"]` and
   `html[data-theme="light"][data-zones="cb"]` redefine every `--pz*` / `--hz*` token with its `-rgb` and `-on`
-  companions, and `--c-no-zone` (it sits under Z1 in the minutes-per-week columns); their specificity (0,1,1) / (0,2,1)
+  companions, and `--c-no-zone` (it sits under Z1 in the minutes-per-week columns and right after the last zone with
+  time in a zone-mix strip, so next to any zone); their specificity (0,1,1) / (0,2,1)
   sits above `:root` / `:root[data-theme="light"]`, so they work under either theme without touching the token blocks.
   The palette is the Okabe–Ito hues in the standard zone order, with lightness steps where a dichromat would merge two
   neighbours. With #0A0C10 text every light-theme fill would be pinned to L* 51–59, too narrow to separate yellow,
@@ -655,6 +656,6 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   another document that shows them (a picture-in-picture window, say) copies `data-theme` and `data-zones` from the
   main `<html>`. **Check:** `tests/zones.test.mjs` simulates protanopia, deuteranopia and tritanopia at full severity
   (Machado et al. 2009; Viénot et al. 1999 / Brettel et al. 1997, linear sRGB) and holds every pair of neighbours (and
-  HR Z3 / Z4, no zone / Z1, Z7 / no zone) ≥ 15 ΔE00 apart, plus the §2.3 contrast rules, in both themes; UX §7.35
+  HR Z3 / Z4, and no zone next to each zone) ≥ 15 ΔE00 apart, plus the §2.3 contrast rules, in both themes; UX §7.35
   prints its tables digit for digit. No new module, no new browser API. UX §2.2, §3.1, §4.3, §5.7, §7.35, §9.10;
   CONTRACT_CHANGES §1.1–1.2, §8.1.

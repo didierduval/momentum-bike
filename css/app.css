@@ -269,9 +269,10 @@ body { font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); -webki
    power and heart-rate zone token, in both themes, for the Okabe–Ito hues in the standard zone order, with a lightness
    step wherever protanopia, deuteranopia or tritanopia would merge two neighbours (tests/zones.test.mjs simulates all
    three and holds every fill to the §2.3 contrast rules). Heart-rate zones reuse the power fills as in the standard
-   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns, so it is part of
-   the set. Text and icons on a fill take that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills
-   (Z2 and Z5), so the "Z3" inner pill becomes an outline in the text colour. */
+   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns and comes right
+   after the last zone with time in a zone-mix strip, so it stays apart from every zone. Text and icons on a fill take
+   that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills (Z2 and Z5), so the "Z3" inner pill
+   becomes an outline in the text colour. */
 html[data-zones="cb"] {
   /* ── Power zones: Okabe–Ito hues; yellow → orange → crimson step down in lightness ── */
   --pz1: #8F9399; --pz1-rgb: 143 147 153; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
@@ -279,7 +280,7 @@ html[data-zones="cb"] {
   --pz3: #33CFA8; --pz3-rgb: 51 207 168;  --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
   --pz4: #FCE115; --pz4-rgb: 252 225 21;  --pz4-on: #0A0C10; /* Z4 Threshold · yellow                     */
   --pz5: #E1903F; --pz5-rgb: 225 144 63;  --pz5-on: #0A0C10; /* Z5 VO2 max   · orange                     */
-  --pz6: #DE3966; --pz6-rgb: 222 57 102;  --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz6: #D6465A; --pz6-rgb: 214 70 90;   --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
   --pz7: #A88AF3; --pz7-rgb: 168 138 243; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
 
   /* ── Heart-rate zones: the power fills, as in the standard palette ─── */
@@ -287,7 +288,7 @@ html[data-zones="cb"] {
   --hz2: #3F87D5; --hz2-rgb: 63 135 213;  --hz2-on: #0A0C10; /* Z2 Light      = power Z2                  */
   --hz3: #33CFA8; --hz3-rgb: 51 207 168;  --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
   --hz4: #E1903F; --hz4-rgb: 225 144 63;  --hz4-on: #0A0C10; /* Z4 Hard       = power Z5                  */
-  --hz5: #DE3966; --hz5-rgb: 222 57 102;  --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --hz5: #D6465A; --hz5-rgb: 214 70 90;   --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
   --c-no-zone: #5F6678;                  /* minutes without zone data: as in the standard dark palette   */
 }
 html[data-theme="light"][data-zones="cb"] {

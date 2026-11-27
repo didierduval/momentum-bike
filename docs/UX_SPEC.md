@@ -2787,18 +2787,22 @@ name and position, §12), but the charts and the zone-mix strips speak in colour
   palette text and icons on a fill take the zone's own `--pz*-on` / `--hz*-on` (#0A0C10, or #FFFFFF on those two), and
   the `.zone-pill__n` inner pill is a 1.5 px outline in the text colour instead of the white lift, which would drop
   white text below 4.5:1. The dark palette keeps #0A0C10 on every fill.
-- **No zone** (minutes without zone data) sits under Z1 in the minutes-per-week columns and after Z7 in the zone-mix
-  strip, so it is part of the set: unchanged in the dark theme, #4B505C in the light one, well below the Z1 grey (the
-  standard light palette's no zone and Z1 are near twins).
+- **No zone** (minutes without zone data) sits under the lowest zone with minutes in the minutes-per-week columns and
+  comes last in a zone-mix strip, right after the last zone with time — any power or heart-rate zone (a heart-rate
+  strip can end "HR Z5 · no zone" when the hands left the grips) — so it is kept apart from every zone: unchanged in
+  the dark theme, #4B505C in the light one, well below the Z1 grey (the standard light palette's no zone and Z1 are
+  near twins). That is also why the dark crimson leans towards vermilion: with more blue in it, protanopia saw it as
+  the same dark grey as no zone.
 - **The check** (`tests/zones.test.mjs`; the tables below are recomputed on every run and must match digit for
-  digit): every pair that sits side by side — Z1 / Z2 … Z6 / Z7, HR Z3 / Z4 (power Z3 / Z5; the other heart-rate
-  neighbours are power neighbours), no zone / Z1 and Z7 / no zone — is at least **15 ΔE00** (CIEDE2000) apart in normal
-  vision and as simulated for protanopia, deuteranopia and tritanopia at full severity, with two models applied in
-  linear sRGB: Machado, Oliveira & Fernandes 2009 for all three, and Viénot, Brettel & Mollon 1999 (protan, deutan) /
-  Brettel, Viénot & Mollon 1997 (tritan) as a cross-check. In normal vision any two zones are ≥ 15 apart. For
-  comparison, the Okabe–Ito set's own closest pairs are 10.9–12.2 apart (with Machado 2009), and the standard palettes
-  fall to 9.0 (dark) and 1.8 (light). Every rule of §2.3 holds in both themes: text on fills ≥ 4.5:1, fills ≥ 3:1
-  against the cards and the page, text-1, text-2 and the est. tag ≥ 4.5:1 on the hero glow.
+  digit): every pair that can sit side by side — Z1 / Z2 … Z6 / Z7, HR Z3 / Z4 (power Z3 / Z5; the other heart-rate
+  neighbours are power neighbours) and each zone next to no zone (Z1 … Z7 / no zone; the heart-rate fills are power
+  fills) — is at least **15 ΔE00** (CIEDE2000) apart in normal vision and as simulated for protanopia, deuteranopia
+  and tritanopia at full severity, with two models applied in linear sRGB: Machado, Oliveira & Fernandes 2009 for all
+  three, and Viénot, Brettel & Mollon 1999 (protan, deutan) / Brettel, Viénot & Mollon 1997 (tritan) as a
+  cross-check; real zone-mix strips (`zmixModel`) are checked segment by segment too. In normal vision any two zones
+  are ≥ 15 apart. For comparison, the Okabe–Ito set's own closest pairs are 10.9–12.2 apart (with Machado 2009), and
+  the standard palettes fall to 9.0 (dark) and 1.8 (light). Every rule of §2.3 holds in both themes: text on fills
+  ≥ 4.5:1, fills ≥ 3:1 against the cards and the page, text-1, text-2 and the est. tag ≥ 4.5:1 on the hero glow.
 - **What it can't do:** a dichromat sees two dimensions of colour, not three, so some zones that never touch still
   look alike to one of them — the Z1 grey and the Z7 violet for tritanopia, and in the dark theme the Z2 blue and the
   Z7 violet for protanopia. That is why every zone also carries its number and name and keeps its place in the zone
@@ -2811,9 +2815,10 @@ Pasted verbatim as section 1c of `css/app.css`, right after the light theme (§2
    power and heart-rate zone token, in both themes, for the Okabe–Ito hues in the standard zone order, with a lightness
    step wherever protanopia, deuteranopia or tritanopia would merge two neighbours (tests/zones.test.mjs simulates all
    three and holds every fill to the §2.3 contrast rules). Heart-rate zones reuse the power fills as in the standard
-   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns, so it is part of
-   the set. Text and icons on a fill take that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills
-   (Z2 and Z5), so the "Z3" inner pill becomes an outline in the text colour. */
+   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns and comes right
+   after the last zone with time in a zone-mix strip, so it stays apart from every zone. Text and icons on a fill take
+   that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills (Z2 and Z5), so the "Z3" inner pill
+   becomes an outline in the text colour. */
 html[data-zones="cb"] {
   /* ── Power zones: Okabe–Ito hues; yellow → orange → crimson step down in lightness ── */
   --pz1: #8F9399; --pz1-rgb: 143 147 153; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
@@ -2821,7 +2826,7 @@ html[data-zones="cb"] {
   --pz3: #33CFA8; --pz3-rgb: 51 207 168;  --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
   --pz4: #FCE115; --pz4-rgb: 252 225 21;  --pz4-on: #0A0C10; /* Z4 Threshold · yellow                     */
   --pz5: #E1903F; --pz5-rgb: 225 144 63;  --pz5-on: #0A0C10; /* Z5 VO2 max   · orange                     */
-  --pz6: #DE3966; --pz6-rgb: 222 57 102;  --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz6: #D6465A; --pz6-rgb: 214 70 90;   --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
   --pz7: #A88AF3; --pz7-rgb: 168 138 243; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
 
   /* ── Heart-rate zones: the power fills, as in the standard palette ─── */
@@ -2829,7 +2834,7 @@ html[data-zones="cb"] {
   --hz2: #3F87D5; --hz2-rgb: 63 135 213;  --hz2-on: #0A0C10; /* Z2 Light      = power Z2                  */
   --hz3: #33CFA8; --hz3-rgb: 51 207 168;  --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
   --hz4: #E1903F; --hz4-rgb: 225 144 63;  --hz4-on: #0A0C10; /* Z4 Hard       = power Z5                  */
-  --hz5: #DE3966; --hz5-rgb: 222 57 102;  --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --hz5: #D6465A; --hz5-rgb: 214 70 90;   --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
   --c-no-zone: #5F6678;                  /* minutes without zone data: as in the standard dark palette   */
 }
 html[data-theme="light"][data-zones="cb"] {
@@ -2878,12 +2883,13 @@ The two palettes (fill · text on it · CIELAB lightness; `tests/zones.test.mjs`
 | Z3 Tempo · HR Z3 | #33CFA8 · #0A0C10 · L* 75 | #009C7E · #0A0C10 · L* 57 |
 | Z4 Threshold | #FCE115 · #0A0C10 · L* 89 | #B48400 · #0A0C10 · L* 58 |
 | Z5 VO2 max · HR Z4 | #E1903F · #0A0C10 · L* 67 | #9C4503 · #FFFFFF · L* 40 |
-| Z6 Anaerobic · HR Z5 | #DE3966 · #0A0C10 · L* 51 | #ED4E66 · #0A0C10 · L* 57 |
+| Z6 Anaerobic · HR Z5 | #D6465A · #0A0C10 · L* 51 | #ED4E66 · #0A0C10 · L* 57 |
 | Z7 Sprint | #A88AF3 · #0A0C10 · L* 64 | #9C6CF0 · #0A0C10 · L* 56 |
 | No zone | #5F6678 · L* 43 | #4B505C · L* 34 |
 
-How far apart the neighbours stay (ΔE00, CIEDE2000) in normal vision and as each dichromacy sees them at full severity
-— Machado 2009, then the Viénot 1999 / Brettel 1997 cross-check; every value ≥ 15:
+How far apart the neighbours, and no zone next to each zone, stay (ΔE00, CIEDE2000) in normal vision and as each
+dichromacy sees them at full severity — Machado 2009, then the Viénot 1999 / Brettel 1997 cross-check; every value
+≥ 15:
 
 | Pair | normal | protan (Machado) | deutan (Machado) | tritan (Machado) | protan (Viénot) | deutan (Viénot) | tritan (Brettel) |
 |---|---|---|---|---|---|---|---|
@@ -2891,10 +2897,15 @@ How far apart the neighbours stay (ΔE00, CIEDE2000) in normal vision and as eac
 | Dark · Z2 / Z3 | 40.1 | 39.2 | 33.2 | 17.5 | 43.8 | 35.0 | 16.2 |
 | Dark · Z3 / Z4 | 36.7 | 22.9 | 29.2 | 41.6 | 22.6 | 29.7 | 46.1 |
 | Dark · Z4 / Z5 | 27.9 | 20.0 | 16.1 | 20.3 | 20.8 | 16.3 | 18.4 |
-| Dark · Z5 / Z6 | 37.0 | 32.2 | 17.1 | 16.1 | 35.8 | 17.5 | 16.2 |
-| Dark · Z6 / Z7 | 32.2 | 31.1 | 41.9 | 36.0 | 30.7 | 47.0 | 32.4 |
+| Dark · Z5 / Z6 | 32.3 | 26.3 | 15.5 | 15.5 | 27.6 | 15.8 | 15.5 |
+| Dark · Z6 / Z7 | 34.1 | 38.3 | 45.1 | 35.3 | 38.9 | 50.7 | 31.5 |
 | Dark · HR Z3 / Z4 | 46.4 | 19.2 | 22.0 | 60.3 | 18.3 | 22.7 | 54.5 |
-| Dark · no zone / Z1 | 18.3 | 17.9 | 18.5 | 17.7 | 18.2 | 18.6 | 17.6 |
+| Dark · Z1 / no zone | 18.3 | 17.9 | 18.5 | 17.7 | 18.2 | 18.6 | 17.6 |
+| Dark · Z2 / no zone | 20.5 | 20.6 | 18.6 | 21.2 | 20.5 | 19.6 | 19.8 |
+| Dark · Z3 / no zone | 40.1 | 36.5 | 30.3 | 34.8 | 38.9 | 31.1 | 32.5 |
+| Dark · Z4 / no zone | 55.1 | 53.7 | 55.7 | 43.7 | 56.3 | 58.1 | 43.5 |
+| Dark · Z5 / no zone | 40.5 | 39.3 | 43.7 | 37.0 | 40.9 | 46.2 | 35.7 |
+| Dark · Z6 / no zone | 31.7 | 16.3 | 30.4 | 33.4 | 16.3 | 33.4 | 32.1 |
 | Dark · Z7 / no zone | 25.2 | 25.9 | 25.6 | 23.9 | 25.6 | 26.3 | 20.3 |
 | Light · Z1 / Z2 | 24.4 | 24.3 | 27.2 | 21.0 | 26.1 | 27.4 | 22.7 |
 | Light · Z2 / Z3 | 41.9 | 39.2 | 32.7 | 19.7 | 44.3 | 34.2 | 17.2 |
@@ -2903,19 +2914,24 @@ How far apart the neighbours stay (ΔE00, CIEDE2000) in normal vision and as eac
 | Light · Z5 / Z6 | 28.8 | 20.5 | 19.5 | 17.1 | 20.8 | 19.4 | 17.5 |
 | Light · Z6 / Z7 | 32.5 | 35.6 | 48.1 | 32.1 | 36.2 | 54.3 | 28.0 |
 | Light · HR Z3 / Z4 | 52.2 | 28.4 | 24.9 | 60.7 | 28.7 | 25.1 | 55.0 |
-| Light · no zone / Z1 | 22.4 | 22.4 | 22.3 | 22.2 | 22.4 | 22.3 | 22.2 |
+| Light · Z1 / no zone | 22.4 | 22.4 | 22.3 | 22.2 | 22.4 | 22.3 | 22.2 |
+| Light · Z2 / no zone | 17.6 | 19.0 | 18.6 | 16.1 | 19.6 | 19.6 | 15.6 |
+| Light · Z3 / no zone | 34.4 | 30.1 | 22.5 | 30.4 | 32.1 | 23.1 | 27.4 |
+| Light · Z4 / no zone | 40.9 | 39.2 | 42.9 | 35.0 | 41.1 | 44.5 | 33.9 |
+| Light · Z5 / no zone | 31.6 | 29.9 | 33.0 | 27.8 | 31.2 | 34.8 | 27.1 |
+| Light · Z6 / no zone | 37.1 | 18.4 | 37.0 | 35.7 | 17.3 | 38.8 | 36.7 |
 | Light · Z7 / no zone | 28.5 | 29.6 | 29.0 | 27.0 | 28.7 | 30.3 | 21.1 |
 
 Contrast of the colour-blind palette (WCAG 2.x, computed as in §2.3.1; text ≥ 4.5:1, graphics ≥ 3:1):
 
 | Pair (colour-blind palette) | Foreground | Background | Ratio |
 |---|---|---|---|
-| Dark: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #DE3966 / #A88AF3 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
-| Dark: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #F3F5F9 | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #401E2E / #35304D | 11.76 / 12.31 / 10.55 / 9.22 / 11.27 / 13.33 / 11.44 |
-| Dark: text-2 on the hero glow, Z1 … Z7 | #A8AFBD | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #401E2E / #35304D | 5.83 / 6.10 / 5.23 / 4.57 / 5.58 / 6.60 / 5.67 |
-| Dark: est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #FFC56B | #484136 / #383F41 / #364D39 / #5D501C / #584124 / #57302C / #4D3F48 | 6.45 / 6.88 / 5.91 / 5.12 / 6.12 / 7.21 / 6.34 |
-| Dark: fills Z1 … Z7 vs s-1 (also what the zone-bar marker's s-1 halo meets) | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #DE3966 / #A88AF3 | #14171E | 5.81 / 4.81 / 9.08 / 13.59 / 7.06 / 4.17 / 6.49 |
-| Dark: fills Z1 … Z7 vs bg | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #DE3966 / #A88AF3 | #0A0C10 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
+| Dark: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
+| Dark: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #F3F5F9 | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #3F212B / #35304D | 11.76 / 12.31 / 10.55 / 9.22 / 11.27 / 13.14 / 11.44 |
+| Dark: text-2 on the hero glow, Z1 … Z7 | #A8AFBD | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #3F212B / #35304D | 5.83 / 6.10 / 5.23 / 4.57 / 5.58 / 6.51 / 5.67 |
+| Dark: est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #FFC56B | #484136 / #383F41 / #364D39 / #5D501C / #584124 / #56322A / #4D3F48 | 6.45 / 6.88 / 5.91 / 5.12 / 6.12 / 7.13 / 6.34 |
+| Dark: fills Z1 … Z7 vs s-1 (also what the zone-bar marker's s-1 halo meets) | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | #14171E | 5.81 / 4.81 / 9.08 / 13.59 / 7.06 / 4.17 / 6.49 |
+| Dark: fills Z1 … Z7 vs bg | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | #0A0C10 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
 | Dark: no zone vs s-1 / bg | #5F6678 | #14171E / #0A0C10 | 3.12 / 3.41 |
 | Light: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 / #FFFFFF / #0A0C10 / #0A0C10 / #FFFFFF / #0A0C10 / #0A0C10 | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | 5.63 / 6.54 / 5.64 / 5.82 / 6.43 / 5.48 / 5.42 |
 | Light: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #11141B | #E4E5E7 / #D1DBEE / #C7E9E3 / #EFE4C7 / #E9D6C8 / #FBD8DD / #E9DFFC | 14.62 / 13.23 / 14.21 / 14.56 / 13.09 / 14.01 / 14.41 |
