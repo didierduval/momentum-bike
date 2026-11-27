@@ -2235,7 +2235,7 @@ export const STRINGS = Object.freeze({
   'wopt.prep.off': 'Off',
   'wopt.prep.sec': '{sec} s',
   'wopt.autoNext': 'Move on by itself',
-  'wopt.autoNext.help': 'A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done, then Start.',
+  'wopt.autoNext.help': 'A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest.',
   'wopt.repSets': 'Rep sets',
   'wopt.repSets.tap': 'Wait for Done',
   'wopt.repSets.auto': 'End on their own',

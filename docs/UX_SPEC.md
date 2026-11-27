@@ -6281,7 +6281,7 @@ Moving pictures `display.figures` (Moving · Still); a change applies from the n
 |---|---|
 | `wopt.title` / `wopt.applies` | Workout options / Changes apply from the next set. |
 | `wopt.prep` / `wopt.prep.help` / `wopt.prep.off` / `wopt.prep.sec` | Get ready / A countdown before the first exercise. / Off / {sec} s |
-| `wopt.autoNext` / `wopt.autoNext.help` | Move on by itself / A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done, then Start. |
+| `wopt.autoNext` / `wopt.autoNext.help` | Move on by itself / A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest. |
 | `wopt.repSets` / `wopt.repSets.tap` / `wopt.repSets.auto` | Rep sets / Wait for Done / End on their own |
 | `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Fix the count during the rest. |
 | `wopt.voice` / `wopt.voice.help` | Spoken updates / A voice names each exercise, the rests and what comes next. Reps are never counted aloud. |
