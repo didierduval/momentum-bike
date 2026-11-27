@@ -899,9 +899,13 @@ new StrengthRecorder({ now = Date.now, expand = strength.expandSteps,
   whole, with ±15 s: the ring), `phaseElapsedSec, leadInSec, wait, waitCause, last` (the set logged last: the "what you
   did" row), `exerciseLeft` ("Skip this exercise (n sets left)"), `exNo, exCount, leftSec` ("about 11 min left"),
   `canBack, seq` (counts phase entries: cue memory), `tickAt` (the cursor: a cue's freshness), `startedAt, pausedAt,
-  autoNext, repSets`. A step view: `{ i, kind, ex, mode, target { reps, sec, kg, band }, set, sets, round, rounds, side,
-  block, blockKind, restKind, auto` (a rep set that ends on its own), `sec` (a countdown's or timed / auto set's
-  length; null for Wait for Done), `prev, last, first, lastSet, roundStart, exNo }`.
+  autoNext, repSets`. A step view: `{ i, kind, ex, mode, target { reps, sec, kg, band, pair? }, set, sets, round, rounds,
+  side, block, blockKind, restKind, auto` (a rep set that ends on its own), `sec` (a countdown's or timed / auto set's
+  length; null for Wait for Done), `prev, last, first, lastSet, roundStart, exNo }` — `target.pair` (two dumbbells:
+  `fmtLoad(kg, units, { pair })`) is kept whenever the expansion gives it, also in the set entries and the snapshot.
+  `last` is the set the rider was on: "Skip this exercise" logs the later sets as skipped without making them the "what
+  you did" row's. `clockSec + pausedSec = elapsedSec` always: a pause during which the workout became complete counts
+  up to the end, and Back or an Undo from the end counts the time it stood complete as paused.
 - **A set entry** (the record's `strength.sets`, in step order; a step done again replaces its entry): `{ i, ex, block,
   round, set, sets, side, mode, target, reps, sec, kg, band, status: 'done' | 'partial' | 'skipped', away, t0, t1, rest,
   restPlan }` — `sec` the work seconds counted (a timed set's planned time when it ran out; the idle cut applied), `t0` /
@@ -910,7 +914,9 @@ new StrengthRecorder({ now = Date.now, expand = strength.expandSteps,
 - **finish()** advances first; with no done or partial set it returns null and changes nothing. Else the record of PLAN
   §3.1: `id: 's' + startedAt` (persistStrength adds 1 ms on a collision), `kind`, `schema: 3`, `endedAt` (the pause's
   start when paused — a trailing pause is not saved — the completion when complete, else the last second), `name: null,
-  notes: '', rpe: null, source: 'timer', device: null` (app.js sets the strap's), `sources { hr: 'strap' | null, kcal }`,
+  notes: '', rpe: null, source: 'timer', device: null` (app.js sets the strap's), `sources { hr: 'strap' | null, kcal }`
+  (`kcal`: the summary's `kcalSource` when it says 'met' or 'hr', else 'hr' with a strap's average and calories, else
+  'met'),
   `summary` = `summarize(run, { profile, rpe: null, metOf })`, `strength { v: 1, workout, sets }` (or `cardio { v: 1,
   plannedSec, goal: null }` for kind `'cardio'`, 2.4), `goal: null, combo: null, plan: null, laps: [], achievements: [],
   autoFinished`; `streams { t, hr }` with a strap (session-clock seconds, one reading a second, a reading serving 5 s),
@@ -928,7 +934,7 @@ new StrengthRecorder({ now = Date.now, expand = strength.expandSteps,
 ```js
 // ---- js/train/strength-cues.js ------------------------------------------------------------------------------------
 STRENGTH_CUE_RULES = { staleSec: 2.5, countdown: [3, 2, 1], countdownMinSec: 5, halfMinSec: 30, tenSec: 10,
-  fitMarginSec: 3.5, stepHaptic: [40, 60, 40], doneHaptic: [80, 60, 80], tapHaptic: [10] }
+  fitMarginSec: 3.5, fitEndSec: 0.5, stepHaptic: [40, 60, 40], doneHaptic: [80, 60, 80], tapHaptic: [10] }
 STRENGTH_CUE_KINDS = ['ready', 'count', 'start', 'switch', 'rest', 'half', 'ten', 'done', 'paused', 'resumed', 'idle']
 spokenTime(sec) → { sec } | { key: 'sp.say.duration', params: { minutes, seconds } } | null
 spokenName(ex, workout) → typed name | { key: 'ex.<id>.voice' } (when en.js has it) | { key: 'ex.<id>.name' }
@@ -936,16 +942,17 @@ new StrengthCues({ now })                        // an Emitter: every cue is als
   configure({ voice | spoken, sounds, vibration, units, workout, nameOf })   // switches default on
   onEvent(type, payload) → StrengthCue[]         // the engine's 'step', 'complete', 'state'
   onTick(stats) → StrengthCue[]                  // the 250 ms stats: 3-2-1, halfway, 10 s left
-  state() → { v: 1, at, marks, lastPhase }    restore(state)    reset()
+  state() → { v: 1, at, marks, lastPhase, lastStart }    restore(state)    reset()
 StrengthCue = { kind, at, tone: 'count' | 'step' | 'go' | 'rest' | 'done' | 'pause' | 'resume' | null,
   say: { key, params, short?, min?, fitSec } | null, haptic: number[] | null, announce: { key, params } | null }
 ```
 - Nothing while hidden (`payload.hidden`, `stats.hidden`), nothing whose `at` (or `stats.tickAt`) is more than 2.5 s
   old, no start line while paused. `say` is null with the voice off, `tone` with sounds off, `haptic` with vibration
   off; `announce` (#sr-live) stays — screen readers do not follow the voice. `fitSec` = a rest's or get-ready's length −
-  3.5 s (null: no limit); js/ui/strength-audio.js says the longest of `key`, `short`, `min` that fits at 15 characters a
-  second. Tones `go`, `rest`, `pause` and `resume` are new for `workout-audio.js` (PLAN §4.7: 990 Hz; 784 → 523 Hz; 660;
-  660 → 880 Hz).
+  3.5 s (`fitMarginSec`: its 3-2-1 and 0.5 s), or − 0.5 s (`fitEndSec`) for one under 5 s, which has no 3-2-1 (null: no
+  limit); js/ui/strength-audio.js says the longest of `key`, `short`, `min` that fits at 15 characters a second. The
+  3-2-1 marks are keyed by the countdown's whole (`phaseSec`), so +15 s in a rest's last seconds plays a new 3-2-1. Tones
+  `go`, `rest`, `pause` and `resume` are new for `workout-audio.js` (PLAN §4.7: 990 Hz; 784 → 523 Hz; 660; 660 → 880 Hz).
 ```js
 // ---- js/train/run-cursor.js ---------------------------------------------------------------------------------------
 RUN_KIND = 'momentum-combo'  RUN_VERSION = 1  RUN_PHASES = ['ready', 'part', 'transition', 'done']

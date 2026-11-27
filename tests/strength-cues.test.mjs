@@ -121,7 +121,40 @@ test('the 3-2-1: only before a get-ready, rest or switch of 5 s or more; a short
   const kinds = w.out.map((c) => `${w.at(c)}:${c.kind}`);
   assert.deepEqual(kinds, ['0:start', '6:rest', '10:count', '11:count', '12:count', '13:start', '33:rest', '37:start',
     '43:done'], 'the 4 s rest has no 3-2-1; the timed set has its lead-in (3-2-1 at 10–12 s); a rep set needs none');
-  assert.equal(w.out.find((c) => c.kind === 'rest').say.fitSec, 0.5, 'a 4 s rest: 0.5 s for its line');
+  assert.equal(w.out.find((c) => c.kind === 'rest').say.fitSec, 3.5,
+    'a 4 s rest has no 3-2-1 (the lead-in comes after it): its line may take up to 0.5 s before it ends');
+});
+
+test('fitSec (2.0 F3 check): a rest too short for a 3-2-1 keeps its time to 0.5 s before it ends, so a short line fits', () => {
+  const w = wired(workoutOf([{ ex: 'squat', mode: 'reps', reps: 5, sets: 2, restSec: 3 },
+    { ex: 'plank', mode: 'time', sec: 20, sets: 1, restSec: 5 }, { ex: 'lunge', mode: 'reps', reps: 5, sets: 1 }]),
+  { prepSec: 0 });
+  w.r.rec.start();
+  w.run(120, { rider: makeRider({ repSec: 6 }) });
+  const rests = w.out.filter((c) => c.kind === 'rest').map((c) => c.say);
+  assert.deepEqual(rests.map((s) => s.fitSec), [2.5, 2.5, 1.5], '3 s → 2.5 s (twice); 5 s (ends in a 3-2-1) → 1.5 s');
+  // at 15 characters a second the 3 s rest still says what comes next (33 characters in 2.2 s; with 3 s − 3.5 s for a
+  // 3-2-1 it does not have, not even "Next: squats." fitted)
+  const fits = (say) => [say.key, say.short, say.min].find((k) => speech(k, say.params).length / 15 <= say.fitSec);
+  assert.equal(speech(fits(rests[0]), rests[0].params), 'Rest, 3 seconds. Next: squats, 5.');
+  assert.equal(speech(fits(rests[2]), rests[2].params), 'Rest. Next: lunges.', 'a 5 s rest: the short line before its 3-2-1');
+  assert.equal(STRENGTH_CUE_RULES.fitEndSec, 0.5);
+});
+
+test('±15 s in a rest\'s last seconds (2.0 F3 check): the longer rest still ends in a whole 3-2-1', () => {
+  const w = wired(workoutOf([{ ex: 'squat', mode: 'reps', reps: 5, sets: 2, restSec: 20 }]), { prepSec: 0 });
+  w.r.rec.start();
+  w.run(5);
+  w.r.rec.completeSet();
+  w.run(19.4);   // 1 s left: the 3, 2 and 1 have played
+  assert.equal(w.r.stats().remainingSec, 1);
+  assert.equal(w.out.filter((c) => c.kind === 'count').length, 3);
+  w.r.rec.addRest(15);
+  w.run(16);
+  const counts = w.out.filter((c) => c.kind === 'count').map((c) => w.at(c));
+  assert.deepEqual(counts, [22, 23, 24, 37, 38, 39], 'a new 3-2-1 before the set that now starts at 40 s');
+  assert.equal(w.out.at(-1).kind, 'start');
+  assert.equal(w.at(w.out.at(-1)), 40);
 });
 
 test('halfway and 10 s left only in timed sets of 30 s or more, once each (a pause does not repeat them; a restart does)', () => {

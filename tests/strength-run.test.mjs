@@ -477,6 +477,30 @@ test('Skip this exercise: its remaining sets in the block (every round), their o
   assert.equal(r.stats().leadInSec, 3);
 });
 
+test('Skip this exercise during a rest (2.0 F3 check): the "what you did" row still edits the set just done', () => {
+  const r = started([W('a', 12, { sets: 3 }), REST(30), W('a', 12, { set: 2, sets: 3 }), REST(30),
+    W('a', 12, { set: 3, sets: 3 }), REST(30, 'next'), W('b', 10)]);
+  r.run(10);
+  r.rec.completeSet();
+  r.rec.pause();
+  assert.equal(r.rec.skipExercise(), 2);
+  r.rec.resume();
+  assert.equal(r.stats().phase, 'rest');
+  assert.deepEqual([r.stats().last.set, r.stats().last.status], [1, 'done'], 'not set 3, skipped ahead of time');
+  const fixed = r.rec.fixLast({ reps: 10 });
+  assert.deepEqual([fixed.set, fixed.status, fixed.reps], [1, 'done', 10]);
+  assert.deepEqual(r.rec.sets.map((e) => [e.set, e.status, e.reps]), [[1, 'done', 10], [2, 'skipped', 0], [3, 'skipped', 0]],
+    'the skipped sets stay skipped');
+  // during a work step it is that set's row (as Skip): the current set skipped, never a later one
+  const r2 = started([W('a', 12, { sets: 2 }), REST(30), W('a', 12, { set: 2, sets: 2 }), REST(30, 'next'), W('b', 10)]);
+  r2.run(4);
+  r2.rec.skipExercise();
+  assert.deepEqual([r2.stats().last.set, r2.stats().last.status], [1, 'skipped']);
+  // and a snapshot keeps it so
+  const back = StrengthRecorder.restore(JSON.parse(JSON.stringify(r.rec.snapshot())), { now: () => r.now });
+  assert.equal(back.stats().last.set, 1);
+});
+
 // ---- Back ----------------------------------------------------------------------------------------------------------------
 
 test('Back: a rest → the set just done (logged again, its rest again); a work set → the previous one; disabled on the first set', () => {
@@ -812,6 +836,76 @@ test('Resume after "Move on by itself" came back on starts a set that waited for
   assert.deepEqual(done.record.strength.sets.map((e) => [e.ex, e.status, e.sec]), [['a', 'done', 5], ['b', 'done', 6]]);
 });
 
+test('time adds up when the end comes during a pause or Back leaves it (2.0 F3 check): clock + paused = elapsed', () => {
+  const total = (s) => s.clockSec + s.pausedSec;
+  // Skip this exercise on the paused sheet skips the last one: complete while paused
+  const r = started([W('a', 10), REST(20, 'next'), W('b', 10, { sets: 2 }), REST(20), W('b', 10, { set: 2, sets: 2 })]);
+  r.run(10);
+  r.rec.completeSet();
+  r.run(25);
+  r.rec.pause();
+  r.run(40);
+  assert.equal(r.rec.skipExercise(), 2);
+  let s = r.stats();
+  assert.equal(s.phase, 'complete');
+  assert.equal(s.state, 'paused');
+  assert.equal(total(s), s.elapsedSec, 'the pause up to the end is part of the workout');
+  r.run(30);
+  s = r.stats();
+  assert.equal(s.pausedSec, 40, 'not the pause after the end');
+  assert.equal(total(s), s.elapsedSec);
+  const saved = r.rec.finish();
+  assert.equal(saved.run.pausedSec, 40);
+  assert.equal(saved.run.clockSec + saved.run.pausedSec, saved.run.elapsedSec, 'the saved record adds up too');
+  // the same, resumed before the save
+  const r2 = started([W('a', 10), REST(20, 'next'), W('b', 10)]);
+  r2.run(10);
+  r2.rec.completeSet();
+  r2.run(25);
+  r2.rec.pause();
+  r2.run(12);
+  r2.rec.skipExercise();
+  assert.equal(r2.stats().phase, 'complete');
+  r2.run(8);
+  r2.rec.resume();
+  s = r2.stats();
+  assert.equal(s.pausedSec, 12, 'paused from 35 s to the end at 47 s');
+  assert.equal(total(s), s.elapsedSec);
+  // Back (or an Undo) from the end: the time the clock stood still since then counts as paused
+  const r3 = started([W('a', 5), REST(10), W('b', 5)]);
+  r3.run(5);
+  r3.rec.completeSet();
+  r3.run(15);
+  r3.rec.skip();
+  assert.equal(r3.stats().phase, 'complete');
+  r3.run(4);
+  r3.rec.undoSkip();
+  s = r3.stats();
+  assert.equal(s.pausedSec, 4);
+  assert.equal(total(s), s.elapsedSec);
+  r3.run(3);
+  r3.rec.completeSet();
+  r3.run(9);
+  r3.rec.back();
+  s = r3.stats();
+  assert.equal(s.pausedSec, 13);
+  assert.equal(total(s), s.elapsedSec);
+  r3.run(6);
+  r3.rec.completeSet();
+  const done = r3.rec.finish();
+  assert.equal(done.run.clockSec + done.run.pausedSec, done.run.elapsedSec);
+  // a workout restored complete: the pause after its end is not part of it
+  const r4 = started([W('a', 5)]);
+  r4.run(5);
+  r4.rec.completeSet();
+  r4.run(20);
+  const rec = StrengthRecorder.restore(JSON.parse(JSON.stringify(r4.rec.snapshot())), { now: () => r4.now + 60_000,
+    summarize: () => ({}) });
+  rec.resume();
+  assert.equal(rec.stats().pausedSec, 0);
+  assert.equal(rec.finish().record.endedAt, r4.rec.startedAt + 5000);
+});
+
 test('a rep set already open stays open while away; the rep idle rule applies', () => {
   const r = started([W('a', 10), REST(30), W('b', 10)]);
   r.run(20);
@@ -1043,6 +1137,40 @@ test('finish: a summary that fails (or gives nothing) falls back to the engine\'
       kcal: null, avgHr: null, maxHr: null, hrCoverage: null, hrZoneSecs: null, load: null, loadSource: null,
       weightKg: null, profileMaxHr: null, distanceM: null });
   }
+});
+
+test('a pair of dumbbells stays a pair (2.0 F3 check): the step views, the sets and a restore keep target.pair', () => {
+  const pairW = (set) => ({ ...W('row', 10, { set, sets: 2, kg: 8 }), target: { reps: 10, sec: null, kg: 8, band: null,
+    pair: true } });
+  const steps = [pairW(1), REST(30), pairW(2), REST(20, 'next'), W('squat', 10)];
+  assert.equal(normalizeSteps(steps)[1].target.pair, true);
+  assert.equal('pair' in normalizeSteps(steps)[5].target, false, 'only when the expansion says so');
+  const r = started(steps);
+  assert.equal(r.stats().step.target.pair, true, 'the player shows "2 × 8 kg" (fmtLoad with pair)');
+  r.run(10);
+  r.rec.completeSet({ kg: 10 });
+  assert.deepEqual(r.rec.sets[0].target, { reps: 10, sec: null, kg: 8, band: null, pair: true });
+  assert.deepEqual(r.stats().next.target, { reps: 10, sec: null, kg: 10, band: null, pair: true },
+    'a changed weight carries on, still a pair');
+  const back = StrengthRecorder.restore(JSON.parse(JSON.stringify(r.rec.snapshot())), { now: () => r.now });
+  assert.equal(back.stats().next.target.pair, true);
+  assert.equal(back.sets[0].target.pair, true);
+});
+
+test('record.sources.kcal follows the summary\'s kcalSource when it gives one (2.0 F3 check)', () => {
+  const kcalOf = (summary, strap) => {
+    const r = started([W('a', 10)], {}, { summarize: () => summary });
+    if (strap) r.run(10, { strap: { bpm: 120 } });
+    else r.run(10);
+    r.rec.completeSet();
+    return r.rec.finish().record.sources;
+  };
+  assert.deepEqual(kcalOf({ kcal: 40, avgHr: 120, kcalSource: 'met' }, true), { hr: 'strap', kcal: 'met' },
+    'a strap with too little coverage: the summary used MET');
+  assert.deepEqual(kcalOf({ kcal: 40, avgHr: 120, kcalSource: 'hr' }, true), { hr: 'strap', kcal: 'hr' });
+  assert.deepEqual(kcalOf({ kcal: 40, avgHr: 120 }, true), { hr: 'strap', kcal: 'hr' }, 'no word from the summary');
+  assert.deepEqual(kcalOf({ kcal: 40, kcalSource: 'met' }, false), { hr: null, kcal: 'met' });
+  assert.deepEqual(kcalOf({ kcal: null, kcalSource: null }, false), { hr: null, kcal: 'met' });
 });
 
 test('discard: idle, the snapshot before it is returned and loads back (Undo)', () => {

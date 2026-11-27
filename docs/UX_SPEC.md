@@ -4297,6 +4297,8 @@ the rig `tests/strength-rig.mjs`).
   3-2-1); any other tap ends the Undo. Skip on a get-ready, rest or switch ends it now (the get-ready's "Start now").
   **Skip this exercise** (the paused sheet) skips every remaining set of the exercise in its block, every round, each with
   its own rest; the sheet says how many sets that is ("2 sets left", a per-side set counting once); it has the same Undo.
+  The "what you did" row stays on the set the rider was on (the set just done, during its rest), never on a later set
+  skipped ahead of time.
 - **Back** in a rest or a switch goes to the set just done (its entry is removed until Done logs it again, and its rest
   comes again); in a work set, to the previous set; in a timed set more than 3 s in (or one waiting at 0:00) it restarts
   that set, after a 3-2-1. On the first set it does nothing.
@@ -4330,7 +4332,10 @@ the rig `tests/strength-rig.mjs`).
   later sets of that exercise in this workout.
 - **The end.** After the last step the workout is complete: the clock stops, "Workout done" plays and the player saves
   it. A workout with no done set has nothing to save ("Nothing to save yet": Discard · Keep going); an open set is not
-  logged.
+  logged. When the end comes during a pause (Skip this exercise on the last one), the pause up to it is part of the
+  workout and the time after it is not; Back or an Undo from the end takes the workout back to that set, and the time it
+  stood complete counts as paused — so the workout clock and the paused time always add up to the time from Start to the
+  end.
 - **Recovery.** The engine's snapshot (kv 'activeStrength', every 5 s and on every set, step, pause, hide, freeze and
   pagehide) restores **paused**: a rest keeps its time left, a timed set (or a rep set that ends on its own) comes back
   waiting for Start with its full time (nobody knows whether the rider held through the gap), an open rep set comes back
@@ -4358,10 +4363,11 @@ the rig `tests/strength-rig.mjs`).
 | The idle pause | `pause` | — | `sp.say.idle` |
 
   A line said when a get-ready or a rest begins has the time until its 3-2-1, less 0.5 s, to be said (`fitSec`: the
-  rest's or get-ready's length − 3.5 s); the player says the longest of its three forms (`sp.say.rest`, `.short`, `.min`)
-  that fits at 15 characters a second. Spoken names are `ex.<id>.voice` when the dictionary has one (the form people say,
-  "push-ups"), else the exercise's name; your own exercises are spoken as typed. The start, switch, rest, paused, resumed,
-  idle and done lines are also what `#sr-live` announces; the countdown never is.
+  rest's or get-ready's length − 3.5 s; one under 5 s has no 3-2-1, so its length − 0.5 s); the player says the longest
+  of its three forms (`sp.say.rest`, `.short`, `.min`) that fits at 15 characters a second. A +15 s in a rest's last
+  seconds gives the longer rest its own 3-2-1. Spoken names are `ex.<id>.voice` when the dictionary has one (the form
+  people say, "push-ups"), else the exercise's name; your own exercises are spoken as typed. The start, switch, rest,
+  paused, resumed, idle and done lines are also what `#sr-live` announces; the countdown never is.
 
 ### 7.38 Counting across activities (2.0, ARCHITECTURE §10 D32, D38)
 *Pre-numbered by the 2.0 scaffold; written by H4 from the build plan §3.10. The rules are code in

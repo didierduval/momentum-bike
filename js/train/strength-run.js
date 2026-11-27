@@ -106,6 +106,8 @@ function cleanTarget(raw, mode, sec) {
     sec: mode === 'time' ? posInt(t.sec) ?? posInt(sec) : null,
     kg: isNum(t.kg) && t.kg >= 0 ? t.kg : null,
     band: cleanBand(t.band),
+    // a pair of dumbbells ("2 × 8 kg" through fmtLoad; the volume counts both), kept when the expansion says so
+    ...(typeof t.pair === 'boolean' ? { pair: t.pair } : {}),
   };
 }
 
@@ -416,8 +418,9 @@ export class StrengthRecorder extends Emitter {
       return false;
     }
     const from = run.pause.reason;
-    // a workout restored complete (the app closed on its "Workout done") ended at completeAt: no pause after that
-    if (run.pos.phase !== 'complete') run.time.pausedSec += Math.max(0, (run.cursor - run.pause.at) / SEC);
+    // a workout that became complete during the pause (Skip this exercise on the paused sheet) was paused until then;
+    // one restored complete (the app closed on its "Workout done") ended at completeAt: no pause after that
+    run.time.pausedSec += this.#pauseSoFar();
     run.pause = null;
     this.#state = 'running';
     const p = run.pos;
@@ -542,7 +545,7 @@ export class StrengthRecorder extends Emitter {
     }
     run.pos = u.pos;
     run.seq += 1;
-    run.completeAt = null;   // an Undo from the end: the skipped set is back
+    this.#leaveComplete();   // an Undo from the end: the skipped set is back
     const p = run.pos;
     if (this.#state === 'running' && p.phase === 'work' && p.mode !== 'tap' && p.t0 !== null) {
       if (this.#hidden) this.#toAwait('away', run.cursor);
@@ -616,7 +619,7 @@ export class StrengthRecorder extends Emitter {
           this.#undrop(k);
           this.#undropOwnRest(k);
           p.seg = null;
-          run.completeAt = null;   // Back from the end: the workout is not complete any more
+          this.#leaveComplete();   // Back from the end: the workout is not complete any more
           const mode = this.#modeOf(run.steps[k]);
           this.#beginWork(k, run.cursor, { leadIn: mode === 'tap' ? 0 : R.leadInSec, by: 'user' });
           ok = true;
@@ -743,7 +746,7 @@ export class StrengthRecorder extends Emitter {
     const idx = this.#index();
     const started = run.startedAt !== null;
     const paused = this.#state === 'paused';
-    const pausedSec = t.pausedSec + (paused ? Math.max(0, (run.cursor - run.pause.at) / SEC) : 0);
+    const pausedSec = t.pausedSec + (paused ? this.#pauseSoFar() : 0);
     const nextWork = started ? this.#nextWorkIndex(COUNTDOWNS.includes(p.phase) ? p.index : p.index + 1)
       : this.#nextWorkIndex(0);
     const posWork = p.phase === 'work' || p.phase === 'await' ? p.index : nextWork;
@@ -820,11 +823,13 @@ export class StrengthRecorder extends Emitter {
     const p = run.pos;
     const t = run.time;
     const endedAt = run.completeAt ?? (prev === 'paused' ? run.pause.at : run.cursor);
+    // a pause before the end is part of the workout (it became complete while paused); one after it is not
+    const pausedSec = t.pausedSec + (prev === 'paused' ? Math.max(0, (endedAt - run.pause.at) / SEC) : 0);
     this.#segClose();
     const sets = json(p.sets);
     const hr = run.hr.t.length ? json(run.hr) : null;
     const input = {
-      startedAt: run.startedAt, endedAt, pausedSec: t.pausedSec, workout: json(run.workout), steps: json(run.steps),
+      startedAt: run.startedAt, endedAt, pausedSec, workout: json(run.workout), steps: json(run.steps),
       sets, hr, elapsedSec: Math.max(0, Math.round((endedAt - run.startedAt) / SEC)), clockSec: t.clockSec,
       workSec: sets.filter((e) => DONE.includes(e.status)).reduce((a, e) => a + nonNeg(e.sec), 0),
       restSec: t.restSec, activeSec: Math.max(0, t.clockSec - t.excessSec - t.idleExcessSec), prepSec: t.prepSec,
@@ -971,6 +976,28 @@ export class StrengthRecorder extends Emitter {
       exerciseLeft: 0, exNo: null, exCount: 0, leftSec: 0, canBack: false, seq: 0, tickAt: null, startedAt: null,
       pausedAt: null, autoNext: true, repSets: 'tap',
     };
+  }
+
+  /**
+   * The seconds of the pause in force that belong to the workout: up to now, or up to the end when the workout
+   * became complete during it (a pause that began after the end, as in a restored "Workout done", counts 0).
+   */
+  #pauseSoFar() {
+    const run = this.#run;
+    if (!run?.pause) return 0;
+    const until = run.completeAt === null ? run.cursor : Math.min(run.cursor, run.completeAt);
+    return Math.max(0, (until - run.pause.at) / SEC);
+  }
+
+  /**
+   * Back or an Undo takes a complete workout back to a set: its clock stood still since the end, so that time counts
+   * as paused (running; while paused the pause in force already holds it).
+   */
+  #leaveComplete() {
+    const run = this.#run;
+    if (run.completeAt === null) return;
+    if (this.#state === 'running') run.time.pausedSec += Math.max(0, (run.cursor - run.completeAt) / SEC);
+    run.completeAt = null;
   }
 
   /** Any tap on the run: the idle clock restarts, the waiting screen and an old Undo are gone. */
@@ -1391,8 +1418,10 @@ export class StrengthRecorder extends Emitter {
     while (at2 > 0 && p.sets[at2 - 1].i > i) at2 -= 1;
     p.sets.splice(at2, 0, entry);
     p.log = p.log.filter((x) => x !== i);
-    p.log.push(i);
     if (i === p.index) {
+      // the "what you did" row edits the set logged last: the one the rider was on, never a later set that "Skip this
+      // exercise" logged as skipped ahead of time
+      p.log.push(i);
       this.#segClose();   // a step skipped while it waited ends the rest before it
       this.#segOpen(i);
     }
@@ -1799,7 +1828,10 @@ function buildRecord(input, summary, { autoFinished }) {
   const record = {
     id: `s${input.startedAt}`, kind, schema: 3, startedAt: input.startedAt, endedAt: input.endedAt, name: null,
     notes: '', rpe: null, source: 'timer', device: null,
-    sources: { hr: input.hr ? 'strap' : null, kcal: input.hr && isNum(s.avgHr) && isNum(s.kcal) ? 'hr' : 'met' },
+    // the formula the summary used when it says (summarizeStrength's kcalSource), else a strap's average means Keytel
+    sources: { hr: input.hr ? 'strap' : null,
+      kcal: s.kcalSource === 'hr' || s.kcalSource === 'met' ? s.kcalSource
+        : input.hr && isNum(s.avgHr) && isNum(s.kcal) ? 'hr' : 'met' },
     summary: json(s),
     goal: null, combo: null, plan: null, laps: [], achievements: [], autoFinished,
   };

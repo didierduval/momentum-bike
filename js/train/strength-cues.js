@@ -17,6 +17,7 @@ export const STRENGTH_CUE_RULES = Object.freeze({
   halfMinSec: 30,         // "Halfway." and "10 seconds." only in timed sets at least this long
   tenSec: 10,
   fitMarginSec: 3.5,      // a line said at a rest's or get-ready's start must end this long before it ends (3-2-1 + 0.5)
+  fitEndSec: 0.5,         // … or, when it is too short for a 3-2-1, this long before it ends
   stepHaptic: Object.freeze([40, 60, 40]),
   doneHaptic: Object.freeze([80, 60, 80]),
   tapHaptic: Object.freeze([10]),
@@ -73,6 +74,17 @@ export function spokenName(ex, workout = null) {
 
 /** The spoken count of reps: "12 reps", "1 rep". */
 const repCount = (n) => ({ key: 'sp.say.count.reps', params: { n } });
+
+/**
+ * The seconds a line said as a get-ready or a rest begins may take: up to 0.5 s before its 3-2-1 (one of 5 s or more
+ * ends in it), else up to 0.5 s before it ends (whatever comes next, a lead-in or a start line, comes after it).
+ * @param {number} sec the countdown's length
+ * @returns {number}
+ */
+function fitFor(sec) {
+  const s = isNum(sec) ? sec : 0;
+  return Math.max(0, s - (s >= C.countdownMinSec ? C.fitMarginSec : C.fitEndSec));
+}
 
 export class StrengthCues extends Emitter {
   #now;
@@ -143,7 +155,8 @@ export class StrengthCues extends Emitter {
       once(`c:${s.seq}:L${s.leadInSec}`, () => this.#cue('count', at, { tone: 'count' }));
     } else if (COUNTDOWNS.includes(s.phase) && isNum(s.phaseSec) && s.phaseSec >= C.countdownMinSec
       && C.countdown.includes(s.remainingSec)) {
-      once(`c:${s.seq}:${s.remainingSec}`, () => this.#cue('count', at, { tone: 'count' }));
+      // keyed by the countdown's whole too: +15 s in its last seconds (or a new Get ready) gives a new 3-2-1
+      once(`c:${s.seq}:${s.phaseSec}:${s.remainingSec}`, () => this.#cue('count', at, { tone: 'count' }));
     } else if (s.phase === 'work' && s.leadInSec === 0 && s.step?.mode === 'time' && isNum(s.phaseSec)
       && s.phaseSec >= C.halfMinSec && isNum(s.remainingSec)) {
       const i = s.step.i;
@@ -276,11 +289,11 @@ export class StrengthCues extends Emitter {
   #readyLine(next, sec) {
     const target = next.mode === 'time' ? spokenTime(next.target?.sec ?? next.sec) : repCount(next.target?.reps ?? null);
     return { key: 'sp.say.ready', params: { name: this.#name(next.ex), target }, short: 'sp.say.ready.short',
-      min: 'sp.say.ready.min', fitSec: Math.max(0, sec - C.fitMarginSec) };
+      min: 'sp.say.ready.min', fitSec: fitFor(sec) };
   }
 
   #restLine(sec, next) {
-    const fitSec = Math.max(0, (isNum(sec) ? sec : 0) - C.fitMarginSec);
+    const fitSec = fitFor(sec);
     if (!next) return { key: 'sp.say.restOnly', params: { time: spokenTime(sec) }, fitSec };
     const target = next.mode === 'time' ? spokenTime(next.target?.sec ?? next.sec) : next.target?.reps ?? null;
     return { key: 'sp.say.rest', params: { time: spokenTime(sec), name: this.#name(next.ex), target },
