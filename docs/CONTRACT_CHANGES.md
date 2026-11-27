@@ -888,13 +888,15 @@ repTimeline(fig, tempo|null) → { hold, periodMs, uAt(w) }   // pure: one rep =
   // tempo[first], the hold sits at the end pose, the authored pauses keep their share; null → dur, authored timing
 createFigureLoop({ timeline, draw, now, raf, caf, maxFps }) → { running, phase, set(key, on), setPhase, setTimeline,
   redraw, stop }     // keys: playing visible onScreen suspended still; ≤ maxFps; frames only while all allow
-figureMotion = { claim(loop), release(loop), size }          // one moving figure at a time (newest moves)
+figureMotion = { claim(loop, el?), release(loop), size }     // one moving figure at a time: of those that claimed,
+  // the one drawn on top moves (its el last in document order: a sheet over the player; else the newest claim)
 
 // tests/figure-checks.mjs (shared harness; each helper's tests/figure-checks-<pack>.mjs exports CHECKS)
 checkFigure(fig, spec) → [{ name, value, ok, want }] · failures(rows) · CHECKS { [figure id]: spec }
 spec: floorY · ground 'always'|'once'|false · fixed · feetFixed · balance · spine · bodyLine · bandTaut · rise ·
   ranges · measures · <name>: { at, <measure>: [lo, hi] | true } · all: {…}
-SAMPLES 120 · TOL { bone .05, drift .3, floor .4, reach .3, pathChars 2048 } · RANGES { side, front } · MEASURES
+SAMPLES 120 · TOL { bone .05, drift .3, floor .4, reach .3, pathChars 2048 /* knockout copies aside */ } · RANGES
+  { side, front } · MEASURES
 RIG_TEST_POSES · RIG_TEST_CHECKS (the rig's own front-view, twist, chair, wall and bench poses)
 ```
 Nothing is stored: no setting beyond `display.figures` (§1.1), no record field, no kv record. The figures never travel

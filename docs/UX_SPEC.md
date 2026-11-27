@@ -4309,8 +4309,8 @@ band pull-apart from the front; world's greatest stretch, Russian twist and bicy
   its tempo and mirror, still mode and its checks live; a contact sheet in either theme or both side by side; and
   the pose guides for the Gemini pilot (1024 × 1024 grey mannequins, PNG download). Each figure passes the checks of
   ARCHITECTURE §10 D37: constant bones, planted contacts, floor contact, joint ranges, a seamless loop, no NaN, at
-  most 2,048 characters of path data a frame, and its own form checks (squat depth, a straight push-up, the bridge's
-  hips 8 units up in one line, the swing a hinge, a band never slack).
+  most 2,048 characters of path data a frame (the knockout copies aside), and its own form checks (squat depth, a
+  straight push-up, the bridge's hips 8 units up in one line, the swing a hinge, a band never slack).
 
 ### 7.40 Settings hub (reserved for 2.1)
 *Reserved by the 2.0 scaffold for 2.1 (the build plan §5).*

@@ -156,25 +156,34 @@ export function createFigureLoop({ timeline, draw, now = () => globalThis.perfor
   };
 }
 
-// One moving figure at a time (PLAN §8.1): the newest figure that plays moves; the one under it waits (a sheet over
-// the player) and moves again when the newer one pauses or goes.
-const movers = [];
-function claim(loop) {
-  const i = movers.indexOf(loop);
+// One moving figure at a time (PLAN §8.1, UX §13.2): of the figures that want to move, the one drawn on top moves —
+// the last in document order (a sheet's stage, in #overlay-root, follows the player's stage in #view), else the one
+// that asked last — so a set that starts, or a figure mounted, under an open sheet waits; the others move again when
+// it pauses or goes.
+const movers = []; // [{ loop, el }], in the order they asked to move
+const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+const over = (a, b) => (a.el && b.el && a.el !== b.el && a.el.isConnected && b.el.isConnected
+  ? !!(b.el.compareDocumentPosition(a.el) & FOLLOWING) : movers.indexOf(a) > movers.indexOf(b));
+function settle() {
+  let top = null;
+  for (const m of movers) if (!top || over(m, top)) top = m;
+  for (const m of movers) m.loop.set('suspended', m !== top);
+}
+function claim(loop, el = null) {
+  const i = movers.findIndex((m) => m.loop === loop);
   if (i >= 0) movers.splice(i, 1);
-  if (movers.length) movers[movers.length - 1].set('suspended', true);
-  movers.push(loop);
-  loop.set('suspended', false);
+  movers.push({ loop, el });
+  settle();
 }
 function release(loop) {
-  const i = movers.indexOf(loop);
+  const i = movers.findIndex((m) => m.loop === loop);
   if (i < 0) return;
   movers.splice(i, 1);
-  if (i === movers.length && movers.length) movers[movers.length - 1].set('suspended', false);
+  settle();
 }
 
-/** The one-moving-figure rule mountFigure applies (exported for tests): claim(loop) suspends the figure moving so
- * far, release(loop) lets it move again. */
+/** The one-moving-figure rule mountFigure applies (exported for tests): claim(loop, el) asks to move — the figure
+ * drawn on top (the last in document order, else the last to ask) moves, the others wait; release(loop) gives up. */
 export const figureMotion = Object.freeze({ claim, release, get size() { return movers.length; } });
 
 const svgOpen = (vb, cls, aria) => `<svg xmlns="${SVG_NS}" class="${cls}" viewBox="${vb[0]} ${-(vb[1] + vb[3])} ${vb[2]} ${vb[3]}"` +
@@ -277,26 +286,25 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
     });
     io.observe(el);
   }
-  let mql = null;
-  const onMotion = () => handle.still(mode === 'still' || stillAsked);
+  let mql = null, stillAsked = mode === 'still'; // stillAsked: the app's own choice (mode, then still(on))
+  const onMotion = () => handle.still(stillAsked); // the phone's setting changed: the app's choice still stands
   try {
     mql = win?.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
     mql?.addEventListener?.('change', onMotion);
   } catch {
     mql = null;
   }
-  let stillAsked = mode === 'still';
   const moves = () => wantPlay && !still && !tl.hold;
 
   const handle = {
     setTempo(next) {
       tl = repTimeline(fig, next);
       loop.setTimeline(tl);
-      if (exclusive) (moves() ? claim : release)(loop);
+      if (exclusive) { if (moves()) claim(loop, el); else release(loop); }
     },
     play() {
       wantPlay = true;
-      if (exclusive && moves()) claim(loop);
+      if (exclusive && moves()) claim(loop, el);
       loop.set('playing', true);
     },
     pause() {
@@ -312,7 +320,7 @@ export function mountFigure(el, figId, { mode = 'animated', tempo = null, playin
       still = next;
       loop.set('still', still);
       render();
-      if (exclusive) (moves() ? claim : release)(loop);
+      if (exclusive) { if (moves()) claim(loop, el); else release(loop); }
     },
     mirror(on) {
       flipped = !!on;

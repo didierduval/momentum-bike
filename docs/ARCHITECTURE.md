@@ -1060,10 +1060,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   bicycle crunch; front view: it narrows), with three new props (chair, wall, bench). `keyPhases()` reads a figure's
   start pose (key 0, what a rest shows), its end pose and whether its first move is the tempo's `down` or `up`, so
   the player plays one cycle per rep at the exercise's tempo (`down + up + hold` seconds, the hold at the end pose),
-  holds stay still, ≤ 30 fps, one moving figure at a time (the newest; a sheet over the player suspends the
-  player's), and stops when the page is hidden or the figure off-screen; start and end side by side under reduced
-  motion or `display.figures: 'still'`. Form checks per pose live in tests (`tests/figure-checks.mjs`, the harness,
-  and one `tests/figure-checks-<pack>.mjs` per helper); `dev/figure-lab.html` is the authoring page (contact sheet in
+  holds stay still, ≤ 30 fps, one moving figure at a time (the one drawn on top, last in document order: a sheet's
+  figure over the player's, even when a set starts under the sheet), and stops when the page is hidden or the figure
+  off-screen; start and end side by side under reduced motion or `display.figures: 'still'`. Form checks per pose
+  live in tests (`tests/figure-checks.mjs`, the harness, and one `tests/figure-checks-<pack>.mjs` per helper);
+  `dev/figure-lab.html` is the authoring page (contact sheet in
   both themes, scrub bar, live checks, the Gemini pilot's pose guides). Budget: the plan's "rig ≤ 24 KB raw" was the
   prototype's size; with the front view and the twist the rig is 38 KB raw (27 KB without comments), 13.6 KB gzip,
   and the rig, the screen module and the five prototyped figures 22 KB gzip; at ≈ 0.4 KB gzip a figure, all 58 will

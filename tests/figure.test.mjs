@@ -176,6 +176,16 @@ test('front view: fwd tilts a segment toward the viewer, drawn foreshortened; IK
   assert.ok(elbow.P.elbowF[0] > elbow.P.shoF[0] && elbow.P.elbowN[0] < elbow.P.shoN[0], 'elbows out');
 });
 
+test('fwd foreshortens the hand with its forearm in both views (a flat palm on a forearm turned toward the viewer)', () => {
+  for (const view of ['side', 'front']) {
+    const s = def({ view, keys: [[0, { y: 51.55, sh: 0, el: 90, fwd: { elN: 60 }, hands: 'flat' }]] }).solve(0);
+    assert.ok(close(rig.util.dist(s.P.elbowN, s.P.wristN), B.farm / 2, 1e-9), `${view}: the forearm at half length`);
+    assert.ok(close(rig.util.dist(s.P.wristN, s.P.fingersN), B.palm / 2, 1e-9), `${view}: the palm at half length too`);
+    assert.ok(close(rig.util.dist(s.P.wristN, s.P.fistN), B.fist / 2, 1e-9), `${view}: the fist point`);
+    assert.ok(close(rig.util.dist(s.P.wristF, s.P.fingersF), B.palm, 1e-9), `${view}: the other hand at full length`);
+  }
+});
+
 test('front view: the feet stand on their soles, toes turned out; the foot frame follows the body (a side plank)', () => {
   const s = def({ view: 'front', keys: [[0, { y: 51.6 }]] }).solve(0);
   for (const k of ['heelN', 'ballN', 'heelF', 'ballF']) assert.ok(close(s.P[k][1], 0, 1e-9), `${k} on the floor`);
@@ -371,10 +381,38 @@ test('one moving figure at a time: the newest playing figure moves, the one unde
   assert.equal(figureMotion.size, 0);
 });
 
+test('one moving figure at a time: the figure drawn on top moves (a sheet over the player), whichever asked last', () => {
+  const c = fakeFrames(60), order = [];
+  const place = () => { const e = { isConnected: true, compareDocumentPosition: (o) => (order.indexOf(o) > order.indexOf(e) ? 4 : 2) }; order.push(e); return e; };
+  const stageEl = place(), sheetEl = place(); // the player's stage in #view, then a sheet's stage in #overlay-root
+  const player = squatLoop(c, []), sheet = squatLoop(c, []), next = squatLoop(c, []);
+  figureMotion.claim(player, stageEl);
+  player.set('playing', true);
+  figureMotion.claim(sheet, sheetEl);
+  sheet.set('playing', true);
+  assert.deepEqual([player.running, sheet.running], [false, true], 'the sheet over the player moves');
+  figureMotion.claim(player, stageEl); // a set starts under the open sheet: the player's figure plays again
+  assert.deepEqual([player.running, sheet.running], [false, true], 'the covered figure still waits');
+  figureMotion.release(player);
+  player.set('playing', false);
+  figureMotion.claim(next, stageEl); // the next exercise's figure, mounted under the sheet
+  next.set('playing', true);
+  assert.deepEqual([next.running, sheet.running], [false, true], 'a figure mounted under the sheet waits too');
+  figureMotion.release(sheet); // the sheet closes
+  sheet.set('playing', false);
+  assert.ok(next.running, 'the player\'s figure moves again');
+  const loose = squatLoop(c, []); // an element outside the document: the last to ask moves
+  figureMotion.claim(loose, { isConnected: false });
+  loose.set('playing', true);
+  assert.deepEqual([next.running, loose.running], [false, true]);
+  for (const l of [next, loose]) figureMotion.release(l);
+  assert.equal(figureMotion.size, 0);
+});
+
 // ---- mountFigure and stillFigure on a small fake DOM -------------------------------------------------------------
 
 function fakeDom({ reduced = false } = {}) {
-  const listeners = new Map(), observers = [], mqlListeners = [];
+  const listeners = new Map(), observers = [], mqlListeners = [], media = { reduced }, order = [];
   const parse = (html) => [...html.matchAll(/<(path|circle)\b([^>]*?)\/>/g)].map(([, tag, attrs]) => node(tag, attrs));
   function node(tag, attrs = '') {
     const a = Object.fromEntries([...attrs.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
@@ -394,13 +432,19 @@ function fakeDom({ reduced = false } = {}) {
     },
   };
   doc.defaultView = {
-    matchMedia: () => ({ matches: reduced, addEventListener: (t, f) => mqlListeners.push(f), removeEventListener: () => {} }),
+    matchMedia: () => ({ get matches() { return media.reduced; }, addEventListener: (t, f) => mqlListeners.push(f),
+      removeEventListener: (t, f) => { if (mqlListeners.includes(f)) mqlListeners.splice(mqlListeners.indexOf(f), 1); } }),
     IntersectionObserver: class { constructor(cb) { this.cb = cb; observers.push(this); } observe() {} disconnect() { this.gone = true; } },
   };
-  function element() {
+  /** The phone's reduced-motion setting changes. */
+  const setReduced = (on) => { media.reduced = on; for (const f of [...mqlListeners]) f(); };
+  /** An element; `placed` puts it in the document after every placed one so far (a sheet follows the player). */
+  function element({ placed = false } = {}) {
     let html = '', g = null, svgs = [];
     const cls = new Set();
-    return {
+    const at = placed ? { isConnected: true, compareDocumentPosition: (o) => (order.indexOf(o) > order.indexOf(me) ? 4 : 2) } : {};
+    const me = {
+      ...at,
       ownerDocument: doc,
       classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
       get innerHTML() { return html; },
@@ -415,8 +459,10 @@ function fakeDom({ reduced = false } = {}) {
       get g() { return g; },
       get svgs() { return svgs; },
     };
+    if (placed) order.push(me);
+    return me;
   }
-  return { doc, element, observers, mqlListeners };
+  return { doc, element, observers, mqlListeners, setReduced };
 }
 
 test('mountFigure: draws the start pose, plays at most 30 fps, stops when hidden or off-screen, cleans up', () => {
@@ -458,6 +504,53 @@ test('mountFigure: draws the start pose, plays at most 30 fps, stops when hidden
   } finally {
     [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = keep;
   }
+});
+
+test('mountFigure: a set that starts, or a figure mounted, under an open sheet waits; the sheet\'s figure keeps moving', () => {
+  const c = fakeFrames(60), dom = fakeDom();
+  const keep = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
+  globalThis.requestAnimationFrame = c.raf;
+  globalThis.cancelAnimationFrame = c.caf;
+  try {
+    const stage = dom.element({ placed: true }), sheetStage = dom.element({ placed: true });
+    const player = mountFigure(stage, 'bodyweight-squat', { name: 'Bodyweight squat', tempo: { down: 2, up: 1, hold: 0 } });
+    player.play();
+    assert.ok(player.moving);
+    const sheet = mountFigure(sheetStage, 'push-up', { name: 'Push-up', playing: true }); // "How to do this exercise"
+    assert.deepEqual([player.moving, sheet.moving], [false, true], 'the sheet over the player moves');
+    player.pause(); // a rest, then the next set starts while the sheet is still open
+    player.setPhase(0);
+    player.play();
+    assert.deepEqual([player.moving, sheet.moving], [false, true], 'the covered player waits');
+    player.setTempo({ down: 1, up: 1, hold: 0 });
+    assert.deepEqual([player.moving, sheet.moving], [false, true], 'a new tempo does not take the motion either');
+    player.destroy();
+    const next = mountFigure(stage, 'glute-bridge', { name: 'Glute bridge', playing: true }); // the next exercise
+    assert.deepEqual([next.moving, sheet.moving], [false, true], 'a figure mounted under the sheet waits');
+    sheet.destroy();
+    assert.ok(next.moving, 'the sheet closes: the player\'s figure moves');
+    next.destroy();
+    assert.equal(figureMotion.size, 0);
+  } finally {
+    [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = keep;
+  }
+});
+
+test('mountFigure: the phone\'s reduced motion comes and goes, and the app\'s own Still or Moving choice stands', () => {
+  const dom = fakeDom(), el = dom.element();
+  const h = mountFigure(el, 'bodyweight-squat', { mode: 'still', name: 'Bodyweight squat' });
+  h.still(false); // the rider turns Moving pictures back on
+  assert.match(el.innerHTML, /^<svg [^>]*class="fig"/);
+  dom.setReduced(true);
+  assert.match(el.innerHTML, /^<div class="fig-still"/, 'the phone asks for less motion: still');
+  dom.setReduced(false);
+  assert.match(el.innerHTML, /^<svg [^>]*class="fig"/, 'it stops asking: moving again, as the app asked');
+  h.still(true); // the rider chooses Still
+  dom.setReduced(true);
+  dom.setReduced(false);
+  assert.match(el.innerHTML, /^<div class="fig-still"/, 'the app\'s Still stays');
+  h.destroy();
+  assert.equal(dom.mqlListeners.length, 0, 'destroy removes its listener');
 });
 
 test('mountFigure: still pictures — start and end captioned, a hold captioned Hold; reduced motion forces them; no name hides it', () => {

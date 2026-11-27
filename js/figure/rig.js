@@ -233,8 +233,8 @@ export function solve(q, view = 'side') {
       P[k + s] = [P['ankle' + s][0] + cs(tr) * h + cs(tr - 90) * o, P['ankle' + s][1] + sn(tr) * h + sn(tr - 90) * o];
     }
   };
-  const hand = (s) => {
-    const h = A['hand' + s] = abs['hand' + s] ?? A['farm' + s] + (front ? side(s) : 1) * q['wr' + s], k = front ? cs(T['farm' + s]) : 1;
+  const hand = (s) => { // the hand tilts with the forearm, so it foreshortens with it (both views)
+    const h = A['hand' + s] = abs['hand' + s] ?? A['farm' + s] + (front ? side(s) : 1) * q['wr' + s], k = cs(T['farm' + s]);
     P['fist' + s] = at(P['wrist' + s], h, B.fist * k);
     P['fingers' + s] = at(P['wrist' + s], h, B.palm * k);
   };
