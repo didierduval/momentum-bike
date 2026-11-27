@@ -1628,7 +1628,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   keeps the streak, §7.38; today already counted: "4-day streak" / "Back tomorrow to make it 5").
 - `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time — 2.0: of weekly-goal time, or a
   counted workout (the day-streak rule, §7.14, §7.38, so the strip and the streak line never disagree); today
-  `.is-today`.
+  `.is-today`; 2.0 (H10): a day with a counted workout also draws a 5 px square at its foot (`.has-workout`, in the
+  day's text colour; the strip is `aria-hidden`, the ring's label says the minutes).
 - Goal met: `.ring--done`, big "Goal done — 162 of 150 min", sub "{n} days left this week" (n = daysLeft incl.
   today; n = 1 → "Last day of the week").
 - Monday with nothing ridden and last week's goal missed: streak line "New week, fresh ring."
@@ -2246,6 +2247,11 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
   group in page order, with several in one group the biggest) and the sub "Next: 100 rides" (`badge.cel.next`) or "The
   last badge in this group" (`badge.cel.last`), with the confetti and the medal's scale-in of the other headers. The
   insight card then shows its title (§5.4.2 item 5: the header is no longer Plain).
+- **2.0** (PLAN §3.10, §4.8): a ride's bests, its "first ride" insight ("Good start.") and its best-efforts ranks compare
+  rides only — a workout before it changes none of them; its weekly-goal header and week line count what the week card
+  counts (rides' moving time and workouts' work time). `#/ride/<id>` of any other kind of record — a strength workout,
+  a newer app's kind — is the strength summary or detail (§5.17), with its own header table; until the record is read
+  the top bar shows no title. "Apply to earlier rides" (§7.13) rewrites rides only.
 
 #### 5.4.2 Summary order (portrait; landscape uses the same single column, max 640 px)
 1. `.topbar`: ✕ (→ `#/ride`) · "Ride saved" with a 16 px `i-check` in `--c-ok` · share `.icon-btn` (`i-share`) →
@@ -2321,7 +2327,7 @@ re-computes zones / load with the current FTP, weight and max HR after a confirm
 zones and training load.").
 
 ### 5.5 History (`#/history`)
-Portrait (`.page`; head "History" + ⋯ → "Back up all rides" · "Restore a backup"):
+Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back up all rides") · "Restore a backup"):
 1. **Month card** (`.month`): title "November 2026" + `‹ ›` (`.icon-btn`s; › disabled on the current month) ·
    `.month__stats`, four `.stat` cells (non-demo): "17" RIDES · "11 h 15 min" TIME · "317" KM (MI) · "6480" KCAL
    (labels `hist.month.*`) · `.month__trend` `i-arrow-up` "18% vs October" (moving minutes; neutral text-2; down
@@ -2341,14 +2347,44 @@ Portrait (`.page`; head "History" + ⋯ → "Back up all rides" · "Restore a ba
    - Tap → `#/ride/<id>`. Long-press (500 ms) → sheet: Rename · Export TCX · Export CSV · Delete (confirm + Undo).
    - **No swipe-to-delete.** Months load progressively (infinite scroll by month).
 - Demo rides are listed (badge "DEMO") but excluded from month stats, week totals and bars.
-- Empty: `.empty` (icon `i-history`) "No rides yet" / "They'll show up here and stay on this phone." ·
+- Empty: `.empty` (icon `i-history`) "No rides or workouts yet" (2.0) / "They'll show up here and stay on this phone." ·
   primary "Start a ride" (→ `#/ride`) · ghost "Try a demo ride". Only demo rides: list + note "Demo rides are listed
   but don't count toward your progress."
 - Landscape: rail + centred 640 px column.
-- Backup: "Back up all rides" downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
+- Backup: "Back up everything" (2.0) downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
   "Restore a backup" → file picker → sheet "Restore {n} rides?" with `.seg` "Merge | Replace" (Replace shows the
   danger line "This deletes the rides on this phone first.") → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
+
+**2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
+1.x. Once it holds another kind:
+- **Chips** under the head, `.chips.hist-types`: All · Rides · Workouts (`aria-pressed`; the route keeps the choice as
+  `#/history?type=rides|workouts`, so Back from a detail returns to it and a tap on the History tab returns to All). Only
+  when the history holds both rides and records of another kind; "Workouts" lists every kind that is not a ride. Under
+  a filter the list, the month card and the calendar show that kind; a week's goal bar and its GOAL badge still read
+  the whole week.
+- **Month card** by filter: All → ACTIVITIES (every counted record; a session once, 2.4) · TIME · KM · KCAL; Rides →
+  RIDES · TIME · KM · KCAL (1.x); Workouts → WORKOUTS (counted workouts, ≥ 3 done sets, §7.38) · TIME · REPS · KCAL;
+  a history without a ride yet (no chips) shows the Workouts cells. TIME and KCAL are every listed kind's active time
+  and calories; the trend compares that active time. A squeezed value wraps at its space ("1 h / 23 min", long labels)
+  rather than run into the next cell.
+- **Calendar**: a ride day keeps its gradient disc (`.has-ride`); a day with a workout (or another kind) draws a 6 px
+  square under the number (`.has-workout`; in text-1, on-brand inside a ride's disc, the number bold on its own); both →
+  both; only demo records → the dashed ring. A day's label counts each kind ("Thu 19 Nov · 1 ride · 1 workout", "1
+  activity"). Under the grid, in All only, the legend draws both marks beside their words: "Ride" (the disc) ·
+  "Workout" (the square) — shape and word, never colour alone (`aria-hidden`: the day labels say it). Several records
+  on a day → the sheet "On Fri 27 Nov" ("Rides on …" when all are rides) with a row per record.
+- **Week header**: a week with another kind reads "4 rides · 2 workouts · 2 h 48 min · 49.9 km" (a zero count left
+  out; no distance without a ride: "2 workouts · 24 min"); TIME is every kind's active time; the day bars and the goal
+  bar are the weekly-goal minutes (rides' moving time, workouts' work time — the ring's).
+- **Workout row** (`.ride-row--strength`): the date block · `i-dumbbell` + the name (§5.17) + PR / DEMO (the GOAL of a
+  completed workout shows on its detail only, so names keep their room) · "07:00 · 7:50 · 5 exercises" · KPI "156 reps"
+  (sets when none counts reps: "13 sets") over "113 kcal"; no zone strip; its accessible name begins "Strength
+  workout, ". Another kind: `i-clock`, "Activity", "12:00 · 20:00", its kcal. Tap → `#/ride/<id>` (§5.17); long-press →
+  Rename · Delete (TCX and CSV are for rides only: `isRideExport` of export.js); delete and Undo with the workout's words.
+- **Restore** also brings the library (D33): Merge adds the file's own workouts, exercises and equipment, Replace takes
+  the file's (`restoredLibrary` of db.js, written through the library store before the reload); a file without a library,
+  or a library saved by a newer Momentum on either side, leaves the phone's exactly as stored, never written back.
 
 ### 5.6 Progress (`#/progress`)
 Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
@@ -2396,6 +2432,30 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
 - Landscape: rail + centred 640 px column.
 - 1.4: the **year card** (`.year-card`, §7.31) — "2026 so far · 1240 km · 52 h" and "See your year" (→ `#/year`) —
   sits between the streaks (3) and Fitness & form (4), from the first non-demo ride on.
+
+**2.0 — workouts in Progress** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks as in 1.x. With
+workouts:
+- **Weekly goal** (2): the ring counts the weekly minutes (rides' moving time, workouts' work time, §7.38); its
+  `.daystrip` draws a small square at the foot of a day with a counted workout (`.has-workout`, in the day's text
+  colour), as Ride home's week card does (§5.1.4). **Streaks** (3): both cells' zero line reads "Ride or work out today
+  to start one" once a workout keeps the streak.
+- **Minutes per week** (5): a bar is the week's weekly-goal minutes — the ring's number for the current week — stacked
+  bottom-up: rides' minutes without zone data, rides' minutes per power zone, then the workouts' work minutes as a
+  hatched **Strength** segment (45° lines of `--c-strength`; a lighter fill of the same token on the 4 px columns of
+  "1 year"). The legend (`.chart__legend`) shows, once a week of the chart holds a workout: "Rides" (a swatch of the
+  zone colours) · "Strength" (the hatch). Its readout and aria text count activities then: "Week of 16 Nov · 63 min · 5
+  activities · strength 12 min"; "Minutes per week for 12 weeks, all activities, this week 63, strength 12" (§10.8).
+  The card opens with 3 records that count toward the weekly minutes, rides or workouts; before, its placeholder says
+  "Ride or work out 3 times to see trends." once the history holds a workout.
+- **Fitness & form** (4) includes the workouts' load (§7.14). The **power curve** and **Records** (6–7) — bike cards —
+  keep the "Ride 3 times" gate, now counting non-demo rides only (1.x counted every non-demo record).
+- **Totals** (8) gains the rows Workouts (counted workouts) after Rides and Reps after Distance, and under the table the
+  `.dq` line "Time and calories include rides and workouts." — both only once the history holds a non-demo workout.
+- **Strength** card, right after Totals (`js/ui/strength-cards.js`, in the slot Progress gives it; nothing, and no room,
+  before the first non-demo workout): title "Strength" (`i-dumbbell`); the overline "This week" over three stats —
+  WORKOUTS (counted) · SETS · REPS; then record rows: "Last workout" · its date · its name; the overline "Latest bests"
+  and up to 3 rows of the newest exercise bests ("Push-up" · "Wed 25 Nov" · "13 reps", `.badge--new` within 7 days).
+  Each row opens that workout (§5.17). The per-exercise cards (Strength per week, Strength records) come with 2.5.
 
 #### 5.6.1 Badges (`#/badges`, 1.4; rules §7.30, ARCHITECTURE §10 D26)
 A sub-page of Progress, opened from its Badges card. `.topbar`: back `.icon-btn` (`i-arrow-left`, "Back" — the
@@ -2635,7 +2695,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 
 | Where | Condition | What the user sees |
 |---|---|---|
-| History | 0 rides | `.empty` "No rides yet" + Start a ride / Try a demo ride |
+| History | 0 rides (2.0: and no workout) | `.empty` "No rides or workouts yet" + Start a ride / Try a demo ride |
 | History | only demo rides | list + note "Demo rides are listed but don't count toward your progress." |
 | Progress | < 3 non-demo rides | placeholders "Ride 3 times to see trends." |
 | Progress | < 28 days of history | Fitness & form placeholder "Building your baseline — {n} more days." |
@@ -2677,8 +2737,81 @@ placeholder page: its title and an empty state with the dumbbell icon. Styles: `
 hides the tab bar (§3.2). Styles: `css/player.css`.*
 
 ### 5.17 Strength summary and detail (2.0)
-*Pre-numbered by the 2.0 scaffold; written by H10 (the build plan §4.8), who also amends §5.4–5.6 and §7.14. Records of
-every non-ride kind open here from `#/ride/<id>` (§3.2). Styles: `css/strength-log.css`.*
+Written by H10 (the build plan §4.8), who also amended §5.4–5.6 and §7.14. Records of every non-ride kind open here from
+`#/ride/<id>` (§3.2): `views/detail.js` reads the record and hands it, with its streams and the history, to
+`views/strength-detail.js` (`renderStrengthSummary` / `renderStrengthDetail`); until the record is read the shell's top
+bar has no title, so a workout never flashes "Ride saved". Styles `css/strength-log.css`; copy §9.25. The page draws
+itself again when a restore or the repair pass (D32) rewrites the record.
+
+**Summary** (`#/ride/<id>?new=1`, opened by the player's save — `persistStrength` replaces the `#/train` entry; the
+summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
+1. `.topbar`: ✕ · "Workout saved" (16 px `i-check` in `--c-ok`) · share → sheet "Copy summary text" (2.3 adds the
+   picture and the workout itself). ✕ and Done go back where the workout started (the entry under the summary: its
+   workout page, the tab, Ride home), else to `#/workouts`.
+2. `.celebrate` — exactly one header, first match; a demo record is always plain:
+
+| Priority | Condition | Medal | Overline | Headline | Sub |
+|---|---|---|---|---|---|
+| 1 PR | an exercise best of this workout (PLAN §2-A #33: reps at the same or a heavier load, a hold, a weight, a band; strictly greater; never a set that ended while away) — the first in the order reps, hold, weight, band | trophy | "NEW PERSONAL BEST" | "Push-up · 15 reps" / "Plank · 1:20" / "Goblet squat · 16 kg × 10" / "Band row · Heavy band" | "+2 on your best" / "+0:10 on your best" / "+2 kg on your best" / "Up from Medium band" |
+| 2 Goal | every planned set done (a skipped set, Hold to finish or an early save breaks it) | target | "WORKOUT COMPLETE" | the workout ("Full body circuit") | "All 21 sets" |
+| 3 Weekly goal | this workout took the week to the weekly goal (its work time, R2) | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with 2 days to spare" |
+| 4 Streak | a day-streak or goal-streak milestone (§7.14) | flame | "STREAK" | "7 days in a row" | "Best: 9 days" |
+| 5 Plain | anything else; every demo record | none | — | the insight title ("Good work.", the first workout "Your first workout. Good start."; demo "Demo workout.") | name + date (demo: "Demo workouts aren't counted in your progress.") |
+
+   Under it `.celebrate__sub`: the name and "Wed 25 Nov, 19:00" with the rename pencil.
+3. `.big3`: TIME (active: work, get-ready, side switches and each rest up to its plan + 60 s) · REPS (SETS when no set
+   counts reps — holds and timed sets) · KCAL with `.tag--est`; without calories the average heart rate, else
+   EXERCISES — a tile never shows "--". Caption: "Volume 4200 kg · paused 1:05" (volume only with weights, through
+   `fmtLoad`), "Volume 4200 kg", or "Elapsed 26:30 · paused 1:05"; none when nothing was paused and nothing weighed.
+4. "How did it feel?" — the five chips of §5.4.2 item 6, placed here because a workout's training load comes from it:
+   a rating stores the session-RPE load, 100 × active hours × (RPE ÷ 10)² (`loadSource` `rpe`); clearing it gives back
+   the load estimated from the workout's intensity (RPE 3 / 5 / 7 for easy / steady / hard, `est`), never none. Nothing
+   else of the stored summary changes (its heart rate and calories need the streams and the profile).
+5. **Workout card** (`.wo-sum`, the ride's): "Full body circuit · completed" (`i-check`), "Core 10 · stopped at
+   exercise 3 of 5" (the exercise of the last set logged, numbered as the player's header numbers them) or "Full body
+   circuit · 2 sets skipped" (`i-dumbbell`); the bar, one segment per planned set (each side counts, as logged): done
+   filled in brand, skipped hollow, not reached dim; "18 of 21 sets · 16:25" (done of planned · active time).
+6. **Exercises** (`.ssum-ex`): one row per exercise, in the order first done — the name (+ `.badge--pr` "PR" for a best
+   of this workout) · its sets "12 · 12 · 10 reps · 8 kg" (holds "0:30 · 0:30"; each side "8 / 8"; a skipped set "—";
+   changing weights "up to 10 kg"; a pair "2 × 8 kg"; a band "Medium band", "Blue band" once its colour is known) ·
+   "Last time: 10 · 10 · 10 reps" (the newest earlier workout with that exercise). Each row is a button (chevron) to the
+   **set editor** (`.sheet--sets`), read-only on a demo record: the exercise as title, the lead "Fix what you did.
+   Totals and bests follow.", one block per set in the order done ("Set 2", "Set 2 · Left") with 48 px steppers — reps
+   (0–100) or seconds (steps of 5, shown m:ss), and the weight (0.5 kg or whole pounds, through `fmtLoad`) or the band
+   level (Extra light … Extra heavy). Done, or closing the sheet, saves once: each changed set's status follows (0 →
+   skipped; a hold short of its target → partial), the summary is derived again with the rider's profile and the
+   record's streams (the rating kept), the exercise bests are worked out again against the earlier workouts (the week
+   and streak achievements stay), toast "Sets updated".
+7. `.ach` strip (only with ≥ 1): one card per best ("Push-up" · "15 reps" · "+2 on your best"), the weekly goal ("This
+   week" · "150 of 150 min" · "Weekly goal done"), a streak ("Streak" · "7 days" · "Best: 9 days").
+8. `.insight`: the title (hidden when the header is plain, which already shows it) and one sentence from the sets —
+   the biggest gain in reps on one exercise against last time with as many sets ("6 more reps on push-ups than last
+   time.", the exercise's spoken form), else a hold best ("Your longest plank yet."), else none.
+9. **Heart rate** (with ≥ 60 s of strap readings): Avg · Max · % of max (avg) · `.dq` "From your strap".
+10. Notes (saved on blur and when the page hides).
+11. **About this data**: the calories as the summary computed them (`kcalSource`: "Calories from your heart-rate
+    strap." / "Calories estimated from the workout's intensity and your weight (78 kg)." / without a weight "Add your
+    weight in Settings to see calories."), "A rest counts up to 1 minute longer than planned.", "Your weekly minutes
+    count the time you were exercising." (R2 = c, §7.38), the strap ("Polar H10 · HRS").
+12. `.btn--danger` "Delete workout" (confirm "Delete this workout? You can undo for 10 seconds." → `#/workouts`, toast
+    "Workout deleted" with Undo, which puts the record and its streams back). `.sticky-cta`: primary Done. ("Resume
+    workout" after Hold to finish comes later.)
+
+**Detail** (`#/ride/<id>`): items 3–12 without the celebration and the sticky bar; under the top bar "Fri 27 Nov ·
+07:00–07:08 · Strength" and the badges PR · GOAL (every set done) · DEMO. `.topbar` back · name · ⋯ (Rename · Do it
+again · Copy summary text · Delete workout); the footer adds a ghost "Do it again" above Delete: the workout's page
+(`#/workout/<id>`, a library or own workout), or — a workout no longer known — the player straight from the workout the
+record kept. Rename ("Workout name", 40 characters): an empty or unchanged field keeps the automatic name.
+
+**Names**: a workout record's name is its typed name, else its workout's (an own workout's, a library workout's), else
+"Morning / Lunch / Afternoon / Evening / Night workout" by the local start hour (the ride names' hours).
+
+**Another kind** (a newer Momentum's; 2.4's timed cardio until 2.4 draws it): named "Activity", head "… · Activity",
+TIME · KCAL (est.), notes, About "Saved by a newer version of Momentum: its details show there.", rename ("Activity
+name"), delete ("Delete activity", "Activity deleted"). Never rated, never rewritten.
+
+Layout: one column (`.page`), the centred 640 px column in landscape as §5.4; the set editor is a bottom sheet in
+portrait and the side sheet in landscape (§3.8). Every text through the H10 block; no number beside a literal unit.
 
 ---
 
@@ -2925,8 +3058,15 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
   counts once met.
 - **Personal bests:** strictly greater than the previous best; ties keep the earlier record; demo rides never count;
   summary PRs need ≥ 1 earlier non-demo ride covering the window; **live** PR cues need ≥ 3 earlier non-demo rides.
+  2.0: ride bests compare rides only. A workout's **exercise bests** (PLAN §2-A #33) — the most reps in a set at the
+  same or a heavier weight or band, the longest hold, the heaviest weight for ≥ 1 rep, the strongest band at its
+  target — follow the same rules against the earlier non-demo workouts, never from a set that ended while away; they are
+  worked out at save and again when the set editor fixes a set (§5.17).
 - **Training load** per ride: power TSS with the ride's FTP snapshot; no FTP → **RPE load** = 100 × (moving s ÷ 3600)
-  × (RPE ÷ 10)², flagged "from your effort rating"; neither → 0 (excluded from the chart's "est." tag).
+  × (RPE ÷ 10)², flagged "from your effort rating"; neither → 0 (excluded from the chart's "est." tag). 2.0: a
+  **workout's load** is the session-RPE load of its rating, 100 × (active s ÷ 3600) × (RPE ÷ 10)², and without a
+  rating the same with RPE 3 / 5 / 7 by the workout's intensity (easy / steady / hard) — estimated, so Fitness & form
+  then carries "est."; clearing a rating gives back that estimate, never 0 (§5.17).
 - **Fitness / fatigue:** EWMA of daily load, τ = 42 / 7 days, k = 1 − e^(−1/τ); **form** = yesterday's fitness −
   yesterday's fatigue. Labels: form > +5 **Fresh** ("Good day for a hard ride.") · −10 ≤ form ≤ +5 **Balanced** ("Steady
   training — keep mixing easy and harder rides.") · −30 ≤ form < −10 **Building** ("Fitness is growing. Keep easy days
@@ -3111,7 +3251,7 @@ banner (§5.7). Neither shows during a ride.
 **Backup reminder** (`.backup-nudge` on Ride home, under the recap when both show; the Settings › Your data banner):
 - **Due:** never backed up and at least 3 non-demo rides saved — or the last backup at least 30 days old (calendar
   days, local time) with at least one non-demo ride started after it. The last backup is `data.lastBackupAt`, the
-  date every backup (Settings › Back up everything, History › Back up all rides) saves; a restore onto a phone without one brings the backup's.
+  date every backup (Settings › Back up everything, History › Back up everything) saves; a restore onto a phone without one brings the backup's.
 - **Words:** never backed up: "Back up your rides" / "They're only stored on this phone. Save a copy in case it's lost
   or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've ridden 9 times
   since." (one ride: "… you've ridden once since.").
@@ -3830,7 +3970,7 @@ the card's year.
    below, in `<figure class="chart" data-chart="months">`.
 5. `.dq` (`i-info`) `year.demo` when that year has demo rides.
 - **No non-demo ride at all** (the page opened by its address, or every ride deleted): `.empty` (`i-calendar`) with
-  `hist.empty.title` "No rides yet" / `year.empty` "Your year fills in as you ride.", the demo note when demo rides
+  `hist.empty.title` "No rides or workouts yet" / `year.empty` "Your year fills in as you ride.", the demo note when demo rides
   exist, and the primary `hist.empty.start` "Start a ride" (→ `#/ride`).
 - A ride saved, deleted or recalculated reloads the page; a change of units redraws it. While a ride is active the
   router pins `#/ride` (§3.2), as for every page but Diagnostics. The numbers have no long-press explanation (they
@@ -4474,7 +4614,8 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
 - **Workouts, sets, reps and volume**: strength workouts (not cardio); Workouts counts counted workouts.
 - **History and the backup reminder**: every kind; a session (2.4) is one activity in the month card; the reminder
   counts workouts like rides (3 records, or one since the last backup). The Monday recap shows a week of workouts only
-  too, with its time alone ("30 min · avg 118 bpm").
+  too; with H10 its totals read as History's week header: "3 rides · 2 workouts · 3 h 10 min · 32.5 km · avg 142 bpm",
+  "1 workout · 30 min · avg 118 bpm" (a week of other time only: its time alone).
 - **Demo records** never count anywhere. **A newer app's kind** counts only in time, calories, load and the activity
   count, and is never dropped from a backup (CONTRACT_CHANGES §6.1).
 - **The copy follows** (§9.2, §9.9, §9.6): "Day streak", "Longest streak"; the zero lines stay "Ride today to start a
@@ -4997,7 +5138,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 
 | Key | Text |
 |---|---|
-| `hist.title` / `hist.backup` / `hist.restore` | History / Back up all rides / Restore a backup |
+| `hist.title` / `hist.backup` / `hist.restore` | History / Back up everything / Restore a backup |
 | `hist.month.rides` / `.time` / `.kcal` | Rides / Time / kcal (the distance cell's label is the unit word "km" / "mi") |
 | `hist.month.trend` | {pct}% vs {month} (the view adds `i-arrow-up` / `i-arrow-down`) |
 | `hist.week.this` / `hist.week.last` | This week / Last week |
@@ -5006,7 +5147,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.row.meta` | {clock} · {time} · {distance} |
 | `hist.row.sheet.rename` / `.tcx` / `.csv` / `.delete` | Rename / Export TCX / Export CSV / Delete |
 | `hist.dayRides` | Rides on {day} |
-| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides yet / They'll show up here and stay on this phone. / Start a ride / Try a demo ride |
+| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides or workouts yet / They'll show up here and stay on this phone. / Start a ride / Try a demo ride |
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
 | `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} rides? (`.one`: Restore 1 ride?) / Merge / Replace / This deletes the rides on this phone first. / Restore |
@@ -5665,8 +5806,127 @@ several); `sp.say.reps` a set between; `sp.say.restOnly` a rest with no set afte
 seconds. Next: squats, 12." is 36 characters, about 2.4 s at 15 characters a second.
 
 ### 9.25 Summary, History, Progress (2.0)
-*Pre-numbered by the 2.0 scaffold; written by H10 — the H10 block: the strength summary and detail, the new History and
-Progress lines, the chart's legend words. (H4's new streak lines go beside their 1.x siblings in §9.2 and §9.9.)*
+Written by H10 — the H10 block of `js/i18n/en.js`: the strength summary and detail (§5.17), the new History and Progress
+lines (§5.5, §5.6), the chart's legend words (§10.8). (H4's new streak lines go beside their 1.x siblings in §9.2 and
+§9.9; the two History texts PLAN §4.13 changes — "Back up everything", "No rides or workouts yet" — stay in §9.8.)
+Loads arrive formatted (`{load}`, `{weight}`, `{volume}`: `format.fmtLoad`, kg or lb, "2 × 8 kg" for a pair), never as a
+number beside a literal unit; `{name}` in a sentence about an exercise is its spoken form (`ex.<id>.voice`: "push-ups");
+`{values}` are a set list ("12 · 12 · 10", each side "8 / 8", a skipped set "—"); `{span}` is the detail's time span
+("Tue 24 Nov · 21:40–22:04"); `{band}` is a band as words ("Heavy band", or "Blue band" once its colour is known).
+The summary also reuses the ride summary's lines where the words are the same: `cel.pr.over`, `cel.pr.title`,
+`cel.pr.sub`, `cel.week.*`, `cel.streak.*`, `ach.week*`, `ach.streak`, `rpe.*`, `sum.big3.time` / `.kcal` / `.avgHr`,
+`sum.elapsedCaption`, `sum.card.hr` / `.notes` / `.about`, `sum.share`, `sum.export.copy` / `.copied`, `dq.hrStrap`,
+`wo.sum.title` ("Workout").
+
+| Key | Text |
+|---|---|
+| `str.autoName.morning` | Morning workout |
+| `str.autoName.lunch` | Lunch workout |
+| `str.autoName.afternoon` | Afternoon workout |
+| `str.autoName.evening` | Evening workout |
+| `str.autoName.night` | Night workout |
+| `str.kind.strength` | Strength |
+| `str.kind.other` | Activity |
+| `str.exercise` | Exercise |
+| `str.newer` | Saved by a newer version of Momentum: its details show there. |
+| `ssum.title` | Workout saved |
+| `ssum.titleOther` | Activity saved |
+| `ssum.head` | {span} · {kind} |
+| `ssum.big3.reps` | Reps |
+| `ssum.big3.sets` | Sets |
+| `ssum.big3.exercises` | Exercises |
+| `ssum.caption.volume` | Volume {volume} |
+| `ssum.caption.volumePaused` | Volume {volume} · paused {paused} |
+| `ssum.complete` | Workout complete |
+| `ssum.completeSub` (`.one`) | All {n} sets (`.one`: Its only set) |
+| `ssum.plain` | Good work. |
+| `ssum.first` | Your first workout. Good start. |
+| `ssum.demo.title` | Demo workout. |
+| `ssum.demo.line` | Demo workouts aren't counted in your progress. |
+| `ssum.val.reps` (`.one`) | {n} reps (`.one`: 1 rep) |
+| `ssum.val.sets` (`.one`) | {n} sets (`.one`: 1 set) |
+| `ssum.val.weight` | {weight} × {reps} |
+| `ssum.band.level` | {level} band |
+| `ssum.band.colour` | {colour} band |
+| `ssum.pr.delta.band` | Up from {band} |
+| `ssum.completed` | {name} · completed |
+| `ssum.stopped` | {name} · stopped at exercise {at} of {count} |
+| `ssum.skipped` (`.one`) | {name} · {n} sets skipped (`.one`: {name} · 1 set skipped) |
+| `ssum.ofSets` (`.one`) | {done} of {n} sets (`.one`: {done} of 1 set) |
+| `ssum.setsTime` | {sets} · {time} |
+| `ssum.ex.title` | Exercises |
+| `ssum.ex.reps` | {values} reps |
+| `ssum.ex.rep` | {values} rep |
+| `ssum.ex.side` | {left} / {right} |
+| `ssum.ex.skipped` | — |
+| `ssum.ex.withLoad` | {sets} · {load} |
+| `ssum.ex.upTo` | up to {load} |
+| `ssum.ex.last` | Last time: {sets} |
+| `ssum.insight.more` (`.one`) | {n} more reps on {name} than last time. (`.one`: 1 more rep on {name} than last time.) |
+| `ssum.insight.longest` | Your longest {name} yet. |
+| `ssum.kcal.met` | Calories estimated from the workout's intensity and your weight ({weight}). |
+| `ssum.kcal.hr` | Calories from your heart-rate strap. |
+| `ssum.kcal.none` | Add your weight in Settings to see calories. |
+| `ssum.time` | A rest counts up to 1 minute longer than planned. |
+| `ssum.week` | Your weekly minutes count the time you were exercising. |
+| `ssum.copyRow` | {name}: {sets} |
+| `ssum.rename` | Workout name |
+| `ssum.renameOther` | Activity name |
+| `ssum.again` | Do it again |
+| `ssum.againBusy` | That workout can't start right now. |
+| `ssum.delete` | Delete workout |
+| `ssum.deleteConfirm` | Delete this workout? You can undo for 10 seconds. |
+| `ssum.deleted` | Workout deleted |
+| `ssum.deleteOther` | Delete activity |
+| `ssum.deleteOtherConfirm` | Delete this activity? You can undo for 10 seconds. |
+| `ssum.deletedOther` | Activity deleted |
+| `ssum.sets.lead` | Fix what you did. Totals and bests follow. |
+| `ssum.sets.set` | Set {at} |
+| `ssum.sets.setSide` | Set {at} · {side} |
+| `ssum.sets.side.L` | Left |
+| `ssum.sets.side.R` | Right |
+| `ssum.sets.reps` | Reps |
+| `ssum.sets.sec` | Time |
+| `ssum.sets.kg` | Weight |
+| `ssum.sets.band` | Band |
+| `ssum.sets.saved` | Sets updated |
+| `hist.type.aria` | Show |
+| `hist.type.all` | All |
+| `hist.type.rides` | Rides |
+| `hist.type.workouts` | Workouts |
+| `hist.month.activities` | Activities |
+| `hist.month.workouts` | Workouts |
+| `hist.month.reps` | Reps |
+| `hist.legend.ride` | Ride |
+| `hist.legend.workout` | Workout |
+| `hist.week.totalsMixed` | [{rides} · ][{workouts} · ]{time}[ · {distance}] |
+| `hist.count.workouts` (`.one`) | {n} workouts (`.one`: 1 workout) |
+| `hist.count.activities` (`.one`) | {n} activities (`.one`: 1 activity) |
+| `hist.row.kind.strength` | Strength workout |
+| `hist.row.kind.other` | Activity |
+| `hist.row.strength` (`.one`) | {clock} · {time} · {n} exercises (`.one`: {clock} · {time} · 1 exercise) |
+| `hist.row.other` | {clock} · {time} |
+| `hist.dayAll` | On {day} |
+| `prog.emptyBoth` | Ride or work out 3 times to see trends. |
+| `prog.totals.workouts` | Workouts |
+| `prog.totals.reps` | Reps |
+| `prog.totals.note` | Time and calories include rides and workouts. |
+| `prog.strength.title` | Strength |
+| `prog.strength.week` | This week |
+| `prog.strength.workouts` | Workouts |
+| `prog.strength.sets` | Sets |
+| `prog.strength.reps` | Reps |
+| `prog.strength.last` | Last workout |
+| `prog.strength.bests` | Latest bests |
+| `chart.legend.rides` | Rides |
+| `chart.legend.strength` | Strength |
+| `chart.readout.volumeMixed` | Week of {date} · {minutes} min · {activities}[ · strength {strength} min] |
+| `chart.aria.volumeMixed` | Minutes per week for {weeks} weeks, all activities, this week {minutes}[, strength {strength}] |
+
+`hist.week.totalsMixed` takes `{rides}` and `{workouts}` already counted (`unit.rides`, `hist.count.workouts`) and leaves
+out a zero; the Monday recap (§7.20) reads the same line. `hist.row.kind.*` begin a row's accessible name (a visually
+hidden "Strength workout, "). `chart.readout.volumeMixed` and `chart.aria.volumeMixed` replace `chart.readout.volume` /
+`chart.aria.volume` once the chart's weeks hold another kind than rides (a rides-only chart reads as in 1.x).
 
 ### 9.26 Settings hub (reserved for 2.1)
 *Reserved by the 2.0 scaffold for 2.1.*
@@ -5759,6 +6019,11 @@ ends; segments under 1 % of the ride are dropped. `aria-label` "Mostly zone 2 an
 - Current week: 1.5 px text-1 outline (partial week). x labels every 4 weeks ("7 Sep"); y ticks 60 / 120 / 180 min
   (or every 60 up to the max).
 - Tap a column → readout "Week of 16 Nov · 162 min · 4 rides".
+- 2.0 (H10, §5.6): a column is the week's weekly-goal minutes (rides' moving time and workouts' work time, the ring's
+  number); the workouts' minutes stack on top of the zones as a hatched segment — 2 px lines at 45° in `--c-strength`,
+  a 55 % fill of it on 4 px columns — inside the same rounded top. With a workout in the chart's weeks: the legend
+  "Rides" · "Strength" (zone swatch, hatch swatch), the readout "Week of 16 Nov · 63 min · 5 activities · strength
+  12 min" and the aria text "Minutes per week for 12 weeks, all activities, this week 63, strength 12".
 
 ### 10.9 History week bars (`.wkbars`, HTML) and 10.10 Month calendar (`.cal`, HTML)
 Pure CSS (§4.8); no canvas. Bar height via `--h`; calendar states via classes.

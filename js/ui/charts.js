@@ -1211,12 +1211,38 @@ export function weekMinutes(minutes) {
 function normWeek(wk) {
   const zm = arr(wk.zoneMinutes).map(positive);
   const zoned = zm.reduce((a, v) => a + v, 0);
-  const minutes = Math.max(positive(wk.minutes), zoned);
-  return { start: wk.start, minutes, zm, none: minutes - zoned, rides: isNum(wk.rides) ? wk.rides : null,
+  const strength = positive(wk.strengthMinutes);   // 2.0: workouts' minutes, the hatched segment on top
+  const minutes = Math.max(positive(wk.minutes), zoned + strength);
+  return { start: wk.start, minutes, zm, strength, none: minutes - zoned - strength,
+    rides: isNum(wk.rides) ? wk.rides : null, activities: isNum(wk.activities) ? wk.activities : null,
     current: wk.current === true };
 }
 
-/** One stacked column: no-zone minutes lowest, then Z1 … Z7; 4 px rounded top; current week outlined. */
+/** 2.0: the strength segment — a 45° hatch of 2 px lines in --c-strength (the seven zone hues are taken). */
+function hatch(ctx, pal, x, y0, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y0, w, h);
+  ctx.clip();
+  ctx.strokeStyle = pal.get('--c-strength');
+  if (w < 6) {   // a 52-week column (4 px): too narrow for the hatch to read, so a lighter fill of the same token
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = pal.get('--c-strength');
+    ctx.fillRect(x, y0, w, h);
+  } else {
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let d = -h; d < w + h; d += 5) {
+      ctx.moveTo(x + d, y0 + h);
+      ctx.lineTo(x + d + h, y0);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** One stacked column: no-zone minutes lowest, then Z1 … Z7, then (2.0) the hatched strength minutes; 4 px rounded
+ *  top; current week outlined. */
 function weekColumn(ctx, pal, wk, x, cw, r, y, base, current) {
   if (wk.minutes > 0) {
     const top = y(wk.minutes);
@@ -1230,6 +1256,7 @@ function weekColumn(ctx, pal, wk, x, cw, r, y, base, current) {
       ctx.fillRect(x, y(acc + v), cw, y(acc) - y(acc + v));
       acc += v;
     });
+    if (wk.strength > 0) hatch(ctx, pal, x, y(acc + wk.strength), cw, y(acc) - y(acc + wk.strength));
     ctx.restore();
   }
   if (!current) return;
@@ -1252,25 +1279,35 @@ function weekColumn(ctx, pal, wk, x, cw, r, y, base, current) {
  * Minutes per week (UX §10.8): 12 (or 52) columns ≤ 16 px wide (52: 4 px) with 4 px rounded tops, stacked
  * bottom-up by minutes per power zone (minutes without zone data lowest, --c-no-zone); dashed goal line with
  * "Goal 150"; the current (partial) week outlined in text-1; x labels every 4 weeks; y ticks every 60 min;
- * tap → "Week of 16 Nov · 162 min · 4 rides".
+ * tap → "Week of 16 Nov · 162 min · 4 rides". 2.0 (PLAN §4.8): a week's workout minutes (`strengthMinutes`) stack
+ * on top as a hatched Strength segment, with a legend (Rides · Strength); once a week holds another kind than rides
+ * the readout and the aria text count activities ("Week of 16 Nov · 63 min · 5 activities · strength 12 min").
  * @param {HTMLCanvasElement} canvas
- * @param {{ start: number|string, minutes: number, zoneMinutes?: number[]|null, rides?: number,
- *   current?: boolean }[]|{ weeks: object[], goal?: number|null }} weeks oldest first; start = the week's
- *   Monday (epoch ms or 'YYYY-MM-DD'); zoneMinutes = minutes per power zone Z1…Z7; the week with
- *   current: true (default: the last one) is outlined
+ * @param {{ start: number|string, minutes: number, zoneMinutes?: number[]|null, strengthMinutes?: number,
+ *   rides?: number, activities?: number, current?: boolean }[]|{ weeks: object[], goal?: number|null }} weeks oldest
+ *   first; start = the week's Monday (epoch ms or 'YYYY-MM-DD'); minutes = the week's weekly-goal minutes;
+ *   zoneMinutes = rides' minutes per power zone Z1…Z7; the week with current: true (default: the last one) is
+ *   outlined
  * @param {{ goal?: number|null, ariaLabel?: string }} [opts] goal = settings.goals.weeklyMinutes
  * @returns {{ update(weeks): void, destroy(): void }}
  */
 export function volume(canvas, weeks, opts = {}) {
-  const st = { weeks: [], goal: positive(opts.goal) };
+  const st = { weeks: [], goal: positive(opts.goal), mixed: false };
   const chart = shell(canvas, { kind: 'volume', scrub: true, draw });
 
   function update(d) {
     if (chart.dead) return;
     if (d && !Array.isArray(d) && 'goal' in d) st.goal = positive(d.goal);
     st.weeks = (Array.isArray(d) ? d : arr(d?.weeks)).filter((wk) => wk && typeof wk === 'object').map(normWeek);
+    const strength = st.weeks.some((wk) => wk.strength > 0);
+    st.mixed = strength || st.weeks.some((wk) => wk.activities !== null && wk.rides !== null && wk.activities > wk.rides);
+    chart.legend(strength ? [{ label: t('chart.legend.rides'), series: 'zones' },
+      { label: t('chart.legend.strength'), series: 'strength' }] : []);
     const cur = st.weeks.find((wk) => wk.current) ?? st.weeks[st.weeks.length - 1];
-    const aria = t('chart.aria.volume', { weeks: st.weeks.length, minutes: cur ? weekMinutes(cur.minutes) : null });
+    const aria = st.mixed
+      ? t('chart.aria.volumeMixed', { weeks: st.weeks.length, minutes: cur ? weekMinutes(cur.minutes) : null,
+        strength: cur ? weekMinutes(cur.strength) : null })
+      : t('chart.aria.volume', { weeks: st.weeks.length, minutes: cur ? weekMinutes(cur.minutes) : null });
     chart.aria(opts.ariaLabel || dropMissing(aria, ', '));
     chart.now();
   }
@@ -1323,8 +1360,12 @@ export function volume(canvas, weeks, opts = {}) {
     const i = clamp(Math.floor((scrubX - L) / slot), 0, n - 1);
     const wk = list[i];
     hairline(ctx, pal, xc(i), T, B);
-    const text = t('chart.readout.volume', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
-      rides: wk.rides === null ? null : t('unit.rides', { n: wk.rides }) });
+    const text = st.mixed
+      ? t('chart.readout.volumeMixed', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
+        activities: wk.activities === null ? null : t('hist.count.activities', { n: wk.activities }),
+        strength: wk.strength > 0 ? weekMinutes(wk.strength) : null })
+      : t('chart.readout.volume', { date: dayLabel(wk.start), minutes: weekMinutes(wk.minutes),
+        rides: wk.rides === null ? null : t('unit.rides', { n: wk.rides }) });
     return { readout: { text: dropMissing(text, ' · '), x: xc(i) } };
   }
 

@@ -3,8 +3,13 @@
 // (12 weeks | 1 year, stacked by power zone), power curve (all time vs last 90 days), records (all time | this year |
 // 90 days), totals (week · month · year · all time) and the FTP card with its sheet. Demo rides never count. Pure
 // helpers are exported for tests/history-logic.test.mjs; the view reaches the app only through `ctx`.
+// 2.0 (PLAN §4.8, UX §5.6): workouts count as PLAN §3.10 says — the ring, the day strip's drawn workout mark, the
+// streaks' "Ride or work out" line, Minutes per week with its hatched Strength segment (the weekly-minutes rule, so a
+// week's bar is the ring's minutes), Workouts and Reps in Totals, the strength card after it; the "Ride 3 times" gate
+// of the bike cards counts rides only.
 
 import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum } from '../../core/format.js';
+import { countsIn, isRide, isStrength } from '../../core/activity.js';
 import { LIMITS, effectiveFtp } from '../../core/settings.js';
 import {
   BEST_WINDOWS, dailyLoad, eftp, formLabel, isDemoRide, isoWeekStart, periodTotals, records, rideTotals, streak,
@@ -80,16 +85,36 @@ export function ftpSuggestionModel(rides, settings, now = Date.now()) {
 }
 
 /**
- * Weeks for the minutes-per-week chart (UX §10.8): `count` ISO weeks ending with this one, minutes and minutes per
- * power zone of non-demo rides (metrics.periodTotals); the last week is the current one.
- * @param {object[]} rides
+ * Weeks for the minutes-per-week chart (UX §10.8): `count` ISO weeks ending with this one (metrics.periodTotals,
+ * non-demo); the last week is the current one. 2.0 (PLAN §3.10): a bar is the weekly-goal minutes — rides' moving
+ * time and workouts' work time, what the ring counts (`goalSec`) — stacked as rides' minutes per power zone
+ * (`zoneMinutes`), rides' minutes without zone data (`noZoneMinutes`) and the workouts' (`strengthMinutes`, the
+ * hatched segment); `activities` counts every record (a session once) for the readout.
+ * @param {object[]} rides every saved record, any kind
  * @param {number} now
  * @param {number} count 12 or 52
  */
 export function volumeWeeks(rides, now, count) {
   const list = periodTotals(rides, 'week', { now, count });
-  return list.map((w, i) => ({ start: w.start, minutes: w.seconds / 60, zoneMinutes: w.zoneSecs.map((s) => s / 60),
-    rides: w.rides, current: i === list.length - 1 }));
+  return list.map((w, i) => ({ start: w.start, minutes: w.goalSec / 60, zoneMinutes: w.zoneSecs.map((s) => s / 60),
+    noZoneMinutes: w.noZoneSecs / 60, strengthMinutes: w.strengthGoalSec / 60, rides: w.rides,
+    workouts: w.workouts, activities: w.activities, current: i === list.length - 1 }));
+}
+
+/**
+ * How many records open the trend cards (2.0): non-demo rides for the bike cards (power curve, Records: "Ride 3
+ * times"), records that count toward the weekly minutes for Minutes per week; `withWorkouts` — the history holds a
+ * non-demo workout (the Totals rows, the strength card, "Ride or work out" in the gate line).
+ * @param {object[]} records
+ * @returns {{ rides: number, weekly: number, withWorkouts: boolean }}
+ */
+export function trendCounts(records) {
+  const list = Array.isArray(records) ? records : [];
+  return {
+    rides: list.filter((r) => isRide(r) && !isDemoRide(r)).length,
+    weekly: list.filter((r) => countsIn(r, 'weeklyMinutes')).length,
+    withWorkouts: list.some((r) => isStrength(r) && !isDemoRide(r)),
+  };
 }
 
 /**
@@ -170,17 +195,20 @@ export function recordRows(rec, rides, { units = 'metric', now = Date.now() } = 
 }
 
 /**
- * Totals table columns (UX §5.6 item 8): this week, this month, this year, all time (non-demo rides).
- * @param {object[]} rides
+ * Totals table columns (UX §5.6 item 8): this week, this month, this year, all time (non-demo records). 2.0 (PLAN
+ * §3.10): time and calories of every kind, rides and distance of rides, the counted workouts and their reps.
+ * @param {object[]} rides every saved record, any kind
  * @param {number} [now]
- * @returns {{ label: string, rides: number, seconds: number, distance: number, kcal: number }[]}
+ * @returns {{ label: string, rides: number, seconds: number, distance: number, kcal: number, workouts: number,
+ *   reps: number }[]}
  */
 export function totalsColumns(rides, now = Date.now()) {
   const week = isoWeekStart(now);
   const year = new Date(new Date(now).getFullYear(), 0, 1).getTime();
   const pick = (label, range) => {
     const r = rideTotals(rides, range);
-    return { label, rides: r.rides, seconds: r.seconds, distance: r.distance, kcal: r.kcal };
+    return { label, rides: r.rides, seconds: r.seconds, distance: r.distance, kcal: r.kcal, workouts: r.workouts,
+      reps: r.reps };
   };
   return [
     pick('prog.totals.week', { from: week, to: addDays(week, 7) }),
@@ -300,7 +328,8 @@ class ProgressView {
     const now = Date.now();
     const settings = this.ctx.settings ?? {};
     const rides = this.rides;
-    const n = rides.filter((r) => !isDemoRide(r)).length;
+    const counts = trendCounts(rides);   // 2.0: the bike cards' gate counts rides only
+    const n = counts.rides;
     const cards = [
       this.ftpSuggestCard(rides, settings, now),
       this.goalCard(rides, settings, now),
@@ -309,7 +338,7 @@ class ProgressView {
       badgesCard(this.ctx, rides, settings, now),   // 1.4 badges (UX §5.6, §7.30): count + latest, opens #/badges
       yearCard(this.ctx, rides, now),   // 1.4 year in review: "2026 so far · 1240 km · 52 h" → #/year (UX §7.31)
       this.loadCard(rides, now),
-      this.minutesCard(rides, settings, now, n),
+      this.minutesCard(rides, settings, now, counts.weekly, counts.withWorkouts),
       this.curveCard(rides, now, n),
       this.recordsCard(rides, settings, now, n),
       this.totalsCard(rides, settings, now),
@@ -390,19 +419,21 @@ class ProgressView {
         h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onClick: () => this.openGoalEditor() },
           this.icon('edit'), t('prog.goal.edit'))),
       h('div', { class: 'daystrip', 'aria-hidden': 'true' }, wp.days.map((d, i) => h('span', {
-        class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today'] }, letters[i]))));
+        class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout'] }, letters[i]))));
   }
 
   streaksCard(rides, settings, now) {
     const { h } = this;
     const st = streak(rides, now, { weeklyMinutes: settings.goals?.weeklyMinutes });
+    // 2.0: "Ride or work out today to start one" once a workout keeps the streak (insights.streak().withWorkouts)
+    const zero = t(st.withWorkouts ? 'prog.streak.zeroBoth' : 'prog.streak.zero');
     const cell = (ic, n, unitKey, labelKey, best) => {
       const cp = countParts(t(unitKey, { n }), n);
       return h('section', { class: 'card streak', tabindex: 0, dataset: { metric: 'streak', value: cp.num, unit: cp.unit } },
         h('span', { class: 'streak__ic' }, this.icon(ic)),
         h('span', { class: 'streak__val' }, cp.num, h('span', null, cp.unit)),
         h('span', { class: 'streak__label' }, t(labelKey)),
-        h('span', { class: 'streak__best' }, n > 0 ? t('prog.streak.best', { value: best }) : t('prog.streak.zero')));
+        h('span', { class: 'streak__best' }, n > 0 ? t('prog.streak.best', { value: best }) : zero));
     };
     return h('div', { class: 'streaks' },
       cell('flame', st.days, 'unit.days', 'prog.streak.ride', st.bestDays),
@@ -441,10 +472,13 @@ class ProgressView {
       code && h('p', { class: 'load__note' }, t(`prog.advice.${code}`)));
   }
 
-  minutesCard(rides, settings, now, n) {
+  /** Minutes per week: 2.0 opens with 3 records that count toward the weekly minutes, rides or workouts. */
+  minutesCard(rides, settings, now, n, withWorkouts = false) {
     const { h } = this;
     const head = this.cardHead(t('prog.minutes.title'));
-    if (n < MIN_RIDES) return h('section', { class: 'card' }, head, this.placeholder(t('prog.empty')));
+    if (n < MIN_RIDES) {
+      return h('section', { class: 'card' }, head, this.placeholder(t(withWorkouts ? 'prog.emptyBoth' : 'prog.empty')));
+    }
     const weeksFor = (range) => volumeWeeks(rides, now, range === '1y' ? 52 : 12);
     const canvas = h('canvas', { class: 'chart__canvas' });
     const fig = h('figure', { class: 'chart', dataset: { chart: 'volume' } }, canvas);   // before the chart: it
@@ -513,18 +547,23 @@ class ProgressView {
     const cols = totalsColumns(rides, now);
     const unitOf = shortDistance(0, units).unit;
     const label = (key, unit = '') => h('td', null, t(key), unit && ' ', unit && h('span', { class: 'u-faint' }, unit));
+    // 2.0 (PLAN §4.8): Workouts and Reps once the history holds a workout, and what Time and Calories include
+    const strength = trendCounts(rides).withWorkouts;
     const rows = [
       [label('prog.totals.rides'), (c) => fmtInt(c.rides)],
+      strength && [label('prog.totals.workouts'), (c) => fmtInt(c.workouts)],
       [label('prog.totals.time'), (c) => totalsTime(c.seconds)],
       [label('prog.totals.distance', unitOf), (c) => shortDistance(c.distance, units).value],
+      strength && [label('prog.totals.reps'), (c) => fmtInt(c.reps)],
       [label('prog.totals.kcal', t('unit.kcal')), (c) => fmtInt(c.kcal)],
-    ];
+    ].filter(Boolean);
     const head = (text) => twoLines(text).flatMap((part, i) => (i ? [h('br'), part] : [part]));
     return h('section', { class: 'card' }, this.cardHead(t('prog.totals')),
       h('div', { class: 'totals' }, h('table', { class: 'table table--totals' },
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, t('prog.totals')),
           cols.map((c) => h('th', { scope: 'col', 'aria-label': t(c.label) }, head(t(c.label)))))),
-        h('tbody', null, rows.map(([first, fn]) => h('tr', null, first, cols.map((c) => h('td', null, fn(c)))))))));
+        h('tbody', null, rows.map(([first, fn]) => h('tr', null, first, cols.map((c) => h('td', null, fn(c)))))))),
+      strength && h('p', { class: 'dq totals__note' }, this.icon('info'), h('span', null, t('prog.totals.note'))));
   }
 
   ftpCard(settings, now) {

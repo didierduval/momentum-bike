@@ -4,6 +4,8 @@
 // 5-minute "Resume ride" escape hatch. The exported pure helpers build every displayed value (unit-tested in
 // tests/detail-logic.test.mjs); maths come from js/ride/metrics.js, copy from js/ui/strings.js, numbers from
 // js/core/format.js. The view itself only talks to `ctx` (db, ui, router, events, charts, dom, exporter).
+// 2.0 (PLAN §4.8): a record of any other kind (a workout) is drawn by views/strength-detail.js; a ride's "first ride"
+// and its bests compare rides only, and "Apply to earlier rides" rewrites rides only.
 
 import {
   DASH, EN_DASH, PRECISION, distance, fmtClock, fmtCountdown, fmtDec, fmtDuration, fmtInt, fmtSigned, fmtWkg,
@@ -309,9 +311,11 @@ export function insightModel(ride, rides, settings, now = Date.now()) {
   const demo = isDemoRide(ride);
   const list = Array.isArray(rides) ? rides.filter(Boolean) : [];
   const all = ride && !list.some((r) => r.id === ride.id) ? [...list, ride] : list;
-  const earlier = all.filter((r) => r.id !== ride?.id && !isDemoRide(r) && isNum(r.startedAt)
+  // 2.0 (PLAN §3.10): "a first ride" compares rides only; the week line counts what the week card counts
+  const earlier = all.filter((r) => r.id !== ride?.id && isRide(r) && !isDemoRide(r) && isNum(r.startedAt)
     && r.startedAt < ride?.startedAt);
-  const hasPr = (Array.isArray(ride?.achievements) ? ride.achievements : []).some((a) => a?.type === 'pr');
+  const hasPr = (Array.isArray(ride?.achievements) ? ride.achievements : []).some((a) => a?.type === 'pr'
+    && PR_KEYS.includes(a.key));
   const sameWeek = isNum(ride?.startedAt) && isoWeekStart(ride.startedAt) === isoWeekStart(now);
   const week = sameWeek ? weekProgress(all, settings?.goals?.weeklyMinutes, now) : null;
   const codes = insights({ ...s, load: isNum(s.tss) ? s.tss : null },
@@ -767,7 +771,8 @@ class DetailView {
     }
     if (!isRide(ride)) {   // 2.0: a workout's summary or detail is views/strength-detail.js's (H10)
       if (typeof this.offKind === 'function') this.offKind();
-      this.offKind = (this.isSummary ? renderStrengthSummary : renderStrengthDetail)(this.root, ride, this.ctx);
+      this.offKind = (this.isSummary ? renderStrengthSummary : renderStrengthDetail)(this.root, ride, this.ctx,
+        { streams: sampleCount(streams) > 0 ? streams : null, records: Array.isArray(rides) ? rides : [] });
       return;
     }
     this.ride = ride;
@@ -847,10 +852,11 @@ class DetailView {
   topbar() {
     const { h, icon } = this;
     if (this.isSummary) {
+      // 2.0: the title waits for the record (a workout's summary says "Workout saved", views/strength-detail.js)
       return h('header', { class: 'topbar' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.close'), onClick: () => this.done() },
           icon('close')),
-        h('span', { class: 'topbar__title' }, icon('check'), t('sum.saved')),
+        h('span', { class: 'topbar__title' }, this.ride && icon('check'), this.ride && t('sum.saved')),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('sum.share'), 'aria-haspopup': 'dialog',
           disabled: !this.ride, onClick: () => this.openShareSheet() }, icon('share')));
     }
@@ -1721,14 +1727,15 @@ async function undoDelete(ctx, removed, from, back) {
 
 /**
  * "Apply to earlier rides" after taking the FTP suggestion: metrics.recomputeRide() on every saved ride with the
- * current settings, written in small batches (streams are written back only when power was re-estimated).
+ * current settings, written in small batches (streams are written back only when power was re-estimated). 2.0
+ * (PLAN §3.10): rides only — a workout or any other kind of record is never rewritten.
  * @param {object} ctx app context
  * @returns {Promise<number>} rides updated
  */
 export async function recalculateAll(ctx) {
   let done = 0;
   try {
-    const list = await ctx.db.rides.list();
+    const list = (await ctx.db.rides.list()).filter(isRide);
     for (let i = 0; i < list.length; i += 8) {
       const batch = [];
       const streamsById = new Map();

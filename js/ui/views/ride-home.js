@@ -26,6 +26,7 @@ import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.
 import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
 import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
 import { mountWhatsNew } from '../whats-new.js';   // 2.0 what's new (UX §9.27, PLAN §4.10): its card fills a slot here
+import { isRide } from '../../core/activity.js';   // 2.0 (PLAN §3.10): "Last ride" counts rides only
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -203,15 +204,17 @@ export function liveParts(stats, power) {
 export function streakLine(st, week) {
   const monday = week.daysLeft === 7;
   if (monday && week.minutes === 0 && !st.thisWeekMet && st.weeks === 0) return { title: t('streak.fresh'), sub: '' };
-  if (!(st.days > 0)) return { title: t('streak.start'), sub: '' };
+  // 2.0: "Ride or work out today to start a streak" once a workout keeps the streak (insights.streak().withWorkouts)
+  if (!(st.days > 0)) return { title: t(st.withWorkouts ? 'streak.startBoth' : 'streak.start'), sub: '' };
   const next = t(st.todayCounted ? 'streak.tomorrow' : 'streak.makeIt', { n: st.days + 1 });
   return { title: t('streak.days', { n: st.days }), sub: next };
 }
 
 /**
  * Everything the week card shows (UX §5.1.4): ring fill, centre, big line, sub-line, compact line, streak line and
- * the day strip (a day is done at ≥ 10 min, the streak rule). Demo rides never count.
- * @param {object[]} rides saved rides (any order)
+ * the day strip (a day is done at ≥ 10 min, the streak rule). Demo rides never count. 2.0: a day of the strip with
+ * a counted workout carries `workout` (its drawn mark, PLAN §9).
+ * @param {object[]} rides saved records (any order, any kind)
  * @param {{ weeklyMinutes?: number, now?: number, locale?: string }} [opts]
  */
 export function weekModel(rides, { weeklyMinutes = 150, now = Date.now(), locale = DATE_LOCALE } = {}) {
@@ -231,7 +234,7 @@ export function weekModel(rides, { weeklyMinutes = 150, now = Date.now(), locale
     streak: streakLine(st, w),
     days: w.days.map((d) => {
       const [y, m, day] = d.date.split('-').map(Number);
-      return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today };
+      return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today, workout: d.workout === true };
     }),
   };
 }
@@ -259,14 +262,15 @@ export function greetDate(now = Date.now(), locale = DATE_LOCALE) {
 }
 
 /**
- * "Last ride yesterday" from the newest non-demo ride, or "No rides yet" (UX §5.1.3 known bike).
- * @param {object[]} rides
+ * "Last ride yesterday" from the newest non-demo ride, or "No rides yet" (UX §5.1.3 known bike). 2.0: rides only —
+ * a workout is no ride.
+ * @param {object[]} rides every saved record
  * @param {number} [now]
  */
 export function lastRideText(rides, now = Date.now()) {
   let last = null;
   for (const r of Array.isArray(rides) ? rides : []) {
-    if (r && !isDemoRide(r) && isNum(r.startedAt) && (last === null || r.startedAt > last)) last = r.startedAt;
+    if (r && isRide(r) && !isDemoRide(r) && isNum(r.startedAt) && (last === null || r.startedAt > last)) last = r.startedAt;
   }
   return last === null ? t('bike.noRides') : t('bike.lastRide', { day: inlineDay(fmtDayLabel(last, now)) });
 }
@@ -540,7 +544,8 @@ function createHome(root, ctx, params) {
         go();
       },
     }, ringEl(m, compact), text, !compact && h('div', { class: 'daystrip', 'aria-hidden': 'true' },
-      m.days.map((d) => h('span', { class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today'] }, d.letter))));
+      m.days.map((d) => h('span', { class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today',
+        d.workout && 'has-workout'] }, d.letter))));
     swapEl(weekEl, el);
     weekEl = el;
   };
