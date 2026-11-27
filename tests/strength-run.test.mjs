@@ -233,7 +233,14 @@ test('setOptions: "Move on by itself" back on starts a set that only waited for 
   assert.equal(r.rec.setOptions({ prepSec: 5 }), true);
   assert.equal(r.stats().remainingSec, 1);
   r.run(1);
-  assert.equal(r.stats().phase, 'await', 'after the get-ready the first timed set waits (Move on by itself off)');
+  // 2.0 I1: Move on by itself off waits after a rest only — after the get-ready the first timed set starts by itself
+  assert.equal(r.stats().phase, 'work', 'after the get-ready the first timed set starts by itself');
+  r.run(20);
+  assert.equal(r.stats().wait, 'done', 'it waits at 0:00 for Done');
+  r.rec.completeSet();
+  r.run(15);
+  assert.equal(r.stats().phase, 'await', 'after the rest the next timed set waits for Start');
+  assert.equal(r.stats().waitCause, 'autoNext');
   assert.equal(r.rec.setOptions({ autoNext: true }), true);
   assert.equal(r.stats().phase, 'work');
   assert.equal(r.stats().leadInSec, 3);
@@ -1108,9 +1115,12 @@ test('finish: null with no done set (the workout goes on); the record of PLAN §
   assert.equal(result.streams, null);
   assert.equal(result.snapshot.kind, 'momentum-strength');
   assert.deepEqual(r.summaries[0].steps.length, 6, 'summarizeStrength gets the run: steps, sets, totals');
-  assert.equal(r.summaries[0].workSec, 10);
+  // 2.0 I1: the open set is not logged, but its 7 s counted are work, as the player showed them (live = saved)
+  assert.equal(r.summaries[0].workSec, 10 + 7);
+  assert.equal(r.summaries[0].openWorkSec, 7);
   assert.equal(r.summaries[0].clockSec, 52);
-  assert.equal(record.summary.workSec, 10);
+  assert.equal(record.summary.workSec, 17);
+  assert.equal(record.strength.totals.workSec, 17);
   assert.equal(r.rec.state, 'finished');
   assert.equal(r.rec.snapshot(), null);
   assert.equal(r.rec.finish(), null);

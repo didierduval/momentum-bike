@@ -184,7 +184,7 @@ test('backupReminder: never backed up — due from the third non-demo ride', () 
   const three = [...two, ride(at(2026, 11, 5))];
   const due = HC.backupReminder({ rides: three, now: NOW });
   assert.deepEqual(due, { kind: 'never', rides: 3, days: null });
-  assert.deepEqual(HC.backupCopy(due), { title: 'Back up your rides',
+  assert.deepEqual(HC.backupCopy(due), { title: 'Back up your activities',
     body: "They're only stored on this phone. Save a copy in case it's lost or reset." });
   assert.equal(HC.backupReminder({ now: NOW }), null);
   assert.equal(HC.backupCopy(null), null);
@@ -198,9 +198,9 @@ test('backupReminder: an old backup with rides since is due; without new rides i
   const due = HC.backupReminder({ rides: [...before, ...since], lastBackupAt: backedUp, now: NOW });
   assert.deepEqual(due, { kind: 'old', rides: 2, days: 40 });
   assert.deepEqual(HC.backupCopy(due), { title: 'Time for a backup',
-    body: "Your last backup was 40 days ago, and you've ridden 2 times since." });
+    body: "Your last backup was 40 days ago, and you've trained 2 times since." });
   assert.equal(HC.backupCopy({ kind: 'old', rides: 1, days: 31 }).body,
-    "Your last backup was 31 days ago, and you've ridden once since.");
+    "Your last backup was 31 days ago, and you've trained once since.");
   assert.equal(HC.backupReminder({ rides: before, lastBackupAt: backedUp, now: NOW }), null, 'nothing new since');
   assert.equal(HC.backupReminder({ rides: [...before, ride(at(2026, 11, 20), { demo: true })], lastBackupAt: backedUp,
     now: NOW }), null, 'only a demo ride since');
@@ -309,11 +309,11 @@ test('copy: the strings, word for word in UX_SPEC §9.2 (recap) and §9.12 (back
     'recap.coach.less': '{time} less than the week before. Rest counts too.',
     'recap.coach.same': 'About the same as the week before. Steady does it.',
     'recap.coach.first': 'Your first week with Momentum. Good start.',
-    'backup.nudge.title': 'Back up your rides',
+    'backup.nudge.title': 'Back up your activities',
     'backup.nudge.body': "They're only stored on this phone. Save a copy in case it's lost or reset.",
     'backup.nudge.oldTitle': 'Time for a backup',
-    'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've ridden {n} times since.",
-    'backup.nudge.oldBody.one': "Your last backup was {days} days ago, and you've ridden once since.",
+    'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've trained {n} times since.",
+    'backup.nudge.oldBody.one': "Your last backup was {days} days ago, and you've trained once since.",
     'backup.nudge.go': 'Back up now',
   };
   for (const [key, text] of Object.entries(want)) {

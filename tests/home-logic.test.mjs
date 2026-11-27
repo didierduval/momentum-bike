@@ -151,7 +151,7 @@ test('streakLine wording (UX §5.1.4)', () => {
   assert.deepEqual(streakLine({ days: 0, todayCounted: false, weeks: 0, thisWeekMet: false }, week),
     { title: 'Ride today to start a streak', sub: '' });
   assert.deepEqual(streakLine({ days: 3, todayCounted: false, weeks: 0, thisWeekMet: false }, week),
-    { title: '3-day streak', sub: 'Ride today to make it 4' });
+    { title: '3-day streak', sub: 'Ride or work out today to make it 4' });
   assert.deepEqual(streakLine({ days: 4, todayCounted: true, weeks: 0, thisWeekMet: false }, week),
     { title: '4-day streak', sub: 'Back tomorrow to make it 5' });
   const monday = { daysLeft: 7, minutes: 0 };

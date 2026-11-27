@@ -69,7 +69,7 @@ export const STRINGS = Object.freeze({
   'week.ringCentre': 'of {goal} min',
   'week.compact': '{value} of {goal} min this week',
   'streak.days': '{n}-day streak',
-  'streak.makeIt': 'Ride today to make it {n}',
+  'streak.makeIt': 'Ride or work out today to make it {n}',
   'streak.tomorrow': 'Back tomorrow to make it {n}',
   'streak.start': 'Ride today to start a streak',
   'streak.fresh': 'New week, fresh ring.',
@@ -83,11 +83,11 @@ export const STRINGS = Object.freeze({
   'recap.coach.less': '{time} less than the week before. Rest counts too.',
   'recap.coach.same': 'About the same as the week before. Steady does it.',
   'recap.coach.first': 'Your first week with Momentum. Good start.',
-  'backup.nudge.title': 'Back up your rides',
+  'backup.nudge.title': 'Back up your activities',
   'backup.nudge.body': "They're only stored on this phone. Save a copy in case it's lost or reset.",
   'backup.nudge.oldTitle': 'Time for a backup',
-  'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've ridden {n} times since.",
-  'backup.nudge.oldBody.one': "Your last backup was {days} days ago, and you've ridden once since.",
+  'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've trained {n} times since.",
+  'backup.nudge.oldBody.one': "Your last backup was {days} days ago, and you've trained once since.",
   'backup.nudge.go': 'Back up now',
   'today.title': "Today's ride",
   'today.change': 'Change',
@@ -694,7 +694,7 @@ export const STRINGS = Object.freeze({
   'explain.weeklyGoal.text': "Minutes of riding this week, plus the time you spent exercising in workouts (rests don't count), Monday to Sunday. WHO advises 150–300 minutes of moderate aerobic activity a week, such as riding, and strength exercises on 2 or more days.",
   'explain.weeklyGoal.how': "Demo rides don't count.",
   'explain.streak.title': 'Streaks',
-  'explain.streak.text': 'Ride streak: days in a row with at least 10 minutes of riding. Goal streak: weeks in a row you reached your weekly goal.',
+  'explain.streak.text': 'Day streak: days in a row with at least 10 minutes of riding, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal.',
   'explain.streak.how': 'Today still counts until midnight.',
   'explain.fitness.title': 'Fitness · CTL',
   'explain.fitness.text': 'Your training load averaged over the last six weeks. It rises slowly as you train regularly.',
@@ -1327,7 +1327,7 @@ export const STRINGS = Object.freeze({
   // 1.4 Badges (UX §5.6.1, §7.30, ARCHITECTURE §10 D26): the Progress card, the Badges page, the summary's badge header
   // and achievement cards (copy deck §9.9.1)
   'badge.title': 'Badges',
-  'badge.lead': "Milestones from your rides, and the next one to aim for. Demo rides don't count.",
+  'badge.lead': "Milestones from your rides and workouts, and the next one to aim for. Demo rides don't count.",
   'badge.count': '{earned} of {total} earned',
   'badge.group.rides': 'Rides',
   'badge.group.distance': 'Distance',
@@ -2104,7 +2104,8 @@ export const STRINGS = Object.freeze({
   'run.saveErr.body': "Your phone's storage is full. Free some space, then try again. The workout is safe until then.",
   'run.saveErr.bodyUnsafe': "It isn't saved on this phone yet. Keep Momentum open, free some space, then try again.",
   'run.persist.toast': 'Workouts are stored on this phone. Back them up in Settings.',
-  'run.update.later': 'The new version installs after your workout.',
+  'run.update.later': 'The new version is offered again after your workout.',
+  'run.recover.failed': "This workout couldn't be resumed. Your saved rides and workouts are safe.",   // 2.0 I1
   // ── end H5 ──
 
   // ── 2.0 · H8 Player logic and sound (UX §9.23) ──

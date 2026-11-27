@@ -1449,7 +1449,7 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 │ 25 min more than the week before. Keep it rolling. │  .recap__coach
 └────────────────────────────────────────────────────┘
 ┌ .backup-nudge (a backup is due, §7.20) ───────────┐  1.1: under the recap when both show
-│ [↓] Back up your rides                             │
+│ [↓] Back up your activities                        │
 │     They're only stored on this phone. Save a copy │
 │     in case it's lost or reset.                    │
 │     [Back up now]  [Later]                         │  .btn.btn--sm · .btn--ghost.btn--sm
@@ -1464,7 +1464,7 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 │ ( 65 )   THIS WEEK                                 │  ring 120
 │ (of 150) 85 min to go                              │
 │  min     5 days left · about 17 min a day          │
-│          [flame] 3-day streak · Ride today to make it 4
+│          [flame] 3-day streak · Ride or work out today to make it 4
 │ [M][T][W][T][F][S][S]                               │  .daystrip
 └────────────────────────────────────────────────────┘
 ┌ .today ── TODAY'S RIDE ─────────────────── Change ┐
@@ -2402,8 +2402,8 @@ A sub-page of Progress, opened from its Badges card. `.topbar`: back `.icon-btn`
 previous in-app entry, else `#/progress`) · "Badges" (`badge.title`, the page's `h1`) · an empty right cell that keeps
 the title centred. The tab bar stays, with Progress current; while a ride is active the router sends `#/badges` to
 `#/ride` (§3.2). The body, top to bottom:
-1. `.badges-lead`: the count "10 of 30 earned" (`badge.count`) and the line `badge.lead` ("Milestones from your rides,
-   and the next one to aim for. Demo rides don't count.").
+1. `.badges-lead`: the count "10 of 30 earned" (`badge.count`) and the line `badge.lead` ("Milestones from your rides
+   and workouts, and the next one to aim for. Demo rides don't count.").
 2. One `.badges-group` card per group, in page order — Rides · Distance · Time · Streaks · Longest ride
    (`badge.group.*`) — headed by its title and its count ("2 of 7", `badge.group.count`):
    - the badges earned, smallest first, in a three-column grid of `.badges-tile` buttons: the sunset medal with the
@@ -3112,9 +3112,9 @@ banner (§5.7). Neither shows during a ride.
 - **Due:** never backed up and at least 3 non-demo rides saved — or the last backup at least 30 days old (calendar
   days, local time) with at least one non-demo ride started after it. The last backup is `data.lastBackupAt`, the
   date every backup (Settings › Back up everything, History › Back up all rides) saves; a restore onto a phone without one brings the backup's.
-- **Words:** never backed up: "Back up your rides" / "They're only stored on this phone. Save a copy in case it's lost
-  or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've ridden 9 times
-  since." (one ride: "… you've ridden once since.").
+- **Words:** never backed up: "Back up your activities" / "They're only stored on this phone. Save a copy in case it's
+  lost or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've trained 9 times
+  since." (one ride or workout: "… you've trained once since."; 2.0: rides and workouts count alike, §7.38).
 - **Buttons:** "Back up now" runs Settings' own backup, `backupAllRides()` — the `momentum-backup-YYYY-MM-DD.json`
   download, `data.lastBackupAt` = now, the toast "Backup saved to Downloads." — busy (spinner, no repeat taps) while
   the file is built, the error toast if it fails. On Ride home it is a `.btn.btn--sm` (the bike card holds the view's
@@ -4353,8 +4353,8 @@ the rig `tests/strength-rig.mjs`).
   at 0:00 as "Time · tap Done" until Done. When no countdown of 5 s or more came just before it (after a rep set, a short
   rest, a skipped rest, a Start or a Resume), its own 3-2-1 lead-in comes first, inside the set; the lead-in is not work
   time. Done early logs the seconds held (a "partial" set; at 0 s it is skipped). With Move on by itself off, a timed set
-  that would start by itself after a get-ready, rest or switch waits for Start instead (turning the option back on starts
-  it).
+  that would start by itself after a rest waits for Start instead (turning the option back on starts it); after the
+  get-ready or a side switch it starts by itself, as with the option on.
 - **A rep set, Wait for Done** (`strength.repSets` 'tap', the default) opens at once and counts up; Done logs the
   target reps (the "what you did" row fixes the count) and its seconds. Per side: Done on the left goes to the right at
   once ("Switch sides." is said), no switch countdown.
@@ -4382,7 +4382,9 @@ the rig `tests/strength-rig.mjs`).
   open. 300 s waiting for Start does the same, so a forgotten workout still ends by the 60-minute rule.
 - **Time that counts.** Work time = the seconds of done and partial sets (what the weekly minutes count, the rider's
   R2); active time = work, get-ready, lead-ins, switches and each rest up to its plan (with the rider's ±15 s) + 60 s —
-  waiting for Start counts as rest; pauses never count. A skipped set counts nothing.
+  waiting for Start counts as rest; pauses never count. A skipped set adds no work time; the seconds spent in it before
+  Skip stay active time, as a rest left by Back stays rest. The saved workout keeps the clock's totals (the record's
+  `strength.totals`), so its summary shows exactly the times the player showed.
 - **The away rule.** While the page is hidden (another app, the power button, the screen timing out; js/app.js reports
   it from its visibility, freeze, resume and pagehide handlers) or stalled (a second processed more than 2.5 s after it
   ended), **no work step ever starts by itself**: it waits. Get-ready, rests and switches run on, each rest still
@@ -4401,10 +4403,10 @@ the rig `tests/strength-rig.mjs`).
   later sets of that exercise in this workout.
 - **The end.** After the last step the workout is complete: the clock stops, "Workout done" plays and the player saves
   it. A workout with no done set has nothing to save ("Nothing to save yet": Discard · Keep going); an open set is not
-  logged. When the end comes during a pause (Skip this exercise on the last one), the pause up to it is part of the
-  workout and the time after it is not; Back or an Undo from the end takes the workout back to that set, and the time it
-  stood complete counts as paused — so the workout clock and the paused time always add up to the time from Start to the
-  end.
+  logged, but the work seconds it counted stay work time. When the end comes during a pause (Skip this exercise on the
+  last one), the pause up to it is part of the workout and the time after it is not; Back or an Undo from the end takes
+  the workout back to that set, and the time it stood complete counts as paused — so the workout clock and the paused
+  time always add up to the time from Start to the end.
 - **Recovery.** The engine's snapshot (kv 'activeStrength', every 5 s and on every set, step, pause, hide, freeze and
   pagehide) restores **paused**: a rest keeps its time left, a timed set (or a rep set that ends on its own) comes back
   waiting for Start with its full time (nobody knows whether the rider held through the gap), an open rep set comes back
@@ -4628,7 +4630,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `week.ringCentre` | of {goal} min |
 | `week.compact` | {value} of {goal} min this week |
 | `streak.days` | {n}-day streak |
-| `streak.makeIt` | Ride today to make it {n} |
+| `streak.makeIt` | Ride or work out today to make it {n} |
 | `streak.tomorrow` | Back tomorrow to make it {n} |
 | `streak.start` | Ride today to start a streak |
 | `streak.startBoth` | Ride or work out today to start a streak |
@@ -4906,7 +4908,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `onTarget` | On target | Time your power was inside {zoneShort} ({low}–{high} W). Recipe for your bike: {recipe}. | Counts every second with 3-second power inside the band. |
 | `goal` | Ride goal | Your goal for this ride: {goal}. The ring fills as you go; the ride never stops on its own. | — |
 | `weeklyGoal` | Weekly goal | Minutes of riding this week, plus the time you spent exercising in workouts (rests don't count), Monday to Sunday. WHO advises 150–300 minutes of moderate aerobic activity a week, such as riding, and strength exercises on 2 or more days. | Demo rides don't count. |
-| `streak` | Streaks | Ride streak: days in a row with at least 10 minutes of riding. Goal streak: weeks in a row you reached your weekly goal. | Today still counts until midnight. |
+| `streak` | Streaks | Day streak: days in a row with at least 10 minutes of riding, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal. | Today still counts until midnight. |
 | `fitness` | Fitness · CTL | Your training load averaged over the last six weeks. It rises slowly as you train regularly. | Exponential average of daily training load over 42 days. |
 | `fatigue` | Fatigue · ATL | Your training load averaged over the last week. It jumps after hard days and drops with rest. | Exponential average over 7 days. |
 | `form` | Form · TSB | Fitness minus fatigue, as of yesterday. Positive means fresh; slightly negative means you're building; very negative means time to rest. | Yesterday's fitness − yesterday's fatigue. |
@@ -5046,7 +5048,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 
 | Key | Text |
 |---|---|
-| `badge.title` / `badge.lead` | Badges / Milestones from your rides, and the next one to aim for. Demo rides don't count. |
+| `badge.title` / `badge.lead` | Badges / Milestones from your rides and workouts, and the next one to aim for. Demo rides don't count. |
 | `badge.count` / `badge.next` | {earned} of {total} earned / Next |
 | `badge.group.rides` / `.distance` / `.time` / `.streak` / `.longest` | Rides / Distance / Time / Streaks / Longest ride |
 | `badge.group.count` / `badge.allDone` | {earned} of {total} / You've earned every badge in this group. |
@@ -5155,9 +5157,9 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `window.title` / `window.body` / `window.use` | Momentum is open in another window / Use that window, or move Momentum here. / Use here |
 | `err.generic` | Something went wrong. Try again — your rides are safe. |
 | `export.saved` | Saved to Downloads. |
-| `backup.nudge.title` / `backup.nudge.body` | Back up your rides / They're only stored on this phone. Save a copy in case it's lost or reset. |
+| `backup.nudge.title` / `backup.nudge.body` | Back up your activities / They're only stored on this phone. Save a copy in case it's lost or reset. |
 | `backup.nudge.oldTitle` / `backup.nudge.go` | Time for a backup / Back up now |
-| `backup.nudge.oldBody` (`.one`) | Your last backup was {days} days ago, and you've ridden {n} times since. (`.one`: Your last backup was {days} days ago, and you've ridden once since.) |
+| `backup.nudge.oldBody` (`.one`) | Your last backup was {days} days ago, and you've trained {n} times since. (`.one`: Your last backup was {days} days ago, and you've trained once since.) |
 | `diag.title` / `diag.copy` / `diag.copied` / `diag.back` / `diag.noBike` | Diagnostics / Copy report / Report copied / Back to ride / No bike connected. Connect one to see live data. |
 | `diag.sections` | Connection · What your bike shares · Live values · Power check · Machine status · Log · Bluetooth services · Tools |
 | `diag.caps.declared` / `.seen` / `.used` | Declared / Seen in data / Used as |
@@ -5613,7 +5615,8 @@ own workout's typed name, a library workout's `sw.<id>.name`, else `run.workout`
 the exercises as the player's header does — the items of a round, so a circuit of 3 rounds of 6 has 6 and an
 exercise that comes twice in a round counts twice; `{time}` is the workout clock so far. The wake
 toast shows once per workout, only when the screen wake lock was refused (a workout always asks for it, whatever Keep
-screen on says).
+screen on says). A Resume workout that cannot put the workout back says `run.recover.failed` (not `err.generic`, whose
+"your rides are safe" is a ride's line).
 
 | Key | Text |
 |---|---|
@@ -5632,7 +5635,8 @@ screen on says).
 | `run.saveErr.body` | Your phone's storage is full. Free some space, then try again. The workout is safe until then. |
 | `run.saveErr.bodyUnsafe` | It isn't saved on this phone yet. Keep Momentum open, free some space, then try again. |
 | `run.persist.toast` | Workouts are stored on this phone. Back them up in Settings. |
-| `run.update.later` | The new version installs after your workout. |
+| `run.update.later` | The new version is offered again after your workout. |
+| `run.recover.failed` | This workout couldn't be resumed. Your saved rides and workouts are safe. |
 
 ### 9.24 Player voice (2.0)
 The F3 block of `js/i18n/en.js`: what the player says (§7.37), from `js/train/strength-cues.js`, rendered by
