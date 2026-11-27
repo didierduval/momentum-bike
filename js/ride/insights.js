@@ -1,8 +1,18 @@
 // History maths (pure, no DOM): goal progress, ISO weeks and local days (calendar arithmetic, DST-safe —
 // never 86 400 s steps), weekly goal, streaks, eFTP, training load (CTL / ATL / TSB), totals, records,
 // achievements, the celebration level and the insight codes (CONTRACT_CHANGES §4.3–4.4, UX §5.4, §7.13–7.14,
-// §9.7). Demo rides (source 'sim') never count. Insights return codes; js/ui/strings.js writes the English.
+// §9.7). Demo records (source 'sim') never count. Insights return codes; js/ui/strings.js writes the English.
 // Re-exported by js/ride/metrics.js; import from there.
+// 2.0 (ARCHITECTURE §10 D32, D38; UX §7.38): the history holds every kind of activity record, and each number applies
+// the counting policy of js/core/activity.js inside: the weekly minutes, the day streak and the goal streak count the
+// weekly-goal time (activity.goalSec: a ride's moving time, a workout's work time) and a counted workout keeps its
+// day; training load, time and calories count every kind; ride counts, distance, power, eFTP, live bests, the Records
+// card and ride PRs count rides only. A list of rides only gives exactly the 1.x numbers.
+
+import {
+  DONE_STATUSES, WEEKLY_RULE, activeSec, comboKey, counted, doneSets, goalSec, isCountedWorkout, isDemo, isRide,
+  isStrength, streakDayKeys,
+} from '../core/activity.js';
 
 /** Best-effort windows in seconds (Summary.best.power keys). */
 export const BEST_WINDOWS = Object.freeze([5, 60, 300, 1200, 3600]);
@@ -74,34 +84,40 @@ function windowStart(now, days) {
 // ---- ride accessors ------------------------------------------------------------------------------
 
 /**
- * True for demo rides (simulated bike), which are excluded from every progress number.
+ * True for demo records (the simulated bike, seeded demo data), which are excluded from every progress number:
+ * js/core/activity.js isDemo, the one demo rule for every kind (2.0; ARCHITECTURE §10 D32).
  * @param {object} ride
  */
-export function isDemoRide(ride) {
-  return ride?.source === 'sim';
+export { isDemo as isDemoRide } from '../core/activity.js';
+
+/** Counted records of every kind (activity.counted: not demo, a finite start), oldest first. */
+function countedAll(records) {
+  return (Array.isArray(records) ? records : []).filter(counted).sort((a, b) => a.startedAt - b.startedAt);
 }
 
-/** Non-demo rides with a valid start, oldest first. */
+/** Non-demo rides with a valid start, oldest first: what the ride numbers count (PLAN §3.10). */
 function countedRides(rides) {
-  return (Array.isArray(rides) ? rides : [])
-    .filter((r) => r && !isDemoRide(r) && isNum(r.startedAt))
-    .sort((a, b) => a.startedAt - b.startedAt);
+  return countedAll(rides).filter(isRide);
 }
 
-const movingOf = (ride) => Math.max(0, num(ride?.summary?.movingSec) ?? 0);
+/** What a record adds to the weekly goal under `rule` (activity.goalSec; R2 = 'work'). */
+const goalOf = (rule) => (r) => goalSec(r, { rule });
 
-function secondsBy(rides, keyOf) {
+function secondsBy(records, keyOf, secOf) {
   const map = new Map();
-  for (const r of rides) {
+  for (const r of records) {
     const key = keyOf(r.startedAt);
-    map.set(key, (map.get(key) ?? 0) + movingOf(r));
+    map.set(key, (map.get(key) ?? 0) + secOf(r));
   }
   return map;
 }
 
-const secondsByDay = (rides) => secondsBy(rides, localDayKey);
-const secondsByWeek = (rides) => secondsBy(rides, (ms) => localDayKey(isoWeekStart(ms)));
+const secondsByDay = (records, rule) => secondsBy(records, localDayKey, goalOf(rule));
+const secondsByWeek = (records, rule) => secondsBy(records, (ms) => localDayKey(isoWeekStart(ms)), goalOf(rule));
 const weekMinutes = (sec) => Math.floor(sec / 60);
+
+/** Local days ('YYYY-MM-DD') with a counted workout (≥ 3 done sets, not demo). */
+const workoutDays = (records) => new Set(records.filter(isCountedWorkout).map((r) => localDayKey(r.startedAt)));
 
 // ---- goals and weeks -----------------------------------------------------------------------------
 
@@ -135,20 +151,28 @@ export function goalProgress(goal, stats) {
 }
 
 /**
- * Weekly goal progress for the ISO week (Monday–Sunday, local time) containing `now`. Minutes are whole
- * moving minutes of non-demo rides started that week (+ extraSec, the live ride, counted today).
- * @param {object[]} rides
+ * Weekly goal progress for the ISO week (Monday–Sunday, local time) containing `now`. Minutes are whole minutes of
+ * weekly-goal time of the non-demo records started that week (+ extraSec, the live ride, counted today): a ride's
+ * moving time and a workout's work time (activity.goalSec, the rider's R2; unknown kinds add nothing). A day is done
+ * at ≥ minMinutes of that time, or with a counted workout (the day-streak rule; not under rule 'rides'); `workout`
+ * marks a day with a counted workout (the day strip's mark).
+ * @param {object[]} rides every saved record, any kind
  * @param {number} weeklyMinutes
  * @param {number} now epoch ms
- * @param {{ extraSec?: number, minMinutes?: number }} [opts] minMinutes: a day is done at ≥ this (streak rule)
+ * @param {{ extraSec?: number, minMinutes?: number, rule?: 'work'|'active'|'rides' }} [opts] minMinutes: a day is
+ *   done at ≥ this (streak rule); rule: what a workout adds (activity.WEEKLY_RULES, default the rider's answer)
  * @returns {{ minutes: number, goal: number, pct: number, remaining: number, daysLeft: number, perDay: number,
- *   met: boolean, days: { date: string, minutes: number, done: boolean, today: boolean, future: boolean }[] }}
+ *   met: boolean, days: { date: string, minutes: number, done: boolean, today: boolean, future: boolean,
+ *   workout: boolean }[] }}
  */
-export function weekProgress(rides, weeklyMinutes, now = Date.now(), { extraSec = 0, minMinutes = 10 } = {}) {
+export function weekProgress(rides, weeklyMinutes, now = Date.now(),
+  { extraSec = 0, minMinutes = 10, rule = WEEKLY_RULE } = {}) {
   const goal = posNum(weeklyMinutes) ?? DEFAULT_WEEKLY_MINUTES;
   const monday = isoWeekStart(now);
   const todayKey = localDayKey(now);
-  const byDay = secondsByDay(countedRides(rides));
+  const list = countedAll(rides);
+  const byDay = secondsByDay(list, rule);
+  const worked = workoutDays(list);
   const extra = posNum(extraSec) ?? 0;
   let totalSec = 0;
   const days = [];
@@ -156,8 +180,9 @@ export function weekProgress(rides, weeklyMinutes, now = Date.now(), { extraSec 
     const date = localDayKey(addDays(monday, i));
     const sec = (byDay.get(date) ?? 0) + (date === todayKey ? extra : 0);
     totalSec += sec;
-    days.push({ date, minutes: Math.floor(sec / 60), done: sec >= minMinutes * 60, today: date === todayKey,
-      future: date > todayKey });
+    const workout = worked.has(date);
+    days.push({ date, minutes: Math.floor(sec / 60), done: sec >= minMinutes * 60 || (workout && rule !== 'rides'),
+      today: date === todayKey, future: date > todayKey, workout });
   }
   const minutes = weekMinutes(totalSec);
   const remaining = Math.max(0, goal - minutes);
@@ -188,34 +213,39 @@ function longestRun(set, step) {
   return best;
 }
 
-function streakDays(rides, minMinutes) {
-  const set = new Set();
-  for (const [key, sec] of secondsByDay(rides)) if (sec >= minMinutes * 60) set.add(key);
-  return set;
+/**
+ * The days that keep a day streak (activity.streakDayKeys, PLAN §3.10): ≥ minMinutes of weekly-goal time, the day's
+ * records summed, or a counted workout (not under rule 'rides').
+ */
+function streakDays(records, minMinutes, rule) {
+  return streakDayKeys(records, { minSec: minMinutes * 60, rule });
 }
 
-function goalWeeks(rides, weeklyMinutes) {
+function goalWeeks(records, weeklyMinutes, rule) {
   const set = new Set();
-  for (const [key, sec] of secondsByWeek(rides)) if (weekMinutes(sec) >= weeklyMinutes) set.add(key);
+  for (const [key, sec] of secondsByWeek(records, rule)) if (weekMinutes(sec) >= weeklyMinutes) set.add(key);
   return set;
 }
 
 /**
- * Ride streak (consecutive local days with ≥ minMinutes moving; today has grace until midnight) and goal
- * streak (consecutive ISO weeks meeting the weekly goal; the current week counts once met). Non-demo rides
- * started at or before `now`.
- * @param {object[]} rides
+ * Day streak (consecutive local days with ≥ minMinutes of weekly-goal time — rides' moving time and workouts' work
+ * time, a day's records summed — or a counted workout; today has grace until midnight) and goal streak (consecutive
+ * ISO weeks meeting the weekly goal; the current week counts once met). Non-demo records started at or before `now`;
+ * a list of rides only gives the 1.x ride streak. `withWorkouts`: the history holds a workout and workouts keep the
+ * streak — the zero lines then read "Ride or work out today" (`.zeroBoth`, UX §9.2, §9.9).
+ * @param {object[]} rides every saved record, any kind
  * @param {number} now epoch ms
- * @param {{ minMinutes?: number, weeklyMinutes?: number }} [opts]
+ * @param {{ minMinutes?: number, weeklyMinutes?: number, rule?: 'work'|'active'|'rides' }} [opts]
  * @returns {{ days: number, bestDays: number, todayCounted: boolean, weeks: number, bestWeeks: number,
- *   thisWeekMet: boolean }}
+ *   thisWeekMet: boolean, withWorkouts: boolean }}
  */
-export function streak(rides, now = Date.now(), { minMinutes = 10, weeklyMinutes = DEFAULT_WEEKLY_MINUTES } = {}) {
-  const list = countedRides(rides).filter((r) => r.startedAt <= now);
-  const days = streakDays(list, minMinutes);
+export function streak(rides, now = Date.now(),
+  { minMinutes = 10, weeklyMinutes = DEFAULT_WEEKLY_MINUTES, rule = WEEKLY_RULE } = {}) {
+  const list = countedAll(rides).filter((r) => r.startedAt <= now);
+  const days = streakDays(list, minMinutes, rule);
   const today = startOfDay(now);
   const todayCounted = days.has(localDayKey(today));
-  const weeks = goalWeeks(list, posNum(weeklyMinutes) ?? DEFAULT_WEEKLY_MINUTES);
+  const weeks = goalWeeks(list, posNum(weeklyMinutes) ?? DEFAULT_WEEKLY_MINUTES, rule);
   const monday = isoWeekStart(now);
   const thisWeekMet = weeks.has(localDayKey(monday));
   return {
@@ -225,6 +255,7 @@ export function streak(rides, now = Date.now(), { minMinutes = 10, weeklyMinutes
     weeks: runBack(weeks, thisWeekMet ? monday : addDays(monday, -7), -7),
     bestWeeks: longestRun(weeks, 7).length,
     thisWeekMet,
+    withWorkouts: rule !== 'rides' && list.some(isStrength),
   };
 }
 
@@ -306,15 +337,30 @@ export function rideLoad(ride) {
 }
 
 /**
- * Training load per local day (non-demo rides with a load), oldest first. source is 'power' when any load
- * that day came from power; estimated is true when any power load came from estimated power.
- * @param {object[]} rides
+ * Any record's training load (2.0, PLAN §3.10: training load counts every kind): a ride's rideLoad(); any other kind
+ * its `summary.load` — a workout's session-RPE load once rated (`loadSource 'rpe'`), else the load estimated from its
+ * intensity ('est'); an unknown kind's summary load as it is ('est').
+ * @param {object} record
+ * @returns {{ load: number, source: 'power'|'rpe'|'est' } | null}
+ */
+export function recordLoad(record) {
+  if (isRide(record)) return rideLoad(record);
+  const load = num(record?.summary?.load);
+  if (load === null || load < 0) return null;
+  return { load, source: record.summary.loadSource === 'rpe' ? 'rpe' : 'est' };
+}
+
+/**
+ * Training load per local day (non-demo records of every kind with a load, recordLoad()), oldest first. source is
+ * 'power' when any load that day came from power, else 'rpe' (effort ratings and workouts); estimated is true when
+ * any power load came from estimated power or a workout's load was estimated from its intensity.
+ * @param {object[]} rides every saved record, any kind
  * @returns {{ date: string, load: number, source: 'power'|'rpe', estimated: boolean }[]}
  */
 export function dailyLoad(rides) {
   const map = new Map();
-  for (const r of countedRides(rides)) {
-    const l = rideLoad(r);
+  for (const r of countedAll(rides)) {
+    const l = recordLoad(r);
     if (!l) continue;
     const date = localDayKey(r.startedAt);
     const e = map.get(date) ?? { date, load: 0, source: 'rpe', estimated: false };
@@ -322,6 +368,8 @@ export function dailyLoad(rides) {
     if (l.source === 'power') {
       e.source = 'power';
       if (r.sources?.power === 'estimate') e.estimated = true;
+    } else if (l.source === 'est') {
+      e.estimated = true;
     }
     map.set(date, e);
   }
@@ -392,54 +440,92 @@ const PERIODS = {
 
 function emptyTotals(start) {
   return { start, key: localDayKey(start), rides: 0, seconds: 0, distance: 0, kcal: 0, kj: 0, tss: 0, load: 0,
-    zoneSecs: [0, 0, 0, 0, 0, 0, 0], noZoneSecs: 0 };
+    zoneSecs: [0, 0, 0, 0, 0, 0, 0], noZoneSecs: 0,
+    activities: 0, workouts: 0, sets: 0, reps: 0, volumeKg: 0, rideSec: 0, goalSec: 0, strengthGoalSec: 0 };
 }
 
-function addToTotals(t, ride) {
-  const s = ride.summary ?? {};
-  const moving = movingOf(ride);
-  t.rides += 1;
-  t.seconds += moving;
-  t.distance += posNum(s.distanceM) ?? 0;
+/** Reps of a strength record: its summary's, else the done sets' (a summary an older app rewrote has none). */
+function repsOf(record) {
+  const n = num(record.summary?.reps);
+  if (n !== null && n >= 0) return n;
+  const sets = Array.isArray(record.strength?.sets) ? record.strength.sets : [];
+  return sets.reduce((sum, s) => sum + (DONE_STATUSES.includes(s?.status) ? posNum(s.reps) ?? 0 : 0), 0);
+}
+
+/**
+ * Adds one counted record to a period's totals (PLAN §3.10): time (active), calories and training load from every
+ * kind; ride counts, distance, work (kJ), TSS and the power zones from rides; the Workouts count (counted workouts),
+ * sets, reps and volume from strength; the weekly-goal seconds (activity.goalSec) and their strength part for the
+ * Minutes-per-week chart. `keys` collects the activities: a session's parts count once (activity.comboKey, as
+ * activity.activityCount counts them).
+ */
+function addToTotals(t, record, keys) {
+  const s = record.summary ?? {};
+  const active = activeSec(record);
+  keys.add(comboKey(record) ?? record);
+  t.activities = keys.size;
+  t.seconds += active;
   t.kcal += posNum(s.kcal) ?? 0;
-  t.kj += posNum(s.kj) ?? 0;
-  t.tss += posNum(s.tss) ?? 0;
-  t.load += rideLoad(ride)?.load ?? 0;
-  let zoned = 0;
-  if (Array.isArray(s.powerZoneSecs)) {
-    s.powerZoneSecs.slice(0, 7).forEach((sec, i) => { t.zoneSecs[i] += posNum(sec) ?? 0; zoned += posNum(sec) ?? 0; });
+  t.load += recordLoad(record)?.load ?? 0;
+  const goal = goalSec(record);
+  t.goalSec += goal;
+  if (isRide(record)) {
+    t.rides += 1;
+    t.rideSec += active;
+    t.distance += posNum(s.distanceM) ?? 0;
+    t.kj += posNum(s.kj) ?? 0;
+    t.tss += posNum(s.tss) ?? 0;
+    let zoned = 0;
+    if (Array.isArray(s.powerZoneSecs)) {
+      s.powerZoneSecs.slice(0, 7).forEach((sec, i) => { t.zoneSecs[i] += posNum(sec) ?? 0; zoned += posNum(sec) ?? 0; });
+    }
+    t.noZoneSecs += Math.max(0, active - zoned);
+  } else if (isStrength(record)) {
+    if (isCountedWorkout(record)) t.workouts += 1;
+    t.sets += doneSets(record);
+    t.reps += repsOf(record);
+    t.volumeKg += posNum(s.volumeKg) ?? 0;
+    t.strengthGoalSec += goal;
   }
-  t.noZoneSecs += Math.max(0, moving - zoned);
   return t;
 }
 
 /**
- * Totals of non-demo rides started in [from, to) (epoch ms; omit for no bound). seconds = moving time,
- * distance in m, zoneSecs = moving seconds per power zone, noZoneSecs = moving seconds without zone data.
- * @param {object[]} rides
+ * Totals of the non-demo records started in [from, to) (epoch ms; omit for no bound), every kind as PLAN §3.10 counts
+ * it: seconds = active time (a ride's moving time, a workout's active time) and kcal of every kind; rides = rides,
+ * distance in m, kj, tss, zoneSecs = rides' moving seconds per power zone, noZoneSecs = their moving seconds without
+ * zone data, rideSec = rides' moving time; load of every kind (recordLoad); activities = every record (a session
+ * once); workouts = counted workouts (≥ 3 done sets); sets, reps and volumeKg of strength records; goalSec =
+ * weekly-goal time (activity.goalSec) and strengthGoalSec its strength part (the Minutes-per-week chart's segment).
+ * A list of rides only gives the 1.x numbers.
+ * @param {object[]} rides every saved record, any kind
  * @param {{ from?: number, to?: number }} [range]
  */
 export function rideTotals(rides, { from = -Infinity, to = Infinity } = {}) {
   const t = emptyTotals(isNum(from) ? from : null);
-  for (const r of countedRides(rides)) if (r.startedAt >= from && r.startedAt < to) addToTotals(t, r);
+  const keys = new Set();
+  for (const r of countedAll(rides)) if (r.startedAt >= from && r.startedAt < to) addToTotals(t, r, keys);
   return t;
 }
 
 /**
- * Totals per ISO week, month or year (non-demo), oldest first: { start, key, rides, seconds, distance, kcal,
- * kj, tss, load, zoneSecs, noZoneSecs }. With { now, count }: exactly `count` contiguous periods ending with
- * the one containing `now` (empty periods included); otherwise only periods that have rides.
- * @param {object[]} rides
+ * Totals per ISO week, month or year (non-demo, every kind as rideTotals() counts it), oldest first: { start, key,
+ * rides, seconds, distance, kcal, kj, tss, load, zoneSecs, noZoneSecs, activities, workouts, sets, reps, volumeKg,
+ * rideSec, goalSec, strengthGoalSec }. With { now, count }: exactly `count` contiguous periods ending with the one
+ * containing `now` (empty periods included); otherwise only periods that have records.
+ * @param {object[]} rides every saved record, any kind
  * @param {'week'|'month'|'year'} [period='week']
  * @param {{ now?: number, count?: number }} [opts]
  */
 export function periodTotals(rides, period = 'week', { now, count } = {}) {
   const p = PERIODS[period] ?? PERIODS.week;
   const map = new Map();
-  for (const r of countedRides(rides)) {
+  const keys = new Map();
+  for (const r of countedAll(rides)) {
     const start = p.start(r.startedAt);
     const key = localDayKey(start);
-    map.set(key, addToTotals(map.get(key) ?? emptyTotals(start), r));
+    if (!keys.has(key)) keys.set(key, new Set());
+    map.set(key, addToTotals(map.get(key) ?? emptyTotals(start), r, keys.get(key)));
   }
   if (!isNum(now) || !posNum(count)) return [...map.values()];
   const out = [];
@@ -470,13 +556,15 @@ function scopeStart(scope, now) {
 /**
  * Personal records over non-demo rides in scope ('all' | 'year' = this calendar year | '90d' = last 90 days).
  * Strictly greater at display precision; ties keep the earlier ride. date = ride.startedAt (epoch ms);
- * wkg uses the weight saved with that ride; longestStreak.endDate is 'YYYY-MM-DD'.
- * @param {object[]} rides
- * @param {{ scope?: 'all'|'year'|'90d', now?: number }} [opts]
+ * wkg uses the weight saved with that ride; longestStreak.endDate is 'YYYY-MM-DD'. Every record but the longest
+ * streak counts rides only (PLAN §3.10); the longest streak follows the day-streak rule over every kind in scope.
+ * @param {object[]} rides every saved record, any kind
+ * @param {{ scope?: 'all'|'year'|'90d', now?: number, rule?: 'work'|'active'|'rides' }} [opts]
  */
-export function records(rides, { scope = 'all', now = Date.now() } = {}) {
+export function records(rides, { scope = 'all', now = Date.now(), rule = WEEKLY_RULE } = {}) {
   const from = scopeStart(scope, now);
-  const list = countedRides(rides).filter((r) => r.startedAt >= from);
+  const all = countedAll(rides).filter((r) => r.startedAt >= from);
+  const list = all.filter(isRide);
   const power = Object.fromEntries(BEST_WINDOWS.map((w) => [w, null]));
   let longestRide = null;
   let farthestRide = null;
@@ -498,7 +586,7 @@ export function records(rides, { scope = 'all', now = Date.now() } = {}) {
     const load = posNum(rideLoad(r)?.load);
     if (beats(load, highestLoad, 'load', 'load')) highestLoad = { load, ...at };
   }
-  const run = longestRun(streakDays(list, 10), 1);
+  const run = longestRun(streakDays(all, 10, rule), 1);
   const longestStreak = run.length ? { days: run.length, endDate: run.endDate } : null;
   return { power, longestRide, farthestRide, mostKj, highestLoad, longestStreak };
 }
@@ -511,19 +599,22 @@ function prValue(ride, key) {
   return w === null ? null : ROUND.power(w);
 }
 
-const earlierRides = (ride, rides) => countedRides(rides)
+/** The counted records of every kind started before `ride` (itself left out), oldest first. */
+const earlierRecords = (ride, rides) => countedAll(rides)
   .filter((r) => r.id !== ride.id && r.startedAt < ride.startedAt);
+
+const earlierRides = (ride, rides) => earlierRecords(ride, rides).filter(isRide);
 
 /**
  * Best-efforts table rows for a ride vs earlier non-demo rides: { [sec]: { watts, wkg, rank, best, delta } }
  * (null for windows the ride did not cover). rank 1 (PR) / 2 / 3 or null (lower, or no earlier ride covered
  * the window); ties rank behind the earlier ride; best = best earlier watts; delta = watts − best in whole
- * watts as shown (a PR is ≥ +1 W, never "+0 W", the same rule as achievements()).
+ * watts as shown (a PR is ≥ +1 W, never "+0 W", the same rule as achievements()). Other kinds have no efforts.
  * @param {object} ride
- * @param {object[]} rides history (rides not started before `ride` are ignored)
+ * @param {object[]} rides history (records not started before `ride`, and every other kind, are ignored)
  */
 export function effortRanks(ride, rides) {
-  const others = !ride || isDemoRide(ride) ? [] : earlierRides(ride, rides);
+  const others = !ride || isDemo(ride) || !isRide(ride) ? [] : earlierRides(ride, rides);
   const out = {};
   for (const w of BEST_WINDOWS) {
     const watts = posNum(ride?.summary?.best?.power?.[w]);
@@ -560,19 +651,19 @@ function goalAchievement(ride) {
     zone: zone ? goal.zone ?? null : null, onTargetSec: zone ? num(ride.summary?.onTargetSec) : null };
 }
 
-function weekAchievement(ride, prev, goal) {
+function weekAchievement(ride, prev, goal, rule) {
   const monday = isoWeekStart(ride.startedAt);
   const sameWeek = prev.filter((r) => isoWeekStart(r.startedAt) === monday);
-  const beforeSec = sameWeek.reduce((sum, r) => sum + movingOf(r), 0);
+  const beforeSec = sameWeek.reduce((sum, r) => sum + goalSec(r, { rule }), 0);
   const before = weekMinutes(beforeSec);
-  const after = weekMinutes(beforeSec + movingOf(ride));
+  const after = weekMinutes(beforeSec + goalSec(ride, { rule }));
   if (!(before < goal && after >= goal)) return null;
   const spareDays = 6 - ((new Date(ride.startedAt).getDay() + 6) % 7);
   return { type: 'week', key: 'week', value: after, prev: before, delta: after - before, rank: null, goal, spareDays };
 }
 
-function streakAchievements(ride, prev, weeklyMinutes) {
-  const opts = { weeklyMinutes };
+function streakAchievements(ride, prev, weeklyMinutes, rule) {
+  const opts = { weeklyMinutes, rule };
   const before = streak(prev, ride.startedAt, opts);
   const after = streak([...prev, ride], ride.startedAt, opts);
   const out = [];
@@ -587,31 +678,37 @@ function streakAchievements(ride, prev, weeklyMinutes) {
 }
 
 /**
- * Achievements of a just-finished ride vs earlier non-demo rides, in celebration priority order:
+ * Achievements of a just-finished ride vs earlier non-demo records, in celebration priority order:
  * PRs (PR_KEYS order; need ≥ 1 earlier ride covering the window; strictly greater at display precision —
- * power whole W, time whole s, distance 10 m), goal, week, streak. Demo rides → [].
+ * power whole W, time whole s, distance 10 m), goal, week, streak. Demo records → [].
  *   pr     { key, value, prev, delta, rank: 1 }               value/prev in W, s or m
  *   goal   { key: goal type, value: goal target, delta: amount over, zone, onTargetSec }
  *   week   { key: 'week', value: minutes after, prev: minutes before, goal, spareDays (days after the ride's) }
  *   streak { key: 'days'|'weeks', value, prev, best }
- * @param {object} ride
- * @param {object[]} previousRides
+ * 2.0 (PLAN §3.10): ride PRs compare rides only; the week and the streaks count every kind as weekProgress() and
+ * streak() do. Any other kind of record (a workout at save: its exercise PRs come from strength-records.js) gets its
+ * week and streak achievements only.
+ * @param {object} ride the record being saved (a ride, or any other kind)
+ * @param {object[]} previousRides every earlier record, any kind
  * @param {{ goals?: { weeklyMinutes?: number } }} settings
- * @param {{ now?: number }} [_opts] accepted for the contract; streaks and weeks use the ride's start day
+ * @param {{ now?: number, rule?: 'work'|'active'|'rides' }} [opts] now: accepted for the contract (streaks and
+ *   weeks use the ride's start day); rule: what a workout adds to the weekly minutes (default the rider's R2)
  * @returns {{ type: 'pr'|'goal'|'week'|'streak', key: string, value: number, prev: number|null,
  *   delta: number|null, rank: number|null }[]}
  */
-export function achievements(ride, previousRides, settings, _opts = {}) {
-  if (!ride || isDemoRide(ride) || !isNum(ride.startedAt)) return [];
-  const prev = earlierRides(ride, previousRides);
+export function achievements(ride, previousRides, settings, opts = {}) {
+  if (!counted(ride)) return [];
+  const rule = opts?.rule ?? WEEKLY_RULE;
+  const prev = earlierRecords(ride, previousRides);
   const weekly = posNum(settings?.goals?.weeklyMinutes) ?? DEFAULT_WEEKLY_MINUTES;
-  const goal = goalAchievement(ride);
-  const week = weekAchievement(ride, prev, weekly);
+  const bike = isRide(ride);
+  const goal = bike ? goalAchievement(ride) : null;
+  const week = weekAchievement(ride, prev, weekly, rule);
   return [
-    ...prAchievements(ride, prev),
+    ...(bike ? prAchievements(ride, prev.filter(isRide)) : []),
     ...(goal ? [goal] : []),
     ...(week ? [week] : []),
-    ...streakAchievements(ride, prev, weekly),
+    ...streakAchievements(ride, prev, weekly, rule),
   ];
 }
 

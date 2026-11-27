@@ -547,6 +547,43 @@ insights(summary, { ftp, isFirst, isDemo, hasPr, week /* weekProgress() */ })
 //   Returns codes, not English; js/ui/strings.js composes the sentences (UX §9.7).
 largestRemainder(values) → int[]               // percentages summing to 100
 ```
+**2.0 (ARCHITECTURE §10 D32, D38; UX §7.38): every kind of record, counted inside.** The aggregators above (and those
+of §5.5–5.8) take every saved record and apply `js/core/activity.js` (§5.10) themselves; a list of rides gives the 1.x
+results unchanged. `rule` (an option where the weekly minutes matter) is one of `activity.WEEKLY_RULES`, default
+`WEEKLY_RULE` = 'work' (R2 = c).
+```js
+isDemoRide === activity.isDemo                          // re-exported: one demo rule for every kind
+weekProgress(records, weeklyMinutes, now, { extraSec, minMinutes, rule })   // minutes = Σ activity.goalSec()
+  → { …as above, days: [{ date, minutes, done, today, future, workout }] }  // done: ≥ minMinutes or a counted workout
+                                                                            // workout: the day has a counted workout
+streak(records, now, { minMinutes, weeklyMinutes, rule })
+  → { …as above, withWorkouts }                         // days: activity.streakDayKeys; weeks: goal minutes
+                                                        // withWorkouts: a workout exists and keeps the streak
+recordLoad(record) → { load, source: 'power'|'rpe'|'est' } | null   // NEW: a ride's rideLoad(); any other kind its
+                                                                    //   summary.load ('rpe' once rated, else 'est')
+dailyLoad(records) → [{ date, load, source: 'power'|'rpe', estimated }]   // every kind (recordLoad); estimated also
+                                                                          //   when a workout's load is an estimate
+rideTotals(records, range) · periodTotals(records, period, opts) → { start, key,
+  rides, distance, kj, tss, zoneSecs, noZoneSecs, rideSec,      // rides only
+  seconds, kcal, load, activities,                              // every kind (seconds: active time; a session once)
+  workouts, sets, reps, volumeKg,                               // strength (workouts: counted workouts)
+  goalSec, strengthGoalSec }                                    // the weekly minutes rule; its strength part
+records(records, { scope, now, rule })                  // rides only, but longestStreak: the day-streak days
+effortRanks(ride, records) · eftp · liveBests           // rides only (other kinds: no efforts, no gate count)
+achievements(record, previousRecords, settings, { rule })   // ride PRs vs rides; week and streak over every kind;
+                                                            //   any other kind: its week and streak ones only
+```
+Also rides only, the other kinds ignored: `coach.rideIsHard` and the coach's bike rules (its form and week catch-up
+count every kind and the weekly minutes), `challenge.monthDistances` / `monthChallenge` / `rideChallenge` (the first
+month is the first ride's), `ghost.canBeGhost` / `recentGhosts` / `raceDistances` / `bestOverDistance` / `armedRace`,
+`plans.rideSession` (so `planStatus` and `planAfterRide`), `race.js` (`'ride-saved'` of another kind keeps
+`goals.race`; `raceRecordFor` → null), `training-plan.planRideSaved` (→ false), `metrics.recomputeRide` (any other kind
+comes back unchanged, the same objects), `cleanRideGripHr` / `cleanSavedGripRides` (skipped). `badges.badgeBoard` /
+`badgesOfRide`: rides, distance, time and longest from rides, the streak group from the day-streak days (a workout's
+id can earn one). `year-review`: `yearRecords(records, year)` NEW (every kind), `yearRides` rides only, `reviewYears`
+years with a ride; `yearReview()` adds `rideSec` (and per month), its `movingSec` and `kcal` count every kind,
+`bestMonth` ties on the rides' moving time. `home-cards.lastWeekRecap()` adds `workouts`; its minutes are the weekly
+minutes, `movingSec` every kind; a week with workouts but no ride has a recap; `backupReminder` counts every kind.
 
 ### 4.5 `Summary` additions (stored on the ride; old rides may lack them → treat as null)
 ```js
@@ -879,6 +916,34 @@ carries `gripHrClean` (a 1.1 snapshot has none, so a ride saved from it stays un
 `db.rides.rewrite(id, fn)`: re-reads a ride and its streams and stores what the synchronous `fn(ride, streams)`
 returns (`{ ride, streams? }`, or null for nothing) in one strict read-write transaction; null when the ride is gone.
 
+**2.0 — record kinds (ARCHITECTURE §10 D32, D38; the build plan §3.1).** The `rides` store holds every kind of
+activity record: `kind` absent (or `'ride'`) is a ride — every 1.x record, unchanged, schema 2; `'strength'` a
+strength workout (schema 3, below); `'cardio'` timed cardio (2.4); any other string a newer app's kind, kept as it is
+and counted in the all-kinds numbers only (§5.10). No version bump anywhere (DB 1, backup schema 2, settings 2).
+```js
+{ id: 's' + startedAt /* +1 ms on a collision */, kind: 'strength', schema: 3, startedAt, endedAt,
+  name: null /* automatic: a library name by id, else "Evening workout"; a rename stores the typed text */,
+  notes: '', rpe: null /* the five effort chips 2/4/6/8/10 */, source: 'timer' /* 'sim': demo data only */,
+  device: null | { name, protocol: 'hrs' }, sources: { hr: 'strap' | null, kcal: 'met' | 'hr' },
+  summary: { elapsedSec, movingSec /* ACTIVE time: work + get-ready + switches + Σ min(rest, plan + 60 s) */,
+    pausedSec, workSec /* work steps only: the weekly minutes */, restSec, sets, reps, volumeKg /* null w/o weights */,
+    kcal, avgHr, maxHr, hrCoverage, hrZoneSecs, load, loadSource /* 'rpe' | 'est' */, weightKg, profileMaxHr,
+    distanceM: null },
+  strength: { v: 1, workout: StrengthWorkout /* as run, frozen */,
+    sets: [{ i, ex, block, round, set, sets, side, mode, target: { reps, sec, kg, band }, reps, sec, kg, band,
+      status: 'done' | 'skipped' | 'partial', away, t0, t1, rest }] },
+  goal: null /* never a bike workout goal */, combo: null /* 2.4 */, plan: null /* 2.4 */,
+  laps: [], achievements: [ /* { type: 'pr', key: 'ex:<id>:reps|hold|kg|band', value, prev }, week, streak */ ],
+  autoFinished: false }
+```
+A strap's heart rate goes in the `streams` store under the record id (`{ t, hr }`, existing channels). The summary is
+always derived from the sets (`strength-summary.summarizeStrength`); `js/data/strength-repair.js`
+`repairStrengthRecords(ctx, { stop, onError })` rebuilds, once each and through `rides.rewrite`, any non-demo strength
+record of format `v` 1 whose summary disagrees with its sets (`needsRepair` — what 1.5.0's "Recalculate all rides"
+leaves behind), and emits `'ride-updated' { ids: null, all: true, count, reason: 'strength-repair' }` when it repaired
+any. A record of a newer strength format (`strength.v` > 1) is shown from its summary and never rewritten.
+`'ride-saved'`, `'ride-deleted'` and `'ride-updated'` fire for every kind, with `kind` in the payload.
+
 ### 6.2 `js/data/db.js`
 ```js
 rides.update(id, patch) → Ride              // NEW shallow merge for name, notes, rpe (and recompute results).
@@ -893,13 +958,40 @@ exportBackup() → { app: 'momentum', schema: 2, exportedAt, settings, rides, st
 importBackup(obj, { mode }) → { added, skipped }   // CHANGED accepts app 'momentum' or 'bike', schema 1 or 2;
                                                    //   anything else throws a typed error 'not-a-backup'
 ```
-Unchanged: DB name `'bike-app'`, stores, `requestPersistence()`, `estimate()`.
+Unchanged: DB name `'momentum-bike'`, stores, `requestPersistence()`, `estimate()`.
+
+**2.0 — kv keys and the backup's library (ARCHITECTURE §10 D32, D33; the build plan §3.7, §3.9).**
+```js
+kv keys (2.0): 'library'        /* your library: { v: 1, exercises, workouts, combos, challenges, equipment,
+                                   updatedAt } — written only through ctx.library.update(), backed up */
+               'activeStrength' /* the running workout's snapshot { kind: 'momentum-strength', v: 1, … };
+                                   per device, never in a backup (nor 'activeRide', 'lastFinished', 'raceSplits',
+                                   the cards' memory) */
+exportBackup() → { app: 'momentum', schema: 2, exportedAt, settings, rides /* every kind */, streams,
+                   library? /* kv 'library' as stored; no key when the phone has none */ }
+validateBackup(obj) → { …, library: object | null }       // the file's library (shape checked only), else null
+importBackup(input, { mode }) → { added, skipped, invalid, settings, exportedAt, library }
+                                                         // the library is NOT written (as settings): the caller
+                                                         //   applies it through ctx.library.update()
+restoredLibrary(phone, library, mode) → Library | null   // NEW pure: 'replace' → the file's (validateLibrary);
+                                                         //   'merge' → mergeLibrary(phone, file) (by id, phone wins);
+                                                         //   null = leave the phone's (no library in the file, or
+                                                         //   a phone library saved by a newer app: readOnly)
+```
+`checkRide` is kind-aware: the common rules of every kind (and of 1.5.0, so a 2.0 backup restores there — 1.5.0
+keeps every record and ignores `library`) — a string id, a start before 2200, a summary object, `laps` defaulting to
+[]; a strength record's `strength.sets` is kept a list of set objects (anything else dropped; no part at all →
+`{ v: 1, workout: null, sets: [] }`), a newer format (`strength.v` > 1) and any other kind pass untouched; nothing with
+the common fields is ever dropped. Replace removes the phone's records of every kind; Merge keeps the phone's by id.
 
 ### 6.3 `js/data/export.js`
 `backupFileName(date)` → `momentum-backup-YYYY-MM-DD.json` (CHANGED). `toCSV` adds columns `level` and
 `power_source`. `toTCX` writes `<Notes>Power estimated from cadence × knob level by Momentum.</Notes>` on the
 activity when `ride.sources.power === 'estimate'` (plus the ride's own notes after it). `rideFileName(ride, ext)` →
 `momentum-YYYY-MM-DD-HHmm-<slug>.<ext>`.
+2.0 (D32, D33): `toTCX` and `toCSV` are for rides only — any other kind of record throws a TypeError ("rides only"),
+and `isRideExport(record)` (NEW) says whether a record can go out as TCX or ride CSV, for the menus that offer them;
+`buildBackup({ …, library })` adds a top-level `library` when it is an object (no key otherwise), schema still 2.
 
 ---
 

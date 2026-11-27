@@ -3,8 +3,12 @@
 // needs). Pure: no DOM, no clock (`now` is passed in), no copy (the reason is a strings.js key with its params, and
 // library names come from the `t` passed in, as in js/core/workouts.js). Demo rides (source 'sim') never count. Days
 // and weeks are local calendar days (DST-safe), counted as History and Progress count them (UX §7.14).
+// 2.0 (PLAN §3.10, UX §7.38): give it every saved record. The bike rules (first ride, new, back, hard yesterday, done
+// today, no bike, the rotations) look at rides only; form and its 28-day baseline count every kind (training load),
+// and the week's catch-up counts the weekly minutes as the week card does (rides' moving time, workouts' work time).
 
 import { LIBRARY, libraryWorkout, steadyWorkout } from '../core/workouts.js';
+import { counted as countedRecord, isRide } from '../core/activity.js';
 import { isDemoRide, localDayKey, rideLoad, trainingLoad, weekProgress } from './metrics.js';
 
 /** The numbers of the rules (UX §7.27); tests assert them. */
@@ -50,11 +54,16 @@ function calendarDays(from, to) {
   return Math.round((addDays(to, 0) - addDays(from, 0)) / DAY_MS);
 }
 
-/** Non-demo rides with a start at or before `now`, oldest first. */
-function counted(rides, now) {
-  return (Array.isArray(rides) ? rides : [])
-    .filter((r) => r && !isDemoRide(r) && isNum(r.startedAt) && r.startedAt <= now)
+/** Non-demo records of every kind with a start at or before `now`, oldest first. */
+function countedAll(records, now) {
+  return (Array.isArray(records) ? records : [])
+    .filter((r) => countedRecord(r) && r.startedAt <= now)
     .sort((a, b) => a.startedAt - b.startedAt);
+}
+
+/** Non-demo rides with a start at or before `now`, oldest first: what the bike rules look at. */
+function counted(rides, now) {
+  return countedAll(rides, now).filter(isRide);
 }
 
 const movingOf = (ride) => Math.max(0, posNum(ride?.summary?.movingSec) ?? 0);
@@ -64,12 +73,13 @@ const zoneSum = (secs, from) => (Array.isArray(secs) ? secs.slice(from, 7) : [])
 /**
  * Whether one ride was hard (UX §7.27): the rider's own rating decides when there is one (Hard, Very hard or All out);
  * otherwise the numbers — a hard workout ridden for at least half its length, intensity ≥ 0.85, a training load ≥ 100,
- * ≥ 5 min in power zones 5–7 or ≥ 20 min in zones 4–7. Demo rides are never hard (they never count).
+ * ≥ 5 min in power zones 5–7 or ≥ 20 min in zones 4–7. Demo rides are never hard (they never count), nor any other
+ * kind of record in 2.0 (a workout rated Hard or more joins the rule in 2.4).
  * @param {object} ride a saved ride (summary, goal, rpe)
  * @returns {boolean}
  */
 export function rideIsHard(ride) {
-  if (!ride || isDemoRide(ride)) return false;
+  if (!ride || isDemoRide(ride) || !isRide(ride)) return false;
   const H = COACH_RULES.hard;
   if (isNum(ride.rpe)) return ride.rpe >= H.rpe;
   const s = ride.summary ?? {};
@@ -107,8 +117,11 @@ function nextInRotation(ids, list) {
  *     hard, the next hard library workout after the last one ridden ('fresh', 'rested');
  *  7. otherwise steady: the catch-up ride of rule 5 when the week needs more than 30 minutes a day, else Steady 30 and
  *     Cadence builder in turn ('week', 'steady').
+ * 2.0: rules 1–4, 6 and 7's rotations look at rides only; form and its baseline count every kind of record, the
+ * week's minutes are the week card's (workouts' work time included).
  * @param {{ rides?: object[], settings?: object, now?: number, t?: (key: string, params?: object) => string }} input
- *   rides: saved rides (any order); settings: goals.weeklyMinutes; t: strings.js t() for the workout names
+ *   rides: every saved record (any order, any kind); settings: goals.weeklyMinutes; t: strings.js t() for the
+ *   workout names
  * @returns {{ level: 'easy'|'steady'|'hard', workout: import('../core/workouts.js').Workout,
  *   reason: { key: string, params: object } }}
  */
@@ -119,14 +132,15 @@ export function coachPick({ rides = [], settings = {}, now = Date.now(), t = (ke
   const pick = (level, workout, why, params = {}) => ({ level, workout, reason: { key: `coach.why.${why}`, params } });
   if (!list.length) return pick('easy', lib('easy-20'), 'first');
 
+  const all = countedAll(rides, now);
   const day = (n) => localDayKey(addDays(now, n));
   const ridesOn = (key) => list.filter((r) => localDayKey(r.startedAt) === key);
   const yesterday = ridesOn(day(-1));
   const hardYesterday = yesterday.some(rideIsHard);
   const hardDayBefore = ridesOn(day(-2)).some(rideIsHard);
   const yesterdayLoad = yesterday.reduce((sum, r) => sum + (rideLoad(r)?.load ?? 0), 0);
-  const baseline = calendarDays(list[0].startedAt, now) >= R.baselineDays;
-  const tsb = baseline ? trainingLoad(list, 1, now).at(-1)?.tsb : null;
+  const baseline = calendarDays(all[0].startedAt, now) >= R.baselineDays;
+  const tsb = baseline ? trainingLoad(all, 1, now).at(-1)?.tsb : null;
   const form = isNum(tsb) ? shownInt(tsb) : null;
 
   if (hardYesterday || (form !== null && form < R.form.tired)) {
@@ -138,7 +152,7 @@ export function coachPick({ rides = [], settings = {}, now = Date.now(), t = (ke
   if (list.length < R.newRides) return pick('steady', lib('steady-30'), 'new');
   if (calendarDays(list[list.length - 1].startedAt, now) >= R.breakDays) return pick('steady', lib('steady-30'), 'back');
 
-  const week = weekProgress(list, settings?.goals?.weeklyMinutes, now);
+  const week = weekProgress(all, settings?.goals?.weeklyMinutes, now);
   const behind = !week.met && week.perDay > R.week.perDay && week.perDay <= R.week.maxMin;
   const catchUp = () => {
     const min = Math.min(R.week.maxMin, Math.ceil(week.perDay / 5) * 5);
@@ -162,6 +176,7 @@ export function coachPick({ rides = [], settings = {}, now = Date.now(), t = (ke
  * (a training plan is on: its card takes the place), 'noBike' (the very first start: no bike connected yet and no
  * ride, so "Find my bike" keeps its place), 'notToday' (hidden until tomorrow), 'done' (today already has ≥ 10 min
  * of non-demo riding), 'taken' (the pick is already the next ride's goal: Today's ride shows it), 'none' (no pick).
+ * Rides only (2.0): a workout today, or workouts without a ride, change nothing here.
  * @param {{ pick?: ReturnType<typeof coachPick>|null, rides?: object[], settings?: object, now?: number,
  *   hiddenDay?: string|null, rideActive?: boolean, nextGoal?: object|null }} input settings: training.plan,
  *   bike.lastName; hiddenDay: kv 'coachHiddenDay'; nextGoal: the goal the next ride takes (recorder.goal, else

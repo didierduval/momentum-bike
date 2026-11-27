@@ -11,6 +11,7 @@ import {
 import { BEST_WINDOWS, isDemoRide, rpeLoad } from './insights.js';
 import { cleanGripHr } from './grip-hr.js';
 import { ageFromBirthYear, effectiveFtp, effectiveMaxHr, maxHrSource } from '../core/settings.js';
+import { isRide } from '../core/activity.js';   // 2.0 (D32): recalculation and the grip clean-up touch rides only
 
 export * from './power-model.js';
 export * from './insights.js';
@@ -732,13 +733,15 @@ function reestimate(ride, streams, calibrationPct, prof) {
  * re-estimated from cadence + level with the current calibration and the ride's own `levels` (kcal from
  * power / HR and virtual speed / distance follow); then the ride and lap summaries are recomputed with the
  * current FTP (provisional per D1), weight and max HR. Wall-clock fields (elapsed, paused, on-target) are kept;
- * achievements are unchanged. Inputs are not mutated.
+ * achievements are unchanged. Inputs are not mutated. 2.0 (D32): any record that is not a ride — a workout, whose
+ * summary comes from its sets, or a newer app's kind — comes back unchanged (the same objects).
  * @param {object} ride
  * @param {object} streams
  * @param {object} settings
  * @returns {{ ride: object, streams: object }}
  */
 export function recomputeRide(ride, streams, settings) {
+  if (!isRide(ride)) return { ride, streams };
   const prof = profileFromSettings(settings, ride?.startedAt);
   const estimate = ride?.sources?.power === 'estimate';
   const cal = posNum(settings?.bike?.powerCalibration) ?? 100;
@@ -766,13 +769,14 @@ export function recomputeRide(ride, streams, settings) {
  * saved. Once only: the ride AND its streams record carry gripHrClean afterwards (cleaning twice could take a real
  * low value for a count-up; a writer working from an older copy of the ride — Recalculate all — keeps the streams
  * mark). Null for rides that need nothing: either record already marked (every ride recorded since 1.2), another
- * heart-rate source, demo rides, no heart-rate stream. Inputs are not mutated.
+ * heart-rate source, demo rides, no heart-rate stream, any other kind of record (2.0: grips are on the bike).
+ * Inputs are not mutated.
  * @param {object} ride
  * @param {object} streams
  * @returns {{ ride: object, streams: object, removed: number }|null}
  */
 export function cleanRideGripHr(ride, streams) {
-  if (!ride || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) return null;
+  if (!isRide(ride) || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) return null;
   if (!Array.isArray(streams?.hr) || streams.gripHrClean === true) return null;
   const { hr, removed } = cleanGripHr(streams.hr, streams.t);
   const next = { ...streams, hr, gripHrClean: true };
@@ -800,7 +804,8 @@ export function cleanRideGripHr(ride, streams) {
 /**
  * 1.2 (D19): cleanRideGripHr over every saved ride of `db`. Each ride is re-read and written in one transaction
  * (`db.rides.rewrite`), so an edit, a delete or a restore that lands meanwhile is never undone. A ride that fails
- * is skipped (`onError`), `stop()` ends the run early (a window that lost the one-window lock).
+ * is skipped (`onError`), `stop()` ends the run early (a window that lost the one-window lock). Rides only (2.0):
+ * every other kind of record is skipped without a transaction.
  * @param {{ rides: { list: Function, rewrite: Function } }} db
  * @param {{ stop?: () => boolean, onError?: (err: unknown, id: string) => void }} [opts]
  * @returns {Promise<number>} rides cleaned
@@ -809,7 +814,7 @@ export async function cleanSavedGripRides(db, { stop = () => false, onError = ()
   let count = 0;
   for (const ride of await db.rides.list()) {
     if (stop()) break;
-    if (ride?.gripHrClean === true || ride?.sources?.hr !== 'grips' || isDemoRide(ride)) continue;
+    if (!isRide(ride) || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) continue;
     try {
       if (await db.rides.rewrite(ride.id, (fresh, streams) => cleanRideGripHr(fresh, streams))) count += 1;
     } catch (err) {

@@ -3,9 +3,13 @@
 // that ride's date, plus the next one to aim for. Pure (no DOM, no copy: js/ui/badges.js writes the words) and
 // nothing is stored: every call reads the history as it is now, so a deleted, restored or recalculated ride moves the
 // badges with it. Demo rides never count. Distances count in the rider's unit: the same numbers in km or mi.
+// 2.0 (PLAN §3.10, UX §7.38): the history holds every kind of record. The rides, distance, time and longest-ride
+// badges count rides only; the streak badges follow the day streak — a day with 10 min of weekly-goal time (rides'
+// moving time and workouts' work time, summed) or a counted workout — so a workout can earn one.
 
 import { KM_PER_MI, isNum } from '../core/format.js';
-import { isDemoRide, localDayKey, streak } from './metrics.js';
+import { WEEKLY_RULE, counted, goalSec, isCountedWorkout, isRide } from '../core/activity.js';
+import { localDayKey, streak } from './metrics.js';
 
 /**
  * Badge groups in page order (UX §7.30): id, what the thresholds count and the thresholds, smallest first. Distance
@@ -26,7 +30,10 @@ export const BADGE_GROUP_IDS = Object.freeze(BADGE_GROUPS.map((g) => g.id));
 /** Every badge there is (30). */
 export const BADGE_TOTAL = BADGE_GROUPS.reduce((n, g) => n + g.thresholds.length, 0);
 
-/** A day counts toward a streak with this much moving time, its rides summed (UX §7.14: 10 min). */
+/**
+ * A day counts toward a streak with this much weekly-goal time, its records summed (UX §7.14: 10 min; 2.0: rides'
+ * moving time and workouts' work time, activity.COUNTING.streakDaySec), or with a counted workout.
+ */
 export const STREAK_DAY_SEC = 600;
 
 const EPSILON = 1e-6;
@@ -41,26 +48,31 @@ function dayBefore(ms) {
   return localDayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - 1).getTime());
 }
 
-/** Non-demo rides with a start time, oldest first (the id breaks a tie, so the order never depends on the input). */
+/**
+ * Non-demo records of every kind with a start time, oldest first (the id breaks a tie, so the order never depends on
+ * the input).
+ */
 function countedRides(rides) {
   return (Array.isArray(rides) ? rides : [])
-    .filter((r) => r && !isDemoRide(r) && isNum(r.startedAt))
+    .filter(counted)
     .sort((a, b) => a.startedAt - b.startedAt || String(a.id).localeCompare(String(b.id)));
 }
 
 /**
- * Walk the history once, oldest ride first, and note which ride crossed each threshold. Rides, distance and time are
- * running totals; a streak day counts once its rides reach 10 min of moving time, and the ride that took it there
- * extends the run of the day before; the longest ride is the best single moving time so far.
+ * Walk the history once, oldest record first, and note which record crossed each threshold. Rides, distance and time
+ * are running totals of rides; a streak day counts once its records reach 10 min of weekly-goal time or with a
+ * counted workout (the day streak of PLAN §3.10), and the record that took it there extends the run of the day before;
+ * the longest ride is the best single moving time so far.
  * @returns {{ crossed: Record<string, { threshold: number, rideId: string, date: number }[]>,
  *   totals: { rides: number, metres: number, seconds: number, bestRun: number, longestSec: number } }}
  */
-function walk(list, units) {
+function walk(list, units, rule = WEEKLY_RULE) {
   const crossed = Object.fromEntries(BADGE_GROUP_IDS.map((id) => [id, []]));
   const thresholds = Object.fromEntries(BADGE_GROUPS.map((g) => [g.id, g.thresholds]));
   const totals = { rides: 0, metres: 0, seconds: 0, bestRun: 0, longestSec: 0 };
   const perUnit = unitMetres(units);
-  const daySec = new Map();     // 'YYYY-MM-DD' → moving seconds of that day's rides so far
+  const daySec = new Map();     // 'YYYY-MM-DD' → weekly-goal seconds of that day's records so far
+  const streakDays = new Set(); // the days already counted toward a streak
   const runOf = new Map();      // a streak day → the length of the run it ends
   // Every threshold the measure has reached and that is not taken yet goes to this ride (one ride can take several);
   // EPSILON absorbs float noise in sums such as 100 mi = 160 934.4 m.
@@ -72,36 +84,41 @@ function walk(list, units) {
     }
   };
   for (const ride of list) {
-    const s = ride.summary ?? {};
-    const moving = posNum(s.movingSec);
-    totals.rides += 1;
-    totals.metres += posNum(s.distanceM);
-    totals.seconds += moving;
-    reach('rides', totals.rides, 1, ride);
-    reach('distance', totals.metres, perUnit, ride);
-    reach('time', totals.seconds, 3600, ride);
+    const bike = isRide(ride);
+    if (bike) {
+      const s = ride.summary ?? {};
+      const moving = posNum(s.movingSec);
+      totals.rides += 1;
+      totals.metres += posNum(s.distanceM);
+      totals.seconds += moving;
+      reach('rides', totals.rides, 1, ride);
+      reach('distance', totals.metres, perUnit, ride);
+      reach('time', totals.seconds, 3600, ride);
+      totals.longestSec = Math.max(totals.longestSec, moving);
+    }
     const day = localDayKey(ride.startedAt);
-    const before = daySec.get(day) ?? 0;
-    daySec.set(day, before + moving);
-    if (before < STREAK_DAY_SEC && before + moving >= STREAK_DAY_SEC) {
+    const sec = (daySec.get(day) ?? 0) + goalSec(ride, { rule });
+    daySec.set(day, sec);
+    if (!streakDays.has(day) && (sec >= STREAK_DAY_SEC || (rule !== 'rides' && isCountedWorkout(ride)))) {
+      streakDays.add(day);
       const run = (runOf.get(dayBefore(ride.startedAt)) ?? 0) + 1;
       runOf.set(day, run);
       totals.bestRun = Math.max(totals.bestRun, run);
       reach('streak', totals.bestRun, 1, ride);
     }
-    totals.longestSec = Math.max(totals.longestSec, moving);
-    reach('longest', totals.longestSec, 60, ride);
+    if (bike) reach('longest', totals.longestSec, 60, ride);
   }
   return { crossed, totals };
 }
 
 /**
  * Every badge group as it stands (UX §7.30): the badges earned (each with the ride that crossed it and that ride's
- * start time), the next one with the rider's progress toward it, and the latest badge. Non-demo rides only.
- * Progress values: rides; distance in km (mi for imperial); hours of moving time; the current ride streak in days
+ * start time), the next one with the rider's progress toward it, and the latest badge. Non-demo records only: rides
+ * for every group but the streak, whose day may come from a workout (its id then stands in `rideId`).
+ * Progress values: rides; distance in km (mi for imperial); hours of moving time; the current day streak in days
  * (metrics.streak(): a streak ending yesterday still counts, so the run the rider can extend today); the longest
  * single ride in minutes.
- * @param {object[]} rides saved rides, any order
+ * @param {object[]} rides saved records, any kind, any order
  * @param {{ units?: 'metric'|'imperial', now?: number }} [opts]
  * @returns {{ groups: { id: string, thresholds: readonly number[], value: number,
  *     earned: { threshold: number, rideId: string, date: number }[],

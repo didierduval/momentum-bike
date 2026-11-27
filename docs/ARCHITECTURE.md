@@ -1050,8 +1050,34 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 - **D37 Exercise figures (2.0; optional art 2.5).** *Pre-numbered by the 2.0 scaffold; written by F4 from the build plan
   §2-B. The scaffold copied the prototype rig into `js/figure/rig.js` (an ES module; its pose format frozen and
   documented there as `PoseDef`).*
-- **D38 Strength in the log, goals and progress (2.0; strength days 2.1).** *Pre-numbered by the 2.0 scaffold; written
-  by H4 (with H10) from the build plan §2-B.*
+- **D38 Strength in the log, goals and progress (2.0; strength days 2.1).** The weekly minutes count what R2 decided
+  (27 Nov 2026, option c): a ride's moving time plus a workout's work time (`activity.goalSec`), never its rests; the
+  day streak counts a day with ≥ 10 min of that time, a day's records summed, or a counted workout (a non-demo strength
+  record with ≥ 3 done sets, any pattern), and the goal streak, the longest streak (Records, the year page) and the
+  streak badges follow the same days; training load and form (with their 28-day baseline), time and calories count
+  every kind; ride counts, distance, power, eFTP, live bests and their 3-ride gate, the Records card and ride PRs, the
+  km challenge (its first month from the first ride), races, bike plans, the non-streak badges, TCX and CSV and every
+  recalculation count rides only; demo records never count and an unknown kind only in the all-kinds rows (through
+  `summary.movingSec`, `kcal`, `load`) — the table of the build plan §3.10, UX §7.38. The rules are applied inside the
+  pure aggregators (`insights` weekProgress, streak, records, achievements, dailyLoad / recordLoad, rideTotals /
+  periodTotals; `badges`, `year-review`, `coach`, `ghost`, `challenge`, `plans`, `home-cards`), which take every
+  record, so a list of rides gives exactly the 1.x numbers and no view hook pinned by a source-text test changes; the
+  totals add `activities` (a session once), `workouts`, `sets`, `reps`, `volumeKg`, `rideSec`, `goalSec` and
+  `strengthGoalSec` (the chart's segment), `streak()` adds `withWorkouts` (the zero lines' "Ride or work out today")
+  and a day of `weekProgress()` its `workout` mark. The strength summary is derived by `js/train/strength-summary.js`
+  (MET × weight × active hours, or Keytel from a strap, always "est."; load from the rider's effort rating as
+  session-RPE `100 × h × (RPE/10)²`, else estimated from the workout's intensity, `loadSource 'est'`). PRs are keyed
+  `ex:<id>:reps|hold|kg|band` (strictly greater, ties keep the earlier, demo and away sets never), achievements are
+  attached at save (`insights.achievements()` gives a workout its week and streak ones, `strengthAchievements()` its
+  exercise PRs), and `lastSets()` gives "last time" values to the player, the editor and the summary. The summary is
+  saved first, then asks "How did it feel?". History gets kind rows, All · Rides · Workouts chips and calendar marks by
+  shape; Progress gets a strength segment in Minutes per week and Workouts and Reps rows in Totals. No copy attributes
+  the mixed weekly minutes to WHO; WHO is cited for what it says (150–300 minutes of moderate aerobic activity,
+  strength on 2 or more days). Backups carry everything: records of every kind and the library, at schema 2, which
+  1.5.0 restores (tests/backup-compat.test.mjs runs 1.5.0's own code); the repair pass (`js/data/strength-repair.js`)
+  rebuilds a workout summary an older app's "Recalculate all rides" rewrote. **2.1:** `goals.strengthDays` (0–7,
+  default 2, shown once a strength record exists, 0 = off) with the strength-day rule of the build plan §2-A #31; the
+  week card and Progress show it ("Strength · 1 of 2 days").
 - **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** *Pre-numbered by the 2.0 scaffold; H9 writes the
   tab's part from the build plan §2-B, 2.1 the hub's. The scaffold's part: the fifth tab (Ride · Workouts · History ·
   Progress · Settings) in index.html with `i-dumbbell`, labels from the `tab.*` keys, `.tabbar` columns from `--tabs`.*

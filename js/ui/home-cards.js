@@ -4,9 +4,13 @@
 // settings.js to render; pure but for readCardMemory(), which reads the dismissals through the kv store it is given.
 // Weeks are Progress's (§7.14): ISO weeks in local time, moving minutes of non-demo rides started that week, measured
 // against the current weekly goal.
+// 2.0 (PLAN §3.10, UX §7.38): every kind of record counts as the aggregators count it — the recap's minutes are the
+// weekly minutes (rides' moving time, workouts' work time), its time and heart rate every kind's, its ride count and
+// distance rides only, with the week's counted workouts beside them; a backup is due after workouts too.
 
 import { DATE_LOCALE, distance, fmtInt, fmtMinutes, isNum, weekRangeLabel } from '../core/format.js';
-import { isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../ride/metrics.js';
+import { counted as countedRecord, countsIn, isRide } from '../core/activity.js';
+import { isoWeekStart, localDayKey, rideTotals, weekProgress } from '../ride/metrics.js';
 import { t } from './strings.js';
 
 /** kv keys: the Monday ('YYYY-MM-DD') of the week whose recap was closed, and when "Later" was tapped (epoch ms). */
@@ -32,8 +36,8 @@ function noonOf(ms) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime();
 }
 
-/** Non-demo rides with a start time: the rides every progress number counts. */
-const counted = (rides) => (Array.isArray(rides) ? rides : []).filter((r) => r && !isDemoRide(r) && isNum(r.startedAt));
+/** Non-demo records of every kind with a start time (activity.counted): what the cards count, each as it should. */
+const counted = (rides) => (Array.isArray(rides) ? rides : []).filter(countedRecord);
 
 /**
  * Whole calendar days from the day of `from` to the day of `to`, in local time (DST-safe): 0 on the same day, 1 the
@@ -51,9 +55,9 @@ export function calendarDays(from, to) {
 /**
  * The coach line's verdict on last week against the week before (UX §7.20): 'first' when no ride came before last
  * week, 'same' within RECAP_SAME, else 'more' or 'less'; deltaMin is the gap in whole minutes.
- * @param {number} minutes last week's moving minutes
+ * @param {number} minutes last week's weekly-goal minutes
  * @param {number} prevMinutes the week before's
- * @param {boolean} [first] no non-demo ride started before last week
+ * @param {boolean} [first] no non-demo record (of any kind) started before last week
  * @returns {{ trend: 'more'|'less'|'same'|'first', deltaMin: number }}
  */
 export function recapTrend(minutes, prevMinutes, first = false) {
@@ -65,7 +69,7 @@ export function recapTrend(minutes, prevMinutes, first = false) {
   return { trend: cur > prev ? 'more' : 'less', deltaMin };
 }
 
-/** Average heart rate weighted by moving time, over the rides that have one; null when none does. */
+/** Average heart rate weighted by active time, over the records that have one (any kind); null when none does. */
 function weightedHr(rides) {
   let sum = 0;
   let sec = 0;
@@ -82,12 +86,16 @@ function weightedHr(rides) {
 
 /**
  * Last week in numbers — the ISO week (Monday–Sunday, local time) before the one holding `now` — or null when it has
- * no non-demo ride (UX §7.20). Minutes, goal and "met" as Progress and History count them (§7.14).
- * @param {object[]} rides saved rides, any order
+ * no non-demo ride (UX §7.20) and no workout that counts toward the weekly minutes (2.0). Minutes, goal and "met" as
+ * Progress and History count them (§7.14, §7.38: rides' moving time, workouts' work time); `movingSec` is the time of
+ * every kind (a workout's active time), `rides` and `distanceM` rides only, `workouts` the counted workouts
+ * (≥ 3 done sets), the heart rate every kind's that has one.
+ * @param {object[]} rides saved records, any kind, any order
  * @param {{ now?: number, weeklyMinutes?: number }} [opts] weeklyMinutes: settings.goals.weeklyMinutes
- * @returns {{ week: string, monday: number, rides: number, movingSec: number, distanceM: number, avgHr: number|null,
- *   minutes: number, goal: number, met: boolean, prevMinutes: number, trend: 'more'|'less'|'same'|'first',
- *   deltaMin: number } | null} week: the Monday as 'YYYY-MM-DD' (what kv 'recapClosed' holds)
+ * @returns {{ week: string, monday: number, rides: number, workouts: number, movingSec: number, distanceM: number,
+ *   avgHr: number|null, minutes: number, goal: number, met: boolean, prevMinutes: number,
+ *   trend: 'more'|'less'|'same'|'first', deltaMin: number } | null} week: the Monday as 'YYYY-MM-DD' (what kv
+ *   'recapClosed' holds)
  */
 export function lastWeekRecap(rides, { now = Date.now(), weeklyMinutes = 150 } = {}) {
   const thisMonday = isoWeekStart(now);
@@ -95,15 +103,15 @@ export function lastWeekRecap(rides, { now = Date.now(), weeklyMinutes = 150 } =
   const monday = addDays(thisMonday, -7);
   const list = counted(rides);
   const week = list.filter((r) => r.startedAt >= monday && r.startedAt < thisMonday);
-  if (week.length === 0) return null;
+  if (!week.some((r) => isRide(r) || countsIn(r, 'weeklyMinutes'))) return null;
   const totals = rideTotals(week, { from: monday, to: thisMonday });
   const last = weekProgress(list, weeklyMinutes, noonOf(monday));
   const before = weekProgress(list, weeklyMinutes, noonOf(addDays(monday, -7)));
   const first = !list.some((r) => r.startedAt < monday);
   return {
-    week: localDayKey(monday), monday, rides: totals.rides, movingSec: totals.seconds, distanceM: totals.distance,
-    avgHr: weightedHr(week), minutes: last.minutes, goal: last.goal, met: last.met, prevMinutes: before.minutes,
-    ...recapTrend(last.minutes, before.minutes, first),
+    week: localDayKey(monday), monday, rides: totals.rides, workouts: totals.workouts, movingSec: totals.seconds,
+    distanceM: totals.distance, avgHr: weightedHr(week), minutes: last.minutes, goal: last.goal, met: last.met,
+    prevMinutes: before.minutes, ...recapTrend(last.minutes, before.minutes, first),
   };
 }
 
@@ -128,15 +136,17 @@ function compactDistance(m, units) {
 /**
  * The recap card's words (UX §7.20, §9.2): "Last week · 16–22 Nov" (DATE_LOCALE), the goal line, History's week
  * totals plus the average heart rate ("3 rides · 2 h 40 min · 32.5 km · avg 142 bpm", the rider's units) and the
- * coach line.
+ * coach line. A week of workouts only (2.0) has no ride count and no distance: its time alone ("45 min · avg 118 bpm").
  * @param {ReturnType<typeof lastWeekRecap>} recap
  * @param {{ units?: 'metric'|'imperial' }} [opts]
  * @returns {{ title: string, goal: string, met: boolean, totals: string, coach: string } | null}
  */
 export function recapCopy(recap, { units = 'metric' } = {}) {
   if (!recap) return null;
-  const totals = t('hist.week.totals', { n: recap.rides, time: fmtMinutes(recap.movingSec),
-    distance: compactDistance(recap.distanceM, units) });
+  const totals = recap.rides > 0
+    ? t('hist.week.totals', { n: recap.rides, time: fmtMinutes(recap.movingSec),
+      distance: compactDistance(recap.distanceM, units) })
+    : fmtMinutes(recap.movingSec);
   return {
     title: t('recap.title', { range: weekRangeLabel(recap.monday, DATE_LOCALE) }),
     goal: t(recap.met ? 'recap.goalMet' : 'recap.goal', { value: recap.minutes, goal: recap.goal }),
@@ -149,7 +159,8 @@ export function recapCopy(recap, { units = 'metric' } = {}) {
 /**
  * Whether a backup is due (UX §7.20): never backed up with ≥ 3 non-demo rides ('never'), or the last backup ≥ 30
  * calendar days old with ≥ 1 non-demo ride started after it ('old'). Never while "Later" holds (7 days) or a ride
- * is running; a fresh backup ends it.
+ * is running; a fresh backup ends it. 2.0 (PLAN §3.10): every kind of record counts — a backup is due after
+ * workouts too.
  * @param {{ rides?: object[], lastBackupAt?: number|null, laterAt?: number|null, now?: number,
  *   rideActive?: boolean }} input lastBackupAt: settings.data.lastBackupAt; laterAt: kv 'backupLaterAt'
  * @returns {{ kind: 'never'|'old', rides: number, days: number|null } | null} rides: all (never) or since (old)

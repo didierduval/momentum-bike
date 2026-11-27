@@ -3,8 +3,11 @@
 // the average distance of the three months before (whole months with Momentum only) × 1.25, rounded up to a round
 // number in the rider's unit; silver and bronze are 75 % and 50 % of it, rounded to 5. Demo rides (source 'sim', as
 // metrics.isDemoRide) never count. Returns numbers and level codes; js/ui/challenge.js writes the English.
+// 2.0 (PLAN §3.10): a km challenge counts rides only — the month of the first ride starts it, and a workout (or any
+// other kind of record) neither adds distance nor moves that first month.
 
 import { KM_PER_MI, isNum } from './format.js';
+import { counted, isRide } from './activity.js';
 
 /** The rules of UX §7.29 (also read by the tests). */
 export const CHALLENGE_RULES = Object.freeze({
@@ -33,7 +36,8 @@ const EPS = 1e-6;
 const M_PER_MI = KM_PER_MI * 1000;
 const pad2 = (n) => String(n).padStart(2, '0');
 
-const isDemo = (ride) => ride?.source === 'sim';
+/** A ride that counts: not demo, a finite start, kind ride (activity.js). */
+const countedRide = (r) => counted(r) && isRide(r);
 const metresOf = (ride) => {
   const m = ride?.summary?.distanceM;
   return isNum(m) && m > 0 ? m : 0;
@@ -148,15 +152,15 @@ export function nextLevel(level) {
 
 /**
  * Non-demo distance per local month (a ride counts in the month it started) and the 1st of the month of the first
- * non-demo ride (null without one).
- * @param {object[]} rides
+ * non-demo ride (null without one). Rides only: every other kind of record is left out.
+ * @param {object[]} rides every saved record, any kind
  * @returns {{ byMonth: Map<string, number>, firstMonth: number|null }} metres per 'YYYY-MM'
  */
 export function monthDistances(rides) {
   const byMonth = new Map();
   let first = null;
   for (const r of Array.isArray(rides) ? rides : []) {
-    if (!r || isDemo(r) || !isNum(r.startedAt)) continue;
+    if (!countedRide(r)) continue;
     const key = monthKey(r.startedAt);
     if (key === null) continue;
     if (first === null || r.startedAt < first) first = r.startedAt;
@@ -218,21 +222,22 @@ export function challengeOverview(rides, opts = {}) {
 
 /**
  * What a ride did for the challenge of the month it started in: the month's non-demo distance before it (rides of
- * that month started earlier) and with it, and the levels it crossed. Null for a demo ride, a ride without distance
- * or one that reached no new level. Deterministic, so the summary and the ride detail agree at any later time.
+ * that month started earlier) and with it, and the levels it crossed. Null for a demo ride, a ride without distance,
+ * any other kind of record, or one that reached no new level. Deterministic, so the summary and the ride detail
+ * agree at any later time.
  * @param {object} ride
- * @param {object[]} rides the history (this ride in it or not; rides started later are ignored)
+ * @param {object[]} rides the history (this ride in it or not; rides started later and other kinds are ignored)
  * @param {{ units?: 'metric'|'imperial' }} [opts]
  * @returns {{ start: number, key: string, units: string, targets: object, before: number, after: number,
  *   from: string|null, to: string, crossed: string[] } | null} before / after in km or mi
  */
 export function rideChallenge(ride, rides, { units = 'metric' } = {}) {
-  if (!ride || isDemo(ride) || !isNum(ride.startedAt) || metresOf(ride) <= 0) return null;
+  if (!countedRide(ride) || metresOf(ride) <= 0) return null;
   const others = (Array.isArray(rides) ? rides : []).filter((r) => r && r.id !== ride.id);
   const month = monthChallenge([...others, ride], ride.startedAt, { units });
   let beforeM = 0;
   for (const r of others) {
-    if (!isDemo(r) && isNum(r.startedAt) && r.startedAt < ride.startedAt && monthKey(r.startedAt) === month.key) {
+    if (countedRide(r) && r.startedAt < ride.startedAt && monthKey(r.startedAt) === month.key) {
       beforeM += metresOf(r);
     }
   }

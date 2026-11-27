@@ -9,6 +9,7 @@ import { h, icon, announce } from './dom.js';
 import { speech, t } from './strings.js';
 import { DATE_LOCALE, distance as fmtDistance, fmtClock, fmtDuration, isNum } from '../core/format.js';
 import { validateRace } from '../core/settings.js';
+import { kindOf } from '../core/activity.js';   // 2.0 (D32): races are rides only; a saved workout leaves the race be
 import {
   LeadTracker, armedRace, bestOverDistance, canBeGhost, cutTrack, fmtTime, movingTrack, raceChipModel, raceDistanceText,
   raceDistances, raceResult, raceResultCopy, raceStatus, recentGhosts, splitsEntry, splitsFresh, storedRace, timeAt,
@@ -69,8 +70,18 @@ function onRideState(p) {
   // 'finished': the race stays until the ride is saved (raceRecordFor reads it; a failed save restores the ride)
 }
 
+/**
+ * The kind of record a 'ride-saved' payload is about (2.0: the store-level event fires for every kind, with `kind` in
+ * the payload): the record's own kind, else the payload's `kind`, else a ride (1.x payloads).
+ */
+function savedKind(p) {
+  if (p?.ride && typeof p.ride === 'object') return kindOf(p.ride);
+  return typeof p?.kind === 'string' && p.kind ? p.kind : 'ride';
+}
+
 function onRideSaved(p) {
   if (p?.restored === true) return;   // a deleted ride put back by Undo (History, detail): no ride was ridden
+  if (savedKind(p) !== 'ride') return;   // 2.0: a workout (or any other kind) saved: the race waits for a ride
   const a = ctl.active;
   const startedAt = p?.ride?.startedAt;
   if (a && isNum(startedAt) && a.startedAt !== startedAt) return;   // not the ride in progress
@@ -211,13 +222,14 @@ export function liveRace(ctx) {
 /**
  * The race result to store on a ride being saved (CONTRACT_CHANGES §6.1), or null — js/app.js calls it in its save
  * pipeline before rides.put. The ride in progress uses its armed race; a ride saved from crash recovery the race
- * still chosen (it was never saved or discarded).
+ * still chosen (it was never saved or discarded). Rides only (2.0): any other kind of record gets none.
  * @param {object} ctx
  * @param {object} ride recorder.finish().ride
  * @param {object} streams its streams
  * @returns {Promise<object|null>}
  */
 export async function raceRecordFor(ctx, ride, streams) {
+  if (kindOf(ride) !== 'ride') return null;
   try {
     const a = ctl?.ctx === ctx && ctl.active?.startedAt === ride?.startedAt ? ctl.active : null;
     const race = a ? a.race : validateRace(ctx?.settings?.goals?.race);

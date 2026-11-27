@@ -338,7 +338,7 @@ test('page model: chips, totals (grouped, est., accessible names), highlights an
   assert.deepEqual(p.highlights, [
     { key: 'bestMonth', label: 'Best month', value: 'October', rideId: null, sub: '2 rides · 1 h 45 min · 43.2 km' },
     { key: 'longestRide', label: 'Longest ride', value: '1:15:00', sub: 'Fri 2 Oct · 31.2 km', rideId: rides[3].id },
-    { key: 'longestStreak', label: 'Longest ride streak', value: '2 days', sub: '3–4 Mar', rideId: null },
+    { key: 'longestStreak', label: 'Longest streak', value: '2 days', sub: '3–4 Mar', rideId: null },   // 2.0 copy
   ]);
   assert.equal(p.chart.title, 'Distance per month');
   assert.equal(p.chart.unit, 'km');

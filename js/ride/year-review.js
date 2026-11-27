@@ -4,7 +4,11 @@
 // are Progress's own: rideTotals() (the Totals table's "This year" column) and records() (Records' Longest ride and
 // the §7.14 ride-streak rule, days with ≥ 10 min moving). A ride belongs to the year, the month and the day it
 // started in. js/ui/views/year.js writes the words.
+// 2.0 (PLAN §3.10, UX §7.38): time and calories count every kind of record (a workout's active time), the longest
+// streak follows the day streak (workouts' work time and counted workouts keep a day); the ride count, distance, the
+// best month and the longest ride count rides only, and a year needs a ride to have a review.
 
+import { counted as countedRecord, isRide } from '../core/activity.js';
 import { isDemoRide, localDayKey, records, rideTotals } from './metrics.js';
 
 /** Years a review can cover: epoch-ms dates (new Date(y, …) would read 0–99 as 1900–1999, so those are refused). */
@@ -68,36 +72,47 @@ export function yearIsOver(year, now = Date.now()) {
   return !!b && isNum(now) && now >= b.to;
 }
 
-/** Non-demo rides with a start time, oldest first: every number of the review counts these (UX §7.16). */
+/** Non-demo records of every kind with a start time, oldest first (UX §7.16; the review picks per number). */
 function counted(rides) {
   return (Array.isArray(rides) ? rides : [])
-    .filter((r) => r && !isDemoRide(r) && isNum(r.startedAt))
+    .filter(countedRecord)
     .sort((a, b) => a.startedAt - b.startedAt);
 }
 
 /**
+ * The non-demo records of every kind started in `year` (local time), oldest first: what the year's time, calories
+ * and longest streak count.
+ * @param {object[]} records
+ * @param {number} year
+ * @returns {object[]}
+ */
+export function yearRecords(records, year) {
+  const b = yearBounds(year);
+  if (!b) return [];
+  return counted(records).filter((r) => r.startedAt >= b.from && r.startedAt < b.to);
+}
+
+/**
  * The non-demo rides started in `year` (local time), oldest first.
- * @param {object[]} rides
+ * @param {object[]} rides every saved record, any kind
  * @param {number} year
  * @returns {object[]}
  */
 export function yearRides(rides, year) {
-  const b = yearBounds(year);
-  if (!b) return [];
-  return counted(rides).filter((r) => r.startedAt >= b.from && r.startedAt < b.to);
+  return yearRecords(rides, year).filter(isRide);
 }
 
 /**
  * Years with at least one non-demo ride, newest first, never later than the year of `now` (a ride dated in the
- * future by a wrong clock has no review).
- * @param {object[]} rides
+ * future by a wrong clock has no review). A year of workouts only has none (2.0).
+ * @param {object[]} rides every saved record, any kind
  * @param {{ now?: number }} [opts]
  * @returns {number[]}
  */
 export function reviewYears(rides, { now = Date.now() } = {}) {
   const last = yearOf(now);
   const years = new Set();
-  for (const r of counted(rides)) {
+  for (const r of counted(rides).filter(isRide)) {
     const y = yearOf(r.startedAt);
     if (isReviewYear(y) && (last === null || y <= last)) years.add(y);
   }
@@ -122,11 +137,15 @@ export function cardYear(rides, { now = Date.now() } = {}) {
 
 const tieMetres = (m) => Math.round((isNum(m) ? m : 0) / TIE_METRES);
 const wholeSec = (s) => Math.floor(isNum(s) ? s : 0);
+/** A month's riding time: its rides' moving time (`rideSec`, 2.0), else `movingSec` (a list of rides only). */
+const rideSecOf = (m) => (isNum(m.rideSec) ? m.rideSec : m.movingSec);
 
 /**
- * The best month: the most distance (to the 10 m), then the most moving time (whole seconds), then the earlier month;
- * only months with a ride compete, so a year with rides always has one.
- * @param {{ month: number, rides: number, distanceM: number, movingSec: number }[]} months January first
+ * The best month: the most distance (to the 10 m), then the most moving time of its rides (whole seconds), then the
+ * earlier month; only months with a ride compete, so a year with rides always has one. Rides only (2.0): the moving
+ * time it returns is its rides'.
+ * @param {{ month: number, rides: number, distanceM: number, movingSec: number, rideSec?: number }[]} months January
+ *   first; rideSec: the rides' moving time when movingSec counts every kind
  * @returns {{ month: number, rides: number, distanceM: number, movingSec: number } | null}
  */
 export function bestMonth(months) {
@@ -134,24 +153,26 @@ export function bestMonth(months) {
   for (const m of Array.isArray(months) ? months : []) {
     if (!m || !(m.rides > 0)) continue;
     const more = !best || tieMetres(m.distanceM) > tieMetres(best.distanceM)
-      || (tieMetres(m.distanceM) === tieMetres(best.distanceM) && wholeSec(m.movingSec) > wholeSec(best.movingSec));
+      || (tieMetres(m.distanceM) === tieMetres(best.distanceM) && wholeSec(rideSecOf(m)) > wholeSec(rideSecOf(best)));
     if (more) best = m;
   }
-  return best && { month: best.month, rides: best.rides, distanceM: best.distanceM, movingSec: best.movingSec };
+  return best && { month: best.month, rides: best.rides, distanceM: best.distanceM, movingSec: rideSecOf(best) };
 }
 
 /**
  * One calendar year in numbers (UX §7.31): totals as Progress › Totals "This year" (rideTotals), twelve months
  * (January first; `future` = not begun at `now`, `current` = holds `now`), the best month, the longest ride (Records'
- * rule: the most moving time, ties → the earlier ride) and the longest ride streak inside the year (§7.14: days with
- * ≥ 10 min moving; days outside the year never count, ties → the earlier run). Demo rides only add to `demoRides`.
- * @param {object[]} rides saved rides, any order
+ * rule: the most moving time, ties → the earlier ride) and the longest day streak inside the year (§7.14, 2.0 §7.38:
+ * days with ≥ 10 min of weekly-goal time or a counted workout; days outside the year never count, ties → the earlier
+ * run). Demo rides only add to `demoRides`. 2.0: `movingSec` and `kcal` count every kind of record (a workout's active
+ * time), `rideSec` is the rides' moving time; rides, distance, the best month and the longest ride count rides only.
+ * @param {object[]} rides saved records, any kind, any order
  * @param {number} year
  * @param {{ now?: number }} [opts]
  * @returns {{ year: number, from: number, to: number, final: boolean, current: boolean, rides: number,
- *   distanceM: number, movingSec: number, kcal: number,
+ *   distanceM: number, movingSec: number, rideSec: number, kcal: number,
  *   months: { month: number, from: number, to: number, rides: number, distanceM: number, movingSec: number,
- *     kcal: number, future: boolean, current: boolean }[],
+ *     rideSec: number, kcal: number, future: boolean, current: boolean }[],
  *   bestMonth: { month: number, rides: number, distanceM: number, movingSec: number } | null,
  *   longestRide: { rideId: string, startedAt: number, movingSec: number, distanceM: number|null } | null,
  *   longestStreak: { days: number, from: string, to: string } | null, demoRides: number } | null}
@@ -161,14 +182,14 @@ export function yearReview(rides, year, { now = Date.now() } = {}) {
   const b = yearBounds(year);
   if (!b) return null;
   const all = Array.isArray(rides) ? rides : [];
-  const list = yearRides(all, year);
+  const list = yearRecords(all, year);
   const totals = rideTotals(list, b);
   const months = Array.from({ length: 12 }, (_, month) => {
     const from = new Date(year, month, 1).getTime();
     const to = new Date(year, month + 1, 1).getTime();
     const m = rideTotals(list, { from, to });
-    return { month, from, to, rides: m.rides, distanceM: m.distance, movingSec: m.seconds, kcal: m.kcal,
-      future: isNum(now) && from > now, current: isNum(now) && from <= now && now < to };
+    return { month, from, to, rides: m.rides, distanceM: m.distance, movingSec: m.seconds, rideSec: m.rideSec,
+      kcal: m.kcal, future: isNum(now) && from > now, current: isNum(now) && from <= now && now < to };
   });
   const rec = records(list, { scope: 'all', now });
   const lr = rec.longestRide;
@@ -179,7 +200,8 @@ export function yearReview(rides, year, { now = Date.now() } = {}) {
     && r.startedAt < b.to).length;
   return {
     year, from: b.from, to: b.to, final: isNum(now) && now >= b.to, current: isNum(now) && now >= b.from && now < b.to,
-    rides: totals.rides, distanceM: totals.distance, movingSec: totals.seconds, kcal: totals.kcal,
+    rides: totals.rides, distanceM: totals.distance, movingSec: totals.seconds, rideSec: totals.rideSec,
+    kcal: totals.kcal,
     months,
     bestMonth: bestMonth(months),
     longestRide: lr ? { rideId: lr.rideId, startedAt: lr.date, movingSec: lr.sec,

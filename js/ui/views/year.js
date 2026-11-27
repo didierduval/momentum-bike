@@ -3,12 +3,14 @@
 // (best month, longest ride, longest ride streak) and the distance-per-month chart (js/ui/year-chart.js). The numbers
 // come from js/ride/year-review.js (non-demo rides, local time); the pure helpers and *Model() functions below write
 // the words (tests/year-review.test.mjs). progress.js shows the card with one line; the view reaches the app only
-// through `ctx`.
+// through `ctx`. 2.0 (PLAN §3.10): the view hands over every record; year-review.js counts time, calories and the
+// longest streak over every kind, rides and distance over rides; the calories' "est." also follows the workouts.
 
 import { DASH, DATE_LOCALE, EN_DASH, fmtDuration, fmtInt, fmtMinutes, isNum, mToMi } from '../../core/format.js';
+import { isRide } from '../../core/activity.js';
 import { isDemoRide } from '../../ride/metrics.js';
 import {
-  cardYear, isReviewYear, reviewYears, yearIsOver, yearOf, yearReview, yearRides,
+  cardYear, isReviewYear, reviewYears, yearIsOver, yearOf, yearRecords, yearReview, yearRides,
 } from '../../ride/year-review.js';
 import { t, tParts } from '../strings.js';
 import { monthChart } from '../year-chart.js';
@@ -121,15 +123,21 @@ export function yearTitle(year, now = Date.now()) {
   return t(yearIsOver(year, now) ? 'year.title.review' : 'year.title.sofar', { year: String(year) });
 }
 
+/** Calories that are always an estimate: any other kind's (2.0: a workout's come from MET or a strap's Keytel). */
+const otherKcal = (r) => !isRide(r) && isNum(r?.summary?.kcal) && r.summary.kcal > 0;
+
 /**
  * The "est." rule (UX §6) for a year's totals: distance when any ride's distance is virtual, calories when any ride's
- * calories came from estimated power.
- * @param {object[]} rides the year's rides
+ * calories came from estimated power or the calories of any other kind of record count (2.0: a workout's are always
+ * "est.", PLAN §3.10).
+ * @param {object[]} rides the year's records, any kind
  * @returns {{ distance: boolean, kcal: boolean }}
  */
 export function yearEstimates(rides) {
-  const list = Array.isArray(rides) ? rides : [];
-  return { distance: list.some((r) => rideEstimates(r).distance), kcal: list.some((r) => rideEstimates(r).kcal) };
+  const list = (Array.isArray(rides) ? rides : []).filter(Boolean);
+  const bikes = list.filter(isRide);
+  return { distance: bikes.some((r) => rideEstimates(r).distance),
+    kcal: bikes.some((r) => rideEstimates(r).kcal) || list.some(otherKcal) };
 }
 
 /**
@@ -200,7 +208,7 @@ export function yearPageModel(rides, year, { now = Date.now(), units = 'metric' 
     return { year: shown, title, years, empty: true, totals: [], highlights: [], chart: null,
       demoNote: all.some((x) => x && isDemoRide(x)) ? t('year.demo') : null };
   }
-  const est = yearEstimates(yearRides(all, shown));
+  const est = yearEstimates(yearRecords(all, shown));   // 2.0: the calories count workouts too (always est.)
   const dist = yearDistance(r.distanceM, units);
   const totals = [
     statCell('distance', t('prog.totals.distance'), [{ num: dist.value, unit: dist.unit }], est.distance),
