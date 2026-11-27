@@ -5601,8 +5601,79 @@ chrome.*
 *Reserved by the 2.0 scaffold for 2.1.*
 
 ### 9.23 Player screen and workout options (2.0)
-*Pre-numbered by the 2.0 scaffold; written by H8 — the H8 block: the player's screen copy, the Workout options sheet,
-the safety line.*
+The H8 block of `js/i18n/en.js`: what the player shows (§5.16, §7.37) — `js/ui/strength-live.js` turns the engine's
+stats into these lines (`playerModel`), and `js/ui/views/train.js` draws them — and the Workout options sheet. CSS
+uppercases the overlines ("SET 2 OF 3 · ROUND 1 OF 3"; the round part is dropped when the line would pass 200 px, a
+single set of a single round reads "Warm-up", "Cool-down" or "Exercise 3 of 12"). {name} is an exercise's name
+(`ex.<id>.name`, your own exercise as typed); after "Your" in `sp.gap.set` it is the spoken form (`ex.<id>.voice`:
+"Your plank ended at 0:30"). {time} is a clock ("0:30", "12:40") — in `sp.left` whole minutes ("11 min"), in the
+accessible names `sp.sr.clock` and `sp.sr.rest` a length in words ("45 seconds") —, {low} and {high} are clocks, {gap}
+a length in words ("1 minute 30 seconds"); loads reach {value} and {what} through `format.fmtLoad` ("8 kg",
+"2 × 8 kg"), never a unit in a template; a band reads `sp.band` "Red · Medium" or, with no band of the rider's listed
+yet, `sp.bandLevel` "Medium band". Lines are joined with " · " (the target "12 reps · 8 kg · Left", the next-up line).
+After an away of 10 s or more the toast is `sp.gap.set` when a set ended meanwhile, `sp.gap.rest` when a rest did,
+else `sp.gap.wait` (also when what ran out was the get-ready or a side switch); it shows once, on the screen the rider
+came back to — never on a step that began by itself after it. The `sp.sr.*` lines are accessible names, never shown:
+the work card's (refreshed at most every 5 s; the rest's moves in 5 s steps), the Done button's, the controls'.
+#sr-live is never the view's: it gets the voice lines of §9.24 for set starts, switch sides, rests, paused / resumed,
+the idle pause and done (js/ui/strength-audio.js), never a countdown. The player reuses `hold.label` (Hold to finish),
+`short.title` / `short.discard` / `short.save` (under 60 s of active time), `run.discard.toast` and `run.wake`
+(§9.23.1), `common.undo`, `common.on` / `common.off` and `fig.aria` (the stage's figure).
+
+| Key | Text |
+|---|---|
+| `sp.ready` / `sp.switch` / `sp.welcomeBack` / `sp.doneTitle` | Get ready / Switch sides / Welcome back / Workout done |
+| `sp.set` / `sp.round` / `sp.setRound` | Set {n} of {count} / Round {n} of {count} / Set {n} of {count} · Round {r} of {rounds} |
+| `sp.exercise` / `sp.warmup` / `sp.cooldown` | Exercise {n} of {count} / Warm-up / Cool-down |
+| `sp.rest` / `sp.restNext` / `sp.restRound` / `sp.restBlock` / `sp.restCooldown` | Rest / Rest · next exercise / Round {n} of {count} next / Rest · next block / Next: cool-down |
+| `sp.left` / `sp.sub` | about {time} left / {exercise} · {left} |
+| `sp.reps` / `sp.reps.one` / `sp.eachSide` / `sp.side.left` / `sp.side.right` | {n} reps / {n} rep / {amount} each side / Left / Right |
+| `sp.band` / `sp.bandLevel` | {colour} · {level} / {level} band |
+| `sp.last` / `sp.usual` | Last time: {value} / Usual: {dose} |
+| `sp.dose.reps` / `sp.dose.reps.one` / `sp.dose.repsRange` / `sp.dose.time` / `sp.dose.timeRange` | {sets} × {n} reps / {sets} × {n} rep / {sets} × {low}–{high} reps / {sets} × {time} / {sets} × {low}–{high} |
+| `sp.next` / `sp.nextUp` / `sp.nextUpPlain` | Next: {what} / Next · set {n} of {count} / Next |
+| `sp.done` / `sp.doneEarly` / `sp.startsIn` / `sp.timeUp` / `sp.start` / `sp.startNow` | Done / Done early / Starts in / Time · tap Done / Start / Start now |
+| `sp.autoEnds` | Ends on its own · tap to end now |
+| `sp.ctl.back` / `sp.ctl.pause` / `sp.ctl.resume` / `sp.ctl.skip` / `sp.ctl.skipRest` | Back / Pause / Resume / Skip / Skip rest |
+| `sp.minus15` / `sp.plus15` / `sp.minus15Aria` / `sp.plus15Aria` | −15 s / +15 s / 15 seconds less / 15 seconds more |
+| `sp.did` / `sp.didSkipped` / `sp.fix` | {name} · set {n} of {count} / Skipped / Fix |
+| `sp.skipped` / `sp.skippedSets` / `sp.skippedSets.one` | Set skipped / {n} sets skipped / {n} set skipped |
+| `sp.keepOn` | Keep this screen on. If it goes off, the next exercise waits for you. |
+| `sp.safety` | Start light. Stop if anything hurts. |
+| `sp.gap.rest` | You were away for {gap}. The rest ended; {name} waits for you. |
+| `sp.gap.wait` | You were away for {gap}. {name} waits for you. |
+| `sp.gap.set` | You were away for {gap}. Your {name} ended at {time}: fix it below if you stopped early. |
+| `sp.paused` / `sp.pausedSub` | Paused · {time} / {name} · exercise {n} of {count} |
+| `sp.pausedIdle` / `sp.pausedRestored` | Paused after 5 minutes without a tap. / Your workout is back where you left off. |
+| `sp.so.time` / `sp.so.sets` / `sp.so.reps` / `sp.so.kcal` / `sp.setsOf` | Time / Sets / Reps / kcal / {done} of {total} |
+| `sp.skipExercise` / `sp.skipExercise.one` | Skip this exercise ({n} sets left) / Skip this exercise ({n} set left) |
+| `sp.menu.howTo` / `sp.menu.discard` | How to do this exercise / Discard workout |
+| `sp.still` / `sp.stillSave` | Still there? You've been paused for 10 minutes. / Finish and save |
+| `sp.finishTitle` / `sp.finishBody` / `sp.finishBody.one` / `sp.finishOk` / `sp.keepGoing` | Finish this workout? / {time} · {n} sets will be saved. / {time} · {n} set will be saved. / Finish and save / Keep going |
+| `sp.nothingTitle` / `sp.nothingBody` | Nothing to save yet / No set is done yet. Discard this workout, or keep going. |
+| `sp.discard.title` / `sp.discard.body` / `sp.discard.keep` / `sp.discard.ok` | Discard this workout? / {time} of training will be deleted. / Keep workout / Discard |
+| `sp.backTitle` / `sp.backBody` / `sp.backPause` / `sp.pausedToast` | Workout in progress / Pause first, then hold Finish to end it. / Pause workout / Your workout is paused. Hold Finish to end it. |
+| `sp.sr.h1` / `sp.sr.card` | Workout in progress / [{set}. ]{name}.[ {target}.][ Last time {last}.] |
+| `sp.sr.done` / `sp.sr.start` / `sp.sr.endNow` / `sp.sr.doneEarly` / `sp.sr.startNow` | Done, {name}[, set {n} of {count}] / Start, {name}[, set {n} of {count}] / End this set now, {name}[, set {n} of {count}] / Done early, {name}[, set {n} of {count}] / Start now, {name} |
+| `sp.sr.rest` | Rest, {time} left.[ Next: {name}[, {target}].] |
+| `sp.sr.back` / `sp.sr.backRest` / `sp.sr.restart` / `sp.sr.skipSet` / `sp.sr.skipRest` | Back to the previous set / Back to the set you just did / Restart this set / Skip this set / Skip the rest |
+| `sp.sr.fewer` / `sp.sr.more` / `sp.sr.lessSec` / `sp.sr.moreSec` | One rep fewer / One rep more / 5 seconds less / 5 seconds more |
+| `sp.sr.hr` / `sp.sr.clock` / `sp.sr.progress` / `sp.sr.menu` | Heart rate, {bpm} bpm[, zone {zone}] / Workout time, {time} / {pct} % of the planned work done / More options |
+
+**Workout options** (the sheet of §5.16: the get-ready screen's link, the player's ⋯, the Workouts tab's ⋯; the same
+rows in Settings › Strength from 2.1). Get ready is `strength.prepSec` (Off · 5 s · 10 s · 15 s), Move on by itself
+`strength.autoNext`, Rep sets `strength.repSets` (Wait for Done · End on their own), Spoken updates `feedback.voice`,
+Moving pictures `display.figures` (Moving · Still); a change applies from the next set.
+
+| Key | Text |
+|---|---|
+| `wopt.title` / `wopt.applies` | Workout options / Changes apply from the next set. |
+| `wopt.prep` / `wopt.prep.help` / `wopt.prep.off` / `wopt.prep.sec` | Get ready / A countdown before the first exercise. / Off / {sec} s |
+| `wopt.autoNext` / `wopt.autoNext.help` | Move on by itself / A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done, then Start. |
+| `wopt.repSets` / `wopt.repSets.tap` / `wopt.repSets.auto` | Rep sets / Wait for Done / End on their own |
+| `wopt.repSets.help` | End on their own: a set ends after about the time your reps take. Fix the count during the rest. |
+| `wopt.voice` / `wopt.voice.help` | Spoken updates / A voice names each exercise, the rests and what comes next. Reps are never counted aloud. |
+| `wopt.figures` / `wopt.figures.animated` / `wopt.figures.still` / `wopt.figures.help` | Moving pictures / Moving / Still / Still: the start and end positions side by side. |
 
 #### 9.23.1 Recovery and live notices (2.0)
 Written by H5 — the H5 block of `js/i18n/en.js`: what `js/app.js` and `js/ui/train-controller.js` say about a
