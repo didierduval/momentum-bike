@@ -506,7 +506,7 @@ export const STRINGS = Object.freeze({
   'autoFinish.short': 'Short ride discarded after 60 minutes paused.',
   'persist.toast': 'Rides are stored on this phone. Back them up in Settings.',
   'persist.denied': 'Chrome decides this. Install Momentum, then tap Protect again. Until then, back up your rides.',
-  'persist.deniedInstalled': "Chrome decides this and hasn't allowed it yet. Back up your rides now and then.",
+  'persist.deniedInstalled': "Chrome decides this and hasn't allowed it yet. Back up your activities now and then.",
 
   // §9.5 Cues and toasts — toast text under the key ('' = no toast), voice text under `<key>.voice`
   'cue.start': 'Ride started',
@@ -885,11 +885,11 @@ export const STRINGS = Object.freeze({
   'hist.demoOnly': "Demo rides are listed but don't count toward your progress.",
   'backup.saved': 'Backup saved to Downloads.',
   'backup.file': 'momentum-backup-{date}.json',
-  'restore.title': 'Restore {n} rides?',
-  'restore.title.one': 'Restore 1 ride?',
+  'restore.title': 'Restore {n} activities?',
+  'restore.title.one': 'Restore 1 activity?',
   'restore.merge': 'Merge',
   'restore.replace': 'Replace',
-  'restore.replaceWarn': 'This deletes the rides on this phone first.',
+  'restore.replaceWarn': 'This deletes the rides and workouts on this phone first.',
   'restore.go': 'Restore',
   'restore.done': 'Restored: {added} added, {skipped} already here.',
   'restore.doneSettings': 'Restored: {added} added, {skipped} already here. Your profile and settings are back too.',
@@ -1454,7 +1454,7 @@ export const STRINGS = Object.freeze({
   'window.title': 'Momentum is open in another window',
   'window.body': 'Use that window, or move Momentum here.',
   'window.use': 'Use here',
-  'err.generic': 'Something went wrong. Try again — your rides are safe.',
+  'err.generic': 'Something went wrong. Try again — your rides and workouts are safe.',
   'export.saved': 'Saved to Downloads.',
   'export.tcxNote': 'Power estimated from cadence × knob level by Momentum.',   // CONTRACT_CHANGES §6.3
   'diag.title': 'Diagnostics',

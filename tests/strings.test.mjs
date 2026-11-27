@@ -263,8 +263,8 @@ test('t: .one plural when n is 1 (number or string), never for 0 or 2', () => {
   assert.equal(t('unit.days', { n: 2 }), '2 days');
   assert.equal(t('week.perDay', { n: 1, perDay: 30 }), 'Last day of the week');
   assert.equal(t('week.perDay', { n: 5, perDay: 17 }), '5 days left · about 17 min a day');
-  assert.equal(t('restore.title', { n: 1 }), 'Restore 1 ride?');
-  assert.equal(t('restore.title', { n: 12 }), 'Restore 12 rides?');
+  assert.equal(t('restore.title', { n: 1 }), 'Restore 1 activity?');
+  assert.equal(t('restore.title', { n: 12 }), 'Restore 12 activities?');
   assert.equal(t('streak.days', { n: 1 }), '1-day streak');   // no .one variant → base text
 });
 

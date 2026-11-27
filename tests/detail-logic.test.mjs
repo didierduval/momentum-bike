@@ -639,7 +639,7 @@ test('recalculateAll: a failing database ends with the generic error toast', asy
   ctx.db.rides.list = async () => { throw new Error('boom'); };
   assert.equal(await D.recalculateAll(ctx), 0);
   assert.deepEqual(ctx.toasts.map((x) => [x.msg, x.opts?.kind]),
-    [['Something went wrong. Try again — your rides are safe.', 'error']]);
+    [['Something went wrong. Try again — your rides and workouts are safe.', 'error']]);
 });
 
 // ---- contract checks ----------------------------------------------------------------------------------------------

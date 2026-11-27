@@ -2353,8 +2353,8 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   but don't count toward your progress."
 - Landscape: rail + centred 640 px column.
 - Backup: "Back up everything" (2.0) downloads `momentum-backup-YYYY-MM-DD.json`, toast "Backup saved to Downloads."
-  "Restore a backup" → file picker → sheet "Restore {n} rides?" with `.seg` "Merge | Replace" (Replace shows the
-  danger line "This deletes the rides on this phone first.") → toast "Restored: 12 added, 3 already here." Invalid
+  "Restore a backup" → file picker → sheet "Restore {n} activities?" with `.seg` "Merge | Replace" (Replace shows the
+  danger line "This deletes the rides and workouts on this phone first.") → toast "Restored: 12 added, 3 already here." Invalid
   file → toast "This file isn't a Momentum backup."
 
 **2.0 — workouts beside the rides** (PLAN §4.8, §3.10; H10; copy §9.25). A history of rides only looks exactly as in
@@ -5353,7 +5353,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides or workouts yet / They'll show up here and stay on this phone. / Start a ride / Try a demo ride |
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
-| `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} rides? (`.one`: Restore 1 ride?) / Merge / Replace / This deletes the rides on this phone first. / Restore |
+| `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} activities? (`.one`: Restore 1 activity?) / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
 | `restore.done` / `restore.bad` | Restored: {added} added, {skipped} already here. / This file isn't a Momentum backup. |
 
 ### 9.9 Progress
@@ -5497,7 +5497,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `recover.resume` / `recover.save` / `recover.discard` / `recover.discardConfirm` | Resume ride / Save ride / Discard / Discard this ride? It can't be undone. |
 | `err.idb` | Rides can't be saved in this browser mode. Open Momentum normally to keep your rides. |
 | `window.title` / `window.body` / `window.use` | Momentum is open in another window / Use that window, or move Momentum here. / Use here |
-| `err.generic` | Something went wrong. Try again — your rides are safe. |
+| `err.generic` | Something went wrong. Try again — your rides and workouts are safe. |
 | `export.saved` | Saved to Downloads. |
 | `backup.nudge.title` / `backup.nudge.body` | Back up your activities / They're only stored on this phone. Save a copy in case it's lost or reset. |
 | `backup.nudge.oldTitle` / `backup.nudge.go` | Time for a backup / Back up now |
@@ -6138,8 +6138,8 @@ own workout's typed name, a library workout's `sw.<id>.name`, else `run.workout`
 the exercises as the player's header does — the items of a round, so a circuit of 3 rounds of 6 has 6 and an
 exercise that comes twice in a round counts twice; `{time}` is the workout clock so far. The wake
 toast shows once per workout, only when the screen wake lock was refused (a workout always asks for it, whatever Keep
-screen on says). A Resume workout that cannot put the workout back says `run.recover.failed` (not `err.generic`, whose
-"your rides are safe" is a ride's line).
+screen on says). A Resume workout that cannot put the workout back says `run.recover.failed` (it says what happened, where `err.generic`
+only says to try again).
 
 | Key | Text |
 |---|---|
