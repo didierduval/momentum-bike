@@ -261,6 +261,23 @@ test('rootTokenReader: the first :root rule with --c-bg (the dark tokens, also i
   assert.equal(rootTokenReader([{ cssRules: null }]), null);
 });
 
+test('rootTokenReader: with the colour-blind zone colours (1.5, UX §7.35) the zone fills come from the dark cb rule', () => {
+  const rule = (selectorText, props) => ({ selectorText, style: { getPropertyValue: (n) => props[n] ?? '' } });
+  const sheets = [{ cssRules: [
+    rule(':root', { '--c-bg': '#0A0C10', '--pz6': '#FF3B5C', '--hz5': '#FF3B5C' }),
+    rule('html[data-zones="cb"]', { '--pz6': ' #D6465A', '--hz5': '#D6465A' }),
+    rule('html[data-theme="light"][data-zones="cb"]', { '--pz6': '#B0263F' }),
+  ] }];
+  assert.equal(rootTokenReader(sheets)('--pz6'), '#FF3B5C', 'standard by default');
+  assert.equal(rootTokenReader(sheets, { zones: 'standard' })('--pz6'), '#FF3B5C');
+  const cb = rootTokenReader(sheets, { zones: 'cb' });
+  assert.equal(cb('--pz6'), '#D6465A', 'the dark cb fill, never the light one');
+  assert.equal(cb('--hz5'), '#D6465A');
+  assert.equal(cb('--c-bg'), '#0A0C10', 'everything else from :root');
+  // the real stylesheet has that rule, so the reader finds it in the browser
+  assert.match(readFileSync(new URL('../css/app.css', import.meta.url), 'utf8'), /\nhtml\[data-zones="cb"\] \{/);
+});
+
 // ---- drawing -------------------------------------------------------------------------------------------------------
 
 /** A canvas 2D context that records what is drawn; text is 0.55 em per character. */

@@ -758,7 +758,8 @@ shouldDraw({ changed, sinceMs, force }) → bool;  checkDue(trigger, sinceCheckM
 floatEnds(state) → bool;  bikeStale({ state, dataAgeSec }) → bool
 FLOAT_TOKENS = { bg: '--c-bg', cell: '--c-surface-1', text1…text3, est, estSoft, warn, onZone, font, p1…p7, h1…h5 }
 floatPalette(read) → frozen { [name]: value }                     // read('--c-bg') → '#0A0C10'
-rootTokenReader(document.styleSheets) → (name) => value | null    // the first :root rule defining --c-bg (dark)
+rootTokenReader(document.styleSheets, { zones }) → (name) => value | null   // the first :root rule defining --c-bg
+                                                  // (dark); zones 'cb': zone tokens from html[data-zones="cb"] first
 drawFloat(g2d, frame, palette, { width, height }) → { big: px, small: px }
 ```
 Nothing is stored: no setting, no ride field, no kv record, no localStorage key.

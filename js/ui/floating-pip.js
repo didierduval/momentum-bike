@@ -238,9 +238,10 @@ function build(s) {
   doc.body.append(s.holder);
 }
 
-/** The dark tokens from the stylesheet's :root rule; the painted ones of <html> when it can't be read. */
+/** The dark tokens from the stylesheet's :root rule (the colour-blind zone fills when chosen, 1.5 UX §7.35); the
+ *  painted ones of <html> when it can't be read. */
 function tokenReader(doc) {
-  const fromSheet = safe(() => rootTokenReader(doc.styleSheets));
+  const fromSheet = safe(() => rootTokenReader(doc.styleSheets, { zones: doc.documentElement?.dataset?.zones ?? null }));
   if (fromSheet) return fromSheet;
   const cs = safe(() => doc.defaultView?.getComputedStyle?.(doc.documentElement));
   return (name) => cs?.getPropertyValue?.(name) ?? '';

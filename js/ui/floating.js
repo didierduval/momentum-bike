@@ -274,22 +274,32 @@ export function floatPalette(read) {
 /**
  * A reader of the dark tokens: the first top-level `:root` style rule that defines --c-bg (UX §2.1 — the light theme
  * lives in `:root[data-theme="light"]`), so the window keeps the app's dark style in both themes, like the toast.
- * Sheets that can't be read (another origin) are skipped.
+ * Sheets that can't be read (another origin) are skipped. With `zones: 'cb'` (Settings › App › Zone colours, 1.5
+ * UX §7.35) the zone tokens come from the dark `html[data-zones="cb"]` rule first, so the window follows that palette.
  * @param {Iterable<{ cssRules?: Iterable<{ selectorText?: string, style?: { getPropertyValue(n: string): string } }> }>|null} sheets
  *   document.styleSheets
+ * @param {{ zones?: string|null }} [opts] `<html data-zones>`
  * @returns {((name: string) => string)|null} null when no such rule is found
  */
-export function rootTokenReader(sheets) {
+export function rootTokenReader(sheets, { zones = null } = {}) {
+  let root = null;
+  let cb = null;
   for (const sheet of sheets ?? []) {
     let rules = null;
     try { rules = sheet?.cssRules ?? null; } catch { rules = null; }
     for (const rule of rules ?? []) {
       const style = rule?.style;
-      if (rule?.selectorText !== ':root' || typeof style?.getPropertyValue !== 'function') continue;
-      if (String(style.getPropertyValue('--c-bg') ?? '').trim()) return (name) => String(style.getPropertyValue(name) ?? '');
+      if (typeof style?.getPropertyValue !== 'function') continue;
+      if (!root && rule?.selectorText === ':root' && String(style.getPropertyValue('--c-bg') ?? '').trim()) root = style;
+      else if (!cb && rule?.selectorText === 'html[data-zones="cb"]') cb = style;
     }
   }
-  return null;
+  if (!root) return null;
+  const over = zones === 'cb' ? cb : null;
+  return (name) => {
+    const v = over ? String(over.getPropertyValue(name) ?? '').trim() : '';
+    return v || String(root.getPropertyValue(name) ?? '');
+  };
 }
 
 // ---- drawing ----------------------------------------------------------------------------------------------------

@@ -3789,7 +3789,8 @@ on the rider's phone first (Appendix B). The ride never depends on it.
   start off). The row is marked `data-chooser`, so the ride screen's full screen at the next tap (§7.11) leaves its
   tap alone: `requestFullscreen()` would use up the tap's activation, and the window would then be refused.
 - **The window:** 16:9, in the app's dark style in both themes — like the toast it keeps the dark tokens (§2.1, read
-  from the stylesheet's `:root` block, so no colour is written in code), because it floats over a video, which is
+  from the stylesheet's `:root` block, so no colour is written in code; with Zone colours "Colour-blind friendly", the
+  zone fills of the dark `html[data-zones="cb"]` block, §7.35), because it floats over a video, which is
   dark more often than not; the §2.3 pairs hold (text-1 / text-2 / text-3 on surface-1 16.43 / 8.14 / 5.99, est on
   est-soft 9.16, warn on surface-1 9.81, #0A0C10 on the zone fills ≥ 5.45). On `--c-bg`, with 8 px margins and gaps:
   - a top row (56 % of the height) of two big cells: the **moving time** (54 % of the width; the header clock's
