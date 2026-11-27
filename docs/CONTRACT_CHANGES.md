@@ -1057,7 +1057,132 @@ nearestWeight(equipment, kg, { kind = 'dumbbell' | 'kettlebell' }) → kg | null
   level / kg is not a number.
 
 ### 5.13 `js/train/strength-run.js`, `strength-cues.js`, `run-cursor.js` — the strength engine (NEW 2.0, D35)
-*Pre-numbered by the 2.0 scaffold; written by F3.*
+Pure (no DOM, timers, storage or copy; clocks injected), tested by `tests/strength-run.test.mjs`,
+`tests/strength-cues.test.mjs` and `tests/run-cursor.test.mjs` on the rig `tests/strength-rig.mjs`. The behaviour is
+UX_SPEC §7.37, the voice §9.24.
+```js
+// ---- js/train/strength-run.js -------------------------------------------------------------------------------------
+STRENGTH_RULES = { lateSec: 2.5, switchSec: 5, leadInSec: 3, restExtraSec: 60, repIdleSec: 300, repIdleCountSec: 120,
+  repAutoExtraSec: 5, awayToastSec: 10, stillThereSec: 600, autoFinishPausedSec: 3600, hrGate: [30, 240],
+  undoSec: 6, restartAfterSec: 3, countdownMinSec: 5, restMaxSec: 600, repSecDefault: 3, hrFreshSec: 5, repsMax: 200 }
+STRENGTH_SNAPSHOT_KIND = 'momentum-strength'   STRENGTH_SNAPSHOT_VERSION = 1
+STRENGTH_EVENTS = ['state', 'step', 'set', 'away', 'complete', 'long-pause', 'idle']
+STRENGTH_PHASES = ['prep', 'work', 'rest', 'switch', 'await', 'complete']
+normalizeSteps(raw) → Step[]                     // the engine's own copy of expandSteps()'s queue (below)
+new StrengthRecorder({ now = Date.now, expand = strength.expandSteps,
+  tempoOf = (ex, workout) => exerciseById(ex)?.tempo, summarize = summarizeStrength })
+  .state · .hidden · .startedAt · .workout · .steps · .sets · .options          // copies, read only
+  load(workout, { equipment, defaults, prev, profile }) → bool   // not while one runs; defaults = settings.strength
+                                                   // (prepSec, autoNext, repSets); profile = settings.profile (NEW:
+                                                   // heart-rate zones, the summary's calories)
+  setOptions({ autoNext, repSets, prepSec }) → bool              // NEW: the Workout options sheet during a workout
+  start() · pause(reason = 'manual') · resume() → bool
+  completeSet({ reps, sec, kg, band }) → bool    // Done / Done early / "tap to end now"; in a lead-in: start now;
+                                                 // waiting at 0:00: move on; waiting for Start: go()
+  go() → bool                                    // the waiting screen's Start (a 3-2-1 first for timed sets)
+  skip() → bool · undoSkip() → bool              // Undo within 6 s (wall clock); any other tap ends it
+  skipExercise() → number                        // sets skipped (a per-side set counts once); Undo as skip()
+  back() → bool · addRest(sec) → bool · fixLast({ reps, sec, kg, band, done }) → Set | null
+  setHidden(hidden, now) · ingestHr(bpm, at) · tick(now) → seconds processed
+  stats() → StrengthStats                        // frozen step views inside: read, never change
+  finish({ autoFinished, kind, profile, metOf }) → { record, streams, snapshot, run } | null   // null: no done set
+  discard() → snapshot | null · snapshot() → object | null · loadSnapshot(snap, { now }) → bool
+  static restore(snap, { now, ...the constructor's options }) → StrengthRecorder | null
+```
+- **The queue** (`normalizeSteps`, kept in the snapshot): `expandSteps()`'s steps (PLAN §3.4; F2) with invalid steps
+  and 0:00 rests dropped; a `prep` step always first (its length is the run's `prepSec`, 0 = passed over); a `switch`
+  (5 s) between the `L` and `R` work steps of every per-side set — between rep sides it carries `repPair: true` and plays
+  only while `repSets` is `'auto'`; each work step numbered `item` (its item in the block) and `exNo` (1-based across
+  blocks, "Exercise 3 of 8"), the first work step of rounds after the first marked `roundStart`. The engine decides the
+  lead-ins itself (a timed or auto-ending set gets 3 s unless a countdown of 5 s or more ran out just before it; Start,
+  Resume, Undo and Back always give one), so `leadInSec` from the expansion is not used, and a rep set's `sec` is used as
+  its auto length only when it was expanded under `'auto'` (else reps × tempo + 5 s, 3 s a rep without a tempo).
+- **Events** (all stamped `at` on the engine's second grid; `hidden` = the engine's flag when it fired):
+  `'state' { state, prev, reason, at, hidden }` (reason `'start'` ·
+  `'manual'` · `'idle'` · `'restore'` (`restored: true`) · `'finish'` · `'auto-finish'` · `'discard'` · `'load'`; a
+  resume adds `from`, the pause's reason) · `'step' { index, phase, step, next, leadIn, started, cont, by, wait, cause,
+  state, hidden, seq, at }` — a step or phase begins; `started` the set's own time begins now (`cont`: it goes on after a
+  pause's or an Undo's 3-2-1); `by` `'auto'` · `'user'` · `'return'`; `wait` `'start'` · `'done'`; `cause` `'away'` ·
+  `'autoNext'` · `'restore'` · `'set' { set, at, fixed?, removed? }` · `'away' { gapSec, hidden, restsDone, setsEnded,
+  waiting, at }` — once per hidden spell (at its end; `hidden` there says the spell was a hidden one, not a stall) and
+  once per visible stall · `'complete' { at, clockSec, activeSec, workSec, hidden }` · `'long-pause' { sec, at }` at
+  600 and 3600 s of a pause (app.js saves at 3600 with
+  `finish({ autoFinished: true })`) · `'idle' { at, phase }` with the idle pause.
+- **StrengthStats** — PLAN §3.12's fields: `state, phase, reason` (the pause's), `index, count, workIndex, workCount,
+  doneSets, step, remainingSec, elapsedSec` (wall seconds since the start, to the end once complete), `clockSec` (the
+  workout clock, pauses excluded), `workSec` (done and partial sets + the set running), `restSec` (rest taken, waiting
+  included), `pausedSec, plannedWorkSec, doneWorkSec` (the header ring: planned work behind the position + the current
+  set's part), `next` (the next work step), `hr { bpm, zone } | null, hidden, away { gapSec, waiting, setsEnded,
+  restsDone, at } | null` (the waiting screen's, until the next tap), `undo { until } | null, at` — and these additions:
+  `activeSec` (clock − rest beyond plan + 60 s − the idle cut), `phaseSec` (the current countdown's or timed set's
+  whole, with ±15 s: the ring), `phaseElapsedSec, leadInSec, wait, waitCause, last` (the set logged last: the "what you
+  did" row), `exerciseLeft` ("Skip this exercise (n sets left)"), `exNo, exCount, leftSec` ("about 11 min left"),
+  `canBack, seq` (counts phase entries: cue memory), `tickAt` (the cursor: a cue's freshness), `startedAt, pausedAt,
+  autoNext, repSets`. A step view: `{ i, kind, ex, mode, target { reps, sec, kg, band, pair? }, set, sets, round, rounds,
+  side, block, blockKind, restKind, auto` (a rep set that ends on its own), `sec` (a countdown's or timed / auto set's
+  length; null for Wait for Done), `prev, last, first, lastSet, roundStart, exNo }` — `target.pair` (two dumbbells:
+  `fmtLoad(kg, units, { pair })`) is kept whenever the expansion gives it, also in the set entries and the snapshot.
+  `last` is the set the rider was on: "Skip this exercise" logs the later sets as skipped without making them the "what
+  you did" row's. `clockSec + pausedSec = elapsedSec` always: a pause during which the workout became complete counts
+  up to the end, and Back or an Undo from the end counts the time it stood complete as paused.
+- **A set entry** (the record's `strength.sets`, in step order; a step done again replaces its entry): `{ i, ex, block,
+  round, set, sets, side, mode, target, reps, sec, kg, band, status: 'done' | 'partial' | 'skipped', away, t0, t1, rest,
+  restPlan }` — `sec` the work seconds counted (a timed set's planned time when it ran out; the idle cut applied), `t0` /
+  `t1` session-clock seconds, `rest` the rest taken after it (rests and waiting, up to the next set), `restPlan` that
+  rest's plan with ±15 s (NEW beside PLAN §3.1: active time caps `rest` at `restPlan` + 60 s).
+- **finish()** advances first; with no done or partial set it returns null and changes nothing. Else the record of PLAN
+  §3.1: `id: 's' + startedAt` (persistStrength adds 1 ms on a collision), `kind`, `schema: 3`, `endedAt` (the pause's
+  start when paused — a trailing pause is not saved — the completion when complete, else the last second), `name: null,
+  notes: '', rpe: null, source: 'timer', device: null` (app.js sets the strap's), `sources { hr: 'strap' | null, kcal }`
+  (`kcal`: the summary's `kcalSource` when it says 'met' or 'hr', else 'hr' with a strap's average and calories, else
+  'met'),
+  `summary` = `summarize(run, { profile, rpe: null, metOf })`, `strength { v: 1, workout, sets }` (or `cardio { v: 1,
+  plannedSec, goal: null }` for kind `'cardio'`, 2.4), `goal: null, combo: null, plan: null, laps: [], achievements: [],
+  autoFinished`; `streams { t, hr }` with a strap (session-clock seconds, one reading a second, a reading serving 5 s),
+  else null; `snapshot` from before the finish; `run` = what `summarize` got: `{ startedAt, endedAt, pausedSec,
+  workout, steps, sets, hr, elapsedSec, clockSec, workSec, restSec, activeSec, prepSec, switchSec, autoFinished, kind }`.
+  An open set is not logged.
+- **snapshot()** (a pure read; tick first) → `{ kind, v, savedAt, state, startedAt, cursorSec, workout, steps, profile,
+  autoNext, repSets, prepSec, expandedRepSets, index, phase, phaseSec, phaseElapsedSec, remainingSec, leadInSec,
+  workDoneSec, t0, wait, waitCause, mode, idleRunSec, dropped, sets, log, seg, clockSec, pausedSec, time,
+  pausedAt, pauseReason, completeAt, seq, hidden, awaySince, hr }` (JSON-safe; app.js adds `cues` and, in 2.4, `combo`).
+  **loadSnapshot()** validates and cleans it (null-safe; junk sets dropped) and always restores paused, reason
+  `'restore'`: a rest keeps its time left, a timed or auto-ending set comes back waiting for Start with its full time, an
+  open rep set comes back open; the time between the snapshot and `now` is part of the pause (`pausedAt` = where the
+  snapshot stopped), the 10- and 60-minute marks count from the restore, `hidden` starts false.
+```js
+// ---- js/train/strength-cues.js ------------------------------------------------------------------------------------
+STRENGTH_CUE_RULES = { staleSec: 2.5, countdown: [3, 2, 1], countdownMinSec: 5, halfMinSec: 30, tenSec: 10,
+  fitMarginSec: 3.5, fitEndSec: 0.5, stepHaptic: [40, 60, 40], doneHaptic: [80, 60, 80], tapHaptic: [10] }
+STRENGTH_CUE_KINDS = ['ready', 'count', 'start', 'switch', 'rest', 'half', 'ten', 'done', 'paused', 'resumed', 'idle']
+spokenTime(sec) → { sec } | { key: 'sp.say.duration', params: { minutes, seconds } } | null
+spokenName(ex, workout) → typed name | { key: 'ex.<id>.voice' } (when en.js has it) | { key: 'ex.<id>.name' }
+new StrengthCues({ now })                        // an Emitter: every cue is also emitted as 'cue'
+  configure({ voice | spoken, sounds, vibration, units, workout, nameOf })   // switches default on
+  onEvent(type, payload) → StrengthCue[]         // the engine's 'step', 'complete', 'state'
+  onTick(stats) → StrengthCue[]                  // the 250 ms stats: 3-2-1, halfway, 10 s left
+  state() → { v: 1, at, marks, lastPhase, lastStart }    restore(state)    reset()
+StrengthCue = { kind, at, tone: 'count' | 'step' | 'go' | 'rest' | 'done' | 'pause' | 'resume' | null,
+  say: { key, params, short?, min?, fitSec } | null, haptic: number[] | null, announce: { key, params } | null }
+```
+- Nothing while hidden (`payload.hidden`, `stats.hidden`), nothing whose `at` (or `stats.tickAt`) is more than 2.5 s
+  old, no start line while paused. `say` is null with the voice off, `tone` with sounds off, `haptic` with vibration
+  off; `announce` (#sr-live) stays — screen readers do not follow the voice. `fitSec` = a rest's or get-ready's length −
+  3.5 s (`fitMarginSec`: its 3-2-1 and 0.5 s), or − 0.5 s (`fitEndSec`) for one under 5 s, which has no 3-2-1 (null: no
+  limit); js/ui/strength-audio.js says the longest of `key`, `short`, `min` that fits at 15 characters a second. The
+  3-2-1 marks are keyed by the countdown's whole (`phaseSec`), so +15 s in a rest's last seconds plays a new 3-2-1. Tones
+  `go`, `rest`, `pause` and `resume` are new for `workout-audio.js` (PLAN §4.7: 990 Hz; 784 → 523 Hz; 660; 660 → 880 Hz).
+```js
+// ---- js/train/run-cursor.js ---------------------------------------------------------------------------------------
+RUN_KIND = 'momentum-combo'  RUN_VERSION = 1  RUN_PHASES = ['ready', 'part', 'transition', 'done']
+PART_STATUSES = ['done', 'skipped', 'stopped']  PART_KINDS = ['strength', 'bike']  RUN_MAX_PARTS = 8
+newRunId(startedAt) → 'run-<base36>'    startRun(def, { now, idleGoal }) → RunCursor (phase 'ready')
+currentPart(cursor) → part | null       beginPart(cursor) → 'part' (from ready or transition)
+partDone(cursor, { recordId, status }) → 'transition' (index on the next part) | 'done' (index = count)
+skipPart(cursor) · stopRun(cursor, { recordId }) (a running part 'stopped'; later parts get no result)
+snapshotRun(cursor, now) → { ...cursor, savedAt }    restoreRun(snap) → RunCursor | null
+```
+Every run-cursor function is pure: it returns a new cursor, or the same one when the step does not apply.
 
 ### 5.14 `js/figure/rig.js`, `poses*.js`, `js/ui/figure.js` — exercise figures (NEW 2.0, D37)
 *Pre-numbered by the 2.0 scaffold; written by F4. The rig is the prototype's (`PoseDef`, the frozen pose format).*

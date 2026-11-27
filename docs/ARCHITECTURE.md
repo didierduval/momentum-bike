@@ -1100,7 +1100,38 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `st-*` (4 in 2.0: 7-minute circuit, Full body circuit, Core 10, Band upper body; 6 more in 2.1), built only from the
   catalogue, named by `sw.<id>.name|note` keys, band exercises carrying band-level hints (1–5, resolved against My
   equipment), each minute figure the model's estimate (8, 16, 10 and 23 min), checked by the same test.
-- **D35 The strength engine (2.0).** *Pre-numbered by the 2.0 scaffold; written by F3 from the build plan §2-B.*
+- **D35 The strength engine (2.0).** **New module boundary:** the pure `js/train/strength-run.js` `StrengthRecorder`
+  (states idle, running, paused, finished; phases prep, work, rest, switch, await, complete), shaped like `RideRecorder`
+  (an `Emitter` with the same outbox, an injected clock, no timers of its own), ticked by app.js every 250 ms (and by a
+  strap's notifications, which change nothing below). Its session clock counts wall-clock seconds while running,
+  processed one whole second at a time with the D5 cursor; a tap takes effect on the second it falls in and every event
+  is stamped on that grid, so a run's result depends on its seconds and its taps only, never on when ticks arrive. It
+  plays its own normalized copy of `expandSteps()`'s queue (a get-ready first; a 5 s switch between the sides of every
+  per-side set, between rep sides only while rep sets end on their own) with two live options, `autoNext` (Move on by
+  itself) and `repSets` (a rep set waits for Done, or ends after reps × tempo + 5 s). Rests and timed sets move on by
+  themselves (with `autoNext` off a timed set waits at 0:00 for Done, and one after a rest waits for Start); a timed set
+  gets a 3-2-1 lead-in inside it when no countdown of 5 s or more came first; 300 s without a tap on an open rep set
+  pauses the workout and counts 120 s. **The away rule:** the engine never starts a work step by itself while the page
+  is hidden (`setHidden(true, now)`, called by app.js from its visibility, freeze, resume and pagehide handlers) nor when
+  the second that would start it is processed more than 2.5 s late; the step waits in `await` instead (a lead-in that
+  ends while away too). While away, get-ready, rests and side switches run on time and a timed set already running ends
+  at its planned end, logged with its planned time and marked `away` (it never sets a PR and can be fixed on the waiting
+  screen). `setHidden(false, now)` first processes every pending second under the hidden rule: a waiting rep set (Wait
+  for Done) then starts from the return, a waiting timed set — or a rep set that ends on its own — needs Start; `'away'`
+  reports each spell once. So the outcome does not depend on which ticks a hidden page gets (Chrome's throttled timer, a
+  strap, or none when frozen): `tests/strength-rig.mjs` drives all three, and a 200-seed property test with random jitter
+  and spells finds the same sets, state and events. Waiting in `await` counts as rest, and 300 s of it pauses the workout
+  like an idle rep set. Active time counts each rest up to its plan (with the rider's ±15 s) + 60 s and never counts
+  pauses; work time is the done and partial sets' seconds (the weekly minutes, R2); 60 min paused emits `'long-pause'`
+  at 3600 s and app.js saves (`autoFinished`; the trailing pause is not part of the workout). Skip on a work set drops its
+  own rest and can be undone for 6 s; Back redoes the set just done or the previous one, and restarts a timed set more
+  than 3 s in. Snapshots (`'momentum-strength'` v1, the queue inside) restore paused: a rest keeps its remaining time, a
+  timed set is redone, an open rep set stays open, and the time the app was gone is part of the pause.
+  `js/train/strength-cues.js` turns the events and stats into keys and typed params (`sp.say.*` with `.short` / `.min`
+  and the seconds a line may take), tones and vibration — a 3-2-1 only before countdowns of 5 s or more and in lead-ins,
+  reps never counted aloud, nothing while hidden, nothing whose moment passed more than 2.5 s ago — delivered by
+  `js/ui/strength-audio.js` through `workout-audio.js`; `js/train/run-cursor.js` is the pure run cursor (one part in 2.0,
+  sessions in 2.4). `RideRecorder` is not touched. Contract: CONTRACT_CHANGES §5.13; behaviour: UX_SPEC §7.37.
 - **D36 Live activity plumbing (2.0).** *Pre-numbered by the 2.0 scaffold; written by H5 from the build plan §2-B.
   The scaffold's part: the router tables (`#/workouts`, `#/workout/<id>`, `#/train`; `TAB_OF`; `parentHash` and
   `redirectFor` with a `pin`) and the pure `pinRoute()`, `activityKind()`, `tabsFor()`, `tabTap()` in `js/app.js`.*
