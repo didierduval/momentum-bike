@@ -449,7 +449,7 @@ test('spec and shell: UX §7.28, D24, the contract, PRECACHE and the hooks are t
   assert.match(read('js/ui/views/detail.js'), /raceResultCard\(/);
   assert.match(read('js/ui/views/detail.js'), /raceThisRide\(/);
   const css = read('css/app.css');
-  const at = css.indexOf('16. 1.4 RACE YOUR PAST SELF');
+  const at = css.indexOf('17. 1.4 RACE YOUR PAST SELF');
   assert.ok(at > css.indexOf('14b. SHORT WINDOWS'), 'one block, after the short-window rules it overrides');
   const block = css.slice(at);
   const end = block.indexOf('\n/* ====', 10);
@@ -461,7 +461,7 @@ test('spec and shell: UX §7.28, D24, the contract, PRECACHE and the hooks are t
 
 test('the live chip\'s CSS: no clipped descenders; a narrow hero keeps its context beside the final gap', () => {
   const css = read('css/app.css');
-  const block = css.slice(css.indexOf('16. 1.4 RACE YOUR PAST SELF'));
+  const block = css.slice(css.indexOf('17. 1.4 RACE YOUR PAST SELF'));
   const rule = (sel) => {
     const at = block.indexOf(`\n${sel} {`);
     assert.ok(at >= 0, `no rule ${sel}`);
