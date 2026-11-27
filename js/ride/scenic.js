@@ -29,6 +29,9 @@ const HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music
   'www.youtube-nocookie.com', 'youtu.be', 'www.youtu.be']);
 const ID_PATHS = new Set(['shorts', 'embed', 'live', 'v', 'e', 'watch']);
 const LINKISH = /(?:^|[/.@])(?:youtube(?:-nocookie)?\.com|youtu\.be)(?:[/:?#]|$)/i;
+// a link copied out of a sentence: brackets and quotes around it, a full stop or comma after it (never in an id)
+const LEADING = /^[(<[{"'«“‘]+/;
+const TRAILING = /[)>\]}"'»”’.,;:!?…]+$/;
 const METRIC_REF = Object.freeze({ min: 15, max: 35, step: 1 });
 const IMPERIAL_REF = Object.freeze({ min: 10, max: 21, step: 1 });   // whole mph inside 15–35 km/h
 
@@ -37,16 +40,18 @@ const IMPERIAL_REF = Object.freeze({ min: 10, max: 21, step: 1 });   // whole mp
 /**
  * The video id of a pasted YouTube link (UX §7.34): youtube.com / www. / m. / music. watch?v=…, youtu.be/…,
  * shorts/…, embed/…, live/…, v/… and youtube-nocookie.com/embed/…, with or without https://, other parameters
- * (t=, si=, list=, feature=) ignored; in a longer shared text the first word that is a YouTube address. Anything
- * else is an error: 'empty' (nothing pasted), 'notYoutube' (not a YouTube address), 'noVideo' (a YouTube address that
- * is not one video: a channel, a playlist, a search, a broken id).
+ * (t=, si=, list=, feature=) ignored; in a longer shared text the first word that is a YouTube address, without the
+ * brackets, quotes or full stop around it. Anything else is an error: 'empty' (nothing pasted), 'notYoutube' (not a
+ * YouTube address), 'noVideo' (a YouTube address that is not one video: a channel, a playlist — also a playlist's
+ * embed/videoseries link —, a search, a broken id).
  * @param {unknown} text
  * @returns {{ id: string } | { error: 'empty'|'notYoutube'|'noVideo' }}
  */
 export function parseVideoLink(text) {
   const s = typeof text === 'string' ? text.trim() : '';
   if (!s) return { error: 'empty' };
-  const token = s.split(/\s+/).find((w) => LINKISH.test(w)) ?? s;
+  const token = s.split(/\s+/).map((w) => w.replace(LEADING, '').replace(TRAILING, ''))
+    .find((w) => LINKISH.test(w)) ?? s;
   let url;
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(token) ? token : `https://${token}`);
@@ -60,7 +65,8 @@ export function parseVideoLink(text) {
   if (host.endsWith('youtu.be')) id = parts[0] ?? null;
   else if (parts[0] === 'watch') id = url.searchParams.get('v') ?? parts[1] ?? null;
   else if (ID_PATHS.has(parts[0])) id = parts[1] ?? null;
-  return isVideoId(id) ? { id } : { error: 'noVideo' };
+  // 'videoseries' has the shape of an id, but embed/videoseries?list=… is a playlist
+  return isVideoId(id) && id !== 'videoseries' ? { id } : { error: 'noVideo' };
 }
 
 // ---- the recent videos (settings.scenic.recent, newest first) ------------------------------------------------

@@ -1144,13 +1144,16 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   Brettel 1997); every pair of neighbouring zones, and no zone next to each zone (also along real `zmixModel` strips),
   ≥ 15 ΔE00 apart for protanopia, deuteranopia and tritanopia in both themes, the §2.3 contrast rules, UX §7.35's
   tables digit for digit; the app.js / charts.js / Settings wiring.
-- Scenic video rides (D30, `tests/scenic.test.mjs`): `parseVideoLink` (every link form, the two errors), `isVideoId`,
+- Scenic video rides (D30, `tests/scenic.test.mjs`): `parseVideoLink` (every link form, a link inside brackets / quotes
+  / before a full stop, `embed/videoseries`, the two errors), `isVideoId`,
   `settings.scenic` defaults / validation / patching / backup round trip, the recent list helpers, the video speed in
   both units, `snapRate` (nearest, ends, ties, hysteresis), `RateGovernor` (2 s), `pedalling` / `shouldPlay`,
   `videoVolume`, `statusOf`, `ScenicController` (play at the speed's rate, pause at once on a stop or a tap's pause,
   play again on pedalling during an automatic pause, commands re-sent after 2 s, no room for the player, sound and
-  ducking), `hudMetrics`, `errorKind` / `messageFor`, the YouTube loader and player wrapper with fakes, the copy (UX
-  §9.19 word for word) and the wiring (hooks, precache, docs, the CSS block).
+  ducking), `hudMetrics`, `errorKind` / `messageFor`, the YouTube loader and player wrapper with fakes (`title(id)` of
+  the asked video only), the video sheet on DOM fakes (a pick and No video close the sheet before they save, Remove,
+  the link messages, the speed in both units), the copy (UX §9.19 word for word) and the wiring (hooks, precache, docs,
+  the CSS block, focus after the sheet and after a rebuilt live view, the player's 30 s ready timeout).
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

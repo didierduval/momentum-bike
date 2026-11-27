@@ -989,9 +989,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   is still called) — and wraps `YT.Player` (host `https://www.youtube-nocookie.com`, the privacy-enhanced mode;
   `controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, mute: 1`, `origin`, `start` after a
   rebuild of the live view) in play / pause / setRate / setVolume / mute / unmute / cue / seek and guarded getters
-  (state, rate, rates, time, the undocumented `getVideoData().title`); a call before onReady, after destroy or that
-  throws does nothing. YouTube receives what any embedded player sends — the video id, the page's origin as the
-  referrer, the player's own traffic — and nothing else: no title look-ups (oEmbed), no thumbnails, no ride data. The
+  (state, rate, rates, time, the undocumented `getVideoData().title` — `title(id)` only while its `video_id` is that
+  video, as it lags a `cue()`); a call before onReady, after destroy or that throws does nothing. The Video page gives
+  the player itself `PLAYER_TIMEOUT_MS` (30 s) to be ready once the API is there, then shows "YouTube didn't load" (or
+  the offline message); a player ready later still plays. YouTube receives what any embedded player sends — the video
+  id, the page's origin as the referrer, the player's own traffic — and nothing else: no title look-ups (oEmbed), no
+  thumbnails, no ride data. The
   service worker never caches another origin; index.html's boot watchdog ignores the script's failure (it has an id).
   YouTube's embed rules are kept: a player viewport of at least 200 × 200 px (CSS; no room → no player and the video
   waits), nothing drawn over the playing video (toasts and the alert banner move below it), its own ad controls.

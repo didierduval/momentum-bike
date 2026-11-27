@@ -14,7 +14,7 @@ import {
   ScenicController, YT_STATE, errorKind, hudMetrics, messageFor, parseVideoLink, refRange, refShown, refStored,
   videoListing, videoWanted, withTitle, withVideo, withoutVideo,
 } from '../ride/scenic.js';
-import { createPlayer, loadYouTubeApi } from './scenic-player.js';
+import { PLAYER_TIMEOUT_MS, createPlayer, loadYouTubeApi } from './scenic-player.js';
 import { pressRepeat } from './sheets.js';
 
 export { videoWanted };
@@ -75,10 +75,22 @@ export function videoChip(ctx, { track } = {}) {
     class: 'chip', type: 'button', 'aria-pressed': String(videoWanted(ctx?.settings)), 'aria-haspopup': 'dialog',
     dataset: { fk: 'chip-video' },
     onClick: () => {
-      const close = openVideoSheet(ctx, { toasts: true });
+      const close = openVideoSheet(ctx, { toasts: true, onClose: refocusChip });
       if (typeof track === 'function') track(close);
     },
   }, t('video.chip'));
+}
+
+/**
+ * After the video sheet closes on Ride home: a save while it was open (Remove of the chosen video) rebuilt the Today
+ * card, so the chip that opened it is gone and focus is left in the closing (inert) sheet or on the page — it goes to
+ * the card's new chip instead.
+ */
+function refocusChip() {
+  const doc = globalThis.document;
+  const active = doc?.activeElement;
+  if (active && active !== doc.body && active.isConnected && !active.closest?.('[inert]')) return;
+  doc?.querySelector?.('[data-fk="chip-video"]')?.focus({ preventScroll: true });
 }
 
 // ---- the video sheet (UX §5.1.6, §7.34) --------------------------------------------------------------------------
@@ -89,10 +101,10 @@ export function videoChip(ctx, { track } = {}) {
  * the sheet; Remove and the speed save at once and keep it open. From Ride home (`toasts`) a pick says what the next
  * ride gets; during a ride the Video page shows it.
  * @param {object} ctx
- * @param {{ toasts?: boolean, onClose?: Function }} [opts]
+ * @param {{ toasts?: boolean, onClose?: Function, openSheet?: Function }} [opts] openSheet: dom.sheet (tests: a fake)
  * @returns {(reason?: string) => void} close
  */
-export function openVideoSheet(ctx, { toasts = false, onClose } = {}) {
+export function openVideoSheet(ctx, { toasts = false, onClose, openSheet = dom.sheet } = {}) {
   const scenic = () => ctx?.settings?.scenic ?? {};
   const linkId = uid('video-link');
   const recentId = uid('video-recent');
@@ -215,19 +227,20 @@ export function openVideoSheet(ctx, { toasts = false, onClose } = {}) {
     h('span', { class: 'field__label', 'aria-hidden': 'true' }, t('video.speed')), stepper,
     h('p', { class: 'field__hint' }, t('video.speedHelp')));
 
-  // picking
+  // picking: the sheet closes first, so focus is back on its opener before the save rebuilds the Today card (whose
+  // swap then moves focus to the new chip) or the live view
   const pick = (id) => {
     if (!isVideoId(id) || closed) return;
     const s = scenic();
-    if (s.videoId !== id || s.recent?.[0]?.id !== id) {
-      save(ctx, { scenic: { videoId: id, recent: withVideo(s.recent, { id }) } });
-    }
+    const changed = s.videoId !== id || s.recent?.[0]?.id !== id;
     close('picked');
+    if (changed) save(ctx, { scenic: { videoId: id, recent: withVideo(s.recent, { id }) } });
     if (toasts && !isActive(ctx)) dom.toast(t('video.setToast'));
   };
   off.addEventListener('click', () => {
-    if (videoWanted(ctx?.settings)) save(ctx, { scenic: { videoId: null } });
+    const wanted = videoWanted(ctx?.settings);
     close('off');
+    if (wanted) save(ctx, { scenic: { videoId: null } });
     if (toasts && !isActive(ctx)) dom.toast(t('video.offToast'));
   });
 
@@ -235,7 +248,7 @@ export function openVideoSheet(ctx, { toasts = false, onClose } = {}) {
   const content = h('div', { class: 'stack' }, h('p', { class: 'sheet__lead' }, t('video.lead')), linkField,
     recentBlock, speedField);
   const firstRow = list.querySelector('.scenic__pick[aria-pressed="true"]') ?? list.querySelector('.scenic__pick');
-  close = dom.sheet(content, {
+  close = openSheet(content, {
     title: t('video.title'), cls: 'sheet--video', actions: [use, off], initialFocus: firstRow ?? input,
     onClose: (reason) => {
       closed = true;
@@ -269,7 +282,7 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
   if (memo.videoId !== videoId) Object.assign(memo, { videoId, time: 0 });
 
   const st = { dead: false, player: null, ready: false, ytState: null, error: null, ended: false, loading: false,
-    titled: false, announced: null, sheet: null, gen: 0 };
+    titled: false, announced: null, sheet: null, gen: 0, readyTimer: 0, timedOut: false };
   const controller = new ScenicController();
   const offs = [];
   const listen = (target, type, fn, opts) => {
@@ -334,9 +347,11 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
   };
 
   // ---- the player ----
-  const fail = (kind) => {
+  /** @param {string} kind @param {boolean} [timedOut] the player did not get ready in time (a late one still plays) */
+  const fail = (kind, timedOut = false) => {
     st.error = kind;
     st.loading = false;
+    st.timedOut = timedOut;
     showMessage(kind);
     if (st.announced !== kind) {
       st.announced = kind;
@@ -363,6 +378,13 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
       }
       // the iframe is there (YouTube shows its own loading): the message goes, the status line says "Loading…"
       showPlayer();
+      // the API came, but the player itself may never answer (the network failed in between): say so after 30 s
+      clearTimeout(st.readyTimer);
+      st.readyTimer = setTimeout(() => {
+        st.readyTimer = 0;
+        if (st.dead || gen !== st.gen || st.ready || st.error) return;
+        fail(globalThis.navigator?.onLine === false ? 'offline' : 'failed', true);
+      }, PLAYER_TIMEOUT_MS);
     }, (e) => {
       if (st.dead || gen !== st.gen) return;
       fail(e?.code === 'offline' ? 'offline' : 'failed');
@@ -372,6 +394,13 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
     YT, videoId, start: memo.time, muted: !memo.sound, origin: globalThis.location?.origin ?? null,
     onReady: () => {
       if (st.dead) return;
+      clearTimeout(st.readyTimer);
+      st.readyTimer = 0;
+      if (st.timedOut) {   // ready after all, past the 30 s: the "didn't load" message goes and the video plays
+        st.timedOut = false;
+        st.error = null;
+        st.announced = null;
+      }
       st.loading = false;
       st.ready = true;
       controller.reset();
@@ -391,18 +420,22 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
     onError: (code) => fail(errorKind(code)),
   });
   const restart = () => {
+    clearTimeout(st.readyTimer);
+    st.readyTimer = 0;
+    st.timedOut = false;
     st.player?.destroy();
     st.player = null;
     st.ready = false;
+    st.ytState = null;
     st.loading = false;
     st.titled = false;
     controller.reset();
     start();
   };
-  /** The title YouTube reports goes into the recent list once (the sheet then shows it). */
+  /** The title YouTube reports goes into the recent list once (the sheet then shows it) — this video's own. */
   const learnTitle = () => {
     if (st.titled || !st.player) return;
-    const title = st.player.title();
+    const title = st.player.title(videoId);
     if (!title) return;
     st.titled = true;
     const next = withTitle(ctx.settings?.scenic?.recent, videoId, title);
@@ -431,6 +464,7 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
       if (out.rate !== null) p.setRate(out.rate);
       if (out.volume !== null) p.setVolume(out.volume);
       if (!st.ended) memo.time = p.time();
+      if (!st.titled && st.ytState === YT_STATE.playing) learnTitle();   // its data may have lagged the PLAYING event
     }
     const key = out.status ? `${out.status.key}|${out.status.params?.rate ?? ''}` : '';
     if (key !== statusKey) {
@@ -489,6 +523,7 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
       if (st.dead) return;
       if (st.ready && st.player && !st.ended) memo.time = st.player.time();
       st.dead = true;
+      clearTimeout(st.readyTimer);
       st.sheet?.();
       st.player?.destroy();
       st.player = null;

@@ -9,6 +9,9 @@ export const YT_API_URL = 'https://www.youtube.com/iframe_api';
 export const YT_HOST = 'https://www.youtube-nocookie.com';
 /** How long the API may take to say it is ready before the Video page gives up ("YouTube didn't load"). */
 export const API_TIMEOUT_MS = 15000;
+/** How long the player itself (its iframe) may take to be ready once the API is there: the network can fail between
+ * the two, and a player that never answers would leave "Loading the video…" for the whole ride. */
+export const PLAYER_TIMEOUT_MS = 30000;
 
 let loading = null;   // the load in progress, or done (a failed one is forgotten, so the next call tries again)
 
@@ -84,7 +87,8 @@ export function playerOptions({ videoId, start = 0, muted = true, origin = null 
  * @returns {{ readonly ready: boolean, play(): void, pause(): void, setRate(r: number): void,
  *   setVolume(v: number): void, mute(): void, unmute(): void, cue(id: string, start?: number): void,
  *   seek(sec: number): void, state(): number|null, rate(): number|null, rates(): number[]|null, time(): number,
- *   title(): string|null, iframe(): Element|null, destroy(): void }}
+ *   title(id?: string): string|null, iframe(): Element|null, destroy(): void }} title(id): null while the player
+ *   still describes another video (right after cue())
  */
 export function createPlayer(host, { YT, videoId, start = 0, muted = true, origin = null, onReady, onState,
   onError } = {}) {
@@ -137,9 +141,12 @@ export function createPlayer(host, { YT, videoId, start = 0, muted = true, origi
       const t = call('getCurrentTime');
       return Number.isFinite(t) ? t : 0;
     },
-    title: () => {
+    title: (id = null) => {
       const data = call('getVideoData');   // not in the documented API, but every player has it: guarded
-      return typeof data?.title === 'string' && data.title.trim() ? data.title : null;
+      if (typeof data?.title !== 'string' || !data.title.trim()) return null;
+      // the player's video data follows a cue() a moment later: never file the previous video's title under `id`
+      const other = typeof data.video_id === 'string' && data.video_id !== '' && data.video_id !== id;
+      return typeof id === 'string' && other ? null : data.title;
     },
     iframe: () => call('getIframe'),
     destroy() {
