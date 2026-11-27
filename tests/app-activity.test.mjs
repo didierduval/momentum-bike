@@ -163,11 +163,24 @@ test('the update toast waits for the workout: never offered or applied mid-worko
     'a Reload tapped mid-workout says it waits…');
   assert.match(apply, /updateOffered = false;/, '… and the toast comes back at the end');
   assert.match(code(fnBody('registerServiceWorker')), /updateAsked && !reloading && !activityActive\(\)/);
-  assert.match(code(fnBody('onStrengthState')), /\} else \{\n\s+maybeOfferUpdate\(\);\n\s+\}/, 'the workout ended');
+  // check fix: offered once the workout is saved or gone — never when the engine merely finished (its save is still on
+  // its way: a Reload then would cut it) nor on the 'idle' of a new workout loading (a toast at the Start tap)
+  assert.match(code(fnBody('onStrengthState')), /\} else if \(p\?\.state === 'idle' && p\?\.reason !== 'load'\) \{\n\s+maybeOfferUpdate\(\);\n\s+\}\n\}/,
+    'a discarded workout');
+  assert.equal(code(fnBody('onStrengthState')).match(/maybeOfferUpdate\(\)/g).length, 1);
   const persist = code(fnBody('persistStrength'));
   assert.ok(persist.indexOf('maybeOfferUpdate();') > persist.indexOf('await ctx.db.rides.put(record, streams);'),
     'offered after the save');
+  assert.match(persist, /firstSave = true;[\s\S]*dom\.toast\(t\('run\.persist\.toast'\)\);[\s\S]*if \(!firstSave\) maybeOfferUpdate\(\);/,
+    'never over the first save\'s own toast (one toast at a time)');
   assert.equal(t('run.update.later'), 'The new version installs after your workout.');
+});
+
+test('check fix: the repair pass stops in a window that lost the one-window lock, and logs a failing record', () => {
+  const repair = code(fnBody('repairStrength'));
+  assert.match(repair, /await repairStrengthRecords\(ctx, \{\n\s+stop: \(\) => dead,\n\s+onError: \(err, id\) => console\.warn\('\[app\] strength repair', id, err\),\n\s+\}\);/);
+  assert.match(code(fnBody('cleanSavedGripHr')), /stop: \(\) => dead,/, 'the same rule as the grip clean-up');
+  assert.match(repair, /while \(repairAgain && !dead\);/);
 });
 
 // ---- pure helpers with their 1.x inputs kept ------------------------------------------------------------------------

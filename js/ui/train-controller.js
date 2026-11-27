@@ -70,16 +70,24 @@ export function workoutExerciseIds(workout) {
 }
 
 /**
- * "Exercise {n} of {count}" from the expanded steps of a snapshot: the exercises are the work steps' distinct
- * (block, exercise) pairs — a circuit of 3 rounds of 6 has 6 — and n is the one of the step at `index`, or of the next
- * work step after it (the last one when none is left).
- * @param {object[]|null} steps expanded steps (strength.expandSteps)
+ * "Exercise {n} of {count}" from the expanded steps of a snapshot, numbered as the player numbers them: the engine's
+ * own steps carry `exNo` (js/train/strength-run.js normalizeSteps: the items of a round in order, so a circuit of 3
+ * rounds of 6 has 6, and an exercise that comes twice in a round counts twice), and n is the one of the step at
+ * `index`, or of the next work step after it (the last one when none is left). Steps without `exNo` count the work
+ * steps' distinct (block, exercise) pairs instead.
+ * @param {object[]|null} steps expanded steps (the engine's, from kv 'activeStrength')
  * @param {number} [index] the step the workout is in
  * @returns {{ n: number, count: number }}
  */
 export function exerciseProgress(steps, index = 0) {
   const list = Array.isArray(steps) ? steps : [];
   const at = Number.isInteger(index) && index >= 0 ? index : 0;
+  const work = list.filter((s) => isObj(s) && s.kind === 'work');
+  if (work.length && work.every((s) => Number.isInteger(s.exNo) && s.exNo > 0)) {
+    const count = Math.max(...work.map((s) => s.exNo));
+    const here = list.slice(at).find((s) => isObj(s) && s.kind === 'work');
+    return { n: here ? here.exNo : count, count };
+  }
   const order = [];
   let current = null;
   list.forEach((s, i) => {
@@ -184,8 +192,8 @@ export function openStrengthRecovery(ctx, snap, { now = Date.now() } = {}) {
 /**
  * The controller app.js puts on ctx.train.
  * - start({ workout, from }) — inside the Start tap: refused while any activity runs; unlocks audio; loads the engine
- *   with My equipment, settings.strength and "Last time"; starts it (get ready first); asks for full screen when
- *   display.fullscreen is on; opens #/train. → true when the workout runs.
+ *   with My equipment, settings.strength, "Last time" and the rider's profile (a strap's live zone); starts it (get
+ *   ready first); asks for full screen when display.fullscreen is on; opens #/train. → true when the workout runs.
  * - finish({ autoFinished }) — the engine's result through deps.persist (app.js persistStrength: achievements, the
  *   save, 'ride-saved', the summary). → the record id, or null: no set done (the engine says "nothing to save" and the
  *   workout goes on), or the save failed and the rider chose Not now (the workout is back, paused). A failed save
@@ -196,9 +204,10 @@ export function openStrengthRecovery(ctx, snap, { now = Date.now() } = {}) {
  * - askRecovery(snap) — the "Pick up where you left off?" sheet.
  * - end() — 2.0: forgets a run whose engine no longer runs (a live workout ends only through finish() or discard());
  *   2.4: ends a session. beginPart / nextPart / skipPart / partSaved: 2.4 (sessions), no-ops in 2.0.
- * The controller listens to the engine: 'complete' → finish() once "Workout done" has shown (1.2 s), 'long-pause' at
- * 60 min → finish({ autoFinished: true }) (a workout without a done set is discarded, with a toast), 'state' idle
- * behind its back → the run ends.
+ * The controller listens to the engine: 'complete' → finish() once "Workout done" has shown (1.2 s) — and the same
+ * when a workout put back on its "Workout done" (crash recovery, a failed save) is resumed —, 'long-pause' at 60 min →
+ * finish({ autoFinished: true }) (a workout without a done set is discarded, with a toast), 'state' idle behind its
+ * back → the run ends.
  * @param {object} ctx the app context (ctx.strength, ctx.library, ctx.settings, ctx.router, ctx.ui, ctx.dom,
  *   ctx.feedback, ctx.activity())
  * @param {{
@@ -286,6 +295,8 @@ export function createTrainController(ctx, {
         equipment: ctx.library?.get?.()?.equipment ?? null,
         defaults: { ...(ctx.settings?.strength ?? {}) },
         prev,
+        // the rider's profile: the live heart-rate zone of a strap and the engine's own summary (kept in the snapshot)
+        profile: isObj(ctx.settings?.profile) ? { ...ctx.settings.profile } : null,
       }) === true;
       if (ok) {
         e.start();
@@ -401,23 +412,33 @@ export function createTrainController(ctx, {
     return finish({ autoFinished: true });
   }
 
+  /** "Workout done" shows for 1.2 s, then the workout is saved (unless it left its last step meanwhile: Back). */
+  function holdThenSave() {
+    stopDoneTimer();
+    doneTimer = later(() => {
+      doneTimer = 0;
+      const e = engine();
+      if (live(e) && !saving && guard(() => e.stats?.()?.phase, null) === 'complete') finish();
+    }, TRAIN_RULES.doneHoldMs);
+  }
+
   // ---- the engine's events ----
   const e0 = engine();
   if (typeof e0?.on === 'function') {
-    e0.on('complete', () => {
-      stopDoneTimer();
-      doneTimer = later(() => {
-        doneTimer = 0;
-        const e = engine();
-        if (live(e) && !saving && guard(() => e.stats?.()?.phase, null) === 'complete') finish();
-      }, TRAIN_RULES.doneHoldMs);
-    });
+    e0.on('complete', () => holdThenSave());
     e0.on('long-pause', (p) => {
       if (isNum(p?.sec) && p.sec >= STRENGTH_RULES.autoFinishPausedSec) autoFinish();
     });
     e0.on('state', (p) => {
       if (starting || saving || !ctl.active) return;
-      if (p?.state === 'idle' && !live(engine())) finishRun(null, 'stopped');   // discarded behind our back
+      if (p?.state === 'idle' && !live(engine())) {
+        finishRun(null, 'stopped');   // discarded behind our back
+      } else if (p?.state === 'running' && !doneTimer && guard(() => engine()?.stats?.()?.phase, null) === 'complete') {
+        // resumed on its "Workout done" — put back by crash recovery (the app closed before the save; a workout that
+        // ended while the screen was off) or by a failed save: nothing is left to play and the engine says 'complete'
+        // only once, so it is saved as the end of its last step would have been
+        holdThenSave();
+      }
     });
   }
 

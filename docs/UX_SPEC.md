@@ -5169,8 +5169,9 @@ Written by H5 — the H5 block of `js/i18n/en.js`: what `js/app.js` and `js/ui/t
 workout around the player (crash recovery, saving, discarding, the screen, the update that waits). The recovery sheet
 keeps the ride's title `recover.title` ("Pick up where you left off?") and `recover.discard`; the save error keeps
 `saveErr.retry` with `common.notNow`; the discard toast's button is `common.undo`. `{name}` is the workout's name (an
-own workout's typed name, a library workout's `sw.<id>.name`, else `run.workout`); "exercise {n} of {count}" counts
-the workout's exercises once each (a circuit of 3 rounds of 6 has 6); `{time}` is the workout clock so far. The wake
+own workout's typed name, a library workout's `sw.<id>.name`, else `run.workout`); "exercise {n} of {count}" numbers
+the exercises as the player's header does — the items of a round, so a circuit of 3 rounds of 6 has 6 and an
+exercise that comes twice in a round counts twice; `{time}` is the workout clock so far. The wake
 toast shows once per workout, only when the screen wake lock was refused (a workout always asks for it, whatever Keep
 screen on says).
 

@@ -1682,7 +1682,8 @@ function onLongPause(p) {
 /**
  * The engine's state: <html data-player>, auto-start suppressed (reason 'strength') while a workout runs or is
  * paused — pedalling next to the bike during a plank never starts a ride —, the wake lock, the unload guard, the D13
- * release timers, a snapshot on pause, the #/train pin; at its end, the update toast it held back.
+ * release timers, a snapshot on pause, the #/train pin; once a workout is discarded, the update toast it held back (a
+ * finished one is offered it by persistStrength once it is saved; the 'idle' of a new workout loading offers nothing).
  */
 function onStrengthState(p) {
   const active = strengthActive();
@@ -1697,7 +1698,7 @@ function onStrengthState(p) {
   if (active) {
     const pin = livePin();
     if (current && pin && redirectFor(current, { pin })) go(pin);
-  } else {
+  } else if (p?.state === 'idle' && p?.reason !== 'load') {
     maybeOfferUpdate();
   }
 }
@@ -2842,13 +2843,17 @@ async function persistStrength(result, { snapshot = null, restoreOnError = true 
   }
   await clearActiveStrength();
   ctx.events.emit('ride-saved', { id: record.id, ride: record, kind: 'strength' });
+  let firstSave = false;
   if (!earlier.length && !persistAsked) {   // first save ever
     persistAsked = true;
+    firstSave = true;
     askPersistence('first-save');
     dom.toast(t('run.persist.toast'));
   }
   go(`#/ride/${encodeURIComponent(record.id)}?new=1`, { replace: true, overGuard: true });
-  maybeOfferUpdate();
+  // the update toast the workout held back, now that it is saved — never over the first save's toast (one toast at a
+  // time: it would replace it), so then it waits for the next chance (a later end; Settings shows it meanwhile)
+  if (!firstSave) maybeOfferUpdate();
   return record.id;
 }
 
@@ -3223,6 +3228,8 @@ let repairAgain = false;
  * 2.0 (ARCHITECTURE §10 D32, PLAN §1.8): rebuild the strength summaries an older app's "Recalculate all rides"
  * rewrote (js/data/strength-repair.js, which writes each record once and says so with its own 'ride-updated'), in
  * the background at start-up and after a restore — a restore during a run gets one more run, as the grip clean-up.
+ * Like the grip clean-up, a window that lost the one-window lock stops writing (`stop`), and one record that fails is
+ * logged while the others go on (`onError`).
  * @returns {Promise<number>} records repaired
  */
 function repairStrength() {
@@ -3235,7 +3242,10 @@ function repairStrength() {
     do {
       repairAgain = false;
       try {
-        const res = await repairStrengthRecords(ctx);
+        const res = await repairStrengthRecords(ctx, {
+          stop: () => dead,
+          onError: (err, id) => console.warn('[app] strength repair', id, err),
+        });
         if (isNum(res?.repaired)) repaired += res.repaired;
       } catch (err) {
         console.warn('[app] strength repair', err);

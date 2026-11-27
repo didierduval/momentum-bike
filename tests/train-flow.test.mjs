@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Emitter } from '../js/core/emitter.js';
-import { STRENGTH_RULES } from '../js/train/strength-run.js';
+import { STRENGTH_RULES, StrengthRecorder } from '../js/train/strength-run.js';
 import {
   RETRY, TRAIN_RULES, createTrainController, exerciseProgress, openStrengthRecovery, strengthRecoveryText,
   workoutExerciseIds, workoutName,
@@ -53,6 +53,10 @@ class FakeEngine extends Emitter {
     this.#set('running');
   }
   pause() { this.#set('paused', { reason: 'manual' }); }
+  resume() {
+    this.calls.push(['resume']);
+    this.#set('running', { prev: 'paused', reason: 'manual' });
+  }
   finish(opts = {}) {
     this.calls.push(['finish', opts]);
     if (!this.doneSets) return null;
@@ -163,6 +167,26 @@ test('workoutName, workoutExerciseIds, exerciseProgress ("exercise 3 of 5")', ()
   assert.deepEqual(exerciseProgress(steps, 13), { n: 4, count: 4 });
   assert.deepEqual(exerciseProgress(steps, 99), { n: 4, count: 4 }, 'done: the last');
   assert.deepEqual(exerciseProgress(null, 0), { n: 0, count: 0 });
+});
+
+test('check fix: exerciseProgress numbers the exercises as the player does — the engine\'s exNo when its steps carry it', () => {
+  const w = (ex, exNo, extra = {}) => ({ kind: 'work', ex, block: 0, round: 1, exNo, ...extra });
+  const r = { kind: 'rest' };
+  // one round of dead bug · plank · dead bug again (an own workout may repeat an exercise): three exercises, as the
+  // player's "Exercise 3 of 3" says (js/train/strength-run.js numbers the items of a round)
+  const steps = [{ kind: 'prep' }, w('dead-bug', 1), r, w('plank', 2), r, w('dead-bug', 3)];
+  assert.deepEqual(exerciseProgress(steps, 0), { n: 1, count: 3 }, 'get ready: the first exercise is next');
+  assert.deepEqual(exerciseProgress(steps, 3), { n: 2, count: 3 });
+  assert.deepEqual(exerciseProgress(steps, 4), { n: 3, count: 3 }, 'a rest: the next exercise, the repeated one');
+  assert.deepEqual(exerciseProgress(steps, 6), { n: 3, count: 3 }, 'done ("Workout done"): the last');
+  // a circuit of 2 rounds: each round numbers its exercises again
+  const circuit = [{ kind: 'prep' }, w('a', 1), r, w('b', 2), r, w('a', 1, { round: 2 }), r, w('b', 2, { round: 2 })];
+  assert.deepEqual(exerciseProgress(circuit, 5), { n: 1, count: 2 });
+  // steps without exNo (the S0 stub's, an unknown engine's): the distinct exercises, as before
+  const bare = steps.map(({ exNo, ...s }) => { void exNo; return s; });
+  assert.deepEqual(exerciseProgress(bare, 4), { n: 1, count: 2 });
+  assert.deepEqual(exerciseProgress([w('a', 1), { kind: 'work', ex: 'b', block: 0 }], 0), { n: 1, count: 2 },
+    'one step without exNo: the old rule for all');
 });
 
 test('strengthRecoveryText: "Unfinished workout from …" and no Resume after 6 h', () => {
@@ -441,6 +465,163 @@ test('full screen: asked for in the Start tap when the setting is on, left again
     if (had) Object.defineProperty(globalThis, 'document', had);
     else delete globalThis.document;
   }
+});
+
+test('check fix: start gives the engine the rider\'s profile (a strap\'s live zone, the engine\'s own summary)', () => {
+  const r = rig();
+  r.ctx.settings.profile = { weightKg: 80, maxHr: 180, restHr: 55, hrZoneMethod: 'max' };
+  assert.equal(r.train.start({ workout: WORKOUT }), true);
+  const [, opts] = r.engine.calls.find(([c]) => c === 'load');
+  assert.deepEqual(opts.profile, { weightKg: 80, maxHr: 180, restHr: 55, hrZoneMethod: 'max' });
+  assert.notEqual(opts.profile, r.ctx.settings.profile, 'a copy: the engine never holds the settings object');
+  const none = rig();
+  none.train.start({ workout: WORKOUT });
+  assert.equal(none.engine.calls.find(([c]) => c === 'load')[1].profile, null, 'no profile: null');
+});
+
+test('check fix: a workout put back on its "Workout done" and resumed is saved 1.2 s later, once', async () => {
+  // crash recovery's Resume of a workout that ended while the screen was off, or the app closed on "Workout done"
+  const r = rig();
+  r.engine.doneSets = 5;
+  const snap = { kind: 'momentum-strength', v: 1, startedAt: 777, workout: WORKOUT, steps: [], phase: 'complete' };
+  assert.equal(r.train.restore(snap), true);
+  assert.deepEqual(r.timers.pending, [], 'paused on "Workout done": nothing yet (Hold to finish, or Resume)');
+  r.engine.resume();
+  assert.deepEqual(r.timers.pending, [TRAIN_RULES.doneHoldMs], 'resumed with nothing left to play: saved as at the end');
+  r.engine.pause();
+  r.engine.resume();
+  assert.deepEqual(r.timers.pending, [TRAIN_RULES.doneHoldMs], 'one timer however often it is resumed');
+  r.timers.run();
+  await flush();
+  assert.equal(r.persisted.length, 1);
+  assert.equal(r.train.active, false);
+  // put back on "Workout done" by a failed save (Not now), then resumed: saved again
+  let fails = 1;
+  const c = rig({
+    persist: async (result, opts, out) => {
+      out.persisted.push(opts);
+      if (fails > 0) {
+        fails -= 1;
+        out.engine.loadSnapshot(opts.snapshot);   // app.js: back on the player, paused
+        return null;
+      }
+      return result.record.id;
+    },
+  });
+  c.train.start({ workout: WORKOUT });
+  c.engine.doneSets = 3;
+  c.engine.complete();
+  c.timers.run();
+  await flush();
+  assert.deepEqual([c.engine.state, c.engine.phase, c.persisted.length], ['paused', 'complete', 1]);
+  c.engine.resume();
+  c.timers.run();
+  await flush();
+  assert.equal(c.persisted.length, 2);
+  assert.equal(c.train.active, false);
+  // resumed in any other phase: the workout plays on
+  const b = rig();
+  b.train.start({ workout: WORKOUT });
+  b.engine.phase = 'rest';
+  b.engine.pause();
+  b.engine.resume();
+  assert.deepEqual(b.timers.pending, []);
+  assert.equal(b.persisted.length, 0);
+});
+
+// ---- the same on the real engine (js/train/strength-run.js, F3; skipped while it is the S0 stub) ------------------
+
+const timedItem = (ex, restSec = 5) => ({ ex, mode: 'time', reps: null, sec: 10, sets: 1, restSec, load: null, perSide: false });
+const ONE_SET = Object.freeze({ id: 'sw-onetest', name: 'One', note: '', lang: 'en', source: 'custom', intensity: 'steady',
+  blocks: [{ kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [timedItem('plank', 0)] }], exercises: [] });
+const REPEAT = Object.freeze({ ...ONE_SET, id: 'sw-repeattest',
+  blocks: [{ kind: 'main', format: 'circuit', rounds: 2, roundRestSec: 10,
+    items: [timedItem('plank'), timedItem('dead-bug'), timedItem('plank')] }] });
+const REAL_DEFAULTS = { prepSec: 0, autoNext: true, repSets: 'tap' };
+const realEngine = (() => {
+  try {
+    return new StrengthRecorder({ now: () => 0 }).load(ONE_SET, { defaults: REAL_DEFAULTS }) === true;
+  } catch {
+    return false;
+  }
+})();
+const REAL = { skip: realEngine ? false : 'js/train/strength-run.js is still the S0 stub (F3 merges before H5)' };
+/** ctx.train on a real engine, as app.js builds it (the engine's own snapshot, a recording persist). */
+function realRig(engine, { now, settings = {} } = {}) {
+  const timers = fakeTimers();
+  const saved = [];
+  const ctx = {
+    strength: engine, settings: { strength: { ...REAL_DEFAULTS }, display: {}, ...settings },
+    router: { go() {} }, ui: { toast() {} },
+    activity: () => (['running', 'paused'].includes(engine.state) ? 'strength' : null),
+  };
+  const train = createTrainController(ctx, { now, timers, snapshot: () => engine.snapshot(),
+    persist: async (result) => { saved.push(result.record); return result.record.id; } });
+  return { train, timers, saved };
+}
+
+test('check fix, real engine: a workout snapshotted on "Workout done", restored and resumed is saved', REAL, async () => {
+  let now = 1_000_000;
+  const first = new StrengthRecorder({ now: () => now });
+  assert.equal(first.load(ONE_SET, { defaults: REAL_DEFAULTS }), true);
+  first.start();
+  for (let i = 0; i < 400 && first.stats().phase !== 'complete'; i += 1) {
+    now += 250;
+    first.tick(now);
+  }
+  assert.equal(first.stats().phase, 'complete');
+  const snap = first.snapshot();   // the app closed before the 1.2 s save
+  now += 60_000;
+  const engine = new StrengthRecorder({ now: () => now });
+  const r = realRig(engine, { now: () => now });
+  assert.equal(r.train.restore(snap), true);
+  assert.equal(engine.state, 'paused');
+  assert.equal(engine.resume(), true);
+  assert.equal(engine.stats().phase, 'complete', 'running on "Workout done"; the engine refuses a pause there');
+  assert.equal(engine.pause(), false);
+  assert.deepEqual(r.timers.pending, [TRAIN_RULES.doneHoldMs], 'without the fix nothing would ever save it');
+  r.timers.run();
+  await flush();
+  assert.equal(r.saved.length, 1);
+  assert.equal(r.saved[0].startedAt, snap.startedAt);
+  assert.equal(r.train.active, false);
+});
+
+test('check fix, real engine: the rider\'s profile reaches the engine — a strap\'s live zone, kept in the snapshot', REAL, () => {
+  let now = 2_000_000;
+  const engine = new StrengthRecorder({ now: () => now });
+  const profile = { weightKg: 80, birthYear: 1975, sex: 'male', maxHr: 180, restHr: 55, hrZoneMethod: 'max' };
+  const r = realRig(engine, { now: () => now, settings: { profile } });
+  assert.equal(r.train.start({ workout: ONE_SET }), true);
+  engine.ingestHr(150, now);
+  now += 250;
+  engine.tick(now);
+  const hr = engine.stats().hr;
+  assert.equal(hr?.bpm, 150);
+  assert.ok(Number.isInteger(hr?.zone) && hr.zone > 0, `a zone for 150 bpm with a max of 180: ${JSON.stringify(hr)}`);
+  assert.equal(engine.snapshot().profile?.maxHr, 180, 'kv activeStrength keeps it for a crash-recovery Save');
+});
+
+test('check fix, real engine: the recovery text\'s "exercise n of count" is the player\'s (stats().exNo / exCount)', REAL, () => {
+  let now = 3_000_000;
+  const engine = new StrengthRecorder({ now: () => now });
+  assert.equal(engine.load(REPEAT, { defaults: REAL_DEFAULTS }), true);
+  engine.start();
+  let checked = 0;
+  for (let i = 0; i < 1200 && engine.stats().phase !== 'complete'; i += 1) {
+    now += 250;
+    engine.tick(now);
+    const st = engine.stats();
+    const snap = engine.snapshot();
+    const p = exerciseProgress(snap.steps, snap.index);
+    assert.equal(p.count, st.exCount, 'the same count');
+    if (st.exNo !== null) {
+      assert.equal(p.n, st.exNo, `the same number at step ${snap.index} (${st.phase})`);
+      checked += 1;
+    }
+  }
+  assert.equal(engine.stats().exCount, 3, 'plank · dead bug · plank: three exercises a round');
+  assert.ok(checked > 100);
 });
 
 // ---- the Back guard (js/ui/back-guard.js) ------------------------------------------------------------------------
