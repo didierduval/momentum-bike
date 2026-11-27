@@ -199,15 +199,18 @@ function plainName(x) {
 
 /**
  * Exercises matching a search, case- and accent-blind in the UI language, sorted by name (Intl.Collator; ties by id).
- * Every word of the query must appear in the name ("band press" finds Band chest press and Band overhead press;
- * "epaule" finds « Élévation … épaules »); spaces and dashes don't matter ("pushup", "push up" find Push-up). An empty
- * query keeps every exercise. Returns a new array of the same entries; never throws.
+ * Every word of the query must appear in the name, in any order ("band press" finds Band chest press and Band overhead
+ * press; "epaule" finds « Élévation … épaules »); spaces and dashes don't matter, inside a word or between words
+ * ("pushup", "push up", "pushup knee" find Push-up or Knee push-up). An empty query keeps every exercise. Returns a
+ * new array of the same entries; never throws (also with null or missing options).
  * @param {string} query
  * @param {{ exercises?: readonly (Exercise|OwnExercise)[], nameOf?: (x: Exercise|OwnExercise) => string,
  *   locale?: string }} [opts] nameOf: the displayed name (t(`ex.${id}.name`) for a catalogue entry)
  * @returns {(Exercise|OwnExercise)[]}
  */
-export function searchExercises(query, { exercises = CATALOGUE, nameOf = plainName, locale = 'en' } = {}) {
+export function searchExercises(query, opts = {}) {
+  const { exercises = CATALOGUE, nameOf = plainName, locale = 'en' } = opts !== null && typeof opts === 'object'
+    ? opts : {};
   const list = Array.isArray(exercises) ? exercises.filter((x) => x && typeof x === 'object' && typeof x.id === 'string')
     : [];
   const nameFn = typeof nameOf === 'function' ? nameOf : plainName;
@@ -218,12 +221,11 @@ export function searchExercises(query, { exercises = CATALOGUE, nameOf = plainNa
     } catch {
       name = plainName(x);
     }
-    return { x, name, folded: fold(name) };
+    // the folded name without its spaces: a word of the query matches across the name's spaces and dashes
+    return { x, name, compact: fold(name).replace(/ /g, '') };
   });
   const words = fold(query).split(' ').filter(Boolean);
-  const compact = words.join('');
-  const hits = words.length === 0 ? named : named.filter(({ folded }) =>
-    words.every((w) => folded.includes(w)) || folded.replace(/ /g, '').includes(compact));
+  const hits = named.filter(({ compact }) => words.every((w) => compact.includes(w)));
   const collator = collatorFor(locale);
   return hits
     .sort((a, b) => collator.compare(a.name, b.name) || (a.x.id < b.x.id ? -1 : a.x.id > b.x.id ? 1 : 0))

@@ -268,6 +268,11 @@ test('searchExercises: every word, case- and accent-blind, spaces and dashes ign
   assert.deepEqual(ids('  push   up '), ['knee-push-up', 'push-up']);
   assert.deepEqual(ids('band press'), ['band-chest-press', 'band-overhead-press']);
   assert.deepEqual(ids('press band'), ['band-chest-press', 'band-overhead-press'], 'words in any order');
+  // a word typed without its space or dash ("pushup") matches in any order too (checker fix: these found nothing)
+  assert.deepEqual(ids('pushup knee'), ['knee-push-up']);
+  assert.deepEqual(ids('knee pushup'), ['knee-push-up']);
+  assert.deepEqual(ids('pullapart band'), ['band-pull-apart']);
+  assert.deepEqual(ids('plank side'), ['side-plank']);
   assert.deepEqual(ids('plank'), ['plank', 'side-plank']);
   assert.deepEqual(ids('chair'), ['bench-dip'], 'the name, not the id');
   assert.deepEqual(ids('nothing like this'), []);
@@ -284,8 +289,11 @@ test('searchExercises: every word, case- and accent-blind, spaces and dashes ign
   assert.deepEqual(mine('inclinees'), ['cx-b']);
   assert.deepEqual(mine('ecarte a l elastique'), ['cx-c']);
   assert.deepEqual(mine(''), ['cx-e', 'cx-d', 'cx-c', 'cx-a', 'cx-b'], 'Intl.Collator: numbers as numbers, É as E');
-  // never throws
+  // never throws — also with null or odd options (checker fix: null options threw a TypeError)
   for (const q of [null, undefined, 42, {}, '%%%']) assert.ok(Array.isArray(searchExercises(q)), String(q));
+  for (const opts of [null, undefined, 0, 'opts', true]) {
+    assert.deepEqual(searchExercises('push', opts).map((x) => x.id), ['knee-push-up', 'push-up'], String(opts));
+  }
   assert.deepEqual(searchExercises('a', { exercises: 'nope' }), []);
   assert.deepEqual(searchExercises('', { exercises: [null, 1, { name: 'no id' }, { id: 'cx-1', name: 'Row' }] })
     .map((x) => x.id), ['cx-1']);
@@ -383,9 +391,18 @@ test('copy per exercise: the name of PLAN §8.4, three tips of at most 70 charac
     const voice = STRINGS[`ex.${x.id}.voice`];
     assert.match(voice, /^[a-z][a-z -]*[a-z]$/, `${x.id}: the spoken form "${voice}"`);
   }
-  // the spoken plural people say (UX §9.24 lines: "Next: push-ups, 12.")
+  // the spoken plural people say (UX §9.24 lines: "Next: push-ups, 12."); a hold is one, so it stays singular
   assert.deepEqual(['push-up', 'bodyweight-squat', 'plank', 'bench-dip'].map((id) => STRINGS[`ex.${id}.voice`]),
     ['push-ups', 'squats', 'plank', 'chair dips']);
+  const holds = CATALOGUE.filter((x) => x.mode === 'time' && x.tempo.down === 0 && x.tempo.up === 0).map((x) => x.id);
+  assert.deepEqual(holds, ['wall-sit', 'plank', 'side-plank']);
+  for (const x of CATALOGUE) {
+    const voice = STRINGS[`ex.${x.id}.voice`];
+    if (holds.includes(x.id)) assert.doesNotMatch(voice, /s$/, `${x.id}: a hold is spoken in the singular`);
+    else assert.match(voice, /s$/, `${x.id}: "${voice}" is the spoken plural`);
+  }
+  assert.deepEqual(['band-chest-press', 'band-overhead-press'].map((id) => STRINGS[`ex.${id}.voice`]),
+    ['band chest presses', 'band overhead presses'], 'checker fix: these two were singular');
   // UX §4.2's example tips for the push-up, word for word
   assert.deepEqual([1, 2, 3].map((n) => STRINGS[`ex.push-up.cue.${n}`]),
     ['Hands under the shoulders.', 'Body in one line, glutes tight.', 'Chest close to the floor, elbows about 45 degrees.']);
@@ -567,13 +584,25 @@ test('the estimate (PLAN §3.4): its worked example is 508 s; the four workouts 
   }
 });
 
+/**
+ * Whether js/core/strength.js still holds the S0 stub body of a function. The guard reads the source, not the result,
+ * so a body that returns nothing useful fails here instead of skipping as if it were the stub (checker fix).
+ */
+function s0Stub(name) {
+  const bodies = {
+    estimateSec: /export function estimateSec\([^\n]*\) \{\n {2}void workout; void defaults;\n {2}return 0;\n\}/,
+    validateStrengthWorkout: /export function validateStrengthWorkout\(raw\) \{\n {2}void raw;\n {2}return null;\n\}/,
+  };
+  return bodies[name].test(read('js/core/strength.js'));
+}
+
 test('strength.estimateSec gives the same minutes (runs once F2 has written it; skipped while it is the S0 stub)', (t) => {
-  const opts = { defaults: { ...DEFAULT_SETTINGS.strength }, tempoOf: (id) => exerciseById(id)?.tempo ?? null };
-  const got = STRENGTH_LIBRARY.map((w) => estimateSec(w, opts));
-  if (!got.some((s) => Number.isFinite(s) && s > 0)) {
+  if (s0Stub('estimateSec')) {
     t.skip('strength.estimateSec is still the S0 stub');
     return;
   }
+  const opts = { defaults: { ...DEFAULT_SETTINGS.strength }, tempoOf: (id) => exerciseById(id)?.tempo ?? null };
+  const got = STRENGTH_LIBRARY.map((w) => estimateSec(w, opts));
   STRENGTH_LIBRARY.forEach((w, i) => {
     assert.ok(Number.isFinite(got[i]) && got[i] > 0, w.id);
     assert.equal(Math.round(got[i] / 60), PLAN_3_5[w.id].minutes, `${w.id}: estimateSec ${got[i]} s`);
@@ -582,11 +611,7 @@ test('strength.estimateSec gives the same minutes (runs once F2 has written it; 
 });
 
 test('strength.validateStrengthWorkout keeps every library workout as it is (skipped while it is the S0 stub)', (t) => {
-  const probe = { id: 'sw-probe', name: 'Probe', note: '', lang: 'en', source: 'custom', intensity: 'steady',
-    blocks: [{ kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
-      { ex: 'push-up', mode: 'reps', reps: 10, sec: null, sets: 3, restSec: 60, load: null, perSide: false }] }],
-    exercises: [] };
-  if (validateStrengthWorkout(probe) === null) {
+  if (s0Stub('validateStrengthWorkout')) {
     t.skip('strength.validateStrengthWorkout is still the S0 stub');
     return;
   }
@@ -601,13 +626,54 @@ test('strength.validateStrengthWorkout keeps every library workout as it is (ski
   }
 });
 
-test('CONTRACT_CHANGES §5.11 states the same minute figures', () => {
+/**
+ * The body rows of one of F1's tables in CONTRACT_CHANGES §5.11, found by the start of its header line, so F2's
+ * tables in the same section (merged beside F1's) are never read as F1's.
+ */
+function ccTable(header) {
   const cc = read('docs/CONTRACT_CHANGES.md');
+  const a = cc.indexOf('\n### 5.11 ');
+  const lines = cc.slice(a, cc.indexOf('\n### 5.12 ', a)).split('\n');
+  const head = lines.findIndex((l) => l.startsWith(header));
+  assert.ok(a > 0 && head > 0, `CONTRACT_CHANGES §5.11: the table "${header} …"`);
+  const rows = [];
+  for (let i = head + 2; i < lines.length && lines[i].startsWith('|'); i += 1) rows.push(lines[i]);
+  return rows;
+}
+
+test('CONTRACT_CHANGES §5.11 states the same minute figures', () => {
+  const rows = ccTable('| Id | Name | Block | Items (rest after each) | Estimate |');
+  assert.equal(rows.length, STRENGTH_LIBRARY.length);
   for (const w of STRENGTH_LIBRARY) {
-    const row = cc.split('\n').find((l) => l.startsWith(`| \`${w.id}\` |`));
+    const row = rows.find((l) => l.startsWith(`| \`${w.id}\` |`));
     assert.ok(row, `${w.id}: a row in CONTRACT_CHANGES §5.11`);
     assert.match(row, new RegExp(`\\| ${ESTIMATE[w.id].toLocaleString('en')} s → ${PLAN_3_5[w.id].minutes} min \\|$`), w.id);
   }
+});
+
+test('the docs state what the code holds: CONTRACT_CHANGES §5.11 row per exercise, the minutes of UX §9.20 and D34', () => {
+  // checker addition: the exercise table of CONTRACT_CHANGES §5.11 was not compared with the catalogue
+  const rows = ccTable('| Id | Kit (equip · props) |');
+  assert.deepEqual(rows.map((l) => l.split(' | ')[0].slice(2)), CATALOGUE.map((x) => x.id), 'one row per exercise, in order');
+  for (const x of CATALOGUE) {
+    const { sets, reps, sec, restSec, range: [lo, hi] } = x.dose;
+    const dose = `${x.mode}${x.perSide ? ' each side' : ''} · ${sets} × ${x.mode === 'reps' ? reps : `${sec} s`}`
+      + `${lo === hi ? '' : ` (${lo}–${hi})`}, ${restSec} s`;
+    const cells = [x.id, `${x.equip}${x.props.length ? ` · ${x.props.join(', ')}` : ''}`,
+      `${x.area.join(', ')} · ${x.pattern}`, dose, `${x.tempo.down}-${x.tempo.up}-${x.tempo.hold}`,
+      `${x.met.toFixed(1)} · ${MET_CODE[x.id]}`, `${x.easier ?? '—'} · ${x.harder ?? '—'}`, x.view];
+    assert.equal(rows.find((l) => l.startsWith(`| ${x.id} |`)), `| ${cells.join(' | ')} |`, `${x.id}: CONTRACT_CHANGES §5.11`);
+  }
+  // the minute figures in prose: UX §9.20's intro and ARCHITECTURE D34
+  const ux = read('docs/UX_SPEC.md');
+  const s920 = ux.slice(ux.indexOf('\n### 9.20 '), ux.indexOf('\n### 9.21 '));
+  for (const w of STRENGTH_LIBRARY) {
+    assert.ok(s920.replace(/\s+/g, ' ').includes(`${STRINGS[`sw.${w.id}.name`]} about ${PLAN_3_5[w.id].minutes} min`), w.id);
+  }
+  const d34 = /each minute figure the model's estimate \((\d+), (\d+), (\d+) and (\d+) min\)/.exec(read('docs/ARCHITECTURE.md')
+    .replace(/\s+/g, ' '));
+  assert.ok(d34, 'ARCHITECTURE D34 names the minutes');
+  assert.deepEqual(d34.slice(1).map(Number), STRENGTH_LIBRARY.map((w) => PLAN_3_5[w.id].minutes));
 });
 
 // ---- figures ---------------------------------------------------------------------------------------------------------
