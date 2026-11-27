@@ -1623,9 +1623,9 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   (34 / 700) over "of 150 min" (12 px text-2).
 - Right: overline "THIS WEEK" · `.week__big` "85 min to go" · `.week__sub` "5 days left · about 17 min a day"
   (days left include today; per day = ⌈remaining ÷ daysLeft⌉; on Sunday, daysLeft = 1: "Last day of the week") ·
-  `.streak-line` "3-day streak" / "Ride today to make
-  it 4" (no streak: "Ride today to start a streak" — 2.0: "Ride or work out today to start a streak" once a workout
-  keeps the streak, §7.38; today already counted: "4-day streak" / "Back tomorrow to make it 5").
+  `.streak-line` "3-day streak" / "Ride or work out today to make it 4" (2.0: a workout keeps the streak too, §7.38;
+  no streak: "Ride today to start a streak" — 2.0: "Ride or work out today to start a streak" once a workout keeps the
+  streak, §7.38; today already counted: "4-day streak" / "Back tomorrow to make it 5").
 - `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time — 2.0: of weekly-goal time, or a
   counted workout (the day-streak rule, §7.14, §7.38, so the strip and the streak line never disagree); today
   `.is-today`.
@@ -4378,13 +4378,15 @@ the rig `tests/strength-rig.mjs`).
   "Still there?"; after 60 minutes the workout is saved on its own, as it was when the pause began (the pause itself is
   not part of it).
 - **The rep idle rule.** A rep set (Wait for Done) left open 300 s without a tap pauses the workout (the voice: "Still
-  there? Paused.") and counts 120 s of work for that set, so a forgotten phone adds nothing to the week; the set stays
-  open. 300 s waiting for Start does the same, so a forgotten workout still ends by the 60-minute rule.
-- **Time that counts.** Work time = the seconds of done and partial sets (what the weekly minutes count, the rider's
-  R2); active time = work, get-ready, lead-ins, switches and each rest up to its plan (with the rider's ±15 s) + 60 s —
-  waiting for Start counts as rest; pauses never count. A skipped set adds no work time; the seconds spent in it before
-  Skip stay active time, as a rest left by Back stays rest. The saved workout keeps the clock's totals (the record's
-  `strength.totals`), so its summary shows exactly the times the player showed.
+  there? Paused.") and counts 120 s of work for that set, so a forgotten phone adds at most those 2 minutes to the
+  week; the set stays open. 300 s waiting for Start does the same, so a forgotten workout still ends by the 60-minute
+  rule.
+- **Time that counts.** Work time = the seconds of done and partial sets, and those a set still open at the end
+  counted (what the weekly minutes count, the rider's R2); active time = work, get-ready, lead-ins, switches and each
+  rest up to its plan (with the rider's ±15 s) + 60 s — waiting for Start counts as rest; pauses never count. A skipped
+  set adds no work time; the seconds spent in it before Skip stay active time, as a rest left by Back stays rest. The
+  saved workout keeps the clock's totals (the record's `strength.totals`), so its summary shows exactly the times the
+  player showed.
 - **The away rule.** While the page is hidden (another app, the power button, the screen timing out; js/app.js reports
   it from its visibility, freeze, resume and pagehide handlers) or stalled (a second processed more than 2.5 s after it
   ended), **no work step ever starts by itself**: it waits. Get-ready, rests and switches run on, each rest still
@@ -4908,7 +4910,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `onTarget` | On target | Time your power was inside {zoneShort} ({low}–{high} W). Recipe for your bike: {recipe}. | Counts every second with 3-second power inside the band. |
 | `goal` | Ride goal | Your goal for this ride: {goal}. The ring fills as you go; the ride never stops on its own. | — |
 | `weeklyGoal` | Weekly goal | Minutes of riding this week, plus the time you spent exercising in workouts (rests don't count), Monday to Sunday. WHO advises 150–300 minutes of moderate aerobic activity a week, such as riding, and strength exercises on 2 or more days. | Demo rides don't count. |
-| `streak` | Streaks | Day streak: days in a row with at least 10 minutes of riding, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal. | Today still counts until midnight. |
+| `streak` | Streaks | Day streak: days in a row with at least 10 minutes toward your weekly goal, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal. | Today still counts until midnight. |
 | `fitness` | Fitness · CTL | Your training load averaged over the last six weeks. It rises slowly as you train regularly. | Exponential average of daily training load over 42 days. |
 | `fatigue` | Fatigue · ATL | Your training load averaged over the last week. It jumps after hard days and drops with rest. | Exponential average over 7 days. |
 | `form` | Form · TSB | Fitness minus fatigue, as of yesterday. Positive means fresh; slightly negative means you're building; very negative means time to rest. | Yesterday's fitness − yesterday's fatigue. |

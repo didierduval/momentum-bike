@@ -694,7 +694,7 @@ export const STRINGS = Object.freeze({
   'explain.weeklyGoal.text': "Minutes of riding this week, plus the time you spent exercising in workouts (rests don't count), Monday to Sunday. WHO advises 150–300 minutes of moderate aerobic activity a week, such as riding, and strength exercises on 2 or more days.",
   'explain.weeklyGoal.how': "Demo rides don't count.",
   'explain.streak.title': 'Streaks',
-  'explain.streak.text': 'Day streak: days in a row with at least 10 minutes of riding, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal.',
+  'explain.streak.text': 'Day streak: days in a row with at least 10 minutes toward your weekly goal, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal.',
   'explain.streak.how': 'Today still counts until midnight.',
   'explain.fitness.title': 'Fitness · CTL',
   'explain.fitness.text': 'Your training load averaged over the last six weeks. It rises slowly as you train regularly.',

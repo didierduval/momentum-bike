@@ -630,7 +630,9 @@ export class StrengthRecorder extends Emitter {
           this.#unlog(k, run.cursor);
           this.#undrop(k);
           this.#undropOwnRest(k);
-          p.seg = null;
+          // a wait no set holds (a set waiting for Start after a restore, or after a lead-in that ended while away)
+          // stays rest: the set logged next keeps it (restBefore), as the rest of the set taken back does
+          this.#segClose();
           this.#leaveComplete();   // Back from the end: the workout is not complete any more
           const mode = this.#modeOf(run.steps[k]);
           this.#beginWork(k, run.cursor, { leadIn: mode === 'tap' ? 0 : R.leadInSec, by: 'user' });

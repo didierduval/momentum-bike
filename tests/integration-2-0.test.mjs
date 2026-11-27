@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { StrengthRecorder } from '../js/train/strength-run.js';
 import { needsRepair, summarizeStrength } from '../js/train/strength-summary.js';
-import { repairedRecord } from '../js/data/strength-repair.js';
+import { repairedRecord, runOfRecord } from '../js/data/strength-repair.js';
 import { STRENGTH_LIBRARY, strengthWorkoutById } from '../js/core/strength-library.js';
 import { resolveLoads } from '../js/core/strength.js';
 import { LIBRARY_VERSION, validateLibrary } from '../js/core/library.js';
@@ -22,6 +22,7 @@ import { restoreLibrary } from '../js/ui/views/settings.js';
 import { STRINGS } from '../js/i18n/en.js';
 import { t } from '../js/ui/strings.js';
 import { BADGE_GROUPS } from '../js/ride/badges.js';
+import { dayKeyOf, streakDayKeys } from '../js/core/activity.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
@@ -277,6 +278,52 @@ test('crash recovery keeps the rest no set holds yet: snapshot after a Back, Res
   assert.ok(out.record.summary.pausedSec >= 600, 'the time the app was gone is paused time');
 });
 
+test('check fix: Back while a set waits with a wait no set holds — the wait stays rest on the set done again', async () => {
+  // (a) a lead-in that ended while the page was hidden: the timed set waits for Start, the wait counts as rest
+  const r = trainRig();
+  r.train.start({ workout: CORE });
+  drive(r, 3600, rider(), { stop: (s) => s.phase === 'rest' && s.next?.mode === 'time' && r.engine.sets.length >= 1 });
+  assert.equal(r.engine.skip(), true, 'the rest skipped: the timed set opens with its own 3-2-1');
+  assert.ok(r.engine.stats().leadInSec > 0);
+  const rest0 = r.engine.stats().restSec;
+  r.engine.setHidden(true, r.clock.now);
+  drive(r, 30);
+  r.engine.setHidden(false, r.clock.now);
+  let s = r.engine.stats();
+  assert.deepEqual([s.phase, s.wait, s.waitCause], ['await', 'start', 'away']);
+  const waited = s.restSec - rest0;
+  assert.ok(waited >= 25, `the wait: ${waited} s`);
+  assert.equal(r.engine.back(), true);
+  assert.ok(r.engine.snapshot().before.taken >= waited, 'kept for the set done again (kv \'activeStrength\' too)');
+  toTheEnd(r, rider());
+  const away = await save(r);
+  assertSaved(away, 'Back after an away wait');
+  assert.ok(away.record.strength.sets.some((e) => e.restBefore >= waited), 'stored as restBefore');
+  assert.equal(fromSets(away.record).restSec, away.live.restSec, 'the sets alone hold every rest second');
+
+  // (b) Resume after a crash in a timed set: it waits for Start ('restore'); 20 s later the rider goes Back
+  const c = trainRig();
+  c.train.start({ workout: CORE });
+  drive(c, 3600, rider(), { stop: (x) => x.phase === 'work' && x.step?.mode === 'time' && x.leadInSec === 0
+    && x.phaseElapsedSec >= 5 && c.engine.sets.length >= 1 });
+  const snap = c.engine.snapshot();
+  const again = trainRig();
+  again.clock.now = c.clock.now + 60_000;
+  assert.equal(again.train.restore(snap), true);
+  assert.equal(again.engine.resume(), true);
+  s = again.engine.stats();
+  assert.deepEqual([s.phase, s.wait, s.waitCause], ['await', 'start', 'restore']);
+  drive(again, 20);
+  const wait = again.engine.stats().restSec - s.restSec;
+  assert.equal(wait, 20);
+  assert.equal(again.engine.back(), true);
+  toTheEnd(again, rider());
+  const out = await save(again);
+  assertSaved(out, 'Back after a Resume');
+  assert.ok(out.record.strength.sets.some((e) => e.restBefore >= wait), 'stored as restBefore');
+  assert.equal(fromSets(out.record).restSec, out.live.restSec, 'the sets alone hold every rest second');
+});
+
 test('"Move on by itself" off, waiting at Start after a rest: the wait is rest, and the saved workout says so', async () => {
   const r = trainRig({ strength: { ...DEFAULTS, autoNext: false } });
   r.train.start({ workout: CORE });
@@ -389,6 +436,32 @@ test('the repair pass: a summary an older app rewrote is rebuilt once, and a reb
   assert.equal(repairedRecord(repaired, null, settings), null);
 });
 
+test('check: a run that carries the totals under `totals` (the repair pass once runOfRecord passes them) gives the live numbers', async () => {
+  const r = trainRig();
+  r.train.start({ workout: BAND });
+  let skips = 0;
+  let backs = 0;
+  toTheEnd(r, rider({ extra: (rec, s) => {
+    if (skips < 2 && s.phase === 'work' && s.step.mode === 'reps' && s.step.set === 2 && s.phaseElapsedSec >= 4) {
+      skips += 1;
+      return rec.skip();
+    }
+    if (backs < 1 && s.phase === 'rest' && s.phaseElapsedSec >= 25) {
+      backs += 1;
+      return rec.back();
+    }
+    return false;
+  } }));
+  const { record, live } = await save(r);
+  const run = runOfRecord(record, null);   // H4's: it does not pass the totals yet (a need for H4)
+  const withTotals = summarizeStrength({ ...run, totals: record.strength.totals }, { profile: { ...PROFILE } });
+  assert.deepEqual([withTotals.movingSec, withTotals.workSec, withTotals.restSec, withTotals.elapsedSec, withTotals.pausedSec],
+    [live.activeSec, live.workSec, live.restSec, live.elapsedSec, live.pausedSec]);
+  assert.deepEqual(withTotals, summarizeStrength(record, { profile: { ...PROFILE } }), 'the same as from the record itself');
+  // without them, the 2 × 4 s spent in the skipped sets fall out of the active time
+  assert.equal(live.activeSec - summarizeStrength({ ...run, totals: null }, { profile: { ...PROFILE } }).movingSec, 8);
+});
+
 // ---- Settings › Restore keeps a newer library -----------------------------------------------------------------------------
 
 /** ctx.library over an in-memory kv (app.js createLibraryStore), every write counted. */
@@ -463,7 +536,7 @@ test('Restore in Settings: the library is restored right after importBackup and 
 // ---- the copy -----------------------------------------------------------------------------------------------------------
 
 const COPY = Object.freeze({
-  'explain.streak.text': 'Day streak: days in a row with at least 10 minutes of riding, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal.',
+  'explain.streak.text': 'Day streak: days in a row with at least 10 minutes toward your weekly goal, or a workout of 3 sets or more. Goal streak: weeks in a row you reached your weekly goal.',
   'badge.lead': "Milestones from your rides and workouts, and the next one to aim for. Demo rides don't count.",
   'backup.nudge.title': 'Back up your activities',
   'backup.nudge.oldBody': "Your last backup was {days} days ago, and you've trained {n} times since.",
@@ -497,11 +570,46 @@ test('copy: no longer ride-only — word for word in js/i18n/en.js and in UX_SPE
   for (const k of Object.keys(COPY)) assert.doesNotMatch(STRINGS[k], /your rides are safe|Ride streak|ridden/, k);
 });
 
+test('check fix: the streak explanation says the rule the app counts — 10 minutes toward the weekly goal, or a counted workout', () => {
+  // UX §7.38: a day keeps the day streak with 10 minutes of weekly-goal time, its rides and workouts added up, or with a
+  // workout of 3 sets or more — "A 9-minute workout of two sets alone keeps no day; with a 1-minute ride it does."
+  const day = new Date(2026, 10, 26, 18, 0, 0).getTime();
+  const key = dayKeyOf(day);
+  const ride = { id: 'r1', startedAt: day, summary: { movingSec: 60 } };
+  const sets = (n) => Array.from({ length: n }, (_, k) => ({ i: k, ex: 'plank', mode: 'time', status: 'done', sec: 270 }));
+  const two = { id: 's1', kind: 'strength', startedAt: day + 600_000, summary: { workSec: 540, movingSec: 600 },
+    strength: { v: 1, workout: null, sets: sets(2) } };
+  const three = { ...two, id: 's2', summary: { workSec: 90, movingSec: 200 }, strength: { v: 1, workout: null, sets: sets(3) } };
+  assert.equal(streakDayKeys([two]).has(key), false, 'a 9-minute workout of two sets alone keeps no day');
+  assert.equal(streakDayKeys([two, ride]).has(key), true, 'with a 1-minute ride it does: 10 minutes toward the goal');
+  assert.equal(streakDayKeys([three]).has(key), true, 'a workout of 3 sets keeps the day, however short');
+  assert.equal(streakDayKeys([{ ...ride, summary: { movingSec: 540 } }]).has(key), false, '9 minutes of riding do not');
+  // so the explanation names the goal's minutes, not riding alone (a short ride and a short workout add up)
+  assert.match(STRINGS['explain.streak.text'], /^Day streak: days in a row with at least 10 minutes toward your weekly goal, or a workout of 3 sets or more\. /);
+  assert.doesNotMatch(STRINGS['explain.streak.text'], /10 minutes of riding/);
+  // the weekly goal's own explanation says what those minutes are
+  assert.match(STRINGS['explain.weeklyGoal.text'], /^Minutes of riding this week, plus the time you spent exercising in workouts/);
+});
+
 test('UX §7.37: "Move on by itself" off waits for Start after a rest only', () => {
   const ux = read('docs/UX_SPEC.md');
   const s737 = ux.slice(ux.indexOf('\n### 7.37 '), ux.indexOf('\n### 7.38 '));
   assert.match(s737.replace(/\s+/g, ' '), /With Move on by itself off, a timed set that would start by itself after a rest waits for Start instead \(turning the option back on starts it\); after the get-ready or a side switch it starts by itself/);
   assert.doesNotMatch(s737.replace(/\s+/g, ' '), /after a get-ready, rest or switch waits for Start/);
+});
+
+test('check fix: the UX prose says what the code does — the streak line of §5.1.4, the open set and the idle rule of §7.37', () => {
+  const ux = read('docs/UX_SPEC.md');
+  const flat = (a, b) => ux.slice(ux.indexOf(a), ux.indexOf(b, ux.indexOf(a))).replace(/\s+/g, ' ');
+  const week = flat('\n#### 5.1.4 ', '\n- `.daystrip`');
+  assert.ok(week.includes(`"3-day streak" / "${t('streak.makeIt', { n: 4 })}"`), '§5.1.4 quotes streak.makeIt');
+  assert.doesNotMatch(week, /"Ride today to make it 4"/);
+  const s737 = flat('\n### 7.37 ', '\n### 7.38 ');
+  // finish(): an open set is not logged, but the work seconds it counted are work (the weekly minutes) — also at the
+  // 60-minute auto-save after the rep idle rule, which counted 120 s for it
+  assert.match(s737, /Work time = the seconds of done and partial sets, and those a set still open at the end counted/);
+  assert.match(s737, /counts 120 s of work for that set, so a forgotten phone adds at most those 2 minutes to the week/);
+  assert.doesNotMatch(s737, /adds nothing to the week/);
 });
 
 // ---- comments that count ------------------------------------------------------------------------------------------------
