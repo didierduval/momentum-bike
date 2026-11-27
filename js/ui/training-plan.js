@@ -9,8 +9,8 @@ import { t } from './strings.js';
 import { DATE_LOCALE, fmtRange } from '../core/format.js';
 import { workoutGoal, workoutRange, workoutSec } from '../core/workouts.js';
 import {
-  PLANS, addDays, afterRideSaved, afterSkip, dayKey, defaultDays, isPlanGoal, newPlanState, noonOf, parseDayKey,
-  parseSessionKey, planAfterResume, planById, planShape, planStatus, plannedDays, sessionWorkout,
+  PLANS, addDays, afterResume, afterRideSaved, afterSkip, afterUndoSkip, dayKey, defaultDays, isPlanGoal, newPlanState,
+  noonOf, parseDayKey, parseSessionKey, planById, planShape, planStatus, plannedDays, sessionWorkout,
 } from '../core/plans.js';
 import { reminderDays } from './reminders.js';
 
@@ -152,6 +152,22 @@ export function startRange(now) {
 }
 
 /**
+ * Where the plan sheet puts the keyboard focus after its body redraws (UX §7.26, §12): back on the control that had it
+ * when the new view has one with the same data-fk, else on the view's own target (a new view: its heading), else —
+ * the control went away, e.g. skipping the last ride turned the plan page into the finished plan — on the view's
+ * heading (the plans: the first plan), so the focus never drops out of the sheet. Null: the focus was not in the
+ * sheet's body or footer, so it stays where it is.
+ * @param {{ keep: string|null, kept: boolean, focus?: string|null }} o keep: the data-fk of the focused control;
+ *   kept: the redrawn view has a control with that data-fk; focus: the view's own focus target (a selector)
+ * @returns {{ selector: string, scroll: boolean } | null} scroll: bring the target into view
+ */
+export function redrawFocus({ keep, kept, focus = null }) {
+  if (keep && kept) return { selector: `[data-fk="${keep}"]`, scroll: false };
+  if (focus) return { selector: focus, scroll: true };
+  return keep ? { selector: '[data-fk="title"], .list-row', scroll: true } : null;
+}
+
+/**
  * What "Start this plan" would save from the sheet's fields, or null while they don't make a start: exactly as many
  * riding days as the plan's rides a week, and a first day (a day in the past starts today).
  * @param {string} planId
@@ -200,7 +216,8 @@ export function choosePlanRide(ctx, key, { go = false } = {}) {
 
 /**
  * "Skip": the session is skipped (and the next ride's goal moves on when it was that session), with an Undo toast
- * that puts both back while nothing else changed the plan.
+ * that puts the plan back while nothing else changed it, and the goal while it is still the one the skip set
+ * (afterUndoSkip: a goal chosen since stays).
  * @param {object} ctx
  * @param {string} key
  * @returns {boolean}
@@ -215,9 +232,11 @@ export function skipPlanRide(ctx, key) {
   ctx.saveSettings({ training: { plan: change.plan } });
   if (change.goal) setNextGoal(ctx, change.goal);
   const undo = () => {
-    if (JSON.stringify(ctx.settings?.training?.plan) !== JSON.stringify(change.plan)) return;   // changed since
-    ctx.saveSettings({ training: { plan: before } });
-    if (change.goal) setNextGoal(ctx, goalBefore ?? FREE_GOAL);
+    const back = afterUndoSkip({ plan: ctx.settings?.training?.plan ?? null, goal: nextGoalOf(ctx) }, change,
+      { plan: before, goal: goalBefore });
+    if (!back) return;   // the plan changed since
+    ctx.saveSettings({ training: { plan: back.plan } });
+    if (back.goal) setNextGoal(ctx, back.goal);
   };
   ctx.ui?.toast?.(t('plan.toast.skipped', { name }), { action: { label: t('common.undo'), onClick: undo } });
   return true;
@@ -280,15 +299,19 @@ export function planRideSaved(ctx, ride) {
 
 /**
  * 'ride-resumed': "Resume ride" took the saved ride back, so its session is not done until the ride is saved again
- * (a demo ride never counted).
+ * (a demo ride never counted), and a next ride's goal the save had moved on goes back to that session (afterResume).
+ * The ride is paused here, so the goal goes into settings only: ctx.setGoal would apply it to the paused ride, whose
+ * goal is that session already.
  * @param {object} ctx
  * @returns {boolean}
  */
 export function planRideResumed(ctx) {
   if (ctx.bike?.isSim === true) return false;
-  const next = planAfterResume(ctx.settings?.training?.plan ?? null, ctx.recorder?.goal ?? null);
-  if (!next) return false;
-  ctx.saveSettings({ training: { plan: next } });
+  const change = afterResume({ plan: ctx.settings?.training?.plan ?? null, goal: ctx.recorder?.goal ?? null,
+    next: ctx.settings?.goals?.ride ?? null }, t);
+  if (!change) return false;
+  ctx.saveSettings(change.goal ? { training: { plan: change.plan }, goals: { ride: change.goal } }
+    : { training: { plan: change.plan } });
   return true;
 }
 
@@ -370,10 +393,10 @@ export function openPlanSheet(ctx, { view = null, openSheet = null } = {}) {
     body.replaceChildren(...nodes.filter(Boolean));
     foot.replaceChildren(...actions.filter(Boolean));
     if (foot.parentElement) foot.parentElement.hidden = foot.childElementCount === 0;
-    const target = (keep && (body.querySelector(`[data-fk="${keep}"]`) ?? foot.querySelector(`[data-fk="${keep}"]`)))
-      ?? (focus && body.querySelector(focus));
+    const find = (sel) => body.querySelector(sel) ?? foot.querySelector(sel);
+    const where = redrawFocus({ keep, kept: !!keep && !!find(`[data-fk="${keep}"]`), focus });
     if (focus) body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
-    target?.focus?.({ preventScroll: !focus });
+    if (where) find(where.selector)?.focus?.({ preventScroll: !where.scroll });
   };
 
   // what the plan page shows: redrawn only when it changes

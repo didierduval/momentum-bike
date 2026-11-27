@@ -2804,7 +2804,10 @@ the plan" sets it to `null`, and backups carry it like every setting.
 - A toast says how far the plan is: `plan.toast.done` ("Plan ride 4 of 18 done.") or, for the last one,
   `plan.toast.finished`.
 - "Resume ride" (§7.17) takes the saved ride back: its ride of the plan is not done until the ride is saved again
-  (`planAfterResume`; a demo ride never counted). Deleting a ride later changes nothing.
+  (`planAfterResume`; a demo ride never counted), and when the save had moved the next ride's goal on, that goal goes
+  back to this ride (`afterResume`; into `goals.ride` only — the resumed ride keeps its own goal). So a resumed ride
+  that is then discarded leaves the plan and the next ride's goal as before the save, and saving it again moves the
+  goal on once more. Deleting a ride later changes nothing.
 
 **Ride this, Skip, Stop:**
 - **"Ride this"** (the card and the plan page) makes the ride's workout the next ride's goal through `ctx.setGoal` —
@@ -2812,8 +2815,9 @@ the plan" sets it to `null`, and backups carry it like every setting.
   `plan.toast.set`; from Settings the sheet closes and Ride home opens. Starting a plan never changes the next ride's
   goal: "Ride this" does, and from then on the plan keeps it.
 - **"Skip"** (card) / **"Skip this ride"** (plan page) skips the ride; when it was the next ride's goal the goal moves on
-  as after a done ride. The toast `plan.toast.skipped` has Undo (10 s), which puts both back unless the plan changed
-  since.
+  as after a done ride. The toast `plan.toast.skipped` has Undo (10 s), which puts the plan back unless it changed
+  since, and the next ride's goal only while it is still the one the skip moved it to: a goal chosen since (a chip,
+  Ride this) stays (`afterUndoSkip`).
 - **"Stop the plan"** (plan page, confirm `plan.stopTitle` / `plan.stopBody`, the danger action never focused first):
   no plan any more, and a plan ride waiting as the next ride's goal becomes a free ride. The ✕ of a finished plan's
   card does the same without asking: nothing is left to lose.
@@ -2842,7 +2846,9 @@ ride; after the recap and the backup reminder, moving with them, §5.1.1):
   goes away hands the focus on like the recap (§7.20).
 
 **The plan sheet** (`.sheet--plan`, title `set.goals.plan`; from Settings › Goals › Training plan and from the card).
-One sheet whose body changes view; each view's `h3.plan__title` (tabindex −1) takes the focus when the view changes.
+One sheet whose body changes view; each view's `h3.plan__title` (tabindex −1) takes the focus when the view changes,
+and also when a settings change takes away the control that had it (the last ride skipped turns the plan page into the
+finished plan): the focus never drops out of the sheet (`redrawFocus`).
 - **The plans** (no plan; a finished one after "Choose another plan"): `.plan__lead` `plan.lead`, then a `.list` of the
   four plans: `.list-row` buttons with the name, `plan.facts` ("6 weeks · 3 rides a week"), the plan's line and a
   chevron.

@@ -401,6 +401,85 @@ test('actions: Ride this sets the goal; Skip has an Undo; Stop asks, ends the pl
   assert.deepEqual(restart.settings.training.plan.done, []);
 });
 
+test('check fixes: Skip\'s Undo leaves a goal chosen since; Resume puts a moved-on goal back on its ride', () => {
+  const g = (week, n) => W.workoutGoal(P.sessionWorkout(ride45, week, n, t));
+  const id = (goal) => goal?.workout?.id ?? goal?.type ?? null;
+  // afterUndoSkip: the plan back unless it changed since; the goal back only while it is still the skip's
+  const before = { plan: state(), goal: g(1, 1) };
+  const change = P.afterSkip(before, 'w1s1', t);
+  assert.equal(id(change.goal), 'plan-ride-45-w1s2');
+  const back = P.afterUndoSkip({ plan: change.plan, goal: change.goal }, change, before);
+  assert.deepEqual(back.plan, state());
+  assert.equal(id(back.goal), 'plan-ride-45-w1s1', 'the goal the skip moved goes back');
+  const chip = { type: 'time', value: 1800, zone: null };
+  const kept = P.afterUndoSkip({ plan: change.plan, goal: chip }, change, before);
+  assert.deepEqual(kept.plan, state(), 'the plan still comes back');
+  assert.equal(kept.goal, undefined, 'a goal chosen since the skip stays');
+  assert.equal(P.afterUndoSkip({ plan: { ...change.plan, done: ['w1s2'] }, goal: change.goal }, change, before), null,
+    'the plan changed since: nothing');
+  const freeBefore = { plan: state(), goal: null };
+  const noMove = P.afterSkip(freeBefore, 'w1s1', t);
+  assert.equal(P.afterUndoSkip({ plan: noMove.plan, goal: null }, noMove, freeBefore).goal, undefined,
+    'a skip that left the goal alone puts no goal back');
+  const all = P.planSessions(ride45).map((x) => x.key);
+  const lastBefore = { plan: state({ done: all.slice(0, -1) }), goal: g(6, 3) };
+  const last = P.afterSkip(lastBefore, 'w6s3', t);
+  assert.equal(last.goal.type, 'free', 'skipping the last ride frees the goal');
+  assert.equal(id(P.afterUndoSkip({ plan: last.plan, goal: { type: 'free', value: null, zone: null } }, last,
+    lastBefore).goal), 'plan-ride-45-w6s3', '…and Undo puts the plan ride back');
+
+  // afterResume: the session is not done, and the goal the save moved on goes back to it
+  const saved = state({ done: ['w1s1'] });   // w1s1 was just saved; its save moved the goal on to w1s2
+  const r = P.afterResume({ plan: saved, goal: g(1, 1), next: g(1, 2) }, t);
+  assert.deepEqual(r.plan.done, []);
+  assert.deepEqual(r.goal, g(1, 1), 'the next ride\'s goal is the resumed ride again');
+  const mine = P.afterResume({ plan: saved, goal: g(1, 1), next: chip }, t);
+  assert.deepEqual(mine.plan.done, []);
+  assert.equal(mine.goal, undefined, 'a goal the rider chose (not the moved-on one) stays');
+  const finished = state({ done: all });   // the plan's last ride was saved: its save set a free ride
+  assert.equal(id(P.afterResume({ plan: finished, goal: g(6, 3), next: { type: 'free', value: null, zone: null } }, t).goal),
+    'plan-ride-45-w6s3');
+  assert.equal(P.afterResume({ plan: state(), goal: g(1, 1), next: g(1, 1) }, t), null, 'not done: nothing to give back');
+  assert.equal(P.afterResume({ plan: saved, goal: chip, next: g(1, 2) }, t), null, 'not a plan ride');
+  // a resumed ride that is then saved again: the goal moves on once more, the session is done again
+  const again = P.afterRideSaved({ plan: r.plan, goal: r.goal }, savedRide('ride-45', 1, 1), t);
+  assert.deepEqual(again.plan.done, ['w1s1']);
+  assert.equal(id(again.goal), 'plan-ride-45-w1s2');
+});
+
+test('check fixes on a fake ctx: Undo after a chip, Resume then discard leaves plan and goal in step', () => {
+  const ctx = fakeCtx({ training: { plan: state() } });
+  UI.choosePlanRide(ctx, 'w1s1');
+  UI.skipPlanRide(ctx, 'w1s1');
+  ctx.setGoal({ type: 'time', value: 1800, zone: null });   // "30 min" within the 10 s
+  ctx.toasts.at(-1).opts.action.onClick();                  // Undo
+  assert.deepEqual(ctx.settings.training.plan.skipped, [], 'the skip is undone');
+  assert.equal(ctx.settings.goals.ride.type, 'time', 'the 30-minute goal stays');
+  // Resume: the save had moved the goal on to w1s2; it comes back to w1s1 in settings, the paused ride is not touched
+  const g11 = W.workoutGoal(P.sessionWorkout(ride45, 1, 1, t));
+  const res = fakeCtx({ training: { plan: state({ done: ['w1s1'] }) },
+    goals: { ride: W.workoutGoal(P.sessionWorkout(ride45, 1, 2, t)) } });
+  res.recorder = { goal: g11 };
+  assert.equal(UI.planRideResumed(res), true);
+  assert.deepEqual(res.settings.training.plan.done, []);
+  assert.equal(res.settings.goals.ride.workout.id, 'plan-ride-45-w1s1');
+  assert.deepEqual(res.goals, [], 'not through setGoal: that would change the paused ride');
+  const st = P.planStatus(ride45, res.settings.training.plan, { now: MON });
+  assert.equal(st.next.key, res.settings.goals.ride.workout.id.slice('plan-ride-45-'.length),
+    'the plan\'s next ride and the next ride\'s goal agree (a discard leaves them so)');
+});
+
+test('check fixes: the plan sheet keeps the focus in the sheet when a redraw takes the focused control away', () => {
+  assert.deepEqual(UI.redrawFocus({ keep: 'skip', kept: true }), { selector: '[data-fk="skip"]', scroll: false });
+  assert.deepEqual(UI.redrawFocus({ keep: 'skip', kept: false }), { selector: '[data-fk="title"], .list-row', scroll: true },
+    'skipping the last ride: the finished plan\'s heading');
+  assert.deepEqual(UI.redrawFocus({ keep: 'go', kept: false, focus: '[data-fk="title"]' }),
+    { selector: '[data-fk="title"]', scroll: true }, 'a new view: its own target');
+  assert.deepEqual(UI.redrawFocus({ keep: null, kept: false, focus: '.list-row' }), { selector: '.list-row', scroll: true });
+  assert.equal(UI.redrawFocus({ keep: null, kept: false }), null, 'focus outside the sheet (a toast): left alone');
+  assert.match(read('js/ui/training-plan.js'), /const where = redrawFocus\(\{ keep, kept: !!keep && !!find\(/);
+});
+
 // ---- the card, the row and the sheet's helpers ---------------------------------------------------------------------
 
 test('the Today\'s plan card: due ("Week 2 · ride 1 of 3 · Steady 25 min"), next ("Next: Thursday · …"), finished', () => {

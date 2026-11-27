@@ -412,3 +412,46 @@ export function afterSkip({ plan: state, goal }, key, t) {
   if (isPlanGoal(goal, state.id, key)) out.goal = nextPlanGoal(next, t);
   return out;
 }
+
+/** The same next-ride goal as far as the plan goes: the same type and, for a workout, the same workout id. */
+const sameGoal = (a, b) => (a?.type ?? 'free') === (b?.type ?? 'free')
+  && (a?.workout?.id ?? null) === (b?.workout?.id ?? null);
+
+/**
+ * What Undo after "Skip" puts back (UX §7.26): the plan as it was before the skip, unless the plan changed since (another
+ * skip, a saved ride, Stop), and the next ride's goal as it was, but only while it is still the goal the skip moved it
+ * to — a goal the rider chose since (a chip, Ride this) stays. Null when the plan changed since.
+ * @param {{ plan: object|null, goal: object|null }} current settings.training.plan and the next ride's goal now
+ * @param {{ plan: object, goal?: object }} change what afterSkip() returned
+ * @param {{ plan: object, goal: object|null }} before the plan and the next ride's goal before the skip
+ * @returns {{ plan: object, goal?: object } | null}
+ */
+export function afterUndoSkip({ plan: state, goal }, change, before) {
+  if (!change?.plan || !before?.plan || JSON.stringify(state) !== JSON.stringify(change.plan)) return null;
+  const out = { plan: before.plan };
+  if (change.goal && sameGoal(goal, change.goal)) out.goal = before.goal ?? { ...FREE_GOAL };
+  return out;
+}
+
+/**
+ * What the app does when "Resume ride" took a saved ride back (UX §7.26): the plan state with the ride's session no
+ * longer done (planAfterResume) and, when that save had moved the next ride's goal on from the session (it is still
+ * the goal nextPlanGoal() gave), that goal back on the session — so a resumed ride that is then discarded leaves the
+ * plan and the next ride's goal as they were before it was saved, and saving it again moves the goal on once more.
+ * Null when nothing changes.
+ * @param {{ plan: object|null, goal: object|null, next: object|null }} current plan: settings.training.plan; goal: the
+ *   resumed ride's goal (recorder.goal); next: the next ride's goal in settings (settings.goals.ride)
+ * @param {(key: string, params?: object) => string} t
+ * @returns {{ plan: object, goal?: object } | null}
+ */
+export function afterResume({ plan: state, goal, next }, t) {
+  const plan = planAfterResume(state, goal);
+  if (!plan) return null;
+  const out = { plan };
+  if (sameGoal(next, nextPlanGoal(state, t))) {
+    const s = sessionOfWorkout(goal.workout.id);
+    const w = sessionWorkout(planById(state.id), s.week, s.n, t);
+    if (w) out.goal = workoutGoal(w);
+  }
+  return out;
+}

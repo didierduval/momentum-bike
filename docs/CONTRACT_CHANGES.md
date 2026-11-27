@@ -781,7 +781,8 @@ hidden; drops speech queued > 5 s).
     `js/ui/training-plan.js` — a non-demo ride with ≥ 90 % of a plan ride's workout marks its session done
     (`training.plan` replaced whole), moves the next ride's goal on through `setGoal` when it was that ride, and toasts;
     `'ride-resumed'` → `planRideResumed(ctx)` — the session of the ride "Resume ride" took back is not done until it is
-    saved again. Both inside `safe()`.
+    saved again, and a next ride's goal that the save had moved on goes back to it (`goals.ride` only, by
+    `saveSettings`: the resumed ride is paused and keeps its own goal). Both inside `safe()`.
 
 ---
 

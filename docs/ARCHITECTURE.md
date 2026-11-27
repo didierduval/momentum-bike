@@ -666,7 +666,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   every ride is done or skipped. **Done:** `rideSession(ride)` — a non-demo ride (`source !== 'sim'`) whose goal is a
   plan ride's workout with ≥ 90 % of its moving time (`PLAN_RULES.donePct`); `afterRideSaved()` marks it done and, when
   the next ride's goal was that ride, moves the goal to the next ride (`nextPlanGoal`, free once finished);
-  `afterSkip()` likewise; `planAfterResume()` gives a ride back when "Resume ride" takes the saved ride back.
+  `afterSkip()` likewise, and `afterUndoSkip()` puts the plan back (unless it changed since) and the goal only while it
+  is still the one the skip set; `afterResume()` (`planAfterResume()`) gives a ride back when "Resume ride" takes the
+  saved ride back, and moves a next ride's goal the save had moved on back to it (in `goals.ride`: the ride is paused).
   **`js/ui/training-plan.js`** (pure helpers unit-tested, then the DOM): `planRowValue()`, `planCardModel()`,
   `buildPlanCard()`, `openPlanSheet()` (the plans → one plan with its first day and riding days → the plan page with
   Ride this / Skip this ride / Stop the plan; a finished plan offers another) and the actions, which set the next ride's
