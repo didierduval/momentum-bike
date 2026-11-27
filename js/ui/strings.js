@@ -1358,6 +1358,11 @@ export const STRINGS = Object.freeze({
   'badge.cel.next': 'Next: {badge}',
   'badge.cel.last': 'The last badge in this group',
   'badge.ach': 'Badge earned',
+  // 1.5 Zone colours (UX §5.7, §7.35, ARCHITECTURE §10 D31): Settings › App › Zone colours (§9.10)
+  'set.app.zoneColors': 'Zone colours',
+  'set.app.zoneColors.standard': 'Standard',
+  'set.app.zoneColors.cb': 'Colour-blind friendly',
+  'set.app.zoneColors.help': 'Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness.',
 
   // §9.11 Onboarding
   'onb.skip': 'Skip',

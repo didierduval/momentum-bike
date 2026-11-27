@@ -74,8 +74,8 @@ put an `<svg class="ic">` next to the text.
 - Multi-step **interval workouts** (structured plans, countdowns, "next interval" strip). (Guided workouts came in
   1.3: a workout panel with the step, its knob and cadence targets, a countdown and what's next, §7.24.)
 - **ERG / target-power** mode and **slope simulation** (capability hooks exist in the contract; no UI in v1).
-- Colour-blind zone palette (zones are always named and positioned, so colour is never required). (The light theme
-  came in 1.2, §7.23.)
+- Colour-blind zone palette: came in 1.5 as Settings › App › Zone colours (§7.35); zones are always named and
+  positioned anyway, so colour is never required. (The light theme came in 1.2, §7.23.)
 - Ride suggestions ("coach pick": came in 1.3, §7.27), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
   torque / pedal-force analysis, power / HR histograms, W′ balance, critical power.
 - Data-page / field editor for the other pages and density presets (v1 has one capability-driven Main page whose six
@@ -405,6 +405,9 @@ String formats (used everywhere, built by `strings.zoneFull()` etc.):
 - **Light theme (1.2):** the same zones with the fills of §2.1.1 (Z1 #808A9C, Z2 #3A84F2, Z3 #1F9D55, Z4 #B07F00,
   Z5 #DB6511, Z6 #F23F3F, Z7 #B15CFF; HR zones as in the dark theme: Z4 = power Z5's fill, Z5 = power Z6's): #0A0C10
   text 5.18–5.62:1, fill vs surface-1 3.48–3.78:1 and vs bg 3.16–3.43:1 (§2.3.1). Zone colours stay marks, never text.
+- **Colour-blind zone colours (1.5):** Settings › App › Zone colours swaps these fills, in either theme, for the
+  palette of §7.35 (`<html data-zones="cb">`): the same zones, names and order, with neighbours kept apart for
+  protanopia, deuteranopia and tritanopia; the light theme puts white text on its two deep fills (Z2, Z5).
 
 ### 2.3 Contrast table (WCAG 2.x, computed; every text pair ≥ 4.5:1 — the large-text exemption is never used)
 
@@ -460,6 +463,8 @@ Usage rules that keep the table true:
 - Opacity dimming is allowed only on text-1 (≥ 60 %) or on inactive content (disabled controls at 40 %, the frozen
   dashboard behind the paused sheet at 38 % + scrim — both exempt as inactive UI per WCAG).
 - The hero zone glow never exceeds `--hero-glow` (.22) alpha.
+- The colour-blind zone colours (1.5, Settings › App › Zone colours) have their own computed rows, both themes, in
+  §7.35.
 
 #### 2.3.1 Light theme (1.2, §2.1.1) — computed by `tests/theme.test.mjs` from the light tokens
 Every row below is recomputed from `css/app.css` on each test run and must match this table digit for digit, so a
@@ -558,6 +563,7 @@ tokens (§2.1.1).
 - `data-lock` = `on | off` (touch lock, §7.10).
 - `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
   (§7.23).
+- `data-zones` = `standard | cb` (1.5): the zone colours (§7.35); `app.js` sets it when the settings load or change.
 
 **One live window.** Momentum runs in one window at a time (an installed app plus a forgotten browser tab would
 otherwise record the same ride twice). At startup `app.js` requests the Web Lock `momentum-main` with
@@ -864,6 +870,10 @@ label shows "Hold · 50 %" in 25 % steps (0 · 25 · 50 · 75 · 100) instead of
 | `.zone-pill` | 28 px pill, `background: var(--zone)`, `color: var(--zone-on)`, 12 / 800 uppercase `.07em`; `.zone-pill__n` lighter inner pill (`rgb(255 255 255 / .25)`, radius pill, padding 0 6 px) holding "Z3" | hero: "Z3 TEMPO"; `data-zone="none"` + text "PAUSED" (text-2 on surface-3, no inner pill) while frozen |
 | `.tgt-chip` | 24 px pill, 12 / 700, icon 13 px | `--met`: brand-soft + brand-text + check icon; default (not met): surface-2 + text-1 + ▲/▼ icon |
 | `.on-target` | 30 px pill, 13 / 700 | `--in`: brand-soft + inset brand ring 35 % + brand-text, check icon, "On target · 14:52"; `--above` / `--below`: surface-2 + text-1, arrow icon, "Ease off · 12 W over" / "Push · 9 W to go" |
+
+1.5: with the colour-blind zone colours (`<html data-zones="cb">`, §7.35) `--zone-on` is each zone's own `--pz*-on` /
+`--hz*-on` (white on the light theme's two deep fills), and `.zone-pill__n` is a 1.5 px outline in the text colour
+instead of the white lift.
 
 ### 4.4 Cards, lists, forms
 **Card** `.card`: `--c-surface-1`, 1 px `--c-line`, radius 20, `--e-1`, padding 16. `.card__head` (row-between,
@@ -2322,6 +2332,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
 | | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride and setting on this phone." |
 | App | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
+| | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (then the "Update ready" `.banner--info` with "Reload" sits at the top of Settings, §3.11; never offered during a ride) |
 | | Help: bike not listed? | row → help sheet | | | — |
@@ -2342,6 +2353,14 @@ your own workouts, the library to copy from and the editor; the step and repeat 
 Delete (with Undo) save at once like every other row; the editor saves only with its Save button — like the reminders
 sheet's calendar buttons, an exception to "every change saves immediately": a workout is put together step by step
 before it is kept — and leaving it with unsaved changes asks first.
+**Zone colours** (1.5, §7.35, ARCHITECTURE §10 D31): right under Theme. The row names the choice as its sub-line
+(`set.app.zoneColors.standard` / `.cb`; as a value beside the title, "Colour-blind friendly" would leave the title a
+column about 140 px wide on a 390 px phone) and, 6 px under it, shows a `.zmix` strip of Z1–Z7 drawn with the zone
+tokens (decorative, `aria-hidden`), so it always shows the palette in use and changes the moment a pick closes the
+sheet — the rest of Settings has no zone colour to show it. The help text leads its list sheet (`.sheet__lead`);
+otherwise the sheet works like Theme's (title `set.app.zoneColors`, one `role="radio"` row per choice, the current one
+checked; a pick saves, paints at once and closes). A list sheet rather than a `.seg`: "Colour-blind friendly" would
+wrap inside half a 360 px row.
 
 #### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
 Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
@@ -3826,6 +3845,197 @@ on the rider's phone first (Appendix B). The ride never depends on it.
   the API is missing on the phone: Android's own picture-in-picture for a full-screen video (play it full screen,
   press Home) — not built.
 
+### 7.35 Zone colours (1.5, ARCHITECTURE §10 D31; Settings › App › Zone colours, §5.7)
+The light theme came with "an optional colour-blind palette for the zones". Zones never rely on colour alone (number,
+name and position, §12), but the charts and the zone-mix strips speak in colour, and so does a glance at the hero.
+- **Setting:** `settings.display.zoneColors` = `'standard'` (default: nobody sees a change) · `'cb'` (shown as
+  "Colour-blind friendly"). `mergeSettings` turns anything else into `'standard'`; backups carry it like every setting.
+- **Painting:** `js/app.js` keeps `<html data-zones="standard|cb">` in step with the setting: when the settings load
+  (before the first view; the shell shows no zone colour before that, so there is no mirror and no inline script) and
+  whenever they change. The CSS keys only off `data-zones="cb"`, under either theme. A switch applies at once
+  everywhere, the live ride included, with no animation of its own; nothing reloads, no ride state changes.
+- **What follows it:** every zone colour — the hero's glow, border, zone pill and zone bar, the `.ztag` on a heart-rate
+  tile, the zone goal's tile on Ride home and the goal sheet's swatches, Time in zones, the History zone-mix strips,
+  the summary's confetti and every chart (live trend and lanes, the ride chart, minutes per week): charts read the
+  tokens at every draw, and `js/ui/charts.js` redraws every live chart when `data-zones` changes, as it does for
+  `data-theme` (§7.23). Anything new that draws zone colours reads the tokens and never copies their values; another
+  document that shows them (a picture-in-picture window, for example) copies `data-theme` and `data-zones` from the main
+  `<html>`.
+- **The palette:** the Okabe–Ito colours (Okabe & Ito, "Color Universal Design"), chosen to stay apart for colour-blind
+  readers, in the order of the standard zones — grey · blue · bluish green · yellow · orange · crimson (Okabe–Ito's
+  vermilion, moved towards red) · violet (its reddish purple, moved towards blue) — so the zones keep their familiar
+  look and their order from cool to hot; heart-rate zones keep the standard mapping (HR Z4 = power Z5's fill, HR Z5 =
+  power Z6's). What changes is lightness. Protanopia and deuteranopia see green, yellow, orange and red as one
+  yellow-brown, and tritanopia sees blue like green and orange like red, so wherever one of them would merge two
+  neighbours, the two also differ in lightness: in the dark theme yellow (L* 89) → orange (67) → crimson (51) step down
+  and blue (55) → bluish green (75) step up; in the light theme blue and orange go deep (L* 40) between neighbours at
+  57–58.
+- **The light theme's two white-text fills:** #0A0C10 text needs a fill of luminance ≥ .19 and 3:1 against the page
+  allows ≤ .27, so with dark text alone every light fill sits at one lightness (L* 51–59) — and at one lightness no hue
+  keeps yellow, orange and red apart for deuteranopia (the standard light palette's Z4 and Z5 are 1.9 ΔE00 apart for
+  it). So Z2 (deep blue) and Z5 (burnt orange), and with them HR Z2 and HR Z4, take deep fills with white text. In this
+  palette text and icons on a fill take the zone's own `--pz*-on` / `--hz*-on` (#0A0C10, or #FFFFFF on those two), and
+  the `.zone-pill__n` inner pill is a 1.5 px outline in the text colour instead of the white lift, which would drop
+  white text below 4.5:1. The dark palette keeps #0A0C10 on every fill.
+- **No zone** (minutes without zone data) sits under the lowest zone with minutes in the minutes-per-week columns and
+  comes last in a zone-mix strip, right after the last zone with time — any power or heart-rate zone (a heart-rate
+  strip can end "HR Z5 · no zone" when the hands left the grips) — so it is kept apart from every zone: unchanged in
+  the dark theme, #4B505C in the light one, well below the Z1 grey (the standard light palette's no zone and Z1 are
+  near twins). That is also why the dark crimson leans towards vermilion: with more blue in it, protanopia saw it as
+  the same dark grey as no zone.
+- **The check** (`tests/zones.test.mjs`; the tables below are recomputed on every run and must match digit for
+  digit): every pair that can sit side by side — Z1 / Z2 … Z6 / Z7, HR Z3 / Z4 (power Z3 / Z5; the other heart-rate
+  neighbours are power neighbours) and each zone next to no zone (Z1 … Z7 / no zone; the heart-rate fills are power
+  fills) — is at least **15 ΔE00** (CIEDE2000) apart in normal vision and as simulated for protanopia, deuteranopia
+  and tritanopia at full severity, with two models applied in linear sRGB: Machado, Oliveira & Fernandes 2009 for all
+  three, and Viénot, Brettel & Mollon 1999 (protan, deutan) / Brettel, Viénot & Mollon 1997 (tritan) as a
+  cross-check; real zone-mix strips (`zmixModel`) are checked segment by segment too. In normal vision any two zones
+  are ≥ 15 apart. For comparison, the Okabe–Ito set's own closest pairs are 10.9–12.2 apart (with Machado 2009), and
+  the standard palettes fall to 9.0 (dark) and 1.8 (light). Every rule of §2.3 holds in both themes: text on fills
+  ≥ 4.5:1, fills ≥ 3:1 against the cards and the page, text-1, text-2 and the est. tag ≥ 4.5:1 on the hero glow.
+- **What it can't do:** a dichromat sees two dimensions of colour, not three, so some zones that never touch still
+  look alike to one of them — the Z1 grey and the Z7 violet for tritanopia, and in the dark theme the Z2 blue and the
+  Z7 violet for protanopia. That is why every zone also carries its number and name and keeps its place in the zone
+  bar, the columns and the strips (§12).
+
+Pasted verbatim as section 1c of `css/app.css`, right after the light theme (§2.1.1):
+```css
+/* Colour-blind zone colours (1.5, UX §7.35, ARCHITECTURE §10 D31). <html data-zones> holds Settings › App › Zone
+   colours: js/app.js sets "standard" or "cb" when the settings load or change, and the charts redraw. "cb" swaps every
+   power and heart-rate zone token, in both themes, for the Okabe–Ito hues in the standard zone order, with a lightness
+   step wherever protanopia, deuteranopia or tritanopia would merge two neighbours (tests/zones.test.mjs simulates all
+   three and holds every fill to the §2.3 contrast rules). Heart-rate zones reuse the power fills as in the standard
+   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns and comes right
+   after the last zone with time in a zone-mix strip, so it stays apart from every zone. Text and icons on a fill take
+   that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills (Z2 and Z5), so the "Z3" inner pill
+   becomes an outline in the text colour. */
+html[data-zones="cb"] {
+  /* ── Power zones: Okabe–Ito hues; yellow → orange → crimson step down in lightness ── */
+  --pz1: #8F9399; --pz1-rgb: 143 147 153; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
+  --pz2: #3F87D5; --pz2-rgb: 63 135 213;  --pz2-on: #0A0C10; /* Z2 Endurance · blue                       */
+  --pz3: #33CFA8; --pz3-rgb: 51 207 168;  --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
+  --pz4: #FCE115; --pz4-rgb: 252 225 21;  --pz4-on: #0A0C10; /* Z4 Threshold · yellow                     */
+  --pz5: #E1903F; --pz5-rgb: 225 144 63;  --pz5-on: #0A0C10; /* Z5 VO2 max   · orange                     */
+  --pz6: #D6465A; --pz6-rgb: 214 70 90;   --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz7: #A88AF3; --pz7-rgb: 168 138 243; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
+
+  /* ── Heart-rate zones: the power fills, as in the standard palette ─── */
+  --hz1: #8F9399; --hz1-rgb: 143 147 153; --hz1-on: #0A0C10; /* Z1 Very light = power Z1                  */
+  --hz2: #3F87D5; --hz2-rgb: 63 135 213;  --hz2-on: #0A0C10; /* Z2 Light      = power Z2                  */
+  --hz3: #33CFA8; --hz3-rgb: 51 207 168;  --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
+  --hz4: #E1903F; --hz4-rgb: 225 144 63;  --hz4-on: #0A0C10; /* Z4 Hard       = power Z5                  */
+  --hz5: #D6465A; --hz5-rgb: 214 70 90;   --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --c-no-zone: #5F6678;                  /* minutes without zone data: as in the standard dark palette   */
+}
+html[data-theme="light"][data-zones="cb"] {
+  /* ── Power zones: #0A0C10 text, but white on two deep fills (black would pin all seven to one lightness) ── */
+  --pz1: #848A93; --pz1-rgb: 132 138 147; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
+  --pz2: #2D5AB1; --pz2-rgb: 45 90 177;   --pz2-on: #FFFFFF; /* Z2 Endurance · deep blue, white text      */
+  --pz3: #009C7E; --pz3-rgb: 0 156 126;   --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
+  --pz4: #B48400; --pz4-rgb: 180 132 0;   --pz4-on: #0A0C10; /* Z4 Threshold · ochre                      */
+  --pz5: #9C4503; --pz5-rgb: 156 69 3;    --pz5-on: #FFFFFF; /* Z5 VO2 max   · burnt orange, white text   */
+  --pz6: #ED4E66; --pz6-rgb: 237 78 102;  --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz7: #9C6CF0; --pz7-rgb: 156 108 240; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
+
+  /* ── Heart-rate zones ─────────────────────────────────────────────────── */
+  --hz1: #848A93; --hz1-rgb: 132 138 147; --hz1-on: #0A0C10; /* Z1 Very light = power Z1                  */
+  --hz2: #2D5AB1; --hz2-rgb: 45 90 177;   --hz2-on: #FFFFFF; /* Z2 Light      = power Z2                  */
+  --hz3: #009C7E; --hz3-rgb: 0 156 126;   --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
+  --hz4: #9C4503; --hz4-rgb: 156 69 3;    --hz4-on: #FFFFFF; /* Z4 Hard       = power Z5                  */
+  --hz5: #ED4E66; --hz5-rgb: 237 78 102;  --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --c-no-zone: #4B505C;                  /* well below the Z1 grey it sits under (≥3:1)                  */
+}
+/* Text and icons on a zone fill (.zone-pill, .ztag, the zone goal's icon tile) take that zone's own colour. */
+html[data-zones="cb"] [data-zone="p1"] { --zone-on: var(--pz1-on); }
+html[data-zones="cb"] [data-zone="p2"] { --zone-on: var(--pz2-on); }
+html[data-zones="cb"] [data-zone="p3"] { --zone-on: var(--pz3-on); }
+html[data-zones="cb"] [data-zone="p4"] { --zone-on: var(--pz4-on); }
+html[data-zones="cb"] [data-zone="p5"] { --zone-on: var(--pz5-on); }
+html[data-zones="cb"] [data-zone="p6"] { --zone-on: var(--pz6-on); }
+html[data-zones="cb"] [data-zone="p7"] { --zone-on: var(--pz7-on); }
+html[data-zones="cb"] [data-zone="h1"] { --zone-on: var(--hz1-on); }
+html[data-zones="cb"] [data-zone="h2"] { --zone-on: var(--hz2-on); }
+html[data-zones="cb"] [data-zone="h3"] { --zone-on: var(--hz3-on); }
+html[data-zones="cb"] [data-zone="h4"] { --zone-on: var(--hz4-on); }
+html[data-zones="cb"] [data-zone="h5"] { --zone-on: var(--hz5-on); }
+/* The "Z3" inner pill: an outline in the text colour instead of the white lift, which fails under white text. */
+html[data-zones="cb"] .zone-pill__n { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+/* Settings › App › Zone colours: Z1–Z7 in the palette in use, under the row's text (§5.7). */
+.list-row__main > .zmix { margin-top: 6px; }
+```
+
+The two palettes (fill · text on it · CIELAB lightness; `tests/zones.test.mjs` reads them from `css/app.css`):
+
+| Zone | Dark theme | Light theme |
+|---|---|---|
+| Z1 Recovery · HR Z1 | #8F9399 · #0A0C10 · L* 61 | #848A93 · #0A0C10 · L* 57 |
+| Z2 Endurance · HR Z2 | #3F87D5 · #0A0C10 · L* 55 | #2D5AB1 · #FFFFFF · L* 40 |
+| Z3 Tempo · HR Z3 | #33CFA8 · #0A0C10 · L* 75 | #009C7E · #0A0C10 · L* 57 |
+| Z4 Threshold | #FCE115 · #0A0C10 · L* 89 | #B48400 · #0A0C10 · L* 58 |
+| Z5 VO2 max · HR Z4 | #E1903F · #0A0C10 · L* 67 | #9C4503 · #FFFFFF · L* 40 |
+| Z6 Anaerobic · HR Z5 | #D6465A · #0A0C10 · L* 51 | #ED4E66 · #0A0C10 · L* 57 |
+| Z7 Sprint | #A88AF3 · #0A0C10 · L* 64 | #9C6CF0 · #0A0C10 · L* 56 |
+| No zone | #5F6678 · L* 43 | #4B505C · L* 34 |
+
+How far apart the neighbours, and no zone next to each zone, stay (ΔE00, CIEDE2000) in normal vision and as each
+dichromacy sees them at full severity — Machado 2009, then the Viénot 1999 / Brettel 1997 cross-check; every value
+≥ 15:
+
+| Pair | normal | protan (Machado) | deutan (Machado) | tritan (Machado) | protan (Viénot) | deutan (Viénot) | tritan (Brettel) |
+|---|---|---|---|---|---|---|---|
+| Dark · Z1 / Z2 | 19.9 | 19.5 | 21.6 | 19.3 | 20.6 | 22.1 | 19.0 |
+| Dark · Z2 / Z3 | 40.1 | 39.2 | 33.2 | 17.5 | 43.8 | 35.0 | 16.2 |
+| Dark · Z3 / Z4 | 36.7 | 22.9 | 29.2 | 41.6 | 22.6 | 29.7 | 46.1 |
+| Dark · Z4 / Z5 | 27.9 | 20.0 | 16.1 | 20.3 | 20.8 | 16.3 | 18.4 |
+| Dark · Z5 / Z6 | 32.3 | 26.3 | 15.5 | 15.5 | 27.6 | 15.8 | 15.5 |
+| Dark · Z6 / Z7 | 34.1 | 38.3 | 45.1 | 35.3 | 38.9 | 50.7 | 31.5 |
+| Dark · HR Z3 / Z4 | 46.4 | 19.2 | 22.0 | 60.3 | 18.3 | 22.7 | 54.5 |
+| Dark · Z1 / no zone | 18.3 | 17.9 | 18.5 | 17.7 | 18.2 | 18.6 | 17.6 |
+| Dark · Z2 / no zone | 20.5 | 20.6 | 18.6 | 21.2 | 20.5 | 19.6 | 19.8 |
+| Dark · Z3 / no zone | 40.1 | 36.5 | 30.3 | 34.8 | 38.9 | 31.1 | 32.5 |
+| Dark · Z4 / no zone | 55.1 | 53.7 | 55.7 | 43.7 | 56.3 | 58.1 | 43.5 |
+| Dark · Z5 / no zone | 40.5 | 39.3 | 43.7 | 37.0 | 40.9 | 46.2 | 35.7 |
+| Dark · Z6 / no zone | 31.7 | 16.3 | 30.4 | 33.4 | 16.3 | 33.4 | 32.1 |
+| Dark · Z7 / no zone | 25.2 | 25.9 | 25.6 | 23.9 | 25.6 | 26.3 | 20.3 |
+| Light · Z1 / Z2 | 24.4 | 24.3 | 27.2 | 21.0 | 26.1 | 27.4 | 22.7 |
+| Light · Z2 / Z3 | 41.9 | 39.2 | 32.7 | 19.7 | 44.3 | 34.2 | 17.2 |
+| Light · Z3 / Z4 | 37.9 | 19.1 | 24.5 | 49.1 | 19.0 | 24.8 | 47.1 |
+| Light · Z4 / Z5 | 25.5 | 20.1 | 17.1 | 19.2 | 20.9 | 17.2 | 19.2 |
+| Light · Z5 / Z6 | 28.8 | 20.5 | 19.5 | 17.1 | 20.8 | 19.4 | 17.5 |
+| Light · Z6 / Z7 | 32.5 | 35.6 | 48.1 | 32.1 | 36.2 | 54.3 | 28.0 |
+| Light · HR Z3 / Z4 | 52.2 | 28.4 | 24.9 | 60.7 | 28.7 | 25.1 | 55.0 |
+| Light · Z1 / no zone | 22.4 | 22.4 | 22.3 | 22.2 | 22.4 | 22.3 | 22.2 |
+| Light · Z2 / no zone | 17.6 | 19.0 | 18.6 | 16.1 | 19.6 | 19.6 | 15.6 |
+| Light · Z3 / no zone | 34.4 | 30.1 | 22.5 | 30.4 | 32.1 | 23.1 | 27.4 |
+| Light · Z4 / no zone | 40.9 | 39.2 | 42.9 | 35.0 | 41.1 | 44.5 | 33.9 |
+| Light · Z5 / no zone | 31.6 | 29.9 | 33.0 | 27.8 | 31.2 | 34.8 | 27.1 |
+| Light · Z6 / no zone | 37.1 | 18.4 | 37.0 | 35.7 | 17.3 | 38.8 | 36.7 |
+| Light · Z7 / no zone | 28.5 | 29.6 | 29.0 | 27.0 | 28.7 | 30.3 | 21.1 |
+
+Contrast of the colour-blind palette (WCAG 2.x, computed as in §2.3.1; text ≥ 4.5:1, graphics ≥ 3:1):
+
+| Pair (colour-blind palette) | Foreground | Background | Ratio |
+|---|---|---|---|
+| Dark: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
+| Dark: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #F3F5F9 | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #3F212B / #35304D | 11.76 / 12.31 / 10.55 / 9.22 / 11.27 / 13.14 / 11.44 |
+| Dark: text-2 on the hero glow, Z1 … Z7 | #A8AFBD | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #3F212B / #35304D | 5.83 / 6.10 / 5.23 / 4.57 / 5.58 / 6.51 / 5.67 |
+| Dark: est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #FFC56B | #484136 / #383F41 / #364D39 / #5D501C / #584124 / #56322A / #4D3F48 | 6.45 / 6.88 / 5.91 / 5.12 / 6.12 / 7.13 / 6.34 |
+| Dark: fills Z1 … Z7 vs s-1 (also what the zone-bar marker's s-1 halo meets) | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | #14171E | 5.81 / 4.81 / 9.08 / 13.59 / 7.06 / 4.17 / 6.49 |
+| Dark: fills Z1 … Z7 vs bg | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | #0A0C10 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
+| Dark: no zone vs s-1 / bg | #5F6678 | #14171E / #0A0C10 | 3.12 / 3.41 |
+| Light: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 / #FFFFFF / #0A0C10 / #0A0C10 / #FFFFFF / #0A0C10 / #0A0C10 | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | 5.63 / 6.54 / 5.64 / 5.82 / 6.43 / 5.48 / 5.42 |
+| Light: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #11141B | #E4E5E7 / #D1DBEE / #C7E9E3 / #EFE4C7 / #E9D6C8 / #FBD8DD / #E9DFFC | 14.62 / 13.23 / 14.21 / 14.56 / 13.09 / 14.01 / 14.41 |
+| Light: text-2 on the hero glow, Z1 … Z7 | #4A5160 | #E4E5E7 / #D1DBEE / #C7E9E3 / #EFE4C7 / #E9D6C8 / #FBD8DD / #E9DFFC | 6.32 / 5.72 / 6.14 / 6.29 / 5.66 / 6.06 / 6.23 |
+| Light: est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #7A4700 | #E9DBC3 / #D9D3C9 / #D1DFC0 / #F2DBA9 / #EDCFAA / #FCD1BB / #EDD7D4 | 5.64 / 5.17 / 5.51 / 5.67 / 5.17 / 5.49 / 5.60 |
+| Light: fills Z1 … Z7 vs s-1 (also what the zone-bar marker's s-1 halo meets) | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | #FFFFFF | 3.48 / 6.54 / 3.47 / 3.36 / 6.43 / 3.57 / 3.61 |
+| Light: fills Z1 … Z7 vs bg | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | #F2F4F7 | 3.16 / 5.94 / 3.15 / 3.05 / 5.84 / 3.24 / 3.28 |
+| Light: no zone vs s-1 / bg | #4B505C | #FFFFFF / #F2F4F7 | 8.07 / 7.33 |
+
+Notes: the inner number pill's text sits on the fill itself (its outline is decorative), so the "text on the fills"
+rows cover it. The zone-bar marker keeps its 2 px surface-1 halo, so it stands out on deep and bright fills alike; in
+the light theme the text-1 marker also meets every dark-text fill at ≥ 3:1 on its own. **Decorative (exempt)** as in
+§2.3: the unlit zone-bar segments (28 % tints of these fills), card hairlines, chart grid lines.
+
 ---
 
 ## 8. Feedback events
@@ -4419,6 +4629,8 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.about` / `set.privacy` | About & privacy / No account. Your rides never leave this phone. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
+| `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |
+| `set.app.zoneColors.standard` / `.cb` | Standard / Colour-blind friendly |
 | `valid.high` / `valid.low` | That looks high — check it? / That looks low — check it? |
 
 ### 9.11 Onboarding
@@ -4823,7 +5035,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 ## 12. Accessibility
 
 - **Contrast:** every text pair ≥ 4.5:1 and every meaningful non-text mark ≥ 3:1 (§2.3, computed; the light theme in
-  §2.3.1). Dark text on the gradient (5.60:1 worst point; 4.64:1 on the light theme's deeper sunset) — white on the
+  §2.3.1; the colour-blind zone colours, 1.5, in §7.35, where neighbouring zones also stay apart for protanopia,
+  deuteranopia and tritanopia). Dark text on the gradient (5.60:1 worst point; 4.64:1 on the light theme's deeper sunset) — white on the
   gradient is never used.
 - **Never colour alone:** zones always carry a number and name ("Z3 Tempo") and a marker position; status uses icon
   + dot + words; "est." is a word; deltas carry ▲ / ▼; PR / GOAL / DEMO are text badges; the selected state adds a

@@ -974,6 +974,10 @@ function applySettings(next, prev) {
   html.style.setProperty('--num-scale', String(numScale(next.display)));
   html.dataset.numSize = next.display?.numberSize ?? 'm';
   if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
+  // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
+  // because charts.js redraws every live chart when it changes (as for data-theme)
+  const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
+  if (html.dataset.zones !== zones) html.dataset.zones = zones;
   if (!prev) return;
   if (rideActive() && (prev.units !== next.units || prev.feedback?.voiceEvery !== next.feedback?.voiceEvery)) {
     cues.configure({ units: next.units, voiceEvery: next.feedback?.voiceEvery });

@@ -50,8 +50,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
-  // `theme`, which could only be 'dark'
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
+  // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette)
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
+    zoneColors: 'standard' },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -100,6 +101,7 @@ export const GOAL_LIMITS = deepFreeze({
 export const OPTIONS = deepFreeze({
   units: ['metric', 'imperial'],
   theme: ['dark', 'light', 'system'],              // display.theme (1.2, D18), in Settings order
+  zoneColors: ['standard', 'cb'],                  // display.zoneColors (1.5, D31): Standard · Colour-blind friendly
   sex: ['male', 'female'],
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
@@ -362,6 +364,7 @@ function buildDisplay(d) {
     fullscreen: bool(d.fullscreen, D.fullscreen),
     layout: validateLayout(d.layout),
     theme: oneOf(d.theme, OPTIONS.theme, D.theme),
+    zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
   };
 }
 

@@ -359,6 +359,6 @@ test('wiring: app.js paints and mirrors the setting, follows the phone; charts r
   assert.match(app, /const PREFERS_LIGHT = '\(prefers-color-scheme: light\)';/);
   assert.match(app, /setAttribute\('content', THEME_COLOR\[theme\]\)/);
   assert.match(app, /^async function boot\(\) \{\n {2}flags = [^\n]*\n {2}startTheme\(\);/m, 'before the window lock');
-  assert.match(read('js/ui/charts.js'), /attributeFilter: \['data-theme'\]/);
+  assert.match(read('js/ui/charts.js'), /attributeFilter: \['data-theme'(, 'data-zones')?\]/);   // 1.5: zone colours too
   assert.match(read('js/ui/views/settings.js'), /localStorage\?\.removeItem\(THEME_KEY\)/);
 });
