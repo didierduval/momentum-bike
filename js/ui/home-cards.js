@@ -136,17 +136,24 @@ function compactDistance(m, units) {
 /**
  * The recap card's words (UX §7.20, §9.2): "Last week · 16–22 Nov" (DATE_LOCALE), the goal line, History's week
  * totals plus the average heart rate ("3 rides · 2 h 40 min · 32.5 km · avg 142 bpm", the rider's units) and the
- * coach line. A week of workouts only (2.0) has no ride count and no distance: its time alone ("45 min · avg 118 bpm").
+ * coach line. 2.0 (PLAN §9, H10): a week with counted workouts reads as History's mixed week header ("3 rides · 2
+ * workouts · 3 h 10 min · 32.5 km", `hist.week.totalsMixed`; workouts only: "2 workouts · 45 min"); a week of other
+ * time only, its time alone.
  * @param {ReturnType<typeof lastWeekRecap>} recap
  * @param {{ units?: 'metric'|'imperial' }} [opts]
  * @returns {{ title: string, goal: string, met: boolean, totals: string, coach: string } | null}
  */
 export function recapCopy(recap, { units = 'metric' } = {}) {
   if (!recap) return null;
-  const totals = recap.rides > 0
-    ? t('hist.week.totals', { n: recap.rides, time: fmtMinutes(recap.movingSec),
-      distance: compactDistance(recap.distanceM, units) })
-    : fmtMinutes(recap.movingSec);
+  const time = fmtMinutes(recap.movingSec);
+  let totals = time;
+  if (recap.workouts > 0) {
+    totals = t('hist.week.totalsMixed', { rides: recap.rides > 0 ? t('unit.rides', { n: recap.rides }) : null,
+      workouts: t('hist.count.workouts', { n: recap.workouts }), time,
+      distance: recap.rides > 0 ? compactDistance(recap.distanceM, units) : null });
+  } else if (recap.rides > 0) {
+    totals = t('hist.week.totals', { n: recap.rides, time, distance: compactDistance(recap.distanceM, units) });
+  }
   return {
     title: t('recap.title', { range: weekRangeLabel(recap.monday, DATE_LOCALE) }),
     goal: t(recap.met ? 'recap.goalMet' : 'recap.goal', { value: recap.minutes, goal: recap.goal }),

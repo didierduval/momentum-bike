@@ -4,3 +4,88 @@
    strength segment (--c-strength). Linked from index.html after css/app.css; tokens only.
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
    ========================================================================================================== */
+
+/* ---- 1. Summary and detail (views/strength-detail.js) ----------------------------------------------------
+   The ride's parts are reused (.celebrate, .big3, .rpe, .wo-sum, .ach, .insight, .dq, .notes, .sticky-cta);
+   below only what a workout adds: a two-tile trio, hollow skipped sets, the exercise rows, the set editor. */
+.str-head { gap: 6px 10px; }
+.big3--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.str-wo__bar { gap: 2px; }
+.str-wo__bar .wo__seg { height: 100%; }
+.str-wo__bar .wo__seg.is-skipped { background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-outline); }
+
+.ssum-ex__list { display: flex; flex-direction: column; margin-top: -4px; }
+.ssum-ex__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
+                row-gap: 3px; width: 100%; min-height: 56px; padding: 10px 0; }
+.ssum-ex__row + .ssum-ex__row { border-top: 1px solid var(--c-line); }
+button.ssum-ex__row:active { background-color: var(--c-surface-2); }
+button.ssum-ex__row:focus-visible { outline-offset: -2px; border-radius: var(--r-3); }
+.ssum-ex__row > :not(.ssum-ex__chev) { grid-column: 1; min-width: 0; }
+.ssum-ex__chev { grid-column: 2; grid-row: 1 / span 3; width: 18px; height: 18px; color: var(--c-text-3); }
+.ssum-ex__name { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: var(--fw-bold);
+                 line-height: 1.25; }
+.ssum-ex__name > span:first-child { min-width: 0; overflow-wrap: anywhere; }   /* a long name wraps, never cut */
+.ssum-ex__sets { font-size: var(--fs-sm); line-height: 1.35; color: var(--c-text-1); overflow-wrap: anywhere; }
+.ssum-ex__last { font-size: var(--fs-xs); line-height: 1.35; color: var(--c-text-2); overflow-wrap: anywhere; }
+.ssum-ex__row.is-skipped .ssum-ex__sets { color: var(--c-text-3); }
+
+/* the set editor (.sheet--sets): one block per set, a stepper per number */
+.str-sets { display: flex; flex-direction: column; gap: 14px; }
+.str-sets__set { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.str-sets__head { font-size: var(--fs-xs); font-weight: var(--fw-bold); letter-spacing: .06em; text-transform: uppercase;
+                  color: var(--c-text-2); }
+.str-sets__field { display: grid; grid-template-columns: minmax(0, 5.5em) minmax(0, 1fr); align-items: center; gap: 10px; }
+.str-sets__label { font-size: var(--fs-sm); color: var(--c-text-2); overflow-wrap: anywhere; }
+.str-sets__field .num-stepper { grid-template-columns: 48px minmax(0, 1fr) 48px; gap: 8px; }
+.str-sets__field .num-stepper__btn { width: 48px; height: 48px; }
+.str-sets__field .num-stepper__value { font-size: 22px; white-space: nowrap; }
+
+/* ---- 2. History (views/history.js) ------------------------------------------------------------------------
+   The filter chips, the workout row's dumbbell, the calendar's drawn square on a workout day (inside the ride's
+   disc when both) and the legend of both marks: shape and word, never colour alone (UX §5.5). */
+.hist-types { margin-bottom: -2px; }
+/* the month card's four cells (now also WORKOUTS · TIME · REPS · KCAL): a squeezed cell wraps "1 h / 23 min" at its
+   space instead of running into its neighbour (long labels: German, the pseudo-locale); at 360 px English stays one line */
+.month__stats .stat__val { white-space: normal; }
+.ride-row__kind { flex: none; width: 16px; height: 16px; color: var(--c-text-2); }
+.ride-row--strength .ride-row__kpi-main { font-size: 17px; }
+
+.cal__day.has-workout::after { content: ""; position: absolute; bottom: 7px; left: 50%; width: 6px; height: 6px;
+                               margin-left: -3px; border-radius: 1px; background: var(--c-text-1); pointer-events: none; }
+.cal__day.has-workout:not(.has-ride) { color: var(--c-text-1); font-weight: var(--fw-bold); }
+.cal__day.has-workout.has-ride::after { background: var(--c-on-brand); }
+.cal-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 6px 8px 2px;
+              font-size: var(--fs-xs); color: var(--c-text-2); }
+.cal-legend__item { display: inline-flex; align-items: center; gap: 7px; }
+.cal-legend__item::before { content: ""; flex: none; }
+.cal-legend__item--ride::before { width: 12px; height: 12px; border-radius: 50%; background: var(--g-brand); }
+.cal-legend__item--workout::before { width: 6px; height: 6px; margin: 0 3px; border-radius: 1px; background: var(--c-text-1); }
+
+/* ---- 3. The week card's and the goal card's day strip: a drawn mark on a day with a counted workout ------- */
+/* a strip with a mark lifts all its letters a little (still in line), so the mark never touches a letter's foot */
+.daystrip:has(.has-workout) .daystrip__day { padding-bottom: 5px; }
+.daystrip__day.has-workout { position: relative; }
+.daystrip__day.has-workout::after { content: ""; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px;
+                                    margin-left: -2.5px; border-radius: 1px; background: currentColor; }
+
+/* ---- 4. Progress: the Totals note, the strength card (js/ui/strength-cards.js), the chart's legend -------- */
+.totals__note { margin-top: 12px; }
+.str-card .card__title { display: flex; align-items: center; gap: 8px; }
+.str-card .card__title .ic { width: 18px; height: 18px; color: var(--c-text-2); }
+.str-card__over { display: block; margin: 2px 0 4px; color: var(--c-text-2); }
+.str-card__stats { grid-template-columns: repeat(3, auto); padding: 2px 0 8px; }
+.str-card__list > .str-card__over { margin-top: 12px; }
+.str-card__list .record-row__val { flex-wrap: wrap; justify-content: flex-end; max-width: 60%; white-space: normal;
+                                   text-align: right; overflow-wrap: anywhere; }
+
+/* Minutes per week (charts.volume): the legend's two swatches as the segments look — the zones, the hatch */
+.chart[data-chart="volume"] .legend-item::before { width: 10px; height: 10px; border-radius: 2px; }
+.legend-item[data-series="zones"]::before {
+  background: linear-gradient(90deg, var(--pz1) 0 25%, var(--pz2) 25% 50%, var(--pz3) 50% 75%, var(--pz4) 75%); }
+.legend-item[data-series="strength"]::before {
+  background: repeating-linear-gradient(-45deg, var(--c-strength) 0 2px, transparent 2px 4.5px);
+  box-shadow: inset 0 0 0 1px var(--c-strength); }
+/* its readout says more with workouts ("Week of 23 Nov · 159 min · 6 activities · strength 15 min"): on a phone in
+   portrait it takes two lines, broken between its parts (charts.volumeReadout keeps each part together), instead of
+   an ellipsis over the strength minutes; max-content keeps the box as wide as the chart allows before it wraps */
+.chart[data-chart="volume"] .chart__readout { width: max-content; white-space: normal; text-align: center; }

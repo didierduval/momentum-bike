@@ -1,20 +1,615 @@
 // The strength summary and detail (2.0 H10; UX_SPEC §5.17, PLAN §4.8): #/ride/<id>?new=1 and #/ride/<id> for every
-// record that is not a ride — detail.js hands them over by kind (its one-line hook). What you did (sets, reps, time,
-// the volume through fmtLoad), last time's numbers, new bests (`ex:` PR keys), "How did it feel?" (the summary is saved
-// first), the exercises with their sets, heart rate with a strap, notes, rename, delete with Undo. Styles
-// css/strength-log.css; copy the H10 block of js/i18n/en.js.
-// S0 STUB: the final export names and signatures; H10 builds both pages. Until then the detail shell stays as drawn.
+// record that is not a ride — detail.js hands them over by kind (its one-line hook). One header (a new best, the
+// workout complete, the weekly goal, a streak, else plain), time · reps · kcal, "How did it feel?" (the summary is
+// saved first; the rating rebuilds the load), the workout card, the exercises with last time and the set editor, the
+// achievements, an insight, heart rate with a strap, notes, About this data, rename, Do it again, delete with Undo.
+// Pure helpers are exported for tests/strength-log.test.mjs; styles css/strength-log.css; copy the H10 block of en.js.
+
+import { DASH, fmtDuration, fmtInt, fmtLoad, isNum, kgToLb, lbToKg } from '../../core/format.js';
+import { DONE_STATUSES, WEEKLY_RULE, isDemo, isStrength } from '../../core/activity.js';
+import { strengthWorkoutById } from '../../core/strength-library.js';
+import { STRENGTH_LIMITS, workoutTotals } from '../../core/strength.js';
+import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
+import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
+import { STRINGS, t } from '../strings.js';
+import {
+  HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
+  timeSpanLabel,
+} from './detail.js';
+
+const NOTES_MAX = 2000;
+const SEG_MAX = 300;                       // the workout card's bar: one segment per planned set, at most this many
+const SKIPPED = 'skipped';
+const has = (key) => typeof STRINGS[key] === 'string';
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const pos = (v) => (isNum(v) && v > 0 ? v : 0);
+const setsOf = (r) => (Array.isArray(r?.strength?.sets) ? r.strength.sets.filter((s) => isObj(s) && typeof s.ex === 'string') : []);
+const isDoneSet = (s) => DONE_STATUSES.includes(s?.status);
+
+// ---- names ------------------------------------------------------------------------------------------------------
+
+const SLOT_OF = (h) => (h >= 5 && h < 11 ? 'morning' : h >= 11 && h < 14 ? 'lunch' : h >= 14 && h < 17 ? 'afternoon'
+  : h >= 17 && h < 22 ? 'evening' : 'night');
+
+/**
+ * A record's name as History, the summary and the detail show it (PLAN §3.1): the typed name; for a strength workout
+ * its workout's — an own workout's typed name, a library one's `sw.<id>.name` — else the automatic "Evening workout"
+ * by the local start hour (`str.autoName.<slot>`, the ride names' hours); any other kind "Activity".
+ * @param {object} record
+ * @returns {string}
+ */
+export function strengthName(record) {
+  const typed = typeof record?.name === 'string' ? record.name.replace(/\s+/g, ' ').trim() : '';
+  if (typed) return typed;
+  if (!isStrength(record)) return t('str.kind.other');
+  return workoutTitle(record.strength?.workout) ?? autoName(record.startedAt);
+}
+
+/** The automatic name of a workout started at `ms` ("Evening workout"); "Workout" without a usable time. */
+function autoName(ms) {
+  const d = isNum(ms) ? new Date(ms) : null;
+  if (!d || Number.isNaN(d.getTime())) return t('wo.sum.title');
+  return t(`str.autoName.${SLOT_OF(d.getHours())}`);
+}
+
+/** The workout's own name: an own workout's typed name, a library workout's `sw.<id>.name`; null when neither. */
+function workoutTitle(workout) {
+  const typed = typeof workout?.name === 'string' ? workout.name.trim() : '';
+  if (typed) return typed;
+  const key = typeof workout?.id === 'string' && workout.id ? `sw.${workout.id}.name` : null;
+  return key && has(key) ? t(key) : null;
+}
+
+/**
+ * The name of an exercise in a record: the catalogue's `ex.<id>.name`, else an own exercise's typed name (copied
+ * into the workout it ran, 2.1), else "Exercise".
+ * @param {string} id
+ * @param {object|null} [workout] record.strength.workout
+ */
+export function exerciseName(id, workout = null) {
+  if (typeof id === 'string' && has(`ex.${id}.name`)) return t(`ex.${id}.name`);
+  const own = (Array.isArray(workout?.exercises) ? workout.exercises : []).find((x) => isObj(x) && x.id === id);
+  const typed = typeof own?.name === 'string' ? own.name.trim() : '';
+  return typed || t('str.exercise');
+}
+
+/** The exercise as said inside a sentence ("push-ups", `ex.<id>.voice`), else its name. */
+function exerciseWord(id, workout) {
+  return typeof id === 'string' && has(`ex.${id}.voice`) ? t(`ex.${id}.voice`) : exerciseName(id, workout);
+}
+
+/**
+ * A band as words: "Blue band" when its colour is known, else its level ("Heavy band"); null without either.
+ * @param {{ level?: number, colour?: string|null }|null} band
+ * @param {{ levelOnly?: boolean }} [opts]
+ */
+export function bandText(band, { levelOnly = false } = {}) {
+  if (!isObj(band)) return null;
+  const colour = typeof band.colour === 'string' ? band.colour : null;
+  if (!levelOnly && colour && has(`band.color.${colour}`)) return t('ssum.band.colour', { colour: t(`band.color.${colour}`) });
+  const level = isNum(band.level) ? Math.round(band.level) : null;
+  return level !== null && has(`band.level.${level}`) ? t('ssum.band.level', { level: t(`band.level.${level}`) }) : null;
+}
+
+// ---- the sets ---------------------------------------------------------------------------------------------------
+
+/** A set's shown value: reps ("12"), seconds held ("0:30"), "—" when skipped. */
+function setValue(s) {
+  if (s.status === SKIPPED) return t('ssum.ex.skipped');
+  if (s.mode === 'time') return fmtDuration(pos(s.sec));
+  return fmtInt(pos(s.reps));
+}
+
+/** The sets of one exercise with each-side pairs joined ("10 / 10"), in their order. */
+function pairSides(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i += 1) {
+    const s = list[i];
+    const next = list[i + 1];
+    if (s.side === 'L' && next?.side === 'R' && next.block === s.block && next.round === s.round && next.set === s.set) {
+      out.push({ sets: [s, next], text: t('ssum.ex.side', { left: setValue(s), right: setValue(next) }) });
+      i += 1;
+    } else {
+      out.push({ sets: [s], text: setValue(s) });
+    }
+  }
+  return out;
+}
+
+/** "12 · 12 · 10 reps", "0:30 · 0:30", plus the load ("· 8 kg", "· up to 10 kg", "· Heavy band"). */
+function setsLine(list, { units = 'metric', pair = false } = {}) {
+  const groups = pairSides(list);
+  const values = groups.map((g) => g.text).join(' · ');
+  const reps = list.some((s) => s.mode !== 'time');
+  const oneRep = groups.length === 1 && list.length === 1 && list[0].status !== SKIPPED && pos(list[0].reps) === 1;
+  const line = reps ? t(oneRep ? 'ssum.ex.rep' : 'ssum.ex.reps', { values }) : values;
+  const done = list.filter(isDoneSet);
+  const kgs = done.map((s) => (isNum(s.kg) && s.kg > 0 ? s.kg : null)).filter((v) => v !== null);
+  let load = null;
+  if (kgs.length) {
+    const top = Math.max(...kgs);
+    load = fmtLoad(top, units, { pair });
+    if (kgs.some((v) => v !== top)) load = t('ssum.ex.upTo', { load });
+  } else {
+    const bands = done.map((s) => s.band).filter((b) => isObj(b) && isNum(b.level));
+    if (bands.length) load = bandText(bands.reduce((a, b) => (b.level > a.level ? b : a)));
+  }
+  return load ? t('ssum.ex.withLoad', { sets: line, load }) : line;
+}
+
+/** Whether an exercise's sets were done with a pair of dumbbells: the summary's rule (the set, its target, its item). */
+const pairOfSets = (list, workout = null) => list.some((s) => pairOf(s, workout));
+
+/**
+ * The Exercises card (UX §5.17): one row per exercise in the order first done, its sets ("12 · 12 · 10 reps · 8 kg",
+ * a skipped set "—", each side "10 / 10"), a PR flag and "Last time: …" from the newest earlier workout with it.
+ * @param {object} record
+ * @param {{ units?: 'metric'|'imperial', records?: object[] }} [opts] records: every stored record (last time)
+ * @returns {{ ex: string, name: string, line: string, last: string|null, pr: boolean, skipped: boolean,
+ *   sets: object[] }[]}
+ */
+export function exerciseRows(record, { units = 'metric', records = [] } = {}) {
+  const sets = setsOf(record);
+  const workout = record?.strength?.workout ?? null;
+  const order = [];
+  const byEx = new Map();
+  for (const s of sets) {
+    if (!byEx.has(s.ex)) { byEx.set(s.ex, []); order.push(s.ex); }
+    byEx.get(s.ex).push(s);
+  }
+  const prs = new Set(prAchievements(record).map((a) => a.ex));
+  const before = isNum(record?.startedAt) ? record.startedAt : Infinity;
+  let prev = {};
+  try {
+    prev = lastSets(Array.isArray(records) ? records.filter((r) => r?.id !== record?.id) : [], order, { before });
+  } catch {
+    prev = {};
+  }
+  return order.map((ex) => {
+    const list = byEx.get(ex);
+    const earlier = Array.isArray(prev[ex]) ? prev[ex].map((p) => ({ ...p, status: p.status ?? 'done' })) : null;
+    return {
+      ex, name: exerciseName(ex, workout), line: setsLine(list, { units, pair: pairOfSets(list, workout) }),
+      last: earlier?.length ? t('ssum.ex.last', { sets: setsLine(earlier, { units, pair: earlier.some((p) => p.pair) }) }) : null,
+      pr: prs.has(ex), skipped: list.every((s) => s.status === SKIPPED), sets: list,
+    };
+  });
+}
+
+/** Planned work sets of the workout as run (each side counts, as each is logged); the logged count when unknown. */
+export function plannedSets(record) {
+  let n = 0;
+  try {
+    n = workoutTotals(record?.strength?.workout).sets;
+  } catch {
+    n = 0;
+  }
+  return n > 0 ? n : setsOf(record).length;
+}
+
+/** The workout's items in order (block, item index, exercise): "exercise n of count" numbers them. */
+function itemList(workout) {
+  const out = [];
+  (Array.isArray(workout?.blocks) ? workout.blocks : []).forEach((b, bi) => {
+    (Array.isArray(b?.items) ? b.items : []).forEach((it, k) => { if (isObj(it)) out.push({ block: bi, item: k, ex: it.ex }); });
+  });
+  return out;
+}
+
+/**
+ * The workout card (UX §5.17, the ride's `.wo-sum` reused): "Full body circuit · completed" / "· stopped at
+ * exercise 5 of 8" / "· 2 sets skipped", one bar segment per planned set (done filled, skipped hollow, not reached
+ * dim) and "18 of 18 sets · 24:10".
+ * @param {object} record
+ * @returns {{ name: string, complete: boolean, line: string, time: string,
+ *   segments: { state: 'done'|'skipped'|'todo' }[] }}
+ */
+export function workoutCardModel(record) {
+  const sets = setsOf(record);
+  const total = plannedSets(record);
+  const done = sets.filter(isDoneSet).length;
+  const skipped = sets.filter((s) => s.status === SKIPPED).length;
+  const name = workoutTitle(record?.strength?.workout) ?? strengthName(record);
+  const complete = isComplete(record);
+  let line;
+  if (complete) {
+    line = t('ssum.completed', { name });
+  } else if (sets.length < total && sets.length > 0) {
+    const items = itemList(record?.strength?.workout);
+    const last = sets[sets.length - 1];
+    const at = items.findIndex((it) => it.block === last.block && it.ex === last.ex);
+    line = at >= 0 ? t('ssum.stopped', { name, at: at + 1, count: items.length }) : t('ssum.skipped', { name, n: skipped });
+  } else {
+    line = t('ssum.skipped', { name, n: skipped });
+  }
+  const segments = sets.slice(0, SEG_MAX).map((s) => ({ state: s.status === SKIPPED ? 'skipped' : 'done' }));
+  for (let i = segments.length; i < Math.min(total, SEG_MAX); i += 1) segments.push({ state: 'todo' });
+  const time = activeSecOf(record);
+  return { name, complete, line, segments,
+    time: t('ssum.setsTime', { sets: t('ssum.ofSets', { done, n: total }), time: fmtDuration(time) }) };
+}
+
+/** Every planned set done, none skipped (a skipped set, Hold to finish or an early save breaks it). */
+export function isComplete(record) {
+  const sets = setsOf(record);
+  const total = plannedSets(record);
+  return total > 0 && sets.length >= total && sets.every(isDoneSet);
+}
+
+/** The active time: summary.movingSec, else the span start → end, else 0 (never "--"). */
+function activeSecOf(record) {
+  const s = record?.summary;
+  if (isNum(s?.movingSec) && s.movingSec >= 0) return s.movingSec;
+  if (isNum(record?.startedAt) && isNum(record?.endedAt) && record.endedAt > record.startedAt) {
+    return (record.endedAt - record.startedAt) / 1000;
+  }
+  return 0;
+}
+
+// ---- the headline -----------------------------------------------------------------------------------------------
+
+/** Reps and done sets of a workout: its summary's, else counted from its done sets. */
+function countsOf(record) {
+  const s = isObj(record?.summary) ? record.summary : {};
+  const done = setsOf(record).filter(isDoneSet);
+  return {
+    reps: isNum(s.reps) && s.reps >= 0 ? s.reps : done.reduce((a, x) => a + pos(x.reps), 0),
+    sets: isNum(s.sets) && s.sets >= 0 ? s.sets : done.length,
+  };
+}
+
+/**
+ * The trio under the header (UX §5.17): TIME (active) · REPS (SETS when no set counts reps) · KCAL (est.); without
+ * calories the heart rate, else the exercises — a tile never shows "--".
+ * @param {object} record
+ * @returns {{ key: string, label: string, value: string, est: boolean }[]}
+ */
+export function strengthBig3(record) {
+  const s = isObj(record?.summary) ? record.summary : {};
+  const sets = setsOf(record);
+  const { reps, sets: doneN } = countsOf(record);
+  const items = [{ key: 'time', label: t('sum.big3.time'), value: fmtDuration(activeSecOf(record)), est: false }];
+  if (!isStrength(record)) {
+    // a newer app's kind: what every kind has (summary.movingSec, kcal)
+    if (isNum(s.kcal)) items.push({ key: 'kcal', label: t('sum.big3.kcal'), value: fmtInt(s.kcal), est: true });
+    return items;
+  }
+  items.push(reps > 0 ? { key: 'reps', label: t('ssum.big3.reps'), value: fmtInt(reps), est: false }
+    : { key: 'sets', label: t('ssum.big3.sets'), value: fmtInt(doneN), est: false });
+  if (isNum(s.kcal)) items.push({ key: 'kcal', label: t('sum.big3.kcal'), value: fmtInt(s.kcal), est: true });
+  else if (isNum(s.avgHr)) items.push({ key: 'avgHr', label: t('sum.big3.avgHr'), value: fmtInt(s.avgHr), est: false });
+  else items.push({ key: 'exercises', label: t('ssum.big3.exercises'), value: fmtInt(new Set(sets.map((x) => x.ex)).size), est: false });
+  return items;
+}
+
+/**
+ * The caption under the trio: "Volume 4200 kg · paused 1:05" (volume only with weights, through fmtLoad), "Volume
+ * 4200 kg", "Elapsed 26:30 · paused 1:05"; null when there is neither.
+ * @param {object} record
+ * @param {'metric'|'imperial'} [units]
+ */
+export function strengthCaption(record, units = 'metric') {
+  const s = isObj(record?.summary) ? record.summary : {};
+  // a whole number in the rider's unit: "Volume 1301 lb", never the rounded kilograms converted ("1300.7 lb")
+  const whole = (kg) => (units === 'imperial' ? lbToKg(Math.round(kgToLb(kg))) : Math.round(kg));
+  const volume = isNum(s.volumeKg) && s.volumeKg > 0 ? fmtLoad(whole(s.volumeKg), units) : null;
+  const paused = isNum(s.pausedSec) && s.pausedSec >= 1 ? fmtDuration(s.pausedSec) : null;
+  if (volume && paused) return t('ssum.caption.volumePaused', { volume, paused });
+  if (volume) return t('ssum.caption.volume', { volume });
+  if (!paused) return null;
+  const span = isNum(record?.endedAt) && isNum(record?.startedAt) ? (record.endedAt - record.startedAt) / 1000 : null;
+  const elapsed = isNum(s.elapsedSec) ? s.elapsedSec : span;
+  return isNum(elapsed) && elapsed >= 0 ? t('sum.elapsedCaption', { elapsed: fmtDuration(elapsed), paused }) : null;
+}
+
+// ---- bests, the header, the achievements ------------------------------------------------------------------------
+
+/** The record's exercise PR achievements (`ex:<id>:<measure>` keys), in PR_MEASURES order, with their parts. */
+function prAchievements(record) {
+  const list = (Array.isArray(record?.achievements) ? record.achievements : [])
+    .filter((a) => a?.type === 'pr' && isNum(a.value))
+    .map((a) => ({ a, key: parsePrKey(a.key) }))
+    .filter((x) => x.key);
+  return list.map(({ a, key }) => ({ ...a, ex: key.ex, measure: key.measure }))
+    .sort((x, y) => PR_MEASURES.indexOf(x.measure) - PR_MEASURES.indexOf(y.measure));
+}
+
+/** A best as shown: "15 reps", "1:20", "16 kg × 10", "Heavy band". */
+export function prValueText(a, units = 'metric') {
+  if (a.measure === 'hold') return fmtDuration(a.value);
+  if (a.measure === 'kg') {
+    const weight = fmtLoad(a.value, units);
+    return isNum(a.reps) && a.reps > 0 ? t('ssum.val.weight', { weight, reps: Math.round(a.reps) }) : weight;
+  }
+  if (a.measure === 'band') return bandText({ level: a.value }, { levelOnly: true }) ?? fmtInt(a.value);
+  return t('ssum.val.reps', { n: Math.round(a.value) });
+}
+
+/** "+2 on your best", "+0:10 on your best", "+2 kg on your best", "Up from Medium band"; null without a delta. */
+export function prDeltaText(a, units = 'metric') {
+  if (a.measure === 'band') {
+    const was = bandText({ level: a.prev }, { levelOnly: true });
+    return was ? t('ssum.pr.delta.band', { band: was }) : null;
+  }
+  if (!isNum(a.delta) || a.delta <= 0) return null;
+  const delta = a.measure === 'hold' ? fmtDuration(a.delta) : a.measure === 'kg' ? fmtLoad(a.delta, units)
+    : fmtInt(a.delta);
+  return t('cel.pr.sub', { delta });
+}
+
+const ACH_ICONS = Object.freeze({ pr: 'trophy', goal: 'target', week: 'ring', streak: 'flame' });
+const streakUnit = (a, n) => t(a.key === 'weeks' ? 'unit.weeks' : 'unit.days', { n });
+const achOf = (record, type) => (Array.isArray(record?.achievements) ? record.achievements : [])
+  .find((a) => a?.type === type && isNum(a.value)) ?? null;
+
+/**
+ * The summary's one header (UX §5.17, first match): a new best ("NEW PERSONAL BEST · Push-up · 15 reps · +2 on your
+ * best"), the workout complete ("WORKOUT COMPLETE · Full body circuit · All 18 sets"), the weekly goal, a streak,
+ * else plain (the insight title); a demo record is always plain ("Demo workout.").
+ * @param {object} record
+ * @param {{ units?: 'metric'|'imperial', plainTitle?: string }} [opts]
+ * @returns {{ level: 'pr'|'goal'|'week'|'streak'|'plain', icon: string|null, over: string|null, title: string,
+ *   line: string|null }}
+ */
+export function strengthCelebration(record, { units = 'metric', plainTitle = '' } = {}) {
+  const base = (level) => ({ level, icon: ACH_ICONS[level] ?? null, over: null, line: null });
+  if (isDemo(record)) return { ...base('plain'), title: t('ssum.demo.title'), line: t('ssum.demo.line') };
+  if (isStrength(record)) {
+    const pr = prAchievements(record)[0];
+    if (pr) {
+      return { ...base('pr'), over: t('cel.pr.over'),
+        title: t('cel.pr.title', { record: exerciseName(pr.ex, record.strength?.workout), value: prValueText(pr, units) }),
+        line: prDeltaText(pr, units) };
+    }
+    if (isComplete(record)) {
+      const n = plannedSets(record);
+      return { ...base('goal'), over: t('ssum.complete'), title: workoutCardModel(record).name,
+        line: t('ssum.completeSub', { n }) };
+    }
+  }
+  const week = achOf(record, 'week');
+  if (week) {
+    const spare = isNum(week.spareDays) ? Math.max(0, Math.round(week.spareDays)) : 0;
+    return { ...base('week'), over: t('cel.week.over'), title: t('cel.week.title', { value: week.value, goal: week.goal }),
+      line: spare > 0 ? t('cel.week.sub', { n: spare }) : t('cel.week.subLast') };
+  }
+  const streak = achOf(record, 'streak');
+  if (streak) {
+    return { ...base('streak'), over: t('cel.streak.over'),
+      title: t(streak.key === 'weeks' ? 'cel.streak.weeks' : 'cel.streak.days', { n: streak.value }),
+      line: isNum(streak.best) ? t('cel.streak.sub', { best: streakUnit(streak, streak.best) }) : null };
+  }
+  return { ...base('plain'), title: plainTitle || t('ssum.plain') };
+}
+
+/**
+ * The achievements strip (UX §5.17): one card per new best ("Push-up" · "15 reps" · "+2 on your best"), the weekly
+ * goal, a streak. A demo record has none.
+ * @param {object} record
+ * @param {'metric'|'imperial'} [units]
+ * @returns {{ type: string, icon: string, k: string, v: string, d: string|null }[]}
+ */
+export function strengthAchCards(record, units = 'metric') {
+  if (!record || isDemo(record)) return [];
+  const out = prAchievements(record).map((a) => ({ type: 'pr', icon: ACH_ICONS.pr,
+    k: exerciseName(a.ex, record.strength?.workout), v: prValueText(a, units), d: prDeltaText(a, units) }));
+  const week = achOf(record, 'week');
+  if (week) {
+    out.push({ type: 'week', icon: ACH_ICONS.week, k: t('ach.week'), v: t('ach.week.value', { value: week.value, goal: week.goal }),
+      d: t('ach.week.delta') });
+  }
+  const streak = achOf(record, 'streak');
+  if (streak) {
+    out.push({ type: 'streak', icon: ACH_ICONS.streak, k: t('ach.streak'), v: streakUnit(streak, streak.value),
+      d: isNum(streak.best) ? t('cel.streak.sub', { best: streakUnit(streak, streak.best) }) : null });
+  }
+  return out;
+}
+
+/** Badges beside the name (History row, detail head): 'pr', 'goal' (the workout complete), 'demo' in that order. */
+export function strengthBadges(record) {
+  const out = [];
+  if (isStrength(record) && prAchievements(record).length) out.push('pr');
+  if (isStrength(record) && isComplete(record)) out.push('goal');
+  if (isDemo(record)) out.push('demo');
+  return out;
+}
+
+/**
+ * The insight card (UX §5.17): the title ("Your first workout. Good start." for the first non-demo workout, else
+ * "Good work.") and one sentence from the sets — the biggest gain in reps on one exercise against last time, with
+ * the same number of sets ("2 more reps on push-ups than last time."), else a hold best ("Your longest plank yet.").
+ * @param {object} record
+ * @param {object[]} [records] every stored record
+ * @returns {{ title: string, sentence: string }}
+ */
+export function strengthInsight(record, records = []) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => r && r.id !== record?.id);
+  const earlier = list.filter((r) => isStrength(r) && !isDemo(r) && isNum(r.startedAt) && r.startedAt < record?.startedAt);
+  // "Your first workout" only for a workout: another kind (a newer app's) is never called one
+  const title = isDemo(record) ? t('ssum.demo.title')
+    : isStrength(record) && earlier.length === 0 ? t('ssum.first') : t('ssum.plain');
+  if (!isStrength(record) || isDemo(record)) return { title, sentence: '' };
+  const workout = record.strength?.workout ?? null;
+  let best = null;
+  try {
+    const rows = exerciseRows(record, { records: list });
+    const prev = lastSets(list, rows.map((r) => r.ex), { before: record.startedAt });
+    for (const row of rows) {
+      const mine = row.sets.filter((s) => isDoneSet(s) && s.mode !== 'time' && s.away !== true);
+      const was = (prev[row.ex] ?? []).filter((s) => s.mode !== 'time');
+      if (!mine.length || mine.length !== was.length) continue;
+      const gain = mine.reduce((a, s) => a + pos(s.reps), 0) - was.reduce((a, s) => a + pos(s.reps), 0);
+      if (gain > 0 && (!best || gain > best.gain)) best = { gain, ex: row.ex };
+    }
+  } catch {
+    best = null;
+  }
+  if (best) return { title, sentence: t('ssum.insight.more', { n: best.gain, name: exerciseWord(best.ex, workout) }) };
+  const hold = prAchievements(record).find((a) => a.measure === 'hold');
+  if (hold) return { title, sentence: t('ssum.insight.longest', { name: exerciseWord(hold.ex, workout) }) };
+  return { title, sentence: '' };
+}
+
+/**
+ * "About this data" (UX §5.17): how the calories were found (summary.kcalSource: the strap, or the intensity and the
+ * weight), how rests count, what the weekly minutes count (R2), the strap and its device.
+ * @param {object} record
+ * @param {'metric'|'imperial'} [units]
+ * @returns {string[]}
+ */
+export function strengthAboutLines(record, units = 'metric') {
+  const s = isObj(record?.summary) ? record.summary : {};
+  if (!isStrength(record)) return [t('str.newer')];
+  const out = [];
+  if (s.kcalSource === 'hr' && isNum(s.kcal)) out.push(t('ssum.kcal.hr'));
+  else if (isNum(s.kcal) && isNum(s.weightKg)) out.push(t('ssum.kcal.met', { weight: fmtLoad(s.weightKg, units) }));
+  else out.push(t('ssum.kcal.none'));
+  out.push(t('ssum.time'));
+  if (WEEKLY_RULE === 'work') out.push(t('ssum.week'));
+  // the strap itself: the heart-rate card says "From your strap", here its name ("Polar H10 · HRS")
+  const device = deviceText(record?.device);
+  if (device) out.push(device);
+  return out;
+}
+
+/** "Tue 24 Nov · 21:40–22:04 · Strength" (the detail's head line). */
+export function strengthHeadLine(record, now = Date.now()) {
+  const span = timeSpanLabel(record?.startedAt, record?.endedAt, now);
+  return t('ssum.head', { span, kind: t(isStrength(record) ? 'str.kind.strength' : 'str.kind.other') });
+}
+
+/**
+ * Plain text for "Copy summary text", as a ride's (detail.summaryText): name · date, then time · reps (sets when no
+ * set counts reps) · kcal · avg bpm — counts and unit words from their own keys, never a tile label lower-cased (a
+ * language keeps its own case) — one line per exercise, the notes.
+ * @param {object} record
+ * @param {'metric'|'imperial'} [units]
+ * @param {number} [now]
+ */
+export function strengthSummaryText(record, units = 'metric', now = Date.now()) {
+  const s = isObj(record?.summary) ? record.summary : {};
+  const bits = [fmtDuration(activeSecOf(record))];
+  if (isStrength(record)) {
+    const n = countsOf(record);
+    bits.push(n.reps > 0 ? t('ssum.val.reps', { n: Math.round(n.reps) }) : t('ssum.val.sets', { n: Math.round(n.sets) }));
+  }
+  if (isNum(s.kcal)) bits.push(`${fmtInt(s.kcal)} ${t('unit.kcal')}`);
+  if (isNum(s.avgHr)) bits.push(`${fmtInt(s.avgHr)} ${t('unit.bpm')}`);
+  const lines = [`${strengthName(record)} · ${dateTimeLabel(record?.startedAt, now)}`, bits.join(' · ')];
+  for (const row of exerciseRows(record, { units })) lines.push(t('ssum.copyRow', { name: row.name, sets: row.line }));
+  const notes = typeof record?.notes === 'string' ? record.notes.trim() : '';
+  if (notes) lines.push(notes);
+  return lines.join('\n');
+}
+
+// ---- changes: the rating, the set editor ------------------------------------------------------------------------
+
+/**
+ * rides.update() patch for an effort rating on a workout (null clears it): the load rebuilt by summarizeStrength —
+ * session-RPE once rated (`loadSource 'rpe'`), the load estimated from the workout's intensity when cleared ('est');
+ * the rest of the stored summary is kept as it is (heart rate and calories need the streams and the profile).
+ * @param {object} record
+ * @param {number|null} rpe
+ */
+export function strengthRpePatch(record, rpe) {
+  const value = RPE_VALUES.includes(rpe) ? rpe : null;
+  const patch = { rpe: value };
+  if (isStrength(record) && isObj(record.summary)) {
+    try {
+      const fresh = summarizeStrength(record, { rpe: value });
+      if (isNum(fresh.load)) patch.summary = { ...record.summary, load: fresh.load, loadSource: fresh.loadSource };
+    } catch {
+      /* the stored summary stays */
+    }
+  }
+  return patch;
+}
+
+/** The editable numbers of a set (UX §5.17 set editor): reps or seconds, and the weight or the band level. */
+export function setFields(s) {
+  const out = [];
+  if (s.mode === 'time') out.push({ field: 'sec', min: 0, max: STRENGTH_LIMITS.sec.max, step: 5 });
+  else out.push({ field: 'reps', min: 0, max: STRENGTH_LIMITS.reps.max, step: 1 });
+  if (isNum(s.kg) && s.kg > 0) out.push({ field: 'kg', min: STRENGTH_LIMITS.kg.min, max: STRENGTH_LIMITS.kg.max, step: 0.5 });
+  else if (isObj(s.band) && isNum(s.band.level)) out.push({ field: 'band', min: 1, max: 5, step: 1 });
+  return out;
+}
+
+/**
+ * The record after the set editor (UX §5.17): each changed set's reps, seconds, weight or band level, its status
+ * following them (0 → skipped; a timed set short of its target → partial), the summary rebuilt with the rider's
+ * profile and the record's streams (the rating kept), and the exercise bests worked out again against the earlier
+ * workouts (the week and streak achievements stay). Pure: returns a new record.
+ * @param {object} record
+ * @param {Map<number, object>|Record<number, object>} edits set index (in strength.sets) → { reps, sec, kg, band }
+ * @param {{ profile?: object|null, streams?: object|null, records?: object[] }} [opts]
+ * @returns {object}
+ */
+export function applySetEdits(record, edits, { profile = null, streams = null, records = [] } = {}) {
+  const get = (i) => (edits instanceof Map ? edits.get(i) : edits?.[i]);
+  const sets = (record?.strength?.sets ?? []).map((s, i) => {
+    const e = get(i);
+    if (!isObj(s) || !isObj(e)) return s;
+    const next = { ...s };
+    if (isNum(e.reps) && s.mode !== 'time') next.reps = Math.max(0, Math.min(STRENGTH_LIMITS.reps.max, Math.round(e.reps)));
+    if (isNum(e.sec) && s.mode === 'time') next.sec = Math.max(0, Math.min(STRENGTH_LIMITS.sec.max, Math.round(e.sec)));
+    if (isNum(e.kg) && e.kg > 0) next.kg = Math.round(e.kg * 100) / 100;
+    if (isNum(e.band) && isObj(s.band)) next.band = { ...s.band, level: Math.max(1, Math.min(5, Math.round(e.band))) };
+    const amount = s.mode === 'time' ? next.sec : next.reps;
+    if (!(amount > 0)) next.status = SKIPPED;
+    else if (s.mode === 'time' && isNum(s.target?.sec) && amount < s.target.sec) next.status = 'partial';
+    else next.status = 'done';
+    return next;
+  });
+  const out = { ...record, strength: { ...record.strength, sets } };
+  try {
+    const fresh = summarizeStrength(out, { profile, streams });
+    out.summary = { ...(isObj(record.summary) ? record.summary : {}), ...fresh };
+    out.sources = { ...(isObj(record.sources) ? record.sources : {}),
+      kcal: fresh.kcalSource ?? record.sources?.kcal ?? null };
+  } catch {
+    /* the stored summary stays */
+  }
+  const kept = (Array.isArray(record.achievements) ? record.achievements : []).filter((a) => !parsePrKey(a?.key));
+  let prs = [];
+  try {
+    prs = strengthAchievements(out, (Array.isArray(records) ? records : []).filter((r) => r?.id !== record.id));
+  } catch {
+    prs = [];
+  }
+  out.achievements = [...prs, ...kept];
+  return out;
+}
+
+/**
+ * A set editor value as shown: reps "12", seconds "0:45", a weight "8 kg" / "17.6 lb" — a pair of dumbbells "2 × 8 kg",
+ * as the exercise's row says it (the stepper still steps one dumbbell) — a band "Heavy band".
+ * @param {'reps'|'sec'|'kg'|'band'} field
+ * @param {number} value
+ * @param {{ units?: 'metric'|'imperial', pair?: boolean }} [opts]
+ * @returns {string}
+ */
+export function setFieldText(field, value, { units = 'metric', pair = false } = {}) {
+  if (field === 'sec') return fmtDuration(value);
+  if (field === 'kg') return fmtLoad(value, units, { pair });
+  if (field === 'band') return bandText({ level: value }, { levelOnly: true }) ?? fmtInt(value);
+  return fmtInt(value);
+}
+
+// ---- the view -----------------------------------------------------------------------------------------------------
 
 /**
  * Draw the summary of a just-saved workout (#/ride/<id>?new=1) into `el`.
  * @param {HTMLElement} el the #view outlet
  * @param {object} record a strength record (or another non-ride kind)
  * @param {object} ctx app context
+ * @param {{ streams?: object|null, records?: object[] }} [data] what detail.js already read
  * @returns {() => void} cleanup, called when the view unmounts
  */
-export function renderStrengthSummary(el, record, ctx) {
-  void el; void record; void ctx;
-  return () => {};
+export function renderStrengthSummary(el, record, ctx, data = {}) {
+  const page = new StrengthPage(el, record, ctx, { ...data, summary: true });
+  return () => page.destroy();
 }
 
 /**
@@ -22,9 +617,535 @@ export function renderStrengthSummary(el, record, ctx) {
  * @param {HTMLElement} el the #view outlet
  * @param {object} record
  * @param {object} ctx
+ * @param {{ streams?: object|null, records?: object[] }} [data]
  * @returns {() => void} cleanup
  */
-export function renderStrengthDetail(el, record, ctx) {
-  void el; void record; void ctx;
-  return () => {};
+export function renderStrengthDetail(el, record, ctx, data = {}) {
+  const page = new StrengthPage(el, record, ctx, { ...data, summary: false });
+  return () => page.destroy();
+}
+
+class StrengthPage {
+  constructor(root, record, ctx, { summary = false, streams = null, records = [] } = {}) {
+    this.root = root;
+    this.ctx = ctx;
+    this.h = ctx.dom.h;
+    this.icon = ctx.dom.icon;
+    this.isSummary = summary;
+    this.record = record;
+    this.streams = streams;
+    this.records = Array.isArray(records) ? records : [];
+    this.alive = true;
+    this.closers = new Set();
+    this.writes = Promise.resolve();
+    this.notesDirty = false;
+    this.notesEl = null;
+    this.nameEls = [];
+    this.onHidden = () => { if (document.visibilityState === 'hidden') this.saveNotes(); };
+    document.addEventListener('visibilitychange', this.onHidden);
+    // a repair pass or a restore that rewrites this record shows its new numbers (our own writes carry no reason)
+    this.offUpdated = ctx.events?.on?.('ride-updated', (e) => {
+      if (!this.alive || !(e?.all === true || (e?.id === this.record.id && e?.reason))) return;
+      this.saveNotes();
+      this.writes.then(() => this.reload());
+    });
+    this.render();
+  }
+
+  get units() {
+    return this.ctx.settings?.units === 'imperial' ? 'imperial' : 'metric';
+  }
+
+  get strength() {
+    return isStrength(this.record);
+  }
+
+  async reload() {
+    let record = null;
+    try {
+      record = await this.ctx.db.rides.get(this.record.id);
+    } catch {
+      record = null;
+    }
+    if (!this.alive || !record) return;
+    this.record = record;
+    this.render();
+  }
+
+  // ---- rendering ---------------------------------------------------------------------------------------------------
+
+  render() {
+    const { h } = this;
+    const scroll = this.root.querySelector('.page')?.scrollTop ?? 0;
+    this.nameEls = [];
+    const r = this.record;
+    this.insight = strengthInsight(r, this.records);
+    this.cel = strengthCelebration(r, { units: this.units, plainTitle: this.insight.title });
+    const plain = this.cel.level === 'plain';
+    const sections = [
+      this.isSummary ? this.celebrate() : this.head(),
+      this.big3(),
+      this.strength ? this.rpeCard() : null,
+      this.strength ? this.workoutCard() : null,
+      this.strength ? this.exercisesCard() : null,
+      this.achStrip(),
+      this.strength ? this.insightCard(this.isSummary && plain) : null,
+      this.hrCard(),
+      this.notesCard(),
+      this.aboutCard(),
+      this.footer(),
+    ];
+    const page = h('div', { class: ['page', 'str-page'] }, this.topbar(), h('div', { class: 'page__body' }, sections),
+      this.isSummary ? h('div', { class: 'sticky-cta' },
+        h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done'))) : null);
+    this.root.replaceChildren(page);
+    page.scrollTop = scroll;
+  }
+
+  topbar() {
+    const { h, icon } = this;
+    if (this.isSummary) {
+      return h('header', { class: 'topbar' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.close'), onClick: () => this.done() },
+          icon('close')),
+        h('span', { class: 'topbar__title' }, icon('check'), t(this.strength ? 'ssum.title' : 'ssum.titleOther')),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('sum.share'), 'aria-haspopup': 'dialog',
+          onClick: () => this.openShareSheet() }, icon('share')));
+    }
+    const name = h('span', null, strengthName(this.record));
+    this.nameEls.push(name);
+    return h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: () => this.ctx.router.back() },
+        icon('arrow-left')),
+      h('h1', { class: 'topbar__title' }, name),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t(this.strength ? 'wo.sum.title' : 'str.kind.other'),
+        'aria-haspopup': 'dialog', onClick: () => this.openMenu() }, icon('more')));
+  }
+
+  badgeEls() {
+    return strengthBadges(this.record).map((b) => this.h('span', { class: ['badge', `badge--${b}`] }, t(`hist.${b}`)));
+  }
+
+  celebrate() {
+    const { h, icon } = this;
+    const m = this.cel;
+    const plain = m.level === 'plain';
+    const name = h('span', null, strengthName(this.record));
+    this.nameEls.push(name);
+    return h('header', { class: ['celebrate', plain && 'celebrate--plain'] },
+      !plain && h('div', { class: 'confetti', 'aria-hidden': 'true' }),
+      !plain && m.icon && h('span', { class: 'celebrate__medal', 'aria-hidden': 'true' }, icon(m.icon)),
+      m.over && h('p', { class: 'celebrate__over' }, m.over),
+      h('h1', { class: 'celebrate__title' }, h('span', null, m.title)),
+      m.line && h('p', { class: 'u-muted' }, m.line),
+      h('p', { class: 'celebrate__sub' }, h('span', null, name, ` · ${dateTimeLabel(this.record.startedAt)}`),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('hist.row.sheet.rename'), 'aria-haspopup': 'dialog',
+          onClick: () => this.openRename() }, icon('edit'))));
+  }
+
+  head() {
+    const { h } = this;
+    return h('div', { class: 'row row--wrap str-head' },
+      h('span', { class: 'u-muted u-num' }, strengthHeadLine(this.record)), this.badgeEls());
+  }
+
+  big3() {
+    const { h } = this;
+    const items = strengthBig3(this.record);
+    const caption = strengthCaption(this.record, this.units);
+    return h('div', { class: ['big3', items.length === 2 && 'big3--two'] },
+      items.map((it) => h('div', { class: 'big3__item', role: 'group',
+        'aria-label': t('sr.tile', { label: it.label, value: it.value, unit: null, est: it.est ? true : null }) },
+      h('div', { class: 'big3__val', 'aria-hidden': 'true' }, it.value),
+      h('div', { class: 'big3__label', 'aria-hidden': 'true' }, it.label,
+        it.est && h('span', { class: 'tag tag--est' }, t('common.est'))))),
+      caption && h('p', { class: 'big3__caption' }, caption));
+  }
+
+  card(title, ...content) {
+    const { h } = this;
+    return h('section', { class: 'card' }, h('header', { class: 'card__head' }, h('h2', { class: 'card__title' }, title)),
+      ...content);
+  }
+
+  rpeCard() {
+    const { h } = this;
+    this.rpeChips = RPE_VALUES.map((v) => h('button', { class: 'chip', type: 'button', dataset: { rpe: v },
+      aria: { pressed: String(this.record.rpe === v) }, onClick: () => this.setRpe(v) }, t(`rpe.${v}`)));
+    this.rpeCaption = h('p', { class: 'rpe__caption' }, rpeWord(this.record.rpe));
+    return this.card(t('rpe.title'),
+      h('div', { class: 'rpe', role: 'group', 'aria-label': t('rpe.title') }, this.rpeChips), this.rpeCaption);
+  }
+
+  syncRpe() {
+    for (const chip of this.rpeChips ?? []) chip.setAttribute('aria-pressed', String(Number(chip.dataset.rpe) === this.record.rpe));
+    if (this.rpeCaption) this.rpeCaption.textContent = rpeWord(this.record.rpe);
+  }
+
+  setRpe(value) {
+    const before = this.record;
+    const patch = strengthRpePatch(before, before.rpe === value ? null : value);
+    this.record = { ...before, ...patch };
+    this.syncRpe();
+    this.writeRecord(patch).catch(() => {
+      if (!this.alive) return;
+      this.record = { ...this.record, rpe: before.rpe, summary: before.summary };
+      this.syncRpe();
+    });
+  }
+
+  workoutCard() {
+    const { h, icon } = this;
+    const m = workoutCardModel(this.record);
+    return h('section', { class: 'card wo-sum str-wo' },
+      h('header', { class: 'card__head' }, h('h2', { class: 'card__title' }, t('wo.sum.title'))),
+      h('p', { class: 'wo-sum__line' }, icon(m.complete ? 'check' : 'dumbbell'), h('span', null, m.line)),
+      h('div', { class: 'wo__bar wo__bar--sum str-wo__bar', 'aria-hidden': 'true' },
+        m.segments.map((s) => h('i', { class: ['wo__seg', s.state === 'done' && 'is-done', s.state === 'skipped' && 'is-skipped'] }))),
+      h('p', { class: 'wo-sum__time u-num' }, m.time));
+  }
+
+  exercisesCard() {
+    const { h } = this;
+    const rows = exerciseRows(this.record, { units: this.units, records: this.records });
+    if (!rows.length) return null;
+    const editable = !isDemo(this.record);
+    return h('section', { class: 'card ssum-ex' },
+      h('header', { class: 'card__head' }, h('h2', { class: 'card__title' }, t('ssum.ex.title'))),
+      h('div', { class: 'ssum-ex__list' }, rows.map((row) => {
+        const body = [
+          h('span', { class: 'ssum-ex__name' }, h('span', null, row.name),
+            row.pr && h('span', { class: 'badge badge--pr' }, t('hist.pr'))),
+          h('span', { class: 'ssum-ex__sets u-num' }, row.line),
+          row.last && h('span', { class: 'ssum-ex__last u-num' }, row.last),
+        ];
+        return editable
+          ? h('button', { class: ['ssum-ex__row', row.skipped && 'is-skipped'], type: 'button', 'aria-haspopup': 'dialog',
+            onClick: () => this.openSetEditor(row.ex) }, ...body, this.icon('chevron-right', 'ssum-ex__chev'))
+          : h('div', { class: ['ssum-ex__row', row.skipped && 'is-skipped'] }, ...body);
+      })));
+  }
+
+  achStrip() {
+    const { h, icon } = this;
+    const cards = strengthAchCards(this.record, this.units);
+    if (!cards.length) return null;
+    return h('div', { class: 'ach', role: 'list' }, cards.map((c) => h('article', { class: 'card ach__card', role: 'listitem' },
+      h('span', { class: 'ach__ic', 'aria-hidden': 'true' }, icon(c.icon)),
+      h('span', { class: 'ach__k' }, c.k),
+      h('span', { class: 'ach__v' }, c.v),
+      c.d && h('span', { class: 'ach__d' }, c.d))));
+  }
+
+  insightCard(hideTitle) {
+    const { h, icon } = this;
+    const title = hideTitle ? '' : this.insight.title;
+    if (!title && !this.insight.sentence) return null;
+    return h('section', { class: 'card card--accent insight' },
+      h('span', { class: 'insight__ic', 'aria-hidden': 'true' }, icon('sparkle')),
+      title && h('h2', { class: 'insight__title' }, title),
+      this.insight.sentence && h('p', { class: 'insight__text' }, this.insight.sentence));
+  }
+
+  hrCard() {
+    const { h } = this;
+    const s = isObj(this.record.summary) ? this.record.summary : {};
+    if (!isNum(s.avgHr) || hrSeconds(s) < HR_CARD_MIN_SEC) return null;
+    const stats = hrStats(s).filter((x) => x.value !== DASH);
+    return this.card(t('sum.card.hr'),
+      h('div', { class: 'stats4' }, stats.map((info) => h('div', { class: 'stat', role: 'group',
+        'aria-label': t('sr.tile', { label: info.label, value: info.value, unit: info.unit || null, est: null }) },
+      h('div', { class: 'stat__val', 'aria-hidden': 'true' }, info.value, info.unit && h('span', { class: 'stat__unit' }, info.unit)),
+      h('div', { class: 'stat__label', 'aria-hidden': 'true' }, info.label)))),
+      this.record.sources?.hr === 'strap' && this.dqLine(t('dq.hrStrap')));
+  }
+
+  dqLine(text) {
+    return this.h('p', { class: 'dq' }, this.icon('info'), this.h('span', null, text));
+  }
+
+  notesCard() {
+    const { h } = this;
+    const id = `str-notes-${String(this.record.id).replace(/[^A-Za-z0-9_-]/g, '')}`;
+    this.notesEl = h('textarea', { class: 'input notes', placeholder: t('notes.placeholder'), maxlength: String(NOTES_MAX),
+      rows: '3', 'aria-labelledby': id, value: typeof this.record.notes === 'string' ? this.record.notes : '',
+      onInput: () => { this.notesDirty = true; }, onBlur: () => this.saveNotes() });
+    return h('section', { class: 'card' }, h('header', { class: 'card__head' },
+      h('h2', { class: 'card__title', id }, t('sum.card.notes'))), this.notesEl);
+  }
+
+  saveNotes() {
+    if (!this.notesDirty || !this.notesEl) return;
+    this.notesDirty = false;
+    const notes = this.notesEl.value.slice(0, NOTES_MAX);
+    if (notes === (this.record.notes ?? '')) return;
+    this.record = { ...this.record, notes };
+    this.writeRecord({ notes }).catch(() => { this.notesDirty = true; });
+  }
+
+  aboutCard() {
+    const lines = strengthAboutLines(this.record, this.units);
+    return lines.length ? this.card(t('sum.card.about'), lines.map((line) => this.dqLine(line))) : null;
+  }
+
+  footer() {
+    const { h, icon } = this;
+    return h('div', { class: 'stack' },
+      !this.isSummary && this.canAgain() && h('button', { class: 'btn btn--ghost btn--block', type: 'button',
+        onClick: () => this.doAgain() }, icon('refresh'), t('ssum.again')),
+      h('button', { class: 'btn btn--danger btn--block', type: 'button', onClick: () => this.deleteRecord() },
+        icon('trash'), t(this.strength ? 'ssum.delete' : 'ssum.deleteOther')));
+  }
+
+  // ---- navigation ------------------------------------------------------------------------------------------------
+
+  /** ✕ / Done: back where the workout started (the entry under the summary), else the Workouts tab. */
+  done() {
+    this.saveNotes();
+    const depth = globalThis.history?.state?.mDepth;
+    if (isNum(depth) && depth > 0) this.ctx.router.back();
+    else this.ctx.router.go('#/workouts', { replace: true });
+  }
+
+  /** The workout this record ran, as the Workouts tab knows it (a library or own workout), else null. */
+  knownWorkout() {
+    const w = this.record.strength?.workout;
+    const id = typeof w?.id === 'string' ? w.id : null;
+    if (!id) return null;
+    const own = this.ctx.library?.get?.()?.workouts;
+    return strengthWorkoutById(id) ?? (Array.isArray(own) ? own.find((x) => x?.id === id) : null) ?? null;
+  }
+
+  canAgain() {
+    return this.strength && !isDemo(this.record) && isObj(this.record.strength?.workout);
+  }
+
+  /** "Do it again": its workout page; a workout that is gone starts again from the record (PLAN §4.8). */
+  doAgain() {
+    const known = this.knownWorkout();
+    if (known) {
+      this.ctx.router.go(`#/workout/${encodeURIComponent(known.id)}`);
+      return;
+    }
+    const ok = this.ctx.train?.start?.({ workout: this.record.strength.workout, from: globalThis.location?.hash ?? null });
+    if (!ok) this.ctx.ui.toast(t('ssum.againBusy'));
+  }
+
+  // ---- sheets -----------------------------------------------------------------------------------------------------
+
+  openSheet(content, opts) {
+    let close = null;
+    const onClose = (reason) => {
+      this.closers.delete(close);
+      opts?.onClose?.(reason);
+    };
+    close = this.ctx.ui.sheet(content, { ...opts, onClose });
+    this.closers.add(close);
+    return close;
+  }
+
+  menuRow(iconName, label, onClick, danger = false) {
+    const { h, icon } = this;
+    return h('button', { class: ['list-row', danger && 'list-row--danger'], type: 'button', onClick },
+      icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
+  }
+
+  openMenuSheet(title, rows) {
+    let close = () => {};
+    const list = this.h('div', { class: 'list' }, rows.filter(Boolean).map(([ic, label, fn, danger]) =>
+      this.menuRow(ic, label, () => { close(); fn(); }, danger)));
+    close = this.openSheet(list, { title, cls: 'sheet--menu' });
+  }
+
+  openShareSheet() {
+    this.openMenuSheet(t('sum.share'), [['copy', t('sum.export.copy'), () => this.copySummary()]]);
+  }
+
+  openMenu() {
+    this.openMenuSheet(strengthName(this.record), [
+      ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
+      this.canAgain() && ['refresh', t('ssum.again'), () => this.doAgain()],
+      ['copy', t('sum.export.copy'), () => this.copySummary()],
+      ['trash', t(this.strength ? 'ssum.delete' : 'ssum.deleteOther'), () => this.deleteRecord(), true],
+    ]);
+  }
+
+  openRename() {
+    const { h } = this;
+    const auto = strengthName({ ...this.record, name: null });
+    const title = t(this.strength ? 'ssum.rename' : 'ssum.renameOther');
+    const input = h('input', { class: 'input', type: 'text', maxlength: String(NAME_MAX), value: strengthName(this.record),
+      placeholder: auto, 'aria-label': title, autocomplete: 'off', enterkeyhint: 'done', spellcheck: 'false' });
+    let close = () => {};
+    const commit = () => {
+      close();
+      this.rename(cleanRideName(input.value, auto), auto);
+    };
+    const form = h('form', { onSubmit: (e) => { e.preventDefault(); commit(); } }, input);
+    const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: commit }, t('common.save'));
+    close = this.openSheet(form, { title, actions: save, initialFocus: input });
+    input.select?.();
+  }
+
+  /** A rename stores the typed text; the automatic name (or an empty field) stores null, so it stays automatic. */
+  rename(text, auto) {
+    const name = text === auto ? null : text;
+    if (name === (this.record.name ?? null)) return;
+    const before = this.record.name ?? null;
+    this.record = { ...this.record, name };
+    for (const el of this.nameEls) el.textContent = strengthName(this.record);
+    this.writeRecord({ name }).catch(() => {
+      if (!this.alive) return;
+      this.record = { ...this.record, name: before };
+      for (const el of this.nameEls) el.textContent = strengthName(this.record);
+    });
+  }
+
+  /** The set editor (`.sheet--sets`): each set of one exercise with steppers; the change is saved when it closes. */
+  openSetEditor(ex) {
+    const { h, icon } = this;
+    const all = this.record.strength?.sets ?? [];
+    const idx = all.map((s, i) => [s, i]).filter(([s]) => isObj(s) && s.ex === ex);
+    if (!idx.length) return;
+    const edits = new Map();
+    const units = this.units;
+    // sets numbered in the order done (a circuit's rounds each log "set 1 of 1"); both sides of one set share it
+    const order = [];
+    const ordinal = (s) => {
+      const key = `${s.block}|${s.round}|${s.set}`;
+      if (!order.includes(key)) order.push(key);
+      return order.indexOf(key) + 1;
+    };
+    const workout = this.record.strength?.workout ?? null;
+    const lines = idx.map(([s, i]) => {
+      const sideKey = s.side === 'L' || s.side === 'R' ? `ssum.sets.side.${s.side}` : null;
+      const label = t(sideKey ? 'ssum.sets.setSide' : 'ssum.sets.set', { at: ordinal(s), side: sideKey ? t(sideKey) : null });
+      const shown = { units, pair: pairOf(s, workout) };
+      const fields = setFields(s).map((f) => {
+        let value = f.field === 'band' ? s.band.level : f.field === 'kg' ? s.kg : pos(s[f.field]);
+        const imperialKg = f.field === 'kg' && units === 'imperial';
+        const text = h('span', { class: 'num-stepper__value u-num', 'aria-live': 'polite' }, setFieldText(f.field, value, shown));
+        const step = (dir) => {
+          let next;
+          if (imperialKg) next = lbToKg(Math.round(kgToLb(value)) + dir);       // whole pounds, stored in kg
+          else next = Math.round((value + dir * f.step) * 100) / 100;
+          next = Math.max(f.min, Math.min(f.max, next));
+          if (next === value) return;
+          value = next;
+          text.textContent = setFieldText(f.field, value, shown);
+          edits.set(i, { ...(edits.get(i) ?? {}), [f.field]: value });
+        };
+        const fieldLabel = t(`ssum.sets.${f.field}`);
+        return h('div', { class: 'str-sets__field', role: 'group', 'aria-label': `${label} · ${fieldLabel}` },
+          h('span', { class: 'str-sets__label' }, fieldLabel),
+          h('div', { class: 'num-stepper' },
+            h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.less'), onClick: () => step(-1) },
+              icon('minus')),
+            text,
+            h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.more'), onClick: () => step(1) },
+              icon('plus'))));
+      });
+      return h('div', { class: 'str-sets__set' }, h('p', { class: 'str-sets__head' }, label), fields);
+    });
+    let close = () => {};
+    const done = h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => close() }, t('common.done'));
+    close = this.openSheet(h('div', { class: 'str-sets' }, h('p', { class: 'sheet__lead' }, t('ssum.sets.lead')), lines), {
+      title: exerciseName(ex, this.record.strength?.workout), cls: 'sheet--sets', actions: done,
+      onClose: () => { if (edits.size) this.saveSets(edits); },
+    });
+  }
+
+  saveSets(edits) {
+    const before = this.record;
+    const next = applySetEdits(before, edits, { profile: this.ctx.settings?.profile ?? null, streams: this.streams,
+      records: this.records });
+    const patch = { strength: next.strength, summary: next.summary, sources: next.sources, achievements: next.achievements };
+    this.record = next;
+    this.render();
+    this.writeRecord(patch).then(() => {
+      if (this.alive) this.ctx.ui.toast(t('ssum.sets.saved'));
+    }, () => {
+      if (!this.alive) return;
+      this.record = before;
+      this.render();
+    });
+  }
+
+  copySummary() {
+    const text = strengthSummaryText(this.record, this.units);
+    const clip = globalThis.navigator?.clipboard;
+    if (typeof clip?.writeText !== 'function') {
+      this.fail();
+      return;
+    }
+    clip.writeText(text).then(() => this.ctx.ui.toast(t('sum.export.copied')), (err) => this.fail(err));
+  }
+
+  // ---- delete -----------------------------------------------------------------------------------------------------
+
+  async deleteRecord() {
+    const ok = await this.ctx.ui.confirm({ title: t(this.strength ? 'ssum.deleteConfirm' : 'ssum.deleteOtherConfirm'),
+      okText: t(this.strength ? 'ssum.delete' : 'ssum.deleteOther'), danger: true });
+    if (!ok || !this.alive) return;
+    const ctx = this.ctx;
+    const id = this.record.id;
+    let removed;
+    try {
+      removed = await ctx.db.rides.delete(id);
+    } catch (err) {
+      this.fail(err);
+      return;
+    }
+    if (!removed?.ride) removed = { ride: this.record, streams: this.streams };
+    this.notesDirty = false;
+    ctx.events?.emit('ride-deleted', { id, ride: removed.ride });
+    const here = this.isSummary ? `#/ride/${encodeURIComponent(id)}?new=1` : `#/ride/${encodeURIComponent(id)}`;
+    const to = this.isSummary ? '#/workouts' : '#/history';
+    ctx.router.go(to, { replace: true });
+    ctx.ui.toast(t(this.strength ? 'ssum.deleted' : 'ssum.deletedOther'), { action: { label: t('common.undo'), onClick: async () => {
+      try {
+        await ctx.db.rides.put(removed.ride, removed.streams ?? null);
+      } catch {
+        ctx.ui.toast(t('err.generic'), { kind: 'error' });
+        return;
+      }
+      ctx.events?.emit('ride-saved', { id: removed.ride.id, ride: removed.ride, restored: true });
+      if ((globalThis.location?.hash || '') === to) ctx.router.go(here);
+    } } });
+  }
+
+  // ---- plumbing ---------------------------------------------------------------------------------------------------
+
+  /** Queue a rides.update() (one write at a time) and announce it; rejects (after a toast) when it fails. */
+  writeRecord(patch) {
+    const ctx = this.ctx;
+    const id = this.record.id;
+    const run = this.writes.then(() => ctx.db.rides.update(id, patch));
+    this.writes = run.catch(() => {});
+    return run.then((saved) => {
+      if (saved) ctx.events?.emit('ride-updated', { id, ride: saved });
+      return saved;
+    }, (err) => {
+      this.fail(err);
+      throw err;
+    });
+  }
+
+  fail(err) {
+    if (err) console.warn('[strength-detail]', err);
+    this.ctx.ui.toast(t('err.generic'), { kind: 'error' });
+  }
+
+  destroy() {
+    if (!this.alive) return;
+    this.saveNotes();
+    this.alive = false;
+    document.removeEventListener('visibilitychange', this.onHidden);
+    if (typeof this.offUpdated === 'function') this.offUpdated();
+    for (const close of [...this.closers]) {
+      try { close('close'); } catch { /* already closed */ }
+    }
+    this.closers.clear();
+    this.notesEl = null;
+  }
 }

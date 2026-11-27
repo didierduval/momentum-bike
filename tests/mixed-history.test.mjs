@@ -175,13 +175,14 @@ test('the Monday recap: the weekly minutes, every kind\'s time, rides\' count an
   assert.equal(r.movingSec, (30 + 25 + 20 + 10 + 6 + 15) * 60, 'time: every kind\'s active time');
   assert.equal(r.distanceM, 20_000, 'distance: the two rides\' (the newer kind\'s 4 km is not riding)');
   assert.equal(r.prevMinutes, 90);
-  assert.equal(HC.recapCopy(r).totals, '2 rides · 1 h 46 min · 20.0 km');
-  // a week of workouts only has a recap too, with its time alone
+  // 2.0 H10: the counted workouts beside the rides (History's mixed week header, PLAN §9)
+  assert.equal(HC.recapCopy(r).totals, '2 rides · 1 workout · 1 h 46 min · 20.0 km');
+  // a week of workouts only has a recap too: its workouts and time
   const only = HC.lastWeekRecap([workout(at(2026, 11, 24, 18), { active: 30, work: 12, hr: 118 }),
     ride(at(2026, 11, 10, 18))], { now, weeklyMinutes: 150 });
   assert.deepEqual([only.rides, only.workouts, only.minutes, only.movingSec, only.avgHr], [0, 1, 12, 1800, 118]);
   assert.deepEqual(HC.recapCopy(only), { title: 'Last week · 23–29 Nov', goal: '12 of 150 min', met: false,
-    totals: '30 min · avg 118 bpm', coach: HC.recapCopy(only).coach });
+    totals: '1 workout · 30 min · avg 118 bpm', coach: HC.recapCopy(only).coach });
   assert.equal(HC.lastWeekRecap([rowing(at(2026, 11, 24, 18)), workout(at(2026, 11, 24, 9), { demo: true })], { now }),
     null, 'nothing that counts toward the weekly minutes: no recap');
   assert.equal(HC.lastWeekRecap([workout(at(2026, 11, 25, 7), { work: 4, sets: 2 })], { now })?.minutes, 4,

@@ -3,15 +3,20 @@
 // month at a time as the list scrolls; long-press row actions (rename, TCX, CSV, delete + Undo); backup (built when
 // tapped; Web Share .txt, else a .json download) and restore (file → Merge / Replace sheet). Demo rides are listed,
 // never counted. Pure helpers are exported for tests/history-logic.test.mjs; the view reaches the app only via `ctx`.
+// 2.0 (PLAN §4.8, UX §5.5): workouts beside the rides — All · Rides · Workouts chips (`?type=`, once both kinds
+// exist), the month card by filter, a drawn square on workout days (a legend of both marks), the week header with
+// both counts, workout rows (tests/strength-log.test.mjs), rides-only exports, and a restore that brings the library.
 
 import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
-import { parseBackup as parseBackupText } from '../../data/db.js';
+import { isDemo, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { parseBackup as parseBackupText, restoredLibrary } from '../../data/db.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
 import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
+import { strengthBadges, strengthName } from './strength-detail.js';
 
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
@@ -25,6 +30,118 @@ const HIGHLIGHT_MS = 1000;          // calendar tap → the ride row is highligh
 const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight starts counting
 const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
 const BADGE = { pr: ['badge--pr', 'hist.pr'], goal: ['badge--goal', 'hist.goal'], demo: ['badge--demo', 'hist.demo'] };
+
+/** The History filters (2.0, `?type=`): every record, rides, every other kind ("Workouts"). */
+export const HISTORY_TYPES = Object.freeze(['all', 'rides', 'workouts']);
+
+/**
+ * Which kinds a history holds: rides, and records of any other kind (workouts; a newer app's kinds too).
+ * @param {object[]} records
+ * @returns {{ rides: boolean, workouts: boolean, both: boolean }}
+ */
+export function kindsPresent(records) {
+  const list = Array.isArray(records) ? records : [];
+  const rides = list.some((r) => isRide(r));
+  const workouts = list.some((r) => isWorkout(r));
+  return { rides, workouts, both: rides && workouts };
+}
+
+/**
+ * The filter shown: the route's `type` when the history holds both kinds (the chips show only then), else 'all'.
+ * @param {unknown} type the `?type=` value
+ * @param {object[]} records
+ * @returns {'all'|'rides'|'workouts'}
+ */
+export function historyType(type, records) {
+  return HISTORY_TYPES.includes(type) && kindsPresent(records).both ? type : 'all';
+}
+
+/**
+ * The records a filter lists: all, rides only, or every other kind.
+ * @param {object[]} records
+ * @param {'all'|'rides'|'workouts'} type
+ */
+export function filterByType(records, type) {
+  const list = Array.isArray(records) ? records : [];
+  if (type === 'rides') return list.filter((r) => isRide(r));
+  if (type === 'workouts') return list.filter((r) => isWorkout(r));
+  return list;
+}
+
+/** A record's name in the list: a ride's (detail.displayName), a workout's (strength-detail.strengthName). */
+export function recordName(record) {
+  return isRide(record) ? displayName(record) : strengthName(record);
+}
+
+/**
+ * The month card's four cells by filter (UX §5.5, PLAN §4.8): All → ACTIVITIES · TIME · KM · KCAL once the history
+ * holds another kind than rides (a session counts once), else the 1.x RIDES; Rides → RIDES · TIME · KM · KCAL;
+ * Workouts → WORKOUTS · TIME · REPS · KCAL. TIME and KCAL are every listed kind's; the view draws TIME and KM.
+ * @param {ReturnType<typeof rideTotals>} cur the month's rideTotals() of the listed records
+ * @param {'all'|'rides'|'workouts'} type
+ * @param {{ mixed?: boolean, rides?: boolean }} [opts] mixed: the history holds a record that is not a ride; rides:
+ *   it holds a ride (a history of workouts only shows the Workouts cells: no "0.0 KM")
+ * @returns {{ count: { value: string, label: string }, third: 'distance'|'reps', reps: string }}
+ */
+export function monthCells(cur, type, { mixed = false, rides = true } = {}) {
+  if (type === 'workouts' || (type === 'all' && mixed && !rides)) {
+    return { count: { value: fmtInt(cur?.workouts ?? 0), label: t('hist.month.workouts') }, third: 'reps',
+      reps: fmtInt(cur?.reps ?? 0) };
+  }
+  if (type === 'all' && mixed) {
+    return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
+  }
+  return { count: { value: String(cur?.rides ?? 0), label: t('hist.month.rides') }, third: 'distance', reps: '' };
+}
+
+/**
+ * The week header's totals (UX §5.5): a week of rides only as in 1.x ("3 rides · 1 h 38 min · 32.5 km"); a week
+ * with another kind "2 rides · 1 workout · 1 h 38 min · 32.5 km" — zero counts left out, the distance only with a ride.
+ * @param {ReturnType<typeof weekSummary>} w
+ * @param {'metric'|'imperial'} [units]
+ * @returns {string}
+ */
+export function weekTotalsText(w, units = 'metric') {
+  const time = fmtMinutes(w?.seconds);
+  if (!w?.mixed) return t('hist.week.totals', { n: w?.rides, time, distance: distanceText(w?.distance, units, true) });
+  return t('hist.week.totalsMixed', {
+    rides: w.rides > 0 ? t('unit.rides', { n: w.rides }) : null,
+    workouts: w.workouts > 0 ? t('hist.count.workouts', { n: w.workouts }) : null,
+    time, distance: w.rides > 0 ? distanceText(w.distance, units, true) : null,
+  });
+}
+
+/**
+ * A workout row (UX §5.5, PLAN §4.8): the name and badges, "21:40 · 24:10 · 6 exercises", the KPI "210 reps" (sets
+ * when no set counts reps) over "152 kcal"; another kind "Activity" with "21:40 · 24:10" and its calories. The
+ * accessible name begins with the kind ("Strength workout").
+ * @param {object} record a record that is not a ride
+ * @returns {{ name: string, kind: string, meta: string, kpi: string|null, sub: string|null, badges: string[],
+ *   strength: boolean }}
+ */
+export function workoutRowModel(record) {
+  const s = record?.summary && typeof record.summary === 'object' ? record.summary : {};
+  const strength = isStrength(record);
+  const sets = Array.isArray(record?.strength?.sets) ? record.strength.sets.filter((x) => x && typeof x.ex === 'string') : [];
+  const clock = keepTogether(fmtClock(record?.startedAt));
+  const time = fmtDuration(isNum(s.movingSec) && s.movingSec >= 0 ? s.movingSec : 0);
+  const reps = isNum(s.reps) && s.reps > 0 ? s.reps : 0;
+  const done = isNum(s.sets) && s.sets >= 0 ? s.sets : sets.filter((x) => x.status === 'done' || x.status === 'partial').length;
+  let kpi = null;
+  if (strength) kpi = reps > 0 ? t('ssum.val.reps', { n: reps }) : t('ssum.val.sets', { n: done });
+  const kcal = isNum(s.kcal) ? `${fmtInt(s.kcal)} ${t('unit.kcal')}` : null;
+  return {
+    name: strengthName(record),
+    kind: t(strength ? 'hist.row.kind.strength' : 'hist.row.kind.other'),
+    meta: strength ? t('hist.row.strength', { clock, time, n: new Set(sets.map((x) => x.ex)).size })
+      : t('hist.row.other', { clock, time }),
+    kpi: kpi ?? kcal,
+    sub: kpi ? kcal : null,
+    // a completed workout is the usual case: its GOAL badge shows on the detail, never in the list (UX §5.5)
+    badges: strengthBadges(record).filter((b) => b !== 'goal'),
+    strength,
+  };
+}
 
 // ---- pure helpers -----------------------------------------------------------------------------------------
 
@@ -61,12 +178,14 @@ export function weekdayLetters(locale = DATE_LOCALE) {
 
 /**
  * The 42 cells (6 Monday-first weeks) of the month calendar (UX §10.10). `ride` = a non-demo ride that day
- * (.has-ride), `demo` = only demo rides (.has-demo); `out` = another month (empty cell); rideIds newest first.
+ * (.has-ride), 2.0 `workout` = a non-demo record of another kind (.has-workout, a drawn square), `demo` = only demo
+ * records (.has-demo); `out` = another month (empty cell); rideIds (every record of the day) newest first, with
+ * `rides`, `workouts` (strength) and `others` counting them for the cell's label.
  * @param {number} monthMs any time in the month
- * @param {object[]} rides
+ * @param {object[]} rides every listed record
  * @param {number} [now]
  * @returns {{ ms: number, key: string, day: number, out: boolean, today: boolean, future: boolean, ride: boolean,
- *   demo: boolean, rideIds: string[] }[]}
+ *   workout: boolean, demo: boolean, rideIds: string[], rides: number, workouts: number, others: number }[]}
  */
 export function calendarCells(monthMs, rides, now = Date.now()) {
   const first = new Date(monthStart(monthMs));
@@ -85,9 +204,12 @@ export function calendarCells(monthMs, rides, now = Date.now()) {
     const key = localDayKey(d.getTime());
     const out = d.getMonth() !== first.getMonth();
     const list = out ? [] : byDay.get(key) ?? [];
-    const real = list.some((r) => !isDemoRide(r));
+    const ride = list.some((r) => isRide(r) && !isDemoRide(r));
+    const workout = list.some((r) => !isRide(r) && !isDemoRide(r));
     cells.push({ ms: d.getTime(), key, day: d.getDate(), out, today: key === todayKey, future: key > todayKey,
-      ride: real, demo: !real && list.length > 0, rideIds: list.map((r) => r.id) });
+      ride, workout, demo: !ride && !workout && list.length > 0, rideIds: list.map((r) => r.id),
+      rides: list.filter((r) => isRide(r)).length, workouts: list.filter((r) => isStrength(r)).length,
+      others: list.filter((r) => !isRide(r) && !isStrength(r)).length });
   }
   return cells;
 }
@@ -144,28 +266,35 @@ export function chunkByMonth(groups) {
 }
 
 /**
- * Week header numbers (UX §5.5 item 2) from the non-demo rides of one ISO week: moving minutes vs the weekly goal,
- * totals, and 7 day bars with height = minutes ÷ max(60, the week's top day).
- * @param {object[]} weekRides
+ * Week header numbers (UX §5.5 item 2) from the non-demo records of one ISO week: weekly-goal minutes vs the weekly
+ * goal (rides' moving time, workouts' work time: insights.weekProgress), totals, and 7 day bars with height =
+ * minutes ÷ max(60, the week's top day). 2.0: `workouts` (counted workouts), `activities`, `mixed` (a record that is
+ * not a ride); under a filter the goal bar and its badge still read the whole week (`goalRecords`).
+ * @param {object[]} weekRides the week's listed records
  * @param {number} monday local midnight of the week's Monday
  * @param {number} weeklyMinutes settings.goals.weeklyMinutes
  * @param {number} [now]
+ * @param {{ goalRecords?: object[]|null }} [opts] every record of the week, whatever the filter
  */
-export function weekSummary(weekRides, monday, weeklyMinutes, now = Date.now()) {
+export function weekSummary(weekRides, monday, weeklyMinutes, now = Date.now(), { goalRecords = null } = {}) {
   const m = new Date(monday);
   const noon = new Date(m.getFullYear(), m.getMonth(), m.getDate(), 12).getTime();
   const wp = weekProgress(weekRides, weeklyMinutes, noon);
+  const goal = Array.isArray(goalRecords) ? weekProgress(goalRecords, weeklyMinutes, noon) : wp;
   const totals = rideTotals(weekRides, { from: monday, to: addDays(monday, 7) });
   const todayKey = localDayKey(now);
   const top = Math.max(60, ...wp.days.map((d) => d.minutes));
   return {
-    minutes: wp.minutes,
-    goal: wp.goal,
-    met: wp.met,
-    share: Math.min(1, wp.minutes / wp.goal),
+    minutes: goal.minutes,
+    goal: goal.goal,
+    met: goal.met,
+    share: Math.min(1, goal.minutes / goal.goal),
     rides: totals.rides,
     seconds: totals.seconds,
     distance: totals.distance,
+    workouts: totals.workouts,
+    activities: totals.activities,
+    mixed: (Array.isArray(weekRides) ? weekRides : []).some((r) => r && !isRide(r) && !isDemo(r)),
     days: wp.days.map((d) => ({ date: d.date, minutes: d.minutes, h: Math.min(1, d.minutes / top),
       today: d.date === todayKey, future: d.date > todayKey })),
   };
@@ -308,6 +437,34 @@ async function shareFile({ text, name, type }, title) {
   }
 }
 
+/**
+ * 2.0 (D33): the library a restore brings (importBackup returns it and never writes it) — db.restoredLibrary()
+ * decides with this phone's: Merge adds the file's items, Replace takes the file's; null (no library in the file, or
+ * either side saved by a newer Momentum) leaves the phone's exactly as stored, never written back.
+ * @param {object} ctx app context (ctx.library)
+ * @param {unknown} incoming importBackup()'s `library`
+ * @param {'merge'|'replace'} mode
+ * @returns {Promise<boolean>} whether a library was written
+ */
+export async function restoreLibrary(ctx, incoming, mode) {
+  if (!ctx?.library || typeof ctx.library.update !== 'function' || incoming === undefined || incoming === null) return false;
+  let next = null;
+  try {
+    next = restoredLibrary(ctx.library.get?.() ?? null, incoming, mode);
+  } catch (err) {
+    console.warn('[history] restore library', err);
+    return false;
+  }
+  if (!next || typeof next !== 'object') return false;
+  try {
+    await ctx.library.update(() => next);
+    return true;
+  } catch (err) {
+    console.warn('[history] restore library', err);
+    return false;
+  }
+}
+
 /** Resolve after the next frame (or 60 ms without frames), so a busy state paints before a long synchronous job. */
 function nextPaint() {
   return new Promise((resolve) => {
@@ -324,11 +481,14 @@ function nextPaint() {
 const memory = { monthMs: null, chunks: 0, scrollTop: 0, at: 0 };
 
 class HistoryView {
-  constructor(root, ctx) {
+  constructor(root, ctx, params = {}) {
     this.root = root;
     this.ctx = ctx;
     this.alive = true;
-    this.rides = [];
+    this.rides = [];             // every record (2.0: rides and workouts); `list` is what the filter shows
+    this.list = [];
+    this.wantType = typeof params?.query?.type === 'string' ? params.query.type : 'all';
+    this.type = 'all';
     this.error = null;
     this.loaded = false;
     this.offs = [];
@@ -383,6 +543,8 @@ class HistoryView {
     }
     if (!this.alive) return;
     this.rides = Array.isArray(rides) ? rides.filter((r) => r && isNum(r.startedAt)) : [];
+    this.type = historyType(this.wantType, this.rides);
+    this.list = filterByType(this.rides, this.type);
     this.loaded = true;
     this.render();
     if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
@@ -403,21 +565,36 @@ class HistoryView {
       this.body.append(this.emptyState(t('hist.empty.body'), true));
       return;
     }
-    const oldest = Math.min(...this.rides.map((r) => r.startedAt));
+    const oldest = Math.min(...this.list.map((r) => r.startedAt));
     this.monthMs = Math.min(monthStart(Date.now()), Math.max(monthStart(oldest), this.monthMs));
+    const chips = this.typeChips();
+    if (chips) this.body.append(chips);
     this.monthEl = this.monthCard();
     this.body.append(this.monthEl);
-    if (this.rides.every(isDemoRide)) {
+    if (this.list.every(isDemoRide)) {
       this.body.append(this.h('p', { class: 'dq' }, this.icon('info'), t('hist.demoOnly')));
     }
     this.listEl = this.h('div', { class: 'stack' });
     this.sentinel = this.h('div', { 'aria-hidden': 'true' });
     this.body.append(this.listEl, this.sentinel);
-    this.chunks = chunkByMonth(groupByWeek(this.rides));
+    this.chunks = chunkByMonth(groupByWeek(this.list));
     this.shown = 0;
     this.showMore(want);
     this.wireList();
     this.page.scrollTop = top;
+  }
+
+  /** 2.0: All · Rides · Workouts (`?type=`), only once the history holds both kinds; the route keeps the choice. */
+  typeChips() {
+    if (!kindsPresent(this.rides).both) return null;
+    const { h } = this;
+    const pick = (type) => {
+      if (type === this.type) return;
+      this.ctx.router.go(type === 'all' ? '#/history' : `#/history?type=${type}`, { replace: true });
+    };
+    return h('div', { class: 'chips hist-types', role: 'group', 'aria-label': t('hist.type.aria') },
+      HISTORY_TYPES.map((type) => h('button', { class: 'chip', type: 'button', dataset: { type },
+        aria: { pressed: String(type === this.type) }, onClick: () => pick(type) }, t(`hist.type.${type}`))));
   }
 
   emptyState(body, actions) {
@@ -448,10 +625,10 @@ class HistoryView {
     const prev = monthStart(m0, -1);
     const next = monthStart(m0, 1);
     const now = Date.now();
-    const cur = rideTotals(this.rides, { from: m0, to: next });
-    const before = rideTotals(this.rides, { from: prev, to: m0 });
+    const cur = rideTotals(this.list, { from: m0, to: next });
+    const before = rideTotals(this.list, { from: prev, to: m0 });
     const trend = monthTrend(cur.seconds, before.seconds);
-    const oldest = Math.min(...this.rides.map((r) => r.startedAt));
+    const oldest = Math.min(...this.list.map((r) => r.startedAt));
     const canPrev = prev >= monthStart(oldest);
     const canNext = next <= monthStart(now);
     const stat = (value, label) => h('div', { class: 'stat' }, h('div', { class: 'stat__val' }, value),
@@ -459,6 +636,10 @@ class HistoryView {
     const time = durationParts(cur.seconds).flatMap((p, i) => [i ? ' ' : null, p.value,
       p.unit && h('span', { class: 'stat__unit' }, p.unit)]);
     const dist = shortDistance(cur.distance, units);
+    // 2.0: the cells follow the filter (ACTIVITIES · TIME · KM · KCAL, RIDES …, WORKOUTS · TIME · REPS · KCAL)
+    const kinds = kindsPresent(this.rides);
+    const cells = monthCells(cur, this.type, { mixed: kinds.workouts, rides: kinds.rides });
+    const third = cells.third === 'reps' ? stat(cells.reps, t('hist.month.reps')) : stat(dist.value, t(`unit.${dist.unit}`));
     const navBtn = (dir, ok, target, ic) => h('button', {
       class: 'icon-btn', type: 'button', disabled: !ok, dataset: { dir },
       'aria-label': t(`hist.month.${dir}`, { month: monthLabel(target, DATE_LOCALE) }),
@@ -470,27 +651,38 @@ class HistoryView {
         h('div', { class: 'month__nav' }, navBtn('prev', canPrev, prev, 'chevron-left'),
           navBtn('next', canNext, next, 'chevron-right'))),
       h('div', { class: 'month__stats' },
-        stat(String(cur.rides), t('hist.month.rides')),
+        stat(cells.count.value, cells.count.label),
         stat(time, t('hist.month.time')),
-        stat(dist.value, t(`unit.${dist.unit}`)),
+        third,
         stat(fmtInt(cur.kcal), t('hist.month.kcal'))),
       trend && h('p', { class: 'month__trend' }, this.icon(trend.dir === 'up' ? 'arrow-up' : 'arrow-down'),
         t('hist.month.trend', { pct: trend.pct, month: monthNameFmt.format(prev) })),
-      this.calendar(m0, now));
+      this.calendar(m0, now),
+      this.type === 'all' && kindsPresent(this.rides).both && this.legend());
+  }
+
+  /** 2.0: the two drawn marks and their words (shape and word, never colour alone; UX §5.5). */
+  legend() {
+    const { h } = this;
+    return h('p', { class: 'cal-legend', 'aria-hidden': 'true' },
+      h('span', { class: 'cal-legend__item cal-legend__item--ride' }, t('hist.legend.ride')),
+      h('span', { class: 'cal-legend__item cal-legend__item--workout' }, t('hist.legend.workout')));
   }
 
   calendar(m0, now) {
     const { h } = this;
     const letters = dayLetters();
-    const cells = calendarCells(m0, this.rides, now);
+    const cells = calendarCells(m0, this.list, now);
     return h('div', { class: 'cal' },
       letters.map((l) => h('span', { class: 'cal__dow', 'aria-hidden': 'true' }, l)),
       cells.map((c) => {
         if (c.out) return h('span', { class: 'cal__day is-out', 'aria-hidden': 'true' });
-        const cls = ['cal__day', c.ride && 'has-ride', c.demo && 'has-demo', c.today && 'is-today',
-          c.future && 'is-future'];
+        const cls = ['cal__day', c.ride && 'has-ride', c.workout && 'has-workout', c.demo && 'has-demo',
+          c.today && 'is-today', c.future && 'is-future'];
         if (!c.rideIds.length) return h('span', { class: cls, 'aria-hidden': 'true' }, String(c.day));
-        const label = [dayLabel(c.ms, now), t('unit.rides', { n: c.rideIds.length }), c.demo && t('hist.demo')]
+        const label = [dayLabel(c.ms, now), c.rides > 0 && t('unit.rides', { n: c.rides }),
+          c.workouts > 0 && t('hist.count.workouts', { n: c.workouts }),
+          c.others > 0 && t('hist.count.activities', { n: c.others }), c.demo && t('hist.demo')]
           .filter(Boolean).join(' · ');
         return h('button', { class: cls, type: 'button', 'aria-label': label, dataset: { day: c.key },
           onClick: () => this.onDay(c) }, String(c.day));
@@ -531,25 +723,45 @@ class HistoryView {
   weekGroup(g, weekly, now) {
     const { h } = this;
     const units = this.ctx.settings?.units;
-    const w = weekSummary(g.rides, g.monday, weekly, now);
+    // the goal bar reads the whole week, whatever the filter (2.0: rides and workouts count toward it)
+    const all = this.type === 'all' ? null
+      : this.rides.filter((r) => r.startedAt >= g.monday && r.startedAt < addDays(g.monday, 7));
+    const w = weekSummary(g.rides, g.monday, weekly, now, { goalRecords: all });
     const titleKey = weekTitleKey(g.monday, now);
     const range = weekRangeLabel(g.monday, DATE_LOCALE);
-    const counted = w.rides > 0;
+    const counted = w.rides > 0 || w.activities > 0;
     const letters = dayLetters();
     const head = h('header', { class: 'wk__head' },
       h('h2', { class: 'wk__title' },
         titleKey ? [t(titleKey), h('span', { class: 'wk__range' }, range)] : range,
         w.met && h('span', { class: 'badge badge--goal' }, t('hist.goal'))),
-      counted && h('span', { class: 'wk__totals' }, t('hist.week.totals', {
-        n: w.rides, time: fmtMinutes(w.seconds), distance: distanceText(w.distance, units, true),
-      })));
+      counted && h('span', { class: 'wk__totals' }, weekTotalsText(w, units)));
     const bars = counted && h('div', { class: 'wkbars', 'aria-hidden': 'true' }, w.days.map((d, i) => h('div', {
       class: ['wkbars__col', d.today && 'is-today', d.future && 'is-future'],
     }, h('i', { class: 'wkbars__bar', style: { '--h': round3(d.h) } }), h('span', null, letters[i]))));
     const goal = counted && h('div', { class: 'wk__goal', style: { '--p': round3(w.share) }, role: 'img',
       'aria-label': weekGoalLabel(w, titleKey) });
     return h('section', { class: 'wk', dataset: { week: String(g.monday) } }, head, bars, goal,
-      g.rides.map((r) => this.rideRow(r)));
+      g.rides.map((r) => (isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
+  }
+
+  /** 2.0: a workout's row (`.ride-row--strength`): the dumbbell, name and badges, "21:40 · 24:10 · 6 exercises". */
+  workoutRow(record) {
+    const { h } = this;
+    const m = workoutRowModel(record);
+    const date = new Date(record.startedAt);
+    return h('a', { class: ['card', 'ride-row', 'ride-row--strength', !m.strength && 'ride-row--other'],
+      href: `#/ride/${encodeURIComponent(record.id)}`, dataset: { id: record.id } },
+    h('span', { class: 'u-sr' }, `${m.kind}, `),
+    h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
+      h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
+    h('span', { class: 'ride-row__main' },
+      h('span', { class: 'ride-row__name' }, this.icon(m.strength ? 'dumbbell' : 'clock', 'ride-row__kind'),
+        h('span', null, m.name), m.badges.map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
+      h('span', { class: 'ride-row__meta' }, m.meta)),
+    h('span', { class: 'ride-row__kpi' },
+      m.kpi && h('span', { class: 'ride-row__kpi-main' }, m.kpi),
+      m.sub && h('span', { class: 'ride-row__kpi-sub' }, m.sub)));
   }
 
   rideRow(ride) {
@@ -627,14 +839,17 @@ class HistoryView {
     const list = h('div', { class: 'list' }, rides.map((r) => h('button', {
       class: 'list-row', type: 'button',
       onClick: () => { close(); this.later(() => this.focusRide(r.id), 250); },
-    }, h('span', { class: 'list-row__main' },
-      h('span', { class: 'list-row__title' }, displayName(r)),
-      h('span', { class: 'list-row__sub' }, t('hist.row.meta', {
+    }, !isRide(r) && this.icon(isStrength(r) ? 'dumbbell' : 'clock', 'list-row__ic'),
+    h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, recordName(r)),
+      h('span', { class: 'list-row__sub' }, isRide(r) ? t('hist.row.meta', {
         clock: fmtClock(r.startedAt), time: fmtDuration(r.summary?.movingSec), distance: distanceText(r.summary?.distanceM, units),
-      }))),
-    rideBadges(r).includes('demo') && h('span', { class: 'badge badge--demo' }, t('hist.demo')),
+      }) : workoutRowModel(r).meta)),
+    isDemo(r) && h('span', { class: 'badge badge--demo' }, t('hist.demo')),
     this.icon('chevron-right', 'list-row__chev'))));
-    close = this.sheet(list, { title: t('hist.dayRides', { day: dayLabel(cell.ms) }), cls: 'sheet--menu' });
+    const title = rides.every((r) => isRide(r)) ? t('hist.dayRides', { day: dayLabel(cell.ms) })
+      : t('hist.dayAll', { day: dayLabel(cell.ms) });
+    close = this.sheet(list, { title, cls: 'sheet--menu' });
   }
 
   focusRide(id) {
@@ -657,8 +872,10 @@ class HistoryView {
     if (!ride) return;
     const { h } = this;
     const ex = this.ctx.exporter;
+    // 2.0: TCX and the ride CSV carry rides only (export.isRideExport; toTCX / toCSV refuse anything else)
+    const exportable = typeof ex?.isRideExport === 'function' ? ex.isRideExport(ride) : isRide(ride);
     const files = { tcx: null, csv: null };
-    const ready = Promise.resolve(this.ctx.db.streams.get(id)).then((streams) => {
+    const ready = !exportable ? Promise.resolve() : Promise.resolve(this.ctx.db.streams.get(id)).then((streams) => {
       files.tcx = { text: ex.toTCX(ride, streams), name: ex.rideFileName(ride, 'tcx'), type: ex.EXPORT_MIME.tcx };
       files.csv = { text: ex.toCSV(ride, streams), name: ex.rideFileName(ride, 'csv'), type: ex.EXPORT_MIME.csv };
     }).catch((err) => console.warn('[history] export', err));
@@ -668,10 +885,10 @@ class HistoryView {
     }, this.icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(key))));
     const list = h('div', { class: 'list' },
       item('edit', 'hist.row.sheet.rename', () => this.later(() => this.openRename(ride), 250)),
-      item('download', 'hist.row.sheet.tcx', () => this.exportFile(ride, files, ready, 'tcx')),
-      item('share', 'hist.row.sheet.csv', () => this.exportFile(ride, files, ready, 'csv')),
+      exportable && item('download', 'hist.row.sheet.tcx', () => this.exportFile(ride, files, ready, 'tcx')),
+      exportable && item('share', 'hist.row.sheet.csv', () => this.exportFile(ride, files, ready, 'csv')),
       item('trash', 'hist.row.sheet.delete', () => this.deleteRide(ride), true));
-    close = this.sheet(list, { title: displayName(ride), sub: dayLabel(ride.startedAt), cls: 'sheet--menu' });
+    close = this.sheet(list, { title: recordName(ride), sub: dayLabel(ride.startedAt), cls: 'sheet--menu' });
   }
 
   async exportFile(ride, files, ready, kind) {
@@ -692,16 +909,20 @@ class HistoryView {
   openRename(ride) {
     if (!this.alive) return;
     const { h } = this;
-    const auto = displayName({ startedAt: ride.startedAt, goal: ride.goal });
-    const input = h('input', { class: 'input', type: 'text', maxlength: NAME_MAX, value: displayName(ride),
-      placeholder: auto, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': t('rename.title') });
+    const bike = isRide(ride);
+    // 2.0: a workout's automatic name stays automatic (name null, PLAN §3.1)
+    const auto = bike ? displayName({ startedAt: ride.startedAt, goal: ride.goal }) : recordName({ ...ride, name: null });
+    const title = t(bike ? 'rename.title' : isStrength(ride) ? 'ssum.rename' : 'ssum.renameOther');
+    const input = h('input', { class: 'input', type: 'text', maxlength: NAME_MAX, value: recordName(ride),
+      placeholder: auto, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': title });
     const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('common.save'));
-    const close = this.sheet(h('div', { class: 'field' }, input), { title: t('rename.title'), actions: save,
+    const close = this.sheet(h('div', { class: 'field' }, input), { title, actions: save,
       initialFocus: input });
     const commit = async () => {
-      const name = cleanRideName(input.value, auto);
+      const typed = cleanRideName(input.value, auto);
       close();
-      if (name === displayName(ride)) return;
+      if (typed === recordName(ride)) return;
+      const name = !bike && typed === auto ? null : typed;
       try {
         const saved = await this.ctx.db.rides.update(ride.id, { name });
         this.ctx.events?.emit('ride-updated', { id: ride.id, ride: saved });
@@ -720,7 +941,11 @@ class HistoryView {
 
   async deleteRide(ride) {
     const ctx = this.ctx;
-    const ok = await ctx.ui.confirm({ title: t('sum.deleteConfirm'), okText: t('sum.delete'), danger: true });
+    // 2.0: a workout's own words (an unknown kind's too)
+    const copy = isRide(ride) ? ['sum.deleteConfirm', 'sum.delete', 'sum.deleted']
+      : isStrength(ride) ? ['ssum.deleteConfirm', 'ssum.delete', 'ssum.deleted']
+        : ['ssum.deleteOtherConfirm', 'ssum.deleteOther', 'ssum.deletedOther'];
+    const ok = await ctx.ui.confirm({ title: t(copy[0]), okText: t(copy[1]), danger: true });
     if (!ok) return;
     let removed;
     try {
@@ -731,7 +956,7 @@ class HistoryView {
     }
     if (!removed?.ride) removed = { ride, streams: null };
     ctx.events?.emit('ride-deleted', { id: ride.id, ride: removed.ride });
-    ctx.ui.toast(t('sum.deleted'), {
+    ctx.ui.toast(t(copy[2]), {
       action: {
         label: t('common.undo'),
         onClick: async () => {
@@ -920,6 +1145,7 @@ class HistoryView {
         patch = null;
       }
     }
+    await restoreLibrary(ctx, res.library, mode);
     ctx.events?.emit('ride-updated', { all: true, restored: true, count: res.added });
     const key = restoreToastKey({ restored: !!patch, hadSettings: !!res.settings });
     ctx.ui.toast(t(key, { added: res.added, skipped: res.skipped }));
@@ -984,10 +1210,11 @@ export default {
   /**
    * @param {HTMLElement} root view outlet
    * @param {object} ctx app context
+   * @param {{ query?: { type?: string } }} [params] 2.0: `?type=` all | rides | workouts
    */
-  mount(root, ctx) {
+  mount(root, ctx, params = {}) {
     active?.destroy();
-    active = new HistoryView(root, ctx);
+    active = new HistoryView(root, ctx, params ?? {});
   },
   unmount() {
     active?.destroy();

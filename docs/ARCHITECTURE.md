@@ -1232,7 +1232,17 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   attached at save (`insights.achievements()` gives a workout its week and streak ones, `strengthAchievements()` its
   exercise PRs), and `lastSets()` gives "last time" values to the player, the editor and the summary. The summary is
   saved first, then asks "How did it feel?". History gets kind rows, All · Rides · Workouts chips and calendar marks by
-  shape; Progress gets a strength segment in Minutes per week and Workouts and Reps rows in Totals. No copy attributes
+  shape; Progress gets a strength segment in Minutes per week and Workouts and Reps rows in Totals. **The log screens
+  (H10):** `views/detail.js` hands every non-ride record, with its streams and the history, to
+  `views/strength-detail.js` (summary and detail; pure helpers for every shown value, tests/strength-log.test.mjs); a
+  rating rebuilds only the load with `summarizeStrength(record, { rpe })` (a cleared rating gives back the `'est'` load),
+  the set editor derives the summary again with the profile and the streams and re-runs `strengthAchievements()`
+  (keeping the week and streak achievements); a ride's insight and "Apply to earlier rides" stay rides only. History
+  keeps its filter in the route (`#/history?type=rides|workouts`), counts the month card and the week header through
+  `rideTotals()` (`activities`, `workouts`, `reps`) and restores the library through `db.restoredLibrary()` and
+  `ctx.library.update()`, never writing back a newer one; Progress's chart weeks are `goalSec` (the ring's minutes)
+  split into `zoneSecs`, `noZoneSecs` and `strengthGoalSec` (the hatch, `charts.volume()`), its bike cards' "Ride 3
+  times" gate counts rides, and `js/ui/strength-cards.js` draws the strength card after Totals. No copy attributes
   the mixed weekly minutes to WHO; WHO is cited for what it says (150–300 minutes of moderate aerobic activity,
   strength on 2 or more days). Backups carry everything: records of every kind and the library, at schema 2, which
   1.5.0 restores (tests/backup-compat.test.mjs runs 1.5.0's own code); the repair pass (`js/data/strength-repair.js`)
