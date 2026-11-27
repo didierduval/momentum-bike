@@ -30,6 +30,7 @@ const PRECACHE = [
   './js/core/settings.js',
   './js/core/workouts.js',
   './js/core/workout-draft.js',
+  './js/core/plans.js',
   './js/ble/base.js',
   './js/ble/bike.js',
   './js/ble/gatt-queue.js',
@@ -69,6 +70,7 @@ const PRECACHE = [
   './js/ui/workout-panel.js',     // 1.3 guided workouts: the live panel
   './js/ui/workout-picker.js',    // 1.3 guided workouts: Today's ride, the Workouts sheet, the summary card
   './js/ui/workout-editor.js',
+  './js/ui/training-plan.js',
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

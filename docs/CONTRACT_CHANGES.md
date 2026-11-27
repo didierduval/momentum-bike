@@ -122,6 +122,15 @@ top of Knob levels) — it was 16 — and a ride resolves it against `bike.level
 also becomes the idle recorder's next goal (`setsRideGoal(patch)`, `js/app.js` `saveSettings`), so a goal saved there
 wins over a Today chip tapped earlier.
 
+1.3 training plans (`js/core/plans.js`, ARCHITECTURE §10 D22, UX §7.26) — what `training.plan` holds:
+`{ id, startedAt, days, done, skipped }` with `id` one of `PLANS` (`'get-started' | 'ride-45' | 'stamina-60' |
+'get-faster'`; an unknown id reads as no plan), `startedAt` = **noon of the plan's first day** in local time (the day
+the rider chose, not the moment of the tap; `newPlanState()`), `days` = the riding days (the sheet saves exactly as
+many as the plan's rides a week; scheduling copes with any number), `done` / `skipped` = session keys. A plan ride's
+workout (a ride goal's `workout`, so also the saved ride's `goal.workout`) has `source: 'plan'` and the id
+`'plan-<planId>-w<week>s<n>'` (e.g. `'plan-ride-45-w2s1'`), which is how a saved ride is matched to its session. No new
+settings key, kv record or ride field.
+
 ### 1.2 Validation (`mergeSettings`) — clamp or reset to default, never throw
 
 | Key | Type | Valid | Invalid → |
@@ -702,6 +711,8 @@ ctx.records                   // NEW { records, bests /* for setRecords */, nonD
 ctx.install                   // NEW { canPrompt, installed, prompt() → Promise<'accepted'|'dismissed'> }
 ctx.wake                      // NEW { held, refused }
 ctx.lastFinished              // NEW { rideId, finishedAt } | null
+ctx.saveSettings(patch)       // 1.3 (ARCHITECTURE §10 D22): a patch setting goals.ride outside a ride also sets the
+                              //     recorder's next-ride goal (syncsNextGoal), so it wins over an earlier ctx.setGoal
 ctx.resumeLastRide() → Promise<boolean>     // NEW delete saved ride + streams, restore paused (manual)
 ctx.startDemo({ autoPedal = false })        // NEW hub.use(new SimulatedBike({ profile: 'teb6' })), settings.bike.demo
 ctx.stopDemo()                              // NEW
@@ -752,6 +763,7 @@ hidden; drops speech queued > 5 s).
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
+| `ui/training-plan.js` | 1.3 (D22): Settings › Goals › Training plan row value and sheet, Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.7, §7.26 |
 | `ui/strings.js` | all copy | §9 |
 
 ---
@@ -795,6 +807,12 @@ hidden; drops speech queued > 5 s).
     simulator); never while a chooser or a connect runs (`releasePlan()`). Visible again / the next tap, click or key
     press on the visible page / a ride starting → one reconnect each without the chooser (`reconnectPlan()`), the bike
     with the quiet connect intent (no cue).
+14. Training plans (1.3, ARCHITECTURE §10 D22, UX §7.26): `'ride-saved'` → `planRideSaved(ctx, ride)` of
+    `js/ui/training-plan.js` — a non-demo ride with ≥ 90 % of a plan ride's workout marks its session done
+    (`training.plan` replaced whole), moves the next ride's goal on through `setGoal` when it was that ride, and toasts;
+    `'ride-resumed'` → `planRideResumed(ctx)` — the session of the ride "Resume ride" took back is not done until it is
+    saved again, and a next ride's goal that the save had moved on goes back to it (`goals.ride` only, by
+    `saveSettings`: the resumed ride is paused and keeps its own goal). Both inside `safe()`.
 
 ---
 
@@ -856,6 +874,11 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
+- Training plans (D22, `tests/plans.test.mjs`): every built-in plan's rides validate as plan workouts (4–8 weeks of 3
+  rides, ids, names), the calendar (first day, chosen days, plan weeks, DST weeks in Berlin and New York), today's ride
+  (carry-over, riding early, done / skipped, one plan ride a day, the end), completion (90 %, demo rides and other
+  workouts ignored, a ride recorded by the recorder rig), the next ride's goal moving on, the app hooks and the actions
+  on a fake ctx (Undo, Stop), the card, row and sheet helpers, the copy in UX §9.17 and the wiring.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

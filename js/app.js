@@ -27,6 +27,7 @@ import * as feedback from './ui/feedback.js';
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
+import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -277,6 +278,18 @@ export function setsRideGoal(patch) {
 /** <html data-ride>: recorder state mapped to idle | riding | paused (finished → idle). */
 export function rideAttr(state) {
   return state === 'riding' || state === 'paused' ? state : 'idle';
+}
+
+/**
+ * 1.3 (ARCHITECTURE §10 D20, D22): whether a settings patch must also set the recorder's next-ride goal — it sets
+ * `goals.ride` while no ride is active. The recorder's idle goal (set by ctx.setGoal, e.g. a goal chip) otherwise wins
+ * over settings until the next ride starts, so `saveSettings({ goals: { ride: workoutGoal(w) } })` would not reach it.
+ * @param {object|null} patch
+ * @param {{ rideActive?: boolean }} [opts]
+ * @returns {boolean}
+ */
+export function syncsNextGoal(patch, { rideActive: active = false } = {}) {
+  return idleGoalFollows(patch, active);
 }
 
 /**
@@ -919,8 +932,8 @@ function saveSettings(patch) {
   const next = patchSettings(prev, patch);
   ctx.settings = next;
   applySettings(next, prev);
-  // 1.3 (D20, D21): a ride goal saved straight to settings (a workout started from Settings, a plan, the coach pick) is
-  // the next ride's goal — the recorder's idle goal follows it, as ctx.setGoal() does, also after a Today chip
+  // 1.3 (D20, D21, D22): a ride goal saved straight to settings (a workout started from Settings, a plan, the coach
+  // pick) is the next ride's goal — the recorder's idle goal follows it, as ctx.setGoal() does, also after a Today chip
   if (idleGoalFollows(patch, rideActive())) safe(() => recorder?.setGoal(next.goals.ride), 'idle goal');
   ctx.events.emit('settings', { settings: next, prev, patch });
   const write = settingsChain
@@ -1026,6 +1039,10 @@ function wire() {
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
+  // 1.3 training plans (UX §7.26, ARCHITECTURE §10 D22): a saved ride may complete the plan's ride of the moment;
+  // "Resume ride" takes it back until the ride is saved again
+  ev.on('ride-saved', (p) => safe(() => planRideSaved(ctx, p?.ride), 'plan'));
+  ev.on('ride-resumed', () => safe(() => planRideResumed(ctx), 'plan'));
   ev.on('ride-updated', (p) => {
     refreshRecords();
     // a restore (History: restored; Settings: reason 'restore') can bring back rides saved before 1.2 (D19)

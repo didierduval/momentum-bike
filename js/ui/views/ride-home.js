@@ -18,6 +18,7 @@ import {
   CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from '../home-cards.js';
 import { openWorkoutsSheet, workoutChip, workoutOption } from '../workout-picker.js';   // 1.3 guided workouts
+import { buildPlanCard, planCardModel } from '../training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -662,7 +663,7 @@ function createHome(root, ctx, params) {
   const cardsAnchor = () => (COMPACT_KINDS.has(s.kind) ? s.card.el : greetEl);
   const moveCards = () => {
     let after = cardsAnchor();
-    for (const el of [cards.recap, cards.backup]) {
+    for (const el of [cards.recap, cards.backup, cards.plan]) {
       if (!el) continue;
       if (after.nextElementSibling !== el) {
         const active = globalThis.document?.activeElement;
@@ -714,9 +715,20 @@ function createHome(root, ctx, params) {
     cards.backupKey = key;
     placeCard('backup', copy && buildBackup(copy), cards.recap ?? cardsAnchor());
   };
+  // 1.3 training plans (UX §7.26, ARCHITECTURE §10 D22): "Today's plan" follows the recap and the backup reminder, by
+  // the same placement rule; its model and DOM live in ../training-plan.js
+  const renderPlan = () => {
+    const m = rideActive() ? null
+      : planCardModel({ state: ctx.settings?.training?.plan, goal: currentGoal(), rides: s.rides });
+    const key = m ? JSON.stringify(m) : '';
+    if (key === cards.planKey) return;
+    cards.planKey = key;
+    placeCard('plan', m && buildPlanCard(ctx, m, { track }), cards.backup ?? cards.recap ?? cardsAnchor());
+  };
   const renderCards = () => {
     renderRecap();
     renderBackup();
+    renderPlan();
   };
   const loadCardMemory = async () => {
     const memory = await readCardMemory(ctx.db);
