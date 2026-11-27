@@ -103,6 +103,8 @@ js/ui/training-plan.js  Settings › Goals › Training plan: row value + sheet;
 js/ui/coach-card.js     Ride home's coach pick card: words, kv memory, placement (§10 D23)
 js/ui/race.js           race your past self: the ride's ghost, lead lines, result, home chip / sheet, live chip (§10 D24)
 js/ui/challenge.js      monthly challenge: the Progress card, the summary header and strip card (§10 D25)
+js/ui/ride-picture-layout.js  ride picture: what goes on it, text fitting, layout as draw items (pure, §10 D28)
+js/ui/ride-picture.js   ride picture: draws the PNG on a canvas, shares or downloads it (§10 D28)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
@@ -892,3 +894,29 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   redraws on a `data-theme` change (D18) and scrubs like every §10 chart. CSS: one commented block after Progress's.
   No new setting, no stored data, no new browser API. UX §3.1–3.2, §4.10, §5.6, §7.31, §9.9; CONTRACT_CHANGES §5.8,
   §8.1, §8.4, §8.6.
+- **D28 Ride picture to share (1.4).** The rider wants "a summary image of a ride to send by WhatsApp or another app".
+  **New module boundary:** `js/ui/ride-picture-layout.js` (pure: no DOM, `tests/ride-picture.test.mjs`) decides what
+  goes on the 1080 × 1350 picture and where — `pictureModel(ride, streams, { units })`: the ride's display name,
+  `pictureWhen()` (DATE_LOCALE day words with the year, the phone's clock), `pictureStats()` (moving time, distance,
+  average power, average heart rate behind the Heart rate card's 60 s gate, calories; est. from `rideEstimates()`),
+  `pictureHighlight()` (the summary's `celebrationModel()`, or the "Demo ride" mark), `pictureChart()`
+  (`powerColumns()` of the streams' power with ≥ 60 s of it, else `zoneSegments()` of the summary, each with a legend of
+  its main zones; the zone bar stands in for a power line without room) and `pictureFileName()` — then `fitText()` /
+  `wrapWords()` / `ellipsize()` / `fitSize()` on an injected `measure(text, font)`, and `pictureLayout(model,
+  measure)`, which returns draw items (`rect`, `bar`, `text`, `glow`, `logo`, `icon`) in canvas pixels plus every
+  block's box. It imports the summary's pure helpers from
+  `js/ui/views/detail.js`, so the wording and the est. rule have one source. `js/ui/ride-picture.js` (browser) measures
+  with and draws on a 1080 × 1350 canvas, encodes it with `toBlob('image/png')` and hands it over with
+  `deliverPicture()`. Both are precached. **Entry points:** `detail.js` adds "Share picture" (`i-image`, new in the
+  sprite) as the first row of the summary's share sheet and after Rename in the ride ⋯ menu, and loads
+  `ride-picture.js` with `import()` on that tap: no static import, so no import cycle with the layout module and no cost
+  before the first picture. **New browser APIs:** Canvas 2D drawing and PNG encoding (`toBlob`; `createConicGradient`
+  for the logo's ring and `letterSpacing` where Chrome has them, plain fallbacks elsewhere; `Path2D` for the sprite
+  icons, read from `index.html`'s `<symbol>`s), and Web Share with a file: `navigator.canShare({ files })`, then
+  `navigator.share({ files: [new File([png], name, { type: 'image/png' })], title })`. `AbortError` (the rider closed
+  the share sheet) is silent; no file sharing, or any other failure → the `<a download>` fallback (an object URL, as the
+  TCX and CSV exports) with the toast `picture.saved`. **One fixed look:** `PICTURE_COLORS` are the dark theme's tokens
+  whatever `data-theme` says, because the picture is for other people's chats; the test holds them to `css/app.css`
+  `:root` and computes their contrast (UX §7.32). Nothing personal is drawn (no profile name, weight, age, FTP or
+  device), and nothing is stored: no setting, no ride field, no kv key. UX §5.4.2, §5.4.3, §7.32, §9.7, §11.1;
+  CONTRACT_CHANGES §8.7.
