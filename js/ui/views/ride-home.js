@@ -6,6 +6,7 @@
 // changes; live numbers update text at ≤ 4 Hz.
 // 1.1: last week's recap and the backup reminder under the greeting (UX §7.20, D16; their rules: ../home-cards.js).
 // 1.3: the coach pick card after them, placed by the same rule (UX §7.27, D23; ../coach-card.js).
+// 1.5: the Today card's "Video…" chip, last in its row (UX §5.1.5, D30; built by ../scenic.js).
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -22,6 +23,7 @@ import { openWorkoutsSheet, workoutChip, workoutOption } from '../workout-picker
 import { buildPlanCard, planCardModel } from '../training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.27, D23)
 import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
+import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -545,10 +547,10 @@ function createHome(root, ctx, params) {
     const opt = workoutOption(goal, ctx.settings) ?? todayOption(goal, env);
     const chips = todayChips(env.units);
     const pressed = goal?.type === 'workout' ? 'workout' : pressedChipId(goal, chips);
-    // 1.4 race your past self (UX §5.1.5, §7.28): the "Race…" chip ends the row; a chosen race gets a line
+    // 1.4 race your past self (UX §5.1.5, §7.28): the "Race…" chip; a chosen race gets a line
     const race = raceToday(ctx, s.rides, { onOpen: () => track(openRaceSheet(ctx, { rides: s.rides })),
       onChange: () => { if (s.alive) renderToday(); } });
-    const key = JSON.stringify([opt, pressed, env.units, race.key]);
+    const key = JSON.stringify([opt, pressed, env.units, race.key, videoChipKey(ctx.settings)]);   // 1.5: + the Video… chip
     if (key === s.todayKey) return;
     s.todayKey = key;
     const el = h('section', { class: 'card today' },
@@ -572,7 +574,8 @@ function createHome(root, ctx, params) {
           quiet(ctx.setGoal?.(c.goal), 'setGoal');
           renderToday(c.goal);
         },
-      }, c.label)), workoutChip(ctx, { goal, track }), race.chip));   // 1.3 "Workout…", then 1.4 "Race…" end the row
+      }, c.label)), workoutChip(ctx, { goal, track }), race.chip,   // 1.3 "Workout…", 1.4 "Race…"
+      videoChip(ctx, { track })));   // 1.5 scenic video rides: last in the row, opens the video sheet (UX §5.1.5)
     swapEl(todayEl, el);
     todayEl = el;
     revealChip(el.querySelector('.chip[aria-pressed="true"]'));

@@ -55,6 +55,7 @@ const PRECACHE = [
   './js/ride/metrics.js',
   './js/ride/power-model.js',
   './js/ride/recorder.js',
+  './js/ride/scenic.js',
   './js/ride/slots.js',
   './js/ride/sources.js',
   './js/ride/workout-run.js',     // 1.3 guided workouts: the live engine
@@ -86,6 +87,8 @@ const PRECACHE = [
   './js/ui/views/year.js',         // 1.4 year in review
   './js/ui/ride-picture.js',          // 1.4 ride picture (UX §7.32, D28)
   './js/ui/ride-picture-layout.js',
+  './js/ui/scenic.js',          // 1.5 scenic video rides (D30): the sheet, the chip, the Video page
+  './js/ui/scenic-player.js',   // 1.5: the YouTube player (its API itself is never cached: it comes from YouTube)
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

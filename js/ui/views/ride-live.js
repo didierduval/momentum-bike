@@ -4,6 +4,7 @@
 // fit rule. Updates ≤ 4 / s by writing textContent on cached nodes; unmount removes every listener, timer, observer
 // and chart. Mounted by views/ride.js while the recorder is riding or paused; pure helpers are exported for
 // tests/live-logic.test.mjs (nothing touches window / document at import time).
+// 1.5: a Video page before Main while the ride has a scenic video (UX §5.2.11, D30; built by ../scenic.js).
 
 import * as dom from '../dom.js';
 import * as charts from '../charts.js';
@@ -20,6 +21,7 @@ import {
 } from '../live-sheets.js';
 import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workouts (UX §5.2.10, §7.24)
 import { createRaceChip, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
+import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
 
 /** Timings of the live view (UX §3.7, §5.2.8, §7.1, §7.6, §7.10). */
 export const LIVE_RULES = Object.freeze({
@@ -652,8 +654,19 @@ export default {
   mount(root, ctx, params = {}) {
     live?.destroy();
     live = null;
+    // 1.5 (UX §7.34): a video chosen or switched off from the ride menu rebuilds the view with or without its page
+    const remount = () => {
+      if (!live) return;
+      live.destroy();
+      live = null;
+      try {
+        live = createLiveView(root, ctx, params, remount);
+      } catch (err) {
+        console.error('[ride-live] remount failed', err);
+      }
+    };
     try {
-      live = createLiveView(root, ctx, params);
+      live = createLiveView(root, ctx, params, remount);
     } catch (err) {
       console.error('[ride-live] mount failed', err);
     }
@@ -668,9 +681,11 @@ export default {
  * Build the live ride into `root` and wire it up.
  * @param {HTMLElement} root
  * @param {object} ctx
+ * @param {object} [params]
+ * @param {(() => void)|null} [remount] rebuilds the view (1.5: the Video page comes or goes)
  * @returns {{ destroy(): void }}
  */
-function createLiveView(root, ctx) {
+function createLiveView(root, ctx, params = {}, remount = null) {
   const rec = ctx.recorder;
   const bike = ctx.bike;
   const offs = [];
@@ -792,10 +807,17 @@ function createLiveView(root, ctx) {
   const nums = createNumbers();
   const graph = createGraph();
   const laps = createLaps();
-  const pagesEl = h('div', { class: 'ride__pages' }, dash, nums.el, graph.el, laps.el);
-  const pageEls = [dash, nums.el, graph.el, laps.el];
-  const dots = PAGES.map((p, i) => h('button', { class: 'pager__dot', type: 'button', 'aria-label': t(PAGE_LABELS[p]),
-    onClick: () => goPage(i) }));
+  // 1.5 scenic video rides (UX §5.2.11, §7.34, ARCHITECTURE §10 D30): while the ride has a video, a Video page comes
+  // first; its tiles are Main-page tiles, updated with the others. `mainAt` is the Main page's index (1 with a video).
+  const video = createVideoPage(ctx, { slots, makeTile: (metric) => createTile('b1', metric) });
+  if (video) tiles.push(...video.tiles);
+  const mainAt = video ? 1 : 0;
+  if (memory.video !== !!video) memory.page = video ? 0 : Math.max(0, memory.page - 1);   // the page came or went
+  memory.video = !!video;
+  const pagesEl = h('div', { class: 'ride__pages' }, video?.el, dash, nums.el, graph.el, laps.el);
+  const pageEls = [video?.el, dash, nums.el, graph.el, laps.el].filter(Boolean);
+  const dots = [...(video ? ['video'] : []), ...PAGES].map((p, i) => h('button', { class: 'pager__dot', type: 'button',
+    'aria-label': p === 'video' ? video.label : t(PAGE_LABELS[p]), onClick: () => goPage(i) }));
   const pager = h('nav', { class: 'pager' }, dots);
 
   // ---- controls ----
@@ -814,6 +836,7 @@ function createLiveView(root, ctx) {
   offs.push(() => workout.destroy());
   root.append(rideEl);
   offs.push(() => rideEl.remove());
+  if (video) offs.push(() => video.destroy());   // 1.5: stops the YouTube player
 
   // ---- charts (after insertion so they can measure) ----
   const trend = charts.trend(trendCanvas, rec.streams.power, { zones: zones.power, ftp: first.ftp, target: first.target });
@@ -1499,8 +1522,9 @@ function createLiveView(root, ctx) {
     hero.update(st, env);
     raceChip?.update(st, env);   // 1.4 race your past self
     for (const tile of tiles) tile.update(st, env);
+    video?.update(st, env);   // 1.5: play / pause, rate and volume of the scenic video
     if (chartsDue) trend.update({ power: rec.streams.power, target: env.chartTarget });
-    const page = memory.page;
+    const page = memory.page - mainAt;
     if (page === 1 || force) nums.update(st, env);
     if (page === 2 || force) graph.update(st, env, { chartsDue: chartsDue || force });
     if (page === 3 || force) laps.update(st, env);
@@ -1682,8 +1706,8 @@ function createLiveView(root, ctx) {
   // ---- swipe hint (UX §3.7) ----
   function maybeSwipeHint(st) {
     const count = Number(readUiCache.swipeHints) || 0;
-    if (!swipeHintDue({ count, movingSec: st.movingSec, shown: memory.hintShown, swiped: memory.swiped, page: memory.page,
-      riding: st.state === 'riding' })) return;
+    if (!swipeHintDue({ count, movingSec: st.movingSec, shown: memory.hintShown, swiped: memory.swiped,
+      page: memory.page - mainAt, riding: st.state === 'riding' })) return;
     memory.hintShown = true;
     writeUi({ swipeHints: count + 1 });
     readUiCache.swipeHints = count + 1;
@@ -1737,7 +1761,7 @@ function createLiveView(root, ctx) {
   }, LIVE_RULES.lapTapMs);
 
   function goPage(i, { smooth = true } = {}) {
-    const index = clamp(i, 0, PAGES.length - 1);
+    const index = clamp(i, 0, pageEls.length - 1);
     const left = index * pagesEl.clientWidth;
     try {
       pagesEl.scrollTo({ left, behavior: smooth && !reducedMotion() ? 'smooth' : 'auto' });
@@ -1748,7 +1772,7 @@ function createLiveView(root, ctx) {
   }
 
   function setPage(index) {
-    if (index !== memory.page && index !== 0) memory.swiped = true;
+    if (index !== memory.page && index !== mainAt) memory.swiped = true;
     memory.page = index;
     dots.forEach((d, k) => {
       if (k === index) d.setAttribute('aria-current', 'true');
@@ -1819,7 +1843,7 @@ function createLiveView(root, ctx) {
       ev.preventDefault();
       lapNow();
     } else {
-      const next = pageStep(ev.key, memory.page);
+      const next = pageStep(ev.key, memory.page, pageEls.length);
       if (next !== null) {
         ev.preventDefault();
         goPage(next);
@@ -1976,6 +2000,10 @@ function createLiveView(root, ctx) {
   subscribe(ctx.events, 'settings', () => {
     render(true);
     for (const el of dom.qsa('.hero__num, .tile__num, .rhead__clock', rideEl)) fit(el, { force: true });
+  });
+  // 1.5: a video chosen (or switched off) from the ride menu adds (or drops) the Video page — after this event
+  subscribe(ctx.events, 'settings', () => {
+    if (videoWanted(ctx.settings) !== !!video) setTimeout(() => { if (!dead) remount?.(); }, 0);
   });
 
   // ---- rides of this week (free-ride ring) ----

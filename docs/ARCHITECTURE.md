@@ -89,6 +89,7 @@ js/ride/metrics.js      all stats math (pure)
 js/ride/coach.js        the coach pick: today's ride from the recent rides and the weekly goal (pure, §10 D23)
 js/ride/badges.js       badges from the ride history: which ride earned each, the next one (pure, 1.4, §10 D26)
 js/ride/year-review.js  1.4 year in review: a calendar year's totals, months, best month, longest ride and streak (pure, §10 D27)
+js/ride/scenic.js       scenic video rides: YouTube link, recent videos, playback rate, play / pause (pure, §10 D30)
 js/data/db.js           IndexedDB persistence
 js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
@@ -107,6 +108,8 @@ js/ui/race.js           race your past self: the ride's ghost, lead lines, resul
 js/ui/challenge.js      monthly challenge: the Progress card, the summary header and strip card (§10 D25)
 js/ui/ride-picture-layout.js  ride picture: what goes on it, text fitting, layout as draw items (pure, §10 D28)
 js/ui/ride-picture.js   ride picture: draws the PNG on a canvas, shares or downloads it (§10 D28)
+js/ui/scenic.js         scenic video rides: the Today card's chip, the video sheet, the live Video page (§10 D30)
+js/ui/scenic-player.js  the YouTube IFrame Player API: loader + YT.Player wrapper (§10 D30)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
@@ -977,3 +980,36 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   HR Z3 / Z4, and no zone next to each zone) ≥ 15 ΔE00 apart, plus the §2.3 contrast rules, in both themes; UX §7.35
   prints its tables digit for digit. No new module, no new browser API. UX §2.2, §3.1, §4.3, §5.7, §7.35, §9.10;
   CONTRACT_CHANGES §1.1–1.2, §8.1.
+- **D30 Scenic video rides (1.5).** The rider wants "a YouTube cycling video that speeds up and slows down with your
+  pedalling" (it needs internet and YouTube may show ads), from any YouTube link. **New external API: the YouTube IFrame
+  Player API.** `js/ui/scenic-player.js` (browser, nothing at import time; window, document and YT injectable for tests)
+  loads `https://www.youtube.com/iframe_api` with a `<script id="yt-iframe-api">` — only when a live ride has a video,
+  once per page, again after a failure; it rejects with code 'offline' when `navigator.onLine` is false (or the script
+  fails offline) and 'failed' on a script error or no `onYouTubeIframeAPIReady` within 15 s (a callback already there
+  is still called) — and wraps `YT.Player` (host `https://www.youtube-nocookie.com`, the privacy-enhanced mode;
+  `controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, mute: 1`, `origin`, `start` after a
+  rebuild of the live view) in play / pause / setRate / setVolume / mute / unmute / cue / seek and guarded getters
+  (state, rate, rates, time, the undocumented `getVideoData().title`); a call before onReady, after destroy or that
+  throws does nothing. YouTube receives what any embedded player sends — the video id, the page's origin as the
+  referrer, the player's own traffic — and nothing else: no title look-ups (oEmbed), no thumbnails, no ride data. The
+  service worker never caches another origin; index.html's boot watchdog ignores the script's failure (it has an id).
+  YouTube's embed rules are kept: a player viewport of at least 200 × 200 px (CSS; no room → no player and the video
+  waits), nothing drawn over the playing video (toasts and the alert banner move below it), its own ad controls.
+  **New module boundary:** `js/ride/scenic.js` (pure, `tests/scenic.test.mjs`): `parseVideoLink()`, the recent list
+  (`withVideo`, `withoutVideo`, `withTitle`, `videoListing`), `videoWanted()`, the video speed in both units
+  (`refRange`, `refShown`, `refStored`), `rateFor()` / `snapRate()` (the nearest offered rate, a 0.03 hysteresis) /
+  `RateGovernor` (at most one change per 2 s, re-sent when the player reports another rate), `pedalling()` /
+  `shouldPlay()`, `videoVolume()` (30 % while `speechSynthesis` speaks), `statusOf()`, `ScenicController.step()` (per
+  render: play / pause command, rate, volume and status from LiveStats speed, cadence and power, the recorder state and
+  pause reason, the page's visibility and the player's state), `hudMetrics()`, `errorKind()` / `messageFor()`.
+  `js/ui/scenic.js`: the Today card's "Video…" chip (`videoChip`, `videoChipKey`), the video sheet (`openVideoSheet`, from
+  Ride home and from the ride menu) and the live Video page (`createVideoPage`: the screen, the status line, the Sound
+  chip, four tiles made by ride-live.js's own `createTile`, the controller fed by the live view's render, a memo that
+  keeps the position and the Sound choice through a rebuild of the view during the ride). **Settings** `settings.scenic`
+  = `{ videoId, recent, refKmh }` (`validateScenic()`, `isVideoId()`, `SCENIC_LIMITS` in `js/core/settings.js`; `recent`
+  is replaced whole by a patch, like any array); backups carry it. **Hooks:** ride-home.js appends the chip to the
+  Today card's chip row (its cache key includes `videoChipKey`); ride-live.js puts the Video page first when
+  `videoWanted()` (`mainAt` shifts its page indexes; the page's tiles join the view's tile list), calls `video.update()`
+  in `render()`, destroys it with the view, and rebuilds itself (`remount`, passed to `createLiveView`) when a settings
+  change adds or drops the page; live-sheets.js adds the "Scenic video" row to the ride menu (a dynamic import of
+  `js/ui/scenic.js`). UX §3.7, §3.14, §5.1.5–5.1.6, §5.2.9, 5.2.11, §7.34, §9.19; CONTRACT_CHANGES §1.1–1.2.

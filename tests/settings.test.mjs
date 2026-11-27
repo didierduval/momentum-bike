@@ -49,6 +49,7 @@ const V2_DEFAULTS = {
   hrm: { lastId: null, lastName: null },
   data: { lastBackupAt: null, ftpDismissedW: null },
   training: { custom: [], plan: null },   // 1.3 (D20)
+  scenic: { videoId: null, recent: [], refKmh: 25 },   // 1.5 scenic video rides (D30; tests/scenic.test.mjs validates it)
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -108,6 +109,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
           { kind: 'work', sec: 120, level: 12, offset: null, cadence: [60, 70] }] }],
       plan: { id: 'ride-45', startedAt: 1_763_000_000_000, days: ['MO', 'WE', 'FR'], done: ['w1s1'], skipped: [] },
     },
+    scenic: { videoId: 'M7lc1UVf-VE', recent: [{ id: 'M7lc1UVf-VE', title: 'Alpine pass climb' },
+      { id: 'a1B2c3D4e5_', title: null }], refKmh: 25.75 },
   };
   assert.deepEqual(merge(custom), custom);
   assert.deepEqual(merge(merge(custom)), custom);
@@ -121,7 +124,7 @@ test('mergeSettings: unknown keys are dropped at every level', () => {
   });
   assert.equal(Object.hasOwn(s, 'extra'), false);
   assert.deepEqual(Object.keys(s).sort(), Object.keys(V2_DEFAULTS).sort());
-  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data']) {
+  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data', 'scenic']) {
     assert.deepEqual(Object.keys(s[group]).sort(), Object.keys(V2_DEFAULTS[group]).sort(), group);
   }
   assert.deepEqual(s.goals.ride, { type: 'time', value: 1800, zone: null });

@@ -641,10 +641,12 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - `.ride__pages` is a horizontal **scroll-snap** container: `display: grid; grid-auto-flow: column;
   grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
   scrollbar-width: none`. Each `.ride__page` has `scroll-snap-align: start`; pages 2–4 scroll vertically inside.
-- Order: **1 Main · 2 All numbers · 3 Graph · 4 Laps**. The ride header and the controls never move.
+- Order: **1 Main · 2 All numbers · 3 Graph · 4 Laps**. The ride header and the controls never move. 1.5: a ride
+  with a scenic video has a **Video** page before Main (§5.2.11, §7.34): Video · Main · All numbers · Graph · Laps.
 - Current page = the page ≥ 60 % visible (IntersectionObserver); `.pager__dot[aria-current="true"]` follows.
   Tapping a dot scrolls to its page (`behavior: smooth`, `auto` under reduced motion).
-- Every ride starts on Main; pause / resume and rotation keep the current page.
+- Every ride starts on its first page (Main, or Video with a scenic video); pause / resume and rotation keep the
+  current page.
 - First two rides: after 20 s of riding, toast "Swipe for all numbers →" (4 s) once per ride.
 
 ### 3.8 Sheets (`.sheet`)
@@ -783,6 +785,10 @@ copes when a banner (§3.11) takes room above it:
 - Crash recovery (§5.11): "Save ride" and "Discard" share a row under "Resume ride", all three 56 px, so the 360 × 320
   pop-up view keeps every button and the lines that say which ride it is on screen.
 - Customise ride screen (§5.7.1): the tighter schematic of the landscape side sheet.
+- Video page (1.5, §5.2.11): the screen and its bar, the tiles only where there is room (none at 412 × 430, 360 × 400
+  or 455 × 412, two at 360 × 320); 640 × 360 and 600 × 412 put the bar and four tiles beside the screen. Under the
+  short-stop banner the player stays, without its bar; the 360 × 320 pop-up view has no room for YouTube's 200 px
+  player, so the status line asks for a taller window and the video waits.
 - Ride home, History, Progress, Settings, Diagnostics, onboarding, sheets and dialogs keep their portrait layouts and
   scroll; nothing is wider than the window. The tab bar is 56 px (icon pill 30 px, label 12 px).
 
@@ -1294,6 +1300,15 @@ a centred caption `.placeholder__caption` in text-2 — no dimmed text, so contr
 canvas and the muted video playing its stream; rendered, but 2 px, transparent, out of flow and `aria-hidden`, so it
 never takes a tap, a layout row or a screen reader's attention) · the ride menu's row is a `.list-row` (`--na` where
 the browser can't, §4.4).
+**Scenic video (1.5, §5.2.11, §7.34)** — the live Video page `.ride__page.scenic` (`data-page="video"`, a size
+container) > `.scenic__wrap` (column; a grid in a page twice as wide as tall) holding `.scenic__screen` (16:9, at least
+202 px tall, radius 16, surface-2, hairline; a size container) with `.scenic__frame` (the YouTube iframe, filling it) and
+`.scenic__msg` (on surface-1: `.scenic__msg-ic` 32 px icon in text-2 · `.scenic__msg-title` 16 / 700 · `.scenic__msg-body`
+13 px text-2 · `.scenic__msg-actions`, a row of `.btn--sm`), `.scenic__bar` (48 px, as wide as the screen:
+`.scenic__status`, 14 px text-2 with an 18 px icon, and the `.chip.scenic__sound`) and `.scenic__hud` (a size container)
+> `.scenic__tiles` (a 2 × 2 grid of `.tile.tile--big`) · the video sheet `.sheet--video`: `.list.scenic__recent` of
+`.list-row.list-row--static.scenic__item` rows, each a `.scenic__pick` button (`aria-pressed`; `.scenic__pick-ic`, an
+`i-check` in `--c-ok` on the chosen video, and `.scenic__pick-title`, bold when chosen) and a `.btn--text.scenic__remove`.
 
 ### 4.11 Reference snippets for the remaining components
 ```html
@@ -1590,6 +1605,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 300 kcal · Zone… (goal sheet, Zone tab) · Custom… (goal sheet, Time tab) · Workout… (1.3, `wo.chip`: the Workouts
 sheet below; pressed while the goal is a workout — no preset is then). A tap on a workout's `.today__opt` opens the
 Workouts sheet at its steps; "Change" still opens the goal sheet (any goal there replaces the workout).
+1.5: last in the row, **Video…** (`video.chip`, §7.34) opens the video sheet (§5.1.6); it is pressed (`aria-pressed`,
+the chip's selected look) while the next ride has a scenic video. It is not a goal: it goes with any of them.
 
 **Workouts sheet** (1.3, `.sheet--workouts`, title `wo.sheet.title` "Workouts"; one sheet, two views like §5.7.1):
 - **List** (opens first; or the chosen workout's steps when opened from its `.today__opt` or from a pressed
@@ -1656,6 +1673,28 @@ Actions: primary "Show all devices" (`bike.connect({ acceptAll: true })`) · gho
 - Connected: row "{strap name} · 72 bpm · Connected" (`i-heart` before the bpm) · ghost "Disconnect" ·
   `.btn--text` (danger-text) "Forget" (disconnects and clears `settings.hrm`; no confirm — nothing is lost).
 - Footer note: "Hand grips: your bike reads heart rate only while you hold both grips."
+
+**Scenic video** (1.5, `.sheet--video`, title `video.title`; opened by the Today card's "Video…" chip, and by the ride
+menu's "Scenic video" during a ride, §5.2.9; rules §7.34), top to bottom:
+- `.sheet__lead` `video.lead` — the words the rider agreed to.
+- **YouTube link:** a `.field` labelled `video.link`: `<input type="url" inputmode="url">` (placeholder `video.linkPh`,
+  `enterkeyhint="go"`, no autocomplete, spell check or capitals) and the hint `video.linkHint`. A link that is not one
+  YouTube video shows the `.field__error` `video.err.notYoutube` or `video.err.noVideo` (`aria-invalid`), after a
+  paste, on Enter, on leaving the field or on "Use this video" — never while typing; a valid link clears it.
+- **Recent videos** (the `.list__title` `video.recent` over a `.list`, hidden while empty): the chosen video first,
+  checked (`aria-pressed`, an `i-check` in `--c-ok`, a bold title), then the others, newest first, five at most. A row is
+  the video's title (`video.untitled` "YouTube video {id}" until a ride has played it) and a `.btn--text`
+  `video.remove` (named `video.removeAria`). A tap on a row picks that video and closes the sheet; Remove takes the row
+  away at once and keeps the sheet open, focus on the first row (else the link field); removing the chosen video
+  switches the video off.
+- **Video speed:** a `.field` labelled `video.speed` with a `.num-stepper` (whole km/h 15–35, or whole mph 10–21; − / +
+  repeat while held; each step saves) and the hint `video.speedHelp`.
+- **Footer** (`.sheet__actions`, sticky): the primary `video.use` (`i-play-circle`; `aria-disabled` while the field is
+  empty) and, while a video is chosen, the `.btn--ghost` `video.off`.
+- Focus starts on the chosen video's row (else the first row, else the link field) and returns to the opener. From
+  Ride home a pick shows the toast `video.setToast`, No video `video.offToast`; during a ride the Video page shows the
+  change instead. 360 × 640, 390 × 844 and the short windows: a bottom sheet whose body scrolls under the sticky footer;
+  844 × 390: the side sheet (§3.8).
 
 ---
 
@@ -1976,12 +2015,13 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 #### 5.2.9 Ride sheets
 - **⋯ Ride menu** (`.sheet--menu`, title "Ride"; opened from the ⋯ chip while riding and from `.pause__more` while
   paused), `.list-row`s: "Lock screen" (riding only) · "Change goal" (paused
-  only) · "Heart-rate strap" · "Sounds" (switch) · "Spoken updates" (switch) · "Full screen" (switch; the tap itself
+  only) · "Heart-rate strap" · "Scenic video" (1.5, `video.title`: the video sheet of §5.1.6 — another video, its
+  speed, or No video; §7.34) · "Sounds" (switch) · "Spoken updates" (switch) · "Full screen" (switch; the tap itself
   calls `requestFullscreen()`, and the choice is remembered in `display.fullscreen` — §7.11) · "Floating numbers
   (experimental)" (1.5, §7.33: its line `float.sub`; "Stop floating numbers", `float.stop`, while the window is up;
   disabled with `float.na` where the browser can't) · "Help & diagnostics" (→ `#/diagnostics`) · "Discard ride"
-  (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`, `i-volume`, `i-voice`, `i-fullscreen`,
-  `i-external`, `i-diagnostics`, `i-trash`.
+  (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`, `i-play-circle`, `i-volume`, `i-voice`,
+  `i-fullscreen`, `i-external`, `i-diagnostics`, `i-trash`.
 - **Connection sheet** (tap the bike chip, real bike): title = bike name; rows "Status — Connected / Reconnecting
   (attempt 3)", "Last data — 0.4 s ago", "Battery — 80 %" (when known), "Power — estimated from cadence × knob level"
   (or "from the bike"); actions "Reconnect now" (when not connected), `.btn--text` "Bike not listed?",
@@ -2048,6 +2088,60 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
   slow. 1:24 left. Next: Rest · knob 7 · 85–95 rpm."), refreshed at most every 5 s like the tiles; its numerals are
   `aria-hidden`; a step start is announced in `#sr-live` with its spoken line, the end with "Workout done" (§7.24); the
   beat switch is a `<button aria-pressed>` named "Pedalling beat"; focus order: header chips → beat switch → pages.
+
+#### 5.2.11 Video page (1.5 scenic video rides, §7.34, ARCHITECTURE §10 D30)
+While the ride has a video (`scenic.videoId`, chosen on Ride home or in the ride menu) the live ride has a fifth swipe
+page, **before Main**: `.ride__page.scenic` (`data-page="video"`, pager dot `video.page` "Video"), and the ride starts on
+it. **Why a page of its own** rather than a strip on the Main page: in landscape — the phone on the console — the
+cockpit's left column already shows the clock in the goal ring, the distance, Pause and Lap, so the video can take the
+whole right area (476 × 268 px at 844 × 390, against the 280 px of the big number's cell); in portrait it takes the full
+width with the ride's key numbers right under it; and the Main page — its six slots, the rider's custom layout, the
+short-window rules of §3.14, the landscape cells — stays exactly as it is, one swipe away. Pause, Lap, Hold to finish
+(on the paused sheet) and the ⋯ menu stay where they always are.
+```
+Portrait 390 × 844                                    Landscape 844 × 390 (cockpit)
+┌ (0%) 0:09                 [bike•] [♥•] [⋯] ┐      ┌ [bike•][♥•]   [⋯] ┌──────────────────────────────┐ ┐
+│ ┌─────────────────────────────────────────┐ │      │   ╭──────────╮     │                              │ │
+│ │          YouTube · 358 × 202            │ │      │  │   0:08    │    │      YouTube · 476 × 268     │ │
+│ └─────────────────────────────────────────┘ │      │  │ 0% · week │    │                              │ │
+│ ▶ Playing at 1.25×                 [Sound]  │ bar  │   ╰──────────╯     └──────────────────────────────┘ │
+│ ┌ POWER est. ──────┐ ┌ CADENCE ────────┐    │      │     0.04 km         ▶ Playing at 1.25×    [Sound] │
+│ │ 294 W            │ │ 120 rpm  avg 75 │    │ tiles│ [   ❚❚ Pause   ]                                  │
+│ ┌ BPM ─────────────┐ ┌ KM ─────────────┐    │ 2 × 2│ [ ⚑ Lap 1      ]          ━ • • • •            │
+│ │ --  Hold the grips│ │ 0.0             │    │      └────────────────────────────────────────────────────┘
+│              ━ • • • •                      │
+│ [ ⚑ LAP ]   [        ❚❚  Pause         ]    │
+└─────────────────────────────────────────────┘
+```
+- **Screen** (`.scenic__screen`): 16:9, as wide as the page unless the page is too short for that above the bar (then
+  as tall as it allows, centred), and never under the 200 × 200 px viewport YouTube requires of an embedded player (202
+  px with the border; a narrower video is letterboxed inside it). It holds the YouTube player (`.scenic__frame`, the
+  API's iframe from youtube-nocookie.com) or — never both — a message (`.scenic__msg`: icon, title, body, buttons): the
+  problems of §7.34, and at the end `video.ended` with `video.again` and `video.choose`; before the player exists, just
+  the icon. Nothing is drawn over a playing video: while the Video page shows, the ride runs and no sheet is open,
+  toasts and the interval alert (§3.10, §7.19) sit at the bottom, above the pager (over the tiles or the bar).
+- **Bar** (`.scenic__bar`, 48 px, as wide as the screen): the status line (`.scenic__status`, 14 px text-2; `i-play-circle`
+  while it plays, else `i-pause`; no icon or text during a problem, which the screen explains) and the Sound chip
+  (`.chip.scenic__sound`: `i-volume` + `video.sound`, named `video.soundAria`, `aria-pressed` = the video's own sound on;
+  off at every ride start).
+- **Tiles** (`.scenic__hud`, the rest of the page's height): the first four metrics of the ride's Main-page slots in slot
+  order (hero, b1, b2, s1, s2, s3; the knob level left out — its − / + stay on Main, the paused sheet and the home card;
+  no repeats). TEB6 automatic: power, cadence, heart rate, distance. They are medium tiles (`.tile--big`) made and
+  updated by the live view exactly like Main's — est. tags, the missing heart-rate reason, stale styling, the fit rule,
+  long-press explanations, accessible names — in two rows of two; under 150 px of room one row of two, under 70 px none
+  (Main has them all); a tile narrower than 140 px drops its "avg 82".
+- **Windows** (container queries on the page; no layout media query): 390 × 844 → screen 358 × 202, tiles 174 × 197 ·
+  360 × 640 → 328 × 202 (letterboxed), tiles 159 × 95 · 412 × 915 → 380 × 214, tiles 185 × 227 · 844 × 390 → 476 × 268, no
+  tiles · 412 × 430 → 380 × 214, no tiles · 360 × 400 → 328 × 202 · 455 × 412 → 388 × 218 · 640 × 360 → 353 × 202 with
+  the bar and four 118 × 78 tiles beside it · 600 × 412 → 329 × 202 beside four 109 × 104 tiles · desktop (the 520 px
+  column) → 488 × 275, tiles 239 × 139. A page with room for the player but not for the bar under it (a split window
+  under the short-stop banner, 202–259 px) shows the player alone; a page under 202 px (the 360 × 320 pop-up view) has
+  no screen: the status line says `video.small`, the video waits, and one row of two tiles shows.
+- **Touch:** the player is YouTube's own (an ad's Skip button works); a swipe that starts on it stays in the player, so
+  the pages swipe from the bar, the tiles, the margins or the pager dots. While the screen is locked (§7.10) the player
+  takes no touch either, and taps on the bar are swallowed as everywhere on the ride.
+- The paused sheet dims the page like the others (`.is-dim`); the short-stop banner pushes it down (portrait) or lies
+  over its top edge (landscape) as on every page.
 
 ### 5.3 Finish flow
 1. **Finish lives only on the paused sheet** as "Hold to finish" (1200 ms) — plus the one-tap "Finish and save" of
@@ -4037,6 +4131,68 @@ rows cover it. The zone-bar marker keeps its 2 px surface-1 halo, so it stands o
 the light theme the text-1 marker also meets every dark-text fill at ≥ 3:1 on its own. **Decorative (exempt)** as in
 §2.3: the unlit zone-bar segments (28 % tints of these fills), card hairlines, chart grid lines.
 
+### 7.34 Scenic video rides (1.5, ARCHITECTURE §10 D30; Ride home §5.1.5–5.1.6, live §5.2.9, 5.2.11)
+The rider asked for "a YouTube cycling video that speeds up and slows down with your pedalling" — knowing it "needs
+internet, and YouTube may show ads". Any YouTube video can be used: the rider pastes its link.
+- **Settings** (`settings.scenic`, CONTRACT_CHANGES §1.1–1.2): `scenic.videoId` — the video of the next ride, null for
+  none; `scenic.recent` — the last five videos used, `{ id, title }`, newest first (a title is learned from the player
+  the first time a ride plays the video); `scenic.refKmh` — the video speed, 15–35 km/h, default 25. Backups carry them
+  like every setting; nothing else is kept (no position, no thumbnail).
+- **The link** (the pure `parseVideoLink()` of `js/ride/scenic.js`): youtube.com, www., m. and music.youtube.com
+  `watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/` and `v/` links and youtube-nocookie.com `embed/` links, with or
+  without https://, other parameters ignored (`t=`, `si=`, `list=`, `feature=`); in a longer shared text, the first
+  YouTube address. The id is 11 characters of A–Z, a–z, 0–9, - and _. Not a YouTube address → `video.err.notYoutube`;
+  a YouTube address that is not one video (a channel, a playlist, a search, a broken id) → `video.err.noVideo`.
+- **Choosing:** the video sheet (§5.1.6), from the Today card's "Video…" chip or the ride menu's "Scenic video". The
+  video picked — a pasted link or a recent row — becomes `scenic.videoId` and moves to the top of the recent list (a
+  sixth video drops the oldest); "No video" sets it to null; Remove deletes a recent row (the chosen one: no video). On
+  Ride home this is for the next ride; during a ride it applies at once: another video loads in the Video page (from its
+  start), No video takes the page away (the live view is rebuilt without it; the ride is untouched and Main shows), and
+  a video chosen in a ride without one adds the page and shows it.
+- **The rate follows the ride speed** — LiveStats `speed`, the speed tile's (on the TEB6 the console's, cadence ×
+  0.258 km/h, D2): rate = speed (the mean of this stretch of pedalling over the last 3 s) ÷ the video speed, snapped to
+  the nearest rate the player offers (`getAvailablePlaybackRates()`, typically 0.25 · 0.5 · 0.75 · 1 · 1.25 · 1.5 ·
+  1.75 · 2; beyond the ends the end holds; an exact midpoint takes the lower), changed **at most every 2 s**, and kept
+  unless the new rate is nearer by more than **0.03** — a speed hovering at a midpoint never flaps. 23 km/h on a 25 km/h
+  video → 1×, 31 km/h → 1.25×, 13 km/h → 0.5×. A bike without speed plays at 1×; a video with one rate (a live stream)
+  says `video.single`. The rate is sent again, at the same pace, when the player reports another one (after an ad).
+- **The video speed** (`scenic.refKmh`) is the speed at which the video plays at 1× — "how fast the ride in the video
+  goes" (filmed rides are mostly 20–30 km/h). Whole km/h 15–35, default 25 (97 rpm on the TEB6); in imperial whole mph
+  10–21, stored in km/h to the metre per hour (25 km/h shows 16 mph). A change applies at once, mid-ride too.
+- **Play or pause** (`shouldPlay()`): the video plays while you pedal (§7.1: cadence ≥ 10 rpm, or power ≥ 10 W on a
+  bike without cadence; it stops under 5 rpm / at 5 W and in between nothing changes) and the ride is riding — or
+  auto-paused (the short-stop banner or the sheet), which pedalling ends anyway, so it starts at once rather than 2 s
+  later. It pauses at once when you stop pedalling (not 3 s later with the auto-pause), when the ride is paused by a tap
+  (Resume first: the scenery never runs ahead of the ride), when the bike drops (no cadence), when the page is hidden,
+  when the window has no room for the player (`video.small`), and when the ride ends. A play or pause the player did not
+  follow is sent again after 2 s.
+- **Sound:** off at every ride start (the iframe starts muted); the Sound chip turns the video's own sound on for this
+  ride. Voice cues and alerts stay easy to hear: while `speechSynthesis` speaks, the video's volume is 30 %, otherwise
+  100 %. The app's sounds play over it as before.
+- **A rebuilt live view** (the Diagnostics round trip, a video added or removed) keeps the video where it was and the
+  Sound choice; a reload starts the video again from its start.
+- **Status line** (`statusOf()`): `video.small` (no room for the player) · `video.loading` (until the player is ready)
+  · `video.ended` · `video.paused` (paused by a tap) · `video.pedal` (not pedalling) · `video.playing` (1×) /
+  `video.playingRate` ("Playing at 1.25×") / `video.single`. Never `aria-live`.
+- **Problems** — the screen shows the message, the ride goes on, and `#sr-live` says `video.srError` once per problem:
+  offline when the video should load (`navigator.onLine` false, or the script fails offline) → `video.offline.title` /
+  `.body`, no button: the page loads the video by itself on the `online` event · the API script fails or YouTube does
+  not answer within **15 s** → `video.failed.*` + `common.tryAgain` · errors 101 and 150 (the owner allows no embedding;
+  YouTube also answers 150 for some missing videos, so the words name both) → `video.blocked.*` + `video.choose` · 2 and
+  100 (no such video, private or removed) → `video.missing.*` +
+  `video.choose` · 5, 153 and any other (the player itself) → `video.broken.*` + `common.tryAgain` + `video.choose`.
+  The video's end → `video.ended` + `video.again` (from its start) + `video.choose`.
+- **Privacy** (D30): `https://www.youtube.com/iframe_api` is loaded only when a live ride has a video — never on Ride
+  home, in the sheet or in a ride without one — and the player is served from `https://www.youtube-nocookie.com`
+  (privacy-enhanced mode). YouTube gets what any embedded player sends — the video id, the page's origin as the referrer
+  and the player's own requests — and nothing else: no name, no ride data, no title look-ups, no thumbnails. The service
+  worker never caches YouTube (other origins pass through it). The app shell works offline; the video needs internet.
+- **YouTube's embed rules:** a player viewport of at least 200 × 200 px (§5.2.11), nothing drawn over it while it plays,
+  and its own controls for ads (Skip). Its keyboard is off (`disablekb`): the pedals drive it.
+- **Demo rides** play videos too (they count toward nothing anyway, §7.16).
+- **Not in 1.5:** keeping a video's position from one ride to the next, a video per goal, searching YouTube inside
+  Momentum.
+
 ---
 
 ## 8. Feedback events
@@ -4047,7 +4203,8 @@ plus the interval alert's own vibration, which the rider chooses (§7.19).
 Voice: `speechSynthesis` in the page language, rate 1.0, **off by default**; queued utterances older than 5 s are
 dropped; a new utterance never interrupts a lap or goal message. All three are unlocked inside the first Connect /
 Start ride / Demo / Get started tap (resume the `AudioContext`, speak an empty utterance). Nothing plays while the
-page is hidden.
+page is hidden. 1.5: a scenic video's own sound (off unless the rider turns it on) drops to 30 % while the voice
+speaks (§7.34).
 
 | Event | Sound (default on) | Haptic (default on) | Voice (default off) | Visual | Rate limit |
 |---|---|---|---|---|---|
@@ -4084,6 +4241,7 @@ page is hidden.
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
 | Race: you take / lose the lead (1.4, §7.28) | — | — | "You're ahead of your past self." / "Your past self is ahead." (Spoken updates) | the race chip; `#sr-live` | the first once a side leads; not in the first minute; ≥ 60 s apart; none after the race's end |
 | Race: the end — the ghost stopped first, or you reached the line (1.4, §7.28) | — | — | — | cue toast "Your past self stopped here · 0.07 km ahead" / "You 18:20 · best 18:42"; `#sr-live` | once per ride |
+| Scenic video problem (1.5, §7.34: offline, YouTube not loading, a video that can't play) | — | — | — | the Video page's message; `#sr-live` `video.srError` | once per problem |
 
 Rules: coach cues (halfway, final stretch, drift, live PR, weekly goal) are not fired in the first **60 s** of a ride
 and are at least **60 s** apart from each other (lap, goal-complete and connection events are exempt). Any one event
@@ -4852,6 +5010,53 @@ The card on Ride home (`js/ui/coach-card.js`) and the reasons `js/ride/coach.js`
 | `coach.why.fresh` / `.rested` / `.steady` | You're fresh: time for some effort. / After two easier days, time for some effort. / A steady ride keeps the wheel turning. |
 | `coach.wo.steady` / `coach.wo.steadyNote` | Steady {n} / Steady, comfortable pedalling to catch up on your week. {n} minutes. |
 
+### 9.19 Scenic video rides (1.5, §5.1.5–5.1.6, §5.2.9, 5.2.11, §7.34)
+
+| Key | Text |
+|---|---|
+| `video.chip` | Video… |
+| `video.title` | Scenic video |
+| `video.lead` | A YouTube cycling video that speeds up and slows down with your pedalling. Needs internet, and YouTube may show ads. |
+| `video.link` | YouTube link |
+| `video.linkPh` | https://youtu.be/… |
+| `video.linkHint` | In YouTube, tap Share, then Copy link, and paste it here. |
+| `video.use` | Use this video |
+| `video.err.notYoutube` | That isn't a YouTube link. |
+| `video.err.noVideo` | That link doesn't open one video. Copy the link of the video itself. |
+| `video.recent` | Recent videos |
+| `video.untitled` | YouTube video {id} |
+| `video.remove` | Remove |
+| `video.removeAria` | Remove {title} |
+| `video.off` | No video |
+| `video.speed` | Video speed |
+| `video.speedHelp` | How fast the ride in the video goes. Pedal this fast and it plays at normal speed; faster speeds it up. |
+| `video.setToast` | The video plays on your next ride. |
+| `video.offToast` | Your next ride has no video. |
+| `video.page` | Video |
+| `video.sound` | Sound |
+| `video.soundAria` | Video sound |
+| `video.loading` | Loading the video… |
+| `video.pedal` | Pedal to play the video. |
+| `video.paused` | The video waits while your ride is paused. |
+| `video.playing` | Playing at normal speed |
+| `video.playingRate` | Playing at {rate}× |
+| `video.single` | This video plays at one speed only. |
+| `video.ended` | The video has ended. |
+| `video.small` | Make the window taller to see the video. |
+| `video.again` | Play again |
+| `video.choose` | Choose another video |
+| `video.offline.title` | No internet connection |
+| `video.offline.body` | The video needs internet. Your ride goes on without it, and the video loads once you're online again. |
+| `video.failed.title` | YouTube didn't load |
+| `video.failed.body` | Your ride goes on without the video. Check your internet connection, then try again. |
+| `video.blocked.title` | This video can't play here |
+| `video.blocked.body` | Its owner may allow it only on YouTube, or it may be private or removed. Your ride goes on — choose another video. |
+| `video.missing.title` | This video isn't available |
+| `video.missing.body` | It may be private or removed. Your ride goes on — choose another video. |
+| `video.broken.title` | The video stopped |
+| `video.broken.body` | The YouTube player ran into a problem. Your ride goes on — try again, or choose another video. |
+| `video.srError` | The video can't play. Your ride goes on. |
+
 ---
 
 ## 10. Charts
@@ -4979,7 +5184,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-trophy` | cup | PR medal, records |
 | `i-flag` | flag on a pole | Lap button, laps |
 | `i-pause` / `i-play` / `i-stop` (`.ic--fill`) | two bars / triangle / rounded square | ride controls, Start ride, Hold to finish, Demo ride, short-stop banner, paused header sub-line |
-| `i-play-circle` | triangle in a circle | demo bike chip |
+| `i-play-circle` | triangle in a circle | demo bike chip; scenic video (1.5): ride-menu row, Video page, "Use this video" |
 | `i-check` / `i-close` / `i-more` | check / X / three horizontal dots | chips, "Ride saved", "Installed", storage "protected", top bars, install card ✕, ride menu chip |
 | `i-plus` / `i-minus` | + / − | steppers |
 | `i-chevron-right` / `i-chevron-left` / `i-chevron-down` | chevrons | list rows, month navigation, `<details>` |
@@ -4995,7 +5200,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome, the ride menu's Floating numbers (1.5) |
 | `i-image` | picture frame with a sun and a hill line | "Share picture" rows (1.4, §7.32) |
 | `i-edit` / `i-trash` | pencil / bin | rename, delete, discard |
-| `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows |
+| `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows; the Video page's Sound chip (1.5) |
 | `i-fullscreen` | four corner brackets | full-screen row |
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
 | `i-weight` | bathroom scale | onboarding weight label |
@@ -5060,7 +5265,7 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
     reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19), a
     workout's step starts and its end (1.3, §7.24; the workout panel is a group with a 5-s label, §5.2.10).
     1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved; 1.4 the race's lead changes
-    and its end (§7.28).
+    and its end (§7.28); 1.5 a scenic video that can't play (§7.34).
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.
@@ -5082,6 +5287,12 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 - **Timing:** nothing important lives only in a toast; Undo toasts last 10 s and every deletion asks first.
 - **Language:** `<html lang="en">`; numbers and dates via `Intl`; speech uses a voice matching `lang`.
 - **Forms:** labels are real `<label>`s; hints and errors are tied with `aria-describedby`; errors use icon + text.
+- **Scenic video (1.5, §5.2.11, §7.34):** the Video page's targets are ≥ 48 px (the Sound chip's hit area, the
+  message's `.btn--sm`, the sheet's 56 px rows and its Remove buttons); its pager dot is named "Video"; the Sound chip
+  is a toggle (`aria-pressed`, named "Video sound", which contains its visible word); the status line is plain text,
+  never `aria-live`, and a problem is announced once in `#sr-live`; the tiles keep the live view's accessible names and
+  explanations; the YouTube iframe keeps the player's own title, and its keyboard is off (the pedals drive it). Reduced
+  motion changes nothing on the page: it never animates, and the video plays only while the rider pedals, by choice.
 
 ---
 
