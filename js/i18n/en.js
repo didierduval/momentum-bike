@@ -1878,6 +1878,39 @@ export const STRINGS = Object.freeze({
   // ── end F1 ──
 
   // ── 2.0 · F3 Strength engine voice (UX §9.24) ──
+  // The player's voice (js/train/strength-cues.js; spoken by strings.speech(), never shown): {name} is the spoken
+  // exercise name (ex.<id>.voice, else ex.<id>.name; your own exercise as typed), {lead} an optional "Round 2 of 3." or
+  // "Last set.", {time} and {target} spoken lengths and counts; .short and .min are the shorter forms the player says
+  // when a rest or the get-ready leaves too little time (15 characters a second, UX §7.37). Reps are never counted aloud.
+  'sp.say.ready': 'Get ready. First: {name}, {target}.',
+  'sp.say.ready.short': 'Get ready. First: {name}.',
+  'sp.say.ready.min': 'Get ready.',
+  'sp.say.repsFirst': '[{lead} ]{name}, {reps}.',
+  'sp.say.repsFirst.short': '{name}, {reps}.',
+  'sp.say.repsFirst.min': '{name}.',
+  'sp.say.reps': '[{lead} ]Set {set} of {sets}. {name}, {reps}.',
+  'sp.say.reps.short': '{name}, {reps}.',
+  'sp.say.reps.min': '{name}.',
+  'sp.say.time': '[{lead} ]{name}, {time}. Go.',
+  'sp.say.time.short': '{name}. Go.',
+  'sp.say.time.min': 'Go.',
+  'sp.say.count.reps': '{n} reps',
+  'sp.say.count.reps.one': '1 rep',
+  'sp.say.round': 'Round {round} of {rounds}.',
+  'sp.say.last': 'Last set.',
+  'sp.say.half': 'Halfway.',
+  'sp.say.ten': '10 seconds.',
+  'sp.say.switch': 'Switch sides.',
+  'sp.say.rest': 'Rest, {time}. Next: {name}, {target}.',
+  'sp.say.rest.short': 'Rest. Next: {name}.',
+  'sp.say.rest.min': 'Next: {name}.',
+  'sp.say.restOnly': 'Rest, {time}.',
+  'sp.say.done': 'Workout done. {time}.',
+  'sp.say.done.short': 'Workout done.',
+  'sp.say.paused': 'Paused.',
+  'sp.say.resumed': 'Resumed.',
+  'sp.say.idle': 'Still there? Paused.',
+  'sp.say.duration': '{minutes} {seconds}',
   // ── end F3 ──
 
   // ── 2.0 · F4 Figure rig (UX §9.20.1) ──

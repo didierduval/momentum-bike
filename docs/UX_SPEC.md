@@ -4265,7 +4265,103 @@ internet, and YouTube may show ads". Any YouTube video can be used: the rider pa
 in 2.1.*
 
 ### 7.37 Player timing, the away rule and recovery (2.0, ARCHITECTURE §10 D35, D36)
-*Pre-numbered by the 2.0 scaffold; written by F3 (the build plan §3.12).*
+A strength workout is played by the engine `js/train/strength-run.js` (CONTRACT_CHANGES §5.13) and voiced by
+`js/train/strength-cues.js`; the player (§5.16) draws what they say and js/app.js ticks them. Every number below is
+`STRENGTH_RULES` or `STRENGTH_CUE_RULES`, and tests assert them (`tests/strength-run.test.mjs`, `tests/strength-cues.test.mjs`,
+the rig `tests/strength-rig.mjs`).
+
+- **The clock.** The workout clock counts wall-clock seconds while the workout runs, never while it is paused. The
+  engine processes one whole second at a time, each exactly once, whatever ticks it gets (the D5 cursor): a page whose
+  timer was slowed down or stopped catches up exactly. What happens at the end of a second happens at its end, so a tap
+  takes effect on the second it falls in.
+- **The queue.** A get-ready (setting Get ready: Off · 5 · 10 · 15 s, default 10), then for every set a work step and
+  its rest, as the workout's blocks expand (§7.36); between the two sides of a per-side set a 5 s switch. The queue is
+  frozen when the workout starts, with two live options: Move on by itself and Rep sets (Workout options, §5.16) apply from
+  the next set on, and Get ready while it counts.
+- **Get-ready, rests and switches** count down and move on by themselves. One that lasts 5 s or more ends in a 3-2-1
+  (`count` beeps at 3, 2 and 1 s left); after it a timed set starts at once.
+- **A timed set** counts down its seconds and, at 0:00, moves on (Move on by itself, default on) — or, with it off, stays
+  at 0:00 as "Time · tap Done" until Done. When no countdown of 5 s or more came just before it (after a rep set, a short
+  rest, a skipped rest, a Start or a Resume), its own 3-2-1 lead-in comes first, inside the set; the lead-in is not work
+  time. Done early logs the seconds held (a "partial" set; at 0 s it is skipped). With Move on by itself off, a timed set
+  that would start by itself after a get-ready, rest or switch waits for Start instead (turning the option back on starts
+  it).
+- **A rep set, Wait for Done** (`strength.repSets` 'tap', the default) opens at once and counts up; Done logs the
+  target reps (the "what you did" row fixes the count) and its seconds. Per side: Done on the left goes to the right at
+  once ("Switch sides." is said), no switch countdown.
+- **A rep set, End on their own** (`strength.repSets` 'auto') starts like a timed set (a 3-2-1 when no countdown came
+  before it) and ends by itself after reps × the exercise's tempo (down + up + hold; 3 s a rep when it has none) + 5 s,
+  per side, logging the target reps; a tap on Done ends it there. Per side the two sides have the 5 s switch between them.
+- **Skip** on a work set logs it skipped and drops its own rest (a set's or an exercise's rest; a rest between rounds or
+  blocks still comes); for 6 s Undo takes the rider back to that set as it was (a timed set with its time left, after a
+  3-2-1); any other tap ends the Undo. Skip on a get-ready, rest or switch ends it now (the get-ready's "Start now").
+  **Skip this exercise** (the paused sheet) skips every remaining set of the exercise in its block, every round, each with
+  its own rest; the sheet says how many sets that is ("2 sets left", a per-side set counting once); it has the same Undo.
+- **Back** in a rest or a switch goes to the set just done (its entry is removed until Done logs it again, and its rest
+  comes again); in a work set, to the previous set; in a timed set more than 3 s in (or one waiting at 0:00) it restarts
+  that set, after a 3-2-1. On the first set it does nothing.
+- **±15 s** change the current rest; its time left stays within 0:00–10:00, and −15 s with 15 s or less left ends the
+  rest. The change counts as part of the rest's plan.
+- **Pause** freezes the clock, the step and its countdown (manual only). **Resume** goes on where it was; a timed set (or
+  a rep set that ends on its own) gets a 3-2-1 first and keeps the time it had. After 10 minutes paused the player asks
+  "Still there?"; after 60 minutes the workout is saved on its own, as it was when the pause began (the pause itself is
+  not part of it).
+- **The rep idle rule.** A rep set (Wait for Done) left open 300 s without a tap pauses the workout (the voice: "Still
+  there? Paused.") and counts 120 s of work for that set, so a forgotten phone adds nothing to the week; the set stays
+  open. 300 s waiting for Start does the same, so a forgotten workout still ends by the 60-minute rule.
+- **Time that counts.** Work time = the seconds of done and partial sets (what the weekly minutes count, the rider's
+  R2); active time = work, get-ready, lead-ins, switches and each rest up to its plan (with the rider's ±15 s) + 60 s —
+  waiting for Start counts as rest; pauses never count. A skipped set counts nothing.
+- **The away rule.** While the page is hidden (another app, the power button, the screen timing out; js/app.js reports
+  it from its visibility, freeze, resume and pagehide handlers) or stalled (a second processed more than 2.5 s after it
+  ended), **no work step ever starts by itself**: it waits. Get-ready, rests and switches run on, each rest still
+  counting at most its plan + 60 s, and a timed set already running ends at its planned end, logged with its planned
+  seconds and marked away — it never sets a personal best. A rep set already open stays open (the idle rule applies). A
+  lead-in that ends while away leaves its set waiting too. On the return the pending seconds are first processed as
+  hidden, then: a waiting rep set (Wait for Done) starts at once, its time counted from the return; a waiting timed set,
+  or a rep set that ends on its own, waits for Start (with a 3-2-1). Because no decision depends on when a tick
+  arrives, the result is the same with Chrome's slowed-down timer (about one tick a second, less after five minutes), a
+  heart-rate strap's notifications ticking the page (about one a second) or a frozen page that gets no tick at all.
+- **The waiting screen.** After an away the player shows what comes next and, when a set ended while away, that set's
+  "what you did" row, so the rider can fix it or mark it skipped; once per away the engine reports how long the rider was
+  gone, the rests that ended and the sets that ended meanwhile (the player's toast after 10 s or more away).
+- **What you did.** On a rest or the waiting screen the row edits the set logged last: reps 0–200 (0 = skipped), the
+  seconds of a timed set (less than its target = partial), the weight or band — a changed weight or band carries to the
+  later sets of that exercise in this workout.
+- **The end.** After the last step the workout is complete: the clock stops, "Workout done" plays and the player saves
+  it. A workout with no done set has nothing to save ("Nothing to save yet": Discard · Keep going); an open set is not
+  logged.
+- **Recovery.** The engine's snapshot (kv 'activeStrength', every 5 s and on every set, step, pause, hide, freeze and
+  pagehide) restores **paused**: a rest keeps its time left, a timed set (or a rep set that ends on its own) comes back
+  waiting for Start with its full time (nobody knows whether the rider held through the gap), an open rep set comes back
+  open. The time the app was gone is part of that pause: Resume counts it as paused time, Save ends the workout where the
+  snapshot was. The 10- and 60-minute pause marks start again from the restore.
+- **Heart rate** (a strap): readings of 30–240 bpm, one a second on the workout clock, also while the page is hidden; a
+  reading counts for 5 s; the player shows its zone from the rider's profile.
+- **Cues** (sounds, vibration, voice; the lines in §9.24). Nothing plays while the page is hidden, and a cue whose
+  moment passed more than 2.5 s ago plays nothing (a page catching up never talks over the present). Reps are never
+  counted aloud.
+
+| When | Sound | Vibration | Voice (§9.24) |
+|---|---|---|---|
+| The get-ready begins | — | — | `sp.say.ready` "Get ready. First: band row, 12 reps." |
+| 3 · 2 · 1 (the end of a get-ready, rest or switch of 5 s or more; a lead-in) | `count` | — | — |
+| A rep set starts (Wait for Done) | `step` | 40-60-40 ms | first set `sp.say.repsFirst` "Push-ups, 12 reps.", later ones `sp.say.reps` "Set 2 of 3. Push-ups, 12." |
+| A timed set, or a rep set that ends on its own, starts | `go` | 40-60-40 ms | `sp.say.time` "Plank, 30 seconds. Go." (a rep set: its rep line) |
+| A set goes on after a pause or an Undo | `go` | — | — |
+| A new round · the last of several sets | — | — | the start line begins "Round 2 of 3." · "Last set." |
+| Halfway · 10 s left (timed sets of 30 s or more) | — | — | `sp.say.half` · `sp.say.ten` |
+| Switch sides (the switch, or a rep set's right side) | `step` | 40-60-40 ms | `sp.say.switch` |
+| A rest starts | `rest` | — | `sp.say.rest` "Rest, 45 seconds. Next: squats, 12." |
+| The workout is done | `done` | 80-60-80 ms | `sp.say.done` "Workout done. 24 minutes." |
+| Paused · resumed by a tap | `pause` · `resume` | 10 ms | `sp.say.paused` · `sp.say.resumed` |
+| The idle pause | `pause` | — | `sp.say.idle` |
+
+  A line said when a get-ready or a rest begins has the time until its 3-2-1, less 0.5 s, to be said (`fitSec`: the
+  rest's or get-ready's length − 3.5 s); the player says the longest of its three forms (`sp.say.rest`, `.short`, `.min`)
+  that fits at 15 characters a second. Spoken names are `ex.<id>.voice` when the dictionary has one (the form people say,
+  "push-ups"), else the exercise's name; your own exercises are spoken as typed. The start, switch, rest, paused, resumed,
+  idle and done lines are also what `#sr-live` announces; the countdown never is.
 
 ### 7.38 Counting across activities (2.0, ARCHITECTURE §10 D32, D38)
 *Pre-numbered by the 2.0 scaffold; written by H4 from the build plan §3.10. The rules are code in
@@ -5169,7 +5265,34 @@ the safety line.*
 the update that waits).*
 
 ### 9.24 Player voice (2.0)
-*Pre-numbered by the 2.0 scaffold; written by F3 — the F3 block: the spoken lines with their short and minimal forms.*
+The F3 block of `js/i18n/en.js`: what the player says (§7.37), from `js/train/strength-cues.js`, rendered by
+`strings.speech()` — spoken, never shown. Each line has its key and, where a rest or the get-ready can leave too little
+time, a shorter and a minimal form.
+
+| Key | Voice text |
+|---|---|
+| `sp.say.ready` / `sp.say.ready.short` / `sp.say.ready.min` | Get ready. First: {name}, {target}. / Get ready. First: {name}. / Get ready. |
+| `sp.say.repsFirst` / `sp.say.repsFirst.short` / `sp.say.repsFirst.min` | [{lead} ]{name}, {reps}. / {name}, {reps}. / {name}. |
+| `sp.say.reps` / `sp.say.reps.short` / `sp.say.reps.min` | [{lead} ]Set {set} of {sets}. {name}, {reps}. / {name}, {reps}. / {name}. |
+| `sp.say.time` / `sp.say.time.short` / `sp.say.time.min` | [{lead} ]{name}, {time}. Go. / {name}. Go. / Go. |
+| `sp.say.count.reps` / `sp.say.count.reps.one` | {n} reps / 1 rep |
+| `sp.say.round` / `sp.say.last` | Round {round} of {rounds}. / Last set. |
+| `sp.say.half` / `sp.say.ten` / `sp.say.switch` | Halfway. / 10 seconds. / Switch sides. |
+| `sp.say.rest` / `sp.say.rest.short` / `sp.say.rest.min` | Rest, {time}. Next: {name}, {target}. / Rest. Next: {name}. / Next: {name}. |
+| `sp.say.restOnly` | Rest, {time}. |
+| `sp.say.done` / `sp.say.done.short` | Workout done. {time}. / Workout done. |
+| `sp.say.paused` / `sp.say.resumed` / `sp.say.idle` | Paused. / Resumed. / Still there? Paused. |
+| `sp.say.duration` | {minutes} {seconds} |
+
+Params (typed, PLAN §1.0): {name} the spoken exercise name — `ex.<id>.voice` when it exists, else `ex.<id>.name`, your
+own exercise as typed; {lead} an optional `sp.say.round` or `sp.say.last` before a start line; {time} a spoken length (a
+`{ sec }` value said by format.sayDuration — "45 seconds", "2 minutes" — or, for minutes and seconds, `sp.say.duration`:
+"1 minute 30 seconds"); {reps} in `sp.say.repsFirst` and {target} in `sp.say.ready` a count of reps (`sp.say.count.reps`,
+"12 reps" / "1 rep") or a length; {reps} in `sp.say.reps` and {target} in `sp.say.rest` the bare number ("Next: squats,
+12.") or a length ("Next: plank, 30 seconds."); {set} of {sets}, {round} of {rounds} plain numbers; {minutes} and
+{seconds} spoken lengths. `sp.say.repsFirst` starts an exercise's first set (and, led by "Last set.", the last of
+several); `sp.say.reps` a set between; `sp.say.restOnly` a rest with no set after it. Lengths in English: "Rest, 45
+seconds. Next: squats, 12." is 36 characters, about 2.4 s at 15 characters a second.
 
 ### 9.25 Summary, History, Progress (2.0)
 *Pre-numbered by the 2.0 scaffold; written by H10 — the H10 block: the strength summary and detail, the new History and
