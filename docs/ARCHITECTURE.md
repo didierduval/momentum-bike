@@ -413,6 +413,9 @@ export default {
    → try `reconnectKnown` silently.
 6. On finish: save ride + streams, clear `activeRide`, route to `#/ride/<id>?new=1`.
 7. First launch (`!settings.onboarded`) → onboarding overlay.
+8. 2.0: a strength workout runs on the same plumbing — `ctx.strength` ticked beside the recorder, the page's
+   visibility told to it (the away rule), `kv 'activeStrength'` snapshots, the recovery chain ride → strength,
+   `persistStrength`, `ctx.train` / `ctx.library` / `ctx.activity()` (§10 D35, D36).
 
 ## 10. Lead decisions — binding overrides (v2)
 
@@ -1044,9 +1047,51 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 - **D34 Exercises and strength workouts (2.0; completed in 2.1).** *Pre-numbered by the 2.0 scaffold; written by F2
   (with F1) from the build plan §2-B.*
 - **D35 The strength engine (2.0).** *Pre-numbered by the 2.0 scaffold; written by F3 from the build plan §2-B.*
-- **D36 Live activity plumbing (2.0).** *Pre-numbered by the 2.0 scaffold; written by H5 from the build plan §2-B.
-  The scaffold's part: the router tables (`#/workouts`, `#/workout/<id>`, `#/train`; `TAB_OF`; `parentHash` and
-  `redirectFor` with a `pin`) and the pure `pinRoute()`, `activityKind()`, `tabsFor()`, `tabTap()` in `js/app.js`.*
+- **D36 Live activity plumbing (2.0).** Live strength runs in its own pinned route `#/train` (`views/train.js`, tab
+  bar hidden; `views/ride.js` unchanged). `js/app.js` splits `rideActive()` into `rideActive()` (22 bike call sites)
+  and `activityActive()` / `liveKind()` (22 call sites: route pin, parent hash, wake lock, unload guard, D13 release,
+  hidden ticks, snapshots, recovery, SW-update deferral, full screen), as the build plan's §3.11 classifies them
+  (`tests/app-activity.test.mjs` checks each); the pure helpers keep their old boolean inputs as aliases
+  (`wantWakeLock`, `releasePlan`, `hiddenSpell`; `tickOnBikeData` stays exported beside `tickOnSensorData`), so the
+  1.x tests pass unchanged. The scaffold's router tables (`#/workouts`, `#/workout/<id>`, `#/train`, `TAB_OF`) and the
+  pure `pinRoute()`, `activityKind()`, `tabsFor()`, `tabTap()` are used as they are: `redirectFor` and `parentHash`
+  get the pin `pinRoute()` decides (`#/ride` or `#/train`), a `#/train` with nothing to play (a stale history entry)
+  shows `#/workouts`, and `<html data-player>` is `active` while a workout runs or is paused. A workout always holds
+  the screen wake lock, whatever Keep screen on says (a refused one gets its own toast, once per workout); D13 never
+  lets go of the strap or the bike during any activity; auto-start is suppressed with reason `'strength'` (pedalling
+  next to the bike during a plank never starts a ride, and `startRide()` and every ride restore refuse during a
+  workout); the update toast waits until the workout is saved or gone (a Reload tapped mid-workout says so and comes
+  back at its end). **The away rule's page side** (D35): app.js tells the engine `setHidden(hidden, now)` from its
+  visibilitychange handler (first thing, both ways), freeze and pagehide (hidden), resume and pageshow (the page's own
+  visibility: a tab unfrozen in the background is still away) — through the exported `strengthPlumbing()` and
+  `awayFor()`; the 250 ms tick and, while hidden, every bike or strap notification (`tickOnSensorData`) tick the live
+  activity, so the engine hears "hidden" before any hidden tick and "visible" before the seconds of the return, and
+  the outcome is the same with Chrome's throttled timer, a strap's ticks or none. Strap readings go to the engine's
+  `ingestHr`. Snapshots: `kv 'activeStrength'` = `{ ...strength.snapshot(), cues: strengthCues.state() }` every 5 s
+  and at once on a step, a set, an away, a pause, hidden, freeze and pagehide, on the ride's write chain. Crash
+  recovery chains ride → strength (→ combo in 2.4): "Pick up where you left off?" — Resume workout (paused, on the
+  player; not after 6 h) · Save workout · Discard. `persistStrength()` completes the record (the summary derived again
+  by `summarizeStrength` with the rider's profile, which the engine does not have; the strap as `device`; `sources`),
+  adds `strengthAchievements` and the all-kinds `week` / `streak` achievements, saves, clears `activeStrength`, emits
+  `'ride-saved' { id, ride, kind: 'strength' }` (a ride's now carries `kind: 'ride'`) and opens the summary; a failed
+  save puts the workout back on the player, paused, with Try again · Not now. A ride's PRs and goal count rides only,
+  its week and streak every kind; `refreshRecords()` keeps the records and live bests to rides; `weekBaseSec()` sums
+  `activity.goalSec()`. **New module boundary:** one `TrainController` (`js/ui/train-controller.js`, `ctx.train`)
+  starts every strength workout as a one-part run — `start({ workout, from })` inside the Start tap: refused during
+  any activity, audio unlocked, full screen when set, the engine loaded with My equipment, `settings.strength` and
+  `lastSets()` — and saves it 1.2 s after its last step (the player's "Workout done"), on `finish()` (Hold to finish,
+  Finish and save) and after 60 min paused (a workout with no done set is then discarded with a word), discards it
+  with a 10 s Undo, and restores it (`restore(snap)`, the recovery sheet `askRecovery(snap)`); the player calls
+  `ctx.train.finish()` and `ctx.train.discard()`, never the engine's own, so every end is saved or undoable. app.js
+  feeds every engine event and every tick's stats to the pure `StrengthCues`, as it feeds the recorder's to the
+  `CueEngine`; `startStrengthFeedback()` (`js/ui/strength-audio.js`, wired once) only delivers them. `ctx.library` is a
+  serialized read-modify-write store over `kv 'library'` (validated, ≤ 512 KB, read-only when a newer app saved it)
+  that emits `'library'`; `ctx.activity()` names the live kind; `ctx.strength` is the engine. The Back-guard helpers
+  move to `js/ui/back-guard.js` (re-exported by `ride-live.js`, whose live ride keeps its own guard steps), with
+  `createBackGuard({ href, onBack })` for the player: `arm()` while the workout is live, `release()` when it stops on
+  the player (its `{ trainGuard }` entry comes off), `dispose()` at unmount. `?fast=<n>` (dev hosts only, 2–20; checks
+  use 10) runs the engine's clock n times faster for headless checks. The repair pass (`repairStrengthRecords`) runs in
+  the background after `cleanSavedGripHr()` and again after a restore, which also reloads the library.
 - **D37 Exercise figures (2.0; optional art 2.5).** *Pre-numbered by the 2.0 scaffold; written by F4 from the build plan
   §2-B. The scaffold copied the prototype rig into `js/figure/rig.js` (an ES module; its pose format frozen and
   documented there as `PoseDef`).*

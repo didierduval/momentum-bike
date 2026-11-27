@@ -22,6 +22,11 @@ import {
 import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workouts (UX §5.2.10, §7.24)
 import { createRaceChip, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
 import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
+import { isActivationEvent, trackHistoryGestures } from '../back-guard.js';   // 2.0: moved there (D36)
+
+// 2.0 (ARCHITECTURE §10 D36): the Back-guard helpers live in ../back-guard.js, shared with the player; re-exported
+// here, where views/ride.js starts the tracker and tests/review-ride-ui.test.mjs imports them.
+export { gestureTracker, isActivationEvent, trackHistoryGestures } from '../back-guard.js';
 
 /** Timings of the live view (UX §3.7, §5.2.8, §7.1, §7.6, §7.10). */
 export const LIVE_RULES = Object.freeze({
@@ -549,75 +554,8 @@ function liveTemplate(key, names, { wrapBefore = null } = {}) {
   };
 }
 
-// ---- Back and history gestures (UX §7.11) -------------------------------------------------------------------
-// Chrome's history-manipulation intervention: when a page pushes a history entry without a user activation that came
-// after the browser's last Back, the entry below is marked skippable and the system Back jumps over it — which closes
-// the installed app mid-ride. So the live view pushes its guard entry only after such an activation (never from a
-// popstate handler) and catches Android's Back first with a CloseWatcher, before history is involved at all.
-
-const NO_ACTIVATION_KEYS = new Set(['Escape', 'Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'CapsLock', 'Fn']);
-
-/**
- * Whether an input event grants a user activation (HTML: keydown except Esc; touch activates at pointerup, mouse at
- * pointerdown, so pointerup covers both) — confirmed by navigator.userActivation.isActive where the browser has it.
- * @param {{ type: string, key?: string }|null} ev
- * @param {{ isActive: boolean }|null} [userActivation]
- */
-export function isActivationEvent(ev, userActivation = globalThis.navigator?.userActivation) {
-  if (!ev) return false;
-  if (ev.type === 'keydown') {
-    if (NO_ACTIVATION_KEYS.has(ev.key)) return false;
-  } else if (ev.type !== 'pointerup' && ev.type !== 'touchend' && ev.type !== 'mousedown') {
-    return false;
-  }
-  return userActivation ? userActivation.isActive === true : true;
-}
-
-/**
- * Follow activations and the browser's own Backs (Navigation API `navigate` with navigationType 'traverse' and
- * userInitiated; without it, any popstate that reaches window — dom.js swallows the pops of its own history.back()).
- * A script history.back() does not cancel Chrome's activation, the user's Back does.
- * @param {object} [win] window (or a fake EventTarget in tests)
- * @param {{ isActivation?: (ev: object) => boolean }} [opts]
- * @returns {{ pushAllowed(): boolean, dispose(): void }}
- */
-export function gestureTracker(win = globalThis, { isActivation = isActivationEvent } = {}) {
-  const st = { seq: 0, act: 0, back: 0 };
-  const offs = [];
-  const on = (target, type, fn, opts) => {
-    if (typeof target?.addEventListener !== 'function') return false;
-    target.addEventListener(type, fn, opts);
-    offs.push(() => target.removeEventListener(type, fn, opts));
-    return true;
-  };
-  const act = (ev) => { if (isActivation(ev)) st.act = ++st.seq; };
-  const back = () => { st.back = ++st.seq; };
-  const opts = { capture: true, passive: true };
-  on(win, 'pointerup', act, opts);
-  on(win, 'keydown', act, opts);
-  const nav = win?.navigation;
-  const precise = on(nav, 'navigate', (ev) => {
-    if (ev?.navigationType === 'traverse' && ev.userInitiated !== false) back();
-  });
-  if (!precise) on(win, 'popstate', back, { capture: true });
-  return {
-    /** A pushState now would be honoured: an activation came after the last Back. */
-    pushAllowed: () => st.act > st.back,
-    dispose() { for (const off of offs.splice(0)) off(); },
-  };
-}
-
-let gestures = null;
-
-/**
- * The page-wide tracker, started on first use and kept for the page's life (views/ride.js starts it as soon as this
- * module loads, so the taps on Ride home before a ride count).
- * @returns {{ pushAllowed(): boolean, dispose(): void } | null}
- */
-export function trackHistoryGestures() {
-  if (!gestures && typeof globalThis.addEventListener === 'function') gestures = gestureTracker(globalThis);
-  return gestures;
-}
+// ---- Back and history gestures (UX §7.11): isActivationEvent, gestureTracker and trackHistoryGestures live in
+// ../back-guard.js since 2.0 (imported and re-exported at the top of this file) ----------------------------------
 
 // ---- per-ride memory (survives a remount, e.g. the Diagnostics round trip) -----------------------------------
 

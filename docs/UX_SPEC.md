@@ -5165,8 +5165,33 @@ chrome.*
 the safety line.*
 
 #### 9.23.1 Recovery and live notices (2.0)
-*Pre-numbered by the 2.0 scaffold; written by H5 — the H5 block: what `js/app.js` says about a workout (recovery,
-the update that waits).*
+Written by H5 — the H5 block of `js/i18n/en.js`: what `js/app.js` and `js/ui/train-controller.js` say about a
+workout around the player (crash recovery, saving, discarding, the screen, the update that waits). The recovery sheet
+keeps the ride's title `recover.title` ("Pick up where you left off?") and `recover.discard`; the save error keeps
+`saveErr.retry` with `common.notNow`; the discard toast's button is `common.undo`. `{name}` is the workout's name (an
+own workout's typed name, a library workout's `sw.<id>.name`, else `run.workout`); "exercise {n} of {count}" counts
+the workout's exercises once each (a circuit of 3 rounds of 6 has 6); `{time}` is the workout clock so far. The wake
+toast shows once per workout, only when the screen wake lock was refused (a workout always asks for it, whatever Keep
+screen on says).
+
+| Key | Text |
+|---|---|
+| `run.workout` | Workout |
+| `run.recover.body` | Unfinished workout from {day}, {clock} — {name} · exercise {n} of {count} · {time}. |
+| `run.recover.resume` | Resume workout |
+| `run.recover.save` | Save workout |
+| `run.recover.discardConfirm` | Discard this workout? It can't be undone. |
+| `run.recover.nothing` | That workout had no finished set, so there was nothing to save. |
+| `run.discard.toast` | Workout discarded |
+| `run.autoFinish.nothing` | Workout discarded after 60 minutes paused: no set was done. |
+| `run.wake` | The screen may turn off. If it does, the next exercise waits for you. |
+| `run.snapshot.quota` | Your phone's storage is full, so this workout isn't protected if the app closes. Free some space. |
+| `run.snapshot.failed` | This workout can't be stored on the phone right now, so it isn't protected if the app closes. |
+| `run.saveErr.title` | We couldn't save this workout |
+| `run.saveErr.body` | Your phone's storage is full. Free some space, then try again. The workout is safe until then. |
+| `run.saveErr.bodyUnsafe` | It isn't saved on this phone yet. Keep Momentum open, free some space, then try again. |
+| `run.persist.toast` | Workouts are stored on this phone. Back them up in Settings. |
+| `run.update.later` | The new version installs after your workout. |
 
 ### 9.24 Player voice (2.0)
 *Pre-numbered by the 2.0 scaffold; written by F3 — the F3 block: the spoken lines with their short and minimal forms.*
