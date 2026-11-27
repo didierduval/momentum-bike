@@ -23,6 +23,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. 1.4 (D24): the ride record's `race` result, `kv 'raceSplits'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
+| Badges (1.4, D26) | NEW pure `js/ride/badges.js` (§5.5): badges worked out from the ride history, nothing stored (no setting, kv record or ride field); `js/ui/badges.js` (copy, Progress card, summary header and cards); route `#/badges` (`data-route="badges"`, §8.1) with `views/badges.js` (§8.6). |
 
 ---
 
@@ -678,6 +679,38 @@ title, est: false, line }` (the summary header, `detail.celebrationModel()`'s sh
 header in place of a streak or plain one); `challengeAchievement(rideChallenge())` → `{ type: 'challenge', icon, k, v,
 est, d }` and `withChallengeCard(cards, ride, rides, units)` (the strip card after PR, goal and week cards).
 
+### 5.7 `js/ride/badges.js` (NEW 1.4, ARCHITECTURE §10 D26, UX §7.30) — pure, nothing stored
+```js
+BADGE_GROUPS → [{ id, counts, thresholds }]   // page order, frozen; 30 badges (BADGE_TOTAL)
+//   rides    'rides'    10 25 50 100 250 500 1000
+//   distance 'distance' 100 250 500 1000 2500 5000 10000      km, or mi for imperial riders (the same numbers)
+//   time     'hours'    10 25 50 100 250 500                  hours of moving time
+//   streak   'days'     3 7 14 30 60 100                      days in a row (UX §7.14: a day = ≥ 10 min, rides summed)
+//   longest  'minutes'  30 60 90 120                          the longest single ride's moving time
+BADGE_GROUP_IDS → ['rides', 'distance', 'time', 'streak', 'longest'];  BADGE_TOTAL → 30;  STREAK_DAY_SEC → 600
+badgeBoard(rides, { units = 'metric', now = Date.now() } = {}) →
+  { groups: [{ id, thresholds,
+               value,                                   // progress: rides · km or mi · hours · the CURRENT ride streak
+                                                        //   (metrics.streak(rides, now).days) · longest ride in min
+               earned: [{ threshold, rideId, date }],  // date = startedAt of the ride that crossed it; smallest first
+               next: { threshold, value, fraction /* 0–1 */ } | null }],   // null: every badge of the group earned
+    earned /* count */, total: 30,
+    latest: { group, threshold, rideId, date } | null }   // newest ride; one ride: first group, then its biggest
+badgesOfRide(rides, rideId, { units = 'metric' } = {}) →
+  [{ group, thresholds /* all it crossed */, threshold /* the biggest */, next: number|null,
+     nextEarned /* a later ride earned `next` since */, date }]   // page order
+// Non-demo rides with a numeric startedAt only (junk skipped), oldest first, id as the tie-break; a ride without
+// numbers still counts as a ride. Comparisons in canonical units (m, s) with a 1e-6 tolerance for float sums.
+```
+`js/ui/badges.js` (1.4, not pure-only: two DOM builders work through `ctx.dom`): `BADGE_ICONS` (rides `bike`,
+distance `route`, time `clock`, streak `flame`, longest `stopwatch`), `BADGE_ICON` (`medal`), `BADGES_HASH`,
+`badgeNumber(n)`, `badgeLabel(group, threshold, units)`, `badgeProgress(group, value, threshold, units)`,
+`badgeDate(ms, now)`, `badgePageModel(rides, { units, now })`, `badgesCardModel(rides, { units, now })`,
+`rideBadgeWins(ride, rides, settings)` → `[{ group, icon, label, next /* string | null */ }]`,
+`badgeCelebration(wins)` → the shape of detail.js `celebrationModel()` with `level: 'badge'` (or null),
+`badgeAchCards(wins)` → the shape of `achievementCards()` with `type: 'badge'`, `medal(dom, icon, next)`,
+`badgesCard(ctx, rides, settings, now)`.
+
 ---
 
 ## 6. Data layer
@@ -768,7 +801,7 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
   arrives 10 s after `load` while the page is visible, or `css/app.css` fails twice (one retry as `css/app.css?r=1`).
   The signal: `window.__momentumBooted = true`, the first statement of the `if (IS_BROWSER)` block in `js/app.js`.
 - Router: parses query strings (`?new=1`, `?go=1`); `data-route` = `ride|history|detail|summary|progress|settings|
-  diagnostics`; **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
+  diagnostics|badges` (`#/badges` 1.4, D26: a sub-page of Progress — Progress tab current, back → `#/progress`); **while a ride is active every route except `#/diagnostics` is replaced by `#/ride`**; overlays push
   `{ overlay: id }` history states (same hash) so Back closes them; the live view pushes a guard state (UX §7.11).
 
 ### 8.2 `ctx` additions
@@ -827,6 +860,8 @@ hidden; drops speech queued > 5 s).
 | `views/detail.js` | summary (`?new=1`) and ride detail | §5.3–5.4 |
 | `views/history.js` | month card, week groups, rows, backup / restore | §5.5 |
 | `views/progress.js` | all Progress cards | §5.6 |
+| `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride within `BADGES_RETURN_MS` (10 min) returns to the same place (`badgesStartTop(memory, now)`) | §5.6.1, §7.30 |
+| `ui/badges.js` (1.4) | badge copy and models, the Progress Badges card, the summary's Badge header and cards | §5.4.1, §5.6, §7.30 |
 | `views/settings.js` | settings list and value sheets | §5.7 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
@@ -968,6 +1003,13 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   ride, demo rides, past months, a ride crossing one or two levels (and later rides, other months and demo rides never
   counting before it), the Progress card's copy, the numbers as shown (rounded down, never a level early), the summary
   header's priority and the strip order, the copy in UX §9 and the hooks.
+- Badges (D26, `tests/badges.test.mjs`): the thresholds; the ride that crossed each badge and its date (rides,
+  distance metric and imperial, time, longest ride with several badges at once, streak days with rides summed and the
+  DST change); the streak runs against `metrics.streak()` / `records()` on random histories; demo rides, no rides and
+  junk input; the next badge (the current streak's grace) and the latest; the names, progress lines, numbers and dates;
+  the page, Progress-card and summary models; Back from a badge's ride returning to the same place on the page (once,
+  for 10 minutes); the route, the Progress and summary hooks, the precache, the icons, the CSS block (tokens only) and
+  the §9.9.1 copy.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

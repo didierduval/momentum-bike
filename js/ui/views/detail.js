@@ -18,6 +18,7 @@ import { goalText, insightText, t, tList, tParts, zoneDescriptor, zoneShort } fr
 import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided workouts (UX §5.4.2 item 3b)
 import { canRaceRide, raceResultCard, raceThisRide } from '../race.js';   // 1.4 race your past self (UX §7.28)
 import { challengeHeader, withChallengeCard } from '../challenge.js';   // 1.4 monthly challenge (UX §5.4.1, §7.29)
+import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';   // 1.4 badges (UX §7.30)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -798,6 +799,10 @@ class DetailView {
     this.cel = celebrationModel(ride, { units: this.units, plainTitle: this.insight.title });
     // 1.4: a monthly-challenge level reached on this ride outranks a streak or plain header (js/ui/challenge.js)
     this.cel = challengeHeader(this.cel, ride, this.rides, this.units);
+    // 1.4 badges (UX §5.4.1, §7.30): the badges this ride earned — achievement cards, and the summary's header when
+    // nothing else celebrates (worked out from the history, never stored)
+    this.badgeWins = rideBadgeWins(ride, this.rides, this.ctx.settings);
+    if (this.isSummary && this.cel.level === 'plain') this.cel = badgeCelebration(this.badgeWins) ?? this.cel;
     const plain = this.cel.level === 'plain';   // a Plain header already shows the insight title (UX §5.4.2 item 5)
     const sections = this.isSummary ? [
       this.celebrate(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
@@ -959,8 +964,9 @@ class DetailView {
 
   achStrip() {
     const { h, icon } = this;
-    // 1.4: plus the monthly-challenge card, after PR, goal and weekly goal (js/ui/challenge.js)
-    const cards = withChallengeCard(achievementCards(this.ride, this.units), this.ride, this.rides, this.units);
+    // 1.4: plus the monthly-challenge card, after PR, goal and weekly goal (js/ui/challenge.js), then the badges
+    const cards = [...withChallengeCard(achievementCards(this.ride, this.units), this.ride, this.rides, this.units),
+      ...badgeAchCards(this.badgeWins)];
     if (!cards.length) return null;
     return h('div', { class: 'ach', role: 'list' }, cards.map((c) => h('article',
       { class: 'card ach__card', role: 'listitem' },
