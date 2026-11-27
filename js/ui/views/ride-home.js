@@ -21,6 +21,7 @@ import {
 import { openWorkoutsSheet, workoutChip, workoutOption } from '../workout-picker.js';   // 1.3 guided workouts
 import { buildPlanCard, planCardModel } from '../training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.27, D23)
+import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -544,7 +545,10 @@ function createHome(root, ctx, params) {
     const opt = workoutOption(goal, ctx.settings) ?? todayOption(goal, env);
     const chips = todayChips(env.units);
     const pressed = goal?.type === 'workout' ? 'workout' : pressedChipId(goal, chips);
-    const key = JSON.stringify([opt, pressed, env.units]);
+    // 1.4 race your past self (UX §5.1.5, §7.28): the "Race…" chip ends the row; a chosen race gets a line
+    const race = raceToday(ctx, s.rides, { onOpen: () => track(openRaceSheet(ctx, { rides: s.rides })),
+      onChange: () => { if (s.alive) renderToday(); } });
+    const key = JSON.stringify([opt, pressed, env.units, race.key]);
     if (key === s.todayKey) return;
     s.todayKey = key;
     const el = h('section', { class: 'card today' },
@@ -556,6 +560,7 @@ function createHome(root, ctx, params) {
       h('span', { class: 'today__opt-ic', dataset: { zone: opt.zone }, 'aria-hidden': 'true' }, icon(opt.icon)),
       h('span', null, h('span', { class: 'today__opt-title' }, opt.title),
         opt.sub && h('span', { class: 'today__opt-sub' }, opt.sub))),
+      race.line,
       h('div', { class: 'chips', role: 'group', 'aria-label': t('goalSheet.title') }, chips.map((c) => h('button', {
         class: 'chip', type: 'button', 'aria-pressed': String(c.id === pressed), dataset: { fk: `chip-${c.id}` },
         'aria-haspopup': c.goal ? null : 'dialog',
@@ -567,8 +572,7 @@ function createHome(root, ctx, params) {
           quiet(ctx.setGoal?.(c.goal), 'setGoal');
           renderToday(c.goal);
         },
-      }, c.label))));
-    el.querySelector('.chips')?.append(workoutChip(ctx, { goal, track }));   // 1.3 guided workouts: "Workout…"
+      }, c.label)), workoutChip(ctx, { goal, track }), race.chip));   // 1.3 "Workout…", then 1.4 "Race…" end the row
     swapEl(todayEl, el);
     todayEl = el;
     revealChip(el.querySelector('.chip[aria-pressed="true"]'));
@@ -1082,6 +1086,7 @@ function createHome(root, ctx, params) {
       else console.error('[home] rides', err);
     }
     renderWeek();
+    renderToday();   // 1.4: the race line names a ride of the list
     renderInstall();
     renderCards();
     renderBike();

@@ -759,6 +759,11 @@ copes when a banner (§3.11) takes room above it:
   tall (beside the hero its tiles would be 100 and 65 px wide); 600 × 412 keeps the hero beside the tiles. Under the
   short-stop banner too (360 × 400: hero 34, the medium tiles unchanged), the ride controls stay where they are.
 
+- **Race chip** (1.4, §7.28): a hero too short for its foot lifts the race chip into the top row, in the zone pill's
+  place (in a target-zone ride the on-target chip gives way to it); it is never wider than the hero minus 152 px, so it
+  never covers the label, and at the race's end it keeps the gap and drops "Your past self stopped here". 412 × 430 and
+  455 × 412 show "0.12 km ahead · +0:14" there; 360-px-wide windows drop the time gap (§5.2.4).
+
 **Other screens.**
 - Paused sheet (bottom sheet): icon tile 48 px, title 22 px; the knob level row comes first (as in landscape,
   §5.2.8); Resume (or Reconnect now / Connect bike) sits beside Hold to finish, each half the width and 56 px tall;
@@ -942,6 +947,17 @@ holding `.hero`, `.tiles2` (2-column grid, gap 10), `.tiles3` (3-column grid, ga
   hold).
 
 **Short-stop banner** `.banner.banner--warn.ride__banner`: "Paused · pedal to carry on" + pause timer on the right.
+
+**Race chip** `.race` (1.4, §7.28, §5.2.4): built like `.on-target` — a 30 px pill (28 px in the hero's top row),
+13 / 700 tabular, line height 1.5 (the ellipsis parts would clip descenders at 1), a 16 px icon, padding 0 12 0 9 —
+holding `.race__main` (the distance gap or the result; ellipsis), `.race__sep` (a middle dot, `aria-hidden`) and
+`.race__aux` (the time gap, or "Your past self stopped here"; 600, text-2). Looks: `--ahead` (brand-soft over
+surface-1 + an inset 1.5 px brand ring at 35 % + brand-text, `i-arrow-up`), the default and `--behind` (surface-2 +
+text-1, `i-arrow-down`), `--plain` (no icon: level), `--end` (the ghost stopped or the line was reached: `i-flag`;
+`--done` too when the line was reached). The fills are opaque, so over any zone glow the pairs are the table's
+brand-text on brand-soft over s-1 (6.50 dark / 5.58 light) and text-1 / text-2 on s-2. `role="img"` with the
+`aria-label` `sr.race` ("Race: 0.12 km ahead, +0:14", refreshed at most every 5 s), `data-metric="race"` (long-press
+explains it), `tabindex="0"`.
 
 **Hero** `.hero` (`data-zone`, container `size`): radius 24, padding 14 × 16, background
 `radial-gradient(120% 85% at 50% -12%, rgb(var(--zone-rgb) / var(--hero-glow)), rgb(var(--zone-rgb) / 0) 62%),
@@ -1141,6 +1157,12 @@ Heights: trend 66–92 (flex), lanes chart 220, ride chart 200, fitness 140, pow
 (icon + text, danger-text), `.bikecard__hint` (12.5 px text-3, centred) ·
 `.level-row`, `.level-row__label` (+ sub-line), compact stepper (`.stepper` horizontal: `.stepper--row`) around a
 `.level-num` · `.unsupported` (card with a 56 px warn-soft icon circle).
+
+**Race your past self (1.4, §7.28)** — Home: `.today__race` (the line between the goal option and the chips: 13 px
+text-2 after a 16 px `i-flag` in `--c-brand`, one line, ellipsis) · the sheet `.sheet--race` (`.list__title` groups of
+`.list-row` radios) · summary / detail: `.race-result` (a `.card`, 2-column grid, gap 2 × 12), `.race-result__ic` (42 px
+tile, brand-soft + brand `i-flag`), `.race-result__title` (17 / 800), `.race-result__sub` (13 px text-2) · live:
+`.race` (§4.6).
 
 **Home cards (1.1, §7.20)** — `.recap` (a `.card`, column, gap 4), `.recap__head` (row: `h2.overline` with the week +
 `.recap__close`, an `.icon-btn` with `i-close` whose 48 × 48 target bleeds into the card padding), `.recap__goal`
@@ -1557,6 +1579,21 @@ Workouts sheet at its steps; "Change" still opens the goal sheet (any goal there
   on-target time from the change, and cues already played — halfway, final stretch — are re-armed only if the new
   goal is not yet past them).
 
+**Race your past self** (1.4, §7.28): a "Race…" chip (`race.chip`) ends the chip row — after "Custom…" — and opens the
+sheet "Race your past self" (`.sheet--race`, title `race.title`); it is pressed while a race is chosen, and a
+`.today__race` line between the goal option and the chips says which: `race.home.best` "Race: your best over 10 km ·
+21:40" (the time once it is worked out) or `race.home.ride` "Race: your ride of Wed 18 Nov · 10.42 km". The sheet, top
+to bottom: `.sheet__lead` `race.lead`; a one-row radiogroup "No race" (`race.none`); `.list__title` "Your best over a
+distance" (`race.best`) over a radiogroup of the distances 5 · 10 · 20 · 30 km (mi in imperial) that some earlier
+non-demo ride reached — title `goal.distance` ("10 km"), sub `race.bestSub` "Best 21:40 · Wed 18 Nov" (the row is
+disabled with `race.finding` "Finding your best…" until the streams of every ride that got that far are read; one that
+no ride's streams reached after all is dropped); `.list__title` "An earlier ride" (`race.rides`) over a radiogroup of the
+last 20 non-demo rides with a distance, newest first — title `race.rideTitle` "Wed 18 Nov, 18:12", sub `race.rideSub`
+"10.42 km · 32:10". The current choice is checked (`i-check` in `.list-row__value`) and takes the focus; a tap saves
+`goals.race` and closes the sheet (Esc, Back, the scrim or a drag close it without a change). Without any earlier
+non-demo ride the two groups give way to the `.dq` line `race.empty`. 360 × 640 and 390 × 844: a bottom sheet whose
+body scrolls; 844 × 390: the side sheet (§3.8); short windows: a bottom sheet.
+
 #### 5.1.6 Sheets opened from home
 **Bike not listed?** (`.sheet`, title "Bike not listed?"), numbered list:
 1. "Wake the console: pedal or press M. It sleeps after 4 minutes."
@@ -1747,6 +1784,20 @@ accessible names follow the metric, not the slot. A short medium tile (portrait 
 or kcal foot ("78% max", "239 kJ"); its missing reason stays and, with number size L, takes the dashes' place as on a
 small tile. A small tile too narrow for its label and a target chip (cadence in zone rides) shows the chip in the
 label's place; otherwise it keeps its label icon. The level tile works in every slot (§4.6 small variant).
+
+**Race chip** (1.4, §7.28): while the ride races its past self, the `.race` chip (§4.6) is the first item of the
+hero's foot, in the zone descriptor's place — the zone pill still names the zone, and the foot's right side keeps
+"avg 168 · 86% FTP". While the foot's left side holds something it must keep — the on-target chip of a target-zone
+ride, or why a heart-rate hero has no reading — the chip sits in the hero's top row instead, in the zone pill's place;
+a hero too short for its foot (§3.14) lifts it there too. It never adds a row or moves a tile: the Main page keeps its
+layout in every orientation. Copy: `race.ahead` "0.12 km ahead" + "+0:14" · `race.behind` "0.09 km behind" + "−0:09" ·
+`race.level` "Side by side" · `race.done` "You 18:20 · best 18:42" · the final gap + `race.stopped` "Your past self
+stopped here". A hero narrower than 340 px (landscape 844 × 390, 360 px phones) drops the time gap and the "stopped
+here" words (the race's end also comes as a cue toast, §7.28). At the race's end the chip takes the whole foot (the
+hero's context gives way) in a hero of 340 px or more, where it keeps its words, and for a best-over-distance result
+("You 18:20 · best 18:42") in any hero; a narrower hero keeps its context beside the final gap. Results at 390 × 844
+(portrait foot, 324 px): "0.12 km ahead · +0:14" beside "avg 168 · 86% FTP"; 844 × 390 (a 280 px hero): "0.12 km
+ahead" beside "86% FTP"; 412 × 430 and 455 × 412: in the top row (§3.14).
 
 #### 5.2.5 Page 2 — All numbers (`.nums`, scrolls vertically)
 Three `.nums__group` cards. Every value is long-pressable (explain). Values `--` when unavailable; power-derived
@@ -2054,11 +2105,15 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
     undo for 10 seconds." → toast "Ride deleted" Undo).
 - `.sticky-cta` (always visible): `.resume-link` (5-minute window only) + primary "Done" (→ `#/ride`).
 
+- 1.4 (§7.28): a ride that raced its past self shows the `.race-result` card right after the `.big3` (item 3) — the
+  headline `race.result.*` ("You beat your past self by 0:42") over what was raced (`race.result.best` / `.ride`);
+  long-press explains it (§9.6 `race`). The ride detail shows it in the same place.
+
 #### 5.4.3 Ride detail (`#/ride/<id>`)
 Same sections 3–19 without the celebration, the FTP nudge, the one-time nudge and the sticky bar. Header: `.topbar`
 back · ride name · ⋯ (Rename · Export TCX · Export CSV · Recalculate with current settings · Delete ride). Below the
 top bar: date and time span ("Wed 25 Nov · 18:12–18:47"), device, badges (PR, GOAL, DEMO) and `.tag--est` when power
-was estimated. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
+was estimated. 1.4 (§7.28): the ⋯ menu adds "Race this ride" (`race.this`, `i-flag`) before Delete ride, for a ride that can be a ghost (not a demo ride, with a distance): the next ride races it, toast `race.set`. "Recalculate with current settings" re-estimates power (cadence × level, current calibration) and
 re-computes zones / load with the current FTP, weight and max HR after a confirm ("This updates this ride's power,
 zones and training load.").
 
@@ -2355,6 +2410,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Live ride | Bluetooth switched off mid-ride | signal variant "Bluetooth is off" (§5.2.8) |
 | Live ride | grips not held / console still counting up (§7.22) / grips never send heart rate | HR tile `--` + "Hold the grips" / "Measuring…" / "No reading from the grips — try a strap" |
 | Any | a second Momentum window or tab | `.empty` "Momentum is open in another window" + "Use here" (§3.1) |
+| Race sheet (1.4) | no earlier non-demo ride with a distance | the `.dq` line "Ride once, then race your past self here. Demo rides don't count." (§5.1.5) |
 | Any | the app can't start (a file didn't download, two versions mixed, no start signal 10 s after load while visible, or the stylesheet failed twice) | "Momentum couldn't start" + "Reload" (unregisters this app's service worker and deletes its `momentum-shell-*` caches, never the rides; offline it only reloads) |
 
 ---
@@ -3275,6 +3331,61 @@ days and weeks ISO weeks in local time (DST-safe), as History and Progress count
   (`aria-describedby`), so TalkBack reads "Ride this, Easy today · Recovery ride · 15 min"; both buttons have 48 px
   targets; nothing is announced (the toast is a status, as always); nothing moves on its own.
 
+### 7.28 Race your past self (1.4, ARCHITECTURE §10 D24)
+The rider asked to "pick an earlier ride, or your best ride of the same length, and see live whether you're ahead or
+behind". The rules are the pure `js/ride/ghost.js`; `js/ui/race.js` loads the ghost, shows the race and stores the
+result.
+- **Choosing** (Ride home, §5.1.5): the "Race…" chip at the end of Today's ride's chip row opens the sheet "Race your
+  past self": "No race"; **Your best over a distance** — 5 · 10 · 20 · 30 km (mi for imperial riders), only those some
+  earlier non-demo ride reached (by its summary distance); the ghost is your fastest earlier ride to that distance:
+  the moving time at which its distance stream first reached it (interpolated within the second; a tie keeps the
+  earlier ride); **An earlier ride** — the last 20 non-demo rides with a distance (date, distance, moving time), newest
+  first. From a ride's detail page (History), ⋯ › "Race this ride" chooses that ride. Demo rides are never offered as
+  ghosts, nor rides without a distance; a demo ride may race a real ghost.
+- **The choice** is the setting `goals.race` = `{ rideId, distanceM }` or null (CONTRACT_CHANGES §1.1–1.2; `distanceM`
+  null for an earlier ride), independent of `goals.ride`: a race combines with any goal, target zones included. It
+  applies to the next ride and is cleared once that ride is saved or discarded — a crash-recovery Discard included; a
+  ride taken back by Undo or "Resume ride" keeps its race (none if it had none) and neither repeats the end toast nor
+  a lead line, and a race chosen meanwhile stays for the next ride (after a reload the 5-minute "Resume ride"
+  continues without its race, and a race chosen since still waits for the next ride). A race whose ghost ride was
+  deleted means no race, quietly: no line on Ride home, no chip, "No race" checked in the sheet.
+- **Best times** come from the rides' streams, read one at a time the first time they are needed (longest ride first,
+  so the longest distances settle first) and kept per device in `kv 'raceSplits'` with each ride's summary distance and
+  moving time as a fingerprint: a recalculation that changes a ride's distance makes its entry stale. Backups never
+  carry it; "Delete all data" removes it.
+- **Live** (§5.2.4): when the ride starts, the ghost's streams load from IndexedDB (`ctx.db.streams.get`). The two rides
+  are compared at **equal moving time** — the moving seconds of `metrics.summarize()` (cadence ≥ 1 rpm, D6), so pauses
+  and stops count for neither side:
+  - the **distance gap** = your distance − the ghost's after as many moving seconds: "0.12 km ahead" / "0.09 km
+    behind", in the app's distance format (km or mi, 2 decimals, §6); "Side by side" while it reads 0.00 (never
+    "Level", the knob's word);
+  - the **time gap** = the moving time the ghost needed to reach your distance − yours: "+0:14" / "−0:09" (true minus);
+    past everything the ghost rode, the ghost's time to its own end − yours to that point; none before either side has
+    a distance, and none beside "Side by side";
+  - **best over a distance**: the ghost rides to the line and waits there (what it rode after the line does not count);
+    when you reach the distance the chip shows the result, "You 18:20 · best 18:42" (both times to the line, to the
+    nearest second), and stops comparing;
+  - **an earlier ride that ends before you**: the chip keeps the final gap — the gap at the ghost's last moving second —
+    beside "Your past self stopped here", and it no longer changes;
+  - **the end** comes once as a cue toast (6 s, `i-flag`): `race.toastStopped` "Your past self stopped here · 0.07 km
+    ahead" or the result "You 18:20 · best 18:42" — a narrow hero's chip (landscape, 360 px) has no room for the words.
+- **Voice** (§8, §9.5): with Spoken updates on, one short line when you take or lose the lead — "You're ahead of your
+  past self." / "Your past self is ahead." The lead changes hands only 10 m past level (so a level race never flips it
+  every second); the first line comes once a side leads, never in the first minute of moving time; at most one line a
+  minute; none after the race has an end. `#sr-live` announces the same lines (voice on or off) and, once, the end (the
+  toast's words).
+- **Result** (§5.4.2): stored on the ride record as `race: { rideId, distanceM, gapM, gapSec, complete }` (CONTRACT_CHANGES
+  §6.1): the gaps at the end of the ride, to 0.1 m and 0.1 s; `complete` when the race had an end (the ghost stopped
+  first, or you reached the line). The summary and the ride detail show it in the `.race-result` card under the
+  headline trio — a complete race: "You beat your past self by 0:42" (the time gap; the distance when there is none) /
+  "0.12 km behind your past self" (a best-over-distance race says the time: "0:23 behind your past self") / "Level with
+  your past self"; a ride that ended first: "0.25 km ahead of your past self" / "0.25 km behind your past self" — a lead,
+  not a win. Under it, what was raced: "Your best over 10 km · you 18:20 · best 18:42" (the times when you reached the
+  line) / "Your ride of Wed 18 Nov · 10.42 km · 32:10" (while that ride is still here). A demo ride keeps its result like
+  any ride; a race never counts toward weekly minutes, streaks, records, totals, badges or challenges.
+- **Explanations:** a long-press on the chip or the card opens the explanation of `race` (§9.6); the chip's live value
+  is its words with the time gap small.
+
 ---
 
 ## 8. Feedback events
@@ -3318,6 +3429,8 @@ page is hidden.
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
 | Long-press explain opened | — | 10 ms | — | sheet | — |
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
+| Race: you take / lose the lead (1.4, §7.28) | — | — | "You're ahead of your past self." / "Your past self is ahead." (Spoken updates) | the race chip; `#sr-live` | the first once a side leads; not in the first minute; ≥ 60 s apart; none after the race's end |
+| Race: the end — the ghost stopped first, or you reached the line (1.4, §7.28) | — | — | — | cue toast "Your past self stopped here · 0.07 km ahead" / "You 18:20 · best 18:42"; `#sr-live` | once per ride |
 
 Rules: coach cues (halfway, final stretch, drift, live PR, weekly goal) are not fired in the first **60 s** of a ride
 and are at least **60 s** apart from each other (lap, goal-complete and connection events are exempt). Any one event
@@ -3509,6 +3622,27 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `explain.makeBig` | Make this the big number |
 | `explain.how` | How it's worked out |
 
+#### 9.3.1 Race your past self (1.4, §7.28)
+Ride home (chip, line, sheet), the live chip, the summary / detail result and the detail menu. Distances are
+pre-formatted in the rider's unit ("0.12 km", "10 mi"); times are m:ss ("21:40"); `{day}` is "Wed 18 Nov" (DATE_LOCALE).
+
+| Key | Text |
+|---|---|
+| `race.chip` | Race… |
+| `race.home.best` / `race.home.ride` | Race: your best over {distance} · {time} / Race: your ride of {day} · {distance} |
+| `race.title` / `race.lead` | Race your past self / Pick an earlier ride, or your best over a distance, and see live whether you're ahead or behind. |
+| `race.none` / `race.best` / `race.rides` | No race / Your best over a distance / An earlier ride |
+| `race.bestSub` / `race.finding` | Best {time} · {day} / Finding your best… |
+| `race.rideTitle` / `race.rideSub` | {day}, {clock} / {distance} · {time} |
+| `race.empty` | Ride once, then race your past self here. Demo rides don't count. |
+| `race.ahead` / `race.behind` / `race.level` | {distance} ahead / {distance} behind / Side by side |
+| `race.stopped` / `race.done` | Your past self stopped here / You {you} · best {best} |
+| `race.toastStopped` | Your past self stopped here · {gap} |
+| `race.result.won` / `.lost` / `.ahead` / `.level` | You beat your past self by {gap} / {gap} behind your past self / {gap} ahead of your past self / Level with your past self |
+| `race.result.best` / `race.result.ride` | Your best over {distance} · you {you} · best {best} / Your ride of {day} · {distance} · {time} |
+| `race.this` / `race.set` | Race this ride / Your next ride races this one. |
+| `sr.race` | Race: {text} |
+
 ### 9.4 Paused, finish, resume, discard
 
 | Key | Text |
@@ -3567,6 +3701,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `alert.both` | {time} · {distance} ("20 minutes · 5 km") | {minutes}. {distance}. Heart rate {bpm}. |
 | `alert.subTime` / `alert.subDistance` / `alert.subHr` | {distance} · {bpm} bpm / {time} · {bpm} bpm / {bpm} bpm (the banner's sub-line) | — |
 | `alert.notify` | {headline} · {sub} (the phone notification's text; its title is `app.name`) | — |
+| `race.cue.ahead` / `race.cue.behind` | — (the race chip shows it; 1.4, §7.28) | You're ahead of your past self. / Your past self is ahead. |
 
 Voice formats: minutes as "20 minutes" / "1 hour 5 minutes" ("1 minute" for one); distance "10.4 kilometres" /
 "6.5 miles" ("1 kilometre", "1 mile"); windows "1-minute", "5-minute", "20-minute", "60-minute". Parts without data
@@ -3629,6 +3764,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `form` | Form · TSB | Fitness minus fatigue, as of yesterday. Positive means fresh; slightly negative means you're building; very negative means time to rest. | Yesterday's fitness − yesterday's fatigue. |
 | `records` | Records | Your best numbers ever (or this year, or the last 90 days). Demo rides don't count. | {est} Estimated-power records only compare with your own rides on this bike. |
 | `rpe` | How did it feel? | Your own rating of the effort, from Easy to All out. | Used for training load when there's no FTP. |
+| `race` | Race your past self | How far ahead of or behind an earlier ride you are at the same riding time. Pauses don't count, for either ride. | Both rides are compared second by second of moving time: the distance your past self had covered by then, and the time it needed to reach your distance. Racing your best over a distance, the race ends at the line. |
 
 ### 9.7 Summary, celebrations, insights
 
@@ -4214,7 +4350,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
   - `#sr-live` (polite) announces only events: ride started, paused, resumed, lap {n}, bike disconnected, bike
     reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19), a
     workout's step starts and its end (1.3, §7.24; the workout panel is a group with a 5-s label, §5.2.10).
-    1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved.
+    1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved; 1.4 the race's lead changes
+    and its end (§7.28).
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.

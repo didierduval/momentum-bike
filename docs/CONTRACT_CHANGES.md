@@ -14,13 +14,13 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. 1.4 (D24): `goals.race` (the next ride's past self to race). |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
-| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals). |
+| New pure modules | `js/ride/sources.js`, `js/ride/slots.js` (1.0.1: `assignSlots(…, layout)`, `swapLayout`, D14), `js/ride/cues.js` (CueEngine, with `onTick` and a restorable state), `js/ui/strings.js` (with `.one` plurals); 1.4 (D24): `js/ride/ghost.js` (race your past self). |
 | App | one live window (Web Lock `momentum-main`), service-worker cache cleanup limited to its own prefix; 1.0.1 (D13): lets go of the bike and the strap in the background or on an unused computer (`disconnect({ reason })`, `ctx.released`, §2.4, §9 step 13). |
-| Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. |
+| Data | Ride record schema 2 (`goal`, `sources`, `calibrationPct`, `levels`, `achievements`, `autoFinished`), `rides.update()`, `kv 'lastFinished'`, backup `app: 'momentum'`. 1.4 (D24): the ride record's `race` result, `kv 'raceSplits'`. |
 | UI / ctx | `ctx.cues`, `ctx.records`, `ctx.install`, `ctx.wake`, `ctx.ui.{banner, holdButton, explain, knobPicker, lock}`, toast / sheet / confirm options, `resumeLastRide()`, `startDemo()`, new events; router guards; `<html data-*>` attributes; view split (`ride-home`, `ride-live`, shared `sheets.js`). |
 | Manifest | name Momentum, `id`, colours `#0A0C10`, `shortcuts` "Start ride", no `orientation`. |
 
@@ -50,6 +50,10 @@ export const DEFAULT_SETTINGS = {
     ride: { type: 'free', value: null, zone: null },   // last-used ride goal, see 1.3
     reminders: { days: [], time: '18:00' },     // NEW 1.1 (ARCHITECTURE §10 D17) ride reminders last sent to a
                                                 //      calendar: BYDAY codes Monday first, 'HH:MM'; no day = off
+    race: null,                                 // NEW 1.4 (ARCHITECTURE §10 D24) the next ride's past self to race:
+                                                //      { rideId, distanceM } — distanceM null = "an earlier ride", else
+                                                //      "your best over" that many metres; cleared once that ride is
+                                                //      saved or discarded; independent of goals.ride (UX §7.28)
   },
   ride: {
     autoStart: true, autoPause: true,
@@ -148,6 +152,7 @@ settings key, kv record or ride field.
 | `profile.hrZoneMethod` | enum | max, hrr (`hrr` requires `restHr`, else stored but resolved as `max`) | 'max' |
 | `goals.weeklyMinutes` | int | 30–1200, step 10 | clamp + round |
 | `goals.ride` | object | see 1.3 | `{ type: 'free', value: null, zone: null }` |
+| `goals.race` (1.4, D24) | null or `{ rideId, distanceM }` | `rideId` a string of 1–128 characters; `distanceM` null, or 1 000–100 000 m (to the millimetre); extra keys dropped; `patchSettings` replaces it whole | null (no race). `validateRace()` |
 | `goals.reminders` | `{ days, time }` | `days`: any of MO, TU, WE, TH, FR, SA, SU (`OPTIONS.reminderDays`), stored Monday first, each once; `time`: 'HH:MM' 00:00–23:59 ('H:MM' and seconds accepted) | unknown days dropped (not an array → none); time → '18:00'. `validateReminders()` |
 | `ride.autoLapMin` | int | 0, 5, 10 | 0 |
 | `ride.autoLapKm` | number | 0, 5, 10, 8.04672, 16.09344 | 0 |
@@ -655,6 +660,13 @@ was tapped on — per device, not a setting, never in a backup (like `'recapClos
   calibrationPct: 100, levels: 16,                               // NEW power-model inputs (for recompute)
   achievements: [Achievement],                                   // NEW computed at save, never recomputed
   autoFinished: false,                                           // NEW true when saved after 60 min paused
+  race: { rideId, distanceM, gapM, gapSec, complete },          // NEW 1.4 (D24, UX §7.28) only on a ride that raced
+                                                                 //      its past self: the ghost ride, the race
+                                                                 //      distance (null = an earlier ride), the gaps at
+                                                                 //      the ride's end (m and s, 0.1; > 0 = ahead; gapSec
+                                                                 //      may be null), complete = the race had an end
+                                                                 //      (the ghost stopped first, or the line was
+                                                                 //      reached). Computed at save, never recomputed.
   gripHrClean: true,                                             // 1.2: heart rate without the console's grip
                                                                  //      count-up (set on every ride recorded since
                                                                  //      1.2; older grip rides get it from the
@@ -675,7 +687,10 @@ rides.update(id, patch) → Ride              // NEW shallow merge for name, not
                                              //     When rpe changes and summary.tss is null, the caller also sets
                                              //     summary.load = metrics.rpeLoad(rpe, movingSec), loadSource 'rpe'.
 rides.putMany(rides)                         // NEW one transaction (recalculate all, restore)
-kv keys: 'settings', 'activeRide', 'lastFinished' /* NEW { snapshot, rideId, finishedAt } kept 300 s */
+kv keys: 'settings', 'activeRide', 'lastFinished' /* NEW { snapshot, rideId, finishedAt } kept 300 s */,
+         'raceSplits' /* NEW 1.4 (D24) per-device cache of best-over-distance split times:
+                         { v: 1, rides: { [rideId]: { d: summary distance (0.1 m), n: summary moving s,
+                         s: { '5000': s, '8047': s, … } } } } — stale when d or n differ; never in a backup */
 exportBackup() → { app: 'momentum', schema: 2, exportedAt, settings, rides, streams }   // CHANGED app id
 importBackup(obj, { mode }) → { added, skipped }   // CHANGED accepts app 'momentum' or 'bike', schema 1 or 2;
                                                    //   anything else throws a typed error 'not-a-backup'
@@ -785,6 +800,7 @@ hidden; drops speech queued > 5 s).
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/training-plan.js` | 1.3 (D22): Settings › Goals › Training plan row value and sheet, Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.7, §7.26 |
 | `ui/strings.js` | all copy | §9 |
+| `ui/race.js` (1.4, D24) | race your past self: the ride's ghost and lead lines, the saved result, Ride home's chip / line / sheet, the live chip, the result card, "Race this ride" | §5.1.5, §5.2.4, §5.4.2, §7.28 |
 
 ---
 
@@ -904,6 +920,14 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   (carry-over, riding early, done / skipped, one plan ride a day, the end), completion (90 %, demo rides and other
   workouts ignored, a ride recorded by the recorder rig), the next ride's goal moving on, the app hooks and the actions
   on a fake ctx (Undo, Stop), the card, row and sheet helpers, the copy in UX §9.17 and the wiring.
+- Race your past self (D24, `tests/ghost.test.mjs`): moving tracks (the summary's moving seconds), ahead / behind and
+  the time gap, a crossing and the lead lines (margin, first minute, once a minute), the ghost ending first, pauses,
+  imperial, a ghost without a distance stream, a deleted or demo ghost, best-over-distance selection and the line, the
+  stored result and its copy; `goals.race` validation in `tests/settings.test.mjs`; the lifecycle of `js/ui/race.js`
+  (armed at the ride's start, cleared by a save or a discard, back with Undo and "Resume ride" — none for a ride that
+  had none, no second end toast or lead line, none after a reload — a race chosen meanwhile kept, the crash-recovery
+  save and Discard, a deleted ghost) in `tests/race.test.mjs`; the chip's CSS (no clipped descenders, the end's
+  context rule) in `tests/ghost.test.mjs`.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

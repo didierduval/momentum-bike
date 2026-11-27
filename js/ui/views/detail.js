@@ -16,6 +16,7 @@ import {
 } from '../../ride/metrics.js';
 import { goalText, insightText, t, tList, tParts, zoneDescriptor, zoneShort } from '../strings.js';
 import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided workouts (UX §5.4.2 item 3b)
+import { canRaceRide, raceResultCard, raceThisRide } from '../race.js';   // 1.4 race your past self (UX §7.28)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -796,9 +797,9 @@ class DetailView {
     this.cel = celebrationModel(ride, { units: this.units, plainTitle: this.insight.title });
     const plain = this.cel.level === 'plain';   // a Plain header already shows the insight title (UX §5.4.2 item 5)
     const sections = this.isSummary ? [
-      this.celebrate(), this.autoFinishedBanner(), this.big3(), this.achStrip(), this.insightCard(plain),
+      this.celebrate(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
       this.rpeCard(), this.ftpCard(), this.nudgeCard(),
-    ] : [this.detailHead(), this.big3(), this.achStrip(), this.insightCard(false), this.rpeCard()];
+    ] : [this.detailHead(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
     sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
       this.bestsCard(), this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
     // 1.3 guided workouts: "Pyramid · stopped at step 9 of 15" right under the headline trio
@@ -944,6 +945,13 @@ class DetailView {
         h('div', { class: 'big3__val', 'aria-hidden': 'true' }, it.value),
         h('div', { class: 'big3__label', 'aria-hidden': 'true' }, it.label, it.tag && this.estTag()))),
       caption);
+  }
+
+  /** 1.4 race your past self (UX §5.4.2, §7.28): the result when this ride raced an earlier one (long-press explains). */
+  raceCard() {
+    const card = raceResultCard(this.ride, { rides: this.rides, streams: this.streams, units: this.units });
+    if (card) this.infos.set(card.el, card.info);
+    return card?.el ?? null;
   }
 
   achStrip() {
@@ -1425,6 +1433,7 @@ class DetailView {
       ['download', t('hist.row.sheet.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('hist.row.sheet.csv'), () => this.exportCsv()],
       this.streams && ['refresh', t('detail.recalc'), () => this.recalculate()],
+      canRaceRide(this.ride) && ['flag', t('race.this'), () => raceThisRide(this.ctx, this.ride)],   // 1.4
       ['trash', t('sum.delete'), () => this.deleteRide(), { danger: true }],
     ]);
   }

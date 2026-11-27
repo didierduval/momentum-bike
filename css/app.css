@@ -2292,3 +2292,59 @@ ul.wo-steps { display: flex; flex-direction: column; margin: 14px 0 0; padding: 
 .wo-sum__line > .ic:has(use[href="#i-check"]) { color: var(--c-ok); }
 .wo__bar--sum { height: 24px; margin-top: 12px; }
 .wo-sum__time { margin-top: 8px; font-size: 13px; color: var(--c-text-2); }
+   16. 1.4 RACE YOUR PAST SELF (UX §7.28, §4.6, §4.10, ARCHITECTURE §10 D24) — one block, after 14b on purpose (it
+       overrides the short hero's foot rules).
+   Live chip (.race): first in the hero's foot, in the zone descriptor's place (the zone pill still names the zone);
+   js/ui/race.js puts it in the top row, in the zone pill's place, while the foot keeps an on-target chip or a missing
+   heart rate's reason, and a hero too short for its foot (§3.14) lifts it there too. Opaque fills (a soft tint over
+   surface-1), so its words read the same over any zone glow. A hero under 340 px (landscape, 360 px phones) drops
+   the time gap and "stopped here" (the race's end also comes as a toast); at the end the chip takes the whole foot
+   where it keeps those words, and for a best-over-distance result (long) in any hero.
+   Ride home: the line under the goal; the sheet's rows are .list-rows; summary / detail: the result card.
+   ========================================================================================================== */
+/* line-height 1.5, not 1: the ellipsis spans clip what leaves their line box ("Side by side", "stopped here") */
+.race { display: inline-flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0; height: 30px; padding: 0 12px 0 9px;
+        border-radius: var(--r-pill); background: var(--c-surface-2); color: var(--c-text-1); font-size: 13px;
+        font-weight: var(--fw-bold); line-height: 1.5; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.race .ic { flex: none; width: 16px; height: 16px; stroke-width: 2.4; }
+.race--plain > .ic { display: none; }
+.race__main { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.race__sep { flex: none; color: var(--c-text-2); }
+.race__aux { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-medium); color: var(--c-text-2); }
+.race--ahead { background: linear-gradient(var(--c-brand-soft), var(--c-brand-soft)) var(--c-surface-1);
+               box-shadow: inset 0 0 0 1.5px rgb(var(--c-brand-rgb) / .35); color: var(--c-brand-text); }
+.race--ahead :is(.race__sep, .race__aux) { color: var(--c-brand-text); }
+.hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) > .hero__desc { display: none; }
+.hero__foot:has(> .race--done:not([hidden])) > .hero__ctx { display: none; }
+.hero__top > .race { height: 28px; }
+.hero__top:has(> .race:not([hidden])) > .zone-pill { display: none; }
+.hero__top > .race--end :is(.race__sep, .race__aux) { display: none; }
+@container (min-width: 340px) {
+  .hero__foot:has(> .race--end:not([hidden])) > .hero__ctx { display: none; }
+}
+@container (max-width: 339px) {
+  .race :is(.race__sep, .race__aux) { display: none; }   /* the end's words are in its toast (UX §7.28) */
+}
+@media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
+  @container (max-height: 130px) {
+    .hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) { position: absolute; top: 9px; right: 16px; display: flex;
+      max-width: calc(100% - 152px); margin: 0; }
+    .hero:not(.is-missing) .hero__foot:has(> .race:not([hidden])) > :not(.race) { display: none; }
+    .hero:not(.is-missing) .hero__foot > .race:not([hidden]) { display: inline-flex; height: 28px; }
+    .hero:has(> .hero__foot > .race:not([hidden])) .zone-pill { display: none; }
+    .hero:has(> .hero__top > .race:not([hidden])) > .hero__foot:has(> .on-target) { display: none; }
+    .race--end :is(.race__sep, .race__aux) { display: none; }
+  }
+}
+
+.today__race { display: flex; align-items: center; gap: 8px; min-width: 0; margin: -2px 0 12px; font-size: 13px; line-height: 1.35;
+               color: var(--c-text-2); }
+.today__race .ic { flex: none; width: 16px; height: 16px; color: var(--c-brand); }
+.today__race > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.race-result { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 2px 12px; }
+.race-result__ic { grid-row: 1 / span 2; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+                   background: var(--c-brand-soft); color: var(--c-brand); }
+.race-result:not(:has(> .race-result__sub)) > .race-result__ic { grid-row: 1; }
+.race-result__title { grid-column: 2; font-size: 17px; font-weight: var(--fw-heavy); line-height: 1.25;
+                      letter-spacing: var(--ls-title); }
+.race-result__sub { grid-column: 2; font-size: 13px; line-height: 1.4; color: var(--c-text-2); }

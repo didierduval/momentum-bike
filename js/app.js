@@ -24,6 +24,7 @@ import * as exporter from './data/export.js';
 import * as charts from './ui/charts.js';
 import * as dom from './ui/dom.js';
 import * as feedback from './ui/feedback.js';
+import { initRace, raceRecordFor, raceRecoveryDiscarded } from './ui/race.js';   // 1.4 race your past self (D24)
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
@@ -1049,6 +1050,7 @@ function wire() {
   });
   recorder.on('workout-done', () => requestSnapshot());
   startWorkoutFeedback({ recorder, ctx, feedback, dom });
+  initRace(ctx);   // 1.4 (UX §7.28, D24): the ghost loads at ride start; lead lines; goals.race cleared once used
 
   const ev = ctx.events;
   ev.on('ride-saved', () => refreshRecords());
@@ -2118,6 +2120,8 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
   applyCarry(ride, kept);
   ride.achievements = safe(() => metrics.achievements(ride, earlier, ctx.settings, { now: Date.now() }),
     'achievements') ?? [];
+  const race = await raceRecordFor(ctx, ride, streams);   // 1.4 race your past self: the result on the record
+  if (race) ride.race = race;
   try {
     if (dead) throw new Error('window lock lost');
     await ctx.db.rides.put(ride, streams);
@@ -2322,6 +2326,7 @@ async function runCrashRecovery() {
       else await clearActiveRide();
     } else if (choice === 'discard') {
       await clearActiveRide();
+      raceRecoveryDiscarded(ctx);   // 1.4: the race chosen for the discarded ride is used up (UX §7.28)
     }
   } catch (err) {
     console.error('[app] crash recovery failed', err);

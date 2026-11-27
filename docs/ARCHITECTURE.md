@@ -83,6 +83,7 @@ js/ride/workout-cues.js guided workouts' step, countdown and done cues (pure, §
 js/core/workout-draft.js  your own workouts: the editor's model — drafts, step edits, checks, the list (pure, §10 D21)
 js/core/plans.js        training plans: the plans, their calendar, today's ride, rides that count (pure, §10 D22)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
+js/ride/ghost.js        race your past self: tracks over moving time, gaps, ghost choice, result, copy (pure, §10 D24)
 js/ride/metrics.js      all stats math (pure)
 js/ride/coach.js        the coach pick: today's ride from the recent rides and the weekly goal (pure, §10 D23)
 js/data/db.js           IndexedDB persistence
@@ -97,6 +98,7 @@ js/ui/workout-audio.js  workout tones, the pedalling beat (Web Audio look-ahead)
 js/ui/workout-editor.js Settings › Goals › My workouts: the list, library and editor sheets (§10 D21)
 js/ui/training-plan.js  Settings › Goals › Training plan: row value + sheet; Ride home's "Today's plan" card (§10 D22)
 js/ui/coach-card.js     Ride home's coach pick card: words, kv memory, placement (§10 D23)
+js/ui/race.js           race your past self: the ride's ghost, lead lines, result, home chip / sheet, live chip (§10 D24)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -783,3 +785,34 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   hands a `goals.ride` patch to `recorder.setGoal()` while no ride is riding or paused (the pure
   `patchSetsNextGoal(patch, rideActive)`; tests/goal-sync.test.mjs), before the 'settings' event, so every 1.3 start
   works however the goal is saved. UX §4.10, §5.1.1, §7.27, §9.18; CONTRACT_CHANGES §5.5, §9.
+- **D24 Race your past self (1.4).** The rider wants to "pick an earlier ride, or your best ride of the same length,
+  and see live whether you're ahead or behind". **Setting** `settings.goals.race` = `{ rideId, distanceM }` | null
+  (`validateRace()` in `js/core/settings.js`: an id of 1–128 characters; `distanceM` null for "an earlier ride", else
+  1–100 km in metres; anything else → null; `patchSettings` replaces it whole), independent of `goals.ride`; it is the
+  next ride's only and is cleared once that ride is saved or discarded. **New module boundary:** `js/ride/ghost.js`
+  (pure, `tests/ghost.test.mjs`): `movingTrack(streams)` — a ride's distance after each moving second, with the moving
+  rule of `metrics.summarize()` (D6: cadence ≥ 1 rpm, else power, else speed), so pauses count for neither side —
+  `distanceAt()`, `timeAt()` (the first moving time a distance was reached, interpolated), `cutTrack()` (the best ride
+  as far as the line, where it waits), `raceStatus(ghost, mine, race)` (phase racing / stopped / done, `gapM`,
+  `gapSec`), `raceResult()` (the record below), the sheet's choices (`raceDistances()`, `recentGhosts()`,
+  `canBeGhost()`: never a demo ride, never one without a distance), `splitTimes()` / `splitsEntry()` / `splitsFresh()`
+  / `bestOverDistance()` (the fastest earlier ride to 5 / 10 / 20 / 30 km or mi; ties keep the earlier), `armedRace()`
+  (a deleted ghost = no race), `LeadTracker` (one line when the lead changes hands: a 10 m margin, not in the first
+  minute, at most one a minute, none after the end) and the copy as keys with typed params (`raceChipModel()`,
+  `raceResultCopy()`; no English). `js/ui/race.js` (browser): `initRace(ctx)` (app.js, once) follows the recorder — a
+  ride becoming active is armed with `goals.race` (a ride taken back by Undo or "Resume ride" with the race it had),
+  its ghost read with `ctx.db.rides.get` + `ctx.db.streams.get` (`tests/race.test.mjs` with fakes); every recorder
+  `'sample'` may give a lead line (`feedback.say`, which honours Spoken updates and the hidden page, and `#sr-live`);
+  `'ride-saved'` (not the `restored` Undo of a deletion), a `'discard'` state and crash recovery's Discard
+  (`raceRecoveryDiscarded(ctx)`, app.js) clear `goals.race` when the ride took it from there and it still names that
+  race; the used ride's race, lead and end are kept for its comeback (Undo, "Resume ride": same start), and
+  `'ride-resumed'` without one ("Resume ride" after a reload) drops the race the ride took from the setting.
+  `raceRecordFor(ctx, ride, streams)` — awaited in app.js's save pipeline before `rides.put` — gives the ride record
+  `race: { rideId, distanceM, gapM, gapSec, complete }` (a crash-recovery save loads the ghost then). The views only
+  add small hooks: Ride home's `raceToday()` (the "Race…" chip at the end of Today's ride's chips, the status line)
+  and `openRaceSheet()`; the live view's `createRaceChip(ctx, heroEl)` (in the hero's foot or top row, never a new
+  row) and `raceExplainValue()`; the detail view's `raceResultCard()` and the ⋯ menu's `raceThisRide()`. **Best
+  times** need the candidates' streams: read one at a time the first time (longest first) and cached per device in
+  `kv 'raceSplits'`, `{ v: 1, rides: { [id]: { d, n, s } } }` (summary distance and moving time as the fingerprint,
+  split seconds by whole metres), pruned to the rides that exist; not a setting, never in a backup. No new browser
+  API. UX §5.1.5, §5.2.4, §5.4.2–5.4.3, §7.28, §8, §9.3.1; CONTRACT_CHANGES §1.1–1.2, §6.1–6.2.
