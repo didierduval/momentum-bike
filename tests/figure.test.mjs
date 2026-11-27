@@ -608,7 +608,10 @@ test('stillFigure: a cached picture with its own gradient ids each time; hidden 
 
 test('modules: the rig and pose files are pure (no DOM, no copy); the screen module builds copy only when mounting', () => {
   const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-  for (const p of ['../js/figure/rig.js', '../js/figure/poses.js', '../js/figure/poses-proto.js']) {
+  // the rig, the registry and every pose file (H6's need: each poses-*.js, also the ones a later release adds)
+  const poseFiles = readdirSync(new URL('../js/figure/', import.meta.url)).filter((f) => /^poses-[a-z]+\.js$/.test(f));
+  assert.ok(poseFiles.length >= 5, `the pose files: ${poseFiles.join(', ')}`);
+  for (const p of ['../js/figure/rig.js', '../js/figure/poses.js', ...poseFiles.map((f) => `../js/figure/${f}`)]) {
     const code = src(p).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(code, /\bdocument\b|\bwindow\b|requestAnimationFrame|\bt\('|strings\.js|i18n\/|Intl\./, p);
     for (const m of code.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\/(rig|poses-[a-z]+)\.js$/, `${p} imports only the figure layer`);
