@@ -2930,8 +2930,166 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
 *Reserved by the 2.0 scaffold for 2.1 (the build plan §4.4, §4.6).*
 
 ### 5.16 Player (`#/train`; 2.0)
-*Pre-numbered by the 2.0 scaffold; written by H7 (the build plan §4.7). The route is pinned while a workout runs and
-hides the tab bar (§3.2). Styles: `css/player.css`.*
+Everything the rider sees during a strength workout, built to be read and tapped from 2 m away with the phone propped up.
+`js/ui/views/train.js` draws it; every word and number of a frame, and what each tap does, comes from the player's model
+(`js/ui/strength-live.js` playerModel, its copy in the H8 block, §9.23); the engine and its timing are §7.37. The route
+is pinned while a workout runs or is paused (app.js pinRoute) and the tab bar hides (§3.2); a finished or discarded
+workout leaves it (the summary, or the Workouts tab). Styles: `css/player.css`, tokens only.
+
+#### 5.16.1 Frame (portrait 390 × 844)
+```
+┌ header 56 ───────────────────────────────────────────┐ 40 px ring: planned work done · clock 28/800 (pauses
+│ ( ◔ )  12:40                           [♥ 132] [⋯]   │ excluded) · "Exercise 3 of 8 · about 11 min left" 13 px
+│        Exercise 3 of 8 · about 11 min left           │ (the second part dropped in a narrow column) · heart rate
+├──────────────────────────────────────────────────────┤ with a strap · ⋯ (How to do this exercise · Workout options)
+│ ▆▆▆▆▨▆▆▭░░░░░░░░░░░░░░░░░░░░░░░░░░░                  │ bar 8: one segment per work set — done (sunset), skipped
+├──────────────────────────────────────────────────────┤ (hatched), current (outlined, filling), next (track)
+│ ┌ stage ───────────────────────────────────────────┐ │ up to 400 px (≈ 47 %; 250–278 at 360 × 640), --c-stage,
+│ │                 the moving figure                │ │ radius 24, the figure ≤ 86 % of it; a Done target in rep
+│ └──────────────────────────────────────────────────┘ │ sets
+│ SET 2 OF 3 · ROUND 1 OF 3                            │ overline 11 px (the round part dropped past 200 px)
+│ Push-up                                              │ name 24/800, wraps, never ellipsized
+│ Usual: 3 × 6–12 reps  (or "Last time: 12 reps · 8 kg") │ 13 px text-2
+│                                                      │ free space (a tall phone) sits here
+│ ┌ Done (primary) ──────────────────────────────────┐ │ 144 px (120 under 700 px tall): numeral 64/800 · unit
+│ │  12 reps  [Left]                      ✓ Done     │ │ 17 · side pill · label 22/800
+│ └──────────────────────────────────────────────────┘ │
+│ [⏮ Back]      [   ❚❚  Pause   ]       [⏭ Skip]      │ controls 64: 1fr 2fr 1fr, labels under the side icons
+└──────────────────────────────────────────────────────┘
+```
+One primary per screen: the Done block (gradient) in a rep set, the get-ready, a set waiting for Start and "Time · tap
+Done"; a timed set's timer is not a button (Done early is), and a rest has none. Toasts never cover the Done block or
+the controls: under the header in portrait, over the stage in landscape, over the header (clear of ⋯) in short windows.
+
+#### 5.16.2 Get ready
+The stage shows the first exercise in its start pose (still: PLAN §8.1, "rests and get-ready show the next exercise's
+start pose"); overline "Get ready", the name, the first set's target and its "Usual" or "Last time" line. The Done block
+holds the countdown ring (88 px, numerals 40) and "Start now" (a tap ends the get-ready). Under the card: "Keep this
+screen on. If it goes off, the next exercise waits for you." for the rider's first three workouts and whenever the wake
+lock was refused, "Start light. Stop if anything hurts." before his first workout, and two links — Workout options
+(§5.16.10) and Spoken updates with its value (one tap turns the voice on or off). Get ready Off: the first set starts at
+once (a timed one after its 3 s lead-in).
+
+#### 5.16.3 A rep set
+- **Wait for Done** (default): the figure loops one rep per tempo; an each-side exercise shows the side pill (Left,
+  Right; the right side is drawn mirrored). **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
+  not a second button in the tab order, behind the same 600 ms debounce: a double tap that lands once on each logs one
+  set) — logs the target reps and moves on: to the right side at once, else to the rest, else to the next exercise.
+- **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came
+  before it); the block reads "Ends on its own · tap to end now" over the numeral, with a thin bar that fills until the
+  set ends by itself (reps × tempo + 5 s per side); a tap on the block or the stage ends it now. The rest's "what you
+  did" row fixes the count.
+- An each-side exercise played as one set (the 7-minute circuit's lunge, Core 10's dead bug and bird dog) has its
+  figure mirrored on every other loop.
+
+#### 5.16.4 A timed set
+- The block becomes the timer: "0:24" (64/800) over a 6 px bar that fills, and under it **Done early** (a 56 px button,
+  not primary), which logs the seconds held. Holds keep the hold pose still; cardio loops at ≈ 1 Hz.
+- **Lead-in:** when no countdown of 5 s or more came just before the set (after a rep set, a skipped rest, a Start or a
+  Resume), the block counts "Starts in 3 · 2 · 1" first; a tap on it starts the set now.
+- At 0:00 the set moves on (Move on by itself); with it off the block becomes the primary "Time · tap Done" over 0:00,
+  and the next timed set after a rest waits for Start (§5.16.7).
+
+#### 5.16.5 Switch sides
+Between the two sides of a timed (or end-on-their-own) set: overline "Switch sides", the target with "Right", the
+figure mirrored in its start pose, and the block counting 5 → 1 with "Start now" (a tap starts the right side now; not
+primary).
+
+#### 5.16.6 Rest
+- The stage gives way (portrait) to the overline — "Rest", "Rest · next exercise", "Round 2 of 3 next", "Next:
+  cool-down" — and the 200 px ring (180 under 700 px tall) with the time left (56/800: 28 % of the ring, in every
+  layout); the ring empties as the rest runs. Where the room is short (a "what you did" row that wraps, a small window)
+  the ring shrinks to the room left, never over the overline or that row.
+  **−15 s / +15 s** sit beside it (56 px round buttons, 300 ms debounce): the rest stays within 0:00–10:00, and −15 s with
+  15 s or less left ends it.
+- **What you did:** the set just done, fixable — "Push-up · set 2 of 3", [−] 12 reps [+] (0–200; 0 marks it skipped), or
+  the seconds ±5 for a timed set, and the weight or band chip, which opens a picker (your bands, then the five levels; or
+  your dumbbells and a stepper in the weight step); a changed load carries to the later sets of that exercise.
+- **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
+  · Light band").
+- The right control reads **Skip rest**; `count` beeps at 3, 2, 1 before the next set.
+
+#### 5.16.7 Waiting for Start: after an away, with Move on by itself off, after a restore
+- **After an away** (the screen went off, another app, a stalled page — §7.37's away rule): nothing new starts while the
+  rider is away. On his return the overline reads **"Welcome back"** over the set that waits: a timed set (or a rep set
+  that ends on its own) shows the primary **Start** over its target ("0:30 ▶ Start"); a rep set that waits for Done has
+  already started from the return (Done as usual). If a timed set ended while he was away, its "what you did" row is
+  there to fix it. A toast (6 s) after 10 s or more away: "You were away for 1 minute 20 seconds. The rest ended;
+  Bodyweight squat waits for you." or "… Your plank ended at 0:30: fix it below if you stopped early." The overline goes
+  back to the set's own at the first tap.
+- **Move on by itself off:** the same Start, with the set's own overline. **A restored workout** comes back paused
+  (§5.11); after Resume a timed set waits for Start.
+
+#### 5.16.8 Controls, the stage, the keyboard and Back
+- **Back** (in a rest: the set just done; in a work set: the previous set; a timed set more than 3 s in: restart it;
+  disabled on the first set) · **Pause** (white, 600 ms debounce; the figure freezes mid-rep and the paused sheet opens) ·
+  **Skip** (a work set → skipped, its own rest dropped, the toast "Set skipped" with **Undo** for 6 s; a get-ready,
+  rest or switch → ends now). Each label and accessible name is the model's ("Skip rest", "Restart this set" …).
+- The whole stage is a Done target whenever the Done block's action is Done or Start (rep sets, "Time · tap Done", a
+  set waiting for Start), never in a timed set (Done early is a deliberate tap).
+- Desktop keys: Space Pause / Resume, Enter the Done block, → Skip, ← Back — also after a click, which leaves the
+  focus on the control clicked; a control reached with Tab keeps its own Space and Enter, and an open sheet keeps the
+  keys.
+- **System Back** never leaves a live workout (the guard of §7.11 as `createBackGuard`, armed while the workout runs or
+  is paused, released when it ends): while running, the sheet "Workout in progress — Pause first, then hold Finish to
+  end it." (Keep going · Pause workout); while paused, the toast "Your workout is paused. Hold Finish to end it."; an
+  open sheet closes first.
+
+#### 5.16.9 The paused sheet, Finish and Discard
+- **Paused sheet** (base, not dismissible; the player dims behind it): "Paused · 12:40" — "Full body circuit · exercise 5
+  of 6"; TIME · SETS 4 OF 21 · REPS 39 · KCAL 7 est. (four columns, two in a narrow sheet; reps only for a workout with
+  rep sets; kcal from the rider's weight); a line after the idle pause or a restore; **Resume** (primary); **Hold to
+  finish** (1,200 ms); **Skip this exercise (3 sets left)** (with the same 6 s Undo); ⋯ How to do this exercise ·
+  Workout options · Discard workout. After 10 minutes: the card "Still there? You've been paused for 10 minutes." with
+  **Finish and save** (one tap). After 60 minutes the workout is saved on its own (§7.37). For the Pause debounce
+  (600 ms) after it opens the sheet takes no press: the second tap of a double tap on Pause lands where it opens (its
+  last row lies over the Pause control).
+- **Finish** (a completed hold, Finish and save): no set done yet → "Nothing to save yet" (Keep going · Discard); under a
+  minute of active time → "That was a short one (0:45). Save it anyway?" (Discard · Save); else it is saved. A plain tap
+  on Hold to finish asks first ("Finish this workout? 12:40 · 7 sets will be saved.", or the question above). Saving and
+  discarding go through the run (ctx.train): the summary opens, or the Workouts tab with "Workout discarded" and Undo.
+- **Discard workout** asks "Discard this workout? 12:40 of training will be deleted." (Keep workout · Discard).
+
+#### 5.16.10 Workout options sheet (`js/ui/workout-options-sheet.js`)
+Opened from the get-ready's link, the player's ⋯ (and the paused sheet's), and the Workouts tab's ⋯ (§5.13). Five rows,
+saved at once: **Get ready** (Off · 5 s · 10 s · 15 s) · **Move on by itself** (switch) · **Rep sets** (Wait for Done ·
+End on their own, a radio pair) · **Spoken updates** (switch, the app's one voice setting) · **Moving pictures** (Moving ·
+Still). Each row has its help line. During a workout a lead line says "Changes apply from the next set." and the engine
+takes Get ready, Move on by itself and Rep sets from the next set (StrengthRecorder setOptions); Moving pictures turns
+the stage still or moving at once. From 2.1 the same rows make Settings › Strength.
+
+#### 5.16.11 The end
+"Workout done" with the check in --c-ok fills the stage for 1.2 s (the done chord plays), then the workout is saved and
+its summary opens (`#/ride/<id>?new=1`, §5.17). Back still works during those 1.2 s (to the last set).
+
+#### 5.16.12 Layouts
+The layout follows the player's own frame, not the device: split screen and pop-up views count.
+
+| Window | Layout |
+|---|---|
+| Portrait (390 × 844; 360 × 640) | §5.16.1; Done 144 (120 under 700 px tall), rest ring 200 (180) |
+| Landscape (≥ 700 × ≤ 520, wider than tall; 844 × 390) | two columns: the stage a ≈ 366 px square on the left (a rest shows the next exercise there, its next-up card over the stage's foot; the get-ready's lines and the "what you did" row of a set that ended while away go there too; the figure then stands above the card, whole); header 48, bar, the card, the 112 px Done block (a timed set: the timer and Done early side by side) and 56 px controls on the right; rest ring up to 150 with ±15 s beside it and a one-row fix row; under 400 px tall (a 360 px phone turned, or longer words at 390) the get-ready's links stay in ⋯ |
+| Short windows (under 560 px tall: 412 × 430, 360 × 400, 455 × 412) | a 96 px still beside the name (a still: start pose), header 48, Done 104 (88 on the get-ready with its lines), ring up to 140, controls 56; the next-up card on one line; the get-ready's links stay in ⋯ |
+| Pop-up view (under 360 px tall: 360 × 320) | no stage; Done 88, ring up to 112, the next-up card on one line beside the "Fix" chip, which shows the fix row in the ring's place |
+
+Rotation or a resize never restarts a set or changes what is logged.
+
+#### 5.16.13 The figure on the stage
+Mounted with the exercise's tempo, so one loop is one rep (the engine's own timing): at each set start the figure goes
+to phase 0 and plays; Pause freezes it mid-rep; get-ready, rests, a switch, a lead-in and a set waiting for Start show
+the start pose, still; a timed set at 0:00 stays where it stopped. The second side is mirrored. One moving figure at a
+time (a sheet's figure moves, the covered player's waits). Moving pictures Still, or the phone's reduced motion: the
+start and end poses side by side (§7.39). An exercise without a figure yet shows a quiet dumbbell icon on the stage.
+
+#### 5.16.14 Accessibility
+One hidden `h1` "Workout in progress". The work card is a group named "Set 2 of 3. Push-up. 12 reps. Last time 12 reps,
+8 kilograms." and the rest ring "Rest, 40 seconds left. Next: push-up, 12 reps." (each refreshed at most every 5 s); the
+Done block is named "Done, push-up, set 2 of 3" (the stage is the same action, not a second button); ±15 s "15 seconds
+less" / "15 seconds more"; the fix buttons "One rep fewer" / "One rep more". #sr-live is the cues' (§7.37): set starts,
+switch sides, rest starts, paused / resumed, workout done — never countdown seconds. Targets: Done ≥ 88 px tall in every
+window, ±15 s 56 px, controls ≥ 56 × 72 px, links and chips 48 px hit areas. Rests can be paused, extended and skipped
+and Move on by itself can be turned off (WCAG 2.2.1); rest and work never differ by colour alone (the overline, the
+layout and the voice say which).
 
 ### 5.17 Strength summary and detail (2.0)
 Written by H10 (the build plan §4.8), who also amended §5.4–5.6 and §7.14. Records of every non-ride kind open here from

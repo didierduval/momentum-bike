@@ -3,4 +3,355 @@
    screen, the paused sheet, done; portrait, landscape and short windows. The tab bar is hidden by css/app.css
    (html[data-player="active"], data-route="train"). Linked from index.html after css/app.css; tokens only.
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   Layouts come from js/ui/views/train.js (frameLayout(): the player's own frame, so split screen and pop-up
+   views count): .sp[data-layout="portrait" | "landscape" | "compact" | "popup"], .sp[data-tall="0"] under
+   700 px tall; the screen is .sp[data-screen] (strength-live.js playerModel().phase).
    ========================================================================================================== */
+
+/* ---- the frame: a flex column in portrait (.sp-side flattened), fixed blocks, the stage takes what is left ---- */
+.view > .sp { flex: 1 1 auto; min-height: 0; }
+.sp { --sp-head-h: 56px; --sp-done-h: 144px; --sp-ctl-h: 64px; --sp-ring: 200px; --sp-gap: 12px;
+      position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow: hidden;
+      padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
+        calc(var(--gutter) + env(safe-area-inset-left));
+      background: var(--c-bg); color: var(--c-text-1); -webkit-tap-highlight-color: transparent; }
+.sp[data-tall="0"] { --sp-done-h: 120px; --sp-ring: 180px; }
+.sp-side { display: contents; }
+.sp-head { order: -3; }
+.sp-bar { order: -2; }
+.sp-stage { order: -1; }
+.sp > *, .sp-side > * { flex: none; min-width: 0; }
+.sp-stage, .sp-card, .sp-rest, .sp-fix, .sp-did, .sp-next, .sp-ctl { margin-top: var(--sp-gap); }
+.sp-notes, .sp-links { margin-top: 8px; }
+.sp-bar { margin-top: 2px; }
+.sp-act { margin-top: auto; padding-top: var(--sp-gap); }
+.sp[data-screen="done"] .sp-stage { max-height: none; }   /* no Done block: the stage (or a rest's ring) takes the room */
+.sp[data-screen="done"]:is([data-layout="portrait"], [data-layout="landscape"]) .sp-card { display: none; }
+:root:lang(de) .sp .overline { letter-spacing: .05em; }
+
+/* ---- header: the 40 px ring of planned work, the clock, "Exercise 3 of 8 · about 11 min left", heart rate, ⋯ ---- */
+.sp-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto; align-items: center; column-gap: 10px;
+           min-height: var(--sp-head-h); padding-block: 4px; }
+.sp-head__ring.ring { --ring-sw: 10; width: 40px; height: 40px; }
+.sp-head__time { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sp-head__clock { font-size: calc(28px * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1;
+                  letter-spacing: var(--ls-num); font-variant-numeric: tabular-nums lining-nums; }
+.sp-head__sub { min-width: 0; font-size: 13px; line-height: 1.25; color: var(--c-text-2); overflow-wrap: anywhere; }
+.sp-head__hr { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 10px; border-radius: var(--r-pill);
+               background: var(--c-surface-2); font-size: 15px; font-weight: var(--fw-bold); white-space: nowrap; }
+.sp-head__hr .ic { color: var(--c-hr); }
+.sp-head__more { margin-right: -2px; }
+
+/* ---- the bar: one segment per work set; done in the brand gradient, the current one filling, skipped hatched ---- */
+.sp-bar { display: flex; gap: 2px; height: 8px; }
+.sp-bar[data-many="1"] { gap: 1px; }
+.sp-bar__seg { flex: 1 1 0; min-width: 0; border-radius: 2px; background: var(--c-surface-3); box-shadow: inset 0 0 0 1px var(--c-line-strong); }
+.sp-bar__seg[data-s="done"] { background: var(--g-brand); box-shadow: none; }
+.sp-bar__seg[data-s="skipped"] { background: repeating-linear-gradient(135deg, var(--c-outline) 0 2px, transparent 2px 4px); box-shadow: none; opacity: .7; }
+.sp-bar__seg[data-s="current"] { background: linear-gradient(to right, var(--c-brand) calc(var(--p, 0) * 100%), var(--c-surface-3) 0);
+                                 box-shadow: inset 0 0 0 1.5px var(--c-brand); }
+
+/* ---- the stage: the moving figure (≤ 86 % of its height) on --c-stage; a Done target during rep sets ---------- */
+.sp-stage { position: relative; flex: 1 1 0px; min-height: 0; max-height: 400px; display: grid; place-items: center;
+            border-radius: var(--r-5); background: var(--c-stage); overflow: hidden; }
+/* two classes: css/figure.css, linked after this file, makes every figure host `position: relative` (.fig-host), which
+   left the figure at the SVG's default 300 × 225 — small on a 400 px stage, cut on a short one */
+.sp-stage > .sp-stage__fig { position: absolute; inset: 7%; }
+.sp-stage.is-target { cursor: pointer; }
+.sp-stage.is-target:active::after { content: ""; position: absolute; inset: 0; background: rgb(var(--c-tint-rgb) / .05); }
+.sp-stage__none { color: var(--c-text-3); }
+.sp-stage__end { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                 gap: 14px; padding: 16px; background: var(--c-stage); text-align: center; }
+.sp-stage__check { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%; background: var(--c-ok-soft); color: var(--c-ok); }
+.sp-stage__check .ic { width: 56px; height: 56px; stroke-width: 2.4; }
+.sp-stage__end b { font-size: var(--fs-display); font-weight: var(--fw-heavy); line-height: 1.15; letter-spacing: var(--ls-title);
+                   overflow-wrap: anywhere; hyphens: auto; }
+
+/* ---- the work card: overline, name (wraps, never ellipsized), target, last time; the get-ready's lines and links ---- */
+.sp-card { display: flex; flex-direction: column; gap: 4px; }
+.sp-card:not(:has(> :not([hidden]))) { margin-top: 0; }
+.sp-over { overflow-wrap: anywhere; }
+.sp-name { font-size: 24px; font-weight: var(--fw-heavy); line-height: 1.15; letter-spacing: var(--ls-title); overflow-wrap: anywhere;
+           hyphens: auto; }
+.sp-target { font-size: 16px; font-weight: var(--fw-medium); line-height: 1.3; overflow-wrap: anywhere; }
+.sp-meta { font-size: 13px; line-height: 1.35; color: var(--c-text-2); overflow-wrap: anywhere; }
+.sp-notes { display: flex; flex-direction: column; gap: 4px; }
+.sp-links { display: flex; flex-wrap: wrap; gap: 0 8px; margin-left: -8px; margin-bottom: -6px; }
+.sp-link { text-align: left; }
+.sp-link::before { content: ""; position: absolute; inset: -4px 0; }     /* a 48 px hit area where the link is 40 px */
+.sp-link__value { margin-left: 2px; color: var(--c-text-2); font-weight: var(--fw-bold); }
+.sp-link[aria-checked="true"] .sp-link__value { color: var(--c-ok); }
+
+/* ---- the Done block: 144 px (120 under 700 px tall); numeral 64/800 · unit 17 · label 22/800 ----------------- */
+.sp-act { display: flex; flex-direction: column; gap: 8px; }
+.sp-done { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+           min-height: var(--sp-done-h); padding: 12px 22px; border-radius: var(--r-5); overflow: hidden; text-align: left;
+           background: var(--c-surface-2); color: var(--c-text-1); border: 1.5px solid var(--c-line-strong);
+           transition: transform var(--t-fast) var(--ease), filter var(--t-fast) var(--ease); }
+.sp-done--primary { background: var(--g-brand); color: var(--c-on-brand); border-color: transparent; box-shadow: var(--e-brand); }
+.sp-done:active { transform: scale(.98); }
+.sp-done--primary:active { filter: brightness(1.06); }
+.sp-done:is([data-kind="start"], [data-kind="startNow"]) { justify-content: center; gap: 20px; }
+.sp-done[data-kind="start"] .sp-done__main:not(:has(> :not([hidden]))) { display: none; }
+.sp-done[data-kind="lead"] .sp-done__main { order: 1; }
+.sp-done__main { flex: 1 1 0px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sp-done:is([data-kind="start"], [data-kind="startNow"]) .sp-done__main { flex: 0 1 auto; }
+.sp-done__cap { font-size: 14px; font-weight: var(--fw-bold); line-height: 1.25; overflow-wrap: anywhere; }
+.sp-done:not(.sp-done--primary) .sp-done__cap { color: var(--c-brand-text); }
+.sp-done__count { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; min-width: 0; }
+.sp-done__num { font-size: calc(64px * var(--num-scale)); font-weight: var(--fw-heavy); line-height: .95; letter-spacing: var(--ls-num);
+                font-variant-numeric: tabular-nums lining-nums; }
+.sp-done__unit { font-size: 17px; font-weight: var(--fw-medium); line-height: 1.2; }
+.sp-done__side { align-self: center; padding: 3px 10px; border-radius: var(--r-pill); border: 1.5px solid currentColor;
+                 font-size: 14px; font-weight: var(--fw-bold); line-height: 1.2; }
+.sp-done__label { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0;
+                  max-width: 62%; text-align: right; font-size: 22px; font-weight: var(--fw-heavy); line-height: 1.15;
+                  overflow-wrap: break-word; hyphens: auto; }
+.sp-done__ic { flex: none; width: 32px; height: 32px; stroke-width: 2.6; }
+.sp-done__ic.ic--fill { stroke: none; }
+.sp-done[data-kind="lead"] .sp-done__label { font-size: 17px; color: var(--c-brand-text); }
+.sp-done__bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: var(--c-surface-3); }
+.sp-done__bar > i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--g-brand); }
+.sp-done--primary .sp-done__bar { background: rgb(var(--c-tint-rgb) / .14); }
+.sp-done--primary .sp-done__bar > i { background: var(--c-on-brand); opacity: .55; }
+.sp-done__ring.ring { --ring-sw: 9.09; width: 88px; height: 88px; color: inherit; }
+.sp-done__ring .ring__center b { font-size: 40px; }
+.sp-done--primary .ring__track { stroke: currentColor; opacity: .22; }
+.sp-done--primary .ring__val { stroke: currentColor; }
+
+/* ---- a timed set: "0:24" 64/800 over a 6 px bar, then Done early ------------------------------------------------ */
+.sp-timer { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 88px;
+            padding: 10px 16px 14px; border-radius: var(--r-5); background: var(--c-surface-1); border: 1px solid var(--c-line); }
+.sp-timer__num { font-size: calc(64px * var(--num-scale)); font-weight: var(--fw-heavy); line-height: .95; letter-spacing: var(--ls-num);
+                 font-variant-numeric: tabular-nums lining-nums; }
+.sp-timer__bar { width: 100%; height: 6px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
+.sp-timer__bar > i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); background: var(--g-brand); }
+.sp-early { width: 100%; min-height: var(--btn-h); font-size: 17px; }
+
+/* ---- rest: overline, the 200 px ring (180 under 700 px) with −15 s / +15 s (56 px round) ----------------------- */
+.sp[data-screen="rest"] .sp-card { align-items: center; text-align: center; }
+/* portrait: the ring takes the room left, up to its size (long words or a short phone shrink it, never the controls) */
+.sp-rest { flex: 1 1 0px; min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 16px; }
+.sp-rest__ring.ring { --ring-sw: 6; width: auto; height: min(var(--sp-ring), 100%); aspect-ratio: 1; container-type: size; }
+/* two classes: app.css's `.ring__center b` (34px, 700) beat one, and the time stayed 34 px in every ring */
+.sp-rest__ring .sp-rest__num { font-size: calc(28cqh * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1;
+                               letter-spacing: var(--ls-num); }
+.sp-rest__adj { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 4px; border-radius: 50%;
+                background: var(--c-surface-2); border: 1px solid var(--c-line-strong); color: var(--c-text-1); font-size: 15px;
+                font-weight: var(--fw-bold); line-height: 1.05; text-align: center; overflow-wrap: anywhere;
+                font-variant-numeric: tabular-nums; transition: transform var(--t-fast) var(--ease); }
+.sp-rest__adj:active { transform: scale(.96); background-color: var(--c-surface-3); }
+
+/* ---- "what you did": the set just done, fixable (reps 0–200, seconds ±5, the weight or band chip) ------------- */
+.sp-did { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 10px 14px; border-radius: var(--r-4);
+          background: var(--c-surface-1); border: 1px solid var(--c-line); }
+.sp-did__title { font-size: 14px; font-weight: var(--fw-bold); line-height: 1.3; color: var(--c-text-2); overflow-wrap: anywhere; }
+.sp-did__row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.sp-did__step { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-3);
+                background: var(--c-surface-3); color: var(--c-text-1); }
+.sp-did__step:active { transform: scale(.96); }
+.sp-did__value { display: inline-flex; align-items: baseline; justify-content: center; gap: 6px; min-width: 64px; }
+.sp-did__val { font-size: 22px; font-weight: var(--fw-bold); line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+.sp-did__unit { font-size: 14px; color: var(--c-text-2); }
+.sp-did[data-status="skipped"] .sp-did__unit { color: var(--c-warn); font-weight: var(--fw-bold); }
+.sp-did__load { margin-left: auto; }
+.sp-did__load .ic { width: 16px; height: 16px; color: var(--c-text-2); }
+.sp-fix { align-self: flex-start; }
+
+/* ---- the next-up card: a 72 px still · NEXT · SET 3 OF 3 · name · "12 reps · 8 kg" (wraps at " · ") ------------ */
+.sp-next { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: 12px; padding: 8px 14px 8px 8px;
+           border-radius: var(--r-4); background: var(--c-surface-1); border: 1px solid var(--c-line); }
+.sp-next__fig { display: grid; place-items: center; width: 72px; height: 72px; padding: 4px; border-radius: 14px;
+                background: var(--c-stage); color: var(--c-text-3); overflow: hidden; }
+.sp-next__fig > svg.fig { width: 100%; height: 100%; }
+.sp-next__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sp-next__name { font-size: 17px; font-weight: var(--fw-bold); line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.sp-next__target { font-size: 13px; line-height: 1.35; color: var(--c-text-2); overflow-wrap: anywhere; }
+.sp-next__line { display: none; }
+
+/* ---- controls: Back · Pause · Skip (1fr 2fr 1fr), labels under the side icons, ≥ 56 × 72 px ------------------ */
+.sp-ctl { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, 2fr) minmax(72px, 1fr); gap: var(--gap-ride);
+          min-height: var(--sp-ctl-h); }
+.sp-ctl__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0;
+               min-height: var(--sp-ctl-h); padding: 4px 6px; border-radius: var(--r-4); background: var(--c-surface-2);
+               color: var(--c-text-1); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.15; text-align: center;
+               transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.sp-ctl__btn:active { transform: scale(.98); background-color: var(--c-surface-3); }
+.sp-ctl__label { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+.sp-ctl__btn--pause { flex-direction: row; gap: 10px; background: var(--c-text-1); color: var(--c-on-light); font-size: 17px; }
+.sp-ctl__btn--pause:active { background-color: var(--c-text-1); filter: brightness(.94); }
+.sp-ctl__btn--pause .ic { width: 26px; height: 26px; }
+
+/* ---- the paused sheet (base, not dismissible): head, TIME · SETS · REPS · KCAL, Still there?, the actions ---- */
+.sheet--sp-paused .sheet__body { container-type: inline-size; }
+.sp-paused__head { grid-template-columns: 60px minmax(0, 1fr) auto; }
+.sp-paused__head .pause__ic { background: var(--c-surface-2); color: var(--c-text-1); }
+.sp-paused__head :is(.pause__title, .pause__line) { overflow-wrap: anywhere; }
+.sp-paused__stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sp-paused__stats .stat { padding: 10px; }
+.sp-paused__stats .stat__val { font-size: 20px; white-space: normal; overflow-wrap: anywhere; }
+@container (max-width: 379.98px) { .sp-paused__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sp-paused__still { grid-template-columns: minmax(0, 1fr); }
+.sp-paused__note { margin-top: -4px; }
+.sp-paused__skip { align-self: center; text-align: center; }
+.sheet--sp-menu .list { margin-inline: -4px; }
+
+/* ---- the Workout options sheet (js/ui/workout-options-sheet.js) and the load picker ----------------------------- */
+.wopt .seg { width: 100%; }
+.wopt-choices { width: 100%; --gap: 8px; }
+.wopt .choice { padding: 12px 14px; }
+.sp-load .num-stepper { margin-top: 4px; }
+
+/* ---- toasts: under the header while the player is up (the Done block and the controls stay clear) ------------- */
+html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px); bottom: auto; }
+/* short windows: over the header, clear of its ⋯; landscape: over the stage, clear of the right column */
+@media (max-height: 559.98px) {
+  html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 4px);
+    padding-right: calc(var(--gutter) + 64px + env(safe-area-inset-right)); }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  html[data-route="train"] .toast-root { top: 24px; padding-left: calc(max(16px, env(safe-area-inset-left)) + 12px);
+    padding-right: calc(54% + 12px); }
+}
+
+/* ==========================================================================================================
+   Landscape (≥ 700 × ≤ 520, wider than tall; 844 × 390): the stage as a square on the left (the next exercise's
+   start pose during a rest, its next-up card over the stage's foot; the get-ready's lines there too), header,
+   bar, name, the 112 px Done or timer block and 56 px controls on the right; the rest ring 150 with ±15 beside
+   it and a one-row fix row. Grid rows without gaps: a hidden block leaves no space.
+   ========================================================================================================== */
+.sp[data-layout="landscape"] { --sp-head-h: 48px; --sp-done-h: 112px; --sp-ctl-h: 56px; --sp-ring: 150px; --sp-gap: 8px;
+  display: grid; column-gap: 16px;
+  grid-template-columns: min(46%, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) minmax(0, 1fr);
+  grid-template-rows: minmax(var(--sp-head-h), auto) auto auto auto auto auto auto minmax(0, 1fr) auto auto;
+  padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+.sp[data-layout="landscape"] .sp-stage { grid-column: 1; grid-row: 1 / -1; align-self: center; width: 100%; height: auto;
+  aspect-ratio: 1; max-height: 100%; margin: 0; }
+.sp[data-layout="landscape"] :is(.sp-head, .sp-bar, .sp-card, .sp-links, .sp-rest, .sp-fix, .sp-did, .sp-act, .sp-ctl) { grid-column: 2; }
+.sp[data-layout="landscape"] .sp-head { grid-row: 1; padding-top: 0; }
+.sp[data-layout="landscape"] .sp-bar { grid-row: 2; }
+.sp[data-layout="landscape"] .sp-card { grid-row: 3; }
+.sp[data-layout="landscape"] .sp-links { grid-row: 4; }
+.sp[data-layout="landscape"] .sp-rest { grid-row: 5; min-height: 0; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-rest__ring.ring { width: var(--sp-ring);
+  height: var(--sp-ring); }
+/* a rest: the ring's row takes the room left (the empty row before the Done block gives it up), and the ring shrinks
+   below its size rather than run into the overline and the "what you did" row when that row wraps (a band or weight
+   chip, long words: 844 × 390 overlapped by 7 px, 740 × 360 by 22, 360 × 400 by 37) */
+.sp[data-layout="landscape"][data-screen="rest"] { grid-template-rows: minmax(var(--sp-head-h), auto) auto auto auto
+  minmax(0, 1fr) auto auto 0 auto auto; }
+.sp:is([data-layout="compact"], [data-layout="popup"])[data-screen="rest"] { grid-template-rows: minmax(var(--sp-head-h), auto)
+  auto auto auto auto minmax(0, 1fr) auto auto auto 0 auto auto; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"])[data-screen="rest"] .sp-rest__ring.ring {
+  width: auto; height: min(var(--sp-ring), 100%); }
+.sp[data-layout="landscape"] .sp-fix { grid-row: 6; }
+.sp[data-layout="landscape"] .sp-did { grid-row: 7; }
+.sp[data-layout="landscape"] .sp-act { grid-row: 9; margin-top: 0; }
+.sp[data-layout="landscape"] .sp-ctl { grid-row: 10; }
+.sp[data-layout="landscape"] :is(.sp-next, .sp-notes) { grid-column: 1; grid-row: 1 / -1; align-self: end; z-index: 1;
+  margin: 0 10px 10px; padding: 8px 12px; border-radius: var(--r-4); background: var(--c-surface-1); border: 1px solid var(--c-line);
+  box-shadow: var(--e-2); }
+/* the figure stands above that card, never behind it (--sp-foot: the card's height, set by js/ui/views/train.js) */
+.sp[data-layout="landscape"] .sp-stage__fig { bottom: max(7%, calc(var(--sp-foot, 0px) + 14px)); }
+.sp[data-layout="landscape"] .sp-next { grid-template-columns: minmax(0, 1fr); }
+.sp[data-layout="landscape"] .sp-next__fig { display: none; }
+.sp[data-layout="landscape"] .sp-name { font-size: 22px; }
+.sp[data-layout="landscape"][data-screen="ready"] .sp-meta { display: none; }
+.sp[data-layout="landscape"] .sp-link { min-height: 40px; }
+.sp[data-layout="landscape"] :is(.sp-done__num, .sp-timer__num) { font-size: calc(52px * var(--num-scale)); }
+.sp[data-layout="landscape"] .sp-timer { min-height: 76px; padding-block: 6px 10px; }
+.sp[data-layout="landscape"] .sp-done__ring.ring { width: 72px; height: 72px; }
+.sp[data-layout="landscape"] .sp-done__ring .ring__center b { font-size: 32px; }
+.sp[data-layout="landscape"] .sp-ctl__btn { flex-direction: row; gap: 8px; }
+.sp[data-layout="landscape"] .sp-ctl__btn .ic { width: 22px; height: 22px; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-did { flex-direction: row; flex-wrap: wrap;
+  align-items: center; padding-block: 4px; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-did__title { flex: 1 1 110px; }
+/* The right column holds 366 px at 844 × 390, 336 at 740 × 360 (a 360 px phone turned); three things kept the controls
+   on screen there. A set after an away keeps its "what you did" row over the stage's foot, as a rest's next-up card
+   (the figure stands above it), not in the column — with it there the waiting screen ran 5 px past 844 × 390. */
+.sp[data-layout="landscape"]:not([data-screen="rest"]) .sp-did { grid-column: 1; grid-row: 1 / -1; align-self: end; z-index: 1;
+  margin: 0 10px 10px; box-shadow: var(--e-2); }
+/* a timed set: the timer and Done early side by side (stacked they took 140 px) */
+.sp[data-layout="landscape"] .sp-act { flex-direction: row; align-items: stretch; }
+.sp[data-layout="landscape"] .sp-timer { flex: 1 1 0px; min-width: 0; }
+.sp[data-layout="landscape"] .sp-early { flex: 0 1 auto; width: auto; max-width: 50%; min-height: 0; padding-inline: 20px; }
+/* a landscape frame under 400 px tall (844 × 390 fits them in English, not with longer words): the get-ready's links stay
+   in ⋯, as in short windows */
+@media (max-height: 399.98px) {
+  .sp[data-layout="landscape"][data-screen="ready"] .sp-links { display: none; }
+}
+
+/* ==========================================================================================================
+   Short windows (under 560 px tall: 412 × 430, 360 × 400, 455 × 412): a 96 px still beside the name, header
+   48, Done 104, ring 140, controls 56; the next-up card on one line. The pop-up view (under 360 px tall,
+   360 × 320): no still, Done 88, ring 112, the fix row behind a "Fix" chip.
+   ========================================================================================================== */
+.sp:is([data-layout="compact"], [data-layout="popup"]) { --sp-head-h: 48px; --sp-done-h: 104px; --sp-ctl-h: 56px; --sp-ring: 140px;
+  --sp-gap: 8px; display: grid; column-gap: 12px; grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-rows: minmax(var(--sp-head-h), auto) auto auto auto auto auto auto auto auto minmax(0, 1fr) auto auto; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) :is(.sp-head, .sp-bar, .sp-notes, .sp-links, .sp-rest, .sp-did, .sp-next,
+  .sp-fix, .sp-act, .sp-ctl) { grid-column: 1 / -1; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-head { grid-row: 1; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-bar { grid-row: 2; }
+.sp[data-layout="compact"] .sp-stage { grid-column: 1; grid-row: 3; align-self: start; width: 96px; height: 96px; flex: none;
+  border-radius: 18px; }
+.sp[data-layout="compact"] .sp-stage__fig { inset: 6%; }
+.sp[data-layout="compact"] .sp-stage__check { width: 56px; height: 56px; }
+.sp[data-layout="compact"] .sp-stage__check .ic { width: 32px; height: 32px; }
+.sp[data-layout="compact"] .sp-stage__end b { display: none; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-card { grid-column: 2; grid-row: 3; align-self: center; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-notes { grid-row: 4; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-links { grid-row: 5; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-rest { grid-row: 6; min-height: 0; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-did { grid-row: 7; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-next { grid-row: 8; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-fix { grid-row: 9; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-act { grid-row: 11; margin-top: 0; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-ctl { grid-row: 12; }
+.sp:is([data-layout="compact"], [data-layout="popup"])[data-screen="rest"] .sp-stage { display: none; }
+.sp:is([data-layout="compact"], [data-layout="popup"])[data-screen="rest"] .sp-card { grid-column: 1 / -1; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-name { font-size: 20px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-target { font-size: 15px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) :is(.sp-done__num, .sp-timer__num) { font-size: calc(48px * var(--num-scale)); }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-done__label { font-size: 20px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-done__ring.ring { width: 64px; height: 64px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-done__ring .ring__center b { font-size: 28px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-timer { min-height: 72px; padding-block: 6px 10px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-early { min-height: var(--tap-min); }
+/* the get-ready's Workout options and voice links stay in the ⋯ menu here: the lines and the countdown need the room */
+.sp[data-layout="compact"][data-screen="ready"] .sp-links { display: none; }
+/* …and with the lines (the first workouts), or a set after an away with its "what you did" row, the block is 88 px
+   (PLAN's least): at 360 × 400 the controls ran 13 px and 4 px past the frame */
+.sp[data-layout="compact"]:is(:has(.sp-notes:not([hidden])), :not([data-screen="rest"]):has(.sp-did:not([hidden]))) {
+  --sp-done-h: 88px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-ctl__btn { flex-direction: row; gap: 8px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-ctl__btn .ic { width: 22px; height: 22px; }
+/* the next-up card on one line: "Next · Push-up · 10 reps" (two lines at most, no clipped nowrap text) */
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-next { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) :is(.sp-next__fig, .sp-next__over, .sp-next__name, .sp-next__target) { display: none; }
+.sp:is([data-layout="compact"], [data-layout="popup"]) .sp-next__line { display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; font-weight: var(--fw-medium); line-height: 1.3; overflow-wrap: anywhere; }
+
+/* the pop-up view: no still, the card across, the fix row behind its chip (it then takes the ring's place) */
+.sp[data-layout="popup"] { --sp-done-h: 88px; --sp-ring: 112px; --sp-gap: 6px; grid-template-columns: minmax(0, 1fr) auto;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+.sp[data-layout="popup"] .sp-stage { display: none; }
+.sp[data-layout="popup"] .sp-card { grid-column: 1 / -1; }
+.sp[data-layout="popup"] :is(.sp-notes, .sp-links, .sp-meta) { display: none; }
+.sp[data-layout="popup"] .sp-next { grid-column: 1; grid-row: 8; align-self: center; }
+.sp[data-layout="popup"] .sp-fix { grid-column: 2; grid-row: 8; align-self: center; }
+.sp[data-layout="popup"].is-fixing .sp-rest { display: none; }
+.sp[data-layout="popup"] .sp-head__clock { font-size: calc(24px * var(--num-scale)); }
+.sp[data-layout="popup"] .sp-head { grid-template-columns: 34px minmax(0, 1fr) auto auto; }
+.sp[data-layout="popup"] .sp-head__ring.ring { width: 34px; height: 34px; }
+.sp[data-layout="popup"] .sp-timer { min-height: 64px; }
+.sp[data-layout="popup"] :is(.sp-done__num, .sp-timer__num) { font-size: calc(40px * var(--num-scale)); }
+/* the pop-up view keeps the clock (the sub-line and the switch block's caption and pill repeat the card's lines) */
+.sp[data-layout="popup"] .sp-head__sub { display: none; }
+.sp[data-layout="popup"] .sp-done__cap { font-size: 12px; }
+.sp[data-layout="popup"] .sp-done[data-kind="switch"] :is(.sp-done__cap, .sp-done__side) { display: none; }
+/* the fix row on one line: its set is its accessible name, and the rest's overline says where the rider is */
+.sp[data-layout="popup"] .sp-did__title { display: none; }
+.sp[data-layout="popup"] .sp-did__value { min-width: 0; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-head { min-height: auto; }
