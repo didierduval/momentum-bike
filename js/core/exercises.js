@@ -158,15 +158,82 @@ export function exerciseById(id) {
   return CATALOGUE.find((x) => x.id === id) ?? null;
 }
 
+/** Your own exercise's limits (PLAN §2-A #28, §3.2, §4.4); the dose numbers are strength.js STRENGTH_LIMITS'. */
+const OWN = Object.freeze({
+  name: 40, tip: 80, tips: 3, note: 200,
+  sets: [1, 10], reps: [1, 100], sec: [5, 600], restSec: [0, 600],
+});
+const OWN_ID_RE = /^cx-[a-z0-9][a-z0-9-]{0,36}$/;
+const LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const LOAD_OF_EQUIP = Object.freeze({ none: 'body', band: 'band', miniband: 'band', dumbbell: 'weight',
+  kettlebell: 'weight' });
+
 /**
- * Validate your own exercise (from 2.1): clamp and drop, never throw; null when nothing valid is left.
- * S0 STUB until 2.1 (2.0 has no own exercises).
+ * Validate your own exercise (2.1; PLAN §3.2, §4.4): clamp and drop, never throw; null when nothing valid is left
+ * (no `cx-…` id or no name).
+ * - name: bidi marks and controls stripped, spaces collapsed, 1–40 characters (an emoji is never split), as
+ *   js/core/library.js cleans it; typed text, never translated. lang: a language tag, else 'en'.
+ * - equip: one of EQUIPMENT, else 'none'; load follows it (none → body, band and mini-band → band, dumbbells and
+ *   kettlebell → weight). props and area: known values only, each once, in the given order.
+ * - pattern: one of PATTERNS, else the "Looks like" exercise's, else 'core'. mode 'reps' | 'time' (else 'reps');
+ *   perSide true or false.
+ * - dose: sets 1–10 (3), restSec 0–600 (60) and the mode's own target, reps 1–100 (10) or sec 5–600 (30), the other
+ *   null; whole numbers.
+ * - fig ("Looks like"): a catalogue figure, else the first catalogue exercise of the pattern's, else bodyweight-squat.
+ * - tips: three lines of at most 80 characters ('' when absent); note: at most 200 characters, line breaks kept.
  * @param {unknown} raw
  * @returns {OwnExercise|null}
  */
 export function validateOwnExercise(raw) {
-  void raw;
-  return null;
+  try {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const id = typeof raw.id === 'string' && OWN_ID_RE.test(raw.id) ? raw.id : null;
+    const name = cleanText(raw.name, OWN.name, false);
+    if (!id || !name) return null;
+    const equip = EQUIPMENT.includes(raw.equip) ? raw.equip : 'none';
+    const like = typeof raw.fig === 'string' ? CATALOGUE.find((x) => x.fig === raw.fig) ?? null : null;
+    const pattern = PATTERNS.includes(raw.pattern) ? raw.pattern : like?.pattern ?? 'core';
+    const mode = raw.mode === 'time' ? 'time' : 'reps';
+    const dose = raw.dose && typeof raw.dose === 'object' ? raw.dose : {};
+    const tips = Array.isArray(raw.tips) ? raw.tips : [];
+    return {
+      id, name, lang: typeof raw.lang === 'string' && LANG_RE.test(raw.lang) ? raw.lang : 'en',
+      equip, props: known(raw.props, PROPS), area: known(raw.area, AREAS), pattern, mode, perSide: raw.perSide === true,
+      load: LOAD_OF_EQUIP[equip],
+      dose: {
+        sets: whole(dose.sets, OWN.sets, 3),
+        reps: mode === 'reps' ? whole(dose.reps, OWN.reps, 10) : null,
+        sec: mode === 'time' ? whole(dose.sec, OWN.sec, 30) : null,
+        restSec: whole(dose.restSec, OWN.restSec, 60),
+      },
+      fig: like?.fig ?? CATALOGUE.find((x) => x.pattern === pattern)?.fig ?? 'bodyweight-squat',
+      tips: Array.from({ length: OWN.tips }, (_, i) => cleanText(tips[i], OWN.tip, false)),
+      note: cleanText(raw.note, OWN.note, true),
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Typed text: bidi marks and controls stripped, spaces collapsed, at most `max` characters (code points). */
+function cleanText(v, max, keepLines) {
+  if (typeof v !== 'string') return '';
+  let s = v.replace(/[‪-‮⁦-⁩‎‏؜]/g, '');
+  s = keepLines
+    ? s.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, '').replace(/[^\S\n]+/g, ' ')
+      .replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n')
+    : s.replace(/\s+/g, ' ').replace(/[\u0000-\u001F\u007F-\u009F]/g, '');
+  return Array.from(s.trim()).slice(0, max).join('').trim();
+}
+
+/** The known values of a list, each once, in the given order. */
+function known(list, allowed) {
+  return Array.isArray(list) ? [...new Set(list.filter((v) => allowed.includes(v)))].slice(0, allowed.length) : [];
+}
+
+/** A whole number kept in [min, max]; anything but a finite number is the default. */
+function whole(v, [min, max], fallback) {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
 }
 
 /** Text folded for matching: accents and marks removed, lower case, every run of non-letters one space. */

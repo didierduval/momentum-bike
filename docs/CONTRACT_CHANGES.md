@@ -1018,7 +1018,12 @@ searchExercises(query, { exercises = CATALOGUE, nameOf, locale = 'en' }) → a n
   word of the query in the name (accents, case, spaces and dashes ignored: "epaule", "pushup", "band press"), sorted
   by Intl.Collator(locale, base, numeric) then id; nameOf(x) is the displayed name (t(`ex.${id}.name`)), by default
   an own exercise's typed name, else the id; never throws (a failing nameOf falls back, a bad locale reads 'en')
-validateOwnExercise(raw) → null   // S0 stub until 2.1 (own exercises)
+validateOwnExercise(raw) → OwnExercise | null   // 2.1 (own exercises; PLAN §3.2, §4.4): clamp and drop, never throw;
+  null without a `cx-…` id or a name (1–40 characters, cleaned as library.js cleans it); lang a tag, else 'en'; equip
+  from EQUIPMENT, else 'none', and load follows it; props and area known values once; pattern, else the "Looks like"
+  figure's, else 'core'; mode 'reps' | 'time'; dose { sets 1–10 (3), reps 1–100 (10) | sec 5–600 (30), the other null,
+  restSec 0–600 (60) }; fig a catalogue figure, else the pattern's first, else 'bodyweight-squat'; tips three lines of
+  ≤ 80; note ≤ 200 (line breaks kept); unknown fields dropped
 // js/core/strength-library.js
 STRENGTH_LIBRARY   // frozen: StrengthWorkout { id: 'st-…', name: null, note: '', lang: 'en', source: 'library',
                    //   intensity, blocks: [one main block], exercises: [] } — every item with all eight fields

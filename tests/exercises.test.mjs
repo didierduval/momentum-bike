@@ -251,7 +251,52 @@ test('exerciseById: the frozen entry of an id, else null', () => {
     'toString']) {
     assert.equal(exerciseById(bad), null, String(bad));
   }
-  assert.equal(validateOwnExercise({ id: 'cx-1', name: 'Towel row' }), null, 'own exercises arrive in 2.1');
+});
+
+test('validateOwnExercise: your own exercise, clamped and dropped, never thrown (2.1; PLAN §3.2, §4.4)', () => {
+  const towel = validateOwnExercise({ id: 'cx-l3k9q2', name: '  Towel   row ', lang: 'fr', equip: 'none',
+    props: ['towel', 'towel', 'sofa'], area: ['back', 'wings'], pattern: 'pull', mode: 'reps', perSide: false,
+    dose: { sets: 3, reps: 12, restSec: 60 }, fig: 'banded-row', tips: ['Pull your elbows back'], note: 'Under the door',
+    extra: 'dropped' });
+  assert.deepEqual(towel, { id: 'cx-l3k9q2', name: 'Towel row', lang: 'fr', equip: 'none', props: ['towel'],
+    area: ['back'], pattern: 'pull', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 3, reps: 12, sec: null, restSec: 60 }, fig: 'banded-row', tips: ['Pull your elbows back', '', ''],
+    note: 'Under the door' });
+  for (const bad of [null, undefined, 42, 'cx-1', [], {}, { id: 'cx-1' }, { id: 'cx-1', name: '   ' },
+    { id: 'sw-1', name: 'Row' }, { id: 'CX-1', name: 'Row' }, { name: 'Row' }, { id: 'cx-1', name: 7 }]) {
+    assert.equal(validateOwnExercise(bad), null, JSON.stringify(bad));
+  }
+  // defaults and clamps; load follows the equipment
+  const hold = validateOwnExercise({ id: 'cx-2', name: 'Wall hold', mode: 'time', equip: 'kettlebell', pattern: 'squat',
+    dose: { sets: 99, sec: 2, reps: 12, restSec: -5 }, perSide: 'yes', lang: 'not a tag!', fig: 'nope' });
+  assert.deepEqual(hold.dose, { sets: 10, reps: null, sec: 5, restSec: 0 });
+  assert.equal(hold.load, 'weight');
+  assert.equal(hold.perSide, false);
+  assert.equal(hold.lang, 'en');
+  assert.equal(hold.fig, 'bodyweight-squat', 'the first catalogue figure of its pattern');
+  assert.deepEqual([hold.tips, hold.note], [['', '', ''], '']);
+  assert.deepEqual(validateOwnExercise({ id: 'cx-2', name: 'R', dose: { sets: 2.6, reps: '12', restSec: 45.4 } }).dose,
+    { sets: 3, reps: 10, sec: null, restSec: 45 });
+  assert.deepEqual(['none', 'band', 'miniband', 'dumbbell', 'kettlebell', 'barbell']
+    .map((equip) => validateOwnExercise({ id: 'cx-2', name: 'R', equip }).load),
+  ['body', 'band', 'band', 'weight', 'weight', 'body']);
+  // the name: bidi marks and controls stripped, 40 characters, an emoji never split
+  assert.equal(validateOwnExercise({ id: 'cx-3', name: 'A‮b\u0007c' }).name, 'Abc');
+  assert.equal(validateOwnExercise({ id: 'cx-3', name: `${'x'.repeat(39)}💪💪` }).name, `${'x'.repeat(39)}💪`);
+  // "Looks like" only from the catalogue; the pattern from the figure when not given
+  const door = validateOwnExercise({ id: 'cx-4', name: 'Door row', fig: 'banded-row' });
+  assert.deepEqual([door.pattern, door.fig, door.load], ['pull', 'banded-row', 'body']);
+  const thing = validateOwnExercise({ id: 'cx-5', name: 'Thing' });
+  assert.deepEqual([thing.pattern, thing.fig], ['core', 'dead-bug']);
+  // tips and the note
+  const notes = validateOwnExercise({ id: 'cx-6', name: 'N', tips: ['a'.repeat(90), 7, ' b ', 'd'],
+    note: `line 1\r\n\r\n\r\nline 2  ${'z'.repeat(300)}` });
+  assert.deepEqual(notes.tips, ['a'.repeat(80), '', 'b']);
+  assert.equal(notes.note.length, 200);
+  assert.ok(notes.note.startsWith('line 1\n\nline 2 z'), notes.note.slice(0, 20));
+  // a hostile object never throws
+  assert.equal(validateOwnExercise({ id: 'cx-7', get name() { throw new Error('boom'); } }), null);
+  assert.equal(validateOwnExercise(new Proxy({}, { get() { throw new Error('boom'); } })), null);
 });
 
 test('searchExercises: every word, case- and accent-blind, spaces and dashes ignored, sorted by name', () => {
