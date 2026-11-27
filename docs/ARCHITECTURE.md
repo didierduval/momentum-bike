@@ -78,6 +78,7 @@ js/ble/sim.js           SimulatedBike — same interface as BikeConnection (demo
 js/ble/hub.js           BikeHub — facade forwarding events/methods of the active source
 js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pause, laps
 js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure, §10 D20)
+js/core/workout-draft.js  your own workouts: the editor's model — drafts, step edits, checks, the list (pure, §10 D21)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/metrics.js      all stats math (pure)
 js/data/db.js           IndexedDB persistence
@@ -86,6 +87,7 @@ js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
+js/ui/workout-editor.js Settings › Goals › My workouts: the list, library and editor sheets (§10 D21)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -649,3 +651,29 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   time; the ride is named after it); `steadyWorkout`, `step` and `repeat` build plan sessions. Your own workouts
   and the plan you follow live in `settings.training` (so backups carry them): `validateTraining`,
   `validatePlanState`. UX §7.24–§7.27, §9.15.
+- **D21 Your own workouts (1.3).** The rider builds rides in steps and keeps them (Settings › Goals › My workouts).
+  **New module boundary:** `js/core/workout-draft.js` (pure, `tests/workout-draft.test.mjs`) is the editor's model on
+  D20's Workout — drafts (`blankDraft`; `draftOf`, offsets worked out and levels kept on the rider's knob;
+  `libraryCopy`, "Copy of Pyramid" with absolute levels from `settings.bike.level`), step edits that never change their
+  input (`addStep`, `setStep`, `moveStep`, `duplicateStep`, `deleteStep` / `restoreStep` for Undo, `repeatSteps` with
+  the 60-step and 4-hour checks), the stepper grids (`durationStep`: 10 s below 2 min, 30 s below 10 min, 1 min above,
+  10 s … 60 min; `parseDuration`; `cadenceStep` / `typedCadence`: 5 rpm, 30–160, low ≤ high; `levelStep`,
+  `knobLevel`), `totals`, `isDirty`, the Save checks as strings.js keys (`saveErrors`), `toWorkout` (`validateWorkout`
+  with the rider's knob, source `'custom'`), `idFor` (`newWorkoutId`, unique in the list) and the list of
+  `settings.training.custom` (`putWorkout`, `removeWorkout` / `restoreWorkout`, `duplicateWorkout`, `isFull` at 30,
+  `uniqueName`, `cleanName`). **`js/ui/workout-editor.js`** (browser; its text helpers are Node-tested too) builds the
+  sheets: one base sheet (`base: true`, so the step and repeat sheets open above it, like the ride menu above the
+  paused sheet) with the list, library and editor views. `views/settings.js` only adds the row, the
+  `?open=workouts` deep link and a call that closes the sheets when the view goes. Saving is
+  `ctx.saveSettings({ training: { custom } })` (the array replaces the old one); Ride is
+  `ctx.setGoal(workoutGoal(w))` then `#/ride`. **Leaving with unsaved changes:** `dom.sheet()` has no veto, so a close
+  by the rider (Back, Esc, scrim, drag) with a changed draft asks first (`wo.my.leave.*`) and reopens the same nodes on
+  Keep editing (view, draft, scroll, focus); a close by the app (a ride starting, the view going) keeps the draft in
+  module memory for the next visit. **Two fixes to the shared model** found on the way: (1) without the rider's knob
+  (settings, the recorder) `validateStep` / `validateWorkout` clamped levels to 16, so level 18 of a 20-level knob was
+  lost on save; they now keep levels up to `WORKOUT_LIMITS.levels` = 32 (Settings › Knob levels' top) and
+  `resolveWorkout()` fits a ride to the knob. (2) A goal saved straight into settings (`ctx.saveSettings({ goals:
+  { ride } })`, D20's way to start a workout from anywhere) lost to a Today chip tapped earlier in the page life (the
+  recorder's own idle goal, set by `ctx.setGoal`); `saveSettings()` now hands such a goal to the idle recorder as well
+  (`setsRideGoal(patch)` in `js/app.js`). No new setting, no new browser API. UX §5.7, §7.25, §9.16;
+  CONTRACT_CHANGES §1.1.

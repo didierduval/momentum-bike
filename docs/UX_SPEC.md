@@ -2001,6 +2001,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
 | Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "150 minutes a week is the WHO recommendation for moderate activity." |
 | | Ride reminders | sheet "Ride reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
+| | My workouts | sheet "My workouts" (1.3, §7.25): the list, the library to copy from and the editor | up to 30 workouts | none | "Build rides in steps and save them to ride again." Value: `set.goals.workouts.value` (how many) or `set.goals.workouts.none` |
 | Riding | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
@@ -2048,6 +2049,12 @@ and `.btn--ghost.btn--sm` "Later" (the same 7 days as on Ride home). A backup ta
 `.system`) under the help text; its list sheet (title `set.app.theme`, one `role="radio"` row per choice, the current one
 checked) saves the pick, paints it at once and closes. A list sheet rather than a `.seg`: "Match phone" would wrap
 inside a third of a 360–412 px row.
+
+**My workouts** (1.3, §7.25, ARCHITECTURE §10 D21): the row opens one sheet, `set.goals.workouts`, with the list of
+your own workouts, the library to copy from and the editor; the step and repeat sheets open above it. Duplicate and
+Delete (with Undo) save at once like every other row; the editor saves only with its Save button — like the reminders
+sheet's calendar buttons, an exception to "every change saves immediately": a workout is put together step by step
+before it is kept — and leaving it with unsaved changes asks first.
 
 #### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
 Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
@@ -2735,6 +2742,108 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.25 Your own workouts (1.3, ARCHITECTURE §10 D21; Settings › Goals › My workouts, §5.7)
+The rider builds rides in steps and keeps them ("build and save your own steps"). Rules: the pure
+`js/core/workout-draft.js` on the shared workout model (`js/core/workouts.js`, D20); the sheets:
+`js/ui/workout-editor.js`; copy: §9.16.
+
+- **Where they live:** `settings.training.custom`, at most **30** workouts, in the rider's order; each a Workout with
+  source `'custom'` and an id `'my-…'` (`newWorkoutId(now, the ids taken)`). Every step holds an absolute knob level
+  (1…`settings.bike.levels`) or none — "your choice" — never an offset, and a cadence range or none. Backups carry them
+  like every setting. A stored level survives a change of Knob levels; the editor and a ride use at most the knob's
+  top level.
+- **Entry:** the row My workouts (`set.goals.workouts`; value `set.goals.workouts.none` "None yet", or
+  `set.goals.workouts.value` "3 workouts") opens the sheet `.sheet--workouts` (title `set.goals.workouts`), a base
+  sheet (as the paused sheet, §3.8) so that the step and repeat sheets open above it. `#/settings?open=workouts` opens
+  it too.
+- **List view** (`.wo-list`): no workout yet → the lead `wo.my.lead`. Otherwise a `.list` of `.wo-item` rows
+  (`.list-row--stack`): the name (bold), `wo.my.meta` ("32 min · 15 steps": minutes rounded, the clock under a minute),
+  then on one row `.btn.btn--sm` `wo.my.ride` (`i-play`), `.btn.btn--ghost.btn--sm` `common.edit` (`i-edit`) and, at
+  the right, the `.icon-btn`s Duplicate (`i-copy`) and Delete (`i-trash`); each is named with the workout
+  (`wo.my.rideAria` "Ride Sam's hills", `wo.my.editAria`, `wo.my.duplicateAria`, `wo.my.deleteAria`). Footer: the
+  primary `wo.my.new` (`i-plus`) and `.btn--ghost` `wo.my.fromLibrary` (`i-copy`). With 30 workouts both and every
+  Duplicate are disabled and a `.dq` above them says `wo.my.full`.
+  - **Ride** makes the workout the next ride's goal — `workoutGoal(w)` through `ctx.setGoal`, i.e. the recorder's next
+    goal and `settings.goals.ride` — closes the sheet, goes to Ride home and shows the toast `wo.my.next` ("Sam's hills
+    is your next ride."). The Today's ride card shows it (§7.24) and the next ride takes it.
+  - **Edit** opens the editor on the workout.
+  - **Duplicate** saves a copy right after it at once: a new id and the name `wo.my.copyName` ("Copy of Sam's hills";
+    " 2", " 3" … added when that name is taken; at most 40 characters). Focus goes to the copy's Edit.
+  - **Delete** asks (`wo.my.deleteConfirm` "Delete {name}? You can undo for 10 seconds.", danger `wo.my.deleteOk`),
+    removes it and shows the toast `wo.my.deleted` with Undo (10 s), which puts it back in its place — unless the
+    list is full again, then the toast `wo.my.full` says so. A ride goal already set to it stays: the goal holds its
+    own copy.
+- **Library view** (`.wo-lib`, from Start from a library workout): a head row (`.btn--text` `common.back`, an `h3`
+  `wo.my.fromLibrary`), the lead `wo.my.lib.lead` with the usual knob level, then the 11 library workouts (§9.15) as
+  `.list-row`s — name, note, minutes. A tap opens the editor on a new workout copied from it (`libraryCopy()`): named
+  `wo.my.copyName` ("Copy of Pyramid", made unique like a duplicate), its note and intensity kept, and every offset
+  worked out against the usual level (`settings.bike.level`) and kept on the knob (`resolveWorkout`), so the copy holds
+  absolute levels. Nothing is kept until Save.
+- **Editor view** (`.wo-ed`): a head row (`common.back`, an `h3` `wo.my.new` or `wo.my.edit`); the `.field`s Name
+  (`wo.my.name`; required, `maxlength` 40, hint `wo.my.nameHint`) and Note (`wo.my.note`; optional, a 72 px textarea,
+  `maxlength` 200); then the section `wo.my.steps` (an `h4.overline`): `wo.my.noSteps` while there is none, else the
+  `.list.wo-steps` of `.wo-step` rows. A row is the step as one button (`.wo-step__main`: its number in a 28 px
+  surface-2 circle, the type `wo.my.kind.*`, the line "2:00 · level 9 · 80–90 rpm" — `wo.my.line.levelFree` /
+  `wo.my.line.cadenceFree` for a target left free; named `wo.my.sr.step` "Step 3, Work, 2:00, level 9, 80 to 90 rpm")
+  that opens the step sheet, then two 48 px `.icon-btn`s `wo.my.up` / `wo.my.down` (`i-arrow-up` / `i-arrow-down`;
+  `aria-disabled` at the ends). Under the list, side by side, the `.btn--ghost`s `wo.my.addStep` (`i-plus`) and
+  `wo.my.repeat` (`i-refresh`; disabled without a step). Footer (sticky): `.wo-save` — the live total `wo.my.total`
+  ("Total 32:00 · 15 steps", updated with every change, `aria-live` polite) beside the primary `common.save`
+  (`i-check`).
+  - **Add step** appends work · 2:00 · the usual knob level · 80–90 rpm (`newStep()`) and focuses it (disabled at 60
+    steps).
+  - **Move up / move down** swap the step with its neighbour. Focus stays on the moved step's arrow (on the other
+    arrow once it reaches an end) and `#sr-live` says `wo.my.sr.moved` ("Step 3 is now step 2."). No drag needed.
+- **Step sheet** (`.sheet--wostep`, title `wo.my.step.title` "Step 3"; every change applies to the draft at once and
+  the row and the total behind follow):
+  - Type `wo.my.step.kind`: a `.seg` Warm-up · Work · Rest · Cool-down (`.wo-kind`: 2 × 2, one row of four where the
+    sheet is at least 380 px wide).
+  - Duration `wo.my.step.duration`: a `.num-stepper` showing m:ss; − / + go in steps of **10 s below 2:00, 30 s below
+    10:00 and 1 min from there** (`durationStep()`), within **0:10 … 1:00:00**; a value off that grid (a library 0:15)
+    moves to the next grid point in that direction. Typing: "2:30", "1:00:00" or a number of minutes ("2", "1.5"); a
+    value outside the range is kept in it with `valid.high` / `valid.low`.
+  - Knob level: the switch row `wo.my.step.level` (sub `wo.my.step.levelOn` / `wo.my.step.levelFree`) over a
+    `.num-stepper` 1…`settings.bike.levels` ("9 /16"), dimmed while off. Off is "your choice" (no level); on again
+    brings back the last level (the usual level for a new one).
+  - Cadence: the switch row `wo.my.step.cadence` (sub `wo.my.step.cadenceOn` / `wo.my.step.cadenceFree`) over the
+    steppers `wo.my.step.low` and `wo.my.step.high` (rpm, 30–160, steps of 5; the other end follows so low ≤ high),
+    dimmed while off.
+  - Then `wo.my.step.duplicate` (`.btn--ghost`: a copy right after it) and `wo.my.step.delete`
+    (`.btn--ghost.btn--danger`), both closing the sheet; a delete shows the toast `wo.my.step.deleted` with Undo (10 s).
+    Footer: the primary `common.done`. Back, Esc, the scrim or a drag close the step sheet only; focus returns to the
+    step's row.
+- **Repeat sheet** (`.sheet--worepeat`, title `wo.my.repeat`): the lead `wo.my.repeat.lead`; the steppers
+  `wo.my.repeat.from` and `wo.my.repeat.to` (step numbers; the other follows so from ≤ to; at first the last two
+  steps), the run under them (`wo.my.repeat.run` "2 steps, 3:00 each time"), `wo.my.repeat.times` (**2–20**, the first
+  time included), the result `wo.my.repeat.result` ("The workout will have 21 steps and last 47:00.") and the primary
+  `wo.my.repeat.ok`. The copies go right after the run (`repeatSteps()`: A, B, C with B–C × 3 → A, B, C, B, C, B, C)
+  as plain steps, each edited on its own. A result over **60 steps** or **4 hours** shows `wo.my.err.tooMany` /
+  `wo.my.err.tooLong` instead and disables Repeat. Done: focus on the first copy and `#sr-live` says
+  `wo.my.repeat.done` ("Added 4 steps."; the new rows say it on screen — a toast would sit over Save).
+- **Save** (`saveErrors()`, then `toWorkout()` = `validateWorkout()` with the rider's knob): a name is required
+  (`wo.my.err.name` under the field, which takes focus), at least one step (`wo.my.err.steps` under the steps, focus
+  on Add step), at most 60 steps and 4 hours, and a new workout needs a free place (`wo.my.full`). A new workout gets
+  an id from `newWorkoutId()` and goes to the end of the list; an edit keeps its id, its place and its intensity (new
+  workouts are `'steady'`, library copies keep theirs). Then the list, with focus on the workout's Edit, and
+  `#sr-live` says `wo.my.saved` (the list shows it; a toast would sit over the footer's buttons). When the next ride's
+  goal is this workout, it takes the new version.
+- **Leaving with unsaved changes asks first.** Unsaved = the draft differs from where its editing started (`isDirty()`:
+  the name and note as stored, every step's type, time, level and cadence); a blank new workout or a fresh library copy
+  is not changed until the rider changes it. The editor's Back and, on the sheet, Back, Esc, the scrim or a drag open
+  the dialog `wo.my.leave.title` / `wo.my.leave.body` with `wo.my.leave.keep` (focused) and the danger
+  `wo.my.leave.discard`; Keep editing brings the sheet back as it was (view, draft, scroll position, focus). When the
+  app closes the sheet itself — a ride starting (auto-start opens the live ride), the Settings view going — the draft
+  is kept in memory (a leave question still open closes too) and the next My workouts opens on it.
+- **Windows:** 390 × 844 and 360 × 640 a bottom sheet whose body scrolls under the sticky footer; 844 × 390 the side
+  sheet (§3.8); short windows (412 × 430, §3.14) the bottom sheet, scrolling. Under 610 px tall (short windows and the
+  landscape side sheet) the list's two footer buttons sit side by side, 56 px tall with 15 px labels (the library one
+  on two lines), so the list keeps its room. Nothing here depends on the units.
+- **Accessibility:** every target ≥ 48 px (`.btn--sm` 40 px with its 48 px hit area); fields have real labels, their
+  hints and errors tied with `aria-describedby` (and `aria-invalid`); switches are `role="switch"`; each stepper is a
+  group named by its label; each view's heading takes focus when it opens (the name field for a new workout). Toasts
+  appear only where they carry Undo (a workout or step deleted) or after the sheet has closed (Ride); `#sr-live`
+  says what was saved, added (`wo.my.repeat.done`) or moved (`wo.my.sr.moved`).
+
 ---
 
 ## 8. Feedback events
@@ -3331,6 +3440,49 @@ The library (`js/core/workouts.js` LIBRARY, in list order; the steps and targets
 | `wo.over-unders.name` / `wo.over-unders.note` | Over-unders / Swing between just under and just over a hard pace. 34 minutes. |
 | `wo.sprints.name` / `wo.sprints.note` | Short sprints / Eight 15-second all-out bursts with long, easy rests. 29 minutes. |
 
+### 9.16 Your own workouts (1.3, §7.25)
+
+Settings › Goals › My workouts: the row, the list, the library, the editor, the step and repeat sheets, and their
+toasts and screen-reader names (`js/ui/workout-editor.js`).
+
+| Key | Text |
+|---|---|
+| `set.goals.workouts` / `set.goals.workouts.help` | My workouts / Build rides in steps and save them to ride again. |
+| `set.goals.workouts.none` / `set.goals.workouts.value` (`.one`) | None yet / {n} workouts (`.one`: 1 workout) |
+| `wo.my.lead` | Put a ride together in steps — warm-up, efforts, rests, cool-down — and ride it whenever you like. |
+| `wo.my.meta` (`.one`) | {time} · {n} steps (`.one`: {time} · 1 step) |
+| `wo.my.ride` / `wo.my.rideAria` | Ride / Ride {name} |
+| `wo.my.editAria` / `wo.my.duplicateAria` / `wo.my.deleteAria` | Edit {name} / Duplicate {name} / Delete {name} |
+| `wo.my.new` / `wo.my.fromLibrary` | New workout / Start from a library workout |
+| `wo.my.full` | You have {n} workouts, the most Momentum keeps. Delete one to make room. |
+| `wo.my.deleteConfirm` / `wo.my.deleteOk` / `wo.my.deleted` | Delete {name}? You can undo for 10 seconds. / Delete workout / Workout deleted |
+| `wo.my.saved` / `wo.my.next` / `wo.my.copyName` | Workout saved / {name} is your next ride. / Copy of {name} |
+| `wo.my.lib.lead` | You get a copy to change as you like. Its knob levels are set around your usual level, {level}. |
+| `wo.my.edit` / `wo.my.name` / `wo.my.nameHint` | Edit workout / Name / Up to {n} characters. |
+| `wo.my.note` | Note (optional) |
+| `wo.my.steps` / `wo.my.noSteps` | Steps / No steps yet. Add the first one. |
+| `wo.my.total` (`.one`) | Total {time} · {n} steps (`.one`: Total {time} · 1 step) |
+| `wo.my.addStep` / `wo.my.repeat` | Add step / Repeat steps |
+| `wo.my.err.name` / `wo.my.err.steps` | Give your workout a name. / Add at least one step. |
+| `wo.my.err.tooMany` / `wo.my.err.tooLong` | A workout holds up to {n} steps. / A workout lasts up to {n} hours. |
+| `wo.my.leave.title` / `wo.my.leave.body` | Discard your changes? / Your changes to this workout aren't saved yet. |
+| `wo.my.leave.discard` / `wo.my.leave.keep` | Discard / Keep editing |
+| `wo.my.kind.warmup` / `.work` / `.rest` / `.cooldown` | Warm-up / Work / Rest / Cool-down |
+| `wo.my.step.title` / `wo.my.step.kind` / `wo.my.step.duration` | Step {n} / Type / Duration |
+| `wo.my.step.level` / `wo.my.step.levelOn` / `wo.my.step.levelFree` | Set a knob level / The level to turn the knob to. / Your choice: turn the knob as you like. |
+| `wo.my.step.cadence` / `wo.my.step.cadenceOn` / `wo.my.step.cadenceFree` | Set a cadence range / The range to pedal in. / Your choice: pedal as you like. |
+| `wo.my.step.low` / `wo.my.step.high` | Lowest cadence / Highest cadence |
+| `wo.my.step.duplicate` / `wo.my.step.delete` / `wo.my.step.deleted` | Duplicate step / Delete step / Step deleted |
+| `wo.my.line.level` / `wo.my.line.levelFree` | level {level} / level: your choice |
+| `wo.my.line.cadence` / `wo.my.line.cadenceFree` | {low}–{high} rpm / cadence: your choice |
+| `wo.my.up` / `wo.my.down` | Move step {n} up / Move step {n} down |
+| `wo.my.repeat.lead` | Ride a run of steps in a row several times — work and rest, for example. |
+| `wo.my.repeat.from` / `wo.my.repeat.to` / `wo.my.repeat.times` | From step / To step / How many times |
+| `wo.my.repeat.run` (`.one`) | {n} steps, {time} each time (`.one`: 1 step, {time} each time) |
+| `wo.my.repeat.result` / `wo.my.repeat.ok` | The workout will have {n} steps and last {time}. / Repeat |
+| `wo.my.repeat.done` (`.one`) | Added {n} steps. (`.one`: Added 1 step.) |
+| `wo.my.sr.step` / `wo.my.sr.cadence` / `wo.my.sr.moved` | Step {n}, {kind}, {time}, {level}, {cadence} / {low} to {high} rpm / Step {from} is now step {to}. |
+
 ---
 
 ## 10. Charts
@@ -3531,6 +3683,7 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
     `aria-hidden="true"` (values are never `aria-live`).
   - `#sr-live` (polite) announces only events: ride started, paused, resumed, lap {n}, bike disconnected, bike
     reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19).
+    1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved.
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.

@@ -261,6 +261,18 @@ export function routerState(replacedState, depth, { overGuard = false } = {}) {
   return wasGuard ? { ...st, overRide: true } : st;
 }
 
+/**
+ * 1.3 (ARCHITECTURE §10 D20, D21): whether a settings patch sets the ride goal (`goals.ride`), so that
+ * saveSettings() hands it to the idle recorder too. Starting a workout from Settings, a plan or the coach pick saves
+ * the goal there; without this, a Today chip tapped earlier (ctx.setGoal → the recorder's own idle goal) would win.
+ * @param {unknown} patch
+ * @returns {boolean}
+ */
+export function setsRideGoal(patch) {
+  return patch !== null && typeof patch === 'object' && patch.goals !== null && typeof patch.goals === 'object'
+    && Object.hasOwn(patch.goals, 'ride');
+}
+
 /** <html data-ride>: recorder state mapped to idle | riding | paused (finished → idle). */
 export function rideAttr(state) {
   return state === 'riding' || state === 'paused' ? state : 'idle';
@@ -894,6 +906,8 @@ function saveSettings(patch) {
   const next = patchSettings(prev, patch);
   ctx.settings = next;
   applySettings(next, prev);
+  // 1.3 (D20, D21): a ride goal saved here is the next ride's, also after a Today chip set the recorder's idle goal
+  if (setsRideGoal(patch) && !rideActive()) safe(() => recorder.setGoal(next.goals.ride), 'idle goal');
   ctx.events.emit('settings', { settings: next, prev, patch });
   const write = settingsChain
     .then(() => (dead ? undefined : ctx.db.kv.set('settings', next)))

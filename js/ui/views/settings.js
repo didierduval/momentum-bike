@@ -9,6 +9,7 @@ import { h, icon } from '../dom.js';
 import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
+import { openMyWorkouts, workoutsValueText } from '../workout-editor.js';   // 1.3 My workouts (UX §7.25, D21)
 import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
 import {
   LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
@@ -930,6 +931,7 @@ function createSettings(root, ctx, params) {
   };
   let closeSheet = null;
   let removeBanner = null;
+  let closeWorkouts = null;   // 1.3: My workouts' sheets (js/ui/workout-editor.js), closed with the view
 
   const S = () => ctx.settings;
   const nowYear = () => new Date().getFullYear();
@@ -1991,6 +1993,10 @@ function createSettings(root, ctx, params) {
       navRow({ onClick: () => openRemindersSheet(ctx, { openSheet, save, download: downloadText }),
         render: () => ({ title: t('set.goals.reminders'), sub: t('set.goals.reminders.help'),
           value: remindersValueText(S().goals.reminders) }) }),
+      // 1.3 your own workouts (UX §5.7, §7.25, ARCHITECTURE §10 D21)
+      navRow({ onClick: () => { closeWorkouts = openMyWorkouts(ctx, { save }); },
+        render: () => ({ title: t('set.goals.workouts'), sub: t('set.goals.workouts.help'),
+          value: workoutsValueText(S().training?.custom) }) }),
     ]),
     group('riding', 'set.group.riding', [
       switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),
@@ -2188,11 +2194,13 @@ function createSettings(root, ctx, params) {
     } catch { /* no service worker here */ }
   }
 
-  // Deep links: #/settings?section=you scrolls to a group; ?open=ftp|weight|age|weekly opens that value sheet.
+  // Deep links: #/settings?section=you scrolls to a group; ?open=ftp|weight|age|weekly opens that value sheet
+  // (1.3: ?open=workouts opens My workouts).
   const query = params?.query ?? {};
   const section = query.section ?? params?.id;
   if (section && groups[section]) requestAnimationFrame(() => groups[section]?.scrollIntoView({ block: 'start' }));
-  const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet }[query.open];
+  const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet,
+    workouts: () => { closeWorkouts = openMyWorkouts(ctx, { save }); } }[query.open];
   if (opener) later(opener, 0);
 
   return {
@@ -2204,6 +2212,8 @@ function createSettings(root, ctx, params) {
       timers.clear();
       closeSheet?.();
       closeSheet = null;
+      closeWorkouts?.();
+      closeWorkouts = null;
       removeBanner?.();
       page.remove();
     },
