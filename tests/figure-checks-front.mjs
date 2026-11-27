@@ -614,6 +614,37 @@ if (globalThis.process?.versions?.node) {
       else assert.ok(Math.abs(ph.start - PHASES[d.id].start) < 0.02 && Math.abs(ph.end - PHASES[d.id].end) < 0.02, d.id);
     }
   });
+  // (H6 check) The tip rows are labelled with the tips' words, typed here: tie them to the app's copy, so a reworded
+  // tip (F1's en.js block) fails here and its figure is looked at again instead of keeping stale labels (as the floor
+  // pack's dead bug did).
+  test('tips: the rows check each exercise\'s own three tips, word for word (en.js ex.<id>.cue.1–3)', async () => {
+    const { STRINGS } = await import('../js/ui/strings.js');
+    for (const d of POSES) {
+      const groups = new Set(tipChecks(d).map((r) => r.group));
+      for (const n of [1, 2, 3]) {
+        const cue = STRINGS[`ex.${d.id}.cue.${n}`];
+        assert.ok(typeof cue === 'string' && cue.endsWith('.'), `${d.id}: ex.${d.id}.cue.${n} is a sentence`);
+        assert.ok(groups.has(cue.slice(0, -1)),
+          `${d.id}: no rows check tip ${n}, "${cue}" (rows: ${[...groups].join(' | ')})`);
+      }
+    }
+  });
+  // (H6 check) js/figure/* is pure (CONTRACT_CHANGES §5.14); tests/figure.test.mjs reads only the rig, the registry and
+  // the prototype's file for it, so this pack's file is read here.
+  test('poses-front.js is pure like the rest of js/figure/: no DOM, no copy, no Intl, imports only the rig',
+    async () => {
+      const { readFileSync } = await import('node:fs');
+      const code = readFileSync(new URL('../js/figure/poses-front.js', import.meta.url), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      assert.doesNotMatch(code,
+        /\bdocument\b|\bwindow\b|\blocalStorage\b|requestAnimationFrame|\bfetch\(|\bt\(|Intl\.|strings\.js|i18n\//);
+      assert.doesNotMatch(code, /\bimport\(/, 'no dynamic import');
+      assert.deepEqual([...code.matchAll(/\bfrom\s+'([^']+)'/g)].map((m) => m[1]), ['./rig.js']);
+      const words = [...code.replace(/\bfrom\s+'[^']+'/g, '').matchAll(/'([^']*)'/g)].map((m) => m[1]);
+      assert.ok(words.length > 10, 'the ids, props and points are read');
+      assert.deepEqual(words.filter((w) => !/^[a-z][A-Za-z0-9-]*$/.test(w)), [],
+        'only ids and the names of points, props, views and layers: no text');
+    });
   if (globalThis.process.argv.includes('--table')) {
     for (const def of POSES) {
       console.log(`\n${def.id}`);
