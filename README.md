@@ -39,6 +39,13 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 - **Training plans:** in **Settings → Goals → Training plan**, pick a 4–8 week plan such as **Ride 45 minutes non-stop** and the days you ride. The Ride screen then shows today's plan ride with **Ride this** or **Skip**, and ticks rides off as you finish them.
 - **Coach pick:** without a plan, the Ride screen suggests today's ride (easy, steady or harder) from your recent rides and what's left of your weekly goal. **Ride this** sets it up; **Not today** hides it until tomorrow.
 
+## Races, challenges, badges and your year
+
+- **Race your past self:** on the Ride screen, tap **Race…** and pick an earlier ride, or your best over a distance (for example 10 km). During the ride a chip shows whether you're ahead or behind, and by how much; the summary tells you who won. On a ride in History, **⋯ → Race this ride** sets it up too.
+- **Monthly challenge:** the Progress screen shows this month's distance goal (for example "December: 200 km") with bronze, silver and gold, set from your usual months. A ride that reaches a medal is celebrated in its summary.
+- **Badges:** **Progress → Badges** lists the milestones you've earned (rides, distance, hours, longest ride, streaks), each with the ride that earned it, and the next one to aim for.
+- **Your year:** the Progress screen sums up **2026 so far** (in January, last year's review). Tap **See your year** for the total distance and time, the best month, the longest ride, the longest streak and a chart per month.
+
 ## Alerts, reminders, split screen and light theme
 
 - **Interval alerts:** in **Settings → Alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
