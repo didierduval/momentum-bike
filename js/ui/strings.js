@@ -1453,6 +1453,59 @@ export const STRINGS = Object.freeze({
   'wo.over-unders.note': 'Swing between just under and just over a hard pace. 34 minutes.',
   'wo.sprints.name': 'Short sprints',
   'wo.sprints.note': 'Eight 15-second all-out bursts with long, easy rests. 29 minutes.',
+
+  // 1.3 guided workouts (UX §7.24, §9.15): the live panel, its cues, the Workouts sheet, Today's ride, the summary
+  'wo.kind.warmup': 'Warm-up',
+  'wo.kind.work': 'Work',
+  'wo.kind.rest': 'Rest',
+  'wo.kind.cooldown': 'Cool-down',
+  'wo.intensity.easy': 'Easy',
+  'wo.intensity.steady': 'Steady',
+  'wo.intensity.hard': 'Hard',
+  'wo.step': '{kind} · {n} of {count}',
+  'wo.knob': 'Knob {n}',
+  'wo.knobAny': 'Any knob',
+  'wo.cadence': '{low}–{high} rpm',
+  'wo.cadenceAny': 'Any cadence',
+  'wo.next': 'Next: {kind}[ · knob {level}][ · {low}–{high} rpm]',
+  'wo.last': 'Last step',
+  'wo.done': 'Workout done',
+  'wo.doneLine': "Keep pedalling or finish when you're ready.",
+  'wo.beat': 'Pedalling beat',
+  'wo.laps': "Laps follow the workout's steps.",
+  'wo.say.step': '{kind}, {time}.[ Knob {level}.][ {low} to {high} RPM.]',
+  'wo.say.done': 'Workout done.',
+  'wo.cue.done': "Workout done — keep pedalling or finish when you're ready.",
+  'wo.sr.panel': '{step}. {knob}.[ Cadence {low} to {high} rpm[, {state}].] {left} left.[ {next}.]',
+  'wo.sr.in': 'on target',
+  'wo.sr.below': 'too slow',
+  'wo.sr.above': 'too fast',
+  'wo.sr.done': 'Workout done',
+  'wo.chip': 'Workout…',
+  'wo.today': '{name} · {n} min',
+  'wo.todaySub': '{intensity}[ · knob {knob}][ · {cadence} rpm]',
+  'wo.meta': '{n} min · {intensity}[ · knob {knob}][ · {cadence} rpm]',
+  'wo.sheet.title': 'Workouts',
+  'wo.sheet.lead': 'Rides in steps: each tells you where to set the knob and how fast to pedal, with a countdown.',
+  'wo.sheet.library': 'Library',
+  'wo.sheet.mine': 'My workouts',
+  'wo.sheet.mineEmpty': 'Make your own in Settings › Goals › My workouts.',
+  'wo.sheet.openSettings': 'Open Settings',
+  'wo.sheet.chosen': 'Next ride',
+  'wo.sheet.back': 'All workouts',
+  'wo.sheet.steps': '{n} steps',
+  'wo.sheet.steps.one': '1 step',
+  'wo.sheet.detailMeta': '{n} min · {intensity} · {steps}',
+  'wo.sheet.base': 'Knob levels around your usual level, {n}.',
+  'wo.sheet.repeat': '{n} ×',
+  'wo.sheet.ride': 'Ride this workout',
+  'wo.cell.knob': 'knob {n}',
+  'wo.cell.knobAny': 'any knob',
+  'wo.cell.cadenceAny': 'any cadence',
+  'wo.sum.title': 'Workout',
+  'wo.sum.completed': '{name} · completed',
+  'wo.sum.stopped': '{name} · stopped at step {n} of {count}',
+  'wo.sum.time': '{done} of {total}',
 });
 
 /** lastErrorCode (CONTRACT_CHANGES §2.1) → inline error key of the bike card (UX §5.1.3). */
@@ -1765,6 +1818,9 @@ export function goalText(goal, { units = 'metric', style = 'title' } = {}) {
     }
     case 'kcal': return t('goal.kcal', { n: Math.round(v) });
     case 'zone': return header ? zoneName(goal.zone) : t('goal.short.zone', { n: minutes, name: zoneName(goal.zone) });
+    // 1.3 guided workouts (UX §7.24): the workout's name ("18:20 left · Pyramid", "GOAL COMPLETE · Pyramid")
+    case 'workout': return typeof goal.workout?.name === 'string' && goal.workout.name.trim() ? goal.workout.name.trim()
+      : t('goal.free');
     default: return t('goal.free');
   }
 }

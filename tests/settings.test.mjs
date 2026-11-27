@@ -36,7 +36,7 @@ const V2_DEFAULTS = {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
-  feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
+  feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
@@ -88,7 +88,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' },
     },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
-    feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap' },
+    feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light' },
@@ -261,7 +261,7 @@ test('validation: power calibration clamps to 50–200 and rounds to 5 %', () =>
 test('validation: every boolean accepts only true / false, else its default', () => {
   const paths = [
     'onboarded', 'profileSkipped', 'ride.autoStart', 'ride.autoPause', 'ride.autoLock', 'feedback.sounds',
-    'feedback.haptics', 'feedback.voice', 'display.keepAwake', 'display.fullscreen', 'bike.demo',
+    'feedback.haptics', 'feedback.voice', 'feedback.beat', 'display.keepAwake', 'display.fullscreen', 'bike.demo',
   ];
   for (const path of paths) {
     const def = get(DEFAULT_SETTINGS, path);
@@ -363,7 +363,7 @@ test('migration v1 → v2: full v1 object', () => {
     units: 'imperial',
     profile: { ...V2_DEFAULTS.profile, name: 'Alex', weightKg: 80, heightCm: 182, birthYear: 1980, sex: 'male', ftp: 210, restHr: 52 },
     ride: { ...V2_DEFAULTS.ride, autoPause: false, autoLapMin: 10 },
-    feedback: { sounds: false, haptics: true, voice: true, voiceEvery: 'km' },
+    feedback: { sounds: false, haptics: true, voice: true, voiceEvery: 'km', beat: false },
     display: { ...V2_DEFAULTS.display, primary: 'cadence' },
     bike: { ...V2_DEFAULTS.bike, lastId: 'abc==', lastName: 'Toputure TEB6', powerCalibration: 105 },
   });

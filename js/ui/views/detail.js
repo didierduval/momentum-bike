@@ -15,6 +15,7 @@ import {
   powerZones, recomputeRide, rpeLoad, suggestFtp, weekProgress,
 } from '../../ride/metrics.js';
 import { goalText, insightText, t, tList, tParts, zoneDescriptor, zoneShort } from '../strings.js';
+import { workoutSummaryCard } from '../workout-picker.js';   // 1.3 guided workouts (UX §5.4.2 item 3b)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -800,6 +801,8 @@ class DetailView {
     ] : [this.detailHead(), this.big3(), this.achStrip(), this.insightCard(false), this.rpeCard()];
     sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
       this.bestsCard(), this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
+    // 1.3 guided workouts: "Pyramid · stopped at step 9 of 15" right under the headline trio
+    sections.splice(sections.findIndex((el) => el?.classList?.contains('big3')) + 1, 0, workoutSummaryCard(ride));
     const page = h('div', { class: 'page' }, this.topbar(), h('div', { class: 'page__body' }, sections),
       this.isSummary ? this.stickyCta() : null);
     this.root.replaceChildren(page);

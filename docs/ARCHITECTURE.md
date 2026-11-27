@@ -78,6 +78,8 @@ js/ble/sim.js           SimulatedBike — same interface as BikeConnection (demo
 js/ble/hub.js           BikeHub — facade forwarding events/methods of the active source
 js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pause, laps
 js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure, §10 D20)
+js/ride/workout-run.js  guided workouts' live engine: the run of a ride's workout, its lap plan (pure, §10 D20)
+js/ride/workout-cues.js guided workouts' step, countdown and done cues (pure, §10 D20)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/metrics.js      all stats math (pure)
 js/data/db.js           IndexedDB persistence
@@ -86,6 +88,9 @@ js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
+js/ui/workout-panel.js  the live ride's workout panel (§10 D20)
+js/ui/workout-picker.js Today's ride workout chip, the Workouts sheet, the summary's workout card (§10 D20)
+js/ui/workout-audio.js  workout tones, the pedalling beat (Web Audio look-ahead), workout cue delivery (§10 D20)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
@@ -649,3 +654,35 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   time; the ride is named after it); `steadyWorkout`, `step` and `repeat` build plan sessions. Your own workouts
   and the plan you follow live in `settings.training` (so backups carry them): `validateTraining`,
   `validatePlanState`. UX §7.24–§7.27, §9.15.
+  **The live engine (guided workouts, 1.3).** New pure module `js/ride/workout-run.js` (tests/guided-workouts.test.mjs):
+  `workoutLapStarts(w)` (a lap per step of ≥ 60 s; shorter steps in a row share one when they add up to 60 s, else join
+  the step after them), `createRun(w, { moving })`, `advanceRun(run, moving)` (one recorded second → `{ step, lap, done,
+  split }`), `runView(run)` (LiveStats.workout: step, countdown, next, done). **Recorder hooks** (small, marked 1.3): at
+  `#begin` — and when a paused ride is given a workout goal — `#startWorkout()` resolves the goal's workout against
+  `settings.bike.level` and the frozen knob scale, stores it resolved on the ride goal (snapshot, ride record, summary)
+  and starts its run at the ride's moving time; `loadSnapshot()` rebuilds the run from the restored streams (no event,
+  the snapshot's level kept). Each committed second goes through `#workoutSecond()` instead of `#checkAutoLap()` (Auto
+  lap waits in a workout ride): a new step sets `#level` to the step's level (manual mode only; −/+ win until the next
+  step) and fires **'workout-step'** `{ index, count, step, next, level, at }`; a step that starts a lap closes it
+  (`#closeLap(…, workout = true)`: the 'lap' payload gains `workout: true`); the end fires **'workout-done'** `{ count,
+  totalSec, at }`; 60 s of moving time after the end the rest of the ride becomes a lap from the end (`#splitAfterWorkout`,
+  retroactive, so a ride finished sooner keeps no 0:05 lap). `stats().workout` = `runView()` while a ride is active.
+  `cleanGoal()` validates a workout up to the largest knob (32 levels), so a resolved 24-level workout survives a snapshot,
+  and gives the goal the workout's own length as its value (as `validateRideGoal` does), so the ring ends with the steps.
+  The engine counts moving seconds itself (the recorder's `isMoving`, D6), O(1) per second. **Cues:** new pure module
+  `js/ride/workout-cues.js` (`WorkoutCues`: step / countdown 3-2-1 / done payloads with strings.js keys; anything
+  processed > 2.5 s late is silent) and the browser module `js/ui/workout-audio.js`: its own AudioContext (so the beat
+  never meets feedback.js's idle suspend) for the tones and the **pedalling beat** — a look-ahead scheduler (a 25 ms
+  `setInterval` queueing ticks 120 ms ahead on `AudioContext.currentTime`; pure `beatsDue` / `retimeBeat` / `beatPlan`),
+  one tick per revolution at the middle of the step's cadence range, only while riding, visible, in a step with a target,
+  switch `settings.feedback.beat` (new boolean, default false) — and `startWorkoutFeedback({ recorder, ctx, feedback,
+  dom })`, wired once by app.js (speech through `feedback.say(…, { priority: 'high' })`, `feedback.vibrate`, `dom.toast`,
+  `dom.announce`). `CueEngine` counts a 'lap' with `workout: true` without cueing it. **App hooks:** 'workout-step' → the
+  demo bike's level + a snapshot (D8); `setLevel()` does not save `settings.bike.level` during a workout ride (the usual
+  level the steps are built on never drifts); `startRide()` flushes a pending level save first; `saveSettings()` hands a
+  `goals.ride` saved straight to settings to the idle recorder (`idleGoalFollows()`), so a workout started from Settings,
+  a plan or the coach pick is the next ride's goal even after a Today's ride chip set one. **UI:** `js/ui/workout-panel.js`
+  (the live panel in its own `.ride--workout` grid row, on every page; ride-live.js mounts it), `js/ui/workout-picker.js`
+  (Today's ride option and "Workout…" chip — ride-home.js hooks —, the Workouts sheet, the summary / detail card —
+  detail.js hook), `goalText()` names a workout goal. No new browser API beyond Web Audio scheduling. UX §5.1.5,
+  §5.2.10, §5.4.2, §7.24, §8, §9.15; CONTRACT_CHANGES §1.1–1.2, §3.1, §3.4, §5.3.

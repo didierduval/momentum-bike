@@ -18,6 +18,7 @@ import {
   act, bindStepper, isEstimated, kcalMayBeEstimated, loadSheets, lockOn, metricDisplay, noDataSeconds, openExplain,
   openKnobPicker, openPausedSheet, openRideMenu, setLock, watchLink,
 } from '../live-sheets.js';
+import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workouts (UX §5.2.10, §7.24)
 
 /** Timings of the live view (UX §3.7, §5.2.8, §7.1, §7.6, §7.10). */
 export const LIVE_RULES = Object.freeze({
@@ -805,6 +806,10 @@ function createLiveView(root, ctx) {
 
   const rideEl = h('div', { class: 'ride' }, h('h1', { class: 'u-sr' }, t('sr.rideH1')), lockHint, ringEl, timeEl, chips,
     distEl, pagesEl, pager, rc);
+  // 1.3 guided workouts (UX §5.2.10): the workout panel under the ride header, on every page (its own module)
+  const workout = createWorkoutPanel(ctx, { ride: rideEl });
+  pagesEl.before(workout.el);
+  offs.push(() => workout.destroy());
   root.append(rideEl);
   offs.push(() => rideEl.remove());
 
@@ -1224,7 +1229,8 @@ function createLiveView(root, ctx) {
       const b = fillZones(zh, caps.maxHr ? st.hrZoneSecs : null, 'hr');
       show(zonesEl, a || b);
       const every = autoLapEvery(frozen, e.units);
-      setText(lapsHead.meta, every ? t('nums.lapsAuto', { every }) : t('nums.lapsManual'));
+      // 1.3 guided workouts: a workout ride's laps are its steps (auto lap waits)
+      setText(lapsHead.meta, st.workout ? t('wo.laps') : every ? t('nums.lapsAuto', { every }) : t('nums.lapsManual'));
       const heads = tList('laps.col', { units: e.units });
       colEls.forEach((th, i) => setText(th, i === 0 ? '' : heads[i]));
       lapCells(thisLap, st.lap, e.units);
@@ -1410,7 +1416,8 @@ function createLiveView(root, ctx) {
         rows[0]?.cells.forEach((c, i) => setText(currentCells[i], c));
       }
       const every = autoLapEvery(frozen, e.units);
-      setText(note, every ? t('laps.autoNote', { every }) : t('laps.manualNote'));
+      // 1.3 guided workouts: a workout ride's laps are its steps (auto lap waits)
+      setText(note, st.workout ? t('wo.laps') : every ? t('laps.autoNote', { every }) : t('laps.manualNote'));
     }
 
     return { el, update };
@@ -1486,6 +1493,7 @@ function createLiveView(root, ctx) {
     if (chartsDue) lastChartsAt = env.now;
     renderHeader(st, env);
     renderPauseState(st, env);
+    workout.update(st, env);   // 1.3 guided workouts
     hero.update(st, env);
     for (const tile of tiles) tile.update(st, env);
     if (chartsDue) trend.update({ power: rec.streams.power, target: env.chartTarget });
@@ -1500,6 +1508,7 @@ function createLiveView(root, ctx) {
       lastAriaAt = env.now;
       hero.aria(st, env);
       for (const tile of tiles) tile.aria(st, env);
+      workout.aria(st, env);   // 1.3 guided workouts
       renderChipAria(env);
     }
   }

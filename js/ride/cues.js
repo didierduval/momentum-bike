@@ -308,6 +308,11 @@ export class CueEngine extends Emitter {
   #onLap(p) {
     if (!this.#ride.active) return;
     this.#ride.lapsClosed += 1;
+    // 1.3 guided workouts: a workout's own laps (its steps) count, but the step cue says it (no lap toast or voice)
+    if (p.workout === true) {
+      this.#ride.lapPower = round(p.stats?.avgPower);
+      return;
+    }
     const manual = p.manual === true || p.auto === false;
     this.#pendingLaps.push({ n: this.#ride.lapsClosed, manual, at: this.#now() });
     this.#flushLaps(true);

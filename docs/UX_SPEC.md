@@ -38,7 +38,8 @@ put an `<svg class="ic">` next to the text.
 - **Vocabulary (use exactly these words):** *Ride* (not workout/session) · *Pause / Resume* · *Finish* (not End/Stop)
   · *Lap* · *Knob level* (TEB6; *Resistance* only on bikes the app controls) · *Heart-rate strap* · *grips* · *Bike*
   (not device/trainer/FTMS) · *Goal* · *Target zone* · *Training load* · *Fitness / Fatigue / Form* · *Personal best*
-  (badge "PR") · *Demo ride*. The coach says "you"; the app says "we" ("We'll suggest one after a ride").
+  (badge "PR") · *Demo ride*. The coach says "you"; the app says "we" ("We'll suggest one after a ride"). 1.3: a
+  *workout* is a set of steps you ride ("Ride this workout", "Workout done", §7.24) — never a word for the ride itself.
 
 ### 0.2 Five design principles
 1. **Glance first.** One hero number in its zone colour *and* its zone in words, readable at arm's length; at most
@@ -70,7 +71,8 @@ put an `<svg class="ic">` next to the text.
 | App | Onboarding (units, weight, age or max HR, FTP), install card, update toast, crash recovery, diagnostics, settings, offline, sounds / haptics / optional voice, dark theme (light and Match phone too since 1.2, §7.23), Chrome on Android (portrait + landscape) and desktop Chrome / Edge. |
 
 ### 1.2 Out of v1 (future)
-- Multi-step **interval workouts** (structured plans, countdowns, "next interval" strip).
+- Multi-step **interval workouts** (structured plans, countdowns, "next interval" strip). (Guided workouts came in
+  1.3: a workout panel with the step, its knob and cadence targets, a countdown and what's next, §7.24.)
 - **ERG / target-power** mode and **slope simulation** (capability hooks exist in the contract; no UI in v1).
 - Colour-blind zone palette (zones are always named and positioned, so colour is never required). (The light theme
   came in 1.2, §7.23.)
@@ -750,6 +752,12 @@ copes when a banner (§3.11) takes room above it:
   455 × 412 → hero 117 (65), medium 80 (41), small 63 (31) · 360 × 320 → hero 96 (45) and the two medium tiles,
   80 (41) · 640 × 360 → a 300 × 224 hero (107) beside the five tiles · under the short-stop banner on a 360 × 640
   phone the Main page is 414 px: hero 198 (88), tiles unchanged, so the small tiles are no longer cut off.
+- **A workout ride (1.3, §5.2.10)** puts the compact workout panel (78 px + 8 px gap) between the header and the pages,
+  and the Main page adapts to the height left, as under a banner: 412 × 430 → hero 117 px and the medium tiles 83 px
+  (− / + side by side), the small tiles one swipe away · 360 × 400 → hero 90, medium tiles 80 · 455 × 412 → hero 102,
+  medium tiles 80: a Main page under 560 px wide keeps these stacked rows even when it is more than twice as wide as
+  tall (beside the hero its tiles would be 100 and 65 px wide); 600 × 412 keeps the hero beside the tiles. Under the
+  short-stop banner too (360 × 400: hero 34, the medium tiles unchanged), the ride controls stay where they are.
 
 **Other screens.**
 - Paused sheet (bottom sheet): icon tile 48 px, title 22 px; the knob level row comes first (as in landscape,
@@ -1142,6 +1150,27 @@ text-2, tabular), `.recap__coach` (14 px text-1) · `.backup-nudge` (a `.card`: 
 `.backup-nudge__text` (13 px text-2), `.backup-nudge__actions` (wrapping row, gap 8) · Settings: `.backup-banner` (on a
 `.banner--info`: the text on top, its two buttons on a full-width row under it).
 
+**Guided workouts (1.3, §5.1.5, §5.2.10, §5.4.2, §7.24)** — live panel: `.ride--workout` (on `.ride`: the frame gets
+the `wo` row) · `.wo` (a `role="group"` card: surface-1, radius 18, hairline, `--e-1`; height `--wo-h`: 142 px, 78 px
+on windows under 700 px tall and in the landscape cockpit; `.is-done` at the end) · `.wo__line` (holds `.wo__step`
+and `.wo__next`: `display: contents` in the full panel, one line in the compact one) · `.wo__step` (12 / 700 uppercase
+text-2, "Work · 3 of 15") · `.wo__knob` (`.wo__label` "Knob" 15 / 600 text-2 + `<b>` 34 / 800 text-1 × `--num-scale`,
+`.wo__now` 13 px text-2 "now 11" under the word Knob, `.wo__any` 17 / 700 "Any knob"; it never shrinks) · `.wo__cad`
+(a `.tgt-chip` 30 px tall, 14 / 700: `.tgt-chip--met` with `i-check` on target, `i-arrow-up` too slow, `i-arrow-down`
+too fast, no icon while paused; `.wo__cad--any` "Any cadence" in text-2; the only part of its row that gives way: its
+text ends in an ellipsis when the row is short of room) · `.wo__time` (34 / 700 text-1 tabular × `--num-scale`;
+`.is-long` 26 px for "1:00:00") · `.wo__beat` (a `.chip-ic` with `i-beat`, `aria-pressed`; pressed = brand-soft fill + 1.5 px inset
+brand ring) · `.wo__bar` (the profile: a flex row, 1 px gaps, 14 px tall, 8 px compact) of `.wo__seg` (flex-grow =
+the step's seconds, height `--h`; `--c-outline` ahead, `--c-brand` `.is-done`, `.is-current` brand up to `--p` then
+outline) · `.wo__next` (13 px text-2, one line, ellipsis) · `.wo__done` (a 30 px `i-check` in `--c-ok`, "Workout
+done" 18 / 800 and its line 13 px text-2) · Workouts sheet: `.sheet--workouts`, `.wo-pick` (the list view: `.sheet__lead`,
+`.list__title` + `.list` of `.list-row`s, `aria-current` on the chosen workout, `.wo-pick__empty`), `.wo-detail`
+(`.wo-detail__head` with the back `.btn--text`, `.wo-detail__title` 22 / 800, `.wo-detail__note` 15 px text-2,
+`.wo-detail__meta` 13 / 700 text-2), `.wo__bar--preview` (28 px, every segment brand), `.wo-steps` (rows
+`.wo-steps__row`: kind · time · knob · cadence; `.wo-steps__group` with `.wo-steps__times` "8 ×" before its rows) ·
+summary and detail: `.wo-sum` (a `.card`), `.wo-sum__line` (16 / 700 with a 20 px icon: `i-check` in `--c-ok` when
+completed, else `i-workout` in text-2), `.wo__bar--sum` (24 px), `.wo-sum__time` (13 px text-2).
+
 **Summary / detail** — `.celebrate`, `.celebrate--plain`, `.celebrate__medal` (84 px gradient disc, 8 px brand-soft
 halo), `.celebrate__over` (overline in brand-text), `.celebrate__title` (`--fs-display` / 800), `.celebrate__sub`
 (row: name + date + rename `.icon-btn`) · `.confetti` (decorative, `aria-hidden`) · `.big3`, `.big3__item`,
@@ -1454,9 +1483,29 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 | Distance | `i-route` | "10 km" | bike speed with cadence: "About {m} min at 80 rpm" (m = distance ÷ (80 × 0.258 km/h), rounded to 5 → "About 30 min at 80 rpm"); virtual speed: "Counted from your virtual speed (est.)"; bike without cadence: "Counted from your bike's distance" |
 | Calories | `i-flame` | "300 kcal" | "Counted from your estimated power" (or the active calorie source) |
 | Target zone | swatch tile in the zone colour | "30 min · Zone 3 Tempo" | "Comfortably hard · 150–179 W · 78–85 rpm at level 9" |
+| Workout (1.3, §7.24) | `i-workout` | "Pyramid · 32 min" (`wo.today`) | "Hard · knob 6–12 · 75–100 rpm" (`wo.todaySub`: the knob range from your usual level) |
 
 `.chips` (presets select immediately and persist): Free ride · 20 min · 30 min · 45 min · 10 km (imperial 5 mi) ·
-300 kcal · Zone… (goal sheet, Zone tab) · Custom… (goal sheet, Time tab).
+300 kcal · Zone… (goal sheet, Zone tab) · Custom… (goal sheet, Time tab) · Workout… (1.3, `wo.chip`: the Workouts
+sheet below; pressed while the goal is a workout — no preset is then). A tap on a workout's `.today__opt` opens the
+Workouts sheet at its steps; "Change" still opens the goal sheet (any goal there replaces the workout).
+
+**Workouts sheet** (1.3, `.sheet--workouts`, title `wo.sheet.title` "Workouts"; one sheet, two views like §5.7.1):
+- **List** (opens first; or the chosen workout's steps when opened from its `.today__opt` or from a pressed
+  "Workout…"): `.sheet__lead` `wo.sheet.lead`; `.list__title` "Library" and a `.list` of the 11 library workouts
+  (§9.15, in list order), then `.list__title` "My workouts" and your own workouts (`settings.training.custom`, made in
+  Settings › Goals › My workouts; read only here) — none yet: "Make your own in Settings › Goals › My workouts." with a
+  `.btn--text` "Open Settings" (→ `#/settings?section=goals`, Settings scrolled to its Goals group). Each row
+  (`.list-row`, a button): the name, the sub-line `wo.meta` "32 min · Hard · knob 6–12 · 75–100 rpm" (whole minutes,
+  the intensity, `workoutRange()` against your usual level `settings.bike.level`, the cadence range), a chevron; the
+  chosen workout carries `aria-current` and the value "Next ride".
+- **Steps** (a tap on a row): a back `.btn--text` "All workouts" (`i-chevron-left`), the name (22 / 800), its note, "32
+  min · Hard · 15 steps", the profile bar of its steps (§5.2.10, every segment brand), then the steps as rows — kind ·
+  time · knob · cadence ("Work · 2:00 · knob 12 · 60–70 rpm"; "any knob" / "any cadence" when a step leaves it to you)
+  — with repeats grouped ("8 ×" before Tabata's work / rest pair; the longest repeat of up to 6 steps wins), knob
+  levels resolved against your usual level, and for library workouts the hint "Knob levels around your usual level, 8."
+  Sticky footer: primary "Ride this workout" (`i-play`) → `ctx.setGoal(workoutGoal(w))` (the next ride takes it,
+  §7.24), the sheet closes and Today's ride shows the workout. Focus moves to the workout's name, and back to its row.
 
 **Goal sheet** (`.sheet--goal`, title "Ride goal"; "Change goal" when opened during a paused ride):
 - `.seg` tabs: Free · Time · Distance · Calories · Zone.
@@ -1526,6 +1575,7 @@ grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages
 │ [ ⚑ LAP  ³ ]   [          ❚❚  Pause           ]            │ .rc 80
 └────────────────────────────────────────────────────────────┘
 ```
+- A workout ride (1.3) adds a row for the workout panel between the banner and the pages (`.ride--workout`, §5.2.10).
 - `.dash` (page 1): `grid-template-rows: minmax(220px, 2.9fr) minmax(116px, 1.5fr) minmax(84px, 1.05fr)
   minmax(56px, 1fr)`, gap 10. Container query `(max-height: 560px)` hides `.trend` (the Graph page has it) and the
   rows become `minmax(220px, 3fr) minmax(116px, 1.6fr) minmax(84px, 1.1fr)` — a 640 px-tall phone still fits
@@ -1539,6 +1589,7 @@ grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages
 | Zone | "6:19 left · Tempo" | "Paused · 6:19 left" | "+2:14 · 30 min done" |
 | Distance | "2.4 km to go · 10 km" | "Paused · 2.4 km to go" | "+0.4 km · 10 km done" |
 | Calories | "62 kcal to go · 300 kcal" | "Paused · 62 kcal to go" | "+12 kcal · 300 kcal done" |
+| Workout (1.3, §7.24) | "18:20 left · Pyramid" (ring = the workout's moving time ÷ its length) | "Paused · 18:20 left" | "+2:14 · Pyramid done" (the ride goes on as a free ride) |
 | Free | "Free ride · 89 of 150 min this week" (ring = live weekly progress incl. this ride) | "Paused" | weekly goal met: "Free ride · 162 of 150 min this week" + `.ring--done` |
 
   With the demo bike every variant is prefixed "Demo · ".
@@ -1695,7 +1746,9 @@ Landscape: `.nums__grid` uses `repeat(auto-fill, minmax(110px, 1fr))`.
   avg W (est.) · avg rpm · avg bpm · km; under each a `.delta` vs the previous lap ("▲ 6 W", "▼ 2 rpm"), neutral
   colours.
 - `.table--laps`: # · Time · km · W · rpm · bpm (current lap first, `.is-current`).
-- Footer note: "Auto lap: every 10 min · change in Settings" or "Tap Lap to split your ride."
+- Footer note: "Auto lap: every 10 min · change in Settings" or "Tap Lap to split your ride." A workout ride (1.3)
+  makes a lap of each step (§7.24) and says `wo.laps` "Laps follow the workout's steps." (All numbers' laps card
+  too).
 - No laps yet beyond lap 1: the card shows lap 1 (= whole ride) and the table is hidden.
 
 #### 5.2.8 States
@@ -1811,6 +1864,59 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
   comparing your own rides." On controllable bikes: title "Resistance", the tap sends `setResistance`.
 - **Explain sheet** (long-press any number, §7.8).
 
+#### 5.2.10 Workout panel (1.3, guided workouts, §7.24)
+A ride whose goal is a workout shows `.wo` (js/ui/workout-panel.js) in a row of its own in the ride frame: under the
+ride header and the short-stop / no-data banner, above the pages — so it is there on every page (Main, All numbers,
+Graph, Laps) and the step's countdown stays in view while swiping. `.ride--workout` (portrait): rows `var(--rhead-h)
+auto auto minmax(0, 1fr) var(--pager-h) calc(var(--rc-h) + inset)`, areas "goal time chips" "banner banner banner" "wo
+wo wo" "pages pages pages" "pager pager pager" "rc rc rc". The pages lose `--wo-h` + 8 px and the Main page adapts to
+the height left as it does under a banner (§5.2.1 rows, §3.14): the ride controls never leave the screen (390 × 844:
+hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph).
+- **Full panel** (`--wo-h` 142 px; windows 700 px tall or more):
+```
+┌───────────────────────────────────────────────── 358 ┐
+│ WORK · 3 OF 15                                [♪]   │ .wo__step · .wo__beat (44 px .chip-ic)
+│ Knob 12   [✓ 60–70 rpm]                      1:24   │ .wo__knob (34 px) · .wo__cad · .wo__time (34 px)
+│ ▂▂▃▅▃▂▂▃▅█▅▃▂▂▂▃▅▃▂▂▁▁▁▁  (the steps, 14 px)          │ .wo__bar of .wo__seg
+│ Next: Rest · knob 7 · 85–95 rpm                     │ .wo__next
+└──────────────────────────────────────────────────────┘
+```
+- **Compact panel** (`--wo-h` 78 px; windows under 700 px tall — a 360 × 640 phone, split screen, the pop-up view —
+  and the landscape cockpit): knob, cadence chip, countdown (24 px) and the beat switch (40 px, 48 px hit area) on a
+  40 px row; the step and what's next on one 16 px line (the next step shortens with an ellipsis); an 8 px bar.
+- **Narrow phones** (under 400 px wide, e.g. 360 × 800): column gaps 8 px (6 px in the compact panel) and a tighter
+  cadence chip (gap 4, padding 0 8 0 6), so Tabata's "105–115 rpm" stays whole beside "Knob 11 / now 10" and "0:18".
+  The knob and the countdown never shrink: should the row still be short of room (Number size L, a ten-minute
+  countdown and a three-digit cadence range on a 360 px phone), only the chip's text ends in an ellipsis, so nothing
+  ever covers the knob target.
+- **Landscape cockpit:** the panel heads the right column (areas "chips wo" "goal pages" "dist pages" "rc pages" "rc
+  pager"; the chips row grows to the panel's height and the ring shrinks to about 112 px); the trend leaves the hero
+  (Graph has it); the two rows of tiles are about 115 px tall, so the medium level tile puts − / + side by side under its
+  number (48 px tall, as in a short window) and an extra tile foot ("78% max", "239 kJ") gives way, while a missing
+  heart rate's reason takes the dashes' place.
+- **Content** (copy §9.15): the step `wo.step` "Work · 3 of 15"; the knob target "Knob 12" — the step's resolved level
+  ("Any knob" when the step leaves it to you), with "now 11" (`knob.now`) under the word Knob, beside the number, after
+  a manual −/+ (so the knob gets no wider; the rider's choice holds until the next step, §7.24); the cadence target as
+  the zone ride's cadence chip (§5.2.8): "60–70 rpm" with `i-check` and `.tgt-chip--met` on target, `i-arrow-up` too
+  slow, `i-arrow-down` too fast (the hysteresis of §7.24), no icon while paused, "Any cadence" without a target; the
+  step's countdown on moving time (m:ss; "1:00:00" smaller); "Next: Rest · knob 7 · 85–95 rpm" (parts the next step
+  lacks left out; "Last step" on the last); the profile bar — one segment per step, as wide as its time and as tall as
+  its knob level (the workout's lowest level 35 %, its highest 100 %, a step without a level 60 %), steps done in
+  `--c-brand`, the current one filling up in brand, the rest in `--c-outline` (both ≥ 3:1 on surface-1 in both themes,
+  §2.3); the pedalling-beat switch (§7.24).
+- **Done:** a check in `--c-ok`, "Workout done" and "Keep pedalling or finish when you're ready.", the whole bar filled;
+  the step, knob, cadence, countdown and beat switch go. The panel keeps its height, so nothing moves.
+- **States:** a short stop freezes its numerals to text-2 like the dashboard; behind the paused sheet it is dimmed with
+  the pages; while the screen is locked its beat switch renders disabled and taps are swallowed like the rest (§7.10).
+- **Toasts and the interval alert** sit under the panel (§3.10): `--rhead-h` + `--wo-h` + 16 px (+ 56 px under the
+  short-stop banner); landscape 14 px + `--wo-h` + 8 px.
+- **Not twice:** the header keeps the goal — the ring in % of the workout, "18:20 left · Pyramid" (§5.2.1) — and the panel
+  the step; the bar adds the workout's shape and where you are in it.
+- **Accessibility:** `.wo` is a `role="group"` named `wo.sr.panel` ("Work · 3 of 15. Knob 12. Cadence 60 to 70 rpm, too
+  slow. 1:24 left. Next: Rest · knob 7 · 85–95 rpm."), refreshed at most every 5 s like the tiles; its numerals are
+  `aria-hidden`; a step start is announced in `#sr-live` with its spoken line, the end with "Workout done" (§7.24); the
+  beat switch is a `<button aria-pressed>` named "Pedalling beat"; focus order: header chips → beat switch → pages.
+
 ### 5.3 Finish flow
 1. **Finish lives only on the paused sheet** as "Hold to finish" (1200 ms) — plus the one-tap "Finish and save" of
    the "Still riding?" card after 10 min paused (§5.2.8). Completing the hold: 40 ms vibration, label "Saving…" with
@@ -1869,6 +1975,12 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 3. `.big3`: Time (moving) · Distance · Calories (labels `sum.big3.*`, units in the label: "TIME", "KM", "KCAL").
    Fallbacks: no distance → Avg power; no power either → Avg heart rate. Caption under it (13 px text-2, centred):
    "Elapsed 41:12 · paused 2:05" (omitted when nothing was paused).
+   3b. **Workout card** (1.3, workout rides only, §7.24; also on the ride detail): `.wo-sum` titled "Workout" — the line
+   "Pyramid · completed" (`i-check` in `--c-ok`) or "Pyramid · stopped at step 9 of 15" (`i-workout`; the step the ride
+   ended in, from its moving time), the workout's profile bar (§5.2.10) with the steps ridden filled and the last one
+   filled as far as it got, and "21:30 of 32:00". A completed workout is also the goal of the celebration: "GOAL
+   COMPLETE · Pyramid · +2:14 over" (§5.4.1; `goalText()` names the workout). The ride is named after the workout,
+   so History lists it as "Pyramid".
 4. `.ach` strip (only when ≥ 1 achievement), one `.ach__card` per achievement, in celebration priority order:
 
 | Type | Icon | `.ach__k` | `.ach__v` | `.ach__d` |
@@ -2735,6 +2847,89 @@ about 10 bpm.
 - **Switching** (Settings, or the phone with Match phone) applies at once everywhere — the live ride included — with no
   animation of its own; nothing reloads, no ride state changes.
 
+### 7.24 Guided workouts (1.3, ARCHITECTURE §10 D20)
+The rider asked for ready-made rides in steps — "Pyramid", "Hill repeats", "Tabata" — where each step shows a target
+cadence and knob level, a countdown and what's next, with voice cues and an optional pedalling beat. The shared model is
+`js/core/workouts.js` (D20); the live engine `js/ride/workout-run.js` runs inside the recorder; the cues are
+`js/ride/workout-cues.js`, the sounds and the beat `js/ui/workout-audio.js`, the panel `js/ui/workout-panel.js` (§5.2.10),
+choosing and the summary card `js/ui/workout-picker.js` (§5.1.5, §5.4.2).
+
+**The library** (`LIBRARY`; names and notes §9.15). Knob levels are offsets from your usual level (`settings.bike.level`,
+8 in the examples), so one workout suits every rider; times are m:ss, cadence ranges rpm; "n ×" repeats the steps after
+it.
+
+| Workout | Intensity | Steps (time · knob · rpm) |
+|---|---|---|
+| Recovery ride | Easy | warm-up 3:00 · −3 · 70–80 — 9:00 · −2 · 75–85 — cool-down 3:00 · −3 · 70–80 (15 min) |
+| Easy spin | Easy | warm-up 3:00 · −2 · 75–85 — 14:00 · −1 · 80–90 — cool-down 3:00 · −3 · 70–80 (20 min) |
+| Steady 30 | Steady | warm-up 5:00 · −2 · 75–85 — 20:00 · ±0 · 85–95 — cool-down 5:00 · −2 · 75–85 (30 min) |
+| Endurance 45 | Steady | warm-up 5:00 · −2 · 75–85 — 35:00 · ±0 · 80–90 — cool-down 5:00 · −2 · 75–85 (45 min) |
+| Cadence builder | Steady | warm-up 5:00 · −1 · 80–90 — 5 × (2:00 · −1 · 85–95, 1:00 · −1 · 100–110) — cool-down 5:00 · −2 · 75–85 (25 min) |
+| Pyramid | Hard | warm-up 5:00 · −1 · 80–90 — work 1, 2, 3, 4, 3, 2, 1 min at +1, +2, +3, +4, +3, +2, +1 (85–95, 85–95, 80–90, 75–85, 80–90, 85–95, 90–100) with rests of 1:00 (2:00 after the 4) · −1 · 80–90 between — cool-down 4:00 · −2 · 75–85 (32 min, 15 steps) |
+| Hill repeats | Hard | warm-up 6:00 · −1 · 80–90 — 6 × (work 2:00 · +4 · 60–70, rest 2:00 · −1 · 85–95) — cool-down 4:00 · −2 · 75–85 (34 min) |
+| Tabata | Hard | warm-up 6:00 · −1 · 80–95 — 8 × (work 0:20 · +3 · 105–115, rest 0:10 · −2 · 70–80) — rest 4:00 · −2 · 75–85 — 8 × (the same) — cool-down 4:00 · −2 · 70–80 (22 min, 35 steps) |
+| Sweet spot 2 × 10 | Hard | warm-up 8:00 · −1 · 80–90 — work 10:00 · +2 · 85–95 — rest 4:00 · −1 · 85–90 — work 10:00 · +2 · 85–95 — cool-down 3:00 · −2 · 75–85 (35 min) |
+| Over-unders | Hard | warm-up 6:00 · −1 · 80–90 — 3 × (2:00 · +1, 1:00 · +3, 2:00 · +1, 1:00 · +3, all 85–95; rest 2:00 · −1 · 80–90) — cool-down 4:00 · −2 · 75–85 (34 min) |
+| Short sprints | Hard | warm-up 8:00 · −1 · 80–90 — 8 × (work 0:15 · +2 · 110–120, rest 1:45 · −1 · 80–90) — cool-down 5:00 · −2 · 75–85 (29 min) |
+
+- **Choosing:** Today's ride "Workout…" → the Workouts sheet (§5.1.5) → "Ride this workout" saves `goals.ride` =
+  `workoutGoal(w)` — the workout as written, offsets and all — through `ctx.setGoal()`. A workout chosen anywhere else
+  (Settings › Goals › My workouts, a training plan, the coach pick) may save `goals.ride` straight to settings: while no
+  ride is active the recorder's next goal follows any goal saved there (`idleGoalFollows()`, js/app.js), so the next
+  ride takes it either way.
+- **The start:** when the ride starts (by pedalling or Start ride) the recorder resolves the workout against the usual
+  level and the knob's scale (`resolveWorkout()`: every level clamped to 1…levels; a level just set on the bike card
+  counts — Start ride saves it first) and keeps the resolved workout on the ride goal, so the snapshot, the saved ride
+  and its summary hold the levels ridden. The first step starts at once.
+- **Time:** the workout runs on the ride's moving time, the header clock (D6: seconds with cadence ≥ 1 rpm). Stopped,
+  auto-paused, manually paused and disconnected seconds don't count, so the step and its countdown wait. A step starts on
+  the second the previous one's time is complete (`stepAt()`); its countdown is m:ss, never 0:00 (the next step starts).
+- **A step starts:** the app's knob level — the one the power estimate uses — becomes the step's level, as if the rider
+  had turned the knob and set it on the − / + (a step without a level leaves it); the recorder emits 'workout-step'
+  { index, count, step, next, level, at }; the demo bike follows; a crash-safety snapshot is written (D8); the rider is
+  told (cues below) and the panel shows the step. A manual − / + or a pick in the knob picker wins: the engine leaves it,
+  the panel adds "now 11", and the next step sets its own level again.
+- **The usual level stays:** knob changes during a workout ride — the steps' and the rider's — never move
+  `settings.bike.level`, which workouts are built around and where the knob level starts when the app opens. After the
+  ride the app's level stays where the last step (or the rider) left it, as the knob itself does; a − / + on the bike
+  card, or in a free ride, saves the usual level as before.
+- **Laps:** a step of 60 s or more gets a lap of its own, closed when it starts; shorter steps in a row share one lap
+  when they add up to 60 s or more (Tabata: warm-up · block · rest · block · cool-down), else they join the lap of the step
+  after them (a 15-second sprint and its 1:45 rest), at the very end the one before — so the laps table reads as the
+  workout (`workoutLapStarts()`). A workout's laps carry `workout: true`: they count (the Lap button's badge, the number
+  and the delta of a later manual lap) but play no lap toast, sound or voice — the step's cue says it. Auto lap waits
+  during a workout ride; the Lap button still works.
+- **The end:** when the workout's moving time is complete, 'workout-done' fires, the ring completes (the goal is reached,
+  §5.2.8), the panel says "Workout done" and the ride goes on as a free ride: the rider can keep pedalling or finish.
+  After a minute more of moving time the rest of the ride becomes a lap of its own, from where the workout ended; a ride
+  finished before that keeps those seconds in the cool-down's lap (no 0:05 lap).
+- **Restored rides** (crash recovery, Resume ride, Undo) continue in the step their moving time says, with the knob level
+  their snapshot holds (a manual choice included): no step starts again and nothing is replayed; one restored past the
+  end knows where it ended.
+- **Another goal mid-ride:** the paused ride's "Change goal" (§5.1.5) can replace the workout (its laps stay). A workout
+  given to a paused ride (the goal sheet offers none) follows the moving time so far, its current step starting then.
+- **The cadence chip** (§5.2.10; `CADENCE_RULES`): the first recorded second of a step decides on target, too slow or too
+  fast; on target is left after 3 s more than 2 rpm outside the range and regained after 2 s inside it; too slow and too
+  fast swap after 3 s beyond the margin on the other side. No state while paused.
+- **Cues** (§8; `WorkoutCues`): a step start plays the step-change sound (Sounds), a short vibration of 40-60-40 ms
+  (Vibration: the knob has to move, so this is the second vibration that doesn't confirm a touch, after the interval
+  alert of §7.19) and, with Spoken updates on, its line `wo.say.step` "Work, 2 minutes. Knob 12. 60 to 70 RPM." —
+  high priority: it cuts off a periodic update, never a lap or goal message. The first step, at the ride start, only
+  speaks (the ride's start sound plays). In the last 3 s of every step one short beep sounds at 3, 2 and 1 s left
+  (Sounds). The end plays the done sound, "Workout done." (Spoken updates), the cue toast `wo.cue.done` and 80-60-80 ms.
+  Each step start is announced in `#sr-live` with its line, the end with "Workout done". A workout goal has no halfway,
+  final-stretch or goal-complete cue (its steps say more). Nothing plays while the page is hidden (§7.11), and a step,
+  a countdown second or the end processed more than 2.5 s late (a page catching up after Chrome froze it) cues nothing.
+- **The pedalling beat** (optional; `settings.feedback.beat`, default off, remembered; the switch on the panel): a
+  metronome tick — one per pedal revolution, at the middle of the step's cadence range (60–70 rpm → 65 a minute) — a
+  short 1320 Hz blip on the workout's own Web Audio context, queued ahead on the audio clock by a 25 ms look-ahead timer
+  (120 ms ahead), so it keeps time while the page is busy; at a new step the tempo changes one new interval after the
+  last tick, without a stutter. It plays only while riding, on the visible page, in a running workout and a step with a
+  cadence target: paused, a step without a target (it returns with the next one), the end and a hidden page stop it.
+  It is its own switch, so it plays with Sounds off too; before the page's first tap Chrome starts no sound at all.
+- **Afterwards:** the summary and the ride detail show the workout card (§5.4.2 item 3b); the ride keeps its workout
+  goal (the resolved steps) and is named after it, so History lists "Pyramid". Demo workout rides count nowhere (§7.16).
+
 ---
 
 ## 8. Feedback events
@@ -2770,6 +2965,10 @@ page is hidden.
 | Ride saved (after the save succeeded; also for the "Still riding?" finish and the 60-min auto-finish) | 523 → 659 → 784 Hz | — | "Ride saved. 32 minutes." | summary | — |
 | Periodic update (every 1 km / 5 min / lap) | — | — | "20 minutes. 10.4 kilometres. About 172 watts. Heart rate 141." | — | per setting |
 | Interval alert (1.1, §7.19: every n min of ride time / every n km or mi; its own switches, also when Sounds, Spoken updates or Vibration are off) | `alert`: 1175 → 1568 → 1175 → 1568 Hz, 50–70 ms each, gain 0.12 | 180-90-180 ms | "20 minutes. 6.4 kilometres. Heart rate 132." (Voice switch, default off) | `.alert-banner` 6 s + edge flash; while hidden: the phone notification (if on) | each boundary once; time and distance within 3 s → one alert |
+| Workout step starts (1.3, §7.24; the first, at the ride start, only speaks) | `step` (js/ui/workout-audio.js): 660 → 990 Hz, 90 + 150 ms | 40-60-40 ms | "Work, 2 minutes. Knob 12. 60 to 70 RPM." (high priority) | the workout panel; `#sr-live` | every step, once |
+| Workout countdown (the last 3 s of a step) | `count`: 880 Hz, 60 ms, at 3, 2 and 1 s left | — | — | the panel's countdown | once per second |
+| Workout done | `done`: 523 → 659 → 784 → 1047 Hz | 80-60-80 ms | "Workout done." | cue toast `wo.cue.done`; the panel; `#sr-live` | once per ride |
+| Pedalling beat (1.3, its own switch, default off) | `beat`: a 1320 Hz triangle tick of about 40 ms, one per pedal revolution at the middle of the step's cadence range | — | — | the panel's switch | while riding a step with a cadence target |
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
 | Long-press explain opened | — | 10 ms | — | sheet | — |
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
@@ -2779,7 +2978,10 @@ and are at least **60 s** apart from each other (lap, goal-complete and connecti
 type plays at most once per **30 s** except Lap, the hold and interval alerts (§7.19: they follow the rider's
 interval). A halfway, final-stretch or weekly-goal cue that is blocked by the spacing waits until it is allowed (at
 most 60 s, then it is dropped); a blocked drift or live-PR cue is dropped at once (it would be stale). Zone-change announcements do not exist in v1. Voice numbers use "about" for
-estimated values and the user's units ("miles", "kilometres").
+estimated values and the user's units ("miles", "kilometres"). The workout's cues (1.3, §7.24) follow its steps: they
+are not coach cues, have no spacing or quiet minute, and play nothing when processed more than 2.5 s late; their tones
+come from the workout's own audio context (js/ui/workout-audio.js) and follow Sounds, their voice Spoken updates, their
+vibration Vibration.
 
 ---
 
@@ -3331,6 +3533,40 @@ The library (`js/core/workouts.js` LIBRARY, in list order; the steps and targets
 | `wo.over-unders.name` / `wo.over-unders.note` | Over-unders / Swing between just under and just over a hard pace. 34 minutes. |
 | `wo.sprints.name` / `wo.sprints.note` | Short sprints / Eight 15-second all-out bursts with long, easy rests. 29 minutes. |
 
+Guided workouts (the live panel §5.2.10, its cues §7.24 / §8, the Workouts sheet and Today's ride §5.1.5, the summary
+card §5.4.2):
+
+| Key | Text |
+|---|---|
+| `wo.kind.warmup` / `.work` / `.rest` / `.cooldown` | Warm-up / Work / Rest / Cool-down |
+| `wo.intensity.easy` / `.steady` / `.hard` | Easy / Steady / Hard |
+| `wo.step` | {kind} · {n} of {count} |
+| `wo.knob` / `wo.knobAny` | Knob {n} / Any knob |
+| `wo.cadence` / `wo.cadenceAny` | {low}–{high} rpm / Any cadence |
+| `wo.next` / `wo.last` | Next: {kind}[ · knob {level}][ · {low}–{high} rpm] / Last step |
+| `wo.done` / `wo.doneLine` | Workout done / Keep pedalling or finish when you're ready. |
+| `wo.beat` | Pedalling beat |
+| `wo.laps` | Laps follow the workout's steps. |
+| `wo.say.step` | {kind}, {time}.[ Knob {level}.][ {low} to {high} RPM.] |
+| `wo.say.done` / `wo.cue.done` | Workout done. / Workout done — keep pedalling or finish when you're ready. |
+| `wo.sr.panel` | {step}. {knob}.[ Cadence {low} to {high} rpm[, {state}].] {left} left.[ {next}.] |
+| `wo.sr.in` / `.below` / `.above` / `wo.sr.done` | on target / too slow / too fast / Workout done |
+| `wo.chip` | Workout… |
+| `wo.today` / `wo.todaySub` | {name} · {n} min / {intensity}[ · knob {knob}][ · {cadence} rpm] |
+| `wo.meta` | {n} min · {intensity}[ · knob {knob}][ · {cadence} rpm] |
+| `wo.sheet.title` / `.lead` | Workouts / Rides in steps: each tells you where to set the knob and how fast to pedal, with a countdown. |
+| `wo.sheet.library` / `.mine` / `.mineEmpty` / `.openSettings` | Library / My workouts / Make your own in Settings › Goals › My workouts. / Open Settings |
+| `wo.sheet.chosen` / `.back` / `.ride` | Next ride / All workouts / Ride this workout |
+| `wo.sheet.steps` (`.one`) | {n} steps (`.one`: 1 step) |
+| `wo.sheet.detailMeta` / `.base` / `.repeat` | {n} min · {intensity} · {steps} / Knob levels around your usual level, {n}. / {n} × |
+| `wo.cell.knob` / `.knobAny` / `.cadenceAny` | knob {n} / any knob / any cadence |
+| `wo.sum.title` / `.completed` / `.stopped` / `.time` | Workout / {name} · completed / {name} · stopped at step {n} of {count} / {done} of {total} |
+
+Voice: `wo.say.step` says the step's length in words — "2 minutes", "20 seconds", "1 minute 45 seconds"
+(`sayStepTime()`, format.js words) — and leaves out the knob or the cadence when the step has none ("Rest, 10
+seconds. Knob 6."); `wo.sr.panel` is the panel's accessible name (refreshed every 5 s, §12), the step line is also
+its `#sr-live` announcement.
+
 ---
 
 ## 10. Charts
@@ -3478,6 +3714,8 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
 | `i-weight` | bathroom scale | onboarding weight label |
 | `i-calendar` | month grid | History month card header |
+| `i-workout` (1.3) | a stepped profile over a baseline | Today's ride workout option, the summary's workout card (§7.24) |
+| `i-beat` (1.3) | metronome: a tall trapezoid with a swinging arm | the workout panel's pedalling-beat switch (§5.2.10) |
 
 Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
 
@@ -3530,7 +3768,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
     3, Tempo" or "Cadence, 84 rpm, target 81 to 89", refreshed at most every 5 s; the numerals themselves are
     `aria-hidden="true"` (values are never `aria-live`).
   - `#sr-live` (polite) announces only events: ride started, paused, resumed, lap {n}, bike disconnected, bike
-    reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19).
+    reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19), a
+    workout's step starts and its end (1.3, §7.24; the workout panel is a group with a 5-s label, §5.2.10).
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.

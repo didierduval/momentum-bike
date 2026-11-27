@@ -1989,3 +1989,192 @@ button.cal__day:active::before { filter: brightness(1.06); }
   .btn--hold.is-done .btn__label::before { animation: none; }
   .btn__fill { display: none; }                       /* JS shows the stepped "Hold · 50 %" label instead */
 }
+
+/* ==========================================================================================================
+   16. GUIDED WORKOUTS (1.3, UX §5.1.5, §5.2.10, §5.4.2, §7.24; ARCHITECTURE §10 D20)
+       The live panel (.wo) sits under the ride header on every page: js/ui/workout-panel.js puts .ride--workout on
+       the frame, which gives the panel a row of its own, --wo-h tall (142 px on a phone 700 px tall or more; 78 px
+       below that — short windows, split screen — and in the landscape cockpit, where it heads the right column and
+       the medium level tile puts − / + side by side). The Main page then adapts to the height left, as under a
+       banner (§3.14). The profile bar (.wo__bar, .wo__seg): a segment per step, as wide as its time and as tall as its
+       knob level (--h); done steps filled, the current one filling up (--p). Also the Workouts sheet
+       (.sheet--workouts) and the summary card (.wo-sum). Tokens only, so both themes hold.
+   ========================================================================================================== */
+:root { --wo-h: 142px; }
+@media (max-height: 699px) {
+  :root { --wo-h: 78px; }
+}
+.ride.ride--workout {
+  grid-template-rows: var(--rhead-h) auto auto minmax(0, 1fr) var(--pager-h) calc(var(--rc-h) + env(safe-area-inset-bottom));
+  grid-template-areas: "goal time chips" "banner banner banner" "wo wo wo" "pages pages pages" "pager pager pager" "rc rc rc";
+}
+.wo { grid-area: wo; display: grid; align-content: center; min-width: 0; height: var(--wo-h); margin-bottom: 8px;
+      padding: 6px 12px 8px; border-radius: 18px; background: var(--c-surface-1); border: 1px solid var(--c-line);
+      box-shadow: var(--e-1); column-gap: 10px; row-gap: 4px;
+      grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-rows: 44px 40px 14px 18px;
+      grid-template-areas: "step step step beat" "knob cad . time" "bar bar bar bar" "next next next next"; }
+.wo__line { display: contents; }
+.wo__step { grid-area: step; align-self: center; min-width: 0; font-size: var(--fs-xs); font-weight: var(--fw-bold);
+            line-height: 1.2; letter-spacing: var(--ls-label); text-transform: uppercase; color: var(--c-text-2);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo__beat { grid-area: beat; justify-self: end; align-self: center; }
+.wo__beat[aria-pressed="true"] { background: linear-gradient(var(--c-brand-soft), var(--c-brand-soft)) var(--c-surface-2);
+                                 box-shadow: inset 0 0 0 1.5px var(--c-brand); color: var(--c-text-1); }
+/* The knob and the countdown never shrink; when the row is short of room (a 360 px phone, Number size L) the cadence
+   chip's text gives way with an ellipsis instead, so nothing ever covers the knob target. */
+.wo__knob { grid-area: knob; align-self: center; display: inline-flex; align-items: baseline; gap: 5px;
+            white-space: nowrap; color: var(--c-text-1); }
+.wo__label { font-size: 15px; font-weight: var(--fw-medium); color: var(--c-text-2); }
+.wo__knob b { font-size: calc(34px * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1; letter-spacing: var(--ls-num);
+              font-variant-numeric: tabular-nums lining-nums; }
+.wo__any { font-size: 17px; font-weight: var(--fw-bold); }
+.wo__now { font-size: 13px; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+/* "now 11" after a manual − / +: under the word Knob, beside the number, so the knob gets no wider. */
+.wo__knob:has(> .wo__now:not([hidden])) { display: inline-grid; grid-template-columns: auto auto; gap: 2px 6px;
+                                           grid-template-areas: "label num" "now num"; align-items: center; }
+.wo__knob:has(> .wo__now:not([hidden])) > .wo__label { grid-area: label; align-self: end; line-height: 1.15; }
+.wo__knob:has(> .wo__now:not([hidden])) > b { grid-area: num; }
+.wo__knob:has(> .wo__now:not([hidden])) > .wo__now { grid-area: now; align-self: start; line-height: 1.15; }
+.wo__cad { grid-area: cad; align-self: center; min-width: 0; overflow: hidden; height: 30px; gap: 5px; padding: 0 10px 0 8px;
+           font-size: var(--fs-sm); }
+.wo__cad .ic { flex: none; width: 16px; height: 16px; }
+.wo__cad > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wo__cad--any { padding-left: 10px; font-weight: var(--fw-medium); color: var(--c-text-2); }
+.wo__time { grid-area: time; justify-self: end; align-self: center; font-size: calc(34px * var(--num-scale)); font-weight: var(--fw-bold);
+            line-height: 1; letter-spacing: var(--ls-num); white-space: nowrap; color: var(--c-text-1); }
+.wo__time.is-long { font-size: calc(26px * var(--num-scale)); }
+.wo__bar { grid-area: bar; display: flex; align-items: flex-end; gap: 1px; min-width: 0; height: 100%; }
+.wo__seg { flex: 1 1 0; min-width: 1px; height: calc(var(--h, .6) * 100%); border-radius: 2px; background: var(--c-outline); }
+.wo__seg.is-done { background: var(--c-brand); }
+.wo__seg.is-current { background: linear-gradient(to right, var(--c-brand) calc(var(--p, 0) * 100%), var(--c-outline) 0); }
+.wo__next { grid-area: next; align-self: center; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--c-text-2);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wo__done { grid-column: 1 / -1; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.wo__done > .ic { flex: none; width: 30px; height: 30px; color: var(--c-ok); stroke-width: 2.4; }
+.wo__done > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.wo__done b { font-size: var(--fs-h3); font-weight: var(--fw-heavy); line-height: 1.2; color: var(--c-text-1); }
+.wo__done span span { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.wo.is-done .wo__bar { grid-row: 3; }
+/* Short stop, paused sheet, touch lock: the panel behaves like the dashboard (§5.2.8, §7.10). */
+.ride.is-frozen .wo :is(.wo__knob b, .wo__time) { color: var(--c-text-2); }
+.ride--workout:has(> .ride__pages.is-dim) > .wo { opacity: .38; filter: saturate(.4); }
+html[data-lock="on"] .ride .wo__beat { opacity: .4; }
+/* Toasts and the interval alert sit under the panel (§3.10), and under the short-stop banner too. */
+html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride--workout) .toast-root {
+  top: calc(env(safe-area-inset-top) + var(--rhead-h) + var(--wo-h) + 16px); }
+html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride--workout):has(.ride__banner:not([hidden])) .toast-root {
+  top: calc(env(safe-area-inset-top) + var(--rhead-h) + var(--wo-h) + 72px); }
+/* Under the panel a split-screen Main page can turn more than twice as wide as tall while still narrow (455 × 412: a
+   190 px page 423 px wide): the hero-beside-tiles columns of §3.14 would leave 100 px medium and 65 px small tiles, so
+   below 560 px of width a workout ride keeps the stacked short rows (the small tiles one swipe away under 234 px). */
+@media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
+  @container ride-pages (150px <= height <= 439px) and (min-aspect-ratio: 2) and (max-width: 559px) {
+    .ride--workout .dash { grid-template-columns: minmax(0, 1fr); grid-template-areas: none;
+                           grid-template-rows: minmax(0, 1fr) clamp(80px, 29%, 116px) clamp(56px, 23%, 84px); }
+    .ride--workout .dash > :is(.hero, .tiles2, .tiles3) { grid-area: auto; }
+  }
+  @container ride-pages (150px <= height <= 233px) and (min-aspect-ratio: 2) and (max-width: 559px) {
+    .ride--workout .dash { grid-template-rows: minmax(0, 1fr) clamp(80px, 40%, 116px); }
+    .ride--workout .dash > .tiles3 { display: none; }
+  }
+}
+/* The compact panel: knob, cadence, countdown and the beat on one row; the step and what's next under them. */
+@media (max-height: 699px) {
+  .wo { padding: 4px 8px 6px 12px; row-gap: 2px; column-gap: 8px;
+        grid-template-columns: auto auto minmax(0, 1fr) auto auto; grid-template-rows: 40px 16px 8px;
+        grid-template-areas: "knob cad . time beat" "line line line line line" "bar bar bar bar bar"; }
+  .wo__line { grid-area: line; display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .wo__line > .wo__step { flex: none; }
+  .wo__line > .wo__next { flex: 1 1 auto; }
+  .wo__beat { width: 40px; height: 40px; border-radius: 12px; }
+  .wo__beat::before { inset: -4px; }                                     /* 48 px hit area */
+  .wo__beat > .ic { width: 20px; height: 20px; }
+  .wo__label { font-size: 13px; }
+  .wo__knob b, .wo__time { font-size: calc(24px * var(--num-scale)); }
+  .wo__time.is-long { font-size: calc(20px * var(--num-scale)); }
+  .wo__any { font-size: 15px; }
+  .wo__cad { height: 26px; font-size: 13px; }
+  .wo__step { font-size: var(--fs-2xs); }
+  .wo__next { font-size: var(--fs-xs); }
+  .wo__done { grid-row: 1 / 3; gap: 10px; }
+  .wo__done > .ic { width: 24px; height: 24px; }
+  .wo__done b { font-size: 15px; }
+  .wo__done span span { font-size: var(--fs-xs); }
+  .wo__now { font-size: 12px; }
+}
+/* Narrow phones (360–399 px): tighter gaps and chip padding, so Tabata's "105–115 rpm" stays whole beside "Knob 11 /
+   now 10" and the countdown. */
+@media (max-width: 399px) {
+  .wo { column-gap: 8px; }
+  .wo__cad { gap: 4px; padding: 0 8px 0 6px; }
+  .wo__cad--any { padding-left: 8px; }
+}
+@media (max-width: 399px) and (max-height: 699px) {
+  .wo { column-gap: 6px; }
+}
+/* The landscape cockpit: the panel heads the right column; the trend leaves the hero (the Graph page has it); the
+   medium level tile puts − / + side by side under its number, 48 px tall, as in a short window (§3.14). */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  .ride.ride--workout { grid-template-rows: minmax(44px, auto) minmax(0, 1fr) auto auto var(--pager-h);
+                        grid-template-areas: "chips wo" "goal pages" "dist pages" "rc pages" "rc pager"; }
+  .ride--workout > .wo { margin-bottom: 0; }
+  .ride--workout .dash > .trend { display: none; }
+  .ride--workout .dash > .hero::after { height: 14px; }
+  /* tiles about 115 px tall: an extra foot ("78% max", "239 kJ") gives way; a missing heart rate's reason takes the
+     dashes' place, as on a short tile (§3.14) */
+  .ride--workout .dash .tile:not(.is-missing) .tile__foot { display: none; }
+  .ride--workout .dash .tile.is-missing .tile__val { display: none; }
+  .ride--workout .dash .tile.is-missing .tile__foot { display: -webkit-box; margin-top: auto; white-space: normal;
+                                                      -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+  .ride--workout .tile--level.tile--big { flex-direction: column; }
+  .ride--workout .tile--level.tile--big::before, .ride--workout .tile--level.tile--big::after { width: auto; height: 4px; }
+  .ride--workout .tile--level.tile--big .tile__main { flex: 1 1 0; min-height: 0; flex-direction: row; align-items: center; gap: 4px;
+                                                      margin: 0 6px 0 14px; }
+  .ride--workout .tile--level.tile--big .tile__label { margin-top: 0; }
+  .ride--workout .tile--level.tile--big .tile__main:has(> .tgt-chip:not([hidden])) > .tile__label { display: none; }
+  .ride--workout .tile--level.tile--big .tgt-chip { order: -1; margin-top: 0; }
+  .ride--workout .tile--level.tile--big .level-num { align-self: stretch; align-items: center; justify-content: flex-end; min-height: 0;
+                                                     margin: 0 0 0 auto; }
+  .ride--workout .tile--level.tile--big .level-num .tile__num { font-size: calc(clamp(18px, (100cqh - 62px) * .9, 72px) * var(--num-scale)); }
+  .ride--workout .tile--level.tile--big .stepper { flex: none; height: 48px; flex-direction: row-reverse; gap: 4px; margin: 4px 4px 0; }
+  .ride--workout .tile--level.tile--big .stepper__btn { position: relative; flex: 1 1 0; width: auto; height: 100%; min-height: 0; }
+  .ride--workout .tile--level.tile--big .stepper__btn::before { content: ""; position: absolute; inset: 0 -2px; }
+  html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride--workout) .toast-root { top: calc(14px + var(--wo-h) + 8px); }
+  html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride--workout):has(.ride__banner:not([hidden])) .toast-root {
+    top: calc(14px + var(--wo-h) + 64px); }
+}
+
+/* The Workouts sheet (§5.1.5): the library and your own workouts as list rows; one workout's steps in the same sheet. */
+.sheet--workouts .list__title { margin-top: 20px; }
+.wo-pick__empty { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 4px 4px 8px;
+                  font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text-2); }
+.wo-pick__empty .btn--text { margin-left: -8px; }
+.sheet--workouts .list-row[aria-current="true"] .list-row__title { font-weight: var(--fw-bold); }
+.wo-detail__head { display: flex; align-items: center; margin: -8px 0 4px -8px; }
+.wo-detail__title { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.25; letter-spacing: var(--ls-title); }
+.wo-detail__title:focus { outline: none; }    /* focused by script for screen readers (tabindex -1), never a ring */
+.wo-detail__note { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--c-text-2); }
+.wo-detail__meta { margin-top: 8px; font-size: 13px; font-weight: var(--fw-bold); letter-spacing: .02em; color: var(--c-text-2); }
+.wo__bar--preview, .wo__bar--sum { height: 28px; margin-top: 14px; }
+.wo__bar--preview .wo__seg { background: var(--c-brand); }
+ul.wo-steps { display: flex; flex-direction: column; margin: 14px 0 0; padding: 0; list-style: none; }   /* not .sheet ul's indent */
+.wo-steps__row { display: grid; grid-template-columns: minmax(0, 1fr) 52px 72px 92px; align-items: center; gap: 8px; min-height: 40px;
+                 padding: 6px 0; border-top: 1px solid var(--c-line); font-size: var(--fs-sm); line-height: 1.3; }
+.wo-steps__kind { min-width: 0; font-weight: var(--fw-medium); color: var(--c-text-1); overflow-wrap: anywhere; }
+.wo-steps__time { text-align: right; color: var(--c-text-1); }
+.wo-steps__knob, .wo-steps__cad { color: var(--c-text-2); white-space: nowrap; }
+.wo-steps__group { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: start; border-top: 1px solid var(--c-line); }
+.wo-steps__times { padding-top: 16px; font-size: 13px; font-weight: var(--fw-heavy); color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.wo-steps__group ul.wo-steps { margin: 0; }
+.wo-steps__group .wo-steps__row:first-child { border-top: 0; }
+.sheet--workouts .field__hint { margin-top: 12px; }
+@media (max-width: 379px) {
+  .wo-steps__row { grid-template-columns: minmax(0, 1fr) 48px 64px 84px; gap: 6px; font-size: 13px; }
+}
+
+/* The summary / detail card (§5.4.2 item 3b): "Pyramid · stopped at step 9 of 15", the steps ridden, the time. */
+.wo-sum__line { display: flex; align-items: center; gap: 8px; font-size: var(--fs-body); font-weight: var(--fw-bold); line-height: 1.3; }
+.wo-sum__line > .ic { flex: none; width: 20px; height: 20px; color: var(--c-text-2); }
+.wo-sum__line > .ic:has(use[href="#i-check"]) { color: var(--c-ok); }
+.wo__bar--sum { height: 24px; margin-top: 12px; }
+.wo-sum__time { margin-top: 8px; font-size: 13px; color: var(--c-text-2); }
