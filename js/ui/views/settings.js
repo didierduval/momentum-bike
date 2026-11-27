@@ -894,6 +894,19 @@ export async function backupAllRides(ctx, { now = Date.now(), save = downloadTex
   ctx.ui.toast(t('backup.saved'));
 }
 
+/**
+ * Settings › App › Zone colours (1.5, UX §5.7, §7.35): puts a decorative `.zmix` strip of power zones Z1–Z7 under the
+ * row's text. The strip uses the zone tokens, so it always shows the palette in use and changes with a pick.
+ * @param {HTMLElement} row a `.list-row`
+ * @returns {HTMLElement} the same row
+ */
+export function withZoneStrip(row) {
+  const strip = h('span', { class: 'zmix', 'aria-hidden': 'true' },
+    [1, 2, 3, 4, 5, 6, 7].map((z) => h('i', { class: 'zmix__seg', dataset: { zone: `p${z}` } })));
+  row.querySelector('.list-row__main')?.append(strip);
+  return row;
+}
+
 // ---- the view ---------------------------------------------------------------------------------------------------
 
 let active = null;
@@ -1430,6 +1443,14 @@ function createSettings(root, ctx, params) {
     title: t('set.app.theme'), value: S().display.theme,
     options: OPTIONS.theme.map((v) => ({ value: v, label: t(`set.app.theme.${v}`) })),
     onPick: (v) => save({ display: { theme: v } }),
+  });
+
+  /** Settings › App › Zone colours (1.5, UX §5.7, §7.35): Standard · Colour-blind friendly, a list sheet like Theme
+   *  with the help text as its lead; app.js paints the pick at once. */
+  const openZoneColorsSheet = () => openListSheet({
+    title: t('set.app.zoneColors'), lead: t('set.app.zoneColors.help'), value: S().display.zoneColors,
+    options: OPTIONS.zoneColors.map((v) => ({ value: v, label: t(`set.app.zoneColors.${v}`) })),
+    onPick: (v) => save({ display: { zoneColors: v } }),
   });
 
   /** Customise ride screen (D14, UX §5.7.1): the schematic of the Main page; a tap on a slot shows its picker in the
@@ -2118,6 +2139,11 @@ function createSettings(root, ctx, params) {
       // segment on a 360–412 px phone; app.js paints the pick at once
       navRow({ onClick: openThemeSheet, render: () => ({ title: t('set.app.theme'), sub: t('set.app.theme.help'),
         value: t(`set.app.theme.${S().display.theme}`) }) }),
+      // 1.5 zone colours (UX §5.7, §7.35): a list sheet like Theme; the row names the choice under its title (as
+      // a value beside it, "Colour-blind friendly" would squeeze the title into a narrow column), then Z1–Z7 in the
+      // palette in use
+      withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),
+        sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),
       eitherRow(
         navRow({ ic: 'install', chevron: false, onClick: install, render: () => ({ title: t('set.app.install'),
           sub: t('set.app.install.help') }) }),

@@ -1223,6 +1223,12 @@ export const STRINGS = Object.freeze({
   'set.app.theme.system': 'Match phone',
   'set.app.theme.help': "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting.",
 
+  // 1.5 Zone colours (UX §5.7, §7.35, ARCHITECTURE §10 D31): Settings › App › Zone colours (§9.10)
+  'set.app.zoneColors': 'Zone colours',
+  'set.app.zoneColors.standard': 'Standard',
+  'set.app.zoneColors.cb': 'Colour-blind friendly',
+  'set.app.zoneColors.help': 'Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness.',
+
   // §9.11 Onboarding
   'onb.skip': 'Skip',
   'onb.1.point1': 'Connects to your bike over Bluetooth',

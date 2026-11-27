@@ -14,7 +14,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. 1.5 (D31): `display.zoneColors` standard / cb (the colour-blind zone colours, `<html data-zones>`). |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
@@ -77,6 +77,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      { hero, b1, b2, s1, s2, s3 } (metric key | null each; §5.2)
     theme: 'dark',                              // NEW 1.2 (ARCHITECTURE §10 D18) 'dark' | 'light' | 'system' (Match
                                                 //      phone); <html data-theme> holds the resolved one (UX §7.23)
+    zoneColors: 'standard',                     // NEW 1.5 (ARCHITECTURE §10 D31) 'standard' | 'cb' (Colour-blind
+                                                //      friendly); <html data-zones> holds it (UX §7.35)
   },
   bike: {
     lastId: null, lastName: null,
@@ -126,6 +128,7 @@ export const DEFAULT_SETTINGS = {
 | `display.layout` | null or `{ hero, b1, b2, s1, s2, s3 }` | each slot: a metric it may hold (`OPTIONS.layoutHero` for the hero: heartRate, time, distance, speed, cadence, power; `OPTIONS.layoutTile` for b1–s3: heartRate, avgHeartRate, distance, time, speed, avgSpeed, cadence, level, power, avgPower, kcal) or null; no metric twice | that slot null (also a repeat: the later slot); no slot left → null. `validateLayout()`; `patchSettings` replaces it whole |
 | `display.numberSize` | enum | s, m, l | 'm' |
 | `display.theme` (1.2, D18) | enum | dark, light, system (`OPTIONS.theme`, Settings order) | 'dark' |
+| `display.zoneColors` (1.5, D31) | enum | standard, cb (`OPTIONS.zoneColors`, Settings order) | 'standard' |
 | `bike.levels` | int | 4–32 | 16 |
 | `bike.level` | int | 1 … `bike.levels` | clamp |
 | `bike.powerSource` | enum | auto, estimate, bike | 'auto' |
@@ -643,6 +646,8 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
   data-lock>`; `app.js` keeps them current. 1.2 (D18): `<html data-theme="dark|light">` (the painted theme, UX §7.23),
   set before the first paint by the inline `<script id="theme-boot">` — the first script of the `<head>`, right after
   the theme-color and color-scheme metas it updates — from the `momentum.theme` mirror (§1.6), then by `app.js`.
+  1.5 (D31): `<html data-zones="standard|cb">` (the zone colours, UX §7.35), set by `app.js` when the settings load or
+  change (no mirror: nothing shows a zone colour before the settings load).
 - Boot watchdog (1.0.1): an inline script in the `<head>` of `index.html`, before the stylesheet and the entry
   module, shows "Momentum couldn't start" with Reload (it first unregisters this app's service worker and deletes only
   its `momentum-shell-*` caches; offline it only reloads; UX §5.12) when `js/app.js` or a module it imports
@@ -815,6 +820,12 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   `resolveTheme`; the light token block defines every colour, elevation and wash token of the dark `:root` (both blocks
   verbatim in UX §2.1 / §2.1.1); the light contrast pairs computed from the CSS (text ≥ 4.5:1, parts ≥ 3:1, UX §2.3.1
   digit for digit); `index.html`'s inline theme script in a sandbox (every mirror value, no storage, no matchMedia).
+- Colour-blind zone colours (D31, `tests/zones.test.mjs`): `display.zoneColors` defaults, validation, patching and the
+  backup round trip; both "cb" blocks of `css/app.css` name every `--pz*` / `--hz*` token (with matching `-rgb` and
+  `-on`) and `--c-no-zone`, HR zones reuse the power fills, the `--zone-on` mapping and the outlined inner pill, section
+  1c verbatim in UX §7.35; CIEDE2000 (Sharma's test data) and the dichromacy simulations (Machado 2009; Viénot 1999 /
+  Brettel 1997); every pair of neighbouring zones ≥ 15 ΔE00 apart for protanopia, deuteranopia and tritanopia in both
+  themes, the §2.3 contrast rules, UX §7.35's tables digit for digit; the app.js / charts.js / Settings wiring.
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round

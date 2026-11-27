@@ -262,6 +262,71 @@ body { font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); -webki
 :root[data-theme="light"] .onb__icon { box-shadow: 0 10px 28px rgb(17 20 27 / .18); }
 
 /* ==========================================================================================================
+   1c. ZONE COLOURS (1.5) — UX_SPEC §7.35, pasted verbatim (do not edit here; change the spec first)
+   ========================================================================================================== */
+/* Colour-blind zone colours (1.5, UX §7.35, ARCHITECTURE §10 D31). <html data-zones> holds Settings › App › Zone
+   colours: js/app.js sets "standard" or "cb" when the settings load or change, and the charts redraw. "cb" swaps every
+   power and heart-rate zone token, in both themes, for the Okabe–Ito hues in the standard zone order, with a lightness
+   step wherever protanopia, deuteranopia or tritanopia would merge two neighbours (tests/zones.test.mjs simulates all
+   three and holds every fill to the §2.3 contrast rules). Heart-rate zones reuse the power fills as in the standard
+   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns, so it is part of
+   the set. Text and icons on a fill take that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills
+   (Z2 and Z5), so the "Z3" inner pill becomes an outline in the text colour. */
+html[data-zones="cb"] {
+  /* ── Power zones: Okabe–Ito hues; yellow → orange → crimson step down in lightness ── */
+  --pz1: #8F9399; --pz1-rgb: 143 147 153; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
+  --pz2: #3F87D5; --pz2-rgb: 63 135 213;  --pz2-on: #0A0C10; /* Z2 Endurance · blue                       */
+  --pz3: #33CFA8; --pz3-rgb: 51 207 168;  --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
+  --pz4: #FCE115; --pz4-rgb: 252 225 21;  --pz4-on: #0A0C10; /* Z4 Threshold · yellow                     */
+  --pz5: #E1903F; --pz5-rgb: 225 144 63;  --pz5-on: #0A0C10; /* Z5 VO2 max   · orange                     */
+  --pz6: #DE3966; --pz6-rgb: 222 57 102;  --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz7: #A88AF3; --pz7-rgb: 168 138 243; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
+
+  /* ── Heart-rate zones: the power fills, as in the standard palette ─── */
+  --hz1: #8F9399; --hz1-rgb: 143 147 153; --hz1-on: #0A0C10; /* Z1 Very light = power Z1                  */
+  --hz2: #3F87D5; --hz2-rgb: 63 135 213;  --hz2-on: #0A0C10; /* Z2 Light      = power Z2                  */
+  --hz3: #33CFA8; --hz3-rgb: 51 207 168;  --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
+  --hz4: #E1903F; --hz4-rgb: 225 144 63;  --hz4-on: #0A0C10; /* Z4 Hard       = power Z5                  */
+  --hz5: #DE3966; --hz5-rgb: 222 57 102;  --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --c-no-zone: #5F6678;                  /* minutes without zone data: as in the standard dark palette   */
+}
+html[data-theme="light"][data-zones="cb"] {
+  /* ── Power zones: #0A0C10 text, but white on two deep fills (black would pin all seven to one lightness) ── */
+  --pz1: #848A93; --pz1-rgb: 132 138 147; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
+  --pz2: #2D5AB1; --pz2-rgb: 45 90 177;   --pz2-on: #FFFFFF; /* Z2 Endurance · deep blue, white text      */
+  --pz3: #009C7E; --pz3-rgb: 0 156 126;   --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
+  --pz4: #B48400; --pz4-rgb: 180 132 0;   --pz4-on: #0A0C10; /* Z4 Threshold · ochre                      */
+  --pz5: #9C4503; --pz5-rgb: 156 69 3;    --pz5-on: #FFFFFF; /* Z5 VO2 max   · burnt orange, white text   */
+  --pz6: #ED4E66; --pz6-rgb: 237 78 102;  --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz7: #9C6CF0; --pz7-rgb: 156 108 240; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
+
+  /* ── Heart-rate zones ─────────────────────────────────────────────────── */
+  --hz1: #848A93; --hz1-rgb: 132 138 147; --hz1-on: #0A0C10; /* Z1 Very light = power Z1                  */
+  --hz2: #2D5AB1; --hz2-rgb: 45 90 177;   --hz2-on: #FFFFFF; /* Z2 Light      = power Z2                  */
+  --hz3: #009C7E; --hz3-rgb: 0 156 126;   --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
+  --hz4: #9C4503; --hz4-rgb: 156 69 3;    --hz4-on: #FFFFFF; /* Z4 Hard       = power Z5                  */
+  --hz5: #ED4E66; --hz5-rgb: 237 78 102;  --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --c-no-zone: #4B505C;                  /* well below the Z1 grey it sits under (≥3:1)                  */
+}
+/* Text and icons on a zone fill (.zone-pill, .ztag, the zone goal's icon tile) take that zone's own colour. */
+html[data-zones="cb"] [data-zone="p1"] { --zone-on: var(--pz1-on); }
+html[data-zones="cb"] [data-zone="p2"] { --zone-on: var(--pz2-on); }
+html[data-zones="cb"] [data-zone="p3"] { --zone-on: var(--pz3-on); }
+html[data-zones="cb"] [data-zone="p4"] { --zone-on: var(--pz4-on); }
+html[data-zones="cb"] [data-zone="p5"] { --zone-on: var(--pz5-on); }
+html[data-zones="cb"] [data-zone="p6"] { --zone-on: var(--pz6-on); }
+html[data-zones="cb"] [data-zone="p7"] { --zone-on: var(--pz7-on); }
+html[data-zones="cb"] [data-zone="h1"] { --zone-on: var(--hz1-on); }
+html[data-zones="cb"] [data-zone="h2"] { --zone-on: var(--hz2-on); }
+html[data-zones="cb"] [data-zone="h3"] { --zone-on: var(--hz3-on); }
+html[data-zones="cb"] [data-zone="h4"] { --zone-on: var(--hz4-on); }
+html[data-zones="cb"] [data-zone="h5"] { --zone-on: var(--hz5-on); }
+/* The "Z3" inner pill: an outline in the text colour instead of the white lift, which fails under white text. */
+html[data-zones="cb"] .zone-pill__n { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+/* Settings › App › Zone colours: Z1–Z7 in the palette in use, under the row's text (§5.7). */
+.list-row__main > .zmix { margin-top: 6px; }
+
+/* ==========================================================================================================
    2. BASE — reset, focus ring, form defaults
    ========================================================================================================== */
 *, *::before, *::after { box-sizing: border-box; }

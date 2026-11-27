@@ -39,7 +39,8 @@ const V2_DEFAULTS = {
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min' },
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
+    zoneColors: 'standard' },   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -90,7 +91,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap' },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true },
-    display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light' },
+    display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
+      zoneColors: 'cb' },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,

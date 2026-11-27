@@ -635,3 +635,26 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `gripHrClean`; a crash-recovery snapshot carries it too, so a ride interrupted under 1.1 is saved unmarked and cleaned
   by the next run. The demo bike's teb6 grips copy the console. UX §7.22; CONTRACT_CHANGES §2.1, §4 (ride record and
   streams), §3.1 (snapshot), the stats shape.
+- **D31 Colour-blind zone colours (1.5).** The light theme came with "an optional colour-blind palette for the zones"
+  (feature 24). **Setting** `settings.display.zoneColors` = `'standard' | 'cb'` (`OPTIONS.zoneColors`; Settings › App ›
+  Zone colours, a list sheet like Theme, its row previewing Z1–Z7 with a `.zmix` strip); default `'standard'`, anything
+  else → `'standard'` in `mergeSettings`; backups carry it. **Painting:** `applySettings()` in `js/app.js` keeps
+  `<html data-zones="standard|cb">` in step — when the settings load (before the router starts) and on every change,
+  written only when the value changes — with no localStorage mirror or inline script: the shell shows no zone colour
+  before the settings load. **Styles:** `css/app.css` section 1c, verbatim in UX §7.35: `html[data-zones="cb"]` and
+  `html[data-theme="light"][data-zones="cb"]` redefine every `--pz*` / `--hz*` token with its `-rgb` and `-on`
+  companions, and `--c-no-zone` (it sits under Z1 in the minutes-per-week columns); their specificity (0,1,1) / (0,2,1)
+  sits above `:root` / `:root[data-theme="light"]`, so they work under either theme without touching the token blocks.
+  The palette is the Okabe–Ito hues in the standard zone order, with lightness steps where a dichromat would merge two
+  neighbours. With #0A0C10 text every light-theme fill would be pinned to L* 51–59, too narrow to separate yellow,
+  orange and red for deuteranopia, so the light palette puts white text on two deep fills (Z2, Z5): in this palette
+  `--zone-on` comes from each zone's `--pz*-on` / `--hz*-on` (twelve mapping rules; the standard palettes keep
+  `--c-on-zone`) and `.zone-pill__n` is an outline in the text colour. **Charts:** the `data-theme` MutationObserver of
+  `js/ui/charts.js` (D18) also watches `data-zones` (`attributeFilter: ['data-theme', 'data-zones']`), so every live
+  chart redraws with the new tokens. Anything else that draws zone colours reads the tokens, never their values, and
+  another document that shows them (a picture-in-picture window, say) copies `data-theme` and `data-zones` from the
+  main `<html>`. **Check:** `tests/zones.test.mjs` simulates protanopia, deuteranopia and tritanopia at full severity
+  (Machado et al. 2009; Viénot et al. 1999 / Brettel et al. 1997, linear sRGB) and holds every pair of neighbours (and
+  HR Z3 / Z4, no zone / Z1, Z7 / no zone) ≥ 15 ΔE00 apart, plus the §2.3 contrast rules, in both themes; UX §7.35
+  prints its tables digit for digit. No new module, no new browser API. UX §2.2, §3.1, §4.3, §5.7, §7.35, §9.10;
+  CONTRACT_CHANGES §1.1–1.2, §8.1.

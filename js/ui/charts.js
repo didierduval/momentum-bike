@@ -259,12 +259,14 @@ function nearest(xs, px) {
 const themed = new Set();
 let themeObserver = null;
 
-/** Redraw `fn` whenever <html data-theme> changes (colours are read per draw); returns the unsubscribe. */
+/** Redraw `fn` whenever <html data-theme> changes (colours are read per draw); returns the unsubscribe. 1.5: also when
+ *  <html data-zones> changes (the colour-blind zone colours, UX §7.35). */
 function onThemeChange(fn) {
   themed.add(fn);
   if (!themeObserver && typeof MutationObserver === 'function' && typeof document !== 'undefined') {
     themeObserver = new MutationObserver(() => { for (const redraw of themed) redraw(); });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    themeObserver.observe(document.documentElement,
+      { attributes: true, attributeFilter: ['data-theme', 'data-zones'] });
   }
   return () => themed.delete(fn);
 }
