@@ -18,7 +18,7 @@ import {
 import { resolveSources } from './sources.js';
 import { SLOT_KEYS, assignSlots } from './slots.js';
 import { GripHrFilter } from './grip-hr.js';
-import { resolveWorkout, validateWorkout } from '../core/workouts.js';
+import { resolveWorkout, validateWorkout, workoutSec } from '../core/workouts.js';
 import { advanceRun, createRun, runView } from './workout-run.js';   // 1.3 guided workouts (UX §7.24, D20)
 
 /** Thresholds and timings (CONTRACT_CHANGES §3.2, UX §7.1–7.12, D5); tests assert them. */
@@ -293,7 +293,8 @@ function cleanGoal(goal) {
   // 1.3 (UX §7.24, D20): a workout goal carries its steps; without a usable workout there is no goal. A resolved
   // workout's levels may go up to the largest knob (a snapshot of a ride on a 24-level bike keeps its level 20 steps).
   const workout = validateWorkout(goal.workout, { levels: MAX_LEVELS });
-  return workout ? { ...out, workout } : null;
+  // its value is the workout's own length (as validateRideGoal says), so the ring and the steps end together
+  return workout ? { ...out, value: workoutSec(workout), workout } : null;
 }
 
 function cleanCaps(caps) {

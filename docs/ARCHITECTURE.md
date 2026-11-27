@@ -667,7 +667,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (`#closeLap(…, workout = true)`: the 'lap' payload gains `workout: true`); the end fires **'workout-done'** `{ count,
   totalSec, at }`; 60 s of moving time after the end the rest of the ride becomes a lap from the end (`#splitAfterWorkout`,
   retroactive, so a ride finished sooner keeps no 0:05 lap). `stats().workout` = `runView()` while a ride is active.
-  `cleanGoal()` validates a workout up to the largest knob (32 levels), so a resolved 24-level workout survives a snapshot.
+  `cleanGoal()` validates a workout up to the largest knob (32 levels), so a resolved 24-level workout survives a snapshot,
+  and gives the goal the workout's own length as its value (as `validateRideGoal` does), so the ring ends with the steps.
   The engine counts moving seconds itself (the recorder's `isMoving`, D6), O(1) per second. **Cues:** new pure module
   `js/ride/workout-cues.js` (`WorkoutCues`: step / countdown 3-2-1 / done payloads with strings.js keys; anything
   processed > 2.5 s late is silent) and the browser module `js/ui/workout-audio.js`: its own AudioContext (so the beat

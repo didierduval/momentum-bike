@@ -15,7 +15,7 @@ import {
 import { Emitter } from '../js/core/emitter.js';
 import { CADENCE_RULES, cadenceTracker, panelLabel, panelModel, profileSegments } from '../js/ui/workout-panel.js';
 import {
-  stepCells, stepGroups, usualLevel, workoutFacts, workoutMeta, workoutOption, workoutSummary,
+  SETTINGS_GOALS, stepCells, stepGroups, usualLevel, workoutFacts, workoutMeta, workoutOption, workoutSummary,
 } from '../js/ui/workout-picker.js';
 import { CueEngine } from '../js/ride/cues.js';
 import { idleGoalFollows } from '../js/app.js';
@@ -314,6 +314,47 @@ test('workoutSummary: "Pyramid · completed" or "Pyramid · stopped at step 6 of
   assert.ok(done.segments.every((s) => s.done && !s.current));
   assert.equal(workoutSummary({ goal: { type: 'time', value: 1800 }, summary: { movingSec: 600 } }), null);
   assert.equal(workoutSummary(null), null);
+});
+
+test('workoutSummary: a saved ride\'s workout is read back through the model, so a broken backup never breaks it', () => {
+  const steps = W.resolveWorkout(lib('pyramid'), { base: 8 }).steps;
+  const broken = { id: 'r3', summary: { movingSec: 90 }, goal: { type: 'workout', value: 1920, zone: null,
+    workout: { id: 'pyramid', name: 'Pyramid', steps: [null, { kind: 'work', sec: 'x' }, ...steps] } } };
+  const m = workoutSummary(broken);
+  assert.equal(m.count, 15, 'the unusable steps are dropped');
+  assert.equal(m.line, 'Pyramid · stopped at step 1 of 15');
+  assert.equal(workoutSummary({ goal: { type: 'workout', workout: { id: 'x', name: 'x', steps: [null] } } }), null);
+  assert.equal(workoutSummary({ goal: { type: 'workout', workout: 'nope' }, summary: null }), null);
+  const big = { id: 'r4', summary: { movingSec: 30 }, goal: W.workoutGoal({ id: 'b', name: 'Big knob', steps: [
+    { kind: 'work', sec: 60, level: 20, offset: null, cadence: null }] }) };
+  assert.equal(workoutSummary(big).segments.length, 1, 'a 24-level bike\'s level 20 is kept');
+});
+
+test('the empty My workouts hint opens Settings at its Goals group', () => {
+  assert.equal(SETTINGS_GOALS, '#/settings?section=goals');
+  const view = readFileSync(new URL('../js/ui/views/settings.js', import.meta.url), 'utf8');
+  assert.match(view, /group\('goals', 'set\.group\.goals'/, 'the Goals group exists');
+  assert.match(view, /const section = query\.section/, 'and ?section= scrolls to a group');
+});
+
+test('panel CSS: the knob never shrinks and "now N" sits under the word Knob; only the cadence chip gives way', () => {
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const block = css.slice(css.indexOf('16. GUIDED WORKOUTS'));
+  const rule = (sel, from = block) => {
+    const i = from.indexOf(`\n${sel} {`) >= 0 ? from.indexOf(`\n${sel} {`) : from.indexOf(`  ${sel} {`);
+    assert.ok(i >= 0, `${sel} not found`);
+    return from.slice(i, from.indexOf('}', i));
+  };
+  assert.doesNotMatch(rule('.wo__knob'), /min-width/, 'the knob keeps its own width (a 360 px phone covered it)');
+  assert.match(rule('.wo__cad'), /min-width: 0/);
+  assert.match(rule('.wo__cad'), /overflow: hidden/);
+  assert.match(rule('.wo__cad > span'), /text-overflow: ellipsis/, 'the chip\'s text is what gives way');
+  assert.match(rule('.wo__cad .ic'), /flex: none/, 'never its icon (the in-range state)');
+  assert.match(rule('.wo__knob:has(> .wo__now:not([hidden]))'), /grid-template-areas: "label num" "now num"/);
+  const narrow = block.slice(block.indexOf('@media (max-width: 399px) {'));
+  assert.ok(narrow.length < block.length, 'the narrow-phone block exists');
+  assert.match(rule('.wo', narrow), /column-gap: 8px/);
+  assert.match(rule('.wo__cad', narrow), /padding: 0 8px 0 6px/);
 });
 
 test('goalText names a workout goal after the workout (header, celebration, paused sheet)', () => {

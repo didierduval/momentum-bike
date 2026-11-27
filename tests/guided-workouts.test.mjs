@@ -297,6 +297,20 @@ test('recorder: a 24-level bike keeps the levels above 16 through a snapshot (cl
   assert.equal(rec2.goal.workout.steps[1].level, 24);
 });
 
+test('recorder: a workout goal\'s value is always its workout\'s length, so the ring and the steps end together', () => {
+  const r = rig();
+  r.rec.setGoal({ type: 'workout', value: 30, zone: null, workout: SHORT });
+  assert.equal(r.rec.goal.value, 180, 'a wrong value is replaced by the workout\'s 3 minutes');
+  r.rec.setGoal({ type: 'workout', zone: null, workout: SHORT });
+  assert.equal(r.rec.goal.value, 180, 'a missing value too');
+  r.run(40, PEDAL);
+  const st = r.rec.stats();
+  assert.equal(st.goal.done, false, 'not reached at 40 s of a 3-minute workout');
+  assert.ok(Math.abs(st.goal.pct - (st.workout.sec / 180) * 100) < 1e-9, 'the ring is the workout\'s share');
+  r.run(141, PEDAL);
+  assert.deepEqual([r.rec.stats().goal.done, r.rec.stats().workout.done], [true, true], 'both at the end');
+});
+
 test('recorder: free and zone rides have no workout (stats().workout null, no events)', () => {
   const r = rig({ settings: { goals: { ride: { type: 'time', value: 1800 } } } });
   r.run(70, PEDAL);

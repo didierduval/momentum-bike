@@ -1155,10 +1155,11 @@ the `wo` row) · `.wo` (a `role="group"` card: surface-1, radius 18, hairline, `
 on windows under 700 px tall and in the landscape cockpit; `.is-done` at the end) · `.wo__line` (holds `.wo__step`
 and `.wo__next`: `display: contents` in the full panel, one line in the compact one) · `.wo__step` (12 / 700 uppercase
 text-2, "Work · 3 of 15") · `.wo__knob` (`.wo__label` "Knob" 15 / 600 text-2 + `<b>` 34 / 800 text-1 × `--num-scale`,
-`.wo__now` 13 px text-2 "now 11", `.wo__any` 17 / 700 "Any knob") · `.wo__cad` (a `.tgt-chip` 30 px tall, 14 / 700:
-`.tgt-chip--met` with `i-check` on target, `i-arrow-up` too slow, `i-arrow-down` too fast, no icon while paused;
-`.wo__cad--any` "Any cadence" in text-2) · `.wo__time` (34 / 700 text-1 tabular × `--num-scale`; `.is-long` 26 px
-for "1:00:00") · `.wo__beat` (a `.chip-ic` with `i-beat`, `aria-pressed`; pressed = brand-soft fill + 1.5 px inset
+`.wo__now` 13 px text-2 "now 11" under the word Knob, `.wo__any` 17 / 700 "Any knob"; it never shrinks) · `.wo__cad`
+(a `.tgt-chip` 30 px tall, 14 / 700: `.tgt-chip--met` with `i-check` on target, `i-arrow-up` too slow, `i-arrow-down`
+too fast, no icon while paused; `.wo__cad--any` "Any cadence" in text-2; the only part of its row that gives way: its
+text ends in an ellipsis when the row is short of room) · `.wo__time` (34 / 700 text-1 tabular × `--num-scale`;
+`.is-long` 26 px for "1:00:00") · `.wo__beat` (a `.chip-ic` with `i-beat`, `aria-pressed`; pressed = brand-soft fill + 1.5 px inset
 brand ring) · `.wo__bar` (the profile: a flex row, 1 px gaps, 14 px tall, 8 px compact) of `.wo__seg` (flex-grow =
 the step's seconds, height `--h`; `--c-outline` ahead, `--c-brand` `.is-done`, `.is-current` brand up to `--p` then
 outline) · `.wo__next` (13 px text-2, one line, ellipsis) · `.wo__done` (a 30 px `i-check` in `--c-ok`, "Workout
@@ -1494,10 +1495,10 @@ Workouts sheet at its steps; "Change" still opens the goal sheet (any goal there
   "Workout…"): `.sheet__lead` `wo.sheet.lead`; `.list__title` "Library" and a `.list` of the 11 library workouts
   (§9.15, in list order), then `.list__title` "My workouts" and your own workouts (`settings.training.custom`, made in
   Settings › Goals › My workouts; read only here) — none yet: "Make your own in Settings › Goals › My workouts." with a
-  `.btn--text` "Open Settings" (→ `#/settings`). Each row (`.list-row`, a button): the name, the sub-line `wo.meta`
-  "32 min · Hard · knob 6–12 · 75–100 rpm" (whole minutes, the intensity, `workoutRange()` against your usual level
-  `settings.bike.level`, the cadence range), a chevron; the chosen workout carries `aria-current` and the value "Next
-  ride".
+  `.btn--text` "Open Settings" (→ `#/settings?section=goals`, Settings scrolled to its Goals group). Each row
+  (`.list-row`, a button): the name, the sub-line `wo.meta` "32 min · Hard · knob 6–12 · 75–100 rpm" (whole minutes,
+  the intensity, `workoutRange()` against your usual level `settings.bike.level`, the cadence range), a chevron; the
+  chosen workout carries `aria-current` and the value "Next ride".
 - **Steps** (a tap on a row): a back `.btn--text` "All workouts" (`i-chevron-left`), the name (22 / 800), its note, "32
   min · Hard · 15 steps", the profile bar of its steps (§5.2.10, every segment brand), then the steps as rows — kind ·
   time · knob · cadence ("Work · 2:00 · knob 12 · 60–70 rpm"; "any knob" / "any cadence" when a step leaves it to you)
@@ -1883,20 +1884,26 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
 - **Compact panel** (`--wo-h` 78 px; windows under 700 px tall — a 360 × 640 phone, split screen, the pop-up view —
   and the landscape cockpit): knob, cadence chip, countdown (24 px) and the beat switch (40 px, 48 px hit area) on a
   40 px row; the step and what's next on one 16 px line (the next step shortens with an ellipsis); an 8 px bar.
+- **Narrow phones** (under 400 px wide, e.g. 360 × 800): column gaps 8 px (6 px in the compact panel) and a tighter
+  cadence chip (gap 4, padding 0 8 0 6), so Tabata's "105–115 rpm" stays whole beside "Knob 11 / now 10" and "0:18".
+  The knob and the countdown never shrink: should the row still be short of room (Number size L, a ten-minute
+  countdown and a three-digit cadence range on a 360 px phone), only the chip's text ends in an ellipsis, so nothing
+  ever covers the knob target.
 - **Landscape cockpit:** the panel heads the right column (areas "chips wo" "goal pages" "dist pages" "rc pages" "rc
   pager"; the chips row grows to the panel's height and the ring shrinks to about 112 px); the trend leaves the hero
   (Graph has it); the two rows of tiles are about 115 px tall, so the medium level tile puts − / + side by side under its
   number (48 px tall, as in a short window) and an extra tile foot ("78% max", "239 kJ") gives way, while a missing
   heart rate's reason takes the dashes' place.
 - **Content** (copy §9.15): the step `wo.step` "Work · 3 of 15"; the knob target "Knob 12" — the step's resolved level
-  ("Any knob" when the step leaves it to you), with "now 11" (`knob.now`) beside it after a manual −/+ (the rider's
-  choice holds until the next step, §7.24); the cadence target as the zone ride's cadence chip (§5.2.8): "60–70 rpm"
-  with `i-check` and `.tgt-chip--met` on target, `i-arrow-up` too slow, `i-arrow-down` too fast (the hysteresis of §7.24),
-  no icon while paused, "Any cadence" without a target; the step's countdown on moving time (m:ss; "1:00:00" smaller);
-  "Next: Rest · knob 7 · 85–95 rpm" (parts the next step lacks left out; "Last step" on the last); the profile bar —
-  one segment per step, as wide as its time and as tall as its knob level (the workout's lowest level 35 %, its highest
-  100 %, a step without a level 60 %), steps done in `--c-brand`, the current one filling up in brand, the rest in
-  `--c-outline` (both ≥ 3:1 on surface-1 in both themes, §2.3); the pedalling-beat switch (§7.24).
+  ("Any knob" when the step leaves it to you), with "now 11" (`knob.now`) under the word Knob, beside the number, after
+  a manual −/+ (so the knob gets no wider; the rider's choice holds until the next step, §7.24); the cadence target as
+  the zone ride's cadence chip (§5.2.8): "60–70 rpm" with `i-check` and `.tgt-chip--met` on target, `i-arrow-up` too
+  slow, `i-arrow-down` too fast (the hysteresis of §7.24), no icon while paused, "Any cadence" without a target; the
+  step's countdown on moving time (m:ss; "1:00:00" smaller); "Next: Rest · knob 7 · 85–95 rpm" (parts the next step
+  lacks left out; "Last step" on the last); the profile bar — one segment per step, as wide as its time and as tall as
+  its knob level (the workout's lowest level 35 %, its highest 100 %, a step without a level 60 %), steps done in
+  `--c-brand`, the current one filling up in brand, the rest in `--c-outline` (both ≥ 3:1 on surface-1 in both themes,
+  §2.3); the pedalling-beat switch (§7.24).
 - **Done:** a check in `--c-ok`, "Workout done" and "Keep pedalling or finish when you're ready.", the whole bar filled;
   the step, knob, cadence, countdown and beat switch go. The panel keeps its height, so nothing moves.
 - **States:** a short stop freezes its numerals to text-2 like the dashboard; behind the paused sheet it is dimmed with
@@ -2882,9 +2889,10 @@ it.
   { index, count, step, next, level, at }; the demo bike follows; a crash-safety snapshot is written (D8); the rider is
   told (cues below) and the panel shows the step. A manual − / + or a pick in the knob picker wins: the engine leaves it,
   the panel adds "now 11", and the next step sets its own level again.
-- **The usual level stays:** knob changes during a workout ride — the steps' and the rider's — count for that ride only;
-  `settings.bike.level`, which workouts are built around and where the bike card's knob row starts, is not moved by them
-  (a free ride's − / + still saves it, as before).
+- **The usual level stays:** knob changes during a workout ride — the steps' and the rider's — never move
+  `settings.bike.level`, which workouts are built around and where the knob level starts when the app opens. After the
+  ride the app's level stays where the last step (or the rider) left it, as the knob itself does; a − / + on the bike
+  card, or in a free ride, saves the usual level as before.
 - **Laps:** a step of 60 s or more gets a lap of its own, closed when it starts; shorter steps in a row share one lap
   when they add up to 60 s or more (Tabata: warm-up · block · rest · block · cool-down), else they join the lap of the step
   after them (a 15-second sprint and its 1:45 rest), at the very end the one before — so the laps table reads as the

@@ -111,7 +111,8 @@ type `'workout'` is `{ type: 'workout', value: total seconds, zone: null, workou
 ride record's `goal`); `validateRideGoal` validates the workout (unusable → a free ride). A plan session key is
 `'w<week>s<session>'`, e.g. `'w2s3'`. 1.3 guided workouts (UX §7.24): when a ride starts, the recorder stores the
 workout **resolved** on the ride goal (every step an absolute `level`, `offset: null`, clamped to the bike's knob), so
-the snapshot, the ride record and its summary hold the levels ridden; `goals.ride` keeps the workout as chosen.
+the snapshot, the ride record and its summary hold the levels ridden; `goals.ride` keeps the workout as chosen. The
+recorder, like `validateRideGoal`, takes a workout goal's `value` from its workout (`workoutSec`), whatever it was given.
 
 ### 1.2 Validation (`mergeSettings`) — clamp or reset to default, never throw
 

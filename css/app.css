@@ -2020,15 +2020,25 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .wo__beat { grid-area: beat; justify-self: end; align-self: center; }
 .wo__beat[aria-pressed="true"] { background: linear-gradient(var(--c-brand-soft), var(--c-brand-soft)) var(--c-surface-2);
                                  box-shadow: inset 0 0 0 1.5px var(--c-brand); color: var(--c-text-1); }
-.wo__knob { grid-area: knob; align-self: center; display: inline-flex; align-items: baseline; gap: 5px; min-width: 0;
+/* The knob and the countdown never shrink; when the row is short of room (a 360 px phone, Number size L) the cadence
+   chip's text gives way with an ellipsis instead, so nothing ever covers the knob target. */
+.wo__knob { grid-area: knob; align-self: center; display: inline-flex; align-items: baseline; gap: 5px;
             white-space: nowrap; color: var(--c-text-1); }
 .wo__label { font-size: 15px; font-weight: var(--fw-medium); color: var(--c-text-2); }
 .wo__knob b { font-size: calc(34px * var(--num-scale)); font-weight: var(--fw-heavy); line-height: 1; letter-spacing: var(--ls-num);
               font-variant-numeric: tabular-nums lining-nums; }
 .wo__any { font-size: 17px; font-weight: var(--fw-bold); }
 .wo__now { font-size: 13px; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
-.wo__cad { grid-area: cad; align-self: center; height: 30px; gap: 5px; padding: 0 10px 0 8px; font-size: var(--fs-sm); }
-.wo__cad .ic { width: 16px; height: 16px; }
+/* "now 11" after a manual − / +: under the word Knob, beside the number, so the knob gets no wider. */
+.wo__knob:has(> .wo__now:not([hidden])) { display: inline-grid; grid-template-columns: auto auto; gap: 2px 6px;
+                                           grid-template-areas: "label num" "now num"; align-items: center; }
+.wo__knob:has(> .wo__now:not([hidden])) > .wo__label { grid-area: label; align-self: end; line-height: 1.15; }
+.wo__knob:has(> .wo__now:not([hidden])) > b { grid-area: num; }
+.wo__knob:has(> .wo__now:not([hidden])) > .wo__now { grid-area: now; align-self: start; line-height: 1.15; }
+.wo__cad { grid-area: cad; align-self: center; min-width: 0; overflow: hidden; height: 30px; gap: 5px; padding: 0 10px 0 8px;
+           font-size: var(--fs-sm); }
+.wo__cad .ic { flex: none; width: 16px; height: 16px; }
+.wo__cad > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .wo__cad--any { padding-left: 10px; font-weight: var(--fw-medium); color: var(--c-text-2); }
 .wo__time { grid-area: time; justify-self: end; align-self: center; font-size: calc(34px * var(--num-scale)); font-weight: var(--fw-bold);
             line-height: 1; letter-spacing: var(--ls-num); white-space: nowrap; color: var(--c-text-1); }
@@ -2090,6 +2100,17 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride
   .wo__done > .ic { width: 24px; height: 24px; }
   .wo__done b { font-size: 15px; }
   .wo__done span span { font-size: var(--fs-xs); }
+  .wo__now { font-size: 12px; }
+}
+/* Narrow phones (360–399 px): tighter gaps and chip padding, so Tabata's "105–115 rpm" stays whole beside "Knob 11 /
+   now 10" and the countdown. */
+@media (max-width: 399px) {
+  .wo { column-gap: 8px; }
+  .wo__cad { gap: 4px; padding: 0 8px 0 6px; }
+  .wo__cad--any { padding-left: 8px; }
+}
+@media (max-width: 399px) and (max-height: 699px) {
+  .wo { column-gap: 6px; }
 }
 /* The landscape cockpit: the panel heads the right column; the trend leaves the hero (the Graph page has it); the
    medium level tile puts − / + side by side under its number, 48 px tall, as in a short window (§3.14). */

@@ -8,10 +8,15 @@
 import * as dom from './dom.js';
 import { t } from './strings.js';
 import { fmtDuration, fmtRange, isNum } from '../core/format.js';
-import { library, resolveWorkout, stepAt, workoutGoal, workoutRange, workoutSec } from '../core/workouts.js';
+import { LIMITS } from '../core/settings.js';
+import {
+  library, resolveWorkout, stepAt, validateWorkout, workoutGoal, workoutRange, workoutSec,
+} from '../core/workouts.js';
 import { profileSegments } from './workout-panel.js';
 
 const MAX_REPEAT_PERIOD = 6;   // steps in one repeated group ("8 × Work 0:20 · Rest 0:10")
+/** Where "Open Settings" of the empty My workouts list goes: Settings scrolled to its Goals group. */
+export const SETTINGS_GOALS = '#/settings?section=goals';
 
 // ---- pure helpers ----------------------------------------------------------------------------------------------
 
@@ -120,8 +125,10 @@ export function stepCells(step) {
  *   segments: { grow: number, h: number, done: boolean, current: boolean, p: number }[] }}
  */
 export function workoutSummary(ride) {
-  const w = ride?.goal?.type === 'workout' ? ride.goal.workout : null;
-  if (!w?.steps?.length) return null;
+  // a saved ride is read back through the model's checks (an imported backup may hold anything; levels up to the
+  // largest knob, as the recorder keeps them)
+  const w = ride?.goal?.type === 'workout' ? validateWorkout(ride.goal.workout, { levels: LIMITS.levels.max }) : null;
+  if (!w) return null;
   const moving = isNum(ride.summary?.movingSec) ? ride.summary.movingSec : 0;
   const total = workoutSec(w);
   const at = stepAt(w, moving);
@@ -207,7 +214,7 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
     : h('div', { class: 'wo-pick__empty' }, h('p', null, t('wo.sheet.mineEmpty')),
       h('button', { class: 'btn btn--text', type: 'button', onClick: () => {
         close?.('settings');
-        ctx.router?.go?.('#/settings');
+        ctx.router?.go?.(SETTINGS_GOALS);   // the Goals group, where My workouts lives (the hint names it)
       } }, t('wo.sheet.openSettings')));
   listView.append(
     h('p', { class: 'sheet__lead' }, t('wo.sheet.lead')),
