@@ -1,6 +1,6 @@
 # Momentum
 
-A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes): live stats, goals, a ride log and progress charts, on your Android phone. It's a web app: nothing to download from a store, no account, and your rides stay on your phone.
+A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes): live stats, goals, a ride log and progress charts, on your Android phone — and, since 2.0, home workouts with your body weight and bands. It's a web app: nothing to download from a store, no account, and your rides and workouts stay on your phone.
 
 **Open it:** https://didierduval.github.io/momentum-bike/ (in Chrome on Android)
 
@@ -32,7 +32,15 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 - Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen). When you take hold of the grips, the bike's console starts at 72 and counts up for 10–40 seconds before it shows your real pulse. Momentum shows **Measuring…** meanwhile and keeps those numbers out of your rides.
 - Set your weight, age and FTP in **Settings** so calories, zones and training load fit you.
 
-## Workouts, plans and the coach pick
+## Home workouts
+
+- Open the **Workouts** tab and tap what you have at home (mat, chair, bands, dumbbells, kettlebell, door anchor…), so Momentum shows what fits. Body-weight workouts need nothing.
+- Pick one of the ready-made workouts — **7-minute circuit**, **Full body circuit**, **Core 10**, **Band upper body** — and tap ▶. Each of the 20 exercises has a moving figure that shows how it's done; tap an exercise for its tips and your records.
+- The player counts you in, then shows each set: tap **Done** after your reps, timed sets count down. Rests show a big countdown with **−15 s** and **+15 s**. **Pause**, **Skip** and **Back** are always there, with beeps, voice and vibration as you set them. If the screen goes off or you switch apps, the next exercise waits for you.
+- **Workout options** (⋯): **Move on by itself** — off, you tap Done when a timed set reaches 0:00, and Start after a rest.
+- After the workout, the summary shows your time, sets and calories and asks how it felt. Workouts count in your weekly minutes (exercise time only: rests don't count) and in your day streak (a workout of 3 sets or more), and they show in History and Progress next to your rides.
+
+## Bike workouts, plans and the coach pick
 
 - **Guided workouts:** on the Ride screen, tap **Workout…** under Today's ride and pick one of the 11 ready-made rides (Pyramid, Hill repeats, Tabata, Sweet spot…). During the ride a panel shows the step, the knob level to set, the cadence to hold, a countdown and what comes next, with beeps and voice cues. The **beat** button on the panel plays a click at the target cadence (off by default). The knob levels are set around your usual knob level, the one you set on the Ride screen.
 - **Your own workouts:** in **Settings → Goals → My workouts**, build a ride in steps (warm-up, efforts, rests, cool-down, with repeats), or start from a copy of a library workout. Tap **Ride** to make it your next ride.
@@ -63,7 +71,7 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 
 ## Your data
 
-Rides are stored only in this browser on your phone. Use **Settings → Back up everything** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes the rides. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
+Rides and workouts are stored only in this browser on your phone. Use **Settings → Back up everything** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes them. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
 
 To send a ride to friends, tap the share button after the ride (or **⋯** on a ride in History) → **Share picture**. Momentum makes a picture of the ride (name, date, time, distance, power, heart rate, calories and a small chart) and opens your phone's share menu, for WhatsApp or any other app. Your own name is never on it.
 
