@@ -74,8 +74,8 @@ put an `<svg class="ic">` next to the text.
 - Multi-step **interval workouts** (structured plans, countdowns, "next interval" strip). (Guided workouts came in
   1.3: a workout panel with the step, its knob and cadence targets, a countdown and what's next, §7.24.)
 - **ERG / target-power** mode and **slope simulation** (capability hooks exist in the contract; no UI in v1).
-- Colour-blind zone palette (zones are always named and positioned, so colour is never required). (The light theme
-  came in 1.2, §7.23.)
+- Colour-blind zone palette: came in 1.5 as Settings › App › Zone colours (§7.35); zones are always named and
+  positioned anyway, so colour is never required. (The light theme came in 1.2, §7.23.)
 - Ride suggestions ("coach pick": came in 1.3, §7.27), FTP history chart, heart-rate-based training load (hrTSS), VO₂max estimate,
   torque / pedal-force analysis, power / HR histograms, W′ balance, critical power.
 - Data-page / field editor for the other pages and density presets (v1 has one capability-driven Main page whose six
@@ -405,6 +405,9 @@ String formats (used everywhere, built by `strings.zoneFull()` etc.):
 - **Light theme (1.2):** the same zones with the fills of §2.1.1 (Z1 #808A9C, Z2 #3A84F2, Z3 #1F9D55, Z4 #B07F00,
   Z5 #DB6511, Z6 #F23F3F, Z7 #B15CFF; HR zones as in the dark theme: Z4 = power Z5's fill, Z5 = power Z6's): #0A0C10
   text 5.18–5.62:1, fill vs surface-1 3.48–3.78:1 and vs bg 3.16–3.43:1 (§2.3.1). Zone colours stay marks, never text.
+- **Colour-blind zone colours (1.5):** Settings › App › Zone colours swaps these fills, in either theme, for the
+  palette of §7.35 (`<html data-zones="cb">`): the same zones, names and order, with neighbours kept apart for
+  protanopia, deuteranopia and tritanopia; the light theme puts white text on its two deep fills (Z2, Z5).
 
 ### 2.3 Contrast table (WCAG 2.x, computed; every text pair ≥ 4.5:1 — the large-text exemption is never used)
 
@@ -460,6 +463,8 @@ Usage rules that keep the table true:
 - Opacity dimming is allowed only on text-1 (≥ 60 %) or on inactive content (disabled controls at 40 %, the frozen
   dashboard behind the paused sheet at 38 % + scrim — both exempt as inactive UI per WCAG).
 - The hero zone glow never exceeds `--hero-glow` (.22) alpha.
+- The colour-blind zone colours (1.5, Settings › App › Zone colours) have their own computed rows, both themes, in
+  §7.35.
 
 #### 2.3.1 Light theme (1.2, §2.1.1) — computed by `tests/theme.test.mjs` from the light tokens
 Every row below is recomputed from `css/app.css` on each test run and must match this table digit for digit, so a
@@ -558,6 +563,7 @@ tokens (§2.1.1).
 - `data-lock` = `on | off` (touch lock, §7.10).
 - `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
   (§7.23).
+- `data-zones` = `standard | cb` (1.5): the zone colours (§7.35); `app.js` sets it when the settings load or change.
 
 **One live window.** Momentum runs in one window at a time (an installed app plus a forgotten browser tab would
 otherwise record the same ride twice). At startup `app.js` requests the Web Lock `momentum-main` with
@@ -635,10 +641,12 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 - `.ride__pages` is a horizontal **scroll-snap** container: `display: grid; grid-auto-flow: column;
   grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
   scrollbar-width: none`. Each `.ride__page` has `scroll-snap-align: start`; pages 2–4 scroll vertically inside.
-- Order: **1 Main · 2 All numbers · 3 Graph · 4 Laps**. The ride header and the controls never move.
+- Order: **1 Main · 2 All numbers · 3 Graph · 4 Laps**. The ride header and the controls never move. 1.5: a ride
+  with a scenic video has a **Video** page before Main (§5.2.11, §7.34): Video · Main · All numbers · Graph · Laps.
 - Current page = the page ≥ 60 % visible (IntersectionObserver); `.pager__dot[aria-current="true"]` follows.
   Tapping a dot scrolls to its page (`behavior: smooth`, `auto` under reduced motion).
-- Every ride starts on Main; pause / resume and rotation keep the current page.
+- Every ride starts on its first page (Main, or Video with a scenic video); pause / resume and rotation keep the
+  current page.
 - First two rides: after 20 s of riding, toast "Swipe for all numbers →" (4 s) once per ride.
 
 ### 3.8 Sheets (`.sheet`)
@@ -777,6 +785,10 @@ copes when a banner (§3.11) takes room above it:
 - Crash recovery (§5.11): "Save ride" and "Discard" share a row under "Resume ride", all three 56 px, so the 360 × 320
   pop-up view keeps every button and the lines that say which ride it is on screen.
 - Customise ride screen (§5.7.1): the tighter schematic of the landscape side sheet.
+- Video page (1.5, §5.2.11): the screen and its bar, the tiles only where there is room (none at 412 × 430, 360 × 400
+  or 455 × 412, two at 360 × 320); 640 × 360 and 600 × 412 put the bar and four tiles beside the screen. Under the
+  short-stop banner the player stays, without its bar; the 360 × 320 pop-up view has no room for YouTube's 200 px
+  player, so the status line asks for a taller window and the video waits.
 - Ride home, History, Progress, Settings, Diagnostics, onboarding, sheets and dialogs keep their portrait layouts and
   scroll; nothing is wider than the window. The tab bar is 56 px (icon pill 30 px, label 12 px).
 
@@ -865,6 +877,10 @@ label shows "Hold · 50 %" in 25 % steps (0 · 25 · 50 · 75 · 100) instead of
 | `.tgt-chip` | 24 px pill, 12 / 700, icon 13 px | `--met`: brand-soft + brand-text + check icon; default (not met): surface-2 + text-1 + ▲/▼ icon |
 | `.on-target` | 30 px pill, 13 / 700 | `--in`: brand-soft + inset brand ring 35 % + brand-text, check icon, "On target · 14:52"; `--above` / `--below`: surface-2 + text-1, arrow icon, "Ease off · 12 W over" / "Push · 9 W to go" |
 
+1.5: with the colour-blind zone colours (`<html data-zones="cb">`, §7.35) `--zone-on` is each zone's own `--pz*-on` /
+`--hz*-on` (white on the light theme's two deep fills), and `.zone-pill__n` is a 1.5 px outline in the text colour
+instead of the white lift.
+
 ### 4.4 Cards, lists, forms
 **Card** `.card`: `--c-surface-1`, 1 px `--c-line`, radius 20, `--e-1`, padding 16. `.card__head` (row-between,
 margin-bottom 12) holds `.card__title` (13 / 800, uppercase, `--ls-label`, text-2, optional `.tag--est` after it) and
@@ -876,8 +892,9 @@ padding) of `.list-row`s: min 56 px, padding 12 × 16, hairline separators. Chil
 `.list-row__main` (`.list-row__title` 16 / 500 text-1, `.list-row__sub` 13 / 400 text-2), `.list-row__value`
 (15 / 400 text-2), then a control (`.switch`, `.seg`) or `.list-row__chev` (chevron). Modifiers: `--danger` (title
 danger-text), `--static` (not interactive), `--stack` (title and sub on top, the control full width below with 8 px
-gap — used for every row holding a `.seg`, because three segments never fit beside a title on a 360 px phone). The
-whole row is one button / label (48 px+ hit).
+gap — used for every row holding a `.seg`, because three segments never fit beside a title on a 360 px phone), `--na`
+(1.5, §7.33: a disabled row this phone or browser can't offer — its icon and title at 45 % opacity while the
+sub-line, the reason, keeps text-2). The whole row is one button / label (48 px+ hit).
 ```html
 <button class="list-row">                      <!-- .list-row__ic is optional (only navigation rows use it) -->
   <span class="list-row__main"><span class="list-row__title">Weight</span>
@@ -1279,6 +1296,20 @@ text), `.onb__actions` (sticky bottom stack).
 `.empty__body` (15 px text-2), `.empty__actions` · `.placeholder` (greyed preview: text-free skeleton shapes in surface-3 +
 a centred caption `.placeholder__caption` in text-2 — no dimmed text, so contrast rules hold).
 
+**Floating numbers (1.5, §7.33)** — `.float-src` (the floating window's source at the end of `<body>`: the 480 × 270
+canvas and the muted video playing its stream; rendered, but 2 px, transparent, out of flow and `aria-hidden`, so it
+never takes a tap, a layout row or a screen reader's attention) · the ride menu's row is a `.list-row` (`--na` where
+the browser can't, §4.4).
+**Scenic video (1.5, §5.2.11, §7.34)** — the live Video page `.ride__page.scenic` (`data-page="video"`, a size
+container) > `.scenic__wrap` (column; a grid in a page twice as wide as tall) holding `.scenic__screen` (16:9, at least
+202 px tall, radius 16, surface-2, hairline; a size container) with `.scenic__frame` (the YouTube iframe, filling it) and
+`.scenic__msg` (on surface-1: `.scenic__msg-ic` 32 px icon in text-2 · `.scenic__msg-title` 16 / 700 · `.scenic__msg-body`
+13 px text-2 · `.scenic__msg-actions`, a row of `.btn--sm`), `.scenic__bar` (48 px, as wide as the screen:
+`.scenic__status`, 14 px text-2 with an 18 px icon, and the `.chip.scenic__sound`) and `.scenic__hud` (a size container)
+> `.scenic__tiles` (a 2 × 2 grid of `.tile.tile--big`) · the video sheet `.sheet--video`: `.list.scenic__recent` of
+`.list-row.list-row--static.scenic__item` rows, each a `.scenic__pick` button (`aria-pressed`; `.scenic__pick-ic`, an
+`i-check` in `--c-ok` on the chosen video, and `.scenic__pick-title`, bold when chosen) and a `.btn--text.scenic__remove`.
+
 ### 4.11 Reference snippets for the remaining components
 ```html
 <!-- Hero (power, zone 3, target-zone ride) -->
@@ -1574,6 +1605,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 300 kcal · Zone… (goal sheet, Zone tab) · Custom… (goal sheet, Time tab) · Workout… (1.3, `wo.chip`: the Workouts
 sheet below; pressed while the goal is a workout — no preset is then). A tap on a workout's `.today__opt` opens the
 Workouts sheet at its steps; "Change" still opens the goal sheet (any goal there replaces the workout).
+1.5: last in the row, **Video…** (`video.chip`, §7.34) opens the video sheet (§5.1.6); it is pressed (`aria-pressed`,
+the chip's selected look) while the next ride has a scenic video. It is not a goal: it goes with any of them.
 
 **Workouts sheet** (1.3, `.sheet--workouts`, title `wo.sheet.title` "Workouts"; one sheet, two views like §5.7.1):
 - **List** (opens first; or the chosen workout's steps when opened from its `.today__opt` or from a pressed
@@ -1640,6 +1673,30 @@ Actions: primary "Show all devices" (`bike.connect({ acceptAll: true })`) · gho
 - Connected: row "{strap name} · 72 bpm · Connected" (`i-heart` before the bpm) · ghost "Disconnect" ·
   `.btn--text` (danger-text) "Forget" (disconnects and clears `settings.hrm`; no confirm — nothing is lost).
 - Footer note: "Hand grips: your bike reads heart rate only while you hold both grips."
+
+**Scenic video** (1.5, `.sheet--video`, title `video.title`; opened by the Today card's "Video…" chip, and by the ride
+menu's "Scenic video" during a ride, §5.2.9; rules §7.34), top to bottom:
+- `.sheet__lead` `video.lead` — the words the rider agreed to.
+- **YouTube link:** a `.field` labelled `video.link`: `<input type="url" inputmode="url">` (placeholder `video.linkPh`,
+  `enterkeyhint="go"`, no autocomplete, spell check or capitals) and the hint `video.linkHint`. A link that is not one
+  YouTube video shows the `.field__error` `video.err.notYoutube` or `video.err.noVideo` (`aria-invalid`), after a
+  paste, on Enter, on leaving the field or on "Use this video" — never while typing; a valid link clears it.
+- **Recent videos** (the `.list__title` `video.recent` over a `.list`, hidden while empty): the chosen video first,
+  checked (`aria-pressed`, an `i-check` in `--c-ok`, a bold title), then the others, newest first, five at most. A row is
+  the video's title (`video.untitled` "YouTube video {id}" until a ride has played it) and a `.btn--text`
+  `video.remove` (named `video.removeAria`). A tap on a row picks that video and closes the sheet; Remove takes the row
+  away at once and keeps the sheet open, focus on the first row (else the link field); removing the chosen video
+  switches the video off.
+- **Video speed:** a `.field` labelled `video.speed` with a `.num-stepper` (whole km/h 15–35, or whole mph 10–21; − / +
+  repeat while held; each step saves) and the hint `video.speedHelp`.
+- **Footer** (`.sheet__actions`, sticky): the primary `video.use` (`i-play-circle`; `aria-disabled` while the field is
+  empty) and, while a video is chosen, the `.btn--ghost` `video.off`.
+- Focus starts on the chosen video's row (else the first row, else the link field) and returns to the opener: a pick
+  or No video closes the sheet first and saves after, so on Ride home focus lands on the rebuilt card's "Video…" chip
+  (also after a Remove that rebuilt the card while the sheet was open); a live view rebuilt by the change (§7.34) puts
+  it on its ⋯ chip. From Ride home a pick shows the toast `video.setToast`, No video `video.offToast`; during a ride the
+  Video page shows the change instead. 360 × 640, 390 × 844 and the short windows: a bottom sheet whose body scrolls
+  under the sticky footer; 844 × 390: the side sheet (§3.8).
 
 ---
 
@@ -1960,10 +2017,13 @@ Auto-pause / resume keep working. The lock is suspended while the ride is paused
 #### 5.2.9 Ride sheets
 - **⋯ Ride menu** (`.sheet--menu`, title "Ride"; opened from the ⋯ chip while riding and from `.pause__more` while
   paused), `.list-row`s: "Lock screen" (riding only) · "Change goal" (paused
-  only) · "Heart-rate strap" · "Sounds" (switch) · "Spoken updates" (switch) · "Full screen" (switch; the tap itself
-  calls `requestFullscreen()`, and the choice is remembered in `display.fullscreen` — §7.11) · "Help & diagnostics"
-  (→ `#/diagnostics`) · "Discard ride" (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`,
-  `i-volume`, `i-voice`, `i-fullscreen`, `i-diagnostics`, `i-trash`.
+  only) · "Heart-rate strap" · "Scenic video" (1.5, `video.title`: the video sheet of §5.1.6 — another video, its
+  speed, or No video; §7.34) · "Sounds" (switch) · "Spoken updates" (switch) · "Full screen" (switch; the tap itself
+  calls `requestFullscreen()`, and the choice is remembered in `display.fullscreen` — §7.11) · "Floating numbers
+  (experimental)" (1.5, §7.33: its line `float.sub`; "Stop floating numbers", `float.stop`, while the window is up;
+  disabled with `float.na` where the browser can't) · "Help & diagnostics" (→ `#/diagnostics`) · "Discard ride"
+  (paused only, `--danger`). Row icons: `i-lock`, `i-target`, `i-heart`, `i-play-circle`, `i-volume`, `i-voice`,
+  `i-fullscreen`, `i-external`, `i-diagnostics`, `i-trash`.
 - **Connection sheet** (tap the bike chip, real bike): title = bike name; rows "Status — Connected / Reconnecting
   (attempt 3)", "Last data — 0.4 s ago", "Battery — 80 %" (when known), "Power — estimated from cadence × knob level"
   (or "from the bike"); actions "Reconnect now" (when not connected), `.btn--text` "Bike not listed?",
@@ -2030,6 +2090,60 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
   slow. 1:24 left. Next: Rest · knob 7 · 85–95 rpm."), refreshed at most every 5 s like the tiles; its numerals are
   `aria-hidden`; a step start is announced in `#sr-live` with its spoken line, the end with "Workout done" (§7.24); the
   beat switch is a `<button aria-pressed>` named "Pedalling beat"; focus order: header chips → beat switch → pages.
+
+#### 5.2.11 Video page (1.5 scenic video rides, §7.34, ARCHITECTURE §10 D30)
+While the ride has a video (`scenic.videoId`, chosen on Ride home or in the ride menu) the live ride has a fifth swipe
+page, **before Main**: `.ride__page.scenic` (`data-page="video"`, pager dot `video.page` "Video"), and the ride starts on
+it. **Why a page of its own** rather than a strip on the Main page: in landscape — the phone on the console — the
+cockpit's left column already shows the clock in the goal ring, the distance, Pause and Lap, so the video can take the
+whole right area (476 × 268 px at 844 × 390, against the 280 px of the big number's cell); in portrait it takes the full
+width with the ride's key numbers right under it; and the Main page — its six slots, the rider's custom layout, the
+short-window rules of §3.14, the landscape cells — stays exactly as it is, one swipe away. Pause, Lap, Hold to finish
+(on the paused sheet) and the ⋯ menu stay where they always are.
+```
+Portrait 390 × 844                                    Landscape 844 × 390 (cockpit)
+┌ (0%) 0:09                 [bike•] [♥•] [⋯] ┐      ┌ [bike•][♥•]   [⋯] ┌──────────────────────────────┐ ┐
+│ ┌─────────────────────────────────────────┐ │      │   ╭──────────╮     │                              │ │
+│ │          YouTube · 358 × 202            │ │      │  │   0:08    │    │      YouTube · 476 × 268     │ │
+│ └─────────────────────────────────────────┘ │      │  │ 0% · week │    │                              │ │
+│ ▶ Playing at 1.25×                 [Sound]  │ bar  │   ╰──────────╯     └──────────────────────────────┘ │
+│ ┌ POWER est. ──────┐ ┌ CADENCE ────────┐    │      │     0.04 km         ▶ Playing at 1.25×    [Sound] │
+│ │ 294 W            │ │ 120 rpm  avg 75 │    │ tiles│ [   ❚❚ Pause   ]                                  │
+│ ┌ BPM ─────────────┐ ┌ KM ─────────────┐    │ 2 × 2│ [ ⚑ Lap 1      ]          ━ • • • •            │
+│ │ --  Hold the grips│ │ 0.0             │    │      └────────────────────────────────────────────────────┘
+│              ━ • • • •                      │
+│ [ ⚑ LAP ]   [        ❚❚  Pause         ]    │
+└─────────────────────────────────────────────┘
+```
+- **Screen** (`.scenic__screen`): 16:9, as wide as the page unless the page is too short for that above the bar (then
+  as tall as it allows, centred), and never under the 200 × 200 px viewport YouTube requires of an embedded player (202
+  px with the border; a narrower video is letterboxed inside it). It holds the YouTube player (`.scenic__frame`, the
+  API's iframe from youtube-nocookie.com) or — never both — a message (`.scenic__msg`: icon, title, body, buttons): the
+  problems of §7.34, and at the end `video.ended` with `video.again` and `video.choose`; before the player exists, just
+  the icon. Nothing is drawn over a playing video: while the Video page shows, the ride runs and no sheet is open,
+  toasts and the interval alert (§3.10, §7.19) sit at the bottom, above the pager (over the tiles or the bar).
+- **Bar** (`.scenic__bar`, 48 px, as wide as the screen): the status line (`.scenic__status`, 14 px text-2; `i-play-circle`
+  while it plays, else `i-pause`; no icon or text during a problem, which the screen explains) and the Sound chip
+  (`.chip.scenic__sound`: `i-volume` + `video.sound`, named `video.soundAria`, `aria-pressed` = the video's own sound on;
+  off at every ride start).
+- **Tiles** (`.scenic__hud`, the rest of the page's height): the first four metrics of the ride's Main-page slots in slot
+  order (hero, b1, b2, s1, s2, s3; the knob level left out — its − / + stay on Main, the paused sheet and the home card;
+  no repeats). TEB6 automatic: power, cadence, heart rate, distance. They are medium tiles (`.tile--big`) made and
+  updated by the live view exactly like Main's — est. tags, the missing heart-rate reason, stale styling, the fit rule,
+  long-press explanations, accessible names — in two rows of two; under 150 px of room one row of two, under 70 px none
+  (Main has them all); a tile narrower than 140 px drops its "avg 82".
+- **Windows** (container queries on the page; no layout media query): 390 × 844 → screen 358 × 202, tiles 174 × 197 ·
+  360 × 640 → 328 × 202 (letterboxed), tiles 159 × 95 · 412 × 915 → 380 × 214, tiles 185 × 227 · 844 × 390 → 476 × 268, no
+  tiles · 412 × 430 → 380 × 214, no tiles · 360 × 400 → 328 × 202 · 455 × 412 → 388 × 218 · 640 × 360 → 353 × 202 with
+  the bar and four 118 × 78 tiles beside it · 600 × 412 → 329 × 202 beside four 109 × 104 tiles · desktop (the 520 px
+  column) → 488 × 275, tiles 239 × 139. A page with room for the player but not for the bar under it (a split window
+  under the short-stop banner, 202–259 px) shows the player alone; a page under 202 px (the 360 × 320 pop-up view) has
+  no screen: the status line says `video.small`, the video waits, and one row of two tiles shows.
+- **Touch:** the player is YouTube's own (an ad's Skip button works); a swipe that starts on it stays in the player, so
+  the pages swipe from the bar, the tiles, the margins or the pager dots. While the screen is locked (§7.10) the player
+  takes no touch either, and taps on the bar are swallowed as everywhere on the ride.
+- The paused sheet dims the page like the others (`.is-dim`); the short-stop banner pushes it down (portrait) or lies
+  over its top edge (landscape) as on every page.
 
 ### 5.3 Finish flow
 1. **Finish lives only on the paused sheet** as "Hold to finish" (1200 ms) — plus the one-tap "Finish and save" of
@@ -2314,6 +2428,7 @@ width below). Every change saves immediately (`ctx.saveSettings`) — no Save bu
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
 | | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride and setting on this phone." |
 | App | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
+| | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (then the "Update ready" `.banner--info` with "Reload" sits at the top of Settings, §3.11; never offered during a ride) |
 | | Help: bike not listed? | row → help sheet | | | — |
@@ -2334,6 +2449,14 @@ your own workouts, the library to copy from and the editor; the step and repeat 
 Delete (with Undo) save at once like every other row; the editor saves only with its Save button — like the reminders
 sheet's calendar buttons, an exception to "every change saves immediately": a workout is put together step by step
 before it is kept — and leaving it with unsaved changes asks first.
+**Zone colours** (1.5, §7.35, ARCHITECTURE §10 D31): right under Theme. The row names the choice as its sub-line
+(`set.app.zoneColors.standard` / `.cb`; as a value beside the title, "Colour-blind friendly" would leave the title a
+column about 140 px wide on a 390 px phone) and, 6 px under it, shows a `.zmix` strip of Z1–Z7 drawn with the zone
+tokens (decorative, `aria-hidden`), so it always shows the palette in use and changes the moment a pick closes the
+sheet — the rest of Settings has no zone colour to show it. The help text leads its list sheet (`.sheet__lead`);
+otherwise the sheet works like Theme's (title `set.app.zoneColors`, one `role="radio"` row per choice, the current one
+checked; a pick saves, paints at once and closes). A list sheet rather than a `.seg`: "Colour-blind friendly" would
+wrap inside half a 360 px row.
 
 #### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
 Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
@@ -2698,7 +2821,8 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 - **Full screen:** ⋯ switch; leaving full screen by the system gesture updates the switch and `display.fullscreen`.
   Browsers allow `requestFullscreen()` only inside a tap, so when `display.fullscreen` is on the app requests it at
   the next tap on the live ride (Start ride, Resume, Lap or anywhere) — never from an auto-start, and never from a tap
-  on a control that opens the Bluetooth chooser (marked `data-chooser`).
+  on a control that opens the Bluetooth chooser (marked `data-chooser`; 1.5: also the ride menu's Floating numbers
+  row, whose picture-in-picture needs the tap's activation too, §7.33).
 - **One window:** §3.1 (Web Lock `momentum-main`).
 
 ### 7.12 Zones, target zones and the bike recipe
@@ -3739,6 +3863,342 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
   returns to the opener as the sheet closes); the share sheet shows the picture before anything is sent; the download's
   toast is a status, like every export's. No `#sr-live` announcement (exports never announce).
 
+### 7.33 Floating numbers (experimental)
+1.5, ARCHITECTURE §10 D29. The rider asked for the ride's numbers in a small window floating over a full-screen video
+(YouTube, Netflix) — the split screen of §3.14 without the split. It is labelled **experimental**: Chrome on Android
+only partly supports what it needs, and Android may pause Momentum while another app fills the screen, so it is tried
+on the rider's phone first (Appendix B). The ride never depends on it.
+- **How:** video picture-in-picture, the one kind Chrome on Android has (it has no Document Picture-in-Picture).
+  Momentum draws the numbers on a 480 × 270 canvas (the pure `js/ui/floating.js`), streams it with
+  `canvas.captureStream()` (no frame rate: one video frame per drawing) into a muted, inline `<video>` in the hidden
+  `.float-src` holder (§4.10), waits at most 2 s for its first frame and calls `video.requestPictureInPicture()`
+  (`js/ui/floating-pip.js`). The browser allows that only inside a tap (Chrome: within 5 s of it), so the window opens
+  only from the rider's tap — never by itself, never at a ride's start. One path everywhere: desktop Chrome and Edge
+  get the same video window, not a Document Picture-in-Picture page.
+- **Where:** the ride menu (⋯ while riding, the paused sheet's ⋯; §5.2.9), after Full screen: the row
+  "Floating numbers (experimental)" (`float.menu`, icon `i-external`) with the line `float.sub` "Your numbers in a
+  small window over a video". While the window is up — or opening — it reads "Stop floating numbers" (`float.stop`,
+  no line). Where the browser can't (no `document.pictureInPictureEnabled`, no `HTMLVideoElement#requestPictureInPicture`
+  or no `HTMLCanvasElement#captureStream`) the row is disabled (`.list-row--na`: icon and title dimmed, the reason
+  readable) with the line `float.na` "This browser can't show a floating window." A tap closes the menu first (as
+  Lock screen does), then opens or closes the window ("Stop floating numbers" while it is still opening calls the
+  start off). The row is marked `data-chooser`, so the ride screen's full screen at the next tap (§7.11) leaves its
+  tap alone: `requestFullscreen()` would use up the tap's activation, and the window would then be refused.
+- **The window:** 16:9, in the app's dark style in both themes — like the toast it keeps the dark tokens (§2.1, read
+  from the stylesheet's `:root` block, so no colour is written in code; with Zone colours "Colour-blind friendly", the
+  zone fills of the dark `html[data-zones="cb"]` block, §7.35), because it floats over a video, which is
+  dark more often than not; the §2.3 pairs hold (text-1 / text-2 / text-3 on surface-1 16.43 / 8.14 / 5.99, est on
+  est-soft 9.16, warn on surface-1 9.81, #0A0C10 on the zone fills ≥ 5.45). On `--c-bg`, with 8 px margins and gaps:
+  - a top row (56 % of the height) of two big cells: the **moving time** (54 % of the width; the header clock's
+    format, "23:41", "1:02:05"), then the ride screen's big number (§5.2.3) when it is power, cadence, heart rate or
+    distance, else **power** — with the hero's words and its unit ("172 W", "142 bpm", "11.2 km");
+  - a bottom row of three equal small cells: the other three of power · cadence · heart rate · distance, in that
+    order, with the small tiles' words and no unit ("Power", "Cadence", "BPM", "KM" / "MI").
+  - TEB6 automatic screen: Time · Power over Cadence · BPM · KM. A heart-rate big number (the owner's custom screen):
+    Time · Heart rate over Power · Cadence · KM.
+  - Cells on surface-1, radius 18 / 16; labels uppercase, 17 / 15 px 700, text-2, with the `est.` tag (power from the
+    estimate, distance from virtual speed — never dropped) and the zone tag "Z3" while riding (power and heart-rate
+    zones, on the zone fill, right-aligned; none on "--", as on the heart-rate tile; when a label row is too narrow
+    its words shrink, down to 11 px, and only then the zone tag gives way); numbers 700 in text-1, one size per row —
+    the largest at which the row's numbers fit (at most 120 / 88 px), so it changes only when a number gets longer or
+    shorter — text-2 while paused, text-3 for "--" and for power and cadence once the bike has been silent for more
+    than 3 s (the live tiles' rule, §5.2.8); units 30 % of the number, 600, text-2. The live screen's formats: 3-s
+    power, whole rpm and bpm, the distance with one decimal in the rider's units — a units change shows at the next
+    drawing.
+  - Paused (short stop or sheet): the clock's label reads "Paused" (`hero.paused`) in warn after a pause mark, the
+    numbers freeze in text-2 and the zone tags go.
+- **Updates:** drawn again on every recorder sample (once a second while riding), at once on pause and resume, on
+  every bike or strap notification, on a settings change and on a 1 s timer — a changed number at most 4 times a
+  second, the window at least once a second while any of them comes. Not on timers alone: Chrome starves a hidden
+  page's timers (§7.18, D13) but not its notifications, and during a ride each notification also processes the ride's
+  due seconds (§7.19, D15), so the numbers move on for as long as Chrome runs Momentum at all.
+- **Stops** — quietly, no toast: the menu's Stop; the end of the ride (finished, saved, discarded or auto-finished);
+  the window's own close, back-to-tab or expand control (`leavepictureinpicture`); Momentum moving to another window
+  (§3.1); the page reloading or closing. A pause from the window's own controls is undone (at most once per 2 s), so
+  the numbers never freeze by accident. Nothing is stored — no setting, no ride data: the window opens only from a
+  tap, so there is nothing to remember, and the next ride starts without it.
+- **Feedback** (§8): opening shows the toast `float.on` "Floating numbers on. Switch to your video — they stay on
+  top."; a refusal (no tap left, the browser said no, no first frame within 2 s) shows the error toast `float.failed`
+  "The floating window didn't open. Try again — your ride is safe." and leaves nothing behind.
+- **Accessibility:** the row is a 56 px `.list-row` button named by its title and line (a disabled row keeps its
+  reason in its name); the holder is `aria-hidden`; the toasts are statuses, so screen readers hear them; the window
+  is a picture of the numbers (a video), so TalkBack users keep the live screen and its labels. Nothing animates.
+- **Known:** desktop Chrome and Edge offer all of this — an always-on-top window the rider can move and resize, with
+  the browser's own close and back-to-tab buttons. In the 1.5 test runs (headless Chrome 157, desktop engine) the tap
+  opened a real picture-in-picture window (284 × 160); the video carried the canvas's frames (about 2 a second while
+  riding); the numbers moved on with the module's own timer starved (samples alone) and with Momentum's tab hidden
+  behind another one (the window's video too: a new frame each second while hidden); closing the window
+  (`exitPictureInPicture`) and finishing the ride stopped it. A start without a tap is refused (checked with a
+  stand-in for `requestPictureInPicture()` that refuses like Chrome without user activation), and so is a tap whose
+  activation something else used up first: with Full screen remembered on and the page not in full screen, the ride
+  screen's full-screen request did, until the row was marked `data-chooser` (Where).
+- **Not known — to try on the phone (Appendix B):** whether Chrome on Android offers the picture-in-picture API to a
+  page at all (`document.pictureInPictureEnabled`; if not, the row stays disabled with its reason), in a tab and in
+  the installed app; whether the small window stays on top while YouTube or Netflix plays full screen; whether Android
+  keeps Momentum running meanwhile — if it pauses or freezes the page, the window keeps its last frame, and a frozen
+  page records nothing (§7.11: the gap becomes paused time once it runs again); whether the bike's notifications still
+  arrive in the background (they move the numbers on when the timers are starved); and how big the window is (Android
+  chooses, by default about a quarter of the screen's short side; a pinch makes it bigger). A possible later route if
+  the API is missing on the phone: Android's own picture-in-picture for a full-screen video (play it full screen,
+  press Home) — not built.
+
+### 7.35 Zone colours (1.5, ARCHITECTURE §10 D31; Settings › App › Zone colours, §5.7)
+The light theme came with "an optional colour-blind palette for the zones". Zones never rely on colour alone (number,
+name and position, §12), but the charts and the zone-mix strips speak in colour, and so does a glance at the hero.
+- **Setting:** `settings.display.zoneColors` = `'standard'` (default: nobody sees a change) · `'cb'` (shown as
+  "Colour-blind friendly"). `mergeSettings` turns anything else into `'standard'`; backups carry it like every setting.
+- **Painting:** `js/app.js` keeps `<html data-zones="standard|cb">` in step with the setting: when the settings load
+  (before the first view; the shell shows no zone colour before that, so there is no mirror and no inline script) and
+  whenever they change. The CSS keys only off `data-zones="cb"`, under either theme. A switch applies at once
+  everywhere, the live ride included, with no animation of its own; nothing reloads, no ride state changes.
+- **What follows it:** every zone colour — the hero's glow, border, zone pill and zone bar, the `.ztag` on a heart-rate
+  tile, the zone goal's tile on Ride home and the goal sheet's swatches, Time in zones, the History zone-mix strips,
+  the summary's confetti and every chart (live trend and lanes, the ride chart, minutes per week): charts read the
+  tokens at every draw, and `js/ui/charts.js` redraws every live chart when `data-zones` changes, as it does for
+  `data-theme` (§7.23). Anything new that draws zone colours reads the tokens and never copies their values; another
+  document that shows them (a picture-in-picture window, for example) copies `data-theme` and `data-zones` from the main
+  `<html>`.
+- **The palette:** the Okabe–Ito colours (Okabe & Ito, "Color Universal Design"), chosen to stay apart for colour-blind
+  readers, in the order of the standard zones — grey · blue · bluish green · yellow · orange · crimson (Okabe–Ito's
+  vermilion, moved towards red) · violet (its reddish purple, moved towards blue) — so the zones keep their familiar
+  look and their order from cool to hot; heart-rate zones keep the standard mapping (HR Z4 = power Z5's fill, HR Z5 =
+  power Z6's). What changes is lightness. Protanopia and deuteranopia see green, yellow, orange and red as one
+  yellow-brown, and tritanopia sees blue like green and orange like red, so wherever one of them would merge two
+  neighbours, the two also differ in lightness: in the dark theme yellow (L* 89) → orange (67) → crimson (51) step down
+  and blue (55) → bluish green (75) step up; in the light theme blue and orange go deep (L* 40) between neighbours at
+  57–58.
+- **The light theme's two white-text fills:** #0A0C10 text needs a fill of luminance ≥ .19 and 3:1 against the page
+  allows ≤ .27, so with dark text alone every light fill sits at one lightness (L* 51–59) — and at one lightness no hue
+  keeps yellow, orange and red apart for deuteranopia (the standard light palette's Z4 and Z5 are 1.9 ΔE00 apart for
+  it). So Z2 (deep blue) and Z5 (burnt orange), and with them HR Z2 and HR Z4, take deep fills with white text. In this
+  palette text and icons on a fill take the zone's own `--pz*-on` / `--hz*-on` (#0A0C10, or #FFFFFF on those two), and
+  the `.zone-pill__n` inner pill is a 1.5 px outline in the text colour instead of the white lift, which would drop
+  white text below 4.5:1. The dark palette keeps #0A0C10 on every fill.
+- **No zone** (minutes without zone data) sits under the lowest zone with minutes in the minutes-per-week columns and
+  comes last in a zone-mix strip, right after the last zone with time — any power or heart-rate zone (a heart-rate
+  strip can end "HR Z5 · no zone" when the hands left the grips) — so it is kept apart from every zone: unchanged in
+  the dark theme, #4B505C in the light one, well below the Z1 grey (the standard light palette's no zone and Z1 are
+  near twins). That is also why the dark crimson leans towards vermilion: with more blue in it, protanopia saw it as
+  the same dark grey as no zone.
+- **The check** (`tests/zones.test.mjs`; the tables below are recomputed on every run and must match digit for
+  digit): every pair that can sit side by side — Z1 / Z2 … Z6 / Z7, HR Z3 / Z4 (power Z3 / Z5; the other heart-rate
+  neighbours are power neighbours) and each zone next to no zone (Z1 … Z7 / no zone; the heart-rate fills are power
+  fills) — is at least **15 ΔE00** (CIEDE2000) apart in normal vision and as simulated for protanopia, deuteranopia
+  and tritanopia at full severity, with two models applied in linear sRGB: Machado, Oliveira & Fernandes 2009 for all
+  three, and Viénot, Brettel & Mollon 1999 (protan, deutan) / Brettel, Viénot & Mollon 1997 (tritan) as a
+  cross-check; real zone-mix strips (`zmixModel`) are checked segment by segment too. In normal vision any two zones
+  are ≥ 15 apart. For comparison, the Okabe–Ito set's own closest pairs are 10.9–12.2 apart (with Machado 2009), and
+  the standard palettes fall to 9.0 (dark) and 1.8 (light). Every rule of §2.3 holds in both themes: text on fills
+  ≥ 4.5:1, fills ≥ 3:1 against the cards and the page, text-1, text-2 and the est. tag ≥ 4.5:1 on the hero glow.
+- **What it can't do:** a dichromat sees two dimensions of colour, not three, so some zones that never touch still
+  look alike to one of them — the Z1 grey and the Z7 violet for tritanopia, and in the dark theme the Z2 blue and the
+  Z7 violet for protanopia. That is why every zone also carries its number and name and keeps its place in the zone
+  bar, the columns and the strips (§12).
+
+Pasted verbatim as section 1c of `css/app.css`, right after the light theme (§2.1.1):
+```css
+/* Colour-blind zone colours (1.5, UX §7.35, ARCHITECTURE §10 D31). <html data-zones> holds Settings › App › Zone
+   colours: js/app.js sets "standard" or "cb" when the settings load or change, and the charts redraw. "cb" swaps every
+   power and heart-rate zone token, in both themes, for the Okabe–Ito hues in the standard zone order, with a lightness
+   step wherever protanopia, deuteranopia or tritanopia would merge two neighbours (tests/zones.test.mjs simulates all
+   three and holds every fill to the §2.3 contrast rules). Heart-rate zones reuse the power fills as in the standard
+   palette (HR Z4 = power Z5, Z5 = power Z6). "No zone" sits under Z1 in the minutes-per-week columns and comes right
+   after the last zone with time in a zone-mix strip, so it stays apart from every zone. Text and icons on a fill take
+   that zone's --pz*-on: #0A0C10, or white on the light theme's two deep fills (Z2 and Z5), so the "Z3" inner pill
+   becomes an outline in the text colour. */
+html[data-zones="cb"] {
+  /* ── Power zones: Okabe–Ito hues; yellow → orange → crimson step down in lightness ── */
+  --pz1: #8F9399; --pz1-rgb: 143 147 153; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
+  --pz2: #3F87D5; --pz2-rgb: 63 135 213;  --pz2-on: #0A0C10; /* Z2 Endurance · blue                       */
+  --pz3: #33CFA8; --pz3-rgb: 51 207 168;  --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
+  --pz4: #FCE115; --pz4-rgb: 252 225 21;  --pz4-on: #0A0C10; /* Z4 Threshold · yellow                     */
+  --pz5: #E1903F; --pz5-rgb: 225 144 63;  --pz5-on: #0A0C10; /* Z5 VO2 max   · orange                     */
+  --pz6: #D6465A; --pz6-rgb: 214 70 90;   --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz7: #A88AF3; --pz7-rgb: 168 138 243; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
+
+  /* ── Heart-rate zones: the power fills, as in the standard palette ─── */
+  --hz1: #8F9399; --hz1-rgb: 143 147 153; --hz1-on: #0A0C10; /* Z1 Very light = power Z1                  */
+  --hz2: #3F87D5; --hz2-rgb: 63 135 213;  --hz2-on: #0A0C10; /* Z2 Light      = power Z2                  */
+  --hz3: #33CFA8; --hz3-rgb: 51 207 168;  --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
+  --hz4: #E1903F; --hz4-rgb: 225 144 63;  --hz4-on: #0A0C10; /* Z4 Hard       = power Z5                  */
+  --hz5: #D6465A; --hz5-rgb: 214 70 90;   --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --c-no-zone: #5F6678;                  /* minutes without zone data: as in the standard dark palette   */
+}
+html[data-theme="light"][data-zones="cb"] {
+  /* ── Power zones: #0A0C10 text, but white on two deep fills (black would pin all seven to one lightness) ── */
+  --pz1: #848A93; --pz1-rgb: 132 138 147; --pz1-on: #0A0C10; /* Z1 Recovery  · grey                       */
+  --pz2: #2D5AB1; --pz2-rgb: 45 90 177;   --pz2-on: #FFFFFF; /* Z2 Endurance · deep blue, white text      */
+  --pz3: #009C7E; --pz3-rgb: 0 156 126;   --pz3-on: #0A0C10; /* Z3 Tempo     · bluish green               */
+  --pz4: #B48400; --pz4-rgb: 180 132 0;   --pz4-on: #0A0C10; /* Z4 Threshold · ochre                      */
+  --pz5: #9C4503; --pz5-rgb: 156 69 3;    --pz5-on: #FFFFFF; /* Z5 VO2 max   · burnt orange, white text   */
+  --pz6: #ED4E66; --pz6-rgb: 237 78 102;  --pz6-on: #0A0C10; /* Z6 Anaerobic · crimson                    */
+  --pz7: #9C6CF0; --pz7-rgb: 156 108 240; --pz7-on: #0A0C10; /* Z7 Sprint    · violet                     */
+
+  /* ── Heart-rate zones ─────────────────────────────────────────────────── */
+  --hz1: #848A93; --hz1-rgb: 132 138 147; --hz1-on: #0A0C10; /* Z1 Very light = power Z1                  */
+  --hz2: #2D5AB1; --hz2-rgb: 45 90 177;   --hz2-on: #FFFFFF; /* Z2 Light      = power Z2                  */
+  --hz3: #009C7E; --hz3-rgb: 0 156 126;   --hz3-on: #0A0C10; /* Z3 Moderate   = power Z3                  */
+  --hz4: #9C4503; --hz4-rgb: 156 69 3;    --hz4-on: #FFFFFF; /* Z4 Hard       = power Z5                  */
+  --hz5: #ED4E66; --hz5-rgb: 237 78 102;  --hz5-on: #0A0C10; /* Z5 Maximum    = power Z6                  */
+  --c-no-zone: #4B505C;                  /* well below the Z1 grey it sits under (≥3:1)                  */
+}
+/* Text and icons on a zone fill (.zone-pill, .ztag, the zone goal's icon tile) take that zone's own colour. */
+html[data-zones="cb"] [data-zone="p1"] { --zone-on: var(--pz1-on); }
+html[data-zones="cb"] [data-zone="p2"] { --zone-on: var(--pz2-on); }
+html[data-zones="cb"] [data-zone="p3"] { --zone-on: var(--pz3-on); }
+html[data-zones="cb"] [data-zone="p4"] { --zone-on: var(--pz4-on); }
+html[data-zones="cb"] [data-zone="p5"] { --zone-on: var(--pz5-on); }
+html[data-zones="cb"] [data-zone="p6"] { --zone-on: var(--pz6-on); }
+html[data-zones="cb"] [data-zone="p7"] { --zone-on: var(--pz7-on); }
+html[data-zones="cb"] [data-zone="h1"] { --zone-on: var(--hz1-on); }
+html[data-zones="cb"] [data-zone="h2"] { --zone-on: var(--hz2-on); }
+html[data-zones="cb"] [data-zone="h3"] { --zone-on: var(--hz3-on); }
+html[data-zones="cb"] [data-zone="h4"] { --zone-on: var(--hz4-on); }
+html[data-zones="cb"] [data-zone="h5"] { --zone-on: var(--hz5-on); }
+/* The "Z3" inner pill: an outline in the text colour instead of the white lift, which fails under white text. */
+html[data-zones="cb"] .zone-pill__n { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+/* Settings › App › Zone colours: Z1–Z7 in the palette in use, under the row's text (§5.7). */
+.list-row__main > .zmix { margin-top: 6px; }
+```
+
+The two palettes (fill · text on it · CIELAB lightness; `tests/zones.test.mjs` reads them from `css/app.css`):
+
+| Zone | Dark theme | Light theme |
+|---|---|---|
+| Z1 Recovery · HR Z1 | #8F9399 · #0A0C10 · L* 61 | #848A93 · #0A0C10 · L* 57 |
+| Z2 Endurance · HR Z2 | #3F87D5 · #0A0C10 · L* 55 | #2D5AB1 · #FFFFFF · L* 40 |
+| Z3 Tempo · HR Z3 | #33CFA8 · #0A0C10 · L* 75 | #009C7E · #0A0C10 · L* 57 |
+| Z4 Threshold | #FCE115 · #0A0C10 · L* 89 | #B48400 · #0A0C10 · L* 58 |
+| Z5 VO2 max · HR Z4 | #E1903F · #0A0C10 · L* 67 | #9C4503 · #FFFFFF · L* 40 |
+| Z6 Anaerobic · HR Z5 | #D6465A · #0A0C10 · L* 51 | #ED4E66 · #0A0C10 · L* 57 |
+| Z7 Sprint | #A88AF3 · #0A0C10 · L* 64 | #9C6CF0 · #0A0C10 · L* 56 |
+| No zone | #5F6678 · L* 43 | #4B505C · L* 34 |
+
+How far apart the neighbours, and no zone next to each zone, stay (ΔE00, CIEDE2000) in normal vision and as each
+dichromacy sees them at full severity — Machado 2009, then the Viénot 1999 / Brettel 1997 cross-check; every value
+≥ 15:
+
+| Pair | normal | protan (Machado) | deutan (Machado) | tritan (Machado) | protan (Viénot) | deutan (Viénot) | tritan (Brettel) |
+|---|---|---|---|---|---|---|---|
+| Dark · Z1 / Z2 | 19.9 | 19.5 | 21.6 | 19.3 | 20.6 | 22.1 | 19.0 |
+| Dark · Z2 / Z3 | 40.1 | 39.2 | 33.2 | 17.5 | 43.8 | 35.0 | 16.2 |
+| Dark · Z3 / Z4 | 36.7 | 22.9 | 29.2 | 41.6 | 22.6 | 29.7 | 46.1 |
+| Dark · Z4 / Z5 | 27.9 | 20.0 | 16.1 | 20.3 | 20.8 | 16.3 | 18.4 |
+| Dark · Z5 / Z6 | 32.3 | 26.3 | 15.5 | 15.5 | 27.6 | 15.8 | 15.5 |
+| Dark · Z6 / Z7 | 34.1 | 38.3 | 45.1 | 35.3 | 38.9 | 50.7 | 31.5 |
+| Dark · HR Z3 / Z4 | 46.4 | 19.2 | 22.0 | 60.3 | 18.3 | 22.7 | 54.5 |
+| Dark · Z1 / no zone | 18.3 | 17.9 | 18.5 | 17.7 | 18.2 | 18.6 | 17.6 |
+| Dark · Z2 / no zone | 20.5 | 20.6 | 18.6 | 21.2 | 20.5 | 19.6 | 19.8 |
+| Dark · Z3 / no zone | 40.1 | 36.5 | 30.3 | 34.8 | 38.9 | 31.1 | 32.5 |
+| Dark · Z4 / no zone | 55.1 | 53.7 | 55.7 | 43.7 | 56.3 | 58.1 | 43.5 |
+| Dark · Z5 / no zone | 40.5 | 39.3 | 43.7 | 37.0 | 40.9 | 46.2 | 35.7 |
+| Dark · Z6 / no zone | 31.7 | 16.3 | 30.4 | 33.4 | 16.3 | 33.4 | 32.1 |
+| Dark · Z7 / no zone | 25.2 | 25.9 | 25.6 | 23.9 | 25.6 | 26.3 | 20.3 |
+| Light · Z1 / Z2 | 24.4 | 24.3 | 27.2 | 21.0 | 26.1 | 27.4 | 22.7 |
+| Light · Z2 / Z3 | 41.9 | 39.2 | 32.7 | 19.7 | 44.3 | 34.2 | 17.2 |
+| Light · Z3 / Z4 | 37.9 | 19.1 | 24.5 | 49.1 | 19.0 | 24.8 | 47.1 |
+| Light · Z4 / Z5 | 25.5 | 20.1 | 17.1 | 19.2 | 20.9 | 17.2 | 19.2 |
+| Light · Z5 / Z6 | 28.8 | 20.5 | 19.5 | 17.1 | 20.8 | 19.4 | 17.5 |
+| Light · Z6 / Z7 | 32.5 | 35.6 | 48.1 | 32.1 | 36.2 | 54.3 | 28.0 |
+| Light · HR Z3 / Z4 | 52.2 | 28.4 | 24.9 | 60.7 | 28.7 | 25.1 | 55.0 |
+| Light · Z1 / no zone | 22.4 | 22.4 | 22.3 | 22.2 | 22.4 | 22.3 | 22.2 |
+| Light · Z2 / no zone | 17.6 | 19.0 | 18.6 | 16.1 | 19.6 | 19.6 | 15.6 |
+| Light · Z3 / no zone | 34.4 | 30.1 | 22.5 | 30.4 | 32.1 | 23.1 | 27.4 |
+| Light · Z4 / no zone | 40.9 | 39.2 | 42.9 | 35.0 | 41.1 | 44.5 | 33.9 |
+| Light · Z5 / no zone | 31.6 | 29.9 | 33.0 | 27.8 | 31.2 | 34.8 | 27.1 |
+| Light · Z6 / no zone | 37.1 | 18.4 | 37.0 | 35.7 | 17.3 | 38.8 | 36.7 |
+| Light · Z7 / no zone | 28.5 | 29.6 | 29.0 | 27.0 | 28.7 | 30.3 | 21.1 |
+
+Contrast of the colour-blind palette (WCAG 2.x, computed as in §2.3.1; text ≥ 4.5:1, graphics ≥ 3:1):
+
+| Pair (colour-blind palette) | Foreground | Background | Ratio |
+|---|---|---|---|
+| Dark: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
+| Dark: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #F3F5F9 | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #3F212B / #35304D | 11.76 / 12.31 / 10.55 / 9.22 / 11.27 / 13.14 / 11.44 |
+| Dark: text-2 on the hero glow, Z1 … Z7 | #A8AFBD | #2F3239 / #1D3046 / #1B3F3C / #47431C / #413225 / #3F212B / #35304D | 5.83 / 6.10 / 5.23 / 4.57 / 5.58 / 6.51 / 5.67 |
+| Dark: est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #FFC56B | #484136 / #383F41 / #364D39 / #5D501C / #584124 / #56322A / #4D3F48 | 6.45 / 6.88 / 5.91 / 5.12 / 6.12 / 7.13 / 6.34 |
+| Dark: fills Z1 … Z7 vs s-1 (also what the zone-bar marker's s-1 halo meets) | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | #14171E | 5.81 / 4.81 / 9.08 / 13.59 / 7.06 / 4.17 / 6.49 |
+| Dark: fills Z1 … Z7 vs bg | #8F9399 / #3F87D5 / #33CFA8 / #FCE115 / #E1903F / #D6465A / #A88AF3 | #0A0C10 | 6.34 / 5.25 / 9.91 / 14.84 / 7.70 / 4.55 / 7.08 |
+| Dark: no zone vs s-1 / bg | #5F6678 | #14171E / #0A0C10 | 3.12 / 3.41 |
+| Light: text on the fills Z1 … Z7 (each zone's `--pz*-on`) | #0A0C10 / #FFFFFF / #0A0C10 / #0A0C10 / #FFFFFF / #0A0C10 / #0A0C10 | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | 5.63 / 6.54 / 5.64 / 5.82 / 6.43 / 5.48 / 5.42 |
+| Light: text-1 on the hero glow (zone at `--hero-glow` over s-1), Z1 … Z7 | #11141B | #E4E5E7 / #D1DBEE / #C7E9E3 / #EFE4C7 / #E9D6C8 / #FBD8DD / #E9DFFC | 14.62 / 13.23 / 14.21 / 14.56 / 13.09 / 14.01 / 14.41 |
+| Light: text-2 on the hero glow, Z1 … Z7 | #4A5160 | #E4E5E7 / #D1DBEE / #C7E9E3 / #EFE4C7 / #E9D6C8 / #FBD8DD / #E9DFFC | 6.32 / 5.72 / 6.14 / 6.29 / 5.66 / 6.06 / 6.23 |
+| Light: est tag on the hero glow (est on est-soft over the glow), Z1 … Z7 | #7A4700 | #E9DBC3 / #D9D3C9 / #D1DFC0 / #F2DBA9 / #EDCFAA / #FCD1BB / #EDD7D4 | 5.64 / 5.17 / 5.51 / 5.67 / 5.17 / 5.49 / 5.60 |
+| Light: fills Z1 … Z7 vs s-1 (also what the zone-bar marker's s-1 halo meets) | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | #FFFFFF | 3.48 / 6.54 / 3.47 / 3.36 / 6.43 / 3.57 / 3.61 |
+| Light: fills Z1 … Z7 vs bg | #848A93 / #2D5AB1 / #009C7E / #B48400 / #9C4503 / #ED4E66 / #9C6CF0 | #F2F4F7 | 3.16 / 5.94 / 3.15 / 3.05 / 5.84 / 3.24 / 3.28 |
+| Light: no zone vs s-1 / bg | #4B505C | #FFFFFF / #F2F4F7 | 8.07 / 7.33 |
+
+Notes: the inner number pill's text sits on the fill itself (its outline is decorative), so the "text on the fills"
+rows cover it. The zone-bar marker keeps its 2 px surface-1 halo, so it stands out on deep and bright fills alike; in
+the light theme the text-1 marker also meets every dark-text fill at ≥ 3:1 on its own. **Decorative (exempt)** as in
+§2.3: the unlit zone-bar segments (28 % tints of these fills), card hairlines, chart grid lines.
+
+### 7.34 Scenic video rides (1.5, ARCHITECTURE §10 D30; Ride home §5.1.5–5.1.6, live §5.2.9, 5.2.11)
+The rider asked for "a YouTube cycling video that speeds up and slows down with your pedalling" — knowing it "needs
+internet, and YouTube may show ads". Any YouTube video can be used: the rider pastes its link.
+- **Settings** (`settings.scenic`, CONTRACT_CHANGES §1.1–1.2): `scenic.videoId` — the video of the next ride, null for
+  none; `scenic.recent` — the last five videos used, `{ id, title }`, newest first (a title is learned from the player
+  the first time a ride plays the video, only once the player's data names that video — right after another video is
+  cued it still describes the previous one); `scenic.refKmh` — the video speed, 15–35 km/h, default 25. Backups carry
+  them like every setting; nothing else is kept (no position, no thumbnail).
+- **The link** (the pure `parseVideoLink()` of `js/ride/scenic.js`): youtube.com, www., m. and music.youtube.com
+  `watch?v=`, `youtu.be/`, `shorts/`, `embed/`, `live/` and `v/` links and youtube-nocookie.com `embed/` links, with or
+  without https://, other parameters ignored (`t=`, `si=`, `list=`, `feature=`); in a longer shared text, the first
+  YouTube address, without the brackets, quotes or full stop around it ("(youtu.be/…)." works). The id is 11 characters
+  of A–Z, a–z, 0–9, - and _. Not a YouTube address → `video.err.notYoutube`; a YouTube address that is not one video (a
+  channel, a playlist — `embed/videoseries` too —, a search, a broken id) → `video.err.noVideo`.
+- **Choosing:** the video sheet (§5.1.6), from the Today card's "Video…" chip or the ride menu's "Scenic video". The
+  video picked — a pasted link or a recent row — becomes `scenic.videoId` and moves to the top of the recent list (a
+  sixth video drops the oldest); "No video" sets it to null; Remove deletes a recent row (the chosen one: no video). On
+  Ride home this is for the next ride; during a ride it applies at once: another video loads in the Video page (from its
+  start), No video takes the page away (the live view is rebuilt without it; the ride is untouched and Main shows), and
+  a video chosen in a ride without one adds the page and shows it.
+- **The rate follows the ride speed** — LiveStats `speed`, the speed tile's (on the TEB6 the console's, cadence ×
+  0.258 km/h, D2): rate = speed (the mean of this stretch of pedalling over the last 3 s) ÷ the video speed, snapped to
+  the nearest rate the player offers (`getAvailablePlaybackRates()`, typically 0.25 · 0.5 · 0.75 · 1 · 1.25 · 1.5 ·
+  1.75 · 2; beyond the ends the end holds; an exact midpoint takes the lower), changed **at most every 2 s**, and kept
+  unless the new rate is nearer by more than **0.03** — a speed hovering at a midpoint never flaps. 23 km/h on a 25 km/h
+  video → 1×, 31 km/h → 1.25×, 13 km/h → 0.5×. A bike without speed plays at 1×; a video with one rate (a live stream)
+  says `video.single`. The rate is sent again, at the same pace, when the player reports another one (after an ad).
+- **The video speed** (`scenic.refKmh`) is the speed at which the video plays at 1× — "how fast the ride in the video
+  goes" (filmed rides are mostly 20–30 km/h). Whole km/h 15–35, default 25 (97 rpm on the TEB6); in imperial whole mph
+  10–21, stored in km/h to the metre per hour (25 km/h shows 16 mph). A change applies at once, mid-ride too.
+- **Play or pause** (`shouldPlay()`): the video plays while you pedal (§7.1: cadence ≥ 10 rpm, or power ≥ 10 W on a
+  bike without cadence; it stops under 5 rpm / at 5 W and in between nothing changes) and the ride is riding — or
+  auto-paused (the short-stop banner or the sheet), which pedalling ends anyway, so it starts at once rather than 2 s
+  later. It pauses at once when you stop pedalling (not 3 s later with the auto-pause), when the ride is paused by a tap
+  (Resume first: the scenery never runs ahead of the ride), when the bike drops (no cadence), when the page is hidden,
+  when the window has no room for the player (`video.small`), and when the ride ends. A play or pause the player did not
+  follow is sent again after 2 s.
+- **Sound:** off at every ride start (the iframe starts muted); the Sound chip turns the video's own sound on for this
+  ride. Voice cues and alerts stay easy to hear: while `speechSynthesis` speaks, the video's volume is 30 %, otherwise
+  100 %. The app's sounds play over it as before.
+- **A rebuilt live view** (the Diagnostics round trip, a video added or removed) keeps the video where it was and the
+  Sound choice; a reload starts the video again from its start.
+- **Status line** (`statusOf()`): `video.small` (no room for the player) · `video.loading` (until the player is ready)
+  · `video.ended` · `video.paused` (paused by a tap) · `video.pedal` (not pedalling) · `video.playing` (1×) /
+  `video.playingRate` ("Playing at 1.25×") / `video.single`. Never `aria-live`.
+- **Problems** — the screen shows the message, the ride goes on, and `#sr-live` says `video.srError` once per problem:
+  offline when the video should load (`navigator.onLine` false, or the script fails offline) → `video.offline.title` /
+  `.body`, no button: the page loads the video by itself on the `online` event · the API script fails or YouTube does
+  not answer within **15 s**, or the player itself is not ready **30 s** after the API came (the network failed in
+  between; offline then → the offline message) → `video.failed.*` + `common.tryAgain` (a player that gets ready later
+  still clears the message and plays) · errors 101 and 150 (the owner allows no embedding; YouTube also answers 150
+  for some missing videos, so the words name both) → `video.blocked.*` + `video.choose` · 2 and
+  100 (no such video, private or removed) → `video.missing.*` +
+  `video.choose` · 5, 153 and any other (the player itself) → `video.broken.*` + `common.tryAgain` + `video.choose`.
+  The video's end → `video.ended` + `video.again` (from its start) + `video.choose`.
+- **Privacy** (D30): `https://www.youtube.com/iframe_api` is loaded only when a live ride has a video — never on Ride
+  home, in the sheet or in a ride without one — and the player is served from `https://www.youtube-nocookie.com`
+  (privacy-enhanced mode). YouTube gets what any embedded player sends — the video id, the page's origin as the referrer
+  and the player's own requests — and nothing else: no name, no ride data, no title look-ups, no thumbnails. The service
+  worker never caches YouTube (other origins pass through it). The app shell works offline; the video needs internet.
+- **YouTube's embed rules:** a player viewport of at least 200 × 200 px (§5.2.11), nothing drawn over it while it plays,
+  and its own controls for ads (Skip). Its keyboard is off (`disablekb`): the pedals drive it.
+- **Demo rides** play videos too (they count toward nothing anyway, §7.16).
+- **Not in 1.5:** keeping a video's position from one ride to the next, a video per goal, searching YouTube inside
+  Momentum.
+
 ---
 
 ## 8. Feedback events
@@ -3749,7 +4209,8 @@ plus the interval alert's own vibration, which the rider chooses (§7.19).
 Voice: `speechSynthesis` in the page language, rate 1.0, **off by default**; queued utterances older than 5 s are
 dropped; a new utterance never interrupts a lap or goal message. All three are unlocked inside the first Connect /
 Start ride / Demo / Get started tap (resume the `AudioContext`, speak an empty utterance). Nothing plays while the
-page is hidden.
+page is hidden. 1.5: a scenic video's own sound (off unless the rider turns it on) drops to 30 % while the voice
+speaks (§7.34).
 
 | Event | Sound (default on) | Haptic (default on) | Voice (default off) | Visual | Rate limit |
 |---|---|---|---|---|---|
@@ -3779,11 +4240,14 @@ page is hidden.
 | Workout countdown (the last 3 s of a step) | `count`: 880 Hz, 60 ms, at 3, 2 and 1 s left | — | — | the panel's countdown | once per second |
 | Workout done | `done`: 523 → 659 → 784 → 1047 Hz | 80-60-80 ms | "Workout done." | cue toast `wo.cue.done`; the panel; `#sr-live` | once per ride |
 | Pedalling beat (1.3, its own switch, default off) | `beat`: a 1320 Hz triangle tick of about 40 ms, one per pedal revolution at the middle of the step's cadence range | — | — | the panel's switch | while riding a step with a cadence target |
+| Floating numbers opened (1.5, §7.33; closing them is silent) | — | — | — | toast `float.on`; the floating window | — |
+| Floating window didn't open (1.5, §7.33) | — | — | — | error toast `float.failed` | — |
 | Level changed (stepper / picker) | — | 10 ms | — | value | — |
 | Long-press explain opened | — | 10 ms | — | sheet | — |
 | Error toast / failed action | 220 Hz, 200 ms | — | — | toast | once / 10 s |
 | Race: you take / lose the lead (1.4, §7.28) | — | — | "You're ahead of your past self." / "Your past self is ahead." (Spoken updates) | the race chip; `#sr-live` | the first once a side leads; not in the first minute; ≥ 60 s apart; none after the race's end |
 | Race: the end — the ghost stopped first, or you reached the line (1.4, §7.28) | — | — | — | cue toast "Your past self stopped here · 0.07 km ahead" / "You 18:20 · best 18:42"; `#sr-live` | once per ride |
+| Scenic video problem (1.5, §7.34: offline, YouTube not loading, a video that can't play) | — | — | — | the Video page's message; `#sr-live` `video.srError` | once per problem |
 
 Rules: coach cues (halfway, final stretch, drift, live PR, weekly goal) are not fired in the first **60 s** of a ride
 and are at least **60 s** apart from each other (lap, goal-complete and connection events are exempt). Any one event
@@ -3963,6 +4427,9 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `lock.toast` | Locked — hold the lock for 1 second |
 | `lock.dialogTitle` / `lock.unlock` / `lock.keep` | Unlock the screen? / Unlock / Keep locked |
 | `menu.title` / `menu.lock` / `menu.goal` / `menu.strap` / `menu.sounds` / `menu.voice` / `menu.fullscreen` / `menu.diag` / `menu.discard` | Ride / Lock screen / Change goal / Heart-rate strap / Sounds / Spoken updates / Full screen / Help & diagnostics / Discard ride |
+| `float.menu` | Floating numbers (experimental) |
+| `float.sub` / `float.stop` / `float.na` | Your numbers in a small window over a video / Stop floating numbers / This browser can't show a floating window. |
+| `float.on` / `float.failed` | Floating numbers on. Switch to your video — they stay on top. / The floating window didn't open. Try again — your ride is safe. |
 | `conn.status` / `conn.connected` / `conn.reconnecting` | Status / Connected / Reconnecting (attempt {n}) |
 | `conn.lastData` / `conn.lastDataValue` / `conn.battery` / `conn.batteryValue` | Last data / {s} s ago / Battery / {n} % |
 | `conn.power` / `conn.powerEst` / `conn.powerBike` | Power / estimated from cadence × knob level / from the bike |
@@ -4327,6 +4794,8 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.about` / `set.privacy` | About & privacy / No account. Your rides never leave this phone. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
+| `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |
+| `set.app.zoneColors.standard` / `.cb` | Standard / Colour-blind friendly |
 | `valid.high` / `valid.low` | That looks high — check it? / That looks low — check it? |
 
 ### 9.11 Onboarding
@@ -4547,6 +5016,53 @@ The card on Ride home (`js/ui/coach-card.js`) and the reasons `js/ride/coach.js`
 | `coach.why.fresh` / `.rested` / `.steady` | You're fresh: time for some effort. / After two easier days, time for some effort. / A steady ride keeps the wheel turning. |
 | `coach.wo.steady` / `coach.wo.steadyNote` | Steady {n} / Steady, comfortable pedalling to catch up on your week. {n} minutes. |
 
+### 9.19 Scenic video rides (1.5, §5.1.5–5.1.6, §5.2.9, 5.2.11, §7.34)
+
+| Key | Text |
+|---|---|
+| `video.chip` | Video… |
+| `video.title` | Scenic video |
+| `video.lead` | A YouTube cycling video that speeds up and slows down with your pedalling. Needs internet, and YouTube may show ads. |
+| `video.link` | YouTube link |
+| `video.linkPh` | https://youtu.be/… |
+| `video.linkHint` | In YouTube, tap Share, then Copy link, and paste it here. |
+| `video.use` | Use this video |
+| `video.err.notYoutube` | That isn't a YouTube link. |
+| `video.err.noVideo` | That link doesn't open one video. Copy the link of the video itself. |
+| `video.recent` | Recent videos |
+| `video.untitled` | YouTube video {id} |
+| `video.remove` | Remove |
+| `video.removeAria` | Remove {title} |
+| `video.off` | No video |
+| `video.speed` | Video speed |
+| `video.speedHelp` | How fast the ride in the video goes. Pedal this fast and it plays at normal speed; faster speeds it up. |
+| `video.setToast` | The video plays on your next ride. |
+| `video.offToast` | Your next ride has no video. |
+| `video.page` | Video |
+| `video.sound` | Sound |
+| `video.soundAria` | Video sound |
+| `video.loading` | Loading the video… |
+| `video.pedal` | Pedal to play the video. |
+| `video.paused` | The video waits while your ride is paused. |
+| `video.playing` | Playing at normal speed |
+| `video.playingRate` | Playing at {rate}× |
+| `video.single` | This video plays at one speed only. |
+| `video.ended` | The video has ended. |
+| `video.small` | Make the window taller to see the video. |
+| `video.again` | Play again |
+| `video.choose` | Choose another video |
+| `video.offline.title` | No internet connection |
+| `video.offline.body` | The video needs internet. Your ride goes on without it, and the video loads once you're online again. |
+| `video.failed.title` | YouTube didn't load |
+| `video.failed.body` | Your ride goes on without the video. Check your internet connection, then try again. |
+| `video.blocked.title` | This video can't play here |
+| `video.blocked.body` | Its owner may allow it only on YouTube, or it may be private or removed. Your ride goes on — choose another video. |
+| `video.missing.title` | This video isn't available |
+| `video.missing.body` | It may be private or removed. Your ride goes on — choose another video. |
+| `video.broken.title` | The video stopped |
+| `video.broken.body` | The YouTube player ran into a problem. Your ride goes on — try again, or choose another video. |
+| `video.srError` | The video can't play. Your ride goes on. |
+
 ---
 
 ## 10. Charts
@@ -4674,7 +5190,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-trophy` | cup | PR medal, records |
 | `i-flag` | flag on a pole | Lap button, laps |
 | `i-pause` / `i-play` / `i-stop` (`.ic--fill`) | two bars / triangle / rounded square | ride controls, Start ride, Hold to finish, Demo ride, short-stop banner, paused header sub-line |
-| `i-play-circle` | triangle in a circle | demo bike chip |
+| `i-play-circle` | triangle in a circle | demo bike chip; scenic video (1.5): ride-menu row, Video page, "Use this video" |
 | `i-check` / `i-close` / `i-more` | check / X / three horizontal dots | chips, "Ride saved", "Installed", storage "protected", top bars, install card ✕, ride menu chip |
 | `i-plus` / `i-minus` | + / − | steppers |
 | `i-chevron-right` / `i-chevron-left` / `i-chevron-down` | chevrons | list rows, month navigation, `<details>` |
@@ -4687,10 +5203,10 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-sparkle` | four-point star | insight card |
 | `i-install` | phone with a down arrow | install card and row |
 | `i-refresh` | circular arrow | reconnect, update, recalculate |
-| `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome |
+| `i-download` / `i-upload` / `i-share` / `i-copy` / `i-external` | tray-arrow down / up / share box / two sheets / box with arrow | backup, restore, export, copy link / report, open in Chrome, the ride menu's Floating numbers (1.5) |
 | `i-image` | picture frame with a sun and a hill line | "Share picture" rows (1.4, §7.32) |
 | `i-edit` / `i-trash` | pencil / bin | rename, delete, discard |
-| `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows |
+| `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows; the Video page's Sound chip (1.5) |
 | `i-fullscreen` | four corner brackets | full-screen row |
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
 | `i-weight` | bathroom scale | onboarding weight label |
@@ -4731,7 +5247,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 ## 12. Accessibility
 
 - **Contrast:** every text pair ≥ 4.5:1 and every meaningful non-text mark ≥ 3:1 (§2.3, computed; the light theme in
-  §2.3.1). Dark text on the gradient (5.60:1 worst point; 4.64:1 on the light theme's deeper sunset) — white on the
+  §2.3.1; the colour-blind zone colours, 1.5, in §7.35, where neighbouring zones also stay apart for protanopia,
+  deuteranopia and tritanopia). Dark text on the gradient (5.60:1 worst point; 4.64:1 on the light theme's deeper sunset) — white on the
   gradient is never used.
 - **Never colour alone:** zones always carry a number and name ("Z3 Tempo") and a marker position; status uses icon
   + dot + words; "est." is a word; deltas carry ▲ / ▼; PR / GOAL / DEMO are text badges; the selected state adds a
@@ -4754,7 +5271,7 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
     reconnected, goal complete, new personal best, ride saved, screen locked / unlocked, interval alerts (§7.19), a
     workout's step starts and its end (1.3, §7.24; the workout panel is a group with a 5-s label, §5.2.10).
     1.3 My workouts (§7.25) adds a workout saved, steps added by Repeat and a step moved; 1.4 the race's lead changes
-    and its end (§7.28).
+    and its end (§7.28); 1.5 a scenic video that can't play (§7.34).
   - Hold-to-finish and unlock have dialog fallbacks (activation without a hold); the hold buttons have
     `aria-describedby` hints ("Press and hold, or activate to confirm").
   - Sheets and dialogs: `role="dialog"`, `aria-modal="true"`, labelled by their title; focus is trapped and returned.
@@ -4776,6 +5293,12 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
 - **Timing:** nothing important lives only in a toast; Undo toasts last 10 s and every deletion asks first.
 - **Language:** `<html lang="en">`; numbers and dates via `Intl`; speech uses a voice matching `lang`.
 - **Forms:** labels are real `<label>`s; hints and errors are tied with `aria-describedby`; errors use icon + text.
+- **Scenic video (1.5, §5.2.11, §7.34):** the Video page's targets are ≥ 48 px (the Sound chip's hit area, the
+  message's `.btn--sm`, the sheet's 56 px rows and its Remove buttons); its pager dot is named "Video"; the Sound chip
+  is a toggle (`aria-pressed`, named "Video sound", which contains its visible word); the status line is plain text,
+  never `aria-live`, and a problem is announced once in `#sr-live`; the tiles keep the live view's accessible names and
+  explanations; the YouTube iframe keeps the player's own title, and its keyboard is off (the pedals drive it). Reduced
+  motion changes nothing on the page: it never animates, and the video plays only while the rider pedals, by choice.
 
 ---
 
@@ -4849,3 +5372,8 @@ Settings rows have no leading icons except navigation rows (Diagnostics, Help, A
   in 0.01 mile); FTMS stays metric.
 - The error text Chrome gives when a reconnect fails with Bluetooth switched off (drives the "Bluetooth is off"
   variant; if it can't be told apart, that variant never shows and the normal reconnecting variants apply).
+- 1.5 floating numbers (§7.33), on the phone, in a Chrome tab and in the installed app: is the ride menu's "Floating
+  numbers (experimental)" row enabled (else it says "This browser can't show a floating window.")? Does a tap open the
+  small window, and does it stay on top while YouTube plays full screen? Does its clock keep ticking for 5 minutes or
+  more meanwhile, and does the ride's moving time afterwards match? Does closing the small window (✕) turn the row back
+  to "Floating numbers (experimental)", and does finishing the ride close it?

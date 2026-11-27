@@ -14,7 +14,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 
 | Area | Change |
 |---|---|
-| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. 1.4 (D24): `goals.race` (the next ride's past self to race). |
+| Settings | v2 object: goals, knob levels / last level, power source + calibration %, speed / calorie source values, auto-lock, number size, full screen, demo flag, FTP source / date, HR-zone method, onboarding-skip flag, backup / FTP-dismiss memory. `powerScale` **REMOVED** (migrated). Dark theme only. 1.0.1 (D14): `display.layout` (the rider's Main-page slots, null = automatic) and `display.primary` time / distance. 1.2 (D18): `display.theme` dark / light / system replaces the top-level `theme`; localStorage mirror `momentum.theme`. 1.4 (D24): `goals.race` (the next ride's past self to race). 1.5 (D31): `display.zoneColors` standard / cb (the colour-blind zone colours, `<html data-zones>`); 1.5 (D30): `scenic` — the YouTube video of the next ride, the last five videos, the video speed. |
 | BLE | `lastErrorCode` (also set by failed reconnect attempts, e.g. `bt-off`), a 20 s connect budget with 3 quick retries, retry countdown (`reconnectAttempt`, `nextRetryAt`, `'retry'` event), `lastDataAt`, `canReconnect` + `reconnect()` (no chooser), `setRetryForever()` while a ride is active, heart-rate plausibility filter (0 = no reading); `SimulatedBike` profiles (`teb6` default, `smart`) and demo-rider controls. |
 | Recorder | sources + slots + FTP / calibration / levels frozen at start, manual level, goals, target-zone state and on-target time, auto-start / pause / resume sample rules with back-fill and rollback (no visible clock rewind), lock-out, suppression, nudge, long-pause events, live PR events, `finish()` / `discard()` return snapshots, richer `LiveStats` and snapshot. |
 | Metrics | zones with plain labels, zone hysteresis, `estimatePower`, `cadenceForPower`, `powerRecipe`, `targetBand`, `goalProgress`, `eftp`, `weekProgress`, `streak`, `rpeLoad`, `formLabel`, `records`, `achievements`, `celebration`, `insights`, `largestRemainder`, `recomputeRide`, extra `Summary` fields. |
@@ -26,6 +26,7 @@ Ground rules unchanged: ES2022 modules, no dependencies, pure modules stay DOM-f
 | Badges (1.4, D26) | NEW pure `js/ride/badges.js` (§5.7): badges worked out from the ride history, nothing stored (no setting, kv record or ride field); `js/ui/badges.js` (copy, Progress card, summary header and cards); route `#/badges` (`data-route="badges"`, §8.1) with `views/badges.js` (§8.6). |
 | Year in review (1.4, D27) | new pure `js/ride/year-review.js` (§5.8), route `#/year` / `data-route="year"` (§8.1), charts.js shares its shell and primitives (§8.4), `js/ui/views/year.js` + `js/ui/year-chart.js` (§8.6). No setting, no stored data. |
 | Ride picture (1.4, D28) | `js/ui/ride-picture-layout.js` (pure model, fitting and layout) + `js/ui/ride-picture.js` (canvas, PNG, Web Share or download); nothing stored (§8.7). |
+| Floating numbers (1.5, ARCHITECTURE §10 D29) | No setting and nothing stored. New modules `js/ui/floating.js` (pure, §5.9) and `js/ui/floating-pip.js` (browser, §8.6); strings `float.*`; CSS `.float-src`, `.list-row--na`. |
 
 ---
 
@@ -86,6 +87,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      { hero, b1, b2, s1, s2, s3 } (metric key | null each; §5.2)
     theme: 'dark',                              // NEW 1.2 (ARCHITECTURE §10 D18) 'dark' | 'light' | 'system' (Match
                                                 //      phone); <html data-theme> holds the resolved one (UX §7.23)
+    zoneColors: 'standard',                     // NEW 1.5 (ARCHITECTURE §10 D31) 'standard' | 'cb' (Colour-blind
+                                                //      friendly); <html data-zones> holds it (UX §7.35)
   },
   bike: {
     lastId: null, lastName: null,
@@ -107,6 +110,10 @@ export const DEFAULT_SETTINGS = {
     custom: [],                                 //      your own workouts: Workout[] (≤ 30, validateTraining)
     plan: null,                                 //      the plan you follow: { id, startedAt, days, done, skipped }
   },                                            //      (validatePlanState; patchSettings replaces it whole)
+  scenic: { videoId: null, recent: [], refKmh: 25 },   // NEW 1.5 (ARCHITECTURE §10 D30) scenic video rides: the
+                                                //      YouTube video of the next ride (an 11-character id | null), the
+                                                //      last five used ({ id, title }, newest first), the video speed:
+                                                //      the km/h at which the video plays at 1× (UX §7.34)
 };
 // REMOVED: bike.powerScale
 ```
@@ -167,6 +174,7 @@ settings key, kv record or ride field.
 | `display.layout` | null or `{ hero, b1, b2, s1, s2, s3 }` | each slot: a metric it may hold (`OPTIONS.layoutHero` for the hero: heartRate, time, distance, speed, cadence, power; `OPTIONS.layoutTile` for b1–s3: heartRate, avgHeartRate, distance, time, speed, avgSpeed, cadence, level, power, avgPower, kcal) or null; no metric twice | that slot null (also a repeat: the later slot); no slot left → null. `validateLayout()`; `patchSettings` replaces it whole |
 | `display.numberSize` | enum | s, m, l | 'm' |
 | `display.theme` (1.2, D18) | enum | dark, light, system (`OPTIONS.theme`, Settings order) | 'dark' |
+| `display.zoneColors` (1.5, D31) | enum | standard, cb (`OPTIONS.zoneColors`, Settings order) | 'standard' |
 | `bike.levels` | int | 4–32 | 16 |
 | `bike.level` | int | 1 … `bike.levels` | clamp |
 | `bike.powerSource` | enum | auto, estimate, bike | 'auto' |
@@ -177,6 +185,9 @@ settings key, kv record or ride field.
 | epoch fields (`profile.ftpSetAt`, `data.lastBackupAt`) | number or null | finite, > 0 | null |
 | `data.ftpDismissedW` | int or null | 50–600 | null |
 | `bike.lastId`, `bike.lastName`, `hrm.lastId`, `hrm.lastName` | string or null | ≤ 128 characters | null |
+| `scenic.videoId` (1.5, D30) | string or null | a YouTube video id: 11 characters of A–Z a–z 0–9 - _ (`isVideoId()`) | null |
+| `scenic.recent` (1.5, D30) | array of `{ id, title }` | at most 5 (`SCENIC_LIMITS.recent`), distinct video ids, stored order (newest first); `title` trimmed to 100 characters (code points), or null | an entry that is not a plain object or whose id is no video id is dropped, so is a repeat (the later one) and the sixth and later; '' or a non-string title → null; not an array → []. `patchSettings` replaces it whole. `validateScenic()` |
+| `scenic.refKmh` (1.5, D30) | number | 15–35 km/h (`SCENIC_LIMITS.refKmh`), to the 0.001 (an imperial step is 1.609344 km/h) | clamp; not a number → 25 |
 
 ### 1.3 Ride goal shape (stored in settings and on the ride)
 ```js
@@ -735,6 +746,31 @@ yearReview(rides, year, { now }) →
 ```
 Pure (no DOM, no clock, no copy). Reads only saved rides (`rides.list()` shape: summary, source, startedAt, id).
 
+### 5.9 `js/ui/floating.js` (NEW 1.5, ARCHITECTURE §10 D29, UX §7.33)
+```js
+FLOAT_RULES = { width: 480, height: 270, minGapMs: 250, heartbeatMs: 1000, staleSec: 3, firstFrameMs: 2000,
+                replayGapMs: 2000 }
+FLOAT_METRICS = ['time', 'power', 'cadence', 'heartRate', 'distance']
+floatSupport({ pipEnabled, requestPip, captureStream }) → { ok, reason: null | 'pip' | 'capture' }
+floatMenuRow({ support, active }) → { title: 'float.menu' | 'float.stop', sub: 'float.sub' | 'float.na' | null, disabled }
+floatOrder(hero) → ['time', hero ∈ {power, cadence, heartRate, distance} ? hero : 'power', …the other three]
+floatCells(stats, { units, sources, hero, stale }) →
+  [{ key, big, label, num, unit, est, zone: { kind: 'p'|'h', n, text: 'Z3' } | null,
+     tone: 'live'|'frozen'|'stale'|'missing', flag: 'paused' | null }]       // 5 cells, big = the first two
+floatFrame(stats, env) → { cells, paused, key }                   // key: a string of everything drawn
+floatGeometry(width, height) → { pad: 8, gap: 8, cells: [{ x, y, w, h, big }] }
+cellMetrics(big) → { inX, inTop, inBottom, labelPx, numMax, radius };  unitPx(px), unitGap(px)
+fitSize({ num, unit, maxPx, maxWidth, measure, minPx = 12 }) → px
+shouldDraw({ changed, sinceMs, force }) → bool;  checkDue(trigger, sinceCheckMs) → bool
+floatEnds(state) → bool;  bikeStale({ state, dataAgeSec }) → bool
+FLOAT_TOKENS = { bg: '--c-bg', cell: '--c-surface-1', text1…text3, est, estSoft, warn, onZone, font, p1…p7, h1…h5 }
+floatPalette(read) → frozen { [name]: value }                     // read('--c-bg') → '#0A0C10'
+rootTokenReader(document.styleSheets, { zones }) → (name) => value | null   // the first :root rule defining --c-bg
+                                                  // (dark); zones 'cb': zone tokens from html[data-zones="cb"] first
+drawFloat(g2d, frame, palette, { width, height }) → { big: px, small: px }
+```
+Nothing is stored: no setting, no ride field, no kv record, no localStorage key.
+
 ---
 
 ## 6. Data layer
@@ -818,6 +854,8 @@ sayDuration(sec) → '20 minutes' | '1 hour 5 minutes';  sayDistance(m, units) �
   data-lock>`; `app.js` keeps them current. 1.2 (D18): `<html data-theme="dark|light">` (the painted theme, UX §7.23),
   set before the first paint by the inline `<script id="theme-boot">` — the first script of the `<head>`, right after
   the theme-color and color-scheme metas it updates — from the `momentum.theme` mirror (§1.6), then by `app.js`.
+  1.5 (D31): `<html data-zones="standard|cb">` (the zone colours, UX §7.35), set by `app.js` when the settings load or
+  change (no mirror: nothing shows a zone colour before the settings load).
 - Boot watchdog (1.0.1): an inline script in the `<head>` of `index.html`, before the stylesheet and the entry
   module, shows "Momentum couldn't start" with Reload (it first unregisters this app's service worker and deletes only
   its `momentum-shell-*` caches; offline it only reloads; UX §5.12) when `js/app.js` or a module it imports
@@ -901,6 +939,7 @@ hidden; drops speech queued > 5 s).
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/training-plan.js` | 1.3 (D22): Settings › Goals › Training plan row value and sheet, Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.7, §7.26 |
+| `ui/floating-pip.js` (1.5, D29) | the floating window: `floatSupported(win)`, `isFloating()`, `floatState()` → `{ active, starting, lastStop }`, `onFloatChange(fn)` → off, `startFloating(ctx, { win })` → Promise<bool> (inside a tap), `stopFloating(reason)` → bool, `floatingRow(ctx, { close })` → `{ row, sync, dispose }` (the ride menu's row) | §5.2.9, §7.33 |
 | `ui/strings.js` | all copy | §9 |
 | `ui/race.js` (1.4, D24) | race your past self: the ride's ghost and lead lines, the saved result, Ride home's chip / line / sheet, the live chip, the result card, "Race this ride" | §5.1.5, §5.2.4, §5.4.2, §7.28 |
 | `ui/challenge.js` (1.4, D25) | the monthly challenge's Progress card, summary header and strip card (hooked from `views/progress.js` and `views/detail.js`) | §5.4.1, §5.6, §7.29 |
@@ -945,6 +984,7 @@ renderPicture(model, doc) → HTMLCanvasElement; pictureBlob(canvas) → Promise
 ```
 Nothing new is stored: no setting, no ride or streams field, no kv key. `detail.js` imports `ride-picture.js` on the
 tap (`import()`), never statically.
+| `ui/scenic.js` (1.5, D30) | the Today card's "Video…" chip, the video sheet, the live Video page (with `ui/scenic-player.js`, the YouTube player) | §5.1.5–5.1.6, §5.2.11, §7.34 |
 
 ---
 
@@ -972,7 +1012,8 @@ tap (`import()`), never statically.
 9. SW update offers are deferred while a ride is active (UX §5.10).
 10. Records cache → `recorder.setRecords(bests)` at each ride start (null when fewer than 3 earlier non-demo rides).
 11. `display.fullscreen` on → the live view calls `requestFullscreen()` inside the next tap on the ride screen (never
-    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser);
+    from an auto-start, nor from a tap on a `data-chooser` control, which opens the Bluetooth chooser — 1.5: or
+    floats the numbers, UX §7.33);
     `fullscreenchange` keeps the setting in sync (UX §7.11).
 12. Auto-lock: while riding with `ride.autoLock` on, `dom.idleTimer(rideRoot, 10000, () => ctx.ui.lock.set(true))`;
     pausing suspends the lock, finishing clears it (UX §7.10).
@@ -1096,8 +1137,30 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   overlap, a chart on every ride that has one — the zone bar standing in when a two-line name over a highlight leaves
   the power line no room), the palette against `css/app.css` and its contrast as UX §7.32 prints it, `deliverPicture`
   (share, cancel, failure, download), the copy and the entry points.
+- Colour-blind zone colours (D31, `tests/zones.test.mjs`): `display.zoneColors` defaults, validation, patching and the
+  backup round trip; both "cb" blocks of `css/app.css` name every `--pz*` / `--hz*` token (with matching `-rgb` and
+  `-on`) and `--c-no-zone`, HR zones reuse the power fills, the `--zone-on` mapping and the outlined inner pill, section
+  1c verbatim in UX §7.35; CIEDE2000 (Sharma's test data) and the dichromacy simulations (Machado 2009; Viénot 1999 /
+  Brettel 1997); every pair of neighbouring zones, and no zone next to each zone (also along real `zmixModel` strips),
+  ≥ 15 ΔE00 apart for protanopia, deuteranopia and tritanopia in both themes, the §2.3 contrast rules, UX §7.35's
+  tables digit for digit; the app.js / charts.js / Settings wiring.
+- Scenic video rides (D30, `tests/scenic.test.mjs`): `parseVideoLink` (every link form, a link inside brackets / quotes
+  / before a full stop, `embed/videoseries`, the two errors), `isVideoId`,
+  `settings.scenic` defaults / validation / patching / backup round trip, the recent list helpers, the video speed in
+  both units, `snapRate` (nearest, ends, ties, hysteresis), `RateGovernor` (2 s), `pedalling` / `shouldPlay`,
+  `videoVolume`, `statusOf`, `ScenicController` (play at the speed's rate, pause at once on a stop or a tap's pause,
+  play again on pedalling during an automatic pause, commands re-sent after 2 s, no room for the player, sound and
+  ducking), `hudMetrics`, `errorKind` / `messageFor`, the YouTube loader and player wrapper with fakes (`title(id)` of
+  the asked video only), the video sheet on DOM fakes (a pick and No video close the sheet before they save, Remove,
+  the link messages, the speed in both units), the copy (UX §9.19 word for word) and the wiring (hooks, precache, docs,
+  the CSS block, focus after the sheet and after a rebuilt live view, the player's 30 s ready timeout).
 - Customise ride screen (D14, `tests/customise.test.mjs`): `assignSlots` with layouts (chosen metrics, unavailable
   ones falling back, never a repeat, null layout = the 1.0.0 result for every source / capability / primary),
   `validateLayout` and `display.primary` time / distance, `patchSettings` replacing the layout whole, the backup round
   trip, `swapLayout` and the editor's `layoutOptions` / `layoutAfterPick` / `layoutBike`, `makeBigPatch`, the new
   heroes and tiles (`heroValue`, `tileValue`) and the landscape cells (`landscapeCells`).
+- Floating numbers (1.5, D29, `tests/floating.test.mjs`): `floatSupport`, the menu row, `floatOrder` for every big
+  number, `floatCells` (formats, units, imperial, est., zones, paused / stale / missing tones), the frame key, the
+  layout, `fitSize`, the redraw rules, the palette from the dark `:root` tokens, `drawFloat` on a recording 2D context,
+  and `js/ui/floating-pip.js` on fake browser globals (the start, redraws from samples and notifications without
+  timers, the four ways it stops, a refused request, unsupported browsers, a start called off), plus copy and wiring.

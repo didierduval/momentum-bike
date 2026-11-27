@@ -1,6 +1,6 @@
 // Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation, the
-// derived profile helpers (effective FTP / max HR) and the theme resolution (1.2). Pure: no DOM, no storage —
-// app.js persists the object through js/data/db.js (kv 'settings').
+// derived profile helpers (effective FTP / max HR), the theme resolution (1.2) and the scenic video settings (1.5).
+// Pure: no DOM, no storage — app.js persists the object through js/data/db.js (kv 'settings').
 // Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
 
@@ -50,8 +50,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
-  // `theme`, which could only be 'dark'
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
+  // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette)
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
+    zoneColors: 'standard' },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -62,6 +63,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 1.3 workouts (ARCHITECTURE §10 D20): your own workouts (≤ 30, validateWorkout) and the training plan you follow
   // (null, or validatePlanState: which plan, from when, on which days, which sessions are done or skipped)
   training: { custom: [], plan: null },
+  // 1.5 scenic video rides (UX §7.34, ARCHITECTURE §10 D30): the YouTube video of the next ride (null = none), the
+  // last five videos used ({ id, title }, newest first) and the video speed: the km/h at which it plays at 1×
+  scenic: { videoId: null, recent: [], refKmh: 25 },
 });
 
 /** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
@@ -100,6 +104,7 @@ export const GOAL_LIMITS = deepFreeze({
 export const OPTIONS = deepFreeze({
   units: ['metric', 'imperial'],
   theme: ['dark', 'light', 'system'],              // display.theme (1.2, D18), in Settings order
+  zoneColors: ['standard', 'cb'],                  // display.zoneColors (1.5, D31): Standard · Colour-blind friendly
   sex: ['male', 'female'],
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
@@ -184,6 +189,7 @@ function buildSettings(src, nowYear) {
     hrm: buildDevice(asObject(src.hrm)),
     data: buildData(asObject(src.data)),
     training: validateTraining(src.training),
+    scenic: validateScenic(src.scenic),   // 1.5 scenic video rides (D30)
   };
 }
 
@@ -362,6 +368,7 @@ function buildDisplay(d) {
     fullscreen: bool(d.fullscreen, D.fullscreen),
     layout: validateLayout(d.layout),
     theme: oneOf(d.theme, OPTIONS.theme, D.theme),
+    zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
   };
 }
 
@@ -550,6 +557,62 @@ export function effectiveHrZoneMethod(profile) {
 export function numScale(display) {
   const size = asObject(display).numberSize;
   return typeof size === 'string' && Object.hasOwn(NUM_SCALE, size) ? NUM_SCALE[size] : 1;
+}
+
+// ---- scenic video rides (1.5, ARCHITECTURE §10 D30, UX §7.34) ------------------------------------------------
+
+/** `settings.scenic` limits: the video speed in km/h, how many recent videos are kept, a title's length. */
+export const SCENIC_LIMITS = deepFreeze({ refKmh: { min: 15, max: 35 }, recent: 5, titleLength: 100 });
+
+const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Whether `v` is a YouTube video id: exactly 11 characters of A–Z, a–z, 0–9, '-' and '_'.
+ * @param {unknown} v
+ * @returns {boolean}
+ */
+export function isVideoId(v) {
+  return typeof v === 'string' && VIDEO_ID_RE.test(v);
+}
+
+/**
+ * Validate `settings.scenic` (UX §7.34, ARCHITECTURE §10 D30): `videoId` a video id or null; `recent` at most five
+ * `{ id, title }` with distinct video ids, in the stored order (newest first), titles trimmed to 100 characters or
+ * null (entries that are not plain objects, or whose id is not a video id, are dropped; not an array → none);
+ * `refKmh` clamped to 15–35 km/h, to the metre per hour (an imperial step is 1.609344 km/h), not a number → 25.
+ * Never throws.
+ * @param {unknown} scenic
+ * @returns {{ videoId: string|null, recent: { id: string, title: string|null }[], refKmh: number }}
+ */
+export function validateScenic(scenic) {
+  try {
+    const s = asObject(scenic);
+    const lim = SCENIC_LIMITS;
+    const recent = [];
+    const seen = new Set();
+    for (const item of Array.isArray(s.recent) ? s.recent : []) {
+      const e = asObject(item);
+      if (!isVideoId(e.id) || seen.has(e.id)) continue;
+      seen.add(e.id);
+      recent.push({ id: e.id, title: cleanTitle(e.title) });
+      if (recent.length >= lim.recent) break;
+    }
+    return {
+      videoId: isVideoId(s.videoId) ? s.videoId : null,
+      recent,
+      refKmh: isNum(s.refKmh) ? Math.round(clamp(s.refKmh, lim.refKmh.min, lim.refKmh.max) * 1000) / 1000
+        : DEFAULT_SETTINGS.scenic.refKmh,
+    };
+  } catch {
+    return deepClone(DEFAULT_SETTINGS.scenic);
+  }
+}
+
+/** A video title as stored: trimmed, at most 100 characters (code points), '' or not a string → null. */
+function cleanTitle(v) {
+  if (typeof v !== 'string') return null;
+  const title = Array.from(v.trim()).slice(0, SCENIC_LIMITS.titleLength).join('').trim();
+  return title || null;
 }
 
 // ---- theme (1.2, ARCHITECTURE §10 D18, UX §7.23) ------------------------------------------------------------

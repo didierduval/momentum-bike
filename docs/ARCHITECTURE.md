@@ -89,11 +89,14 @@ js/ride/metrics.js      all stats math (pure)
 js/ride/coach.js        the coach pick: today's ride from the recent rides and the weekly goal (pure, §10 D23)
 js/ride/badges.js       badges from the ride history: which ride earned each, the next one (pure, 1.4, §10 D26)
 js/ride/year-review.js  1.4 year in review: a calendar year's totals, months, best month, longest ride and streak (pure, §10 D27)
+js/ride/scenic.js       scenic video rides: YouTube link, recent videos, playback rate, play / pause (pure, §10 D30)
 js/data/db.js           IndexedDB persistence
 js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
+js/ui/floating.js       1.5 floating numbers: what the floating window shows and how it is drawn (pure, §10 D29)
+js/ui/floating-pip.js   1.5 floating numbers: the picture-in-picture window and the ride menu's row (§10 D29)
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
 js/ui/workout-panel.js  the live ride's workout panel (§10 D20)
 js/ui/workout-picker.js Today's ride workout chip, the Workouts sheet, the summary's workout card (§10 D20)
@@ -105,6 +108,8 @@ js/ui/race.js           race your past self: the ride's ghost, lead lines, resul
 js/ui/challenge.js      monthly challenge: the Progress card, the summary header and strip card (§10 D25)
 js/ui/ride-picture-layout.js  ride picture: what goes on it, text fitting, layout as draw items (pure, §10 D28)
 js/ui/ride-picture.js   ride picture: draws the PNG on a canvas, shares or downloads it (§10 D28)
+js/ui/scenic.js         scenic video rides: the Today card's chip, the video sheet, the live Video page (§10 D30)
+js/ui/scenic-player.js  the YouTube IFrame Player API: loader + YT.Player wrapper (§10 D30)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
@@ -920,3 +925,94 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `:root` and computes their contrast (UX §7.32). Nothing personal is drawn (no profile name, weight, age, FTP or
   device), and nothing is stored: no setting, no ride field, no kv key. UX §5.4.2, §5.4.3, §7.32, §9.7, §11.1;
   CONTRACT_CHANGES §8.7.
+- **D29 Floating numbers (1.5, experimental).** The rider wants the ride's numbers in a small window over a
+  full-screen video. **New browser APIs: video Picture-in-Picture and canvas capture.** Chrome on Android has no
+  Document Picture-in-Picture, so Momentum uses video picture-in-picture everywhere — one path, the same on the phone
+  and on a computer (Document PiP on desktop is left out on purpose). **New module boundary:** the pure
+  `js/ui/floating.js` (tests/floating.test.mjs) decides what is drawn — `floatSupport()`
+  (`document.pictureInPictureEnabled`, `HTMLVideoElement#requestPictureInPicture`, `HTMLCanvasElement#captureStream`),
+  `floatMenuRow()`, `floatOrder()` (the moving time, then the ride's frozen hero when it is power, cadence, heart rate
+  or distance, else power, then the other three), `floatCells()` / `floatFrame()` (the live screen's formats, est.
+  tags, zone tags, tones; a key that changes only when something drawn changes), `floatGeometry()` (480 × 270),
+  `fitSize()`, `shouldDraw()` / `checkDue()` (a change at most every 250 ms, a frame at least every second;
+  notifications read the ride at most every 250 ms), `floatEnds()`, `bikeStale()`, `floatPalette()` /
+  `rootTokenReader()` (the dark tokens of the first `:root` rule defining `--c-bg`, read through the CSSOM, so the
+  window keeps the dark style in both themes — like the toast — with no colour in code; with `<html data-zones="cb">`
+  the zone tokens of the dark `html[data-zones="cb"]` rule first, so it follows D31's palette; the computed style of `<html>`
+  when the stylesheet can't be read) and `drawFloat()` on an injected 2D context. `js/ui/floating-pip.js` (browser;
+  nothing at import time) is the thin wrapper: inside the rider's tap on the ride menu's row (marked `data-chooser`,
+  so the live view's full screen at the next tap, UX §7.11, leaves the tap's activation to it) it builds the canvas,
+  `captureStream()` (no frame rate: a frame per drawing), a muted inline `<video>` playing that stream in a hidden
+  `.float-src` holder at the end of `<body>`, waits ≤ 2 s for the first frame (`loadedmetadata`) and calls
+  `requestPictureInPicture()` (it needs the tap's transient activation, 5 s in Chrome). It redraws on recorder
+  `'sample'` and `'state'`, hub and strap `'data'`, ctx `'settings'` and a 1 s timer — not on timers alone: Chrome
+  starves a hidden page's timers (D13 L2) while notifications keep coming and, during a ride, `tickOnBikeData()` (D15)
+  turns them into samples. It stops on the end of the ride (recorder state neither riding nor paused),
+  `leavepictureinpicture` (the window's close, back-to-tab or expand), the menu's Stop, and `onLockLost()` in
+  `js/app.js`; a `pause` from the window's controls is undone (at most every 2 s). Stopping removes every listener and
+  the timer, stops the stream's track and removes the holder; a start still running is called off. No setting and
+  nothing stored (a floating window only opens from a tap, so there is nothing to remember). Hooks in shared code: the
+  row in `openRideMenu()` (`js/ui/live-sheets.js`, after Full screen), the `stopFloating('lock')` line in
+  `onLockLost()`, both modules in `sw.js` PRECACHE, the `float.*` strings and one CSS block (`.float-src`,
+  `.list-row--na`). What Android does with it is not known yet and is written down in UX §7.33 and Appendix B. UX
+  §4.4, §4.10, §5.2.9, §7.33, §8, §9.3; CONTRACT_CHANGES §5.9, §8.6.
+- **D31 Colour-blind zone colours (1.5).** The light theme came with "an optional colour-blind palette for the zones"
+  (feature 24). **Setting** `settings.display.zoneColors` = `'standard' | 'cb'` (`OPTIONS.zoneColors`; Settings › App ›
+  Zone colours, a list sheet like Theme, its row previewing Z1–Z7 with a `.zmix` strip); default `'standard'`, anything
+  else → `'standard'` in `mergeSettings`; backups carry it. **Painting:** `applySettings()` in `js/app.js` keeps
+  `<html data-zones="standard|cb">` in step — when the settings load (before the router starts) and on every change,
+  written only when the value changes — with no localStorage mirror or inline script: the shell shows no zone colour
+  before the settings load. **Styles:** `css/app.css` section 1c, verbatim in UX §7.35: `html[data-zones="cb"]` and
+  `html[data-theme="light"][data-zones="cb"]` redefine every `--pz*` / `--hz*` token with its `-rgb` and `-on`
+  companions, and `--c-no-zone` (it sits under Z1 in the minutes-per-week columns and right after the last zone with
+  time in a zone-mix strip, so next to any zone); their specificity (0,1,1) / (0,2,1)
+  sits above `:root` / `:root[data-theme="light"]`, so they work under either theme without touching the token blocks.
+  The palette is the Okabe–Ito hues in the standard zone order, with lightness steps where a dichromat would merge two
+  neighbours. With #0A0C10 text every light-theme fill would be pinned to L* 51–59, too narrow to separate yellow,
+  orange and red for deuteranopia, so the light palette puts white text on two deep fills (Z2, Z5): in this palette
+  `--zone-on` comes from each zone's `--pz*-on` / `--hz*-on` (twelve mapping rules; the standard palettes keep
+  `--c-on-zone`) and `.zone-pill__n` is an outline in the text colour. **Charts:** the `data-theme` MutationObserver of
+  `js/ui/charts.js` (D18) also watches `data-zones` (`attributeFilter: ['data-theme', 'data-zones']`), so every live
+  chart redraws with the new tokens. Anything else that draws zone colours reads the tokens, never their values, and
+  another document that shows them (a picture-in-picture window, say) copies `data-theme` and `data-zones` from the
+  main `<html>`. **Check:** `tests/zones.test.mjs` simulates protanopia, deuteranopia and tritanopia at full severity
+  (Machado et al. 2009; Viénot et al. 1999 / Brettel et al. 1997, linear sRGB) and holds every pair of neighbours (and
+  HR Z3 / Z4, and no zone next to each zone) ≥ 15 ΔE00 apart, plus the §2.3 contrast rules, in both themes; UX §7.35
+  prints its tables digit for digit. No new module, no new browser API. UX §2.2, §3.1, §4.3, §5.7, §7.35, §9.10;
+  CONTRACT_CHANGES §1.1–1.2, §8.1.
+- **D30 Scenic video rides (1.5).** The rider wants "a YouTube cycling video that speeds up and slows down with your
+  pedalling" (it needs internet and YouTube may show ads), from any YouTube link. **New external API: the YouTube IFrame
+  Player API.** `js/ui/scenic-player.js` (browser, nothing at import time; window, document and YT injectable for tests)
+  loads `https://www.youtube.com/iframe_api` with a `<script id="yt-iframe-api">` — only when a live ride has a video,
+  once per page, again after a failure; it rejects with code 'offline' when `navigator.onLine` is false (or the script
+  fails offline) and 'failed' on a script error or no `onYouTubeIframeAPIReady` within 15 s (a callback already there
+  is still called) — and wraps `YT.Player` (host `https://www.youtube-nocookie.com`, the privacy-enhanced mode;
+  `controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1, rel: 0, mute: 1`, `origin`, `start` after a
+  rebuild of the live view) in play / pause / setRate / setVolume / mute / unmute / cue / seek and guarded getters
+  (state, rate, rates, time, the undocumented `getVideoData().title` — `title(id)` only while its `video_id` is that
+  video, as it lags a `cue()`); a call before onReady, after destroy or that throws does nothing. The Video page gives
+  the player itself `PLAYER_TIMEOUT_MS` (30 s) to be ready once the API is there, then shows "YouTube didn't load" (or
+  the offline message); a player ready later still plays. YouTube receives what any embedded player sends — the video
+  id, the page's origin as the referrer, the player's own traffic — and nothing else: no title look-ups (oEmbed), no
+  thumbnails, no ride data. The
+  service worker never caches another origin; index.html's boot watchdog ignores the script's failure (it has an id).
+  YouTube's embed rules are kept: a player viewport of at least 200 × 200 px (CSS; no room → no player and the video
+  waits), nothing drawn over the playing video (toasts and the alert banner move below it), its own ad controls.
+  **New module boundary:** `js/ride/scenic.js` (pure, `tests/scenic.test.mjs`): `parseVideoLink()`, the recent list
+  (`withVideo`, `withoutVideo`, `withTitle`, `videoListing`), `videoWanted()`, the video speed in both units
+  (`refRange`, `refShown`, `refStored`), `rateFor()` / `snapRate()` (the nearest offered rate, a 0.03 hysteresis) /
+  `RateGovernor` (at most one change per 2 s, re-sent when the player reports another rate), `pedalling()` /
+  `shouldPlay()`, `videoVolume()` (30 % while `speechSynthesis` speaks), `statusOf()`, `ScenicController.step()` (per
+  render: play / pause command, rate, volume and status from LiveStats speed, cadence and power, the recorder state and
+  pause reason, the page's visibility and the player's state), `hudMetrics()`, `errorKind()` / `messageFor()`.
+  `js/ui/scenic.js`: the Today card's "Video…" chip (`videoChip`, `videoChipKey`), the video sheet (`openVideoSheet`, from
+  Ride home and from the ride menu) and the live Video page (`createVideoPage`: the screen, the status line, the Sound
+  chip, four tiles made by ride-live.js's own `createTile`, the controller fed by the live view's render, a memo that
+  keeps the position and the Sound choice through a rebuild of the view during the ride). **Settings** `settings.scenic`
+  = `{ videoId, recent, refKmh }` (`validateScenic()`, `isVideoId()`, `SCENIC_LIMITS` in `js/core/settings.js`; `recent`
+  is replaced whole by a patch, like any array); backups carry it. **Hooks:** ride-home.js appends the chip to the
+  Today card's chip row (its cache key includes `videoChipKey`); ride-live.js puts the Video page first when
+  `videoWanted()` (`mainAt` shifts its page indexes; the page's tiles join the view's tile list), calls `video.update()`
+  in `render()`, destroys it with the view, and rebuilds itself (`remount`, passed to `createLiveView`) when a settings
+  change adds or drops the page; live-sheets.js adds the "Scenic video" row to the ride menu (a dynamic import of
+  `js/ui/scenic.js`). UX §3.7, §3.14, §5.1.5–5.1.6, §5.2.9, 5.2.11, §7.34, §9.19; CONTRACT_CHANGES §1.1–1.2.

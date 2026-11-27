@@ -29,6 +29,7 @@ import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
+import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
@@ -973,6 +974,10 @@ function applySettings(next, prev) {
   html.style.setProperty('--num-scale', String(numScale(next.display)));
   html.dataset.numSize = next.display?.numberSize ?? 'm';
   if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
+  // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
+  // because charts.js redraws every live chart when it changes (as for data-theme)
+  const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
+  if (html.dataset.zones !== zones) html.dataset.zones = zones;
   if (!prev) return;
   if (rideActive() && (prev.units !== next.units || prev.feedback?.voiceEvery !== next.feedback?.voiceEvery)) {
     cues.configure({ units: next.units, voiceEvery: next.feedback?.voiceEvery });
@@ -2633,6 +2638,7 @@ async function onLockLost(err) {
   releaseWake();
   await flushed.catch(() => {});
   safe(() => feedback.hush(), 'hush');
+  safe(() => stopFloating('lock'), 'floating');   // 1.5 (UX §7.33): the ride moved, its floating window goes too
   for (const device of [sim, realBike, hrm]) device?.disconnect().catch(() => {});
   safe(() => dom.closeAll('lock'), 'closeAll');
   routerOn = false;

@@ -40,7 +40,8 @@ const V2_DEFAULTS = {
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
-  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark' },
+  display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
+    zoneColors: 'standard' },   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -48,6 +49,7 @@ const V2_DEFAULTS = {
   hrm: { lastId: null, lastName: null },
   data: { lastBackupAt: null, ftpDismissedW: null },
   training: { custom: [], plan: null },   // 1.3 (D20)
+  scenic: { videoId: null, recent: [], refKmh: 25 },   // 1.5 scenic video rides (D30; tests/scenic.test.mjs validates it)
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -93,7 +95,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true },
-    display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light' },
+    display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
+      zoneColors: 'cb' },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,
@@ -106,6 +109,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
           { kind: 'work', sec: 120, level: 12, offset: null, cadence: [60, 70] }] }],
       plan: { id: 'ride-45', startedAt: 1_763_000_000_000, days: ['MO', 'WE', 'FR'], done: ['w1s1'], skipped: [] },
     },
+    scenic: { videoId: 'M7lc1UVf-VE', recent: [{ id: 'M7lc1UVf-VE', title: 'Alpine pass climb' },
+      { id: 'a1B2c3D4e5_', title: null }], refKmh: 25.75 },
   };
   assert.deepEqual(merge(custom), custom);
   assert.deepEqual(merge(merge(custom)), custom);
@@ -119,7 +124,7 @@ test('mergeSettings: unknown keys are dropped at every level', () => {
   });
   assert.equal(Object.hasOwn(s, 'extra'), false);
   assert.deepEqual(Object.keys(s).sort(), Object.keys(V2_DEFAULTS).sort());
-  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data']) {
+  for (const group of ['profile', 'goals', 'ride', 'feedback', 'alerts', 'display', 'bike', 'hrm', 'data', 'scenic']) {
     assert.deepEqual(Object.keys(s[group]).sort(), Object.keys(V2_DEFAULTS[group]).sort(), group);
   }
   assert.deepEqual(s.goals.ride, { type: 'time', value: 1800, zone: null });
