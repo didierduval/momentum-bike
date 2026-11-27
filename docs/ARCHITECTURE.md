@@ -88,6 +88,7 @@ js/ride/ghost.js        race your past self: tracks over moving time, gaps, ghos
 js/ride/metrics.js      all stats math (pure)
 js/ride/coach.js        the coach pick: today's ride from the recent rides and the weekly goal (pure, §10 D23)
 js/ride/badges.js       badges from the ride history: which ride earned each, the next one (pure, 1.4, §10 D26)
+js/ride/year-review.js  1.4 year in review: a calendar year's totals, months, best month, longest ride and streak (pure, §10 D27)
 js/data/db.js           IndexedDB persistence
 js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
@@ -105,6 +106,8 @@ js/ui/challenge.js      monthly challenge: the Progress card, the summary header
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
+js/ui/year-chart.js     1.4 year in review: the distance-per-month chart, on charts.js's shell (§10 D27)
+js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27)
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
 docs/                   ARCHITECTURE.md (this), UX_SPEC.md, PROTOCOLS.md
@@ -355,7 +358,7 @@ distance), `toCSV(ride, streams)`, `backupFileName(date)`, `rideFileName(ride, e
 - `index.html` holds the shell only: a `<main id="view">`, a bottom `<nav id="tabs">`
   (Ride · History · Progress · Settings), `#overlay-root` for sheets/dialogs, `#toast-root`.
 - Router: hash based — `#/ride` (default), `#/history`, `#/ride/<id>` (detail; `?new=1` right
-  after finishing), `#/progress`, `#/settings`, `#/diagnostics`.
+  after finishing), `#/progress`, `#/settings`, `#/diagnostics`; 1.4: `#/year` (year in review, §10 D27).
 - View module contract:
 ```js
 export default {
@@ -865,3 +868,27 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `detail.js` the badge cards after the stored achievements and the Badge header when the summary's would be Plain.
   `index.html` gains `i-medal` and `i-stopwatch`. No new browser API. UX §5.4.1, §5.4.2, §5.6, §5.6.1, §7.30, §9.9.1,
   §11.1; CONTRACT_CHANGES §5.7, §8.1, §8.6.
+- **D27 Year in review (1.4).** The rider wants the year's total km and hours, the best month, the longest ride and the
+  longest streak: "2026 so far" until 31 December, "2026 in review" from 1 January. **New pure module
+  `js/ride/year-review.js`** (tests/year-review.test.mjs; precached), the history maths beside insights.js: no DOM,
+  no clock (`now` is passed), no copy. A year is [1 January 00:00, next 1 January 00:00) in local time
+  (`yearBounds()`, `new Date(y, 0, 1)`: DST-safe; years outside 1970–9999 are refused, since `new Date()` reads 0–99
+  as 19xx); a ride belongs to the year, month and day it started in; demo rides never count. `yearReview(rides, year,
+  { now })` reuses Progress's own sums so the numbers agree everywhere: `rideTotals()` for the totals and each month
+  (the Totals table's "This year" column) and `records()` on the year's rides for the longest ride (Records' rule:
+  whole seconds, ties → the earlier ride) and the longest ride streak (§7.14, days with ≥ 10 min; days outside the year
+  are simply not in the list, so a New Year streak splits); `bestMonth()` = the most distance to the 10 m, then the
+  more whole moving seconds, then the earlier month. `reviewYears()` (years with rides, newest first, never after this
+  year) and `cardYear()` (January → last year when it has rides, else the newest year with rides) pick the years.
+  **UI:** `js/ui/views/year.js` is both the Progress card's builder (`yearCard(ctx, rides, now)`, the one hook line in
+  progress.js, between the streaks and Fitness & form) and the new view of the new route **`#/year`** (`data-route
+  "year"`, a simple route in app.js's ROUTES / VIEW_MODULES / SIMPLE_ROUTES, Progress tab current, parent `#/progress`
+  for Back, pinned to `#/ride` during a ride like every page but Diagnostics). Its pure `yearCardModel()` /
+  `yearPageModel()` write the words (strings.js block "1.4 Year in review"); the year shown is kept in a module-level
+  `yearMemory` for the session (the card's tap and the chips set it; never stored, no URL parameter), so Back from a
+  ride opened on the page returns to that year. **Chart:** `js/ui/year-chart.js` (`monthChart()`, precached) draws the
+  twelve months on charts.js's `shell()` and primitives, which charts.js now also exports (one commented `export { … }`
+  line: `shell`, `label`, `textWidth`, `hline`, `topRounded`, `hairline`), so it reads `palette()` at every draw,
+  redraws on a `data-theme` change (D18) and scrubs like every §10 chart. CSS: one commented block after Progress's.
+  No new setting, no stored data, no new browser API. UX §3.1–3.2, §4.10, §5.6, §7.31, §9.9; CONTRACT_CHANGES §5.8,
+  §8.1, §8.4, §8.6.

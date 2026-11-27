@@ -553,8 +553,8 @@ tokens (§2.1.1).
 ```
 `app.js` keeps these attributes on `<html>` up to date; CSS keys off them:
 - `data-ride` = recorder state mapped to `idle | riding | paused` (`finished` → `idle`).
-- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges` (`badges`: 1.4,
-  §5.6.1).
+- `data-route` = `ride | history | detail | summary | progress | settings | diagnostics | badges | year` (`badges`:
+  1.4, §5.6.1; `year`: 1.4, §7.31).
 - `data-lock` = `on | off` (touch lock, §7.10).
 - `data-theme` = `dark | light` (1.2): the painted theme; index.html's inline script sets it before the first paint
   (§7.23).
@@ -579,6 +579,7 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 | `#/settings` | Settings | `settings` | visible | `.page__head` "Settings" |
 | `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
 | `#/badges` (1.4) | Badges (§5.6.1) | `badges` | visible (Progress tab active) | `.topbar` back · "Badges" |
+| `#/year` (1.4) | Year in review (§7.31), opened from the Progress card | `year` | visible (Progress tab active) | `.topbar` back · "2026 so far" / "2026 in review" |
 
 Decisions:
 - **Paused hides the tab bar too.** A paused ride is still an active ride: leaving the live view invites forgotten
@@ -1258,6 +1259,12 @@ the page: `.badges-lead` (`.badges-lead__count` 22 / 800, `.badges-lead__text` 1
 14 / 700, `.badges-tile__date` 12 px text-2), `.badges-next` (row: `.medal--next` + `.badges-next__main` with an
 `.overline`, `.badges-next__label` 16 / 700, a `.goalbar__track` holding a `.goalbar__fill`, `.badges-next__progress`
 13 px text-2), `.badges-group__done` (a `.dq` whose `i-check` is `--c-ok`).
+**Year in review (1.4, §7.31)** — Progress card: `.year-card` (a `.card`: a 42 px tile beside the text, the button
+under the text), `.year-card__ic` (42 px tile, `--c-brand-soft` + `--c-brand`, `i-calendar`), `.year-card__text`
+(column: `h2.overline` title, `.year-card__big` 22 / 800, `.year-card__sub` 13 px text-2), `.year-card__go` (the
+`.btn.btn--sm`) · page: `.year` (the `.page`), `.year__totals` (a `.grid` of four `.stat` cells, gap 16 × 12, two
+columns at every width), its highlights a `.card.records` of `.record-row`s, its chart a
+`.chart[data-chart="months"]` (160 px).
 
 **Onboarding** — `.onb` (full-screen overlay on `--c-bg`), `.onb__top` (row), `.onb__dots`, `.onb__dot` (8 px; the
 current one 24 px wide in text-1), `.onb__skip` (a `.btn--text`), `.onb__step`, `.onb__icon` (96 px app icon),
@@ -2225,6 +2232,8 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
   from the first ride; card 4 has its own 28-day rule.
 - No power at all in any ride: power curve and power records show `.chart__empty` "Power records need power data."
 - Landscape: rail + centred 640 px column.
+- 1.4: the **year card** (`.year-card`, §7.31) — "2026 so far · 1240 km · 52 h" and "See your year" (→ `#/year`) —
+  sits between the streaks (3) and Fitness & form (4), from the first non-demo ride on.
 
 #### 5.6.1 Badges (`#/badges`, 1.4; rules §7.30, ARCHITECTURE §10 D26)
 A sub-page of Progress, opened from its Badges card. `.topbar`: back `.icon-btn` (`i-arrow-left`, "Back" — the
@@ -3574,6 +3583,85 @@ words.
   medal scales in like every celebration medal (static under reduced motion).
 - **Speed:** one pass over the history, sorted once (n log n), when the card, the page or a summary renders.
 
+### 7.31 Year in review (1.4, ARCHITECTURE §10 D27; a Progress card and the `#/year` page)
+The rider's year in one place: total distance and moving time, the best month, the longest ride and the longest ride
+streak. The numbers are pure functions of `js/ride/year-review.js`; `js/ui/views/year.js` builds the Progress card and
+the page, `js/ui/year-chart.js` draws the month chart. Nothing is stored: it is all worked out from the saved rides.
+
+**What counts**
+- **The year** is a calendar year in local time, from 1 January 00:00 up to 1 January 00:00 of the next year (local
+  midnights, DST-safe). A ride belongs to the year, the month and the day it **started** in: one started on
+  31 December at 23:59 counts in full to the old year, one started on 1 January at 00:00 to the new one. Demo rides
+  never count (§7.16); they only add the note `year.demo` to the page of a year that has some.
+- **Totals:** rides, distance, moving time and calories — the very sums of Progress › Totals "This year" (§5.6 item 8).
+- **Months:** the twelve months, January first, each with its rides, distance and moving time. **Best month** = the
+  most distance, compared to the 10 m (as Farthest ride is); equal distance → the more moving time (whole seconds);
+  still equal → the earlier month. Only months with a ride compete, so a year with rides always has one.
+- **Longest ride** = the most moving time (whole seconds); a tie keeps the earlier ride (Records' Longest ride, §5.6
+  item 7). Shown with its date and distance; the row opens that ride.
+- **Longest ride streak** = the longest run of consecutive days with at least 10 minutes of riding (the ride-streak
+  rule of §7.14; the rides of one day add up), counting only days inside the year: a streak over New Year is
+  29–31 Dec in the old year and 1–3 Jan in the new one. A tie keeps the earlier run; no such day → no row.
+- **Title:** `year.title.sofar` "2026 so far" while the year runs (up to 31 December 24:00), `year.title.review` "2026
+  in review" from 1 January on.
+- **The card's year** (`cardYear()`): during January, last year (in review) when it has a ride; otherwise the newest
+  year with rides — this year once it has one, else the latest earlier one. No non-demo ride at all → no card. So on
+  1 January the card becomes "2026 in review" and stays so for the month; from 1 February it shows "2027 so far" (still
+  "2026 in review" until the first ride of 2027).
+- **Numbers:** distance as History's week totals show it (1 decimal below 100, whole from 100, km or mi as set);
+  integers of 10 000 and more grouped with a narrow no-break space, none below (§6 Formatting): "1240 km",
+  "48 210 kcal"; screen readers get the plain number. `.tag--est` (§6): on the distance when any of the year's rides
+  has virtual distance, on the calories when any ride's calories came from estimated power (every TEB6 ride).
+
+**Progress card** (`.card.year-card`, between the streaks and Fitness & form, §5.6): a 42 px `i-calendar` tile
+(brand-soft + brand), the title as an `h2.overline` (the `<section>` is labelled by it), the big line `year.card.line`
+"1240 km · 52 h" (time in whole hours rounded down, "45 min" under an hour; est. after the distance as above), the
+ride count (`unit.rides`) and the `.btn.btn--sm` `year.card.go` "See your year" with `i-chevron-right` → `#/year` on
+the card's year.
+
+**The page** (`#/year`; a drill-down of Progress, so the Progress tab stays current, §3.2): `.topbar` with the back
+`.icon-btn` (`common.back`: the previous entry, else Progress), the title as `h1.topbar__title`, an empty right cell.
+`.page__body`, top to bottom:
+1. **Year chips** (`.chips`, `role="group"` named `year.chips`): one `.chip` per year with non-demo rides, newest
+   first, the shown year `aria-pressed="true"`; none when there is only one year. A tap shows that year in place —
+   the title and the cards change, the chips and the focus stay. The page remembers the year for the session (not
+   stored), so Back from a ride opened here returns to the same year; the card's tap sets it to the card's year.
+2. **Totals** (`.card`, title `prog.totals`): `.year__totals`, a two-column `.grid` of `.stat` cells — Distance ·
+   Time / Rides · Calories (`prog.totals.distance`, `.time`, `.rides`, `.kcal`): "1240 km" · "52 h 14 min" / "87" ·
+   "48 210 kcal". Each cell is a `role="group"` named like a tile (`sr.tile`: "Calories, 48210 kcal, estimated").
+3. **Highlights** (`.card.records`, title `year.high`): `.record-row`s — Best month (`year.best`): the month's name
+   ("October"), sub `hist.week.totals` "14 rides · 9 h 5 min · 212 km"; Longest ride (`prog.rec.longestRide`, a
+   button → `#/ride/<id>`): "1:12:05", sub `year.ride.sub` "Sat 14 Mar · 31.2 km" (the date alone without distance);
+   Longest ride streak (`prog.rec.longestStreak`): `unit.days` "12 days", sub the dates "3–14 Mar" ("28 Feb – 3 Mar"
+   across months, "14 Mar" for one day). Dates in DATE_LOCALE, never with the year (the page is about that year).
+4. **Distance per month** (`.card`, title `year.chart.title` + `.tag--est` when the distance is): the month chart
+   below, in `<figure class="chart" data-chart="months">`.
+5. `.dq` (`i-info`) `year.demo` when that year has demo rides.
+- **No non-demo ride at all** (the page opened by its address, or every ride deleted): `.empty` (`i-calendar`) with
+  `hist.empty.title` "No rides yet" / `year.empty` "Your year fills in as you ride.", the demo note when demo rides
+  exist, and the primary `hist.empty.start` "Start a ride" (→ `#/ride`).
+- A ride saved, deleted or recalculated reloads the page; a change of units redraws it. While a ride is active the
+  router pins `#/ride` (§3.2), as for every page but Diagnostics. The numbers have no long-press explanation (they
+  are totals, like the Totals table).
+
+**Month chart** (`js/ui/year-chart.js`, 160 px; the §10 shared rules hold): twelve columns, ≤ 18 px wide with 4 px
+rounded tops, in `--c-volume`; the best month in `--c-brand` (a brand moment, like a PR dot on the power curve, §10.6)
+with its distance above it (11 px text-2, the number only); the running month of the current year outlined 1.5 px in
+text-1 (a partial month, like the current week of §10.8), a 1.5 px line at the base while it has no distance; months
+not begun yet have no column; a month with a little distance shows at least a 2 px stub. y: the rider's distance unit
+from 0, the unit word (11 px text-3) over the labels, the smallest nice step (1 · 2 · 2.5 · 5 × 10ⁿ) giving at most
+5 gridlines over the highest month + 10 % (212 km → 50 … 250), labels 11 px text-3 on the left; x: narrow month
+letters (11 px text-3, DATE_LOCALE). Tap or drag → a hairline and the readout `year.chart.readout` "October · 212 km
+· 14 rides" (never on a month not begun). `role="img"` with `year.chart.aria` "Distance per month in 2026, best month
+October with 212 km". A year without any distance → `.chart__empty` `year.chart.empty`. Colours come from the tokens at
+every draw and a theme change redraws it (charts.js's shell, §7.23), so both themes hold: `--c-volume` and
+`--c-brand` are ≥ 3:1 on surface-1 in both (§2.3, §2.3.1).
+
+**Layouts and access:** portrait, the landscape phone (the centred 640 px column, §3.3) and short windows (§3.14:
+412 × 430, 360 × 400 — the page scrolls above the 56 px tab bar) use the same single column; the chips scroll sideways
+when there are many years. Targets ≥ 48 px (the back button, chips, `.btn--sm`, the 56 px record rows); nothing moves
+on its own and nothing is announced (no event happens); the chart's numbers are also text (totals, highlights).
+
 ---
 
 ## 8. Feedback events
@@ -4094,6 +4182,21 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `badge.card.latest` / `badge.card.next` | Latest badge · {date} / Next: {badge} |
 | `badge.cel.over` / `badge.cel.next` / `badge.cel.last` | New badge / Next: {badge} / The last badge in this group |
 | `badge.ach` | Badge earned |
+
+1.4 Year in review (§7.31) — the Progress card and the `#/year` page (they also use `prog.totals` and its rows,
+`prog.rec.longestRide`, `prog.rec.longestStreak`, `hist.week.totals`, `unit.rides`, `unit.days`, `hist.empty.title`,
+`hist.empty.start` and `common.back`):
+
+| Key | Text |
+|---|---|
+| `year.title.sofar` / `year.title.review` | {year} so far / {year} in review |
+| `year.card.line` / `year.card.go` | {distance} · {time} / See your year |
+| `year.chips` / `year.high` / `year.best` | Year / Highlights / Best month |
+| `year.ride.sub` | {date} · {distance} |
+| `year.chart.title` / `year.chart.readout` | Distance per month / {month} · {distance} · {rides} |
+| `year.chart.aria` | Distance per month in {year}, best month {month} with {distance} |
+| `year.chart.empty` | No distance recorded in {year}. |
+| `year.empty` / `year.demo` | Your year fills in as you ride. / Demo rides don't count toward your year. |
 
 ### 9.10 Settings
 Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,

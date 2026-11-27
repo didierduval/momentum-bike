@@ -59,6 +59,7 @@ const PRECACHE = [
   './js/ride/sources.js',
   './js/ride/workout-run.js',     // 1.3 guided workouts: the live engine
   './js/ride/workout-cues.js',    // 1.3 guided workouts: step, countdown and done cues
+  './js/ride/year-review.js',      // 1.4 year in review
   './js/data/db.js',
   './js/data/export.js',
   './js/ui/charts.js',
@@ -79,6 +80,8 @@ const PRECACHE = [
   './js/ui/training-plan.js',
   './js/ui/challenge.js',
   './js/ui/badges.js',
+  './js/ui/year-chart.js',         // 1.4 year in review
+  './js/ui/views/year.js',         // 1.4 year in review
   './js/ui/views/ride.js',
   './js/ui/views/ride-home.js',
   './js/ui/views/ride-live.js',

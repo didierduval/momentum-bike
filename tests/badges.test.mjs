@@ -443,7 +443,10 @@ test('precache, icons and the CSS block: every new module cached, every icon in 
     assert.match(html, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
   }
   const css = read('css/app.css');
-  const block = css.slice(css.indexOf('/* 1.4 — Badges'), css.indexOf('/* Onboarding overlay */'));
+  // the block runs to the next one: the 1.4 year-in-review block (merged after it) or the onboarding block
+  const start = css.indexOf('/* 1.4 — Badges');
+  const ends = ['/* 1.4 Year in review', '/* Onboarding overlay */'].map((m) => css.indexOf(m, start)).filter((i) => i > start);
+  const block = css.slice(start, Math.min(...ends));
   assert.ok(block.length > 500, 'the badges block sits before the onboarding block');
   assert.doesNotMatch(block, /#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d/, 'no literal colours: both themes come from the tokens');
   const ux = read('docs/UX_SPEC.md');
