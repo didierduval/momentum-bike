@@ -24,7 +24,7 @@ import {
 } from '../../ride/slots.js';
 import { resolveSources } from '../../ride/sources.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
-import { parseBackup, restoredLibrary } from '../../data/db.js';
+import { parseBackup, writeRestoredLibrary } from '../../data/db.js';
 import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
 
 const SAVE_MS = 350;              // debounce of stepper / typing saves (flushed when the sheet closes)
@@ -328,23 +328,14 @@ export function restoredSettings(current, backupSettings, exportedAt = null) {
  * workouts and exercises), written through ctx.library.update() only when db.restoredLibrary() gives one — the file's
  * with Replace, both merged with Merge (the phone's item wins). A file without a library, or a library saved by a
  * newer Momentum on either side, leaves the phone's exactly as stored: nothing is written back. A failed write is
- * logged; the restored rides and workouts stand.
+ * logged; the restored rides and workouts stand. One implementation with History's restore: db.writeRestoredLibrary.
  * @param {object} ctx app context (ctx.library: { get(), update(fn) })
  * @param {{ library?: object|null }|null} res what db.importBackup() answered
  * @param {'merge'|'replace'} mode
  * @returns {Promise<object|null>} the library written, or null when the phone's was left as it is
  */
 export async function restoreLibrary(ctx, res, mode) {
-  const lib = ctx?.library;
-  if (!res?.library || typeof lib?.get !== 'function' || typeof lib?.update !== 'function') return null;
-  const next = restoredLibrary(lib.get(), res.library, mode);
-  if (!next || typeof next !== 'object') return null;
-  try {
-    return await lib.update(() => next);
-  } catch (err) {
-    console.warn('[settings] the backup\'s library was not restored', err);
-    return null;
-  }
+  return writeRestoredLibrary(ctx?.library, res?.library, mode);
 }
 
 /**

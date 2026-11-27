@@ -436,7 +436,7 @@ test('the repair pass: a summary an older app rewrote is rebuilt once, and a reb
   assert.equal(repairedRecord(repaired, null, settings), null);
 });
 
-test('check: a run that carries the totals under `totals` (the repair pass once runOfRecord passes them) gives the live numbers', async () => {
+test('check: the repair pass\'s run (runOfRecord) carries the totals under `totals` and gives the live numbers', async () => {
   const r = trainRig();
   r.train.start({ workout: BAND });
   let skips = 0;
@@ -453,8 +453,9 @@ test('check: a run that carries the totals under `totals` (the repair pass once 
     return false;
   } }));
   const { record, live } = await save(r);
-  const run = runOfRecord(record, null);   // H4's: it does not pass the totals yet (a need for H4)
-  const withTotals = summarizeStrength({ ...run, totals: record.strength.totals }, { profile: { ...PROFILE } });
+  const run = runOfRecord(record, null);
+  assert.deepEqual(run.totals, record.strength.totals, 'runOfRecord passes the clock totals (integrator, 2.0)');
+  const withTotals = summarizeStrength(run, { profile: { ...PROFILE } });
   assert.deepEqual([withTotals.movingSec, withTotals.workSec, withTotals.restSec, withTotals.elapsedSec, withTotals.pausedSec],
     [live.activeSec, live.workSec, live.restSec, live.elapsedSec, live.pausedSec]);
   assert.deepEqual(withTotals, summarizeStrength(record, { profile: { ...PROFILE } }), 'the same as from the record itself');
@@ -530,7 +531,7 @@ test('Restore in Settings: the library is restored right after importBackup and 
     src.indexOf("ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });"));
   assert.ok(flow.length > 0);
   assert.match(flow, /^const res = await ctx\.db\.importBackup\(text, \{ mode \}\);\n\s+await restoreLibrary\(ctx, res, mode\);/);
-  assert.match(src, /import \{ parseBackup, restoredLibrary \} from '\.\.\/\.\.\/data\/db\.js';/);
+  assert.match(src, /import \{ parseBackup, writeRestoredLibrary \} from '\.\.\/\.\.\/data\/db\.js';/);
 });
 
 // ---- the copy -----------------------------------------------------------------------------------------------------------

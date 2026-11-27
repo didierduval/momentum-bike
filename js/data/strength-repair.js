@@ -31,11 +31,12 @@ export function repairable(record) {
  * The run summarizeStrength() rebuilds a summary from (strength-run.js finish()'s shape): the record's times, the
  * workout and sets it ran, the paused and elapsed time an older recalculation kept, and a strap's heart rate from the
  * record's streams. A summary that kept no paused time gives null, so summarizeStrength works it out from the wall
- * clock and the sets (a made-up 0 would hide a real pause).
+ * clock and the sets (a made-up 0 would hide a real pause). The run's clock totals (strength.totals, 2.0 I1) come
+ * along, so a record the player saved keeps the very numbers it showed.
  * @param {object} record
  * @param {object|null} streams
  * @returns {{ startedAt: number, endedAt: number|null, pausedSec: number|null, elapsedSec: number|null,
- *   workout: object|null, sets: object[], hr: { t: number[], hr: number[] }|null }}
+ *   workout: object|null, sets: object[], totals: object|null, hr: { t: number[], hr: number[] }|null }}
  */
 export function runOfRecord(record, streams) {
   const sm = record.summary && typeof record.summary === 'object' ? record.summary : {};
@@ -49,6 +50,7 @@ export function runOfRecord(record, streams) {
     elapsedSec: fin(sm.elapsedSec),
     workout: record.strength.workout ?? null,
     sets: record.strength.sets,
+    totals: record.strength.totals && typeof record.strength.totals === 'object' ? record.strength.totals : null,
     hr,
   };
 }

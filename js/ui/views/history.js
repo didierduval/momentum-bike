@@ -11,7 +11,7 @@ import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
 import { isDemo, isRide, isStrength, isWorkout } from '../../core/activity.js';
-import { parseBackup as parseBackupText, restoredLibrary } from '../../data/db.js';
+import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
@@ -440,29 +440,15 @@ async function shareFile({ text, name, type }, title) {
 /**
  * 2.0 (D33): the library a restore brings (importBackup returns it and never writes it) — db.restoredLibrary()
  * decides with this phone's: Merge adds the file's items, Replace takes the file's; null (no library in the file, or
- * either side saved by a newer Momentum) leaves the phone's exactly as stored, never written back.
+ * either side saved by a newer Momentum) leaves the phone's exactly as stored, never written back. One
+ * implementation with Settings › Restore: db.writeRestoredLibrary.
  * @param {object} ctx app context (ctx.library)
  * @param {unknown} incoming importBackup()'s `library`
  * @param {'merge'|'replace'} mode
  * @returns {Promise<boolean>} whether a library was written
  */
 export async function restoreLibrary(ctx, incoming, mode) {
-  if (!ctx?.library || typeof ctx.library.update !== 'function' || incoming === undefined || incoming === null) return false;
-  let next = null;
-  try {
-    next = restoredLibrary(ctx.library.get?.() ?? null, incoming, mode);
-  } catch (err) {
-    console.warn('[history] restore library', err);
-    return false;
-  }
-  if (!next || typeof next !== 'object') return false;
-  try {
-    await ctx.library.update(() => next);
-    return true;
-  } catch (err) {
-    console.warn('[history] restore library', err);
-    return false;
-  }
+  return (await writeRestoredLibrary(ctx?.library, incoming, mode)) !== null;
 }
 
 /** Resolve after the next frame (or 60 ms without frames), so a busy state paints before a long synchronous job. */

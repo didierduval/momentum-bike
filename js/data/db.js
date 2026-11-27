@@ -219,6 +219,31 @@ export function restoredLibrary(phone, incoming, mode = 'merge') {
 }
 
 /**
+ * Write the library a restore leaves on this phone (2.0, D33) through a library store ({ get(), update(fn) }:
+ * ctx.library). restoredLibrary() decides; when it answers null (no library in the file, a newer library on either
+ * side) nothing is written. A failed write is logged and answers null: the restored rides and workouts stand. The one
+ * implementation behind Settings › Restore and History's restore (their restoreLibrary wrappers).
+ * @param {{ get?: () => unknown, update?: (fn: (cur: unknown) => unknown) => unknown }|null|undefined} store
+ * @param {unknown} incoming the backup's library (importBackup()'s `library`)
+ * @param {'merge'|'replace'} mode
+ * @returns {Promise<object|null>} the library written, or null when the phone's was left as it is
+ */
+export async function writeRestoredLibrary(store, incoming, mode) {
+  if (typeof store?.get !== 'function' || typeof store?.update !== 'function' || incoming === undefined || incoming === null) {
+    return null;
+  }
+  try {
+    const next = restoredLibrary(store.get(), incoming, mode);
+    if (!next || typeof next !== 'object') return null;
+    const written = await store.update(() => next);
+    return written && typeof written === 'object' ? written : next;
+  } catch (err) {
+    console.warn('[db] the backup\'s library was not restored', err);
+    return null;
+  }
+}
+
+/**
  * Parse backup file text (.json or the Web Share .txt; a leading BOM is fine) or take an already parsed
  * object, then validateBackup() it.
  * @param {string|object} input

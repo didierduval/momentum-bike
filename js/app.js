@@ -3066,7 +3066,7 @@ async function recoverStrength(snap) {
     const choice = await ctx.train.askRecovery(snap);
     if (dead) return;
     if (choice === 'resume') {
-      if (!ctx.train.restore(snap)) dom.toast(t('err.generic'), { kind: 'error' });
+      if (!ctx.train.restore(snap)) dom.toast(t('run.recover.failed'), { kind: 'error' });
     } else if (choice === 'save') {
       const rec = StrengthRecorder.restore(snap, { now: strengthNow });
       const result = rec ? safe(() => rec.finish(), 'workout recovery') ?? null : null;
