@@ -11,7 +11,7 @@
 
 import { BACKUP_APP, BACKUP_SCHEMA, buildBackup } from './export.js';
 import { kindOf } from '../core/activity.js';
-import { LIBRARY_KV, mergeLibrary, validateLibrary } from '../core/library.js';
+import { LIBRARY_KV, LIBRARY_VERSION, mergeLibrary, validateLibrary } from '../core/library.js';
 
 export const DB_NAME = 'momentum-bike';
 export const DB_VERSION = 1;
@@ -195,24 +195,27 @@ export function validateBackup(obj) {
   };
 }
 
+/** A library record of a newer format than this app writes (kept untouched and read-only, never rewritten). */
+const newerLibrary = (lib) => isObj(lib) && isNum(lib.v) && lib.v > LIBRARY_VERSION;
+
 /**
  * The library a restore leaves on this phone (2.0, ARCHITECTURE §10 D33): 'replace' takes the file's library, 'merge'
  * adds the file's items to the phone's (by id, the phone's item wins: library.mergeLibrary); a file without a library
- * changes nothing (null). Never overwrites a phone library saved by a newer Momentum (validateLibrary's `readOnly`),
- * and merges nothing from a newer file's. The caller writes the result through ctx.library.update().
+ * changes nothing (null). A library saved by a newer Momentum (a `v` above LIBRARY_VERSION, or validateLibrary's
+ * `readOnly`) is never written, on either side and in either mode: this app's read of one drops what it does not
+ * know (a newer workout format, unknown fields), so storing that read would lose the newer app's content — the phone
+ * keeps its own library and the file keeps the newer one. The caller writes the result through ctx.library.update().
  * @param {unknown} phone the library on this phone (kv 'library', or null)
  * @param {unknown} incoming CheckedBackup.library
  * @param {'merge'|'replace'} [mode]
  * @returns {object|null} the library to store, or null to leave the phone's as it is
  */
 export function restoredLibrary(phone, incoming, mode = 'merge') {
-  if (!isObj(incoming)) return null;
+  if (!isObj(incoming) || newerLibrary(phone) || newerLibrary(incoming)) return null;
   const mine = validateLibrary(phone);
-  if (mine?.readOnly) return null;
   const file = validateLibrary(incoming);
-  if (mode === 'replace') return file;
-  if (file?.readOnly) return null;
-  return mergeLibrary(mine, file);
+  if (mine?.readOnly || file?.readOnly) return null;
+  return mode === 'replace' ? file : mergeLibrary(mine, file);
 }
 
 /**

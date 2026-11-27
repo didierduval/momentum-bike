@@ -976,7 +976,10 @@ importBackup(input, { mode }) → { added, skipped, invalid, settings, exportedA
 restoredLibrary(phone, library, mode) → Library | null   // NEW pure: 'replace' → the file's (validateLibrary);
                                                          //   'merge' → mergeLibrary(phone, file) (by id, phone wins);
                                                          //   null = leave the phone's (no library in the file, or
-                                                         //   a phone library saved by a newer app: readOnly)
+                                                         //   a library saved by a newer app on either side — a
+                                                         //   `v` above LIBRARY_VERSION, readOnly: never rewritten,
+                                                         //   since this app's read of it drops what it does not
+                                                         //   know; the file keeps the newer library)
 ```
 `checkRide` is kind-aware: the common rules of every kind (and of 1.5.0, so a 2.0 backup restores there — 1.5.0
 keeps every record and ignores `library`) — a string id, a start before 2200, a summary object, `laps` defaulting to

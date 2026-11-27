@@ -2,9 +2,9 @@
 // vendored in tests/fakes/v150/ (2.0 H4, tests/backup-compat.test.mjs). What those two use and nothing more: open()
 // with a version-1 upgrade, object stores with a keyPath or out-of-line keys, the 'startedAt' index, get / put /
 // delete / clear / count / getAll / getAllKeys, and transactions that commit once no request is pending (a later
-// task, after the callbacks' promise continuations ran) or roll back on abort(). Requests succeed on a later task and
-// values are structured-cloned in and out, as the real thing does. Not a general IndexedDB: no cursors, no key ranges,
-// no concurrent read-write transactions on one store.
+// task, after the callbacks' promise continuations ran; only a read-write one publishes) or roll back on abort().
+// Requests succeed on a later task and values are structured-cloned in and out, as the real thing does. Not a general
+// IndexedDB: no cursors, no key ranges, no concurrent read-write transactions on one store.
 
 const later = (fn) => setTimeout(fn, 0);
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
@@ -145,11 +145,15 @@ class FakeTransaction {
     return req;
   }
 
-  /** Commit once nothing is pending (the success callbacks and their promise continuations have run). */
+  /**
+   * Commit once nothing is pending (the success callbacks and their promise continuations have run). Only a read-write
+   * transaction publishes its working copy: a read-only one never changes the database (its copy, taken when it began,
+   * would undo a write committed meanwhile).
+   */
   settle() {
     if (this.finished || this.pending > 0) return;
     this.finished = true;
-    for (const [name, rows] of this.work) this.db.data.set(name, rows);
+    if (this.mode === 'readwrite') for (const [name, rows] of this.work) this.db.data.set(name, rows);
     this.oncomplete?.({ target: this });
   }
 

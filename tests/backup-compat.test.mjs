@@ -14,7 +14,7 @@ import { fakeIndexedDB } from './fakes/fake-idb.mjs';
 import * as db20 from '../js/data/db.js';
 import { buildBackup as buildBackup20, toBackupText } from '../js/data/export.js';
 import { mergeSettings as mergeSettings20 } from '../js/core/settings.js';
-import { emptyLibrary, mergeLibrary, validateLibrary } from '../js/core/library.js';
+import { LIBRARY_VERSION, emptyLibrary, mergeLibrary, validateLibrary } from '../js/core/library.js';
 import * as metrics20 from '../js/ride/metrics.js';
 import { isStrength } from '../js/core/activity.js';
 import { repairStrengthRecords, repairable, repairedRecord } from '../js/data/strength-repair.js';
@@ -51,6 +51,26 @@ test('tests/fakes/v150/ holds 1.5.0 (git 504b2b1) byte for byte: never edited, n
   assert.equal(db15.DB_VERSION, 1);
   assert.equal(db20.DB_VERSION, 1, 'no version bump: a one-way door (PLAN §1.8)');
   assert.deepEqual(db20.BACKUP_SCHEMAS, db15.BACKUP_SCHEMAS, 'the same backup schemas: 2.0 writes 1.5.0\'s schema 2');
+});
+
+test('the in-memory IndexedDB: a read-only transaction never publishes, so a write committed meanwhile stays', async () => {
+  const idb = fakeIndexedDB();
+  const conn = await new Promise((resolve, reject) => {
+    const req = idb.open('t', 1);
+    req.onupgradeneeded = (e) => e.target.result.createObjectStore('kv');
+    req.onsuccess = (e) => resolve(e.target.result);
+    req.onerror = (e) => reject(e.target.error);
+  });
+  const done = (tx) => new Promise((resolve) => { tx.oncomplete = resolve; });
+  const read = conn.transaction(['kv'], 'readonly');   // begins first, finishes last
+  const write = conn.transaction(['kv'], 'readwrite');
+  write.objectStore('kv').put('v', 'k');
+  read.objectStore('kv').get('k');
+  await Promise.all([done(write), done(read)]);
+  const check = conn.transaction(['kv'], 'readonly');
+  const got = check.objectStore('kv').get('k');
+  await done(check);
+  assert.equal(got.result, 'v');
 });
 
 // ---- fixtures ------------------------------------------------------------------------------------------------------
@@ -212,6 +232,22 @@ test('restoredLibrary: Replace takes the file\'s library, Merge merges it into t
   assert.equal(validateLibrary(undefined).readOnly ?? false, false, 'no library: an empty one, not a read-only one');
   assert.equal(emptyLibrary().v, 1);
   for (const bad of [null, undefined, 'library', [], 7]) assert.equal(db20.restoredLibrary(LIBRARY, bad, 'replace'), null);
+});
+
+test('restoredLibrary never writes a library saved by a newer Momentum, on either side, in either mode', () => {
+  // this app's read of a newer library drops what it does not know (a newer workout format, unknown fields): storing
+  // that read on Replace would lose the newer app's content, so the phone keeps its own and the file keeps the newer one
+  const newer = { ...LIBRARY, v: LIBRARY_VERSION + 1, workouts: [{ id: 'sw-abc123', name: 'Mine', blocks: [
+    { kind: 'main', format: 'every-minute', minutes: 10, items: [{ ex: 'push-up', mode: 'reps', reps: 10 }] }] }],
+  later: { kept: true } };
+  for (const mode of ['replace', 'merge']) {
+    assert.equal(db20.restoredLibrary(LIBRARY, newer, mode), null, `${mode}: a newer file's library is not stored`);
+    assert.equal(db20.restoredLibrary(newer, LIBRARY, mode), null, `${mode}: a newer phone library stays untouched`);
+    assert.equal(db20.restoredLibrary({ ...LIBRARY, v: LIBRARY_VERSION + 1, readOnly: true }, LIBRARY, mode), null,
+      `${mode}: the phone's newer library as ctx.library reads it (its v kept, readOnly)`);
+  }
+  assert.notEqual(db20.restoredLibrary(LIBRARY, { ...LIBRARY, v: LIBRARY_VERSION }, 'replace'), null,
+    'the format this app writes still restores');
 });
 
 test('2.0\'s checkRide is kind-aware: a workout\'s sets stay a list of objects, a newer kind and format are kept', () => {
@@ -389,6 +425,14 @@ test('repairable / repairedRecord: strength of the known format with sets only; 
   assert.equal(rebuilt.summary.opts.profile.weightKg, 78, 'the summary\'s weight before the settings\' one');
   assert.equal(rebuilt.summary.opts.rpe, null);
   assert.equal(isStrength(rebuilt), true);
+  // a summary that kept no paused time hands over none (null): summarizeStrength works it out, never a made-up 0
+  const rest = { ...w.summary };
+  delete rest.pausedSec;
+  const lost = repairedRecord({ ...w, summary: rest }, null, null, { needs: () => true, summarize: (run) => ({ run }) });
+  assert.equal(lost.summary.run.pausedSec, null);
+  const negative = repairedRecord({ ...w, summary: { ...w.summary, pausedSec: -5 } }, null, null,
+    { needs: () => true, summarize: (run) => ({ run }) });
+  assert.equal(negative.summary.run.pausedSec, 0, 'a kept value is never negative');
 });
 
 // The same rehearsal with F2's own needsRepair and summarizeStrength (js/train/strength-summary.js). Until F2's bodies
@@ -417,4 +461,9 @@ test('with F2\'s summary code: a 1.5.0-recalculated workout is rebuilt exactly a
     { startedAt: base.startedAt, endedAt: base.endedAt, pausedSec: 0, elapsedSec: 1200, workout: base.strength.workout,
       sets: base.strength.sets, hr: hrStreams(40) }, { profile: { ...settings.profile, weightKg: 78 }, rpe: 6 }),
   original.summary, 'and the one summarizeStrength gives for the run');
+  // a summary that kept no paused time: the rebuild works it out as summarizeStrength does for the record itself
+  const noPause = { ...hit, summary: { ...hit.summary } };
+  delete noPause.summary.pausedSec;
+  const rebuilt = repairedRecord(noPause, hrStreams(40), settings);
+  assert.equal(rebuilt.summary.pausedSec, summarizeStrength({ ...noPause, summary: undefined }).pausedSec);
 });
