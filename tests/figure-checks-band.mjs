@@ -13,7 +13,7 @@
 //           bandTaut, spine, fixed, phase blocks of joints and `measures`), run here by `runChecks` so the file
 //           stands alone, and by tests/figure.test.mjs with the harness itself.
 //   tips    each figure against its exercise's three tips (the exercises research behind PLAN §8.4; F1 words them
-//           as ex.<id>.cue.1–3):
+//           as ex.<id>.cue.1–3), elbows and wrists on both sides (both hands hold the band: the far arm in step):
 //     band-chest-press     Anchor the band behind you at chest height · Press the hands forward until the arms are
 //                          straight · Staggered stance, core tight
 //     band-overhead-press  Stand on the band, hands at the shoulders · Press straight up · Ribs down, don't arch
@@ -23,7 +23,7 @@
 // Pure checks (`report(def)` returns the rows, so a browser page can show them). Under Node the file also registers its
 // node:test tests, so tests/figure.test.mjs can import it into the suite; alone: node --test
 // tests/figure-checks-band.mjs (`node tests/figure-checks-band.mjs --table` also prints every row).
-import { define, checkPoseDef, B, FOOT, util, fit, frame } from '../js/figure/rig.js';
+import { define, checkPoseDef, B, FOOT, util, fit, frame, ex } from '../js/figure/rig.js';
 import { POSES } from '../js/figure/poses-band.js';
 
 const { dist, wrap } = util;
@@ -285,6 +285,7 @@ const MEASURES = Object.freeze({
   elbowBelowShoulder: (s) => s.P.sho[1] - s.P.elbowN[1],
   elbowToWaist: (s) => dist(s.P.elbowN, s.P.waistC),                 // the elbow at the side of the waist
   bandStretch: (s, fig) => Math.min(...bandsOf(fig).map((pr) => strand(s, fig, pr).stretch)),
+  armsInStep: (s) => Math.max(...['sh', 'el', 'wr'].map((j) => Math.abs(wrap(s.J[j + 'N'] - s.J[j + 'F'])))), // deg
 });
 
 const freezeSpec = (o) => {
@@ -300,20 +301,20 @@ export const CHECKS = freezeSpec({
     start: { at: START, elN: [130, 150], elF: [130, 150], elbowBehindBack: [0.5, 10], fistToChest: [0, 4] },
     end: { at: END, elN: [0, 10], elF: [0, 10], fistAheadOfShoulder: [30, 40], fistAboveShoulder: [-10, 0] },
     all: { trunk: [78, 88], neck: [-3, 3], wrN: [-5, 5], wrF: [-5, 5], elbowBelowShoulder: [0, 25],
-      bandStretch: [1.05, 2.5] } },
+      bandStretch: [1.05, 2.5], armsInStep: [0, 1] } },
   'band-overhead-press': { feetFixed: true, balance: true, bandTaut: true, spine: [-1, 1],
     fixed: ['hip', 'sho', 'head'], measures: MEASURES,
-    start: { at: START, elN: [125, 150], fistAboveShoulder: [-2, 8], fistAheadOfShoulder: [5, 14] },
+    start: { at: START, elN: [125, 150], elF: [125, 150], fistAboveShoulder: [-2, 8], fistAheadOfShoulder: [5, 14] },
     end: { at: END, elN: [0, 10], elF: [0, 10], uarmWorld: [75, 95], fistAboveCrown: [10, 30],
       fistAheadOfShoulder: [-5, 5] },
-    all: { trunk: [89, 91], neck: [-3, 3], farmFromVertical: [-5, 5], uarmWorld: [-60, 95], wrN: [-5, 5],
-      bandStretch: [1.05, 2.5] } },
+    all: { trunk: [89, 91], neck: [-3, 3], farmFromVertical: [-5, 5], uarmWorld: [-60, 95], wrN: [-5, 5], wrF: [-5, 5],
+      bandStretch: [1.05, 2.5], armsInStep: [0, 1] } },
   'band-bicep-curl': { feetFixed: true, balance: true, bandTaut: true, spine: [-1, 1],
     fixed: ['hip', 'sho', 'head', 'elbowN', 'elbowF'], measures: MEASURES,
-    start: { at: START, elN: [0, 15], fistAboveHip: [-15, 0] },
+    start: { at: START, elN: [0, 15], elF: [0, 15], fistAboveHip: [-15, 0] },
     end: { at: END, elN: [125, 145], elF: [125, 145], fistAboveShoulder: [-10, 0], fistAheadOfShoulder: [6, 16] },
     all: { trunk: [89, 91], neck: [-3, 3], uarmWorld: [-95, -82], elbowToWaist: [0, 3], wrN: [-5, 5], wrF: [-5, 5],
-      bandStretch: [1.05, 2.5] } },
+      bandStretch: [1.05, 2.5], armsInStep: [0, 1] } },
 });
 
 /**
@@ -379,6 +380,11 @@ function standingTall(t, group, S) {
 function still(t, group, S, keys) {
   t.range(group, `${keys.join(', ')} still (max drift)`, Math.max(...keys.map((k) => driftOf(S, k))), 0, 0.01);
 }
+/** Both hands hold the band: the far arm (shoulder, elbow, wrist) moves with the near one at every phase. */
+function inStep(t, group, S) {
+  t.range(group, 'both hands on the band: the far arm in step with the near one (max joint difference, deg)',
+    Math.max(...S.map((s) => MEASURES.armsInStep(s))), 0, 1);
+}
 const TIPS = {
   'band-chest-press'(fig, S, t) {
     const [ANCHOR, PRESS, STANCE] = ['Anchor the band behind you at chest height',
@@ -399,7 +405,7 @@ const TIPS = {
     t.range(ANCHOR, 'at the start the band pulls straight back (its angle from level, deg)',
       (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI, -10, 10);
     t.range(PRESS, 'start: hands at the chest (fist to the front of the rib cage)', dist(a.P.fistN, a.P.chest), 0, 4);
-    t.range(PRESS, 'start: elbows bent', a.J.elN, 130, 150);
+    for (const k of SIDES) t.range(PRESS, `start: elbow ${k} bent`, a.J['el' + k], 130, 150);
     t.range(PRESS, 'start: the elbows drawn back behind the back line', a.P.back[0] - a.P.elbowN[0], 0.5, 10);
     for (const k of SIDES) t.range(PRESS, `end: arm ${k} straight`, z.J['el' + k], 0, 10);
     t.range(PRESS, 'end: the hands an arm\'s length in front of the shoulders', z.P.fistN[0] - z.P.sho[0], 30, 40);
@@ -410,6 +416,7 @@ const TIPS = {
     t.range(PRESS, 'a forward press: forward travel ÷ the path\'s height range', spanOf(fx) / spanOf(fy), 3, 99);
     t.span(PRESS, 'the elbows stay below the shoulders, every phase', S.map((s) => s.P.sho[1] - s.P.elbowN[1]), 0, 25);
     for (const k of SIDES) t.span(PRESS, `wrist ${k} straight, every phase`, S.map((s) => s.J['wr' + k]), -5, 5);
+    inStep(t, PRESS, S);
     t.range(STANCE, 'staggered: the front heel ahead of the back foot\'s toes', a.P.heelN[0] - a.P.tipF[0], 5, 20);
     t.range(STANCE, 'a short stride, heel to heel', a.P.heelN[0] - a.P.heelF[0], 15, 30);
     t.range(STANCE, 'front knee soft', a.J.kneeN, 5, 25);
@@ -429,12 +436,14 @@ const TIPS = {
     standingTall(t, STAND, S);
     t.range(STAND, 'start: the hands at shoulder height (fist above the shoulder joint)', a.P.fistN[1] - a.P.sho[1], -2, 8);
     t.range(STAND, 'start: just in front of the shoulders', a.P.fistN[0] - a.P.sho[0], 5, 14);
-    t.range(STAND, 'start: elbows bent', a.J.elN, 125, 150);
+    for (const k of SIDES) t.range(STAND, `start: elbow ${k} bent`, a.J['el' + k], 125, 150);
     t.range(STAND, 'start: the elbows under the hands (wrist above the elbow)', a.P.wristN[1] - a.P.elbowN[1], 12, 15);
     for (const k of SIDES) {
       t.span(UP, `wrist ${k} stacked over the elbow, every phase (forearm from vertical, deg)`,
         S.map((s) => wrap(s.A['farm' + k] - 90)), -5, 5);
+      t.span(UP, `wrist ${k} straight, every phase`, S.map((s) => s.J['wr' + k]), -5, 5);
     }
+    inStep(t, UP, S);
     t.truth(UP, 'the hands only go up on the way out', monotonic(out.map((s) => s.P.fistN[1])));
     t.range(UP, 'they rise well over a forearm', z.P.fistN[1] - a.P.fistN[1], 25, 40);
     // A side view draws no foreshortening, so the upper arm sweeps forward and the hands arc out a little mid-press
@@ -467,7 +476,7 @@ const TIPS = {
     t.range(STAND, 'the upper arms never move (their angle\'s span)',
       Math.max(spanOf(S.map((s) => s.A.uarmN)), spanOf(S.map((s) => s.A.uarmF))), 0, 0.01);
     still(t, STAND, S, ['elbowN', 'elbowF', 'sho', 'hip', 'head']);
-    t.range(CURL, 'start: arms long', a.J.elN, 0, 15);
+    for (const k of SIDES) t.range(CURL, `start: arm ${k} long`, a.J['el' + k], 0, 15);
     t.range(CURL, 'start: the hands by the thighs (below the hips)', a.P.fistN[1] - a.P.hip[1], -15, 0);
     for (const k of SIDES) t.range(CURL, `end: arm ${k} curled`, z.J['el' + k], 125, 145);
     t.range(CURL, 'end: the hands up at the shoulders (fist below the shoulder joint)', z.P.fistN[1] - z.P.sho[1], -10, 0);
@@ -475,6 +484,7 @@ const TIPS = {
     for (const k of SIDES) {
       t.span(CURL, `wrist ${k} straight, every phase (no wrist curl)`, S.map((s) => s.J['wr' + k]), -5, 5);
     }
+    inStep(t, CURL, S);
     t.span(CURL, 'the trunk upright and still, every phase', S.map((s) => s.A.trunk), 89, 91);
     const rf = riseFall(S.map((s) => s.J.elN));
     t.range(SLOW, 'curl up, s at the reference tempo', (rf.up * fig.dur) / 1000, 0.8, 1.2);
@@ -533,6 +543,45 @@ if (globalThis.process?.versions?.node) {
       test(`${def.id}: ${group}`, () => assert.deepEqual(failing(rows.filter((r) => r.group === group)), []));
     }
   }
+  test('both hands hold the band: a far arm out of step with the near one fails the tips and CHECKS', () => {
+    const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
+    const deep = (o) => {
+      for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v);
+      return Object.freeze(o);
+    };
+    const mutant = (id, edit) => { const d = structuredClone(byId[id]); edit(d); return deep(d); };
+    const bad = (def) => new Set(report(def).filter((r) => !r.ok).map((r) => `${r.group} · ${r.check}`));
+    const IN_STEP = 'both hands on the band: the far arm in step with the near one (max joint difference, deg)';
+    const cases = [
+      ['the far wrist bent in the overhead press', mutant('band-overhead-press', (d) => { d.base.wrF = 30; }),
+        ['CHECKS · all: wrF', 'CHECKS · all: armsInStep', 'Press straight up · wrist F straight, every phase',
+          `Press straight up · ${IN_STEP}`]],
+      ['the far elbow opened at the overhead press\'s start', mutant('band-overhead-press', (d) => {
+        d.base.elF = 110;
+        for (const i of [2, 3]) d.keys[i][1].elF = 7;
+      }), ['CHECKS · start@0.03: elF', 'Stand on the band, hands at the shoulders · start: elbow F bent']],
+      ['the far arm bent at the curl\'s start', mutant('band-bicep-curl', (d) => {
+        d.base.elF = 60;
+        for (const i of [2, 3]) d.keys[i][1].elF = 138;
+      }), ['CHECKS · start@0.03: elF', 'Curl up with the palms facing forward · start: arm F long']],
+      ['the far upper arm away from the side in the curl', mutant('band-bicep-curl', (d) => { d.base.abs.uarmF = -70; }),
+        ['CHECKS · all: armsInStep', `Curl up with the palms facing forward · ${IN_STEP}`]],
+      ['the far wrist bent in the chest press', mutant('band-chest-press', (d) => { d.base.wrF = 20; }),
+        ['CHECKS · all: wrF', 'CHECKS · all: armsInStep',
+          `Press the hands forward until the arms are straight · ${IN_STEP}`]],
+    ];
+    try {
+      for (const [name, def, want] of cases) {
+        const got = bad(def);
+        for (const w of want) assert.ok(got.has(w), `${name}: no failing row "${w}" (failing: ${[...got].join('; ')})`);
+      }
+    } finally {
+      for (const d of POSES) define(d); // define() registers by id in the rig's `ex`: put the real figures back
+    }
+  });
+  test('after those mutants the rig\'s registry (ex) holds the real band figures again', () => {
+    for (const d of POSES) assert.equal(ex[d.id]?.keys, d.keys, d.id);
+  });
   if (globalThis.process.argv.includes('--table')) {
     for (const def of POSES) {
       console.log(`\n${def.id}`);
