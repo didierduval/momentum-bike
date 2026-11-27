@@ -1,0 +1,293 @@
+<!doctype html>
+<!-- Figure lab (2.0 F4; ARCHITECTURE §10 D37, PLAN §8.1, §8.3): the authoring page for the exercise figures. Dev only:
+     not precached, never linked from the app. Serve the repository (node tools/serve.mjs <port>) and open
+     dev/figure-lab.html. Views:
+       (default)                 one figure on a stage: scrub bar, play at a tempo, mirror, still pictures, live checks
+       ?sheet=1                  the contact sheet of every figure in the page's theme (phases 0, .25, .5, .75, start, end)
+       ?sheet=both               the contact sheet in the dark and the light theme side by side
+       ?guides=1                 the Gemini pilot's ten pose guides (PLAN §8.3), each with a PNG download
+       ?guide=<id>&f=start|end   one pose guide at 1024 × 1024 (for headless capture)
+     Common parameters: theme=dark|light, only=<id,id>, rig=0 (leave out the rig's test poses), cell=<px> (sheet cells).
+     The figures come from js/figure/poses.js, the rig's test poses and the checks from tests/figure-checks*.mjs. -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Figure lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="../css/figure.css">
+<style>
+  html, body { margin: 0; }
+  body { background: var(--c-bg); color: var(--c-text-1); font: 15px/1.4 var(--font); }
+  .lab-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 16px; border-bottom: 1px solid var(--c-line); }
+  .lab-top h1 { margin: 0; font-size: 18px; flex: 1 1 200px; }
+  .lab-top a { color: var(--c-brand-text); }
+  .lab { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 1fr); gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { .lab { grid-template-columns: minmax(0, 1fr); } }
+  .lab-stage { aspect-ratio: 4 / 3; background: var(--c-stage); border-radius: 24px; overflow: hidden; }
+  .lab-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 12px; }
+  .lab-ctl input[type=range] { flex: 1 1 240px; }
+  .lab-ctl input[type=number] { width: 4.5em; }
+  .lab-ctl select, .lab-ctl button, .lab-ctl input { font: inherit; color: var(--c-text-1); background: var(--c-surface-2); border: 1px solid var(--c-line-strong); border-radius: 8px; padding: 4px 8px; }
+  .lab-ctl output { font-variant-numeric: tabular-nums; min-width: 4em; }
+  .lab-checks { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .lab-checks td { padding: 3px 6px; border-bottom: 1px solid var(--c-line); vertical-align: top; }
+  .lab-checks .lab-bad td { color: var(--c-danger-text); font-weight: 700; }
+  .lab-checks .lab-v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-sum { margin: 8px 0; font-weight: 700; }
+  .lab-sum.lab-bad { color: var(--c-danger-text); }
+  .lab-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 16px; }
+  .lab-strip button { display: block; padding: 0; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-stage); color: var(--c-text-2); font: 12px var(--font); cursor: pointer; overflow: hidden; }
+  .lab-strip button[aria-pressed=true] { outline: 2px solid var(--c-brand); }
+  .lab-strip svg { display: block; width: 100%; height: auto; }
+  .lab-strip span { display: block; padding: 2px 6px 6px; }
+  /* contact sheet */
+  .lab-sheet { padding: 16px 20px 24px; }
+  .lab-sheet h2 { font-size: 16px; margin: 20px 0 8px; }
+  .lab-sheet .lab-grid { display: grid; grid-template-columns: 150px repeat(6, var(--cell, 200px)); gap: 8px; width: max-content; }
+  .lab-sheet .lab-hd { font-size: 12px; color: var(--c-text-3); text-align: center; align-self: end; }
+  .lab-sheet .lab-label { align-self: center; font-size: 13px; color: var(--c-text-2); }
+  .lab-sheet .lab-label b { display: block; color: var(--c-text-1); font-size: 14px; }
+  .lab-sheet .lab-label .lab-bad { color: var(--c-danger-text); font-weight: 700; }
+  .lab-sheet .lab-cell { background: var(--c-stage); border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3; }
+  .lab-sheet .lab-cell svg { display: block; width: 100%; height: 100%; }
+  .lab-both { display: flex; gap: 0; }
+  .lab-both iframe { border: 0; flex: none; }
+  /* guides */
+  .lab-guides { display: grid; grid-template-columns: repeat(5, 300px); gap: 12px; padding: 16px; }
+  .lab-guides figure { margin: 0; background: #fff; color: #222; font-size: 12px; }
+  .lab-guides figure > div { width: 300px; height: 300px; }
+  .lab-guides figure > div > svg { width: 300px; height: 300px; }
+  .lab-guides figcaption { padding: 6px; display: flex; justify-content: space-between; align-items: center; }
+  body.guide { background: #fff; overflow: hidden; }
+  svg.guide { display: block; width: 1024px; height: 1024px; background: #fff; }
+</style>
+</head>
+<body>
+<script type="module">
+import { POSE_DEFS, figureById, figureIds } from '../js/figure/poses.js';
+import { define, fit, frame, keyPhases, markup, defs, svg as rigSvg, B } from '../js/figure/rig.js';
+import { mountFigure, stillFigure } from '../js/ui/figure.js';
+import { CHECKS, RIG_TEST_POSES, RIG_TEST_CHECKS, checkFigure, failures } from '../tests/figure-checks.mjs';
+
+const q = new URLSearchParams(location.search);
+const theme = q.get('theme') === 'light' ? 'light' : 'dark';
+document.documentElement.dataset.theme = theme;
+if (+q.get('cell') > 0) document.documentElement.style.setProperty('--cell', `${+q.get('cell')}px`);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const link = (params) => { const p = new URLSearchParams(location.search); for (const [k, v] of Object.entries(params)) { if (v === null) p.delete(k); else p.set(k, v); } return '?' + p; };
+
+// every figure: the catalogue's (poses.js) and the rig's test poses; every spec: this repo's check files
+const specs = { ...CHECKS, ...RIG_TEST_CHECKS };
+for (const pack of ['floor', 'moving', 'band', 'front']) { // the 2.0 figure helpers' check files (2.1 adds its own)
+  try { Object.assign(specs, (await import(`../tests/figure-checks-${pack}.mjs`)).CHECKS || {}); } catch { /* not written yet */ }
+}
+const catalogue = figureIds();
+const rigFigs = q.get('rig') === '0' ? {} : Object.fromEntries(RIG_TEST_POSES.map((d) => [d.id, define(d)]));
+const rig = Object.keys(rigFigs);
+const only = q.get('only') ? q.get('only').split(',') : null;
+const pick = (ids) => (only ? ids.filter((id) => only.includes(id)) : ids);
+const figOf = (id) => figureById(id) || rigFigs[id] || null;
+const checkOf = (id) => checkFigure(figOf(id), specs[id] || {});
+
+function stillSvg(fig, u) { // markup of one frame with its own gradient ids
+  const vb = fit(fig), uid = 'lb' + Math.random().toString(36).slice(2, 8);
+  return `<svg class="fig" viewBox="${vb[0]} ${-(vb[1] + vb[3])} ${vb[2]} ${vb[3]}" aria-hidden="true">${defs(uid, vb)}<g>${markup(frame(fig, u, uid, vb))}</g></svg>`;
+}
+const top = (title) => `<header class="lab-top"><h1>${esc(title)}</h1>
+  <a href="${link({ theme: theme === 'dark' ? 'light' : 'dark' })}">${theme === 'dark' ? 'Light theme' : 'Dark theme'}</a>
+  <a href="${link({ sheet: null, guides: null, guide: null })}">Lab</a> <a href="${link({ sheet: '1', guides: null })}">Contact sheet</a>
+  <a href="${link({ sheet: 'both', guides: null })}">Both themes</a> <a href="${link({ guides: '1', sheet: null })}">Pose guides</a></header>`;
+
+// ── the Gemini pilot's pose guides (PLAN §8.3): grey mannequin, 1024 × 1024, ground at 85 %, 8 % margin ─────────────
+const PX = 1024, GROUND = 0.85 * PX, MARGIN = Math.ceil(0.08 * PX);
+const GUIDES = [
+  { id: 'squat', fig: 'bodyweight-squat', far: [3, 0], farArm: [3, 0], props: [] },
+  { id: 'push-up', fig: 'push-up', far: [3, 0], farArm: [3, 0], props: [{ type: 'mat', x0: -60, x1: 47, h: 1.6 }] },
+  { id: 'band-row', fig: 'banded-row', far: [3, 0], farArm: [3, 2],
+    props: [{ type: 'band', from: [73.5, 75], to: 'fistF', rest: 36, far: true, z: 'back', w: 1.5 }, { type: 'post', x: 76, y: 75 },
+      { type: 'band', from: [73.5, 75], to: 'fistN', rest: 36, z: 'mid', w: 1.5 }] },
+  { id: 'kb-swing', fig: 'kettlebell-swing', far: [3, 0], farArm: [0, 0], props: [{ type: 'kettlebell', hand: 'fistN', z: 'mid' }] },
+  { id: 'glute-bridge', fig: 'glute-bridge', far: [3, 0], farArm: [3, 0], props: [{ type: 'mat', x0: -60, x1: 40, h: 1.6 }] },
+];
+const GUIDE_CSS = `.guide .ko{fill:#fff;stroke:#fff;stroke-width:2px;stroke-linejoin:round}.guide .L-torso .ink,.guide .L-head .ink{fill:#5C5C5C}
+.guide .nose{fill:#5C5C5C;stroke:#5C5C5C;stroke-width:.8px;stroke-linejoin:round}.guide .eye{fill:#fff}
+.guide .L-nearLeg .ink,.guide .L-nearArm .ink{fill:#383838}.guide .far{fill:#B8B8B8}.guide .br,.guide .brf{fill:#878787}
+.guide .ring{fill:none;stroke:#878787;stroke-width:2.4px}.guide .ko.kring{fill:none;stroke:#fff;stroke-width:5.6px}
+.guide .band{fill:none;stroke:#878787;stroke-linecap:round}.guide .band.bandf{stroke:#B8B8B8}.guide .knot{fill:#878787}
+.guide .post,.guide .mat{fill:#A0A0A0}.guide .ground{fill:#D0D0D0}`;
+const f4 = (v) => String(Math.round(v * 1e4) / 1e4);
+const sp = (p) => `${f4(p[0])} ${f4(-p[1])}`;
+const dir = (a, l) => [Math.cos((a * Math.PI) / 180) * l, Math.sin((a * Math.PI) / 180) * l];
+const add = (p, r) => [p[0] + r[0], p[1] + r[1]];
+function guideDrawing(g, which) {
+  const base = figureById(g.fig), fig = { ...base, focus: [], far: g.far, farArm: g.farArm, props: g.props };
+  const ph = keyPhases(base), u = which === 'start' ? ph.start : ph.end, sol = fig.solve(u);
+  const tag = (e, d) => `<${e.t}${Object.keys(e.a).map((k) => ` ${k}="${k === 'd' ? d : e.a[k]}"`).join('')}/>`;
+  const each = (e) => (e.a.d ? e.a.d.split(/(?=M)/).map((d) => tag(e, d)).join('') : tag(e, e.a.d)); // one path per subpath
+  let s = '';
+  for (const name of base.order) {
+    s += `<g class="L-${name}">${frame({ ...fig, order: [name] }, u, 'g', [0, -1, 100, 100]).map(each).join('')}</g>`;
+    if (name === 'head') { // a nose and an eye show the facing
+      const R = B.headR, h = sol.P.head, up = sol.A.head, face = up - 90, n = face - 8;
+      const tip = add(h, dir(n, R + 2)), b1 = add(h, dir(n + 20, R - 0.6)), b2 = add(h, dir(n - 20, R - 0.6));
+      const eye = add(add(h, dir(face, R * 0.42)), dir(up, R * 0.26));
+      s += `<path class="nose" d="M${sp(b1)}L${sp(tip)}L${sp(b2)}Z"/><circle class="eye" cx="${f4(eye[0])}" cy="${f4(-eye[1])}" r="0.95"/>`;
+    }
+  }
+  return s;
+}
+const SCALE = () => (0.75 * PX) / figureById('bodyweight-squat').solve(keyPhases(figureById('bodyweight-squat')).start).P.crown[1];
+function guideLeft(g) { // both frames of an exercise share one transform, centred on their union
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  let x0 = Infinity, x1 = -Infinity;
+  for (const f of ['start', 'end']) {
+    host.innerHTML = `<svg class="guide" xmlns="http://www.w3.org/2000/svg" viewBox="-150 -150 300 300"><style>${GUIDE_CSS}</style>${guideDrawing(g, f)}</svg>`;
+    for (const el of host.querySelectorAll('path, circle')) {
+      if (el.classList.contains('ko') || el.classList.contains('eye') || !el.getAttribute('d') && el.tagName === 'path') continue;
+      const b = el.getBBox();
+      if (b.width || b.height) { x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.width); }
+    }
+  }
+  host.remove();
+  return (x0 + x1) / 2 - PX / 2 / SCALE();
+}
+function guideSvg(g, which) {
+  const S = SCALE(), xL = guideLeft(g), W = PX / S;
+  return `<svg class="guide" xmlns="http://www.w3.org/2000/svg" width="${PX}" height="${PX}" viewBox="${f4(xL)} ${f4(-GROUND / S)} ${f4(W)} ${f4(W)}">` +
+    `<style>${GUIDE_CSS}</style><rect x="${f4(xL)}" y="${f4(-GROUND / S)}" width="${f4(W)}" height="${f4(W)}" fill="#fff"/>${guideDrawing(g, which)}` +
+    `<rect class="ground" x="${f4(xL + MARGIN / S)}" y="0" width="${f4((PX - 2 * MARGIN) / S)}" height="${f4(4 / S)}"/></svg>`;
+}
+async function downloadPng(markupText, name) {
+  const url = URL.createObjectURL(new Blob([markupText], { type: 'image/svg+xml' }));
+  try {
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const c = document.createElement('canvas');
+    c.width = c.height = PX;
+    c.getContext('2d').drawImage(img, 0, 0, PX, PX);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// ── views ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+function sheetView() {
+  const phases = [0, 0.25, 0.5, 0.75];
+  const head = '<div class="lab-hd"></div>' + phases.map((p) => `<div class="lab-hd">u = ${p}</div>`).join('') + '<div class="lab-hd">start</div><div class="lab-hd">end (or hold)</div>';
+  const rows = (ids) => ids.map((id) => {
+    const fig = figOf(id), ph = keyPhases(fig), bad = failures(checkOf(id)).length;
+    const cells = [...phases, ph.start, ph.hold ? 0 : ph.end].map((u) => `<div class="lab-cell">${stillSvg(fig, u)}</div>`).join('');
+    return `<div class="lab-label"><b>${esc(id)}</b>${fig.view === 'front' ? 'front view' : 'side view'}${ph.hold ? ' · hold' : ` · first move ${ph.first}`}<br>` +
+      `<span class="${bad ? 'lab-bad' : ''}">${bad ? bad + ' checks fail' : 'all checks pass'}</span></div>${cells}`;
+  }).join('');
+  document.body.insertAdjacentHTML('beforeend', `${q.get('embed') ? '' : top('Figure lab · contact sheet')}<div class="lab-sheet">` +
+    `<h2>Figures (${theme} theme)</h2><div class="lab-grid">${head}${rows(pick(catalogue))}</div>` +
+    (rig.length ? `<h2>Rig test poses: front view, twist, chair, wall, bench (not catalogue figures)</h2><div class="lab-grid">${head}${rows(pick(rig))}</div>` : '') + '</div>');
+}
+async function bothView() { // the sheet twice, in frames: each theme's tokens apply to a whole document
+  document.body.insertAdjacentHTML('beforeend', top('Figure lab · both themes') + '<div class="lab-both"></div>');
+  const box = document.querySelector('.lab-both');
+  await Promise.all(['dark', 'light'].map((t) => new Promise((done) => {
+    const f = Object.assign(document.createElement('iframe'), { src: link({ sheet: '1', theme: t, embed: '1' }), title: t });
+    f.style.width = '1440px';
+    box.appendChild(f);
+    const poll = setInterval(() => {
+      const d = f.contentDocument?.documentElement;
+      if (d?.dataset.ready !== '1') return;
+      clearInterval(poll);
+      f.style.height = d.scrollHeight + 'px';
+      done();
+    }, 100);
+  })));
+}
+function guidesView() {
+  document.body.insertAdjacentHTML('beforeend', top('Figure lab · pose guides for the Gemini pilot (PLAN §8.3)') + '<div class="lab-guides"></div>');
+  const box = document.querySelector('.lab-guides');
+  for (const which of ['start', 'end']) for (const g of GUIDES) {
+    const fig = document.createElement('figure'), m = guideSvg(g, which);
+    fig.innerHTML = `<div>${m}</div><figcaption><span>${g.id}-${which}.png</span><button type="button">Download PNG</button></figcaption>`;
+    fig.querySelector('button').addEventListener('click', () => downloadPng(m, `${g.id}-${which}.png`));
+    box.appendChild(fig);
+  }
+}
+function guideView() {
+  const g = GUIDES.find((x) => x.id === q.get('guide'));
+  document.body.className = 'guide';
+  document.body.innerHTML = g ? guideSvg(g, q.get('f') === 'end' ? 'end' : 'start') : 'unknown guide';
+}
+function labView() {
+  const ids = pick([...catalogue, ...rig]);
+  let id = ids.includes(q.get('fig')) ? q.get('fig') : ids[0], handle = null;
+  document.body.insertAdjacentHTML('beforeend', `${top('Figure lab')}<main class="lab"><section>
+    <div class="lab-stage" id="stage"></div>
+    <div class="lab-ctl"><select id="fig">${ids.map((x) => `<option${x === id ? ' selected' : ''}>${x}</option>`).join('')}</select>
+      <input type="range" id="scrub" min="0" max="0.999" step="0.001" value="0" aria-label="Phase"><output id="u">0.000</output></div>
+    <div class="lab-ctl"><button id="play" type="button">Play</button>
+      <label>down <input id="down" type="number" min="0" step="0.5" value="2"></label><label>up <input id="up" type="number" min="0" step="0.5" value="1"></label>
+      <label>hold <input id="hold" type="number" min="0" step="0.5" value="0"></label><label><input id="tempo" type="checkbox"> tempo</label>
+      <label><input id="mirror" type="checkbox"> mirror</label><label><input id="still" type="checkbox"> still</label></div>
+    <p id="phases" class="lab-sum"></p><div class="lab-strip" id="strip"></div></section>
+    <section><p id="sum" class="lab-sum"></p><table class="lab-checks" id="checks"></table></section></main>`);
+  const $ = (s) => document.getElementById(s), stage = $('stage');
+  const tempo = () => ($('tempo').checked ? { down: +$('down').value, up: +$('up').value, hold: +$('hold').value } : null);
+  const scrubTo = (u) => {
+    handle?.destroy(); handle = null;
+    const fig = figOf(id), ph = keyPhases(fig);
+    stage.innerHTML = $('still').checked ? '' : rigSvg(fig.id, u, id);
+    if ($('still').checked && figureById(id)) handle = mountFigure(stage, id, { mode: 'still', name: id, exclusive: false });
+    else if ($('still').checked) stage.innerHTML = `<div class="fig-still">${(ph.hold ? [0] : [ph.start, ph.end]).map((x) => `<div class="fig-still__pose">${stillSvg(fig, x)}</div>`).join('')}</div>`;
+    stage.querySelector('svg')?.classList.toggle('is-mirrored', $('mirror').checked);
+    $('u').value = u.toFixed(3);
+  };
+  const show = () => {
+    const fig = figOf(id), ph = keyPhases(fig), rows = checkOf(id), bad = failures(rows);
+    $('phases').textContent = ph.hold ? 'A hold: one pose.' : `start ${ph.start.toFixed(3)} · end ${ph.end.toFixed(3)} · first move: ${ph.first} · ${fig.dur || 3000} ms a loop`;
+    $('sum').textContent = `${id}: ${bad.length ? bad.length + ' of ' + rows.length + ' checks fail' : 'all ' + rows.length + ' checks pass'}`;
+    $('sum').className = 'lab-sum' + (bad.length ? ' lab-bad' : '');
+    $('checks').innerHTML = rows.map((r) => `<tr class="${r.ok ? '' : 'lab-bad'}"><td>${r.ok ? 'ok' : 'FAIL'}</td><td>${esc(r.name)}</td><td class="lab-v">${esc(r.value)}</td><td>${esc(r.want)}</td></tr>`).join('');
+    $('play').textContent = 'Play';
+    scrubTo(+$('scrub').value);
+    history.replaceState(null, '', link({ fig: id }));
+  };
+  $('fig').addEventListener('change', (e) => { id = e.target.value; show(); });
+  $('scrub').addEventListener('input', (e) => { $('play').textContent = 'Play'; scrubTo(+e.target.value); });
+  for (const k of ['mirror', 'still']) $(k).addEventListener('change', () => { $('play').textContent = 'Play'; scrubTo(+$('scrub').value); });
+  $('play').addEventListener('click', () => {
+    if (handle && handle.playing) { handle.pause(); $('play').textContent = 'Play'; return; }
+    handle?.destroy();
+    if (!figureById(id)) { // a rig test pose: not in the registry, so the lab plays it itself
+      const fig = figOf(id), t0 = performance.now(), dur = fig.dur || 3000;
+      const loop = () => { if ($('play').textContent !== 'Pause') return; const u = ((performance.now() - t0) / dur) % 1; stage.innerHTML = rigSvg(id, u, id); requestAnimationFrame(loop); };
+      $('play').textContent = 'Pause'; requestAnimationFrame(loop); return;
+    }
+    handle = mountFigure(stage, id, { tempo: tempo(), playing: true, name: id, mirror: $('mirror').checked, mode: $('still').checked ? 'still' : 'animated', exclusive: false });
+    $('play').textContent = 'Pause';
+  });
+  const strip = $('strip');
+  for (const x of ids) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(x === id));
+    b.innerHTML = (figureById(x) ? stillFigure(x).outerHTML : stillSvg(figOf(x), keyPhases(figOf(x)).clear)) + `<span>${esc(x)}</span>`;
+    b.addEventListener('click', () => { id = x; $('fig').value = x; strip.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === b))); show(); });
+    strip.appendChild(b);
+  }
+  show();
+}
+
+if (q.has('guide')) guideView();
+else if (q.has('guides')) guidesView();
+else if (q.get('sheet') === 'both') await bothView();
+else if (q.has('sheet')) sheetView();
+else labView();
+document.documentElement.dataset.ready = '1';
+</script>
+</body>
+</html>

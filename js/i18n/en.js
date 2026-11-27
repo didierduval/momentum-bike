@@ -1881,6 +1881,10 @@ export const STRINGS = Object.freeze({
   // ── end F3 ──
 
   // ── 2.0 · F4 Figure rig (UX §9.20.1) ──
+  'fig.aria': '{name}: a figure shows the movement.',
+  'fig.start': 'Start',
+  'fig.end': 'End',
+  'fig.hold': 'Hold',
   // ── end F4 ──
 
   // ── 2.0 · H4 Counting and data (UX §9.2, §9.9) ──
