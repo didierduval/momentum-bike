@@ -5,7 +5,8 @@
 // side's knee for the two alternating cardio moves, which loop at about 1 Hz).
 //   mountain-climber  high plank, the shoulders pinned over the flat hands (IK); the knees drive in turn under the chest
 //                     (u 0 near, 0.5 far, each held 0.08 with the back toes planted on the mat); the legs cross under
-//                     the hips at u 0.26 / 0.76, where the hips rise 2 so the knees clear the mat; a 3° pike at most.
+//                     the hips at u 0.26 / 0.76, thighs vertical, where the hips rise 3.5 so the knees pass 1.5 above
+//                     the mat (a knee on it would read as kneeling on all fours); a 3° pike at most.
 //   knee-push-up      the near knee pinned on the mat, one straight line from the knees to the head turning about it,
 //                     shins up at 45°; flat hands (IK) under the shoulders at the top, beside the rib cage at the bottom.
 //   reverse-lunge     the near (front) foot flat and fixed (IK); the far leg steps back with a slight lean, lands on its
@@ -32,11 +33,11 @@ export const POSES = freeze([
     keys: [
       [0, { hipN: 133, kneeN: 145, abs: { footN: -100 } }],
       [0.08, { hipN: 133, kneeN: 145, abs: { footN: -100 } }],
-      [0.26, { trunk: 12, hip: 78, kneeN: 110, kneeF: 125, abs: { footN: -140, footF: -155 } }],
+      [0.26, { trunk: 9.1, hip: 80.9, kneeN: 110, kneeF: 125, abs: { footN: -140, footF: -155 } }],
       [0.4, { trunk: 14.8, hipN: 0, kneeN: 25, hipF: 122, kneeF: 141, abs: { footN: -95, footF: -110 } }],
       [0.5, { hipF: 133, kneeF: 145, abs: { footF: -100 } }],
       [0.58, { hipF: 133, kneeF: 145, abs: { footF: -100 } }],
-      [0.76, { trunk: 12, hip: 78, kneeF: 110, kneeN: 125, abs: { footF: -140, footN: -155 } }],
+      [0.76, { trunk: 9.1, hip: 80.9, kneeF: 110, kneeN: 125, abs: { footF: -140, footN: -155 } }],
       [0.9, { trunk: 14.8, hipF: 0, kneeF: 25, hipN: 122, kneeN: 141, abs: { footF: -95, footN: -110 } }],
     ],
   },

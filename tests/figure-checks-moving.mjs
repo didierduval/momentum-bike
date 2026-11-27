@@ -14,7 +14,7 @@
 // spine, phase blocks of joint angles and named measures); `FORM` the rest, as functions of the sampled loop.
 
 import { POSES } from '../js/figure/poses-moving.js';
-import { B, checkPoseDef, define, fit, frame, util } from '../js/figure/rig.js';
+import { B, checkPoseDef, define, ex, fit, frame, util } from '../js/figure/rig.js';
 
 const { dist, wrap } = util;
 
@@ -113,10 +113,12 @@ const sampleAt = (S, u) => S[Math.round(u * S.length) % S.length];
 export const FORM = Object.freeze({
   'mountain-climber': [
     ['tip 1: shoulders over the hands (|x gap|)', [0, 6], (S) => Math.max(...S.map((s) => Math.abs(s.P.sho[0] - s.P.wristN[0])))],
+    // a knee on the mat as the legs cross reads as kneeling on all fours: the knees pass above it, never on it
+    ['tip 1: high plank: only the hands and toes touch the mat (knee gap, min)', [1, 99], (S) => Math.min(...S.map((s) => Math.min(kneeGap(s, 'N', MAT), kneeGap(s, 'F', MAT))))],
     ['tip 2: the near knee driven under the chest (knee ahead of the hip)', [18, 30], (S) => { const s = sampleAt(S, 0.05); return s.P.kneeN[0] - s.P.hip[0]; }],
     ['tip 2: the far knee driven under the chest (knee ahead of the hip)', [18, 30], (S) => { const s = sampleAt(S, 0.55); return s.P.kneeF[0] - s.P.hip[0]; }],
     ['tip 2: alternating (2nd half = 1st with sides swapped, worst °)', [0, 0.5], (S) => mirrorGap(S)],
-    ['tip 3: hips steady (hip height range; the knees need ≈ 2 to pass under them)', [0, 2.5], (S) => range(S.map((s) => s.P.hip[1]))],
+    ['tip 3: hips steady (hip height range; the knees need ≈ 3.5 to pass 1.5 above the mat)', [0, 3.6], (S) => range(S.map((s) => s.P.hip[1]))],
     ['tip 3: hips low: in the plank line at the drive (|dev|)', [0, 1.5], (S) => Math.max(...[[0.05, 'F'], [0.55, 'N']].map(([u, k]) => {
       const s = sampleAt(S, u); return Math.abs(lineDev(s.P.hip, s.P['ankle' + k], s.P.sho));
     }))],
@@ -172,7 +174,8 @@ for (const k of SIDES) {
 const RANGES = { knee: [-2, 150], el: [-2, 150], hip: [-30, 140], sh: [-60, 185], ankle: [-50, 45] };
 
 /**
- * Every check of one pose definition: the frozen format, the quality bar, CHECKS and FORM.
+ * Every check of one pose definition: the frozen format, the quality bar, CHECKS and FORM. It leaves the rig's
+ * registry (`ex`, which svg(id) draws from) as it found it, so a draft or a broken variant never replaces a figure there.
  * @param {object} def a PoseDef of js/figure/poses-moving.js (or a draft of one)
  * @returns {{ id: string, rows: { name: string, value: number|string, pass: boolean, want: string }[] }}
  */
@@ -184,7 +187,9 @@ export function report(def) {
   row('format: rig.checkPoseDef', fmt.join('; ') || 'sound', fmt.length === 0);
   ok('format: definition size (JSON bytes)', JSON.stringify(def).length, [1, 1024]);
   if (fmt.length) return { id: def?.id, rows };
+  const had = Object.prototype.hasOwnProperty.call(ex, def.id), prev = ex[def.id];
   const fig = define(def), c = CHECKS[def.id] || {}, floorY = c.floorY ?? 0;
+  if (had) ex[def.id] = prev; else delete ex[def.id];
   const S = Array.from({ length: SAMPLES }, (_, i) => fig.solve(i / SAMPLES));
   // no NaN, constant bones
   ok('no NaN in any point (count)', S.reduce((n, s) => n + Object.values(s.P).filter((p) => !p.every(Number.isFinite)).length, 0), [0, 0]);
@@ -256,4 +261,34 @@ if (globalThis.process?.versions?.node) {
       assert.equal(bad.length, 0, `failing checks:\n${show(bad)}`);
     });
   }
+  test('figure checks have teeth: a broken variant of each figure fails the row meant for it', () => {
+    const copy = (id) => JSON.parse(JSON.stringify(POSES.find((d) => d.id === id)));
+    const at = (d, us, patch) => { for (const [u, k] of d.keys) if (us.includes(u)) Object.assign(k, patch); return d; };
+    const cases = [
+      // 2.0 H2 check: the first draft raised the hips only 2 as the legs crossed, so both knees touched the mat
+      ['mountain-climber', 'the knees on the mat as the legs cross', (d) => at(d, [0.26, 0.76], { trunk: 12, hip: 78 }),
+        /only the hands and toes touch the mat/],
+      ['mountain-climber', 'piked hips', (d) => { d.base.hip = 20; return d; }, /hips low: in the plank line/],
+      ['mountain-climber', 'hips bouncing as the legs cross', (d) => at(d, [0.26, 0.76], { trunk: 5, hip: 85 }), /hips steady/],
+      ['mountain-climber', 'no alternation', (d) => { d.keys = d.keys.map(([u, k]) => [u, u >= 0.5 ? {} : k]); return d; },
+        /alternating/],
+      ['knee-push-up', 'sagging hips', (d) => { d.base.hip = -15; return d; }, /one straight line knees to head/],
+      ['knee-push-up', 'a shallow rep', (d) => at(d, [0.5, 0.6], { trunk: 22 }), /bottom@0\.55: chestGap/],
+      ['reverse-lunge', 'the front knee past the toes', (d) => at(d, [0.5, 0.6], { x: -14.4 }), /front knee over the ankle/],
+      ['reverse-lunge', 'a shallow lunge', (d) => at(d, [0.5, 0.6], { y: 40 }), /back knee lowers towards the floor/],
+      ['high-knees', 'a low knee', (d) => { d.keys[0][1].ik.legN = [12, 18]; d.keys[2][1].ik.legF = [12, 18]; return d; },
+        /near knee up to hip height/],
+      ['high-knees', 'the same-side arm forward', (d) => {
+        Object.assign(d.keys[0][1], { shN: 40, shF: -50 }); Object.assign(d.keys[2][1], { shF: 40, shN: -50 }); return d;
+      }, /pump the arms/],
+      ['high-knees', 'copy in the definition', (d) => { d.name = 'High knees'; return d; }, /format: rig\.checkPoseDef/],
+    ];
+    if (!ex['mountain-climber']) define(POSES.find((d) => d.id === 'mountain-climber')); // as js/figure/poses.js would
+    const registered = ex['mountain-climber'];
+    for (const [id, what, edit, want] of cases) {
+      const failing = report(edit(copy(id))).rows.filter((r) => !r.pass).map((r) => r.name);
+      assert.ok(failing.some((n) => want.test(n)), `${id}, ${what}: no failing row matches ${want}; failing: ${failing.join(' | ') || 'none'}`);
+    }
+    assert.equal(ex['mountain-climber'], registered, 'report() never replaces a registered figure (svg(id) draws from it)');
+  });
 }
