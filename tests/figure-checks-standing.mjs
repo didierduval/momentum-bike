@@ -35,8 +35,9 @@
 // mat with the shins up (kneeling for an instant), and its jump lifted the feet gradually from the squat (1 above the
 // mat with the knees still at 99°). Now the shoulder is pinned and the arms posed in world directions, so the hips can
 // pike up mid-hop (above the shoulders) while the palms stay put, the knees passing 8+ above the mat, and the jump
-// leaves from a push-off, the legs straight on the toes. That takes 1,250 characters, so the burpee alone may have
-// 1,400 (MAX_CHARS; tests/figure.test.mjs allows it the same).
+// leaves from a push-off, the legs straight on the toes. That takes about 1,250 characters, so the burpee alone may
+// have 1,400 (MAX_CHARS; tests/figure.test.mjs allows it the same). The polish's check raised the hop's feet to 12
+// above the mat: with them at 6, the toes dragged 13–16 along the mat as each hop left and landed (toeSlide).
 // Pure checks (`genericChecks`, `tipChecks`, `specChecks`, `report` return rows, so a browser page can show them). Under
 // Node the file also registers its node:test tests; tests/figure.test.mjs imports every tests/figure-checks-<pack>.mjs,
 // so they run in the suite. Alone: node --test tests/figure-checks-standing.mjs (`node tests/figure-checks-standing.mjs
@@ -109,7 +110,7 @@ export const MAT_TOP = 1.6;
 const MAX_STEP = Object.freeze({ burpee: 6 });
 /**
  * A pose definition's largest JSON (characters; 1 KB elsewhere): the burpee's eleven keys, the shoulder pinned and the
- * arms posed in world directions so its hips can pike up mid-hop, need 1,250 (2.1 polish; tests/figure.test.mjs).
+ * arms posed in world directions so its hips can pike up mid-hop, need about 1,250 (2.1 polish; tests/figure.test.mjs).
  */
 const MAX_CHARS = Object.freeze({ burpee: 1400 });
 
@@ -176,6 +177,21 @@ function fistFrame(s) {
   const a = (s.A.up * Math.PI) / 180, dx = s.P.fistN[0] - s.P.sho[0], dy = s.P.fistN[1] - s.P.sho[1];
   return [dx * Math.sin(a) - dy * Math.cos(a), dx * Math.cos(a) + dy * Math.sin(a)];
 }
+/**
+ * (2.1 polish check) How far the near toe circle slides along the surface as the foot leaves it (dir +1: from phase u
+ * on) or lands on it (dir −1: from u back in time): its x travel while it touches (within 0.4), in steps of 1/2400 of
+ * the loop, until it lifts; 0 when it does not touch at u. A hop lifts the toes about where they stand.
+ */
+function toeSlide(fig, u, dir, floorY) {
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i <= 240; i += 1) {
+    const s = fig.solve((((u + (dir * i) / 2400) % 1) + 1) % 1);
+    if (Math.abs(s.P.toeCN[1] - B.rToe - floorY) > 0.4) break;
+    lo = Math.min(lo, s.P.toeCN[0]);
+    hi = Math.max(hi, s.P.toeCN[0]);
+  }
+  return hi >= lo ? hi - lo : 0;
+}
 
 // ── measures (sol, fig, ctx) → number | boolean, for CHECKS and the tips ────────────────────────────────────────────
 /** Measures of this pack's phase checks (the shared harness reads them from each spec's `measures`). */
@@ -186,6 +202,10 @@ export const MEASURES = Object.freeze({
     - c.floorY,
   kneesClear: (s, f, c) => Math.min(s.P.kneeN[1], s.P.kneeF[1]) - B.rThigh[1] - c.floorY,
   hipsOverShoulders: (s) => s.P.hip[1] - s.P.sho[1],                                    // a pike: the hips the higher
+  // (2.1 polish check) the burpee's toes sliding on the mat as a hop leaves the squat or the plank and lands in the
+  // other: the largest x travel while touching (a property of the loop, the same at any phase)
+  toesHop: (s, f, c) => Math.max(toeSlide(f, BP.squat, 1, c.floorY), toeSlide(f, BP.end, -1, c.floorY),
+    toeSlide(f, BP.end, 1, c.floorY), toeSlide(f, BP.back, -1, c.floorY)),
   // the centre of mass over the forefoot: how far it lies ahead of a point 1.5 behind the ball (where the ball rests
   // with the foot flat; the toes stay put)
   comOverBall: (s, f) => centreOfMass(s, f) - (s.P.toeCN[0] - TOE_TO_BALL - 1.5),
@@ -224,7 +244,7 @@ export const CHECKS = freezeSpec({
     all: { kneeN: [-1, 5], kneeF: [-1, 5], hipN: [-3, 3], bodyLine: [0, 1], neck: [-1, 1] } },
   burpee: { floorY: MAT_TOP, ground: 'once', spine: [-1, 1], measures: MEASURES,
     squat: { at: BP.squat, kneeN: [100, 140], hipN: [110, 140], palmOnSurface: [-0.4, 0.4], handAngle: [-3, 3] },
-    hop: { at: BP.hop, footClear: [4, 20], kneesClear: [7, 20], hipsOverShoulders: [3, 12],
+    hop: { at: BP.hop, footClear: [4, 20], kneesClear: [7, 20], hipsOverShoulders: [3, 12], toesHop: [0, 6],
       palmOnSurface: [-0.4, 0.4] },
     plank: { at: BP.end, bodyLine: [0, 1.5], kneeN: [-1, 6], hipN: [-4, 4], elN: [0, 10], wristBehindSho: [0, 11],
       toeOnSurface: [-0.4, 0.4], palmOnSurface: [-0.4, 0.4], chestGap: [15, 30] },
@@ -449,6 +469,10 @@ const TIPS = {
     t.span(DOWN, 'the palms flat on the mat all the while (hand angle, deg)', floor.map(M.handAngle), -3, 3);
     t.range(DOWN, 'the feet jump back: off the mat on the way (lowest foot point mid-jump)', M.footClear(hop, fig, c),
       4, 20);
+    // (2.1 polish check) a hop, not a drag: the toes lift about where they stand and touch down where they land
+    t.range(DOWN, 'and they hop: the toes slide at most a little on the mat as they leave the squat and reach the ' +
+      'plank (x travel while touching)', Math.max(toeSlide(fig, BP.squat, 1, MAT_TOP), toeSlide(fig, BP.end, -1,
+      MAT_TOP)), 0, 6);
     t.range(DOWN, 'the feet land far back (toes behind their standing spot)', a.P.toeCN[0] - pl.P.toeCN[0], 30, 45);
     t.span(DOWN, 'the knees well off the mat while the hands are down, never kneeling in the hops (their lowest point)',
       floor.map((s) => M.kneesClear(s, fig, c)), 7, 99);
@@ -474,6 +498,9 @@ const TIPS = {
       0, 1e-6);
     t.range(UP, 'the feet jump in: off the mat on the way (lowest foot point mid-jump)',
       M.footClear(fig.solve(BP.end + (BP.back - BP.end) * 0.6), fig, c), 4, 20);
+    t.range(UP, 'and they hop: the toes slide at most a little on the mat as they leave the plank and reach the ' +
+      'squat (x travel while touching)', Math.max(toeSlide(fig, BP.end, 1, MAT_TOP), toeSlide(fig, BP.back, -1,
+      MAT_TOP)), 0, 6);
     t.truth(UP, 'then the jump: after the feet are back in', BP.back < BP.air && BP.air < BP.land,
       `${BP.back} < ${BP.air}`);
     // (2.1 polish) the jump leaves from full extension: the legs straighten while the toes still push on the mat
@@ -712,8 +739,8 @@ if (globalThis.process?.versions?.node) {
     }
   }
   test('bad form fails: heels down, no lean, a quick drop, a sagging plank, no jump, hands lifting, kneeling hops, a ' +
-    'jump from bent knees, arms down, a shallow squat, a slack band, a low bridge, an arched bridge, a band off the ' +
-    'knees, a bridge on its toes, no mini-band, a mini-band along the thigh', () => {
+    'jump from bent knees, toes dragging, arms down, a shallow squat, a slack band, a low bridge, an arched bridge, ' +
+    'a band off the knees, a bridge on its toes, no mini-band, a mini-band along the thigh', () => {
     const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
     const deep = (o) => {
       for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v);
@@ -762,6 +789,13 @@ if (globalThis.process?.versions?.node) {
         [`${UP} · a push-off: the legs straight with the toes still on the mat (least knee angle before the feet ` +
           'lift)', `${UP} · the feet leave the mat only at full extension: the knees nearly straight whenever they ` +
           'are off it on the way up (knee, deg)']],
+      // (2.1 polish check) the polish's first hop, the feet 6 above the mat mid-hop: the toes dragged 13 along the mat
+      // as they left the squat and 16 as they came back into it
+      ['the burpee\'s toes dragging along the mat as the feet jump back and in',
+        mutant('burpee', (d) => setKeys(d, [3, 6], (k) => ({ ...k, ik: { leg: [-20.8, 16.9] } }))),
+        [`${DOWN} · and they hop: the toes slide at most a little on the mat as they leave the squat and reach the ` +
+          'plank (x travel while touching)', `${UP} · and they hop: the toes slide at most a little on the mat as ` +
+          'they leave the plank and reach the squat (x travel while touching)', `CHECKS · hop@${BP.hop}: toesHop`]],
       ['the band squat with the arms hanging', mutant('banded-squat', (d) => { d.base.sh = -8; d.base.el = 12; }),
         [`${BAND} · hands at the shoulders, every phase (fist to shoulder)`, 'CHECKS · all: fistToShoulder']],
       ['a shallow band squat', mutant('banded-squat', (d) => setKeys(d, [2, 3], (k) => ({ ...k, y: 33, trunk: 62 }))),

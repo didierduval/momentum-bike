@@ -35,12 +35,13 @@ const freeze = (o) => {
 
 const CALF_TOP = { trunk: 86, abs: { foot: -42 } };
 // The burpee: `pin` places the shoulder, the arms' world directions (abs uarm, farm, hand) put the wrist on the mat at
-// (38, 4.2), the palm flat, in the squat (the base) and the plank; the hop (thigh −103°, knee 72°) keeps the squat's
-// shoulder and arms, its trunk at −12° lifting the hips 6 above the shoulder. Its ankle targets keep the toe circle on
-// the mat at x 11 (heels up) in the squat and the push-off, legs straight on the toes before the flight.
+// (38, 4.2), the palm flat, in the squat (the base) and the plank; the hop (thigh −122°, knee 61°) keeps the squat's
+// shoulder and arms, its trunk at −12° lifting the hips 6 above the shoulder, its feet 12 above the mat so the toes
+// leave the squat and land back in it without dragging along the mat (2.1 polish check). Its ankle targets keep the
+// toe circle on the mat at x 11 (heels up) in the squat and the push-off, legs straight on the toes before the flight.
 const STAND = { pin: ['sho', 1.4, 83.1], trunk: 90, abs: { uarm: -102, farm: -72, hand: -72, foot: 0 },
   ik: { leg: ankleFromHeel(0, MAT) } };
-const HOP = { trunk: -12, abs: { foot: -120 }, ik: { leg: [-20.8, 16.9] } };
+const HOP = { trunk: -12, abs: { foot: -120 }, ik: { leg: [-28, 23] } };
 const PLANK = { pin: ['sho', 44.9, 35.4], trunk: 17.7, neck: 10, abs: { uarm: -104.7, farm: -99.7, foot: -48 },
   ik: { leg: [-29.4, 11.7] } };
 const PUSH = { pin: ['sho', 4.7, 88.4], trunk: 86, abs: { uarm: 40, farm: 55, hand: 55, foot: -45 },
