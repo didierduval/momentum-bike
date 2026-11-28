@@ -859,6 +859,13 @@ test('css (2.1 check): a value with no space (a 30-character name) wraps inside 
   assert.match(css, /\.hub-page \.list-row__value \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/);
   assert.match(css, /\.hub-page \.list-row__value > span \{[^}]*min-width: 0;/);
   assert.equal(LIMITS.nameLength, 30, 'the longest name the Name sheet takes');
+  // Storage (title · value · Protect): in a longer language the action wraps under the value, the title keeps a word
+  const act = '.hub-page .list-row--static:has(> .btn--text:not([hidden]))';
+  const esc = act.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  assert.match(css, new RegExp(`${esc} \\{[^}]*flex-wrap: wrap;`));
+  assert.match(css, new RegExp(`${esc} > \\.list-row__main \\{[^}]*min-width: auto;`));
+  assert.match(css, new RegExp(`${esc} \\.list-row__title \\{[^}]*overflow-wrap: break-word;`));
+  assert.match(SRC, /const actionBtn = h\('button', \{ class: 'btn btn--text', type: 'button' \}\);/, 'the row the rule finds');
 });
 
 test('source: the 2.0 flows the other tests pin stay as they were (one backup, the restore, delete all)', () => {

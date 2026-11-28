@@ -2524,7 +2524,9 @@ which wraps instead of being cut), then its rows as `.list`s; Sound's alert rows
 alerts", the strap under "Heart-rate strap" (`.list__title`). Value rows open a sheet with the control named below;
 switches toggle in place; rows whose control is a `.seg` are `.list-row--stack` (title on top, segments full width
 below); a value with no space in it (a 30-character name) wraps inside its row instead of running over the help
-line. Every change saves immediately (`ctx.saveSettings`) — no Save buttons. The Settings tab stays current.
+line, and Storage's Protect takes a line of its own under the value when a longer language leaves no room for the
+title, the value and the action side by side. Every change saves immediately (`ctx.saveSettings`) — no Save buttons.
+The Settings tab stays current.
 
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
