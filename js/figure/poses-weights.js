@@ -20,11 +20,13 @@
 //                               to 26°), shins near vertical, the hips back 12, the back flat and the neck in line,
 //                               the trunk to 35°; the arms hang long and the dumbbells slide down the thighs to the
 //                               knees; standing tall at the top (hips straight).
-//   one-arm-dumbbell-row        the far knee and the far hand on a chair seat (drawn without a backrest, so the shin
-//                               lies back along it), the near foot on the floor, the back flat (trunk 16°) and still,
-//                               no twist; the near arm hangs, then the elbow drives back along the body to above the
-//                               back while the forearm stays near plumb, the dumbbell to the hip. The far side is
-//                               shifted sideways only, so the knee and the hand sit on the seat as drawn.
+//   one-arm-dumbbell-row        the far knee just inside the seat's back edge and the far hand over its front edge: a
+//                               chair seat is shorter than that reach plus the shin, so the kneeling shin reaches back
+//                               past the seat, held level (drawn without a backrest, which it would cut through); the
+//                               near foot on the floor, the back flat (trunk 16°) and still, no twist; the near arm
+//                               hangs, then the elbow drives back along the body to above the back while the forearm
+//                               stays near plumb, the dumbbell to the hip. The far side is shifted sideways only, so
+//                               the knee and the hand sit on the seat as drawn.
 
 import { ankleFromHeel } from './rig.js';
 

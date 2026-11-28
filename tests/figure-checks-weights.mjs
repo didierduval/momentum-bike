@@ -6,9 +6,10 @@
 //   bar     the frozen pose format (≤ 1 KB, deep-frozen, no copy); the frozen 2.1 list's figure id, view and file and,
 //           once F1's entry is in, the catalogue's id, view and kit (the exercise's equipment or one of its
 //           alternatives, its chair or mat); constant bones; nothing NaN; ≤ 2 KB of drawn path data a frame; every
-//           drawn point and dumbbell inside the view box; on the floor; joint ranges; a seamless loop without jumps; a
-//           held start pose at u = 0 and a held end pose, the key farthest from it; authored pauses ≤ 0.2 of the loop
-//           (the player adds the tempo's hold); the loop at the catalogue's tempo (until it is in, the usual rep's).
+//           drawn point and dumbbell inside the view box; on the floor, every dumbbell clear of it; joint ranges; a
+//           seamless loop without jumps; a held start pose at u = 0 and a held end pose, the key farthest from it;
+//           authored pauses ≤ 0.2 of the loop (the player adds the tempo's hold); the loop at the catalogue's tempo
+//           (until it is in, the usual rep's).
 //   CHECKS  this pack's entries in the shared harness's vocabulary (tests/figure-checks.mjs checkFigure: floorY,
 //           ground, fixed, feetFixed, balance, bandTaut, spine, rise, ranges, measures and phase blocks), run here by
 //           checkFigure itself and by tests/figure.test.mjs; dev/figure-lab.html shows them live.
@@ -29,9 +30,11 @@
 // - The walk keeps both hands on the hips: seen from the front the forearm turns back in toward the body, about −85°
 //   in the front view's elbow sign, so its spec widens that range to −90 (the shared −30 is an arms-out range). Its
 //   loop steps out and back in place, so it closes without a jump; the trailing foot never moves.
-// - The row kneels on a chair seat drawn as a stool (no backrest: the shin lies back along the seat and past its back
-//   edge, as on a chair). The far side is shifted sideways only ([4, 0]), so the far knee and hand sit on the seat as
-//   drawn. Hanging at the start, the dumbbell is beside the chair (drawn in front of it), as in a side view.
+// - The row kneels on a chair seat drawn as a stool: the far knee just inside its back edge, the far hand over its
+//   front edge. A chair seat is shorter than that reach plus the shin, so the shin reaches back past the seat, held
+//   level (a backrest would cut through it). The far side is shifted sideways only ([4, 0]), so the far knee and hand
+//   sit on the seat as drawn. Hanging at the start, the dumbbell is beside the chair (drawn in front of it), as in a
+//   side view.
 // Pure checks (`genericChecks`, `tipChecks`, `specChecks`, `report` return rows, so a browser page can show them).
 // Under Node the file also registers its node:test tests; tests/figure.test.mjs imports every
 // tests/figure-checks-<pack>.mjs, so they run in the suite. Alone: node --test tests/figure-checks-weights.mjs
@@ -202,7 +205,7 @@ export const MEASURES = Object.freeze({
   elbowBelowHands: (s) => s.P.fistN[1] - s.P.elbowN[1],
   upperArmDown: (s) => wrap(s.A.uarmN),
   hipBelowKnee: (s) => s.P.kneeN[1] - s.P.hip[1],
-  // the Romanian deadlift: the dumbbells beside the legs, the arms long
+  // the Romanian deadlift: the dumbbells close to the legs, the arms long
   bellsOnLegs: (s) => { const x = legXAt(s, 'N', s.P.fistN[1]); return x === null ? 99 : Math.abs(s.P.fistN[0] - x); },
   fistOverKnee: (s) => s.P.fistN[1] - s.P.kneeN[1],
   armsVertical: (s) => Math.max(...SIDES.map((k) => Math.abs(wrap(s.A['uarm' + k] + 90)))),
@@ -341,6 +344,11 @@ export function genericChecks(def) {
   }
   range(G, 'every drawn point and dumbbell inside the view box (max overshoot)', Math.max(0, outside), 0, 0);
   span(G, 'lowest point vs the floor, every phase', S.map((s) => lowest(s, fig)), -0.4, 0.4);
+  const bells = propsOf(fig, 'dumbbell');
+  if (bells.length) {
+    range(G, 'every dumbbell clear of the floor, every phase (its lowest plate corner)', Math.min(...S.flatMap((s) =>
+      bells.map((pr) => Math.min(...dumbbellOf(s, fig, pr).corners.map((p) => p[1]))))), 0, 99);
+  }
   const ranges = { ...RANGES[view], ...(CHECKS[def.id]?.ranges || {}) };
   for (const [j, [lo, hi]] of Object.entries(ranges)) {
     for (const k of ['spine', 'neck', 'twist'].includes(j) ? [j] : SIDES.map((s) => j + s)) {
@@ -472,7 +480,7 @@ const TIPS = {
       ph.first);
     t.truth(SLIDE, 'a dumbbell in each hand, the far one behind', bells.length === 2 &&
       bells.some((p) => p.hand === 'fistF' && p.far) && bells.some((p) => p.hand === 'fistN' && !p.far));
-    t.span(SLIDE, 'beside the legs all the way (fist to the leg line, the bell\'s half length at most)',
+    t.span(SLIDE, 'close to the legs all the way (fist to the leg line, the bell\'s half length at most)',
       S.map(M.bellsOnLegs), 0, 10);
     t.range(SLIDE, 'start: at the thighs (fist between the knee and the hip)',
       (a.P.fistN[1] - a.P.kneeN[1]) / (a.P.hip[1] - a.P.kneeN[1]), 0.5, 1);
@@ -492,18 +500,18 @@ const TIPS = {
   'one-arm-dumbbell-row'(fig, S, t) {
     const [SUPPORT, PULL, TWIST] = [1, 2, 3].map((n) => tipLabel('one-arm-dumbbell-row', n));
     const a = fig.solve(ROW.start), z = fig.solve(ROW.end), seat = seatOf(fig), ph = keyPhases(fig);
-    t.truth(SUPPORT, 'a chair seat to kneel on (no backrest drawn, so the shin lies along it)', !!seat && seat.back === 0,
+    t.truth(SUPPORT, 'a chair seat to kneel on (no backrest drawn: the shin reaches back past it)', !!seat && seat.back === 0,
       seat ? `seat ${f2(seat.x0)}..${f2(seat.x1)} at ${seat.y}` : 'none');
     if (!seat) return;
     t.span(SUPPORT, 'the far knee on the seat (gap, as drawn), every phase', S.map((s) => M.kneeOnSeat(s, fig)), -0.4, 0.4);
     t.span(SUPPORT, 'over the seat (inside its edges)', S.map((s) => M.kneeOverSeat(s, fig)), 0, 30);
-    t.span(SUPPORT, 'the far hand flat on the seat (gap, as drawn), every phase', S.map((s) => M.palmOnSeat(s, fig)),
-      -0.4, 0.4);
+    t.span(SUPPORT, 'the far hand on the seat, fingers over its front edge (gap, as drawn), every phase',
+      S.map((s) => M.palmOnSeat(s, fig)), -0.4, 0.4);
     t.span(SUPPORT, 'over the seat (inside its edges)', S.map((s) => M.palmOverSeat(s, fig)), 0, 30);
     t.truth(SUPPORT, 'a flat hand', a.q.handsF === 'flat' || a.q.hands === 'flat');
     t.range(SUPPORT, 'the supporting arm long (elbow)', a.J.elF, 0, 15);
     t.range(SUPPORT, 'and about plumb under the shoulder (deg off vertical)', M.supportArmPlumb(a), 0, 12);
-    t.range(SUPPORT, 'the shin along the seat (deg off level)', M.shinAlongSeat(a), 0, 8);
+    t.range(SUPPORT, 'the kneeling shin held level (deg off level)', M.shinAlongSeat(a), 0, 8);
     t.range(SUPPORT, 'the kneeling hip at about 90° (hip)', a.J.hipF, 80, 110);
     t.range(SUPPORT, 'the other foot on the floor, planted (max drift)', maxDrift(S, ['heelN', 'toeCN']), 0, 1e-6);
     t.range(SUPPORT, 'the standing foot flat (foot angle)', Math.abs(wrap(a.A.footN)), 0, 1);
@@ -658,7 +666,10 @@ if (globalThis.process?.versions?.node) {
         [`${T(RDLF, 1)} · soft knees, every phase (knee, never a squat)`, 'CHECKS · all: kneeN']],
       ['a deadlift with the dumbbells swinging out in front', mutant(RDLF, (d) => setKeys(d, [2, 3],
         (k) => ({ ...k, abs: { uarm: -60, farm: -60 } }))),
-      [`${T(RDLF, 2)} · beside the legs all the way (fist to the leg line, the bell's half length at most)`]],
+      [`${T(RDLF, 2)} · close to the legs all the way (fist to the leg line, the bell's half length at most)`]],
+      ['a deadlift so low the dumbbells go through the floor', mutant(RDLF, (d) => setKeys(d, [2, 3],
+        (k) => ({ ...k, y: 24, trunk: 20 }))),
+      ['bar · every dumbbell clear of the floor, every phase (its lowest plate corner)']],
       ['a deadlift with a rounded back', mutant(RDLF, (d) => setKeys(d, [2, 3], (k) => ({ ...k, spine: 20 }))),
         [`${T(RDLF, 3)} · a flat back, every phase (spine)`, 'CHECKS · spine flexion']],
       ['a deadlift that never stands tall', mutant(RDLF, (d) => setKeys(d, [0, 1], (k) => ({ ...k, trunk: 75 }))),
