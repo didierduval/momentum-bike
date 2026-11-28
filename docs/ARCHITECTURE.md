@@ -70,6 +70,7 @@ js/core/settings.js     default settings, deep-merge, validation (pure)
 js/core/activity.js     2.0: kinds of activity record and the counting policy (pure, §10 D32)
 js/i18n/en.js           2.0: the English dictionary, re-exported by js/ui/strings.js (data, §10 D40)
 js/train/               2.0: the strength engine, its cues, the run cursor, summaries and records (pure, §10 D35, D38)
+js/train/strength-week.js  2.1: strength days — the week's count, when the goal shows, the goal reached (pure, §10 D38)
 js/figure/              2.0: the figure rig and one pose file per figure helper (pure, §10 D37)
 js/ble/uuids.js         service/characteristic UUID constants, OPTIONAL_SERVICES
 js/ble/gatt-queue.js    serialized GATT operation queue with timeouts
@@ -87,6 +88,7 @@ js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure
 js/ride/workout-run.js  guided workouts' live engine: the run of a ride's workout, its lap plan (pure, §10 D20)
 js/ride/workout-cues.js guided workouts' step, countdown and done cues (pure, §10 D20)
 js/core/workout-draft.js  your own workouts: the editor's model — drafts, step edits, checks, the list (pure, §10 D21)
+js/core/strength-draft.js  2.1: the strength editor's model — drafts, edits, Undo, totals, Save's checks (pure, §10 D34)
 js/core/plans.js        training plans: the plans, their calendar, today's ride, rides that count (pure, §10 D22)
 js/ride/grip-hr.js      grip heart rate: the console's count-up at each contact is not a reading (pure, §10 D19)
 js/ride/ghost.js        race your past self: tracks over moving time, gaps, ghost choice, result, copy (pure, §10 D24)
@@ -106,8 +108,10 @@ js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet
 js/ui/workout-panel.js  the live ride's workout panel (§10 D20)
 js/ui/workout-picker.js Today's ride workout chip, the Workouts sheet, the summary's workout card (§10 D20)
 js/ui/workout-audio.js  workout tones, the pedalling beat (Web Audio look-ahead), workout cue delivery (§10 D20)
-js/ui/workout-editor.js Settings › Goals › My workouts: the list, library and editor sheets (§10 D21)
-js/ui/training-plan.js  Settings › Goals › Training plan: row value + sheet; Ride home's "Today's plan" card (§10 D22)
+js/ui/workout-editor.js My bike workouts (Workouts › My workouts; 1.3–2.0 Settings › Goals): the list, library and
+                        editor sheets (§10 D21)
+js/ui/training-plan.js  training plans: the plan sheet and the value of Workouts › Plans (1.3–2.0 Settings › Goals);
+                        Ride home's "Today's plan" card (§10 D22)
 js/ui/coach-card.js     Ride home's coach pick card: words, kv memory, placement (§10 D23)
 js/ui/race.js           race your past self: the ride's ghost, lead lines, result, home chip / sheet, live chip (§10 D24)
 js/ui/challenge.js      monthly challenge: the Progress card, the summary header and strip card (§10 D25)
@@ -115,14 +119,19 @@ js/ui/ride-picture-layout.js  ride picture: what goes on it, text fitting, layou
 js/ui/ride-picture.js   ride picture: draws the PNG on a canvas, shares or downloads it (§10 D28)
 js/ui/scenic.js         scenic video rides: the Today card's chip, the video sheet, the live Video page (§10 D30)
 js/ui/scenic-player.js  the YouTube IFrame Player API: loader + YT.Player wrapper (§10 D30)
-js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
 js/ui/year-chart.js     1.4 year in review: the distance-per-month chart, on charts.js's shell (§10 D27)
-js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27)
+js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27);
+                        2.0: workouts, workout, train, strength-detail (§10 D36, D38, D39); 2.1: edit (§10 D34)
+js/ui/controls.js       2.1: the form controls — stepper, segments, switch, choices, number field (views/settings.js
+                        re-exports them, §10 D39)
+js/ui/strength-editor.js  2.1: the editor's sheets — format chooser, block menu, dose sheet, picker (§10 D34)
+js/ui/equipment-sheet.js  2.1: My equipment — props, bands, mini-bands, weights; Settings › Strength's row (§10 D33)
+js/ui/my-exercise-sheet.js  2.1: your own exercises — the list and the sheet (§10 D34)
 tests/*.test.mjs        node:test unit tests
 tools/serve.mjs         local static server (node tools/serve.mjs 5173)
-docs/                   ARCHITECTURE.md (this), UX_SPEC.md, PROTOCOLS.md
+docs/                   ARCHITECTURE.md (this), CONTRACT_CHANGES.md, UX_SPEC.md, research/BRIEF.md, design/
 ```
 
 ## 4. Core
@@ -1280,7 +1289,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   budget, `.tabbar` columns from `--tabs`, a 348 px landscape rail) holds every piece of workout content: the strength
   workouts and the exercises (2.0), the bike library, My bike workouts and the training plans (listed from 2.0 and
   opening today's sheets — the D20 Workouts sheet at a workout's steps, the D21 My workouts sheet, the D22 plan sheet —
-  while their Settings rows stay until 2.1), own workouts (2.1), challenges and "Add a shared workout or challenge"
+  while their Settings rows stayed until 2.1), own workouts (2.1), challenges and "Add a shared workout or challenge"
   (2.3), sessions (2.4). **New module boundary (2.0):** the views `js/ui/views/workouts.js` (the tab; sub-lists
   through `?section=mine | library | exercises | plans`, `&kind=strength | bike`, `?ex=<id>` the exercise sheet over
   any of them) and `js/ui/views/workout.js` (`#/workout/<id>`, the page before you start), the browser modules

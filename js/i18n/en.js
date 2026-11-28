@@ -1686,7 +1686,6 @@ export const STRINGS = Object.freeze({
   'wo.sum.time': '{done} of {total}',
   // 1.3 your own workouts (Settings › Goals › My workouts, UX §7.25, §9.16; js/ui/workout-editor.js)
   'set.goals.workouts': 'My workouts',
-  'set.goals.workouts.help': 'Build rides in steps and save them to ride again.',
   'set.goals.workouts.none': 'None yet',
   'set.goals.workouts.value': '{n} workouts',
   'set.goals.workouts.value.one': '1 workout',
@@ -1767,7 +1766,6 @@ export const STRINGS = Object.freeze({
   // Training plan, the plans (plan.<id>.name / .short / .desc), their steady and easy rides, the plan sheet, the
   // "Today's plan" card of Ride home and the toasts
   'set.goals.plan': 'Training plan',
-  'set.goals.plan.help': 'Rides picked for you on the days you choose, for 4 to 8 weeks.',
   'set.goals.plan.off': 'Off',
   'set.goals.plan.value': '{name} · week {week} of {weeks}',
   'set.goals.plan.done': '{name} · done',
