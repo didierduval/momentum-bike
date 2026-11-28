@@ -426,7 +426,7 @@ String formats (used everywhere, built by `strings.zoneFull()` etc.):
 - **Light theme (1.2):** the same zones with the fills of §2.1.1 (Z1 #808A9C, Z2 #3A84F2, Z3 #1F9D55, Z4 #B07F00,
   Z5 #DB6511, Z6 #F23F3F, Z7 #B15CFF; HR zones as in the dark theme: Z4 = power Z5's fill, Z5 = power Z6's): #0A0C10
   text 5.18–5.62:1, fill vs surface-1 3.48–3.78:1 and vs bg 3.16–3.43:1 (§2.3.1). Zone colours stay marks, never text.
-- **Colour-blind zone colours (1.5):** Settings › App › Zone colours swaps these fills, in either theme, for the
+- **Colour-blind zone colours (1.5):** Settings › General › Zone colours swaps these fills, in either theme, for the
   palette of §7.35 (`<html data-zones="cb">`): the same zones, names and order, with neighbours kept apart for
   protanopia, deuteranopia and tritanopia; the light theme puts white text on its two deep fills (Z2, Z5).
 
@@ -486,7 +486,7 @@ Usage rules that keep the table true:
 - Opacity dimming is allowed only on text-1 (≥ 60 %) or on inactive content (disabled controls at 40 %, the frozen
   dashboard behind the paused sheet at 38 % + scrim — both exempt as inactive UI per WCAG).
 - The hero zone glow never exceeds `--hero-glow` (.22) alpha.
-- The colour-blind zone colours (1.5, Settings › App › Zone colours) have their own computed rows, both themes, in
+- The colour-blind zone colours (1.5, Settings › General › Zone colours) have their own computed rows, both themes, in
   §7.35.
 
 #### 2.3.1 Light theme (1.2, §2.1.1) — computed by `tests/theme.test.mjs` from the light tokens
@@ -749,8 +749,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 | No data | `--warn` · `i-warning` | live, `.ride__banner` (replaces the short-stop banner, keeps its timer) | `banner.noData` | bike connected, no notification for ≥ 10 s |
 | Rides can't be saved | `--danger` · `i-warning` | Ride home, top of the page body | `err.idb` | IndexedDB unavailable |
 | Auto-saved ride | `--info` · `i-info` | summary, under the celebration | `autoFinish.banner` | ride saved after 60 min paused |
-| Update ready | `--info` · `i-refresh` + `.btn--text` "Reload" | Settings, top of the page body | `set.updateReady` | a new service worker waits and no ride is active |
-| Backup reminder (1.1) | `--info` · `i-download` + `.btn--primary.btn--sm` "Back up now" · `.btn--ghost.btn--sm` "Later" (`.backup-banner`: the buttons on a row under the text) | Settings › Your data, between the group title and its rows | `backup.nudge.*` | a backup is due and was not put off (§7.20) |
+| Update ready | `--info` · `i-refresh` + `.btn--text` "Reload" | the Settings hub, top of its body (2.1, §5.7) | `set.updateReady` | a new service worker waits and no ride is active |
+| Backup reminder (1.1) | `--info` · `i-download` + `.btn--primary.btn--sm` "Back up now" · `.btn--ghost.btn--sm` "Later" (`.backup-banner`: the buttons on a row under the text) | Settings › Backup & data, at the top of the page, above its rows (2.1, §5.7) | `backup.nudge.*` | a backup is due and was not put off (§7.20) |
 
 ### 3.12 View transitions and motion
 - Route changes and the home ↔ live switch use `document.startViewTransition()` when available (default crossfade,
@@ -1499,7 +1499,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 - **Backup reminder** (`.backup-nudge`, 1.1) follows it (right under the greeting when there is no recap) while a
   backup is due (§7.20): "Back up now" — a `.btn.btn--sm`, as the bike card keeps the view's one primary (§4.2) — runs
   Settings' Back up everything (2.0; 1.x: Back up all rides); "Later" (`.btn--ghost.btn--sm`) hides it for 7 days.
-  Settings › Your data shows the same reminder as a banner (§5.7).
+  Settings › Backup & data shows the same reminder as a banner at its top, and the hub's Backup & data line turns into
+  a warning (§5.7).
 - While the bike is connecting, connected or asleep — the states that make the week card compact — both cards move
   after the bike card (recap first), so the knob-level row and Start ride stay above the fold; with the bike in any
   other state they sit under the greeting and push the rest of home down (one tap each puts them away). A move keeps
@@ -1633,6 +1634,10 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   `.streak-line` "3-day streak" / "Ride or work out today to make it 4" (2.0: a workout keeps the streak too, §7.38;
   no streak: "Ride today to start a streak" — 2.0: "Ride or work out today to start a streak" once a workout keeps the
   streak, §7.38; today already counted: "4-day streak" / "Back tomorrow to make it 5").
+- 2.1 (D38, §9.25.1): while the strength-days goal shows (a goal above Off and a strength workout saved), a
+  `.week__sub` with `week.strength.line` "Strength · 1 of 2 days" (met: `week.strength.done`, "… · done") sits between
+  the sub-line and the streak line, and under the compact card's one line; a long-press on it opens "How workouts
+  count".
 - `.daystrip`: a day is `.is-done` when it has ≥ 10 min of non-demo moving time — 2.0: of weekly-goal time, or a
   counted workout (the day-streak rule, §7.14, §7.38, so the strip and the streak line never disagree); today
   `.is-today`; 2.0 (H10): a day with a counted workout also draws a 5 px square at its foot (`.has-workout`, in the
@@ -1667,8 +1672,9 @@ the chip's selected look) while the next ride has a scenic video. It is not a go
 - **List** (opens first; or the chosen workout's steps when opened from its `.today__opt` or from a pressed
   "Workout…"): `.sheet__lead` `wo.sheet.lead`; `.list__title` "Library" and a `.list` of the 11 library workouts
   (§9.15, in list order), then `.list__title` "My workouts" and your own workouts (`settings.training.custom`, made in
-  Workouts › My workouts — Settings › Goals › My workouts until 2.1; read only here) — none yet: "Make your own in
-  Workouts." with a `.btn--text` "Open Workouts" (2.1: → `#/workouts?section=mine`, `WORKOUTS_MINE`). Each row
+  Workouts › My workouts › My bike workouts, in 1.3–2.0 in Settings › Goals › My workouts; read only here) — none yet:
+  "Make your own in Workouts." with a `.btn--text` "Open Workouts" (2.1: → `#/workouts?section=mine`,
+  `WORKOUTS_MINE`). Each row
   (`.list-row`, a button): the name, the sub-line `wo.meta` "32 min · Hard · knob 6–12 · 75–100 rpm" (whole minutes,
   the intensity, `workoutRange()` against your usual level `settings.bike.level`, the cadence range), a chevron; the
   chosen workout carries `aria-current` and the value "Next ride".
@@ -1873,7 +1879,7 @@ recorder enters `riding` for the first time; stored with the recorder snapshot; 
 - TEB6 result: hero **power (est.)** · b1 **cadence** · b2 **level** · s1 **heart rate** · s2 **distance** · s3
   **kcal**.
 
-**Custom** (`display.layout` = `{ hero, b1, b2, s1, s2, s3 }`, chosen in Settings › Riding › Ride screen, §5.7.1;
+**Custom** (`display.layout` = `{ hero, b1, b2, s1, s2, s3 }`, chosen in Settings › Bike rides › Ride screen, §5.7.1;
 ARCHITECTURE §10 D14):
 - The tiles may hold heart rate, avg heart rate, distance, the ride time (the moving time the header clock shows),
   speed, avg speed, cadence, level, power, avg power and kcal; the hero heart rate, the ride time, distance, speed,
@@ -2294,7 +2300,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
    That suggests an FTP of 186 W (now 175 W)." · `.btn.btn--sm` "Use 186 W" · `.btn--text` "Not now" (the summary's
    one primary action is Done; on Progress the same card uses `.btn--primary.btn--sm`).
 8. One-time nudge card (onboarding skipped and weight/age never set): "Add your weight and age so calories and heart
-   zones fit you." · `.btn.btn--sm` "Add" (→ Settings › You) · `.btn--text` "Later".
+   zones fit you." · `.btn.btn--sm` "Add" (→ Settings › Profile, `#/settings?section=profile`) · `.btn--text` "Later".
 9. **Power** card (title "Power" + `.tag--est`): `.stats4` row 1 Avg · Weighted (NP) · Max · Intensity (IF); row 2
    Training load (TSS) · Variability (VI) · Work (kJ) · W/kg (avg). `.dq` line ("Power estimated from your cadence ×
    knob level · calibration 100 %"). Without power: card replaced by one line "This bike doesn't give us power, so
@@ -2402,7 +2408,9 @@ Portrait, top to bottom (`.page`, head "Progress"; all cards ignore demo rides):
    Never applied automatically.
 2. **Weekly goal** (`.goal`): `.ring--132` "98" over "of 150 min" · overline "WEEKLY GOAL · 65%" · big "52 min to go"
    · sub "4 days left · about 13 min a day" · `.btn--ghost.btn--sm` "Edit goal" (stepper sheet 30–1200 min, step 10)
-   · `.daystrip`. Met: `.ring--done`, "Goal done — 162 of 150 min".
+   · `.daystrip`. Met: `.ring--done`, "Goal done — 162 of 150 min". 2.1 (D38, §9.25.1): while the strength-days goal
+   shows, `prog.goal.strength.line` "Strength · 1 of 2 days" (met: `prog.goal.strength.done`) under the sub-line,
+   before Edit goal; Enter or a long-press on it opens "How workouts count".
    - Right under it (1.4): the **monthly challenge** (`.chal`; rules and layout in §7.29) — "MONTHLY CHALLENGE" ·
      "December: 200 km" · "120 km so far · 5 days left" · the bar with its bronze / silver / gold marks · the legend
      Bronze 100 km · Silver 150 km · Gold 200 km · "Bronze reached · 30 km to silver" · the "Last 6 months" medals.
@@ -2730,10 +2738,11 @@ and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
   ride, not standalone, `beforeinstallprompt` captured, not dismissed in the last 30 days. Content: icon tile
   `i-install` · "Install Momentum" / "Full screen, works offline, one tap from your home screen." · `.btn.btn--sm`
   "Install" · ✕ (`.install__close`, stores the dismissal date). Accepted → toast "Momentum installed." Without the
-  prompt, Settings › Install shows the manual steps: "In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home
-  screen’)."
+  prompt, Settings › Help & about › Install Momentum shows the manual steps: "In Chrome's ⋮ menu, tap ‘Install app’
+  (or ‘Add to Home screen’)."
 - **Update**: when a new service worker is waiting and no ride is active → toast "A new version of Momentum is
-  ready." with action "Reload" (10 s). If ignored, Settings › Version shows the update banner. During a ride the offer
+  ready." with action "Reload" (10 s). If ignored, the Settings hub shows the update banner and Help & about › Version
+  reads "2.1.0 · Update ready" (§5.7). During a ride the offer
   waits until the ride is saved. Reload = `postMessage('SKIP_WAITING')` → page reloads once. The new version
   downloads as `<file>?v=<version>` and is stored under the plain URL.
 
@@ -2763,7 +2772,7 @@ Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
 | Summary | < 60 s of heart rate | heart-rate card hidden (no empty axes) |
 | Live Graph | first 10 s | "The graph fills in as you ride." |
 | Diagnostics | no bike | "No bike connected. Connect one to see live data." |
-| Settings › Storage | API missing | "Storage details aren't available in this browser." |
+| Settings › Backup & data › Storage | API missing | "Storage details aren't available in this browser." |
 | Any | wake lock refused | toast (once per ride) "Screen may turn off. Increase the screen timeout in Android settings." |
 | Any | IndexedDB unavailable (private mode) | `.banner--danger` on home "Rides can't be saved in this browser mode. Open Momentum normally to keep your rides." |
 | Export | Web Share unavailable | file downloads; toast "Saved to Downloads." |
@@ -2827,13 +2836,13 @@ PLANS
   range against the usual level, one number when it never changes. A " · " line wraps at its separators: each part
   stays whole while it fits ("rest 1:00" never splits from its time).
 - **Sections**: My workouts hides while the rider has none (the D21 sheet stays reachable from the Bike side of the
-  Library and from Settings › Goals › My workouts, whose row stays until 2.1, as does Training plan's); "See all (n)"
-  (`wt.seeAll`) shows past five. The Library lists the strength workouts themselves (four in 2.0) and the bike
-  library as one row.
+  Library and, from 2.1, from [+] New › Bike workout, §5.15; in 2.0 also from Settings › Goals › My workouts, a row
+  that 2.1 moved here with Training plan's, §5.7); "See all (n)" (`wt.seeAll`) shows past five. The Library lists the
+  strength workouts themselves (four in 2.0, ten in 2.1) and the bike library as one row.
 - **⋯ menu** (a sheet of list rows): Workout options (the player's options sheet, §5.16) · My equipment (in 2.0 the
   chips below in a sheet, the rider's answer pressed, its Done waiting for a chip as the card's — an empty answer
-  would bring the card back; 2.1's My equipment replaces it) · How workouts count (the weekly goal's explanation,
-  §9.6).
+  would bring the card back; 2.1's My equipment sheet replaces it, §5.15) · Your own exercises (2.1, §5.15) · How
+  workouts count (2.0: the weekly goal's explanation, §9.6; 2.1: the "How workouts count" sheet, §9.25.1).
 - **What do you have at home?** (the first visit; `.card.wt-kit`): eight chips, Mat · Chair · Bands · Mini-band ·
   Dumbbells · Kettlebell · Door anchor · Nothing — the F1 equipment words, and the H9 block's "Bands" and "Nothing".
   Nothing clears the others and any other chip clears Nothing; Done (`.btn--sm`, waiting for a chip) writes the
@@ -2852,10 +2861,12 @@ PLANS
   Workouts tab.
 
 **Sub-lists** (`.topbar` back · title; the Workouts tab stays current; Back without history → `#/workouts`):
-- `?section=mine` — My workouts: every one of your own (2.0: the bike workouts, D21's order), the lead
-  `wt.mine.lead`, `wt.mine.empty` while there is none, and My bike workouts (the D21 sheet).
+- `?section=mine` — My workouts: every one of your own (2.0: the bike workouts, D21's order; 2.1: your strength
+  workouts first, then "+ New workout" or the 50 cap's `sed.full`, §5.15), the lead `wt.mine.lead`, `wt.mine.empty`
+  while there is no bike workout, and My bike workouts (the D21 sheet).
 - `?section=library` (`&kind=strength | bike`) — a `.seg` Strength · Bike; Strength: equipment chips All · Body weight
-  · Band (one at a time; only the kinds the library uses — Dumbbells and Kettlebell join with their workouts in 2.1)
+  · Band (one at a time; only the kinds the library uses — Mini-band, Dumbbells and Kettlebell join with their
+  workouts in 2.1; Only what I have, §5.15, below them)
   over the strength rows, each with its intensity tag (Easy / Steady / Hard); Bike: the lead of the Workouts sheet,
   the 11 bike workouts and My bike workouts.
 - `?section=exercises` — the catalogue (§5.14).
@@ -3191,8 +3202,8 @@ once (a timed one after its 3 s lead-in).
 
 #### 5.16.5 Switch sides
 Between the two sides of a timed (or end-on-their-own) set: overline "Switch sides", the target with "Right", the
-figure mirrored in its start pose, and the block counting 5 → 1 with "Start now" (a tap starts the right side now; not
-primary).
+figure in its start pose for the right side (§5.16.3, 2.1: a front view mirrored, a side view as drawn), and the block
+counting 5 → 1 with "Start now" (a tap starts the right side now; not primary).
 
 #### 5.16.6 Rest
 - The stage gives way (portrait) to the overline — "Rest", "Rest · next exercise", "Round 2 of 3 next", "Next:
@@ -3276,8 +3287,9 @@ Rotation or a resize never restarts a set or changes what is logged.
 #### 5.16.13 The figure on the stage
 Mounted with the exercise's tempo, so one loop is one rep (the engine's own timing): at each set start the figure goes
 to phase 0 and plays; Pause freezes it mid-rep; get-ready, rests, a switch, a lead-in and a set waiting for Start show
-the start pose, still; a timed set at 0:00 stays where it stopped. The second side is mirrored. One moving figure at a
-time (a sheet's figure moves, the covered player's waits). Moving pictures Still, or the phone's reduced motion: the
+the start pose, still; a timed set at 0:00 stays where it stopped. An each-side set's figure works the side its pill
+names (2.1, §5.16.3: a side view is mirrored for Left, a front view for Right). One moving figure at a time (a sheet's
+figure moves, the covered player's waits). Moving pictures Still, or the phone's reduced motion: the
 start and end poses side by side (§7.39). An exercise without a figure yet shows a quiet dumbbell icon on the stage.
 
 #### 5.16.14 Accessibility
@@ -3309,6 +3321,7 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
 | 1 PR | an exercise best of this workout (PLAN §2-A #33: reps at the same or a heavier load, a hold, a weight, a band; strictly greater; never a set that ended while away) — the first in the order reps, hold, weight, band | trophy | "NEW PERSONAL BEST" | "Push-up · 15 reps" / "Plank · 1:20" / "Goblet squat · 16 kg × 10" / "Band row · Heavy band" | "+2 on your best" / "+0:10 on your best" / "+2 kg on your best" / "Up from Medium band" |
 | 2 Goal | every planned set done (a skipped set, Hold to finish or an early save breaks it) | target | "WORKOUT COMPLETE" | the workout ("Full body circuit") | "All 21 sets" |
 | 3 Weekly goal | this workout took the week to the weekly goal (its work time, R2) | ring | "WEEKLY GOAL" | "150 of 150 minutes" | "Done with 2 days to spare" |
+| 3a Strength goal (2.1) | this workout took the week to the strength-days goal — once a week, on the workout that made it (§9.25.1, D38) | dumbbell | "STRENGTH GOAL" | "2 of 2 days" | "Done with 3 days to spare" |
 | 4 Streak | a day-streak or goal-streak milestone (§7.14) | flame | "STREAK" | "7 days in a row" | "Best: 9 days" |
 | 5 Plain | anything else; every demo record | none | — | the insight title ("Good work.", the first workout "Your first workout. Good start."; demo "Demo workout.") | name + date (demo: "Demo workouts aren't counted in your progress.") |
 
@@ -3338,7 +3351,8 @@ summary is never marked `overRide`, the player's guard being `{ trainGuard }`):
    record's streams (the rating kept), the exercise bests are worked out again against the earlier workouts (the week
    and streak achievements stay), toast "Sets updated".
 7. `.ach` strip (only with ≥ 1): one card per best ("Push-up" · "15 reps" · "+2 on your best"), the weekly goal ("This
-   week" · "150 of 150 min" · "Weekly goal done"), a streak ("Streak" · "7 days" · "Best: 9 days").
+   week" · "150 of 150 min" · "Weekly goal done"), 2.1 the strength goal whatever the header ("This week" · "2 of 2
+   days" · "Strength goal done", §9.25.1), a streak ("Streak" · "7 days" · "Best: 9 days").
 8. `.insight`: the title (hidden when the header is plain, which already shows it) and one sentence from the sets —
    the biggest gain in reps on one exercise against last time with as many sets ("6 more reps on push-ups than last
    time.", the exercise's spoken form), else a hold best ("Your longest plank yet."), else none.
@@ -3643,13 +3657,15 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
   bike").
 
 ### 7.16 Demo mode
-- Entry: home "Demo ride", onboarding "Try a demo ride", unsupported card, Settings › Demo bike, Diagnostics.
+- Entry: home "Demo ride", onboarding "Try a demo ride", unsupported card, Settings › Bike & heart-rate strap › Demo
+  bike, Diagnostics.
   Starting the demo connects the simulated TEB6 (`SimulatedBike` profile `teb6`: cadence, cadence-derived speed,
   meaningless firmware power, intermittent grip heart rate, no resistance field, no control); from "Demo ride" the
   simulated rider starts pedalling at 85 rpm after 2 s, so auto-start shows the real flow.
 - Everything works as with a real bike; the header sub-line starts "Demo ·"; the bike chip opens the demo sheet.
 - Demo rides are saved with `source: 'sim'` and badge "DEMO", and are **excluded** from weekly minutes, streaks,
-  records, PRs, eFTP, fitness / fatigue, totals and celebrations. Settings › "Delete demo rides" removes them.
+  records, PRs, eFTP, fitness / fatigue, totals and celebrations. Settings › Backup & data › "Delete demo rides"
+  removes them.
 - Leaving the demo (sheet or Settings, never during a ride) disconnects the simulator.
 
 ### 7.17 Crash safety and the resume window
@@ -3706,7 +3722,8 @@ reconnecting) when nobody uses them:
 
 ### 7.19 Interval alerts (1.1, ARCHITECTURE §10 D15)
 The rider asked to be told, on screen and / or by sound, each time a time or distance interval of the ride is
-reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is and may be on as well.
+reached. Settings › Sound, voice & alerts (§5.7, under Interval alerts) sets it up; Auto lap (§7.7) stays as it is
+and may be on as well.
 - **Settings** (`settings.alerts`): time alert on / off + every 1–120 min (whole minutes, default 10); distance alert
   on / off + every 0.5–100 km or 0.5–60 mi (step 0.5, default 1 km or 1 mi), stored in metres (`null` until chosen =
   1 unit), so switching units keeps the distance and shows it in the new unit rounded to 0.1 ("Every 5 km" reads
@@ -3757,8 +3774,9 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
   132." · "5 kilometres. 15 minutes. Heart rate 132." · "20 minutes. 5 kilometres. Heart rate 132.". **Vibration** —
   180-90-180 ms, the one vibration that does not confirm a touch (the rider chose it; a phone in a holder may damp it,
   so it is never the only signal unless the rider turned the others off).
-- **The alert's own choices:** On screen, Sound, Voice and Vibration apply even when Sound & voice's Sounds, Spoken
-  updates or Vibration are off — the rider asked for these alerts (the Alert with sheet says so).
+- **The alert's own choices:** On screen, Sound, Voice and Vibration apply even when the Sounds, Spoken updates or
+  Vibration switches of Sound, voice & alerts are off — the rider asked for these alerts (the Alert with sheet says
+  so).
 - **Hidden page** (another app in front, a video, the screen off): no sound, voice, vibration or banner in the page
   (as §7.11). With Phone notification on and the permission granted: a notification through the service-worker
   registration (`showNotification`) — title `app.name` ("Momentum"), text `alert.notify` ("20 minutes · 6.4 km · 132
@@ -3781,8 +3799,8 @@ reached. Settings › Alerts (§5.7) sets it up; Auto lap (§7.7) stays as it is
 
 ### 7.20 Weekly recap and backup reminder
 1.1 (ARCHITECTURE §10 D16). The rules are pure functions of `js/ui/home-cards.js`; Ride home shows both as cards (under
-the greeting, or after the bike card while it is connected, §5.1.1), Settings › Your data shows the reminder as a
-banner (§5.7). Neither shows during a ride.
+the greeting, or after the bike card while it is connected, §5.1.1), Settings › Backup & data shows the reminder as a
+banner at its top, and the hub's Backup & data line as a warning (2.1, §5.7). Neither shows during a ride.
 
 **Last week** (`.recap`):
 - **When:** all through an ISO week (Monday 00:00 to Sunday 24:00, local time) whose previous week — last week — has
@@ -3804,10 +3822,12 @@ banner (§5.7). Neither shows during a ride.
     counts too." (the gap as "1 h 35 min" past an hour; a week without rides before last week counts as 0 min; never
     guilt, §0.1, and never the week card's "New week, fresh ring.", which can show right under it on a Monday).
 
-**Backup reminder** (`.backup-nudge` on Ride home, under the recap when both show; the Settings › Your data banner):
+**Backup reminder** (`.backup-nudge` on Ride home, under the recap when both show; the Settings › Backup & data
+banner):
 - **Due:** never backed up and at least 3 non-demo rides saved — or the last backup at least 30 days old (calendar
   days, local time) with at least one non-demo ride started after it. The last backup is `data.lastBackupAt`, the
-  date every backup (Settings › Back up everything, History › Back up everything) saves; a restore onto a phone without one brings the backup's.
+  date every backup (Settings › Backup & data › Back up everything, History › Back up everything) saves; a restore
+  onto a phone without one brings the backup's.
 - **Words:** never backed up: "Back up your activities" / "They're only stored on this phone. Save a copy in case it's
   lost or reset." · an old backup: "Time for a backup" / "Your last backup was 34 days ago, and you've trained 9 times
   since." (one ride or workout: "… you've trained once since."; 2.0: rides and workouts count alike, §7.38).
@@ -3821,7 +3841,8 @@ banner (§5.7). Neither shows during a ride.
 
 **Both:** each card is a `<section>` labelled by its `h2`; the recap's ✕ is a 48 px `.icon-btn` named "Close last
 week's recap"; `.btn--sm` targets are 48 px. When a card goes away under the finger or the keyboard (✕, Later, a
-backup), focus moves on to the next card (the reminder, else the week card; in Settings the "Back up everything" row).
+backup), focus moves on to the next card (the reminder, else the week card; on Settings › Backup & data the "Back up
+everything" row).
 Nothing is announced (the backup's toast is a status as always), nothing moves.
 
 ### 7.21 Ride reminders (ARCHITECTURE §10 D17; Settings › Goals, §5.7.2)
@@ -3882,7 +3903,7 @@ about 10 bpm.
 - **Demo bike:** its teb6 grips behave the same (start at 72, +3 every 2 s until the modelled pulse, then follow it;
   letting go sends 0), so "Measuring…" shows in the demo too.
 
-### 7.23 Theme (1.2, ARCHITECTURE §10 D18; Settings › App › Theme, §5.7)
+### 7.23 Theme (1.2, ARCHITECTURE §10 D18; Settings › General › Theme, §5.7)
 - **Setting:** `settings.display.theme` = `'dark'` (default: existing riders see no change) · `'light'` · `'system'`
   (shown as "Match phone"). `mergeSettings` turns anything else into `'dark'`; backups carry it like every setting. It
   replaces 1.1's top-level `theme`, which could only be `'dark'` (dropped on load).
@@ -3935,7 +3956,7 @@ it.
 
 - **Choosing:** Today's ride "Workout…" → the Workouts sheet (§5.1.5) → "Ride this workout" saves `goals.ride` =
   `workoutGoal(w)` — the workout as written, offsets and all — through `ctx.setGoal()`. A workout chosen anywhere else
-  (Settings › Goals › My workouts, a training plan, the coach pick) may save `goals.ride` straight to settings: while no
+  (My bike workouts, §7.25; a training plan, the coach pick) may save `goals.ride` straight to settings: while no
   ride is active the recorder's next goal follows any goal saved there (`idleGoalFollows()`, js/app.js), so the next
   ride takes it either way.
 - **The start:** when the ride starts (by pedalling or Start ride) the recorder resolves the workout against the usual
@@ -3981,7 +4002,8 @@ it.
   Each step start is announced in `#sr-live` with its line, the end with "Workout done". A workout goal has no halfway,
   final-stretch or goal-complete cue (its steps say more). Nothing plays while the page is hidden (§7.11), and a step,
   a countdown second or the end processed more than 2.5 s late (a page catching up after Chrome froze it) cues nothing.
-- **The pedalling beat** (optional; `settings.feedback.beat`, default off, remembered; the switch on the panel): a
+- **The pedalling beat** (optional; `settings.feedback.beat`, default off, remembered; the switch on the panel, and
+  from 2.1 the row Settings › Bike rides › Pedalling beat): a
   metronome tick — one per pedal revolution, at the middle of the step's cadence range (60–70 rpm → 65 a minute) — a
   short 1320 Hz blip on the workout's own Web Audio context, queued ahead on the audio clock by a 25 ms look-ahead timer
   (120 ms ahead), so it keeps time while the page is busy; at a new step the tempo changes one new interval after the
@@ -3991,7 +4013,7 @@ it.
 - **Afterwards:** the summary and the ride detail show the workout card (§5.4.2 item 3b); the ride keeps its workout
   goal (the resolved steps) and is named after it, so History lists "Pyramid". Demo workout rides count nowhere (§7.16).
 
-### 7.25 Your own workouts (1.3, ARCHITECTURE §10 D21; Settings › Goals › My workouts, §5.7)
+### 7.25 Your own workouts (1.3, ARCHITECTURE §10 D21; Workouts › My workouts › My bike workouts, §5.13)
 The rider builds rides in steps and keeps them ("build and save your own steps"). Rules: the pure
 `js/core/workout-draft.js` on the shared workout model (`js/core/workouts.js`, D20); the sheets:
 `js/ui/workout-editor.js`; copy: §9.16.
@@ -4001,10 +4023,11 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
   (1…`settings.bike.levels`) or none — "your choice" — never an offset, and a cadence range or none. Backups carry them
   like every setting. A stored level survives a change of Knob levels; the editor and a ride use at most the knob's
   top level.
-- **Entry:** the row My workouts (`set.goals.workouts`; value `set.goals.workouts.none` "None yet", or
-  `set.goals.workouts.value` "3 workouts") opens the sheet `.sheet--workouts` (title `set.goals.workouts`), a base
-  sheet (as the paused sheet, §3.8) so that the step and repeat sheets open above it. `#/settings?open=workouts` opens
-  it too.
+- **Entry** (2.1): My bike workouts (`wt.mine.bike`) under Workouts › My workouts and on the Bike side of the
+  Library, and [+] New › Bike workout (§5.13, §5.15), open the sheet `.sheet--workouts` (title `set.goals.workouts`),
+  a base sheet (as the paused sheet, §3.8) so that the step and repeat sheets open above it. In 1.3–2.0 the row
+  Settings › Goals › My workouts opened it (value `set.goals.workouts.none` "None yet", or `set.goals.workouts.value`
+  "3 workouts"), as did `#/settings?open=workouts`, which now opens `#/workouts?section=mine` (§7.40).
 - **List view** (`.wo-list`): no workout yet → the lead `wo.my.lead`. Otherwise a `.list` of `.wo-item` rows
   (`.list-row--stack`): the name (bold), `wo.my.meta` ("32 min · 15 steps": minutes rounded, the clock under a minute),
   then on one row `.btn.btn--sm` `wo.my.ride` (`i-play`), `.btn.btn--ghost.btn--sm` `common.edit` (`i-edit`) and, at
@@ -4085,7 +4108,7 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
   is not changed until the rider changes it. The editor's Back and, on the sheet, Back, Esc, the scrim or a drag open
   the dialog `wo.my.leave.title` / `wo.my.leave.body` with `wo.my.leave.keep` (focused) and the danger
   `wo.my.leave.discard`; Keep editing brings the sheet back as it was (view, draft, scroll position, focus). When the
-  app closes the sheet itself — a ride starting (auto-start opens the live ride), the Settings view going — the draft
+  app closes the sheet itself — a ride starting (auto-start opens the live ride), the Workouts view going — the draft
   is kept in memory and the next My workouts opens on it; a question of the sheet still open closes too, as Cancel
   (the leave question keeps the draft, the delete question `wo.my.deleteConfirm` keeps the workout), so nothing of
   My workouts stays over the live ride.
@@ -4099,7 +4122,7 @@ The rider builds rides in steps and keeps them ("build and save your own steps")
   appear only where they carry Undo (a workout or step deleted) or after the sheet has closed (Ride); `#sr-live`
   says what was saved, added (`wo.my.repeat.done`) or moved (`wo.my.sr.moved`).
 
-### 7.26 Training plans (1.3, ARCHITECTURE §10 D22; Settings › Goals › Training plan, §5.7; Ride home, §5.1.1)
+### 7.26 Training plans (1.3, ARCHITECTURE §10 D22; Workouts › Plans, §5.13; Ride home, §5.1.1)
 The rider asked for "a 4–8 week plan, such as 'ride 45 minutes non-stop', that schedules workouts for you". The rules
 are the pure `js/core/plans.js`; the row value, the Ride home card and the sheet are `js/ui/training-plan.js`. The code
 calls a plan's rides sessions; the copy always says *ride* (§0.1): "ride 1 of 3", "Skip this ride".
@@ -4159,8 +4182,8 @@ the plan" sets it to `null`, and backups carry it like every setting.
 **Ride this, Skip, Stop:**
 - **"Ride this"** (the card and the plan page) makes the ride's workout the next ride's goal through `ctx.setGoal` —
   the recorder's next-ride goal and `goals.ride`, as the Today's ride card shows (§5.1.5) — with the toast
-  `plan.toast.set`; from Settings the sheet closes and Ride home opens. Starting a plan never changes the next ride's
-  goal: "Ride this" does, and from then on the plan keeps it.
+  `plan.toast.set`; from the plan page the sheet closes and Ride home opens. Starting a plan never changes the next
+  ride's goal: "Ride this" does, and from then on the plan keeps it.
 - **"Skip"** (card) / **"Skip this ride"** (plan page) skips the ride; when it was the next ride's goal the goal moves on
   as after a done ride. The toast `plan.toast.skipped` has Undo (10 s), which puts the plan back unless it changed
   since, and the next ride's goal only while it is still the one the skip moved it to: a goal chosen since (a chip,
@@ -4192,7 +4215,8 @@ ride; after the recap and the backup reminder, moving with them, §5.1.1):
   into a new day); a rebuild keeps the keyboard focus (on the card itself when its button went away), and a card that
   goes away hands the focus on like the recap (§7.20).
 
-**The plan sheet** (`.sheet--plan`, title `set.goals.plan`; from Settings › Goals › Training plan and from the card).
+**The plan sheet** (`.sheet--plan`, title `set.goals.plan`; from Workouts › Plans — Settings › Goals › Training plan in
+1.3–2.0 — and from the card).
 One sheet whose body changes view; each view's `h3.plan__title` (tabindex −1) takes the focus when the view changes,
 and also when a settings change takes away the control that had it (the last ride skipped turns the plan page into the
 finished plan): the focus never drops out of the sheet (`redrawFocus`).
@@ -4225,9 +4249,10 @@ finished plan): the focus never drops out of the sheet (`redrawFocus`).
   plan. 360 × 640 and 390 × 844: a bottom sheet whose body scrolls under the sticky footer; 844 × 390: the side sheet
   (§3.8); short windows such as 412 × 430 (§3.14): the bottom sheet, scrolling the same way.
 
-**Settings › Goals › Training plan** (§5.7, help `set.goals.plan.help`): the value is `set.goals.plan.off`,
-`set.goals.plan.value` — the plan's short name and the week of its next ride, "Ride 45 min · week 2 of 6" — or
-`set.goals.plan.done` once every ride is done or skipped.
+**Workouts › Plans** (§5.13; in 1.3–2.0 the row Settings › Goals › Training plan): the Training plans row's sub-line
+is `wt.count.plans` ("4 plans") while no plan is on, else `planRowValue()`: `set.goals.plan.value` — the plan's short
+name and the week of its next ride, "Ride 45 min · week 2 of 6" — or `set.goals.plan.done` once every ride is done or
+skipped (`set.goals.plan.off` without a plan, which the tab never shows).
 
 **Not in 1.3:** plans of your own, other numbers of rides a week, moving a single ride to another day, and reminders
 per plan ride (Ride reminders, §7.21, already remind on the days you choose).
@@ -4578,10 +4603,10 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
      rate and calories (80 down to 44 px). Each value has its unit beside it in text-2 and its label under it,
      uppercased (`label.movingTime`, `label.distance`, `label.avgPower`, `label.avgHr`, `label.kcal`), with the est.
      tag after the label wherever the summary tags the value (estimated power, virtual speed, calories from estimated
-     power, §6). Values are written as the summary writes them and distances follow Settings › Units (km or mi). A
-     number the ride doesn't have is left out — distance or power at 0 or missing, heart rate unless the summary shows
-     its Heart rate card (≥ 60 s of readings, §5.4.2 item 12) — and the rest close up: three share a row in thirds, one
-     or two sit in the halves of the row above;
+     power, §6). Values are written as the summary writes them and distances follow Settings › General › Units (km or
+     mi). A number the ride doesn't have is left out — distance or power at 0 or missing, heart rate unless the summary
+     shows its Heart rate card (≥ 60 s of readings, §5.4.2 item 12) — and the rest close up: three share a row in
+     thirds, one or two sit in the halves of the row above;
   5. the chart card: with ≥ 60 s of power, the **power line** — the ride's power over its moving time as 120 columns
      (the mean of each slice, coasting zeros included; one per second on a ride under 2 minutes) in the power-zone
      colours of the FTP the ride was recorded with (text-2 at 60 % without one), titled "POWER" (`chart.lanes.power`);
@@ -4619,8 +4644,8 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
 | neutral columns (text-2 at 60 % over surface-1, no FTP) vs surface-1 | #6D727D | #14171E | 3.72 |
 
 - **Privacy:** the picture shows the ride's name, date, numbers and chart and the app's name — never the rider's own
-  name (Settings › You), weight, age, FTP or bike. It is made on the phone and leaves it only through the share sheet
-  or the download the rider chose; nothing is stored.
+  name (Settings › Profile), weight, age, FTP or bike. It is made on the phone and leaves it only through the share
+  sheet or the download the rider chose; nothing is stored.
 - **Accessibility:** both rows are ordinary 56 px `.list-row` buttons named by their words (48 px targets, focus
   returns to the opener as the sheet closes); the share sheet shows the picture before anything is sent; the download's
   toast is a status, like every export's. No `#sr-live` announcement (exports never announce).
@@ -4704,7 +4729,7 @@ on the rider's phone first (Appendix B). The ride never depends on it.
   the API is missing on the phone: Android's own picture-in-picture for a full-screen video (play it full screen,
   press Home) — not built.
 
-### 7.35 Zone colours (1.5, ARCHITECTURE §10 D31; Settings › App › Zone colours, §5.7)
+### 7.35 Zone colours (1.5, ARCHITECTURE §10 D31; Settings › General › Zone colours, §5.7)
 The light theme came with "an optional colour-blind palette for the zones". Zones never rely on colour alone (number,
 name and position, §12), but the charts and the zone-mix strips speak in colour, and so does a glance at the hero.
 - **Setting:** `settings.display.zoneColors` = `'standard'` (default: nobody sees a change) · `'cb'` (shown as
@@ -4988,7 +5013,9 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
      starts at 0 — that countdown's last 3 s are its 3-2-1; anywhere else (after a rep set, after a side switch, with
      get-ready Off, after a rest under 5 s) it gets a 3 s "Starts in" first.
 - **Loads:** a ready-made workout's weight is a suggestion: the rider's nearest dumbbell (or kettlebell) when My
-  equipment lists any, the lighter one on a tie, else the suggestion itself. His own and shared workouts keep the
+  equipment lists any, the lighter one on a tie, else the suggestion itself; an exercise that takes either (2.1: the
+  goblet squat) tries first the kind the workout's other exercises use, so Kettlebell 15's squat takes a kettlebell
+  and Dumbbell full body's a dumbbell. His own and shared workouts keep the
   weights they say. A band is a strength level, never kilograms: 1 Extra light · 2 Light · 3 Medium · 4 Heavy · 5 Extra
   heavy, with a colour (yellow, red, green, blue, black, purple, orange, grey, pink; "Red · Medium", never the colour
   alone); a workout names the rider's band (or a level, for ready-made and shared ones), which becomes his band of
@@ -5239,8 +5266,9 @@ band pull-apart from the front; world's greatest stretch, Russian twist and bicy
 - **Motion.** One cycle per rep at the exercise's tempo (squat: 2 s down, 1 s up; the tempo's hold is spent at the
   end pose), started with each set and frozen by Pause, so the figure moves with the rider and the beeps. A hold
   (plank, wall sit, side plank) shows its pose still; cardio (jumping jack, high knees) loops at about 1 Hz. Rests and
-  get-ready show the next exercise's start pose, not moving. The second side of an each-side exercise mirrors the
-  figure. At most 30 drawings a second; **one moving figure at a time** (a sheet over the player moves, the player's
+  get-ready show the next exercise's start pose, not moving. An each-side exercise's figure works the side its pill
+  names (2.1: a side view, whose near limbs are the figure's right, is mirrored for Left; a front view for Right). At
+  most 30 drawings a second; **one moving figure at a time** (a sheet over the player moves, the player's
   figure waits); nothing moves while the page is hidden or the figure is scrolled off-screen.
 - **Still pictures.** With Exercise pictures = Still (`display.figures`) or the phone's reduced-motion setting, a
   stage shows the start and end poses side by side (each ≈ 48 % wide, a drawn chevron between), captioned
@@ -5319,8 +5347,8 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   → Profile with that sheet, `?open=weekly` → Goals with the weekly goal sheet (over the `section` page when both are
   given); `?open=workouts` → `#/workouts?section=mine` (the entry is replaced); any other value → the hub. The URL
   stays as it came (no second navigation), so Back and a tap on the tab work as on any page. In the code today: the
-  goal sheet's and the summary's "Set FTP" open `?open=ftp`, the summary's profile nudge `?section=you` (an alias;
-  `?section=profile` from its next edit), and `#/diagnostics` goes back to `?section=devices`.
+  goal sheet's and the summary's "Set FTP" open `?open=ftp`, the summary's profile nudge `?section=profile` (2.0:
+  `?section=you`, still an alias), and `#/diagnostics` goes back to `?section=devices`.
 - **Back and focus:** a page's Back (its `.topbar` back or the system Back) goes to the previous entry, else to the
   hub (`parentHash()`); a tap on the Settings tab from a page goes to the hub (`tabTap()`). On the way back the hub
   hands the focus to the row of the page just left, scrolled into sight (`block: 'nearest'`) when it sits below the
@@ -6061,12 +6089,13 @@ its `#sr-live` announcement.
 
 ### 9.16 Your own workouts (1.3, §7.25)
 
-Settings › Goals › My workouts: the row, the list, the library, the editor, the step and repeat sheets, and their
+My bike workouts (Workouts › My workouts, §5.13; in 1.3–2.0 the row Settings › Goals › My workouts, whose value keys
+stay with `workoutsValueText()`): the sheet, the list, the library, the editor, the step and repeat sheets, and their
 toasts and screen-reader names (`js/ui/workout-editor.js`).
 
 | Key | Text |
 |---|---|
-| `set.goals.workouts` / `set.goals.workouts.help` | My workouts / Build rides in steps and save them to ride again. |
+| `set.goals.workouts` | My workouts |
 | `set.goals.workouts.none` / `set.goals.workouts.value` (`.one`) | None yet / {n} workouts (`.one`: 1 workout) |
 | `wo.my.lead` | Put a ride together in steps — warm-up, efforts, rests, cool-down — and ride it whenever you like. |
 | `wo.my.meta` (`.one`) | {time} · {n} steps (`.one`: {time} · 1 step) |
@@ -6104,12 +6133,13 @@ toasts and screen-reader names (`js/ui/workout-editor.js`).
 
 ### 9.17 Training plans (1.3, §7.26)
 
-Settings › Goals › Training plan (§5.7), the plans (`js/core/plans.js` PLANS, in list order), their steady and easy
-rides, the plan sheet, the "Today's plan" card of Ride home and the toasts:
+The Workouts tab's Plans row (§5.13; in 1.3–2.0 the row Settings › Goals › Training plan), the plans
+(`js/core/plans.js` PLANS, in list order), their steady and easy rides, the plan sheet, the "Today's plan" card of
+Ride home and the toasts:
 
 | Key | Text |
 |---|---|
-| `set.goals.plan` / `set.goals.plan.help` | Training plan / Rides picked for you on the days you choose, for 4 to 8 weeks. |
+| `set.goals.plan` | Training plan |
 | `set.goals.plan.off` / `.value` / `.done` | Off / {name} · week {week} of {weeks} / {name} · done |
 | `plan.get-started.name` / `.short` / `.desc` | Get started / Get started / Short, easy rides of 15 to 30 minutes to make riding a habit. |
 | `plan.ride-45.name` / `.short` / `.desc` | Ride 45 minutes non-stop / Ride 45 min / Steady rides that grow from 20 to 45 minutes, with one easy ride a week. |
@@ -7335,7 +7365,8 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-user` (2.1) | a head and shoulders | the Settings hub's Profile row (§5.7) |
 | `i-globe` (2.1) | a globe: a circle with its equator and two meridians | the Settings hub's General row (§5.7; 2.2 its Language row) |
 
-Settings rows have no leading icons except navigation rows (Diagnostics, Help, About, Install).
+Settings rows have no leading icons except the hub's nine rows (2.1: each its page's icon, §5.7) and navigation rows
+(Diagnostics, Help, About, Install).
 
 ### 11.2 App icon concept ("ring + go", from the Momentum direction)
 - Near-black rounded square `#0A0C10`; a thick **80 % progress ring** in the sunset gradient (`#FF8A4C` at the

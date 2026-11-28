@@ -70,7 +70,8 @@ export const DEFAULT_SETTINGS = {
     sounds: true, haptics: true, voice: false,
     voiceEvery: '5min',                         // CHANGED default (was 'km'); 'km' | '5min' | 'lap'
     beat: false,                                // NEW 1.3 guided workouts: the pedalling beat (UX §7.24), switched on
-                                                //      the workout panel; its own switch (plays with sounds off too)
+                                                //      the workout panel (2.1: also Settings › Bike rides); its own
+                                                //      switch (plays with sounds off too)
   },
   alerts: {                                     // NEW 1.1 interval alerts (ARCHITECTURE §10 D15, UX §7.19)
     timeOn: false, timeMin: 10,                 //      every timeMin minutes of moving time
@@ -124,8 +125,11 @@ export const DEFAULT_SETTINGS = {
     autoNext: true,                             //      timed sets and rests move on by themselves (off: tap)
     repSets: 'tap',                             //      'tap' (a rep set waits for Done) | 'auto' (it ends after about
                                                 //      the time its reps take: reps × tempo + 5 s)
-    restSetSec: 60,                             //      a new item's rest between sets (s; used from 2.1)
-    restMoveSec: 90,                            //      a new item's rest before the next exercise (s; used from 2.1)
+    restSetSec: 60,                             //      a new item's rest between sets (s; used from 2.1: a new Sets
+                                                //      exercise's rest after each set, the last one included, §5.15)
+    restMoveSec: 90,                            //      a new item's rest before the next exercise (s; Settings ›
+                                                //      Strength shows it, but 2.1's editor does not use it: a
+                                                //      StrengthItem has one rest, §5.11, §5.15)
     weightStep: 1,                              //      the editor's weight step in kg: 0.5 | 1 | 2.5 (imperial shows
                                                 //      1 | 2.5 | 5 lb, OPTIONS.weightStepLb; used from 2.1)
   },
@@ -142,7 +146,7 @@ ride record's `goal`); `validateRideGoal` validates the workout (unusable → a 
 workout **resolved** on the ride goal (every step an absolute `level`, `offset: null`, clamped to the bike's knob), so
 the snapshot, the ride record and its summary hold the levels ridden; `goals.ride` keeps the workout as chosen. The
 recorder, like `validateRideGoal`, takes a workout goal's `value` from its workout (`workoutSec`), whatever it was given.
-1.3 your own workouts (Settings › Goals › My workouts, UX §7.25, ARCHITECTURE §10 D21): `training.custom` holds what
+1.3 your own workouts (My bike workouts, UX §7.25, ARCHITECTURE §10 D21): `training.custom` holds what
 the editor saves — source `'custom'`, an id `'my-<base-36 time>'` (`newWorkoutId`, unique in the list), every step with
 an absolute `level` (1…`bike.levels`) or `null` ("your choice") and never an `offset`, `cadence` a range or `null`;
 intensity `'steady'` for a new workout, a library copy's own otherwise; in the rider's order, at most 30. Validating
@@ -243,7 +247,10 @@ THEME_COLOR = { dark: '#0A0C10', light: '#F2F4F7' }   // NEW 1.2: <meta name="th
 
 ### 1.6 Per-device UI memory (not settings)
 `localStorage` key `momentum.ui` (JSON, every access in try/catch; absence is fine): `{ cmLevel: bool, swipeHints:
-number, installDismissedAt: epochMs|null }`.
+number, installDismissedAt: epochMs|null }`. 2.0 adds `kitClosed` (epoch ms: the first visit's "What do you have at
+home?" card closed) and `whatsNew: { '<release>': epochMs }` (UX §5.13, §9.27); 2.1 adds `onlyMine` (bool: "Only what
+I have", UX §5.15). Every writer (`ride-home.js` `writeUi()`, `whats-new.js` `writeUiMemory()`) merges into the
+record, never replaces it.
 
 `localStorage` key `momentum.theme` (NEW 1.2, ARCHITECTURE §10 D18; `THEME_KEY`): a plain-string mirror of
 `settings.display.theme` (`'dark' | 'light' | 'system'`), written by `js/app.js` when the settings load and whenever
@@ -936,10 +943,12 @@ newStrengthId(now, taken) → 'sw-' + base-36 (+1 ms until free)
   that exercise's sets on that side (all of them when none was on that side), else the last; `last` on the final work
   step. Not a valid workout → `[]`.
 - **Loads** (`itemTarget`, `resolveLoads`): a library or plan workout's `{ kg }` snaps to the rider's nearest dumbbell
-  (or kettlebell, by the exercise's `equip` / `equipAlt`) when he lists any, the lighter on a tie, else stays; an own or
-  shared workout's weight is kept; a band: his band of that id, else his nearest to `bandLevel` (mini-bands for an
-  `m…` id or a mini-band exercise), else `{ level, colour: null }`; nothing known → body weight. `resolveLoads` writes
-  the result back as loads (`{ band: id, bandLevel }`) — the workout a record keeps ("the plan as run").
+  (or kettlebell, by the exercise's `equip` / `equipAlt`; 2.1: an exercise that takes either tries first the kind the
+  workout's other exercises use, so Kettlebell 15's goblet squat takes a kettlebell) when he lists any, the lighter on
+  a tie, else stays; an own or shared workout's weight is kept; a band: his band of that id, else his nearest to
+  `bandLevel` (mini-bands for an `m…` id or a mini-band exercise), else `{ level, colour: null }`; nothing known → body
+  weight. `resolveLoads` writes the result back as loads (`{ band: id, bandLevel }`) — the workout a record keeps ("the
+  plan as run").
 - **Estimate** = get-ready + Σ work (reps × (down + up + hold) of `tempoOf(ex)`, else the catalogue's, else 3 s; or
   seconds; per side) + Σ rests (as expanded) + 5 s per timed side switch, whatever `repSets` says; no lead-ins.
   `workoutTotals` counts each side as one set (each is logged); `estimateSec = prepSec + workSec + restSec + switchSec`.
@@ -1004,7 +1013,8 @@ tips, spoken forms and the library's names and notes are copy keys (UX_SPEC §9.
 EQUIPMENT = ['none', 'band', 'miniband', 'dumbbell', 'kettlebell']   PROPS = ['mat', 'chair', 'wall', 'door', 'bench', 'towel']
 AREAS = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core', 'full', 'cardio', 'mobility']
 PATTERNS = ['squat', 'hinge', 'lunge', 'push', 'pull', 'press', 'plank', 'carry', 'jump', 'core', 'stretch', 'cardio']
-CATALOGUE      // frozen all the way down: the 2.0 block (20, the build plan's §8.4 order), then the 2.1 block (16, the build plan's §8.4 order)
+CATALOGUE      // frozen all the way down: the 2.0 block (20, the build plan's §8.4 order), then the 2.1 block
+               //   (16, in the same order)
   { id, equip, equipAlt, props, area, pattern, mode: 'reps' | 'time', perSide, load: 'body' | 'band' | 'weight',
     dose: { sets, reps | null, sec | null, restSec, range: [low, high] },   // range: the usual reps (or seconds) a set
     tempo: { down, up, hold },   // seconds a rep: figure cycle, estimate, auto rep sets; a hold { 0, 0, 3 }, cardio
@@ -1318,7 +1328,8 @@ fit(fig) → [left, bottom, width, height] · frame(fig, u, uid, vb) → [{ t, a
 svg(id, u, label) · ankleFromHeel(x, y, a) · util { at, loc, angTo, dist, wrap, track, cs, sn }
 
 // js/figure/poses.js and the pose files (one per figure helper, each `export const POSES` = frozen PoseDef[])
-POSE_DEFS (proto, floor, moving, band, front; 2.1 adds its files) · figureIds() → string[] · figureById(id) → figure | null
+POSE_DEFS (proto, floor, moving, band, front; 2.1 stretch, standing, weights, dumbbell) · figureIds() → string[]
+  · figureById(id) → figure | null
 poses-proto.js: bodyweight-squat, push-up, glute-bridge, banded-row, kettlebell-swing (figure id = exercise id)
 
 // js/ui/figure.js
@@ -1347,6 +1358,94 @@ RIG_TEST_POSES · RIG_TEST_CHECKS (the rig's own front-view, twist, chair, wall 
 Nothing is stored: no setting beyond `display.figures` (§1.1), no record field, no kv record. The figures never travel
 in a link or a file; own exercises borrow a catalogue figure (2.1). Copy: `fig.aria`, `fig.start`, `fig.end`,
 `fig.hold` (UX §9.20.1), looked up when a figure mounts.
+
+### 5.15 `js/core/strength-draft.js` — the strength editor's model (NEW 2.1, ARCHITECTURE §10 D34; UX §5.15, §7.36.1)
+Pure (no DOM, no clock: `now` is passed in; no copy: problems are keys with typed params), tested by
+`tests/strength-draft.test.mjs`; imports `strength.js`, `exercises.js`, `library.js` (the cap), `format.js` and
+`settings.js` (`OPTIONS.weightStep*`). Its views are `js/ui/views/edit.js` and `js/ui/strength-editor.js` (§8.8). The
+pattern is the 1.3 bike editor's `js/core/workout-draft.js`. The 2.1 scaffold's 26 exports keep their names and arity;
+the builder added the options and exports marked NEW.
+```js
+StrengthDraft { id: 'sw-…' | null, name, note, intensity, blocks: DraftBlock[], exercises: OwnExercise[],
+                from: 'st-…' | null /* Copy to my workouts */, seq }
+DraftBlock    StrengthBlock + { key, restSec /* its rows' Rest */, workSec /* an intervals block's Work */ }
+DraftItem     StrengthItem + { key }          // keys stay while a block or an exercise moves (focus, Undo)
+Removed       { kind: 'block' | 'item', block, index, value, key?, format?, main? }   // main NEW: a deleted main
+                                              //   block's place among the main blocks
+SaveProblem   { key: 'sed.err.*' | 'sed.full', params?, focus: 'name' | 'list' | 'save' | { block } }
+FORMAT_PRESETS = { circuit: { rounds: 3, restSec: 15, roundRestSec: 60 }, sets: { rounds: 1, sets: 3 },
+                   intervals: { rounds: 8, workSec: 20, restSec: 10 }, superset: { rounds: 3, roundRestSec: 60 } }
+EASY_BLOCK_PRESET = { rounds: 1, restSec: 10, roundRestSec: 0 }            // NEW: a warm-up's or cool-down's circuit
+EDITOR_LIMITS = { workouts: 50, defaultRestSec: 60, defaultWorkSec: 30, timeGrid }   // NEW
+cleanName(v) · uniqueName(name, taken)                                      // NEW: Save's cleaning; " 2", " 3" …
+newDraft(format, { defaults }) · draftOf(workout, { defaults /* NEW */ })
+copyOf(workout, { name, taken, defaults /* NEW */ })                        // id null, `from` its id, a unique name
+newItem(exercise, { format, defaults, block /* NEW: its rest and work time */ }) → StrengthItem
+canAddBlock(draft, kind) · canAddItem(draft, block)                         // NEW
+addBlock(draft, { kind, format, defaults }) · setBlock(draft, block, patch, { defaults /* NEW */ })
+moveBlock(draft, block, dir) · duplicateBlock(draft, block)
+deleteBlock(draft, block) → { draft, removed } · restoreBlock(draft, removed)
+addItem(draft, block, item) · setItem(draft, block, index, patch) · moveItem(draft, block, index, dir)
+replaceItem(draft, block, index, exercise, { defaults })                    // NEW: the dose sheet's Replace
+duplicateItem(draft, block, index) · deleteItem(…) → { draft, removed } · restoreItem(draft, removed)
+appendExercise(draft, exercise, { defaults }) · withOwnExercise(draft, exercise) · blockNumber(draft, block)   // NEW
+draftTotals(draft, { defaults, tempoOf }) → { sec, exercises, sets } · isDirty(draft, start)
+saveErrors(draft, { isNew, count, defaults }) → { ok, problems: SaveProblem[] } · toWorkout(draft, { id, lang })
+idFor(draft, list, now) · isFull(list) · putWorkout(list, workout) · removeWorkout(list, id) → { list, removed, index }
+restoreWorkout(list, removed, index) → list | null                          // null: it cannot go back
+timeStep(sec, dir, { min, max }) · parseTime(text, { min, max }) → { sec, message }        // NEW
+weightStep(kg, dir, { step, units })                                        // NEW
+```
+- **Edits** return a new draft and never change their input; one that cannot apply (a full block or workout, a fifth
+  main block, a second warm-up, an end reached) returns the draft itself. Limits: `STRENGTH_LIMITS` (§5.11) — 12
+  exercises a block, 40 in all, 1–4 main blocks, an optional warm-up first and cool-down last.
+- **A new exercise's dose** (the build plan §4.6): one set in a circuit, intervals or superset block; in Sets its usual
+  sets and Settings › Strength's rest between sets (`settings.strength.restSetSec`, else 60 s; `restMoveSec` is not
+  used, UX §7.36.1); an intervals block times it by its Work and Rest; a superset runs its exercises back to back. A
+  warm-up or cool-down starts as `EASY_BLOCK_PRESET`. Change format keeps the exercises and presets their dose again.
+- **Undo** (10 s): `restoreItem` finds the exercise's block by its key, wherever it moved, and fits it to the block's
+  format as it is now; `restoreBlock` puts a main block back at its place among the main blocks (`removed.main`),
+  whatever warm-up came or went. An intervals block of one exercise read back by `draftOf` takes its Rest from
+  `roundRestSec`, the rest between intervals.
+- **Totals and Save:** `draftTotals` is `strength.estimateSec`'s sum with the rider's get-ready, never clamped (a draft
+  past 3 h says how long it is); `isDirty` compares what Save would store; `saveErrors` checks, in focus order, a name,
+  an exercise, no empty block, ≤ 40 exercises, ≤ 300 sets as played, ≤ 3 h and room for a new workout (50);
+  `toWorkout` goes through `validateStrengthWorkout` (source `'custom'`, empty blocks left out, the own exercises it
+  uses copied in). `putWorkout` keeps an edited workout in its place and puts a new one first.
+- **Steppers:** `timeStep` 5 s below 1:00, 15 s to 5:00, 30 s above; `parseTime` reads "1:30" or seconds and says
+  `valid.high` / `valid.low`; `weightStep` moves one Weight step (`settings.strength.weightStep`; imperial on the pound
+  grid `OPTIONS.weightStepLb`), 0.5–200 kg, to 0.01 kg.
+
+### 5.16 `js/train/strength-week.js` — strength days (NEW 2.1, ARCHITECTURE §10 D38; UX §9.25.1)
+Pure (no DOM, no clock: `now` is passed in; no copy), tested by `tests/strength-week.test.mjs`. It never counts sets
+itself: `activity.strengthDayKeys` (§5.10) holds the rule and its numbers. Imports `core/activity.js`,
+`core/settings.js` (the goal's default and limits) and `ride/metrics.js` (`isoWeekStart`).
+```js
+STRENGTH_DAY_RULE = { minSets: COUNTING.strengthDaySets /* 3 */, notPatterns: NON_STRENGTH_PATTERNS }
+StrengthWeek { days, goal, met, dayKeys /* 'YYYY-MM-DD', Monday first */ }
+PatternOf (exerciseId, record) → pattern | null                // activity.patternOf by default
+isStrengthDay(dayRecords, { patternOf }) → boolean
+strengthDaysThisWeek(records, { now, goal = 2, patternOf }) → StrengthWeek
+strengthGoalShown(records, goal) → boolean
+reachedStrengthGoal(records, record, { goal = 2, patternOf }) → StrengthWeek | null
+```
+- **A strength day** (the build plan §2-A #31, §3.10): a local day whose non-demo strength records hold, added up, at
+  least 3 done or partial sets of exercises whose pattern — an own exercise's as copied into the record, else the
+  catalogue's; an unknown one counts — is not stretch or cardio.
+- **The week** holds `now`: Monday 00:00 to the next Monday 00:00, local (`insights.isoWeekStart`; calendar days, so a
+  clock change moves nothing); records started after `now` are left out. `met` needs a goal above 0. A goal is read as
+  `mergeSettings` stores `goals.strengthDays` (§1.7): a number rounded and kept in 0–7, anything else 2.
+- **`strengthGoalShown`**: a goal above 0 and at least one non-demo strength record — the rule of the week card,
+  Progress and the summary. Settings › Goals' Strength days row asks it with a goal of 1 (`strengthDaysRowShown`), so it
+  shows once a strength workout exists whatever the goal and Off stays reachable.
+- **`reachedStrengthGoal`**: the record's own week as it stood when the record started — the records started before
+  it (a tie on the start to the smaller id) and the record as passed (its stored copy left out, so the set editor's
+  changes count) — has the goal with the record and not without it; null otherwise, for a demo, another kind or the
+  goal off. So the STRENGTH GOAL header comes once a week, on the workout that made it, and says the same when the
+  summary opens again.
+- Read by `views/ride-home.js` (`weekModel().strength`), `views/progress.js` (`strengthGoalLine()`),
+  `views/strength-detail.js` (`strengthCelebration`, `strengthAchCards`) and `views/settings.js` (through `HUB_DEPS`).
+  Nothing is stored: no setting beyond `goals.strengthDays`, no record field, no kv record.
 
 ---
 
@@ -1515,12 +1614,14 @@ fmtLoad(kg, units, { pair } = {}) → '8 kg' | '17.6 lb' | '2 × 8 kg' | '--'   
   `redirectFor(r, { pin })` and `parentHash(r, { pin })` take the pin (`{ rideActive: true }` stays an alias of pin
   '#/ride'); `parentHash` of `workout` and `train` is `#/workouts`, of a Workouts sub-list `#/workouts`.
 - NEW 2.1 (D34, D39; UX §3.2, §5.15, §7.40): `#/edit/<id>` → `data-route="edit"`, view `js/ui/views/edit.js` (two
-  segments like `#/workout/<id>`; `#/edit/new?kind=strength&t=<format>` starts a new workout, `&from=<id>` copies one),
-  no current tab (`tabFor('edit')` = null) and the tab bar hidden (`html[data-route="edit"] .tabbar`); `parentHash` of
-  `edit` is its workout page `#/workout/<id>` (a new one: `#/workout/<from>`, else `#/workouts`), of a Settings page
-  (`#/settings` with a query) `#/settings`, and of `diagnostics` **CHANGED** to `#/settings?section=devices` (was
-  `#/settings`). The empty My workouts line of the Workouts sheet links `WORKOUTS_MINE` = `#/workouts?section=mine`
-  (`js/ui/workout-picker.js`; was `SETTINGS_GOALS` = `#/settings?section=goals`).
+  segments like `#/workout/<id>`; `#/edit/new?kind=strength&t=<format>` starts a new workout, `&from=<id>` copies one,
+  `&add=<exercise id>` adds that exercise at the end of the last main block, and `#/edit/st-…` is a copy of that
+  library workout: `editRoute()`, §8.8), no current tab (`tabFor('edit')` = null) and the tab bar hidden
+  (`html[data-route="edit"] .tabbar`); `parentHash` of `edit` is its workout page `#/workout/<id>` (a new one:
+  `#/workout/<from>`, else `#/workouts`), of a Settings page (`#/settings` with a query) `#/settings`, and of
+  `diagnostics` **CHANGED** to `#/settings?section=devices` (was `#/settings`). The empty My workouts line of the
+  Workouts sheet links `WORKOUTS_MINE` = `#/workouts?section=mine` (`js/ui/workout-picker.js`; was `SETTINGS_GOALS` =
+  `#/settings?section=goals`).
 
 ### 8.2 `ctx` additions
 ```js
@@ -1587,15 +1688,18 @@ hidden; drops speech queued > 5 s).
 | `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride within `BADGES_RETURN_MS` (10 min) returns to the same place (`badgesStartTop(memory, now)`) | §5.6.1, §7.30 |
 | `ui/badges.js` (1.4) | badge copy and models, the Progress Badges card, the summary's Badge header and cards | §5.4.1, §5.6, §7.30 |
 | `views/year.js` (1.4) | the Progress year card (`yearCard()`), the `#/year` page, their pure models | §7.31 |
-| `views/settings.js` | settings list and value sheets | §5.7 |
+| `views/settings.js` | 2.1 (D39): the hub `#/settings` (nine rows, `hubSummaries()`) and its nine pages `?section=<key>` (`PAGE_LISTS`, the 1.x `section` / `open` aliases of `settingsRoute()`), their rows and value sheets; re-exports 13 of `ui/controls.js`'s exports under their 1.x names | §5.7, §7.40 |
+| `ui/controls.js` (2.1) | the form controls: number stepper (`format`, `parse`, `inputmode`), segmented control, switch, choice cards, number field, field error, `uid`, `debounced`, and the pure number helpers with `parseClockText()` (m:ss) | §4.4, §5.7 |
+| `views/edit.js` (2.1) | `#/edit/<id>`: the strength editor (the page, Save, the leave question); its sheets in `ui/strength-editor.js`, My equipment in `ui/equipment-sheet.js`, your own exercises in `ui/my-exercise-sheet.js` (§8.8) | §5.15, §7.36.1 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
-| `ui/training-plan.js` | 1.3 (D22): Settings › Goals › Training plan row value and sheet, Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.7, §7.26 |
+| `ui/training-plan.js` | 1.3 (D22): the plan sheet and its row value (2.1: Workouts › Plans; 1.3–2.0: Settings › Goals › Training plan), Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.13, §7.26 |
 | `ui/floating-pip.js` (1.5, D29) | the floating window: `floatSupported(win)`, `isFloating()`, `floatState()` → `{ active, starting, lastStop }`, `onFloatChange(fn)` → off, `startFloating(ctx, { win })` → Promise<bool> (inside a tap), `stopFloating(reason)` → bool, `floatingRow(ctx, { close })` → `{ row, sync, dispose }` (the ride menu's row) | §5.2.9, §7.33 |
 | `ui/strings.js` | all copy | §9 |
 | `ui/race.js` (1.4, D24) | race your past self: the ride's ghost and lead lines, the saved result, Ride home's chip / line / sheet, the live chip, the result card, "Race this ride" | §5.1.5, §5.2.4, §5.4.2, §7.28 |
 | `ui/challenge.js` (1.4, D25) | the monthly challenge's Progress card, summary header and strip card (hooked from `views/progress.js` and `views/detail.js`) | §5.4.1, §5.6, §7.29 |
+| `ui/scenic.js` (1.5, D30) | the Today card's "Video…" chip, the video sheet, the live Video page (with `ui/scenic-player.js`, the YouTube player) | §5.1.5–5.1.6, §5.2.11, §7.34 |
 
 ### 8.7 Ride picture (NEW 1.4, ARCHITECTURE §10 D28, UX §7.32)
 ```js
@@ -1637,7 +1741,59 @@ renderPicture(model, doc) → HTMLCanvasElement; pictureBlob(canvas) → Promise
 ```
 Nothing new is stored: no setting, no ride or streams field, no kv key. `detail.js` imports `ride-picture.js` on the
 tap (`import()`), never statically.
-| `ui/scenic.js` (1.5, D30) | the Today card's "Video…" chip, the video sheet, the live Video page (with `ui/scenic-player.js`, the YouTube player) | §5.1.5–5.1.6, §5.2.11, §7.34 |
+
+### 8.8 The editor, your own exercises and My equipment (NEW 2.1, ARCHITECTURE §10 D33, D34; UX §5.15, §7.36.1)
+Browser modules over the pure model of §5.15 (nothing runs at import time); copy is the H5 block of `js/i18n/en.js`
+(UX §9.22), styles `css/editor.css`, form controls `ui/controls.js`. `tests/editor-ui.test.mjs` tests the pure helpers
+and reads the views' wiring from their sources.
+```js
+// js/ui/views/edit.js — #/edit/<id> (§8.1)
+editRoute(id, query) → { isNew, id, format, from, add, key }   // id 'new' | 'sw-…' | 'st-…' (a copy of it); key:
+                                                                 //   the address a parked draft belongs to
+EDIT_GUARD_KEY = 'editGuard'                                     // the back guard's history-state key
+// js/ui/strength-editor.js — the editor's sheets: each returns close() and answers through its callbacks
+openFormatChooser(ctx, { value, onChoose, action: 'continue' | 'done', title })
+openBlockMenu(ctx, { index, count, kind, onAction /* 'format' | 'duplicate' | 'up' | 'down' | 'delete' */, title,
+  canDuplicate, canDelete })
+openDoseSheet(ctx, { item, format, prev, onChange, onAction /* 'replace' | 'duplicate' | 'remove' */, getItem,
+  exercise, name, rounds, equipment, units, weightStepKg, canDuplicate, onClose })      // a base sheet
+openPicker(ctx, { format, onPick /* (exerciseId, exercise) */, exercises, equipment, onlyMine, onOnlyMine, title })
+valueStepper(o) · countStepper(o) · timeStepper(o) · formatChoices(o)   // the block rows' compact steppers
+formatKeys · bandWords · lastTimeValue · weightChoices · loadKind · BUILT_KEYS · say(line)   // pure; say → #sr-live
+// js/ui/equipment-sheet.js — My equipment: kv 'library'.equipment through ctx.library.update(fn)
+openEquipmentSheet(ctx, { onClose }) → close                     // a base sheet
+equipmentRowValue(equipment) → '3 bands · 4 dumbbells' | 'Body weight only'   // Settings › Strength's row
+WEIGHT_CHIPS · BAND_LABEL_MAX (20) · chipKg · weightChips · toggleWeight · setKind · setProp · hasProp · nextBandId
+  · putBand · removeBand · restoreBand · freeColour            // pure rules
+// js/ui/my-exercise-sheet.js — your own exercises: kv 'library'.exercises through exercises.validateOwnExercise
+openMyExerciseSheet(ctx, { id, onSaved }) → close · openMyExercises(ctx) → close   // the list: a base sheet
+LOOKS_LIKE · EQUIP_CHOICES · MYEX_LIMITS { exercises: 50, name: 40, tip: 80, tips: 3 } · looksLikeOptions
+  · equipChoiceOf · newOwnId(now, taken) /* 'cx-…' */ · formOf · exerciseFromForm · workoutsUsing · namesValue
+  · refreshCopies                                               // pure rules
+```
+**2.0 modules that 2.1 changes:**
+- `js/ui/workouts-model.js` (pure): `workoutEquipment(workout)` also returns `needs`, each exercise's choices —
+  `[kind]` or `[kind, ...equipAlt]`; a choice adds no kind when the workout needs one of its kinds anyway, so
+  Kettlebell 15 needs only a kettlebell. `missingEquipment()` and `workoutFits()` accept any of an exercise's choices,
+  and a chair and a bench stand in for each other. `strengthRow(workout, { defaults, equipment })` also returns
+  `needs` (its "needs dumbbells" tag) and `own`; `workoutsModel()` lists your strength workouts (kv
+  `'library'.workouts`) first in My workouts. NEW: `equipmentAnswered(equipment)`, `ownedKinds(equipment)`,
+  `exerciseFits(x, equipment)`, `workoutFits(eq, equipment)`, `needsTag(eq, equipment)` → `{ key: 'equipSheet.needs',
+  params }` | null, `ownExerciseList(library)` (each read through `validateOwnExercise`).
+- `js/ui/exercise-sheet.js`: `openExerciseSheet(ctx, id, { context, onClose, onAdd, onAddTo })` — `context` also
+  `'picker'` and `'editor'`, and it decides the footer: the picker's primary Add to workout (`onAdd(id)`, the exercise
+  shown, then the sheet closes) or the catalogue's Add to a workout… (`onAddTo(id)`); an own exercise (`cx-…`) is read
+  through `validateOwnExercise`.
+- `js/ui/views/workouts.js`: `NEW_STRENGTH = '#/edit/new?kind=strength'` and `onlyMineOn(ui, equipment)` ("Only what
+  I have": the rider's choice on this phone, else on once My equipment says anything); the view's `openNew()` ([+]
+  New: Strength workout or Bike workout) and `openAddTo(exId, { onDismiss })` (Add to a workout…: a new strength
+  workout or one of yours, `#/edit/<id>?add=<exId>`; `onDismiss` when the sheet goes without a choice, so a
+  deep-linked `?ex=` keeps its address until then).
+- `js/ui/views/workout.js`: the top bar's ⋯ (your own: Edit, Duplicate, Delete with a 10 s Undo; a library workout:
+  Copy to my workouts) and `historySettled(win)`.
+
+Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) and the per-device `momentum.ui`
+`onlyMine` (§1.6).
 
 ---
 
