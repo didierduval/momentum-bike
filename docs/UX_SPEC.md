@@ -2986,7 +2986,8 @@ once (a timed one after its 3 s lead-in).
 
 #### 5.16.3 A rep set
 - **Wait for Done** (default): the figure loops one rep per tempo; an each-side exercise shows the side pill (Left,
-  Right; the right side is drawn mirrored). **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
+  Right) and the figure works that side (2.1: a side view, whose near limbs are the figure's right, is mirrored for
+  Left; a front view faces you like a mirror and is mirrored for Right). **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
   not a second button in the tab order, behind the same 600 ms debounce: a double tap that lands once on each logs one
   set) — logs the target reps and moves on: to the right side at once, else to the rest, else to the next exercise.
 - **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came

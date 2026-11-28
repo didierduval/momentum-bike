@@ -146,12 +146,28 @@ function voiceName(ex, opts) {
 function exerciseInfo(ex, workout) {
   const cat = exerciseById(ex);
   const src = cat ?? ownExercise(ex, workout);
+  const fig = typeof src?.fig === 'string' && src.fig ? src.fig : (typeof ex === 'string' && ex ? ex : null);
   return {
-    fig: typeof src?.fig === 'string' && src.fig ? src.fig : (typeof ex === 'string' && ex ? ex : null),
+    fig,
+    view: (cat ?? exerciseById(fig))?.view === 'front' ? 'front' : 'side',   // an own exercise: its figure's view
     tempo: isObj(src?.tempo) ? { ...src.tempo } : null,
     dose: isObj(src?.dose) ? src.dose : null,
     mode: src?.mode === 'time' || src?.mode === 'reps' ? src.mode : null,
   };
+}
+
+/**
+ * Whether an each-side set's figure is drawn mirrored, so it works the side the pill names (2.1 integration). A side
+ * view's near limbs are the figure's right side (js/figure/rig.js) and the figures work the near side, so Left is the
+ * mirrored one; a front view faces you like a mirror (its right side on the screen's left, as a rider copying it
+ * moves), so it is drawn as it is for Left and mirrored for Right.
+ * @param {'L'|'R'|null|undefined} side
+ * @param {'side'|'front'} view
+ * @returns {boolean}
+ */
+export function mirrorFor(side, view) {
+  if (side !== 'L' && side !== 'R') return false;
+  return view === 'front' ? side === 'R' : side === 'L';
 }
 
 // ---- targets ------------------------------------------------------------------------------------------------------
@@ -474,7 +490,7 @@ export function playerModel(stats, opts = {}) {
 
   const stage = {
     show: phase !== null && layout.stage !== 'none' && (phase !== 'rest' || layout.kind === 'landscape'),
-    ex, fig: info.fig, tempo: info.tempo, mirror: side === 'R',
+    ex, fig: info.fig, tempo: info.tempo, mirror: mirrorFor(side, info.view),
     playing: live && ['ready', 'reps', 'auto', 'timed'].includes(phase),
     still: layout.stage === 'still' || phase === 'rest' || o.figures === 'still' || o.reducedMotion === true,
     done: phase === 'done',
@@ -664,13 +680,14 @@ function restButtons(s, phase, live) {
 /** A rest's next-up card: "Next · set 3 of 3", the name, "12 reps · 8 kg" (one line in the pop-up view). */
 function nextUpModel(next, { units, names, layout }) {
   if (!isObj(next) || typeof next.ex !== 'string') return null;
+  const info = exerciseInfo(next.ex, names.workout);
   return {
     ex: next.ex,
     name: exerciseName(next.ex, names),
     overline: next.sets > 1 ? t('sp.nextUp', { n: next.set, count: next.sets }) : t('sp.nextUpPlain'),
     target: targetText(next.target, { units, mode: next.mode, side: next.side }),
-    fig: exerciseInfo(next.ex, names.workout).fig,
-    mirror: next.side === 'R',
+    fig: info.fig,
+    mirror: mirrorFor(next.side, info.view),
     oneLine: layout.oneLine,
   };
 }
