@@ -387,6 +387,11 @@ test('"How workouts count": the explain sheet\'s three texts; WHO is cited for s
   for (const fact of ["rests don't count", 'at least 3 sets keeps your day streak', 'at least 3 sets of strength exercises',
     "stretches and cardio don't count"]) assert.ok(e.text.includes(fact), fact);
   for (const fact of ['Monday to Sunday', "demo workouts don't count", 'rides only']) assert.ok(e.how.includes(fact), fact);
+  // sets add up across a day's workouts for a strength day only: the day streak needs one workout of 3 sets
+  // (activity.strengthDayKeys sums a day, streakDayKeys asks for a counted workout), so the sentence names it
+  const adds = e.how.split(/(?<=\.) /).filter((s) => /add(s)? up/.test(s));
+  assert.ok(adds.length === 1 && /^A strength day adds up the sets of all that day's workouts\b/.test(adds[0]), adds.join(' | '));
+  assert.doesNotMatch(e.how, /streak/i);
   // nothing of it changes in imperial: no unit word to swap
   assert.equal(explain('counting', { params: { units: 'imperial' } }).how, e.how);
 });

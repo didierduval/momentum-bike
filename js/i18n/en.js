@@ -2522,7 +2522,7 @@ export const STRINGS = Object.freeze({
   'cel.strength.done': 'Strength goal done',
   'explain.counting.title': 'How workouts count',
   'explain.counting.text': "Your weekly minutes add up your riding and the time you spend exercising in workouts; rests don't count. A workout with at least 3 sets keeps your day streak. A day with at least 3 sets of strength exercises is a strength day — stretches and cardio don't count. WHO advises strength exercises on 2 or more days a week.",
-  'explain.counting.how': "Sets add up across a day's workouts, and a timed set you end early counts. Weeks run Monday to Sunday. Distance, power and the monthly challenge come from rides only, and demo workouts don't count.",
+  'explain.counting.how': "A strength day adds up the sets of all that day's workouts, and a timed set you end early counts. Weeks run Monday to Sunday. Distance, power and the monthly challenge come from rides only, and demo workouts don't count.",
   // ── end 2.1 · H7 ──
 
   // ── 2.1 · H5 Editor and equipment (UX §9.22) ──
