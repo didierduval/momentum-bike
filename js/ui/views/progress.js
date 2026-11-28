@@ -7,6 +7,8 @@
 // streaks' "Ride or work out" line, Minutes per week with its hatched Strength segment (the weekly-minutes rule, so a
 // week's bar is the ring's minutes), Workouts and Reps in Totals, the strength card after it; the "Ride 3 times" gate
 // of the bike cards counts rides only.
+// 2.1 (H7, D38; UX §9.25.1): the goal card's strength-days line once a strength workout exists (strengthGoalLine,
+// js/train/strength-week.js); its long-press explains how workouts count.
 
 import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum } from '../../core/format.js';
 import { countsIn, isRide, isStrength } from '../../core/activity.js';
@@ -23,6 +25,7 @@ import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js'
 import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js';
 import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
 import { mountStrengthCards } from '../strength-cards.js';   // 2.0 strength after Totals (UX §5.17, PLAN §4.8)
+import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
 
 /** Minutes per week, power curve and records need this many non-demo rides (UX §5.6). */
 export const MIN_RIDES = 3;
@@ -128,6 +131,23 @@ export function goalPct(pct, met) {
   if (!isNum(pct)) return 0;
   const r = Math.round(Math.max(0, pct));
   return met ? r : Math.min(99, r);
+}
+
+/**
+ * The goal card's strength-days line (2.1 H7, D38; UX §9.25.1): "Strength · 1 of 2 days", met "Strength · 2 of 2 days
+ * · done" — once a strength workout exists and settings.goals.strengthDays is above 0 (js/train/strength-week.js, the
+ * ride week), else null. `days` and `goal` feed its long-press, "How workouts count".
+ * @param {object[]} rides every record
+ * @param {object} settings
+ * @param {number} [now]
+ * @returns {{ days: number, goal: number, met: boolean, text: string }|null}
+ */
+export function strengthGoalLine(rides, settings, now = Date.now()) {
+  const goal = settings?.goals?.strengthDays;
+  if (!strengthGoalShown(rides, goal)) return null;
+  const w = strengthDaysThisWeek(rides, { now, goal });
+  const text = t(w.met ? 'prog.goal.strength.done' : 'prog.goal.strength.line', { days: fmtInt(w.days), n: fmtInt(w.goal) });
+  return { days: w.days, goal: w.goal, met: w.met, text };
 }
 
 /**
@@ -400,6 +420,7 @@ class ProgressView {
   goalCard(rides, settings, now) {
     const { h } = this;
     const wp = weekProgress(rides, settings.goals?.weeklyMinutes, now);
+    const sl = strengthGoalLine(rides, settings, now);   // 2.1 (D38): the strength-days line, once a workout exists
     const ring = this.ctx.charts.ringSvg(132, 11);
     ring.update(Math.min(1, wp.minutes / wp.goal));
     const letters = weekdayLetters();
@@ -416,6 +437,8 @@ class ProgressView {
           : t('prog.goal.big', { value: wp.remaining })),
         h('span', { class: 'goal__sub' }, wp.met ? t('week.doneSub', { n: wp.daysLeft })
           : t('prog.goal.sub', { n: wp.daysLeft, perDay: wp.perDay })),
+        sl && h('span', { class: 'goal__sub', tabindex: 0, dataset: { metric: 'counting', value: fmtInt(sl.days),
+          unit: t('week.strength.unit', { n: fmtInt(sl.goal) }) } }, sl.text),   // a long-press: How workouts count
         h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onClick: () => this.openGoalEditor() },
           this.icon('edit'), t('prog.goal.edit'))),
       h('div', { class: 'daystrip', 'aria-hidden': 'true' }, wp.days.map((d, i) => h('span', {

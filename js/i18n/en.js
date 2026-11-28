@@ -2598,6 +2598,24 @@ export const STRINGS = Object.freeze({
   // ── 2.1 · H7 Strength days (UX §9.25.1) ──
   // The week card's strength line, the Progress goal card's, the summary's STRENGTH GOAL header and the "How workouts
   // count" sheet (explain.counting.title / .text / .how). No guilt in the words; WHO is cited only for what it says.
+  // {days} is the week's strength days and {n} the goal (settings.goals.strengthDays), both through format.fmtInt.
+  'week.strength.line': 'Strength · {days} of {n} days',
+  'week.strength.line.one': 'Strength · {days} of 1 day',
+  'week.strength.done': 'Strength · {days} of {n} days · done',
+  'week.strength.done.one': 'Strength · {days} of 1 day · done',
+  'week.strength.unit': 'of {n} strength days',
+  'week.strength.unit.one': 'of 1 strength day',
+  'prog.goal.strength.line': 'Strength · {days} of {n} days',
+  'prog.goal.strength.line.one': 'Strength · {days} of 1 day',
+  'prog.goal.strength.done': 'Strength · {days} of {n} days · done',
+  'prog.goal.strength.done.one': 'Strength · {days} of 1 day · done',
+  'cel.strength.over': 'Strength goal',
+  'cel.strength.title': '{days} of {n} days',
+  'cel.strength.title.one': '{days} of 1 day',
+  'cel.strength.done': 'Strength goal done',
+  'explain.counting.title': 'How workouts count',
+  'explain.counting.text': "Your weekly minutes add up your riding and the time you spend exercising in workouts; rests don't count. A workout with at least 3 sets keeps your day streak. A day with at least 3 sets of strength exercises is a strength day — stretches and cardio don't count. WHO advises strength exercises on 2 or more days a week.",
+  'explain.counting.how': "A strength day adds up the sets of all that day's workouts, and a timed set you end early counts. Weeks run Monday to Sunday. Distance, power and the monthly challenge come from rides only, and demo workouts don't count.",
   // ── end 2.1 · H7 ──
 
   // ── 2.1 · H5 Editor and equipment (UX §9.22) ──

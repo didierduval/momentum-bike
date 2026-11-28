@@ -4,6 +4,8 @@
 // saved first; the rating rebuilds the load), the workout card, the exercises with last time and the set editor, the
 // achievements, an insight, heart rate with a strap, notes, About this data, rename, Do it again, delete with Undo.
 // Pure helpers are exported for tests/strength-log.test.mjs; styles css/strength-log.css; copy the H10 block of en.js.
+// 2.1 (H7, D38): the strength-days goal — the STRENGTH GOAL header after the weekly goal's, and its card in the strip,
+// on the workout that reached it (js/train/strength-week.js; copy the 2.1 H7 block, tests/strength-week.test.mjs).
 
 import { DASH, fmtDuration, fmtInt, fmtLoad, isNum, kgToLb, lbToKg } from '../../core/format.js';
 import { DONE_STATUSES, WEEKLY_RULE, isDemo, isStrength } from '../../core/activity.js';
@@ -11,6 +13,7 @@ import { strengthWorkoutById } from '../../core/strength-library.js';
 import { STRENGTH_LIMITS, workoutTotals } from '../../core/strength.js';
 import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
+import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { STRINGS, t } from '../strings.js';
 import {
   HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
@@ -337,21 +340,36 @@ export function prDeltaText(a, units = 'metric') {
   return t('cel.pr.sub', { delta });
 }
 
-const ACH_ICONS = Object.freeze({ pr: 'trophy', goal: 'target', week: 'ring', streak: 'flame' });
+const ACH_ICONS = Object.freeze({ pr: 'trophy', goal: 'target', week: 'ring', strength: 'dumbbell', streak: 'flame' });
 const streakUnit = (a, n) => t(a.key === 'weeks' ? 'unit.weeks' : 'unit.days', { n });
 const achOf = (record, type) => (Array.isArray(record?.achievements) ? record.achievements : [])
   .find((a) => a?.type === type && isNum(a.value)) ?? null;
 
+// 2.1 (H7, D38; UX §9.25.1): the strength-days goal this workout reached (strength-week.reachedStrengthGoal), computed
+// from the history when the page draws — nothing is stored. "2 of 2 days"; the days to spare as the weekly goal's.
+const reached = (record, week) => (isStrength(record) && !isDemo(record) && week?.met === true && isNum(week.days)
+  && isNum(week.goal) ? week : null);
+const strengthDaysText = (week) => t('cel.strength.title', { days: fmtInt(week.days), n: fmtInt(week.goal) });
+/** The days of the week left after the workout's own day (Sunday: 0), for "Done with 3 days to spare". */
+function spareLine(record) {
+  const d = new Date(record.startedAt);
+  const spare = Number.isNaN(d.getTime()) ? 0 : 6 - ((d.getDay() + 6) % 7);
+  return spare > 0 ? t('cel.week.sub', { n: spare }) : t('cel.week.subLast');
+}
+
 /**
  * The summary's one header (UX §5.17, first match): a new best ("NEW PERSONAL BEST · Push-up · 15 reps · +2 on your
- * best"), the workout complete ("WORKOUT COMPLETE · Full body circuit · All 18 sets"), the weekly goal, a streak,
- * else plain (the insight title); a demo record is always plain ("Demo workout.").
+ * best"), the workout complete ("WORKOUT COMPLETE · Full body circuit · All 18 sets"), the weekly goal, 2.1 the
+ * strength-days goal ("STRENGTH GOAL · 2 of 2 days · Done with 3 days to spare", when `strengthGoal` says this workout
+ * reached it), a streak, else plain (the insight title); a demo record is always plain ("Demo workout.").
  * @param {object} record
- * @param {{ units?: 'metric'|'imperial', plainTitle?: string }} [opts]
- * @returns {{ level: 'pr'|'goal'|'week'|'streak'|'plain', icon: string|null, over: string|null, title: string,
- *   line: string|null }}
+ * @param {{ units?: 'metric'|'imperial', plainTitle?: string,
+ *   strengthGoal?: import('../../train/strength-week.js').StrengthWeek|null }} [opts] strengthGoal:
+ *   reachedStrengthGoal(records, record, { goal }) — null when this workout did not reach the goal
+ * @returns {{ level: 'pr'|'goal'|'week'|'strength'|'streak'|'plain', icon: string|null, over: string|null,
+ *   title: string, line: string|null }}
  */
-export function strengthCelebration(record, { units = 'metric', plainTitle = '' } = {}) {
+export function strengthCelebration(record, { units = 'metric', plainTitle = '', strengthGoal = null } = {}) {
   const base = (level) => ({ level, icon: ACH_ICONS[level] ?? null, over: null, line: null });
   if (isDemo(record)) return { ...base('plain'), title: t('ssum.demo.title'), line: t('ssum.demo.line') };
   if (isStrength(record)) {
@@ -373,6 +391,10 @@ export function strengthCelebration(record, { units = 'metric', plainTitle = '' 
     return { ...base('week'), over: t('cel.week.over'), title: t('cel.week.title', { value: week.value, goal: week.goal }),
       line: spare > 0 ? t('cel.week.sub', { n: spare }) : t('cel.week.subLast') };
   }
+  const days = reached(record, strengthGoal);
+  if (days) {
+    return { ...base('strength'), over: t('cel.strength.over'), title: strengthDaysText(days), line: spareLine(record) };
+  }
   const streak = achOf(record, 'streak');
   if (streak) {
     return { ...base('streak'), over: t('cel.streak.over'),
@@ -384,12 +406,15 @@ export function strengthCelebration(record, { units = 'metric', plainTitle = '' 
 
 /**
  * The achievements strip (UX §5.17): one card per new best ("Push-up" · "15 reps" · "+2 on your best"), the weekly
- * goal, a streak. A demo record has none.
+ * goal, 2.1 the strength-days goal ("This week" · "2 of 2 days" · "Strength goal done", when `strengthGoal` says this
+ * workout reached it: a new best or "Workout complete" in the header still shows it here), a streak. A demo record has
+ * none.
  * @param {object} record
  * @param {'metric'|'imperial'} [units]
+ * @param {{ strengthGoal?: import('../../train/strength-week.js').StrengthWeek|null }} [opts] as strengthCelebration's
  * @returns {{ type: string, icon: string, k: string, v: string, d: string|null }[]}
  */
-export function strengthAchCards(record, units = 'metric') {
+export function strengthAchCards(record, units = 'metric', { strengthGoal = null } = {}) {
   if (!record || isDemo(record)) return [];
   const out = prAchievements(record).map((a) => ({ type: 'pr', icon: ACH_ICONS.pr,
     k: exerciseName(a.ex, record.strength?.workout), v: prValueText(a, units), d: prDeltaText(a, units) }));
@@ -397,6 +422,11 @@ export function strengthAchCards(record, units = 'metric') {
   if (week) {
     out.push({ type: 'week', icon: ACH_ICONS.week, k: t('ach.week'), v: t('ach.week.value', { value: week.value, goal: week.goal }),
       d: t('ach.week.delta') });
+  }
+  const days = reached(record, strengthGoal);
+  if (days) {
+    out.push({ type: 'strength', icon: ACH_ICONS.strength, k: t('ach.week'), v: strengthDaysText(days),
+      d: t('cel.strength.done') });
   }
   const streak = achOf(record, 'streak');
   if (streak) {
@@ -680,7 +710,10 @@ class StrengthPage {
     this.nameEls = [];
     const r = this.record;
     this.insight = strengthInsight(r, this.records);
-    this.cel = strengthCelebration(r, { units: this.units, plainTitle: this.insight.title });
+    // 2.1 (D38): whether this workout reached the week's strength-days goal (the header and the strip both show it)
+    const goal = this.ctx.settings?.goals?.strengthDays;
+    this.strengthGoal = this.strength ? reachedStrengthGoal(this.records, r, { goal }) : null;
+    this.cel = strengthCelebration(r, { units: this.units, plainTitle: this.insight.title, strengthGoal: this.strengthGoal });
     const plain = this.cel.level === 'plain';
     const sections = [
       this.isSummary ? this.celebrate() : this.head(),
@@ -828,7 +861,7 @@ class StrengthPage {
 
   achStrip() {
     const { h, icon } = this;
-    const cards = strengthAchCards(this.record, this.units);
+    const cards = strengthAchCards(this.record, this.units, { strengthGoal: this.strengthGoal });
     if (!cards.length) return null;
     return h('div', { class: 'ach', role: 'list' }, cards.map((c) => h('article', { class: 'card ach__card', role: 'listitem' },
       h('span', { class: 'ach__ic', 'aria-hidden': 'true' }, icon(c.icon)),
