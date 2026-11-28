@@ -4,3 +4,35 @@
    Linked from index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1), never new colours.
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
    ========================================================================================================== */
+
+/* The hub (#/settings): one card of nine rows, each at least 72 px (24 px icon · title 16/500 · a 13 px summary line
+   · chevron), so the nine fit one screen at 390 × 844. The summary wraps instead of being cut, so a long name or a
+   longer language never hides a value; a due backup turns Backup & data's into a warning line with its icon. */
+.hub-row { min-height: 72px; padding-block: 12px; }
+.hub-row__sum { overflow-wrap: anywhere; }
+.hub-row__warn { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; }
+
+/* A page (#/settings?section=<key>): the app's .topbar (back · title · nothing), whose title wraps onto a second
+   line rather than being cut ("Bike & heart-rate strap" in a longer language at 360 px); then the page's lists. */
+.hub-page .topbar__title { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
+                           hyphens: auto; }
+.hub-page .page__body { padding-top: 8px; }
+/* A word longer than its column (a German compound, the pseudo-locale's filler) breaks inside the row's help line or
+   segment instead of running past the card's edge. */
+.hub-page .list-row__sub { overflow-wrap: break-word; }
+.hub-page .seg__btn { overflow-wrap: anywhere; }   /* a flex item: only "anywhere" lets its min-content shrink */
+/* A value with no space in it (a 30-character name, a nickname) wraps inside its 48 % instead of running left over
+   the row's help line: the value and its text are flex items, so they need min-width 0 and "anywhere" to shrink. */
+.hub-page .list-row__value { min-width: 0; overflow-wrap: anywhere; }
+.hub-page .list-row__value > span { min-width: 0; }
+/* A row with a value and a text action (Backup & data › Storage: "1.7 MB · not protected" + Protect): when a longer
+   language leaves no room for all three, the action takes a line of its own under the value instead of squeezing the
+   title to one letter a line — the title keeps its longest word (min-width auto, words unbroken) and the row wraps. */
+.hub-page .list-row--static:has(> .btn--text:not([hidden])) { flex-wrap: wrap; row-gap: 4px; }
+.hub-page .list-row--static:has(> .btn--text:not([hidden])) > .list-row__main { min-width: auto; }
+.hub-page .list-row--static:has(> .btn--text:not([hidden])) .list-row__title { overflow-wrap: break-word; }
+.hub-page .list-row--static:has(> .btn--text:not([hidden])) > .btn--text { margin-left: auto; }
+
+/* Goals: where My workouts and Training plan went (2.1–2.2), a .dq line and its text button under the last card. */
+.hub-moved { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 4px 0; }
+.hub-moved .btn--text { margin-left: 16px; }

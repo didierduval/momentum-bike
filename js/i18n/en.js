@@ -383,7 +383,7 @@ export const STRINGS = Object.freeze({
   'graph.zonesHr': 'Heart rate',
   'laps.card': 'Lap {n}',
   'laps.started': 'started at {time}',
-  'laps.autoNote': 'Auto lap: every {every} · change in Settings',
+  'laps.autoNote': 'Auto lap: every {every} · change in Settings › Bike rides',   // 2.1 (H6, PLAN §4.13): the new page
   'laps.manualNote': 'Tap Lap to split your ride.',
   'laps.col': '# · Time · km · W · rpm · bpm',
   'lock.toast': 'Locked — hold the lock for 1 second',
@@ -504,7 +504,7 @@ export const STRINGS = Object.freeze({
   'discard.toast': 'Ride discarded',
   'autoFinish.banner': 'Saved after 60 minutes paused.',
   'autoFinish.short': 'Short ride discarded after 60 minutes paused.',
-  'persist.toast': 'Rides are stored on this phone. Back them up in Settings.',
+  'persist.toast': 'Rides are stored on this phone. Back them up in Settings › Backup & data.',   // 2.1 (H6, PLAN §4.13)
   'persist.denied': 'Chrome decides this. Install Momentum, then tap Protect again. Until then, back up your rides.',
   'persist.deniedInstalled': "Chrome decides this and hasn't allowed it yet. Back up your activities now and then.",
 
@@ -1026,14 +1026,10 @@ export const STRINGS = Object.freeze({
 
   // §9.10 Settings — §5.7 rows as set.<group>.<row>, .help, .<option>, then the additional strings
   'set.title': 'Settings',
-  'set.group.you': 'You',
   'set.group.goals': 'Goals',
-  'set.group.riding': 'Riding',
-  'set.group.sound': 'Sound & voice',
-  'set.group.bike': 'Bike',
+  'set.group.sound': 'Sound, voice & alerts',   // 2.1 (H6): the hub's pages; the other six titles are in its block
   'set.group.strap': 'Heart-rate strap',
-  'set.group.data': 'Your data',
-  'set.group.app': 'App',
+  'set.group.data': 'Backup & data',
   'set.you.name': 'Name',
   'set.you.name.help': 'Used in the greeting. Optional.',
   'set.you.units': 'Units',
@@ -1100,7 +1096,7 @@ export const STRINGS = Object.freeze({
   'set.riding.numberSize.l': 'L',
   'set.riding.numberSize.help': 'Size of the numbers on the ride screen.',
   'set.riding.keepAwake': 'Keep screen on',
-  'set.riding.keepAwake.help': 'Keeps the screen awake while the bike is connected or a ride is running.',
+  'set.riding.keepAwake.help': 'Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on.',
   'set.riding.keepAwake.helpOff': 'Without this, Android may stop Momentum when the screen turns off and your ride stops recording.',
   'set.riding.autoLock': 'Lock the screen while riding',
   'set.riding.autoLock.help': 'Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock.',
@@ -1163,9 +1159,9 @@ export const STRINGS = Object.freeze({
   'set.app.version': 'Version',
   'set.app.version.upToDate': '{v} · Up to date',
   'set.app.version.updateReady': '{v} · Update ready',
-  'set.app.help': 'Help: bike not listed?',
+  'set.app.help': 'Bike not listed?',   // 2.1 (H6): its row moved to Bike & heart-rate strap
   'set.app.about': 'About & privacy',
-  'set.app.about.help': 'No account. Your rides never leave this phone.',
+  'set.app.about.help': 'No account. Your data never leaves this phone.',
   'set.units.metric': 'Metric · kg, km',
   'set.units.imperial': 'Imperial · lb, mi',
   'set.maxhr.age': 'From my age (≈ {n} bpm)',
@@ -1241,7 +1237,7 @@ export const STRINGS = Object.freeze({
   'set.updateReady': 'Update ready',
   'set.reload': 'Reload',
   'set.about': 'About & privacy',
-  'set.privacy': 'No account. Your rides never leave this phone.',
+  'set.privacy': 'No account. Your data never leaves this phone.',   // 2.1 (H6, PLAN §4.13)
   'valid.high': 'That looks high — check it?',
   'valid.low': 'That looks low — check it?',
 
@@ -1259,7 +1255,7 @@ export const STRINGS = Object.freeze({
   'alert.subHr': '{bpm} bpm',
   'alert.notify': '{headline}[ · {sub}]',
   'sr.alertClose': 'Closes the alert',
-  'set.group.alerts': 'Alerts',
+  'set.group.alerts': 'Interval alerts',   // 2.1 (H6): the sub-heading of these rows on Sound, voice & alerts
   'set.alerts.time': 'Time alert',
   'set.alerts.time.every': 'Every {n} min',
   'set.alerts.time.help': "Counts ride time, like the clock on the ride screen. Pauses don't count.",
@@ -1268,7 +1264,7 @@ export const STRINGS = Object.freeze({
   'set.alerts.distance.help': "Counts your ride's distance from the start.",
   'set.alerts.every': 'Every',
   'set.alerts.with': 'Alert with',
-  'set.alerts.with.help': 'Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound & voice.',
+  'set.alerts.with.help': 'Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound, voice & alerts.',
   'set.alerts.with.screen': 'On screen',
   'set.alerts.with.sound': 'Sound',
   'set.alerts.with.voice': 'Voice',
@@ -2119,7 +2115,7 @@ export const STRINGS = Object.freeze({
   'run.saveErr.title': "We couldn't save this workout",
   'run.saveErr.body': "Your phone's storage is full. Free some space, then try again. The workout is safe until then.",
   'run.saveErr.bodyUnsafe': "It isn't saved on this phone yet. Keep Momentum open, free some space, then try again.",
-  'run.persist.toast': 'Workouts are stored on this phone. Back them up in Settings.',
+  'run.persist.toast': 'Workouts are stored on this phone. Back them up in Settings › Backup & data.',   // 2.1 (H6)
   'run.update.later': 'The new version is offered again after your workout.',
   'run.recover.failed': "This workout couldn't be resumed. Your saved rides and workouts are safe.",   // 2.0 I1
   // ── end H5 ──
@@ -2814,5 +2810,59 @@ export const STRINGS = Object.freeze({
   // ── 2.1 · H6 Settings hub (UX §9.26) ──
   // The hub's rows (set.group.*) and summary lines (set.sum.*), the Strength page (set.strength.*), the new rows of the
   // other pages and the "moved to Workouts" notes (set.*); the set.* texts 2.1 changes stay where they are (§9.10).
+  // The pages' titles: Goals, Sound, voice & alerts and Backup & data keep their 1.x keys (set.group.goals, .sound, .data).
+  'set.group.profile': 'Profile',
+  'set.group.ride': 'Bike rides',
+  'set.group.strength': 'Strength',
+  'set.group.general': 'General',
+  'set.group.devices': 'Bike & heart-rate strap',
+  'set.group.about': 'Help & about',
+  // The hub's summary lines: the page's two or three most telling values, counts nested as typed values.
+  'set.sum.profile': '[{name} · ]{weight}[ · {age}]',
+  'set.sum.age': '{n} years',
+  'set.sum.age.one': '1 year',
+  'set.sum.goals': '{minutes} min a week[ · {days}]',
+  'set.sum.strengthDays': '{n} strength days',
+  'set.sum.strengthDays.one': '1 strength day',
+  'set.sum.ride': 'FTP {ftp}',
+  'set.sum.strength': 'Rest {set} · {move}[ · {equipment}]',
+  'set.sum.general': '{units} · {theme}',
+  'set.sum.metric': 'Metric',
+  'set.sum.imperial': 'Imperial',
+  'set.sum.sound': '{sounds} · {voice}',
+  'set.sum.soundsOn': 'Sounds on',
+  'set.sum.soundsOff': 'Sounds off',
+  'set.sum.voiceOn': 'voice on',
+  'set.sum.voiceOff': 'voice off',
+  'set.sum.devices': '[{bike} · ]{state}',
+  'set.sum.backupDue': 'Backup due[ · last one {date}]',
+  // New rows and help lines of Profile, Goals, Bike rides, General, Sound and the strap; the Goals page's note.
+  'set.you.height': 'Height',
+  'set.you.height.help': 'Used for calories from heart rate.',
+  'set.you.height.cm': 'cm',
+  'set.you.height.in': 'in',
+  'set.goals.strengthDays': 'Strength days a week',
+  'set.goals.strengthDays.help': 'Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week.',
+  'set.riding.beat': 'Pedalling beat',
+  'set.riding.beat.help': 'A tick for each pedal turn in bike workouts with a cadence target.',
+  'set.general.fullscreen': 'Full screen',
+  'set.general.fullscreen.help': "Hides Android's bars during rides and workouts.",
+  'set.sound.sounds.help': 'Tones for rides and workouts.',
+  'set.strap.help': 'Shows your heart rate in rides and workouts.',
+  'set.moved.workouts': 'Your workouts and training plans are now in the Workouts tab.',
+  'set.moved.open': 'Open Workouts',
+  // The Strength page; its Get ready, Move on by itself, Rep sets and Moving pictures rows are the Workout options
+  // sheet's (wopt.*, 2.0 H8's block).
+  'set.strength.restSet': 'Rest between sets',
+  'set.strength.restSet.help': 'For new exercises in Sets workouts. Each workout can change it.',
+  'set.strength.restMove': 'Rest between exercises',
+  'set.strength.restMove.help': 'For new Sets workouts. Circuits start at 0:15.',
+  'set.strength.weightStep': 'Weight steps',
+  'set.strength.weightStep.help': 'How much − and + change a weight.',
+  'set.strength.equipment': 'My equipment',
+  // Backup & data: what a backup holds, said by kind.
+  'set.data.backup.counts': '{rides} · {workouts}',
+  'set.data.workouts': '{n} workouts',
+  'set.data.workouts.one': '1 workout',
   // ── end 2.1 · H6 ──
 });
