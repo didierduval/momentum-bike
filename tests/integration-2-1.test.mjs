@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
 import { strengthWorkoutById } from '../js/core/strength-library.js';
 import { figureById } from '../js/figure/poses.js';
+import { itemTarget, resolveLoads } from '../js/core/strength.js';
 import { StrengthRecorder } from '../js/train/strength-run.js';
 import { mirrorFor, playerModel } from '../js/ui/strength-live.js';
 
@@ -60,3 +61,19 @@ test('each side: the figure works the side the pill names (a side view is mirror
     c.until(plank('R'));
     assert.deepEqual([c.m().side, c.m().stage.mirror], ['R', true]);
   });
+
+test('a "dumbbell or kettlebell" exercise holds the kind the rest of its workout uses (F1 check, Kettlebell 15)', () => {
+  const kit = { kinds: ['dumbbell', 'kettlebell'], props: [], bands: [], minibands: [], dumbbells: [4, 6, 8, 10],
+    pairs: true, kettlebells: [12] };
+  const goblet = (id) => resolveLoads(strengthWorkoutById(id), { equipment: kit }).blocks
+    .flatMap((b) => b.items).find((it) => it.ex === 'goblet-squat');
+  assert.deepEqual(goblet('st-kettlebell').load, { kg: 12, pair: false }, 'the 12 kg kettlebell of the swings');
+  assert.deepEqual(goblet('st-dumbbell').load, { kg: 10, pair: false }, 'a dumbbell workout: the nearest dumbbell');
+  // the page and the player read itemTarget, which snaps the same way
+  const w = strengthWorkoutById('st-kettlebell');
+  const item = w.blocks.flatMap((b) => b.items).find((it) => it.ex === 'goblet-squat');
+  assert.equal(itemTarget(item, { equipment: kit, workout: w }).kg, 12);
+  // with no kettlebell listed, the dumbbells answer, as before
+  const dumbbellsOnly = { ...kit, kinds: ['dumbbell'], kettlebells: [] };
+  assert.equal(itemTarget(item, { equipment: dumbbellsOnly, workout: w }).kg, 10);
+});

@@ -515,11 +515,19 @@ export function itemTarget(item, { equipment = null, workout = null } = {}) {
   return out;
 }
 
-/** A weight: a library or plan hint snapped to the rider's nearest of the exercise's kind, else as it is. */
+/**
+ * A weight: a library or plan hint snapped to the rider's nearest of the exercise's kind, else as it is. An exercise
+ * that takes either kind tries first the one the workout's other exercises use (2.1: Kettlebell 15's goblet squat
+ * holds the kettlebell of its swings), then its own order.
+ */
 function resolveKg(item, kg, equipment, workout) {
   if (workout?.source !== 'library' && workout?.source !== 'plan') return kg;
   const info = exerciseInfo(item.ex, workout);
-  const kinds = [info.equip, ...info.equipAlt].filter((k) => k === 'dumbbell' || k === 'kettlebell');
+  const own = [info.equip, ...info.equipAlt].filter((k) => k === 'dumbbell' || k === 'kettlebell');
+  const others = new Set((Array.isArray(workout.blocks) ? workout.blocks : [])
+    .flatMap((b) => (Array.isArray(b?.items) ? b.items : []))
+    .filter((it) => isObj(it) && it.ex !== item.ex).map((it) => exerciseInfo(it.ex, workout).equip));
+  const kinds = [...own.filter((k) => others.has(k)), ...own.filter((k) => !others.has(k))];
   for (const kind of kinds.length ? kinds : ['dumbbell']) {
     const mine = nearestWeight(equipment, kg, { kind });
     if (mine !== null) return mine;
