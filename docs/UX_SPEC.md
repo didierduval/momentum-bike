@@ -6121,6 +6121,111 @@ Thumbnails beside their exercise's name have no name of their own.
 forms of the 16 exercises of 2.1 and the names and notes of its 6 workouts, written as §9.20 writes 2.0's (the frozen
 ids: `tests/exercises-2-1.mjs`).*
 
+The 16 exercises of 2.1 — stretches, mini-band, dumbbells and the kettlebell — follow §9.20's rules: a name, three tips
+of at most 70 characters, each one sentence with a full stop, and a spoken form, `.voice`, the plural people say
+("Next: goblet squats, 10."). A static stretch is a hold and is spoken in the singular ("hip flexor stretch"), like the
+plank. A proper name keeps its capital ("Romanian deadlifts"). The six library workouts of 2.1 have a name (at most 40
+characters) and a note (at most 200). Their minutes are the estimate's and never appear in the copy: Legs and glutes
+about 19 min, Band lower body about 22 min, Dumbbell full body about 30 min, Kettlebell 15 about 14 min, Warm-up before
+riding about 4 min, Stretch after riding about 6 min. The equipment, band and area words are §9.20's.
+`tests/exercises.test.mjs` checks this table against the 2.1 F1 block of `en.js` in both directions.
+
+**Exercises**
+
+| Key | Text |
+|---|---|
+| `ex.calf-raise.name` | Calf raise |
+| `ex.calf-raise.cue.1` | Rise high onto the balls of the feet. |
+| `ex.calf-raise.cue.2` | Pause for a moment at the top. |
+| `ex.calf-raise.cue.3` | Lower the heels slowly. |
+| `ex.calf-raise.voice` | calf raises |
+| `ex.burpee.name` | Burpee |
+| `ex.burpee.cue.1` | Squat, hands down, then jump the feet back. |
+| `ex.burpee.cue.2` | Chest to the floor, or hold a plank. |
+| `ex.burpee.cue.3` | Jump the feet in, then jump up. |
+| `ex.burpee.voice` | burpees |
+| `ex.cat-cow-stretch.name` | Cat-cow |
+| `ex.cat-cow-stretch.cue.1` | On all fours, hands under the shoulders, knees under the hips. |
+| `ex.cat-cow-stretch.cue.2` | Round the back up, then let the belly drop and look up. |
+| `ex.cat-cow-stretch.cue.3` | Move slowly with your breath. |
+| `ex.cat-cow-stretch.voice` | cat-cows |
+| `ex.worlds-greatest-stretch.name` | World's greatest stretch |
+| `ex.worlds-greatest-stretch.cue.1` | Long lunge, both hands inside the front foot. |
+| `ex.worlds-greatest-stretch.cue.2` | Rotate towards the front leg and reach up to the ceiling. |
+| `ex.worlds-greatest-stretch.cue.3` | Put the back knee down if you need to. |
+| `ex.worlds-greatest-stretch.voice` | world's greatest stretches |
+| `ex.kneeling-hip-flexor-stretch.name` | Kneeling hip flexor stretch |
+| `ex.kneeling-hip-flexor-stretch.cue.1` | Half-kneel with a cushion under the back knee. |
+| `ex.kneeling-hip-flexor-stretch.cue.2` | Tuck the pelvis and squeeze the back glute. |
+| `ex.kneeling-hip-flexor-stretch.cue.3` | Shift forward gently until you feel the stretch. |
+| `ex.kneeling-hip-flexor-stretch.voice` | hip flexor stretch |
+| `ex.hamstring-stretch.name` | Hamstring stretch |
+| `ex.hamstring-stretch.cue.1` | Lie on your back, a towel or band around one foot. |
+| `ex.hamstring-stretch.cue.2` | Raise that leg with the knee almost straight. |
+| `ex.hamstring-stretch.cue.3` | Pull gently, never into pain. |
+| `ex.hamstring-stretch.voice` | hamstring stretch |
+| `ex.banded-squat.name` | Band squat |
+| `ex.banded-squat.cue.1` | Stand on the band, hands at the shoulders. |
+| `ex.banded-squat.cue.2` | Sit the hips back and down, chest up. |
+| `ex.banded-squat.cue.3` | Push the knees out over the toes. |
+| `ex.banded-squat.voice` | band squats |
+| `ex.banded-glute-bridge.name` | Mini-band glute bridge |
+| `ex.banded-glute-bridge.cue.1` | Mini-band just above the knees, feet flat. |
+| `ex.banded-glute-bridge.cue.2` | Press the knees out against the band. |
+| `ex.banded-glute-bridge.cue.3` | Lift the hips and squeeze for two seconds. |
+| `ex.banded-glute-bridge.voice` | mini-band glute bridges |
+| `ex.banded-lateral-walk.name` | Band lateral walk |
+| `ex.banded-lateral-walk.cue.1` | Mini-band above the knees or around the ankles. |
+| `ex.banded-lateral-walk.cue.2` | Stay in a half squat, toes pointing forward. |
+| `ex.banded-lateral-walk.cue.3` | Take small steps and keep the band tight. |
+| `ex.banded-lateral-walk.voice` | band lateral walks |
+| `ex.goblet-squat.name` | Goblet squat |
+| `ex.goblet-squat.cue.1` | Hold the weight at your chest, elbows down. |
+| `ex.goblet-squat.cue.2` | Sit down between your heels. |
+| `ex.goblet-squat.cue.3` | Chest up, knees out. |
+| `ex.goblet-squat.voice` | goblet squats |
+| `ex.dumbbell-romanian-deadlift.name` | Dumbbell Romanian deadlift |
+| `ex.dumbbell-romanian-deadlift.cue.1` | Soft knees, hinge at the hips. |
+| `ex.dumbbell-romanian-deadlift.cue.2` | Let the dumbbells slide down the front of the thighs. |
+| `ex.dumbbell-romanian-deadlift.cue.3` | Keep the back flat and squeeze the glutes to stand tall. |
+| `ex.dumbbell-romanian-deadlift.voice` | Romanian deadlifts |
+| `ex.one-arm-dumbbell-row.name` | One-arm dumbbell row |
+| `ex.one-arm-dumbbell-row.cue.1` | Hand and knee on a chair, back flat. |
+| `ex.one-arm-dumbbell-row.cue.2` | Pull the dumbbell up towards your hip. |
+| `ex.one-arm-dumbbell-row.cue.3` | Don't twist the torso. |
+| `ex.one-arm-dumbbell-row.voice` | one-arm rows |
+| `ex.dumbbell-floor-press.name` | Dumbbell floor press |
+| `ex.dumbbell-floor-press.cue.1` | Lie on your back, knees bent, feet flat. |
+| `ex.dumbbell-floor-press.cue.2` | Lower until the upper arms touch the floor. |
+| `ex.dumbbell-floor-press.cue.3` | Press up, wrists over the elbows. |
+| `ex.dumbbell-floor-press.voice` | floor presses |
+| `ex.standing-dumbbell-press.name` | Standing dumbbell shoulder press |
+| `ex.standing-dumbbell-press.cue.1` | Stand tall, dumbbells at the shoulders. |
+| `ex.standing-dumbbell-press.cue.2` | Press overhead until the arms are by the ears. |
+| `ex.standing-dumbbell-press.cue.3` | Squeeze the glutes and keep the ribs down. |
+| `ex.standing-dumbbell-press.voice` | shoulder presses |
+| `ex.bicep-curl.name` | Dumbbell biceps curl |
+| `ex.bicep-curl.cue.1` | Elbows pinned to your sides. |
+| `ex.bicep-curl.cue.2` | Curl up with the palms facing up. |
+| `ex.bicep-curl.cue.3` | No swinging, lower slowly. |
+| `ex.bicep-curl.voice` | dumbbell curls |
+| `ex.kettlebell-swing.name` | Kettlebell swing |
+| `ex.kettlebell-swing.cue.1` | Hinge at the hips and swing the bell back between your legs. |
+| `ex.kettlebell-swing.cue.2` | Snap the hips forward so the bell floats to chest height. |
+| `ex.kettlebell-swing.cue.3` | Arms relaxed, glutes tight at the top. |
+| `ex.kettlebell-swing.voice` | kettlebell swings |
+
+**Library workouts** (keys `sw.<id>.name` and `sw.<id>.note`; one row per workout id)
+
+| Workout | Name | Note |
+|---|---|---|
+| st-legs | Legs and glutes | Squats, lunges, bridges, a wall sit and calf raises for strong legs on the bike. You need a wall. |
+| st-band-lower | Band lower body | Squats, bridges and side steps with a band and a mini-band, then lunges and calf raises. |
+| st-dumbbell | Dumbbell full body | Squats, rows, presses, deadlifts and curls with your dumbbells. The row needs a chair. |
+| st-kettlebell | Kettlebell 15 | Ten rounds of swings, 20 seconds on and 40 seconds off, then goblet squats with the same kettlebell. |
+| st-warmup | Warm-up before riding | Get your legs, hips and back moving before you get on the bike. A mat helps. |
+| st-stretch | Stretch after riding | Gentle stretches for your back, hips and hamstrings after your ride, then slow glute bridges. A mat helps. |
+
 ### 9.21 Workouts tab (2.0)
 The H9 block of `js/i18n/en.js`: the Workouts tab and its sub-lists, "What do you have at home?", the catalogue, the
 exercise sheet's chrome and the workout page (§5.13, §5.14). Counts and times are typed values nested in the lines

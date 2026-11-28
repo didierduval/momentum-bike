@@ -1,7 +1,7 @@
 // The ready-made strength workouts (2.0 F1, 2.1; ARCHITECTURE §10 D34, PLAN §3.5): `st-*` ids, built only from the
-// catalogue (js/core/exercises.js), names and notes as copy keys (`sw.<id>.name` / `.note`, js/i18n/en.js block F1,
-// UX_SPEC §9.20), each minute figure the estimate's (strength.estimateSec, PLAN §3.4: get-ready 0:10 + work + rests +
-// 0:05 per timed side switch; tests/exercises.test.mjs checks both). Pure data: no DOM, no copy.
+// catalogue (js/core/exercises.js), names and notes as copy keys (`sw.<id>.name` / `.note`, js/i18n/en.js blocks F1 of
+// 2.0 and 2.1, UX_SPEC §9.20 and §9.20.2), each minute figure the estimate's (strength.estimateSec, PLAN §3.4: get-ready
+// 0:10 + work + rests + 0:05 per timed side switch; tests/exercises.test.mjs checks both). Pure data: no DOM, no copy.
 // 2.0: the four of the rider's first release (R3: the fourth stays Band upper body). 2.1 adds six.
 
 /** Plain data frozen all the way down (the library is shared by every caller and copied into records as run). */
@@ -88,6 +88,74 @@ export const STRENGTH_LIBRARY = frozen([
     ],
   }]),
   // ── 2.1 ──
+  // The six of 2.1, in PLAN §3.5 order (frozen in tests/exercises-2-1.mjs). An item has one rest: after each set, the
+  // last set's leading to the next exercise. Band levels and kg hints (per dumbbell; pair = one in each hand) snap to
+  // the rider's own (My equipment); without any listed, the hint is shown as it is.
+  // Legs and glutes: straight sets, 0:45 after each set of the three 3-set exercises, 0:30 after the wall sit and the
+  // calf raises (PLAN's "1:00 between exercises" has no field of its own). About 19 min (1,159 s).
+  workout('st-legs', 'steady', [{
+    kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
+      reps('bodyweight-squat', 15, 45, { sets: 3 }),
+      reps('reverse-lunge', 8, 45, { sets: 3, perSide: true }),
+      reps('glute-bridge', 15, 45, { sets: 3 }),
+      timed('wall-sit', 40, 30, { sets: 2 }),
+      reps('calf-raise', 20, 30, { sets: 2 }),
+    ],
+  }]),
+  // Band lower body: straight sets, each exercise's usual rest; a heavy band for the squats, a medium mini-band for
+  // the bridges and a light one for the side steps. About 22 min (1,342 s).
+  workout('st-band-lower', 'steady', [{
+    kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
+      reps('banded-squat', 12, 60, { sets: 3, load: { bandLevel: 4 } }),
+      reps('banded-glute-bridge', 15, 45, { sets: 3, load: { bandLevel: 3 } }),
+      reps('banded-lateral-walk', 10, 45, { sets: 3, perSide: true, load: { bandLevel: 2 } }),
+      reps('reverse-lunge', 8, 60, { sets: 3, perSide: true }),
+      reps('calf-raise', 15, 30, { sets: 2 }),
+    ],
+  }]),
+  // Dumbbell full body: straight sets, 1:15 after every set. About 30 min (1,804 s).
+  workout('st-dumbbell', 'hard', [{
+    kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
+      reps('goblet-squat', 10, 75, { sets: 3, load: { kg: 12, pair: false } }),
+      reps('one-arm-dumbbell-row', 10, 75, { sets: 3, perSide: true, load: { kg: 10, pair: false } }),
+      reps('dumbbell-floor-press', 10, 75, { sets: 3, load: { kg: 8, pair: true } }),
+      reps('dumbbell-romanian-deadlift', 10, 75, { sets: 3, load: { kg: 10, pair: true } }),
+      reps('standing-dumbbell-press', 8, 75, { sets: 3, load: { kg: 6, pair: true } }),
+      reps('bicep-curl', 12, 75, { sets: 2, load: { kg: 6, pair: true } }),
+    ],
+  }]),
+  // Kettlebell 15: 10 rounds of a 0:20 swing and a 0:40 rest (the round rest), then the goblet squat with the same
+  // kettlebell, 3 × 10 with 1:15 after each set (as in Dumbbell full body). About 14 min (825 s).
+  workout('st-kettlebell', 'hard', [{
+    kind: 'main', format: 'intervals', rounds: 10, roundRestSec: 40, items: [
+      timed('kettlebell-swing', 20, 40, { load: { kg: 12, pair: false } }),
+    ],
+  }, {
+    kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
+      reps('goblet-squat', 10, 75, { sets: 3, load: { kg: 12, pair: false } }),
+    ],
+  }]),
+  // Warm-up before riding: a circuit of 1 round, 0:10 between exercises. About 4 min (233 s).
+  workout('st-warmup', 'easy', [{
+    kind: 'main', format: 'circuit', rounds: 1, roundRestSec: 0, items: [
+      timed('jumping-jack', 30, 10),
+      timed('cat-cow-stretch', 45, 10),
+      reps('worlds-greatest-stretch', 4, 10, { perSide: true }),
+      reps('glute-bridge', 10, 10),
+      reps('bodyweight-squat', 10, 10),
+    ],
+  }]),
+  // Stretch after riding: a circuit of 1 round, 0:10 between exercises; the holds each side, then slow bridges.
+  // About 6 min (370 s).
+  workout('st-stretch', 'easy', [{
+    kind: 'main', format: 'circuit', rounds: 1, roundRestSec: 0, items: [
+      timed('cat-cow-stretch', 60, 10),
+      timed('kneeling-hip-flexor-stretch', 40, 10, { perSide: true }),
+      timed('hamstring-stretch', 40, 10, { perSide: true }),
+      reps('worlds-greatest-stretch', 5, 10, { perSide: true }),
+      reps('glute-bridge', 10, 10),
+    ],
+  }]),
 ]);
 
 /**
