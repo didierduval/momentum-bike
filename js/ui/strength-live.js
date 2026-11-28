@@ -1,14 +1,16 @@
 // The player's logic (2.0 H8; UX_SPEC §5.16, §7.37, §9.23, PLAN §4.7): the pure view model the player screen
 // (js/ui/views/train.js, H7) draws every 250 ms from ctx.strength.stats() — the phase, the header, the bar, the stage,
 // the overline, the name, the target and "last time" lines, the Done block and what a tap on it (or on the stage)
-// does, the controls, the rest's −15 s / +15 s, the "what you did" row, the next-up card, the waiting screen after an
-// away, the paused sheet — sized for the window (portrait, landscape, short windows, the pop-up view), with every
-// accessible name; and the 250 ms frame loop, which only reads the engine (js/app.js ticks it). #sr-live is never the
-// view's: js/ui/strength-audio.js announces the cues' lines, never a countdown. Copy: the H8 block of js/i18n/en.js
-// (`sp.*`, `wopt.*`); loads only through format.fmtLoad. Nothing runs at import time (no copy, no Intl).
+// does, the controls, the rest's −15 s / +15 s, the "what you did" row and what its load chip offers, the next-up card,
+// the waiting screen after an away, the paused sheet — sized for the window (portrait, landscape, short windows, the
+// pop-up view), with every accessible name; and the 250 ms frame loop, which only reads the engine (js/app.js ticks
+// it). #sr-live is never the view's: js/ui/strength-audio.js announces the cues' lines, never a countdown. Copy: the
+// H8 block of js/i18n/en.js (`sp.*`, `wopt.*`); loads only through format.fmtLoad. Nothing runs at import time (no
+// copy, no Intl).
 
 import { fmtDuration, fmtInt, fmtLoad, fmtMinutes, isNum, sayDuration } from '../core/format.js';
 import { exerciseById } from '../core/exercises.js';
+import { BAND_LEVELS } from '../core/library.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { STRINGS, speech, t, tParts } from './strings.js';
 
@@ -144,12 +146,9 @@ function voiceName(ex, opts) {
 /** An exercise's figure, tempo, usual dose and its mode: the catalogue's, else your own exercise's ("Looks like" a
  * catalogue figure). */
 function exerciseInfo(ex, workout) {
-  const cat = exerciseById(ex);
-  const src = cat ?? ownExercise(ex, workout);
-  const fig = typeof src?.fig === 'string' && src.fig ? src.fig : (typeof ex === 'string' && ex ? ex : null);
+  const src = exerciseById(ex) ?? ownExercise(ex, workout);
   return {
-    fig,
-    view: (cat ?? exerciseById(fig))?.view === 'front' ? 'front' : 'side',   // an own exercise: its figure's view
+    fig: typeof src?.fig === 'string' && src.fig ? src.fig : (typeof ex === 'string' && ex ? ex : null),
     tempo: isObj(src?.tempo) ? { ...src.tempo } : null,
     dose: isObj(src?.dose) ? src.dose : null,
     mode: src?.mode === 'time' || src?.mode === 'reps' ? src.mode : null,
@@ -157,17 +156,40 @@ function exerciseInfo(ex, workout) {
 }
 
 /**
- * Whether an each-side set's figure is drawn mirrored, so it works the side the pill names (2.1 integration). A side
- * view's near limbs are the figure's right side (js/figure/rig.js) and the figures work the near side, so Left is the
- * mirrored one; a front view faces you like a mirror (its right side on the screen's left, as a rider copying it
- * moves), so it is drawn as it is for Left and mirrored for Right.
+ * The side each each-side figure's own drawing works (2.1 fix): 'R' its right, 'L' its left — the figure's own side,
+ * in either view. The rig draws a figure's near limbs as its right side (js/figure/rig.js: a side view faces +x, so
+ * its near side is its right; a front view's N is its right, on the image's left), and the pose files
+ * (js/figure/poses*.js) draw each of these working one side, which names it: the reverse lunge by its front leg, the
+ * dead bug and the bird dog by the leg that reaches (the far arm reaches with it), the band lateral walk by the leg it
+ * leads with, the side plank by the forearm it is held on. tests/integration-2-1.test.mjs checks each against the
+ * drawing.
+ */
+export const DRAWN_SIDES = Object.freeze({
+  'reverse-lunge': 'R',                 // the near leg in front (the far one steps back)
+  'side-plank': 'L',                    // held on its left forearm (the far elbow pinned on the mat)
+  'dead-bug': 'R',                      // the near leg straightens as the far arm reaches overhead
+  'bird-dog': 'R',                      // the near leg reaches back as the far arm reaches forward
+  'worlds-greatest-stretch': 'R',       // the near leg in front, the near arm turning up
+  'kneeling-hip-flexor-stretch': 'R',   // the near knee down: that hip opens
+  'hamstring-stretch': 'R',             // the near leg up
+  'banded-lateral-walk': 'R',           // leads with its right leg (N, the image's left) out to its right
+  'one-arm-dumbbell-row': 'R',          // the near arm rows
+});
+
+/**
+ * Whether an each-side set's figure is drawn mirrored (2.1 fix; UX §5.16.3): the side pill names the figure's own
+ * side, never a mirror image — "Left" shows the figure working its left side — so a figure is mirrored when the named
+ * side is not the one its drawing works (DRAWN_SIDES). A figure not listed there (your own each-side exercise that
+ * "Looks like" a figure working both sides alike) counts as drawn on its right, the rig's near side. Mirroring swaps
+ * a figure's two sides in either view. No side (a set that is not one side): false.
  * @param {'L'|'R'|null|undefined} side
- * @param {'side'|'front'} view
+ * @param {string|null|undefined} fig the figure (the catalogue's `fig`, or your own exercise's "Looks like")
  * @returns {boolean}
  */
-export function mirrorFor(side, view) {
+export function mirrorFor(side, fig) {
   if (side !== 'L' && side !== 'R') return false;
-  return view === 'front' ? side === 'R' : side === 'L';
+  const drawn = typeof fig === 'string' && Object.hasOwn(DRAWN_SIDES, fig) ? DRAWN_SIDES[fig] : 'R';
+  return side !== drawn;
 }
 
 // ---- targets ------------------------------------------------------------------------------------------------------
@@ -490,7 +512,7 @@ export function playerModel(stats, opts = {}) {
 
   const stage = {
     show: phase !== null && layout.stage !== 'none' && (phase !== 'rest' || layout.kind === 'landscape'),
-    ex, fig: info.fig, tempo: info.tempo, mirror: mirrorFor(side, info.view),
+    ex, fig: info.fig, tempo: info.tempo, mirror: mirrorFor(side, info.fig),
     playing: live && ['ready', 'reps', 'auto', 'timed'].includes(phase),
     still: layout.stage === 'still' || phase === 'rest' || o.figures === 'still' || o.reducedMotion === true,
     done: phase === 'done',
@@ -687,7 +709,7 @@ function nextUpModel(next, { units, names, layout }) {
     overline: next.sets > 1 ? t('sp.nextUp', { n: next.set, count: next.sets }) : t('sp.nextUpPlain'),
     target: targetText(next.target, { units, mode: next.mode, side: next.side }),
     fig: info.fig,
-    mirror: mirrorFor(next.side, info.view),
+    mirror: mirrorFor(next.side, info.fig),
     oneLine: layout.oneLine,
   };
 }
@@ -709,13 +731,108 @@ function didRow(s, phase, { units, names, layout, back }) {
     mode: timed ? 'time' : 'reps', value,
     text: timed ? fmtDuration(value) : count.value, unit: timed ? '' : count.unit,
     min: 0, max, step: timed ? P.secStep : 1,
-    load: loadText(e, units),
+    // a logged set keeps no pair of its own, its target does ("2 × 8 kg", as the next-up card and the picker read it)
+    load: loadText({ kg: e.kg, band: e.band, pair: typeof e.pair === 'boolean' ? e.pair : e.target?.pair === true },
+      units),
     skipped: e.status === 'skipped', away: e.away === true, status: typeof e.status === 'string' ? e.status : 'done',
     less: { aria: t(timed ? 'sp.sr.lessSec' : 'sp.sr.fewer'), enabled: live && value > 0 },
     more: { aria: t(timed ? 'sp.sr.moreSec' : 'sp.sr.more'), enabled: live && value < max },
     skippedLabel: t('sp.didSkipped'),
     fixLabel: layout.fixChip ? t('sp.fix') : null,
   };
+}
+
+// ---- the "what you did" load picker ---------------------------------------------------------------------------------
+
+/** My equipment's list of each kind of load (kv 'library'.equipment). */
+const LOAD_LISTS = Object.freeze({ band: 'bands', miniband: 'minibands', dumbbell: 'dumbbells',
+  kettlebell: 'kettlebells' });
+const WEIGHT_KINDS = Object.freeze(['dumbbell', 'kettlebell']);
+
+/** The equipment an exercise holds, its first kind and the others it takes: the catalogue's, else your own's. */
+function equipOf(ex, workout) {
+  const src = exerciseById(ex) ?? ownExercise(ex, workout);
+  return { equip: typeof src?.equip === 'string' ? src.equip : 'none',
+    alt: Array.isArray(src?.equipAlt) ? src.equipAlt.filter((k) => typeof k === 'string') : [] };
+}
+
+/** The rider's list of a kind: bands with a level, weights in kg above 0. */
+function listOf(equipment, kind) {
+  const list = equipment?.[LOAD_LISTS[kind]];
+  if (!Array.isArray(list)) return [];
+  return kind === 'band' || kind === 'miniband' ? list.filter((b) => isObj(b) && isNum(b.level))
+    : list.filter((v) => isNum(v) && v > 0);
+}
+
+/** A set's band list as strength.js resolveBand() picks it: mini-bands for an 'm…' band id, else for a mini-band
+ * exercise. */
+function bandKind(entry, workout) {
+  const block = Array.isArray(workout?.blocks) ? workout.blocks[entry.block] : null;
+  const item = Array.isArray(block?.items) ? block.items[entry.item] : null;
+  const id = isObj(item) && item.ex === entry.ex ? item.load?.band : null;
+  if (typeof id === 'string') return id.startsWith('m') ? 'miniband' : 'band';
+  return equipOf(entry.ex, workout).equip === 'miniband' ? 'miniband' : 'band';
+}
+
+/** A set's kind of weight as strength.js itemTarget() resolves it: of the exercise's kinds (a goblet squat takes a
+ * dumbbell or a kettlebell), those the workout's other exercises use first (Kettlebell 15: the kettlebell of its
+ * swings), the first the rider lists any of — else the first. */
+function weightKind(entry, equipment, workout) {
+  const info = equipOf(entry.ex, workout);
+  const own = [info.equip, ...info.alt].filter((k) => WEIGHT_KINDS.includes(k));
+  const items = (Array.isArray(workout?.blocks) ? workout.blocks : [])
+    .flatMap((b) => (Array.isArray(b?.items) ? b.items : []));
+  const others = new Set(items.filter((it) => isObj(it) && it.ex !== entry.ex)
+    .map((it) => equipOf(it.ex, workout).equip));
+  const kinds = [...own.filter((k) => others.has(k)), ...own.filter((k) => !others.has(k))];
+  if (!kinds.length) kinds.push('dumbbell');
+  return kinds.find((k) => listOf(equipment, k).length > 0) ?? kinds[0];
+}
+
+/**
+ * What the rest's "what you did" load chip offers (2.1 fix; UX §5.16.6): the rider's own equipment of the kind the
+ * set holds. A band: his mini-bands for a mini-band exercise, else his bands ("Red · Medium"), then the five levels;
+ * a pick logs `{ band: { level, colour } }`, as records copy a band (PLAN §3.3; never its id). A weight: his
+ * kettlebells for a kettlebell exercise, else his dumbbells — one that takes either holds the kind its workout
+ * resolved (Kettlebell 15's goblet squat: the kettlebell) — a pick logs `{ kg }`, and `kg` and `pair` start the
+ * stepper. Each `what` is the argument of ctx.strength.fixLast(); one chip at most is pressed, the logged load's.
+ * @param {object|null} entry the set logged last (stats().last)
+ * @param {{ equipment?: object|null, workout?: object|null, units?: 'metric'|'imperial' }} [opts] equipment: My
+ *   equipment; workout: ctx.strength.workout (the plan as run, your own exercises)
+ * @returns {{ kind: 'band'|'miniband'|'dumbbell'|'kettlebell',
+ *   own: { label: string, pressed: boolean, what: object }[],
+ *   levels: { label: string, pressed: boolean, what: object }[], kg: number|null, pair: boolean }|null}
+ *   own: his bands or weights; levels: the five band levels ([] for a weight); null: the set holds no load
+ */
+export function loadChoices(entry, { equipment = null, workout = null, units = 'metric' } = {}) {
+  const e = isObj(entry) && typeof entry.ex === 'string' && entry.ex ? entry : null;
+  if (!e) return null;
+  const u = units === 'imperial' ? 'imperial' : 'metric';
+  const w = isObj(workout) ? workout : null;
+  let found = false;
+  const once = (match) => {   // two of his bands (or weights) alike: only the first reads as the one logged
+    const pressed = !found && match;
+    if (pressed) found = true;
+    return pressed;
+  };
+  if (isNum(e.kg) && e.kg > 0) {
+    const kind = weightKind(e, equipment, w);
+    const pair = kind === 'dumbbell' && e.target?.pair === true;
+    const own = listOf(equipment, kind).map((kg) => ({ label: fmtLoad(kg, u, { pair }), pressed: once(kg === e.kg),
+      what: { kg } }));
+    return { kind, own, levels: [], kg: e.kg, pair };
+  }
+  if (!isObj(e.band) || !isNum(e.band.level)) return null;
+  const kind = bandKind(e, w);
+  const level = Math.round(e.band.level);
+  const colour = typeof e.band.colour === 'string' ? e.band.colour : null;
+  const own = listOf(equipment, kind).map((b) => {
+    const band = { level: Math.round(b.level), colour: typeof b.colour === 'string' ? b.colour : null };
+    return { label: bandText(band), pressed: once(band.level === level && band.colour === colour), what: { band } };
+  });
+  const levels = BAND_LEVELS.map((n) => ({ label: t(`band.level.${n}`), pressed: once(!colour && level === n),
+    what: { band: { level: n, colour: null } } }));
+  return { kind, own, levels, kg: null, pair: false };
 }
 
 /** The screen the rider came back to after an away (stats().away while awayCurrent()) and its toast; `at` (the

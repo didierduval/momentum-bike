@@ -3220,8 +3220,12 @@ once (a timed one after its 3 s lead-in).
 
 #### 5.16.3 A rep set
 - **Wait for Done** (default): the figure loops one rep per tempo; an each-side exercise shows the side pill (Left,
-  Right) and the figure works that side (2.1: a side view, whose near limbs are the figure's right, is mirrored for
-  Left; a front view faces you like a mirror and is mirrored for Right). **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
+  Right) and the figure works that side, its own (2.1: "Left" shows the figure working its left side, never a mirror
+  image of the rider). Each figure is drawn working one side and is mirrored for the other (`DRAWN_SIDES` in
+  `js/ui/strength-live.js`): drawn on its right — every side view, whose near limbs are the figure's right (the
+  reverse lunge's front leg, the dead bug's and the bird dog's reaching leg, the stretches' and the row's working
+  side), and the band lateral walk, which leads with its right leg — and so mirrored for Left; the side plank, held on
+  its left forearm, mirrored for Right. **Done** — the 144 px block, or a tap anywhere on the stage (the same action,
   not a second button in the tab order, behind the same 600 ms debounce: a double tap that lands once on each logs one
   set) — logs the target reps and moves on: to the right side at once, else to the rest, else to the next exercise.
 - **End on their own** (Workout options › Rep sets): the set starts like a timed set (a 3-2-1 when no countdown came
@@ -3241,7 +3245,7 @@ once (a timed one after its 3 s lead-in).
 
 #### 5.16.5 Switch sides
 Between the two sides of a timed (or end-on-their-own) set: overline "Switch sides", the target with "Right", the
-figure in its start pose for the right side (§5.16.3, 2.1: a front view mirrored, a side view as drawn), and the block
+figure in its start pose for the right side (§5.16.3's rule: as drawn, the side plank mirrored), and the block
 counting 5 → 1 with "Start now" (a tap starts the right side now; not primary).
 
 #### 5.16.6 Rest
@@ -3252,8 +3256,12 @@ counting 5 → 1 with "Start now" (a tap starts the right side now; not primary)
   **−15 s / +15 s** sit beside it (56 px round buttons, 300 ms debounce): the rest stays within 0:00–10:00, and −15 s with
   15 s or less left ends it.
 - **What you did:** the set just done, fixable — "Push-up · set 2 of 3", [−] 12 reps [+] (0–200; 0 marks it skipped), or
-  the seconds ±5 for a timed set, and the weight or band chip, which opens a picker (your bands, then the five levels; or
-  your dumbbells and a stepper in the weight step); a changed load carries to the later sets of that exercise.
+  the seconds ±5 for a timed set, and the weight or band chip, which opens a picker of the kind the exercise holds
+  (`loadChoices` in `js/ui/strength-live.js`): your bands — your mini-bands for a mini-band exercise — then the five
+  levels, a pick logged as the band's level and colour (records copy them, never the band's id); or your dumbbells —
+  your kettlebells for a kettlebell exercise, and for one that takes either when its workout holds the kettlebell
+  (Kettlebell 15's goblet squat) — and a stepper in the weight step. A changed load carries to the later sets of that
+  exercise.
 - **Next up:** a 72 px still of the next exercise in its start pose, "Next · set 3 of 3", its name and target ("12 reps
   · Light band").
 - The right control reads **Skip rest**; `count` beeps at 3, 2, 1 before the next set.
@@ -3327,9 +3335,10 @@ Rotation or a resize never restarts a set or changes what is logged.
 Mounted with the exercise's tempo, so one loop is one rep (the engine's own timing): at each set start the figure goes
 to phase 0 and plays; Pause freezes it mid-rep; get-ready, rests, a switch, a lead-in and a set waiting for Start show
 the start pose, still; a timed set at 0:00 stays where it stopped. An each-side set's figure works the side its pill
-names (2.1, §5.16.3: a side view is mirrored for Left, a front view for Right). One moving figure at a time (a sheet's
-figure moves, the covered player's waits). Moving pictures Still, or the phone's reduced motion: the
-start and end poses side by side (§7.39). An exercise without a figure yet shows a quiet dumbbell icon on the stage.
+names, the figure's own (2.1, §5.16.3: mirrored for Left, the side plank for Right); the rest's next-up still and the
+switch follow the coming side. One moving figure at a time (a sheet's figure moves, the covered player's waits).
+Moving pictures Still, or the phone's reduced motion: the start and end poses side by side (§7.39). An exercise
+without a figure yet shows a quiet dumbbell icon on the stage.
 
 #### 5.16.14 Accessibility
 One hidden `h1` "Workout in progress". The work card is a group named "Set 2 of 3. Push-up. 12 reps. Last time 12 reps,

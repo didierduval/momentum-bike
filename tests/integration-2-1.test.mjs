@@ -7,15 +7,16 @@ import { strengthWorkoutById } from '../js/core/strength-library.js';
 import { figureById } from '../js/figure/poses.js';
 import { itemTarget, resolveLoads } from '../js/core/strength.js';
 import { StrengthRecorder } from '../js/train/strength-run.js';
-import { mirrorFor, playerModel } from '../js/ui/strength-live.js';
+import { DRAWN_SIDES, mirrorFor, playerModel } from '../js/ui/strength-live.js';
 
 const T0 = Date.UTC(2026, 10, 28, 8, 0, 0);
 
-/** A workout run on a fake clock, as tests/strength-ui-logic.test.mjs runs one. */
-function engine(id) {
+/** A workout run on a fake clock, as tests/strength-ui-logic.test.mjs runs one (repSets 'auto': rep sets end by
+ * themselves, so the clock alone runs a workout through). */
+function engine(id, defaults = {}) {
   const clock = { now: T0 };
   const e = new StrengthRecorder({ now: () => clock.now });
-  assert.ok(e.load(strengthWorkoutById(id), { defaults: { prepSec: 10 } }), `${id} loads`);
+  assert.ok(e.load(strengthWorkoutById(id), { defaults: { prepSec: 10, ...defaults } }), `${id} loads`);
   e.start();
   return {
     until(pred, max = 900) {
@@ -27,40 +28,121 @@ function engine(id) {
       assert.ok(pred(e.stats()), 'reached');
       return this;
     },
-    m() { return playerModel(e.stats(), { workout: e.workout }); },
+    m(opts = {}) { return playerModel(e.stats(), { workout: e.workout, ...opts }); },
   };
 }
 
-test('each side: the figure works the side the pill names (a side view is mirrored for Left, a front view for Right)',
+// 2.1 fix D-player (PL-1): the side pill names the figure's own side everywhere — "Left" shows the figure working its
+// left side — so a figure is mirrored when the named side is not the one its drawing works (strength-live DRAWN_SIDES).
+// The first integration rule went by the view (a front view mirrored for Right), which drew the band lateral walk,
+// a front view led by its right leg, stepping out with the right leg under "Left".
+
+test('each side: every each-side figure pinned — mirrored for the side it is not drawn on (2.1 fix D-player, PL-1)',
   () => {
-    assert.deepEqual([mirrorFor('L', 'side'), mirrorFor('R', 'side'), mirrorFor('L', 'front'), mirrorFor('R', 'front')],
-      [true, false, false, true]);
-    for (const side of [null, undefined, '', 'X']) {
-      assert.equal(mirrorFor(side, 'side'), false, String(side));
-      assert.equal(mirrorFor(side, 'front'), false, String(side));
-    }
-    // every each-side exercise has a figure in the catalogue's view, so the rule can tell the two apart
+    // the table lists every each-side exercise's figure, and only those
     const perSide = CATALOGUE.filter((x) => x.perSide);
     assert.ok(perSide.length >= 9, 'the each-side exercises of 2.0 and 2.1');
-    for (const x of perSide) assert.equal(figureById(x.fig)?.view ?? 'side', x.view, x.id);
-
-    // a side view in the player: Stretch after riding's hamstring stretch, left then right
-    const r = engine('st-stretch');
-    const work = (side) => (s) => s.step?.kind === 'work' && s.step.ex === 'hamstring-stretch' && s.step.side === side;
-    r.until(work('L'));
-    assert.deepEqual([r.m().side, r.m().stage.mirror], ['L', true]);
-    r.until(work('R'));
-    assert.deepEqual([r.m().side, r.m().stage.mirror], ['R', false]);
-    assert.equal(exerciseById('hamstring-stretch').view, 'side');
-
-    // a front view: Core 10's side plank, left as drawn and right mirrored (2.0's rule, kept for a front view)
-    const c = engine('st-core-10');
-    const plank = (side) => (s) => s.step?.kind === 'work' && s.step.ex === 'side-plank' && s.step.side === side;
-    c.until(plank('L'));
-    assert.deepEqual([c.m().side, c.m().stage.mirror], ['L', false]);
-    c.until(plank('R'));
-    assert.deepEqual([c.m().side, c.m().stage.mirror], ['R', true]);
+    assert.deepEqual([...new Set(perSide.map((x) => x.fig))].sort(), Object.keys(DRAWN_SIDES).sort());
+    // [Left, Right] → mirrored?
+    const pins = {
+      'reverse-lunge': [true, false], 'side-plank': [false, true], 'dead-bug': [true, false],
+      'bird-dog': [true, false], 'worlds-greatest-stretch': [true, false],
+      'kneeling-hip-flexor-stretch': [true, false], 'hamstring-stretch': [true, false],
+      'banded-lateral-walk': [true, false], 'one-arm-dumbbell-row': [true, false],
+    };
+    assert.deepEqual(Object.keys(pins).sort(), Object.keys(DRAWN_SIDES).sort());
+    for (const [fig, pin] of Object.entries(pins)) {
+      assert.deepEqual([mirrorFor('L', fig), mirrorFor('R', fig)], pin, fig);
+    }
+    // no side (a set that is not one side): as drawn, whatever the figure
+    for (const side of [null, undefined, '', 'X']) {
+      for (const fig of ['side-plank', 'banded-lateral-walk', 'hamstring-stretch', 'bodyweight-squat', null]) {
+        assert.equal(mirrorFor(side, fig), false, `${String(side)} ${fig}`);
+      }
+    }
+    // a figure that works both sides alike (your own each-side exercise "Looks like" one) counts as drawn on its right
+    for (const fig of ['bodyweight-squat', 'jumping-jack', 'cx-unknown', '', null, undefined, '__proto__',
+      'constructor']) {
+      assert.deepEqual([mirrorFor('L', fig), mirrorFor('R', fig)], [true, false], String(fig));
+    }
   });
+
+test('each side: the side each figure is drawn on, read from its drawing (the rig\'s near limbs are its right side)',
+  () => {
+    const at = (fig, u) => figureById(fig).solve(u).P;
+    const travel = (fig, point) => {   // how far a body point moves over the loop
+      const xs = [], ys = [];
+      for (let k = 0; k < 48; k += 1) {
+        const p = at(fig, k / 48)[point];
+        xs.push(p[0]);
+        ys.push(p[1]);
+      }
+      return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    };
+    const moves = (fig, point) => (travel(fig, `${point}N`) > travel(fig, `${point}F`) + 1 ? 'N' : 'F');
+    // the limb that names each figure's side, N (near) or F (far)
+    const named = {
+      'reverse-lunge': at('reverse-lunge', 0.55).ankleN[0] > at('reverse-lunge', 0.55).ankleF[0] + 20 ? 'N' : 'F',
+      'side-plank': at('side-plank', 0).elbowF[1] < 6 && at('side-plank', 0).elbowN[1] > 40 ? 'F' : 'N',
+      'dead-bug': moves('dead-bug', 'ankle'),
+      'bird-dog': moves('bird-dog', 'ankle'),
+      'worlds-greatest-stretch': at('worlds-greatest-stretch', 0).ankleN[0] > at('worlds-greatest-stretch', 0).ankleF[0]
+        && moves('worlds-greatest-stretch', 'wrist') === 'N' ? 'N' : 'F',
+      'kneeling-hip-flexor-stretch': at('kneeling-hip-flexor-stretch', 0).kneeN[1]
+        < at('kneeling-hip-flexor-stretch', 0).kneeF[1] - 10 ? 'N' : 'F',
+      'hamstring-stretch': at('hamstring-stretch', 0).ankleN[1] > at('hamstring-stretch', 0).ankleF[1] + 30 ? 'N' : 'F',
+      'banded-lateral-walk': moves('banded-lateral-walk', 'ankle'),
+      'one-arm-dumbbell-row': moves('one-arm-dumbbell-row', 'wrist'),
+    };
+    assert.deepEqual(Object.keys(named).sort(), Object.keys(DRAWN_SIDES).sort());
+    for (const [fig, limb] of Object.entries(named)) assert.equal(DRAWN_SIDES[fig], limb === 'N' ? 'R' : 'L', fig);
+    // the walk leads with its right leg out to its right: the near ankle (the image's left in a front view) moves left
+    assert.equal(figureById('banded-lateral-walk').view, 'front');
+    assert.ok(at('banded-lateral-walk', 0.35).ankleN[0] < at('banded-lateral-walk', 0).ankleN[0] - 8);
+    assert.equal(figureById('side-plank').view, 'front');
+  });
+
+test('each side in the player: the stage and the next-up still work the named side, left then right (PL-1)', () => {
+  const work = (ex, side) => (s) => s.step?.kind === 'work' && s.step.ex === ex && s.step.side === side
+    && s.phase === 'work';
+  // a side view: Stretch after riding's hamstring stretch, left mirrored, right as drawn
+  const r = engine('st-stretch');
+  r.until(work('hamstring-stretch', 'L'));
+  assert.deepEqual([r.m().side, r.m().stage.mirror], ['L', true]);
+  r.until(work('hamstring-stretch', 'R'));
+  assert.deepEqual([r.m().side, r.m().stage.mirror], ['R', false]);
+  assert.equal(exerciseById('hamstring-stretch').view, 'side');
+
+  // the side plank, held on its left forearm: left as drawn — also the rest's next-up still before it and, in
+  // landscape, the stage that shows it (D-player check: the walk below cannot tell a figure looked up from one left
+  // out, both read as drawn on their right) — right mirrored (the switch shows the right side's)
+  const c = engine('st-core-10');
+  c.until((s) => s.phase === 'rest' && s.next?.ex === 'side-plank' && s.next.side === 'L');
+  assert.deepEqual([c.m().nextUp.ex, c.m().nextUp.mirror], ['side-plank', false]);
+  const wide = c.m({ width: 844, height: 390 }).stage;
+  assert.deepEqual([wide.show, wide.fig, wide.mirror], [true, 'side-plank', false]);
+  c.until(work('side-plank', 'L'));
+  assert.deepEqual([c.m().side, c.m().stage.mirror], ['L', false]);
+  c.until((s) => s.phase === 'switch');
+  assert.deepEqual([c.m().phase, c.m().side, c.m().stage.mirror], ['switch', 'R', true]);
+  c.until(work('side-plank', 'R'));
+  assert.deepEqual([c.m().side, c.m().stage.mirror], ['R', true]);
+
+  // the band lateral walk, a front view drawn leading with its right leg: left mirrored, right as drawn — in the
+  // rest's next-up still before it, on the stage, and on the switch between its sides (rep sets that end by themselves)
+  const b = engine('st-band-lower', { repSets: 'auto' });
+  b.until((s) => s.phase === 'rest' && s.next?.ex === 'banded-lateral-walk' && s.next.side === 'L', 1500);
+  assert.deepEqual([b.m().nextUp.ex, b.m().nextUp.mirror], ['banded-lateral-walk', true]);
+  assert.deepEqual([b.m({ width: 844, height: 390 }).stage.show, b.m({ width: 844, height: 390 }).stage.mirror],
+    [true, true]);
+  b.until(work('banded-lateral-walk', 'L'), 1500);
+  assert.deepEqual([b.m().side, b.m().sideLabel, b.m().stage.mirror], ['L', 'Left', true]);
+  b.until((s) => s.phase === 'switch' && s.next?.ex === 'banded-lateral-walk', 1500);
+  assert.deepEqual([b.m().side, b.m().stage.mirror], ['R', false]);
+  b.until(work('banded-lateral-walk', 'R'), 1500);
+  assert.deepEqual([b.m().side, b.m().sideLabel, b.m().stage.mirror], ['R', 'Right', false]);
+  assert.equal(exerciseById('banded-lateral-walk').view, 'front');
+});
 
 test('a "dumbbell or kettlebell" exercise holds the kind the rest of its workout uses (F1 check, Kettlebell 15)', () => {
   const kit = { kinds: ['dumbbell', 'kettlebell'], props: [], bands: [], minibands: [], dumbbells: [4, 6, 8, 10],
