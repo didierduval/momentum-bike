@@ -8,16 +8,21 @@
 //                        a pause, down in 0.57. The calves in the gradient.
 //   burpee               on a mat: squat with the hands flat in front of the feet, heels up; the feet jump back (off
 //                        the mat) to a high plank, hands under the shoulders, heels to shoulders in one line; back in
-//                        to the same squat, then up into a jump, arms overhead, and a soft landing. The arms are posed
-//                        by angle and the upper body holds still while the legs move, so the palms stay planted.
-//                        Stand → plank (the end pose, the key farthest from standing) is the tempo's "down".
+//                        to the same squat, then up into a jump, arms overhead, and a soft landing. 2.1 polish: the
+//                        shoulder is pinned and the arms are posed in world directions, so the squat and both hops,
+//                        which share them, keep the palms exactly planted, and the hips pike up above the shoulders
+//                        mid-hop (the knees pass 8+ above the mat, never kneeling); the jump leaves from a push-off,
+//                        the legs straight with the toes still on the mat. Stand → plank (the end pose, the key
+//                        farthest from standing) is the tempo's "down".
 //   banded-squat         2.0's hips-back squat (thighs level, trunk 40° at the bottom), the fists held at the front of
 //                        the shoulders; a band from under the middle of the feet to each fist, the near strand over the
 //                        legs, taut at the bottom and twice its length standing. Only the glutes in the gradient, so
 //                        the band shows over the thighs.
 //   banded-glute-bridge  2.0's glute bridge (the upper back rolling on the mat, heels pinned, the hips up 8 to one line
-//                        with the shoulders and knees) with a mini-band from knee to knee, drawn in front and stretched
-//                        at every phase; the top is held, the tempo adds its 2 s squeeze.
+//                        with the shoulders and knees) with a mini-band around the thighs just above the knees: a cuff
+//                        across the near thigh a fifth of the way from the knee to the hip, its ends just past the
+//                        thigh's outline (the rig's part-way band ends, 2.1 polish; the far thigh is behind it), drawn
+//                        in front and taut at every phase; the top is held, the tempo adds its 2 s squeeze.
 
 import { ankleFromHeel } from './rig.js';
 
@@ -29,14 +34,19 @@ const freeze = (o) => {
 };
 
 const CALF_TOP = { trunk: 86, abs: { foot: -42 } };
-// The burpee's arm angles put the wrist on the mat at (38, 4.2), the palm flat (wr = −forearm), in the squat and the
-// plank; the hop keeps the squat's upper body. Its ankle targets keep the toe circle on the mat at x 11 (heels up).
-const CROUCH = { x: 8, y: 34, trunk: 4, sh: 81.9, el: 9.4, wr: 84.7 };
-const DOWN = { ...CROUCH, ik: { leg: [4.4, 10.5] }, abs: { foot: -36 } };
-const HOP = { ...CROUCH, ik: { leg: [-30, 22] }, abs: { foot: -110 } };
-const PLANK = { x: 16.3, y: 26.3, trunk: 17.7, neck: 10, sh: 57.6, el: 5, wr: 99.7, ik: { leg: [-29.4, 11.7] },
-  abs: { foot: -48 } };
-const AIR = { y: 62, sh: 160, el: 15, ik: { leg: [1.4, 14.2] }, abs: { foot: -40 } };
+// The burpee: `pin` places the shoulder, the arms' world directions (abs uarm, farm, hand) put the wrist on the mat at
+// (38, 4.2), the palm flat, in the squat (the base) and the plank; the hop (thigh −103°, knee 72°) keeps the squat's
+// shoulder and arms, its trunk at −12° lifting the hips 6 above the shoulder. Its ankle targets keep the toe circle on
+// the mat at x 11 (heels up) in the squat and the push-off, legs straight on the toes before the flight.
+const STAND = { pin: ['sho', 1.4, 83.1], trunk: 90, abs: { uarm: -102, farm: -72, hand: -72, foot: 0 },
+  ik: { leg: ankleFromHeel(0, MAT) } };
+const HOP = { trunk: -12, abs: { foot: -120 }, ik: { leg: [-20.8, 16.9] } };
+const PLANK = { pin: ['sho', 44.9, 35.4], trunk: 17.7, neck: 10, abs: { uarm: -104.7, farm: -99.7, foot: -48 },
+  ik: { leg: [-29.4, 11.7] } };
+const PUSH = { pin: ['sho', 4.7, 88.4], trunk: 86, abs: { uarm: 40, farm: 55, hand: 55, foot: -45 },
+  ik: { leg: [5.6, 11.4] } };
+const AIR = { pin: ['sho', 1.4, 91.8], trunk: 90, abs: { uarm: 70, farm: 85, hand: 85, foot: -40 },
+  ik: { leg: [3.4, 14.2] } };
 const SQ_TOP = { x: 1.4, y: 51.55, trunk: 90 }, SQ_LOW = { x: -10.6, y: 23.6, trunk: 50, neck: -14 };
 const BR_LOW = { trunk: 184.5 }, BR_TOP = { trunk: 205, abs: { uarm: -2.6 } };
 
@@ -51,9 +61,10 @@ export const POSES = freeze([
   {
     id: 'burpee', dur: 3000, focus: ['thigh', 'chest'],
     props: [{ type: 'floor' }, { type: 'mat', x0: -44, x1: 54, h: MAT }],
-    base: { x: 1.4, y: 53.1, hands: 'flat', sh: -12, el: 30, ik: { leg: ankleFromHeel(0, MAT) }, abs: { foot: 0 } },
-    keys: [[0, {}], [0.05, {}], [0.18, DOWN], [0.245, HOP], [0.31, PLANK], [0.41, PLANK], [0.47, HOP], [0.53, DOWN],
-      [0.72, AIR], [0.87, { y: 49 }]],
+    base: { pin: ['sho', 37.9, 36.1], trunk: 4, hands: 'flat', abs: { uarm: -94, farm: -85, hand: 0, foot: -36 },
+      ik: { leg: [4.4, 10.5] } },
+    keys: [[0, STAND], [0.05, STAND], [0.18, {}], [0.235, HOP], [0.31, PLANK], [0.41, PLANK], [0.47, HOP], [0.53, {}],
+      [0.665, PUSH], [0.72, AIR], [0.87, { ...STAND, pin: ['sho', 1.4, 79] }]],
   },
   {
     id: 'banded-squat', dur: 3000, focus: ['pelvis'],
@@ -66,7 +77,8 @@ export const POSES = freeze([
   {
     id: 'banded-glute-bridge', dur: 4000, focus: ['pelvis'], box: [-60, -7, 100, 75],
     props: [{ type: 'floor' }, { type: 'mat', x0: -57, x1: 37, h: MAT },
-      { type: 'band', from: 'kneeN', to: 'kneeF', rest: 4, w: 3.4, z: 'front' }],
+      { type: 'band', from: ['kneeN', 'hipN', 0.2, -4.2], to: ['kneeN', 'hipN', 0.2, 4.2], rest: 6.8, w: 3.4,
+        z: 'front' }],
     base: { pin: ['chestLow', -30, MAT], headRest: MAT, hands: 'flat', abs: { foot: 0, hand: 0, uarm: -9.6, farm: -2 },
       ik: { leg: ankleFromHeel(20, MAT) } },
     keys: [[0, BR_LOW], [0.06, BR_LOW], [0.37, BR_TOP], [0.56, BR_TOP], [0.9, BR_LOW]],

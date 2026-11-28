@@ -2,11 +2,13 @@
 // standing dumbbell shoulder press, dumbbell biceps curl. Each entry is a PoseDef of js/figure/rig.js, the frozen
 // format (figure id = exercise id): no copy (names and tips are ex.<id>.* keys) and no form checks (they live in
 // tests/figure-checks-dumbbell.mjs). js/figure/poses.js registers them; the frozen list is tests/exercises-2-1.mjs.
-// Side views, a dumbbell in each fist (the rig draws it side-on, the handle across the fist: a neutral grip, palms
-// facing). u = 0 starts the held start pose, the end pose is held at 0.36–0.44: up in 0.3 of the loop, down in 0.56
-// (≈ 1 s and 2 s at the reference tempo, 2 s down and 1 s up). The presses keep the far arm right behind the near one
-// (farArm 0, 0), so its dumbbell would sit exactly behind the near one and is left out: two vertical forearms side by
-// side would draw four plates in a row. The curl shows both dumbbells (the far arm keeps the rig's usual shift).
+// Side views, a dumbbell in each fist: the presses' drawn side-on (the handle across the fist: a neutral grip, palms
+// facing), the curl's end-on (grip 'end', 2.1 polish: palms up, the handle points at the viewer, so each hand shows
+// a plate's disc). u = 0 starts the held start pose, the end pose is held at 0.36–0.44: up in 0.3 of the loop, down in
+// 0.56 (≈ 1 s and 2 s at the reference tempo, 2 s down and 1 s up). The presses keep the far arm right behind the near
+// one (farArm 0, 0), so its dumbbell would sit exactly behind the near one and is left out: two vertical forearms side
+// by side would draw four plates in a row. The curl shows both dumbbells (the far arm keeps the rig's usual shift): the
+// near plate over the near hand, the far one over the far hand and under the far leg and the body (its own layer).
 
 import { ankleFromHeel } from './rig.js';
 
@@ -51,11 +53,14 @@ export const POSES = freeze([
       [0.81, SP_LOW]],
   },
   // Standing tall, the upper arms still at the sides of the waist; only the elbows bend, from the arms long by the
-  // thighs to the dumbbells at the shoulders, the wrists straight; lowered in about twice the time.
+  // thighs to the dumbbells at the shoulders, the wrists straight, palms up (the plates seen end-on); lowered in about
+  // twice the time.
   {
     id: 'bicep-curl', dur: 3000, focus: ['uarm'], mass: { dumbbells: 0.16 },
+    order: ['back', 'farArm', 'farPlate', 'farLeg', 'torso', 'head', 'nearLeg', 'mid', 'nearArm', 'front'],
     props: [{ type: 'floor' }, { type: 'shadow', at: 5 },
-      { type: 'dumbbell', hand: 'fistF', far: true, z: 'back' }, { type: 'dumbbell', hand: 'fistN', z: 'mid' }],
+      { type: 'dumbbell', hand: 'fistF', far: true, grip: 'end', z: 'farPlate' },
+      { type: 'dumbbell', hand: 'fistN', grip: 'end', z: 'front' }],
     base: { ...STAND, el: 8, abs: { foot: 0, uarm: -88 } },
     keys: [[0, {}], [0.06, {}], [0.36, { el: 138 }], [0.44, { el: 138 }]],
   },

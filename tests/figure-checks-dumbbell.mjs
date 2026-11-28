@@ -24,17 +24,20 @@
 //     standing-dumbbell-press  Dumbbells at the shoulders · Press overhead, arms by the ears · Squeeze the glutes,
 //                              ribs down
 //     bicep-curl               Elbows pinned to your sides · Curl up, palms up · No swinging, lower slowly
-// The rig draws a dumbbell side-on (the handle across the fist, a neutral grip), so "palms up" cannot be drawn: the
-// curl's rows check the curl itself. The standing press is the neutral-grip press that drawing shows: the elbows in
-// front at the start, the dumbbells in front of the shoulders, clear of the face (elbows out at the sides would put the
-// near dumbbell over the face). The presses keep the forearm vertical while the upper arm turns toward the viewer;
+// The rig draws a dumbbell side-on (the handle across the fist, a neutral grip) or, with grip 'end' (2.1 polish),
+// end-on: the handle points at the viewer, so one plate shows as a disc over the fist — a curl with the palms up. The
+// curl's "palms up" rows read the grip from the drawn outline (pathPoints, bellShape): a round plate the size of one,
+// its bore a hole, nothing of the handle past its rim; a side-on dumbbell, a hammer curl, fails them. The standing
+// press stays the neutral-grip press the side-on drawing shows: the elbows in front at the start, the dumbbells in
+// front of the shoulders, clear of the face (elbows out at the sides, as palms forward has them, put the near plate
+// over the face, end-on or side-on). The presses keep the forearm vertical while the upper arm turns toward the viewer;
 // the forearm's tilt is undone, so J.elFwd = −(the upper arm's tilt) — a straight 3D hinge, not a bend the wrong way —
 // and their specs widen the side view's elFwd range to −70 (the 3D elbow angle stays in 0–150).
 // Pure checks (`genericChecks`, `dumbbellChecks`, `specChecks`, `tipChecks`, `report` return rows, so a browser page can
 // show them). Under Node the file also registers its node:test tests; tests/figure.test.mjs imports every
 // tests/figure-checks-<pack>.mjs, so they run in the suite. Alone: node --test tests/figure-checks-dumbbell.mjs
 // (`node tests/figure-checks-dumbbell.mjs --table` prints every row).
-import { define, checkPoseDef, keyPhases, fit, frame, outline, B, util, ex } from '../js/figure/rig.js';
+import { define, checkPoseDef, keyPhases, fit, frame, outline, B, util, ex, PROPS } from '../js/figure/rig.js';
 import { POSES } from '../js/figure/poses-dumbbell.js';
 import { CATALOGUE } from '../js/core/exercises.js';
 import { STRINGS } from '../js/ui/strings.js';
@@ -76,7 +79,9 @@ const SIDES = ['N', 'F'];
 const PROP_TYPES = ['floor', 'shadow', 'mat', 'dumbbell'];
 const PARTS = ['uarm', 'farm', 'hand', 'thigh', 'shin', 'foot', 'pelvis', 'chest', 'neck', 'head'];
 const R_ELBOW = Math.max(B.rUarm[1], B.rFarm[0]);          // the elbow's circle (the capsules' shared end)
-const PLATE = Object.freeze({ at: 7.6, w: 4.8, h: 10.6, r: 1.7 }); // rig.js PROPS.dumbbell: a plate at each end
+// rig.js PROPS.dumbbell: a plate at each end; seen end-on (grip 'end') a disc of the plate's half height, its bore 1.5
+const PLATE = Object.freeze({ at: 7.6, w: 4.8, h: 10.6, r: 1.7, end: 5.3, bore: 1.5 });
+const endOn = (pr) => pr?.grip === 'end';
 const KO = 1.6; // the knockout outline's outer half: css/figure.css .fig .ko, stroke-width 3.2px in drawing units
 /**
  * The least share of the head in view (headInView): at the start, and at the end — where an arm by the ear crosses the
@@ -130,12 +135,13 @@ const angle3 = (p, q) => Math.acos(Math.max(-1, Math.min(1, p[0] * q[0] + p[1] *
 const flex3 = (s, k) => angle3(v3(s.A['uarm' + k], s.T['uarm' + k]), v3(s.A['farm' + k], s.T['farm' + k]));
 /**
  * The drawn dumbbell's plates as the rig draws them (rig.js PROPS.dumbbell): eight corner circles [x, y, r] of the two
- * rounded plates, around the hand's drawn point, square to its forearm.
+ * rounded plates, around the hand's drawn point, square to its forearm; seen end-on, the one disc.
  * @param {object} s a solved pose @param {object} fig its figure @param {object} pr a dumbbell prop
  * @returns {[number, number, number][]}
  */
 export function plateCircles(s, fig, pr) {
   const k = pr.hand || 'fistN', h = drawn(s, fig, k), a = s.A['farm' + (/F$/.test(k) ? 'F' : 'N')] + 90;
+  if (endOn(pr)) return [[...h, PLATE.end]];
   const dx = PLATE.w / 2 - PLATE.r, dy = PLATE.h / 2 - PLATE.r, out = [];
   for (const c of [-PLATE.at, PLATE.at]) {
     for (const x of [c - dx, c + dx]) for (const y of [-dy, dy]) out.push([...loc(h, a, x, y), PLATE.r]);
@@ -162,7 +168,7 @@ function plateGap(p, c, a) {
  */
 export function headInView(s, fig) {
   const P = s.P, h = P.head, R = B.headR, f = P.fistN, a = s.A.farmN + 90;
-  const bell = propsOf(fig, 'dumbbell').some((p) => p.hand === 'fistN');
+  const bell = propsOf(fig, 'dumbbell').find((p) => p.hand === 'fistN');
   let all = 0, seen = 0;
   for (let i = -16; i <= 16; i += 1) {
     for (let j = -16; j <= 16; j += 1) {
@@ -171,7 +177,8 @@ export function headInView(s, fig) {
       all += 1;
       const gaps = [capsuleGap(p, P.shoN, B.rUarm[0], P.elbowN, B.rUarm[1]),
         capsuleGap(p, P.elbowN, B.rFarm[0], P.wristN, B.rFarm[1]), dist(p, f) - B.fist];
-      if (bell) {
+      if (endOn(bell)) gaps.push(dist(p, f) - PLATE.end); // the plate seen end-on: a disc over the fist
+      else if (bell) {
         gaps.push(capsuleGap(p, loc(f, a, -6, 0), 1.5, loc(f, a, 6, 0), 1.5), plateGap(p, loc(f, a, -PLATE.at, 0), a),
           plateGap(p, loc(f, a, PLATE.at, 0), a));
       }
@@ -180,6 +187,72 @@ export function headInView(s, fig) {
   }
   return seen / all;
 }
+
+/** An SVG arc of a circle from a to b (screen coordinates), as points every 10° at most (SVG's arc rules, F.6.5). */
+function arcPoints(a, b, r, large, sweep) {
+  const hx = (a[0] - b[0]) / 2, hy = (a[1] - b[1]) / 2, d2 = hx * hx + hy * hy;
+  if (d2 < 1e-12) return [b];
+  const R = Math.max(r, Math.sqrt(d2)), k = (large !== sweep ? 1 : -1) * Math.sqrt(Math.max(0, (R * R - d2) / d2));
+  const cx = k * hy + (a[0] + b[0]) / 2, cy = -k * hx + (a[1] + b[1]) / 2, t0 = Math.atan2(a[1] - cy, a[0] - cx);
+  let dt = Math.atan2(b[1] - cy, b[0] - cx) - t0;
+  if (sweep && dt < 0) dt += 2 * Math.PI;
+  if (!sweep && dt > 0) dt -= 2 * Math.PI;
+  const n = Math.max(2, Math.ceil(Math.abs(dt) / (Math.PI / 18)));
+  return Array.from({ length: n }, (_, j) => {
+    const t = t0 + (dt * (j + 1)) / n;
+    return [cx + R * Math.cos(t), cy + R * Math.sin(t)];
+  });
+}
+/**
+ * The outline of a path as the rig writes it (M, L, H, V, A, a, Z): each subpath's points in the world (y up), the
+ * arcs sampled.
+ * @param {string} d @returns {[number, number][][]}
+ */
+export function pathPoints(d) {
+  const tok = d.match(/[MLHVAaZ]|-?(?:\d+\.?\d*|\.\d+)/g) || [], subs = [], num = () => Number(tok[i++]);
+  let i = 0, cmd = '', p = [0, 0], start = p, cur = null;
+  while (i < tok.length) {
+    if (/^[A-Za-z]$/.test(tok[i])) cmd = tok[i++];
+    else if (!cmd) throw new Error(`path: a number without a command at ${i}`);
+    if (cmd === 'M') { p = start = [num(), num()]; subs.push(cur = [p]); cmd = 'L'; }
+    else if (cmd === 'L') cur.push(p = [num(), num()]);
+    else if (cmd === 'H') cur.push(p = [num(), p[1]]);
+    else if (cmd === 'V') cur.push(p = [p[0], num()]);
+    else if (cmd === 'A' || cmd === 'a') {
+      const r = num(); i += 2;
+      const large = num(), sweep = num(), q = [num(), num()], b = cmd === 'a' ? [p[0] + q[0], p[1] + q[1]] : q;
+      cur.push(...arcPoints(p, b, r, large, sweep));
+      p = b;
+    } else if (cmd === 'Z') { p = start; cmd = ''; } else throw new Error(`path: command ${cmd}`);
+  }
+  return subs.map((s) => s.map(([x, y]) => [x, -y]));
+}
+/**
+ * The dumbbell of a prop as drawn at a solved pose (rig.js PROPS.dumbbell's outline, read back from its path data),
+ * in its forearm's frame around the drawn fist: its extents along the forearm and across it (the handle's way,
+ * side-on), the farthest drawn point, its centre's offset from the fist, its subpaths, and whether one winds the other
+ * way (a hole: the plate's bore).
+ * @param {object} s a solved pose @param {object} fig its figure @param {object} pr a dumbbell prop
+ * @returns {{ along: number, across: number, reach: number, offset: number, parts: number, hole: boolean }}
+ */
+export function bellShape(s, fig, pr) {
+  const k = pr.hand || 'fistN', h = drawn(s, fig, k), a = s.A['farm' + (/F$/.test(k) ? 'F' : 'N')] * D;
+  const subs = pathPoints(PROPS.dumbbell(pr, s, fig, [0, 0, 1, 1], 'x')[1].a.d), pts = subs.flat();
+  const along = pts.map(([x, y]) => (x - h[0]) * Math.cos(a) + (y - h[1]) * Math.sin(a));
+  const across = pts.map(([x, y]) => (y - h[1]) * Math.cos(a) - (x - h[0]) * Math.sin(a));
+  const mid = (v) => (Math.max(...v) + Math.min(...v)) / 2;
+  const area = (q) => q.reduce((t, p, j) => t + p[0] * q[(j + 1) % q.length][1] - q[(j + 1) % q.length][0] * p[1], 0);
+  const turns = subs.map((q) => Math.sign(area(q)));
+  return { along: spanOf(along), across: spanOf(across), reach: Math.max(...pts.map((p) => dist(p, h))),
+    offset: Math.hypot(mid(along), mid(across)), parts: subs.length, hole: turns.some((x) => x !== turns[0]) };
+}
+/** The near dumbbell's drawn outline, as wide across its forearm as along it: 1 for a round plate seen end-on. */
+const plateRound = (s, fig) => {
+  const pr = propsOf(fig, 'dumbbell').find((p) => p.hand === 'fistN');
+  if (!pr) return NaN;
+  const b = bellShape(s, fig, pr);
+  return b.across / b.along;
+};
 
 // ── measures (sol, fig, ctx) → number | boolean, for CHECKS and the tips ────────────────────────────────────────────
 /** Measures of this pack's phase checks (the shared harness reads them from each spec's `measures`). */
@@ -203,6 +276,7 @@ export const MEASURES = Object.freeze({
     return e[1] <= h[1] ? Infinity : p[0] + ((h[1] - p[1]) / (e[1] - p[1])) * (e[0] - p[0]) - h[0];
   },
   headInView: (s, fig) => headInView(s, fig),                           // share of the head in view, 0–1
+  plateRound,                                                           // the near dumbbell as drawn: 1 seen end-on
   // both hands hold a dumbbell and move together: the largest joint difference of the two arms, deg
   armsInStep: (s) => Math.max(...['sh', 'el', 'wr', 'shFwd', 'elFwd'].map((j) => Math.abs(wrap(s.J[j + 'N'] - s.J[j + 'F'])))),
 });
@@ -237,7 +311,7 @@ export const CHECKS = freezeSpec({
     end: { at: BC.end, elN: [125, 145], elF: [125, 145], fistAboveShoulder: [-10, 0], fistOverShoulder: [6, 16],
       headInView: [HEAD_IN_VIEW.end, 1] },
     all: { trunk: [89.9, 90.1], neck: [-1, 1], hipN: [0, 5], kneeN: [0, 10], uarmWorld: [-95, -82], elbowToWaist: [0, 3],
-      wrN: [-5, 5], wrF: [-5, 5], armsInStep: [0, 1e-6] } },
+      wrN: [-5, 5], wrF: [-5, 5], armsInStep: [0, 1e-6], plateRound: [0.97, 1.03] } },
 });
 
 // ── rows ──────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -371,10 +445,21 @@ export function dumbbellChecks(def) {
   const { rows, range, span, truth } = rowsFor();
   const G = 'dumbbells', fig = define(def), S = sample(fig), bells = propsOf(fig, 'dumbbell');
   const near = bells.find((p) => p.hand === 'fistN'), farBell = bells.find((p) => p.hand === 'fistF');
-  truth(G, 'the near dumbbell in the near fist, over the body and under the near arm (the fist wraps the handle)',
-    !!near && near.z === 'mid' && !near.far);
+  const layer = (pr) => fig.order.indexOf(pr.z || 'back'), at = (name) => fig.order.indexOf(name);
+  if (endOn(near)) { // seen end-on, the near plate is nearer the viewer than the hand that holds its handle
+    truth(G, 'the near dumbbell in the near fist, seen end-on: its plate over the near hand (drawn after the near arm)',
+      !near.far && layer(near) > at('nearArm'), `${near.z} in ${fig.order.join(' ')}`);
+  } else {
+    truth(G, 'the near dumbbell in the near fist, over the body and under the near arm (the fist wraps the handle)',
+      !!near && near.z === 'mid' && !near.far);
+  }
   const apart = S.map((s) => dist(drawn(s, fig, 'fistF'), s.P.fistN)); // the far fist as drawn, from the near one
-  if (farBell) {
+  if (endOn(farBell)) {
+    truth(G, 'the far dumbbell in the far fist, in the far tone, seen end-on: its plate over the far hand, under the ' +
+      'far leg and the body (drawn after the far arm, before the far leg and the torso)', farBell.far === true &&
+      layer(farBell) > at('farArm') && layer(farBell) < Math.min(at('farLeg'), at('torso')), `${farBell.z}`);
+    range(G, 'and it shows: the far fist drawn apart from the near one (least distance)', Math.min(...apart), 4, 12);
+  } else if (farBell) {
     truth(G, 'the far dumbbell in the far fist, behind the body, in the far tone', farBell.far === true && farBell.z === 'back');
     range(G, 'and it shows: the far fist drawn apart from the near one (least distance)', Math.min(...apart), 4, 12);
   } else {
@@ -540,6 +625,19 @@ const TIPS = {
     for (const k of SIDES) t.span(CURL, `wrist ${k} straight, every phase (no wrist curl)`, S.map((s) => s.J['wr' + k]), -5, 5);
     inStep(t, CURL, S);
     t.truth(CURL, 'a dumbbell in each hand, both shown', propsOf(fig, 'dumbbell').length === 2);
+    // palms up: in a side view the handle points at the viewer, so each hand shows a plate end-on (rig.js grip 'end');
+    // a dumbbell drawn side-on is a neutral grip, a hammer curl. Read back from the drawn outline, every phase.
+    const bells = propsOf(fig, 'dumbbell'), shapes = S.flatMap((s) => bells.map((pr) => bellShape(s, fig, pr)));
+    t.truth(CURL, 'palms up: each dumbbell held end-on, its handle pointing at the viewer (grip)',
+      bells.length === 2 && bells.every(endOn), bells.map((p) => p.grip ?? 'side-on').join(' '));
+    t.span(CURL, 'as drawn, every phase: one round plate in each hand, as wide across the forearm as along it (ratio)',
+      shapes.map((b) => b.across / b.along), 0.97, 1.03);
+    t.span(CURL, 'a plate\'s size (its drawn diameter)', shapes.map((b) => Math.max(b.across, b.along)), 10, 11.2);
+    t.span(CURL, 'centred on the fist (offset)', shapes.map((b) => b.offset), 0, 0.1);
+    t.span(CURL, 'the handle hidden: nothing drawn past the plate\'s rim (farthest point from the fist)',
+      shapes.map((b) => b.reach), 0, 5.5);
+    t.truth(CURL, 'a plate, not a ball: its bore drawn, a hole in the middle',
+      shapes.every((b) => b.parts === 2 && b.hole));
     t.span(SLOW, 'no swinging: the trunk upright (deg), every phase', S.map((s) => s.A.trunk), 89.9, 90.1);
     t.range(SLOW, 'no swinging: the trunk never rocks (its angle\'s span)', spanOf(S.map((s) => s.A.trunk)), 0, 0.01);
     still(t, SLOW, S, ['hip', 'sho', 'head'], 'no swinging: the body still');
@@ -640,8 +738,8 @@ if (globalThis.process?.versions?.node) {
       test(`${def.id}: ${group}`, () => assert.deepEqual(failing(rows.filter((r) => r.group === group)), []));
     }
   }
-  test('bad form fails: fourteen wrong poses (elbows short of the floor, an arched back, swinging elbows, a dumbbell over ' +
-    'the face …), each by its tip and its CHECKS', () => {
+  test('bad form fails: sixteen wrong poses (elbows short of the floor, an arched back, swinging elbows, a dumbbell ' +
+    'over the face, a hammer curl …), each by its tip and its CHECKS', () => {
     const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
     const deep = (o) => {
       for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v);
@@ -697,6 +795,19 @@ if (globalThis.process?.versions?.node) {
       }), [`${SLOW} · lowering takes longer than the curl (ratio)`]],
       ['a half curl', mutant('bicep-curl', (d) => setKeys(d, [2, 3], { el: 90 })),
         [`${CURL} · end: arm N curled`, 'CHECKS · end@0.4: elN']],
+      // (2.1 polish) the curl as H4 drew it, before the rig could hold a dumbbell end-on: the palms facing in
+      ['the curl with side-on dumbbells: a hammer curl', mutant('bicep-curl', (d) => {
+        delete d.order;
+        d.props = [{ type: 'floor' }, { type: 'shadow', at: 5 },
+          { type: 'dumbbell', hand: 'fistF', far: true, z: 'back' }, { type: 'dumbbell', hand: 'fistN', z: 'mid' }];
+      }), [`${CURL} · palms up: each dumbbell held end-on, its handle pointing at the viewer (grip)`,
+        `${CURL} · as drawn, every phase: one round plate in each hand, as wide across the forearm as along it (ratio)`,
+        `${CURL} · the handle hidden: nothing drawn past the plate's rim (farthest point from the fist)`,
+        `${CURL} · a plate, not a ball: its bore drawn, a hole in the middle`, 'CHECKS · all: plateRound']],
+      ['the curl\'s near plate under the hand, the fist drawn over it', mutant('bicep-curl', (d) => {
+        d.props = d.props.map((p) => (p.type === 'dumbbell' && p.hand === 'fistN' ? { ...p, z: 'mid' } : p));
+      }), ['dumbbells · the near dumbbell in the near fist, seen end-on: its plate over the near hand (drawn after ' +
+        'the near arm)']],
     ];
     try {
       for (const [name, def, want] of cases) {

@@ -4,7 +4,8 @@
 // cubic (smooth, no overshoot, holds stay still, seamless loop) and props — drawn as tapered SVG capsules classed for
 // CSS custom properties, so one drawing serves both themes. S0 copied it from the prototype (figure-proto/rig.js);
 // F4 added the front view, the torso twist, the chair, wall and bench props and keyPhases() — side-view figures
-// without a twist draw exactly as before. Pure: no DOM, no timers — it builds path data and markup strings.
+// without a twist draw exactly as before; 2.1 added a dumbbell seen end-on (grip 'end') and band ends part-way along
+// or across a limb — without them a figure draws as before. Pure: no DOM, no timers — it builds path data and markup.
 // World: y up, floor y = 0, standing figure about 99 tall. Angles in degrees. SIDE VIEW (default): the figure faces
 // +x; joint signs: + is flexion (hip / shoulder: limb forward, knee: shin back, elbow: forearm forward, ankle: toes
 // up, spine / neck: bend forward); N = the near side, F = the far side (drawn lighter and shifted, a slight 3/4 view).
@@ -139,6 +140,10 @@ function ellipse(c, rx, ry, a) { // rx along world angle a
   return `M${pt(p)}${h}${pt(q)}${h}${pt(p)}Z`;
 }
 const box = (x0, y0, x1, y1) => `M${r1(x0)} ${r1(-y0)}V${r1(-y1)}H${r1(x1)}V${r1(-y0)}Z`; // clockwise on screen
+// A band's end part-way (2.1): [a, b, f, y?] is f of the way from point a to point b, then y to the left of the way
+// a → b (along a limb, or across it); a world point [x, y] and a point's name read as before.
+const partWay = (a, b, f, y = 0) => loc([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], angTo(a, b), 0, y);
+const isAlong = (k) => Array.isArray(k) && typeof k[0] === 'string';
 function ik2(p, t, a, b, sign) { // 2-bone IK; sign +1 bends like an elbow, -1 like a knee
   const d = Math.min(a + b - 1e-4, Math.max(Math.abs(a - b) + 1e-4, dist(p, t)));
   const base = angTo(p, t), end = at(p, base, d);
@@ -400,7 +405,8 @@ export function keyPhases(fig) {
   let lift = ['hip', 'sho', 'fistN'].reduce((acc, k) => acc + en.P[k][1] - st.P[k][1], 0);
   const band = (fig.props || []).find((p) => p.type === 'band' && !p.far) || (fig.props || []).find((p) => p.type === 'band');
   if (band) {
-    const len = (s) => { const q = (k) => (Array.isArray(k) ? k : s.P[k]); return dist(q(band.from), q(band.to)); };
+    const q = (s, k) => (isAlong(k) ? partWay(q(s, k[0]), q(s, k[1]), k[2], k[3]) : Array.isArray(k) ? k : s.P[k]);
+    const len = (s) => dist(q(s, band.from), q(s, band.to));
     if (Math.abs(len(en) - len(st)) > 0.5) lift = len(en) - len(st);
   }
   return { start: mid(s0, s1), end: mid(e0, e1), clear: mid(e0, e1), hold: false, s0, s1, e0, e1, first: lift > 0 ? 'up' : 'down' };
@@ -478,7 +484,8 @@ function layerEls(name, parts, fig, uid) {
   return [el('path', { class: 'ko', d: all }), el('path', { class: far ? 'far' : 'ink', d: base }),
     el('path', { class: far ? 'brf' : 'br', fill: `url(#${uid}b)`, d: br })];
 }
-const pointOf = (sol, fig, k) => { // a body point by name, far-side points shifted like the far limbs
+const pointOf = (sol, fig, k) => { // a body point by name, far-side points shifted like the far limbs; or part-way
+  if (isAlong(k)) return partWay(pointOf(sol, fig, k[0]), pointOf(sol, fig, k[1]), k[2], k[3]);
   if (Array.isArray(k)) return k;
   const p = sol.P[k], o = /^(sho|elbow|wrist|fist|fingers)F$/.test(k) ? farArmOff(fig, sol) : /F$/.test(k) ? farLegOff(fig) : [0, 0];
   return [p[0] + o[0], p[1] + o[1]];
@@ -496,8 +503,9 @@ export const PROPS = Object.freeze({
     return [el('path', { class: 'post', d: `M${r1(x - 2.2)} 0V${r1(-top)}H${r1(x + 2.2)}V0Z` }),
       el('path', { class: 'knot', d: capsule([x - 2.5, pr.y], 2.1, [x + 0.5, pr.y], 2.1) })];
   },
-  band: (pr, sol, fig, vb, uid) => { // elastic: sags when slack, thins when stretched
-    const o = pr.far && Array.isArray(pr.from) ? farArmOff(fig, sol) : [0, 0], a0 = pointOf(sol, fig, pr.from);
+  band: (pr, sol, fig, vb, uid) => { // elastic: sags when slack, thins when stretched; ends: points, part-way or world
+    const o = pr.far && Array.isArray(pr.from) && !isAlong(pr.from) ? farArmOff(fig, sol) : [0, 0];
+    const a0 = pointOf(sol, fig, pr.from);
     const a = [a0[0] + o[0], a0[1] + o[1]], b = pointOf(sol, fig, pr.to), d = dist(a, b), L = pr.rest; // far strand: anchor shifts too
     const sag = d < L ? Math.sqrt((3 * d * (L - d)) / 8) : 0, w = (pr.w || 2.8) * Math.sqrt(L / Math.max(d, L));
     const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 2 * sag];
@@ -511,11 +519,15 @@ export const PROPS = Object.freeze({
     return [el('path', { class: 'ko kring', d: ring }), el('path', { class: 'ko', d: bell }),
       el('path', { class: 'ring', stroke: `url(#${uid}b)`, d: ring }), el('path', { class: 'br', fill: `url(#${uid}b)`, d: bell })];
   },
-  dumbbell: (pr, sol, fig, vb, uid) => { // neutral grip: handle across the fist, plates at both ends
+  dumbbell: (pr, sol, fig, vb, uid) => { // neutral grip: handle across the fist, plates at both ends; grip 'end' (2.1):
+    // the handle points at the viewer (palms up or down in a side view), so one plate is seen end-on, a disc centred on
+    // the fist, the handle hidden behind it, its bore a hole the knockout's outline fills (z 'front': over the hand)
     const h = pointOf(sol, fig, pr.hand || 'fistN'), s = pr.hand && /F$/.test(pr.hand) ? 'F' : 'N';
     const a = sol.A['farm' + s] + 90, k = pr.far ? 'brf' : 'br';
     const head = (x) => rrect(loc(h, a, x, 0), a, 4.8, 10.6, 1.7);
-    const d = capsule(loc(h, a, -6, 0), 1.5, loc(h, a, 6, 0), 1.5) + head(-7.6) + head(7.6);
+    const d = pr.grip === 'end' // the disc, then its bore (sweep flag 0: counter-clockwise, so a hole)
+      ? circle(h, 5.3) + `M${r1(h[0] - 1.5)} ${r1(-h[1])}a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0Z`
+      : capsule(loc(h, a, -6, 0), 1.5, loc(h, a, 6, 0), 1.5) + head(-7.6) + head(7.6);
     return [el('path', { class: 'ko', d }), el('path', { class: k, fill: `url(#${uid}b)`, d })];
   },
   chair: (pr) => { // side profile: x = the seat's front edge, y = its height (25), d = its depth (24); the backrest

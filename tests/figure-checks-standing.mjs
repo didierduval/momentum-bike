@@ -24,21 +24,24 @@
 //                          squeeze for 2 s
 // A side view cannot draw a push across the picture: "Push the knees out" is checked by what the side shows (the knees
 // track forward over the toes, both legs in step), "Press the knees out against the band" by a band that stays taut and
-// steady at every phase. The rig's band ends are body points, and the side view has none on the thigh, so the mini-band
-// joins the two knees as drawn: the closest the rig comes to "just above the knees" (the report's open issue).
+// steady at every phase. The mini-band sits around the thighs just above the knees: a band's end may lie part-way along
+// a limb and across it (rig.js, 2.1 polish), so it is a cuff across the near thigh a fifth of the way up from the knee,
+// the far thigh behind it. Its rows read it as drawn (the rig's own path): square across the thigh, centred on it, as
+// wide as the thigh there, just above the knee; a band from knee to knee lies along the thigh (a patch) and fails them.
 // The burpee's squat folds the hips to about 138°, near the side view's 140° (the hands reach the mat only with the
-// trunk near level, as in a real burpee); its hop keeps the squat's upper body, so the palms stay planted while the
-// legs swing back and in.
-// What the burpee's rows accept (2.1 H2 check, measured): with the hips at the squat's height while the feet jump back
-// and in, the knees pass about 4 above the mat (the tuck reads like kneeling for an instant), and the feet leave the
-// mat gradually from the squat (1 above it at u 0.6, the knees still at 99°) rather than at full extension. Raising
-// the hop's hips moves the angle-posed palms (0.46 at +2, 0.89 at +4, the tolerance 0.3) and a push-off key does not
-// fit the 1 KB pose (994 characters).
+// trunk near level, as in a real burpee); its hop keeps the squat's shoulder and arms, so the palms stay planted while
+// the legs swing back and in.
+// The burpee after the 2.1 polish: H2's hops kept the hips at the squat's height, so the knees passed 4.2 above the
+// mat with the shins up (kneeling for an instant), and its jump lifted the feet gradually from the squat (1 above the
+// mat with the knees still at 99°). Now the shoulder is pinned and the arms posed in world directions, so the hips can
+// pike up mid-hop (above the shoulders) while the palms stay put, the knees passing 8+ above the mat, and the jump
+// leaves from a push-off, the legs straight on the toes. That takes 1,250 characters, so the burpee alone may have
+// 1,400 (MAX_CHARS; tests/figure.test.mjs allows it the same).
 // Pure checks (`genericChecks`, `tipChecks`, `specChecks`, `report` return rows, so a browser page can show them). Under
 // Node the file also registers its node:test tests; tests/figure.test.mjs imports every tests/figure-checks-<pack>.mjs,
 // so they run in the suite. Alone: node --test tests/figure-checks-standing.mjs (`node tests/figure-checks-standing.mjs
 // --table` prints every row).
-import { define, checkPoseDef, keyPhases, fit, frame, B, util, ex } from '../js/figure/rig.js';
+import { define, checkPoseDef, keyPhases, fit, frame, B, util, ex, PROPS } from '../js/figure/rig.js';
 import { POSES } from '../js/figure/poses-standing.js';
 import { CATALOGUE } from '../js/core/exercises.js';
 import { STRINGS } from '../js/i18n/en.js';
@@ -46,7 +49,7 @@ import { EXERCISES_2_1 } from './exercises-2-1.mjs';
 import { MEASURES as SHARED, RANGES, boneError, centreOfMass, checkFigure, lineDev, lowest, pathChars }
   from './figure-checks.mjs';
 
-const { dist, wrap } = util;
+const { dist, wrap, angTo } = util;
 
 /** The figure ids of this file: the frozen 2.1 list's H2 rows (PLAN §8.4 #5, #17, #27, #28). */
 export const FIGURE_IDS = Object.freeze(['calf-raise', 'burpee', 'banded-squat', 'banded-glute-bridge']);
@@ -55,7 +58,8 @@ export const SAMPLES = 240;
 /** Phases inside the held start and end poses (what a rest and the still pair show), and the burpee's other phases. */
 export const PHASES = Object.freeze({
   'calf-raise': Object.freeze({ start: 0.03, end: 0.37 }),
-  burpee: Object.freeze({ start: 0.02, squat: 0.18, hop: 0.245, end: 0.36, back: 0.53, air: 0.72, land: 0.87 }),
+  burpee: Object.freeze({ start: 0.02, squat: 0.18, hop: 0.235, end: 0.36, back: 0.53, push: 0.67, air: 0.72,
+    land: 0.87 }),
   'banded-squat': Object.freeze({ start: 0.04, end: 0.67 }),
   'banded-glute-bridge': Object.freeze({ start: 0.02, end: 0.46 }),
 });
@@ -103,6 +107,11 @@ export const MAT_TOP = 1.6;
  * the mat to overhead in a fifth of the loop as it jumps, the fastest move of the catalogue, and nothing else.
  */
 const MAX_STEP = Object.freeze({ burpee: 6 });
+/**
+ * A pose definition's largest JSON (characters; 1 KB elsewhere): the burpee's eleven keys, the shoulder pinned and the
+ * arms posed in world directions so its hips can pike up mid-hop, need 1,250 (2.1 polish; tests/figure.test.mjs).
+ */
+const MAX_CHARS = Object.freeze({ burpee: 1400 });
 
 const SIDES = ['N', 'F'];
 const PROP_TYPES = ['floor', 'shadow', 'mat', 'band'];
@@ -140,8 +149,14 @@ function pauseShare(fig, pose) {
   });
   return share;
 }
-/** A body point as drawn: in the side view the far limbs are shifted (rig.js farLegOff / farArmOff). */
+/** A band's end part-way (rig.js, 2.1 polish): [a, b, f, y?], f of the way from point a to point b, y to its left. */
+const isAlong = (k) => Array.isArray(k) && typeof k[0] === 'string';
+/** A body point as drawn: in the side view the far limbs are shifted (rig.js farLegOff / farArmOff); or part-way. */
 function drawn(s, fig, k) {
+  if (isAlong(k)) {
+    const a = drawn(s, fig, k[0]), b = drawn(s, fig, k[1]), f = k[2], y = k[3] || 0, L = dist(a, b);
+    return [a[0] + (b[0] - a[0]) * f - ((b[1] - a[1]) / L) * y, a[1] + (b[1] - a[1]) * f + ((b[0] - a[0]) / L) * y];
+  }
   if (Array.isArray(k)) return k;
   const leg = fig.far || [4.5, 1.4], arm = fig.farArm || leg;
   const o = /^(sho|elbow|wrist|fist|fingers)F$/.test(k) ? arm : /F$/.test(k) ? leg : [0, 0];
@@ -149,7 +164,8 @@ function drawn(s, fig, k) {
 }
 /** A band's stretch as drawn (length ÷ rest; the far strand's anchor shifted like the far arm, as the rig draws it). */
 function stretchOf(s, fig, band) {
-  const o = band.far && Array.isArray(band.from) ? (fig.farArm || fig.far || [4.5, 1.4]) : [0, 0];
+  const anchor = band.far && Array.isArray(band.from) && !isAlong(band.from); // a world point: shifted with the far arm
+  const o = anchor ? (fig.farArm || fig.far || [4.5, 1.4]) : [0, 0];
   const a = drawn(s, fig, band.from);
   return dist([a[0] + o[0], a[1] + o[1]], drawn(s, fig, band.to)) / band.rest;
 }
@@ -169,6 +185,7 @@ export const MEASURES = Object.freeze({
   footClear: (s, f, c) => Math.min(...SIDES.flatMap((k) => [s.P['heelC' + k][1] - B.rHeel, s.P['toeC' + k][1] - B.rToe]))
     - c.floorY,
   kneesClear: (s, f, c) => Math.min(s.P.kneeN[1], s.P.kneeF[1]) - B.rThigh[1] - c.floorY,
+  hipsOverShoulders: (s) => s.P.hip[1] - s.P.sho[1],                                    // a pike: the hips the higher
   // the centre of mass over the forefoot: how far it lies ahead of a point 1.5 behind the ball (where the ball rests
   // with the foot flat; the toes stay put)
   comOverBall: (s, f) => centreOfMass(s, f) - (s.P.toeCN[0] - TOE_TO_BALL - 1.5),
@@ -182,6 +199,13 @@ export const MEASURES = Object.freeze({
   hipsBehindHeels: (s) => s.P.heelN[0] - s.P.hip[0],
   // NaN (a failing row) when the figure lost its near band, rather than an exception that also stops the lab's sheet
   bandStretch: (s, f) => { const b = bandOf(f, false); return b ? stretchOf(s, f, b) : NaN; },
+  // (2.1 polish) the near band's angle to the near thigh as drawn, deg: 90 square across it (around the thigh), 0 along
+  bandAcross: (s, f) => {
+    const b = bandOf(f, false);
+    if (!b) return NaN;
+    const a = Math.abs(wrap(angTo(drawn(s, f, b.from), drawn(s, f, b.to)) - angTo(s.P.hipN, s.P.kneeN))) % 180;
+    return a > 90 ? 180 - a : a;
+  },
   shinFromVertical: (s) => Math.max(Math.abs(wrap(s.A.shinN + 90)), Math.abs(wrap(s.A.shinF + 90))),
   symmetric: (s) => Math.max(...['hip', 'knee', 'ankle', 'sh', 'el'].map((j) => Math.abs(s.J[j + 'N'] - s.J[j + 'F']))),
 });
@@ -200,10 +224,12 @@ export const CHECKS = freezeSpec({
     all: { kneeN: [-1, 5], kneeF: [-1, 5], hipN: [-3, 3], bodyLine: [0, 1], neck: [-1, 1] } },
   burpee: { floorY: MAT_TOP, ground: 'once', spine: [-1, 1], measures: MEASURES,
     squat: { at: BP.squat, kneeN: [100, 140], hipN: [110, 140], palmOnSurface: [-0.4, 0.4], handAngle: [-3, 3] },
-    hop: { at: BP.hop, footClear: [4, 20], kneesClear: [1, 20], palmOnSurface: [-0.4, 0.4] },
+    hop: { at: BP.hop, footClear: [4, 20], kneesClear: [7, 20], hipsOverShoulders: [3, 12],
+      palmOnSurface: [-0.4, 0.4] },
     plank: { at: BP.end, bodyLine: [0, 1.5], kneeN: [-1, 6], hipN: [-4, 4], elN: [0, 10], wristBehindSho: [0, 11],
       toeOnSurface: [-0.4, 0.4], palmOnSurface: [-0.4, 0.4], chestGap: [15, 30] },
     back: { at: BP.back, palmOnSurface: [-0.4, 0.4], kneeN: [100, 140] },
+    push: { at: BP.push, kneeN: [0, 20], toeOnSurface: [-0.4, 0.4] },
     air: { at: BP.air, lowest: [2, 8], hipN: [-2, 10], kneeN: [0, 15], fistsOverhead: [5, 30] },
     land: { at: BP.land, kneeN: [25, 70], toeOnSurface: [-0.4, 0.4] } },
   'banded-squat': { feetFixed: true, balance: true, bandTaut: true, spine: [-1, 1], measures: MEASURES,
@@ -216,7 +242,7 @@ export const CHECKS = freezeSpec({
     rise: { hip: [BR.start, BR.end, 8, 12] },
     bottom: { at: BR.start, buttGap: [0, 1.5] },
     top: { at: BR.end, hipN: [-6, 6], kneeN: [85, 105], hipOffLine: [0, 1.5] },
-    all: { bandStretch: [1.1, 1.5], symmetric: [0, 0.01] } },
+    all: { bandStretch: [1.1, 1.5], symmetric: [0, 0.01], bandAcross: [80, 90] } },
 });
 
 // ── the app's tips, by key ────────────────────────────────────────────────────────────────────────────────────────
@@ -296,7 +322,9 @@ export function genericChecks(def) {
     (def.focus || []).join(' ') || 'none');
   truth(G, 'no copy in a pose (names and tips are ex.<id>.* keys)',
     ['name', 'kit', 'dose', 'cues', 'check', 'label'].every((k) => !(k in def)));
-  range(G, 'pose definition, characters of JSON (≤ 1 KB raw)', JSON.stringify(def).length, 1, 1024);
+  const most = MAX_CHARS[def.id] ?? 1024;
+  range(G, `pose definition, characters of JSON (≤ ${most === 1024 ? '1 KB' : most} raw)`, JSON.stringify(def).length,
+    1, most);
   truth(G, 'deep-frozen', isDeepFrozen(def));
 
   const fig = define(def), S = sample(fig), ph = keyPhases(fig), spec = CHECKS[def.id] || {};
@@ -422,8 +450,10 @@ const TIPS = {
     t.range(DOWN, 'the feet jump back: off the mat on the way (lowest foot point mid-jump)', M.footClear(hop, fig, c),
       4, 20);
     t.range(DOWN, 'the feet land far back (toes behind their standing spot)', a.P.toeCN[0] - pl.P.toeCN[0], 30, 45);
-    t.span(DOWN, 'the knees never touch the mat while the hands are down (their lowest point)',
-      floor.map((s) => M.kneesClear(s, fig, c)), 1, 99);
+    t.span(DOWN, 'the knees well off the mat while the hands are down, never kneeling in the hops (their lowest point)',
+      floor.map((s) => M.kneesClear(s, fig, c)), 7, 99);
+    t.range(DOWN, 'mid-hop the hips pike up above the shoulders, so the knees clear the mat (hip − shoulder height)',
+      M.hipsOverShoulders(hop), 3, 12);
     t.truth(DOWN, 'the way down (stand → plank) is the tempo\'s "down"', ph.first === 'down', ph.first);
     t.range(DOWN, 'the way down takes about a third of the moving time (the tempo\'s 1 s of 3)',
       (ph.e0 - ph.s1) / (1 - (ph.s1 - ph.s0) - (ph.e1 - ph.e0)), 0.25, 0.45);
@@ -446,6 +476,13 @@ const TIPS = {
       M.footClear(fig.solve(BP.end + (BP.back - BP.end) * 0.6), fig, c), 4, 20);
     t.truth(UP, 'then the jump: after the feet are back in', BP.back < BP.air && BP.air < BP.land,
       `${BP.back} < ${BP.air}`);
+    // (2.1 polish) the jump leaves from full extension: the legs straighten while the toes still push on the mat
+    const rise = within(S, BP.back, BP.air), offMat = (s) => M.footClear(s, fig, c) > 0.4;
+    const lifted = rise.filter(offMat).map((s) => s.J.kneeN);
+    t.range(UP, 'a push-off: the legs straight with the toes still on the mat (least knee angle before the feet lift)',
+      Math.min(...rise.filter((s) => !offMat(s)).map((s) => s.J.kneeN)), 0, 20);
+    t.span(UP, 'the feet leave the mat only at full extension: the knees nearly straight whenever they are off it on ' +
+      'the way up (knee, deg)', lifted.length ? lifted : [NaN], 0, 20);
     t.range(UP, 'jump up: the whole body off the mat (lowest point)', lowest(air, fig) - MAT_TOP, 2, 8);
     t.range(UP, 'jump up, tall: the hips straight (hip)', air.J.hipN, -2, 10);
     t.range(UP, 'jump up, tall: the knees straight (knee)', air.J.kneeN, 0, 15);
@@ -508,15 +545,36 @@ const TIPS = {
   },
   'banded-glute-bridge'(fig, S, t, [BAND, OUT, LIFT]) {
     const a = fig.solve(BR.start), z = fig.solve(BR.end), ph = keyPhases(fig), c = { floorY: MAT_TOP };
-    const band = bandOf(fig, false);
-    t.truth(BAND, 'a mini-band joining the two knees (kneeN to kneeF)', band?.from === 'kneeN' && band?.to === 'kneeF',
-      `${band?.from} ${band?.to}`);
+    const band = bandOf(fig, false), onThigh = (k) => isAlong(k) && k[0] === 'kneeN' && k[1] === 'hipN';
+    t.truth(BAND, 'a mini-band around the thighs: both ends on the near thigh, part-way from the knee to the hip ' +
+      '(the far thigh behind it)', onThigh(band?.from) && onThigh(band?.to),
+    `${JSON.stringify(band?.from)} ${JSON.stringify(band?.to)}`);
     if (!band) return;
     t.truth(BAND, 'drawn over the legs, so it shows (layer: front)', band.z === 'front', band.z);
-    t.span(BAND, 'a short band from knee to knee, every phase (drawn length)',
-      S.map((s) => dist(drawn(s, fig, 'kneeN'), drawn(s, fig, 'kneeF'))), 3, 7);
-    const st = S.map((s) => M.bandStretch(s, fig));
-    t.range(BAND, 'visible: its drawn width', (band.w || 2.8) * Math.sqrt(1 / Math.max(...st)), 2.4, 4);
+    // (2.1 polish) as drawn: the rig's own path, then where the band crosses the near thigh and how
+    const path = (s) => PROPS.band(band, s, fig, [0, 0, 1, 1], 'k')[0].a.d.match(/-?[\d.]+/g).map(Number);
+    const miss = S.map((s) => {
+      const d = path(s), a = drawn(s, fig, band.from), b = drawn(s, fig, band.to);
+      return Math.max(dist([d[0], -d[1]], a), dist([d[4], -d[5]], b));
+    });
+    t.range(BAND, 'drawn where its ends lie (the path\'s ends vs the part-way points, max miss)', Math.max(...miss),
+      0, 0.1);
+    const st = S.map((s) => M.bandStretch(s, fig)), wide = (band.w || 2.8) * Math.sqrt(1 / Math.max(...st));
+    const geo = S.map((s) => {
+      const a = drawn(s, fig, band.from), b = drawn(s, fig, band.to), k = s.P.kneeN, L = dist(k, s.P.hipN);
+      const u = [(s.P.hipN[0] - k[0]) / L, (s.P.hipN[1] - k[1]) / L];
+      const m = [(a[0] + b[0]) / 2 - k[0], (a[1] + b[1]) / 2 - k[1]];
+      const up = (m[0] * u[0] + m[1] * u[1]) / L, thigh = 2 * (B.rThigh[1] + up * (B.rThigh[0] - B.rThigh[1]));
+      return { up, off: Math.abs(m[0] * u[1] - m[1] * u[0]), span: (dist(a, b) + wide) / thigh };
+    });
+    t.span(BAND, 'just above the knees, every phase: where it crosses the thigh (share of the way from the knee to ' +
+      'the hip)', geo.map((g) => g.up), 0.1, 0.3);
+    t.span(BAND, 'around the thigh: square across it, every phase (its angle to the thigh, deg; 90 square)',
+      S.map((s) => M.bandAcross(s, fig)), 80, 90);
+    t.span(BAND, 'centred on the thigh, every phase (its middle off the thigh\'s line)', geo.map((g) => g.off), 0, 1);
+    t.span(BAND, 'as wide as the thigh there, its round ends just past the outline (drawn length with its ends ÷ the ' +
+      'thigh\'s width)', geo.map((g) => g.span), 1, 1.4);
+    t.range(BAND, 'visible: its drawn width', wide, 2.4, 4);
     // (H2 check) F1's first wording of this tip also sets the feet ("…, feet flat."): the set-up rows sit with it
     t.span(BAND, 'set-up: the feet flat on the mat, every phase (foot angle, deg)', S.map((s) => wrap(s.A.footN)),
       -1, 1);
@@ -653,9 +711,9 @@ if (globalThis.process?.versions?.node) {
       test(`${def.id}: ${group}`, () => assert.deepEqual(failing(rows.filter((r) => r.group === group)), []));
     }
   }
-  test('bad form fails: heels down, no lean, a quick drop, a sagging plank, no jump, hands lifting, arms down, a shallow ' +
-    'squat, a slack band, a low bridge, an arched bridge, a band off the knees, a bridge on its toes, no mini-band',
-  () => {
+  test('bad form fails: heels down, no lean, a quick drop, a sagging plank, no jump, hands lifting, kneeling hops, a ' +
+    'jump from bent knees, arms down, a shallow squat, a slack band, a low bridge, an arched bridge, a band off the ' +
+    'knees, a bridge on its toes, no mini-band, a mini-band along the thigh', () => {
     const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
     const deep = (o) => {
       for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v);
@@ -669,6 +727,10 @@ if (globalThis.process?.versions?.node) {
     const [DOWN, PLANK, UP] = tipGroups('burpee');
     const [BAND, HIPS] = tipGroups('banded-squat');
     const [MINI, , LIFT] = tipGroups('banded-glute-bridge');
+    const MINI_ON = `${MINI} · a mini-band around the thighs: both ends on the near thigh, part-way from the knee to ` +
+      'the hip (the far thigh behind it)';
+    const MINI_ACROSS = `${MINI} · around the thigh: square across it, every phase (its angle to the thigh, deg; 90 ` +
+      'square)';
     const cases = [
       ['the calf raise\'s heels stay down',
         mutant('calf-raise', (d) => setKeys(d, [2, 3], (k) => ({ ...k, abs: { foot: 0 } }))),
@@ -679,17 +741,27 @@ if (globalThis.process?.versions?.node) {
           `CHECKS · top@${CR.end}: comOverBall`]],
       ['the calf raise drops as fast as it rises', mutant('calf-raise', (d) => { d.keys.push([0.68, d.keys[0][1]]); }),
         [`${LOWER} · lowered about twice as slowly as the rise (ratio)`]],
-      ['the burpee\'s plank sags',
-        mutant('burpee', (d) => setKeys(d, [4, 5], (k) => ({ ...k, y: k.y - 3.5, trunk: k.trunk + 7 }))),
+      // (2.1 polish) the burpee's shoulder is pinned: a pose moves by its pin, its arms by their world directions
+      ['the burpee\'s plank sags', mutant('burpee', (d) => setKeys(d, [4, 5], (k) => ({ ...k, trunk: k.trunk + 7 }))),
         [`${PLANK} · plank: one straight line from the heels to the shoulders (hip off it)`,
           `CHECKS · plank@${BP.end}: bodyLine`]],
-      ['the burpee never leaves the mat',
-        mutant('burpee', (d) => setKeys(d, [8], (k) => ({ ...k, y: 53.1, ik: { leg: [1.4, 5.2] } }))),
-        [`${UP} · jump up: the whole body off the mat (lowest point)`, `CHECKS · air@${BP.air}: lowest`]],
+      ['the burpee never leaves the mat', mutant('burpee', (d) => setKeys(d, [8, 9], (k) => ({ ...k,
+        pin: ['sho', 1.4, 83.1], abs: { ...k.abs, foot: 0 }, ik: { leg: [1.4, 5.2] } }))),
+      [`${UP} · jump up: the whole body off the mat (lowest point)`, `CHECKS · air@${BP.air}: lowest`]],
       ['the burpee\'s hands lift off the mat as the feet jump back',
-        mutant('burpee', (d) => setKeys(d, [3, 6], (k) => ({ ...k, sh: k.sh - 12 }))),
+        mutant('burpee', (d) => setKeys(d, [3, 6], (k) => ({ ...k, abs: { ...k.abs, uarm: -82, farm: -73 } }))),
         [`${DOWN} · the hands stay planted from the squat through the plank and back (max drift: wrist, fingers)`,
           `CHECKS · hop@${BP.hop}: palmOnSurface`]],
+      ['the burpee\'s hops at the squat\'s hip height, as H2 drew them: kneeling for an instant',
+        mutant('burpee', (d) => setKeys(d, [3, 6], (k) => ({ ...k, trunk: 4 }))),
+        [`${DOWN} · the knees well off the mat while the hands are down, never kneeling in the hops (their lowest ` +
+          'point)', `${DOWN} · mid-hop the hips pike up above the shoulders, so the knees clear the mat (hip − ` +
+          'shoulder height)', `CHECKS · hop@${BP.hop}: hipsOverShoulders`]],
+      ['the burpee jumping straight from the squat, as H2 drew it: the feet off the mat with the knees bent',
+        mutant('burpee', (d) => { d.keys = d.keys.filter(([t]) => t !== 0.665); }),
+        [`${UP} · a push-off: the legs straight with the toes still on the mat (least knee angle before the feet ` +
+          'lift)', `${UP} · the feet leave the mat only at full extension: the knees nearly straight whenever they ` +
+          'are off it on the way up (knee, deg)']],
       ['the band squat with the arms hanging', mutant('banded-squat', (d) => { d.base.sh = -8; d.base.el = 12; }),
         [`${BAND} · hands at the shoulders, every phase (fist to shoulder)`, 'CHECKS · all: fistToShoulder']],
       ['a shallow band squat', mutant('banded-squat', (d) => setKeys(d, [2, 3], (k) => ({ ...k, y: 33, trunk: 62 }))),
@@ -703,14 +775,22 @@ if (globalThis.process?.versions?.node) {
         mutant('banded-glute-bridge', (d) => setKeys(d, [2, 3], (k) => ({ ...k, trunk: 214 }))),
         [`${LIFT} · top: the hips extended, never arched past the line (hip)`, `CHECKS · top@${BR.end}: hipN`]],
       ['the mini-band slips to the ankles', mutant('banded-glute-bridge', (d) => bands(d, { from: 'ankleN', to: 'ankleF' })),
-        [`${MINI} · a mini-band joining the two knees (kneeN to kneeF)`]],
+        [MINI_ON]],
       // (H2 check) the set-up rows of the band's tip, and a figure without its band: failing rows, never an exception
       ['the bridge on its toes', mutant('banded-glute-bridge', (d) => { d.base.abs.foot = -20; }),
         [`${MINI} · set-up: the feet flat on the mat, every phase (foot angle, deg)`,
           `${MINI} · set-up: the heels on the mat, every phase (heel circles' lowest point)`]],
       ['the bridge without its mini-band',
         mutant('banded-glute-bridge', (d) => { d.props = d.props.filter((p) => p.type !== 'band'); }),
-        [`${MINI} · a mini-band joining the two knees (kneeN to kneeF)`, 'CHECKS · all: bandStretch']],
+        [MINI_ON, 'CHECKS · all: bandStretch', 'CHECKS · all: bandAcross']],
+      // (2.1 polish) the mini-band as H2 drew it, knee to knee: along the thigh, a patch at the knee; and 20% up both
+      // thighs, which only slides that patch up the leg
+      ['the mini-band from knee to knee again',
+        mutant('banded-glute-bridge', (d) => bands(d, { from: 'kneeN', to: 'kneeF', rest: 4 })),
+        [MINI_ON, MINI_ACROSS, 'CHECKS · all: bandAcross']],
+      ['the mini-band a fifth of the way up both thighs, along them', mutant('banded-glute-bridge', (d) => bands(d,
+        { from: ['kneeN', 'hipN', 0.2], to: ['kneeF', 'hipF', 0.2], rest: 4 })),
+      [MINI_ACROSS, 'CHECKS · all: bandAcross']],
     ];
     try {
       for (const [name, def, want] of cases) {
