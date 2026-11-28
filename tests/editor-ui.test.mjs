@@ -302,8 +302,8 @@ test('your own exercises are saved and read through exercises.validateOwnExercis
   assert.match(tab, /row\('menu-equipment', 'dumbbell', 'wt\.menu\.equipment', \(\) => this\.track\(openEquipmentSheet\(ctx\)\)\)/);
   assert.doesNotMatch(tab, /openKitSheet/, 'the 2.0 chips stay the first-visit card only');
   assert.match(tab, /row\('menu-own', 'edit', 'myex\.menu', \(\) => this\.track\(openMyExercises\(ctx\)\)\)/);
-  // "How workouts count" stays the weekly goal's sheet here (2.1 H7 writes explain.counting; the integrator switches it)
-  assert.match(tab, /ctx\.ui\?\.explain\?\.\('weeklyGoal'\)/);
+  // "How workouts count": the weekly goal's sheet until H7's explain.counting is in (the integrator switches it then)
+  assert.match(tab, /row\('menu-counting', 'info', 'wt\.menu\.counting', \(\) => this\.track\(ctx\.ui\?\.explain\?\.\('(weeklyGoal|counting)'\)\)\)/);
   assert.match(tab, /ctx\.router\.go\(NEW_STRENGTH\)/);
   const page = read('js/ui/views/workout.js');
   assert.match(page, /`#\/edit\/new\?kind=strength&from=\$\{encodeURIComponent\(w\.id\)\}`/);

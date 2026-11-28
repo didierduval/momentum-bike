@@ -327,9 +327,11 @@ export function openBlockMenu(ctx, { index, count, kind = 'main', onAction, titl
 export function openDoseSheet(ctx, { item, format, prev = null, onChange, onAction, getItem = null, exercise = null,
   name = '', rounds = 1, equipment = null, units = 'metric', weightStepKg = 1, canDuplicate = true, onClose = null } = {}) {
   const cur = () => (typeof getItem === 'function' ? getItem() : null) ?? item;
-  const change = (patch) => {
+  // the load section is drawn again only for a change of measure, side or load from its chips: the weight stepper's
+  // own steps leave it in place (a held + keeps repeating) and only press the chips again
+  const change = (patch, { redrawLoad = 'load' in patch || 'mode' in patch || 'perSide' in patch } = {}) => {
     try { onChange?.(patch); } catch (err) { console.error('[editor] dose', err); }
-    sync();
+    sync({ redrawLoad });
   };
   const sets = format === 'sets';
   const intervals = format === 'intervals';
@@ -427,17 +429,30 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
     const id = uid('sed-load');
     if (kind === 'weight') {
       const choices = weightChoices(exercise, equipment);
-      const pair = it.load?.pair === true;
-      const kg = isNum(it.load?.kg) ? it.load.kg : null;
       const dumbbell = exercise?.equip === 'dumbbell' || list(exercise?.equipAlt).includes('dumbbell');
-      const chip = (value, label) => h('button', { class: 'chip', type: 'button',
-        'aria-pressed': String(value === null ? kg === null : kg !== null && Math.abs(kg - value) < 0.005),
-        dataset: { fk: `load-${value ?? 'none'}` },
-        onClick: () => change({ load: value === null ? null : { kg: value, pair } }) }, label);
+      // a pair of dumbbells unless My equipment says single ones; a kettlebell is one
+      const pairNow = () => (isNum(cur()?.load?.kg) ? cur().load.pair === true
+        : exercise?.equip === 'dumbbell' && equipment?.pairs !== false);
+      const pair = pairNow();
+      const kg = isNum(it.load?.kg) ? it.load.kg : null;
+      const chipEls = [];
+      const pressedFor = (v, value) => (value === null ? v === null : v !== null && Math.abs(v - value) < 0.005);
+      const chip = (value, label) => {
+        const el = h('button', { class: 'chip', type: 'button', 'aria-pressed': String(pressedFor(kg, value)),
+          dataset: { fk: `load-${value ?? 'none'}` },
+          onClick: () => change({ load: value === null ? null : { kg: value, pair: pairNow() } }) }, label);
+        chipEls.push({ value, el });
+        return el;
+      };
       const stepper = valueStepper({ labelledBy: `${id}-other`, value: kg, compact: true,
         format: (v) => (isNum(v) ? fmtLoad(v, units) : t('sed.dose.noWeight')),
         next: (v, dir) => weightStep(v, dir, { step: weightStepKg, units }),
-        onChange: (v) => change({ load: { kg: v, pair } }) });
+        onChange: (v) => {
+          // a first weight brings the "Two dumbbells" row: drawn again once; later steps keep the stepper held
+          const first = !isNum(cur()?.load?.kg);
+          change({ load: { kg: v, pair: pairNow() } }, { redrawLoad: first && dumbbell });
+          for (const c of chipEls) c.el.setAttribute('aria-pressed', String(pressedFor(v, c.value)));
+        } });
       loadControls.push(stepper);
       loadBox.replaceChildren(...[
         h('span', { class: 'field__label', id }, t('sed.dose.weight')),
@@ -447,7 +462,7 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
         h('span', { class: 'field__label sed-field__sub', id: `${id}-other` }, t('sed.dose.otherWeight')),
         stepper.el,
         dumbbell && kg !== null && switchRowEl('sed.dose.pair', 'sed.dose.pairSub', pair,
-          (on) => change({ load: { kg, pair: on } })).el].filter(Boolean));
+          (on) => change({ load: { kg: isNum(cur()?.load?.kg) ? cur().load.kg : kg, pair: on } })).el].filter(Boolean));
       return;
     }
     const mini = kind === 'miniband';
@@ -470,7 +485,7 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
   };
 
   // what follows the item: the measure's stepper, the per-side hint, the load chips
-  const sync = () => {
+  const sync = ({ redrawLoad = true } = {}) => {
     const it = cur();
     if (!it) return;
     measure?.set(it.mode);
@@ -480,6 +495,7 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
     if (isNum(it.reps)) reps.set(it.reps);
     if (isNum(it.sec)) time.set(it.sec);
     sideRow.set(it.perSide === true);
+    if (!redrawLoad) return;
     const active = globalThis.document?.activeElement;
     const fk = loadBox?.contains(active) ? active.dataset?.fk : null;
     drawLoad();

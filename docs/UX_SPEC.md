@@ -3002,8 +3002,9 @@ exercise — No weight, your weights as chips ("8 kg", "2 × 8 kg" with a pair),
 Weight step, Settings › Strength) and Two dumbbells (`sed.dose.pair`) — or Band (mini-band) — No band chosen, your bands
 as chips with their colour dot ("Red · Medium"), a library copy's level alone ("Medium band") until you pick one; with
 none listed `sed.dose.noBands` / `sed.dose.noWeights`; Rest after each set 0:00–10:00 in a Sets block; "Last time: 3 × 12
-· 8 kg · Tue 24 Nov" (`sed.dose.last`) when the exercise was done before. Footer: primary Done; Replace (the picker,
-titled `sed.replace`; `#sr-live` `sed.replaced`) · Duplicate · Remove (`sed.removed` with Undo, 10 s).
+· 8 kg · Tue 24 Nov" (`sed.dose.last`) when the exercise was done before; last, Replace (the picker, titled
+`sed.replace`; `#sr-live` `sed.replaced`) · Duplicate · Remove (`sed.removed` with Undo, 10 s). The sticky footer holds
+the primary Done alone (48 px in short windows and the landscape side sheet), so the controls keep the room.
 
 **The picker** (`.sheet--picker`, full height, a base sheet, `picker.title`): the catalogue's search, equipment and area
 chips (compact rows), Only what I have (`equipSheet.onlyMine`, the switch remembered on this phone in `momentum.ui`), the
@@ -3031,7 +3032,9 @@ New exercise, off at 50 with `myex.full`; `myex.empty` while there is none). The
 `myex.editTitle`): Name (required, ≤ 40, `myex.err.name`) · Equipment (`myex.equipment`: chips Body weight · Band ·
 Mini-band · Dumbbells · Kettlebell · Chair · Other) · Measure · Each side · Looks like (`myex.looksLike`: a grid of the
 suggested figures — Squat · Hinge · Lunge · Push · Pull · Press · Plank · Carry · Jump · Stretch, `myex.pattern.*`, each
-the first catalogue exercise of that movement whose figure is drawn; More… shows every catalogue figure by name) · Areas
+the figure that says the movement best while it is drawn (a row for Pull, a jumping jack for Jump), else the first
+catalogue exercise of that movement whose figure is drawn; a movement without one yet is left out; More… shows every
+catalogue figure by name) · Areas
 (optional chips) · Tips (optional, 3 × ≤ 80); primary Save. It is read and saved through exercises.validateOwnExercise
 (its pattern is the Looks-like figure's); saving it also refreshes the copy your workouts carry, so a renamed exercise
 reads the same everywhere. One used in a workout cannot be deleted: `myex.inUseTitle` / `myex.inUse` ("Used in Upper
