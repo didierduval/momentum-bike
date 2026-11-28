@@ -1,6 +1,6 @@
 # Momentum
 
-A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes): live stats, goals, a ride log and progress charts, on your Android phone — and, since 2.0, home workouts with your body weight and bands. It's a web app: nothing to download from a store, no account, and your rides and workouts stay on your phone.
+A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FTMS bikes): live stats, goals, a ride log and progress charts, on your Android phone — and, since 2.0, home workouts with your body weight, bands, dumbbells or a kettlebell, ready-made or your own. It's a web app: nothing to download from a store, no account, and your rides and workouts stay on your phone.
 
 **Open it:** https://didierduval.github.io/momentum-bike/ (in Chrome on Android)
 
@@ -24,27 +24,29 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 - In Android **Settings → Bluetooth**, if *Toputure TEB6* is listed under paired devices, tap the gear next to it and choose **Forget** (or **Unpair**). Momentum doesn't need the pairing, and a paired bike can be hidden from Chrome's list or refuse to connect.
 - Make sure Bluetooth is on and that Chrome is allowed to find nearby devices (Android asks the first time).
 - Still nothing? Tap **Bike not listed?** → **Show all devices** and pick the bike from the full list.
-- **Settings → Diagnostics → Copy report** collects what the bike sends, to help find the problem.
+- **Settings → Bike & heart-rate strap → Diagnostics → Copy report** collects what the bike sends, to help find the problem.
 
 ## About the numbers
 
-- The TEB6 only measures **cadence**. Speed and distance are worked out from cadence. **Power** is estimated from your cadence and the knob level, so those values carry an **est.** tag. If the watts feel too high or too low, adjust **Settings → Power calibration**.
+- The TEB6 only measures **cadence**. Speed and distance are worked out from cadence. **Power** is estimated from your cadence and the knob level, so those values carry an **est.** tag. If the watts feel too high or too low, adjust **Settings → Bike & heart-rate strap → Power calibration**.
 - Heart rate comes from the handlebar grips, or from a Bluetooth chest strap (**HR strap** on the Ride screen). When you take hold of the grips, the bike's console starts at 72 and counts up for 10–40 seconds before it shows your real pulse. Momentum shows **Measuring…** meanwhile and keeps those numbers out of your rides.
-- Set your weight, age and FTP in **Settings** so calories, zones and training load fit you.
+- Set your weight and age in **Settings → Profile**, and your FTP in **Settings → Bike rides**, so calories, zones and training load fit you.
 
 ## Home workouts
 
-- Open the **Workouts** tab and tap what you have at home (mat, chair, bands, dumbbells, kettlebell, door anchor…), so Momentum shows what fits. Body-weight workouts need nothing.
-- Pick one of the ready-made workouts — **7-minute circuit**, **Full body circuit**, **Core 10**, **Band upper body** — and tap ▶. Each of the 20 exercises has a moving figure that shows how it's done; tap an exercise for its tips and your records.
+- In the **Workouts** tab, open **⋯ → My equipment** and list what you have at home: a mat, a chair or bench, a door anchor, your bands and mini-bands by colour and strength, your dumbbells and kettlebells. Turn on **Only what I have** to see only what fits. Body-weight workouts need nothing.
+- Pick one of the ten ready-made workouts — **7-minute circuit**, **Full body circuit**, **Core 10**, **Band upper body**, **Legs and glutes**, **Band lower body**, **Dumbbell full body**, **Kettlebell 15**, **Warm-up before riding**, **Stretch after riding** — and tap ▶. Each of the 36 exercises has a moving figure that shows how it's done; tap an exercise for its tips and your records.
+- **Your own workouts:** tap **+ New → Strength workout**, choose how it runs (**Sets**, **Circuit**, **Intervals** or **Superset**), then add exercises with their sets, reps or time, weight or band, and rests; the estimate updates as you go. On a ready-made workout, **⋯ → Copy to my workouts** gives you a copy to change. **⋯ → Your own exercises** adds an exercise of your own: a name, the equipment, reps or time, and the figure it looks like.
 - The player counts you in, then shows each set: tap **Done** after your reps, timed sets count down. Rests show a big countdown with **−15 s** and **+15 s**. **Pause**, **Skip** and **Back** are always there, with beeps, voice and vibration as you set them. If the screen goes off or you switch apps, the next exercise waits for you.
-- **Workout options** (⋯): **Move on by itself** — off, you tap Done when a timed set reaches 0:00, and Start after a rest.
+- **Workout options** (⋯, and **Settings → Strength**): **Move on by itself** — off, you tap Done when a timed set reaches 0:00, and Start after a rest.
 - After the workout, the summary shows your time, sets and calories and asks how it felt. Workouts count in your weekly minutes (exercise time only: rests don't count) and in your day streak (a workout of 3 sets or more), and they show in History and Progress next to your rides.
+- **Strength days:** a day with 3 or more sets of strength exercises is a strength day (stretches and cardio don't count). Ride home and Progress show how many you have this week; set your goal in **Settings → Goals → Strength days a week** (the WHO advises 2 or more).
 
 ## Bike workouts, plans and the coach pick
 
 - **Guided workouts:** on the Ride screen, tap **Workout…** under Today's ride and pick one of the 11 ready-made rides (Pyramid, Hill repeats, Tabata, Sweet spot…). During the ride a panel shows the step, the knob level to set, the cadence to hold, a countdown and what comes next, with beeps and voice cues. The **beat** button on the panel plays a click at the target cadence (off by default). The knob levels are set around your usual knob level, the one you set on the Ride screen.
-- **Your own workouts:** in **Settings → Goals → My workouts**, build a ride in steps (warm-up, efforts, rests, cool-down, with repeats), or start from a copy of a library workout. Tap **Ride** to make it your next ride.
-- **Training plans:** in **Settings → Goals → Training plan**, pick a 4–8 week plan such as **Ride 45 minutes non-stop** and the days you ride. The Ride screen then shows today's plan ride with **Ride this** or **Skip**, and ticks rides off as you finish them.
+- **Your own bike workouts:** in **Workouts**, tap **+ New → Bike workout** (they are listed under **My workouts → My bike workouts**) and build a ride in steps (warm-up, efforts, rests, cool-down, with repeats), or start from a copy of a library workout. Tap **Ride** to make it your next ride.
+- **Training plans:** in **Workouts → Plans**, pick a 4–8 week plan such as **Ride 45 minutes non-stop** and the days you ride. The Ride screen then shows today's plan ride with **Ride this** or **Skip**, and ticks rides off as you finish them.
 - **Coach pick:** without a plan, the Ride screen suggests today's ride (easy, steady or harder) from your recent rides and what's left of your weekly goal. **Ride this** sets it up; **Not today** hides it until tomorrow.
 
 ## Races, challenges, badges and your year
@@ -56,13 +58,13 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 
 ## Alerts, reminders, split screen, floating numbers and colours
 
-- **Interval alerts:** in **Settings → Alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
+- **Interval alerts:** in **Settings → Sound, voice & alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
 - **Ride reminders:** in **Settings → Goals → Ride reminders**, pick the days and the time. Then add them to **Google Calendar** or to another calendar (an .ics file). Your calendar sends the reminders, because Momentum can't do it while it's closed.
 - **Last week's recap:** from Monday, the Ride screen sums up last week until you close it. When a backup is due, it reminds you too.
 - **Split screen:** Momentum fits half of the screen (or a pop-up window), so you can ride next to a video app. The bike stays connected.
-- **Light theme:** in **Settings → App → Theme**, choose **Dark**, **Light** (easier to read in a bright room) or **Match phone**.
+- **Light theme:** in **Settings → General → Theme**, choose **Dark**, **Light** (easier to read in a bright room) or **Match phone**.
 - **Floating numbers (experimental):** during a ride, open the ride's **⋯** menu → **Floating numbers** to keep your numbers in a small window on top of a full-screen video (YouTube, Netflix…). Whether a web app may do this is up to Chrome on your phone: if the row is greyed out, it isn't allowed there. Try it on your phone before you count on it.
-- **Colour-blind zone colours:** in **Settings → App → Zone colours**, choose **Colour-blind friendly** so neighbouring zones stay easy to tell apart with red–green or blue–yellow colour blindness.
+- **Colour-blind zone colours:** in **Settings → General → Zone colours**, choose **Colour-blind friendly** so neighbouring zones stay easy to tell apart with red–green or blue–yellow colour blindness.
 
 ## Scenic video rides
 
@@ -71,7 +73,7 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 
 ## Your data
 
-Rides and workouts are stored only in this browser on your phone. Use **Settings → Back up everything** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes them. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
+Rides and workouts are stored only in this browser on your phone. Use **Settings → Backup & data → Back up everything** now and then; Momentum reminds you when a backup is due. Uninstalling the app or clearing Chrome's data deletes them. Each ride can be exported as **TCX** (for Strava, Garmin Connect, etc.) or **CSV**.
 
 To send a ride to friends, tap the share button after the ride (or **⋯** on a ride in History) → **Share picture**. Momentum makes a picture of the ride (name, date, time, distance, power, heart rate, calories and a small chart) and opens your phone's share menu, for WhatsApp or any other app. Your own name is never on it.
 
