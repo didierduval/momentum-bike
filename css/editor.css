@@ -74,10 +74,12 @@ textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertica
             calc(12px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
             background: linear-gradient(to bottom, transparent, var(--c-bg) 12px); }
 .sed-foot:empty { display: none; }
-.sed-foot__in { display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: var(--r-4);
-                background: var(--c-surface-1); border: 1px solid var(--c-line); box-shadow: var(--e-2); }
-.sed-total { flex: 1 1 auto; min-width: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.3; }
-.btn.sed-save { flex: none; min-width: 120px; min-height: var(--btn-h); border-radius: var(--r-3); }
+/* one row while the estimate fits beside Save; a long line (a language that runs longer) takes its own row and Save
+   the whole row under it */
+.sed-foot__in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 10px 10px 16px;
+                border-radius: var(--r-4); background: var(--c-surface-1); border: 1px solid var(--c-line); box-shadow: var(--e-2); }
+.sed-total { flex: 999 1 11em; min-width: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.3; }
+.btn.sed-save { flex: 1 0 auto; min-width: 0; min-height: var(--btn-h); padding-inline: 20px; border-radius: var(--r-3); }
 .sed-foot > .btn--xl { width: 100%; }
 /* Toasts (Remove's Undo) sit above the sticky footer, never over Save; the tab bar is hidden here. */
 html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 104px); }
@@ -97,8 +99,8 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 /* the editor's chips wrap their words (a band "Red · Medium", a long translation) instead of running out of the row */
 :is(.sed-chips, .eqs-chips, .myex) .chip { max-width: 100%; height: auto; min-height: var(--chip-h); padding-block: 6px;
                                            white-space: normal; text-align: left; overflow-wrap: anywhere; }
-.sed-dose__acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.sed-dose__acts > .btn { flex: 1 1 auto; min-width: 0; }
+.sed-dose__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.sed-dose__acts > .btn { flex: 1 1 auto; min-width: 0; white-space: normal; }
 .sed-switch .list-row__title, .sed-switch .list-row__sub { hyphens: auto; }
 
 /* the nine band swatches: a band's own colour, a ring so black reads on dark and yellow on light */
@@ -169,6 +171,15 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 .exc-tile__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
 .exc-tile__tags > .exc-tile__tag { margin-top: 0; }
 .wp-full { margin-top: 12px; }
+
+/* ---- short windows and the landscape side sheet: the sheets' primary at 48 px, so their content keeps the room -- */
+@media (max-height: 609px) {
+  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--eqs-band, .sheet--eqs-other)
+    .sheet__actions { gap: 8px; padding-bottom: 10px; }
+  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--eqs-band, .sheet--eqs-other)
+    .sheet__actions > .btn--xl { min-height: 48px; font-size: var(--fs-body); }
+  .sed-dose__acts > .btn { min-height: 40px; }
+}
 
 /* ---- short windows (split screen, pop-up view; css/app.css 14b): a slimmer sticky footer --------------------- */
 @media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {

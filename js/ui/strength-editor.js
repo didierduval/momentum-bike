@@ -500,12 +500,14 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
     } }, icon(iconName), t(label));
   let close = () => {};
   done.addEventListener('click', () => close('done'));
-  const actions = [done, h('div', { class: 'sed-dose__acts' },
+  // Replace · Duplicate · Remove close the sheet's content (the sticky footer keeps Done alone, so the sheet's own
+  // controls keep the room in a short window or a long language)
+  parts.push(h('div', { class: 'sed-dose__acts' },
     act('replace', 'refresh', 'sed.replace'),
     act('duplicate', 'copy', 'sed.duplicate', { disabled: !canDuplicate }),
-    act('remove', 'trash', 'sed.remove', { danger: true }))];
+    act('remove', 'trash', 'sed.remove', { danger: true })));
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'sed-dose' }, parts), {
-    title: name || t('sed.dose.title'), cls: 'sheet--sed-dose', base: true, actions,
+    title: name || t('sed.dose.title'), cls: 'sheet--sed-dose', base: true, actions: done,
     initialFocus: done,
     onClose: (reason) => {
       for (const c of [...controls, ...loadControls]) c.commit();

@@ -183,11 +183,14 @@ test('Looks like: one drawn catalogue figure per movement, in the suggested orde
   const opts = looksLikeOptions(CATALOGUE_2_0, all);
   assert.deepEqual(opts.map((o) => o.pattern), ['squat', 'hinge', 'lunge', 'push', 'pull', 'press', 'plank', 'jump'],
     '2.0 has no carry and no stretch yet');
-  assert.deepEqual(opts.map((o) => o.ex), ['bodyweight-squat', 'glute-bridge', 'reverse-lunge', 'push-up', 'band-pull-apart',
-    'band-overhead-press', 'plank', 'mountain-climber']);
+  assert.deepEqual(opts.map((o) => o.ex), ['bodyweight-squat', 'glute-bridge', 'reverse-lunge', 'push-up', 'banded-row',
+    'band-overhead-press', 'plank', 'jumping-jack'], 'a row says Pull, a jumping jack Jump');
   assert.equal(new Set(opts.map((o) => o.fig)).size, opts.length, 'each figure once');
-  assert.deepEqual(looksLikeOptions(CATALOGUE_2_0, (fig) => fig !== 'plank').map((o) => o.ex).includes('plank'), false,
-    'a figure not drawn yet is never offered');
+  const noPlank = looksLikeOptions(CATALOGUE_2_0, (fig) => fig !== 'plank');
+  assert.equal(noPlank.find((o) => o.pattern === 'plank').ex, 'side-plank', 'the preferred figure not drawn: the next of its kind');
+  assert.ok(!noPlank.some((o) => o.ex === 'plank'), 'a figure not drawn yet is never offered');
+  const noRow = looksLikeOptions(CATALOGUE_2_0, (fig) => fig !== 'banded-row');
+  assert.equal(noRow.find((o) => o.pattern === 'pull').ex, 'band-pull-apart');
   for (const o of looksLikeOptions()) assert.equal(typeof STRINGS[o.label], 'string', o.label);
 });
 

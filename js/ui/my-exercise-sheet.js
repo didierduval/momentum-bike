@@ -28,6 +28,11 @@ export const LOOKS_LIKE = Object.freeze(['squat', 'hinge', 'lunge', 'push', 'pul
 /** Where a pattern finds its figure when the catalogue has none of its own yet (a jump looks like timed cardio). */
 const PATTERN_FALLBACK = Object.freeze({ jump: 'cardio' });
 
+/** The figure that says a movement best, while it is drawn (a row for Pull, a jumping jack for Jump); else the first
+ * catalogue exercise of the movement. */
+const PATTERN_FIGURE = Object.freeze({ squat: 'bodyweight-squat', hinge: 'glute-bridge', lunge: 'reverse-lunge',
+  push: 'push-up', pull: 'banded-row', press: 'band-overhead-press', plank: 'plank', jump: 'jumping-jack' });
+
 /** The Equipment choices (PLAN §4.4): an equipment kind, or a prop with body weight ("Other": a towel and such). */
 export const EQUIP_CHOICES = Object.freeze([
   Object.freeze({ id: 'none', equip: 'none', props: Object.freeze([]), label: 'equip.none' }),
@@ -45,17 +50,18 @@ export const MYEX_LIMITS = Object.freeze({ exercises: LIBRARY_LIMITS.exercises, 
 // ---- pure rules (tests/editor-ui.test.mjs) -----------------------------------------------------------------------
 
 /**
- * The "Looks like" grid: for each suggested pattern the first catalogue exercise of it whose figure is drawn (a
- * pattern with none yet is left out), its figure and the pattern's copy key.
+ * The "Looks like" grid: for each suggested pattern its figure — the one that says it best while drawn (a row for
+ * Pull), else the first catalogue exercise of it whose figure is drawn (a pattern with none yet is left out) — and the
+ * pattern's copy key.
  * @param {readonly object[]} [catalogue]
  * @param {(fig: string) => boolean} [drawn] figure.figureInfo by default
  * @returns {{ pattern: string, ex: string, fig: string, label: string }[]}
  */
 export function looksLikeOptions(catalogue = CATALOGUE, drawn = (fig) => figureInfo(fig) !== null) {
   const out = [];
+  const pool = list(catalogue).filter((x) => typeof x?.fig === 'string' && drawn(x.fig));
   for (const pattern of LOOKS_LIKE) {
-    const pool = list(catalogue).filter((x) => typeof x?.fig === 'string' && drawn(x.fig));
-    const x = pool.find((e) => e.pattern === pattern)
+    const x = pool.find((e) => e.id === PATTERN_FIGURE[pattern]) ?? pool.find((e) => e.pattern === pattern)
       ?? (PATTERN_FALLBACK[pattern] ? pool.find((e) => e.pattern === PATTERN_FALLBACK[pattern]) : null);
     if (x && !out.some((o) => o.fig === x.fig)) out.push({ pattern, ex: x.id, fig: x.fig, label: `myex.pattern.${pattern}` });
   }
