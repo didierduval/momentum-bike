@@ -18,6 +18,11 @@
 .sed-thumb--icon .ic { color: var(--c-text-3); }
 
 /* ---- the page: name, note, blocks, the add buttons ------------------------------------------------------------ */
+/* a column whose body fills the height: on a short page (one exercise) the sticky footer still sits at the bottom, so
+   the toasts placed above it (Remove's Undo) never cover Save */
+.page.sed { display: flex; flex-direction: column; }
+.page.sed > * { flex-shrink: 0; }
+.page.sed > .sed-body { flex-grow: 1; }
 .sed-body { gap: 16px; padding-bottom: 24px; }
 textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertical; line-height: 1.4; }
 .sed-blocks { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
@@ -123,6 +128,7 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 .picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .picker .wt-search { margin-top: 0; }
 .picker-chips + .picker-chips { margin-top: -2px; }
+.picker-none { padding: 0 4px; hyphens: auto; }   /* "Only what I have" hides every match (equipSheet.noneFits) */
 .picker-list { margin-inline: -4px; }
 .list-row.picker-row { gap: 0; padding: 0 4px 0 0; }
 .picker-row__main { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 64px;

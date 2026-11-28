@@ -15,6 +15,7 @@ import { fmtLoad, isNum, lbToKg } from '../core/format.js';
 import { BAND_COLOURS, BAND_LEVELS, LIBRARY_LIMITS, emptyEquipment, validateEquipment } from '../core/library.js';
 import { EQUIPMENT } from '../core/exercises.js';
 import { weightStep } from '../core/strength-draft.js';
+import { kindOn } from '../core/strength.js';
 import { bandWords, valueStepper } from './strength-editor.js';
 
 const LIM = LIBRARY_LIMITS;
@@ -195,8 +196,10 @@ export function freeColour(bands) {
 }
 
 /**
- * The value of the My equipment row (Settings › Strength) and of the sheet's openers: "3 bands · 4 dumbbells", or
- * "Body weight only" when nothing is listed. A kind the rider has without listing any (the 2.0 chips) says its word.
+ * The value of the My equipment row (Settings › Strength) and of the hub's Strength line: "3 bands · 4 dumbbells", or
+ * "Body weight only" when nothing is listed. A kind the rider has without listing any (the 2.0 chips) says its word
+ * ("Bands · 4 dumbbells", "1 band · dumbbells"); a kind switched off keeps its list for later and is not counted
+ * (strength.kindOn: equipment that names no kind yet counts its lists).
  * @param {object|null} equipment kv 'library'.equipment (validateEquipment)
  * @returns {string}
  */
@@ -204,9 +207,13 @@ export function equipmentRowValue(equipment) {
   const eq = validateEquipment(equipment);
   const parts = [];
   for (const [kind, key] of Object.entries(KIND_LISTS)) {
+    if (!kindOn(eq, kind)) continue;
     const n = list(eq[key]).length;
     if (n) parts.push({ key: `equipSheet.sum.${key}`, params: { n } });
-    else if (eq.kinds.includes(kind)) parts.push({ key: `wt.kinds.${kind}` });
+    else if (eq.kinds.includes(kind)) {
+      // its word alone: capitalised when it starts the line (the sheet's own "Bands"), as the row's other values are
+      parts.push({ key: parts.length ? `wt.kinds.${kind}` : `equipSheet.${key}` });
+    }
   }
   if (!parts.length) return t('equipSheet.sum.none');
   return text(parts.slice(1).reduce((a, b) => ({ key: 'equipSheet.sum.two', params: { a, b } }), parts[0]));

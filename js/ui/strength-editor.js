@@ -2,22 +2,24 @@
 // Sets · Intervals · Superset as radio cards, then Continue), a block's ⋯ menu (Change format · Duplicate · Move up ·
 // Move down · Delete block), the dose sheet (titled with the exercise: Measure, Sets, Reps or Time, Each side, Weight
 // or Band, Rest after each set, "Last time"; Done, and Replace · Duplicate · Remove) and the picker ("Add exercise",
-// full height: the catalogue's search, chips and "Only what I have", an ⓘ per row opening the exercise sheet, "Your own
-// exercise" last). Each sheet hands its result back through a callback; the draft itself lives in
-// js/ui/views/edit.js (js/core/strength-draft.js). Copy: the H5 block of js/i18n/en.js (`sed.*`, `picker.*`,
-// `blockmenu.*`); loads through format.fmtLoad; form controls from js/ui/controls.js; styles css/editor.css.
+// full height: the catalogue's search, chips and "Only what I have" — equipSheet.noneFits when it hides every match —
+// an ⓘ per row opening the exercise sheet, "Your own exercise" last). Each sheet hands its result back through a
+// callback; the draft itself lives in js/ui/views/edit.js (js/core/strength-draft.js). Copy: the H5 block of
+// js/i18n/en.js (`sed.*`, `picker.*`, `blockmenu.*`); loads through format.fmtLoad; form controls from
+// js/ui/controls.js; styles css/editor.css.
 // The dose sheet and the picker are base sheets: the exercise sheet (their ⓘ, "How to") and your own exercise's sheet
 // open above them. Also exported: the compact value stepper the editor's block rows use (− · value · +; − / + repeat
-// while held, a tap on the value types it) and the pure text helpers its tests read.
+// while held, a tap on the value types it) and the pure helpers its tests read (words, "Last time", the chips' weights
+// and bands — a kind switched off in My equipment offers none — the weight's default pair, the picker's rows).
 
 import { h, icon, announce } from './dom.js';
 import { t } from './strings.js';
 import { choiceGroup, segControl, switchControl, uid } from './controls.js';
 import { pressRepeat } from './sheets.js';
 import { fmtDuration, fmtLoad, isNum } from '../core/format.js';
-import { BLOCK_FORMATS, STRENGTH_LIMITS } from '../core/strength.js';
+import { BLOCK_FORMATS, STRENGTH_LIMITS, kindOn } from '../core/strength.js';
 import { CATALOGUE, EQUIPMENT } from '../core/exercises.js';
-import { EDITOR_LIMITS, parseTime, timeStep, weightStep } from '../core/strength-draft.js';
+import { EDITOR_LIMITS, defaultPair, parseTime, timeStep, weightStep } from '../core/strength-draft.js';
 import { stillFigure } from './figure.js';
 import { openExerciseSheet } from './exercise-sheet.js';
 import { openMyExerciseSheet } from './my-exercise-sheet.js';
@@ -61,13 +63,19 @@ export function bandWords(band, { label = false } = {}) {
 
 /**
  * The dose sheet's "Last time: 3 × 12 · 8 kg · Tue 24 Nov" from strength-records.lastSets() of one exercise: the sets
- * (one number when they are equal, else each: "12 · 12 · 10 reps"), the first set's load, the day.
+ * (one number when they are equal, else each: "12 · 12 · 10 reps"), the first set's load, the day. An exercise done
+ * on each side logs each side apart: one set here, as the Sets stepper counts ("3 × 8 each side").
  * @param {object[]|null} sets lastSets()[id]
  * @param {{ units?: string, now?: number }} [opts]
  * @returns {{ key: string, params: object }|null}
  */
 export function lastTimeValue(sets, { units = 'metric', now = Date.now() } = {}) {
-  const done = list(sets).filter(isObj);
+  const all = list(sets).filter(isObj);
+  const sided = all.some((s) => s.side === 'L' || s.side === 'R');
+  // each set once: a right side logged right after the left side of the same set is that set (a side done alone, or
+  // the same exercise in another block, still counts)
+  const done = all.filter((s, i) => !(s.side === 'R' && all[i - 1]?.side === 'L' && all[i - 1].set === s.set
+    && all[i - 1].round === s.round));
   if (!done.length) return null;
   const mode = done[0].mode === 'time' ? 'time' : 'reps';
   const values = done.map((s) => (mode === 'time' ? s.sec : s.reps)).filter((v) => isNum(v) && v > 0);
@@ -79,12 +87,14 @@ export function lastTimeValue(sets, { units = 'metric', now = Date.now() } = {})
   const first = done[0];
   const load = isNum(first.kg) && first.kg > 0 ? fmtLoad(first.kg, units, { pair: first.pair === true })
     : bandWords(first.band);
-  return { key: 'sed.dose.last', params: { sets: dose, load, day: dayValue(first.at, now) } };
+  return { key: 'sed.dose.last', params: { sets: sided ? { key: 'sp.eachSide', params: { amount: dose } } : dose, load,
+    day: dayValue(first.at, now) } };
 }
 
 /**
  * The weights a load chip row offers for an exercise: the rider's dumbbells for a dumbbell exercise, his kettlebells
- * for a kettlebell one (and the other list when the exercise takes either), lightest first, each once.
+ * for a kettlebell one (and the other list when the exercise takes either), lightest first, each once; a kind
+ * switched off in My equipment offers none (strength.kindOn).
  * @param {object|null} exercise
  * @param {object|null} equipment kv 'library'.equipment
  * @returns {number[]} kg
@@ -92,9 +102,34 @@ export function lastTimeValue(sets, { units = 'metric', now = Date.now() } = {})
 export function weightChoices(exercise, equipment) {
   const kinds = [exercise?.equip, ...list(exercise?.equipAlt)];
   const out = [];
-  if (kinds.includes('dumbbell')) out.push(...list(equipment?.dumbbells));
-  if (kinds.includes('kettlebell')) out.push(...list(equipment?.kettlebells));
+  if (kinds.includes('dumbbell') && kindOn(equipment, 'dumbbell')) out.push(...list(equipment?.dumbbells));
+  if (kinds.includes('kettlebell') && kindOn(equipment, 'kettlebell')) out.push(...list(equipment?.kettlebells));
   return [...new Set(out.filter((v) => isNum(v) && v > 0))].sort((a, b) => a - b);
+}
+
+/**
+ * The bands a band chip row offers: the rider's bands (mini-bands for a mini-band exercise), none while that kind is
+ * switched off in My equipment.
+ * @param {object|null} equipment
+ * @param {{ mini?: boolean }} [opts]
+ * @returns {object[]}
+ */
+export function bandChoices(equipment, { mini = false } = {}) {
+  if (!kindOn(equipment, mini ? 'miniband' : 'band')) return [];
+  return list(mini ? equipment?.minibands : equipment?.bands).filter((b) => isObj(b) && isNum(b.level));
+}
+
+/**
+ * Whether the dose sheet's weight starts as a pair before one is picked (its chips "2 × 8 kg", Two dumbbells on):
+ * strength-draft.defaultPair for the exercise and the dose's Each side, with My equipment's "I have them in pairs".
+ * @param {object|null} exercise
+ * @param {{ perSide?: boolean|null }|null} item the dose as it is
+ * @param {object|null} equipment
+ * @returns {boolean}
+ */
+export function pairDefault(exercise, item, equipment) {
+  return defaultPair(exercise, { perSide: typeof item?.perSide === 'boolean' ? item.perSide : null,
+    pairs: equipment?.pairs !== false });
 }
 
 /**
@@ -430,9 +465,10 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
     if (kind === 'weight') {
       const choices = weightChoices(exercise, equipment);
       const dumbbell = exercise?.equip === 'dumbbell' || list(exercise?.equipAlt).includes('dumbbell');
-      // a pair of dumbbells unless My equipment says single ones; a kettlebell is one
+      // the weight picked keeps its pair; before one is, two dumbbells only for an exercise done with one in each
+      // hand (a goblet squat, a one-arm row and a kettlebell are one weight until Two dumbbells is switched on)
       const pairNow = () => (isNum(cur()?.load?.kg) ? cur().load.pair === true
-        : exercise?.equip === 'dumbbell' && equipment?.pairs !== false);
+        : pairDefault(exercise, cur(), equipment));
       const pair = pairNow();
       const kg = isNum(it.load?.kg) ? it.load.kg : null;
       const chipEls = [];
@@ -466,7 +502,7 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
       return;
     }
     const mini = kind === 'miniband';
-    const bands = list(mini ? equipment?.minibands : equipment?.bands).filter((b) => isObj(b) && isNum(b.level));
+    const bands = bandChoices(equipment, { mini });
     const band = typeof it.load?.band === 'string' ? it.load.band : null;
     const level = isNum(it.load?.bandLevel) ? it.load.bandLevel : null;
     const mine = band ? bands.find((b) => b.id === band) : null;
@@ -548,6 +584,21 @@ function switchRowEl(titleKey, subKey, checked, onToggle) {
 // ---- the picker ------------------------------------------------------------------------------------------------
 
 /**
+ * The picker's rows: the exercises the chips and the search leave ("Only what I have" on: only those that fit My
+ * equipment, workouts-model.exerciseFits), and whether that switch hides every one of them (the picker then says
+ * equipSheet.noneFits, as the Library does).
+ * @param {readonly object[]} exercises the catalogue and your own exercises
+ * @param {{ mine?: boolean, equipment?: object|null, query?: string, equip?: string[], areas?: string[],
+ *   nameOf?: (x: object) => string, locale?: string }} [opts] mine: the switch; the rest: workouts-model.exerciseTiles'
+ * @returns {{ tiles: ReturnType<typeof exerciseTiles>, hidden: boolean }}
+ */
+export function pickerRows(exercises, { mine = false, equipment = null, ...opts } = {}) {
+  const all = list(exercises);
+  const tiles = exerciseTiles(mine ? all.filter((x) => exerciseFits(x, equipment)) : all, opts);
+  return { tiles, hidden: mine === true && !tiles.length && exerciseTiles(all, opts).length > 0 };
+}
+
+/**
  * The exercise picker ("Add exercise"): a tap adds the exercise (the view announces "Added Push-up." and focuses the
  * new row); an ⓘ opens the exercise sheet above, whose Add to workout does the same; "Your own exercise" makes one and
  * adds it.
@@ -578,6 +629,9 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
     'aria-label': t('exc.search'), autocomplete: 'off', enterkeyhint: 'search', spellcheck: 'false',
     dataset: { fk: 'picker-search' } });
   const count = h('p', { class: 'exc-count', 'aria-live': 'polite' });
+  // "Only what I have" hides every match: say so (the switch is right above)
+  const none = h('p', { class: 'dq picker-none', hidden: true }, icon('info'),
+    h('span', null, t('equipSheet.noneFits')));
   const rows = h('div', { class: 'list picker-list' });
   const chipRow = (labelKey, values, set, keyOf) => h('div', { class: 'chips picker-chips', role: 'group',
     'aria-label': t(labelKey) }, values.map((v) => h('button', { class: 'chip', type: 'button',
@@ -595,11 +649,11 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
   });
 
   const draw = () => {
-    const pool = st.mine ? all.filter((x) => exerciseFits(x, equipment)) : all;
-    const tiles = exerciseTiles(pool, { query: st.search, equip: [...st.equip], areas: [...st.areas], nameOf,
-      locale: ctx.lang?.locale ?? 'en' });
+    const { tiles, hidden } = pickerRows(all, { mine: st.mine, equipment, query: st.search, equip: [...st.equip],
+      areas: [...st.areas], nameOf, locale: ctx.lang?.locale ?? 'en' });
     const line = t('wt.count.exercises', { n: tiles.length });
     if (count.textContent !== line) count.textContent = line;
+    none.hidden = !hidden;
     rows.replaceChildren(...tiles.map((tile) => {
       const figEl = tile.fig ? stillFigure(tile.fig, { pose: 'clear' }) : null;
       return h('div', { class: 'list-row picker-row', dataset: { ex: tile.id } },
@@ -639,6 +693,7 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
     areas.length > 1 && chipRow('exc.filter.area', areas, st.areas, (a) => `exc.area.${a}`),
     mineRow.el,
     count,
+    none,
     rows), { title: title ?? t('picker.title'), cls: 'sheet--picker', base: true, initialFocus: input });
   return close;
 }

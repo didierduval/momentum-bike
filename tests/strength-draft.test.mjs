@@ -453,7 +453,8 @@ test('Edit and Copy to my workouts: the draft of a workout gives the same workou
   const copy = D.copyOf(core, { name: 'Copy of Core 10', taken: ['copy of core 10', 'Other'] });
   assert.deepEqual([copy.id, copy.from, copy.name], [null, 'st-core-10', 'Copy of Core 10 2']);
   const band = D.copyOf(strengthWorkoutById('st-band-upper'), { name: 'Copy of Band upper body' });
-  assert.deepEqual(band.blocks[0].items[0].load, { bandLevel: 2 }, 'a library copy keeps its level hints');
+  assert.deepEqual(band.blocks[0].items[0].load, { bandLevel: 2 },
+    'with no band listed a library copy keeps its level hints (2.1 fix: else his band, tests/fix21-editor.test.mjs)');
   assert.equal(D.draftOf({ id: 'bad' }).blocks.length, 1, 'a workout the model refuses: an empty draft');
 });
 
