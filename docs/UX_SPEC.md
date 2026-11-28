@@ -2514,7 +2514,7 @@ Settings                                                       .page__head (set.
 [i-user]       Profile                                    >    Sam · 78 kg · 45 years
 [i-target]     Goals                                      >    150 min a week · 2 strength days
 [i-bike]       Bike rides                                 >    FTP 150 W · provisional
-[i-dumbbell]   Strength                                   >    Rest 1:00 · 1:30 · 3 bands · 4 dumbbells
+[i-dumbbell]   Strength                                   >    Rest 1:00 · 3 bands · 4 dumbbells
 [i-globe]      General                                    >    Metric · Dark
 [i-volume]     Sound, voice & alerts                      >    Sounds on · voice off
 [i-bluetooth]  Bike & heart-rate strap                    >    Toputure TEB6 · Not connected
@@ -2558,8 +2558,7 @@ The Settings tab stays current.
 | | Lock the screen while riding | switch | | off | "Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock." |
 | | Pedalling beat | switch (2.1: the existing `feedback.beat`, the workout panel's beat, gets a row) | | off | "A tick for each pedal turn in bike workouts with a cadence target." |
 | | Keep screen on | switch (2.1: the last row of Bike rides) | | on | on: "Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
-| Strength | Rest between sets | time sheet: an m:ss `.num-stepper`, 15 s steps (2.1, `strength.restSetSec`) | 0:00–5:00 | 1:00 | "For new exercises in Sets workouts. Each workout can change it." |
-| | Rest between exercises | time sheet, as above (`strength.restMoveSec`) | 0:00–5:00 | 1:30 | "For new Sets workouts. Circuits start at 0:15." |
+| Strength | Rest between sets | time sheet: an m:ss `.num-stepper`, 15 s steps, typed "1:30" or seconds (2.1, `strength.restSetSec`; the typing rules below the table) | 0:00–5:00 | 1:00 | "For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it." Sheet hint "Tap the time to type it: {clock}, or {seconds} for seconds." |
 | | Get ready | `.seg`: the Workout options sheet's row (§5.16.10; `strength.prepSec`) | Off · 5 s · 10 s · 15 s | 10 s | "A countdown before the first exercise." |
 | | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
 | | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Fix the count during the rest." Value: the choice |
@@ -2605,10 +2604,16 @@ Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. For two re
 at the bottom of the Goals page says `set.moved.workouts` with a `.btn--text` `set.moved.open`, which opens
 `#/workouts`.
 
-**The Strength page** (2.1): the rest defaults are what a new Sets workout and its exercises start with in the editor
-(§5.15; a circuit starts at 0:15 between exercises), Weight steps is the editor's weight stepper; Get ready, Move on
-by itself, Rep sets and Moving pictures are the Workout options sheet's rows (§5.16.10: the same settings, titles and
-help lines, `wopt.*`), so a change in one shows in the other; My equipment opens the sheet of §5.15.
+**The Strength page** (2.1): Rest between sets is the rest a new exercise of a Sets block starts with in the editor
+(§5.15, §7.36.1) — after each set, the last one included, so it is also the rest before the next exercise: an
+exercise has one rest (§7.36), so the page has no "Rest between exercises" (the 2.0 setting `strength.restMoveSec`
+stays, without a row, until a Sets block can hold a rest of its own before the next exercise); a circuit starts at
+0:15 between exercises. Its sheet types a time as its hint says: "1:30", or a number of seconds ("90" is 1:30), on a
+keyboard with ':'; a time off the 15 s grid takes the nearest step, a rest above 0:00 at least 0:15 (a typed "2" is
+0:15, never no rest), and the field says "Rests go in steps of 0:15." (`set.strength.rest.step`). Weight steps is the
+editor's weight stepper; Get ready, Move on by itself, Rep sets and Moving pictures are the Workout options sheet's
+rows (§5.16.10: the same settings, titles and help lines, `wopt.*`), so a change in one shows in the other; My
+equipment opens the sheet of §5.15.
 
 **Backup reminder banner** (1.1, §7.20): while a backup is due, a `.banner.banner--info.backup-banner` (`i-download`)
 sits at the top of Backup & data, above its rows: the reminder's title in bold and its line, then on a row of their
@@ -5301,12 +5306,14 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **61 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 8 · General 4 · Sound, voice & alerts
+- **60 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 4 · Sound, voice & alerts
   10 · Bike & heart-rate strap 10 · Backup & data 6 · Help & about 3 — the 52 rows of 1.5, less My workouts and
-  Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the eight rows of
-  Strength. Every settings path and every row's string key of 1.5 is unchanged (some texts are new, §9.10), except
-  Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed the ride menu's
-  `menu.fullscreen`); the four 1.x group titles without a page (You, Riding, Bike, App) are gone.
+  Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
+  Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
+  2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
+  are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
+  the ride menu's `menu.fullscreen`); the four 1.x group titles without a page (You, Riding, Bike, App) are gone.
   Three rows are conditional: Strength days a week (once a strength workout exists), Speak every (while Spoken
   updates is on) and Delete demo rides (while there are demo rides).
 - **Where the 52 rows of 1.5 went** (1.x group › row → 2.1 page › place):
@@ -5340,7 +5347,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
 | App › Install Momentum | Help & about › 1 | | App › Version | Help & about › 2 |
 | App › Help: bike not listed? | Bike & heart-rate strap › 8 | | App › About & privacy | Help & about › 3 |
 
-  New in 2.1: Profile › 3 Height, Goals › 2 Strength days a week, Bike rides › 8 Pedalling beat, Strength › 1–8.
+  New in 2.1: Profile › 3 Height, Goals › 2 Strength days a week, Bike rides › 8 Pedalling beat, Strength › 1–7.
 - **Deep links, kept forever** (`settingsRoute()`): a page's own key; the 1.x sections `you` → Profile, `riding` →
   Bike rides, `alerts` → Sound, voice & alerts, `bike` and `strap` → Bike & heart-rate strap, `app` → General (`goals`,
   `sound`, `data` are page keys already); `?open=ftp` → Bike rides with the FTP sheet, `?open=weight` and `?open=age`
@@ -7165,7 +7172,7 @@ keep their place, in §9.10 and beside their siblings: `set.group.sound` / `.dat
 | `set.group.profile` / `.ride` / `.strength` / `.general` / `.devices` / `.about` | Profile / Bike rides / Strength / General / Bike & heart-rate strap / Help & about |
 | `set.sum.profile` / `set.sum.age` / `set.sum.age.one` | [{name} · ]{weight}[ · {age}] / {n} years / 1 year |
 | `set.sum.goals` / `set.sum.strengthDays` / `set.sum.strengthDays.one` | {minutes} min a week[ · {days}] / {n} strength days / 1 strength day |
-| `set.sum.ride` / `set.sum.strength` | FTP {ftp} / Rest {set} · {move}[ · {equipment}] |
+| `set.sum.ride` / `set.sum.strength` | FTP {ftp} / Rest {set}[ · {equipment}] |
 | `set.sum.general` / `set.sum.metric` / `set.sum.imperial` | {units} · {theme} / Metric / Imperial |
 | `set.sum.sound` / `set.sum.soundsOn` / `set.sum.soundsOff` / `set.sum.voiceOn` / `set.sum.voiceOff` | {sounds} · {voice} / Sounds on / Sounds off / voice on / voice off |
 | `set.sum.devices` / `set.sum.backupDue` | [{bike} · ]{state} / Backup due[ · last one {date}] |
@@ -7175,17 +7182,19 @@ keep their place, in §9.10 and beside their siblings: `set.group.sound` / `.dat
 | `set.general.fullscreen` / `set.general.fullscreen.help` | Full screen / Hides Android's bars during rides and workouts. |
 | `set.sound.sounds.help` / `set.strap.help` | Tones for rides and workouts. / Shows your heart rate in rides and workouts. |
 | `set.moved.workouts` / `.open` | Your workouts and training plans are now in the Workouts tab. / Open Workouts |
-| `set.strength.restSet` / `set.strength.restSet.help` | Rest between sets / For new exercises in Sets workouts. Each workout can change it. |
-| `set.strength.restMove` / `set.strength.restMove.help` | Rest between exercises / For new Sets workouts. Circuits start at 0:15. |
+| `set.strength.restSet` / `set.strength.restSet.help` | Rest between sets / For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it. |
+| `set.strength.rest.typed` / `set.strength.rest.step` | Tap the time to type it: {clock}, or {seconds} for seconds. / Rests go in steps of {step}. |
 | `set.strength.weightStep` / `set.strength.weightStep.help` / `set.strength.equipment` | Weight steps / How much − and + change a weight. / My equipment |
 | `set.data.backup.counts` / `set.data.workouts` / `set.data.workouts.one` | {rides} · {workouts} / {n} workouts / 1 workout |
 
 The values the summaries are made of: Profile the name (when set), the weight (`weightText()`) and the age; Goals the
 weekly minutes and, while the strength-days goal shows (H7's `strengthGoalShown()`), its days; Bike rides the FTP
-row's value; Strength the two rests (m:ss) and the My equipment line; General the units and the theme; Sound the two
-switches; Bike & heart-rate strap the bike's name (when there is one) and its state, as its row says them; Backup &
-data `set.backup.last` / `set.backup.never`, or `set.sum.backupDue` while a backup is due; Help & about the Version
-row's value.
+row's value; Strength the rest between sets (m:ss) and the My equipment line; General the units and the theme;
+Sound the two switches; Bike & heart-rate strap the bike's name (when there is one) and its state, as its row says
+them; Backup & data `set.backup.last` / `set.backup.never`, or `set.sum.backupDue` while a backup is due; Help &
+about the Version row's value. The rest sheet's hint (`set.strength.rest.typed`) says how a typed time is read,
+{clock} 1:30 and {seconds} 90; `set.strength.rest.step` is its field's line when a typed time moved onto the 15 s
+grid, {step} 0:15.
 
 ### 9.27 What's new (2.0)
 The H9 block's one-time card on Ride home (§5.13, PLAN §4.10; `js/ui/whats-new.js`): once per release, never during

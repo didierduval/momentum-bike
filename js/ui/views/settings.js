@@ -33,8 +33,8 @@ import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js'
 import { parseBackup, writeRestoredLibrary } from '../../data/db.js';
 import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
 import {
-  choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, stepperText, switchControl,
-  uid,
+  choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, snapValue, stepperText,
+  switchControl, uid,
 } from '../controls.js';
 
 // 2.1: the form controls live in js/ui/controls.js; their 1.x importers keep importing them from here.
@@ -90,13 +90,15 @@ export const MAX_PAGE_ROWS = 11;
  * Every page's rows, in order, as lists: [sub-heading key or null, row ids]. The order inside a page: the rows
  * changed most first, then calibration, a test right after what it tests, a conditional row right under its switch,
  * destructive rows last. Every row of 1.5 is here once, except My workouts and Training plan (the Workouts tab);
- * 2.1 adds Height, Strength days, Pedalling beat, the Strength page and Full screen's own help.
+ * 2.1 adds Height, Strength days, Pedalling beat, the Strength page and Full screen's own help. Strength has one rest
+ * row: an exercise has one rest, after each set and before the next exercise, so a "Rest between exercises"
+ * (`strength.restMoveSec`, kept in the settings) would change nothing (2.1 fix C-settings).
  */
 export const PAGE_LISTS = Object.freeze({
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
-  strength: [[null, ['restSet', 'restMove', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
+  strength: [[null, ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
   general: [[null, ['units', 'theme', 'zoneColors', 'fullscreen']]],
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertWith', 'alertTry', 'notify']]],
@@ -247,6 +249,25 @@ export function weightStepLabel(kg, units = 'metric') {
 }
 
 /**
+ * A typed Rest between sets (2.1 fix C-settings, UX §5.7): "1:30", or a number of seconds ("90"), as the sheet's hint
+ * says (parseClockText), kept in range (`valid.high` past 5:00), then put on the 15 s grid — the nearest step, but a
+ * rest above 0 never becomes 0:00 (a typed "2" is 0:15, not no rest). A time that had to move says so: the message
+ * `set.strength.rest.step` with its `{ step }`, so a typed value never changes silently.
+ * @param {string|null} text
+ * @param {{ min: number, max: number, step: number }} [limits] LIMITS.restSetSec
+ * @returns {{ value: number|null, raw: number|null, message: string|null, params: object|null }}
+ */
+export function parseRestText(text, limits = LIMITS.restSetSec) {
+  const res = parseClockText(text, limits);
+  if (res.value === null || res.message) return { ...res, params: null };   // unreadable, or kept at an end
+  const step = isNum(limits?.step) && limits.step > 0 ? limits.step : 1;
+  let value = snapValue(res.value, limits);
+  if (value <= 0 && res.value > 0) value = Math.min(step, limits.max);
+  if (value === res.value) return { ...res, params: null };
+  return { value, raw: res.raw, message: 'set.strength.rest.step', params: { step: { sec: step } } };
+}
+
+/**
  * The hub's summary lines (PLAN §5, UX §5.7): the two or three most telling values of each page. Backup & data's
  * is a warning while a backup is due (the reminder's rule, UX §7.20; it sits one level deeper, on the page) — once
  * the records are loaded and, `dueReady` (default true), the reminder's "Later" is read: until then a "Later" given
@@ -288,8 +309,7 @@ export function hubSummaries(s, deps = HUB_DEPS) {
     goals: ok(t('set.sum.goals', { minutes: fmtInt(set.goals.weeklyMinutes),
       days: goalOn ? { key: 'set.sum.strengthDays', params: { n: goal } } : null })),
     ride: ok(t('set.sum.ride', { ftp: ftpValueText(p) })),
-    strength: ok(t('set.sum.strength', { set: { sec: set.strength.restSetSec }, move: { sec: set.strength.restMoveSec },
-      equipment: kit || null })),
+    strength: ok(t('set.sum.strength', { set: { sec: set.strength.restSetSec }, equipment: kit || null })),
     general: ok(t('set.sum.general', { units: { key: units === 'imperial' ? 'set.sum.imperial' : 'set.sum.metric' },
       theme: { key: `set.app.theme.${set.display.theme}` } })),
     sound: ok(t('set.sum.sound', { sounds: { key: set.feedback.sounds ? 'set.sum.soundsOn' : 'set.sum.soundsOff' },
@@ -972,24 +992,28 @@ function createSettings(root, ctx, params, deps) {
   };
 
   // ---- value sheets ----
+  // A stepper sheet: its lead, the stepper, an optional hint under it (how to type the value: the rest sheet), and the
+  // field's message line; the value and its typing field are described by the hint and the message (2.1 fix).
   const openStepperSheet = (spec) => {
     const labelId = uid('stp');
     const err = fieldError();
+    const hint = spec.hint ? h('p', { class: 'field__hint', id: uid('hint') }, spec.hint) : null;
     const saver = debounced((v) => spec.onSave(v));
     const stepper = numStepper({
       value: spec.value, min: spec.min, max: spec.max, step: spec.step ?? 1, decimals: spec.decimals ?? 0,
       snap: !!spec.snap, unit: spec.unit ?? '', labelledBy: labelId, format: spec.format ?? null,
       parse: spec.parse ?? null, inputmode: spec.inputmode ?? null,
+      describedBy: [hint?.id, err.el.id].filter(Boolean).join(' '),
       onChange: (v) => {
         saver.push(v);
         spec.onLive?.(v);
       },
-      onMessage: (key) => err.show(key),
+      onMessage: (key, params) => err.show(key, params),
     });
     const label = h('span', { class: 'field__label u-sr', id: labelId }, spec.title);
     const content = [
       spec.lead ? h('p', { class: 'sheet__lead' }, spec.lead) : null,
-      h('div', { class: 'field' }, label, stepper.el, err.el),
+      h('div', { class: 'field' }, label, stepper.el, hint, err.el),
       spec.extra ? spec.extra(stepper) : null,
     ];
     const actions = spec.clear ? h('button', { class: 'btn btn--text', type: 'button', onClick: () => {
@@ -1102,14 +1126,15 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
-  /** 2.1 (PLAN §5): Strength › the rest defaults of a new item and block, 0:00–5:00 in 15 s steps (m:ss). */
-  const openRestSheet = (key) => {
-    const setRest = key === 'restSetSec';
+  /** 2.1 (PLAN §5): Strength › Rest between sets, the rest a new Sets exercise starts with — after each set and before
+   *  the next exercise — 0:00–5:00 in 15 s steps (m:ss). 2.1 fix C-settings: typed on a keyboard that has ':'
+   *  ("1:30"), or a number of seconds ("90"), as the hint under the stepper says; a time off the grid says so. */
+  const openRestSheet = () => {
     openStepperSheet({
-      title: t(setRest ? 'set.strength.restSet' : 'set.strength.restMove'),
-      lead: t(setRest ? 'set.strength.restSet.help' : 'set.strength.restMove.help'),
-      value: S().strength[key], ...LIMITS[key], snap: true, format: fmtDuration, parse: parseClockText,
-      onSave: (val) => save({ strength: { [key]: val } }),
+      title: t('set.strength.restSet'), lead: t('set.strength.restSet.help'),
+      value: S().strength.restSetSec, ...LIMITS.restSetSec, snap: true, format: fmtDuration, parse: parseRestText,
+      inputmode: 'text', hint: t('set.strength.rest.typed', { clock: { sec: 90 }, seconds: 90 }),
+      onSave: (val) => save({ strength: { restSetSec: val } }),
     });
   };
 
@@ -1930,13 +1955,10 @@ function createSettings(root, ctx, params, deps) {
       return { title: t('set.riding.keepAwake'), checked: on, warn: !on,
         sub: on ? t('set.riding.keepAwake.help') : t('set.riding.keepAwake.helpOff') };
     }, onToggle: (on) => save({ display: { keepAwake: on } }) }),
-    // Strength (2.1): the rest defaults, the Workout options rows, Weight steps, My equipment
-    restSet: () => navRow({ onClick: () => openRestSheet('restSetSec'), render: () => ({
+    // Strength (2.1): Rest between sets, the Workout options rows, Weight steps, My equipment
+    restSet: () => navRow({ onClick: openRestSheet, render: () => ({
       title: t('set.strength.restSet'), sub: t('set.strength.restSet.help'),
       value: fmtDuration(S().strength.restSetSec) }) }),
-    restMove: () => navRow({ onClick: () => openRestSheet('restMoveSec'), render: () => ({
-      title: t('set.strength.restMove'), sub: t('set.strength.restMove.help'),
-      value: fmtDuration(S().strength.restMoveSec) }) }),
     prepSec: () => optionSegRow('prepSec'),
     autoNext: () => switchRow({ render: () => {
       const spec = optionSpec('autoNext');

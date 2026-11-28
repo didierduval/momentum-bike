@@ -1,7 +1,7 @@
 // Form controls shared by Settings, onboarding and the 2.1 sheets (2.1 H6; UX_SPEC §4.4, §5.7, PLAN §1.2, §3.13): the
 // number stepper, the segmented control, the switch, choice cards, the number field and its error line, unique ids,
 // the debounced save, and the pure number helpers they use (step, snap, text, range, parse; 2.1 adds the m:ss time
-// parse of the rest steppers). Moved here from js/ui/views/settings.js, which re-exports the 13 controls under the
+// parse of the rest stepper). Moved here from js/ui/views/settings.js, which re-exports the 13 controls under the
 // same names, so its importers (onboarding.js, diagnostics.js) and the tests that import them from there are
 // unchanged. New code imports them from here. Browser module: nothing touches the DOM at import time.
 
@@ -101,7 +101,7 @@ export function parseNumberText(text, { min = -Infinity, max = Infinity, decimal
 }
 
 /**
- * 2.1: parse a typed time in seconds, for the m:ss steppers (Settings › Strength's rests): "1:30" → 90, "0:05" → 5,
+ * 2.1: parse a typed time in seconds, for the m:ss steppers (Settings › Strength's rest): "1:30" → 90, "0:05" → 5,
  * a plain number is seconds ("90" → 90, "45.4" → 45); clamped to the hard range like parseNumberText. Unreadable
  * text, or seconds past :59 ("1:75"), → value null.
  * @param {string|null} text
@@ -129,18 +129,19 @@ export function uid(prefix = 'f') {
 }
 
 /**
- * Inline validation line (`.field__error`: warning icon + "That looks high — check it?").
+ * Inline validation line (`.field__error`: warning icon + "That looks high — check it?"); 2.1: a message may take
+ * params ("Rests go in steps of 0:15.").
  * @param {string} [id]
- * @returns {{ el: HTMLElement, show: (key: string|null) => void }}
+ * @returns {{ el: HTMLElement, show: (key: string|null, params?: object|null) => void }}
  */
 export function fieldError(id = uid('err')) {
   const text = h('span', null, '');
   const el = h('p', { class: 'field__error', id, hidden: true }, icon('warning'), text);
   return {
     el,
-    show(key) {
+    show(key, params = null) {
       el.hidden = !key;
-      setText(text, key ? t(key) : '');
+      setText(text, key ? t(key, params ?? undefined) : '');
     },
   };
 }
@@ -150,31 +151,34 @@ export function fieldError(id = uid('err')) {
  * (Enter / blur commits, out-of-range values are clamped and reported through onMessage); press-and-hold on − / +
  * repeats 4 / s after 500 ms. 2.1: `format(v)` draws the value (a time "1:30", "Off" for 0; default the number in
  * `decimals`), and `parse(text, limits)` reads typed text (default parseNumberText; parseClockText for m:ss) — with a
- * `parse`, the field starts from the drawn text, else from the plain number.
+ * `parse`, the field starts from the drawn text, else from the plain number; `parse` gets the stepper's limits and
+ * step, and its message may come with `params`, which onMessage passes on. `describedBy` (ids) describes the value
+ * and its typing field: a hint, the message line.
  * @param {{ value: number, min: number, max: number, step?: number, decimals?: number, snap?: boolean,
- *   unit?: string, label?: string, labelledBy?: string, onChange?: (v: number) => void,
- *   onMessage?: (key: string|null) => void, format?: (v: number) => string,
- *   parse?: (text: string, limits: { min: number, max: number, decimals: number }) => { value: number|null,
- *     message: string|null }, inputmode?: string }} opts
+ *   unit?: string, label?: string, labelledBy?: string, describedBy?: string, onChange?: (v: number) => void,
+ *   onMessage?: (key: string|null, params?: object|null) => void, format?: (v: number) => string,
+ *   parse?: (text: string, limits: { min: number, max: number, decimals: number, step: number }) => {
+ *     value: number|null, message: string|null, params?: object|null }, inputmode?: string }} opts
  * @returns {{ el: HTMLElement, valueEl: HTMLElement, get value(): number, set: (v: number) => void,
  *   setUnit: (u: string) => void, setLimits: (l: object) => void, commit: () => void, destroy: () => void }}
  */
 export function numStepper(opts) {
   const o = { step: 1, decimals: 0, snap: false, unit: '', label: '', format: null, parse: null, inputmode: null,
-    ...opts };
+    describedBy: null, ...opts };
   let value = clamp(isNum(o.value) ? o.value : o.min, o.min, o.max);
   let input = null;
   const hold = { timer: 0, repeat: 0, pointer: null, upAt: -Infinity };
   const shownText = (v) => (typeof o.format === 'function' ? o.format(v) : stepperText(v, o.decimals));
   const typedText = (v) => (typeof o.parse === 'function' ? shownText(v) : stepperText(v, o.decimals));
   const readTyped = (text) => {
-    const limits = { min: o.min, max: o.max, decimals: o.decimals };
+    const limits = { min: o.min, max: o.max, decimals: o.decimals, step: o.step };
     return typeof o.parse === 'function' ? o.parse(text, limits) : parseNumberText(text, limits);
   };
   const numText = document.createTextNode('');
   const unitEl = h('span', { class: 'num-stepper__unit' }, o.unit);
   unitEl.hidden = !o.unit;
-  const valueBtn = h('button', { class: 'num-stepper__value', type: 'button', 'aria-live': 'polite' }, numText, unitEl);
+  const valueBtn = h('button', { class: 'num-stepper__value', type: 'button', 'aria-live': 'polite',
+    'aria-describedby': o.describedBy || null }, numText, unitEl);
   const less = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.less') }, icon('minus'));
   const more = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.more') }, icon('plus'));
   const el = h('div', {
@@ -242,7 +246,7 @@ export function numStepper(opts) {
     if (commit) {
       const res = readTyped(field.value);
       if (res.value !== null) change(o.snap ? snapValue(res.value, o) : res.value);
-      o.onMessage?.(res.message);
+      o.onMessage?.(res.message, res.message ? res.params ?? null : null);
     }
     const hadFocus = document.activeElement === field;
     field.replaceWith(valueBtn);
@@ -254,6 +258,7 @@ export function numStepper(opts) {
       class: 'input', type: 'text', inputmode: o.inputmode || (o.decimals > 0 ? 'decimal' : 'numeric'),
       autocomplete: 'off', enterkeyhint: 'done', value: typedText(value),
       'aria-label': o.labelledBy ? null : o.label || null, 'aria-labelledby': o.labelledBy || null,
+      'aria-describedby': o.describedBy || null,
     });
     const field = input;
     field.addEventListener('keydown', (e) => {
