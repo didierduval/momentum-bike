@@ -260,6 +260,35 @@ test('Only what I have: an exercise whose kind (or alternative) the rider has; a
   assert.equal(onlyMineOn({ onlyMine: false }, { kinds: ['band'] }), false, 'his choice on this phone');
 });
 
+test('a workout with an exercise that takes either kind (a goblet squat: dumbbell or kettlebell) fits either (check)', () => {
+  // fixtures, as 2.1's Kettlebell 15 (swings, then goblet squats with the kettlebell) and any catalogue entry with equipAlt
+  const swing = { id: 'cx-swing', name: 'Swing', equip: 'kettlebell', equipAlt: [] };
+  const goblet = { id: 'cx-goblet', name: 'Goblet', equip: 'dumbbell', equipAlt: ['kettlebell'] };
+  const rep = (ex) => ({ ex, mode: 'reps', reps: 10, sets: 3, restSec: 60 });
+  const workout = (exercises) => ({ id: 'sw-kb', name: 'KB', exercises,
+    blocks: [{ kind: 'main', format: 'sets', items: exercises.map((x) => rep(x.id)) }] });
+  const kb = M.strengthRow(workout([swing, goblet]), { equipment: validateEquipment({ kinds: ['kettlebell'] }) });
+  assert.deepEqual(kb.equipment.kinds, ['kettlebell'], 'the kettlebell does both');
+  assert.equal(text(kb.meta), '8 min · 2 exercises · kettlebell');
+  assert.equal(kb.needs, null, 'no "needs dumbbells"');
+  assert.equal(M.workoutFits(kb.equipment, validateEquipment({ kinds: ['kettlebell'] })), true);
+  assert.equal(M.workoutFits(kb.equipment, validateEquipment({ kinds: ['dumbbell'] })), false, 'the swings need one');
+  assert.equal(text(M.needsTag(kb.equipment, validateEquipment({ kinds: ['dumbbell'] }))), 'needs kettlebell');
+  // goblet squats alone: a dumbbell by default, a kettlebell does too
+  const g = M.strengthRow(workout([goblet]), { equipment: validateEquipment({ kinds: ['kettlebell'] }) });
+  assert.deepEqual(g.equipment.kinds, ['dumbbell']);
+  assert.equal(g.needs, null);
+  assert.equal(M.workoutFits(g.equipment, validateEquipment({ kinds: ['kettlebell'] })), true);
+  assert.equal(M.workoutFits(g.equipment, validateEquipment({ kinds: ['band'] })), false);
+  assert.equal(text(M.needsTag(g.equipment, validateEquipment({ kinds: ['none'] }))), 'needs dumbbells');
+  assert.equal(text(M.workoutPage(workout([goblet]), { equipment: validateEquipment({ kinds: ['kettlebell'] }) }).needs ?? ''), '');
+  // body weight among the choices: nothing needed; 2.0's content reads as before
+  const free = M.strengthRow(workout([{ id: 'cx-free', name: 'Free', equip: 'none', equipAlt: ['band'] }]),
+    { equipment: validateEquipment({ kinds: ['none'] }) });
+  assert.deepEqual([free.equipment.kinds, free.needs], [[], null]);
+  assert.deepEqual(M.strengthRow(strengthWorkoutById('st-band-upper')).equipment.needs, [['band']]);
+});
+
 test('"needs dumbbells" on a row (text, not colour); your own exercises read through validateOwnExercise; a chair or bench either way', () => {
   const eq = validateEquipment({ kinds: ['none'] });
   assert.equal(text(M.strengthRow(strengthWorkoutById('st-band-upper'), { equipment: eq }).needs), 'needs band, door anchor');
@@ -311,6 +340,24 @@ test('your own exercises are saved and read through exercises.validateOwnExercis
   const sheet = read('js/ui/exercise-sheet.js');
   assert.match(sheet, /context === 'picker' && typeof onAdd === 'function'/);
   assert.match(sheet, /context === 'catalogue' && typeof onAddTo === 'function'/);
+});
+
+test('the independent check\'s fixes stay wired (sources; the behaviour was driven in headless Chrome) (check)', () => {
+  // the picker's ⓘ: Add to workout adds the exercise shown, also after an Easier / Harder hop
+  assert.match(read('js/ui/strength-editor.js'), /onAdd: \(shown\) => pick\(byId\(shown\) \? shown : tile\.id\)/);
+  // a deep-linked exercise sheet keeps its address while "Add to a workout…" is open (a strip remounts the tab)
+  const tab = read('js/ui/views/workouts.js');
+  assert.match(tab, /onAddTo: \(exId\) => this\.openAddTo\(exId, \{ onDismiss: strip \}\)/);
+  assert.match(tab, /if \(reason !== 'add'\) strip\(\);/);
+  assert.match(tab, /if \(reason !== 'done'\) onDismiss\?\.\(\);/);
+  // the block rows say when a typed value was kept in range; after a failed Save the checks follow every change
+  const edit = read('js/ui/views/edit.js');
+  assert.equal([...edit.matchAll(/onChange: \(v\) => set\(\{ (?:rounds: v|\[key\]: v) \}\), onMessage \}\)/g)].length, 2);
+  assert.match(edit, /this\.checked = !errs\.ok;/);
+  assert.match(edit, /renderBlocks\(focus = null\) \{\n {4}if \(!this\.blocksEl \|\| !this\.draft\) return;\n {4}this\.recheck\(\);/);
+  // the landscape picker is a side sheet from top to bottom
+  assert.match(read('css/editor.css'),
+    /@media \(orientation: landscape\) and \(max-height: 520px\) and \(min-width: 700px\) \{[^}]*\.sheet\.sheet--picker \{ height: auto; \}/);
 });
 
 test('the editor\'s sheets import their form controls from js/ui/controls.js (H6 moves them there)', () => {

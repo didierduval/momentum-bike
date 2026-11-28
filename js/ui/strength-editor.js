@@ -613,7 +613,8 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
           tile.own && h('span', { class: 'tag picker-row__tag' }, t('myex.tag')))),
         h('button', { class: 'icon-btn picker-row__info', type: 'button', 'aria-label': t('picker.info', { name: tile.name }),
           dataset: { fk: `info-${tile.id}` }, onClick: () => openExerciseSheet(ctx, tile.id, { context: 'picker',
-            onAdd: () => pick(tile.id) }) }, icon('info')));
+            // Add to workout adds the exercise shown — after an Easier / Harder hop in the sheet, that one
+            onAdd: (shown) => pick(byId(shown) ? shown : tile.id) }) }, icon('info')));
     }),
     h('button', { class: 'list-row picker-own', type: 'button', dataset: { fk: 'picker-own' }, onClick: () => {
       openMyExerciseSheet(ctx, { onSaved: (x) => {

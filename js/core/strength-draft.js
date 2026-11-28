@@ -39,8 +39,9 @@ import { OPTIONS } from './settings.js';
  *   seq?: number,               // the last key handed out
  * }} StrengthDraft
  * @typedef {{ kind: 'block'|'item', block: number, index: number, value: object, key?: string|null,
- *   format?: string }} Removed  what a delete took out, for its Undo (restoreBlock / restoreItem put it back in its
- *   place); `key` and `format`: the block's, when an exercise was removed
+ *   format?: string, main?: number|null }} Removed  what a delete took out, for its Undo (restoreBlock / restoreItem
+ *   put it back in its place); `key` and `format`: the block's, when an exercise was removed; `main`: a deleted main
+ *   block's place among the main blocks
  * @typedef {{ key: string, params?: object, focus: 'name'|'list'|'save'|{ block: number } }} SaveProblem  a Save
  *   check: its copy key (`sed.*`), typed params, and where the focus moves
  * @typedef {{ prepSec?: number, restSetSec?: number, restMoveSec?: number }} EditorDefaults  settings.strength
@@ -246,6 +247,9 @@ function blockRestOf(block, defaults) {
   if (block?.format === 'superset') return 0;
   if (block?.format === 'sets') return items.length ? items[0].restSec : restDefaults(defaults).set;
   if (!items.length) return blockPreset(block?.kind ?? 'main', block?.format ?? 'circuit', defaults).restSec;
+  // one interval exercise never rests after itself: the rest between its intervals is the round rest (a library or
+  // shared "10 × (0:20 on, 0:40 off)" may keep its item's own rest at 0)
+  if (block?.format === 'intervals' && items.length === 1 && isNum(block.roundRestSec)) return block.roundRestSec;
   return items[0].restSec;   // a circuit's last exercise never rests (the round rest follows): the first one says it
 }
 
@@ -469,13 +473,16 @@ export function deleteBlock(draft, block) {
   if (!b || (b.kind === 'main' && mainIndexes(draft).length <= L.mainBlocks.min)) return { draft, removed: null };
   const blocks = draft.blocks.slice();
   blocks.splice(block, 1);
-  return { draft: withBlocks(draft, blocks), removed: { kind: 'block', block, index: block, value: b, key: b.key } };
+  // a main block's place among the main blocks: a warm-up added before the Undo moves every index, not that place
+  const main = b.kind === 'main' ? mainIndexes(draft).indexOf(block) : null;
+  return { draft: withBlocks(draft, blocks), removed: { kind: 'block', block, index: block, value: b, key: b.key, main } };
 }
 
 /**
  * Put a deleted block back in its place: a warm-up first, a cool-down last, a main block where it was among the main
- * blocks. When it cannot go back (a warm-up or cool-down added since, four main blocks, the workout full) the draft
- * comes back as it is (the same object).
+ * blocks (before the main block that took its place, else after the last one, whatever warm-up came or went). When it
+ * cannot go back (a warm-up or cool-down added since, four main blocks, the workout full) the draft comes back as it
+ * is (the same object).
  * @param {StrengthDraft} draft
  * @param {Removed} removed
  * @returns {StrengthDraft}
@@ -492,7 +499,12 @@ export function restoreBlock(draft, removed) {
   else {
     const first = blocks[0]?.kind === 'warmup' ? 1 : 0;
     const last = blocks[blocks.length - 1]?.kind === 'cooldown' ? blocks.length - 1 : blocks.length;
-    blocks.splice(clamp(isNum(removed.block) ? removed.block : last, first, last), 0, value);
+    const mains = mainIndexes(draft);
+    let at = isNum(removed.block) ? removed.block : last;
+    if (isNum(removed.main) && removed.main >= 0) {
+      at = removed.main < mains.length ? mains[removed.main] : mains.length ? mains[mains.length - 1] + 1 : first;
+    }
+    blocks.splice(clamp(at, first, last), 0, value);
   }
   return withBlocks(draft, blocks, keys);
 }

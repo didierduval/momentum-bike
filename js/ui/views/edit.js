@@ -303,6 +303,7 @@ class EditView {
   /** Draw the blocks again (focus: a data-fk to move it to, else the focused control's own when it is still there). */
   renderBlocks(focus = null) {
     if (!this.blocksEl || !this.draft) return;
+    this.recheck();
     const active = globalThis.document?.activeElement;
     const keep = focus ?? (active && this.blocksEl.contains(active) ? active.dataset?.fk ?? null : null);
     const { h } = this;
@@ -360,10 +361,17 @@ class EditView {
   }
 
   /** The block's rows by format: Rounds, Rest between exercises, Rest between rounds / Rest after each round / Work,
-   * Rest; a Sets block's rests are each exercise's own. */
+   * Rest; a Sets block's rests are each exercise's own. A typed value kept in range says so (valid.high / valid.low,
+   * as the dose sheet does). */
   blockRows(b) {
     const { h } = this;
     const rows = [];
+    const msg = h('p', { class: 'field__error sed-rows__msg', hidden: true, 'aria-live': 'polite' }, this.icon('warning'),
+      h('span', null, ''));
+    const onMessage = (key) => {
+      msg.hidden = !key;
+      msg.lastElementChild.textContent = key ? t(key) : '';
+    };
     const row = (key, labelKey, control) => {
       const id = `sed-${key}-${b.key}`;
       const c = control(id);
@@ -379,16 +387,16 @@ class EditView {
       this.renderTotals();
     };
     const rounds = (id) => countStepper({ labelledBy: id, value: b.rounds, limits: L.rounds, compact: true,
-      onChange: (v) => set({ rounds: v }) });
+      onChange: (v) => set({ rounds: v }), onMessage });
     const rest = (key, limits = L.restSec) => (id) => timeStepper({ labelledBy: id, value: b[key], limits, compact: true,
-      onChange: (v) => set({ [key]: v }) });
+      onChange: (v) => set({ [key]: v }), onMessage });
     const hint = (key) => h('p', { class: 'dq sed-hint' }, this.icon('info'), h('span', null, t(key)));
     if (b.format === 'sets') return hint('sed.setsHint');   // each exercise's sets and rest are its own
     if (b.format === 'intervals') {
       row('rounds', 'sed.rounds', rounds);
       row('work', 'sed.work', rest('workSec', L.sec));
       row('rest', 'sed.rest', rest('restSec'));
-      return [h('div', { class: 'sed-rows' }, rows), hint('sed.turns')];
+      return [h('div', { class: 'sed-rows' }, rows), msg, hint('sed.turns')];
     }
     if (b.format === 'superset') {
       row('rounds', 'sed.rounds', rounds);
@@ -398,7 +406,7 @@ class EditView {
       row('rest', 'sed.restMoves', rest('restSec'));
       row('round-rest', 'sed.restRounds', rest('roundRestSec', L.roundRestSec));
     }
-    return rows.length ? h('div', { class: 'sed-rows' }, rows) : null;
+    return rows.length ? [h('div', { class: 'sed-rows' }, rows), msg] : null;
   }
 
   /** One block's exercise rows again (an intervals block's Work shows in them). */
@@ -433,8 +441,24 @@ class EditView {
           onClick: () => this.moveItem(b.key, it.key, 1) }, this.icon('arrow-down'))));
   }
 
+  /**
+   * After a Save that found problems, the checks follow every change: a block's line stays with its block when blocks
+   * move and goes once the block has an exercise or is deleted; the workout's own line goes once it is fixed.
+   */
+  recheck() {
+    if (!this.checked || !this.draft) return;
+    const errs = D.saveErrors(this.draft, { isNew: !this.draft.id, count: list(this.library()?.workouts).length,
+      defaults: this.defaults });
+    this.problems = errs.problems;
+    const listProblem = errs.problems.find((p) => p.focus === 'list' || p.focus === 'save');
+    if (!this.listErr) return;
+    this.listErr.hidden = !listProblem;
+    this.listErr.lastElementChild.textContent = listProblem ? this.problemText(listProblem) : '';
+  }
+
   renderTotals() {
     if (!this.totalEl || !this.draft) return;
+    this.recheck();
     const tot = D.draftTotals(this.draft, { defaults: this.defaults });
     const line = tot.exercises ? t('wp.head', {
       time: tot.sec >= 60 ? { key: 'wp.about', params: { time: timeValue(tot.sec) } } : { key: 'wt.under1' },
@@ -654,6 +678,7 @@ class EditView {
     const mine = list(lib?.workouts);
     const errs = D.saveErrors(draft, { isNew: !draft.id, count: mine.length, defaults: this.defaults });
     this.problems = errs.problems;
+    this.checked = !errs.ok;   // from now on the checks follow every change (recheck)
     this.showNameError(errs.problems.find((p) => p.focus === 'name')?.key ?? null);
     const listProblem = errs.problems.find((p) => p.focus === 'list' || p.focus === 'save');
     this.listErr.hidden = !listProblem;

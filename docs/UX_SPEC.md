@@ -2984,7 +2984,9 @@ BLOCK 1 · SETS                                       [⋯]     h2.overline; ⋯
   Rest (`sed.rest`) and the line `sed.turns`; Superset — Rounds, Rest after each round (`sed.restAfterRound`); Sets —
   none: each exercise's sets and rest are its own (`sed.setsHint`). A warm-up or cool-down (`sed.warmup`,
   `sed.cooldown`) starts as a circuit of one round, 0:10 between its exercises. The overline of a main block is
-  `sed.block` ("Block 2 · Circuit").
+  `sed.block` ("Block 2 · Circuit"). A typed value kept in range says so under the rows (`valid.high` / `valid.low`,
+  as in the dose sheet); the next step or a value in range clears it. An intervals block of one exercise read back
+  (a library "10 × (0:20 on, 0:40 off)") shows its rest between intervals, the round rest, as its Rest.
 - **A block's ⋯** (`blockmenu.*`): Change format (the chooser again, its primary Done) · Duplicate block (main blocks,
   while there is room) · Move up · Move down (among the main blocks) · Delete block (never the only main block; toast
   `sed.blockRemoved` with Undo).
@@ -3015,10 +3017,11 @@ the block's format (§7.36.1), closes the picker, focuses the new row and `#sr-l
 
 **Save** (the sticky Save): the checks of §7.36.1 in order — the name's line under the name (`sed.err.name`, the focus
 moves there), an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
-(`sed.err.tooMany`, `sed.err.tooManySets`, `sed.err.tooLong`, `sed.full`); the rider's words are kept. Saved: a new
-workout gets an id `sw-…` and goes first in My workouts, an edited one stays in its place; `#sr-live` says
-`sed.saved`; the editor closes to its workout page (a new one replaces the editor's history entry). A library saved by a
-newer Momentum refuses (`wt.kit.readonly`).
+(`sed.err.tooMany`, `sed.err.tooManySets`, `sed.err.tooLong`, `sed.full`); the rider's words are kept. From then on
+the lines follow every change: a block's line moves with its block and goes once it has an exercise or is deleted, the
+workout's own line goes once it is fixed. Saved: a new workout gets an id `sw-…` and goes first in My workouts, an
+edited one stays in its place; `#sr-live` says `sed.saved`; the editor closes to its workout page (a new one replaces
+the editor's history entry). A library saved by a newer Momentum refuses (`wt.kit.readonly`).
 
 **Leaving** with unsaved changes asks `wo.my.leave.*` (Discard · Keep editing), from the top bar's Back, Android's Back
 and the browser's Back: a back guard (js/ui/back-guard.js, its own history entry, as the player's) catches the system
@@ -3066,11 +3069,13 @@ Body-weight exercises need nothing. Tell us what else you have, and we'll …   
 - Every change saves at once (`ctx.library.update`, validated); a library saved by a newer Momentum is shown, refused.
 
 **Only what I have** (`equipSheet.onlyMine`, a switch row with `equipSheet.onlyMineSub`; in the Library's strength list,
-the catalogue and the picker; on by default once My equipment says anything, then the rider's choice on this phone):
-an exercise shows when its kind of equipment (or its alternative) is his, body weight always; a workout when every kind
-it uses is his. Props never hide anything — the rows' tag "needs dumbbells" (`equipSheet.needs`, text, not colour; the
-strength rows of the tab, My workouts and the Library) and the workout page's `wp.needs` say them. Nothing left:
-`equipSheet.noneFits`. Your own exercises sit in the catalogue's grid with Yours (`myex.tag`).
+the catalogue and the picker; on by default once My equipment says anything, then the rider's choice on this phone): an
+exercise shows when its kind of equipment (or its alternative) is his, body weight always; a workout when every kind it
+uses is his — for an exercise that takes either (a goblet squat: a dumbbell or a kettlebell), one of them, so
+Kettlebell 15 needs only a kettlebell and its words say so. Props never hide anything — the rows' tag "needs dumbbells"
+(`equipSheet.needs`, text, not colour; the strength rows of the tab, My workouts and the Library) and the workout page's
+`wp.needs` say them. Nothing left: `equipSheet.noneFits`. Your own exercises sit in the catalogue's grid with Yours
+(`myex.tag`).
 
 **Windows**: 360 × 640 and 390 × 844 a scrolling page above the sticky footer; 844 × 390 the centred 640 px column, the
 footer in it; short windows the same, the footer slimmer. Toasts sit above the footer. Sheets as §3.8.

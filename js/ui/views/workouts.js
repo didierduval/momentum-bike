@@ -498,10 +498,12 @@ class WorkoutsView {
     }
     const close = openExerciseSheet(this.ctx, id, {
       context: 'catalogue',
-      onAddTo: (exId) => this.openAddTo(exId),   // 2.1: "Add to a workout…"
-      onClose: () => {
+      // 2.1: "Add to a workout…" — a deep link keeps its address until that sheet is done: stripping it now would
+      // mount the tab again, which closes the sheet that just opened
+      onAddTo: (exId) => this.openAddTo(exId, { onDismiss: strip }),
+      onClose: (reason) => {
         this.closers.delete(close);
-        strip();
+        if (reason !== 'add') strip();
       },
     });
     this.track(close);
@@ -511,8 +513,9 @@ class WorkoutsView {
    * "Add to a workout…" (2.1): a new strength workout, or one of yours — the editor opens with the exercise at the end
    * of its last main block.
    * @param {string} exId
+   * @param {{ onDismiss?: (() => void)|null }} [opts] onDismiss: the sheet went away without a choice
    */
-  openAddTo(exId) {
+  openAddTo(exId, { onDismiss = null } = {}) {
     const { h } = this;
     const ctx = this.ctx;
     const mine = this.lib()?.workouts ?? [];
@@ -530,7 +533,9 @@ class WorkoutsView {
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       !isFull(mine) && row('add-to-new', this.icon('plus', 'list-row__ic'), t('sed.addTo.new'), null,
         `${NEW_STRENGTH}&add=${add}`),
-      rows), { title: t('picker.addTo'), cls: 'sheet--wt-add-to' }));
+      rows), { title: t('picker.addTo'), cls: 'sheet--wt-add-to', onClose: (reason) => {
+      if (reason !== 'done') onDismiss?.();
+    } }));
   }
 
   /** [+] New (2.1): a strength workout (the editor asks how it should run) or a bike workout (the D21 sheet). */

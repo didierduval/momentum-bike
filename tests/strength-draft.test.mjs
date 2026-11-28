@@ -297,6 +297,47 @@ test('Undo puts a deleted block back among the main blocks; the only main block 
   assert.equal(D.restoreBlock(fourMains, r.removed), fourMains, 'not as a fifth main block');
 });
 
+test('Undo of a main block keeps its place among the main blocks when a warm-up came or went meanwhile (check)', () => {
+  let d = draftWith('circuit', ['push-up']);
+  d = D.addBlock(D.addBlock(d, { kind: 'main', format: 'sets' }), { kind: 'main', format: 'intervals' });
+  const r = D.deleteBlock(d, 1);   // the Sets block, between the circuit and the intervals
+  assert.equal(r.removed.main, 1);
+  const order = (x) => x.blocks.map((b) => `${b.kind}:${b.format}`);
+  // a warm-up added within the 10 s: every index moved by one, the Sets block still goes between the two
+  const warm = D.addBlock(r.draft, { kind: 'warmup' });
+  assert.deepEqual(order(D.restoreBlock(warm, r.removed)),
+    ['warmup:circuit', 'main:circuit', 'main:sets', 'main:intervals']);
+  // with a warm-up when it was deleted, and the warm-up deleted meanwhile
+  const w = D.addBlock(d, { kind: 'warmup' });
+  const r2 = D.deleteBlock(w, 3);   // the intervals block, the last main one
+  const noWarm = D.deleteBlock(r2.draft, 0).draft;
+  assert.deepEqual(order(D.restoreBlock(noWarm, r2.removed)), ['main:circuit', 'main:sets', 'main:intervals']);
+  // an older Removed without `main` still goes back by its index
+  const { main, ...old } = r.removed;
+  void main;
+  assert.deepEqual(order(D.restoreBlock(r.draft, old)), ['main:circuit', 'main:sets', 'main:intervals']);
+});
+
+test('an intervals block of one exercise read back: its Rest is the rest between intervals (the round rest) (check)', () => {
+  // a library or shared "10 × (0:20 on, 0:40 off)" whose item keeps its own rest at 0
+  const w = { id: 'sw-kb', name: 'Swings', blocks: [{ kind: 'main', format: 'intervals', rounds: 10, roundRestSec: 40,
+    items: [{ ex: 'mountain-climber', mode: 'time', sec: 20, sets: 1, restSec: 0 }] }] };
+  const d = D.draftOf(w, { defaults: DEF });
+  assert.equal(d.blocks[0].workSec, 20);
+  assert.equal(d.blocks[0].restSec, 40, 'Rest 0:40, as the workout plays it');
+  assert.equal(D.isDirty(d, D.draftOf(w, { defaults: DEF })), false);
+  const same = D.toWorkout(d, { id: 'sw-kb' });
+  assert.deepEqual(same.blocks, validateStrengthWorkout(w).blocks, 'saved unchanged, the workout is the same');
+  assert.equal(D.draftTotals(d, { defaults: DEF }).sec, estimateSec(w, { defaults: DEF }));
+  // a second exercise takes the Rest the row shows
+  const two = D.addItem(d, 0, D.newItem(ex('jumping-jack'), { format: 'intervals', defaults: DEF, block: d.blocks[0] }));
+  assert.deepEqual(two.blocks[0].items.map((it) => [it.sec, it.restSec]), [[20, 0], [20, 40]]);
+  // two exercises: the rest between them is the block's Rest, as before
+  const pair = { ...w, blocks: [{ ...w.blocks[0], items: [w.blocks[0].items[0],
+    { ex: 'jumping-jack', mode: 'time', sec: 20, sets: 1, restSec: 0 }].map((it) => ({ ...it, restSec: 15 })) }] };
+  assert.equal(D.draftOf(pair, { defaults: DEF }).blocks[0].restSec, 15);
+});
+
 test('duplicates: an exercise right after it, a main block right after it, with new keys', () => {
   let d = draftWith('circuit', ['push-up', 'crunch']);
   d = D.setItem(d, 0, 0, { load: { kg: 8, pair: true } });
