@@ -6,14 +6,15 @@
 // last time as the player shows it), and the safety line "Start light. Stop if anything hurts." Still pictures
 // (Settings' Moving pictures off, or the phone's reduced motion): start and end side by side, no pause button. A
 // figure not drawn yet shows the dumbbell icon instead. Opened from a catalogue tile, a workout-page row, the player's
-// ⋯ "How to do this exercise", the editor's and picker's ⓘ (2.1); deep link #/workouts?ex=<id>. The footer by
-// context (Add to workout, Add to a workout…) comes with the editor in 2.1. Styles css/workouts.css.
+// ⋯ "How to do this exercise", the editor's and picker's ⓘ (2.1); deep link #/workouts?ex=<id>. 2.1 (H5): the
+// footer by context — the picker's "Add to workout", the catalogue's "Add to a workout…" — and your own exercises
+// read through exercises.validateOwnExercise. Styles css/workouts.css.
 
 import { t } from './strings.js';
 import { fmtDuration, fmtLoad } from '../core/format.js';
 import { figureInfo, mountFigure, stillFigure } from './figure.js';
 import {
-  dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, usualDose, variants,
+  dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, ownExerciseList, usualDose, variants,
 } from './workouts-model.js';
 
 const TIPS = [1, 2, 3];
@@ -23,10 +24,10 @@ function reducedMotion() {
   try { return globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true; } catch { return false; }
 }
 
-/** A catalogue exercise, else one of the rider's own (2.1, kv 'library'.exercises), else null. */
+/** A catalogue exercise, else one of the rider's own (2.1, kv 'library'.exercises, read through
+ * validateOwnExercise), else null. */
 function findExercise(ctx, id) {
-  const lib = ctx.library?.get?.();
-  return exerciseOf(id, { exercises: Array.isArray(lib?.exercises) ? lib.exercises : [] });
+  return exerciseOf(id, { exercises: ownExerciseList(ctx.library?.get?.() ?? null) });
 }
 
 /** A name or a copy key as text. */
@@ -48,12 +49,13 @@ export function dotParts(h, line) {
  * Open the sheet of one exercise.
  * @param {object} ctx app context
  * @param {string} id a catalogue id or 'cx-…'
- * @param {{ context?: 'catalogue'|'workout'|'player'|'picker'|'editor', onClose?: (reason: string) => void }} [opts]
- *   context decides the footer (none in 2.0); onClose: the sheet went away
+ * @param {{ context?: 'catalogue'|'workout'|'player'|'picker'|'editor', onClose?: (reason: string) => void,
+ *   onAdd?: ((id: string) => void)|null, onAddTo?: ((id: string) => void)|null }} [opts]
+ *   context decides the footer (2.1, UX §5.15): the picker's primary "Add to workout" (onAdd: the exercise shown, then
+ *   the sheet closes), the catalogue's "Add to a workout…" (onAddTo), none elsewhere; onClose: the sheet went away
  * @returns {() => void} close
  */
-export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = null } = {}) {
-  void context;
+export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = null, onAdd = null, onAddTo = null } = {}) {
   const first = findExercise(ctx, id);
   if (!first || !ctx?.dom) return () => {};
   const { h, icon } = ctx.dom;
@@ -192,8 +194,24 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
   });
 
   show(first.id);
-  const close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, {
+  // the footer by context (2.1): the picker adds the exercise shown (after an easier / harder hop, that one)
+  let close = () => {};
+  const footer = context === 'picker' && typeof onAdd === 'function'
+    ? h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'exs-add' }, onClick: () => {
+      const shown = st.x?.id ?? id;
+      close('add');
+      onAdd(shown);
+    } }, icon('plus'), t('picker.add'))
+    : context === 'catalogue' && typeof onAddTo === 'function'
+      ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'exs-add-to' }, onClick: () => {
+        const shown = st.x?.id ?? id;
+        close('add');
+        onAddTo(shown);
+      } }, icon('plus'), t('picker.addTo'))
+      : null;
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, {
     cls: 'sheet--exercise',
+    actions: footer ?? undefined,
     initialFocus: name,
     onClose: (reason) => {
       st.alive = false;

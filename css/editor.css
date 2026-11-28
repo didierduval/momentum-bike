@@ -2,6 +2,202 @@
    The strength editor, #/edit/<id> (2.1 H5; UX_SPEC §5.15, PLAN §4.4, §4.6, merge rule 3): the format chooser, the
    page's blocks and exercise rows, the sticky footer, the dose sheet, the block menu and the picker; your own
    exercises (.sheet--myex) and My equipment (.sheet--equipment). The tab bar is hidden by css/app.css
-   (html[data-route="edit"]). Linked from index.html after css/app.css; tokens only, never new colours.
+   (html[data-route="edit"]). Linked from index.html after css/app.css; tokens only, never new colours — except the
+   nine band swatches (.sed-dot), which draw a band's own colour (data, like its name, always beside its words).
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   Classes: .sed-* the editor and its sheets, .picker-* the picker, .eqs-* My equipment, .myex-* your own exercises;
+   the Workouts tab's 2.1 additions (.wt-new, .wt-only, .wt-row__tags, .exc-tile__tags) and the workout page's ⋯.
    ========================================================================================================== */
+
+/* ---- figures in the editor's rows and sheets: the still fills its box, on the stage -------------------------- */
+.sed-thumb { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; flex: none;
+             width: 56px; height: 56px; overflow: hidden; border-radius: var(--r-2); background: var(--c-stage);
+             color: var(--c-text-2); }
+.sed-thumb > svg.fig { display: block; width: 100%; height: 100%; }
+.sed-thumb--sm { width: 48px; height: 48px; }
+.sed-thumb--icon .ic { color: var(--c-text-3); }
+
+/* ---- the page: name, note, blocks, the add buttons ------------------------------------------------------------ */
+.sed-body { gap: 16px; padding-bottom: 24px; }
+textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertical; line-height: 1.4; }
+.sed-blocks { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sed-add { align-self: flex-start; }
+.sed-adds { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.sed-list-err { margin: -4px 4px 0; }
+
+/* the start of a new workout: "How should it run?" as the page */
+.sed-start { display: flex; flex-direction: column; gap: 12px; padding: 4px 4px 0; }
+.sed-how { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title);
+           hyphens: auto; }
+.sed-how:focus { outline: none; }
+.sed-lead { font-size: 15px; line-height: 1.45; color: var(--c-text-2); hyphens: auto; }
+.sed-formats { --gap: 10px; }
+.sed-formats .choice__title, .sed-formats .choice__sub { hyphens: auto; }
+
+/* a block: its overline and ⋯, its rows (a card), its exercises (a .list), "+ Add exercise" */
+.sed-block { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sed-block__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px;
+                   margin: 0 -4px 0 4px; }
+.sed-block__title { min-width: 0; overflow-wrap: anywhere; }
+.sed-block__menu { margin: -4px 0; }
+.sed-rows { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--r-4);
+            background: var(--c-surface-1); border: 1px solid var(--c-line); box-shadow: var(--e-1); }
+.sed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+           min-height: 56px; }
+.sed-row + .sed-row { border-top: 1px solid var(--c-line); }
+.sed-row__label { font-size: 15px; font-weight: var(--fw-medium); line-height: 1.3; overflow-wrap: anywhere;
+                  hyphens: auto; }
+.sed-rows__msg { margin: -2px 4px 0; }
+.sed-hint { padding: 0 4px; }
+.sed-add-ex { align-self: stretch; }
+
+/* the compact stepper of a block row and the dose sheet's weight (− · value · +, 48 px targets) */
+.num-stepper.num-stepper--sm { grid-template-columns: 48px minmax(64px, auto) 48px; gap: 4px; }
+.num-stepper--sm .num-stepper__btn { width: 48px; height: 48px; border-radius: var(--r-2); }
+.num-stepper--sm .num-stepper__value { min-height: 48px; padding-inline: 4px; font-size: var(--fs-h3);
+                                        font-weight: var(--fw-bold); letter-spacing: 0; }
+.num-stepper--sm .input { height: 48px; font-size: var(--fs-h3); }
+
+/* an exercise row: the row itself opens the dose sheet; move up / move down beside it */
+.list-row.sed-ex { gap: 0; padding: 4px 4px 4px 0; }
+.sed-ex__main { display: flex; flex: 1 1 auto; align-items: center; align-self: stretch; gap: 12px; min-width: 0;
+                min-height: 64px; padding: 6px 8px 6px 12px; border-radius: 14px; color: var(--c-text-1); text-align: left;
+                transition: background-color var(--t-fast) var(--ease); }
+.sed-ex__main:active { background-color: var(--c-surface-2); }
+.sed-ex__main:focus-visible { outline-offset: -2px; }
+.sed-ex__name { font-weight: var(--fw-medium); hyphens: auto; }
+.sed-ex__dose { overflow-wrap: anywhere; }
+.sed-ex__moves { display: flex; flex: none; align-items: center; }
+.sed-ex__moves .icon-btn[aria-disabled="true"] { opacity: .38; }
+
+/* the sticky footer: the estimate (aria-live) and Save */
+.sed-foot { position: sticky; bottom: 0; z-index: 2; padding: 12px calc(var(--gutter) + env(safe-area-inset-right))
+            calc(12px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+            background: linear-gradient(to bottom, transparent, var(--c-bg) 12px); }
+.sed-foot:empty { display: none; }
+/* one row while the estimate fits beside Save; a long line (a language that runs longer) takes its own row and Save
+   the whole row under it */
+.sed-foot__in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 10px 10px 16px;
+                border-radius: var(--r-4); background: var(--c-surface-1); border: 1px solid var(--c-line); box-shadow: var(--e-2); }
+.sed-total { flex: 999 1 11em; min-width: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.3; }
+.btn.sed-save { flex: 1 0 auto; min-width: 0; min-height: var(--btn-h); padding-inline: 20px; border-radius: var(--r-3); }
+.sed-foot > .btn--xl { width: 100%; }
+/* Toasts (Remove's Undo) sit above the sticky footer, never over Save; the tab bar is hidden here. */
+html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 104px); }
+
+/* "Discard your changes?" (no history entry: it may open from a Back) */
+.sed-leave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.sed-leave > .btn { min-width: 0; min-height: var(--btn-h); }
+
+/* ---- the dose sheet (.sheet--sed-dose, a base sheet: "How to" opens the exercise sheet above it) ------------- */
+.sed-dose { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.sed-dose__head { display: flex; align-items: center; gap: 12px; }
+.sed-dose__how { margin-left: -4px; }
+.sed-field { gap: 10px; }
+.sed-field__sub { margin-top: 4px; color: var(--c-text-2); }
+.sed-measure .seg__btn { padding-inline: 6px; hyphens: auto; }
+.sed-chips { margin-block: 2px; }
+/* the editor's chips wrap their words (a band "Red · Medium", a long translation) instead of running out of the row */
+:is(.sed-chips, .eqs-chips, .myex) .chip { max-width: 100%; height: auto; min-height: var(--chip-h); padding-block: 6px;
+                                           white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.sed-dose__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.sed-dose__acts > .btn { flex: 1 1 auto; min-width: 0; white-space: normal; }
+.sed-switch .list-row__title, .sed-switch .list-row__sub { hyphens: auto; }
+
+/* the nine band swatches: a band's own colour, a ring so black reads on dark and yellow on light */
+.sed-dot { flex: none; display: inline-block; width: 14px; height: 14px; border-radius: 50%; background: var(--band, transparent);
+           box-shadow: 0 0 0 1.5px var(--c-outline); }
+.sed-dot--lg { width: 20px; height: 20px; }
+.sed-dot[data-colour="yellow"] { --band: #F5C518; }
+.sed-dot[data-colour="red"] { --band: #E5383B; }
+.sed-dot[data-colour="green"] { --band: #2E9E4F; }
+.sed-dot[data-colour="blue"] { --band: #2F6FDB; }
+.sed-dot[data-colour="black"] { --band: #16181D; }
+.sed-dot[data-colour="purple"] { --band: #8A4FD8; }
+.sed-dot[data-colour="orange"] { --band: #F28C28; }
+.sed-dot[data-colour="grey"] { --band: #8E939C; }
+.sed-dot[data-colour="pink"] { --band: #F06BAA; }
+
+/* ---- the picker (.sheet--picker: full height; a base sheet, the exercise sheet opens above it) -------------- */
+.sheet.sheet--picker { height: 88dvh; }
+.picker { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.picker .wt-search { margin-top: 0; }
+.picker-chips + .picker-chips { margin-top: -2px; }
+.picker-list { margin-inline: -4px; }
+.list-row.picker-row { gap: 0; padding: 0 4px 0 0; }
+.picker-row__main { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 64px;
+                    padding: 8px 8px 8px 12px; border-radius: 14px; color: var(--c-text-1); text-align: left;
+                    transition: background-color var(--t-fast) var(--ease); }
+.picker-row__main:active { background-color: var(--c-surface-2); }
+.picker-row__main:focus-visible { outline-offset: -2px; }
+.picker-row__name { hyphens: auto; }
+.picker-row__tag { align-self: flex-start; margin-top: 2px; }
+.picker-row__info { color: var(--c-text-2); }
+.picker-own { min-height: 64px; }
+
+/* ---- My equipment (.sheet--equipment, a base sheet: the band sheet and Other… open above it) ---------------- */
+.eqs { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.eqs .sheet__lead { margin-bottom: 2px; }
+.eqs-sec { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eqs-sec__body { display: flex; flex-direction: column; gap: 10px; padding-left: 4px; }
+.eqs-band { gap: 12px; padding-right: 4px; }
+.eqs-band .list-row__title { hyphens: auto; }
+.eqs-add { align-self: flex-start; }
+.eqs-chips { margin-block: 2px; }
+.eqs-chips .chip { gap: 8px; }
+.eqs-other .ic { width: 16px; height: 16px; }
+.eqs-band-form { display: flex; flex-direction: column; gap: 20px; }
+
+/* ---- your own exercises (.sheet--myex; the list .sheet--myex-list) ---------------------------------------- */
+.myex { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.myex-like { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.myex-like__tile { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 6px 6px 8px;
+                   border-radius: var(--r-3); background: var(--c-surface-2); border: 1.5px solid transparent;
+                   color: var(--c-text-1); text-align: center; }
+.myex-like__tile .sed-thumb { width: 100%; height: 64px; background: var(--c-stage); }
+.myex-like__tile[aria-checked="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); }
+.myex-like__tile:focus-visible { outline-offset: 2px; }
+.myex-like__name { font-size: 13px; font-weight: var(--fw-medium); line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+.myex-more { align-self: flex-start; margin-left: -8px; }
+.myex-row { gap: 12px; padding-right: 4px; }
+.myex-row__name { font-weight: var(--fw-medium); hyphens: auto; }
+
+/* ---- the Workouts tab (2.1): "+ New workout", "Only what I have", the rows' tags ----------------------------- */
+.wt-new { margin-top: 4px; }
+.wt-new + .wt-mybike { margin-top: -4px; }
+.wt-only { margin-top: 2px; }
+.wt-full { padding: 0 4px; }
+.wt-row__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.wt-row__tags > .wt-row__tag { margin-top: 0; }
+.exc-tile__tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.exc-tile__tags > .exc-tile__tag { margin-top: 0; }
+.wp-full { margin-top: 12px; }
+
+/* ---- short windows and the landscape side sheet: the sheets' primary at 48 px, so their content keeps the room -- */
+@media (max-height: 609px) {
+  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--eqs-band, .sheet--eqs-other)
+    .sheet__actions { gap: 8px; padding-bottom: 10px; }
+  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--eqs-band, .sheet--eqs-other)
+    .sheet__actions > .btn--xl { min-height: 48px; font-size: var(--fs-body); }
+  .sed-dose__acts > .btn { min-height: 40px; }
+}
+
+/* ---- short windows (split screen, pop-up view; css/app.css 14b): a slimmer sticky footer --------------------- */
+@media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {
+  .sed-foot { padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
+  .sed-foot__in { padding-block: 6px; }
+  .btn.sed-save { min-height: 48px; }
+  html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 80px); }
+}
+
+/* ---- landscape phone: the editor keeps to the page's centred column (the rail is hidden here) ---------------- */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  /* the picker is a side sheet like the others here: top to bottom, not 88 % of the height */
+  .sheet.sheet--picker { height: auto; }
+  .sed-foot { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter);
+              padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
+  .sed-foot__in { padding-block: 6px; }
+  .btn.sed-save { min-height: 48px; }
+  html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 80px);
+                                        padding-left: calc(var(--gutter) + env(safe-area-inset-left)); }
+}

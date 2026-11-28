@@ -7,7 +7,7 @@
 // the rider stay as typed. Views (views/workouts.js, views/workout.js, exercise-sheet.js) draw it. Pure: no DOM, no
 // clock (callers pass `now`), no copy and no Intl formatter at import time.
 
-import { CATALOGUE, EQUIPMENT, exerciseById, searchExercises } from '../core/exercises.js';
+import { CATALOGUE, EQUIPMENT, exerciseById, searchExercises, validateOwnExercise } from '../core/exercises.js';
 import {
   estimateMinutes, estimateSec, itemTarget, validateStrengthWorkout, workoutTotals,
 } from '../core/strength.js';
@@ -218,21 +218,37 @@ export function variants(x) {
 
 /**
  * The equipment a strength workout uses: its kinds (EQUIPMENT order; 'none' left out) and its props (PROP_ORDER).
+ * 2.1 (H5): an exercise that takes one kind or another (`equipAlt`: a goblet squat with a dumbbell or a kettlebell)
+ * adds no kind when the workout needs one of its choices anyway, else its own (first) kind; `needs` lists what each
+ * exercise needs as choices ([kind] or [kind, …alternatives]), so "Only what I have" and the "needs …" tag accept
+ * either one (Kettlebell 15 needs only a kettlebell).
  * @param {object} workout a validated StrengthWorkout
- * @returns {{ kinds: string[], props: string[] }}
+ * @returns {{ kinds: string[], props: string[], needs: string[][] }}
  */
 export function workoutEquipment(workout) {
-  const kinds = new Set();
   const props = new Set();
+  const needs = new Map();   // one entry per different choice
   for (const b of list(workout?.blocks)) {
     for (const it of list(b?.items)) {
       const x = exerciseOf(it?.ex, workout);
       if (!x) continue;
-      if (typeof x.equip === 'string') kinds.add(x.equip);
+      const main = typeof x.equip === 'string' ? x.equip : 'none';
+      const choice = [...new Set([main, ...list(x.equipAlt)])].filter((k) => EQUIPMENT.includes(k));
+      // body weight among the choices: it needs nothing
+      if (choice.length && !choice.includes('none')) needs.set(choice.join('|'), choice);
       for (const p of list(x.props)) props.add(p);
     }
   }
-  return { kinds: EQUIPMENT.filter((k) => k !== 'none' && kinds.has(k)), props: PROP_ORDER.filter((p) => props.has(p)) };
+  const choices = [...needs.values()];
+  const kinds = new Set(choices.filter((c) => c.length === 1).map((c) => c[0]));
+  for (const c of choices) if (!c.some((k) => kinds.has(k))) kinds.add(c[0]);
+  return { kinds: EQUIPMENT.filter((k) => k !== 'none' && kinds.has(k)), props: PROP_ORDER.filter((p) => props.has(p)),
+    needs: choices };
+}
+
+/** What a workout needs as choices: workoutEquipment().needs, else each of its kinds alone (an `eq` without them). */
+function choicesOf(eq) {
+  return Array.isArray(eq?.needs) ? eq.needs.filter((c) => Array.isArray(c) && c.length) : list(eq?.kinds).map((k) => [k]);
 }
 
 /**
@@ -255,11 +271,92 @@ export function equipmentWords(eq, max = Infinity) {
  * @returns {string[]} `equip.short.*` keys ([] when nothing is missing or he has not answered yet)
  */
 export function missingEquipment(eq, equipment) {
-  const kinds = list(equipment?.kinds);
-  const props = list(equipment?.props);
-  if (!kinds.length && !props.length) return [];
-  return [...list(eq?.kinds).filter((k) => !kinds.includes(k)),
-    ...list(eq?.props).filter((p) => ASKED_PROPS.includes(p) && !props.includes(p))].map((k) => `equip.short.${k}`);
+  if (!equipmentAnswered(equipment)) return [];
+  const kinds = ownedKinds(equipment);
+  const props = ownedProps(equipment);   // 2.1: "Chair or bench" — either stands in for the other
+  // 2.1: an exercise with a choice lacks something only when the rider has none of its kinds (then its first one)
+  const lacking = new Set(choicesOf(eq).filter((c) => !c.some((k) => kinds.has(k))).map((c) => c[0]));
+  return [...EQUIPMENT.filter((k) => lacking.has(k)),
+    ...list(eq?.props).filter((p) => ASKED_PROPS.includes(p) && !props.has(p))].map((k) => `equip.short.${k}`);
+}
+
+// ---- My equipment (2.1): what the rider has, "Only what I have", the "needs dumbbells" tag ------------------------
+
+/**
+ * Whether the rider has said what he has (the 2.0 chips, or 2.1's My equipment): a kind (Nothing is one: body weight
+ * only) or a prop.
+ * @param {object|null} equipment kv 'library'.equipment
+ * @returns {boolean}
+ */
+export function equipmentAnswered(equipment) {
+  return list(equipment?.kinds).length > 0 || list(equipment?.props).length > 0;
+}
+
+/**
+ * The kinds of equipment the rider has: body weight always, then each kind My equipment says (its `kinds`: the 2.0
+ * chips' answer, kept, and 2.1's switches).
+ * @param {object|null} equipment
+ * @returns {Set<string>}
+ */
+export function ownedKinds(equipment) {
+  return new Set(['none', ...list(equipment?.kinds).filter((k) => EQUIPMENT.includes(k))]);
+}
+
+/** The props the rider has; a chair and a bench stand in for each other ("Chair or bench"). */
+function ownedProps(equipment) {
+  const props = new Set(list(equipment?.props));
+  if (props.has('chair') || props.has('bench')) for (const p of ['chair', 'bench']) props.add(p);
+  return props;
+}
+
+/**
+ * Whether the rider has what an exercise needs ("Only what I have", UX §5.15): its kind of equipment, or its
+ * alternative, is his (body weight always is). Props (a chair, a door anchor) never hide an exercise — the workout page
+ * and the rows' "needs …" say them. Before he has said anything, every exercise fits.
+ * @param {object} x a catalogue entry or your own exercise
+ * @param {object|null} equipment
+ * @returns {boolean}
+ */
+export function exerciseFits(x, equipment) {
+  if (!equipmentAnswered(equipment)) return true;
+  const kinds = ownedKinds(equipment);
+  return [x?.equip ?? 'none', ...list(x?.equipAlt)].some((k) => kinds.has(k));
+}
+
+/**
+ * Whether a workout fits what the rider has ("Only what I have"): every kind of equipment it uses is his — for an
+ * exercise with a choice, one of its kinds (props never hide it; its "needs …" tag says them). Before he has said
+ * anything, every workout fits.
+ * @param {{ kinds: string[], props: string[], needs?: string[][] }} eq workoutEquipment()
+ * @param {object|null} equipment
+ * @returns {boolean}
+ */
+export function workoutFits(eq, equipment) {
+  if (!equipmentAnswered(equipment)) return true;
+  const kinds = ownedKinds(equipment);
+  return choicesOf(eq).every((c) => c.some((k) => kinds.has(k)));
+}
+
+/**
+ * A row's tag "needs dumbbells" (text, not colour; PLAN §4.2): the kinds and props it needs that My equipment does not
+ * list, or null.
+ * @param {{ kinds: string[], props: string[] }} eq workoutEquipment()
+ * @param {object|null} equipment
+ * @returns {{ key: string, params: object }|null}
+ */
+export function needsTag(eq, equipment) {
+  const missing = missingEquipment(eq, equipment);
+  return missing.length ? { key: 'equipSheet.needs', params: { equipment: wordsValue(missing) } } : null;
+}
+
+/**
+ * Your own exercises as the library holds them, each read through exercises.validateOwnExercise (the one rule for
+ * their fields, CONTRACT_CHANGES §5.11): a record it refuses is left out.
+ * @param {object|null} library kv 'library' (ctx.library.get())
+ * @returns {object[]}
+ */
+export function ownExerciseList(library) {
+  return list(library?.exercises).map((x) => validateOwnExercise(x)).filter(Boolean);
 }
 
 /** The figures to try for a workout's thumbnail: its main exercises' figures in order (the view draws the first one
@@ -277,11 +374,13 @@ function nameOf(w) {
 /**
  * A strength workout's row (UX §5.13): its name, the figures to try for the 48 px thumbnail, the meta line — the
  * estimate, "12 exercises" and up to two equipment words — and its intensity.
+ * 2.1: with My equipment, the tag "needs dumbbells" (`needs`) when the workout needs what it does not list.
  * @param {object} workout StrengthWorkout
- * @param {{ defaults?: object }} [opts] defaults: settings.strength (the get-ready time counts in the estimate)
+ * @param {{ defaults?: object, equipment?: object|null }} [opts] defaults: settings.strength (the get-ready time
+ *   counts in the estimate); equipment: kv 'library'.equipment
  * @returns {object|null} null for a workout the model refuses
  */
-export function strengthRow(workout, { defaults = {} } = {}) {
+export function strengthRow(workout, { defaults = {}, equipment = null } = {}) {
   const w = validateStrengthWorkout(workout);
   if (!w) return null;
   const sec = estimateSec(w, { defaults });
@@ -290,6 +389,7 @@ export function strengthRow(workout, { defaults = {} } = {}) {
   return {
     id: w.id, kind: 'strength', name: nameOf(w), intensity: w.intensity, figs: thumbFig(w), sec,
     minutes: estimateMinutes(sec), exercises: totals.exercises, sets: totals.sets, equipment: eq,
+    needs: needsTag(eq, equipment), own: w.source !== 'library',
     meta: { key: 'wt.meta.strength', params: { time: timeValue(sec),
       exercises: countValue('wt.count.exercises', totals.exercises), equipment: wordsValue(equipmentWords(eq, 2)) } },
   };
@@ -339,11 +439,12 @@ export function workoutsModel(input = {}) {
     exercises = CATALOGUE } = isObj(input) ? input : {};
   const knob = usualKnob(settings);
   const defaults = isObj(settings?.strength) ? settings.strength : {};
+  const equipment = isObj(library?.equipment) ? library.equipment : null;   // 2.1: the rows' "needs …" tag
   const mine = [
-    ...list(library?.workouts).map((w) => strengthRow(w, { defaults })),
+    ...list(library?.workouts).map((w) => strengthRow(w, { defaults, equipment })),
     ...list(settings?.training?.custom).map((w) => bikeRow(w, knob)),
   ].filter(Boolean);
-  const strength = list(strengthLibrary).map((w) => strengthRow(w, { defaults })).filter(Boolean);
+  const strength = list(strengthLibrary).map((w) => strengthRow(w, { defaults, equipment })).filter(Boolean);
   const bike = list(bikeLibrary).filter((w) => isObj(w) && Array.isArray(w.steps));
   const kinds = catalogueKinds(exercises);
   const sections = [

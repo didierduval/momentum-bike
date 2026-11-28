@@ -830,7 +830,9 @@ test('the views start a workout through ctx.train.start({ workout, from }) and s
     assert.match(src, /ctx\.train\?\.start\?\.\(\{ workout, from: /, file);
     assert.match(src, /'wt\.busy'/, file);
   }
-  assert.match(read('js/ui/views/workouts.js'), /exerciseTiles\(CATALOGUE, \{ query: this\.st\.search/);
+  // 2.1 (H5): the catalogue's tiles come from the catalogue and your own exercises, after "Only what I have"
+  assert.match(read('js/ui/views/workouts.js'), /exerciseTiles\(this\.shownExercises\(\), \{ query: this\.st\.search/);
+  assert.match(read('js/ui/views/workouts.js'), /catalogue\(\) \{ return \[\.\.\.CATALOGUE, \.\.\.ownExerciseList\(this\.lib\(\)\)\]; \}/);
   assert.match(read('js/ui/whats-new.js'), /ctx\.library\.update\(\(lib\) => \{/);
   assert.match(read('js/ui/whats-new.js'), /err\?\.code === 'readonly' \? 'wt\.kit\.readonly' : err\?\.code === 'too-big'/);
 });

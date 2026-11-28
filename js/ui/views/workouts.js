@@ -10,23 +10,45 @@
 // runs); a bike row opens today's Workouts sheet at its steps, and its play button makes it the next ride's goal. The
 // Settings rows of My workouts and Training plan stay until 2.1. Lists, filters and words: ../workouts-model.js (pure);
 // styles css/workouts.css. The view reaches the app only through `ctx`.
+// 2.1 (H5; UX §5.15): [+] New (a strength workout in the editor, #/edit/new?kind=strength; a bike workout in the D21
+// sheet), "+ New workout" under My workouts, your own strength workouts first in My workouts (the 50 cap said there),
+// the ⋯ entries My equipment (its 2.1 sheet, ../equipment-sheet.js) and Your own exercises (../my-exercise-sheet.js),
+// "Only what I have" over the Library's strength rows and the catalogue (remembered on this phone), the rows' tag
+// "needs dumbbells", your own exercises in the catalogue (tagged Yours) with its ⋯, and the exercise sheet's "Add to
+// a workout…". Editor styles: css/editor.css.
 
 import { t } from '../strings.js';
 import { CATALOGUE } from '../../core/exercises.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
 import { library as bikeLibraryOf, workoutGoal } from '../../core/workouts.js';
 import { PLANS } from '../../core/plans.js';
+import { isFull } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
-import { dismissKitToast, kitCard, markWhatsNewSeen, openKitSheet } from '../whats-new.js';
+import { dismissKitToast, kitCard, markWhatsNewSeen, readUiMemory, writeUiMemory } from '../whats-new.js';
+import { openEquipmentSheet } from '../equipment-sheet.js';
+import { openMyExercises } from '../my-exercise-sheet.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
 import { openMyWorkouts } from '../workout-editor.js';
 import { openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import {
-  bikeRow, catalogueAreas, catalogueKinds, exerciseName, exerciseOf, exerciseTiles, filterByKind, libraryChips,
-  strengthRow, usualKnob, workoutsModel,
+  bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
+  filterByKind, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
 } from '../workouts-model.js';
+
+/** The editor's address for a new strength workout (UX §5.15). */
+export const NEW_STRENGTH = '#/edit/new?kind=strength';
+
+/**
+ * Whether "Only what I have" is on: the rider's choice on this phone, else on once he has said what he has.
+ * @param {object|null} ui the 'momentum.ui' memory
+ * @param {object|null} equipment kv 'library'.equipment
+ * @returns {boolean}
+ */
+export function onlyMineOn(ui, equipment) {
+  return typeof ui?.onlyMine === 'boolean' ? ui.onlyMine : equipmentAnswered(equipment);
+}
 
 /** The sub-lists of 2.0 (2.3 adds challenges, 2.4 combos). */
 export const SECTIONS = Object.freeze(['mine', 'library', 'exercises', 'plans']);
@@ -114,11 +136,18 @@ class WorkoutsView {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'topbar__title', tabindex: '-1' }, t(SECTION_TITLES[section])),
-        h('div', { class: 'topbar__actions' }));
+        h('div', { class: 'topbar__actions' },
+          // 2.1: the catalogue's ⋯ — My equipment, Your own exercises
+          section === 'exercises' && h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'),
+            'aria-haspopup': 'dialog', dataset: { fk: 'exc-menu' }, onClick: () => this.openCatalogueMenu() },
+          this.icon('more'))));
     } else {
       head = h('header', { class: 'page__head' },
         h('h1', { class: 'page__title', tabindex: '-1' }, t('tab.workouts')),
         h('div', { class: 'page__actions' },
+          // 2.1: [+] New — a strength workout (the editor) or a bike workout (the D21 sheet)
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('sed.new.title'), 'aria-haspopup': 'dialog',
+            dataset: { fk: 'new' }, onClick: () => this.openNew() }, this.icon('plus')),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
             dataset: { fk: 'menu' }, onClick: () => this.openMenu() }, this.icon('more'))));
     }
@@ -152,8 +181,40 @@ class WorkoutsView {
   // ---- shared parts ----
 
   model() {
-    return workoutsModel({ settings: this.ctx.settings, library: this.ctx.library?.get?.() ?? null,
-      bikeLibrary: bikeLibraryOf(t).filter(Boolean) });
+    return workoutsModel({ settings: this.ctx.settings, library: this.lib(), bikeLibrary: bikeLibraryOf(t).filter(Boolean),
+      exercises: this.catalogue() });
+  }
+
+  lib() { return this.ctx.library?.get?.() ?? null; }
+
+  /** The catalogue and your own exercises (2.1; read through exercises.validateOwnExercise). */
+  catalogue() { return [...CATALOGUE, ...ownExerciseList(this.lib())]; }
+
+  /** "Only what I have" (2.1): the rider's switch on this phone, else on once he has said what he has. */
+  onlyMine() { return onlyMineOn(readUiMemory(), this.lib()?.equipment ?? null); }
+
+  /** The "Only what I have" switch row (built with ctx.dom, as the rest of the tab). */
+  onlyMineRow() {
+    const { h } = this;
+    const on = this.onlyMine();
+    const sw = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(on),
+      'aria-label': t('equipSheet.onlyMine'), 'aria-describedby': 'wt-only-sub', dataset: { fk: 'only-mine' },
+      onClick: () => {
+        writeUiMemory({ onlyMine: !this.onlyMine() });
+        this.render();
+        this.page.querySelector('[data-fk="only-mine"]')?.focus?.({ preventScroll: true });
+      } }, h('span', { class: 'switch__thumb' }));
+    const row = h('div', { class: 'list-row list-row--static sed-switch' },
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('equipSheet.onlyMine')),
+        h('span', { class: 'list-row__sub', id: 'wt-only-sub' }, t('equipSheet.onlyMineSub'))), sw);
+    row.addEventListener('click', (e) => { if (!sw.contains(e.target)) sw.click(); });
+    return h('div', { class: 'list wt-only' }, row);
+  }
+
+  /** "+ New workout" (2.1): the New sheet; at 50 strength workouts the cap line says why there is no more room. */
+  newButton() {
+    return this.h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'new-workout' },
+      onClick: () => this.openNew() }, this.icon('plus'), t('sed.newWorkout'));
   }
 
   sectionHead(titleKey, id, action = null) {
@@ -188,9 +249,13 @@ class WorkoutsView {
 
   strengthItem(row, { withTag = false } = {}) {
     const name = text(row.name);
+    const { h } = this;
+    // the intensity (the Library's sub-list) and, 2.1, what My equipment lacks: "needs dumbbells" (text, not colour)
+    const tags = [withTag && h('span', { class: 'tag wt-row__tag' }, t(`wo.intensity.${row.intensity}`)),
+      row.needs && h('span', { class: 'tag wt-row__tag wt-row__needs' }, text(row.needs))].filter(Boolean);
     return this.playRow({
       id: row.id, kind: 'strength', title: name, meta: text(row.meta),
-      tag: withTag ? this.h('span', { class: 'tag wt-row__tag' }, t(`wo.intensity.${row.intensity}`)) : null,
+      tag: tags.length ? h('span', { class: 'wt-row__tags' }, tags) : null,
       thumb: this.thumb(row.figs),
       onOpen: () => this.ctx.router.go(`#/workout/${encodeURIComponent(row.id)}`),
       onPlay: () => this.startStrength(row.id),
@@ -247,6 +312,7 @@ class WorkoutsView {
           this.sectionHead('wt.mine', 'wt-mine', more),
           h('div', { class: 'list' }, s.rows.map((r) => (r.kind === 'strength' ? this.strengthItem(r)
             : this.bikeItem(r, custom.find((w) => w.id === r.id))))),
+          this.newButton(),
           this.bikeButton()));
       } else if (s.id === 'library') {
         parts.push(h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-library' },
@@ -286,14 +352,19 @@ class WorkoutsView {
     const settings = this.ctx.settings;
     const custom = Array.isArray(settings?.training?.custom) ? settings.training.custom : [];
     const knob = usualKnob(settings);
-    const own = (this.ctx.library?.get?.()?.workouts ?? []).map((w) => strengthRow(w, { defaults: settings?.strength }))
-      .filter(Boolean);
+    const mine = this.lib()?.workouts ?? [];
+    const equipment = this.lib()?.equipment ?? null;
+    // 2.1: your strength workouts first (the newest first), "+ New workout" and the 50 cap, then your bike workouts
+    const own = mine.map((w) => strengthRow(w, { defaults: settings?.strength, equipment })).filter(Boolean);
     const bike = custom.map((w) => ({ row: bikeRow(w, knob), w })).filter((x) => x.row);
-    const rows = [...own.map((r) => this.strengthItem(r)), ...bike.map(({ row, w }) => this.bikeItem(row, w))];
-    this.body.replaceChildren(
+    this.body.replaceChildren(...[
+      own.length > 0 && h('div', { class: 'list' }, own.map((r) => this.strengthItem(r))),
+      isFull(mine) ? h('p', { class: 'dq wt-full' }, this.icon('info'), h('span', null, t('sed.full')))
+        : this.newButton(),
       h('p', { class: 'wt-lead' }, t('wt.mine.lead')),
-      rows.length ? h('div', { class: 'list' }, rows) : h('p', { class: 'wt-empty' }, t('wt.mine.empty')),
-      this.bikeButton());
+      bike.length ? h('div', { class: 'list' }, bike.map(({ row, w }) => this.bikeItem(row, w)))
+        : h('p', { class: 'wt-empty' }, t('wt.mine.empty')),
+      this.bikeButton()].filter(Boolean));
   }
 
   // ---- Library ----
@@ -321,6 +392,9 @@ class WorkoutsView {
       const rows = this.model().sections.find((s) => s.id === 'library')?.rows ?? [];
       const chips = libraryChips(rows);
       if (!chips.includes(this.st.chip)) this.st.chip = 'all';
+      // 2.1: "Only what I have" — the workouts My equipment has everything for
+      const equipment = this.lib()?.equipment ?? null;
+      const shown = filterByKind(rows, this.st.chip).filter((r) => !this.onlyMine() || workoutFits(r.equipment, equipment));
       parts.push(
         chips.length > 2 && h('div', { class: 'chips wt-chips', role: 'group', 'aria-label': t('exc.filter.equip') },
           chips.map((c) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(c === this.st.chip),
@@ -329,7 +403,9 @@ class WorkoutsView {
               this.render();
               this.page.querySelector(`[data-fk="chip-${c}"]`)?.focus?.({ preventScroll: true });
             } }, t(c === 'all' ? 'wt.filter.all' : `equip.${c}`)))),
-        h('div', { class: 'list' }, filterByKind(rows, this.st.chip).map((r) => this.strengthItem(r, { withTag: true }))));
+        this.onlyMineRow(),
+        shown.length ? h('div', { class: 'list' }, shown.map((r) => this.strengthItem(r, { withTag: true })))
+          : h('p', { class: 'wt-empty' }, t('equipSheet.noneFits')));
     }
     this.body.replaceChildren(...parts.filter(Boolean));
   }
@@ -338,8 +414,9 @@ class WorkoutsView {
 
   renderExercises() {
     const { h } = this;
-    const kinds = catalogueKinds(CATALOGUE);
-    const areas = catalogueAreas(CATALOGUE);
+    const all = this.catalogue();   // 2.1: your own exercises too
+    const kinds = catalogueKinds(all);
+    const areas = catalogueAreas(all);
     const input = h('input', { class: 'input wt-search__input', type: 'search', value: this.st.search,
       placeholder: t('exc.search'), 'aria-label': t('exc.search'), autocomplete: 'off', enterkeyhint: 'search',
       spellcheck: 'false', dataset: { fk: 'search' } });
@@ -356,19 +433,29 @@ class WorkoutsView {
       this.st.search = input.value;
       this.renderGrid(grid, count);
     });
-    this.body.replaceChildren(
+    this.body.replaceChildren(...[
       h('div', { class: 'wt-search' }, this.icon('search', 'wt-search__ic'), input),
       kinds.length > 1 && chipRow('exc.filter.equip', kinds, this.st.equip, (k) => `equip.${k}`, 'equip'),
+      this.onlyMineRow(),
       areas.length > 1 && chipRow('exc.filter.area', areas, this.st.areas, (a) => `exc.area.${a}`, 'area'),
       count,
-      grid);
+      grid].filter(Boolean));
     this.renderGrid(grid, count);
+  }
+
+  /** The catalogue's exercises as the filters leave them: "Only what I have" (2.1), then the chips and the search. */
+  shownExercises() {
+    const all = this.catalogue();
+    const equipment = this.lib()?.equipment ?? null;
+    return this.onlyMine() ? all.filter((x) => exerciseFits(x, equipment)) : all;
   }
 
   renderGrid(grid, count) {
     const { h } = this;
-    const tiles = exerciseTiles(CATALOGUE, { query: this.st.search, equip: [...this.st.equip], areas: [...this.st.areas],
-      nameOf: (x) => text(exerciseName(x.id)), locale: this.ctx.lang?.locale ?? 'en' });
+    const own = ownExerciseList(this.lib());
+    const tiles = exerciseTiles(this.shownExercises(), { query: this.st.search, equip: [...this.st.equip],
+      areas: [...this.st.areas], nameOf: (x) => text(exerciseName(x.id, { exercises: own })),
+      locale: this.ctx.lang?.locale ?? 'en' });
     const text1 = t('wt.count.exercises', { n: tiles.length });
     if (count.textContent !== text1) count.textContent = text1;
     if (!tiles.length) {
@@ -377,6 +464,7 @@ class WorkoutsView {
           this.st.search = '';
           this.st.equip.clear();
           this.st.areas.clear();
+          if (this.onlyMine()) writeUiMemory({ onlyMine: false });   // 2.1: every filter, "Only what I have" too
           this.renderExercises();
           this.page.querySelector('[data-fk="search"]')?.focus?.({ preventScroll: true });
         } }, t('exc.clear'))));
@@ -390,7 +478,9 @@ class WorkoutsView {
         fig ?? this.icon('dumbbell', 'ic--lg')),
       h('span', { class: 'exc-tile__name' }, tile.name),
       h('span', { class: 'exc-tile__meta' }, dotParts(h, text(tile.meta))),
-      tile.perSide && h('span', { class: 'tag exc-tile__tag' }, t('exc.eachSide')));
+      (tile.perSide || tile.own) && h('span', { class: 'exc-tile__tags' },
+        tile.perSide && h('span', { class: 'tag exc-tile__tag' }, t('exc.eachSide')),
+        tile.own && h('span', { class: 'tag exc-tile__tag' }, t('myex.tag'))));
     }));
   }
 
@@ -402,19 +492,83 @@ class WorkoutsView {
     const strip = () => {
       if (deepLink && this.alive) this.ctx.router.go(workoutsHash(this.query, ['ex']), { replace: true });
     };
-    const lib = this.ctx.library?.get?.();
-    if (!exerciseOf(id, { exercises: Array.isArray(lib?.exercises) ? lib.exercises : [] })) {
+    if (!exerciseOf(id, { exercises: ownExerciseList(this.lib()) })) {
       strip();
       return;
     }
     const close = openExerciseSheet(this.ctx, id, {
       context: 'catalogue',
-      onClose: () => {
+      // 2.1: "Add to a workout…" — a deep link keeps its address until that sheet is done: stripping it now would
+      // mount the tab again, which closes the sheet that just opened
+      onAddTo: (exId) => this.openAddTo(exId, { onDismiss: strip }),
+      onClose: (reason) => {
         this.closers.delete(close);
-        strip();
+        if (reason !== 'add') strip();
       },
     });
     this.track(close);
+  }
+
+  /**
+   * "Add to a workout…" (2.1): a new strength workout, or one of yours — the editor opens with the exercise at the end
+   * of its last main block.
+   * @param {string} exId
+   * @param {{ onDismiss?: (() => void)|null }} [opts] onDismiss: the sheet went away without a choice
+   */
+  openAddTo(exId, { onDismiss = null } = {}) {
+    const { h } = this;
+    const ctx = this.ctx;
+    const mine = this.lib()?.workouts ?? [];
+    const add = encodeURIComponent(exId);
+    let close = () => {};
+    const row = (fk, lead, title, sub, hash) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
+      onClick: () => {
+        close('done');
+        ctx.router.go(hash);
+      } }, lead, h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, title),
+      sub && h('span', { class: 'list-row__sub' }, sub)), this.icon('chevron-right', 'list-row__chev'));
+    const rows = mine.map((w) => strengthRow(w, { defaults: ctx.settings?.strength })).filter(Boolean)
+      .map((r) => row(`add-to-${r.id}`, this.thumb(r.figs), text(r.name), text(r.meta),
+        `#/edit/${encodeURIComponent(r.id)}?add=${add}`));
+    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      !isFull(mine) && row('add-to-new', this.icon('plus', 'list-row__ic'), t('sed.addTo.new'), null,
+        `${NEW_STRENGTH}&add=${add}`),
+      rows), { title: t('picker.addTo'), cls: 'sheet--wt-add-to', onClose: (reason) => {
+      if (reason !== 'done') onDismiss?.();
+    } }));
+  }
+
+  /** [+] New (2.1): a strength workout (the editor asks how it should run) or a bike workout (the D21 sheet). */
+  openNew() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const full = isFull(this.lib()?.workouts ?? []);
+    let close = () => {};
+    const row = (fk, iconName, title, sub, onClick, disabled = false) => h('button', { class: 'list-row', type: 'button',
+      dataset: { fk }, disabled, onClick: () => {
+        close('done');
+        onClick();
+      } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, t(title)), h('span', { class: 'list-row__sub' }, t(sub))));
+    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('new-strength', 'dumbbell', 'sed.new.strength', full ? 'sed.full' : 'sed.new.strengthSub',
+        () => ctx.router.go(NEW_STRENGTH), full),
+      row('new-bike', 'workout', 'sed.new.bike', 'sed.new.bikeSub', () => this.track(openMyWorkouts(ctx)))),
+    { title: t('sed.new.title'), cls: 'sheet--wt-new' }));
+    return close;
+  }
+
+  /** The catalogue's ⋯ (2.1): My equipment · Your own exercises. */
+  openCatalogueMenu() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const row = (fk, iconName, label, onClick) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
+      onClick }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, t(label))));
+    return this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openEquipmentSheet(ctx))),
+      row('menu-own', 'edit', 'myex.menu', () => this.track(openMyExercises(ctx)))),
+    { title: t('wt.exercises'), cls: 'sheet--wt-menu' }));
   }
 
   openPlans({ deepLink = false } = {}) {
@@ -439,7 +593,9 @@ class WorkoutsView {
       h('span', { class: 'list-row__title' }, t(label))));
     const close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       row('menu-options', 'settings', 'wt.menu.options', () => this.track(openWorkoutOptions(ctx))),
-      row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openKitSheet(ctx))),
+      // 2.1: My equipment's own sheet (2.0 opened the chips of "What do you have at home?"), your own exercises
+      row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openEquipmentSheet(ctx))),
+      row('menu-own', 'edit', 'myex.menu', () => this.track(openMyExercises(ctx))),
       row('menu-counting', 'info', 'wt.menu.counting', () => this.track(ctx.ui?.explain?.('weeklyGoal')))),
     { title: t('tab.workouts'), cls: 'sheet--wt-menu' }));
     return close;
