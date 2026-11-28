@@ -2938,10 +2938,139 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
 - Portrait: a bottom sheet (88 dvh at most); a landscape phone: the side sheet (§3.8).
 
 ### 5.15 Editor, your own exercises and My equipment (`#/edit/<id>`; 2.1)
-*Pre-numbered by the 2.0 scaffold, routed by the 2.1 scaffold; written by H5 (the build plan §4.4, §4.6): the editor
-(`js/ui/views/edit.js`; "How should it run?", the blocks, the dose sheet, the picker), your own exercises and My
-equipment. `#/edit/<id>` hides the tab bar and has no current tab; Back without history goes to its workout page
-(§3.2). Rules §7.36.1, copy §9.22; styles `css/editor.css`.*
+Written by H5 (the build plan §4.2, §4.4, §4.6). Code: `js/ui/views/edit.js` (the page), `js/ui/strength-editor.js`
+(the format chooser, a block's ⋯, the dose sheet, the picker, the steppers), `js/ui/equipment-sheet.js`,
+`js/ui/my-exercise-sheet.js`, the pure model `js/core/strength-draft.js`; the Workouts tab and the workout page
+(`js/ui/views/workouts.js`, `workout.js`, `js/ui/workouts-model.js`) carry the ways in. `#/edit/<id>` hides the tab bar
+and has no current tab; Back without history goes to its workout page, a new workout's to `#/workouts` (§3.2). Rules
+§7.36.1, copy §9.22; styles `css/editor.css`.
+
+**Ways in.** The Workouts tab's [+] (`sed.new.title`) opens a sheet: Strength workout (`sed.new.strength`, "Exercises
+with sets, reps or seconds.") → `#/edit/new?kind=strength`; Bike workout (`sed.new.bike`) → the D21 sheet (§7.25). "+ New
+workout" (`sed.newWorkout`) under My workouts opens the same sheet. The workout page's ⋯ (top bar): for your own
+workout Edit (`#/edit/<id>`) · Duplicate (`sed.duplicate`) · Delete (`wo.my.deleteOk`; asked first, then gone with
+`wo.my.deleted` + Undo, 10 s, and the page goes back); for a library workout Copy to my workouts (`sed.copy`).
+Duplicate and Copy open the editor on a copy named "Copy of {name}" (`wo.my.copyName`, made unique: "Copy of Core 10 2")
+at `#/edit/new?kind=strength&from=<id>`; at 50 workouts they are off and the sheet says `sed.full`. The catalogue's
+exercise sheet has Add to a workout… (`picker.addTo`): New strength workout (`sed.addTo.new`) or one of yours — the
+editor opens with the exercise at the end of the last main block (`&add=<id>`; that counts as a change).
+
+**"How should it run?"** (a new workout without `t`): the page's own heading `sed.howRun`, the line `sed.howRunLead`,
+four `.choice` radio cards — Circuit · Sets · Intervals · Superset with their lines (`sed.format.*`) — and the sticky
+primary Continue (`sed.continue`). Back leaves (nothing typed yet).
+
+**The page** (`.page.sed`):
+```
+[←]                      New workout                         .topbar (Edit workout for one of yours)
+Name  [ My push-pull                          ]              .field, required; "Up to 40 characters."
+Note  [                                       ]              textarea, ≤ 200; "Optional."
+[ + Add warm-up ]                                            until there is one
+BLOCK 1 · SETS                                       [⋯]     h2.overline; ⋯ = the block's menu
+(i) Tap an exercise for its sets, reps and rest.             a Sets block's line (no rows)
+┌─────────────────────────────────────────────────────┐
+│ [fig] Band row                              [↑] [↓]  │     .sed-ex: 56 px still · name · dose; the row opens
+│       3 × 12 reps · Red · Medium · rest 1:00         │     the dose sheet; ↑ / ↓ 48 px (off at either end)
+│ [fig] Push-up                               [↑] [↓]  │
+│       3 × 10 reps · rest 1:00                        │
+└─────────────────────────────────────────────────────┘
+[ + Add exercise ]                                           the picker (off at 12 a block or 40 in all)
+[ + Add block ]  [ + Add cool-down ]                         a block asks its format first (the chooser, a sheet)
+┌ .sed-foot (sticky) ─────────────────────────────────┐
+│ About 13 min · 3 exercises · 9 sets      [ ✓ Save ] │     aria-live polite; `sed.totalNone` while empty
+└──────────────────────────────────────────────────────┘
+```
+- **Block rows** (compact steppers, − · value · +, a tap on the value types it): Circuit — Rounds (`sed.rounds`), Rest
+  between exercises (`sed.restMoves`), Rest between rounds (`sed.restRounds`); Intervals — Rounds, Work (`sed.work`),
+  Rest (`sed.rest`) and the line `sed.turns`; Superset — Rounds, Rest after each round (`sed.restAfterRound`); Sets —
+  none: each exercise's sets and rest are its own (`sed.setsHint`). A warm-up or cool-down (`sed.warmup`,
+  `sed.cooldown`) starts as a circuit of one round, 0:10 between its exercises. The overline of a main block is
+  `sed.block` ("Block 2 · Circuit").
+- **A block's ⋯** (`blockmenu.*`): Change format (the chooser again, its primary Done) · Duplicate block (main blocks,
+  while there is room) · Move up · Move down (among the main blocks) · Delete block (never the only main block; toast
+  `sed.blockRemoved` with Undo).
+- **Moving**: ↑ / ↓ within the block (`sed.up` / `sed.down` name them); `#sr-live` says `sed.movedUp` / `sed.movedDown`;
+  at either end the other arrow keeps the focus. No drag.
+- **Rows** name the exercise and its dose as the workout page does (§5.13: `wp.dose.*`, a band "Red · Medium", a weight
+  through `format.fmtLoad`); a Sets row says its rest even with one set. The row's button reads `sed.exAria`.
+
+**The dose sheet** (`.sheet--sed-dose`, a base sheet, title = the exercise's name; every change applies at once and the
+page behind follows): a 56 px still and How to (`sed.dose.howTo`: the exercise sheet above it); Measure Reps · Time
+(`sed.dose.measure`; not in Intervals, whose exercises run on the block's Work and Rest: `sed.dose.byBlock`); Sets
+1–10 in a Sets block, else "Set by the rounds: 3" (`sed.dose.setsByRounds`); Reps 1–100 (with `sed.dose.perSide` for
+an each-side exercise) or Time 0:05–10:00; Each side (`sed.dose.eachSide`, a switch); Weight for a dumbbell or kettlebell
+exercise — No weight, your weights as chips ("8 kg", "2 × 8 kg" with a pair), Another weight (a stepper in the
+Weight step, Settings › Strength) and Two dumbbells (`sed.dose.pair`) — or Band (mini-band) — No band chosen, your bands
+as chips with their colour dot ("Red · Medium"), a library copy's level alone ("Medium band") until you pick one; with
+none listed `sed.dose.noBands` / `sed.dose.noWeights`; Rest after each set 0:00–10:00 in a Sets block; "Last time: 3 × 12
+· 8 kg · Tue 24 Nov" (`sed.dose.last`) when the exercise was done before. Footer: primary Done; Replace (the picker,
+titled `sed.replace`; `#sr-live` `sed.replaced`) · Duplicate · Remove (`sed.removed` with Undo, 10 s).
+
+**The picker** (`.sheet--picker`, full height, a base sheet, `picker.title`): the catalogue's search, equipment and area
+chips (compact rows), Only what I have (`equipSheet.onlyMine`, the switch remembered on this phone in `momentum.ui`), the
+count, then rows — 48 px still · name · "Body weight · 3 × 12" · Yours (`myex.tag`) for your own · a 48 px ⓘ
+(`picker.info`: the exercise sheet above, whose primary Add to workout, `picker.add`, adds the exercise shown) — and last
+Your own exercise (`picker.own`: its sheet above; saved, it is added). A tap adds the exercise with its default dose for
+the block's format (§7.36.1), closes the picker, focuses the new row and `#sr-live` says `sed.added` ("Added Push-up.").
+
+**Save** (the sticky Save): the checks of §7.36.1 in order — the name's line under the name (`sed.err.name`, the focus
+moves there), an empty block's under its block (the focus moves to its Add exercise), the workout's own above the footer
+(`sed.err.tooMany`, `sed.err.tooManySets`, `sed.err.tooLong`, `sed.full`); the rider's words are kept. Saved: a new
+workout gets an id `sw-…` and goes first in My workouts, an edited one stays in its place; `#sr-live` says
+`sed.saved`; the editor closes to its workout page (a new one replaces the editor's history entry). A library saved by a
+newer Momentum refuses (`wt.kit.readonly`).
+
+**Leaving** with unsaved changes asks `wo.my.leave.*` (Discard · Keep editing), from the top bar's Back, Android's Back
+and the browser's Back: a back guard (js/ui/back-guard.js, its own history entry, as the player's) catches the system
+Back, a sheet open first closes; the question is a sheet without a history entry (it may open from a Back, without a
+tap). Without changes Back just leaves. A draft the app takes away (a ride that starts on its own pins `#/ride`) comes
+back at the next visit of the same editor address, for 6 hours.
+
+**Your own exercises** (the Workouts tab's ⋯ and the catalogue's ⋯: Your own exercises, `myex.menu`): the list
+(`.sheet--myex-list`, a base sheet: `myex.lead`, rows with a still, the name, "Body weight · 3 × 10", edit and delete;
+New exercise, off at 50 with `myex.full`; `myex.empty` while there is none). The sheet (`.sheet--myex`, `myex.newTitle` /
+`myex.editTitle`): Name (required, ≤ 40, `myex.err.name`) · Equipment (`myex.equipment`: chips Body weight · Band ·
+Mini-band · Dumbbells · Kettlebell · Chair · Other) · Measure · Each side · Looks like (`myex.looksLike`: a grid of the
+suggested figures — Squat · Hinge · Lunge · Push · Pull · Press · Plank · Carry · Jump · Stretch, `myex.pattern.*`, each
+the first catalogue exercise of that movement whose figure is drawn; More… shows every catalogue figure by name) · Areas
+(optional chips) · Tips (optional, 3 × ≤ 80); primary Save. It is read and saved through exercises.validateOwnExercise
+(its pattern is the Looks-like figure's); saving it also refreshes the copy your workouts carry, so a renamed exercise
+reads the same everywhere. One used in a workout cannot be deleted: `myex.inUseTitle` / `myex.inUse` ("Used in Upper
+body 20 and Legs 15. Remove it there first."); otherwise Delete asks first (`myex.deleteConfirm`).
+
+**My equipment** (`.sheet--equipment`, a base sheet: the Workouts tab's ⋯ — it replaces 2.0's chips sheet there — the
+catalogue's ⋯ and Settings › Strength's row, whose value is `equipmentRowValue()`: "1 band · 4 dumbbells", "Body weight
+only"):
+```
+My equipment
+Body-weight exercises need nothing. Tell us what else you have, and we'll …    .sheet__lead
+│ Mat                                                    ( ) │   switch rows (props)
+│ Chair or bench                                         ( ) │
+│ Door anchor for bands                                  ( ) │
+│ Bands                                                  (●) │   a switch per kind: the 2.0 chips' answer
+│   (●) Red · Medium                          [edit] [delete] │   a drawn colour dot, never the colour alone
+│   [ + Add a band ]                                          │   → the band sheet above
+│ Mini-bands · Dumbbells · Kettlebells                    ( ) │   Dumbbells: chips 2 4 6 8 10 12 15 20 24 kg
+```
+- The switches are My equipment's kinds and props; a kind switched off keeps its list; all kinds off is "body weight
+  only" (still an answer: the first-visit card of §5.13 never comes back). Chair or bench is both props.
+- **The band sheet** (`.sheet--eqs-band`): Colour (nine chips, each a dot and its name) · Strength (Extra light …
+  Extra heavy) · Label (optional, ≤ 20; `equipSheet.labelHint`); Save. A band reads "Red · Medium · {label}"
+  (`equipSheet.bandLabel`). Delete: `equipSheet.bandRemoved` with Undo. At 8 bands (6 mini-bands) the add button gives
+  way to `equipSheet.bandsFull`.
+- **Weights**: chips in the units shown (imperial 5 10 15 20 25 30 35 40 50 lb; kettlebells 4 6 8 12 16 20 24 32 kg,
+  imperial 9 13 18 26 35 44 53 70 lb), each a toggle, the label through `format.fmtLoad`; Other… (`equipSheet.other`:
+  a stepper in the Weight step, Add); I have them in pairs (`equipSheet.pairs`); at the cap `equipSheet.weightsFull`.
+- Every change saves at once (`ctx.library.update`, validated); a library saved by a newer Momentum is shown, refused.
+
+**Only what I have** (`equipSheet.onlyMine`, a switch row with `equipSheet.onlyMineSub`; in the Library's strength list,
+the catalogue and the picker; on by default once My equipment says anything, then the rider's choice on this phone):
+an exercise shows when its kind of equipment (or its alternative) is his, body weight always; a workout when every kind
+it uses is his. Props never hide anything — the rows' tag "needs dumbbells" (`equipSheet.needs`, text, not colour; the
+strength rows of the tab, My workouts and the Library) and the workout page's `wp.needs` say them. Nothing left:
+`equipSheet.noneFits`. Your own exercises sit in the catalogue's grid with Yours (`myex.tag`).
+
+**Windows**: 360 × 640 and 390 × 844 a scrolling page above the sticky footer; 844 × 390 the centred 640 px column, the
+footer in it; short windows the same, the footer slimmer. Toasts sit above the footer. Sheets as §3.8.
 
 ### 5.16 Player (`#/train`; 2.0)
 Everything the rider sees during a strength workout, built to be read and tapped from 2 m away with the phone propped up.
@@ -4845,9 +4974,39 @@ them (CONTRACT_CHANGES §5.11–5.12). The editor's own checks and messages are 
   but never rewritten.
 
 #### 7.36.1 The editor's limits and checks (2.1)
-*Pre-numbered by the 2.1 scaffold; written by H5 (the build plan §4.6): what the editor allows and how it says so —
-the format presets, the dose ranges and steps, Undo, leaving with unsaved changes, the save checks, the 50-workout and
-50-exercise caps (`js/core/strength-draft.js`).*
+Written by H5 (the build plan §4.6): what the editor (§5.15) allows and how it says so, as `js/core/strength-draft.js`
+applies it — the workout it saves is always one the rules above accept as it is (nothing clamped or left out).
+- **Format presets** (a new block; Change format re-presets it): Circuit — 3 rounds, 0:15 between exercises, 1:00
+  between rounds, each exercise one set; Sets — one round, each exercise its usual sets (most 3) and the rest of
+  Settings › Strength's "Rest between sets" (1:00) after each set, the last one included (it leads to the next
+  exercise); Intervals — 8 rounds, Work 0:20 and Rest 0:10, every exercise timed by the block (the Rest is also the rest
+  between rounds, so one exercise reads "20 s on, 10 s off"); Superset — 3 rounds, 1:00 after each round, the exercises
+  back to back. A warm-up or cool-down starts as a circuit of one round with 0:10 between its exercises. Change format
+  keeps the exercises: outside Sets each has one set, back in Sets its usual sets, after Intervals its own measure
+  again.
+- **A new exercise** takes its usual dose for the block (its measure, reps or time and each side; the block's rest),
+  no load (the rider picks his band or weight in the dose sheet; a library copy keeps its level or weight hints).
+- **Ranges and steps**: rounds 1–20; sets 1–10 (Sets blocks; elsewhere 1); reps 1–100; a timed set 0:05–10:00 and every
+  rest 0:00–10:00 on one grid — 5 s steps below 1:00, 15 s to 5:00, 30 s above (typed: "1:30" or seconds); a weight
+  0.5–200 kg in the Weight step (0.5 · 1 · 2.5 kg, imperial 1 · 2.5 · 5 lb on the pound grid, kept to 0.01 kg). A typed
+  value outside its range is kept in range with `valid.high` / `valid.low`. Name ≤ 40 characters, note ≤ 200.
+- **Limits**: a warm-up, 1–4 main blocks (the last one cannot be deleted), a cool-down; 12 exercises a block and 40 in
+  all — Add exercise, Duplicate and Duplicate block are off at a limit.
+- **Undo** (10 s, the toast's button): a removed exercise goes back to its place in its block (wherever the block moved
+  meanwhile, as the block's format plays it now); a deleted block to its place among the main blocks (a warm-up first, a
+  cool-down last). It cannot go back to a block that is gone or full, or into a full workout. A deleted workout (the
+  workout page) goes back to its place in My workouts unless the list is full.
+- **The estimate** in the footer is §7.36's sum with the rider's get-ready — the same number as the workout page and the
+  player's "about … left" — but never cut short: a draft past 3 hours says how long it is.
+- **Save checks**, in focus order: a name (`sed.err.name`); at least one exercise (`sed.err.none`); no empty block
+  (`sed.err.emptyBlock`, `sed.err.emptyWarmup`, `sed.err.emptyCooldown`); ≤ 40 exercises (`sed.err.tooMany`); ≤ 300 sets as
+  played, each side counted (`sed.err.tooManySets`); about 3 hours at most (`sed.err.tooLong`, with the estimate); for a
+  new workout, room in the list (`sed.full`). A new workout's id is `sw-` + base-36 time, unique; an own exercise used in
+  the workout is copied into it as it is at Save.
+- **Caps**: 50 strength workouts of your own (Copy to my workouts, Duplicate, New and Add to a workout… say `sed.full`)
+  and 50 own exercises (`myex.full`); kv `'library'` stays ≤ 512 KB (a refusal: `wt.kit.full`).
+- **Leaving** asks only when the draft differs from where its editing started — the name and note as Save stores them,
+  the blocks' numbers and every exercise's dose; changing something back is no change.
 
 ### 7.37 Player timing, the away rule and recovery (2.0, ARCHITECTURE §10 D35, D36)
 A strength workout is played by the engine `js/train/strength-run.js` (CONTRACT_CHANGES §5.13) and voiced by
@@ -6236,9 +6395,196 @@ unit) or a band (`wp.band`, `wp.bandLevel` with the `band.color.*` and `band.lev
 | `wp.toWorkouts` | Open Workouts |
 
 ### 9.22 Editor and equipment (2.1)
-*Pre-numbered by the 2.0 scaffold; written by H5 — the 2.1 H5 block of `js/i18n/en.js`: the editor (`sed.*`), the
-picker (`picker.*`), a block's menu (`blockmenu.*`), your own exercises (`myex.*`) and the My equipment sheet
-(`equipSheet.*`). The equipment, colour and strength names stay F1's (§9.20).*
+The 2.1 H5 block of `js/i18n/en.js` (§5.15, §7.36.1): the editor (`sed.*`), the picker (`picker.*`), a block's menu
+(`blockmenu.*`), your own exercises (`myex.*`) and the My equipment sheet (`equipSheet.*`). The equipment, colour and
+strength names stay F1's (§9.20); the footer's estimate is `wp.head` with the `wt.*` values of §9.21; the leave question
+reuses `wo.my.leave.*` and a copy's name `wo.my.copyName` (§9.15). {block} is a main block's number; {format} a
+`sed.format.*` name; {dose} a row's dose (`wp.dose.*`); {time} an estimate (`wt.min` …); {load} `format.fmtLoad` or a
+band; {names}, {a}, {b} names joined two by two; {n} a count (with its `.one` twin).
+
+| Key | Text |
+|---|---|
+| `sed.titleNew` | New workout |
+| `sed.titleEdit` | Edit workout |
+| `sed.howRun` | How should it run? |
+| `sed.howRunLead` | You can change it later, block by block. |
+| `sed.continue` | Continue |
+| `sed.format.circuit` | Circuit |
+| `sed.format.circuitSub` | Every exercise once, round after round, with short rests. |
+| `sed.format.sets` | Sets |
+| `sed.format.setsSub` | All sets of one exercise, then the next. |
+| `sed.format.intervals` | Intervals |
+| `sed.format.intervalsSub` | Work and rest by the clock. Tabata is 20 s on, 10 s off, 8 times. |
+| `sed.format.superset` | Superset |
+| `sed.format.supersetSub` | Two exercises back to back, then a rest. |
+| `sed.name` | Name |
+| `sed.nameHint` | Up to 40 characters. |
+| `sed.note` | Note |
+| `sed.noteHint` | Optional. |
+| `sed.addWarmup` | Add warm-up |
+| `sed.addBlock` | Add block |
+| `sed.addCooldown` | Add cool-down |
+| `sed.addExercise` | Add exercise |
+| `sed.block` | Block {block} · {format} |
+| `sed.warmup` | Warm-up |
+| `sed.cooldown` | Cool-down |
+| `sed.blockMenu` | Options for {block} |
+| `sed.rounds` | Rounds |
+| `sed.restMoves` | Rest between exercises |
+| `sed.restRounds` | Rest between rounds |
+| `sed.restAfterRound` | Rest after each round |
+| `sed.work` | Work |
+| `sed.rest` | Rest |
+| `sed.turns` | The exercises take turns, one per interval. |
+| `sed.setsHint` | Tap an exercise for its sets, reps and rest. |
+| `sed.exAria` | {name}, {dose} |
+| `sed.up` | Move {name} up |
+| `sed.down` | Move {name} down |
+| `sed.movedUp` | {name} moved up. |
+| `sed.movedDown` | {name} moved down. |
+| `sed.blockUp` | {block} moved up. |
+| `sed.blockDown` | {block} moved down. |
+| `sed.added` | Added {name}. |
+| `sed.replaced` | Now {name}. |
+| `sed.removed` | {name} removed |
+| `sed.blockRemoved` | Block deleted |
+| `sed.totalNone` | No exercises yet |
+| `sed.saved` | Workout saved |
+| `sed.err.name` | Give your workout a name. |
+| `sed.err.none` | Add at least one exercise. |
+| `sed.err.emptyBlock` | Block {block} has no exercises. Add one, or delete the block. |
+| `sed.err.emptyWarmup` | The warm-up has no exercises. Add one, or delete it. |
+| `sed.err.emptyCooldown` | The cool-down has no exercises. Add one, or delete it. |
+| `sed.err.tooMany` | A workout holds up to 40 exercises. |
+| `sed.err.tooManySets` | A workout holds up to 300 sets, each side counted. |
+| `sed.err.tooLong` | A workout lasts up to 3 hours. This one takes about {time}. |
+| `sed.full` | You have 50 strength workouts, the most Momentum keeps. Delete one to make room. |
+| `sed.newWorkout` | New workout |
+| `sed.new.title` | New |
+| `sed.new.strength` | Strength workout |
+| `sed.new.strengthSub` | Exercises with sets, reps or seconds. |
+| `sed.new.bike` | Bike workout |
+| `sed.new.bikeSub` | A ride in steps: knob level and cadence. |
+| `sed.copy` | Copy to my workouts |
+| `sed.duplicate` | Duplicate |
+| `sed.replace` | Replace |
+| `sed.remove` | Remove |
+| `sed.addTo.new` | New strength workout |
+| `sed.dose.title` | Exercise |
+| `sed.dose.howTo` | How to |
+| `sed.dose.measure` | Measure |
+| `sed.dose.reps` | Reps |
+| `sed.dose.time` | Time |
+| `sed.dose.sets` | Sets |
+| `sed.dose.setsByRounds` | Set by the rounds: {rounds} |
+| `sed.dose.byBlock` | The block's Work and Rest time this exercise. |
+| `sed.dose.perSide` | per side |
+| `sed.dose.eachSide` | Each side |
+| `sed.dose.eachSideSub` | Left, then right, each its own set. |
+| `sed.dose.weight` | Weight |
+| `sed.dose.noWeight` | No weight |
+| `sed.dose.noWeights` | Add your weights in My equipment to pick them here. |
+| `sed.dose.otherWeight` | Another weight |
+| `sed.dose.pair` | Two dumbbells |
+| `sed.dose.pairSub` | One in each hand. |
+| `sed.dose.band` | Band |
+| `sed.dose.miniband` | Mini-band |
+| `sed.dose.noBand` | No band chosen |
+| `sed.dose.noBands` | Add your bands in My equipment to pick one here. |
+| `sed.dose.noMinibands` | Add your mini-bands in My equipment to pick one here. |
+| `sed.dose.restAfter` | Rest after each set |
+| `sed.dose.last` | Last time: {sets}[ · {load}] · {day} |
+| `picker.title` | Add exercise |
+| `picker.own` | Your own exercise |
+| `picker.ownSub` | Make one, with its name and the picture it looks like. |
+| `picker.info` | How to do {name} |
+| `picker.add` | Add to workout |
+| `picker.addTo` | Add to a workout… |
+| `blockmenu.format` | Change format |
+| `blockmenu.duplicate` | Duplicate block |
+| `blockmenu.up` | Move up |
+| `blockmenu.down` | Move down |
+| `blockmenu.delete` | Delete block |
+| `myex.menu` | Your own exercises |
+| `myex.listTitle` | Your own exercises |
+| `myex.lead` | Exercises you make yourself, to use in your workouts. They stay on this phone. |
+| `myex.empty` | You haven't made an exercise yet. |
+| `myex.new` | New exercise |
+| `myex.newTitle` | Your own exercise |
+| `myex.editTitle` | Edit exercise |
+| `myex.name` | Name |
+| `myex.nameHint` | Up to 40 characters. |
+| `myex.err.name` | Give your exercise a name. |
+| `myex.equipment` | Equipment |
+| `myex.equip.other` | Other |
+| `myex.looksLike` | Looks like |
+| `myex.looksLikeHint` | The picture the player shows for it. |
+| `myex.more` | More… |
+| `myex.less` | Fewer |
+| `myex.pattern.squat` | Squat |
+| `myex.pattern.hinge` | Hinge |
+| `myex.pattern.lunge` | Lunge |
+| `myex.pattern.push` | Push |
+| `myex.pattern.pull` | Pull |
+| `myex.pattern.press` | Press |
+| `myex.pattern.plank` | Plank |
+| `myex.pattern.carry` | Carry |
+| `myex.pattern.jump` | Jump |
+| `myex.pattern.stretch` | Stretch |
+| `myex.areas` | Areas (optional) |
+| `myex.tips` | Tips (optional) |
+| `myex.tipN` | Tip {number} |
+| `myex.full` | You have 50 exercises of your own, the most Momentum keeps. |
+| `myex.tag` | Yours |
+| `myex.editAria` | Edit {name} |
+| `myex.deleteAria` | Delete {name} |
+| `myex.deleteConfirm` | Delete {name}? |
+| `myex.deleteOk` | Delete exercise |
+| `myex.inUseTitle` | {name} is in use |
+| `myex.inUse` | Used in {names}. Remove it there first. |
+| `myex.list.two` | {a} and {b} |
+| `myex.list.more` | {a}, {b} |
+| `equipSheet.title` | My equipment |
+| `equipSheet.lead` | Body-weight exercises need nothing. Tell us what else you have, and we'll show the exercises and weights that fit. |
+| `equipSheet.chair` | Chair or bench |
+| `equipSheet.door` | Door anchor for bands |
+| `equipSheet.bands` | Bands |
+| `equipSheet.minibands` | Mini-bands |
+| `equipSheet.dumbbells` | Dumbbells |
+| `equipSheet.kettlebells` | Kettlebells |
+| `equipSheet.addBand` | Add a band |
+| `equipSheet.addMiniband` | Add a mini-band |
+| `equipSheet.editBandTitle` | Edit band |
+| `equipSheet.editMiniband` | Edit mini-band |
+| `equipSheet.editBand` | Edit {band} |
+| `equipSheet.deleteBand` | Delete {band} |
+| `equipSheet.bandRemoved` | Band removed |
+| `equipSheet.bandLabel` | {band} · {label} |
+| `equipSheet.colour` | Colour |
+| `equipSheet.strength` | Strength |
+| `equipSheet.label` | Label (optional) |
+| `equipSheet.labelHint` | Up to 20 characters, such as what is printed on it. |
+| `equipSheet.bandsFull` | You have 8 bands, the most Momentum keeps. |
+| `equipSheet.minibandsFull` | You have 6 mini-bands, the most Momentum keeps. |
+| `equipSheet.weightsFull` | That is the most weights Momentum keeps. Tap one to take it off. |
+| `equipSheet.pairs` | I have them in pairs |
+| `equipSheet.other` | Other… |
+| `equipSheet.otherTitle` | Another weight |
+| `equipSheet.otherAdd` | Add |
+| `equipSheet.onlyMine` | Only what I have |
+| `equipSheet.onlyMineSub` | Hides what needs equipment that isn't in My equipment. |
+| `equipSheet.noneFits` | Nothing here fits your equipment yet. Turn off Only what I have to see everything. |
+| `equipSheet.needs` | needs {equipment} |
+| `equipSheet.sum.bands` | {n} bands |
+| `equipSheet.sum.bands.one` | 1 band |
+| `equipSheet.sum.minibands` | {n} mini-bands |
+| `equipSheet.sum.minibands.one` | 1 mini-band |
+| `equipSheet.sum.dumbbells` | {n} dumbbells |
+| `equipSheet.sum.dumbbells.one` | 1 dumbbell |
+| `equipSheet.sum.kettlebells` | {n} kettlebells |
+| `equipSheet.sum.kettlebells.one` | 1 kettlebell |
+| `equipSheet.sum.two` | {a} · {b} |
+| `equipSheet.sum.none` | Body weight only |
 
 ### 9.23 Player screen and workout options (2.0)
 The H8 block of `js/i18n/en.js`: what the player shows (§5.16, §7.37) — `js/ui/strength-live.js` turns the engine's

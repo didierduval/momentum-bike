@@ -6,16 +6,39 @@
 // the exercise sheet), and the sticky primary Start workout (ctx.train.start({ workout, from }); refused while another
 // activity runs, which a toast says). Its parent is #/workouts (app.js parentHash). The model is ../workouts-model.js
 // (pure); styles css/workouts.css. A library workout ('st-…') or one of the rider's own (2.1, kv 'library').
+// 2.1 (H5; UX §5.15): the top bar's ⋯ — for your own workout Edit (#/edit/<id>), Duplicate and Delete (confirm, then
+// Undo 10 s); for a library workout Copy to my workouts (the editor on "Copy of {name}"); at 50 workouts the cap line.
 
 import { t } from '../strings.js';
 import { fmtClock } from '../../core/format.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
+import { isFull, removeWorkout, restoreWorkout } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dayValue, lastDone, workoutPage } from '../workouts-model.js';
 
 /** A name or a copy key as text. */
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
+
+/** How long a navigation waits for a closing overlay's own history step to land. */
+const HISTORY_WAIT_MS = 400;
+
+/**
+ * Resolves once no overlay's history entry is on top (a closing dialog's or sheet's history.back() has landed), so a
+ * router.back() right after it steps back once, not twice.
+ * @param {object} [win]
+ * @returns {Promise<void>}
+ */
+export function historySettled(win = globalThis) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    const poll = () => {
+      if (!win.history?.state?.overlay || Date.now() - started >= HISTORY_WAIT_MS) resolve();
+      else setTimeout(poll, 16);
+    };
+    poll();
+  });
+}
 
 /**
  * The workout an id names: a library workout ('st-…'), else one of the rider's own (kv 'library'.workouts), else null.
@@ -63,13 +86,16 @@ class WorkoutView {
     const { h } = this;
     this.body = h('div', { class: 'page__body wp-body' });
     this.foot = h('div', { class: 'wp-foot' });
-    // The name is the page's own heading (it wraps, however long); the top bar keeps the back button only.
+    // 2.1: the ⋯ of the workout (Edit · Duplicate · Delete, or Copy to my workouts)
+    this.menuBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
+      dataset: { fk: 'wp-menu' }, onClick: () => this.openMenu() }, this.icon('more'));
+    // The name is the page's own heading (it wraps, however long); the top bar keeps the back button and the ⋯.
     this.page = h('div', { class: 'page wp' },
       h('header', { class: 'topbar' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('span', { class: 'topbar__title', 'aria-hidden': 'true' }),
-        h('div', { class: 'topbar__actions' })),
+        h('div', { class: 'topbar__actions' }, this.menuBtn)),
       this.body, this.foot);
     this.root.replaceChildren(this.page);
   }
@@ -87,7 +113,7 @@ class WorkoutView {
   }
 
   redraw() {
-    if (!this.alive) return;
+    if (!this.alive || this.leaving) return;
     const top = this.page.scrollTop;
     const active = globalThis.document?.activeElement;
     const inside = !!(active && this.page.contains(active));
@@ -109,6 +135,7 @@ class WorkoutView {
     const workout = this.workout();
     const m = workout ? workoutPage(workout, { equipment: ctx.library?.get?.()?.equipment ?? null,
       defaults: ctx.settings?.strength ?? {}, units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric' }) : null;
+    this.menuBtn.hidden = !m;
     if (!m) {
       this.foot.replaceChildren();
       this.body.replaceChildren(h('div', { class: 'empty wp-missing' },
@@ -179,6 +206,68 @@ class WorkoutView {
   openExercise(id) {
     const close = openExerciseSheet(this.ctx, id, { context: 'workout', onClose: () => this.closers.delete(close) });
     if (typeof close === 'function') this.closers.add(close);
+  }
+
+  /** The ⋯ (2.1): your own workout's Edit · Duplicate · Delete, a library workout's Copy to my workouts. */
+  openMenu() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const w = this.workout();
+    if (!w) return;
+    const own = !strengthWorkoutById(w.id);
+    const full = isFull(ctx.library?.get?.()?.workouts ?? []);
+    const copy = `#/edit/new?kind=strength&from=${encodeURIComponent(w.id)}`;
+    let close = () => {};
+    const row = (fk, iconName, label, onClick, { danger = false, disabled = false } = {}) => h('button', {
+      class: ['list-row', danger && 'list-row--danger'], type: 'button', disabled, dataset: { fk },
+      onClick: () => {
+        close('done');
+        onClick();
+      } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, t(label))));
+    const rows = own ? [
+      row('wp-edit', 'edit', 'common.edit', () => ctx.router.go(`#/edit/${encodeURIComponent(w.id)}`)),
+      row('wp-duplicate', 'copy', 'sed.duplicate', () => ctx.router.go(copy), { disabled: full }),
+      row('wp-delete', 'trash', 'wo.my.deleteOk', () => this.remove(w), { danger: true }),
+    ] : [row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full })];
+    close = (ctx.ui?.sheet ?? ctx.dom.sheet)([h('div', { class: 'list' }, rows),
+      full && h('p', { class: 'dq wp-full' }, this.icon('info'), h('span', null, t('sed.full')))].filter(Boolean),
+    { title: own ? w.name : t(`sw.${w.id}.name`), cls: 'sheet--wp-menu' });
+    if (typeof close === 'function') this.closers.add(close);
+  }
+
+  /** Delete one of your workouts: asked first, then gone with Undo (10 s); the page goes back. */
+  async remove(w) {
+    const ctx = this.ctx;
+    const ok = await ctx.ui?.confirm?.({ title: t('wo.my.deleteConfirm', { name: w.name }), okText: t('wo.my.deleteOk'),
+      danger: true });
+    if (!ok || !this.alive) return;
+    let r = null;
+    this.leaving = true;   // the page goes back: no "isn't on this phone" in between
+    try {
+      await ctx.library.update((lib) => {
+        r = removeWorkout(lib.workouts, w.id);
+        lib.workouts = r.list;
+      });
+    } catch (err) {
+      this.leaving = false;
+      console.warn('[workout] not deleted', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    if (!r?.removed) {
+      this.leaving = false;
+      return;
+    }
+    const removed = r.removed;
+    const index = r.index;
+    ctx.ui?.toast?.(t('wo.my.deleted'), { action: { label: t('common.undo'), onClick: () => {
+      ctx.library.update((lib) => {
+        lib.workouts = restoreWorkout(lib.workouts, removed, index) ?? lib.workouts;
+      }).catch((err) => console.warn('[workout] not restored', err));
+    } } });
+    await historySettled();   // the question's own history step first, so Back leaves this page once
+    if (this.alive) ctx.router.back();
   }
 
   start() {

@@ -1,31 +1,52 @@
 // Your own strength workouts (2.1 H5; UX_SPEC §5.15, §7.36.1, PLAN §4.6, ARCHITECTURE §10 D34): the strength editor's
 // pure model. A draft (name, note, blocks of exercises) and every edit on it — a block's format, rounds and rests; add,
 // change, move, duplicate, delete (and put back: the 10 s Undo) a block or an exercise — the default dose of a new
-// exercise for its block's format, the sticky footer's live totals ("About 24 min · 8 exercises · 18 sets", through
-// strength.estimateSec and workoutTotals), the checks Save runs (copy keys with typed params, no copy), "Copy to my
-// workouts" of a library workout, and the list of your workouts in kv 'library'.workouts (at most 50,
-// library.LIBRARY_LIMITS). Pure: no DOM, no clock (`now` is passed in), no English. Its views: js/ui/views/edit.js and
-// js/ui/strength-editor.js. The pattern is the 1.3 bike editor's model, js/core/workout-draft.js.
-// S0 STUB: the final export names and shapes; H5 writes the bodies and tests/strength-draft.test.mjs.
+// exercise for its block's format, the sticky footer's live totals ("About 24 min · 8 exercises · 18 sets": the same
+// sums as strength.estimateSec and workoutTotals, without their clamp, so a draft past 3 hours says how long it is),
+// the checks Save runs (copy keys with typed params, no copy), "Copy to my workouts" of a library workout, and the list
+// of your workouts in kv 'library'.workouts (at most 50, library.LIBRARY_LIMITS). Pure: no DOM, no clock (`now` is
+// passed in), no English. Its views: js/ui/views/edit.js and js/ui/strength-editor.js. The pattern is the 1.3 bike
+// editor's model, js/core/workout-draft.js.
+//
+// A draft's blocks and items are the StrengthBlock / StrengthItem shapes of js/core/strength.js with a few draft-only
+// fields that toWorkout() leaves out: each block and item has a `key` (stable while it moves: focus and Undo find it
+// again), and a block keeps the rest and work time its rows show (`restSec`: a circuit's "Rest between exercises", an
+// intervals block's "Rest"; `workSec`: an intervals block's "Work"), so a block without exercises still has them and a
+// new exercise takes them.
+
+import {
+  BLOCK_FORMATS, INTENSITIES, ITEM_MODES, STRENGTH_LIMITS, newStrengthId, validateStrengthWorkout,
+} from './strength.js';
+import { exerciseById } from './exercises.js';
+import { LIBRARY_LIMITS } from './library.js';
+import { kgToLb, lbToKg } from './format.js';
+import { OPTIONS } from './settings.js';
 
 /**
  * @typedef {import('./strength.js').StrengthWorkout} StrengthWorkout
  * @typedef {import('./strength.js').StrengthBlock} StrengthBlock
  * @typedef {import('./strength.js').StrengthItem} StrengthItem
+ * @typedef {StrengthItem & { key: string }} DraftItem
+ * @typedef {{ key: string, kind: 'warmup'|'main'|'cooldown', format: 'circuit'|'sets'|'intervals'|'superset',
+ *   rounds: number, roundRestSec: number, restSec: number, workSec: number, items: DraftItem[] }} DraftBlock
  * @typedef {{
  *   id: string|null,            // the workout being edited ('sw-…'); null until a new one is saved
  *   name: string, note: string, // as typed (Save trims and checks them)
  *   intensity: 'easy'|'steady'|'hard',
- *   blocks: StrengthBlock[],    // in page order: an optional warm-up, 1–4 main blocks, an optional cool-down
+ *   blocks: DraftBlock[],       // in page order: an optional warm-up, 1–4 main blocks, an optional cool-down
  *   exercises: object[],        // your own exercises it uses (OwnExercise, copied in at Save)
  *   from: string|null,          // "Copy to my workouts": the workout the copy started from ('st-…'), else null
+ *   seq?: number,               // the last key handed out
  * }} StrengthDraft
- * @typedef {{ kind: 'block'|'item', block: number, index: number, value: object }} Removed  what a delete took
- *   out, for its Undo (restoreBlock / restoreItem put it back in its place)
- * @typedef {{ key: string, params?: object, focus: 'name'|'list'|{ block: number } }} SaveProblem  a Save check:
- *   its copy key (`sed.*`), typed params, and where the focus moves
+ * @typedef {{ kind: 'block'|'item', block: number, index: number, value: object, key?: string|null,
+ *   format?: string }} Removed  what a delete took out, for its Undo (restoreBlock / restoreItem put it back in its
+ *   place); `key` and `format`: the block's, when an exercise was removed
+ * @typedef {{ key: string, params?: object, focus: 'name'|'list'|'save'|{ block: number } }} SaveProblem  a Save
+ *   check: its copy key (`sed.*`), typed params, and where the focus moves
  * @typedef {{ prepSec?: number, restSetSec?: number, restMoveSec?: number }} EditorDefaults  settings.strength
  */
+
+const L = STRENGTH_LIMITS;
 
 /**
  * What a new block of each format starts with (PLAN §4.6; the expansion of PLAN §3.4 plays them all). Seconds.
@@ -38,6 +59,222 @@ export const FORMAT_PRESETS = Object.freeze({
   superset: Object.freeze({ rounds: 3, roundRestSec: 60 }),                // two exercises back to back, then a rest
 });
 
+/** A warm-up's or cool-down's circuit (UX §5.15): one round, 0:10 between its exercises, usually timed. */
+export const EASY_BLOCK_PRESET = Object.freeze({ rounds: 1, restSec: 10, roundRestSec: 0 });
+
+/** The editor's own numbers (UX §7.36.1). */
+export const EDITOR_LIMITS = Object.freeze({
+  workouts: LIBRARY_LIMITS.workouts,     // 50 of your own
+  defaultRestSec: 60,                    // a Sets exercise's rest when Settings › Strength gives none
+  defaultWorkSec: 30,                    // the work time a block keeps until it becomes an intervals block
+  // the time stepper (a timed set, a rest): 5 s steps below 1:00, 15 s to 5:00, 30 s above
+  timeGrid: Object.freeze([Object.freeze({ below: 60, step: 5 }), Object.freeze({ below: 300, step: 15 }),
+    Object.freeze({ below: Infinity, step: 30 })]),
+});
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const list = (v) => (Array.isArray(v) ? v : []);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const intIn = (v, { min, max }, fallback) => (isNum(v) ? clamp(Math.round(v), min, max) : fallback);
+const round2 = (v) => Math.round(v * 100) / 100;
+
+// ---- text -------------------------------------------------------------------------------------------------------
+
+const BIDI_RE = /[‪-‮⁦-⁩‎‏؜]/g;
+
+/**
+ * A name as Save stores it (strength.validateStrengthWorkout): bidi marks and controls stripped, spaces collapsed,
+ * trimmed, at most 40 characters (code points: an emoji is never split).
+ * @param {unknown} v
+ * @returns {string}
+ */
+export function cleanName(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.replace(BIDI_RE, '').replace(/\s+/g, ' ').replace(/[\u0000-\u001F\u007F-\u009F]/g, '').trim();
+  return Array.from(s).slice(0, L.nameLength).join('').trim();
+}
+
+/** A note as Save stores it: line breaks kept, at most 200 characters. */
+function cleanNote(v) {
+  if (typeof v !== 'string') return '';
+  const s = v.replace(BIDI_RE, '').replace(/\r\n?/g, '\n').replace(/[\t\v\f]/g, ' ')
+    .replace(/[\u0000-\u0009\u000B-\u001F\u007F-\u009F]/g, '').trim();
+  return Array.from(s).slice(0, L.noteLength).join('').trim();
+}
+
+/**
+ * `name` cleaned as Save stores it, with " 2", " 3" … added while it is already in `taken` (compared without case); a
+ * name cut to make room never ends in half a character ("Copy of Band upper body 2").
+ * @param {string} name
+ * @param {Iterable<string>} [taken]
+ * @returns {string}
+ */
+export function uniqueName(name, taken = []) {
+  const used = new Set([...(taken ?? [])].map((n) => cleanName(n).toLowerCase()));
+  const base = cleanName(name);
+  if (!used.has(base.toLowerCase())) return base;
+  for (let n = 2; n < 1000; n += 1) {
+    const suffix = ` ${n}`;
+    const candidate = `${Array.from(base).slice(0, L.nameLength - suffix.length).join('').trimEnd()}${suffix}`;
+    if (!used.has(candidate.toLowerCase())) return candidate;
+  }
+  return base;
+}
+
+// ---- exercises ----------------------------------------------------------------------------------------------------
+
+/** A catalogue exercise, else one of the draft's own exercises, else null. */
+function exerciseOf(id, draft) {
+  return exerciseById(id) ?? list(draft?.exercises).find((x) => isObj(x) && x.id === id) ?? null;
+}
+
+/** An exercise's default dose (its catalogue or own `dose`), kept in the limits. */
+function doseOf(x) {
+  const d = isObj(x?.dose) ? x.dose : {};
+  const mode = x?.mode === 'time' ? 'time' : 'reps';
+  return {
+    mode,
+    reps: mode === 'reps' ? intIn(d.reps, L.reps, 10) : null,
+    sec: mode === 'time' ? intIn(d.sec, L.sec, EDITOR_LIMITS.defaultWorkSec) : null,
+    sets: intIn(d.sets, L.sets, FORMAT_PRESETS.sets.sets),
+    perSide: x?.perSide === true,
+  };
+}
+
+/** Settings › Strength's rests (0–600 s), with their defaults. */
+function restDefaults(defaults) {
+  const d = isObj(defaults) ? defaults : {};
+  return { set: intIn(d.restSetSec, L.restSec, EDITOR_LIMITS.defaultRestSec) };
+}
+
+// ---- blocks and items ----------------------------------------------------------------------------------------------
+
+/** The rows a new block of `format` starts with (a warm-up's or cool-down's circuit: one round, 0:10). */
+function blockPreset(kind, format, defaults) {
+  if (format === 'sets') {
+    return { rounds: FORMAT_PRESETS.sets.rounds, roundRestSec: 0, restSec: restDefaults(defaults).set,
+      workSec: EDITOR_LIMITS.defaultWorkSec };
+  }
+  if (format === 'intervals') {
+    const p = FORMAT_PRESETS.intervals;
+    // with one exercise the rest between intervals is the rest between rounds (UX §7.36): both the block's Rest
+    return { rounds: p.rounds, roundRestSec: p.restSec, restSec: p.restSec, workSec: p.workSec };
+  }
+  if (format === 'superset') {
+    const p = FORMAT_PRESETS.superset;
+    return { rounds: p.rounds, roundRestSec: p.roundRestSec, restSec: 0, workSec: EDITOR_LIMITS.defaultWorkSec };
+  }
+  const p = kind === 'main' ? FORMAT_PRESETS.circuit : EASY_BLOCK_PRESET;
+  return { rounds: p.rounds, roundRestSec: p.roundRestSec, restSec: p.restSec, workSec: EDITOR_LIMITS.defaultWorkSec };
+}
+
+/** The next key of a draft (k1, k2 …) and the draft's new counter. */
+function keyer(draft) {
+  let seq = isNum(draft?.seq) ? draft.seq : 0;
+  for (const b of list(draft?.blocks)) {
+    for (const k of [b?.key, ...list(b?.items).map((it) => it?.key)]) {
+      const n = typeof k === 'string' && /^k\d+$/.test(k) ? Number(k.slice(1)) : 0;
+      if (n > seq) seq = n;
+    }
+  }
+  return { next: () => `k${++seq}`, get seq() { return seq; } };
+}
+
+/** A load as the model keeps it (strength.validateItem's rule): kg with pair, a band id and / or a level, or null. */
+function copyLoad(raw) {
+  if (!isObj(raw)) return null;
+  if (isNum(raw.kg)) return raw.kg > 0 ? { kg: round2(clamp(raw.kg, L.kg.min, L.kg.max)), pair: raw.pair === true } : null;
+  const band = typeof raw.band === 'string' && /^(b[1-8]|m[1-6])$/.test(raw.band) ? raw.band : null;
+  const level = isNum(raw.bandLevel) ? clamp(Math.round(raw.bandLevel), L.bandLevel.min, L.bandLevel.max) : null;
+  if (band && level !== null) return { band, bandLevel: level };
+  if (band) return { band };
+  if (level !== null) return { bandLevel: level };
+  return null;
+}
+
+/** An item kept in the limits (a missing reps or time takes the default). */
+function cleanItem(raw, key) {
+  const mode = ITEM_MODES.includes(raw?.mode) ? raw.mode : 'reps';
+  return {
+    key,
+    ex: typeof raw?.ex === 'string' ? raw.ex : '',
+    mode,
+    reps: mode === 'reps' ? intIn(raw?.reps, L.reps, 10) : null,
+    sec: mode === 'time' ? intIn(raw?.sec, L.sec, EDITOR_LIMITS.defaultWorkSec) : null,
+    sets: intIn(raw?.sets, L.sets, 1),
+    restSec: intIn(raw?.restSec, L.restSec, 0),
+    load: copyLoad(raw?.load),
+    perSide: raw?.perSide === true,
+  };
+}
+
+/** An item as its block's format plays it: one set outside Sets; a circuit's items share the block's rest; a
+ * superset's go back to back; an intervals block's are timed by its Work and Rest. */
+function fitItem(item, block) {
+  const out = { ...item };
+  if (block.format !== 'sets') out.sets = 1;
+  if (block.format === 'circuit') out.restSec = block.restSec;
+  else if (block.format === 'superset') out.restSec = 0;
+  else if (block.format === 'intervals') {
+    out.mode = 'time';
+    out.reps = null;
+    out.sec = block.workSec;
+    out.restSec = block.restSec;
+  }
+  return out;
+}
+
+/** An item moved from a block of `fromFormat` into `block` (Change format, or Undo into a block that changed since):
+ * the exercise's own measure back after Intervals, its usual sets and the block's rest in Sets, then fitted. */
+function refitItem(item, fromFormat, block, draft) {
+  let out = { ...item };
+  if (fromFormat === block.format) return fitItem(out, block);
+  const x = exerciseOf(item.ex, draft);
+  if (fromFormat === 'intervals') {
+    const d = doseOf(x ?? { mode: item.mode, dose: {} });
+    out = { ...out, mode: d.mode, reps: d.reps, sec: d.sec };
+  }
+  if (block.format === 'sets') out = { ...out, sets: doseOf(x).sets, restSec: block.restSec };
+  return fitItem(out, block);
+}
+
+/** The rest a block's rows show, read from a stored block: a circuit's shared rest between exercises, an intervals
+ * block's rest, a Sets block's first rest (new exercises take it). */
+function blockRestOf(block, defaults) {
+  const items = list(block?.items);
+  if (block?.format === 'superset') return 0;
+  if (block?.format === 'sets') return items.length ? items[0].restSec : restDefaults(defaults).set;
+  if (!items.length) return blockPreset(block?.kind ?? 'main', block?.format ?? 'circuit', defaults).restSec;
+  return items[0].restSec;   // a circuit's last exercise never rests (the round rest follows): the first one says it
+}
+
+/** A draft block from a stored (validated) block. */
+function draftBlock(b, keys, defaults) {
+  const format = BLOCK_FORMATS.includes(b.format) ? b.format : 'circuit';
+  const work = format === 'intervals' && isNum(b.items?.[0]?.sec) ? b.items[0].sec : EDITOR_LIMITS.defaultWorkSec;
+  return {
+    key: keys.next(), kind: b.kind, format,
+    rounds: intIn(b.rounds, L.rounds, 1), roundRestSec: intIn(b.roundRestSec, L.roundRestSec, 0),
+    restSec: intIn(blockRestOf({ ...b, format }, defaults), L.restSec, 0), workSec: intIn(work, L.sec, 30),
+    items: list(b.items).map((it) => cleanItem(it, keys.next())),
+  };
+}
+
+/** The main blocks' indexes in draft.blocks. */
+function mainIndexes(draft) {
+  return list(draft?.blocks).map((b, i) => (b.kind === 'main' ? i : -1)).filter((i) => i >= 0);
+}
+
+function itemCount(draft) {
+  return list(draft?.blocks).reduce((n, b) => n + list(b?.items).length, 0);
+}
+
+/** A draft with `blocks` (and the key counter) replaced. */
+function withBlocks(draft, blocks, keys = null) {
+  return { ...draft, blocks, seq: keys ? keys.seq : draft.seq };
+}
+
 // ---- drafts --------------------------------------------------------------------------------------------------
 
 /**
@@ -47,83 +284,162 @@ export const FORMAT_PRESETS = Object.freeze({
  * @returns {StrengthDraft}
  */
 export function newDraft(format, { defaults = {} } = {}) {
-  void defaults;
   const f = Object.hasOwn(FORMAT_PRESETS, format) ? format : 'circuit';
-  const p = FORMAT_PRESETS[f];
   return { id: null, name: '', note: '', intensity: 'steady',
-    blocks: [{ kind: 'main', format: f, rounds: p.rounds, roundRestSec: p.roundRestSec ?? 0, items: [] }],
-    exercises: [], from: null };
+    blocks: [{ key: 'k1', kind: 'main', format: f, ...blockPreset('main', f, defaults), items: [] }],
+    exercises: [], from: null, seq: 1 };
 }
 
 /**
- * The draft of one of your workouts (Edit): a copy, so editing never touches the saved workout.
+ * The draft of one of your workouts (Edit): a copy, so editing never touches the saved workout. A workout the model
+ * refuses gives an empty circuit draft.
  * @param {StrengthWorkout} workout
+ * @param {{ defaults?: EditorDefaults }} [opts]
  * @returns {StrengthDraft}
  */
-export function draftOf(workout) {
-  void workout;
-  return newDraft('circuit');
+export function draftOf(workout, { defaults = {} } = {}) {
+  const w = validateStrengthWorkout(workout);
+  if (!w) return newDraft('circuit', { defaults });
+  const keys = keyer(null);
+  const blocks = w.blocks.map((b) => draftBlock(b, keys, defaults));
+  return {
+    id: w.source === 'library' ? null : w.id,
+    name: typeof w.name === 'string' ? w.name : '',
+    note: w.note ?? '',
+    intensity: INTENSITIES.includes(w.intensity) ? w.intensity : 'steady',
+    blocks,
+    exercises: list(w.exercises).map((x) => structuredClone(x)),
+    from: null,
+    seq: keys.seq,
+  };
 }
 
 /**
  * "Copy to my workouts": a workout (a library one, or one of yours for Duplicate) as a new draft — id null, `from` its
  * id, named `name` (the view's "Copy of {name}", made unique against the list's names).
  * @param {StrengthWorkout} workout
- * @param {{ name: string, taken?: Iterable<string> }} opts taken: names already in the list
+ * @param {{ name: string, taken?: Iterable<string>, defaults?: EditorDefaults }} opts taken: names already in the list
  * @returns {StrengthDraft}
  */
-export function copyOf(workout, { name, taken = [] } = {}) {
-  void workout; void name; void taken;
-  return newDraft('circuit');
+export function copyOf(workout, { name, taken = [], defaults = {} } = {}) {
+  const d = draftOf(workout, { defaults });
+  return { ...d, id: null, from: typeof workout?.id === 'string' ? workout.id : null, name: uniqueName(name, taken) };
 }
 
 /**
  * The item the picker adds: the exercise's default dose for its block's format (PLAN §4.6) — a circuit, intervals or
- * superset item one set; Sets its default sets with the rider's rest; Intervals timed.
+ * superset item one set; Sets its default sets with the rider's rest; Intervals timed. With `block` (a draft block)
+ * the item takes that block's rest and work time; addItem() fits it to its block anyway.
  * @param {object} exercise a catalogue entry or your own exercise
- * @param {{ format: 'circuit'|'sets'|'intervals'|'superset', defaults?: EditorDefaults }} opts
+ * @param {{ format: 'circuit'|'sets'|'intervals'|'superset', defaults?: EditorDefaults, block?: DraftBlock|null }} opts
  * @returns {StrengthItem}
  */
-export function newItem(exercise, { format, defaults = {} } = {}) {
-  void format; void defaults;
-  return { ex: exercise?.id ?? '', mode: 'reps', reps: 10, sec: null, sets: 1, restSec: 0, load: null, perSide: false };
+export function newItem(exercise, { format, defaults = {}, block = null } = {}) {
+  const f = BLOCK_FORMATS.includes(format) ? format : 'circuit';
+  const d = doseOf(exercise);
+  const shape = block && block.format === f ? block : { kind: 'main', format: f, ...blockPreset('main', f, defaults) };
+  const item = { ex: typeof exercise?.id === 'string' ? exercise.id : '', mode: d.mode, reps: d.reps, sec: d.sec,
+    sets: f === 'sets' ? d.sets : 1, restSec: f === 'sets' ? shape.restSec : 0, load: null, perSide: d.perSide };
+  const { key, ...out } = fitItem(cleanItem(item, ''), shape);
+  void key;
+  return out;
 }
 
 // ---- block and exercise edits (each returns a new draft; the input is never changed) -------------------------
 
 /**
- * Add a block: a warm-up (first), a main block (after the last main one) or a cool-down (last), with its preset.
+ * Whether a block of `kind` can be added: one warm-up, one cool-down, at most four main blocks.
+ * @param {StrengthDraft} draft
+ * @param {'warmup'|'main'|'cooldown'} kind
+ * @returns {boolean}
+ */
+export function canAddBlock(draft, kind) {
+  const blocks = list(draft?.blocks);
+  if (kind === 'main') return mainIndexes(draft).length < L.mainBlocks.max;
+  return (kind === 'warmup' || kind === 'cooldown') && !blocks.some((b) => b.kind === kind);
+}
+
+/**
+ * Add a block: a warm-up (first), a main block (after the last main one) or a cool-down (last), with its preset; a
+ * block that cannot be added leaves the draft as it is (the same object).
  * @param {StrengthDraft} draft
  * @param {{ kind?: 'warmup'|'main'|'cooldown', format?: string, defaults?: EditorDefaults }} [opts]
  * @returns {StrengthDraft}
  */
 export function addBlock(draft, { kind = 'main', format = 'circuit', defaults = {} } = {}) {
-  void kind; void format; void defaults;
-  return draft;
+  if (!canAddBlock(draft, kind)) return draft;
+  const f = BLOCK_FORMATS.includes(format) ? format : 'circuit';
+  const keys = keyer(draft);
+  const block = { key: keys.next(), kind, format: f, ...blockPreset(kind, f, defaults), items: [] };
+  const blocks = draft.blocks.slice();
+  if (kind === 'warmup') blocks.unshift(block);
+  else if (kind === 'cooldown') blocks.push(block);
+  else {
+    const mains = mainIndexes(draft);
+    blocks.splice(mains.length ? mains[mains.length - 1] + 1 : blocks.length, 0, block);
+  }
+  return withBlocks(draft, blocks, keys);
 }
 
 /**
- * Change a block: its format (Change format keeps the exercises and re-presets the dose), rounds, rests.
+ * Change a block: its format (Change format keeps the exercises and re-presets the dose: one set outside Sets, the
+ * exercise's own sets and the rider's rest in Sets, the exercise's own measure back after Intervals, the timed
+ * Work and Rest in Intervals; the rounds and rests of the new format), rounds (1–20), rests (0:00–10:00; a circuit's
+ * "Rest between exercises" and an intervals block's Rest set every exercise's rest, the latter the rest between
+ * rounds too) and an intervals block's Work (0:05–10:00, every exercise's time).
  * @param {StrengthDraft} draft
  * @param {number} block its index in draft.blocks
- * @param {Partial<StrengthBlock>} patch
+ * @param {Partial<DraftBlock>} patch
+ * @param {{ defaults?: EditorDefaults }} [opts]
  * @returns {StrengthDraft}
  */
-export function setBlock(draft, block, patch) {
-  void block; void patch;
-  return draft;
+export function setBlock(draft, block, patch, { defaults = {} } = {}) {
+  const b = draft?.blocks?.[block];
+  if (!b || !isObj(patch)) return draft;
+  let next = { ...b, items: b.items.slice() };
+  if (BLOCK_FORMATS.includes(patch.format) && patch.format !== b.format) {
+    next = { ...next, format: patch.format, ...blockPreset(b.kind, patch.format, defaults) };
+    next.items = b.items.map((it) => refitItem(it, b.format, next, draft));
+  }
+  if (isNum(patch.rounds)) next.rounds = intIn(patch.rounds, L.rounds, next.rounds);
+  if (isNum(patch.roundRestSec)) next.roundRestSec = intIn(patch.roundRestSec, L.roundRestSec, next.roundRestSec);
+  if (isNum(patch.restSec)) {
+    next.restSec = intIn(patch.restSec, L.restSec, next.restSec);
+    if (next.format === 'circuit' || next.format === 'intervals') {
+      next.items = next.items.map((it) => ({ ...it, restSec: next.restSec }));
+    }
+    if (next.format === 'intervals') next.roundRestSec = next.restSec;
+  }
+  if (isNum(patch.workSec)) {
+    next.workSec = intIn(patch.workSec, L.sec, next.workSec);
+    if (next.format === 'intervals') next.items = next.items.map((it) => ({ ...it, mode: 'time', reps: null, sec: next.workSec }));
+  }
+  const blocks = draft.blocks.slice();
+  blocks[block] = next;
+  return withBlocks(draft, blocks);
 }
 
 /**
- * Move a main block up (−1) or down (+1) among the main blocks (a warm-up stays first, a cool-down last).
+ * Move a main block up (−1) or down (+1) among the main blocks (a warm-up stays first, a cool-down last); at either
+ * end the draft comes back as it is.
  * @param {StrengthDraft} draft
  * @param {number} block
  * @param {-1|1} dir
  * @returns {StrengthDraft}
  */
 export function moveBlock(draft, block, dir) {
-  void block; void dir;
-  return draft;
+  const mains = mainIndexes(draft);
+  const at = mains.indexOf(block);
+  const to = mains[at + (dir > 0 ? 1 : -1)];
+  if (at < 0 || to === undefined) return draft;
+  const blocks = draft.blocks.slice();
+  [blocks[block], blocks[to]] = [blocks[to], blocks[block]];
+  return withBlocks(draft, blocks);
+}
+
+/** A copy of a block or an item with new keys. */
+function copyBlock(b, keys) {
+  return { ...b, key: keys.next(), items: b.items.map((it) => ({ ...it, load: copyLoad(it.load), key: keys.next() })) };
 }
 
 /**
@@ -133,47 +449,86 @@ export function moveBlock(draft, block, dir) {
  * @returns {StrengthDraft}
  */
 export function duplicateBlock(draft, block) {
-  void block;
-  return draft;
+  const b = draft?.blocks?.[block];
+  if (!b || b.kind !== 'main' || !canAddBlock(draft, 'main') || itemCount(draft) + b.items.length > L.items) return draft;
+  const keys = keyer(draft);
+  const blocks = draft.blocks.slice();
+  blocks.splice(block + 1, 0, copyBlock(b, keys));
+  return withBlocks(draft, blocks, keys);
 }
 
 /**
- * Delete a block; `removed` puts it back (Undo).
+ * Delete a block; `removed` puts it back (Undo). The last main block stays (a workout has at least one): nothing is
+ * removed then.
  * @param {StrengthDraft} draft
  * @param {number} block
  * @returns {{ draft: StrengthDraft, removed: Removed|null }}
  */
 export function deleteBlock(draft, block) {
-  void block;
-  return { draft, removed: null };
+  const b = draft?.blocks?.[block];
+  if (!b || (b.kind === 'main' && mainIndexes(draft).length <= L.mainBlocks.min)) return { draft, removed: null };
+  const blocks = draft.blocks.slice();
+  blocks.splice(block, 1);
+  return { draft: withBlocks(draft, blocks), removed: { kind: 'block', block, index: block, value: b, key: b.key } };
 }
 
 /**
- * Put a deleted block back in its place.
+ * Put a deleted block back in its place: a warm-up first, a cool-down last, a main block where it was among the main
+ * blocks. When it cannot go back (a warm-up or cool-down added since, four main blocks, the workout full) the draft
+ * comes back as it is (the same object).
  * @param {StrengthDraft} draft
  * @param {Removed} removed
  * @returns {StrengthDraft}
  */
 export function restoreBlock(draft, removed) {
-  void removed;
-  return draft;
+  const b = removed?.kind === 'block' && isObj(removed.value) ? removed.value : null;
+  if (!b || !canAddBlock(draft, b.kind) || itemCount(draft) + list(b.items).length > L.items) return draft;
+  const keys = keyer(draft);
+  const used = new Set(list(draft.blocks).flatMap((x) => [x.key, ...x.items.map((it) => it.key)]));
+  const value = used.has(b.key) || b.items.some((it) => used.has(it.key)) ? copyBlock(b, keys) : b;
+  const blocks = draft.blocks.slice();
+  if (b.kind === 'warmup') blocks.unshift(value);
+  else if (b.kind === 'cooldown') blocks.push(value);
+  else {
+    const first = blocks[0]?.kind === 'warmup' ? 1 : 0;
+    const last = blocks[blocks.length - 1]?.kind === 'cooldown' ? blocks.length - 1 : blocks.length;
+    blocks.splice(clamp(isNum(removed.block) ? removed.block : last, first, last), 0, value);
+  }
+  return withBlocks(draft, blocks, keys);
 }
 
 /**
- * Append an exercise to a block (at most 12 a block and 40 in all: a full block comes back unchanged).
+ * Append an exercise to a block (at most 12 a block and 40 in all: a full block comes back unchanged), fitted to the
+ * block's format.
  * @param {StrengthDraft} draft
  * @param {number} block
  * @param {StrengthItem} item newItem()
  * @returns {StrengthDraft}
  */
 export function addItem(draft, block, item) {
-  void block; void item;
-  return draft;
+  const b = draft?.blocks?.[block];
+  if (!b || !isObj(item) || b.items.length >= L.itemsPerBlock || itemCount(draft) >= L.items) return draft;
+  const keys = keyer(draft);
+  const blocks = draft.blocks.slice();
+  blocks[block] = { ...b, items: [...b.items, fitItem(cleanItem(item, keys.next()), b)] };
+  return withBlocks(draft, blocks, keys);
+}
+
+/**
+ * Whether a block can take one more exercise (12 a block, 40 in all).
+ * @param {StrengthDraft} draft
+ * @param {number} block
+ * @returns {boolean}
+ */
+export function canAddItem(draft, block) {
+  const b = draft?.blocks?.[block];
+  return !!b && b.items.length < L.itemsPerBlock && itemCount(draft) < L.items;
 }
 
 /**
  * Change an exercise's dose (the dose sheet: measure, sets, reps or time, each side, load, rest); values are kept in
- * range (STRENGTH_LIMITS).
+ * range (STRENGTH_LIMITS). A new measure without its number takes the exercise's own (else 10 reps or 0:30). Sets stay
+ * 1 outside a Sets block; an intervals block's exercises keep its Work and Rest.
  * @param {StrengthDraft} draft
  * @param {number} block
  * @param {number} index
@@ -181,12 +536,57 @@ export function addItem(draft, block, item) {
  * @returns {StrengthDraft}
  */
 export function setItem(draft, block, index, patch) {
-  void block; void index; void patch;
-  return draft;
+  const b = draft?.blocks?.[block];
+  const it = b?.items?.[index];
+  if (!it || !isObj(patch)) return draft;
+  const next = { ...it };
+  if (ITEM_MODES.includes(patch.mode) && patch.mode !== it.mode) {
+    const own = doseOf({ ...(exerciseOf(it.ex, draft) ?? {}), mode: patch.mode });
+    next.mode = patch.mode;
+    next.reps = patch.mode === 'reps' ? own.reps ?? 10 : null;
+    next.sec = patch.mode === 'time' ? own.sec ?? EDITOR_LIMITS.defaultWorkSec : null;
+  }
+  if (isNum(patch.reps) && next.mode === 'reps') next.reps = intIn(patch.reps, L.reps, next.reps);
+  if (isNum(patch.sec) && next.mode === 'time') next.sec = intIn(patch.sec, L.sec, next.sec);
+  if (isNum(patch.sets)) next.sets = intIn(patch.sets, L.sets, next.sets);
+  if (isNum(patch.restSec)) next.restSec = intIn(patch.restSec, L.restSec, next.restSec);
+  if ('load' in patch) next.load = copyLoad(patch.load);
+  if (typeof patch.perSide === 'boolean') next.perSide = patch.perSide;
+  const blocks = draft.blocks.slice();
+  const items = b.items.slice();
+  items[index] = fitItem(next, b);
+  blocks[block] = { ...b, items };
+  return withBlocks(draft, blocks);
 }
 
 /**
- * Move an exercise up (−1) or down (+1) within its block.
+ * Replace an exercise (the dose sheet's Replace): the new exercise with its own measure, number and each side for the
+ * block's format; a Sets block keeps the sets and the rest, a load stays when the new exercise takes the same kind.
+ * @param {StrengthDraft} draft
+ * @param {number} block
+ * @param {number} index
+ * @param {object} exercise a catalogue entry or your own exercise
+ * @param {{ defaults?: EditorDefaults }} [opts]
+ * @returns {StrengthDraft}
+ */
+export function replaceItem(draft, block, index, exercise, { defaults = {} } = {}) {
+  const b = draft?.blocks?.[block];
+  const it = b?.items?.[index];
+  if (!it || typeof exercise?.id !== 'string') return draft;
+  const fresh = newItem(exercise, { format: b.format, defaults, block: b });
+  const before = exerciseOf(it.ex, draft);
+  const sameLoad = (before?.load ?? 'body') === (exercise.load ?? 'body') && (before?.equip ?? 'none') === exercise.equip;
+  const next = { ...fresh, key: it.key, load: sameLoad ? copyLoad(it.load) : null,
+    ...(b.format === 'sets' ? { sets: it.sets, restSec: it.restSec } : {}) };
+  const blocks = draft.blocks.slice();
+  const items = b.items.slice();
+  items[index] = fitItem(next, b);
+  blocks[block] = { ...b, items };
+  return withBlocks(draft, blocks);
+}
+
+/**
+ * Move an exercise up (−1) or down (+1) within its block; at either end the draft comes back as it is.
  * @param {StrengthDraft} draft
  * @param {number} block
  * @param {number} index
@@ -194,8 +594,14 @@ export function setItem(draft, block, index, patch) {
  * @returns {StrengthDraft}
  */
 export function moveItem(draft, block, index, dir) {
-  void block; void index; void dir;
-  return draft;
+  const b = draft?.blocks?.[block];
+  const j = index + (dir > 0 ? 1 : -1);
+  if (!b?.items?.[index] || j < 0 || j >= b.items.length) return draft;
+  const items = b.items.slice();
+  [items[index], items[j]] = [items[j], items[index]];
+  const blocks = draft.blocks.slice();
+  blocks[block] = { ...b, items };
+  return withBlocks(draft, blocks);
 }
 
 /**
@@ -206,8 +612,15 @@ export function moveItem(draft, block, index, dir) {
  * @returns {StrengthDraft}
  */
 export function duplicateItem(draft, block, index) {
-  void block; void index;
-  return draft;
+  const b = draft?.blocks?.[block];
+  const it = b?.items?.[index];
+  if (!it || !canAddItem(draft, block)) return draft;
+  const keys = keyer(draft);
+  const items = b.items.slice();
+  items.splice(index + 1, 0, { ...it, load: copyLoad(it.load), key: keys.next() });
+  const blocks = draft.blocks.slice();
+  blocks[block] = { ...b, items };
+  return withBlocks(draft, blocks, keys);
 }
 
 /**
@@ -218,68 +631,207 @@ export function duplicateItem(draft, block, index) {
  * @returns {{ draft: StrengthDraft, removed: Removed|null }}
  */
 export function deleteItem(draft, block, index) {
-  void block; void index;
-  return { draft, removed: null };
+  const b = draft?.blocks?.[block];
+  const it = b?.items?.[index];
+  if (!it) return { draft, removed: null };
+  const items = b.items.slice();
+  items.splice(index, 1);
+  const blocks = draft.blocks.slice();
+  blocks[block] = { ...b, items };
+  return { draft: withBlocks(draft, blocks),
+    removed: { kind: 'item', block, index, value: it, key: b.key, format: b.format } };
 }
 
 /**
- * Put a removed exercise back in its place.
+ * Put a removed exercise back in its place — in its block (found by its key, wherever the block moved meanwhile),
+ * fitted to the block's format as it is now. When the block is gone or full, or the workout full, the draft comes back
+ * as it is (the same object).
  * @param {StrengthDraft} draft
  * @param {Removed} removed
  * @returns {StrengthDraft}
  */
 export function restoreItem(draft, removed) {
-  void removed;
-  return draft;
+  if (removed?.kind !== 'item' || !isObj(removed.value)) return draft;
+  const blocks = list(draft?.blocks);
+  const at = typeof removed.key === 'string' ? blocks.findIndex((b) => b.key === removed.key) : removed.block;
+  const b = blocks[at];
+  if (!b || !canAddItem(draft, at)) return draft;
+  const keys = keyer(draft);
+  const taken = blocks.some((x) => x.items.some((it) => it.key === removed.value.key));
+  const from = BLOCK_FORMATS.includes(removed.format) ? removed.format : b.format;
+  const value = refitItem({ ...removed.value, key: taken ? keys.next() : removed.value.key }, from, b, draft);
+  const items = b.items.slice();
+  items.splice(clamp(isNum(removed.index) ? removed.index : items.length, 0, items.length), 0, value);
+  const out = blocks.slice();
+  out[at] = { ...b, items };
+  return withBlocks(draft, out, keys);
+}
+
+/**
+ * Add an exercise at the end of the last main block with room ("Add to a workout…" from the catalogue's exercise
+ * sheet); a full workout comes back as it is (the same object).
+ * @param {StrengthDraft} draft
+ * @param {object} exercise
+ * @param {{ defaults?: EditorDefaults }} [opts]
+ * @returns {StrengthDraft}
+ */
+export function appendExercise(draft, exercise, { defaults = {} } = {}) {
+  const mains = mainIndexes(draft).reverse();
+  const at = mains.find((i) => canAddItem(draft, i));
+  if (at === undefined || typeof exercise?.id !== 'string') return draft;
+  const b = draft.blocks[at];
+  const out = addItem(draft, at, newItem(exercise, { format: b.format, defaults, block: b }));
+  return exercise.id.startsWith('cx-') ? withOwnExercise(out, exercise) : out;
+}
+
+/**
+ * The draft carrying a copy of one of your own exercises (the picker adds it, or its sheet changed it), so the editor
+ * can name and draw it and Save copies it into the workout.
+ * @param {StrengthDraft} draft
+ * @param {object} exercise an OwnExercise ('cx-…')
+ * @returns {StrengthDraft}
+ */
+export function withOwnExercise(draft, exercise) {
+  if (!isObj(exercise) || typeof exercise.id !== 'string' || !exercise.id.startsWith('cx-')) return draft;
+  const copy = structuredClone(exercise);
+  const rest = list(draft?.exercises).filter((x) => x?.id !== exercise.id);
+  return { ...draft, exercises: [...rest, copy] };
 }
 
 // ---- totals and checks ---------------------------------------------------------------------------------------
 
+/** Seconds a rep takes: tempoOf(ex), else the catalogue's or your exercise's tempo (down + up + hold), else 3 s. */
+function repSec(ex, draft, tempoOf) {
+  const fromOpt = typeof tempoOf === 'function' ? tempoOf(ex) : null;
+  const tempo = isObj(fromOpt) ? fromOpt : exerciseOf(ex, draft)?.tempo ?? null;
+  if (isObj(tempo)) {
+    const sum = [tempo.down, tempo.up, tempo.hold].reduce((a, v) => a + (isNum(v) && v > 0 ? v : 0), 0);
+    if (sum > 0) return sum;
+  }
+  return L.tempoSec;
+}
+
+/** One block's played sets and estimated seconds — strength.js blockFigures(): every set's work (each side), the
+ * timed side switches, the rests between its sets and before the round's next exercise, the rests between rounds. */
+function blockFigures(b, draft, tempoOf) {
+  let round = 0;
+  let sets = 0;
+  b.items.forEach((it, k) => {
+    const sides = it.perSide ? 2 : 1;
+    const work = it.mode === 'time' ? it.sec : it.reps * repSec(it.ex, draft, tempoOf);
+    sets += it.sets * sides;
+    round += it.sets * sides * work + (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
+    round += (it.sets - 1) * it.restSec + (k < b.items.length - 1 ? it.restSec : 0);
+  });
+  return { sets: sets * b.rounds, sec: round * b.rounds + (b.rounds - 1) * b.roundRestSec };
+}
+
+/** settings.strength.prepSec (0–60 s; 10 when not set). */
+function prepOf(defaults) {
+  return isNum(defaults?.prepSec) ? clamp(Math.round(defaults.prepSec), 0, 60) : 10;
+}
+
 /**
- * The sticky footer's numbers: the estimate in seconds (strength.estimateSec with the rider's get-ready), the
- * different exercises and the sets as played (a set done each side counts twice).
+ * The sticky footer's numbers: the estimate in seconds (strength.estimateSec's sum with the rider's get-ready: the
+ * get-ready, every set's work, the rests as played, 5 s per timed side switch, 0:15 between blocks — never clamped,
+ * so a draft past 3 hours says how long it is), the different exercises and the sets as played (a set done each side
+ * counts twice). Blocks without exercises count nothing.
  * @param {StrengthDraft} draft
  * @param {{ defaults?: EditorDefaults, tempoOf?: (id: string) => object|null }} [opts]
  * @returns {{ sec: number, exercises: number, sets: number }}
  */
 export function draftTotals(draft, { defaults = {}, tempoOf = null } = {}) {
-  void draft; void defaults; void tempoOf;
-  return { sec: 0, exercises: 0, sets: 0 };
+  const blocks = list(draft?.blocks).filter((b) => list(b?.items).length);
+  if (!blocks.length) return { sec: 0, exercises: 0, sets: 0 };
+  let sec = prepOf(defaults);
+  let sets = 0;
+  blocks.forEach((b, i) => {
+    const f = blockFigures(b, draft, tempoOf);
+    sec += f.sec + (i ? L.blockRestSec : 0);
+    sets += f.sets;
+  });
+  return { sec, exercises: new Set(blocks.flatMap((b) => b.items.map((it) => it.ex))).size, sets };
+}
+
+/** The draft as Save would read it (cleaned text, the blocks' numbers), for isDirty. */
+function draftKey(d) {
+  const load = (l) => (l ? [l.kg ?? null, l.pair ?? null, l.band ?? null, l.bandLevel ?? null] : null);
+  return JSON.stringify({
+    name: cleanName(d?.name), note: cleanNote(d?.note), intensity: d?.intensity ?? 'steady',
+    blocks: list(d?.blocks).map((b) => [b.kind, b.format, b.rounds, b.roundRestSec, b.restSec, b.workSec,
+      list(b.items).map((it) => [it.ex, it.mode, it.reps, it.sec, it.sets, it.restSec, load(it.load), it.perSide])]),
+  });
 }
 
 /**
- * Whether a draft differs from where its editing started (leaving with a difference asks first).
+ * Whether a draft differs from where its editing started (leaving with a difference asks first): the name and note
+ * as Save would store them, the blocks' numbers and every exercise's dose — never the draft-only keys.
  * @param {StrengthDraft} draft
  * @param {StrengthDraft} start
  * @returns {boolean}
  */
 export function isDirty(draft, start) {
-  void draft; void start;
-  return false;
+  return draftKey(draft) !== draftKey(start);
+}
+
+/**
+ * A main block's number on the page ("Block 2"), or null for a warm-up or cool-down.
+ * @param {StrengthDraft} draft
+ * @param {number} block
+ * @returns {number|null}
+ */
+export function blockNumber(draft, block) {
+  const n = mainIndexes(draft).indexOf(block);
+  return n < 0 ? null : n + 1;
 }
 
 /**
  * The checks Save runs, in focus order (PLAN §4.6): a name; at least one exercise; no empty block; ≤ 40 exercises;
- * ≤ 3 hours; a full list (50) for a new workout.
+ * ≤ 300 sets once played; ≤ 3 hours (params.sec: the estimate, for "This one takes about {time}"); a full list (50)
+ * for a new workout.
  * @param {StrengthDraft} draft
  * @param {{ isNew?: boolean, count?: number, defaults?: EditorDefaults }} [opts] count: workouts in the list now
  * @returns {{ ok: boolean, problems: SaveProblem[] }}
  */
 export function saveErrors(draft, { isNew = false, count = 0, defaults = {} } = {}) {
-  void draft; void isNew; void count; void defaults;
-  return { ok: false, problems: [] };
+  const problems = [];
+  if (!cleanName(draft?.name)) problems.push({ key: 'sed.err.name', focus: 'name' });
+  const blocks = list(draft?.blocks);
+  const items = itemCount(draft);
+  if (!items) {
+    const first = blocks.findIndex((b) => b.kind === 'main');
+    problems.push({ key: 'sed.err.none', focus: { block: first < 0 ? 0 : first } });
+  } else {
+    blocks.forEach((b, i) => {
+      if (list(b.items).length) return;
+      if (b.kind === 'main') problems.push({ key: 'sed.err.emptyBlock', params: { block: blockNumber(draft, i) }, focus: { block: i } });
+      else problems.push({ key: b.kind === 'warmup' ? 'sed.err.emptyWarmup' : 'sed.err.emptyCooldown', focus: { block: i } });
+    });
+  }
+  if (items > L.items) problems.push({ key: 'sed.err.tooMany', focus: 'list' });
+  const totals = draftTotals(draft, { defaults });
+  if (totals.sets > L.workSteps) problems.push({ key: 'sed.err.tooManySets', focus: 'list' });
+  if (totals.sec > L.totalSec) problems.push({ key: 'sed.err.tooLong', params: { sec: totals.sec }, focus: 'list' });
+  if (isNew && count >= EDITOR_LIMITS.workouts) problems.push({ key: 'sed.full', focus: 'save' });
+  return { ok: problems.length === 0, problems };
 }
 
 /**
  * The workout Save stores: the draft through strength.validateStrengthWorkout, source 'custom', its own exercises
- * copied in, and `id` (the draft's own, or a new one: idFor).
+ * copied in (those it uses), and `id` (the draft's own, or a new one: idFor). Blocks without exercises are left out.
  * @param {StrengthDraft} draft
  * @param {{ id: string, lang?: string }} opts lang: the UI language when typed
  * @returns {StrengthWorkout|null} null when the draft is not a valid workout (check saveErrors first)
  */
 export function toWorkout(draft, { id, lang = 'en' } = {}) {
-  void draft; void id; void lang;
-  return null;
+  if (!isObj(draft)) return null;
+  const blocks = list(draft.blocks).filter((b) => list(b?.items).length).map((b) => ({
+    kind: b.kind, format: b.format, rounds: b.rounds, roundRestSec: b.roundRestSec,
+    items: b.items.map(({ key, ...it }) => (void key, { ...it, load: copyLoad(it.load) })),
+  }));
+  const w = validateStrengthWorkout({ id, name: draft.name, note: draft.note, lang, source: 'custom',
+    intensity: draft.intensity, blocks, exercises: list(draft.exercises) });
+  return w && w.source === 'custom' ? w : null;
 }
 
 /**
@@ -291,27 +843,31 @@ export function toWorkout(draft, { id, lang = 'en' } = {}) {
  * @returns {string}
  */
 export function idFor(draft, list, now) {
-  void list; void now;
-  return draft?.id ?? '';
+  if (typeof draft?.id === 'string' && draft.id) return draft.id;
+  return newStrengthId(now, (Array.isArray(list) ? list : []).map((w) => w?.id));
 }
 
 // ---- the list of your workouts (kv 'library'.workouts) ---------------------------------------------------------
 
 /** Whether the list holds the most strength workouts Momentum keeps (50). @param {StrengthWorkout[]} list */
 export function isFull(list) {
-  void list;
-  return false;
+  return (Array.isArray(list) ? list.length : 0) >= EDITOR_LIMITS.workouts;
 }
 
 /**
- * The list with `workout` saved: in its own place when its id is there, else first (the newest leads My workouts).
+ * The list with `workout` saved: in its own place when its id is there, else first (the newest leads My workouts); a
+ * full list comes back unchanged for a new workout.
  * @param {StrengthWorkout[]} list
  * @param {StrengthWorkout} workout
  * @returns {StrengthWorkout[]}
  */
 export function putWorkout(list, workout) {
-  void workout;
-  return Array.isArray(list) ? list.slice() : [];
+  const out = Array.isArray(list) ? list.slice() : [];
+  if (!isObj(workout) || typeof workout.id !== 'string') return out;
+  const i = out.findIndex((w) => w?.id === workout.id);
+  if (i !== -1) out[i] = workout;
+  else if (!isFull(out)) out.unshift(workout);
+  return out;
 }
 
 /**
@@ -321,18 +877,87 @@ export function putWorkout(list, workout) {
  * @returns {{ list: StrengthWorkout[], removed: StrengthWorkout|null, index: number }}
  */
 export function removeWorkout(list, id) {
-  void id;
-  return { list: Array.isArray(list) ? list.slice() : [], removed: null, index: -1 };
+  const out = Array.isArray(list) ? list.slice() : [];
+  const index = out.findIndex((w) => w?.id === id);
+  if (index === -1) return { list: out, removed: null, index: -1 };
+  const [removed] = out.splice(index, 1);
+  return { list: out, removed, index };
 }
 
 /**
- * Put a removed workout back at its place (the Delete toast's Undo, 10 s).
+ * Put a removed workout back at its place (the Delete toast's Undo, 10 s); null when it cannot go back (the list
+ * is full meanwhile, or its id was taken again).
  * @param {StrengthWorkout[]} list
  * @param {StrengthWorkout} removed
  * @param {number} index
- * @returns {StrengthWorkout[]}
+ * @returns {StrengthWorkout[]|null}
  */
 export function restoreWorkout(list, removed, index) {
-  void removed; void index;
-  return Array.isArray(list) ? list.slice() : [];
+  const out = Array.isArray(list) ? list.slice() : [];
+  if (!isObj(removed) || isFull(out) || out.some((w) => w?.id === removed.id)) return null;
+  out.splice(clamp(isNum(index) ? Math.round(index) : out.length, 0, out.length), 0, removed);
+  return out;
+}
+
+// ---- the steppers -------------------------------------------------------------------------------------------------
+
+/**
+ * The time stepper's next value (a timed set, a rest, an intervals block's Work and Rest): 5 s steps below 1:00, 15 s
+ * to 5:00, 30 s above, within `min`…`max`; a value off the grid moves to the next grid point that way.
+ * @param {number} sec
+ * @param {number} dir +1 or −1
+ * @param {{ min?: number, max?: number }} [limits] default 0:00–10:00
+ * @returns {number}
+ */
+export function timeStep(sec, dir, { min = 0, max = L.restSec.max } = {}) {
+  const s = isNum(sec) ? clamp(Math.round(sec), min, max) : min;
+  // going up, a boundary belongs to the coarser step above it (1:00 → 1:15); going down, to the finer one (1:00 → 0:55)
+  const step = EDITOR_LIMITS.timeGrid.find((g) => (dir > 0 ? s < g.below : s <= g.below)).step;
+  const next = dir > 0 ? (Math.floor(s / step) + 1) * step : (Math.ceil(s / step) - 1) * step;
+  return clamp(next, min, max);
+}
+
+/**
+ * A typed time: "1:30" (min:s) or whole seconds ("45"), kept within `min`…`max`; a value outside reports the field's
+ * message key ('valid.high' / 'valid.low', UX §4.4). Unreadable text → sec null.
+ * @param {unknown} text
+ * @param {{ min?: number, max?: number }} [limits]
+ * @returns {{ sec: number|null, message: 'valid.high'|'valid.low'|null }}
+ */
+export function parseTime(text, { min = 0, max = L.restSec.max } = {}) {
+  const s = typeof text === 'string' ? text.trim() : '';
+  let sec = null;
+  const clock = /^(\d{1,3}):(\d{1,2})$/.exec(s);
+  if (clock && Number(clock[2]) < 60) sec = Number(clock[1]) * 60 + Number(clock[2]);
+  else if (/^\d{1,4}$/.test(s)) sec = Number(s);
+  if (sec === null) return { sec: null, message: null };
+  return { sec: clamp(sec, min, max), message: sec > max ? 'valid.high' : sec < min ? 'valid.low' : null };
+}
+
+/**
+ * The weight stepper's next value, in kg: ± one Weight step (settings.strength.weightStep: 0.5, 1 or 2.5 kg; imperial
+ * steps 1, 2.5 or 5 lb on the pound grid, OPTIONS.weightStepLb), kept within 0.5–200 kg and to 0.01 kg (pounds
+ * survive). No weight yet starts at one step.
+ * @param {number|null} kg
+ * @param {number} dir +1 or −1
+ * @param {{ step?: number, units?: 'metric'|'imperial' }} [opts] step: settings.strength.weightStep (kg)
+ * @returns {number}
+ */
+export function weightStep(kg, dir, { step = 1, units = 'metric' } = {}) {
+  const i = OPTIONS.weightStep.indexOf(step);
+  const imperial = units === 'imperial';
+  const unitStep = imperial ? OPTIONS.weightStepLb[i < 0 ? 1 : i] : OPTIONS.weightStep[i < 0 ? 1 : i];
+  const toUnit = (v) => (imperial ? kgToLb(v) : v);
+  const fromUnit = (v) => (imperial ? lbToKg(v) : v);
+  const lo = toUnit(L.kg.min);
+  const hi = toUnit(L.kg.max);
+  if (!isNum(kg) || kg <= 0) return round2(fromUnit(clamp(unitStep, lo, hi)));
+  const v = toUnit(kg);
+  const q = v / unitStep;
+  // kept to 0.01 kg, a pound value is a little off its grid point (2.5 lb = 1.13 kg = 2.49 lb): still on it
+  const onGrid = Math.abs(q - Math.round(q)) < 0.02;
+  let next;
+  if (dir > 0) next = (onGrid ? Math.round(q) + 1 : Math.ceil(q)) * unitStep;
+  else next = (onGrid ? Math.round(q) - 1 : Math.floor(q)) * unitStep;
+  return round2(fromUnit(clamp(next, lo, hi)));
 }
