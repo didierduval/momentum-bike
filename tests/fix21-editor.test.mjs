@@ -184,8 +184,10 @@ test('E8: the picker says equipSheet.noneFits when Only what I have hides every 
   const chips = rows({ mine: true, equip: ['kettlebell'] });
   assert.deepEqual([chips.tiles.length, chips.hidden], [0, true], 'the Kettlebell chip with no kettlebell');
   assert.ok(rows({ mine: true, query: 'band' }).tiles.length > 0);
-  assert.equal(pickerRows(CATALOGUE, { mine: true, equipment: null, query: 'goblet', nameOf }).hidden, false,
-    'nothing said yet: everything fits');
+  // nothing said yet: the switch counts body weight only, as the Library does (fitsBasis; W8 at the integration)
+  assert.equal(pickerRows(CATALOGUE, { mine: true, equipment: null, query: 'goblet', nameOf }).hidden, true);
+  assert.equal(pickerRows(CATALOGUE, { mine: true, equipment: null, query: 'squat', nameOf }).tiles
+    .every((x) => (CATALOGUE.find((e) => e.id === x.id)?.equip ?? 'none') === 'none'), true);
   const src = read('js/ui/strength-editor.js');
   assert.ok(has(src, "const none = h('p', { class: 'dq picker-none', hidden: true }, icon('info'),\n"
     + "h('span', null, t('equipSheet.noneFits')));"));

@@ -286,6 +286,13 @@ class EditView {
       this.added = add;
     }
     this.keep();
+    // 2.1 integration: the address forgets &add= once it is in the draft, so Back to this entry later (after Save, a
+    // reload having lost the router's depth) never adds the exercise a second time
+    try {
+      const url = new URL(globalThis.location.href);
+      const hash = url.hash.replace(/([?&])add=[^&]*(&|$)/, (m, a, b) => (b ? a : '')).replace(/[?&]$/, '');
+      if (hash !== url.hash) globalThis.history.replaceState(globalThis.history.state, '', `${url.pathname}${url.search}${hash}`);
+    } catch { /* no history in tests */ }
   }
 
   setDraft(next) {

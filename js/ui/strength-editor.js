@@ -24,7 +24,8 @@ import { stillFigure } from './figure.js';
 import { openExerciseSheet } from './exercise-sheet.js';
 import { openMyExerciseSheet } from './my-exercise-sheet.js';
 import {
-  AREA_ORDER, catalogueAreas, catalogueKinds, dayValue, exerciseFits, exerciseName, exerciseTiles, lastValue,
+  AREA_ORDER, catalogueAreas, catalogueKinds, dayValue, exerciseFits, exerciseName, exerciseTiles, fitsBasis,
+  lastValue,
 } from './workouts-model.js';
 
 const L = STRENGTH_LIMITS;
@@ -594,7 +595,8 @@ function switchRowEl(titleKey, subKey, checked, onToggle) {
  */
 export function pickerRows(exercises, { mine = false, equipment = null, ...opts } = {}) {
   const all = list(exercises);
-  const tiles = exerciseTiles(mine ? all.filter((x) => exerciseFits(x, equipment)) : all, opts);
+  // before My equipment says anything, the switch counts body weight only, as the Library does (fitsBasis)
+  const tiles = exerciseTiles(mine ? all.filter((x) => exerciseFits(x, fitsBasis(equipment))) : all, opts);
   return { tiles, hidden: mine === true && !tiles.length && exerciseTiles(all, opts).length > 0 };
 }
 

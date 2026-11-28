@@ -2008,7 +2008,7 @@ export const STRINGS = Object.freeze({
   'equip.wall': 'Wall',
   'equip.door': 'Door anchor',
   'equip.bench': 'Bench',
-  'equip.towel': 'Towel',
+  'equip.towel': 'Other equipment',
   'equip.short.none': 'body weight',
   'equip.short.band': 'band',
   'equip.short.miniband': 'mini-band',
@@ -2019,7 +2019,7 @@ export const STRINGS = Object.freeze({
   'equip.short.wall': 'wall',
   'equip.short.door': 'door anchor',
   'equip.short.bench': 'bench',
-  'equip.short.towel': 'towel',
+  'equip.short.towel': 'other equipment',
   // Bands (PLAN §3.3): a band reads "Red · Medium", never colour alone; levels 1–5, never kilograms.
   'band.color.yellow': 'Yellow',
   'band.color.red': 'Red',

@@ -464,7 +464,7 @@ test('expandSteps: get-ready and the 3 s lead-in of timed sets (none after a res
 
 test('expandSteps: loads resolve against My equipment', () => {
   const eq = {
-    kinds: ['band', 'dumbbell', 'kettlebell'], props: [],
+    kinds: ['band', 'miniband', 'dumbbell', 'kettlebell'], props: [],
     bands: [{ id: 'b1', level: 2, colour: 'yellow', label: '' }, { id: 'b2', level: 4, colour: 'red', label: 'Loop' }],
     minibands: [{ id: 'm1', level: 3, colour: 'green', label: '' }],
     dumbbells: [4, 6, 8], pairs: true, kettlebells: [12, 16],
