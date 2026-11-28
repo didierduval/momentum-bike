@@ -27,6 +27,7 @@ import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past s
 import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
 import { mountWhatsNew } from '../whats-new.js';   // 2.0 what's new (UX §9.27, PLAN §4.10): its card fills a slot here
 import { isRide } from '../../core/activity.js';   // 2.0 (PLAN §3.10): "Last ride" counts rides only
+import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -213,16 +214,20 @@ export function streakLine(st, week) {
 /**
  * Everything the week card shows (UX §5.1.4): ring fill, centre, big line, sub-line, compact line, streak line and
  * the day strip (a day is done at ≥ 10 min, the streak rule). Demo rides never count. 2.0: a day of the strip with
- * a counted workout carries `workout` (its drawn mark, PLAN §9).
+ * a counted workout carries `workout` (its drawn mark, PLAN §9). 2.1 (H7, D38): `strength`, the strength-days line
+ * ("Strength · 1 of 2 days", met "Strength · 2 of 2 days · done"; UX §9.25.1) once a strength workout exists and the
+ * goal is on (js/train/strength-week.js), else null.
  * @param {object[]} rides saved records (any order, any kind)
- * @param {{ weeklyMinutes?: number, now?: number, locale?: string }} [opts]
+ * @param {{ weeklyMinutes?: number, strengthDays?: number, now?: number, locale?: string }} [opts] strengthDays:
+ *   settings.goals.strengthDays (missing: the default, 2)
  */
-export function weekModel(rides, { weeklyMinutes = 150, now = Date.now(), locale = DATE_LOCALE } = {}) {
+export function weekModel(rides, { weeklyMinutes = 150, strengthDays, now = Date.now(), locale = DATE_LOCALE } = {}) {
   const w = weekProgress(rides, weeklyMinutes, now);
   const st = streak(rides, now, { weeklyMinutes: w.goal });
   const letter = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
   const done = w.met;
   const counts = { value: w.minutes, goal: w.goal };
+  const sw = strengthGoalShown(rides, strengthDays) ? strengthDaysThisWeek(rides, { now, goal: strengthDays }) : null;
   return {
     pct: w.goal > 0 ? Math.min(1, w.minutes / w.goal) : 0,
     done,
@@ -236,6 +241,8 @@ export function weekModel(rides, { weeklyMinutes = 150, now = Date.now(), locale
       const [y, m, day] = d.date.split('-').map(Number);
       return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today, workout: d.workout === true };
     }),
+    strength: sw && { days: sw.days, goal: sw.goal, met: sw.met,
+      text: t(sw.met ? 'week.strength.done' : 'week.strength.line', { days: fmtInt(sw.days), n: fmtInt(sw.goal) }) },
   };
 }
 
@@ -522,7 +529,8 @@ function createHome(root, ctx, params) {
   // ---- week card --------------------------------------------------------------------------------------------------
   const isCompact = () => s.mq?.matches === true || COMPACT_KINDS.has(s.kind);
   const renderWeek = () => {
-    const m = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes });
+    const m = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
+      strengthDays: ctx.settings?.goals?.strengthDays });
     const compact = isCompact();
     const key = JSON.stringify([m, compact]);
     if (key === s.weekKey) return;
@@ -531,10 +539,12 @@ function createHome(root, ctx, params) {
     const streakEl = h('div', { class: 'streak-line', dataset: { metric: 'streak' } },
       h('span', { class: 'streak-line__ic', 'aria-hidden': 'true' }, icon('flame')),
       h('div', null, h('b', null, m.streak.title), m.streak.sub && h('span', null, m.streak.sub)));
+    // 2.1 (D38, UX §9.25.1): the strength-days line under the week's own lines; a long-press: How workouts count
+    const strengthEl = m.strength && h('span', { class: 'week__sub', dataset: { metric: 'counting' } }, m.strength.text);
     const text = compact
-      ? h('div', null, h('span', { class: 'week__big' }, m.compact), streakEl)
+      ? h('div', null, h('span', { class: 'week__big' }, m.compact), strengthEl, streakEl)
       : h('div', null, h('span', { class: 'overline' }, t('week.title')), h('span', { class: 'week__big' }, m.big),
-        h('span', { class: 'week__sub' }, m.sub), streakEl);
+        h('span', { class: 'week__sub' }, m.sub), strengthEl, streakEl);
     const el = h('section', {
       class: ['card', 'week', compact && 'week--compact'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
       onClick: go,
@@ -1081,6 +1091,12 @@ function createHome(root, ctx, params) {
       case 'weeklyGoal': {
         const week = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes });
         return { value: fmtInt(week.value), unit: t('unit.min') };
+      }
+      // 2.1 (D38): "How workouts count" from the strength line shows the week's strength days ("1" "of 2 strength days")
+      case 'counting': {
+        const sw = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
+          strengthDays: ctx.settings?.goals?.strengthDays }).strength;
+        return sw ? { value: fmtInt(sw.days), unit: t('week.strength.unit', { n: fmtInt(sw.goal) }) } : null;
       }
       default: return null;
     }

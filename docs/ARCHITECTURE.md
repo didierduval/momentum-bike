@@ -1252,10 +1252,28 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   rebuilds a workout summary an older app's "Recalculate all rides" rewrote. **2.1:** `goals.strengthDays` (0–7,
   default 2, shown once a strength record exists, 0 = off) with the strength-day rule of the build plan §2-A #31; the
   week card and Progress show it ("Strength · 1 of 2 days"). The setting is in place since the 2.1 scaffold
-  (`js/core/settings.js`, CONTRACT_CHANGES §1.7). *2.1 amendment (H7): to be written — the new module boundary
-  `js/train/strength-week.js` (`strengthDaysThisWeek`, the strength-day rule, `strengthGoalShown`,
-  `reachedStrengthGoal`), the week card's and the Progress goal card's lines, the summary's STRENGTH GOAL header and
-  "How workouts count".*
+  (`js/core/settings.js`, CONTRACT_CHANGES §1.7). **2.1 amendment (H7) — new module boundary:**
+  `js/train/strength-week.js`, pure (no DOM, no clock, no copy), built on `activity.strengthDayKeys`, which keeps the
+  rule and its numbers (`COUNTING.strengthDaySets`, `NON_STRENGTH_PATTERNS`, `DONE_STATUSES`): a strength day is a local
+  day whose non-demo strength records hold, added up, ≥ 3 done sets of exercises whose pattern — an own exercise's as
+  copied into the record, else the catalogue's; an unknown one counts — is not stretch or cardio. It exports
+  `STRENGTH_DAY_RULE`, `isStrengthDay(dayRecords)`, `strengthDaysThisWeek(records, { now, goal })` → `{ days, goal,
+  met, dayKeys }` over the ride week (`insights.isoWeekStart`: Monday to Sunday, local, DST-safe; records started after
+  `now` left out; never `met` with the goal off), `strengthGoalShown(records, goal)` (a goal above 0 and a non-demo
+  strength record: the rule of the week card, Progress and the summary — Settings › Goals' row shows once a strength
+  workout exists whatever the goal, so Off stays reachable) and `reachedStrengthGoal(records, record, { goal })`: the
+  record's own week as it stood when the record started (the records started before it, a tie on the start to the
+  smaller id, and the record as passed rather than its stored copy) has the goal with it and one day fewer without it.
+  A goal is read as Settings validates it (a whole 0–7, else 2). **The screens:** the week card's line is
+  `weekModel().strength` in `views/ride-home.js` (under the week's own lines, compact card too) and Progress's
+  `strengthGoalLine()` in `views/progress.js` (under the goal card's sub-line): "Strength · 1 of 2 days", met "Strength
+  · 2 of 2 days · done"; a long-press on either opens `explain('counting')`, "How workouts count" (the weekly
+  minutes, the counted workout that keeps the day streak, the strength day, WHO's 2 days), which the Workouts tab's ⋯
+  row opens too. The summary model (`views/strength-detail.js`) takes `strengthGoal` — what `reachedStrengthGoal`
+  answers from the history the page already holds, never stored, so a restore, a deletion or the set editor changes it
+  — into `strengthCelebration()` (priority 3a, after the weekly goal and before a streak: "STRENGTH GOAL · 2 of 2 days
+  · Done with 3 days to spare") and `strengthAchCards()` (its card, whatever wins the header): once a week, and the
+  same when the summary opens again. Copy UX §9.25.1; tests `tests/strength-week.test.mjs`.
 - **D39 Navigation: the Workouts tab (2.0) and the Settings hub (2.1).** A fifth tab **Workouts** (`#/workouts`,
   between Ride and History, `i-dumbbell`; the scaffold's index.html cells, labels from the `tab.*` keys within a 64 px
   budget, `.tabbar` columns from `--tabs`, a 348 px landscape rail) holds every piece of workout content: the strength

@@ -6501,9 +6501,44 @@ hidden "Strength workout, "). `chart.readout.volumeMixed` and `chart.aria.volume
 `chart.aria.volume` once the chart's weeks hold another kind than rides (a rides-only chart reads as in 1.x).
 
 #### 9.25.1 Strength days (2.1)
-*Pre-numbered by the 2.1 scaffold; written by H7 — the 2.1 H7 block of `js/i18n/en.js`: the week card's strength line
-(`week.strength.*`), the Progress goal card's (`prog.goal.strength.*`), the summary's STRENGTH GOAL header
-(`cel.strength.*`) and the "How workouts count" sheet (`explain.counting.*`: title, text, how).*
+Written by H7 — the 2.1 H7 block of `js/i18n/en.js`: the week card's strength line (`week.strength.*`), the Progress
+goal card's (`prog.goal.strength.*`), the summary's STRENGTH GOAL header (`cel.strength.*`) and the "How workouts count"
+sheet (`explain.counting.*`: title, text, how); the rule is `js/train/strength-week.js` (ARCHITECTURE §10 D38). The
+strength-days goal (`goals.strengthDays`, 0–7, default 2, 0 = Off; its Settings › Goals row is §9.26's) counts the week's
+**strength days**, Monday to Sunday in local time as the weekly minutes: days with at least 3 done sets of strength
+exercises, the day's workouts added up (a timed set ended early with Done counts; stretches, cardio and demo workouts
+never do, so a stretch routine is no strength day). Nothing shows while the goal is Off or before a strength workout is
+saved on this phone (a demo one does not count): a rider who never does strength sees nothing new. `{days}` is the
+week's strength days and `{n}` the goal, both through `format.fmtInt`; the `.one` twin is the goal's ("0 of 1 day").
+The lines say what is done, never what is missing.
+- **Ride home's week card** (§5.1.4): `week.strength.line` under the week's own lines — after "5 days left · …", before
+  the streak line; in the compact card under its one line — as a `.week__sub` (13 px, text-2); met `week.strength.done`.
+- **Progress's goal card** (§5.6, item 2): `prog.goal.strength.line` / `.done`, the same words, under its sub-line and
+  before Edit goal.
+- A long-press on either line (on Progress also Enter, the line being focusable) opens **How workouts count**, the §9.6
+  sheet, with the week's value: "1" and `week.strength.unit` ("of 2 strength days"). The Workouts tab's ⋯ row
+  (`wt.menu.counting`, §9.21) opens the same sheet without a value.
+- **The summary** (§5.17), on the workout that took the week to the goal — the week had one strength day fewer without
+  it, counted as it stood when that workout started, so it comes once a week and says the same when opened again: the
+  header after the weekly goal's and before a streak (priority 3a), medal `i-dumbbell`, `cel.strength.over` ·
+  `cel.strength.title` "2 of 2 days" · the weekly goal's days to spare (`cel.week.sub` "Done with 3 days to spare", on
+  a Sunday `cel.week.subLast`); and, whatever the header (a new best or "Workout complete" come first), a card in the
+  `.ach` strip: `ach.week` "This week" · `cel.strength.title` · `cel.strength.done`. Nothing is stored: both come from
+  the history when the page draws, so the set editor's changes count.
+
+| Key | Text |
+|---|---|
+| `week.strength.line` (`.one`) | Strength · {days} of {n} days (`.one`: Strength · {days} of 1 day) |
+| `week.strength.done` (`.one`) | Strength · {days} of {n} days · done (`.one`: Strength · {days} of 1 day · done) |
+| `week.strength.unit` (`.one`) | of {n} strength days (`.one`: of 1 strength day) |
+| `prog.goal.strength.line` (`.one`) | Strength · {days} of {n} days (`.one`: Strength · {days} of 1 day) |
+| `prog.goal.strength.done` (`.one`) | Strength · {days} of {n} days · done (`.one`: Strength · {days} of 1 day · done) |
+| `cel.strength.over` | Strength goal |
+| `cel.strength.title` (`.one`) | {days} of {n} days (`.one`: {days} of 1 day) |
+| `cel.strength.done` | Strength goal done |
+| `explain.counting.title` | How workouts count |
+| `explain.counting.text` | Your weekly minutes add up your riding and the time you spend exercising in workouts; rests don't count. A workout with at least 3 sets keeps your day streak. A day with at least 3 sets of strength exercises is a strength day — stretches and cardio don't count. WHO advises strength exercises on 2 or more days a week. |
+| `explain.counting.how` | Sets add up across a day's workouts, and a timed set you end early counts. Weeks run Monday to Sunday. Distance, power and the monthly challenge come from rides only, and demo workouts don't count. |
 
 ### 9.26 Settings hub (2.1)
 *Pre-numbered by the 2.0 scaffold; written by H6 — the 2.1 H6 block of `js/i18n/en.js`: the hub's rows (`set.group.*`)
