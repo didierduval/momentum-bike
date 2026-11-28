@@ -12,10 +12,11 @@
 //                                head up; through a flat back both ways (the shoulders stay at arm's length).
 //   worlds-greatest-stretch      a long lunge, the near leg in front (shin upright, foot flat) and the far one long
 //                                behind on the ball of the foot, both hands on the mat beside the front foot; the
-//                                chest turns open (twist −80) as the near arm swings out toward the viewer
-//                                (foreshortened) and up to the ceiling, the head following; the far hand stays
-//                                planted, the torso rising to keep that arm long. The near arm is drawn behind the
-//                                near leg: the hands are inside the front foot.
+//                                chest turns open (twist −80) as the near arm turns with it: it comes toward the
+//                                viewer (foreshortened along its own line, so it never swings out in front), turns
+//                                up while it points at the viewer and rises to the ceiling, the head following; the
+//                                far hand stays planted, the torso rising to keep that arm long. The near arm is
+//                                drawn behind the near leg: the hands are inside the front foot.
 //   kneeling-hip-flexor-stretch  a hold: half-kneeling, the back (near) knee, shin and foot on a cushion (a thick
 //                                mat), the front foot flat on the floor, its knee at about 90°; the pelvis tucked,
 //                                the back hip opened 20° past straight, the hips shifted ahead of the back knee, the
@@ -35,9 +36,11 @@ const freeze = (o) => {
 
 const CAT = { trunk: 35.78, spine: 40, neck: 45 }, FLAT = { trunk: 12.27, spine: 0, neck: 2 };
 const COW = { trunk: -3.26, spine: -28, neck: -40 };
-const DOWN = { trunk: 27.84, neck: 0, twist: 0, abs: { uarmN: -86.69, farmN: -80.22, handN: -4 }, fwd: { shN: 0 } };
-const TURN = { trunk: 38.78, neck: -10, twist: -40, abs: { uarmN: 0, farmN: 0, handN: 0 }, fwd: { shN: 85 } };
-const UP = { trunk: 43.97, neck: -20, twist: -80, abs: { uarmN: 100, farmN: 100, handN: 100 }, fwd: { shN: 0 } };
+// World's greatest stretch: its base is the start; the arm turns while it points at the viewer (TOWARD, TURNED). Each
+// trunk keeps the planted far arm long as the twist lowers that shoulder.
+const TOWARD = { trunk: 37.4, neck: -8, twist: -34, fwd: { shN: 88 } };
+const TURNED = { trunk: 39.9, neck: -12, twist: -46, abs: { uarmN: 98, farmN: 98, handN: 98 }, fwd: { shN: 88 } };
+const UP = { trunk: 43.97, neck: -20, twist: -80, abs: { uarmN: 100, farmN: 100, handN: 100 } };
 
 /** @type {readonly import('./rig.js').PoseDef[]} */
 export const POSES = freeze([
@@ -52,9 +55,10 @@ export const POSES = freeze([
     id: 'worlds-greatest-stretch', dur: 6000, focus: ['chest'], farArm: [3, 1],
     order: ['back', 'farArm', 'farLeg', 'torso', 'head', 'nearArm', 'nearLeg', 'mid', 'front'],
     props: [{ type: 'floor' }, { type: 'mat', x0: -56, x1: 38, h: MAT }],
-    base: { x: -2, y: 22, spine: 0, hands: 'flat', abs: { foot: 0, footF: -50, handF: -4 },
+    base: { x: -2, y: 22, spine: 0, hands: 'flat', trunk: 27.84, neck: 0, twist: 0, fwd: { shN: 0 },
+      abs: { foot: 0, footF: -50, handF: -4, uarmN: -86.69, farmN: -80.22, handN: -4 },
       ik: { legN: ankleFromHeel(20, MAT), legF: [-48.65, 11.875], armF: [28, 4.25] } },
-    keys: [[0, DOWN], [0.1, DOWN], [0.3, TURN], [0.5, UP], [0.6, UP], [0.8, TURN]],
+    keys: [[0, {}], [0.1, {}], [0.27, TOWARD], [0.33, TURNED], [0.5, UP], [0.6, UP], [0.77, TURNED], [0.83, TOWARD]],
   },
   {
     id: 'kneeling-hip-flexor-stretch', focus: ['thighN', 'pelvis'],

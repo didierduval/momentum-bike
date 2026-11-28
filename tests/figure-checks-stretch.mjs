@@ -6,9 +6,10 @@
 //   bar        the frozen pose format (≤ 1 KB, deep-frozen, no copy); the frozen 2.1 list's figure id, view and twist
 //              (tests/exercises-2-1.mjs); its kit drawn (a mat or the cushion, the strap); constant bones; nothing NaN;
 //              IK reached; ≤ 2 KB of drawn path data a frame; every drawn point inside the view box; on its surface
-//              at every phase; joint ranges; a seamless loop without jumps; a 48 px thumbnail that still reads; a
-//              moving figure's held start and end poses (the end the key farthest from the start), its authored
-//              pauses ≤ 0.2 of the loop and one slow cycle a loop; a hold is one still pose.
+//              at every phase, that surface a mat's top and all that rests on a mat over its flat top; the far side
+//              shifted as a slight 3/4 view; joint ranges; a seamless loop without jumps; a 48 px thumbnail that
+//              reads; a moving figure's held start and end poses (the end the key farthest from the start), its
+//              authored pauses ≤ 0.2 of the loop and one slow cycle a loop; a hold is one still pose.
 //   CHECKS     this pack's entries in the shared harness's vocabulary (tests/figure-checks.mjs checkFigure: floorY,
 //              fixed, spine, ranges, measures and phase blocks), run here by checkFigure itself and by
 //              tests/figure.test.mjs; dev/figure-lab.html shows them live.
@@ -24,7 +25,7 @@
 //     hamstring-stretch            Lying down, one leg up with a towel or band · Knee almost straight · Gentle pull,
 //                                  never pain
 //   catalogue  F1's entry of each exercise against its figure and PLAN §8.4 (fig = id, the view, reps or time, each
-//              side, a hold's tempo, a slow rep, the kit drawn).
+//              side, a hold's tempo, a slow rep, the cat-cow's even tempo, the kit drawn).
 // F1 builds its 2.1 block of js/core/exercises.js and js/i18n/en.js beside this one and merges first (PLAN §1.2), so
 // until its entries and tips are in, the two node tests that read them say so and skip; they lapse when sw.js VERSION
 // reaches 2.1, as tests/figure.test.mjs's PENDING_2_1_FIGURES does, so 2.1 never ships without them.
@@ -62,11 +63,14 @@ export const MAT_TOP = 1.6;
 /**
  * What PLAN §8.4 says of each exercise, which F1's catalogue entry follows: reps or time, each side, the kit the
  * figure draws ('mat': a mat or the hip flexor stretch's cushion; 'band': the hamstring stretch's towel or band) and,
- * for a move, how long one slow rep may take at the catalogue's tempo (s).
+ * for a move, how long one slow rep may take at the catalogue's tempo (s). `even`: the tempo's down and up alike —
+ * the cat-cow moves with the breath, and its figure's first move neither clearly rises nor falls (the shoulders stay
+ * at arm's length over the planted hands, so rig.keyPhases calls it 'up' by a hair), so the player must give both
+ * halves the same time (2.1 H1 check).
  */
 export const PLAN_8_4 = Object.freeze({
   'cat-cow-stretch': Object.freeze({ mode: 'reps', perSide: false, kit: Object.freeze(['mat']),
-    rep: Object.freeze([4, 10]) }),
+    rep: Object.freeze([4, 10]), even: true }),
   'worlds-greatest-stretch': Object.freeze({ mode: 'reps', perSide: true, kit: Object.freeze(['mat']),
     rep: Object.freeze([3, 10]) }),
   'kneeling-hip-flexor-stretch': Object.freeze({ mode: 'time', perSide: true, kit: Object.freeze(['mat']) }),
@@ -188,9 +192,14 @@ export const MEASURES = Object.freeze({
   handOffFootF: (s) => Math.max(0, s.P.heelCN[0] - B.rHeel - s.P.wristF[0], s.P.wristF[0] - s.P.tipN[0]),
   farPalmOn: (s, fig, c) => gap(s, 'wristF', B.rPalm, c.floorY),
   nearPalmOn: (s, fig, c) => gap(s, 'wristN', B.rPalm, c.floorY),
+  farFingersOn: (s, fig, c) => gap(s, 'fingersF', B.rFingers, c.floorY), // flat palms: the fingers down too
+  nearFingersOn: (s, fig, c) => gap(s, 'fingersN', B.rFingers, c.floorY),
   handsTogether: (s) => dist(s.P.wristN, s.P.wristF),
   chestOpen: (s) => s.P.shoN[1] - s.P.shoF[1], // the near shoulder over the far one
   armAngleN: (s) => wrap(s.A.uarmN),
+  // the turning arm comes toward the viewer and rises (its drawing shrinks and grows along its own line): its hand is
+  // never far ahead of its shoulder, as an arm swung forward in the picture would be (2.1 H1 check)
+  handAheadOfSho: (s) => s.P.wristN[0] - s.P.shoN[0],
   handOverHead: (s) => s.P.fingersN[1] - s.P.crown[1],
   chestOverKnee: (s) => s.P.sho[1] - s.P.kneeN[1],
   // half-kneeling (hip flexor stretch): the back knee on the cushion, the front foot on the floor
@@ -200,6 +209,10 @@ export const MEASURES = Object.freeze({
     return Math.min(s.P.kneeN[0] - (c.x0 + c.h / 2), c.x1 - c.h / 2 - s.P.kneeN[0]);
   },
   backLegOnCushion: (s, fig) => lowOf(s, fig, /^(shin|foot)N$/) - cushionOf(fig).h,
+  // the back shin and foot lie along it, not lifted off it or hanging past its end (2.1 H1 check)
+  backShinOnCushion: (s, fig) => gap(s, 'ankleN', B.rShin[1], cushionOf(fig).h),
+  backFootOnCushion: (s, fig) => lowOf(s, fig, /^footN$/) - cushionOf(fig).h,
+  backToesOverCushion: (s, fig) => s.P.tipN[0] - (cushionOf(fig).x0 + cushionOf(fig).h / 2),
   frontFootFlat: (s) => wrap(s.A.footF),
   frontHeelOnFloor: (s, fig, c) => gap(s, 'heelCF', B.rHeel, c.floorY),
   frontToeOnFloor: (s, fig, c) => gap(s, 'toeCF', B.rToe, c.floorY),
@@ -243,15 +256,17 @@ export const CHECKS = freezeSpec({
       fingersOnMat: [-0.4, 0.4], kneeOnMat: [-0.4, 0.4], shinOnMat: [-0.4, 0.4], footOnMat: [-0.4, 0.4] } },
   'worlds-greatest-stretch': { floorY: MAT_TOP, spine: [-5, 5], ranges: LUNGE, measures: MEASURES,
     fixed: ['heelN', 'toeCN', 'toeCF', 'wristF', 'hip', 'kneeN', 'kneeF'],
-    start: { at: WG.start, twist: [-1, 1], handsTogether: [0, 1], nearPalmOn: [-0.4, 0.4], neck: [-5, 5],
-      chestOverKnee: [0, 10] },
+    start: { at: WG.start, twist: [-1, 1], handsTogether: [0, 1], nearPalmOn: [-0.4, 0.4],
+      nearFingersOn: [-0.4, 0.4], neck: [-5, 5], chestOverKnee: [0, 10] },
     reach: { at: WG.end, twist: [-90, -70], chestOpen: [12, 19], elN: [-2, 8], armAngleN: [80, 110],
       handOverHead: [15, 40], neck: [-30, -10] },
     all: { lungeLength: [1.3, 1.6], frontShin: [-3, 8], kneeN: [90, 115], kneeF: [0, 20], frontHeelOn: [-0.4, 0.4],
       frontToeOn: [-0.4, 0.4], backToeOn: [-0.4, 0.4], backHeelUp: [4, 15], backKneeGap: [3, 15],
-      farPalmOn: [-0.4, 0.4], handOffFootF: [0, 0], elF: [-2, 20], shF: [...RANGES.side.sh] } },
+      farPalmOn: [-0.4, 0.4], farFingersOn: [-0.4, 0.4], handOffFootF: [0, 0], elF: [-2, 20],
+      shF: [...RANGES.side.sh], handAheadOfSho: [-10, 6] } },
   'kneeling-hip-flexor-stretch': { spine: [0, 10], ranges: KNEELING, measures: MEASURES,
     hold: { at: 0, kneeOnCushion: [-0.4, 0.4], kneeOnTop: [0, 99], backLegOnCushion: [-0.4, 0.4],
+      backShinOnCushion: [-0.4, 0.4], backFootOnCushion: [-0.4, 0.4], backToesOverCushion: [0, 99],
       frontFootFlat: [-1, 1], frontHeelOnFloor: [-0.4, 0.4], frontToeOnFloor: [-0.4, 0.4], kneeF: [80, 105],
       frontKneeAhead: [0, 5], hipN: [-25, -10], hipAheadOfKnee: [3, 9], trunk: [90, 100], thorax: [85, 95],
       shoOverHip: [-3, 3], neck: [-5, 5], handOnHip: [0, 12] } },
@@ -339,6 +354,25 @@ export function genericChecks(def) {
   range(G, 'every drawn point inside the view box (max overshoot)', Math.max(0, outside), 0, 0);
   const floorY = CHECKS[def.id]?.floorY ?? 0;
   span(G, 'lowest point vs the surface, every phase', S.map((s) => lowest(s, fig) - floorY), -0.4, 0.4);
+  // the kit as drawn (2.1 H1 check): the surface is the mat's top, all that rests on a mat (or the cushion) lies over
+  // its flat top rather than past its end, and the far side is shifted only as a slight 3/4 view
+  const mats = propsOf(def, 'mat');
+  truth(G, 'the surface it rests on is a mat\'s top (or the floor)', floorY === 0 || mats.some((m) => m.h === floorY),
+    `surface ${floorY}, mats ${mats.map((m) => m.h).join(' ') || 'none'}`);
+  let onMat = Infinity;
+  for (const s of S) {
+    for (const [x, y, r] of outline(s, fig)) {
+      for (const m of mats) {
+        const resting = y - r >= 0.4 && Math.abs(y - r - m.h) <= 0.4; // on this mat, not on the floor
+        if (resting) onMat = Math.min(onMat, x - m.x0 - m.h / 2, m.x1 - m.h / 2 - x);
+      }
+    }
+  }
+  range(G, 'all that rests on a mat lies over its flat top (inside it by, least)', Number.isFinite(onMat) ? onMat : 0,
+    0, 99);
+  const farLeg = def.far || [4.5, 1.4], farArm = def.farArm || farLeg;
+  range(G, 'the far side shifted only a little, a slight 3/4 view (far, farArm, units)',
+    Math.max(Math.hypot(...farLeg), Math.hypot(...farArm)), 0, 5);
   const ranges = { ...RANGES[view], ...(CHECKS[def.id]?.ranges || {}) };
   for (const [j, [lo, hi]] of Object.entries(ranges)) {
     for (const k of ['spine', 'neck', 'twist'].includes(j) ? [j] : SIDES.map((s) => j + s)) {
@@ -409,6 +443,9 @@ export function catalogueChecks(def, catalogue = CATALOGUE) {
   } else {
     truth(G, 'a tempo that moves (down + up > 0), as the figure does', t.down + t.up > 0, JSON.stringify(t));
     range(G, 'a slow rep at that tempo, s (down + up + hold)', cycle, plan.rep[0], plan.rep[1]);
+    if (plan.even) {
+      truth(G, 'with the breath: as long one way as the other (tempo down = up)', t.down === t.up, JSON.stringify(t));
+    }
   }
   const kit = new Set((def.props || []).map((p) => p.type));
   const needs = [...(x.props || []), x.equip, ...(x.equipAlt || [])]
@@ -480,6 +517,7 @@ const TIPS = {
       Math.max(...['heelN', 'toeCN', 'heelF', 'toeCF', 'hip', 'kneeN', 'kneeF'].map((k) => driftOf(S, k))), 0, 1e-6);
     t.range(LUNGE, 'start: the near palm on the mat', M.nearPalmOn(a, fig, c), -0.4, 0.4);
     t.range(LUNGE, 'start: the far palm on the mat', M.farPalmOn(a, fig, c), -0.4, 0.4);
+    t.range(LUNGE, 'start: the near palm flat (its fingers on the mat too)', M.nearFingersOn(a, fig, c), -0.4, 0.4);
     t.range(LUNGE, 'start: both hands together (wrists apart)', M.handsTogether(a), 0, 1);
     t.range(LUNGE, 'start: the hands beside the front foot, between its heel and its toes (outside it by)',
       M.handOffFootF(a), 0, 0);
@@ -498,6 +536,8 @@ const TIPS = {
     t.range(REACH, 'end: the hand high over the head (fingers above the crown)', M.handOverHead(z), 15, 40);
     t.range(REACH, 'end: the eyes follow the hand, the head turns up (neck extension, deg)', z.J.neck, -30, -10);
     t.range(REACH, 'the other hand stays planted inside the front foot (max drift)', driftOf(S, 'wristF'), 0, 1e-6);
+    t.span(REACH, 'the planted palm stays flat, its fingers on the mat, every phase',
+      S.map((s) => M.farFingersOn(s, fig, c)), -0.4, 0.4);
     t.span(REACH, 'the planted arm stays long, the elbow soft at most, every phase (elbow)', S.map((s) => s.J.elF),
       -2, 20);
     t.truth(REACH, 'the chest turns open all the way out, and back all the way', monotonic(within(S, ph.s1, ph.e0)
@@ -505,6 +545,8 @@ const TIPS = {
     t.truth(REACH, 'the reach is the tempo\'s "up" (the hand rises)', ph.first === 'up', ph.first);
     t.range(REACH, 'mid-turn the arm swings out toward the viewer, the side the chest opens to (largest tilt, deg)',
       Math.max(...S.map((s) => s.J.shFwdN)), 60, 89);
+    t.range(REACH, 'it turns toward the viewer, never swinging out in front (hand ahead of the shoulder, every phase)',
+      Math.max(...S.map((s) => M.handAheadOfSho(s))), 0, 6);
     t.span(KNEE, 'the back knee off the mat, every phase (gap)', S.map((s) => M.backKneeGap(s, fig, c)), 3, 15);
     t.range(KNEE, 'low enough to set down: the back knee under the hip (drop)', a.P.hip[1] - a.P.kneeF[1], 4, 14);
     t.range(KNEE, 'the back toes the only support behind (heel up, every phase)',
@@ -520,6 +562,10 @@ const TIPS = {
     t.range(KNEEL, 'on its flat top, not its rounded end (inside it by)', M.kneeOnTop(s, fig), 0, 99);
     t.range(KNEEL, 'the back shin and the top of the foot resting on it, never through it (lowest point)',
       M.backLegOnCushion(s, fig), -0.4, 0.4);
+    t.range(KNEEL, 'the back shin along the cushion (ankle end)', M.backShinOnCushion(s, fig), -0.4, 0.4);
+    t.range(KNEEL, 'the top of the back foot on the cushion', M.backFootOnCushion(s, fig), -0.4, 0.4);
+    t.range(KNEEL, 'the back toes over its flat top, not past its end (inside it by)', M.backToesOverCushion(s, fig),
+      0, 99);
     t.range(KNEEL, 'the front foot flat (foot angle)', M.frontFootFlat(s), -1, 1);
     t.range(KNEEL, 'the front heel on the floor', M.frontHeelOnFloor(s, fig, c), -0.4, 0.4);
     t.range(KNEEL, 'the front toes on the floor', M.frontToeOnFloor(s, fig, c), -0.4, 0.4);
@@ -692,6 +738,7 @@ if (globalThis.process?.versions?.node) {
     const mutant = (id, edit) => { const d = structuredClone(byId[id]); edit(d); return deep(d); };
     const at = (d, idx, patch) => { for (const i of idx) d.keys[i][1] = { ...d.keys[i][1], ...patch }; };
     const absOf = (d, patch) => { d.keys[0][1] = { ...d.keys[0][1], abs: { ...d.keys[0][1].abs, ...patch } }; };
+    const matOf = (d, patch) => { d.props = d.props.map((p) => (p.type === 'mat' ? { ...p, ...patch } : p)); };
     const bad = (def) => new Set([...report(def), ...catalogueChecks(def)].filter((r) => !r.ok)
       .map((r) => `${r.group} · ${r.check}`));
     const [CC1, CC2, CC3] = [1, 2, 3].map((n) => tipGroup('cat-cow-stretch', n));
@@ -710,12 +757,17 @@ if (globalThis.process?.versions?.node) {
       ['cat-cow breathing in faster than out', mutant('cat-cow-stretch', (d) => {
         [[2, 0.2], [3, 0.3], [4, 0.4], [5, 0.7]].forEach(([i, u]) => { d.keys[i][0] = u; });
       }), [`${CC3} · breathing in as long as out: to the cow and back to the cat alike (ratio)`]],
-      ['the stretch without its twist', mutant('worlds-greatest-stretch', (d) => at(d, [2, 3, 4, 5], { twist: 0 })),
+      ['the stretch without its twist',
+        mutant('worlds-greatest-stretch', (d) => at(d, [2, 3, 4, 5, 6, 7], { twist: 0 })),
         [`${WG2} · end: the chest turned open to the side (twist, deg)`, 'CHECKS · reach@0.55: twist',
           'bar · a torso twist exactly when the list says so (world\'s greatest stretch)']],
       ['the top arm out in front, not to the ceiling', mutant('worlds-greatest-stretch',
-        (d) => at(d, [3, 4], { abs: { uarmN: 10, farmN: 10, handN: 10 } })),
+        (d) => at(d, [4, 5], { abs: { uarmN: 10, farmN: 10, handN: 10 } })),
       [`${WG2} · end: the top arm points at the ceiling (world angle, deg)`, 'CHECKS · reach@0.55: armAngleN']],
+      // 2.1 H1 check: the arm that swung forward in the picture and across the face on its way up
+      ['the top arm swinging out in front on its way up', mutant('worlds-greatest-stretch',
+        (d) => at(d, [2, 7], { abs: { uarmN: 0, farmN: 0, handN: 0 }, fwd: { shN: 45 } })),
+      [`${WG2} · it turns toward the viewer, never swinging out in front (hand ahead of the shoulder, every phase)`]],
       ['a short lunge', mutant('worlds-greatest-stretch', (d) => { d.base.ik.legF = [-30, 11.9]; }),
         [`${WG1} · a long lunge: the feet apart (ankle to ankle, in leg lengths)`, 'CHECKS · all: lungeLength']],
       ['the hands planted ahead of the front foot', mutant('worlds-greatest-stretch',
@@ -758,6 +810,21 @@ if (globalThis.process?.versions?.node) {
       ['no strap at all', mutant('hamstring-stretch', (d) => { d.props = d.props.filter((p) => p.type !== 'band'); }),
         [`${HS1} · a strap round the raised foot: one band from each hand to the ball of that foot`,
           'bar · the exercise\'s kit drawn (PLAN §8.4: a mat or cushion; the towel or band as a strap)']],
+      // 2.1 H1 check: the kit as drawn, the far side's shift, flat palms, the back leg along its cushion
+      ['a mat thicker than the surface the figure kneels on', mutant('cat-cow-stretch', (d) => { matOf(d, { h: 4 }); }),
+        ['bar · the surface it rests on is a mat\'s top (or the floor)']],
+      ['the mat ending under the hands', mutant('cat-cow-stretch', (d) => { matOf(d, { x1: 30 }); }),
+        ['bar · all that rests on a mat lies over its flat top (inside it by, least)']],
+      ['the far arm drawn off the body', mutant('worlds-greatest-stretch', (d) => { d.farArm = [12, 1]; }),
+        ['bar · the far side shifted only a little, a slight 3/4 view (far, farArm, units)']],
+      ['the planted fingers lifted off the mat', mutant('worlds-greatest-stretch', (d) => { d.base.abs.handF = 10; }),
+        [`${WG2} · the planted palm stays flat, its fingers on the mat, every phase`, 'CHECKS · all: farFingersOn']],
+      ['the back foot lifted off its cushion', mutant('kneeling-hip-flexor-stretch', (d) => absOf(d, { shinN: 173.1 })),
+        [`${HF1} · the back shin along the cushion (ankle end)`, 'CHECKS · hold@0: backShinOnCushion']],
+      ['a cushion too short for the back foot',
+        mutant('kneeling-hip-flexor-stretch', (d) => { matOf(d, { x0: -26 }); }),
+        [`${HF1} · the back toes over its flat top, not past its end (inside it by)`,
+          'bar · all that rests on a mat lies over its flat top (inside it by, least)']],
     ];
     try {
       for (const [name, def, want] of cases) {
@@ -795,6 +862,7 @@ if (globalThis.process?.versions?.node) {
     const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
     const fails = (id, patch) => failing(catalogueChecks(byId[id], [stand(id, patch)])).length > 0;
     assert.ok(fails('cat-cow-stretch', { tempo: { down: 0.5, up: 0.5, hold: 0 } }), 'a rushed cat-cow');
+    assert.ok(fails('cat-cow-stretch', { tempo: { down: 2, up: 4, hold: 0 } }), 'a cat-cow faster one way');
     assert.ok(fails('hamstring-stretch', { mode: 'reps', tempo: { down: 2, up: 1, hold: 0 } }),
       'a hold counted in reps');
     assert.ok(fails('worlds-greatest-stretch', { perSide: false }), 'a one-sided move not mirrored');
