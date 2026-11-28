@@ -341,7 +341,8 @@ export function draftOf(workout, { defaults = {} } = {}) {
  * id, named `name` (the view's "Copy of {name}", made unique against the list's names). A library or plan workout's
  * loads become the ones its page showed the rider (strength.resolveLoads against My equipment: a weight hint his
  * nearest weight, a band level his nearest band), since a copy is his own and plays its loads as they are; with no
- * weight or band of that kind listed, the hint stays. One of yours keeps its loads.
+ * weight or band of that kind listed (or that kind switched off in My equipment), the hint stays. One of yours keeps
+ * its loads.
  * @param {StrengthWorkout} workout
  * @param {{ name: string, taken?: Iterable<string>, defaults?: EditorDefaults, equipment?: object|null }} opts
  *   taken: names already in the list; equipment: kv 'library'.equipment

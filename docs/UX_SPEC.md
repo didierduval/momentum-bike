@@ -3097,8 +3097,9 @@ Back, a sheet open first closes; the question is a sheet without a history entry
 tap). Without changes Back just leaves. A draft the app takes away (a ride that starts on its own pins `#/ride`) comes
 back at the next visit of the same editor address, for 6 hours. An unsaved draft is also kept in the tab
 (sessionStorage `momentum.editDraft`, per editor address, for 6 hours), so a reload — or Android discarding the page in
-the background — brings it back as it was (an `&add=` exercise is not added again); Save, Discard and a draft changed
-back drop it.
+the background — brings it back as it was (the exercise an Add to a workout… put in is not added again); Save, Discard
+and a draft changed back drop it. Add to a workout… on a draft kept for that workout (by the tab or the app) adds its
+exercise to it.
 
 **Your own exercises** (the Workouts tab's ⋯ and the catalogue's ⋯: Your own exercises, `myex.menu`): the list
 (`.sheet--myex-list`, a base sheet: `myex.lead`, rows with a still, the name, "Body weight · 3 × 10", edit and delete;

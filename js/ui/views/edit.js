@@ -15,16 +15,18 @@
 // Leaving takes the guard entry off first, then goes back. A draft the app takes away (a ride that starts on its own
 // pins #/ride) is kept in memory and comes back at the next visit of the same editor address; an unsaved draft is also
 // kept in this tab (sessionStorage `momentum.editDraft`, per editor address, every access guarded), so a reload — or
-// Android discarding the page in the background — brings it back; Save, Discard and a draft changed back drop it.
-// Saved: the workout goes first in My workouts (a new one) or stays in its place, "Workout saved" to screen readers,
-// and the editor closes to its workout page (an edit opened from the workout page steps back to it).
+// Android discarding the page in the background — brings it back; Save, Discard and a draft changed back drop it. A
+// kept draft carries the exercise Add to a workout… added once: a reload does not add it again, a newer Add to a
+// workout… adds its own. Saved: the workout goes first in My workouts (a new one) or stays in its place, "Workout
+// saved" to screen readers, and the editor closes to its workout page (an edit opened from the workout page steps
+// back to it).
 
 import { t } from '../strings.js';
 import { announce } from '../dom.js';
 import { createBackGuard } from '../back-guard.js';
 import { stillFigure } from '../figure.js';
 import { dotParts } from '../exercise-sheet.js';
-import { BLOCK_FORMATS, STRENGTH_LIMITS } from '../../core/strength.js';
+import { BLOCK_FORMATS, STRENGTH_ID_RE, STRENGTH_LIMITS } from '../../core/strength.js';
 import { exerciseById } from '../../core/exercises.js';
 import * as D from '../../core/strength-draft.js';
 import { lastSets } from '../../train/strength-records.js';
@@ -42,7 +44,7 @@ export const EDIT_GUARD_KEY = 'editGuard';
 const HISTORY_WAIT_MS = 400;
 /** A parked draft comes back for this long. */
 const PARK_MS = 6 * 3600 * 1000;
-/** The tab's copy of the unsaved drafts (sessionStorage): { [editRoute().key]: { v, at, draft, start } }. */
+/** The tab's copy of the unsaved drafts (sessionStorage): { [editRoute().key]: { v, at, draft, start, added? } }. */
 export const DRAFT_STORE_KEY = 'momentum.editDraft';
 const DRAFT_STORE_V = 1;
 /** Editor addresses kept at once (the newest). */
@@ -105,12 +107,13 @@ function readStore(store) {
 }
 
 /**
- * The unsaved draft this tab keeps for an editor address (a reload brings it back): `{ draft, start }`, each read back
- * through strength-draft.reviveDraft, or null (none, older than 6 hours, from an older app, or damaged).
+ * The unsaved draft this tab keeps for an editor address (a reload brings it back): `{ draft, start, added }`, the
+ * drafts read back through strength-draft.reviveDraft (`added`: the exercise Add to a workout… put in it, else null),
+ * or null (none, older than 6 hours, from an older app, or damaged).
  * @param {{ getItem(key: string): string|null }|null} store sessionStorage (a fake in tests)
  * @param {string} key editRoute().key
  * @param {number} now epoch ms
- * @returns {{ draft: object, start: object }|null}
+ * @returns {{ draft: object, start: object, added: string|null }|null}
  */
 export function keptDraft(store, key, now) {
   try {
@@ -118,7 +121,8 @@ export function keptDraft(store, key, now) {
     if (!isObj(e) || e.v !== DRAFT_STORE_V || !isNum(e.at) || now - e.at >= PARK_MS || e.at > now + 60_000) return null;
     const draft = D.reviveDraft(e.draft);
     const start = D.reviveDraft(e.start);
-    return draft && start ? { draft, start } : null;
+    const added = typeof e.added === 'string' && STRENGTH_ID_RE.test(e.added) ? e.added : null;
+    return draft && start ? { draft, start, added } : null;
   } catch {
     return null;
   }
@@ -130,15 +134,18 @@ export function keptDraft(store, key, now) {
  * @param {{ getItem(key: string): string|null, setItem(key: string, value: string): void,
  *   removeItem(key: string): void }|null} store
  * @param {string} key editRoute().key
- * @param {{ draft: object, start: object }|null} entry
+ * @param {{ draft: object, start: object, added?: string|null }|null} entry added: the exercise Add to a workout… put
+ *   in the draft (a reload must not add it again)
  * @param {number} now epoch ms
  */
 export function keepDraft(store, key, entry, now) {
   try {
     if (!store) return;
     const all = readStore(store);
-    if (entry) all[key] = { v: DRAFT_STORE_V, at: now, draft: entry.draft, start: entry.start };
-    else delete all[key];
+    if (entry) {
+      all[key] = { v: DRAFT_STORE_V, at: now, draft: entry.draft, start: entry.start,
+        ...(typeof entry.added === 'string' ? { added: entry.added } : {}) };
+    } else delete all[key];
     const keep = Object.entries(all)
       .filter(([, e]) => isObj(e) && isNum(e.at) && now - e.at < PARK_MS && e.at <= now + 60_000)
       .sort((a, b) => b[1].at - a[1].at).slice(0, DRAFT_STORE_MAX);
@@ -166,7 +173,7 @@ function stepBack(win = globalThis) {
 }
 
 let current = null;
-/** A draft the app took away (a ride starting, a redirect): { key, draft, start, at }. */
+/** A draft the app took away (a ride starting, a redirect): { key, draft, start, added, at }. */
 let parked = null;
 
 class EditView {
@@ -181,6 +188,7 @@ class EditView {
     this.records = null;
     this.draft = null;
     this.start = null;
+    this.added = null;   // the exercise the address's `&add=` put in the draft (a reload never adds it twice)
     this.missing = false;
     this.problems = [];
     this.setup();
@@ -226,13 +234,16 @@ class EditView {
       return;
     }
     // a draft the app took away (kept in memory), else one a reload interrupted (this tab's copy): back as it was,
-    // without the address's exercise again (`&add=` is in it already)
+    // with the address's exercise once — a reload finds it in already; a newer Add to a workout… (another exercise,
+    // or this workout's draft kept from a plain edit) adds its own
     const inMemory = parked && parked.key === r.key && now - parked.at < PARK_MS;
     const kept = inMemory ? parked : keptDraft(tabStore(), r.key, now);
     if (inMemory) parked = null;
     if (kept) {
       this.draft = kept.draft;
       this.start = kept.start;
+      this.added = typeof kept.added === 'string' ? kept.added : null;
+      if (r.add && r.add !== this.added) this.addFromRoute();
       return;
     }
     const defaults = this.defaults;
@@ -260,10 +271,19 @@ class EditView {
   begin(draft) {
     this.start = draft;
     this.draft = draft;
+    this.added = null;
+    if (this.route.add) this.addFromRoute();
+    else this.keep();
+  }
+
+  /** The exercise the address asks to add (Add to a workout…, `&add=`) at the end of the last main block; the tab's
+   * copy of the draft remembers it, so a reload does not add it again. */
+  addFromRoute() {
     const add = this.route.add;
-    if (add) {
-      const x = exerciseById(add) ?? this.own().find((e) => e.id === add) ?? null;
-      if (x) this.draft = D.appendExercise(this.draft, x, { defaults: this.defaults });
+    const x = exerciseById(add) ?? this.own().find((e) => e.id === add) ?? null;
+    if (x) {
+      this.draft = D.appendExercise(this.draft, x, { defaults: this.defaults });
+      this.added = add;
     }
     this.keep();
   }
@@ -278,7 +298,8 @@ class EditView {
   /** This tab's copy of the draft: kept while it differs from where its editing started, else dropped. */
   keep() {
     if (!this.draft || !this.start || this.exiting) return;
-    keepDraft(tabStore(), this.route.key, this.dirty() ? { draft: this.draft, start: this.start } : null, Date.now());
+    const entry = this.dirty() ? { draft: this.draft, start: this.start, added: this.added } : null;
+    keepDraft(tabStore(), this.route.key, entry, Date.now());
   }
 
   dirty() {
@@ -918,7 +939,9 @@ class EditView {
     this.alive = false;
     // a draft the app takes away (not left by the rider) comes back at the next visit of this address (the tab's copy
     // stays too, for a reload in between)
-    if (!this.exiting && this.dirty()) parked = { key: this.route.key, draft: this.draft, start: this.start, at: Date.now() };
+    if (!this.exiting && this.dirty()) {
+      parked = { key: this.route.key, draft: this.draft, start: this.start, added: this.added, at: Date.now() };
+    }
     this.dropUndo();
     this.guard?.dispose();
     for (const off of this.offs.splice(0)) {

@@ -310,7 +310,7 @@ test('E7: the tab keeps an unsaved draft per editor address, for 6 hours, and re
   draft = { ...draft, name: 'My dumbbells', note: 'Slow\nand steady' };
   keepDraft(store, 'edit:sw-a', { draft, start }, NOW);
   const back = keptDraft(store, 'edit:sw-a', NOW + HOUR);
-  assert.deepEqual(back, { draft, start }, 'exactly as it was');
+  assert.deepEqual(back, { draft, start, added: null }, 'exactly as it was');
   assert.equal(D.isDirty(back.draft, back.start), true);
   assert.equal(keptDraft(store, 'edit:sw-b', NOW), null, 'per editor address');
   assert.equal(keptDraft(store, 'edit:sw-a', NOW + 6 * HOUR), null, '6 hours at most');
@@ -330,7 +330,7 @@ test('E7: the tab keeps an unsaved draft per editor address, for 6 hours, and re
   store.map.set(DRAFT_STORE_KEY, '{nope');
   assert.equal(keptDraft(store, 'new::', NOW), null);
   keepDraft(store, 'new::', { draft, start }, NOW);
-  assert.deepEqual(keptDraft(store, 'new::', NOW), { draft, start }, 'a damaged record is written afresh');
+  assert.deepEqual(keptDraft(store, 'new::', NOW), { draft, start, added: null }, 'a damaged record is written afresh');
   const blocked = fakeStore({ fail: true });
   assert.doesNotThrow(() => keepDraft(blocked, 'new::', { draft, start }, NOW));
   assert.equal(keptDraft(blocked, 'new::', NOW), null);
@@ -404,15 +404,15 @@ test('E7: reviveDraft gives back every draft the model makes, and refuses what i
 test('E7: the editor keeps its draft in the tab while it differs and drops it on Save, Discard and when clean', () => {
   const src = read('js/ui/views/edit.js');
   assert.ok(has(src, "export const DRAFT_STORE_KEY = 'momentum.editDraft';"));
-  assert.ok(has(src, 'keepDraft(tabStore(), this.route.key, this.dirty() ? { draft: this.draft, start: this.start } '
-    + ': null, Date.now());'));
+  assert.ok(has(src, 'const entry = this.dirty() ? { draft: this.draft, start: this.start, added: this.added } '
+    + ': null;\nkeepDraft(tabStore(), this.route.key, entry, Date.now());'));
   // every change: the block and exercise edits (setDraft), the name, the note, an exercise the address adds
   assert.ok(has(src, 'setDraft(next) {\nif (!next || next === this.draft) return false;\nthis.draft = next;\n'
     + 'this.keep();'));
   assert.ok(has(src, 'this.draft = { ...this.draft, name: this.nameInput.value };\nthis.keep();'));
   assert.ok(has(src, 'this.draft = { ...this.draft, note: this.noteInput.value };\nthis.keep();'));
-  assert.ok(has(src, 'if (x) this.draft = D.appendExercise(this.draft, x, { defaults: this.defaults });\n}\n'
-    + 'this.keep();'));
+  assert.ok(has(src, 'if (x) {\nthis.draft = D.appendExercise(this.draft, x, { defaults: this.defaults });\n'
+    + 'this.added = add;\n}\nthis.keep();'));
   // read back first (a reload skips begin(): no second &add=), dropped when the rider leaves
   assert.ok(has(src, 'const kept = inMemory ? parked : keptDraft(tabStore(), r.key, now);'));
   assert.ok(has(src, 'this.exiting = true;\nthis.dropUndo();\n'
@@ -421,6 +421,27 @@ test('E7: the editor keeps its draft in the tab while it differs and drops it on
   assert.equal(count(src, 'globalThis.sessionStorage'), 1, 'tabStore() alone');
   assert.doesNotMatch(src, /sessionStorage\??\.(?:getItem|setItem|removeItem)/);
   assert.ok(has(src, 'function tabStore() {\ntry {\nreturn globalThis.sessionStorage ?? null;\n} catch {'));
+});
+
+test('E7 (check): a kept draft remembers the exercise Add to a workout… put in it (a reload adds it once)', () => {
+  const store = fakeStore();
+  const start = D.draftOf(strengthWorkoutById('st-core-10'), { defaults: DEF });
+  const draft = D.appendExercise(start, ex('glute-bridge'), { defaults: DEF });
+  keepDraft(store, 'edit:sw-a', { draft, start, added: 'glute-bridge' }, NOW);
+  assert.deepEqual(keptDraft(store, 'edit:sw-a', NOW), { draft, start, added: 'glute-bridge' });
+  keepDraft(store, 'edit:sw-a', { draft, start, added: null }, NOW);
+  assert.equal(keptDraft(store, 'edit:sw-a', NOW).added, null, 'a plain edit');
+  assert.equal(Object.hasOwn(JSON.parse(store.map.get(DRAFT_STORE_KEY))['edit:sw-a'], 'added'), false);
+  store.map.set(DRAFT_STORE_KEY, JSON.stringify({ 'edit:sw-a': { v: 1, at: NOW, draft, start, added: '../x' } }));
+  assert.deepEqual(keptDraft(store, 'edit:sw-a', NOW), { draft, start, added: null }, 'not an exercise id: none');
+  // the view: a kept (or parked) draft takes the address's exercise unless it is the one already in it — a reload of
+  // an Add to a workout… adds nothing twice; Add to a workout… on a draft kept from a plain edit adds its exercise
+  const src = read('js/ui/views/edit.js');
+  assert.ok(has(src, "this.added = typeof kept.added === 'string' ? kept.added : null;\n"
+    + 'if (r.add && r.add !== this.added) this.addFromRoute();\nreturn;'));
+  assert.ok(has(src, 'this.added = null;\nif (this.route.add) this.addFromRoute();\nelse this.keep();'));
+  assert.ok(has(src, 'parked = { key: this.route.key, draft: this.draft, start: this.start, added: this.added, '
+    + 'at: Date.now() };'));
 });
 
 // ---- E3, R4, E5/R8, E12: the editor's view wiring (driven in headless Chrome) ------------------------------------
