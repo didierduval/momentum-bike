@@ -9,7 +9,9 @@
 //              a seamless loop without jumps; a held start pose at u = 0 and a held end pose, the key farthest from
 //              it; short authored pauses (the player adds the tempo's hold); the loop at the tempo — the catalogue's,
 //              or the usual rep (2 s down, 1 s up, PLAN §8.1) until F1's entry is in — the lift first, in ≈ 1 s, the
-//              lowering in ≈ 2 s.
+//              lowering in ≈ 2 s; the head in view in the still pictures (what a rest, the next card and the tile
+//              show): the near arm, fist and dumbbell, knockout outline included, leave at least half of it visible
+//              at the start and most of it at the end — except where the tip puts the arms (by the ears).
 //   dumbbells  a dumbbell in each working fist, drawn where the hand holds it; the presses' far arm right behind the
 //              near one (its dumbbell would be hidden, so it is left out), the curl's shown; never through the floor
 //              or the mat; the weight in the balance of the standing figures.
@@ -23,9 +25,11 @@
 //                              ribs down
 //     bicep-curl               Elbows pinned to your sides · Curl up, palms up · No swinging, lower slowly
 // The rig draws a dumbbell side-on (the handle across the fist, a neutral grip), so "palms up" cannot be drawn: the
-// curl's rows check the curl itself. The presses keep the forearm vertical while the upper arm turns toward the viewer
-// (the elbows out); the forearm's tilt is undone, so J.elFwd = −(the upper arm's tilt) — a straight 3D hinge, not a
-// bend the wrong way — and their specs widen the side view's elFwd range to −70 (the 3D elbow angle stays in 0–150).
+// curl's rows check the curl itself. The standing press is the neutral-grip press that drawing shows: the elbows in
+// front at the start, the dumbbells in front of the shoulders, clear of the face (elbows out at the sides would put the
+// near dumbbell over the face). The presses keep the forearm vertical while the upper arm turns toward the viewer;
+// the forearm's tilt is undone, so J.elFwd = −(the upper arm's tilt) — a straight 3D hinge, not a bend the wrong way —
+// and their specs widen the side view's elFwd range to −70 (the 3D elbow angle stays in 0–150).
 // Pure checks (`genericChecks`, `dumbbellChecks`, `specChecks`, `tipChecks`, `report` return rows, so a browser page can
 // show them). Under Node the file also registers its node:test tests; tests/figure.test.mjs imports every
 // tests/figure-checks-<pack>.mjs, so they run in the suite. Alone: node --test tests/figure-checks-dumbbell.mjs
@@ -73,6 +77,13 @@ const PROP_TYPES = ['floor', 'shadow', 'mat', 'dumbbell'];
 const PARTS = ['uarm', 'farm', 'hand', 'thigh', 'shin', 'foot', 'pelvis', 'chest', 'neck', 'head'];
 const R_ELBOW = Math.max(B.rUarm[1], B.rFarm[0]);          // the elbow's circle (the capsules' shared end)
 const PLATE = Object.freeze({ at: 7.6, w: 4.8, h: 10.6, r: 1.7 }); // rig.js PROPS.dumbbell: a plate at each end
+const KO = 1.6; // the knockout outline's outer half: css/figure.css .fig .ko, stroke-width 3.2px in drawing units
+/**
+ * The least share of the head in view (headInView): at the start, and at the end — where an arm by the ear crosses the
+ * head in a side view (the standing press, like 2.0's band overhead press), only some of it.
+ */
+export const HEAD_IN_VIEW = Object.freeze({ start: 0.5, end: 0.8, endByTheEars: 0.1,
+  byTheEars: Object.freeze(['standing-dumbbell-press']) });
 
 // ── geometry ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const f2 = (v) => (typeof v === 'number' ? (Math.round(v * 100) / 100).toString() : String(v));
@@ -132,6 +143,43 @@ export function plateCircles(s, fig, pr) {
   return out;
 }
 const plateLow = (s, fig, pr) => Math.min(...plateCircles(s, fig, pr).map(([, y, r]) => y - r));
+/** Signed distance from p to a tapered capsule's outline (negative inside). */
+function capsuleGap(p, a, ra, b, rb) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) - (ra + (rb - ra) * t);
+}
+/** Signed distance from p to a dumbbell plate centred on c, its width along the handle's angle a (rig.js rrect). */
+function plateGap(p, c, a) {
+  const ca = Math.cos(a * D), sa = Math.sin(a * D), dx = p[0] - c[0], dy = p[1] - c[1];
+  const qx = Math.abs(dx * ca + dy * sa) - (PLATE.w / 2 - PLATE.r), qy = Math.abs(dy * ca - dx * sa) - (PLATE.h / 2 - PLATE.r);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - PLATE.r;
+}
+/**
+ * The share of the head's disc in view: not under the near upper arm, forearm, fist or the near dumbbell (drawn over
+ * the head, rig.js DEFAULT_ORDER), each with its knockout outline. The far arm and its dumbbell are drawn behind.
+ * @param {object} s a solved pose @param {object} fig its figure @returns {number} 0–1
+ */
+export function headInView(s, fig) {
+  const P = s.P, h = P.head, R = B.headR, f = P.fistN, a = s.A.farmN + 90;
+  const bell = propsOf(fig, 'dumbbell').some((p) => p.hand === 'fistN');
+  let all = 0, seen = 0;
+  for (let i = -16; i <= 16; i += 1) {
+    for (let j = -16; j <= 16; j += 1) {
+      const p = [h[0] + (i * R) / 16, h[1] + (j * R) / 16];
+      if (dist(p, h) > R) continue;
+      all += 1;
+      const gaps = [capsuleGap(p, P.shoN, B.rUarm[0], P.elbowN, B.rUarm[1]),
+        capsuleGap(p, P.elbowN, B.rFarm[0], P.wristN, B.rFarm[1]), dist(p, f) - B.fist];
+      if (bell) {
+        gaps.push(capsuleGap(p, loc(f, a, -6, 0), 1.5, loc(f, a, 6, 0), 1.5), plateGap(p, loc(f, a, -PLATE.at, 0), a),
+          plateGap(p, loc(f, a, PLATE.at, 0), a));
+      }
+      if (Math.min(...gaps) > KO) seen += 1;
+    }
+  }
+  return seen / all;
+}
 
 // ── measures (sol, fig, ctx) → number | boolean, for CHECKS and the tips ────────────────────────────────────────────
 /** Measures of this pack's phase checks (the shared harness reads them from each spec's `measures`). */
@@ -154,9 +202,7 @@ export const MEASURES = Object.freeze({
     const p = s.P.sho, e = s.P.elbowN, h = s.P.head;
     return e[1] <= h[1] ? Infinity : p[0] + ((h[1] - p[1]) / (e[1] - p[1])) * (e[0] - p[0]) - h[0];
   },
-  // the near dumbbell's lowest plate point over the top of the shoulder (the upper arm's round end)
-  plateOverShoulder: (s, fig) => plateLow(s, fig, propsOf(fig, 'dumbbell').find((p) => p.hand === 'fistN')) -
-    (s.P.sho[1] + B.rUarm[0]),
+  headInView: (s, fig) => headInView(s, fig),                           // share of the head in view, 0–1
   // both hands hold a dumbbell and move together: the largest joint difference of the two arms, deg
   armsInStep: (s) => Math.max(...['sh', 'el', 'wr', 'shFwd', 'elFwd'].map((j) => Math.abs(wrap(s.J[j + 'N'] - s.J[j + 'F'])))),
 });
@@ -171,22 +217,25 @@ const FP = PHASES['dumbbell-floor-press'], SP = PHASES['standing-dumbbell-press'
 export const CHECKS = freezeSpec({
   'dumbbell-floor-press': { floorY: MAT_TOP, feetFixed: true, spine: [-1, 1], ranges: { elFwd: [-70, 150] },
     fixed: ['hip', 'sho', 'head', 'chestLow', 'butt'], measures: MEASURES,
-    bottom: { at: FP.start, elbowOnMat: [-0.4, 0.4], elbowFlex3D: [85, 110], elbowOut: [35, 60], fistOverShoulder: [9, 15] },
-    top: { at: FP.end, elbowFlex3D: [0, 3], uarmWorld: [87, 93], fistOverShoulder: [-2, 2], fistAboveShoulder: [33, 37] },
+    bottom: { at: FP.start, elbowOnMat: [-0.4, 0.4], elbowFlex3D: [85, 110], elbowOut: [35, 60], fistOverShoulder: [9, 15],
+      headInView: [HEAD_IN_VIEW.start, 1] },
+    top: { at: FP.end, elbowFlex3D: [0, 3], uarmWorld: [87, 93], fistOverShoulder: [-2, 2], fistAboveShoulder: [33, 37],
+      headInView: [HEAD_IN_VIEW.end, 1] },
     all: { forearmFromVertical: [-3, 3], forearmTilt: [-1, 1], wrN: [-5, 5], wrF: [-5, 5], kneeN: [90, 115], neck: [0, 20],
       elbowOnMat: [-0.4, 25], armsInStep: [0, 1e-6] } },
   'standing-dumbbell-press': { feetFixed: true, balance: true, spine: [-1, 1], ranges: { elFwd: [-70, 150] },
     fixed: ['hip', 'sho', 'head'], measures: MEASURES,
-    start: { at: SP.start, fistAboveShoulder: [6, 12], fistOverShoulder: [3, 9], plateOverShoulder: [-1, 3],
-      upperArmTilt: [40, 70], elbowBelowShoulder: [5, 12], elbowFlex3D: [100, 135] },
+    start: { at: SP.start, fistAboveShoulder: [3, 9], fistOverShoulder: [7, 14], upperArmTilt: [0, 35],
+      elbowBelowShoulder: [8, 16], elbowFlex3D: [120, 145], headInView: [HEAD_IN_VIEW.start, 1] },
     end: { at: SP.end, elbowFlex3D: [0, 6], uarmWorld: [85, 92], armByEar: [-3, 3], fistOverShoulder: [-3, 3],
-      fistAboveCrown: [10, 25] },
+      fistAboveCrown: [10, 25], headInView: [HEAD_IN_VIEW.endByTheEars, 1] },
     all: { trunk: [89.9, 90.1], neck: [-1, 1], hipN: [0, 5], kneeN: [0, 10], forearmFromVertical: [-3, 3], forearmTilt: [-1, 1],
       wrN: [-5, 5], wrF: [-5, 5], uarmWorld: [-60, 92], armsInStep: [0, 1e-6] } },
   'bicep-curl': { feetFixed: true, balance: true, spine: [-1, 1], fixed: ['hip', 'sho', 'head', 'elbowN', 'elbowF'],
     measures: MEASURES,
-    start: { at: BC.start, elN: [0, 15], elF: [0, 15], fistAboveHip: [-15, 0] },
-    end: { at: BC.end, elN: [125, 145], elF: [125, 145], fistAboveShoulder: [-10, 0], fistOverShoulder: [6, 16] },
+    start: { at: BC.start, elN: [0, 15], elF: [0, 15], fistAboveHip: [-15, 0], headInView: [HEAD_IN_VIEW.start, 1] },
+    end: { at: BC.end, elN: [125, 145], elF: [125, 145], fistAboveShoulder: [-10, 0], fistOverShoulder: [6, 16],
+      headInView: [HEAD_IN_VIEW.end, 1] },
     all: { trunk: [89.9, 90.1], neck: [-1, 1], hipN: [0, 5], kneeN: [0, 10], uarmWorld: [-95, -82], elbowToWaist: [0, 3],
       wrN: [-5, 5], wrF: [-5, 5], armsInStep: [0, 1e-6] } },
 });
@@ -255,8 +304,8 @@ export function genericChecks(def) {
   range(G, 'IK targets reached (max miss)', reach, 0, 0.01);
   const vb = fit(fig);
   let chars = 0, bad = false, outside = 0;
-  for (let i = 0; i < 24; i += 1) {
-    const els = frame(fig, i / 24, 'fgx', vb);
+  for (let i = 0; i < SAMPLES; i += 2) { // every other sample: the curl's longest frame (≈ 2,026) falls between 24ths
+    const els = frame(fig, i / SAMPLES, 'fgx', vb);
     chars = Math.max(chars, pathChars(els));
     if (els.some((e) => /NaN|Infinity|undefined/.test(Object.values(e.a).join(' ')))) bad = true;
   }
@@ -296,6 +345,11 @@ export function genericChecks(def) {
     Math.max(...S.map((s) => moveBetween(s, S[0]))) - endMove, -99, 1e-6);
   range(G, 'authored pause at the start pose (share of the loop)', pauseShare(fig, fig.solve(P.start)), 0.04, 0.2);
   range(G, 'authored pause at the end pose (share of the loop)', pauseShare(fig, fig.solve(P.end)), 0.04, 0.2);
+  range(G, 'the head in view at the start, what a rest and the next card show (share the near arm, fist and dumbbell ' +
+    'leave)', headInView(fig.solve(P.start), fig), HEAD_IN_VIEW.start, 1);
+  const byEars = HEAD_IN_VIEW.byTheEars.includes(def.id);
+  range(G, `and at the end, the tile's picture${byEars ? ' (some of it: the arms end by the ears, across it)' : ''}`,
+    headInView(fig.solve(P.end), fig), byEars ? HEAD_IN_VIEW.endByTheEars : HEAD_IN_VIEW.end, 1);
   const tempo = tempoOf(def.id), cycle = (tempo.down + tempo.up + tempo.hold) * 1000;
   const whose = exerciseOf(def.id) ? 'the catalogue\'s' : 'the usual rep until F1\'s entry is in';
   range(G, `loop at the tempo, ms (down + up + hold; ${whose})`, def.dur, cycle, cycle);
@@ -420,15 +474,16 @@ const TIPS = {
   'standing-dumbbell-press'(fig, S, t) {
     const [SHOULDERS, OVERHEAD, GLUTES] = [1, 2, 3].map((n) => tipText(fig.id, n));
     const a = fig.solve(SP.start), z = fig.solve(SP.end), ph = keyPhases(fig);
-    t.range(SHOULDERS, 'start: the dumbbells at the shoulders, resting just over them (plate\'s lowest point − the ' +
-      'shoulder\'s top)', M.plateOverShoulder(a, fig), -1, 3);
-    t.range(SHOULDERS, 'start: the hands just above shoulder height (fist above the shoulder joint)',
-      M.fistAboveShoulder(a), 6, 12);
-    t.range(SHOULDERS, 'start: and just in front of the shoulders (fist ahead of the shoulder joint)',
-      M.fistOverShoulder(a), 3, 9);
-    t.range(SHOULDERS, 'start: the elbows out to the sides (upper arm\'s tilt toward the viewer, deg)', M.upperArmTilt(a), 40, 70);
-    t.range(SHOULDERS, 'start: the elbows below the shoulders', M.elbowBelowShoulder(a), 5, 12);
-    t.range(SHOULDERS, 'start: the elbows bent, the forearms under the dumbbells (true bend, deg)', M.elbowFlex3D(a), 100, 135);
+    t.span(SHOULDERS, 'standing tall: the trunk upright (deg), every phase', S.map((s) => s.A.trunk), 89.9, 90.1);
+    t.range(SHOULDERS, 'start: the dumbbells at the shoulders, the hands at chin height (fist above the shoulder joint)',
+      M.fistAboveShoulder(a), 3, 9);
+    t.range(SHOULDERS, 'start: just in front of the shoulders (fist ahead of the shoulder joint)', M.fistOverShoulder(a), 7, 14);
+    t.range(SHOULDERS, 'start: the elbows in front, a little out at most, as a neutral grip has them (upper arm\'s tilt ' +
+      'toward the viewer, deg)', M.upperArmTilt(a), 0, 35);
+    t.range(SHOULDERS, 'start: the elbows below the shoulders', M.elbowBelowShoulder(a), 8, 16);
+    t.range(SHOULDERS, 'start: the elbows bent, the forearms under the dumbbells (true bend, deg)', M.elbowFlex3D(a), 120, 145);
+    t.range(SHOULDERS, 'start: the dumbbells clear of the face (share of the head in view)', M.headInView(a, fig),
+      HEAD_IN_VIEW.start, 1);
     for (const k of SIDES) {
       t.span(OVERHEAD, `wrist ${k} stacked over the elbow, every phase (forearm from vertical, deg)`,
         S.map((s) => wrap(s.A['farm' + k] - 90)), -3, 3);
@@ -585,8 +640,8 @@ if (globalThis.process?.versions?.node) {
       test(`${def.id}: ${group}`, () => assert.deepEqual(failing(rows.filter((r) => r.group === group)), []));
     }
   }
-  test('bad form fails: twelve wrong poses (elbows short of the floor, an arched back, swinging elbows …), each by its tip ' +
-    'and its CHECKS', () => {
+  test('bad form fails: fourteen wrong poses (elbows short of the floor, an arched back, swinging elbows, a dumbbell over ' +
+    'the face …), each by its tip and its CHECKS', () => {
     const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
     const deep = (o) => {
       for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v);
@@ -622,8 +677,16 @@ if (globalThis.process?.versions?.node) {
         'CHECKS · end@0.4: armByEar']],
       ['the standing press starting with the dumbbells at the chest', mutant('standing-dumbbell-press', (d) => {
         d.base.abs.uarm = -80; d.base.fwd = { sh: 0, el: 0 };
-      }), [`${SHOULDERS} · start: the hands just above shoulder height (fist above the shoulder joint)`,
+      }), [`${SHOULDERS} · start: the dumbbells at the shoulders, the hands at chin height (fist above the shoulder joint)`,
         'CHECKS · start@0.03: fistAboveShoulder']],
+      ['the standing press starting with the elbows out at the sides: the near dumbbell over the face',
+        mutant('standing-dumbbell-press', (d) => { d.base.abs.uarm = -55.7; d.base.fwd = { sh: 52.5, el: -52.5 }; }),
+        [`${SHOULDERS} · start: the dumbbells clear of the face (share of the head in view)`, 'CHECKS · start@0.03: headInView',
+          'bar · the head in view at the start, what a rest and the next card show (share the near arm, fist and dumbbell leave)']],
+      ['the floor press pressing over the face', mutant('dumbbell-floor-press', (d) => {
+        setKeys(d, [3, 4], (k) => ({ ...k, abs: { uarm: 125 } }));
+      }), [`${PRESS} · top: the dumbbells over the shoulders (fist to the shoulder, along the body)`,
+        'CHECKS · top@0.4: headInView', 'bar · and at the end, the tile\'s picture']],
       ['the curl with the elbows swinging forward',
         mutant('bicep-curl', (d) => setKeys(d, [2, 3], { el: 138, abs: { uarm: -65 } })),
         [`${ELBOWS} · upper arm N hangs straight down, every phase (picture angle, deg)`, 'CHECKS · elbowN stays put (max drift)']],
