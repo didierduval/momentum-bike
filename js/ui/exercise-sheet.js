@@ -1,9 +1,10 @@
 // The exercise sheet (2.0 H9; UX_SPEC §5.14, PLAN §4.3): a 280 px stage (240 px under 700 px tall) with the moving
 // figure (js/ui/figure.js, in time with the exercise's tempo) and its 48 px pause button, the name, tags for the
 // equipment, the props, the body areas and each side, USUAL (the default sets × the usual reps or seconds and the one
-// default rest), HOW TO (the three tips), EASIER AND HARDER (they open in the same sheet, with a way back), YOUR
-// RECORDS once done (best set, longest hold, heaviest — never demo records or sets that ended while away — and the
-// last time as the player shows it), and the safety line "Start light. Stop if anything hurts." Still pictures
+// default rest), HOW TO (the three tips; left out for an own exercise without tips), EASIER AND HARDER (they open in
+// the same sheet, with a way back), YOUR RECORDS once done (best set, longest hold or, for a moving exercise, longest
+// set, heaviest — never demo records or sets that ended while away — and the last time as the player shows it), and
+// the safety line "Start light. Stop if anything hurts." Still pictures
 // (Settings' Moving pictures off, or the phone's reduced motion): start and end side by side, no pause button. A
 // figure not drawn yet shows the dumbbell icon instead. Opened from a catalogue tile, a workout-page row, the player's
 // ⋯ "How to do this exercise", the editor's and picker's ⓘ (2.1); deep link #/workouts?ex=<id>. 2.1 (H5): the
@@ -32,6 +33,18 @@ function findExercise(ctx, id) {
 
 /** A name or a copy key as text. */
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
+
+/**
+ * Whether an exercise is a hold (its figure holds still: a plank, a wall sit, a held stretch), so its longest timed
+ * set is its "Longest hold"; a moving exercise's (jumping jacks, cat-cow) is its "Longest set" (2.1). A figure not
+ * drawn yet goes by the tempo (a hold neither lowers nor rises).
+ * @param {object} x an exercise
+ * @returns {boolean}
+ */
+export function isHold(x) {
+  const info = typeof x?.fig === 'string' ? figureInfo(x.fig) : null;
+  return info ? info.hold === true : x?.tempo?.down === 0 && x?.tempo?.up === 0;
+}
 
 /**
  * A " · " line as nodes that wrap at their separators: each part an inline block ("rest 0:45" never splits from its
@@ -71,10 +84,11 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
   const tips = h('ol', { class: 'exs-tips' });
   const variantsBox = h('section', { class: 'exs-section' });
   const recordsBox = h('section', { class: 'exs-section', 'aria-live': 'polite' });
+  const howTo = h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.howTo')), tips);
   const body = h('div', { class: 'exs' },
     back, stage, name, tags,
     h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.usual')), usual),
-    h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.howTo')), tips),
+    howTo,
     variantsBox, recordsBox,
     h('p', { class: 'exs-safety' }, icon('info', 'ic--sm'), h('span', null, t('exc.safety'))));
 
@@ -142,7 +156,7 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     recordsBox.replaceChildren(h('h3', { class: 'overline' }, t('exc.records')),
       h('div', { class: 'exs-recs' },
         rec.best && recordRow('exc.best', { key: 'wt.count.reps', params: { n: rec.best.reps } }, rec.best.at),
-        rec.hold && recordRow('exc.longest', fmtDuration(rec.hold.sec), rec.hold.at),
+        rec.hold && recordRow(isHold(x) ? 'exc.longest' : 'exc.longestSet', fmtDuration(rec.hold.sec), rec.hold.at),
         rec.heaviest && recordRow('exc.heaviest', fmtLoad(rec.heaviest.kg, units, { pair: rec.heaviest.pair }),
           rec.heaviest.at),
         rec.last && recordRow('exc.last', lastValue(rec.last), rec.last.at)));
@@ -168,12 +182,14 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     name.textContent = nameText(x);
     tags.replaceChildren(...exerciseTags(x).map((k) => h('span', { class: 'tag' }, t(k))));
     usual.replaceChildren(...dotParts(h, text(usualDose(x))));
-    tips.replaceChildren(...TIPS.map((n) => {
+    const items = TIPS.map((n) => {
       const key = `ex.${x.id}.cue.${n}`;
       const own = Array.isArray(x.tips) ? x.tips[n - 1] : null;   // an own exercise's typed tips (2.1)
       const tip = typeof own === 'string' ? own : t(key);
       return tip && tip !== key ? h('li', null, tip) : null;
-    }).filter(Boolean));
+    }).filter(Boolean);
+    tips.replaceChildren(...items);
+    howTo.hidden = !items.length;   // an own exercise without tips (they are optional): no empty HOW TO
     const prev = st.stack.length ? findExercise(ctx, st.stack[st.stack.length - 1]) : null;
     back.hidden = !prev;
     back.lastChild.textContent = prev ? t('exc.backTo', { name: nameText(prev) }) : '';

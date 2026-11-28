@@ -88,6 +88,19 @@ function clockRange(lo, hi) {
 
 // ---- exercises -------------------------------------------------------------------------------------------------------
 
+/** An exercise's kinds of equipment: its own, then those it takes instead (a goblet squat: dumbbell, kettlebell). */
+function kindsOf(x) {
+  return [...new Set([x?.equip ?? 'none', ...list(x?.equipAlt).filter((k) => EQUIPMENT.includes(k))])];
+}
+
+/** An exercise's equipment in a tile's line: its kind, or "Dumbbells or kettlebell" for one that takes either (2.1;
+ * the first word as a line starts it, the others as inside a line). */
+function equipWords(x) {
+  const [first, ...others] = kindsOf(x);
+  return others.reduce((acc, k) => ({ key: 'exc.equipOr', params: { a: acc, b: { key: `equip.short.${k}` } } }),
+    { key: `equip.${first}` });
+}
+
 /**
  * An exercise of a workout: the catalogue's entry, else the workout's own exercise (`cx-…`, copied in), else null.
  * @param {string} id
@@ -147,7 +160,8 @@ export function tileDose(x) {
 /**
  * The catalogue's tiles after the filters and the search (UX §5.14): equipment chips OR within their row (an
  * exercise's equipment or its alternative), area chips OR within theirs, the rows AND; then the search — case- and
- * accent-blind in the UI language, sorted by name with Intl.Collator — through exercises.searchExercises.
+ * accent-blind in the UI language, sorted by name with Intl.Collator — through exercises.searchExercises. A tile's
+ * line names every kind an exercise takes ("Dumbbells or kettlebell · 3 × 10", the goblet squat).
  * @param {readonly object[]} exercises
  * @param {{ query?: string, equip?: string[], areas?: string[], nameOf?: (x: object) => string, locale?: string }}
  *   [opts] nameOf: the displayed name (t(`ex.${id}.name`) for a catalogue entry)
@@ -167,7 +181,7 @@ export function exerciseTiles(exercises, opts = {}) {
     name: String(nameOf(x) ?? x.id),
     perSide: x.perSide === true,
     own: x.id.startsWith('cx-'),
-    meta: { key: 'exc.tile', params: { equipment: { key: `equip.${x.equip ?? 'none'}` }, dose: tileDose(x) } },
+    meta: { key: 'exc.tile', params: { equipment: equipWords(x), dose: tileDose(x) } },
   }));
 }
 
@@ -193,16 +207,17 @@ export function usualDose(x) {
 }
 
 /**
- * The tags of the exercise sheet (UX §5.14): its equipment ("Body weight", "Band"), the props it needs ("Mat",
- * "Chair", "Door anchor"), its body areas, and "Each side".
+ * The tags of the exercise sheet (UX §5.14): its equipment ("Body weight", "Band"; both kinds for one that takes
+ * either, "Dumbbells", "Kettlebell"), the props it needs ("Mat", "Chair", "Door anchor"), its body areas, and
+ * "Each side".
  * @param {object} x an exercise
  * @returns {string[]} copy keys
  */
 export function exerciseTags(x) {
   const props = PROP_ORDER.filter((p) => list(x?.props).includes(p));
   const areas = AREA_ORDER.filter((a) => list(x?.area).includes(a));
-  return [`equip.${x?.equip ?? 'none'}`, ...props.map((p) => `equip.${p}`), ...areas.map((a) => `exc.area.${a}`),
-    ...(x?.perSide === true ? ['exc.eachSide'] : [])];
+  return [...kindsOf(x).map((k) => `equip.${k}`), ...props.map((p) => `equip.${p}`),
+    ...areas.map((a) => `exc.area.${a}`), ...(x?.perSide === true ? ['exc.eachSide'] : [])];
 }
 
 /**
@@ -240,8 +255,7 @@ export function workoutEquipment(workout) {
     }
   }
   const choices = [...needs.values()];
-  const kinds = new Set(choices.filter((c) => c.length === 1).map((c) => c[0]));
-  for (const c of choices) if (!c.some((k) => kinds.has(k))) kinds.add(c[0]);
+  const kinds = coverKinds(choices);
   return { kinds: EQUIPMENT.filter((k) => k !== 'none' && kinds.has(k)), props: PROP_ORDER.filter((p) => props.has(p)),
     needs: choices };
 }
@@ -249,6 +263,19 @@ export function workoutEquipment(workout) {
 /** What a workout needs as choices: workoutEquipment().needs, else each of its kinds alone (an `eq` without them). */
 function choicesOf(eq) {
   return Array.isArray(eq?.needs) ? eq.needs.filter((c) => Array.isArray(c) && c.length) : list(eq?.kinds).map((k) => [k]);
+}
+
+/**
+ * The kinds that name a list of choices: each choice of one kind, then the first kind of a choice that none of those
+ * covers — a goblet squat beside the swings' kettlebell adds nothing (Kettlebell 15 is "kettlebell"), alone it is
+ * "dumbbells". The one rule of a workout's words and of what it lacks (2.1, UX §5.15).
+ * @param {string[][]} choices
+ * @returns {Set<string>}
+ */
+function coverKinds(choices) {
+  const kinds = new Set(choices.filter((c) => c.length === 1).map((c) => c[0]));
+  for (const c of choices) if (!c.some((k) => kinds.has(k))) kinds.add(c[0]);
+  return kinds;
 }
 
 /**
@@ -274,8 +301,9 @@ export function missingEquipment(eq, equipment) {
   if (!equipmentAnswered(equipment)) return [];
   const kinds = ownedKinds(equipment);
   const props = ownedProps(equipment);   // 2.1: "Chair or bench" — either stands in for the other
-  // 2.1: an exercise with a choice lacks something only when the rider has none of its kinds (then its first one)
-  const lacking = new Set(choicesOf(eq).filter((c) => !c.some((k) => kinds.has(k))).map((c) => c[0]));
+  // 2.1: an exercise with a choice lacks something only when the rider has none of its kinds; the unmet choices are
+  // named as the workout's words are (coverKinds): Kettlebell 15 without a kettlebell or dumbbells "needs kettlebell"
+  const lacking = coverKinds(choicesOf(eq).filter((c) => !c.some((k) => kinds.has(k))));
   return [...EQUIPMENT.filter((k) => lacking.has(k)),
     ...list(eq?.props).filter((p) => ASKED_PROPS.includes(p) && !props.has(p))].map((k) => `equip.short.${k}`);
 }
@@ -335,6 +363,17 @@ export function workoutFits(eq, equipment) {
   if (!equipmentAnswered(equipment)) return true;
   const kinds = ownedKinds(equipment);
   return choicesOf(eq).every((c) => c.some((k) => kinds.has(k)));
+}
+
+/**
+ * What "Only what I have" filters by (2.1, UX §5.15): My equipment once the rider has said what he has, else body
+ * weight only — the switch is off until he answers, so on before that he turned it on himself, and it hides what
+ * needs equipment, as its line says. The "needs …" tags still wait for his answer (missingEquipment()).
+ * @param {object|null} equipment kv 'library'.equipment
+ * @returns {object} the equipment to pass to exerciseFits() and workoutFits()
+ */
+export function fitsBasis(equipment) {
+  return equipmentAnswered(equipment) ? equipment : { kinds: ['none'], props: [] };
 }
 
 /**
@@ -536,7 +575,8 @@ function blockMinutes(block, w) {
 
 /**
  * A block's overline (UX §5.13): "Warm-up · about 3 min", "Circuit · 3 rounds · rest 1:00 between rounds", "Sets",
- * "Intervals · 8 rounds", "Superset · 3 rounds · rest 1:00 after each round".
+ * "Intervals · 10 rounds · rest 0:40 between rounds" (2.1: an interval exercise's rest is the round rest, which no
+ * row says), "Superset · 3 rounds · rest 1:00 after each round".
  * @param {object} block
  * @param {object} w the validated workout
  * @returns {{ key: string, params?: object }}
@@ -548,7 +588,7 @@ export function blockLine(block, w) {
   const rounds = countValue('wt.count.rounds', block.rounds);
   const rest = block.rounds > 1 && block.roundRestSec > 0 ? { sec: block.roundRestSec } : null;
   if (block.format === 'sets') return { key: 'wp.block.sets' };
-  if (block.format === 'intervals') return { key: 'wp.block.intervals', params: { rounds } };
+  if (block.format === 'intervals') return { key: 'wp.block.intervals', params: { rounds, rest } };
   if (block.format === 'superset') return { key: 'wp.block.superset', params: { rounds, rest } };
   return { key: 'wp.block.circuit', params: { rounds, rest } };
 }

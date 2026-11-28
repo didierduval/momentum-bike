@@ -2840,10 +2840,14 @@ PLANS
   Band upper body (the workout page lists them all). Bike (`wt.meta.bike`): "32 min · bike · knob 6–12", the knob
   range against the usual level, one number when it never changes. A " · " line wraps at its separators: each part
   stays whole while it fits ("rest 1:00" never splits from its time).
+- **Needs** (2.1, §5.15): a strength row's tag "needs dumbbells" (`equipSheet.needs`) wraps inside the row's text
+  column, however long its list or its language; the intensity tag beside it stays on one line.
 - **Sections**: My workouts hides while the rider has none (the D21 sheet stays reachable from the Bike side of the
-  Library and, from 2.1, from [+] New › Bike workout, §5.15; in 2.0 also from Settings › Goals › My workouts, a row
-  that 2.1 moved here with Training plan's, §5.7); "See all (n)" (`wt.seeAll`) shows past five. The Library lists the
-  strength workouts themselves (four in 2.0, ten in 2.1) and the bike library as one row.
+  Library and, from 2.1, from [+] New › Bike workout, which opens it on its editor with a new bike workout, §5.15; in
+  2.0 also from Settings › Goals › My workouts, a row that 2.1 moved here with Training plan's, §5.7). From 2.1 the
+  sheet is titled My bike workouts (`wt.mine.bike`), as the button that opens it. "See all (n)" (`wt.seeAll`) shows
+  past five. The Library lists the strength workouts themselves (four in 2.0, ten in 2.1) and the bike library as one
+  row.
 - **⋯ menu** (a sheet of list rows): Workout options (the player's options sheet, §5.16) · My equipment (in 2.0 the
   chips below in a sheet, the rider's answer pressed, its Done waiting for a chip as the card's — an empty answer
   would bring the card back; 2.1's My equipment sheet replaces it, §5.15) · Your own exercises (2.1, §5.15) · How
@@ -2862,8 +2866,9 @@ PLANS
 - **What's new on Ride home** (§9.27, PLAN §4.10): one `.card.card--accent.whatsnew` in the slot after the recap,
   backup and plan cards — in 2.1 "New: your own workouts", a line, "Show me" (`.btn--sm`, it opens the Workouts tab;
   the bike card keeps Ride home's one primary) and ✕. Never during a ride or a workout; once per release
-  (`momentum.ui` `whatsNew: { '2.1': … }`; 2.0's card was its own), closed by ✕, by Show me or by any visit of the
-  Workouts tab.
+  (`momentum.ui` `whatsNew: { '2.1': … }`; 2.0's card was its own), closed by ✕ or by Show me. (2.0's card, which
+  pointed only to this tab, also went with a visit of it; 2.1's tells of more — own workouts, My equipment, Settings'
+  nine pages — so an update that lands on the Workouts tab still shows it on Ride home.)
 
 **Sub-lists** (`.topbar` back · title; the Workouts tab stays current; Back without history → `#/workouts`):
 - `?section=mine` — My workouts: every one of your own (2.0: the bike workouts, D21's order; 2.1: your strength
@@ -2872,8 +2877,9 @@ PLANS
 - `?section=library` (`&kind=strength | bike`) — a `.seg` Strength · Bike; Strength: equipment chips All · Body weight
   · Band (one at a time; only the kinds the library uses — Mini-band, Dumbbells and Kettlebell join with their
   workouts in 2.1; Only what I have, §5.15, below them)
-  over the strength rows, each with its intensity tag (Easy / Steady / Hard); Bike: the lead of the Workouts sheet,
-  the 11 bike workouts and My bike workouts.
+  over the strength rows, each with its intensity tag (Easy / Steady / Hard); a chip's tap, or Only what I have,
+  leaves the chip row where the rider scrolled it, so the chip he pressed stays in sight (2.1); Bike: the lead of the
+  Workouts sheet, the 11 bike workouts and My bike workouts.
 - `?section=exercises` — the catalogue (§5.14).
 - `?section=plans` — the tab with the D22 plan sheet open over it; closing the sheet leaves `#/workouts`.
 - `?ex=<id>` (with or without a section) — the exercise sheet over the page; closing it leaves the page's address
@@ -2885,7 +2891,7 @@ PLANS
 7-minute circuit                                             h1 26/800, wraps (never ellipsized)
 About 8 min · 12 exercises · 13 sets                         17/700
 [Hard] [Chair] [Wall] [Mat]                                  intensity (brand tint) + equipment tags
-Twelve classic exercises, 30 seconds each, with short …      the note: 3 lines, then More / Less
+Twelve classic exercises, 30 seconds each, with short …      the note: 3 lines, then More / Less; line breaks kept
 Last done today · 21:40                                      13 px text-2 (never done: omitted)
 (i) Needs chair: not in My equipment yet. You can still start it.        .dq (below)
 CIRCUIT · 1 ROUND                                            h2.overline per block
@@ -2902,10 +2908,14 @@ CIRCUIT · 1 ROUND                                            h2.overline per bl
   set counts, as each is logged. The name, the note (a library workout's `sw.<id>.note`) and the tags follow.
 - **Needs** (`wp.needs`): once the rider has said what he has (the chips above, or 2.1's My equipment), the kinds the
   workout needs and he does not list, and a chair or door anchor he did not tick, joined two by two
-  (`wt.equip.two`); a mat is never "needed". It never blocks Start.
+  (`wt.equip.two`); a mat is never "needed". An exercise that takes either kind (2.1: a goblet squat, dumbbells or a
+  kettlebell) lacks one only while he has neither, and is named as the workout's words name it: Kettlebell 15 reads
+  "Needs kettlebell" (the swings' kettlebell does the squats too), goblet squats alone "Needs dumbbells". It never
+  blocks Start. The rows' "needs …" tag says the same.
 - **Block overlines**: `wp.block.circuit` ("Circuit · 3 rounds · rest 1:00 between rounds", "Circuit · 1 round"),
-  `wp.block.sets`, `wp.block.intervals`, `wp.block.superset`, and for a warm-up or cool-down `wp.block.warmup` /
-  `wp.block.cooldown` ("Warm-up · about 3 min", the block's own estimate).
+  `wp.block.sets`, `wp.block.intervals` ("Intervals · 10 rounds · rest 0:40 between rounds": an interval exercise's
+  rest is the round rest, which no row says; 2.1), `wp.block.superset`, and for a warm-up or cool-down
+  `wp.block.warmup` / `wp.block.cooldown` ("Warm-up · about 3 min", the block's own estimate).
 - **Rows**: the dose from `itemTarget()` — `wp.dose.reps` "12 reps", `wp.dose.time` "0:30", with "each side"; more
   than one set `wp.dose.setsReps` / `wp.dose.setsTime` "3 × 12 reps · Medium band · rest 1:00" (the rest after each
   set); a weight through `format.fmtLoad` ("2 × 8 kg", "17.6 lb"); a band by colour and level, "Red · Medium"
@@ -2948,7 +2958,9 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
 - **Chips**: only the kinds and areas some exercise has (2.0: Body weight · Band; no Stretch chip before 2.1's
   stretches), the areas in the order Legs · Glutes · Core · Chest · Back · Shoulders · Arms · Full body · Cardio ·
   Stretch. A tile (`.exc-tile`, a button) shows its exercise's still figure in the clearest pose — the grid never
-  animates — the name, `exc.tile` "Body weight · 3 × 12" (the default sets × reps or seconds) and "Each side".
+  animates — the name, `exc.tile` "Body weight · 3 × 12" (the default sets × reps or seconds; an exercise that takes
+  either kind names both, "Dumbbells or kettlebell · 3 × 10" with `exc.equipOr`, 2.1's goblet squat, as the picker's
+  rows do) and "Each side".
 - **No match**: "No exercise matches these filters." + Clear filters (the search and every chip).
 - A tile opens the exercise sheet.
 
@@ -2982,19 +2994,23 @@ Written by H9 (the build plan §4.3, §8.1). Code: `js/ui/views/workouts.js` (`?
   the phone's reduced motion: start and end side by side, captioned (Hold for a hold), no pause button. Opened over
   the player, the sheet's figure moves and the player's waits (one moving figure at a time, §7.39). A figure not
   drawn yet: the dumbbell icon, still named.
+- **Tags**: the equipment (both kinds for an exercise that takes either: Dumbbells · Kettlebell), the props, the body
+  areas and Each side.
 - **USUAL**: the default sets × the usual range of reps or seconds — one number when the ends are equal (dead bug "3 ×
   8 reps each side") — "each side" for each-side exercises, and the one default rest ("rest 0:45"; no rest ranges in
   2.0).
-- **HOW TO**: the exercise's three tips (`ex.<id>.cue.1–3`, §9.20), numbered in 24 px circles.
+- **HOW TO**: the exercise's three tips (`ex.<id>.cue.1–3`, §9.20), numbered in 24 px circles; your own exercise's
+  typed tips (2.1), and no HOW TO at all while it has none (they are optional).
 - **EASIER AND HARDER**: a row per variant the catalogue holds (a later release's id waits until it ships): a 40 px
   still and "Easier · Knee push-up" (`exc.easier` / `exc.harder`). It opens that exercise in the same sheet, scrolled
   to the top with the focus on the new name, and "Back to {name}" (`exc.backTo`) returns.
-- **YOUR RECORDS**, once the exercise was done: Best set (most reps in one set), Longest hold, Heaviest (through
-  `format.fmtLoad`, a pair "2 × 8 kg") and Last time (the done sets of the newest workout that has it, "12 · 12 · 10
-  reps" or "0:30 · 0:30" — F2's `lastSets()`, the player's "Last time"), each with its day — worked out from the
-  stored workouts at each opening, nothing stored; never demo records or skipped sets, and a set that ended while
-  away is never a record (D35), though Last time lists it as the player does. A set logged without a weight lifted
-  none, whatever its target said.
+- **YOUR RECORDS**, once the exercise was done: Best set (most reps in one set), Longest hold (the longest timed set of
+  a hold, whose figure holds still; a moving exercise's — jumping jacks, cat-cow — is its Longest set,
+  `exc.longestSet`), Heaviest (through `format.fmtLoad`, a pair "2 × 8 kg") and Last time (the done sets of the
+  newest workout that has it, "12 · 12 · 10 reps" or "0:30 · 0:30" — F2's `lastSets()`, the player's "Last time"),
+  each with its day — worked out from the stored workouts at each opening, nothing stored; never demo records or
+  skipped sets, and a set that ended while away is never a record (D35), though Last time lists it as the player
+  does. A set logged without a weight lifted none, whatever its target said.
 - **Footer by context**: none in 2.0 — from a tile (`catalogue`), a workout-page row (`workout`), the player's ⋯
   (`player`) or the deep link it closes with Back, Esc, the scrim or a drag; 2.1 adds Add to workout (the picker) and
   Add to a workout… (the catalogue).
@@ -6580,9 +6596,11 @@ The H9 block of `js/i18n/en.js`: the Workouts tab and its sub-lists, "What do yo
 exercise sheet's chrome and the workout page (§5.13, §5.14). Counts and times are typed values nested in the lines
 (`js/ui/workouts-model.js`), so no sentence holds two counts: {time} is `wt.min` / `wt.hours` / `wt.hoursMin` or
 `wt.under1`; {exercises}, {sets}, {reps}, {rounds} are the `wt.count.*` lines; {equipment} is one equipment word
-(`equip.short.*`, §9.20) or two joined by `wt.equip.two`; {load} is `format.fmtLoad` ("2 × 8 kg", never a literal
-unit) or a band (`wp.band`, `wp.bandLevel` with the `band.color.*` and `band.level.*` words); {rest} is a clock time;
-{side} only switches "each side" on. The chips reuse F1's equipment words, except the plural "Bands" and "Nothing".
+(`equip.short.*`, §9.20) or two joined by `wt.equip.two` — a tile's (`exc.tile`) the exercise's `equip.*` word, or
+for one that takes either kind that word and an `equip.short.*` one joined by `exc.equipOr` ("Dumbbells or
+kettlebell"); {load} is `format.fmtLoad` ("2 × 8 kg", never a literal unit) or a band (`wp.band`, `wp.bandLevel`
+with the `band.color.*` and `band.level.*` words); {rest} is a clock time; {side} only switches "each side" on. The
+chips reuse F1's equipment words, except the plural "Bands" and "Nothing".
 
 | Key | Text |
 |---|---|
@@ -6643,6 +6661,7 @@ unit) or a band (`wp.band`, `wp.bandLevel` with the `band.color.*` and `band.lev
 | `exc.none` | No exercise matches these filters. |
 | `exc.clear` | Clear filters |
 | `exc.tile` | {equipment} · {dose} |
+| `exc.equipOr` | {a} or {b} |
 | `exc.dose.reps` | {sets} × {reps} |
 | `exc.dose.time` | {sets} × {time} |
 | `exc.eachSide` | Each side |
@@ -6659,6 +6678,7 @@ unit) or a band (`wp.band`, `wp.bandLevel` with the `band.color.*` and `band.lev
 | `exc.records` | Your records |
 | `exc.best` | Best set |
 | `exc.longest` | Longest hold |
+| `exc.longestSet` | Longest set |
 | `exc.heaviest` | Heaviest |
 | `exc.last` | Last time |
 | `exc.rec.line` | {value} · {day} |
@@ -6674,7 +6694,7 @@ unit) or a band (`wp.band`, `wp.bandLevel` with the `band.color.*` and `band.lev
 | `wp.less` | Less |
 | `wp.block.circuit` | Circuit · {rounds}[ · rest {rest} between rounds] |
 | `wp.block.sets` | Sets |
-| `wp.block.intervals` | Intervals · {rounds} |
+| `wp.block.intervals` | Intervals · {rounds}[ · rest {rest} between rounds] |
 | `wp.block.superset` | Superset · {rounds}[ · rest {rest} after each round] |
 | `wp.block.warmup` | Warm-up · about {time} |
 | `wp.block.cooldown` | Cool-down · about {time} |

@@ -643,7 +643,7 @@ test('the ⋯ menu\'s My equipment sheet: the answer pressed, Done waits for a c
 
 // ---- what's new --------------------------------------------------------------------------------------------------------
 
-test('what\'s new: due once per release, never during an activity; closing, opening Workouts or a visit remembers it', () => {
+test('what\'s new: due once per release, never during an activity; its close or Show me remembers it', () => {
   assert.equal(WHATS_NEW_RELEASE, '2.1', '2.1 shows its own card');
   assert.equal(whatsNewDue({ ui: {}, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: null, release: '2.0' }), true);
