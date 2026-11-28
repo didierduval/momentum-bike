@@ -1403,8 +1403,8 @@ weightStep(kg, dir, { step, units })                                        // N
   main block, a second warm-up, an end reached) returns the draft itself. Limits: `STRENGTH_LIMITS` (§5.11) — 12
   exercises a block, 40 in all, 1–4 main blocks, an optional warm-up first and cool-down last.
 - **A new exercise's dose** (the build plan §4.6): one set in a circuit, intervals or superset block; in Sets its usual
-  sets and Settings › Strength's rest between sets (`settings.strength.restSetSec`, else 60 s; `restMoveSec` is not
-  used, UX §7.36.1); an intervals block times it by its Work and Rest; a superset runs its exercises back to back. A
+  sets and Settings › Strength's rest between sets (`settings.strength.restSetSec`, else 60 s; `restMoveSec` has no
+  use and no Settings row, §1.1); an intervals block times it by its Work and Rest; a superset runs its exercises back to back. A
   warm-up or cool-down starts as `EASY_BLOCK_PRESET`. Change format keeps the exercises and presets their dose again.
 - **Undo** (10 s): `restoreItem` finds the exercise's block by its key, wherever it moved, and fits it to the block's
   format as it is now; `restoreBlock` puts a main block back at its place among the main blocks (`removed.main`),
@@ -1691,8 +1691,8 @@ hidden; drops speech queued > 5 s).
 | `views/badges.js` (1.4) | `#/badges`: count, lead, a card per badge group (earned badges → their ride, the next one); Back from a badge's ride within `BADGES_RETURN_MS` (10 min) returns to the same place (`badgesStartTop(memory, now)`) | §5.6.1, §7.30 |
 | `ui/badges.js` (1.4) | badge copy and models, the Progress Badges card, the summary's Badge header and cards | §5.4.1, §5.6, §7.30 |
 | `views/year.js` (1.4) | the Progress year card (`yearCard()`), the `#/year` page, their pure models | §7.31 |
-| `views/settings.js` | 2.1 (D39): the hub `#/settings` (nine rows, `hubSummaries()`) and its nine pages `?section=<key>` (`PAGE_LISTS`, the 1.x `section` / `open` aliases of `settingsRoute()`), their rows and value sheets; re-exports 13 of `ui/controls.js`'s exports under their 1.x names | §5.7, §7.40 |
-| `ui/controls.js` (2.1) | the form controls: number stepper (`format`, `parse`, `inputmode`), segmented control, switch, choice cards, number field, field error, `uid`, `debounced`, and the pure number helpers with `parseClockText()` (m:ss) | §4.4, §5.7 |
+| `views/settings.js` | 2.1 (D39): the hub `#/settings` (nine rows, `hubSummaries()`) and its nine pages `?section=<key>` (`PAGE_LISTS`, the 1.x `section` / `open` aliases of `settingsRoute()`), their rows and value sheets (the rest sheet's typed time: `parseRestText()`); re-exports 13 of `ui/controls.js`'s exports under their 1.x names | §5.7, §7.40 |
+| `ui/controls.js` (2.1) | the form controls: number stepper (`format`, `parse` with the stepper's limits and step, `inputmode`, `describedBy`; a parse message may carry params), segmented control, switch, choice cards, number field, field error (`show(key, params)`), `uid`, `debounced`, and the pure number helpers with `parseClockText()` (m:ss) | §4.4, §5.7 |
 | `views/edit.js` (2.1) | `#/edit/<id>`: the strength editor (the page, Save, the leave question); its sheets in `ui/strength-editor.js`, My equipment in `ui/equipment-sheet.js`, your own exercises in `ui/my-exercise-sheet.js` (§8.8) | §5.15, §7.36.1 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
 | `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
