@@ -1,7 +1,7 @@
 // The ready-made strength workouts (2.0 F1, 2.1; ARCHITECTURE §10 D34, PLAN §3.5): `st-*` ids, built only from the
-// catalogue (js/core/exercises.js), names and notes as copy keys (`sw.<id>.name` / `.note`, js/i18n/en.js block F1,
-// UX_SPEC §9.20), each minute figure the estimate's (strength.estimateSec, PLAN §3.4: get-ready 0:10 + work + rests +
-// 0:05 per timed side switch; tests/exercises.test.mjs checks both). Pure data: no DOM, no copy.
+// catalogue (js/core/exercises.js), names and notes as copy keys (`sw.<id>.name` / `.note`, js/i18n/en.js blocks F1 of
+// 2.0 and 2.1, UX_SPEC §9.20 and §9.20.2), each minute figure the estimate's (strength.estimateSec, PLAN §3.4: get-ready
+// 0:10 + work + rests + 0:05 per timed side switch; tests/exercises.test.mjs checks both). Pure data: no DOM, no copy.
 // 2.0: the four of the rider's first release (R3: the fourth stays Band upper body). 2.1 adds six.
 
 /** Plain data frozen all the way down (the library is shared by every caller and copied into records as run). */

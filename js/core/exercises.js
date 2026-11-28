@@ -1,8 +1,8 @@
 // The exercise catalogue (2.0 F1; ARCHITECTURE §10 D34, PLAN §3.2, §8.4): stable ids (frozen per release by
 // tests/exercises.test.mjs), equipment, props, areas, pattern, default mode and dose, tempo, MET, easier and harder ids
 // and the figure that draws each. Names, tips and voice forms are copy keys (`ex.<id>.name`, `.cue.1–3`, `.voice`,
-// js/i18n/en.js block F1, UX_SPEC §9.20), never stored or shared as text. Pure data + lookups: no DOM, no copy, and the
-// one Intl object (the search's collator) is made on first use, never at import time.
+// js/i18n/en.js blocks F1 of 2.0 and 2.1, UX_SPEC §9.20 and §9.20.2), never stored or shared as text. Pure data +
+// lookups: no DOM, no copy, and the one Intl object (the search's collator) is made on first use, never at import time.
 // Sources: names, doses and tips from the exercises research (PLAN §8.4); METs from the 2011 Compendium of Physical
 // Activities (Ainsworth et al., Med Sci Sports Exerc 43:1575), the code beside each value; every kcal from them is "est.".
 
@@ -25,7 +25,7 @@
  *   dose: Dose, tempo: Tempo, met: number,
  *   easier: string|null, harder: string|null,   // ids (a later release's id is allowed; shown once present)
  *   fig: string, view: 'side'|'front',          // the figure (js/figure/poses*.js, the same id) and its projection
- *   since: string,               // the release that added it ('2.0')
+ *   since: string,               // the release that added it ('2.0', '2.1')
  * }} Exercise
  * @typedef {{
  *   id: string, name: string, lang: string,     // 'cx-…'; 1–40 typed characters; the UI language when typed
@@ -148,7 +148,8 @@ export const CATALOGUE = frozen([
     easier: null, harder: 'bicep-curl', fig: 'band-bicep-curl', view: 'side', since: '2.0' },
   // ── 2.1 ──
   // the 16 exercises of 2.1 in PLAN §8.4 order (frozen in tests/exercises-2-1.mjs): stretches, mini-band, dumbbells,
-  // kettlebell. A static stretch is a hold; the slow mobility cycles take 6 s a rep, a swing or a side step 2 s.
+  // kettlebell. A static stretch is a hold; the slow mobility cycles take 6 s a rep, a swing or a side step 2 s. Areas
+  // are the research's, as 2.0's are: hips and hamstrings are legs, the spine and the upper back are back.
   { id: 'calf-raise', equip: 'none', equipAlt: [], props: [], area: ['legs'], pattern: 'squat',
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 15, sec: null, restSec: 30, range: [15, 20] },
     tempo: { down: 2, up: 1, hold: 1 }, met: 3.5,                   // 02030 calisthenics, light or moderate
@@ -161,7 +162,7 @@ export const CATALOGUE = frozen([
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 1, reps: 8, sec: null, restSec: 15, range: [8, 10] },
     tempo: { down: 3, up: 3, hold: 0 }, met: 2.3,                   // 02101 stretching, mild
     easier: null, harder: null, fig: 'cat-cow-stretch', view: 'side', since: '2.1' },
-  { id: 'worlds-greatest-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs'],
+  { id: 'worlds-greatest-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs', 'back'],
     pattern: 'stretch', mode: 'reps', perSide: true, load: 'body',
     dose: { sets: 1, reps: 4, sec: null, restSec: 15, range: [4, 5] },
     tempo: { down: 2, up: 2, hold: 2 }, met: 2.3,                   // 02101 stretching, mild
@@ -203,8 +204,9 @@ export const CATALOGUE = frozen([
     mode: 'reps', perSide: true, load: 'weight', dose: { sets: 3, reps: 10, sec: null, restSec: 60, range: [8, 12] },
     tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
     easier: 'banded-row', harder: null, fig: 'one-arm-dumbbell-row', view: 'side', since: '2.1' },
-  { id: 'dumbbell-floor-press', equip: 'dumbbell', equipAlt: [], props: ['mat'], area: ['chest'], pattern: 'push',
-    mode: 'reps', perSide: false, load: 'weight', dose: { sets: 3, reps: 10, sec: null, restSec: 60, range: [8, 12] },
+  { id: 'dumbbell-floor-press', equip: 'dumbbell', equipAlt: [], props: ['mat'], area: ['chest', 'arms'],
+    pattern: 'push', mode: 'reps', perSide: false, load: 'weight',
+    dose: { sets: 3, reps: 10, sec: null, restSec: 60, range: [8, 12] },
     tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
     easier: 'band-chest-press', harder: null, fig: 'dumbbell-floor-press', view: 'side', since: '2.1' },
   { id: 'standing-dumbbell-press', equip: 'dumbbell', equipAlt: [], props: [], area: ['shoulders'], pattern: 'press',

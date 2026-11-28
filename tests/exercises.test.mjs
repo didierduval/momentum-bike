@@ -371,6 +371,43 @@ test('2.1: the new block links only to exercises the catalogue holds; 2.0\'s lin
     .map((id) => exerciseById(id).easier), ['bodyweight-squat', 'glute-bridge', 'glute-bridge']);
 });
 
+/** The body areas of the 2.1 exercises, the main one first: the exercises research's (its words beside each), read as
+ * 2.0's were — hips and hamstrings are legs, the spine and the upper back are back (2.0's band pull-apart, "upper
+ * back/shoulders", is back and shoulders), and "chest/arms" is chest and arms, as for the push-up. */
+const AREAS_2_1 = Object.freeze({
+  'calf-raise': ['legs'],                                    // legs (calves)
+  burpee: ['full', 'cardio'],                                // full body/cardio
+  'cat-cow-stretch': ['mobility', 'back'],                   // mobility (spine)
+  'worlds-greatest-stretch': ['mobility', 'legs', 'back'],   // mobility (hips/upper back)
+  'kneeling-hip-flexor-stretch': ['mobility', 'legs'],       // mobility (hip flexors)
+  'hamstring-stretch': ['mobility', 'legs'],                 // mobility (hamstrings)
+  'banded-squat': ['legs', 'glutes'],                        // legs/glutes
+  'banded-glute-bridge': ['glutes', 'legs'],                 // glutes (as the glute bridge, glutes first)
+  'banded-lateral-walk': ['glutes', 'legs'],                 // glutes/hips
+  'goblet-squat': ['legs', 'glutes'],                        // legs/glutes
+  'dumbbell-romanian-deadlift': ['legs', 'glutes'],          // hamstrings/glutes
+  'one-arm-dumbbell-row': ['back'],                          // back
+  'dumbbell-floor-press': ['chest', 'arms'],                 // chest/arms
+  'standing-dumbbell-press': ['shoulders'],                  // shoulders
+  'bicep-curl': ['arms'],                                    // arms (biceps)
+  'kettlebell-swing': ['glutes', 'legs', 'cardio'],          // glutes/hamstrings/cardio
+});
+
+test('2.1: the body areas are the research\'s (checker fix: the floor press works the arms, the world\'s greatest '
+  + 'stretch the upper back)', () => {
+  assert.deepEqual(Object.keys(AREAS_2_1), IDS_2_1);
+  for (const id of IDS_2_1) assert.deepEqual(exerciseById(id).area, AREAS_2_1[id], id);
+  // read as 2.0 read the same words
+  assert.deepEqual([exerciseById('push-up').area, exerciseById('band-pull-apart').area],
+    [['chest', 'arms'], ['back', 'shoulders']]);
+  // so the Arms chip finds the floor press beside the push-up, and the Back chip the world's greatest stretch
+  const withArea = (a) => CATALOGUE.filter((x) => x.area.includes(a)).map((x) => x.id);
+  assert.deepEqual(withArea('arms'), ['push-up', 'knee-push-up', 'bench-dip', 'band-bicep-curl', 'dumbbell-floor-press',
+    'bicep-curl']);
+  assert.deepEqual(withArea('back'), ['bird-dog', 'band-pull-apart', 'banded-row', 'cat-cow-stretch',
+    'worlds-greatest-stretch', 'one-arm-dumbbell-row']);
+});
+
 // ---- lookups ---------------------------------------------------------------------------------------------------------
 
 test('exerciseById: the frozen entry of an id, else null', () => {

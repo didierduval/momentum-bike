@@ -2592,7 +2592,7 @@ export const STRINGS = Object.freeze({
   'sw.st-warmup.name': 'Warm-up before riding',
   'sw.st-warmup.note': 'Get your legs, hips and back moving before you get on the bike. A mat helps.',
   'sw.st-stretch.name': 'Stretch after riding',
-  'sw.st-stretch.note': 'Gentle holds for hips, hamstrings and back after your ride, then slow glute bridges. A mat helps.',
+  'sw.st-stretch.note': 'Gentle stretches for your back, hips and hamstrings after your ride, then slow glute bridges. A mat helps.',
   // ── end 2.1 · F1 ──
 
   // ── 2.1 · H7 Strength days (UX §9.25.1) ──

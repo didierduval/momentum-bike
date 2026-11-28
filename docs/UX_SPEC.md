@@ -6224,7 +6224,7 @@ riding about 4 min, Stretch after riding about 6 min. The equipment, band and ar
 | st-dumbbell | Dumbbell full body | Squats, rows, presses, deadlifts and curls with your dumbbells. The row needs a chair. |
 | st-kettlebell | Kettlebell 15 | Ten rounds of swings, 20 seconds on and 40 seconds off, then goblet squats with the same kettlebell. |
 | st-warmup | Warm-up before riding | Get your legs, hips and back moving before you get on the bike. A mat helps. |
-| st-stretch | Stretch after riding | Gentle holds for hips, hamstrings and back after your ride, then slow glute bridges. A mat helps. |
+| st-stretch | Stretch after riding | Gentle stretches for your back, hips and hamstrings after your ride, then slow glute bridges. A mat helps. |
 
 ### 9.21 Workouts tab (2.0)
 The H9 block of `js/i18n/en.js`: the Workouts tab and its sub-lists, "What do you have at home?", the catalogue, the
