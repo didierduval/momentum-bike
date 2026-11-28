@@ -1311,12 +1311,15 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Interval alerts and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 61 rows, at most 11 a page, every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 60 rows, at most 11 a page, every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
-  beat and the Strength page: the rest defaults, Weight steps, My equipment and the Workout options sheet's Get ready,
+  beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
   Move on by itself, Rep sets and Moving pictures, built from `workoutOptionSpecs()` so both places show the same
-  settings in the same words. A row lives on the page of the activity it is about. Every settings path and every
+  settings in the same words. The page has one rest: an exercise has one rest, after each set and before the next
+  exercise (D34), so 2.0's `strength.restMoveSec` stays in the settings without a row until a Sets block can hold a
+  rest of its own before the next exercise (the 2.1 integration took out a Rest between exercises row that changed
+  nothing). A row lives on the page of the activity it is about. Every settings path and every
   row's string key is unchanged (some texts are new, the build plan §4.13; Full screen gets its own
   `set.general.fullscreen`, and the four 1.x group titles without a page are gone). The 1.x `section` values
   (`you`, `riding`, `alerts`, `bike`, `strap`, `app`) and `open` values (`ftp`, `weight`, `age`, `weekly`; `workouts`
@@ -1328,7 +1331,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   2.1 modules through injected defaults (`HUB_DEPS`: H7's `strengthGoalShown()`, H5's `equipmentRowValue()` and
   `openEquipmentSheet()`), so its tests never depend on their answers (UX §5.7, §7.40). **New module boundary
   (2.1):** `js/ui/controls.js` holds the form controls — the number stepper (with a `format` and a `parse` for the
-  m:ss rests and a 0 that reads Off), the segmented control, the switch, choice cards, the number field, the debounced
+  m:ss rest and a 0 that reads Off), the segmented control, the switch, choice cards, the number field, the debounced
   save and their pure number helpers, plus `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x
   names for onboarding.js, diagnostics.js and the tests, and new code imports them from controls.js. The editor's
   route `#/edit/<id>` (no tab, the bar hidden, Back to its workout page) is in place since the scaffold; the editor

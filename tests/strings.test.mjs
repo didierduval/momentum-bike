@@ -214,7 +214,7 @@ test('§5.7 settings rows, groups and help texts are in the dictionary', () => {
       assert.ok(all.some((v) => v.includes(m[1].toLowerCase())), `help text "${m[1]}"`);
     }
   }
-  assert.ok(rowsSeen >= 59, `saw only ${rowsSeen} settings rows`);   // 2.1: the 61 rows of the hub's pages, less 2 named {…}
+  assert.ok(rowsSeen >= 58, `saw only ${rowsSeen} settings rows`);   // 2.1: the hub's 60 rows, less 2 named {…}
 });
 
 // ---- dictionary hygiene ---------------------------------------------------------------------------------------

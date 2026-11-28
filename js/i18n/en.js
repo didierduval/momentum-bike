@@ -2823,7 +2823,7 @@ export const STRINGS = Object.freeze({
   'set.sum.strengthDays': '{n} strength days',
   'set.sum.strengthDays.one': '1 strength day',
   'set.sum.ride': 'FTP {ftp}',
-  'set.sum.strength': 'Rest {set} · {move}[ · {equipment}]',
+  'set.sum.strength': 'Rest {set}[ · {equipment}]',
   'set.sum.general': '{units} · {theme}',
   'set.sum.metric': 'Metric',
   'set.sum.imperial': 'Imperial',
@@ -2850,11 +2850,12 @@ export const STRINGS = Object.freeze({
   'set.moved.workouts': 'Your workouts and training plans are now in the Workouts tab.',
   'set.moved.open': 'Open Workouts',
   // The Strength page; its Get ready, Move on by itself, Rep sets and Moving pictures rows are the Workout options
-  // sheet's (wopt.*, 2.0 H8's block).
+  // sheet's (wopt.*, 2.0 H8's block). Its one rest (an exercise has one rest); the rest sheet's hint and the line said
+  // when a typed time had to move onto its 15 s grid ({clock} a typed value, {seconds} a number, {step} a duration).
   'set.strength.restSet': 'Rest between sets',
-  'set.strength.restSet.help': 'For new exercises in Sets workouts. Each workout can change it.',
-  'set.strength.restMove': 'Rest between exercises',
-  'set.strength.restMove.help': 'For new Sets workouts. Circuits start at 0:15.',
+  'set.strength.restSet.help': 'For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it.',
+  'set.strength.rest.typed': 'Tap the time to type it: {clock}, or {seconds} for seconds.',
+  'set.strength.rest.step': 'Rests go in steps of {step}.',
   'set.strength.weightStep': 'Weight steps',
   'set.strength.weightStep.help': 'How much − and + change a weight.',
   'set.strength.equipment': 'My equipment',

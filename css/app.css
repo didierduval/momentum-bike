@@ -1102,10 +1102,13 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 .sheet__actions { flex: none; display: flex; flex-direction: column; gap: 12px;
                   padding: 4px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left)); background: var(--c-surface-1); }
 .sheet__body:has(+ .sheet__actions) { padding-bottom: 12px; }
-.sheet__lead { margin-bottom: 16px; font-size: 15px; line-height: 1.45; color: var(--c-text-2); }
+/* A word longer than the sheet's line (a German compound, the pseudo-locale's filler) breaks inside the lead and the
+   steps instead of running past the screen's edge (2.1: ?lang=qps at 360 px). */
+.sheet__lead { margin-bottom: 16px; font-size: 15px; line-height: 1.45; color: var(--c-text-2);
+               overflow-wrap: anywhere; }
 .sheet__body > .list { margin-inline: -4px; }
 .sheet ol, .sheet ul { margin: 0; padding-left: 22px; }
-.sheet li { padding-block: 6px; font-size: 15px; line-height: 1.45; }
+.sheet li { padding-block: 6px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .sheet li::marker { color: var(--c-text-2); font-weight: var(--fw-bold); }
 
 /* Dialog: centred card, max 340 px; three actions (or a screen under 340 px) stack full width. */
@@ -1279,7 +1282,9 @@ html:not(:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]) .to
 .layout-map__kind { font-size: var(--fs-2xs); font-weight: var(--fw-bold); line-height: 1.2; letter-spacing: var(--ls-label);
                     text-transform: uppercase; color: var(--c-text-2); }
 .layout-map__name { display: flex; align-items: flex-start; gap: 6px; min-width: 0; font-size: 14px; font-weight: var(--fw-bold);
-                    line-height: 1.25; overflow-wrap: break-word; }
+                    line-height: 1.25; overflow-wrap: anywhere; }
+/* the name is a flex item: "anywhere" and min-width 0 let a word longer than its box (2.1: ?lang=qps) break inside */
+.layout-map__name > span { min-width: 0; }
 .layout-map__name .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--c-text-2); }
 /* small boxes (≈ 97 px at 360 px): the icon above the name, so "Cadence" never breaks inside the word */
 :is(.layout-map__slot--s1, .layout-map__slot--s2, .layout-map__slot--s3) .layout-map__name { flex-direction: column; gap: 4px; }

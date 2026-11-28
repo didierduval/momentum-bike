@@ -36,7 +36,7 @@ const ROWS_1_5 = Object.freeze({
   app: ['theme', 'zoneColors', 'install', 'version', 'notListed', 'about'],
 });
 const MOVED_TO_WORKOUTS = Object.freeze(['myWorkouts', 'trainingPlan']);
-const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', 'restMove', 'prepSec', 'autoNext', 'repSets',
+const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', 'prepSec', 'autoNext', 'repSets',
   'weightStep', 'figures', 'equipment']);
 const PAGE_TITLES = Object.freeze(['Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Sound, voice & alerts',
   'Bike & heart-rate strap', 'Backup & data', 'Help & about']);
@@ -56,10 +56,11 @@ test('nine pages in the hub\'s order, each with its key, icon (in the sprite) an
   assert.ok(Object.isFrozen(S.HUB_PAGES) && Object.isFrozen(S.PAGE_KEYS));
 });
 
-test('at most 11 rows a page, 61 in all, no row twice (PLAN §5: 8 · 3 · 9 · 8 · 4 · 10 · 10 · 6 · 3)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 8, 4, 10, 10, 6, 3]);
+// PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
+test('at most 11 rows a page, 60 in all, no row twice (8 · 3 · 9 · 7 · 4 · 10 · 10 · 6 · 3)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 4, 10, 10, 6, 3]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 61);
+  assert.equal(all.length, 60);
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -99,8 +100,8 @@ test('a row lives on the page of the activity it is about (PLAN §5)', () => {
   assert.equal(sound.indexOf('test'), sound.indexOf('voiceEvery') + 1);
   assert.equal(sound.indexOf('alertTry'), sound.indexOf('alertWith') + 1);
   assert.deepEqual(S.pageRows('data').slice(-2), ['demoDelete', 'deleteAll']);
-  assert.deepEqual(S.pageRows('strength'), ['restSet', 'restMove', 'prepSec', 'autoNext', 'repSets', 'weightStep',
-    'figures', 'equipment']);
+  assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures',
+    'equipment']);
   assert.deepEqual(S.pageRows('ride').slice(-2), ['beat', 'keepAwake'], 'Keep screen on moved to Bike rides, last');
 });
 
@@ -199,7 +200,7 @@ test('hubSummaries: each page\'s most telling values; the hooks injected, both a
   assert.equal(a.goals.text, '150 min a week · 3 strength days');
   assert.equal(a.ride.text, `FTP ${S.ftpValueText(settings.profile)}`);
   assert.match(a.ride.text, /^FTP \d+ W · provisional$/);
-  assert.equal(a.strength.text, 'Rest 1:00 · 1:30 · 3 bands · 4 dumbbells');
+  assert.equal(a.strength.text, 'Rest 1:00 · 3 bands · 4 dumbbells');
   assert.equal(a.general.text, 'Metric · Dark');
   assert.equal(a.sound.text, 'Sounds on · voice off');
   assert.equal(a.devices.text, 'Toputure TEB6 · Not connected');
@@ -208,14 +209,14 @@ test('hubSummaries: each page\'s most telling values; the hooks injected, both a
   assert.ok(Object.values(a).every((s) => s.warn === false));
   const b = S.hubSummaries(base, off);
   assert.equal(b.goals.text, '150 min a week', 'no strength days while the goal does not show');
-  assert.equal(b.strength.text, 'Rest 1:00 · 1:30', 'no equipment line, no part');
+  assert.equal(b.strength.text, 'Rest 1:00', 'no equipment line, no part');
   // more variants: imperial, light, voice, no name, no age, one day, an update, no bike
   const s2 = patchSettings(settings, { units: 'imperial', display: { theme: 'light' }, feedback: { sounds: false, voice: true },
     profile: { name: '', birthYear: null }, goals: { strengthDays: 1 }, strength: { restSetSec: 45, restMoveSec: 0 } });
   const c = S.hubSummaries({ ...base, settings: s2, bike: { name: null, status: 'No bike yet' }, updateReady: true }, on);
   assert.equal(c.profile.text, '172 lb');
   assert.equal(c.goals.text, '150 min a week · 1 strength day');
-  assert.equal(c.strength.text, 'Rest 0:45 · 0:00 · 3 bands · 4 dumbbells');
+  assert.equal(c.strength.text, 'Rest 0:45 · 3 bands · 4 dumbbells', 'the kept restMoveSec (0) is not said');
   assert.equal(c.general.text, 'Imperial · Light');
   assert.equal(c.sound.text, 'Sounds off · voice on');
   assert.equal(c.devices.text, 'No bike yet');
@@ -616,7 +617,7 @@ test('view: the hub — nine rows with their titles and summaries; a tap opens t
     const sums = hub.map((r) => r.querySelector('.hub-row__sum').textContent);
     assert.match(sums[0], /^Sam · 80 kg/);
     assert.equal(sums[1], '150 min a week · 2 strength days');
-    assert.equal(sums[3], 'Rest 1:00 · 1:30 · 2 bands');
+    assert.equal(sums[3], 'Rest 1:00 · 2 bands');
     assert.equal(sums[8], '2.1.0 · Up to date');
     hub[6].click();
     assert.deepEqual(m.gone.at(-1), ['#/settings?section=devices', null]);
@@ -653,11 +654,12 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
       assert.equal(seen.filter((x) => x === title).length, 1, title);
     }
     assert.ok(!seen.includes('My workouts') && !seen.includes('Training plan'), 'the two rows that moved are gone');
-    for (const title of ['Height', 'Strength days a week', 'Pedalling beat', 'Rest between sets', 'Rest between exercises',
+    for (const title of ['Height', 'Strength days a week', 'Pedalling beat', 'Rest between sets',
       ...['prepSec', 'autoNext', 'repSets', 'figures'].map((id) => workoutOptionSpecs(mergeSettings({})).find((s) => s.id === id).title),
       'Weight steps', 'My equipment']) {
       assert.ok(seen.includes(title), title);
     }
+    assert.ok(!seen.includes('Rest between exercises'), 'no row that changes nothing (2.1 fix C-settings)');
   } finally {
     globalThis.document = keep;
   }

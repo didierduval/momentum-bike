@@ -127,9 +127,10 @@ export const DEFAULT_SETTINGS = {
                                                 //      the time its reps take: reps × tempo + 5 s)
     restSetSec: 60,                             //      a new item's rest between sets (s; used from 2.1: a new Sets
                                                 //      exercise's rest after each set, the last one included, §5.15)
-    restMoveSec: 90,                            //      a new item's rest before the next exercise (s; Settings ›
-                                                //      Strength shows it, but 2.1's editor does not use it: a
-                                                //      StrengthItem has one rest, §5.11, §5.15)
+    restMoveSec: 90,                            //      a new item's rest before the next exercise (s; kept, but
+                                                //      unused and without a Settings row since 2.1: a StrengthItem
+                                                //      has one rest, after each set and before the next exercise,
+                                                //      §5.11, §5.15; for a later rest of its own before the next)
     weightStep: 1,                              //      the editor's weight step in kg: 0.5 | 1 | 2.5 (imperial shows
                                                 //      1 | 2.5 | 5 lb, OPTIONS.weightStepLb; used from 2.1)
   },
