@@ -2498,7 +2498,8 @@ aliases (§7.40).
 **The hub** (`#/settings`): `.page__head` "Settings", the update banner (§3.11) at the top of its body while an update
 waits, then one `.list` of nine `.hub-row`s (72 px: the page's 24 px icon · its title 16/500 · a 13 px summary line,
 which wraps · a chevron), one screen at 390 × 844. A row opens its page; Back from a page (its `.topbar` back, the
-system Back, or a tap on the Settings tab) returns here, and the page's row takes the focus again.
+system Back, or a tap on the Settings tab) returns here, and the page's row takes the focus again, scrolled into sight
+when it sits below the fold (412 × 430, landscape).
 ```
 Settings                                                       .page__head (set.title)
 [i  Update ready                                  Reload]      the §3.11 banner, only while an update waits
@@ -2515,14 +2516,15 @@ Settings                                                       .page__head (set.
 The summary lines (`set.sum.*`) are each page's most telling values; a backup that is due (the reminder's rule,
 §7.20) turns Backup & data's into a warning line (`i-warning` in `--c-warn`, "Backup due · last one 12 Oct"), since
 the reminder banner itself sits one level deeper, at the top of that page. The hub loads the records (for the
-strength days and the backup due) and the reminder's "Later"; the pages load the records and the storage estimate
-only when they show them.
+strength days and the backup due) and the reminder's "Later", and the warning waits for both, so a "Later" given this
+week never flashes it; the pages load the records and the storage estimate only when they show them.
 
 **A page** (`#/settings?section=<key>`): `.topbar` with the back `.icon-btn` and the page's title (`set.group.<key>`,
 which wraps instead of being cut), then its rows as `.list`s; Sound's alert rows sit under the sub-heading "Interval
 alerts", the strap under "Heart-rate strap" (`.list__title`). Value rows open a sheet with the control named below;
 switches toggle in place; rows whose control is a `.seg` are `.list-row--stack` (title on top, segments full width
-below). Every change saves immediately (`ctx.saveSettings`) — no Save buttons. The Settings tab stays current.
+below); a value with no space in it (a 30-character name) wraps inside its row instead of running over the help
+line. Every change saves immediately (`ctx.saveSettings`) — no Save buttons. The Settings tab stays current.
 
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
@@ -5103,9 +5105,11 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
 - **61 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 8 · General 4 · Sound, voice & alerts
   10 · Bike & heart-rate strap 10 · Backup & data 6 · Help & about 3 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the eight rows of
-  Strength. Every settings path and every string key of 1.5 is unchanged (some texts are new, §9.10). Three rows are
-  conditional: Strength days a week (once a strength workout exists), Speak every (while Spoken updates is on) and
-  Delete demo rides (while there are demo rides).
+  Strength. Every settings path and every row's string key of 1.5 is unchanged (some texts are new, §9.10), except
+  Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed the ride menu's
+  `menu.fullscreen`); the four 1.x group titles without a page (You, Riding, Bike, App) are gone.
+  Three rows are conditional: Strength days a week (once a strength workout exists), Speak every (while Spoken
+  updates is on) and Delete demo rides (while there are demo rides).
 - **Where the 52 rows of 1.5 went** (1.x group › row → 2.1 page › place):
 
 | 1.5 | 2.1 | | 1.5 | 2.1 |
@@ -5148,9 +5152,11 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   `?section=profile` from its next edit), and `#/diagnostics` goes back to `?section=devices`.
 - **Back and focus:** a page's Back (its `.topbar` back or the system Back) goes to the previous entry, else to the
   hub (`parentHash()`); a tap on the Settings tab from a page goes to the hub (`tabTap()`). On the way back the hub
-  hands the focus to the row of the page just left, so a screen-reader user carries on from there.
+  hands the focus to the row of the page just left, scrolled into sight (`block: 'nearest'`) when it sits below the
+  fold, so a keyboard or screen-reader user carries on from there.
 - **What each view loads:** the hub reads the records (the Goals summary's strength days, the backup due) and the
-  reminder's "Later"; Goals the records (the Strength days row); Backup & data the records, the storage estimate and
+  reminder's "Later" (the warning line waits for both: `hubSummaries({ dueReady })`, so it never flashes during a
+  "Later"); Goals the records (the Strength days row); Backup & data the records, the storage estimate and
   the reminder; Bike rides the records only when the FTP sheet opens. Every page follows `settings`, the library, the
   bike, the strap and the recorder as they change. The update banner shows on the hub only, the backup reminder on
   Backup & data only.

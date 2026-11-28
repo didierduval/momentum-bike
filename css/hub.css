@@ -21,6 +21,10 @@
    segment instead of running past the card's edge. */
 .hub-page .list-row__sub { overflow-wrap: break-word; }
 .hub-page .seg__btn { overflow-wrap: anywhere; }   /* a flex item: only "anywhere" lets its min-content shrink */
+/* A value with no space in it (a 30-character name, a nickname) wraps inside its 48 % instead of running left over
+   the row's help line: the value and its text are flex items, so they need min-width 0 and "anywhere" to shrink. */
+.hub-page .list-row__value { min-width: 0; overflow-wrap: anywhere; }
+.hub-page .list-row__value > span { min-width: 0; }
 
 /* Goals: where My workouts and Training plan went (2.1–2.2), a .dq line and its text button under the last card. */
 .hub-moved { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 4px 0; }

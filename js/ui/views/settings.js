@@ -248,10 +248,12 @@ export function weightStepLabel(kg, units = 'metric') {
 
 /**
  * The hub's summary lines (PLAN §5, UX §5.7): the two or three most telling values of each page. Backup & data's
- * is a warning while a backup is due (the reminder's rule, UX §7.20; it sits one level deeper, on the page).
+ * is a warning while a backup is due (the reminder's rule, UX §7.20; it sits one level deeper, on the page) — once
+ * the records are loaded and, `dueReady` (default true), the reminder's "Later" is read: until then a "Later" given
+ * this week is not known, and the line would flash the warning on every visit.
  * @param {{ settings: object, records?: object[]|null, equipment?: object|null,
  *   bike?: { name?: string|null, status?: string }, version?: string|null, updateReady?: boolean,
- *   laterAt?: number|null, rideActive?: boolean, now?: number, nowYear?: number }} s
+ *   laterAt?: number|null, dueReady?: boolean, rideActive?: boolean, now?: number, nowYear?: number }} s
  * @param {{ strengthGoalShown?: Function, equipmentRowValue?: Function }} [deps]
  * @returns {Record<string, { text: string, warn: boolean }>}
  */
@@ -277,13 +279,13 @@ export function hubSummaries(s, deps = HUB_DEPS) {
     console.error('[settings] equipmentRowValue', err);
   }
   const at = set.data.lastBackupAt;
-  const due = records !== null && !!backupReminder({ rides: records, lastBackupAt: at, laterAt: s?.laterAt ?? null,
-    now, rideActive: s?.rideActive === true });
+  const due = records !== null && s?.dueReady !== false && !!backupReminder({ rides: records, lastBackupAt: at,
+    laterAt: s?.laterAt ?? null, now, rideActive: s?.rideActive === true });
   const ok = (text) => ({ text, warn: false });
   return {
     profile: ok(t('set.sum.profile', { name: p.name || null, weight: weightText(p.weightKg, units),
       age: age === null ? null : { key: 'set.sum.age', params: { n: age } } })),
-    goals: ok(t('set.sum.goals', { minutes: set.goals.weeklyMinutes,
+    goals: ok(t('set.sum.goals', { minutes: fmtInt(set.goals.weeklyMinutes),
       days: goalOn ? { key: 'set.sum.strengthDays', params: { n: goal } } : null })),
     ride: ok(t('set.sum.ride', { ftp: ftpValueText(p) })),
     strength: ok(t('set.sum.strength', { set: { sec: set.strength.restSetSec }, move: { sec: set.strength.restMoveSec },
@@ -2102,7 +2104,7 @@ function createSettings(root, ctx, params, deps) {
   const summaries = () => hubSummaries({
     settings: S(), records: state.rides, equipment: library()?.equipment ?? null,
     bike: { name: bikeName(), status: rowStatusText() }, version: ctx.version ?? null, updateReady: state.updateReady,
-    laterAt: reminder.loaded ? reminder.laterAt : null, rideActive: rideActive(),
+    laterAt: reminder.laterAt, dueReady: reminder.loaded, rideActive: rideActive(),
   }, deps);
   const hubRow = ({ key, icon: ic }) => {
     const sumText = h('span', null);
@@ -2232,11 +2234,16 @@ function createSettings(root, ctx, params, deps) {
   if (route.redirect) later(() => ctx.router.go(route.redirect, { replace: true }), 0);
   const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet }[route.open];
   if (opener) later(opener, 0);
-  // Back from a page: its row on the hub takes the focus again (after app.js focuses the view)
+  // Back from a page: its row on the hub takes the focus again (after app.js focuses the view), scrolled into sight
+  // when it sits below the fold (a short window such as 412 × 430, landscape)
   const back = leftPage;
   leftPage = null;
   if (page === null && back && Date.now() - back.at < RETURN_FOCUS_MS && hubRows[back.page]) {
-    later(() => hubRows[back.page]?.focus({ preventScroll: true }), 0);
+    later(() => {
+      const row = hubRows[back.page];
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView?.({ block: 'nearest' });
+    }, 0);
   }
 
   return {

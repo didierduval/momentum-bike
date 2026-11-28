@@ -1288,9 +1288,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: the rest defaults, Weight steps, My equipment and the Workout options sheet's Get ready,
   Move on by itself, Rep sets and Moving pictures, built from `workoutOptionSpecs()` so both places show the same
-  settings in the same words. A row lives on the page of the activity it is about. Every string key and settings
-  path is unchanged (some texts are new, the build plan §4.13). The 1.x `section` values (`you`, `riding`, `alerts`,
-  `bike`, `strap`, `app`) and `open` values (`ftp`, `weight`, `age`, `weekly`; `workouts` → `#/workouts?section=mine`)
+  settings in the same words. A row lives on the page of the activity it is about. Every settings path and every
+  row's string key is unchanged (some texts are new, the build plan §4.13; Full screen gets its own
+  `set.general.fullscreen`, and the four 1.x group titles without a page are gone). The 1.x `section` values
+  (`you`, `riding`, `alerts`, `bike`, `strap`, `app`) and `open` values (`ftp`, `weight`, `age`, `weekly`; `workouts`
+  → `#/workouts?section=mine`)
   are aliases kept forever (`settingsRoute()`), and the URL stays as it came. `parentHash()` of a page is
   `#/settings` and of `#/diagnostics` `#/settings?section=devices`; a tap on the Settings tab returns from a page to
   the hub, which gives the focus back to that page's row. The update banner sits on the hub, the backup reminder on

@@ -244,6 +244,10 @@ test('hubSummaries: a due backup turns Backup & data\'s line into a warning (the
   assert.equal(riding.data.warn, false, 'never during a ride');
   const two = S.hubSummaries({ settings: never, records: rides.slice(0, 2), now: NOW }, {});
   assert.equal(two.data.warn, false, 'fewer than 3 activities: not due');
+  // 2.1 check: until the reminder's "Later" is read (dueReady false) the line waits, so it never flashes a warning
+  const waiting = S.hubSummaries({ settings: never, records: rides, now: NOW, dueReady: false }, {});
+  assert.deepEqual(waiting.data, { text: 'Last backup: never', warn: false }, '"Later" not read yet: no warning');
+  assert.equal(S.hubSummaries({ settings: never, records: rides, now: NOW, dueReady: true }, {}).data.warn, true);
 });
 
 // ---- the new rows' values -------------------------------------------------------------------------------------------
@@ -559,7 +563,7 @@ function emitter() {
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
 /** Mount the view on the fake DOM: { root, ctx, sheets, gone, saves, deps calls, rows(), unmount }. */
-async function mount(query, { settings = {}, records = [], deps = {}, library = null } = {}) {
+async function mount(query, { settings = {}, records = [], deps = {}, library = null, kv = null } = {}) {
   const doc = { createElement: (tag) => new FakeEl(tag), createElementNS: (ns, tag) => new FakeEl(tag),
     createTextNode: (s) => new FakeText(s), activeElement: null, body: new FakeEl('body') };
   globalThis.document = doc;
@@ -587,7 +591,7 @@ async function mount(query, { settings = {}, records = [], deps = {}, library = 
     },
     router: { go: (hash, opts) => gone.push([hash, opts ?? null]), back: () => gone.push(['back', null]) },
     db: { rides: { list: async () => records }, estimate: async () => ({ usage: 1_200_000, persisted: false }),
-      kv: { get: async () => null, set: async () => {} } },
+      kv: kv ?? { get: async () => null, set: async () => {} } },
     events, library: library ? { get: () => library } : null, bike: null, hrm: null, recorder: { state: 'idle' },
     version: '2.1.0', update: null,
   };
@@ -730,6 +734,57 @@ test('view: Back from a page goes back; the hub then focuses that page\'s row', 
   }
 });
 
+test('view (2.1 check): the row that takes the focus back is scrolled into sight (a short window, landscape)', async () => {
+  const keep = globalThis.document;
+  const proto = FakeEl.prototype.scrollIntoView;
+  const scrolled = [];
+  FakeEl.prototype.scrollIntoView = function scrollIntoView(opts) { scrolled.push([this.dataset.page, opts]); };
+  try {
+    const page = await mount({ section: 'about' });
+    page.unmount();
+    const hub = await mount({});
+    assert.equal(globalThis.document.activeElement?.dataset?.page, 'about');
+    assert.deepEqual(scrolled, [['about', { block: 'nearest' }]], 'only as far as needed: a row on screen stays put');
+    hub.unmount();
+  } finally {
+    FakeEl.prototype.scrollIntoView = proto;
+    globalThis.document = keep;
+  }
+});
+
+test('view (2.1 check): the hub waits for the reminder\'s "Later" before it warns, so a Later never flashes', async () => {
+  const keep = globalThis.document;
+  const rides = [1, 2, 3].map((i) => ({ id: `r${i}`, startedAt: Date.now() - i * DAY, summary: { movingSec: 1800 } }));
+  /** kv whose reads wait until open() is called (the "Later" memory still being read). */
+  const gatedKv = (laterAt) => {
+    let open = null;
+    const gate = new Promise((resolve) => { open = resolve; });
+    return { open, kv: { get: (key) => gate.then(() => (key === 'backupLaterAt' ? laterAt : null)), set: async () => {} } };
+  };
+  const dataLine = (m) => m.root.querySelectorAll('.hub-row').find((r) => r.dataset.page === 'data')
+    .querySelector('.hub-row__sum');
+  try {
+    const held = gatedKv(Date.now() - 60_000);
+    const later = await mount({}, { records: rides, kv: held.kv });
+    assert.equal(dataLine(later).textContent, 'Last backup: never', 'records loaded, "Later" still being read');
+    assert.equal(dataLine(later).classList.contains('is-warn'), false);
+    held.open();
+    await tick();
+    assert.equal(dataLine(later).classList.contains('is-warn'), false, 'a Later given a minute ago holds');
+    later.unmount();
+    const none = gatedKv(null);
+    const due = await mount({}, { records: rides, kv: none.kv });
+    assert.equal(dataLine(due).classList.contains('is-warn'), false, 'nothing said before "Later" is known');
+    none.open();
+    await tick();
+    assert.equal(dataLine(due).textContent, 'Backup due', 'then the warning, once');
+    assert.equal(dataLine(due).classList.contains('is-warn'), true);
+    due.unmount();
+  } finally {
+    globalThis.document = keep;
+  }
+});
+
 test('view: Settings › Strength — the sheet\'s rows save the same settings; rests in m:ss; weight steps by units', async () => {
   const keep = globalThis.document;
   try {
@@ -797,6 +852,13 @@ test('view: Height and Strength days open their steppers; Pedalling beat and Ful
   } finally {
     globalThis.document = keep;
   }
+});
+
+test('css (2.1 check): a value with no space (a 30-character name) wraps inside its row, never over the help line', () => {
+  const css = read('css/hub.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\.hub-page \.list-row__value \{[^}]*min-width: 0;[^}]*overflow-wrap: anywhere;/);
+  assert.match(css, /\.hub-page \.list-row__value > span \{[^}]*min-width: 0;/);
+  assert.equal(LIMITS.nameLength, 30, 'the longest name the Name sheet takes');
 });
 
 test('source: the 2.0 flows the other tests pin stay as they were (one backup, the restore, delete all)', () => {
