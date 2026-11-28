@@ -1,8 +1,8 @@
 // What's new and "What do you have at home?" (2.0 H9; UX_SPEC §5.13, §9.21, §9.27, PLAN §4.2, §4.10):
 // - mountWhatsNew(): the one-time card on Ride home — 2.1: "New: your own workouts" + Show me (2.0's was "New: workouts
 //   with your body weight and bands" + Open Workouts) — after the 1.1 cards, never during an activity, closable,
-//   remembered per release in localStorage 'momentum.ui' (`whatsNew: { '2.1': <closed at> }`; opening the Workouts tab
-//   counts as seen). ride-home.js gives it a slot that
+//   remembered per release in localStorage 'momentum.ui' (`whatsNew: { '2.1': <closed at> }`, written by its ✕ or
+//   Show me). ride-home.js gives it a slot that
 //   follows the cards (its one-line hook); the card fills the slot or leaves it empty (an empty slot takes no room).
 // - mountKitCard() / openKitSheet(): the first-visit card of the Workouts tab and the ⋯ menu's My equipment sheet —
 //   the chips Mat · Chair · Bands · Mini-band · Dumbbells · Kettlebell · Door anchor · Nothing, which fill My
@@ -84,7 +84,8 @@ export function whatsNewDue({ ui = null, release, active = false }) {
 }
 
 /**
- * Remember a release's card as seen (its ✕, its Open Workouts, a visit of the Workouts tab).
+ * Remember a release's card as seen: its ✕ or its Show me. (2.0 also counted a visit of the Workouts tab, the place
+ * its card pointed to; 2.1's card tells of more, so a visit no longer closes it.)
  * @param {{ release?: string, now?: number, storage?: Storage|null }} [opts]
  * @returns {object} the merged memory
  */

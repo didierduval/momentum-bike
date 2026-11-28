@@ -234,14 +234,16 @@ const viewHead = (backLabel, title, onBack) => {
 // ---- the sheet -------------------------------------------------------------------------------------------------
 
 /**
- * Open Settings › Goals › My workouts (UX §7.25). Saves go through `save` (the Settings view's, which reports a failed
- * save) or ctx.saveSettings. "Ride" makes the workout the next ride's goal (ctx.setGoal, so the recorder takes it at
- * once) and goes to Ride home.
+ * Open My bike workouts (UX §7.25; 2.1: from the Workouts tab, titled `wt.mine.bike` as its button). Saves go through
+ * `save` (a caller's own, which reports a failed save) or ctx.saveSettings. "Ride" makes the workout the next ride's
+ * goal (ctx.setGoal, so the recorder takes it at once) and goes to Ride home.
  * @param {object} ctx app context: settings, saveSettings, setGoal, ui, router, events, recorder
- * @param {{ save?: (patch: object) => any }} [deps]
- * @returns {() => void} close everything (the Settings view calls it when it goes; an unsaved draft is kept)
+ * @param {{ save?: (patch: object) => any, startNew?: boolean }} [deps] startNew (2.1, [+] New › Bike workout): open
+ *   on the editor with a new workout, as the list's New workout does — unless a draft the app put aside comes back,
+ *   or the list is full (the list then says so)
+ * @returns {() => void} close everything (the Workouts view calls it when it goes; an unsaved draft is kept)
  */
-export function openMyWorkouts(ctx, { save: saveWith } = {}) {
+export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
   const S = () => ctx.settings ?? {};
   const mine = () => (Array.isArray(S().training?.custom) ? S().training.custom : []);
   const rider = () => ({ base: S().bike?.level, levels: S().bike?.levels });
@@ -831,7 +833,7 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
   const openBase = (initialFocus) => {
     st.open = true;
     st.close = ctx.ui.sheet([listView, libView, edView], {
-      title: t('set.goals.workouts'), cls: 'sheet--workouts', base: true, actions: [listFoot, edFoot], initialFocus,
+      title: t('wt.mine.bike'), cls: 'sheet--workouts', base: true, actions: [listFoot, edFoot], initialFocus,
       onClose: onBaseClose,
     });
     const footer = edFoot.parentElement;
@@ -908,6 +910,12 @@ export function openMyWorkouts(ctx, { save: saveWith } = {}) {
     renderList();
     showEditor(null);
     openBase(ed.head.back);
+  } else if (startNew && !D.isFull(mine())) {
+    // [+] New › Bike workout (2.1): the editor at once, on a new workout; its Back leads to the list
+    renderList();
+    startDraft(D.blankDraft(), true);
+    showEditor(null);
+    openBase(nameInput);
   } else {
     renderList();
     show('list');

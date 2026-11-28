@@ -25,7 +25,7 @@ import { PLANS } from '../../core/plans.js';
 import { isFull } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
-import { dismissKitToast, kitCard, markWhatsNewSeen, readUiMemory, writeUiMemory } from '../whats-new.js';
+import { dismissKitToast, kitCard, readUiMemory, writeUiMemory } from '../whats-new.js';
 import { openEquipmentSheet } from '../equipment-sheet.js';
 import { openMyExercises } from '../my-exercise-sheet.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
@@ -34,7 +34,7 @@ import { openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import {
   bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
-  filterByKind, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
+  filterByKind, fitsBasis, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
 } from '../workouts-model.js';
 
 /** The editor's address for a new strength workout (UX §5.15). */
@@ -105,7 +105,8 @@ class WorkoutsView {
     this.closers = new Set();
     this.started = false;   // a play button worked: this page is on its way out
     this.st = { kind: this.route.kind, chip: 'all', search: '', equip: new Set(), areas: new Set() };
-    markWhatsNewSeen();   // the tab has been found: Ride home's what's-new card has done its job
+    // 2.1: a visit no longer closes Ride home's what's-new card (only its ✕ and Show me do): 2.0's card pointed only
+    // to this tab, 2.1's also tells of Settings' nine pages, and an update that lands here would lose it unseen
     this.build();
     this.render();
     const ev = ctx.events;
@@ -162,9 +163,7 @@ class WorkoutsView {
     const active = globalThis.document?.activeElement;
     const inside = !!(active && this.page.contains(active));
     const fk = inside ? active.dataset?.fk ?? null : null;
-    const top = this.page.scrollTop;
-    this.render();
-    this.page.scrollTop = top;
+    this.renderInPlace();
     if (!inside) return;
     const again = fk ? this.page.querySelector(`[data-fk="${CSS.escape(fk)}"]`) : null;
     (again ?? this.page.querySelector('h1'))?.focus?.({ preventScroll: true });
@@ -176,6 +175,16 @@ class WorkoutsView {
     else if (section === 'library') this.renderLibrary();
     else if (section === 'exercises') this.renderExercises();
     else this.renderRoot();
+  }
+
+  /** Draw again where the rider is: the page's scroll place and each chip row's (2.1). A drawing builds the chip rows
+   * anew at their start, so the chip he had scrolled to and pressed would slide out of sight. */
+  renderInPlace() {
+    const top = this.page.scrollTop;
+    const lefts = [...this.page.querySelectorAll('.chips')].map((row) => row.scrollLeft);
+    this.render();
+    this.page.scrollTop = top;
+    this.page.querySelectorAll('.chips').forEach((row, i) => { if (lefts[i]) row.scrollLeft = lefts[i]; });
   }
 
   // ---- shared parts ----
@@ -201,7 +210,7 @@ class WorkoutsView {
       'aria-label': t('equipSheet.onlyMine'), 'aria-describedby': 'wt-only-sub', dataset: { fk: 'only-mine' },
       onClick: () => {
         writeUiMemory({ onlyMine: !this.onlyMine() });
-        this.render();
+        this.renderInPlace();
         this.page.querySelector('[data-fk="only-mine"]')?.focus?.({ preventScroll: true });
       } }, h('span', { class: 'switch__thumb' }));
     const row = h('div', { class: 'list-row list-row--static sed-switch' },
@@ -392,15 +401,15 @@ class WorkoutsView {
       const rows = this.model().sections.find((s) => s.id === 'library')?.rows ?? [];
       const chips = libraryChips(rows);
       if (!chips.includes(this.st.chip)) this.st.chip = 'all';
-      // 2.1: "Only what I have" — the workouts My equipment has everything for
-      const equipment = this.lib()?.equipment ?? null;
-      const shown = filterByKind(rows, this.st.chip).filter((r) => !this.onlyMine() || workoutFits(r.equipment, equipment));
+      // 2.1: "Only what I have" — the workouts My equipment has everything for (body weight only before he says)
+      const basis = fitsBasis(this.lib()?.equipment ?? null);
+      const shown = filterByKind(rows, this.st.chip).filter((r) => !this.onlyMine() || workoutFits(r.equipment, basis));
       parts.push(
         chips.length > 2 && h('div', { class: 'chips wt-chips', role: 'group', 'aria-label': t('exc.filter.equip') },
           chips.map((c) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(c === this.st.chip),
             dataset: { fk: `chip-${c}` }, onClick: () => {
               this.st.chip = c;
-              this.render();
+              this.renderInPlace();   // the row stays where he scrolled it, the chip he pressed in sight
               this.page.querySelector(`[data-fk="chip-${c}"]`)?.focus?.({ preventScroll: true });
             } }, t(c === 'all' ? 'wt.filter.all' : `equip.${c}`)))),
         this.onlyMineRow(),
@@ -443,11 +452,12 @@ class WorkoutsView {
     this.renderGrid(grid, count);
   }
 
-  /** The catalogue's exercises as the filters leave them: "Only what I have" (2.1), then the chips and the search. */
+  /** The catalogue's exercises as the filters leave them: "Only what I have" (2.1; body weight only before My
+   * equipment says anything), then the chips and the search. */
   shownExercises() {
     const all = this.catalogue();
-    const equipment = this.lib()?.equipment ?? null;
-    return this.onlyMine() ? all.filter((x) => exerciseFits(x, equipment)) : all;
+    const basis = fitsBasis(this.lib()?.equipment ?? null);
+    return this.onlyMine() ? all.filter((x) => exerciseFits(x, basis)) : all;
   }
 
   renderGrid(grid, count) {
@@ -538,7 +548,8 @@ class WorkoutsView {
     } }));
   }
 
-  /** [+] New (2.1): a strength workout (the editor asks how it should run) or a bike workout (the D21 sheet). */
+  /** [+] New (2.1): a strength workout (the editor asks how it should run) or a bike workout (the D21 sheet, open on
+   * its editor with a new one). */
   openNew() {
     const { h } = this;
     const ctx = this.ctx;
@@ -553,7 +564,8 @@ class WorkoutsView {
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       row('new-strength', 'dumbbell', 'sed.new.strength', full ? 'sed.full' : 'sed.new.strengthSub',
         () => ctx.router.go(NEW_STRENGTH), full),
-      row('new-bike', 'workout', 'sed.new.bike', 'sed.new.bikeSub', () => this.track(openMyWorkouts(ctx)))),
+      row('new-bike', 'workout', 'sed.new.bike', 'sed.new.bikeSub',
+        () => this.track(openMyWorkouts(ctx, { startNew: true })))),
     { title: t('sed.new.title'), cls: 'sheet--wt-new' }));
     return close;
   }

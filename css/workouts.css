@@ -35,6 +35,9 @@
 .wt-row__title { font-weight: var(--fw-medium); hyphens: auto; }
 .wt-row__meta { overflow-wrap: anywhere; }
 .wt-row__tag { align-self: flex-start; margin-top: 4px; }
+/* 2.1: the "needs …" tag wraps inside the row's text column, however long its list or its language (a .tag never
+   wraps on its own); the short intensity tag beside it stays on one line. */
+.wt-row__tags > .wt-row__needs { display: inline-block; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 /* A " · " line wraps at its separators: each part stays whole while it fits the line (js dotParts()). */
 .wt-part { display: inline-block; max-width: 100%; }
 .wt-row__play { flex: none; color: var(--c-text-1); }
@@ -91,7 +94,8 @@
 .wp-head { font-size: 17px; font-weight: var(--fw-bold); line-height: 1.3; }
 .wp-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .wp-tag--intensity { background: var(--c-brand-soft); color: var(--c-brand-text); }
-.wp-note { font-size: 15px; line-height: 1.45; color: var(--c-text-2); hyphens: auto; }
+/* An own workout's note keeps the rider's line breaks (2.1); a library note has none. */
+.wp-note { font-size: 15px; line-height: 1.45; color: var(--c-text-2); white-space: pre-line; hyphens: auto; }
 .wp-note.is-clamped { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
                       line-clamp: 3; }
 .wp-more { align-self: flex-start; margin: -10px 0 -4px -8px; }
