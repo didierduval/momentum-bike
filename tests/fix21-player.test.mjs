@@ -11,7 +11,7 @@ import { strengthWorkoutById } from '../js/core/strength-library.js';
 import { itemTarget, resolveLoads } from '../js/core/strength.js';
 import { validateEquipment } from '../js/core/library.js';
 import { StrengthRecorder } from '../js/train/strength-run.js';
-import { loadChoices } from '../js/ui/strength-live.js';
+import { loadChoices, playerModel } from '../js/ui/strength-live.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const T0 = Date.UTC(2026, 10, 28, 9, 0, 0);
@@ -184,6 +184,23 @@ test('loadChoices: a set with no load, or nothing logged, offers nothing; imperi
   const plain = { ...KIT, bands: [{ id: 'b1', level: 3, colour: null, label: '' }] };
   const t3 = loadChoices({ ex: 'banded-squat', kg: null, band: { level: 3, colour: null } }, { equipment: plain });
   assert.deepEqual([labels(t3.own), labels(t3.levels).filter(([, p]) => p)], [[['Medium band', true]], []]);
+});
+
+test('the "what you did" chip reads a pair as a pair, as the picker it opens does (D-player check)', () => {
+  // a logged set keeps no pair of its own (its target says it): the chip read "8 kg" over a picker of "2 × 8 kg"
+  const r = run('st-dumbbell');
+  const chip = () => playerModel(r.e.stats(), { workout: r.e.workout }).did.load;
+  const pressed = () => r.choices().own.filter((x) => x.pressed).map((x) => x.label);
+  r.until(restAfter('goblet-squat'));
+  assert.deepEqual([chip(), pressed()], ['10 kg', ['10 kg']], 'one dumbbell');
+  r.until(restAfter('dumbbell-floor-press'));
+  assert.deepEqual([chip(), pressed()], ['2 × 8 kg', ['2 × 8 kg']], 'a pair');
+  r.e.fixLast(r.choices().own[3].what);
+  assert.deepEqual([chip(), pressed()], ['2 × 10 kg', ['2 × 10 kg']], 'a pick keeps the pair');
+  // a band, as before
+  const b = run('st-band-lower');
+  b.until(restAfter('banded-glute-bridge'));
+  assert.equal(playerModel(b.e.stats(), { workout: b.e.workout }).did.load, 'Blue · Medium');
 });
 
 test('the view offers what loadChoices() says: no list of its own, no band id (js/ui/views/train.js)', () => {

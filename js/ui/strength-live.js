@@ -731,7 +731,9 @@ function didRow(s, phase, { units, names, layout, back }) {
     mode: timed ? 'time' : 'reps', value,
     text: timed ? fmtDuration(value) : count.value, unit: timed ? '' : count.unit,
     min: 0, max, step: timed ? P.secStep : 1,
-    load: loadText(e, units),
+    // a logged set keeps no pair of its own, its target does ("2 × 8 kg", as the next-up card and the picker read it)
+    load: loadText({ kg: e.kg, band: e.band, pair: typeof e.pair === 'boolean' ? e.pair : e.target?.pair === true },
+      units),
     skipped: e.status === 'skipped', away: e.away === true, status: typeof e.status === 'string' ? e.status : 'done',
     less: { aria: t(timed ? 'sp.sr.lessSec' : 'sp.sr.fewer'), enabled: live && value > 0 },
     more: { aria: t(timed ? 'sp.sr.moreSec' : 'sp.sr.more'), enabled: live && value < max },

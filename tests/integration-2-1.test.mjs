@@ -28,7 +28,7 @@ function engine(id, defaults = {}) {
       assert.ok(pred(e.stats()), 'reached');
       return this;
     },
-    m() { return playerModel(e.stats(), { workout: e.workout }); },
+    m(opts = {}) { return playerModel(e.stats(), { workout: e.workout, ...opts }); },
   };
 }
 
@@ -113,8 +113,14 @@ test('each side in the player: the stage and the next-up still work the named si
   assert.deepEqual([r.m().side, r.m().stage.mirror], ['R', false]);
   assert.equal(exerciseById('hamstring-stretch').view, 'side');
 
-  // the side plank, held on its left forearm: left as drawn, right mirrored (the switch shows the right side's)
+  // the side plank, held on its left forearm: left as drawn — also the rest's next-up still before it and, in
+  // landscape, the stage that shows it (D-player check: the walk below cannot tell a figure looked up from one left
+  // out, both read as drawn on their right) — right mirrored (the switch shows the right side's)
   const c = engine('st-core-10');
+  c.until((s) => s.phase === 'rest' && s.next?.ex === 'side-plank' && s.next.side === 'L');
+  assert.deepEqual([c.m().nextUp.ex, c.m().nextUp.mirror], ['side-plank', false]);
+  const wide = c.m({ width: 844, height: 390 }).stage;
+  assert.deepEqual([wide.show, wide.fig, wide.mirror], [true, 'side-plank', false]);
   c.until(work('side-plank', 'L'));
   assert.deepEqual([c.m().side, c.m().stage.mirror], ['L', false]);
   c.until((s) => s.phase === 'switch');
@@ -127,6 +133,8 @@ test('each side in the player: the stage and the next-up still work the named si
   const b = engine('st-band-lower', { repSets: 'auto' });
   b.until((s) => s.phase === 'rest' && s.next?.ex === 'banded-lateral-walk' && s.next.side === 'L', 1500);
   assert.deepEqual([b.m().nextUp.ex, b.m().nextUp.mirror], ['banded-lateral-walk', true]);
+  assert.deepEqual([b.m({ width: 844, height: 390 }).stage.show, b.m({ width: 844, height: 390 }).stage.mirror],
+    [true, true]);
   b.until(work('banded-lateral-walk', 'L'), 1500);
   assert.deepEqual([b.m().side, b.m().sideLabel, b.m().stage.mirror], ['L', 'Left', true]);
   b.until((s) => s.phase === 'switch' && s.next?.ex === 'banded-lateral-walk', 1500);
