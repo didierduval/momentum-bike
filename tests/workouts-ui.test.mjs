@@ -644,7 +644,7 @@ test('the ⋯ menu\'s My equipment sheet: the answer pressed, Done waits for a c
 // ---- what's new --------------------------------------------------------------------------------------------------------
 
 test('what\'s new: due once per release, never during an activity; closing, opening Workouts or a visit remembers it', () => {
-  assert.equal(WHATS_NEW_RELEASE, '2.0');
+  assert.equal(WHATS_NEW_RELEASE, '2.1', '2.1 shows its own card');
   assert.equal(whatsNewDue({ ui: {}, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: null, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: {}, release: '2.0', active: true }), false);
@@ -653,14 +653,18 @@ test('what\'s new: due once per release, never during an activity; closing, open
   assert.equal(whatsNewDue({ ui: {}, release: '' }), false);
   const storage = memoryStorage({ 'momentum.ui': JSON.stringify({ cmLevel: 9, swipeHints: 2 }) });
   const merged = markWhatsNewSeen({ now: NOW, storage });
-  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '2.0': NOW } }, "Ride home's own memory is kept");
-  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '2.0': NOW }, 'the first time stays');
-  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '2.0': NOW }, kitClosed: 3 });
+  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '2.1': NOW } }, "Ride home's own memory is kept");
+  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '2.1': NOW }, 'the first time stays');
+  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '2.1': NOW }, kitClosed: 3 });
+  // a rider who closed 2.0's card sees 2.1's once (2.1 integration)
+  const closed20 = memoryStorage({ 'momentum.ui': JSON.stringify({ whatsNew: { '2.0': NOW - 1 } }) });
+  assert.equal(whatsNewDue({ ui: readUiMemory(closed20), release: WHATS_NEW_RELEASE }), true);
+  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed20 }).whatsNew, { '2.0': NOW - 1, '2.1': NOW });
   assert.deepEqual(readUiMemory(memoryStorage({ 'momentum.ui': 'not json' })), {});
   assert.deepEqual(readUiMemory(null), {});
 });
 
-test('the Ride home card: title, body, Open Workouts (goes there) and close, both remembered; none while a workout runs', () => {
+test('the Ride home card: title, body, Show me (opens Workouts) and close, both remembered; none while a workout runs', () => {
   const dom = fakeDom();
   const storage = memoryStorage();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -674,8 +678,9 @@ test('the Ride home card: title, body, Open Workouts (goes there) and close, bot
     assert.equal(el.kids.length, 1);
     const card = el.kids[0];
     assert.match(card.props.class, /\bwhatsnew\b/);
-    assert.equal(dom.textOf(card).includes(t('new.workouts.title')), true);
-    assert.equal(dom.textOf(card).includes(t('new.workouts.body')), true);
+    assert.equal(dom.textOf(card).includes(t('new.v21.title')), true);
+    assert.equal(dom.textOf(card).includes(t('new.v21.body')), true);
+    assert.equal(dom.textOf(card).includes(t('new.v21.open')), true);
     dom.all(card).find((n) => n.dataset?.fk === 'whatsnew-open').click();
     assert.deepEqual(went, ['#/workouts']);
     assert.equal(el.kids.length, 0);
@@ -690,7 +695,7 @@ test('the Ride home card: title, body, Open Workouts (goes there) and close, bot
     mountWhatsNew(closing, ctx);
     dom.all(closing.kids[0]).find((n) => n.dataset?.fk === 'whatsnew-close').click();
     assert.equal(closing.kids.length, 0);
-    assert.ok(readUiMemory(storage).whatsNew['2.0'] > 0);
+    assert.ok(readUiMemory(storage).whatsNew['2.1'] > 0);
   } finally {
     if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
     else delete globalThis.localStorage;

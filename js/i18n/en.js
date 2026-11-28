@@ -2369,10 +2369,10 @@ export const STRINGS = Object.freeze({
   'wp.start': 'Start workout',
   'wp.missing': "This workout isn't on this phone.",
   'wp.toWorkouts': 'Open Workouts',
-  // What's new on Ride home (js/ui/whats-new.js, UX §9.27): once per release.
-  'new.workouts.title': 'New: workouts with your body weight and bands',
-  'new.workouts.body': 'Ready-made workouts and exercises with moving figures, in the new Workouts tab.',
-  'new.workouts.open': 'Open Workouts',
+  // What's new on Ride home (js/ui/whats-new.js, UX §9.27): once per release (2.1's card, written at the integration).
+  'new.v21.title': 'New: your own workouts',
+  'new.v21.body': 'Build workouts and exercises of your own, list your equipment — and find Settings in nine pages.',
+  'new.v21.open': 'Show me',
   // ── end H9 ──
 
   // ── 2.0 · H10 Log screens (UX §9.25) ──

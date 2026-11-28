@@ -1073,7 +1073,7 @@ class DetailView {
     const card = h('section', { class: 'card stack' }, h('p', null, t('nudge.profile')));
     card.append(h('div', { class: 'row' },
       h('button', {
-        class: 'btn btn--sm', type: 'button', onClick: () => this.ctx.router.go('#/settings?section=you'),
+        class: 'btn btn--sm', type: 'button', onClick: () => this.ctx.router.go('#/settings?section=profile'),
       }, t('nudge.add')),
       h('button', { class: 'btn btn--text', type: 'button', onClick: () => { this.showNudge = false; card.remove(); } },
         t('common.later'))));

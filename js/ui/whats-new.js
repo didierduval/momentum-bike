@@ -1,7 +1,8 @@
 // What's new and "What do you have at home?" (2.0 H9; UX_SPEC §5.13, §9.21, §9.27, PLAN §4.2, §4.10):
-// - mountWhatsNew(): the one-time card on Ride home — "New: workouts with your body weight and bands" + Open Workouts
-//   — after the 1.1 cards, never during an activity, closable, remembered per release in localStorage 'momentum.ui'
-//   (`whatsNew: { '2.0': <closed at> }`; opening the Workouts tab counts as seen). ride-home.js gives it a slot that
+// - mountWhatsNew(): the one-time card on Ride home — 2.1: "New: your own workouts" + Show me (2.0's was "New: workouts
+//   with your body weight and bands" + Open Workouts) — after the 1.1 cards, never during an activity, closable,
+//   remembered per release in localStorage 'momentum.ui' (`whatsNew: { '2.1': <closed at> }`; opening the Workouts tab
+//   counts as seen). ride-home.js gives it a slot that
 //   follows the cards (its one-line hook); the card fills the slot or leaves it empty (an empty slot takes no room).
 // - mountKitCard() / openKitSheet(): the first-visit card of the Workouts tab and the ⋯ menu's My equipment sheet —
 //   the chips Mat · Chair · Bands · Mini-band · Dumbbells · Kettlebell · Door anchor · Nothing, which fill My
@@ -13,7 +14,7 @@
 import { t } from './strings.js';
 
 /** The release whose card this module shows. */
-export const WHATS_NEW_RELEASE = '2.0';
+export const WHATS_NEW_RELEASE = '2.1';
 
 /** Per-device UI memory (the key of ride-home.js UI_KEY; merged, never replaced). */
 const UI_KEY = 'momentum.ui';
@@ -136,13 +137,13 @@ export function mountWhatsNew(el, ctx) {
   el.replaceChildren(h('section', { class: 'card card--accent whatsnew', 'aria-labelledby': titleId },
     h('span', { class: 'whatsnew__ic', 'aria-hidden': 'true' }, icon('dumbbell')),
     h('div', { class: 'whatsnew__text' },
-      h('h2', { class: 'whatsnew__title', id: titleId }, t('new.workouts.title')),
-      h('p', null, t('new.workouts.body'))),
+      h('h2', { class: 'whatsnew__title', id: titleId }, t('new.v21.title')),
+      h('p', null, t('new.v21.body'))),
     h('button', { class: 'icon-btn whatsnew__close', type: 'button', 'aria-label': t('common.close'),
       dataset: { fk: 'whatsnew-close' }, onClick: close }, icon('close')),
     h('div', { class: 'whatsnew__actions' },
       h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'whatsnew-open' }, onClick: open },
-        t('new.workouts.open')))));
+        t('new.v21.open')))));
   return () => {};
 }
 

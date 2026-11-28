@@ -2846,9 +2846,10 @@ PLANS
   this phone (`momentum.ui` `kitClosed`). In 2.0 the answer feeds the workout page's "Needs …" line; band colours and
   weights come with My equipment in 2.1.
 - **What's new on Ride home** (§9.27, PLAN §4.10): one `.card.card--accent.whatsnew` in the slot after the recap,
-  backup and plan cards — "New: workouts with your body weight and bands", a line, "Open Workouts" (`.btn--sm`; the
-  bike card keeps Ride home's one primary) and ✕. Never during a ride or a workout; once per release
-  (`momentum.ui` `whatsNew: { '2.0': … }`), closed by ✕, by Open Workouts or by any visit of the Workouts tab.
+  backup and plan cards — in 2.1 "New: your own workouts", a line, "Show me" (`.btn--sm`, it opens the Workouts tab;
+  the bike card keeps Ride home's one primary) and ✕. Never during a ride or a workout; once per release
+  (`momentum.ui` `whatsNew: { '2.1': … }`; 2.0's card was its own), closed by ✕, by Show me or by any visit of the
+  Workouts tab.
 
 **Sub-lists** (`.topbar` back · title; the Workouts tab stays current; Back without history → `#/workouts`):
 - `?section=mine` — My workouts: every one of your own (2.0: the bike workouts, D21's order), the lead
@@ -7158,13 +7159,14 @@ row's value.
 
 ### 9.27 What's new (2.0)
 The H9 block's one-time card on Ride home (§5.13, PLAN §4.10; `js/ui/whats-new.js`): once per release, never during
-a ride or a workout; its ✕ is named "Close" (`common.close`).
+a ride or a workout; its ✕ is named "Close" (`common.close`). 2.1 replaces 2.0's card ("New: workouts with your body
+weight and bands" · Open Workouts) with its own; "Show me" opens the Workouts tab.
 
 | Key | Text |
 |---|---|
-| `new.workouts.title` | New: workouts with your body weight and bands |
-| `new.workouts.body` | Ready-made workouts and exercises with moving figures, in the new Workouts tab. |
-| `new.workouts.open` | Open Workouts |
+| `new.v21.title` | New: your own workouts |
+| `new.v21.body` | Build workouts and exercises of your own, list your equipment — and find Settings in nine pages. |
+| `new.v21.open` | Show me |
 
 ---
 

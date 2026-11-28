@@ -8,7 +8,7 @@
 // the plan sheet open over it); `?ex=<id>` opens the exercise sheet over the page. A strength row opens its workout
 // page (#/workout/<id>); its play button starts the workout at once (ctx.train.start, refused while another activity
 // runs); a bike row opens today's Workouts sheet at its steps, and its play button makes it the next ride's goal. The
-// Settings rows of My workouts and Training plan stay until 2.1. Lists, filters and words: ../workouts-model.js (pure);
+// Settings rows of My workouts and Training plan moved here in 2.1. Lists, filters and words: ../workouts-model.js (pure);
 // styles css/workouts.css. The view reaches the app only through `ctx`.
 // 2.1 (H5; UX §5.15): [+] New (a strength workout in the editor, #/edit/new?kind=strength; a bike workout in the D21
 // sheet), "+ New workout" under My workouts, your own strength workouts first in My workouts (the 50 cap said there),
@@ -596,7 +596,7 @@ class WorkoutsView {
       // 2.1: My equipment's own sheet (2.0 opened the chips of "What do you have at home?"), your own exercises
       row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openEquipmentSheet(ctx))),
       row('menu-own', 'edit', 'myex.menu', () => this.track(openMyExercises(ctx))),
-      row('menu-counting', 'info', 'wt.menu.counting', () => this.track(ctx.ui?.explain?.('weeklyGoal')))),
+      row('menu-counting', 'info', 'wt.menu.counting', () => this.track(ctx.ui?.explain?.('counting')))),
     { title: t('tab.workouts'), cls: 'sheet--wt-menu' }));
     return close;
   }
