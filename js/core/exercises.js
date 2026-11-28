@@ -156,7 +156,7 @@ export const CATALOGUE = frozen([
     easier: null, harder: null, fig: 'calf-raise', view: 'side', since: '2.1' },
   { id: 'burpee', equip: 'none', equipAlt: [], props: [], area: ['full', 'cardio'], pattern: 'cardio',
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 10] },
-    tempo: { down: 2, up: 2, hold: 0 }, met: 8.0,                   // 02020 calisthenics (burpees), vigorous effort
+    tempo: { down: 1, up: 2, hold: 0 }, met: 8.0,                   // 02020 calisthenics (burpees), vigorous effort
     easier: 'mountain-climber', harder: null, fig: 'burpee', view: 'side', since: '2.1' },
   { id: 'cat-cow-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back'], pattern: 'stretch',
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 1, reps: 8, sec: null, restSec: 15, range: [8, 10] },

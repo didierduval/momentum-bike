@@ -1004,7 +1004,7 @@ tips, spoken forms and the library's names and notes are copy keys (UX_SPEC §9.
 EQUIPMENT = ['none', 'band', 'miniband', 'dumbbell', 'kettlebell']   PROPS = ['mat', 'chair', 'wall', 'door', 'bench', 'towel']
 AREAS = ['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core', 'full', 'cardio', 'mobility']
 PATTERNS = ['squat', 'hinge', 'lunge', 'push', 'pull', 'press', 'plank', 'carry', 'jump', 'core', 'stretch', 'cardio']
-CATALOGUE      // frozen all the way down: the 2.0 block (20, the build plan's §8.4 order), then the 2.1 block (empty)
+CATALOGUE      // frozen all the way down: the 2.0 block (20, the build plan's §8.4 order), then the 2.1 block (16, the build plan's §8.4 order)
   { id, equip, equipAlt, props, area, pattern, mode: 'reps' | 'time', perSide, load: 'body' | 'band' | 'weight',
     dose: { sets, reps | null, sec | null, restSec, range: [low, high] },   // range: the usual reps (or seconds) a set
     tempo: { down, up, hold },   // seconds a rep: figure cycle, estimate, auto rep sets; a hold { 0, 0, 3 }, cardio
@@ -1012,7 +1012,7 @@ CATALOGUE      // frozen all the way down: the 2.0 block (20, the build plan's �
     met,                         // 2011 Compendium of Physical Activities (code below); kcal from it is always "est."
     easier, harder,              // §8.4 ids or null; a later release's id shows once that exercise exists
     fig, view: 'side' | 'front', // fig = the exercise's own id: the figure helpers' pose id (js/figure/poses*.js)
-    since: '2.0' }
+    since: '2.0' | '2.1' }
 exerciseById(id) → the frozen entry | null
 searchExercises(query, { exercises = CATALOGUE, nameOf, locale = 'en' }) → a new array of the same entries: every
   word of the query in the name (accents, case, spaces and dashes ignored: "epaule", "pushup", "band press"), sorted
@@ -1026,7 +1026,9 @@ validateOwnExercise(raw) → OwnExercise | null   // 2.1 (own exercises; PLAN §
   ≤ 80; note ≤ 200 (line breaks kept); unknown fields dropped
 // js/core/strength-library.js
 STRENGTH_LIBRARY   // frozen: StrengthWorkout { id: 'st-…', name: null, note: '', lang: 'en', source: 'library',
-                   //   intensity, blocks: [one main block], exercises: [] } — every item with all eight fields
+                   //   intensity, blocks: [one main block; Kettlebell 15 has two, intervals then sets], exercises: [] } — every
+                   //   item with all eight fields; a library item's load is a band level for a band or mini-band
+                   //   exercise and a kg hint ({ kg, pair }) for a weight exercise
 strengthWorkoutById(id) → the frozen workout | null
 ```
 
@@ -1052,13 +1054,31 @@ strengthWorkoutById(id) → the frozen workout | null
 | band-chest-press | band · door | chest · push | reps · 3 × 12 (10–15), 60 s | 2-1-0 | 3.5 · 02054 | — · dumbbell-floor-press | side |
 | band-overhead-press | band | shoulders · press | reps · 3 × 10 (10–12), 60 s | 2-1-0 | 3.5 · 02054 | — · standing-dumbbell-press | side |
 | band-bicep-curl | band | arms · pull | reps · 3 × 12 (12–15), 45 s | 2-1-0 | 3.5 · 02054 | — · bicep-curl | side |
+| calf-raise | none | legs · squat | reps · 3 × 15 (15–20), 30 s | 2-1-1 | 3.5 · 02030 | — · — | side |
+| burpee | none | full, cardio · cardio | reps · 3 × 8 (6–10), 60 s | 1-2-0 | 8.0 · 02020 | mountain-climber · — | side |
+| cat-cow-stretch | none · mat | mobility, back · stretch | reps · 1 × 8 (8–10), 15 s | 3-3-0 | 2.3 · 02101 | — · — | side |
+| worlds-greatest-stretch | none · mat | mobility, legs, back · stretch | reps each side · 1 × 4 (4–5), 15 s | 2-2-2 | 2.3 · 02101 | kneeling-hip-flexor-stretch · — | side |
+| kneeling-hip-flexor-stretch | none · mat | mobility, legs · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · worlds-greatest-stretch | side |
+| hamstring-stretch | none · mat | mobility, legs · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| banded-squat | band | legs, glutes · squat | reps · 3 × 12 (12–15), 60 s | 2-1-0 | 3.5 · 02054 | bodyweight-squat · goblet-squat | side |
+| banded-glute-bridge | miniband · mat | glutes, legs · hinge | reps · 3 × 15, 45 s | 1-1-2 | 3.5 · 02054 | glute-bridge · — | side |
+| banded-lateral-walk | miniband | glutes, legs · squat | reps each side · 2 × 10 (10–12), 45 s | 1-1-0 | 3.5 · 02054 | — · — | front |
+| goblet-squat | dumbbell or kettlebell | legs, glutes · squat | reps · 3 × 10 (8–12), 60 s | 2-1-0 | 5.0 · 02052 | banded-squat · — | side |
+| dumbbell-romanian-deadlift | dumbbell | legs, glutes · hinge | reps · 3 × 10 (8–12), 90 s | 2-1-0 | 3.5 · 02054 | glute-bridge · kettlebell-swing | side |
+| one-arm-dumbbell-row | dumbbell · chair | back · pull | reps each side · 3 × 10 (8–12), 60 s | 2-1-0 | 3.5 · 02054 | banded-row · — | side |
+| dumbbell-floor-press | dumbbell · mat | chest, arms · push | reps · 3 × 10 (8–12), 60 s | 2-1-0 | 3.5 · 02054 | band-chest-press · — | side |
+| standing-dumbbell-press | dumbbell | shoulders · press | reps · 3 × 8 (8–10), 60 s | 2-1-0 | 3.5 · 02054 | band-overhead-press · — | side |
+| bicep-curl | dumbbell | arms · pull | reps · 3 × 10 (10–12), 45 s | 2-1-0 | 3.5 · 02054 | band-bicep-curl · — | side |
+| kettlebell-swing | kettlebell | glutes, legs, cardio · hinge | reps · 5 × 10 (10–15), 45 s | 1-1-0 | 8.0 · 02040 | dumbbell-romanian-deadlift · — | side |
 
 Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
 light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance
-training, multiple exercises, 8–15 repetitions (3.5) · 12025 jogging, in place (8.0). The three cardio patterns
-(mountain climber, jumping jack, high knees) never make a strength day (CONTRACT_CHANGES §5.10).
+training, multiple exercises, 8–15 repetitions (3.5) · 12025 jogging, in place (8.0) · 02040 circuit training,
+including kettlebells, vigorous (8.0) · 02052 resistance training, squats (5.0) · 02101 stretching, mild (2.3). The
+cardio pattern (mountain climber, jumping jack, high knees, burpee) and the stretch pattern (cat-cow, world's greatest
+stretch, kneeling hip flexor stretch, hamstring stretch) never make a strength day (CONTRACT_CHANGES §5.10).
 
-The library of 2.0 (the build plan §3.5; R3: the fourth is Band upper body). Each minute figure is the estimate of the
+The library of 2.0 and 2.1 (the build plan §3.5; R3: the fourth is Band upper body). Each minute figure is the estimate of the
 build plan §3.4 (`estimateSec`) with the default settings — get-ready 0:10, rep sets on Wait for Done — rounded to whole
 minutes; `tests/exercises.test.mjs` computes it and compares it with `estimateSec` and with this table.
 
@@ -1068,6 +1088,12 @@ minutes; `tests/exercises.test.mjs` computes it and compares it with `estimateSe
 | `st-full-body` | Full body circuit · steady | circuit, 3 rounds, 1:00 between rounds | bodyweight-squat 12 · push-up 10 · reverse-lunge 8 each side · glute-bridge 12 · plank 0:30 · mountain-climber 0:30; 0:15 between | 985 s → 16 min |
 | `st-core-10` | Core 10 · steady | circuit, 2 rounds, 1:00 between rounds | dead-bug 0:40 · plank 0:40 · bird-dog 0:40 (both alternating) · side-plank 0:20 each side · mountain-climber 0:30; 0:15 between | 580 s → 10 min |
 | `st-band-upper` | Band upper body · steady | sets, 1 round | band-pull-apart 3 × 15 (band level 2, 0:45) · banded-row 3 × 12 (3, 1:00) · band-chest-press 3 × 12 (3, 1:00) · band-overhead-press 3 × 10 (2, 1:00) · band-bicep-curl 2 × 12 (2, 0:45) · plank 2 × 0:30 (0:30) | 1,378 s → 23 min |
+| `st-legs` | Legs and glutes · steady | sets, 1 round | bodyweight-squat 3 × 15 (0:45) · reverse-lunge 3 × 8 each side (0:45) · glute-bridge 3 × 15 (0:45) · wall-sit 2 × 0:40 (0:30) · calf-raise 2 × 20 (0:30) | 1,159 s → 19 min |
+| `st-band-lower` | Band lower body · steady | sets, 1 round | banded-squat 3 × 12 (band level 4, 1:00) · banded-glute-bridge 3 × 15 (band level 3, 0:45) · banded-lateral-walk 3 × 10 each side (band level 2, 0:45) · reverse-lunge 3 × 8 each side (1:00) · calf-raise 2 × 15 (0:30) | 1,342 s → 22 min |
+| `st-dumbbell` | Dumbbell full body · hard | sets, 1 round | goblet-squat 3 × 10 (12 kg, 1:15) · one-arm-dumbbell-row 3 × 10 each side (10 kg, 1:15) · dumbbell-floor-press 3 × 10 (2 × 8 kg, 1:15) · dumbbell-romanian-deadlift 3 × 10 (2 × 10 kg, 1:15) · standing-dumbbell-press 3 × 8 (2 × 6 kg, 1:15) · bicep-curl 2 × 12 (2 × 6 kg, 1:15) | 1,804 s → 30 min |
+| `st-kettlebell` | Kettlebell 15 · hard | intervals, 10 rounds, 0:40 between rounds; then sets, 1 round | kettlebell-swing 0:20 (12 kg); then goblet-squat 3 × 10 (12 kg, 1:15) | 825 s → 14 min |
+| `st-warmup` | Warm-up before riding · easy | circuit, 1 round | jumping-jack 0:30 · cat-cow-stretch 0:45 · worlds-greatest-stretch 4 each side · glute-bridge 10 · bodyweight-squat 10; 0:10 between | 233 s → 4 min |
+| `st-stretch` | Stretch after riding · easy | circuit, 1 round | cat-cow-stretch 1:00 · kneeling-hip-flexor-stretch 0:40 each side · hamstring-stretch 0:40 each side · worlds-greatest-stretch 5 each side · glute-bridge 10; 0:10 between | 370 s → 6 min |
 
 Copy keys (block F1 of `js/i18n/en.js`, UX_SPEC §9.20): `ex.<id>.name`, `ex.<id>.cue.1` … `.cue.3` (one sentence ≤ 70
 characters with a full stop), `ex.<id>.voice` (the spoken plural, "push-ups"); `sw.<id>.name` (≤ 40) and `.note`

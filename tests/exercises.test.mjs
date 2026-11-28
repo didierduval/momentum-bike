@@ -280,7 +280,7 @@ test('a figure id each — the exercise\'s own id, the figure helpers\' pose id 
   assert.deepEqual(cycle('cat-cow-stretch'), [3, 3, 0]);
   assert.deepEqual(cycle('worlds-greatest-stretch'), [2, 2, 2]);
   assert.deepEqual(cycle('kettlebell-swing'), [1, 1, 0]);
-  assert.deepEqual(cycle('burpee'), [2, 2, 0], 'down to the floor and back up, a burpee every 4 s');
+  assert.deepEqual(cycle('burpee'), [1, 2, 0], 'down to the plank in 1 s, up through the jump in 2 s: every 3 s');
 });
 
 test('a MET each, from the 2011 Compendium of Physical Activities (the code of each is listed here)', () => {
@@ -1046,14 +1046,13 @@ function ccTable(header) {
   return rows;
 }
 
-// CONTRACT_CHANGES §5.11 and ARCHITECTURE D34 are 2.0's text (no 2.1 package owns them): they hold 2.0's rows at
-// least, in order, and every row they hold is the code's — so 2.1's rows can be added there without a change here.
+// CONTRACT_CHANGES §5.11 and ARCHITECTURE D34 hold a row (a minute figure) for every exercise and library workout, in
+// order, each the code's (2.1 integration: the 2.1 rows are in, so these checks now require them all).
 
-test('CONTRACT_CHANGES §5.11 states the same minute figures (2.0\'s four at least, in library order)', () => {
+test('CONTRACT_CHANGES §5.11 states the same minute figures (every library workout, in library order)', () => {
   const rows = ccTable('| Id | Name | Block | Items (rest after each) | Estimate |');
   const listed = rows.map((l) => /^\| `([^`]+)` \|/.exec(l)?.[1]);
-  assert.ok(listed.length >= LIBRARY_2_0.length, '2.0\'s four at least');
-  assert.deepEqual(listed, STRENGTH_LIBRARY.slice(0, listed.length).map((w) => w.id), 'the library\'s order');
+  assert.deepEqual(listed, STRENGTH_LIBRARY.map((w) => w.id), 'every workout, in the library\'s order');
   for (const [i, row] of rows.entries()) {
     const w = STRENGTH_LIBRARY[i];
     assert.match(row, new RegExp(`\\| ${ESTIMATE[w.id].toLocaleString('en')} s → ${PLAN_3_5[w.id].minutes} min \\|$`), w.id);
@@ -1064,9 +1063,8 @@ test('the docs state what the code holds: CONTRACT_CHANGES §5.11 row per exerci
   // checker addition: the exercise table of CONTRACT_CHANGES §5.11 was not compared with the catalogue
   const rows = ccTable('| Id | Kit (equip · props) |');
   const listed = rows.map((l) => l.split(' | ')[0].slice(2));
-  assert.ok(listed.length >= IDS_2_0.length, '2.0\'s 20 at least');
-  assert.deepEqual(listed, CATALOGUE.slice(0, listed.length).map((x) => x.id), 'one row per exercise, in order');
-  for (const x of CATALOGUE.slice(0, listed.length)) {
+  assert.deepEqual(listed, CATALOGUE.map((x) => x.id), 'one row per exercise, in order');
+  for (const x of CATALOGUE) {
     const { sets, reps, sec, restSec, range: [lo, hi] } = x.dose;
     const dose = `${x.mode}${x.perSide ? ' each side' : ''} · ${sets} × ${x.mode === 'reps' ? reps : `${sec} s`}`
       + `${lo === hi ? '' : ` (${lo}–${hi})`}, ${restSec} s`;
@@ -1085,8 +1083,7 @@ test('the docs state what the code holds: CONTRACT_CHANGES §5.11 row per exerci
     .exec(read('docs/ARCHITECTURE.md').replace(/\s+/g, ' '));
   assert.ok(d34, 'ARCHITECTURE D34 names the minutes');
   const minutes = d34[1].split(/, | and /).map(Number);
-  assert.ok(minutes.length >= LIBRARY_2_0.length, 'D34: 2.0\'s four at least');
-  assert.deepEqual(minutes, STRENGTH_LIBRARY.slice(0, minutes.length).map((w) => PLAN_3_5[w.id].minutes));
+  assert.deepEqual(minutes, STRENGTH_LIBRARY.map((w) => PLAN_3_5[w.id].minutes), 'D34: every workout\'s minutes');
 });
 
 // ---- figures ---------------------------------------------------------------------------------------------------------

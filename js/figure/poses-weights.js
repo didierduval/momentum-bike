@@ -56,7 +56,7 @@ const ROW_UP = { abs: { uarmN: -188, farmN: -90 } };
 /** @type {readonly import('./rig.js').PoseDef[]} */
 export const POSES = freeze([
   {
-    id: 'banded-lateral-walk', view: 'front', dur: 3000, focus: ['pelvis'],
+    id: 'banded-lateral-walk', view: 'front', dur: 2000, focus: ['pelvis'],
     props: [{ type: 'floor' }, { type: 'shadow', at: -5.5, rx: 18 },
       { type: 'band', from: 'kneeN', to: 'kneeF', rest: 18, z: 'mid' }],
     base: { abs: { foot: 0 }, sh: 45, el: -84, fwd: { hip: 50, knee: 65, el: 23 } },

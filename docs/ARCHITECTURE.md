@@ -1101,8 +1101,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   copy keys (`ex.<id>.name`, `.cue.1–3`, `.voice`), never stored or shared as text, and the search folds accents and
   case in the UI language and sorts with `Intl.Collator`. `js/core/strength-library.js` holds the library workouts
   `st-*` (4 in 2.0: 7-minute circuit, Full body circuit, Core 10, Band upper body; 6 more in 2.1), built only from the
-  catalogue, named by `sw.<id>.name|note` keys, band exercises carrying band-level hints (1–5, resolved against My
-  equipment), each minute figure the model's estimate (8, 16, 10 and 23 min), checked by the same test.
+  catalogue, named by `sw.<id>.name|note` keys, band exercises carrying band-level hints (1–5) and weight exercises kg
+  hints (a pair when each hand holds one), both resolved against My equipment, each minute figure the model's estimate
+  (8, 16, 10, 23, 19, 22, 30, 14, 4 and 6 min), checked by the same test.
 - **D35 The strength engine (2.0).** **New module boundary:** the pure `js/train/strength-run.js` `StrengthRecorder`
   (states idle, running, paused, finished; phases prep, work, rest, switch, await, complete), shaped like `RideRecorder`
   (an `Emitter` with the same outbox, an injected clock, no timers of its own), ticked by app.js every 250 ms (and by a
