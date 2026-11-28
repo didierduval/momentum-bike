@@ -1315,7 +1315,9 @@ twist: side view + brings the near shoulder forward (the shoulder line opens tow
 B (proportions) · FOOT · NEW FRONT = { hipW 4.6, rHip, waistW, rWaist, chestW, rChest, shoW 9.5, rSho, toeOut 15 }
 DEFAULT_ORDER · NEW FRONT_ORDER (legs behind the pelvis, both arms in front)
 PROPS: floor · shadow { at, rx?, ry? } · mat { x0, x1, h } · post { x, y } · band { from, to, rest, far?, w? } ·
-  kettlebell { hand?, tilt? } · dumbbell { hand?, far? } · NEW chair { x /* seat's front edge */, y = 25, d = 24,
+  kettlebell { hand?, tilt? } · dumbbell { hand?, far?, grip? /* 2.1: 'end' draws the plate end-on, a disc on the fist
+  (the curl's palms up) */ } · band ends (2.1): a point name, a world point, or [a, b, f, y?] — f of the way from point
+  a to point b, then y to the left of a → b (the mini-band across the thigh) · NEW chair { x /* seat's front edge */, y = 25, d = 24,
   back = -1 | 1 | 0 } · NEW wall { x /* its face */, side = -1 | 1 } · NEW bench { x0, x1, y = 24 }   (+ z: a layer)
 merge(a, b) · norm(pose) · solve(q, view = 'side') → { P, A, T /* tilts */, J, q, view }   // every view: hipN/F, shoN/F
 define(def) → figure { …def, pose(u), solve(u), order }      // registers in ex[id]; def not changed

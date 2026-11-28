@@ -1218,7 +1218,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   both themes, scrub bar, live checks, the Gemini pilot's pose guides). Budget: the plan's "rig ≤ 24 KB raw" was the
   prototype's size; with the front view and the twist the rig is 38 KB raw (27 KB without comments), 13.6 KB gzip,
   and the rig, the screen module and the five prototyped figures 22 KB gzip; at ≈ 0.4 KB gzip a figure, all 58 will
-  be ≈ 44 KB gzip (≈ 1.6 % of the shell) rather than the plan's ≈ 20 KB. Each definition stays ≤ 1 KB, and
+  be ≈ 44 KB gzip (≈ 1.6 % of the shell) rather than the plan's ≈ 20 KB. Each definition stays ≤ 1 KB (2.1: the burpee's four phases alone may use 1,400 characters), and
   `tests/figure.test.mjs` holds the rig to 15 KB gzip and the screen module to 7 KB. ExerciseDB, Gym visual, DAREBEE,
   free-exercise-db images and Lottie are not used. An
   optional Gemini art set (start and end WebP frames cross-faded) may replace the drawing per exercise after a pilot
