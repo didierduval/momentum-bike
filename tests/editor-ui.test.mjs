@@ -159,9 +159,14 @@ test('the My equipment row (Settings › Strength): "1 band · 4 dumbbells", a k
   assert.equal(equipmentRowValue({ kinds: ['none'] }), 'Body weight only');
   assert.equal(equipmentRowValue({ kinds: ['band', 'dumbbell'], bands: [{ id: 'b1', level: 3 }], dumbbells: [4, 6, 8, 10] }),
     '1 band · 4 dumbbells');
-  assert.equal(equipmentRowValue({ kinds: ['band', 'kettlebell'], bands: [{ id: 'b1', level: 3 }, { id: 'b2', level: 2 }],
-    minibands: [{ id: 'm1', level: 1 }], kettlebells: [12] }), '2 bands · 1 mini-band · 1 kettlebell');
-  assert.equal(equipmentRowValue({ kinds: ['dumbbell'] }), 'dumbbells', 'the 2.0 chips\' answer, nothing listed yet');
+  assert.equal(equipmentRowValue({ kinds: ['band', 'miniband', 'kettlebell'],
+    bands: [{ id: 'b1', level: 3 }, { id: 'b2', level: 2 }], minibands: [{ id: 'm1', level: 1 }], kettlebells: [12] }),
+  '2 bands · 1 mini-band · 1 kettlebell');
+  // 2.1 fix (A-editor): the 2.0 chips' answer with nothing listed yet starts the line capitalised, as a row value does
+  assert.equal(equipmentRowValue({ kinds: ['dumbbell'] }), 'Dumbbells', 'the 2.0 chips\' answer, nothing listed yet');
+  assert.equal(equipmentRowValue({ kinds: ['band', 'dumbbell'], dumbbells: [4] }), 'Bands · 1 dumbbell');
+  assert.equal(equipmentRowValue({ kinds: ['band', 'dumbbell'], bands: [{ id: 'b1', level: 3 }] }),
+    '1 band · dumbbells');
 });
 
 test('My equipment saves through ctx.library.update (the real store): validated, a newer library refused', async () => {
@@ -318,8 +323,11 @@ test('the editor saves through the library store and toWorkout, leaves through i
   assert.match(src, /history: false, cls: 'sheet--sed-leave'/);
   assert.match(src, /t\('wo\.my\.leave\.title'\)/);
   assert.match(src, /if \(this\.ctx\.dom\?\.closeTopOverlay\?\.\(\)\) return;/, 'a sheet open first closes');
-  // a new workout goes to its page in the editor's place; an edited one steps back
-  assert.match(src, /isNew \? ctx\.router\.go\(`#\/workout\/\$\{encodeURIComponent\(w\.id\)\}`, \{ replace: true \}\) : ctx\.router\.back\(\)/);
+  // a new workout (or one an exercise was added to from the catalogue) goes to its page in the editor's place; an
+  // edited one steps back (2.1 fix A-editor: Add to a workout… no longer steps back to the catalogue)
+  assert.match(src, /const toPage = !draft\.id \|\| !!this\.route\.add;/);
+  assert.match(src, /const page = `#\/workout\/\$\{encodeURIComponent\(w\.id\)\}`;/);
+  assert.match(src, /toPage \? ctx\.router\.go\(page, \{ replace: true \}\) : ctx\.router\.back\(\)/);
 });
 
 test('your own exercises are saved and read through exercises.validateOwnExercise; My equipment replaces the 2.0 chips sheet', () => {

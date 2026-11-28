@@ -15,9 +15,10 @@
 // new exercise takes them.
 
 import {
-  BLOCK_FORMATS, INTENSITIES, ITEM_MODES, STRENGTH_LIMITS, newStrengthId, validateStrengthWorkout,
+  BLOCK_FORMATS, BLOCK_KINDS, INTENSITIES, ITEM_MODES, STRENGTH_ID_RE, STRENGTH_LIMITS, newStrengthId, resolveLoads,
+  validateStrengthWorkout,
 } from './strength.js';
-import { exerciseById } from './exercises.js';
+import { exerciseById, validateOwnExercise } from './exercises.js';
 import { LIBRARY_LIMITS } from './library.js';
 import { kgToLb, lbToKg } from './format.js';
 import { OPTIONS } from './settings.js';
@@ -44,14 +45,14 @@ import { OPTIONS } from './settings.js';
  *   block's place among the main blocks
  * @typedef {{ key: string, params?: object, focus: 'name'|'list'|'save'|{ block: number } }} SaveProblem  a Save
  *   check: its copy key (`sed.*`), typed params, and where the focus moves
- * @typedef {{ prepSec?: number, restSetSec?: number, restMoveSec?: number }} EditorDefaults  settings.strength
+ * @typedef {{ prepSec?: number, restSetSec?: number }} EditorDefaults  settings.strength
  */
 
 const L = STRENGTH_LIMITS;
 
 /**
  * What a new block of each format starts with (PLAN §4.6; the expansion of PLAN §3.4 plays them all). Seconds.
- * Sets takes its rests from Settings › Strength (settings.strength.restSetSec, restMoveSec).
+ * Sets takes its rest from Settings › Strength (settings.strength.restSetSec).
  */
 export const FORMAT_PRESETS = Object.freeze({
   circuit: Object.freeze({ rounds: 3, restSec: 15, roundRestSec: 60 }),   // every exercise once, round after round
@@ -141,6 +142,23 @@ function doseOf(x) {
     sets: intIn(d.sets, L.sets, FORMAT_PRESETS.sets.sets),
     perSide: x?.perSide === true,
   };
+}
+
+/**
+ * Whether an exercise's weight is a pair by default ("2 × 8 kg", the dose sheet's Two dumbbells on before a weight is
+ * picked): only one done with a dumbbell in each hand — a dumbbell exercise for both sides at once that takes no
+ * kettlebell instead (2.1: the floor press, the Romanian deadlift, the standing press, the curl), while My equipment
+ * says the dumbbells come in pairs. A goblet squat holds one weight at the chest (a dumbbell or the kettlebell), a
+ * one-arm row works one side at a time, a kettlebell is one: a single weight until the rider switches Two on.
+ * @param {object|null} exercise a catalogue entry or your own exercise
+ * @param {{ perSide?: boolean|null, pairs?: boolean }} [opts] perSide: the dose's Each side (else the exercise's own);
+ *   pairs: My equipment's "I have them in pairs" (equipment.pairs)
+ * @returns {boolean}
+ */
+export function defaultPair(exercise, { perSide = null, pairs = true } = {}) {
+  const sided = typeof perSide === 'boolean' ? perSide : exercise?.perSide === true;
+  const bell = list(exercise?.equipAlt).includes('kettlebell');
+  return pairs !== false && exercise?.equip === 'dumbbell' && !bell && !sided;
 }
 
 /** Settings › Strength's rests (0–600 s), with their defaults. */
@@ -320,14 +338,65 @@ export function draftOf(workout, { defaults = {} } = {}) {
 
 /**
  * "Copy to my workouts": a workout (a library one, or one of yours for Duplicate) as a new draft — id null, `from` its
- * id, named `name` (the view's "Copy of {name}", made unique against the list's names).
+ * id, named `name` (the view's "Copy of {name}", made unique against the list's names). A library or plan workout's
+ * loads become the ones its page showed the rider (strength.resolveLoads against My equipment: a weight hint his
+ * nearest weight, a band level his nearest band), since a copy is his own and plays its loads as they are; with no
+ * weight or band of that kind listed (or that kind switched off in My equipment), the hint stays. One of yours keeps
+ * its loads.
  * @param {StrengthWorkout} workout
- * @param {{ name: string, taken?: Iterable<string>, defaults?: EditorDefaults }} opts taken: names already in the list
+ * @param {{ name: string, taken?: Iterable<string>, defaults?: EditorDefaults, equipment?: object|null }} opts
+ *   taken: names already in the list; equipment: kv 'library'.equipment
  * @returns {StrengthDraft}
  */
-export function copyOf(workout, { name, taken = [], defaults = {} } = {}) {
-  const d = draftOf(workout, { defaults });
+export function copyOf(workout, { name, taken = [], defaults = {}, equipment = null } = {}) {
+  const w = validateStrengthWorkout(workout);
+  const ready = w?.source === 'library' || w?.source === 'plan';
+  const d = draftOf(ready ? resolveLoads(w, { equipment }) ?? w : workout, { defaults });
   return { ...d, id: null, from: typeof workout?.id === 'string' ? workout.id : null, name: uniqueName(name, taken) };
+}
+
+/**
+ * A draft read back from the editor's copy in the tab (2.1: views/edit.js keeps an unsaved draft in sessionStorage, so
+ * a reload, or Android discarding the page in the background, does not lose it): its blocks and exercises as the edits
+ * keep them — known kinds and formats in the page's order (a warm-up first, 1–4 main blocks, a cool-down last), 12
+ * exercises a block and 40 in all, every number in its limits, each with its own key — and your own exercises read
+ * through exercises.validateOwnExercise. Null when it is not such a draft (damaged, or an older app's): the editor then
+ * starts afresh.
+ * @param {unknown} raw
+ * @returns {StrengthDraft|null}
+ */
+export function reviveDraft(raw) {
+  if (!isObj(raw) || !Array.isArray(raw.blocks) || !raw.blocks.length || raw.blocks.length > L.mainBlocks.max + 2) {
+    return null;
+  }
+  const used = new Set();
+  const fresh = (k) => typeof k === 'string' && /^k\d{1,6}$/.test(k) && !used.has(k) && !!used.add(k);
+  const blocks = [];
+  for (const b of raw.blocks) {
+    if (!isObj(b) || !BLOCK_KINDS.includes(b.kind) || !BLOCK_FORMATS.includes(b.format) || !fresh(b.key)
+      || !Array.isArray(b.items) || b.items.length > L.itemsPerBlock) return null;
+    const items = [];
+    for (const it of b.items) {
+      if (!isObj(it) || !fresh(it.key) || typeof it.ex !== 'string' || !STRENGTH_ID_RE.test(it.ex)) return null;
+      items.push(cleanItem(it, it.key));
+    }
+    blocks.push({ key: b.key, kind: b.kind, format: b.format, rounds: intIn(b.rounds, L.rounds, 1),
+      roundRestSec: intIn(b.roundRestSec, L.roundRestSec, 0), restSec: intIn(b.restSec, L.restSec, 0),
+      workSec: intIn(b.workSec, L.sec, EDITOR_LIMITS.defaultWorkSec), items });
+  }
+  const order = blocks.map((b) => `${b.kind};`).join('');
+  if (!/^(warmup;)?(main;){1,4}(cooldown;)?$/.test(order) || itemCount({ blocks }) > L.items) return null;
+  const typed = (v, max) => (typeof v === 'string' ? Array.from(v).slice(0, max).join('') : '');
+  const draft = {
+    id: typeof raw.id === 'string' && raw.id.startsWith('sw-') && STRENGTH_ID_RE.test(raw.id) ? raw.id : null,
+    name: typed(raw.name, L.nameLength), note: typed(raw.note, L.noteLength),
+    intensity: INTENSITIES.includes(raw.intensity) ? raw.intensity : 'steady',
+    blocks,
+    exercises: list(raw.exercises).slice(0, L.items).map((x) => validateOwnExercise(x)).filter(Boolean),
+    from: typeof raw.from === 'string' && STRENGTH_ID_RE.test(raw.from) ? raw.from : null,
+    seq: isNum(raw.seq) && raw.seq >= 0 && raw.seq < 1e6 ? Math.floor(raw.seq) : 0,
+  };
+  return { ...draft, seq: keyer(draft).seq };
 }
 
 /**
@@ -573,7 +642,8 @@ export function setItem(draft, block, index, patch) {
 
 /**
  * Replace an exercise (the dose sheet's Replace): the new exercise with its own measure, number and each side for the
- * block's format; a Sets block keeps the sets and the rest, a load stays when the new exercise takes the same kind.
+ * block's format; a Sets block keeps the sets and the rest, a load stays when the new exercise takes the same kind —
+ * two dumbbells only when the new one is done with a dumbbell in each hand (defaultPair: a goblet squat holds one).
  * @param {StrengthDraft} draft
  * @param {number} block
  * @param {number} index
@@ -588,7 +658,10 @@ export function replaceItem(draft, block, index, exercise, { defaults = {} } = {
   const fresh = newItem(exercise, { format: b.format, defaults, block: b });
   const before = exerciseOf(it.ex, draft);
   const sameLoad = (before?.load ?? 'body') === (exercise.load ?? 'body') && (before?.equip ?? 'none') === exercise.equip;
-  const next = { ...fresh, key: it.key, load: sameLoad ? copyLoad(it.load) : null,
+  const kept = sameLoad ? copyLoad(it.load) : null;
+  const single = kept?.pair === true && !defaultPair(exercise, { perSide: fresh.perSide });
+  const load = single ? { ...kept, pair: false } : kept;
+  const next = { ...fresh, key: it.key, load,
     ...(b.format === 'sets' ? { sets: it.sets, restSec: it.restSec } : {}) };
   const blocks = draft.blocks.slice();
   const items = b.items.slice();

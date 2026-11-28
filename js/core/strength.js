@@ -489,10 +489,24 @@ function lastTimeFor(list, side, n) {
 }
 
 /**
+ * Whether My equipment's list of a kind counts: its switch is on (2.1: a kind switched off keeps its list for later
+ * and counts nowhere — not in loads, the row's line or Only what I have). Equipment that names no kind at all (never
+ * answered, or an older caller's) uses its lists as they are.
+ * @param {object|null} equipment kv 'library'.equipment
+ * @param {'band'|'miniband'|'dumbbell'|'kettlebell'} kind
+ * @returns {boolean}
+ */
+export function kindOn(equipment, kind) {
+  const kinds = equipment?.kinds;
+  return !Array.isArray(kinds) || !kinds.length || kinds.includes(kind);
+}
+
+/**
  * The target of an item's sets: reps or seconds, the load resolved against My equipment. A weight hint of a library
  * or plan workout snaps to the rider's nearest dumbbell (or kettlebell, by the exercise's equipment) when he lists
  * any, else stays as it is; an own or shared workout's weight is kept as typed. A band: the rider's band of that id,
- * else his band nearest to the level hint, else the level alone (`colour: null`: no band of his listed yet).
+ * else his band nearest to the level hint, else the level alone (`colour: null`: no band of his listed yet). A kind
+ * switched off in My equipment lists nothing here (kindOn).
  * @param {StrengthItem} item
  * @param {{ equipment?: object|null, workout?: StrengthWorkout|null }} [opts]
  * @returns {SetTarget}
@@ -529,22 +543,25 @@ function resolveKg(item, kg, equipment, workout) {
     .filter((it) => isObj(it) && it.ex !== item.ex).map((it) => exerciseInfo(it.ex, workout).equip));
   const kinds = [...own.filter((k) => others.has(k)), ...own.filter((k) => !others.has(k))];
   for (const kind of kinds.length ? kinds : ['dumbbell']) {
-    const mine = nearestWeight(equipment, kg, { kind });
+    const mine = kindOn(equipment, kind) ? nearestWeight(equipment, kg, { kind }) : null;
     if (mine !== null) return mine;
   }
   return kg;
 }
 
 /** A band: the rider's band of that id, else his nearest to the level hint, else the level alone (id null, colour
- * null); null when nothing is known. Mini-bands for an 'm…' id or a mini-band exercise. */
+ * null); null when nothing is known. Mini-bands for an 'm…' id or a mini-band exercise; none while that kind is
+ * switched off in My equipment (kindOn). */
 function resolveBand(item, load, equipment, workout) {
   const mini = typeof load.band === 'string' ? load.band.startsWith('m')
     : exerciseInfo(item.ex, workout).equip === 'miniband';
-  const list = Array.isArray(equipment?.[mini ? 'minibands' : 'bands']) ? equipment[mini ? 'minibands' : 'bands'] : [];
+  const on = kindOn(equipment, mini ? 'miniband' : 'band');
+  const key = mini ? 'minibands' : 'bands';
+  const list = on && Array.isArray(equipment?.[key]) ? equipment[key] : [];
   const mine = typeof load.band === 'string'
     ? list.find((b) => isObj(b) && b.id === load.band && isNum(b.level)) : null;
   const level = isNum(load.bandLevel) ? load.bandLevel : null;
-  const band = mine ?? (level !== null ? nearestBand(equipment, level, { mini }) : null);
+  const band = mine ?? (level !== null && on ? nearestBand(equipment, level, { mini }) : null);
   if (band) return { id: band.id, level: band.level, colour: typeof band.colour === 'string' ? band.colour : null };
   return level !== null ? { id: null, level, colour: null } : null;
 }

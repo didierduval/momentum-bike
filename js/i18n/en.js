@@ -2790,7 +2790,7 @@ export const STRINGS = Object.freeze({
   'equipSheet.otherTitle': 'Another weight',
   'equipSheet.otherAdd': 'Add',
   'equipSheet.onlyMine': 'Only what I have',
-  'equipSheet.onlyMineSub': "Hides what needs equipment that isn't in My equipment.",
+  'equipSheet.onlyMineSub': "Hides what needs bands or weights that aren't in My equipment.",
   'equipSheet.noneFits': 'Nothing here fits your equipment yet. Turn off Only what I have to see everything.',
   'equipSheet.needs': 'needs {equipment}',
   'equipSheet.sum.bands': '{n} bands',

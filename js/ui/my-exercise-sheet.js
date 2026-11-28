@@ -94,19 +94,21 @@ export function newOwnId(now, taken = []) {
 }
 
 /**
- * The form's state of an exercise (a new one: body weight, reps, the first suggestion's figure).
+ * The form's state of an exercise (a new one: body weight, reps, the first suggestion's figure and movement).
  * @param {object|null} x an OwnExercise, or null for a new one
- * @param {{ looksLike?: { fig: string }[] }} [opts]
- * @returns {{ name: string, equip: string, mode: 'reps'|'time', perSide: boolean, fig: string|null, area: string[],
- *   tips: string[], note: string }}
+ * @param {{ looksLike?: { fig: string, pattern?: string }[] }} [opts]
+ * @returns {{ name: string, equip: string, mode: 'reps'|'time', perSide: boolean, fig: string|null,
+ *   pattern: string|null, area: string[], tips: string[], note: string }} pattern: the movement picked in Looks like
  */
 export function formOf(x, { looksLike = looksLikeOptions() } = {}) {
+  const own = typeof x?.fig === 'string';
   return {
     name: typeof x?.name === 'string' ? x.name : '',
     equip: equipChoiceOf(x),
     mode: x?.mode === 'time' ? 'time' : 'reps',
     perSide: x?.perSide === true,
-    fig: typeof x?.fig === 'string' ? x.fig : looksLike[0]?.fig ?? null,
+    fig: own ? x.fig : looksLike[0]?.fig ?? null,
+    pattern: own ? (typeof x.pattern === 'string' ? x.pattern : null) : looksLike[0]?.pattern ?? null,
     area: list(x?.area).slice(),
     tips: Array.from({ length: MYEX_LIMITS.tips }, (_, i) => (typeof x?.tips?.[i] === 'string' ? x.tips[i] : '')),
     note: typeof x?.note === 'string' ? x.note : '',
@@ -114,21 +116,26 @@ export function formOf(x, { looksLike = looksLikeOptions() } = {}) {
 }
 
 /**
- * The exercise Save stores: the form through exercises.validateOwnExercise — its pattern the "Looks like" figure's,
- * its dose the one it had (a new one: validateOwnExercise's default for its measure), props by its Equipment choice
- * (other props it had kept). Null when no name is left.
+ * The exercise Save stores: the form through exercises.validateOwnExercise — its pattern the movement picked in
+ * "Looks like" while that suggestion's figure is the one chosen (Jump is a jump, though a jumping jack draws it: a jump
+ * counts toward a strength day, cardio does not), else the figure's exercise's; its dose the one it had (a new one:
+ * validateOwnExercise's default for its measure), props by its Equipment choice (other props it had kept). Null when
+ * no name is left.
  * @param {ReturnType<typeof formOf>} form
- * @param {{ id: string, lang?: string, prev?: object|null }} opts prev: the exercise being edited
+ * @param {{ id: string, lang?: string, prev?: object|null, looksLike?: { pattern: string, fig: string }[] }} opts
+ *   prev: the exercise being edited; looksLike: the suggestions (looksLikeOptions())
  * @returns {object|null} an OwnExercise
  */
-export function exerciseFromForm(form, { id, lang = 'en', prev = null } = {}) {
+export function exerciseFromForm(form, { id, lang = 'en', prev = null, looksLike = looksLikeOptions() } = {}) {
   const choice = EQUIP_CHOICES.find((c) => c.id === form?.equip) ?? EQUIP_CHOICES[0];
   const like = CATALOGUE.find((x) => x.fig === form?.fig) ?? null;
   const asked = new Set(EQUIP_CHOICES.flatMap((c) => c.props));
   const props = [...list(prev?.props).filter((p) => !asked.has(p)), ...choice.props];
   const dose = isObj(prev?.dose) && prev.mode === form?.mode ? prev.dose : null;
+  const picked = list(looksLike).some((o) => o?.pattern === form?.pattern && o?.fig === form?.fig);
+  const pattern = picked ? form.pattern : like?.pattern ?? prev?.pattern;
   return validateOwnExercise({
-    id, name: form?.name, lang, equip: choice.equip, props, area: form?.area, pattern: like?.pattern ?? prev?.pattern,
+    id, name: form?.name, lang, equip: choice.equip, props, area: form?.area, pattern,
     mode: form?.mode, perSide: form?.perSide === true, dose: dose ?? undefined, fig: form?.fig,
     tips: form?.tips, note: form?.note ?? prev?.note ?? '',
   });
@@ -234,11 +241,12 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   let more = !options.some((o) => o.fig === form.fig) && !!form.fig;
   const grid = h('div', { class: 'myex-like', role: 'radiogroup', 'aria-labelledby': ids.like });
   const drawGrid = () => {
+    // each tile with its movement: a suggestion's (Jump, drawn by a jumping jack), else the figure's exercise's
     const tiles = more
       ? CATALOGUE.filter((x) => typeof x.fig === 'string' && figureInfo(x.fig))
         .filter((x, i, all) => all.findIndex((y) => y.fig === x.fig) === i)
-        .map((x) => ({ fig: x.fig, label: text(exerciseName(x.id)) }))
-      : options.map((o) => ({ fig: o.fig, label: t(o.label) }));
+        .map((x) => ({ fig: x.fig, pattern: x.pattern, label: text(exerciseName(x.id)) }))
+      : options.map((o) => ({ fig: o.fig, pattern: o.pattern, label: t(o.label) }));
     const buttons = tiles.map((tile) => {
       const svg = stillFigure(tile.fig, { pose: 'clear' });
       const on = tile.fig === form.fig;
@@ -246,6 +254,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
         tabindex: on || (!tiles.some((x) => x.fig === form.fig) && tile === tiles[0]) ? '0' : '-1',
         dataset: { fig: tile.fig }, onClick: () => {
           form.fig = tile.fig;
+          form.pattern = tile.pattern ?? null;
           for (const b of grid.querySelectorAll('.myex-like__tile')) {
             b.setAttribute('aria-checked', String(b.dataset.fig === form.fig));
             b.tabIndex = b.dataset.fig === form.fig ? 0 : -1;
@@ -306,7 +315,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       return;
     }
     const exId = prev?.id ?? newOwnId(Date.now(), list(lib()?.exercises).map((x) => x?.id));
-    const x = exerciseFromForm(form, { id: exId, lang: prev?.lang ?? uiLang(ctx), prev });
+    const x = exerciseFromForm(form, { id: exId, lang: prev?.lang ?? uiLang(ctx), prev, looksLike: options });
     if (!x) {
       showErr('myex.err.name');
       return;
