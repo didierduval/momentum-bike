@@ -1276,13 +1276,33 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `ctx.train.start({ workout, from })`, which refuses while another activity runs (the view says so). The tab has no
   primary in 2.0 (2.4's Up next brings it). In 2.0 the workout options live in a sheet (the tab's ⋯ menu opens it).
   A tap on the current tab returns from a sub-page or a query to the tab's root (`tabTap()`), and Back without history
-  goes to the tab's root (`parentHash()`). **The Settings hub (2.1).** *Pre-numbered by the 2.1 scaffold; H6 writes
-  it from the build plan §2-B D39 and §5 — nine pages at `#/settings?section=<key>` (parseRoute and routeHash
-  unchanged), ≤ 11 rows a page, a summary line per hub row, the old `section` and `open` values kept as aliases, every
-  string key and settings path unchanged; the new module boundary `js/ui/controls.js` (the form controls, moved out of
-  `views/settings.js`, which re-exports them). In place since the scaffold: `parentHash()` of a page is `#/settings`,
-  of `#/diagnostics` `#/settings?section=devices`, and the editor's route `#/edit/<id>` (no tab, the bar hidden, Back
-  to its workout page; the editor itself is D34's).*
+  goes to the tab's root (`parentHash()`). **The Settings hub (2.1).** Settings is a hub of nine rows — Profile ·
+  Goals · Bike rides · Strength · General · Sound, voice & alerts · Bike & heart-rate strap · Backup & data · Help &
+  about (personal → activities → app-wide → devices and data → about), each with a summary line (`hubSummaries()`:
+  the page's two or three most telling values; Backup & data's turns into a warning while a backup is due) — and each
+  page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
+  router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
+  order, with the sub-headings Interval alerts and Heart-rate strap, and the view builds a page from it, so the tests
+  check the structure the rider sees: 61 rows, at most 11 a page, every row of 1.5 on exactly one page except My
+  workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
+  Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
+  beat and the Strength page: the rest defaults, Weight steps, My equipment and the Workout options sheet's Get ready,
+  Move on by itself, Rep sets and Moving pictures, built from `workoutOptionSpecs()` so both places show the same
+  settings in the same words. A row lives on the page of the activity it is about. Every string key and settings
+  path is unchanged (some texts are new, the build plan §4.13). The 1.x `section` values (`you`, `riding`, `alerts`,
+  `bike`, `strap`, `app`) and `open` values (`ftp`, `weight`, `age`, `weekly`; `workouts` → `#/workouts?section=mine`)
+  are aliases kept forever (`settingsRoute()`), and the URL stays as it came. `parentHash()` of a page is
+  `#/settings` and of `#/diagnostics` `#/settings?section=devices`; a tap on the Settings tab returns from a page to
+  the hub, which gives the focus back to that page's row. The update banner sits on the hub, the backup reminder on
+  Backup & data; a page loads the records and the storage estimate only when it shows them. The view asks two other
+  2.1 modules through injected defaults (`HUB_DEPS`: H7's `strengthGoalShown()`, H5's `equipmentRowValue()` and
+  `openEquipmentSheet()`), so its tests never depend on their answers (UX §5.7, §7.40). **New module boundary
+  (2.1):** `js/ui/controls.js` holds the form controls — the number stepper (with a `format` and a `parse` for the
+  m:ss rests and a 0 that reads Off), the segmented control, the switch, choice cards, the number field, the debounced
+  save and their pure number helpers, plus `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x
+  names for onboarding.js, diagnostics.js and the tests, and new code imports them from controls.js. The editor's
+  route `#/edit/<id>` (no tab, the bar hidden, Back to its workout page) is in place since the scaffold; the editor
+  itself is D34's.
 - **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
   engine and re-exports it as `STRINGS`, so its importers and the copy-deck tests are unchanged and UX §9 stays the
   English master. All new code follows the build plan's i18n-ready rules (§1.0): every visible text is a key with its

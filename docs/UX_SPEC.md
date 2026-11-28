@@ -1972,7 +1972,7 @@ Landscape: `.nums__grid` uses `repeat(auto-fill, minmax(110px, 1fr))`.
   avg W (est.) · avg rpm · avg bpm · km; under each a `.delta` vs the previous lap ("▲ 6 W", "▼ 2 rpm"), neutral
   colours.
 - `.table--laps`: # · Time · km · W · rpm · bpm (current lap first, `.is-current`).
-- Footer note: "Auto lap: every 10 min · change in Settings" or "Tap Lap to split your ride." A workout ride (1.3)
+- Footer note: "Auto lap: every 10 min · change in Settings › Bike rides" or "Tap Lap to split your ride." A workout ride (1.3)
   makes a lap of each step (§7.24) and says `wo.laps` "Laps follow the workout's steps." (All numbers' laps card
   too).
 - No laps yet beyond lap 1: the card shows lap 1 (= whole ride) and the table is hidden.
@@ -2212,7 +2212,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
    discarded" with Undo (10 s).
 4. **Save**: `recorder.finish()` → compute achievements → `db.rides.put` + `db.streams.put` → `kv 'lastFinished'`
    (snapshot, kept 5 min) → clear `kv 'activeRide'` → route `#/ride/<id>?new=1`. After the first saved ride ever:
-   `navigator.storage.persist()` and toast "Rides are stored on this phone. Back them up in Settings."
+   `navigator.storage.persist()` and toast "Rides are stored on this phone. Back them up in Settings › Backup & data."
 5. **Save error** (quota or IndexedDB failure): dialog "We couldn't save this ride" — "Your phone's storage is full.
    Free some space, then try again. The ride is safe until then." — `.btn` "Export as file" (TCX download) and
    `.btn--primary` "Try again". The recovery snapshot is kept until a save succeeds.
@@ -2490,83 +2490,125 @@ the title centred. The tab bar stays, with Progress current; while a ride is act
   (§3.14); wide screens: the centred column.
 
 ### 5.7 Settings (`#/settings`)
-*2.1: rewritten by H6 for the Settings hub — nine pages at `#/settings?section=<key>`, every row of 1.5 kept once, the
-old `section` and `open` values kept as aliases (the build plan §5; rules §7.40, copy §9.26; styles `css/hub.css`).
-Until it lands, this section describes the one-page Settings of 1.5–2.0.*
+2.1 (the build plan §5, ARCHITECTURE §10 D39; the rules §7.40, copy §9.10 and §9.26, styles `css/hub.css`): a **hub**
+of nine rows, each opening its **page** at `#/settings?section=<key>`. Every row of 1.5 lives on exactly one page —
+the two that moved to the Workouts tab are said on the Goals page — and the 1.x `section` and `open` values stay as
+aliases (§7.40).
 
-`.page` with head "Settings"; groups are `.list__title` + `.list`. Value rows open a sheet with the control named
-below; switches toggle in place; rows whose control is a `.seg` are `.list-row--stack` (title on top, segments full
-width below). Every change saves immediately (`ctx.saveSettings`) — no Save buttons.
+**The hub** (`#/settings`): `.page__head` "Settings", the update banner (§3.11) at the top of its body while an update
+waits, then one `.list` of nine `.hub-row`s (72 px: the page's 24 px icon · its title 16/500 · a 13 px summary line,
+which wraps · a chevron), one screen at 390 × 844. A row opens its page; Back from a page (its `.topbar` back, the
+system Back, or a tap on the Settings tab) returns here, and the page's row takes the focus again.
+```
+Settings                                                       .page__head (set.title)
+[i  Update ready                                  Reload]      the §3.11 banner, only while an update waits
+[i-user]       Profile                                    >    Sam · 78 kg · 45 years
+[i-target]     Goals                                      >    150 min a week · 2 strength days
+[i-bike]       Bike rides                                 >    FTP 150 W · provisional
+[i-dumbbell]   Strength                                   >    Rest 1:00 · 1:30 · 3 bands · 4 dumbbells
+[i-globe]      General                                    >    Metric · Dark
+[i-volume]     Sound, voice & alerts                      >    Sounds on · voice off
+[i-bluetooth]  Bike & heart-rate strap                    >    Toputure TEB6 · Not connected
+[i-download]   Backup & data                              >    Last backup: Thu 12 Nov
+[i-help]       Help & about                               >    2.1.0 · Up to date
+```
+The summary lines (`set.sum.*`) are each page's most telling values; a backup that is due (the reminder's rule,
+§7.20) turns Backup & data's into a warning line (`i-warning` in `--c-warn`, "Backup due · last one 12 Oct"), since
+the reminder banner itself sits one level deeper, at the top of that page. The hub loads the records (for the
+strength days and the backup due) and the reminder's "Later"; the pages load the records and the storage estimate
+only when they show them.
+
+**A page** (`#/settings?section=<key>`): `.topbar` with the back `.icon-btn` and the page's title (`set.group.<key>`,
+which wraps instead of being cut), then its rows as `.list`s; Sound's alert rows sit under the sub-heading "Interval
+alerts", the strap under "Heart-rate strap" (`.list__title`). Value rows open a sheet with the control named below;
+switches toggle in place; rows whose control is a `.seg` are `.list-row--stack` (title on top, segments full width
+below). Every change saves immediately (`ctx.saveSettings`) — no Save buttons. The Settings tab stays current.
 
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
-| You | Name | text sheet | 0–30 chars | empty | "Used in the greeting. Optional." |
-| | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
+| Profile | Name | text sheet | 0–30 chars | empty | "Used in the greeting. Optional." |
 | | Weight | `.num-stepper` sheet, step 0.5 kg / 1 lb | 30–250 kg | 75 kg | "Used for watts per kg and calories." |
+| | Height | `.num-stepper` sheet, step 1 cm / 1 in (2.1: the existing `profile.heightCm` gets a row) | 120–230 cm (48–90 in) | 175 cm | "Used for calories from heart rate." |
 | | Age | `.num-stepper` sheet (stores birth year) | 10–100 | not set | "Used to estimate your max heart rate." |
 | | Sex | `.seg` | Female · Male · Not set | Not set | "Only used for heart-rate calories." |
 | | Max heart rate | `.choice` sheet: "From my age (≈ {n} bpm)" / "I know mine" + input | 120–230 bpm | from age | "Sets your heart-rate zones." |
 | | Resting heart rate | number sheet | 30–100 bpm or not set | not set | "Only needed for heart-rate-reserve zones." |
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
-| | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
 | Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of riding, plus the time you spend exercising in workouts (rests don't count)." (2.0; no WHO attribution for mixed minutes, PLAN §4.13) |
+| | Strength days a week | `.num-stepper` sheet, 0 reads Off (2.1, D38; `goals.strengthDays`); shown once a strength workout exists, whatever the goal, so Off stays reachable | 0–7 | 2 | "Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week." Value `unit.days` or `common.off` |
 | | Ride reminders | sheet "Ride reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
-| | My workouts | sheet "My workouts" (1.3, §7.25): the list, the library to copy from and the editor | up to 30 workouts | none | "Build rides in steps and save them to ride again." Value: `set.goals.workouts.value` (how many) or `set.goals.workouts.none` |
-| | Training plan | sheet "Training plan" (§7.26) | Off · Get started · Ride 45 minutes non-stop · Build stamina to an hour · Get faster | Off | "Rides picked for you on the days you choose, for 4 to 8 weeks." Value: `set.goals.plan.value` (the plan's short name and the week of its next ride, §7.26), `set.goals.plan.done` or `set.goals.plan.off` |
-| Riding | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
+| Bike rides | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
+| | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
 | | Ride screen | sheet "Customise ride screen" (§5.7.1) | Automatic · Custom | Automatic | "Choose the numbers on the ride screen. Changes apply to your next ride." Value "Automatic" (`display.layout` null) or "Custom". |
 | | Number size | `.seg` | S · M · L | M | "Size of the numbers on the ride screen." |
-| | Keep screen on | switch | | on | on: "Keeps the screen awake while the bike is connected or a ride is running." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
 | | Lock the screen while riding | switch | | off | "Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock." |
-| Alerts | Time alert | sheet: a `.switch` row + `.num-stepper` labelled "Every" (min; dimmed while off) | 1–120 min, step 1 | off · 10 min | Value "Off" / "Every {n} min"; sheet text "Counts ride time, like the clock on the ride screen. Pauses don't count." (1.1, §7.19) |
-| | Distance alert | sheet: a `.switch` row + `.num-stepper` labelled "Every" (km or mi; dimmed while off) | 0.5–100 km or 0.5–60 mi, step 0.5; stored in metres | off · 1 km (1 mi in imperial) | Value "Off" / "Every {n} km" in the rider's unit, rounded to 0.1 (5 km reads 3.1 mi after a switch to imperial); sheet text "Counts your ride's distance from the start." |
-| | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound & voice." |
-| | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
-| | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
-| Sound & voice | Sounds | switch | | on | — |
+| | Pedalling beat | switch (2.1: the existing `feedback.beat`, the workout panel's beat, gets a row) | | off | "A tick for each pedal turn in bike workouts with a cadence target." |
+| | Keep screen on | switch (2.1: the last row of Bike rides) | | on | on: "Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
+| Strength | Rest between sets | time sheet: an m:ss `.num-stepper`, 15 s steps (2.1, `strength.restSetSec`) | 0:00–5:00 | 1:00 | "For new exercises in Sets workouts. Each workout can change it." |
+| | Rest between exercises | time sheet, as above (`strength.restMoveSec`) | 0:00–5:00 | 1:30 | "For new Sets workouts. Circuits start at 0:15." |
+| | Get ready | `.seg`: the Workout options sheet's row (§5.16.10; `strength.prepSec`) | Off · 5 s · 10 s · 15 s | 10 s | "A countdown before the first exercise." |
+| | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
+| | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Fix the count during the rest." Value: the choice |
+| | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
+| | Moving pictures | `.seg`, the sheet's row (`display.figures`: the Exercise pictures of §7.39) | Moving · Still | Moving | "Still: the start and end positions side by side." |
+| | My equipment | row → the My equipment sheet (§5.15, the library's equipment, D33) | | body weight only | Its sub-line is the equipment list, as the sheet's openers say it (§5.15) |
+| General | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
+| | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
+| | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
+| | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
+| Sound, voice & alerts | Sounds | switch | | on | "Tones for rides and workouts." |
 | | Vibration | switch | | on | "Confirms taps. A phone in a holder may not feel it." |
 | | Spoken updates | switch | | off | "Uses your phone's voice." |
-| | Speak every | `.seg` (shown when spoken updates are on) | 1 km (1 mi) · 5 min · Lap | 5 min | — |
+| | Speak every | `.seg` (shown when spoken updates are on; rides) | 1 km (1 mi) · 5 min · Lap | 5 min | — |
 | | Play a test | button row | | | plays the "ride started" sound + "Momentum is ready." |
-| Bike | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
+| | Time alert | under the sub-heading "Interval alerts": sheet with a `.switch` row + `.num-stepper` labelled "Every" (min; dimmed while off) | 1–120 min, step 1 | off · 10 min | Value "Off" / "Every {n} min"; sheet text "Counts ride time, like the clock on the ride screen. Pauses don't count." (1.1, §7.19) |
+| | Distance alert | sheet: a `.switch` row + `.num-stepper` labelled "Every" (km or mi; dimmed while off) | 0.5–100 km or 0.5–60 mi, step 0.5; stored in metres | off · 1 km (1 mi in imperial) | Value "Off" / "Every {n} km" in the rider's unit, rounded to 0.1 (5 km reads 3.1 mi after a switch to imperial); sheet text "Counts your ride's distance from the start." |
+| | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound, voice & alerts." |
+| | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
+| | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
+| Bike & heart-rate strap | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
 | | Knob levels | `.num-stepper` sheet | 4–32 | 16 | "How many clicks your resistance knob has." |
 | | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better." |
 | | Power calibration | `.num-stepper` sheet, step 5 % | 50–200 % | 100 % | "If the watts feel too high or low, nudge them here. Example: 90 rpm at level 8 → {w} W." (live example updates); sheet note "Changes make new rides harder to compare with old ones. Apply to earlier rides too?" + "Apply to earlier rides" |
 | | Speed | `.seg` | Bike · Virtual | Bike | "Bike matches your console. Virtual is the speed you'd ride on a flat road at this power (shown as est.)." |
 | | Calories from | `.seg` | Power · Heart rate · Bike | Power | "Heart rate needs steady readings (a strap is best) and your age." |
 | | Demo bike | switch (disabled during a ride) | | off | "A simulated bike for trying Momentum without pedalling." |
-| | Diagnostics | nav row → `#/diagnostics` | | | "Connection details, live data and a log for troubleshooting." |
-| Heart-rate strap | {strap name} or "Add a strap" | row → strap sheet | | | "Connected" / "Not connected" |
-| Your data | Back up everything | button row | | | "Rides, workouts and settings. Last backup: never" / "Rides, workouts and settings. Last backup: 12 Nov" (2.0) |
+| | Bike not listed? | row (`i-help`) → the help sheet (1.x: App › Help) | | | — |
+| | Diagnostics | nav row → `#/diagnostics`, whose Back returns to this page | | | "Connection details, live data and a log for troubleshooting." |
+| | {strap name} or "Add a strap" | under the sub-heading "Heart-rate strap": row (`i-heart`) → strap sheet | | | "Connected" / "Not connected"; without a strap "Shows your heart rate in rides and workouts." |
+| Backup & data | Back up everything | button row (`i-download`) | | | the records by kind (2.1, `set.data.backup.counts`), then "Rides, workouts and settings. Last backup: never" / "Rides, workouts and settings. Last backup: 12 Nov" (2.0) |
 | | Restore a backup | button row → file picker → Merge / Replace sheet | | | — |
 | | Storage | status row | | | "2.4 MB · protected" (+ `i-check` in `--c-ok`) or "2.4 MB · not protected" + `.btn--text` "Protect" (`storage.persist()`) |
 | | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
 | | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout and setting on this phone." |
-| App | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
-| | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
-| | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
-| | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (then the "Update ready" `.banner--info` with "Reload" sits at the top of Settings, §3.11; never offered during a ride) |
-| | Help: bike not listed? | row → help sheet | | | — |
-| | About & privacy | row → sheet | | | "No account. Your rides never leave this phone." |
+| Help & about | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
+| | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
+| | About & privacy | row → sheet | | | "No account. Your data never leaves this phone." |
+
+**Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
+Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. For two releases (until 2.3) a `.dq` (`i-info`)
+at the bottom of the Goals page says `set.moved.workouts` with a `.btn--text` `set.moved.open`, which opens
+`#/workouts`.
+
+**The Strength page** (2.1): the rest defaults are what a new Sets workout and its exercises start with in the editor
+(§5.15; a circuit starts at 0:15 between exercises), Weight steps is the editor's weight stepper; Get ready, Move on
+by itself, Rep sets and Moving pictures are the Workout options sheet's rows (§5.16.10: the same settings, titles and
+help lines, `wopt.*`), so a change in one shows in the other; My equipment opens the sheet of §5.15.
 
 **Backup reminder banner** (1.1, §7.20): while a backup is due, a `.banner.banner--info.backup-banner` (`i-download`)
-sits at the top of Your data, between the group title and its rows: the reminder's title in bold and its line, then
-on a row of their own `.btn--primary.btn--sm` "Back up now" (the Back up all rides flow; the only primary on Settings)
-and `.btn--ghost.btn--sm` "Later" (the same 7 days as on Ride home). A backup takes it away; never during a ride.
+sits at the top of Backup & data, above its rows: the reminder's title in bold and its line, then on a row of their
+own `.btn--primary.btn--sm` "Back up now" (the Back up everything flow; the only primary on the page) and
+`.btn--ghost.btn--sm` "Later" (the same 7 days as on Ride home, and the hub's warning line waits too). A backup takes
+it away; never during a ride.
 
-**Theme** (1.2, §7.23, ARCHITECTURE §10 D18): the row shows the choice as its value (`set.app.theme.dark` / `.light` /
-`.system`) under the help text; its list sheet (title `set.app.theme`, one `role="radio"` row per choice, the current one
-checked) saves the pick, paints it at once and closes. A list sheet rather than a `.seg`: "Match phone" would wrap
-inside a third of a 360–412 px row.
+**Theme** (1.2, §7.23, ARCHITECTURE §10 D18; General): the row shows the choice as its value (`set.app.theme.dark` /
+`.light` / `.system`) under the help text; its list sheet (title `set.app.theme`, one `role="radio"` row per choice,
+the current one checked) saves the pick, paints it at once and closes. A list sheet rather than a `.seg`: "Match
+phone" would wrap inside a third of a 360–412 px row. Rep sets is a list sheet for the same reason.
 
-**My workouts** (1.3, §7.25, ARCHITECTURE §10 D21): the row opens one sheet, `set.goals.workouts`, with the list of
-your own workouts, the library to copy from and the editor; the step and repeat sheets open above it. Duplicate and
-Delete (with Undo) save at once like every other row; the editor saves only with its Save button — like the reminders
-sheet's calendar buttons, an exception to "every change saves immediately": a workout is put together step by step
-before it is kept — and leaving it with unsaved changes asks first.
 **Zone colours** (1.5, §7.35, ARCHITECTURE §10 D31): right under Theme. The row names the choice as its sub-line
 (`set.app.zoneColors.standard` / `.cb`; as a value beside the title, "Colour-blind friendly" would leave the title a
 column about 140 px wide on a 390 px phone) and, 6 px under it, shows a `.zmix` strip of Z1–Z7 drawn with the zone
@@ -2577,7 +2619,7 @@ checked; a pick saves, paints at once and closes). A list sheet rather than a `.
 wrap inside half a 360 px row.
 
 #### 5.7.1 Customise ride screen (`.sheet--layout`; ARCHITECTURE §10 D14)
-Opened from Settings › Riding › Ride screen. One sheet, title `layout.title`, with two views:
+Opened from Settings › Bike rides › Ride screen. One sheet, title `layout.title`, with two views:
 - **Schematic** (opens first): `.sheet__lead` `layout.lead`; `.layout-map` (`role="group"`, named `set.riding.layout`)
   — a small picture of the Main page in portrait: the big number across the top, two medium tiles, three small tiles
   (a 6-column grid: spans 6 · 3 + 3 · 2 + 2 + 2; boxes ≥ 56 px tall, the hero 88 px, so every target is ≥ 48 px).
@@ -5045,9 +5087,77 @@ band pull-apart from the front; world's greatest stretch, Russian twist and bicy
   straight push-up, the bridge's hips 8 units up in one line, the swing a hinge, a band never slack).
 
 ### 7.40 Settings hub (2.1, ARCHITECTURE §10 D39)
-*Pre-numbered by the 2.0 scaffold; written by H6 (the build plan §5): the nine pages and their order, where every row
-of 1.5 went, at most 11 rows a page, the aliases kept forever and the deep links. The routes are in place since the
-2.1 scaffold: a page's Back goes to the hub, `#/diagnostics`'s to Bike & heart-rate strap (§3.2).*
+The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.26, styles `css/hub.css`):
+
+- **Nine pages, in this order** — personal (Profile, Goals) → activities (Bike rides, Strength) → app-wide (General;
+  Sound, voice & alerts) → devices and data (Bike & heart-rate strap; Backup & data) → about — each at
+  `#/settings?section=<key>`: `profile` (`i-user`) · `goals` (`i-target`) · `ride` (`i-bike`) · `strength`
+  (`i-dumbbell`) · `general` (`i-globe`) · `sound` (`i-volume`) · `devices` (`i-bluetooth`) · `data` (`i-download`) ·
+  `about` (`i-help`). A page's title is `set.group.<key>` (Goals, Sound, voice & alerts and Backup & data keep their
+  1.x keys), its hub summary one of `set.sum.*`. Without the bike (2.3) the Bike rides row and page go and the devices
+  page reads "Heart-rate strap & bike".
+- **Inside a page:** the rows changed most first, then calibration, a test right after what it tests, a conditional
+  row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
+  screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
+  holds only what applies to everything.
+- **61 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 8 · General 4 · Sound, voice & alerts
+  10 · Bike & heart-rate strap 10 · Backup & data 6 · Help & about 3 — the 52 rows of 1.5, less My workouts and
+  Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the eight rows of
+  Strength. Every settings path and every string key of 1.5 is unchanged (some texts are new, §9.10). Three rows are
+  conditional: Strength days a week (once a strength workout exists), Speak every (while Spoken updates is on) and
+  Delete demo rides (while there are demo rides).
+- **Where the 52 rows of 1.5 went** (1.x group › row → 2.1 page › place):
+
+| 1.5 | 2.1 | | 1.5 | 2.1 |
+|---|---|---|---|---|
+| You › Name | Profile › 1 | | Alerts › Try the alert | Sound, voice & alerts › 9 |
+| You › Units | General › 1 | | Alerts › Phone notification | Sound, voice & alerts › 10 |
+| You › Weight | Profile › 2 | | Sound & voice › Sounds | Sound, voice & alerts › 1 |
+| You › Age | Profile › 4 | | Sound & voice › Vibration | Sound, voice & alerts › 2 |
+| You › Sex | Profile › 5 | | Sound & voice › Spoken updates | Sound, voice & alerts › 3 |
+| You › Max heart rate | Profile › 6 | | Sound & voice › Speak every | Sound, voice & alerts › 4 |
+| You › Resting heart rate | Profile › 7 | | Sound & voice › Play a test | Sound, voice & alerts › 5 |
+| You › Heart-rate zones | Profile › 8 | | Bike › {bike name} | Bike & heart-rate strap › 1 |
+| You › FTP | Bike rides › 1 | | Bike › Knob levels | Bike & heart-rate strap › 2 |
+| Goals › Weekly goal | Goals › 1 | | Bike › Power | Bike & heart-rate strap › 3 |
+| Goals › Ride reminders | Goals › 3 | | Bike › Power calibration | Bike & heart-rate strap › 4 |
+| Goals › My workouts | Workouts › My workouts | | Bike › Speed | Bike & heart-rate strap › 5 |
+| Goals › Training plan | Workouts › Plans | | Bike › Calories from | Bike & heart-rate strap › 6 |
+| Riding › Start automatically when I pedal | Bike rides › 2 | | Bike › Demo bike | Bike & heart-rate strap › 7 |
+| Riding › Pause automatically when I stop | Bike rides › 3 | | Bike › Diagnostics | Bike & heart-rate strap › 9 |
+| Riding › Auto lap | Bike rides › 4 | | Heart-rate strap › {strap} | Bike & heart-rate strap › 10 |
+| Riding › Ride screen | Bike rides › 5 | | Your data › Back up everything | Backup & data › 1 |
+| Riding › Number size | Bike rides › 6 | | Your data › Restore a backup | Backup & data › 2 |
+| Riding › Full screen | General › 4 | | Your data › Storage | Backup & data › 3 |
+| Riding › Keep screen on | Bike rides › 9 | | Your data › Recalculate all rides | Backup & data › 4 |
+| Riding › Lock the screen while riding | Bike rides › 7 | | Your data › Delete demo rides | Backup & data › 5 |
+| Alerts › Time alert | Sound, voice & alerts › 6 | | Your data › Delete all data | Backup & data › 6 |
+| Alerts › Distance alert | Sound, voice & alerts › 7 | | App › Theme | General › 2 |
+| Alerts › Alert with | Sound, voice & alerts › 8 | | App › Zone colours | General › 3 |
+| App › Install Momentum | Help & about › 1 | | App › Version | Help & about › 2 |
+| App › Help: bike not listed? | Bike & heart-rate strap › 8 | | App › About & privacy | Help & about › 3 |
+
+  New in 2.1: Profile › 3 Height, Goals › 2 Strength days a week, Bike rides › 8 Pedalling beat, Strength › 1–8.
+- **Deep links, kept forever** (`settingsRoute()`): a page's own key; the 1.x sections `you` → Profile, `riding` →
+  Bike rides, `alerts` → Sound, voice & alerts, `bike` and `strap` → Bike & heart-rate strap, `app` → General (`goals`,
+  `sound`, `data` are page keys already); `?open=ftp` → Bike rides with the FTP sheet, `?open=weight` and `?open=age`
+  → Profile with that sheet, `?open=weekly` → Goals with the weekly goal sheet (over the `section` page when both are
+  given); `?open=workouts` → `#/workouts?section=mine` (the entry is replaced); any other value → the hub. The URL
+  stays as it came (no second navigation), so Back and a tap on the tab work as on any page. In the code today: the
+  goal sheet's and the summary's "Set FTP" open `?open=ftp`, the summary's profile nudge `?section=you` (an alias;
+  `?section=profile` from its next edit), and `#/diagnostics` goes back to `?section=devices`.
+- **Back and focus:** a page's Back (its `.topbar` back or the system Back) goes to the previous entry, else to the
+  hub (`parentHash()`); a tap on the Settings tab from a page goes to the hub (`tabTap()`). On the way back the hub
+  hands the focus to the row of the page just left, so a screen-reader user carries on from there.
+- **What each view loads:** the hub reads the records (the Goals summary's strength days, the backup due) and the
+  reminder's "Later"; Goals the records (the Strength days row); Backup & data the records, the storage estimate and
+  the reminder; Bike rides the records only when the FTP sheet opens. Every page follows `settings`, the library, the
+  bike, the strap and the recorder as they change. The update banner shows on the hub only, the backup reminder on
+  Backup & data only.
+- **The two 2.1 hooks the hub asks** (injected, so its tests never depend on their answers): H7's
+  `strengthGoalShown()` — the Goals summary shows the strength days when it says the goal shows; the Strength days row
+  shows when it says so for a goal of 1, i.e. once a strength workout exists, so a goal set to Off can be turned on
+  again — and H5's `equipmentRowValue()` and `openEquipmentSheet()` for My equipment and the Strength summary.
 
 ---
 
@@ -5273,7 +5383,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `nums.zoneLine` | {label} — Zone {n} · {name} — {descriptor} |
 | `graph.whole` / `graph.last10` / `graph.lane.hr` / `.cadence` / `.level` / `graph.empty` | Whole ride / Last 10 min / Heart rate / Cadence / Level / The graph fills in as you ride. |
 | `graph.zones` / `graph.zonesPower` / `graph.zonesHr` | Time in zones / Power / Heart rate |
-| `laps.card` / `laps.started` / `laps.autoNote` / `laps.manualNote` | Lap {n} / started at {time} / Auto lap: every {every} · change in Settings / Tap Lap to split your ride. |
+| `laps.card` / `laps.started` / `laps.autoNote` / `laps.manualNote` | Lap {n} / started at {time} / Auto lap: every {every} · change in Settings › Bike rides / Tap Lap to split your ride. |
 | `laps.col` | # · Time · km · W · rpm · bpm |
 | `lock.toast` | Locked — hold the lock for 1 second |
 | `lock.dialogTitle` / `lock.unlock` / `lock.keep` | Unlock the screen? / Unlock / Keep locked |
@@ -5344,7 +5454,7 @@ pre-formatted in the rider's unit ("0.12 km", "10 mi"); times are m:ss ("21:40")
 | `resume.toast` | Ride resumed — tap Resume when you're ready. |
 | `discard.title` / `discard.body` / `discard.keep` / `discard.ok` / `discard.toast` | Discard this ride? / {time} of riding will be deleted. / Keep ride / Discard / Ride discarded |
 | `autoFinish.banner` / `autoFinish.short` | Saved after 60 minutes paused. / Short ride discarded after 60 minutes paused. |
-| `persist.toast` | Rides are stored on this phone. Back them up in Settings. |
+| `persist.toast` | Rides are stored on this phone. Back them up in Settings › Backup & data. |
 
 ### 9.5 Cues and toasts
 
@@ -5598,12 +5708,14 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 
 ### 9.10 Settings
 Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,
-`set.<group>.<row>.help` and `set.<group>.<row>.<option>`. Additional strings:
+`set.<group>.<row>.help` and `set.<group>.<row>.<option>` (2.1: the keys keep their 1.x group, e.g. FTP stays
+`set.you.ftp` on Bike rides; the hub's titles, summaries and new rows are §9.26). Additional strings:
 
 | Key | Text |
 |---|---|
 | `set.title` | Settings |
-| groups | You · Goals · Riding · Alerts · Sound & voice · Bike · Heart-rate strap · Your data · App |
+| `set.group.goals` / `.sound` / `.data` | Goals / Sound, voice & alerts / Backup & data |
+| `set.group.alerts` / `.strap` | Interval alerts / Heart-rate strap |
 | `set.units.metric` / `set.units.imperial` | Metric · kg, km / Imperial · lb, mi |
 | `set.maxhr.age` / `set.maxhr.known` | From my age (≈ {n} bpm) / I know mine |
 | `set.ftp.know` / `set.ftp.auto` / `set.ftp.autoSub` | I know my FTP / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
@@ -5643,7 +5755,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
-| `set.about` / `set.privacy` | About & privacy / No account. Your rides never leave this phone. |
+| `set.about` / `set.privacy` | About & privacy / No account. Your data never leaves this phone. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
 | `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |
@@ -6343,7 +6455,7 @@ only says to try again).
 | `run.saveErr.title` | We couldn't save this workout |
 | `run.saveErr.body` | Your phone's storage is full. Free some space, then try again. The workout is safe until then. |
 | `run.saveErr.bodyUnsafe` | It isn't saved on this phone yet. Keep Momentum open, free some space, then try again. |
-| `run.persist.toast` | Workouts are stored on this phone. Back them up in Settings. |
+| `run.persist.toast` | Workouts are stored on this phone. Back them up in Settings › Backup & data. |
 | `run.update.later` | The new version is offered again after your workout. |
 | `run.recover.failed` | This workout couldn't be resumed. Your saved rides and workouts are safe. |
 
@@ -6506,10 +6618,40 @@ hidden "Strength workout, "). `chart.readout.volumeMixed` and `chart.aria.volume
 (`cel.strength.*`) and the "How workouts count" sheet (`explain.counting.*`: title, text, how).*
 
 ### 9.26 Settings hub (2.1)
-*Pre-numbered by the 2.0 scaffold; written by H6 — the 2.1 H6 block of `js/i18n/en.js`: the hub's rows (`set.group.*`)
-and summary lines (`set.sum.*`), the Strength page (`set.strength.*`), the new rows of the other pages and the "moved
-to Workouts" notes (`set.*`). Texts that 2.1 changes in existing keys (the build plan §4.13) keep their place, in §9.10
-and beside their siblings.*
+The 2.1 H6 block of `js/i18n/en.js`: the hub's page titles (`set.group.*`) and summary lines (`set.sum.*`, counts as
+nested typed values: `set.sum.age`, `set.sum.strengthDays`), the Strength page (`set.strength.*`; its Get ready, Move
+on by itself, Rep sets and Moving pictures rows are the Workout options sheet's `wopt.*`, §9.23), the new rows of the
+other pages and the "moved to Workouts" note (`set.*`). Texts that 2.1 changes in existing keys (the build plan §4.13)
+keep their place, in §9.10 and beside their siblings: `set.group.sound` / `.data` / `.alerts`, `set.app.help`,
+`set.riding.keepAwake.help`, `set.privacy`, `set.app.about.help`, `set.alerts.with.help` (§9.10, §5.7),
+`laps.autoNote` (§9.3), `persist.toast` (§9.4) and `run.persist.toast` (§9.23.1).
+
+| Key | Text |
+|---|---|
+| `set.group.profile` / `.ride` / `.strength` / `.general` / `.devices` / `.about` | Profile / Bike rides / Strength / General / Bike & heart-rate strap / Help & about |
+| `set.sum.profile` / `set.sum.age` / `set.sum.age.one` | [{name} · ]{weight}[ · {age}] / {n} years / 1 year |
+| `set.sum.goals` / `set.sum.strengthDays` / `set.sum.strengthDays.one` | {minutes} min a week[ · {days}] / {n} strength days / 1 strength day |
+| `set.sum.ride` / `set.sum.strength` | FTP {ftp} / Rest {set} · {move}[ · {equipment}] |
+| `set.sum.general` / `set.sum.metric` / `set.sum.imperial` | {units} · {theme} / Metric / Imperial |
+| `set.sum.sound` / `set.sum.soundsOn` / `set.sum.soundsOff` / `set.sum.voiceOn` / `set.sum.voiceOff` | {sounds} · {voice} / Sounds on / Sounds off / voice on / voice off |
+| `set.sum.devices` / `set.sum.backupDue` | [{bike} · ]{state} / Backup due[ · last one {date}] |
+| `set.you.height` / `set.you.height.help` / `.cm` / `.in` | Height / Used for calories from heart rate. / cm / in |
+| `set.goals.strengthDays` / `set.goals.strengthDays.help` | Strength days a week / Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week. |
+| `set.riding.beat` / `set.riding.beat.help` | Pedalling beat / A tick for each pedal turn in bike workouts with a cadence target. |
+| `set.general.fullscreen` / `set.general.fullscreen.help` | Full screen / Hides Android's bars during rides and workouts. |
+| `set.sound.sounds.help` / `set.strap.help` | Tones for rides and workouts. / Shows your heart rate in rides and workouts. |
+| `set.moved.workouts` / `.open` | Your workouts and training plans are now in the Workouts tab. / Open Workouts |
+| `set.strength.restSet` / `set.strength.restSet.help` | Rest between sets / For new exercises in Sets workouts. Each workout can change it. |
+| `set.strength.restMove` / `set.strength.restMove.help` | Rest between exercises / For new Sets workouts. Circuits start at 0:15. |
+| `set.strength.weightStep` / `set.strength.weightStep.help` / `set.strength.equipment` | Weight steps / How much − and + change a weight. / My equipment |
+| `set.data.backup.counts` / `set.data.workouts` / `set.data.workouts.one` | {rides} · {workouts} / {n} workouts / 1 workout |
+
+The values the summaries are made of: Profile the name (when set), the weight (`weightText()`) and the age; Goals the
+weekly minutes and, while the strength-days goal shows (H7's `strengthGoalShown()`), its days; Bike rides the FTP
+row's value; Strength the two rests (m:ss) and the My equipment line; General the units and the theme; Sound the two
+switches; Bike & heart-rate strap the bike's name (when there is one) and its state, as its row says them; Backup &
+data `set.backup.last` / `set.backup.never`, or `set.sum.backupDue` while a backup is due; Help & about the Version
+row's value.
 
 ### 9.27 What's new (2.0)
 The H9 block's one-time card on Ride home (§5.13, PLAN §4.10; `js/ui/whats-new.js`): once per release, never during

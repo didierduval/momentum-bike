@@ -121,7 +121,8 @@ test('key-less §9 rows and §5.7 settings rows have keys', () => {
       'highestLoad', 'longestStreak'],
     'sum.card': ['power', 'chart', 'zones', 'hr', 'cadence', 'bests', 'laps', 'curve', 'notes', 'about'],
     'prog.totals': ['week', 'month', 'year', 'all', 'rides', 'time', 'distance', 'kcal'],
-    'set.group': ['you', 'goals', 'riding', 'sound', 'bike', 'strap', 'data', 'app'],
+    // 2.1: the hub's nine pages, then the two sub-headings (Interval alerts, Heart-rate strap)
+    'set.group': ['profile', 'goals', 'ride', 'strength', 'general', 'sound', 'devices', 'data', 'about', 'alerts', 'strap'],
     'diag.section': ['connection', 'caps', 'live', 'powerCheck', 'status', 'log', 'services', 'tools'],
   };
   for (const [ns, ids] of Object.entries(lists)) {
@@ -199,7 +200,9 @@ test('§9.6 explanation titles and texts are verbatim (D6 changes the calorie ef
 });
 
 test('§5.7 settings rows, groups and help texts are in the dictionary', () => {
-  const setValues = Object.entries(STRINGS).filter(([k]) => k.startsWith('set.')).map(([, v]) => v);
+  // 2.1: Strength's Get ready, Move on by itself, Rep sets and Moving pictures are the Workout options sheet's rows
+  const setValues = Object.entries(STRINGS).filter(([k]) => k.startsWith('set.') || k.startsWith('wopt.'))
+    .map(([, v]) => v);
   const all = Object.values(STRINGS).map((v) => norm(v).toLowerCase());
   let rowsSeen = 0;
   for (const { cells } of tableRows(S57)) {
@@ -211,7 +214,7 @@ test('§5.7 settings rows, groups and help texts are in the dictionary', () => {
       assert.ok(all.some((v) => v.includes(m[1].toLowerCase())), `help text "${m[1]}"`);
     }
   }
-  assert.ok(rowsSeen >= 38, `saw only ${rowsSeen} settings rows`);
+  assert.ok(rowsSeen >= 59, `saw only ${rowsSeen} settings rows`);   // 2.1: the 61 rows of the hub's pages, less 2 named {…}
 });
 
 // ---- dictionary hygiene ---------------------------------------------------------------------------------------

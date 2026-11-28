@@ -1,18 +1,24 @@
-// Settings view (#/settings, UX_SPEC §5.7): the You · Goals · Riding · Alerts · Sound & voice · Bike · Heart-rate strap
-// · Your data · App groups in order, each row with its control (switch in place, segmented control in a stacked row,
-// or a value sheet) and help text. Every change saves at once through ctx.saveSettings (validated by
-// core/settings.js); there are no Save buttons. Also exports the form controls shared with onboarding.js (number
-// stepper, segmented control, switch, choice cards, number field) and the pure helpers of
-// tests/settings-view-logic.test.mjs. All copy lives in js/ui/strings.js (D10).
+// Settings view (#/settings, UX_SPEC §5.7, §7.40, ARCHITECTURE §10 D39). 2.1: a hub of nine rows — Profile · Goals ·
+// Bike rides · Strength · General · Sound, voice & alerts · Bike & heart-rate strap · Backup & data · Help & about,
+// each with its summary line — and each page at #/settings?section=<key> with its own top bar (Back goes to the hub:
+// app.js parentHash). Every row of 1.5 lives on exactly one page (PAGE_LISTS; My workouts and Training plan moved to
+// the Workouts tab, and the Goals page says so); the 1.x `section` and `open` values stay as aliases forever
+// (settingsRoute). Each row has its control (switch in place, segmented control in a stacked row, or a value sheet)
+// and help text. Every change saves at once through ctx.saveSettings (validated by core/settings.js); there are no
+// Save buttons. Also exports the pure helpers of tests/settings-view-logic.test.mjs and tests/settings-hub.test.mjs,
+// and re-exports the form controls (moved to js/ui/controls.js in 2.1) for onboarding.js, diagnostics.js and the
+// tests. All copy lives in js/i18n/en.js (D10, D40).
 
 import { h, icon } from '../dom.js';
 import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
-import { openMyWorkouts, workoutsValueText } from '../workout-editor.js';   // 1.3 My workouts (UX §7.25, D21)
-import { openPlanSheet, planRowValue } from '../training-plan.js';   // 1.3 training plans (UX §5.7, §7.26, D22)
-import { DASH, isNum, fmtInt, fmtDayLabel, kgToLb, lbToKg } from '../../core/format.js';
-import { isRide } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
+import { WORKOUTS_MINE } from '../workout-picker.js';
+import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet.js';   // 2.0 H7's rows (UX §5.16.10)
+import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
+import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
+import { DASH, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
+import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
   LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
   mergeSettings,
@@ -26,19 +32,274 @@ import { resolveSources } from '../../ride/sources.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
 import { parseBackup, writeRestoredLibrary } from '../../data/db.js';
 import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
+import {
+  choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, stepperText, switchControl,
+  uid,
+} from '../controls.js';
 
-const SAVE_MS = 350;              // debounce of stepper / typing saves (flushed when the sheet closes)
-const HOLD_DELAY_MS = 500;        // UX §4.4: press-and-hold repeats after 500 ms …
-const HOLD_REPEAT_MS = 250;       // … at 4 / s
-const CLICK_AFTER_POINTER_MS = 600;
+// 2.1: the form controls live in js/ui/controls.js; their 1.x importers keep importing them from here.
+export {
+  uid, fieldError, numStepper, segControl, switchControl, choiceGroup, numberField, debounced, stepValue, snapValue,
+  stepperText, rangeMessageKey, parseNumberText,
+} from '../controls.js';
+
 const LAP_KM = Object.freeze({
   metric: Object.freeze({ '5km': 5, '10km': 10 }),
   imperial: Object.freeze({ '5km': 8.04672, '10km': 16.09344 }),   // 5 / 10 mi (CONTRACT_CHANGES §1.2)
 });
 const IMPERIAL_REGIONS = new Set(['US', 'LR', 'MM']);
+const CM_PER_IN = 2.54;
+const RETURN_FOCUS_MS = 1500;     // a page left this recently hands the focus back to its hub row
 
 /** Auto-lap choices of the list sheet, in order (UX §5.7). */
 export const AUTO_LAP_OPTIONS = Object.freeze(['off', '5min', '10min', '5km', '10km']);
+
+// ---- the hub and its pages (2.1, PLAN §5, UX §5.7, §7.40) -------------------------------------------------------
+
+/**
+ * The nine pages, in the hub's order (personal → activities → app-wide → devices and data → about): each one's
+ * `?section=` key and the icon of its hub row. A page's title is `set.group.<key>`, its summary line hubSummaries().
+ */
+export const HUB_PAGES = Object.freeze([
+  Object.freeze({ key: 'profile', icon: 'user' }),
+  Object.freeze({ key: 'goals', icon: 'target' }),
+  Object.freeze({ key: 'ride', icon: 'bike' }),
+  Object.freeze({ key: 'strength', icon: 'dumbbell' }),
+  Object.freeze({ key: 'general', icon: 'globe' }),
+  Object.freeze({ key: 'sound', icon: 'volume' }),
+  Object.freeze({ key: 'devices', icon: 'bluetooth' }),
+  Object.freeze({ key: 'data', icon: 'download' }),
+  Object.freeze({ key: 'about', icon: 'help' }),
+]);
+
+/** The `?section=` keys of the nine pages. */
+export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
+
+/** The 1.x one-page Settings' `section` values that are not a page's key, and their page (kept forever). */
+export const SECTION_ALIASES = Object.freeze({
+  you: 'profile', riding: 'ride', alerts: 'sound', bike: 'devices', strap: 'devices', app: 'general',
+});
+
+/** The `open` values of 1.x links (the value sheets they open) and the page each opens on. */
+export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals' });
+
+/** At most this many rows on a page (PLAN §5). */
+export const MAX_PAGE_ROWS = 11;
+
+/**
+ * Every page's rows, in order, as lists: [sub-heading key or null, row ids]. The order inside a page: the rows
+ * changed most first, then calibration, a test right after what it tests, a conditional row right under its switch,
+ * destructive rows last. Every row of 1.5 is here once, except My workouts and Training plan (the Workouts tab);
+ * 2.1 adds Height, Strength days, Pedalling beat, the Strength page and Full screen's own help.
+ */
+export const PAGE_LISTS = Object.freeze({
+  profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
+  goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
+  ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
+  strength: [[null, ['restSet', 'restMove', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
+  general: [[null, ['units', 'theme', 'zoneColors', 'fullscreen']]],
+  sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
+    ['set.group.alerts', ['alertTime', 'alertDistance', 'alertWith', 'alertTry', 'notify']]],
+  devices: [[null, ['bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
+    ['set.group.strap', ['strap']]],
+  data: [[null, ['backup', 'restore', 'storage', 'recalc', 'demoDelete', 'deleteAll']]],
+  about: [[null, ['install', 'version', 'about']]],
+});
+
+/**
+ * A page's row ids, in order (its lists joined).
+ * @param {string} page one of PAGE_KEYS
+ * @returns {string[]}
+ */
+export function pageRows(page) {
+  return Object.hasOwn(PAGE_LISTS, page) ? PAGE_LISTS[page].flatMap(([, rows]) => rows) : [];
+}
+
+/**
+ * The page a `section` value opens: a page's own key, or its 1.x alias; null for anything else (the hub).
+ * @param {unknown} section
+ * @returns {string|null}
+ */
+export function pageOf(section) {
+  if (typeof section !== 'string') return null;
+  if (PAGE_KEYS.includes(section)) return section;
+  return Object.hasOwn(SECTION_ALIASES, section) ? SECTION_ALIASES[section] : null;
+}
+
+/**
+ * What a #/settings route shows (deep links kept forever, PLAN §5): `?section=` a page (its key or a 1.x alias),
+ * `?open=ftp | weight | age | weekly` that sheet over its page (over the `section` page when both are given),
+ * `?open=workouts` → the Workouts tab's My workouts (`redirect`). Anything else: the hub.
+ * @param {Record<string, string>|null|undefined} query
+ * @returns {{ page: string|null, open: string|null, redirect: string|null }}
+ */
+export function settingsRoute(query) {
+  const q = query && typeof query === 'object' ? query : {};
+  if (q.open === 'workouts') return { page: null, open: null, redirect: WORKOUTS_MINE };
+  const open = typeof q.open === 'string' && Object.hasOwn(OPEN_PAGES, q.open) ? q.open : null;
+  return { page: pageOf(q.section) ?? (open ? OPEN_PAGES[open] : null), open, redirect: null };
+}
+
+/**
+ * The hash of a page (its hub row's link). @param {string} page
+ * @returns {string}
+ */
+export function pageHash(page) {
+  return `#/settings?section=${encodeURIComponent(page)}`;
+}
+
+/** What the view asks two other 2.1 modules (H7's strength-days rule, H5's equipment line and sheet); tests pass
+ *  their own to view.mount(…, deps) and to the pure helpers below. */
+export const HUB_DEPS = Object.freeze({ strengthGoalShown, equipmentRowValue, openEquipmentSheet });
+
+/**
+ * Whether Settings › Goals shows the Strength days row: once a strength workout exists on this phone, whatever the
+ * goal — H7's strengthGoalShown() asked as if the goal were on, so the row stays to turn an Off goal on again (the
+ * week card, Progress and the summary hide the goal at 0). Null records (not loaded yet) hide it.
+ * @param {object[]|null} records every record (db.rides.list())
+ * @param {{ goalShown?: (records: object[], goal: number) => boolean }} [deps]
+ * @returns {boolean}
+ */
+export function strengthDaysRowShown(records, { goalShown = strengthGoalShown } = {}) {
+  if (!Array.isArray(records)) return false;
+  try {
+    return goalShown(records, 1) === true;
+  } catch (err) {
+    console.error('[settings] strengthGoalShown', err);
+    return false;
+  }
+}
+
+/**
+ * The Strength days value: "2 days", "1 day", or "Off" for 0.
+ * @param {number} n settings.goals.strengthDays
+ * @returns {string}
+ */
+export function strengthDaysText(n) {
+  return isNum(n) && n > 0 ? t('unit.days', { n }) : t('common.off');
+}
+
+/**
+ * The Backup everything row's counts, said by kind (PLAN §3.10: all kinds): "12 rides · 3 workouts", "12 rides",
+ * "3 workouts"; '' with no record (or records not loaded yet).
+ * @param {object[]|null} records
+ * @returns {string}
+ */
+export function backupCountsText(records) {
+  if (!Array.isArray(records)) return '';
+  const rides = records.filter(isRide).length;
+  const workouts = records.filter(isWorkout).length;
+  const r = { key: 'unit.rides', params: { n: rides } };
+  const w = { key: 'set.data.workouts', params: { n: workouts } };
+  if (rides && workouts) return t('set.data.backup.counts', { rides: r, workouts: w });
+  if (rides) return t(r.key, r.params);
+  return workouts ? t(w.key, w.params) : '';
+}
+
+/**
+ * Height in the rider's units for a stepper: whole cm (120–230), or whole inches (48–90) in imperial.
+ * @param {number} cm settings.profile.heightCm
+ * @param {'metric'|'imperial'} [units]
+ * @returns {{ value: number, unit: string, min: number, max: number, step: number, decimals: number }}
+ */
+export function heightView(cm, units = 'metric') {
+  const lim = LIMITS.heightCm;
+  const v = isNum(cm) ? cm : 175;
+  if (units === 'imperial') {
+    return { value: Math.round(v / CM_PER_IN), unit: t('set.you.height.in'), min: Math.ceil(lim.min / CM_PER_IN),
+      max: Math.floor(lim.max / CM_PER_IN), step: 1, decimals: 0 };
+  }
+  return { value: Math.round(v), unit: t('set.you.height.cm'), min: lim.min, max: lim.max, step: 1, decimals: 0 };
+}
+
+/**
+ * Stepper height back to cm (inches to a tenth of a cm).
+ * @param {number} value cm or in
+ * @param {'metric'|'imperial'} [units]
+ * @returns {number|null}
+ */
+export function heightFromView(value, units = 'metric') {
+  if (!isNum(value)) return null;
+  return units === 'imperial' ? Math.round(value * CM_PER_IN * 10) / 10 : value;
+}
+
+/**
+ * Height for a row value: "175 cm", "69 in".
+ * @param {number} cm
+ * @param {'metric'|'imperial'} [units]
+ */
+export function heightText(cm, units = 'metric') {
+  const v = heightView(cm, units);
+  return `${stepperText(v.value)} ${v.unit}`;
+}
+
+/**
+ * A Weight steps choice as shown (stored in kg): "0.5 kg" · "1 kg" · "2.5 kg", in imperial the lb step of the same
+ * place, "1 lb" · "2.5 lb" · "5 lb" (OPTIONS.weightStepLb), always through fmtLoad.
+ * @param {number} kg one of OPTIONS.weightStep
+ * @param {'metric'|'imperial'} [units]
+ * @returns {string}
+ */
+export function weightStepLabel(kg, units = 'metric') {
+  if (units !== 'imperial') return fmtLoad(kg, 'metric');
+  const i = OPTIONS.weightStep.indexOf(kg);
+  return i < 0 ? fmtLoad(kg, 'imperial') : fmtLoad(lbToKg(OPTIONS.weightStepLb[i]), 'imperial');
+}
+
+/**
+ * The hub's summary lines (PLAN §5, UX §5.7): the two or three most telling values of each page. Backup & data's
+ * is a warning while a backup is due (the reminder's rule, UX §7.20; it sits one level deeper, on the page).
+ * @param {{ settings: object, records?: object[]|null, equipment?: object|null,
+ *   bike?: { name?: string|null, status?: string }, version?: string|null, updateReady?: boolean,
+ *   laterAt?: number|null, rideActive?: boolean, now?: number, nowYear?: number }} s
+ * @param {{ strengthGoalShown?: Function, equipmentRowValue?: Function }} [deps]
+ * @returns {Record<string, { text: string, warn: boolean }>}
+ */
+export function hubSummaries(s, deps = HUB_DEPS) {
+  const set = mergeSettings(s?.settings);
+  const units = set.units;
+  const now = isNum(s?.now) ? s.now : Date.now();
+  const nowYear = isNum(s?.nowYear) ? s.nowYear : new Date(now).getFullYear();
+  const records = Array.isArray(s?.records) ? s.records : null;
+  const p = set.profile;
+  const age = ageFromBirthYear(p.birthYear, nowYear);
+  const goal = set.goals.strengthDays;
+  let goalOn = false;
+  try {
+    goalOn = records !== null && (deps?.strengthGoalShown ?? strengthGoalShown)(records, goal) === true;
+  } catch (err) {
+    console.error('[settings] strengthGoalShown', err);
+  }
+  let kit = '';
+  try {
+    kit = (deps?.equipmentRowValue ?? equipmentRowValue)(s?.equipment ?? null) || '';
+  } catch (err) {
+    console.error('[settings] equipmentRowValue', err);
+  }
+  const at = set.data.lastBackupAt;
+  const due = records !== null && !!backupReminder({ rides: records, lastBackupAt: at, laterAt: s?.laterAt ?? null,
+    now, rideActive: s?.rideActive === true });
+  const ok = (text) => ({ text, warn: false });
+  return {
+    profile: ok(t('set.sum.profile', { name: p.name || null, weight: weightText(p.weightKg, units),
+      age: age === null ? null : { key: 'set.sum.age', params: { n: age } } })),
+    goals: ok(t('set.sum.goals', { minutes: set.goals.weeklyMinutes,
+      days: goalOn ? { key: 'set.sum.strengthDays', params: { n: goal } } : null })),
+    ride: ok(t('set.sum.ride', { ftp: ftpValueText(p) })),
+    strength: ok(t('set.sum.strength', { set: { sec: set.strength.restSetSec }, move: { sec: set.strength.restMoveSec },
+      equipment: kit || null })),
+    general: ok(t('set.sum.general', { units: { key: units === 'imperial' ? 'set.sum.imperial' : 'set.sum.metric' },
+      theme: { key: `set.app.theme.${set.display.theme}` } })),
+    sound: ok(t('set.sum.sound', { sounds: { key: set.feedback.sounds ? 'set.sum.soundsOn' : 'set.sum.soundsOff' },
+      voice: { key: set.feedback.voice ? 'set.sum.voiceOn' : 'set.sum.voiceOff' } })),
+    devices: ok(t('set.sum.devices', { bike: s?.bike?.name || null,
+      state: s?.bike?.status || t('set.bike.device.none') })),
+    data: due ? { text: t('set.sum.backupDue', { date: isNum(at) ? fmtDayLabel(at, now) : null }), warn: true }
+      : ok(isNum(at) ? t('set.backup.last', { date: fmtDayLabel(at, now) }) : t('set.backup.never')),
+    about: ok(t(s?.updateReady ? 'set.app.version.updateReady' : 'set.app.version.upToDate',
+      { v: s?.version || DASH })),
+  };
+}
 
 // ---- pure helpers (unit-tested) --------------------------------------------------------------------------------
 
@@ -59,77 +320,6 @@ export function formatBytes(bytes) {
     v /= 1000;
     i += 1;
   }
-}
-
-/**
- * Next stepper value: ± one step on the step grid (an off-grid value snaps to the next grid point in that
- * direction), clamped to [min, max]. 75 → 75.5 (step 0.5), 75.3 → 75.5 / 75, 250 + → 250.
- * @param {number|null} value
- * @param {number} dir +1 or −1
- * @param {{ min?: number, max?: number, step?: number }} [limits]
- * @returns {number}
- */
-export function stepValue(value, dir, { min = -Infinity, max = Infinity, step = 1 } = {}) {
-  const s = isNum(step) && step > 0 ? step : 1;
-  if (!isNum(value)) return clamp(dir > 0 ? min : max, min, max);
-  const q = value / s;
-  const onGrid = Math.abs(q - Math.round(q)) < 1e-7;
-  let next;
-  if (dir > 0) next = onGrid ? (Math.round(q) + 1) * s : Math.ceil(q) * s;
-  else next = onGrid ? (Math.round(q) - 1) * s : Math.floor(q) * s;
-  return fine(clamp(next, min, max));
-}
-
-/**
- * Value snapped to the step grid and clamped (calibration 5 %, weekly goal 10 min).
- * @param {number} value
- * @param {{ min?: number, max?: number, step?: number }} [limits]
- * @returns {number}
- */
-export function snapValue(value, { min = -Infinity, max = Infinity, step = 1 } = {}) {
-  if (!isNum(value)) return value;
-  const s = isNum(step) && step > 0 ? step : 1;
-  return fine(clamp(Math.round(value / s) * s, min, max));
-}
-
-/**
- * Stepper / field text: whole numbers without decimals, else up to `decimals` (75 → "75", 75.5 → "75.5").
- * @param {number|null} value
- * @param {number} [decimals]
- * @returns {string}
- */
-export function stepperText(value, decimals = 0) {
-  if (!isNum(value)) return DASH;
-  if (!(decimals > 0)) return String(Math.round(value));
-  return String(Number(value.toFixed(decimals)));
-}
-
-/**
- * 'valid.high' / 'valid.low' when a value lies outside its hard range (UX §4.4, §5.9), else null.
- * @param {number|null} value
- * @param {{ min?: number, max?: number }} [limits]
- * @returns {'valid.high'|'valid.low'|null}
- */
-export function rangeMessageKey(value, { min = -Infinity, max = Infinity } = {}) {
-  if (!isNum(value)) return null;
-  if (value > max) return 'valid.high';
-  if (value < min) return 'valid.low';
-  return null;
-}
-
-/**
- * Parse a typed number ("75,5" works too) and clamp it to the hard range. Empty or unreadable text → value null.
- * @param {string|null} text
- * @param {{ min?: number, max?: number, decimals?: number }} [opts]
- * @returns {{ value: number|null, raw: number|null, message: 'valid.high'|'valid.low'|null }}
- */
-export function parseNumberText(text, { min = -Infinity, max = Infinity, decimals = 0 } = {}) {
-  const s = String(text ?? '').trim().replace(',', '.');
-  if (!/^[+]?(\d+\.?\d*|\.\d+)$/.test(s)) return { value: null, raw: null, message: null };
-  const n = Number(s);
-  if (!Number.isFinite(n)) return { value: null, raw: null, message: null };
-  const raw = decimals > 0 ? Number(n.toFixed(decimals)) : Math.round(n);
-  return { value: clamp(raw, min, max), raw, message: rangeMessageKey(raw, { min, max }) };
 }
 
 /**
@@ -480,403 +670,14 @@ export function layoutAfterPick(shown, slot, metric) {
   return swapLayout(shown, slot, metric);
 }
 
-function clamp(v, lo, hi) {
-  return Math.min(hi, Math.max(lo, v));
-}
-
-function fine(x) {
-  return Math.round(x * 1e6) / 1e6;
-}
-
 function near(a, b) {
   return isNum(a) && Math.abs(a - b) < 1e-6;
-}
-
-// ---- shared form controls (also used by onboarding.js) ---------------------------------------------------------
-
-let uidSeq = 0;
-
-/** Unique element id for label / description wiring. @param {string} prefix */
-export function uid(prefix = 'f') {
-  uidSeq += 1;
-  return `${prefix}-${uidSeq}`;
 }
 
 const setText = (el, text) => {
   const s = text === null || text === undefined ? '' : String(text);
   if (el.textContent !== s) el.textContent = s;
 };
-
-/**
- * Inline validation line (`.field__error`: warning icon + "That looks high — check it?").
- * @param {string} [id]
- * @returns {{ el: HTMLElement, show: (key: string|null) => void }}
- */
-export function fieldError(id = uid('err')) {
-  const text = h('span', null, '');
-  const el = h('p', { class: 'field__error', id, hidden: true }, icon('warning'), text);
-  return {
-    el,
-    show(key) {
-      el.hidden = !key;
-      setText(text, key ? t(key) : '');
-    },
-  };
-}
-
-/**
- * Number stepper (`.num-stepper`, UX §4.4): − · value · +. Tapping the value turns it into an `.input` for typing
- * (Enter / blur commits, out-of-range values are clamped and reported through onMessage); press-and-hold on − / +
- * repeats 4 / s after 500 ms.
- * @param {{ value: number, min: number, max: number, step?: number, decimals?: number, snap?: boolean,
- *   unit?: string, label?: string, labelledBy?: string, onChange?: (v: number) => void,
- *   onMessage?: (key: string|null) => void }} opts
- * @returns {{ el: HTMLElement, valueEl: HTMLElement, get value(): number, set: (v: number) => void,
- *   setUnit: (u: string) => void, setLimits: (l: object) => void, commit: () => void, destroy: () => void }}
- */
-export function numStepper(opts) {
-  const o = { step: 1, decimals: 0, snap: false, unit: '', label: '', ...opts };
-  let value = clamp(isNum(o.value) ? o.value : o.min, o.min, o.max);
-  let input = null;
-  const hold = { timer: 0, repeat: 0, pointer: null, upAt: -Infinity };
-  const numText = document.createTextNode('');
-  const unitEl = h('span', { class: 'num-stepper__unit' }, o.unit);
-  unitEl.hidden = !o.unit;
-  const valueBtn = h('button', { class: 'num-stepper__value', type: 'button', 'aria-live': 'polite' }, numText, unitEl);
-  const less = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.less') }, icon('minus'));
-  const more = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.more') }, icon('plus'));
-  const el = h('div', {
-    class: 'num-stepper', role: 'group',
-    'aria-label': o.labelledBy ? null : o.label || null, 'aria-labelledby': o.labelledBy || null,
-  }, less, valueBtn, more);
-
-  const render = () => {
-    const text = stepperText(value, o.decimals);
-    if (numText.data !== text) numText.data = text;
-    less.setAttribute('aria-disabled', String(value <= o.min));
-    more.setAttribute('aria-disabled', String(value >= o.max));
-  };
-  const change = (next) => {
-    if (next === value) return false;
-    value = next;
-    render();
-    o.onChange?.(value);
-    return true;
-  };
-  const bump = (dir) => {
-    o.onMessage?.(null);
-    return change(stepValue(value, dir, o));
-  };
-  const stopHold = () => {
-    clearTimeout(hold.timer);
-    clearInterval(hold.repeat);
-    hold.timer = 0;
-    hold.repeat = 0;
-    hold.pointer = null;
-  };
-  const onDown = (dir) => (e) => {
-    if (!e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    stopHold();
-    hold.pointer = e.pointerId;
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture is optional */ }
-    if (!bump(dir)) return;
-    hold.timer = setTimeout(() => {
-      hold.repeat = setInterval(() => { if (!bump(dir)) stopHold(); }, HOLD_REPEAT_MS);
-    }, HOLD_DELAY_MS);
-  };
-  const onUp = (e) => {
-    if (e.pointerId !== hold.pointer) return;
-    stopHold();
-    hold.upAt = performance.now();
-  };
-  // Keyboard / TalkBack activation arrives as a click without a pointer press; pointer presses stepped already.
-  const onClick = (dir) => () => {
-    if (performance.now() - hold.upAt < CLICK_AFTER_POINTER_MS) return;
-    bump(dir);
-  };
-  const noMenu = (e) => e.preventDefault();
-  const wire = [];
-  for (const [btn, dir] of [[less, -1], [more, 1]]) {
-    const list = [['pointerdown', onDown(dir)], ['pointerup', onUp], ['pointercancel', onUp],
-      ['lostpointercapture', onUp], ['click', onClick(dir)], ['contextmenu', noMenu]];
-    for (const [type, fn] of list) btn.addEventListener(type, fn);
-    wire.push(() => { for (const [type, fn] of list) btn.removeEventListener(type, fn); });
-  }
-
-  const finishTyping = (commit) => {
-    if (!input) return;
-    const field = input;
-    input = null;
-    if (commit) {
-      const res = parseNumberText(field.value, { min: o.min, max: o.max, decimals: o.decimals });
-      if (res.value !== null) change(o.snap ? snapValue(res.value, o) : res.value);
-      o.onMessage?.(res.message);
-    }
-    const hadFocus = document.activeElement === field;
-    field.replaceWith(valueBtn);
-    if (hadFocus) valueBtn.focus();
-  };
-  const startTyping = () => {
-    if (input) return;
-    input = h('input', {
-      class: 'input', type: 'text', inputmode: o.decimals > 0 ? 'decimal' : 'numeric', autocomplete: 'off',
-      enterkeyhint: 'done', value: stepperText(value, o.decimals),
-      'aria-label': o.labelledBy ? null : o.label || null, 'aria-labelledby': o.labelledBy || null,
-    });
-    const field = input;
-    field.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        finishTyping(true);
-      }
-    });
-    field.addEventListener('blur', () => { if (input === field) finishTyping(true); });
-    valueBtn.replaceWith(field);
-    field.focus();
-    field.select();
-  };
-  valueBtn.addEventListener('click', startTyping);
-  render();
-
-  return {
-    el,
-    valueEl: valueBtn,
-    get value() { return value; },
-    set(v) {
-      if (!isNum(v)) return;
-      value = clamp(v, o.min, o.max);
-      render();
-    },
-    setUnit(u) {
-      o.unit = u ?? '';
-      setText(unitEl, o.unit);
-      unitEl.hidden = !o.unit;
-    },
-    setLimits(l) {
-      Object.assign(o, l);
-      value = clamp(value, o.min, o.max);
-      render();
-    },
-    commit() { finishTyping(true); },
-    destroy() {
-      stopHold();
-      finishTyping(false);
-      for (const off of wire) off();
-      valueBtn.removeEventListener('click', startTyping);
-    },
-  };
-}
-
-/**
- * Segmented control (`.seg` + `.seg__btn` with aria-pressed).
- * @param {{ label?: string, labelledBy?: string, options: { value: any, label: string, disabled?: boolean }[],
- *   value: any, onPick?: (v: any) => void }} opts
- * @returns {{ el: HTMLElement, set: (v: any) => void, setDisabled: (v: any, off: boolean) => void,
- *   setLabel: (v: any, text: string) => void, get value(): any }}
- */
-export function segControl({ label, labelledBy, options, value, onPick }) {
-  let current = value;
-  const btns = new Map();
-  const el = h('div', { class: 'seg', role: 'group', 'aria-label': labelledBy ? null : label || null,
-    'aria-labelledby': labelledBy || null });
-  const set = (v) => {
-    current = v;
-    for (const [k, b] of btns) b.setAttribute('aria-pressed', String(k === v));
-  };
-  for (const opt of options) {
-    const b = h('button', { class: 'seg__btn', type: 'button', aria: { pressed: String(opt.value === current) },
-      disabled: !!opt.disabled }, opt.label);
-    b.addEventListener('click', () => {
-      if (b.disabled || opt.value === current) return;
-      set(opt.value);
-      onPick?.(opt.value);
-    });
-    btns.set(opt.value, b);
-    el.append(b);
-  }
-  return {
-    el,
-    set,
-    get value() { return current; },
-    setDisabled(v, off) {
-      const b = btns.get(v);
-      if (b) b.disabled = !!off;
-    },
-    setLabel(v, text) {
-      const b = btns.get(v);
-      if (b) setText(b, text);
-    },
-  };
-}
-
-/**
- * Switch (`<button class="switch" role="switch" aria-checked>`).
- * @param {{ label: string, checked?: boolean, describedBy?: string, onToggle?: (on: boolean) => void }} opts
- * @returns {{ el: HTMLElement, set: (on: boolean) => void, setDisabled: (off: boolean) => void }}
- */
-export function switchControl({ label, checked = false, describedBy, onToggle }) {
-  const el = h('button', { class: 'switch', type: 'button', role: 'switch', aria: { checked: String(!!checked) },
-    'aria-label': label, 'aria-describedby': describedBy || null }, h('span', { class: 'switch__thumb' }));
-  el.addEventListener('click', () => {
-    if (el.disabled) return;
-    const next = el.getAttribute('aria-checked') !== 'true';
-    el.setAttribute('aria-checked', String(next));
-    onToggle?.(next);
-  });
-  return {
-    el,
-    set(on) { el.setAttribute('aria-checked', String(!!on)); },
-    setDisabled(off) { el.disabled = !!off; },
-  };
-}
-
-/**
- * Choice cards (`.choice`, role="radio" in a role="radiogroup"); a checked card shows its nested `.field`.
- * Arrow keys move the choice, Space / Enter pick it.
- * @param {{ label?: string, labelledBy?: string, value: any, onPick?: (v: any) => void,
- *   options: { value: any, title: string, sub?: string, field?: Node|null }[] }} opts
- * @returns {{ el: HTMLElement, set: (v: any) => void, get value(): any, setTitle: (v: any, s: string) => void }}
- */
-export function choiceGroup({ label, labelledBy, options, value, onPick }) {
-  const gid = uid('choice');
-  let current = value;
-  const items = options.map((opt, i) => {
-    const titleId = `${gid}-${i}-t`;
-    const subId = opt.sub ? `${gid}-${i}-s` : null;
-    const title = h('span', { class: 'choice__title', id: titleId }, opt.title);
-    const el = h('div', {
-      class: 'choice', role: 'radio', aria: { checked: String(opt.value === current) },
-      tabindex: opt.value === current ? '0' : '-1', 'aria-labelledby': titleId, 'aria-describedby': subId,
-    }, h('span', { class: 'choice__radio', 'aria-hidden': 'true' }), title,
-    opt.sub ? h('span', { class: 'choice__sub', id: subId }, opt.sub) : null, opt.field ?? null);
-    return { opt, el, title };
-  });
-  const set = (v) => {
-    current = v;
-    for (const it of items) {
-      const on = it.opt.value === v;
-      it.el.setAttribute('aria-checked', String(on));
-      it.el.tabIndex = on ? 0 : -1;
-    }
-  };
-  const pick = (v) => {
-    if (v === current) return;
-    set(v);
-    onPick?.(v);
-  };
-  items.forEach((it, i) => {
-    it.el.addEventListener('click', () => pick(it.opt.value));
-    it.el.addEventListener('keydown', (e) => {
-      if (e.target !== it.el) return;                        // typing in the nested field
-      if (e.key === ' ' || e.key === 'Enter') {
-        e.preventDefault();
-        pick(it.opt.value);
-        return;
-      }
-      const delta = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
-      if (!delta) return;
-      e.preventDefault();
-      const next = items[(i + delta + items.length) % items.length];
-      next.el.focus();
-      pick(next.opt.value);
-    });
-  });
-  const el = h('div', { class: 'stack', role: 'radiogroup', 'aria-label': labelledBy ? null : label || null,
-    'aria-labelledby': labelledBy || null }, items.map((it) => it.el));
-  return {
-    el,
-    set,
-    get value() { return current; },
-    setTitle(v, text) {
-      const it = items.find((x) => x.opt.value === v);
-      if (it) setText(it.title, text);
-    },
-  };
-}
-
-/**
- * Typed number field (`.field` > label + `.input` + `.field__error`). In-range input reports through onValid
- * as you type; commit() (blur, Enter) clamps an out-of-range value to the hard range and reports it.
- * @param {{ label: string, value?: number|string|null, limits: { min: number, max: number }, decimals?: number,
- *   placeholder?: string, onValid?: (v: number) => void, onMessage?: (key: string|null) => void }} opts
- * @returns {{ el: HTMLElement, input: HTMLInputElement, commit: () => number|null, focus: () => void,
- *   set: (v: number|null) => void }}
- */
-export function numberField({ label, value = null, limits, decimals = 0, placeholder, onValid, onMessage }) {
-  const id = uid('num');
-  const err = fieldError(`${id}-err`);
-  const input = h('input', {
-    class: 'input', id, type: 'text', inputmode: decimals > 0 ? 'decimal' : 'numeric', autocomplete: 'off',
-    enterkeyhint: 'done', value: isNum(value) ? stepperText(value, decimals) : (value ?? ''),
-    placeholder: placeholder || null, 'aria-describedby': err.el.id,
-  });
-  const el = h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, label), input, err.el);
-  const show = (key) => {
-    err.show(key);
-    input.setAttribute('aria-invalid', String(!!key));
-    onMessage?.(key);
-  };
-  const check = (commit) => {
-    const res = parseNumberText(input.value, { ...limits, decimals });
-    show(res.message);
-    if (res.value === null) return null;
-    if (commit) {
-      if (res.message) input.value = stepperText(res.value, decimals);
-      onValid?.(res.value);
-    } else if (!res.message) {
-      onValid?.(res.value);
-    }
-    return res.value;
-  };
-  input.addEventListener('input', () => check(false));
-  input.addEventListener('change', () => check(true));
-  input.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    check(true);
-  });
-  return {
-    el,
-    input,
-    commit: () => check(true),
-    focus: () => input.focus(),
-    set(v) {
-      input.value = isNum(v) ? stepperText(v, decimals) : '';
-      show(null);
-    },
-  };
-}
-
-/**
- * Debounced call with the latest argument; flush() runs a pending call now, cancel() drops it.
- * @param {(v: any) => any} fn
- * @param {number} [ms]
- */
-export function debounced(fn, ms = SAVE_MS) {
-  let timer = 0;
-  let pending = false;
-  let last;
-  const run = () => {
-    clearTimeout(timer);
-    if (!pending) return;
-    pending = false;
-    fn(last);
-  };
-  return {
-    push(v) {
-      last = v;
-      pending = true;
-      clearTimeout(timer);
-      timer = setTimeout(run, ms);
-    },
-    flush: run,
-    cancel() {
-      clearTimeout(timer);
-      pending = false;
-    },
-    get pending() { return pending; },
-  };
-}
 
 /**
  * Save `text` as a file download (Blob + <a download>); the URL is revoked later.
@@ -894,10 +695,10 @@ export function downloadText(text, name, mime) {
 }
 
 /**
- * Back up all rides: Settings › Your data › "Back up all rides", and "Back up now" on the backup reminder (Ride home
- * and the Your data banner, UX §7.20). The backup as a .json download, its date in settings.data.lastBackupAt (which
- * ends the reminder), then the toast "Backup saved to Downloads." Rejects when the backup could not be built; the
- * caller shows the error.
+ * Back up everything: Settings › Backup & data › "Back up everything", and "Back up now" on the backup reminder (Ride
+ * home and the Backup & data banner, UX §7.20). The backup as a .json download, its date in settings.data.lastBackupAt
+ * (which ends the reminder), then the toast "Backup saved to Downloads." Rejects when the backup could not be built;
+ * the caller shows the error. The name is 1.x's (Ride home and tests/home-cards.test.mjs call it).
  * @param {{ db: { exportBackup: Function }, saveSettings: (patch: object) => any, ui: { toast: Function } }} ctx
  * @param {{ now?: number, save?: (text: string, name: string, mime: string) => void }} [opts] save: the download
  * @returns {Promise<void>}
@@ -914,8 +715,8 @@ export async function backupAllRides(ctx, { now = Date.now(), save = downloadTex
 }
 
 /**
- * Settings › App › Zone colours (1.5, UX §5.7, §7.35): puts a decorative `.zmix` strip of power zones Z1–Z7 under the
- * row's text. The strip uses the zone tokens, so it always shows the palette in use and changes with a pick.
+ * Settings › General › Zone colours (1.5, UX §5.7, §7.35): puts a decorative `.zmix` strip of power zones Z1–Z7 under
+ * the row's text. The strip uses the zone tokens, so it always shows the palette in use and changes with a pick.
  * @param {HTMLElement} row a `.list-row`
  * @returns {HTMLElement} the same row
  */
@@ -929,18 +730,20 @@ export function withZoneStrip(row) {
 // ---- the view ---------------------------------------------------------------------------------------------------
 
 let active = null;
+let leftPage = null;   // { page, at }: the page just left, whose hub row takes the focus back
 
-/** Settings route module (UX §5.7). */
+/** Settings route module (UX §5.7): the hub, or one of its pages. */
 const view = {
   id: 'settings',
   /**
    * @param {HTMLElement} root
    * @param {object} ctx app context
-   * @param {{ id?: string|null, query?: Record<string, string> }} [params] query.section scrolls to a group
+   * @param {{ id?: string|null, query?: Record<string, string> }} [params] query.section / query.open (settingsRoute)
+   * @param {typeof HUB_DEPS} [deps] the 2.1 modules the view asks (tests pass their own)
    */
-  mount(root, ctx, params) {
+  mount(root, ctx, params, deps = HUB_DEPS) {
     active?.destroy();
-    active = createSettings(root, ctx, params ?? {});
+    active = createSettings(root, ctx, params ?? {}, { ...HUB_DEPS, ...deps });
   },
   unmount() {
     active?.destroy();
@@ -951,18 +754,21 @@ export default view;
 
 const RIDE_ACTIVE = new Set(['riding', 'paused']);
 
-function createSettings(root, ctx, params) {
+function createSettings(root, ctx, params, deps) {
+  const route = settingsRoute(params?.query);
+  const page = route.page;   // null: the hub
   const offs = [];
   const updaters = [];
   const timers = new Set();
+  const closers = new Set();
   const groups = {};
+  const hubRows = {};
   const state = {
     disposed: false, rides: null, storage: null, storageLoaded: false, updateReady: false, updatePayload: null,
     busy: new Set(),
   };
   let closeSheet = null;
   let removeBanner = null;
-  let closeWorkouts = null;   // 1.3: My workouts' sheets (js/ui/workout-editor.js), closed with the view
 
   const S = () => ctx.settings;
   const nowYear = () => new Date().getFullYear();
@@ -973,6 +779,10 @@ function createSettings(root, ctx, params) {
       if (!state.disposed) fn();
     }, ms);
     timers.add(id);
+  };
+  const track = (close) => {
+    if (typeof close === 'function') closers.add(close);
+    return close;
   };
   const toastError = (err) => {
     if (err) console.error('[settings]', err);
@@ -990,6 +800,9 @@ function createSettings(root, ctx, params) {
       try { fn(); } catch (err) { console.error('[settings] row update failed', err); }
     }
     syncBanner();
+  };
+  const library = () => {
+    try { return ctx.library?.get?.() ?? null; } catch { return null; }
   };
 
   // ---- sheets ----
@@ -1031,13 +844,14 @@ function createSettings(root, ctx, params) {
     };
   };
 
-  /** Button row (value sheet, navigation, action): render() → { title, sub, value, valueIcon, warn, hidden }. */
+  /** Button row (value sheet, navigation, action): render() → { title, sub, note, value, valueIcon, warn, hidden }. */
   const navRow = ({ ic, danger = false, chevron = true, onClick, render }) => {
     const titleEl = h('span', { class: 'list-row__title' });
     const subEl = h('span', { class: 'list-row__sub' });
+    const noteEl = h('span', { class: 'list-row__sub' });
     const value = valueSlot();
     const el = h('button', { class: ['list-row', danger && 'list-row--danger'], type: 'button' },
-      ic ? icon(ic, 'list-row__ic') : null, h('span', { class: 'list-row__main' }, titleEl, subEl), value.el,
+      ic ? icon(ic, 'list-row__ic') : null, h('span', { class: 'list-row__main' }, titleEl, subEl, noteEl), value.el,
       chevron ? icon('chevron-right', 'list-row__chev') : null);
     el.addEventListener('click', (e) => {
       if (el.getAttribute('aria-busy') === 'true') return;
@@ -1051,6 +865,8 @@ function createSettings(root, ctx, params) {
       setText(subEl, r.sub);
       subEl.hidden = !r.sub;
       subEl.classList.toggle('is-warn', !!r.warn);
+      setText(noteEl, r.note);
+      noteEl.hidden = !r.note;
       value.set(r.value, !!r.valueIcon);
       el.disabled = !!r.disabled;
     };
@@ -1132,14 +948,6 @@ function createSettings(root, ctx, params) {
     return addRow({ el, update });
   };
 
-  const group = (key, titleKey, rows) => {
-    const titleId = uid('grp');
-    const el = h('section', { 'aria-labelledby': titleId },
-      h('h2', { class: 'list__title', id: titleId }, t(titleKey)), h('div', { class: 'list' }, rows));
-    groups[key] = el;
-    return el;
-  };
-
   /** Busy row: blocks repeat taps (`.is-busy`), aria-busy, and a spinner at the end of the row. */
   const setBusy = (el, on) => {
     if (!el) return;
@@ -1154,7 +962,9 @@ function createSettings(root, ctx, params) {
   const eitherRow = (a, b, pickB) => {
     updaters.push(() => {
       const [show, hide] = pickB() ? [b, a] : [a, b];
-      if (hide.isConnected) hide.replaceWith(show);
+      if (!hide.isConnected) return;
+      if (hide.dataset.row) show.dataset.row = hide.dataset.row;
+      hide.replaceWith(show);
     });
     return a;
   };
@@ -1166,7 +976,8 @@ function createSettings(root, ctx, params) {
     const saver = debounced((v) => spec.onSave(v));
     const stepper = numStepper({
       value: spec.value, min: spec.min, max: spec.max, step: spec.step ?? 1, decimals: spec.decimals ?? 0,
-      snap: !!spec.snap, unit: spec.unit ?? '', labelledBy: labelId,
+      snap: !!spec.snap, unit: spec.unit ?? '', labelledBy: labelId, format: spec.format ?? null,
+      parse: spec.parse ?? null, inputmode: spec.inputmode ?? null,
       onChange: (v) => {
         saver.push(v);
         spec.onLive?.(v);
@@ -1242,6 +1053,16 @@ function createSettings(root, ctx, params) {
     });
   };
 
+  /** 2.1 (PLAN §5): Profile › Height gives the existing profile.heightCm a row (cm, or inches in imperial). */
+  const openHeightSheet = () => {
+    const units = S().units;
+    const v = heightView(S().profile.heightCm, units);
+    openStepperSheet({
+      title: t('set.you.height'), lead: t('set.you.height.help'), ...v,
+      onSave: (val) => save({ profile: { heightCm: heightFromView(val, units) } }),
+    });
+  };
+
   const openAgeSheet = () => {
     const p = S().profile;
     const age = ageFromBirthYear(p.birthYear, nowYear());
@@ -1267,6 +1088,26 @@ function createSettings(root, ctx, params) {
       title: t('set.goals.weekly'), lead: t('set.goals.weekly.help'), value: S().goals.weeklyMinutes,
       ...LIMITS.weeklyMinutes, snap: true, unit: t('unit.min'),
       onSave: (val) => save({ goals: { weeklyMinutes: val } }),
+    });
+  };
+
+  /** 2.1 (PLAN §5, D38): Goals › Strength days a week, 0–7; 0 reads "Off". */
+  const openStrengthDaysSheet = () => {
+    openStepperSheet({
+      title: t('set.goals.strengthDays'), lead: t('set.goals.strengthDays.help'), value: S().goals.strengthDays,
+      ...LIMITS.strengthDays, format: strengthDaysText,
+      onSave: (val) => save({ goals: { strengthDays: val } }),
+    });
+  };
+
+  /** 2.1 (PLAN §5): Strength › the rest defaults of a new item and block, 0:00–5:00 in 15 s steps (m:ss). */
+  const openRestSheet = (key) => {
+    const setRest = key === 'restSetSec';
+    openStepperSheet({
+      title: t(setRest ? 'set.strength.restSet' : 'set.strength.restMove'),
+      lead: t(setRest ? 'set.strength.restSet.help' : 'set.strength.restMove.help'),
+      value: S().strength[key], ...LIMITS[key], snap: true, format: fmtDuration, parse: parseClockText,
+      onSave: (val) => save({ strength: { [key]: val } }),
     });
   };
 
@@ -1458,25 +1299,42 @@ function createSettings(root, ctx, params) {
     });
   };
 
-  /** Settings › App › Theme (1.2, UX §5.7, §7.23): Dark · Light · Match phone; the pick saves and paints at once. */
+  /** Settings › General › Theme (1.2, UX §5.7, §7.23): Dark · Light · Match phone; the pick saves and paints at once. */
   const openThemeSheet = () => openListSheet({
     title: t('set.app.theme'), value: S().display.theme,
     options: OPTIONS.theme.map((v) => ({ value: v, label: t(`set.app.theme.${v}`) })),
     onPick: (v) => save({ display: { theme: v } }),
   });
 
-  /** Settings › App › Zone colours (1.5, UX §5.7, §7.35): Standard · Colour-blind friendly, a list sheet like Theme
-   *  with the help text as its lead; app.js paints the pick at once. */
+  /** Settings › General › Zone colours (1.5, UX §5.7, §7.35): Standard · Colour-blind friendly, a list sheet like
+   *  Theme with the help text as its lead; app.js paints the pick at once. */
   const openZoneColorsSheet = () => openListSheet({
     title: t('set.app.zoneColors'), lead: t('set.app.zoneColors.help'), value: S().display.zoneColors,
     options: OPTIONS.zoneColors.map((v) => ({ value: v, label: t(`set.app.zoneColors.${v}`) })),
     onPick: (v) => save({ display: { zoneColors: v } }),
   });
 
+  /** Settings › Strength › My equipment (2.1 H5's sheet); the row's line follows the library ('library' events). */
+  const openEquipment = () => {
+    let close = null;
+    close = track(deps.openEquipmentSheet(ctx, { onClose: () => {
+      closers.delete(close);
+      refresh();
+    } }));
+  };
+
+  /** Settings › Strength › Rep sets (2.0 H7's row of the Workout options sheet): Wait for Done · End on their own, a
+   *  list sheet like Theme (the choices are phrases, too long for a segment) with the row's help as its lead. */
+  const openRepSetsSheet = () => {
+    const spec = optionSpec('repSets');
+    openListSheet({ title: spec.title, lead: spec.sub, value: spec.value, options: spec.options,
+      onPick: (v) => saveOption('repSets', v) });
+  };
+
   /** Customise ride screen (D14, UX §5.7.1): the schematic of the Main page; a tap on a slot shows its picker in the
    *  same sheet; a pick saves at once (swapping with the slot that showed the metric) and returns to the schematic. */
   const openLayoutSheet = () => {
-    const offs = [];
+    const sheetOffs = [];
     const lead = h('p', { class: 'sheet__lead' }, t('layout.lead'));
     const mapEl = h('div', { class: 'layout-map', role: 'group', 'aria-label': t('set.riding.layout') });
     const note = h('p', { class: 'field__hint' }, t('set.applyNext'));
@@ -1534,7 +1392,7 @@ function createSettings(root, ctx, params) {
 
     /** @param {string} slot @param {string|null} [focusMetric] keep focus on this row (a re-render), else the checked one */
     function showPicker(slot, focusMetric = null) {
-      const refresh = editing === slot && focusMetric !== null;
+      const again = editing === slot && focusMetric !== null;
       editing = slot;
       const b = bike();
       const shown = layoutShown(S(), b);
@@ -1563,9 +1421,9 @@ function createSettings(root, ctx, params) {
       mapView.hidden = true;
       resetBtn.hidden = true;
       pickView.hidden = false;
-      if (refresh) {
-        const again = rows.find((r) => r.dataset.metric === focusMetric && !r.disabled);
-        if (again) again.focus();
+      if (again) {
+        const same = rows.find((r) => r.dataset.metric === focusMetric && !r.disabled);
+        if (same) same.focus();
         return;
       }
       pickView.closest('.sheet__body')?.scrollTo?.({ top: 0 });
@@ -1589,12 +1447,12 @@ function createSettings(root, ctx, params) {
       else renderMap();
     };
     for (const [emitter, type] of [[ctx.events, 'settings'], [ctx.bike, 'info'], [ctx.bike, 'source']]) {
-      if (typeof emitter?.on === 'function') offs.push(emitter.on(type, () => { if (!busy) sync(); }));
+      if (typeof emitter?.on === 'function') sheetOffs.push(emitter.on(type, () => { if (!busy) sync(); }));
     }
     renderMap();
     openSheet([mapView, pickView], {
       title: t('layout.title'), cls: 'sheet--layout', actions: resetBtn, initialFocus: slotBtns.hero,
-      onClose: () => { for (const off of offs.splice(0)) off?.(); },
+      onClose: () => { for (const off of sheetOffs.splice(0)) off?.(); },
     });
   };
 
@@ -1788,7 +1646,7 @@ function createSettings(root, ctx, params) {
     later(() => fb?.say?.(t('set.testVoice'), { force: true }), 260);
   };
 
-  // ---- Alerts (1.1 interval alerts, UX §7.19, ARCHITECTURE §10 D15) ----
+  // ---- Interval alerts (1.1, UX §7.19, ARCHITECTURE §10 D15) ----
   const ALERT_WAYS = ['screen', 'sound', 'voice', 'vibrate'];
   const alertValue = (kind) => {
     const a = S().alerts;
@@ -1845,11 +1703,11 @@ function createSettings(root, ctx, params) {
       },
     });
   };
-  /** Alert with: the alert's own four switches (they apply even when Sound & voice is off). */
+  /** Alert with: the alert's own four switches (they apply even when Sounds or Spoken updates are off). */
   const openAlertWaysSheet = () => {
-    const rows = ALERT_WAYS.map((k) => sheetSwitch(t(`set.alerts.with.${k}`), S().alerts[k],
+    const ways = ALERT_WAYS.map((k) => sheetSwitch(t(`set.alerts.with.${k}`), S().alerts[k],
       (on) => save({ alerts: { [k]: on } })).row);
-    openSheet([h('p', { class: 'sheet__lead' }, t('set.alerts.with.help')), h('div', { class: 'list' }, rows)],
+    openSheet([h('p', { class: 'sheet__lead' }, t('set.alerts.with.help')), h('div', { class: 'list' }, ways)],
       { title: t('set.alerts.with') });
   };
   const notifyRow = () => {
@@ -1877,15 +1735,6 @@ function createSettings(root, ctx, params) {
     const played = plan && ['banner', 'sound', 'voice', 'vibrate', 'notify'].some((k) => plan[k]);
     if (plan && !played) ctx.ui.toast(t('set.alerts.try.none'));
   };
-  // The Phone notification row follows the permission when it changes outside this tap (Android settings).
-  try {
-    globalThis.navigator?.permissions?.query?.({ name: 'notifications' })?.then((status) => {
-      if (state.disposed || typeof status?.addEventListener !== 'function') return;
-      const onChange = () => refresh();
-      status.addEventListener('change', onChange);
-      offs.push(() => status.removeEventListener('change', onChange));
-    }).catch(() => {});
-  } catch { /* no Permissions API */ }
 
   const install = async () => {
     const inst = ctx.install;
@@ -1897,7 +1746,7 @@ function createSettings(root, ctx, params) {
     }
   };
 
-  // ---- update banner (UX §3.11, §5.10) ----
+  // ---- update banner (UX §3.11, §5.10): on the hub ----
   const banner = h('div', { class: 'stack', hidden: true });
   const applyUpdate = () => {
     try {
@@ -1925,7 +1774,7 @@ function createSettings(root, ctx, params) {
     }
   };
   const syncBanner = () => {
-    const show = state.updateReady && !rideActive();
+    const show = page === null && state.updateReady && !rideActive();
     if (show && !removeBanner) {
       removeBanner = ctx.ui.banner(banner, { kind: 'info', icon: 'refresh', text: t('set.updateReady'),
         actions: [{ label: t('set.reload'), onClick: applyUpdate }] });
@@ -1936,10 +1785,10 @@ function createSettings(root, ctx, params) {
     banner.hidden = !show;
   };
 
-  // ---- backup reminder (UX §7.20, D16): a banner at the top of Your data while a backup is due ----
+  // ---- backup reminder (UX §7.20, D16): a banner at the top of Backup & data while a backup is due ----
   const reminder = { slot: h('div'), laterAt: null, loaded: false, key: '', remove: null };
   const syncReminder = () => {
-    if (!reminder.loaded || !Array.isArray(state.rides)) return;   // unchanged while the rides (re)load
+    if (page !== 'data' || !reminder.loaded || !Array.isArray(state.rides)) return;   // unchanged while (re)loading
     const copy = backupCopy(backupReminder({ rides: state.rides, lastBackupAt: S().data.lastBackupAt,
       laterAt: reminder.laterAt, now: Date.now(), rideActive: rideActive() }));
     const key = copy ? JSON.stringify(copy) : '';
@@ -1959,7 +1808,7 @@ function createSettings(root, ctx, params) {
       reminder.remove = ctx.ui.banner(reminder.slot, { kind: 'info', icon: 'download', cls: 'backup-banner',
         text: [h('b', null, copy.title), ' ', copy.body], actions: [goBtn, laterBtn] });
     }
-    // Focus never drops to the page: into the new banner, or on to "Back up all rides" once it went (backed up, Later).
+    // Focus never drops to the page: into the new banner, or on to "Back up everything" once it went (backed up, Later).
     const next = hadFocus ? reminder.slot.querySelector('button') ?? groups.data?.querySelector('.list-row') : null;
     next?.focus({ preventScroll: true });
   };
@@ -1969,225 +1818,272 @@ function createSettings(root, ctx, params) {
     Promise.resolve().then(() => ctx.db.kv.set(CARD_KV.backupLaterAt, at))
       .catch((err) => console.warn('[settings] "Later" not saved', err));
     syncReminder();
+    refresh();
   };
   updaters.push(syncReminder);
 
   // ---- row state helpers ----
+  const bikeName = () => {
+    const sim = ctx.bike?.isSim === true;
+    return (!sim && ctx.bike?.info?.name) || S().bike.lastName || null;
+  };
   const rowStatusText = () => {
     const bike = ctx.bike;
     const sim = bike?.isSim === true;
     const st = sim ? 'idle' : bike?.state;
-    const name = (!sim && bike?.info?.name) || S().bike.lastName;
     if (st === 'connected') return t('set.bike.device.connected');
     if (st === 'requesting' || st === 'connecting') return t('pill.connecting');
     if (st === 'reconnecting') return t('pill.reconnecting');
-    return name ? t('set.bike.device.notConnected') : t('set.bike.device.none');
+    return bikeName() ? t('set.bike.device.notConnected') : t('set.bike.device.none');
   };
   const manualKnob = () => !ctx.bike?.capabilities?.resistanceControl;
   const standalone = () => {
     if (ctx.install?.installed) return true;
     try { return globalThis.matchMedia?.('(display-mode: standalone)').matches === true; } catch { return false; }
   };
-
-  // ---- the page ----
-  const rows = {};
   const units = () => S().units;
-  const body = h('div', { class: 'page__body' }, banner,
-    group('you', 'set.group.you', [
-      navRow({ onClick: openNameSheet, render: () => ({ title: t('set.you.name'), sub: t('set.you.name.help'),
-        value: S().profile.name || t('common.notSet') }) }),
-      segRow({ title: t('set.you.units'),
-        options: [{ value: 'metric', label: t('set.you.units.metric') },
-          { value: 'imperial', label: t('set.you.units.imperial') }],
-        render: () => ({ value: units() }),
-        onPick: (u) => save({ units: u, ride: { autoLapKm: convertAutoLapKm(S().ride.autoLapKm, u) } }) }),
-      navRow({ onClick: openWeightSheet, render: () => ({ title: t('set.you.weight'), sub: t('set.you.weight.help'),
-        value: weightText(S().profile.weightKg, units()) }) }),
-      navRow({ onClick: openAgeSheet, render: () => {
-        const age = ageFromBirthYear(S().profile.birthYear, nowYear());
-        return { title: t('set.you.age'), sub: t('set.you.age.help'), value: age === null ? t('common.notSet') : String(age) };
-      } }),
-      segRow({ title: t('set.you.sex'),
-        options: [{ value: 'female', label: t('set.you.sex.female') }, { value: 'male', label: t('set.you.sex.male') },
-          { value: 'none', label: t('set.you.sex.none') }],
-        render: () => ({ value: S().profile.sex ?? 'none', sub: t('set.you.sex.help') }),
-        onPick: (v) => save({ profile: { sex: v === 'none' ? null : v } }) }),
-      navRow({ onClick: openMaxHrSheet, render: () => ({ title: t('set.you.maxHr'), sub: t('set.you.maxHr.help'),
-        value: maxHrValueText(S().profile, nowYear()) }) }),
-      navRow({ onClick: openRestHrSheet, render: () => {
-        const r = S().profile.restHr;
-        return { title: t('set.you.restHr'), sub: t('set.you.restHr.help'),
-          value: r === null ? t('common.notSet') : `${fmtInt(r)} ${t('unit.bpm')}` };
-      } }),
-      segRow({ title: t('set.you.hrZones'),
-        options: [{ value: 'max', label: t('set.you.hrZones.max') }, { value: 'hrr', label: t('set.you.hrZones.hrr') }],
-        render: () => ({ value: effectiveHrZoneMethod(S().profile), sub: t('set.you.hrZones.help'),
-          disabled: S().profile.restHr === null ? ['hrr'] : [] }),
-        onPick: (v) => save({ profile: { hrZoneMethod: v } }) }),
-      navRow({ onClick: openFtpSheet, render: () => ({ title: t('set.you.ftp'), sub: t('set.you.ftp.help'),
-        value: ftpValueText(S().profile) }) }),
-    ]),
-    group('goals', 'set.group.goals', [
-      navRow({ onClick: openWeeklySheet, render: () => ({ title: t('set.goals.weekly'), sub: t('set.goals.weekly.help'),
-        value: `${fmtInt(S().goals.weeklyMinutes)} ${t('unit.min')}` }) }),
-      navRow({ onClick: () => openRemindersSheet(ctx, { openSheet, save, download: downloadText }),
-        render: () => ({ title: t('set.goals.reminders'), sub: t('set.goals.reminders.help'),
-          value: remindersValueText(S().goals.reminders) }) }),
-      // 1.3 your own workouts (UX §5.7, §7.25, ARCHITECTURE §10 D21)
-      navRow({ onClick: () => { closeWorkouts = openMyWorkouts(ctx, { save }); },
-        render: () => ({ title: t('set.goals.workouts'), sub: t('set.goals.workouts.help'),
-          value: workoutsValueText(S().training?.custom) }) }),
-      // 1.3 training plans (UX §5.7, §7.26, ARCHITECTURE §10 D22): the plans, or the plan you follow
-      navRow({ onClick: () => openPlanSheet(ctx, { openSheet }), render: () => ({ title: t('set.goals.plan'),
-        sub: t('set.goals.plan.help'), value: planRowValue(S().training.plan) }) }),
-    ]),
-    group('riding', 'set.group.riding', [
-      switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),
-        checked: S().ride.autoStart }), onToggle: (on) => save({ ride: { autoStart: on } }) }),
-      switchRow({ render: () => ({ title: t('set.riding.autoPause'), sub: t('set.riding.autoPause.help'),
-        checked: S().ride.autoPause }), onToggle: (on) => save({ ride: { autoPause: on } }) }),
-      navRow({ onClick: openAutoLapSheet, render: () => ({ title: t('set.riding.autoLap'),
-        value: t(`set.riding.autoLap.${autoLapOption(S().ride)}`, { units: units() }) }) }),
-      navRow({ onClick: openLayoutSheet, render: () => ({ title: t('set.riding.layout'), sub: t('set.riding.layout.help'),
-        value: t(S().display.layout ? 'set.riding.layout.custom' : 'set.riding.layout.auto') }) }),
-      segRow({ title: t('set.riding.numberSize'),
-        options: ['s', 'm', 'l'].map((v) => ({ value: v, label: t(`set.riding.numberSize.${v}`) })),
-        render: () => ({ value: S().display.numberSize, sub: t('set.riding.numberSize.help') }),
-        onPick: (v) => save({ display: { numberSize: v } }) }),
-      switchRow({ render: () => ({ title: t('menu.fullscreen'), checked: S().display.fullscreen }),
-        onToggle: (on) => save({ display: { fullscreen: on } }) }),
-      switchRow({ render: () => {
-        const on = S().display.keepAwake;
-        return { title: t('set.riding.keepAwake'), checked: on, warn: !on,
-          sub: on ? t('set.riding.keepAwake.help') : t('set.riding.keepAwake.helpOff') };
-      }, onToggle: (on) => save({ display: { keepAwake: on } }) }),
-      switchRow({ render: () => ({ title: t('set.riding.autoLock'), sub: t('set.riding.autoLock.help'),
-        checked: S().ride.autoLock }), onToggle: (on) => save({ ride: { autoLock: on } }) }),
-    ]),
-    group('alerts', 'set.group.alerts', [
-      navRow({ onClick: () => openAlertSheet('time'),
-        render: () => ({ title: t('set.alerts.time'), value: alertValue('time') }) }),
-      navRow({ onClick: () => openAlertSheet('distance'),
-        render: () => ({ title: t('set.alerts.distance'), value: alertValue('distance') }) }),
-      navRow({ onClick: openAlertWaysSheet, render: () => ({ title: t('set.alerts.with'), sub: alertWays() }) }),
-      switchRow({ render: notifyRow, onToggle: toggleNotify }),
-      navRow({ ic: 'volume', chevron: false, onClick: tryAlertNow, render: () => ({ title: t('set.alerts.try') }) }),
-    ]),
-    group('sound', 'set.group.sound', [
-      switchRow({ render: () => ({ title: t('set.sound.sounds'), checked: S().feedback.sounds }),
-        onToggle: (on) => save({ feedback: { sounds: on } }) }),
-      switchRow({ render: () => ({ title: t('set.sound.haptics'), sub: t('set.sound.haptics.help'),
-        checked: S().feedback.haptics }), onToggle: (on) => save({ feedback: { haptics: on } }) }),
-      switchRow({ render: () => ({ title: t('set.sound.voice'), sub: t('set.sound.voice.help'),
-        checked: S().feedback.voice }), onToggle: (on) => save({ feedback: { voice: on } }) }),
-      segRow({ title: t('set.sound.voiceEvery'),
-        options: ['km', '5min', 'lap'].map((v) => ({ value: v, label: t(`set.sound.voiceEvery.${v}`) })),
-        render: () => ({ hidden: !S().feedback.voice, value: S().feedback.voiceEvery,
-          labels: { km: t('set.sound.voiceEvery.km', { units: units() }) } }),
-        onPick: (v) => save({ feedback: { voiceEvery: v } }) }),
-      navRow({ ic: 'volume', chevron: false, onClick: playTest, render: () => ({ title: t('set.sound.test') }) }),
-    ]),
-    group('bike', 'set.group.bike', [
-      navRow({ ic: 'bike', onClick: openBikeSheet, render: () => {
-        const sim = ctx.bike?.isSim === true;
-        const name = (!sim && ctx.bike?.info?.name) || S().bike.lastName;
-        return { title: name || t('bike.yourBike'), sub: rowStatusText() };
-      } }),
-      navRow({ onClick: openLevelsSheet, render: () => ({ title: t('set.bike.levels'), sub: t('set.bike.levels.help'),
-        value: fmtInt(S().bike.levels) }) }),
-      segRow({ title: t('set.bike.power'),
-        options: ['auto', 'estimate', 'bike'].map((v) => ({ value: v, label: t(`set.bike.power.${v}`) })),
-        render: () => ({ value: S().bike.powerSource, sub: t('set.bike.power.help'),
-          warn: S().bike.powerSource === 'bike' && manualKnob() ? t('set.power.bikeWarn') : '' }),
-        onPick: (v) => save({ bike: { powerSource: v } }) }),
-      navRow({ onClick: openCalibrationSheet, render: () => ({ title: t('set.bike.calibration'),
-        sub: t('set.bike.calibration.help', { w: calibrationExampleW(S().bike.powerCalibration, S().bike.levels) }),
-        value: `${fmtInt(S().bike.powerCalibration)} %` }) }),
-      segRow({ title: t('set.bike.speed'),
-        options: [{ value: 'bike', label: t('set.bike.speed.bike') }, { value: 'power', label: t('set.bike.speed.power') }],
-        render: () => ({ value: S().bike.speedSource, sub: t('set.bike.speed.help') }),
-        onPick: (v) => save({ bike: { speedSource: v } }) }),
-      segRow({ title: t('set.bike.kcal'),
-        options: ['power', 'hr', 'bike'].map((v) => ({ value: v, label: t(`set.bike.kcal.${v}`) })),
-        render: () => ({ value: S().bike.calorieSource, sub: t('set.bike.kcal.help') }),
-        onPick: (v) => save({ bike: { calorieSource: v } }) }),
-      switchRow({ render: () => ({ title: t('set.bike.demo'), sub: t('set.bike.demo.help'),
-        checked: ctx.bike?.isSim === true || (S().bike.demo && !ctx.bike?.source), disabled: rideActive() }),
-      onToggle: (on) => {
-        try {
-          if (on) ctx.startDemo({ autoPedal: false });
-          else ctx.stopDemo();
-        } catch (err) {
-          toastError(err);
-        }
-        later(refresh, 50);
-      } }),
-      navRow({ ic: 'diagnostics', onClick: () => ctx.router.go('#/diagnostics'),
-        render: () => ({ title: t('set.bike.diagnostics'), sub: t('set.bike.diagnostics.help') }) }),
-    ]),
-    group('strap', 'set.group.strap', [
-      navRow({ ic: 'heart', onClick: () => withSheets((m) => m.openHrStrapSheet(ctx)), render: () => {
-        const hrm = ctx.hrm;
-        const name = (hrm?.state === 'connected' && hrm?.info?.name) || S().hrm.lastName || hrm?.info?.name;
-        if (!name) return { title: t('set.strap.device.add') };
-        const on = hrm?.state === 'connected';
-        return { title: name, sub: t(on ? 'set.strap.device.connected' : 'set.strap.device.notConnected') };
-      } }),
-    ]),
-    group('data', 'set.group.data', [
-      navRow({ ic: 'download', chevron: false, onClick: backup, render: () => {
-        const at = S().data.lastBackupAt;
-        return { title: t('set.data.backup'),
-          sub: at ? t('set.data.backup.last', { date: fmtDayLabel(at) }) : t('set.data.backup.never') };
-      } }),
-      navRow({ ic: 'upload', chevron: false, onClick: () => filePicker.click(),
-        render: () => ({ title: t('set.data.restore') }) }),
-      staticRow({ render: () => {
-        const est = state.storage;
-        const known = isNum(est?.usage);
-        if (!state.storageLoaded) return { title: t('set.data.storage'), value: DASH };
-        if (!known && est?.persisted == null) return { title: t('set.data.storage'), sub: t('set.storage.na') };
-        const size = known ? formatBytes(est.usage) : DASH;
-        if (est?.persisted === true) {
-          return { title: t('set.data.storage'), value: t('set.storage.ok', { size }), valueIcon: true };
-        }
-        const canPersist = typeof globalThis.navigator?.storage?.persist === 'function';
-        return { title: t('set.data.storage'), value: t('set.storage.no', { size }),
-          action: canPersist ? { label: t('set.storage.protect'), onClick: protect } : null };
-      } }),
-      (rows.recalc = navRow({ ic: 'refresh', chevron: false, onClick: confirmRecalc,
-        render: () => ({ title: t('set.data.recalc'), sub: t('set.data.recalc.help') }) })),
-      navRow({ ic: 'trash', danger: true, chevron: false, onClick: deleteDemoRides, render: () => ({
-        title: t('set.data.demoDelete'), hidden: demoRideIds(state.rides).length === 0 }) }),
-      navRow({ ic: 'trash', danger: true, chevron: false, onClick: deleteAll,
-        render: () => ({ title: t('set.data.deleteAll'), sub: t('set.data.deleteAll.help') }) }),
-    ]),
-    group('app', 'set.group.app', [
-      // 1.2 light theme (UX §5.7, §7.23, ARCHITECTURE §10 D18): a list sheet, as "Match phone" would wrap in a
-      // segment on a 360–412 px phone; app.js paints the pick at once
-      navRow({ onClick: openThemeSheet, render: () => ({ title: t('set.app.theme'), sub: t('set.app.theme.help'),
-        value: t(`set.app.theme.${S().display.theme}`) }) }),
-      // 1.5 zone colours (UX §5.7, §7.35): a list sheet like Theme; the row names the choice under its title (as
-      // a value beside it, "Colour-blind friendly" would squeeze the title into a narrow column), then Z1–Z7 in the
-      // palette in use
-      withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),
-        sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),
-      eitherRow(
-        navRow({ ic: 'install', chevron: false, onClick: install, render: () => ({ title: t('set.app.install'),
-          sub: t('set.app.install.help') }) }),
-        staticRow({ ic: 'install', render: () => ({ title: t('set.app.install'), value: t('set.app.install.installed'),
-          valueIcon: true }) }),
-        standalone),
-      staticRow({ render: () => ({ title: t('set.app.version'),
-        value: t(state.updateReady ? 'set.app.version.updateReady' : 'set.app.version.upToDate',
-          { v: ctx.version ?? DASH }) }) }),
-      navRow({ ic: 'help', onClick: () => withSheets((m) => m.openBikeNotListedSheet(ctx)),
-        render: () => ({ title: t('set.app.help') }) }),
-      navRow({ ic: 'shield', onClick: openAboutSheet,
-        render: () => ({ title: t('set.app.about'), sub: t('set.app.about.help') }) }),
-    ]),
-    filePicker);
-  groups.data.querySelector('.list').before(reminder.slot);   // the backup reminder sits above the Your data rows
+
+  // ---- 2.0's Workout options rows, made again for Settings › Strength (UX §5.16.10: "the same rows") ----
+  const optionSpec = (id) => workoutOptionSpecs(S()).find((s) => s.id === id);
+  const saveOption = (id, value) => {
+    const patch = workoutOptionPatch(id, value);
+    if (patch) save(patch);   // Settings is never on screen during a workout (the player pins #/train)
+  };
+  const optionSegRow = (id) => {
+    const first = optionSpec(id);
+    return segRow({ title: first.title, options: first.options,
+      render: () => {
+        const spec = optionSpec(id);
+        return { title: spec.title, value: spec.value, sub: spec.sub };
+      },
+      onPick: (v) => saveOption(id, v) });
+  };
+
+  // ---- the rows, by id (PAGE_LISTS) ----
+  const rows = {};
+  /** @type {Record<string, () => HTMLElement>} */
+  const ROW = {
+    // Profile
+    name: () => navRow({ onClick: openNameSheet, render: () => ({ title: t('set.you.name'), sub: t('set.you.name.help'),
+      value: S().profile.name || t('common.notSet') }) }),
+    weight: () => navRow({ onClick: openWeightSheet, render: () => ({ title: t('set.you.weight'),
+      sub: t('set.you.weight.help'), value: weightText(S().profile.weightKg, units()) }) }),
+    height: () => navRow({ onClick: openHeightSheet, render: () => ({ title: t('set.you.height'),
+      sub: t('set.you.height.help'), value: heightText(S().profile.heightCm, units()) }) }),
+    age: () => navRow({ onClick: openAgeSheet, render: () => {
+      const age = ageFromBirthYear(S().profile.birthYear, nowYear());
+      return { title: t('set.you.age'), sub: t('set.you.age.help'), value: age === null ? t('common.notSet') : String(age) };
+    } }),
+    sex: () => segRow({ title: t('set.you.sex'),
+      options: [{ value: 'female', label: t('set.you.sex.female') }, { value: 'male', label: t('set.you.sex.male') },
+        { value: 'none', label: t('set.you.sex.none') }],
+      render: () => ({ value: S().profile.sex ?? 'none', sub: t('set.you.sex.help') }),
+      onPick: (v) => save({ profile: { sex: v === 'none' ? null : v } }) }),
+    maxHr: () => navRow({ onClick: openMaxHrSheet, render: () => ({ title: t('set.you.maxHr'),
+      sub: t('set.you.maxHr.help'), value: maxHrValueText(S().profile, nowYear()) }) }),
+    restHr: () => navRow({ onClick: openRestHrSheet, render: () => {
+      const r = S().profile.restHr;
+      return { title: t('set.you.restHr'), sub: t('set.you.restHr.help'),
+        value: r === null ? t('common.notSet') : `${fmtInt(r)} ${t('unit.bpm')}` };
+    } }),
+    hrZones: () => segRow({ title: t('set.you.hrZones'),
+      options: [{ value: 'max', label: t('set.you.hrZones.max') }, { value: 'hrr', label: t('set.you.hrZones.hrr') }],
+      render: () => ({ value: effectiveHrZoneMethod(S().profile), sub: t('set.you.hrZones.help'),
+        disabled: S().profile.restHr === null ? ['hrr'] : [] }),
+      onPick: (v) => save({ profile: { hrZoneMethod: v } }) }),
+    // Goals
+    weekly: () => navRow({ onClick: openWeeklySheet, render: () => ({ title: t('set.goals.weekly'),
+      sub: t('set.goals.weekly.help'), value: `${fmtInt(S().goals.weeklyMinutes)} ${t('unit.min')}` }) }),
+    // 2.1 (D38): shown once a strength workout exists, whatever the goal, so Off stays reachable
+    strengthDays: () => navRow({ onClick: openStrengthDaysSheet, render: () => ({
+      hidden: !strengthDaysRowShown(state.rides, { goalShown: deps.strengthGoalShown }),
+      title: t('set.goals.strengthDays'), sub: t('set.goals.strengthDays.help'),
+      value: strengthDaysText(S().goals.strengthDays) }) }),
+    reminders: () => navRow({ onClick: () => openRemindersSheet(ctx, { openSheet, save, download: downloadText }),
+      render: () => ({ title: t('set.goals.reminders'), sub: t('set.goals.reminders.help'),
+        value: remindersValueText(S().goals.reminders) }) }),
+    // Bike rides
+    ftp: () => navRow({ onClick: openFtpSheet, render: () => ({ title: t('set.you.ftp'), sub: t('set.you.ftp.help'),
+      value: ftpValueText(S().profile) }) }),
+    autoStart: () => switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),
+      checked: S().ride.autoStart }), onToggle: (on) => save({ ride: { autoStart: on } }) }),
+    autoPause: () => switchRow({ render: () => ({ title: t('set.riding.autoPause'), sub: t('set.riding.autoPause.help'),
+      checked: S().ride.autoPause }), onToggle: (on) => save({ ride: { autoPause: on } }) }),
+    autoLap: () => navRow({ onClick: openAutoLapSheet, render: () => ({ title: t('set.riding.autoLap'),
+      value: t(`set.riding.autoLap.${autoLapOption(S().ride)}`, { units: units() }) }) }),
+    layout: () => navRow({ onClick: openLayoutSheet, render: () => ({ title: t('set.riding.layout'),
+      sub: t('set.riding.layout.help'),
+      value: t(S().display.layout ? 'set.riding.layout.custom' : 'set.riding.layout.auto') }) }),
+    numberSize: () => segRow({ title: t('set.riding.numberSize'),
+      options: ['s', 'm', 'l'].map((v) => ({ value: v, label: t(`set.riding.numberSize.${v}`) })),
+      render: () => ({ value: S().display.numberSize, sub: t('set.riding.numberSize.help') }),
+      onPick: (v) => save({ display: { numberSize: v } }) }),
+    autoLock: () => switchRow({ render: () => ({ title: t('set.riding.autoLock'), sub: t('set.riding.autoLock.help'),
+      checked: S().ride.autoLock }), onToggle: (on) => save({ ride: { autoLock: on } }) }),
+    // 2.1 (PLAN §5): the existing feedback.beat gets a row, beside the rides it plays in
+    beat: () => switchRow({ render: () => ({ title: t('set.riding.beat'), sub: t('set.riding.beat.help'),
+      checked: S().feedback.beat }), onToggle: (on) => save({ feedback: { beat: on } }) }),
+    keepAwake: () => switchRow({ render: () => {
+      const on = S().display.keepAwake;
+      return { title: t('set.riding.keepAwake'), checked: on, warn: !on,
+        sub: on ? t('set.riding.keepAwake.help') : t('set.riding.keepAwake.helpOff') };
+    }, onToggle: (on) => save({ display: { keepAwake: on } }) }),
+    // Strength (2.1): the rest defaults, the Workout options rows, Weight steps, My equipment
+    restSet: () => navRow({ onClick: () => openRestSheet('restSetSec'), render: () => ({
+      title: t('set.strength.restSet'), sub: t('set.strength.restSet.help'),
+      value: fmtDuration(S().strength.restSetSec) }) }),
+    restMove: () => navRow({ onClick: () => openRestSheet('restMoveSec'), render: () => ({
+      title: t('set.strength.restMove'), sub: t('set.strength.restMove.help'),
+      value: fmtDuration(S().strength.restMoveSec) }) }),
+    prepSec: () => optionSegRow('prepSec'),
+    autoNext: () => switchRow({ render: () => {
+      const spec = optionSpec('autoNext');
+      return { title: spec.title, sub: spec.sub, checked: spec.value };
+    }, onToggle: (on) => saveOption('autoNext', on) }),
+    repSets: () => navRow({ onClick: openRepSetsSheet, render: () => {
+      const spec = optionSpec('repSets');
+      return { title: spec.title, sub: spec.sub, value: spec.options.find((o) => o.value === spec.value)?.label };
+    } }),
+    weightStep: () => segRow({ title: t('set.strength.weightStep'),
+      options: OPTIONS.weightStep.map((kg) => ({ value: kg, label: weightStepLabel(kg, units()) })),
+      render: () => ({ value: S().strength.weightStep, sub: t('set.strength.weightStep.help'),
+        labels: Object.fromEntries(OPTIONS.weightStep.map((kg) => [kg, weightStepLabel(kg, units())])) }),
+      onPick: (kg) => save({ strength: { weightStep: kg } }) }),
+    figures: () => optionSegRow('figures'),
+    equipment: () => navRow({ onClick: openEquipment, render: () => {
+      let line = '';
+      try {
+        line = deps.equipmentRowValue(library()?.equipment ?? null) || '';
+      } catch (err) {
+        console.error('[settings] equipmentRowValue', err);
+      }
+      return { title: t('set.strength.equipment'), sub: line };
+    } }),
+    // General
+    units: () => segRow({ title: t('set.you.units'),
+      options: [{ value: 'metric', label: t('set.you.units.metric') },
+        { value: 'imperial', label: t('set.you.units.imperial') }],
+      render: () => ({ value: units() }),
+      onPick: (u) => save({ units: u, ride: { autoLapKm: convertAutoLapKm(S().ride.autoLapKm, u) } }) }),
+    // 1.2 light theme (UX §5.7, §7.23, ARCHITECTURE §10 D18): a list sheet, as "Match phone" would wrap in a
+    // segment on a 360–412 px phone; app.js paints the pick at once
+    theme: () => navRow({ onClick: openThemeSheet, render: () => ({ title: t('set.app.theme'),
+      sub: t('set.app.theme.help'), value: t(`set.app.theme.${S().display.theme}`) }) }),
+    // 1.5 zone colours (UX §5.7, §7.35): a list sheet like Theme; the row names the choice under its title (as a value
+    // beside it, "Colour-blind friendly" would squeeze the title into a narrow column), then Z1–Z7 in the palette in
+    // use
+    zoneColors: () => withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),
+      sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),
+    fullscreen: () => switchRow({ render: () => ({ title: t('set.general.fullscreen'),
+      sub: t('set.general.fullscreen.help'), checked: S().display.fullscreen }),
+    onToggle: (on) => save({ display: { fullscreen: on } }) }),
+    // Sound, voice & alerts
+    sounds: () => switchRow({ render: () => ({ title: t('set.sound.sounds'), sub: t('set.sound.sounds.help'),
+      checked: S().feedback.sounds }), onToggle: (on) => save({ feedback: { sounds: on } }) }),
+    haptics: () => switchRow({ render: () => ({ title: t('set.sound.haptics'), sub: t('set.sound.haptics.help'),
+      checked: S().feedback.haptics }), onToggle: (on) => save({ feedback: { haptics: on } }) }),
+    voice: () => switchRow({ render: () => ({ title: t('set.sound.voice'), sub: t('set.sound.voice.help'),
+      checked: S().feedback.voice }), onToggle: (on) => save({ feedback: { voice: on } }) }),
+    voiceEvery: () => segRow({ title: t('set.sound.voiceEvery'),
+      options: ['km', '5min', 'lap'].map((v) => ({ value: v, label: t(`set.sound.voiceEvery.${v}`) })),
+      render: () => ({ hidden: !S().feedback.voice, value: S().feedback.voiceEvery,
+        labels: { km: t('set.sound.voiceEvery.km', { units: units() }) } }),
+      onPick: (v) => save({ feedback: { voiceEvery: v } }) }),
+    test: () => navRow({ ic: 'volume', chevron: false, onClick: playTest,
+      render: () => ({ title: t('set.sound.test') }) }),
+    alertTime: () => navRow({ onClick: () => openAlertSheet('time'),
+      render: () => ({ title: t('set.alerts.time'), value: alertValue('time') }) }),
+    alertDistance: () => navRow({ onClick: () => openAlertSheet('distance'),
+      render: () => ({ title: t('set.alerts.distance'), value: alertValue('distance') }) }),
+    alertWith: () => navRow({ onClick: openAlertWaysSheet,
+      render: () => ({ title: t('set.alerts.with'), sub: alertWays() }) }),
+    alertTry: () => navRow({ ic: 'volume', chevron: false, onClick: tryAlertNow,
+      render: () => ({ title: t('set.alerts.try') }) }),
+    notify: () => switchRow({ render: notifyRow, onToggle: toggleNotify }),
+    // Bike & heart-rate strap
+    bike: () => navRow({ ic: 'bike', onClick: openBikeSheet, render: () => ({ title: bikeName() || t('bike.yourBike'),
+      sub: rowStatusText() }) }),
+    levels: () => navRow({ onClick: openLevelsSheet, render: () => ({ title: t('set.bike.levels'),
+      sub: t('set.bike.levels.help'), value: fmtInt(S().bike.levels) }) }),
+    power: () => segRow({ title: t('set.bike.power'),
+      options: ['auto', 'estimate', 'bike'].map((v) => ({ value: v, label: t(`set.bike.power.${v}`) })),
+      render: () => ({ value: S().bike.powerSource, sub: t('set.bike.power.help'),
+        warn: S().bike.powerSource === 'bike' && manualKnob() ? t('set.power.bikeWarn') : '' }),
+      onPick: (v) => save({ bike: { powerSource: v } }) }),
+    calibration: () => navRow({ onClick: openCalibrationSheet, render: () => ({ title: t('set.bike.calibration'),
+      sub: t('set.bike.calibration.help', { w: calibrationExampleW(S().bike.powerCalibration, S().bike.levels) }),
+      value: `${fmtInt(S().bike.powerCalibration)} %` }) }),
+    speed: () => segRow({ title: t('set.bike.speed'),
+      options: [{ value: 'bike', label: t('set.bike.speed.bike') },
+        { value: 'power', label: t('set.bike.speed.power') }],
+      render: () => ({ value: S().bike.speedSource, sub: t('set.bike.speed.help') }),
+      onPick: (v) => save({ bike: { speedSource: v } }) }),
+    kcal: () => segRow({ title: t('set.bike.kcal'),
+      options: ['power', 'hr', 'bike'].map((v) => ({ value: v, label: t(`set.bike.kcal.${v}`) })),
+      render: () => ({ value: S().bike.calorieSource, sub: t('set.bike.kcal.help') }),
+      onPick: (v) => save({ bike: { calorieSource: v } }) }),
+    demo: () => switchRow({ render: () => ({ title: t('set.bike.demo'), sub: t('set.bike.demo.help'),
+      checked: ctx.bike?.isSim === true || (S().bike.demo && !ctx.bike?.source), disabled: rideActive() }),
+    onToggle: (on) => {
+      try {
+        if (on) ctx.startDemo({ autoPedal: false });
+        else ctx.stopDemo();
+      } catch (err) {
+        toastError(err);
+      }
+      later(refresh, 50);
+    } }),
+    notListed: () => navRow({ ic: 'help', onClick: () => withSheets((m) => m.openBikeNotListedSheet(ctx)),
+      render: () => ({ title: t('set.app.help') }) }),
+    diagnostics: () => navRow({ ic: 'diagnostics', onClick: () => ctx.router.go('#/diagnostics'),
+      render: () => ({ title: t('set.bike.diagnostics'), sub: t('set.bike.diagnostics.help') }) }),
+    strap: () => navRow({ ic: 'heart', onClick: () => withSheets((m) => m.openHrStrapSheet(ctx)), render: () => {
+      const hrm = ctx.hrm;
+      const name = (hrm?.state === 'connected' && hrm?.info?.name) || S().hrm.lastName || hrm?.info?.name;
+      if (!name) return { title: t('set.strap.device.add'), sub: t('set.strap.help') };
+      const on = hrm?.state === 'connected';
+      return { title: name, sub: t(on ? 'set.strap.device.connected' : 'set.strap.device.notConnected') };
+    } }),
+    // Backup & data
+    backup: () => navRow({ ic: 'download', chevron: false, onClick: backup, render: () => {
+      const at = S().data.lastBackupAt;
+      return { title: t('set.data.backup'), sub: backupCountsText(state.rides),
+        note: at ? t('set.data.backup.last', { date: fmtDayLabel(at) }) : t('set.data.backup.never') };
+    } }),
+    restore: () => navRow({ ic: 'upload', chevron: false, onClick: () => filePicker.click(),
+      render: () => ({ title: t('set.data.restore') }) }),
+    storage: () => staticRow({ render: () => {
+      const est = state.storage;
+      const known = isNum(est?.usage);
+      if (!state.storageLoaded) return { title: t('set.data.storage'), value: DASH };
+      if (!known && est?.persisted == null) return { title: t('set.data.storage'), sub: t('set.storage.na') };
+      const size = known ? formatBytes(est.usage) : DASH;
+      if (est?.persisted === true) {
+        return { title: t('set.data.storage'), value: t('set.storage.ok', { size }), valueIcon: true };
+      }
+      const canPersist = typeof globalThis.navigator?.storage?.persist === 'function';
+      return { title: t('set.data.storage'), value: t('set.storage.no', { size }),
+        action: canPersist ? { label: t('set.storage.protect'), onClick: protect } : null };
+    } }),
+    recalc: () => (rows.recalc = navRow({ ic: 'refresh', chevron: false, onClick: confirmRecalc,
+      render: () => ({ title: t('set.data.recalc'), sub: t('set.data.recalc.help') }) })),
+    demoDelete: () => navRow({ ic: 'trash', danger: true, chevron: false, onClick: deleteDemoRides, render: () => ({
+      title: t('set.data.demoDelete'), hidden: demoRideIds(state.rides).length === 0 }) }),
+    deleteAll: () => navRow({ ic: 'trash', danger: true, chevron: false, onClick: deleteAll,
+      render: () => ({ title: t('set.data.deleteAll'), sub: t('set.data.deleteAll.help') }) }),
+    // Help & about
+    install: () => eitherRow(
+      navRow({ ic: 'install', chevron: false, onClick: install, render: () => ({ title: t('set.app.install'),
+        sub: t('set.app.install.help') }) }),
+      staticRow({ ic: 'install', render: () => ({ title: t('set.app.install'), value: t('set.app.install.installed'),
+        valueIcon: true }) }),
+      standalone),
+    version: () => staticRow({ render: () => ({ title: t('set.app.version'),
+      value: t(state.updateReady ? 'set.app.version.updateReady' : 'set.app.version.upToDate',
+        { v: ctx.version ?? DASH }) }) }),
+    about: () => navRow({ ic: 'shield', onClick: openAboutSheet,
+      render: () => ({ title: t('set.app.about'), sub: t('set.app.about.help') }) }),
+  };
 
   async function protect() {
     let ok = false;
@@ -2202,16 +2098,92 @@ function createSettings(root, ctx, params) {
     loadStorage();
   }
 
-  const page = h('div', { class: 'page' },
-    h('header', { class: 'page__head' }, h('h1', { class: 'page__title' }, t('set.title'))), body);
-  root.replaceChildren(page);
+  // ---- the hub ----
+  const summaries = () => hubSummaries({
+    settings: S(), records: state.rides, equipment: library()?.equipment ?? null,
+    bike: { name: bikeName(), status: rowStatusText() }, version: ctx.version ?? null, updateReady: state.updateReady,
+    laterAt: reminder.loaded ? reminder.laterAt : null, rideActive: rideActive(),
+  }, deps);
+  const hubRow = ({ key, icon: ic }) => {
+    const sumText = h('span', null);
+    const warnIc = icon('warning', 'hub-row__warn');
+    const sumEl = h('span', { class: 'list-row__sub hub-row__sum' }, sumText);
+    const el = h('button', { class: 'list-row hub-row', type: 'button', dataset: { page: key } },
+      icon(ic, 'list-row__ic'),
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(`set.group.${key}`)), sumEl),
+      icon('chevron-right', 'list-row__chev'));
+    el.addEventListener('click', () => ctx.router.go(pageHash(key)));
+    hubRows[key] = el;
+    return { el, sumEl, sumText, warnIc };
+  };
+  const buildHub = () => {
+    const made = HUB_PAGES.map(hubRow);
+    updaters.push(() => {
+      const all = summaries();
+      for (const [i, p] of HUB_PAGES.entries()) {
+        const { sumEl, sumText, warnIc } = made[i];
+        const s = all[p.key];
+        setText(sumText, s.text);
+        sumEl.classList.toggle('is-warn', s.warn);
+        if (s.warn && !warnIc.isConnected) sumEl.prepend(warnIc);
+        else if (!s.warn) warnIc.remove();
+      }
+    });
+    const titleId = uid('hub');
+    return h('div', { class: 'page hub' },
+      h('header', { class: 'page__head' }, h('h1', { class: 'page__title', id: titleId }, t('set.title'))),
+      h('div', { class: 'page__body' }, banner,
+        h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
+          h('div', { class: 'list hub__list' }, made.map((r) => r.el)))));
+  };
+
+  // ---- a page ----
+  const buildPage = (key) => {
+    const titleId = uid('page');
+    const head = h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
+        onClick: () => ctx.router.back() }, icon('arrow-left')),
+      h('h1', { class: 'topbar__title', id: titleId, tabindex: '-1' }, t(`set.group.${key}`)),
+      h('div', { class: 'topbar__actions' }));
+    const sections = PAGE_LISTS[key].map(([heading, ids], i) => {
+      const subId = heading ? uid('grp') : null;
+      const list = h('div', { class: 'list' }, ids.map((id) => {
+        const el = ROW[id]();
+        el.dataset.row = id;   // the row's id in PAGE_LISTS (tests, headless checks)
+        return el;
+      }));
+      const el = h('section', { class: 'hub-page__list', 'aria-labelledby': subId ?? titleId },
+        heading ? h('h2', { class: 'list__title', id: subId }, t(heading)) : null, list);
+      if (i === 0) groups[key] = el;
+      return el;
+    });
+    const body = h('div', { class: 'page__body' }, sections);
+    if (key === 'data') {
+      groups.data.querySelector('.list').before(reminder.slot);   // the backup reminder sits above the rows
+      body.append(filePicker);
+    }
+    if (key === 'goals') {
+      // 2.1 (PLAN §5): My workouts and Training plan left Settings; say where they went, for two releases
+      body.append(h('div', { class: 'hub-moved' },
+        h('p', { class: 'dq' }, icon('info'), h('span', null, t('set.moved.workouts'))),
+        h('button', { class: 'btn btn--text', type: 'button', onClick: () => ctx.router.go('#/workouts') },
+          t('set.moved.open'))));
+    }
+    return h('div', { class: ['page', 'hub-page', `hub-page--${key}`] }, head, body);
+  };
+
+  const content = page ? buildPage(page) : buildHub();
+  root.replaceChildren(content);
 
   // ---- live updates ----
   const on = (emitter, type, fn) => {
     if (typeof emitter?.on === 'function') offs.push(emitter.on(type, fn));
   };
-  for (const type of ['settings', 'installed', 'install-available', 'lock']) on(ctx.events, type, refresh);
-  for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) on(ctx.events, type, reloadRides);
+  const needsRides = page === null || page === 'goals' || page === 'data';
+  for (const type of ['settings', 'installed', 'install-available', 'lock', 'library']) on(ctx.events, type, refresh);
+  for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) {
+    on(ctx.events, type, () => { if (needsRides) reloadRides(); else state.rides = null; });
+  }
   on(ctx.events, 'sw-update', (payload) => {
     state.updateReady = true;
     state.updatePayload = payload ?? null;
@@ -2220,17 +2192,30 @@ function createSettings(root, ctx, params) {
   for (const type of ['state', 'info', 'source']) on(ctx.bike, type, refresh);
   for (const type of ['state', 'info']) on(ctx.hrm, type, refresh);
   on(ctx.recorder, 'state', refresh);
+  if (page === 'sound') {
+    // The Phone notification row follows the permission when it changes outside this tap (Android settings).
+    try {
+      globalThis.navigator?.permissions?.query?.({ name: 'notifications' })?.then((status) => {
+        if (state.disposed || typeof status?.addEventListener !== 'function') return;
+        const onChange = () => refresh();
+        status.addEventListener('change', onChange);
+        offs.push(() => status.removeEventListener('change', onChange));
+      }).catch(() => {});
+    } catch { /* no Permissions API */ }
+  }
 
   state.updateReady = ctx.update?.available === true;
   refresh();
-  loadStorage();
-  reloadRides();
-  readCardMemory(ctx.db).then((mem) => {
-    if (state.disposed) return;
-    reminder.laterAt = mem.backupLaterAt;
-    reminder.loaded = true;
-    syncReminder();
-  });
+  if (page === 'data') loadStorage();
+  if (needsRides) reloadRides();
+  if (page === null || page === 'data') {
+    readCardMemory(ctx.db).then((mem) => {
+      if (state.disposed) return;
+      reminder.laterAt = mem.backupLaterAt;
+      reminder.loaded = true;
+      refresh();
+    });
+  }
   if (!state.updateReady) {
     try {
       globalThis.navigator?.serviceWorker?.getRegistration?.().then((reg) => {
@@ -2242,14 +2227,17 @@ function createSettings(root, ctx, params) {
     } catch { /* no service worker here */ }
   }
 
-  // Deep links: #/settings?section=you scrolls to a group; ?open=ftp|weight|age|weekly opens that value sheet
-  // (1.3: ?open=workouts opens My workouts).
-  const query = params?.query ?? {};
-  const section = query.section ?? params?.id;
-  if (section && groups[section]) requestAnimationFrame(() => groups[section]?.scrollIntoView({ block: 'start' }));
-  const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet,
-    workouts: () => { closeWorkouts = openMyWorkouts(ctx, { save }); } }[query.open];
+  // Deep links (settingsRoute): ?open=ftp | weight | age | weekly opens that sheet over its page; ?open=workouts
+  // goes to the Workouts tab's My workouts (1.3's row moved there in 2.1).
+  if (route.redirect) later(() => ctx.router.go(route.redirect, { replace: true }), 0);
+  const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet }[route.open];
   if (opener) later(opener, 0);
+  // Back from a page: its row on the hub takes the focus again (after app.js focuses the view)
+  const back = leftPage;
+  leftPage = null;
+  if (page === null && back && Date.now() - back.at < RETURN_FOCUS_MS && hubRows[back.page]) {
+    later(() => hubRows[back.page]?.focus({ preventScroll: true }), 0);
+  }
 
   return {
     destroy() {
@@ -2260,10 +2248,14 @@ function createSettings(root, ctx, params) {
       timers.clear();
       closeSheet?.();
       closeSheet = null;
-      closeWorkouts?.();
-      closeWorkouts = null;
+      for (const close of closers) {
+        try { close(); } catch (err) { console.error('[settings] close', err); }
+      }
+      closers.clear();
       removeBanner?.();
-      page.remove();
+      reminder.remove?.();
+      content.remove();
+      if (page) leftPage = { page, at: Date.now() };
     },
   };
 }

@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { DEFAULT_SETTINGS, OPTIONS, mergeSettings, patchSettings } from '../js/core/settings.js';
 import { buildBackup, toBackupText } from '../js/data/export.js';
 import { parseBackup } from '../js/data/db.js';
-import { restoredSettings, withZoneStrip } from '../js/ui/views/settings.js';
+import { PAGE_LISTS, restoredSettings, withZoneStrip } from '../js/ui/views/settings.js';
 import { zmixModel } from '../js/ui/views/history.js';
 import { STRINGS } from '../js/ui/strings.js';
 
@@ -51,7 +51,7 @@ test('backups carry the zone colours: build → text → parse → restore', () 
   assert.deepEqual([old.display.zoneColors, old.display.theme], ['standard', 'light']);
 });
 
-test('copy: Settings › App › Zone colours is in strings.js (UX §5.7 and §9.10 hold it word for word)', () => {
+test('copy: Settings › General › Zone colours is in strings.js (UX §5.7 and §9.10 hold it word for word)', () => {
   assert.equal(STRINGS['set.app.zoneColors'], 'Zone colours');
   assert.deepEqual(OPTIONS.zoneColors.map((v) => STRINGS[`set.app.zoneColors.${v}`]), ['Standard', 'Colour-blind friendly']);
   assert.match(STRINGS['set.app.zoneColors.help'], /red–green or blue–yellow/);
@@ -486,8 +486,11 @@ test('wiring: app.js keeps <html data-zones> in step, charts redraw on it, Setti
   has(view, 'options: OPTIONS.zoneColors.map((v) => ({ value: v, label: t(`set.app.zoneColors.${v}`) })),');
   has(view, 'onPick: (v) => save({ display: { zoneColors: v } }),');
   has(view, "withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),\n"
-    + '        sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),', 'the row names the choice over the strip');
-  assert.ok(view.indexOf('openZoneColorsSheet, render') > view.indexOf('onClick: openThemeSheet'), 'right after Theme');
+    + '      sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),', 'the row names the choice over the strip');
+  assert.ok(view.indexOf('openZoneColorsSheet, render') > view.indexOf('onClick: openThemeSheet'), 'after Theme');
+  // 2.1: the General page of the hub, right under Theme
+  const general = PAGE_LISTS.general.flatMap(([, ids]) => ids);
+  assert.equal(general.indexOf('zoneColors'), general.indexOf('theme') + 1, 'right under Theme on Settings › General');
 });
 
 test('withZoneStrip puts a decorative Z1–Z7 strip under the row\'s text', () => {

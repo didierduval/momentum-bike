@@ -559,8 +559,10 @@ test('copy: UX_SPEC §9.17 and §5.7 hold the training-plan strings; vocabulary 
     assert.ok(s917.includes(text.replace(/\[|\]/g, '')) || s917.includes(text), `${key} is in §9.17: ${text}`);
     assert.doesNotMatch(text, /\bsessions?\b/i, `${key} says "ride"`);
   }
+  // 2.1 (H6): the plan row left Settings for the Workouts tab's Plans, and Settings says where it went
   const s57 = ux.slice(ux.indexOf('\n### 5.7 Settings'), ux.indexOf('\n#### 5.7.1 '));
-  assert.ok(s57.includes(`| | Training plan | sheet "Training plan" (§7.26)`));
+  assert.doesNotMatch(s57, /\| Training plan \|/, 'no Training plan row on any Settings page');
+  assert.match(s57, /Training plan \(§7\.26\)\s+Workouts › Plans/);
   assert.ok(ux.includes('\n### 7.26 Training plans'));
   assert.equal(t('plan.targets', { min: 25, level: null, rpm: '80–90' }), '25 min · 80–90 rpm');
   assert.equal(t('plan.facts', { weeks: 6, n: 3 }), '6 weeks · 3 rides a week');
@@ -589,7 +591,7 @@ test('shared-model fix: a goals.ride patch outside a ride also becomes the recor
   assert.match(read('js/app.js'), /if \(idleGoalFollows\(patch, rideActive\(\)\)\) safe\(\(\) => recorder\?\.setGoal\(next\.goals\.ride\), 'idle goal'\);/);
 });
 
-test('wiring: precached modules, the app hooks, the Ride home card and the Settings row', () => {
+test('wiring: precached modules, the app hooks, the Ride home card and the Workouts tab\'s plan row', () => {
   const sw = read('sw.js');
   for (const f of ['./js/core/plans.js', './js/ui/training-plan.js']) assert.ok(sw.includes(`'${f}'`), f);
   const app = read('js/app.js');
@@ -598,7 +600,11 @@ test('wiring: precached modules, the app hooks, the Ride home card and the Setti
   const home = read('js/ui/views/ride-home.js');
   assert.match(home, /planCardModel\(\{ state: ctx\.settings\?\.training\?\.plan, goal: currentGoal\(\), rides: s\.rides \}\)/);
   assert.match(home, /for \(const el of \[cards\.recap, cards\.backup, cards\.plan\]\)/, 'the card moves with the others');
-  const settings = read('js/ui/views/settings.js');
-  assert.match(settings, /openPlanSheet\(ctx, \{ openSheet \}\)/);
-  assert.match(settings, /value: planRowValue\(S\(\)\.training\.plan\)/);
+  // 2.1 (H6): the plan row lives in the Workouts tab (views/workouts.js, its Plans section), which opens the plan sheet
+  // and names the plan you follow; Settings has none any more (its Goals page says where it went)
+  const workouts = read('js/ui/views/workouts.js');
+  assert.match(workouts, /import \{ openPlanSheet, planRowValue \} from '\.\.\/training-plan\.js';/);
+  assert.match(workouts, /openPlanSheet\(ctx, \{/);
+  assert.match(workouts, /planRowValue\(plan\)/);
+  assert.doesNotMatch(read('js/ui/views/settings.js'), /openPlanSheet|planRowValue|training-plan\.js/);
 });
