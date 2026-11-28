@@ -1117,50 +1117,55 @@ function createPlayer(root, ctx) {
     } else if (want) pausedSheet.update(m);
   }
 
-  /** The weight or band of the set just done (the "what you did" chip); a change carries to the later sets. */
+  /**
+   * The weight or band of the set just done (the "what you did" chip): what strength-live's loadChoices() offers —
+   * the rider's own of the kind the exercise holds (mini-bands, kettlebells), a band logged as { level, colour }; a
+   * change carries to the later sets.
+   */
   function openLoadPicker() {
     const st = stats();
     const e = isObj(st?.last) ? st.last : null;
     const d = lastModel?.did;
     if (!e || !isObj(d)) return;
     const lib = call(() => ctx.library?.get?.(), 'library') ?? null;
+    const offer = call(() => live.loadChoices(e, { equipment: lib?.equipment ?? null, workout, units: units() }),
+      'load choices') ?? null;
+    if (!isObj(offer)) return;
     let close = () => {};
     const pick = (what) => {
       call(() => engine.fixLast(what), 'fix load');
       close('pick');
       render();
     };
-    const chip = (label, pressed, what) => {
-      const b = h('button', { class: 'chip', type: 'button', aria: { pressed: String(pressed) } }, label);
-      b.addEventListener('click', () => pick(what));
-      return b;
+    const chips = (list, attrs = {}) => {
+      const out = (Array.isArray(list) ? list : []).filter(isObj).map((c) => {
+        const b = h('button', { class: 'chip', type: 'button', aria: { pressed: String(c.pressed === true) } },
+          str(c.label));
+        b.addEventListener('click', () => pick(c.what));
+        return b;
+      });
+      return out.length ? h('div', { class: 'chips chips--wrap', ...attrs }, out) : null;
     };
     let body;
-    if (isObj(e.band)) {
-      const bands = Array.isArray(lib?.equipment?.bands) ? lib.equipment.bands.filter(isObj) : [];
-      const own = bands.map((b) => chip(live.targetText({ reps: null, sec: null, kg: null, band: { level: b.level, colour: b.colour ?? null } },
-        { units: units() }), e.band.id === b.id, { band: { id: b.id, level: b.level, colour: b.colour ?? null } }));
-      const levels = [1, 2, 3, 4, 5].map((n) => chip(t(`band.level.${n}`), !e.band.colour && e.band.level === n,
-        { band: { level: n, colour: null } }));
-      body = h('div', { class: 'stack sp-load' }, own.length ? h('div', { class: 'chips chips--wrap' }, own) : null,
-        h('div', { class: 'chips chips--wrap', role: 'group' }, levels));
+    if (offer.kind === 'band' || offer.kind === 'miniband') {
+      body = h('div', { class: 'stack sp-load' }, chips(offer.own), chips(offer.levels, { role: 'group' }));
     } else {
       const step = [0.5, 1, 2.5].includes(ctx.settings?.strength?.weightStep) ? ctx.settings.strength.weightStep : 1;
-      let kg = isNum(e.kg) ? e.kg : 0;
-      const pair = e.target?.pair === true;
+      let kg = isNum(offer.kg) ? offer.kg : 0;
+      const pair = offer.pair === true;
       const val = h('b', { class: 'num-stepper__value u-num' });
-      const paint = () => setText(val, live.targetText({ reps: null, sec: null, kg, band: null, pair }, { units: units() }));
-      const minus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': str(d.less?.aria) }, icon('minus'));
-      const plus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': str(d.more?.aria) }, icon('plus'));
+      const paint = () => setText(val, live.targetText({ reps: null, sec: null, kg, band: null, pair },
+        { units: units() }));
+      const minus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': str(d.less?.aria) },
+        icon('minus'));
+      const plus = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': str(d.more?.aria) },
+        icon('plus'));
       minus.addEventListener('click', () => { kg = Math.max(0, Math.round((kg - step) * 100) / 100); paint(); });
       plus.addEventListener('click', () => { kg = Math.min(200, Math.round((kg + step) * 100) / 100); paint(); });
       paint();
-      const weights = Array.isArray(lib?.equipment?.dumbbells) ? lib.equipment.dumbbells.filter(isNum) : [];
       const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('common.done'));
       save.addEventListener('click', () => pick({ kg }));
-      body = h('div', { class: 'stack sp-load' },
-        weights.length ? h('div', { class: 'chips chips--wrap' }, weights.map((w) => chip(live.targetText({ reps: null, sec: null,
-          kg: w, band: null, pair }, { units: units() }), w === e.kg, { kg: w }))) : null,
+      body = h('div', { class: 'stack sp-load' }, chips(offer.own),
         h('div', { class: 'num-stepper' }, minus, val, plus), save);
     }
     close = sheet(body, { title: str(d.line), cls: 'sheet--sp-load', onClose: () => untrack('load', close) });
