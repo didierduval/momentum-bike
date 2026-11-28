@@ -29,6 +29,11 @@
 // The burpee's squat folds the hips to about 138°, near the side view's 140° (the hands reach the mat only with the
 // trunk near level, as in a real burpee); its hop keeps the squat's upper body, so the palms stay planted while the
 // legs swing back and in.
+// What the burpee's rows accept (2.1 H2 check, measured): with the hips at the squat's height while the feet jump back
+// and in, the knees pass about 4 above the mat (the tuck reads like kneeling for an instant), and the feet leave the
+// mat gradually from the squat (1 above it at u 0.6, the knees still at 99°) rather than at full extension. Raising
+// the hop's hips moves the angle-posed palms (0.46 at +2, 0.89 at +4, the tolerance 0.3) and a push-off key does not
+// fit the 1 KB pose (994 characters).
 // Pure checks (`genericChecks`, `tipChecks`, `specChecks`, `report` return rows, so a browser page can show them). Under
 // Node the file also registers its node:test tests; tests/figure.test.mjs imports every tests/figure-checks-<pack>.mjs,
 // so they run in the suite. Alone: node --test tests/figure-checks-standing.mjs (`node tests/figure-checks-standing.mjs
@@ -61,7 +66,9 @@ export const KIT = Object.freeze({ 'calf-raise': Object.freeze([]), burpee: Obje
  * The tempo each figure's `dur` is timed for (seconds per rep phase: js/core/exercises.js Tempo), as asked of F1's
  * catalogue: a calf raise up in 1 s, a pause, down in 2; a burpee down to the plank in 1 s and back up through the jump
  * in 2; the usual squat rep; a bridge with its 2 s squeeze. The player and the exercise sheet re-time a figure to the
- * catalogue's tempo; `dur` times it where there is none (the lab, your own exercise drawn like it).
+ * catalogue's tempo; `dur` times it where there is none (the lab, your own exercise drawn like it). Once F1's entries
+ * are in, the catalogue test below says (a diagnostic, tempoSeconds) where the catalogue's tempo is another one and
+ * how long the player then takes to the end pose and back.
  */
 export const TEMPO = Object.freeze({
   'calf-raise': Object.freeze({ down: 2, up: 1, hold: 1 }),
@@ -173,7 +180,8 @@ export const MEASURES = Object.freeze({
   fistAhead: (s) => fistFrame(s)[0],
   fistAlong: (s) => fistFrame(s)[1],
   hipsBehindHeels: (s) => s.P.heelN[0] - s.P.hip[0],
-  bandStretch: (s, f) => stretchOf(s, f, bandOf(f, false)),
+  // NaN (a failing row) when the figure lost its near band, rather than an exception that also stops the lab's sheet
+  bandStretch: (s, f) => { const b = bandOf(f, false); return b ? stretchOf(s, f, b) : NaN; },
   shinFromVertical: (s) => Math.max(Math.abs(wrap(s.A.shinN + 90)), Math.abs(wrap(s.A.shinF + 90))),
   symmetric: (s) => Math.max(...['hip', 'knee', 'ankle', 'sh', 'el'].map((j) => Math.abs(s.J[j + 'N'] - s.J[j + 'F']))),
 });
@@ -509,6 +517,11 @@ const TIPS = {
       S.map((s) => dist(drawn(s, fig, 'kneeN'), drawn(s, fig, 'kneeF'))), 3, 7);
     const st = S.map((s) => M.bandStretch(s, fig));
     t.range(BAND, 'visible: its drawn width', (band.w || 2.8) * Math.sqrt(1 / Math.max(...st)), 2.4, 4);
+    // (H2 check) F1's first wording of this tip also sets the feet ("…, feet flat."): the set-up rows sit with it
+    t.span(BAND, 'set-up: the feet flat on the mat, every phase (foot angle, deg)', S.map((s) => wrap(s.A.footN)),
+      -1, 1);
+    t.span(BAND, 'set-up: the heels on the mat, every phase (heel circles\' lowest point)',
+      S.map((s) => M.heelLift(s, fig, c)), -0.4, 0.4);
     t.span(OUT, 'pressed out against the band: taut at every phase (stretch)', st, 1.1, 1.5);
     t.range(OUT, 'the push held through the lift (stretch span)', spanOf(st), 0, 0.02);
     t.span(OUT, 'both legs in step, every phase (largest joint difference, deg)', S.map(M.symmetric), 0, 0.01);
@@ -565,6 +578,21 @@ export function specChecks(def) {
  */
 export function report(def) {
   return [...genericChecks(def), ...specChecks(def), ...tipChecks(def)];
+}
+
+/**
+ * How long the player spends on each part of a figure's rep at a tempo (js/ui/figure.js repTimeline): the move to the
+ * end pose (the tempo phase keyPhases names), the end pose (its authored pause's share plus the tempo's hold), the way
+ * back and the start pose, in seconds (rounded to 0.01).
+ * @param {import('../js/figure/rig.js').PoseDef} def
+ * @param {{ down: number, up: number, hold?: number }} tempo
+ * @returns {{ toEnd: number, atEnd: number, back: number, atStart: number }}
+ */
+export function tempoSeconds(def, tempo) {
+  const ph = keyPhases(define(def)), fS = ph.s1 - ph.s0, fE = ph.e1 - ph.e0, k = 1 - fS - fE;
+  const a = ph.first === 'up' ? tempo.up : tempo.down, b = ph.first === 'up' ? tempo.down : tempo.up;
+  const hold = Number.isFinite(tempo.hold) && tempo.hold > 0 ? tempo.hold : 0, r = (v) => Math.round(v * 100) / 100;
+  return { toEnd: r(k * a), atEnd: r(fE * (a + b) + hold), back: r(k * b), atStart: r(fS * (a + b)) };
 }
 
 /** The spec keys that are not phase checks (the shared harness's vocabulary). */
@@ -626,7 +654,8 @@ if (globalThis.process?.versions?.node) {
     }
   }
   test('bad form fails: heels down, no lean, a quick drop, a sagging plank, no jump, hands lifting, arms down, a shallow ' +
-    'squat, a slack band, a low bridge, an arched bridge, a band off the knees', () => {
+    'squat, a slack band, a low bridge, an arched bridge, a band off the knees, a bridge on its toes, no mini-band',
+  () => {
     const byId = Object.fromEntries(POSES.map((d) => [d.id, d]));
     const deep = (o) => {
       for (const v of Object.values(o)) if (v && typeof v === 'object') deep(v);
@@ -675,6 +704,13 @@ if (globalThis.process?.versions?.node) {
         [`${LIFT} · top: the hips extended, never arched past the line (hip)`, `CHECKS · top@${BR.end}: hipN`]],
       ['the mini-band slips to the ankles', mutant('banded-glute-bridge', (d) => bands(d, { from: 'ankleN', to: 'ankleF' })),
         [`${MINI} · a mini-band joining the two knees (kneeN to kneeF)`]],
+      // (H2 check) the set-up rows of the band's tip, and a figure without its band: failing rows, never an exception
+      ['the bridge on its toes', mutant('banded-glute-bridge', (d) => { d.base.abs.foot = -20; }),
+        [`${MINI} · set-up: the feet flat on the mat, every phase (foot angle, deg)`,
+          `${MINI} · set-up: the heels on the mat, every phase (heel circles' lowest point)`]],
+      ['the bridge without its mini-band',
+        mutant('banded-glute-bridge', (d) => { d.props = d.props.filter((p) => p.type !== 'band'); }),
+        [`${MINI} · a mini-band joining the two knees (kneeN to kneeF)`, 'CHECKS · all: bandStretch']],
     ];
     try {
       for (const [name, def, want] of cases) {
@@ -730,7 +766,29 @@ if (globalThis.process?.versions?.node) {
       const x = exerciseOf(id);
       assert.equal(x.fig, id);
       assert.equal(x.view, 'side');
+      // (H2 check) the player times each rep with the catalogue's tempo, not TEMPO: say what it does when they differ
+      const own = TEMPO[id], cat = x.tempo;
+      if (cat && !['down', 'up', 'hold'].every((k) => (own[k] || 0) === (cat[k] || 0))) {
+        const def = POSES.find((d) => d.id === id), s = tempoSeconds(def, cat), o = tempoSeconds(def, own);
+        t.diagnostic(`${id}: timed for ${JSON.stringify(own)} (TEMPO), the catalogue says ${JSON.stringify(cat)}: ` +
+          `the player takes ${s.toEnd} s to the end pose and ${s.back} s back (${o.toEnd} s and ${o.back} s at TEMPO)`);
+      }
     }
+  });
+  test('tempoSeconds: the parts of a rep add up to the tempo, as the player times them (repTimeline)', async () => {
+    const { repTimeline } = await import('../js/ui/figure.js');
+    const near = (u, v) => { const d = Math.abs(u - v) % 1; return Math.min(d, 1 - d) < 0.01; };
+    for (const d of POSES) {
+      const ph = keyPhases(define(d));
+      for (const tempo of [TEMPO[d.id], { down: 2, up: 2, hold: 0 }, { down: 1, up: 1, hold: 3 }]) {
+        const s = tempoSeconds(d, tempo), T = tempo.down + tempo.up + tempo.hold, tl = repTimeline(define(d), tempo);
+        assert.ok(Math.abs(s.toEnd + s.atEnd + s.back + s.atStart - T) < 0.03, `${d.id} ${JSON.stringify(tempo)}`);
+        assert.ok(near(tl.uAt(s.toEnd / T), ph.e0) && near(tl.uAt((s.toEnd + s.atEnd) / T), ph.e1) &&
+          near(tl.uAt((s.toEnd + s.atEnd + s.back) / T), ph.s0), `${d.id} ${JSON.stringify(tempo)}: the player's`);
+      }
+    }
+    assert.deepEqual(tempoSeconds(POSES.find((d) => d.id === 'burpee'), TEMPO.burpee),
+      { toEnd: 0.85, atEnd: 0.3, back: 1.7, atStart: 0.15 }, 'the burpee at its own tempo');
   });
   test('the tips are matched by meaning: each research tip finds its own words, and a tip about something else does not',
     () => {
