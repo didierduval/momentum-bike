@@ -113,6 +113,19 @@ const PLAN_2_8 = Object.freeze({
   'lying-leg-raise': ['Lying leg raise', 'none', 'reps', false, 'side', [3, [8, 12], 45]],
   'banded-face-pull': ['Band face pull', 'band + door', 'reps', false, 'side', [3, [12, 15], 45]],
   'band-triceps-extension': ['Band triceps extension', 'band + door', 'reps', false, 'side', [3, [12, 15], 45]],
+  // 2.8.1: the Pallof press and the pulldown tie the band to the door anchor; the carry takes either weight
+  'donkey-kick': ['Donkey kick', 'none', 'reps', true, 'side', [[2, 3], [12, 12], 30]],
+  'banded-lat-pulldown': ['Band lat pulldown', 'band + door', 'reps', false, 'front', [3, [12, 15], 60]],
+  'banded-pallof-press': ['Pallof press', 'band + door', 'reps', true, 'front', [3, [10, 10], 45]],
+  'split-squat': ['Dumbbell split squat', 'dumbbell', 'reps', true, 'side', [3, [8, 10], 60]],
+  'single-leg-romanian-deadlift': ['Single-leg Romanian deadlift', 'dumbbell or kettlebell', 'reps', true, 'side',
+    [3, [6, 8], 60]],
+  'lateral-raise': ['Lateral raise', 'dumbbell', 'reps', false, 'front', [3, [10, 15], 45]],
+  'dumbbell-overhead-tricep-extension': ['Overhead triceps extension', 'dumbbell', 'reps', false, 'side',
+    [3, [10, 12], 45]],
+  'farmer-carry': ["Farmer's carry", 'dumbbell or kettlebell', 'time', false, 'side', [3, [30, 45], 60]],
+  'kettlebell-deadlift': ['Kettlebell deadlift', 'kettlebell', 'reps', false, 'side', [3, [10, 12], 60]],
+  'dumbbell-thruster': ['Dumbbell thruster', 'dumbbell', 'reps', false, 'side', [3, [8, 10], [60, 90]]],
 });
 /** The 2.8 ids in §8.4 order; the catalogue holds the first 12 (2.8.0), then all 22 (2.8.1). */
 const IDS_2_8 = Object.freeze(PLAN_IDS.filter(([, rel]) => rel === '2.8').map(([id]) => id));
@@ -149,6 +162,10 @@ const MET_CODE = Object.freeze({
   superman: '02030', 'prone-y-raise': '02030', 'lateral-lunge': '02022', 'single-leg-glute-bridge': '02030',
   'jump-squat': '02020', 'incline-push-up': '02030', 'pike-push-up': '02022', 'bicycle-crunch': '02024',
   'russian-twist': '02024', 'lying-leg-raise': '02024', 'banded-face-pull': '02054', 'band-triceps-extension': '02054',
+  // 2.8.1: the donkey kick is floor work; weights and bands resistance training, the thruster a loaded squat
+  'donkey-kick': '02030', 'banded-lat-pulldown': '02054', 'banded-pallof-press': '02054', 'split-squat': '02054',
+  'single-leg-romanian-deadlift': '02054', 'lateral-raise': '02054', 'dumbbell-overhead-tricep-extension': '02054',
+  'farmer-carry': '02054', 'kettlebell-deadlift': '02054', 'dumbbell-thruster': '02052',
 });
 
 /** The load kind each equipment kind gives (PLAN §3.2). */
@@ -229,12 +246,12 @@ test('every exercise: a valid shape, frozen, with the equipment, mode, each-side
   }
   // anchored band exercises name the door anchor; the others stand on the band or hold it
   assert.deepEqual(CATALOGUE.filter((x) => x.props.includes('door')).map((x) => x.id), ['banded-row', 'band-chest-press',
-    'banded-face-pull', 'band-triceps-extension']);
+    'banded-face-pull', 'band-triceps-extension', 'banded-lat-pulldown', 'banded-pallof-press']);
   // 2.1 brings the mini-band, dumbbells and the kettlebell (the goblet squat takes either weight)
   assert.deepEqual(CATALOGUE.filter((x) => x.equip === 'miniband').map((x) => x.id),
     ['banded-glute-bridge', 'banded-lateral-walk']);
   assert.deepEqual(CATALOGUE.filter((x) => [x.equip, ...x.equipAlt].includes('kettlebell')).map((x) => x.id),
-    ['goblet-squat', 'kettlebell-swing']);
+    ['goblet-squat', 'kettlebell-swing', 'single-leg-romanian-deadlift', 'farmer-carry', 'kettlebell-deadlift']);
   assert.deepEqual(EQUIPMENT.filter((k) => CATALOGUE.some((x) => [x.equip, ...x.equipAlt].includes(k))), EQUIPMENT,
     'every kind of EQUIPMENT has an exercise');
   // the figure and the view the 2.1 scaffold froze (tests/exercises-2-1.mjs; the twist is the figure's own)
@@ -292,7 +309,7 @@ test('a figure id each — the exercise\'s own id, the figure helpers\' pose id 
   // 3–4 s a rep — but a kettlebell swing and a side step take 2 s, and the slow mobility reps 6 s
   const cycle = (id) => { const { down, up, hold } = exerciseById(id).tempo; return [down, up, hold]; };
   const HOLDS = ['wall-sit', 'plank', 'side-plank', 'kneeling-hip-flexor-stretch', 'hamstring-stretch'];
-  const LOOPS = ['mountain-climber', 'jumping-jack', 'high-knees'];
+  const LOOPS = ['mountain-climber', 'jumping-jack', 'high-knees', 'farmer-carry']; // 2.8.1: a carry walks at ~2 steps/s
   for (const id of HOLDS) assert.deepEqual(cycle(id), [0, 0, 3], id);
   for (const id of LOOPS) assert.deepEqual(cycle(id), [0.5, 0.5, 0], id);
   assert.deepEqual(CATALOGUE.filter((x) => x.mode === 'time').map((x) => x.id).sort(), [...HOLDS, ...LOOPS].sort(),
@@ -334,7 +351,10 @@ test('a MET each, from the 2011 Compendium of Physical Activities (the code of e
   assert.deepEqual(CATALOGUE.filter((x) => x.pattern === 'stretch').map((x) => MET_CODE[x.id]), Array(4).fill('02101'));
   assert.deepEqual(CATALOGUE.filter((x) => x.load === 'weight').map((x) => `${x.id} ${MET_CODE[x.id]}`), [
     'goblet-squat 02052', 'dumbbell-romanian-deadlift 02054', 'one-arm-dumbbell-row 02054',
-    'dumbbell-floor-press 02054', 'standing-dumbbell-press 02054', 'bicep-curl 02054', 'kettlebell-swing 02040']);
+    'dumbbell-floor-press 02054', 'standing-dumbbell-press 02054', 'bicep-curl 02054', 'kettlebell-swing 02040',
+    'split-squat 02054', 'single-leg-romanian-deadlift 02054', 'lateral-raise 02054',
+    'dumbbell-overhead-tricep-extension 02054', 'farmer-carry 02054', 'kettlebell-deadlift 02054',
+    'dumbbell-thruster 02052']);
   const src = read('js/core/exercises.js');
   for (const x of CATALOGUE) {
     assert.match(src, new RegExp(`id: '${x.id}'[^]*?met: ${x.met.toFixed(1)},\\s*// ${MET_CODE[x.id]} `),
@@ -364,7 +384,11 @@ test('patterns feed the counting policy: cardio and stretches never make a stren
     // the band pushdown a push; the jump squat is a strength day's jump, never cardio
     superman: 'core', 'prone-y-raise': 'pull', 'lateral-lunge': 'lunge', 'single-leg-glute-bridge': 'hinge',
     'jump-squat': 'jump', 'incline-push-up': 'push', 'pike-push-up': 'press', 'bicycle-crunch': 'core',
-    'russian-twist': 'core', 'lying-leg-raise': 'core', 'banded-face-pull': 'pull', 'band-triceps-extension': 'push' };
+    'russian-twist': 'core', 'lying-leg-raise': 'core', 'banded-face-pull': 'pull', 'band-triceps-extension': 'push',
+    // 2.8.1: the Pallof press is anti-rotation core work, the lateral raise a shoulder press-day move, the carry a carry
+    'donkey-kick': 'hinge', 'banded-lat-pulldown': 'pull', 'banded-pallof-press': 'core', 'split-squat': 'lunge',
+    'single-leg-romanian-deadlift': 'hinge', 'lateral-raise': 'press', 'dumbbell-overhead-tricep-extension': 'push',
+    'farmer-carry': 'carry', 'kettlebell-deadlift': 'hinge', 'dumbbell-thruster': 'squat' };
   for (const [id, pattern] of Object.entries(expected)) assert.equal(exerciseById(id).pattern, pattern, id);
   // the stretches are the Stretch chip's (area 'mobility', first) and nothing else is
   assert.deepEqual(CATALOGUE.filter((x) => x.area.includes('mobility')).map((x) => x.id),
@@ -443,9 +467,10 @@ test('2.1: the body areas are the research\'s (checker fix: the floor press work
   // so the Arms chip finds the floor press beside the push-up, and the Back chip the world's greatest stretch
   const withArea = (a) => CATALOGUE.filter((x) => x.area.includes(a)).map((x) => x.id);
   assert.deepEqual(withArea('arms'), ['push-up', 'knee-push-up', 'bench-dip', 'band-bicep-curl', 'dumbbell-floor-press',
-    'bicep-curl', 'incline-push-up', 'pike-push-up', 'band-triceps-extension']);
+    'bicep-curl', 'incline-push-up', 'pike-push-up', 'band-triceps-extension', 'dumbbell-overhead-tricep-extension']);
   assert.deepEqual(withArea('back'), ['bird-dog', 'band-pull-apart', 'banded-row', 'cat-cow-stretch',
-    'worlds-greatest-stretch', 'one-arm-dumbbell-row', 'superman', 'prone-y-raise', 'banded-face-pull']);
+    'worlds-greatest-stretch', 'one-arm-dumbbell-row', 'superman', 'prone-y-raise', 'banded-face-pull',
+    'banded-lat-pulldown']);
 });
 
 // ---- lookups ---------------------------------------------------------------------------------------------------------
@@ -528,10 +553,10 @@ test('searchExercises: every word, case- and accent-blind, spaces and dashes ign
   assert.deepEqual(all.map(nameOf).slice(0, 3), ['Band biceps curl', 'Band chest press', 'Band face pull']);
   assert.equal(nameOf(all.at(-1)), "World's greatest stretch");
   // 2.1's names: a kind of weight, a word in the middle, a capital, words in any order, the apostrophe no letter
-  assert.deepEqual(ids('dumbbell'), ['bicep-curl', 'dumbbell-floor-press', 'dumbbell-romanian-deadlift',
-    'one-arm-dumbbell-row', 'standing-dumbbell-press']);
-  assert.deepEqual(ids('squat'), ['banded-squat', 'bodyweight-squat', 'goblet-squat', 'jump-squat']);
-  assert.deepEqual(ids('romanian'), ['dumbbell-romanian-deadlift']);
+  assert.deepEqual(ids('dumbbell'), ['bicep-curl', 'dumbbell-floor-press', 'dumbbell-romanian-deadlift', 'split-squat',
+    'dumbbell-thruster', 'one-arm-dumbbell-row', 'standing-dumbbell-press']);
+  assert.deepEqual(ids('squat'), ['banded-squat', 'bodyweight-squat', 'split-squat', 'goblet-squat', 'jump-squat']);
+  assert.deepEqual(ids('romanian'), ['dumbbell-romanian-deadlift', 'single-leg-romanian-deadlift']);
   assert.deepEqual(ids('bridge mini band'), ['banded-glute-bridge']);
   assert.deepEqual(ids('worlds'), ['worlds-greatest-stretch']);
   assert.deepEqual(ids('stretch'), ['hamstring-stretch', 'kneeling-hip-flexor-stretch', 'worlds-greatest-stretch']);
@@ -697,7 +722,7 @@ test('the 2.8 block of en.js holds exactly the 2.8 exercises\' keys; UX §9.40 l
 });
 
 /** Proper names keep their capital inside a spoken form ("Next: Romanian deadlifts, 10."). */
-const PROPER = Object.freeze(['Romanian', 'Russian', 'Y']);
+const PROPER = Object.freeze(['Romanian', 'Russian', 'Pallof', 'Y']);
 
 test('copy per exercise: the name of PLAN §8.4, three tips of at most 70 characters (one sentence each), a spoken form', () => {
   for (const x of CATALOGUE) {

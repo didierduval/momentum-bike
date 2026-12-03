@@ -179,8 +179,9 @@ test('the sheet\'s tags, its easier and harder exercises (only those the catalog
   assert.deepEqual(M.exerciseTags(exerciseById('side-plank')).map((k) => t(k)), ['Body weight', 'Mat', 'Core', 'Each side']);
   assert.deepEqual(M.variants(exerciseById('push-up')),
     [{ which: 'easier', id: 'knee-push-up' }, { which: 'harder', id: 'pike-push-up' }], '2.8.0 brings the pike push-up');
-  assert.deepEqual(M.variants(exerciseById('band-triceps-extension')), [{ which: 'easier', id: 'bench-dip' }],
-    'the overhead dumbbell extension comes in a later release: not shown yet');
+  assert.deepEqual(M.variants(exerciseById('band-triceps-extension')),
+    [{ which: 'easier', id: 'bench-dip' }, { which: 'harder', id: 'dumbbell-overhead-tricep-extension' }],
+    '2.8.1 brings the overhead dumbbell extension');
   assert.deepEqual(M.variants(exerciseById('plank')),
     [{ which: 'easier', id: 'dead-bug' }, { which: 'harder', id: 'mountain-climber' }]);
   assert.deepEqual(M.variants(exerciseById('wall-sit')), []);

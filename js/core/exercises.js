@@ -225,7 +225,7 @@ export const CATALOGUE = frozen([
   // ── 2.8 ──
   // the 22 more exercises of 2.8 (PLAN §8.4 #37–#58, its release column 2.2 and 2.5 moved to 2.8), each drawn in
   // js/figure/poses-2-8-*.js and checked in tests/figure-checks-2-8.mjs, whose LOOP pins each tempo to its figure.
-  // 2.8.0: the floor, legs and push-ups, the core and the band (12); 2.8.1 adds the last 10.
+  // 2.8.0: the floor, legs and push-ups, the core and the band (12); 2.8.1: one-sided work, the band, the weights (10).
   { id: 'superman', equip: 'none', equipAlt: [], props: ['mat'], area: ['back', 'glutes'], pattern: 'core',
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [10, 10] },
     tempo: { down: 1, up: 1, hold: 2 }, met: 3.5,                   // 02030 calisthenics (back exercises)
@@ -276,6 +276,50 @@ export const CATALOGUE = frozen([
     tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
     easier: 'bench-dip', harder: 'dumbbell-overhead-tricep-extension', fig: 'band-triceps-extension', view: 'side',
     since: '2.8' },
+  { id: 'donkey-kick', equip: 'none', equipAlt: [], props: ['mat'], area: ['glutes'], pattern: 'hinge',
+    mode: 'reps', perSide: true, load: 'body', dose: { sets: 3, reps: 12, sec: null, restSec: 30, range: [12, 12] },
+    tempo: { down: 1, up: 1, hold: 1 }, met: 3.5,                   // 02030 calisthenics, light or moderate, floor
+    easier: 'glute-bridge', harder: null, fig: 'donkey-kick', view: 'side', since: '2.8' },
+  { id: 'banded-lat-pulldown', equip: 'band', equipAlt: [], props: ['door'], area: ['back'], pattern: 'pull',
+    mode: 'reps', perSide: false, load: 'band', dose: { sets: 3, reps: 12, sec: null, restSec: 60, range: [12, 15] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: null, harder: null, fig: 'banded-lat-pulldown', view: 'front', since: '2.8' },
+  { id: 'banded-pallof-press', equip: 'band', equipAlt: [], props: ['door'], area: ['core'], pattern: 'core',
+    mode: 'reps', perSide: true, load: 'band', dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [10, 10] },
+    tempo: { down: 1, up: 1, hold: 2 }, met: 3.5,                   // 02054 resistance training, 8-15 repetitions
+    easier: 'plank', harder: null, fig: 'banded-pallof-press', view: 'front', since: '2.8' },
+  { id: 'split-squat', equip: 'dumbbell', equipAlt: [], props: [], area: ['legs', 'glutes'], pattern: 'lunge',
+    mode: 'reps', perSide: true, load: 'weight', dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [8, 10] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: 'reverse-lunge', harder: null, fig: 'split-squat', view: 'side', since: '2.8' },
+  { id: 'single-leg-romanian-deadlift', equip: 'dumbbell', equipAlt: ['kettlebell'], props: [], area: ['legs', 'glutes'],
+    pattern: 'hinge', mode: 'reps', perSide: true, load: 'weight',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 8] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: 'dumbbell-romanian-deadlift', harder: null, fig: 'single-leg-romanian-deadlift', view: 'side', since: '2.8' },
+  { id: 'lateral-raise', equip: 'dumbbell', equipAlt: [], props: [], area: ['shoulders'], pattern: 'press',
+    mode: 'reps', perSide: false, load: 'weight', dose: { sets: 3, reps: 12, sec: null, restSec: 45, range: [10, 15] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: null, harder: null, fig: 'lateral-raise', view: 'front', since: '2.8' },
+  { id: 'dumbbell-overhead-tricep-extension', equip: 'dumbbell', equipAlt: [], props: [], area: ['arms'],
+    pattern: 'push', mode: 'reps', perSide: false, load: 'weight',
+    dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [10, 12] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: 'band-triceps-extension', harder: null, fig: 'dumbbell-overhead-tricep-extension', view: 'side',
+    since: '2.8' },
+  { id: 'farmer-carry', equip: 'dumbbell', equipAlt: ['kettlebell'], props: [], area: ['full', 'core'], pattern: 'carry',
+    mode: 'time', perSide: false, load: 'weight', dose: { sets: 3, reps: null, sec: 30, restSec: 60, range: [30, 45] },
+    tempo: { ...LOOP }, met: 3.5,                                   // 02054 resistance training (a loaded walk)
+    easier: null, harder: null, fig: 'farmer-carry', view: 'side', since: '2.8' },
+  { id: 'kettlebell-deadlift', equip: 'kettlebell', equipAlt: [], props: [], area: ['legs', 'glutes'], pattern: 'hinge',
+    mode: 'reps', perSide: false, load: 'weight', dose: { sets: 3, reps: 10, sec: null, restSec: 60, range: [10, 12] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: null, harder: 'kettlebell-swing', fig: 'kettlebell-deadlift', view: 'side', since: '2.8' },
+  { id: 'dumbbell-thruster', equip: 'dumbbell', equipAlt: [], props: [], area: ['full', 'legs', 'shoulders'],
+    pattern: 'squat', mode: 'reps', perSide: false, load: 'weight',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [8, 10] },
+    tempo: { ...REP }, met: 5.0,                                    // 02052 resistance training, squats
+    easier: 'goblet-squat', harder: null, fig: 'dumbbell-thruster', view: 'side', since: '2.8' },
 ]);
 
 /**

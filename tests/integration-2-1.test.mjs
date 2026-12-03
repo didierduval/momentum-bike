@@ -51,7 +51,8 @@ test('each side: every each-side figure pinned — mirrored for the side it is n
       'banded-lateral-walk': [true, false], 'one-arm-dumbbell-row': [true, false],
       // 2.8 (each drawn on its right; tests/figure-checks-2-8.mjs reads the working limb too)
       'single-leg-glute-bridge': [true, false], 'lateral-lunge': [true, false], 'bicycle-crunch': [true, false],
-      'russian-twist': [true, false],
+      'russian-twist': [true, false], 'donkey-kick': [true, false], 'banded-pallof-press': [true, false],
+      'split-squat': [true, false], 'single-leg-romanian-deadlift': [true, false],
     };
     assert.deepEqual(Object.keys(pins).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, pin] of Object.entries(pins)) {
@@ -103,6 +104,12 @@ test('each side: the side each figure is drawn on, read from its drawing (the ri
       'bicycle-crunch': figureById('bicycle-crunch').solve(0.4).J.hipN > figureById('bicycle-crunch').solve(0.4).J.hipF + 40
         ? 'N' : 'F',
       'russian-twist': figureById('russian-twist').solve(0.4).J.twist < -10 ? 'N' : 'F',
+      // 2.8.1: the leg that kicks, the side the band is tied to (the image's left is the figure's right), the front
+      // foot of the split squat, the standing leg of the one-leg deadlift (the other rises behind)
+      'donkey-kick': moves('donkey-kick', 'ankle'),
+      'banded-pallof-press': figureById('banded-pallof-press').props.find((p) => p.type === 'post').x < 0 ? 'N' : 'F',
+      'split-squat': at('split-squat', 0.4).ankleN[0] > at('split-squat', 0.4).ankleF[0] + 20 ? 'N' : 'F',
+      'single-leg-romanian-deadlift': moves('single-leg-romanian-deadlift', 'ankle') === 'F' ? 'N' : 'F',
     };
     assert.deepEqual(Object.keys(named).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, limb] of Object.entries(named)) assert.equal(DRAWN_SIDES[fig], limb === 'N' ? 'R' : 'L', fig);

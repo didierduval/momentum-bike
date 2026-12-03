@@ -180,6 +180,10 @@ export const DRAWN_SIDES = Object.freeze({
   'lateral-lunge': 'R',                 // sits into its right hip (N, the image's left), the left leg straight
   'bicycle-crunch': 'R',                // the right (near) knee comes in, the chest turning to it
   'russian-twist': 'R',                 // the chest turns to its right (the near side)
+  'donkey-kick': 'R',                   // the near leg kicks back
+  'banded-pallof-press': 'R',           // the band tied to its right (the image's left) pulls that way
+  'split-squat': 'R',                   // the near foot in front
+  'single-leg-romanian-deadlift': 'R',  // stands on the near leg, the far one rising behind
 });
 
 /**

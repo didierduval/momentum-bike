@@ -20,10 +20,13 @@ import { POSES as DUMBBELL } from './poses-dumbbell.js';
 import { POSES as A28 } from './poses-2-8-a.js';
 import { POSES as B28 } from './poses-2-8-b.js';
 import { POSES as C28 } from './poses-2-8-c.js';
+import { POSES as D28 } from './poses-2-8-d.js';
+import { POSES as E28 } from './poses-2-8-e.js';
+import { POSES as F28 } from './poses-2-8-f.js';
 
 /** Every pose definition of 2.0, 2.1 and 2.8, in registry order. */
 export const POSE_DEFS = Object.freeze([...PROTO, ...FLOOR, ...MOVING, ...BAND, ...FRONT,
-  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL, ...A28, ...B28, ...C28]);
+  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL, ...A28, ...B28, ...C28, ...D28, ...E28, ...F28]);
 
 let compiled = null;
 

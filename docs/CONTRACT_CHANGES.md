@@ -1159,6 +1159,16 @@ strengthWorkoutById(id) → the frozen workout | null
 | lying-leg-raise | none · mat | core · core | reps · 3 × 10 (8–12), 45 s | 2-1-0 | 2.8 · 02024 | dead-bug · — | side |
 | banded-face-pull | band · door | shoulders, back · pull | reps · 3 × 12 (12–15), 45 s | 2-1-1 | 3.5 · 02054 | prone-y-raise · — | side |
 | band-triceps-extension | band · door | arms · push | reps · 3 × 12 (12–15), 45 s | 2-1-0 | 3.5 · 02054 | bench-dip · dumbbell-overhead-tricep-extension | side |
+| donkey-kick | none · mat | glutes · hinge | reps each side · 3 × 12, 30 s | 1-1-1 | 3.5 · 02030 | glute-bridge · — | side |
+| banded-lat-pulldown | band · door | back · pull | reps · 3 × 12 (12–15), 60 s | 2-1-0 | 3.5 · 02054 | — · — | front |
+| banded-pallof-press | band · door | core · core | reps each side · 3 × 10, 45 s | 1-1-2 | 3.5 · 02054 | plank · — | front |
+| split-squat | dumbbell | legs, glutes · lunge | reps each side · 3 × 8 (8–10), 60 s | 2-1-0 | 3.5 · 02054 | reverse-lunge · — | side |
+| single-leg-romanian-deadlift | dumbbell or kettlebell | legs, glutes · hinge | reps each side · 3 × 8 (6–8), 60 s | 2-1-0 | 3.5 · 02054 | dumbbell-romanian-deadlift · — | side |
+| lateral-raise | dumbbell | shoulders · press | reps · 3 × 12 (10–15), 45 s | 2-1-0 | 3.5 · 02054 | — · — | front |
+| dumbbell-overhead-tricep-extension | dumbbell | arms · push | reps · 3 × 10 (10–12), 45 s | 2-1-0 | 3.5 · 02054 | band-triceps-extension · — | side |
+| farmer-carry | dumbbell or kettlebell | full, core · carry | time · 3 × 30 s (30–45), 60 s | 0.5-0.5-0 | 3.5 · 02054 | — · — | side |
+| kettlebell-deadlift | kettlebell | legs, glutes · hinge | reps · 3 × 10 (10–12), 60 s | 2-1-0 | 3.5 · 02054 | — · kettlebell-swing | side |
+| dumbbell-thruster | dumbbell | full, legs, shoulders · squat | reps · 3 × 8 (8–10), 60 s | 2-1-0 | 5.0 · 02052 | goblet-squat · — | side |
 
 Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
 light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance

@@ -7531,7 +7531,7 @@ summary's "{n} workouts so far" and the year's Strength card (`srew.year.*`, "{n
 („Workouts im Monat“, „Gehobenes Gewicht“, „{n} Minuten gehalten“). Rules: §7.50.
 
 ### 9.40 More exercises (2.8)
-The 12 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
+The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
 a full stop, and a spoken form, `.voice`, the plural people say ("Next: jump squats, 8."); a proper name or a letter keeps
 its capital ("Russian twists", "Y raises"). French and German hold the same keys in their own 2.8 H1 blocks, FR *tu*
@@ -7600,6 +7600,56 @@ ways and in order.
 | `ex.band-triceps-extension.cue.2` | Push your hands down until the arms are straight. |
 | `ex.band-triceps-extension.cue.3` | Only the forearms move, back up slowly. |
 | `ex.band-triceps-extension.voice` | triceps extensions |
+| `ex.donkey-kick.name` | Donkey kick |
+| `ex.donkey-kick.cue.1` | On all fours, hands under shoulders, knees under hips. |
+| `ex.donkey-kick.cue.2` | Keep the knee bent and push the sole toward the ceiling. |
+| `ex.donkey-kick.cue.3` | Lift until the thigh is level, back flat. |
+| `ex.donkey-kick.voice` | donkey kicks |
+| `ex.banded-lat-pulldown.name` | Band lat pulldown |
+| `ex.banded-lat-pulldown.cue.1` | Band tied high, arms up in a V. |
+| `ex.banded-lat-pulldown.cue.2` | Pull your elbows down to your sides. |
+| `ex.banded-lat-pulldown.cue.3` | Chest up, return slowly. |
+| `ex.banded-lat-pulldown.voice` | lat pulldowns |
+| `ex.banded-pallof-press.name` | Pallof press |
+| `ex.banded-pallof-press.cue.1` | Band tied at chest height to your side, stand side-on. |
+| `ex.banded-pallof-press.cue.2` | Press your hands straight out from your chest. |
+| `ex.banded-pallof-press.cue.3` | Hold, don't let the band turn you, then bring them back. |
+| `ex.banded-pallof-press.voice` | Pallof presses |
+| `ex.split-squat.name` | Dumbbell split squat |
+| `ex.split-squat.cue.1` | A dumbbell in each hand, one foot forward, one back. |
+| `ex.split-squat.cue.2` | Lower the back knee toward the floor. |
+| `ex.split-squat.cue.3` | Push up through the front heel, feet stay put. |
+| `ex.split-squat.voice` | split squats |
+| `ex.single-leg-romanian-deadlift.name` | Single-leg Romanian deadlift |
+| `ex.single-leg-romanian-deadlift.cue.1` | Stand on one leg, knee soft, a weight in one hand. |
+| `ex.single-leg-romanian-deadlift.cue.2` | Hinge forward as the other leg rises behind you. |
+| `ex.single-leg-romanian-deadlift.cue.3` | Back flat, hips level, then stand tall. |
+| `ex.single-leg-romanian-deadlift.voice` | single-leg deadlifts |
+| `ex.lateral-raise.name` | Lateral raise |
+| `ex.lateral-raise.cue.1` | A dumbbell in each hand at your sides. |
+| `ex.lateral-raise.cue.2` | Raise your arms out to shoulder height, elbows soft. |
+| `ex.lateral-raise.cue.3` | Lower slowly, no swinging. |
+| `ex.lateral-raise.voice` | lateral raises |
+| `ex.dumbbell-overhead-tricep-extension.name` | Overhead triceps extension |
+| `ex.dumbbell-overhead-tricep-extension.cue.1` | Hold one dumbbell overhead with both hands. |
+| `ex.dumbbell-overhead-tricep-extension.cue.2` | Lower it behind your head, elbows pointing up. |
+| `ex.dumbbell-overhead-tricep-extension.cue.3` | Straighten your arms, upper arms still. |
+| `ex.dumbbell-overhead-tricep-extension.voice` | overhead extensions |
+| `ex.farmer-carry.name` | Farmer's carry |
+| `ex.farmer-carry.cue.1` | A heavy weight in each hand, arms long. |
+| `ex.farmer-carry.cue.2` | Walk tall with short, steady steps. |
+| `ex.farmer-carry.cue.3` | Shoulders down and back, core tight. |
+| `ex.farmer-carry.voice` | farmer's carries |
+| `ex.kettlebell-deadlift.name` | Kettlebell deadlift |
+| `ex.kettlebell-deadlift.cue.1` | Kettlebell between your feet, hips back, back flat. |
+| `ex.kettlebell-deadlift.cue.2` | Grip the handle and stand up tall. |
+| `ex.kettlebell-deadlift.cue.3` | Lower it back to the floor with control. |
+| `ex.kettlebell-deadlift.voice` | kettlebell deadlifts |
+| `ex.dumbbell-thruster.name` | Dumbbell thruster |
+| `ex.dumbbell-thruster.cue.1` | Dumbbells at your shoulders, squat down. |
+| `ex.dumbbell-thruster.cue.2` | Drive up and press them overhead in one move. |
+| `ex.dumbbell-thruster.cue.3` | Lower to the shoulders as you sink into the next squat. |
+| `ex.dumbbell-thruster.voice` | thrusters |
 
 ## 10. Charts
 
