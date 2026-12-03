@@ -2914,7 +2914,7 @@ export const STRINGS = Object.freeze({
   'share.err.newer': 'Ce lien demande une version plus récente de Momentum. Mets à jour, puis rouvre le lien.',
   'share.err.none': 'Aucun lien Momentum dans ce texte.',
   'share.paste.title': 'Coller un lien',
-  'share.paste.lead': 'Colle le message ou le lien que tu as reçu.',
+  'share.paste.lead': 'Colle le message ou le lien de ton ami, ou choisis le fichier.',
   'share.paste.hint': 'Dans WhatsApp\u00A0: appui long sur le message › Copier, puis colle ici.',
   'share.paste.placeholder': 'Colle ici',
   'share.paste.show': 'Afficher',
@@ -3011,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r292.1': 'Enregistre une séance, un plan ou un enchaînement en fichier (son menu ⋯), et ouvre-le avec Choisir un fichier dans Séances ⋯ › Coller un lien : le même aperçu qu’un lien, puis « Ajouter à mes séances ».',
+  'rel.r292.2': 'Ajouter une séance, un plan ou un enchaînement partagé ajoute aussi ses propres exercices à Tes propres exercices, une seule fois, sans jamais remplacer les tiens.',
   'rel.r291.1': 'Le chrono « bats ta dernière fois » : sur une séance déjà faite, la ligne sous le chrono dit ton avance ou ton retard sur la dernière fois — maintenant seulement face à la même séance, aussi en AMRAP, et jamais là où ça ne veut rien dire (séances tout en temps, EMOM).',
   'rel.r290.1': 'Rappels de séance : mets les jours de tes plans (Ma semaine aussi) dans l’agenda du téléphone, depuis le menu ⋯ d’un plan ou Réglages › Objectifs › Rappels de séance.',
   'rel.r290.2': 'Deux plans tout prêts : Des jambes plus fortes pour le vélo (6 semaines de sorties et de renforcement) et Les bases du renforcement (4 semaines, sans vélo), dans Séances › Plans › Plans d’entraînement.',
@@ -3513,6 +3515,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.8 · H1 ──
   // Namespaces in 2.9:
   //   H1   rplan. pcal. plan.ready. plan.legs-cycling. plan.strength-basics.
+  //   H2   share.file.
   // ── 2.9 · H1 Reminders and ready-made plans (UX §9.41) ──
   'rplan.lead': 'Un rappel chaque semaine, ou les jours de tes plans, directement dans ton agenda.',
   'rplan.weekly': 'Chaque semaine',
@@ -3550,4 +3553,16 @@ export const STRINGS = Object.freeze({
   'plan.strength-basics.short': 'Bases du renforcement',
   'plan.strength-basics.desc': 'Trois courtes séances par semaine, sans vélo : corps entier, gainage, jambes et fessiers, avec un tour de plus dès la semaine 3.',
   // ── end 2.9 · H1 ──
+  // ── 2.9 · H2 Sharing by file (UX §9.41) ──
+  'share.file.save': 'Enregistrer en fichier',
+  'share.file.saved': 'Enregistré dans Téléchargements : {file}',
+  'share.file.choose': 'Choisir un fichier',
+  'share.file.exAdded': 'Ajoutée à tes séances, avec {n} exercices dans Tes propres exercices.',
+  'share.file.exAdded.one': 'Ajoutée à tes séances, avec {n} exercice dans Tes propres exercices.',
+  'share.file.tooBig': 'Ce fichier est trop gros pour être un fichier Momentum.',
+  'share.file.unreadable': 'Impossible de lire ce fichier. Redemande-le.',
+  'share.file.backup': 'C’est une sauvegarde. Restaure-la dans Réglages › Sauvegarde et données.',
+  'share.file.none': 'Aucun lien Momentum dans ce fichier.',
+  'share.file.notBackup': 'C’est une séance partagée, pas une sauvegarde.',
+  // ── end 2.9 · H2 ──
 });

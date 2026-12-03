@@ -1608,6 +1608,15 @@ function createSettings(root, ctx, params, deps) {
     try {
       checked = (ctx.db.parseBackup ?? parseBackup)(text);
     } catch {
+      // 2.9.2, the wrong door: a shared workout, plan or session file picked here opens as its link would
+      const shared = await import('../../core/share-code.js')
+        .then((m) => (file.size <= m.SHARE_CAPS.file ? m.readShareFile(text).codes : [])).catch(() => []);
+      if (shared.length && !state.disposed) {
+        ctx.ui.toast(t('share.file.notBackup'), { kind: 'warn', action: { label: t('share.paste.show'),
+          onClick: () => import('../share.js').then((m) => m.openAddSheet(ctx, shared[0]))
+            .catch((err) => console.warn('[restore] share not loaded', err)) } });
+        return;
+      }
       ctx.ui.toast(t('restore.bad'), { kind: 'error' });
       return;
     }

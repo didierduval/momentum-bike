@@ -15,6 +15,7 @@ export const SHARE_CAPS = Object.freeze({
   code: 8192,              // characters of `z`
   inflated: 64 * 1024,     // bytes of JSON once inflated
   paste: 16 * 1024,        // characters of pasted text
+  file: 256 * 1024,        // 2.9.2: bytes of a shared file, checked before it is read
 });
 
 /** Why a code was refused (the add sheet says it in plain words). */
@@ -161,13 +162,14 @@ export function shareLink(code, appUrl) {
 /**
  * Every share code in a text (a link, a WhatsApp message with a link in it, a hash), in order, each once:
  * `{ code, v }` where `v` is the link format (1 when the link gives none). Text longer than 16 KiB is refused
- * ('size').
+ * ('size'); 2.9.2: a file's text may be up to 256 KiB (`max`).
  * @param {unknown} text
+ * @param {{ max?: number }} [opts]
  * @returns {{ code: string, v: number }[]}
  */
-export function findShareCodes(text) {
+export function findShareCodes(text, { max = SHARE_CAPS.paste } = {}) {
   if (typeof text !== 'string') return [];
-  if (text.length > SHARE_CAPS.paste) throw new ShareError('size');
+  if (text.length > max) throw new ShareError('size');
   const out = [];
   const seen = new Set();
   const re = /#\/add\?([^\s#"'<>]*)/g;
@@ -198,4 +200,53 @@ export function findShareCodes(text) {
 export function shareInHash(hash) {
   if (typeof hash !== 'string' || !/^#\/add(\?|$)/.test(hash) || hash.length > SHARE_CAPS.paste) return null;
   return findShareCodes(hash)[0] ?? { code: '', v: LINK_VERSION };
+}
+
+// ---- 2.9.2: a shared item as a file ---------------------------------------------------------------------------------
+
+/**
+ * A shared file's name: 'momentum-workout-legs-15.txt' — the kind, then the name in plain ASCII (accents dropped, every
+ * other character a dash, at most 40), else the kind alone. A .txt, as Chrome's Web Share and WhatsApp take it.
+ * @param {'workout'|'plan'|'session'} kind
+ * @param {unknown} name
+ * @returns {string}
+ */
+export function shareFileName(kind, name) {
+  const slug = String(name ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '');
+  return `momentum-${kind}${slug ? `-${slug}` : ''}.txt`;
+}
+
+/**
+ * A shared file's text: the sentence a message would carry, then the link, each on its own line (any text editor
+ * shows it; the paste box and the file picker find the link in it).
+ * @param {string} message
+ * @param {string} link
+ * @returns {string}
+ */
+export function shareFileText(message, link) {
+  return `${String(message ?? '').trim()}\n${link}\n`;
+}
+
+/**
+ * Whether a file's text is a Momentum backup (the wrong door: it is restored in Settings › Backup & data).
+ * @param {unknown} text
+ * @returns {boolean}
+ */
+export function looksLikeBackup(text) {
+  if (typeof text !== 'string') return false;
+  const head = text.replace(/^\uFEFF/, '').trimStart().slice(0, 4096);
+  return head.startsWith('{') && /"app"\s*:\s*"momentum"/.test(head) && /"schema"\s*:/.test(head);
+}
+
+/**
+ * What a picked file holds (2.9.2): its share codes (as findShareCodes), or why there is none to show — 'size' above
+ * 256 KiB (checked on the file's size before reading it), 'backup' for a backup, 'none' without a link.
+ * @param {string} text the file's text
+ * @returns {{ codes: { code: string, v: number }[], why: null|'backup'|'none' }}
+ */
+export function readShareFile(text) {
+  if (looksLikeBackup(text)) return { codes: [], why: 'backup' };
+  const codes = findShareCodes(text, { max: SHARE_CAPS.file });
+  return { codes, why: codes.length ? null : 'none' };
 }

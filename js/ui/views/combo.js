@@ -207,11 +207,13 @@ class ComboView {
         onClick();
       } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, label)));
-    const share = (qr) => import('../share.js').then((m) => this.track(m.shareCombo(ctx, combo, { qr })))
+    const share = (qr, file = false) => import('../share.js')
+      .then((m) => this.track(m.shareCombo(ctx, combo, { qr, file })))
       .catch((err) => console.warn('[session] share not loaded', err));
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       row('combo-share', 'share', t('share.action'), () => share(false)),   // 2.4.4
       row('combo-qr', 'qr', t('myplan.qr'), () => share(true)),
+      row('combo-file', 'download', t('share.file.save'), () => share(false, true)),   // 2.9.2
       row('combo-dup', 'copy', t('combo.duplicate'), () => this.duplicate()),
       row('combo-delete', 'trash', t('combo.delete'), () => this.remove())),
     { title: combo.name || t('combo.untitled'), cls: 'sheet--wt-menu' }));

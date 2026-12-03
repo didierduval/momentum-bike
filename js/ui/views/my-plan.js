@@ -278,11 +278,13 @@ class MyPlanView {
         onClick();
       } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, label)));
-    const share = (qr) => import('../share.js').then((m) => this.track(m.shareMyPlan(ctx, plan, { qr })))
+    const share = (qr, file = false) => import('../share.js')
+      .then((m) => this.track(m.shareMyPlan(ctx, plan, { qr, file })))
       .catch((err) => console.warn('[my plan] share not loaded', err));
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       row('myplan-share', 'share', t('share.action'), () => share(false)),
       row('myplan-qr', 'qr', t('myplan.qr'), () => share(true)),
+      row('myplan-file', 'download', t('share.file.save'), () => share(false, true)),   // 2.9.2
       // 2.9.0: its days to the phone's calendar
       row('myplan-calendar', 'calendar', t('pcal.action'), () => import('../plan-calendar.js')
         .then((m) => this.track(m.openPlanCalendar(ctx, this.plan() ?? plan)))

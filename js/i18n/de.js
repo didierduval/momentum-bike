@@ -2914,7 +2914,7 @@ export const STRINGS = Object.freeze({
   'share.err.newer': 'Dieser Link braucht eine neuere Momentum-Version. Aktualisiere und öffne den Link dann noch mal.',
   'share.err.none': 'Kein Momentum-Link in diesem Text.',
   'share.paste.title': 'Link einfügen',
-  'share.paste.lead': 'Füg die Nachricht oder den Link ein, den du bekommen hast.',
+  'share.paste.lead': 'Füg die Nachricht oder den Link deines Freundes ein, oder wähl die Datei.',
   'share.paste.hint': 'In WhatsApp: Nachricht lange drücken › Kopieren, dann hier einfügen.',
   'share.paste.placeholder': 'Hier einfügen',
   'share.paste.show': 'Anzeigen',
@@ -3011,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r292.1': 'Speichere ein Workout, einen Plan oder ein Kombi-Training als Datei (sein ⋯-Menü) und öffne sie mit Datei wählen unter Workouts ⋯ › Link einfügen: dieselbe Vorschau wie bei einem Link, dann „Zu meinen Workouts“.',
+  'rel.r292.2': 'Wenn du ein geteiltes Workout, einen Plan oder ein Kombi-Training hinzufügst, kommen seine eigenen Übungen auch in Eigene Übungen, je einmal, ohne deine zu ersetzen.',
   'rel.r291.1': 'Die „Schlag dein letztes Mal“-Uhr: Bei einem Workout, das du schon gemacht hast, sagt die Zeile unter der Uhr, wie weit du vor oder hinter dem letzten Mal liegst — jetzt nur gegen dasselbe Workout, auch im AMRAP, und nie, wo es nichts bedeutet (nur Zeit-Sätze, EMOM).',
   'rel.r290.1': 'Workout-Erinnerungen: Trag die Tage deiner Pläne (auch Meine Woche) in den Kalender deines Handys ein, über das ⋯-Menü eines Plans oder Optionen › Ziele › Workout-Erinnerungen.',
   'rel.r290.2': 'Zwei fertige Pläne: Stärkere Beine fürs Radfahren (6 Wochen Fahrten und Krafttage) und Kraft-Grundlagen (4 Wochen, ohne Bike), unter Workouts › Pläne › Trainingspläne.',
@@ -3513,6 +3515,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.8 · H1 ──
   // Namespaces in 2.9:
   //   H1   rplan. pcal. plan.ready. plan.legs-cycling. plan.strength-basics.
+  //   H2   share.file.
   // ── 2.9 · H1 Reminders and ready-made plans (UX §9.41) ──
   'rplan.lead': 'Eine Erinnerung jede Woche, oder die Tage deiner Pläne, direkt in deinen Kalender.',
   'rplan.weekly': 'Jede Woche',
@@ -3550,4 +3553,16 @@ export const STRINGS = Object.freeze({
   'plan.strength-basics.short': 'Kraft-Grundlagen',
   'plan.strength-basics.desc': 'Drei kurze Workouts pro Woche, ohne Bike: Ganzkörper, Rumpf sowie Beine und Po, ab Woche 3 mit einer Runde mehr.',
   // ── end 2.9 · H1 ──
+  // ── 2.9 · H2 Sharing by file (UX §9.41) ──
+  'share.file.save': 'Als Datei speichern',
+  'share.file.saved': 'In Downloads gespeichert: {file}',
+  'share.file.choose': 'Datei wählen',
+  'share.file.exAdded': 'Zu deinen Workouts hinzugefügt, mit {n} Übungen in Eigene Übungen.',
+  'share.file.exAdded.one': 'Zu deinen Workouts hinzugefügt, mit 1 Übung in Eigene Übungen.',
+  'share.file.tooBig': 'Diese Datei ist zu groß für eine Momentum-Datei.',
+  'share.file.unreadable': 'Diese Datei lässt sich nicht lesen. Lass sie dir noch mal schicken.',
+  'share.file.backup': 'Das ist eine Sicherung. Stell sie unter Optionen › Sicherung & Daten wieder her.',
+  'share.file.none': 'Kein Momentum-Link in dieser Datei.',
+  'share.file.notBackup': 'Das ist ein geteiltes Workout, keine Sicherung.',
+  // ── end 2.9 · H2 ──
 });

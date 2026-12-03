@@ -2916,7 +2916,7 @@ export const STRINGS = Object.freeze({
   'share.err.newer': 'This link needs a newer Momentum. Update, then open the link again.',
   'share.err.none': 'No Momentum link in this text.',
   'share.paste.title': 'Paste a link',
-  'share.paste.lead': 'Paste the message or link your friend sent.',
+  'share.paste.lead': 'Paste the message or link your friend sent, or choose the file.',
   'share.paste.hint': 'In WhatsApp: long-press the message › Copy, then paste here.',
   'share.paste.placeholder': 'Paste here',
   'share.paste.show': 'Show it',
@@ -3013,6 +3013,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r292.1': 'Save a workout, plan or session as a file (its ⋯ menu), and open one with Choose a file in Workouts ⋯ › Paste a link: the same preview as a link, then Add.',
+  'rel.r292.2': 'Adding a shared workout, plan or session also adds its own exercises to Your own exercises, once each, never replacing yours.',
   'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
   'rel.r290.1': 'Workout reminders: put the days of your plans (My week too) in your phone’s calendar, from a plan’s ⋯ menu or Settings › Goals › Workout reminders.',
   'rel.r290.2': 'Two ready-made plans: Stronger legs for cycling (6 weeks of rides and strength days) and Strength basics (4 weeks, no bike needed), in Workouts › Plans › Training plans.',
@@ -3515,6 +3517,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.8 · H1 ──
   // Namespaces in 2.9:
   //   H1   rplan. pcal. plan.ready. plan.legs-cycling. plan.strength-basics.
+  //   H2   share.file.
   // ── 2.9 · H1 Reminders and ready-made plans (UX §9.41) ──
   'rplan.lead': 'A reminder every week, or the days of your plans, straight into your calendar.',
   'rplan.weekly': 'Every week',
@@ -3552,4 +3555,16 @@ export const STRINGS = Object.freeze({
   'plan.strength-basics.short': 'Strength basics',
   'plan.strength-basics.desc': 'Three short workouts a week, no bike needed: full body, core, and legs and glutes, with one more round from week 3.',
   // ── end 2.9 · H1 ──
+  // ── 2.9 · H2 Sharing by file (UX §9.41) ──
+  'share.file.save': 'Save as file',
+  'share.file.saved': 'Saved to Downloads: {file}',
+  'share.file.choose': 'Choose a file',
+  'share.file.exAdded': 'Added to your workouts, with {n} exercises in Your own exercises.',
+  'share.file.exAdded.one': 'Added to your workouts, with 1 exercise in Your own exercises.',
+  'share.file.tooBig': 'This file is too big to be a Momentum file.',
+  'share.file.unreadable': 'This file can\'t be read. Ask for it again.',
+  'share.file.backup': 'This is a backup. Restore it in Settings › Backup & data.',
+  'share.file.none': 'No Momentum link in this file.',
+  'share.file.notBackup': 'This is a shared workout, not a backup.',
+  // ── end 2.9 · H2 ──
 });

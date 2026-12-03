@@ -5641,6 +5641,18 @@ PLAN feature 19 (the rest of 2.4 H3) and feature 20 (2.4 H4, decision row 10), l
   stay), and reads "Full body circuit · one more round".
 - The ride plan page has **All plans** (back to the list); a ride plan cannot start while another one runs ("You
   follow {name}. Stop it first …").
+- **2.9.2, sharing by file** (PLAN §7.3–7.4): a workout's, a plan's or a session's ⋯ has **Save as file**: a .txt
+  in Downloads (`momentum-workout-legs-15.txt`: the kind and the name in plain letters) holding the message and the
+  link. The paste box (Workouts ⋯ › Paste a link: "…, or choose the file.") has **Choose a file** (.txt): a file over
+  256 KiB is refused before it is read ("This file is too big …"); a backup says "This is a backup. Restore it in
+  Settings › Backup & data."; otherwise the first link in it opens the same preview as the link ("Found 2 links:
+  showing the first."), and Add never replaces anything. The wrong door the other way: a shared file picked in
+  Restore says "This is a shared workout, not a backup." with Show it.
+- **2.9.2, a shared workout's own exercises** join Your own exercises when it is added (alone, or inside a plan or a
+  session): one the rider already has — the same name (without case or accents), counted the same way, the same
+  sides and kind of equipment — is not added again, the workout uses his (never overwritten); any other is added
+  first, its name made unique ("Wall angel 2"). With 50 own exercises the rest stay inside the workout only. The
+  toast: "Added to your workouts, with 2 exercises in Your own exercises."
 
 ## 8. Feedback events
 
@@ -7590,7 +7602,9 @@ summary's "{n} workouts so far" and the year's Strength card (`srew.year.*`, "{n
 Keys `rplan.*` (the Workout reminders sheet's lead, "Every week", "From your plans", "{n} entries", the line
 without a plan), `pcal.*` (a plan's Add to calendar sheet: its title, lead, "All in one file (.ics)", Google, the
 empty line, the change note, the toast, the file name, each event's title "{name} · Momentum" and alarm "Time for
-{name}"), `plan.ready.more` ("{name} · one more round") and the `plan.*` keys of the two ready-made plans (§9.17). FR *tu*
+{name}"), `plan.ready.more` ("{name} · one more round") and the `plan.*` keys of the two ready-made plans (§9.17). 2.9.2: `share.file.*` (Save as file, "Saved to Downloads: {file}", Choose a file, "Added to your workouts, with {n}
+exercises in Your own exercises.", the file's refusals: too big, unreadable, a backup, no link; and Restore's "This
+is a shared workout, not a backup."). FR *tu*
 (« Rappels de séance », « Ajouter à l’agenda »), DE *du* („Workout-Erinnerungen“, „In den Kalender“). Rules: §7.51.
 
 ### 9.40 More exercises (2.8)

@@ -11,8 +11,9 @@
 // newer Momentum kept across the update (js/core/share-handoff.js keepForUpdate), so it opens once the app is updated.
 
 import { t } from './strings.js';
-import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION } from '../core/share-code.js';
-import { addSharedBikeWorkout, addSharedWorkout, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
+import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION, SHARE_CAPS, readShareFile,
+  shareFileName, shareFileText } from '../core/share-code.js';
+import { addSharedBikeWorkout, addSharedWorkout, adoptOwnExercises, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
   sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, workoutEnvelope } from '../core/share-model.js';
 import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
 import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
@@ -58,9 +59,37 @@ export function errorKey(err) {
  * @param {object} workout a built-in or one of yours
  * @returns {Promise<void>}
  */
-export async function shareWorkout(ctx, workout) {
+export async function shareWorkout(ctx, workout, { file = false } = {}) {
   const made = await workoutLink(ctx, workout);
-  if (made) await sendLink(ctx, { title: made.name, message: t('share.text', { name: made.name }), link: made.link });
+  if (!made) return;
+  const what = { title: made.name, message: t('share.text', { name: made.name }), link: made.link };
+  if (file) saveShareFile(ctx, { kind: 'workout', ...what });   // 2.9.2
+  else await sendLink(ctx, what);
+}
+
+/**
+ * 2.9.2: save a shared item as a file (Downloads): a .txt holding the sentence and the link, which the friend opens
+ * with Choose a file in the paste box (or pastes) — the same preview as the link, then Add.
+ * @param {object} ctx
+ * @param {{ kind: 'workout'|'plan'|'session', title: string, message: string, link: string }} what
+ * @returns {string|null} the file's name
+ */
+export function saveShareFile(ctx, { kind, title, message, link }) {
+  const name = shareFileName(kind, title);
+  try {
+    const url = URL.createObjectURL(new Blob([shareFileText(message, link)], { type: 'text/plain;charset=utf-8' }));
+    const a = ctx.dom.h('a', { href: url, download: name, hidden: true });
+    globalThis.document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    console.warn('[share] file not saved', err);
+    ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    return null;
+  }
+  ctx?.ui?.toast?.(t('share.file.saved', { file: name }), { icon: 'download' });
+  return name;
 }
 
 /** A workout's name as this phone shows it (a built-in's in its language). */
@@ -189,12 +218,18 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
   const add = async () => {
     addBtn.disabled = true;
     let added = null;
+    let exAdded = 0;
     try {
       await ctx.library.update((library) => {
-        const w = build(library);
-        const r = addSharedWorkout(library.workouts, w);
+        // 2.9.2: its own exercises join Your own exercises (deduplicated, never overwriting one of yours)
+        const ad = adoptOwnExercises(library.exercises, build(library));
+        const r = addSharedWorkout(library.workouts, ad.workout);
         library.workouts = r.list;
-        if (r.added) added = w;
+        if (r.added) {
+          added = ad.workout;
+          library.exercises = ad.exercises;
+          exAdded = ad.added;
+        }
       });
     } catch (err) {
       console.warn('[share] not added', err);
@@ -207,7 +242,7 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
       ctx.ui?.toast?.(t('sed.full'), { kind: 'warn' });
       return;
     }
-    ctx.ui?.toast?.(t('share.added'), { icon: 'check' });
+    ctx.ui?.toast?.(exAdded ? t('share.file.exAdded', { n: exAdded }) : t('share.added'), { icon: 'check' });
     setTimeout(() => ctx.router?.go?.(`#/workout/${encodeURIComponent(added.id)}`), 0);
   };
   const body = [
@@ -397,7 +432,7 @@ async function planAddSheet(ctx, env, note) {
  * @param {object} plan kv 'library'.plans entry
  * @param {{ qr?: boolean }} [opts]
  */
-export async function shareMyPlan(ctx, plan, { qr = false } = {}) {
+export async function shareMyPlan(ctx, plan, { qr = false, file = false } = {}) {
   let made;
   try {
     const { planLookups } = await import('./up-next.js');
@@ -415,7 +450,8 @@ export async function shareMyPlan(ctx, plan, { qr = false } = {}) {
     const { openQrSheet } = await import('./qr-sheet.js');
     return openQrSheet(ctx, { title: made.name, link: made.link });
   }
-  return sendLink(ctx, { title: made.name, link: made.link, message: t('mshare.text', { name: made.name }) });
+  const what = { title: made.name, link: made.link, message: t('mshare.text', { name: made.name }) };
+  return file ? saveShareFile(ctx, { kind: 'plan', ...what }) : sendLink(ctx, what);
 }
 
 /** The add sheet of a plan of someone's own: its name, what and when; Add to my plans (with their own workouts). */
@@ -456,11 +492,15 @@ async function myPlanAddSheet(ctx, env, note) {
       made = build();
       await ctx.library.update((l) => {
         let ws = l.workouts ?? [];
+        let xs = l.exercises ?? [];   // 2.9.2: their own exercises join Your own exercises
         for (const w of [...made.workouts].reverse()) {
-          const r = addSharedWorkout(ws, w);
+          const ad = adoptOwnExercises(xs, w);
+          const r = addSharedWorkout(ws, ad.workout);
           if (!r.added) throw Object.assign(new Error('full'), { code: 'full' });
           ws = r.list;
+          xs = ad.exercises;
         }
+        l.exercises = xs;
         let cs = l.combos ?? [];   // 2.4.4: the plan's sessions, as new sessions of yours
         for (const c of [...made.sessions].reverse()) {
           const rc = putCombo(cs, c);
@@ -508,7 +548,7 @@ async function myPlanAddSheet(ctx, env, note) {
  * @param {object} combo kv 'library'.combos entry
  * @param {{ qr?: boolean }} [opts]
  */
-export async function shareCombo(ctx, combo, { qr = false } = {}) {
+export async function shareCombo(ctx, combo, { qr = false, file = false } = {}) {
   let made;
   try {
     const { planLookups } = await import('./up-next.js');
@@ -525,7 +565,8 @@ export async function shareCombo(ctx, combo, { qr = false } = {}) {
     const { openQrSheet } = await import('./qr-sheet.js');
     return openQrSheet(ctx, { title: made.name, link: made.link });
   }
-  return sendLink(ctx, { title: made.name, link: made.link, message: t('combo.share.text', { name: made.name }) });
+  const what = { title: made.name, link: made.link, message: t('combo.share.text', { name: made.name }) };
+  return file ? saveShareFile(ctx, { kind: 'session', ...what }) : sendLink(ctx, what);
 }
 
 /** The add sheet of someone's session: its name and parts; Add to my sessions (with their own workouts). */
@@ -565,11 +606,15 @@ async function comboAddSheet(ctx, env, note) {
       made = build();
       await ctx.library.update((l) => {
         let ws = l.workouts ?? [];
+        let xs = l.exercises ?? [];   // 2.9.2: their own exercises join Your own exercises
         for (const w of [...made.workouts].reverse()) {
-          const r = addSharedWorkout(ws, w);
+          const ad = adoptOwnExercises(xs, w);
+          const r = addSharedWorkout(ws, ad.workout);
           if (!r.added) throw Object.assign(new Error('full'), { code: 'full' });
           ws = r.list;
+          xs = ad.exercises;
         }
+        l.exercises = xs;
         const r = putCombo(l.combos ?? [], made.combo);
         if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
         l.workouts = ws;
@@ -622,6 +667,38 @@ export function openPasteBox(ctx) {
     'aria-label': t('share.paste.title'), maxlength: 16384 });
   const err = h('p', { class: 'share-err', role: 'alert', hidden: true });
   let close = () => {};
+  const fail = (key) => {
+    err.textContent = t(key);
+    err.hidden = false;
+  };
+  // 2.9.2: a shared file (≤ 256 KiB, checked before it is read) opens as its link would: the preview, then Add
+  const picker = h('input', { type: 'file', accept: '.txt,text/plain', hidden: true, tabindex: '-1',
+    'aria-hidden': 'true', dataset: { fk: 'share-file-input' } });
+  picker.addEventListener('change', async () => {
+    const f = picker.files?.[0];
+    picker.value = '';
+    if (!f) return;
+    if (!(f.size <= SHARE_CAPS.file)) {
+      fail('share.file.tooBig');
+      return;
+    }
+    let found;
+    try {
+      found = readShareFile(await f.text());
+    } catch (e) {
+      fail(e instanceof ShareError ? errorKey(e) : 'share.file.unreadable');
+      return;
+    }
+    if (found.why) {
+      fail(found.why === 'backup' ? 'share.file.backup' : 'share.file.none');
+      return;
+    }
+    close('done');
+    const note = found.codes.length > 1 ? t('share.paste.found', { n: found.codes.length }) : null;
+    setTimeout(() => openAddSheet(ctx, found.codes[0], { note }), 0);
+  });
+  const choose = h('button', { class: 'btn btn--ghost btn--block share-file', type: 'button',
+    dataset: { fk: 'share-file' }, onClick: () => picker.click() }, ctx.dom.icon('download'), t('share.file.choose'));
   const show = () => {
     let found = [];
     try {
@@ -647,6 +724,7 @@ export function openPasteBox(ctx) {
     h('p', { class: 'share-lead' }, t('share.paste.lead')),
     field, err,
     h('p', { class: 'share-hint' }, t('share.paste.hint')),
+    choose, picker,
   ], { title: t('share.paste.title'), cls: 'sheet--share', initialFocus: field,
     actions: [h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.cancel')),
       h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'share-show' }, onClick: show },

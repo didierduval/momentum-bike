@@ -444,6 +444,80 @@ export function addSharedWorkout(list, workout) {
   return { list: out, added: true };
 }
 
+/** 2.9.2: Your own exercises are capped (kv 'library'.exercises, LIBRARY_LIMITS.exercises). */
+export const OWN_EXERCISES_MAX = 50;
+
+/** A name without case or accents. */
+const foldName = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** What makes two own exercises the same one: the name (without case or accents), how it is counted, sides, kind. */
+const exerciseKey = (x) => [foldName(x?.name), x?.mode === 'time' ? 'time' : 'reps', x?.perSide === true,
+  x?.equip ?? 'none'].join('|');
+
+/** Everything but the id, the language and the name: an exercise added before as "Towel row 2" is still that one. */
+const exerciseBody = (x) => {
+  const { id, lang, name, ...rest } = validateOwnExercise(x) ?? {};
+  return JSON.stringify(rest);
+};
+
+/** The same exercise: the same key, or the same body under the name a share made unique ("Towel row 2"). */
+const sameExercise = (mine, x) => {
+  if (exerciseKey(mine) === exerciseKey(x)) return true;
+  const a = foldName(mine?.name);
+  const b = foldName(x?.name);
+  return a.startsWith(`${b} `) && /^\d{1,3}$/.test(a.slice(b.length + 1)) && exerciseBody(mine) === exerciseBody(x);
+};
+
+/**
+ * 2.9.2: a shared workout's own exercises join Your own exercises when it is added — deduplicated, never overwriting
+ * one of the rider's own. An exercise the rider already has (the same name, without case or accents, counted the same
+ * way, with the same sides and kind of equipment) is not added again: the workout points at the rider's own and
+ * carries his copy. Any other is added first in the list, its name made unique ("Wall angel 2") in the list and in the
+ * workout. With the list full (50), the rest stay inside the workout only, as before 2.9.2. Pure: new arrays, the
+ * workout given untouched; an outcome that is no valid workout leaves everything as it was.
+ * @param {unknown[]} exercises kv 'library'.exercises
+ * @param {object} workout a workout about to be added (sharedWorkout(), or one inside a shared plan or session)
+ * @param {{ max?: number }} [opts]
+ * @returns {{ exercises: object[], workout: object, added: number, reused: number }}
+ */
+export function adoptOwnExercises(exercises, workout, { max = OWN_EXERCISES_MAX } = {}) {
+  const mine = (Array.isArray(exercises) ? exercises : []).filter(isObj);
+  const same = { exercises: mine.slice(), workout, added: 0, reused: 0 };
+  const carried = Array.isArray(workout?.exercises) ? workout.exercises : [];
+  if (!isObj(workout) || !carried.length) return same;
+  const list = mine.slice();
+  const ids = new Map();      // the workout's exercise id → the id it uses now
+  const inline = new Map();   // the workout's own exercises after, by id
+  let added = 0;
+  let reused = 0;
+  for (const raw of carried) {
+    const x = validateOwnExercise(raw);
+    if (!x) continue;
+    const have = list.find((m) => sameExercise(m, x) && validateOwnExercise(m));
+    if (have) {
+      ids.set(x.id, have.id);
+      inline.set(have.id, validateOwnExercise(have));
+      if (!mine.includes(have)) continue;   // one the same workout brought just now
+      reused += 1;
+      continue;
+    }
+    if (list.length >= max || list.some((m) => m.id === x.id)) {
+      inline.set(x.id, x);
+      continue;
+    }
+    const own = { ...x, name: uniqueName(x.name, list.map((m) => m.name)) };
+    list.unshift(own);
+    inline.set(own.id, own);
+    added += 1;
+  }
+  if (!added && !reused) return same;
+  const blocks = (workout.blocks ?? []).map((b) => ({ ...b,
+    items: (b.items ?? []).map((it) => (ids.has(it?.ex) ? { ...it, ex: ids.get(it.ex) } : it)) }));
+  const w = validateStrengthWorkout({ ...workout, blocks, exercises: [...inline.values()] });
+  if (!w) return same;
+  return { exercises: list, workout: w, added, reused };
+}
+
 // ---- 2.3.4: bike workouts and plans -----------------------------------------------------------------------------------
 
 const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
