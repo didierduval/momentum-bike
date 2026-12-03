@@ -5550,6 +5550,25 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
   Shown from the second workout on (one is "Last time").
 - Pure rules: `js/train/strength-progress.js`.
 
+### 7.49 New formats (2.6.0)
+PLAN §1.6 item 24. Two block formats join Circuit, Sets, Intervals and Superset in "How should it run?" and Change
+format, and a Sets exercise can be a ladder.
+
+- **EMOM** (every minute on the minute): Rounds (1–20) of its exercises, one set of one exercise at the start of each
+  minute, then rest for what is left of that minute ("Rest · next minute"; at least 1 s when a set takes longer). The
+  row's hint: "10 minutes: one exercise a minute, then rest until the next minute starts." The player's line under
+  the clock: "Minute 3 of 10". Exercises have no rest of their own; the estimate is its minutes.
+- **AMRAP** (as many rounds as possible): Time (1–60 min, default 10). The exercises go round, one set each, no rests,
+  until the time is up (the active clock: pauses do not count); then the workout goes on with what follows the block.
+  A timed set under way when the time is up is kept as far as it went (partial), an open rep set is not. The player's
+  line: "Round 3 · 4:12 left". The score is the rounds done (the sets saved). The estimate is its time.
+- **Ladder** (Sets blocks, rep exercises): the dose sheet's Ladder field takes reps set by set ("10-8-6-4", 2–10
+  values); its number is the sets; empty, or a change of Sets or Reps, goes back to the same reps every set. The row
+  reads "10-8-6-4 reps · rest 1:00"; the player shows each set's own reps. An older app plays a ladder as its first
+  reps every set.
+- Workout page lines: "EMOM · 10 minutes", "AMRAP · 10 min".
+- Not yet: an AMRAP "+1 round" button and its score on the summary (the rounds show as sets).
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7462,6 +7481,12 @@ Keys `sprog.*`: the summary's Next time card (Next time, the two lead lines, "{s
 ahead", "{time} behind", "level with last time") and Progress's Strength records; 2.5.1 History (the exercise sheet) and Strength per week (its chips, "This week:
 {value}", "Week of {date}: {value}"). FR *tu* (« La prochaine fois »,
 « d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.
+
+### 9.38 New formats (2.6.0)
+Keys `fmt.*`: the two formats' names (`fmt.name.*`, `fmt.sub.*`) and lines in the chooser, EMOM's hint
+("{n} minutes: …"), AMRAP's Time and hint, the Ladder field and hint, the workout page lines, "{list} reps[…]", "Rest ·
+next minute", "Minute {n} of {count}", "Round {round} · {time} left". FR *tu* (« Échelle », « Chaque minute pile »),
+DE *du* („Leiter“, „Jede Minute auf die Minute“). Rules: §7.49.
 
 ## 10. Charts
 

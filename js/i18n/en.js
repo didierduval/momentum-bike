@@ -3013,6 +3013,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r260.1': 'New workout formats in the editor: EMOM (one exercise at the start of each minute), AMRAP (as many rounds as you can in a set time) and ladders (10-8-6-4 reps) in Sets.',
   'rel.r251.1': 'Progress has a Strength per week chart (sets, reps or volume over 8 weeks), and an exercise’s sheet lists your last 5 workouts with it.',
   'rel.r250.1': 'After a workout, Next time shows the dose to try next: one more rep a set when every set hit its target. On your own workouts, Use next time saves it.',
   'rel.r250.2': 'On a workout you did before, the player says how far ahead or behind last time you are. Progress lists your strength records per exercise.',
@@ -3309,4 +3310,25 @@ export const STRINGS = Object.freeze({
   'sprog.week.now': 'This week: {value}',
   'sprog.week.aria': 'Week of {date}: {value}',
   // ── end 2.5 · H1 ──
+  // Namespaces in 2.6:
+  //   H1   fmt.
+  // ── 2.6 · H1 New formats (UX §9.38) ──
+  'fmt.name.emom': 'EMOM',
+  'fmt.sub.emom': 'Every minute on the minute: one exercise at the start of each minute, then rest for what is left of it.',
+  'fmt.name.amrap': 'AMRAP',
+  'fmt.sub.amrap': 'As many rounds as possible in a set time, at your own pace.',
+  'fmt.emomHint': '{n} minutes: one exercise a minute, then rest until the next minute starts.',
+  'fmt.emomHint.one': '{n} minute: one exercise, then rest until the minute is up.',
+  'fmt.cap': 'Time (min)',
+  'fmt.amrapHint': 'Go round the exercises at your own pace until the time is up. Your score is the rounds you finish.',
+  'fmt.ladder': 'Ladder',
+  'fmt.ladderHint': 'Reps set by set, like 10-8-6-4. Leave it empty for the same reps every set.',
+  'fmt.line.emom': 'EMOM · {n} minutes',
+  'fmt.line.emom.one': 'EMOM · {n} minute',
+  'fmt.line.amrap': 'AMRAP · {n} min',
+  'fmt.dose.ladder': '{list} reps[{side} each side][ · {load}][ · rest {rest}]',
+  'fmt.restMinute': 'Rest · next minute',
+  'fmt.minute': 'Minute {n} of {count}',
+  'fmt.capLeft': 'Round {round} · {time} left',
+  // ── end 2.6 · H1 ──
 });

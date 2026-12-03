@@ -43,6 +43,7 @@ const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {
  */
 export function formatKeys(format) {
   const f = BLOCK_FORMATS.includes(format) ? format : 'circuit';
+  if (f === 'emom' || f === 'amrap') return { title: `fmt.name.${f}`, sub: `fmt.sub.${f}` };   // 2.6.0
   return { title: `sed.format.${f}`, sub: `sed.format.${f}Sub` };
 }
 
@@ -441,6 +442,22 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
     parts.push(loadBox);
   }
 
+  // 2.6.0 (UX §7.49): a ladder in a Sets block — its reps set by set ("10-8-6-4"); empty: the same reps every set
+  let ladderInput = null;
+  let ladderField = null;
+  if (sets) {
+    ladderField = field('fmt.ladder');
+    ladderInput = h('input', { class: 'input', type: 'text', inputmode: 'numeric', autocomplete: 'off',
+      placeholder: '10-8-6-4', 'aria-labelledby': ladderField.id, dataset: { fk: 'dose-ladder' } });
+    ladderInput.addEventListener('change', () => {
+      const v = ladderInput.value.trim();
+      change({ ladder: v ? v : null }, { redrawLoad: false });
+    });
+    ladderField.add(ladderInput);
+    ladderField.wrap.append(h('p', { class: 'field__hint' }, t('fmt.ladderHint')));
+    parts.push(ladderField.wrap);
+  }
+
   // Rest after each set (Sets blocks)
   let rest = null;
   if (sets) {
@@ -531,6 +548,12 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
     perSideHint.hidden = it.perSide !== true;
     if (isNum(it.reps)) reps.set(it.reps);
     if (isNum(it.sec)) time.set(it.sec);
+    if (ladderField) {   // 2.6.0: a ladder for rep sets; its sets are its length
+      ladderField.wrap.hidden = it.mode !== 'reps';
+      if (globalThis.document?.activeElement !== ladderInput) {
+        ladderInput.value = Array.isArray(it.ladder) ? it.ladder.join('-') : '';
+      }
+    }
     sideRow.set(it.perSide === true);
     if (!redrawLoad) return;
     const active = globalThis.document?.activeElement;

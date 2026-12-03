@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r260.1': 'Nouveaux formats dans l’éditeur : EMOM (un exercice au début de chaque minute), AMRAP (autant de tours que possible en un temps donné) et échelles (10-8-6-4 rép.) en Séries.',
   'rel.r251.1': 'Progrès a un graphique Renfo par semaine (séries, rép. ou volume sur 8 semaines), et la fiche d’un exercice liste tes 5 dernières séances avec lui.',
   'rel.r250.1': 'Après une séance, « La prochaine fois » propose la suite : une rép. de plus par série quand chaque série a atteint son objectif. Sur tes séances perso, tu peux la garder.',
   'rel.r250.2': 'Sur une séance déjà faite, le lecteur dit ton avance ou ton retard sur la dernière fois. Progrès liste tes records par exercice.',
@@ -3307,4 +3308,25 @@ export const STRINGS = Object.freeze({
   'sprog.week.now': 'Cette semaine : {value}',
   'sprog.week.aria': 'Semaine du {date} : {value}',
   // ── end 2.5 · H1 ──
+  // Namespaces in 2.6:
+  //   H1   fmt.
+  // ── 2.6 · H1 New formats (UX §9.38) ──
+  'fmt.name.emom': 'EMOM',
+  'fmt.sub.emom': 'Chaque minute pile : un exercice au début de chaque minute, puis repos pour le reste de la minute.',
+  'fmt.name.amrap': 'AMRAP',
+  'fmt.sub.amrap': 'Autant de tours que possible en un temps donné, à ton rythme.',
+  'fmt.emomHint': '{n} minutes : un exercice par minute, puis repos jusqu’à la minute suivante.',
+  'fmt.emomHint.one': '{n} minute : un exercice, puis repos jusqu’à la fin de la minute.',
+  'fmt.cap': 'Durée (min)',
+  'fmt.amrapHint': 'Enchaîne les exercices à ton rythme jusqu’à la fin du temps. Ton score, ce sont les tours terminés.',
+  'fmt.ladder': 'Échelle',
+  'fmt.ladderHint': 'Les rép. série par série, comme 10-8-6-4. Laisse vide pour les mêmes rép. à chaque série.',
+  'fmt.line.emom': 'EMOM · {n} minutes',
+  'fmt.line.emom.one': 'EMOM · {n} minute',
+  'fmt.line.amrap': 'AMRAP · {n} min',
+  'fmt.dose.ladder': '{list} rép.[{side} par côté][ · {load}][ · repos {rest}]',
+  'fmt.restMinute': 'Repos · minute suivante',
+  'fmt.minute': 'Minute {n} sur {count}',
+  'fmt.capLeft': 'Tour {round} · encore {time}',
+  // ── end 2.6 · H1 ──
 });

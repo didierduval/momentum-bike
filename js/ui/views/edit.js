@@ -512,6 +512,17 @@ class EditView {
       onChange: (v) => set({ [key]: v }), onMessage });
     const hint = (key) => h('p', { class: 'dq sed-hint' }, this.icon('info'), h('span', null, t(key)));
     if (b.format === 'sets') return hint('sed.setsHint');   // each exercise's sets and rest are its own
+    if (b.format === 'emom') {   // 2.6.0 (UX §7.49): rounds of its exercises, one a minute
+      row('rounds', 'sed.rounds', rounds);
+      return [h('div', { class: 'sed-rows' }, rows), msg,
+        h('p', { class: 'dq sed-hint' }, this.icon('info'), h('span', null,
+          t('fmt.emomHint', { n: b.rounds * Math.max(1, b.items.length) })))];
+    }
+    if (b.format === 'amrap') {   // 2.6.0: its time, in minutes
+      row('cap', 'fmt.cap', (id) => countStepper({ labelledBy: id, value: Math.round((b.capSec ?? 600) / 60),
+        limits: { min: 1, max: 60 }, compact: true, onChange: (v) => set({ capSec: v * 60 }), onMessage }));
+      return [h('div', { class: 'sed-rows' }, rows), msg, hint('fmt.amrapHint')];
+    }
     if (b.format === 'intervals') {
       row('rounds', 'sed.rounds', rounds);
       row('work', 'sed.work', rest('workSec', L.sec));

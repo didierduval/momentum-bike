@@ -313,6 +313,15 @@ run (`combo.id`) with that `combo.sid` and all `count` parts.
 `d.c = [{ n, e }]` (their parts index the plan's `w` and `x`) and entries `{ t: 'c', i, r }`; an older app leaves those
 entries out. The privacy guard checks both shapes; a session's own id never travels.
 
+### 1.10 New formats (2.6.0, UX §7.49)
+`StrengthBlock.format` adds `'emom'` and `'amrap'` (items one set, no rest; AMRAP's `capSec` 60–3600 s, default 600,
+and its `rounds` set by the app: as many as fit 120 work steps, ≤ 40). `StrengthItem.ladder` (Sets, reps): 2–10 reps
+values, `sets` its length, `reps` its first (what an older app plays). Expanded steps: EMOM work steps carry
+`slot`, `slotNo`, `slotCount` and its rests `restKind: 'minute'`, `fill: 60` (the engine rests what is left of the
+minute); AMRAP work steps carry `cap` (the engine ends the block when its time is up; `stats().capLeftSec`). The
+strength snapshot keeps `slotAt`, `capAt`, `capBlock`. A shared workout carries the new formats and ladders as they are
+stored; an older app reads them as a circuit or sets.
+
 **The record's part link.** Each part of a run is saved as its own record (a ride, a strength workout) with
 ```js
 record.combo = { id: 'run-…', index: 0…count-1, count: 2–8, name: string,   // the run's id, not the session's

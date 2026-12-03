@@ -555,6 +555,9 @@ export function itemDose(item, block, { equipment = null, workout = null, units 
   if (item?.mode === 'time') {
     return { key: sets > 1 ? 'wp.dose.setsTime' : 'wp.dose.time', params: { ...params, time: { sec: target.sec } } };
   }
+  if (Array.isArray(item?.ladder)) {   // 2.6.0: "10-8-6-4 reps · rest 1:00"
+    return { key: 'fmt.dose.ladder', params: { ...params, list: item.ladder.join('-') } };
+  }
   return { key: sets > 1 ? 'wp.dose.setsReps' : 'wp.dose.reps',
     params: { ...params, reps: isNum(target.reps) ? countValue('wt.count.reps', target.reps) : null } };
 }
@@ -588,6 +591,9 @@ export function blockLine(block, w) {
   const rounds = countValue('wt.count.rounds', block.rounds);
   const rest = block.rounds > 1 && block.roundRestSec > 0 ? { sec: block.roundRestSec } : null;
   if (block.format === 'sets') return { key: 'wp.block.sets' };
+  // 2.6.0: "EMOM · 10 minutes", "AMRAP · 10 min"
+  if (block.format === 'emom') return { key: 'fmt.line.emom', params: { n: block.rounds * block.items.length } };
+  if (block.format === 'amrap') return { key: 'fmt.line.amrap', params: { n: Math.round((block.capSec ?? 600) / 60) } };
   if (block.format === 'intervals') return { key: 'wp.block.intervals', params: { rounds, rest } };
   if (block.format === 'superset') return { key: 'wp.block.superset', params: { rounds, rest } };
   return { key: 'wp.block.circuit', params: { rounds, rest } };

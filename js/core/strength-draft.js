@@ -59,6 +59,8 @@ export const FORMAT_PRESETS = Object.freeze({
   sets: Object.freeze({ rounds: 1, sets: 3 }),                             // all sets of one exercise, then the next
   intervals: Object.freeze({ rounds: 8, workSec: 20, restSec: 10 }),       // Tabata: 20 s on, 10 s off, 8 times
   superset: Object.freeze({ rounds: 3, roundRestSec: 60 }),                // two exercises back to back, then a rest
+  emom: Object.freeze({ rounds: 2 }),            // 2.6.0: each exercise at the start of a minute, twice round
+  amrap: Object.freeze({ capSec: 600 }),         // 2.6.0: as many rounds as possible in 10 minutes
 });
 
 /** A warm-up's or cool-down's circuit (UX §5.15): one round, 0:10 between its exercises, usually timed. */
@@ -184,6 +186,13 @@ function blockPreset(kind, format, defaults) {
     const p = FORMAT_PRESETS.superset;
     return { rounds: p.rounds, roundRestSec: p.roundRestSec, restSec: 0, workSec: EDITOR_LIMITS.defaultWorkSec };
   }
+  if (format === 'emom') {   // 2.6.0
+    return { rounds: FORMAT_PRESETS.emom.rounds, roundRestSec: 0, restSec: 0, workSec: EDITOR_LIMITS.defaultWorkSec };
+  }
+  if (format === 'amrap') {
+    return { rounds: 1, roundRestSec: 0, restSec: 0, workSec: EDITOR_LIMITS.defaultWorkSec,
+      capSec: FORMAT_PRESETS.amrap.capSec };
+  }
   const p = kind === 'main' ? FORMAT_PRESETS.circuit : EASY_BLOCK_PRESET;
   return { rounds: p.rounds, roundRestSec: p.roundRestSec, restSec: p.restSec, workSec: EDITOR_LIMITS.defaultWorkSec };
 }
@@ -215,7 +224,9 @@ function copyLoad(raw) {
 /** An item kept in the limits (a missing reps or time takes the default). */
 function cleanItem(raw, key) {
   const mode = ITEM_MODES.includes(raw?.mode) ? raw.mode : 'reps';
+  const ladder = ladderOf(mode === 'reps' ? raw?.ladder : null);
   return {
+    ...(ladder ? { ladder } : {}),   // 2.6.0: a ladder's reps, set by set
     key,
     ex: typeof raw?.ex === 'string' ? raw.ex : '',
     mode,
@@ -228,10 +239,22 @@ function cleanItem(raw, key) {
   };
 }
 
+/** A ladder as typed or stored: 2–10 reps values in their limits, else null (2.6.0). */
+export function ladderOf(raw) {
+  const values = (Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[^0-9]+/) : [])
+    .map((v) => (typeof v === 'string' && v !== '' ? Number(v) : v)).filter((v) => isNum(v) && v > 0)
+    .slice(0, L.ladder.max).map((v) => intIn(v, L.reps, 1));
+  return values.length >= L.ladder.min ? values : null;
+}
+
 /** An item as its block's format plays it: one set outside Sets; a circuit's items share the block's rest; a
- * superset's go back to back; an intervals block's are timed by its Work and Rest. */
+ * superset's go back to back; an intervals block's are timed by its Work and Rest; 2.6.0: an EMOM's and an AMRAP's
+ * have no rest of their own; a ladder only in Sets (its length is the sets). */
 function fitItem(item, block) {
   const out = { ...item };
+  if (block.format !== 'sets' || out.mode !== 'reps') delete out.ladder;
+  if (out.ladder) Object.assign(out, { sets: out.ladder.length, reps: out.ladder[0] });
+  if (block.format === 'emom' || block.format === 'amrap') out.restSec = 0;
   if (block.format !== 'sets') out.sets = 1;
   if (block.format === 'circuit') out.restSec = block.restSec;
   else if (block.format === 'superset') out.restSec = 0;
@@ -277,10 +300,16 @@ function draftBlock(b, keys, defaults) {
   const work = format === 'intervals' && isNum(b.items?.[0]?.sec) ? b.items[0].sec : EDITOR_LIMITS.defaultWorkSec;
   return {
     key: keys.next(), kind: b.kind, format,
-    rounds: intIn(b.rounds, L.rounds, 1), roundRestSec: intIn(b.roundRestSec, L.roundRestSec, 0),
+    rounds: format === 'amrap' ? 1 : intIn(b.rounds, L.rounds, 1), roundRestSec: intIn(b.roundRestSec, L.roundRestSec, 0),
     restSec: intIn(blockRestOf({ ...b, format }, defaults), L.restSec, 0), workSec: intIn(work, L.sec, 30),
+    ...(format === 'amrap' ? { capSec: capOf(b.capSec) } : {}),
     items: list(b.items).map((it) => cleanItem(it, keys.next())),
   };
+}
+
+/** An AMRAP's time in whole minutes, 1–60 (2.6.0). */
+function capOf(v) {
+  return isNum(v) ? Math.round(clamp(v, L.capSec.min, L.capSec.max) / 60) * 60 : L.capDefaultSec;
 }
 
 /** The main blocks' indexes in draft.blocks. */
@@ -382,7 +411,8 @@ export function reviveDraft(raw) {
     }
     blocks.push({ key: b.key, kind: b.kind, format: b.format, rounds: intIn(b.rounds, L.rounds, 1),
       roundRestSec: intIn(b.roundRestSec, L.roundRestSec, 0), restSec: intIn(b.restSec, L.restSec, 0),
-      workSec: intIn(b.workSec, L.sec, EDITOR_LIMITS.defaultWorkSec), items });
+      workSec: intIn(b.workSec, L.sec, EDITOR_LIMITS.defaultWorkSec), items,
+      ...(b.format === 'amrap' ? { capSec: capOf(b.capSec) } : {}) });
   }
   const order = blocks.map((b) => `${b.kind};`).join('');
   if (!/^(warmup;)?(main;){1,4}(cooldown;)?$/.test(order) || itemCount({ blocks }) > L.items) return null;
@@ -475,6 +505,7 @@ export function setBlock(draft, block, patch, { defaults = {} } = {}) {
     next.items = b.items.map((it) => refitItem(it, b.format, next, draft));
   }
   if (isNum(patch.rounds)) next.rounds = intIn(patch.rounds, L.rounds, next.rounds);
+  if (isNum(patch.capSec) && next.format === 'amrap') next.capSec = capOf(patch.capSec);   // 2.6.0
   if (isNum(patch.roundRestSec)) next.roundRestSec = intIn(patch.roundRestSec, L.roundRestSec, next.roundRestSec);
   if (isNum(patch.restSec)) {
     next.restSec = intIn(patch.restSec, L.restSec, next.restSec);
@@ -627,7 +658,16 @@ export function setItem(draft, block, index, patch) {
     next.reps = patch.mode === 'reps' ? own.reps ?? 10 : null;
     next.sec = patch.mode === 'time' ? own.sec ?? EDITOR_LIMITS.defaultWorkSec : null;
   }
-  if (isNum(patch.reps) && next.mode === 'reps') next.reps = intIn(patch.reps, L.reps, next.reps);
+  if (isNum(patch.reps) && next.mode === 'reps') {
+    next.reps = intIn(patch.reps, L.reps, next.reps);
+    delete next.ladder;   // 2.6.0: the same reps every set again
+  }
+  if ('ladder' in patch) {   // 2.6.0: a ladder (10-8-6-4) or none
+    const ladder = next.mode === 'reps' ? ladderOf(patch.ladder) : null;
+    if (ladder) next.ladder = ladder;
+    else delete next.ladder;
+  }
+  if (isNum(patch.sets) && next.ladder) delete next.ladder;
   if (isNum(patch.sec) && next.mode === 'time') next.sec = intIn(patch.sec, L.sec, next.sec);
   if (isNum(patch.sets)) next.sets = intIn(patch.sets, L.sets, next.sets);
   if (isNum(patch.restSec)) next.restSec = intIn(patch.restSec, L.restSec, next.restSec);
@@ -803,11 +843,15 @@ function blockFigures(b, draft, tempoOf) {
   let sets = 0;
   b.items.forEach((it, k) => {
     const sides = it.perSide ? 2 : 1;
-    const work = it.mode === 'time' ? it.sec : it.reps * repSec(it.ex, draft, tempoOf);
+    const reps = Array.isArray(it.ladder) ? it.ladder.reduce((a, v) => a + v, 0) : it.reps * it.sets;   // 2.6.0
+    const work = it.mode === 'time' ? it.sec * it.sets : reps * repSec(it.ex, draft, tempoOf);
     sets += it.sets * sides;
-    round += it.sets * sides * work + (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
+    round += sides * work + (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
     round += (it.sets - 1) * it.restSec + (k < b.items.length - 1 ? it.restSec : 0);
   });
+  // 2.6.0: an EMOM lasts its minutes, an AMRAP its time (its sets are what fits)
+  if (b.format === 'emom') return { sets: sets * b.rounds, sec: b.rounds * b.items.length * L.slotSec };
+  if (b.format === 'amrap') return { sets: 0, sec: capOf(b.capSec) };
   return { sets: sets * b.rounds, sec: round * b.rounds + (b.rounds - 1) * b.roundRestSec };
 }
 
@@ -912,6 +956,7 @@ export function toWorkout(draft, { id, lang = 'en' } = {}) {
   if (!isObj(draft)) return null;
   const blocks = list(draft.blocks).filter((b) => list(b?.items).length).map((b) => ({
     kind: b.kind, format: b.format, rounds: b.rounds, roundRestSec: b.roundRestSec,
+    ...(b.format === 'amrap' ? { capSec: capOf(b.capSec) } : {}),   // 2.6.0
     items: b.items.map(({ key, ...it }) => (void key, { ...it, load: copyLoad(it.load) })),
   }));
   const w = validateStrengthWorkout({ id, name: draft.name, note: draft.note, lang, source: 'custom',

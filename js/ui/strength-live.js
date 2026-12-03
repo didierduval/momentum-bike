@@ -397,6 +397,7 @@ function restOverline(stats) {
   const kind = stats.step?.restKind ?? null;
   const next = isObj(stats.next) ? stats.next : null;
   if (kind === 'next') return t('sp.restNext');
+  if (kind === 'minute') return t('fmt.restMinute');   // 2.6.0 EMOM: the rest of the minute
   if (kind === 'round' && next) return t('sp.restRound', { n: next.round, count: next.rounds });
   if (kind === 'block') return next?.blockKind === 'cooldown' ? t('sp.restCooldown') : t('sp.restBlock');
   return t('sp.rest');
@@ -576,12 +577,17 @@ function headerModel(s, phase, layout, pace = null) {
   const leftSec = isNum(s.leftSec) ? s.leftSec : 0;
   const left = phase && phase !== 'done' && leftSec > 0
     ? t('sp.left', { time: fmtMinutes(Math.ceil(leftSec / 60) * 60) }) : '';
-  const ahead = phase && phase !== 'done' ? paceAhead(pace, s.last) : null;
+  // 2.6.0: an EMOM says its minute, an AMRAP its round and its time left (in place of the exercise and time left)
+  const cur = isObj(s.step) ? s.step : null;
+  const fmtTail = isNum(s.capLeftSec) ? t('fmt.capLeft', { round: cur?.round ?? 1, time: fmtDuration(s.capLeftSec) })
+    : isNum(cur?.slotNo) && isNum(cur?.slotCount) ? t('fmt.minute', { n: cur.slotNo, count: cur.slotCount }) : '';
+  const ahead = phase && phase !== 'done' && !fmtTail ? paceAhead(pace, s.last) : null;
   const paceText = ahead === null ? '' : Math.abs(ahead) <= PROGRESS_RULES.levelSec ? t('sprog.level')
     : t(ahead > 0 ? 'sprog.ahead' : 'sprog.behind', { time: fmtDuration(Math.abs(ahead)) });
-  const tail = paceText || left;
-  const sub = exercise && tail ? (layout.dropLeft && !paceText ? exercise : t('sp.sub', { exercise, left: tail }))
-    : exercise || tail;
+  const tail = fmtTail || paceText || left;
+  const sub = fmtTail ? fmtTail
+    : exercise && tail ? (layout.dropLeft && !paceText ? exercise : t('sp.sub', { exercise, left: tail }))
+      : exercise || tail;
   const clockSec = isNum(s.clockSec) ? Math.max(0, Math.round(s.clockSec)) : 0;
   const progress = isNum(s.plannedWorkSec) && s.plannedWorkSec > 0 && isNum(s.doneWorkSec)
     ? clamp(s.doneWorkSec / s.plannedWorkSec, 0, 1) : phase === 'done' ? 1 : 0;

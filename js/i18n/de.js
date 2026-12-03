@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r260.1': 'Neue Formate im Editor: EMOM (eine Übung zu Beginn jeder Minute), AMRAP (so viele Runden wie möglich in fester Zeit) und Leitern (10-8-6-4 Wdh.) in Sätzen.',
   'rel.r251.1': 'Fortschritt hat ein Diagramm Kraft pro Woche (Sätze, Wdh. oder Volumen über 8 Wochen), und die Seite einer Übung zeigt deine letzten 5 Workouts damit.',
   'rel.r250.1': 'Nach einem Workout zeigt „Nächstes Mal“, was du als Nächstes versuchst: eine Wdh. mehr pro Satz, wenn jeder Satz am Ziel war. Bei eigenen Workouts kannst du es übernehmen.',
   'rel.r250.2': 'Bei einem Workout, das du schon gemacht hast, zeigt der Player, wie weit du dem letzten Mal voraus oder zurück bist. Fortschritt listet deine Rekorde pro Übung.',
@@ -3307,4 +3308,25 @@ export const STRINGS = Object.freeze({
   'sprog.week.now': 'Diese Woche: {value}',
   'sprog.week.aria': 'Woche vom {date}: {value}',
   // ── end 2.5 · H1 ──
+  // Namespaces in 2.6:
+  //   H1   fmt.
+  // ── 2.6 · H1 New formats (UX §9.38) ──
+  'fmt.name.emom': 'EMOM',
+  'fmt.sub.emom': 'Jede Minute auf die Minute: eine Übung zu Beginn jeder Minute, dann Pause für den Rest der Minute.',
+  'fmt.name.amrap': 'AMRAP',
+  'fmt.sub.amrap': 'So viele Runden wie möglich in einer festen Zeit, in deinem Tempo.',
+  'fmt.emomHint': '{n} Minuten: eine Übung pro Minute, dann Pause bis zur nächsten Minute.',
+  'fmt.emomHint.one': '{n} Minute: eine Übung, dann Pause bis die Minute um ist.',
+  'fmt.cap': 'Dauer (min)',
+  'fmt.amrapHint': 'Mach die Übungen in deinem Tempo, bis die Zeit um ist. Dein Ergebnis sind die fertigen Runden.',
+  'fmt.ladder': 'Leiter',
+  'fmt.ladderHint': 'Wdh. Satz für Satz, etwa 10-8-6-4. Leer lassen für gleich viele Wdh. in jedem Satz.',
+  'fmt.line.emom': 'EMOM · {n} Minuten',
+  'fmt.line.emom.one': 'EMOM · {n} Minute',
+  'fmt.line.amrap': 'AMRAP · {n} min',
+  'fmt.dose.ladder': '{list} Wdh.[{side} pro Seite][ · {load}][ · Pause {rest}]',
+  'fmt.restMinute': 'Pause · nächste Minute',
+  'fmt.minute': 'Minute {n} von {count}',
+  'fmt.capLeft': 'Runde {round} · noch {time}',
+  // ── end 2.6 · H1 ──
 });

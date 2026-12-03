@@ -35,8 +35,8 @@ export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p', 'm', 's']);
 export const ENVELOPE_KEYS = Object.freeze({
   top: Object.freeze(['m', 'v', 'k', 'a', 'l', 'd']),
   d: Object.freeze(['lib', 'n', 'o', 'i', 'b', 'c']),
-  block: Object.freeze(['k', 'f', 'r', 'rr', 'x']),
-  item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl']),
+  block: Object.freeze(['k', 'f', 'r', 'rr', 'x', 'cs']),   // 2.6.0 cs: an AMRAP's time (s)
+  item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl', 'ld']),   // 2.6.0 ld: a ladder's reps
   ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no']),
   c: Object.freeze(['id', 'n', 'f', 'u', 'md', 'x', 'mv', 'v', 'by']),   // 2.3.2: a challenge's d (PLAN §7.5)
   r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
@@ -147,6 +147,7 @@ function blockOut(b, own, equipment) {
   const out = { k: b.kind, f: b.format };
   if (b.rounds !== 1) out.r = b.rounds;
   if (b.roundRestSec) out.rr = b.roundRestSec;
+  if (b.format === 'amrap' && isNum(b.capSec)) out.cs = b.capSec;   // 2.6.0
   out.x = [];
   for (const it of b.items) {
     const e = it.ex.startsWith('cx-') ? own.get(it.ex) : it.ex;
@@ -155,6 +156,7 @@ function blockOut(b, own, equipment) {
     if (it.mode === 'time') x.s = it.sec;
     else x.n = it.reps;
     if (it.sets !== 1) x.st = it.sets;
+    if (Array.isArray(it.ladder)) x.ld = it.ladder.slice();   // 2.6.0
     if (it.restSec) x.p = it.restSec;
     if (it.perSide) x.sd = 1;
     const load = it.load;
@@ -414,9 +416,11 @@ function ownWorkoutRaw(env, { id, now, library, names, untitled }) {
       if (isNum(x.kg)) load = { kg: x.kg, pair: x.pr === 1 || x.pr === true };
       else if (isNum(x.bl)) load = { bandLevel: x.bl };
       return { ex, mode, reps: mode === 'reps' ? x.n : null, sec: mode === 'time' ? x.s : null,
-        sets: isNum(x.st) ? x.st : 1, restSec: isNum(x.p) ? x.p : 0, load, perSide };
+        sets: isNum(x.st) ? x.st : 1, restSec: isNum(x.p) ? x.p : 0, load, perSide,
+        ...(Array.isArray(x.ld) ? { ladder: x.ld } : {}) };   // 2.6.0
     }).filter(Boolean);
-    return { kind: b.k, format: b.f, rounds: isNum(b.r) ? b.r : 1, roundRestSec: isNum(b.rr) ? b.rr : 0, items };
+    return { kind: b.k, format: b.f, rounds: isNum(b.r) ? b.r : 1, roundRestSec: isNum(b.rr) ? b.rr : 0, items,
+      ...(isNum(b.cs) ? { capSec: b.cs } : {}) };   // 2.6.0
   }).filter(Boolean);
   return { id, name: uniqueName(cleanName(d.n) || untitled, names), note: typeof d.o === 'string' ? d.o : '',
     lang: env.lang, source: 'shared', intensity: d.i, blocks, exercises };

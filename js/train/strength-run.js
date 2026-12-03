@@ -128,6 +128,8 @@ function cleanStep(s) {
       kind: s.kind, sec: s.kind === 'switch' ? sec ?? R.switchSec : sec ?? 0, ex: null, mode: null, target: null,
       side: null, restKind: s.kind === 'rest' && typeof s.restKind === 'string' ? s.restKind : null, prev: null,
       last: false, ...common,
+      // 2.6.0: an EMOM's rest lasts what is left of its minute
+      ...(s.kind === 'rest' && posInt(s.fill) ? { fill: posInt(s.fill) } : {}),
     };
   }
   if (typeof s.ex !== 'string' || !s.ex) return null;
@@ -141,6 +143,9 @@ function cleanStep(s) {
     prev: isObj(s.prev) || Array.isArray(s.prev) ? json(s.prev) : null, last: s.last === true, ...common,
     // the expansion's index of the item in its block (strength.expandSteps); normalizeSteps numbers the others
     item: Number.isInteger(s.item) && s.item >= 0 ? s.item : null,
+    // 2.6.0: an EMOM's minute (slot, its number of its count), an AMRAP's time (cap, seconds)
+    ...(s.slot === true ? { slot: true, slotNo: posInt(s.slotNo) ?? 1, slotCount: posInt(s.slotCount) ?? 1 } : {}),
+    ...(posInt(s.cap) ? { cap: posInt(s.cap) } : {}),
   };
 }
 
@@ -806,6 +811,11 @@ export class StrengthRecorder extends Emitter {
       exNo: current?.exNo ?? next?.exNo ?? null,
       exCount: run.exCount,
       leftSec: started ? this.#leftSec() : this.#leftFrom(0),
+      // 2.6.0: an AMRAP's time left (null outside one, or before its first set began)
+      capLeftSec: (() => {
+        const s = run.steps[p.index];
+        return s?.cap && p.capBlock === s.block && isNum(p.capAt) ? Math.max(0, s.cap - (t.clockSec - p.capAt)) : null;
+      })(),
       canBack: this.#canBack(),
       seq: run.seq,
       tickAt: run.cursor,
@@ -914,6 +924,7 @@ export class StrengthRecorder extends Emitter {
       clockSec: t.clockSec, pausedSec: t.pausedSec, time: { ...t },
       pausedAt: run.pause?.at ?? null, pauseReason: run.pause?.reason ?? null, completeAt: run.completeAt,
       seq: run.seq, hidden: this.#hidden, awaySince: this.#spell?.since ?? null, hr: json(run.hr),
+      slotAt: p.slotAt ?? null, capAt: p.capAt ?? null, capBlock: p.capBlock ?? null,   // 2.6.0
     };
   }
 
@@ -1118,6 +1129,9 @@ export class StrengthRecorder extends Emitter {
   #countdownSec(step) {
     if (step.kind === 'prep') return step.i === 0 ? this.#run.opts.prepSec : step.sec;
     if (step.kind === 'switch') return step.sec || R.switchSec;
+    // 2.6.0: an EMOM's rest is what is left of the minute that began with its set (1 s at least)
+    const p = this.#run.pos;
+    if (step.fill && isNum(p.slotAt)) return Math.max(1, step.fill - (this.#run.time.clockSec - p.slotAt));
     return step.sec;
   }
 
@@ -1156,20 +1170,21 @@ export class StrengthRecorder extends Emitter {
     const idx = this.#index();
     const m = s.kind === 'work' ? mode ?? this.#modeOf(s) : null;
     const key = `${i}:${m}`;
-    const hit = idx.desc.get(key);
+    const hit = s.fill ? null : idx.desc.get(key);   // 2.6.0: an EMOM rest's length changes with its minute
     if (hit) return hit;
     const base = {
       i, kind: s.kind, ex: s.ex, mode: s.mode, target: s.target ? json(s.target) : null, set: s.set, sets: s.sets,
       round: s.round, rounds: s.rounds, side: s.side, block: s.block, blockKind: s.blockKind, restKind: s.restKind,
       auto: false, sec: null, prev: s.prev ? json(s.prev) : null, last: s.last === true, first: false,
       lastSet: false, roundStart: s.roundStart === true, exNo: s.exNo ?? null,
+      slotNo: s.slotNo ?? null, slotCount: s.slotCount ?? null, cap: s.cap ?? null,   // 2.6.0
     };
     const view = s.kind !== 'work' ? { ...base, sec: this.#countdownSec(s) } : {
       ...base, auto: m === 'auto', sec: m === 'tap' ? null : this.#durationOf(s), first: s.set === 1,
       lastSet: s.sets > 1 && s.set === s.sets,
     };
     deepFreeze(view);
-    idx.desc.set(key, view);
+    if (!s.fill) idx.desc.set(key, view);
     return view;
   }
 
@@ -1328,6 +1343,9 @@ export class StrengthRecorder extends Emitter {
       return;
     }
     this.#segClose();
+    // 2.6.0: an EMOM's minute begins with its set (its left side); an AMRAP's time with its first set
+    if (step.slot && step.side !== 'R') p.slotAt = run.time.clockSec;
+    if (step.cap && p.capBlock !== step.block) Object.assign(p, { capBlock: step.block, capAt: run.time.clockSec });
     const dur = mode === 'tap' ? null : this.#durationOf(step);
     Object.assign(p, {
       index: i, phase: 'work', phaseSec: dur, remaining: dur, elapsed: 0, leadIn: mode === 'tap' ? 0 : leadIn,
@@ -1637,6 +1655,10 @@ export class StrengthRecorder extends Emitter {
     const away = this.#hidden || now - e > LATE_MS;
     t.clockSec += 1;
     this.#sampleHr(e);
+    if (this.#capUp()) {   // 2.6.0: an AMRAP's time is up — on to what follows it
+      this.#endCap(e, away);
+      return;
+    }
     switch (p.phase) {
       case 'prep':
         t.prepSec += 1;
@@ -1667,6 +1689,32 @@ export class StrengthRecorder extends Emitter {
       default:
         break;
     }
+  }
+
+  /** 2.6.0: the step on is an AMRAP's and its time is up. */
+  #capUp() {
+    const run = this.#run;
+    const p = run.pos;
+    const step = run.steps[p.index];
+    return !!step?.cap && p.capBlock === step.block && isNum(p.capAt) && p.phase !== 'complete'
+      && run.time.clockSec - p.capAt >= step.cap;
+  }
+
+  /** 2.6.0: an AMRAP ends: a timed set under way is kept as far as it went, an open rep set is not; then what follows
+   * the block (its rest before the next block, or the end). */
+  #endCap(e, away) {
+    const run = this.#run;
+    const p = run.pos;
+    const step = run.steps[p.index];
+    if (p.phase === 'work' && p.mode !== 'tap' && p.leadIn <= 0 && p.workDone > 0) {
+      this.#logWork({ status: 'partial', reps: step.mode === 'reps' ? step.target.reps : null, sec: p.workDone,
+        kg: step.target.kg, band: step.target.band, away, at: e });
+    }
+    let last = p.index;
+    run.steps.forEach((s, j) => { if (s.kind === 'work' && s.block === step.block && j > last) last = j; });
+    p.capAt = null;
+    p.capBlock = step.block;
+    this.#enter(last + 1, e, { by: 'auto', away, fromCountdown: false });
   }
 
   #countdownSecond(e, away) {
@@ -2012,6 +2060,9 @@ function runFromSnapshot(snap, now) {
       log: (Array.isArray(snap.log) ? snap.log : []).filter((i) => sets.some((e) => e.i === i)),
       seg: cleanSeg(snap.seg, steps),
       before: cleanBefore(snap.before),
+      // 2.6.0: an EMOM's minute and an AMRAP's time go on from where they were
+      slotAt: isNum(snap.slotAt) ? snap.slotAt : null, capAt: isNum(snap.capAt) ? snap.capAt : null,
+      capBlock: Number.isInteger(snap.capBlock) ? snap.capBlock : null,
     },
     time: {
       clockSec: nonNeg(time.clockSec ?? snap.clockSec), prepSec: nonNeg(time.prepSec), switchSec: nonNeg(time.switchSec),

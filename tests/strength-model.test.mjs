@@ -49,12 +49,12 @@ test('limits and lists (PLAN §2-A #28, §3.4) and the step defaults of settings
   assert.deepEqual([L.nameLength, L.noteLength, L.tempoSec, L.repAutoExtraSec], [40, 200, 3, 5]);
   assert.ok(Object.isFrozen(L) && Object.isFrozen(L.reps));
   assert.deepEqual(S.BLOCK_KINDS, ['warmup', 'main', 'cooldown']);
-  assert.deepEqual(S.BLOCK_FORMATS, ['circuit', 'sets', 'intervals', 'superset']);
+  assert.deepEqual(S.BLOCK_FORMATS, ['circuit', 'sets', 'intervals', 'superset', 'emom', 'amrap']);   // 2.6.0 +2
   assert.deepEqual(S.ITEM_MODES, ['reps', 'time']);
   assert.deepEqual(S.INTENSITIES, ['easy', 'steady', 'hard']);
   assert.deepEqual(S.WORKOUT_SOURCES, ['library', 'custom', 'shared', 'plan']);
   assert.deepEqual(S.STEP_KINDS, ['prep', 'work', 'rest', 'switch']);
-  assert.deepEqual(S.REST_KINDS, ['set', 'next', 'round', 'block']);
+  assert.deepEqual(S.REST_KINDS, ['set', 'next', 'round', 'block', 'minute']);
   const D = DEFAULT_SETTINGS.strength;
   assert.deepEqual(S.STEP_DEFAULTS, { prepSec: D.prepSec, autoNext: D.autoNext, repSets: D.repSets },
     'expandSteps without settings plays what Settings would');
@@ -149,7 +149,7 @@ test('validateBlock: kind, format, rounds and round rest defaulted and clamped; 
     items: items.map(S.validateItem) });
   assert.equal(S.validateBlock({ items, rounds: 3 }).format, 'circuit', 'several rounds: a circuit by default');
   assert.equal(S.validateBlock({ items, format: 'superset', rounds: 3 }).format, 'superset');
-  assert.equal(S.validateBlock({ items, format: 'emom' }).format, 'sets', 'an unknown format: the editor\'s view only');
+  assert.equal(S.validateBlock({ items, format: 'tabata' }).format, 'sets', 'an unknown format: the editor\'s view only');
   assert.equal(S.validateBlock({ items, kind: 'warmup' }).kind, 'warmup');
   assert.equal(S.validateBlock({ items, kind: 'finisher' }).kind, 'main');
   assert.equal(S.validateBlock({ items, rounds: 0 }).rounds, 1);

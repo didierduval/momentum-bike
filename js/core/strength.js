@@ -22,16 +22,18 @@ import { nearestBand, nearestWeight } from './library.js';
  *   mode: 'reps'|'time',
  *   reps: number|null,          // 1–100 (mode 'reps')
  *   sec: number|null,           // 5–600 (mode 'time')
- *   sets: number,               // 1–10 (Sets format); 1 in Circuit, Intervals and Superset
+ *   sets: number,               // 1–10 (Sets format); 1 in Circuit, Intervals, Superset, EMOM and AMRAP
  *   restSec: number,            // 0–600: after each set (Sets) or before the next exercise (Circuit)
  *   load: ItemLoad,
  *   perSide: boolean,
+ *   ladder?: number[],          // 2.6.0: a ladder's reps, set by set (2–10 values, Sets only; sets = its length)
  * }} StrengthItem
  * @typedef {{
  *   kind: 'warmup'|'main'|'cooldown',
- *   format: 'circuit'|'sets'|'intervals'|'superset',
- *   rounds: number,             // 1–20
+ *   format: 'circuit'|'sets'|'intervals'|'superset'|'emom'|'amrap',
+ *   rounds: number,             // 1–20 (EMOM: rounds of its exercises, one a minute; AMRAP: as many as fit, set here)
  *   roundRestSec: number,       // 0–600
+ *   capSec?: number,            // 2.6.0 AMRAP: its time, 60–3600 s
  *   items: StrengthItem[],      // 1–12
  * }} StrengthBlock
  * @typedef {{
@@ -83,16 +85,23 @@ export const STRENGTH_LIMITS = Object.freeze({
   tempoSec: 3,                // seconds per rep when an exercise's tempo is unknown
   repAutoExtraSec: 5,         // a rep set that ends on its own lasts reps × tempo + 5 s (per side)
   leadInAfterSec: 5,          // a rest (or get-ready) this long ends with the 3-2-1 itself: no lead-in after it
+  // 2.6.0 formats (UX §7.49): EMOM's minute, AMRAP's time (default 10 min) and how many rounds it plays at most
+  slotSec: 60,
+  capSec: Object.freeze({ min: 60, max: 3600 }),
+  capDefaultSec: 600,
+  amrapSteps: 120,
+  amrapRounds: 40,
+  ladder: Object.freeze({ min: 2, max: 10 }),
 });
 
 export const BLOCK_KINDS = Object.freeze(['warmup', 'main', 'cooldown']);
-export const BLOCK_FORMATS = Object.freeze(['circuit', 'sets', 'intervals', 'superset']);
+export const BLOCK_FORMATS = Object.freeze(['circuit', 'sets', 'intervals', 'superset', 'emom', 'amrap']);   // 2.6.0 +2
 export const ITEM_MODES = Object.freeze(['reps', 'time']);
 export const INTENSITIES = Object.freeze(['easy', 'steady', 'hard']);
 export const WORKOUT_SOURCES = Object.freeze(['library', 'custom', 'shared', 'plan']);
 /** Expanded step kinds and rest kinds (PLAN §3.4). */
 export const STEP_KINDS = Object.freeze(['prep', 'work', 'rest', 'switch']);
-export const REST_KINDS = Object.freeze(['set', 'next', 'round', 'block']);
+export const REST_KINDS = Object.freeze(['set', 'next', 'round', 'block', 'minute']);   // 2.6.0: EMOM's rest
 /** Ids of workouts and exercises (PLAN §3.14). */
 export const STRENGTH_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
@@ -137,7 +146,7 @@ function validateItemInner(raw) {
   if (mode === 'reps' && !isNum(raw.reps)) return null;
   if (mode === 'time' && !isNum(raw.sec)) return null;
   if (!mode) return null;
-  return {
+  const item = {
     ex,
     mode,
     reps: mode === 'reps' ? intIn(raw.reps, L.reps) : null,
@@ -147,6 +156,16 @@ function validateItemInner(raw) {
     load: validateLoad(raw.load),
     perSide: raw.perSide === true,
   };
+  // 2.6.0: a ladder (10-8-6-4): its reps set by set; an older app reads its first reps and its number of sets
+  const ladder = mode === 'reps' && Array.isArray(raw.ladder)
+    ? raw.ladder.slice(0, L.ladder.max).filter(isNum).map((v) => intIn(v, L.reps)) : [];
+  if (ladder.length >= L.ladder.min) Object.assign(item, { ladder, sets: ladder.length, reps: ladder[0] });
+  return item;
+}
+
+/** The reps of one set of an item (a ladder's set by set). */
+export function setReps(item, set = 1) {
+  return Array.isArray(item?.ladder) && isNum(item.ladder[set - 1]) ? item.ladder[set - 1] : item?.reps ?? null;
 }
 
 /** A load: kg (> 0; 0.5–200, to 0.01 kg) with pair, else a band id and / or a band level, else null (body weight). */
@@ -184,13 +203,27 @@ function validateBlockInner(raw) {
     .filter(Boolean).slice(0, L.itemsPerBlock);
   if (!items.length) return null;
   const rounds = isNum(raw.rounds) ? intIn(raw.rounds, L.rounds) : 1;
-  return {
+  const format = BLOCK_FORMATS.includes(raw.format) ? raw.format : rounds > 1 ? 'circuit' : 'sets';
+  const block = {
     kind: BLOCK_KINDS.includes(raw.kind) ? raw.kind : 'main',
-    format: BLOCK_FORMATS.includes(raw.format) ? raw.format : rounds > 1 ? 'circuit' : 'sets',
+    format,
     rounds,
     roundRestSec: isNum(raw.roundRestSec) ? intIn(raw.roundRestSec, L.roundRestSec) : 0,
     items,
   };
+  if (format !== 'sets') block.items = items.map(({ ladder, ...it }) => it);   // a ladder is a Sets exercise's
+  if (format === 'emom' || format === 'amrap') {
+    // 2.6.0 (UX §7.49): one set of each exercise a time, no rests of their own (EMOM rests what is left of each
+    // minute; AMRAP goes round after round until its time is up)
+    block.items = block.items.map((it) => ({ ...it, sets: 1, restSec: 0 }));
+    block.roundRestSec = 0;
+  }
+  if (format === 'amrap') {
+    block.capSec = isNum(raw.capSec) ? Math.round(clamp(raw.capSec, L.capSec.min, L.capSec.max) / 60) * 60
+      : L.capDefaultSec;
+    block.rounds = clamp(Math.floor(L.amrapSteps / block.items.length), 1, L.amrapRounds);
+  }
+  return block;
 }
 
 /**
@@ -311,9 +344,13 @@ function blockFigures(block, ctx) {
   block.items.forEach((it, k) => {
     const sides = it.perSide ? 2 : 1;
     steps += it.sets * sides;
-    round += it.sets * sides * workSecOf(it, ctx) + (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
+    for (let s = 1; s <= it.sets; s += 1) round += sides * workSecOf(it, ctx, s);
+    round += (it.perSide && it.mode === 'time' ? it.sets * L.switchSec : 0);
     round += (it.sets - 1) * it.restSec + (k < block.items.length - 1 ? it.restSec : 0);
   });
+  // 2.6.0: an EMOM lasts its minutes; an AMRAP its time
+  if (block.format === 'emom') return { steps: steps * block.rounds, sec: block.rounds * block.items.length * L.slotSec };
+  if (block.format === 'amrap') return { steps: steps * block.rounds, sec: block.capSec ?? L.capDefaultSec };
   return { steps: steps * block.rounds, sec: round * block.rounds + (block.rounds - 1) * block.roundRestSec };
 }
 
@@ -412,6 +449,12 @@ function skeleton(w, { prepSec, repSets }) {
           } else {
             out.push({ kind: 'work', ...at, side: null });
           }
+          if (block.format === 'emom') {   // 2.6.0: the rest of the minute (its length is decided as it begins)
+            const work = (item.perSide ? 2 : 1) * workSecOf(item, {}, s) + (item.perSide && item.mode === 'time' ? L.switchSec : 0);
+            out.push({ kind: 'rest', sec: Math.max(1, L.slotSec - work), restKind: 'minute', fill: L.slotSec, ...at,
+              side: null });
+            continue;
+          }
           const rest = restAfter(w, { block: b, round: r, item: k, set: s });
           if (rest) out.push({ kind: 'rest', sec: rest.sec, restKind: rest.kind, ...at, side: null });
         }
@@ -458,11 +501,17 @@ export function expandSteps(workout, { equipment = null, defaults = {}, prev = {
       last: i === lastWork,
     };
     if (x.kind === 'prep') return { ...base, side: null, sec: x.sec };
-    if (x.kind === 'rest') return { ...base, sec: x.sec, restKind: x.restKind };
+    if (x.kind === 'rest') return { ...base, sec: x.sec, restKind: x.restKind, ...(x.fill ? { fill: x.fill } : {}) };
     const key = `${at.b}:${at.k}`;
     if (!targets.has(key)) targets.set(key, itemTarget(item, { equipment, workout: w }));
     const target = { ...targets.get(key), band: targets.get(key).band ? { ...targets.get(key).band } : null };
-    if (x.kind === 'switch') return { ...base, sec: x.sec, ex: item.ex, mode: item.mode, target };
+    if (item.ladder) target.reps = setReps(item, at.s);   // 2.6.0: a ladder's reps of this set
+    // 2.6.0: an EMOM's minute (its number) and an AMRAP's time ride on its work steps
+    const minutes = block.format === 'emom' ? block.rounds * block.items.length : 0;
+    const formatOf = block.format === 'emom'
+      ? { slot: true, slotNo: (at.r - 1) * block.items.length + at.k + 1, slotCount: minutes }
+      : block.format === 'amrap' ? { cap: block.capSec ?? L.capDefaultSec } : {};
+    if (x.kind === 'switch') return { ...base, sec: x.sec, ex: item.ex, mode: item.mode, target, ...formatOf };
     const auto = item.mode === 'reps' && d.repSets === 'auto';
     const timed = item.mode === 'time' || auto;
     const before = raw[i - 1];
@@ -470,8 +519,8 @@ export function expandSteps(workout, { equipment = null, defaults = {}, prev = {
     const n = seen.get(`${item.ex}|${x.side}`) ?? 0;
     seen.set(`${item.ex}|${x.side}`, n + 1);
     return {
-      ...base, ex: item.ex, mode: item.mode, target, auto,
-      sec: item.mode === 'time' ? item.sec : auto ? item.reps * repSecOf(item.ex, ctx) + L.repAutoExtraSec : null,
+      ...base, ex: item.ex, mode: item.mode, target, auto, ...formatOf,
+      sec: item.mode === 'time' ? item.sec : auto ? target.reps * repSecOf(item.ex, ctx) + L.repAutoExtraSec : null,
       leadInSec: timed && !countdown ? L.leadInSec : 0,
       prev: lastTimeFor(prev?.[item.ex], x.side, n),
     };
@@ -616,9 +665,9 @@ function repSecOf(ex, { tempoOf, own } = {}) {
   return L.tempoSec;
 }
 
-/** A work set's estimated seconds: reps × seconds per rep, or its seconds (one side). */
-function workSecOf(item, ctx) {
-  return item.mode === 'time' ? item.sec : item.reps * repSecOf(item.ex, ctx);
+/** A work set's estimated seconds: reps × seconds per rep (a ladder's of that set), or its seconds (one side). */
+function workSecOf(item, ctx, set = 1) {
+  return item.mode === 'time' ? item.sec : setReps(item, set) * repSecOf(item.ex, ctx);
 }
 
 // ---- estimate and totals ------------------------------------------------------------------------------------------
@@ -627,12 +676,20 @@ function workSecOf(item, ctx) {
 function planSums(w, { prepSec, tempoOf }) {
   const ctx = { tempoOf, own: ownMap(w) };
   const sums = { prepSec, workSec: 0, restSec: 0, switchSec: 0, sets: 0 };
+  const amrap = new Set();
   for (const x of skeleton(w, { prepSec, repSets: 'tap' })) {
+    const block = w.blocks[x.b];
+    if (block?.format === 'amrap') {   // 2.6.0: an AMRAP is its time (work), its sets unknown until it is done
+      if (!amrap.has(x.b)) sums.workSec += block.capSec ?? L.capDefaultSec;
+      amrap.add(x.b);
+      if (x.kind === 'rest') sums.restSec += x.sec;
+      continue;
+    }
     if (x.kind === 'rest') sums.restSec += x.sec;
     else if (x.kind === 'switch') sums.switchSec += x.sec;
     else if (x.kind === 'work') {
       sums.sets += 1;
-      sums.workSec += workSecOf(w.blocks[x.b].items[x.k], ctx);
+      sums.workSec += workSecOf(block.items[x.k], ctx, x.s);
     }
   }
   return sums;
