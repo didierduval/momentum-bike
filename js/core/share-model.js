@@ -20,12 +20,17 @@ import { strengthWorkoutById } from './strength-library.js';
 import { cleanName, isFull, uniqueName } from './strength-draft.js';
 import { cleanText, validateDefinition, validateResult, FC_LIMITS } from './friend-challenge.js';
 import { LIBRARY_IDS, STEP_KINDS, WORKOUT_LIMITS, libraryWorkout, newWorkoutId, validateWorkout } from './workouts.js';
-import { PLAN_IDS } from './plans.js';
+import { PLAN_IDS as RIDE_PLAN_IDS } from './plans.js';
+import { READY_PLAN_IDS } from './ready-plans.js';
 import { cleanPlanName, newPlanId, uniquePlanName, validatePlan, validateRule } from './my-plans.js';
 import { COMBO_LIMITS, newCombo } from './combo.js';
 
 /** The envelope schema this app writes and reads. */
 export const ENVELOPE_VERSION = 1;
+
+/** The built-in plans a 'p' link names: the ride plans and, from 2.9.0, the ready-made mixed plans (an older app reads
+ * those as "needs a newer Momentum"). */
+const PLAN_IDS = Object.freeze([...RIDE_PLAN_IDS, ...READY_PLAN_IDS]);
 
 /** Kinds this app can add (2.3: strength workouts; 2.3.2: a challenge 'c' and a friend's result 'r'; 2.3.4: a bike
  * workout 'b' and a training plan 'p'; 2.4.1: a plan of your own 'm'; 2.4.4: a session 's'). */
@@ -44,8 +49,8 @@ export const ENVELOPE_KEYS = Object.freeze({
   p: Object.freeze(['lib']),                                              // 2.3.4: a plan's d (2.4 adds a body)
   m: Object.freeze(['n', 'e', 'w', 'x', 'c']),   // 2.4.1: a plan of yours: name, entries, your strength / bike workouts
                                                 // in it; 2.4.4 its sessions (c)
-  me: Object.freeze(['t', 'id', 'i', 's', 'r']),   // an entry: type s|w|r|b|x (2.4.4 c), a built-in id, an index, ride s,
-                                                  // rule
+  me: Object.freeze(['t', 'id', 'i', 's', 'r', 'mo']),   // an entry: type s|w|r|b|x (2.4.4 c), a built-in id, an index,
+                                                        // ride s, rule; 2.9.0 mo: its extra rounds (older apps skip it)
   s: Object.freeze(['n', 'e', 'w', 'x']),   // 2.4.4: a session: name, parts, your strength / bike workouts in it
   se: Object.freeze(['t', 'id', 'i', 's']),   // a part: type s|w|r|b|x, a built-in id, an index, ride s
   sc: Object.freeze(['n', 'e']),   // a session inside a plan: name, parts (indexes into the plan's w and x)
@@ -547,7 +552,10 @@ export function myPlanEnvelope(plan, { strength = () => null, bike = () => null,
   for (const entry of p.entries) {
     const r = entry.rule;
     const one = enc.one(entry.what);
-    if (one) e.push({ ...one, r: [r.start, r.freq, r.every, r.days.join(','), r.monthBy, r.end, r.until, r.count] });
+    if (one) {
+      e.push({ ...one, r: [r.start, r.freq, r.every, r.days.join(','), r.monthBy, r.end, r.until, r.count],
+        ...(entry.more ? { mo: entry.more } : {}) });
+    }
   }
   if (!e.length) throw new ShareError('invalid');
   const env = { m: 'momentum', v: ENVELOPE_VERSION, k: 'm', a: VERSION_RE.test(appVersion) ? appVersion : '0.0.0',
@@ -719,7 +727,7 @@ export function sharedMyPlan(env, { library = null, custom = [], now, lang = 'en
     const rule = validateRule({ start: r[0], freq: r[1], every: r[2], days: typeof r[3] === 'string' ? r[3].split(',') : [],
       monthBy: r[4], end: r[5], until: r[6], count: r[7] });
     const what = whatOfEntry(e, { workouts, bikes, sessions });
-    if (rule && what) entries.push({ id: `e${entries.length + 1}`, what, rule });
+    if (rule && what) entries.push({ id: `e${entries.length + 1}`, what, rule, ...(e.mo ? { more: e.mo } : {}) });
   }
   const plans = Array.isArray(library?.plans) ? library.plans : [];
   const plan = validatePlan({ id: newPlanId(now, plans.map((p) => p?.id)), entries, paused: false,

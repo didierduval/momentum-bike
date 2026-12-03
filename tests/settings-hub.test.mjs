@@ -378,7 +378,7 @@ test('UX §5.7: its table holds the nine pages in order, each with as many rows 
   assert.deepEqual(counts.map(([g]) => g), PAGE_TITLES);
   assert.deepEqual(counts.map(([, n]) => n), S.PAGE_KEYS.map((p) => S.pageRows(p).length));
   assert.match(s57, /Training plan \(§7\.26\)\s+Workouts › Plans/, 'and where My workouts and Training plan went');
-  assert.match(UX, /\n#### 5\.7\.2 Ride reminders \(`\.sheet--remind`/, 'the reminders subsection stays');
+  assert.match(UX, /\n#### 5\.7\.2 Workout reminders \(`\.sheet--remind`/, 'the reminders subsection stays');
   const s740 = UX.slice(UX.indexOf('\n### 7.40 '), UX.indexOf('\n## 8. '));
   const mapped = s740.split('\n').filter((l) => /^\| [A-Z][^|]* › /.test(l)).flatMap((l) => l.split('| |'));
   assert.equal(mapped.length, 52, 'UX §7.40 maps the 52 rows of 1.5');
@@ -645,7 +645,7 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
     }
     assert.equal(new Set(seen).size, seen.length, 'no title twice');
     for (const title of ['Name', 'Units', 'Weight', 'Age', 'Sex', 'Max heart rate', 'Resting heart rate', 'Heart-rate zones',
-      'FTP', 'Weekly goal', 'Ride reminders', 'Start automatically when I pedal', 'Pause automatically when I stop',
+      'FTP', 'Weekly goal', 'Workout reminders', 'Start automatically when I pedal', 'Pause automatically when I stop',
       'Auto lap', 'Ride screen', 'Number size', 'Full screen', 'Keep screen on', 'Lock the screen while riding',
       'Time alert', 'Distance alert', 'Alert with', 'Phone notification', 'Try the alert', 'Sounds', 'Vibration',
       'Spoken updates', 'Speak every', 'Play a test', 'Your bike', 'Knob levels', 'Power', 'Power calibration', 'Speed',

@@ -747,3 +747,29 @@ export function newStrengthId(now, taken = []) {
   while (used.has(`sw-${t.toString(36)}`)) t += 1;
   return `sw-${t.toString(36)}`;
 }
+
+/**
+ * 2.9.0: a workout made a little harder for a plan's later weeks ("one more round", PLAN §3.5 Strength basics): each
+ * main block gets `n` more rounds (Circuit, Intervals, Superset, EMOM; at most 20), a Sets block `n` more sets of each
+ * exercise (at most 10; a ladder keeps its own sets). AMRAP blocks, the warm-up and the cool-down stay as they are.
+ * The same id, so the plan's day and "Last time" still name the workout. A fresh object; `n` < 1 returns the workout.
+ * @param {StrengthWorkout} workout
+ * @param {number} [n]
+ * @returns {StrengthWorkout}
+ */
+export function oneMoreRound(workout, n = 1) {
+  const more = Number.isInteger(n) && n > 0 ? n : 0;
+  if (!more || !Array.isArray(workout?.blocks)) return workout;
+  const { rounds, sets } = STRENGTH_LIMITS;
+  return {
+    ...workout,
+    blocks: workout.blocks.map((b) => {
+      if (b?.kind !== 'main' || b.format === 'amrap') return b;
+      if (b.format === 'sets') {
+        return { ...b, items: (b.items ?? []).map((it) => (Array.isArray(it?.ladder) ? it
+          : { ...it, sets: Math.min(sets.max, (Number.isInteger(it?.sets) ? it.sets : 1) + more) })) };
+      }
+      return { ...b, rounds: Math.min(rounds.max, (Number.isInteger(b.rounds) ? b.rounds : 1) + more) };
+    }),
+  };
+}

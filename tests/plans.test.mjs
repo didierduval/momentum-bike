@@ -603,7 +603,7 @@ test('wiring: precached modules, the app hooks, the Ride home card and the Worko
   // 2.1 (H6): the plan row lives in the Workouts tab (views/workouts.js, its Plans section), which opens the plan sheet
   // and names the plan you follow; Settings has none any more (its Goals page says where it went)
   const workouts = read('js/ui/views/workouts.js');
-  assert.match(workouts, /import \{ openPlanSheet, planRowValue \} from '\.\.\/training-plan\.js';/);
+  assert.match(workouts, /import \{ listedPlans, openPlanSheet, planRowValue \} from '\.\.\/training-plan\.js';/);
   assert.match(workouts, /openPlanSheet\(ctx, \{/);
   assert.match(workouts, /planRowValue\(plan\)/);
   assert.doesNotMatch(read('js/ui/views/settings.js'), /openPlanSheet|planRowValue|training-plan\.js/);

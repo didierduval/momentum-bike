@@ -58,9 +58,12 @@ export function itemName(item) {
   if (!item) return '';
   if (item.type === 'ride') return t('myplan.ride', { n: Math.round(item.sec / 60) });
   const w = item.workout;
-  if (typeof w?.name === 'string' && w.name) return w.name;
-  if (item.type === 'session') return t('combo.untitled');
-  return item.type === 'strength' ? t(`sw.${item.id}.name`) : String(item.id ?? '');
+  let name;
+  if (typeof w?.name === 'string' && w.name) name = w.name;
+  else if (item.type === 'session') name = t('combo.untitled');
+  else name = item.type === 'strength' ? t(`sw.${item.id}.name`) : String(item.id ?? '');
+  // 2.9.0: a ready-made plan's later weeks: "Full body circuit · one more round"
+  return item.type === 'strength' && item.more > 0 ? t('plan.ready.more', { name }) : name;
 }
 
 /** A day key as a local date at noon. */
@@ -125,8 +128,8 @@ export function ruleText(rule) {
   return parts.join(' · ');
 }
 
-/** A WHAT's name, or why it no longer shows ("Workout not found", "Needs the bike"). */
-export function whatText(ctx, what, lookups = planLookups(ctx)) {
+/** A WHAT's name, or why it no longer shows ("Workout not found", "Needs the bike"); `more`: an entry's extra rounds. */
+export function whatText(ctx, what, lookups = planLookups(ctx), more = null) {
   if (!what) return '';
   if (what.type === 'session') {   // 2.4.3
     const c = lookups.session?.(what.id) ?? null;
@@ -137,7 +140,7 @@ export function whatText(ctx, what, lookups = planLookups(ctx)) {
   if (what.type !== 'strength' && !lookups.bikeOn) return t('myplan.needsBike');
   const w = what.type === 'strength' ? lookups.strength(what.id) : what.type === 'bike' ? lookups.bike(what.id) : null;
   if (what.type !== 'ride' && !w) return t('myplan.gone');
-  return itemName({ ...what, workout: w });
+  return itemName({ ...what, workout: w, more: what.type === 'strength' ? more : null });
 }
 
 /**

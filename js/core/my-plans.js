@@ -13,6 +13,7 @@
 import { counted, dayKeyOf, isCountedWorkout, isRide, strengthDayKeys } from './activity.js';
 import { workoutSec } from './workouts.js';
 import { OPTIONS, validateWeekItem } from './settings.js';
+import { oneMoreRound } from './strength.js';   // 2.9.0: a ready-made plan's later weeks
 
 /** Caps and ranges. */
 export const MY_PLAN_LIMITS = Object.freeze({
@@ -20,6 +21,7 @@ export const MY_PLAN_LIMITS = Object.freeze({
   every: Object.freeze({ min: 1, max: 99 }),
   count: Object.freeze({ min: 1, max: 999 }),
   ahead: 366,                 // Up next looks this many days ahead
+  more: 3,                    // 2.9.0: an entry's extra rounds (strength only)
   years: Object.freeze({ min: 2000, max: 2100 }),
 });
 
@@ -224,7 +226,8 @@ export function occursOn(rule, key) {
 
 /**
  * @typedef {{ type: 'strength'|'bike', id: string }|{ type: 'ride', sec: number }} WeekItem
- * @typedef {{ id: string, what: WeekItem, rule: Rule }} Entry
+ * @typedef {{ id: string, what: WeekItem, rule: Rule, more?: number }} Entry  more (2.9.0): a strength workout's extra
+ *   rounds (1–3; oneMoreRound), as a ready-made plan's later weeks have them
  * @typedef {{ id: string, name: string, paused: boolean, entries: Entry[], createdAt: number|null,
  *   updatedAt: number|null }} MyPlan
  */
@@ -271,7 +274,8 @@ export function validatePlan(raw) {
       const rule = validateRule(e.rule);
       if (!what || !rule) continue;
       seen.add(e.id);
-      entries.push({ id: e.id, what, rule });
+      const more = what.type === 'strength' ? intIn(e.more, { min: 1, max: MY_PLAN_LIMITS.more }) : null;
+      entries.push(more ? { id: e.id, what, rule, more } : { id: e.id, what, rule });
     }
     const time = (v) => (isNum(v) && v > 0 ? v : null);
     return { id: raw.id, name: cleanPlanName(raw.name), paused: raw.paused === true, entries,
@@ -380,13 +384,17 @@ export function weekToPlan(week, { now, name, taken = [], names = [] }) {
  * One item as it stands now: null when its workout is gone, or it needs the bike and the rider has none.
  * @param {WeekItem|null} item
  * @param {Lookups} lookups
+ * @param {number|null} [more] 2.9.0: the entry's extra rounds (a strength workout: oneMoreRound, `more` kept on it)
  * @returns {LiveItem|null}
  */
-export function liveItem(item, { strength, bike, session, bikeOn = true } = {}) {
+export function liveItem(item, { strength, bike, session, bikeOn = true } = {}, more = null) {
   if (!isObj(item)) return null;
   if (item.type === 'strength') {
     const w = typeof strength === 'function' ? strength(item.id) : null;
-    return w ? { type: 'strength', id: item.id, workout: w } : null;
+    if (!w) return null;
+    const n = intIn(more, { min: 1, max: MY_PLAN_LIMITS.more });
+    return n ? { type: 'strength', id: item.id, workout: oneMoreRound(w, n), more: n }
+      : { type: 'strength', id: item.id, workout: w };
   }
   if (item.type === 'session') {   // 2.4.3: a session (its `workout` is the session); with a bike part, needs the bike
     const c = typeof session === 'function' ? session(item.id) : null;
@@ -463,7 +471,7 @@ export function itemsOn(plans, key, lookups, { all = false } = {}) {
   for (const plan of list) {
     for (const entry of plan.entries) {
       if (!occursOn(entry.rule, key)) continue;
-      const item = liveItem(entry.what, lookups);
+      const item = liveItem(entry.what, lookups, entry.more);
       if (item) out.push({ plan, entry, item });
     }
   }
@@ -483,7 +491,7 @@ export function comingUp(plan, fromKey, lookups, { limit = 7 } = {}) {
   if (!p || !to) return [];
   const out = [];
   p.entries.forEach((entry, order) => {
-    const item = liveItem(entry.what, lookups);
+    const item = liveItem(entry.what, lookups, entry.more);
     if (!item) return;
     for (const key of ruleDays(entry.rule, fromKey, to, { limit })) out.push({ key, order, entry, item });
   });
@@ -526,7 +534,7 @@ export function upNext({ plans, records, now, lookups = {}, patternOf } = {}) {
   let best = null;
   for (const plan of activePlans(plans)) {
     for (const entry of plan.entries) {
-      const item = liveItem(entry.what, lookups);
+      const item = liveItem(entry.what, lookups, entry.more);
       const key = item ? ruleDays(entry.rule, from, to, { limit: 1 })[0] : null;
       if (key && (!best || key < best.key)) best = { key, plan, entry, item };
     }

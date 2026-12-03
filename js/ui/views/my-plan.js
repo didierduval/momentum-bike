@@ -92,7 +92,8 @@ class MyPlanView {
       dataset: { fk: `myplan-entry-${e.id}` }, onClick: () => this.openEntry(e) },
     this.icon(e.what.type === 'strength' ? 'dumbbell' : e.what.type === 'ride' ? 'bike'
       : e.what.type === 'session' ? 'route' : 'workout', 'list-row__ic'),
-    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, whatText(ctx, e.what, lookups)),
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' },
+      whatText(ctx, e.what, lookups, e.more)),
       h('span', { class: 'list-row__sub' }, ruleText(e.rule))),
     this.icon('chevron-right', 'list-row__chev')));
     const coming = comingUp(plan, today, lookups, { limit: 8 });
@@ -240,7 +241,9 @@ class MyPlanView {
       }
       done((p) => {
         const i = p.entries.findIndex((x) => x.id === entry?.id);
-        if (i >= 0) p.entries[i] = { id: entry.id, what: w, rule };
+        // 2.9.0: a ready-made plan's extra round stays while the entry keeps its workout
+        const more = entry?.more && itemValue(entry.what) === itemValue(w) ? { more: entry.more } : {};
+        if (i >= 0) p.entries[i] = { id: entry.id, what: w, rule, ...more };
         else p.entries.push({ id: newEntryId(p.entries), what: w, rule });
       });
     };
@@ -280,6 +283,10 @@ class MyPlanView {
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       row('myplan-share', 'share', t('share.action'), () => share(false)),
       row('myplan-qr', 'qr', t('myplan.qr'), () => share(true)),
+      // 2.9.0: its days to the phone's calendar
+      row('myplan-calendar', 'calendar', t('pcal.action'), () => import('../plan-calendar.js')
+        .then((m) => this.track(m.openPlanCalendar(ctx, this.plan() ?? plan)))
+        .catch((err) => console.warn('[my plan] calendar not loaded', err))),
       row('myplan-dup', 'copy', t('myplan.duplicate'), () => this.duplicate()),
       row('myplan-delete', 'trash', t('myplan.delete'), () => this.remove())),
     { title: plan.name || t('myplan.untitled'), cls: 'sheet--wt-menu' }));

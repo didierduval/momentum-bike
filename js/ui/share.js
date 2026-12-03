@@ -18,6 +18,7 @@ import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
 import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
 import { keepForUpdate } from '../core/share-handoff.js';
 import { planById, planShape } from '../core/plans.js';
+import { readyPlanById, readyShape } from '../core/ready-plans.js';
 import { WORKOUT_LIMITS, resolveWorkout } from '../core/workouts.js';
 import { strengthWorkoutById } from '../core/strength-library.js';
 import { isFull } from '../core/strength-draft.js';
@@ -357,12 +358,13 @@ async function bikeAddSheet(ctx, env, note) {
 
 /** The add sheet of a plan: its name, weeks and rides a week; See the plan (the plan sheet, where it starts). */
 async function planAddSheet(ctx, env, note) {
-  const p = planById(env.lib);
+  const ready = readyPlanById(env.lib);   // 2.9.0: a ready-made mixed plan becomes a plan of yours, beside any other
+  const p = ready ?? planById(env.lib);
   if (!p) return refusal(ctx, 'share.err.newer');
   const h = ctx.dom.h;
-  const shape = planShape(p);
+  const shape = ready ? readyShape(p) : planShape(p);
   const followed = ctx.settings?.training?.plan?.id ?? null;
-  const other = followed && followed !== p.id && planById(followed) ? followed : null;
+  const other = !ready && followed && followed !== p.id && planById(followed) ? followed : null;
   let close = () => {};
   const open = async () => {
     close('done');
@@ -373,8 +375,11 @@ async function planAddSheet(ctx, env, note) {
     note && h('p', { class: 'dq share-note' }, ctx.dom.icon('info'), h('span', null, note)),
     h('p', { class: 'share-lead' }, t('pshare.lead')),
     h('h3', { class: 'share-name' }, t(`plan.${p.id}.name`)),
-    h('p', { class: 'share-head u-num' }, t('plan.facts', { weeks: shape.weeks, n: shape.perWeek })),
+    h('p', { class: 'share-head u-num' }, t(ready ? 'plan.ready.facts' : 'plan.facts', { weeks: shape.weeks,
+      n: shape.perWeek })),
     h('p', { class: 'share-desc' }, t(`plan.${p.id}.desc`)),
+    ready?.bike && ctx.settings?.activities?.bike === false && h('p', { class: 'dq share-needs' }, ctx.dom.icon('info'),
+      h('span', null, t('plan.ready.needsBike'))),
     other && h('p', { class: 'dq share-needs' }, ctx.dom.icon('info'),
       h('span', null, t('pshare.following', { name: t(`plan.${other}.name`) }))),
   ].filter(Boolean), { title: t('pshare.title'), cls: 'sheet--share', actions: [

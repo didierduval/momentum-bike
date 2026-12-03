@@ -188,13 +188,40 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
   const notes = [h('p', { class: 'dq' }, icon('info'), h('span', null, t('remind.note')))];
   // a second event does not replace the first one: say so to a rider who already sent one
   if (saved.days.length) notes.push(h('p', { class: 'dq' }, icon('calendar'), h('span', null, t('remind.change'))));
+  // 2.9.0: your plans (My week too) — each opens its own calendar sheet, an event per entry
+  const plans = reminderPlans(ctx.library?.get?.()?.plans);
+  const plansId = `remind-plans-${idSeq}`;
+  const planRows = plans.map((p) => h('button', { class: 'list-row', type: 'button', dataset: { fk: `remind-plan-${p.id}` },
+    onClick: () => {
+      close?.();
+      import('./plan-calendar.js').then((m) => m.openPlanCalendar(ctx, p))
+        .catch((err) => console.warn('[reminders] plan calendar not loaded', err));
+    } }, icon('calendar', 'list-row__ic'),
+  h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, p.name || t('myplan.untitled')),
+    h('span', { class: 'list-row__sub' }, t('rplan.entries', { n: p.entries.length }))),
+  icon('chevron-right', 'list-row__chev')));
   const content = h('div', { class: 'remind' },
+    h('p', { class: 'sheet__lead' }, t('rplan.lead')),
+    h('h3', { class: 'overline' }, t('rplan.weekly')),
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: daysId }, t('remind.days')),
       h('div', { class: 'remind__days', role: 'group', 'aria-labelledby': daysId }, chips)),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: timeId }, t('remind.time')), time),
-    h('div', null, notes));
+    h('div', null, notes),
+    h('section', { class: 'remind__plans', 'aria-labelledby': plansId },
+      h('h3', { class: 'overline', id: plansId }, t('rplan.title')),
+      planRows.length ? h('div', { class: 'list' }, planRows) : h('p', { class: 'field__hint' }, t('rplan.none'))));
   close = openSheet(content, { title: t('set.goals.reminders'), cls: 'sheet--remind', actions: [google, file],
     onClose });
+}
+
+/**
+ * 2.9.0: the plans the Workout reminders sheet offers: the plans that are on, with at least one entry.
+ * @param {unknown} plans kv 'library'.plans
+ * @returns {object[]}
+ */
+export function reminderPlans(plans) {
+  return (Array.isArray(plans) ? plans : []).filter((p) => p && typeof p.id === 'string' && !p.paused
+    && Array.isArray(p.entries) && p.entries.length > 0);
 }
 
 /** A UID for one .ics file: unique per file (a random UUID where the browser has one). */

@@ -1364,6 +1364,15 @@ html:not(:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]) .to
 @media (min-width: 700px) and (min-height: 521px) {
   .remind__days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+/* 2.9.0 (§7.51): the plans under the weekly reminder, and a plan's Add to calendar sheet (each entry with a Google
+   button beside its name and rule) */
+.remind > .sheet__lead, .remind > .overline { margin: 0; }
+.remind__plans { display: flex; flex-direction: column; gap: 8px; padding-top: 4px;
+  border-top: 1px solid var(--c-line); }
+.remind__plans > .overline { margin: 12px 0 0; }
+.pcal__row { gap: 8px; }
+.pcal__row .list-row__main { min-width: 0; }
+.pcal__row .btn { flex: none; }
 
 /* 1.3 Your own workouts (.sheet--workouts, Settings › Goals › My workouts, UX §7.25, ARCHITECTURE §10 D21): one sheet
    with three views — the list (.wo-list: a .list of .wo-item rows, each with Ride · Edit · Duplicate · Delete), the

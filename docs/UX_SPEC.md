@@ -2548,7 +2548,7 @@ The Settings tab stays current.
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
 | Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of riding, plus the time you spend exercising in workouts (rests don't count)." (2.0; no WHO attribution for mixed minutes, PLAN §4.13) |
 | | Strength days a week | `.num-stepper` sheet, 0 reads Off (2.1, D38; `goals.strengthDays`); shown once a strength workout exists, whatever the goal, so Off stays reachable | 0–7 | 2 | "Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week." Value `unit.days` or `common.off` |
-| | Ride reminders | sheet "Ride reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
+| | Workout reminders | sheet "Workout reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | Bike rides | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
 | | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
@@ -2669,8 +2669,8 @@ Opened from Settings › Bike rides › Ride screen. One sheet, title `layout.ti
   footer fit without scrolling. In small boxes the icon sits above the name, so no word breaks at 360 px. Short
   windows (§3.14) use the same tighter schematic in their bottom sheet.
 
-#### 5.7.2 Ride reminders (`.sheet--remind`; §7.21, ARCHITECTURE §10 D17)
-Opened from Settings › Goals › Ride reminders: one sheet, title `set.goals.reminders`, prefilled with the saved choice
+#### 5.7.2 Workout reminders (`.sheet--remind`; §7.21, ARCHITECTURE §10 D17)
+(2.4 names it Workout reminders; 2.9.0 adds the plans, §7.51.) Opened from Settings › Goals › Workout reminders: one sheet, title `set.goals.reminders`, prefilled with the saved choice
 (`goals.reminders`; before the first one: no day, 18:00). Top to bottom:
 - **Days:** the label `remind.days` (`.field__label`) names a `role="group"` `.remind__days` of seven `.chip`s
   (multi-select, `aria-pressed`), Monday first, with the short day names of `DATE_LOCALE` ("Mon" … "Sun"; each chip's
@@ -3896,7 +3896,7 @@ backup), focus moves on to the next card (the reminder, else the week card; on S
 everything" row).
 Nothing is announced (the backup's toast is a status as always), nothing moves.
 
-### 7.21 Ride reminders (ARCHITECTURE §10 D17; Settings › Goals, §5.7.2)
+### 7.21 Workout reminders (ARCHITECTURE §10 D17; Settings › Goals, §5.7.2)
 A web app can't reliably wake itself up to notify (a closed web app runs no code, and Momentum has no server to push
 from), so Momentum never reminds by itself: it hands **one weekly event** to the rider's calendar, which reminds while
 Momentum is closed. The pure `js/core/calendar.js` builds both forms from the same event.
@@ -5381,7 +5381,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
 | You › Heart-rate zones | Profile › 8 | | Bike › {bike name} | Bike & heart-rate strap › 1 |
 | You › FTP | Bike rides › 1 | | Bike › Knob levels | Bike & heart-rate strap › 2 |
 | Goals › Weekly goal | Goals › 1 | | Bike › Power | Bike & heart-rate strap › 3 |
-| Goals › Ride reminders | Goals › 3 | | Bike › Power calibration | Bike & heart-rate strap › 4 |
+| Goals › Workout reminders | Goals › 3 | | Bike › Power calibration | Bike & heart-rate strap › 4 |
 | Goals › My workouts | Workouts › My workouts | | Bike › Speed | Bike & heart-rate strap › 5 |
 | Goals › Training plan | Workouts › Plans | | Bike › Calories from | Bike & heart-rate strap › 6 |
 | Riding › Start automatically when I pedal | Bike rides › 2 | | Bike › Demo bike | Bike & heart-rate strap › 7 |
@@ -5602,6 +5602,37 @@ counts **counted workouts** only (≥ 3 done sets, never demo: PLAN §3.10) and 
 - **The year page** (#/year): a **Strength** card after Totals when the year has a counted workout — Workouts, Reps,
   Weight lifted ("850 kg" under a tonne, then "12.3 t"; "1102 lb" / "5.5 tons" for imperial riders, a dash for none)
   and Longest hold ("2:15"). A year still needs a ride to have a page.
+
+### 7.51 Workout reminders and ready-made plans (2.9.0)
+PLAN feature 19 (the rest of 2.4 H3) and feature 20 (2.4 H4, decision row 10), lean: both build on My plans (§7.46).
+
+- **Workout reminders** (Settings › Goals, the row 1.x called Ride reminders): the sheet keeps the weekly reminder
+  (days, time, Google Calendar or an .ics file; the event is now "Time for Momentum") and adds **From your plans**:
+  each plan that is on and has entries ("My week · 3 entries"; 2.4.0's My week is such a plan). A row opens that
+  plan's **Add to calendar** sheet, which a plan's ⋯ menu opens too.
+- **Add to calendar:** Time (the weekly reminder's, else 18:00) · each entry that has a day from today on, with its
+  rule in words and a Google button (one event a link: Google takes one event at a time) · **All in one file (.ics)**
+  (every entry an event, for any calendar app; the toast says where the file went). Each entry becomes one repeating
+  event with its own rule (`js/core/calendar.js` `ruleRrule`: DAILY, WEEKLY with BYDAY and WKST=MO, MONTHLY on the
+  date or "1FR", YEARLY, INTERVAL, UNTIL or COUNT), starting on its first day from today (a rule that ends after N
+  times keeps the times still to come), at the chosen time, as long as its workout (rounded up to 5 min, 15 min to
+  4 h). Title "Core 10 · Momentum", the alarm at the start. Changing the plan later does not change the calendar.
+- **Ready-made plans** (`js/core/ready-plans.js`): **Stronger legs for cycling** — 6 weeks, 4 days a week, rides and
+  strength days alternating: Steady 30 and Cadence builder (weeks 1–3), Endurance 45 and Hill repeats (4–6); Legs and
+  glutes (1–2), Band lower body (3–4), Dumbbell full body (5–6); Core 10 on the second strength day. **Strength
+  basics** — 4 weeks, 3 days a week, no bike: Full body circuit · Core 10 · Legs and glutes, one more round in weeks
+  3–4. They follow the four ride plans in the Training plans sheet (without the bike only Strength basics), each with
+  its weeks, Starts, Training days (exactly as many as it has days a week) and "First day: …"; Share and QR code
+  send it by id (kind `p`; an older app says it needs a newer Momentum). A strength day whose workout needs
+  equipment My equipment lacks takes Legs and glutes.
+- **Start this plan** makes it a plan of yours named after it: one weekly entry per day of the week and stretch of
+  weeks, ending after that many weeks; the first picked day from the start gets the plan's first day. Up next, the
+  plan page, sharing (kind `m`; an entry's extra round travels as `mo`, an older app drops it) and the calendar then
+  work as on any plan of yours; a missed day moves nothing, and it runs beside a ride plan. "One more round" (an
+  entry's `more`, 1–3) adds rounds to each main block, or a set to each exercise of a Sets block (a ladder and AMRAP
+  stay), and reads "Full body circuit · one more round".
+- The ride plan page has **All plans** (back to the list); a ride plan cannot start while another one runs ("You
+  follow {name}. Stop it first …").
 
 ## 8. Feedback events
 
@@ -6167,8 +6198,8 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `remind.google` / `remind.ics` | Add to Google Calendar / Other calendar (.ics file) |
 | `remind.note` | Your calendar sends the reminders. Momentum can't remind you by itself while it's closed. |
 | `remind.change` | Changing the days or time adds a new event: delete the old one in your calendar. |
-| `remind.saved` / `remind.file` | Saved to Downloads. Open the file to add the reminders to your calendar. / momentum-ride-reminders.ics |
-| `remind.event.title` / `.details` / `.alarm` | Ride with Momentum / Open Momentum: {url} / Time to ride |
+| `remind.saved` / `remind.file` | Saved to Downloads. Open the file to add the reminders to your calendar. / momentum-reminders.ics |
+| `remind.event.title` / `.details` / `.alarm` | Time for Momentum / Open Momentum: {url} / Time to move |
 | `set.autolap.off` / `.5min` / `.10min` / `.5km` / `.10km` | Off / Every 5 min / Every 10 min / Every 5 km / Every 10 km |
 | `set.applyNext` | Changes apply to your next ride. |
 | `set.riding.layout.auto` / `set.riding.layout.custom` | Automatic / Custom |
@@ -6385,7 +6416,7 @@ Ride home and the toasts:
 | `plan.get-faster.name` / `.short` / `.desc` | Get faster / Get faster / Two hard interval workouts a week, with a steady ride between them. |
 | `plan.wo.steady` / `.easy` | Steady {n} min / Easy {n} min |
 | `plan.wo.steadyNote` / `.easyNote` | Keep pedalling for {n} minutes at a pace you could talk at. / An easy {n} minutes, with the knob a little lighter than usual. |
-| `plan.lead` | A plan picks your rides for 4 to 8 weeks, on the days you choose. |
+| `plan.lead` | A plan lays out your rides, or rides and workouts, for 4 to 8 weeks, on the days you choose. |
 | `plan.facts` (`.one`) | {weeks} weeks · {n} rides a week (`.one`: {weeks} weeks · 1 ride a week) |
 | `plan.weekN` | Week {n} |
 | `plan.start.when` / `.days` | Starts / Riding days |
@@ -6409,6 +6440,23 @@ Ride home and the toasts:
 | `plan.end.another` / `.close` | Choose another plan / Close the finished plan |
 | `plan.toast.set` / `.skipped` | Today's ride: {name} / Skipped: {name} |
 | `plan.toast.done` / `.finished` | Plan ride {n} of {total} done. / Training plan complete! |
+
+2.9.0, the ready-made mixed plans (`js/core/ready-plans.js`, §7.51): they follow the ride plans in the list (only
+Strength basics without the bike), and "Start this plan" makes them a plan of yours.
+
+| Key | Text |
+|---|---|
+| `plan.legs-cycling.name` / `plan.legs-cycling.short` | Stronger legs for cycling / Stronger legs |
+| `plan.legs-cycling.desc` | Two rides and two strength days a week: steady rides that grow longer and harder, legs and glutes, then bands and dumbbells, and core. |
+| `plan.strength-basics.name` / `plan.strength-basics.short` | Strength basics / Strength basics |
+| `plan.strength-basics.desc` | Three short workouts a week, no bike needed: full body, core, and legs and glutes, with one more round from week 3. |
+| `plan.ready.moreWeeks` | {weeks} · one more round |
+| `plan.ready.leadNoBike` | A ready-made plan lays out your workouts for a few weeks, on the days you choose. |
+| `plan.ready.facts` / `plan.ready.weeksN` | {weeks} weeks · {n} days a week / Weeks {from}–{to} |
+| `plan.ready.days` / `plan.ready.first` | Training days / First day: {date}. |
+| `plan.ready.busy` | You follow {name}. Stop it first to start another ride plan. |
+| `plan.ready.needsBike` / `plan.ready.added` | This plan has rides, so it needs the bike. / “{name}” is in your plans. |
+| `plan.ready.note` | It becomes one of your plans: Up next shows each day's workout, and you can change it, share it or put it in your calendar. A missed day moves nothing. |
 
 ### 9.18 Coach pick (1.3, §7.27)
 
@@ -7529,6 +7577,13 @@ Keys `srew.*`: the strength badge groups (`srew.group.*`), their badge names (`s
 summary's "{n} workouts so far" and the year's Strength card (`srew.year.*`, "{n} t", "{n} tons"); the explanation
 `explain.workoutChallenge.*` (§9.6). FR *tu* (« Séances du mois », « Poids soulevé », « Tenue de {n} minutes »), DE *du*
 („Workouts im Monat“, „Gehobenes Gewicht“, „{n} Minuten gehalten“). Rules: §7.50.
+
+### 9.41 Workout reminders and ready-made plans (2.9.0)
+Keys `rplan.*` (the Workout reminders sheet's lead, "Every week", "From your plans", "{n} entries", the line
+without a plan), `pcal.*` (a plan's Add to calendar sheet: its title, lead, "All in one file (.ics)", Google, the
+empty line, the change note, the toast, the file name, each event's title "{name} · Momentum" and alarm "Time for
+{name}"), `plan.ready.more` ("{name} · one more round") and the `plan.*` keys of the two ready-made plans (§9.17). FR *tu*
+(« Rappels de séance », « Ajouter à l’agenda »), DE *du* („Workout-Erinnerungen“, „In den Kalender“). Rules: §7.51.
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

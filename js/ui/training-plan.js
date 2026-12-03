@@ -14,6 +14,13 @@ import {
   noonOf, parseDayKey, parseSessionKey, planById, planShape, planStatus, plannedDays, sessionWorkout,
 } from '../core/plans.js';
 import { reminderDays } from './reminders.js';
+import { libraryWorkout } from '../core/workouts.js';
+import { strengthWorkoutById } from '../core/strength-library.js';
+import { putPlan } from '../core/my-plans.js';
+import {
+  READY_PLANS, readyDefaultDays, readyPlanById, readyShape, readyStretches, readyToMyPlan, slotDays,
+} from '../core/ready-plans.js';
+import { missingEquipment, workoutEquipment } from './workouts-model.js';
 
 const DAY_MS = 86_400_000;
 const START_AHEAD_DAYS = 60;                 // the first day can be picked up to two months ahead
@@ -24,6 +31,61 @@ let seq = 0;
 
 /** A plan's name from strings.js (`plan.<id>.name`; `.short` is the Settings row's, `.desc` its line). @param {string} id */
 export const planName = (id) => t(`plan.${id}.name`);
+
+/**
+ * 2.9.0: the plans the sheet lists — the ride plans (with the bike), then the ready-made mixed plans (Strength basics
+ * also without the bike) — as { id, ready, weeks, perWeek }.
+ * @param {boolean} bikeOn settings.activities.bike !== false
+ */
+export function listedPlans(bikeOn = true) {
+  return [
+    ...(bikeOn ? PLANS.map((p) => ({ id: p.id, ready: false, ...planShape(p) })) : []),
+    ...READY_PLANS.filter((p) => bikeOn || !p.bike).map((p) => ({ id: p.id, ready: true, ...readyShape(p) })),
+  ];
+}
+
+/** "6 weeks · 4 rides a week", or for a ready-made plan "6 weeks · 4 days a week". */
+export function planFacts(row) {
+  return t(row.ready ? 'plan.ready.facts' : 'plan.facts', { weeks: row.weeks, n: row.perWeek });
+}
+
+/** A ready-made plan's day in words: a strength workout's name (with "one more round"), a bike workout's. */
+export function readyDayName(what) {
+  if (what?.type === 'bike') return libraryWorkout(what.id, t)?.name ?? what.id;
+  const name = t(`sw.${what?.id}.name`);
+  return what?.more ? t('plan.ready.more', { name }) : name;
+}
+
+/**
+ * The first day on or after `startKey` that falls on the weekday `code` (noon), or null.
+ * @param {string} startKey 'YYYY-MM-DD'
+ * @param {string} code weekday code
+ */
+export function firstSlot(startKey, code) {
+  const from = parseDayKey(startKey);
+  const want = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'].indexOf(code);
+  if (!from || want < 0) return null;
+  for (let k = 0; k < 7; k += 1) {
+    const d = addDays(from, k);
+    if (d.getDay() === want) return d;
+  }
+  return null;
+}
+
+/**
+ * A ready-made plan's overview: its stretches of weeks, "Weeks 1–2" / "Week 3", each with its days in order.
+ * @param {{ weeks: object[][] }} p
+ * @returns {{ title: string, rides: string }[]}
+ */
+export function readyOverview(p) {
+  return readyStretches(p).map((s) => {
+    const title = s.from === s.to ? t('plan.weekN', { n: s.from }) : t('plan.ready.weeksN', { from: s.from, to: s.to });
+    // every day one more round: said once, in the title ("Weeks 3–4 · one more round")
+    const more = s.days.length > 0 && s.days.every((d) => d.more > 0);
+    return { title: more ? t('plan.ready.moreWeeks', { weeks: title }) : title,
+      rides: s.days.map((d) => readyDayName(more ? { ...d, more: 0 } : d)).join(' · ') };
+  });
+}
 
 /**
  * A day in words, relative to `now`: "today", "tomorrow", the weekday within the week ("Thursday"), else a short date
@@ -412,23 +474,127 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   };
 
   // ---- the plans ----
+  const bike = () => ctx.settings?.activities?.bike !== false;
   const showList = ({ plan: focusPlan = null, first = false } = {}) => {
     s.view = 'list';
-    const rows = PLANS.map((p) => {
-      const shape = planShape(p);
-      return h('button', { class: 'list-row', type: 'button', dataset: { fk: `plan-${p.id}`, plan: p.id },
-        onClick: () => showOverview(p.id) },
-      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, planName(p.id)),
-        h('span', { class: 'list-row__sub' }, t('plan.facts', { weeks: shape.weeks, n: shape.perWeek })),
-        h('span', { class: 'list-row__sub' }, t(`plan.${p.id}.desc`))),
-      icon('chevron-right', 'list-row__chev'));
+    const rows = listedPlans(bike()).map((row) => h('button', { class: 'list-row', type: 'button',
+      dataset: { fk: `plan-${row.id}`, plan: row.id },
+      // the plan you follow opens its page; 2.9.0 the ready-made plans their own overview
+      onClick: () => (row.id === plan()?.id && following() ? showPlan('[data-fk="title"]') : showOverview(row.id)) },
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, planName(row.id)),
+      h('span', { class: 'list-row__sub' }, planFacts(row)),
+      h('span', { class: 'list-row__sub' }, t(`plan.${row.id}.desc`))),
+    icon('chevron-right', 'list-row__chev')));
+    show([h('p', { class: 'plan__lead' }, t(bike() ? 'plan.lead' : 'plan.ready.leadNoBike')), h('div', { class: 'list' }, rows)],
+      [], focusPlan ? `[data-plan="${focusPlan}"]` : first ? '.list-row' : null);
+  };
+
+  // ---- 2.9.0: a ready-made mixed plan, before it starts: it becomes a plan of yours ----
+  const fits = (id) => {
+    const w = strengthWorkoutById(id);
+    return !w || missingEquipment(workoutEquipment(w), ctx.library?.get?.()?.equipment ?? null).length === 0;
+  };
+  const showReady = (planId) => {
+    const p = readyPlanById(planId);
+    s.view = 'overview';
+    if (s.planId !== planId) s.days = null;
+    s.planId = planId;
+    const shape = readyShape(p);
+    const range = startRange(Date.now());
+    s.days ??= new Set(readyDefaultDays(p));
+    const dateId = `plan-start-${id}`;
+    const daysId = `plan-days-${id}`;
+    const hintId = `plan-hint-${id}`;
+    const blocked = p.bike && !bike();
+    const date = h('input', { class: 'input', id: dateId, type: 'date', value: s.start ?? range.value, min: range.min,
+      max: range.max, dataset: { fk: 'start' } });
+    const firstText = h('span');
+    const first = h('p', { class: 'dq plan__first' }, icon('calendar'), firstText);
+    const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'go' } },
+      icon('play', 'ic--fill'), t('plan.start.go'));
+    const startKey = () => {
+      const today = dayKey(Date.now());
+      return date.value && date.value > today ? date.value : today;   // a day in the past starts today
+    };
+    const sync = () => {
+      s.start = date.value;
+      const days = slotDays(startKey(), s.days);
+      const ok = !blocked && !!parseDayKey(date.value) && days.length === shape.perWeek;
+      go.disabled = !ok;
+      first.hidden = !ok;
+      firstText.textContent = ok ? t('plan.ready.first', { date: longDay(firstSlot(startKey(), days[0])) }) : '';
+    };
+    const chips = reminderDays().map((d) => {
+      const chip = h('button', { class: 'chip', type: 'button', 'aria-label': d.long, dataset: { fk: `day-${d.code}` },
+        aria: { pressed: String(s.days.has(d.code)) } }, d.short);
+      chip.addEventListener('click', () => {
+        if (s.days.has(d.code)) s.days.delete(d.code);
+        else s.days.add(d.code);
+        chip.setAttribute('aria-pressed', String(s.days.has(d.code)));
+        sync();
+      });
+      return chip;
     });
-    show([h('p', { class: 'plan__lead' }, t('plan.lead')), h('div', { class: 'list' }, rows)], [],
-      focusPlan ? `[data-plan="${focusPlan}"]` : first ? '.list-row' : null);
+    date.addEventListener('input', sync);
+    date.addEventListener('change', sync);
+    go.addEventListener('click', async () => {
+      if (go.disabled) return;
+      go.disabled = true;
+      let made = null;
+      let full = false;
+      try {
+        await ctx.library.update((lib) => {
+          const list = lib.plans ?? [];
+          const mine = readyToMyPlan(planId, { now: Date.now(), name: planName(planId), start: startKey(), days: s.days,
+            fits, taken: list.map((x) => x?.id), names: list.map((x) => x?.name).filter((n) => typeof n === 'string') });
+          const r = mine ? putPlan(list, mine) : { saved: false };
+          full = !!mine && !r.saved;
+          if (r.saved) {
+            lib.plans = r.list;
+            made = mine;
+          }
+        });
+      } catch (err) {
+        console.warn('[plans] ready-made plan not saved', err);
+        ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+        sync();
+        return;
+      }
+      if (!made) {
+        ctx.ui?.toast?.(t(full ? 'myplan.full' : 'err.generic'), { kind: 'warn' });
+        sync();
+        return;
+      }
+      close?.();
+      ctx.ui?.toast?.(t('plan.ready.added', { name: made.name }), { icon: 'check' });
+      ctx.router?.go?.(`#/myplan/${encodeURIComponent(made.id)}`);
+    });
+    sync();
+    show([
+      h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: planId })), title(planName(planId)),
+        h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
+          dataset: { fk: 'plan-menu' }, onClick: () => import('./workout-picker.js')
+            .then((m) => m.openShareMenu(ctx, { title: planName(planId), kind: 'p', planId })) }, icon('more'))),
+      h('p', { class: 'plan__sub' }, planFacts({ ready: true, ...shape })),
+      h('p', { class: 'plan__lead' }, t(`plan.${planId}.desc`)),
+      h('div', { class: 'plan-weeks' }, readyOverview(p).map((w) => h('div', { class: 'plan-week' },
+        h('h4', { class: 'plan-week__title' }, w.title), h('p', { class: 'plan-week__rides' }, w.rides)))),
+      blocked && h('p', { class: 'dq' }, icon('info'), h('span', null, t('plan.ready.needsBike'))),
+      h('div', { class: 'field' }, h('label', { class: 'field__label', for: dateId }, t('plan.start.when')), date),
+      h('div', { class: 'field' }, h('span', { class: 'field__label', id: daysId }, t('plan.ready.days')),
+        h('div', { class: 'plan-days', role: 'group', 'aria-labelledby': daysId, 'aria-describedby': hintId }, chips),
+        h('p', { class: 'field__hint', id: hintId }, t('plan.start.daysHint', { n: shape.perWeek }))),
+      first,
+      h('p', { class: 'dq' }, icon('info'), h('span', null, t('plan.ready.note'))),
+    ], [go], '[data-fk="title"]');
   };
 
   // ---- one plan, before it starts ----
   const showOverview = (planId) => {
+    if (readyPlanById(planId)) {
+      showReady(planId);
+      return;
+    }
     const p = planById(planId);
     if (!p) {
       showList({ first: true });
@@ -449,9 +615,12 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
     const first = h('p', { class: 'dq plan__first' }, icon('calendar'), firstText);
     const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'go' } },
       icon('play', 'ic--fill'), t('plan.start.go'));
+    // 2.9.0: the list can be reached while another plan runs; only one ride plan at a time (Stop it first)
+    const busy = !!following() && following().id !== planId
+      && !planStatus(following(), plan(), { now: Date.now(), rides: s.rides }).finished;
     const sync = () => {
       s.start = date.value;
-      const choice = startChoice(planId, { start: date.value, days: s.days, now: Date.now() });
+      const choice = busy ? null : startChoice(planId, { start: date.value, days: s.days, now: Date.now() });
       go.disabled = !choice;
       first.hidden = !choice;
       firstText.textContent = choice ? t('plan.start.first', { date: longDay(choice.first) }) : '';
@@ -490,6 +659,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
         h('div', { class: 'plan-days', role: 'group', 'aria-labelledby': daysId, 'aria-describedby': hintId }, chips),
         h('p', { class: 'field__hint', id: hintId }, t('plan.start.daysHint', { n: shape.perWeek }))),
       first,
+      busy && h('p', { class: 'dq' }, icon('info'), h('span', null, t('plan.ready.busy', { name: planName(plan().id) }))),
     ], [go], '[data-fk="title"]');
   };
 
@@ -534,7 +704,8 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
     const when = st.today ? t('plan.today') : t('plan.nextDay', { day: dayWord(next.due, Date.now()) });
     const where = t('plan.ride', { week: next.week, n: next.n, count: next.count });
     show([
-      h('div', { class: 'plan__head' }, title(planName(p.id))),
+      // 2.9.0: "All plans" — the ready-made plans are there too, and they run beside this one
+      h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: p.id })), title(planName(p.id))),
       h('p', { class: 'plan__sub' }, t('plan.page.progress', { week: st.week, weeks: st.weeks, done: st.done,
         total: st.total })),
       h('div', { class: ['plan-next', st.today && 'is-today'] },
@@ -568,7 +739,8 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   };
   if (typeof ctx.events?.on === 'function') s.offs.push(ctx.events.on('settings', onSettings));
 
-  if (view !== 'list' && following()) showPlan();
+  if (planId && readyPlanById(planId)) showReady(planId);   // 2.9.0: a ready-made plan (shared, or its row)
+  else if (view !== 'list' && following()) showPlan();
   else if (planId && planById(planId)) showOverview(planId);   // 2.3.4: a shared plan's "See the plan"
   else showList();
   const open = openSheet ?? ((content, opts) => ctx.ui.sheet(content, opts));

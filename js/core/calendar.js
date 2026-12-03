@@ -5,6 +5,7 @@
 // the caller (the copy lives in js/ui/strings.js).
 
 import { OPTIONS, reminderTime } from './settings.js';
+import { addDays as addDayKeys, dayNum, ruleDays, validateRule } from './my-plans.js';   // 2.9.0 plans to the calendar
 
 /** RFC 5545 BYDAY codes, Monday first: the order stored in settings, shown in the sheet and written into the rule. */
 export const WEEK_DAYS = OPTIONS.reminderDays;
@@ -20,7 +21,8 @@ export const ICS_MIME = 'text/calendar;charset=utf-8';
 
 const JS_DAY = Object.freeze({ SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 });   // Date#getDay()
 const FOLD_OCTETS = 75;                                                                // RFC 5545 §3.1
-const PRODID = '-//Momentum//Ride reminders//EN';
+const PRODID = '-//Momentum//Workout reminders//EN';
+const KEY_YEARS = 5;   // 2.9.0: how far ahead a plan entry's next day is looked for (a rule every 2 or 3 years)
 
 /**
  * The chosen days in Monday-first order, each once; anything that is not a BYDAY code is dropped.
@@ -173,17 +175,103 @@ export function foldLine(line) {
  */
 export function icsText(reminders, { now, uid, title, details, alarm, url = '' } = {}) {
   const ev = reminderEvent(reminders, now);
+  return ev ? icsEvents([{ ...ev, uid, title, details, alarm }], { now, url }) : null;
+}
+
+/**
+ * 2.9.0: an .ics file of several events (a plan's entries, or the weekly reminder): one VEVENT each, with its UID,
+ * floating start and end, its RRULE when it repeats, title, details, the app's address and a display alarm at its
+ * start. CRLF line endings, folded lines, escaped text.
+ * @param {{ start: string, end: string, rule?: string, uid: string, title: string, details: string,
+ *   alarm: string }[]} events
+ * @param {{ now: Date|number, url?: string }} opts
+ * @returns {string|null} null without an event or a valid `now`
+ */
+export function icsEvents(events, { now, url = '' } = {}) {
   const stamp = utcStamp(now);
-  if (!ev || !stamp) return null;
-  const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:${PRODID}`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    `UID:${escapeText(uid)}`, `DTSTAMP:${stamp}`, `DTSTART:${ev.start}`, `DTEND:${ev.end}`, `RRULE:${ev.rule}`,
-    `SUMMARY:${escapeText(title)}`, `DESCRIPTION:${escapeText(details)}`, url ? `URL:${url}` : null,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(alarm)}`, 'TRIGGER:PT0S', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR',
-  ];
+  const list = Array.isArray(events) ? events.filter((e) => e?.start && e?.end) : [];
+  if (!list.length || !stamp) return null;
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:${PRODID}`, 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
+  for (const ev of list) {
+    lines.push('BEGIN:VEVENT',
+      `UID:${escapeText(ev.uid)}`, `DTSTAMP:${stamp}`, `DTSTART:${ev.start}`, `DTEND:${ev.end}`,
+      ev.rule ? `RRULE:${ev.rule}` : null,
+      `SUMMARY:${escapeText(ev.title)}`, `DESCRIPTION:${escapeText(ev.details)}`, url ? `URL:${url}` : null,
+      'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escapeText(ev.alarm)}`, 'TRIGGER:PT0S', 'END:VALARM',
+      'END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
   return `${lines.filter((l) => l !== null).map(foldLine).join('\r\n')}\r\n`;
+}
+
+// ---- 2.9.0: a plan's entries to the calendar --------------------------------------------------------------------
+
+/**
+ * A plan entry's repeat rule (js/core/my-plans.js) as an RFC 5545 RRULE: DAILY / WEEKLY (BYDAY, WKST=MO: My plans
+ * counts weeks from Monday) / MONTHLY (BYMONTHDAY, or BYDAY=1FR for "the first Friday") / YEARLY, INTERVAL when not 1,
+ * UNTIL (floating, the last day's end) or COUNT. '' for a one-off. `count` replaces the rule's own (the times left).
+ * @param {import('./my-plans.js').Rule} rule validated
+ * @param {{ count?: number|null }} [opts]
+ * @returns {string}
+ */
+export function ruleRrule(rule, { count = rule?.count ?? null } = {}) {
+  if (!rule || rule.freq === 'once') return '';
+  const freq = { day: 'DAILY', week: 'WEEKLY', month: 'MONTHLY', year: 'YEARLY' }[rule.freq];
+  if (!freq) return '';
+  const parts = [`FREQ=${freq}`];
+  if (rule.every > 1) parts.push(`INTERVAL=${rule.every}`);
+  if (rule.freq === 'week') parts.push(`BYDAY=${orderedDays(rule.days).join(',')}`, 'WKST=MO');
+  if (rule.freq === 'month') {
+    const d = Number(rule.start.slice(8));
+    if (rule.monthBy === 'weekday') {
+      const wd = WEEK_DAYS[(((dayNum(rule.start) + 3) % 7) + 7) % 7];   // 1970-01-01 was a Thursday
+      parts.push(`BYDAY=${Math.ceil(d / 7)}${wd}`);
+    } else parts.push(`BYMONTHDAY=${d}`);
+  }
+  if (rule.end === 'on' && rule.until) parts.push(`UNTIL=${rule.until.replaceAll('-', '')}T235959`);
+  if (rule.end === 'after' && Number.isInteger(count) && count > 0) parts.push(`COUNT=${count}`);
+  return parts.join(';');
+}
+
+/**
+ * One plan entry as a calendar event from `fromKey` on: it starts on the entry's first day from then (an earlier
+ * start would fill the calendar's past), at `time`, lasts `minutes`, and repeats by its rule — a rule that ends after
+ * N times keeps the times still to come. Null when the entry has no day left (up to 5 years ahead) or no valid time.
+ * @param {import('./my-plans.js').Rule} rule
+ * @param {{ fromKey: string, time: string, minutes?: number }} opts
+ * @returns {{ start: string, end: string, rule: string, first: string } | null} first: the first day ('YYYY-MM-DD')
+ */
+export function entryEvent(rule, { fromKey, time, minutes = EVENT_MINUTES } = {}) {
+  const r = validateRule(rule);
+  const hm = parseTime(time);
+  const far = addDayKeys(fromKey, 366 * KEY_YEARS);
+  if (!r || !hm || !far) return null;
+  const first = ruleDays(r, fromKey, far, { limit: 1 })[0];
+  if (!first) return null;
+  let count = r.count;
+  if (r.end === 'after') {
+    const before = dayNum(first) > dayNum(r.start) ? ruleDays(r, r.start, addDayKeys(first, -1)).length : 0;
+    count = r.count - before;
+    if (count <= 0) return null;
+  }
+  const [year, month, day] = first.split('-').map(Number);
+  const at = { year, month, day, hour: hm.hour, minute: hm.minute };
+  const len = Number.isFinite(minutes) && minutes > 0 ? Math.round(minutes) : EVENT_MINUTES;
+  return { start: floatingStamp(at), end: floatingStamp(addMinutes(at, len)), rule: ruleRrule(r, { count }), first };
+}
+
+/**
+ * Google Calendar "create event" link for one event (a plan entry): its title, floating start and end, its RRULE when
+ * it repeats, and details.
+ * @param {{ start: string, end: string, rule?: string }} ev entryEvent()
+ * @param {{ title: string, details: string }} texts
+ * @returns {string|null}
+ */
+export function googleEventUrl(ev, { title, details } = {}) {
+  if (!ev?.start || !ev?.end) return null;
+  const params = [['action', 'TEMPLATE'], ['text', title], ['dates', `${ev.start}/${ev.end}`],
+    ...(ev.rule ? [['recur', `RRULE:${ev.rule}`]] : []), ['details', details]];
+  return `${GOOGLE_RENDER_URL}?${params.map(([k, v]) => `${k}=${encodeURIComponent(String(v ?? ''))}`).join('&')}`;
 }
 
 /**

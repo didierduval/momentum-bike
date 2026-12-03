@@ -62,7 +62,7 @@ Language.
 ## Alerts, reminders, split screen, floating numbers and colours
 
 - **Interval alerts:** in **Settings → Sound, voice & alerts**, choose an alert every so many minutes and/or every so many km (or mi). It can show on screen, play a sound, speak and vibrate. If you also turn on **Phone notification**, you still get it while you watch a video in another app. **Try the alert** shows you what it looks like.
-- **Ride reminders:** in **Settings → Goals → Ride reminders**, pick the days and the time. Then add them to **Google Calendar** or to another calendar (an .ics file). Your calendar sends the reminders, because Momentum can't do it while it's closed.
+- **Workout reminders:** in **Settings → Goals → Workout reminders**, pick the days and the time, or one of your plans. Then add them to **Google Calendar** or to another calendar (an .ics file). Your calendar sends the reminders, because Momentum can't do it while it's closed. A plan's ⋯ menu has **Add to calendar** too.
 - **Last week's recap:** from Monday, the Ride screen sums up last week until you close it. When a backup is due, it reminds you too.
 - **Split screen:** Momentum fits half of the screen (or a pop-up window), so you can ride next to a video app. The bike stays connected.
 - **Light theme:** in **Settings → General → Theme**, choose **Dark**, **Light** (easier to read in a bright room) or **Match phone**.

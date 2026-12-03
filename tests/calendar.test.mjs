@@ -28,7 +28,7 @@ const UX = read('docs/UX_SPEC.md');
 const APP = 'https://example.org/momentum/';
 const THU_19 = new Date(2026, 10, 26, 19, 0);          // Thursday 26 November 2026, 19:00 local time
 const MWF = Object.freeze({ days: ['MO', 'WE', 'FR'], time: '18:00' });
-const TEXTS = Object.freeze({ title: 'Ride with Momentum', details: `Open Momentum: ${APP}`, alarm: 'Time to ride' });
+const TEXTS = Object.freeze({ title: 'Time for Momentum', details: `Open Momentum: ${APP}`, alarm: 'Time to move' });
 const OFF = Object.freeze({ days: [], time: '18:00' });
 const octets = (s) => new TextEncoder().encode(s).length;
 const unfold = (text) => text.replace(/\r\n[ \t]/g, '');
@@ -96,14 +96,14 @@ test('weeklyRule and reminderEvent: BYDAY Monday first, each day once, unknown c
 
 test('googleCalendarUrl: the event template link, every value percent-encoded, floating dates, no time zone', () => {
   const url = googleCalendarUrl(MWF, { now: THU_19, ...TEXTS });
-  assert.equal(url, 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Ride%20with%20Momentum'
+  assert.equal(url, 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=Time%20for%20Momentum'
     + '&dates=20261127T180000%2F20261127T183000&recur=RRULE%3AFREQ%3DWEEKLY%3BBYDAY%3DMO%2CWE%2CFR'
     + '&details=Open%20Momentum%3A%20https%3A%2F%2Fexample.org%2Fmomentum%2F');
   const u = new URL(url);
   assert.equal(`${u.origin}${u.pathname}`, GOOGLE_RENDER_URL);
   assert.deepEqual([...u.searchParams.keys()], ['action', 'text', 'dates', 'recur', 'details']);
   assert.equal(u.searchParams.get('action'), 'TEMPLATE');
-  assert.equal(u.searchParams.get('text'), 'Ride with Momentum');
+  assert.equal(u.searchParams.get('text'), 'Time for Momentum');
   assert.equal(u.searchParams.get('dates'), '20261127T180000/20261127T183000');
   assert.equal(u.searchParams.get('recur'), 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR');
   assert.equal(u.searchParams.get('details'), `Open Momentum: ${APP}`);
@@ -124,11 +124,11 @@ test('icsText: one weekly VEVENT with an alarm at its start, floating times, CRL
   assert.ok(ics.endsWith('\r\n'), 'the last line ends with CRLF too');
   assert.doesNotMatch(ics.replace(/\r\n/g, ''), /[\r\n]/, 'every line break is CRLF');
   assert.deepEqual(unfold(ics).split('\r\n').slice(0, -1), [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Momentum//Ride reminders//EN', 'CALSCALE:GREGORIAN',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Momentum//Workout reminders//EN', 'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH', 'BEGIN:VEVENT', 'UID:sam-1@momentum', `DTSTAMP:${utcStamp(THU_19)}`,
     'DTSTART:20261127T180000', 'DTEND:20261127T183000', 'RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR',
-    'SUMMARY:Ride with Momentum', `DESCRIPTION:Open Momentum: ${APP}`, `URL:${APP}`,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Time to ride', 'TRIGGER:PT0S', 'END:VALARM',
+    'SUMMARY:Time for Momentum', `DESCRIPTION:Open Momentum: ${APP}`, `URL:${APP}`,
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Time to move', 'TRIGGER:PT0S', 'END:VALARM',
     'END:VEVENT', 'END:VCALENDAR']);
   assert.match(utcStamp(THU_19), /^\d{8}T\d{6}Z$/);
   assert.doesNotMatch(ics, /TZID|TIMEZONE|DTSTART:\S*Z|DTEND:\S*Z/, 'floating: no time zone anywhere');
@@ -182,7 +182,7 @@ test('appUrl and the event texts: the folder of the page, without query, hash or
   assert.equal(appUrl('not a url'), '');
   assert.equal(appUrl(undefined), '');
   assert.deepEqual(reminderTexts(`${APP}?db=x#/settings`),
-    { title: 'Ride with Momentum', details: `Open Momentum: ${APP}`, alarm: 'Time to ride', url: APP });
+    { title: 'Time for Momentum', details: `Open Momentum: ${APP}`, alarm: 'Time to move', url: APP });
 });
 
 test('privacy: the link and the file carry only the event and the app address', () => {
@@ -376,7 +376,7 @@ test('the sheet: a calendar button sends the event, saves the choice and closes;
   withSheetFakes((sheetFor, opened) => {
     // first time: no day, 18:00, both buttons disabled, one note
     const a = sheetFor(OFF);
-    assert.equal(a.opts.title, 'Ride reminders');
+    assert.equal(a.opts.title, 'Workout reminders');
     assert.equal(a.opts.cls, 'sheet--remind');
     assert.equal(a.chips.length, 7);
     assert.equal(a.pressed(), 'false,false,false,false,false,false,false');
@@ -411,7 +411,7 @@ test('the sheet: a calendar button sends the event, saves the choice and closes;
     tap(b.file);
     assert.equal(b.log.downloads.length, 1);
     const { text, name, mime } = b.log.downloads[0];
-    assert.deepEqual([name, mime], ['momentum-ride-reminders.ics', 'text/calendar;charset=utf-8']);
+    assert.deepEqual([name, mime], ['momentum-reminders.ics', 'text/calendar;charset=utf-8']);
     assert.match(unfold(text),
       /\r\nDTSTART:\d{8}T073000\r\nDTEND:\d{8}T080000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR\r\n/);
     assert.match(unfold(text), /\r\nUID:[0-9a-z-]+@momentum\r\n/);
@@ -481,8 +481,8 @@ test('copy: the reminder strings match UX_SPEC §5.7 and §9.10 word for word', 
   const title = STRINGS['set.goals.reminders'];
   assert.ok(s57.includes(`| | ${title} | sheet "${title}"`), '§5.7 row');
   assert.ok(s57.includes(`"${STRINGS['set.goals.reminders.help']}"`), '§5.7 help text');
-  assert.match(s57, /\n#### 5\.7\.\d Ride reminders \(`\.sheet--remind`/);
-  assert.match(UX, /\n### 7\.21 Ride reminders /);
+  assert.match(s57, /\n#### 5\.7\.\d Workout reminders \(`\.sheet--remind`/);
+  assert.match(UX, /\n### 7\.21 Workout reminders /);
   const used = [...read('js/ui/reminders.js').matchAll(/\bt\('([A-Za-z0-9_.]+)'/g)].map((m) => m[1]);
   assert.ok(used.length >= 12, `scanned ${used.length} keys`);
   for (const k of used) assert.equal(typeof STRINGS[k], 'string', k);

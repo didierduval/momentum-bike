@@ -23,7 +23,6 @@ import { t } from '../strings.js';
 import { CATALOGUE } from '../../core/exercises.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
 import { library as bikeLibraryOf, workoutGoal } from '../../core/workouts.js';
-import { PLANS } from '../../core/plans.js';
 import { isFull } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
@@ -32,7 +31,7 @@ import { openEquipmentSheet } from '../equipment-sheet.js';
 import { openMyExercises } from '../my-exercise-sheet.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
 import { openMyWorkouts } from '../workout-editor.js';
-import { openPlanSheet, planRowValue } from '../training-plan.js';
+import { listedPlans, openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { challengesSection } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
@@ -367,7 +366,8 @@ class WorkoutsView {
             onClick: () => createPlan(this.ctx) }, this.icon('plus'), t('myplan.new')),
           h('div', { class: 'list' }, this.navRow({ fk: 'plans', lead: this.thumb([], 'calendar'),
             title: t('wt.plans.title'),
-            sub: s.following ? planRowValue(plan) : t('wt.count.plans', { n: PLANS.length }),
+            sub: s.following ? planRowValue(plan) : t('wt.count.plans', {
+              n: listedPlans(this.ctx.settings?.activities?.bike !== false).length }),
             onClick: () => this.openPlans() }))));
       }
     }
