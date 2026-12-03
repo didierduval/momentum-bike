@@ -13,12 +13,13 @@ import { exerciseById, validateOwnExercise } from './exercises.js';
 import { newStrengthId, validateStrengthWorkout, STRENGTH_ID_RE } from './strength.js';
 import { strengthWorkoutById } from './strength-library.js';
 import { cleanName, isFull, uniqueName } from './strength-draft.js';
+import { cleanText, validateDefinition, validateResult, FC_LIMITS } from './friend-challenge.js';
 
 /** The envelope schema this app writes and reads. */
 export const ENVELOPE_VERSION = 1;
 
-/** Kinds this app can add (2.3: strength workouts) and kinds a later app may send. */
-export const SHARE_KINDS = Object.freeze(['w']);
+/** Kinds this app can add (2.3: strength workouts; 2.3.2: a challenge 'c' and a friend's result 'r'). */
+export const SHARE_KINDS = Object.freeze(['w', 'c', 'r']);
 
 /** The keys an envelope may hold, by level (the privacy guard). */
 export const ENVELOPE_KEYS = Object.freeze({
@@ -27,6 +28,8 @@ export const ENVELOPE_KEYS = Object.freeze({
   block: Object.freeze(['k', 'f', 'r', 'rr', 'x']),
   item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl']),
   ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no']),
+  c: Object.freeze(['id', 'n', 'f', 'u', 'md', 'x', 'mv', 'v', 'by']),   // 2.3.2: a challenge's d (PLAN §7.5)
+  r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
 });
 
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
@@ -74,6 +77,49 @@ export function workoutEnvelope(workout, { appVersion = '', lang = 'en', equipme
   if (typeof appVersion === 'string' && VERSION_RE.test(appVersion)) env.a = appVersion;
   env.l = typeof textLang === 'string' && LANG_RE.test(textLang) ? textLang : 'en';
   env.d = d;
+  assertPrivate(env);
+  return env;
+}
+
+/** The envelope's head: app id, schema, kind, the sender's app version, the language of the text inside. */
+function head(k, appVersion, lang) {
+  const env = { m: 'momentum', v: ENVELOPE_VERSION, k };
+  if (typeof appVersion === 'string' && VERSION_RE.test(appVersion)) env.a = appVersion;
+  env.l = typeof lang === 'string' && LANG_RE.test(lang) ? lang : 'en';
+  return env;
+}
+
+/**
+ * The envelope of a challenge to share (2.3.2; PLAN §7.5): its definition and, when typed, the sender's nickname
+ * (≤ 24; never the profile's name). Nothing else of the entry: no participant id, no friends, no values.
+ * @param {object} def a challenge definition (kv 'library'.challenges[].def)
+ * @param {{ appVersion?: string, lang?: string, by?: string }} [opts]
+ * @returns {object}
+ */
+export function challengeEnvelope(def, { appVersion = '', lang = 'en', by = '' } = {}) {
+  const v = validateDefinition({ ...def, by: undefined });
+  if (!v) throw new ShareError('invalid');
+  const d = { id: v.id, n: v.n, f: v.f, u: v.u, md: v.md, x: v.x };
+  if (v.mv) d.mv = v.mv;
+  if (v.v !== null) d.v = v.v;
+  const name = cleanText(by, FC_LIMITS.byLength);
+  if (name) d.by = name;
+  const env = { ...head('c', appVersion, lang), d };
+  assertPrivate(env);
+  return env;
+}
+
+/**
+ * The envelope of your result in a challenge (2.3.2): the challenge id, your participant id in it, the day it is
+ * "as of", the value and, when typed, your nickname.
+ * @param {object} entry your entry (kv 'library'.challenges[])
+ * @param {{ value: number, day: string, by?: string, appVersion?: string, lang?: string }} opts
+ * @returns {object}
+ */
+export function resultEnvelope(entry, { value, day, by = '', appVersion = '', lang = 'en' }) {
+  const r = validateResult({ c: entry?.def?.id, pid: entry?.pid, d: day, v: value, by });
+  if (!r) throw new ShareError('invalid');
+  const env = { ...head('r', appVersion, lang), d: r };
   assertPrivate(env);
   return env;
 }
@@ -127,6 +173,12 @@ function exerciseOut(x) {
  */
 export function assertPrivate(env) {
   const keysOk = (obj, allowed) => isObj(obj) && Object.keys(obj).every((k) => allowed.includes(k));
+  if ((env?.k === 'c' || env?.k === 'r') && keysOk(env, ENVELOPE_KEYS.top)) {
+    if (!keysOk(env.d, ENVELOPE_KEYS[env.k]) || Object.values(env.d).some((v) => isObj(v) || Array.isArray(v))) {
+      throw new ShareError('invalid');
+    }
+    return;
+  }
   const ok = keysOk(env, ENVELOPE_KEYS.top) && keysOk(env.d, ENVELOPE_KEYS.d)
     && (env.d.b ?? []).every((b) => keysOk(b, ENVELOPE_KEYS.block)
       && (b.x ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.item)))
@@ -146,9 +198,10 @@ export function assertPrivate(env) {
 
 /**
  * Check a decoded envelope: Momentum's ('app'), a schema this app reads ('version'), a kind it can add ('kind'; a
- * newer app's kind), a built-in it has ('version' for a newer app's built-in), a body ('invalid').
+ * newer app's kind), a built-in it has ('version' for a newer app's built-in), a body ('invalid'). 2.3.2: a challenge
+ * ('c', with `def` = validateDefinition) and a friend's result ('r', with `result` = validateResult).
  * @param {unknown} raw
- * @returns {{ kind: 'w', lib: string|null, lang: string, d: object }}
+ * @returns {{ kind: 'w'|'c'|'r', lib: string|null, lang: string, d: object, def?: object, result?: object }}
  */
 export function readEnvelope(raw) {
   if (!isObj(raw) || raw.m !== 'momentum') throw new ShareError('app');
@@ -157,6 +210,16 @@ export function readEnvelope(raw) {
   if (!SHARE_KINDS.includes(raw.k)) throw new ShareError('kind');
   if (!isObj(raw.d)) throw new ShareError('invalid');
   const lang = typeof raw.l === 'string' && LANG_RE.test(raw.l) ? raw.l : 'en';
+  if (raw.k === 'c') {
+    const def = validateDefinition(raw.d);
+    if (!def) throw new ShareError('invalid');
+    return { kind: 'c', lib: null, lang, d: raw.d, def };
+  }
+  if (raw.k === 'r') {
+    const result = validateResult(raw.d);
+    if (!result) throw new ShareError('invalid');
+    return { kind: 'r', lib: null, lang, d: raw.d, result };
+  }
   if (raw.d.lib !== undefined) {
     if (typeof raw.d.lib !== 'string' || !STRENGTH_ID_RE.test(raw.d.lib)) throw new ShareError('invalid');
     if (!strengthWorkoutById(raw.d.lib)) throw new ShareError('version');

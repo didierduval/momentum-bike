@@ -15,7 +15,7 @@
 // the ⋯ entries My equipment (its 2.1 sheet, ../equipment-sheet.js) and Your own exercises (../my-exercise-sheet.js),
 // "Only what I have" over the Library's strength rows and the catalogue (remembered on this phone), the rows' tag
 // "needs dumbbells", your own exercises in the catalogue (tagged Yours) with its ⋯, and the exercise sheet's "Add to
-// a workout…". Editor styles: css/editor.css.
+// a workout…". Editor styles: css/editor.css. 2.3.2 (H2): CHALLENGES before the Library (../friend-challenge.js).
 
 import { t } from '../strings.js';
 import { CATALOGUE } from '../../core/exercises.js';
@@ -32,6 +32,7 @@ import { openWorkoutsSheet } from '../workout-picker.js';
 import { openMyWorkouts } from '../workout-editor.js';
 import { openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
+import { challengesSection } from '../friend-challenge.js';
 import {
   bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
   filterByKind, fitsBasis, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
@@ -324,6 +325,7 @@ class WorkoutsView {
           this.newButton(),
           this.bikeButton()));
       } else if (s.id === 'library') {
+        parts.push(this.challenges());
         parts.push(h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-library' },
           this.sectionHead('wt.library', 'wt-library'),
           h('div', { class: 'list' },
@@ -351,7 +353,14 @@ class WorkoutsView {
             onClick: () => this.openPlans() }))));
       }
     }
+    if (!m.sections.some((s) => s.id === 'library')) parts.push(this.challenges());
     this.body.replaceChildren(...parts);
+  }
+
+  /** 2.3.2 (H2; UX §9.30): CHALLENGES, between your own workouts and the Library. */
+  challenges() {
+    return challengesSection(this.ctx, { head: (key, id) => this.sectionHead(key, id),
+      track: (close) => this.track(close) });
   }
 
   // ---- My workouts ----

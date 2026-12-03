@@ -3,7 +3,8 @@
 // encoded (js/core/share-code.js) into a link on the app's own address, handed to the Android share sheet, else copied,
 // else shown to copy by hand. Receiving: the code is decoded and checked, the workout built for this phone (new ids, a
 // unique name) and shown in this phone's language; nothing is saved without a tap on Add to my workouts, which adds a
-// new workout and never replaces one. Loaded lazily by js/app.js (openPendingShare) and the two menus.
+// new workout and never replaces one. Loaded lazily by js/app.js (openPendingShare) and the two menus. 2.3.2: a
+// challenge or a friend's result opens its own sheet (./friend-challenge.js); sendLink() sends both kinds.
 
 import { t } from './strings.js';
 import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION } from '../core/share-code.js';
@@ -18,7 +19,7 @@ const MAX_ROWS = 8;
 
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
 
-function uiLang(ctx) {
+export function uiLang(ctx) {
   const tag = ctx?.lang?.locale;
   return typeof tag === 'string' && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(tag) ? tag : 'en';
 }
@@ -59,11 +60,21 @@ export async function shareWorkout(ctx, workout) {
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
     return;
   }
-  const message = t('share.text', { name });
+  await sendLink(ctx, { title: name, message: t('share.text', { name }), link });
+}
+
+/**
+ * Hand a link to the Android share sheet, else copy it (a toast says so), else show a sheet to copy it by hand
+ * (2.3.2: shared by workouts and challenges).
+ * @param {object} ctx
+ * @param {{ title: string, message: string, link: string }} what
+ * @returns {Promise<void>}
+ */
+export async function sendLink(ctx, { title, message, link }) {
   const nav = globalThis.navigator;
   if (typeof nav?.share === 'function') {
     try {
-      await nav.share({ title: name, text: message, url: link });
+      await nav.share({ title, text: message, url: link });
       return;
     } catch (err) {
       if (err?.name === 'AbortError') return;   // the rider closed the share sheet
@@ -71,7 +82,8 @@ export async function shareWorkout(ctx, workout) {
     }
   }
   try {
-    await nav.clipboard.writeText(`${message}\n${link}`);
+    await nav.clipboard.writeText(`${message}
+${link}`);
     ctx?.ui?.toast?.(t('share.copied'), { icon: 'copy' });
     return;
   } catch {
@@ -99,6 +111,10 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
     env = readEnvelope(await decodeShare(code));
   } catch (err) {
     return refusal(ctx, errorKey(err));
+  }
+  if (env.kind === 'c' || env.kind === 'r') {   // 2.3.2: Join challenge · Update the standings
+    const fc = await import('./friend-challenge.js');
+    return fc.openChallengeLink(ctx, env, { note });
   }
   const build = (library) => sharedWorkout(env, { library, now: Date.now(), lang: uiLang(ctx),
     nameOf: (id) => t(`sw.${id}.name`), noteOf: (id) => t(`sw.${id}.note`), untitled: t('tab.workouts') });

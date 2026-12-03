@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.3.1';
+const VERSION = '2.3.2';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -162,6 +162,10 @@ const PRECACHE = [
   './js/ui/share.js',
   // 2.3.1 the release log (Settings › Help & info › What's new)
   './js/ui/release-log.js',
+  // 2.3.2 Challenges with friends (PLAN §7.5): the rules, the sheets and a challenge's page
+  './js/core/friend-challenge.js',
+  './js/ui/friend-challenge.js',
+  './js/ui/views/challenge.js',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',

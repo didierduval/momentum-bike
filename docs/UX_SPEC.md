@@ -7293,6 +7293,15 @@ Keys `share.*`: the Share row of a workout page's ⋯ (Android share sheet, else
 by hand), the add sheet a link opens ("Add this workout?" · name · About … min · exercises · Add to my workouts), its
 refusals (too long · damaged · needs a newer Momentum · no link) and the Paste a link box of Workouts ⋯.
 
+### 9.30 Challenges with friends (2.3.2)
+Keys `fch.*`: Workouts › CHALLENGES (one row per challenge: name, "1–7 Dec · 3 days left", then New challenge), the New
+challenge sheet (Name · What counts: reps of one exercise, active minutes or workouts · Exercise · How it works: Goal or
+Race · Target · Starts · Length 7 / 14 / 30 days; "Just for me" or "Create and share"), a challenge's page
+(#/challenge/<id>: your progress from this phone's own history with the 50 / 75 / 100 % medal marks, STANDINGS "as of
+Wed 2 Dec", Send my result, Share challenge, ⋯ Leave challenge), the send sheet (an optional nickname ≤ 24 typed there,
+never taken from the profile) and the sheets a link opens: "Join this challenge?" and "Update the standings?" with their
+refusals (not joined · your own result · an older one · 20 friends · damaged). Rules: js/core/friend-challenge.js.
+
 ### 9.31 Workouts only and the release log (2.3.1)
 Keys `nobike.*` and `set.nobike.*`: the last welcome screen's "I don't have an exercise bike" and the switch "I use an exercise bike" on
 Settings › Bike & heart-rate strap (off: no Ride tab, Workouts opens first, no bike connection at launch). Keys `rel.*`:

@@ -200,3 +200,30 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .sheet--releases .rel__head { margin: 0 0 6px; font-size: 15px; color: var(--c-text-1); }
 .sheet--releases .rel__lines { margin: 0; padding-left: 18px; color: var(--c-text-2); }
 .sheet--releases .rel__lines li + li { margin-top: 4px; }
+
+/* 2.3.2 Challenges with friends (UX §9.30): the Workouts section, the create and send sheets, a challenge's page */
+.fch-empty { margin: 0 0 8px; }
+.fch-form { display: flex; flex-direction: column; gap: 14px; }
+.fch-form .field[hidden] { display: none; }
+.sheet--fch .field__hint { margin: 0; }
+.fch-body { display: flex; flex-direction: column; gap: 8px; padding-bottom: 24px; }
+.fch-title { margin: 0; font-size: 24px; line-height: 1.25; color: var(--c-text-1); overflow-wrap: anywhere; }
+.fch-line { margin: 0; color: var(--c-text-2); }
+.fch-you { margin-top: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.fch-you__head { margin: 0; font-size: 17px; color: var(--c-text-1); }
+.fch-bar { position: relative; height: 10px; border-radius: 5px; background: var(--c-surface-2); overflow: hidden; }
+.fch-bar__fill { position: absolute; inset: 0 auto 0 0; background: var(--c-brand); border-radius: 5px; }
+.fch-bar__mark { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--c-text-3); }
+.fch-medal { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; color: var(--c-text-1); }
+.fch-medal .ic { width: 20px; height: 20px; }
+.fch-sec { margin: 16px 0 0; }
+.fch-table { list-style: none; margin: 0; padding: 0; }
+.fch-st { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--c-surface-2); }
+.fch-st--you .fch-st__name { font-weight: 600; }
+.fch-st__rank { flex: 0 0 24px; text-align: center; color: var(--c-text-2); }
+.fch-st__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fch-st__name { color: var(--c-text-1); overflow-wrap: anywhere; }
+.fch-st__sub { font-size: 13px; color: var(--c-text-2); }
+.fch-st__value { flex: 0 0 auto; color: var(--c-text-1); font-weight: 600; }
+.fch-self { margin: 4px 0 8px; color: var(--c-text-3); font-size: 13px; }
+.fch-actions { display: flex; flex-direction: column; gap: 8px; }
