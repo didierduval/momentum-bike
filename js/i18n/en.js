@@ -3022,6 +3022,7 @@ export const STRINGS = Object.freeze({
   'rel.r2101.2': 'Change a workout’s format from its ⋯ › Change format, or with the button on each block in the editor; Ladder is one of the choices now.',
   'rel.r2102.1': 'Share Momentum with a friend in their language: Settings › Help & about › Share Momentum. On a phone that never chose a language, the link sets it; otherwise it only offers to switch.',
   'rel.r2102.2': 'Share what you did: a finished workout (its summary, or History › ⋯) or a finished plan as a picture with a link to add the same workout, session or plan. No weight; heart rate only if you add it.',
+  'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
   'rel.r290.1': 'Workout reminders: put the days of your plans (My week too) in your phone’s calendar, from a plan’s ⋯ menu or Settings › Goals › Workout reminders.',
   'rel.r290.2': 'Two ready-made plans: Stronger legs for cycling (6 weeks of rides and strength days) and Strength basics (4 weeks, no bike needed), in Workouts › Plans › Training plans.',

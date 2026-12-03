@@ -469,6 +469,20 @@ export function cadenceStats(summary, { units = 'metric', virtual = false } = {}
 }
 
 /**
+ * 2.10.3: whether a ride's result can be shared with a link — it followed a workout (kept on its goal) or it was a part
+ * of a session still in your sessions.
+ * @param {object|null} ride
+ * @param {object|null} library kv 'library'
+ */
+export function canShareRideResult(ride, library) {
+  if (!ride || typeof ride !== 'object') return false;
+  const w = ride.goal?.type === 'workout' ? ride.goal.workout : null;
+  if (w && typeof w === 'object' && typeof w.id === 'string') return true;
+  const sid = ride.combo?.sid;
+  return typeof sid === 'string' && (Array.isArray(library?.combos) ? library.combos : []).some((c) => c?.id === sid);
+}
+
+/**
  * Time per level rows (UX §10.12): one per used level, ascending, bar = share of moving time.
  * @param {Record<string, number>|null} levelSecs summary.levelSecs
  * @param {number|null} movingSec
@@ -1455,6 +1469,7 @@ class DetailView {
   openShareSheet() {
     if (!this.ride) return;
     this.openMenuSheet(t('sum.share'), [
+      this.canShareDone() && ['share', t('done.action'), () => this.shareDone()],   // 2.10.3
       ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('sum.export.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('sum.export.csv'), () => this.exportCsv()],
@@ -1466,6 +1481,7 @@ class DetailView {
     if (!this.ride) return;
     this.openMenuSheet(displayName(this.ride), [
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
+      this.canShareDone() && ['share', t('done.action'), () => this.shareDone()],   // 2.10.3
       ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('hist.row.sheet.tcx'), () => this.exportTcx()],
       this.streams && ['share', t('hist.row.sheet.csv'), () => this.exportCsv()],
@@ -1586,6 +1602,40 @@ class DetailView {
    * or downloads it. Loaded on the tap; the share call follows well within the tap's user activation, which Web
    * Share needs.
    */
+  /** 2.10.3: a ride that followed a workout (kept on its goal), or a part of a session still in your sessions. */
+  canShareDone() {
+    return canShareRideResult(this.ride, this.ctx?.library?.get?.() ?? null);
+  }
+
+  /**
+   * 2.10.3 Share what you did: the ride's picture and a link to add the workout it followed (or its session). The
+   * average heart rate goes out only when ticked (the switch shows when the ride has one).
+   */
+  shareDone() {
+    const { h, ctx, ride } = this;
+    if (!ride) return;
+    const s = ride.summary ?? {};
+    const hasHr = isNum(s.avgHr) && s.avgHr > 0 && hrSeconds(s) >= HR_CARD_MIN_SEC;
+    const state = { hr: false };
+    const sw = hasHr ? h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': 'false',
+      'aria-label': t('done.hr'), dataset: { fk: 'done-hr' }, onClick: () => {
+        state.hr = !state.hr;
+        sw.setAttribute('aria-checked', String(state.hr));
+      } }, h('span', { class: 'switch__thumb' })) : null;
+    let close = () => {};
+    const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'done-share' },
+      onClick: () => {
+        close('done');
+        import('../share.js').then((m) => m.shareDoneRide(ctx, ride, this.streams, { hr: state.hr }))
+          .catch((err) => this.fail(err));
+      } }, t('share.action'));
+    close = this.openSheet([
+      h('p', { class: 'sheet__lead' }, t('done.lead')),
+      sw && h('div', { class: 'list' }, h('div', { class: 'list-row list-row--static' },
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('done.hr'))), sw)),
+    ].filter(Boolean), { title: t('done.action'), cls: 'sheet--done', actions: go });
+  }
+
   sharePicture() {
     const { ctx, ride, streams } = this;
     if (!ride) return;

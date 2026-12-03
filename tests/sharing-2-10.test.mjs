@@ -116,3 +116,27 @@ test('2.10.2 strings exist in English, French and German', () => {
     assert.equal(typeof DE[k], 'string', `de ${k}`);
   }
 });
+
+// ---- 2.10.3: a ride that followed a workout ------------------------------------------------------------------------
+
+test('2.10.3 a ride\'s result: only a ride with a workout or a session to add; its heart rate only when ticked', async () => {
+  const { canShareRideResult } = await import('../js/ui/views/detail.js');
+  const { pictureStats } = await import('../js/ui/ride-picture-layout.js');
+  const { LIBRARY_IDS, libraryWorkout, resolveWorkout } = await import('../js/core/workouts.js');
+  const { bikeEnvelope } = await import('../js/core/share-model.js');
+  const lib = libraryWorkout('endurance-45', (k) => k) ?? libraryWorkout(LIBRARY_IDS[0], (k) => k);
+  assert.ok(lib, 'a built-in bike workout');
+  const ride = { id: 'r1', startedAt: 1, goal: { type: 'workout', value: 3600, zone: null,
+    workout: resolveWorkout(lib, { base: 8, levels: 16 }) },
+  summary: { movingSec: 600, distanceM: 4000, avgPower: 120, avgHr: 130, kcal: 80, hrSec: 600, hrCoverage: 1 } };
+  assert.equal(canShareRideResult(ride, null), true);
+  assert.equal(canShareRideResult({ ...ride, goal: { type: 'free' } }, null), false, 'a free ride: the picture alone');
+  assert.equal(canShareRideResult({ id: 'r2', goal: null, combo: { id: 'run-1', sid: 'cm-a' } }, { combos: [{ id: 'cm-a' }] }), true);
+  assert.equal(canShareRideResult({ id: 'r3', goal: null, combo: { id: 'run-1', sid: 'cm-gone' } }, { combos: [] }), false);
+  assert.equal(canShareRideResult(null, null), false);
+  const env = bikeEnvelope(ride.goal.workout, { appVersion: '2.10.3', base: 8 });
+  assert.deepEqual(env.d, { lib: lib.id }, 'a built-in the ride followed travels by id');
+  const keys = (hr) => pictureStats(ride, 'metric', { hr }).map((s) => s.key);
+  assert.equal(keys(false).includes('avgHr'), false);
+  assert.deepEqual(keys(true), pictureStats(ride, 'metric').map((s) => s.key), 'the plain ride picture is unchanged');
+});

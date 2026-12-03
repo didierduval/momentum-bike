@@ -218,6 +218,51 @@ export async function shareDoneWorkout(ctx, record, { name, line, rows }) {
 }
 
 /**
+ * 2.10.3 Share what you did, for a ride: the ride's picture (its numbers and power line; the average heart rate only
+ * when ticked) with a link to add the workout it followed — the workout as you keep it (one of yours, a built-in by
+ * id), else as the ride kept it — or, for a part of a session still in your sessions, the session.
+ * @param {object} ctx
+ * @param {object} ride the saved ride (ride.goal.workout: the workout it followed; ride.combo.sid: its session)
+ * @param {object|null} streams
+ * @param {{ hr?: boolean }} [opts]
+ */
+export async function shareDoneRide(ctx, ride, streams, { hr = false } = {}) {
+  const { pictureModel, pictureLayout } = await import('./ride-picture-layout.js');
+  const made = await rideResultLink(ctx, ride);
+  const model = pictureModel(ride, streams, { units: ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric', hr });
+  return deliverResult(ctx, model, made, pictureLayout);
+}
+
+/** The link and words of a ride's result: its session, else its workout; the words alone when neither can go. */
+async function rideResultLink(ctx, ride) {
+  const lib = ctx?.library?.get?.() ?? null;
+  const sid = ride?.combo?.sid;
+  const combo = sid ? (Array.isArray(lib?.combos) ? lib.combos : []).find((c) => c?.id === sid) ?? null : null;
+  const goal = ride?.goal?.type === 'workout' && ride.goal.workout && typeof ride.goal.workout === 'object'
+    ? ride.goal.workout : null;
+  const custom = Array.isArray(ctx?.settings?.training?.custom) ? ctx.settings.training.custom : [];
+  const workout = goal ? custom.find((w) => w?.id === goal.id) ?? goal : null;
+  const name = workout?.name || ride?.name || '';
+  try {
+    const base = (await knobOf(ctx)).base;
+    if (combo) {
+      const { planLookups } = await import('./up-next.js');
+      const lk = planLookups(ctx);
+      const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, appVersion: ctx?.version ?? '',
+        lang: uiLang(ctx), equipment: lib?.equipment ?? null, base });
+      return { message: t('done.msg.session', { name: combo.name }), link: shareLink(await encodeShare(withoutWeights(env)), appUrl()) };
+    }
+    if (workout) {
+      const env = bikeEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx), base });
+      return { message: t('done.msg.workout', { name }), link: shareLink(await encodeShare(env), appUrl()) };
+    }
+  } catch (err) {
+    console.warn('[share] ride result link not made', err);
+  }
+  return { message: t('done.msg.plain', { name }), link: null };
+}
+
+/**
  * Share a finished training plan: its result (how many rides of how many, week by week) and a link to the plan.
  * @param {object} ctx
  * @param {{ planId: string, name: string, line: string, rows: { name: string, line: string }[] }} result
@@ -239,10 +284,10 @@ export async function shareDonePlan(ctx, { planId, name, line, rows }) {
  * picture to Downloads (a toast says so) and the link through sendLink().
  * @returns {Promise<'shared'|'cancelled'|'downloaded'>}
  */
-async function deliverResult(ctx, model, { message, link }) {
+async function deliverResult(ctx, model, { message, link }, layout = null) {
   const [{ renderPicture, pictureBlob }, { listPictureLayout }] = await Promise.all([import('./ride-picture.js'),
     import('./share-picture-layout.js')]);
-  const blob = await pictureBlob(renderPicture(model, globalThis.document, listPictureLayout));
+  const blob = await pictureBlob(renderPicture(model, globalThis.document, layout ?? listPictureLayout));
   const text = link ? `${message}\n${link}` : message;
   const nav = globalThis.navigator;
   const file = typeof File === 'function' ? new File([blob], model.fileName, { type: 'image/png' }) : null;

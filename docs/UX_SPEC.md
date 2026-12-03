@@ -7657,7 +7657,11 @@ heart rate" when the workout has one); the picture "DONE · Thu 3 Dec", the name
 one row per exercise ("12 · 12 · 10 reps", never a load) or per week of a plan ("3 of 3 rides"); the messages ("I
 just did {name} in Momentum. Add it and try it.", a session's, a plan's). The link adds the same workout — a part of a
 session still in your sessions adds the session; a plan, the plan — never with a weight (kg taken out of the
-envelope). Nothing else of the rider: no name, no weight, no history beyond this result. FR *tu*, DE *du*.
+envelope). Nothing else of the rider: no name, no weight, no history beyond this result. 2.10.3: a ride that
+followed a workout (kept on the ride's goal) or was a part of a session still in your sessions has it too, in its
+summary's Share and History's ⋯: the ride picture (§7.32; its average heart rate only when ticked) and a link to add
+that workout — as you keep it, a built-in by id — or the session. A free ride keeps Share picture alone. FR *tu*, DE
+*du*.
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

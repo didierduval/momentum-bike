@@ -104,7 +104,7 @@ const stat = (key, value, unit, est = false) => ({
  * @param {'metric'|'imperial'} [units]
  * @returns {{ key: string, value: string, unit: string, label: string, est: boolean }[]}
  */
-export function pictureStats(ride, units = 'metric') {
+export function pictureStats(ride, units = 'metric', { hr = true } = {}) {
   const s = ride?.summary ?? {};
   const est = rideEstimates(ride);
   const out = [stat('movingTime', fmtDuration(s.movingSec), '')];
@@ -113,7 +113,7 @@ export function pictureStats(ride, units = 'metric') {
     out.push(stat('distance', d.value, t(`unit.${d.unit}`), est.distance));
   }
   if (isNum(s.avgPower) && s.avgPower > 0) out.push(stat('avgPower', fmtInt(s.avgPower), t('unit.w'), est.power));
-  if (isNum(s.avgHr) && s.avgHr > 0 && hrSeconds(s) >= HR_CARD_MIN_SEC) {
+  if (hr && isNum(s.avgHr) && s.avgHr > 0 && hrSeconds(s) >= HR_CARD_MIN_SEC) {   // 2.10.3: hr false leaves it out
     out.push(stat('avgHr', fmtInt(s.avgHr), t('unit.bpm')));
   }
   if (isNum(s.kcal) && s.kcal > 0) out.push(stat('kcal', fmtInt(s.kcal), t('unit.kcal'), est.kcal));
@@ -227,13 +227,13 @@ export function pictureChart(ride, streams) {
  * @param {object|null} streams
  * @param {{ units?: 'metric'|'imperial', now?: number }} [opts]
  */
-export function pictureModel(ride, streams, { units = 'metric', now = Date.now() } = {}) {
+export function pictureModel(ride, streams, { units = 'metric', now = Date.now(), hr = true } = {}) {
   const u = units === 'imperial' ? 'imperial' : 'metric';
   const name = displayName(ride);
   return {
     name,
     when: pictureWhen(ride?.startedAt),
-    stats: pictureStats(ride, u),
+    stats: pictureStats(ride, u, { hr }),   // 2.10.3 Share what you did: the heart rate only when ticked
     highlight: pictureHighlight(ride, u),
     chart: pictureChart(ride, streams),
     demo: isDemoRide(ride),
