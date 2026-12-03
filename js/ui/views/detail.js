@@ -23,6 +23,7 @@ import { challengeHeader, withChallengeCard } from '../challenge.js';   // 1.4 m
 import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';   // 1.4 badges (UX §7.30)
 import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-ride kind) have their own pages (D32)
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
+import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -818,7 +819,7 @@ class DetailView {
     if (this.isSummary && this.cel.level === 'plain') this.cel = badgeCelebration(this.badgeWins) ?? this.cel;
     const plain = this.cel.level === 'plain';   // a Plain header already shows the insight title (UX §5.4.2 item 5)
     const sections = this.isSummary ? [
-      this.celebrate(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
+      this.celebrate(), this.comboSlot(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
       this.rpeCard(), this.ftpCard(), this.nudgeCard(),
     ] : [this.detailHead(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
     sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
@@ -974,6 +975,16 @@ class DetailView {
     const card = raceResultCard(this.ride, { rides: this.rides, streams: this.streams, units: this.units });
     if (card) this.infos.set(card.el, card.info);
     return card?.el ?? null;
+  }
+
+  /** 2.4.2 (UX §7.47): a session's part — "Next: Core 10 · Start", or "Session done" (one card, kept across renders). */
+  comboSlot() {
+    if (!this.record?.combo && !this.ride?.combo) return null;
+    if (!this.comboCard) {
+      this.comboCard = createComboCard(this.ctx, { where: 'summary', record: this.record ?? this.ride });
+      this.closers.add(() => this.comboCard?.destroy());
+    }
+    return this.comboCard.el;
   }
 
   achStrip() {

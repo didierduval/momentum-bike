@@ -442,7 +442,23 @@ html[data-player="active"] .tabbar, html[data-route="train"] .tabbar { display: 
 html[data-route="edit"] .tabbar { display: none; }
 /* 2.0 hook slots: Ride home's what's-new card (js/ui/whats-new.js) and Progress's strength cards
    (js/ui/strength-cards.js) fill these or leave them empty; an empty slot takes no room and no gap. */
-:is(.whats-new-slot, .strength-slot, .upnext-slot):empty { display: none; }
+:is(.whats-new-slot, .strength-slot, .upnext-slot, .combo-slot):empty { display: none; }
+/* 2.4.2 Sessions (UX §7.47): the session card, the session page's parts, History's session entry */
+.combo-card__over { margin: 2px 0 0; font-size: 13px; font-weight: 600; color: var(--c-text-2); }
+.combo-est { margin: 0; color: var(--c-text-2); font-size: 14px; }
+.combo-parts { list-style: none; margin: 0; padding: 0; }
+.combo-part { gap: 8px; }
+.combo-part__n { flex: none; width: 18px; text-align: center; font-weight: 700; color: var(--c-text-2); }
+.combo-part__acts { flex: none; display: flex; gap: 2px; margin-left: auto; }
+.combo-part__acts .icon-btn { width: 36px; height: 36px; min-width: 36px; }
+.combo-part__acts .icon-btn:disabled { opacity: .35; }
+.combo-part__warn { color: var(--c-warn, var(--c-text-2)); }
+.combo-why { margin: 4px 0 0; }
+.combo-group { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
+.combo-group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0 4px; }
+.combo-group__name { font-weight: 700; }
+.combo-group__meta { flex-basis: 100%; font-size: 13px; color: var(--c-text-2); }
+.combo-group .ride-row { box-shadow: none; margin: 0; }
 /* 2.4.1 My plans (UX §7.46): the entry sheet — "every N" with its unit, the weekday chips */
 .mpe { display: flex; flex-direction: column; gap: 12px; }
 .mpe [hidden] { display: none; }

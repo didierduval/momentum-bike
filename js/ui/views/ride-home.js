@@ -24,6 +24,7 @@ import { openWorkoutsSheet, workoutChip, workoutOption } from '../workout-picker
 import { buildPlanCard, planCardModel } from '../training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { createCoachCard } from '../coach-card.js';   // 1.3 coach pick (UX §7.27, D23)
 import { createUpNext } from '../up-next.js';   // 2.4 Up next (UX §7.46)
+import { createComboCard } from '../combo-run.js';   // 2.4.2 the running session (UX §7.47)
 import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past self (UX §5.1.5, §7.28)
 import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
 import { mountWhatsNew } from '../whats-new.js';   // 2.0 what's new (UX §9.27, PLAN §4.10): its card fills a slot here
@@ -436,7 +437,8 @@ function createHome(root, ctx, params) {
   s.card.el = h('section', { class: 'card bikecard' });
   // 2.4 (UX §7.46): Up next (My week's today, or the next planned day) between the week card and Today's ride
   const upNext = createUpNext(ctx, { where: 'home', track: (c) => track(c) });
-  body.append(greetEl, weekEl, upNext.el, todayEl, s.card.el);
+  const comboCard = createComboCard(ctx, { where: 'home' });   // 2.4.2: the running session's next step, first
+  body.append(comboCard.el, greetEl, weekEl, upNext.el, todayEl, s.card.el);
   // 2.0 (PLAN §4.10): the what's-new slot rides at the end of the cards below the greeting (moveCards keeps it there);
   // js/ui/whats-new.js fills it or leaves it empty, and an empty slot takes no room (css/app.css)
   const whatsNew = h('div', { class: 'whats-new-slot' });
@@ -786,7 +788,7 @@ function createHome(root, ctx, params) {
     swap: swapEl,
     drop: dropCard,
   });
-  s.offs.push(() => coach.destroy(), () => upNext.destroy());
+  s.offs.push(() => coach.destroy(), () => upNext.destroy(), () => comboCard.destroy());
 
   // ---- 2.0 what's new (UX §9.27): one closable card per release, in the slot that follows the cards -------------------
   try {

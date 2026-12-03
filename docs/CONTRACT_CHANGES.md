@@ -296,6 +296,28 @@ kind `m`: `d = { n, e: [{ t: 's'|'w'|'r'|'b'|'x', id?, i?, s?, r: [start, freq, 
 count] }], w?: [kind-w bodies], x?: [kind-b bodies] }` (`myPlanEnvelope`, `sharedMyPlan`; the privacy guard checks
 every inline body as its own kind).
 
+### 1.9 Sessions (2.4.2, UX §7.47)
+Sessions live in kv 'library' `combos` (≤ 20, merged by id like the other lists; 2.0–2.4.1 kept this list as plain
+data, 2.4.2 validates it with `validateCombo` in `js/core/combo.js`):
+```js
+Combo = { id: 'cm-…', name: string (≤ 40), parts: WeekItem[] (≤ 8; 2 or more to start), createdAt, updatedAt }
+```
+A part is a WHAT of §1.8 (`validateWeekItem`): `{ type: 'strength', id }`, `{ type: 'bike', id }` or
+`{ type: 'ride', sec }`, stored by id (a workout changed later runs as it is then; one deleted later blocks Start).
+
+**The record's part link.** Each part of a run is saved as its own record (a ride, a strength workout) with
+```js
+record.combo = { id: 'run-…', index: 0…count-1, count: 2–8, name: string }   // the run's id, not the session's
+```
+set by `ctx.combo.tag(record)` in `persistRide` / `persistStrength` just before the write, when the run cursor is on
+that part (phase 'part', the record's kind matches, started once the part began). `activity.comboKey` /
+`activityCount` count a run once; History groups its parts (`groupSessions`). There is no parent record.
+
+**The cursor** (`kv 'activeCombo'`, per device, never backed up): `js/train/run-cursor.js`'s RunCursor (kind
+`'momentum-combo'`, v 1) with `def = { id: 'cm-…', name, parts: [{ kind: 'bike', item, workout?, goal, name } |
+{ kind: 'strength', item, workout, name }] }`, `idleGoal` (the goal to give back) and, from 2.4.2, `partAt` (when the
+current part began; kept by `restoreRun`). Written at each step, deleted at the end.
+
 ---
 
 ## 2. Bluetooth layer

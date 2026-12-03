@@ -148,8 +148,9 @@ export function planSub(ctx, plan, now = Date.now()) {
  * @param {object} ctx
  * @param {string} value itemValue() of the current WHAT ('' for none)
  * @param {string} id the element id
+ * @param {{ minutes?: number[] }} [opts] the ride lengths offered (2.4.2 sessions add 5 and 10 min)
  */
-export function whatSelect(ctx, value, id) {
+export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES } = {}) {
   const { h } = helpers(ctx);
   const lib = ctx.library?.get?.() ?? null;
   const withBike = bikeOn(ctx);
@@ -158,7 +159,7 @@ export function whatSelect(ctx, value, id) {
     ...(lib?.workouts ?? []).filter((w) => w?.id).map((w) => ({ id: w.id, name: w.name || w.id }))];
   const bikes = withBike ? [...bikeLibraryOf(t).filter(Boolean),
     ...(Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : [])].filter((w) => w?.id) : [];
-  const minutes = [...RIDE_MINUTES];
+  const minutes = [...rides];
   const rideNow = /^r:(\d+)$/.exec(value);
   if (rideNow && !minutes.includes(Number(rideNow[1]) / 60)) minutes.push(Number(rideNow[1]) / 60);
   const values = new Set(['', ...strength.map((w) => `s:${w.id}`), ...bikes.map((w) => `b:${w.id}`),

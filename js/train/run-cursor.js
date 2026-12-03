@@ -67,11 +67,17 @@ export function currentPart(cursor) {
   return cursor.def?.parts?.[cursor.index] ?? null;
 }
 
-/** Phase 'part' for the current part (from 'ready' or 'transition'). @param {RunCursor} cursor @returns {RunCursor} */
-export function beginPart(cursor) {
+/**
+ * Phase 'part' for the current part (from 'ready' or 'transition'). 2.4.2: with `now`, `partAt` remembers when the
+ * part began (a session's records are matched to their part by it).
+ * @param {RunCursor} cursor
+ * @param {{ now?: number }} [opts]
+ * @returns {RunCursor}
+ */
+export function beginPart(cursor, { now } = {}) {
   if (!isObj(cursor) || (cursor.phase !== 'ready' && cursor.phase !== 'transition')) return cursor;
   if (cursor.index >= cursor.count) return cursor;
-  return { ...cursor, phase: 'part', partReady: false };
+  return { ...cursor, phase: 'part', partReady: false, ...(isNum(now) ? { partAt: now } : {}) };
 }
 
 /** The result of the current part, then the next part's transition, or the end. */
@@ -177,5 +183,6 @@ export function restoreRun(snap) {
     index, count, phase, partReady: snap.partReady === true && phase === 'part', results,
     startedAt: snap.startedAt, idleGoal: isObj(snap.idleGoal) ? snap.idleGoal : null,
     idleGoalAt: isObj(snap.idleGoal) && isNum(snap.idleGoalAt) ? snap.idleGoalAt : null,
+    ...(isNum(snap.partAt) ? { partAt: snap.partAt } : {}),
   };
 }

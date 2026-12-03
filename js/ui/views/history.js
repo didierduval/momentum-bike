@@ -11,6 +11,7 @@ import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
 import { isDemo, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t } from '../strings.js';
@@ -728,7 +729,22 @@ class HistoryView {
     const goal = counted && h('div', { class: 'wk__goal', style: { '--p': round3(w.share) }, role: 'img',
       'aria-label': weekGoalLabel(w, titleKey) });
     return h('section', { class: 'wk', dataset: { week: String(g.monday) } }, head, bars, goal,
-      g.rides.map((r) => (isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
+      groupSessions(g.rides).map((r) => (r?.records ? this.sessionGroup(r)
+        : isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
+  }
+
+  /** 2.4.2 (UX §7.47): a session's parts as one entry — "SESSION · Ride 30 + Core", "18:12 · 42:10 · 2 parts". */
+  sessionGroup(g) {
+    const { h } = this;
+    const first = g.records[0];
+    const sec = g.records.reduce((s, r) => s + (isNum(r.summary?.movingSec) ? r.summary.movingSec : 0), 0);
+    return h('section', { class: 'card combo-group', dataset: { combo: g.combo.id } },
+      h('header', { class: 'combo-group__head' },
+        h('span', { class: 'overline' }, t('combo.title')),
+        h('span', { class: 'combo-group__name' }, g.combo.name || t('combo.untitled')),
+        h('span', { class: 'combo-group__meta' }, t('combo.hist.meta', { clock: keepTogether(fmtClock(first.startedAt)),
+          time: fmtDuration(sec), n: g.records.length }))),
+      g.records.map((r) => (isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
   }
 
   /** 2.0: a workout's row (`.ride-row--strength`): the dumbbell, name and badges, "21:40 · 24:10 · 6 exercises". */

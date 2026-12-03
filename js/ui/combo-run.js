@@ -1,0 +1,402 @@
+// Running a session (2.4.2; UX_SPEC §7.47, §9.36, ARCHITECTURE §10 D45): ctx.combo, the session runner, and the
+// session card. Start runs the parts in order: a bike part becomes the next ride's goal (ctx.setGoal) and the rider
+// goes to Ride, where pedalling starts it as any ride; a strength part starts the player (ctx.train.start). Each part
+// is saved by app.js as any ride or workout is — the same side effects, once — and gets `combo: { id, index, count,
+// name }` just before (tag()). When it is saved ('ride-saved'), the cursor moves on and the rider lands on its summary,
+// where the session card says "Next: Core 10 · Start" (or "Session done" with the totals); the card also shows on Ride
+// home and the Workouts tab while a session runs, with Skip this part and End session. The cursor
+// (js/train/run-cursor.js) is kept in kv 'activeCombo', so after a reload or a crash the card offers Continue / End
+// session. The goal a bike part set is given back when the part ends, unless another goal was saved meanwhile (a plan's
+// next goal): the newest wins, and 1.3's goal sync is untouched (only ctx.setGoal writes the goal). Browser module:
+// nothing runs at import time; app.js creates the runner, views mount the card.
+
+import { t } from './strings.js';
+import { fmtDuration, fmtInt } from '../core/format.js';
+import { COMBO_KV, comboStatus, newCombo, partTag, putCombo, runDef, runTotals } from '../core/combo.js';
+import { beginPart, currentPart, partDone, restoreRun, skipPart, snapshotRun, startRun, stopRun } from '../train/run-cursor.js';
+import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
+import { bikeOn, helpers, itemName, planLookups } from './up-next.js';
+
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
+const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const FREE = Object.freeze({ type: 'free', value: null, zone: null });
+
+/** The rider's sessions (kv 'library'.combos). */
+export const combosOf = (ctx) => ctx?.library?.get?.()?.combos ?? [];
+
+/** A session's status for the rider: its estimate and why it cannot start (js/core/combo.js comboStatus). */
+export const statusOf = (ctx, combo) => comboStatus(combo, planLookups(ctx), { defaults: ctx?.settings?.strength ?? {} });
+
+/** "About 34 min · 2 parts", or why it cannot start ("Needs the bike"). */
+export function comboSub(ctx, combo) {
+  const s = statusOf(ctx, combo);
+  if (s.why === 'needsBike') return t('combo.needsBike');
+  if (s.why === 'gone') return t('combo.gone');
+  if (!s.count) return t('combo.empty');
+  return t('combo.sub', { time: estimateText(s.sec), n: s.count });
+}
+
+/** "About 34 min" / "About 1 h 08 min". */
+export function estimateText(sec) {
+  const min = Math.max(1, Math.round((Number(sec) || 0) / 60));
+  return min < 60 ? t('combo.about.min', { n: min })
+    : t('combo.about.h', { h: Math.floor(min / 60), m: String(min % 60).padStart(2, '0') });
+}
+
+/** A part's name: "Ride 30 min", "Core 10", a bike workout's name. */
+export const partName = (part) => itemName(part?.item ? { ...part.item, workout: part.workout ?? null } : part);
+
+/** A part's line: "Strength · about 10 min · 6 exercises" / "Bike · 30 min". */
+export function partMeta(ctx, live) {
+  if (!live || live.blocked) return t(live?.blocked === 'needsBike' ? 'combo.needsBike' : 'combo.gone');
+  if (live.kind === 'strength') {
+    const row = strengthRow(live.workout, { defaults: ctx.settings?.strength,
+      equipment: ctx.library?.get?.()?.equipment ?? null });
+    return t('combo.kind.strength', { meta: row ? text(row.meta) : '' });
+  }
+  if (live.part.type === 'bike') {
+    const row = bikeRow(live.workout, usualKnob(ctx.settings));
+    return t('combo.kind.bike', { meta: row ? text(row.meta) : '' });
+  }
+  return t('combo.kind.bike', { meta: t('combo.min', { n: Math.round(live.sec / 60) }) });
+}
+
+/**
+ * New session: an empty session named "My session" (made unique), first in the list, and its page opened.
+ * @param {object} ctx
+ * @returns {Promise<string|null>} its id
+ */
+export async function createCombo(ctx) {
+  let id = null;
+  let full = false;
+  try {
+    await ctx.library.update((lib) => {
+      const list = lib.combos ?? [];
+      const c = newCombo({ now: Date.now(), name: t('combo.untitled'), taken: list.map((x) => x.id),
+        names: list.map((x) => x.name) });
+      const r = putCombo(list, c);
+      full = !r.saved;
+      if (r.saved) {
+        lib.combos = r.list;
+        id = c.id;
+      }
+    });
+  } catch (err) {
+    console.warn('[sessions] not created', err);
+    ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+    return null;
+  }
+  if (full) {
+    ctx.ui?.toast?.(t('combo.full'), { kind: 'warn' });
+    return null;
+  }
+  if (id) ctx.router?.go?.(`#/combo/${encodeURIComponent(id)}`);
+  return id;
+}
+
+// ---- the runner (ctx.combo) ---------------------------------------------------------------------------------------
+
+/**
+ * @param {object} ctx app context (db, events, settings, setGoal, train, router, activity, ui)
+ * @param {{ now?: () => number }} [deps]
+ */
+export function createComboRunner(ctx, { now = Date.now } = {}) {
+  let cursor = null;       // the run cursor, or null; phase 'done' kept in memory until "Session done" was seen
+  let restored = false;    // read back from kv after a reload or a crash: the card says Continue
+  let armedGoal = null;    // the goal a bike part set (settings.goals.ride as saved), to give back
+  let settingGoal = false;
+  let chain = Promise.resolve();
+  const emit = () => ctx.events?.emit?.('combo', { cursor });
+  const toast = (...a) => (ctx.ui?.toast ?? ctx.dom?.toast)?.(...a);
+  const busy = () => {
+    try { return typeof ctx.activity === 'function' && ctx.activity() !== null; } catch { return false; }
+  };
+
+  const persist = () => {
+    const snap = cursor && cursor.phase !== 'done' ? snapshotRun(cursor, now()) : null;
+    chain = chain.then(() => (snap ? ctx.db?.kv?.set?.(COMBO_KV, snap) : ctx.db?.kv?.delete?.(COMBO_KV)))
+      .catch((err) => console.warn('[sessions] cursor not saved', err));
+    return chain;
+  };
+
+  /** Give the goal a bike part set back, unless another goal was saved since (newest wins) or a ride runs. */
+  const giveBack = () => {
+    if (!armedGoal) return;
+    const set = armedGoal;
+    armedGoal = null;
+    if (ctx.activity?.() === 'ride' || !same(ctx.settings?.goals?.ride, set)) return;
+    settingGoal = true;
+    try {
+      ctx.setGoal?.(isObj(cursor?.idleGoal) ? cursor.idleGoal : { ...FREE });
+    } catch (err) {
+      console.warn('[sessions] goal not given back', err);
+    } finally {
+      settingGoal = false;
+    }
+  };
+
+  const update = (next) => {
+    cursor = next;
+    if (cursor?.phase === 'done') giveBack();
+    persist();
+    emit();
+  };
+
+  /** Begin the part the cursor is on: a strength part opens the player, a bike part arms the next ride. */
+  function startPart() {
+    const part = currentPart(cursor);
+    if (!part || !['ready', 'transition', 'part'].includes(cursor.phase)) return false;
+    if (busy()) {
+      toast(t('wt.busy'), { kind: 'warn' });
+      return false;
+    }
+    const before = cursor;
+    const begun = cursor.phase === 'part' ? { ...cursor, partAt: now() } : beginPart(cursor, { now: now() });
+    if (part.kind === 'strength') {
+      cursor = begun;   // before the player starts: its record is this part's
+      const ok = ctx.train?.start?.({ workout: part.workout, from: '#/workouts' }) === true;
+      if (!ok) {
+        cursor = before;
+        toast(t('err.generic'), { kind: 'warn' });
+        return false;
+      }
+    } else {
+      if (!bikeOn(ctx)) {
+        toast(t('combo.needsBike'), { kind: 'warn' });
+        return false;
+      }
+      settingGoal = true;
+      try {
+        ctx.setGoal?.(part.goal);
+      } finally {
+        settingGoal = false;
+      }
+      armedGoal = ctx.settings?.goals?.ride ?? part.goal;
+      cursor = begun;
+      ctx.router?.go?.('#/ride');
+    }
+    restored = false;
+    persist();
+    emit();
+    return true;
+  }
+
+  const runner = {
+    get cursor() { return cursor; },
+    get restored() { return restored; },
+    /** A session runs (a part, or between parts). */
+    get active() { return !!cursor && cursor.phase !== 'done'; },
+
+    /** Read kv 'activeCombo' back (boot, before crash recovery: a recovered part is still tagged). */
+    async load() {
+      let snap = null;
+      try {
+        snap = await ctx.db?.kv?.get?.(COMBO_KV, null);
+      } catch {
+        return;
+      }
+      const c = restoreRun(snap);
+      if (!c || c.phase === 'done') {
+        if (snap) ctx.db?.kv?.delete?.(COMBO_KV)?.catch?.(() => {});
+        return;
+      }
+      cursor = c;
+      restored = true;
+      if (c.phase === 'part' && c.def.parts[c.index]?.kind === 'bike') armedGoal = ctx.settings?.goals?.ride ?? null;
+      emit();
+    },
+
+    /**
+     * Start a session (its page's Start): refused while another activity runs or when it cannot start.
+     * @param {object} combo a session of kv 'library'.combos
+     */
+    start(combo) {
+      if (busy() || runner.active) {
+        toast(t(runner.active ? 'combo.running' : 'wt.busy'), { kind: 'warn' });
+        return false;
+      }
+      const def = runDef(combo, planLookups(ctx), { defaults: ctx.settings?.strength ?? {} });
+      if (!def) return false;
+      def.parts.forEach((p) => { p.name = partName(p); });
+      cursor = startRun(def, { now: now(), idleGoal: ctx.settings?.goals?.ride ?? null });
+      armedGoal = null;
+      if (!startPart()) {
+        cursor = null;
+        persist();
+        emit();
+        return false;
+      }
+      return true;
+    },
+
+    /** Start (or start again) the part the cursor is on. */
+    startPart,
+
+    /** Skip the part the cursor is on ("Part skipped"). */
+    skip() {
+      if (!runner.active) return;
+      if (cursor.def.parts[cursor.index]?.kind === 'bike') giveBack();
+      update(skipPart(cursor));
+      toast(t('combo.skipped'));
+    },
+
+    /** End the session where it is (confirmed by the card): the parts saved stay. */
+    end() {
+      if (!runner.active) return;
+      giveBack();
+      cursor = stopRun(cursor);
+      cursor = null;
+      restored = false;
+      persist();
+      emit();
+      toast(t('combo.ended'));
+    },
+
+    /** "Session done" was seen (its card unmounted): the cursor goes. */
+    dismiss() {
+      if (cursor?.phase !== 'done') return;
+      cursor = null;
+      emit();
+    },
+
+    /**
+     * app.js, just before a ride or workout is stored: the `combo` link when it is the running part.
+     * @param {object} record
+     */
+    tag(record) {
+      const link = partTag(cursor, record);
+      if (link && isObj(record)) record.combo = link;
+      return link;
+    },
+  };
+
+  ctx.events?.on?.('ride-saved', (p) => {
+    const r = p?.ride;
+    if (!runner.active || cursor.phase !== 'part' || r?.combo?.id !== cursor.id || r.combo.index !== cursor.index) return;
+    if (cursor.def.parts[cursor.index]?.kind === 'bike') giveBack();
+    update(partDone(cursor, { recordId: r.id, status: 'done' }));
+  });
+  // a goal saved by someone else while a bike part is armed (a plan's next goal): it is the one to give back
+  ctx.events?.on?.('settings', ({ patch } = {}) => {
+    if (settingGoal || !runner.active || !patch?.goals?.ride || !armedGoal) return;
+    if (same(ctx.settings?.goals?.ride, armedGoal)) return;
+    armedGoal = null;
+    cursor = { ...cursor, idleGoal: ctx.settings.goals.ride, idleGoalAt: now() };
+    persist();
+  });
+  return runner;
+}
+
+// ---- the session card ------------------------------------------------------------------------------------------------
+
+/**
+ * The session card: what the running session needs next. `where`: 'summary' (a just-saved part's summary: shown
+ * when that record belongs to the run), 'home' (Ride home) or 'workouts' (the Workouts tab).
+ * @param {object} ctx
+ * @param {{ where: 'summary'|'home'|'workouts', record?: object|null }} opts
+ * @returns {{ el: Element, destroy: () => void }}
+ */
+export function createComboCard(ctx, { where, record = null }) {
+  const { h, icon } = helpers(ctx);
+  const el = h('div', { class: 'combo-slot', dataset: { where } });
+  const st = { alive: true, showedDone: false, totals: null, offs: [] };
+  const runner = () => ctx.combo ?? null;
+
+  const mine = (c) => (where === 'summary' ? !!c && record?.combo?.id === c.id : !!c);
+
+  const button = (fk, label, onClick, cls = '') => h('button', { class: ['btn', 'btn--sm', cls], type: 'button',
+    dataset: { fk: `combo-${fk}-${where}` }, onClick }, label);
+
+  const endSession = async () => {
+    const ok = await (ctx.dom?.confirm ?? (() => Promise.resolve(true)))({ title: t('combo.end.title'),
+      body: t('combo.end.body'), okText: t('combo.end.ok'), cancelText: t('common.cancel'), danger: true });
+    if (ok) runner()?.end();
+  };
+
+  const build = (c) => {
+    const name = c.def?.name || t('combo.untitled');
+    if (c.phase === 'done') {
+      st.showedDone = true;
+      const tot = st.totals;
+      const lines = [t('combo.done.parts', { n: c.results.filter((r) => r.status === 'done').length, count: c.count })];
+      if (tot && tot.parts) {
+        lines.push([fmtDuration(tot.sec), tot.kcal > 0 ? `${fmtInt(tot.kcal)} ${t('unit.kcal')}` : '']
+          .filter(Boolean).join(' · '));
+      }
+      return h('section', { class: 'card coach combo-card', dataset: { phase: 'done' }, 'aria-labelledby': `combo-${where}-t` },
+        h('span', { class: 'coach__ic', 'aria-hidden': 'true' }, icon('check')),
+        h('div', { class: 'coach__text' },
+          h('h2', { class: 'overline', id: `combo-${where}-t` }, t('combo.done.title')),
+          h('p', { class: 'coach__pick' }, name),
+          lines.map((line) => h('p', { class: 'coach__why' }, line))));
+    }
+    const part = currentPart(c);
+    const n = c.index + 1;
+    let over = t('combo.part', { n, count: c.count });
+    let title = part?.name ?? '';
+    let why = '';
+    let primary = null;
+    if (c.phase === 'transition') {
+      over = t('combo.partDone', { n: c.index, count: c.count });
+      title = t('combo.next', { name: part?.name ?? '' });
+      primary = button('start', t(part?.kind === 'bike' ? 'combo.start.bike' : 'combo.start.strength'),
+        () => runner()?.startPart(), 'btn--primary');
+    } else if (part?.kind === 'bike') {
+      why = t('combo.pedal');
+      if (where !== 'home') primary = button('go', t('combo.toBike'), () => runner()?.startPart(), 'btn--primary');
+    } else {
+      why = t('combo.notDone');
+      primary = button('continue', t('combo.continue'), () => runner()?.startPart(), 'btn--primary');
+    }
+    if (runner()?.restored && c.phase !== 'transition') {
+      why = t('combo.stopped', { n, count: c.count });
+      if (!primary) primary = button('continue', t('combo.continue'), () => runner()?.startPart(), 'btn--primary');
+    }
+    const after = c.def?.parts?.[c.index + 1];
+    return h('section', { class: 'card coach combo-card', dataset: { phase: c.phase }, 'aria-labelledby': `combo-${where}-t` },
+      h('span', { class: 'coach__ic', 'aria-hidden': 'true' }, icon(part?.kind === 'bike' ? 'bike' : 'dumbbell')),
+      h('div', { class: 'coach__text' },
+        h('h2', { class: 'overline', id: `combo-${where}-t` }, `${t('combo.title')} · ${name}`),
+        h('p', { class: 'combo-card__over' }, over),
+        h('p', { class: 'coach__pick' }, title),
+        why && h('p', { class: 'coach__why' }, why),
+        c.phase === 'part' && after && h('p', { class: 'coach__why' }, t('combo.then', { name: after.name ?? '' }))),
+      h('div', { class: 'coach__actions' }, primary,
+        button('skip', t('combo.skip'), () => runner()?.skip(), 'btn--ghost'),
+        button('end', t('combo.end'), endSession, 'btn--ghost')));
+  };
+
+  const loadTotals = async (c) => {
+    try {
+      const list = await ctx.db?.rides?.list?.();
+      if (!st.alive || runner()?.cursor !== c) return;
+      st.totals = runTotals(Array.isArray(list) ? list : [], c.id);
+      render();
+    } catch { /* no totals */ }
+  };
+
+  function render() {
+    if (!st.alive) return;
+    const c = runner()?.cursor ?? null;
+    const show = mine(c) && (c.phase !== 'part' || where !== 'summary');
+    if (show && c.phase === 'done' && !st.totals) loadTotals(c);
+    el.replaceChildren(...(show ? [build(c)] : []));
+  }
+
+  if (typeof ctx.events?.on === 'function') st.offs.push(ctx.events.on('combo', () => {
+    st.totals = null;
+    render();
+  }));
+  render();
+  return {
+    el,
+    destroy() {
+      st.alive = false;
+      for (const off of st.offs.splice(0)) {
+        try { off?.(); } catch { /* gone */ }
+      }
+      if (st.showedDone) runner()?.dismiss();
+    },
+  };
+}

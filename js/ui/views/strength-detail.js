@@ -15,6 +15,7 @@ import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { STRINGS, t } from '../strings.js';
+import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
 import {
   HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
   timeSpanLabel,
@@ -717,6 +718,7 @@ class StrengthPage {
     const plain = this.cel.level === 'plain';
     const sections = [
       this.isSummary ? this.celebrate() : this.head(),
+      this.isSummary ? this.comboSlot() : null,
       this.big3(),
       this.strength ? this.rpeCard() : null,
       this.strength ? this.workoutCard() : null,
@@ -857,6 +859,16 @@ class StrengthPage {
             onClick: () => this.openSetEditor(row.ex) }, ...body, this.icon('chevron-right', 'ssum-ex__chev'))
           : h('div', { class: ['ssum-ex__row', row.skipped && 'is-skipped'] }, ...body);
       })));
+  }
+
+  /** 2.4.2 (UX §7.47): a session's part — "Next: Core 10 · Start", or "Session done" (one card, kept across renders). */
+  comboSlot() {
+    if (!this.record?.combo && !this.ride?.combo) return null;
+    if (!this.comboCard) {
+      this.comboCard = createComboCard(this.ctx, { where: 'summary', record: this.record ?? this.ride });
+      this.closers.add(() => this.comboCard?.destroy());
+    }
+    return this.comboCard.el;
   }
 
   achStrip() {

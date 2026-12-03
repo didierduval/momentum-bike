@@ -5479,6 +5479,44 @@ wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own 
 - Pure rules: `js/core/my-plans.js`; the card and shared words: `js/ui/up-next.js`; the page and entry sheet:
   `js/ui/views/my-plan.js`; sharing: `js/core/share-model.js`, `js/ui/share.js`.
 
+### 7.47 Sessions (2.4.2)
+A **session** ("combo" in code) is bike and strength in one go: "Ride 30 min, then Core 10". The lean 2.4.2 builds
+on My plans' pieces; the PLAN's transition screen, session strip, timed cardio and sharing come later.
+
+- **Where:** Workouts › SESSIONS (before PLANS) lists your sessions (name and "About 34 min · 2 parts", or "Needs the
+  bike", "Workout not found") and "+ New session"; ⋯ › New session too. New session makes "My session" (made unique,
+  up to 20, kv 'library'.combos, CONTRACT_CHANGES §1.9) and opens its page.
+- **Session page** (`#/combo/<id>`, back to Workouts): Name (typed in place) · "About 34 min · 2 parts" · PARTS, each
+  row numbered with its kind and line ("Bike · 30 min", "Strength · About 10 min · 6 exercises") and three small
+  buttons: move up, move down, remove · "+ Add part" (up to 8; a sheet with the What picker of §7.46: strength
+  workouts, rides of 15–90 min, bike workouts; without the bike, strength workouts only) · Start session (sticky
+  primary). ⋯: Duplicate ("… (copy)") · Delete session (with Undo).
+- **Cannot start** (Start disabled, one line why): fewer than 2 parts ("For one, start the workout itself."); a
+  workout no longer there; a bike part while `activities.bike` is false ("Needs the bike": the rider turns the bike
+  on in Settings to start it); over 4 hours estimated; another session running.
+- **Running:** Start runs the parts in order. A bike part becomes the next ride's goal (`ctx.setGoal`) and the app
+  goes to Ride, where the session card (first on Ride home) says "SESSION · {name} — Part 1 of 2 — Ride 30 min — The
+  goal is set. Start pedalling: recording starts on its own. — Then: Core 10" with Skip this part and End session;
+  the ride runs and finishes as any ride (Hold to finish). A strength part starts the player. Each part is saved as
+  its own record, with every side effect of a ride or a workout once (plans, records, achievements, race), and with
+  `combo: { id, index, count, name }`. A bike part has no 5-minute Resume window.
+- **Between parts:** the rider lands on the part's summary, where the session card reads "Part 1 of 2 done — Next:
+  Core 10" with Start (a bike part next: Go to the bike), Skip this part and End session. The same card shows on Ride
+  home and at the top of the Workouts tab until the next part starts. Skip: toast "Part skipped." End session asks
+  "End the session? The parts you finished are saved. The rest is skipped."
+- **Session done:** after the last part (saved or skipped), the card says "Session done — {name} — 2 of 2 parts done —
+  42:10 · 310 kcal" (the saved parts' time and kcal), once.
+- **Goal:** the goal a bike part set is given back when the part ends (the goal from before the session), unless
+  another goal was saved meanwhile — a plan's next goal after a plan day — which then stays (newest wins).
+- **After a reload or a crash:** kv 'activeCombo' keeps the cursor; the card comes back with "Your session stopped at
+  part 1 of 2." and Continue / End session. A ride or workout recovered by crash recovery is still that part.
+- **History:** a session's parts are one entry: a card "SESSION · {name} — 18:12 · 42:10 · 2 parts" holding each
+  part's own row (each opens its own detail). `activityCount` counts the session once.
+- Not in 2.4.2 (follow-ups): sharing a session (kind `s`), session pictures, timed cardio without the bike, a session
+  as a My plans entry, mixed plans (PLAN H4), workout reminders.
+- Pure rules: `js/core/combo.js` (with `js/train/run-cursor.js`); the runner and card: `js/ui/combo-run.js`; the page:
+  `js/ui/views/combo.js`.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7373,6 +7411,16 @@ weeks on Mon, Thu · from Thu 3 Dec 2026 · until …", "first … fifth"). Keys
 {name}" · "+{n} more today" · "{day}: {name}" · Tomorrow · "Today's done. Nice work." · "Fancy {name} this week?" ·
 "Make a plan" · Start · "{name} is your next ride."). Keys `mshare.*`: sharing a plan and its add sheet. FR *tu*
 (« Mes plans », « À suivre »), DE *du* („Meine Pläne“, „Als Nächstes“). Rules: §7.46.
+
+### 9.36 Sessions (2.4.2)
+Keys `combo.*`: the SESSIONS section and its empty lines, New session, "My session", the rows ("{time} · {n} parts",
+"About {n} min", "About {h} h {m} min", Needs the bike, Workout not found), the session page (Name, Parts, Add part,
+What, Add, move / remove labels, Start session, the four reasons it cannot start), the ⋯ menu (Duplicate, Delete
+session, "Session deleted."), the session card (Session, "Part {n} of {count}", "Part {n} of {count} done", "Next:
+{name}", "Then: {name}", Start, Go to the bike, Continue, the pedalling line, "Your session stopped at part {n} of
+{count}.", Skip this part, "Part skipped.", End session and its question) and "Session done" with "{n} of {count}
+parts done"; History's "{clock} · {time} · {n} parts". FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
+DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: §7.47.
 
 ## 10. Charts
 

@@ -36,6 +36,7 @@ import { openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { challengesSection } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
+import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
   bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
   filterByKind, fitsBasis, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
@@ -112,6 +113,8 @@ class WorkoutsView {
     // 2.4: Up next on the tab's root (it reads the records and follows the events itself)
     this.upNext = this.route.section && this.route.section !== 'plans' ? null
       : createUpNext(ctx, { where: 'workouts', track: (c) => this.track(c) });
+    // 2.4.2: the running session's card, above Up next
+    this.comboCard = this.upNext ? createComboCard(ctx, { where: 'workouts' }) : null;
     // 2.1: a visit no longer closes Ride home's what's-new card (only its ✕ and Show me do): 2.0's card pointed only
     // to this tab, 2.1's also tells of Settings' nine pages, and an update that lands here would lose it unseen
     this.build();
@@ -316,6 +319,7 @@ class WorkoutsView {
     const { h } = this;
     const m = this.model();
     const parts = [];
+    if (this.comboCard) parts.push(this.comboCard.el);
     if (this.upNext) parts.push(this.upNext.el);
     const kit = kitCard(this.ctx, { onClose: () => this.page.querySelector('[data-fk="menu"]')?.focus?.() });
     if (kit) parts.push(kit);
@@ -351,6 +355,7 @@ class WorkoutsView {
             sub: s.kinds.reduce((acc, k, i) => (i ? t('wt.equip.two', { a: acc, b: t(k) }) : t(k)), ''),
             onClick: () => this.ctx.router.go('#/workouts?section=exercises') }))));
       } else if (s.id === 'plans') {
+        parts.push(this.sessions());   // 2.4.2: SESSIONS, before PLANS
         const plan = this.ctx.settings?.training?.plan ?? null;
         parts.push(h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-plans' },
           this.sectionHead('wt.plans', 'wt-plans'),
@@ -368,6 +373,21 @@ class WorkoutsView {
     }
     if (!m.sections.some((s) => s.id === 'library')) parts.push(this.challenges());
     this.body.replaceChildren(...parts);
+  }
+
+  /** 2.4.2 (UX §7.47): SESSIONS — your sessions (each opens #/combo/<id>) and "+ New session". */
+  sessions() {
+    const { h } = this;
+    const list = combosOf(this.ctx);
+    return h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-combos' },
+      this.sectionHead('combo.sec', 'wt-combos'),
+      list.length > 0 ? h('div', { class: 'list' }, list.map((c) => this.navRow({
+        fk: `combo-${c.id}`, lead: this.thumb([], 'route'), title: c.name || t('combo.untitled'),
+        sub: comboSub(this.ctx, c), onClick: () => this.ctx.router.go(`#/combo/${encodeURIComponent(c.id)}`) })))
+        : h('p', { class: 'wt-empty' }, t(this.ctx.settings?.activities?.bike === false ? 'combo.emptyListNoBike'
+          : 'combo.emptyList')),
+      h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'new-combo' },
+        onClick: () => createCombo(this.ctx) }, this.icon('plus'), t('combo.new')));
   }
 
   /** 2.3.2 (H2; UX §9.30): CHALLENGES, between your own workouts and the Library. */
@@ -626,6 +646,7 @@ class WorkoutsView {
       onClick }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, t(label))));
     const close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('menu-newcombo', 'route', 'combo.new', () => createCombo(ctx)),   // 2.4.2 Sessions
       row('menu-newplan', 'calendar', 'myplan.new', () => createPlan(ctx)),   // 2.4.1 My plans
       row('menu-options', 'settings', 'wt.menu.options', () => this.track(openWorkoutOptions(ctx))),
       // 2.1: My equipment's own sheet (2.0 opened the chips of "What do you have at home?"), your own exercises
@@ -682,6 +703,7 @@ class WorkoutsView {
     if (!this.alive) return;
     this.alive = false;
     this.upNext?.destroy();
+    this.comboCard?.destroy();
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* gone */ }
     }

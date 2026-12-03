@@ -14,7 +14,9 @@ const wk = (id, name = `Workout ${id}`, extra = {}) => ({ id, name, source: 'cus
 const own = (id, name = 'Towel row') => ({ id, name, lang: 'en', equip: 'none', props: ['towel'], area: ['back'],
   pattern: 'pull', mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 12, sec: null, restSec: 60 },
   fig: 'banded-row', tips: ['', '', ''], note: '' });
-const combo = (id) => ({ id, name: `Combo ${id}`, parts: [{ kind: 'bike', goal: { type: 'time', value: 1800 } }] });
+// 2.4.2: a session (js/core/combo.js validateCombo): its parts are WHATs as My plans has them
+const combo = (id) => ({ id, name: `Combo ${id}`, parts: [{ type: 'ride', sec: 1800 }, { type: 'strength', id: 'st-core-10' }],
+  createdAt: null, updatedAt: null });
 const entry = (id) => ({ def: { id, n: 'Plank week', x: 'hold', mv: 'plank', v: 600 }, pid: 'p-8k2m4q9x', own: true,
   joinedAt: 1764252000000, friends: [], hidden: false });
 const band = (id, level, colour = 'red', label = '') => ({ id, level, colour, label });
@@ -97,21 +99,21 @@ test('validateLibrary: fresh objects; __proto__ and other unsafe keys dropped at
   const raw = { workouts: [wk('sw-a')], combos: [combo('cm-a')], equipment: { dumbbells: [8] } };
   const lib = Lib.validateLibrary(raw);
   raw.workouts[0].name = 'Changed';
-  raw.combos[0].parts[0].goal.value = 1;
+  raw.combos[0].parts[0].sec = 1;
   raw.equipment.dumbbells.push(10);
   assert.equal(lib.workouts[0].name, 'Workout sw-a');
-  assert.equal(lib.combos[0].parts[0].goal.value, 1800);
+  assert.equal(lib.combos[0].parts[0].sec, 1800);
   assert.deepEqual(lib.equipment.dumbbells, [8]);
   const evil = Lib.validateLibrary(JSON.parse(`{"__proto__":{"polluted":1},"combos":[{"id":"cm-a","constructor":{"x":1},
-    "parts":[{"__proto__":{"polluted":2},"kind":"bike"}]}],"exercises":[{"id":"cx-a","name":"A","__proto__":{"p":3}}]}`));
+    "parts":[{"__proto__":{"polluted":2},"type":"ride","sec":600}]}],"exercises":[{"id":"cx-a","name":"A","__proto__":{"p":3}}]}`));
   assert.equal(evil.polluted, undefined);
   assert.equal(Object.hasOwn(evil.combos[0], 'constructor'), false);
   assert.equal(Object.hasOwn(evil.combos[0].parts[0], '__proto__'), false);
   assert.equal(Object.hasOwn(evil.exercises[0], '__proto__'), false);
   assert.equal({}.polluted, undefined);
   // non-JSON values inside plain data become null
-  const odd = Lib.validateLibrary({ combos: [{ id: 'cm-a', n: NaN, f: () => 1, d: new Date(0), list: [Infinity, 1] }] });
-  assert.deepEqual(odd.combos[0], { id: 'cm-a', n: null, f: null, d: null, list: [null, 1] });
+  const odd = Lib.validateLibrary({ challenges: [{ def: { id: 'c-a' }, n: NaN, f: () => 1, d: new Date(0), list: [Infinity, 1] }] });
+  assert.deepEqual(odd.challenges[0], { def: { id: 'c-a' }, n: null, f: null, d: null, list: [null, 1] });
 });
 
 test('validateLibrary: a newer v is read with this app\'s rules, keeps its v and says readOnly', () => {

@@ -48,6 +48,7 @@ import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3
 import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
+import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.combo (D45)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): captured before the lock and the router
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
@@ -57,7 +58,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.4.1';
+export const APP_VERSION = '2.4.2';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -89,7 +90,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'workouts', 'workout', 'train',   // 2.0 the Workouts tab, a workout page, the player (UX §3.2, D36, D39)
   'edit',   // 2.1 the strength editor, #/edit/<id> (UX §3.2, §5.15; 2.4 the session builder)
   'challenge',   // 2.3.2 a challenge with friends, #/challenge/<id> (UX §9.30)
-  'myplan']);   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
+  'myplan',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
+  'combo']);   // 2.4.2 a session, #/combo/<id> (UX §7.47)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -106,6 +108,7 @@ const VIEW_MODULES = Object.freeze({
   edit: './ui/views/edit.js',   // 2.1 the strength editor, #/edit/<id> (UX §5.15, D34)
   challenge: './ui/views/challenge.js',   // 2.3.2 a challenge's page, #/challenge/<id> (UX §9.30)
   myplan: './ui/views/my-plan.js',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
+  combo: './ui/views/combo.js',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -125,6 +128,7 @@ const TAB_OF = Object.freeze({
   edit: null,   // 2.1 the strength editor: no tab (the bar is hidden there)
   challenge: '#/workouts',   // 2.3.2 a challenge's page: the Workouts tab stays current
   myplan: '#/workouts',   // 2.4.1 a plan of your own
+  combo: '#/workouts',   // 2.4.2 a session
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39): Ride · Workouts · History · Progress · Settings. `label` is
@@ -255,6 +259,10 @@ export function parseRoute(hash) {
     const id = safeDecode(segs[1]);
     if (id) return out('myplan', 'myplan', id);
   }
+  if (segs[0] === 'combo' && segs.length === 2) {   // 2.4.2: a session, #/combo/<id> (UX §7.47)
+    const id = safeDecode(segs[1]);
+    if (id) return out('combo', 'combo', id);
+  }
   if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
   return out('ride', 'ride', null, true);
 }
@@ -271,6 +279,7 @@ export function routeHash(r) {
   else if (r.view === 'edit' && r.id) path = `#/edit/${encodeURIComponent(r.id)}`;
   else if (r.view === 'challenge' && r.id) path = `#/challenge/${encodeURIComponent(r.id)}`;
   else if (r.view === 'myplan' && r.id) path = `#/myplan/${encodeURIComponent(r.id)}`;
+  else if (r.view === 'combo' && r.id) path = `#/combo/${encodeURIComponent(r.id)}`;
   else if (SIMPLE_ROUTES.has(r.route)) path = `#/${r.route}`;
   const query = new URLSearchParams(Object.entries(r.query ?? {})).toString();
   return query ? `${path}?${query}` : path;
@@ -325,8 +334,9 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
-  if (r?.route === 'workout' || r?.route === 'train' || r?.route === 'challenge' || r?.route === 'myplan') {
-    return '#/workouts';   // 2.0, 2.3.2, 2.4.1
+  if (r?.route === 'workout' || r?.route === 'train' || r?.route === 'challenge' || r?.route === 'myplan'
+    || r?.route === 'combo') {
+    return '#/workouts';   // 2.0, 2.3.2, 2.4.1, 2.4.2
   }
   if (r?.route === 'workouts' && Object.keys(r.query ?? {}).length) return '#/workouts';   // a sub-list → the tab
   if (r?.route === 'edit') {   // 2.1 (UX §3.2): #/edit/<id> → its workout page; #/edit/new?…&from=<id> → that one's
@@ -1478,6 +1488,7 @@ async function start() {
     repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
     startTimers();
     startRouter();
+    await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
     await runCrashRecovery();
     await runOnboarding();
     shareReady = true;
@@ -1616,6 +1627,7 @@ function build(db, settings) {
       configureStrengthCues();
     },
   });
+  ctx.combo = createComboRunner(ctx);   // 2.4.2 Sessions: the cursor in kv 'activeCombo' (D45)
 }
 
 function emptyRecords() {
@@ -2994,6 +3006,7 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
     'achievements') ?? [];
   const race = await raceRecordFor(ctx, ride, streams);   // 1.4 race your past self: the result on the record
   if (race) ride.race = race;
+  safe(() => ctx.combo?.tag(ride), 'session');   // 2.4.2: a session's bike part gets its `combo` link
   try {
     if (dead) throw new Error('window lock lost');
     await ctx.db.rides.put(ride, streams);
@@ -3002,7 +3015,7 @@ async function persistRide(result, { cueState = null, autoFinished = false, resu
   }
   if (kept) carry = null;
   const finishedAt = Date.now();
-  if (resumable && snapshot) {
+  if (resumable && snapshot && !ride.combo) {   // 2.4.2: a session's part has no Resume window
     const entry = { snapshot: { ...snapshot, cues: cueState }, rideId: ride.id, finishedAt };
     await ctx.db.kv.set('lastFinished', entry).catch((err) => console.warn('[app] resume window not saved', err));
     setLastFinished({ rideId: ride.id, finishedAt });
@@ -3077,6 +3090,7 @@ async function persistStrength(result, { snapshot = null, restoreOnError = true 
   }
   completeStrengthRecord(record, streams, { profile: ctx.settings.profile ?? null, device: strapDevice() });
   record.achievements = strengthAchievementsFor(record, earlier, ctx.settings, { now: Date.now() });
+  safe(() => ctx.combo?.tag(record), 'session');   // 2.4.2: a session's strength part gets its `combo` link
   try {
     if (dead) throw new Error('window lock lost');
     await ctx.db.rides.put(record, streams);

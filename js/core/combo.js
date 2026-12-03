@@ -1,0 +1,292 @@
+// Sessions (2.4.2; a "combo" in code; ARCHITECTURE §10 D45, UX_SPEC §7.47, §9.36, CONTRACT_CHANGES §1.9): bike and
+// strength in one go — "Ride 30 min, then Core 10". A session is a name and its parts, kept in kv 'library' `combos`
+// (≤ 20). A part is a WHAT as My plans has it (settings.validateWeekItem): a strength workout (built-in or your own),
+// a ride of N minutes or a bike workout — stored by id, so a workout changed later runs as it is then, and one deleted
+// later shows "Workout not found". A session holds up to 8 parts and starts with 2 or more, every workout still there,
+// at most 4 hours estimated, and — without the bike (settings.activities.bike false) — no bike part ("Needs the bike").
+// Running it: each part is saved as its own record with `combo: { id, index, count, name }` (id 'run-…', the run's),
+// so History shows the session once and activityCount counts it once; the cursor (js/train/run-cursor.js) is kept in
+// kv 'activeCombo'. Also here: which saved record is the running part, the totals of "Session done", and History's
+// grouping. Pure: no DOM, no storage, no clock, no copy.
+
+import { validateWeekItem } from './settings.js';
+import { cleanPlanName, uniquePlanName } from './my-plans.js';
+import { estimateSec } from './strength.js';
+import { workoutGoal, workoutSec } from './workouts.js';
+
+/** Caps and ranges. */
+export const COMBO_LIMITS = Object.freeze({
+  combos: 20, parts: 8, minParts: 2, nameLength: 40,
+  maxSec: 4 * 3600,          // a session lasts up to 4 hours (estimated)
+  partSlackMs: 5000,         // a record started up to 5 s before its part began is still that part
+});
+
+/** The ride lengths the part sheet offers, in minutes (a ride goal is 5 min or more, as everywhere). */
+export const COMBO_RIDE_MINUTES = Object.freeze([5, 10, 15, 20, 30, 45, 60, 90]);
+
+/** The kv key of the running session's cursor (per device, never backed up). */
+export const COMBO_KV = 'activeCombo';
+
+export const COMBO_ID_RE = /^cm-[a-z0-9][a-z0-9-]{0,36}$/;
+const RUN_ID_RE = /^run-[0-9a-z]{1,12}$/;
+
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const pos = (v) => (isNum(v) && v > 0 ? v : 0);
+
+/**
+ * @typedef {import('./settings.js').WeekItem} Part  { type: 'strength'|'bike', id } | { type: 'ride', sec }
+ * @typedef {{ id: string, name: string, parts: Part[], createdAt: number|null, updatedAt: number|null }} Combo
+ * @typedef {{
+ *   strength?: (id: string) => object|null, bike?: (id: string) => object|null, bikeOn?: boolean,
+ * }} Lookups  as js/core/my-plans.js's
+ */
+
+// ---- the session ----------------------------------------------------------------------------------------------------
+
+/**
+ * Validate one session (kv 'library'.combos): a 'cm-…' id (else null), its name (≤ 40 characters), its parts — each
+ * a valid WHAT, at most 8 (later ones dropped) — and its times. Fewer than 2 parts is kept (the page saves as the
+ * rider builds); it cannot start. Never throws.
+ * @param {unknown} raw
+ * @returns {Combo|null}
+ */
+export function validateCombo(raw) {
+  try {
+    if (!isObj(raw) || typeof raw.id !== 'string' || !COMBO_ID_RE.test(raw.id)) return null;
+    const parts = [];
+    for (const p of Array.isArray(raw.parts) ? raw.parts.slice(0, 4 * COMBO_LIMITS.parts) : []) {
+      if (parts.length >= COMBO_LIMITS.parts) break;
+      const item = validateWeekItem(p);
+      if (item) parts.push(item);
+    }
+    const time = (v) => (isNum(v) && v > 0 ? v : null);
+    return { id: raw.id, name: cleanPlanName(raw.name), parts, createdAt: time(raw.createdAt),
+      updatedAt: time(raw.updatedAt) };
+  } catch {
+    return null;
+  }
+}
+
+/** A name as a session keeps it: controls and bidi overrides stripped, spaces collapsed, ≤ 40 characters. */
+export const cleanComboName = cleanPlanName;
+
+/** A new session id: 'cm-' + base-36 of `now`, unique among `taken`. */
+export function newComboId(now, taken = []) {
+  const used = new Set(taken);
+  const base = `cm-${Math.max(0, Math.floor(isNum(now) ? now : 0)).toString(36)}`;
+  let id = base;
+  for (let n = 2; used.has(id); n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+/**
+ * A new session, empty or with the parts given.
+ * @param {{ now: number, name: string, parts?: Part[], taken?: string[], names?: string[] }} opts taken: the
+ *   sessions' ids; names: their names (a new one never repeats one)
+ * @returns {Combo}
+ */
+export function newCombo({ now, name, parts = [], taken = [], names = [] }) {
+  return validateCombo({ id: newComboId(now, taken), name: uniquePlanName(name, names) || 'Session', parts,
+    createdAt: now, updatedAt: now });
+}
+
+/**
+ * A copy of a session: a new id, the name given (made unique), the same parts.
+ * @param {Combo} combo
+ * @param {{ now: number, name: string, taken?: string[], names?: string[] }} opts
+ * @returns {Combo|null}
+ */
+export function duplicateCombo(combo, opts) {
+  const c = validateCombo(combo);
+  return c ? newCombo({ ...opts, parts: structuredClone(c.parts) }) : null;
+}
+
+/**
+ * The sessions list with one session put in (replacing the one of its id, else first), validated; unchanged when
+ * the list is full and the session is new.
+ * @param {unknown[]} list kv 'library'.combos
+ * @param {Combo} combo
+ * @returns {{ list: Combo[], saved: boolean }}
+ */
+export function putCombo(list, combo) {
+  const c = validateCombo(combo);
+  const out = (Array.isArray(list) ? list : []).map(validateCombo).filter(Boolean);
+  if (!c) return { list: out, saved: false };
+  const i = out.findIndex((x) => x.id === c.id);
+  if (i >= 0) out[i] = c;
+  else if (out.length >= COMBO_LIMITS.combos) return { list: out, saved: false };
+  else out.unshift(c);
+  return { list: out, saved: true };
+}
+
+/**
+ * A part moved one place up (-1) or down (+1); the same list when it cannot move.
+ * @param {Part[]} parts
+ * @param {number} index
+ * @param {-1|1} by
+ * @returns {Part[]}
+ */
+export function movePart(parts, index, by) {
+  const list = Array.isArray(parts) ? [...parts] : [];
+  const to = index + by;
+  if (!Number.isInteger(index) || index < 0 || index >= list.length || to < 0 || to >= list.length) return list;
+  [list[index], list[to]] = [list[to], list[index]];
+  return list;
+}
+
+// ---- parts as they stand now -----------------------------------------------------------------------------------------
+
+/**
+ * One part as it stands now: its workout (null for a ride), what blocks it ('gone': its workout was deleted;
+ * 'needsBike': a ride or bike workout without the bike) and its estimated seconds (null when blocked).
+ * @param {Part} part
+ * @param {Lookups} lookups
+ * @param {{ defaults?: object }} [opts] defaults: settings.strength (the estimate's get-ready and rests)
+ * @returns {{ part: Part, kind: 'bike'|'strength', workout: object|null, blocked: null|'gone'|'needsBike',
+ *   sec: number|null }}
+ */
+export function livePart(part, { strength, bike, bikeOn = true } = {}, { defaults = {} } = {}) {
+  const p = validateWeekItem(part);
+  const kind = p?.type === 'strength' ? 'strength' : 'bike';
+  if (!p) return { part, kind, workout: null, blocked: 'gone', sec: null };
+  if (p.type === 'strength') {
+    const w = typeof strength === 'function' ? strength(p.id) : null;
+    if (!w) return { part: p, kind, workout: null, blocked: 'gone', sec: null };
+    let sec = 0;
+    try {
+      sec = pos(estimateSec(w, { defaults }));
+    } catch {
+      sec = 0;
+    }
+    return { part: p, kind, workout: w, blocked: null, sec };
+  }
+  if (!bikeOn) return { part: p, kind, workout: null, blocked: 'needsBike', sec: null };
+  if (p.type === 'ride') return { part: p, kind, workout: null, blocked: null, sec: p.sec };
+  const w = typeof bike === 'function' ? bike(p.id) : null;
+  if (!w) return { part: p, kind, workout: null, blocked: 'gone', sec: null };
+  return { part: p, kind, workout: w, blocked: null, sec: pos(workoutSec(w)) };
+}
+
+/**
+ * A session's estimate and whether it can start: `sec` (the parts that stand, added up), `count`, and `why` — null
+ * (it can start), 'needsBike' (a bike part without the bike), 'gone' (a workout no longer there), 'tooFew' (fewer
+ * than 2 parts), 'tooLong' (more than 4 hours).
+ * @param {Combo|null} combo
+ * @param {Lookups} lookups
+ * @param {{ defaults?: object }} [opts]
+ * @returns {{ sec: number, count: number, why: null|'needsBike'|'gone'|'tooFew'|'tooLong', parts: object[] }}
+ */
+export function comboStatus(combo, lookups = {}, opts = {}) {
+  const parts = (Array.isArray(combo?.parts) ? combo.parts : []).map((p) => livePart(p, lookups, opts));
+  const sec = parts.reduce((sum, p) => sum + (p.sec ?? 0), 0);
+  let why = null;
+  if (parts.some((p) => p.blocked === 'needsBike')) why = 'needsBike';
+  else if (parts.some((p) => p.blocked === 'gone')) why = 'gone';
+  else if (parts.length < COMBO_LIMITS.minParts) why = 'tooFew';
+  else if (sec > COMBO_LIMITS.maxSec) why = 'tooLong';
+  return { sec, count: parts.length, why, parts };
+}
+
+/**
+ * The run definition of a session that can start (js/train/run-cursor.js startRun): a bike part's ride goal (a time
+ * goal, or the bike workout's goal) or a strength part's workout, each with its WHAT; null when it cannot start.
+ * @param {Combo} combo
+ * @param {Lookups} lookups
+ * @param {{ defaults?: object }} [opts]
+ * @returns {{ id: string, name: string, parts: object[] }|null}
+ */
+export function runDef(combo, lookups = {}, opts = {}) {
+  const status = comboStatus(combo, lookups, opts);
+  if (status.why) return null;
+  const parts = status.parts.map((p) => (p.kind === 'strength'
+    ? { kind: 'strength', item: p.part, workout: p.workout }
+    : { kind: 'bike', item: p.part, workout: p.workout,
+      goal: p.part.type === 'ride' ? { type: 'time', value: p.part.sec, zone: null } : workoutGoal(p.workout) }));
+  return { id: combo.id, name: combo.name, parts };
+}
+
+// ---- records of a run ----------------------------------------------------------------------------------------------
+
+/** The record kind a part is saved as: a bike part a ride, a strength part a strength workout. */
+const partMatches = (part, record) => {
+  const kind = record?.kind ?? 'ride';
+  return part?.kind === 'strength' ? kind === 'strength' : kind === 'ride';
+};
+
+/**
+ * The `combo` field a record just finished gets when it is the running part: the cursor in phase 'part', the
+ * record of the part's kind (a ride for a bike part, a strength workout for a strength part), started once the part
+ * began (5 s of slack). Null otherwise: a ride or workout done between parts stays outside the session.
+ * @param {object|null} cursor the run cursor (kv 'activeCombo')
+ * @param {object} record the record about to be saved
+ * @returns {{ id: string, index: number, count: number, name: string }|null}
+ */
+export function partTag(cursor, record) {
+  if (!isObj(cursor) || cursor.phase !== 'part' || !isObj(record) || !RUN_ID_RE.test(cursor.id ?? '')) return null;
+  const part = cursor.def?.parts?.[cursor.index];
+  if (!part || !partMatches(part, record)) return null;
+  const from = isNum(cursor.partAt) ? cursor.partAt : cursor.startedAt;
+  if (!isNum(record.startedAt) || (isNum(from) && record.startedAt < from - COMBO_LIMITS.partSlackMs)) return null;
+  const name = typeof cursor.def?.name === 'string' ? cursor.def.name : '';
+  return { id: cursor.id, index: cursor.index, count: cursor.count, name };
+}
+
+/**
+ * Validate a record's `combo` field: `{ id: 'run-…', index, count, name }` (index < count ≤ 8), else null.
+ * @param {unknown} c
+ */
+export function validatePartLink(c) {
+  if (!isObj(c) || typeof c.id !== 'string' || !RUN_ID_RE.test(c.id)) return null;
+  if (!Number.isInteger(c.count) || c.count < 1 || c.count > COMBO_LIMITS.parts) return null;
+  if (!Number.isInteger(c.index) || c.index < 0 || c.index >= c.count) return null;
+  return { id: c.id, index: c.index, count: c.count, name: typeof c.name === 'string' ? cleanPlanName(c.name) : '' };
+}
+
+/**
+ * The totals of a run's saved parts ("Session done"): parts saved, active seconds, kcal, km of the rides.
+ * @param {readonly object[]} records
+ * @param {string} runId
+ * @returns {{ parts: number, sec: number, kcal: number, distanceM: number, records: object[] }}
+ */
+export function runTotals(records, runId) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && r.combo?.id === runId && runId)
+    .sort((a, b) => (a.combo.index - b.combo.index) || (a.startedAt - b.startedAt));
+  return {
+    parts: list.length,
+    sec: list.reduce((s, r) => s + pos(r.summary?.movingSec), 0),
+    kcal: Math.round(list.reduce((s, r) => s + pos(r.summary?.kcal), 0)),
+    distanceM: list.reduce((s, r) => s + ((r.kind ?? 'ride') === 'ride' ? pos(r.summary?.distanceM) : 0), 0),
+    records: list,
+  };
+}
+
+/**
+ * History's rows with each session's parts together (UX §7.47): records in their order (newest first), where the
+ * parts of one run become one entry `{ combo, records }` at the place of its newest part, its parts in run order.
+ * @param {readonly object[]} records
+ * @returns {Array<object|{ combo: { id: string, name: string, count: number }, records: object[] }>}
+ */
+export function groupSessions(records) {
+  const out = [];
+  const groups = new Map();
+  for (const r of Array.isArray(records) ? records : []) {
+    const link = isObj(r) ? validatePartLink(r.combo) : null;
+    if (!link) {
+      out.push(r);
+      continue;
+    }
+    let g = groups.get(link.id);
+    if (!g) {
+      g = { combo: { id: link.id, name: link.name, count: link.count }, records: [] };
+      groups.set(link.id, g);
+      out.push(g);
+    }
+    g.records.push(r);
+  }
+  for (const g of groups.values()) {
+    g.records.sort((a, b) => (a.combo.index - b.combo.index) || (a.startedAt - b.startedAt));
+  }
+  // a run whose other parts were deleted shows as the plain row it is
+  return out.map((x) => (x?.records && x.records.length === 1 ? x.records[0] : x));
+}

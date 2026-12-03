@@ -1,0 +1,304 @@
+// A session (2.4.2; #/combo/<id>, UX_SPEC §7.47, §9.36): bike and strength in one go. Its name (typed in place),
+// "About 34 min · 2 parts", PARTS — each part a row with move up, move down and remove — "+ Add part" (a sheet with
+// the WHAT picker of My plans: strength workouts, rides, bike workouts; no bike parts without the bike), and Start
+// session, which runs the parts in order (../combo-run.js). A session that cannot start says why: fewer than 2 parts,
+// a workout no longer there, "Needs the bike", over 4 hours. The ⋯ menu: Duplicate, Delete (with Undo). Rules and
+// checks: js/core/combo.js. Writes go through ctx.library.update (kv 'library'.combos).
+
+import { t } from '../strings.js';
+import { COMBO_LIMITS, COMBO_RIDE_MINUTES, cleanComboName, duplicateCombo, movePart, putCombo, validateCombo } from '../../core/combo.js';
+import { itemOfValue } from '../../core/my-plans.js';
+import { whatSelect } from '../up-next.js';
+import { combosOf, estimateText, partMeta, partName, statusOf } from '../combo-run.js';
+
+let current = null;
+
+const WHY = Object.freeze({ tooFew: 'combo.why.tooFew', gone: 'combo.why.gone', needsBike: 'combo.why.needsBike',
+  tooLong: 'combo.why.tooLong' });
+
+class ComboView {
+  constructor(root, ctx, params) {
+    this.root = root;
+    this.ctx = ctx;
+    this.id = typeof params?.id === 'string' ? params.id : '';
+    this.alive = true;
+    this.offs = [];
+    this.closers = new Set();
+    this.build();
+    this.render();
+    const ev = ctx.events;
+    if (typeof ev?.on === 'function') {
+      this.offs.push(ev.on('library', () => this.render()), ev.on('settings', () => this.render()),
+        ev.on('combo', () => this.render()));
+    }
+  }
+
+  get h() { return this.ctx.dom.h; }
+
+  icon(name, cls) { return this.ctx.dom.icon(name, cls); }
+
+  combo() { return combosOf(this.ctx).find((c) => c?.id === this.id) ?? null; }
+
+  track(close) {
+    if (typeof close === 'function') this.closers.add(close);
+    return close;
+  }
+
+  build() {
+    const { h } = this;
+    this.title = h('h1', { class: 'topbar__title', tabindex: '-1' }, t('combo.untitled'));
+    this.menuBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('combo.menu'),
+      'aria-haspopup': 'dialog', dataset: { fk: 'combo-menu' }, onClick: () => this.openMenu() }, this.icon('more'));
+    this.body = h('div', { class: 'page__body wt-body combo' });
+    this.nameInput = h('input', { class: 'input', id: 'combo-name', type: 'text', autocomplete: 'off',
+      maxlength: String(COMBO_LIMITS.nameLength), dataset: { fk: 'combo-name' } });
+    this.nameInput.addEventListener('change', () => this.rename(this.nameInput.value));
+    this.page = h('div', { class: 'page wt combo-page' },
+      h('header', { class: 'topbar' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
+          onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
+        this.title,
+        h('div', { class: 'topbar__actions' }, this.menuBtn)),
+      this.body);
+    this.root.replaceChildren(this.page);
+  }
+
+  render() {
+    if (!this.alive) return;
+    const { h } = this;
+    const ctx = this.ctx;
+    const combo = this.combo();
+    if (!combo) {
+      this.title.textContent = t('combo.untitled');
+      this.menuBtn.hidden = true;
+      this.body.replaceChildren(h('p', { class: 'wt-empty' }, t('combo.notFound')));
+      return;
+    }
+    this.menuBtn.hidden = false;
+    this.title.textContent = combo.name || t('combo.untitled');
+    if (globalThis.document?.activeElement !== this.nameInput) this.nameInput.value = combo.name;
+    const status = statusOf(ctx, combo);
+    const last = status.parts.length - 1;
+    const iconBtn = (fk, name, label, onClick, disabled = false) => h('button', { class: 'icon-btn icon-btn--sm',
+      type: 'button', 'aria-label': label, disabled: disabled || null, dataset: { fk }, onClick }, this.icon(name));
+    const rows = status.parts.map((p, i) => {
+      const name = p.blocked ? partName({ ...p.part, workout: null }) : partName({ item: p.part, workout: p.workout });
+      return h('li', { class: 'list-row list-row--static combo-part', dataset: { fk: `combo-part-${i}` } },
+        h('span', { class: 'combo-part__n u-num', 'aria-hidden': 'true' }, String(i + 1)),
+        this.icon(p.kind === 'strength' ? 'dumbbell' : 'bike', 'list-row__ic'),
+        h('span', { class: 'list-row__main' },
+          h('span', { class: 'list-row__title' }, p.blocked === 'gone' ? t('combo.gone') : name),
+          h('span', { class: ['list-row__sub', p.blocked && 'combo-part__warn'] }, partMeta(ctx, p))),
+        h('span', { class: 'combo-part__acts' },
+          iconBtn(`combo-up-${i}`, 'arrow-up', t('combo.up', { n: i + 1 }), () => this.move(i, -1), i === 0),
+          iconBtn(`combo-down-${i}`, 'arrow-down', t('combo.down', { n: i + 1 }), () => this.move(i, 1), i === last),
+          iconBtn(`combo-remove-${i}`, 'close', t('combo.remove', { n: i + 1 }), () => this.removePart(i))));
+    });
+    const full = combo.parts.length >= COMBO_LIMITS.parts;
+    const running = ctx.combo?.active === true;
+    const canStart = !status.why && !running;
+    const why = running ? 'combo.why.running' : status.why ? WHY[status.why] : null;
+    this.body.replaceChildren(...[
+      h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'combo-name' }, t('combo.f.name')),
+        this.nameInput),
+      h('p', { class: 'combo-est', dataset: { fk: 'combo-est' } }, status.count
+        ? t('combo.sub', { time: estimateText(status.sec), n: status.count }) : t('combo.empty')),
+      h('section', { class: 'wt-sec', 'aria-labelledby': 'combo-parts' },
+        h('div', { class: 'wt-sec__head' }, h('h2', { class: 'overline wt-sec__title', id: 'combo-parts' },
+          t('combo.sec.parts'))),
+        rows.length ? h('ol', { class: 'list combo-parts' }, rows)
+          : h('p', { class: 'wt-empty' }, t(ctx.settings?.activities?.bike === false ? 'combo.noPartsNoBike'
+            : 'combo.noParts')),
+        full ? h('p', { class: 'dq' }, this.icon('info'), h('span', null, t('combo.partsFull')))
+          : h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'combo-add' },
+            onClick: () => this.openAdd() }, this.icon('plus'), t('combo.add'))),
+      why && h('p', { class: 'dq combo-why', dataset: { fk: 'combo-why' } }, this.icon('info'),
+        h('span', null, t(why))),
+      h('div', { class: 'sticky-cta' },
+        h('button', { class: 'btn btn--primary btn--xl btn--block', type: 'button', disabled: canStart ? null : true,
+          'aria-disabled': String(!canStart), dataset: { fk: 'combo-start' }, onClick: () => this.start() },
+        this.icon('play', 'ic--fill'), t('combo.start'))),
+    ].filter(Boolean));
+  }
+
+  start() {
+    const combo = this.combo();
+    if (combo) this.ctx.combo?.start?.(combo);
+  }
+
+  /** Change the session in the library (validated, updatedAt now). */
+  async save(change) {
+    const ctx = this.ctx;
+    try {
+      await ctx.library.update((lib) => {
+        const list = lib.combos ?? [];
+        const c = list.find((x) => x?.id === this.id);
+        if (!c) return;
+        const copy = structuredClone(c);
+        change(copy);
+        copy.updatedAt = Date.now();
+        lib.combos = putCombo(list, copy).list;
+      });
+      return true;
+    } catch (err) {
+      console.warn('[session] not saved', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return false;
+    }
+  }
+
+  rename(value) {
+    const name = cleanComboName(value);
+    if (!name) {
+      this.nameInput.value = this.combo()?.name ?? '';
+      return;
+    }
+    this.save((c) => { c.name = name; });
+  }
+
+  move(i, by) {
+    this.save((c) => { c.parts = movePart(c.parts, i, by); });
+  }
+
+  removePart(i) {
+    this.save((c) => { c.parts = c.parts.filter((_, j) => j !== i); });
+  }
+
+  /** "+ Add part": the WHAT picker (strength workouts, rides, bike workouts), added at the end. */
+  openAdd() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const what = whatSelect(ctx, '', 'combo-what', { minutes: COMBO_RIDE_MINUTES });
+    const err = h('p', { class: 'field__error', role: 'alert' });
+    err.hidden = true;
+    let close = () => {};
+    const add = async () => {
+      const item = itemOfValue(what.value);
+      if (!item) {
+        err.textContent = t('combo.needWhat');
+        err.hidden = false;
+        return;
+      }
+      if (await this.save((c) => { if (c.parts.length < COMBO_LIMITS.parts) c.parts.push(item); })) close('done');
+    };
+    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'mpe' },
+      h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'combo-what' }, t('combo.f.what')), what),
+      err),
+    { title: t('combo.add'), cls: 'sheet--mpe', actions: [
+      h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.cancel')),
+      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'combo-add-save' }, onClick: add },
+        t('combo.addOk')),
+    ] }));
+    return close;
+  }
+
+  // ---- the ⋯ menu ----
+
+  openMenu() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const combo = this.combo();
+    if (!combo) return null;
+    let close = () => {};
+    const row = (fk, iconName, label, onClick) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
+      onClick: () => {
+        close('done');
+        onClick();
+      } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, label)));
+    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('combo-dup', 'copy', t('combo.duplicate'), () => this.duplicate()),
+      row('combo-delete', 'trash', t('combo.delete'), () => this.remove())),
+    { title: combo.name || t('combo.untitled'), cls: 'sheet--wt-menu' }));
+    return close;
+  }
+
+  async duplicate() {
+    const ctx = this.ctx;
+    let id = null;
+    let full = false;
+    try {
+      await ctx.library.update((lib) => {
+        const list = lib.combos ?? [];
+        const c = list.find((x) => x?.id === this.id);
+        const copy = c && duplicateCombo(c, { now: Date.now(), name: t('myplan.copyOf', { name: c.name }),
+          taken: list.map((x) => x.id), names: list.map((x) => x.name) });
+        const r = copy ? putCombo(list, copy) : { saved: false };
+        full = !r.saved;
+        if (r.saved) {
+          lib.combos = r.list;
+          id = copy.id;
+        }
+      });
+    } catch (err) {
+      console.warn('[session] not duplicated', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    if (full) {
+      ctx.ui?.toast?.(t('combo.full'), { kind: 'warn' });
+      return;
+    }
+    ctx.ui?.toast?.(t('combo.duplicated'), { icon: 'check' });
+    if (id) ctx.router.go(`#/combo/${encodeURIComponent(id)}`);
+  }
+
+  async remove() {
+    const ctx = this.ctx;
+    let removed = null;
+    let index = -1;
+    try {
+      await ctx.library.update((lib) => {
+        const list = lib.combos ?? [];
+        index = list.findIndex((x) => x?.id === this.id);
+        if (index < 0) return;
+        removed = list[index];
+        lib.combos = list.filter((x) => x?.id !== this.id);
+      });
+    } catch (err) {
+      console.warn('[session] not deleted', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    if (!removed) return;
+    ctx.ui?.toast?.(t('combo.deleted'), { action: { label: t('common.undo'), onClick: () => {
+      ctx.library.update((lib) => {
+        const list = (lib.combos ?? []).filter((x) => x?.id !== removed.id);
+        if (list.length >= COMBO_LIMITS.combos || !validateCombo(removed)) return;
+        list.splice(Math.min(index, list.length), 0, removed);
+        lib.combos = list;
+      }).catch((err) => console.warn('[session] not restored', err));
+    } } });
+    if (this.alive) ctx.router.back();
+  }
+
+  destroy() {
+    if (!this.alive) return;
+    this.alive = false;
+    for (const off of this.offs.splice(0)) {
+      try { off?.(); } catch { /* gone */ }
+    }
+    for (const close of [...this.closers]) {
+      try { close?.('unmount'); } catch { /* gone */ }
+    }
+    this.closers.clear();
+  }
+}
+
+/** View module (CONTRACT_CHANGES §8.6). */
+export default {
+  id: 'combo',
+  /**
+   * @param {HTMLElement} root the #view outlet
+   * @param {object} ctx app context
+   * @param {{ id?: string|null }} [params] the session's id
+   */
+  mount(root, ctx, params = {}) {
+    current?.destroy();
+    current = new ComboView(root, ctx, params);
+  },
+  unmount() {
+    current?.destroy();
+    current = null;
+  },
+};

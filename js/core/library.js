@@ -11,6 +11,7 @@
 import { EQUIPMENT, PROPS } from './exercises.js';
 import { validateStrengthWorkout } from './strength.js';
 import { validatePlan } from './my-plans.js';
+import { validateCombo } from './combo.js';
 
 /**
  * @typedef {{ id: string, level: number, colour: string|null, label: string }} Band   'b1'…'b8' / 'm1'…'m6'; level 1–5
@@ -87,9 +88,9 @@ export function emptyEquipment() {
 /**
  * Validate a stored or restored library, never throwing (a fresh object; unknown keys and `__proto__` dropped):
  * absent or garbage → an empty library; each list keeps the first item of each id and its cap (exercises 50,
- * workouts 50, combos 20, challenges 40) — workouts validated as strength workouts (js/core/strength.js), own
- * exercises (`cx-…`), combos and challenges (whose id is `def.id`) kept as plain data, to be validated by the release
- * that uses them; equipment validated. A newer `v` than this app knows: the stored record must stay untouched — the
+ * workouts 50, combos 20, challenges 40) — workouts validated as strength workouts (js/core/strength.js), sessions
+ * (2.4.2) by js/core/combo.js, own exercises (`cx-…`) and challenges (whose id is `def.id`) kept as plain data;
+ * equipment validated. A newer `v` than this app knows: the stored record must stay untouched — the
  * object returned is this app's read of it (the same rules), keeps its `v` and says `readOnly: true`, so writes are
  * refused ("Your library was saved by a newer Momentum") and a backup copies the stored record, not this.
  * @param {unknown} raw
@@ -101,7 +102,7 @@ export function validateLibrary(raw) {
     const lib = emptyLibrary(isNum(raw.updatedAt) && raw.updatedAt > 0 ? raw.updatedAt : null);
     lib.exercises = uniqueById(raw.exercises, ownExercise, 'exercises');
     lib.workouts = uniqueById(raw.workouts, (w) => validateStrengthWorkout(w), 'workouts');
-    lib.combos = uniqueById(raw.combos, keyedPlain, 'combos');
+    lib.combos = uniqueById(raw.combos, validateCombo, 'combos');   // 2.4.2 Sessions (js/core/combo.js)
     lib.challenges = uniqueById(raw.challenges, keyedPlain, 'challenges');
     lib.plans = uniqueById(raw.plans, validatePlan, 'plans');   // 2.4.1 My plans (js/core/my-plans.js)
     lib.equipment = validateEquipment(raw.equipment);
@@ -144,7 +145,7 @@ function ownExercise(raw) {
   return copy && name ? { ...copy, name } : null;
 }
 
-/** A combo or a challenge entry as plain data. */
+/** A challenge entry as plain data. */
 function keyedPlain(raw) {
   const copy = plainData(raw, 0);
   return isObj(copy) ? copy : null;
