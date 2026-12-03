@@ -175,6 +175,11 @@ export const DRAWN_SIDES = Object.freeze({
   'hamstring-stretch': 'R',             // the near leg up
   'banded-lateral-walk': 'R',           // leads with its right leg (N, the image's left) out to its right
   'one-arm-dumbbell-row': 'R',          // the near arm rows
+  // 2.8
+  'single-leg-glute-bridge': 'R',       // the near foot planted (the far leg straight, riding along)
+  'lateral-lunge': 'R',                 // sits into its right hip (N, the image's left), the left leg straight
+  'bicycle-crunch': 'R',                // the right (near) knee comes in, the chest turning to it
+  'russian-twist': 'R',                 // the chest turns to its right (the near side)
 });
 
 /**

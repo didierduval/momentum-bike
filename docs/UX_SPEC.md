@@ -7530,6 +7530,77 @@ summary's "{n} workouts so far" and the year's Strength card (`srew.year.*`, "{n
 `explain.workoutChallenge.*` (§9.6). FR *tu* (« Séances du mois », « Poids soulevé », « Tenue de {n} minutes »), DE *du*
 („Workouts im Monat“, „Gehobenes Gewicht“, „{n} Minuten gehalten“). Rules: §7.50.
 
+### 9.40 More exercises (2.8)
+The 12 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
+`js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
+a full stop, and a spoken form, `.voice`, the plural people say ("Next: jump squats, 8."); a proper name or a letter keeps
+its capital ("Russian twists", "Y raises"). French and German hold the same keys in their own 2.8 H1 blocks, FR *tu*
+(« Décolle les bras »), DE *du* („Heb die Arme an“). `tests/exercises.test.mjs` checks this table against the block, both
+ways and in order.
+
+| Key | Text |
+|---|---|
+| `ex.superman.name` | Superman |
+| `ex.superman.cue.1` | Lie face down, arms long in front of you. |
+| `ex.superman.cue.2` | Lift your arms, chest and legs a little off the floor. |
+| `ex.superman.cue.3` | Hold two seconds, eyes on the floor, then lower. |
+| `ex.superman.voice` | supermans |
+| `ex.prone-y-raise.name` | Prone Y raise |
+| `ex.prone-y-raise.cue.1` | Lie face down, arms overhead in a Y, thumbs up. |
+| `ex.prone-y-raise.cue.2` | Lift your arms, shoulder blades down and back. |
+| `ex.prone-y-raise.cue.3` | Forehead down, neck long, lower slowly. |
+| `ex.prone-y-raise.voice` | Y raises |
+| `ex.lateral-lunge.name` | Lateral lunge |
+| `ex.lateral-lunge.cue.1` | Stand with your feet wide, toes forward. |
+| `ex.lateral-lunge.cue.2` | Sit back into one hip, the other leg straight. |
+| `ex.lateral-lunge.cue.3` | Push through that heel back to the middle. |
+| `ex.lateral-lunge.voice` | lateral lunges |
+| `ex.single-leg-glute-bridge.name` | Single-leg glute bridge |
+| `ex.single-leg-glute-bridge.cue.1` | One foot flat near your glutes, the other leg straight. |
+| `ex.single-leg-glute-bridge.cue.2` | Push through the heel and lift your hips level. |
+| `ex.single-leg-glute-bridge.cue.3` | Squeeze at the top, then lower slowly. |
+| `ex.single-leg-glute-bridge.voice` | single-leg bridges |
+| `ex.jump-squat.name` | Jump squat |
+| `ex.jump-squat.cue.1` | Squat down, chest up, arms back. |
+| `ex.jump-squat.cue.2` | Jump up fast, arms swinging overhead. |
+| `ex.jump-squat.cue.3` | Land softly on the balls of your feet and sink back. |
+| `ex.jump-squat.voice` | jump squats |
+| `ex.incline-push-up.name` | Incline push-up |
+| `ex.incline-push-up.cue.1` | Hands on a bench or sturdy table, a bit wider than shoulders. |
+| `ex.incline-push-up.cue.2` | Body in one line from heels to head. |
+| `ex.incline-push-up.cue.3` | Lower your chest to the edge, then push away. |
+| `ex.incline-push-up.voice` | incline push-ups |
+| `ex.pike-push-up.name` | Pike push-up |
+| `ex.pike-push-up.cue.1` | Hips high, your body an upside-down V. |
+| `ex.pike-push-up.cue.2` | Bend the elbows and lower your head toward the floor. |
+| `ex.pike-push-up.cue.3` | Push back up until your arms are straight. |
+| `ex.pike-push-up.voice` | pike push-ups |
+| `ex.bicycle-crunch.name` | Bicycle crunch |
+| `ex.bicycle-crunch.cue.1` | Shoulders off the floor, hands lightly behind your head. |
+| `ex.bicycle-crunch.cue.2` | Bring one knee in as the other leg reaches long. |
+| `ex.bicycle-crunch.cue.3` | Turn the opposite elbow toward that knee. |
+| `ex.bicycle-crunch.voice` | bicycle crunches |
+| `ex.russian-twist.name` | Russian twist |
+| `ex.russian-twist.cue.1` | Sit tall and lean back, heels down, knees bent. |
+| `ex.russian-twist.cue.2` | Hands together, turn your chest to one side. |
+| `ex.russian-twist.cue.3` | Move with control, hips still. |
+| `ex.russian-twist.voice` | Russian twists |
+| `ex.lying-leg-raise.name` | Lying leg raise |
+| `ex.lying-leg-raise.cue.1` | Lie on your back, hands flat by your hips. |
+| `ex.lying-leg-raise.cue.2` | Raise straight legs until they point at the ceiling. |
+| `ex.lying-leg-raise.cue.3` | Lower slowly, low back pressed to the floor. |
+| `ex.lying-leg-raise.voice` | leg raises |
+| `ex.banded-face-pull.name` | Band face pull |
+| `ex.banded-face-pull.cue.1` | Band tied at face height, arms long in front. |
+| `ex.banded-face-pull.cue.2` | Pull your hands to your ears, elbows high and wide. |
+| `ex.banded-face-pull.cue.3` | Squeeze the shoulder blades, return slowly. |
+| `ex.banded-face-pull.voice` | face pulls |
+| `ex.band-triceps-extension.name` | Band triceps extension |
+| `ex.band-triceps-extension.cue.1` | Band tied high on a door, elbows at your sides. |
+| `ex.band-triceps-extension.cue.2` | Push your hands down until the arms are straight. |
+| `ex.band-triceps-extension.cue.3` | Only the forearms move, back up slowly. |
+| `ex.band-triceps-extension.voice` | triceps extensions |
+
 ## 10. Charts
 
 Shared rules (`js/ui/charts.js`):

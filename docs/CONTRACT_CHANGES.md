@@ -1147,6 +1147,18 @@ strengthWorkoutById(id) → the frozen workout | null
 | standing-dumbbell-press | dumbbell | shoulders · press | reps · 3 × 8 (8–10), 60 s | 2-1-0 | 3.5 · 02054 | band-overhead-press · — | side |
 | bicep-curl | dumbbell | arms · pull | reps · 3 × 10 (10–12), 45 s | 2-1-0 | 3.5 · 02054 | band-bicep-curl · — | side |
 | kettlebell-swing | kettlebell | glutes, legs, cardio · hinge | reps · 5 × 10 (10–15), 45 s | 1-1-0 | 8.0 · 02040 | dumbbell-romanian-deadlift · — | side |
+| superman | none · mat | back, glutes · core | reps · 3 × 10, 45 s | 1-1-2 | 3.5 · 02030 | bird-dog · — | side |
+| prone-y-raise | none · mat | back, shoulders · pull | reps · 3 × 10, 45 s | 2-1-1 | 3.5 · 02030 | — · banded-face-pull | side |
+| lateral-lunge | none | legs, glutes · lunge | reps each side · 3 × 8, 45 s | 2-1-0 | 3.8 · 02022 | bodyweight-squat · — | front |
+| single-leg-glute-bridge | none · mat | glutes, legs · hinge | reps each side · 3 × 8 (8–10), 45 s | 1-1-1 | 3.5 · 02030 | glute-bridge · — | side |
+| jump-squat | none | legs, glutes, cardio · jump | reps · 3 × 8 (8–10), 60 s | 2-1-0 | 8.0 · 02020 | bodyweight-squat · — | side |
+| incline-push-up | none · bench | chest, arms · push | reps · 3 × 10 (8–15), 60 s | 2-1-0 | 3.5 · 02030 | — · knee-push-up | side |
+| pike-push-up | none · mat | shoulders, arms · press | reps · 3 × 8 (6–10), 60 s | 2-1-0 | 3.8 · 02022 | push-up · — | side |
+| bicycle-crunch | none · mat | core · core | reps each side · 3 × 12 (10–15), 45 s | 1-1-1 | 2.8 · 02024 | crunch · — | side |
+| russian-twist | none · mat | core · core | reps each side · 3 × 12 (10–15), 45 s | 1-1-1 | 2.8 · 02024 | — · — | side |
+| lying-leg-raise | none · mat | core · core | reps · 3 × 10 (8–12), 45 s | 2-1-0 | 2.8 · 02024 | dead-bug · — | side |
+| banded-face-pull | band · door | shoulders, back · pull | reps · 3 × 12 (12–15), 45 s | 2-1-1 | 3.5 · 02054 | prone-y-raise · — | side |
+| band-triceps-extension | band · door | arms · push | reps · 3 × 12 (12–15), 45 s | 2-1-0 | 3.5 · 02054 | bench-dip · dumbbell-overhead-tricep-extension | side |
 
 Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
 light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance

@@ -223,7 +223,7 @@ test('the year\'s Strength card: counted workouts of that year, reps, weight lif
 
 // ---- hooks, release ---------------------------------------------------------------------------------------------------
 
-test('hooks: Progress, the workout summary\'s strip, the Badges page; the spec; 2.7.0 on both version lines', () => {
+test('hooks: Progress, the workout summary\'s strip, the Badges page; the spec; 2.7.0 or later on both version lines', () => {
   const progress = read('js/ui/views/progress.js');
   assert.match(progress, /challengeCard\(this\.ctx, rides, settings, now\),[^\n]*\n {6}workoutChallengeCard\(this\.ctx, rides, settings, now\),/);
   const detail = read('js/ui/views/strength-detail.js');
@@ -233,6 +233,8 @@ test('hooks: Progress, the workout summary\'s strip, the Badges page; the spec; 
   const ux = read('docs/UX_SPEC.md');
   assert.match(ux, /\n### 7\.50 Strength rewards \(2\.7\.0\)\n/);
   assert.match(ux, /\n### 9\.39 Strength rewards \(2\.7\.0\)\n/);
-  assert.match(read('js/app.js'), /APP_VERSION = '2\.7\.0'/);
-  assert.match(read('sw.js'), /VERSION = '2\.7\.0'/);
+  // 2.7.0 or a later release, the same on both lines (2.8.0 moved them on)
+  const [app, sw] = [/APP_VERSION = '([\d.]+)'/.exec(read('js/app.js'))[1], /VERSION = '([\d.]+)'/.exec(read('sw.js'))[1]];
+  assert.equal(app, sw);
+  assert.ok(app.split('.').map(Number).reduce((a, v) => a * 100 + v, 0) >= 20700, app);
 });

@@ -49,6 +49,9 @@ test('each side: every each-side figure pinned — mirrored for the side it is n
       'bird-dog': [true, false], 'worlds-greatest-stretch': [true, false],
       'kneeling-hip-flexor-stretch': [true, false], 'hamstring-stretch': [true, false],
       'banded-lateral-walk': [true, false], 'one-arm-dumbbell-row': [true, false],
+      // 2.8 (each drawn on its right; tests/figure-checks-2-8.mjs reads the working limb too)
+      'single-leg-glute-bridge': [true, false], 'lateral-lunge': [true, false], 'bicycle-crunch': [true, false],
+      'russian-twist': [true, false],
     };
     assert.deepEqual(Object.keys(pins).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, pin] of Object.entries(pins)) {
@@ -93,6 +96,13 @@ test('each side: the side each figure is drawn on, read from its drawing (the ri
       'hamstring-stretch': at('hamstring-stretch', 0).ankleN[1] > at('hamstring-stretch', 0).ankleF[1] + 30 ? 'N' : 'F',
       'banded-lateral-walk': moves('banded-lateral-walk', 'ankle'),
       'one-arm-dumbbell-row': moves('one-arm-dumbbell-row', 'wrist'),
+      // 2.8: the planted foot of the bridge (the free leg moves), the bending knee of the lunge, the knee that comes in
+      // on the bicycle, the side the Russian twist turns to (a twist below 0 brings the far shoulder forward)
+      'single-leg-glute-bridge': moves('single-leg-glute-bridge', 'ankle') === 'F' ? 'N' : 'F',
+      'lateral-lunge': at('lateral-lunge', 0.4).kneeN[0] < at('lateral-lunge', 0).kneeN[0] - 5 ? 'N' : 'F',
+      'bicycle-crunch': figureById('bicycle-crunch').solve(0.4).J.hipN > figureById('bicycle-crunch').solve(0.4).J.hipF + 40
+        ? 'N' : 'F',
+      'russian-twist': figureById('russian-twist').solve(0.4).J.twist < -10 ? 'N' : 'F',
     };
     assert.deepEqual(Object.keys(named).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, limb] of Object.entries(named)) assert.equal(DRAWN_SIDES[fig], limb === 'N' ? 'R' : 'L', fig);

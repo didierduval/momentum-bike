@@ -25,7 +25,7 @@
  *   dose: Dose, tempo: Tempo, met: number,
  *   easier: string|null, harder: string|null,   // ids (a later release's id is allowed; shown once present)
  *   fig: string, view: 'side'|'front',          // the figure (js/figure/poses*.js, the same id) and its projection
- *   since: string,               // the release that added it ('2.0', '2.1')
+ *   since: string,               // the release that added it ('2.0', '2.1', '2.8')
  * }} Exercise
  * @typedef {{
  *   id: string, name: string, lang: string,     // 'cx-…'; 1–40 typed characters; the UI language when typed
@@ -61,7 +61,7 @@ const REP = Object.freeze({ down: 2, up: 1, hold: 0 });        // 2 s lowering, 
 const HOLD = Object.freeze({ down: 0, up: 0, hold: 3 });       // a hold: the figure holds still
 const LOOP = Object.freeze({ down: 0.5, up: 0.5, hold: 0 });   // timed cardio, about 1 Hz
 
-/** Every catalogue exercise, frozen: the 2.0 block (F1), then the 2.1 block. @type {readonly Exercise[]} */
+/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, then 2.8's. @type {readonly Exercise[]} */
 export const CATALOGUE = frozen([
   // ── 2.0 (F1) ──
   // the 15 body-weight exercises of the three circuits, in PLAN §8.4 order
@@ -222,6 +222,60 @@ export const CATALOGUE = frozen([
     dose: { sets: 5, reps: 10, sec: null, restSec: 45, range: [10, 15] },
     tempo: { down: 1, up: 1, hold: 0 }, met: 8.0,                   // 02040 circuit training with kettlebells, vigorous
     easier: 'dumbbell-romanian-deadlift', harder: null, fig: 'kettlebell-swing', view: 'side', since: '2.1' },
+  // ── 2.8 ──
+  // the 22 more exercises of 2.8 (PLAN §8.4 #37–#58, its release column 2.2 and 2.5 moved to 2.8), each drawn in
+  // js/figure/poses-2-8-*.js and checked in tests/figure-checks-2-8.mjs, whose LOOP pins each tempo to its figure.
+  // 2.8.0: the floor, legs and push-ups, the core and the band (12); 2.8.1 adds the last 10.
+  { id: 'superman', equip: 'none', equipAlt: [], props: ['mat'], area: ['back', 'glutes'], pattern: 'core',
+    mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [10, 10] },
+    tempo: { down: 1, up: 1, hold: 2 }, met: 3.5,                   // 02030 calisthenics (back exercises)
+    easier: 'bird-dog', harder: null, fig: 'superman', view: 'side', since: '2.8' },
+  { id: 'prone-y-raise', equip: 'none', equipAlt: [], props: ['mat'], area: ['back', 'shoulders'], pattern: 'pull',
+    mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [10, 10] },
+    tempo: { down: 2, up: 1, hold: 1 }, met: 3.5,                   // 02030 calisthenics (back exercises)
+    easier: null, harder: 'banded-face-pull', fig: 'prone-y-raise', view: 'side', since: '2.8' },
+  { id: 'lateral-lunge', equip: 'none', equipAlt: [], props: [], area: ['legs', 'glutes'], pattern: 'lunge',
+    mode: 'reps', perSide: true, load: 'body', dose: { sets: 3, reps: 8, sec: null, restSec: 45, range: [8, 8] },
+    tempo: { ...REP }, met: 3.8,                                    // 02022 calisthenics (lunges), moderate effort
+    easier: 'bodyweight-squat', harder: null, fig: 'lateral-lunge', view: 'front', since: '2.8' },
+  { id: 'single-leg-glute-bridge', equip: 'none', equipAlt: [], props: ['mat'], area: ['glutes', 'legs'],
+    pattern: 'hinge', mode: 'reps', perSide: true, load: 'body',
+    dose: { sets: 3, reps: 8, sec: null, restSec: 45, range: [8, 10] },
+    tempo: { down: 1, up: 1, hold: 1 }, met: 3.5,                   // 02030 calisthenics, light or moderate, floor
+    easier: 'glute-bridge', harder: null, fig: 'single-leg-glute-bridge', view: 'side', since: '2.8' },
+  { id: 'jump-squat', equip: 'none', equipAlt: [], props: [], area: ['legs', 'glutes', 'cardio'], pattern: 'jump',
+    mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [8, 10] },
+    tempo: { ...REP }, met: 8.0,                                    // 02020 calisthenics (jumping), vigorous effort
+    easier: 'bodyweight-squat', harder: null, fig: 'jump-squat', view: 'side', since: '2.8' },
+  { id: 'incline-push-up', equip: 'none', equipAlt: [], props: ['bench'], area: ['chest', 'arms'], pattern: 'push',
+    mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 10, sec: null, restSec: 60, range: [8, 15] },
+    tempo: { ...REP }, met: 3.5,                                    // 02030 calisthenics, light or moderate
+    easier: null, harder: 'knee-push-up', fig: 'incline-push-up', view: 'side', since: '2.8' },
+  { id: 'pike-push-up', equip: 'none', equipAlt: [], props: ['mat'], area: ['shoulders', 'arms'], pattern: 'press',
+    mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [6, 10] },
+    tempo: { ...REP }, met: 3.8,                                    // 02022 calisthenics (push ups), moderate effort
+    easier: 'push-up', harder: null, fig: 'pike-push-up', view: 'side', since: '2.8' },
+  { id: 'bicycle-crunch', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'], pattern: 'core',
+    mode: 'reps', perSide: true, load: 'body', dose: { sets: 3, reps: 12, sec: null, restSec: 45, range: [10, 15] },
+    tempo: { down: 1, up: 1, hold: 1 }, met: 2.8,                   // 02024 calisthenics (crunches), light effort
+    easier: 'crunch', harder: null, fig: 'bicycle-crunch', view: 'side', since: '2.8' },
+  { id: 'russian-twist', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'], pattern: 'core',
+    mode: 'reps', perSide: true, load: 'body', dose: { sets: 3, reps: 12, sec: null, restSec: 45, range: [10, 15] },
+    tempo: { down: 1, up: 1, hold: 1 }, met: 2.8,                   // 02024 calisthenics (sit ups), light effort
+    easier: null, harder: null, fig: 'russian-twist', view: 'side', since: '2.8' },
+  { id: 'lying-leg-raise', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'], pattern: 'core',
+    mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 10, sec: null, restSec: 45, range: [8, 12] },
+    tempo: { down: 2, up: 1, hold: 0 }, met: 2.8,                   // 02024 calisthenics (abdominal), light effort
+    easier: 'dead-bug', harder: null, fig: 'lying-leg-raise', view: 'side', since: '2.8' },
+  { id: 'banded-face-pull', equip: 'band', equipAlt: [], props: ['door'], area: ['shoulders', 'back'], pattern: 'pull',
+    mode: 'reps', perSide: false, load: 'band', dose: { sets: 3, reps: 12, sec: null, restSec: 45, range: [12, 15] },
+    tempo: { down: 2, up: 1, hold: 1 }, met: 3.5,                   // 02054 resistance training, 8-15 repetitions
+    easier: 'prone-y-raise', harder: null, fig: 'banded-face-pull', view: 'side', since: '2.8' },
+  { id: 'band-triceps-extension', equip: 'band', equipAlt: [], props: ['door'], area: ['arms'], pattern: 'push',
+    mode: 'reps', perSide: false, load: 'band', dose: { sets: 3, reps: 12, sec: null, restSec: 45, range: [12, 15] },
+    tempo: { ...REP }, met: 3.5,                                    // 02054 resistance training, 8-15 repetitions
+    easier: 'bench-dip', harder: 'dumbbell-overhead-tricep-extension', fig: 'band-triceps-extension', view: 'side',
+    since: '2.8' },
 ]);
 
 /**

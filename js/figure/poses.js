@@ -16,10 +16,14 @@ import { POSES as STRETCH } from './poses-stretch.js';
 import { POSES as STANDING } from './poses-standing.js';
 import { POSES as WEIGHTS } from './poses-weights.js';
 import { POSES as DUMBBELL } from './poses-dumbbell.js';
+// 2.8: the 22 more exercises, a pose file per group of four (tests/figure-checks-2-8.mjs checks them)
+import { POSES as A28 } from './poses-2-8-a.js';
+import { POSES as B28 } from './poses-2-8-b.js';
+import { POSES as C28 } from './poses-2-8-c.js';
 
-/** Every pose definition of 2.0 and 2.1, in registry order. */
+/** Every pose definition of 2.0, 2.1 and 2.8, in registry order. */
 export const POSE_DEFS = Object.freeze([...PROTO, ...FLOOR, ...MOVING, ...BAND, ...FRONT,
-  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL]);
+  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL, ...A28, ...B28, ...C28]);
 
 let compiled = null;
 
