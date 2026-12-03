@@ -3013,6 +3013,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r250.1': 'After a workout, Next time shows the dose to try next: one more rep a set when every set hit its target. On your own workouts, Use next time saves it.',
+  'rel.r250.2': 'On a workout you did before, the player says how far ahead or behind last time you are. Progress lists your strength records per exercise.',
   'rel.r244.1': 'Share a session by link or QR code, from its ⋯ menu. A shared plan now brings its sessions along.',
   'rel.r243.1': 'My plans can hold a session: pick it under Sessions when you add to a plan. Up next starts it, and it counts as done once every part is saved that day.',
   'rel.r242.1': 'Sessions: a ride and a workout in one go, like "Ride 30 min, then Core 10". Make them in Workouts › Sessions.',
@@ -3281,4 +3283,22 @@ export const STRINGS = Object.freeze({
   'combo.share.bike': 'Bike',
   'combo.share.strength': 'Strength',
   // ── end 2.4 · H2 ──
+  // Namespaces in 2.5:
+  //   H1   sprog.
+  // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
+  'sprog.next.title': 'Next time',
+  'sprog.next.leadUp': 'Every set done at its target: one more rep a set next time (a hold 5 s longer).',
+  'sprog.next.leadSame': 'Same again next time, and aim for every set at its target.',
+  'sprog.next.reps': '{sets} × {n}',
+  'sprog.next.hold': '{sets} × {time}',
+  'sprog.next.up': 'up from {was}',
+  'sprog.next.same': 'same again',
+  'sprog.next.use': 'Use next time',
+  'sprog.next.used': 'Saved for next time',
+  'sprog.next.saved': '{name} goes up next time.',
+  'sprog.ahead': '{time} ahead',
+  'sprog.behind': '{time} behind',
+  'sprog.level': 'level with last time',
+  'sprog.rec.title': 'Strength records',
+  // ── end 2.5 · H1 ──
 });

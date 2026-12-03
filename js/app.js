@@ -58,7 +58,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.4.4';
+export const APP_VERSION = '2.5.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';

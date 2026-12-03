@@ -12,6 +12,7 @@ import { fmtDuration, fmtInt, fmtLoad, fmtMinutes, isNum, sayDuration } from '..
 import { exerciseById } from '../core/exercises.js';
 import { BAND_LEVELS } from '../core/library.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
+import { PROGRESS_RULES, paceAhead } from '../train/strength-progress.js';   // 2.5.0 the pace
 import { STRINGS, speech, t, tParts } from './strings.js';
 
 /** The player's numbers (PLAN §4.7, §4.11; UX_SPEC §5.16). Sizes in CSS px, times in seconds unless named. */
@@ -522,7 +523,7 @@ export function playerModel(stats, opts = {}) {
 
   return {
     phase, state: typeof s.state === 'string' ? s.state : 'idle', paused, layout,
-    header: headerModel(s, phase, layout),
+    header: headerModel(s, phase, layout, o.pace ?? null),
     bar: barModel(s, phase, info.tempo),
     stage,
     overline,
@@ -563,8 +564,11 @@ export function playerModel(stats, opts = {}) {
   };
 }
 
-/** The header: the clock (pauses excluded), the ring of planned work done, "Exercise 3 of 8 · about 11 min left". */
-function headerModel(s, phase, layout) {
+/**
+ * The header: the clock (pauses excluded), the ring of planned work done, "Exercise 3 of 8 · about 11 min left" — 2.5.0:
+ * on a workout done before, "Exercise 3 of 8 · 0:12 ahead" (or "behind", "level with last time") once a set is logged.
+ */
+function headerModel(s, phase, layout, pace = null) {
   const exNo = isNum(s.exNo) ? s.exNo : null;
   const exCount = isNum(s.exCount) ? s.exCount : 0;
   const exercise = exNo !== null && exCount > 0 && phase && phase !== 'done'
@@ -572,14 +576,19 @@ function headerModel(s, phase, layout) {
   const leftSec = isNum(s.leftSec) ? s.leftSec : 0;
   const left = phase && phase !== 'done' && leftSec > 0
     ? t('sp.left', { time: fmtMinutes(Math.ceil(leftSec / 60) * 60) }) : '';
-  const sub = exercise && left ? (layout.dropLeft ? exercise : t('sp.sub', { exercise, left })) : exercise || left;
+  const ahead = phase && phase !== 'done' ? paceAhead(pace, s.last) : null;
+  const paceText = ahead === null ? '' : Math.abs(ahead) <= PROGRESS_RULES.levelSec ? t('sprog.level')
+    : t(ahead > 0 ? 'sprog.ahead' : 'sprog.behind', { time: fmtDuration(Math.abs(ahead)) });
+  const tail = paceText || left;
+  const sub = exercise && tail ? (layout.dropLeft && !paceText ? exercise : t('sp.sub', { exercise, left: tail }))
+    : exercise || tail;
   const clockSec = isNum(s.clockSec) ? Math.max(0, Math.round(s.clockSec)) : 0;
   const progress = isNum(s.plannedWorkSec) && s.plannedWorkSec > 0 && isNum(s.doneWorkSec)
     ? clamp(s.doneWorkSec / s.plannedWorkSec, 0, 1) : phase === 'done' ? 1 : 0;
   const bpm = isObj(s.hr) && isNum(s.hr.bpm) ? Math.round(s.hr.bpm) : null;
   const zone = bpm !== null && isNum(s.hr.zone) ? s.hr.zone : null;
   return {
-    clock: fmtDuration(clockSec), clockSec, progress, exNo, exCount, exercise, left, sub,
+    clock: fmtDuration(clockSec), clockSec, progress, exNo, exCount, exercise, left, sub, ahead,
     hr: bpm === null ? null : { bpm, zone, text: fmtInt(bpm), aria: t('sp.sr.hr', { bpm, zone }) },
     clockLabel: t('sp.sr.clock', { time: sayTime(clockSec) }),
     progressLabel: t('sp.sr.progress', { pct: Math.round(progress * 100) }),

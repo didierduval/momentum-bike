@@ -11,6 +11,7 @@ import { t } from './strings.js';
 import { dayLabel } from './views/detail.js';
 import { exerciseName, prValueText, strengthName } from './views/strength-detail.js';
 import { parsePrKey } from '../train/strength-records.js';
+import { strengthRecords } from '../train/strength-progress.js';   // 2.5.0 Strength records (UX §7.48)
 
 /** The newest bests the card lists. */
 export const BESTS_SHOWN = 3;
@@ -88,5 +89,17 @@ export function mountStrengthCards(el, ctx, { records = [], now = Date.now() } =
       m.bests.length > 0 && h('p', { class: 'overline str-card__over' }, t('prog.strength.bests')),
       m.bests.map((b) => row(b.name, b.date, b.value, b.recordId, b.isNew))));
   el.append(card);
-  return () => card.remove();
+  // 2.5.0: STRENGTH RECORDS — each exercise's current bests, newest first, each a button to the workout that set one
+  const units = ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric';
+  const recs = strengthRecords(records.filter((r) => isNum(r?.startedAt) && r.startedAt <= now));
+  const recCard = recs.length > 0 && h('section', { class: 'card str-card str-records', 'aria-labelledby': 'str-rec-title' },
+    h('header', { class: 'card__head' },
+      h('h2', { class: 'card__title', id: 'str-rec-title' }, icon('trophy'), t('sprog.rec.title'))),
+    h('div', { class: 'records str-card__list' }, recs.map((r) => row(exerciseName(r.ex, r.workout), dayLabel(r.at, now),
+      r.bests.map((b) => prValueText({ ...b, ex: r.ex }, units)).join(' · '), r.recordId, now - r.at < NEW_MS))));
+  if (recCard) el.append(recCard);
+  return () => {
+    card.remove();
+    if (recCard) recCard.remove();
+  };
 }

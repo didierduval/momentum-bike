@@ -3011,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r250.1': 'Nach einem Workout zeigt „Nächstes Mal“, was du als Nächstes versuchst: eine Wdh. mehr pro Satz, wenn jeder Satz am Ziel war. Bei eigenen Workouts kannst du es übernehmen.',
+  'rel.r250.2': 'Bei einem Workout, das du schon gemacht hast, zeigt der Player, wie weit du dem letzten Mal voraus oder zurück bist. Fortschritt listet deine Rekorde pro Übung.',
   'rel.r244.1': 'Teil ein Kombi-Training per Link oder QR-Code, über sein ⋯-Menü. Ein geteilter Plan bringt jetzt seine Kombi-Trainings mit.',
   'rel.r243.1': 'Meine Pläne können ein Kombi-Training enthalten: Wähl es unter Kombi-Trainings, wenn du etwas zum Plan hinzufügst. „Als Nächstes“ startet es, und es zählt als erledigt, sobald alle Teile an dem Tag gespeichert sind.',
   'rel.r242.1': 'Kombi-Trainings: eine Fahrt und ein Workout am Stück, etwa „30 min fahren, dann Core 10“. Zu finden unter Workouts › Kombi-Trainings.',
@@ -3279,4 +3281,22 @@ export const STRINGS = Object.freeze({
   'combo.share.bike': 'Bike',
   'combo.share.strength': 'Kraft',
   // ── end 2.4 · H2 ──
+  // Namespaces in 2.5:
+  //   H1   sprog.
+  // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
+  'sprog.next.title': 'Nächstes Mal',
+  'sprog.next.leadUp': 'Jeder Satz am Ziel: nächstes Mal eine Wdh. mehr pro Satz (Halten 5 s länger).',
+  'sprog.next.leadSame': 'Nächstes Mal gleich, und jeden Satz ans Ziel bringen.',
+  'sprog.next.reps': '{sets} × {n}',
+  'sprog.next.hold': '{sets} × {time}',
+  'sprog.next.up': 'statt {was}',
+  'sprog.next.same': 'gleich',
+  'sprog.next.use': 'Fürs nächste Mal übernehmen',
+  'sprog.next.used': 'Fürs nächste Mal gespeichert',
+  'sprog.next.saved': '{name} wird nächstes Mal etwas härter.',
+  'sprog.ahead': '{time} voraus',
+  'sprog.behind': '{time} zurück',
+  'sprog.level': 'gleichauf mit letztem Mal',
+  'sprog.rec.title': 'Kraft-Rekorde',
+  // ── end 2.5 · H1 ──
 });

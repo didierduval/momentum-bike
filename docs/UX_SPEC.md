@@ -5524,6 +5524,25 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
 - Pure rules: `js/core/combo.js` (with `js/train/run-cursor.js`); the runner and card: `js/ui/combo-run.js`; the page:
   `js/ui/views/combo.js`.
 
+### 7.48 Progress per exercise (2.5.0)
+PLAN §1.6 item 23, lean. Three places show a rider getting stronger; the Strength per week chart and an exercise's
+history in its sheet come later.
+
+- **Next time** (the strength summary, after Exercises): one row per exercise, in the order done — its name, the dose
+  to try next ("3 × 13", "3 × 0:45") and why ("up from 12", "same again"). An exercise goes up when every one of its
+  sets was done (not partial, skipped or ended away) and reached its target: one more rep a set, a hold 5 s longer
+  (up to 100 reps, 10 min); a stretch never goes up. The lead line says which rule applied. On one of your own
+  workouts, **Use next time** raises the workout in your library (each item of those exercises), then reads "Saved for
+  next time"; a built-in workout keeps its dose (the row is a hint). Not on a demo workout.
+- **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
+  set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
+  time" (within 3 s) in place of "about 11 min left": the clock second the set ended, against the same step last time.
+- **Strength records** (Progress, under the Strength card): each exercise done in a counted workout — its bests from
+  the saved sets (most reps in a set, longest hold, heaviest weight with its reps, strongest band; done sets only, never
+  ended away or demo; a tie keeps the earlier), joined ("18 reps · 12 kg × 8"), the day of the newest, NEW within 7
+  days — newest first, at most 30; a row opens that workout.
+- Pure rules: `js/train/strength-progress.js`.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7429,6 +7448,12 @@ session, "Session deleted."), the session card (Session, "Part {n} of {count}", 
 parts done"; History's "{clock} · {time} · {n} parts"; 2.4.3 "Session not found" (a plan entry); 2.4.4 `combo.share.*` (the share text, "Add this session?", Add to my
 sessions, the part kinds, the refusals). FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
 DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: §7.47.
+
+### 9.37 Progress per exercise (2.5.0)
+Keys `sprog.*`: the summary's Next time card (Next time, the two lead lines, "{sets} × {n}", "{sets} × {time}", "up from
+{was}", "same again", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
+ahead", "{time} behind", "level with last time") and Progress's Strength records. FR *tu* (« La prochaine fois »,
+« d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.
 
 ## 10. Charts
 

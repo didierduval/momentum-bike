@@ -14,6 +14,7 @@ import { resolveLoads } from '../core/strength.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { beginPart, partDone, startRun } from '../train/run-cursor.js';
 import { lastSets } from '../train/strength-records.js';
+import { paceOf } from '../train/strength-progress.js';   // 2.5.0 "0:12 ahead of last time" (UX §7.48)
 import { STRINGS, t } from './strings.js';
 import { trackHistoryGestures } from './back-guard.js';
 
@@ -235,6 +236,7 @@ export function createTrainController(ctx, {
   let doneTimer = 0;
   let undo = null;          // { snap } of the last discarded workout (its toast's Undo)
   let fullscreen = false;   // start() asked for full screen (left again at the end)
+  let pace = null;          // 2.5.0: last time's set ends of this workout (strength-progress.paceOf), or null
 
   const later = (fn, ms) => timers?.setTimeout?.(fn, ms) ?? 0;
   const cancel = (id) => { if (id) timers?.clearTimeout?.(id); };
@@ -290,6 +292,7 @@ export function createTrainController(ctx, {
     guard(() => prepare?.());
     const t0 = now();
     const prev = guard(() => lastSets(records?.() ?? [], workoutExerciseIds(workout), { before: t0 }), {}) ?? {};
+    pace = guard(() => paceOf(records?.() ?? [], workout?.id ?? null, { before: t0 }), null);
     const equipment = guard(() => ctx.library?.get?.()?.equipment ?? null, null);
     // the plan as run (PLAN §3.1, record.strength.workout): its loads resolved against My equipment — a band level
     // turned into the rider's own band, a weight hint into his nearest dumbbell — else the workout as it is
@@ -390,6 +393,8 @@ export function createTrainController(ctx, {
     if (!e || !isObj(snap) || saving || ctl.active || live(e) || otherActivity()) return false;
     const before = run;
     begin(isObj(snap.workout) ? snap.workout : null, isNum(snap.startedAt) ? snap.startedAt : now(), null);
+    pace = guard(() => paceOf(records?.() ?? [], snap.workout?.id ?? null,
+      { before: isNum(snap.startedAt) ? snap.startedAt : now() }), null);
     let ok = false;
     starting = true;
     try {
@@ -458,6 +463,8 @@ export function createTrainController(ctx, {
     get phase() { return run?.phase ?? null; },
     get count() { return run?.count ?? 0; },
     get armedBike() { return false; },
+    /** 2.5.0: last time's pace of the workout running (the player's "0:12 ahead"), or null. */
+    get pace() { return run && run.phase !== 'done' ? pace : null; },
     get saving() { return saving !== null; },
     start,
     finish,

@@ -16,6 +16,7 @@ import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../t
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { STRINGS, t } from '../strings.js';
 import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
+import { applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0 Next time (UX §7.48)
 import {
   HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
   timeSpanLabel,
@@ -723,6 +724,7 @@ class StrengthPage {
       this.strength ? this.rpeCard() : null,
       this.strength ? this.workoutCard() : null,
       this.strength ? this.exercisesCard() : null,
+      this.strength && this.isSummary ? this.nextCard() : null,
       this.achStrip(),
       this.strength ? this.insightCard(this.isSummary && plain) : null,
       this.hrCard(),
@@ -859,6 +861,57 @@ class StrengthPage {
             onClick: () => this.openSetEditor(row.ex) }, ...body, this.icon('chevron-right', 'ssum-ex__chev'))
           : h('div', { class: ['ssum-ex__row', row.skipped && 'is-skipped'] }, ...body);
       })));
+  }
+
+  /**
+   * 2.5.0 (UX §7.48): NEXT TIME — each exercise's dose to try next ("Push-up · 3 × 13 · up from 12", "Plank · 3 × 0:40
+   * · same again") and, for one of your own workouts, Use next time (the workout goes up in your library).
+   */
+  nextCard() {
+    const { h } = this;
+    const doses = nextTimes(this.record);
+    if (!doses.length || isDemo(this.record)) return null;
+    const wid = this.record.strength?.workout?.id;
+    const own = (this.ctx.library?.get?.()?.workouts ?? []).find((w) => w?.id === wid) ?? null;
+    const dose = (d, v) => (d.mode === 'time' ? t('sprog.next.hold', { sets: d.sets, time: fmtDuration(v) })
+      : t('sprog.next.reps', { sets: d.sets, n: v }));
+    const anyUp = doses.some((d) => d.up);
+    let btn = null;
+    if (own && anyUp) {
+      btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: this.nextUsed ? true : null,
+        dataset: { fk: 'next-use' }, onClick: () => this.useNext(own, doses) },
+      this.nextUsed ? [this.icon('check'), t('sprog.next.used')] : t('sprog.next.use'));
+    }
+    return h('section', { class: 'card ssum-next', 'aria-labelledby': 'ssum-next-title' },
+      h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id: 'ssum-next-title' }, t('sprog.next.title'))),
+      h('p', { class: 'ssum-next__lead' }, t(anyUp ? 'sprog.next.leadUp' : 'sprog.next.leadSame')),
+      h('ul', { class: 'ssum-next__list' }, doses.map((d) => h('li', { class: ['ssum-next__row', d.up && 'is-up'] },
+        h('span', { class: 'ssum-next__name' }, exerciseName(d.ex, this.record.strength?.workout)),
+        h('span', { class: 'ssum-next__dose u-num' }, dose(d, d.next)),
+        h('span', { class: 'ssum-next__why' }, d.up
+          ? t('sprog.next.up', { was: d.mode === 'time' ? fmtDuration(d.value) : String(d.value) })
+          : t('sprog.next.same'))))),
+      btn);
+  }
+
+  /** "Use next time": the own workout goes up in the library (each exercise that went up, one rep or 5 s a set). */
+  async useNext(own, doses) {
+    const ctx = this.ctx;
+    try {
+      await ctx.library.update((lib) => {
+        const i = (lib.workouts ?? []).findIndex((w) => w?.id === own.id);
+        const next = i >= 0 ? applyNext(lib.workouts[i], doses) : null;
+        if (!next) return;
+        lib.workouts = lib.workouts.map((w, j) => (j === i ? { ...next, updatedAt: Date.now() } : w));
+      });
+    } catch (err) {
+      console.warn('[summary] next time not saved', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    this.nextUsed = true;
+    ctx.ui?.toast?.(t('sprog.next.saved', { name: own.name || strengthName(this.record) }), { icon: 'check' });
+    if (this.alive) this.render();
   }
 
   /** 2.4.2 (UX §7.47): a session's part — "Next: Core 10 · Start", or "Session done" (one card, kept across renders). */

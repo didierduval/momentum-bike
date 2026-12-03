@@ -607,7 +607,7 @@ function createPlayer(root, ctx) {
       subWidth: size.sub || undefined, workout, workoutName: workoutName(workout),
       figures: ctx.settings?.display?.figures === 'still' ? 'still' : 'animated', reducedMotion: reducedMotion(),
       keepOn: firstFew || ctx.wake?.refused === true, safety: strengthCount === 0, voice: ctx.settings?.feedback?.voice === true,
-      sets, kcal, stillThere,
+      sets, kcal, stillThere, pace: ctx.train?.pace ?? null,   // 2.5.0 "0:12 ahead"
     }), 'playerModel');
     return isObj(model) ? model : {};
   }

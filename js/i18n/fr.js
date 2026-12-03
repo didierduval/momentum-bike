@@ -3011,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r250.1': 'Après une séance, « La prochaine fois » propose la suite : une rép. de plus par série quand chaque série a atteint son objectif. Sur tes séances perso, tu peux la garder.',
+  'rel.r250.2': 'Sur une séance déjà faite, le lecteur dit ton avance ou ton retard sur la dernière fois. Progrès liste tes records par exercice.',
   'rel.r244.1': 'Partage un enchaînement par lien ou QR code, depuis son menu ⋯. Un plan partagé emporte maintenant ses enchaînements.',
   'rel.r243.1': 'Mes plans peuvent contenir un enchaînement : choisis-le sous Enchaînements en ajoutant au plan. « À suivre » le lance, et il compte comme fait quand toutes ses parties sont enregistrées ce jour-là.',
   'rel.r242.1': 'Enchaînements : une sortie et une séance d’affilée, comme « Sortie de 30 min, puis Core 10 ». À créer dans Séances › Enchaînements.',
@@ -3279,4 +3281,22 @@ export const STRINGS = Object.freeze({
   'combo.share.bike': 'Vélo',
   'combo.share.strength': 'Renfo',
   // ── end 2.4 · H2 ──
+  // Namespaces in 2.5:
+  //   H1   sprog.
+  // ── 2.5 · H1 Progress per exercise (UX §9.37) ──
+  'sprog.next.title': 'La prochaine fois',
+  'sprog.next.leadUp': 'Toutes les séries faites à leur objectif : une rép. de plus par série la prochaine fois (un gainage 5 s plus long).',
+  'sprog.next.leadSame': 'Pareil la prochaine fois, en visant chaque série à son objectif.',
+  'sprog.next.reps': '{sets} × {n}',
+  'sprog.next.hold': '{sets} × {time}',
+  'sprog.next.up': 'au lieu de {was}',
+  'sprog.next.same': 'pareil',
+  'sprog.next.use': 'Garder pour la prochaine fois',
+  'sprog.next.used': 'Gardé pour la prochaine fois',
+  'sprog.next.saved': '{name} monte d’un cran la prochaine fois.',
+  'sprog.ahead': '{time} d’avance',
+  'sprog.behind': '{time} de retard',
+  'sprog.level': 'comme la dernière fois',
+  'sprog.rec.title': 'Records de renfo',
+  // ── end 2.5 · H1 ──
 });
