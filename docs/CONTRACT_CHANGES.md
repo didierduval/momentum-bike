@@ -306,7 +306,12 @@ A part is a WHAT of §1.8 (`validateWeekItem`): `{ type: 'strength', id }`, `{ t
 `{ type: 'ride', sec }`, stored by id (a workout changed later runs as it is then; one deleted later blocks Start).
 **2.4.3:** a WHAT can also be `{ type: 'session', id: 'cm-…' }` — a My plans entry (never a session's part; an older
 app drops such an entry). The plan's lookups gain `session(id)`; the entry is done when the day's records hold one
-run (`combo.id`) with that `combo.sid` and all `count` parts; sharing a plan (kind `m`) leaves session entries out.
+run (`combo.id`) with that `combo.sid` and all `count` parts.
+
+**Sharing (2.4.4).** A session travels as kind `s`: `d = { n, e: [{ t: 's'|'w'|'r'|'b'|'x', id?, i?, s? }], w?, x? }`
+(a plan's entries without `r`; `comboEnvelope`, `sharedCombo`). A plan (kind `m`) carries its sessions as
+`d.c = [{ n, e }]` (their parts index the plan's `w` and `x`) and entries `{ t: 'c', i, r }`; an older app leaves those
+entries out. The privacy guard checks both shapes; a session's own id never travels.
 
 **The record's part link.** Each part of a run is saved as its own record (a ride, a strength workout) with
 ```js

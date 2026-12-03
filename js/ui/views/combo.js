@@ -2,7 +2,8 @@
 // "About 34 min · 2 parts", PARTS — each part a row with move up, move down and remove — "+ Add part" (a sheet with
 // the WHAT picker of My plans: strength workouts, rides, bike workouts; no bike parts without the bike), and Start
 // session, which runs the parts in order (../combo-run.js). A session that cannot start says why: fewer than 2 parts,
-// a workout no longer there, "Needs the bike", over 4 hours. The ⋯ menu: Duplicate, Delete (with Undo). Rules and
+// a workout no longer there, "Needs the bike", over 4 hours. The ⋯ menu: Share and QR code (2.4.4), Duplicate, Delete
+// (with Undo). Rules and
 // checks: js/core/combo.js. Writes go through ctx.library.update (kv 'library'.combos).
 
 import { t } from '../strings.js';
@@ -206,7 +207,11 @@ class ComboView {
         onClick();
       } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, label)));
+    const share = (qr) => import('../share.js').then((m) => this.track(m.shareCombo(ctx, combo, { qr })))
+      .catch((err) => console.warn('[session] share not loaded', err));
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('combo-share', 'share', t('share.action'), () => share(false)),   // 2.4.4
+      row('combo-qr', 'qr', t('myplan.qr'), () => share(true)),
       row('combo-dup', 'copy', t('combo.duplicate'), () => this.duplicate()),
       row('combo-delete', 'trash', t('combo.delete'), () => this.remove())),
     { title: combo.name || t('combo.untitled'), cls: 'sheet--wt-menu' }));

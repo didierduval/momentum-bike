@@ -93,7 +93,8 @@ test('a plan travels by id; a plan with a body (yours, or 2.4\'s My week) needs 
   assert.equal(await refusal(() => readEnvelope({ ...env, d: { n: 'Sam\'s week' } })), 'version');
   assert.equal(await refusal(() => assertPrivate({ ...env, d: { lib: 'get-started', who: 'Sam' } })), 'invalid');
   assert.equal(await refusal(() => planEnvelope('nope')), 'invalid');
-  assert.equal(await refusal(() => readEnvelope({ ...env, k: 's' })), 'kind', '2.4 sessions: a newer app');
+  assert.equal(await refusal(() => readEnvelope({ ...env, k: 'z' })), 'kind', "a newer app's kind");
+  assert.equal(await refusal(() => readEnvelope({ ...env, k: 's' })), 'invalid', '2.4.4 sessions: read, this body is no session');
 });
 
 test('the path that failed: a link this version can\'t read waits for the next version instead of being dropped', () => {

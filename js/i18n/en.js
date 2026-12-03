@@ -3013,6 +3013,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r244.1': 'Share a session by link or QR code, from its ⋯ menu. A shared plan now brings its sessions along.',
   'rel.r243.1': 'My plans can hold a session: pick it under Sessions when you add to a plan. Up next starts it, and it counts as done once every part is saved that day.',
   'rel.r242.1': 'Sessions: a ride and a workout in one go, like "Ride 30 min, then Core 10". Make them in Workouts › Sessions.',
   'rel.r242.2': 'Each part is saved on its own; History shows the session once, and after a part the summary says what comes next.',
@@ -3269,5 +3270,15 @@ export const STRINGS = Object.freeze({
   'combo.hist.meta': '{clock} · {time} · {n} parts',
   'combo.hist.meta.one': '{clock} · {time} · {n} part',
   'combo.notInPlan': 'Session not found',
+  'combo.share.text': 'Try my Momentum session "{name}":',
+  'combo.share.title': 'Add this session?',
+  'combo.share.lead': 'Someone shared this session with you.',
+  'combo.share.add': 'Add to my sessions',
+  'combo.share.added': 'Added to your sessions.',
+  'combo.share.withOwn': 'Their own workouts in it are added to yours too.',
+  'combo.share.noRoom': 'Not enough room for the workouts in this session. Delete a few of yours first.',
+  'combo.share.empty': 'A session needs at least 2 parts to share.',
+  'combo.share.bike': 'Bike',
+  'combo.share.strength': 'Strength',
   // ── end 2.4 · H2 ──
 });

@@ -200,7 +200,7 @@ test('a challenge through a link and a result back: joined on a second phone, st
   assert.equal(FC.applyResult(r.list, envA.result, { now: at(2026, 10, 25, 20) }).status, 'older');
   assert.equal(FC.applyResult(b.list, envA.result, { now: at(2026, 10, 25, 20) }).status, 'own');
   // a 2.3.1 phone's reading of these kinds was 'kind' (a newer Momentum); now an unknown kind still is
-  assert.throws(() => SM.readEnvelope({ m: 'momentum', v: 1, k: 's', d: {} }), (e) => e.reason === 'kind');
+  assert.throws(() => SM.readEnvelope({ m: 'momentum', v: 1, k: 'z', d: {} }), (e) => e.reason === 'kind');
   assert.throws(() => SM.readEnvelope({ m: 'momentum', v: 1, k: 'c', d: { n: 'x' } }), (e) => e.reason === 'invalid');
   assert.throws(() => SM.readEnvelope({ m: 'momentum', v: 1, k: 'r', d: { c: 'c-sam0000001' } }),
     (e) => e.reason === 'invalid');

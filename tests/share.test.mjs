@@ -152,7 +152,7 @@ test('reading: refusals by reason', () => {
   assert.equal(r(null), 'app');
   assert.equal(r({ m: 'other', v: 1, k: 'w', d: {} }), 'app');
   assert.equal(r({ m: 'momentum', v: 2, k: 'w', d: {} }), 'version');
-  assert.equal(r({ m: 'momentum', v: 1, k: 's', d: {} }), 'kind');
+  assert.equal(r({ m: 'momentum', v: 1, k: 'z', d: {} }), 'kind');
   assert.equal(r({ m: 'momentum', v: 1, k: 'w', d: { lib: 'st-from-the-future' } }), 'version');
   assert.equal(r({ m: 'momentum', v: 1, k: 'w', d: { n: 'x', b: [] } }), 'invalid');
   assert.equal(r({ m: 'momentum', v: 1, k: 'w', d: { lib: STRENGTH_LIBRARY[0].id } }), 'ok');

@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r244.1': 'Teil ein Kombi-Training per Link oder QR-Code, über sein ⋯-Menü. Ein geteilter Plan bringt jetzt seine Kombi-Trainings mit.',
   'rel.r243.1': 'Meine Pläne können ein Kombi-Training enthalten: Wähl es unter Kombi-Trainings, wenn du etwas zum Plan hinzufügst. „Als Nächstes“ startet es, und es zählt als erledigt, sobald alle Teile an dem Tag gespeichert sind.',
   'rel.r242.1': 'Kombi-Trainings: eine Fahrt und ein Workout am Stück, etwa „30 min fahren, dann Core 10“. Zu finden unter Workouts › Kombi-Trainings.',
   'rel.r242.2': 'Jeder Teil wird für sich gespeichert; der Verlauf zeigt das Kombi-Training einmal, und nach einem Teil sagt die Zusammenfassung, was als Nächstes kommt.',
@@ -3267,5 +3268,15 @@ export const STRINGS = Object.freeze({
   'combo.hist.meta': '{clock} · {time} · {n} Teile',
   'combo.hist.meta.one': '{clock} · {time} · {n} Teil',
   'combo.notInPlan': 'Kombi-Training nicht gefunden',
+  'combo.share.text': 'Probier mein Momentum-Kombi-Training „{name}“:',
+  'combo.share.title': 'Dieses Kombi-Training hinzufügen?',
+  'combo.share.lead': 'Jemand hat dieses Kombi-Training mit dir geteilt.',
+  'combo.share.add': 'Zu meinen Kombi-Trainings',
+  'combo.share.added': 'Zu deinen Kombi-Trainings hinzugefügt.',
+  'combo.share.withOwn': 'Die eigenen Workouts darin kommen auch zu deinen.',
+  'combo.share.noRoom': 'Nicht genug Platz für die Workouts in diesem Kombi-Training. Lösch zuerst ein paar von deinen.',
+  'combo.share.empty': 'Zum Teilen braucht ein Kombi-Training mindestens 2 Teile.',
+  'combo.share.bike': 'Bike',
+  'combo.share.strength': 'Kraft',
   // ── end 2.4 · H2 ──
 });

@@ -5514,10 +5514,13 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   part's own row (each opens its own detail). `activityCount` counts the session once.
 - **In My plans (2.4.3):** an entry's What can be a session (the picker's "Sessions" group; not inside a session
   itself). Up next's Start starts it; it is done when one run of it has every part saved that day (`combo.sid`). A
-  session with a bike part drops out without the bike; a deleted one shows "Session not found". Sharing a plan leaves
-  its session entries out for now.
-- Not yet (follow-ups): sharing a session (kind `s`) and session entries in a shared plan, session pictures, timed
-  cardio without the bike, mixed plans (PLAN H4), workout reminders.
+  session with a bike part drops out without the bike; a deleted one shows "Session not found".
+- **Sharing (2.4.4):** ⋯ › Share or QR code sends the session (share kind `s`): its name and parts, built-in workouts by
+  id, your own strength and bike workouts inline. The friend sees "Add this session?" with each part ("1 · Ride 30 min
+  · Bike") and Add to my sessions, which adds the session and your own workouts as theirs; without the bike, the sheet
+  says the session needs it. A shared plan brings its sessions along as new sessions of the friend's. A session with
+  fewer than 2 parts left is not shared ("A session needs at least 2 parts to share.").
+- Not yet (follow-ups): session pictures, timed cardio without the bike, mixed plans (PLAN H4), workout reminders.
 - Pure rules: `js/core/combo.js` (with `js/train/run-cursor.js`); the runner and card: `js/ui/combo-run.js`; the page:
   `js/ui/views/combo.js`.
 
@@ -7423,7 +7426,8 @@ What, Add, move / remove labels, Start session, the four reasons it cannot start
 session, "Session deleted."), the session card (Session, "Part {n} of {count}", "Part {n} of {count} done", "Next:
 {name}", "Then: {name}", Start, Go to the bike, Continue, the pedalling line, "Your session stopped at part {n} of
 {count}.", Skip this part, "Part skipped.", End session and its question) and "Session done" with "{n} of {count}
-parts done"; History's "{clock} · {time} · {n} parts"; 2.4.3 "Session not found" (a plan entry). FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
+parts done"; History's "{clock} · {time} · {n} parts"; 2.4.3 "Session not found" (a plan entry); 2.4.4 `combo.share.*` (the share text, "Add this session?", Add to my
+sessions, the part kinds, the refusals). FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
 DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: §7.47.
 
 ## 10. Charts

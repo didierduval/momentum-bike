@@ -12,9 +12,10 @@
 
 import { t } from './strings.js';
 import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION } from '../core/share-code.js';
-import { addSharedBikeWorkout, addSharedWorkout, bikeEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
-  sharedBikeWorkout, sharedMyPlan, sharedWorkout, workoutEnvelope } from '../core/share-model.js';
+import { addSharedBikeWorkout, addSharedWorkout, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
+  sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, workoutEnvelope } from '../core/share-model.js';
 import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
+import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
 import { keepForUpdate } from '../core/share-handoff.js';
 import { planById, planShape } from '../core/plans.js';
 import { WORKOUT_LIMITS, resolveWorkout } from '../core/workouts.js';
@@ -163,6 +164,7 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
   if (env.kind === 'b') return bikeAddSheet(ctx, env, note);   // 2.3.4
   if (env.kind === 'p') return planAddSheet(ctx, env, note);
   if (env.kind === 'm') return myPlanAddSheet(ctx, env, note);   // 2.4.1
+  if (env.kind === 's') return comboAddSheet(ctx, env, note);   // 2.4.4
   const build = (library) => sharedWorkout(env, { library, now: Date.now(), lang: uiLang(ctx),
     nameOf: (id) => t(`sw.${id}.name`), noteOf: (id) => t(`sw.${id}.note`), untitled: t('tab.workouts') });
   let preview;
@@ -395,7 +397,8 @@ export async function shareMyPlan(ctx, plan, { qr = false } = {}) {
   try {
     const { planLookups } = await import('./up-next.js');
     const lk = planLookups(ctx);
-    const env = myPlanEnvelope(plan, { strength: lk.strength, bike: lk.bike, appVersion: ctx?.version ?? '',
+    const env = myPlanEnvelope(plan, { strength: lk.strength, bike: lk.bike, session: lk.session,
+      appVersion: ctx?.version ?? '',
       lang: uiLang(ctx), equipment: ctx?.library?.get?.()?.equipment ?? null, base: (await knobOf(ctx)).base });
     made = { name: plan.name, link: shareLink(await encodeShare(env), appUrl()) };
   } catch (err) {
@@ -417,7 +420,7 @@ async function myPlanAddSheet(ctx, env, note) {
   const custom = () => (Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : []);
   const build = () => sharedMyPlan(env, { library: ctx.library?.get?.() ?? null, custom: custom(), now: Date.now(),
     lang: uiLang(ctx), t, nameOf: (id) => t(`sw.${id}.name`), noteOf: (id) => t(`sw.${id}.note`),
-    untitled: t('tab.workouts'), planUntitled: t('myplan.untitled') });
+    untitled: t('tab.workouts'), planUntitled: t('myplan.untitled'), comboUntitled: t('combo.untitled') });
   let preview;
   try {
     preview = build();
@@ -429,12 +432,14 @@ async function myPlanAddSheet(ctx, env, note) {
   const whatName = (what) => {
     if (what.type === 'ride') return t('myplan.ride', { n: Math.round(what.sec / 60) });
     if (what.type === 'strength') return preview.workouts.find((w) => w.id === what.id)?.name ?? t(`sw.${what.id}.name`);
+    if (what.type === 'session') return preview.sessions.find((c) => c.id === what.id)?.name ?? t('combo.untitled');
     return preview.bikes.find((w) => w.id === what.id)?.name ?? libraryWorkout(what.id, t)?.name ?? what.id;
   };
   const rows = preview.plan.entries.slice(0, MAX_ROWS).map((e) => h('li', { class: 'share-ex' },
     h('span', { class: 'share-ex__name' }, whatName(e.what)), h('span', { class: 'share-ex__dose' }, ruleText(e.rule))));
   const noRoom = (lib?.plans?.length ?? 0) >= MY_PLAN_LIMITS.plans ? 'myplan.full'
-    : isFull([...(lib?.workouts ?? []), ...preview.workouts.slice(1)]) && preview.workouts.length > 0 ? 'mshare.noRoom'
+    : (lib?.combos?.length ?? 0) + preview.sessions.length > COMBO_LIMITS.combos ? 'combo.full'
+      : isFull([...(lib?.workouts ?? []), ...preview.workouts.slice(1)]) && preview.workouts.length > 0 ? 'mshare.noRoom'
       : custom().length + preview.bikes.length > WORKOUT_LIMITS.custom ? 'mshare.noRoom' : null;
   let close = () => {};
   const addBtn = h('button', { class: 'btn btn--primary', type: 'button', disabled: !!noRoom,
@@ -451,9 +456,16 @@ async function myPlanAddSheet(ctx, env, note) {
           if (!r.added) throw Object.assign(new Error('full'), { code: 'full' });
           ws = r.list;
         }
+        let cs = l.combos ?? [];   // 2.4.4: the plan's sessions, as new sessions of yours
+        for (const c of [...made.sessions].reverse()) {
+          const rc = putCombo(cs, c);
+          if (!rc.saved) throw Object.assign(new Error('full'), { code: 'full' });
+          cs = rc.list;
+        }
         const r = putPlan(l.plans ?? [], made.plan);
         if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
         l.workouts = ws;
+        l.combos = cs;
         l.plans = r.list;
       });
       if (made.bikes.length) await ctx.saveSettings({ training: { custom: [...made.bikes, ...custom()] } });
@@ -478,6 +490,108 @@ async function myPlanAddSheet(ctx, env, note) {
     (preview.workouts.length + preview.bikes.length) > 0 && h('p', { class: 'share-hint' }, t('mshare.withOwn')),
     noRoom && h('p', { class: 'dq' }, ctx.dom.icon('info'), h('span', null, t(noRoom))),
   ].filter(Boolean), { title: t('mshare.title'), cls: 'sheet--share', actions: [
+    h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')), addBtn] });
+  return close;
+}
+
+// ---- 2.4.4: sessions -------------------------------------------------------------------------------------------------
+
+/**
+ * Share one of your sessions (its own workouts travel inside): the Android share sheet, else the link copied; or its
+ * QR code.
+ * @param {object} ctx
+ * @param {object} combo kv 'library'.combos entry
+ * @param {{ qr?: boolean }} [opts]
+ */
+export async function shareCombo(ctx, combo, { qr = false } = {}) {
+  let made;
+  try {
+    const { planLookups } = await import('./up-next.js');
+    const lk = planLookups(ctx);
+    const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, appVersion: ctx?.version ?? '',
+      lang: uiLang(ctx), equipment: ctx?.library?.get?.()?.equipment ?? null, base: (await knobOf(ctx)).base });
+    made = { name: combo.name, link: shareLink(await encodeShare(env), appUrl()) };
+  } catch (err) {
+    console.warn('[share] session not encoded', err);
+    ctx?.ui?.toast?.(t(err?.reason === 'invalid' ? 'combo.share.empty' : 'err.generic'), { kind: 'error' });
+    return null;
+  }
+  if (qr) {
+    const { openQrSheet } = await import('./qr-sheet.js');
+    return openQrSheet(ctx, { title: made.name, link: made.link });
+  }
+  return sendLink(ctx, { title: made.name, link: made.link, message: t('combo.share.text', { name: made.name }) });
+}
+
+/** The add sheet of someone's session: its name and parts; Add to my sessions (with their own workouts). */
+async function comboAddSheet(ctx, env, note) {
+  const { libraryWorkout } = await import('../core/workouts.js');
+  const custom = () => (Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : []);
+  const build = () => sharedCombo(env, { library: ctx.library?.get?.() ?? null, custom: custom(), now: Date.now(),
+    lang: uiLang(ctx), t, nameOf: (id) => t(`sw.${id}.name`), noteOf: (id) => t(`sw.${id}.note`),
+    untitled: t('tab.workouts'), comboUntitled: t('combo.untitled') });
+  let preview;
+  try {
+    preview = build();
+  } catch (err) {
+    return refusal(ctx, errorKey(err));
+  }
+  const h = ctx.dom.h;
+  const lib = ctx.library?.get?.() ?? null;
+  const bikeOff = ctx.settings?.activities?.bike === false;
+  const partName = (p) => {
+    if (p.type === 'ride') return t('myplan.ride', { n: Math.round(p.sec / 60) });
+    if (p.type === 'strength') return preview.workouts.find((w) => w.id === p.id)?.name ?? t(`sw.${p.id}.name`);
+    return preview.bikes.find((w) => w.id === p.id)?.name ?? libraryWorkout(p.id, t)?.name ?? p.id;
+  };
+  const rows = preview.combo.parts.map((p, i) => h('li', { class: 'share-ex' },
+    h('span', { class: 'share-ex__name' }, `${i + 1} · ${partName(p)}`),
+    h('span', { class: 'share-ex__dose' }, t(p.type === 'strength' ? 'combo.share.strength' : 'combo.share.bike'))));
+  const noRoom = (lib?.combos?.length ?? 0) >= COMBO_LIMITS.combos ? 'combo.full'
+    : isFull([...(lib?.workouts ?? []), ...preview.workouts.slice(1)]) && preview.workouts.length > 0 ? 'combo.share.noRoom'
+      : custom().length + preview.bikes.length > WORKOUT_LIMITS.custom ? 'combo.share.noRoom' : null;
+  let close = () => {};
+  const addBtn = h('button', { class: 'btn btn--primary', type: 'button', disabled: !!noRoom,
+    dataset: { fk: 'share-add' }, onClick: () => add() }, t('combo.share.add'));
+  const add = async () => {
+    addBtn.disabled = true;
+    let made = null;
+    try {
+      made = build();
+      await ctx.library.update((l) => {
+        let ws = l.workouts ?? [];
+        for (const w of [...made.workouts].reverse()) {
+          const r = addSharedWorkout(ws, w);
+          if (!r.added) throw Object.assign(new Error('full'), { code: 'full' });
+          ws = r.list;
+        }
+        const r = putCombo(l.combos ?? [], made.combo);
+        if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
+        l.workouts = ws;
+        l.combos = r.list;
+      });
+      if (made.bikes.length) await ctx.saveSettings({ training: { custom: [...made.bikes, ...custom()] } });
+    } catch (err) {
+      console.warn('[share] session not added', err);
+      ctx.ui?.toast?.(t(err?.code === 'full' ? 'combo.share.noRoom' : err?.code === 'readonly' ? 'wt.kit.readonly'
+        : 'err.generic'), { kind: 'error' });
+      addBtn.disabled = false;
+      return;
+    }
+    close('done');
+    ctx.ui?.toast?.(t('combo.share.added'), { icon: 'check' });
+    ctx.router?.go?.(`#/combo/${encodeURIComponent(made.combo.id)}`);
+  };
+  const withBike = preview.combo.parts.some((p) => p.type !== 'strength');
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)([
+    note && h('p', { class: 'dq share-note' }, ctx.dom.icon('info'), h('span', null, note)),
+    h('p', { class: 'share-lead' }, t('combo.share.lead')),
+    h('h3', { class: 'share-name' }, preview.combo.name),
+    h('ul', { class: 'share-list' }, rows),
+    (preview.workouts.length + preview.bikes.length) > 0 && h('p', { class: 'share-hint' }, t('combo.share.withOwn')),
+    bikeOff && withBike && h('p', { class: 'dq' }, ctx.dom.icon('info'), h('span', null, t('combo.why.needsBike'))),
+    noRoom && h('p', { class: 'dq' }, ctx.dom.icon('info'), h('span', null, t(noRoom))),
+  ].filter(Boolean), { title: t('combo.share.title'), cls: 'sheet--share', actions: [
     h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')), addBtn] });
   return close;
 }

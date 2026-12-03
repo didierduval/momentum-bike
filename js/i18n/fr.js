@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r244.1': 'Partage un enchaînement par lien ou QR code, depuis son menu ⋯. Un plan partagé emporte maintenant ses enchaînements.',
   'rel.r243.1': 'Mes plans peuvent contenir un enchaînement : choisis-le sous Enchaînements en ajoutant au plan. « À suivre » le lance, et il compte comme fait quand toutes ses parties sont enregistrées ce jour-là.',
   'rel.r242.1': 'Enchaînements : une sortie et une séance d’affilée, comme « Sortie de 30 min, puis Core 10 ». À créer dans Séances › Enchaînements.',
   'rel.r242.2': 'Chaque partie est enregistrée à part ; l’historique montre l’enchaînement une seule fois, et après une partie le résumé dit ce qui suit.',
@@ -3267,5 +3268,15 @@ export const STRINGS = Object.freeze({
   'combo.hist.meta': '{clock} · {time} · {n} parties',
   'combo.hist.meta.one': '{clock} · {time} · {n} partie',
   'combo.notInPlan': 'Enchaînement introuvable',
+  'combo.share.text': 'Essaie mon enchaînement Momentum « {name} » :',
+  'combo.share.title': 'Ajouter cet enchaînement ?',
+  'combo.share.lead': 'Quelqu’un a partagé cet enchaînement avec toi.',
+  'combo.share.add': 'Ajouter à mes enchaînements',
+  'combo.share.added': 'Ajouté à tes enchaînements.',
+  'combo.share.withOwn': 'Les séances perso qu’il contient sont ajoutées aux tiennes.',
+  'combo.share.noRoom': 'Pas assez de place pour les séances de cet enchaînement. Supprimes-en quelques-unes des tiennes d’abord.',
+  'combo.share.empty': 'Il faut au moins 2 parties pour partager un enchaînement.',
+  'combo.share.bike': 'Vélo',
+  'combo.share.strength': 'Renfo',
   // ── end 2.4 · H2 ──
 });
