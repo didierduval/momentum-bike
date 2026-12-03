@@ -193,3 +193,10 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .sheet--share .share-err { margin: 8px 0 0; color: var(--c-text-1); font-weight: 600; }
 .sheet--share textarea.input { width: 100%; min-height: 96px; }
 .sheet--share .share-link { font-size: 13px; word-break: break-all; }
+
+/* ---- 2.3.1 the release log (Settings › Help & info › What's new) ---- */
+.sheet--releases .rel { padding: 12px 0; border-top: 1px solid var(--c-surface-2); }
+.sheet--releases .rel:first-child { border-top: 0; padding-top: 0; }
+.sheet--releases .rel__head { margin: 0 0 6px; font-size: 15px; color: var(--c-text-1); }
+.sheet--releases .rel__lines { margin: 0; padding-left: 18px; color: var(--c-text-2); }
+.sheet--releases .rel__lines li + li { margin-top: 4px; }

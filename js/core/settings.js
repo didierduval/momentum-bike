@@ -38,6 +38,8 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 2.2 (UX §7.41): the UI language — 'auto' follows the phone (French or German, else English); mirrored into
   // localStorage `momentum.lang` by js/app.js for the next launch's first paint (js/i18n/locale.js)
   language: 'auto',
+  // 2.3.1 (PLAN §1.4 H3): bike false = Momentum for workouts only (no Ride tab, no bike connection at launch)
+  activities: { bike: true },
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null,
@@ -203,6 +205,7 @@ function buildSettings(src, nowYear) {
     profileSkipped: bool(src.profileSkipped, D.profileSkipped),
     units,
     language: oneOf(src.language, OPTIONS.language, D.language),
+    activities: { bike: bool(asObject(src.activities).bike, D.activities.bike) },
     profile: buildProfile(asObject(src.profile), nowYear),
     goals: buildGoals(asObject(src.goals), units),
     ride: buildRide(asObject(src.ride)),

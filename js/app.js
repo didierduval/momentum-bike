@@ -54,7 +54,7 @@ import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.3.0';
+export const APP_VERSION = '2.3.1';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -352,8 +352,26 @@ export function activityKind({ rideState = null, strengthState = null, comboActi
  * @returns {readonly { id: string, href: string, icon: string, label: string }[]}
  */
 export function tabsFor(settings) {
-  void settings;
-  return TABS;
+  return usesBike(settings) ? TABS : TABS_NO_BIKE;
+}
+
+/** 2.3.1 (H3): every tab but Ride, for Momentum without the bike. */
+const TABS_NO_BIKE = Object.freeze(TABS.filter((tab) => tab.id !== 'ride'));
+
+/**
+ * Whether the rider uses an exercise bike (settings.activities.bike; true unless switched off).
+ * @param {object|null|undefined} settings
+ */
+export function usesBike(settings) {
+  return settings?.activities?.bike !== false;
+}
+
+/**
+ * The route a bare or unknown address opens: Ride, or Workouts without the bike (2.3.1, H3).
+ * @param {object|null|undefined} settings
+ */
+export function defaultRoute(settings) {
+  return usesBike(settings) ? '#/ride' : '#/workouts';
 }
 
 /**
@@ -1538,6 +1556,10 @@ function applySettings(next, prev) {
   const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
   if (html.dataset.zones !== zones) html.dataset.zones = zones;
   if (!prev) return;
+  if (usesBike(prev) !== usesBike(next) && routerOn) {   // 2.3.1: the Ride tab comes and goes with the bike
+    syncTabs();
+    if (!usesBike(next) && current?.route === 'ride' && !rideActive()) go(defaultRoute(next), { replace: true });
+  }
   if (rideActive() && (prev.units !== next.units || prev.feedback?.voiceEvery !== next.feedback?.voiceEvery)) {
     cues.configure({ units: next.units, voiceEvery: next.feedback?.voiceEvery });
   }
@@ -2403,8 +2425,12 @@ async function render() {
   if (!routerOn || dead) return;
   let r = parseRoute(location.hash);
   // 2.0 (D36): the live activity's pin (#/ride, #/train); a player with nothing to play shows the Workouts tab
-  const redirect = redirectFor(r, { pin: livePin() })
+  let redirect = redirectFor(r, { pin: livePin() })
     ?? idleTrainRedirect(r, { active: activityActive() || ctx.train?.active === true });
+  // 2.3.1 (H3): without the bike the bare #/ride (and an unknown address) opens Workouts; #/ride/<id> still opens
+  if (!usesBike(ctx.settings) && liveKind() !== 'ride' && parseRoute(redirect ?? location.hash).route === 'ride') {
+    redirect = defaultRoute(ctx.settings);
+  }
   if (redirect) {
     history.replaceState({ mDepth: depth }, '', redirect);
     r = parseRoute(redirect);
@@ -2709,6 +2735,11 @@ function stopDemo({ force = false } = {}) {
  */
 function connectOnLaunch() {
   if (dead) return;
+  if (!usesBike(ctx.settings) && !rideActive()) {   // 2.3.1: workouts only: only the chest strap reconnects
+    const strap = ctx.settings.hrm?.lastId;
+    if (strap && hrm.state !== 'connected') hrm.reconnectKnown(strap).catch(() => false);
+    return;
+  }
   if (sim) {
     // the demo already runs (onboarding "Try a demo ride", a restored demo ride)
   } else if (rideActive()) {

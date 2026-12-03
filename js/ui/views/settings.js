@@ -18,6 +18,7 @@ import { WORKOUTS_MINE } from '../workout-picker.js';
 import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet.js';   // 2.0 H7's rows (UX §5.16.10)
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
 import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
+import { openReleaseLog } from '../release-log.js';   // 2.3.1: Help & info › What's new
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
@@ -103,10 +104,10 @@ export const PAGE_LISTS = Object.freeze({
   general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen']]],
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertWith', 'alertTry', 'notify']]],
-  devices: [[null, ['bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
+  devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
     ['set.group.strap', ['strap']]],
   data: [[null, ['backup', 'restore', 'storage', 'recalc', 'demoDelete', 'deleteAll']]],
-  about: [[null, ['install', 'version', 'about']]],
+  about: [[null, ['install', 'version', 'releases', 'about']]],
 });
 
 /**
@@ -1962,6 +1963,9 @@ function createSettings(root, ctx, params, deps) {
     // Bike rides
     ftp: () => navRow({ onClick: openFtpSheet, render: () => ({ title: t('set.you.ftp'), sub: t('set.you.ftp.help'),
       value: ftpValueText(S().profile) }) }),
+    // 2.3.1 (H3): off = Momentum for workouts only (no Ride tab, no bike at launch)
+    useBike: () => switchRow({ render: () => ({ title: t('set.nobike.row'), sub: t('set.nobike.row.help'),
+      checked: S().activities?.bike !== false }), onToggle: (on) => save({ activities: { bike: on } }) }),
     autoStart: () => switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),
       checked: S().ride.autoStart }), onToggle: (on) => save({ ride: { autoStart: on } }) }),
     autoPause: () => switchRow({ render: () => ({ title: t('set.riding.autoPause'), sub: t('set.riding.autoPause.help'),
@@ -2137,6 +2141,8 @@ function createSettings(root, ctx, params, deps) {
     version: () => staticRow({ render: () => ({ title: t('set.app.version'),
       value: t(state.updateReady ? 'set.app.version.updateReady' : 'set.app.version.upToDate',
         { v: ctx.version ?? DASH }) }) }),
+    releases: () => navRow({ ic: 'sparkle', onClick: () => openReleaseLog(ctx, openSheet),
+      render: () => ({ title: t('set.rel.row'), sub: t('set.rel.row.help') }) }),
     about: () => navRow({ ic: 'shield', onClick: openAboutSheet,
       render: () => ({ title: t('set.app.about'), sub: t('set.app.about.help') }) }),
   };

@@ -2580,7 +2580,8 @@ The Settings tab stays current.
 | | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound, voice & alerts." |
 | | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
 | | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
-| Bike & heart-rate strap | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
+| Bike & heart-rate strap | I use an exercise bike | switch (2.3.1) | | on | "Off: Momentum is for workouts only, with no Ride tab." |
+| | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
 | | Knob levels | `.num-stepper` sheet | 4–32 | 16 | "How many clicks your resistance knob has." |
 | | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better." |
 | | Power calibration | `.num-stepper` sheet, step 5 % | 50–200 % | 100 % | "If the watts feel too high or low, nudge them here. Example: 90 rpm at level 8 → {w} W." (live example updates); sheet note "Changes make new rides harder to compare with old ones. Apply to earlier rides too?" + "Apply to earlier rides" |
@@ -2598,6 +2599,7 @@ The Settings tab stays current.
 | | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout and setting on this phone." |
 | Help & about | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
+| | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
 | | About & privacy | row → sheet | | | "No account. Your data never leaves this phone." |
 
 **Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
@@ -5355,8 +5357,8 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **61 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
-  10 · Bike & heart-rate strap 10 · Backup & data 6 · Help & about 3 — the 52 rows of 1.5, less My workouts and
+- **63 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
+  10 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 4 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
@@ -7290,6 +7292,12 @@ language names (English · Français · Deutsch) are the same in every dictionar
 Keys `share.*`: the Share row of a workout page's ⋯ (Android share sheet, else the link copied, else a sheet to copy it
 by hand), the add sheet a link opens ("Add this workout?" · name · About … min · exercises · Add to my workouts), its
 refusals (too long · damaged · needs a newer Momentum · no link) and the Paste a link box of Workouts ⋯.
+
+### 9.31 Workouts only and the release log (2.3.1)
+Keys `nobike.*` and `set.nobike.*`: the last welcome screen's "I don't have an exercise bike" and the switch "I use an exercise bike" on
+Settings › Bike & heart-rate strap (off: no Ride tab, Workouts opens first, no bike connection at launch). Keys `rel.*`:
+Settings › Help & about › What's new, every version newest first ("{v} · {date}", then its lines `rel.r<version>.<n>`,
+js/ui/release-log.js RELEASES; the row is `set.rel.row`).
 
 ## 10. Charts
 

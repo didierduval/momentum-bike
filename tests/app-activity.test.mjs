@@ -41,8 +41,9 @@ const ANY_ACTIVITY = ['onFreeze', 'syncRelease', 'checkBackground', 'onIdleTimer
 
 test('the 44 rideActive() call sites of 1.5.0: 22 stay the bike\'s, 22 ask about any activity', () => {
   const all = code(APP);
-  // 22 bike-only uses, plus activityActive's own definition and writeSnapshot's ride branch
-  assert.equal(all.match(/\brideActive\(\)/g).length, 24);
+  // 22 bike-only uses, plus activityActive's own definition and writeSnapshot's ride branch; 2.3.1 adds 3 bike-only
+  // uses for Momentum without the bike (applySettings' Ride tab, connectOnLaunch; render asks liveKind())
+  assert.equal(all.match(/\brideActive\(\)/g).length, 26);
   assert.match(all, /const workoutRideActive = \(\) => rideActive\(\) && recorder\.goal\?\.type === 'workout';/);
   for (const name of BIKE_ONLY) assert.match(code(fnBody(name)), /\brideActive\(\)/, `${name} stays bike-only`);
   assert.equal(code(fnBody('saveSettings')).match(/\brideActive\(\)/g).length, 1);

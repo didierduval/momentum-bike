@@ -150,7 +150,7 @@ test('js/i18n/en.js: every key once, every block closed, every key in its owner\
 
 /** Every block in order: 2.0's in its merge order, then 2.1's in its own (PLAN §1.1, §1.2: F1 → H1–H4 → H7 → H5 → H6). */
 const BLOCKS = Object.freeze(['2.0 F1', '2.0 F3', '2.0 F4', '2.0 H4', '2.0 H5', '2.0 H8', '2.0 H9', '2.0 H10',
-  '2.1 F1', '2.1 H7', '2.1 H5', '2.1 H6', '2.2 F1', '2.3 H1']);
+  '2.1 F1', '2.1 H7', '2.1 H5', '2.1 H6', '2.2 F1', '2.3 H1', '2.3 H3']);
 
 test('the 2.x blocks: 2.0 F1 F3 F4 H4 H5 H8 H9 H10, then 2.1 F1 H7 H5 H6, in merge order, each naming its UX §9 table', () => {
   const { blocks, owners } = parseDictionary(SRC);

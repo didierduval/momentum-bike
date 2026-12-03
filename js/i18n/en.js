@@ -2894,6 +2894,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.2 · F1 ──
   // Namespaces in 2.3:
   //   H1   share.
+  //   H3   nobike. rel. set.nobike. set.rel.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Share',
   'share.text': 'A workout for you in Momentum: {name}',
@@ -2917,4 +2918,35 @@ export const STRINGS = Object.freeze({
   'share.paste.show': 'Show it',
   'share.paste.found': 'Found {n} links: showing the first.',
   // ── end 2.3 · H1 ──
+  // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
+  'nobike.onb': "I don't have an exercise bike",
+  'set.nobike.row': 'I use an exercise bike',
+  'set.nobike.row.help': 'Off: Momentum is for workouts only, with no Ride tab.',
+  'set.rel.row': "What's new",
+  'set.rel.row.help': 'Every version and what it brought',
+  'rel.title': "What's new",
+  'rel.head': '{v} · {date}',
+  'rel.r231.1': "What's new: this list of versions, in Settings › Help & about.",
+  'rel.r231.2': 'Momentum without a bike: workouts only, no Ride tab. Pick it on the first screens or in Settings › Bike & heart-rate strap.',
+  'rel.r230.1': 'Share a workout by link, over WhatsApp or any app.',
+  'rel.r230.2': 'Workouts › ⋯ › Paste a link adds a workout a friend sent you.',
+  'rel.r220.1': 'Momentum in French and German, spoken cues included.',
+  'rel.r210.1': 'Make your own workouts and exercises.',
+  'rel.r210.2': 'My equipment: your bands, dumbbells and kettlebells.',
+  'rel.r210.3': '16 more exercises, 6 more workouts and tidier Settings.',
+  'rel.r200.1': 'Home strength workouts: a Workouts tab, 20 exercises with moving pictures and 4 workouts.',
+  'rel.r200.2': 'A player that counts your sets, reps and rests, and workouts in History.',
+  'rel.r150.1': 'Floating numbers that stay on screen over other apps.',
+  'rel.r150.2': 'Scenic video rides whose speed follows your pedalling.',
+  'rel.r140.1': 'Race your past self, a monthly challenge and badges.',
+  'rel.r140.2': 'Your year in review, and a picture of your ride to share.',
+  'rel.r130.1': 'Guided bike workouts, your own bike workouts and training plans.',
+  'rel.r130.2': "A coach that suggests today's ride.",
+  'rel.r120.1': 'A light theme.',
+  'rel.r120.2': 'Steadier heart rate from the handlebar grips.',
+  'rel.r110.1': 'Interval alerts by sound, voice or vibration.',
+  'rel.r110.2': 'A Monday recap, ride reminders and a backup reminder.',
+  'rel.r102.1': 'Customise the ride screen. The bike is let go when you leave Momentum.',
+  'rel.r100.1': 'First version: live numbers from your bike, goals and your ride history.',
+  // ── end 2.3 · H3 ──
 });

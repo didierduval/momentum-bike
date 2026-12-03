@@ -80,9 +80,10 @@ export function profilePatch(form, { nowYear = new Date().getFullYear(), now = D
  *   Connect / demo on step 3), or null to keep the current one (Skip)
  * @returns {object}
  */
-export function finishPatch({ profileDone, weeklyMinutes = null }) {
+export function finishPatch({ profileDone, weeklyMinutes = null, noBike = false }) {
   const patch = { onboarded: true, profileSkipped: !profileDone };
   if (isNum(weeklyMinutes)) patch.goals = { weeklyMinutes };
+  if (noBike) patch.activities = { bike: false };   // 2.3.1: "I don't have an exercise bike" (workouts only)
   return patch;
 }
 
@@ -346,11 +347,13 @@ function createOnboarding(ctx, resolve) {
           finish({ weekly: true, route: '#/ride' });
         }, 'bluetooth'),
         button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/ride' })),
+        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/workouts' })),
       ]
       : [
         h('p', { class: 'field__hint' }, t('onb.3.unsupported')),
         button('btn btn--ghost', t('onb.1.demo'), () => finish({ weekly: true, demo: true, route: '#/ride' }), 'play-circle'),
         button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/ride' })),
+        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/workouts' })),
       ];
     return { content, actions, teardown: () => custom.destroy() };
   }
@@ -420,10 +423,11 @@ function createOnboarding(ctx, resolve) {
   cleanups.push(releaseFocus);
   renderStep(1);
 
-  async function finish({ weekly = false, demo = false, route = null }) {
+  async function finish({ weekly = false, demo = false, route = null, noBike = false }) {
     if (st.closing) return;
     st.closing = true;
-    const saved = save(finishPatch({ profileDone: st.profileDone, weeklyMinutes: weekly ? form.weeklyMinutes : null }));
+    const saved = save(finishPatch({ profileDone: st.profileDone, weeklyMinutes: weekly ? form.weeklyMinutes : null,
+      noBike }));
     teardownStep();
     for (const fn of cleanups.splice(0).reverse()) {
       try { fn(); } catch (err) { console.error('[onboarding] cleanup', err); }

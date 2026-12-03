@@ -2892,6 +2892,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.2 · F1 ──
   // Namespaces in 2.3:
   //   H1   share.
+  //   H3   nobike. rel. set.nobike. set.rel.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Teilen',
   'share.text': 'Ein Workout für dich in Momentum: {name}',
@@ -2915,4 +2916,35 @@ export const STRINGS = Object.freeze({
   'share.paste.show': 'Anzeigen',
   'share.paste.found': '{n} Links gefunden: Hier ist der erste.',
   // ── end 2.3 · H1 ──
+  // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
+  'nobike.onb': 'Ich habe kein Bike',
+  'set.nobike.row': 'Ich trainiere mit einem Bike',
+  'set.nobike.row.help': 'Aus: Momentum nur für Workouts, ohne den Tab Bike.',
+  'set.rel.row': 'Neuigkeiten',
+  'set.rel.row.help': 'Jede Version und was sie gebracht hat',
+  'rel.title': 'Neuigkeiten',
+  'rel.head': '{v} · {date}',
+  'rel.r231.1': 'Neuigkeiten: diese Liste der Versionen, unter Optionen › Hilfe & Infos.',
+  'rel.r231.2': 'Momentum ohne Bike: nur Workouts, ohne den Tab Bike. Wähl es beim ersten Start oder unter Optionen › Bike & Brustgurt.',
+  'rel.r230.1': 'Teil ein Workout per Link, über WhatsApp oder eine andere App.',
+  'rel.r230.2': 'Workouts › ⋯ › Link einfügen fügt ein Workout hinzu, das dir jemand geschickt hat.',
+  'rel.r220.1': 'Momentum auf Französisch und Deutsch, mit Sprachansagen.',
+  'rel.r210.1': 'Erstell eigene Workouts und Übungen.',
+  'rel.r210.2': 'Meine Ausrüstung: deine Bänder, Kurzhanteln und Kettlebells.',
+  'rel.r210.3': '16 neue Übungen, 6 neue Workouts und aufgeräumte Optionen.',
+  'rel.r200.1': 'Krafttraining zu Hause: ein Tab Workouts, 20 Übungen mit bewegten Bildern und 4 Workouts.',
+  'rel.r200.2': 'Ein Player, der Sätze, Wiederholungen und Pausen für dich zählt, und Workouts im Verlauf.',
+  'rel.r150.1': 'Schwebende Werte, die über anderen Apps sichtbar bleiben.',
+  'rel.r150.2': 'Video-Fahrten, deren Tempo deinem Treten folgt.',
+  'rel.r140.1': 'Fahr gegen dich selbst, eine Monats-Challenge und Abzeichen.',
+  'rel.r140.2': 'Dein Jahresrückblick und ein Bild deiner Fahrt zum Teilen.',
+  'rel.r130.1': 'Geführte Bike-Workouts, eigene Bike-Workouts und Trainingspläne.',
+  'rel.r130.2': 'Ein Coach, der dir die Fahrt des Tages vorschlägt.',
+  'rel.r120.1': 'Ein helles Design.',
+  'rel.r120.2': 'Ruhigerer Puls von den Handgriffen.',
+  'rel.r110.1': 'Intervall-Hinweise per Ton, Stimme oder Vibration.',
+  'rel.r110.2': 'Ein Montags-Rückblick, Fahrt-Erinnerungen und eine Backup-Erinnerung.',
+  'rel.r102.1': 'Anpassbarer Fahrbildschirm. Das Bike wird freigegeben, wenn du Momentum verlässt.',
+  'rel.r100.1': 'Erste Version: Live-Werte von deinem Bike, Ziele und dein Fahrtenverlauf.',
+  // ── end 2.3 · H3 ──
 });

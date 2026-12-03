@@ -2892,6 +2892,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.2 · F1 ──
   // Namespaces in 2.3:
   //   H1   share.
+  //   H3   nobike. rel. set.nobike. set.rel.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Partager',
   'share.text': 'Une séance pour toi dans Momentum\u00A0: {name}',
@@ -2915,4 +2916,35 @@ export const STRINGS = Object.freeze({
   'share.paste.show': 'Afficher',
   'share.paste.found': '{n} liens trouvés\u00A0: voici le premier.',
   // ── end 2.3 · H1 ──
+  // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
+  'nobike.onb': 'Je n’ai pas de vélo d’appartement',
+  'set.nobike.row': 'J’utilise un vélo d’appartement',
+  'set.nobike.row.help': 'Désactivé\u00A0: Momentum sert seulement aux séances, sans l’onglet Vélo.',
+  'set.rel.row': 'Nouveautés',
+  'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
+  'rel.title': 'Nouveautés',
+  'rel.head': '{v} · {date}',
+  'rel.r231.1': 'Nouveautés\u00A0: cette liste des versions, dans Réglages › Aide et infos.',
+  'rel.r231.2': 'Momentum sans vélo\u00A0: seulement les séances, sans l’onglet Vélo. À choisir au premier lancement ou dans Réglages › Vélo et ceinture cardio.',
+  'rel.r230.1': 'Partage une séance par lien, via WhatsApp ou une autre appli.',
+  'rel.r230.2': 'Séances › ⋯ › Coller un lien ajoute une séance qu’on t’a envoyée.',
+  'rel.r220.1': 'Momentum en français et en allemand, annonces vocales comprises.',
+  'rel.r210.1': 'Crée tes propres séances et exercices.',
+  'rel.r210.2': 'Mon matériel\u00A0: tes élastiques, haltères et kettlebells.',
+  'rel.r210.3': '16 exercices et 6 séances de plus, et des Réglages mieux rangés.',
+  'rel.r200.1': 'Renfo à la maison\u00A0: un onglet Séances, 20 exercices animés et 4 séances.',
+  'rel.r200.2': 'Un lecteur qui compte tes séries, répétitions et repos, et tes séances dans l’Historique.',
+  'rel.r150.1': 'Des chiffres flottants qui restent visibles par-dessus les autres applis.',
+  'rel.r150.2': 'Des sorties en vidéo dont la vitesse suit ton pédalage.',
+  'rel.r140.1': 'La course contre toi-même, un défi du mois et des badges.',
+  'rel.r140.2': 'Ton année en revue, et une image de ta sortie à partager.',
+  'rel.r130.1': 'Séances vélo guidées, tes propres séances vélo et des plans d’entraînement.',
+  'rel.r130.2': 'Un coach qui te propose la sortie du jour.',
+  'rel.r120.1': 'Un thème clair.',
+  'rel.r120.2': 'Une fréquence cardiaque plus stable depuis les poignées.',
+  'rel.r110.1': 'Des alertes d’intervalle par son, voix ou vibration.',
+  'rel.r110.2': 'Un bilan du lundi, des rappels de sortie et un rappel de sauvegarde.',
+  'rel.r102.1': 'Écran de sortie personnalisable. Le vélo est libéré quand tu quittes Momentum.',
+  'rel.r100.1': 'Première version\u00A0: les chiffres en direct de ton vélo, des objectifs et l’historique de tes sorties.',
+  // ── end 2.3 · H3 ──
 });

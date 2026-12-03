@@ -1,0 +1,52 @@
+// The release log (2.3.1; UX_SPEC §9.31): Settings › Help & info › What's new lists every version, newest first, with
+// its date and a line or three about what it brought (copy keys `rel.r<version>.<n>`, js/i18n blocks 2.3 H3). The
+// list below is the one place a release adds its entry, beside APP_VERSION and sw.js VERSION.
+
+import { t } from './strings.js';
+import { fmtDate } from '../core/format.js';
+
+/** Every release, newest first: its version, its day (UTC) and how many lines it has. */
+export const RELEASES = Object.freeze([
+  Object.freeze({ v: '2.3.1', day: '2026-12-03', lines: 2 }),
+  Object.freeze({ v: '2.3.0', day: '2026-12-03', lines: 2 }),
+  Object.freeze({ v: '2.2.0', day: '2026-12-03', lines: 1 }),
+  Object.freeze({ v: '2.1.0', day: '2026-11-28', lines: 3 }),
+  Object.freeze({ v: '2.0.0', day: '2026-11-27', lines: 2 }),
+  Object.freeze({ v: '1.5.0', day: '2026-11-27', lines: 2 }),
+  Object.freeze({ v: '1.4.0', day: '2026-11-27', lines: 2 }),
+  Object.freeze({ v: '1.3.0', day: '2026-11-27', lines: 2 }),
+  Object.freeze({ v: '1.2.0', day: '2026-11-26', lines: 2 }),
+  Object.freeze({ v: '1.1.0', day: '2026-11-26', lines: 2 }),
+  Object.freeze({ v: '1.0.2', day: '2026-11-26', lines: 1 }),
+  Object.freeze({ v: '1.0.0', day: '2026-11-26', lines: 1 }),
+]);
+
+/**
+ * The copy keys of a release's lines.
+ * @param {{ v: string, lines: number }} release
+ * @returns {string[]}
+ */
+export function releaseKeys(release) {
+  const id = `rel.r${release.v.replaceAll('.', '')}`;
+  return Array.from({ length: release.lines }, (_, i) => `${id}.${i + 1}`);
+}
+
+/** A release's day at noon UTC (the same date in every time zone of the riders). */
+export function releaseTime(release) {
+  const [y, m, d] = release.day.split('-').map(Number);
+  return Date.UTC(y, m - 1, d, 12);
+}
+
+/**
+ * Open the release log in a sheet.
+ * @param {object} ctx
+ * @param {(content: any, opts: object) => Function} [openSheet] the caller's sheet opener
+ * @returns {Function} the sheet's close
+ */
+export function openReleaseLog(ctx, openSheet = (c, o) => (ctx.ui?.sheet ?? ctx.dom.sheet)(c, o)) {
+  const h = ctx.dom?.h;
+  const list = h('div', { class: 'rel-list' }, RELEASES.map((r) => h('section', { class: 'rel' },
+    h('h3', { class: 'rel__head u-num' }, t('rel.head', { v: r.v, date: fmtDate(releaseTime(r), 'medium') })),
+    h('ul', { class: 'rel__lines' }, releaseKeys(r).map((key) => h('li', null, t(key)))))));
+  return openSheet(list, { title: t('rel.title'), cls: 'sheet--releases' });
+}
