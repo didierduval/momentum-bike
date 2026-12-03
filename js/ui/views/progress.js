@@ -18,7 +18,7 @@ import {
   suggestFtp, trainingLoad, weekProgress,
 } from '../../ride/metrics.js';
 import { t } from '../strings.js';
-import { challengeCard } from '../challenge.js';   // 1.4 monthly challenge card (UX §5.6, §7.29)
+import { challengeCard, workoutChallengeCard } from '../challenge.js';   // 1.4 monthly challenge (UX §7.29); 2.7.0 §7.50
 import { badgesCard } from '../badges.js';   // 1.4 badges (UX §7.30): the card lives in its own module
 import { clampStep, pressRepeat } from '../sheets.js';
 import { bestCurve, dayLabel, recalculateAll, rideEstimates } from './detail.js';
@@ -354,6 +354,7 @@ class ProgressView {
       this.ftpSuggestCard(rides, settings, now),
       this.goalCard(rides, settings, now),
       challengeCard(this.ctx, rides, settings, now),   // 1.4 monthly challenge (js/ui/challenge.js, UX §7.29)
+      workoutChallengeCard(this.ctx, rides, settings, now),   // 2.7.0 monthly workouts (UX §7.50), with or without a bike
       this.streaksCard(rides, settings, now),
       badgesCard(this.ctx, rides, settings, now),   // 1.4 badges (UX §5.6, §7.30): count + latest, opens #/badges
       yearCard(this.ctx, rides, now),   // 1.4 year in review: "2026 so far · 1240 km · 52 h" → #/year (UX §7.31)

@@ -7,9 +7,12 @@
 // 2.0 (PLAN §3.10, UX §7.38): time and calories count every kind of record (a workout's active time), the longest
 // streak follows the day streak (workouts' work time and counted workouts keep a day); the ride count, distance, the
 // best month and the longest ride count rides only, and a year needs a ride to have a review.
+// 2.7.0 (D27, UX §7.50): yearStrength() — the year's counted workouts, sets, reps, weight lifted and longest hold, by
+// the strength badges' rules (badges.strengthMeasures), for a Strength card on the page.
 
 import { counted as countedRecord, isRide } from '../core/activity.js';
 import { isDemoRide, localDayKey, records, rideTotals } from './metrics.js';
+import { strengthMeasures } from './badges.js';   // 2.7.0 the year's strength card (D27, UX §7.50)
 
 /** Years a review can cover: epoch-ms dates (new Date(y, …) would read 0–99 as 1900–1999, so those are refused). */
 export const YEAR_RANGE = Object.freeze({ min: 1970, max: 9999 });
@@ -210,4 +213,25 @@ export function yearReview(rides, year, { now = Date.now() } = {}) {
       ? { days: ls.days, from: localDayKey(addDays(end, -(ls.days - 1))), to: ls.endDate } : null,
     demoRides,
   };
+}
+
+/**
+ * 2.7.0 (D27): the year's strength in numbers — counted workouts (never demo), their done sets and reps, the weight
+ * lifted in kg and the longest hold in seconds, by the strength badges' rules (sets ended away never count).
+ * @param {object[]} records every saved record
+ * @param {number} year
+ * @returns {{ workouts: number, sets: number, reps: number, kg: number, holdSec: number }}
+ */
+export function yearStrength(records, year) {
+  const out = { workouts: 0, sets: 0, reps: 0, kg: 0, holdSec: 0 };
+  for (const r of yearRecords(records, year)) {
+    const m = strengthMeasures(r);
+    out.workouts += m.workouts;
+    out.sets += m.sets;
+    out.reps += m.reps;
+    out.kg += m.kg;
+    out.holdSec = Math.max(out.holdSec, m.holdSec);
+  }
+  out.kg = Math.round(out.kg);
+  return out;
 }

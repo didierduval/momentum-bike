@@ -5573,6 +5573,36 @@ format, and a Sets exercise can be a ladder.
   "The same as last time" or "Last time: 6 rounds". One per AMRAP block. The rounds count themselves (every set is
   logged), so there is no "+1 round" button.
 
+### 7.50 Strength rewards (2.7.0)
+PLAN §1.6 item 21, ARCHITECTURE §10 D25–D27. Workouts earn badges and a monthly challenge of their own; every number
+counts **counted workouts** only (≥ 3 done sets, never demo: PLAN §3.10) and never a set ended away.
+
+- **Four strength badge groups** (`js/ride/badges.js`), after the five ride groups on the Badges page: **Workouts** 1,
+  10, 25, 50, 100, 250, 500 ("10 workouts"); **Reps** 1000, 2500, 5000, 10,000, 25,000, 50,000, 100,000 (reps of done
+  rep sets, "1000 reps"); **Weight lifted** 1, 5, 10, 25, 50, 100 t (kg × reps, a pair of dumbbells twice; US tons of
+  2000 lb for imperial riders, the same numbers: "5 t lifted" / "5 tons lifted"); **Longest hold** 1, 2, 3, 5 min (the
+  longest single timed set of a strength exercise — stretch and cardio holds never: "2-minute hold"). Progress lines:
+  "7 of 10 workouts", "1234 of 2500 reps" (badgeNumber), "3.4 of 5 t lifted", "1:23 of 2:00 in one hold".
+- **Shown only once they can be earned:** Workouts and Reps once a non-demo strength workout exists, or always without
+  a bike (Settings › I use an exercise bike off); Weight lifted once a weighted rep set counts; Longest hold once a
+  timed strength set counts. The count ("12 of 54 earned") adds the shown groups' badges only, so a rider who never
+  works out still reads "… of 30".
+- Each badge is earned by the workout that crossed it, dated, and opens it. The Progress Badges card's latest badge may
+  be a strength one.
+- **Monthly workouts** (`js/core/challenge.js`, D25 maths) on Progress right after the km challenge, the same card:
+  "December: 12 workouts", "5 so far · 28 days left", bronze / silver / gold marks ("6 workouts"), "3 more to bronze",
+  "Bronze reached · 2 more to silver", the last 6 months. Gold = the average count of the three whole months before ×
+  1.25, rounded up, never below 4; silver 75 %, bronze 50 % of gold, rounded (4 → 2 / 3 / 4). The month of the first
+  counted workout and the months before it are left out; with no whole month, or no workouts in them: 4 / 8 / 12.
+  Shown without a bike, or once a non-demo strength workout exists; its long-press explains it (`workoutChallenge`,
+  §9.6). Without a bike and without a counted ride, the km card is left out.
+- **A workout's summary and detail**, in the achievements strip after its own cards: the workouts challenge's level it
+  reached ("December challenge" · "Silver" · "8 workouts so far") and each badge it earned ("Badge earned" · "10
+  workouts" · "Next: 25 workouts"; a streak badge a workout earned shows here too).
+- **The year page** (#/year): a **Strength** card after Totals when the year has a counted workout — Workouts, Reps,
+  Weight lifted ("850 kg" under a tonne, then "12.3 t"; "1102 lb" / "5.5 tons" for imperial riders, a dash for none)
+  and Longest hold ("2:15"). A year still needs a ride to have a page.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -5959,6 +5989,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `rpe` | How did it feel? | Your own rating of the effort, from Easy to All out. | Used for training load when there's no FTP. |
 | `race` | Race your past self | How far ahead of or behind an earlier ride you are at the same riding time. Pauses don't count, for either ride. | Both rides are compared second by second of moving time: the distance your past self had covered by then, and the time it needed to reach your distance. Racing your best over a distance, the race ends at the line. |
 | `challenge` | Monthly challenge | A distance to ride each calendar month, with bronze, silver and gold. Gold asks a quarter more than your average month before it; silver is three quarters of gold and bronze half. | Gold is your average distance over the three months before × 1.25, rounded up to the next 10 (below 100), 25 (up to 500) or 50; silver and bronze are rounded to 5. Only whole months with Momentum count — not the month of your first ride — and never demo rides. With no whole month yet, or no distance in those months: 50, 100 and 150 kilometres (30, 60 and 90 miles). |
+| `workoutChallenge` | Monthly workouts | A number of workouts to do each calendar month, with bronze, silver and gold. Gold asks a quarter more than your average month before it; silver is three quarters of gold and bronze half. | Gold is your average number of workouts over the three months before × 1.25, rounded up and never below 4; silver and bronze are rounded. A workout counts with at least 3 sets done, never a demo. Only whole months count — not the month of your first workout. With no whole month yet, or no workouts in those months: 4, 8 and 12 workouts. |
 
 ### 9.7 Summary, celebrations, insights
 
@@ -7491,6 +7522,13 @@ Keys `fmt.*`: the two formats' names (`fmt.name.*`, `fmt.sub.*`) and lines in th
 ("{n} minutes: …"), AMRAP's Time and hint, the Ladder field and hint, the workout page lines, "{list} reps[…]", "Rest ·
 next minute", "Minute {n} of {count}", "Round {round} · {time} left"; 2.6.1 the AMRAP score (`fmt.score.*`). FR *tu* (« Échelle », « Chaque minute pile »),
 DE *du* („Leiter“, „Jede Minute auf die Minute“). Rules: §7.49.
+
+### 9.39 Strength rewards (2.7.0)
+Keys `srew.*`: the strength badge groups (`srew.group.*`), their badge names (`srew.badge.*`, "{n} t lifted" and
+"{n} tons lifted") and progress lines (`srew.progress.*`), the workouts challenge (`srew.chal.*`, `srew.sr.*`), the
+summary's "{n} workouts so far" and the year's Strength card (`srew.year.*`, "{n} t", "{n} tons"); the explanation
+`explain.workoutChallenge.*` (§9.6). FR *tu* (« Séances du mois », « Poids soulevé », « Tenue de {n} minutes »), DE *du*
+(„Workouts im Monat“, „Gehobenes Gewicht“, „{n} Minuten gehalten“). Rules: §7.50.
 
 ## 10. Charts
 

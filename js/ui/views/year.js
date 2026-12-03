@@ -5,13 +5,18 @@
 // the words (tests/year-review.test.mjs). progress.js shows the card with one line; the view reaches the app only
 // through `ctx`. 2.0 (PLAN §3.10): the view hands over every record; year-review.js counts time, calories and the
 // longest streak over every kind, rides and distance over rides; the calories' "est." also follows the workouts.
+// 2.7.0 (D27, UX §7.50): a Strength card after the totals when the year has counted workouts — workouts, reps, weight
+// lifted, longest hold (year-review.yearStrength).
 
-import { DASH, DATE_LOCALE, EN_DASH, fmtDuration, fmtInt, fmtMinutes, isNum, mToMi } from '../../core/format.js';
+import {
+  DASH, DATE_LOCALE, EN_DASH, decimal, fmtDuration, fmtInt, fmtLoad, fmtMinutes, isNum, kgToLb, lbToKg, mToMi,
+} from '../../core/format.js';
 import { isRide } from '../../core/activity.js';
 import { isDemoRide } from '../../ride/metrics.js';
 import {
-  cardYear, isReviewYear, reviewYears, yearIsOver, yearOf, yearRecords, yearReview, yearRides,
+  cardYear, isReviewYear, reviewYears, yearIsOver, yearOf, yearRecords, yearReview, yearRides, yearStrength,
 } from '../../ride/year-review.js';
+import { LIFT_UNIT_KG } from '../../ride/badges.js';
 import { t, tParts } from '../strings.js';
 import { monthChart } from '../year-chart.js';
 import { dayLabel, rideEstimates } from './detail.js';
@@ -162,6 +167,45 @@ export function yearCardModel(rides, { now = Date.now(), units = 'metric' } = {}
   };
 }
 
+/**
+ * 2.7.0: weight lifted as the Strength card shows it — kg (lb) under a tonne (US ton), then "12.3 t" (one decimal under
+ * 100) or "12.3 tons" for imperial riders; nothing lifted is a dash.
+ * @param {number} kg
+ * @param {'metric'|'imperial'} [units]
+ * @returns {string}
+ */
+export function liftedText(kg, units = 'metric') {
+  if (!isNum(kg) || kg <= 0) return DASH;
+  const us = units === 'imperial';
+  const per = LIFT_UNIT_KG[us ? 'imperial' : 'metric'];
+  if (kg < per) {   // whole kg or lb: "850 kg", "1102 lb"
+    return fmtLoad(us ? lbToKg(Math.round(kgToLb(kg))) : Math.round(kg), units).replace(/[.,]0 /, ' ');
+  }
+  const n = kg / per;
+  const shown = n < 100 ? Math.floor(n * 10) / 10 : Math.floor(n);
+  return t(us ? 'srew.tons' : 'srew.t', { n: groupDigits(decimal(String(shown))) });
+}
+
+/**
+ * 2.7.0 (UX §7.50): the year's Strength card — Workouts, Reps, Weight lifted, Longest hold — or null without a counted
+ * workout that year.
+ * @param {object[]} records
+ * @param {number} year
+ * @param {'metric'|'imperial'} [units]
+ * @returns {{ title: string, cells: object[] } | null}
+ */
+export function yearStrengthModel(records, year, units = 'metric') {
+  const s = yearStrength(records, year);
+  if (s.workouts === 0) return null;
+  const one = (text) => [{ num: text, unit: '' }];
+  return { title: t('srew.year.title'), cells: [
+    statCell('workouts', t('prog.totals.workouts'), one(groupDigits(fmtInt(s.workouts))), false),
+    statCell('reps', t('prog.totals.reps'), one(groupDigits(fmtInt(s.reps))), false),
+    statCell('lifted', t('srew.year.lifted'), one(liftedText(s.kg, units)), false),
+    statCell('hold', t('srew.year.hold'), one(s.holdSec > 0 ? fmtDuration(s.holdSec) : DASH), false),
+  ] };
+}
+
 /** A .stat cell: label, number / unit pairs, est. tag, accessible name ("Calories, 48210 kcal, estimated"). */
 function statCell(key, label, parts, est) {
   const plain = parts.map((p) => [p.num.replaceAll(GROUP_SPACE, ''), p.unit].filter(Boolean).join(' ')).join(' ');
@@ -236,7 +280,7 @@ export function yearPageModel(rides, year, { now = Date.now(), units = 'metric' 
       sub: dayRangeLabel(s.from, s.to), rideId: null });
   }
   return {
-    year: shown, title, years, empty: false, totals, highlights,
+    year: shown, title, years, empty: false, totals, highlights, strength: yearStrengthModel(all, shown, units),
     chart: { title: t('year.chart.title'), est: est.distance, ...chartModel(r, units) },
     demoNote: r.demoRides > 0 ? t('year.demo') : null,
   };
@@ -389,6 +433,8 @@ class YearView {
     // filtered: Element.append() writes a missing demo note (null) as the text "null"
     this.content.append(...[
       this.card(t('prog.totals'), false, h('div', { class: 'grid year__totals' }, m.totals.map((c) => this.stat(c)))),
+      m.strength && this.card(m.strength.title, false,   // 2.7.0 (UX §7.50)
+        h('div', { class: 'grid year__totals', dataset: { card: 'strength' } }, m.strength.cells.map((c) => this.stat(c)))),
       h('section', { class: 'card records' }, this.head(t('year.high')), m.highlights.map((r) => this.row(r))),
       this.card(m.chart.title, m.chart.est, fig),
       demo,

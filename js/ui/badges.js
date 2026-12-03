@@ -2,8 +2,10 @@
 // badge board of js/ride/badges.js; the models of the Badges page, of its card on Progress (progress.js's one hook) and
 // of the summary's badge header and achievement cards (detail.js's hooks); the medal and the Progress card's DOM. The
 // models are pure (tests/badges.test.mjs); the two DOM builders work through ctx.dom.
+// 2.7.0 (UX §7.50): the strength groups' words (copy the 2.7 H1 block, `srew.`), the bike setting for when Workouts and
+// Reps show, and the badges a workout earned for its summary's strip (strengthBadgeCards).
 
-import { DATE_LOCALE, isNum } from '../core/format.js';
+import { DATE_LOCALE, decimal, fmtDuration, isNum } from '../core/format.js';
 import { badgeBoard, badgesOfRide } from '../ride/badges.js';
 import { isDemoRide } from '../ride/metrics.js';
 import { t } from './strings.js';
@@ -11,7 +13,11 @@ import { t } from './strings.js';
 /** Icon of each badge group (UX §11.1); an earned badge shows it on the sunset medal, the next one on a dashed one. */
 export const BADGE_ICONS = Object.freeze({
   rides: 'bike', distance: 'route', time: 'clock', streak: 'flame', longest: 'stopwatch',
+  workouts: 'workout', reps: 'dumbbell', lifted: 'kettlebell', hold: 'stopwatch',   // 2.7.0
 });
+
+/** The 2.7.0 strength groups, whose words are in the `srew.` block. */
+const STRENGTH = new Set(['workouts', 'reps', 'lifted', 'hold']);
 
 /** Icon of "a badge" itself: the summary's medal and its achievement card. */
 export const BADGE_ICON = 'medal';
@@ -22,6 +28,8 @@ export const BADGES_HASH = '#/badges';
 const GB_DAY = Object.freeze({ weekday: 'short', day: 'numeric', month: 'short' });
 
 const unitsOf = (settings) => (settings?.units === 'imperial' ? 'imperial' : 'metric');
+/** Whether the rider uses an exercise bike (settings.activities.bike, true unless switched off). */
+const bikeOf = (settings) => settings?.activities?.bike !== false;
 
 /**
  * A whole number as the app writes it (UX §6): no thousands separator below 10 000, the English grouping from 10 000
@@ -44,6 +52,11 @@ export function badgeNumber(n) {
  */
 export function badgeLabel(group, threshold, units = 'metric') {
   const n = badgeNumber(threshold);
+  if (STRENGTH.has(group)) {   // 2.7.0: "10 workouts", "1000 reps", "5 t lifted" / "5 tons lifted", "2-minute hold"
+    if (group === 'hold') return t('srew.badge.hold', { n: threshold / 60 });
+    if (group === 'lifted' && units === 'imperial') return t('srew.badge.liftedUs', { n: threshold });
+    return t(`srew.badge.${group}`, { n: group === 'reps' ? n : threshold });   // a number: the `.one` forms
+  }
   if (group === 'longest') {   // whole hours read as hours: "1-hour ride", "2-hour ride"
     return threshold % 60 === 0 ? t('badge.longestHours', { n: badgeNumber(threshold / 60) })
       : t('badge.longest', { n });
@@ -64,6 +77,15 @@ export function badgeLabel(group, threshold, units = 'metric') {
  */
 export function badgeProgress(group, value, threshold, units = 'metric') {
   const v = isNum(value) && value > 0 ? value : 0;
+  if (STRENGTH.has(group)) {   // 2.7.0: "1:23 of 2:00 in one hold", "3.4 of 5 t lifted"
+    if (group === 'hold') {
+      return t('srew.progress.hold', { value: fmtDuration(Math.floor(v)), goal: fmtDuration(threshold) });
+    }
+    const shown = group === 'lifted' && v < 10 ? decimal((Math.floor(v * 10) / 10).toFixed(1).replace(/\.0$/, ''))
+      : badgeNumber(v);
+    const key = group === 'lifted' && units === 'imperial' ? 'liftedUs' : group;
+    return t(`srew.progress.${key}`, { value: shown, goal: badgeNumber(threshold) });
+  }
   const shown = group === 'time' && v < 10 ? (Math.floor(v * 10) / 10).toFixed(1).replace(/\.0$/, '') : badgeNumber(v);
   const goal = badgeNumber(threshold);
   return Object.hasOwn(BADGE_ICONS, group) ? t(`badge.progress.${group}`, { value: shown, goal, units }) : '';
@@ -93,8 +115,8 @@ export function badgeDate(ms, now = Date.now()) {
  * @param {object[]} rides saved rides
  * @param {{ units?: 'metric'|'imperial', now?: number }} [opts]
  */
-export function badgePageModel(rides, { units = 'metric', now = Date.now() } = {}) {
-  const board = badgeBoard(rides, { units, now });
+export function badgePageModel(rides, { units = 'metric', now = Date.now(), bike = true } = {}) {
+  const board = badgeBoard(rides, { units, now, bike });
   return {
     earned: board.earned,
     total: board.total,
@@ -102,7 +124,7 @@ export function badgePageModel(rides, { units = 'metric', now = Date.now() } = {
     groups: board.groups.map((g) => ({
       id: g.id,
       icon: BADGE_ICONS[g.id],
-      title: t(`badge.group.${g.id}`),
+      title: t(STRENGTH.has(g.id) ? `srew.group.${g.id}` : `badge.group.${g.id}`),
       count: t('badge.group.count', { earned: g.earned.length, total: g.thresholds.length }),
       earned: g.earned.map((b) => {
         const label = badgeLabel(g.id, b.threshold, units);
@@ -126,8 +148,8 @@ export function badgePageModel(rides, { units = 'metric', now = Date.now() } = {
  * @param {{ units?: 'metric'|'imperial', now?: number }} [opts]
  * @returns {{ count: string, earned: boolean, group: string, icon: string, title: string, sub: string }}
  */
-export function badgesCardModel(rides, { units = 'metric', now = Date.now() } = {}) {
-  const board = badgeBoard(rides, { units, now });
+export function badgesCardModel(rides, { units = 'metric', now = Date.now(), bike = true } = {}) {
+  const board = badgeBoard(rides, { units, now, bike });
   const count = t('badge.count', { earned: board.earned, total: board.total });
   const last = board.latest;
   if (last) {
@@ -215,7 +237,7 @@ export function medal(dom, iconName, next = false) {
  */
 export function badgesCard(ctx, rides, settings, now = Date.now()) {
   const { h, icon } = ctx.dom;
-  const m = badgesCardModel(rides, { units: unitsOf(settings), now });
+  const m = badgesCardModel(rides, { units: unitsOf(settings), now, bike: bikeOf(settings) });
   return h('section', { class: 'card badges-card' },
     h('header', { class: 'card__head' }, h('h2', { class: 'card__title' }, t('badge.title')),
       h('span', { class: 'badges-card__count' }, m.count)),
@@ -224,4 +246,16 @@ export function badgesCard(ctx, rides, settings, now = Date.now()) {
       h('span', { class: 'badges-card__main' }, h('span', { class: 'badges-card__title' }, m.title),
         h('span', { class: 'badges-card__sub' }, m.sub)),
       icon('chevron-right', 'list-row__chev')));
+}
+
+/**
+ * 2.7.0 (UX §7.50): the badges a workout earned — the strength groups and a streak — as achievement cards for its
+ * summary's strip ("Badge earned" · "10 workouts" · "Next: 25 workouts"). A demo record, or one not counted, has none.
+ * @param {object} record
+ * @param {object[]} records the history (the record is added when missing)
+ * @param {object} [settings]
+ * @returns {{ type: 'badge', icon: string, k: string, v: string, est: false, d: string|null }[]}
+ */
+export function strengthBadgeCards(record, records, settings) {
+  return badgeAchCards(rideBadgeWins(record, records, settings));
 }

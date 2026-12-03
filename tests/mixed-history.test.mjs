@@ -315,7 +315,8 @@ test('a workout can earn a streak badge (its id stands for the ride), never a ri
   assert.equal(got('time').value, 0.5, 'hours of riding: the 200-min workout adds nothing');
   assert.equal(got('longest').value, 15, 'the longest ride, not the long workout');
   assert.deepEqual(got('longest').earned, []);
-  assert.deepEqual(B.badgesOfRide(list, list[2].id).map((x) => x.group), ['streak']);
+  assert.deepEqual(B.badgesOfRide(list, list[2].id).map((x) => x.group), ['streak', 'workouts'],
+    '2.7.0: and its first strength badge, "1 workout"');
   const many = Array.from({ length: 12 }, (_, i) => workout(at(2026, 10, 1 + i, 9), { active: 60 }));
   assert.deepEqual(B.badgeBoard(many, { now: at(2026, 10, 20) }).groups.find((g) => g.id === 'rides').earned, [],
     'twelve workouts are not ten rides');

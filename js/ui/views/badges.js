@@ -85,7 +85,8 @@ class BadgesView {
     const top = this.restoreTop || this.page.scrollTop;   // the first render after Back from a badge's ride: that place
     this.restoreTop = 0;
     const units = this.ctx.settings?.units === 'imperial' ? 'imperial' : 'metric';
-    const m = badgePageModel(this.rides, { units, now: Date.now() });
+    const bike = this.ctx.settings?.activities?.bike !== false;   // 2.7.0: Workouts and Reps show without a bike
+    const m = badgePageModel(this.rides, { units, now: Date.now(), bike });
     this.ctx.dom.clear(this.body);
     this.body.append(
       h('div', { class: 'badges-lead' }, h('p', { class: 'badges-lead__count' }, m.count),

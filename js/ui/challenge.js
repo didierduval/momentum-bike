@@ -3,9 +3,14 @@
 // the last months' medals — and the post-ride summary's challenge header and achievement card. The maths live in
 // js/core/challenge.js; the models below are pure (tests/challenge.test.mjs) and challengeCard() only builds the DOM.
 // Hooks: views/progress.js (one card) and views/detail.js (the header and the achievement strip).
+// 2.7.0 (UX §7.50, D25): the monthly workouts challenge — the same card in workouts ("December: 12 workouts", copy the
+// 2.7 H1 block, `srew.chal.`), shown with or without the bike, and its achievement card in a workout's summary strip.
 
 import { DATE_LOCALE, isNum } from '../core/format.js';
-import { LEVELS, challengeOverview, nextLevel, rideChallenge } from '../core/challenge.js';
+import { counted, isRide, isStrength } from '../core/activity.js';
+import {
+  LEVELS, challengeOverview, nextLevel, rideChallenge, workoutChallenge, workoutChallengeOverview,
+} from '../core/challenge.js';
 import { t } from './strings.js';
 
 /** The summary headers a challenge level outranks (UX §5.4.1: PR › goal › weekly goal › challenge › streak › plain). */
@@ -107,20 +112,27 @@ export function challengeCardModel(rides, { now = Date.now(), units = 'metric' }
  * @param {object[]} rides
  * @param {object} settings
  * @param {number} [now]
- * @returns {HTMLElement}
+ * @returns {HTMLElement|null} 2.7.0: null without a bike and without a counted ride (the workouts card is theirs)
  */
 export function challengeCard(ctx, rides, settings, now = Date.now()) {
+  const anyRide = (Array.isArray(rides) ? rides : []).some((r) => isRide(r) && counted(r));
+  if (settings?.activities?.bike === false && !anyRide) return null;
+  return cardDom(ctx, challengeCardModel(rides, { now, units: settings?.units }),
+    { id: 'chal-title', title: t('chal.title'), metric: 'challenge' });
+}
+
+/** The DOM of a challenge card from its model (the km card's and, 2.7.0, the workouts card's). */
+function cardDom(ctx, m, { id, title, metric }) {
   const { h } = ctx.dom;
-  const m = challengeCardModel(rides, { now, units: settings?.units });
   const hidden = (cls, text) => h('span', { class: cls, 'aria-hidden': 'true' }, text);   // the u-sr text says it
   const level = (l) => h('li', { class: ['chal__level', l.reached && 'is-reached'], dataset: { level: l.level } },
     hidden('chal__medal'), hidden('chal__name', l.name), hidden('chal__km', l.km), h('span', { class: 'u-sr' }, l.sr));
   const month = (c) => h('li', { class: 'chal__month', dataset: { level: c.level ?? 'none' } },
     hidden('chal__month-name', c.short), c.level ? hidden('chal__medal') : hidden('chal__dash', c.word),
     hidden('chal__month-level', c.level ? c.word : ''), h('span', { class: 'u-sr' }, c.sr));
-  return h('section', { class: 'card chal', 'aria-labelledby': 'chal-title' },
-    h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id: 'chal-title' }, t('chal.title'))),
-    h('div', { class: 'chal__top', tabindex: 0, dataset: { metric: 'challenge', value: String(m.gold), unit: m.unit } },
+  return h('section', { class: 'card chal', 'aria-labelledby': id, dataset: { chal: metric } },
+    h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id }, title)),
+    h('div', { class: 'chal__top', tabindex: 0, dataset: { metric, value: m.valueText ?? String(m.gold), unit: m.unit } },
       h('span', { class: 'chal__big' }, m.title), h('span', { class: 'chal__sub' }, m.sub)),
     h('div', { class: 'chal__bar', role: 'img', 'aria-label': m.bar, style: { '--p': m.p } },
       h('span', { class: 'chal__fill' }),
@@ -193,4 +205,81 @@ export function withChallengeCard(cards, ride, rides, units = 'metric') {
   if (!card) return list;
   const at = list.findIndex((c) => !BEFORE_IN_STRIP.has(c?.type));
   return at < 0 ? [...list, card] : [...list.slice(0, at), card, ...list.slice(at)];
+}
+
+// ---- 2.7.0: the monthly workouts challenge (UX §7.50) ---------------------------------------------------------------
+
+/**
+ * Everything the workouts card shows, in the km card's shape (cardDom): "December: 12 workouts", "5 so far · 28 days
+ * left", the marks, "3 more to bronze", the last months' medals.
+ * @param {object[]} records every saved record
+ * @param {{ now?: number }} [opts]
+ */
+export function workoutChallengeCardModel(records, { now = Date.now() } = {}) {
+  const { current: c, past } = workoutChallengeOverview(records, { now });
+  const { gold } = c.targets;
+  const reachedAt = LEVELS.indexOf(c.level);
+  const next = nextLevel(c.level);
+  const levels = LEVELS.map((level, i) => {
+    const target = c.targets[level];
+    const reached = i <= reachedAt;
+    const name = t(`chal.level.${level}`);
+    return { level, name, target, km: t('srew.chal.n', { n: target }), pos: target / gold, reached,
+      sr: t(reached ? 'srew.sr.levelReached' : 'srew.sr.level', { level: name, target }) };
+  });
+  const history = past.map((m) => ({
+    key: m.key, short: shortFmt.format(m.start), level: m.level,
+    word: m.level ? t(`chal.level.${m.level}`) : t('chal.none'),
+    sr: t('srew.sr.month', { month: monthYearFmt.format(m.start), level: levelWord(m.level), value: m.count,
+      gold: m.targets.gold }),
+  }));
+  return {
+    unit: '', valueText: t('srew.chal.n', { n: gold }), gold,
+    title: t('srew.chal.goal', { month: monthFmt.format(c.start), gold }),
+    sub: t('srew.chal.sub', { value: c.count, n: c.daysLeft }),
+    value: c.count, p: Math.min(1, Math.max(0, c.count / gold)),
+    bar: t('srew.sr.bar', { value: c.count, gold }),
+    level: c.level,
+    next: next ? t(`srew.chal.next.${next}`, { left: Math.max(0, c.targets[next] - c.count) }) : t('chal.next.done'),
+    levels, history,
+  };
+}
+
+/**
+ * Whether Progress shows the workouts challenge: with no bike, or once a non-demo strength workout exists.
+ * @param {object[]} records
+ * @param {object} [settings]
+ * @returns {boolean}
+ */
+export function workoutChallengeShown(records, settings) {
+  if (settings?.activities?.bike === false) return true;
+  return (Array.isArray(records) ? records : []).some((r) => isStrength(r) && counted(r));
+}
+
+/**
+ * The workouts challenge card for Progress (UX §7.50), next to the km card; null when not shown.
+ * @param {object} ctx app context (dom.h)
+ * @param {object[]} records
+ * @param {object} settings
+ * @param {number} [now]
+ * @returns {HTMLElement|null}
+ */
+export function workoutChallengeCard(ctx, records, settings, now = Date.now()) {
+  if (!workoutChallengeShown(records, settings)) return null;
+  return cardDom(ctx, workoutChallengeCardModel(records, { now }),
+    { id: 'chal-workouts-title', title: t('srew.chal.title'), metric: 'workoutChallenge' });
+}
+
+/**
+ * The achievement card of a workout that reached a level of its month's workouts challenge ("December challenge" ·
+ * "Silver" · "8 workouts so far"); null otherwise (demo, not counted, no new level).
+ * @param {object} record
+ * @param {object[]} records the history
+ * @returns {{ type: 'challenge', icon: string, k: string, v: string, est: false, d: string } | null}
+ */
+export function workoutChallengeAchievement(record, records) {
+  const chal = workoutChallenge(record, records);
+  if (!chal) return null;
+  return { type: 'challenge', icon: 'workout', k: t('ach.chal', { month: monthFmt.format(chal.start) }),
+    v: t(`chal.level.${chal.to}`), est: false, d: t('srew.ach.delta', { n: chal.after }) };
 }

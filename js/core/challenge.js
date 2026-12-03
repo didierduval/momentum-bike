@@ -5,9 +5,13 @@
 // metrics.isDemoRide) never count. Returns numbers and level codes; js/ui/challenge.js writes the English.
 // 2.0 (PLAN §3.10): a km challenge counts rides only — the month of the first ride starts it, and a workout (or any
 // other kind of record) neither adds distance nor moves that first month.
+// 2.7.0 (PLAN §1.6 item 21, D25; UX §7.50): a monthly **workouts** challenge beside it, the same maths on counted
+// workouts (activity.isCountedWorkout: ≥ 3 done sets, never demo) — gold = the average of the three whole months
+// before × 1.25 rounded up to a whole workout, never below 4; silver and bronze 75 % and 50 % of it, rounded; a starter
+// challenge of 4 / 8 / 12. The month of the first counted workout starts it; rides never count.
 
 import { KM_PER_MI, isNum } from './format.js';
-import { counted, isRide } from './activity.js';
+import { counted, isCountedWorkout, isRide } from './activity.js';
 
 /** The rules of UX §7.29 (also read by the tests). */
 export const CHALLENGE_RULES = Object.freeze({
@@ -249,4 +253,117 @@ export function rideChallenge(ride, rides, { units = 'metric' } = {}) {
   if (!crossed.length) return null;
   return { start: month.start, key: month.key, units: month.units, targets: month.targets, before, after, from, to,
     crossed };
+}
+
+// ---- 2.7.0: the monthly workouts challenge (D25 maths on counted workouts) ---------------------------------------
+
+/** The workouts challenge's rules (UX §7.50; also read by the tests). */
+export const WORKOUT_RULES = Object.freeze({
+  months: 3,             // months averaged before the challenge month (whole months with workouts only)
+  factor: 1.25,          // gold = that average × 1.25, rounded up to a whole workout
+  silver: 0.75,          // of gold, rounded
+  bronze: 0.5,           // of gold, rounded
+  minGold: 4,            // the smallest gold that keeps bronze < silver < gold apart (2 / 3 / 4)
+  history: 6,
+  /** Without any workout in the months before: one, two, three a week. */
+  fallback: Object.freeze({ bronze: 4, silver: 8, gold: 12 }),
+});
+
+/**
+ * The three levels of a workouts month from its base (the average count of the months before). No base: the starter.
+ * @param {number|null} base
+ * @returns {{ bronze: number, silver: number, gold: number, fallback: boolean }}
+ */
+export function workoutTargets(base) {
+  if (!isNum(base) || base <= 0) return { ...WORKOUT_RULES.fallback, fallback: true };
+  const gold = Math.max(WORKOUT_RULES.minGold, Math.ceil(base * WORKOUT_RULES.factor - EPS));
+  return { bronze: Math.round(gold * WORKOUT_RULES.bronze), silver: Math.round(gold * WORKOUT_RULES.silver), gold,
+    fallback: false };
+}
+
+/**
+ * Counted workouts per local month and the 1st of the month of the first one (null without any).
+ * @param {object[]} records every saved record, any kind
+ * @returns {{ byMonth: Map<string, number>, firstMonth: number|null }}
+ */
+export function monthWorkouts(records) {
+  const byMonth = new Map();
+  let first = null;
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!isCountedWorkout(r)) continue;
+    const key = monthKey(r.startedAt);
+    if (key === null) continue;
+    if (first === null || r.startedAt < first) first = r.startedAt;
+    byMonth.set(key, (byMonth.get(key) ?? 0) + 1);
+  }
+  return { byMonth, firstMonth: first === null ? null : monthStart(first) };
+}
+
+/**
+ * One month's workouts challenge: as monthChallenge(), the month of the first counted workout and the months before it
+ * left out of the base. `count` is the month's counted workouts so far.
+ * @param {object[]} records
+ * @param {number} monthMs any time in the month
+ * @param {{ totals?: ReturnType<typeof monthWorkouts> }} [opts]
+ * @returns {{ start: number, end: number, key: string, months: number, base: number|null,
+ *   targets: { bronze: number, silver: number, gold: number, fallback: boolean }, count: number,
+ *   level: 'bronze'|'silver'|'gold'|null }}
+ */
+export function workoutMonthChallenge(records, monthMs, { totals = null } = {}) {
+  const t = totals ?? monthWorkouts(records);
+  const start = monthStart(monthMs);
+  let sum = 0;
+  let months = 0;
+  for (let i = 1; i <= WORKOUT_RULES.months; i += 1) {
+    const s = monthStart(start, -i);
+    if (t.firstMonth === null || s <= t.firstMonth) continue;
+    months += 1;
+    sum += t.byMonth.get(monthKey(s)) ?? 0;
+  }
+  const base = months > 0 && sum > 0 ? sum / months : null;
+  const targets = workoutTargets(base);
+  const key = monthKey(start);
+  const count = t.byMonth.get(key) ?? 0;
+  return { start, end: monthStart(start, 1), key, months, base, targets, count, level: levelOf(count, targets) };
+}
+
+/**
+ * The workouts card's challenges: this month (with its days left) and up to six months before it, oldest first, from
+ * the month of the first counted workout on.
+ * @param {object[]} records
+ * @param {{ now?: number, history?: number }} [opts]
+ * @returns {{ current: object, past: object[] }}
+ */
+export function workoutChallengeOverview(records, { now = Date.now(), history = WORKOUT_RULES.history } = {}) {
+  const totals = monthWorkouts(records);
+  const current = { ...workoutMonthChallenge(records, now, { totals }), daysLeft: daysLeft(now) };
+  const past = [];
+  for (let i = history; i >= 1; i -= 1) {
+    const s = monthStart(now, -i);
+    if (totals.firstMonth !== null && s >= totals.firstMonth) past.push(workoutMonthChallenge(records, s, { totals }));
+  }
+  return { current, past };
+}
+
+/**
+ * What a workout did for its month's workouts challenge: the count before it (counted workouts of that month started
+ * earlier) and with it, and the levels it crossed; null for anything but a counted workout, or one that reached no new
+ * level. Deterministic, so the summary and the detail agree later.
+ * @param {object} record
+ * @param {object[]} records the history (the record in it or not)
+ * @returns {{ start: number, key: string, targets: object, before: number, after: number, from: string|null,
+ *   to: string, crossed: string[] } | null}
+ */
+export function workoutChallenge(record, records) {
+  if (!isCountedWorkout(record)) return null;
+  const others = (Array.isArray(records) ? records : []).filter((r) => r && r.id !== record.id);
+  const month = workoutMonthChallenge([...others, record], record.startedAt);
+  const before = others.filter((r) => isCountedWorkout(r) && r.startedAt < record.startedAt
+    && monthKey(r.startedAt) === month.key).length;
+  const after = before + 1;
+  const from = levelOf(before, month.targets);
+  const to = levelOf(after, month.targets);
+  const crossed = LEVELS.slice(LEVELS.indexOf(from) + 1, LEVELS.indexOf(to) + 1);
+  if (!crossed.length) return null;
+  return { start: month.start, key: month.key, targets: month.targets, before, after, from, to, crossed };
 }
