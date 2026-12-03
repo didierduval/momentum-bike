@@ -2,7 +2,9 @@
 // strength records per exercise (js/train/strength-progress.js). Fixtures use the name "Sam". Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PROGRESS_RULES, applyNext, nextTimes, paceAhead, paceOf, strengthRecords } from '../js/train/strength-progress.js';
+import {
+  PROGRESS_RULES, applyNext, exerciseHistory, nextTimes, paceAhead, paceOf, strengthRecords, strengthWeeks,
+} from '../js/train/strength-progress.js';
 import { validateStrengthWorkout } from '../js/core/strength.js';
 
 const set = (ex, i, { reps = 12, target = 12, status = 'done', mode = 'reps', sec = 0, tsec = null, side = null,
@@ -83,4 +85,36 @@ test("strength records: each exercise's bests from its sets, newest exercise fir
   ], 'a tie keeps the earlier workout');
   assert.equal(strengthRecords([a, b], { limit: 1 }).length, 1);
   assert.deepEqual(strengthRecords(null), []);
+});
+
+test("an exercise's history: its last workouts newest first, values in order, both sides once, the heaviest weight", () => {
+  const a = record([set('push-up', 0, { reps: 10 }), set('push-up', 2, { reps: 9 })], { id: 'a', startedAt: 1000 });
+  const b = record([{ ...set('push-up', 0, { reps: 12 }), kg: 8 }, set('push-up', 2, { reps: 3, status: 'skipped' }),
+    set('plank', 4, { mode: 'time', sec: 40, tsec: 40 })], { id: 'b', startedAt: 2000 });
+  const c = record([set('push-up', 0, { reps: 30 })], { id: 'c', startedAt: 3000, source: 'sim' });
+  const d = record([set('push-up', 0, { side: 'L', reps: 8 }), set('push-up', 1, { side: 'R', reps: 7 })],
+    { id: 'd', startedAt: 4000 });
+  assert.deepEqual(exerciseHistory([a, b, c, d], 'push-up').map((e) => [e.recordId, e.values, e.kg]),
+    [['d', [8], null], ['b', [12], 8], ['a', [10, 9], null]]);
+  assert.deepEqual(exerciseHistory([a, b], 'plank').map((e) => [e.mode, e.values]), [['time', [40]]]);
+  assert.equal(exerciseHistory([a, b, d], 'push-up', { limit: 2 }).length, 2);
+  assert.deepEqual(exerciseHistory([a], null), []);
+});
+
+test('strength per week: 8 weeks oldest first; sets, reps and volume (a pair counts twice); away and demo never', () => {
+  const now = new Date(2026, 11, 3, 18).getTime();   // Thursday 3 Dec 2026
+  const at = (y, m, d) => new Date(y, m, d, 9).getTime();
+  const pairSet = { ...set('db-row', 0, { reps: 10 }), kg: 8, pair: true };
+  const thisWeek = record([set('push-up', 0, { reps: 12 }), pairSet, set('push-up', 2, { reps: 5, away: true }),
+    set('plank', 4, { mode: 'time', sec: 40, tsec: 40 })], { id: 'w', startedAt: at(2026, 11, 1) });
+  const lastWeek = record([set('push-up', 0, { reps: 10 })], { id: 'v', startedAt: at(2026, 10, 24) });
+  const old = record([set('push-up', 0, { reps: 10 })], { id: 'o', startedAt: at(2026, 8, 1) });
+  const demo = record([set('push-up', 0, { reps: 50 })], { id: 'x', startedAt: at(2026, 11, 2), source: 'sim' });
+  const weeks = strengthWeeks([thisWeek, lastWeek, old, demo], { now });
+  assert.equal(weeks.length, PROGRESS_RULES.weeks);
+  assert.equal(new Date(weeks[7].monday).getDate(), 30, 'this week began Monday 30 Nov');
+  assert.deepEqual(weeks[7], { monday: weeks[7].monday, sets: 3, reps: 22, volume: 160 });
+  assert.deepEqual([weeks[6].sets, weeks[6].reps], [1, 10]);
+  assert.equal(weeks.slice(0, 6).reduce((n, w) => n + w.sets, 0), 0, 'older than 8 weeks: left out');
+  assert.deepEqual(strengthWeeks([], {}), []);
 });

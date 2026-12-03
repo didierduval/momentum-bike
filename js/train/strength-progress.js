@@ -5,6 +5,8 @@
 //   an own workout's items the same way ("Use next time").
 // - The pace (the player's "0:12 ahead"): the newest earlier counted workout of the same workout id gives each set's
 //   end on its clock (`sets[].i`, `t1`); a set ended now compares with the same step of last time.
+// - 2.5.1: an exercise's history (its sheet: the last 5 workouts with it) and Strength per week (Progress: sets, reps
+//   and volume of the last 8 weeks).
 // - Strength records (Progress): each exercise's bests from the saved sets (most reps, longest hold, heaviest weight,
 //   strongest band; the rules of js/train/strength-records.js's PRs), newest first.
 // Pure: no DOM, no storage, no clock (callers pass `now` / `before`), no copy.
@@ -12,6 +14,7 @@
 import { DONE_STATUSES, counted, isStrength, patternOf } from '../core/activity.js';
 import { STRENGTH_LIMITS, validateStrengthWorkout } from '../core/strength.js';
 import { PR_MEASURES } from './strength-records.js';
+import { pairOf } from './strength-summary.js';
 
 /** How a dose goes up, and how close counts as "level with last time". */
 export const PROGRESS_RULES = Object.freeze({
@@ -19,6 +22,8 @@ export const PROGRESS_RULES = Object.freeze({
   holdStep: 5,          // a hold 5 s longer
   levelSec: 3,          // within 3 s of last time: level
   records: 30,          // Progress lists at most this many exercises
+  history: 5,           // an exercise's sheet lists its last 5 workouts (2.5.1)
+  weeks: 8,             // Strength per week shows 8 weeks (2.5.1)
 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -168,4 +173,71 @@ export function strengthRecords(records, { limit = PROGRESS_RULES.records } = {}
   }).filter(Boolean);
   out.sort((a, b) => b.at - a.at);
   return out.slice(0, limit);
+}
+
+/**
+ * An exercise's history (2.5.1, its sheet): the newest counted workouts that did it, each with its done sets' values
+ * (reps, or seconds for a timed exercise) and the heaviest weight, newest first, at most `limit`.
+ * @param {readonly object[]} records
+ * @param {string} id the exercise id
+ * @param {{ limit?: number }} [opts]
+ * @returns {{ recordId: string, at: number, mode: 'reps'|'time', values: number[], kg: number|null }[]}
+ */
+export function exerciseHistory(records, id, { limit = PROGRESS_RULES.history } = {}) {
+  if (typeof id !== 'string' || !id) return [];
+  const list = (Array.isArray(records) ? records : []).filter(usable).sort((a, b) => b.startedAt - a.startedAt);
+  const out = [];
+  for (const r of list) {
+    if (out.length >= limit) break;
+    const sets = r.strength.sets.filter((x) => isObj(x) && x.ex === id && DONE_STATUSES.includes(x.status)
+      && x.side !== 'R');
+    if (!sets.length) continue;
+    const mode = sets.some((x) => x.mode === 'time') ? 'time' : 'reps';
+    const values = sets.map((x) => (mode === 'time' ? x.sec : (x.reps ?? x.target?.reps)))
+      .filter((v) => isNum(v) && v > 0).map((v) => Math.round(v));
+    if (!values.length) continue;
+    const kgs = sets.map((x) => x.kg ?? x.target?.kg).filter((v) => isNum(v) && v > 0);
+    out.push({ recordId: r.id, at: r.startedAt, mode, values, kg: kgs.length ? Math.max(...kgs) : null });
+  }
+  return out;
+}
+
+/** Local midnight of the Monday of the week holding `ms` (calendar days: DST-safe). */
+const mondayOf = (ms) => {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)).getTime();
+};
+
+/**
+ * Strength per week (2.5.1, Progress): the last `weeks` weeks to the one holding `now`, oldest first, each with its done
+ * sets, reps and volume (kg × reps, a pair of dumbbells counting twice) of counted workouts — sets ended away never.
+ * @param {readonly object[]} records
+ * @param {{ now: number, weeks?: number }} opts
+ * @returns {{ monday: number, sets: number, reps: number, volume: number }[]}
+ */
+export function strengthWeeks(records, { now, weeks = PROGRESS_RULES.weeks } = {}) {
+  if (!isNum(now)) return [];
+  const out = [];
+  let monday = mondayOf(now);
+  for (let k = 0; k < weeks; k += 1) {
+    out.unshift({ monday, sets: 0, reps: 0, volume: 0 });
+    const d = new Date(monday);
+    monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7).getTime();
+  }
+  const first = out[0].monday;
+  for (const r of Array.isArray(records) ? records : []) {
+    if (!usable(r) || r.startedAt < first || r.startedAt > now) continue;
+    const week = out.find((w, i) => r.startedAt >= w.monday && (i === out.length - 1 || r.startedAt < out[i + 1].monday));
+    if (!week) continue;
+    for (const x of r.strength.sets) {
+      if (!isObj(x) || !DONE_STATUSES.includes(x.status) || x.away === true) continue;
+      week.sets += 1;
+      const reps = x.mode === 'time' ? 0 : (isNum(x.reps) ? x.reps : (isNum(x.target?.reps) ? x.target.reps : 0));
+      week.reps += Math.max(0, Math.round(reps));
+      const kg = isNum(x.kg) ? x.kg : x.target?.kg;
+      if (isNum(kg) && kg > 0 && reps > 0) week.volume += kg * reps * (pairOf(x, r.strength.workout) ? 2 : 1);
+    }
+  }
+  for (const w of out) w.volume = Math.round(w.volume);
+  return out;
 }

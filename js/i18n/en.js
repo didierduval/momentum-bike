@@ -3013,6 +3013,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r251.1': 'Progress has a Strength per week chart (sets, reps or volume over 8 weeks), and an exercise’s sheet lists your last 5 workouts with it.',
   'rel.r250.1': 'After a workout, Next time shows the dose to try next: one more rep a set when every set hit its target. On your own workouts, Use next time saves it.',
   'rel.r250.2': 'On a workout you did before, the player says how far ahead or behind last time you are. Progress lists your strength records per exercise.',
   'rel.r244.1': 'Share a session by link or QR code, from its ⋯ menu. A shared plan now brings its sessions along.',
@@ -3300,5 +3301,12 @@ export const STRINGS = Object.freeze({
   'sprog.behind': '{time} behind',
   'sprog.level': 'level with last time',
   'sprog.rec.title': 'Strength records',
+  'sprog.hist.title': 'History',
+  'sprog.week.title': 'Strength per week',
+  'sprog.week.sets': 'Sets',
+  'sprog.week.reps': 'Reps',
+  'sprog.week.volume': 'Volume',
+  'sprog.week.now': 'This week: {value}',
+  'sprog.week.aria': 'Week of {date}: {value}',
   // ── end 2.5 · H1 ──
 });

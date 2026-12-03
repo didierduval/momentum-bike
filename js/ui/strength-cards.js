@@ -4,14 +4,15 @@
 // workout. The slot stays empty (and takes no room) otherwise. The Strength per week and Strength records cards of
 // 2.5 (item 23) come later. Styles css/strength-log.css; copy the H10 block of js/i18n/en.js.
 
-import { isNum } from '../core/format.js';
+import { DATE_LOCALE, isNum } from '../core/format.js';
 import { isDemo, isStrength } from '../core/activity.js';
 import { isoWeekStart, rideTotals } from '../ride/metrics.js';
 import { t } from './strings.js';
 import { dayLabel } from './views/detail.js';
 import { exerciseName, prValueText, strengthName } from './views/strength-detail.js';
 import { parsePrKey } from '../train/strength-records.js';
-import { strengthRecords } from '../train/strength-progress.js';   // 2.5.0 Strength records (UX §7.48)
+import { strengthRecords, strengthWeeks } from '../train/strength-progress.js';   // 2.5.0, 2.5.1 (UX §7.48)
+import { fmtLoad } from '../core/format.js';
 
 /** The newest bests the card lists. */
 export const BESTS_SHOWN = 3;
@@ -97,9 +98,53 @@ export function mountStrengthCards(el, ctx, { records = [], now = Date.now() } =
       h('h2', { class: 'card__title', id: 'str-rec-title' }, icon('trophy'), t('sprog.rec.title'))),
     h('div', { class: 'records str-card__list' }, recs.map((r) => row(exerciseName(r.ex, r.workout), dayLabel(r.at, now),
       r.bests.map((b) => prValueText({ ...b, ex: r.ex }, units)).join(' · '), r.recordId, now - r.at < NEW_MS))));
+  const weekCard = strengthWeekCard(ctx, records, now, units);   // 2.5.1: between the Strength card and the records
+  if (weekCard) el.append(weekCard);
   if (recCard) el.append(recCard);
   return () => {
     card.remove();
+    if (weekCard) weekCard.remove();
     if (recCard) recCard.remove();
   };
+}
+
+/** The value of one week in the measure shown: "24 sets", "210 reps", "1,240 kg". */
+function weekValue(w, measure, units) {
+  if (measure === 'volume') return fmtLoad(w.volume, units);
+  return t(measure === 'reps' ? 'ssum.val.reps' : 'ssum.val.sets', { n: w[measure] });
+}
+
+/**
+ * 2.5.1 (UX §7.48): STRENGTH PER WEEK — the last 8 weeks as bars of sets, reps or volume (chips; Volume only when a
+ * weight was lifted), "This week: 24 sets" under them. Null without a set in those weeks.
+ */
+function strengthWeekCard(ctx, records, now, units) {
+  const { h, icon } = ctx.dom;
+  const weeks = strengthWeeks(records, { now });
+  if (!weeks.some((w) => w.sets > 0)) return null;
+  const measures = ['sets', 'reps', ...(weeks.some((w) => w.volume > 0) ? ['volume'] : [])];
+  let measure = 'sets';
+  const bars = h('div', { class: 'str-weeks__bars' });
+  const readout = h('p', { class: 'str-weeks__now u-num' });
+  const fmt = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'short' });
+  const chips = measures.map((m) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(m === measure),
+    dataset: { fk: `str-weeks-${m}` }, onClick: () => {
+      measure = m;
+      draw();
+    } }, t(`sprog.week.${m}`)));
+  function draw() {
+    chips.forEach((c, i) => c.setAttribute('aria-pressed', String(measures[i] === measure)));
+    const top = Math.max(1, ...weeks.map((w) => w[measure]));
+    bars.replaceChildren(...weeks.map((w, i) => h('div', { class: ['str-weeks__col', i === weeks.length - 1 && 'is-now'],
+      role: 'img', 'aria-label': t('sprog.week.aria', { date: fmt.format(new Date(w.monday)), value: weekValue(w, measure, units) }) },
+    h('i', { class: 'str-weeks__bar', style: { '--h': String(Math.round((w[measure] / top) * 1000) / 1000) } }),
+    h('span', { class: 'str-weeks__label', 'aria-hidden': 'true' }, String(new Date(w.monday).getDate())))));
+    readout.textContent = t('sprog.week.now', { value: weekValue(weeks[weeks.length - 1], measure, units) });
+  }
+  draw();
+  return h('section', { class: 'card str-card str-weeks', 'aria-labelledby': 'str-weeks-title' },
+    h('header', { class: 'card__head' },
+      h('h2', { class: 'card__title', id: 'str-weeks-title' }, icon('progress'), t('sprog.week.title'))),
+    h('div', { class: 'chips str-weeks__chips', role: 'group', 'aria-label': t('sprog.week.title') }, chips),
+    bars, readout);
 }

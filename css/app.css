@@ -466,7 +466,18 @@ html[data-route="edit"] .tabbar { display: none; }
 .ssum-next__name { font-weight: 600; }
 .ssum-next__dose { font-weight: 700; text-align: right; }
 .ssum-next__why { grid-column: 1 / -1; font-size: 13px; color: var(--c-text-2); }
-.ssum-next__row.is-up .ssum-next__why { color: var(--c-accent, var(--c-text-2)); }
+.ssum-next__row.is-up .ssum-next__why { color: var(--c-brand-text); }
+/* 2.5.1: Strength per week (Progress) and an exercise's history (its sheet) */
+.str-weeks__chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.str-weeks__bars { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; align-items: end; height: 96px; }
+.str-weeks__col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.str-weeks__bar { display: block; width: 100%; max-width: 28px; min-height: 2px; height: calc(var(--h, 0) * 76px);
+  border-radius: 4px 4px 2px 2px; background: var(--c-text-2); opacity: .45; }
+.str-weeks__col.is-now .str-weeks__bar { background: var(--c-brand); opacity: 1; }
+.str-weeks__label { font-size: 11px; color: var(--c-text-2); }
+.str-weeks__now { margin: 8px 0 0; font-weight: 600; }
+.exs-hist { list-style: none; margin: 0; padding: 0; }
+.exs-hist__title { margin-top: 12px; }
 /* 2.4.1 My plans (UX §7.46): the entry sheet — "every N" with its unit, the weekday chips */
 .mpe { display: flex; flex-direction: column; gap: 12px; }
 .mpe [hidden] { display: none; }

@@ -876,11 +876,17 @@ class StrengthPage {
     const dose = (d, v) => (d.mode === 'time' ? t('sprog.next.hold', { sets: d.sets, time: fmtDuration(v) })
       : t('sprog.next.reps', { sets: d.sets, n: v }));
     const anyUp = doses.some((d) => d.up);
+    // already saved (this summary again, after a reload): the own workout holds the higher dose of every exercise
+    const items = own ? (own.blocks ?? []).flatMap((b) => b?.items ?? []) : [];
+    const saved = this.nextUsed || (own && doses.filter((d) => d.up).every((d) => {
+      const mine = items.filter((x) => x?.ex === d.ex).map((x) => (d.mode === 'time' ? x.sec : x.reps));
+      return mine.length > 0 && Math.max(...mine) >= d.next;
+    }));
     let btn = null;
     if (own && anyUp) {
-      btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: this.nextUsed ? true : null,
+      btn = h('button', { class: 'btn btn--sm', type: 'button', disabled: saved ? true : null,
         dataset: { fk: 'next-use' }, onClick: () => this.useNext(own, doses) },
-      this.nextUsed ? [this.icon('check'), t('sprog.next.used')] : t('sprog.next.use'));
+      saved ? [this.icon('check'), t('sprog.next.used')] : t('sprog.next.use'));
     }
     return h('section', { class: 'card ssum-next', 'aria-labelledby': 'ssum-next-title' },
       h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id: 'ssum-next-title' }, t('sprog.next.title'))),

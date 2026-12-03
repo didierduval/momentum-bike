@@ -14,6 +14,7 @@
 import { t } from './strings.js';
 import { fmtDuration, fmtLoad } from '../core/format.js';
 import { figureInfo, mountFigure, stillFigure } from './figure.js';
+import { exerciseHistory } from '../train/strength-progress.js';   // 2.5.1 an exercise's history (UX §7.48)
 import {
   dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, ownExerciseList, usualDose, variants,
 } from './workouts-model.js';
@@ -33,6 +34,9 @@ function findExercise(ctx, id) {
 
 /** A name or a copy key as text. */
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
+
+/** "today" → "Today" at the start of a row (2.5.1 History). */
+const capFirst = (s) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
 
 /**
  * Whether an exercise is a hold (its figure holds still: a plank, a wall sit, a held stretch), so its longest timed
@@ -159,7 +163,21 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
         rec.hold && recordRow(isHold(x) ? 'exc.longest' : 'exc.longestSet', fmtDuration(rec.hold.sec), rec.hold.at),
         rec.heaviest && recordRow('exc.heaviest', fmtLoad(rec.heaviest.kg, units, { pair: rec.heaviest.pair }),
           rec.heaviest.at),
-        rec.last && recordRow('exc.last', lastValue(rec.last), rec.last.at)));
+        rec.last && recordRow('exc.last', lastValue(rec.last), rec.last.at)),
+      // 2.5.1: HISTORY — the last 5 workouts with this exercise, newest first
+      ...historyRows(x, units));
+  };
+
+  const historyRows = (x, units) => {
+    const list = exerciseHistory(st.records, x.id);
+    if (list.length < 2) return [];   // one workout is "Last time" already
+    return [h('h3', { class: 'overline exs-hist__title' }, t('sprog.hist.title')),
+      h('ul', { class: 'exs-hist' }, list.map((e) => {
+        const value = text(lastValue({ mode: e.mode, values: e.values }));
+        const line = e.kg ? `${value} · ${fmtLoad(e.kg, units)}` : value;
+        return h('li', { class: 'exs-rec' }, h('span', { class: 'exs-rec__label' }, capFirst(text(dayValue(e.at, Date.now())))),
+          h('span', { class: 'exs-rec__value u-num' }, line));
+      }))];
   };
 
   const loadRecords = () => {

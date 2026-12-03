@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r251.1': 'Fortschritt hat ein Diagramm Kraft pro Woche (Sätze, Wdh. oder Volumen über 8 Wochen), und die Seite einer Übung zeigt deine letzten 5 Workouts damit.',
   'rel.r250.1': 'Nach einem Workout zeigt „Nächstes Mal“, was du als Nächstes versuchst: eine Wdh. mehr pro Satz, wenn jeder Satz am Ziel war. Bei eigenen Workouts kannst du es übernehmen.',
   'rel.r250.2': 'Bei einem Workout, das du schon gemacht hast, zeigt der Player, wie weit du dem letzten Mal voraus oder zurück bist. Fortschritt listet deine Rekorde pro Übung.',
   'rel.r244.1': 'Teil ein Kombi-Training per Link oder QR-Code, über sein ⋯-Menü. Ein geteilter Plan bringt jetzt seine Kombi-Trainings mit.',
@@ -3298,5 +3299,12 @@ export const STRINGS = Object.freeze({
   'sprog.behind': '{time} zurück',
   'sprog.level': 'gleichauf mit letztem Mal',
   'sprog.rec.title': 'Kraft-Rekorde',
+  'sprog.hist.title': 'Verlauf',
+  'sprog.week.title': 'Kraft pro Woche',
+  'sprog.week.sets': 'Sätze',
+  'sprog.week.reps': 'Wdh.',
+  'sprog.week.volume': 'Volumen',
+  'sprog.week.now': 'Diese Woche: {value}',
+  'sprog.week.aria': 'Woche vom {date}: {value}',
   // ── end 2.5 · H1 ──
 });

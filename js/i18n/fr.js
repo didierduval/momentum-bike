@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r251.1': 'Progrès a un graphique Renfo par semaine (séries, rép. ou volume sur 8 semaines), et la fiche d’un exercice liste tes 5 dernières séances avec lui.',
   'rel.r250.1': 'Après une séance, « La prochaine fois » propose la suite : une rép. de plus par série quand chaque série a atteint son objectif. Sur tes séances perso, tu peux la garder.',
   'rel.r250.2': 'Sur une séance déjà faite, le lecteur dit ton avance ou ton retard sur la dernière fois. Progrès liste tes records par exercice.',
   'rel.r244.1': 'Partage un enchaînement par lien ou QR code, depuis son menu ⋯. Un plan partagé emporte maintenant ses enchaînements.',
@@ -3298,5 +3299,12 @@ export const STRINGS = Object.freeze({
   'sprog.behind': '{time} de retard',
   'sprog.level': 'comme la dernière fois',
   'sprog.rec.title': 'Records de renfo',
+  'sprog.hist.title': 'Historique',
+  'sprog.week.title': 'Renfo par semaine',
+  'sprog.week.sets': 'Séries',
+  'sprog.week.reps': 'Rép.',
+  'sprog.week.volume': 'Volume',
+  'sprog.week.now': 'Cette semaine : {value}',
+  'sprog.week.aria': 'Semaine du {date} : {value}',
   // ── end 2.5 · H1 ──
 });

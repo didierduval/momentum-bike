@@ -5524,9 +5524,9 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
 - Pure rules: `js/core/combo.js` (with `js/train/run-cursor.js`); the runner and card: `js/ui/combo-run.js`; the page:
   `js/ui/views/combo.js`.
 
-### 7.48 Progress per exercise (2.5.0)
-PLAN §1.6 item 23, lean. Three places show a rider getting stronger; the Strength per week chart and an exercise's
-history in its sheet come later.
+### 7.48 Progress per exercise (2.5.0, 2.5.1)
+PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Strength per week and an exercise's history
+(2.5.1).
 
 - **Next time** (the strength summary, after Exercises): one row per exercise, in the order done — its name, the dose
   to try next ("3 × 13", "3 × 0:45") and why ("up from 12", "same again"). An exercise goes up when every one of its
@@ -5541,6 +5541,13 @@ history in its sheet come later.
   the saved sets (most reps in a set, longest hold, heaviest weight with its reps, strongest band; done sets only, never
   ended away or demo; a tie keeps the earlier), joined ("18 reps · 12 kg × 8"), the day of the newest, NEW within 7
   days — newest first, at most 30; a row opens that workout.
+- **Strength per week** (2.5.1, Progress, between the Strength card and Strength records): the last 8 weeks as bars,
+  this week highlighted, each labelled with its Monday's date; chips Sets · Reps · Volume (Volume only when a weight was
+  lifted: kg × reps, a pair of dumbbells counting twice); "This week: 24 sets" under the bars. Done sets of counted
+  workouts, never ended away. No card without a set in those weeks.
+- **History** (2.5.1, an exercise's sheet, under Your records): the last 5 workouts with the exercise, newest first —
+  the day and the sets' values ("12 · 12 · 10 reps", "0:40 · 0:40"), with the heaviest weight when there was one.
+  Shown from the second workout on (one is "Last time").
 - Pure rules: `js/train/strength-progress.js`.
 
 ## 8. Feedback events
@@ -7452,7 +7459,8 @@ DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: �
 ### 9.37 Progress per exercise (2.5.0)
 Keys `sprog.*`: the summary's Next time card (Next time, the two lead lines, "{sets} × {n}", "{sets} × {time}", "up from
 {was}", "same again", Use next time, "Saved for next time", "{name} goes up next time."), the player's pace ("{time}
-ahead", "{time} behind", "level with last time") and Progress's Strength records. FR *tu* (« La prochaine fois »,
+ahead", "{time} behind", "level with last time") and Progress's Strength records; 2.5.1 History (the exercise sheet) and Strength per week (its chips, "This week:
+{value}", "Week of {date}: {value}"). FR *tu* (« La prochaine fois »,
 « d’avance », « de retard »), DE *du* („Nächstes Mal“, „voraus“, „zurück“). Rules: §7.48.
 
 ## 10. Charts
