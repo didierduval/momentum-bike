@@ -1,0 +1,275 @@
+// What a share link carries (2.3 F1; ARCHITECTURE §10 D42, PLAN §7.2, §7.3): the envelope v1
+// `{ m: 'momentum', v: 1, k: 'w', a, l, d }` of one strength workout — a built-in by its id (`d.lib`, so the friend
+// reads it in their own language), or one of your own inline with any of your own exercises it uses (`d.c`, referred to
+// as '#0', '#1' …). Allow-listed short keys only: never an id of yours (workouts and exercises get new ids on the
+// friend's phone), the profile, settings, history, equipment or a device. Loads travel in kg, bands as levels (1–5).
+// Reading builds a new workout for the receiver with the editors' own validators: new ids always (nothing is ever
+// overwritten), a unique name ("Legs 15 2" the second time), source 'shared'; an exercise this app does not know
+// becomes one of the workout's own exercises, through validateOwnExercise's fallbacks (its figure, its pattern).
+// Every refusal is a ShareError (js/core/share-code.js). Pure: no DOM, no storage, no clock (callers pass `now`).
+
+import { ShareError } from './share-code.js';
+import { exerciseById, validateOwnExercise } from './exercises.js';
+import { newStrengthId, validateStrengthWorkout, STRENGTH_ID_RE } from './strength.js';
+import { strengthWorkoutById } from './strength-library.js';
+import { cleanName, isFull, uniqueName } from './strength-draft.js';
+
+/** The envelope schema this app writes and reads. */
+export const ENVELOPE_VERSION = 1;
+
+/** Kinds this app can add (2.3: strength workouts) and kinds a later app may send. */
+export const SHARE_KINDS = Object.freeze(['w']);
+
+/** The keys an envelope may hold, by level (the privacy guard). */
+export const ENVELOPE_KEYS = Object.freeze({
+  top: Object.freeze(['m', 'v', 'k', 'a', 'l', 'd']),
+  d: Object.freeze(['lib', 'n', 'o', 'i', 'b', 'c']),
+  block: Object.freeze(['k', 'f', 'r', 'rr', 'x']),
+  item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl']),
+  ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no']),
+});
+
+const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
+const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
+const PRIVATE_ID_RE = /^(sw|cx)-[a-z0-9]/;
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+// ---- sending ------------------------------------------------------------------------------------------------------
+
+/**
+ * The envelope of a workout to share.
+ * @param {object} workout a built-in ('st-…') or one of your own (kv 'library'.workouts)
+ * @param {{ appVersion?: string, lang?: string, equipment?: object|null }} [opts] lang: the language of the text inside
+ *   (your own workout's `lang`; the UI language for a built-in); equipment: My equipment, for a band's level
+ * @returns {object}
+ */
+export function workoutEnvelope(workout, { appVersion = '', lang = 'en', equipment = null } = {}) {
+  if (!isObj(workout) || typeof workout.id !== 'string') throw new ShareError('invalid');
+  const builtIn = strengthWorkoutById(workout.id);
+  let d;
+  let textLang = lang;
+  if (builtIn) {
+    d = { lib: builtIn.id };
+  } else {
+    const w = validateStrengthWorkout(workout);
+    if (!w || !w.name) throw new ShareError('invalid');
+    textLang = w.lang;
+    const own = new Map();
+    const c = [];
+    for (const x of w.exercises) {
+      const v = validateOwnExercise(x);
+      if (v && !own.has(v.id)) {
+        own.set(v.id, `#${c.length}`);
+        c.push(exerciseOut(v));
+      }
+    }
+    d = { n: w.name };
+    if (w.note) d.o = w.note;
+    d.i = w.intensity;
+    d.b = w.blocks.map((b) => blockOut(b, own, equipment)).filter((b) => b.x.length);
+    if (c.length) d.c = c;
+  }
+  const env = { m: 'momentum', v: ENVELOPE_VERSION, k: 'w' };
+  if (typeof appVersion === 'string' && VERSION_RE.test(appVersion)) env.a = appVersion;
+  env.l = typeof textLang === 'string' && LANG_RE.test(textLang) ? textLang : 'en';
+  env.d = d;
+  assertPrivate(env);
+  return env;
+}
+
+function blockOut(b, own, equipment) {
+  const out = { k: b.kind, f: b.format };
+  if (b.rounds !== 1) out.r = b.rounds;
+  if (b.roundRestSec) out.rr = b.roundRestSec;
+  out.x = [];
+  for (const it of b.items) {
+    const e = it.ex.startsWith('cx-') ? own.get(it.ex) : it.ex;
+    if (!e) continue;
+    const x = { e, m: it.mode === 'time' ? 't' : 'r' };
+    if (it.mode === 'time') x.s = it.sec;
+    else x.n = it.reps;
+    if (it.sets !== 1) x.st = it.sets;
+    if (it.restSec) x.p = it.restSec;
+    if (it.perSide) x.sd = 1;
+    const load = it.load;
+    if (isObj(load) && isNum(load.kg)) {
+      x.kg = load.kg;
+      if (load.pair) x.pr = 1;
+    } else if (isObj(load) && (typeof load.band === 'string' || isNum(load.bandLevel))) {
+      const mine = typeof load.band === 'string'
+        ? [...(equipment?.bands ?? []), ...(equipment?.minibands ?? [])].find((band) => band?.id === load.band) : null;
+      const level = isNum(mine?.level) ? mine.level : isNum(load.bandLevel) ? load.bandLevel : 3;
+      x.bl = Math.min(5, Math.max(1, Math.round(level)));
+    }
+    out.x.push(x);
+  }
+  return out;
+}
+
+function exerciseOut(x) {
+  const out = { n: x.name, q: x.equip, m: x.mode === 'time' ? 't' : 'r', pt: x.pattern, fg: x.fig };
+  if (x.area.length) out.ar = x.area;
+  if (x.props.length) out.pp = x.props;
+  if (x.perSide) out.sd = 1;
+  out.ds = [x.dose.sets, x.mode === 'time' ? x.dose.sec : x.dose.reps, x.dose.restSec];
+  const tips = x.tips.slice();
+  while (tips.length && !tips[tips.length - 1]) tips.pop();
+  if (tips.length) out.tp = tips;
+  if (x.note) out.no = x.note;
+  return out;
+}
+
+/**
+ * The privacy guard: refuses (ShareError 'invalid') an envelope with a key outside ENVELOPE_KEYS or an id of yours
+ * ('sw-…', 'cx-…') anywhere in it.
+ * @param {object} env
+ */
+export function assertPrivate(env) {
+  const keysOk = (obj, allowed) => isObj(obj) && Object.keys(obj).every((k) => allowed.includes(k));
+  const ok = keysOk(env, ENVELOPE_KEYS.top) && keysOk(env.d, ENVELOPE_KEYS.d)
+    && (env.d.b ?? []).every((b) => keysOk(b, ENVELOPE_KEYS.block)
+      && (b.x ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.item)))
+    && (env.d.c ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.ex));
+  if (!ok) throw new ShareError('invalid');
+  const strings = [];
+  const walk = (v) => {
+    if (typeof v === 'string') strings.push(v);
+    else if (Array.isArray(v)) v.forEach(walk);
+    else if (isObj(v)) Object.values(v).forEach(walk);
+  };
+  walk(env.d);
+  if (strings.some((s) => PRIVATE_ID_RE.test(s))) throw new ShareError('invalid');
+}
+
+// ---- receiving ----------------------------------------------------------------------------------------------------
+
+/**
+ * Check a decoded envelope: Momentum's ('app'), a schema this app reads ('version'), a kind it can add ('kind'; a
+ * newer app's kind), a built-in it has ('version' for a newer app's built-in), a body ('invalid').
+ * @param {unknown} raw
+ * @returns {{ kind: 'w', lib: string|null, lang: string, d: object }}
+ */
+export function readEnvelope(raw) {
+  if (!isObj(raw) || raw.m !== 'momentum') throw new ShareError('app');
+  if (!Number.isInteger(raw.v) || raw.v < 1) throw new ShareError('invalid');
+  if (raw.v > ENVELOPE_VERSION) throw new ShareError('version');
+  if (!SHARE_KINDS.includes(raw.k)) throw new ShareError('kind');
+  if (!isObj(raw.d)) throw new ShareError('invalid');
+  const lang = typeof raw.l === 'string' && LANG_RE.test(raw.l) ? raw.l : 'en';
+  if (raw.d.lib !== undefined) {
+    if (typeof raw.d.lib !== 'string' || !STRENGTH_ID_RE.test(raw.d.lib)) throw new ShareError('invalid');
+    if (!strengthWorkoutById(raw.d.lib)) throw new ShareError('version');
+    return { kind: 'w', lib: raw.d.lib, lang, d: raw.d };
+  }
+  if (!Array.isArray(raw.d.b) || !raw.d.b.length) throw new ShareError('invalid');
+  return { kind: 'w', lib: null, lang, d: raw.d };
+}
+
+/** "bodyweight-squat" → "Bodyweight squat": the name of an exercise this app does not know. */
+function nameFromId(id) {
+  const s = String(id).replace(/-+/g, ' ').trim();
+  return s ? s[0].toUpperCase() + s.slice(1) : '';
+}
+
+/**
+ * The workout a read envelope adds to the receiver's list: new ids (the workout's and its own exercises'), a name
+ * unique among the receiver's workouts, source 'shared', validated by the editors' rules. Never touches `library`.
+ * @param {{ lib: string|null, lang: string, d: object }} env readEnvelope()
+ * @param {{ library?: object|null, now: number, lang?: string, nameOf?: (id: string) => string,
+ *   noteOf?: (id: string) => string, untitled?: string }} opts lang: the receiver's UI language (a built-in's copy
+ *   is written in it); nameOf / noteOf: a built-in's name and note in that language; untitled: a name for a workout
+ *   sent without one
+ * @returns {object} a StrengthWorkout
+ */
+export function sharedWorkout(env, { library = null, now, lang = 'en', nameOf = (id) => id, noteOf = () => '',
+  untitled = 'Workout' } = {}) {
+  const mine = Array.isArray(library?.workouts) ? library.workouts : [];
+  const id = newStrengthId(now, mine.map((w) => w?.id));
+  const names = mine.map((w) => w?.name).filter((n) => typeof n === 'string');
+  let raw;
+  if (env?.lib) {
+    const base = strengthWorkoutById(env.lib);
+    if (!base) throw new ShareError('version');
+    raw = { ...structuredClone(base), id, source: 'shared', lang,
+      name: uniqueName(cleanName(nameOf(base.id)) || untitled, names), note: noteOf(base.id) ?? '' };
+  } else {
+    raw = ownWorkoutRaw(env, { id, now, library, names, untitled });
+  }
+  const w = validateStrengthWorkout(raw);
+  if (!w || w.source !== 'shared' || w.id !== id) throw new ShareError('invalid');
+  return w;
+}
+
+function ownWorkoutRaw(env, { id, now, library, names, untitled }) {
+  const d = isObj(env?.d) ? env.d : {};
+  const taken = new Set([
+    ...(Array.isArray(library?.exercises) ? library.exercises : []).map((x) => x?.id),
+    ...(Array.isArray(library?.workouts) ? library.workouts : [])
+      .flatMap((w) => (Array.isArray(w?.exercises) ? w.exercises : []).map((x) => x?.id)),
+  ]);
+  let tick = Math.max(0, Math.floor(Number(now) || 0));
+  const newCx = () => {
+    while (taken.has(`cx-${tick.toString(36)}`)) tick += 1;
+    const cx = `cx-${tick.toString(36)}`;
+    taken.add(cx);
+    return cx;
+  };
+  const exercises = [];
+  const inline = (Array.isArray(d.c) ? d.c : []).slice(0, 40).map((x) => {
+    if (!isObj(x)) return null;
+    const ds = Array.isArray(x.ds) ? x.ds : [];
+    const mode = x.m === 't' ? 'time' : 'reps';
+    const own = validateOwnExercise({ id: newCx(), name: x.n, lang: env.lang, equip: x.q, mode, pattern: x.pt,
+      fig: x.fg, area: x.ar, props: x.pp, perSide: x.sd === 1 || x.sd === true,
+      dose: { sets: ds[0], reps: mode === 'reps' ? ds[1] : null, sec: mode === 'time' ? ds[1] : null, restSec: ds[2] },
+      tips: x.tp, note: x.no });
+    if (own) exercises.push(own);
+    return own;
+  });
+  const unknown = new Map();   // a catalogue id this app does not know → one own exercise for it
+  const exOf = (e, item) => {
+    if (typeof e !== 'string') return null;
+    if (/^#\d{1,2}$/.test(e)) return inline[Number(e.slice(1))]?.id ?? null;
+    if (exerciseById(e)) return e;
+    if (!STRENGTH_ID_RE.test(e) || PRIVATE_ID_RE.test(e)) return null;
+    if (!unknown.has(e)) {
+      const own = validateOwnExercise({ id: newCx(), name: nameFromId(e), lang: 'en', mode: item.mode,
+        perSide: item.perSide });
+      if (own) exercises.push(own);
+      unknown.set(e, own?.id ?? null);
+    }
+    return unknown.get(e);
+  };
+  const blocks = (Array.isArray(d.b) ? d.b : []).slice(0, 24).map((b) => {
+    if (!isObj(b)) return null;
+    const items = (Array.isArray(b.x) ? b.x : []).slice(0, 40).map((x) => {
+      if (!isObj(x)) return null;
+      const mode = x.m === 't' ? 'time' : 'reps';
+      const perSide = x.sd === 1 || x.sd === true;
+      const ex = exOf(x.e, { mode, perSide });
+      if (!ex) return null;
+      let load = null;
+      if (isNum(x.kg)) load = { kg: x.kg, pair: x.pr === 1 || x.pr === true };
+      else if (isNum(x.bl)) load = { bandLevel: x.bl };
+      return { ex, mode, reps: mode === 'reps' ? x.n : null, sec: mode === 'time' ? x.s : null,
+        sets: isNum(x.st) ? x.st : 1, restSec: isNum(x.p) ? x.p : 0, load, perSide };
+    }).filter(Boolean);
+    return { kind: b.k, format: b.f, rounds: isNum(b.r) ? b.r : 1, roundRestSec: isNum(b.rr) ? b.rr : 0, items };
+  }).filter(Boolean);
+  return { id, name: uniqueName(cleanName(d.n) || untitled, names), note: typeof d.o === 'string' ? d.o : '',
+    lang: env.lang, source: 'shared', intensity: d.i, blocks, exercises };
+}
+
+/**
+ * Your workouts with a shared one added first (a new id never replaces one); unchanged when the list is full.
+ * @param {object[]} list kv 'library'.workouts
+ * @param {object} workout sharedWorkout()
+ * @returns {{ list: object[], added: boolean }}
+ */
+export function addSharedWorkout(list, workout) {
+  const out = Array.isArray(list) ? list.slice() : [];
+  if (!isObj(workout) || isFull(out) || out.some((w) => w?.id === workout.id)) return { list: out, added: false };
+  out.unshift(workout);
+  return { list: out, added: true };
+}

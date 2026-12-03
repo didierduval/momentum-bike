@@ -608,7 +608,12 @@ class WorkoutsView {
       // 2.1: My equipment's own sheet (2.0 opened the chips of "What do you have at home?"), your own exercises
       row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openEquipmentSheet(ctx))),
       row('menu-own', 'edit', 'myex.menu', () => this.track(openMyExercises(ctx))),
-      row('menu-counting', 'info', 'wt.menu.counting', () => this.track(ctx.ui?.explain?.('counting')))),
+      row('menu-counting', 'info', 'wt.menu.counting', () => this.track(ctx.ui?.explain?.('counting'))),
+      // 2.3 (H1; UX §9.29): a link copied out of WhatsApp
+      row('menu-paste', 'download', 'share.paste.title', () => {
+        import('../share.js').then((m) => this.track(m.openPasteBox(ctx)))
+          .catch((err) => console.warn('[workouts] share not loaded', err));
+      })),
     { title: t('tab.workouts'), cls: 'sheet--wt-menu' }));
     return close;
   }

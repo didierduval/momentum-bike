@@ -177,3 +177,19 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
   .wp-foot { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }
   html[data-route="workout"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 100px); }
 }
+
+/* ---- 2.3 Share a workout (H1; UX §9.29): the add sheet, the paste box, the copy-by-hand sheet ---- */
+.sheet--share .share-lead { margin: 0 0 12px; color: var(--c-text-2); }
+.sheet--share .share-name { margin: 0 0 4px; font-size: 20px; line-height: 1.25; color: var(--c-text-1); overflow-wrap: anywhere; }
+.sheet--share .share-head { margin: 0 0 8px; color: var(--c-text-2); }
+.sheet--share .share-desc { margin: 0 0 8px; white-space: pre-line; overflow-wrap: anywhere; }
+.sheet--share .share-needs, .sheet--share .share-note { margin: 0 0 8px; }
+.sheet--share .share-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.share-ex { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-top: 1px solid var(--c-surface-2); }
+.share-ex__name { color: var(--c-text-1); overflow-wrap: anywhere; }
+.share-ex__dose { font-size: 13px; color: var(--c-text-2); }
+.sheet--share .share-more { margin: 4px 0 0; color: var(--c-text-3); font-size: 13px; }
+.sheet--share .share-hint { margin: 8px 0 0; color: var(--c-text-3); font-size: 13px; }
+.sheet--share .share-err { margin: 8px 0 0; color: var(--c-text-1); font-weight: 600; }
+.sheet--share textarea.input { width: 100%; min-height: 96px; }
+.sheet--share .share-link { font-size: 13px; word-break: break-all; }

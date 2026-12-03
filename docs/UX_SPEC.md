@@ -7286,6 +7286,11 @@ Keys `set.lang.*` (the Language row, its sheet, the busy toast and the no-voice 
 `day.yesterday` (format.fmtDayLabel); `rideName.ride` and `say.second` … `say.mile` sit with their 1.x siblings. The
 language names (English · Français · Deutsch) are the same in every dictionary.
 
+### 9.29 Sharing (2.3)
+Keys `share.*`: the Share row of a workout page's ⋯ (Android share sheet, else the link copied, else a sheet to copy it
+by hand), the add sheet a link opens ("Add this workout?" · name · About … min · exercises · Add to my workouts), its
+refusals (too long · damaged · needs a newer Momentum · no link) and the Paste a link box of Workouts ⋯.
+
 ## 10. Charts
 
 Shared rules (`js/ui/charts.js`):

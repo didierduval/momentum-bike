@@ -2892,4 +2892,29 @@ export const STRINGS = Object.freeze({
   'set.lang.busy': 'Finish the ride or workout first, then change the language.',
   'set.lang.noVoice': 'This phone has no voice for this language yet. Add one in Android settings › Text-to-speech.',
   // ── end 2.2 · F1 ──
+  // Namespaces in 2.3:
+  //   H1   share.
+  // ── 2.3 · H1 Sharing (UX §9.29) ──
+  'share.action': 'Share',
+  'share.text': 'A workout for you in Momentum: {name}',
+  'share.copied': 'Link copied. Paste it in WhatsApp or any app.',
+  'share.copyTitle': 'Copy this link',
+  'share.copyLead': 'Long-press the link to copy it, then paste it in WhatsApp or any app.',
+  'share.title': 'Add this workout?',
+  'share.lead': 'A friend shared this workout with you.',
+  'share.more': '+ {n} more',
+  'share.add': 'Add to my workouts',
+  'share.added': 'Added to your workouts.',
+  'share.err.title': "Can't add this link",
+  'share.err.size': 'This is too long to be a Momentum link.',
+  'share.err.damaged': 'This link is damaged or incomplete. Ask for it again.',
+  'share.err.newer': 'This link needs a newer Momentum. Update, then open the link again.',
+  'share.err.none': 'No Momentum link in this text.',
+  'share.paste.title': 'Paste a link',
+  'share.paste.lead': 'Paste the message or link your friend sent.',
+  'share.paste.hint': 'In WhatsApp: long-press the message › Copy, then paste here.',
+  'share.paste.placeholder': 'Paste here',
+  'share.paste.show': 'Show it',
+  'share.paste.found': 'Found {n} links: showing the first.',
+  // ── end 2.3 · H1 ──
 });

@@ -66,7 +66,7 @@ export const STRINGS = Object.freeze({
   'week.doneSub.one': 'Dernier jour de la semaine',
   'week.ringCentre': 'sur {goal} min',
   'week.compact': '{value} sur {goal} min cette semaine',
-  'streak.days': '{n} jours d’affilée',
+  'streak.days': 'Jours d’affilée : {n}',
   'streak.makeIt': 'Roule ou entraîne-toi aujourd’hui pour passer à {n}',
   'streak.tomorrow': 'Reviens demain pour passer à {n}',
   'streak.start': 'Roule aujourd’hui pour lancer une série de jours',
@@ -2890,4 +2890,29 @@ export const STRINGS = Object.freeze({
   'set.lang.busy': 'Termine d’abord la sortie ou la séance, puis change de langue.',
   'set.lang.noVoice': 'Ce téléphone n’a pas encore de voix française. Ajoutes-en une dans Paramètres Android › Synthèse vocale.',
   // ── end 2.2 · F1 ──
+  // Namespaces in 2.3:
+  //   H1   share.
+  // ── 2.3 · H1 Sharing (UX §9.29) ──
+  'share.action': 'Partager',
+  'share.text': 'Une séance pour toi dans Momentum\u00A0: {name}',
+  'share.copied': 'Lien copié. Colle-le dans WhatsApp ou une autre appli.',
+  'share.copyTitle': 'Copie ce lien',
+  'share.copyLead': 'Appuie longuement sur le lien pour le copier, puis colle-le dans WhatsApp ou une autre appli.',
+  'share.title': 'Ajouter cette séance\u202F?',
+  'share.lead': 'On t’a partagé cette séance.',
+  'share.more': '+ {n} de plus',
+  'share.add': 'Ajouter à mes séances',
+  'share.added': 'Ajoutée à tes séances.',
+  'share.err.title': 'Impossible d’ajouter ce lien',
+  'share.err.size': 'C’est trop long pour un lien Momentum.',
+  'share.err.damaged': 'Ce lien est abîmé ou incomplet. Redemande-le.',
+  'share.err.newer': 'Ce lien demande une version plus récente de Momentum. Mets à jour, puis rouvre le lien.',
+  'share.err.none': 'Aucun lien Momentum dans ce texte.',
+  'share.paste.title': 'Coller un lien',
+  'share.paste.lead': 'Colle le message ou le lien que tu as reçu.',
+  'share.paste.hint': 'Dans WhatsApp\u00A0: appui long sur le message › Copier, puis colle ici.',
+  'share.paste.placeholder': 'Colle ici',
+  'share.paste.show': 'Afficher',
+  'share.paste.found': '{n} liens trouvés\u00A0: voici le premier.',
+  // ── end 2.3 · H1 ──
 });

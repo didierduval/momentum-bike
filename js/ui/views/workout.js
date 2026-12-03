@@ -8,6 +8,7 @@
 // (pure); styles css/workouts.css. A library workout ('st-…') or one of the rider's own (2.1, kv 'library').
 // 2.1 (H5; UX §5.15): the top bar's ⋯ — for your own workout Edit (#/edit/<id>), Duplicate and Delete (confirm, then
 // Undo 10 s); for a library workout Copy to my workouts (the editor on "Copy of {name}"); at 50 workouts the cap line.
+// 2.3 (H1; UX §9.29): Share first in the ⋯ of every workout, yours and the built-in ones (js/ui/share.js, lazy).
 
 import { t } from '../strings.js';
 import { fmtClock } from '../../core/format.js';
@@ -225,11 +226,18 @@ class WorkoutView {
         onClick();
       } }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, t(label))));
+    const share = row('wp-share', 'share', 'share.action', () => {
+      import('../share.js').then((m) => m.shareWorkout(ctx, w)).catch((err) => {
+        console.warn('[workout] share not loaded', err);
+        ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+      });
+    });
     const rows = own ? [
+      share,
       row('wp-edit', 'edit', 'common.edit', () => ctx.router.go(`#/edit/${encodeURIComponent(w.id)}`)),
       row('wp-duplicate', 'copy', 'sed.duplicate', () => ctx.router.go(copy), { disabled: full }),
       row('wp-delete', 'trash', 'wo.my.deleteOk', () => this.remove(w), { danger: true }),
-    ] : [row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full })];
+    ] : [share, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full })];
     close = (ctx.ui?.sheet ?? ctx.dom.sheet)([h('div', { class: 'list' }, rows),
       full && h('p', { class: 'dq wp-full' }, this.icon('info'), h('span', null, t('sed.full')))].filter(Boolean),
     { title: own ? w.name : t(`sw.${w.id}.name`), cls: 'sheet--wp-menu' });

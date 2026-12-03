@@ -49,11 +49,12 @@ import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
+import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): captured before the lock and the router
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.2.0';
+export const APP_VERSION = '2.3.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -133,6 +134,8 @@ export const STRENGTH_KV = 'activeStrength';
 /** Engine events worth a snapshot at once (D8 extended; the 5 s timer covers the rest). */
 const STRENGTH_SNAPSHOT_EVENTS = Object.freeze(['step', 'set', 'away']);
 const STEAL_KEY = 'momentum.steal';
+const SHARE_KEY = 'momentum.share';   // 2.3 (D42): a share link's code for this tab until its add sheet opens
+const SHARE_DAYS_MS = 7 * 86_400_000;
 const EMPTY_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
 // D13: the devices Momentum lets go of, the states that hold one, and those of a chooser or a connect in progress
 const RELEASE_DEVICES = Object.freeze(['bike', 'hrm']);
@@ -1233,6 +1236,7 @@ function safe(fn, label = 'callback') {
 async function boot() {
   flags = parseFlags(location.search, location.hostname);
   startTheme();
+  shareWaiting = captureShare('#/workouts') || storedShare() !== null;   // 2.3: before the lock and the router
   captureInstall();
   let steal = false;
   try {
@@ -1248,6 +1252,70 @@ async function boot() {
   }
   if (steal) await delay(TIMING.stealSettleMs);
   await start();
+}
+
+// ---- 2.3 share links (ARCHITECTURE §10 D42, PLAN §7.3) ------------------------------------------------------------
+
+let pendingShare = null;   // { code, v } taken from the address bar, until its add sheet opens
+let shareWaiting = false;  // a link waits (here or in this tab's sessionStorage)
+let shareReady = false;    // recovery and onboarding are done: an add sheet may open
+
+/**
+ * A share link in the address bar (`#/add?z=…&v=1`): its code kept for this tab, and the address put back to
+ * `fallback` (the route that was showing), so the link never stays in the address bar or the Back stack.
+ * @param {string} fallback
+ * @returns {boolean} whether there was one
+ */
+function captureShare(fallback) {
+  const found = shareInHash(location.hash);
+  if (!found) return false;
+  if (found.code) {
+    pendingShare = { code: found.code, v: found.v };
+    try {
+      sessionStorage.setItem(SHARE_KEY, JSON.stringify({ ...pendingShare, at: Date.now() }));
+    } catch { /* this tab keeps it in memory */ }
+  }
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${fallback}`);
+  return !!found.code;
+}
+
+/** The code this tab keeps (dropped after 7 days), or null. */
+function storedShare() {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SHARE_KEY) ?? 'null');
+    if (typeof s?.code === 'string' && s.code && Date.now() - (Number(s.at) || 0) < SHARE_DAYS_MS) {
+      return { code: s.code, v: Number(s.v) || 1 };
+    }
+  } catch { /* none */ }
+  return null;
+}
+
+/** The waiting share, taken (memory and sessionStorage cleared). */
+function takeShare() {
+  const share = pendingShare ?? storedShare();
+  pendingShare = null;
+  shareWaiting = false;
+  try {
+    sessionStorage.removeItem(SHARE_KEY);
+  } catch { /* gone */ }
+  return share;
+}
+
+/**
+ * Open the add sheet of a waiting link — never during recovery, onboarding, a ride or a workout (it waits, and the
+ * next route change after them opens it).
+ */
+async function openPendingShare() {
+  if (!shareWaiting || !shareReady || dead || !ctx || !routerOn || !ctx.settings?.onboarded) return;
+  if (activityActive() || ctx.train?.active === true) return;
+  const share = takeShare();
+  if (!share) return;
+  try {
+    const mod = await import('./ui/share.js');
+    await mod.openAddSheet(ctx, share);
+  } catch (err) {
+    console.warn('[app] shared link not opened', err);
+  }
 }
 
 /**
@@ -1296,6 +1364,8 @@ async function start() {
     startRouter();
     await runCrashRecovery();
     await runOnboarding();
+    shareReady = true;
+    openPendingShare();   // 2.3: a link that opened the app (also on a phone that has just been through welcome)
     connectOnLaunch();
     // Installed (standalone) launch: ask again for storage protection. Chromium grants or declines it silently (other
     // browsers may prompt, so only there); requestPersistence() returns at once when it is already granted.
@@ -2256,6 +2326,10 @@ function startRouter() {
 
 function onHashChange() {
   if (!routerOn) return;
+  if (captureShare(current ? routeHash(current) : '#/workouts')) {   // 2.3: a link tapped while Momentum is open
+    shareWaiting = true;
+    openPendingShare();
+  }
   const st = history.state;
   depth = nextDepth(st, depth);
   if (st === null || st === undefined) history.replaceState({ mDepth: depth }, '');
@@ -2349,6 +2423,7 @@ async function render() {
   const mod = await loadView(r.view);
   if (seq !== renderSeq || dead || !routerOn) return;
   swapView(mod, r);
+  if (shareWaiting) openPendingShare();   // 2.3: a link that waited for a ride or a workout to end
 }
 
 function loadView(view) {

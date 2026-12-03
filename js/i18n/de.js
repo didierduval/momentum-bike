@@ -66,7 +66,7 @@ export const STRINGS = Object.freeze({
   'week.doneSub.one': 'Letzter Tag der Woche',
   'week.ringCentre': 'von {goal} min',
   'week.compact': '{value} von {goal} min diese Woche',
-  'streak.days': '{n} Tage in Folge',
+  'streak.days': 'Tage in Folge: {n}',
   'streak.makeIt': 'Fahr oder trainiere heute, dann werden es {n}',
   'streak.tomorrow': 'Komm morgen wieder, dann werden es {n}',
   'streak.start': 'Fahr heute, um eine Serie zu starten',
@@ -2890,4 +2890,29 @@ export const STRINGS = Object.freeze({
   'set.lang.busy': 'Beende zuerst die Fahrt oder das Workout, dann ändere die Sprache.',
   'set.lang.noVoice': 'Dieses Handy hat noch keine deutsche Stimme. Füg eine hinzu unter Android-Einstellungen › Sprachausgabe.',
   // ── end 2.2 · F1 ──
+  // Namespaces in 2.3:
+  //   H1   share.
+  // ── 2.3 · H1 Sharing (UX §9.29) ──
+  'share.action': 'Teilen',
+  'share.text': 'Ein Workout für dich in Momentum: {name}',
+  'share.copied': 'Link kopiert. Füg ihn in WhatsApp oder einer anderen App ein.',
+  'share.copyTitle': 'Diesen Link kopieren',
+  'share.copyLead': 'Drück lange auf den Link, um ihn zu kopieren, und füg ihn dann in WhatsApp oder einer anderen App ein.',
+  'share.title': 'Dieses Workout hinzufügen?',
+  'share.lead': 'Jemand hat dieses Workout mit dir geteilt.',
+  'share.more': '+ {n} weitere',
+  'share.add': 'Zu meinen Workouts',
+  'share.added': 'Zu deinen Workouts hinzugefügt.',
+  'share.err.title': 'Link kann nicht hinzugefügt werden',
+  'share.err.size': 'Das ist zu lang für einen Momentum-Link.',
+  'share.err.damaged': 'Dieser Link ist beschädigt oder unvollständig. Lass ihn dir noch mal schicken.',
+  'share.err.newer': 'Dieser Link braucht eine neuere Momentum-Version. Aktualisiere und öffne den Link dann noch mal.',
+  'share.err.none': 'Kein Momentum-Link in diesem Text.',
+  'share.paste.title': 'Link einfügen',
+  'share.paste.lead': 'Füg die Nachricht oder den Link ein, den du bekommen hast.',
+  'share.paste.hint': 'In WhatsApp: Nachricht lange drücken › Kopieren, dann hier einfügen.',
+  'share.paste.placeholder': 'Hier einfügen',
+  'share.paste.show': 'Anzeigen',
+  'share.paste.found': '{n} Links gefunden: Hier ist der erste.',
+  // ── end 2.3 · H1 ──
 });
