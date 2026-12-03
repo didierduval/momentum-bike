@@ -7,8 +7,8 @@
 
 import { t } from '../strings.js';
 import { challengeProgress, findEntry, leaveChallenge, standings } from '../../core/friend-challenge.js';
-import { datesText, dayText, friendName, measureText, modeText, openSendSheet, stateText, valueText }
-  from '../friend-challenge.js';
+import { datesText, dayText, friendName, measureText, modeText, openSendSheet, standingsPicture, stateText,
+  valueText } from '../friend-challenge.js';
 import { historySettled } from './workout.js';
 
 let current = null;
@@ -159,9 +159,24 @@ class ChallengeView {
       h('span', { class: 'list-row__title' }, t(label))));
     close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
       row('fch-menu-share', 'share', 'fch.share', () => this.send('c', entry)),
+      row('fch-menu-picture', 'image', 'spic.standings', () => this.picture(entry)),
       row('fch-menu-leave', 'trash', 'fch.leave', () => this.leave(entry), true)),
     { title: entry.def.n, cls: 'sheet--wp-menu' });
     if (typeof close === 'function') this.closers.add(close);
+  }
+
+  /** 2.3.3: the standings as a picture (shared as a PNG, else downloaded). */
+  async picture(entry) {
+    const ctx = this.ctx;
+    try {
+      const [{ shareListPicture }, { standingsPictureModel }] = await Promise.all([import('../ride-picture.js'),
+        import('../share-picture-layout.js')]);
+      const p = this.progress(entry);
+      await shareListPicture(ctx, () => standingsPictureModel(standingsPicture(entry, p, standings(entry, p))));
+    } catch (err) {
+      console.warn('[challenge] picture not made', err);
+      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    }
   }
 
   async leave(entry) {

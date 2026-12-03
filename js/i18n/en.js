@@ -2896,6 +2896,7 @@ export const STRINGS = Object.freeze({
   //   H1   share.
   //   H2   fch.
   //   H3   nobike. rel. set.nobike. set.rel.
+  //   H4   qr. spic. handoff.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Share',
   'share.text': 'A workout for you in Momentum: {name}',
@@ -3010,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r233.1': 'Links open in the Momentum app when it is installed, also when it is already open.',
+  'rel.r233.2': "Share a workout or a challenge's standings as a picture, or show a QR code for a friend next to you to scan.",
   'rel.r232.1': 'Challenges with friends: active minutes, workouts or reps of one exercise, with standings. Workouts › Challenges.',
   'rel.r232.2': 'Share a challenge by link and send your result back. A challenge just for you works too.',
   'rel.r231.1': "What's new: this list of versions, in Settings › Help & about.",
@@ -3035,4 +3038,18 @@ export const STRINGS = Object.freeze({
   'rel.r102.1': 'Customise the ride screen. The bike is let go when you leave Momentum.',
   'rel.r100.1': 'First version: live numbers from your bike, goals and your ride history.',
   // ── end 2.3 · H3 ──
+  // ── 2.3 · H4 Pictures, QR codes, links to the app (UX §9.32) ──
+  'handoff.sent': 'Sent to Momentum — switch to the app.',
+  'handoff.body': 'It opens there. You can close this window.',
+  'qr.show': 'QR code',
+  'qr.title': 'Scan to open',
+  'qr.lead': "Point the other phone's camera at this code.",
+  'qr.alt': 'QR code of the link',
+  'qr.tooLong': 'This one is too long for a QR code. Send the link instead.',
+  'spic.standings': 'Share standings picture',
+  'spic.workout.over': 'Workout',
+  'spic.standings.over': 'Challenge standings',
+  'spic.file.workout': 'momentum-workout-{name}.png',
+  'spic.file.standings': 'momentum-standings-{name}.png',
+  // ── end 2.3 · H4 ──
 });

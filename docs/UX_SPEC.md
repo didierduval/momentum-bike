@@ -7308,6 +7308,13 @@ Settings › Bike & heart-rate strap (off: no Ride tab, Workouts opens first, no
 Settings › Help & about › What's new, every version newest first ("{v} · {date}", then its lines `rel.r<version>.<n>`,
 js/ui/release-log.js RELEASES; the row is `set.rel.row`).
 
+### 9.32 Pictures, QR codes and links to the app (2.3.3)
+Keys `spic.*`: a workout's picture (⋯ › Share picture: WORKOUT, the name, "About 20 min · 6 exercises", the exercises
+with their doses, "+ n more") and a challenge's standings picture (⋯ › Share standings picture: rank, name, value, "as
+of Wed 2 Dec · Gold"), 1080 × 1350 in the ride picture's one look, nothing from the profile. Keys `qr.*`: the QR sheet
+("Scan to open", dark on white) from a workout's ⋯ and the send sheet of a challenge or a result. Keys `handoff.*`: a
+link opened in a window that doesn't hold Momentum ("Sent to Momentum — switch to the app.", no "Use here").
+
 ## 10. Charts
 
 Shared rules (`js/ui/charts.js`):

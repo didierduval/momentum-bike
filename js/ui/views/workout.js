@@ -232,12 +232,18 @@ class WorkoutView {
         ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
       });
     });
+    const load = (fn) => import('../share.js').then(fn).catch((err) => {   // 2.3.3: QR code and picture
+      console.warn('[workout] share not done', err);
+      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    });
+    const qr = row('wp-qr', 'qr', 'qr.show', () => load((m) => m.showWorkoutQr(ctx, w)));
+    const picture = row('wp-picture', 'image', 'picture.share', () => load((m) => m.shareWorkoutPicture(ctx, w)));
     const rows = own ? [
-      share,
+      share, qr, picture,
       row('wp-edit', 'edit', 'common.edit', () => ctx.router.go(`#/edit/${encodeURIComponent(w.id)}`)),
       row('wp-duplicate', 'copy', 'sed.duplicate', () => ctx.router.go(copy), { disabled: full }),
       row('wp-delete', 'trash', 'wo.my.deleteOk', () => this.remove(w), { danger: true }),
-    ] : [share, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full })];
+    ] : [share, qr, picture, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full })];
     close = (ctx.ui?.sheet ?? ctx.dom.sheet)([h('div', { class: 'list' }, rows),
       full && h('p', { class: 'dq wp-full' }, this.icon('info'), h('span', null, t('sed.full')))].filter(Boolean),
     { title: own ? w.name : t(`sw.${w.id}.name`), cls: 'sheet--wp-menu' });

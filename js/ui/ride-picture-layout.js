@@ -384,9 +384,7 @@ export function pictureLayout(model, measure) {
   const text = (str, x, y, f, color, align = 'left') => {
     items.push({ kind: 'text', text: str, x, y, size: f.size, weight: f.weight, tracking: f.tracking, color, align });
   };
-  items.push({ kind: 'rect', x: 0, y: 0, w: W, h: H, r: 0, fill: C.bg });
-  items.push({ kind: 'glow', x: W - 60, y: 40, r: 820, color: C.glowB });
-  items.push({ kind: 'glow', x: 40, y: H - 60, r: 760, color: C.glowA });
+  pictureBackdrop(items);
 
   // ---- header: date, name, highlight
   let y = M;
@@ -413,18 +411,8 @@ export function pictureLayout(model, measure) {
   boxes.header = { x: M, y: M, w: CW, h: y - M };
 
   // ---- footer: logo, wordmark, tagline (on the bottom margin)
-  const footerTop = H - M - LOGO;
-  const mid = footerTop + LOGO / 2;
-  items.push({ kind: 'logo', x: M, y: footerTop, size: LOGO });
-  const wordX = M + LOGO + 20;
-  const word = t('app.name');
-  text(word, wordX, Math.round(mid + (TY.wordmark.size * ASC) / 2), TY.wordmark, C.text1);
-  const tagRoom = W - M - (wordX + measure(word, TY.wordmark) + 32);
-  const tagline = ellipsize(t('app.tagline'), measure, TY.tagline, Math.max(0, tagRoom));
-  if (tagline && tagline !== ELLIPSIS) {   // a tagline cut to nothing is left out
-    text(tagline, W - M, Math.round(mid + (TY.tagline.size * ASC) / 2), TY.tagline, C.text2, 'right');
-  }
-  boxes.footer = { x: M, y: footerTop, w: CW, h: LOGO };
+  boxes.footer = pictureFooter(items, text, measure);
+  const footerTop = boxes.footer.y;
 
   // ---- the numbers card and the chart card, centred between header and footer
   const regionTop = y + 48;
@@ -450,6 +438,32 @@ export function pictureLayout(model, measure) {
     boxes.chart = { x: M, y: chartTop, w: CW, h: chartH };
   }
   return { items, boxes };
+}
+
+/** The background of every picture (2.3.3: shared with js/ui/share-picture-layout.js): the bg and the two washes. */
+export function pictureBackdrop(items) {
+  items.push({ kind: 'rect', x: 0, y: 0, w: W, h: H, r: 0, fill: C.bg });
+  items.push({ kind: 'glow', x: W - 60, y: 40, r: 820, color: C.glowB });
+  items.push({ kind: 'glow', x: 40, y: H - 60, r: 760, color: C.glowA });
+}
+
+/**
+ * The footer of every picture on the bottom margin: logo, wordmark and tagline (cut, or left out when no room).
+ * @returns {{ x: number, y: number, w: number, h: number }} its box
+ */
+export function pictureFooter(items, text, measure) {
+  const footerTop = H - M - LOGO;
+  const mid = footerTop + LOGO / 2;
+  items.push({ kind: 'logo', x: M, y: footerTop, size: LOGO });
+  const wordX = M + LOGO + 20;
+  const word = t('app.name');
+  text(word, wordX, Math.round(mid + (TY.wordmark.size * ASC) / 2), TY.wordmark, C.text1);
+  const tagRoom = W - M - (wordX + measure(word, TY.wordmark) + 32);
+  const tagline = ellipsize(t('app.tagline'), measure, TY.tagline, Math.max(0, tagRoom));
+  if (tagline && tagline !== ELLIPSIS) {   // a tagline cut to nothing is left out
+    text(tagline, W - M, Math.round(mid + (TY.tagline.size * ASC) / 2), TY.tagline, C.text2, 'right');
+  }
+  return { x: M, y: footerTop, w: CW, h: LOGO };
 }
 
 /** The highlight pill at (x, y): the sunset with on-brand words (celebration) or surface-3 with text-2 (demo). */

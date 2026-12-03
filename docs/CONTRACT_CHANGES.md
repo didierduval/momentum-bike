@@ -1866,6 +1866,7 @@ Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) a
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
   "background_color": "#0A0C10",
   "theme_color": "#0A0C10",
   "icons": [
@@ -1878,7 +1879,10 @@ Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) a
                    "icons": [ { "src": "assets/icons/icon-192.png", "sizes": "192x192" } ] } ]
 }
 ```
-No `orientation` member (respect the phone's rotation lock). The colours stay `#0A0C10` in both themes (1.2, D18):
+No `orientation` member (respect the phone's rotation lock). `launch_handler` (2.3.3, PLAN §7.3): a share link
+tapped while Momentum is installed and open goes to the open window through `window.launchQueue` (no reload, the bike
+stays connected); a window without the Web Lock posts it on `BroadcastChannel('momentum-share')` to the holder
+(`js/core/share-handoff.js`). The colours stay `#0A0C10` in both themes (1.2, D18):
 the manifest is static and only paints the installed splash; the page sets its own theme-color (UX §7.23). Service-worker cache prefix `momentum-shell-`; the
 install (1.0.1) fetches each precached file as `<file>?v=<VERSION>` with `cache: 'reload'` and stores it under the
 plain URL (lookups ignore the query), so `VERSION` must change with every deploy; since 1.2 it reads each download

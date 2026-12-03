@@ -801,6 +801,7 @@ test('manifest.webmanifest is exactly CONTRACT_CHANGES §10 and its icons exist'
     start_url: './',
     scope: './',
     display: 'standalone',
+    launch_handler: { client_mode: ['focus-existing', 'auto'] },   // 2.3.3: a link goes to the open app
     background_color: '#0A0C10',
     theme_color: '#0A0C10',
     icons: [

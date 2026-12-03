@@ -6,6 +6,7 @@
 // with a fake navigator.
 
 import { PICTURE, PICTURE_COLORS, pictureLayout, pictureModel } from './ride-picture-layout.js';
+import { listPictureLayout } from './share-picture-layout.js';
 import { t } from './strings.js';
 
 const C = PICTURE_COLORS;
@@ -24,13 +25,28 @@ let busy = false;
  * @returns {Promise<'shared'|'cancelled'|'downloaded'|'busy'>}
  */
 export async function shareRidePicture(ctx, ride, streams, env = {}) {
+  const units = ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric';
+  return sharePicture(ctx, () => pictureModel(ride, streams, { units }), pictureLayout, env);
+}
+
+/**
+ * 2.3.3: share the picture of a workout or of a challenge's standings (js/ui/share-picture-layout.js), the same way.
+ * @param {object} ctx
+ * @param {() => object} makeModel workoutPictureModel() or standingsPictureModel(), called inside the tap
+ * @param {{ nav?: Navigator, doc?: Document }} [env]
+ * @returns {Promise<'shared'|'cancelled'|'downloaded'|'busy'>}
+ */
+export function shareListPicture(ctx, makeModel, env = {}) {
+  return sharePicture(ctx, makeModel, listPictureLayout, env);
+}
+
+async function sharePicture(ctx, makeModel, layout, env) {
   const { nav = globalThis.navigator, doc = globalThis.document } = env;
   if (busy) return 'busy';
   busy = true;
   try {
-    const units = ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric';
-    const model = pictureModel(ride, streams, { units });
-    const blob = await pictureBlob(renderPicture(model, doc));
+    const model = makeModel();
+    const blob = await pictureBlob(renderPicture(model, doc, layout));
     return await deliverPicture(blob, {
       fileName: model.fileName, title: model.title, nav,
       download: (b, name) => downloadBlob(b, name, doc), toast: (msg) => ctx?.ui?.toast?.(msg),
@@ -74,9 +90,10 @@ export async function deliverPicture(blob, { fileName, title, nav, download, toa
  * Draw `model` on a new 1080 × 1350 canvas (the layout measured with this canvas, so the text fits as drawn).
  * @param {ReturnType<typeof pictureModel>} model
  * @param {Document} [doc]
+ * @param {Function} [layout] pictureLayout (a ride) or listPictureLayout (2.3.3: a workout, a challenge's standings)
  * @returns {HTMLCanvasElement}
  */
-export function renderPicture(model, doc = globalThis.document) {
+export function renderPicture(model, doc = globalThis.document, layout = pictureLayout) {
   const canvas = doc.createElement('canvas');
   canvas.width = PICTURE.width;
   canvas.height = PICTURE.height;
@@ -86,7 +103,7 @@ export function renderPicture(model, doc = globalThis.document) {
     setFont(g, f, family);
     return g.measureText(text).width;
   };
-  const { items } = pictureLayout(model, measure);
+  const { items } = layout(model, measure);
   for (const item of items) drawItem(g, item, family, doc);
   return canvas;
 }

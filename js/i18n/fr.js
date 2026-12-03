@@ -2894,6 +2894,7 @@ export const STRINGS = Object.freeze({
   //   H1   share.
   //   H2   fch.
   //   H3   nobike. rel. set.nobike. set.rel.
+  //   H4   qr. spic. handoff.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Partager',
   'share.text': 'Une séance pour toi dans Momentum\u00A0: {name}',
@@ -3008,6 +3009,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r233.1': 'Les liens s’ouvrent dans l’appli Momentum quand elle est installée, même si elle est déjà ouverte.',
+  'rel.r233.2': 'Partage une séance ou le classement d’un défi en image, ou montre un code QR à scanner par un ami à côté de toi.',
   'rel.r232.1': 'Défis entre amis\u00A0: minutes actives, séances ou répétitions d’un exercice, avec un classement. Séances › Défis.',
   'rel.r232.2': 'Partage un défi par lien et renvoie ton résultat. Un défi juste pour toi marche aussi.',
   'rel.r231.1': 'Nouveautés\u00A0: cette liste des versions, dans Réglages › Aide et infos.',
@@ -3033,4 +3036,18 @@ export const STRINGS = Object.freeze({
   'rel.r102.1': 'Écran de sortie personnalisable. Le vélo est libéré quand tu quittes Momentum.',
   'rel.r100.1': 'Première version\u00A0: les chiffres en direct de ton vélo, des objectifs et l’historique de tes sorties.',
   // ── end 2.3 · H3 ──
+  // ── 2.3 · H4 Pictures, QR codes, links to the app (UX §9.32) ──
+  'handoff.sent': 'Envoyé à Momentum — passe à l’appli.',
+  'handoff.body': 'Il s’ouvre là-bas. Tu peux fermer cette fenêtre.',
+  'qr.show': 'Code QR',
+  'qr.title': 'Scanner pour ouvrir',
+  'qr.lead': 'Pointe l’appareil photo de l’autre téléphone vers ce code.',
+  'qr.alt': 'Code QR du lien',
+  'qr.tooLong': 'Celui-ci est trop long pour un code QR. Envoie plutôt le lien.',
+  'spic.standings': 'Partager l’image du classement',
+  'spic.workout.over': 'Séance',
+  'spic.standings.over': 'Classement du défi',
+  'spic.file.workout': 'momentum-seance-{name}.png',
+  'spic.file.standings': 'momentum-classement-{name}.png',
+  // ── end 2.3 · H4 ──
 });

@@ -222,21 +222,30 @@ export function openSendSheet(ctx, { kind, entry, value = 0, onClose = null }) {
   const name = h('input', { class: 'input', id: 'fch-by', type: 'text', maxlength: String(FC_LIMITS.byLength),
     autocomplete: 'nickname', value: remembered });
   let close = () => {};
-  const send = async () => {
+  const makeLink = async () => {
     const by = cleanText(name.value, FC_LIMITS.byLength);
     writeUiMemory({ shareName: by });
     const day = today();
-    let link;
     try {
       const opts = { appVersion: ctx?.version ?? '', lang: uiLang(ctx), by };
       const env = kind === 'c' ? challengeEnvelope(def, opts)
         : resultEnvelope(entry, { ...opts, value, day });
-      link = shareLink(await encodeShare(env), appUrl());
+      return shareLink(await encodeShare(env), appUrl());
     } catch (e) {
       console.warn('[challenge] not encoded', e);
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
-      return;
+      return null;
     }
+  };
+  const showQr = async () => {   // 2.3.3: the same link as a QR code, over this sheet
+    const link = await makeLink();
+    if (!link) return;
+    const { openQrSheet } = await import('./qr-sheet.js');
+    openQrSheet(ctx, { title: def.n, link });
+  };
+  const send = async () => {
+    const link = await makeLink();
+    if (!link) return;
     close('done');
     const message = kind === 'c' ? t('fch.text.c', { name: def.n, dates: datesText(def) })
       : t('fch.text.r', { name: def.n, value: valueText(def, value) });
@@ -249,12 +258,38 @@ export function openSendSheet(ctx, { kind, entry, value = 0, onClose = null }) {
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'fch-by' }, t('fch.send.name')), name,
       h('p', { class: 'field__hint' }, t('fch.send.nameHint'))),
     h('p', { class: 'share-hint' }, t(kind === 'c' ? 'fch.send.privacyC' : 'fch.send.privacyR')),
+    h('button', { class: 'btn btn--ghost btn--block fch-qr', type: 'button', dataset: { fk: 'fch-qr' }, onClick: showQr },
+      ctx.dom.icon('qr'), t('qr.show')),
   ], { title: t(kind === 'c' ? 'fch.share' : 'fch.send'), cls: 'sheet--share sheet--fch',
     onClose: (reason) => onClose?.(reason),
     actions: [h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.cancel')),
       h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'fch-send' }, onClick: send },
         t('fch.send.go'))] });
   return close;
+}
+
+// ---- 2.3.3: the standings as a picture --------------------------------------------------------------------------------
+
+/**
+ * The words of a challenge's standings picture, as its page shows them; your row named by the nickname you share
+ * under (never the profile), else "You".
+ * @param {object} entry
+ * @param {object} progress challengeProgress()
+ * @param {Array} rows standings(entry, progress)
+ */
+export function standingsPicture(entry, progress, rows) {
+  const def = entry.def;
+  const me = cleanText(readUiMemory().shareName, FC_LIMITS.byLength) || t('fch.you');
+  return {
+    name: def.n,
+    dates: datesText(def),
+    line: `${measureText(def)} · ${modeText(def)}`,
+    rows: rows.map((r) => ({
+      rank: r.rank, you: r.you === true, name: r.you ? me : friendName(r.by), value: valueText(def, r.v),
+      sub: [r.d === progress.today ? t('fch.today') : t('fch.asOf', { date: dayText(r.d) }),
+        r.medal ? t(`fch.medal.${r.medal}`) : null].filter(Boolean).join(' · '),
+    })),
+  };
 }
 
 // ---- receiving --------------------------------------------------------------------------------------------------------

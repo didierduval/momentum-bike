@@ -4,7 +4,8 @@
 // else shown to copy by hand. Receiving: the code is decoded and checked, the workout built for this phone (new ids, a
 // unique name) and shown in this phone's language; nothing is saved without a tap on Add to my workouts, which adds a
 // new workout and never replaces one. Loaded lazily by js/app.js (openPendingShare) and the two menus. 2.3.2: a
-// challenge or a friend's result opens its own sheet (./friend-challenge.js); sendLink() sends both kinds.
+// challenge or a friend's result opens its own sheet (./friend-challenge.js); sendLink() sends both kinds. 2.3.3: the
+// same link as a QR code (./qr-sheet.js) and the workout as a picture (./share-picture-layout.js), both from the ⋯.
 
 import { t } from './strings.js';
 import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION } from '../core/share-code.js';
@@ -48,19 +49,52 @@ export function errorKey(err) {
  * @returns {Promise<void>}
  */
 export async function shareWorkout(ctx, workout) {
-  const builtIn = !!strengthWorkoutById(workout?.id);
-  const name = builtIn ? t(`sw.${workout.id}.name`) : workout?.name ?? '';
-  let link;
+  const made = await workoutLink(ctx, workout);
+  if (made) await sendLink(ctx, { title: made.name, message: t('share.text', { name: made.name }), link: made.link });
+}
+
+/** A workout's name as this phone shows it (a built-in's in its language). */
+const workoutName = (workout) => (strengthWorkoutById(workout?.id) ? t(`sw.${workout.id}.name`) : workout?.name ?? '');
+
+/** A workout's link, or null (an error toast said so). */
+async function workoutLink(ctx, workout) {
   try {
     const env = workoutEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx),
       equipment: ctx?.library?.get?.()?.equipment ?? null });
-    link = shareLink(await encodeShare(env), appUrl());
+    return { name: workoutName(workout), link: shareLink(await encodeShare(env), appUrl()) };
   } catch (err) {
     console.warn('[share] not encoded', err);
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
-    return;
+    return null;
   }
-  await sendLink(ctx, { title: name, message: t('share.text', { name }), link });
+}
+
+/**
+ * 2.3.3: a workout's link as a QR code, for a friend standing next to you.
+ * @param {object} ctx
+ * @param {object} workout
+ * @returns {Promise<Function|null>} the sheet's close
+ */
+export async function showWorkoutQr(ctx, workout) {
+  const made = await workoutLink(ctx, workout);
+  if (!made) return null;
+  const { openQrSheet } = await import('./qr-sheet.js');
+  return openQrSheet(ctx, { title: made.name, link: made.link });
+}
+
+/**
+ * 2.3.3: a workout's picture (name, about how long, the exercises), shared as a PNG or downloaded.
+ * @param {object} ctx
+ * @param {object} workout
+ * @returns {Promise<string>} what ride-picture.js did
+ */
+export async function shareWorkoutPicture(ctx, workout) {
+  const [{ shareListPicture }, { workoutPictureModel }] = await Promise.all([import('./ride-picture.js'),
+    import('./share-picture-layout.js')]);
+  const page = workoutPage(workout, { equipment: ctx.library?.get?.()?.equipment ?? null,
+    defaults: ctx.settings?.strength ?? {}, units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric' });
+  if (!page) throw new Error('share: not a workout');
+  return shareListPicture(ctx, () => workoutPictureModel(page, { name: workoutName(workout) }));
 }
 
 /**

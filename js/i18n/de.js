@@ -2894,6 +2894,7 @@ export const STRINGS = Object.freeze({
   //   H1   share.
   //   H2   fch.
   //   H3   nobike. rel. set.nobike. set.rel.
+  //   H4   qr. spic. handoff.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Teilen',
   'share.text': 'Ein Workout für dich in Momentum: {name}',
@@ -3008,6 +3009,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r233.1': 'Links öffnen sich in der Momentum-App, wenn sie installiert ist, auch wenn sie schon offen ist.',
+  'rel.r233.2': 'Teil ein Workout oder die Rangliste einer Challenge als Bild, oder zeig einen QR-Code, den jemand neben dir scannt.',
   'rel.r232.1': 'Challenges mit Freunden: aktive Minuten, Workouts oder Wiederholungen einer Übung, mit Rangliste. Workouts › Challenges.',
   'rel.r232.2': 'Teil eine Challenge per Link und schick dein Ergebnis zurück. Eine Challenge nur für dich geht auch.',
   'rel.r231.1': 'Neuigkeiten: diese Liste der Versionen, unter Optionen › Hilfe & Infos.',
@@ -3033,4 +3036,18 @@ export const STRINGS = Object.freeze({
   'rel.r102.1': 'Anpassbarer Fahrbildschirm. Das Bike wird freigegeben, wenn du Momentum verlässt.',
   'rel.r100.1': 'Erste Version: Live-Werte von deinem Bike, Ziele und dein Fahrtenverlauf.',
   // ── end 2.3 · H3 ──
+  // ── 2.3 · H4 Pictures, QR codes, links to the app (UX §9.32) ──
+  'handoff.sent': 'An Momentum gesendet – wechsle zur App.',
+  'handoff.body': 'Es öffnet sich dort. Du kannst dieses Fenster schließen.',
+  'qr.show': 'QR-Code',
+  'qr.title': 'Zum Öffnen scannen',
+  'qr.lead': 'Richte die Kamera des anderen Handys auf diesen Code.',
+  'qr.alt': 'QR-Code des Links',
+  'qr.tooLong': 'Das ist zu lang für einen QR-Code. Schick lieber den Link.',
+  'spic.standings': 'Bild der Rangliste teilen',
+  'spic.workout.over': 'Workout',
+  'spic.standings.over': 'Rangliste der Challenge',
+  'spic.file.workout': 'momentum-workout-{name}.png',
+  'spic.file.standings': 'momentum-rangliste-{name}.png',
+  // ── end 2.3 · H4 ──
 });

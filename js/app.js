@@ -50,11 +50,12 @@ import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a worko
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): captured before the lock and the router
+import { handoffChannelName, isRepeat, launchShare, listenForShares, sendToHolder } from './core/share-handoff.js';   // 2.3.3
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.3.2';
+export const APP_VERSION = '2.3.3';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1263,6 +1264,7 @@ async function boot() {
   flags = parseFlags(location.search, location.hostname);
   startTheme();
   shareWaiting = captureShare('#/workouts') || storedShare() !== null;   // 2.3: before the lock and the router
+  watchLaunches();   // 2.3.3: links handed to this window by the manifest's launch_handler
   captureInstall();
   let steal = false;
   try {
@@ -1273,9 +1275,13 @@ async function boot() {
   }
   const lock = await acquireLock({ steal });
   if (lock === 'busy') {
+    lockBusy = true;
+    // 2.3.3: a link opened here while another window holds the lock goes to that window ("Sent to Momentum")
+    if (shareWaiting && await handOffShare(takeShare())) return;
     renderWindowState(false);
     return;
   }
+  if (lock === 'granted') hearShares();
   if (steal) await delay(TIMING.stealSettleMs);
   await start();
 }
@@ -1285,6 +1291,9 @@ async function boot() {
 let pendingShare = null;   // { code, v } taken from the address bar, until its add sheet opens
 let shareWaiting = false;  // a link waits (here or in this tab's sessionStorage)
 let shareReady = false;    // recovery and onboarding are done: an add sheet may open
+let lockBusy = false;      // 2.3.3: another window holds the lock (this one shows "Use here" or "Sent to Momentum")
+let lastShare = null;      // 2.3.3: { code, at } of the last code taken, so one tap seen twice opens one sheet
+let shareChannel = null;   // 2.3.3: the lock holder's BroadcastChannel('momentum-share')
 
 /**
  * A share link in the address bar (`#/add?z=…&v=1`): its code kept for this tab, and the address put back to
@@ -1295,14 +1304,82 @@ let shareReady = false;    // recovery and onboarding are done: an add sheet may
 function captureShare(fallback) {
   const found = shareInHash(location.hash);
   if (!found) return false;
-  if (found.code) {
-    pendingShare = { code: found.code, v: found.v };
-    try {
-      sessionStorage.setItem(SHARE_KEY, JSON.stringify({ ...pendingShare, at: Date.now() }));
-    } catch { /* this tab keeps it in memory */ }
-  }
+  if (found.code) keepShare(found);
   history.replaceState(history.state, '', `${location.pathname}${location.search}${fallback}`);
   return !!found.code;
+}
+
+/** Keep a code for this tab (memory and sessionStorage) until its add sheet opens; the newest replaces it. */
+function keepShare({ code, v }) {
+  pendingShare = { code, v };
+  lastShare = { code, at: Date.now() };
+  try {
+    sessionStorage.setItem(SHARE_KEY, JSON.stringify({ ...pendingShare, at: Date.now() }));
+  } catch { /* this tab keeps it in memory */ }
+}
+
+/**
+ * 2.3.3: the launch queue. A link tapped while Momentum is installed and open comes here (focus-existing) instead of
+ * a new page; the first launch's own link comes here too, already taken by boot() (isRepeat). In a window without the
+ * lock it goes on to the lock holder.
+ */
+function watchLaunches() {
+  const queue = globalThis.window?.launchQueue;
+  if (typeof queue?.setConsumer !== 'function') return;
+  queue.setConsumer((params) => {
+    const share = launchShare(params?.targetURL);
+    if (!share || isRepeat(lastShare, share.code, Date.now())) return;
+    if (lockBusy || dead) {
+      lastShare = { code: share.code, at: Date.now() };
+      handOffShare(share).then((sent) => {
+        if (!sent) {   // nobody took it: this tab keeps it, and "Use here" opens it
+          keepShare(share);
+          shareWaiting = true;
+        }
+      });
+      return;
+    }
+    keepShare(share);
+    shareWaiting = true;
+    openPendingShare();
+  });
+}
+
+/**
+ * 2.3.3: post a code to the window holding the lock; when it takes it, this window says "Sent to Momentum — switch
+ * to the app." (no "Use here"). False when there is no code, no channel or no answer.
+ * @param {{ code: string, v: number }|null} share
+ */
+async function handOffShare(share) {
+  if (!share?.code || typeof globalThis.BroadcastChannel !== 'function') return false;
+  let channel = null;
+  try {
+    channel = new BroadcastChannel(handoffChannelName(flags.db));
+    const sent = await sendToHolder(channel, share);
+    if (sent) renderShareSent();
+    return sent;
+  } catch (err) {
+    console.warn('[app] link not handed over', err);
+    return false;
+  } finally {
+    channel?.close();
+  }
+}
+
+/** 2.3.3: the lock holder hears links opened in other windows and opens them as its own (when nothing is in the way). */
+function hearShares() {
+  if (shareChannel || typeof globalThis.BroadcastChannel !== 'function') return;
+  try {
+    shareChannel = new BroadcastChannel(handoffChannelName(flags.db));
+  } catch {
+    return;
+  }
+  listenForShares(shareChannel, (share) => {
+    if (dead) return;
+    keepShare(share);
+    shareWaiting = true;
+    openPendingShare();
+  });
 }
 
 /** The code this tab keeps (dropped after 7 days), or null. */
@@ -3560,6 +3637,8 @@ async function promptInstall() {
 async function onLockLost(err) {
   if (dead) return;
   console.warn('[app] Momentum moved to another window', err);
+  shareChannel?.close();   // 2.3.3: links go to the new holder
+  shareChannel = null;
   const flushed = writeSnapshot();
   flushLevelSave();
   dead = true;
@@ -3580,6 +3659,20 @@ async function onLockLost(err) {
   for (const id of ['overlay-root', 'toast-root']) dom.clear(document.getElementById(id));
   for (const el of [viewEl(), tabsEl()]) if (el) el.inert = false;
   renderWindowState(true);
+}
+
+/** 2.3.3: this window passed a link to the window holding the lock (no "Use here": it could take a ride's lock). */
+function renderShareSent() {
+  const root = viewEl();
+  if (!root) return;
+  dom.clear(root);
+  Object.assign(rootEl().dataset, { route: 'ride', ride: 'idle', lock: 'off', player: 'idle' });
+  const tabs = tabsEl();
+  if (tabs) tabs.hidden = true;
+  root.append(h('div', { class: 'empty', role: 'status', dataset: { fk: 'share-sent' } },
+    h('div', { class: 'empty__art' }, dom.icon('check', 'ic--lg')),
+    h('h1', { class: 'empty__title' }, t('handoff.sent')),
+    h('p', { class: 'empty__body' }, t('handoff.body'))));
 }
 
 function renderWindowState(lost) {
@@ -3616,6 +3709,8 @@ async function useHere(lost, button) {
     button.disabled = false;
     return;
   }
+  lockBusy = false;
+  if (res === 'granted') hearShares();   // 2.3.3
   const tabs = tabsEl();
   if (tabs) tabs.hidden = false;
   dom.clear(viewEl());

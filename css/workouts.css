@@ -193,6 +193,11 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .sheet--share .share-err { margin: 8px 0 0; color: var(--c-text-1); font-weight: 600; }
 .sheet--share textarea.input { width: 100%; min-height: 96px; }
 .sheet--share .share-link { font-size: 13px; word-break: break-all; }
+/* 2.3.3 the QR sheet: the SVG paints its own white with the quiet zone (both themes); never wider than a scan needs */
+.qr-tile { width: min(100%, 320px); margin: 4px auto 0; border-radius: 12px; overflow: hidden; }
+.qr-code { display: block; width: 100%; height: auto; }
+.sheet--qr .qr-hint { text-align: center; }
+.sheet--fch .fch-qr { margin-top: 12px; }
 
 /* ---- 2.3.1 the release log (Settings › Help & info › What's new) ---- */
 .sheet--releases .rel { padding: 12px 0; border-top: 1px solid var(--c-surface-2); }
