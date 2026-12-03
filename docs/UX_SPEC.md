@@ -5567,7 +5567,11 @@ format, and a Sets exercise can be a ladder.
   reads "10-8-6-4 reps · rest 1:00"; the player shows each set's own reps. An older app plays a ladder as its first
   reps every set.
 - Workout page lines: "EMOM · 10 minutes", "AMRAP · 10 min".
-- Not yet: an AMRAP "+1 round" button and its score on the summary (the rounds show as sets).
+- **AMRAP score** (2.6.1, the workout's summary and detail, under the big numbers): "5 rounds + 1" — the rounds
+  finished and the exercises done of the next one (sets done in full; a set cut by the time does not count; both sides
+  once) — with "5:00 · Plank, Dead bug" and, when the same workout was done before, "Up from 4 rounds + 2 last time",
+  "The same as last time" or "Last time: 6 rounds". One per AMRAP block. The rounds count themselves (every set is
+  logged), so there is no "+1 round" button.
 
 ## 8. Feedback events
 
@@ -7485,7 +7489,7 @@ ahead", "{time} behind", "level with last time") and Progress's Strength records
 ### 9.38 New formats (2.6.0)
 Keys `fmt.*`: the two formats' names (`fmt.name.*`, `fmt.sub.*`) and lines in the chooser, EMOM's hint
 ("{n} minutes: …"), AMRAP's Time and hint, the Ladder field and hint, the workout page lines, "{list} reps[…]", "Rest ·
-next minute", "Minute {n} of {count}", "Round {round} · {time} left". FR *tu* (« Échelle », « Chaque minute pile »),
+next minute", "Minute {n} of {count}", "Round {round} · {time} left"; 2.6.1 the AMRAP score (`fmt.score.*`). FR *tu* (« Échelle », « Chaque minute pile »),
 DE *du* („Leiter“, „Jede Minute auf die Minute“). Rules: §7.49.
 
 ## 10. Charts

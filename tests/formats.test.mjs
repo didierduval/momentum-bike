@@ -143,3 +143,24 @@ test('a shared workout keeps an AMRAP\'s time and a ladder', () => {
   assert.equal(back.blocks[0].capSec, 480);
   assert.deepEqual(back.blocks[1].items[0].ladder, [10, 8, 6]);
 });
+
+test("the AMRAP score: rounds finished + exercises of the next (full sets only, both sides once), against last time", async () => {
+  const { amrapScores } = await import('../js/train/strength-progress.js');
+  const w = workout([
+    { format: 'sets', items: [it('push-up', { reps: 10 })] },
+    { format: 'amrap', capSec: 300, items: [it('squat', { reps: 15 }), it('push-up', { reps: 10 }), it('plank', { sec: 20 })] },
+  ]);
+  const sets = (n, extra = []) => [{ block: 0, ex: 'push-up', status: 'done' },
+    ...Array.from({ length: n }, (_, k) => ({ block: 1, ex: ['squat', 'push-up', 'plank'][k % 3], status: 'done' })),
+    ...extra];
+  const rec = (id, at, list) => ({ id, kind: 'strength', startedAt: at, strength: { workout: w, sets: list } });
+  const last = rec('a', 1000, sets(13));
+  const now = rec('b', 2000, sets(16, [{ block: 1, ex: 'squat', status: 'partial' }, { block: 1, ex: 'squat', side: 'R', status: 'done' }]));
+  const [sc] = amrapScores(now, [last, now]);
+  assert.deepEqual([sc.block, sc.capSec, sc.rounds, sc.extra, sc.total], [1, 300, 5, 1, 16]);
+  assert.deepEqual(sc.exercises, ['squat', 'push-up', 'plank']);
+  assert.deepEqual([sc.prev.rounds, sc.prev.extra, sc.diff], [4, 1, 3]);
+  assert.equal(amrapScores(last, [last, now])[0].prev, null, 'nothing before the first');
+  assert.deepEqual(amrapScores(rec('c', 3000, sets(0)), []).map((x) => [x.rounds, x.extra]), [[0, 0]]);
+  assert.deepEqual(amrapScores({ strength: { workout: workout([{ format: 'sets', items: [it('push-up')] }]), sets: [] } }), []);
+});

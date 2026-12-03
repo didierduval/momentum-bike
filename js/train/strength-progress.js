@@ -5,6 +5,7 @@
 //   an own workout's items the same way ("Use next time").
 // - The pace (the player's "0:12 ahead"): the newest earlier counted workout of the same workout id gives each set's
 //   end on its clock (`sets[].i`, `t1`); a set ended now compares with the same step of last time.
+// - 2.6.1: an AMRAP's score (the summary): the rounds finished and the exercises done of the next, against last time.
 // - 2.5.1: an exercise's history (its sheet: the last 5 workouts with it) and Strength per week (Progress: sets, reps
 //   and volume of the last 8 weeks).
 // - Strength records (Progress): each exercise's bests from the saved sets (most reps, longest hold, heaviest weight,
@@ -239,5 +240,41 @@ export function strengthWeeks(records, { now, weeks = PROGRESS_RULES.weeks } = {
     }
   }
   for (const w of out) w.volume = Math.round(w.volume);
+  return out;
+}
+
+/** An AMRAP block's score in a record: rounds finished, exercises done of the next round (done sets; both sides once). */
+function amrapScoreOf(record, block, n) {
+  const done = (record?.strength?.sets ?? []).filter((x) => isObj(x) && x.block === block && x.side !== 'R'
+    && x.status === 'done').length;
+  return { rounds: Math.floor(done / n), extra: done % n, total: done };
+}
+
+/**
+ * Each AMRAP block's score in a strength record (2.6.1, the summary and detail): its time, its exercises, the rounds
+ * finished and the exercises done of the next one (sets done in full; a set cut by the time does not count), and last
+ * time's score of the same block of the same workout (the newest earlier counted one), with `diff` in exercises.
+ * @param {object|null} record
+ * @param {readonly object[]} [records] every record (for last time)
+ * @returns {{ block: number, capSec: number, exercises: string[], rounds: number, extra: number, total: number,
+ *   prev: { rounds: number, extra: number, total: number }|null, diff: number|null }[]}
+ */
+export function amrapScores(record, records = []) {
+  const blocks = Array.isArray(record?.strength?.workout?.blocks) ? record.strength.workout.blocks : [];
+  const id = record?.strength?.workout?.id;
+  const earlier = (Array.isArray(records) ? records : []).filter((r) => usable(r) && r !== record && r.id !== record?.id
+    && isNum(record?.startedAt) && r.startedAt < record.startedAt && typeof id === 'string' && r.strength?.workout?.id === id)
+    .sort((a, b) => b.startedAt - a.startedAt);
+  const out = [];
+  blocks.forEach((b, i) => {
+    if (b?.format !== 'amrap' || !Array.isArray(b.items) || !b.items.length) return;
+    const n = b.items.length;
+    const score = amrapScoreOf(record, i, n);
+    const last = earlier.find((r) => r.strength.workout?.blocks?.[i]?.format === 'amrap'
+      && r.strength.workout.blocks[i].items?.length === n);
+    const prev = last ? amrapScoreOf(last, i, n) : null;
+    out.push({ block: i, capSec: isNum(b.capSec) ? b.capSec : 600, exercises: b.items.map((x) => x.ex), ...score, prev,
+      diff: prev ? score.total - prev.total : null });
+  });
   return out;
 }

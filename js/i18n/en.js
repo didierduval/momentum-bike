@@ -3013,6 +3013,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r261.1': 'After an AMRAP, the summary shows your score (rounds + exercises) and last time’s.',
   'rel.r260.1': 'New workout formats in the editor: EMOM (one exercise at the start of each minute), AMRAP (as many rounds as you can in a set time) and ladders (10-8-6-4 reps) in Sets.',
   'rel.r251.1': 'Progress has a Strength per week chart (sets, reps or volume over 8 weeks), and an exercise’s sheet lists your last 5 workouts with it.',
   'rel.r250.1': 'After a workout, Next time shows the dose to try next: one more rep a set when every set hit its target. On your own workouts, Use next time saves it.',
@@ -3330,5 +3331,13 @@ export const STRINGS = Object.freeze({
   'fmt.restMinute': 'Rest · next minute',
   'fmt.minute': 'Minute {n} of {count}',
   'fmt.capLeft': 'Round {round} · {time} left',
+  'fmt.score.title': 'AMRAP score',
+  'fmt.score.rounds': '{n} rounds',
+  'fmt.score.rounds.one': '{n} round',
+  'fmt.score.plus': '{rounds} + {n}',
+  'fmt.score.line': '{time} · {names}',
+  'fmt.score.up': 'Up from {score} last time',
+  'fmt.score.same': 'The same as last time',
+  'fmt.score.down': 'Last time: {score}',
   // ── end 2.6 · H1 ──
 });

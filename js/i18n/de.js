@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r261.1': 'Nach einem AMRAP zeigt die Zusammenfassung dein Ergebnis (Runden + Übungen) und das vom letzten Mal.',
   'rel.r260.1': 'Neue Formate im Editor: EMOM (eine Übung zu Beginn jeder Minute), AMRAP (so viele Runden wie möglich in fester Zeit) und Leitern (10-8-6-4 Wdh.) in Sätzen.',
   'rel.r251.1': 'Fortschritt hat ein Diagramm Kraft pro Woche (Sätze, Wdh. oder Volumen über 8 Wochen), und die Seite einer Übung zeigt deine letzten 5 Workouts damit.',
   'rel.r250.1': 'Nach einem Workout zeigt „Nächstes Mal“, was du als Nächstes versuchst: eine Wdh. mehr pro Satz, wenn jeder Satz am Ziel war. Bei eigenen Workouts kannst du es übernehmen.',
@@ -3328,5 +3329,13 @@ export const STRINGS = Object.freeze({
   'fmt.restMinute': 'Pause · nächste Minute',
   'fmt.minute': 'Minute {n} von {count}',
   'fmt.capLeft': 'Runde {round} · noch {time}',
+  'fmt.score.title': 'AMRAP-Ergebnis',
+  'fmt.score.rounds': '{n} Runden',
+  'fmt.score.rounds.one': '{n} Runde',
+  'fmt.score.plus': '{rounds} + {n}',
+  'fmt.score.line': '{time} · {names}',
+  'fmt.score.up': 'Besser als letztes Mal ({score})',
+  'fmt.score.same': 'Genau wie letztes Mal',
+  'fmt.score.down': 'Letztes Mal: {score}',
   // ── end 2.6 · H1 ──
 });

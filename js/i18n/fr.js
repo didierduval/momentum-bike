@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r261.1': 'Après un AMRAP, le résumé montre ton score (tours + exercices) et celui de la dernière fois.',
   'rel.r260.1': 'Nouveaux formats dans l’éditeur : EMOM (un exercice au début de chaque minute), AMRAP (autant de tours que possible en un temps donné) et échelles (10-8-6-4 rép.) en Séries.',
   'rel.r251.1': 'Progrès a un graphique Renfo par semaine (séries, rép. ou volume sur 8 semaines), et la fiche d’un exercice liste tes 5 dernières séances avec lui.',
   'rel.r250.1': 'Après une séance, « La prochaine fois » propose la suite : une rép. de plus par série quand chaque série a atteint son objectif. Sur tes séances perso, tu peux la garder.',
@@ -3328,5 +3329,13 @@ export const STRINGS = Object.freeze({
   'fmt.restMinute': 'Repos · minute suivante',
   'fmt.minute': 'Minute {n} sur {count}',
   'fmt.capLeft': 'Tour {round} · encore {time}',
+  'fmt.score.title': 'Score AMRAP',
+  'fmt.score.rounds': '{n} tours',
+  'fmt.score.rounds.one': '{n} tour',
+  'fmt.score.plus': '{rounds} + {n}',
+  'fmt.score.line': '{time} · {names}',
+  'fmt.score.up': 'Mieux que la dernière fois ({score})',
+  'fmt.score.same': 'Comme la dernière fois',
+  'fmt.score.down': 'La dernière fois : {score}',
   // ── end 2.6 · H1 ──
 });

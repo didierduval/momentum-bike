@@ -16,7 +16,7 @@ import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../t
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { STRINGS, t } from '../strings.js';
 import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
-import { applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0 Next time (UX §7.48)
+import { amrapScores, applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import {
   HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
   timeSpanLabel,
@@ -721,6 +721,7 @@ class StrengthPage {
       this.isSummary ? this.celebrate() : this.head(),
       this.isSummary ? this.comboSlot() : null,
       this.big3(),
+      this.strength ? this.amrapCard() : null,   // 2.6.1: an AMRAP's score
       this.strength ? this.rpeCard() : null,
       this.strength ? this.workoutCard() : null,
       this.strength ? this.exercisesCard() : null,
@@ -861,6 +862,26 @@ class StrengthPage {
             onClick: () => this.openSetEditor(row.ex) }, ...body, this.icon('chevron-right', 'ssum-ex__chev'))
           : h('div', { class: ['ssum-ex__row', row.skipped && 'is-skipped'] }, ...body);
       })));
+  }
+
+  /** 2.6.1 (UX §7.49): AMRAP SCORE — "5 rounds + 1", its time and exercises, and against last time. */
+  amrapCard() {
+    const { h } = this;
+    const scores = amrapScores(this.record, this.records);
+    if (!scores.length) return null;
+    const text = (sc) => {
+      const rounds = t('fmt.score.rounds', { n: sc.rounds });
+      return sc.extra > 0 ? t('fmt.score.plus', { rounds, n: sc.extra }) : rounds;
+    };
+    const w = this.record.strength?.workout;
+    return h('section', { class: 'card ssum-amrap', 'aria-labelledby': 'ssum-amrap-title' },
+      h('header', { class: 'card__head' }, h('h2', { class: 'card__title', id: 'ssum-amrap-title' }, t('fmt.score.title'))),
+      scores.map((sc) => h('div', { class: 'ssum-amrap__one' },
+        h('p', { class: 'ssum-amrap__score u-num' }, text(sc)),
+        h('p', { class: 'ssum-amrap__line' }, t('fmt.score.line', { time: fmtDuration(sc.capSec),
+          names: sc.exercises.map((ex) => exerciseName(ex, w)).join(', ') })),
+        sc.prev && h('p', { class: ['ssum-amrap__last', sc.diff > 0 && 'is-up'] },
+          t(sc.diff > 0 ? 'fmt.score.up' : sc.diff === 0 ? 'fmt.score.same' : 'fmt.score.down', { score: text(sc.prev) })))));
   }
 
   /**
