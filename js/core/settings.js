@@ -50,6 +50,8 @@ export const DEFAULT_SETTINGS = deepFreeze({
     reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
     race: null,                                    // 1.4 race your past self: { rideId, distanceM } (UX §7.28, D24)
     strengthDays: 2,                               // 2.1 strength days a week, 0–7, 0 = off (PLAN §3.8, D38)
+    // 2.4 My week (UX §7.46): Monday first, each day null or { type: 'strength'|'bike', id } or { type: 'ride', sec }
+    week: [null, null, null, null, null, null, null],
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
@@ -146,6 +148,8 @@ export const OPTIONS = deepFreeze({
   weightStep: [0.5, 1, 2.5],                       // strength.weightStep, stored in kg…
   weightStepLb: [1, 2.5, 5],                       // …and what imperial shows for each, index for index
   figures: ['animated', 'still'],                  // display.figures: Moving · Still (+ 'art' in 2.5 if adopted)
+  // 2.4 goals.week (My week, UX §7.46): a strength workout, a ride goal (minutes) or a bike workout
+  weekItem: ['strength', 'ride', 'bike'],
 });
 
 /** Slots of the live Main page (UX §5.2.3): the hero, two medium tiles, three small tiles. */
@@ -249,7 +253,42 @@ function buildGoals(g, units) {
     race: validateRace(g.race),
     // 2.1 (PLAN §3.8): a whole number of days 0–7 (rounded first, like the other integer settings); else the default
     strengthDays: intOrNull(g.strengthDays, LIMITS.strengthDays) ?? D.strengthDays,
+    week: validateWeek(g.week),   // 2.4 My week
   };
+}
+
+const WEEK_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/**
+ * Validate `goals.week` (2.4 My week, UX §7.46, CONTRACT_CHANGES §1.8): seven days, Monday first, each null (nothing
+ * planned) or one item — `{ type: 'strength', id }` (a built-in or your own strength workout), `{ type: 'bike', id }`
+ * (a bike workout) or `{ type: 'ride', sec }` (a ride goal of 300–14 400 s, step 300, as GOAL_LIMITS.time). Ids follow
+ * the workout id rule (a–z, 0–9, '-', ≤ 40); whether the workout still exists is checked where the week is read
+ * (js/core/my-week.js), so a deleted one just drops out. Not an array → seven nulls; extra days and keys dropped.
+ * Never throws.
+ * @param {unknown} week
+ * @returns {(null|{ type: 'strength'|'bike', id: string }|{ type: 'ride', sec: number })[]}
+ */
+export function validateWeek(week) {
+  try {
+    const src = Array.isArray(week) ? week : [];
+    return Array.from({ length: 7 }, (_, i) => weekItem(src[i]));
+  } catch {
+    return [null, null, null, null, null, null, null];
+  }
+}
+
+function weekItem(x) {
+  if (!isPlainObject(x)) return null;
+  if ((x.type === 'strength' || x.type === 'bike') && typeof x.id === 'string' && WEEK_ID_RE.test(x.id)) {
+    return { type: x.type, id: x.id };
+  }
+  if (x.type === 'ride' && isNum(x.sec)) {
+    const lim = GOAL_LIMITS.time;
+    const sec = Math.round(Math.min(lim.max, Math.max(lim.min, x.sec)) / lim.step) * lim.step;
+    return { type: 'ride', sec };
+  }
+  return null;
 }
 
 /**

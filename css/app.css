@@ -442,7 +442,10 @@ html[data-player="active"] .tabbar, html[data-route="train"] .tabbar { display: 
 html[data-route="edit"] .tabbar { display: none; }
 /* 2.0 hook slots: Ride home's what's-new card (js/ui/whats-new.js) and Progress's strength cards
    (js/ui/strength-cards.js) fill these or leave them empty; an empty slot takes no room and no gap. */
-:is(.whats-new-slot, .strength-slot):empty { display: none; }
+:is(.whats-new-slot, .strength-slot, .upnext-slot):empty { display: none; }
+/* 2.4 My week (UX §7.46): the sheet's seven day pickers */
+.myweek { display: flex; flex-direction: column; gap: 12px; }
+.myweek__lead { font-size: 14px; line-height: 1.4; color: var(--c-text-2); }
 
 /* Page scaffold (§3.6): .page scrolls; .page__head is sticky; drill-down views use .topbar instead. */
 .page { height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;

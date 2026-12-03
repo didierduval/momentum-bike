@@ -5443,6 +5443,26 @@ Momentum speaks English, French (*tu*) and German (*du*). English (`js/i18n/en.j
   glossary: FR sortie, séance, exercice, série, rép., repos, « Passer le repos »; DE Fahrt, Workout, Übung, Satz, Wdh.,
   Pause, „Weiter“ to skip a rest.
 
+### 7.46 My week and Up next (2.4)
+The rider's own week (`settings.goals.week`, CONTRACT_CHANGES §1.8), distinct from the ready-made training plans.
+
+- **My week sheet:** Workouts ⋯ › My week, or the Up next card's My week button. Seven pickers, Monday first, each:
+  Nothing planned · a strength workout (the built-in ones, then your own) · a ride of 20, 30, 45 or 60 min · a bike
+  workout (the library's, then your own). Without the bike (settings.activities.bike off) only the strength workouts
+  are offered. A change is saved at once.
+- **Up next card:** at the top of the Workouts tab (its Start is the page's primary), and on Ride home between the
+  week card and Today's ride (a secondary Start: the bike card keeps the primary). It shows, in this order: today's
+  item while it is not done ("Today: Core 10", with Start); else the next planned day ("Thursday: Legs",
+  "Tomorrow: …", "Next Monday: …"; "Today's done. Nice work." when today's item is done); else, with nothing planned,
+  from Thursday on and no strength day yet this week, "Fancy Core 10 this week?" with Start; else, on the Workouts tab
+  only, "Plan your week" with My week. Never guilt: no "missed", no count of missed days.
+- **Start:** a strength workout starts at once (as its play button); a ride or a bike workout becomes the next ride's
+  goal, and from the Workouts tab the app goes to Ride. During another activity it says "Another activity is running".
+- **Done:** a matching activity saved today, local time: the same strength workout with 3 or more done sets; rides
+  adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. A missed day moves
+  nothing; a workout deleted later just drops out of the week; ride and bike days drop out without the bike.
+- Pure rules: `js/core/my-week.js`; the card and the sheet: `js/ui/up-next.js`.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7327,6 +7347,13 @@ Keys `upd.*`: the version row of Settings › Help & about gets a button. Check 
 a newer sw.js) → "You have the latest version (2.3.5)." · "You're offline…" · "Couldn't check…"; a newer version that
 waits or arrives turns it into Update now (2.3.6), the update message's way (the new version takes over, the page
 reloads). During a ride or a workout the button is off and says "Finish the ride or workout first."
+
+### 9.35 My week and Up next (2.4.0)
+Keys `myweek.*`: the My week sheet (title, the lead with or without the bike, Nothing planned, the three groups
+Strength workouts · Rides · Bike workouts, "Ride 30 min"). Keys `upnext.*`: the card (Up next · "Today: {name}" ·
+"{day}: {name}" with Tomorrow and "Next {day}" · "Today's done. Nice work." · "Fancy {name} this week?" and its line ·
+"Plan your week" and its line with or without the bike · Start · "{name} is your next ride."). FR *tu* (« Ma semaine »,
+« À suivre »), DE *du* („Meine Woche“, „Als Nächstes“). Rules: §7.46.
 
 ## 10. Charts
 

@@ -62,6 +62,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      saved or discarded; independent of goals.ride (UX §7.28)
     strengthDays: 2,                            // NEW 2.1 (ARCHITECTURE §10 D38) strength days a week, 0–7, 0 = off
                                                 //      (§1.7)
+    week: [null, null, null, null, null, null, null],   // NEW 2.4 My week (§1.8): Monday first, each day null or
+                                                //      { type: 'strength'|'bike', id } or { type: 'ride', sec }
   },
   ride: {
     autoStart: true, autoPause: true,
@@ -217,6 +219,7 @@ settings key, kv record or ride field.
 | `strength.restSetSec`, `strength.restMoveSec` (2.0) | int | 0–300 s, step 15 (`LIMITS.restSetSec`, `LIMITS.restMoveSec`; an item's own rest may go to 600) | clamp + round; not a number → 60 / 90 |
 | `strength.weightStep` (2.0) | enum | 0.5, 1, 2.5 kg (`OPTIONS.weightStep`; imperial shows `OPTIONS.weightStepLb` 1, 2.5, 5 lb, index for index) | 1. The group: `validateStrengthSettings()`; extra keys dropped, never throws |
 | `goals.strengthDays` (2.1, D38) | int | 0–7 (`LIMITS.strengthDays`; 0 = off), rounded first like the other integer settings | 2 (§1.7) |
+| `goals.week` (2.4) | array of 7 | Monday first; each day null or `{ type: 'strength'\|'bike', id }` (id a–z 0–9 '-', ≤ 40) or `{ type: 'ride', sec }` (300–14 400 s, step 300, clamped and rounded) | anything else on a day → null; not an array → seven nulls; extra days and keys dropped. `patchSettings` replaces it whole. `validateWeek()` (§1.8) |
 
 ### 1.3 Ride goal shape (stored in settings and on the ride)
 ```js
@@ -271,6 +274,14 @@ missing) becomes 2 — a 2.0 settings object therefore gets 2 and `SETTINGS_VERS
 like any number and keeps the other goals. Shown (Settings › Goals, the week card, Progress) only once a strength
 workout exists, so a rider who never does strength sees nothing new (UX §9.25.1, §9.26). (The build plan numbered
 this section §1.3, which is the ride goal shape since 1.0.)
+
+### 1.8 `goals.week` (NEW 2.4, My week, UX §7.46)
+The rider's own week: seven days, Monday first, each `null` (nothing planned) or one item — a strength workout
+`{ type: 'strength', id }` (a built-in one, `st-…`, or your own, `sw-…`, in kv 'library'), a bike workout
+`{ type: 'bike', id }` (the library's or your own in `training.custom`), or a ride goal `{ type: 'ride', sec }`.
+`validateWeek()` checks the shape only; whether a workout still exists is checked where the week is read
+(`js/core/my-week.js`), so a deleted workout just drops out, and the ride and bike days drop out while
+`activities.bike` is false. An additive key: `SETTINGS_VERSION` stays 2 and an older app drops it harmlessly.
 
 ---
 

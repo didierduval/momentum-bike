@@ -39,6 +39,7 @@ const V2_DEFAULTS = {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
     race: null,   // 1.4 race your past self (D24; tests/ghost.test.mjs races it)
     strengthDays: 2,   // 2.1 strength days a week (PLAN §3.8, D38)
+    week: [null, null, null, null, null, null, null],   // 2.4 My week (CONTRACT_CHANGES §1.8)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
@@ -97,6 +98,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' },
       race: { rideId: 'r1764000000000', distanceM: 16093.44 },
       strengthDays: 3,
+      week: [{ type: 'strength', id: 'st-core-10' }, null, { type: 'ride', sec: 1800 }, null,
+        { type: 'bike', id: 'steady-30' }, { type: 'strength', id: 'sw-sam1' }, null],
     },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },

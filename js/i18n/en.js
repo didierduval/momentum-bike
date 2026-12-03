@@ -3013,6 +3013,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r240.1': 'My week: plan a workout or a ride for each day, in Workouts ⋯ › My week.',
+  'rel.r240.2': "Up next, at the top of Workouts and on the Ride tab, shows today's plan or the next planned day, with Start.",
   'rel.r235.1': 'Check for updates yourself in Settings › Help & about. Never during a ride or a workout.',
   'rel.r234.1': 'Share bike workouts and training plans by link or QR code, like strength workouts.',
   'rel.r234.2': 'A link made by a newer Momentum now waits, and opens by itself after the update.',
@@ -3083,4 +3085,29 @@ export const STRINGS = Object.freeze({
   'upd.error': "Couldn't check for updates. Try again later.",
   'upd.busy': 'Finish the ride or workout first.',
   // ── end 2.3 · H6 ──
+  // Namespaces in 2.4:
+  //   H1   myweek. upnext.
+  // ── 2.4 · H1 My week and Up next (UX §9.35) ──
+  'myweek.title': 'My week',
+  'myweek.lead': 'Pick a workout or a ride for each day. A missed day moves nothing: Up next just shows the next one.',
+  'myweek.leadNoBike': 'Pick a workout for each day. A missed day moves nothing: Up next just shows the next one.',
+  'myweek.none': 'Nothing planned',
+  'myweek.group.strength': 'Strength workouts',
+  'myweek.group.ride': 'Rides',
+  'myweek.group.bike': 'Bike workouts',
+  'myweek.ride': 'Ride {n} min',
+  'upnext.title': 'Up next',
+  'upnext.today': 'Today: {name}',
+  'upnext.day': '{day}: {name}',
+  'upnext.tomorrow': 'Tomorrow',
+  'upnext.nextWeek': 'Next {day}',
+  'upnext.doneToday': "Today's done. Nice work.",
+  'upnext.suggest': 'Fancy {name} this week?',
+  'upnext.suggestWhy': 'A short strength workout, whenever suits you.',
+  'upnext.plan': 'Plan your week',
+  'upnext.planWhy': 'Pick a workout or a ride for the days that suit you.',
+  'upnext.planWhyNoBike': 'Pick a workout for the days that suit you.',
+  'upnext.start': 'Start',
+  'upnext.goalSet': '{name} is your next ride.',
+  // ── end 2.4 · H1 ──
 });

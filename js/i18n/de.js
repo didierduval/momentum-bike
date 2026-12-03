@@ -3011,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r240.1': 'Meine Woche: Plane für jeden Tag ein Workout oder eine Fahrt, unter Workouts ⋯ › Meine Woche.',
+  'rel.r240.2': '„Als Nächstes“ oben in Workouts und im Bike-Tab zeigt, was heute geplant ist, oder den nächsten geplanten Tag.',
   'rel.r235.1': 'Du kannst jetzt selbst in den Optionen nach Updates suchen, nie während einer Fahrt oder eines Workouts.',
   'rel.r234.1': 'Teil Bike-Workouts und Trainingspläne per Link oder QR-Code, wie Kraft-Workouts.',
   'rel.r234.2': 'Ein Link aus einem neueren Momentum wartet jetzt und öffnet sich nach dem Update von selbst.',
@@ -3081,4 +3083,29 @@ export const STRINGS = Object.freeze({
   'upd.error': 'Updates konnten nicht geprüft werden. Versuch es später nochmal.',
   'upd.busy': 'Beende zuerst die Fahrt oder das Workout.',
   // ── end 2.3 · H6 ──
+  // Namespaces in 2.4:
+  //   H1   myweek. upnext.
+  // ── 2.4 · H1 My week and Up next (UX §9.35) ──
+  'myweek.title': 'Meine Woche',
+  'myweek.lead': 'Wähle für jeden Tag ein Workout oder eine Fahrt. Ein verpasster Tag verschiebt nichts, „Als Nächstes“ zeigt einfach den nächsten.',
+  'myweek.leadNoBike': 'Wähle für jeden Tag ein Workout. Ein verpasster Tag verschiebt nichts, „Als Nächstes“ zeigt einfach den nächsten.',
+  'myweek.none': 'Nichts geplant',
+  'myweek.group.strength': 'Kraft-Workouts',
+  'myweek.group.ride': 'Fahrten',
+  'myweek.group.bike': 'Bike-Workouts',
+  'myweek.ride': '{n} min fahren',
+  'upnext.title': 'Als Nächstes',
+  'upnext.today': 'Heute: {name}',
+  'upnext.day': '{day}: {name}',
+  'upnext.tomorrow': 'Morgen',
+  'upnext.nextWeek': 'Nächster {day}',
+  'upnext.doneToday': 'Heute erledigt. Gut gemacht!',
+  'upnext.suggest': 'Lust auf {name} diese Woche?',
+  'upnext.suggestWhy': 'Ein kurzes Kraft-Workout, wann es dir passt.',
+  'upnext.plan': 'Plane deine Woche',
+  'upnext.planWhy': 'Wähle ein Workout oder eine Fahrt für die Tage, die dir passen.',
+  'upnext.planWhyNoBike': 'Wähle ein Workout für die Tage, die dir passen.',
+  'upnext.start': 'Starten',
+  'upnext.goalSet': '{name} ist deine nächste Fahrt.',
+  // ── end 2.4 · H1 ──
 });

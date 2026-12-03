@@ -16,6 +16,7 @@
 // "Only what I have" over the Library's strength rows and the catalogue (remembered on this phone), the rows' tag
 // "needs dumbbells", your own exercises in the catalogue (tagged Yours) with its ⋯, and the exercise sheet's "Add to
 // a workout…". Editor styles: css/editor.css. 2.3.2 (H2): CHALLENGES before the Library (../friend-challenge.js).
+// 2.4 (UX §7.46): the Up next card at the top of the root and ⋯ › My week (../up-next.js).
 
 import { t } from '../strings.js';
 import { CATALOGUE } from '../../core/exercises.js';
@@ -33,6 +34,7 @@ import { openMyWorkouts } from '../workout-editor.js';
 import { openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { challengesSection } from '../friend-challenge.js';
+import { createUpNext, openMyWeek } from '../up-next.js';
 import {
   bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
   filterByKind, fitsBasis, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
@@ -106,6 +108,9 @@ class WorkoutsView {
     this.closers = new Set();
     this.started = false;   // a play button worked: this page is on its way out
     this.st = { kind: this.route.kind, chip: 'all', search: '', equip: new Set(), areas: new Set() };
+    // 2.4: Up next on the tab's root (it reads the records and follows the events itself)
+    this.upNext = this.route.section && this.route.section !== 'plans' ? null
+      : createUpNext(ctx, { where: 'workouts', track: (c) => this.track(c) });
     // 2.1: a visit no longer closes Ride home's what's-new card (only its ✕ and Show me do): 2.0's card pointed only
     // to this tab, 2.1's also tells of Settings' nine pages, and an update that lands here would lose it unseen
     this.build();
@@ -310,6 +315,7 @@ class WorkoutsView {
     const { h } = this;
     const m = this.model();
     const parts = [];
+    if (this.upNext) parts.push(this.upNext.el);
     const kit = kitCard(this.ctx, { onClose: () => this.page.querySelector('[data-fk="menu"]')?.focus?.() });
     if (kit) parts.push(kit);
     const custom = Array.isArray(this.ctx.settings?.training?.custom) ? this.ctx.settings.training.custom : [];
@@ -613,6 +619,7 @@ class WorkoutsView {
       onClick }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, t(label))));
     const close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+      row('menu-week', 'calendar', 'myweek.title', () => this.track(openMyWeek(ctx))),   // 2.4 My week
       row('menu-options', 'settings', 'wt.menu.options', () => this.track(openWorkoutOptions(ctx))),
       // 2.1: My equipment's own sheet (2.0 opened the chips of "What do you have at home?"), your own exercises
       row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openEquipmentSheet(ctx))),
@@ -667,6 +674,7 @@ class WorkoutsView {
   destroy() {
     if (!this.alive) return;
     this.alive = false;
+    this.upNext?.destroy();
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* gone */ }
     }

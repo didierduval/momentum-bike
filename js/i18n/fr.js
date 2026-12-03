@@ -3011,6 +3011,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r240.1': 'Ma semaine : prévois une séance ou une sortie pour chaque jour, dans Séances ⋯ › Ma semaine.',
+  'rel.r240.2': 'La carte À suivre, en haut de Séances et dans l’onglet Vélo, montre le programme du jour ou le prochain jour prévu.',
   'rel.r235.1': 'Tu peux chercher une mise à jour toi-même dans les réglages, jamais pendant une sortie ou une séance.',
   'rel.r234.1': 'Partage tes séances vélo et les plans d’entraînement par lien ou code QR, comme les séances de renfo.',
   'rel.r234.2': 'Un lien fait par un Momentum plus récent attend, et s’ouvre tout seul après la mise à jour.',
@@ -3081,4 +3083,29 @@ export const STRINGS = Object.freeze({
   'upd.error': 'Impossible de vérifier les mises à jour. Réessaie plus tard.',
   'upd.busy': 'Termine d’abord la sortie ou la séance.',
   // ── end 2.3 · H6 ──
+  // Namespaces in 2.4:
+  //   H1   myweek. upnext.
+  // ── 2.4 · H1 My week and Up next (UX §9.35) ──
+  'myweek.title': 'Ma semaine',
+  'myweek.lead': 'Choisis une séance ou une sortie pour chaque jour. Un jour manqué ne décale rien, la carte À suivre montre simplement le suivant.',
+  'myweek.leadNoBike': 'Choisis une séance pour chaque jour. Un jour manqué ne décale rien, la carte À suivre montre simplement le suivant.',
+  'myweek.none': 'Rien de prévu',
+  'myweek.group.strength': 'Séances de renfo',
+  'myweek.group.ride': 'Sorties vélo',
+  'myweek.group.bike': 'Séances vélo',
+  'myweek.ride': 'Sortie de {n} min',
+  'upnext.title': 'À suivre',
+  'upnext.today': 'Aujourd’hui : {name}',
+  'upnext.day': '{day} : {name}',
+  'upnext.tomorrow': 'Demain',
+  'upnext.nextWeek': '{day} prochain',
+  'upnext.doneToday': 'C’est fait pour aujourd’hui. Bravo !',
+  'upnext.suggest': 'Envie de {name} cette semaine ?',
+  'upnext.suggestWhy': 'Une petite séance de renfo, quand ça t’arrange.',
+  'upnext.plan': 'Prévois ta semaine',
+  'upnext.planWhy': 'Choisis une séance ou une sortie pour les jours qui te conviennent.',
+  'upnext.planWhyNoBike': 'Choisis une séance pour les jours qui te conviennent.',
+  'upnext.start': 'Commencer',
+  'upnext.goalSet': '{name} sera ta prochaine sortie.',
+  // ── end 2.4 · H1 ──
 });
