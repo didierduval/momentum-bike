@@ -5537,6 +5537,14 @@ PLAN §1.6 item 23, lean: Next time, the pace and Strength records (2.5.0); Stre
 - **Pace** (the player's header): on a workout done before (the newest earlier counted workout of the same id), once a
   set is logged the line under the clock reads "Exercise 3 of 8 · 0:12 ahead" / "0:05 behind" / "level with last
   time" (within 3 s) in place of "about 11 min left": the clock second the set ended, against the same step last time.
+  **2.9.1, the "beat last time" clock:** only against a run of the same shape (the same blocks, formats, rounds, an
+  AMRAP's time, the same exercises with as many sets and sides; reps, times, loads and rests may differ, so "Use next
+  time" keeps it; an edited workout or a plan's extra round starts afresh), and a step is compared only with the same
+  exercise and side. Never the first time, and left out where racing means nothing: a workout of timed sets only
+  (the 7-minute circuit, Core 10, timed intervals: they run to the same clock every time), repSets "auto", and an EMOM
+  (its minutes fix the clock; the line keeps "Minute 3 of 10"). Sets, Circuit, Superset, Intervals of rep sets and
+  ladders race; an AMRAP adds it after its round: "Round 3 · 4:12 left · 0:12 ahead" (ahead or behind only, never in
+  the narrow layout). Quiet: no sound, no voice.
 - **Strength records** (Progress, under the Strength card): each exercise done in a counted workout — its bests from
   the saved sets (most reps in a set, longest hold, heaviest weight with its reps, strongest band; done sets only, never
   ended away or demo; a tie keeps the earlier), joined ("18 reps · 12 kg × 8"), the day of the newest, NEW within 7

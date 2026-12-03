@@ -590,11 +590,16 @@ function headerModel(s, phase, layout, pace = null) {
   const cur = isObj(s.step) ? s.step : null;
   const fmtTail = isNum(s.capLeftSec) ? t('fmt.capLeft', { round: cur?.round ?? 1, time: fmtDuration(s.capLeftSec) })
     : isNum(cur?.slotNo) && isNum(cur?.slotCount) ? t('fmt.minute', { n: cur.slotNo, count: cur.slotCount }) : '';
-  const ahead = phase && phase !== 'done' && !fmtTail ? paceAhead(pace, s.last) : null;
+  // 2.9.1: an EMOM's minutes fix the clock, so no pace in one; an AMRAP adds it after its round and time left when the
+  // rider is ahead or behind (quiet: "level" would only lengthen the line), never in the narrow layout
+  const inEmom = !isNum(s.capLeftSec) && isNum(cur?.slotNo) && isNum(cur?.slotCount);
+  const ahead = phase && phase !== 'done' && !inEmom ? paceAhead(pace, s.last) : null;
   const paceText = ahead === null ? '' : Math.abs(ahead) <= PROGRESS_RULES.levelSec ? t('sprog.level')
     : t(ahead > 0 ? 'sprog.ahead' : 'sprog.behind', { time: fmtDuration(Math.abs(ahead)) });
+  const amrapPace = fmtTail && ahead !== null && Math.abs(ahead) > PROGRESS_RULES.levelSec && !layout.dropLeft
+    ? paceText : '';
   const tail = fmtTail || paceText || left;
-  const sub = fmtTail ? fmtTail
+  const sub = fmtTail ? (amrapPace ? t('sp.sub', { exercise: fmtTail, left: amrapPace }) : fmtTail)
     : exercise && tail ? (layout.dropLeft && !paceText ? exercise : t('sp.sub', { exercise, left: tail }))
       : exercise || tail;
   const clockSec = isNum(s.clockSec) ? Math.max(0, Math.round(s.clockSec)) : 0;

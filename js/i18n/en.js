@@ -3013,6 +3013,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
   'rel.r290.1': 'Workout reminders: put the days of your plans (My week too) in your phone’s calendar, from a plan’s ⋯ menu or Settings › Goals › Workout reminders.',
   'rel.r290.2': 'Two ready-made plans: Stronger legs for cycling (6 weeks of rides and strength days) and Strength basics (4 weeks, no bike needed), in Workouts › Plans › Training plans.',
   'rel.r281.1': '10 more exercises with their figures (58 in all): donkey kick, band lat pulldown, Pallof press, dumbbell split squat, single-leg Romanian deadlift, lateral raise, overhead triceps extension, farmer’s carry, kettlebell deadlift and dumbbell thruster.',

@@ -292,7 +292,9 @@ export function createTrainController(ctx, {
     guard(() => prepare?.());
     const t0 = now();
     const prev = guard(() => lastSets(records?.() ?? [], workoutExerciseIds(workout), { before: t0 }), {}) ?? {};
-    pace = guard(() => paceOf(records?.() ?? [], workout?.id ?? null, { before: t0 }), null);
+    // 2.9.1: the workout itself, so last time must have the same shape and the rider must set the pace somewhere
+    pace = guard(() => paceOf(records?.() ?? [], workout, { before: t0, repSets: ctx.settings?.strength?.repSets }),
+      null);
     const equipment = guard(() => ctx.library?.get?.()?.equipment ?? null, null);
     // the plan as run (PLAN §3.1, record.strength.workout): its loads resolved against My equipment — a band level
     // turned into the rider's own band, a weight hint into his nearest dumbbell — else the workout as it is
@@ -393,8 +395,8 @@ export function createTrainController(ctx, {
     if (!e || !isObj(snap) || saving || ctl.active || live(e) || otherActivity()) return false;
     const before = run;
     begin(isObj(snap.workout) ? snap.workout : null, isNum(snap.startedAt) ? snap.startedAt : now(), null);
-    pace = guard(() => paceOf(records?.() ?? [], snap.workout?.id ?? null,
-      { before: isNum(snap.startedAt) ? snap.startedAt : now() }), null);
+    pace = guard(() => paceOf(records?.() ?? [], isObj(snap.workout) ? snap.workout : null,
+      { before: isNum(snap.startedAt) ? snap.startedAt : now(), repSets: ctx.settings?.strength?.repSets }), null);
     let ok = false;
     starting = true;
     try {

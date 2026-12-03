@@ -99,38 +99,81 @@ export function applyNext(workout, doses) {
 const usable = (r) => counted(r) && isStrength(r) && Array.isArray(r.strength?.sets);
 
 /**
- * Last time's pace for a workout: the newest earlier counted strength record of the same workout id, with the clock
- * second each done set ended at, by step index. Null without one.
- * @param {readonly object[]} records
- * @param {string|null} workoutId
- * @param {{ before?: number }} [opts]
- * @returns {{ recordId: string, at: number, ends: Record<number, number> }|null}
+ * 2.9.1: a workout's shape, what the pace compares step by step: its blocks' kind, format and rounds (an AMRAP its
+ * time), each item's exercise, mode, sets (a ladder's length) and sides — not its reps, times, loads or rests, which
+ * "Use next time" may raise. Two runs of the same shape expand into the same steps in the same order. '' for no workout.
+ * @param {object|null} workout
+ * @returns {string}
  */
-export function paceOf(records, workoutId, { before = Infinity } = {}) {
+export function paceShape(workout) {
+  if (!isObj(workout) || !Array.isArray(workout.blocks)) return '';
+  return JSON.stringify(workout.blocks.map((b) => [b?.kind, b?.format, b?.format === 'amrap' ? b?.capSec : b?.rounds,
+    (Array.isArray(b?.items) ? b.items : []).map((it) => [it?.ex, it?.mode, Array.isArray(it?.ladder)
+      ? it.ladder.length : it?.sets, it?.perSide === true])]));
+}
+
+/**
+ * 2.9.1: whether racing last time means something on this workout: the rider sets the pace somewhere — a rep set he
+ * ends with Done (not under repSets 'auto', where the app times every set), outside an EMOM (its minutes fix the clock).
+ * A workout of timed sets only runs to the same clock every time: its gap would measure pauses and skips, not him.
+ * @param {object|null} workout
+ * @param {{ repSets?: string }} [defaults] settings.strength
+ * @returns {boolean}
+ */
+export function pacedWorkout(workout, { repSets = 'tap' } = {}) {
+  if (repSets === 'auto' || !isObj(workout) || !Array.isArray(workout.blocks)) return false;
+  return workout.blocks.some((b) => b?.format !== 'emom'
+    && (Array.isArray(b?.items) ? b.items : []).some((it) => it?.mode === 'reps'));
+}
+
+/**
+ * Last time's pace for a workout: the newest earlier counted strength record of the same workout id, with the clock
+ * second each done set ended at, by step index (and, from 2.9.1, its exercise and side). Null without one — never on
+ * the first time. 2.9.1: given the workout itself (not only its id), also null when racing means nothing
+ * (pacedWorkout) and when last time ran another shape (paceShape: an edited workout, a plan's extra round), so a step
+ * is only ever compared with the same step.
+ * @param {readonly object[]} records
+ * @param {string|object|null} workout the workout (2.9.1) or its id
+ * @param {{ before?: number, repSets?: string }} [opts]
+ * @returns {{ recordId: string, at: number, ends: Record<number, number>, sets: Record<number, string> }|null}
+ */
+export function paceOf(records, workout, { before = Infinity, repSets = 'tap' } = {}) {
+  const whole = isObj(workout) ? workout : null;
+  const workoutId = whole ? whole.id : workout;
   if (typeof workoutId !== 'string' || !workoutId) return null;
+  if (whole && !pacedWorkout(whole, { repSets })) return null;
+  const shape = whole ? paceShape(whole) : null;
   const list = (Array.isArray(records) ? records : [])
     .filter((r) => usable(r) && r.startedAt < before && r.strength?.workout?.id === workoutId)
     .sort((a, b) => b.startedAt - a.startedAt);
   for (const r of list) {
+    if (shape !== null && paceShape(r.strength.workout) !== shape) return null;   // the newest run is last time
     const ends = {};
+    const sets = {};
     for (const s of r.strength.sets) {
-      if (isObj(s) && Number.isInteger(s.i) && isNum(s.t1) && DONE_STATUSES.includes(s.status)) ends[s.i] = s.t1;
+      if (isObj(s) && Number.isInteger(s.i) && isNum(s.t1) && DONE_STATUSES.includes(s.status)) {
+        ends[s.i] = s.t1;
+        if (typeof s.ex === 'string') sets[s.i] = `${s.ex}|${s.side ?? ''}`;
+      }
     }
-    if (Object.keys(ends).length) return { recordId: r.id, at: r.startedAt, ends };
+    if (Object.keys(ends).length) return { recordId: r.id, at: r.startedAt, ends, sets };
   }
   return null;
 }
 
 /**
  * How far ahead of last time the set just logged is, in seconds (positive: ahead, negative: behind); null when last
- * time has no set at that step or nothing was logged yet.
- * @param {{ ends: Record<number, number> }|null} pace paceOf()
- * @param {{ i?: number, t1?: number, status?: string }|null} entry the set logged last (the engine's stats().last)
+ * time has no set at that step, when that step was another exercise or side (2.9.1), or nothing was logged yet.
+ * @param {{ ends: Record<number, number>, sets?: Record<number, string> }|null} pace paceOf()
+ * @param {{ i?: number, t1?: number, status?: string, ex?: string, side?: string|null }|null} entry the set logged
+ *   last (the engine's stats().last)
  * @returns {number|null}
  */
 export function paceAhead(pace, entry) {
   if (!pace || !isObj(entry) || !Number.isInteger(entry.i) || !isNum(entry.t1)) return null;
   if (!DONE_STATUSES.includes(entry.status)) return null;
+  const was = pace.sets?.[entry.i];
+  if (was && typeof entry.ex === 'string' && was !== `${entry.ex}|${entry.side ?? ''}`) return null;
   const then = pace.ends?.[entry.i];
   return isNum(then) ? Math.round(then - entry.t1) : null;
 }

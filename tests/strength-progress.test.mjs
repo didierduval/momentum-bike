@@ -60,7 +60,7 @@ test('pace: last time of the same workout, set by set — ahead, behind, nothing
   const other = record([set('push-up', 1, { t1: 5 })], { id: 's8', startedAt: 960_000,
     strength: { workout: { id: 'st-core-10' }, sets: [set('push-up', 1, { t1: 5 })] } });
   const pace = paceOf([old, last, demo, other], 'sw-sam1', { before: 1_000_000 });
-  assert.deepEqual(pace, { recordId: 's1', at: 900_000, ends: { 1: 50, 3: 100 } });
+  assert.deepEqual(pace, { recordId: 's1', at: 900_000, ends: { 1: 50, 3: 100 }, sets: { 1: 'push-up|', 3: 'push-up|' } });
   assert.equal(paceAhead(pace, { i: 1, t1: 38, status: 'done' }), 12, '12 s ahead');
   assert.equal(paceAhead(pace, { i: 3, t1: 105, status: 'done' }), -5, '5 s behind');
   assert.equal(paceAhead(pace, { i: 5, t1: 120, status: 'done' }), null, 'no such set last time');

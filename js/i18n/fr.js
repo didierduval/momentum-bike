@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r291.1': 'Le chrono « bats ta dernière fois » : sur une séance déjà faite, la ligne sous le chrono dit ton avance ou ton retard sur la dernière fois — maintenant seulement face à la même séance, aussi en AMRAP, et jamais là où ça ne veut rien dire (séances tout en temps, EMOM).',
   'rel.r290.1': 'Rappels de séance : mets les jours de tes plans (Ma semaine aussi) dans l’agenda du téléphone, depuis le menu ⋯ d’un plan ou Réglages › Objectifs › Rappels de séance.',
   'rel.r290.2': 'Deux plans tout prêts : Des jambes plus fortes pour le vélo (6 semaines de sorties et de renforcement) et Les bases du renforcement (4 semaines, sans vélo), dans Séances › Plans › Plans d’entraînement.',
   'rel.r281.1': '10 exercices de plus avec leur figure (58 en tout) : donkey kick, tirage vertical à l’élastique, Pallof press, squat fendu aux haltères, soulevé de terre roumain sur une jambe, élévations latérales, extension des triceps au-dessus de la tête, marche du fermier, soulevé de terre à la kettlebell et thruster aux haltères.',

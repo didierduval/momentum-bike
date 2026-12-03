@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r291.1': 'Die „Schlag dein letztes Mal“-Uhr: Bei einem Workout, das du schon gemacht hast, sagt die Zeile unter der Uhr, wie weit du vor oder hinter dem letzten Mal liegst — jetzt nur gegen dasselbe Workout, auch im AMRAP, und nie, wo es nichts bedeutet (nur Zeit-Sätze, EMOM).',
   'rel.r290.1': 'Workout-Erinnerungen: Trag die Tage deiner Pläne (auch Meine Woche) in den Kalender deines Handys ein, über das ⋯-Menü eines Plans oder Optionen › Ziele › Workout-Erinnerungen.',
   'rel.r290.2': 'Zwei fertige Pläne: Stärkere Beine fürs Radfahren (6 Wochen Fahrten und Krafttage) und Kraft-Grundlagen (4 Wochen, ohne Bike), unter Workouts › Pläne › Trainingspläne.',
   'rel.r281.1': '10 weitere Übungen mit ihren Figuren (58 insgesamt): Donkey Kick, Latziehen mit Band, Pallof Press, Split Squat mit Kurzhanteln, einbeiniges rumänisches Kreuzheben, Seitheben, Trizepsstrecken über Kopf, Farmer’s Walk, Kreuzheben mit Kettlebell und Kurzhantel-Thruster.',
