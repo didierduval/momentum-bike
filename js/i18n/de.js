@@ -3022,6 +3022,7 @@ export const STRINGS = Object.freeze({
   'rel.r2102.2': 'Teilen, was du gemacht hast: ein fertiges Workout (seine Zusammenfassung oder Verlauf › ⋯) oder ein abgeschlossener Plan als Bild mit einem Link, um dasselbe Workout, Kombi-Training oder denselben Plan hinzuzufügen. Kein Gewicht, die Herzfrequenz nur, wenn du sie hinzufügst.',
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
+  'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
   'rel.r291.1': 'Die „Schlag dein letztes Mal“-Uhr: Bei einem Workout, das du schon gemacht hast, sagt die Zeile unter der Uhr, wie weit du vor oder hinter dem letzten Mal liegst — jetzt nur gegen dasselbe Workout, auch im AMRAP, und nie, wo es nichts bedeutet (nur Zeit-Sätze, EMOM).',
   'rel.r290.1': 'Workout-Erinnerungen: Trag die Tage deiner Pläne (auch Meine Woche) in den Kalender deines Handys ein, über das ⋯-Menü eines Plans oder Optionen › Ziele › Workout-Erinnerungen.',
   'rel.r290.2': 'Zwei fertige Pläne: Stärkere Beine fürs Radfahren (6 Wochen Fahrten und Krafttage) und Kraft-Grundlagen (4 Wochen, ohne Bike), unter Workouts › Pläne › Trainingspläne.',
@@ -3659,5 +3660,6 @@ export const STRINGS = Object.freeze({
   'done.view.add': 'Dieses Workout zu meinen hinzufügen',
   'done.view.addSession': 'Dieses Kombi-Training zu meinen hinzufügen',
   'done.view.seePlan': 'Diesen Plan ansehen',
+  'done.view.did': 'Gemacht: {sets}',
   // ── end 2.10 · C1 ──
 });

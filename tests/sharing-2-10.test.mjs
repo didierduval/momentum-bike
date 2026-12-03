@@ -190,3 +190,12 @@ test('2.10.4 the friend\'s view: in their words and units, read only', async () 
   assert.equal(plan.line, '5 of 6 rides');
   assert.deepEqual(plan.rows, [{ name: 'Week 1', line: '3 of 3 rides' }, { name: 'Week 2', line: '2 of 3 rides' }]);
 });
+
+test('2.10.5 the page matches what was done to each exercise by its id', async () => {
+  const { doneView } = await import('../js/ui/share.js');
+  const { doneDay } = await import('../js/core/share-model.js');
+  const { doneResult } = await import('../js/ui/views/strength-detail.js');
+  const v = doneView({ kind: 'w', lib: null, d: { n: 'Sam arms' }, done: doneResult(RECORD, { day: doneDay }) });
+  assert.deepEqual(v.rows.map((r) => r.e), ['push-up', 'bicep-curl', 'plank']);
+  assert.equal(EN['done.view.did'], 'Done: {sets}');
+});

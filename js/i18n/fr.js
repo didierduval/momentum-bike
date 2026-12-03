@@ -3022,6 +3022,7 @@ export const STRINGS = Object.freeze({
   'rel.r2102.2': 'Partage ce que tu as fait : une séance finie (son résumé, ou Historique › ⋯) ou un plan fini, en image avec un lien pour ajouter la même séance, le même enchaînement ou le même plan. Pas de poids ; la fréquence cardiaque seulement si tu l’ajoutes.',
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
+  'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
   'rel.r291.1': 'Le chrono « bats ta dernière fois » : sur une séance déjà faite, la ligne sous le chrono dit ton avance ou ton retard sur la dernière fois — maintenant seulement face à la même séance, aussi en AMRAP, et jamais là où ça ne veut rien dire (séances tout en temps, EMOM).',
   'rel.r290.1': 'Rappels de séance : mets les jours de tes plans (Ma semaine aussi) dans l’agenda du téléphone, depuis le menu ⋯ d’un plan ou Réglages › Objectifs › Rappels de séance.',
   'rel.r290.2': 'Deux plans tout prêts : Des jambes plus fortes pour le vélo (6 semaines de sorties et de renforcement) et Les bases du renforcement (4 semaines, sans vélo), dans Séances › Plans › Plans d’entraînement.',
@@ -3659,5 +3660,6 @@ export const STRINGS = Object.freeze({
   'done.view.add': 'Ajouter cette séance aux miennes',
   'done.view.addSession': 'Ajouter cet enchaînement aux miens',
   'done.view.seePlan': 'Voir ce plan',
+  'done.view.did': 'Fait : {sets}',
   // ── end 2.10 · C1 ──
 });

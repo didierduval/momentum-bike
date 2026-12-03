@@ -26,7 +26,8 @@ import { readyPlanById, readyShape } from '../core/ready-plans.js';
 import { WORKOUT_LIMITS, resolveWorkout } from '../core/workouts.js';
 import { strengthWorkoutById } from '../core/strength-library.js';
 import { isFull } from '../core/strength-draft.js';
-import { dotParts } from './exercise-sheet.js';
+import { dotParts, openExerciseSheet } from './exercise-sheet.js';
+import { stillFigure } from './figure.js';   // 2.10.5 the read-only page's pictures
 import { workoutPage } from './workouts-model.js';
 
 /** Rows the add sheet lists before "+ n more". */
@@ -490,7 +491,7 @@ export function doneView(env, { units = 'metric', nameOf = null } = {}) {
       const f = (n) => (n === null ? t('ssum.ex.skipped') : m === 't' ? fmtDuration(n) : String(n));
       const values = vals.map((v) => (Array.isArray(v) ? t('ssum.ex.side', { left: f(v[0]), right: f(v[1]) }) : f(v)))
         .join(' · ');
-      return { name: typeof STRINGS[`ex.${e}.name`] === 'string' ? t(`ex.${e}.name`) : e,
+      return { e, name: typeof STRINGS[`ex.${e}.name`] === 'string' ? t(`ex.${e}.name`) : e,
         line: m === 'r' ? t('ssum.ex.reps', { values }) : values };
     });
   } else {
@@ -513,32 +514,136 @@ async function sharedName(env) {
 }
 
 /**
- * A friend's result, read only: nothing is added, nothing changes on this phone. Close is the main button; "Add this
- * workout to mine" (a session, "See the plan") is a small link that opens the usual add sheet.
+ * 2.10.5: what a shared link holds, as the read-only page shows it: its name, its facts ("About 10 min · 1 exercise ·
+ * 3 sets"), its note, and its sections — a workout's blocks with each exercise (picture, dose; `ex` opens its how-to),
+ * a bike workout's steps, a session's parts, a plan's description. Nothing is saved: the preview builders the add
+ * sheets use, without the add.
+ * @param {object} ctx
+ * @param {object} env readEnvelope()
+ * @returns {Promise<{ name: string, head: string, note: string, sections: { title: string|null, rest?: string|null,
+ *   rows: { name: string, dose: string, fig?: string|null, ex?: string|null }[] }[] }>}
+ */
+async function sharedContent(ctx, env) {
+  const lib = ctx.library?.get?.() ?? null;
+  const name = await sharedName(env);
+  const units = ctx.settings?.units === 'imperial' ? 'imperial' : 'metric';
+  if (env.kind === 'w') {
+    const preview = sharedWorkout(env, { library: lib, now: Date.now(), lang: uiLang(ctx), nameOf: (id) => t(`sw.${id}.name`),
+      noteOf: (id) => t(`sw.${id}.note`), untitled: t('tab.workouts') });
+    const m = workoutPage(preview, { equipment: lib?.equipment ?? null, defaults: ctx.settings?.strength ?? {}, units });
+    return { name: name || preview.name, head: text(m.head), note: text(m.note) || '',
+      sections: m.blocks.map((b) => ({ title: text(b.line), rest: b.rest ? text(b.rest) : null,
+        rows: b.items.map((it) => ({ name: text(it.name), dose: text(it.dose), fig: it.fig ?? null,
+          ex: typeof STRINGS[`ex.${it.ex}.name`] === 'string' ? it.ex : null })) })) };
+  }
+  if (env.kind === 'b') {
+    const picker = await import('./workout-picker.js');
+    const preview = sharedBikeWorkout(env, { custom: [], now: Date.now(), t, untitled: t('tab.workouts') });
+    const resolved = resolveWorkout(preview, picker.usualLevel(ctx.settings));
+    const { workoutSec } = await import('../core/workouts.js');
+    const rows = picker.stepGroups(resolved.steps).flatMap((g) => g.steps.map((s) => {
+      const c = picker.stepCells(s);
+      return { name: g.times > 1 ? `${c.kind} · ×${g.times}` : c.kind, dose: [c.time, c.knob, c.cadence].filter(Boolean).join(' · ') };
+    }));
+    return { name: name || preview.name, head: t('goal.chip.time', { n: Math.round(workoutSec(resolved) / 60) }),
+      note: preview.note || '', sections: [{ title: null, rows }] };
+  }
+  if (env.kind === 's') {
+    const { libraryWorkout } = await import('../core/workouts.js');
+    const preview = sharedCombo(env, { library: lib, custom: [], now: Date.now(), lang: uiLang(ctx), t,
+      nameOf: (id) => t(`sw.${id}.name`), noteOf: (id) => t(`sw.${id}.note`), untitled: t('tab.workouts'),
+      comboUntitled: t('combo.untitled') });
+    const partName = (p) => {
+      if (p.type === 'ride') return t('myplan.ride', { n: Math.round(p.sec / 60) });
+      if (p.type === 'strength') return preview.workouts.find((w) => w.id === p.id)?.name ?? t(`sw.${p.id}.name`);
+      return preview.bikes.find((w) => w.id === p.id)?.name ?? libraryWorkout(p.id, t)?.name ?? p.id;
+    };
+    return { name: name || preview.combo.name, head: '', note: '', sections: [{ title: null,
+      rows: preview.combo.parts.map((p, i) => ({ name: `${i + 1} · ${partName(p)}`,
+        dose: t(p.type === 'strength' ? 'combo.share.strength' : 'combo.share.bike') })) }] };
+  }
+  const ready = readyPlanById(env.lib);
+  const p = ready ?? planById(env.lib);
+  const shape = p ? (ready ? readyShape(p) : planShape(p)) : null;
+  return { name, head: shape ? t(ready ? 'plan.ready.facts' : 'plan.facts', { weeks: shape.weeks, n: shape.perWeek }) : '',
+    note: p ? t(`plan.${p.id}.desc`) : '', sections: [] };
+}
+
+/**
+ * 2.10.5 a friend's result, read only, as a page over the app (Back or ← closes it): what was done ("Done · Thu 3
+ * Dec", the line), then what it is — a workout's exercises with their pictures and doses and, under each, what your
+ * friend did; a bike workout's steps; a session's parts; a plan. Nothing is added; the ⋯ holds "Add this workout to
+ * mine" ("Add this session to mine", "See this plan"), which opens the usual add sheet.
  */
 async function doneSheet(ctx, env, onAdd) {
   const h = ctx.dom.h;
-  const name = await sharedName(env);
-  const m = doneView(env, { units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric', nameOf: () => name });
-  let close = () => {};
+  const icon = ctx.dom.icon;
+  let c;
+  try {
+    c = await sharedContent(ctx, env);
+  } catch (err) {
+    return refusal(ctx, errorKey(err));
+  }
+  const m = doneView(env, { units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric', nameOf: () => c.name });
+  const didOf = (row) => m.rows.find((r) => (row.ex && r.e === row.ex) || r.name === row.name)?.line ?? null;
   const addKey = env.kind === 's' ? 'done.view.addSession' : env.kind === 'p' ? 'done.view.seePlan' : 'done.view.add';
-  const body = [
-    h('p', { class: 'share-lead' }, t('done.view.lead')),
-    h('p', { class: 'overline done-view__day' }, `${t('done.over')} · ${m.day}`),
-    h('h3', { class: 'share-name' }, m.name),
-    h('p', { class: 'share-head u-num' }, m.line),
-    m.rows.length > 0 && h('ul', { class: 'share-list' }, m.rows.map((r) => h('li', { class: 'share-ex' },
-      h('span', { class: 'share-ex__name' }, r.name), h('span', { class: 'share-ex__dose u-num' }, r.line)))),
-    h('button', { class: 'btn btn--text btn--sm done-view__add', type: 'button', dataset: { fk: 'done-view-add' },
-      onClick: () => {
+  let close = () => {};
+  const closers = new Set();
+  const openMenu = () => {
+    let shut = () => {};
+    shut = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' }, h('button', { class: 'list-row', type: 'button',
+      dataset: { fk: 'done-view-add' }, onClick: () => {
+        shut('done');
         close('done');
-        setTimeout(() => onAdd(), 0);   // after this sheet's own history step
-      } }, t(addKey)),
-  ].filter(Boolean);
-  const ok = h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'done-view-close' },
-    onClick: () => close('done') }, t('common.close'));
-  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, { title: t('done.view.title'), cls: 'sheet--share sheet--done-view',
-    actions: [ok] });
+        setTimeout(() => onAdd(), 0);   // after the page's own history step
+      } }, icon('plus', 'list-row__ic'), h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, t(addKey))))), { title: c.name, cls: 'sheet--wp-menu' });
+    closers.add(shut);
+  };
+  const exRow = (row) => {
+    const did = env.kind === 'w' ? didOf(row) : null;
+    const fig = row.fig ? stillFigure(row.fig, { pose: 'clear' }) : null;
+    const inner = [
+      env.kind === 'w' && h('span', { class: ['wp-ex__fig', !fig && 'wp-ex__fig--icon'], 'aria-hidden': 'true' },
+        fig ?? icon('dumbbell')),
+      h('span', { class: 'list-row__main' },
+        h('span', { class: 'list-row__title wp-ex__name' }, row.name),
+        row.dose && h('span', { class: 'list-row__sub wp-ex__dose u-num' }, row.dose),
+        did && h('span', { class: 'list-row__sub shared__did u-num' }, t('done.view.did', { sets: did }))),
+      row.ex && icon('info', 'wp-ex__info'),
+    ].filter(Boolean);
+    return row.ex
+      ? h('button', { class: 'list-row wp-ex', type: 'button', onClick: () => {
+        const shut = openExerciseSheet(ctx, row.ex, { context: 'workout' });
+        if (typeof shut === 'function') closers.add(shut);
+      } }, inner)
+      : h('div', { class: ['list-row', 'list-row--static', env.kind === 'w' && 'wp-ex'] }, inner);
+  };
+  const page = h('div', { class: 'page wp shared' },
+    h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), dataset: { fk: 'done-view-back' },
+        onClick: () => close('done') }, icon('arrow-left')),
+      h('span', { class: 'topbar__title' }, t('done.view.title')),
+      h('div', { class: 'topbar__actions' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'),
+        'aria-haspopup': 'dialog', dataset: { fk: 'done-view-menu' }, onClick: openMenu }, icon('more')))),
+    h('div', { class: 'page__body wp-body' },
+      h('header', { class: 'wp-headblock' },
+        h('p', { class: 'overline shared__day' }, `${t('done.over')} · ${m.day}`),
+        h('h1', { class: 'wp-title', tabindex: '-1' }, c.name),
+        h('p', { class: 'shared__line u-num' }, m.line),
+        h('p', { class: 'dq shared__lead' }, icon('info'), h('span', null, t('done.view.lead'))),
+        c.head && h('p', { class: 'wp-head u-num' }, c.head),
+        c.note && h('p', { class: 'wp-note' }, c.note)),
+      ...c.sections.map((s) => h('section', { class: 'wp-block' },
+        s.title && h('h2', { class: 'overline wp-block__title' }, s.title),
+        h('div', { class: 'list wp-list' }, s.rows.map(exRow)),
+        s.rest && h('p', { class: 'dq wp-rest' }, icon('clock'), h('span', null, s.rest)))),
+      env.kind !== 'w' && m.rows.length > 0 && h('section', { class: 'wp-block' },
+        h('div', { class: 'list wp-list' }, m.rows.map((r) => h('div', { class: 'list-row list-row--static' },
+          h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, r.name),
+            h('span', { class: 'list-row__sub u-num' }, r.line))))))));
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(page, { base: true, cls: 'sheet--page', label: c.name,
+    initialFocus: '.wp-title', onClose: () => { for (const f of closers) { try { f(); } catch { /* gone */ } } } });
   return close;
 }
 

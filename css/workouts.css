@@ -117,6 +117,12 @@
 .wp-adj__btn { width: 40px; height: 40px; }
 .wp-adj__value { text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-bold); white-space: nowrap; }
 .wp-adjbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+/* 2.10.5 a friend's result, read only: a page over the app (a base sheet, so its ⋯ and the how-to open above it) */
+.sheet--page { top: 0; max-height: none; height: 100dvh; border-radius: 0; padding: 0; }
+.sheet--page > .sheet__grab { display: none; }
+.sheet--page > .sheet__body { padding: 0; overflow-y: auto; }
+.shared__line { font-size: var(--fs-body); font-weight: var(--fw-bold); }
+.shared__did { color: var(--c-brand-text); }
 .wp-adjbar__text { flex: 1 1 120px; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .wp-rest { padding: 0 4px; }
 .wp-foot { position: sticky; bottom: 0; z-index: 2; padding: 16px calc(var(--gutter) + env(safe-area-inset-right)) 16px
