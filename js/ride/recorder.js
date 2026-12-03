@@ -20,6 +20,7 @@ import { SLOT_KEYS, assignSlots } from './slots.js';
 import { GripHrFilter } from './grip-hr.js';
 import { resolveWorkout, validateWorkout, workoutSec } from '../core/workouts.js';
 import { advanceRun, createRun, runView } from './workout-run.js';   // 1.3 guided workouts (UX §7.24, D20)
+import { ALERT_RULES, alertCrossing, alertLapConfig } from './alerts.js';   // 2.10.0 alerts that start a lap
 
 /** Thresholds and timings (CONTRACT_CHANGES §3.2, UX §7.1–7.12, D5); tests assert them. */
 export const RECORDER_RULES = Object.freeze({
@@ -259,6 +260,7 @@ function newRide(cfg, t0, goal) {
     streams: emptyStreams(),
     laps: [{ index: 1, startIdx: 0, endIdx: null, startT: 0 }],
     lapMoving: 0,
+    movingAll: 0,                     // 2.10.0: moving seconds of the whole ride (the alerts' clock, for alert laps)
     gripHrClean: true,                // 1.2: grip heart rate recorded without the console's count-up (D19)
     pending: [],                      // stopped ticks a pending auto-pause may still drop (≤ 2)
     goal,
@@ -434,6 +436,7 @@ function rideFromSnapshot(s, now) {
     gripHrClean: s.gripHrClean === true,   // a snapshot from before 1.2 holds count-up seconds: the cleanup does it
   });
   ride.lapMoving = movingFrom(ride, ride.laps[ride.laps.length - 1].startIdx);
+  ride.movingAll = movingFrom(ride, 0);
   return { ride, cursor };
 }
 
@@ -1359,11 +1362,17 @@ export class RideRecorder extends Emitter {
       ride.hrUsed[c.hrSrc] = true;
     }
     const moving = isMoving(c.cadence, power, speed, cfg.hasCadence);
-    if (moving) ride.lapMoving += 1;
+    if (moving) {
+      ride.lapMoving += 1;
+      ride.movingAll += 1;
+    }
     this.#updateTarget(c.power3s, moving);
     this.#checkLivePr();
     if (ride.wo) this.#workoutSecond(i, c, moving);   // 1.3: a workout ride's laps are its steps (no auto lap)
-    else this.#checkAutoLap(i, c);
+    else {
+      this.#checkAutoLap(i, c);
+      this.#checkAlertLap(i, c, moving);
+    }
     this.#fireSample(i);
   }
 
@@ -1419,6 +1428,25 @@ export class RideRecorder extends Emitter {
     const byTime = autoLapMin > 0 && ride.lapMoving >= autoLapMin * 60;
     const byDist = autoLapKm > 0 && lapDist >= autoLapKm * 1000 - 1e-6;
     if (byTime || byDist) this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true);
+  }
+
+  /**
+   * 2.10.0: a time or distance alert that also starts a lap (settings.alerts.timeLap / distanceLap, read now) closes
+   * the lap on the sample that reaches its boundary — the alert's own boundary: k × the interval of moving time or
+   * distance from the ride start, as alertCrossing() finds it. A lap that began ≤ 3 s ago (the other alert's lap, a
+   * tap, an auto lap) is not closed again: no lap of a few seconds.
+   */
+  #checkAlertLap(i, c, moving) {
+    const cfg = alertLapConfig(this.#settings());
+    if (cfg.timeSec === null && cfg.distanceM === null) return;
+    const ride = this.#ride;
+    const dist = ride.streams.distance;
+    const prev = { movingSec: ride.movingAll - (moving ? 1 : 0), distanceM: i > 0 ? dist[i - 1] : 0 };
+    const hit = alertCrossing(prev, { movingSec: ride.movingAll, distanceM: dist[i] }, cfg);
+    if (hit.timeSec === null && hit.distanceM === null) return;
+    const lap = ride.laps[ride.laps.length - 1];
+    if (i + 1 - lap.startIdx <= ALERT_RULES.combineSec) return;
+    this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true);
   }
 
   #closeLap(endIdx, startT, auto, workout = false) {

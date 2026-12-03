@@ -11,9 +11,9 @@ import { DATE_LOCALE, distance as fmtDistance, fmtClock, fmtDuration, isNum } fr
 import { validateRace } from '../core/settings.js';
 import { kindOf } from '../core/activity.js';   // 2.0 (D32): races are rides only; a saved workout leaves the race be
 import {
-  LeadTracker, armedRace, bestOverDistance, canBeGhost, cutTrack, fmtTime, movingTrack, raceChipModel, raceDistanceText,
-  raceDistances, raceResult, raceResultCopy, raceStatus, recentGhosts, splitsEntry, splitsFresh, storedRace, timeAt,
-  usableTrack,
+  LeadTracker, armedRace, bestOverDistance, canBeGhost, cutTrack, fmtTime, lapRaceChipModel, lapTrack, movingTrack,
+  raceChipModel, raceDistanceText, raceDistances, raceResult, raceResultCopy, raceStatus, racedLap, recentGhosts,
+  splitsEntry, splitsFresh, storedRace, timeAt, usableTrack,
 } from '../ride/ghost.js';
 
 /** kv record of the split-time cache: { v, rides: { [rideId]: splitsEntry() } } — per device, rebuilt when stale. */
@@ -217,6 +217,42 @@ export function liveRace(ctx) {
   if (!a?.ghost || a.startedAt !== ctx.recorder?.startedAt) return null;
   const status = statusOf(a);
   return status ? { status, race: a.race } : null;
+}
+
+/** 2.10.0: the raced lap's track, kept until another lap is raced (or another ride). */
+let lapCache = { key: '', track: null };
+
+/**
+ * 2.10.0 race a lap: the lap in progress against the last or the fastest finished lap of this ride
+ * (settings.ride.lapRace), as raceStatus() of the two laps' tracks — or null (off, a workout ride whose laps are its
+ * steps, no usable lap yet). The raced lap's track is worked out once per lap.
+ * @param {object} ctx
+ * @returns {{ status: object, lap: number, mode: 'last'|'fastest' } | null}
+ */
+export function liveLapRace(ctx) {
+  const mode = ctx?.settings?.ride?.lapRace;
+  const rec = ctx?.recorder;
+  if ((mode !== 'last' && mode !== 'fastest') || !rec || rec.goal?.type === 'workout') return null;
+  const laps = Array.isArray(rec.laps) ? rec.laps : [];
+  if (laps.length < 2) return null;
+  const lap = racedLap(typeof rec.lapStats === 'function' ? rec.lapStats() : [], mode);
+  const raced = lap === null ? null : laps.find((l) => l.index === lap);
+  if (!raced) return null;
+  const key = `${rec.startedAt}|${mode}|${lap}|${laps.length}`;
+  if (lapCache.key !== key) lapCache = { key, track: lapTrack(rec.streams, raced.startIdx, raced.endIdx) };
+  const cur = laps[laps.length - 1];
+  const status = raceStatus(lapCache.track, lapTrack(rec.streams, cur.startIdx, null));
+  return status ? { status, lap, mode } : null;
+}
+
+/**
+ * The lap race's chip words (lapRaceChipModel), or null.
+ * @param {object} ctx
+ * @param {'metric'|'imperial'} units
+ */
+export function lapRaceModel(ctx, units, { short = false } = {}) {
+  const live = liveLapRace(ctx);
+  return live ? lapRaceChipModel(live.status, { units, lap: live.lap, short }) : null;
 }
 
 /**
@@ -465,7 +501,8 @@ export function createRaceChip(ctx, heroEl) {
     el,
     update(st, env) {
       const live = liveRace(ctx);
-      const m = live ? raceChipModel(live.status, { units: env?.units }) : null;
+      // 2.10.0: without a race against a past ride, the lap race (if on) has the chip
+      const m = live ? raceChipModel(live.status, { units: env?.units }) : lapRaceModel(ctx, env?.units, { short: true });
       if (!m) {
         if (!el.hidden) el.hidden = true;
         sig = '';
@@ -475,8 +512,10 @@ export function createRaceChip(ctx, heroEl) {
       const up = !!foot.querySelector(':scope > .on-target:not([hidden])') || heroEl.classList.contains('is-missing');
       if (up && el.parentElement !== top) top.append(el);
       else if (!up && el.parentElement !== foot) foot.prepend(el);
+      const metric = live ? 'race' : 'lapRace';   // the long-press explains the race shown
+      if (el.dataset.metric !== metric) el.dataset.metric = metric;
       const mainText = t(m.main.key, m.main.params);
-      const auxText = m.aux ? m.aux.text ?? t(m.aux.key) : '';
+      const auxText = m.aux ? m.aux.text ?? t(m.aux.key, m.aux.params ?? {}) : '';
       const next = JSON.stringify([m.look, m.phase, m.icon, mainText, auxText]);
       if (next !== sig) {
         sig = next;
@@ -505,9 +544,9 @@ export function createRaceChip(ctx, heroEl) {
  * @param {'metric'|'imperial'} units
  * @returns {{ value: string, unit: string } | null}
  */
-export function raceExplainValue(ctx, units) {
-  const live = liveRace(ctx);
-  const m = live ? raceChipModel(live.status, { units }) : null;
+export function raceExplainValue(ctx, units, { lap = false } = {}) {
+  const live = lap ? null : liveRace(ctx);
+  const m = lap ? lapRaceModel(ctx, units) : live ? raceChipModel(live.status, { units }) : null;
   if (!m) return null;
   return { value: t(m.main.key, m.main.params), unit: m.aux?.text ?? '' };
 }

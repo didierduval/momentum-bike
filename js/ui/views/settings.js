@@ -1721,9 +1721,11 @@ function createSettings(root, ctx, params, deps) {
   const ALERT_WAYS = ['screen', 'sound', 'voice', 'vibrate'];
   const alertValue = (kind) => {
     const a = S().alerts;
-    if (kind === 'time') return a.timeOn ? t('set.alerts.time.every', { n: a.timeMin }) : t('common.off');
+    // 2.10.0: "Every 10 min · new lap" when that alert also starts a lap
+    const lap = (v) => ((kind === 'time' ? a.timeLap : a.distanceLap) ? `${v} · ${t('set.alerts.lap.short')}` : v);
+    if (kind === 'time') return a.timeOn ? lap(t('set.alerts.time.every', { n: a.timeMin })) : t('common.off');
     if (!a.distanceOn) return t('common.off');
-    return t('set.alerts.distance.every', { n: alertDistanceCount(a.distanceM, units()), units: units() });
+    return lap(t('set.alerts.distance.every', { n: alertDistanceCount(a.distanceM, units()), units: units() }));
   };
   const alertWays = () => {
     const on = ALERT_WAYS.filter((k) => S().alerts[k]).map((k) => t(`set.alerts.with.${k}`));
@@ -1754,7 +1756,14 @@ function createSettings(root, ctx, params, deps) {
     const stepper = numStepper({ value: spec.value, min: spec.min, max: spec.max, step: spec.step,
       decimals: spec.decimals, unit: spec.unit, labelledBy: labelId, onChange: (v) => saver.push(v),
       onMessage: (key) => err.show(key) });
-    const dim = (on) => { for (const b of stepper.el.querySelectorAll('button')) b.disabled = !on; };
+    // 2.10.0: "Also start a new lap" (off by default), dimmed with the stepper while the alert is off
+    const lapKey = time ? 'timeLap' : 'distanceLap';
+    const lapSw = sheetSwitch(t('set.alerts.lap.title'), a[lapKey] === true, (on) => save({ alerts: { [lapKey]: on } }));
+    lapSw.row.dataset.fk = 'alert-lap';
+    const dim = (on) => {
+      for (const b of stepper.el.querySelectorAll('button')) b.disabled = !on;
+      lapSw.row.classList.toggle('is-dim', !on);
+    };
     const toggle = sheetSwitch(title, a[onKey], (on) => {
       dim(on);
       save({ alerts: { [onKey]: on } });
@@ -1764,7 +1773,9 @@ function createSettings(root, ctx, params, deps) {
       h('p', { class: 'sheet__lead' }, t(time ? 'set.alerts.time.help' : 'set.alerts.distance.help')),
       h('div', { class: 'stack' }, h('div', { class: 'list' }, toggle.row),
         h('div', { class: 'field' }, h('span', { class: 'field__label', id: labelId }, t('set.alerts.every')),
-          stepper.el, err.el)),
+          stepper.el, err.el),
+        h('div', { class: 'list' }, lapSw.row),
+        h('p', { class: 'field__hint' }, t('set.alerts.lap.help'))),
     ], {
       title, initialFocus: toggle.sw.el,
       onClose: () => {

@@ -4,7 +4,7 @@
 // error messages. No DOM, no clock, no network: js/ui/scenic-player.js talks to YouTube, js/ui/scenic.js builds the
 // sheet and the page and feeds ScenicController every render of the live view (tests/scenic.test.mjs).
 
-import { KM_PER_MI, isNum } from '../core/format.js';
+import { KM_PER_MI, MINUS, isNum } from '../core/format.js';
 import { SCENIC_LIMITS, isVideoId } from '../core/settings.js';
 
 /** Thresholds and timings of the Video page (UX §7.34; pedalling as in §7.1). */
@@ -19,6 +19,10 @@ export const SCENIC_RULES = Object.freeze({
   stopW: 5,
   duckVolume: 30,       // the video's own sound while a voice cue speaks (%)
   fullVolume: 100,
+  // 2.10.0 video speed by hand: the rates − / + step through (those the player offers), half to double speed
+  handMin: 0.5,
+  handMax: 2,
+  handRates: Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]),   // when the player has not said its own yet
 });
 
 /** YouTube player states (YT.PlayerState). */
@@ -253,6 +257,37 @@ export class RateGovernor {
   }
 }
 
+// ---- 2.10.0 video speed by hand ----------------------------------------------------------------------------------
+
+/**
+ * The rate one − / + tap gives (UX 2.10.0 "video speed by hand"): the next slower or faster rate the player offers,
+ * kept to half … double speed. From the automatic speed the first tap starts at the rate playing now. Null when there
+ * is no slower / faster one.
+ * @param {number|null} current the rate playing now (or set by hand)
+ * @param {-1|1} dir
+ * @param {number[]|null} [rates] the player's rates (getAvailablePlaybackRates())
+ * @returns {number|null}
+ */
+export function handRateStep(current, dir, rates = null) {
+  const R = SCENIC_RULES;
+  const own = (Array.isArray(rates) ? rates : []).filter((r) => isNum(r) && r >= R.handMin - 1e-6 && r <= R.handMax + 1e-6);
+  const list = (own.length > 1 ? own : [...R.handRates]).sort((a, b) => a - b);
+  const at = snapRate(isNum(current) ? current : 1, list);
+  const i = list.indexOf(at) + (dir < 0 ? -1 : 1);
+  return i >= 0 && i < list.length ? list[i] : null;
+}
+
+/**
+ * A rate set by hand as the Video page shows it: "−25 %" · "Normal" (1×) · "+50 %" (the change from normal speed).
+ * @param {number|null} rate
+ * @returns {{ key: string, params: object }}
+ */
+export function handRateCopy(rate) {
+  const pct = isNum(rate) ? Math.round((rate - 1) * 100) : 0;
+  if (pct === 0) return { key: 'video.hand.normal', params: {} };
+  return { key: 'video.hand.pct', params: { pct: `${pct > 0 ? '+' : MINUS}${Math.abs(pct)}` } };
+}
+
 // ---- play or pause ------------------------------------------------------------------------------------------------
 
 /**
@@ -301,7 +336,7 @@ export function videoVolume({ muted, speaking }) {
  * @returns {{ key: string, params: object } | null}
  */
 export function statusOf({ ready, error = null, ended = false, state, pauseReason = null, play, rate = null,
-  single = false, small = false }) {
+  single = false, small = false, hand = false }) {
   if (small) return { key: 'video.small', params: {} };
   if (error) return null;
   if (!ready) return { key: 'video.loading', params: {} };
@@ -309,6 +344,8 @@ export function statusOf({ ready, error = null, ended = false, state, pauseReaso
   if (state === 'paused' && pauseReason === 'manual') return { key: 'video.paused', params: {} };
   if (!play) return { key: 'video.pedal', params: {} };
   if (single) return { key: 'video.single', params: {} };
+  // 2.10.0: a speed set by hand says so ("Playing at 1.25× — set by you")
+  if (hand) return { key: 'video.hand.playing', params: { rate: fmtRate(isNum(rate) ? rate : 1) } };
   if (!isNum(rate) || Math.abs(rate - 1) < 1e-6) return { key: 'video.playing', params: {} };
   return { key: 'video.playingRate', params: { rate: fmtRate(rate) } };
 }
@@ -336,7 +373,8 @@ export class ScenicController {
 
   /**
    * @param {{ now: number, state: string, pauseReason?: string|null, cadence?: number|null, power?: number|null,
-   *   speedKmh?: number|null, refKmh?: number|null, hidden?: boolean, small?: boolean, muted?: boolean,
+   *   speedKmh?: number|null, refKmh?: number|null, handRate?: number|null, hidden?: boolean, small?: boolean,
+   *   muted?: boolean,
    *   speaking?: boolean, player: { ready: boolean, state?: number|null, rate?: number|null, rates?: number[]|null,
    *   error?: string|null, ended?: boolean } }} s hidden: the page is hidden; small: the window has no room for the
    *   player (the page hides it)
@@ -346,6 +384,7 @@ export class ScenicController {
   step(s) {
     const R = this.rules;
     const p = s.player ?? { ready: false };
+    const hand = isNum(s.handRate) && s.handRate > 0;
     const was = this.ped;
     this.ped = pedalling({ cadence: s.cadence, power: s.power }, this.ped);
     // the speed of this stretch of pedalling only: a start (or a restart) uses its own speed, not the stop before it
@@ -370,7 +409,9 @@ export class ScenicController {
       }
       if (play) {
         const speed = this.speeds.length ? this.speeds.reduce((a, x) => a + x.v, 0) / this.speeds.length : null;
-        rate = this.governor.next(s.now, rateFor(speed, s.refKmh), p.rates, p.rate);
+        // 2.10.0: a rate set by hand replaces the ride speed's (a change applies at once: the page resets the governor)
+        const ratio = hand ? s.handRate : rateFor(speed, s.refKmh);
+        rate = this.governor.next(s.now, ratio, p.rates, p.rate);
       }
       const v = videoVolume({ muted: s.muted !== false, speaking: s.speaking === true });
       if (v !== null && v !== this.volume) volume = v;
@@ -380,7 +421,7 @@ export class ScenicController {
     const single = Array.isArray(p.rates) && p.rates.filter((r) => isNum(r) && r > 0).length === 1;
     const status = statusOf({ ready: p.ready === true, error: p.error, ended: p.ended, state: s.state,
       pauseReason: s.pauseReason, play, rate: this.governor.rate ?? p.rate, single: p.ready === true && single,
-      small: s.small === true });
+      small: s.small === true, hand });
     return { play, command, rate, volume, status };
   }
 }

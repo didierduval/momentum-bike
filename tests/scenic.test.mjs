@@ -834,7 +834,8 @@ test('wiring: the chip on Ride home, the Video page in the live view, the ride m
   assert.match(live, /video\?\.update\(st, env\);/);
   assert.match(live, /if \(videoWanted\(ctx\.settings\) !== !!video\) setTimeout\(\(\) => \{ if \(!dead\) remount\?\.\(\); \}, 0\);/);
   const sheets = read('js/ui/live-sheets.js');
-  assert.match(sheets, /const rows = \[riding && lock, paused && goal, strap, video, sounds\.row/);
+  // 2.10.0: Race each lap after the video row (not on a workout ride)
+  assert.match(sheets, /const rows = \[riding && lock, paused && goal, strap, video, !workoutRide && lapRace, sounds\.row/);
   const sw = read('sw.js');
   for (const f of ['js/ride/scenic.js', 'js/ui/scenic.js', 'js/ui/scenic-player.js']) assert.ok(sw.includes(`'./${f}'`), f);
   // the pure module stays pure; the player module does nothing at import time

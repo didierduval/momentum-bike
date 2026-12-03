@@ -8,10 +8,11 @@
 
 import * as dom from './dom.js';
 import { t } from './strings.js';
-import { fmtSigned } from '../core/format.js';
+import { fmtSigned, isNum } from '../core/format.js';
 import { isVideoId } from '../core/settings.js';
 import {
-  ScenicController, YT_STATE, errorKind, hudMetrics, messageFor, parseVideoLink, refRange, refShown, refStored,
+  ScenicController, YT_STATE, errorKind, handRateCopy, handRateStep, hudMetrics, messageFor, parseVideoLink, refRange,
+  refShown, refStored,
   videoListing, videoWanted, withTitle, withVideo, withoutVideo,
 } from '../ride/scenic.js';
 import { PLAYER_TIMEOUT_MS, createPlayer, loadYouTubeApi } from './scenic-player.js';
@@ -262,7 +263,7 @@ export function openVideoSheet(ctx, { toasts = false, onClose, openSheet = dom.s
 // ---- the live Video page (UX §5.2.11, §7.34) ---------------------------------------------------------------------
 
 /** What a remount of the live view keeps: the ride, its video, where it was and whether the sound was on. */
-const memo = { startedAt: null, videoId: null, time: 0, sound: false };
+const memo = { startedAt: null, videoId: null, time: 0, sound: false, hand: null };   // 2.10.0 hand: a rate by hand
 
 /**
  * The live Video page while the ride has a video (settings.scenic.videoId), else null. `makeTile(metric)` makes a
@@ -277,7 +278,7 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
   if (!videoWanted(ctx?.settings)) return null;
   const rec = ctx.recorder;
   const startedAt = rec?.startedAt ?? null;
-  if (memo.startedAt !== startedAt) Object.assign(memo, { startedAt, videoId: null, time: 0, sound: false });
+  if (memo.startedAt !== startedAt) Object.assign(memo, { startedAt, videoId: null, time: 0, sound: false, hand: null });
   let videoId = ctx.settings.scenic.videoId;
   if (memo.videoId !== videoId) Object.assign(memo, { videoId, time: 0 });
 
@@ -305,11 +306,22 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
   const sound = h('button', { class: 'chip scenic__sound', type: 'button', 'aria-pressed': String(memo.sound),
     'aria-label': t('video.soundAria') }, icon('volume'), t('video.sound'));
   const bar = h('div', { class: 'scenic__bar' }, status, sound);
+  // 2.10.0 video speed by hand: − / + set the speed yourself (half … double), Auto follows your speed again
+  const slower = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('video.hand.slower'),
+    dataset: { fk: 'video-slower' } }, icon('minus'));
+  const faster = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('video.hand.faster'),
+    dataset: { fk: 'video-faster' } }, icon('plus'));
+  const handValue = h('span', { class: 'scenic__hand-value', 'aria-live': 'polite' });
+  const auto = h('button', { class: 'chip scenic__auto', type: 'button', 'aria-pressed': 'true',
+    dataset: { fk: 'video-auto' } }, t('video.hand.autoChip'));
+  const speedRow = h('div', { class: 'scenic__speed' },
+    h('span', { class: 'scenic__speed-label' }, t('video.hand.label')),
+    h('div', { class: 'num-stepper scenic__hand' }, slower, handValue, faster), auto);
   const tiles = typeof makeTile === 'function'
     ? hudMetrics(slots).map((metric) => makeTile(metric)).filter((tile) => tile?.el) : [];
   const hud = h('div', { class: 'scenic__hud' }, h('div', { class: 'scenic__tiles' }, tiles.map((tile) => tile.el)));
   const el = h('div', { class: 'ride__page scenic', dataset: { page: 'video' } },
-    h('div', { class: 'scenic__wrap' }, screen, bar, hud));
+    h('div', { class: 'scenic__wrap' }, screen, bar, speedRow, hud));
 
   // ---- the screen: the player, or a message (an error, the end; before the player exists just the icon — the
   // status line says "Loading the video…") ----
@@ -452,7 +464,8 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
     const out = controller.step({
       now: Date.now(), state: stats.state ?? rec?.state, pauseReason: rec?.pauseReason ?? null,
       cadence: stats.cadence ?? null, power: stats.power3s ?? stats.power ?? null, speedKmh: stats.speed ?? null,
-      refKmh: ctx.settings?.scenic?.refKmh ?? null, hidden: globalThis.document?.visibilityState === 'hidden',
+      refKmh: ctx.settings?.scenic?.refKmh ?? null, handRate: memo.hand,
+      hidden: globalThis.document?.visibilityState === 'hidden',
       small: screen.getClientRects().length === 0,   // the page hid the screen: no room for a 200 × 200 px player
       muted: !memo.sound, speaking: speaking(),
       player: { ready, state: ready ? p.state() : null, rate: ready ? p.rate() : null, rates: ready ? p.rates() : null,
@@ -469,14 +482,43 @@ export function createVideoPage(ctx, { slots = null, makeTile = null } = {}) {
     const key = out.status ? `${out.status.key}|${out.status.params?.rate ?? ''}` : '';
     if (key !== statusKey) {
       statusKey = key;
+      showHand();   // the player's own rates are known once it is ready
       statusText.textContent = out.status ? t(out.status.key, out.status.params) : '';
       const playing = out.status?.key === 'video.playing' || out.status?.key === 'video.playingRate'
+        || out.status?.key === 'video.hand.playing'
         || out.status?.key === 'video.single';
       setIcon(statusIc, playing ? 'play-circle' : 'pause');
       if (out.status) statusIc.removeAttribute('hidden');
       else statusIc.setAttribute('hidden', '');   // an error: the screen's message says it all
     }
   }
+
+  // ---- 2.10.0 video speed by hand ----
+  const showHand = () => {
+    const hand = isNum(memo.hand);
+    const c = hand ? handRateCopy(memo.hand) : { key: 'video.hand.auto', params: {} };
+    handValue.textContent = t(c.key, c.params);
+    auto.setAttribute('aria-pressed', String(!hand));
+    const rates = st.ready ? st.player?.rates?.() : null;
+    const now = memo.hand ?? controller.governor.rate ?? 1;
+    slower.disabled = handRateStep(now, -1, rates) === null;
+    faster.disabled = handRateStep(now, 1, rates) === null;
+  };
+  const setHand = (rate) => {
+    memo.hand = rate;
+    controller.governor.reset();   // the new speed applies at once, not after the 2 s between automatic changes
+    showHand();
+  };
+  const stepHand = (dir) => {
+    const rates = st.ready ? st.player?.rates?.() : null;
+    const from = memo.hand ?? controller.governor.rate ?? (st.ready ? st.player?.rate?.() : null) ?? 1;
+    const next = handRateStep(from, dir, rates);
+    if (next !== null) setHand(next);
+  };
+  slower.addEventListener('click', () => stepHand(-1));
+  faster.addEventListener('click', () => stepHand(1));
+  auto.addEventListener('click', () => { if (isNum(memo.hand)) setHand(null); });
+  showHand();
 
   // ---- sound, hidden page, network, a video changed from the ride menu ----
   sound.addEventListener('click', () => {

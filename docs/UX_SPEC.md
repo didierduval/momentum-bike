@@ -6524,6 +6524,14 @@ The card on Ride home (`js/ui/coach-card.js`) and the reasons `js/ride/coach.js`
 | `video.playing` | Playing at normal speed |
 | `video.playingRate` | Playing at {rate}× |
 | `video.single` | This video plays at one speed only. |
+| `video.hand.label` | Speed |
+| `video.hand.auto` | Follows you |
+| `video.hand.autoChip` | Auto |
+| `video.hand.normal` | Normal |
+| `video.hand.pct` | {pct} % |
+| `video.hand.slower` | Video slower |
+| `video.hand.faster` | Video faster |
+| `video.hand.playing` | Playing at {rate}×, set by you |
 | `video.ended` | The video has ended. |
 | `video.small` | Make the window taller to see the video. |
 | `video.again` | Play again |
@@ -7606,6 +7614,20 @@ empty line, the change note, the toast, the file name, each event's title "{name
 exercises in Your own exercises.", the file's refusals: too big, unreadable, a backup, no link; and Restore's "This
 is a shared workout, not a backup."). FR *tu*
 (« Rappels de séance », « Ajouter à l’agenda »), DE *du* („Workout-Erinnerungen“, „In den Kalender“). Rules: §7.51.
+
+### 9.42 Alert laps, race a lap, video speed by hand (2.10.0)
+Keys `set.alerts.lap.*` (the Time alert and Distance alert sheets' switch "Also start a new lap", off by default, its
+line "Each alert then starts a new lap, as if you tapped Lap." and the row's "· new lap"), `lapRace.*` (the ride
+menu's "Race each lap" and its sheet: Off · The last lap · The fastest lap; the Laps page's chip "Race a lap" /
+"Racing the last lap" / "Racing the fastest lap", "The race starts with the next lap." and the live words "0.12 km
+ahead of lap 2" · "+0:14", "… behind lap 2", "Side by side with lap 2", "Lap 2 ended here"; the hero's chip says it
+short: "Lap 2 +0.12 km", "Lap 2 level"), `explain.lapRace.*` (the
+chip's long-press) and `video.hand.*` (§9.19: the Video page's "Speed − Follows you + Auto" row). Rules: an alert
+that starts a lap closes it on the alert's own boundary (k × its interval from the ride start, as the alert itself),
+never a second lap within 3 s; a lap races only a finished lap of ≥ 30 s moving with a distance, the fastest being
+the best average speed; the hero's chip shows the race against a past ride first, else the lap race; a video speed
+set by hand (half to double, the player's own steps) plays whatever the ride speed, still only while you pedal, until
+Auto, for this ride only. FR *tu* (« Course à chaque tour »), DE *du* („Rennen gegen eine Runde“).
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

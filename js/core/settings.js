@@ -54,12 +54,14 @@ export const DEFAULT_SETTINGS = deepFreeze({
     // (js/core/my-plans.js weekToPlan) and clears it
     week: [null, null, null, null, null, null, null],
   },
-  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
+  // 2.10.0: lapRace 'off' | 'last' | 'fastest' — the lap in progress races the last or the fastest lap of the ride
+  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off' },
   // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
+  // 2.10.0: timeLap / distanceLap — that alert also starts a new lap
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
-    vibrate: true, notify: false },
+    vibrate: true, notify: false, timeLap: false, distanceLap: false },
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
   // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette).
   // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
@@ -398,6 +400,9 @@ export function reminderTime(v) {
   return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
+/** 2.10.0: what the lap in progress races (settings.ride.lapRace). */
+export const LAP_RACES = Object.freeze(['off', 'last', 'fastest']);
+
 function buildRide(r) {
   const D = DEFAULT_SETTINGS.ride;
   return {
@@ -406,6 +411,7 @@ function buildRide(r) {
     autoLapKm: listed(r.autoLapKm, LIMITS.autoLapKm, D.autoLapKm),
     autoLapMin: listed(r.autoLapMin, LIMITS.autoLapMin, D.autoLapMin),
     autoLock: bool(r.autoLock, D.autoLock),
+    lapRace: oneOf(r.lapRace, LAP_RACES, D.lapRace),
   };
 }
 
@@ -434,6 +440,8 @@ function buildAlerts(a) {
     voice: bool(a.voice, D.voice),
     vibrate: bool(a.vibrate, D.vibrate),
     notify: bool(a.notify, D.notify),
+    timeLap: bool(a.timeLap, D.timeLap),
+    distanceLap: bool(a.distanceLap, D.distanceLap),
   };
 }
 

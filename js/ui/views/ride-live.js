@@ -17,10 +17,10 @@ import { TILE_SLOTS, statKey } from '../../ride/slots.js';
 import { vibrate } from '../feedback.js';
 import {
   act, bindStepper, isEstimated, kcalMayBeEstimated, loadSheets, lockOn, metricDisplay, noDataSeconds, openExplain,
-  openKnobPicker, openPausedSheet, openRideMenu, setLock, watchLink,
+  openKnobPicker, openLapRaceSheet, openPausedSheet, openRideMenu, setLock, watchLink,
 } from '../live-sheets.js';
 import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workouts (UX §5.2.10, §7.24)
-import { createRaceChip, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
+import { createRaceChip, lapRaceModel, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
 import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
 import { isActivationEvent, trackHistoryGestures } from '../back-guard.js';   // 2.0: moved there (D36)
 
@@ -1327,8 +1327,17 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const sCad = stat('avgCadence', 'label.avgCadence');
     const sHr = stat('avgHr', 'label.avgHr');
     const sDist = stat('distance', 'label.distance');
+    // 2.10.0 race a lap: what this lap races (a tap picks Off / the last lap / the fastest lap) and how it stands
+    const raceText = h('span');
+    const racePick = h('button', { class: 'chip lapcard__pick', type: 'button', dataset: { fk: 'lap-race' } },
+      dom.icon('flag'), raceText);
+    const raceLine = h('p', { class: 'lapcard__race', hidden: true });
+    racePick.addEventListener('click', () => {
+      track('lapRace', openLapRaceSheet(ctx));
+    });
     const card = h('section', { class: 'lapcard card' }, h('header', { class: 'lapcard__head' }, lapTitle, lapStarted), lapTime,
-      h('div', { class: 'lapcard__stats' }, sPower.el, sCad.el, sHr.el, sDist.el));
+      h('div', { class: 'lapcard__stats' }, sPower.el, sCad.el, sHr.el, sDist.el),
+      h('div', { class: 'lapcard__racing' }, racePick, raceLine));
     const headCells = tList('laps.col', { units: units() }).map((c) => h('th', null, c));
     const tbody = h('tbody');
     const table = h('table', { class: 'table table--laps', hidden: true }, h('thead', null, h('tr', null, headCells)), tbody);
@@ -1385,6 +1394,18 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       const every = autoLapEvery(frozen, e.units);
       // 1.3 guided workouts: a workout ride's laps are its steps (auto lap waits)
       setText(note, st.workout ? t('wo.laps') : every ? t('laps.autoNote', { every }) : t('laps.manualNote'));
+      // 2.10.0 race a lap (not on a workout ride)
+      const mode = ctx.settings?.ride?.lapRace ?? 'off';
+      show(racePick.parentElement, !st.workout);
+      setText(raceText, t(`lapRace.pick.${mode === 'last' || mode === 'fastest' ? mode : 'off'}`));
+      racePick.classList.toggle('is-on', mode !== 'off');
+      const m = mode === 'off' || st.workout ? null : lapRaceModel(ctx, e.units);
+      show(raceLine, mode !== 'off' && !st.workout);
+      raceLine.className = ['lapcard__race', m && `lapcard__race--${m.look}`].filter(Boolean).join(' ');
+      if (mode !== 'off') {
+        const aux = m?.aux ? m.aux.text ?? t(m.aux.key, m.aux.params ?? {}) : '';
+        setText(raceLine, m ? [t(m.main.key, m.main.params), aux].filter(Boolean).join(' · ') : t('lapRace.wait'));
+      }
     }
 
     return { el, update };
@@ -1685,6 +1706,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         return r.pct === null ? null : { value: String(r.pct), unit: '%' };
       }
       if (metric === 'race') return raceExplainValue(ctx, units());   // 1.4 the race chip
+      if (metric === 'lapRace') return raceExplainValue(ctx, units(), { lap: true });   // 2.10.0 race a lap
       return metricDisplay(metric, st, { units: units(), levels: frozen.levels });
     };
     track('explain', openExplain(ctx, metric, { estimated: isEstimated(metric, sources, lastStats?.hrCoverage), getValue,

@@ -14,6 +14,7 @@ import { effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, valid
 import { slotMetricFor, swapLayout } from '../ride/slots.js';
 import { vibrate } from './feedback.js';
 import { floatingRow } from './floating-pip.js';   // 1.5 floating numbers: the ride menu's row (UX §7.33, D29)
+import { choiceGroup } from './controls.js';   // 2.10.0 race a lap: its three choices
 
 /** Timings and thresholds of the paused sheet (UX §5.2.8, §7.4–7.6). */
 export const PAUSE_RULES = Object.freeze({
@@ -1056,6 +1057,8 @@ export function openRideMenu(ctx) {
     if (typeof mod?.openVideoSheet === 'function') mod.openVideoSheet(ctx);   // its sheet replaces this menu
     else close('video');
   }), { chev: true });
+  // 2.10.0 race a lap: the lap in progress against the last or the fastest lap (its sheet replaces this menu)
+  const lapRace = menuRow('flag', t('lapRace.menu'), later(() => openLapRaceSheet(ctx)), { chev: true });
   const sounds = switchRow('volume', t('menu.sounds'), () => settings().feedback?.sounds === true,
     (on) => act(ctx, 'saveSettings', { feedback: { sounds: on } }));
   const voice = switchRow('voice', t('menu.voice'), () => settings().feedback?.voice === true,
@@ -1081,7 +1084,8 @@ export function openRideMenu(ctx) {
   const sync = () => {
     const riding = rec?.state === 'riding';
     const paused = rec?.state === 'paused';
-    const rows = [riding && lock, paused && goal, strap, video, sounds.row, voice.row, full?.row, floating.row, diag,
+    const workoutRide = rec?.goal?.type === 'workout';   // a workout ride's laps are its steps
+    const rows = [riding && lock, paused && goal, strap, video, !workoutRide && lapRace, sounds.row, voice.row, full?.row, floating.row, diag,
       paused && discard];
     list.replaceChildren(...rows.filter(Boolean));
     sounds.sync();
@@ -1100,5 +1104,25 @@ export function openRideMenu(ctx) {
     globalThis.document.addEventListener('fullscreenchange', sync);
     offs.push(() => globalThis.document.removeEventListener('fullscreenchange', sync));
   }
+  return close;
+}
+
+/**
+ * 2.10.0 race a lap: Off · The last lap · The fastest lap (settings.ride.lapRace, kept for the next rides). A pick
+ * saves and closes; the live chip and the Laps page show the race from the next render.
+ * @param {object} ctx
+ * @returns {(reason?: string) => void} close
+ */
+export function openLapRaceSheet(ctx) {
+  const now = ctx?.settings?.ride?.lapRace ?? 'off';
+  let close = () => {};
+  const lead = h('p', { class: 'sheet__lead', id: 'lap-race-lead' }, t('lapRace.lead'));
+  const g = choiceGroup({ labelledBy: 'lap-race-lead', value: now,
+    options: ['off', 'last', 'fastest'].map((v) => ({ value: v, title: t(`lapRace.opt.${v}`), sub: t(`lapRace.opt.${v}Sub`) })),
+    onPick: (v) => {
+      act(ctx, 'saveSettings', { ride: { lapRace: v } });
+      close('done');
+    } });
+  close = dom.sheet([lead, g.el], { title: t('lapRace.title'), cls: 'sheet--lap-race' });
   return close;
 }

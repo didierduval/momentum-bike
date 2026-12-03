@@ -246,7 +246,7 @@ test('AlertTracker: plain LiveStats work too, a demo ride alerts like any other,
 
 test('settings.alerts: defaults, validation, and alertConfig() in canonical units', () => {
   assert.deepEqual(DEFAULT_SETTINGS.alerts, { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null,
-    screen: true, sound: true, voice: false, vibrate: true, notify: false });
+    screen: true, sound: true, voice: false, vibrate: true, notify: false, timeLap: false, distanceLap: false });
   const a = (alerts) => mergeSettings({ alerts }).alerts;
   assert.deepEqual(a({ timeMin: 0 }).timeMin, 1);
   assert.deepEqual(a({ timeMin: 500 }).timeMin, 120);

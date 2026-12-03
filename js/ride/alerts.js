@@ -51,6 +51,18 @@ export function alertConfig(settings) {
 }
 
 /**
+ * 2.10.0: the alerts that also start a new lap (settings.alerts.timeLap / distanceLap): each interval in seconds /
+ * metres, or null when that alert is off or makes no lap. The recorder reads it on every sample, like the alerts.
+ * @param {object|null} settings
+ * @returns {{ timeSec: number|null, distanceM: number|null }}
+ */
+export function alertLapConfig(settings) {
+  const cfg = alertConfig(settings);
+  const a = settings?.alerts ?? {};
+  return { timeSec: a.timeLap === true ? cfg.timeSec : null, distanceM: a.distanceLap === true ? cfg.distanceM : null };
+}
+
+/**
  * The boundary maths (UX §7.19): which multiples of each interval — counted from the ride start — a step from `prev`
  * to `cur` reached, i.e. the latest k × interval with prev < k × interval ≤ cur. One value per interval even when the
  * step passed several (after a gap); null when the interval is off, nothing moved (paused) or no boundary was passed.

@@ -480,3 +480,74 @@ export function raceResultCopy(race, { units = 'metric', you = null, ghost = nul
   }
   return { outcome, title, sub, value: outcome === 'level' ? DASH : gap ?? DASH };
 }
+
+// ---- 2.10.0 race a lap: the lap in progress against the last or the fastest lap of this ride --------------------
+
+/** Rules of the lap race (tests assert them). */
+export const LAP_RACE_RULES = Object.freeze({
+  minSec: 30,   // a lap is raced only with at least 30 s of moving time and some distance (no accidental double tap)
+});
+
+/**
+ * A lap's track (movingTrack() of its samples), its distance counted from the lap's start: the same moving seconds
+ * and distances the ghost race uses, so raceStatus() compares two laps exactly as it compares two rides.
+ * @param {object|null} streams the ride's Streams (recorder.streams)
+ * @param {number} startIdx the lap's first sample
+ * @param {number|null} [endIdx] after its last sample (null: the lap in progress)
+ * @returns {{ dist: number[], sec: number, end: number } | null}
+ */
+export function lapTrack(streams, startIdx, endIdx = null) {
+  if (!streams || typeof streams !== 'object') return null;
+  const n = streamLength(streams);
+  const a = Math.min(n, Math.max(0, Number.isInteger(startIdx) ? startIdx : 0));
+  const b = Math.min(n, Math.max(a, Number.isInteger(endIdx) ? endIdx : n));
+  const distance = Array.isArray(streams.distance) ? streams.distance : [];
+  let base = 0;   // the ride distance before the lap (cumulative; a corrupt sample never takes it back)
+  for (let i = 0; i < a; i += 1) if (isNum(distance[i]) && distance[i] > base) base = distance[i];
+  const slice = {};
+  for (const key of ['cadence', 'power', 'speed']) if (Array.isArray(streams[key])) slice[key] = streams[key].slice(a, b);
+  slice.distance = distance.slice(a, b).map((d) => (isNum(d) ? Math.max(0, d - base) : d));
+  slice.t = Array.from({ length: b - a }, (_, k) => k);
+  return movingTrack(slice);
+}
+
+/**
+ * The lap the lap in progress races: 'last' the latest finished lap, 'fastest' the finished lap with the highest
+ * average speed (distance ÷ moving time; the earlier one on a tie). Only laps of ≥ 30 s moving with a distance count
+ * (an earlier usable lap stands in for a too-short last one). Null when off or no finished lap is usable yet.
+ * @param {object[]} laps recorder.lapStats() (the last one is the lap in progress)
+ * @param {'off'|'last'|'fastest'} mode settings.ride.lapRace
+ * @returns {number|null} the raced lap's index (its number)
+ */
+export function racedLap(laps, mode) {
+  if (mode !== 'last' && mode !== 'fastest') return null;
+  const done = (Array.isArray(laps) ? laps.slice(0, -1) : [])
+    .filter((l) => isNum(l?.index) && isNum(l.movingSec) && l.movingSec >= LAP_RACE_RULES.minSec
+      && isNum(l.distanceM) && l.distanceM > 0);
+  if (!done.length) return null;
+  if (mode === 'last') return done[done.length - 1].index;
+  let best = done[0];
+  for (const l of done) if (l.distanceM / l.movingSec > best.distanceM / best.movingSec + EPS) best = l;
+  return best.index;
+}
+
+/**
+ * The lap race's words (the ghost race's look, raceChipModel): "0.12 km ahead of lap 2" + "+0:14" / "… behind lap 2" /
+ * "Level with lap 2"; once the lap in progress has ridden longer than the raced lap: the gap where that lap ended,
+ * then "Lap 2 ended here". `short` (the hero's chip, a narrow place): "Lap 2 +0.12 km" / "Lap 2 −0.12 km" /
+ * "Lap 2 level".
+ * @param {ReturnType<typeof raceStatus>} status raceStatus(lapTrack(raced lap), lapTrack(lap in progress))
+ * @param {{ units?: 'metric'|'imperial', lap: number, short?: boolean }} opts lap: the raced lap's number
+ */
+export function lapRaceChipModel(status, { units = 'metric', lap, short = false } = {}) {
+  const m = raceChipModel(status, { units });
+  if (!m || m.phase === 'done') return null;
+  const level = m.main.key === 'race.level';
+  const sign = m.look === 'behind' ? MINUS : '+';
+  const main = short
+    ? (level ? { key: 'lapRace.shortLevel', params: { n: lap } }
+      : { key: 'lapRace.short', params: { n: lap, gap: `${sign}${m.main.params.distance}` } })
+    : { key: { 'race.ahead': 'lapRace.ahead', 'race.behind': 'lapRace.behind', 'race.level': 'lapRace.level' }[m.main.key],
+      params: { ...m.main.params, n: lap } };
+  return m.phase === 'stopped' ? { ...m, main, aux: { key: 'lapRace.ended', params: { n: lap } } } : { ...m, main };
+}

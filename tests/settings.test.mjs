@@ -41,10 +41,12 @@ const V2_DEFAULTS = {
     strengthDays: 2,   // 2.1 strength days a week (PLAN §3.8, D38)
     week: [null, null, null, null, null, null, null],   // 2.4 My week (CONTRACT_CHANGES §1.8)
   },
-  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
+  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false,
+    lapRace: 'off' },   // 2.10.0 race a lap (tests/rides-2-10.test.mjs)
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
-    vibrate: true, notify: false },   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
+    vibrate: true, notify: false,   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
+    timeLap: false, distanceLap: false },   // 2.10.0 alerts that start a lap
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
     zoneColors: 'standard',   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
     figures: 'animated' },    // 2.0 exercise pictures (D37)
@@ -101,10 +103,10 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       week: [{ type: 'strength', id: 'st-core-10' }, null, { type: 'ride', sec: 1800 }, null,
         { type: 'bike', id: 'steady-30' }, { type: 'strength', id: 'sw-sam1' }, null],
     },
-    ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true },
+    ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true, lapRace: 'fastest' },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
-      vibrate: false, notify: true },
+      vibrate: false, notify: true, timeLap: true, distanceLap: false },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
       zoneColors: 'cb', figures: 'still' },
     bike: {
