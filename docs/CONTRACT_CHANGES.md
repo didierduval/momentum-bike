@@ -304,10 +304,14 @@ Combo = { id: 'cm-…', name: string (≤ 40), parts: WeekItem[] (≤ 8; 2 or mo
 ```
 A part is a WHAT of §1.8 (`validateWeekItem`): `{ type: 'strength', id }`, `{ type: 'bike', id }` or
 `{ type: 'ride', sec }`, stored by id (a workout changed later runs as it is then; one deleted later blocks Start).
+**2.4.3:** a WHAT can also be `{ type: 'session', id: 'cm-…' }` — a My plans entry (never a session's part; an older
+app drops such an entry). The plan's lookups gain `session(id)`; the entry is done when the day's records hold one
+run (`combo.id`) with that `combo.sid` and all `count` parts; sharing a plan (kind `m`) leaves session entries out.
 
 **The record's part link.** Each part of a run is saved as its own record (a ride, a strength workout) with
 ```js
-record.combo = { id: 'run-…', index: 0…count-1, count: 2–8, name: string }   // the run's id, not the session's
+record.combo = { id: 'run-…', index: 0…count-1, count: 2–8, name: string,   // the run's id, not the session's
+                 sid: 'cm-…' }                                                 // 2.4.3: the session's id
 ```
 set by `ctx.combo.tag(record)` in `persistRide` / `persistStrength` just before the write, when the run cursor is on
 that part (phase 'part', the record's kind matches, started once the part began). `activity.comboKey` /

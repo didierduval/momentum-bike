@@ -280,14 +280,16 @@ export function validateWeek(week) {
 }
 
 /**
- * One planned item (a My week day, 2.4.1 a My plans entry's WHAT): `{ type: 'strength'|'bike', id }` or
- * `{ type: 'ride', sec }` (300–14 400 s, step 300); anything else null. Never throws.
+ * One planned item (a My week day, 2.4.1 a My plans entry's WHAT): `{ type: 'strength'|'bike', id }`,
+ * `{ type: 'ride', sec }` (300–14 400 s, step 300) or, from 2.4.3, `{ type: 'session', id }` (a session of
+ * kv 'library'.combos; a session's own parts never are one: js/core/combo.js); anything else null. Never throws.
  * @param {unknown} x
- * @returns {null|{ type: 'strength'|'bike', id: string }|{ type: 'ride', sec: number }}
+ * @returns {null|{ type: 'strength'|'bike'|'session', id: string }|{ type: 'ride', sec: number }}
  */
 export function validateWeekItem(x) {
   if (!isPlainObject(x)) return null;
-  if ((x.type === 'strength' || x.type === 'bike') && typeof x.id === 'string' && WEEK_ID_RE.test(x.id)) {
+  if ((x.type === 'strength' || x.type === 'bike' || x.type === 'session') && typeof x.id === 'string'
+    && WEEK_ID_RE.test(x.id)) {
     return { type: x.type, id: x.id };
   }
   if (x.type === 'ride' && isNum(x.sec)) {

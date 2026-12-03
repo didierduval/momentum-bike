@@ -370,6 +370,7 @@ export function weekToPlan(week, { now, name, taken = [], names = [] }) {
  * @typedef {{
  *   strength?: (id: string) => object|null,   // a strength workout by id: the built-in ones and your own
  *   bike?: (id: string) => object|null,       // a bike workout by id: the library's and your own
+ *   session?: (id: string) => object|null,    // 2.4.3: a session by id (kv 'library'.combos)
  *   bikeOn?: boolean,                         // settings.activities.bike !== false
  * }} Lookups
  * @typedef {WeekItem & { workout: object|null }} LiveItem  an item that still stands, with its workout (null for a ride)
@@ -381,11 +382,17 @@ export function weekToPlan(week, { now, name, taken = [], names = [] }) {
  * @param {Lookups} lookups
  * @returns {LiveItem|null}
  */
-export function liveItem(item, { strength, bike, bikeOn = true } = {}) {
+export function liveItem(item, { strength, bike, session, bikeOn = true } = {}) {
   if (!isObj(item)) return null;
   if (item.type === 'strength') {
     const w = typeof strength === 'function' ? strength(item.id) : null;
     return w ? { type: 'strength', id: item.id, workout: w } : null;
+  }
+  if (item.type === 'session') {   // 2.4.3: a session (its `workout` is the session); with a bike part, needs the bike
+    const c = typeof session === 'function' ? session(item.id) : null;
+    if (!isObj(c) || !Array.isArray(c.parts) || !c.parts.length) return null;
+    if (!bikeOn && c.parts.some((p) => p?.type !== 'strength')) return null;
+    return { type: 'session', id: item.id, workout: c };
   }
   if (!bikeOn) return null;
   if (item.type === 'ride') return isNum(item.sec) && item.sec > 0 ? { type: 'ride', sec: item.sec, workout: null } : null;
@@ -418,6 +425,16 @@ export function itemDone(item, records, now) {
       const total = workoutSec(r.goal.workout);
       return !(total > 0) || moving(r) + 1e-6 >= total * DONE_PCT;
     });
+  }
+  if (item.type === 'session') {   // 2.4.3: one run of that session with every part saved today
+    const runs = new Map();
+    for (const r of today) {
+      const c = r.combo;
+      if (!isObj(c) || c.sid !== item.id || typeof c.id !== 'string' || !Number.isInteger(c.count)) continue;
+      if (!runs.has(c.id)) runs.set(c.id, { count: c.count, parts: new Set() });
+      runs.get(c.id).parts.add(c.index);
+    }
+    return [...runs.values()].some((run) => run.count > 0 && run.parts.size >= run.count);
   }
   return false;
 }
@@ -527,10 +544,11 @@ export function upNext({ plans, records, now, lookups = {}, patternOf } = {}) {
 
 // ---- the entry sheet's values -------------------------------------------------------------------------------------
 
-/** A WHAT as one string (the sheet's select values): 's:<id>', 'b:<id>', 'r:<sec>'; '' for nothing. */
+/** A WHAT as one string (the sheet's select values): 's:<id>', 'b:<id>', 'r:<sec>', 'c:<id>' (2.4.3 a session). */
 export function itemValue(item) {
   if (!isObj(item)) return '';
   if (item.type === 'strength') return `s:${item.id}`;
+  if (item.type === 'session') return `c:${item.id}`;
   if (item.type === 'bike') return `b:${item.id}`;
   if (item.type === 'ride' && isNum(item.sec)) return `r:${item.sec}`;
   return '';
@@ -538,9 +556,10 @@ export function itemValue(item) {
 
 /** The WHAT of a select value (itemValue's inverse), validated; null for '' or anything else. */
 export function itemOfValue(value) {
-  const m = /^([sbr]):(.+)$/.exec(typeof value === 'string' ? value : '');
+  const m = /^([sbrc]):(.+)$/.exec(typeof value === 'string' ? value : '');
   if (!m) return null;
   if (m[1] === 's') return validateWeekItem({ type: 'strength', id: m[2] });
+  if (m[1] === 'c') return validateWeekItem({ type: 'session', id: m[2] });
   if (m[1] === 'b') return validateWeekItem({ type: 'bike', id: m[2] });
   return validateWeekItem({ type: 'ride', sec: Number(m[2]) });
 }

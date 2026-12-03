@@ -17,6 +17,7 @@ import {
 import { dayKeyOf } from '../core/activity.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { reminderDays } from './reminders.js';
+import { comboSub } from './combo-run.js';   // 2.4.3: a session in a plan (combo-run.js imports this module back)
 
 /** The view's element helpers (ctx.dom, as the Workouts tab's), else js/ui/dom.js's. */
 export const helpers = (ctx) => ({ h: ctx?.dom?.h ?? domH, icon: ctx?.dom?.icon ?? domIcon });
@@ -31,16 +32,20 @@ export const bikeOn = (ctx) => ctx?.settings?.activities?.bike !== false;
 export const plansOf = (ctx) => ctx?.library?.get?.()?.plans ?? [];
 
 /**
- * The lookups of js/core/my-plans.js: strength workouts (built-in, then your own in kv 'library') and bike workouts
- * (the library's in the rider's language, then settings.training.custom).
+ * The lookups of js/core/my-plans.js: strength workouts (built-in, then your own in kv 'library'), bike workouts
+ * (the library's in the rider's language, then settings.training.custom) and, from 2.4.3, sessions (kv
+ * 'library'.combos).
  * @param {object} ctx
  */
 export function planLookups(ctx) {
-  const own = ctx?.library?.get?.()?.workouts ?? [];
+  const lib = ctx?.library?.get?.() ?? null;
+  const own = lib?.workouts ?? [];
+  const combos = lib?.combos ?? [];
   const custom = Array.isArray(ctx?.settings?.training?.custom) ? ctx.settings.training.custom : [];
   return {
     strength: (id) => strengthWorkoutById(id) ?? own.find((w) => w?.id === id) ?? null,
     bike: (id) => libraryWorkout(id, t) ?? custom.find((w) => w?.id === id) ?? null,
+    session: (id) => combos.find((c) => c?.id === id) ?? null,
     bikeOn: bikeOn(ctx),
   };
 }
@@ -54,6 +59,7 @@ export function itemName(item) {
   if (item.type === 'ride') return t('myplan.ride', { n: Math.round(item.sec / 60) });
   const w = item.workout;
   if (typeof w?.name === 'string' && w.name) return w.name;
+  if (item.type === 'session') return t('combo.untitled');
   return item.type === 'strength' ? t(`sw.${item.id}.name`) : String(item.id ?? '');
 }
 
@@ -122,6 +128,12 @@ export function ruleText(rule) {
 /** A WHAT's name, or why it no longer shows ("Workout not found", "Needs the bike"). */
 export function whatText(ctx, what, lookups = planLookups(ctx)) {
   if (!what) return '';
+  if (what.type === 'session') {   // 2.4.3
+    const c = lookups.session?.(what.id) ?? null;
+    if (!c) return t('combo.notInPlan');
+    if (!lookups.bikeOn && c.parts?.some((p) => p?.type !== 'strength')) return t('myplan.needsBike');
+    return c.name || t('combo.untitled');
+  }
   if (what.type !== 'strength' && !lookups.bikeOn) return t('myplan.needsBike');
   const w = what.type === 'strength' ? lookups.strength(what.id) : what.type === 'bike' ? lookups.bike(what.id) : null;
   if (what.type !== 'ride' && !w) return t('myplan.gone');
@@ -143,14 +155,16 @@ export function planSub(ctx, plan, now = Date.now()) {
 }
 
 /**
- * The WHAT picker: Pick… · strength workouts (built-in, then yours) · rides · bike workouts (no rides and no bike
- * workouts without the bike). A WHAT no longer there keeps its option, so opening an entry never changes it.
+ * The WHAT picker: Pick… · strength workouts (built-in, then yours) · rides · bike workouts · sessions (2.4.3; no
+ * rides, no bike workouts and no session with a bike part without the bike). A WHAT no longer there keeps its option,
+ * so opening an entry never changes it.
  * @param {object} ctx
  * @param {string} value itemValue() of the current WHAT ('' for none)
  * @param {string} id the element id
- * @param {{ minutes?: number[] }} [opts] the ride lengths offered (2.4.2 sessions add 5 and 10 min)
+ * @param {{ minutes?: number[], sessions?: boolean }} [opts] the ride lengths offered (2.4.2 sessions add 5 and 10
+ *   min); sessions: offer the rider's sessions (not inside a session)
  */
-export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES } = {}) {
+export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES, sessions = true } = {}) {
   const { h } = helpers(ctx);
   const lib = ctx.library?.get?.() ?? null;
   const withBike = bikeOn(ctx);
@@ -162,8 +176,10 @@ export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES } = {
   const minutes = [...rides];
   const rideNow = /^r:(\d+)$/.exec(value);
   if (rideNow && !minutes.includes(Number(rideNow[1]) / 60)) minutes.push(Number(rideNow[1]) / 60);
+  const combos = sessions ? (lib?.combos ?? []).filter((c) => c?.id && c.parts?.length
+    && (withBike || c.parts.every((p) => p?.type === 'strength'))) : [];
   const values = new Set(['', ...strength.map((w) => `s:${w.id}`), ...bikes.map((w) => `b:${w.id}`),
-    ...(withBike ? minutes.map((n) => `r:${n * 60}`) : [])]);
+    ...(withBike ? minutes.map((n) => `r:${n * 60}`) : []), ...combos.map((c) => `c:${c.id}`)]);
   return h('select', { class: 'input', id, dataset: { fk: id } },
     option('', t('myplan.pick')),
     !values.has(value) && option(value, t('myplan.gone')),
@@ -171,7 +187,9 @@ export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES } = {
     withBike && h('optgroup', { label: t('myplan.group.ride') },
       minutes.map((n) => option(`r:${n * 60}`, t('myplan.ride', { n })))),
     withBike && bikes.length > 0 && h('optgroup', { label: t('myplan.group.bike') },
-      bikes.map((w) => option(`b:${w.id}`, w.name || w.id))));
+      bikes.map((w) => option(`b:${w.id}`, w.name || w.id))),
+    combos.length > 0 && h('optgroup', { label: t('combo.sec') },
+      combos.map((c) => option(`c:${c.id}`, c.name || t('combo.untitled')))));
 }
 
 /**
@@ -271,6 +289,11 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
       return;
     }
     const item = pick.item;
+    if (item.type === 'session') {   // 2.4.3: the session starts (its first part: the player, or the bike's goal)
+      if (ctx.combo?.start?.(item.workout) === true) st.started = true;
+      else if (!ctx.combo?.active) ctx.ui?.toast?.(t('err.generic'), { kind: 'warn' });
+      return;
+    }
     if (item.type === 'strength') {
       // inside the tap: the player's get-ready voice may play (ctx.train.start unlocks audio)
       const ok = ctx.train?.start?.({ workout: item.workout, from: where === 'home' ? '#/ride' : '#/workouts' }) === true;
@@ -295,6 +318,7 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
   };
 
   const metaOf = (item) => {
+    if (item.type === 'session') return comboSub(ctx, item.workout);   // 2.4.3 "About 15 min · 2 parts"
     if (item.type === 'strength') {
       const row = strengthRow(item.workout, { defaults: ctx.settings?.strength,
         equipment: ctx.library?.get?.()?.equipment ?? null });

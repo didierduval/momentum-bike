@@ -168,7 +168,7 @@ class ComboView {
   openAdd() {
     const { h } = this;
     const ctx = this.ctx;
-    const what = whatSelect(ctx, '', 'combo-what', { minutes: COMBO_RIDE_MINUTES });
+    const what = whatSelect(ctx, '', 'combo-what', { minutes: COMBO_RIDE_MINUTES, sessions: false });
     const err = h('p', { class: 'field__error', role: 'alert' });
     err.hidden = true;
     let close = () => {};

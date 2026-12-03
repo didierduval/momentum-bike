@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r243.1': 'Meine Pläne können ein Kombi-Training enthalten: Wähl es unter Kombi-Trainings, wenn du etwas zum Plan hinzufügst. „Als Nächstes“ startet es, und es zählt als erledigt, sobald alle Teile an dem Tag gespeichert sind.',
   'rel.r242.1': 'Kombi-Trainings: eine Fahrt und ein Workout am Stück, etwa „30 min fahren, dann Core 10“. Zu finden unter Workouts › Kombi-Trainings.',
   'rel.r242.2': 'Jeder Teil wird für sich gespeichert; der Verlauf zeigt das Kombi-Training einmal, und nach einem Teil sagt die Zusammenfassung, was als Nächstes kommt.',
   'rel.r241.1': 'Meine Pläne: Erstelle, benenne um, dupliziere und teile eigene Pläne. Jedes Workout und jede Fahrt kann sich täglich, wöchentlich, monatlich oder jährlich wiederholen, alle N Tage, Wochen oder Monate, von einem Datum bis zu einem anderen.',
@@ -3265,5 +3266,6 @@ export const STRINGS = Object.freeze({
   'combo.done.parts': '{n} von {count} Teilen fertig',
   'combo.hist.meta': '{clock} · {time} · {n} Teile',
   'combo.hist.meta.one': '{clock} · {time} · {n} Teil',
+  'combo.notInPlan': 'Kombi-Training nicht gefunden',
   // ── end 2.4 · H2 ──
 });

@@ -58,7 +58,7 @@ export function validateCombo(raw) {
     for (const p of Array.isArray(raw.parts) ? raw.parts.slice(0, 4 * COMBO_LIMITS.parts) : []) {
       if (parts.length >= COMBO_LIMITS.parts) break;
       const item = validateWeekItem(p);
-      if (item) parts.push(item);
+      if (item && item.type !== 'session') parts.push(item);   // no session inside a session
     }
     const time = (v) => (isNum(v) && v > 0 ? v : null);
     return { id: raw.id, name: cleanPlanName(raw.name), parts, createdAt: time(raw.createdAt),
@@ -229,18 +229,22 @@ export function partTag(cursor, record) {
   const from = isNum(cursor.partAt) ? cursor.partAt : cursor.startedAt;
   if (!isNum(record.startedAt) || (isNum(from) && record.startedAt < from - COMBO_LIMITS.partSlackMs)) return null;
   const name = typeof cursor.def?.name === 'string' ? cursor.def.name : '';
-  return { id: cursor.id, index: cursor.index, count: cursor.count, name };
+  const sid = typeof cursor.def?.id === 'string' && COMBO_ID_RE.test(cursor.def.id) ? cursor.def.id : null;
+  return { id: cursor.id, index: cursor.index, count: cursor.count, name, ...(sid ? { sid } : {}) };
 }
 
 /**
- * Validate a record's `combo` field: `{ id: 'run-…', index, count, name }` (index < count ≤ 8), else null.
+ * Validate a record's `combo` field: `{ id: 'run-…', index, count, name, sid? }` (index < count ≤ 8; sid, 2.4.3: the
+ * session's 'cm-…' id, which My plans checks a session entry by), else null.
  * @param {unknown} c
  */
 export function validatePartLink(c) {
   if (!isObj(c) || typeof c.id !== 'string' || !RUN_ID_RE.test(c.id)) return null;
   if (!Number.isInteger(c.count) || c.count < 1 || c.count > COMBO_LIMITS.parts) return null;
   if (!Number.isInteger(c.index) || c.index < 0 || c.index >= c.count) return null;
-  return { id: c.id, index: c.index, count: c.count, name: typeof c.name === 'string' ? cleanPlanName(c.name) : '' };
+  const out = { id: c.id, index: c.index, count: c.count, name: typeof c.name === 'string' ? cleanPlanName(c.name) : '' };
+  if (typeof c.sid === 'string' && COMBO_ID_RE.test(c.sid)) out.sid = c.sid;
+  return out;
 }
 
 /**

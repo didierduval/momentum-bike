@@ -3011,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r243.1': 'Mes plans peuvent contenir un enchaînement : choisis-le sous Enchaînements en ajoutant au plan. « À suivre » le lance, et il compte comme fait quand toutes ses parties sont enregistrées ce jour-là.',
   'rel.r242.1': 'Enchaînements : une sortie et une séance d’affilée, comme « Sortie de 30 min, puis Core 10 ». À créer dans Séances › Enchaînements.',
   'rel.r242.2': 'Chaque partie est enregistrée à part ; l’historique montre l’enchaînement une seule fois, et après une partie le résumé dit ce qui suit.',
   'rel.r241.1': 'Mes plans : crée, renomme, duplique et partage tes propres plans. Chaque séance ou sortie peut se répéter chaque jour, semaine, mois ou année, tous les N jours, semaines ou mois, d’une date à une autre.',
@@ -3265,5 +3266,6 @@ export const STRINGS = Object.freeze({
   'combo.done.parts': '{n} parties faites sur {count}',
   'combo.hist.meta': '{clock} · {time} · {n} parties',
   'combo.hist.meta.one': '{clock} · {time} · {n} partie',
+  'combo.notInPlan': 'Enchaînement introuvable',
   // ── end 2.4 · H2 ──
 });

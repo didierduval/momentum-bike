@@ -16,6 +16,9 @@ import { libraryWorkout } from '../js/core/workouts.js';
 import { beginPart, restoreRun, startRun } from '../js/train/run-cursor.js';
 import { Emitter } from '../js/core/emitter.js';
 import { createComboRunner } from '../js/ui/combo-run.js';
+import { itemDone, itemOfValue, itemValue, liveItem, upNext, validatePlan } from '../js/core/my-plans.js';
+import { validateWeekItem } from '../js/core/settings.js';
+import { myPlanEnvelope } from '../js/core/share-model.js';
 
 const CORE = 'st-core-10';
 const ride = (min) => ({ type: 'ride', sec: min * 60 });
@@ -111,7 +114,7 @@ test('partTag: only the running part, of its kind, started once the part began',
   const c0 = startRun(def, { now: 10_000 });
   assert.equal(partTag(c0, { kind: undefined, startedAt: 20_000 }), null, 'phase ready: no part runs');
   const c1 = beginPart(c0, { now: 20_000 });
-  assert.deepEqual(partTag(c1, { startedAt: 30_000 }), { id: c1.id, index: 0, count: 2, name: "Sam's mix" });
+  assert.deepEqual(partTag(c1, { startedAt: 30_000 }), { id: c1.id, index: 0, count: 2, name: "Sam's mix", sid: 'cm-sam' });
   assert.equal(partTag(c1, { kind: 'strength', startedAt: 30_000 }), null, 'a workout during a bike part');
   assert.equal(partTag(c1, { startedAt: 1_000 }), null, 'a ride from before the part');
   assert.ok(partTag(c1, { startedAt: 16_000 }), '5 s of slack');
@@ -195,7 +198,7 @@ test('runner: ride 5 min + Core 10 end to end — goal set, parts tagged, next, 
   assert.equal(ctx.combo.startPart(), true);
   assert.deepEqual(log.started, [CORE]);
   const s2 = { id: 's2', kind: 'strength', startedAt: st.clock + 1000, summary: { movingSec: 600 } };
-  assert.deepEqual(ctx.combo.tag(s2), { id: ctx.combo.cursor.id, index: 1, count: 2, name: "Sam's mix" });
+  assert.deepEqual(ctx.combo.tag(s2), { id: ctx.combo.cursor.id, index: 1, count: 2, name: "Sam's mix", sid: 'cm-sam' });
   events.emit('ride-saved', { ride: s2, kind: 'strength' });
   assert.equal(ctx.combo.cursor.phase, 'done');
   assert.deepEqual(ctx.combo.cursor.results.map((r) => [r.recordId, r.status]), [['r1', 'done'], ['s2', 'done']]);
@@ -276,4 +279,59 @@ test('runner without the bike: a bike session does not start, a strength session
   assert.deepEqual(log.goals, []);
   assert.equal(ctx.combo.start(sam([strength(), strength()])), true);
   assert.deepEqual(log.started, [CORE]);
+});
+
+// ---- a session in My plans (2.4.3) ----------------------------------------------------------------------------------
+
+test("My plans: a WHAT can be a session (c:<id>), never a session's own part", () => {
+  assert.deepEqual(validateWeekItem({ type: 'session', id: 'cm-sam' }), { type: 'session', id: 'cm-sam' });
+  assert.equal(itemValue({ type: 'session', id: 'cm-sam' }), 'c:cm-sam');
+  assert.deepEqual(itemOfValue('c:cm-sam'), { type: 'session', id: 'cm-sam' });
+  assert.deepEqual(validateCombo({ id: 'cm-a', parts: [ride(10), { type: 'session', id: 'cm-b' }, strength()] }).parts,
+    [{ type: 'ride', sec: 600 }, strength()]);
+  const plan = validatePlan({ id: 'mp-sam', name: 'Sam', entries: [{ id: 'e1', what: { type: 'session', id: 'cm-sam' },
+    rule: { start: '2026-12-01', freq: 'day', every: 1 } }] });
+  assert.equal(plan.entries.length, 1);
+});
+
+test('My plans: a session entry stands while the session does; with a bike part it needs the bike', () => {
+  const mix = sam([ride(30), strength()]);
+  const look = (bikeOn = true) => ({ ...lookups(bikeOn), session: (id) => (id === 'cm-sam' ? mix : null) });
+  const what = { type: 'session', id: 'cm-sam' };
+  assert.deepEqual(liveItem(what, look()), { type: 'session', id: 'cm-sam', workout: mix });
+  assert.equal(liveItem(what, look(false)), null, 'no bike: a session with a ride drops out');
+  assert.equal(liveItem({ type: 'session', id: 'cm-gone' }, look()), null, 'a deleted session drops out');
+  const strengthOnly = sam([strength(), strength()]);
+  assert.ok(liveItem(what, { ...lookups(false), session: () => strengthOnly }), 'strength only: stays without the bike');
+});
+
+test('My plans: a session entry is done when one run has every part saved that day', () => {
+  const now = new Date(2026, 11, 3, 18, 0).getTime();
+  const at = (h) => new Date(2026, 11, 3, h, 0).getTime();
+  const item = { type: 'session', id: 'cm-sam', workout: sam([ride(30), strength()]) };
+  const part = (run, index, h, extra = {}) => ({ id: `${run}-${index}`, startedAt: at(h), kind: index ? 'strength' : undefined,
+    combo: { id: run, index, count: 2, name: "Sam's mix", sid: 'cm-sam' }, summary: { movingSec: 600 }, ...extra });
+  assert.equal(itemDone(item, [part('run-a', 0, 9)], now), false, 'one part of two');
+  assert.equal(itemDone(item, [part('run-a', 0, 9), part('run-b', 1, 10)], now), false, 'parts of two runs');
+  assert.equal(itemDone(item, [part('run-a', 1, 10), part('run-a', 0, 9)], now), true);
+  assert.equal(itemDone(item, [part('run-a', 0, 9, { source: 'sim' }), part('run-a', 1, 10)], now), false, 'demo');
+  const other = (r) => ({ ...r, combo: { ...r.combo, sid: 'cm-other' } });
+  assert.equal(itemDone(item, [other(part('run-a', 0, 9)), other(part('run-a', 1, 10))], now), false);
+  const yesterday = (r) => ({ ...r, startedAt: r.startedAt - 86400000 });
+  assert.equal(itemDone(item, [yesterday(part('run-a', 0, 9)), yesterday(part('run-a', 1, 10))], now), false);
+});
+
+test("Up next offers today's session; sharing a plan leaves its session entries out (for now)", () => {
+  const now = new Date(2026, 11, 3, 8, 0).getTime();
+  const mix = sam([ride(30), strength()]);
+  const plan = validatePlan({ id: 'mp-sam', name: 'Sam', entries: [
+    { id: 'e1', what: { type: 'session', id: 'cm-sam' }, rule: { start: '2026-12-03', freq: 'day', every: 1 } },
+    { id: 'e2', what: strength(), rule: { start: '2026-12-03', freq: 'day', every: 1 } }] });
+  const look = { ...lookups(), session: (id) => (id === 'cm-sam' ? mix : null) };
+  const pick = upNext({ plans: [plan], records: [], now, lookups: look });
+  assert.equal(pick.kind, 'today');
+  assert.equal(pick.item.type, 'session');
+  assert.equal(pick.item.workout.name, "Sam's mix");
+  const env = myPlanEnvelope(plan, { strength: () => null, bike: () => null });
+  assert.deepEqual(env.d.e.map((e) => e.t), ['s'], 'only the strength entry travels');
 });

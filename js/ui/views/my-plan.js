@@ -90,7 +90,8 @@ class MyPlanView {
     useRow.addEventListener('click', (e) => { if (!sw.contains(e.target)) sw.click(); });
     const entries = plan.entries.map((e) => h('button', { class: 'list-row wt-nav', type: 'button',
       dataset: { fk: `myplan-entry-${e.id}` }, onClick: () => this.openEntry(e) },
-    this.icon(e.what.type === 'strength' ? 'dumbbell' : e.what.type === 'ride' ? 'bike' : 'workout', 'list-row__ic'),
+    this.icon(e.what.type === 'strength' ? 'dumbbell' : e.what.type === 'ride' ? 'bike'
+      : e.what.type === 'session' ? 'route' : 'workout', 'list-row__ic'),
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, whatText(ctx, e.what, lookups)),
       h('span', { class: 'list-row__sub' }, ruleText(e.rule))),
     this.icon('chevron-right', 'list-row__chev')));

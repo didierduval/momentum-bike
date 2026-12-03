@@ -3013,6 +3013,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r243.1': 'My plans can hold a session: pick it under Sessions when you add to a plan. Up next starts it, and it counts as done once every part is saved that day.',
   'rel.r242.1': 'Sessions: a ride and a workout in one go, like "Ride 30 min, then Core 10". Make them in Workouts › Sessions.',
   'rel.r242.2': 'Each part is saved on its own; History shows the session once, and after a part the summary says what comes next.',
   'rel.r241.1': 'My plans: make, rename, duplicate and share your own plans. Each workout or ride can repeat daily, weekly, monthly or yearly, every N days, weeks or months, from one date to another.',
@@ -3267,5 +3268,6 @@ export const STRINGS = Object.freeze({
   'combo.done.parts': '{n} of {count} parts done',
   'combo.hist.meta': '{clock} · {time} · {n} parts',
   'combo.hist.meta.one': '{clock} · {time} · {n} part',
+  'combo.notInPlan': 'Session not found',
   // ── end 2.4 · H2 ──
 });
