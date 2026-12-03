@@ -152,7 +152,7 @@ test('js/i18n/en.js: every key once, every block closed, every key in its owner\
 const BLOCKS = Object.freeze(['2.0 F1', '2.0 F3', '2.0 F4', '2.0 H4', '2.0 H5', '2.0 H8', '2.0 H9', '2.0 H10',
   '2.1 F1', '2.1 H7', '2.1 H5', '2.1 H6', '2.2 F1', '2.3 H1', '2.3 H2',
   '2.3 H3', '2.3 H4', '2.3 H5', '2.3 H6', '2.4 H1', '2.4 H2', '2.5 H1', '2.6 H1',
-  '2.7 H1', '2.8 H1', '2.9 H1', '2.9 H2', '2.10 R1']);
+  '2.7 H1', '2.8 H1', '2.9 H1', '2.9 H2', '2.10 R1', '2.10 S1']);
 
 test('the 2.x blocks: 2.0 F1 F3 F4 H4 H5 H8 H9 H10, then 2.1 F1 H7 H5 H6, in merge order, each naming its UX §9 table', () => {
   const { blocks, owners } = parseDictionary(SRC);

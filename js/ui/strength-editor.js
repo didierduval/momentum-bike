@@ -42,6 +42,8 @@ const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {
  * @returns {{ title: string, sub: string }} copy keys
  */
 export function formatKeys(format) {
+  // 2.10.1: Change format also offers Ladder (Sets whose reps go down set by set)
+  if (format === 'ladder') return { title: 'sed.format.ladder.title', sub: 'sed.format.ladder.sub' };
   const f = BLOCK_FORMATS.includes(format) ? format : 'circuit';
   if (f === 'emom' || f === 'amrap') return { title: `fmt.name.${f}`, sub: `fmt.sub.${f}` };   // 2.6.0
   return { title: `sed.format.${f}`, sub: `sed.format.${f}Sub` };
@@ -281,9 +283,10 @@ function field(labelKey) {
  * @param {{ value?: string, labelledBy?: string, onPick?: (format: string) => void }} [opts]
  * @returns {{ el: HTMLElement, readonly value: string }}
  */
-export function formatChoices({ value = 'circuit', labelledBy = null, onPick } = {}) {
+export function formatChoices({ value = 'circuit', labelledBy = null, onPick, ladder = false } = {}) {
   const g = choiceGroup({ labelledBy, label: labelledBy ? null : t('sed.howRun'), value,
-    options: BLOCK_FORMATS.map((f) => ({ value: f, title: t(formatKeys(f).title), sub: t(formatKeys(f).sub) })),
+    options: [...BLOCK_FORMATS, ...(ladder ? ['ladder'] : [])]
+      .map((f) => ({ value: f, title: t(formatKeys(f).title), sub: t(formatKeys(f).sub) })),
     onPick: (v) => onPick?.(v) });
   g.el.classList.add('sed-formats');
   return { el: g.el, get value() { return g.value; } };
@@ -297,9 +300,9 @@ export function formatChoices({ value = 'circuit', labelledBy = null, onPick } =
  *   (Continue for a new block, Done for Change format)
  * @returns {() => void} close
  */
-export function openFormatChooser(ctx, { value = 'circuit', onChoose, action = 'continue', title = null } = {}) {
+export function openFormatChooser(ctx, { value = 'circuit', onChoose, action = 'continue', title = null, ladder = false } = {}) {
   const lead = h('p', { class: 'sheet__lead', id: uid('sed-how') }, t('sed.howRunLead'));
-  const choices = formatChoices({ value, labelledBy: lead.id });
+  const choices = formatChoices({ value, labelledBy: lead.id, ladder });
   const ok = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'format-ok' } },
     t(action === 'done' ? 'common.done' : 'sed.continue'));
   let close = () => {};

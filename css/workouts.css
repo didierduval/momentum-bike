@@ -108,6 +108,16 @@
 .wp-ex__name { hyphens: auto; }
 .wp-ex__dose { overflow-wrap: anywhere; }
 .wp-ex__info { flex: none; width: 20px; height: 20px; color: var(--c-text-3); }
+/* 2.10.1 change times or reps for this run: the chip under the head, − value + on each row, the bar above Start */
+.wp-adjust { align-self: flex-start; margin-top: 4px; }
+.wp-adjust.is-on { border-color: var(--c-brand); color: var(--c-brand-text); }
+.wp-ex--adj { gap: 10px; }
+.wp-ex--adj.is-changed .wp-adj__value { color: var(--c-brand-text); }
+.wp-adj { flex: none; display: grid; grid-template-columns: 40px minmax(64px, auto) 40px; align-items: center; gap: 4px; }
+.wp-adj__btn { width: 40px; height: 40px; }
+.wp-adj__value { text-align: center; font-size: var(--fs-sm); font-weight: var(--fw-bold); white-space: nowrap; }
+.wp-adjbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.wp-adjbar__text { flex: 1 1 120px; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .wp-rest { padding: 0 4px; }
 .wp-foot { position: sticky; bottom: 0; z-index: 2; padding: 16px calc(var(--gutter) + env(safe-area-inset-right)) 16px
            calc(var(--gutter) + env(safe-area-inset-left)); background: linear-gradient(to bottom, transparent, var(--c-bg) 16px); }

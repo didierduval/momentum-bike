@@ -1091,3 +1091,124 @@ export function weightStep(kg, dir, { step = 1, units = 'metric' } = {}) {
   else next = (onGrid ? Math.round(q) - 1 : Math.floor(q)) * unitStep;
   return round2(fromUnit(clamp(next, lo, hi)));
 }
+
+// ---- 2.10.1 change a time or reps before starting (the workout page's Adjust) -------------------------------------
+
+/**
+ * What the workout page's − / + change on an exercise: 'time' (its seconds), 'reps', or null (a ladder: its reps go set
+ * by set, so only the editor changes them).
+ * @param {StrengthItem|null} item
+ * @returns {'time'|'reps'|null}
+ */
+export function adjustKind(item) {
+  if (!isObj(item)) return null;
+  if (item.mode === 'time' && isNum(item.sec)) return 'time';
+  if (item.mode === 'reps' && isNum(item.reps) && !Array.isArray(item.ladder)) return 'reps';
+  return null;
+}
+
+/**
+ * The longest time an exercise of `block` may take: 10:00, or inside an EMOM's minute (with 5 s left to rest, and
+ * the 5 s switch between two sides).
+ * @param {StrengthItem} item
+ * @param {StrengthBlock|null} block
+ */
+function adjustMaxSec(item, block) {
+  if (block?.format !== 'emom') return L.sec.max;
+  const room = L.slotSec - 5;
+  return item?.perSide ? Math.floor((room - L.switchSec) / 2) : room;
+}
+
+/**
+ * The value one − / + tap gives an exercise, or null at its end: a time on the editor's grid (5 s below 1:00, 15 s
+ * to 5:00, 30 s above; 0:05–10:00, an EMOM's within its minute), reps by one (1–100).
+ * @param {StrengthItem} item
+ * @param {StrengthBlock|null} block
+ * @param {number} dir −1 or +1
+ * @returns {number|null}
+ */
+export function adjustStep(item, block, dir) {
+  const kind = adjustKind(item);
+  const cur = kind === 'time' ? item.sec : kind === 'reps' ? item.reps : null;
+  if (cur === null) return null;
+  const next = kind === 'time'
+    ? timeStep(cur, dir, { min: L.sec.min, max: adjustMaxSec(item, block) })
+    : clamp(cur + (dir < 0 ? -1 : 1), L.reps.min, L.reps.max);
+  return next === cur ? null : next;
+}
+
+/**
+ * The workout as this run plays it: each changed exercise's time or reps (`adj`: { 'block.item': value }), the rest
+ * as it is — the same id, so the run counts for this workout. Values are kept in their limits; a key that names no
+ * adjustable exercise is ignored. The workout itself when nothing changes.
+ * @param {StrengthWorkout} workout
+ * @param {Record<string, number>|null} adj
+ * @returns {StrengthWorkout}
+ */
+export function adjustWorkout(workout, adj) {
+  const keys = isObj(adj) ? Object.keys(adj) : [];
+  if (!isObj(workout) || !keys.length) return workout;
+  let changed = false;
+  const blocks = list(workout.blocks).map((b, i) => ({ ...b, items: list(b?.items).map((it, k) => {
+    const v = adj[`${i}.${k}`];
+    const kind = adjustKind(it);
+    if (!isNum(v) || !kind) return it;
+    const value = kind === 'time' ? intIn(v, { min: L.sec.min, max: adjustMaxSec(it, b) }, it.sec) : intIn(v, L.reps, it.reps);
+    if (value === (kind === 'time' ? it.sec : it.reps)) return it;
+    changed = true;
+    return { ...it, [kind === 'time' ? 'sec' : 'reps']: value };
+  }) }));
+  return changed ? { ...workout, blocks } : workout;
+}
+
+/**
+ * How many exercises a run's changes touch (the page's "2 changes for this run").
+ * @param {StrengthWorkout} workout
+ * @param {Record<string, number>|null} adj
+ */
+export function adjustCount(workout, adj) {
+  const a = adjustWorkout(workout, adj);
+  if (a === workout) return 0;
+  let n = 0;
+  list(workout.blocks).forEach((b, i) => list(b?.items).forEach((it, k) => {
+    if (a.blocks[i].items[k] !== it) n += 1;
+  }));
+  return n;
+}
+
+// ---- 2.10.1 Change format › Ladder -------------------------------------------------------------------------------
+
+/**
+ * A ladder from an exercise's reps: four sets going down, by 2 from 7 reps up (10-8-6-4), else by 1 (5-4-3-2), never
+ * under 1 rep.
+ * @param {number} reps
+ * @returns {number[]}
+ */
+export function ladderFrom(reps) {
+  const r = intIn(reps, L.reps, 10);
+  const step = r >= 7 ? 2 : 1;
+  return [0, 1, 2, 3].map((k) => Math.max(1, r - k * step));
+}
+
+/** Whether a block is a ladder: Sets, every rep exercise with its ladder (and at least one). @param {object} block */
+export function isLadderBlock(block) {
+  const reps = list(block?.items).filter((it) => it?.mode === 'reps');
+  return block?.format === 'sets' && reps.length > 0 && reps.every((it) => Array.isArray(it.ladder));
+}
+
+/**
+ * Change format › Ladder: the block becomes Sets (as setBlock does it) and each rep exercise a ladder from its reps
+ * (ladderFrom); a timed exercise keeps its sets. Rep exercises already in a ladder keep theirs.
+ * @param {StrengthDraft} draft
+ * @param {number} block
+ * @param {{ defaults?: EditorDefaults }} [opts]
+ * @returns {StrengthDraft}
+ */
+export function toLadder(draft, block, { defaults = {} } = {}) {
+  if (!isNum(block) || !draft?.blocks?.[block]) return draft;
+  let d = setBlock(draft, block, { format: 'sets' }, { defaults });
+  d.blocks[block].items.forEach((it, i) => {
+    if (it.mode === 'reps' && !Array.isArray(it.ladder)) d = setItem(d, block, i, { ladder: ladderFrom(it.reps) });
+  });
+  return d;
+}

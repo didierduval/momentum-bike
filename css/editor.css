@@ -45,6 +45,7 @@ textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertica
                    margin: 0 -4px 0 4px; }
 .sed-block__title { min-width: 0; overflow-wrap: anywhere; }
 .sed-block__menu { margin: -4px 0; }
+.sed-block__format { flex: none; margin: -4px 0 -4px auto; }   /* 2.10.1: Change format, in sight */
 .sed-rows { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-radius: var(--r-4);
             background: var(--c-surface-1); border: 1px solid var(--c-line); box-shadow: var(--e-1); }
 .sed-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px;

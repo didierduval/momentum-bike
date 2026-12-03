@@ -61,7 +61,8 @@ const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {
  * yours.
  * @param {string|null} id 'new' or a workout id
  * @param {Record<string, string>|null} query
- * @returns {{ isNew: boolean, id: string|null, format: string|null, from: string|null, add: string|null, key: string }}
+ * @returns {{ isNew: boolean, id: string|null, format: string|null, from: string|null, add: string|null,
+ *   change: 'format'|null, key: string }}
  *   key: the address a parked draft belongs to
  */
 export function editRoute(id, query) {
@@ -73,6 +74,7 @@ export function editRoute(id, query) {
   const own = !isNew && !from ? id : null;
   const format = BLOCK_FORMATS.includes(q.t) ? q.t : null;
   return { isNew: isNew || !!from, id: own, format, from, add: s(q.add),
+    change: q.change === 'format' ? 'format' : null,   // 2.10.1: the workout page's ⋯ › Change format
     key: own ? `edit:${own}` : `new:${from ?? ''}:${format ?? ''}` };
 }
 
@@ -194,6 +196,9 @@ class EditView {
     this.setup();
     this.build();
     this.render();
+    // 2.10.1: opened by ⋯ › Change format: the first main block's "How should it run?" at once
+    const first = this.route.change === 'format' ? this.draft?.blocks?.find((b) => b.kind === 'main') : null;
+    if (first) setTimeout(() => { if (this.alive && !this.exiting) this.blockAction(first.key, 'format'); }, 0);
     const ev = ctx.events;
     if (typeof ev?.on === 'function') {
       this.offs.push(ev.on('library', () => this.refresh()));
@@ -470,6 +475,10 @@ class EditView {
     return h('section', { class: ['sed-block', `sed-block--${b.format}`], 'aria-labelledby': titleId, dataset: { block: b.key } },
       h('header', { class: 'sed-block__head' },
         h('h2', { class: 'overline sed-block__title', id: titleId }, title),
+        // 2.10.1: Change format in sight on every main block (also in its ⋯)
+        b.kind === 'main' && h('button', { class: 'btn btn--text btn--sm sed-block__format', type: 'button',
+          dataset: { fk: `format-${b.key}` }, 'aria-label': `${t('blockmenu.format')}, ${title}`,
+          onClick: () => this.blockAction(b.key, 'format') }, t('blockmenu.format')),
         h('button', { class: 'icon-btn sed-block__menu', type: 'button', 'aria-haspopup': 'dialog',
           'aria-label': t('sed.blockMenu', { block: title }), dataset: { fk: `menu-${b.key}` },
           onClick: () => this.blockMenu(b.key) }, this.icon('more'))),
@@ -642,12 +651,14 @@ class EditView {
     const at = this.locate(blockKey);
     if (!at) return;
     if (action === 'format') {
-      this.track(openFormatChooser(this.ctx, { value: at.block.format, action: 'done', title: t('blockmenu.format'),
+      // 2.10.1: Ladder too (a Sets block whose rep exercises go down set by set)
+      this.track(openFormatChooser(this.ctx, { value: D.isLadderBlock(at.block) ? 'ladder' : at.block.format,
+        action: 'done', title: t('blockmenu.format'), ladder: true,
         onChoose: (format) => {
           const now = this.locate(blockKey);
-          if (now && this.setDraft(D.setBlock(this.draft, now.b, { format }, { defaults: this.defaults }))) {
-            this.renderBlocks(`menu-${blockKey}`);
-          }
+          const next = format === 'ladder' ? D.toLadder(this.draft, now?.b, { defaults: this.defaults })
+            : now ? D.setBlock(this.draft, now.b, { format }, { defaults: this.defaults }) : null;
+          if (now && this.setDraft(next)) this.renderBlocks(`menu-${blockKey}`);
         } }));
     } else if (action === 'duplicate') {
       const before = new Set(this.draft.blocks.map((b) => b.key));

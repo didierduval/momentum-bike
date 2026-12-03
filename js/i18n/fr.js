@@ -3016,6 +3016,8 @@ export const STRINGS = Object.freeze({
   'rel.r2100.1': 'Les alertes de temps et de distance peuvent aussi démarrer un nouveau tour : Réglages › Son, voix et alertes › Alerte de temps (ou de distance) › Démarrer aussi un nouveau tour.',
   'rel.r2100.2': 'Course à chaque tour : pendant une sortie, ⋯ › Course à chaque tour (ou la page des tours) oppose le tour en cours au dernier ou au plus rapide.',
   'rel.r2100.3': 'Règle toi-même la vitesse de la vidéo sur la page Vidéo : − plus lente, + plus rapide, Auto pour suivre de nouveau ta vitesse.',
+  'rel.r2101.1': 'Change le temps ou les rép. d’un exercice avant de commencer, aussi sur une séance intégrée : sur la page de la séance, Changer les temps ou les rép., puis − ou +. Garder l’enregistre (une séance intégrée devient ta copie).',
+  'rel.r2101.2': 'Change le format d’une séance depuis son ⋯ › Changer de format, ou avec le bouton de chaque bloc dans l’éditeur ; Échelle fait maintenant partie des choix.',
   'rel.r291.1': 'Le chrono « bats ta dernière fois » : sur une séance déjà faite, la ligne sous le chrono dit ton avance ou ton retard sur la dernière fois — maintenant seulement face à la même séance, aussi en AMRAP, et jamais là où ça ne veut rien dire (séances tout en temps, EMOM).',
   'rel.r290.1': 'Rappels de séance : mets les jours de tes plans (Ma semaine aussi) dans l’agenda du téléphone, depuis le menu ⋯ d’un plan ou Réglages › Objectifs › Rappels de séance.',
   'rel.r290.2': 'Deux plans tout prêts : Des jambes plus fortes pour le vélo (6 semaines de sorties et de renforcement) et Les bases du renforcement (4 semaines, sans vélo), dans Séances › Plans › Plans d’entraînement.',
@@ -3570,6 +3572,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.9 · H2 ──
   // Namespaces in 2.10:
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
+  //   S1   sed.format.ladder. wp.adj.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Démarrer aussi un nouveau tour',
   'set.alerts.lap.help': 'Chaque alerte démarre alors un nouveau tour, comme si tu touchais Tour.',
@@ -3605,4 +3608,20 @@ export const STRINGS = Object.freeze({
   'video.hand.faster': 'Vidéo plus rapide',
   'video.hand.playing': 'Lecture à {rate}×, réglée par toi',
   // ── end 2.10 · R1 ──
+  // ── 2.10 · S1 Change times or reps before starting, Change format › Ladder (UX §9.43) ──
+  'sed.format.ladder.title': 'Échelle',
+  'sed.format.ladder.sub': 'Des séries dont les répétitions baissent à chaque série : 10, 8, 6, 4. Les exercices chronométrés gardent leurs séries.',
+  'wp.adj.open': 'Changer les temps ou les rép.',
+  'wp.adj.done': 'OK',
+  'wp.adj.secSide': '{time} par côté',
+  'wp.adj.reps': '{n} rép.',
+  'wp.adj.reps.one': '{n} rép.',
+  'wp.adj.count': '{n} changements pour cette séance',
+  'wp.adj.count.one': '{n} changement pour cette séance',
+  'wp.adj.reset': 'Annuler',
+  'wp.adj.keep': 'Garder',
+  'wp.adj.keepCopy': 'Garder dans mes séances',
+  'wp.adj.kept': 'Gardé dans cette séance.',
+  'wp.adj.keptCopy': 'Enregistrée sous « {name} » dans tes séances.',
+  // ── end 2.10 · S1 ──
 });

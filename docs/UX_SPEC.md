@@ -7629,6 +7629,18 @@ the best average speed; the hero's chip shows the race against a past ride first
 set by hand (half to double, the player's own steps) plays whatever the ride speed, still only while you pedal, until
 Auto, for this ride only. FR *tu* (« Course à chaque tour »), DE *du* („Rennen gegen eine Runde“).
 
+### 9.43 Change times or reps before starting, Change format › Ladder (2.10.1)
+Keys `wp.adj.*`: the workout page's chip "Change times or reps" (then "Done"), each timed or rep exercise's − value +
+("0:45", "0:20 each side", "12 reps"; a ladder has none: only the editor changes it), the bar above Start "2 changes
+for this workout · Reset · Keep" ("Keep as my workout" on a built-in one), "Kept in this workout." and "Saved as
+“{name}” in your workouts." (the page then shows that copy). Rules: the changes are for this run only — Start plays
+them, the head's estimate follows, leaving the page forgets them; times step on the editor's grid (5 s below 1:00, 15 s
+to 5:00, 30 s above; 0:05–10:00, an EMOM's within its minute), reps by one (1–100). `sed.format.ladder.*`: Change
+format (in a block's ⋯, as a button on each main block, and in the workout page's ⋯, which opens the editor on it — a
+built-in workout's copy) also offers Ladder: the block becomes Sets and each rep exercise goes down set by set from its
+reps (10-8-6-4 from 10, 5-4-3-2 from 5); a timed exercise keeps its sets. FR *tu* (« Changer les temps ou les rép. »),
+DE *du* („Zeiten oder Wdh. ändern“).
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with

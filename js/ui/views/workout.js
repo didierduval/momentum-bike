@@ -9,11 +9,17 @@
 // 2.1 (H5; UX §5.15): the top bar's ⋯ — for your own workout Edit (#/edit/<id>), Duplicate and Delete (confirm, then
 // Undo 10 s); for a library workout Copy to my workouts (the editor on "Copy of {name}"); at 50 workouts the cap line.
 // 2.3 (H1; UX §9.29): Share first in the ⋯ of every workout, yours and the built-in ones (js/ui/share.js, lazy).
+// 2.10.1 (UX §9.43): "Change times or reps" puts − / + on each timed or rep exercise for this run (the head's estimate
+// follows, Start plays it); Keep saves it into your workout, or a built-in one as your copy. The ⋯ has Change format.
 
 import { t } from '../strings.js';
-import { fmtClock } from '../../core/format.js';
+import { fmtClock, fmtDuration } from '../../core/format.js';
 import { strengthWorkoutById } from '../../core/strength-library.js';
-import { isFull, removeWorkout, restoreWorkout } from '../../core/strength-draft.js';
+import {
+  adjustCount, adjustKind, adjustStep, adjustWorkout, copyOf, idFor, isFull, putWorkout, removeWorkout, restoreWorkout,
+  toWorkout,
+} from '../../core/strength-draft.js';
+import { validateStrengthWorkout } from '../../core/strength.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dayValue, lastDone, workoutPage } from '../workouts-model.js';
@@ -66,6 +72,8 @@ class WorkoutView {
     this.records = null;
     this.noteOpen = false;
     this.started = false;   // Start worked: this page is on its way out
+    this.adj = {};          // 2.10.1: this run's times and reps ({ 'block.item': value })
+    this.adjusting = false; // 2.10.1: the − / + show
     this.build();
     this.render();
     const ev = ctx.events;
@@ -126,8 +134,15 @@ class WorkoutView {
     (again ?? this.page.querySelector('h1'))?.focus?.({ preventScroll: true });
   }
 
-  workout() {
+  /** The workout as stored. */
+  base() {
     return findWorkout(this.id, this.ctx.library?.get?.() ?? null);
+  }
+
+  /** The workout as this run plays it (2.10.1: with the page's − / + changes). */
+  workout() {
+    const w = this.base();
+    return w ? adjustWorkout(w, this.adj) : null;
   }
 
   render() {
@@ -148,6 +163,7 @@ class WorkoutView {
     }
     const name = text(m.name);
     const note = m.note ? text(m.note) : '';
+    const adjustable = m.workout.blocks.some((b) => b.items.some((it) => adjustKind(it)));
     this.lastEl = h('p', { class: 'wp-last', hidden: true });
     const noteEl = note ? h('p', { class: ['wp-note', !this.noteOpen && 'is-clamped'], id: 'wp-note' }, note) : null;
     const more = note ? h('button', { class: 'btn btn--text wp-more', type: 'button', hidden: true,
@@ -166,7 +182,11 @@ class WorkoutView {
           m.tags.map((k) => h('span', { class: 'tag' }, t(k)))),
         noteEl, more,
         this.lastEl,
-        m.needs && h('p', { class: 'dq wp-needs' }, this.icon('info'), h('span', null, text(m.needs)))),
+        m.needs && h('p', { class: 'dq wp-needs' }, this.icon('info'), h('span', null, text(m.needs))),
+        // 2.10.1: − / + on the times and reps, for this run
+        adjustable && h('button', { class: ['chip', 'wp-adjust', this.adjusting && 'is-on'], type: 'button',
+          'aria-pressed': String(this.adjusting), dataset: { fk: 'wp-adjust' }, onClick: () => this.toggleAdjust() },
+        this.icon(this.adjusting ? 'check' : 'clock'), t(this.adjusting ? 'wp.adj.done' : 'wp.adj.open'))),
       ...m.blocks.map((b) => {
         const titleId = `wp-block-${b.i}`;
         return h('section', { class: 'wp-block', 'aria-labelledby': titleId },
@@ -174,6 +194,8 @@ class WorkoutView {
           h('div', { class: 'list wp-list' }, b.items.map((it) => {
             const fig = it.fig ? stillFigure(it.fig, { pose: 'clear' }) : null;
             const exName = text(it.name);
+            const raw = workout.blocks[b.i]?.items?.[it.i] ?? null;
+            if (this.adjusting && adjustKind(raw)) return this.adjustRow(b, it, raw, fig, exName);
             return h('button', { class: 'list-row wp-ex', type: 'button', dataset: { fk: `ex-${b.i}-${it.i}`, ex: it.ex },
               onClick: () => this.openExercise(it.ex) },
             h('span', { class: ['wp-ex__fig', !fig && 'wp-ex__fig--icon'], 'aria-hidden': 'true' },
@@ -185,8 +207,18 @@ class WorkoutView {
           })),
           b.rest && h('p', { class: 'dq wp-rest' }, this.icon('clock'), h('span', null, text(b.rest))));
       }));
-    this.foot.replaceChildren(h('button', { class: 'btn btn--primary btn--xl wp-start', type: 'button',
-      dataset: { fk: 'start' }, onClick: () => this.start() }, this.icon('play', 'ic--fill'), t('wp.start')));
+    const base = this.base();
+    const count = base ? adjustCount(base, this.adj) : 0;
+    const own = base ? !strengthWorkoutById(base.id) : false;
+    this.foot.replaceChildren(
+      count > 0 && h('div', { class: 'wp-adjbar', role: 'status' },
+        h('span', { class: 'wp-adjbar__text' }, t('wp.adj.count', { n: count })),
+        h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'wp-adj-reset' },
+          onClick: () => this.resetAdjust() }, t('wp.adj.reset')),
+        h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'wp-adj-keep' },
+          onClick: () => this.keepAdjust() }, t(own ? 'wp.adj.keep' : 'wp.adj.keepCopy'))),
+      h('button', { class: 'btn btn--primary btn--xl wp-start', type: 'button',
+        dataset: { fk: 'start' }, onClick: () => this.start() }, this.icon('play', 'ic--fill'), t('wp.start')));
     this.renderLast();
     if (more) {
       // "More" only for a note longer than its three lines (measured once laid out)
@@ -194,6 +226,91 @@ class WorkoutView {
         if (!this.alive || !noteEl.isConnected) return;
         more.hidden = !this.noteOpen && noteEl.scrollHeight <= noteEl.clientHeight + 1;
       });
+    }
+  }
+
+  // ---- 2.10.1 change times or reps for this run ----
+
+  /** An exercise's row while adjusting: its picture and name, − value +. */
+  adjustRow(b, it, raw, fig, exName) {
+    const { h } = this;
+    const key = `${b.i}.${it.i}`;
+    const block = this.workout()?.blocks?.[b.i] ?? null;
+    const changed = Object.hasOwn(this.adj, key) && this.base()?.blocks?.[b.i]?.items?.[it.i] !== raw;
+    const valueText = adjustKind(raw) === 'time'
+      ? (raw.perSide ? t('wp.adj.secSide', { time: fmtDuration(raw.sec) }) : fmtDuration(raw.sec))
+      : t('wp.adj.reps', { n: raw.reps });
+    const step = (dir) => {
+      const v = adjustStep(raw, block, dir);
+      if (v === null) return;
+      this.adj = { ...this.adj, [key]: v };
+      this.redraw();
+    };
+    const btn = (dir) => h('button', { class: 'num-stepper__btn wp-adj__btn', type: 'button',
+      disabled: adjustStep(raw, block, dir) === null, dataset: { fk: `adj-${dir < 0 ? 'less' : 'more'}-${key}` },
+      'aria-label': `${t(dir < 0 ? 'stepper.less' : 'stepper.more')}, ${exName}`, onClick: () => step(dir) },
+    this.icon(dir < 0 ? 'minus' : 'plus'));
+    return h('div', { class: ['list-row', 'list-row--static', 'wp-ex', 'wp-ex--adj', changed && 'is-changed'],
+      dataset: { ex: it.ex } },
+    h('span', { class: ['wp-ex__fig', !fig && 'wp-ex__fig--icon'], 'aria-hidden': 'true' }, fig ?? this.icon('dumbbell')),
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title wp-ex__name' }, exName)),
+    h('div', { class: 'wp-adj', role: 'group', 'aria-label': exName },
+      btn(-1), h('span', { class: 'wp-adj__value u-num', 'aria-live': 'polite' }, valueText), btn(1)));
+  }
+
+  toggleAdjust() {
+    this.adjusting = !this.adjusting;
+    this.redraw();
+  }
+
+  resetAdjust() {
+    this.adj = {};
+    this.redraw();
+  }
+
+  /** Keep this run's changes: into your workout, or a built-in one as your copy (the page then shows the copy). */
+  async keepAdjust() {
+    const ctx = this.ctx;
+    const base = this.base();
+    const w = this.workout();
+    if (!base || !w || w === base) return;
+    const lib = ctx.library?.get?.() ?? null;
+    const mine = Array.isArray(lib?.workouts) ? lib.workouts : [];
+    let saved = null;
+    if (!strengthWorkoutById(base.id)) {
+      saved = validateStrengthWorkout(w);
+    } else {
+      if (isFull(mine)) {
+        ctx.ui?.toast?.(t('sed.full'), { kind: 'warn' });
+        return;
+      }
+      const draft = copyOf(w, { name: t('wo.my.copyName', { name: t(`sw.${base.id}.name`) }),
+        taken: mine.map((x) => x?.name).filter(Boolean), defaults: ctx.settings?.strength ?? {},
+        equipment: lib?.equipment ?? null });
+      const tag = ctx.lang?.locale;
+      saved = toWorkout(draft, { id: idFor(draft, mine, Date.now()),
+        lang: typeof tag === 'string' && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(tag) ? tag : 'en' });
+    }
+    if (!saved) {
+      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+      return;
+    }
+    try {
+      await ctx.library.update((l) => { l.workouts = putWorkout(l.workouts, saved); });
+    } catch (err) {
+      console.warn('[workout] changes not kept', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    if (!this.alive) return;
+    this.adj = {};
+    this.adjusting = false;
+    if (saved.id === base.id) {
+      ctx.ui?.toast?.(t('wp.adj.kept'));
+      this.redraw();
+    } else {
+      ctx.ui?.toast?.(t('wp.adj.keptCopy', { name: saved.name }));
+      ctx.router.go(`#/workout/${encodeURIComponent(saved.id)}`, { replace: true });
     }
   }
 
@@ -213,7 +330,7 @@ class WorkoutView {
   openMenu() {
     const { h } = this;
     const ctx = this.ctx;
-    const w = this.workout();
+    const w = this.base();   // 2.10.1: the stored workout (not this run's changes)
     if (!w) return;
     const own = !strengthWorkoutById(w.id);
     const full = isFull(ctx.library?.get?.()?.workouts ?? []);
@@ -240,12 +357,17 @@ class WorkoutView {
     const picture = row('wp-picture', 'image', 'picture.share', () => load((m) => m.shareWorkoutPicture(ctx, w)));
     // 2.9.2: the link in a .txt file, for a friend to open with Choose a file
     const file = row('wp-file', 'download', 'share.file.save', () => load((m) => m.shareWorkout(ctx, w, { file: true })));
+    // 2.10.1: Change format straight from here (the editor opens on "How should it run?"); a built-in one: a copy
+    const format = row('wp-format', 'workout', 'blockmenu.format', () => ctx.router.go(own
+      ? `#/edit/${encodeURIComponent(w.id)}?change=format` : `${copy}&change=format`), { disabled: !own && full });
     const rows = own ? [
       share, qr, picture, file,
       row('wp-edit', 'edit', 'common.edit', () => ctx.router.go(`#/edit/${encodeURIComponent(w.id)}`)),
+      format,
       row('wp-duplicate', 'copy', 'sed.duplicate', () => ctx.router.go(copy), { disabled: full }),
       row('wp-delete', 'trash', 'wo.my.deleteOk', () => this.remove(w), { danger: true }),
-    ] : [share, qr, picture, file, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full })];
+    ] : [share, qr, picture, file, row('wp-copy', 'copy', 'sed.copy', () => ctx.router.go(copy), { disabled: full }),
+      format];
     close = (ctx.ui?.sheet ?? ctx.dom.sheet)([h('div', { class: 'list' }, rows),
       full && h('p', { class: 'dq wp-full' }, this.icon('info'), h('span', null, t('sed.full')))].filter(Boolean),
     { title: own ? w.name : t(`sw.${w.id}.name`), cls: 'sheet--wp-menu' });

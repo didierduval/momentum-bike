@@ -3018,6 +3018,8 @@ export const STRINGS = Object.freeze({
   'rel.r2100.1': 'Time and distance alerts can also start a new lap: Settings › Sound, voice & alerts › Time alert (or Distance alert) › Also start a new lap.',
   'rel.r2100.2': 'Race each lap: during a ride, ⋯ › Race each lap (or the Laps page) races the lap you ride against the last or the fastest one.',
   'rel.r2100.3': 'Set the scenic video’s speed yourself on the Video page: − slower, + faster, Auto to follow your speed again.',
+  'rel.r2101.1': 'Change an exercise’s time or reps before you start, also on a built-in workout: on the workout page, Change times or reps, then − or +. Keep saves it (a built-in one as your copy).',
+  'rel.r2101.2': 'Change a workout’s format from its ⋯ › Change format, or with the button on each block in the editor; Ladder is one of the choices now.',
   'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
   'rel.r290.1': 'Workout reminders: put the days of your plans (My week too) in your phone’s calendar, from a plan’s ⋯ menu or Settings › Goals › Workout reminders.',
   'rel.r290.2': 'Two ready-made plans: Stronger legs for cycling (6 weeks of rides and strength days) and Strength basics (4 weeks, no bike needed), in Workouts › Plans › Training plans.',
@@ -3572,6 +3574,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.9 · H2 ──
   // Namespaces in 2.10:
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
+  //   S1   sed.format.ladder. wp.adj.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Also start a new lap',
   'set.alerts.lap.help': 'Each alert then starts a new lap, as if you tapped Lap.',
@@ -3607,4 +3610,20 @@ export const STRINGS = Object.freeze({
   'video.hand.faster': 'Video faster',
   'video.hand.playing': 'Playing at {rate}×, set by you',
   // ── end 2.10 · R1 ──
+  // ── 2.10 · S1 Change times or reps before starting, Change format › Ladder (UX §9.43) ──
+  'sed.format.ladder.title': 'Ladder',
+  'sed.format.ladder.sub': 'Sets whose reps go down set by set: 10, 8, 6, 4. Timed exercises keep their sets.',
+  'wp.adj.open': 'Change times or reps',
+  'wp.adj.done': 'Done',
+  'wp.adj.secSide': '{time} each side',
+  'wp.adj.reps': '{n} reps',
+  'wp.adj.reps.one': '{n} rep',
+  'wp.adj.count': '{n} changes for this workout',
+  'wp.adj.count.one': '{n} change for this workout',
+  'wp.adj.reset': 'Reset',
+  'wp.adj.keep': 'Keep',
+  'wp.adj.keepCopy': 'Keep as my workout',
+  'wp.adj.kept': 'Kept in this workout.',
+  'wp.adj.keptCopy': 'Saved as “{name}” in your workouts.',
+  // ── end 2.10 · S1 ──
 });

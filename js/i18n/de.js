@@ -3016,6 +3016,8 @@ export const STRINGS = Object.freeze({
   'rel.r2100.1': 'Zeit- und Distanz-Hinweise können auch eine neue Runde starten: Optionen › Ton, Stimme & Hinweise › Zeit-Hinweis (oder Distanz-Hinweis) › Auch eine neue Runde starten.',
   'rel.r2100.2': 'Rennen gegen eine Runde: während der Fahrt ⋯ › Rennen gegen eine Runde (oder die Rundenseite) lässt die laufende Runde gegen die letzte oder die schnellste antreten.',
   'rel.r2100.3': 'Stell das Tempo des Videos auf der Video-Seite selbst ein: − langsamer, + schneller, Auto folgt wieder deinem Tempo.',
+  'rel.r2101.1': 'Ändere Zeit oder Wdh. einer Übung vor dem Start, auch bei einem fertigen Workout: auf der Workout-Seite „Zeiten oder Wdh. ändern“, dann − oder +. „Behalten“ speichert es (ein fertiges Workout als deine Kopie).',
+  'rel.r2101.2': 'Ändere das Format eines Workouts über sein ⋯ › Format ändern oder mit der Schaltfläche an jedem Block im Editor; „Leiter“ ist jetzt auch dabei.',
   'rel.r291.1': 'Die „Schlag dein letztes Mal“-Uhr: Bei einem Workout, das du schon gemacht hast, sagt die Zeile unter der Uhr, wie weit du vor oder hinter dem letzten Mal liegst — jetzt nur gegen dasselbe Workout, auch im AMRAP, und nie, wo es nichts bedeutet (nur Zeit-Sätze, EMOM).',
   'rel.r290.1': 'Workout-Erinnerungen: Trag die Tage deiner Pläne (auch Meine Woche) in den Kalender deines Handys ein, über das ⋯-Menü eines Plans oder Optionen › Ziele › Workout-Erinnerungen.',
   'rel.r290.2': 'Zwei fertige Pläne: Stärkere Beine fürs Radfahren (6 Wochen Fahrten und Krafttage) und Kraft-Grundlagen (4 Wochen, ohne Bike), unter Workouts › Pläne › Trainingspläne.',
@@ -3570,6 +3572,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.9 · H2 ──
   // Namespaces in 2.10:
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
+  //   S1   sed.format.ladder. wp.adj.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Auch eine neue Runde starten',
   'set.alerts.lap.help': 'Jeder Hinweis startet dann eine neue Runde, als hättest du auf Runde getippt.',
@@ -3605,4 +3608,20 @@ export const STRINGS = Object.freeze({
   'video.hand.faster': 'Video schneller',
   'video.hand.playing': 'Läuft mit {rate}×, von dir eingestellt',
   // ── end 2.10 · R1 ──
+  // ── 2.10 · S1 Change times or reps before starting, Change format › Ladder (UX §9.43) ──
+  'sed.format.ladder.title': 'Leiter',
+  'sed.format.ladder.sub': 'Sätze, deren Wiederholungen von Satz zu Satz sinken: 10, 8, 6, 4. Übungen auf Zeit behalten ihre Sätze.',
+  'wp.adj.open': 'Zeiten oder Wdh. ändern',
+  'wp.adj.done': 'Fertig',
+  'wp.adj.secSide': '{time} pro Seite',
+  'wp.adj.reps': '{n} Wdh.',
+  'wp.adj.reps.one': '{n} Wdh.',
+  'wp.adj.count': '{n} Änderungen für dieses Workout',
+  'wp.adj.count.one': '{n} Änderung für dieses Workout',
+  'wp.adj.reset': 'Zurücksetzen',
+  'wp.adj.keep': 'Behalten',
+  'wp.adj.keepCopy': 'In meine Workouts',
+  'wp.adj.kept': 'In diesem Workout behalten.',
+  'wp.adj.keptCopy': 'Als „{name}“ in deinen Workouts gespeichert.',
+  // ── end 2.10 · S1 ──
 });

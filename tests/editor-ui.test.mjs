@@ -44,13 +44,15 @@ function memoryKv() {
 
 test('#/edit addresses: a new workout (its format, a copy\'s source, an exercise to add) or one of yours; a library id is a copy', () => {
   assert.deepEqual(editRoute('new', { kind: 'strength' }), { isNew: true, id: null, format: null, from: null, add: null,
-    key: 'new::' }, 'no format yet: "How should it run?" first');
+    change: null, key: 'new::' }, 'no format yet: "How should it run?" first');
   assert.deepEqual(editRoute('new', { kind: 'strength', t: 'sets', add: 'push-up' }),
-    { isNew: true, id: null, format: 'sets', from: null, add: 'push-up', key: 'new::sets' });
+    { isNew: true, id: null, format: 'sets', from: null, add: 'push-up', change: null, key: 'new::sets' });
   assert.equal(editRoute('new', { t: 'tabata' }).format, null, 'an unknown format asks');
   assert.deepEqual(editRoute('new', { from: 'st-core-10' }).from, 'st-core-10');
-  assert.deepEqual(editRoute('sw-abc', {}), { isNew: false, id: 'sw-abc', format: null, from: null, add: null, key: 'edit:sw-abc' });
-  assert.deepEqual(editRoute('st-7min', {}), { isNew: true, id: null, format: null, from: 'st-7min', add: null, key: 'new:st-7min:' });
+  assert.deepEqual(editRoute('sw-abc', {}), { isNew: false, id: 'sw-abc', format: null, from: null, add: null, change: null,
+    key: 'edit:sw-abc' });
+  assert.deepEqual(editRoute('st-7min', {}), { isNew: true, id: null, format: null, from: 'st-7min', add: null, change: null,
+    key: 'new:st-7min:' });
   assert.equal(editRoute(null, null).isNew, true);
   assert.equal(EDIT_GUARD_KEY, 'editGuard');
   assert.equal(NEW_STRENGTH, '#/edit/new?kind=strength');
