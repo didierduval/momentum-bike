@@ -38,7 +38,7 @@ export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p', 'm', 's']);
 
 /** The keys an envelope may hold, by level (the privacy guard). */
 export const ENVELOPE_KEYS = Object.freeze({
-  top: Object.freeze(['m', 'v', 'k', 'a', 'l', 'd']),
+  top: Object.freeze(['m', 'v', 'k', 'a', 'l', 'd', 'x']),   // 2.10.4 x: what was done (a result link; older apps skip it)
   d: Object.freeze(['lib', 'n', 'o', 'i', 'b', 'c']),
   block: Object.freeze(['k', 'f', 'r', 'rr', 'x', 'cs']),   // 2.6.0 cs: an AMRAP's time (s)
   item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl', 'ld']),   // 2.6.0 ld: a ladder's reps
@@ -54,7 +54,13 @@ export const ENVELOPE_KEYS = Object.freeze({
   s: Object.freeze(['n', 'e', 'w', 'x']),   // 2.4.4: a session: name, parts, your strength / bike workouts in it
   se: Object.freeze(['t', 'id', 'i', 's']),   // a part: type s|w|r|b|x, a built-in id, an index, ride s
   sc: Object.freeze(['n', 'e']),   // a session inside a plan: name, parts (indexes into the plan's w and x)
+  // 2.10.4 what was done: kind ride|str|plan, day, moving s, distance m, avg W, kcal, avg bpm (only when ticked),
+  // exercises, reps, sets, rows [e, m, values]; a plan's rides done / planned and its weeks
+  x: Object.freeze(['k', 't', 'ms', 'dm', 'w', 'kc', 'hr', 'n', 'rp', 'st', 'ex', 'pd', 'pt', 'wk']),
 });
+
+/** 2.10.4: the caps of what was done (a result link). */
+export const DONE_CAPS = Object.freeze({ rows: 40, sets: 30, weeks: 52, name: 60, sec: 86_400, count: 100_000 });
 
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -199,6 +205,12 @@ function exerciseOut(x) {
  */
 export function assertPrivate(env) {
   const keysOk = (obj, allowed) => isObj(obj) && Object.keys(obj).every((k) => allowed.includes(k));
+  // 2.10.4: what was done holds its own keys and numbers only (no id of yours, no weight)
+  if (env?.x !== undefined) {
+    const x = validateDone(env.x);
+    if (!x || !keysOk(env.x, ENVELOPE_KEYS.x) || JSON.stringify(x) !== JSON.stringify(env.x)) throw new ShareError('invalid');
+    if ((x.ex ?? []).some((r) => PRIVATE_ID_RE.test(r[0]))) throw new ShareError('invalid');
+  }
   const stOk = (st) => st === undefined || (Array.isArray(st)
     && st.every((s) => Array.isArray(s) && s.length === 5 && s.every((v) => v === null || isNum(v))));
   const strengthOk = (d) => keysOk(d, ENVELOPE_KEYS.d)
@@ -277,6 +289,12 @@ export function assertPrivate(env) {
  * @returns {{ kind: 'w'|'c'|'r', lib: string|null, lang: string, d: object, def?: object, result?: object }}
  */
 export function readEnvelope(raw) {
+  const env = readBody(raw);
+  const done = raw.x === undefined ? null : validateDone(raw.x);   // 2.10.4: a result link (a bad one: just the recipe)
+  return done ? { ...env, done } : env;
+}
+
+function readBody(raw) {
   if (!isObj(raw) || raw.m !== 'momentum') throw new ShareError('app');
   if (!Number.isInteger(raw.v) || raw.v < 1) throw new ShareError('invalid');
   if (raw.v > ENVELOPE_VERSION) throw new ShareError('version');
@@ -829,4 +847,82 @@ export function withoutWeights(env) {
     return out;
   };
   return walk(env);
+}
+
+// ---- 2.10.4 what was done, inside a result link ----------------------------------------------------------------------
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * What was done, as a result link carries it (`x`), checked and cleaned — or null. `k` 'ride' (moving time, distance,
+ * average power, calories), 'str' (moving time, exercises, reps, sets, rows `[exercise, 'r'|'t', values]`: a value is a
+ * number, a pair [left, right] or null for a skipped set; the exercise a catalogue id or a name), 'plan' (rides done
+ * of planned, and per week); `t` the day ('2026-12-03'); `hr` an average heart rate only when the sender ticked it.
+ * Never a weight. Unknown keys are dropped.
+ * @param {unknown} x
+ * @returns {object|null}
+ */
+export function validateDone(x) {
+  if (!isObj(x) || !['ride', 'str', 'plan'].includes(x.k) || typeof x.t !== 'string' || !DAY_RE.test(x.t)) return null;
+  const C = DONE_CAPS;
+  const int = (v, max) => (isNum(v) && v >= 0 && v <= max ? Math.round(v) : undefined);
+  const out = { k: x.k, t: x.t };
+  const put = (key, v) => { if (v !== undefined) out[key] = v; };
+  if (x.k === 'plan') {
+    put('pd', int(x.pd, 1000));
+    put('pt', int(x.pt, 1000));
+    if (out.pd === undefined || out.pt === undefined || out.pd > out.pt) return null;
+    if (Array.isArray(x.wk)) {
+      const wk = x.wk.slice(0, C.weeks).filter((w) => Array.isArray(w) && w.length === 2)
+        .map(([d, p]) => [int(d, 100), int(p, 100)]).filter(([d, p]) => d !== undefined && p !== undefined && d <= p);
+      if (wk.length) out.wk = wk;
+    }
+    return out;
+  }
+  put('ms', int(x.ms, C.sec));
+  if (out.ms === undefined) return null;
+  put('hr', isNum(x.hr) && x.hr >= 30 && x.hr <= 240 ? Math.round(x.hr) : undefined);
+  if (x.k === 'ride') {
+    put('dm', int(x.dm, 1_000_000));
+    put('w', int(x.w, 2000));
+    put('kc', int(x.kc, 20_000));
+    return out;
+  }
+  put('n', int(x.n, C.rows));
+  put('rp', int(x.rp, C.count));
+  put('st', int(x.st, C.count));
+  if (Array.isArray(x.ex)) {
+    const one = (v) => (v === null ? null : int(v, C.sec));
+    const ex = x.ex.slice(0, C.rows).filter((r) => Array.isArray(r) && r.length === 3 && typeof r[0] === 'string'
+      && r[0].trim() && r[0].length <= C.name && (r[1] === 'r' || r[1] === 't') && Array.isArray(r[2]))
+      .map(([e, m, vals]) => [e.trim(), m, vals.slice(0, C.sets).map((v) => (Array.isArray(v) && v.length === 2
+        ? [one(v[0]) ?? null, one(v[1]) ?? null] : one(v) ?? null))]);
+    if (ex.length) out.ex = ex;
+  }
+  return out;
+}
+
+/**
+ * An envelope with what was done added (`x`, validateDone), checked again by the privacy guard.
+ * @param {object} env a workout's, a session's or a plan's envelope
+ * @param {object} done
+ * @returns {object}
+ */
+export function withDone(env, done) {
+  const x = validateDone(done);
+  if (!x) return env;
+  const out = { ...env, x };
+  assertPrivate(out);
+  return out;
+}
+
+/**
+ * A day as a result link says it: the local date of `ms` ('2026-12-03').
+ * @param {number} ms
+ * @returns {string}
+ */
+export function doneDay(ms) {
+  const d = new Date(isNum(ms) ? ms : Date.now());
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }

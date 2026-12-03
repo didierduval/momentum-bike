@@ -696,7 +696,9 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
         h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
           const rows = planWeeks(p, st).map((w) => ({ name: w.title, line: t('done.weekRides',
             { done: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
-          import('./share.js').then((m) => m.shareDonePlan(ctx, { planId: p.id, name: planName(p.id), line, rows }))
+          const weeks = planWeeks(p, st).map((w) => [w.rides.filter((r) => r.status === 'done').length, w.rides.length]);
+          import('./share.js').then((m) => m.shareDonePlan(ctx, { planId: p.id, name: planName(p.id), line, rows,
+            done: { pd: st.done, pt: st.total, wk: weeks } }))
             .catch((err) => {
               console.warn('[plan] result not shared', err);
               ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });

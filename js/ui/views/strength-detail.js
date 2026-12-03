@@ -203,6 +203,33 @@ export function doneRows(record) {
 }
 
 /**
+ * 2.10.4: what was done as a result link carries it (share-model validateDone, kind 'str'): the day, moving time,
+ * exercises, reps, sets, each exercise's sets as numbers (a pair for each side, null when skipped; a catalogue id, else
+ * the exercise's name — never an id of yours), never a load; the average heart rate only when ticked.
+ * @param {object} record
+ * @param {{ hr?: boolean, day?: (ms: number) => string }} [opts] day: share-model doneDay
+ * @returns {object}
+ */
+export function doneResult(record, { hr = false, day = null } = {}) {
+  const { reps, sets } = countsOf(record);
+  const workout = record?.strength?.workout ?? null;
+  const byEx = new Map();
+  for (const s of setsOf(record)) {
+    if (!byEx.has(s.ex)) byEx.set(s.ex, []);
+    byEx.get(s.ex).push(s);
+  }
+  const ex = [...byEx].filter(([, list]) => list.some(isDoneSet)).map(([id, list]) => {
+    const m = list.some((s) => s.mode !== 'time') ? 'r' : 't';
+    const val = (s) => (s.status === SKIPPED ? null : Math.round(pos(m === 't' ? s.sec : s.reps)));
+    const e = typeof id === 'string' && has(`ex.${id}.name`) ? id : exerciseName(id, workout);
+    return [e, m, pairSides(list).map((g) => (g.sets.length === 2 ? g.sets.map(val) : val(g.sets[0])))];
+  });
+  const avg = record?.summary?.avgHr;
+  return { k: 'str', t: typeof day === 'function' ? day(record?.startedAt) : '', ms: Math.round(activeSecOf(record)),
+    ...(hr && isNum(avg) && avg > 0 ? { hr: Math.round(avg) } : {}), n: ex.length, rp: reps, st: sets, ex };
+}
+
+/**
  * 2.10.2: the result's line: "24 min · 5 exercises · 120 reps" (sets when nothing counts reps), with "avg 132 bpm"
  * only when the rider ticks it and the workout has one.
  * @param {object} record
@@ -1160,7 +1187,8 @@ class StrengthPage {
         close('done');
         // inside the tap: the share sheet needs it
         import('../share.js').then((m) => m.shareDoneWorkout(ctx, record, {
-          name: strengthName(record), line: doneLine(record, { hr: state.hr }), rows: doneRows(record) }))
+          name: strengthName(record), line: doneLine(record, { hr: state.hr }), rows: doneRows(record),
+          hr: state.hr }))
           .catch((err) => {
             console.warn('[summary] result not shared', err);
             ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });

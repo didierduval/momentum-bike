@@ -56,7 +56,7 @@ const WORKOUT = {
   id: 'sw-sam2', name: 'Sam arms', note: '', lang: 'en', source: 'custom', intensity: 'steady', exercises: [],
   blocks: [{ kind: 'main', format: 'sets', rounds: 1, roundRestSec: 0, items: [
     { ex: 'push-up', mode: 'reps', reps: 12, sec: null, sets: 3, restSec: 60, load: null, perSide: false },
-    { ex: 'dumbbell-curl', mode: 'reps', reps: 10, sec: null, sets: 2, restSec: 60, load: { kg: 8, pair: true },
+    { ex: 'bicep-curl', mode: 'reps', reps: 10, sec: null, sets: 2, restSec: 60, load: { kg: 8, pair: true },
       perSide: false },
     { ex: 'plank', mode: 'time', reps: null, sec: 30, sets: 1, restSec: 0, load: null, perSide: false },
   ] }],
@@ -67,7 +67,7 @@ const RECORD = {
   summary: { movingSec: 1200, reps: 56, sets: 6, avgHr: 128 },
   strength: { workout: WORKOUT, sets: [
     set('push-up'), set('push-up'), set('push-up', { reps: 10 }),
-    set('dumbbell-curl', { reps: 10, kg: 8, pair: true }), set('dumbbell-curl', { reps: 10, kg: 8, pair: true }),
+    set('bicep-curl', { reps: 10, kg: 8, pair: true }), set('bicep-curl', { reps: 10, kg: 8, pair: true }),
     set('plank', { mode: 'time', reps: null, sec: 30 }),
     set('squat', { status: 'skipped', reps: null }),
   ] },
@@ -139,4 +139,54 @@ test('2.10.3 a ride\'s result: only a ride with a workout or a session to add; i
   const keys = (hr) => pictureStats(ride, 'metric', { hr }).map((s) => s.key);
   assert.equal(keys(false).includes('avgHr'), false);
   assert.deepEqual(keys(true), pictureStats(ride, 'metric').map((s) => s.key), 'the plain ride picture is unchanged');
+});
+
+// ---- 2.10.4: a result link opens read only ------------------------------------------------------------------------
+
+test('2.10.4 what was done: checked, cleaned, never an id of yours; read back from a link', async () => {
+  const { validateDone, withDone, doneDay, readEnvelope: read, bikeEnvelope } = await import('../js/core/share-model.js');
+  const { doneResult } = await import('../js/ui/views/strength-detail.js');
+  assert.equal(validateDone(null), null);
+  assert.equal(validateDone({ k: 'ride', t: 'yesterday', ms: 60 }), null, 'a day as 2026-12-03');
+  assert.equal(validateDone({ k: 'ride', t: '2026-12-03' }), null, 'a moving time');
+  assert.deepEqual(validateDone({ k: 'ride', t: '2026-12-03', ms: 600.4, dm: 4000, w: 120, kc: 80, hr: 500, kg: 75 }),
+    { k: 'ride', t: '2026-12-03', ms: 600, dm: 4000, w: 120, kc: 80 }, 'a bad heart rate and any weight dropped');
+  assert.deepEqual(validateDone({ k: 'plan', t: '2026-12-03', pd: 11, pt: 12, wk: [[3, 3], [9, 2], 'x'] }),
+    { k: 'plan', t: '2026-12-03', pd: 11, pt: 12, wk: [[3, 3]] });
+  assert.equal(doneDay(new Date(2026, 11, 3, 23, 30).getTime()), '2026-12-03', 'the local day');
+
+  const x = doneResult(RECORD, { day: doneDay });
+  assert.equal(x.k, 'str');
+  assert.equal(x.hr, undefined, 'no heart rate unless ticked');
+  assert.equal(doneResult(RECORD, { hr: true, day: doneDay }).hr, 128);
+  assert.deepEqual(x.ex, [['push-up', 'r', [12, 12, 10]], ['bicep-curl', 'r', [10, 10]], ['plank', 't', [30]]]);
+  assert.doesNotMatch(JSON.stringify(x), /kg|"8"/, 'no weight');
+
+  const env = withDone(withoutWeights(workoutEnvelope(WORKOUT, { appVersion: '2.10.4' })), x);
+  const back = read(await decodeShare(await encodeShare(env)));
+  assert.equal(back.kind, 'w');
+  assert.deepEqual(back.done, validateDone(x));
+  assert.equal(read(await decodeShare(await encodeShare(workoutEnvelope(WORKOUT)))).done, undefined, 'a plain link: none');
+  assert.throws(() => withDone(env, { ...x, ex: [['cx-abc123', 'r', [1]]] }), /invalid/, 'an id of yours never goes out');
+  const ride = withDone(bikeEnvelope({ id: 'endurance-45', source: 'library' }), { k: 'ride', t: '2026-12-03', ms: 2700 });
+  assert.equal(read(await decodeShare(await encodeShare(ride))).done.ms, 2700);
+});
+
+test('2.10.4 the friend\'s view: in their words and units, read only', async () => {
+  const { doneView } = await import('../js/ui/share.js');
+  const { doneDay } = await import('../js/core/share-model.js');
+  const { doneResult } = await import('../js/ui/views/strength-detail.js');
+  const str = doneView({ kind: 'w', lib: null, d: { n: 'Sam arms' }, done: doneResult(RECORD, { day: doneDay }) });
+  assert.equal(str.name, 'Sam arms');
+  assert.equal(str.line, '20:00 · 3 exercises · 56 reps');
+  assert.deepEqual(str.rows.map((r) => r.line), ['12 · 12 · 10 reps', '10 · 10 reps', '0:30']);
+  const ride = doneView({ kind: 'b', lib: null, d: { n: 'Endurance 60' },
+    done: { k: 'ride', t: '2026-12-03', ms: 3600, dm: 25000, w: 150, kc: 520, hr: 131 } }, { units: 'imperial' });
+  assert.equal(ride.line, '1:00:00 · 15.53 mi · 150 W · 520 kcal · avg 131 bpm');
+  assert.equal(ride.rows.length, 0);
+  const plan = doneView({ kind: 'p', lib: 'x', d: {}, done: { k: 'plan', t: '2026-12-03', pd: 5, pt: 6, wk: [[3, 3], [2, 3]] } },
+    { nameOf: () => 'Ramp' });
+  assert.equal(plan.name, 'Ramp');
+  assert.equal(plan.line, '5 of 6 rides');
+  assert.deepEqual(plan.rows, [{ name: 'Week 1', line: '3 of 3 rides' }, { name: 'Week 2', line: '2 of 3 rides' }]);
 });

@@ -10,13 +10,14 @@
 // bike workouts", never replacing one; "See the plan", never stopping the one you follow), and a link that needs a
 // newer Momentum kept across the update (js/core/share-handoff.js keepForUpdate), so it opens once the app is updated.
 
-import { t } from './strings.js';
-import { DATE_LOCALE, LANG } from '../core/format.js';
+import { STRINGS, t } from './strings.js';
+import { DATE_LOCALE, LANG, distance as fmtDistance, fmtDuration } from '../core/format.js';
 import { choiceGroup } from './controls.js';   // 2.10.2 Share Momentum: the friend's language
 import { APP_LANGS, ShareError, decodeShare, encodeShare, findShareCodes, helloLink, shareLink, LINK_VERSION, SHARE_CAPS,
   readShareFile, shareFileName, shareFileText } from '../core/share-code.js';
 import { addSharedBikeWorkout, addSharedWorkout, adoptOwnExercises, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
-  sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, withoutWeights, workoutEnvelope } from '../core/share-model.js';
+  sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, withoutWeights, workoutEnvelope, doneDay, withDone,
+} from '../core/share-model.js';
 import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
 import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
 import { keepForUpdate } from '../core/share-handoff.js';
@@ -190,7 +191,7 @@ const resultDay = (ms) => {
  * @param {{ name: string, line: string, rows: { name: string, line: string }[] }} result
  *   js/ui/views/strength-detail.js strengthName, doneLine, doneRows
  */
-export async function shareDoneWorkout(ctx, record, { name, line, rows }) {
+export async function shareDoneWorkout(ctx, record, { name, line, rows, hr = false }) {
   const lib = ctx?.library?.get?.() ?? null;
   const sid = record?.combo?.sid;
   const combo = sid ? (Array.isArray(lib?.combos) ? lib.combos : []).find((c) => c?.id === sid) ?? null : null;
@@ -208,7 +209,9 @@ export async function shareDoneWorkout(ctx, record, { name, line, rows }) {
       env = workoutEnvelope(record.strength.workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx),
         equipment: lib?.equipment ?? null });
     }
-    link = shareLink(await encodeShare(withoutWeights(env)), appUrl());
+    // 2.10.4: the link also carries what was done, so the friend sees it before (and without) adding anything
+    const { doneResult } = await import('./views/strength-detail.js');
+    link = shareLink(await encodeShare(withDone(withoutWeights(env), doneResult(record, { hr, day: doneDay }))), appUrl());
   } catch (err) {
     console.warn('[share] result link not made', err);   // the picture still goes, with its own words
     message = t('done.msg.plain', { name });
@@ -228,13 +231,13 @@ export async function shareDoneWorkout(ctx, record, { name, line, rows }) {
  */
 export async function shareDoneRide(ctx, ride, streams, { hr = false } = {}) {
   const { pictureModel, pictureLayout } = await import('./ride-picture-layout.js');
-  const made = await rideResultLink(ctx, ride);
+  const made = await rideResultLink(ctx, ride, { hr });
   const model = pictureModel(ride, streams, { units: ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric', hr });
   return deliverResult(ctx, model, made, pictureLayout);
 }
 
 /** The link and words of a ride's result: its session, else its workout; the words alone when neither can go. */
-async function rideResultLink(ctx, ride) {
+async function rideResultLink(ctx, ride, { hr = false } = {}) {
   const lib = ctx?.library?.get?.() ?? null;
   const sid = ride?.combo?.sid;
   const combo = sid ? (Array.isArray(lib?.combos) ? lib.combos : []).find((c) => c?.id === sid) ?? null : null;
@@ -243,6 +246,12 @@ async function rideResultLink(ctx, ride) {
   const custom = Array.isArray(ctx?.settings?.training?.custom) ? ctx.settings.training.custom : [];
   const workout = goal ? custom.find((w) => w?.id === goal.id) ?? goal : null;
   const name = workout?.name || ride?.name || '';
+  // 2.10.4: what was done travels with the link (numbers only; the heart rate only when ticked)
+  const s = ride?.summary ?? {};
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : undefined);
+  const done = { k: 'ride', t: doneDay(ride?.startedAt), ms: num(s.movingSec) ?? 0, dm: num(s.distanceM), w: num(s.avgPower),
+    kc: num(s.kcal), hr: hr ? num(s.avgHr) : undefined };
+  for (const k of Object.keys(done)) if (done[k] === undefined) delete done[k];
   try {
     const base = (await knobOf(ctx)).base;
     if (combo) {
@@ -250,11 +259,12 @@ async function rideResultLink(ctx, ride) {
       const lk = planLookups(ctx);
       const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, appVersion: ctx?.version ?? '',
         lang: uiLang(ctx), equipment: lib?.equipment ?? null, base });
-      return { message: t('done.msg.session', { name: combo.name }), link: shareLink(await encodeShare(withoutWeights(env)), appUrl()) };
+      return { message: t('done.msg.session', { name: combo.name }),
+        link: shareLink(await encodeShare(withDone(withoutWeights(env), done)), appUrl()) };
     }
     if (workout) {
       const env = bikeEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx), base });
-      return { message: t('done.msg.workout', { name }), link: shareLink(await encodeShare(env), appUrl()) };
+      return { message: t('done.msg.workout', { name }), link: shareLink(await encodeShare(withDone(env, done)), appUrl()) };
     }
   } catch (err) {
     console.warn('[share] ride result link not made', err);
@@ -267,10 +277,11 @@ async function rideResultLink(ctx, ride) {
  * @param {object} ctx
  * @param {{ planId: string, name: string, line: string, rows: { name: string, line: string }[] }} result
  */
-export async function shareDonePlan(ctx, { planId, name, line, rows }) {
+export async function shareDonePlan(ctx, { planId, name, line, rows, done = null }) {
   let link = null;
   try {
-    link = shareLink(await encodeShare(planEnvelope(planId, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) })), appUrl());
+    const env = planEnvelope(planId, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) });
+    link = shareLink(await encodeShare(done ? withDone(env, { k: 'plan', t: doneDay(Date.now()), ...done }) : env), appUrl());
   } catch (err) {
     console.warn('[share] plan link not made', err);
   }
@@ -362,7 +373,7 @@ ${link}`);
  * @param {{ note?: string|null }} [opts] note: a line above the preview ("Found 2 links: showing the first.")
  * @returns {Promise<Function|null>} the sheet's close
  */
-export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = null } = {}) {
+export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = null, view = true } = {}) {
   let env;
   try {
     if (v > LINK_VERSION) throw new ShareError('version');
@@ -371,6 +382,10 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
     const key = errorKey(err);
     if (key === 'share.err.newer') return newerRefusal(ctx, { code, v });   // 2.3.4: kept for the update
     return refusal(ctx, key);
+  }
+  // 2.10.4: a result link ("Share what you did") opens what was done, read only; adding is a small link below it
+  if (view && env.done && ['w', 'b', 's', 'p'].includes(env.kind)) {
+    return doneSheet(ctx, env, () => openAddSheet(ctx, { code, v }, { note, view: false }));
   }
   if (env.kind === 'c' || env.kind === 'r') {   // 2.3.2: Join challenge · Update the standings
     const fc = await import('./friend-challenge.js');
@@ -444,6 +459,86 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
   const actions = [h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')),
     addBtn];
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, { title: t('share.title'), cls: 'sheet--share', actions });
+  return close;
+}
+
+// ---- 2.10.4 a friend's result, read only -------------------------------------------------------------------------
+
+/**
+ * What a result link shows (pure, tests/sharing-2-10.test.mjs): the name of what was done, "Done · Thu 3 Dec", the
+ * line ("42:10 · 12.30 km · 150 W · 300 kcal", "10:00 · 5 exercises · 120 reps", "12 of 12 rides") and its rows (each
+ * exercise's sets, or each week of a plan), in this phone's language and units.
+ * @param {{ kind: string, lib: string|null, d: object, done: object }} env readEnvelope() with `done`
+ * @param {{ units?: 'metric'|'imperial', nameOf?: (env: object) => string }} [opts]
+ * @returns {{ name: string, day: string, line: string, rows: { name: string, line: string }[] }}
+ */
+export function doneView(env, { units = 'metric', nameOf = null } = {}) {
+  const x = env.done;
+  const [y, mo, d] = x.t.split('-').map(Number);
+  const day = resultDay(new Date(y, mo - 1, d, 12).getTime());
+  const bpm = x.hr ? t('done.bpm', { n: x.hr }) : null;
+  let line = '';
+  let rows = [];
+  if (x.k === 'ride') {
+    const dist = x.dm ? fmtDistance(x.dm, units) : null;
+    line = [fmtDuration(x.ms), dist && `${dist.value} ${t(`unit.${dist.unit}`)}`, x.w && `${x.w} ${t('unit.w')}`,
+      x.kc && `${x.kc} ${t('unit.kcal')}`, bpm].filter(Boolean).join(' · ');
+  } else if (x.k === 'str') {
+    line = [fmtDuration(x.ms), t('wt.count.exercises', { n: x.n ?? (x.ex ?? []).length }),
+      x.rp ? t('done.reps', { n: x.rp }) : t('wt.count.sets', { n: x.st ?? 0 }), bpm].filter(Boolean).join(' · ');
+    rows = (x.ex ?? []).map(([e, m, vals]) => {
+      const f = (n) => (n === null ? t('ssum.ex.skipped') : m === 't' ? fmtDuration(n) : String(n));
+      const values = vals.map((v) => (Array.isArray(v) ? t('ssum.ex.side', { left: f(v[0]), right: f(v[1]) }) : f(v)))
+        .join(' · ');
+      return { name: typeof STRINGS[`ex.${e}.name`] === 'string' ? t(`ex.${e}.name`) : e,
+        line: m === 'r' ? t('ssum.ex.reps', { values }) : values };
+    });
+  } else {
+    line = t('done.weekRides', { done: x.pd, total: x.pt });
+    rows = (x.wk ?? []).map(([dn, pl], i) => ({ name: t('plan.weekN', { n: i + 1 }),
+      line: t('done.weekRides', { done: dn, total: pl }) }));
+  }
+  return { name: typeof nameOf === 'function' ? nameOf(env) : env.d?.n ?? '', day, line, rows };
+}
+
+/** The name of what a link holds, in this phone's language (a built-in's own name). */
+async function sharedName(env) {
+  if (env.kind === 'w' && env.lib) return t(`sw.${env.lib}.name`);
+  if (env.kind === 'p' && env.lib) return t(`plan.${env.lib}.name`);
+  if (env.kind === 'b' && env.lib) {
+    const { libraryWorkout } = await import('../core/workouts.js');
+    return libraryWorkout(env.lib, t)?.name ?? '';
+  }
+  return typeof env.d?.n === 'string' ? env.d.n : '';
+}
+
+/**
+ * A friend's result, read only: nothing is added, nothing changes on this phone. Close is the main button; "Add this
+ * workout to mine" (a session, "See the plan") is a small link that opens the usual add sheet.
+ */
+async function doneSheet(ctx, env, onAdd) {
+  const h = ctx.dom.h;
+  const name = await sharedName(env);
+  const m = doneView(env, { units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric', nameOf: () => name });
+  let close = () => {};
+  const addKey = env.kind === 's' ? 'done.view.addSession' : env.kind === 'p' ? 'done.view.seePlan' : 'done.view.add';
+  const body = [
+    h('p', { class: 'share-lead' }, t('done.view.lead')),
+    h('p', { class: 'overline done-view__day' }, `${t('done.over')} · ${m.day}`),
+    h('h3', { class: 'share-name' }, m.name),
+    h('p', { class: 'share-head u-num' }, m.line),
+    m.rows.length > 0 && h('ul', { class: 'share-list' }, m.rows.map((r) => h('li', { class: 'share-ex' },
+      h('span', { class: 'share-ex__name' }, r.name), h('span', { class: 'share-ex__dose u-num' }, r.line)))),
+    h('button', { class: 'btn btn--text btn--sm done-view__add', type: 'button', dataset: { fk: 'done-view-add' },
+      onClick: () => {
+        close('done');
+        setTimeout(() => onAdd(), 0);   // after this sheet's own history step
+      } }, t(addKey)),
+  ].filter(Boolean);
+  const ok = h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'done-view-close' },
+    onClick: () => close('done') }, t('common.close'));
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, { title: t('done.view.title'), cls: 'sheet--share sheet--done-view',
+    actions: [ok] });
   return close;
 }
 

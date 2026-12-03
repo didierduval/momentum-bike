@@ -7655,9 +7655,14 @@ in a finished workout's Share (summary) and ⋯ (History) and under a finished p
 result with a link to add it. No weight, and no heart rate unless you add it.", the line, the switch "Add my average
 heart rate" when the workout has one); the picture "DONE · Thu 3 Dec", the name, "24 min · 5 exercises · 120 reps",
 one row per exercise ("12 · 12 · 10 reps", never a load) or per week of a plan ("3 of 3 rides"); the messages ("I
-just did {name} in Momentum. Add it and try it.", a session's, a plan's). The link adds the same workout — a part of a
-session still in your sessions adds the session; a plan, the plan — never with a weight (kg taken out of the
-envelope). Nothing else of the rider: no name, no weight, no history beyond this result. 2.10.3: a ride that
+just did {name} in Momentum. Have a look.", a session's, a plan's). The link holds the same workout — a part of a
+session still in your sessions, the session; a plan, the plan — never with a weight (kg taken out of the envelope).
+2.10.4: it also holds what was done (`x`: the day, moving time, distance, average power, calories, exercises, reps,
+sets and each exercise's sets as numbers, a plan's rides per week; the heart rate only when ticked), and on the
+friend's phone it opens read only first — "Shared with you", "What your friend did. Nothing is added to your app.",
+"Done · Thu 3 Dec", the name, the line and the rows in their language and units — with Close as the main button and
+a small "Add this workout to mine" ("Add this session to mine", "See this plan") that opens the usual add sheet. An
+older Momentum ignores `x` and shows the add sheet. Nothing else of the rider: no name, no weight, no history beyond this result. 2.10.3: a ride that
 followed a workout (kept on the ride's goal) or was a part of a session still in your sessions has it too, in its
 summary's Share and History's ⋯: the ride picture (§7.32; its average heart rate only when ticked) and a link to add
 that workout — as you keep it, a built-in by id — or the session. A free ride keeps Share picture alone. FR *tu*, DE
