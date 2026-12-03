@@ -50,13 +50,14 @@ import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a worko
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): captured before the lock and the router
+import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.3.4';
+export const APP_VERSION = '2.3.5';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1221,7 +1222,8 @@ const idle = { lastAt: 0, returning: false };   // lastAt: last tap, click, key,
 let computer = false;                           // isComputer(): only computers let go after TIMING.idleReleaseMs
 let releasing = false;                          // release() runs: its own 'state' events must not release again
 let checkQueued = false;                        // a checkBackground() microtask is pending
-const update = { available: false, apply: () => applyUpdate() };
+// 2.3.5: check() looks for a newer version now (Settings › Help & about); version: the waiting one's, once known
+const update = { available: false, version: null, apply: () => applyUpdate(), check: () => checkForUpdate() };
 const install = { canPrompt: false, installed: false, prompt: () => promptInstall() };
 let deferredInstall = null;
 let swReg = null;
@@ -3551,6 +3553,11 @@ function registerServiceWorker() {
 function onUpdateWaiting() {
   if (update.available) return;
   update.available = true;
+  waitingVersion().then((v) => {   // 2.3.5: "Update now (2.3.x)"
+    if (!v || update.version === v) return;
+    update.version = v;
+    ctx?.events.emit('sw-update', { available: true, apply: update.apply, version: v });
+  });
   ctx.events.emit('sw-update', { available: true, apply: update.apply });
   maybeOfferUpdate();
 }
@@ -3560,6 +3567,55 @@ function maybeOfferUpdate() {
   if (!update.available || updateOffered || activityActive() || dead) return;
   updateOffered = true;
   dom.toast(t('update.toast'), { action: { label: t('update.reload'), onClick: () => applyUpdate() } });
+}
+
+/** 2.3.5: the waiting version, from the shell caches (sw.js names its cache momentum-shell-<VERSION>), or null. */
+async function waitingVersion() {
+  try {
+    return newerVersion(await caches.keys(), APP_VERSION);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 2.3.5: Check for updates. Asks the browser for a newer sw.js now and waits for a new version to install.
+ * @returns {Promise<'ready'|'latest'|'offline'|'error'>} ready: a newer version waits (the button becomes Update now)
+ */
+async function checkForUpdate() {
+  if (update.available) return 'ready';
+  const offline = () => globalThis.navigator?.onLine === false;
+  if (offline()) return 'offline';
+  const container = globalThis.navigator?.serviceWorker;
+  const reg = swReg ?? await container?.getRegistration?.().catch(() => null);
+  if (!reg || typeof reg.update !== 'function') return 'error';
+  try {
+    lastUpdateCheck = Date.now();
+    await reg.update();
+  } catch (err) {
+    console.warn('[app] update check failed', err);
+    return offline() ? 'offline' : 'error';
+  }
+  const worker = reg.installing;
+  if (worker) {
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 60_000);   // a slow install: the check says it couldn't finish
+      const done = () => {
+        if (worker.state === 'installing') return;
+        clearTimeout(timer);
+        worker.removeEventListener('statechange', done);
+        resolve();
+      };
+      worker.addEventListener('statechange', done);
+      done();
+    });
+  }
+  if (reg.waiting && container?.controller) {
+    onUpdateWaiting();
+    update.version ??= await waitingVersion();
+    return 'ready';
+  }
+  return reg.installing ? 'error' : 'latest';
 }
 
 /** Activate the waiting worker; the page reloads once it takes control. Never mid-activity. @returns {boolean} */

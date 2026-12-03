@@ -2896,6 +2896,7 @@ export const STRINGS = Object.freeze({
   //   H3   nobike. rel. set.nobike. set.rel.
   //   H4   qr. spic. handoff.
   //   H5   bshare. pshare. linkup.
+  //   H6   upd.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Teilen',
   'share.text': 'Ein Workout für dich in Momentum: {name}',
@@ -3010,6 +3011,7 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r235.1': 'Du kannst jetzt selbst in den Optionen nach Updates suchen, nie während einer Fahrt oder eines Workouts.',
   'rel.r234.1': 'Teil Bike-Workouts und Trainingspläne per Link oder QR-Code, wie Kraft-Workouts.',
   'rel.r234.2': 'Ein Link aus einem neueren Momentum wartet jetzt und öffnet sich nach dem Update von selbst.',
   'rel.r233.1': 'Links öffnen sich in der Momentum-App, wenn sie installiert ist, auch wenn sie schon offen ist.',
@@ -3068,4 +3070,15 @@ export const STRINGS = Object.freeze({
   'linkup.update': 'Aktualisieren und öffnen',
   'linkup.kept': 'Momentum behält den Link und öffnet ihn nach dem Update.',
   // ── end 2.3 · H5 ──
+  // ── 2.3 · H6 Check for updates (UX §9.34) ──
+  'upd.check': 'Nach Updates suchen',
+  'upd.checking': 'Suche…',
+  'upd.now': 'Jetzt aktualisieren ({v})',
+  'upd.nowPlain': 'Jetzt aktualisieren',
+  'upd.ready': 'Momentum startet mit der neuen Version neu.',
+  'upd.latest': 'Du hast die neueste Version ({v}).',
+  'upd.offline': 'Du bist offline. Verbinde dich mit dem Internet und versuch es nochmal.',
+  'upd.error': 'Updates konnten nicht geprüft werden. Versuch es später nochmal.',
+  'upd.busy': 'Beende zuerst die Fahrt oder das Workout.',
+  // ── end 2.3 · H6 ──
 });

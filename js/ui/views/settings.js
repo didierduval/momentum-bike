@@ -19,6 +19,7 @@ import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
 import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
 import { openReleaseLog } from '../release-log.js';   // 2.3.1: Help & info › What's new
+import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for updates
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
@@ -789,6 +790,7 @@ function createSettings(root, ctx, params, deps) {
   const hubRows = {};
   const state = {
     disposed: false, rides: null, storage: null, storageLoaded: false, updateReady: false, updatePayload: null,
+    updateCheck: 'idle',   // 2.3.5: 'idle' | 'checking' | 'latest' | 'offline' | 'error'
     busy: new Set(),
   };
   let closeSheet = null;
@@ -955,6 +957,7 @@ function createSettings(root, ctx, params, deps) {
     const actionBtn = h('button', { class: 'btn btn--text', type: 'button' });
     let action = null;
     actionBtn.addEventListener('click', () => action?.onClick?.());
+    if (render.fk) actionBtn.dataset.fk = render.fk;
     const el = h('div', { class: 'list-row list-row--static' }, ic ? icon(ic, 'list-row__ic') : null,
       h('span', { class: 'list-row__main' }, titleEl, subEl), value.el, actionBtn);
     const update = () => {
@@ -967,6 +970,7 @@ function createSettings(root, ctx, params, deps) {
       value.set(r.value, !!r.valueIcon);
       action = r.action ?? null;
       actionBtn.hidden = !action;
+      actionBtn.disabled = !!action?.disabled;   // 2.3.5: Check for updates during a ride or a workout
       if (action) setText(actionBtn, action.label);
     };
     return addRow({ el, update });
@@ -2138,14 +2142,40 @@ function createSettings(root, ctx, params, deps) {
       staticRow({ ic: 'install', render: () => ({ title: t('set.app.install'), value: t('set.app.install.installed'),
         valueIcon: true }) }),
       standalone),
-    version: () => staticRow({ render: () => ({ title: t('set.app.version'),
-      value: t(state.updateReady ? 'set.app.version.updateReady' : 'set.app.version.upToDate',
-        { v: ctx.version ?? DASH }) }) }),
+    version: () => staticRow({ render: Object.assign(() => {   // 2.3.5: Check for updates · Update now (2.3.x)
+      const m = updateRowModel({ version: ctx.version ?? DASH, ready: state.updateReady,
+        newVersion: ctx.update?.version ?? state.updatePayload?.version ?? null, check: state.updateCheck,
+        busy: ctx.activity?.() != null });
+      return { title: t('set.app.version'), value: t(m.value.key, m.value.params),
+        sub: m.sub ? t(m.sub.key, m.sub.params) : null,
+        action: { label: t(m.action.key, m.action.params), disabled: m.action.disabled, onClick: updateNow } };
+    }, { fk: 'set-update' }) }),
     releases: () => navRow({ ic: 'sparkle', onClick: () => openReleaseLog(ctx, openSheet),
       render: () => ({ title: t('set.rel.row'), sub: t('set.rel.row.help') }) }),
     about: () => navRow({ ic: 'shield', onClick: openAboutSheet,
       render: () => ({ title: t('set.app.about'), sub: t('set.app.about.help') }) }),
   };
+
+  /** 2.3.5: Check for updates, or Update now (the update message's way: the new version takes over and reloads). */
+  async function updateNow() {
+    if (ctx.activity?.() != null || state.updateCheck === 'checking') return;
+    if (state.updateReady) {
+      ctx.update?.apply?.();
+      return;
+    }
+    state.updateCheck = 'checking';
+    refresh();
+    let result = 'error';
+    try {
+      result = (await ctx.update?.check?.()) ?? 'error';
+    } catch (err) {
+      console.warn('[settings] update check', err);
+    }
+    if (state.disposed) return;
+    state.updateCheck = result === 'ready' ? 'idle' : result;
+    if (result === 'ready') state.updateReady = true;
+    refresh();
+  }
 
   async function protect() {
     let ok = false;

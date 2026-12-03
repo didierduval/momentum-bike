@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.3.4';
+const VERSION = '2.3.5';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -171,6 +171,8 @@ const PRECACHE = [
   './js/core/qr.js',
   './js/ui/qr-sheet.js',
   './js/ui/share-picture-layout.js',
+  // 2.3.5 Check for updates (Settings › Help & about)
+  './js/core/app-update.js',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',

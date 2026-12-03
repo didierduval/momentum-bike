@@ -7322,6 +7322,12 @@ replacing one; the 30-workout cap). Keys `pshare.*`: a plan's ⋯ in the plan sh
 name · weeks and rides a week · See the plan; a plan you follow is never stopped by a link). Keys `linkup.*`: a link
 made by a newer Momentum is kept in the tab and opens after the update ("Update and open" when one is waiting).
 
+### 9.34 Check for updates (2.3.5)
+Keys `upd.*`: the version row of Settings › Help & about gets a button. Check for updates (Checking… while it asks for
+a newer sw.js) → "You have the latest version (2.3.5)." · "You're offline…" · "Couldn't check…"; a newer version that
+waits or arrives turns it into Update now (2.3.6), the update message's way (the new version takes over, the page
+reloads). During a ride or a workout the button is off and says "Finish the ride or workout first."
+
 ## 10. Charts
 
 Shared rules (`js/ui/charts.js`):
