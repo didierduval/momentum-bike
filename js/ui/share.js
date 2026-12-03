@@ -6,10 +6,17 @@
 // new workout and never replaces one. Loaded lazily by js/app.js (openPendingShare) and the two menus. 2.3.2: a
 // challenge or a friend's result opens its own sheet (./friend-challenge.js); sendLink() sends both kinds. 2.3.3: the
 // same link as a QR code (./qr-sheet.js) and the workout as a picture (./share-picture-layout.js), both from the ⋯.
+// 2.3.4: bike workouts (the Workouts sheet's ⋯) and training plans (the plan sheet's ⋯), their add sheets ("Add to my
+// bike workouts", never replacing one; "See the plan", never stopping the one you follow), and a link that needs a
+// newer Momentum kept across the update (js/core/share-handoff.js keepForUpdate), so it opens once the app is updated.
 
 import { t } from './strings.js';
 import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION } from '../core/share-code.js';
-import { addSharedWorkout, readEnvelope, sharedWorkout, workoutEnvelope } from '../core/share-model.js';
+import { addSharedBikeWorkout, addSharedWorkout, bikeEnvelope, planEnvelope, readEnvelope, sharedBikeWorkout,
+  sharedWorkout, workoutEnvelope } from '../core/share-model.js';
+import { keepForUpdate } from '../core/share-handoff.js';
+import { planById, planShape } from '../core/plans.js';
+import { WORKOUT_LIMITS, resolveWorkout } from '../core/workouts.js';
 import { strengthWorkoutById } from '../core/strength-library.js';
 import { isFull } from '../core/strength-draft.js';
 import { dotParts } from './exercise-sheet.js';
@@ -144,12 +151,16 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
     if (v > LINK_VERSION) throw new ShareError('version');
     env = readEnvelope(await decodeShare(code));
   } catch (err) {
-    return refusal(ctx, errorKey(err));
+    const key = errorKey(err);
+    if (key === 'share.err.newer') return newerRefusal(ctx, { code, v });   // 2.3.4: kept for the update
+    return refusal(ctx, key);
   }
   if (env.kind === 'c' || env.kind === 'r') {   // 2.3.2: Join challenge · Update the standings
     const fc = await import('./friend-challenge.js');
     return fc.openChallengeLink(ctx, env, { note });
   }
+  if (env.kind === 'b') return bikeAddSheet(ctx, env, note);   // 2.3.4
+  if (env.kind === 'p') return planAddSheet(ctx, env, note);
   const build = (library) => sharedWorkout(env, { library, now: Date.now(), lang: uiLang(ctx),
     nameOf: (id) => t(`sw.${id}.name`), noteOf: (id) => t(`sw.${id}.note`), untitled: t('tab.workouts') });
   let preview;
@@ -208,6 +219,164 @@ export async function openAddSheet(ctx, { code, v = LINK_VERSION }, { note = nul
   const actions = [h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')),
     addBtn];
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)(body, { title: t('share.title'), cls: 'sheet--share', actions });
+  return close;
+}
+
+/**
+ * 2.3.4: a link made by a newer Momentum. It is kept in this tab and opens by itself after the update; with an update
+ * already waiting, "Update and open" applies it now.
+ */
+function newerRefusal(ctx, share) {
+  let storage = null;
+  try {
+    storage = globalThis.sessionStorage;
+  } catch { /* none */ }
+  keepForUpdate(storage, share, { appVersion: ctx?.version ?? '', now: Date.now() });
+  const h = ctx.dom.h;
+  let close = () => {};
+  const ready = ctx.update?.available === true && typeof ctx.update.apply === 'function';
+  const actions = ready ? [
+    h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')),
+    h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'share-update' }, onClick: () => {
+      close('done');
+      ctx.update.apply();
+    } }, t('linkup.update')),
+  ] : [h('button', { class: 'btn btn--primary', type: 'button', onClick: () => close('done') }, t('common.gotIt'))];
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)([h('p', { class: 'share-lead share-err' }, t('share.err.newer')),
+    h('p', { class: 'share-hint' }, t('linkup.kept'))], { title: t('share.err.title'), cls: 'sheet--share', actions });
+  return close;
+}
+
+// ---- 2.3.4: bike workouts and plans -----------------------------------------------------------------------------------
+
+/** The rider's usual knob level and knob size (as the Workouts sheet resolves a workout). */
+async function knobOf(ctx) {
+  const { usualLevel } = await import('./workout-picker.js');
+  return usualLevel(ctx.settings);
+}
+
+/** A bike workout's link, or null (an error toast said so). */
+async function bikeLink(ctx, workout) {
+  try {
+    const env = bikeEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx),
+      base: (await knobOf(ctx)).base });
+    return { name: workout.name, link: shareLink(await encodeShare(env), appUrl()) };
+  } catch (err) {
+    console.warn('[share] bike workout not encoded', err);
+    ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    return null;
+  }
+}
+
+/** A plan's link, or null. */
+async function planLink(ctx, planId) {
+  try {
+    const env = planEnvelope(planId, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) });
+    return { name: t(`plan.${planId}.name`), link: shareLink(await encodeShare(env), appUrl()) };
+  } catch (err) {
+    console.warn('[share] plan not encoded', err);
+    ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    return null;
+  }
+}
+
+/**
+ * 2.3.4: share a bike workout (a built-in or yours) or a training plan: the Android share sheet, else the link copied.
+ * @param {object} ctx
+ * @param {{ kind: 'b'|'p', workout?: object, planId?: string, qr?: boolean }} what qr: show the QR sheet instead
+ */
+export async function shareRide(ctx, { kind, workout = null, planId = null, qr = false }) {
+  const made = kind === 'p' ? await planLink(ctx, planId) : await bikeLink(ctx, workout);
+  if (!made) return null;
+  if (qr) {
+    const { openQrSheet } = await import('./qr-sheet.js');
+    return openQrSheet(ctx, { title: made.name, link: made.link });
+  }
+  return sendLink(ctx, { title: made.name, link: made.link,
+    message: t(kind === 'p' ? 'pshare.text' : 'bshare.text', { name: made.name }) });
+}
+
+/** The add sheet of a bike workout: its name, minutes and steps in this rider's knob levels; Add (never replaces). */
+async function bikeAddSheet(ctx, env, note) {
+  const picker = await import('./workout-picker.js');
+  const knob = picker.usualLevel(ctx.settings);
+  const custom = () => (Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : []);
+  const build = () => sharedBikeWorkout(env, { custom: custom(), now: Date.now(), t, untitled: t('tab.workouts') });
+  let preview;
+  try {
+    preview = build();
+  } catch (err) {
+    return refusal(ctx, errorKey(err));
+  }
+  const h = ctx.dom.h;
+  const lines = picker.stepGroups(resolveWorkout(preview, knob).steps).flatMap((g) => g.steps.map((s) => {
+    const c = picker.stepCells(s);
+    return { name: g.times > 1 ? `${c.kind} · ×${g.times}` : c.kind, dose: [c.time, c.knob, c.cadence].filter(Boolean).join(' · ') };
+  }));
+  const rows = lines.slice(0, MAX_ROWS).map((r) => h('li', { class: 'share-ex' },
+    h('span', { class: 'share-ex__name' }, r.name), h('span', { class: 'share-ex__dose u-num' }, r.dose)));
+  const full = custom().length >= WORKOUT_LIMITS.custom;
+  let close = () => {};
+  const addBtn = h('button', { class: 'btn btn--primary', type: 'button', disabled: full, dataset: { fk: 'share-add' },
+    onClick: () => add() }, t('bshare.add'));
+  const add = async () => {
+    addBtn.disabled = true;
+    let w = null;
+    try {
+      w = build();
+      const r = addSharedBikeWorkout(custom(), w);
+      if (!r.added) throw Object.assign(new Error('full'), { code: 'full' });
+      await ctx.saveSettings({ training: { custom: r.list } });
+    } catch (err) {
+      console.warn('[share] bike workout not added', err);
+      ctx.ui?.toast?.(t(err?.code === 'full' ? 'bshare.full' : 'err.generic'), { kind: 'error' });
+      addBtn.disabled = false;
+      return;
+    }
+    close('done');
+    ctx.ui?.toast?.(t('bshare.added'), { icon: 'check' });
+    setTimeout(() => picker.openWorkoutsSheet(ctx, { workoutId: w.id }), 0);
+  };
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)([
+    note && h('p', { class: 'dq share-note' }, ctx.dom.icon('info'), h('span', null, note)),
+    h('p', { class: 'share-lead' }, t('bshare.lead')),
+    h('h3', { class: 'share-name' }, preview.name),
+    h('p', { class: 'share-head u-num' }, picker.workoutMeta(preview, knob)),
+    preview.note && h('p', { class: 'share-desc' }, preview.note),
+    h('ul', { class: 'share-list' }, rows),
+    lines.length > MAX_ROWS && h('p', { class: 'share-more' }, t('share.more', { n: lines.length - MAX_ROWS })),
+    full && h('p', { class: 'dq' }, ctx.dom.icon('info'), h('span', null, t('bshare.full'))),
+  ].filter(Boolean), { title: t('bshare.title'), cls: 'sheet--share', actions: [
+    h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')), addBtn] });
+  return close;
+}
+
+/** The add sheet of a plan: its name, weeks and rides a week; See the plan (the plan sheet, where it starts). */
+async function planAddSheet(ctx, env, note) {
+  const p = planById(env.lib);
+  if (!p) return refusal(ctx, 'share.err.newer');
+  const h = ctx.dom.h;
+  const shape = planShape(p);
+  const followed = ctx.settings?.training?.plan?.id ?? null;
+  const other = followed && followed !== p.id && planById(followed) ? followed : null;
+  let close = () => {};
+  const open = async () => {
+    close('done');
+    const { openPlanSheet } = await import('./training-plan.js');
+    openPlanSheet(ctx, { planId: p.id });
+  };
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)([
+    note && h('p', { class: 'dq share-note' }, ctx.dom.icon('info'), h('span', null, note)),
+    h('p', { class: 'share-lead' }, t('pshare.lead')),
+    h('h3', { class: 'share-name' }, t(`plan.${p.id}.name`)),
+    h('p', { class: 'share-head u-num' }, t('plan.facts', { weeks: shape.weeks, n: shape.perWeek })),
+    h('p', { class: 'share-desc' }, t(`plan.${p.id}.desc`)),
+    other && h('p', { class: 'dq share-needs' }, ctx.dom.icon('info'),
+      h('span', null, t('pshare.following', { name: t(`plan.${other}.name`) }))),
+  ].filter(Boolean), { title: t('pshare.title'), cls: 'sheet--share', actions: [
+    h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')),
+    h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'share-plan' }, onClick: open },
+      t('pshare.open'))] });
   return close;
 }
 

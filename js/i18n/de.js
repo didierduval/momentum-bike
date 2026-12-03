@@ -2895,6 +2895,7 @@ export const STRINGS = Object.freeze({
   //   H2   fch.
   //   H3   nobike. rel. set.nobike. set.rel.
   //   H4   qr. spic. handoff.
+  //   H5   bshare. pshare. linkup.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Teilen',
   'share.text': 'Ein Workout für dich in Momentum: {name}',
@@ -3009,6 +3010,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
   'rel.head': '{v} · {date}',
+  'rel.r234.1': 'Teil Bike-Workouts und Trainingspläne per Link oder QR-Code, wie Kraft-Workouts.',
+  'rel.r234.2': 'Ein Link aus einem neueren Momentum wartet jetzt und öffnet sich nach dem Update von selbst.',
   'rel.r233.1': 'Links öffnen sich in der Momentum-App, wenn sie installiert ist, auch wenn sie schon offen ist.',
   'rel.r233.2': 'Teil ein Workout oder die Rangliste einer Challenge als Bild, oder zeig einen QR-Code, den jemand neben dir scannt.',
   'rel.r232.1': 'Challenges mit Freunden: aktive Minuten, Workouts oder Wiederholungen einer Übung, mit Rangliste. Workouts › Challenges.',
@@ -3050,4 +3053,19 @@ export const STRINGS = Object.freeze({
   'spic.file.workout': 'momentum-workout-{name}.png',
   'spic.file.standings': 'momentum-rangliste-{name}.png',
   // ── end 2.3 · H4 ──
+  // ── 2.3 · H5 Sharing bike workouts and plans (UX §9.33) ──
+  'bshare.text': 'Ein Bike-Workout für dich in Momentum: {name}',
+  'bshare.title': 'Dieses Bike-Workout hinzufügen?',
+  'bshare.lead': 'Jemand hat dieses Bike-Workout mit dir geteilt. Die Stufen richten sich nach deiner üblichen Stufe.',
+  'bshare.add': 'Zu meinen Bike-Workouts',
+  'bshare.added': 'Zu deinen Bike-Workouts hinzugefügt.',
+  'bshare.full': 'Du hast 30 Bike-Workouts, mehr behält Momentum nicht. Lösch zuerst eins.',
+  'pshare.text': 'Ein Trainingsplan für dich in Momentum: {name}',
+  'pshare.title': 'Diesen Plan ausprobieren?',
+  'pshare.lead': 'Jemand hat diesen Trainingsplan mit dir geteilt.',
+  'pshare.open': 'Plan ansehen',
+  'pshare.following': 'Du folgst {name}. Um diesen zu starten, beende ihn zuerst unter Trainingsplan.',
+  'linkup.update': 'Aktualisieren und öffnen',
+  'linkup.kept': 'Momentum behält den Link und öffnet ihn nach dem Update.',
+  // ── end 2.3 · H5 ──
 });

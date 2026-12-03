@@ -119,3 +119,45 @@ function randomId() {
     return `h-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   }
 }
+
+// ---- 2.3.4: a link this version can't read waits for the update -------------------------------------------------------
+
+/** sessionStorage key of a tab's waiting link (js/app.js SHARE_KEY). */
+export const SHARE_KEY = 'momentum.share';
+/** A kept link is dropped after 7 days. */
+export const SHARE_KEEP_MS = 7 * 86_400_000;
+
+/**
+ * Keep a link that needs a newer Momentum: it waits in this tab and opens by itself once the app is another version
+ * (after the update reloads the page), never again in this one (it would only be refused again).
+ * @param {Storage|null} storage sessionStorage
+ * @param {{ code: string, v?: number }} share
+ * @param {{ appVersion: string, now: number }} opts
+ * @returns {boolean} whether it was kept
+ */
+export function keepForUpdate(storage, { code, v = 1 }, { appVersion, now }) {
+  try {
+    storage.setItem(SHARE_KEY, JSON.stringify({ code, v, at: now, after: appVersion }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The link this tab keeps, or null: dropped after 7 days, and held back while the app is still the version that
+ * could not read it.
+ * @param {Storage|null} storage
+ * @param {{ appVersion: string, now: number }} opts
+ * @returns {{ code: string, v: number }|null}
+ */
+export function keptShare(storage, { appVersion, now }) {
+  try {
+    const s = JSON.parse(storage?.getItem(SHARE_KEY) ?? 'null');
+    if (typeof s?.code !== 'string' || !s.code || !(now - (Number(s.at) || 0) < SHARE_KEEP_MS)) return null;
+    if (typeof s.after === 'string' && s.after === appVersion) return null;
+    return { code: s.code, v: Number(s.v) || 1 };
+  } catch {
+    return null;
+  }
+}

@@ -7315,6 +7315,13 @@ of Wed 2 Dec · Gold"), 1080 × 1350 in the ride picture's one look, nothing fro
 ("Scan to open", dark on white) from a workout's ⋯ and the send sheet of a challenge or a result. Keys `handoff.*`: a
 link opened in a window that doesn't hold Momentum ("Sent to Momentum — switch to the app.", no "Use here").
 
+### 9.33 Sharing bike workouts and plans (2.3.4)
+Keys `bshare.*`: a bike workout's ⋯ in the Workouts sheet (Share · QR code) and its add sheet ("Add this bike
+workout?" · name · minutes · the steps in the reader's knob levels · Add to my bike workouts, a new one each time, never
+replacing one; the 30-workout cap). Keys `pshare.*`: a plan's ⋯ in the plan sheet and its add sheet ("Try this plan?" ·
+name · weeks and rides a week · See the plan; a plan you follow is never stopped by a link). Keys `linkup.*`: a link
+made by a newer Momentum is kept in the tab and opens after the update ("Update and open" when one is waiting).
+
 ## 10. Charts
 
 Shared rules (`js/ui/charts.js`):

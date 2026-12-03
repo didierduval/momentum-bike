@@ -241,6 +241,9 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
     const f = workoutFacts(w, env);
     const back = h('button', { class: 'btn btn--text wo-detail__back', type: 'button', onClick: showList },
       icon('chevron-left'), t('wo.sheet.back'));
+    const more = h('button', { class: 'icon-btn wo-detail__more', type: 'button', 'aria-label': t('wt.menu'),
+      'aria-haspopup': 'dialog', dataset: { fk: 'wo-menu' },   // 2.3.4: Share · QR code
+      onClick: () => openShareMenu(ctx, { title: w.name, kind: 'b', workout: w }) }, icon('more'));
     const bar = h('div', { class: 'wo__bar wo__bar--preview', 'aria-hidden': 'true' },
       profileSegments(resolved.steps).map((s) => h('i', { class: 'wo__seg', style: { flexGrow: String(s.grow), '--h': String(s.h) } })));
     const groups = stepGroups(resolved.steps).map((g) => {
@@ -256,7 +259,7 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
     }).flat();
     const titleId = `wo-detail-${w.id}`;
     detailView.replaceChildren(
-      h('div', { class: 'wo-detail__head' }, back),
+      h('div', { class: 'wo-detail__head' }, back, w.source !== 'plan' && more),
       h('h3', { class: 'wo-detail__title', id: titleId, tabindex: '-1' }, w.name),
       w.note && h('p', { class: 'wo-detail__note' }, w.note),
       h('p', { class: 'wo-detail__meta' }, t('wo.sheet.detailMeta', { n: f.minutes, intensity: f.intensity,
@@ -290,6 +293,30 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
   const start = workoutId ? [...lib, ...mine].find((w) => w.id === workoutId)
     ?? (goalWorkout?.id === workoutId ? goalWorkout : null) : null;
   if (start) showDetail(start);
+  return close;
+}
+
+
+/**
+ * 2.3.4: the ⋯ of a bike workout or a plan: Share (a link) and QR code, through ./share.js (loaded on the tap).
+ * @param {object} ctx
+ * @param {{ title: string, kind: 'b'|'p', workout?: object, planId?: string }} what
+ */
+export function openShareMenu(ctx, { title, kind, workout = null, planId = null }) {
+  const h = dom.h;
+  let close = () => {};
+  const go = (qr) => {
+    close('done');
+    import('./share.js').then((m) => m.shareRide(ctx, { kind, workout, planId, qr })).catch((err) => {
+      console.warn('[share] not loaded', err);
+      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    });
+  };
+  const row = (fk, name, label, qr) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
+    onClick: () => go(qr) }, dom.icon(name, 'list-row__ic'), h('span', { class: 'list-row__main' },
+    h('span', { class: 'list-row__title' }, t(label))));
+  close = (ctx.ui?.sheet ?? dom.sheet)(h('div', { class: 'list' }, row(`${kind}-share`, 'share', 'share.action', false),
+    row(`${kind}-qr`, 'qr', 'qr.show', true)), { title, cls: 'sheet--wp-menu' });
   return close;
 }
 

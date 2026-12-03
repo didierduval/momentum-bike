@@ -2460,6 +2460,7 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride
 .wo-pick__empty .btn--text { margin-left: -8px; }
 .sheet--workouts .list-row[aria-current="true"] .list-row__title { font-weight: var(--fw-bold); }
 .wo-detail__head { display: flex; align-items: center; margin: -8px 0 4px -8px; }
+.wo-detail__more, .plan__more { margin-left: auto; }   /* 2.3.4: a bike workout's and a plan's ⋯ (Share · QR code) */
 .wo-detail__title { font-size: var(--fs-h2); font-weight: var(--fw-heavy); line-height: 1.25; letter-spacing: var(--ls-title); }
 .wo-detail__title:focus { outline: none; }    /* focused by script for screen readers (tabindex -1), never a ring */
 .wo-detail__note { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--c-text-2); }

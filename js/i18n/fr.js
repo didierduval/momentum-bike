@@ -2895,6 +2895,7 @@ export const STRINGS = Object.freeze({
   //   H2   fch.
   //   H3   nobike. rel. set.nobike. set.rel.
   //   H4   qr. spic. handoff.
+  //   H5   bshare. pshare. linkup.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Partager',
   'share.text': 'Une séance pour toi dans Momentum\u00A0: {name}',
@@ -3009,6 +3010,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
   'rel.head': '{v} · {date}',
+  'rel.r234.1': 'Partage tes séances vélo et les plans d’entraînement par lien ou code QR, comme les séances de renfo.',
+  'rel.r234.2': 'Un lien fait par un Momentum plus récent attend, et s’ouvre tout seul après la mise à jour.',
   'rel.r233.1': 'Les liens s’ouvrent dans l’appli Momentum quand elle est installée, même si elle est déjà ouverte.',
   'rel.r233.2': 'Partage une séance ou le classement d’un défi en image, ou montre un code QR à scanner par un ami à côté de toi.',
   'rel.r232.1': 'Défis entre amis\u00A0: minutes actives, séances ou répétitions d’un exercice, avec un classement. Séances › Défis.',
@@ -3050,4 +3053,19 @@ export const STRINGS = Object.freeze({
   'spic.file.workout': 'momentum-seance-{name}.png',
   'spic.file.standings': 'momentum-classement-{name}.png',
   // ── end 2.3 · H4 ──
+  // ── 2.3 · H5 Sharing bike workouts and plans (UX §9.33) ──
+  'bshare.text': 'Une séance vélo pour toi dans Momentum\u00A0: {name}',
+  'bshare.title': 'Ajouter cette séance vélo\u202F?',
+  'bshare.lead': 'On t’a partagé cette séance vélo. Les niveaux suivent ton niveau habituel.',
+  'bshare.add': 'Ajouter à mes séances vélo',
+  'bshare.added': 'Ajoutée à tes séances vélo.',
+  'bshare.full': 'Tu as 30 séances vélo, le maximum que garde Momentum. Supprimes-en une d’abord.',
+  'pshare.text': 'Un plan d’entraînement pour toi dans Momentum\u00A0: {name}',
+  'pshare.title': 'Essayer ce plan\u202F?',
+  'pshare.lead': 'On t’a partagé ce plan d’entraînement.',
+  'pshare.open': 'Voir le plan',
+  'pshare.following': 'Tu suis {name}. Pour commencer celui-ci, arrête-le d’abord dans Plan d’entraînement.',
+  'linkup.update': 'Mettre à jour et ouvrir',
+  'linkup.kept': 'Momentum garde le lien et l’ouvre après la mise à jour.',
+  // ── end 2.3 · H5 ──
 });

@@ -371,11 +371,12 @@ export function buildPlanCard(ctx, m, { track = (close) => close } = {}) {
  * ride, every week's rides and their state, "Ride this", "Skip this ride", "Stop the plan"; a finished plan offers
  * another. One sheet whose body changes view; it follows settings changes made elsewhere (an Undo toast).
  * @param {object} ctx
- * @param {{ view?: 'list'|null, openSheet?: (content: any, opts: object) => Function }} [opts] view 'list': the plans
+ * @param {{ view?: 'list'|null, openSheet?: (content: any, opts: object) => Function, planId?: string|null }} [opts]
+ *   planId (2.3.4): a shared plan's overview, unless a plan is followed; view 'list': the plans
  *   even while a finished plan is on; openSheet: the Settings view's tracked sheet opener
  * @returns {() => void} close
  */
-export function openPlanSheet(ctx, { view = null, openSheet = null } = {}) {
+export function openPlanSheet(ctx, { view = null, openSheet = null, planId = null } = {}) {
   seq += 1;
   const id = seq;
   const s = { view: null, planId: null, days: null, start: null, rides: [], key: '', offs: [], closed: false };
@@ -476,7 +477,10 @@ export function openPlanSheet(ctx, { view = null, openSheet = null } = {}) {
     });
     sync();
     show([
-      h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: planId })), title(planName(p.id))),
+      h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: planId })), title(planName(p.id)),
+        h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
+          dataset: { fk: 'plan-menu' }, onClick: () => import('./workout-picker.js')   // 2.3.4: Share · QR code
+            .then((m) => m.openShareMenu(ctx, { title: planName(p.id), kind: 'p', planId: p.id })) }, icon('more'))),
       h('p', { class: 'plan__sub' }, t('plan.facts', { weeks: shape.weeks, n: shape.perWeek })),
       h('p', { class: 'plan__lead' }, t(`plan.${p.id}.desc`)),
       h('div', { class: 'plan-weeks' }, overviewWeeks(p).map((w) => h('div', { class: 'plan-week' },
@@ -565,6 +569,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null } = {}) {
   if (typeof ctx.events?.on === 'function') s.offs.push(ctx.events.on('settings', onSettings));
 
   if (view !== 'list' && following()) showPlan();
+  else if (planId && planById(planId)) showOverview(planId);   // 2.3.4: a shared plan's "See the plan"
   else showList();
   const open = openSheet ?? ((content, opts) => ctx.ui.sheet(content, opts));
   close = open(body, {

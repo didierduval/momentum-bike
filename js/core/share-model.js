@@ -7,6 +7,9 @@
 // overwritten), a unique name ("Legs 15 2" the second time), source 'shared'; an exercise this app does not know
 // becomes one of the workout's own exercises, through validateOwnExercise's fallbacks (its figure, its pattern).
 // Every refusal is a ShareError (js/core/share-code.js). Pure: no DOM, no storage, no clock (callers pass `now`).
+// 2.3.4: a bike workout ('b': a built-in by id, or yours inline as steps with knob offsets from your usual level) and a
+// training plan ('p': a built-in by id). A plan of your own or "My week" (2.4) will travel as 'p' with an inline body:
+// this app reads only `lib` and answers anything else with 'version' ("This link needs a newer Momentum").
 
 import { ShareError } from './share-code.js';
 import { exerciseById, validateOwnExercise } from './exercises.js';
@@ -14,12 +17,15 @@ import { newStrengthId, validateStrengthWorkout, STRENGTH_ID_RE } from './streng
 import { strengthWorkoutById } from './strength-library.js';
 import { cleanName, isFull, uniqueName } from './strength-draft.js';
 import { cleanText, validateDefinition, validateResult, FC_LIMITS } from './friend-challenge.js';
+import { LIBRARY_IDS, STEP_KINDS, WORKOUT_LIMITS, libraryWorkout, newWorkoutId, validateWorkout } from './workouts.js';
+import { PLAN_IDS } from './plans.js';
 
 /** The envelope schema this app writes and reads. */
 export const ENVELOPE_VERSION = 1;
 
-/** Kinds this app can add (2.3: strength workouts; 2.3.2: a challenge 'c' and a friend's result 'r'). */
-export const SHARE_KINDS = Object.freeze(['w', 'c', 'r']);
+/** Kinds this app can add (2.3: strength workouts; 2.3.2: a challenge 'c' and a friend's result 'r'; 2.3.4: a bike
+ * workout 'b' and a training plan 'p'). */
+export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p']);
 
 /** The keys an envelope may hold, by level (the privacy guard). */
 export const ENVELOPE_KEYS = Object.freeze({
@@ -30,6 +36,8 @@ export const ENVELOPE_KEYS = Object.freeze({
   ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no']),
   c: Object.freeze(['id', 'n', 'f', 'u', 'md', 'x', 'mv', 'v', 'by']),   // 2.3.2: a challenge's d (PLAN §7.5)
   r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
+  b: Object.freeze(['lib', 'n', 'o', 'i', 'st']),                         // 2.3.4: a bike workout's d
+  p: Object.freeze(['lib']),                                              // 2.3.4: a plan's d (2.4 adds a body)
 });
 
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
@@ -173,10 +181,17 @@ function exerciseOut(x) {
  */
 export function assertPrivate(env) {
   const keysOk = (obj, allowed) => isObj(obj) && Object.keys(obj).every((k) => allowed.includes(k));
-  if ((env?.k === 'c' || env?.k === 'r') && keysOk(env, ENVELOPE_KEYS.top)) {
+  if ((env?.k === 'c' || env?.k === 'r' || env?.k === 'p') && keysOk(env, ENVELOPE_KEYS.top)) {
     if (!keysOk(env.d, ENVELOPE_KEYS[env.k]) || Object.values(env.d).some((v) => isObj(v) || Array.isArray(v))) {
       throw new ShareError('invalid');
     }
+    return;
+  }
+  if (env?.k === 'b' && keysOk(env, ENVELOPE_KEYS.top)) {   // steps are numbers only: no id, no level of yours
+    const st = env.d?.st;
+    const ok = keysOk(env.d, ENVELOPE_KEYS.b) && (st === undefined || (Array.isArray(st)
+      && st.every((s) => Array.isArray(s) && s.length === 5 && s.every((v) => v === null || isNum(v)))));
+    if (!ok) throw new ShareError('invalid');
     return;
   }
   const ok = keysOk(env, ENVELOPE_KEYS.top) && keysOk(env.d, ENVELOPE_KEYS.d)
@@ -219,6 +234,20 @@ export function readEnvelope(raw) {
     const result = validateResult(raw.d);
     if (!result) throw new ShareError('invalid');
     return { kind: 'r', lib: null, lang, d: raw.d, result };
+  }
+  if (raw.k === 'p') {   // a built-in plan; an inline plan (yours, or 2.4's My week) needs a newer app
+    if (typeof raw.d.lib !== 'string') throw new ShareError('version');
+    if (!PLAN_IDS.includes(raw.d.lib)) throw new ShareError('version');
+    return { kind: 'p', lib: raw.d.lib, lang, d: raw.d };
+  }
+  if (raw.k === 'b') {
+    if (raw.d.lib !== undefined) {
+      if (typeof raw.d.lib !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(raw.d.lib)) throw new ShareError('invalid');
+      if (!LIBRARY_IDS.includes(raw.d.lib)) throw new ShareError('version');
+      return { kind: 'b', lib: raw.d.lib, lang, d: raw.d };
+    }
+    if (!Array.isArray(raw.d.st) || !raw.d.st.length) throw new ShareError('invalid');
+    return { kind: 'b', lib: null, lang, d: raw.d };
   }
   if (raw.d.lib !== undefined) {
     if (typeof raw.d.lib !== 'string' || !STRENGTH_ID_RE.test(raw.d.lib)) throw new ShareError('invalid');
@@ -335,4 +364,93 @@ export function addSharedWorkout(list, workout) {
   if (!isObj(workout) || isFull(out) || out.some((w) => w?.id === workout.id)) return { list: out, added: false };
   out.unshift(workout);
   return { list: out, added: true };
+}
+
+// ---- 2.3.4: bike workouts and plans -----------------------------------------------------------------------------------
+
+const clampInt = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)));
+
+/**
+ * The envelope of a bike workout: a built-in by id, or yours as `st: [[kind, sec, offset, cadLo, cadHi], …]` (kind
+ * an index of STEP_KINDS; an absolute knob level travels as an offset from your usual level `base`, so it suits the
+ * friend's knob; null = the rider's choice).
+ * @param {object} workout a library workout or one of yours (settings.training.custom)
+ * @param {{ appVersion?: string, lang?: string, base?: number }} [opts]
+ */
+export function bikeEnvelope(workout, { appVersion = '', lang = 'en', base = 8 } = {}) {
+  if (!isObj(workout) || typeof workout.id !== 'string') throw new ShareError('invalid');
+  let d;
+  if (workout.source === 'library' && LIBRARY_IDS.includes(workout.id)) {
+    d = { lib: workout.id };
+  } else {
+    const w = validateWorkout(workout);
+    if (!w) throw new ShareError('invalid');
+    const { min, max } = WORKOUT_LIMITS.offset;
+    d = { n: w.name, i: w.intensity, st: w.steps.map((s) => [STEP_KINDS.indexOf(s.kind), s.sec,
+      isNum(s.level) ? clampInt(s.level - base, min, max) : isNum(s.offset) ? s.offset : null,
+      s.cadence ? s.cadence[0] : null, s.cadence ? s.cadence[1] : null]) };
+    if (w.note) d.o = w.note;
+  }
+  const env = { m: 'momentum', v: ENVELOPE_VERSION, k: 'b', a: VERSION_RE.test(appVersion) ? appVersion : '0.0.0',
+    l: LANG_RE.test(lang) ? lang : 'en', d };
+  assertPrivate(env);
+  return env;
+}
+
+/**
+ * The bike workout a read envelope adds: a new id among yours, a unique name, source 'custom', knob offsets kept (a
+ * ride resolves them against the receiver's usual level), checked by validateWorkout.
+ * @param {{ lib: string|null, d: object }} env readEnvelope() of kind 'b'
+ * @param {{ custom?: object[], now: number, t?: (key: string) => string, untitled?: string }} opts
+ *   t: strings.js t() for a built-in's name and note in the receiver's language
+ */
+export function sharedBikeWorkout(env, { custom = [], now, t = (k) => k, untitled = 'Workout' }) {
+  const mine = Array.isArray(custom) ? custom : [];
+  const id = newWorkoutId(now, mine.map((w) => w?.id));
+  const names = mine.map((w) => w?.name).filter((n) => typeof n === 'string');
+  let raw;
+  if (env?.lib) {
+    const base = libraryWorkout(env.lib, t);
+    if (!base) throw new ShareError('version');
+    raw = { ...base, id, source: 'custom', name: uniqueName(cleanName(base.name) || untitled, names) };
+  } else {
+    const d = isObj(env?.d) ? env.d : {};
+    const steps = (Array.isArray(d.st) ? d.st : []).slice(0, WORKOUT_LIMITS.steps).map((s) => (Array.isArray(s) ? {
+      kind: STEP_KINDS[s[0]], sec: s[1], level: null, offset: isNum(s[2]) ? s[2] : null,
+      cadence: isNum(s[3]) && isNum(s[4]) ? [s[3], s[4]] : null } : null));
+    raw = { id, source: 'custom', name: uniqueName(cleanName(typeof d.n === 'string' ? d.n : '') || untitled, names),
+      note: typeof d.o === 'string' ? d.o : '', intensity: d.i, steps };
+  }
+  const w = validateWorkout(raw);
+  if (!w || w.id !== id) throw new ShareError('invalid');
+  return { ...w, source: 'custom' };
+}
+
+/**
+ * Your bike workouts with a shared one added first (a new id never replaces one); unchanged when you have the most
+ * Momentum keeps (WORKOUT_LIMITS.custom).
+ * @param {object[]} list settings.training.custom
+ * @param {object} workout sharedBikeWorkout()
+ * @returns {{ list: object[], added: boolean }}
+ */
+export function addSharedBikeWorkout(list, workout) {
+  const out = Array.isArray(list) ? list.slice() : [];
+  if (!isObj(workout) || out.length >= WORKOUT_LIMITS.custom || out.some((w) => w?.id === workout.id)) {
+    return { list: out, added: false };
+  }
+  out.unshift(workout);
+  return { list: out, added: true };
+}
+
+/**
+ * The envelope of a built-in training plan (by id: the friend reads it in their own language).
+ * @param {string} planId
+ * @param {{ appVersion?: string, lang?: string }} [opts]
+ */
+export function planEnvelope(planId, { appVersion = '', lang = 'en' } = {}) {
+  if (!PLAN_IDS.includes(planId)) throw new ShareError('invalid');
+  const env = { m: 'momentum', v: ENVELOPE_VERSION, k: 'p', a: VERSION_RE.test(appVersion) ? appVersion : '0.0.0',
+    l: LANG_RE.test(lang) ? lang : 'en', d: { lib: planId } };
+  assertPrivate(env);
+  return env;
 }

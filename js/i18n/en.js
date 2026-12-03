@@ -2897,6 +2897,7 @@ export const STRINGS = Object.freeze({
   //   H2   fch.
   //   H3   nobike. rel. set.nobike. set.rel.
   //   H4   qr. spic. handoff.
+  //   H5   bshare. pshare. linkup.
   // ── 2.3 · H1 Sharing (UX §9.29) ──
   'share.action': 'Share',
   'share.text': 'A workout for you in Momentum: {name}',
@@ -3011,6 +3012,8 @@ export const STRINGS = Object.freeze({
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
   'rel.head': '{v} · {date}',
+  'rel.r234.1': 'Share bike workouts and training plans by link or QR code, like strength workouts.',
+  'rel.r234.2': 'A link made by a newer Momentum now waits, and opens by itself after the update.',
   'rel.r233.1': 'Links open in the Momentum app when it is installed, also when it is already open.',
   'rel.r233.2': "Share a workout or a challenge's standings as a picture, or show a QR code for a friend next to you to scan.",
   'rel.r232.1': 'Challenges with friends: active minutes, workouts or reps of one exercise, with standings. Workouts › Challenges.',
@@ -3052,4 +3055,19 @@ export const STRINGS = Object.freeze({
   'spic.file.workout': 'momentum-workout-{name}.png',
   'spic.file.standings': 'momentum-standings-{name}.png',
   // ── end 2.3 · H4 ──
+  // ── 2.3 · H5 Sharing bike workouts and plans (UX §9.33) ──
+  'bshare.text': 'A bike workout for you in Momentum: {name}',
+  'bshare.title': 'Add this bike workout?',
+  'bshare.lead': 'A friend shared this bike workout with you. The knob levels follow your usual level.',
+  'bshare.add': 'Add to my bike workouts',
+  'bshare.added': 'Added to your bike workouts.',
+  'bshare.full': 'You have 30 bike workouts, the most Momentum keeps. Delete one first.',
+  'pshare.text': 'A training plan for you in Momentum: {name}',
+  'pshare.title': 'Try this plan?',
+  'pshare.lead': 'A friend shared this training plan with you.',
+  'pshare.open': 'See the plan',
+  'pshare.following': "You're following {name}. To start this one, stop it first in Training plan.",
+  'linkup.update': 'Update and open',
+  'linkup.kept': 'Momentum keeps the link and opens it after the update.',
+  // ── end 2.3 · H5 ──
 });

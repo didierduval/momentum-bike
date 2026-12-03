@@ -50,12 +50,13 @@ import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a worko
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): captured before the lock and the router
-import { handoffChannelName, isRepeat, launchShare, listenForShares, sendToHolder } from './core/share-handoff.js';   // 2.3.3
+import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
+  from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.3.3';
+export const APP_VERSION = '2.3.4';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -139,7 +140,6 @@ export const STRENGTH_KV = 'activeStrength';
 const STRENGTH_SNAPSHOT_EVENTS = Object.freeze(['step', 'set', 'away']);
 const STEAL_KEY = 'momentum.steal';
 const SHARE_KEY = 'momentum.share';   // 2.3 (D42): a share link's code for this tab until its add sheet opens
-const SHARE_DAYS_MS = 7 * 86_400_000;
 const EMPTY_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
 // D13: the devices Momentum lets go of, the states that hold one, and those of a chooser or a connect in progress
 const RELEASE_DEVICES = Object.freeze(['bike', 'hrm']);
@@ -1382,15 +1382,16 @@ function hearShares() {
   });
 }
 
-/** The code this tab keeps (dropped after 7 days), or null. */
+/**
+ * The code this tab keeps (dropped after 7 days), or null. 2.3.4: a link this version could not read waits for the
+ * next version (the update reloads the page, and the preview opens then).
+ */
 function storedShare() {
+  let storage = null;
   try {
-    const s = JSON.parse(sessionStorage.getItem(SHARE_KEY) ?? 'null');
-    if (typeof s?.code === 'string' && s.code && Date.now() - (Number(s.at) || 0) < SHARE_DAYS_MS) {
-      return { code: s.code, v: Number(s.v) || 1 };
-    }
+    storage = sessionStorage;
   } catch { /* none */ }
-  return null;
+  return keptShare(storage, { appVersion: APP_VERSION, now: Date.now() });
 }
 
 /** The waiting share, taken (memory and sessionStorage cleared). */
