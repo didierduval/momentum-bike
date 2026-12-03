@@ -50,7 +50,8 @@ export const DEFAULT_SETTINGS = deepFreeze({
     reminders: { days: [], time: '18:00' },        // ride reminders last sent to a calendar (UX §7.21, §10 D17)
     race: null,                                    // 1.4 race your past self: { rideId, distanceM } (UX §7.28, D24)
     strengthDays: 2,                               // 2.1 strength days a week, 0–7, 0 = off (PLAN §3.8, D38)
-    // 2.4 My week (UX §7.46): Monday first, each day null or { type: 'strength'|'bike', id } or { type: 'ride', sec }
+    // 2.4.0 My week: Monday first, each day null or an item; 2.4.1 moves it once into a plan of kv 'library'.plans
+    // (js/core/my-plans.js weekToPlan) and clears it
     week: [null, null, null, null, null, null, null],
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false },
@@ -272,13 +273,19 @@ const WEEK_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 export function validateWeek(week) {
   try {
     const src = Array.isArray(week) ? week : [];
-    return Array.from({ length: 7 }, (_, i) => weekItem(src[i]));
+    return Array.from({ length: 7 }, (_, i) => validateWeekItem(src[i]));
   } catch {
     return [null, null, null, null, null, null, null];
   }
 }
 
-function weekItem(x) {
+/**
+ * One planned item (a My week day, 2.4.1 a My plans entry's WHAT): `{ type: 'strength'|'bike', id }` or
+ * `{ type: 'ride', sec }` (300–14 400 s, step 300); anything else null. Never throws.
+ * @param {unknown} x
+ * @returns {null|{ type: 'strength'|'bike', id: string }|{ type: 'ride', sec: number }}
+ */
+export function validateWeekItem(x) {
   if (!isPlainObject(x)) return null;
   if ((x.type === 'strength' || x.type === 'bike') && typeof x.id === 'string' && WEEK_ID_RE.test(x.id)) {
     return { type: x.type, id: x.id };

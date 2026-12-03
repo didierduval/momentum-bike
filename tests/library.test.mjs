@@ -37,7 +37,7 @@ test('constants: version, kv key, caps (D33) and the band lists', () => {
 
 test('emptyLibrary and emptyEquipment: the shape, fresh each time', () => {
   const lib = Lib.emptyLibrary();
-  assert.deepEqual(lib, { v: 1, exercises: [], workouts: [], combos: [], challenges: [],
+  assert.deepEqual(lib, { v: 1, exercises: [], workouts: [], combos: [], challenges: [], plans: [],
     equipment: { kinds: [], props: [], bands: [], minibands: [], dumbbells: [], pairs: true, kettlebells: [] },
     updatedAt: null });
   assert.equal(Lib.emptyLibrary(1764252000000).updatedAt, 1764252000000);
@@ -71,7 +71,8 @@ test('validateLibrary: each list keeps its valid items, the first of each id, up
     equipment: { kinds: ['band'] },
     extra: 'dropped',
   });
-  assert.deepEqual(Object.keys(lib), ['v', 'exercises', 'workouts', 'combos', 'challenges', 'equipment', 'updatedAt']);
+  assert.deepEqual(Object.keys(lib), ['v', 'exercises', 'workouts', 'combos', 'challenges', 'plans', 'equipment',
+    'updatedAt']);
   assert.equal(lib.workouts.length, 50);
   assert.deepEqual(lib.workouts.slice(0, 3).map((w) => [w.id, w.name]), [['sw-a', 'Workout sw-a'], ['sw-b', 'Workout sw-b'],
     ['sw-n0', 'Workout sw-n0']], 'a repeated id, a workout without blocks or name, a bad id: dropped');

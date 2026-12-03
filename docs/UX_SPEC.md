@@ -5443,25 +5443,41 @@ Momentum speaks English, French (*tu*) and German (*du*). English (`js/i18n/en.j
   glossary: FR sortie, séance, exercice, série, rép., repos, « Passer le repos »; DE Fahrt, Workout, Übung, Satz, Wdh.,
   Pause, „Weiter“ to skip a rest.
 
-### 7.46 My week and Up next (2.4)
-The rider's own week (`settings.goals.week`, CONTRACT_CHANGES §1.8), distinct from the ready-made training plans.
+### 7.46 My plans and Up next (2.4.0, 2.4.1)
+2.4.0 shipped a fixed My week (one item per weekday). 2.4.1 replaces it with **My plans**: as many plans as the rider
+wants (up to 20, kv 'library'.plans, CONTRACT_CHANGES §1.8), each with its own entries and repeat rules. A non-empty
+2.4.0 week becomes a plan named "My week" once, and the week is cleared.
 
-- **My week sheet:** Workouts ⋯ › My week, or the Up next card's My week button. Seven pickers, Monday first, each:
-  Nothing planned · a strength workout (the built-in ones, then your own) · a ride of 20, 30, 45 or 60 min · a bike
-  workout (the library's, then your own). Without the bike (settings.activities.bike off) only the strength workouts
-  are offered. A change is saved at once.
+- **Where:** Workouts › PLANS lists your plans first (name and "Next: Thursday · Legs and glutes", "Off", "Nothing in
+  it yet"), then "+ New plan", then the ready-made Training plans. ⋯ › New plan too. New plan makes "My plan" (made
+  unique) and opens its page.
+- **Plan page** (`#/myplan/<id>`, back to Workouts): Name (typed in place: Rename) · "Use this plan" (off = paused: Up
+  next leaves it out) · WHAT AND WHEN (each entry: what, and its rule in words) · "+ Add to plan" (up to 30 entries) ·
+  COMING UP (the next eight planned days, up to a year ahead). ⋯: Share · QR code · Duplicate ("… (copy)") · Delete
+  (with Undo).
+- **Entry sheet**, like a calendar's custom recurrence: What (a strength workout, built-in then yours; a ride of 15, 20,
+  30, 45, 60 or 90 min; a bike workout, library then yours; no rides and no bike workouts without the bike) · Starts on
+  (a date) · Repeat: Does not repeat · Daily · Weekly · Monthly · Yearly · Repeat every N (1–99) days / weeks / months /
+  years · Repeat on (weekly: weekday chips, at least one) · In the month (monthly: "On day 5" or "On the first Friday",
+  from the start day; a month without that day is skipped) · Ends: Never · On a date (Last day) · After a number of
+  times (1–999). Save, Cancel, Remove (an existing entry).
 - **Up next card:** at the top of the Workouts tab (its Start is the page's primary), and on Ride home between the
-  week card and Today's ride (a secondary Start: the bike card keeps the primary). It shows, in this order: today's
-  item while it is not done ("Today: Core 10", with Start); else the next planned day ("Thursday: Legs",
-  "Tomorrow: …", "Next Monday: …"; "Today's done. Nice work." when today's item is done); else, with nothing planned,
-  from Thursday on and no strength day yet this week, "Fancy Core 10 this week?" with Start; else, on the Workouts tab
-  only, "Plan your week" with My week. Never guilt: no "missed", no count of missed days.
+  week card and Today's ride (a secondary Start: the bike card keeps the primary). It reads every plan that is on:
+  today's first item not done yet ("Today: Core 10", "+1 more today", Start and Open plan); else the next planned day
+  ("Thursday: Legs", "Tomorrow: …", "Thu 17 Dec: …"; "Today's done. Nice work." when today's items are done); else,
+  with nothing planned, from Thursday on and no strength day yet this week, "Fancy Core 10 this week?" with Start and
+  New plan; else, on the Workouts tab only, "Make a plan" with New plan. Never guilt: no "missed", no count.
 - **Start:** a strength workout starts at once (as its play button); a ride or a bike workout becomes the next ride's
   goal, and from the Workouts tab the app goes to Ride. During another activity it says "Another activity is running".
 - **Done:** a matching activity saved today, local time: the same strength workout with 3 or more done sets; rides
   adding up to 90 % of a ride goal; a ride with that bike workout as its goal and 90 % of its time. A missed day moves
-  nothing; a workout deleted later just drops out of the week; ride and bike days drop out without the bike.
-- Pure rules: `js/core/my-week.js`; the card and the sheet: `js/ui/up-next.js`.
+  nothing; a workout deleted later shows "Workout not found" in the plan and drops out of Up next; ride and bike
+  entries show "Needs the bike" and drop out without the bike.
+- **Sharing** (share kind `m`): the plan's name and entries travel with their rules; built-in workouts by id, your own
+  strength and bike workouts inline. The friend sees "Add this plan?" with each entry and its rule; Add to my plans
+  adds the plan (switched on) and the sender's own workouts as new workouts of theirs.
+- Pure rules: `js/core/my-plans.js`; the card and shared words: `js/ui/up-next.js`; the page and entry sheet:
+  `js/ui/views/my-plan.js`; sharing: `js/core/share-model.js`, `js/ui/share.js`.
 
 ## 8. Feedback events
 
@@ -7348,12 +7364,15 @@ a newer sw.js) → "You have the latest version (2.3.5)." · "You're offline…"
 waits or arrives turns it into Update now (2.3.6), the update message's way (the new version takes over, the page
 reloads). During a ride or a workout the button is off and says "Finish the ride or workout first."
 
-### 9.35 My week and Up next (2.4.0)
-Keys `myweek.*`: the My week sheet (title, the lead with or without the bike, Nothing planned, the three groups
-Strength workouts · Rides · Bike workouts, "Ride 30 min"). Keys `upnext.*`: the card (Up next · "Today: {name}" ·
-"{day}: {name}" with Tomorrow and "Next {day}" · "Today's done. Nice work." · "Fancy {name} this week?" and its line ·
-"Plan your week" and its line with or without the bike · Start · "{name} is your next ride."). FR *tu* (« Ma semaine »,
-« À suivre »), DE *du* („Meine Woche“, „Als Nächstes“). Rules: §7.46.
+### 9.35 My plans and Up next (2.4.0, 2.4.1)
+Keys `myplan.*`: the plan rows ("Next: {day} · {name}", Off, "Nothing in it yet"), New plan, the plan page (Name, "Use
+this plan", What and when, Coming up, Add to plan, the empty lines), the ⋯ menu (QR code, Duplicate, "{name} (copy)",
+Delete plan, "Plan deleted."), the entry sheet (What, Starts on, Repeat, the five frequencies, Repeat every with its
+unit, Repeat on, In the month, Ends and its three choices, Last day, How many times) and the rules in words ("Every 2
+weeks on Mon, Thu · from Thu 3 Dec 2026 · until …", "first … fifth"). Keys `upnext.*`: the card (Up next · "Today:
+{name}" · "+{n} more today" · "{day}: {name}" · Tomorrow · "Today's done. Nice work." · "Fancy {name} this week?" ·
+"Make a plan" · Start · "{name} is your next ride."). Keys `mshare.*`: sharing a plan and its add sheet. FR *tu*
+(« Mes plans », « À suivre »), DE *du* („Meine Pläne“, „Als Nächstes“). Rules: §7.46.
 
 ## 10. Charts
 

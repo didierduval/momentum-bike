@@ -16,7 +16,8 @@
 // "Only what I have" over the Library's strength rows and the catalogue (remembered on this phone), the rows' tag
 // "needs dumbbells", your own exercises in the catalogue (tagged Yours) with its ⋯, and the exercise sheet's "Add to
 // a workout…". Editor styles: css/editor.css. 2.3.2 (H2): CHALLENGES before the Library (../friend-challenge.js).
-// 2.4 (UX §7.46): the Up next card at the top of the root and ⋯ › My week (../up-next.js).
+// 2.4 (UX §7.46): the Up next card at the top of the root; 2.4.1: your own plans in PLANS (each opens #/myplan/<id>),
+// "+ New plan" there and in ⋯ (../up-next.js, ./my-plan.js).
 
 import { t } from '../strings.js';
 import { CATALOGUE } from '../../core/exercises.js';
@@ -34,7 +35,7 @@ import { openMyWorkouts } from '../workout-editor.js';
 import { openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { challengesSection } from '../friend-challenge.js';
-import { createUpNext, openMyWeek } from '../up-next.js';
+import { createPlan, createUpNext, planSub } from '../up-next.js';
 import {
   bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
   filterByKind, fitsBasis, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
@@ -353,6 +354,12 @@ class WorkoutsView {
         const plan = this.ctx.settings?.training?.plan ?? null;
         parts.push(h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-plans' },
           this.sectionHead('wt.plans', 'wt-plans'),
+          // 2.4.1: your own plans first, then "+ New plan", then the ready-made training plans
+          (this.lib()?.plans ?? []).length > 0 && h('div', { class: 'list' }, this.lib().plans.map((p) => this.navRow({
+            fk: `myplan-${p.id}`, lead: this.thumb([], 'calendar'), title: p.name || t('myplan.untitled'),
+            sub: planSub(this.ctx, p), onClick: () => this.ctx.router.go(`#/myplan/${encodeURIComponent(p.id)}`) }))),
+          h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'new-plan' },
+            onClick: () => createPlan(this.ctx) }, this.icon('plus'), t('myplan.new')),
           h('div', { class: 'list' }, this.navRow({ fk: 'plans', lead: this.thumb([], 'calendar'),
             title: t('wt.plans.title'),
             sub: s.following ? planRowValue(plan) : t('wt.count.plans', { n: PLANS.length }),
@@ -619,7 +626,7 @@ class WorkoutsView {
       onClick }, this.icon(iconName, 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, t(label))));
     const close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
-      row('menu-week', 'calendar', 'myweek.title', () => this.track(openMyWeek(ctx))),   // 2.4 My week
+      row('menu-newplan', 'calendar', 'myplan.new', () => createPlan(ctx)),   // 2.4.1 My plans
       row('menu-options', 'settings', 'wt.menu.options', () => this.track(openWorkoutOptions(ctx))),
       // 2.1: My equipment's own sheet (2.0 opened the chips of "What do you have at home?"), your own exercises
       row('menu-equipment', 'dumbbell', 'wt.menu.equipment', () => this.track(openEquipmentSheet(ctx))),

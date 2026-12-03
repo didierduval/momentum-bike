@@ -1,38 +1,43 @@
-// My week's sheet and the Up next card (2.4; UX_SPEC §7.46, §9.35, PLAN §1.5). The sheet (Workouts ⋯ › My week, and
-// the card's My week button) has one picker per weekday, Monday first: nothing, a strength workout (the built-in ones,
-// then your own), a ride goal (20 · 30 · 45 · 60 min) or a bike workout (the library's, then your own) — no ride and
-// no bike workout without the bike (settings.activities.bike false). A change is saved at once (goals.week). The card
-// sits at the top of the Workouts tab and on Ride home: today's item with Start (a strength workout starts; a ride or
-// a bike workout becomes the next ride's goal, and the Workouts tab goes to Ride), else the next planned day, else
-// the gentle Core 10 suggestion, else (Workouts tab only) an invitation to plan the week. What it shows comes from the
-// pure js/core/my-week.js; the card reads the records itself and follows the 'settings', 'library' and ride events.
+// The Up next card and My plans' shared UI pieces (2.4.1; UX_SPEC §7.46, §9.35). The card sits at the top of the
+// Workouts tab and on Ride home: today's first item of the active plans with Start (a strength workout starts; a ride
+// or a bike workout becomes the next ride's goal, and the Workouts tab goes to Ride) and Open plan, else the next
+// planned day, else the gentle Core 10 suggestion, else (Workouts tab only) "Make a plan". What it shows comes from the
+// pure js/core/my-plans.js; the card reads the records itself and follows the 'settings', 'library' and ride events.
+// Also here: the lookups, names and words every My plans screen uses (the plan page is views/my-plan.js), New plan,
+// and the one-time move of 2.4.0's My week (settings.goals.week) into a plan named "My week".
 
 import { h as domH, icon as domIcon } from './dom.js';
 import { t } from './strings.js';
 import { DATE_LOCALE } from '../core/format.js';
 import { STRENGTH_LIBRARY, strengthWorkoutById } from '../core/strength-library.js';
 import { library as bikeLibraryOf, libraryWorkout, workoutGoal } from '../core/workouts.js';
-import { RIDE_MINUTES, itemOfValue, itemValue, liveWeek, upNext, withDay } from '../core/my-week.js';
+import {
+  RIDE_MINUTES, comingUp, dayNum, itemValue, newPlan, nthOfMonth, putPlan, upNext, weekToPlan, weekdayOfKey,
+} from '../core/my-plans.js';
+import { dayKeyOf } from '../core/activity.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { reminderDays } from './reminders.js';
 
 /** The view's element helpers (ctx.dom, as the Workouts tab's), else js/ui/dom.js's. */
-const helpers = (ctx) => ({ h: ctx?.dom?.h ?? domH, icon: ctx?.dom?.icon ?? domIcon });
+export const helpers = (ctx) => ({ h: ctx?.dom?.h ?? domH, icon: ctx?.dom?.icon ?? domIcon });
 
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
 const cap = (s) => (s ? s[0].toLocaleUpperCase(DATE_LOCALE) + s.slice(1) : s);
 
 /** Whether the rider uses the bike (settings.activities.bike, true unless switched off). */
-const bikeOn = (ctx) => ctx.settings?.activities?.bike !== false;
+export const bikeOn = (ctx) => ctx?.settings?.activities?.bike !== false;
+
+/** The rider's plans (kv 'library'.plans). */
+export const plansOf = (ctx) => ctx?.library?.get?.()?.plans ?? [];
 
 /**
- * The lookups of js/core/my-week.js: strength workouts (built-in, then your own in kv 'library') and bike workouts
+ * The lookups of js/core/my-plans.js: strength workouts (built-in, then your own in kv 'library') and bike workouts
  * (the library's in the rider's language, then settings.training.custom).
  * @param {object} ctx
  */
-export function weekLookups(ctx) {
-  const own = ctx.library?.get?.()?.workouts ?? [];
-  const custom = Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : [];
+export function planLookups(ctx) {
+  const own = ctx?.library?.get?.()?.workouts ?? [];
+  const custom = Array.isArray(ctx?.settings?.training?.custom) ? ctx.settings.training.custom : [];
   return {
     strength: (id) => strengthWorkoutById(id) ?? own.find((w) => w?.id === id) ?? null,
     bike: (id) => libraryWorkout(id, t) ?? custom.find((w) => w?.id === id) ?? null,
@@ -41,70 +46,198 @@ export function weekLookups(ctx) {
 }
 
 /**
- * A live item's name: a strength workout's own name or its copy key, a bike workout's name, "Ride 30 min".
- * @param {{ type: string, sec?: number, workout?: object|null, id?: string }} item
+ * An item's name: a strength workout's own name or its copy key, a bike workout's name, "Ride 30 min".
+ * @param {{ type: string, sec?: number, workout?: object|null, id?: string }} item a live item
  */
 export function itemName(item) {
   if (!item) return '';
-  if (item.type === 'ride') return t('myweek.ride', { n: Math.round(item.sec / 60) });
+  if (item.type === 'ride') return t('myplan.ride', { n: Math.round(item.sec / 60) });
   const w = item.workout;
   if (typeof w?.name === 'string' && w.name) return w.name;
   return item.type === 'strength' ? t(`sw.${item.id}.name`) : String(item.id ?? '');
 }
 
-/** "Thursday", "Tomorrow", "Next Monday" — the day of a planned item ahead of today. */
-function dayLabel(day, ahead) {
-  if (ahead === 1) return t('upnext.tomorrow');
-  const long = cap(reminderDays(DATE_LOCALE)[day]?.long ?? '');
-  return ahead === 7 ? t('upnext.nextWeek', { day: long }) : long;
-}
+/** A day key as a local date at noon. */
+const dateOf = (key) => {
+  const [y, m, d] = String(key).split('-').map(Number);
+  return new Date(y, m - 1, d, 12);
+};
+const fmt = (key, opts) => new Intl.DateTimeFormat(DATE_LOCALE, opts).format(dateOf(key));
 
-// ---- the My week sheet --------------------------------------------------------------------------------------------
+/** "Thu 3 Dec". */
+export const shortDay = (key) => fmt(key, { weekday: 'short', day: 'numeric', month: 'short' });
+/** "Thu 3 Dec 2026". */
+export const longDay = (key) => fmt(key, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+/** "Thursday" (capitalised). */
+const weekdayName = (i) => cap(reminderDays(DATE_LOCALE)[i]?.long ?? '');
 
 /**
- * Open My week: seven pickers, Monday first; each change is saved at once.
- * @param {object} ctx
- * @returns {Function} the sheet's close
+ * A planned day in words, from today: Today, Tomorrow, the weekday within six days, else "Thu 17 Dec".
+ * @param {string} key
+ * @param {string} today
  */
-export function openMyWeek(ctx) {
+export function dayWord(key, today) {
+  const ahead = dayNum(key) - dayNum(today);
+  if (ahead === 0) return t('day.today');
+  if (ahead === 1) return t('upnext.tomorrow');
+  if (ahead > 1 && ahead < 7) return weekdayName(weekdayOfKey(key));
+  return shortDay(key);
+}
+
+/**
+ * A rule in words: "Every 2 weeks on Mon, Thu · from Thu 3 Dec 2026 · until Fri 5 Mar 2027".
+ * @param {import('../core/my-plans.js').Rule} rule
+ */
+export function ruleText(rule) {
+  if (!rule) return '';
+  const n = rule.every;
+  const one = n === 1;
+  const names = reminderDays(DATE_LOCALE);
+  let head;
+  switch (rule.freq) {
+    case 'day': head = one ? t('myplan.rule.day1') : t('myplan.rule.dayN', { n }); break;
+    case 'week': {
+      const days = rule.days.map((c) => names.find((d) => d.code === c)?.short ?? c).join(', ');
+      head = t(one ? 'myplan.rule.week1' : 'myplan.rule.weekN', { n, days });
+      break;
+    }
+    case 'month':
+      head = rule.monthBy === 'weekday'
+        ? t(one ? 'myplan.rule.monthDay1' : 'myplan.rule.monthDayN', { n, nth: t(`myplan.nth.${nthOfMonth(rule.start)}`),
+          day: names[weekdayOfKey(rule.start)]?.long ?? '' })
+        : t(one ? 'myplan.rule.month1' : 'myplan.rule.monthN', { n, d: Number(rule.start.slice(8)) });
+      break;
+    case 'year':
+      head = t(one ? 'myplan.rule.year1' : 'myplan.rule.yearN', { n,
+        date: fmt(rule.start, { day: 'numeric', month: 'short' }) });
+      break;
+    default: return t('myplan.rule.once', { date: longDay(rule.start) });
+  }
+  const parts = [head, t('myplan.rule.from', { date: longDay(rule.start) })];
+  if (rule.end === 'on') parts.push(t('myplan.rule.until', { date: longDay(rule.until) }));
+  if (rule.end === 'after') parts.push(rule.count === 1 ? t('myplan.rule.time1') : t('myplan.rule.times', { n: rule.count }));
+  return parts.join(' · ');
+}
+
+/** A WHAT's name, or why it no longer shows ("Workout not found", "Needs the bike"). */
+export function whatText(ctx, what, lookups = planLookups(ctx)) {
+  if (!what) return '';
+  if (what.type !== 'strength' && !lookups.bikeOn) return t('myplan.needsBike');
+  const w = what.type === 'strength' ? lookups.strength(what.id) : what.type === 'bike' ? lookups.bike(what.id) : null;
+  if (what.type !== 'ride' && !w) return t('myplan.gone');
+  return itemName({ ...what, workout: w });
+}
+
+/**
+ * A plan's line in lists: "Off", "Nothing in it yet", "Next: Thursday · Legs and glutes", "Nothing coming up".
+ * @param {object} ctx
+ * @param {object} plan
+ * @param {number} [now]
+ */
+export function planSub(ctx, plan, now = Date.now()) {
+  if (plan.paused) return t('myplan.paused');
+  if (!plan.entries.length) return t('myplan.empty');
+  const today = dayKeyOf(now);
+  const next = comingUp(plan, today, planLookups(ctx), { limit: 1 })[0];
+  return next ? t('myplan.next', { day: dayWord(next.key, today), name: itemName(next.item) }) : t('myplan.nothingAhead');
+}
+
+/**
+ * The WHAT picker: Pick… · strength workouts (built-in, then yours) · rides · bike workouts (no rides and no bike
+ * workouts without the bike). A WHAT no longer there keeps its option, so opening an entry never changes it.
+ * @param {object} ctx
+ * @param {string} value itemValue() of the current WHAT ('' for none)
+ * @param {string} id the element id
+ */
+export function whatSelect(ctx, value, id) {
   const { h } = helpers(ctx);
-  const days = reminderDays(DATE_LOCALE);
   const lib = ctx.library?.get?.() ?? null;
-  const settings = ctx.settings ?? {};
   const withBike = bikeOn(ctx);
-  const option = (value, label, selected) => h('option', { value, selected: selected || null }, label);
+  const option = (v, label) => h('option', { value: v, selected: v === value || null }, label);
   const strength = [...STRENGTH_LIBRARY.map((w) => ({ id: w.id, name: t(`sw.${w.id}.name`) })),
     ...(lib?.workouts ?? []).filter((w) => w?.id).map((w) => ({ id: w.id, name: w.name || w.id }))];
   const bikes = withBike ? [...bikeLibraryOf(t).filter(Boolean),
-    ...(Array.isArray(settings.training?.custom) ? settings.training.custom : [])].filter((w) => w?.id) : [];
-  const picker = (i) => {
-    const stored = settings.goals?.week?.[i] ?? null;
-    const live = liveWeek(settings.goals?.week, weekLookups(ctx))[i];
-    const cur = live ? itemValue(stored) : '';
-    const minutes = [...RIDE_MINUTES];
-    if (live?.type === 'ride' && !minutes.includes(live.sec / 60)) minutes.push(live.sec / 60);
-    const sel = h('select', { class: 'input', id: `myweek-${i}`, dataset: { fk: `myweek-${i}` } },
-      option('', t('myweek.none'), cur === ''),
-      h('optgroup', { label: t('myweek.group.strength') },
-        strength.map((w) => option(`s:${w.id}`, w.name, cur === `s:${w.id}`))),
-      withBike && h('optgroup', { label: t('myweek.group.ride') },
-        minutes.map((n) => option(`r:${n * 60}`, t('myweek.ride', { n }), cur === `r:${n * 60}`))),
-      withBike && bikes.length > 0 && h('optgroup', { label: t('myweek.group.bike') },
-        bikes.map((w) => option(`b:${w.id}`, w.name || w.id, cur === `b:${w.id}`))));
-    sel.addEventListener('change', () => {
-      const week = withDay(ctx.settings?.goals?.week, i, itemOfValue(sel.value));
-      Promise.resolve(ctx.saveSettings?.({ goals: { week } })).catch((err) => {
-        console.error('[my week] save', err);
-        ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
-      });
+    ...(Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : [])].filter((w) => w?.id) : [];
+  const minutes = [...RIDE_MINUTES];
+  const rideNow = /^r:(\d+)$/.exec(value);
+  if (rideNow && !minutes.includes(Number(rideNow[1]) / 60)) minutes.push(Number(rideNow[1]) / 60);
+  const values = new Set(['', ...strength.map((w) => `s:${w.id}`), ...bikes.map((w) => `b:${w.id}`),
+    ...(withBike ? minutes.map((n) => `r:${n * 60}`) : [])]);
+  return h('select', { class: 'input', id, dataset: { fk: id } },
+    option('', t('myplan.pick')),
+    !values.has(value) && option(value, t('myplan.gone')),
+    h('optgroup', { label: t('myplan.group.strength') }, strength.map((w) => option(`s:${w.id}`, w.name))),
+    withBike && h('optgroup', { label: t('myplan.group.ride') },
+      minutes.map((n) => option(`r:${n * 60}`, t('myplan.ride', { n })))),
+    withBike && bikes.length > 0 && h('optgroup', { label: t('myplan.group.bike') },
+      bikes.map((w) => option(`b:${w.id}`, w.name || w.id))));
+}
+
+/**
+ * New plan: an empty plan named "My plan" (made unique), saved first in the list, and its page opened.
+ * @param {object} ctx
+ * @returns {Promise<string|null>} its id
+ */
+export async function createPlan(ctx) {
+  let id = null;
+  let full = false;
+  try {
+    await ctx.library.update((lib) => {
+      const list = lib.plans ?? [];
+      const p = newPlan({ now: Date.now(), name: t('myplan.untitled'), taken: list.map((x) => x.id),
+        names: list.map((x) => x.name) });
+      const r = putPlan(list, p);
+      full = !r.saved;
+      if (r.saved) {
+        lib.plans = r.list;
+        id = p.id;
+      }
     });
-    return h('div', { class: 'field myweek__day' },
-      h('label', { class: 'field__label', for: `myweek-${i}` }, cap(days[i]?.long ?? '')), sel);
-  };
-  const body = h('div', { class: 'myweek' },
-    h('p', { class: 'myweek__lead' }, t(withBike ? 'myweek.lead' : 'myweek.leadNoBike')),
-    Array.from({ length: 7 }, (_, i) => picker(i)));
-  return (ctx.ui?.sheet ?? ctx.dom.sheet)(body, { title: t('myweek.title'), cls: 'sheet--myweek' });
+  } catch (err) {
+    console.warn('[my plans] not created', err);
+    ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+    return null;
+  }
+  if (full) {
+    ctx.ui?.toast?.(t('myplan.full'), { kind: 'warn' });
+    return null;
+  }
+  if (id) ctx.router?.go?.(`#/myplan/${encodeURIComponent(id)}`);
+  return id;
+}
+
+let moving = null;
+
+/**
+ * 2.4.0's My week, once: a non-empty settings.goals.week becomes a plan named "My week" (first in the list), then the
+ * week is cleared. Runs at most once at a time; a full or newer library leaves the week as it is.
+ * @param {object} ctx
+ * @returns {Promise<void>}
+ */
+export function moveMyWeek(ctx) {
+  const week = ctx?.settings?.goals?.week;
+  if (moving || !Array.isArray(week) || !week.some(Boolean) || typeof ctx.library?.update !== 'function') {
+    return moving ?? Promise.resolve();
+  }
+  moving = (async () => {
+    let saved = false;
+    try {
+      await ctx.library.update((lib) => {
+        const list = lib.plans ?? [];
+        const p = weekToPlan(week, { now: Date.now(), name: t('myplan.weekName'), taken: list.map((x) => x.id),
+          names: list.map((x) => x.name) });
+        const r = p ? putPlan(list, p) : { saved: false };
+        if (r.saved) lib.plans = r.list;
+        saved = r.saved;
+      });
+      if (saved) await ctx.saveSettings?.({ goals: { week: [null, null, null, null, null, null, null] } });
+    } catch (err) {
+      console.warn('[my plans] My week not moved', err);
+    } finally {
+      moving = null;
+    }
+  })();
+  return moving;
 }
 
 // ---- the Up next card ---------------------------------------------------------------------------------------------
@@ -112,11 +245,11 @@ export function openMyWeek(ctx) {
 /**
  * The Up next card. `el` is a slot that holds the card or nothing (an empty slot takes no room).
  * @param {object} ctx
- * @param {{ where: 'workouts'|'home', track?: (close: Function) => Function, now?: () => number }} opts
- *   where: the Workouts tab (Start is the page's primary; "Plan your week" shows) or Ride home (a secondary Start)
+ * @param {{ where: 'workouts'|'home', now?: () => number }} opts where: the Workouts tab (Start is the page's
+ *   primary; "Make a plan" shows) or Ride home (a secondary Start)
  * @returns {{ el: Element, refresh: () => void, destroy: () => void }}
  */
-export function createUpNext(ctx, { where = 'workouts', track = (c) => c, now = Date.now } = {}) {
+export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
   const { h, icon } = helpers(ctx);
   const st = { alive: true, records: null, key: '', pick: null, started: false, offs: [] };
   const el = h('div', { class: 'upnext-slot', dataset: { where } });
@@ -160,8 +293,6 @@ export function createUpNext(ctx, { where = 'workouts', track = (c) => c, now = 
     }
   };
 
-  const openWeek = () => track(openMyWeek(ctx));
-
   const metaOf = (item) => {
     if (item.type === 'strength') {
       const row = strengthRow(item.workout, { defaults: ctx.settings?.strength,
@@ -175,17 +306,17 @@ export function createUpNext(ctx, { where = 'workouts', track = (c) => c, now = 
     return '';
   };
 
-  const build = (pick) => {
+  const build = (pick, today) => {
     const primary = where === 'workouts';
     let title = '';
     let lines = [];
     let withStart = false;
     if (pick.kind === 'today') {
       title = t('upnext.today', { name: itemName(pick.item) });
-      lines = [metaOf(pick.item)];
+      lines = [metaOf(pick.item), pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : ''];
       withStart = true;
     } else if (pick.kind === 'next') {
-      title = t('upnext.day', { day: dayLabel(pick.day, pick.ahead), name: itemName(pick.item) });
+      title = t('upnext.day', { day: dayWord(pick.key, today), name: itemName(pick.item) });
       lines = [pick.doneToday ? t('upnext.doneToday') : '', metaOf(pick.item)];
     } else if (pick.kind === 'suggest') {
       title = t('upnext.suggest', { name: itemName(pick.item) });
@@ -196,6 +327,13 @@ export function createUpNext(ctx, { where = 'workouts', track = (c) => c, now = 
       lines = [t(bikeOn(ctx) ? 'upnext.planWhy' : 'upnext.planWhyNoBike')];
     }
     const id = `upnext-${where}`;
+    const planId = pick.plan?.id ?? null;
+    const second = planId
+      ? h('button', { class: ['btn', 'btn--sm', withStart && 'btn--ghost'], type: 'button',
+        dataset: { fk: `upnext-open-${where}` }, onClick: () => ctx.router?.go?.(`#/myplan/${encodeURIComponent(planId)}`) },
+      t('myplan.open'))
+      : h('button', { class: ['btn', 'btn--sm', withStart && 'btn--ghost'], type: 'button',
+        dataset: { fk: `upnext-new-${where}` }, onClick: () => createPlan(ctx) }, t('myplan.new'));
     return h('section', { class: 'card coach upnext', 'aria-labelledby': `${id}-title`, dataset: { kind: pick.kind } },
       h('span', { class: 'coach__ic', 'aria-hidden': 'true' }, icon(pick.kind === 'plan' ? 'calendar' : 'sparkle')),
       h('div', { class: 'coach__text' },
@@ -206,29 +344,30 @@ export function createUpNext(ctx, { where = 'workouts', track = (c) => c, now = 
         withStart && h('button', { class: ['btn', 'btn--sm', primary && 'btn--primary'], type: 'button',
           dataset: { fk: `upnext-start-${where}` }, 'aria-describedby': `${id}-pick`, onClick: start },
         icon('play', 'ic--fill'), t('upnext.start')),
-        h('button', { class: ['btn', 'btn--sm', withStart ? 'btn--ghost' : null], type: 'button',
-          dataset: { fk: `upnext-week-${where}` }, onClick: openWeek }, t('myweek.title'))));
+        second));
   };
 
   const render = () => {
     if (!st.alive || !st.records) return;
+    const at = now();
+    const today = dayKeyOf(at);
     let pick = null;
     try {
-      pick = upNext({ week: ctx.settings?.goals?.week, records: st.records, now: now(), lookups: weekLookups(ctx) });
+      pick = upNext({ plans: plansOf(ctx), records: st.records, now: at, lookups: planLookups(ctx) });
     } catch (err) {
       console.error('[up next] pick', err);
     }
-    // Ride home stays the bike's: no "plan your week" there (UX §7.46)
+    // Ride home stays the bike's: no "Make a plan" there (UX §7.46)
     if (!pick || pick.kind === 'none' || (pick.kind === 'plan' && where === 'home')) pick = null;
-    const key = pick ? JSON.stringify([pick.kind, pick.day, pick.ahead ?? 0, pick.doneToday ?? false,
-      itemValue(pick.item), itemName(pick.item), pick.item ? metaOf(pick.item) : '']) : '';
+    const key = pick ? JSON.stringify([pick.kind, pick.key ?? today, pick.more ?? 0, pick.doneToday ?? false,
+      pick.plan?.id ?? '', itemValue(pick.item), itemName(pick.item), pick.item ? metaOf(pick.item) : '']) : '';
     st.pick = pick;
     if (key === st.key) return;
     st.key = key;
     const active = globalThis.document?.activeElement;
-    const had = !!(active && el.contains(active)) ? active.dataset?.fk ?? null : null;
-    el.replaceChildren(...(pick ? [build(pick)] : []));
-    if (had) (el.querySelector(`[data-fk="${had}"]`) ?? null)?.focus?.({ preventScroll: true });
+    const had = active && typeof el.contains === 'function' && el.contains(active) ? active.dataset?.fk ?? null : null;
+    el.replaceChildren(...(pick ? [build(pick, today)] : []));
+    if (had) el.querySelector?.(`[data-fk="${had}"]`)?.focus?.({ preventScroll: true });
   };
 
   const load = async () => {
@@ -252,6 +391,7 @@ export function createUpNext(ctx, { where = 'workouts', track = (c) => c, now = 
   const clock = setInterval(render, 60 * 1000);   // a new day at midnight
   clock?.unref?.();   // Node (tests): never keeps the process alive
   st.offs.push(() => clearInterval(clock));
+  moveMyWeek(ctx);
   load();
 
   return {

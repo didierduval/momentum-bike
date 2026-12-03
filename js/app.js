@@ -57,7 +57,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.4.0';
+export const APP_VERSION = '2.4.1';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -88,7 +88,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'badges', 'year',   // 1.4 badges (UX §5.6.1), year in review (UX §7.31): sub-pages of Progress
   'workouts', 'workout', 'train',   // 2.0 the Workouts tab, a workout page, the player (UX §3.2, D36, D39)
   'edit',   // 2.1 the strength editor, #/edit/<id> (UX §3.2, §5.15; 2.4 the session builder)
-  'challenge']);   // 2.3.2 a challenge with friends, #/challenge/<id> (UX §9.30)
+  'challenge',   // 2.3.2 a challenge with friends, #/challenge/<id> (UX §9.30)
+  'myplan']);   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -104,6 +105,7 @@ const VIEW_MODULES = Object.freeze({
   train: './ui/views/train.js',   // 2.0 the player, #/train (UX §5.16, D36)
   edit: './ui/views/edit.js',   // 2.1 the strength editor, #/edit/<id> (UX §5.15, D34)
   challenge: './ui/views/challenge.js',   // 2.3.2 a challenge's page, #/challenge/<id> (UX §9.30)
+  myplan: './ui/views/my-plan.js',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -122,6 +124,7 @@ const TAB_OF = Object.freeze({
   train: null,   // 2.0 the player: no tab (the bar is hidden there)
   edit: null,   // 2.1 the strength editor: no tab (the bar is hidden there)
   challenge: '#/workouts',   // 2.3.2 a challenge's page: the Workouts tab stays current
+  myplan: '#/workouts',   // 2.4.1 a plan of your own
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39): Ride · Workouts · History · Progress · Settings. `label` is
@@ -248,6 +251,10 @@ export function parseRoute(hash) {
     const id = safeDecode(segs[1]);
     if (id) return out('challenge', 'challenge', id);
   }
+  if (segs[0] === 'myplan' && segs.length === 2) {   // 2.4.1: a plan of your own, #/myplan/<id> (UX §7.46)
+    const id = safeDecode(segs[1]);
+    if (id) return out('myplan', 'myplan', id);
+  }
   if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
   return out('ride', 'ride', null, true);
 }
@@ -263,6 +270,7 @@ export function routeHash(r) {
   else if (r.view === 'workout' && r.id) path = `#/workout/${encodeURIComponent(r.id)}`;
   else if (r.view === 'edit' && r.id) path = `#/edit/${encodeURIComponent(r.id)}`;
   else if (r.view === 'challenge' && r.id) path = `#/challenge/${encodeURIComponent(r.id)}`;
+  else if (r.view === 'myplan' && r.id) path = `#/myplan/${encodeURIComponent(r.id)}`;
   else if (SIMPLE_ROUTES.has(r.route)) path = `#/${r.route}`;
   const query = new URLSearchParams(Object.entries(r.query ?? {})).toString();
   return query ? `${path}?${query}` : path;
@@ -317,7 +325,9 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
-  if (r?.route === 'workout' || r?.route === 'train' || r?.route === 'challenge') return '#/workouts';   // 2.0, 2.3.2
+  if (r?.route === 'workout' || r?.route === 'train' || r?.route === 'challenge' || r?.route === 'myplan') {
+    return '#/workouts';   // 2.0, 2.3.2, 2.4.1
+  }
   if (r?.route === 'workouts' && Object.keys(r.query ?? {}).length) return '#/workouts';   // a sub-list → the tab
   if (r?.route === 'edit') {   // 2.1 (UX §3.2): #/edit/<id> → its workout page; #/edit/new?…&from=<id> → that one's
     const id = r.id === 'new' ? r.query?.from : r.id;

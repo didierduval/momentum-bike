@@ -275,13 +275,26 @@ like any number and keeps the other goals. Shown (Settings › Goals, the week c
 workout exists, so a rider who never does strength sees nothing new (UX §9.25.1, §9.26). (The build plan numbered
 this section §1.3, which is the ride goal shape since 1.0.)
 
-### 1.8 `goals.week` (NEW 2.4, My week, UX §7.46)
-The rider's own week: seven days, Monday first, each `null` (nothing planned) or one item — a strength workout
-`{ type: 'strength', id }` (a built-in one, `st-…`, or your own, `sw-…`, in kv 'library'), a bike workout
-`{ type: 'bike', id }` (the library's or your own in `training.custom`), or a ride goal `{ type: 'ride', sec }`.
-`validateWeek()` checks the shape only; whether a workout still exists is checked where the week is read
-(`js/core/my-week.js`), so a deleted workout just drops out, and the ride and bike days drop out while
-`activities.bike` is false. An additive key: `SETTINGS_VERSION` stays 2 and an older app drops it harmlessly.
+### 1.8 `goals.week` (2.4.0) and My plans (2.4.1, UX §7.46)
+2.4.0's week: seven days, Monday first, each `null` or one item — `{ type: 'strength', id }` (a built-in `st-…` or
+your own `sw-…`), `{ type: 'bike', id }` (the library's or `training.custom`), or `{ type: 'ride', sec }`
+(`validateWeekItem()`, `validateWeek()`). **2.4.1** moves a non-empty week once into a plan named "My week" (one
+weekly entry per item, from this week's Monday; `js/core/my-plans.js` weekToPlan) and clears it; the key stays (seven
+nulls) so an older app reads it.
+
+My plans live in kv 'library' `plans` (≤ 20, merged by id like the other lists; `validatePlan`):
+```js
+MyPlan = { id: 'mp-…', name: string (≤ 40), paused: boolean, entries: Entry[] (≤ 30), createdAt, updatedAt }
+Entry  = { id: 'e1'…, what: WeekItem, rule: Rule }
+Rule   = { start: 'YYYY-MM-DD', freq: 'once'|'day'|'week'|'month'|'year', every: 1–99,
+           days: ['MO', …] (week: at least one; [] otherwise), monthBy: 'date'|'weekday',
+           end: 'never'|'on'|'after', until: 'YYYY-MM-DD'|null (not before start), count: 1–999|null }
+```
+Days count as UTC day numbers of the keys (no time zone); "today" is the local day of `now`. A plan's entry whose
+workout is gone, or that needs the bike while `activities.bike` is false, is kept but left out of Up next. Shared as
+kind `m`: `d = { n, e: [{ t: 's'|'w'|'r'|'b'|'x', id?, i?, s?, r: [start, freq, every, 'MO,TH', monthBy, end, until,
+count] }], w?: [kind-w bodies], x?: [kind-b bodies] }` (`myPlanEnvelope`, `sharedMyPlan`; the privacy guard checks
+every inline body as its own kind).
 
 ---
 
@@ -1132,12 +1145,12 @@ Pure (`tests/library.test.mjs`); imports `exercises.js` (`EQUIPMENT`, `PROPS`) a
 (H4).
 ```js
 LIBRARY_VERSION = 1     LIBRARY_KV = 'library'
-LIBRARY_LIMITS = { exercises: 50, workouts: 50, combos: 20, challenges: 40, bands: 8, minibands: 6, dumbbells: 12,
+LIBRARY_LIMITS = { exercises: 50, workouts: 50, combos: 20, challenges: 40, plans: 20, bands: 8, minibands: 6, dumbbells: 12,
   kettlebells: 8, bytes: 524288, labelLength: 24, bandLevel: { min: 1, max: 5 }, dumbbellKg: { min: 0.5, max: 50 },
   kettlebellKg: { min: 2, max: 48 } }
 BAND_COLOURS = ['yellow', 'red', 'green', 'blue', 'black', 'purple', 'orange', 'grey', 'pink']   // band.color.<c>
 BAND_LEVELS = [1, 2, 3, 4, 5]                                                                    // band.level.<n>
-Library   { v, exercises, workouts, combos, challenges, equipment, updatedAt, readOnly? }
+Library   { v, exercises, workouts, combos, challenges, plans (2.4.1, §1.8), equipment, updatedAt, readOnly? }
 Equipment { kinds: EQUIPMENT[], props: PROPS[], bands: Band[], minibands: Band[], dumbbells: kg[], pairs, kettlebells: kg[] }
 Band      { id: 'b1'…'b8' | 'm1'…'m6', level: 1–5, colour: BAND_COLOURS | null, label: ≤ 24 }
 emptyLibrary(now = null) → Library        emptyEquipment() → Equipment
