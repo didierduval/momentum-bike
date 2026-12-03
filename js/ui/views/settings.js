@@ -12,12 +12,13 @@
 import { h, icon } from '../dom.js';
 import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
+import { phoneLang } from '../../i18n/locale.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
 import { WORKOUTS_MINE } from '../workout-picker.js';
 import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet.js';   // 2.0 H7's rows (UX §5.16.10)
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
 import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
-import { DASH, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
+import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
   LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
@@ -99,7 +100,7 @@ export const PAGE_LISTS = Object.freeze({
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
   strength: [[null, ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
-  general: [[null, ['units', 'theme', 'zoneColors', 'fullscreen']]],
+  general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen']]],
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertWith', 'alertTry', 'notify']]],
   devices: [[null, ['bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
@@ -1326,6 +1327,35 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
+  /** Settings › General › Language (2.2, UX §7.41): the phone's · English · Français · Deutsch, a list sheet like Theme;
+   *  app.js reloads in the new language. Refused during a ride or a workout (a reload would cut it). */
+  const langLabel = (v) => (v === 'auto'
+    ? t('set.lang.auto', { lang: t(`set.lang.${phoneLang(globalThis.navigator?.languages ?? [])}`) })
+    : t(`set.lang.${v}`));
+  const langBusy = () => rideActive() || document.documentElement.dataset.player === 'active';
+  const openLanguageSheet = () => {
+    if (langBusy()) {
+      ctx.ui.toast(t('set.lang.busy'));
+      return;
+    }
+    openListSheet({
+      title: t('set.lang.title'), lead: t('set.lang.lead'), value: S().language,
+      options: OPTIONS.language.map((v) => ({ value: v, label: langLabel(v) })),
+      onPick: (v) => save({ language: v }),
+    });
+  };
+  /** The hint under the Language row when the phone has voices but none in this language (spoken cues need one). */
+  const noVoiceHint = () => {
+    try {
+      const list = globalThis.speechSynthesis?.getVoices?.() ?? [];
+      const base = LANG;
+      if (base === 'en' || !list.length) return null;
+      return list.some((v) => String(v?.lang ?? '').toLowerCase().startsWith(base)) ? null : t('set.lang.noVoice');
+    } catch {
+      return null;
+    }
+  };
+
   /** Settings › General › Theme (1.2, UX §5.7, §7.23): Dark · Light · Match phone; the pick saves and paints at once. */
   const openThemeSheet = () => openListSheet({
     title: t('set.app.theme'), value: S().display.theme,
@@ -1984,6 +2014,8 @@ function createSettings(root, ctx, params, deps) {
       return { title: t('set.strength.equipment'), sub: line };
     } }),
     // General
+    language: () => navRow({ onClick: openLanguageSheet, render: () => ({ title: t('set.lang.title'),
+      sub: langLabel(S().language), note: noVoiceHint(), warn: false }) }),
     units: () => segRow({ title: t('set.you.units'),
       options: [{ value: 'metric', label: t('set.you.units.metric') },
         { value: 'imperial', label: t('set.you.units.imperial') }],

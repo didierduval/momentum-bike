@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -108,6 +108,9 @@ const PRECACHE = [
   // 2.0 First home workouts (PLAN §3.13): the dictionary, the counting policy, the strength model and engine, the
   // figures, the player, the Workouts tab and the log screens (dev/pseudo-locale.js is dev-only, never cached)
   './js/i18n/en.js',
+  './js/i18n/fr.js',
+  './js/i18n/de.js',
+  './js/i18n/locale.js',
   './js/core/activity.js',
   './js/core/exercises.js',
   './js/core/strength-library.js',

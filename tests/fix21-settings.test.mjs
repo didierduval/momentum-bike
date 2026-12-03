@@ -424,10 +424,10 @@ test('css: a word longer than its box breaks inside the sheet lead, the steps an
 
 // ---- the docs count what the code has (docs-1) ----------------------------------------------------------------------
 
-test('docs: UX §5.7, §7.40, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.1 say 60 rows and one rest', () => {
+test('docs: UX §5.7, §7.40, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.1 say 61 rows and one rest', () => {
   const counts = S.PAGE_KEYS.map((p) => S.pageRows(p).length);
   const total = counts.reduce((a, b) => a + b, 0);
-  assert.equal(total, 60);
+  assert.equal(total, 61);   // 2.2: General › Language
   const s740 = UX.slice(UX.indexOf('\n### 7.40 '), UX.indexOf('\n## 8. '));
   const head = /\*\*(\d+) rows, at most 11 a page:\*\* ([^—]+)—/.exec(s740);
   assert.equal(Number(head[1]), total);

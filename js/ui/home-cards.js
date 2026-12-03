@@ -129,7 +129,7 @@ export function recapVisible(recap, { closedWeek = null, rideActive = false } = 
 /** Distance as History's week totals show it: 1 decimal below 100, whole units from 100 ("32.5 km", "104 mi"). */
 function compactDistance(m, units) {
   const d = distance(m, units, { decimals: 1 });
-  const shown = Math.abs(Number(d.value)) >= 100 ? distance(m, units, { decimals: 0 }) : d;
+  const shown = Math.abs(Number(d.value.replace(',', '.'))) >= 100 ? distance(m, units, { decimals: 0 }) : d;
   return `${shown.value} ${shown.unit}`;
 }
 

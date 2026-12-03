@@ -57,10 +57,10 @@ test('nine pages in the hub\'s order, each with its key, icon (in the sprite) an
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 60 in all, no row twice (8 · 3 · 9 · 7 · 4 · 10 · 10 · 6 · 3)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 4, 10, 10, 6, 3]);
+test('at most 11 rows a page, 61 in all, no row twice (8 · 3 · 9 · 7 · 5 · 10 · 10 · 6 · 3)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 5, 10, 10, 6, 3]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 60);
+  assert.equal(all.length, 61);   // 2.2: General › Language
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -82,8 +82,9 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
     assert.equal(n, MOVED_TO_WORKOUTS.includes(id) ? 0 : 1, id);
   }
   const added = placed.filter((id) => !rows15.includes(id));
-  assert.deepEqual(added.sort(), [...NEW_IN_2_1].sort(), '2.1 adds Height, Strength days, Pedalling beat, the Strength page');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length);
+  assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language'].sort(),
+    '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 1);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {

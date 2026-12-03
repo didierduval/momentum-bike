@@ -1311,7 +1311,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Interval alerts and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 60 rows, at most 11 a page, every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 61 rows, at most 11 a page (2.2 adds General › Language), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1350,3 +1350,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   per-package blocks at the end of the `STRINGS` literal, each owning its namespaces (the list at their head), and
   `tests/i18n-keys.test.mjs` refuses a key written twice, a key outside its owner's block and a literal kg / lb in a
   block.
+- **D41 Languages (2.2; amends D10).** Momentum speaks English, French (*tu*) and German (*du*). `js/i18n/fr.js` and
+  `js/i18n/de.js` hold every key of `en.js` in its order, with the same placeholders, optional parts and bold
+  (`tests/i18n.test.mjs`: parity, typography, plurals, fallback). The choice is `settings.language` ('auto' | 'en' |
+  'fr' | 'de'; 'auto' = the phone's first language when French or German, else English), mirrored by `js/app.js` in
+  localStorage `momentum.lang`; `js/i18n/locale.js` reads the mirror synchronously, so `format.js` fixes its locale at
+  import (`LANG`, `DATE_LOCALE` 'fr-FR' / 'de-DE', the decimal comma, a no-break space before %) and `strings.js`
+  loads the dictionary with a top-level dynamic `import()` before the router starts. Lookup is active language →
+  English → key: the dictionary is laid over a frozen copy of the English one; a failed import keeps English. Plurals
+  go through `Intl.PluralRules`, made on first use (French: 0 and 1 singular, so a French `.one` writes `{n}`).
+  `format.setTranslator()` lets the day words, auto ride names and spoken durations and distances follow the
+  language. A language change saves the setting and reloads; Settings refuses it during a ride or a workout. Spoken
+  cues pick a voice of the UI language (local voices first); with voices but none in that language, the Language row
+  says how to add one. Diagnostics internals and TCX notes stay English. Node (the tests) always runs in English.

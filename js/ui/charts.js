@@ -8,7 +8,7 @@
 // role="img" + the aria-label summary on that container (on the canvas itself when there is none).
 
 import { t } from './strings.js';
-import { fmtDuration, fmtMinutes, isNum, sayDuration } from '../core/format.js';
+import { UI_LOCALE, fmtDuration, fmtMinutes, isNum, sayDuration } from '../core/format.js';
 
 const LIVE_MS = 1000;       // live charts never draw more than once per second (UX §10)
 const WHOLE_MS = 5000;      // live lanes, "Whole ride": full redraw every 5 s
@@ -97,12 +97,12 @@ function toMs(date) {
 function dayLabel(date) {
   const ms = toMs(date);
   if (ms === null) return '--';
-  dayFmt ??= new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+  dayFmt ??= new Intl.DateTimeFormat(UI_LOCALE, { day: 'numeric', month: 'short' });
   return dayFmt.format(ms);
 }
 
 function monthLabel(ms) {
-  monthFmt ??= new Intl.DateTimeFormat(undefined, { month: 'short' });
+  monthFmt ??= new Intl.DateTimeFormat(UI_LOCALE, { month: 'short' });
   return monthFmt.format(ms);
 }
 

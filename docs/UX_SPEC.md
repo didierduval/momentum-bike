@@ -2565,7 +2565,8 @@ The Settings tab stays current.
 | | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
 | | Moving pictures | `.seg`, the sheet's row (`display.figures`: the Exercise pictures of §7.39) | Moving · Still | Moving | "Still: the start and end positions side by side." |
 | | My equipment | row → the My equipment sheet (§5.15, the library's equipment, D33) | | body weight only | Its sub-line is the equipment list, as the sheet's openers say it (§5.15) |
-| General | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
+| General | Language | list sheet (2.2, §7.41) | Phone language (…) · English · Français · Deutsch | Phone language | "Momentum restarts in the language you pick." |
+| | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
 | | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
 | | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
@@ -5354,7 +5355,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **60 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 4 · Sound, voice & alerts
+- **61 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
   10 · Bike & heart-rate strap 10 · Backup & data 6 · Help & about 3 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
@@ -5420,6 +5421,25 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   again — and H5's `equipmentRowValue()` and `openEquipmentSheet()` for My equipment and the Strength summary.
 
 ---
+
+### 7.41 Languages (2.2, ARCHITECTURE §10 D41)
+Momentum speaks English, French (*tu*) and German (*du*). English (`js/i18n/en.js`) is the master copy;
+`js/i18n/fr.js` and `js/i18n/de.js` hold every key with the same placeholders, held to it by `tests/i18n.test.mjs`.
+
+- **Choice:** Settings › General › Language, the first row: Phone language (…) · English · Français · Deutsch
+  (`settings.language`: 'auto' | 'en' | 'fr' | 'de'; 'auto' = the phone's first language when French or German, else
+  English). Picking another language restarts the app in it; during a ride or a workout the row only says to finish
+  first. The choice is mirrored in localStorage `momentum.lang`, so `<html lang>` and every string are right from the
+  first paint.
+- **Loading:** `js/ui/strings.js` imports the dictionary before the router starts; a missing key, or a dictionary that
+  fails to load, shows English. Plurals use `Intl.PluralRules` (French: 0 and 1 are singular).
+- **Formats:** decimal comma and a no-break space before % in French and German ("25,4 km/h", "73 %"); dates and
+  clocks in the UI language; units stay (km, W, bpm, kg). Ride names, spoken durations and distances follow the language.
+- **Voice:** spoken cues use a voice of the UI language (local voices first). When the phone has voices but none in
+  that language, the Language row says how to add one.
+- **Typography:** French puts U+202F before ; ! ? and inside « », U+00A0 before : and %; German uses „…“. The
+  glossary: FR sortie, séance, exercice, série, rép., repos, « Passer le repos »; DE Fahrt, Workout, Übung, Satz, Wdh.,
+  Pause, „Weiter“ to skip a rest.
 
 ## 8. Feedback events
 
@@ -7260,6 +7280,11 @@ weight and bands" · Open Workouts) with its own; "Show me" opens the Workouts t
 | `new.v21.open` | Show me |
 
 ---
+
+### 9.28 Languages (2.2)
+Keys `set.lang.*` (the Language row, its sheet, the busy toast and the no-voice hint) and `day.today` /
+`day.yesterday` (format.fmtDayLabel); `rideName.ride` and `say.second` … `say.mile` sit with their 1.x siblings. The
+language names (English · Français · Deutsch) are the same in every dictionary.
 
 ## 10. Charts
 

@@ -4,6 +4,9 @@ A ride companion for the **Toputure TEB6** exercise bike (and other Bluetooth FT
 
 **Open it:** https://didierduval.github.io/momentum-bike/ (in Chrome on Android)
 
+**Languages:** English, Français, Deutsch — Momentum follows your phone's language; change it in Settings › General ›
+Language.
+
 ## Install on your phone
 
 1. Open the link above in **Chrome** on your Android phone.

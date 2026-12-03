@@ -48,11 +48,12 @@ import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3
 import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
+import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1461,6 +1462,7 @@ function applySettings(next, prev) {
   html.style.setProperty('--num-scale', String(numScale(next.display)));
   html.dataset.numSize = next.display?.numberSize ?? 'm';
   if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
+  if (!prev || prev.language !== next.language) applyLanguage(next.language ?? 'auto', Boolean(prev));
   // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
   // because charts.js redraws every live chart when it changes (as for data-theme)
   const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
@@ -1480,7 +1482,26 @@ const PREFERS_LIGHT = '(prefers-color-scheme: light)';
 let themeSetting = 'dark';
 
 /** Boot: take over from index.html's inline script (its setting, the mirror); Match phone follows the phone live. */
+/**
+ * Settings loaded or changed (2.2, UX §7.41): keep the `momentum.lang` mirror the next launch reads before any string
+ * is drawn; a change to another language than this launch's reloads in place (Settings refuses it during an activity).
+ */
+function applyLanguage(choice, changed) {
+  try {
+    if (localStorage.getItem(LANG_KEY) !== choice) localStorage.setItem(LANG_KEY, choice);
+  } catch {
+    // storage blocked: every launch starts in the phone's language, then follows this one after a change
+  }
+  const lang = resolveLang(choice, globalThis.navigator?.languages ?? []);
+  if (changed && lang !== format.LANG) location.reload();
+}
+
 function startTheme() {
+  try {
+    rootEl().lang = format.LANG;
+  } catch {
+    // no document
+  }
   try {
     themeSetting = localStorage.getItem(THEME_KEY) ?? 'dark';
   } catch {

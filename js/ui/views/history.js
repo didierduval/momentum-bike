@@ -376,7 +376,7 @@ export function durationParts(sec) {
 export function shortDistance(m, units = 'metric') {
   const d = distance(m, units, { decimals: 1 });
   if (d.value === DASH) return d;
-  return Math.abs(Number(d.value)) >= 100 ? distance(m, units, { decimals: 0 }) : d;
+  return Math.abs(Number(d.value.replace(',', '.'))) >= 100 ? distance(m, units, { decimals: 0 }) : d;
 }
 
 /** "32.5 km" / "--". */

@@ -8,12 +8,18 @@
 // 2.0 (PLAN §6.1): a dev-only pseudo-locale — `?lang=qps` on a dev host — stretches and marks every displayed string.
 
 import {
-  DASH, isNum, fmtDuration, fmtInt, fmtMinutes, fmtSigned, distance, sayDuration, sayDistance,
+  DASH, LANG, decimal, isNum, fmtDuration, fmtInt, fmtMinutes, fmtSigned, distance, sayDuration, sayDistance,
+  setTranslator,
 } from '../core/format.js';
-import { STRINGS } from '../i18n/en.js';
+import { STRINGS as EN } from '../i18n/en.js';
 
-/** Every UI string, keyed as in UX_SPEC §9: the dictionary of js/i18n/en.js, re-exported (2.0, D40). */
-export { STRINGS };
+const DICT = LANG === 'en' ? null : await loadDictionary(LANG);
+
+/**
+ * Every UI string, keyed as in UX_SPEC §9: in English the dictionary of js/i18n/en.js itself (2.0, D40); in French
+ * and German (2.2, D41) a frozen copy with the language's texts laid over, so a missing key stays English.
+ */
+export const STRINGS = DICT ? Object.freeze(Object.assign({}, EN, pickStrings(EN, DICT))) : EN;
 
 /** lastErrorCode (CONTRACT_CHANGES §2.1) → inline error key of the bike card (UX §5.1.3). */
 export const ERROR_KEYS = Object.freeze({
@@ -108,11 +114,28 @@ function literalFor(key, units) {
 /** Key with its `.one` variant when params.n is 1 and that variant exists (UX §9 plural rule). */
 function pluralKey(key, params) {
   const n = params?.n;
-  return (n === 1 || n === '1') && typeof STRINGS[`${key}.one`] === 'string' ? `${key}.one` : key;
+  return isOneIn(LANG, n) && typeof STRINGS[`${key}.one`] === 'string' ? `${key}.one` : key;
 }
 
 function numText(n) {
-  return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+  return decimal(Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2))));
+}
+
+const pluralRules = new Map();
+
+/**
+ * Whether a count takes the `.one` form in a language (2.2): English (as in 1.x) only for 1; French and German by
+ * CLDR through Intl.PluralRules, made on first use — French counts 0 and 1 (and 1.5) as singular. A string count may
+ * use either decimal symbol.
+ * @param {'en'|'fr'|'de'} lang
+ * @param {number|string|undefined} n
+ */
+export function isOneIn(lang, n) {
+  if (lang !== 'fr' && lang !== 'de') return n === 1 || n === '1';
+  const x = typeof n === 'string' && n.trim() !== '' ? Number(n.replace(',', '.')) : n;
+  if (!isNum(x)) return false;
+  if (!pluralRules.has(lang)) pluralRules.set(lang, new Intl.PluralRules(lang));
+  return pluralRules.get(lang).select(x) === 'one';
 }
 
 const present = (text) => (text && text !== DASH ? { text, present: true } : ABSENT);
@@ -209,6 +232,37 @@ if (pseudoLocaleWanted()) {
   }
 }
 
+// ---- the UI language (2.2, UX §7.41, ARCHITECTURE §10 D41) -----------------------------------------------------
+// French and German live in js/i18n/fr.js and de.js, loaded at the head of this module with a dynamic import before
+// any string is drawn (the top-level await: app.js and the router wait for it). Lookup is active language → English
+// → the key: the dictionary is laid over a copy of the English one, so a missing or null entry keeps its English
+// text, and a failed import keeps English throughout.
+
+/**
+ * A language's dictionary, or null for English or when it does not load (English stays).
+ * @param {string} lang
+ * @param {(lang: string) => Promise<{ STRINGS?: object }>} [importer]
+ */
+export async function loadDictionary(lang, importer = (l) => import(`../i18n/${l}.js`)) {
+  if (lang !== 'fr' && lang !== 'de') return null;
+  try {
+    const mod = await importer(lang);
+    return mod?.STRINGS && typeof mod.STRINGS === 'object' ? mod.STRINGS : null;
+  } catch (err) {
+    console.warn('[strings] the dictionary did not load; English stays', err);
+    return null;
+  }
+}
+
+/** The entries of `dict` that can replace English ones: string values of keys `base` has. */
+export function pickStrings(base, dict) {
+  const out = {};
+  for (const [k, v] of Object.entries(dict ?? {})) if (typeof v === 'string' && Object.hasOwn(base, k)) out[k] = v;
+  return out;
+}
+
+if (DICT) setTranslator((key, params) => t(key, params));
+
 // ---- public API ------------------------------------------------------------------------------------------
 
 /**
@@ -266,7 +320,7 @@ export function speech(key, params = {}) {
   const k = pluralKey(base, p);
   let tpl = STRINGS[k];
   if (typeof tpl !== 'string') return '';
-  if (p.estimated === false) tpl = tpl.replace(/\b[Aa]bout (?=\{)/g, '');
+  if (p.estimated === false) tpl = tpl.replace(/(?<!\p{L})(?:[Aa]bout|[Ee]nviron|[Ee]twa|[Uu]ngefähr) (?=\{)/gu, '');
   const segments = [];
   const ctx = { literal: literalFor(k, p.units), value: (name) => spokenOrEmpty(p[name], p) };
   renderInto(parseTemplate(tpl), ctx, segments, false);

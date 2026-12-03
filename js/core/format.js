@@ -2,12 +2,28 @@
 // Every display formatter returns '--' for null / undefined / NaN / Infinity so the UI never shows "NaN";
 // the speech helpers return '' instead so callers can drop the part. Internal units are canonical (km/h, m,
 // kg — docs/ARCHITECTURE.md §2); conversion happens here only. Decimal separator is always '.', dates use
-// Intl with the device locale (§10 D10); precision per §10 D6. Ride names and speech words are the English
+// Intl with the device locale (§10 D10); precision per §10 D6. 2.2 (UX §7.41): in French and German the decimal
+// symbol is ',' and dates follow the UI language; the words below come through setTranslator() (strings.js). Ride names and speech words are the English
 // copy of UX_SPEC §9.5 / §9.7 (CONTRACT_CHANGES §7 puts them here because ride names are stored data).
 
+import { LOCALE_TAG, bootLang } from '../i18n/locale.js';
+
 export const DASH = '--';
-/** Date words follow the English UI with day-first 'en-GB' patterns (UX §6): History, Detail, Progress, Ride home. */
-export const DATE_LOCALE = 'en-GB';
+/** The UI language of this launch (2.2, js/i18n/locale.js): 'en' | 'fr' | 'de'. */
+export const LANG = bootLang();
+/** Date words follow the UI language: day-first 'en-GB' in English, else 'fr-FR' / 'de-DE' (UX §6, §7.41). */
+export const DATE_LOCALE = LOCALE_TAG[LANG];
+/** Locale of the device-formatted dates and clocks: the device's in English (as in 1.x), the UI language's else. */
+export const UI_LOCALE = LANG === 'en' ? undefined : DATE_LOCALE;
+const DECIMAL = LANG === 'en' ? '.' : ',';
+const PCT = LANG === 'en' ? '%' : ' %';
+/** A number written with the UI language's decimal symbol: "25.4" → "25,4" in French and German. */
+export const decimal = (s) => (DECIMAL === '.' ? String(s) : String(s).replace('.', DECIMAL));
+let tr = null;
+/** strings.js hands its t() over in French and German, for the day words, ride names and spoken values here. */
+export function setTranslator(fn) {
+  tr = typeof fn === 'function' ? fn : null;
+}
 export const KM_PER_MI = 1.609344;
 export const LB_PER_KG = 2.2046226218;
 /** True minus sign (U+2212) for signed values. */
@@ -32,12 +48,12 @@ export function fmtInt(n) {
 
 /** Fixed decimals, e.g. fmtDec(32.456, 1) → "32.5". */
 export function fmtDec(n, digits = 1) {
-  return isNum(n) ? n.toFixed(digits) : DASH;
+  return isNum(n) ? decimal(n.toFixed(digits)) : DASH;
 }
 
 /** Percentage from a ratio: 0.734 → "73%". */
 export function fmtPct(ratio, digits = 0) {
-  return isNum(ratio) ? `${(ratio * 100).toFixed(digits)}%` : DASH;
+  return isNum(ratio) ? `${decimal((ratio * 100).toFixed(digits))}${PCT}` : DASH;
 }
 
 /**
@@ -49,8 +65,8 @@ export function fmtPct(ratio, digits = 0) {
 export function fmtSigned(n, digits = 0) {
   if (!isNum(n)) return DASH;
   const abs = Math.abs(n).toFixed(safeDigits(digits));
-  if (Number(abs) === 0) return abs;
-  return (n < 0 ? MINUS : '+') + abs;
+  if (Number(abs) === 0) return decimal(abs);
+  return (n < 0 ? MINUS : '+') + decimal(abs);
 }
 
 /**
@@ -62,7 +78,7 @@ export function fmtSigned(n, digits = 0) {
 export function fmtRange(a, b, digits = 0) {
   if (!isNum(a) || !isNum(b)) return DASH;
   const d = safeDigits(digits);
-  return `${a.toFixed(d)}${EN_DASH}${b.toFixed(d)}`;
+  return `${decimal(a.toFixed(d))}${EN_DASH}${decimal(b.toFixed(d))}`;
 }
 
 /**
@@ -122,13 +138,13 @@ export function fmtCountdown(sec) {
 /** Locale short time, e.g. "18:05". */
 export function fmtClock(epochMs) {
   const d = toDate(epochMs);
-  return d ? new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(d) : DASH;
+  return d ? new Intl.DateTimeFormat(UI_LOCALE, { timeStyle: 'short' }).format(d) : DASH;
 }
 
 /** Locale date, style 'short' | 'medium' | 'long' | 'full'. */
 export function fmtDate(epochMs, style = 'medium') {
   const d = toDate(epochMs);
-  return d ? new Intl.DateTimeFormat(undefined, { dateStyle: style }).format(d) : DASH;
+  return d ? new Intl.DateTimeFormat(UI_LOCALE, { dateStyle: style }).format(d) : DASH;
 }
 
 /** "Today" / "Yesterday" / weekday + day + month (e.g. "Mon 24 Nov"), relative to `now`. */
@@ -139,11 +155,11 @@ export function fmtDayLabel(epochMs, now = Date.now()) {
     return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   };
   const diffDays = Math.round((day(now) - day(epochMs)) / 86_400_000);
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
+  if (diffDays === 0) return tr ? tr('day.today') : 'Today';
+  if (diffDays === 1) return tr ? tr('day.yesterday') : 'Yesterday';
   const opts = { weekday: 'short', day: 'numeric', month: 'short' };
   if (new Date(epochMs).getFullYear() !== new Date(now).getFullYear()) opts.year = 'numeric';
-  return new Intl.DateTimeFormat(undefined, opts).format(new Date(epochMs));
+  return new Intl.DateTimeFormat(UI_LOCALE, opts).format(new Date(epochMs));
 }
 
 // ---- calendar labels (device locale by default; pass `locale` to pin it) ------------------
@@ -210,8 +226,9 @@ export function rideName(startedAt, goal) {
   const workoutName = goal?.type === 'workout' && typeof goal.workout?.name === 'string' ? goal.workout.name.trim() : '';
   if (workoutName) return workoutName;
   const zone = goal?.type === 'zone' && Number.isInteger(goal.zone) ? RIDE_ZONE_NAMES[goal.zone - 1] : null;
-  if (zone) return `${zone} ride`;
+  if (zone) return tr ? tr('rideName.zone', { zoneName: tr(`zone.power.${goal.zone}.name`) }) : `${zone} ride`;
   const d = toDate(startedAt);
+  if (tr) return tr(d ? `rideName.${rideSlot(d.getHours())}` : 'rideName.ride');
   return d ? RIDE_SLOT_NAMES[rideSlot(d.getHours())] : 'Ride';
 }
 
@@ -248,6 +265,7 @@ export function sayDistance(m, units = 'metric') {
   if (!isNum(m) || m < 0) return '';
   const imperial = units === 'imperial';
   const value = Number((imperial ? mToMi(m) : m / 1000).toFixed(1));
+  if (tr) return tr(imperial ? 'say.mile' : 'say.kilometre', { n: value });
   const word = imperial ? 'mile' : 'kilometre';
   return `${value} ${value === 1 ? word : `${word}s`}`;
 }
@@ -272,24 +290,24 @@ export function distance(m, units = 'metric', opts = {}) {
   if (!isNum(m)) return { value: DASH, unit };
   const v = units === 'imperial' ? mToMi(m) : m / 1000;
   const decimals = opts?.decimals;
-  if (Number.isInteger(decimals) && decimals >= 0 && decimals <= 3) return { value: v.toFixed(decimals), unit };
+  if (Number.isInteger(decimals) && decimals >= 0 && decimals <= 3) return { value: decimal(v.toFixed(decimals)), unit };
   const two = v.toFixed(2);
   // Decide decimals on the *rounded* value so 99.999… shows "100.0", not "100.00".
-  return { value: Math.abs(Number(two)) < 100 ? two : v.toFixed(1), unit };
+  return { value: decimal(Math.abs(Number(two)) < 100 ? two : v.toFixed(1)), unit };
 }
 
 /** Speed for display with 1 decimal. @returns {{ value: string, unit: string }} */
 export function speed(kmh, units = 'metric') {
   const unit = units === 'imperial' ? 'mph' : 'km/h';
   if (!isNum(kmh)) return { value: DASH, unit };
-  return { value: (units === 'imperial' ? kmhToMph(kmh) : kmh).toFixed(1), unit };
+  return { value: decimal((units === 'imperial' ? kmhToMph(kmh) : kmh).toFixed(1)), unit };
 }
 
 /** Body weight for display with 1 decimal. @returns {{ value: string, unit: string }} */
 export function weight(kg, units = 'metric') {
   const unit = units === 'imperial' ? 'lb' : 'kg';
   if (!isNum(kg)) return { value: DASH, unit };
-  return { value: (units === 'imperial' ? kgToLb(kg) : kg).toFixed(1), unit };
+  return { value: decimal((units === 'imperial' ? kgToLb(kg) : kg).toFixed(1)), unit };
 }
 
 /**
@@ -305,7 +323,7 @@ export function weight(kg, units = 'metric') {
 export function fmtLoad(kg, units = 'metric', { pair = false } = {}) {
   if (!isNum(kg) || kg < 0) return DASH;
   const imperial = units === 'imperial';
-  const text = `${Number((imperial ? kgToLb(kg) : kg).toFixed(1))} ${imperial ? 'lb' : 'kg'}`;
+  const text = `${decimal(Number((imperial ? kgToLb(kg) : kg).toFixed(1)))} ${imperial ? 'lb' : 'kg'}`;
   return pair ? `2 × ${text}` : text;
 }
 
@@ -329,5 +347,6 @@ function hoursMinutes(sec) {
 }
 
 function countWord(n, word) {
+  if (tr) return tr(`say.${word}`, { n });
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }

@@ -20,6 +20,12 @@
     // unknown or unreadable → dark) and sets <html data-theme>, the status-bar colour (each theme's --c-bg) and the
     // color-scheme. js/app.js takes over once it runs: settings changes, and Match phone following the phone.
     (function () {
+      // 2.2 (UX §7.41): <html lang> from js/app.js's mirror 'momentum.lang' ('auto' → the phone's French or German)
+      try {
+        var c = localStorage.getItem('momentum.lang') || 'auto';
+        var p = String((navigator.languages && navigator.languages[0]) || navigator.language || 'en').slice(0, 2).toLowerCase();
+        document.documentElement.lang = (c === 'en' || c === 'fr' || c === 'de') ? c : (p === 'fr' || p === 'de' ? p : 'en');
+      } catch (e) { /* stays en */ }
       var setting = 'dark';
       var light = false;
       try { setting = localStorage.getItem('momentum.theme') || 'dark'; } catch (e) { setting = 'dark'; }

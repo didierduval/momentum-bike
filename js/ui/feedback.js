@@ -5,6 +5,7 @@
 // bypasses it, e.g. Diagnostics tests), hush(), the UI-local sound kinds 'error' and 'drift', the pure helpers.
 
 import { speech as speechText } from './strings.js';
+import { LANG, DATE_LOCALE } from '../core/format.js';
 
 const GAIN = 0.15;               // UX §8: sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated
 const ATTACK_MS = 10;
@@ -121,12 +122,23 @@ function normLang(lang) {
  * @returns {string[]}
  */
 export function englishPrefs(languages = []) {
+  return langPrefs(languages, 'en');
+}
+
+const FALLBACK_TAGS = Object.freeze({ en: ['en-gb', 'en-us', 'en'], fr: ['fr-fr', 'fr'], de: ['de-de', 'de'] });
+
+/**
+ * Preferred tags of one language (2.2): the device's locales of that language first, then its usual ones.
+ * @param {readonly string[]} [languages] navigator.languages
+ * @param {'en'|'fr'|'de'} [base]
+ */
+export function langPrefs(languages = [], base = 'en') {
   const out = [];
   for (const l of languages ?? []) {
     const tag = normLang(l);
-    if (tag.startsWith('en') && !out.includes(tag)) out.push(tag);
+    if (tag.startsWith(base) && !out.includes(tag)) out.push(tag);
   }
-  for (const tag of ['en-gb', 'en-us', 'en']) if (!out.includes(tag)) out.push(tag);
+  for (const tag of FALLBACK_TAGS[base] ?? [base]) if (!out.includes(tag)) out.push(tag);
   return out;
 }
 
@@ -136,12 +148,12 @@ export function englishPrefs(languages = []) {
  * @param {string[]} [prefs] from englishPrefs()
  * @returns {object|null} null when no English voice exists (the utterance's lang then decides)
  */
-export function pickVoice(voices, prefs = englishPrefs()) {
+export function pickVoice(voices, prefs = englishPrefs(), base = 'en') {
   let best = null;
   let bestScore = 0;
   for (const v of Array.from(voices ?? [])) {
     const lang = normLang(v?.lang);
-    if (!lang.startsWith('en')) continue;
+    if (!lang.startsWith(base)) continue;
     const rank = prefs.findIndex((p) => lang === p || (p.length === 2 && lang.startsWith(p)));
     let score = 1 + (rank === -1 ? 0 : (prefs.length - rank) * 4);
     if (v.localService) score += 2;
@@ -519,7 +531,7 @@ function speechEngine(synth) {
 
 function speechLang() {
   const langs = globalThis.navigator?.languages ?? [];
-  return Array.from(langs).find((l) => normLang(l).startsWith('en')) ?? 'en-GB';
+  return Array.from(langs).find((l) => normLang(l).startsWith(LANG)) ?? DATE_LOCALE;
 }
 
 function currentVoice(synth) {
@@ -531,7 +543,7 @@ function currentVoice(synth) {
     let list = [];
     try { list = synth.getVoices() ?? []; } catch { /* no voices */ }
     if (!list.length) return null;   // not loaded yet: ask again next time
-    voice.chosen = pickVoice(list, englishPrefs(globalThis.navigator?.languages));
+    voice.chosen = pickVoice(list, langPrefs(globalThis.navigator?.languages, LANG), LANG);
   }
   return voice.chosen;
 }

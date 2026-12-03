@@ -784,6 +784,7 @@ export const STRINGS = Object.freeze({
   'rideName.afternoon': 'Afternoon ride',
   'rideName.evening': 'Evening ride',
   'rideName.night': 'Night ride',
+  'rideName.ride': 'Ride',                          // 2.2: no start time (format.rideName in French and German)
   'rideName.zone': '{zoneName} ride',
   'rpe.title': 'How did it feel?',
   'rpe.2': 'Easy',
@@ -1607,6 +1608,17 @@ export const STRINGS = Object.freeze({
 
   // Spoken calories for { kcal } values (durations and distances come from format.sayDuration / sayDistance)
   'say.kcal': '{n} kcal',
+  // 2.2: spoken durations and distances in French and German (format.sayDuration / sayDistance; English keeps its own)
+  'say.second': '{n} seconds',
+  'say.second.one': '{n} second',
+  'say.minute': '{n} minutes',
+  'say.minute.one': '{n} minute',
+  'say.hour': '{n} hours',
+  'say.hour.one': '{n} hour',
+  'say.kilometre': '{n} kilometres',
+  'say.kilometre.one': '{n} kilometre',
+  'say.mile': '{n} miles',
+  'say.mile.one': '{n} mile',
 
   // 1.3 the workout library (UX §7.24, §9.15; js/core/workouts.js LIBRARY): wo.<id>.name / wo.<id>.note
   'wo.recovery-15.name': 'Recovery ride',
@@ -2866,4 +2878,18 @@ export const STRINGS = Object.freeze({
   'set.data.workouts': '{n} workouts',
   'set.data.workouts.one': '1 workout',
   // ── end 2.1 · H6 ──
+  // Namespaces in 2.2:
+  //   F1   day. set.lang.
+  // ── 2.2 · F1 Languages (UX §9.28) ──
+  'day.today': 'Today',
+  'day.yesterday': 'Yesterday',
+  'set.lang.title': 'Language',
+  'set.lang.lead': 'Momentum restarts in the language you pick.',
+  'set.lang.auto': 'Phone language ({lang})',
+  'set.lang.en': 'English',
+  'set.lang.fr': 'Français',
+  'set.lang.de': 'Deutsch',
+  'set.lang.busy': 'Finish the ride or workout first, then change the language.',
+  'set.lang.noVoice': 'This phone has no voice for this language yet. Add one in Android settings › Text-to-speech.',
+  // ── end 2.2 · F1 ──
 });

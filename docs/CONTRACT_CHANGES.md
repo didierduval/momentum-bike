@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS = {
   onboarded: false,
   profileSkipped: false,                        // NEW  onboarding skipped → first summary shows the profile nudge
   units: 'metric',                              //      'metric' | 'imperial'
+  language: 'auto',                             // 2.2  'auto' | 'en' | 'fr' | 'de' (mirror: localStorage momentum.lang)
                                                 // REMOVED 1.2 (ARCHITECTURE §10 D18): top-level theme (v1 accepted
                                                 //      only 'dark'); the theme is display.theme
   profile: {

@@ -35,6 +35,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   onboarded: false,
   profileSkipped: false,
   units: 'metric',
+  // 2.2 (UX §7.41): the UI language — 'auto' follows the phone (French or German, else English); mirrored into
+  // localStorage `momentum.lang` by js/app.js for the next launch's first paint (js/i18n/locale.js)
+  language: 'auto',
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null,
@@ -116,6 +119,7 @@ export const GOAL_LIMITS = deepFreeze({
 /** Allowed values of every enum setting (CONTRACT_CHANGES §1.2). */
 export const OPTIONS = deepFreeze({
   units: ['metric', 'imperial'],
+  language: ['auto', 'en', 'fr', 'de'],            // language (2.2), in Settings order after the phone's
   theme: ['dark', 'light', 'system'],              // display.theme (1.2, D18), in Settings order
   zoneColors: ['standard', 'cb'],                  // display.zoneColors (1.5, D31): Standard · Colour-blind friendly
   sex: ['male', 'female'],
@@ -198,6 +202,7 @@ function buildSettings(src, nowYear) {
     onboarded: bool(src.onboarded, D.onboarded),
     profileSkipped: bool(src.profileSkipped, D.profileSkipped),
     units,
+    language: oneOf(src.language, OPTIONS.language, D.language),
     profile: buildProfile(asObject(src.profile), nowYear),
     goals: buildGoals(asObject(src.goals), units),
     ride: buildRide(asObject(src.ride)),

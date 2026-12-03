@@ -386,7 +386,7 @@ export function fmtGap(sec) {
  */
 export function gapDistance(m, units = 'metric') {
   const d = fmtDistance(isNum(m) ? Math.abs(m) : null, units === 'imperial' ? 'imperial' : 'metric');
-  return { text: `${d.value} ${d.unit}`, zero: Number(d.value) === 0 };
+  return { text: `${d.value} ${d.unit}`, zero: Number(d.value.replace(',', '.')) === 0 };
 }
 
 /**
