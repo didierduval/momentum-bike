@@ -810,3 +810,23 @@ export function sharedMyPlan(env, { library = null, custom = [], now, lang = 'en
   if (!plan || plan.entries.length !== entries.length || !entries.length) throw new ShareError('invalid');
   return { plan, workouts, bikes, sessions };
 }
+
+// ---- 2.10.2 share what you did ------------------------------------------------------------------------------------
+
+/**
+ * An envelope without any weight: every exercise's load in kg (`kg`, and its pair flag `pr`) taken out, at any depth
+ * (a workout, the workouts of a session). Bands stay (a level, not a weight). A result shared never says what you
+ * lift. A fresh copy; the envelope given is not changed.
+ * @param {object} env
+ * @returns {object}
+ */
+export function withoutWeights(env) {
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!isObj(v)) return v;
+    const out = {};
+    for (const [k, x] of Object.entries(v)) if (k !== 'kg' && k !== 'pr') out[k] = walk(x);
+    return out;
+  };
+  return walk(env);
+}

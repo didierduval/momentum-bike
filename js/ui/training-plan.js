@@ -692,6 +692,16 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
             t(st.done === st.total ? 'plan.end.allTitle' : 'plan.end.title'))),
           h('p', { class: 'plan-next__meta' }, line)),
         weekList(p, st),
+        // 2.10.2 Share what you did: the plan's result (rides done, week by week) and a link to the plan
+        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
+          const rows = planWeeks(p, st).map((w) => ({ name: w.title, line: t('done.weekRides',
+            { done: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
+          import('./share.js').then((m) => m.shareDonePlan(ctx, { planId: p.id, name: planName(p.id), line, rows }))
+            .catch((err) => {
+              console.warn('[plan] result not shared', err);
+              ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+            });
+        } }, icon('share'), t('done.action')),
       ], [h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'another' },
         onClick: () => showList({ first: true }) }, t('plan.end.another'))], focus);
       return;

@@ -108,7 +108,7 @@ export const PAGE_LISTS = Object.freeze({
   devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
     ['set.group.strap', ['strap']]],
   data: [[null, ['backup', 'restore', 'storage', 'recalc', 'demoDelete', 'deleteAll']]],
-  about: [[null, ['install', 'version', 'releases', 'about']]],
+  about: [[null, ['install', 'version', 'releases', 'shareApp', 'about']]],   // 2.10.2 Share Momentum
 });
 
 /**
@@ -2172,6 +2172,10 @@ function createSettings(root, ctx, params, deps) {
     }, { fk: 'set-update' }) }),
     releases: () => navRow({ ic: 'sparkle', onClick: () => openReleaseLog(ctx, openSheet),
       render: () => ({ title: t('set.rel.row'), sub: t('set.rel.row.help') }) }),
+    // 2.10.2: Share Momentum, in the friend's language
+    shareApp: () => navRow({ ic: 'share', onClick: () => import('../share.js').then((m) => m.openShareAppSheet(ctx))
+      .catch((err) => console.warn('[settings] share not loaded', err)),
+    render: () => ({ title: t('set.app.share.row'), sub: t('set.app.share.help') }) }),
     about: () => navRow({ ic: 'shield', onClick: openAboutSheet,
       render: () => ({ title: t('set.app.about'), sub: t('set.app.about.help') }) }),
   };

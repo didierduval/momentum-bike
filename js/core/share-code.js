@@ -250,3 +250,45 @@ export function readShareFile(text) {
   const codes = findShareCodes(text, { max: SHARE_CAPS.file });
   return { codes, why: codes.length ? null : 'none' };
 }
+
+// ---- 2.10.2: share the app itself, in a language --------------------------------------------------------------------
+
+/** The languages a "Share Momentum" link can carry (the app's own). */
+export const APP_LANGS = Object.freeze(['en', 'fr', 'de']);
+
+/**
+ * A "Share Momentum" link: the app's address with `#/hi?l=fr` — the language the sender picked for the friend.
+ * @param {'en'|'fr'|'de'} lang
+ * @param {string} appUrl
+ * @returns {string}
+ */
+export function helloLink(lang, appUrl) {
+  const l = APP_LANGS.includes(lang) ? lang : 'en';
+  return `${String(appUrl ?? '').split('#')[0]}#/hi?l=${l}`;
+}
+
+/**
+ * The language of a "Share Momentum" link in the address (`#/hi?l=fr`), or null for any other address.
+ * @param {unknown} hash location.hash
+ * @returns {'en'|'fr'|'de'|null}
+ */
+export function helloInHash(hash) {
+  if (typeof hash !== 'string' || hash.length > 64) return null;
+  const m = /^#\/hi\?(?:[^#]*&)?l=([a-z]{2})(?:&|$)/.exec(hash);
+  return m && APP_LANGS.includes(m[1]) ? m[1] : null;
+}
+
+/**
+ * What the link does on this phone: 'set' — the phone never chose a language (Settings' "Phone language", the
+ * default), so the link chooses it; 'offer' — a language was chosen and it is another one: ask, never switch by
+ * itself; null — nothing to do (the same language, or no link).
+ * @param {'en'|'fr'|'de'|null} lang the link's
+ * @param {{ setting?: string, current?: string }} phone setting: settings.language ('auto' | 'en' | 'fr' | 'de');
+ *   current: the language the app shows now
+ * @returns {'set'|'offer'|null}
+ */
+export function helloAction(lang, { setting = 'auto', current = 'en' } = {}) {
+  if (!APP_LANGS.includes(lang)) return null;
+  if (setting === 'auto' || !APP_LANGS.includes(setting)) return 'set';
+  return setting === lang || current === lang ? null : 'offer';
+}

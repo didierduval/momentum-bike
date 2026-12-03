@@ -3018,6 +3018,8 @@ export const STRINGS = Object.freeze({
   'rel.r2100.3': 'Règle toi-même la vitesse de la vidéo sur la page Vidéo : − plus lente, + plus rapide, Auto pour suivre de nouveau ta vitesse.',
   'rel.r2101.1': 'Change le temps ou les rép. d’un exercice avant de commencer, aussi sur une séance intégrée : sur la page de la séance, Changer les temps ou les rép., puis − ou +. Garder l’enregistre (une séance intégrée devient ta copie).',
   'rel.r2101.2': 'Change le format d’une séance depuis son ⋯ › Changer de format, ou avec le bouton de chaque bloc dans l’éditeur ; Échelle fait maintenant partie des choix.',
+  'rel.r2102.1': 'Partage Momentum avec un ami dans sa langue : Réglages › Aide et infos › Partager Momentum. Sur un téléphone qui n’a jamais choisi de langue, le lien la règle ; sinon il propose seulement de changer.',
+  'rel.r2102.2': 'Partage ce que tu as fait : une séance finie (son résumé, ou Historique › ⋯) ou un plan fini, en image avec un lien pour ajouter la même séance, le même enchaînement ou le même plan. Pas de poids ; la fréquence cardiaque seulement si tu l’ajoutes.',
   'rel.r291.1': 'Le chrono « bats ta dernière fois » : sur une séance déjà faite, la ligne sous le chrono dit ton avance ou ton retard sur la dernière fois — maintenant seulement face à la même séance, aussi en AMRAP, et jamais là où ça ne veut rien dire (séances tout en temps, EMOM).',
   'rel.r290.1': 'Rappels de séance : mets les jours de tes plans (Ma semaine aussi) dans l’agenda du téléphone, depuis le menu ⋯ d’un plan ou Réglages › Objectifs › Rappels de séance.',
   'rel.r290.2': 'Deux plans tout prêts : Des jambes plus fortes pour le vélo (6 semaines de sorties et de renforcement) et Les bases du renforcement (4 semaines, sans vélo), dans Séances › Plans › Plans d’entraînement.',
@@ -3573,6 +3575,7 @@ export const STRINGS = Object.freeze({
   // Namespaces in 2.10:
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
   //   S1   sed.format.ladder. wp.adj.
+  //   C1   hello. done. set.app.share.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Démarrer aussi un nouveau tour',
   'set.alerts.lap.help': 'Chaque alerte démarre alors un nouveau tour, comme si tu touchais Tour.',
@@ -3624,4 +3627,30 @@ export const STRINGS = Object.freeze({
   'wp.adj.kept': 'Gardé dans cette séance.',
   'wp.adj.keptCopy': 'Enregistrée sous « {name} » dans tes séances.',
   // ── end 2.10 · S1 ──
+  // ── 2.10 · C1 Share Momentum in a language, share what you did (UX §9.44) ──
+  'set.app.share.row': 'Partager Momentum',
+  'set.app.share.help': 'Envoie l’appli à un ami, dans sa langue',
+  'hello.title': 'Partager Momentum',
+  'hello.lead': 'Dans quelle langue ? Momentum s’ouvre dans cette langue sur le téléphone de ton ami, sauf s’il en a déjà choisi une.',
+  'hello.offer.title': 'Passer Momentum en {lang} ?',
+  'hello.offer.body': 'Ce lien a été partagé en {lang}. Momentum reste comme il est, sauf si tu changes.',
+  'hello.offer.ok': 'Passer en {lang}',
+  'hello.offer.keep': 'Garder tel quel',
+  'hello.msg.en': 'Try Momentum, the app I use for my exercise bike and my workouts at home. It opens in Chrome, no account needed.',
+  'hello.msg.fr': 'Essaie Momentum, l’appli que j’utilise pour mon vélo d’appartement et mes séances à la maison. Elle s’ouvre dans Chrome, sans compte.',
+  'hello.msg.de': 'Probier Momentum aus, die App, die ich für mein Heimtrainer-Bike und meine Workouts zu Hause nutze. Sie läuft in Chrome, ohne Konto.',
+  'done.action': 'Partager ce que tu as fait',
+  'done.lead': 'Une image de ce résultat avec un lien pour l’ajouter. Pas de poids, et pas de fréquence cardiaque sauf si tu l’ajoutes.',
+  'done.hr': 'Ajouter ma fréquence cardiaque moyenne',
+  'done.reps': '{n} rép.',
+  'done.reps.one': '{n} rép.',
+  'done.bpm': 'moy. {n} bpm',
+  'done.over': 'Fait',
+  'done.file': 'momentum-fait-{name}.png',
+  'done.msg.workout': 'Je viens de faire {name} dans Momentum. Ajoute-la et essaie-la.',
+  'done.msg.session': 'Je viens de faire l’enchaînement {name} dans Momentum. Ajoute-le et essaie-le.',
+  'done.msg.plan': 'J’ai fini le plan {name} dans Momentum. Ajoute-le et essaie-le.',
+  'done.msg.plain': 'Je viens de faire {name} dans Momentum.',
+  'done.weekRides': '{done} sorties sur {total}',
+  // ── end 2.10 · C1 ──
 });

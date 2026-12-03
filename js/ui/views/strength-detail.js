@@ -124,12 +124,13 @@ function pairSides(list) {
 }
 
 /** "12 · 12 · 10 reps", "0:30 · 0:30", plus the load ("· 8 kg", "· up to 10 kg", "· Heavy band"). */
-function setsLine(list, { units = 'metric', pair = false } = {}) {
+function setsLine(list, { units = 'metric', pair = false, loads = true } = {}) {
   const groups = pairSides(list);
   const values = groups.map((g) => g.text).join(' · ');
   const reps = list.some((s) => s.mode !== 'time');
   const oneRep = groups.length === 1 && list.length === 1 && list[0].status !== SKIPPED && pos(list[0].reps) === 1;
   const line = reps ? t(oneRep ? 'ssum.ex.rep' : 'ssum.ex.reps', { values }) : values;
+  if (!loads) return line;   // 2.10.2 Share what you did: no weight goes out
   const done = list.filter(isDoneSet);
   const kgs = done.map((s) => (isNum(s.kg) && s.kg > 0 ? s.kg : null)).filter((v) => v !== null);
   let load = null;
@@ -181,6 +182,41 @@ export function exerciseRows(record, { units = 'metric', records = [] } = {}) {
       pr: prs.has(ex), skipped: list.every((s) => s.status === SKIPPED), sets: list,
     };
   });
+}
+
+/**
+ * 2.10.2 Share what you did: one row per exercise done, as the Exercises card lists them, never with a load (no
+ * weight goes out) nor last time; an exercise skipped altogether is left out.
+ * @param {object} record
+ * @returns {{ name: string, line: string }[]}
+ */
+export function doneRows(record) {
+  const sets = setsOf(record);
+  const workout = record?.strength?.workout ?? null;
+  const byEx = new Map();
+  for (const s of sets) {
+    if (!byEx.has(s.ex)) byEx.set(s.ex, []);
+    byEx.get(s.ex).push(s);
+  }
+  return [...byEx].filter(([, list]) => list.some(isDoneSet))
+    .map(([ex, list]) => ({ name: exerciseName(ex, workout), line: setsLine(list, { loads: false }) }));
+}
+
+/**
+ * 2.10.2: the result's line: "24 min · 5 exercises · 120 reps" (sets when nothing counts reps), with "avg 132 bpm"
+ * only when the rider ticks it and the workout has one.
+ * @param {object} record
+ * @param {{ hr?: boolean }} [opts]
+ * @returns {string}
+ */
+export function doneLine(record, { hr = false } = {}) {
+  const { reps, sets } = countsOf(record);
+  const exercises = new Set(setsOf(record).filter(isDoneSet).map((s) => s.ex)).size;
+  const parts = [fmtDuration(activeSecOf(record)), t('wt.count.exercises', { n: exercises }),
+    reps > 0 ? t('done.reps', { n: reps }) : t('wt.count.sets', { n: sets })];
+  const avg = record?.summary?.avgHr;
+  if (hr && isNum(avg) && avg > 0) parts.push(t('done.bpm', { n: Math.round(avg) }));
+  return parts.join(' · ');
 }
 
 /** Planned work sets of the workout as run (each side counts, as each is logged); the logged count when unknown. */
@@ -1090,11 +1126,56 @@ class StrengthPage {
   }
 
   openShareSheet() {
-    this.openMenuSheet(t('sum.share'), [['copy', t('sum.export.copy'), () => this.copySummary()]]);
+    this.openMenuSheet(t('sum.share'), [
+      this.canShareDone() && ['image', t('done.action'), () => this.shareDone()],   // 2.10.2
+      ['copy', t('sum.export.copy'), () => this.copySummary()]]);
+  }
+
+  /** 2.10.2: a finished workout (not a demo) with its workout kept on the record. */
+  canShareDone() {
+    return this.strength && !isDemo(this.record) && isObj(this.record?.strength?.workout) && doneRows(this.record).length > 0;
+  }
+
+  /**
+   * 2.10.2 Share what you did: a picture of this result (the workout's name, the day, time · exercises · reps, each
+   * exercise's sets — no weight, no heart rate unless ticked, nothing of other days) and a link to add the same
+   * workout — or, for a part of a session, the session. A switch adds the average heart rate when there is one.
+   */
+  shareDone() {
+    const { h } = this;
+    const ctx = this.ctx;
+    const record = this.record;
+    const hasHr = isNum(record?.summary?.avgHr) && record.summary.avgHr > 0;
+    const state = { hr: false };
+    const line = h('p', { class: 'sheet__lead u-num' }, doneLine(record));
+    const sw = hasHr ? h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': 'false',
+      'aria-label': t('done.hr'), dataset: { fk: 'done-hr' }, onClick: () => {
+        state.hr = !state.hr;
+        sw.setAttribute('aria-checked', String(state.hr));
+        line.textContent = doneLine(record, { hr: state.hr });
+      } }, h('span', { class: 'switch__thumb' })) : null;
+    let close = () => {};
+    const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'done-share' },
+      onClick: () => {
+        close('done');
+        // inside the tap: the share sheet needs it
+        import('../share.js').then((m) => m.shareDoneWorkout(ctx, record, {
+          name: strengthName(record), line: doneLine(record, { hr: state.hr }), rows: doneRows(record) }))
+          .catch((err) => {
+            console.warn('[summary] result not shared', err);
+            ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+          });
+      } }, t('share.action'));
+    close = this.openSheet([
+      h('p', { class: 'sheet__lead' }, t('done.lead')), line,
+      sw && h('div', { class: 'list' }, h('div', { class: 'list-row list-row--static' },
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('done.hr'))), sw)),
+    ].filter(Boolean), { title: t('done.action'), cls: 'sheet--done', actions: go });
   }
 
   openMenu() {
     this.openMenuSheet(strengthName(this.record), [
+      this.canShareDone() && ['image', t('done.action'), () => this.shareDone()],   // 2.10.2
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
       this.canAgain() && ['refresh', t('ssum.again'), () => this.doAgain()],
       ['copy', t('sum.export.copy'), () => this.copySummary()],

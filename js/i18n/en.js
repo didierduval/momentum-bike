@@ -3020,6 +3020,8 @@ export const STRINGS = Object.freeze({
   'rel.r2100.3': 'Set the scenic video’s speed yourself on the Video page: − slower, + faster, Auto to follow your speed again.',
   'rel.r2101.1': 'Change an exercise’s time or reps before you start, also on a built-in workout: on the workout page, Change times or reps, then − or +. Keep saves it (a built-in one as your copy).',
   'rel.r2101.2': 'Change a workout’s format from its ⋯ › Change format, or with the button on each block in the editor; Ladder is one of the choices now.',
+  'rel.r2102.1': 'Share Momentum with a friend in their language: Settings › Help & about › Share Momentum. On a phone that never chose a language, the link sets it; otherwise it only offers to switch.',
+  'rel.r2102.2': 'Share what you did: a finished workout (its summary, or History › ⋯) or a finished plan as a picture with a link to add the same workout, session or plan. No weight; heart rate only if you add it.',
   'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
   'rel.r290.1': 'Workout reminders: put the days of your plans (My week too) in your phone’s calendar, from a plan’s ⋯ menu or Settings › Goals › Workout reminders.',
   'rel.r290.2': 'Two ready-made plans: Stronger legs for cycling (6 weeks of rides and strength days) and Strength basics (4 weeks, no bike needed), in Workouts › Plans › Training plans.',
@@ -3575,6 +3577,7 @@ export const STRINGS = Object.freeze({
   // Namespaces in 2.10:
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
   //   S1   sed.format.ladder. wp.adj.
+  //   C1   hello. done. set.app.share.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Also start a new lap',
   'set.alerts.lap.help': 'Each alert then starts a new lap, as if you tapped Lap.',
@@ -3626,4 +3629,30 @@ export const STRINGS = Object.freeze({
   'wp.adj.kept': 'Kept in this workout.',
   'wp.adj.keptCopy': 'Saved as “{name}” in your workouts.',
   // ── end 2.10 · S1 ──
+  // ── 2.10 · C1 Share Momentum in a language, share what you did (UX §9.44) ──
+  'set.app.share.row': 'Share Momentum',
+  'set.app.share.help': 'Send the app to a friend, in their language',
+  'hello.title': 'Share Momentum',
+  'hello.lead': 'In which language? Momentum opens in it on your friend’s phone, unless they already chose one.',
+  'hello.offer.title': 'Switch Momentum to {lang}?',
+  'hello.offer.body': 'This link was shared in {lang}. Momentum stays as it is unless you switch.',
+  'hello.offer.ok': 'Switch to {lang}',
+  'hello.offer.keep': 'Keep as it is',
+  'hello.msg.en': 'Try Momentum, the app I use for my exercise bike and my workouts at home. It opens in Chrome, no account needed.',
+  'hello.msg.fr': 'Essaie Momentum, l’appli que j’utilise pour mon vélo d’appartement et mes séances à la maison. Elle s’ouvre dans Chrome, sans compte.',
+  'hello.msg.de': 'Probier Momentum aus, die App, die ich für mein Heimtrainer-Bike und meine Workouts zu Hause nutze. Sie läuft in Chrome, ohne Konto.',
+  'done.action': 'Share what you did',
+  'done.lead': 'A picture of this result with a link to add it. No weight, and no heart rate unless you add it.',
+  'done.hr': 'Add my average heart rate',
+  'done.reps': '{n} reps',
+  'done.reps.one': '{n} rep',
+  'done.bpm': 'avg {n} bpm',
+  'done.over': 'Done',
+  'done.file': 'momentum-done-{name}.png',
+  'done.msg.workout': 'I just did {name} in Momentum. Add it and try it.',
+  'done.msg.session': 'I just did the session {name} in Momentum. Add it and try it.',
+  'done.msg.plan': 'I finished the plan {name} in Momentum. Add it and try it.',
+  'done.msg.plain': 'I just did {name} in Momentum.',
+  'done.weekRides': '{done} of {total} rides',
+  // ── end 2.10 · C1 ──
 });

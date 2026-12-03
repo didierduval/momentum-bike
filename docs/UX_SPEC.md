@@ -2600,6 +2600,7 @@ The Settings tab stays current.
 | Help & about | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
 | | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
+| | Share Momentum | row (`i-share`, 2.10.2) → sheet: the friend's language, Share or QR code (§9.44) | | | "Send the app to a friend, in their language" |
 | | About & privacy | row → sheet | | | "No account. Your data never leaves this phone." |
 
 **Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
@@ -5357,8 +5358,8 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **63 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
-  10 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 4 — the 52 rows of 1.5, less My workouts and
+- **64 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
+  10 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
@@ -7640,6 +7641,23 @@ format (in a block's ⋯, as a button on each main block, and in the workout pag
 built-in workout's copy) also offers Ladder: the block becomes Sets and each rep exercise goes down set by set from its
 reps (10-8-6-4 from 10, 5-4-3-2 from 5); a timed exercise keeps its sets. FR *tu* (« Changer les temps ou les rép. »),
 DE *du* („Zeiten oder Wdh. ändern“).
+
+### 9.44 Share Momentum in a language, share what you did (2.10.2)
+Keys `hello.*`: Settings › Help & about's row "Share Momentum" (its line "Send the app to a friend, in their
+language"), its sheet (the friend's language: English · Français · Deutsch, this phone's first; Share and QR code),
+the invitation sent with the link — `hello.msg.en`, `.fr`, `.de`, the same three texts in every dictionary, so it goes
+out in the friend's language — and the question on a phone that already chose another language: "Switch Momentum to
+Français?", "This link was shared in Français. Momentum stays as it is unless you switch.", "Switch to Français",
+"Keep as it is". Rules: the link is the app's address with `#/hi?l=fr`; on a phone whose Language is still "Phone
+language" (never chosen) it sets the language before the welcome; on one that chose another it only asks, once the
+app is ready (never during a ride or a workout); the same language does nothing. Keys `done.*`: "Share what you did"
+in a finished workout's Share (summary) and ⋯ (History) and under a finished plan; its sheet ("A picture of this
+result with a link to add it. No weight, and no heart rate unless you add it.", the line, the switch "Add my average
+heart rate" when the workout has one); the picture "DONE · Thu 3 Dec", the name, "24 min · 5 exercises · 120 reps",
+one row per exercise ("12 · 12 · 10 reps", never a load) or per week of a plan ("3 of 3 rides"); the messages ("I
+just did {name} in Momentum. Add it and try it.", a session's, a plan's). The link adds the same workout — a part of a
+session still in your sessions adds the session; a plan, the plan — never with a weight (kg taken out of the
+envelope). Nothing else of the rider: no name, no weight, no history beyond this result. FR *tu*, DE *du*.
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

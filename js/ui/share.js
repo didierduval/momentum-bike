@@ -11,10 +11,12 @@
 // newer Momentum kept across the update (js/core/share-handoff.js keepForUpdate), so it opens once the app is updated.
 
 import { t } from './strings.js';
-import { ShareError, decodeShare, encodeShare, findShareCodes, shareLink, LINK_VERSION, SHARE_CAPS, readShareFile,
-  shareFileName, shareFileText } from '../core/share-code.js';
+import { DATE_LOCALE, LANG } from '../core/format.js';
+import { choiceGroup } from './controls.js';   // 2.10.2 Share Momentum: the friend's language
+import { APP_LANGS, ShareError, decodeShare, encodeShare, findShareCodes, helloLink, shareLink, LINK_VERSION, SHARE_CAPS,
+  readShareFile, shareFileName, shareFileText } from '../core/share-code.js';
 import { addSharedBikeWorkout, addSharedWorkout, adoptOwnExercises, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
-  sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, workoutEnvelope } from '../core/share-model.js';
+  sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, withoutWeights, workoutEnvelope } from '../core/share-model.js';
 import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
 import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
 import { keepForUpdate } from '../core/share-handoff.js';
@@ -134,6 +136,144 @@ export async function shareWorkoutPicture(ctx, workout) {
     defaults: ctx.settings?.strength ?? {}, units: ctx.settings?.units === 'imperial' ? 'imperial' : 'metric' });
   if (!page) throw new Error('share: not a workout');
   return shareListPicture(ctx, () => workoutPictureModel(page, { name: workoutName(workout) }));
+}
+
+/**
+ * 2.10.2 Share Momentum (Settings › Help & about): the friend's language (English, Français, Deutsch; this phone's
+ * first), then Share — the invitation in that language with a link that opens Momentum in it (on a phone that never
+ * chose a language; one that did is only asked) — or its QR code.
+ * @param {object} ctx
+ * @returns {() => void} close
+ */
+export function openShareAppSheet(ctx) {
+  const { h } = ctx.dom;
+  const here = APP_LANGS.includes(LANG) ? LANG : 'en';
+  const lead = h('p', { class: 'sheet__lead', id: 'share-app-lead' }, t('hello.lead'));
+  const pick = choiceGroup({ labelledBy: 'share-app-lead', value: here,
+    options: APP_LANGS.map((l) => ({ value: l, title: t(`set.lang.${l}`) })) });
+  const what = () => ({ title: 'Momentum', message: t(`hello.msg.${pick.value}`), link: helloLink(pick.value, appUrl()) });
+  let close = () => {};
+  const send = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'share-app' },
+    onClick: () => {
+      close('done');
+      sendLink(ctx, what());
+    } }, t('share.action'));
+  const qr = h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'share-app-qr' }, onClick: () => {
+    const w = what();
+    close('done');
+    import('./qr-sheet.js').then((m) => m.openQrSheet(ctx, { title: w.title, link: w.link }))
+      .catch((err) => console.warn('[share] QR not loaded', err));
+  } }, t('qr.show'));
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)([lead, pick.el, qr], { title: t('hello.title'), cls: 'sheet--share-app',
+    actions: send });
+  return close;
+}
+
+// ---- 2.10.2 share what you did --------------------------------------------------------------------------------------
+
+/** A day as the result's overline says it ("Thu 3 Dec"). */
+const resultDay = (ms) => {
+  try {
+    return isFinite(ms) ? new Date(ms).toLocaleDateString(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })
+      : '';
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Share a finished workout: its result as a picture (resultPictureModel: never a weight, heart rate only when ticked)
+ * with a link to add the same workout — for a part of a session still in your sessions, the session — both in one
+ * share sheet when the phone allows it, else the picture to Downloads and the link the usual way.
+ * @param {object} ctx
+ * @param {object} record the workout's record (record.strength.workout: the workout as run)
+ * @param {{ name: string, line: string, rows: { name: string, line: string }[] }} result
+ *   js/ui/views/strength-detail.js strengthName, doneLine, doneRows
+ */
+export async function shareDoneWorkout(ctx, record, { name, line, rows }) {
+  const lib = ctx?.library?.get?.() ?? null;
+  const sid = record?.combo?.sid;
+  const combo = sid ? (Array.isArray(lib?.combos) ? lib.combos : []).find((c) => c?.id === sid) ?? null : null;
+  let link = null;
+  let message = t('done.msg.workout', { name });
+  try {
+    let env;
+    if (combo) {
+      const { planLookups } = await import('./up-next.js');
+      const lk = planLookups(ctx);
+      env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, appVersion: ctx?.version ?? '',
+        lang: uiLang(ctx), equipment: lib?.equipment ?? null, base: (await knobOf(ctx)).base });
+      message = t('done.msg.session', { name: combo.name });
+    } else {
+      env = workoutEnvelope(record.strength.workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx),
+        equipment: lib?.equipment ?? null });
+    }
+    link = shareLink(await encodeShare(withoutWeights(env)), appUrl());
+  } catch (err) {
+    console.warn('[share] result link not made', err);   // the picture still goes, with its own words
+    message = t('done.msg.plain', { name });
+  }
+  const { resultPictureModel } = await import('./share-picture-layout.js');
+  return deliverResult(ctx, resultPictureModel({ name, day: resultDay(record?.startedAt), line, rows }), { message, link });
+}
+
+/**
+ * Share a finished training plan: its result (how many rides of how many, week by week) and a link to the plan.
+ * @param {object} ctx
+ * @param {{ planId: string, name: string, line: string, rows: { name: string, line: string }[] }} result
+ */
+export async function shareDonePlan(ctx, { planId, name, line, rows }) {
+  let link = null;
+  try {
+    link = shareLink(await encodeShare(planEnvelope(planId, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) })), appUrl());
+  } catch (err) {
+    console.warn('[share] plan link not made', err);
+  }
+  const { resultPictureModel } = await import('./share-picture-layout.js');
+  return deliverResult(ctx, resultPictureModel({ name, day: resultDay(Date.now()), line, rows, file: 'plan' }),
+    { message: t(link ? 'done.msg.plan' : 'done.msg.plain', { name }), link });
+}
+
+/**
+ * The result's picture and words: one share sheet with the PNG and the message + link (Chrome on Android), else the
+ * picture to Downloads (a toast says so) and the link through sendLink().
+ * @returns {Promise<'shared'|'cancelled'|'downloaded'>}
+ */
+async function deliverResult(ctx, model, { message, link }) {
+  const [{ renderPicture, pictureBlob }, { listPictureLayout }] = await Promise.all([import('./ride-picture.js'),
+    import('./share-picture-layout.js')]);
+  const blob = await pictureBlob(renderPicture(model, globalThis.document, listPictureLayout));
+  const text = link ? `${message}\n${link}` : message;
+  const nav = globalThis.navigator;
+  const file = typeof File === 'function' ? new File([blob], model.fileName, { type: 'image/png' }) : null;
+  let can = false;
+  try {
+    can = !!file && typeof nav?.share === 'function' && nav.canShare?.({ files: [file], text }) === true;
+  } catch {
+    can = false;
+  }
+  if (can) {
+    try {
+      await nav.share({ files: [file], title: model.title, text });
+      return 'shared';
+    } catch (err) {
+      if (err?.name === 'AbortError') return 'cancelled';
+      console.warn('[share] result share refused', err);
+    }
+  }
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = ctx.dom.h('a', { href: url, download: model.fileName, hidden: true });
+    globalThis.document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    ctx?.ui?.toast?.(t('picture.saved'));
+  } catch (err) {
+    console.warn('[share] picture not saved', err);
+  }
+  if (link) await sendLink(ctx, { title: model.title, message, link });
+  return 'downloaded';
 }
 
 /**

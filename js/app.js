@@ -50,7 +50,7 @@ import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a worko
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.combo (D45)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
-import { shareInHash } from './core/share-code.js';   // 2.3 share links (D42): captured before the lock and the router
+import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
@@ -58,7 +58,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.10.1';
+export const APP_VERSION = '2.10.2';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1285,6 +1285,7 @@ function safe(fn, label = 'callback') {
 async function boot() {
   flags = parseFlags(location.search, location.hostname);
   startTheme();
+  captureHello('#/ride');   // 2.10.2: a "Share Momentum" link (#/hi?l=fr), before the router
   shareWaiting = captureShare('#/workouts') || storedShare() !== null;   // 2.3: before the lock and the router
   watchLaunches();   // 2.3.3: links handed to this window by the manifest's launch_handler
   captureInstall();
@@ -1311,6 +1312,7 @@ async function boot() {
 // ---- 2.3 share links (ARCHITECTURE §10 D42, PLAN §7.3) ------------------------------------------------------------
 
 let pendingShare = null;   // { code, v } taken from the address bar, until its add sheet opens
+let pendingHello = null;   // 2.10.2: the language of a "Share Momentum" link ('en' | 'fr' | 'de'), until it is used
 let shareWaiting = false;  // a link waits (here or in this tab's sessionStorage)
 let shareReady = false;    // recovery and onboarding are done: an add sheet may open
 let lockBusy = false;      // 2.3.3: another window holds the lock (this one shows "Use here" or "Sent to Momentum")
@@ -1329,6 +1331,46 @@ function captureShare(fallback) {
   if (found.code) keepShare(found);
   history.replaceState(history.state, '', `${location.pathname}${location.search}${fallback}`);
   return !!found.code;
+}
+
+/**
+ * 2.10.2: a "Share Momentum" link in the address bar (`#/hi?l=fr`): its language kept, the address put back to
+ * `fallback`. @param {string} fallback @returns {boolean} whether there was one
+ */
+function captureHello(fallback) {
+  const lang = helloInHash(location.hash);
+  if (!lang) return false;
+  pendingHello = lang;
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${fallback}`);
+  return true;
+}
+
+/**
+ * 2.10.2: use a "Share Momentum" link's language. A phone that never chose one ("Phone language") takes it at once
+ * (`early`: before onboarding, so the welcome is already in it; the app reloads in it); one that chose another is
+ * asked once the app is ready — never during a ride or a workout (the link is dropped then), never switched by itself.
+ * @param {{ early?: boolean }} [opts]
+ */
+async function useHello({ early = false } = {}) {
+  const lang = pendingHello;
+  if (!lang || dead || !ctx) return;
+  const action = helloAction(lang, { setting: ctx.settings?.language, current: format.LANG });
+  if (action === 'set') {
+    pendingHello = null;
+    await ctx.saveSettings({ language: lang });   // applyLanguage() reloads in it when it is another one
+    return;
+  }
+  if (action !== 'offer') {
+    pendingHello = null;
+    return;
+  }
+  if (early) return;   // asked once the app is ready
+  pendingHello = null;
+  if (activityActive() || ctx.train?.active === true) return;
+  const name = t(`set.lang.${lang}`);
+  const ok = await ctx.ui?.confirm?.({ title: t('hello.offer.title', { lang: name }), body: t('hello.offer.body', { lang: name }),
+    okText: t('hello.offer.ok', { lang: name }), cancelText: t('hello.offer.keep') });
+  if (ok && !dead) await ctx.saveSettings({ language: lang });
 }
 
 /** Keep a code for this tab (memory and sessionStorage) until its add sheet opens; the newest replaces it. */
@@ -1490,8 +1532,10 @@ async function start() {
     startRouter();
     await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
     await runCrashRecovery();
+    await useHello({ early: true });   // 2.10.2: a phone without a language takes the link's before the welcome
     await runOnboarding();
     shareReady = true;
+    useHello();   // 2.10.2: one with another language is asked
     openPendingShare();   // 2.3: a link that opened the app (also on a phone that has just been through welcome)
     connectOnLaunch();
     // Installed (standalone) launch: ask again for storage protection. Chromium grants or declines it silently (other
@@ -2458,6 +2502,7 @@ function startRouter() {
 
 function onHashChange() {
   if (!routerOn) return;
+  if (captureHello(current ? routeHash(current) : '#/ride')) useHello();   // 2.10.2, while Momentum is open
   if (captureShare(current ? routeHash(current) : '#/workouts')) {   // 2.3: a link tapped while Momentum is open
     shareWaiting = true;
     openPendingShare();

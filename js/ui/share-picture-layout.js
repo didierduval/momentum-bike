@@ -64,6 +64,24 @@ export function workoutPictureModel(page, { name }) {
 }
 
 /**
+ * 2.10.2 Share what you did: "DONE · THU 3 DEC", the name, "24 min · 5 exercises · 120 reps", one row per exercise
+ * (or week of a plan) with what was done. What the rows hold is the caller's (js/ui/views/strength-detail.js doneRows:
+ * never a weight; heart rate only in the line, when ticked).
+ * @param {{ name: string, day: string, line: string, rows: { name: string, line: string }[], file?: string }} r
+ */
+export function resultPictureModel({ name, day, line, rows, file = 'workout' }) {
+  return {
+    kind: 'result',
+    overline: day ? `${t('done.over')} · ${day}` : t('done.over'),
+    name,
+    line,
+    rows: (rows ?? []).map((x) => ({ lead: null, main: x.name, sub: x.line || null, value: null, you: false })),
+    title: name,
+    fileName: t('done.file', { name: slugName(name, file) }),
+  };
+}
+
+/**
  * A challenge's standings picture: "CHALLENGE STANDINGS · 1–7 Dec", its name, what counts and how it works, one row
  * per person (rank, name, "as of Wed 2 Dec · Gold", value).
  * @param {{ name: string, dates: string, line: string,
