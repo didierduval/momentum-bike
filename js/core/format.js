@@ -226,6 +226,8 @@ export function rideName(startedAt, goal) {
   const workoutName = goal?.type === 'workout' && typeof goal.workout?.name === 'string' ? goal.workout.name.trim() : '';
   if (workoutName) return workoutName;
   const zone = goal?.type === 'zone' && Number.isInteger(goal.zone) ? RIDE_ZONE_NAMES[goal.zone - 1] : null;
+  // 2.11.0: a heart-rate zone ride ("Light heart-rate ride")
+  if (zone && goal.by === 'hr' && tr) return tr('rideName.hr.zone', { zoneName: tr(`zone.hr.${goal.zone}.name`) });
   if (zone) return tr ? tr('rideName.zone', { zoneName: tr(`zone.power.${goal.zone}.name`) }) : `${zone} ride`;
   const d = toDate(startedAt);
   if (tr) return tr(d ? `rideName.${rideSlot(d.getHours())}` : 'rideName.ride');

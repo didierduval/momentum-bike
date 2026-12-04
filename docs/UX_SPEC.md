@@ -2575,8 +2575,9 @@ The Settings tab stays current.
 | | Spoken updates | switch | | off | "Uses your phone's voice." |
 | | Speak every | `.seg` (shown when spoken updates are on; rides) | 1 km (1 mi) · 5 min · Lap | 5 min | — |
 | | Play a test | button row | | | plays the "ride started" sound + "Momentum is ready." |
-| | Time alert | under the sub-heading "Interval alerts": sheet with a `.switch` row + `.num-stepper` labelled "Every" (min; dimmed while off) | 1–120 min, step 1 | off · 10 min | Value "Off" / "Every {n} min"; sheet text "Counts ride time, like the clock on the ride screen. Pauses don't count." (1.1, §7.19) |
+| | Time alert | under the sub-heading "Ride alerts" ("Interval alerts" before 2.11.0): sheet with a `.switch` row + `.num-stepper` labelled "Every" (min; dimmed while off) | 1–120 min, step 1 | off · 10 min | Value "Off" / "Every {n} min"; sheet text "Counts ride time, like the clock on the ride screen. Pauses don't count." (1.1, §7.19) |
 | | Distance alert | sheet: a `.switch` row + `.num-stepper` labelled "Every" (km or mi; dimmed while off) | 0.5–100 km or 0.5–60 mi, step 0.5; stored in metres | off · 1 km (1 mi in imperial) | Value "Off" / "Every {n} km" in the rider's unit, rounded to 0.1 (5 km reads 3.1 mi after a switch to imperial); sheet text "Counts your ride's distance from the start." |
+| | Heart-rate alert | sheet: a `.switch` row + `.num-stepper` labelled "Alert above" (bpm; dimmed while off) | 100–220 bpm, step 1 | off · 160 bpm | Value "Off" / "Above {n} bpm"; an alert once the heart rate stays above the limit for 5 s, again only after it came 5 bpm below (2.11.0, §7.52) |
 | | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound, voice & alerts." |
 | | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
 | | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
@@ -5365,8 +5366,8 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **64 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
-  10 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
+- **65 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
+  11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
@@ -5379,8 +5380,8 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
 
 | 1.5 | 2.1 | | 1.5 | 2.1 |
 |---|---|---|---|---|
-| You › Name | Profile › 1 | | Alerts › Try the alert | Sound, voice & alerts › 9 |
-| You › Units | General › 1 | | Alerts › Phone notification | Sound, voice & alerts › 10 |
+| You › Name | Profile › 1 | | Alerts › Try the alert | Sound, voice & alerts › 10 |
+| You › Units | General › 1 | | Alerts › Phone notification | Sound, voice & alerts › 11 |
 | You › Weight | Profile › 2 | | Sound & voice › Sounds | Sound, voice & alerts › 1 |
 | You › Age | Profile › 4 | | Sound & voice › Vibration | Sound, voice & alerts › 2 |
 | You › Sex | Profile › 5 | | Sound & voice › Spoken updates | Sound, voice & alerts › 3 |
@@ -5402,7 +5403,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
 | Riding › Lock the screen while riding | Bike rides › 7 | | Your data › Delete demo rides | Backup & data › 5 |
 | Alerts › Time alert | Sound, voice & alerts › 6 | | Your data › Delete all data | Backup & data › 6 |
 | Alerts › Distance alert | Sound, voice & alerts › 7 | | App › Theme | General › 2 |
-| Alerts › Alert with | Sound, voice & alerts › 8 | | App › Zone colours | General › 3 |
+| Alerts › Alert with | Sound, voice & alerts › 9 | | App › Zone colours | General › 3 |
 | App › Install Momentum | Help & about › 1 | | App › Version | Help & about › 2 |
 | App › Help: bike not listed? | Bike & heart-rate strap › 8 | | App › About & privacy | Help & about › 3 |
 
@@ -5661,6 +5662,33 @@ PLAN feature 19 (the rest of 2.4 H3) and feature 20 (2.4 H4, decision row 10), l
   sides and kind of equipment — is not added again, the workout uses his (never overwritten); any other is added
   first, its name made unique ("Wall angel 2"). With 50 own exercises the rest stay inside the workout only. The
   toast: "Added to your workouts, with 2 exercises in Your own exercises."
+
+### 7.52 Heart-rate zone ride, heart-rate alert, heart-rate trend (2.11.0, ARCHITECTURE §10 D42)
+The rider asked for the heart-rate features once the grips' heart rate was trustworthy (2.10.6, §7.22).
+- **Zone ride by heart rate.** Today's ride › Zone… (the goal sheet's Zone tab) has **Power · Heart rate** above the
+  zones. Heart rate lists the five heart-rate zones of the profile with their bpm ("Zone 2 · Light — easy, you can
+  chat", "112–130 bpm") and the hint "Hold the grips or wear a heart-rate strap: only the seconds with a heart rate
+  count."; without an age or a max HR it says "Heart-rate zones need your age or your max heart rate." with **Set your
+  age**. A bike without power offers Heart rate only. The Today card reads "30 min · HR zone 2 Light", "Easy, you can
+  chat · 112–130 bpm"; the ride is named "Light heart-rate ride". On the automatic ride screen heart rate is the big
+  number for such a ride (the rider's own layout stays as it is); the on-target chip sits under the heart-rate hero
+  (or the power hero, whichever is shown): "Heart on target · 12:40", "Push · 6 bpm to go", "Ease off · 4 bpm over",
+  "Waiting for heart rate" while the grips are free or the console measures. Seconds in the zone count only
+  while moving and with a heart rate; leaving the zone takes 2 % of max HR beyond its edge for 10 seconds, as a power
+  zone takes 3 % of FTP. The drift toast says "Push — aim for 112–130 bpm" ("aim for at least 162 bpm" in zone 5,
+  "aim for under 112 bpm" in zone 1), spoken as for power.
+- **Heart-rate alert.** Settings › Sound, voice & alerts, under Ride alerts (was Interval alerts): **Heart-rate alert**
+  — a switch and "Alert above" 100–220 bpm (160). Once the heart rate stays above the limit for 5 seconds while
+  riding: the banner "Heart rate 165" · "Above your 160 bpm", spoken "Heart rate 165. Ease off.", with the sound,
+  vibration and phone notification of Alert with. Again only after it came 5 bpm below the limit.
+- **Progress › Heart rate.** Shown once a ride of the last 8 weeks has a heart rate: the last 4 weeks' average ("118
+  bpm · Average, last 4 weeks"), a bar per week for 8 weeks (this week in full colour, each bar's bpm above it), then
+  "Effort per heartbeat: +4 % vs the 4 weeks before" and "Your heart works less for the same effort: you are getting
+  fitter." (−: "Your heart works harder for the same effort. Tiredness, heat or a break can do that."; within ±2 %:
+  "About the same as the 4 weeks before."), or, with fewer than 2 rides in either 4 weeks, "Ride with your heart rate
+  at least twice in each of the last two 4-week spans to see your fitness change." Only the seconds with a heart rate
+  count, in rides with at least 2 minutes of them, so grip rides work; the effort is the power in those seconds over
+  that heart rate (estimated power: the est. tag).
 
 ## 8. Feedback events
 
@@ -6217,7 +6245,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 |---|---|
 | `set.title` | Settings |
 | `set.group.goals` / `.sound` / `.data` | Goals / Sound, voice & alerts / Backup & data |
-| `set.group.alerts` / `.strap` | Interval alerts / Heart-rate strap |
+| `set.group.alerts` / `.strap` | Ride alerts / Heart-rate strap |
 | `set.units.metric` / `set.units.imperial` | Metric · kg, km / Imperial · lb, mi |
 | `set.maxhr.age` / `set.maxhr.known` | From my age (≈ {n} bpm) / I know mine |
 | `set.ftp.know` / `set.ftp.auto` / `set.ftp.autoSub` | I know my FTP / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
@@ -7689,6 +7717,17 @@ Start — before, only in a rest (not the 3-second "Starts in": too short to use
 one is fixed in the summary. The pop-up view keeps it behind its
 Fix chip. Key `ssum.hint.edit` ("Tap an exercise to change its reps, time or weight."): under the summary's Exercises
 title, which rows open the set editor (§5.17); not on a demo workout. FR *tu*, DE *du*.
+
+### 9.46 Heart-rate zone ride, heart-rate alert, heart-rate trend (2.11.0)
+Keys `goalSheet.by.*` (Zones by · Power · Heart rate), `goalSheet.hr.*` (no max HR, Set your age, the grips hint),
+`goal.hr.*` ("{n} min · HR zone {z} {name}", "{descriptor} · {bpm}", "{n} min · HR {name}", "HR {name}"),
+`rideName.hr.zone` ("{zoneName} heart-rate ride"), `target.hr.*` ("Heart on target · {time}", "Ease off · {n} bpm over", "Push · {n} bpm to go",
+"Waiting for heart rate"), `cue.hr.*` (the drift toasts in bpm), `set.alerts.hr.*` (Heart-rate alert, "Above {n} bpm",
+the sheet's text, "Alert above", its hint), `alert.hr.*` ("Heart rate {bpm}", "Above your {limit} bpm", spoken "Heart
+rate {bpm}. Ease off.") and `prog.hr.*` (the Progress card: title, "Average, last 4 weeks", "Week of {day}: {bpm} bpm",
+"This week", "Effort per heartbeat: {signed} % vs the 4 weeks before", better · worse · same · not yet, how it counts).
+The words are §7.52's. FR *tu* (« Sortie cardio Léger », « Lève le pied · 4 bpm de trop »), DE *du* („Pulsfahrt
+Leicht“, „Nachlassen · 4 bpm drüber“).
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

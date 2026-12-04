@@ -24,6 +24,7 @@ const NUM_SCALE = { s: 0.9, m: 1, l: 1.1 };
  *   value: number|null,   // time & zone: seconds of moving time; distance: metres; kcal: kcal; workout: its total
  *                         // seconds; free: null
  *   zone: 1|2|3|4|5|null, // only for type 'zone'
+ *   by?: 'hr',            // 2.11.0: a zone goal in heart-rate zones (left out: power zones)
  *   workout?: import('./workouts.js').Workout,  // only for type 'workout' (1.3, UX §7.24, ARCHITECTURE §10 D20)
  * }} RideGoal
  * @typedef {object} Settings  the v2 shape of DEFAULT_SETTINGS (CONTRACT_CHANGES §1.1)
@@ -61,7 +62,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
   // 2.10.0: timeLap / distanceLap — that alert also starts a new lap
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
-    vibrate: true, notify: false, timeLap: false, distanceLap: false },
+    vibrate: true, notify: false, timeLap: false, distanceLap: false, hrOn: false, hrBpm: 160 },   // 2.11.0: hrOn, hrBpm
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
   // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette).
   // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
@@ -105,6 +106,7 @@ export const LIMITS = deepFreeze({
   autoLapKm: [0, 5, 10, 8.04672, 16.09344],        // 5 / 10 km or 5 / 10 mi
   // Settings › Alerts (1.1, D15): the steppers; the distance is stored in metres (0.5 km … 100 km)
   alertTimeMin: { min: 1, max: 120, step: 1 },
+  alertHrBpm: { min: 100, max: 220, step: 1 },   // 2.11.0: "Heart rate above" (settings.alerts.hrBpm)
   alertDistanceKm: { min: 0.5, max: 100, step: 0.5 },
   alertDistanceMi: { min: 0.5, max: 60, step: 0.5 },
   alertDistanceM: { min: 500, max: 100000 },
@@ -442,6 +444,8 @@ function buildAlerts(a) {
     notify: bool(a.notify, D.notify),
     timeLap: bool(a.timeLap, D.timeLap),
     distanceLap: bool(a.distanceLap, D.distanceLap),
+    hrOn: bool(a.hrOn, D.hrOn),
+    hrBpm: stepClampOr(a.hrBpm, LIMITS.alertHrBpm, D.hrBpm),
   };
 }
 
@@ -570,7 +574,8 @@ function zoneGoal(g) {
   if (!GOAL_LIMITS.zones.includes(g.zone)) return freeGoal();
   const lim = GOAL_LIMITS.zone;
   const value = isNum(g.value) && g.value > 0 ? stepClamp(g.value, lim) : lim.default;
-  return { type: 'zone', value, zone: g.zone };
+  // 2.11.0: `by: 'hr'` rides a heart-rate zone; a power zone keeps the 1.x shape (no `by`)
+  return g.by === 'hr' ? { type: 'zone', value, zone: g.zone, by: 'hr' } : { type: 'zone', value, zone: g.zone };
 }
 
 // ---- derived profile values (§1.5, §10 D1) -----------------------------------------------

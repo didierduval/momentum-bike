@@ -424,7 +424,12 @@ export function goalText(goal, { units = 'metric', style = 'title' } = {}) {
       return t('goal.distance', { n, units });
     }
     case 'kcal': return t('goal.kcal', { n: Math.round(v) });
-    case 'zone': return header ? zoneName(goal.zone) : t('goal.short.zone', { n: minutes, name: zoneName(goal.zone) });
+    case 'zone':
+      // 2.11.0: a heart-rate zone ride says so ("30 min · HR Light", "HR Light")
+      if (goal.by === 'hr') {
+        return t(header ? 'goal.hr.header' : 'goal.hr.short', { n: minutes, name: zoneName(goal.zone, 'hr') });
+      }
+      return header ? zoneName(goal.zone) : t('goal.short.zone', { n: minutes, name: zoneName(goal.zone) });
     // 1.3 guided workouts (UX §7.24): the workout's name ("18:20 left · Pyramid", "GOAL COMPLETE · Pyramid")
     case 'workout': return typeof goal.workout?.name === 'string' && goal.workout.name.trim() ? goal.workout.name.trim()
       : t('goal.free');

@@ -14,6 +14,8 @@ export const ALERT_RULES = Object.freeze({
   vibrateMs: Object.freeze([180, 90, 180]),   // the alert's own vibration pattern
   soundLateMs: 1500,                          // its sound may start this late after waking the audio (cues: 400 ms)
   tag: 'momentum-alert',                      // phone notifications replace each other under this tag
+  hrAboveSec: 5,                              // 2.11.0: the heart rate above the limit this many samples → one alert
+  hrRearmBpm: 5,                              // … and again only after it came this far below the limit
 });
 
 const M_PER_MI = KM_PER_MI * 1000;
@@ -34,8 +36,9 @@ export function unitMetres(units) {
  * when that alert is off (a distance never chosen is 1 km, or 1 mi in imperial), the four ways to alert, the phone
  * notification and the units. Read on every sample, so a change applies at once.
  * @param {object|null} settings
- * @returns {{ timeSec: number|null, distanceM: number|null, screen: boolean, sound: boolean, voice: boolean,
- *   vibrate: boolean, notify: boolean, units: 'metric'|'imperial' }}
+ * @returns {{ timeSec: number|null, distanceM: number|null, hrBpm: number|null, screen: boolean, sound: boolean,
+ *   voice: boolean, vibrate: boolean, notify: boolean, units: 'metric'|'imperial' }} hrBpm (2.11.0): the heart-rate
+ *   limit, null when that alert is off
  */
 export function alertConfig(settings) {
   const a = settings?.alerts ?? {};
@@ -44,6 +47,7 @@ export function alertConfig(settings) {
   return {
     timeSec: a.timeOn === true && isNum(a.timeMin) && a.timeMin > 0 ? a.timeMin * 60 : null,
     distanceM: a.distanceOn === true ? distance : null,
+    hrBpm: a.hrOn === true && isNum(a.hrBpm) && a.hrBpm > 0 ? Math.round(a.hrBpm) : null,
     screen: a.screen !== false, sound: a.sound !== false, voice: a.voice === true, vibrate: a.vibrate !== false,
     notify: a.notify === true,
     units,
@@ -193,6 +197,50 @@ export class AlertTracker {
 }
 
 /**
+ * 2.11.0: the heart-rate alert. Follows one ride's samples like AlertTracker and returns
+ * `{ kind: 'hr', update: false, bpm, limit, units }` once the heart rate has been above the limit for 5 samples in a
+ * row while riding; it alerts again only after the heart rate came 5 bpm below the limit. A second without a heart
+ * rate (grips let go, the console still measuring) breaks the run but never re-arms. A new ride starts armed.
+ */
+export class HrAlertTracker {
+  #ride = undefined;
+  #above = 0;          // samples in a row above the limit
+  #armed = true;
+
+  /**
+   * @param {object} sample recorder 'sample' payload ({ index, stats }) or LiveStats
+   * @param {ReturnType<typeof alertConfig>} cfg the settings now
+   * @returns {object|null}
+   */
+  step(sample, cfg) {
+    const st = sample?.stats && typeof sample.stats === 'object' ? sample.stats : sample;
+    if (!st || typeof st !== 'object') return null;
+    if (st.startedAt !== this.#ride) {
+      this.reset();
+      this.#ride = st.startedAt;
+    }
+    const limit = num(cfg?.hrBpm);
+    const hr = num(st.heartRate);
+    if (limit === null || st.state !== 'riding' || hr === null) {
+      this.#above = 0;
+      return null;
+    }
+    if (hr < limit - ALERT_RULES.hrRearmBpm) this.#armed = true;
+    this.#above = hr > limit ? this.#above + 1 : 0;
+    if (!this.#armed || this.#above < ALERT_RULES.hrAboveSec) return null;
+    this.#armed = false;
+    return { kind: 'hr', update: false, bpm: Math.round(hr), limit, units: cfg?.units ?? 'metric' };
+  }
+
+  /** Forget the ride (the next sample starts a new one). */
+  reset() {
+    this.#ride = undefined;
+    this.#above = 0;
+    this.#armed = true;
+  }
+}
+
+/**
  * What an alert plays (UX §7.19). A visible page: the alert's own choices — banner (with the edge flash and the
  * announcement), sound, voice, vibration — even when the general Sound & voice switches are off; an update (a boundary
  * joining the last alert) only refreshes the banner. A hidden page: nothing in the page, only the phone notification
@@ -221,6 +269,12 @@ export function alertPlan(cfg, { hidden = false, permission = 'default', update 
  */
 export function alertCopy(alert) {
   const units = alert?.units === 'imperial' ? 'imperial' : 'metric';
+  if (alert?.kind === 'hr') {
+    // 2.11.0: "Heart rate 165" · "Above your 160 bpm" — spoken "Heart rate 165. Ease off."
+    const params = { bpm: num(alert.bpm), limit: num(alert.limit), units };
+    return { icon: 'heart', headline: { key: 'alert.hr.head', params }, sub: { key: 'alert.hr.sub', params },
+      speech: { key: 'alert.hr.head', params } };
+  }
   const timeSec = num(alert?.timeSec);
   const distanceM = num(alert?.distanceM);
   const bpm = num(alert?.heartRate);

@@ -1317,8 +1317,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the page's two or three most telling values; Backup & data's turns into a warning while a backup is due) — and each
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
-  order, with the sub-headings Interval alerts and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 64 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum), every row of 1.5 on exactly one page except My
+  order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
+  check the structure the rider sees: 65 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1370,3 +1370,20 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   language. A language change saves the setting and reloads; Settings refuses it during a ride or a workout. Spoken
   cues pick a voice of the UI language (local voices first); with voices but none in that language, the Language row
   says how to add one. Diagnostics internals and TCX notes stay English. Node (the tests) always runs in English.
+- **D42 Heart-rate features (2.11.0).** Once the grip heart rate could be trusted (2.10.6, D19), the rider asked for
+  them. **Zone ride:** a zone goal may carry `by: 'hr'` (`validateRideGoal` keeps it; a power zone keeps the 1.x shape
+  without `by`). The recorder's band is then `metrics.hrTargetBand(zone, hrZones(maxHr, restHr, method))` in bpm, and
+  `#updateTarget` uses this second's heart rate with a margin of 2 % of max HR; a second without a heart rate counts
+  nothing and changes no state. On the automatic screen (`display.layout` null) the ride freezes its slots with
+  primary 'hr', so heart rate is the hero. `stats().target` is `{ zone, by: 'hr', lowBpm, highBpm }` (no chart band). The live
+  chip says bpm under the heart-rate or the power hero ("Waiting for heart rate" without one); the drift toasts say
+  bpm (zone 5 has no top, zone 1 no bottom); the goal sheet's Zone tab has Power · Heart rate (heart rate only without
+  power on the bike; without an age or a max HR it asks for one); auto names "Light heart-rate ride". **Alert:**
+  `settings.alerts.hrOn / hrBpm` (100–220, 160); `HrAlertTracker` alerts once the heart rate stays above the limit for
+  5 samples while riding, again only after it came 5 bpm below; played by `deliverAlert` like the interval alerts
+  (Alert with), copy `alert.hr.*`. Settings › Sound, voice & alerts › Heart-rate alert (65 rows); the sub-heading is
+  now Ride alerts. **Trend:** `js/ride/hr-trend.js` — per ride, from its streams, the seconds with a heart rate (≥ 120),
+  their average and the average power in those seconds; the Progress card shows the last 28 days' average, a bar per
+  week for 8 weeks, and the effort per heartbeat (power ÷ heart rate, time-weighted) of the last 28 days against the
+  28 before (2 rides each; ±2 % is "about the same"). Grip rides work: only seconds with a heart rate count. No card
+  without such a ride. UX §7.52, §9.46.

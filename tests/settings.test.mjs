@@ -46,7 +46,8 @@ const V2_DEFAULTS = {
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false,   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
-    timeLap: false, distanceLap: false },   // 2.10.0 alerts that start a lap
+    timeLap: false, distanceLap: false,   // 2.10.0 alerts that start a lap
+    hrOn: false, hrBpm: 160 },            // 2.11.0 the heart-rate alert (tests/hr-2-11.test.mjs)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
     zoneColors: 'standard',   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
     figures: 'animated' },    // 2.0 exercise pictures (D37)
@@ -106,7 +107,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true, lapRace: 'fastest' },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
-      vibrate: false, notify: true, timeLap: true, distanceLap: false },
+      vibrate: false, notify: true, timeLap: true, distanceLap: false, hrOn: true, hrBpm: 152 },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
       zoneColors: 'cb', figures: 'still' },
     bike: {

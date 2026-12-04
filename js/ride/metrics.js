@@ -204,6 +204,18 @@ export function targetBand(zone, ftp) {
 }
 
 /**
+ * 2.11.0: the target band of a heart-rate zone ride, in bpm: the zone's bounds from hrZones() (Z1 low 0, Z5 high
+ * Infinity). On target = [lowBpm, highBpm).
+ * @param {number} zone 1–5
+ * @param {object[]|null} zones hrZones()
+ * @returns {{ by: 'hr', lowBpm: number, highBpm: number } | null}
+ */
+export function hrTargetBand(zone, zones) {
+  const z = Array.isArray(zones) ? zones.find((x) => x.zone === zone) : null;
+  return z ? { by: 'hr', lowBpm: z.min, highBpm: z.max } : null;
+}
+
+/**
  * Integer percentages that sum to exactly 100 (largest-remainder method; ties go to the earlier item).
  * All zeros (or no positive values) → all zeros.
  * @param {(number|null)[]} values e.g. seconds per zone

@@ -8,8 +8,8 @@ import { h, icon, sheet, confirm, announce } from './dom.js';
 import { t, tParts, goalText, zoneFull, zoneName, zoneDescriptor, zoneRange } from './strings.js';
 import { DASH, KM_PER_MI, isNum, fmtInt, fmtDec, fmtSigned, fmtDuration, fmtClock, fmtDayLabel, distance }
   from '../core/format.js';
-import { GOAL_LIMITS, validateRideGoal, effectiveFtp } from '../core/settings.js';
-import { targetBand, powerRecipe, CADENCE_SPEED_RATIO } from '../ride/metrics.js';
+import { GOAL_LIMITS, validateRideGoal, effectiveFtp, effectiveMaxHr, effectiveHrZoneMethod } from '../core/settings.js';
+import { targetBand, powerRecipe, hrZones, CADENCE_SPEED_RATIO } from '../ride/metrics.js';
 
 const M_PER_MI = KM_PER_MI * 1000;
 const ACTIVE = new Set(['riding', 'paused']);
@@ -86,12 +86,13 @@ export function goalTab(goal) {
  * 300 kcal, zone ride 30 min, no zone picked).
  * @param {object|null} goal RideGoal
  * @param {'metric'|'imperial'} units
- * @returns {{ time: number, distance: number, kcal: number, zoneMin: number, zone: number|null }}
+ * @returns {{ time: number, distance: number, kcal: number, zoneMin: number, zone: number|null,
+ *   zoneBy: 'power'|'hr' }} zoneBy (2.11.0): the zones the Zone tab shows
  */
 export function initialPicks(goal, units) {
   const g = validateRideGoal(goal, units);
   const picks = { time: 30, distance: units === 'imperial' ? 5 : 10, kcal: 300, zoneMin: GOAL_LIMITS.zone.default / 60,
-    zone: null };
+    zone: null, zoneBy: g.type === 'zone' && g.by === 'hr' ? 'hr' : 'power' };
   if (g.type === 'time') picks.time = clampStep(g.value / 60, stepperRange('time'));
   if (g.type === 'distance') picks.distance = clampStep(g.value / unitMetres(units), stepperRange('distance'));
   if (g.type === 'kcal') picks.kcal = clampStep(g.value, stepperRange('kcal'));
@@ -114,8 +115,8 @@ export function goalFromPicks(tab, picks, units) {
     case 'time': return validateRideGoal({ type: 'time', value: picks.time * 60 }, units);
     case 'distance': return validateRideGoal({ type: 'distance', value: picks.distance * unitMetres(units) }, units);
     case 'kcal': return validateRideGoal({ type: 'kcal', value: picks.kcal }, units);
-    case 'zone': return picks.zone ? validateRideGoal({ type: 'zone', zone: picks.zone, value: picks.zoneMin * 60 }, units)
-      : null;
+    case 'zone': return picks.zone ? validateRideGoal({ type: 'zone', zone: picks.zone, value: picks.zoneMin * 60,
+      by: picks.zoneBy === 'hr' ? 'hr' : undefined }, units) : null;
     default: return validateRideGoal({ type: 'free' }, units);
   }
 }
@@ -163,6 +164,8 @@ export function goalEnv(ctx) {
   return {
     units: s.units === 'imperial' ? 'imperial' : 'metric',
     ftp: effectiveFtp(s.profile)?.watts ?? null,
+    // 2.11.0: the heart-rate zones of the profile (null without an age or a max HR)
+    hrZones: hrZones(effectiveMaxHr(s.profile), s.profile?.restHr ?? null, effectiveHrZoneMethod(s.profile)),
     levels: isNum(s.bike?.levels) ? s.bike.levels : 16,
     calibrationPct: isNum(s.bike?.powerCalibration) ? s.bike.powerCalibration : 100,
     currentLevel: isNum(rec?.level) ? rec.level : (s.bike?.level ?? null),
@@ -196,6 +199,25 @@ export function zoneOption(zone, env) {
 }
 
 /**
+ * 2.11.0: a heart-rate zone's choice / Today card wording: title "Zone 2 · Light — easy, you can chat", sub
+ * "112–130 bpm", Today sub "Easy, you can chat · 112–130 bpm".
+ * @param {number} zone 1–5
+ * @param {ReturnType<typeof goalEnv>} env
+ * @returns {{ key: string, title: string, sub: string, todaySub: string }}
+ */
+export function hrZoneOption(zone, env) {
+  const z = Array.isArray(env.hrZones) ? env.hrZones.find((x) => x.zone === zone) : null;
+  const bpm = z ? zoneRange(z, 'hr') : '';
+  const descriptor = zoneDescriptor(zone, 'hr');
+  return {
+    key: `h${zone}`,
+    title: zoneFull(zone, 'hr'),
+    sub: bpm,
+    todaySub: bpm ? t('goal.hr.zoneSub', { descriptor, bpm }) : descriptor,
+  };
+}
+
+/**
  * The Today card's selected-goal button (UX §5.1.5 table): icon, zone swatch, title and sub-line.
  * @param {object|null} goal RideGoal
  * @param {ReturnType<typeof goalEnv>} env
@@ -209,6 +231,11 @@ export function todayOption(goal, env) {
     case 'distance': return { ...base, sub: distanceSub(g.value, env) };
     case 'kcal': return { ...base, sub: kcalSub(env) };
     case 'zone': {
+      if (g.by === 'hr') {
+        const z = hrZoneOption(g.zone, env);
+        const title = t('goal.hr.zone', { n: Math.round(g.value / 60), z: g.zone, name: zoneName(g.zone, 'hr') });
+        return { ...base, zone: z.key, title, sub: z.todaySub };
+      }
       const z = zoneOption(g.zone, env);
       const title = t('goal.zone', { n: Math.round(g.value / 60), z: g.zone, name: zoneName(g.zone) });
       return { ...base, zone: z.key, title, sub: z.todaySub };
@@ -492,13 +519,16 @@ export function openGoalSheet(ctx, { goal = null, tab = null } = {}) {
     const start = validateRideGoal(goal ?? ctx.recorder?.goal ?? ctx.settings?.goals?.ride, env.units);
     const picks = initialPicks(start, env.units);
     const noPower = env.known && env.power === null;
+    // 2.11.0: without power the Zone tab still rides a heart-rate zone
+    const noZone = noPower && !env.hrZones;
+    if (noPower) picks.zoneBy = 'hr';
     const st = { tab: GOAL_TABS.includes(tab) ? tab : goalTab(start), result: null, disposers: [] };
-    if (st.tab === 'zone' && noPower) st.tab = 'free';
+    if (st.tab === 'zone' && noZone) st.tab = 'free';
 
     const panel = h('div', { class: 'stack' });
     const tabs = GOAL_TABS.map((id) => h('button', {
       class: 'seg__btn', type: 'button', 'aria-pressed': 'false',
-      'aria-disabled': id === 'zone' && noPower ? 'true' : null,
+      'aria-disabled': id === 'zone' && noZone ? 'true' : null,
       onClick: () => showTab(id),
     }, t(`goalSheet.tab.${id}`)));
     const seg = h('div', { class: 'seg', role: 'group', 'aria-label': t('goalSheet.title') }, tabs);
@@ -513,7 +543,7 @@ export function openGoalSheet(ctx, { goal = null, tab = null } = {}) {
       use.setAttribute('aria-disabled', String(!ok));
     };
     const showTab = (id) => {
-      if (id === 'zone' && noPower) return;
+      if (id === 'zone' && noZone) return;
       st.tab = id;
       tabs.forEach((b, i) => b.setAttribute('aria-pressed', String(GOAL_TABS[i] === id)));
       disposePanel();
@@ -540,14 +570,29 @@ export function openGoalSheet(ctx, { goal = null, tab = null } = {}) {
       chips.select(picks[key]);
       return h('div', { class: 'stack' }, chips.el, stepper.el);
     };
+    // 2.11.0: Power · Heart rate over the zones; switching keeps the zone number and the minutes
+    const byButtons = ['power', 'hr'].map((by) => h('button', { class: 'seg__btn', type: 'button',
+      'aria-pressed': String(picks.zoneBy === by), 'aria-disabled': by === 'power' && noPower ? 'true' : null,
+      dataset: { fk: `zone-by-${by}` }, onClick: () => {
+        if ((by === 'power' && noPower) || picks.zoneBy === by) return;
+        picks.zoneBy = by;
+        showTab('zone');
+      } }, t(`goalSheet.by.${by}`)));
+    const bySeg = () => h('div', { class: 'seg', role: 'group', 'aria-label': t('goalSheet.by.label') }, byButtons);
     const zonePanel = () => {
-      if (!env.ftp) {
-        return [h('p', { class: 'sheet__lead' }, t('goalSheet.noFtp')),
+      byButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(['power', 'hr'][i] === picks.zoneBy)));
+      const hr = picks.zoneBy === 'hr';
+      if (hr && !env.hrZones) {
+        return [bySeg(), h('p', { class: 'sheet__lead' }, t('goalSheet.hr.noMaxHr')),
+          button('btn btn--sm', t('goalSheet.hr.setAge'), () => { close(); ctx.router?.go('#/settings?open=age'); })];
+      }
+      if (!hr && !env.ftp) {
+        return [bySeg(), h('p', { class: 'sheet__lead' }, t('goalSheet.noFtp')),
           button('btn btn--sm', t('goalSheet.setFtp'), () => { close(); ctx.router?.go('#/settings?open=ftp'); }),
           h('p', { class: 'dq' }, icon('info', 'ic--sm'), t('goalSheet.noFtpHint'))];
       }
       const choices = [1, 2, 3, 4, 5].map((z) => {
-        const o = zoneOption(z, env);
+        const o = hr ? hrZoneOption(z, env) : zoneOption(z, env);
         return h('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': String(picks.zone === z),
           tabindex: picks.zone === z || (picks.zone === null && z === 1) ? '0' : '-1', onClick: () => pickZone(z) },
         h('span', { class: 'choice__radio', 'aria-hidden': 'true' }),
@@ -580,7 +625,8 @@ export function openGoalSheet(ctx, { goal = null, tab = null } = {}) {
         onChange: (v) => { picks.zoneMin = v; chips.select(v); sync(); } });
       st.disposers.push(stepper.dispose);
       chips.select(picks.zoneMin);
-      return [group, h('div', { class: 'field' }, h('span', { class: 'field__label' }, label), chips.el, stepper.el)];
+      return [bySeg(), group, hr && h('p', { class: 'dq' }, icon('info', 'ic--sm'), t('goalSheet.hr.hint')),
+        h('div', { class: 'field' }, h('span', { class: 'field__label' }, label), chips.el, stepper.el)].filter(Boolean);
     };
     const apply = () => {
       const g = goalFromPicks(st.tab, picks, env.units);
@@ -589,7 +635,7 @@ export function openGoalSheet(ctx, { goal = null, tab = null } = {}) {
       close('done');
     };
 
-    const body = h('div', { class: 'stack' }, seg, noPower && h('p', { class: 'dq' }, icon('info', 'ic--sm'),
+    const body = h('div', { class: 'stack' }, seg, noZone && h('p', { class: 'dq' }, icon('info', 'ic--sm'),
       t('goalSheet.noPower')), panel);
     close = sheet(body, {
       title: t(ctx.recorder?.state === 'paused' ? 'goalSheet.titlePaused' : 'goalSheet.title'),

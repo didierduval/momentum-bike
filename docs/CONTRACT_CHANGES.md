@@ -82,6 +82,8 @@ export const DEFAULT_SETTINGS = {
     distanceOn: false, distanceM: null,         //      every distanceM metres; null = 1 km (1 mi in imperial)
     screen: true, sound: true, voice: false, vibrate: true,   // the alert's own ways (override feedback.*)
     notify: false,                              //      phone notification while the page is hidden
+    timeLap: false, distanceLap: false,         // NEW 2.10.0 the alert also starts a new lap
+    hrOn: false, hrBpm: 160,                    // NEW 2.11.0 heart-rate alert: above hrBpm (100–220) for 5 s
   },
   display: {
     keepAwake: true,

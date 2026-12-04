@@ -246,7 +246,8 @@ test('AlertTracker: plain LiveStats work too, a demo ride alerts like any other,
 
 test('settings.alerts: defaults, validation, and alertConfig() in canonical units', () => {
   assert.deepEqual(DEFAULT_SETTINGS.alerts, { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null,
-    screen: true, sound: true, voice: false, vibrate: true, notify: false, timeLap: false, distanceLap: false });
+    screen: true, sound: true, voice: false, vibrate: true, notify: false, timeLap: false, distanceLap: false,
+    hrOn: false, hrBpm: 160 });
   const a = (alerts) => mergeSettings({ alerts }).alerts;
   assert.deepEqual(a({ timeMin: 0 }).timeMin, 1);
   assert.deepEqual(a({ timeMin: 500 }).timeMin, 120);
@@ -265,8 +266,9 @@ test('settings.alerts: defaults, validation, and alertConfig() in canonical unit
     [100, 60, 0.5]);
 
   const cfg = alertConfig(mergeSettings({}));
-  assert.deepEqual(cfg, { timeSec: null, distanceM: null, screen: true, sound: true, voice: false, vibrate: true,
-    notify: false, units: 'metric' });
+  assert.deepEqual(cfg, { timeSec: null, distanceM: null, hrBpm: null, screen: true, sound: true, voice: false,
+    vibrate: true, notify: false, units: 'metric' });
+  assert.equal(on({ hrOn: true, hrBpm: 150 }).hrBpm, 150, '2.11.0: the heart-rate limit');
   assert.equal(on({ distanceOn: true }).distanceM, 1000, 'a distance never chosen: 1 km');
   assert.equal(on({ distanceOn: true }, 'imperial').distanceM, MI, '… or 1 mi in imperial');
   assert.equal(on({ distanceOn: true, distanceM: 5000 }, 'imperial').distanceM, 5000, 'chosen metres stay');

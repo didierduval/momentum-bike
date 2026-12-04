@@ -26,6 +26,7 @@ import { addDays, monthStart, shortDistance, weekdayLetters } from './history.js
 import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
 import { mountStrengthCards } from '../strength-cards.js';   // 2.0 strength after Totals (UX §5.17, PLAN §4.8)
 import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
+import { HR_TREND_RULES, hrTrendModel, rideHrPoint } from '../../ride/hr-trend.js';   // 2.11.0 heart-rate trend
 
 /** Minutes per week, power curve and records need this many non-demo rides (UX §5.6). */
 export const MIN_RIDES = 3;
@@ -295,6 +296,10 @@ async function applyToEarlierRides(ctx) {
 
 const memory = { range: '12w', scope: 'all' };
 
+/** 2.11.0: each ride's heart-rate point (hr-trend.js), read from its streams once per version of the ride. */
+const hrPoints = new Map();
+const hrPointKey = (r) => `${r.id}|${r.endedAt ?? ''}|${r.gripHrClean ?? ''}|${r.summary?.avgHr ?? ''}`;
+
 class ProgressView {
   constructor(root, ctx) {
     this.root = root;
@@ -360,6 +365,7 @@ class ProgressView {
       yearCard(this.ctx, rides, now),   // 1.4 year in review: "2026 so far · 1240 km · 52 h" → #/year (UX §7.31)
       this.loadCard(rides, now),
       this.minutesCard(rides, settings, now, counts.weekly, counts.withWorkouts),
+      this.hrTrendCard(rides, now),   // 2.11.0 heart rate (UX §7.52): only with rides that have one
       this.curveCard(rides, now, n),
       this.recordsCard(rides, settings, now, n),
       this.totalsCard(rides, settings, now),
@@ -515,6 +521,71 @@ class ProgressView {
         chart.update(weeksFor(id));
       });
     return h('section', { class: 'card' }, head, h('div', { class: 'stack' }, chips, fig));
+  }
+
+  /**
+   * 2.11.0 (UX §7.52): Heart rate — the last 4 weeks' average, a bar per week for 8 weeks, and the effort per heartbeat
+   * against the 4 weeks before. No card without a ride with a heart rate in those weeks. The streams load once per ride.
+   */
+  hrTrendCard(rides, now) {
+    const { h } = this;
+    const span = (HR_TREND_RULES.weeks + 1) * 7 * DAY_MS;
+    const list = rides.filter((r) => isRide(r) && !isDemoRide(r) && isNum(r.summary?.avgHr) && r.startedAt >= now - span);
+    if (!list.length) return null;
+    const est = list.some((r) => rideEstimates(r).power);
+    const body = h('div', { class: 'hrtrend__body', 'aria-busy': 'true' });
+    const section = h('section', { class: 'card hrtrend', dataset: { card: 'hr' } }, this.cardHead(t('prog.hr.title'), est),
+      body);
+    const fill = (points) => {
+      if (!this.alive) return;
+      body.removeAttribute('aria-busy');
+      body.replaceChildren(...this.hrTrendBody(hrTrendModel(points.filter(Boolean), now), now));
+    };
+    const known = list.map((r) => hrPoints.get(hrPointKey(r)));
+    if (known.every((p) => p !== undefined)) fill(known);
+    else {
+      Promise.all(list.map(async (r) => {
+        const key = hrPointKey(r);
+        if (hrPoints.has(key)) return hrPoints.get(key);
+        let streams = null;
+        try { streams = await this.ctx.db.streams.get(r.id); } catch (err) { console.warn('[progress] hr streams', err); }
+        const p = rideHrPoint(r, streams);
+        hrPoints.set(key, p);
+        return p;
+      })).then(fill, (err) => console.warn('[progress] heart rate', err));
+    }
+    return section;
+  }
+
+  /** The Heart rate card's inside: "118 bpm · average, last 4 weeks", the weekly bars, the effort per heartbeat. */
+  hrTrendBody(m, now) {
+    const { h } = this;
+    const vals = m.weeks.map((w) => (isNum(w.avgHr) ? Math.round(w.avgHr) : null));
+    const shown = vals.filter(isNum);
+    const lo = shown.length ? Math.min(...shown) - 10 : 0;
+    const hi = shown.length ? Math.max(...shown) : 1;
+    const bars = m.weeks.map((w, i) => {
+      const v = vals[i];
+      const pct = v === null ? 0 : Math.max(8, Math.round(((v - lo) / Math.max(1, hi - lo)) * 100));
+      return h('span', { class: ['hrtrend__bar', v === null && 'is-empty', i === vals.length - 1 && 'is-now'],
+        style: { '--h': pct }, title: v === null ? '' : t('prog.hr.week', { day: dayLabel(w.start, now), bpm: v }) },
+      v !== null && h('b', { class: 'hrtrend__n u-num' }, String(v)));
+    });
+    const aria = m.weeks.map((w, i) => (vals[i] === null ? null : t('prog.hr.week', { day: dayLabel(w.start, now),
+      bpm: vals[i] }))).filter(Boolean).join('. ');
+    const c = m.change;
+    const change = c ? [h('p', { class: ['hrtrend__change', `is-${c.dir}`] },
+      t('prog.hr.effort', { signed: { signed: c.pct } })), h('p', { class: 'hrtrend__note' }, t(`prog.hr.${c.dir}`))]
+      : [h('p', { class: 'hrtrend__note' }, t('prog.hr.notYet'))];
+    return [
+      h('div', { class: 'hrtrend__top' }, h('b', { class: 'hrtrend__val u-num' }, m.avgHr === null ? DASH : String(m.avgHr)),
+        h('span', { class: 'hrtrend__unit' }, t('unit.bpm')), h('span', { class: 'hrtrend__label' }, t('prog.hr.avg'))),
+      h('div', { class: 'hrtrend__bars', role: 'img', 'aria-label': aria || t('prog.hr.avg') }, bars),
+      h('div', { class: 'hrtrend__ends', 'aria-hidden': 'true' }, h('span', null, dayLabel(m.weeks[0].start, now)),
+        h('span', null, t('prog.hr.thisWeek'))),
+      ...change,
+      h('p', { class: 'hrtrend__note' }, t('prog.hr.how')),
+    ];
   }
 
   curveCard(rides, now, n) {

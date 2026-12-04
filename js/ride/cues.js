@@ -508,11 +508,27 @@ export class CueEngine extends Emitter {
 
   /** Drift toast "aim for 150–179 W" (UX §2.2: ⌈low⌉ … ⌈high⌉ − 1); no toast while the band is unknown. */
   #driftCue(kind) {
+    if (this.#cfg.goal?.by === 'hr') return this.#hrDriftCue(kind);
     const band = this.#stats?.target ?? targetBand(this.#cfg.goal?.zone, this.#cfg.ftp);
     const key = kind === 'above' ? 'cue.above' : 'cue.below';
     const known = isNum(band?.lowW) && isNum(band?.highW);
     const params = known ? { low: Math.max(0, ceilSafe(band.lowW)), high: ceilSafe(band.highW) - 1 } : null;
     return cue(kind, params ? toast(key, params) : null, say(key), 'coach');
+  }
+
+  /**
+   * 2.11.0: a heart-rate zone ride's drift toast in bpm — "aim for 112–130 bpm", "aim for at least 162 bpm" (zone 5
+   * has no top), "aim for under 112 bpm" (zone 1 has no bottom); spoken as the power ride's.
+   */
+  #hrDriftCue(kind) {
+    const band = this.#stats?.target?.by === 'hr' ? this.#stats.target : null;
+    const say0 = say(kind === 'above' ? 'cue.above' : 'cue.below');
+    if (!band || !isNum(band.lowBpm)) return cue(kind, null, say0, 'coach');
+    const low = Math.max(0, ceilSafe(band.lowBpm));
+    const top = isNum(band.highBpm) ? ceilSafe(band.highBpm) - 1 : null;
+    const key = top === null ? 'cue.hr.atLeast' : low <= 0 ? 'cue.hr.under' : kind === 'above' ? 'cue.hr.above' : 'cue.hr.below';
+    const params = top === null ? { low } : low <= 0 ? { high: top + 1 } : { low, high: top };
+    return cue(kind, toast(key, params), say0, 'coach');
   }
 }
 

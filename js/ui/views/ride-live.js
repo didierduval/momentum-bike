@@ -326,14 +326,32 @@ export function levelChip(recipe, level) {
   return { key: met ? 'target.level' : 'target.turn', n, met, dir: met ? null : n > level ? 'up' : 'down' };
 }
 
+/** 2.11.0: onTargetChip() of a heart-rate zone ride (bounds ⌈low⌉ … ⌈high⌉ − 1 bpm; zone 5 has no top). */
+function hrTargetChip(state, { onTargetSec, hr, target }) {
+  if (!isNum(target.lowBpm)) return null;
+  if (!isNum(hr)) return { kind: 'wait', icon: 'heart', text: t('target.hr.wait') };
+  const low = Math.max(0, ceilSafe(target.lowBpm));
+  const high = isNum(target.highBpm) ? ceilSafe(target.highBpm) - 1 : Infinity;
+  const v = Math.round(hr);
+  let side = state;
+  if (side !== 'in' && side !== 'above' && side !== 'below') side = v >= low && v <= high ? 'in' : v > high ? 'above' : 'below';
+  if (side === 'above') return { kind: 'above', icon: 'arrow-down', text: t('target.hr.above', { n: Math.max(0, v - high) }) };
+  if (side === 'below') return { kind: 'below', icon: 'arrow-up', text: t('target.hr.below', { n: Math.max(0, low - v) }) };
+  return { kind: 'in', icon: 'heart', text: t('target.hr.in', { time: fmtDuration(isNum(onTargetSec) ? onTargetSec : 0) }) };
+}
+
 /**
  * The hero's on-target chip (UX §5.2.8): "On target · 14:52" (cumulative) · "Ease off · 12 W over" · "Push · 9 W to
  * go", n measured from the shown band edges (⌈low⌉ … ⌈high⌉ − 1) with 3-s power.
  * @param {'in'|'above'|'below'|null} state LiveStats.targetState
- * @param {{ onTargetSec?: number|null, power?: number|null, target?: { lowW: number, highW: number }|null }} s
- * @returns {{ kind: 'in'|'above'|'below', icon: string, text: string } | null}
+ * 2.11.0: a heart-rate zone ride (`target.by === 'hr'`) measures with `hr` in bpm ("Push · 6 bpm to go"); without a
+ * heart rate now (grips let go, the console still measuring) "Waiting for heart rate".
+ * @param {{ onTargetSec?: number|null, power?: number|null, target?: { lowW: number, highW: number }|null,
+ *   hr?: number|null }} s
+ * @returns {{ kind: 'in'|'above'|'below'|'wait', icon: string, text: string } | null}
  */
-export function onTargetChip(state, { onTargetSec = 0, power = null, target = null } = {}) {
+export function onTargetChip(state, { onTargetSec = 0, power = null, target = null, hr = null } = {}) {
+  if (target?.by === 'hr') return hrTargetChip(state, { onTargetSec, hr, target });
   if (!target || !isNum(target.lowW) || !isNum(target.highW)) return null;
   const low = Math.max(0, ceilSafe(target.lowW));
   const high = ceilSafe(target.highW) - 1;
@@ -873,7 +891,9 @@ function createLiveView(root, ctx, params = {}, remount = null) {
             setAria(pill, t('sr.zonePill', { n: zone, name, descriptor: zoneDescriptor(zone, spec.zoneKind, { sentence: false }) }));
           }
         }
-        const targetZone = kind === 'power' && e.target ? e.target.zone : null;
+        // 2.11.0: a heart-rate zone ride marks its zone on the heart-rate hero
+        const targetZone = e.target && (e.target.by === 'hr' ? kind === 'heartRate' : kind === 'power')
+          ? e.target.zone : null;
         segs.forEach((seg, i) => {
           seg.classList.toggle('is-on', !e.paused && zone === i + 1);
           seg.classList.toggle('is-target', targetZone === i + 1);
@@ -884,8 +904,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         setVar(zbar, '--pos', neutralPos(v.raw).toFixed(3));
       }
       // foot left: on-target chip (zone rides, power hero), else the zone descriptor (or why HR is missing)
-      const chip = kind === 'power' && e.target
-        ? onTargetChip(st.targetState, { onTargetSec: st.onTargetSec, power: st.power3s, target: e.target }) : null;
+      // 2.11.0: a heart-rate zone ride's chip goes under the heart-rate or the power hero (the one shown)
+      const chipHere = e.target && (e.target.by === 'hr' ? kind === 'heartRate' || kind === 'power' : kind === 'power');
+      const chip = chipHere ? onTargetChip(st.targetState, { onTargetSec: st.onTargetSec, power: st.power3s,
+        target: e.target, hr: st.heartRate }) : null;
       show(onTarget, !!chip);
       show(desc, !chip);
       if (chip) {

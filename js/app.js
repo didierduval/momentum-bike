@@ -26,7 +26,7 @@ import { BikeConnection } from './ble/bike.js';
 import { BikeHub } from './ble/hub.js';
 import { HeartRateMonitor } from './ble/hrm.js';
 import { SimulatedBike } from './ble/sim.js';
-import { AlertTracker, alertConfig } from './ride/alerts.js';
+import { AlertTracker, HrAlertTracker, alertConfig } from './ride/alerts.js';
 import { CueEngine } from './ride/cues.js';
 import * as metrics from './ride/metrics.js';
 import { RideRecorder } from './ride/recorder.js';
@@ -58,7 +58,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.10.7';
+export const APP_VERSION = '2.11.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1207,6 +1207,7 @@ let hrm = null;
 let recorder = null;
 let cues = null;
 let alerts = null;                // 1.1 interval alerts (AlertTracker, UX §7.19, D15)
+let hrAlerts = null;              // 2.11.0 the heart-rate alert (HrAlertTracker)
 let strength = null;              // 2.0 the strength engine (StrengthRecorder = ctx.strength, D35), ticked like recorder
 let strengthCues = null;          // 2.0 its cues (keys + typed params), fed here, delivered by ui/strength-audio.js
 let away = null;                  // 2.0 strengthPlumbing(): the away rule's page side, the engine's ticks, snapshots
@@ -1581,6 +1582,7 @@ function build(db, settings) {
   recorder = new RideRecorder({ getSettings });
   cues = new CueEngine();
   alerts = new AlertTracker();
+  hrAlerts = new HrAlertTracker();
   // 2.0 (D35, D36): the strength engine and its cues share one clock (?fast=<n> on a dev host runs it n times faster)
   strengthClock = fastClock(fastFactor(location.search, location.hostname));
   strength = new StrengthRecorder({ now: strengthNow });
@@ -2035,8 +2037,11 @@ function onCue(cue) {
 /** 1.1 interval alerts (UX §7.19, D15): every sample against the settings now; demo rides alert too. */
 function onAlertSample(payload) {
   if (dead) return;
-  const alert = safe(() => alerts.step(payload, alertConfig(ctx.settings)), 'alerts.step');
+  const cfg = alertConfig(ctx.settings);
+  const alert = safe(() => alerts.step(payload, cfg), 'alerts.step');
   if (alert) safe(() => rideAlert.deliverAlert(alert, ctx), 'alert delivery');
+  const hr = safe(() => hrAlerts.step(payload, cfg), 'hrAlerts.step');   // 2.11.0
+  if (hr) safe(() => rideAlert.deliverAlert(hr, ctx), 'hr alert delivery');
 }
 
 function onVisibility() {

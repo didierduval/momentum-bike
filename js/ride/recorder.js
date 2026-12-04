@@ -11,7 +11,7 @@ import {
   DEFAULT_SETTINGS, ageFromBirthYear, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
 } from '../core/settings.js';
 import {
-  POWER_MODEL_ID, cadenceSpeedKmh, createZoneTracker, estimatePower, goalProgress, hrZones,
+  POWER_MODEL_ID, cadenceSpeedKmh, createZoneTracker, estimatePower, goalProgress, hrTargetBand, hrZones,
   kcalFromHr, kcalFromWork, powerRecipe, powerZones, sliceStreams, summarize, targetBand, trailingMean,
   virtualSpeedKmh,
 } from './metrics.js';
@@ -45,6 +45,7 @@ export const RECORDER_RULES = Object.freeze({
   targetLeaveSamples: 10,
   targetReturnSamples: 3,
   targetMarginRatio: 0.03,
+  hrTargetMarginRatio: 0.02,          // 2.11.0: a heart-rate zone ride leaves "in" 2 % of max HR beyond the band
   prWindows: Object.freeze([60, 300, 1200, 3600]),
   gates: Object.freeze({ powerMax: 2000, cadenceMax: 200, speedMax: 80, hrMin: 30, hrMax: 240 }),
   maxDistancePerSec: 30,              // m — larger counter jumps are rejected (D5), per reading and per tick
@@ -252,7 +253,12 @@ function rollPush(roll, p) {
   }
 }
 const newTracker = (state = null) => createZoneTracker({ need: R.zoneNeed, marginRatio: R.zoneMarginRatio, state });
-const zoneBand = (goal, ftp) => (goal?.type === 'zone' ? targetBand(goal.zone, ftp) : null);
+// 2.11.0: a heart-rate zone ride's band is in bpm (hrTargetBand), a power zone's in watts
+const zoneBand = (goal, cfg) => {
+  if (goal?.type !== 'zone') return null;
+  return goal.by === 'hr' ? hrTargetBand(goal.zone, hrZones(cfg.maxHr, cfg.restHr, cfg.hrZoneMethod))
+    : targetBand(goal.zone, cfg.ftp);
+};
 
 function newRide(cfg, t0, goal) {
   return {
@@ -264,7 +270,7 @@ function newRide(cfg, t0, goal) {
     gripHrClean: GRIP_CLEAN_VERSION,  // 1.2, 2.10.6: grip heart rate recorded without the console's warm-up (D19)
     pending: [],                      // stopped ticks a pending auto-pause may still drop (≤ 2)
     goal,
-    band: zoneBand(goal, cfg.ftp),
+    band: zoneBand(goal, cfg),
     zones: { power: powerZones(cfg.ftp), hr: hrZones(cfg.maxHr, cfg.restHr, cfg.hrZoneMethod) },
     powerTracker: newTracker(),
     hrTracker: newTracker(),
@@ -291,6 +297,7 @@ function summaryProfile(cfg) {
 function cleanGoal(goal) {
   if (!goal || typeof goal !== 'object' || !GOAL_TYPES.includes(goal.type)) return null;
   const out = { type: goal.type, value: posNum(goal.value), zone: Number.isInteger(goal.zone) ? goal.zone : null };
+  if (goal.type === 'zone' && goal.by === 'hr') out.by = 'hr';   // 2.11.0: a heart-rate zone ride
   if (goal.type !== 'workout') return out;
   // 1.3 (UX §7.24, D20): a workout goal carries its steps; without a usable workout there is no goal. A resolved
   // workout's levels may go up to the largest knob (a snapshot of a ride on a 24-level bike keeps its level 20 steps).
@@ -1023,17 +1030,20 @@ export class RideRecorder extends Emitter {
   }
 
   /** Everything frozen at ride start (CONTRACT_CHANGES §3.2 "Frozen at start", D1). */
-  #freezeCfg(at) {
+  #freezeCfg(at, goal = null) {
     const settings = this.#settings();
     const base = this.#liveCfg(at);
     const profile = obj(settings.profile);
+    // 2.11.0: a heart-rate zone ride on the automatic screen makes heart rate the big number (the rider's own layout
+    // stays as it is)
+    const primary = goal?.type === 'zone' && goal.by === 'hr' && !settings.display?.layout ? 'hr'
+      : settings.display?.primary;
     const ride = obj(settings.ride);
     const year = yearOf(at);
     const ftp = effectiveFtp(profile);
     return {
       ...base,
-      slots: assignSlots({ sources: base.sources, capabilities: base.caps, primary: settings.display?.primary,
-        layout: settings.display?.layout }),
+      slots: assignSlots({ sources: base.sources, capabilities: base.caps, primary, layout: settings.display?.layout }),
       ftp: ftp?.watts ?? null,
       ftpProvisional: ftp?.provisional === true,
       maxHr: effectiveMaxHr(profile, year),
@@ -1265,9 +1275,10 @@ export class RideRecorder extends Emitter {
 
   #begin(t0, reason) {
     const prev = this.#state;
-    const cfg = this.#freezeCfg(t0);
+    const goal = this.#nextGoal();
+    const cfg = this.#freezeCfg(t0, goal);
     this.#level = clamp(this.#level, 1, cfg.levels);
-    this.#ride = newRide(cfg, t0, this.#nextGoal());
+    this.#ride = newRide(cfg, t0, goal);
     this.#idleGoal = undefined;
     this.#state = 'riding';
     this.#pauseReason = null;
@@ -1331,10 +1342,10 @@ export class RideRecorder extends Emitter {
 
   #applyGoal(goal) {
     const ride = this.#ride;
-    const zone = (g) => (g?.type === 'zone' ? g.zone : null);
+    const zone = (g) => (g?.type === 'zone' ? `${g.by === 'hr' ? 'h' : 'p'}${g.zone}` : null);
     if (zone(goal) !== zone(ride.goal)) Object.assign(ride, { targetState: null, tIn: 0, tOut: 0, onTargetSec: 0 });
     ride.goal = goal;
-    ride.band = zoneBand(goal, ride.cfg.ftp);
+    ride.band = zoneBand(goal, ride.cfg);
     // 1.3: a workout chosen while paused follows the moving time so far (its current step starts, unless it is the
     // workout already running); any other goal ends the workout (its laps stay)
     const running = ride.wo?.workout?.id ?? null;
@@ -1375,7 +1386,7 @@ export class RideRecorder extends Emitter {
       ride.lapMoving += 1;
       ride.movingAll += 1;
     }
-    this.#updateTarget(c.power3s, moving);
+    this.#updateTarget(c.power3s, moving, c.hr);
     this.#checkLivePr();
     if (ride.wo) this.#workoutSecond(i, c, moving);   // 1.3: a workout ride's laps are its steps (no auto lap)
     else {
@@ -1392,19 +1403,27 @@ export class RideRecorder extends Emitter {
     this.#fire('sample', { index, get stats() { return read(); } });
   }
 
-  /** On-target seconds (moving, 3-s power in [low, high)) and the target chip state. */
-  #updateTarget(power3s, moving) {
+  /**
+   * On-target seconds (moving, 3-s power in [low, high)) and the target chip state. 2.11.0: a heart-rate zone ride
+   * uses this second's heart rate and a margin of 2 % of max HR; a second without one (grips let go, the console still
+   * measuring) counts nothing and leaves the state as it is.
+   */
+  #updateTarget(power3s, moving, hr = null) {
     const ride = this.#ride;
     const band = ride.band;
     if (!band) return;
-    const p = power3s ?? 0;
-    const margin = R.targetMarginRatio * ride.cfg.ftp;
-    const inside = p >= band.lowW && p < band.highW;
-    const outside = p < band.lowW - margin || p >= band.highW + margin;
+    const byHr = band.by === 'hr';
+    if (byHr && !isNum(hr)) return;
+    const p = byHr ? hr : power3s ?? 0;
+    const low = byHr ? band.lowBpm : band.lowW;
+    const high = byHr ? band.highBpm : band.highW;
+    const margin = byHr ? R.hrTargetMarginRatio * (ride.cfg.maxHr ?? 0) : R.targetMarginRatio * ride.cfg.ftp;
+    const inside = p >= low && p < high;
+    const outside = p < low - margin || p >= high + margin;
     if (inside && moving) ride.onTargetSec += 1;
     ride.tIn = inside ? ride.tIn + 1 : 0;
     ride.tOut = outside ? ride.tOut + 1 : 0;
-    const side = inside ? 'in' : p >= band.highW ? 'above' : 'below';
+    const side = inside ? 'in' : p >= high ? 'above' : 'below';
     const next = nextTargetState(ride.targetState, side, ride.tIn, ride.tOut);
     if (next === ride.targetState) return;
     const prev = ride.targetState;
@@ -1695,11 +1714,15 @@ export class RideRecorder extends Emitter {
     }
   }
 
-  /** Zone rides: { zone, lowW, highW, midW, recipe } (recipe only for estimated power). */
+  /**
+   * Zone rides: { zone, lowW, highW, midW, recipe } (recipe only for estimated power); 2.11.0: a heart-rate zone
+   * ride { zone, by: 'hr', lowBpm, highBpm } (highBpm Infinity in zone 5).
+   */
   #targetInfo() {
     const ride = this.#ride;
     if (!ride?.band) return null;
     const { cfg, band } = ride;
+    if (band.by === 'hr') return { zone: ride.goal.zone, by: 'hr', lowBpm: band.lowBpm, highBpm: band.highBpm };
     const recipe = cfg.sources.power === 'estimate'
       ? powerRecipe(band, { levels: cfg.levels, calibrationPct: cfg.calibrationPct, currentLevel: this.#level })
       : null;

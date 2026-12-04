@@ -88,7 +88,7 @@ test('the summary says a row opens the set editor; the strings and the release l
     for (const k of ['sp.now.reps', 'ssum.hint.edit', 'rel.r2106.1', 'rel.r2106.2']) assert.ok(d[k], k);
   }
   assert.equal(EN['sp.now.reps'], 'Reps you did');
-  assert.deepEqual(RELEASES[1], { v: '2.10.6', day: '2026-12-04', lines: 2 });
+  assert.deepEqual(RELEASES[2], { v: '2.10.6', day: '2026-12-04', lines: 2 });
 });
 
 test('grips: a warm-up from 86 in steps of 2 and 3, or a step down from 72 then up, is never shown', () => {
@@ -117,6 +117,6 @@ test('2.10.7: the player\'s button labels never split a word; a word too wide sh
   assert.match(view, /renderControls\(m\);\n {4}fitLabels\(\);/, 'fitted after the labels are written');
   assert.match(view, /const key = `\$\{size\.width\}x\$\{size\.height\}\|\$\{layout\}\|\$\{label\.textContent\}`;/,
     'measured only when the words or the frame change');
-  assert.deepEqual(RELEASES[0], { v: '2.10.7', day: '2026-12-04', lines: 1 });
+  assert.deepEqual(RELEASES[1], { v: '2.10.7', day: '2026-12-04', lines: 1 });
   for (const d of [EN, FR, DE]) assert.ok(d['rel.r2107.1']);
 });

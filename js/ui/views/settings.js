@@ -104,7 +104,7 @@ export const PAGE_LISTS = Object.freeze({
   strength: [[null, ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
   general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen']]],
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
-    ['set.group.alerts', ['alertTime', 'alertDistance', 'alertWith', 'alertTry', 'notify']]],
+    ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
   devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
     ['set.group.strap', ['strap']]],
   data: [[null, ['backup', 'restore', 'storage', 'recalc', 'demoDelete', 'deleteAll']]],
@@ -1785,6 +1785,37 @@ function createSettings(root, ctx, params, deps) {
       },
     });
   };
+  /** 2.11.0: the heart-rate alert — its switch and the limit in bpm (dimmed while off). */
+  const openHrAlertSheet = () => {
+    const a = S().alerts;
+    const title = t('set.alerts.hr.title');
+    const labelId = uid('alr');
+    const err = fieldError();
+    const saver = debounced((v) => save({ alerts: { hrBpm: v } }));
+    const stepper = numStepper({ value: a.hrBpm, ...LIMITS.alertHrBpm, decimals: 0, unit: t('unit.bpm'),
+      labelledBy: labelId, onChange: (v) => saver.push(v), onMessage: (key) => err.show(key) });
+    const dim = (on) => { for (const b of stepper.el.querySelectorAll('button')) b.disabled = !on; };
+    const toggle = sheetSwitch(title, a.hrOn === true, (on) => {
+      dim(on);
+      save({ alerts: { hrOn: on } });
+    });
+    toggle.row.dataset.fk = 'alert-hr';
+    dim(a.hrOn === true);
+    openSheet([
+      h('p', { class: 'sheet__lead' }, t('set.alerts.hr.help')),
+      h('div', { class: 'stack' }, h('div', { class: 'list' }, toggle.row),
+        h('div', { class: 'field' }, h('span', { class: 'field__label', id: labelId }, t('set.alerts.hr.limit')),
+          stepper.el, err.el),
+        h('p', { class: 'field__hint' }, t('set.alerts.hr.hint'))),
+    ], {
+      title, initialFocus: toggle.sw.el,
+      onClose: () => {
+        stepper.commit();
+        saver.flush();
+        stepper.destroy();
+      },
+    });
+  };
   /** Alert with: the alert's own four switches (they apply even when Sounds or Spoken updates are off). */
   const openAlertWaysSheet = () => {
     const ways = ALERT_WAYS.map((k) => sheetSwitch(t(`set.alerts.with.${k}`), S().alerts[k],
@@ -2079,6 +2110,9 @@ function createSettings(root, ctx, params, deps) {
       render: () => ({ title: t('set.alerts.time'), value: alertValue('time') }) }),
     alertDistance: () => navRow({ onClick: () => openAlertSheet('distance'),
       render: () => ({ title: t('set.alerts.distance'), value: alertValue('distance') }) }),
+    alertHr: () => navRow({ onClick: openHrAlertSheet,   // 2.11.0
+      render: () => ({ title: t('set.alerts.hr.title'), value: S().alerts.hrOn
+        ? t('set.alerts.hr.value', { n: S().alerts.hrBpm }) : t('common.off') }) }),
     alertWith: () => navRow({ onClick: openAlertWaysSheet,
       render: () => ({ title: t('set.alerts.with'), sub: alertWays() }) }),
     alertTry: () => navRow({ ic: 'volume', chevron: false, onClick: tryAlertNow,

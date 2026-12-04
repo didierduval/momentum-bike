@@ -57,10 +57,11 @@ test('nine pages in the hub\'s order, each with its key, icon (in the sprite) an
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 64 in all, no row twice (8 · 3 · 9 · 7 · 5 · 10 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 5, 10, 11, 6, 5]);
+test('at most 11 rows a page, 65 in all, no row twice (8 · 3 · 9 · 7 · 5 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 5, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 64);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share
+  assert.equal(all.length, 65);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  // 2.11.0 Heart-rate alert
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -69,7 +70,7 @@ test('at most 11 rows a page, 64 in all, no row twice (8 · 3 · 9 · 7 · 5 · 
   // sub-headings: Sound's alert rows, the strap
   assert.deepEqual(S.PAGE_LISTS.sound.map(([h]) => h), [null, 'set.group.alerts']);
   assert.deepEqual(S.PAGE_LISTS.devices.map(([h]) => h), [null, 'set.group.strap']);
-  assert.equal(t('set.group.alerts'), 'Interval alerts');
+  assert.equal(t('set.group.alerts'), 'Ride alerts');   // 2.11.0: the heart-rate alert is no interval
   assert.equal(t('set.group.strap'), 'Heart-rate strap');
 });
 
@@ -82,9 +83,10 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
     assert.equal(n, MOVED_TO_WORKOUTS.includes(id) ? 0 : 1, id);
   }
   const added = placed.filter((id) => !rows15.includes(id));
-  assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp'].sort(),
-    '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 4);
+  assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr'].sort(),
+    '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
+    + '2.11.0 one');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 5);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -345,7 +347,7 @@ test('the H6 block holds exactly the keys of UX §9.26, word for word; every key
     assert.equal(typeof STRINGS[k], 'string', k);
   }
   for (const [k, v] of Object.entries({ 'set.group.sound': 'Sound, voice & alerts', 'set.group.data': 'Backup & data',
-    'set.group.alerts': 'Interval alerts', 'set.app.help': 'Bike not listed?',
+    'set.group.alerts': 'Ride alerts', 'set.app.help': 'Bike not listed?',
     'set.riding.keepAwake.help': 'Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on.',
     'set.privacy': 'No account. Your data never leaves this phone.',
     'set.app.about.help': 'No account. Your data never leaves this phone.',

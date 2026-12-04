@@ -262,7 +262,8 @@ test('stepper ranges come from GOAL_LIMITS (UX §5.1.5)', () => {
 test('initialPicks / goalFromPicks round-trip, imperial distance in whole miles', () => {
   assert.equal(goalTab({ type: 'kcal', value: 300 }), 'kcal');
   assert.equal(goalTab(null), 'free');
-  assert.deepEqual(initialPicks(null, 'metric'), { time: 30, distance: 10, kcal: 300, zoneMin: 30, zone: null });
+  assert.deepEqual(initialPicks(null, 'metric'), { time: 30, distance: 10, kcal: 300, zoneMin: 30, zone: null,
+    zoneBy: 'power' });   // 2.11.0: the Zone tab's Power · Heart rate
   assert.equal(initialPicks(null, 'imperial').distance, 5);
   const zone = initialPicks({ type: 'zone', value: 2700, zone: 3 }, 'metric');
   assert.equal(zone.zone, 3);
