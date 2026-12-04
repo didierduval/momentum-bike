@@ -3029,6 +3029,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2134.1': 'The stretches and yoga poses now move: each figure shows how to get into the position (from standing, kneeling, lying or a plank), then holds it. During a set it gets in once and holds; on the exercise’s page it plays again and again.',
   'rel.r2133.1': '8 Pilates moves with their figures: the hundred, roll-up, single- and double-leg stretch, teaser, swimming, side-lying leg lift and spine stretch forward. Tap Pilates in Workouts › Exercises; the Library has Pilates core, about 15 minutes.',
   'rel.r2132.1': '8 yoga poses with their figures: downward dog, child’s pose, cobra, chair, warrior II, triangle, tree and seated forward fold. Tap Yoga in Workouts › Exercises; the Library has a Yoga flow of about 15 minutes.',
   'rel.r2131.1': 'Stretch afterwards: each exercise’s sheet names the stretches that suit it, and building a workout offers them in a cool-down at the end (one tap each, or Add all).',

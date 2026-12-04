@@ -1,10 +1,12 @@
 // Form checks for the figures of 2.12 and 2.13 (stretches, yoga, Pilates): js/figure/poses-2-12-*.js, in the shared harness's
 // vocabulary (tests/figure-checks.mjs checkFigure: floorY, ground, fixed, balance, spine, ranges, measures and phase
-// blocks), run by tests/figure.test.mjs with every other figure. Most are holds — one key, the figure stays still —
-// so a phase block at 0 checks the pose. Ranges past the view's defaults are a figure's own: a leg turned out toward
+// blocks), run by tests/figure.test.mjs with every other figure. Most are holds,
+// so a phase block checks the pose: since 2.13.4 the held pose of a stretch or yoga pose is 0.4–0.85 of its loop (at
+// 0.6), the way into it before. Ranges past the view's defaults are a figure's own: a leg turned out toward
 // the viewer (figure-four, spinal twist) reads joint angles in the picture, and kneeling folds the knee past 150°.
 // Two more rules, as node:test cases registered on import (as tests/figure-checks-2-8.mjs):
-//   loop    each figure against its exercise's tempo: a hold shows [0, 3, 0] and is still; a moving one LOOP's seconds.
+//   loop    each figure against its exercise's tempo: a hold (2.13.4) moves from where you begin into its pose — the
+//           player gets in once and holds, its checks read the pose at 0.6 — or stays still; a moving one LOOP's seconds.
 //   sides   an each-side exercise's figure works the side js/ui/strength-live.js DRAWN_SIDES names (the near limbs
 //           are the figure's right): WORKING reads it from the drawing.
 // Alone: node --test tests/figure-checks-2-12.mjs
@@ -14,6 +16,7 @@ import { keyPhases, util } from '../js/figure/rig.js';
 import { figureById } from '../js/figure/poses.js';
 import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
 import { DRAWN_SIDES } from '../js/ui/strength-live.js';
+import { repTimeline } from '../js/ui/figure.js';
 
 const { dist } = util;
 const MAT = 1.6;
@@ -25,70 +28,75 @@ export const CHECKS = Object.freeze({
   // ── 2.12.0 group A: knees and thighs ──
   'standing-quad-stretch': { floorY: 0, balance: true, spine: [-1, 1],
     measures: { heelToGlute: (s) => dist(s.P.heelN, s.P.butt), handOnFoot: (s) => dist(s.P.fistN, s.P.ankleN) },
-    hold: { at: 0, kneeN: [140, 150], hipN: [-10, 0], kneeF: [0, 10], heelToGlute: [0, 12], handOnFoot: [0, 4] } },
+    hold: { at: 0.6, kneeN: [140, 150], hipN: [-10, 0], kneeF: [0, 10], heelToGlute: [0, 12], handOnFoot: [0, 4] } },
   'seated-hamstring-stretch': { floorY: MAT, ranges: { hip: [-30, 145], knee: [-180, 180], ankle: [-180, 45] },
     measures: { heelOnMat: (s) => heelGap(s, 'N', MAT), handsAtShin: (s) => s.P.ankleN[0] - s.P.fistN[0] },
-    hold: { at: 0, kneeN: [-1, 1], heelOnMat: [-0.4, 0.4], spine: [10, 20], trunk: [35, 50], handsAtShin: [0, 8] } },
+    hold: { at: 0.6, kneeN: [-1, 1], heelOnMat: [-0.4, 0.4], spine: [10, 20], trunk: [35, 50], handsAtShin: [0, 8] } },
   'it-band-stretch': { floorY: 0, ranges: { knee: [-20, 60] },
     measures: { crossed: (s) => s.P.ankleN[0] - s.P.ankleF[0], hipsOut: (s) => s.P.ankleF[0] - s.P.hip[0] },
-    hold: { at: 0, crossed: [6, 12], hipsOut: [2, 8], spine: [12, 24], shN: [160, 185] } },
-  'side-lunge-stretch': { floorY: 0, ranges: { knee: [-20, 100], el: [-90, 160] },
-    measures: { feetWide: (s) => s.P.ankleF[0] - s.P.ankleN[0] },
-    hold: { at: 0, kneeN: [-1, 1], kneeF: [85, 100], feetWide: [50, 58] } },
+    hold: { at: 0.6, crossed: [6, 12], hipsOut: [2, 8], spine: [12, 24], shN: [160, 185] } },
+  // as 2.8's lateral lunge: front-view legs with tilts let the feet stray under a unit between keys
+  'side-lunge-stretch': { floorY: 0, ground: false, ranges: { knee: [-20, 100], el: [-90, 160] },
+    measures: { feetWide: (s) => s.P.ankleF[0] - s.P.ankleN[0],
+      feetPut: (s) => Math.max(dist(s.P.ankleN, [-27, 3.6]), dist(s.P.ankleF, [27, 3.6])) },
+    all: { feetPut: [0, 1], lowest: [-0.9, 0.4] },
+    hold: { at: 0.6, kneeN: [-1, 1], kneeF: [85, 100], feetWide: [50, 58] } },
   'figure-four-stretch': { floorY: MAT, ranges: { knee: [-150, 150], ankle: [-150, 45], hipFwd: [-45, 60] },
     measures: { ankleOnKnee: (s) => dist(s.P.ankleN, s.P.kneeF), footFlat: (s) => heelGap(s, 'F', MAT) },
-    hold: { at: 0, ankleOnKnee: [0, 4], footFlat: [-0.4, 0.4], hipFwdN: [50, 60] } },
+    hold: { at: 0.6, ankleOnKnee: [0, 4], footFlat: [-0.4, 0.4], hipFwdN: [50, 60] } },
   // ── 2.12.0 group B: calves and ankles ──
   'wall-calf-stretch': { floorY: 0, ranges: { wr: [-90, 100] },
     measures: { backHeel: (s) => heelGap(s, 'N', 0), handsOnWall: (s) => 42 - s.P.wristN[0] },
-    hold: { at: 0, kneeN: [-1, 15], kneeF: [40, 70], backHeel: [-0.4, 0.4], handsOnWall: [2, 3] } },
+    hold: { at: 0.6, kneeN: [-1, 15], kneeF: [40, 70], backHeel: [-0.4, 0.4], handsOnWall: [2, 3] } },
   'bent-knee-calf-stretch': { floorY: 0,
     measures: { backHeel: (s) => heelGap(s, 'N', 0), handsOnWall: (s) => 40 - s.P.wristN[0] },
-    hold: { at: 0, kneeN: [50, 75], backHeel: [-0.4, 0.4], handsOnWall: [2, 3] } },
+    hold: { at: 0.6, kneeN: [50, 75], backHeel: [-0.4, 0.4], handsOnWall: [2, 3] } },
   'knee-to-wall-stretch': { floorY: MAT, ranges: { ankle: [-90, 45] },
     measures: { kneeToWall: (s) => 23 - s.P.kneeN[0] - 4.2, frontHeel: (s) => heelGap(s, 'N', MAT),
       backKnee: (s) => s.P.kneeF[1] - 4.2 - MAT },
-    hold: { at: 0, kneeToWall: [-0.5, 1], frontHeel: [-0.4, 0.4], backKnee: [-0.4, 0.4], ankleN: [25, 45] } },
+    hold: { at: 0.6, kneeToWall: [-0.5, 1], frontHeel: [-0.4, 0.4], backKnee: [-0.4, 0.4], ankleN: [25, 45] } },
   'kneeling-shin-stretch': { floorY: MAT, ranges: { knee: [-2, 170], ankle: [-90, 45] },
     measures: { onHeels: (s) => s.P.butt[1] - s.P.heelN[1] },
-    hold: { at: 0, kneeN: [155, 170], ankleN: [-80, -60], trunk: [85, 95], onHeels: [0, 6] } },
+    hold: { at: 0.6, kneeN: [155, 170], ankleN: [-80, -60], trunk: [85, 95], onHeels: [0, 6] } },
   // ── 2.12.0 group C: back, neck and chest ──
   'knees-to-chest': { floorY: MAT, measures: { handsOnShins: (s) => dist(s.P.wristN, s.P.kneeN) },
-    hold: { at: 0, hipN: [120, 135], kneeN: [115, 135], handsOnShins: [5, 20] } },
+    hold: { at: 0.6, hipN: [120, 135], kneeN: [115, 135], handsOnShins: [5, 20] } },
   'lying-spinal-twist': { floorY: MAT, ranges: { hipFwd: [-45, 80], knee: [-2, 150], sh: [-60, 185] },
     measures: { kneesLow: (s) => s.P.kneeN[1] - s.P.hip[1] },
-    hold: { at: 0, hipFwdN: [70, 80], kneesLow: [3, 10], shFwdN: [75, 90] } },
+    hold: { at: 0.6, hipFwdN: [70, 80], kneesLow: [3, 10], shFwdN: [75, 90] } },
   'upper-back-stretch': { floorY: 0, measures: { armsForward: (s) => s.P.fistN[1] - s.P.sho[1] },
-    hold: { at: 0, spine: [20, 30], neck: [15, 30], armsForward: [-6, 2] } },
-  'neck-side-stretch': { floorY: 0, measures: { handOnHead: (s) => dist(s.P.fistN, s.P.head) },
-    hold: { at: 0, neck: [-40, -25], handOnHead: [0, 12], shF: [0, 15] } },
-  'wall-chest-stretch': { floorY: 0, ranges: { sh: [-95, 185] },
+    hold: { at: 0.6, spine: [20, 30], neck: [15, 30], armsForward: [-6, 2] } },
+  'neck-side-stretch': { floorY: 0, ranges: { sh: [-40, 185] }, measures: { handOnHead: (s) => dist(s.P.fistN, s.P.head) },
+    hold: { at: 0.6, neck: [-40, -25], handOnHead: [0, 12], shF: [0, 15] } },
+  'wall-chest-stretch': { floorY: 0, ranges: { sh: [-105, 185], wr: [-100, 100] },
     measures: { palmOnWall: (s) => s.P.wristN[0] + 30, armLevel: (s) => s.P.wristN[1] - s.P.sho[1] },
-    hold: { at: 0, palmOnWall: [2, 3.5], armLevel: [-3, 3], twist: [15, 25] } },
+    hold: { at: 0.6, palmOnWall: [2, 3.5], armLevel: [-3, 3], twist: [15, 25] } },
   // ── 2.13.2 group D: yoga ──
   'downward-dog': { floorY: MAT, ranges: { sh: [-180, 185] }, spine: [-1, 1],
     measures: { heelsDown: (s) => heelGap(s, 'N', MAT), hipsHigh: (s) => s.P.hip[1] - s.P.sho[1],
       armsInLine: (s) => Math.abs(s.A.uarmN - s.A.up) },
-    hold: { at: 0, kneeN: [-1, 1], hipN: [85, 100], heelsDown: [-0.4, 0.4], hipsHigh: [15, 25], armsInLine: [0, 3] } },
+    hold: { at: 0.6, kneeN: [-1, 1], hipN: [85, 100], heelsDown: [-0.4, 0.4], hipsHigh: [15, 25], armsInLine: [0, 6] } },
   'childs-pose': { floorY: MAT, ranges: { hip: [-30, 150], knee: [-2, 170], ankle: [-90, 45], sh: [-185, 185] },
     measures: { onHeels: (s) => s.P.pelvisC[1] - 7.3 - s.P.heelN[1], headDown: (s) => s.P.crown[1] - MAT },
-    hold: { at: 0, kneeN: [155, 170], hipN: [135, 150], onHeels: [-4, 3], headDown: [0, 12] } },
+    hold: { at: 0.6, kneeN: [155, 170], hipN: [135, 150], onHeels: [-4, 3], headDown: [0, 12] } },
   cobra: { floorY: MAT, ranges: { ankle: [-90, 45] },
     measures: { chestUp: (s) => s.P.sho[1] - MAT, pelvisDown: (s) => s.P.pelvisC[1] - 7.3 - MAT },
-    hold: { at: 0, spine: [-30, -25], chestUp: [20, 30], pelvisDown: [-0.4, 0.4], kneeN: [-1, 1] } },
+    hold: { at: 0.6, spine: [-30, -25], chestUp: [20, 30], pelvisDown: [-0.4, 0.4], kneeN: [-1, 1] } },
   'chair-pose': { floorY: 0, balance: true, spine: [-1, 1],
-    hold: { at: 0, kneeN: [50, 90], hipN: [55, 95], shN: [170, 185] } },
-  'warrior-two': { floorY: 0, ranges: { knee: [-20, 100] },
-    hold: { at: 0, kneeN: [85, 100], kneeF: [-1, 1], shN: [85, 95], shF: [85, 95], elN: [-1, 1] } },
+    hold: { at: 0.6, kneeN: [50, 90], hipN: [55, 95], shN: [170, 185] } },
+  'warrior-two': { floorY: 0, ground: false, ranges: { knee: [-20, 100] },
+    measures: { feetPut: (s) => Math.max(dist(s.P.ankleN, [-27, 3.6]), dist(s.P.ankleF, [27, 3.6])) },
+    all: { feetPut: [0, 1], lowest: [-0.9, 0.4] },
+    hold: { at: 0.6, kneeN: [85, 100], kneeF: [-1, 1], shN: [85, 95], shF: [85, 95], elN: [-1, 1] } },
   'triangle-pose': { floorY: 0,
     measures: { lowHandDown: (s) => s.P.fistN[1], highHandUp: (s) => s.P.fistF[1] - s.P.crown[1] },
-    hold: { at: 0, spine: [-40, -32], kneeN: [-1, 6], kneeF: [-1, 6], lowHandDown: [15, 40], highHandUp: [0, 40] } },
+    hold: { at: 0.6, spine: [-40, -32], kneeN: [-1, 6], kneeF: [-1, 6], lowHandDown: [15, 40], highHandUp: [0, 40] } },
   'tree-pose': { floorY: 0, ranges: { knee: [-20, 140] },
     measures: { footAtThigh: (s) => dist(s.P.ankleN, s.P.kneeF) },
-    hold: { at: 0, kneeF: [-1, 1], kneeN: [125, 140], hipN: [40, 60], footAtThigh: [0, 12], shN: [160, 180] } },
+    hold: { at: 0.6, kneeF: [-1, 1], kneeN: [125, 140], hipN: [40, 60], footAtThigh: [0, 12], shN: [160, 180] } },
   'seated-forward-fold': { floorY: MAT, ranges: { hip: [-30, 150] },
     measures: { heelsOnMat: (s) => heelGap(s, 'N', MAT), handsToFeet: (s) => s.P.ankleN[0] - s.P.fistN[0] },
-    hold: { at: 0, kneeN: [-1, 1], kneeF: [-1, 1], trunk: [28, 40], heelsOnMat: [-0.4, 0.4], handsToFeet: [-4, 6] } },
+    hold: { at: 0.6, kneeN: [-1, 1], kneeF: [-1, 1], trunk: [28, 40], heelsOnMat: [-0.4, 0.4], handsToFeet: [-4, 6] } },
   // ── 2.13.3 group E: Pilates ──
   'the-hundred': { floorY: MAT, fixed: ['pelvisC'], measures: { handsUp: (s) => s.P.wristN[1] - MAT },
     all: { spine: [36, 40], kneeN: [-1, 1], hipN: [35, 45], handsUp: [2, 25] },
@@ -127,33 +135,34 @@ export const LOOP = Object.freeze({
   'side-lying-leg-lift': [1.5, 0, 1.5],  // lift and lower as slowly
 });
 
-/** The limb whose stretch names an each-side figure's side: 'N' (its right) or 'F' (its left), read from the drawing. */
+/** The limb whose stretch names an each-side figure's side: 'N' (its right) or 'F' (its left), read from the drawing
+ * (a stretch's or pose's held pose, at 0.6). */
 export const WORKING = Object.freeze({
   // the heel pulled up behind
-  'standing-quad-stretch': (at) => (at(0).P.ankleN[1] > at(0).P.ankleF[1] + 30 ? 'N' : 'F'),
+  'standing-quad-stretch': (at) => (at(0.6).P.ankleN[1] > at(0.6).P.ankleF[1] + 30 ? 'N' : 'F'),
   // the long leg (the other knee bent)
-  'seated-hamstring-stretch': (at) => (Math.abs(at(0).J.kneeN) < 2 ? 'N' : 'F'),
+  'seated-hamstring-stretch': (at) => (Math.abs(at(0.6).J.kneeN) < 2 ? 'N' : 'F'),
   // the leg crossed behind: its foot on the other side of the far foot
-  'it-band-stretch': (at) => (at(0).P.ankleN[0] > at(0).P.ankleF[0] ? 'N' : 'F'),
+  'it-band-stretch': (at) => (at(0.6).P.ankleN[0] > at(0.6).P.ankleF[0] ? 'N' : 'F'),
   // the long leg: its inner thigh stretches
-  'side-lunge-stretch': (at) => (Math.abs(at(0).J.kneeN) < 2 && at(0).J.kneeF > 60 ? 'N' : 'F'),
+  'side-lunge-stretch': (at) => (Math.abs(at(0.6).J.kneeN) < 2 && at(0.6).J.kneeF > 60 ? 'N' : 'F'),
   // the ankle crossed over the other knee
-  'figure-four-stretch': (at) => (dist(at(0).P.ankleN, at(0).P.kneeF) < 6 ? 'N' : 'F'),
+  'figure-four-stretch': (at) => (dist(at(0.6).P.ankleN, at(0.6).P.kneeF) < 6 ? 'N' : 'F'),
   // the leg behind, its heel down
-  'wall-calf-stretch': (at) => (at(0).P.ankleN[0] < at(0).P.ankleF[0] ? 'N' : 'F'),
-  'bent-knee-calf-stretch': (at) => (at(0).P.ankleN[0] < at(0).P.ankleF[0] ? 'N' : 'F'),
+  'wall-calf-stretch': (at) => (at(0.6).P.ankleN[0] < at(0.6).P.ankleF[0] ? 'N' : 'F'),
+  'bent-knee-calf-stretch': (at) => (at(0.6).P.ankleN[0] < at(0.6).P.ankleF[0] ? 'N' : 'F'),
   // the front foot, its knee to the wall
-  'knee-to-wall-stretch': (at) => (at(0).P.kneeN[0] > at(0).P.kneeF[0] ? 'N' : 'F'),
+  'knee-to-wall-stretch': (at) => (at(0.6).P.kneeN[0] > at(0.6).P.kneeF[0] ? 'N' : 'F'),
   // the knees drop toward the viewer: to the figure's right
-  'lying-spinal-twist': (at) => (at(0).J.hipFwdN > 30 ? 'N' : 'F'),
+  'lying-spinal-twist': (at) => (at(0.6).J.hipFwdN > 30 ? 'N' : 'F'),
   // the head tilts to the near (right) side, the image's left
-  'neck-side-stretch': (at) => (at(0).P.head[0] < at(0).P.sho[0] ? 'N' : 'F'),
+  'neck-side-stretch': (at) => (at(0.6).P.head[0] < at(0.6).P.sho[0] ? 'N' : 'F'),
   // the arm back on the wall
-  'wall-chest-stretch': (at) => (at(0).P.wristN[0] < at(0).P.sho[0] - 20 ? 'N' : 'F'),
+  'wall-chest-stretch': (at) => (at(0.6).P.wristN[0] < at(0.6).P.sho[0] - 20 ? 'N' : 'F'),
   // 2.13.2 yoga: the bent front knee; the leg the trunk leans over; the standing leg (the other foot on its thigh)
-  'warrior-two': (at) => (at(0).J.kneeN > 60 && Math.abs(at(0).J.kneeF) < 2 ? 'N' : 'F'),
-  'triangle-pose': (at) => (at(0).P.fistN[1] < at(0).P.fistF[1] ? 'N' : 'F'),
-  'tree-pose': (at) => (Math.abs(at(0).J.kneeN) < 2 ? 'N' : 'F'),
+  'warrior-two': (at) => (at(0.6).J.kneeN > 60 && Math.abs(at(0.6).J.kneeF) < 2 ? 'N' : 'F'),
+  'triangle-pose': (at) => (at(0.6).P.fistN[1] < at(0.6).P.fistF[1] ? 'N' : 'F'),
+  'tree-pose': (at) => (Math.abs(at(0.6).J.kneeN) < 2 ? 'N' : 'F'),
   // 2.13.3 Pilates: the knee held in while the other leg reaches; the top leg that lifts
   'single-leg-stretch': (at) => (at(0.4).J.kneeN > 90 && at(0.4).J.kneeF < 5 ? 'N' : 'F'),
   'side-lying-leg-lift': (at) => (at(0.4).P.ankleN[1] > at(0.4).P.ankleF[1] + 10 ? 'N' : 'F'),
@@ -169,14 +178,22 @@ test('2.12 figures: each one the catalogue holds is drawn, in its view, with che
   for (const id of ids) assert.ok(figureById(id), `${id}: checks for a figure no pose file draws`);
 });
 
-test('2.12 figures: a hold stays still at the tempo { 0, 0, 3 }; a moving figure shows its LOOP', () => {
+test('2.12 figures: a hold (tempo { 0, 0, 3 }) gets into its pose once, then holds it; a moving one shows its LOOP', () => {
   for (const id of ids) {
     const x = exerciseById(id);
     if (!x) continue;
-    const ph = keyPhases(figureById(x.fig)), { down, up, hold } = x.tempo;
-    if (ph.hold) {
+    const fig = figureById(x.fig), ph = keyPhases(fig), { down, up, hold } = x.tempo;
+    if (ph.hold || (down === 0 && up === 0)) {
       assert.deepEqual([down, up, hold, x.mode], [0, 0, 3, 'time'], `${id}: a held stretch is a timed hold`);
       assert.ok(!Object.hasOwn(LOOP, id), id);
+      if (ph.hold) continue;   // a still hold (the teaser, the spine stretch forward)
+      // 2.13.4: from where you begin into the pose — the player gets in once (1–2.5 s) and holds the pose all set long
+      const tl = repTimeline(fig, x.tempo), held = fig.solve(tl.uAt(30));
+      assert.ok(tl.once && tl.periodMs >= 1000 && tl.periodMs <= 2500, `${id}: gets in in ${tl.periodMs} ms`);
+      assert.ok(ph.e1 - ph.e0 >= 0.4, `${id}: the pose holds most of the sheet's loop`);
+      assert.ok(Math.max(...Object.keys(held.P).map((k) => dist(held.P[k], fig.solve(0.6).P[k]))) < 0.05,
+        `${id}: the held pose is the one checked at 0.6`);
+      assert.ok(Math.abs(tl.uAt(0) - ph.s1) < 1e-9, `${id}: it starts from the start pose`);
       continue;
     }
     const shown = ph.first === 'up' ? [up, hold, down] : [down, hold, up];

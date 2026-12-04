@@ -13,9 +13,9 @@
 
 import { t } from './strings.js';
 import { fmtDuration, fmtLoad } from '../core/format.js';
-import { figureInfo, mountFigure, stillFigure } from './figure.js';
+import { figureInfo, isHoldTempo, mountFigure, stillFigure } from './figure.js';
 import { exerciseHistory } from '../train/strength-progress.js';   // 2.5.1 an exercise's history (UX §7.48)
-import { stretchesAfter } from '../core/exercises.js';   // 2.12.1 the stretches recommended after it
+import { exerciseById, stretchesAfter } from '../core/exercises.js';   // 2.12.1 the stretches recommended after it
 import {
   dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, ownExerciseList, usualDose, variants,
 } from './workouts-model.js';
@@ -40,13 +40,15 @@ const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {
 const capFirst = (s) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
 
 /**
- * Whether an exercise is a hold (its figure holds still: a plank, a wall sit, a held stretch), so its longest timed
- * set is its "Longest hold"; a moving exercise's (jumping jacks, cat-cow) is its "Longest set" (2.1). A figure not
- * drawn yet goes by the tempo (a hold neither lowers nor rises).
+ * Whether an exercise is a hold (a plank, a wall sit, a held stretch: its tempo says so, else its figure holds still),
+ * so its longest timed set is its "Longest hold"; a moving exercise's (jumping jacks, cat-cow) is its "Longest set"
+ * (2.1). A figure not drawn yet goes by the tempo (a hold neither lowers nor rises).
  * @param {object} x an exercise
  * @returns {boolean}
  */
 export function isHold(x) {
+  // 2.13.4: a held stretch's figure moves into its pose, so its tempo (or its figure's exercise's) says it holds
+  if (isHoldTempo(x?.tempo ?? (typeof x?.fig === 'string' ? exerciseById(x.fig)?.tempo : null))) return true;
   const info = typeof x?.fig === 'string' ? figureInfo(x.fig) : null;
   return info ? info.hold === true : x?.tempo?.down === 0 && x?.tempo?.up === 0;
 }
@@ -125,7 +127,9 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
       return;
     }
     st.playing = !still;
-    st.fig = mountFigure(figEl, x.fig, { mode: still ? 'still' : 'animated', tempo: x.tempo ?? null, playing: !still,
+    // 2.13.4: a hold's figure loops its way into the pose and out again here (the player gets in once and holds)
+    st.fig = mountFigure(figEl, x.fig, { mode: still ? 'still' : 'animated',
+      tempo: isHoldTempo(x.tempo) ? null : x.tempo ?? null, playing: !still,
       name: nameText(x) });
     pause.hidden = still || info.hold;
     setPauseLabel();

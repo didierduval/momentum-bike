@@ -41,20 +41,37 @@ export function figureInfo(figId) {
 }
 
 /**
+ * Whether a tempo is a hold's (2.13.4): no lowering, no lift, a held time — a timed stretch or pose.
+ * @param {unknown} tempo
+ * @returns {boolean}
+ */
+export function isHoldTempo(tempo) {
+  return !!tempo && typeof tempo === 'object' && tempo.down === 0 && tempo.up === 0 && tempo.hold > 0;
+}
+
+/**
  * A rep's timeline: the period and the figure phase u at a rep phase w in [0, 1). w = 0 is the moment the movement
  * leaves the start pose. With a tempo (seconds: down, up, hold), the move from the start pose to the end pose takes
  * the tempo phase the figure names (keyPhases().first: 'down' when the body lowers, 'up' when it rises or a band
  * stretches), the hold is spent at the end pose, the way back takes the other phase, and the authored pauses keep
  * their share of the moving time: one cycle = down + up + hold seconds, in step with the engine. Without a tempo the
- * authored timing plays over the definition's `dur`. A figure with one pose has no timeline (`hold`).
+ * authored timing plays over the definition's `dur`. A figure with one pose has no timeline (`hold`). 2.13.4: a hold's
+ * tempo (no down, no up: a timed stretch or pose) with a figure that moves into its pose gets into it once — the
+ * authored move from the start to the end pose, over its share of `dur` — then holds it for the rest of the set
+ * (`once`); the exercise sheet passes no tempo for those, so it loops in, hold, out.
  * @param {object} fig a compiled figure (figureById)
  * @param {{ down: number, up: number, hold?: number }|null} [tempo]
- * @returns {{ hold: boolean, periodMs: number, uAt: (w: number) => number }}
+ * @returns {{ hold: boolean, once?: boolean, periodMs: number, uAt: (w: number) => number }}
  */
 export function repTimeline(fig, tempo = null) {
   const ph = info(fig).phases;
   if (ph.hold) return { hold: true, periodMs: 0, uAt: () => 0 };
   const { s0, s1, e0, e1 } = ph, fS = s1 - s0, fE = e1 - e0;
+  if (isHoldTempo(tempo)) {
+    const span = mod1(e0 - s1) || 1, end = mod1((e0 + e1) / 2);
+    return { hold: false, once: true, periodMs: span * (fig.dur > 0 ? fig.dur : FIGURE_RULES.defaultMs),
+      uAt: (w) => (w >= 1 ? end : mod1(s1 + span * Math.max(0, w))) };
+  }
   const hold = tempo && Number.isFinite(tempo.hold) && tempo.hold > 0 ? tempo.hold : 0;
   const ok = tempo && [tempo.down, tempo.up].every((v) => Number.isFinite(v) && v >= 0) && tempo.down + tempo.up > 0;
   let segs, periodMs;

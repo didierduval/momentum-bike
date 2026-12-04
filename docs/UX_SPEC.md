@@ -7780,7 +7780,9 @@ neck and the chest. Each is a hold (2 × 0:30, each side for a one-sided one), w
 most 70 characters) and a spoken form in the singular, as the 2.1 stretches. Workouts › Exercises and the picker show a
 **Kind** row above the equipment chips — Strength · Stretch (· Yoga · Pilates once they exist) — and the area row loses
 its Stretch chip and gains Neck, Hips, Knees and Ankles (§9.20). `sw.st-stretch-ride.*` is Full stretch after a ride
-(about 13 min). FR *tu*, DE *du*; the kinds « Renforcement · Étirements », „Kraft · Dehnen“.
+(about 13 min). FR *tu*, DE *du*; the kinds « Renforcement · Étirements », „Kraft · Dehnen“. 2.13.4: each
+stretch's figure moves from where you begin into the pose and holds it — once per set in the player, looping (in,
+hold, out) on the exercise's page; still mode shows Start and End.
 `tests/exercises-2-12.test.mjs` checks this table against the block, in order, word for word.
 
 | Key | English |
