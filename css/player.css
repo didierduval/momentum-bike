@@ -169,15 +169,18 @@
 .sp-next__target { font-size: 13px; line-height: 1.35; color: var(--c-text-2); overflow-wrap: anywhere; }
 .sp-next__line { display: none; }
 
-/* ---- controls: Back · Pause · Skip (1fr 2fr 1fr), labels under the side icons, ≥ 56 × 72 px ------------------ */
-.sp-ctl { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, 2fr) minmax(72px, 1fr); gap: var(--gap-ride);
+/* ---- controls: Back · Pause · Skip (1fr 2fr 1fr), labels under the side icons, ≥ 56 × 80 px ------------------ */
+.sp-ctl { display: grid; grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) minmax(80px, 1fr); gap: var(--gap-ride);
           min-height: var(--sp-ctl-h); }
 .sp-ctl__btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 0;
-               min-height: var(--sp-ctl-h); padding: 4px 6px; border-radius: var(--r-4); background: var(--c-surface-2);
+               min-height: var(--sp-ctl-h); padding: 4px; border-radius: var(--r-4); background: var(--c-surface-2);
                color: var(--c-text-1); font-size: var(--fs-xs); font-weight: var(--fw-bold); line-height: 1.15; text-align: center;
                transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
 .sp-ctl__btn:active { transform: scale(.98); background-color: var(--c-surface-3); }
-.sp-ctl__label { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+/* 2.10.7: a word is never split ("Überspring|en" at 360 px in German): lines break at spaces only, and a word wider than
+   the button makes train.js fitLabels() shrink the label (≥ 10 px); only a word still too wide then may break */
+.sp-ctl__label { display: block; max-width: 100%; overflow-wrap: normal; hyphens: manual; }
+.sp-ctl__label.is-squeezed { overflow-wrap: anywhere; }
 .sp-ctl__btn--pause { flex-direction: row; gap: 10px; background: var(--c-text-1); color: var(--c-on-light); font-size: 17px; }
 .sp-ctl__btn--pause:active { background-color: var(--c-text-1); filter: brightness(.94); }
 .sp-ctl__btn--pause .ic { width: 26px; height: 26px; }

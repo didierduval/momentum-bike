@@ -35,6 +35,7 @@ export const PLAYER_VIEW_RULES = Object.freeze({
   compactMaxH: 560,        // short windows (split screen): a 96 px still beside the name
   popupMaxH: 360,          // the pop-up view: no still, the fix row behind a chip
   tallMinH: 700,           // the 144 px Done from 700 px tall, 120 px under
+  labelMinPx: 10,          // 2.10.7: a control's label shrinks this far to keep a word whole
 });
 
 /** What a tap may ask of the engine (a PlayerModel action → ctx.strength[action](arg)); finish and discard never. */
@@ -556,6 +557,28 @@ function createPlayer(root, ctx) {
     setVar(el, '--sp-foot', over ? `${Math.ceil(over.offsetHeight || 0)}px` : '0px');
   }
 
+  // ---- the controls' labels: one word never split (2.10.7) ----
+  // a word wider than its button ("Überspringen" in a 76 px button at 360 px) shrinks the label until it fits, to
+  // V.labelMinPx at least; measured only when a label's words or the frame change
+  const labelKeys = new WeakMap();
+  function fitLabels() {
+    for (const c of [backC, pauseC, skipC]) {
+      const label = c.label;
+      const key = `${size.width}x${size.height}|${layout}|${label.textContent}`;
+      if (labelKeys.get(label) === key) continue;
+      labelKeys.set(label, key);
+      label.style.removeProperty('font-size');
+      label.classList.remove('is-squeezed');
+      const room = label.clientWidth;
+      const need = label.scrollWidth;
+      if (!room || need <= room + 1) continue;
+      const base = parseFloat(globalThis.getComputedStyle?.(label)?.fontSize) || 12;
+      const px = Math.max(V.labelMinPx, Math.floor((base * room / need) * 10) / 10);
+      label.style.fontSize = `${px}px`;
+      if (label.scrollWidth > label.clientWidth + 1) label.classList.add('is-squeezed');
+    }
+  }
+
   // ---- the bar ----
   let barSegs = [];
   let barSig = '';
@@ -642,6 +665,7 @@ function createPlayer(root, ctx) {
     syncFoot();
     renderAct(m);
     renderControls(m);
+    fitLabels();
     syncPaused(st, m);
     const now = Date.now();
     if (now - lastAriaAt >= V.ariaMs) {

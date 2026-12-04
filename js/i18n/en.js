@@ -3025,6 +3025,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2107.1': 'The workout player’s buttons never split a word any more (“Überspringen” in German): a long label gets slightly smaller instead.',
   'rel.r2106.1': 'Change the reps before you tap Done: − or + under the exercise. After a set, “what you did” now stays until the next set starts, also when there is no rest; after the workout, tap an exercise in the summary.',
   'rel.r2106.2': 'Heart rate from the grips: the console’s count-up (also from other values than 72, and counting down) is no longer shown or recorded. Your earlier rides are cleaned once in the background.',
   'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
