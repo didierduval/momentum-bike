@@ -55,11 +55,12 @@ export function drive(recs, clock, sec, feed = null, { tickEvery = 250, onStep =
  * A recorder wired like app.js: capabilities + device info, bike connected (unless `connect: false`), every event
  * recorded as { type, p, at }.
  */
-export function rig({ settings = {}, caps = TEB6, info = TEB6_INFO, connect = true, start = T0 } = {}) {
+export function rig({ settings = {}, caps = TEB6, info = TEB6_INFO, connect = true, start = T0, gripWarmup = false } = {}) {
   const clock = { now: start };
   let current = makeSettings(settings);
   const getSettings = () => current;
-  const rec = new RideRecorder({ now: () => clock.now, getSettings });
+  // 2.10.6: the console's grip warm-up (D19) hides a steady bike heart rate for up to 8 s; only the grip tests want it
+  const rec = new RideRecorder({ now: () => clock.now, getSettings, gripWarmup });
   const events = [];
   for (const type of RECORDER_EVENTS) rec.on(type, (p) => events.push({ type, p, at: clock.now }));
   rec.setCapabilities(caps, info);

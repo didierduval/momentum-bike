@@ -3023,6 +3023,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2106.1': 'Ändere die Wiederholungen, bevor du auf Fertig tippst: − oder + unter der Übung. Nach einem Satz bleibt „Was du gemacht hast“ jetzt bis zum nächsten Satz, auch ohne Pause; nach dem Training tippst du in der Zusammenfassung auf eine Übung.',
+  'rel.r2106.2': 'Puls über die Griffe: Das Hochzählen der Konsole (auch von anderen Werten als 72 und abwärts) wird nicht mehr angezeigt oder aufgezeichnet. Deine früheren Fahrten werden einmal im Hintergrund bereinigt.',
   'rel.r291.1': 'Die „Schlag dein letztes Mal“-Uhr: Bei einem Workout, das du schon gemacht hast, sagt die Zeile unter der Uhr, wie weit du vor oder hinter dem letzten Mal liegst — jetzt nur gegen dasselbe Workout, auch im AMRAP, und nie, wo es nichts bedeutet (nur Zeit-Sätze, EMOM).',
   'rel.r290.1': 'Workout-Erinnerungen: Trag die Tage deiner Pläne (auch Meine Woche) in den Kalender deines Handys ein, über das ⋯-Menü eines Plans oder Optionen › Ziele › Workout-Erinnerungen.',
   'rel.r290.2': 'Zwei fertige Pläne: Stärkere Beine fürs Radfahren (6 Wochen Fahrten und Krafttage) und Kraft-Grundlagen (4 Wochen, ohne Bike), unter Workouts › Pläne › Trainingspläne.',
@@ -3579,6 +3581,7 @@ export const STRINGS = Object.freeze({
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
   //   S1   sed.format.ladder. wp.adj.
   //   C1   hello. done. set.app.share.
+  //   S2   sp.now. ssum.hint.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Auch eine neue Runde starten',
   'set.alerts.lap.help': 'Jeder Hinweis startet dann eine neue Runde, als hättest du auf Runde getippt.',
@@ -3662,4 +3665,8 @@ export const STRINGS = Object.freeze({
   'done.view.seePlan': 'Diesen Plan ansehen',
   'done.view.did': 'Gemacht: {sets}',
   // ── end 2.10 · C1 ──
+  // ── 2.10 · S2 Change what you did, before Done and after a set (UX §9.45) ──
+  'sp.now.reps': 'Gemachte Wiederholungen',
+  'ssum.hint.edit': 'Tippe auf eine Übung, um Wiederholungen, Zeit oder Gewicht zu ändern.',
+  // ── end 2.10 · S2 ──
 });

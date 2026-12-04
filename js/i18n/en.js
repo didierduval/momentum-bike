@@ -3025,6 +3025,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2106.1': 'Change the reps before you tap Done: − or + under the exercise. After a set, “what you did” now stays until the next set starts, also when there is no rest; after the workout, tap an exercise in the summary.',
+  'rel.r2106.2': 'Heart rate from the grips: the console’s count-up (also from other values than 72, and counting down) is no longer shown or recorded. Your earlier rides are cleaned once in the background.',
   'rel.r291.1': 'The “beat last time” clock: on a workout you\'ve done before, the line under the clock says how far ahead or behind last time you are — now only against the same workout, also in an AMRAP, and never where it means nothing (timed-only workouts, EMOM).',
   'rel.r290.1': 'Workout reminders: put the days of your plans (My week too) in your phone’s calendar, from a plan’s ⋯ menu or Settings › Goals › Workout reminders.',
   'rel.r290.2': 'Two ready-made plans: Stronger legs for cycling (6 weeks of rides and strength days) and Strength basics (4 weeks, no bike needed), in Workouts › Plans › Training plans.',
@@ -3581,6 +3583,7 @@ export const STRINGS = Object.freeze({
   //   R1   set.alerts.lap. lapRace. explain.lapRace. video.hand.
   //   S1   sed.format.ladder. wp.adj.
   //   C1   hello. done. set.app.share.
+  //   S2   sp.now. ssum.hint.
   // ── 2.10 · R1 Alert laps, race a lap, video speed by hand (UX §9.42, §9.19) ──
   'set.alerts.lap.title': 'Also start a new lap',
   'set.alerts.lap.help': 'Each alert then starts a new lap, as if you tapped Lap.',
@@ -3664,4 +3667,8 @@ export const STRINGS = Object.freeze({
   'done.view.seePlan': 'See this plan',
   'done.view.did': 'Done: {sets}',
   // ── end 2.10 · C1 ──
+  // ── 2.10 · S2 Change what you did, before Done and after a set (UX §9.45) ──
+  'sp.now.reps': 'Reps you did',
+  'ssum.hint.edit': 'Tap an exercise to change its reps, time or weight.',
+  // ── end 2.10 · S2 ──
 });

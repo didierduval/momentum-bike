@@ -270,7 +270,7 @@ test('finish(): a schema-2 ride whose summary is metrics.summarize of the return
       source: 'bike', device: { name: 'Toputure TEB6', protocol: 'ftms' }, summary: null, laps: null,
       goal: { type: 'free', value: null, zone: null },
       sources: { power: 'estimate', speed: 'bike', kcal: 'power', hr: 'grips', level: 'manual' },
-      calibrationPct: 100, levels: 16, achievements: [], autoFinished: false, gripHrClean: true, schema: 2,
+      calibrationPct: 100, levels: 16, achievements: [], autoFinished: false, gripHrClean: 2, schema: 2,
       powerModel: 'qz-baseline-geo-v1',
     },
   );
@@ -313,7 +313,7 @@ test('restore() of a finished ride continues from where it stopped; a long gap n
   const { snapshot } = r.rec.finish();
   const later = { now: T0 + 60_000 + 3 * 3600_000 };   // crash recovery three hours later
   const stored = JSON.parse(JSON.stringify(snapshot));
-  const rec = RideRecorder.restore(stored, { now: () => later.now, getSettings: r.getSettings });
+  const rec = RideRecorder.restore(stored, { now: () => later.now, getSettings: r.getSettings, gripWarmup: false });
   const longPause = [];
   rec.on('long-pause', (p) => longPause.push(p));
   rec.tick();
@@ -339,7 +339,7 @@ test('snapshot → JSON → restore() continues identically', () => {
   a.rec.pause();
   a.run(10);
   const snap = JSON.parse(JSON.stringify(a.rec.snapshot()));
-  const b = RideRecorder.restore(snap, { now: () => a.clock.now, getSettings: a.getSettings });
+  const b = RideRecorder.restore(snap, { now: () => a.clock.now, getSettings: a.getSettings, gripWarmup: false });
   b.setCapabilities(TEB6, TEB6_INFO);
   b.setBikeConnected(true);
   assert.deepEqual([b.state, b.pauseReason, b.pausedAt, b.level], ['paused', 'manual', a.rec.pausedAt, 10]);

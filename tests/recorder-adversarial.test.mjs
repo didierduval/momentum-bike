@@ -388,7 +388,7 @@ test('finish while auto-paused, manually paused or disconnected: the trailing pa
 
 /** A recorder restored from `snap` (JSON round trip) at `clock.now`, wired like app.js (connect: bike link up). */
 function restored(snap, clock, getSettings, opts = {}, { connect = true } = {}) {
-  const rec = RideRecorder.restore(JSON.parse(JSON.stringify(snap)), { now: () => clock.now, getSettings, ...opts });
+  const rec = RideRecorder.restore(JSON.parse(JSON.stringify(snap)), { now: () => clock.now, getSettings, gripWarmup: false, ...opts });
   const events = [];
   for (const type of RECORDER_EVENTS) rec.on(type, (p) => events.push({ type, p }));
   rec.setCapabilities(TEB6, TEB6_INFO);
@@ -947,7 +947,7 @@ test('a 4-hour ride: stats() per new second stays cheap, snapshot round trip and
   assert.equal(st.lapCount, 25);
   assert.equal(st.movingSec, hours * 3600 + 20);
   const snap = JSON.parse(JSON.stringify(r.rec.snapshot()));
-  const b = RideRecorder.restore(snap, { now: () => r.clock.now, getSettings: r.getSettings });
+  const b = RideRecorder.restore(snap, { now: () => r.clock.now, getSettings: r.getSettings, gripWarmup: false });
   assert.deepEqual(b.streams, r.rec.streams);
   r.rec.pause();
   const { ride, streams } = r.rec.finish();

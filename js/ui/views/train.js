@@ -583,6 +583,7 @@ function createPlayer(root, ctx) {
   let lastAriaAt = -Infinity;
   let strengthCount = null;   // the rider's saved workouts: "Keep this screen on" for the first three, the safety line
   let fixing = false;         // the pop-up view's Fix chip is open
+  let count = null;           // 2.10.6: { index, seq, reps } — the reps set before Done on the rep set showing
   let stillThere = false;     // the engine's 600 s 'long-pause' came during this pause
   let lastAwayAt = null;      // the away whose toast showed (the model's away.at)
   let pausedSheet = null;
@@ -608,6 +609,7 @@ function createPlayer(root, ctx) {
       figures: ctx.settings?.display?.figures === 'still' ? 'still' : 'animated', reducedMotion: reducedMotion(),
       keepOn: firstFew || ctx.wake?.refused === true, safety: strengthCount === 0, voice: ctx.settings?.feedback?.voice === true,
       sets, kcal, stillThere, pace: ctx.train?.pace ?? null,   // 2.5.0 "0:12 ahead"
+      count,   // 2.10.6: playerModel keeps it only on the rep set it was set on
     }), 'playerModel');
     return isObj(model) ? model : {};
   }
@@ -872,7 +874,13 @@ function createPlayer(root, ctx) {
     if (!isObj(d) || lastModel?.state !== 'running') return;
     const step = isNum(d.step) && d.step > 0 ? d.step : 1;
     const value = Math.min(isNum(d.max) ? d.max : 200, Math.max(isNum(d.min) ? d.min : 0, (isNum(d.value) ? d.value : 0) + delta * step));
-    call(() => engine.fixLast(d.mode === 'time' ? { sec: value } : { reps: value }), 'fix');
+    if (d.now === true) {
+      // 2.10.6: a rep set not logged yet — Done logs this number (the model's done.arg)
+      const st = lastSt;
+      if (isObj(st) && isNum(st.index) && isNum(st.seq)) count = { index: st.index, seq: st.seq, reps: value };
+    } else {
+      call(() => engine.fixLast(d.mode === 'time' ? { sec: value } : { reps: value }), 'fix');
+    }
     render();
   }
 

@@ -915,6 +915,8 @@ class StrengthPage {
     const editable = !isDemo(this.record);
     return h('section', { class: 'card ssum-ex' },
       h('header', { class: 'card__head' }, h('h2', { class: 'card__title' }, t('ssum.ex.title'))),
+      // 2.10.6: say that a row opens the set editor (reps, time, weight)
+      editable && h('p', { class: 'ssum-ex__hint' }, t('ssum.hint.edit')),
       h('div', { class: 'ssum-ex__list' }, rows.map((row) => {
         const body = [
           h('span', { class: 'ssum-ex__name' }, h('span', null, row.name),

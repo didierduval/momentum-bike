@@ -334,7 +334,8 @@ test('the waiting screen after an away: "Welcome back", the set that ended while
   m = b.m();
   assert.equal(m.phase, 'reps');
   assert.equal(m.overline, 'Welcome back');
-  assert.equal(m.did, null, 'no set ended while away');
+  assert.deepEqual([m.did.now, m.did.ex, m.did.value], [true, 'band-pull-apart', 15],
+    'no set ended while away: only the reps of the set on the card (2.10.6), to change before Done');
   assert.equal(m.away.notice, 'You were away for 1 minute 30 seconds. The rest ended; Band pull-apart waits for you.');
   assert.equal(awayNotice({ ...b.e.stats(), away: { ...b.e.stats().away, gapSec: 9 } }), null, 'under 10 s: no toast');
   assert.equal(awayNotice({ ...b.e.stats(), away: { gapSec: 30, waiting: true, setsEnded: 0, restsDone: 0 } }),
@@ -362,7 +363,10 @@ test('back during the rest after a set that ended while away: the toast and the 
     if (x.phase !== 'rest') {
       sets += 1;
       assert.notEqual(x.overline, 'Welcome back', `${s.step.ex}: a set that began by itself in sight`);
-      assert.equal(x.did, null, `${s.step.ex}: no "what you did" row of an older set on its card`);
+      // 2.10.6: a rep set's own "Reps you did", or after a set (switch sides, get-ready, waiting) the set just logged
+      const ok = x.did === null || (x.phase === 'reps' && x.did.now === true && x.did.ex === s.step.ex)
+        || (['switch', 'ready', 'waiting'].includes(x.phase) && x.did.away === false && x.did.now !== true);
+      assert.ok(ok, `${s.step.ex} (${x.phase}): no "what you did" row of an older set on its card`);
     }
     assert.equal(x.away, null, `${x.phase} ${s.step?.ex ?? ''}: no toast, no away screen any more`);
   } });
@@ -579,7 +583,7 @@ test('the model in every window: the header sub-line, the stage, the "Fix" chip;
   assert.equal(r.m({ figures: 'still' }).stage.still, true, 'Moving pictures: Still');
   assert.equal(r.m({ reducedMotion: true }).stage.still, true);
   const keys = (m) => JSON.stringify({ ...m, layout: null, stage: { ...m.stage, show: null, still: null },
-    header: { ...m.header, sub: null } });
+    header: { ...m.header, sub: null }, did: m.did ? { ...m.did, fixLabel: null } : null });
   for (const [w, h] of SIZES) assert.equal(keys(r.m({ width: w, height: h })), keys(portrait), `${w} × ${h}`);
   r.e.completeSet();
   r.run(1);

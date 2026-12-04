@@ -436,9 +436,10 @@ function restOverline(stats) {
  *   ex: string, name: string, line: string, mode: 'reps'|'time', value: number, text: string, unit: string,
  *   min: number, max: number, step: number, load: string, skipped: boolean, away: boolean, status: string,
  *   less: { aria: string, enabled: boolean }, more: { aria: string, enabled: boolean }, skippedLabel: string,
- *   fixLabel: string|null,
+ *   fixLabel: string|null, now?: boolean,
  * }} DidRow  "what you did", the set logged last — fixed with ctx.strength.fixLast({ reps } | { sec } | { kg } |
- *   { band } | { done: false }); fixLabel: the pop-up view hides the row behind this chip
+ *   { band } | { done: false }); fixLabel: the pop-up view hides the row behind this chip; now (2.10.6): a rep set
+ *   waiting for Done — the reps Done will log, kept by the view (opts.count), no load
  * @typedef {{
  *   phase: string|null, state: string, paused: boolean, layout: object,
  *   header: { clock: string, clockSec: number, progress: number, exNo: number|null, exCount: number,
@@ -485,7 +486,8 @@ function restOverline(stats) {
  * @param {{ units?: 'metric'|'imperial', width?: number, height?: number, landscape?: boolean, subWidth?: number,
  *   nameOf?: (ex: string) => string, workout?: object|null, workoutName?: string, figures?: 'animated'|'still',
  *   reducedMotion?: boolean, keepOn?: boolean, safety?: boolean, voice?: boolean, sets?: object[]|null,
- *   kcal?: number|null, stillThere?: boolean }} [opts] width / height: the player's frame; workout:
+ *   kcal?: number|null, stillThere?: boolean, count?: { index: number, seq: number, reps: number }|null }} [opts]
+ *   count (2.10.6): the reps the rider set before Done on the rep set at stats index/seq; width / height: the player's frame; workout:
  *   ctx.strength.workout (your own exercises' names); workoutName: the paused sheet's line; figures:
  *   settings.display.figures; keepOn / safety: show the get-ready's screen-on line and the one-time safety line; voice:
  *   Spoken updates is on; sets: ctx.strength.sets (the paused sheet's reps); kcal: an estimate for the paused sheet;
@@ -519,7 +521,10 @@ export function playerModel(stats, opts = {}) {
   const onCard = !!step && phase !== 'rest' && phase !== 'done';
   const lastNow = onCard ? lastValue(step.prev, units) : '';
   const usual = onCard && !lastNow ? usualValue(info.dose, step.mode, info.mode) : '';
-  const done = doneBlock(phase, { step, name, side, countdown, live });
+  // 2.10.6: the reps the rider set before Done, for this rep set only (`count`: { index, seq, reps } from the view)
+  const chosen = phase === 'reps' && isObj(o.count) && o.count.index === s.index && o.count.seq === s.seq
+    && isNum(o.count.reps) ? o.count.reps : null;
+  const done = doneBlock(phase, { step, name, side, countdown, live, chosen });
 
   const stage = {
     show: phase !== null && layout.stage !== 'none' && (phase !== 'rest' || layout.kind === 'landscape'),
@@ -550,7 +555,7 @@ export function playerModel(stats, opts = {}) {
     done,
     buttons: controls(s, phase, live),
     rest: restButtons(s, phase, live),
-    did: didRow(s, phase, { units, names, layout, back }),
+    did: didRow(s, phase, { units, names, layout, back, chosen }),
     waiting: phase === 'waiting' || phase === 'timeUp'
       ? { cause: s.waitCause ?? null, wait: phase === 'timeUp' ? 'done' : 'start' } : null,
     away: back ? awayModel(s, names) : null,
@@ -650,11 +655,20 @@ function countdownOf(s, phase) {
 }
 
 /** The Done block of a phase (null in a rest, at the end and with no workout). */
-function doneBlock(phase, { step, name, side, countdown, live }) {
+function doneBlock(phase, { step, name, side, countdown, live, chosen = null }) {
   if (!phase || phase === 'rest' || phase === 'done') return null;
   const n = isObj(step) && step.sets > 1 ? step.set : null;
   const count = n !== null ? step.sets : null;
   const reps = isNum(step?.target?.reps) ? countParts(Math.round(step.target.reps)) : null;
+  // 2.10.6: a rep set's reps changed before Done (the "Reps you did" row): the block says them and Done logs them
+  const picked = phase === 'reps' && isNum(chosen) && isNum(step?.target?.reps)
+    ? clamp(Math.round(chosen), 0, P.repsMax) : null;
+  if (picked !== null) {
+    const parts = countParts(picked);
+    return { kind: 'done', label: t('sp.done'), caption: null, value: parts.value, unit: parts.unit,
+      side: side ? sideText(side) : null, primary: true, enabled: live, action: 'completeSet', arg: { reps: picked },
+      aria: t('sp.sr.done', { name, n, count }), countdown: null };
+  }
   const make = (kind, label, extra) => ({
     kind, label, caption: null, value: null, unit: null, side: side ? sideText(side) : null, primary: true,
     enabled: live, action: null, aria: label, countdown: null, ...extra,
@@ -743,10 +757,42 @@ function nextUpModel(next, { units, names, layout }) {
   };
 }
 
-/** "What you did": in a rest, and on the waiting screen when a set ended while the rider was away (`back`). */
-function didRow(s, phase, { units, names, layout, back }) {
+/** 2.10.6: the screens between a logged set and the next set's start, where "what you did" stays open. */
+const AFTER_SET = Object.freeze(['rest', 'switch', 'ready', 'waiting']);
+
+/**
+ * 2.10.6: a rep set waiting for Done — the reps it will log, set before the tap (`count`, else its target). Done logs
+ * them with completeSet({ reps }); `now: true` tells the view to keep the number rather than fix a logged set.
+ */
+function countRow(step, count, { names, layout, live }) {
+  if (!isObj(step) || typeof step.ex !== 'string' || !isNum(step.target?.reps)) return null;
+  const name = exerciseName(step.ex, names);
+  const value = isNum(count) ? clamp(Math.round(count), 0, P.repsMax) : Math.round(step.target.reps);
+  const parts = countParts(value);
+  return {
+    ex: step.ex, name, now: true,
+    line: t('sp.now.reps'),
+    mode: 'reps', value, text: parts.value, unit: parts.unit,
+    min: 0, max: P.repsMax, step: 1, load: '',
+    skipped: value === 0, away: false, status: value === 0 ? 'skipped' : 'done',
+    less: { aria: t('sp.sr.fewer'), enabled: live && value > 0 },
+    more: { aria: t('sp.sr.more'), enabled: live && value < P.repsMax },
+    skippedLabel: t('sp.didSkipped'),
+    fixLabel: layout.fixChip ? t('sp.fix') : null,
+  };
+}
+
+/**
+ * "What you did": after a set is logged, until the next set is on the screen (a rest, switch sides, the next get-ready,
+ * a set waiting for Start — 2.10.6, before only in a rest; not the 3-second "Starts in", too short to use), and on the
+ * waiting screen when a set ended while the rider was away (`back`). On a rep set waiting for Done, the reps it will
+ * log (countRow).
+ */
+function didRow(s, phase, { units, names, layout, back, chosen = null }) {
+  const awayRow = back && s.away.setsEnded > 0 && WORK.includes(phase);   // the toast says "fix it below": it wins
+  if (phase === 'reps' && !awayRow) return countRow(s.step, chosen, { names, layout, live: s.state === 'running' });
   const e = isObj(s.last) ? s.last : null;
-  const show = phase === 'rest' || (back && s.away.setsEnded > 0 && WORK.includes(phase));
+  const show = AFTER_SET.includes(phase) || awayRow;
   if (!show || !e || typeof e.ex !== 'string') return null;
   const name = exerciseName(e.ex, names);
   const timed = e.mode === 'time';
@@ -756,7 +802,9 @@ function didRow(s, phase, { units, names, layout, back }) {
   const live = s.state === 'running';
   return {
     ex: e.ex, name,
-    line: e.sets > 1 ? t('sp.did', { name, n: e.set, count: e.sets }) : name,
+    // 2.10.6: the side too, as switch sides shows the left side's row on the right side's card
+    line: [e.sets > 1 ? t('sp.did', { name, n: e.set, count: e.sets }) : name,
+      e.side === 'L' || e.side === 'R' ? sideText(e.side) : ''].filter(Boolean).join(' · '),
     mode: timed ? 'time' : 'reps', value,
     text: timed ? fmtDuration(value) : count.value, unit: timed ? '' : count.unit,
     min: 0, max, step: timed ? P.secStep : 1,

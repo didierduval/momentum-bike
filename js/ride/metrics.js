@@ -9,7 +9,7 @@ import {
   estimatePower, kcalFromHr, kcalFromWork, virtualSpeedKmh, POWER_MODEL_ID,
 } from './power-model.js';
 import { BEST_WINDOWS, isDemoRide, rpeLoad } from './insights.js';
-import { cleanGripHr } from './grip-hr.js';
+import { GRIP_CLEAN_VERSION, cleanGripHr, gripCleanLevel } from './grip-hr.js';
 import { ageFromBirthYear, effectiveFtp, effectiveMaxHr, maxHrSource } from '../core/settings.js';
 import { isRide } from '../core/activity.js';   // 2.0 (D32): recalculation and the grip clean-up touch rides only
 
@@ -766,20 +766,21 @@ export function recomputeRide(ride, streams, settings) {
  * 1.2 (UX §7.22, ARCHITECTURE §10 D19): a saved grip-heart-rate ride without the console's count-up. Each contact's
  * warm-up seconds lose their value (cleanGripHr), then only the heart-rate figures of the ride and its laps are
  * worked out again, with the profile the ride was saved with: power, distance, kcal, load and the rest stay as
- * saved. Once only: the ride AND its streams record carry gripHrClean afterwards (cleaning twice could take a real
- * low value for a count-up; a writer working from an older copy of the ride — Recalculate all — keeps the streams
- * mark). Null for rides that need nothing: either record already marked (every ride recorded since 1.2), another
- * heart-rate source, demo rides, no heart-rate stream, any other kind of record (2.0: grips are on the bike).
- * Inputs are not mutated.
+ * saved. Once per version of the rules: the ride AND its streams record carry gripHrClean afterwards (cleaning twice
+ * with the same rules could take real values at the start of a contact for a warm-up; a writer working from an older
+ * copy of the ride — Recalculate all — keeps the streams mark). 2.10.6: the mark is GRIP_CLEAN_VERSION (2); a ride
+ * cleaned or recorded with 1.2's rules (true) is cleaned once more with the new ones. Null for rides that need
+ * nothing: either record marked with this version (every ride recorded since 2.10.6), another heart-rate source, demo
+ * rides, no heart-rate stream, any other kind of record (2.0: grips are on the bike). Inputs are not mutated.
  * @param {object} ride
  * @param {object} streams
  * @returns {{ ride: object, streams: object, removed: number }|null}
  */
 export function cleanRideGripHr(ride, streams) {
-  if (!isRide(ride) || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) return null;
-  if (!Array.isArray(streams?.hr) || streams.gripHrClean === true) return null;
+  if (!needsGripClean(ride)) return null;
+  if (!Array.isArray(streams?.hr) || gripCleanLevel(streams.gripHrClean) >= GRIP_CLEAN_VERSION) return null;
   const { hr, removed } = cleanGripHr(streams.hr, streams.t);
-  const next = { ...streams, hr, gripHrClean: true };
+  const next = { ...streams, hr, gripHrClean: GRIP_CLEAN_VERSION };
   const sm = ride.summary ?? {};
   const prof = {
     ftp: sm.ftp, ftpProvisional: sm.ftpProvisional, weightKg: sm.weightKg, maxHr: sm.profileMaxHr,
@@ -798,7 +799,13 @@ export function cleanRideGripHr(ride, streams) {
       summary: withHr(lap.summary, summarize(sliceStreams(next, lap.startIdx, lap.endIdx), prof, keep(lap.summary))),
     } : lap))
     : ride.laps;
-  return { ride: { ...ride, summary, laps, gripHrClean: true }, streams: next, removed };
+  return { ride: { ...ride, summary, laps, gripHrClean: GRIP_CLEAN_VERSION }, streams: next, removed };
+}
+
+/** A saved grip-heart-rate ride (not a demo) whose mark is older than these rules (D19). */
+function needsGripClean(ride) {
+  return isRide(ride) && gripCleanLevel(ride.gripHrClean) < GRIP_CLEAN_VERSION && ride.sources?.hr === 'grips'
+    && !isDemoRide(ride);
 }
 
 /**
@@ -814,7 +821,7 @@ export async function cleanSavedGripRides(db, { stop = () => false, onError = ()
   let count = 0;
   for (const ride of await db.rides.list()) {
     if (stop()) break;
-    if (!isRide(ride) || ride.gripHrClean === true || ride.sources?.hr !== 'grips' || isDemoRide(ride)) continue;
+    if (!needsGripClean(ride)) continue;
     try {
       if (await db.rides.rewrite(ride.id, (fresh, streams) => cleanRideGripHr(fresh, streams))) count += 1;
     } catch (err) {

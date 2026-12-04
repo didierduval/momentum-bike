@@ -3942,6 +3942,13 @@ about 10 bpm.
   counts, however long. A contact starting above 78 counts at once. A new contact begins after the console's "no
   contact", after a gap that breaks the count-up, or when a counted value falls at once by more than two steps to
   78 or less (a quick re-grip).
+- **2.10.6** (the rider still saw in-between values; in real rides the console also starts from other values than
+  72, steps by 2 as well as 3, goes down, and sometimes swings back and forth before it climbs): *every* contact is measuring from its
+  first value while each change is a step of 2 or 3 bpm either way (up to 6 between two samples); it counts from the
+  first change of 1 bpm (the console never steps by 1), a jump up, a value held 4 s once it moved, or a first value
+  held 8 s (never 72). A fall of more than two steps at once, at any level, is a re-grip. Saved grip rides are cleaned
+  once more with these rules (mark 2), in the background as before; a 1-bpm-change start can cost a real pulse a few
+  seconds at the start of a contact.
 - **While measuring:** the HR tile shows `--` with the foot `tile.hrMeasuring` "Measuring…" (text-2, as "Hold the
   grips"); nothing is recorded for those seconds (no value, like released grips), so averages, zones, best efforts,
   alerts and spoken updates leave the count-up out. A strap is never filtered.
@@ -7670,6 +7677,18 @@ followed a workout (kept on the ride's goal) or was a part of a session still in
 summary's Share and History's ⋯: the ride picture (§7.32; its average heart rate only when ticked) and a link to add
 that workout — as you keep it, a built-in by id — or the session. A free ride keeps Share picture alone. FR *tu*, DE
 *du*.
+
+### 9.45 Change what you did, before Done and after a set (2.10.6)
+The rider: "after or before an exercise is finished, I want to change the number of repetitions or how long I actually
+did". Key `sp.now.reps` ("Reps you did"): on a rep set waiting for Done, the "what you did" row stands for the set on
+the screen — − 12 + (one rep each, 0–200; 0 reads "Skipped"), no load chip — and the Done block shows the same number;
+Done (the block, the stage, Enter) logs it (`completeSet({ reps })`). The number belongs to that set only: the next set
+starts from its own target. After a set the row (fixLast: reps, seconds ±5, the load chip) now stays from the moment
+the set is logged until the next set is on the screen: a rest, switch sides, the next get-ready, a set waiting for
+Start — before, only in a rest (not the 3-second "Starts in": too short to use). A set followed at once by the next
+one is fixed in the summary. The pop-up view keeps it behind its
+Fix chip. Key `ssum.hint.edit` ("Tap an exercise to change its reps, time or weight."): under the summary's Exercises
+title, which rows open the set editor (§5.17); not on a demo workout. FR *tu*, DE *du*.
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

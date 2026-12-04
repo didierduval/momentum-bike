@@ -681,7 +681,14 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the one-window lock, and emits `'ride-updated' { all: true, reason: 'grip-hr' }`. Rides recorded since 1.2 carry
   `gripHrClean`; a crash-recovery snapshot carries it too, so a ride interrupted under 1.1 is saved unmarked and cleaned
   by the next run. The demo bike's teb6 grips copy the console. UX §7.22; CONTRACT_CHANGES §2.1, §4 (ride record and
-  streams), §3.1 (snapshot), the stats shape.
+  streams), §3.1 (snapshot), the stats shape. **2.10.6** (the rider: "still displays transition values"; real rides
+  showed why): the console also starts from other values than 72, steps by 2 as well as 3, goes down too and
+  sometimes back and forth first. New rules: every contact is measuring from its first value; a step of 2–3 (or up to
+  6 between two samples) either way keeps it measuring; it settles on a change of 1 bpm, a jump up, a value held 4 s
+  once it moved, or a first value held 8 s (never 72); any fall of more than 6 at once starts a new count (not only to
+  78 or less). `startMax` is gone. The mark is versioned: `GRIP_CLEAN_VERSION` 2 (`gripCleanLevel`: true = 1), so rides
+  cleaned or recorded with 1.2's rules are cleaned once more; new rides carry 2. `RideRecorder({ gripWarmup: false })`
+  (and `restore`) skips the filter — for tests that are not about the grips only.
 - **D20 Workouts: one shared model (1.3).** Guided workouts, your own workouts, training plans and the coach pick
   all work on the same **Workout** (`js/core/workouts.js`, pure, no copy: library names and notes are the strings.js
   keys `wo.<id>.name|note`, resolved with the `t` passed in): steps with a kind, seconds, a knob level or an offset

@@ -17,7 +17,7 @@ import {
 } from './metrics.js';
 import { resolveSources } from './sources.js';
 import { SLOT_KEYS, assignSlots } from './slots.js';
-import { GripHrFilter } from './grip-hr.js';
+import { GRIP_CLEAN_VERSION, GripHrFilter, gripCleanLevel } from './grip-hr.js';
 import { resolveWorkout, validateWorkout, workoutSec } from '../core/workouts.js';
 import { advanceRun, createRun, runView } from './workout-run.js';   // 1.3 guided workouts (UX §7.24, D20)
 import { ALERT_RULES, alertCrossing, alertLapConfig } from './alerts.js';   // 2.10.0 alerts that start a lap
@@ -261,7 +261,7 @@ function newRide(cfg, t0, goal) {
     laps: [{ index: 1, startIdx: 0, endIdx: null, startT: 0 }],
     lapMoving: 0,
     movingAll: 0,                     // 2.10.0: moving seconds of the whole ride (the alerts' clock, for alert laps)
-    gripHrClean: true,                // 1.2: grip heart rate recorded without the console's count-up (D19)
+    gripHrClean: GRIP_CLEAN_VERSION,  // 1.2, 2.10.6: grip heart rate recorded without the console's warm-up (D19)
     pending: [],                      // stopped ticks a pending auto-pause may still drop (≤ 2)
     goal,
     band: zoneBand(goal, cfg.ftp),
@@ -433,7 +433,9 @@ function rideFromSnapshot(s, now) {
     rolling: newRolling(streams.power),
     hrSeen: s.hrSeenThisRide === true,
     hrUsed: { strap: used.strap === true, grips: used.grips === true },
-    gripHrClean: s.gripHrClean === true,   // a snapshot from before 1.2 holds count-up seconds: the cleanup does it
+    // a snapshot from an older app holds warm-up seconds its rules let through: saved with its own mark, the cleanup
+    // does the rest (none before 1.2, true for 1.2's rules)
+    gripHrClean: gripCleanLevel(s.gripHrClean) > 0 ? s.gripHrClean : false,
   });
   ride.lapMoving = movingFrom(ride, ride.laps[ride.laps.length - 1].startIdx);
   ride.movingAll = movingFrom(ride, 0);
@@ -464,6 +466,7 @@ export class RideRecorder extends Emitter {
   #hrmConnected = false;
   #buf = newBuffers();
   #gripHr = new GripHrFilter();       // 1.2: the console's count-up at each new grip contact is not a reading (D19)
+  #gripWarmup = true;                 // 2.10.6: false only in tests that are not about the grips
   #counters = newCounters();
   #lastBikeAt = null;
   #cursor;                            // epoch ms: start of the next tick to process
@@ -487,8 +490,13 @@ export class RideRecorder extends Emitter {
   /**
    * @param {{ now?: () => number, getSettings?: () => object }} [opts] clock (epoch ms) and current Settings
    */
-  constructor({ now = Date.now, getSettings = () => DEFAULT_SETTINGS } = {}) {
+  /**
+   * @param {{ now?: () => number, getSettings?: () => object, gripWarmup?: boolean }} [opts] gripWarmup (2.10.6): false
+   *   takes every bike heart-rate value as a reading, with no console warm-up (D19) — for tests about something else
+   */
+  constructor({ now = Date.now, getSettings = () => DEFAULT_SETTINGS, gripWarmup = true } = {}) {
     super();
+    this.#gripWarmup = gripWarmup !== false;
     this.#now = typeof now === 'function' ? now : Date.now;
     this.#getSettings = typeof getSettings === 'function' ? getSettings : () => DEFAULT_SETTINGS;
     this.#cursor = this.#clock();
@@ -578,7 +586,8 @@ export class RideRecorder extends Emitter {
       if (!isNum(reading[field])) continue;
       this.#seen[field] = true;
       let v = GATES[field](reading[field]);
-      if (field === 'heartRate' && v !== null) v = this.#gripHr.push(v, at);   // null while the console counts up
+      // null while the console moves towards the pulse
+      if (field === 'heartRate' && v !== null && this.#gripWarmup) v = this.#gripHr.push(v, at);
       if (!first && v !== null) pushSorted(this.#buf[name], at, v);
     }
     // The grips were let go (the console's 0 bpm: hrContact 0): no grip value from now on, not 5 s later, and
@@ -919,8 +928,8 @@ export class RideRecorder extends Emitter {
    * @param {{ now?: () => number, getSettings?: () => object, pauseReason?: 'manual'|'auto'|'disconnect' }} [opts]
    * @returns {RideRecorder}
    */
-  static restore(snapshot, { now, getSettings, pauseReason = 'manual' } = {}) {
-    const rec = new RideRecorder({ now, getSettings });
+  static restore(snapshot, { now, getSettings, pauseReason = 'manual', gripWarmup = true } = {}) {
+    const rec = new RideRecorder({ now, getSettings, gripWarmup });
     rec.loadSnapshot(snapshot, { pauseReason });
     return rec;
   }
@@ -1561,7 +1570,7 @@ export class RideRecorder extends Emitter {
       levels: cfg.levels,
       achievements: [],
       autoFinished,
-      ...(ride.gripHrClean === true ? { gripHrClean: true } : {}),   // 1.2 (D19): the cleanup skips it
+      ...(gripCleanLevel(ride.gripHrClean) > 0 ? { gripHrClean: ride.gripHrClean } : {}),   // D19: the cleanup's mark
       schema: 2,
     };
     if (cfg.sources.power === 'estimate') out.powerModel = POWER_MODEL_ID;
