@@ -160,9 +160,22 @@ const ROWS_2_13 = Object.freeze({
   'tree-pose': ['Tree pose', 'none', 'time', true, 'front', [2, [30, 60], 15]],
   'seated-forward-fold': ['Seated forward fold', 'mat', 'time', false, 'side', [2, [30, 60], 15]],
 });
-const IDS_2_13 = Object.freeze(Object.keys(ROWS_2_13));
+/** 2.13.3 (UX §9.51): the Pilates moves — timed loops, slow reps and holds. */
+const PILATES_2_13 = Object.freeze({
+  'the-hundred': ['The hundred', 'mat', 'time', false, 'side', [1, [30, 100], 30]],
+  'roll-up': ['Roll-up', 'mat', 'reps', false, 'side', [2, [5, 8], 30]],
+  'single-leg-stretch': ['Single-leg stretch', 'mat', 'reps', true, 'side', [2, [8, 10], 30]],
+  'double-leg-stretch': ['Double-leg stretch', 'mat', 'reps', false, 'side', [2, [6, 10], 30]],
+  teaser: ['Teaser', 'mat', 'time', false, 'side', [3, [10, 30], 30]],
+  swimming: ['Swimming', 'mat', 'time', false, 'side', [2, [20, 40], 30]],
+  'side-lying-leg-lift': ['Side-lying leg lift', 'mat', 'reps', true, 'front', [2, [10, 15], 30]],
+  'spine-stretch-forward': ['Spine stretch forward', 'mat', 'time', false, 'side', [2, [30, 45], 15]],
+});
+const IDS_PILATES = Object.freeze(Object.keys(PILATES_2_13));
+const IDS_YOGA = Object.freeze(Object.keys(ROWS_2_13));
+const IDS_2_13 = Object.freeze([...IDS_YOGA, ...IDS_PILATES]);
 /** Every catalogue row of PLAN §8.4 so far, and 2.12's and 2.13's. */
-const PLAN_ROWS = Object.freeze({ ...PLAN_2_0, ...PLAN_2_1, ...PLAN_2_8, ...ROWS_2_12, ...ROWS_2_13 });
+const PLAN_ROWS = Object.freeze({ ...PLAN_2_0, ...PLAN_2_1, ...PLAN_2_8, ...ROWS_2_12, ...ROWS_2_13, ...PILATES_2_13 });
 
 /** The 2011 Compendium of Physical Activities (Ainsworth et al.), the codes the catalogue uses, with their METs. */
 const COMPENDIUM_2011 = Object.freeze({
@@ -175,6 +188,7 @@ const COMPENDIUM_2011 = Object.freeze({
   '02054': 3.5,   // resistance (weight) training, multiple exercises, 8-15 repetitions at varied resistance
   '02101': 2.3,   // stretching, mild
   '02150': 2.5,   // yoga, Hatha
+  '02105': 3.0,   // pilates, general
   '12025': 8.0,   // running: jogging, in place
 });
 const MET_CODE = Object.freeze({
@@ -202,6 +216,8 @@ const MET_CODE = Object.freeze({
   ...Object.fromEntries(Object.keys(ROWS_2_12).map((id) => [id, '02101'])),
   // 2.13.2: the yoga poses are Hatha yoga
   ...Object.fromEntries(Object.keys(ROWS_2_13).map((id) => [id, '02150'])),
+  // 2.13.3: the Pilates moves
+  ...Object.fromEntries(Object.keys(PILATES_2_13).map((id) => [id, '02105'])),
 });
 
 /** The load kind each equipment kind gives (PLAN §3.2). */
@@ -349,20 +365,21 @@ test('a figure id each — the exercise\'s own id, the figure helpers\' pose id 
   // 3–4 s a rep — but a kettlebell swing and a side step take 2 s, and the slow mobility reps 6 s
   const cycle = (id) => { const { down, up, hold } = exerciseById(id).tempo; return [down, up, hold]; };
   const HOLDS = ['wall-sit', 'plank', 'side-plank', 'kneeling-hip-flexor-stretch', 'hamstring-stretch', ...IDS_2_12,
-    ...IDS_2_13];
-  const LOOPS = ['mountain-climber', 'jumping-jack', 'high-knees', 'farmer-carry']; // 2.8.1: a carry walks at ~2 steps/s
+    ...IDS_YOGA, 'teaser', 'spine-stretch-forward'];
+  // 2.8.1: a carry walks at ~2 steps/s; 2.13.3: the hundred pumps and swimming flutters
+  const LOOPS = ['mountain-climber', 'jumping-jack', 'high-knees', 'farmer-carry', 'the-hundred', 'swimming'];
   for (const id of HOLDS) assert.deepEqual(cycle(id), [0, 0, 3], id);
   for (const id of LOOPS) assert.deepEqual(cycle(id), [0.5, 0.5, 0], id);
   assert.deepEqual(CATALOGUE.filter((x) => x.mode === 'time').map((x) => x.id).sort(), [...HOLDS, ...LOOPS].sort(),
     'a timed exercise is a hold or a cardio loop');
   const OWN_PACE = Object.freeze({ 'kettlebell-swing': 2, 'banded-lateral-walk': 2, 'cat-cow-stretch': 6,
-    'worlds-greatest-stretch': 6 });
+    'worlds-greatest-stretch': 6, 'roll-up': 6 });
   for (const x of CATALOGUE.filter((e) => e.mode === 'reps')) {
     const s = x.tempo.down + x.tempo.up + x.tempo.hold;
     const [lo, hi] = Object.hasOwn(OWN_PACE, x.id) ? [OWN_PACE[x.id], OWN_PACE[x.id]] : [3, 4];
     assert.ok(s >= lo && s <= hi && x.tempo.up > 0 && x.tempo.down > 0, `${x.id}: ${s} s a rep`);
   }
-  assert.ok(Object.keys(OWN_PACE).every((id) => exerciseById(id).since === '2.1'), 'every 2.0 rep takes 3–4 s');
+  assert.ok(Object.keys(OWN_PACE).every((id) => ['2.1', '2.13'].includes(exerciseById(id).since)), 'every 2.0 rep takes 3–4 s');
   assert.deepEqual(cycle('bodyweight-squat'), [2, 1, 0], 'PLAN §8.1: a squat is 2 s down, 1 s up');
   assert.deepEqual(cycle('bird-dog'), [1, 1, 2], 'research: a 2 s hold');
   // 2.1, as the tips say: a pause at the top of a calf raise, the two-second squeeze of the mini-band bridge, 8–10
@@ -391,7 +408,7 @@ test('a MET each, from the 2011 Compendium of Physical Activities (the code of e
     ['mountain-climber', 'jumping-jack', 'high-knees', 'burpee', 'kettlebell-swing', 'jump-squat']);
   assert.ok(CATALOGUE.filter((x) => x.load === 'band').every((x) => MET_CODE[x.id] === '02054'));
   assert.deepEqual(CATALOGUE.filter((x) => x.pattern === 'stretch' && !IDS_2_13.includes(x.id)).map((x) => MET_CODE[x.id]),
-    Array(18).fill('02101'), 'the stretches; the yoga poses are yoga');
+    Array(18).fill('02101'), 'the stretches; the yoga poses are yoga, the spine stretch Pilates');
   assert.deepEqual(CATALOGUE.filter((x) => x.load === 'weight').map((x) => `${x.id} ${MET_CODE[x.id]}`), [
     'goblet-squat 02052', 'dumbbell-romanian-deadlift 02054', 'one-arm-dumbbell-row 02054',
     'dumbbell-floor-press 02054', 'standing-dumbbell-press 02054', 'bicep-curl 02054', 'kettlebell-swing 02040',
@@ -408,7 +425,7 @@ test('a MET each, from the 2011 Compendium of Physical Activities (the code of e
 test('patterns feed the counting policy: cardio and stretches never make a strength day (js/core/activity.js)', () => {
   assert.deepEqual(CATALOGUE.filter((x) => NON_STRENGTH_PATTERNS.includes(x.pattern)).map((x) => x.id),
     ['mountain-climber', 'jumping-jack', 'high-knees', 'burpee', 'cat-cow-stretch', 'worlds-greatest-stretch',
-      'kneeling-hip-flexor-stretch', 'hamstring-stretch', ...IDS_2_12, ...IDS_2_13]);
+      'kneeling-hip-flexor-stretch', 'hamstring-stretch', ...IDS_2_12, ...IDS_YOGA, 'spine-stretch-forward']);
   const sets = ['jumping-jack', 'wall-sit', 'push-up', 'high-knees', 'mountain-climber', 'plank']
     .map((ex) => ({ ex, status: 'done' }));
   const record = { id: 's1764090000000', kind: 'strength', schema: 3, startedAt: 1764090000000, source: 'timer',
@@ -514,7 +531,7 @@ test('2.1: the body areas are the research\'s (checker fix: the floor press work
   assert.deepEqual(withArea('back'), ['bird-dog', 'band-pull-apart', 'banded-row', 'cat-cow-stretch',
     'worlds-greatest-stretch', 'one-arm-dumbbell-row', 'superman', 'prone-y-raise', 'banded-face-pull',
     'banded-lat-pulldown', 'knees-to-chest', 'lying-spinal-twist', 'upper-back-stretch', 'childs-pose', 'cobra',
-    'seated-forward-fold']);
+    'seated-forward-fold', 'roll-up', 'swimming', 'spine-stretch-forward']);
 });
 
 // ---- lookups ---------------------------------------------------------------------------------------------------------
@@ -603,10 +620,11 @@ test('searchExercises: every word, case- and accent-blind, spaces and dashes ign
   assert.deepEqual(ids('romanian'), ['dumbbell-romanian-deadlift', 'single-leg-romanian-deadlift']);
   assert.deepEqual(ids('bridge mini band'), ['banded-glute-bridge']);
   assert.deepEqual(ids('worlds'), ['worlds-greatest-stretch']);
-  assert.deepEqual(ids('stretch'), ['bent-knee-calf-stretch', 'figure-four-stretch', 'hamstring-stretch',
-    'it-band-stretch', 'knee-to-wall-stretch', 'kneeling-hip-flexor-stretch', 'kneeling-shin-stretch', 'knees-to-chest',
-    'neck-side-stretch', 'seated-hamstring-stretch', 'side-lunge-stretch', 'standing-quad-stretch', 'upper-back-stretch',
-    'wall-calf-stretch', 'wall-chest-stretch', 'worlds-greatest-stretch']);
+  assert.deepEqual(ids('stretch'), ['bent-knee-calf-stretch', 'double-leg-stretch', 'figure-four-stretch',
+    'hamstring-stretch', 'it-band-stretch', 'knee-to-wall-stretch', 'kneeling-hip-flexor-stretch', 'kneeling-shin-stretch',
+    'knees-to-chest', 'neck-side-stretch', 'seated-hamstring-stretch', 'side-lunge-stretch', 'single-leg-stretch',
+    'spine-stretch-forward', 'standing-quad-stretch', 'upper-back-stretch', 'wall-calf-stretch', 'wall-chest-stretch',
+    'worlds-greatest-stretch']);
   const PUSH_UPS = ['incline-push-up', 'knee-push-up', 'pike-push-up', 'push-up'];
   assert.deepEqual(ids('PUSH'), PUSH_UPS);
   assert.deepEqual(ids('pushup'), PUSH_UPS);
@@ -665,7 +683,7 @@ const EX_KEYS = Object.freeze(['name', 'cue.1', 'cue.2', 'cue.3', 'voice']);
 /** The library of 2.0, in its order (2.1's: tests/exercises-2-1.mjs WORKOUTS_2_1), and 2.12's. */
 const LIBRARY_2_0 = Object.freeze(['st-7min', 'st-full-body', 'st-core-10', 'st-band-upper']);
 const LIBRARY_2_12 = Object.freeze(['st-stretch-ride']);
-const LIBRARY_2_13 = Object.freeze(['st-yoga-flow']);
+const LIBRARY_2_13 = Object.freeze(['st-yoga-flow', 'st-pilates-core']);
 
 /** Every key the 2.0 F1 block must hold, in its order. */
 function f1Keys() {
@@ -801,7 +819,7 @@ test('copy per exercise: the name of PLAN §8.4, three tips of at most 70 charac
     ['push-ups', 'squats', 'plank', 'chair dips']);
   const holds = CATALOGUE.filter((x) => x.mode === 'time' && x.tempo.down === 0 && x.tempo.up === 0).map((x) => x.id);
   assert.deepEqual(holds, ['wall-sit', 'plank', 'side-plank', 'kneeling-hip-flexor-stretch', 'hamstring-stretch',
-    ...IDS_2_12, ...IDS_2_13]);
+    ...IDS_2_12, ...IDS_YOGA, 'teaser', 'spine-stretch-forward']);
   for (const x of CATALOGUE) {
     const voice = STRINGS[`ex.${x.id}.voice`];
     if (holds.includes(x.id)) assert.doesNotMatch(voice, /s$/, `${x.id}: a hold is spoken in the singular`);
@@ -835,7 +853,7 @@ test('copy of the library, the equipment, the bands and the areas', () => {
     'st-band-upper': 'Band upper body', 'st-legs': 'Legs and glutes', 'st-band-lower': 'Band lower body',
     'st-dumbbell': 'Dumbbell full body', 'st-kettlebell': 'Kettlebell 15', 'st-warmup': 'Warm-up before riding',
     'st-stretch': 'Stretch after riding', 'st-stretch-ride': 'Full stretch after a ride',
-    'st-yoga-flow': 'Yoga flow' };
+    'st-yoga-flow': 'Yoga flow', 'st-pilates-core': 'Pilates core' };
   assert.deepEqual(STRENGTH_LIBRARY.map((w) => w.id), Object.keys(names));
   for (const w of STRENGTH_LIBRARY) {
     assert.equal(STRINGS[`sw.${w.id}.name`], names[w.id], w.id);
@@ -930,6 +948,11 @@ const PLAN_3_5 = Object.freeze({
     items: 'cat-cow-stretch 10 · childs-pose 1:00 · downward-dog 1:00 · cobra 0:45 · chair-pose 0:45 · '
       + 'warrior-two 1:00 each side · triangle-pose 1:00 each side · tree-pose 1:00 each side · '
       + 'seated-forward-fold 1:30 · childs-pose 1:30' }] },
+  // 2.13.3: Pilates core, two rounds of the mat moves
+  'st-pilates-core': { intensity: 'steady', minutes: 15, equipment: ['mat'], blocks: [{ format: 'circuit', rounds: 2,
+    between: 15, roundRest: 60,
+    items: 'the-hundred 0:50 · roll-up 6 · single-leg-stretch 8 each side · double-leg-stretch 8 · swimming 0:30 · '
+      + 'side-lying-leg-lift 10 each side · teaser 0:20 · spine-stretch-forward 0:30' }] },
 });
 
 test('STRENGTH_LIBRARY: the ten workouts — 2.0\'s four, then 2.1\'s six — exactly as PLAN §3.5 lists them', () => {
@@ -1121,7 +1144,7 @@ function planEstimateSec(workout, { prepSec = DEFAULT_SETTINGS.strength.prepSec,
 /** The seconds behind each minute figure (PLAN §3.5's About column; 2.1's as computed, see PLAN_3_5). */
 const ESTIMATE = Object.freeze({ 'st-7min': 485, 'st-full-body': 985, 'st-core-10': 580, 'st-band-upper': 1378,
   'st-legs': 1159, 'st-band-lower': 1342, 'st-dumbbell': 1804, 'st-kettlebell': 825, 'st-warmup': 233,
-  'st-stretch': 370, 'st-stretch-ride': 785, 'st-yoga-flow': 880 });
+  'st-stretch': 370, 'st-stretch-ride': 785, 'st-yoga-flow': 880, 'st-pilates-core': 892 });
 
 test('the estimate (PLAN §3.4): its worked example is 508 s; the ten workouts are about 8, 16, 10, 23, 19, 22, 30, 14, '
   + '4 and 6 min', () => {

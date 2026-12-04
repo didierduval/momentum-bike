@@ -6839,7 +6839,7 @@ plank. A proper name keeps its capital ("Romanian deadlifts"). The six library w
 characters) and a note (at most 200). Their minutes are the estimate's and never appear in the copy: Legs and glutes
 about 19 min, Band lower body about 22 min, Dumbbell full body about 30 min, Kettlebell 15 about 14 min, Warm-up before
 riding about 4 min, Stretch after riding about 6 min. The equipment, band and area words are §9.20's. (2.12 adds
-Full stretch after a ride about 13 min, §9.47; 2.13.2 Yoga flow about 15 min, §9.50.)
+Full stretch after a ride about 13 min, §9.47; 2.13.2 Yoga flow about 15 min, §9.50; 2.13.3 Pilates core about 15 min, §9.51.)
 `tests/exercises.test.mjs` checks this table against the 2.1 F1 block of `en.js` in both directions.
 
 **Exercises**
@@ -7959,6 +7959,60 @@ Hund“, „Kindhaltung“). `tests/yoga-2-13.test.mjs` checks this table agains
 | `ex.seated-forward-fold.voice` | seated forward fold |
 | `sw.st-yoga-flow.name` | Yoga flow |
 | `sw.st-yoga-flow.note` | Cat-cow, then eight yoga poses held long: child’s pose, downward dog, cobra, chair, warrior II, triangle, tree and a forward fold. A mat helps. |
+
+### 9.51 Pilates moves, Pilates core (2.13.3)
+The 8 Pilates moves of 2.13.3 in the 2.13 P1 block of `js/i18n/en.js`: the hundred and swimming (timed, the figure
+pumping or fluttering), roll-up, single-leg stretch (each side), double-leg stretch and side-lying leg lift (each side)
+as slow reps, the teaser and spine stretch forward as holds. They are the Kind row's **Pilates** chip; core work for the
+counting policy (the spine stretch a stretch), and each recommends its stretches afterwards. Spoken forms are plural
+for reps and loops ("roll-ups", "hundred pumps", "swimming kicks"), singular for the holds. `sw.st-pilates-core.*` is
+Pilates core (two rounds, about 15 min). FR *tu* (« Étirement d’une jambe », « Nage »), DE *du* (the Pilates names
+kept: „Single Leg Stretch“, „Swimming“). `tests/pilates-2-13.test.mjs` checks this table against the block.
+
+| Key | English |
+|---|---|
+| `ex.the-hundred.name` | The hundred |
+| `ex.the-hundred.cue.1` | Lie on your back, head and shoulders curled up. |
+| `ex.the-hundred.cue.2` | Legs long at about 45 degrees, or knees bent. |
+| `ex.the-hundred.cue.3` | Pump the straight arms in small beats, breathing in and out. |
+| `ex.the-hundred.voice` | hundred pumps |
+| `ex.roll-up.name` | Roll-up |
+| `ex.roll-up.cue.1` | Lie long, arms overhead. |
+| `ex.roll-up.cue.2` | Roll up one bone at a time to reach past your toes. |
+| `ex.roll-up.cue.3` | Roll back down slowly, belly drawn in. |
+| `ex.roll-up.voice` | roll-ups |
+| `ex.single-leg-stretch.name` | Single-leg stretch |
+| `ex.single-leg-stretch.cue.1` | Curl up, head and shoulders off the mat. |
+| `ex.single-leg-stretch.cue.2` | Hug one knee in while the other leg reaches long. |
+| `ex.single-leg-stretch.cue.3` | Switch legs with control, lower back down. |
+| `ex.single-leg-stretch.voice` | single-leg stretches |
+| `ex.double-leg-stretch.name` | Double-leg stretch |
+| `ex.double-leg-stretch.cue.1` | Curl up and hug both knees in. |
+| `ex.double-leg-stretch.cue.2` | Reach your arms back and your legs long at the same time. |
+| `ex.double-leg-stretch.cue.3` | Circle the arms round and hug the knees again. |
+| `ex.double-leg-stretch.voice` | double-leg stretches |
+| `ex.teaser.name` | Teaser |
+| `ex.teaser.cue.1` | Sit on your sit bones, knees bent, and lean back. |
+| `ex.teaser.cue.2` | Lift your legs long into a V, arms beside them. |
+| `ex.teaser.cue.3` | Keep your chest open and hold steady. |
+| `ex.teaser.voice` | teaser |
+| `ex.swimming.name` | Swimming |
+| `ex.swimming.cue.1` | Lie face down, arms and legs long. |
+| `ex.swimming.cue.2` | Lift your chest, arms and legs off the mat. |
+| `ex.swimming.cue.3` | Flutter opposite arm and leg in small, quick beats. |
+| `ex.swimming.voice` | swimming kicks |
+| `ex.side-lying-leg-lift.name` | Side-lying leg lift |
+| `ex.side-lying-leg-lift.cue.1` | Lie on your side, head on your lower arm. |
+| `ex.side-lying-leg-lift.cue.2` | Hips stacked, lift the top leg a little above the hip. |
+| `ex.side-lying-leg-lift.cue.3` | Lower it slowly, without rolling back. |
+| `ex.side-lying-leg-lift.voice` | side leg lifts |
+| `ex.spine-stretch-forward.name` | Spine stretch forward |
+| `ex.spine-stretch-forward.cue.1` | Sit tall, legs long and a little wider than your hips. |
+| `ex.spine-stretch-forward.cue.2` | Arms forward at shoulder height. |
+| `ex.spine-stretch-forward.cue.3` | Round forward from the head down, then stack back up. |
+| `ex.spine-stretch-forward.voice` | spine stretch forward |
+| `sw.st-pilates-core.name` | Pilates core |
+| `sw.st-pilates-core.note` | Two rounds of the mat moves: the hundred, roll-up, single- and double-leg stretch, swimming, side-lying leg lift, teaser and spine stretch. A mat helps. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

@@ -191,6 +191,20 @@ export const STRENGTH_LIBRARY = frozen([
       timed('childs-pose', 90, 5),
     ],
   }]),
+  // Pilates core: two rounds of the mat moves, 0:15 between, 1:00 between rounds; the spine stretch ends each round.
+  // About 15 min (892 s).
+  workout('st-pilates-core', 'steady', [{
+    kind: 'main', format: 'circuit', rounds: 2, roundRestSec: 60, items: [
+      timed('the-hundred', 50, 15),
+      reps('roll-up', 6, 15),
+      reps('single-leg-stretch', 8, 15, { perSide: true }),
+      reps('double-leg-stretch', 8, 15),
+      timed('swimming', 30, 15),
+      reps('side-lying-leg-lift', 10, 15, { perSide: true }),
+      timed('teaser', 20, 15),
+      timed('spine-stretch-forward', 30, 15),
+    ],
+  }]),
 ]);
 
 /**

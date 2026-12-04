@@ -3027,6 +3027,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2133.1': '8 Pilates-Übungen mit ihren Figuren: Hundred, Roll-up, Single und Double Leg Stretch, Teaser, Swimming, Beinheben in Seitenlage und Spine Stretch Forward. Tipp auf Pilates unter Workouts › Übungen; in der Bibliothek gibt es Pilates-Core, etwa 15 Minuten.',
   'rel.r2132.1': '8 Yogahaltungen mit ihren Figuren: herabschauender Hund, Kind, Kobra, Stuhl, Krieger II, Dreieck, Baum und Vorbeuge im Sitzen. Tipp auf Yoga unter Workouts › Übungen; in der Bibliothek gibt es einen Yoga-Flow von etwa 15 Minuten.',
   'rel.r2131.1': 'Danach dehnen: Jede Übung nennt die passenden Dehnungen, und beim Erstellen eines Workouts kommen sie in ein Cool-down am Ende (einzeln antippen oder Alle hinzufügen).',
   'rel.r2131.2': 'Kombi-Trainings bekommen „Dehnungen ans Ende setzen“: ein Dehn-Workout für alle Teile, die Beine einer Fahrt eingeschlossen. Nach einer Fahrt ab 20 Minuten bietet die Zusammenfassung Jetzt dehnen an.',
@@ -3816,6 +3817,8 @@ export const STRINGS = Object.freeze({
   //   S1   after.
   //   Y1   ex.downward-dog. ex.childs-pose. ex.cobra. ex.chair-pose. ex.warrior-two. ex.triangle-pose. ex.tree-pose.
   //        ex.seated-forward-fold. sw.st-yoga-flow.
+  //   P1   ex.the-hundred. ex.roll-up. ex.single-leg-stretch. ex.double-leg-stretch. ex.teaser. ex.swimming.
+  //        ex.side-lying-leg-lift. ex.spine-stretch-forward. sw.st-pilates-core.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Draußen',
   'out.lead': 'Geh, lauf oder fahr draußen. Momentum folgt dir per GPS: Strecke, Pace, Abschnitte und deine Route.',
@@ -3991,4 +3994,48 @@ export const STRINGS = Object.freeze({
   'sw.st-yoga-flow.name': 'Yoga-Flow',
   'sw.st-yoga-flow.note': 'Katze-Kuh, dann acht lang gehaltene Yogahaltungen: Kind, herabschauender Hund, Kobra, Stuhl, Krieger II, Dreieck, Baum und eine Vorbeuge. Eine Matte hilft.',
   // ── end 2.13 · Y1 ──
+  // ── 2.13 · P1 Pilates moves, Pilates core (UX §9.51) ──
+  'ex.the-hundred.name': 'The Hundred',
+  'ex.the-hundred.cue.1': 'Rückenlage, Kopf und Schultern eingerollt.',
+  'ex.the-hundred.cue.2': 'Beine lang in etwa 45 Grad, oder Knie gebeugt.',
+  'ex.the-hundred.cue.3': 'Pump mit gestreckten Armen in kleinen Schlägen und atme dabei.',
+  'ex.the-hundred.voice': 'Hundred',
+  'ex.roll-up.name': 'Roll-up',
+  'ex.roll-up.cue.1': 'Leg dich lang hin, die Arme über dem Kopf.',
+  'ex.roll-up.cue.2': 'Roll dich Wirbel für Wirbel hoch, bis über die Zehen.',
+  'ex.roll-up.cue.3': 'Roll langsam zurück, den Bauch eingezogen.',
+  'ex.roll-up.voice': 'Roll-ups',
+  'ex.single-leg-stretch.name': 'Single Leg Stretch',
+  'ex.single-leg-stretch.cue.1': 'Roll Kopf und Schultern von der Matte.',
+  'ex.single-leg-stretch.cue.2': 'Zieh ein Knie heran, das andere Bein streckt sich lang.',
+  'ex.single-leg-stretch.cue.3': 'Wechsle kontrolliert, der untere Rücken bleibt unten.',
+  'ex.single-leg-stretch.voice': 'Single Leg Stretches',
+  'ex.double-leg-stretch.name': 'Double Leg Stretch',
+  'ex.double-leg-stretch.cue.1': 'Roll dich ein und umarme beide Knie.',
+  'ex.double-leg-stretch.cue.2': 'Streck die Arme nach hinten und die Beine lang zugleich.',
+  'ex.double-leg-stretch.cue.3': 'Kreis die Arme herum und zieh die Knie wieder heran.',
+  'ex.double-leg-stretch.voice': 'Double Leg Stretches',
+  'ex.teaser.name': 'Teaser',
+  'ex.teaser.cue.1': 'Sitz auf den Sitzbeinhöckern, Knie gebeugt, lehn dich zurück.',
+  'ex.teaser.cue.2': 'Heb die Beine lang zum V, die Arme daneben.',
+  'ex.teaser.cue.3': 'Brust offen, halt die Position ruhig.',
+  'ex.teaser.voice': 'Teaser',
+  'ex.swimming.name': 'Swimming',
+  'ex.swimming.cue.1': 'Leg dich auf den Bauch, Arme und Beine lang.',
+  'ex.swimming.cue.2': 'Heb Brust, Arme und Beine von der Matte.',
+  'ex.swimming.cue.3': 'Schlag Arm und Bein gegengleich in kleinen, schnellen Bewegungen.',
+  'ex.swimming.voice': 'Swimming',
+  'ex.side-lying-leg-lift.name': 'Beinheben in Seitenlage',
+  'ex.side-lying-leg-lift.cue.1': 'Leg dich auf die Seite, den Kopf auf den unteren Arm.',
+  'ex.side-lying-leg-lift.cue.2': 'Hüften übereinander, heb das obere Bein etwas über Hüfthöhe.',
+  'ex.side-lying-leg-lift.cue.3': 'Senk es langsam, ohne nach hinten zu kippen.',
+  'ex.side-lying-leg-lift.voice': 'Beinheben in Seitenlage',
+  'ex.spine-stretch-forward.name': 'Spine Stretch Forward',
+  'ex.spine-stretch-forward.cue.1': 'Sitz aufrecht, die Beine lang und etwas breiter als die Hüfte.',
+  'ex.spine-stretch-forward.cue.2': 'Arme nach vorn auf Schulterhöhe.',
+  'ex.spine-stretch-forward.cue.3': 'Roll dich vom Kopf an nach vorn, dann Wirbel für Wirbel zurück.',
+  'ex.spine-stretch-forward.voice': 'Spine Stretch',
+  'sw.st-pilates-core.name': 'Pilates-Core',
+  'sw.st-pilates-core.note': 'Zwei Runden der Mattenübungen: Hundred, Roll-up, Single und Double Leg Stretch, Swimming, Beinheben in Seitenlage, Teaser und Spine Stretch. Eine Matte hilft.',
+  // ── end 2.13 · P1 ──
 });

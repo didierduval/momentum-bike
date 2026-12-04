@@ -3029,6 +3029,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2133.1': '8 Pilates moves with their figures: the hundred, roll-up, single- and double-leg stretch, teaser, swimming, side-lying leg lift and spine stretch forward. Tap Pilates in Workouts › Exercises; the Library has Pilates core, about 15 minutes.',
   'rel.r2132.1': '8 yoga poses with their figures: downward dog, child’s pose, cobra, chair, warrior II, triangle, tree and seated forward fold. Tap Yoga in Workouts › Exercises; the Library has a Yoga flow of about 15 minutes.',
   'rel.r2131.1': 'Stretch afterwards: each exercise’s sheet names the stretches that suit it, and building a workout offers them in a cool-down at the end (one tap each, or Add all).',
   'rel.r2131.2': 'Sessions get “Add stretches at the end”: one stretch workout from all their parts, a ride’s legs included. After a ride of 20 minutes or more, the summary offers Stretch now.',
@@ -3818,6 +3819,8 @@ export const STRINGS = Object.freeze({
   //   S1   after.
   //   Y1   ex.downward-dog. ex.childs-pose. ex.cobra. ex.chair-pose. ex.warrior-two. ex.triangle-pose. ex.tree-pose.
   //        ex.seated-forward-fold. sw.st-yoga-flow.
+  //   P1   ex.the-hundred. ex.roll-up. ex.single-leg-stretch. ex.double-leg-stretch. ex.teaser. ex.swimming.
+  //        ex.side-lying-leg-lift. ex.spine-stretch-forward. sw.st-pilates-core.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Outdoor',
   'out.lead': 'Walk, run or ride outside. Momentum follows you by GPS: distance, pace, splits and your route.',
@@ -3993,4 +3996,48 @@ export const STRINGS = Object.freeze({
   'sw.st-yoga-flow.name': 'Yoga flow',
   'sw.st-yoga-flow.note': 'Cat-cow, then eight yoga poses held long: child’s pose, downward dog, cobra, chair, warrior II, triangle, tree and a forward fold. A mat helps.',
   // ── end 2.13 · Y1 ──
+  // ── 2.13 · P1 Pilates moves, Pilates core (UX §9.51) ──
+  'ex.the-hundred.name': 'The hundred',
+  'ex.the-hundred.cue.1': 'Lie on your back, head and shoulders curled up.',
+  'ex.the-hundred.cue.2': 'Legs long at about 45 degrees, or knees bent.',
+  'ex.the-hundred.cue.3': 'Pump the straight arms in small beats, breathing in and out.',
+  'ex.the-hundred.voice': 'hundred pumps',
+  'ex.roll-up.name': 'Roll-up',
+  'ex.roll-up.cue.1': 'Lie long, arms overhead.',
+  'ex.roll-up.cue.2': 'Roll up one bone at a time to reach past your toes.',
+  'ex.roll-up.cue.3': 'Roll back down slowly, belly drawn in.',
+  'ex.roll-up.voice': 'roll-ups',
+  'ex.single-leg-stretch.name': 'Single-leg stretch',
+  'ex.single-leg-stretch.cue.1': 'Curl up, head and shoulders off the mat.',
+  'ex.single-leg-stretch.cue.2': 'Hug one knee in while the other leg reaches long.',
+  'ex.single-leg-stretch.cue.3': 'Switch legs with control, lower back down.',
+  'ex.single-leg-stretch.voice': 'single-leg stretches',
+  'ex.double-leg-stretch.name': 'Double-leg stretch',
+  'ex.double-leg-stretch.cue.1': 'Curl up and hug both knees in.',
+  'ex.double-leg-stretch.cue.2': 'Reach your arms back and your legs long at the same time.',
+  'ex.double-leg-stretch.cue.3': 'Circle the arms round and hug the knees again.',
+  'ex.double-leg-stretch.voice': 'double-leg stretches',
+  'ex.teaser.name': 'Teaser',
+  'ex.teaser.cue.1': 'Sit on your sit bones, knees bent, and lean back.',
+  'ex.teaser.cue.2': 'Lift your legs long into a V, arms beside them.',
+  'ex.teaser.cue.3': 'Keep your chest open and hold steady.',
+  'ex.teaser.voice': 'teaser',
+  'ex.swimming.name': 'Swimming',
+  'ex.swimming.cue.1': 'Lie face down, arms and legs long.',
+  'ex.swimming.cue.2': 'Lift your chest, arms and legs off the mat.',
+  'ex.swimming.cue.3': 'Flutter opposite arm and leg in small, quick beats.',
+  'ex.swimming.voice': 'swimming kicks',
+  'ex.side-lying-leg-lift.name': 'Side-lying leg lift',
+  'ex.side-lying-leg-lift.cue.1': 'Lie on your side, head on your lower arm.',
+  'ex.side-lying-leg-lift.cue.2': 'Hips stacked, lift the top leg a little above the hip.',
+  'ex.side-lying-leg-lift.cue.3': 'Lower it slowly, without rolling back.',
+  'ex.side-lying-leg-lift.voice': 'side leg lifts',
+  'ex.spine-stretch-forward.name': 'Spine stretch forward',
+  'ex.spine-stretch-forward.cue.1': 'Sit tall, legs long and a little wider than your hips.',
+  'ex.spine-stretch-forward.cue.2': 'Arms forward at shoulder height.',
+  'ex.spine-stretch-forward.cue.3': 'Round forward from the head down, then stack back up.',
+  'ex.spine-stretch-forward.voice': 'spine stretch forward',
+  'sw.st-pilates-core.name': 'Pilates core',
+  'sw.st-pilates-core.note': 'Two rounds of the mat moves: the hundred, roll-up, single- and double-leg stretch, swimming, side-lying leg lift, teaser and spine stretch. A mat helps.',
+  // ── end 2.13 · P1 ──
 });

@@ -28,11 +28,12 @@ import { POSES as A212 } from './poses-2-12-a.js';
 import { POSES as B212 } from './poses-2-12-b.js';
 import { POSES as C212 } from './poses-2-12-c.js';
 import { POSES as D212 } from './poses-2-12-d.js';
+import { POSES as E212 } from './poses-2-12-e.js';
 
 /** Every pose definition of 2.0, 2.1, 2.8 and 2.12, in registry order. */
 export const POSE_DEFS = Object.freeze([...PROTO, ...FLOOR, ...MOVING, ...BAND, ...FRONT,
   ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL, ...A28, ...B28, ...C28, ...D28, ...E28, ...F28,
-  ...A212, ...B212, ...C212, ...D212]);
+  ...A212, ...B212, ...C212, ...D212, ...E212]);
 
 let compiled = null;
 

@@ -89,10 +89,43 @@ export const CHECKS = Object.freeze({
   'seated-forward-fold': { floorY: MAT, ranges: { hip: [-30, 150] },
     measures: { heelsOnMat: (s) => heelGap(s, 'N', MAT), handsToFeet: (s) => s.P.ankleN[0] - s.P.fistN[0] },
     hold: { at: 0, kneeN: [-1, 1], kneeF: [-1, 1], trunk: [28, 40], heelsOnMat: [-0.4, 0.4], handsToFeet: [-4, 6] } },
+  // ── 2.13.3 group E: Pilates ──
+  'the-hundred': { floorY: MAT, fixed: ['pelvisC'], measures: { handsUp: (s) => s.P.wristN[1] - MAT },
+    all: { spine: [36, 40], kneeN: [-1, 1], hipN: [35, 45], handsUp: [2, 25] },
+    low: { at: 0.03, shN: [15, 25] }, high: { at: 0.53, shN: [25, 35] } },
+  'roll-up': { floorY: MAT, fixed: ['pelvisC'], ranges: { sh: [-185, 185] },
+    measures: { handsPastKnees: (s) => s.P.fistN[0] - s.P.kneeN[0], headOnMat: (s) => s.P.crown[1] - MAT },
+    all: { kneeN: [-1, 1] }, flat: { at: 0.03, spine: [-1, 1], headOnMat: [0, 10] },
+    fold: { at: 0.47, spine: [25, 35], handsPastKnees: [5, 40] } },
+  'single-leg-stretch': { floorY: MAT, fixed: ['pelvisC'],
+    all: { spine: [36, 40], hipN: [110, 120], kneeN: [100, 110] },
+    in: { at: 0.03, kneeF: [100, 110] }, out: { at: 0.4, kneeF: [-1, 1], hipF: [30, 45] } },
+  'double-leg-stretch': { floorY: MAT, fixed: ['pelvisC'], ranges: { sh: [-185, 185] },
+    measures: { armsBack: (s) => s.P.sho[0] - s.P.fistN[0] },
+    all: { spine: [36, 40] }, in: { at: 0.03, kneeN: [100, 120], armsBack: [-40, 0] },
+    out: { at: 0.4, kneeN: [-1, 1], hipN: [30, 45], armsBack: [20, 40] } },
+  teaser: { floorY: MAT, measures: { feetUp: (s) => s.P.ankleN[1] - MAT, armsAlongLegs: (s) => Math.abs(s.A.uarmN - s.A.thighN) },
+    hold: { at: 0, spine: [5, 10], kneeN: [-1, 1], hipN: [105, 125], feetUp: [30, 50], armsAlongLegs: [0, 10] } },
+  swimming: { floorY: MAT, fixed: ['pelvisC'], spine: [-17, -15], ranges: { ankle: [-90, 45] },
+    a: { at: 0, hipF: [-19, -16], hipN: [-7, -5] }, b: { at: 0.5, hipN: [-19, -16], hipF: [-7, -5] } },
+  // lying on its side in a front view: the foot's pitch and the bottom arm read past the standing ranges
+  'side-lying-leg-lift': { floorY: MAT, fixed: ['hipF'], ranges: { ankle: [-180, 180], sh: [-185, 185] },
+    all: { kneeN: [-1, 1], hipF: [-1, 1], spine: [-1, 1] },
+    down: { at: 0.03, hipN: [-1, 1] }, up: { at: 0.4, hipN: [34, 38] } },
+  'spine-stretch-forward': { floorY: MAT,
+    measures: { armsLevel: (s) => s.P.fistN[1] - s.P.sho[1], heelsOnMat: (s) => heelGap(s, 'N', MAT) },
+    hold: { at: 0, spine: [30, 40], kneeN: [-1, 1], armsLevel: [-8, 4], heelsOnMat: [-0.4, 0.4] } },
 });
 
 /** Seconds each moving figure shows: [start → end, held at the end, end → start]; a hold shows [0, 3, 0]. */
-export const LOOP = Object.freeze({});
+export const LOOP = Object.freeze({
+  'the-hundred': [0.5, 0, 0.5],          // a pump a second (timed: it loops like the cardio moves)
+  'roll-up': [3, 0, 3],                  // roll up slowly, roll down slowly
+  'single-leg-stretch': [1, 1, 1],       // reach the leg out, hold, back in
+  'double-leg-stretch': [1, 1, 2],       // stretch out long, hold, hug back in slowly
+  swimming: [0.5, 0, 0.5],               // a flutter each half second (timed)
+  'side-lying-leg-lift': [1.5, 0, 1.5],  // lift and lower as slowly
+});
 
 /** The limb whose stretch names an each-side figure's side: 'N' (its right) or 'F' (its left), read from the drawing. */
 export const WORKING = Object.freeze({
@@ -121,6 +154,9 @@ export const WORKING = Object.freeze({
   'warrior-two': (at) => (at(0).J.kneeN > 60 && Math.abs(at(0).J.kneeF) < 2 ? 'N' : 'F'),
   'triangle-pose': (at) => (at(0).P.fistN[1] < at(0).P.fistF[1] ? 'N' : 'F'),
   'tree-pose': (at) => (Math.abs(at(0).J.kneeN) < 2 ? 'N' : 'F'),
+  // 2.13.3 Pilates: the knee held in while the other leg reaches; the top leg that lifts
+  'single-leg-stretch': (at) => (at(0.4).J.kneeN > 90 && at(0.4).J.kneeF < 5 ? 'N' : 'F'),
+  'side-lying-leg-lift': (at) => (at(0.4).P.ankleN[1] > at(0.4).P.ankleF[1] + 10 ? 'N' : 'F'),
 });
 
 const ids = Object.keys(CHECKS);

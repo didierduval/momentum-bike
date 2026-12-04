@@ -24,13 +24,17 @@ test('kinds: strength, stretch, yoga, Pilates — a stretch by its pattern, your
   assert.equal(styleOf(validateOwnExercise({ id: 'cx-2', name: 'Towel row', pattern: 'pull' })), 'strength');
   for (const bad of [null, undefined, 3, 'push-up', {}]) assert.equal(styleOf(bad), 'strength', String(bad));
   // every stretch of the catalogue is the Stretch chip's, and 'mobility' first, as before
-  for (const x of CATALOGUE) assert.equal(['stretch', 'yoga'].includes(styleOf(x)), x.pattern === 'stretch', x.id);
+  for (const x of CATALOGUE.filter((e) => styleOf(e) !== 'pilates')) {
+    assert.equal(['stretch', 'yoga'].includes(styleOf(x)), x.pattern === 'stretch', x.id);
+  }
 });
 
 test('the Kind chips: only kinds in use, in STYLES order; they filter, AND with the other rows', () => {
   assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => x.since === '2.0')), ['strength'], '2.0: no row');
   assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => x.since !== '2.13')), ['strength', 'stretch']);
-  assert.deepEqual(M.catalogueStyles(CATALOGUE), ['strength', 'stretch', 'yoga'], '2.13.2: yoga');
+  assert.deepEqual(M.catalogueStyles(CATALOGUE.filter((x) => styleOf(x) !== 'pilates')), ['strength', 'stretch', 'yoga'],
+    '2.13.2: yoga');
+  assert.deepEqual(M.catalogueStyles(CATALOGUE), ['strength', 'stretch', 'yoga', 'pilates'], '2.13.3: Pilates');
   assert.deepEqual(M.catalogueStyles(null), []);
   const ids = (opts) => M.exerciseTiles(CATALOGUE, { nameOf: (x) => EN[`ex.${x.id}.name`], ...opts }).map((t) => t.id);
   const stretches = ids({ styles: ['stretch'] });
@@ -43,7 +47,8 @@ test('the Kind chips: only kinds in use, in STYLES order; they filter, AND with 
   assert.deepEqual(ids({ styles: ['stretch'], areas: ['knees'] }).sort(), ['it-band-stretch', 'knee-to-wall-stretch',
     'seated-hamstring-stretch', 'standing-quad-stretch']);
   assert.deepEqual(ids({ styles: ['stretch'], areas: ['neck'] }), ['neck-side-stretch']);
-  assert.equal(ids({ styles: ['stretch', 'strength', 'yoga'] }).length, CATALOGUE.length, 'OR within the row');
+  assert.equal(ids({ styles: ['stretch', 'strength', 'yoga', 'pilates'] }).length, CATALOGUE.length, 'OR within the row');
+  assert.equal(ids({ styles: ['pilates'] }).length, 8, '2.13.3: the Pilates moves');
   assert.equal(ids({ styles: ['yoga'] }).length, 8, '2.13.2: the yoga poses');
 });
 

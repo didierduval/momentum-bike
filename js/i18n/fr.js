@@ -3027,6 +3027,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2133.1': '8 mouvements de Pilates avec leur figure : hundred, roll-up, étirements d’une et des deux jambes, teaser, nage, élévation de jambe sur le côté et étirement du dos. Touche Pilates dans Séances › Exercices ; la Bibliothèque a Pilates gainage, environ 15 minutes.',
   'rel.r2132.1': '8 postures de yoga avec leur figure : chien tête en bas, enfant, cobra, chaise, guerrier II, triangle, arbre et pince assise. Touche Yoga dans Séances › Exercices ; la Bibliothèque a un Enchaînement de yoga d’environ 15 minutes.',
   'rel.r2131.1': 'S’étirer après : la fiche de chaque exercice nomme les étirements qui lui vont, et créer une séance les propose dans un retour au calme à la fin (un geste chacun, ou Tout ajouter).',
   'rel.r2131.2': 'Les enchaînements ont « Ajouter des étirements à la fin » : une séance d’étirements pour toutes leurs parties, les jambes d’une sortie comprises. Après une sortie de 20 minutes ou plus, le résumé propose S’étirer maintenant.',
@@ -3816,6 +3817,8 @@ export const STRINGS = Object.freeze({
   //   S1   after.
   //   Y1   ex.downward-dog. ex.childs-pose. ex.cobra. ex.chair-pose. ex.warrior-two. ex.triangle-pose. ex.tree-pose.
   //        ex.seated-forward-fold. sw.st-yoga-flow.
+  //   P1   ex.the-hundred. ex.roll-up. ex.single-leg-stretch. ex.double-leg-stretch. ex.teaser. ex.swimming.
+  //        ex.side-lying-leg-lift. ex.spine-stretch-forward. sw.st-pilates-core.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Dehors',
   'out.lead': 'Marche, cours ou roule dehors. Momentum te suit par GPS : distance, allure, tronçons et ton parcours.',
@@ -3991,4 +3994,48 @@ export const STRINGS = Object.freeze({
   'sw.st-yoga-flow.name': 'Enchaînement de yoga',
   'sw.st-yoga-flow.note': 'Chat-vache, puis huit postures tenues longtemps : enfant, chien tête en bas, cobra, chaise, guerrier II, triangle, arbre et pince. Un tapis aide.',
   // ── end 2.13 · Y1 ──
+  // ── 2.13 · P1 Pilates moves, Pilates core (UX §9.51) ──
+  'ex.the-hundred.name': 'Le hundred',
+  'ex.the-hundred.cue.1': 'Sur le dos, tête et épaules enroulées.',
+  'ex.the-hundred.cue.2': 'Jambes tendues à environ 45 degrés, ou genoux pliés.',
+  'ex.the-hundred.cue.3': 'Bats des bras tendus par petites pulsations en respirant.',
+  'ex.the-hundred.voice': 'le hundred',
+  'ex.roll-up.name': 'Roll-up',
+  'ex.roll-up.cue.1': 'Allonge-toi, bras au-dessus de la tête.',
+  'ex.roll-up.cue.2': 'Enroule-toi vertèbre par vertèbre jusqu’à dépasser les orteils.',
+  'ex.roll-up.cue.3': 'Redescends lentement, ventre rentré.',
+  'ex.roll-up.voice': 'roll-ups',
+  'ex.single-leg-stretch.name': 'Étirement d’une jambe',
+  'ex.single-leg-stretch.cue.1': 'Enroule-toi, tête et épaules décollées du tapis.',
+  'ex.single-leg-stretch.cue.2': 'Ramène un genou pendant que l’autre jambe s’allonge.',
+  'ex.single-leg-stretch.cue.3': 'Change de jambe avec contrôle, bas du dos au sol.',
+  'ex.single-leg-stretch.voice': 'étirements d’une jambe',
+  'ex.double-leg-stretch.name': 'Étirement des deux jambes',
+  'ex.double-leg-stretch.cue.1': 'Enroule-toi et serre les deux genoux.',
+  'ex.double-leg-stretch.cue.2': 'Allonge les bras derrière et les jambes en même temps.',
+  'ex.double-leg-stretch.cue.3': 'Fais le tour avec les bras et ramène les genoux.',
+  'ex.double-leg-stretch.voice': 'étirements des deux jambes',
+  'ex.teaser.name': 'Teaser',
+  'ex.teaser.cue.1': 'Sur les ischions, genoux pliés, penche-toi en arrière.',
+  'ex.teaser.cue.2': 'Monte les jambes tendues en V, bras à côté.',
+  'ex.teaser.cue.3': 'Garde la poitrine ouverte et tiens la position.',
+  'ex.teaser.voice': 'teaser',
+  'ex.swimming.name': 'Nage',
+  'ex.swimming.cue.1': 'Allonge-toi sur le ventre, bras et jambes tendus.',
+  'ex.swimming.cue.2': 'Décolle la poitrine, les bras et les jambes.',
+  'ex.swimming.cue.3': 'Bats bras et jambe opposés par petits mouvements rapides.',
+  'ex.swimming.voice': 'battements de nage',
+  'ex.side-lying-leg-lift.name': 'Élévation de jambe sur le côté',
+  'ex.side-lying-leg-lift.cue.1': 'Allonge-toi sur le côté, tête sur le bras du dessous.',
+  'ex.side-lying-leg-lift.cue.2': 'Hanches empilées, lève la jambe du dessus un peu au-dessus de la hanche.',
+  'ex.side-lying-leg-lift.cue.3': 'Redescends lentement, sans basculer en arrière.',
+  'ex.side-lying-leg-lift.voice': 'élévations de jambe',
+  'ex.spine-stretch-forward.name': 'Étirement du dos vers l’avant',
+  'ex.spine-stretch-forward.cue.1': 'Assieds-toi droit, jambes tendues un peu écartées.',
+  'ex.spine-stretch-forward.cue.2': 'Bras devant à hauteur d’épaules.',
+  'ex.spine-stretch-forward.cue.3': 'Enroule-toi vers l’avant depuis la tête, puis redéroule.',
+  'ex.spine-stretch-forward.voice': 'étirement du dos',
+  'sw.st-pilates-core.name': 'Pilates gainage',
+  'sw.st-pilates-core.note': 'Deux tours des mouvements au tapis : hundred, roll-up, étirements d’une et des deux jambes, nage, élévations de jambe, teaser et étirement du dos. Un tapis aide.',
+  // ── end 2.13 · P1 ──
 });

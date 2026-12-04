@@ -446,12 +446,57 @@ export const CATALOGUE = frozen([
     dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
     tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
     easier: null, harder: null, fig: 'seated-forward-fold', view: 'side', since: '2.13' },
+  // 2.13.3: the 8 Pilates moves (the Pilates kind: STYLE_OF): mat work for the core, the back and the hips — the
+  // hundred and swimming timed loops, the teaser and the spine stretch holds, the rest slow reps; core work for the
+  // counting policy (the spine stretch a stretch); METs the Compendium's Pilates.
+  { id: 'the-hundred', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'],
+    pattern: 'core', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 1, reps: null, sec: 60, restSec: 30, range: [30, 100] },
+    tempo: { ...LOOP }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'the-hundred', view: 'side', since: '2.13' },
+  { id: 'roll-up', equip: 'none', equipAlt: [], props: ['mat'], area: ['core', 'back'],
+    pattern: 'core', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 2, reps: 6, sec: null, restSec: 30, range: [5, 8] },
+    tempo: { down: 3, up: 3, hold: 0 }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'roll-up', view: 'side', since: '2.13' },
+  { id: 'single-leg-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'],
+    pattern: 'core', mode: 'reps', perSide: true, load: 'body',
+    dose: { sets: 2, reps: 8, sec: null, restSec: 30, range: [8, 10] },
+    tempo: { down: 1, up: 1, hold: 1 }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'single-leg-stretch', view: 'side', since: '2.13' },
+  { id: 'double-leg-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'],
+    pattern: 'core', mode: 'reps', perSide: false, load: 'body',
+    dose: { sets: 2, reps: 8, sec: null, restSec: 30, range: [6, 10] },
+    tempo: { down: 2, up: 1, hold: 1 }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'double-leg-stretch', view: 'side', since: '2.13' },
+  { id: 'teaser', equip: 'none', equipAlt: [], props: ['mat'], area: ['core'],
+    pattern: 'core', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 3, reps: null, sec: 20, restSec: 30, range: [10, 30] },
+    tempo: { ...HOLD }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'teaser', view: 'side', since: '2.13' },
+  { id: 'swimming', equip: 'none', equipAlt: [], props: ['mat'], area: ['back', 'glutes', 'core'],
+    pattern: 'core', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 30, range: [20, 40] },
+    tempo: { ...LOOP }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'swimming', view: 'side', since: '2.13' },
+  { id: 'side-lying-leg-lift', equip: 'none', equipAlt: [], props: ['mat'], area: ['glutes', 'hips'],
+    pattern: 'hinge', mode: 'reps', perSide: true, load: 'body',
+    dose: { sets: 2, reps: 12, sec: null, restSec: 30, range: [10, 15] },
+    tempo: { down: 1.5, up: 1.5, hold: 0 }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'side-lying-leg-lift', view: 'front', since: '2.13' },
+  { id: 'spine-stretch-forward', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'legs'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 3.0,                                   // 02105 pilates, general
+    easier: null, harder: null, fig: 'spine-stretch-forward', view: 'side', since: '2.13' },
 ]);
 
 /** The yoga poses and Pilates moves of the catalogue by id (2.12): their kind chip. */
 const STYLE_OF = Object.freeze({
   'downward-dog': 'yoga', 'childs-pose': 'yoga', cobra: 'yoga', 'chair-pose': 'yoga', 'warrior-two': 'yoga',
   'triangle-pose': 'yoga', 'tree-pose': 'yoga', 'seated-forward-fold': 'yoga',
+  'the-hundred': 'pilates', 'roll-up': 'pilates', 'single-leg-stretch': 'pilates', 'double-leg-stretch': 'pilates',
+  teaser: 'pilates', swimming: 'pilates', 'side-lying-leg-lift': 'pilates', 'spine-stretch-forward': 'pilates',
 });
 
 /**
@@ -527,6 +572,14 @@ const AFTER = Object.freeze({
   'farmer-carry': ['neck-side-stretch', 'upper-back-stretch'],
   'kettlebell-deadlift': ['seated-hamstring-stretch', 'knees-to-chest'],
   'dumbbell-thruster': ['standing-quad-stretch', 'upper-back-stretch'],
+  // 2.13.3 Pilates
+  'the-hundred': ['knees-to-chest', 'cat-cow-stretch'],
+  'roll-up': ['knees-to-chest', 'seated-hamstring-stretch'],
+  'single-leg-stretch': ['knees-to-chest', 'kneeling-hip-flexor-stretch'],
+  'double-leg-stretch': ['knees-to-chest', 'kneeling-hip-flexor-stretch'],
+  teaser: ['knees-to-chest', 'kneeling-hip-flexor-stretch'],
+  swimming: ['knees-to-chest', 'cat-cow-stretch'],
+  'side-lying-leg-lift': ['figure-four-stretch', 'it-band-stretch'],
 });
 
 /** By body area: your own exercise (and any exercise without an AFTER row) gets its areas' stretches. */

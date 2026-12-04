@@ -200,6 +200,9 @@ export const DRAWN_SIDES = Object.freeze({
   'warrior-two': 'R',                   // the near (right) knee bent over its ankle
   'triangle-pose': 'R',                 // leans over the near (right) leg, that hand to the shin
   'tree-pose': 'L',                     // stands on its left leg, the right foot on that thigh
+  // 2.13.3 Pilates
+  'single-leg-stretch': 'R',            // the near knee held in while the far leg reaches
+  'side-lying-leg-lift': 'R',           // lying on its left side, the top (right) leg lifts
 });
 
 /**
