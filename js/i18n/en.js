@@ -3029,6 +3029,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2131.1': 'Stretch afterwards: each exercise’s sheet names the stretches that suit it, and building a workout offers them in a cool-down at the end (one tap each, or Add all).',
+  'rel.r2131.2': 'Sessions get “Add stretches at the end”: one stretch workout from all their parts, a ride’s legs included. After a ride of 20 minutes or more, the summary offers Stretch now.',
   'rel.r2130.1': 'Outdoor walks, runs and rides: Workouts › Outside. Momentum follows you by GPS: distance, pace or speed, km splits, heart rate from your strap or watch, and your steps on a walk or run.',
   'rel.r2130.2': 'Keep the screen on while you go (Pocket screen turns it black and ignores touches). If the screen turns off, Momentum stops after about a minute and joins the gap with a straight line.',
   'rel.r2130.3': 'Afterwards: your route as a line, your splits, and GPX or TCX files for Strava (Put it on Strava shows how). Outdoor minutes count toward your week.',
@@ -3812,6 +3814,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.12 · S1 ──
   // Namespaces in 2.13:
   //   O1   out.
+  //   S1   after.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Outdoor',
   'out.lead': 'Walk, run or ride outside. Momentum follows you by GPS: distance, pace, splits and your route.',
@@ -3924,4 +3927,23 @@ export const STRINGS = Object.freeze({
   'out.name.ride.night': 'Night ride outside',
   'out.name.ride.any': 'Ride outside',
   // ── end 2.13 · O1 ──
+  // ── 2.13 · S1 Stretch afterwards: the workout, the session, the ride (UX §9.49) ──
+  'after.title': 'Stretch afterwards',
+  'after.sub': 'Suggested for the exercises in this workout. They go in a cool-down at the end.',
+  'after.add': 'Add {name}',
+  'after.addAll': 'Add all',
+  'after.added': 'Added {n} stretches to the cool-down.',
+  'after.added.one': 'Added {n} stretch to the cool-down.',
+  'after.sheet': 'Stretch afterwards',
+  'after.session.title': 'Stretch at the end',
+  'after.session.sub': '{n} stretches for the parts of this session, saved as one workout of yours and added last.',
+  'after.session.sub.one': '{n} stretch for the parts of this session, saved as one workout of yours and added last.',
+  'after.session.add': 'Add stretches at the end',
+  'after.session.name': 'Stretch · {name}',
+  'after.session.added': 'Added {name} at the end.',
+  'after.session.full': 'My workouts is full: delete one to add the stretches.',
+  'after.ride.title': 'Stretch your legs',
+  'after.ride.text': 'Long holds for the legs, hips and back: {name}.',
+  'after.ride.go': 'Stretch now',
+  // ── end 2.13 · S1 ──
 });

@@ -1122,7 +1122,10 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   hints (a pair when each hand holds one), both resolved against My equipment, each minute figure the model's estimate
   (8, 16, 10, 23, 19, 22, 30, 14, 4, 6 and 13 min), checked by the same test. 2.12: each exercise has a kind,
   `styleOf()` — strength, stretch (its pattern), yoga or Pilates (listed by id) — and the area chips gain the neck, the
-  hips, the knees and the ankles.
+  hips, the knees and the ankles. 2.13.1: "stretch afterwards" — `stretchesAfter()` names 2–3 stretches per strength
+  exercise (by id; your own by its areas; a ride `RIDE_AFTER`) and `gatherStretches()` collects them legs first, used by
+  the editor's cool-down (strength-draft `stretchSuggestions`, `addStretches`) and a session's last part (combo
+  `sessionStretches`, `stretchWorkout`, saved as a workout of yours).
 - **D35 The strength engine (2.0).** **New module boundary:** the pure `js/train/strength-run.js` `StrengthRecorder`
   (states idle, running, paused, finished; phases prep, work, rest, switch, await, complete), shaped like `RideRecorder`
   (an `Emitter` with the same outbox, an injected clock, no timers of its own), ticked by app.js every 250 ms (and by a

@@ -18,7 +18,7 @@ import {
   BLOCK_FORMATS, BLOCK_KINDS, INTENSITIES, ITEM_MODES, STRENGTH_ID_RE, STRENGTH_LIMITS, newStrengthId, resolveLoads,
   validateStrengthWorkout,
 } from './strength.js';
-import { exerciseById, validateOwnExercise } from './exercises.js';
+import { exerciseById, gatherStretches, stretchesAfter, validateOwnExercise } from './exercises.js';
 import { LIBRARY_LIMITS } from './library.js';
 import { kgToLb, lbToKg } from './format.js';
 import { OPTIONS } from './settings.js';
@@ -807,6 +807,48 @@ export function appendExercise(draft, exercise, { defaults = {} } = {}) {
   const b = draft.blocks[at];
   const out = addItem(draft, at, newItem(exercise, { format: b.format, defaults, block: b }));
   return exercise.id.startsWith('cx-') ? withOwnExercise(out, exercise) : out;
+}
+
+/**
+ * The stretches to suggest after a draft (2.12.1, "Stretch afterwards"): those its exercises recommend
+ * (exercises.stretchesAfter), gathered legs first (gatherStretches), at most `max` — minus those it already holds, so
+ * "Add all" leaves none.
+ * @param {StrengthDraft} draft
+ * @param {{ max?: number }} [opts]
+ * @returns {string[]} stretch ids
+ */
+export function stretchSuggestions(draft, { max = 8 } = {}) {
+  const items = list(draft?.blocks).flatMap((b) => list(b?.items));
+  const groups = items.map((it) => stretchesAfter(exerciseOf(it?.ex, draft)));
+  const have = new Set(items.map((it) => it?.ex));
+  return gatherStretches(groups, { max }).filter((id) => !have.has(id));
+}
+
+/**
+ * The draft with stretches at its end (2.12.1): in its cool-down block, which is added (a circuit) when there is none;
+ * each stretch once, with its own dose (0:30 each side for a one-sided hold), as many as the limits take. Unknown ids
+ * and stretches the cool-down already holds are skipped; nothing to add leaves the draft as it is (the same object).
+ * @param {StrengthDraft} draft
+ * @param {string[]} ids catalogue stretches
+ * @param {{ defaults?: EditorDefaults }} [opts]
+ * @returns {StrengthDraft}
+ */
+export function addStretches(draft, ids, { defaults = {} } = {}) {
+  const xs = list(ids).map((id) => exerciseById(id)).filter((x) => x && x.pattern === 'stretch');
+  if (!isObj(draft) || !xs.length) return draft;
+  let out = list(draft.blocks).some((b) => b?.kind === 'cooldown') ? draft
+    : addBlock(draft, { kind: 'cooldown', format: 'circuit', defaults });
+  const at = out.blocks.findIndex((b) => b.kind === 'cooldown');
+  if (at < 0) return draft;
+  let added = 0;
+  for (const x of xs) {
+    const b = out.blocks[at];
+    if (b.items.some((it) => it.ex === x.id)) continue;
+    if (!canAddItem(out, at)) break;
+    out = addItem(out, at, newItem(x, { format: b.format, defaults, block: b }));
+    added += 1;
+  }
+  return added ? out : draft;
 }
 
 /**

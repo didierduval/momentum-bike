@@ -7,7 +7,12 @@
 // checks: js/core/combo.js. Writes go through ctx.library.update (kv 'library'.combos).
 
 import { t } from '../strings.js';
-import { COMBO_LIMITS, COMBO_RIDE_MINUTES, cleanComboName, duplicateCombo, movePart, putCombo, validateCombo } from '../../core/combo.js';
+import {
+  COMBO_LIMITS, COMBO_RIDE_MINUTES, cleanComboName, duplicateCombo, movePart, putCombo, sessionStretches, stretchWorkout,
+  validateCombo,
+} from '../../core/combo.js';
+import { newStrengthId } from '../../core/strength.js';
+import { isFull, putWorkout, uniqueName } from '../../core/strength-draft.js';
 import { itemOfValue } from '../../core/my-plans.js';
 import { whatSelect } from '../up-next.js';
 import { combosOf, estimateText, partMeta, partName, statusOf } from '../combo-run.js';
@@ -113,6 +118,7 @@ class ComboView {
         full ? h('p', { class: 'dq' }, this.icon('info'), h('span', null, t('combo.partsFull')))
           : h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'combo-add' },
             onClick: () => this.openAdd() }, this.icon('plus'), t('combo.add'))),
+      !full && this.afterEl(status),
       why && h('p', { class: 'dq combo-why', dataset: { fk: 'combo-why' } }, this.icon('info'),
         h('span', null, t(why))),
       h('div', { class: 'sticky-cta' },
@@ -120,6 +126,49 @@ class ComboView {
           'aria-disabled': String(!canStart), dataset: { fk: 'combo-start' }, onClick: () => this.start() },
         this.icon('play', 'ic--fill'), t('combo.start'))),
     ].filter(Boolean));
+  }
+
+  /** 2.12.1 "Stretch at the end": the stretches this session's parts recommend, as one workout of yours, last. */
+  afterEl(status) {
+    const { h } = this;
+    const ids = sessionStretches(status);
+    if (!ids.length) return null;
+    return h('section', { class: 'card combo-after', 'aria-labelledby': 'combo-after-title', dataset: { fk: 'combo-after' } },
+      h('h2', { class: 'overline', id: 'combo-after-title' }, t('after.session.title')),
+      h('p', { class: 'combo-after__sub' }, t('after.session.sub', { n: ids.length })),
+      h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'combo-after-add' },
+        onClick: () => this.addStretches(ids) }, this.icon('plus'), t('after.session.add')));
+  }
+
+  /** Save the stretches as a workout of yours (My workouts) and add it as the session's last part. */
+  async addStretches(ids) {
+    const ctx = this.ctx;
+    const tag = ctx?.lang?.locale;
+    const lang = typeof tag === 'string' && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/.test(tag) ? tag : 'en';
+    let added = null, why = null;
+    try {
+      await ctx.library.update((lib) => {
+        const mine = Array.isArray(lib.workouts) ? lib.workouts : [];
+        const c = (lib.combos ?? []).find((x) => x?.id === this.id);
+        if (!c || c.parts.length >= COMBO_LIMITS.parts) return;
+        if (isFull(mine)) { why = 'after.session.full'; return; }
+        const name = uniqueName(t('after.session.name', { name: c.name || t('combo.untitled') }), mine.map((w) => w?.name));
+        const w = stretchWorkout(ids, { id: newStrengthId(Date.now(), mine.map((x) => x?.id)), name, lang });
+        if (!w) return;
+        lib.workouts = putWorkout(mine, w);
+        const copy = structuredClone(c);
+        copy.parts.push({ type: 'strength', id: w.id });
+        copy.updatedAt = Date.now();
+        lib.combos = putCombo(lib.combos, copy).list;
+        added = w;
+      });
+    } catch (err) {
+      console.warn('[session] stretches not added', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    if (added) ctx.ui?.toast?.(t('after.session.added', { name: added.name }));
+    else if (why) ctx.ui?.toast?.(t(why), { kind: 'error' });
   }
 
   start() {

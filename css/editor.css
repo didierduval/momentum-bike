@@ -28,6 +28,10 @@ textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertica
 .sed-blocks { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .sed-add { align-self: flex-start; }
 .sed-adds { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+/* 2.12.1 Stretch afterwards: the stretches this workout's exercises recommend, a chip each (they wrap), Add all */
+.sed-after { display: grid; gap: 10px; justify-items: start; }
+.sed-after__sub { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.sed-after__chips .chip { white-space: normal; height: auto; min-height: var(--chip-h); text-align: left; }
 .sed-list-err { margin: -4px 4px 0; }
 
 /* the start of a new workout: "How should it run?" as the page */

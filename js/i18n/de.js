@@ -3027,6 +3027,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2131.1': 'Danach dehnen: Jede Übung nennt die passenden Dehnungen, und beim Erstellen eines Workouts kommen sie in ein Cool-down am Ende (einzeln antippen oder Alle hinzufügen).',
+  'rel.r2131.2': 'Kombi-Trainings bekommen „Dehnungen ans Ende setzen“: ein Dehn-Workout für alle Teile, die Beine einer Fahrt eingeschlossen. Nach einer Fahrt ab 20 Minuten bietet die Zusammenfassung Jetzt dehnen an.',
   'rel.r2130.1': 'Gehen, Laufen und Radfahren draußen: Workouts › Draußen. Momentum folgt dir per GPS: Strecke, Pace oder Tempo, Zwischenzeiten pro km, Puls von Gurt oder Uhr und deine Schritte beim Gehen oder Laufen.',
   'rel.r2130.2': 'Lass den Bildschirm dabei an (der Taschenmodus macht ihn schwarz und ignoriert Berührungen). Geht er aus, stoppt Momentum nach etwa einer Minute und verbindet die Lücke mit einer geraden Linie.',
   'rel.r2130.3': 'Danach: deine Route als Linie, deine Abschnitte und GPX- oder TCX-Dateien für Strava („Auf Strava hochladen“ zeigt, wie). Minuten draußen zählen für deine Woche.',
@@ -3810,6 +3812,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.12 · S1 ──
   // Namespaces in 2.13:
   //   O1   out.
+  //   S1   after.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Draußen',
   'out.lead': 'Geh, lauf oder fahr draußen. Momentum folgt dir per GPS: Strecke, Pace, Abschnitte und deine Route.',
@@ -3922,4 +3925,23 @@ export const STRINGS = Object.freeze({
   'out.name.ride.night': 'Radtour in der Nacht',
   'out.name.ride.any': 'Radtour',
   // ── end 2.13 · O1 ──
+  // ── 2.13 · S1 Stretch afterwards: the workout, the session, the ride (UX §9.49) ──
+  'after.title': 'Danach dehnen',
+  'after.sub': 'Passend zu den Übungen dieses Workouts. Sie kommen in ein Cool-down am Ende.',
+  'after.add': '{name} hinzufügen',
+  'after.addAll': 'Alle hinzufügen',
+  'after.added': '{n} Dehnungen zum Cool-down hinzugefügt.',
+  'after.added.one': '{n} Dehnung zum Cool-down hinzugefügt.',
+  'after.sheet': 'Danach dehnen',
+  'after.session.title': 'Am Ende dehnen',
+  'after.session.sub': '{n} Dehnungen für die Teile dieses Kombi-Trainings, als eines deiner Workouts gespeichert und ans Ende gesetzt.',
+  'after.session.sub.one': '{n} Dehnung für die Teile dieses Kombi-Trainings, als eines deiner Workouts gespeichert und ans Ende gesetzt.',
+  'after.session.add': 'Dehnungen ans Ende setzen',
+  'after.session.name': 'Dehnen · {name}',
+  'after.session.added': '{name} ans Ende gesetzt.',
+  'after.session.full': 'Meine Workouts ist voll: Lösch eines, um die Dehnungen hinzuzufügen.',
+  'after.ride.title': 'Dehn deine Beine',
+  'after.ride.text': 'Lange Dehnungen für Beine, Hüfte und Rücken: {name}.',
+  'after.ride.go': 'Jetzt dehnen',
+  // ── end 2.13 · S1 ──
 });

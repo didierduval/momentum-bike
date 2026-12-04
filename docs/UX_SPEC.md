@@ -7875,6 +7875,38 @@ steps, "{name} saved in Downloads", Rename, Delete activity and its question and
 poche », « Masquer les 200 premiers et derniers mètres »), DE *du* („Morgenlauf“, „Taschenmodus“, „Zum Entsperren
 halten“).
 
+### 9.49 Stretch afterwards: the workout, the session, the ride (2.13.1)
+Every strength exercise names the stretches recommended after it (`exercises.stretchesAfter`: 2–3 by id, your own by
+its body areas; a ride: the quads, hip flexors, hamstrings, calves, glutes, lower back and neck). The exercise sheet
+lists them under **Stretch afterwards** (a row each, opening its sheet). The workout editor shows a **Stretch
+afterwards** card under the blocks: a chip per suggested stretch (at most 8, legs first, none already in the workout)
+adds it to the cool-down at the end (made when there is none), **Add all** adds them all, and the card goes once
+nothing is left. A session's page shows **Stretch at the end** (not when a part is mostly stretches already, nor with 8
+parts): its button saves the gathered stretches as one workout of yours, "Stretch · {name}", and adds it as the last
+part. A ride's summary after 20 minutes or more of riding (not a session's part) shows **Stretch your legs** with
+Stretch now, which opens Full stretch after a ride. FR *tu* (« S’étirer après », « Tout ajouter »), DE *du* („Danach
+dehnen“, „Jetzt dehnen“).
+
+| Key | English |
+|---|---|
+| `after.title` | Stretch afterwards |
+| `after.sub` | Suggested for the exercises in this workout. They go in a cool-down at the end. |
+| `after.add` | Add {name} |
+| `after.addAll` | Add all |
+| `after.added` | Added {n} stretches to the cool-down. |
+| `after.added.one` | Added {n} stretch to the cool-down. |
+| `after.sheet` | Stretch afterwards |
+| `after.session.title` | Stretch at the end |
+| `after.session.sub` | {n} stretches for the parts of this session, saved as one workout of yours and added last. |
+| `after.session.sub.one` | {n} stretch for the parts of this session, saved as one workout of yours and added last. |
+| `after.session.add` | Add stretches at the end |
+| `after.session.name` | Stretch · {name} |
+| `after.session.added` | Added {name} at the end. |
+| `after.session.full` | My workouts is full: delete one to add the stretches. |
+| `after.ride.title` | Stretch your legs |
+| `after.ride.text` | Long holds for the legs, hips and back: {name}. |
+| `after.ride.go` | Stretch now |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with

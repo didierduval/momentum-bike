@@ -11,7 +11,8 @@
 
 import { validateWeekItem } from './settings.js';
 import { cleanPlanName, uniquePlanName } from './my-plans.js';
-import { estimateSec } from './strength.js';
+import { estimateSec, validateStrengthWorkout } from './strength.js';
+import { RIDE_AFTER, exerciseById, gatherStretches, stretchesAfter } from './exercises.js';
 import { workoutGoal, workoutSec } from './workouts.js';
 
 /** Caps and ranges. */
@@ -186,6 +187,49 @@ export function comboStatus(combo, lookups = {}, opts = {}) {
   else if (parts.length < COMBO_LIMITS.minParts) why = 'tooFew';
   else if (sec > COMBO_LIMITS.maxSec) why = 'tooLong';
   return { sec, count: parts.length, why, parts };
+}
+
+// ---- stretch at the end (2.12.1) ----------------------------------------------------------------------------------
+
+/** A strength workout's items, every block's. */
+const itemsOf = (w) => (Array.isArray(w?.blocks) ? w.blocks.flatMap((b) => (Array.isArray(b?.items) ? b.items : [])) : []);
+/** An item's exercise: the catalogue's, else the workout's own. */
+const exOf = (it, w) => exerciseById(it?.ex) ?? (Array.isArray(w?.exercises) ? w.exercises.find((x) => x?.id === it?.ex) : null)
+  ?? null;
+
+/**
+ * The stretches to suggest at the end of a session (2.12.1, "Add stretches at the end"): a ride or bike workout part
+ * asks for exercises.RIDE_AFTER, a strength part for what its exercises recommend (stretchesAfter), gathered legs first,
+ * at most `max`. None when a strength part is mostly stretches already (the session stretches) or nothing asks.
+ * @param {{ parts?: object[] }} status comboStatus()
+ * @param {{ max?: number }} [opts]
+ * @returns {string[]} stretch ids
+ */
+export function sessionStretches(status, { max = 8 } = {}) {
+  const parts = Array.isArray(status?.parts) ? status.parts : [];
+  const stretching = (w) => itemsOf(w).length > 0
+    && itemsOf(w).filter((it) => exOf(it, w)?.pattern === 'stretch').length * 2 >= itemsOf(w).length;
+  if (parts.some((p) => p?.kind === 'strength' && stretching(p.workout))) return [];
+  const groups = parts.flatMap((p) => (p?.kind === 'strength'
+    ? itemsOf(p.workout).map((it) => stretchesAfter(exOf(it, p.workout)))
+    : p?.kind === 'bike' ? [RIDE_AFTER] : []));
+  return gatherStretches(groups, { max });
+}
+
+/**
+ * A strength workout of your own holding stretches (2.12.1): one circuit, each stretch at its usual hold (each side
+ * for a one-sided one) or its reps, 0:10 between, easy; null when nothing valid is left.
+ * @param {string[]} ids catalogue stretches
+ * @param {{ id: string, name: string, note?: string, lang?: string }} opts
+ * @returns {object|null} a StrengthWorkout (source 'custom')
+ */
+export function stretchWorkout(ids, { id, name, note = '', lang = 'en' } = {}) {
+  const items = (Array.isArray(ids) ? ids : []).map((x) => exerciseById(x)).filter((x) => x?.pattern === 'stretch')
+    .map((x) => ({ ex: x.id, mode: x.mode, reps: x.mode === 'reps' ? x.dose.reps : null,
+      sec: x.mode === 'time' ? x.dose.sec : null, sets: 1, restSec: 10, load: null, perSide: x.perSide }));
+  if (!items.length) return null;
+  return validateStrengthWorkout({ id, name, note, lang, source: 'custom', intensity: 'easy',
+    blocks: [{ kind: 'main', format: 'circuit', rounds: 1, roundRestSec: 0, items }], exercises: [] });
 }
 
 /**

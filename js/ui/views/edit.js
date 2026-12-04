@@ -446,7 +446,8 @@ class EditView {
         D.canAddBlock(d, 'main') && h('button', { class: 'btn btn--ghost btn--sm sed-add', type: 'button',
           dataset: { fk: 'add-block' }, onClick: () => this.addBlock('main') }, this.icon('plus'), t('sed.addBlock')),
         D.canAddBlock(d, 'cooldown') && h('button', { class: 'btn btn--ghost btn--sm sed-add', type: 'button',
-          dataset: { fk: 'add-cooldown' }, onClick: () => this.addBlock('cooldown') }, this.icon('plus'), t('sed.addCooldown')))]
+          dataset: { fk: 'add-cooldown' }, onClick: () => this.addBlock('cooldown') }, this.icon('plus'), t('sed.addCooldown'))),
+      this.afterEl()]
       .filter(Boolean));
     this.renderTotals();
     if (keep) {
@@ -454,6 +455,36 @@ class EditView {
       el?.focus?.({ preventScroll: false });
       el?.scrollIntoView?.({ block: 'nearest' });
     }
+  }
+
+  /**
+   * 2.12.1 "Stretch afterwards": the stretches this workout's exercises recommend (D.stretchSuggestions), each a chip
+   * that adds it to the cool-down at the end, and "Add all"; hidden when there is none left to add.
+   */
+  afterEl() {
+    const { h } = this;
+    const ids = D.stretchSuggestions(this.draft);
+    if (!ids.length) return null;
+    const name = (id) => t(`ex.${id}.name`);
+    return h('section', { class: 'card sed-after', 'aria-labelledby': 'sed-after-title', dataset: { fk: 'after' } },
+      h('h2', { class: 'overline', id: 'sed-after-title' }, t('after.title')),
+      h('p', { class: 'sed-after__sub' }, t('after.sub')),
+      h('div', { class: 'chips chips--wrap sed-after__chips' }, ids.map((id) => h('button', { class: 'chip', type: 'button',
+        'aria-label': t('after.add', { name: name(id) }), dataset: { fk: `after-${id}` },
+        onClick: () => this.addAfter([id]) }, this.icon('plus', 'ic--sm'), name(id)))),
+      ids.length > 1 && h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'after-all' },
+        onClick: () => this.addAfter(ids) }, this.icon('plus'), t('after.addAll')));
+  }
+
+  /** Add stretches to the cool-down (made when there is none), then say how many. */
+  addAfter(ids) {
+    const before = this.draft;
+    const next = D.addStretches(before, ids, { defaults: this.defaults });
+    if (next === before || !this.setDraft(next)) return;
+    const cool = this.draft.blocks.find((b) => b.kind === 'cooldown');
+    const n = cool ? cool.items.length - (before.blocks.find((b) => b.kind === 'cooldown')?.items.length ?? 0) : 0;
+    this.renderBlocks();
+    announce(t('after.added', { n }));
   }
 
   blockTitle(b, i) {

@@ -15,6 +15,7 @@ import { t } from './strings.js';
 import { fmtDuration, fmtLoad } from '../core/format.js';
 import { figureInfo, mountFigure, stillFigure } from './figure.js';
 import { exerciseHistory } from '../train/strength-progress.js';   // 2.5.1 an exercise's history (UX §7.48)
+import { stretchesAfter } from '../core/exercises.js';   // 2.12.1 the stretches recommended after it
 import {
   dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, ownExerciseList, usualDose, variants,
 } from './workouts-model.js';
@@ -87,13 +88,14 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
   const usual = h('p', { class: 'exs-usual' });
   const tips = h('ol', { class: 'exs-tips' });
   const variantsBox = h('section', { class: 'exs-section' });
+  const afterBox = h('section', { class: 'exs-section', dataset: { fk: 'exs-after' } });
   const recordsBox = h('section', { class: 'exs-section', 'aria-live': 'polite' });
   const howTo = h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.howTo')), tips);
   const body = h('div', { class: 'exs' },
     back, stage, name, tags,
     h('section', { class: 'exs-section' }, h('h3', { class: 'overline' }, t('exc.usual')), usual),
     howTo,
-    variantsBox, recordsBox,
+    variantsBox, afterBox, recordsBox,
     h('p', { class: 'exs-safety' }, icon('info', 'ic--sm'), h('span', null, t('exc.safety'))));
 
   const nameText = (x) => text(exerciseName(x.id, { exercises: [x] }));
@@ -141,6 +143,22 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
         h('span', { class: 'exs-variant__thumb', 'aria-hidden': 'true' }, thumb ?? icon('dumbbell')),
         h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' },
           t(`exc.${v.which}`, { name: other ? nameText(other) : v.id }))),
+        icon('chevron-right', 'list-row__chev'));
+      }))] : []));
+  };
+
+  // 2.12.1: the stretches recommended after it, each opening its own sheet (Back returns here)
+  const renderAfter = (x) => {
+    const ids = stretchesAfter(x).filter((id) => findExercise(ctx, id));
+    afterBox.hidden = !ids.length;
+    afterBox.replaceChildren(...(ids.length ? [h('h3', { class: 'overline' }, t('after.sheet')),
+      h('div', { class: 'list exs-variants' }, ids.map((id) => {
+        const other = findExercise(ctx, id);
+        const thumb = other?.fig ? stillFigure(other.fig, { pose: 'clear' }) : null;
+        return h('button', { class: 'list-row exs-variant', type: 'button', dataset: { ex: id },
+          onClick: () => show(id, { push: true }) },
+        h('span', { class: 'exs-variant__thumb', 'aria-hidden': 'true' }, thumb ?? icon('dumbbell')),
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, nameText(other))),
         icon('chevron-right', 'list-row__chev'));
       }))] : []));
   };
@@ -213,6 +231,7 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     back.lastChild.textContent = prev ? t('exc.backTo', { name: nameText(prev) }) : '';
     mount(x);
     renderVariants(x);
+    renderAfter(x);
     renderRecords(x);
     body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
   }

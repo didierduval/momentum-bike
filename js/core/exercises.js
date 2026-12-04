@@ -419,6 +419,124 @@ export function styleOf(x) {
   return x && typeof x === 'object' && x.pattern === 'stretch' ? 'stretch' : 'strength';
 }
 
+// ---- stretch afterwards (2.12.1) --------------------------------------------------------------------------------
+// The rider's "stretch afterwards": every strength exercise names the stretches recommended after it (2–3, AFTER), a
+// ride names the legs, hips, lower back and neck (RIDE_AFTER), and your own exercise goes by its body areas
+// (AREA_AFTER). A stretch needs none. The editor and Sessions gather them, legs first (STRETCH_ORDER), at the end.
+
+/** The stretches recommended after each strength exercise of the catalogue, by id. */
+const AFTER = Object.freeze({
+  'bodyweight-squat': ['standing-quad-stretch', 'figure-four-stretch', 'seated-hamstring-stretch'],
+  'reverse-lunge': ['kneeling-hip-flexor-stretch', 'standing-quad-stretch', 'figure-four-stretch'],
+  'glute-bridge': ['figure-four-stretch', 'kneeling-hip-flexor-stretch'],
+  'wall-sit': ['standing-quad-stretch', 'wall-calf-stretch'],
+  'push-up': ['wall-chest-stretch', 'upper-back-stretch'],
+  'knee-push-up': ['wall-chest-stretch', 'upper-back-stretch'],
+  'bench-dip': ['wall-chest-stretch', 'upper-back-stretch'],
+  plank: ['knees-to-chest', 'cat-cow-stretch'],
+  'side-plank': ['lying-spinal-twist', 'knees-to-chest'],
+  'dead-bug': ['knees-to-chest', 'lying-spinal-twist'],
+  'bird-dog': ['cat-cow-stretch', 'knees-to-chest'],
+  crunch: ['knees-to-chest', 'cat-cow-stretch'],
+  'mountain-climber': ['kneeling-hip-flexor-stretch', 'wall-calf-stretch'],
+  'jumping-jack': ['wall-calf-stretch', 'standing-quad-stretch'],
+  'high-knees': ['kneeling-hip-flexor-stretch', 'wall-calf-stretch'],
+  'band-pull-apart': ['upper-back-stretch', 'neck-side-stretch'],
+  'banded-row': ['upper-back-stretch', 'wall-chest-stretch'],
+  'band-chest-press': ['wall-chest-stretch', 'upper-back-stretch'],
+  'band-overhead-press': ['upper-back-stretch', 'neck-side-stretch'],
+  'band-bicep-curl': ['wall-chest-stretch'],
+  'calf-raise': ['wall-calf-stretch', 'bent-knee-calf-stretch'],
+  burpee: ['standing-quad-stretch', 'wall-chest-stretch', 'wall-calf-stretch'],
+  'banded-squat': ['standing-quad-stretch', 'figure-four-stretch'],
+  'banded-glute-bridge': ['figure-four-stretch', 'kneeling-hip-flexor-stretch'],
+  'banded-lateral-walk': ['figure-four-stretch', 'it-band-stretch'],
+  'goblet-squat': ['standing-quad-stretch', 'figure-four-stretch', 'side-lunge-stretch'],
+  'dumbbell-romanian-deadlift': ['seated-hamstring-stretch', 'knees-to-chest'],
+  'one-arm-dumbbell-row': ['upper-back-stretch', 'wall-chest-stretch'],
+  'dumbbell-floor-press': ['wall-chest-stretch', 'upper-back-stretch'],
+  'standing-dumbbell-press': ['upper-back-stretch', 'neck-side-stretch'],
+  'bicep-curl': ['wall-chest-stretch'],
+  'kettlebell-swing': ['seated-hamstring-stretch', 'kneeling-hip-flexor-stretch', 'knees-to-chest'],
+  superman: ['knees-to-chest', 'cat-cow-stretch'],
+  'prone-y-raise': ['upper-back-stretch', 'neck-side-stretch'],
+  'lateral-lunge': ['side-lunge-stretch', 'standing-quad-stretch'],
+  'single-leg-glute-bridge': ['figure-four-stretch', 'kneeling-hip-flexor-stretch'],
+  'jump-squat': ['standing-quad-stretch', 'wall-calf-stretch', 'figure-four-stretch'],
+  'incline-push-up': ['wall-chest-stretch', 'upper-back-stretch'],
+  'pike-push-up': ['upper-back-stretch', 'wall-chest-stretch'],
+  'bicycle-crunch': ['lying-spinal-twist', 'knees-to-chest'],
+  'russian-twist': ['lying-spinal-twist', 'knees-to-chest'],
+  'lying-leg-raise': ['knees-to-chest', 'kneeling-hip-flexor-stretch'],
+  'banded-face-pull': ['upper-back-stretch', 'neck-side-stretch'],
+  'band-triceps-extension': ['upper-back-stretch'],
+  'donkey-kick': ['figure-four-stretch', 'kneeling-hip-flexor-stretch'],
+  'banded-lat-pulldown': ['upper-back-stretch', 'cat-cow-stretch'],
+  'banded-pallof-press': ['lying-spinal-twist'],
+  'split-squat': ['kneeling-hip-flexor-stretch', 'standing-quad-stretch'],
+  'single-leg-romanian-deadlift': ['seated-hamstring-stretch', 'figure-four-stretch'],
+  'lateral-raise': ['upper-back-stretch', 'neck-side-stretch'],
+  'dumbbell-overhead-tricep-extension': ['upper-back-stretch'],
+  'farmer-carry': ['neck-side-stretch', 'upper-back-stretch'],
+  'kettlebell-deadlift': ['seated-hamstring-stretch', 'knees-to-chest'],
+  'dumbbell-thruster': ['standing-quad-stretch', 'upper-back-stretch'],
+});
+
+/** By body area: your own exercise (and any exercise without an AFTER row) gets its areas' stretches. */
+const AREA_AFTER = Object.freeze({
+  legs: ['standing-quad-stretch', 'seated-hamstring-stretch'], knees: ['standing-quad-stretch'],
+  ankles: ['wall-calf-stretch'], hips: ['kneeling-hip-flexor-stretch'], glutes: ['figure-four-stretch'],
+  core: ['knees-to-chest'], back: ['knees-to-chest', 'upper-back-stretch'], chest: ['wall-chest-stretch'],
+  shoulders: ['upper-back-stretch'], neck: ['neck-side-stretch'], arms: ['wall-chest-stretch'],
+  full: ['standing-quad-stretch', 'knees-to-chest'], cardio: ['wall-calf-stretch', 'kneeling-hip-flexor-stretch'],
+});
+
+/** After a ride: the quads, hip flexors, hamstrings, calves and glutes a ride works, the lower back and the neck. */
+export const RIDE_AFTER = Object.freeze(['standing-quad-stretch', 'kneeling-hip-flexor-stretch', 'seated-hamstring-stretch',
+  'wall-calf-stretch', 'figure-four-stretch', 'knees-to-chest', 'neck-side-stretch']);
+
+/** The order gathered stretches run in: the legs first, then the back, the chest and the neck. */
+export const STRETCH_ORDER = Object.freeze(['standing-quad-stretch', 'kneeling-hip-flexor-stretch',
+  'seated-hamstring-stretch', 'hamstring-stretch', 'wall-calf-stretch', 'bent-knee-calf-stretch', 'knee-to-wall-stretch',
+  'kneeling-shin-stretch', 'it-band-stretch', 'side-lunge-stretch', 'figure-four-stretch', 'worlds-greatest-stretch',
+  'knees-to-chest', 'lying-spinal-twist', 'cat-cow-stretch', 'upper-back-stretch', 'wall-chest-stretch',
+  'neck-side-stretch']);
+
+/**
+ * The stretches recommended after an exercise (2.12.1): its AFTER row, else its areas' (your own exercise), at most 3;
+ * none after a stretch (or a yoga pose).
+ * @param {unknown} x an exercise (catalogue or your own)
+ * @returns {string[]} stretch ids
+ */
+export function stretchesAfter(x) {
+  if (!x || typeof x !== 'object' || x.pattern === 'stretch' || styleOf(x) === 'yoga') return [];
+  if (typeof x.id === 'string' && Object.hasOwn(AFTER, x.id)) return [...AFTER[x.id]];
+  const areas = Array.isArray(x.area) ? x.area : [];
+  return [...new Set(areas.flatMap((a) => (Object.hasOwn(AREA_AFTER, a) ? AREA_AFTER[a] : [])))].slice(0, 3);
+}
+
+/**
+ * Stretches gathered for the end of a workout or a session (2.12.1): each group (an exercise's or a ride's list) votes
+ * for its stretches; the `max` most named (ties: STRETCH_ORDER) are kept, minus `exclude` (already there), in
+ * STRETCH_ORDER — the legs first. Never throws.
+ * @param {unknown} groups string[][]
+ * @param {{ max?: number, exclude?: string[] }} [opts]
+ * @returns {string[]} stretch ids
+ */
+export function gatherStretches(groups, { max = 8, exclude = [] } = {}) {
+  const votes = new Map();
+  const skip = new Set(Array.isArray(exclude) ? exclude : []);
+  for (const g of Array.isArray(groups) ? groups : []) {
+    for (const id of new Set(Array.isArray(g) ? g : [])) {
+      if (typeof id === 'string' && STRETCH_ORDER.includes(id) && !skip.has(id)) votes.set(id, (votes.get(id) ?? 0) + 1);
+    }
+  }
+  const rank = (id) => STRETCH_ORDER.indexOf(id);
+  const kept = [...votes.keys()].sort((a, b) => votes.get(b) - votes.get(a) || rank(a) - rank(b))
+    .slice(0, Math.max(0, max));
+  return kept.sort((a, b) => rank(a) - rank(b));
+}
+
 /**
  * The catalogue entry of an id, or null.
  * @param {unknown} id

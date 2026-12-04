@@ -3027,6 +3027,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2131.1': 'S’étirer après : la fiche de chaque exercice nomme les étirements qui lui vont, et créer une séance les propose dans un retour au calme à la fin (un geste chacun, ou Tout ajouter).',
+  'rel.r2131.2': 'Les enchaînements ont « Ajouter des étirements à la fin » : une séance d’étirements pour toutes leurs parties, les jambes d’une sortie comprises. Après une sortie de 20 minutes ou plus, le résumé propose S’étirer maintenant.',
   'rel.r2130.1': 'Marche, course et vélo dehors : Séances › Dehors. Momentum te suit par GPS : distance, allure ou vitesse, temps par km, cardio de ta ceinture ou de ta montre, et tes pas en marche ou en course.',
   'rel.r2130.2': 'Garde l’écran allumé pendant l’activité (l’écran poche le rend noir et ignore les touchers). Si l’écran s’éteint, Momentum s’arrête au bout d’une minute environ et relie le trou par une ligne droite.',
   'rel.r2130.3': 'Ensuite : ton parcours en ligne, tes tronçons, et des fichiers GPX ou TCX pour Strava (Mettre sur Strava explique comment). Les minutes dehors comptent pour ta semaine.',
@@ -3810,6 +3812,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.12 · S1 ──
   // Namespaces in 2.13:
   //   O1   out.
+  //   S1   after.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Dehors',
   'out.lead': 'Marche, cours ou roule dehors. Momentum te suit par GPS : distance, allure, tronçons et ton parcours.',
@@ -3922,4 +3925,23 @@ export const STRINGS = Object.freeze({
   'out.name.ride.night': 'Vélo de nuit',
   'out.name.ride.any': 'Vélo dehors',
   // ── end 2.13 · O1 ──
+  // ── 2.13 · S1 Stretch afterwards: the workout, the session, the ride (UX §9.49) ──
+  'after.title': 'S’étirer après',
+  'after.sub': 'Conseillés pour les exercices de cette séance. Ils vont dans un retour au calme à la fin.',
+  'after.add': 'Ajouter {name}',
+  'after.addAll': 'Tout ajouter',
+  'after.added': '{n} étirements ajoutés au retour au calme.',
+  'after.added.one': '{n} étirement ajouté au retour au calme.',
+  'after.sheet': 'S’étirer après',
+  'after.session.title': 'S’étirer à la fin',
+  'after.session.sub': '{n} étirements pour les parties de cet enchaînement, enregistrés comme une de tes séances et ajoutés à la fin.',
+  'after.session.sub.one': '{n} étirement pour les parties de cet enchaînement, enregistré comme une de tes séances et ajouté à la fin.',
+  'after.session.add': 'Ajouter des étirements à la fin',
+  'after.session.name': 'Étirements · {name}',
+  'after.session.added': '{name} ajouté à la fin.',
+  'after.session.full': 'Mes séances est plein : supprimes-en une pour ajouter les étirements.',
+  'after.ride.title': 'Étire tes jambes',
+  'after.ride.text': 'De longs étirements pour les jambes, les hanches et le dos : {name}.',
+  'after.ride.go': 'S’étirer maintenant',
+  // ── end 2.13 · S1 ──
 });

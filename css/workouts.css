@@ -248,3 +248,6 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .fch-st__value { flex: 0 0 auto; color: var(--c-text-1); font-weight: 600; }
 .fch-self { margin: 4px 0 8px; color: var(--c-text-3); font-size: 13px; }
 .fch-actions { display: flex; flex-direction: column; gap: 8px; }
+/* 2.12.1 Stretch at the end (a session): the stretches its parts recommend, as one workout at the end */
+.combo-after { display: grid; gap: 10px; justify-items: start; }
+.combo-after__sub { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }

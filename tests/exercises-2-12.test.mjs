@@ -77,8 +77,8 @@ test('the 2.12 S1 block: the kinds, the 14 stretches and the routine; UX §9.47 
   assert.deepEqual(blockKeys('fr'), want);
   assert.deepEqual(blockKeys('de'), want);
   const ux = read('docs/UX_SPEC.md');
-  const a = ux.indexOf('\n### 9.47 '), b = ux.indexOf('\n### 9.40 ', a);
-  assert.ok(a > 0 && b > a, 'UX_SPEC §9.47, before §9.40');
+  const a = ux.indexOf('\n### 9.47 '), b = ux.indexOf('\n### ', a + 1);
+  assert.ok(a > 0 && b > a, 'UX_SPEC §9.47');
   const rows = [...ux.slice(a, b).matchAll(/^\| `([^`]+)` \| (.*) \|$/gm)].map((m) => [m[1], m[2]]);
   assert.deepEqual(rows.map(([k]) => k), want, 'UX §9.47 lists the same keys, in order');
   for (const [key, text] of rows) assert.equal(EN[key], text, `${key}: UX §9.47 word for word`);

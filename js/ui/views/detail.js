@@ -841,7 +841,7 @@ class DetailView {
     const plain = this.cel.level === 'plain';   // a Plain header already shows the insight title (UX §5.4.2 item 5)
     const sections = this.isSummary ? [
       this.celebrate(), this.comboSlot(), this.autoFinishedBanner(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(plain),
-      this.rpeCard(), this.ftpCard(), this.nudgeCard(),
+      this.rpeCard(), this.stretchCard(), this.ftpCard(), this.nudgeCard(),
     ] : [this.detailHead(), this.big3(), this.raceCard(), this.achStrip(), this.insightCard(false), this.rpeCard()];
     sections.push(this.powerCard(), this.chartCard(), this.zonesCard(), this.hrCard(), this.cadenceCard(),
       this.bestsCard(), this.lapsCard(), this.curveCard(), this.notesCard(), this.aboutCard(), this.footer());
@@ -1098,6 +1098,22 @@ class DetailView {
     } catch (err) {
       this.fail(err);
     }
+  }
+
+  /**
+   * 2.12.1 "Stretch afterwards" for a ride: after 20 minutes or more of riding (and not a session's part, whose own
+   * stretches come at its end), Full stretch after a ride, one tap away.
+   */
+  stretchCard() {
+    const moving = this.ride?.summary?.movingSec;
+    if (typeof moving !== 'number' || !(moving >= 20 * 60) || this.record?.combo || this.ride?.combo) return null;
+    const { h } = this;
+    return h('section', { class: 'card stack sum-stretch', dataset: { fk: 'sum-stretch' } },
+      h('h2', { class: 'card__title' }, t('after.ride.title')),
+      h('p', null, t('after.ride.text', { name: t('sw.st-stretch-ride.name') })),
+      h('div', { class: 'row' }, h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'sum-stretch-go' },
+        onClick: () => this.ctx.router.go(`#/workout/${encodeURIComponent('st-stretch-ride')}`) },
+      this.icon('play', 'ic--fill'), t('after.ride.go'))));
   }
 
   nudgeCard() {
