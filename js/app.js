@@ -52,13 +52,14 @@ import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
+import { outdoorState, recoverOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.12.0';
+export const APP_VERSION = '2.13.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -91,7 +92,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'edit',   // 2.1 the strength editor, #/edit/<id> (UX §3.2, §5.15; 2.4 the session builder)
   'challenge',   // 2.3.2 a challenge with friends, #/challenge/<id> (UX §9.30)
   'myplan',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
-  'combo']);   // 2.4.2 a session, #/combo/<id> (UX §7.47)
+  'combo',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
+  'outdoor']);   // 2.13.0 a walk, run or ride outside, #/outdoor (UX §7.53, D43)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -109,6 +111,7 @@ const VIEW_MODULES = Object.freeze({
   challenge: './ui/views/challenge.js',   // 2.3.2 a challenge's page, #/challenge/<id> (UX §9.30)
   myplan: './ui/views/my-plan.js',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
   combo: './ui/views/combo.js',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
+  outdoor: './ui/views/outdoor.js',   // 2.13.0 outdoor recording, #/outdoor (UX §7.53, D43)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -117,7 +120,8 @@ const LAZY_MODULES = Object.freeze({
 });
 const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics',
   'badges', 'year',   // 1.4 badges, year in review (#/year)
-  'workouts', 'train']);   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
+  'workouts', 'train',   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
+  'outdoor']);   // 2.13.0 outdoor recording (D43)
 const TAB_OF = Object.freeze({
   ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
   diagnostics: '#/settings', summary: null,
@@ -129,6 +133,7 @@ const TAB_OF = Object.freeze({
   challenge: '#/workouts',   // 2.3.2 a challenge's page: the Workouts tab stays current
   myplan: '#/workouts',   // 2.4.1 a plan of your own
   combo: '#/workouts',   // 2.4.2 a session
+  outdoor: null,   // 2.13.0 outdoor recording: no tab (the bar is hidden there)
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39): Ride · Workouts · History · Progress · Settings. `label` is
@@ -331,6 +336,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   const at = pinOf(pin, rideActive);
   if (at) return at;
   if (r?.route === 'detail') return '#/history';
+  if (r?.route === 'outdoor') return '#/workouts';   // 2.13.0 (D43)
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
@@ -1266,8 +1272,11 @@ const comboActive = () => ctx?.train?.active === true && ctx.train.count > 1;   
 const activityActive = () => rideActive() || strengthActive() || comboActive();
 const liveKind = () => activityKind({ rideState: recorder?.state ?? null, strengthState: strength?.state ?? null,
   comboActive: comboActive() });
-const livePin = () => pinRoute({ rideState: recorder?.state ?? null, strengthState: strength?.state ?? null,
-  comboPhase: comboActive() ? ctx.train.phase : null, partKind: comboActive() ? ctx.train.part?.kind ?? null : null });
+// 2.13.0 (D43): a live outdoor run pins #/outdoor; it is not a liveKind() (its own wake lock, snapshot and recorder)
+const outdoorLive = () => outdoorState() !== null;
+const livePin = () => (outdoorLive() ? '#/outdoor' : pinRoute({ rideState: recorder?.state ?? null,
+  strengthState: strength?.state ?? null, comboPhase: comboActive() ? ctx.train.phase : null,
+  partKind: comboActive() ? ctx.train.part?.kind ?? null : null }));
 const strengthNow = () => strengthClock.now();
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const reducedMotion = () => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
@@ -2068,7 +2077,7 @@ function onVisibility() {
 function onFreeze() {
   syncAway('freeze');
   writeSnapshot();
-  if (!dead && ctx && !activityActive()) release('background');
+  if (!dead && ctx && !activityActive() && !outdoorLive()) release('background');
 }
 
 // ---- letting go of the bike (ARCHITECTURE §10 D13, UX §7.18) -------------------------------------------------------
@@ -2084,7 +2093,7 @@ function onFreeze() {
 function syncRelease() {
   if (!ctx || dead) return;
   const hidden = document.visibilityState === 'hidden';
-  const riding = activityActive();   // 2.0 (D36): a workout holds the strap (and a session's next part the bike)
+  const riding = activityActive() || outdoorLive();   // 2.0 (D36): a workout holds the strap; 2.13.0 an outdoor run too
   bg.since = hiddenSpell(bg.since, { hidden, active: riding, now: Date.now() });
   checkBackground();   // decides in a microtask; a release then calls here again for the timers
   const now = Date.now();
@@ -2118,7 +2127,7 @@ function checkBackground() {
     checkQueued = false;
     if (!ctx || dead || releasing || bg.since === null) return;
     if (!HELD_STATES.has(realBike.state) && !HELD_STATES.has(hrm.state)) return;
-    if (document.visibilityState !== 'hidden' || activityActive()) return;
+    if (document.visibilityState !== 'hidden' || activityActive() || outdoorLive()) return;
     if (backgroundDue({ since: bg.since, now: Date.now(), computer })) release('background');
   });
 }
@@ -2147,7 +2156,7 @@ function onIdleTimer() {
  */
 function release(reason) {
   if (!ctx || dead || releasing) return false;
-  const plan = releasePlan({ bike: realBike.state, hrm: hrm.state, active: activityActive() });
+  const plan = releasePlan({ bike: realBike.state, hrm: hrm.state, active: activityActive() || outdoorLive() });
   releasing = true;
   try {
     for (const which of plan.release) released[which] = reason;   // before the 'state' events: the home card reads it
@@ -3336,6 +3345,8 @@ async function runCrashRecovery() {
     if (kind === 'ride') await recoverRide(stored.ride);
     else await recoverStrength(stored.strength);
   }
+  // 2.13.0 (D43): an unfinished outdoor run comes back paused on #/outdoor (Resume or Finish there)
+  if (!activityActive() && !dead && await recoverOutdoor(ctx)) go('#/outdoor', { replace: true, overGuard: true });
 }
 
 /** Today's sheet for an unfinished ride: Resume (paused) · Save · Discard. */
@@ -3638,6 +3649,7 @@ function onUpdateWaiting() {
 
 /** "A new version of Momentum is ready." — never during a ride or a workout (offered once it is saved or gone). */
 function maybeOfferUpdate() {
+  if (outdoorLive()) return;   // 2.13.0 (D43): never during an outdoor run either
   if (!update.available || updateOffered || activityActive() || dead) return;
   updateOffered = true;
   dom.toast(t('update.toast'), { action: { label: t('update.reload'), onClick: () => applyUpdate() } });
@@ -3699,6 +3711,7 @@ function applyUpdate() {
     dom.toast(t('run.update.later'));
   }
   if (activityActive() || dead) return false;
+  if (outdoorLive()) return false;   // 2.13.0 (D43): an outdoor run is never reloaded
   const waiting = swReg?.waiting;
   updateAsked = true;
   if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });

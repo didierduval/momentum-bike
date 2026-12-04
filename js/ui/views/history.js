@@ -18,6 +18,7 @@ import { t } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
 import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
+import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
@@ -71,6 +72,7 @@ export function filterByType(records, type) {
 
 /** A record's name in the list: a ride's (detail.displayName), a workout's (strength-detail.strengthName). */
 export function recordName(record) {
+  if (record?.kind === 'outdoor') return outdoorName(record);   // 2.13.0 (D43)
   return isRide(record) ? displayName(record) : strengthName(record);
 }
 
@@ -120,7 +122,10 @@ export function weekTotalsText(w, units = 'metric') {
  * @returns {{ name: string, kind: string, meta: string, kpi: string|null, sub: string|null, badges: string[],
  *   strength: boolean }}
  */
-export function workoutRowModel(record) {
+export function workoutRowModel(record, units = 'metric') {
+  if (record?.kind === 'outdoor') {   // 2.13.0: "Morning walk", "07:30 · 42:10 · 3.42 km", the distance (D43)
+    return { ...outdoorRowModel(record, units), badges: [], strength: false };
+  }
   const s = record?.summary && typeof record.summary === 'object' ? record.summary : {};
   const strength = isStrength(record);
   const sets = Array.isArray(record?.strength?.sets) ? record.strength.sets.filter((x) => x && typeof x.ex === 'string') : [];
@@ -750,7 +755,7 @@ class HistoryView {
   /** 2.0: a workout's row (`.ride-row--strength`): the dumbbell, name and badges, "21:40 · 24:10 · 6 exercises". */
   workoutRow(record) {
     const { h } = this;
-    const m = workoutRowModel(record);
+    const m = workoutRowModel(record, this.ctx.settings?.units);
     const date = new Date(record.startedAt);
     return h('a', { class: ['card', 'ride-row', 'ride-row--strength', !m.strength && 'ride-row--other'],
       href: `#/ride/${encodeURIComponent(record.id)}`, dataset: { id: record.id } },
@@ -758,7 +763,7 @@ class HistoryView {
     h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
       h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
     h('span', { class: 'ride-row__main' },
-      h('span', { class: 'ride-row__name' }, this.icon(m.strength ? 'dumbbell' : 'clock', 'ride-row__kind'),
+      h('span', { class: 'ride-row__name' }, this.icon(m.icon ?? (m.strength ? 'dumbbell' : 'clock'), 'ride-row__kind'),
         h('span', null, m.name), m.badges.map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
       h('span', { class: 'ride-row__meta' }, m.meta)),
     h('span', { class: 'ride-row__kpi' },
@@ -841,12 +846,12 @@ class HistoryView {
     const list = h('div', { class: 'list' }, rides.map((r) => h('button', {
       class: 'list-row', type: 'button',
       onClick: () => { close(); this.later(() => this.focusRide(r.id), 250); },
-    }, !isRide(r) && this.icon(isStrength(r) ? 'dumbbell' : 'clock', 'list-row__ic'),
+    }, !isRide(r) && this.icon(workoutRowModel(r).icon ?? (isStrength(r) ? 'dumbbell' : 'clock'), 'list-row__ic'),
     h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, recordName(r)),
       h('span', { class: 'list-row__sub' }, isRide(r) ? t('hist.row.meta', {
         clock: fmtClock(r.startedAt), time: fmtDuration(r.summary?.movingSec), distance: distanceText(r.summary?.distanceM, units),
-      }) : workoutRowModel(r).meta)),
+      }) : workoutRowModel(r, units).meta)),
     isDemo(r) && h('span', { class: 'badge badge--demo' }, t('hist.demo')),
     this.icon('chevron-right', 'list-row__chev'))));
     const title = rides.every((r) => isRide(r)) ? t('hist.dayRides', { day: dayLabel(cell.ms) })

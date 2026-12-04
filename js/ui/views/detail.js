@@ -23,6 +23,7 @@ import { challengeHeader, withChallengeCard } from '../challenge.js';   // 1.4 m
 import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';   // 1.4 badges (UX §7.30)
 import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-ride kind) have their own pages (D32)
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
+import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
 import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
@@ -783,6 +784,12 @@ class DetailView {
     if (!this.alive) return;
     if (!ride) {
       this.ctx.router.go(this.isSummary ? '#/ride' : '#/history', { replace: true });
+      return;
+    }
+    if (ride.kind === 'outdoor') {   // 2.13.0: an outdoor activity's page is views/outdoor-detail.js's (D43)
+      if (typeof this.offKind === 'function') this.offKind();
+      this.offKind = renderOutdoorPage(this.root, ride, this.ctx,
+        { summary: this.isSummary, streams: sampleCount(streams) > 0 ? streams : null });
       return;
     }
     if (!isRide(ride)) {   // 2.0: a workout's summary or detail is views/strength-detail.js's (H10)

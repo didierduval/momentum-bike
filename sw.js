@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.12.0';
+const VERSION = '2.13.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -29,6 +29,7 @@ const PRECACHE = [
   './css/strength-log.css',
   './css/editor.css',              // 2.1 the strength editor, My equipment, your own exercises
   './css/hub.css',                 // 2.1 the Settings hub
+  './css/outdoor.css',             // 2.13.0 outdoor recording (D43)
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -189,6 +190,14 @@ const PRECACHE = [
   './js/core/ready-plans.js',
   './js/ui/up-next.js',
   './js/ui/views/my-plan.js',
+  './js/outdoor/geo.js',          // 2.13.0 outdoor recording (D43): pure GPS maths, steps, recorder, files
+  './js/outdoor/steps.js',
+  './js/outdoor/outdoor-recorder.js',
+  './js/outdoor/outdoor-export.js',
+  './js/ui/outdoor-format.js',
+  './js/ui/outdoor-run.js',
+  './js/ui/views/outdoor.js',
+  './js/ui/views/outdoor-detail.js',
   './js/core/combo.js',
   './js/ui/combo-run.js',
   './js/ui/views/combo.js',

@@ -8,7 +8,7 @@
 import { exerciseById } from './exercises.js';
 
 /** The kinds this app knows. Any other string is an "unknown kind": kept, counted in all-kinds rows only. */
-export const KINDS = Object.freeze(['ride', 'strength', 'cardio']);
+export const KINDS = Object.freeze(['ride', 'strength', 'cardio', 'outdoor']);   // 2.13.0 'outdoor' (D43)
 
 /** The counting rules' numbers (PLAN §3.10, §2-A #31). */
 export const COUNTING = Object.freeze({
@@ -113,6 +113,9 @@ export const isStrength = (r) => kindOf(r) === 'strength';
 /** Timed cardio (kind 'cardio', 2.4: a session's bike part done without the bike). @param {unknown} r */
 export const isCardio = (r) => kindOf(r) === 'cardio';
 
+/** An outdoor walk, run or ride (kind 'outdoor', 2.13.0, D43: GPS). @param {unknown} r */
+export const isOutdoor = (r) => kindOf(r) === 'outdoor';
+
 /** Every record that is not a ride — strength, cardio, unknown kinds: the "Workouts" filter. @param {unknown} r */
 export const isWorkout = (r) => kindOf(r) !== null && !isRide(r);
 
@@ -152,7 +155,7 @@ export function activeSec(r) {
 export function workSec(r) {
   const k = kindOf(r);
   if (k === 'strength') return pos(r.summary?.workSec);
-  if (k === 'ride' || k === 'cardio') return activeSec(r);
+  if (k === 'ride' || k === 'cardio' || k === 'outdoor') return activeSec(r);
   return 0;
 }
 
@@ -170,7 +173,7 @@ export function goalSec(r, { rule = WEEKLY_RULE } = {}) {
   if (k === 'ride') return activeSec(r);
   if (rule === 'rides') return 0;
   if (k === 'strength') return rule === 'active' ? activeSec(r) : workSec(r);
-  if (k === 'cardio') return activeSec(r);
+  if (k === 'cardio' || k === 'outdoor') return activeSec(r);   // 2.13.0: outdoor moving time counts like cardio
   return 0;
 }
 

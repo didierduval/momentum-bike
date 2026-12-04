@@ -302,6 +302,15 @@ class WorkoutsView {
       this.icon('chevron-right', 'list-row__chev'));
   }
 
+  /** 2.13.0 (UX §7.53): Outside — one row to #/outdoor. */
+  outdoorSection() {
+    const { h } = this;
+    return h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-outdoor' },
+      this.sectionHead('out.wt.head', 'wt-outdoor'),
+      h('div', { class: 'list' }, this.navRow({ fk: 'outdoor', lead: this.thumb([], 'route'),
+        title: t('out.wt.title'), sub: t('out.wt.sub'), onClick: () => this.ctx.router.go('#/outdoor') })));
+  }
+
   bikeButton() {
     return this.h('button', { class: 'btn btn--ghost btn--block wt-mybike', type: 'button', dataset: { fk: 'mybike' },
       onClick: () => this.track(openMyWorkouts(this.ctx)) }, this.icon('edit'), t('wt.mine.bike'));
@@ -322,6 +331,7 @@ class WorkoutsView {
     if (this.upNext) parts.push(this.upNext.el);
     const kit = kitCard(this.ctx, { onClose: () => this.page.querySelector('[data-fk="menu"]')?.focus?.() });
     if (kit) parts.push(kit);
+    parts.push(this.outdoorSection());   // 2.13.0 a walk, run or ride outside (UX §7.53, D43)
     const custom = Array.isArray(this.ctx.settings?.training?.custom) ? this.ctx.settings.training.custom : [];
     for (const s of m.sections) {
       if (s.id === 'mine') {

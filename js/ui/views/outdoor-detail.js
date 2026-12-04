@@ -1,0 +1,318 @@
+// A saved outdoor activity (2.13.0, UX §7.53, D43): #/ride/<id> and its summary #/ride/<id>?new=1 hand an outdoor
+// record here (views/detail.js). The route drawn as a line on a plain ground (no map tiles: offline, private), the
+// numbers (distance, moving time, pace or speed, climb, heart rate, steps, kcal), the splits with the fastest marked,
+// a line when the screen was off, the files (GPX, TCX; "Hide the first and last 200 m" on by default) and how to put
+// one on Strava, rename and delete with Undo. Names and pace: ../outdoor-format.js.
+
+import { t } from '../strings.js';
+import { distance, fmtClock, fmtDate, fmtDuration, fmtInt, speed } from '../../core/format.js';
+import { routePath, sportOf } from '../../outdoor/geo.js';
+import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../outdoor/outdoor-export.js';
+import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
+
+const NAME_MAX = 60;
+const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** Save `text` as a file (Blob + <a download>). */
+function download(text, name, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.hidden = true;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+class OutdoorPage {
+  constructor(root, record, ctx, { summary = false, streams = null } = {}) {
+    this.root = root;
+    this.record = record;
+    this.ctx = ctx;
+    this.streams = streams;
+    this.isSummary = summary;
+    this.alive = true;
+    this.closers = new Set();
+    this.hideEnds = true;
+    this.render();
+  }
+
+  get h() { return this.ctx.dom.h; }
+
+  icon(name, cls) { return this.ctx.dom.icon(name, cls); }
+
+  units() { return this.ctx.settings?.units === 'imperial' ? 'imperial' : 'metric'; }
+
+  render() {
+    const { h } = this;
+    const r = this.record;
+    const s = r.summary ?? {};
+    const sport = sportOf(r.outdoor?.sport);
+    const units = this.units();
+    this.nameEl = h('span', null, outdoorName(r));
+    const top = this.isSummary
+      ? h('header', { class: 'topbar' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.close'), onClick: () => this.done() },
+          this.icon('close')),
+        h('span', { class: 'topbar__title' }, this.icon('check'), t('out.saved')))
+      : h('header', { class: 'topbar' },
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
+          onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
+        h('h1', { class: 'topbar__title' }, this.nameEl),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('out.menu'), 'aria-haspopup': 'dialog',
+          onClick: () => this.openMenu() }, this.icon('more')));
+    const body = h('div', { class: 'page__body od-detail' },
+      h('div', { class: 'od-head' },
+        h('span', { class: 'od-head__ic' }, this.icon(SPORT_ICON[sport])),
+        h('div', null,
+          this.isSummary ? h('h1', { class: 'od-head__name' }, this.nameEl) : null,
+          h('p', { class: 'od-head__when' }, `${fmtDate(r.startedAt, 'long')} · ${fmtClock(r.startedAt)}`))),
+      this.routeCard(),
+      this.statsGrid(s, sport, units),
+      this.splitsCard(units),
+      this.gapsNote(),
+      this.filesCard(),
+      this.isSummary ? null : h('button', { class: 'btn btn--danger btn--block od-delete', type: 'button',
+        onClick: () => this.deleteRecord() }, this.icon('trash'), t('out.delete')));
+    const page = h('div', { class: 'page od-page' }, top, body,
+      this.isSummary ? h('div', { class: 'sticky-cta' },
+        h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done')))
+        : null);
+    this.root.replaceChildren(page);
+    this.drawRoute();
+  }
+
+  routeCard() {
+    const { h } = this;
+    const lat = this.streams?.lat;
+    const has = Array.isArray(lat) && lat.some(isNum);
+    this.routeBox = h('div', { class: 'od-route', role: 'img', 'aria-label': t('out.routeAria') });
+    if (!has) return h('div', { class: 'card od-route-card' }, h('p', { class: 'od-empty' }, t('out.noRoute')));
+    return h('div', { class: 'card od-route-card' }, this.routeBox,
+      h('p', { class: 'od-route__note' }, t('out.routeNote')));
+  }
+
+  drawRoute() {
+    const box = this.routeBox;
+    if (!box?.isConnected || !this.streams?.lat) return;
+    const draw = () => {
+      const w = box.clientWidth;
+      const hgt = box.clientHeight;
+      if (!w || !hgt) return;
+      const p = routePath(this.streams.lat, this.streams.lon, { w, h: hgt, pad: 18 });
+      if (!p.d) return;
+      const dot = (pt, cls) => (pt ? `<circle class="${cls}" cx="${pt[0]}" cy="${pt[1]}" r="6"/>` : '');
+      box.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" width="${w}" height="${hgt}" aria-hidden="true">`
+        + `<path class="od-route__line" d="${p.d}"/>${dot(p.start, 'od-route__start')}${dot(p.end, 'od-route__end')}</svg>`;
+    };
+    draw();
+    if (typeof ResizeObserver === 'function') {
+      this.ro = new ResizeObserver(draw);
+      this.ro.observe(box);
+    }
+  }
+
+  statsGrid(s, sport, units) {
+    const { h } = this;
+    const d = distance(s.distanceM, units);
+    const cells = [
+      [t('out.k.distance'), d.value, d.unit],
+      [t('out.k.time'), fmtDuration(s.movingSec), ''],
+      sport === 'ride'
+        ? [t('out.k.avgSpeed'), speed(s.avgSpeedKmh, units).value, speed(0, units).unit]
+        : [t('out.k.avgPace'), paceText(isNum(s.paceSecKm) ? s.paceSecKm * (units === 'imperial' ? 1.609344 : 1) : null),
+          paceUnit(units)],
+      [t('out.k.elapsed'), fmtDuration(s.elapsedSec), ''],
+      sport === 'ride' && isNum(s.maxSpeedKmh) ? [t('out.k.maxSpeed'), speed(s.maxSpeedKmh, units).value, speed(0, units).unit] : null,
+      [t('out.k.climb'), fmtInt(units === 'imperial' ? (s.climbM ?? 0) * 3.28084 : s.climbM), units === 'imperial' ? 'ft' : 'm'],
+      isNum(s.avgHr) ? [t('out.k.hrAvgMax'), `${s.avgHr} / ${s.maxHr}`, t('unit.bpm')] : null,
+      isNum(s.steps) ? [t('out.k.steps'), fmtInt(s.steps), isNum(s.avgCadence) ? t('out.spm', { n: s.avgCadence }) : ''] : null,
+      isNum(s.kcal) ? [t('out.k.kcal'), fmtInt(s.kcal), t('unit.kcal')] : null,
+    ].filter(Boolean);
+    return h('div', { class: 'od-stats' }, cells.map(([k, v, u]) => h('div', { class: 'od-stat' },
+      h('span', { class: 'od-stat__k' }, k), h('span', { class: 'od-stat__v u-num' }, v,
+        u ? h('span', { class: 'od-stat__u' }, ` ${u}`) : null))));
+  }
+
+  splitsCard(units) {
+    const { h } = this;
+    const sp = Array.isArray(this.record.outdoor?.splits) ? this.record.outdoor.splits : [];
+    if (!sp.length) return null;
+    const whole = sp.filter((x) => !x.part);
+    const best = whole.length > 1 ? Math.min(...whole.map((x) => x.sec)) : null;
+    const unitLabel = units === 'imperial' ? 'mi' : 'km';
+    const rows = sp.map((x) => {
+      const pace = x.m > 0 ? (x.sec / x.m) * (units === 'imperial' ? 1609.344 : 1000) : null;
+      return h('tr', { class: x.sec === best && !x.part ? 'od-best' : null },
+        h('td', { 'data-l': unitLabel }, x.part ? `${distance(x.m, units, { decimals: 2 }).value}` : String(x.n)),
+        h('td', { class: 'u-num', 'data-l': t('out.split.time') }, fmtDuration(x.sec)),
+        h('td', { class: 'u-num', 'data-l': t('out.split.pace') }, `${paceText(pace)} ${paceUnit(units)}`),
+        h('td', { class: 'u-num', 'data-l': t('out.k.hr') }, isNum(x.hr) ? String(x.hr) : '--'));
+    });
+    return h('section', { class: 'card od-splits' },
+      h('h2', { class: 'overline' }, t('out.splits')),
+      h('table', { class: 'od-table' },
+        h('thead', null, h('tr', null, h('th', null, unitLabel), h('th', null, t('out.split.time')),
+          h('th', null, t('out.split.pace')), h('th', null, t('out.k.hr')))),
+        h('tbody', null, rows)),
+      best !== null ? h('p', { class: 'od-best__note' }, t('out.split.best')) : null);
+  }
+
+  gapsNote() {
+    const gaps = Array.isArray(this.record.outdoor?.gaps) ? this.record.outdoor.gaps : [];
+    if (!gaps.length) return null;
+    const sec = gaps.reduce((a, g) => a + Math.max(0, (g.toSec ?? 0) - (g.fromSec ?? 0)), 0);
+    return this.h('p', { class: 'od-note' }, this.icon('info', 'ic--sm'),
+      this.h('span', null, t('out.gaps', { n: gaps.length, time: fmtDuration(sec) })));
+  }
+
+  filesCard() {
+    const { h } = this;
+    const hide = h('input', { type: 'checkbox', id: 'od-hide', checked: true,
+      onChange: (e) => { this.hideEnds = e.target.checked; } });
+    return h('section', { class: 'card od-files' },
+      h('h2', { class: 'overline' }, t('out.files')),
+      h('p', { class: 'od-files__lead' }, t('out.files.lead')),
+      h('label', { class: 'od-check', for: 'od-hide' }, hide, h('span', null, t('out.hideEnds'))),
+      h('div', { class: 'od-files__btns' },
+        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'gpx' }, onClick: () => this.save('gpx') },
+          this.icon('download'), t('out.saveGpx')),
+        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'tcx' }, onClick: () => this.save('tcx') },
+          this.icon('download'), t('out.saveTcx'))),
+      h('button', { class: 'btn btn--text od-strava', type: 'button', onClick: () => this.openStrava() },
+        this.icon('upload'), t('out.strava')));
+  }
+
+  save(kind) {
+    if (!this.streams) {
+      this.ctx.ui.toast(t('out.noRoute'), { kind: 'warn' });
+      return;
+    }
+    try {
+      const opts = { name: outdoorName(this.record), hideEnds: this.hideEnds };
+      const text = kind === 'tcx' ? toOutdoorTCX(this.record, this.streams, opts) : toGPX(this.record, this.streams, opts);
+      if (!text) {
+        this.ctx.ui.toast(t('out.tooShortFile'), { kind: 'warn' });
+        return;
+      }
+      download(text, outdoorFileName(this.record, kind), kind === 'tcx' ? TCX_MIME : GPX_MIME);
+      this.ctx.ui.toast(t('out.fileSaved', { name: outdoorFileName(this.record, kind) }));
+    } catch (err) {
+      console.error('[outdoor] file', err);
+      this.ctx.ui.toast(t('err.generic'), { kind: 'error' });
+    }
+  }
+
+  openStrava() {
+    const { h } = this;
+    const body = h('div', { class: 'od-howto' },
+      h('ol', null,
+        h('li', null, t('out.strava.1')),
+        h('li', null, t('out.strava.2'), ' ', h('a', { href: STRAVA_UPLOAD, target: '_blank', rel: 'noopener' },
+          'strava.com/upload')),
+        h('li', null, t('out.strava.3'))),
+      h('p', { class: 'od-howto__note' }, t('out.strava.note')));
+    const gpx = h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.save('gpx') },
+      this.icon('download'), t('out.saveGpx'));
+    this.openSheet(body, { title: t('out.strava'), actions: gpx });
+  }
+
+  openSheet(content, opts) {
+    let close = null;
+    close = this.ctx.ui.sheet(content, { ...opts, onClose: (reason) => { this.closers.delete(close); opts?.onClose?.(reason); } });
+    this.closers.add(close);
+    return close;
+  }
+
+  openMenu() {
+    const { h } = this;
+    let close = () => {};
+    const row = (ic, label, fn, danger = false) => h('button', { class: ['list-row', danger && 'list-row--danger'],
+      type: 'button', onClick: () => { close(); fn(); } }, this.icon(ic, 'list-row__ic'),
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
+    const list = h('div', { class: 'list' },
+      row('edit', t('hist.row.sheet.rename'), () => this.openRename()),
+      row('download', t('out.saveGpx'), () => this.save('gpx')),
+      row('download', t('out.saveTcx'), () => this.save('tcx')),
+      row('upload', t('out.strava'), () => this.openStrava()),
+      row('trash', t('out.delete'), () => this.deleteRecord(), true));
+    close = this.openSheet(list, { title: outdoorName(this.record), cls: 'sheet--menu' });
+  }
+
+  openRename() {
+    const { h } = this;
+    const auto = outdoorName({ ...this.record, name: null });
+    const input = h('input', { class: 'input', type: 'text', maxlength: String(NAME_MAX), value: outdoorName(this.record),
+      placeholder: auto, 'aria-label': t('out.rename'), autocomplete: 'off', enterkeyhint: 'done', spellcheck: 'false' });
+    let close = () => {};
+    const commit = () => {
+      close();
+      const text = input.value.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
+      const name = !text || text === auto ? null : text;
+      if (name === (this.record.name ?? null)) return;
+      this.record = { ...this.record, name };
+      this.nameEl.textContent = outdoorName(this.record);
+      Promise.resolve(this.ctx.db.rides.update(this.record.id, { name }))
+        .then((saved) => { if (saved) this.ctx.events?.emit('ride-updated', { id: this.record.id, ride: saved }); })
+        .catch(() => this.ctx.ui.toast(t('err.generic'), { kind: 'error' }));
+    };
+    const form = h('form', { onSubmit: (e) => { e.preventDefault(); commit(); } }, input);
+    const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: commit }, t('common.save'));
+    close = this.openSheet(form, { title: t('out.rename'), actions: save, initialFocus: input });
+    input.select?.();
+  }
+
+  async deleteRecord() {
+    const ok = await this.ctx.ui.confirm({ title: t('out.deleteConfirm'), okText: t('out.delete'), danger: true });
+    if (!ok || !this.alive) return;
+    const ctx = this.ctx;
+    const id = this.record.id;
+    let removed;
+    try {
+      removed = await ctx.db.rides.delete(id);
+    } catch {
+      ctx.ui.toast(t('err.generic'), { kind: 'error' });
+      return;
+    }
+    if (!removed?.ride) removed = { ride: this.record, streams: this.streams };
+    ctx.events?.emit('ride-deleted', { id, ride: removed.ride });
+    ctx.router.go('#/history', { replace: true });
+    ctx.ui.toast(t('out.deleted'), { action: { label: t('common.undo'), onClick: async () => {
+      try {
+        await ctx.db.rides.put(removed.ride, removed.streams ?? null);
+      } catch {
+        ctx.ui.toast(t('err.generic'), { kind: 'error' });
+        return;
+      }
+      ctx.events?.emit('ride-saved', { id: removed.ride.id, ride: removed.ride, restored: true });
+    } } });
+  }
+
+  done() {
+    this.ctx.router.go('#/workouts', { replace: true });
+  }
+
+  destroy() {
+    if (!this.alive) return;
+    this.alive = false;
+    this.ro?.disconnect();
+    for (const close of [...this.closers]) {
+      try { close?.('unmount'); } catch { /* gone */ }
+    }
+    this.closers.clear();
+  }
+}
+
+/**
+ * Draw an outdoor record's page into `el` (views/detail.js). Returns its dispose function.
+ * @param {HTMLElement} el @param {object} record @param {object} ctx
+ * @param {{ summary?: boolean, streams?: object|null }} [data]
+ */
+export function renderOutdoorPage(el, record, ctx, data = {}) {
+  const page = new OutdoorPage(el, record, ctx, data);
+  return () => page.destroy();
+}

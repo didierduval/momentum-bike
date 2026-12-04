@@ -22,7 +22,7 @@ const cardio = (id, startedAt, movingSec) => ({ id, kind: 'cardio', schema: 3, s
 // ---- kinds ----------------------------------------------------------------------------------------------------------
 
 test('kindOf: no kind is a ride (every 1.x record); a string is the kind; anything else unknown; no record → null', () => {
-  assert.deepEqual(A.KINDS, ['ride', 'strength', 'cardio']);
+  assert.deepEqual(A.KINDS, ['ride', 'strength', 'cardio', 'outdoor']);
   assert.equal(A.kindOf({ id: 'r1' }), 'ride');
   assert.equal(A.kindOf({ kind: null }), 'ride');
   assert.equal(A.kindOf({ kind: 'ride' }), 'ride');

@@ -1390,3 +1390,30 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   week for 8 weeks, and the effort per heartbeat (power ÷ heart rate, time-weighted) of the last 28 days against the
   28 before (2 rides each; ±2 % is "about the same"). Grip rides work: only seconds with a heart rate count. No card
   without such a ride. UX §7.52, §9.46.
+- **D43 Outdoor walks, runs and rides (2.13.0).** The tracking study of 4 Dec 2026 found GPS recording possible in a
+  web page only while it is visible: Chrome freezes a hidden page after about a minute and Android limits background
+  location to native apps with a foreground service. So the activity records with the screen on and says so.
+  **New pure folder `js/outdoor/`** (Node-tested like js/ride): `geo.js` (haversine distance, the sports, GEO_RULES,
+  the `GpsTrack` filter — fixes over 35 m accuracy add nothing, a jitter anchor of half the two accuracies clamped to
+  3–15 m, jumps over the sport's top speed dropped unless 3 agree —, `Climb` with 5 m hysteresis, `routePath()` for
+  the SVG line, `trimRange()` for the 200 m privacy trim), `steps.js` (`StepCounter` on devicemotion magnitude, at
+  most 4 steps a second, counted only in runs of 4), `outdoor-recorder.js` (`OutdoorRecorder`: whole seconds since
+  the start, a second moving when the last 10 s reached the stop speed or the steps 60 a minute; more than 15 s at once
+  is a frozen-page gap whose seconds count when the next fix shows movement, the distance joining the two points;
+  km or mile splits; kcal from heart rate when it covers half the moving time, else `kcalFromDistance`;
+  snapshot / restore; `finish()` → `{ record, streams }`), `outdoor-export.js` (GPX 1.1 with Garmin's
+  TrackPointExtension, TCX, `hideEnds` on by default). **The record:** id `'o' + startedAt`, `kind: 'outdoor'`,
+  `source: 'gps'`, `outdoor: { v: 1, sport, units, splits[{ n, sec, m, hr, part? }], gaps[{ fromSec, toSec, m,
+  moving }] }`, `summary` (movingSec, elapsedSec, distanceM, avgSpeedKmh, maxSpeedKmh, paceSecKm, climbM, avgHr,
+  maxHr, kcal, kcalSource, steps, avgCadence), `sources: { hr, steps }`; streams `t, lat, lon, alt, distance, speed,
+  hr, cadence` (moving seconds only; empty columns left out). `activity.js`: KINDS gains `'outdoor'`, `isOutdoor`;
+  workSec and goalSec count its moving time like timed cardio; every rides-only scope (distance, records, power…)
+  leaves it out. **Browser side:** `js/ui/outdoor-run.js` keeps the one live run across view mounts (GPS watch with
+  high accuracy, its own screen wake lock, devicemotion, the strap's 'data', a 500 ms tick, kv `activeOutdoor` every
+  5 s, on pause, hidden and pagehide; save emits 'ride-saved' with kind 'outdoor'). It is not a liveKind(): app.js's
+  `outdoorLive()` pins the router to `#/outdoor` (livePin), holds the strap and bike as an activity does (D13), keeps
+  service-worker updates back, and crash recovery restores a run paused on `#/outdoor`. Views: `views/outdoor.js`
+  (`#/outdoor`, a SIMPLE_ROUTE with no tab), `views/outdoor-detail.js` (views/detail.js hands it `kind: 'outdoor'`
+  records), `js/ui/outdoor-format.js` (names, History's row, pace). No map tiles (no dependency, nothing sent);
+  Strava by file (its OAuth needs a client secret: a later "own Strava key" button can call Strava from the page,
+  whose token and upload endpoints allow any origin). UX §7.53, §9.48.

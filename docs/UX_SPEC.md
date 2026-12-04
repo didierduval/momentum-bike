@@ -5690,6 +5690,44 @@ The rider asked for the heart-rate features once the grips' heart rate was trust
   count, in rides with at least 2 minutes of them, so grip rides work; the effort is the power in those seconds over
   that heart rate (estimated power: the est. tag).
 
+### 7.53 Outdoor walks, runs and rides (2.13.0, ARCHITECTURE §10 D43)
+The rider asked for outdoor workouts "like Strava" after the tracking study of 4 Dec 2026. A web page cannot record
+with the screen off (Chrome freezes it about a minute after it is hidden), so the screen stays on and the copy says so.
+- **Where.** Workouts › **Outside** › "Walk, run or ride outside" opens `#/outdoor` (no tab bar there). The start page:
+  "Walk, run or ride outside. Momentum follows you by GPS: distance, pace, splits and your route.", **Walk · Run ·
+  Ride** (the last pick is remembered on the phone), the GPS line ("Looking for GPS…", "GPS ready · ±6 m", "GPS weak ·
+  ±48 m. Open sky helps.", or what to do when location is blocked or off, with **Try again**), the heart-rate line (the
+  strap or a watch that broadcasts heart rate: "Connect strap or watch"; optional), the note "Keep the screen on. If it
+  turns off or you switch apps, Momentum stops after about a minute and draws a straight line across the gap." and
+  **Start**. Start works before the GPS is ready: time counts once you move.
+- **Live screen.** Chips: the sport, Moving · Stopped · Paused, GPS · GPS weak · No GPS. Distance is the hero, moving
+  time under it; tiles: Pace and Avg pace (Speed and Avg speed on a ride), Heart rate, Steps with steps a minute (Climb
+  on a ride), Current split (its time and distance). **Pause / Resume**, **Finish** (hold, as a ride's), **Pocket
+  screen**: black, distance, time and average pace in large type, touches do nothing, "Hold to unlock" (1 s). Moving
+  time counts a second when the last 10 s covered the sport's stop speed (walk 0.3, run 0.6, ride 1.0 m/s) or, walking
+  or running, the steps reach 60 a minute; there is no separate auto-pause. Each finished km (mile in imperial) is
+  spoken with Voice on — "1 kilometre in 7 minutes." — with a short buzz. Coming back after the screen was off: "Welcome
+  back. Waiting for GPS to join the gap…" until the next fix; the gap counts as moving when that fix shows you moved.
+- **Finish.** Under a minute or under 100 m: "Too short to save · Less than a minute or less than 100 m." with
+  **Discard** · **Keep going**. Otherwise the record is saved and the summary opens (`#/ride/<id>?new=1`, "Saved",
+  **Done** → Workouts).
+- **The activity page** (`#/ride/<id>`, from History too): the sport icon, date and start time; the route drawn as a
+  line on a plain ground with a start and an end dot ("Your route, without a map: it stays on your phone."; "No GPS
+  track was recorded." without one); Distance, Moving time, Avg pace (Avg speed and Max speed on a ride), Total time,
+  Climb, Heart rate avg / max, Steps with their average a minute, Calories; **Splits** (km or mi, time, pace, heart
+  rate; the fastest whole split highlighted, "Highlighted: your fastest."); "The screen was off for 3:10 in all: the
+  line is straight there." when it was; **Files**: "For Strava, Garmin Connect or any app that takes GPX or TCX.",
+  "Hide the first and last 200 m (where you live)" (on), **Save GPX** · **Save TCX** (to Downloads), **Put it on
+  Strava** (a sheet: save the GPX, open strava.com/upload in Chrome, choose the file; "Strava takes GPX, TCX and FIT
+  files."). The ⋯ menu: Rename, Save GPX, Save TCX, Put it on Strava, Delete activity (with Undo).
+- **Names and counting.** "Morning walk", "Evening run", "Lunch ride outside" (typed names win). History lists them
+  with their sport icon, "07:30 · 42:10 · 3.42 km" and the distance; the Workouts filter holds them. Their moving time
+  counts toward the weekly minutes, streak days and time totals, like timed cardio; their kilometres never join the
+  bike's (rides only). Calories come from the heart rate when it covers at least half the moving time, else from the
+  distance (walk 0.75, run 1.0 kcal per kg per km; cycling by speed).
+- **Not medical advice; privacy.** Nothing leaves the phone unless you save a file. The route is in the backup file
+  like every record. Share links never carry a route.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7824,6 +7862,18 @@ its Stretch chip and gains Neck, Hips, Knees and Ankles (§9.20). `sw.st-stretch
 | `ex.wall-chest-stretch.voice` | chest stretch |
 | `sw.st-stretch-ride.name` | Full stretch after a ride |
 | `sw.st-stretch-ride.note` | Long holds for the legs, hips and back after your ride, then the chest and neck. A wall and a mat help. |
+
+### 9.48 Outdoor walks, runs and rides (2.13.0)
+Keys `out.*` in the 2.13 O1 block: the start page (title, lead, the sports, the GPS lines with {m} metres, Try again,
+the heart-rate line with {name}, the screen note, Start, the busy toast), the live screen (tiles, chips, Pause, Resume,
+Finish and its question, Pocket screen, "Hold to unlock", the gap line, the spoken start, split "{distance} in
+{pace}." and "Saved."), the short-activity dialog, the activity page (Saved, the route lines, the numbers, Splits,
+the gap line with {time}, Files, Hide the first and last 200 m, Save GPX, Save TCX, Put it on Strava and its three
+steps, "{name} saved in Downloads", Rename, Delete activity and its question and toast), History's kind and row
+("{clock} · {time} · {distance}"), the Workouts row (Outside), and the automatic names `out.name.<sport>.<slot>`
+(morning, lunch, afternoon, evening, night, any). The words are §7.53's. FR *tu* (« Marche du matin », « Écran
+poche », « Masquer les 200 premiers et derniers mètres »), DE *du* („Morgenlauf“, „Taschenmodus“, „Zum Entsperren
+halten“).
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

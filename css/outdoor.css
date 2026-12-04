@@ -1,0 +1,112 @@
+/* ==========================================================================================================
+   Outdoor walks, runs and rides (2.13.0; UX_SPEC §7.53, ARCHITECTURE §10 D43): the start page of #/outdoor (Walk ·
+   Run · Ride, the GPS and heart-rate lines, the screen note, Start), the live screen (chips, distance hero, moving
+   time, tiles, Pause / Finish, Pocket screen), the black pocket overlay, and the activity page (route line, numbers,
+   splits table, files). Linked from index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1).
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */
+
+/* No tab bar on #/outdoor (start page and live screen), as on the player. */
+html[data-route="outdoor"] .tabbar { display: none; }
+
+/* Start page: the lead, three big sport buttons (48 px icon), the GPS / heart-rate card, the note, Start. */
+.od-body { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: var(--sp-7); }
+.od-lead { margin: 0; color: var(--c-text-2); }
+.od-sports { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.od-sport { display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); min-height: 104px;
+  padding: var(--sp-3) var(--sp-2); border: 2px solid var(--c-surface-3); border-radius: var(--r-4);
+  background: var(--c-surface-2); color: var(--c-text-1); font: inherit; font-weight: 600; cursor: pointer; }
+.od-sport__ic { width: 40px; height: 40px; }
+.od-sport[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); }
+.od-sport:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+.od-card { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+.od-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); }
+.od-row__ic { flex: none; width: 22px; height: 22px; color: var(--c-text-2); }
+.od-line { flex: 1 1 12em; margin: 0; overflow-wrap: anywhere; }
+.od-line[data-state="ok"] { color: var(--c-ok); }
+.od-line[data-state="weak"] { color: var(--c-warn); }
+.od-line[data-state="error"] { color: var(--c-danger-text); }
+.od-retry { flex: none; }
+.od-note { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0; color: var(--c-text-2);
+  font-size: var(--fs-sm); }
+.od-note .ic { flex: none; margin-top: 2px; }
+.od-start { margin-top: var(--sp-2); }
+
+/* Live screen: a column that fills the window — chips, the distance hero with the moving time, a 2-column tile grid
+   (the split spans both), the gap line, Pause and Finish side by side, Pocket screen under them. */
+.od--live { min-height: 100%; display: flex; flex-direction: column; gap: var(--sp-3);
+  padding: calc(env(safe-area-inset-top) + var(--sp-3)) var(--sp-4) calc(env(safe-area-inset-bottom) + var(--sp-4)); }
+.od-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.od-top__sport { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: auto; font-weight: 600; }
+.od-top__sport .ic { width: 24px; height: 24px; }
+.od-chip[data-state="good"], .od-chip[data-state="moving"] { color: var(--c-ok); }
+.od-chip[data-state="weak"], .od-chip[data-state="stopped"] { color: var(--c-warn); }
+.od-chip[data-state="searching"] { color: var(--c-danger-text); }
+.od-hero { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); padding: var(--sp-4) 0; }
+.od-hero__vu { display: flex; align-items: baseline; gap: var(--sp-2); }
+.od-hero__v { font-size: clamp(72px, 24vw, 120px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.od-hero__u { font-size: var(--fs-h2); color: var(--c-text-2); }
+.od-hero__k { color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-time { font-size: var(--fs-clock); font-weight: 600; font-variant-numeric: tabular-nums; }
+.od-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.od-tile { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); border-radius: var(--r-4);
+  background: var(--c-surface-1); }
+.od-tile[data-tile="split"] { grid-column: 1 / -1; }
+.od-tile__k { color: var(--c-text-2); font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: .04em; }
+.od-tile__vu { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+.od-tile__v { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.od-tile__u { color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-gap { margin: 0; color: var(--c-warn); text-align: center; }
+.od-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin-top: auto; }
+.od-actions .btn { min-height: 64px; }
+.od-pocketbtn { align-self: center; }
+
+/* Pocket screen: black over everything, three numbers, touches do nothing but the 1 s hold to unlock. */
+.od-pocket { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: var(--sp-4); padding: var(--sp-6); background: var(--c-bg); color: var(--c-text-2);
+  touch-action: none; }
+.od-pk__dist { font-size: clamp(56px, 18vw, 96px); font-weight: 700; color: var(--c-text-1); }
+.od-pk__time, .od-pk__pace { font-size: 40px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.od-pk__note { margin: 0; font-size: var(--fs-sm); }
+.od-unlock { min-width: 220px; min-height: 56px; }
+
+/* Activity page: header with the sport icon, the route card (a 4:3 box, at most 360 px), the numbers, the splits
+   table (right-aligned numbers, the fastest in the brand colour), the files card. */
+.od-detail { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: var(--sp-8); }
+.od-head { display: flex; align-items: center; gap: var(--sp-3); }
+.od-head__ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--r-3);
+  background: var(--c-surface-2); }
+.od-head__ic .ic { width: 28px; height: 28px; }
+.od-head__name { margin: 0; font-size: var(--fs-h2); }
+.od-head__when { margin: 0; color: var(--c-text-2); }
+.od-route-card { padding: var(--sp-3); }
+.od-route { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 360px; border-radius: var(--r-3);
+  background: var(--c-surface-2); overflow: hidden; }
+.od-route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.od-route__line { fill: none; stroke: var(--c-brand); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.od-route__start { fill: var(--c-ok); stroke: var(--c-bg); stroke-width: 2; }
+.od-route__end { fill: var(--c-text-1); stroke: var(--c-bg); stroke-width: 2; }
+.od-route__note, .od-empty { margin: var(--sp-2) 0 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr)); gap: var(--sp-2); }
+.od-stat { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); border-radius: var(--r-3);
+  background: var(--c-surface-1); }
+.od-stat__k { color: var(--c-text-2); font-size: var(--fs-xs); }
+.od-stat__v { font-size: var(--fs-stat); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.od-stat__u { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: 400; }
+.od-splits { padding: var(--sp-4); }
+.od-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.od-table th, .od-table td { padding: 8px 6px; text-align: right; white-space: nowrap; }
+.od-table th:first-child, .od-table td:first-child { text-align: left; }
+.od-table th { color: var(--c-text-2); font-size: var(--fs-xs); font-weight: 500; }
+.od-table tbody tr + tr td { border-top: 1px solid var(--c-line); }
+.od-best td { color: var(--c-brand-text); font-weight: 600; }
+.od-best__note { margin: var(--sp-2) 0 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-files { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); }
+.od-files__lead { margin: 0; color: var(--c-text-2); }
+.od-check { display: flex; align-items: center; gap: var(--sp-3); min-height: 44px; cursor: pointer; }
+.od-check input { width: 22px; height: 22px; accent-color: var(--c-brand); }
+.od-files__btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.od-strava { align-self: flex-start; }
+.od-howto ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: var(--sp-2); }
+.od-howto__note { margin: var(--sp-3) 0 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-delete { margin-top: var(--sp-4); }
