@@ -3027,6 +3027,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2132.1': '8 Yogahaltungen mit ihren Figuren: herabschauender Hund, Kind, Kobra, Stuhl, Krieger II, Dreieck, Baum und Vorbeuge im Sitzen. Tipp auf Yoga unter Workouts › Übungen; in der Bibliothek gibt es einen Yoga-Flow von etwa 15 Minuten.',
   'rel.r2131.1': 'Danach dehnen: Jede Übung nennt die passenden Dehnungen, und beim Erstellen eines Workouts kommen sie in ein Cool-down am Ende (einzeln antippen oder Alle hinzufügen).',
   'rel.r2131.2': 'Kombi-Trainings bekommen „Dehnungen ans Ende setzen“: ein Dehn-Workout für alle Teile, die Beine einer Fahrt eingeschlossen. Nach einer Fahrt ab 20 Minuten bietet die Zusammenfassung Jetzt dehnen an.',
   'rel.r2130.1': 'Gehen, Laufen und Radfahren draußen: Workouts › Draußen. Momentum folgt dir per GPS: Strecke, Pace oder Tempo, Zwischenzeiten pro km, Puls von Gurt oder Uhr und deine Schritte beim Gehen oder Laufen.',
@@ -3813,6 +3814,8 @@ export const STRINGS = Object.freeze({
   // Namespaces in 2.13:
   //   O1   out.
   //   S1   after.
+  //   Y1   ex.downward-dog. ex.childs-pose. ex.cobra. ex.chair-pose. ex.warrior-two. ex.triangle-pose. ex.tree-pose.
+  //        ex.seated-forward-fold. sw.st-yoga-flow.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Draußen',
   'out.lead': 'Geh, lauf oder fahr draußen. Momentum folgt dir per GPS: Strecke, Pace, Abschnitte und deine Route.',
@@ -3944,4 +3947,48 @@ export const STRINGS = Object.freeze({
   'after.ride.text': 'Lange Dehnungen für Beine, Hüfte und Rücken: {name}.',
   'after.ride.go': 'Jetzt dehnen',
   // ── end 2.13 · S1 ──
+  // ── 2.13 · Y1 Yoga poses, Yoga flow (UX §9.50) ──
+  'ex.downward-dog.name': 'Herabschauender Hund',
+  'ex.downward-dog.cue.1': 'Hände und Füße auf der Matte, heb die Hüfte hoch.',
+  'ex.downward-dog.cue.2': 'Drück den Boden weg, die Arme in einer Linie mit dem Rücken.',
+  'ex.downward-dog.cue.3': 'Beine lang, die Fersen Richtung Boden.',
+  'ex.downward-dog.voice': 'herabschauender Hund',
+  'ex.childs-pose.name': 'Kindhaltung',
+  'ex.childs-pose.cue.1': 'Knie dich hin und setz dich auf die Fersen.',
+  'ex.childs-pose.cue.2': 'Beug dich vor, die Stirn auf die Matte.',
+  'ex.childs-pose.cue.3': 'Arme lang nach vorn, atme in den Rücken.',
+  'ex.childs-pose.voice': 'Kindhaltung',
+  'ex.cobra.name': 'Kobra',
+  'ex.cobra.cue.1': 'Leg dich auf den Bauch, Hände unter den Schultern.',
+  'ex.cobra.cue.2': 'Drück dich hoch und heb die Brust, die Hüfte bleibt unten.',
+  'ex.cobra.cue.3': 'Ellbogen locker, Schultern weg von den Ohren.',
+  'ex.cobra.voice': 'Kobra',
+  'ex.chair-pose.name': 'Stuhlhaltung',
+  'ex.chair-pose.cue.1': 'Füße zusammen, setz dich wie auf einen Stuhl.',
+  'ex.chair-pose.cue.2': 'Arme hoch neben den Ohren.',
+  'ex.chair-pose.cue.3': 'Gewicht auf den Fersen, Brust oben.',
+  'ex.chair-pose.voice': 'Stuhlhaltung',
+  'ex.warrior-two.name': 'Krieger II',
+  'ex.warrior-two.cue.1': 'Füße weit, vordere Zehen nach vorn, hinterer Fuß eingedreht.',
+  'ex.warrior-two.cue.2': 'Beug das vordere Knie über den Knöchel.',
+  'ex.warrior-two.cue.3': 'Arme auf Schulterhöhe, Blick über die vordere Hand.',
+  'ex.warrior-two.voice': 'Krieger zwei',
+  'ex.triangle-pose.name': 'Dreieck',
+  'ex.triangle-pose.cue.1': 'Füße weit, beide Beine gestreckt.',
+  'ex.triangle-pose.cue.2': 'Schieb dich nach vorn, dann kipp über das vordere Bein.',
+  'ex.triangle-pose.cue.3': 'Untere Hand zum Schienbein, oberer Arm gestreckt nach oben.',
+  'ex.triangle-pose.voice': 'Dreieck',
+  'ex.tree-pose.name': 'Baum',
+  'ex.tree-pose.cue.1': 'Steh auf einem Bein, den Blick auf einen festen Punkt.',
+  'ex.tree-pose.cue.2': 'Leg den anderen Fuß innen an Oberschenkel oder Wade, nicht ans Knie.',
+  'ex.tree-pose.cue.3': 'Hände zusammen, vor der Brust oder über dem Kopf.',
+  'ex.tree-pose.voice': 'Baum',
+  'ex.seated-forward-fold.name': 'Vorbeuge im Sitzen',
+  'ex.seated-forward-fold.cue.1': 'Sitz aufrecht, beide Beine lang vor dir.',
+  'ex.seated-forward-fold.cue.2': 'Beug dich aus der Hüfte nach vorn.',
+  'ex.seated-forward-fold.cue.3': 'Hände zu Schienbeinen oder Füßen, die Knie locker, wenn nötig.',
+  'ex.seated-forward-fold.voice': 'Vorbeuge im Sitzen',
+  'sw.st-yoga-flow.name': 'Yoga-Flow',
+  'sw.st-yoga-flow.note': 'Katze-Kuh, dann acht lang gehaltene Yogahaltungen: Kind, herabschauender Hund, Kobra, Stuhl, Krieger II, Dreieck, Baum und eine Vorbeuge. Eine Matte hilft.',
+  // ── end 2.13 · Y1 ──
 });

@@ -6839,7 +6839,7 @@ plank. A proper name keeps its capital ("Romanian deadlifts"). The six library w
 characters) and a note (at most 200). Their minutes are the estimate's and never appear in the copy: Legs and glutes
 about 19 min, Band lower body about 22 min, Dumbbell full body about 30 min, Kettlebell 15 about 14 min, Warm-up before
 riding about 4 min, Stretch after riding about 6 min. The equipment, band and area words are §9.20's. (2.12 adds
-Full stretch after a ride about 13 min, §9.47.)
+Full stretch after a ride about 13 min, §9.47; 2.13.2 Yoga flow about 15 min, §9.50.)
 `tests/exercises.test.mjs` checks this table against the 2.1 F1 block of `en.js` in both directions.
 
 **Exercises**
@@ -7906,6 +7906,59 @@ dehnen“, „Jetzt dehnen“).
 | `after.ride.title` | Stretch your legs |
 | `after.ride.text` | Long holds for the legs, hips and back: {name}. |
 | `after.ride.go` | Stretch now |
+
+### 9.50 Yoga poses, Yoga flow (2.13.2)
+The 8 yoga poses of 2.13.2 in the 2.13 Y1 block of `js/i18n/en.js`: downward dog, child's pose, cobra, chair pose,
+warrior II, triangle pose and tree pose (each side) and seated forward fold — each a hold with a name, three tips and a
+spoken form in the singular ("warrior two": a spoken form has no numerals). They are the Kind row's **Yoga** chip and
+stretches for the counting policy (no strength day); a yoga pose recommends no stretch afterwards. `sw.st-yoga-flow.*`
+is the Yoga flow (about 15 min). FR *tu* (« Chien tête en bas », « Posture de l’enfant »), DE *du* („Herabschauender
+Hund“, „Kindhaltung“). `tests/yoga-2-13.test.mjs` checks this table against the block, in order, word for word.
+
+| Key | English |
+|---|---|
+| `ex.downward-dog.name` | Downward dog |
+| `ex.downward-dog.cue.1` | Hands and feet on the mat, lift your hips high. |
+| `ex.downward-dog.cue.2` | Press the floor away, arms in line with your back. |
+| `ex.downward-dog.cue.3` | Legs long, heels reaching for the floor. |
+| `ex.downward-dog.voice` | downward dog |
+| `ex.childs-pose.name` | Child's pose |
+| `ex.childs-pose.cue.1` | Kneel and sit back on your heels. |
+| `ex.childs-pose.cue.2` | Fold forward, forehead to the mat. |
+| `ex.childs-pose.cue.3` | Arms long in front, breathe into your back. |
+| `ex.childs-pose.voice` | child's pose |
+| `ex.cobra.name` | Cobra |
+| `ex.cobra.cue.1` | Lie face down, hands under your shoulders. |
+| `ex.cobra.cue.2` | Press up to lift your chest, hips on the mat. |
+| `ex.cobra.cue.3` | Elbows soft, shoulders away from your ears. |
+| `ex.cobra.voice` | cobra |
+| `ex.chair-pose.name` | Chair pose |
+| `ex.chair-pose.cue.1` | Feet together, sit back as if onto a chair. |
+| `ex.chair-pose.cue.2` | Arms up beside your ears. |
+| `ex.chair-pose.cue.3` | Weight in your heels, chest lifted. |
+| `ex.chair-pose.voice` | chair pose |
+| `ex.warrior-two.name` | Warrior II |
+| `ex.warrior-two.cue.1` | Feet wide, front toes forward, back foot turned in. |
+| `ex.warrior-two.cue.2` | Bend the front knee over the ankle. |
+| `ex.warrior-two.cue.3` | Arms out at shoulder height, look past the front hand. |
+| `ex.warrior-two.voice` | warrior two |
+| `ex.triangle-pose.name` | Triangle pose |
+| `ex.triangle-pose.cue.1` | Feet wide, both legs straight. |
+| `ex.triangle-pose.cue.2` | Reach forward, then tip down over the front leg. |
+| `ex.triangle-pose.cue.3` | Lower hand to the shin, top arm straight up. |
+| `ex.triangle-pose.voice` | triangle pose |
+| `ex.tree-pose.name` | Tree pose |
+| `ex.tree-pose.cue.1` | Stand on one leg, eyes on a fixed point. |
+| `ex.tree-pose.cue.2` | Place the other foot on your inner thigh or calf, not the knee. |
+| `ex.tree-pose.cue.3` | Hands together, at your chest or overhead. |
+| `ex.tree-pose.voice` | tree pose |
+| `ex.seated-forward-fold.name` | Seated forward fold |
+| `ex.seated-forward-fold.cue.1` | Sit tall, both legs long in front. |
+| `ex.seated-forward-fold.cue.2` | Fold forward from the hips. |
+| `ex.seated-forward-fold.cue.3` | Hands to your shins or feet, knees soft if you need. |
+| `ex.seated-forward-fold.voice` | seated forward fold |
+| `sw.st-yoga-flow.name` | Yoga flow |
+| `sw.st-yoga-flow.note` | Cat-cow, then eight yoga poses held long: child’s pose, downward dog, cobra, chair, warrior II, triangle, tree and a forward fold. A mat helps. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

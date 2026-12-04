@@ -1120,7 +1120,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   after a ride), built only from the
   catalogue, named by `sw.<id>.name|note` keys, band exercises carrying band-level hints (1–5) and weight exercises kg
   hints (a pair when each hand holds one), both resolved against My equipment, each minute figure the model's estimate
-  (8, 16, 10, 23, 19, 22, 30, 14, 4, 6 and 13 min), checked by the same test. 2.12: each exercise has a kind,
+  (8, 16, 10, 23, 19, 22, 30, 14, 4, 6, 13 and 15 min), checked by the same test. 2.12: each exercise has a kind,
   `styleOf()` — strength, stretch (its pattern), yoga or Pilates (listed by id) — and the area chips gain the neck, the
   hips, the knees and the ankles. 2.13.1: "stretch afterwards" — `stretchesAfter()` names 2–3 stretches per strength
   exercise (by id; your own by its areas; a ride `RIDE_AFTER`) and `gatherStretches()` collects them legs first, used by

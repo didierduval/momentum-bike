@@ -3029,6 +3029,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2132.1': '8 yoga poses with their figures: downward dog, child’s pose, cobra, chair, warrior II, triangle, tree and seated forward fold. Tap Yoga in Workouts › Exercises; the Library has a Yoga flow of about 15 minutes.',
   'rel.r2131.1': 'Stretch afterwards: each exercise’s sheet names the stretches that suit it, and building a workout offers them in a cool-down at the end (one tap each, or Add all).',
   'rel.r2131.2': 'Sessions get “Add stretches at the end”: one stretch workout from all their parts, a ride’s legs included. After a ride of 20 minutes or more, the summary offers Stretch now.',
   'rel.r2130.1': 'Outdoor walks, runs and rides: Workouts › Outside. Momentum follows you by GPS: distance, pace or speed, km splits, heart rate from your strap or watch, and your steps on a walk or run.',
@@ -3815,6 +3816,8 @@ export const STRINGS = Object.freeze({
   // Namespaces in 2.13:
   //   O1   out.
   //   S1   after.
+  //   Y1   ex.downward-dog. ex.childs-pose. ex.cobra. ex.chair-pose. ex.warrior-two. ex.triangle-pose. ex.tree-pose.
+  //        ex.seated-forward-fold. sw.st-yoga-flow.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Outdoor',
   'out.lead': 'Walk, run or ride outside. Momentum follows you by GPS: distance, pace, splits and your route.',
@@ -3946,4 +3949,48 @@ export const STRINGS = Object.freeze({
   'after.ride.text': 'Long holds for the legs, hips and back: {name}.',
   'after.ride.go': 'Stretch now',
   // ── end 2.13 · S1 ──
+  // ── 2.13 · Y1 Yoga poses, Yoga flow (UX §9.50) ──
+  'ex.downward-dog.name': 'Downward dog',
+  'ex.downward-dog.cue.1': 'Hands and feet on the mat, lift your hips high.',
+  'ex.downward-dog.cue.2': 'Press the floor away, arms in line with your back.',
+  'ex.downward-dog.cue.3': 'Legs long, heels reaching for the floor.',
+  'ex.downward-dog.voice': 'downward dog',
+  'ex.childs-pose.name': 'Child\'s pose',
+  'ex.childs-pose.cue.1': 'Kneel and sit back on your heels.',
+  'ex.childs-pose.cue.2': 'Fold forward, forehead to the mat.',
+  'ex.childs-pose.cue.3': 'Arms long in front, breathe into your back.',
+  'ex.childs-pose.voice': 'child\'s pose',
+  'ex.cobra.name': 'Cobra',
+  'ex.cobra.cue.1': 'Lie face down, hands under your shoulders.',
+  'ex.cobra.cue.2': 'Press up to lift your chest, hips on the mat.',
+  'ex.cobra.cue.3': 'Elbows soft, shoulders away from your ears.',
+  'ex.cobra.voice': 'cobra',
+  'ex.chair-pose.name': 'Chair pose',
+  'ex.chair-pose.cue.1': 'Feet together, sit back as if onto a chair.',
+  'ex.chair-pose.cue.2': 'Arms up beside your ears.',
+  'ex.chair-pose.cue.3': 'Weight in your heels, chest lifted.',
+  'ex.chair-pose.voice': 'chair pose',
+  'ex.warrior-two.name': 'Warrior II',
+  'ex.warrior-two.cue.1': 'Feet wide, front toes forward, back foot turned in.',
+  'ex.warrior-two.cue.2': 'Bend the front knee over the ankle.',
+  'ex.warrior-two.cue.3': 'Arms out at shoulder height, look past the front hand.',
+  'ex.warrior-two.voice': 'warrior two',
+  'ex.triangle-pose.name': 'Triangle pose',
+  'ex.triangle-pose.cue.1': 'Feet wide, both legs straight.',
+  'ex.triangle-pose.cue.2': 'Reach forward, then tip down over the front leg.',
+  'ex.triangle-pose.cue.3': 'Lower hand to the shin, top arm straight up.',
+  'ex.triangle-pose.voice': 'triangle pose',
+  'ex.tree-pose.name': 'Tree pose',
+  'ex.tree-pose.cue.1': 'Stand on one leg, eyes on a fixed point.',
+  'ex.tree-pose.cue.2': 'Place the other foot on your inner thigh or calf, not the knee.',
+  'ex.tree-pose.cue.3': 'Hands together, at your chest or overhead.',
+  'ex.tree-pose.voice': 'tree pose',
+  'ex.seated-forward-fold.name': 'Seated forward fold',
+  'ex.seated-forward-fold.cue.1': 'Sit tall, both legs long in front.',
+  'ex.seated-forward-fold.cue.2': 'Fold forward from the hips.',
+  'ex.seated-forward-fold.cue.3': 'Hands to your shins or feet, knees soft if you need.',
+  'ex.seated-forward-fold.voice': 'seated forward fold',
+  'sw.st-yoga-flow.name': 'Yoga flow',
+  'sw.st-yoga-flow.note': 'Cat-cow, then eight yoga poses held long: child’s pose, downward dog, cobra, chair, warrior II, triangle, tree and a forward fold. A mat helps.',
+  // ── end 2.13 · Y1 ──
 });

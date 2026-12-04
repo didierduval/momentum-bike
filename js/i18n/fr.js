@@ -3027,6 +3027,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2132.1': '8 postures de yoga avec leur figure : chien tête en bas, enfant, cobra, chaise, guerrier II, triangle, arbre et pince assise. Touche Yoga dans Séances › Exercices ; la Bibliothèque a un Enchaînement de yoga d’environ 15 minutes.',
   'rel.r2131.1': 'S’étirer après : la fiche de chaque exercice nomme les étirements qui lui vont, et créer une séance les propose dans un retour au calme à la fin (un geste chacun, ou Tout ajouter).',
   'rel.r2131.2': 'Les enchaînements ont « Ajouter des étirements à la fin » : une séance d’étirements pour toutes leurs parties, les jambes d’une sortie comprises. Après une sortie de 20 minutes ou plus, le résumé propose S’étirer maintenant.',
   'rel.r2130.1': 'Marche, course et vélo dehors : Séances › Dehors. Momentum te suit par GPS : distance, allure ou vitesse, temps par km, cardio de ta ceinture ou de ta montre, et tes pas en marche ou en course.',
@@ -3813,6 +3814,8 @@ export const STRINGS = Object.freeze({
   // Namespaces in 2.13:
   //   O1   out.
   //   S1   after.
+  //   Y1   ex.downward-dog. ex.childs-pose. ex.cobra. ex.chair-pose. ex.warrior-two. ex.triangle-pose. ex.tree-pose.
+  //        ex.seated-forward-fold. sw.st-yoga-flow.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Dehors',
   'out.lead': 'Marche, cours ou roule dehors. Momentum te suit par GPS : distance, allure, tronçons et ton parcours.',
@@ -3944,4 +3947,48 @@ export const STRINGS = Object.freeze({
   'after.ride.text': 'De longs étirements pour les jambes, les hanches et le dos : {name}.',
   'after.ride.go': 'S’étirer maintenant',
   // ── end 2.13 · S1 ──
+  // ── 2.13 · Y1 Yoga poses, Yoga flow (UX §9.50) ──
+  'ex.downward-dog.name': 'Chien tête en bas',
+  'ex.downward-dog.cue.1': 'Mains et pieds au tapis, monte les hanches.',
+  'ex.downward-dog.cue.2': 'Repousse le sol, bras dans l’alignement du dos.',
+  'ex.downward-dog.cue.3': 'Jambes longues, talons vers le sol.',
+  'ex.downward-dog.voice': 'chien tête en bas',
+  'ex.childs-pose.name': 'Posture de l’enfant',
+  'ex.childs-pose.cue.1': 'À genoux, assieds-toi sur les talons.',
+  'ex.childs-pose.cue.2': 'Penche-toi en avant, front au tapis.',
+  'ex.childs-pose.cue.3': 'Bras allongés devant, respire dans le dos.',
+  'ex.childs-pose.voice': 'posture de l’enfant',
+  'ex.cobra.name': 'Cobra',
+  'ex.cobra.cue.1': 'Allonge-toi sur le ventre, mains sous les épaules.',
+  'ex.cobra.cue.2': 'Pousse pour lever la poitrine, hanches au tapis.',
+  'ex.cobra.cue.3': 'Coudes souples, épaules loin des oreilles.',
+  'ex.cobra.voice': 'cobra',
+  'ex.chair-pose.name': 'Posture de la chaise',
+  'ex.chair-pose.cue.1': 'Pieds joints, assieds-toi comme sur une chaise.',
+  'ex.chair-pose.cue.2': 'Bras levés le long des oreilles.',
+  'ex.chair-pose.cue.3': 'Poids dans les talons, poitrine haute.',
+  'ex.chair-pose.voice': 'posture de la chaise',
+  'ex.warrior-two.name': 'Guerrier II',
+  'ex.warrior-two.cue.1': 'Pieds écartés, orteils avant devant, pied arrière tourné.',
+  'ex.warrior-two.cue.2': 'Plie le genou avant au-dessus de la cheville.',
+  'ex.warrior-two.cue.3': 'Bras à hauteur d’épaules, regard au-delà de la main avant.',
+  'ex.warrior-two.voice': 'guerrier deux',
+  'ex.triangle-pose.name': 'Triangle',
+  'ex.triangle-pose.cue.1': 'Pieds écartés, les deux jambes tendues.',
+  'ex.triangle-pose.cue.2': 'Allonge-toi vers l’avant, puis bascule au-dessus de la jambe avant.',
+  'ex.triangle-pose.cue.3': 'Main basse vers le tibia, bras du haut tendu vers le ciel.',
+  'ex.triangle-pose.voice': 'triangle',
+  'ex.tree-pose.name': 'Posture de l’arbre',
+  'ex.tree-pose.cue.1': 'Tiens-toi sur une jambe, regard sur un point fixe.',
+  'ex.tree-pose.cue.2': 'Pose l’autre pied sur l’intérieur de la cuisse ou du mollet, pas sur le genou.',
+  'ex.tree-pose.cue.3': 'Mains jointes, à la poitrine ou au-dessus de la tête.',
+  'ex.tree-pose.voice': 'posture de l’arbre',
+  'ex.seated-forward-fold.name': 'Pince assise',
+  'ex.seated-forward-fold.cue.1': 'Assieds-toi droit, les deux jambes tendues devant.',
+  'ex.seated-forward-fold.cue.2': 'Penche-toi en avant depuis les hanches.',
+  'ex.seated-forward-fold.cue.3': 'Mains vers les tibias ou les pieds, genoux souples si besoin.',
+  'ex.seated-forward-fold.voice': 'pince assise',
+  'sw.st-yoga-flow.name': 'Enchaînement de yoga',
+  'sw.st-yoga-flow.note': 'Chat-vache, puis huit postures tenues longtemps : enfant, chien tête en bas, cobra, chaise, guerrier II, triangle, arbre et pince. Un tapis aide.',
+  // ── end 2.13 · Y1 ──
 });

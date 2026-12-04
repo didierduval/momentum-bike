@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  CATALOGUE, RIDE_AFTER, STRETCH_ORDER, exerciseById, gatherStretches, stretchesAfter, validateOwnExercise,
+  CATALOGUE, RIDE_AFTER, STRETCH_ORDER, exerciseById, gatherStretches, stretchesAfter, styleOf, validateOwnExercise,
 } from '../js/core/exercises.js';
 import { strengthWorkoutById } from '../js/core/strength-library.js';
 import { addStretches, draftOf, newDraft, stretchSuggestions } from '../js/core/strength-draft.js';
@@ -16,7 +16,7 @@ import { STRINGS as FR } from '../js/i18n/fr.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-const isStretch = (id) => exerciseById(id)?.pattern === 'stretch';
+const isStretch = (id) => styleOf(exerciseById(id)) === 'stretch';
 
 test('every strength exercise names 1–3 catalogue stretches; a stretch names none; a ride the legs, back and neck', () => {
   for (const x of CATALOGUE) {
@@ -30,7 +30,8 @@ test('every strength exercise names 1–3 catalogue stretches; a stretch names n
     assert.equal(new Set(after).size, after.length, x.id);
   }
   // the order they are gathered in holds every catalogue stretch, once
-  assert.deepEqual([...STRETCH_ORDER].sort(), CATALOGUE.filter((x) => x.pattern === 'stretch').map((x) => x.id).sort());
+  assert.deepEqual([...STRETCH_ORDER].sort(), CATALOGUE.filter((x) => styleOf(x) === 'stretch').map((x) => x.id).sort(),
+    'the stretches (a yoga pose is never suggested)');
   assert.ok(RIDE_AFTER.every(isStretch));
   assert.deepEqual(stretchesAfter(exerciseById('calf-raise')), ['wall-calf-stretch', 'bent-knee-calf-stretch']);
   // your own exercise goes by its areas

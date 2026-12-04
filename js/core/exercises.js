@@ -25,7 +25,7 @@
  *   dose: Dose, tempo: Tempo, met: number,
  *   easier: string|null, harder: string|null,   // ids (a later release's id is allowed; shown once present)
  *   fig: string, view: 'side'|'front',          // the figure (js/figure/poses*.js, the same id) and its projection
- *   since: string,               // the release that added it ('2.0', '2.1', '2.8', '2.12')
+ *   since: string,               // the release that added it ('2.0', '2.1', '2.8', '2.12', '2.13')
  * }} Exercise
  * @typedef {{
  *   id: string, name: string, lang: string,     // 'cx-…'; 1–40 typed characters; the UI language when typed
@@ -67,7 +67,7 @@ const REP = Object.freeze({ down: 2, up: 1, hold: 0 });        // 2 s lowering, 
 const HOLD = Object.freeze({ down: 0, up: 0, hold: 3 });       // a hold: the figure holds still
 const LOOP = Object.freeze({ down: 0.5, up: 0.5, hold: 0 });   // timed cardio, about 1 Hz
 
-/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, 2.8's, then 2.12's. @type {readonly Exercise[]} */
+/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, 2.8's, 2.12's, then 2.13's. @type {readonly Exercise[]} */
 export const CATALOGUE = frozen([
   // ── 2.0 (F1) ──
   // the 15 body-weight exercises of the three circuits, in PLAN §8.4 order
@@ -402,10 +402,57 @@ export const CATALOGUE = frozen([
     dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
     tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
     easier: null, harder: null, fig: 'wall-chest-stretch', view: 'side', since: '2.12' },
+  // ── 2.13 ──
+  // 2.13.2: the 8 yoga poses (the Yoga kind: STYLE_OF), each a timed hold like the stretches (2 × 0:30, each side for
+  // a one-sided pose, 0:15 between), 'stretch' work for the counting policy, 'mobility' first; METs the Compendium's
+  // Hatha yoga.
+  { id: 'downward-dog', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs', 'ankles', 'shoulders'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'downward-dog', view: 'side', since: '2.13' },
+  { id: 'childs-pose', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'childs-pose', view: 'side', since: '2.13' },
+  { id: 'cobra', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'chest'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'cobra', view: 'side', since: '2.13' },
+  { id: 'chair-pose', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'glutes'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'chair-pose', view: 'side', since: '2.13' },
+  { id: 'warrior-two', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'warrior-two', view: 'front', since: '2.13' },
+  { id: 'triangle-pose', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'triangle-pose', view: 'front', since: '2.13' },
+  { id: 'tree-pose', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'ankles'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'tree-pose', view: 'front', since: '2.13' },
+  { id: 'seated-forward-fold', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs', 'back'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 60] },
+    tempo: { ...HOLD }, met: 2.5,                                   // 02150 yoga, Hatha
+    easier: null, harder: null, fig: 'seated-forward-fold', view: 'side', since: '2.13' },
 ]);
 
 /** The yoga poses and Pilates moves of the catalogue by id (2.12): their kind chip. */
-const STYLE_OF = Object.freeze({});
+const STYLE_OF = Object.freeze({
+  'downward-dog': 'yoga', 'childs-pose': 'yoga', cobra: 'yoga', 'chair-pose': 'yoga', 'warrior-two': 'yoga',
+  'triangle-pose': 'yoga', 'tree-pose': 'yoga', 'seated-forward-fold': 'yoga',
+});
 
 /**
  * The kind of an exercise (2.12): 'yoga' or 'pilates' for the catalogue's poses and moves (STYLE_OF), 'stretch' for

@@ -1185,6 +1185,14 @@ strengthWorkoutById(id) → the frozen workout | null
 | upper-back-stretch | none | mobility, back, shoulders · stretch | time · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
 | neck-side-stretch | none | mobility, neck · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | front |
 | wall-chest-stretch | none · wall | mobility, chest, shoulders · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| downward-dog | none · mat | mobility, legs, ankles, shoulders · stretch | time · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | side |
+| childs-pose | none · mat | mobility, back, hips · stretch | time · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | side |
+| cobra | none · mat | mobility, back, chest · stretch | time · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | side |
+| chair-pose | none | mobility, legs, glutes · stretch | time · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | side |
+| warrior-two | none | mobility, legs, hips · stretch | time each side · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | front |
+| triangle-pose | none | mobility, legs, hips · stretch | time each side · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | front |
+| tree-pose | none | mobility, legs, ankles · stretch | time each side · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | front |
+| seated-forward-fold | none · mat | mobility, legs, back · stretch | time · 2 × 30 s (30–60), 15 s | 0-0-3 | 2.5 · 02150 | — · — | side |
 
 Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
 light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance
@@ -1210,6 +1218,7 @@ minutes; `tests/exercises.test.mjs` computes it and compares it with `estimateSe
 | `st-warmup` | Warm-up before riding · easy | circuit, 1 round | jumping-jack 0:30 · cat-cow-stretch 0:45 · worlds-greatest-stretch 4 each side · glute-bridge 10 · bodyweight-squat 10; 0:10 between | 233 s → 4 min |
 | `st-stretch` | Stretch after riding · easy | circuit, 1 round | cat-cow-stretch 1:00 · kneeling-hip-flexor-stretch 0:40 each side · hamstring-stretch 0:40 each side · worlds-greatest-stretch 5 each side · glute-bridge 10; 0:10 between | 370 s → 6 min |
 | `st-stretch-ride` | Full stretch after a ride · easy | circuit, 1 round | standing-quad-stretch, kneeling-hip-flexor-stretch, seated-hamstring-stretch, wall-calf-stretch, bent-knee-calf-stretch, it-band-stretch, figure-four-stretch 0:30 each side · knees-to-chest 0:45 · lying-spinal-twist, wall-chest-stretch 0:30 each side · neck-side-stretch 0:20 each side; 0:10 between | 785 s → 13 min |
+| `st-yoga-flow` | Yoga flow · easy | circuit, 1 round | cat-cow-stretch 10 · childs-pose 1:00 · downward-dog 1:00 · cobra 0:45 · chair-pose 0:45 · warrior-two, triangle-pose, tree-pose 1:00 each side · seated-forward-fold 1:30 · childs-pose 1:30; 0:05 between | 880 s → 15 min |
 
 Copy keys (block F1 of `js/i18n/en.js`, UX_SPEC §9.20): `ex.<id>.name`, `ex.<id>.cue.1` … `.cue.3` (one sentence ≤ 70
 characters with a full stop), `ex.<id>.voice` (the spoken plural, "push-ups"); `sw.<id>.name` (≤ 40) and `.note`

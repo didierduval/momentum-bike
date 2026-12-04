@@ -196,6 +196,10 @@ export const DRAWN_SIDES = Object.freeze({
   'lying-spinal-twist': 'R',            // the knees drop to its right (toward the viewer)
   'neck-side-stretch': 'R',             // the head tilts to its right (the image's left)
   'wall-chest-stretch': 'R',            // the near arm back on the wall
+  // 2.13.2 yoga
+  'warrior-two': 'R',                   // the near (right) knee bent over its ankle
+  'triangle-pose': 'R',                 // leans over the near (right) leg, that hand to the shin
+  'tree-pose': 'L',                     // stands on its left leg, the right foot on that thigh
 });
 
 /**

@@ -233,8 +233,11 @@ export function usualDose(x) {
  */
 export function exerciseTags(x) {
   const props = PROP_ORDER.filter((p) => list(x?.props).includes(p));
-  const areas = AREA_ORDER.filter((a) => list(x?.area).includes(a));
-  return [...kindsOf(x).map((k) => `equip.${k}`), ...props.map((p) => `equip.${p}`),
+  // 2.13: a yoga pose or a Pilates move says so, where a stretch says "Stretch"
+  const style = isObj(x) ? styleOf(x) : 'strength';
+  const kind = style === 'yoga' || style === 'pilates' ? [`exc.style.${style}`] : [];
+  const areas = AREA_ORDER.filter((a) => list(x?.area).includes(a) && !(kind.length && a === 'mobility'));
+  return [...kindsOf(x).map((k) => `equip.${k}`), ...props.map((p) => `equip.${p}`), ...kind,
     ...areas.map((a) => `exc.area.${a}`), ...(x?.perSide === true ? ['exc.eachSide'] : [])];
 }
 

@@ -54,8 +54,9 @@ test('each side: every each-side figure pinned — mirrored for the side it is n
       'single-leg-glute-bridge': [true, false], 'lateral-lunge': [true, false], 'bicycle-crunch': [true, false],
       'russian-twist': [true, false], 'donkey-kick': [true, false], 'banded-pallof-press': [true, false],
       'split-squat': [true, false], 'single-leg-romanian-deadlift': [true, false],
-      // 2.12: every one-sided stretch is drawn on its right (tests/figure-checks-2-12.mjs WORKING)
-      ...Object.fromEntries(Object.keys(WORKING_2_12).map((fig) => [fig, [true, false]])),
+      // 2.12: every one-sided stretch is drawn on its right, the tree pose standing on its left (figure-checks-2-12.mjs)
+      ...Object.fromEntries(Object.keys(WORKING_2_12).map((fig) => [fig, DRAWN_SIDES[fig] === 'R' ? [true, false]
+        : [false, true]])),
     };
     assert.deepEqual(Object.keys(pins).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, pin] of Object.entries(pins)) {

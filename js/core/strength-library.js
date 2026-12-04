@@ -174,6 +174,23 @@ export const STRENGTH_LIBRARY = frozen([
       timed('neck-side-stretch', 20, 10, { perSide: true }),
     ],
   }]),
+  // ── 2.13 ──
+  // Yoga flow: one round of the 8 poses with cat-cow first, 0:05 between (a flow, not a rest), the standing poses each
+  // side, child's pose to finish. About 15 min (880 s).
+  workout('st-yoga-flow', 'easy', [{
+    kind: 'main', format: 'circuit', rounds: 1, roundRestSec: 0, items: [
+      reps('cat-cow-stretch', 10, 5),
+      timed('childs-pose', 60, 5),
+      timed('downward-dog', 60, 5),
+      timed('cobra', 45, 5),
+      timed('chair-pose', 45, 5),
+      timed('warrior-two', 60, 5, { perSide: true }),
+      timed('triangle-pose', 60, 5, { perSide: true }),
+      timed('tree-pose', 60, 5, { perSide: true }),
+      timed('seated-forward-fold', 90, 5),
+      timed('childs-pose', 90, 5),
+    ],
+  }]),
 ]);
 
 /**

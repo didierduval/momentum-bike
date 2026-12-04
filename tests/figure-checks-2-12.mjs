@@ -1,4 +1,4 @@
-// Form checks for the figures of 2.12 (stretches, yoga, Pilates): js/figure/poses-2-12-*.js, in the shared harness's
+// Form checks for the figures of 2.12 and 2.13 (stretches, yoga, Pilates): js/figure/poses-2-12-*.js, in the shared harness's
 // vocabulary (tests/figure-checks.mjs checkFigure: floorY, ground, fixed, balance, spine, ranges, measures and phase
 // blocks), run by tests/figure.test.mjs with every other figure. Most are holds — one key, the figure stays still —
 // so a phase block at 0 checks the pose. Ranges past the view's defaults are a figure's own: a leg turned out toward
@@ -65,6 +65,30 @@ export const CHECKS = Object.freeze({
   'wall-chest-stretch': { floorY: 0, ranges: { sh: [-95, 185] },
     measures: { palmOnWall: (s) => s.P.wristN[0] + 30, armLevel: (s) => s.P.wristN[1] - s.P.sho[1] },
     hold: { at: 0, palmOnWall: [2, 3.5], armLevel: [-3, 3], twist: [15, 25] } },
+  // ── 2.13.2 group D: yoga ──
+  'downward-dog': { floorY: MAT, ranges: { sh: [-180, 185] }, spine: [-1, 1],
+    measures: { heelsDown: (s) => heelGap(s, 'N', MAT), hipsHigh: (s) => s.P.hip[1] - s.P.sho[1],
+      armsInLine: (s) => Math.abs(s.A.uarmN - s.A.up) },
+    hold: { at: 0, kneeN: [-1, 1], hipN: [85, 100], heelsDown: [-0.4, 0.4], hipsHigh: [15, 25], armsInLine: [0, 3] } },
+  'childs-pose': { floorY: MAT, ranges: { hip: [-30, 150], knee: [-2, 170], ankle: [-90, 45], sh: [-185, 185] },
+    measures: { onHeels: (s) => s.P.pelvisC[1] - 7.3 - s.P.heelN[1], headDown: (s) => s.P.crown[1] - MAT },
+    hold: { at: 0, kneeN: [155, 170], hipN: [135, 150], onHeels: [-4, 3], headDown: [0, 12] } },
+  cobra: { floorY: MAT, ranges: { ankle: [-90, 45] },
+    measures: { chestUp: (s) => s.P.sho[1] - MAT, pelvisDown: (s) => s.P.pelvisC[1] - 7.3 - MAT },
+    hold: { at: 0, spine: [-30, -25], chestUp: [20, 30], pelvisDown: [-0.4, 0.4], kneeN: [-1, 1] } },
+  'chair-pose': { floorY: 0, balance: true, spine: [-1, 1],
+    hold: { at: 0, kneeN: [50, 90], hipN: [55, 95], shN: [170, 185] } },
+  'warrior-two': { floorY: 0, ranges: { knee: [-20, 100] },
+    hold: { at: 0, kneeN: [85, 100], kneeF: [-1, 1], shN: [85, 95], shF: [85, 95], elN: [-1, 1] } },
+  'triangle-pose': { floorY: 0,
+    measures: { lowHandDown: (s) => s.P.fistN[1], highHandUp: (s) => s.P.fistF[1] - s.P.crown[1] },
+    hold: { at: 0, spine: [-40, -32], kneeN: [-1, 6], kneeF: [-1, 6], lowHandDown: [15, 40], highHandUp: [0, 40] } },
+  'tree-pose': { floorY: 0, ranges: { knee: [-20, 140] },
+    measures: { footAtThigh: (s) => dist(s.P.ankleN, s.P.kneeF) },
+    hold: { at: 0, kneeF: [-1, 1], kneeN: [125, 140], hipN: [40, 60], footAtThigh: [0, 12], shN: [160, 180] } },
+  'seated-forward-fold': { floorY: MAT, ranges: { hip: [-30, 150] },
+    measures: { heelsOnMat: (s) => heelGap(s, 'N', MAT), handsToFeet: (s) => s.P.ankleN[0] - s.P.fistN[0] },
+    hold: { at: 0, kneeN: [-1, 1], kneeF: [-1, 1], trunk: [28, 40], heelsOnMat: [-0.4, 0.4], handsToFeet: [-4, 6] } },
 });
 
 /** Seconds each moving figure shows: [start → end, held at the end, end → start]; a hold shows [0, 3, 0]. */
@@ -93,6 +117,10 @@ export const WORKING = Object.freeze({
   'neck-side-stretch': (at) => (at(0).P.head[0] < at(0).P.sho[0] ? 'N' : 'F'),
   // the arm back on the wall
   'wall-chest-stretch': (at) => (at(0).P.wristN[0] < at(0).P.sho[0] - 20 ? 'N' : 'F'),
+  // 2.13.2 yoga: the bent front knee; the leg the trunk leans over; the standing leg (the other foot on its thigh)
+  'warrior-two': (at) => (at(0).J.kneeN > 60 && Math.abs(at(0).J.kneeF) < 2 ? 'N' : 'F'),
+  'triangle-pose': (at) => (at(0).P.fistN[1] < at(0).P.fistF[1] ? 'N' : 'F'),
+  'tree-pose': (at) => (Math.abs(at(0).J.kneeN) < 2 ? 'N' : 'F'),
 });
 
 const ids = Object.keys(CHECKS);
