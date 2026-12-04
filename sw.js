@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.13.4';
+const VERSION = '2.13.5';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -196,8 +196,10 @@ const PRECACHE = [
   './js/outdoor/steps.js',
   './js/outdoor/outdoor-recorder.js',
   './js/outdoor/outdoor-export.js',
+  './js/outdoor/map-tiles.js',     // 2.13.5 route map (D44): tile maths; the tiles themselves are never cached here
   './js/ui/outdoor-format.js',
   './js/ui/outdoor-run.js',
+  './js/ui/route-map.js',
   './js/ui/views/outdoor.js',
   './js/ui/views/outdoor-detail.js',
   './js/core/combo.js',

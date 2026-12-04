@@ -1,14 +1,15 @@
 // A saved outdoor activity (2.13.0, UX §7.53, D43): #/ride/<id> and its summary #/ride/<id>?new=1 hand an outdoor
-// record here (views/detail.js). The route drawn as a line on a plain ground (no map tiles: offline, private), the
-// numbers (distance, moving time, pace or speed, climb, heart rate, steps, kcal), the splits with the fastest marked,
+// record here (views/detail.js). The route on an OpenStreetMap map (2.13.5, UX §7.54: tap it to open it big; "Line
+// only" keeps the plain ground, ../route-map.js), the numbers (distance, moving time, pace or speed, climb, heart rate, steps, kcal), the splits with the fastest marked,
 // a line when the screen was off, the files (GPX, TCX; "Hide the first and last 200 m" on by default) and how to put
 // one on Strava, rename and delete with Undo. Names and pace: ../outdoor-format.js.
 
 import { t } from '../strings.js';
 import { distance, fmtClock, fmtDate, fmtDuration, fmtInt, speed } from '../../core/format.js';
-import { routePath, sportOf } from '../../outdoor/geo.js';
+import { sportOf } from '../../outdoor/geo.js';
 import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../outdoor/outdoor-export.js';
 import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
+import { createRouteMap } from '../route-map.js';
 
 const NAME_MAX = 60;
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
@@ -83,37 +84,27 @@ class OutdoorPage {
         h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done')))
         : null);
     this.root.replaceChildren(page);
-    this.drawRoute();
   }
 
   routeCard() {
     const { h } = this;
     const lat = this.streams?.lat;
     const has = Array.isArray(lat) && lat.some(isNum);
-    this.routeBox = h('div', { class: 'od-route', role: 'img', 'aria-label': t('out.routeAria') });
     if (!has) return h('div', { class: 'card od-route-card' }, h('p', { class: 'od-empty' }, t('out.noRoute')));
-    return h('div', { class: 'card od-route-card' }, this.routeBox,
+    this.map?.destroy();
+    this.map = createRouteMap(this.ctx, { mode: 'static', sport: sportOf(this.record.outdoor?.sport),
+      onOpen: () => this.openMap() });
+    this.map.setRoute(this.streams.lat, this.streams.lon);
+    return h('div', { class: 'card od-route-card' }, this.map.el,
       h('p', { class: 'od-route__note' }, t('out.routeNote')));
   }
 
-  drawRoute() {
-    const box = this.routeBox;
-    if (!box?.isConnected || !this.streams?.lat) return;
-    const draw = () => {
-      const w = box.clientWidth;
-      const hgt = box.clientHeight;
-      if (!w || !hgt) return;
-      const p = routePath(this.streams.lat, this.streams.lon, { w, h: hgt, pad: 18 });
-      if (!p.d) return;
-      const dot = (pt, cls) => (pt ? `<circle class="${cls}" cx="${pt[0]}" cy="${pt[1]}" r="6"/>` : '');
-      box.innerHTML = `<svg viewBox="0 0 ${w} ${hgt}" width="${w}" height="${hgt}" aria-hidden="true">`
-        + `<path class="od-route__line" d="${p.d}"/>${dot(p.start, 'od-route__start')}${dot(p.end, 'od-route__end')}</svg>`;
-    };
-    draw();
-    if (typeof ResizeObserver === 'function') {
-      this.ro = new ResizeObserver(draw);
-      this.ro.observe(box);
-    }
+  /** The map big, in a sheet: drag, pinch, + and −; Back or a swipe down closes it. */
+  openMap() {
+    const map = createRouteMap(this.ctx, { mode: 'full', sport: sportOf(this.record.outdoor?.sport) });
+    map.setRoute(this.streams.lat, this.streams.lon);
+    this.openSheet(map.el, { title: outdoorName(this.record), cls: 'sheet--map',
+      onClose: () => map.destroy() });
   }
 
   statsGrid(s, sport, units) {
@@ -299,7 +290,7 @@ class OutdoorPage {
   destroy() {
     if (!this.alive) return;
     this.alive = false;
-    this.ro?.disconnect();
+    this.map?.destroy();
     for (const close of [...this.closers]) {
       try { close?.('unmount'); } catch { /* gone */ }
     }

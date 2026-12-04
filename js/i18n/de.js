@@ -3027,6 +3027,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2135.1': 'Deine Spaziergänge, Läufe und Radtouren erscheinen jetzt auf einer Karte (OpenStreetMap): live, mit Zahlen · Karte auf dem Aufnahmebildschirm und einer Karte, die dir folgt, und danach auf der Seite der Aktivität, wo ein Tippen sie groß öffnet. Die Karten-Taste zeigt nur die Strecke, ohne Kartenbilder zu laden.',
   'rel.r2134.1': 'Die Dehnungen und Yogahaltungen bewegen sich jetzt: Jede Figur zeigt, wie du in die Position kommst (aus dem Stand, Knien, Liegen oder dem Stütz), und hält sie dann. Im Satz geht sie einmal hinein und hält; auf der Seite der Übung spielt sie immer wieder.',
   'rel.r2133.1': '8 Pilates-Übungen mit ihren Figuren: Hundred, Roll-up, Single und Double Leg Stretch, Teaser, Swimming, Beinheben in Seitenlage und Spine Stretch Forward. Tipp auf Pilates unter Workouts › Übungen; in der Bibliothek gibt es Pilates-Core, etwa 15 Minuten.',
   'rel.r2132.1': '8 Yogahaltungen mit ihren Figuren: herabschauender Hund, Kind, Kobra, Stuhl, Krieger II, Dreieck, Baum und Vorbeuge im Sitzen. Tipp auf Yoga unter Workouts › Übungen; in der Bibliothek gibt es einen Yoga-Flow von etwa 15 Minuten.',
@@ -3820,6 +3821,7 @@ export const STRINGS = Object.freeze({
   //        ex.seated-forward-fold. sw.st-yoga-flow.
   //   P1   ex.the-hundred. ex.roll-up. ex.single-leg-stretch. ex.double-leg-stretch. ex.teaser. ex.swimming.
   //        ex.side-lying-leg-lift. ex.spine-stretch-forward. sw.st-pilates-core.
+  //   M1   map.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Draußen',
   'out.lead': 'Geh, lauf oder fahr draußen. Momentum folgt dir per GPS: Strecke, Pace, Abschnitte und deine Route.',
@@ -3880,7 +3882,7 @@ export const STRINGS = Object.freeze({
   'out.delete': 'Aktivität löschen',
   'out.routeAria': 'Deine Route',
   'out.noRoute': 'Es wurde keine GPS-Spur aufgezeichnet.',
-  'out.routeNote': 'Deine Route, ohne Karte: Sie bleibt auf deinem Handy.',
+  'out.routeNote': 'Tippe auf die Karte, um sie groß zu öffnen. Das Kartenbild kommt von OpenStreetMap, das den gezeigten Bereich sieht; die Karten-Taste zeigt nur die Strecke.',
   'out.k.time': 'Bewegungszeit',
   'out.k.elapsed': 'Gesamtzeit',
   'out.k.maxSpeed': 'Max. Geschw.',
@@ -4039,4 +4041,15 @@ export const STRINGS = Object.freeze({
   'sw.st-pilates-core.name': 'Pilates-Core',
   'sw.st-pilates-core.note': 'Zwei Runden der Mattenübungen: Hundred, Roll-up, Single und Double Leg Stretch, Swimming, Beinheben in Seitenlage, Teaser und Spine Stretch. Eine Matte hilft.',
   // ── end 2.13 · P1 ──
+  // ── 2.13 · M1 Route map (UX §9.52) ──
+  'map.view.label': 'Anzeigen',
+  'map.view.numbers': 'Zahlen',
+  'map.view.map': 'Karte',
+  'map.zoomIn': 'Vergrößern',
+  'map.zoomOut': 'Verkleinern',
+  'map.tiles': 'Kartenbild',
+  'map.open': 'Karte öffnen',
+  'map.locate': 'Zurück zu deiner Position',
+  'map.offline': 'Ohne Internet kein Kartenbild. Deine Strecke wird trotzdem gezeichnet.',
+  // ── end 2.13 · M1 ──
 });

@@ -5712,7 +5712,7 @@ with the screen off (Chrome freezes it about a minute after it is hidden), so th
   **Discard** · **Keep going**. Otherwise the record is saved and the summary opens (`#/ride/<id>?new=1`, "Saved",
   **Done** → Workouts).
 - **The activity page** (`#/ride/<id>`, from History too): the sport icon, date and start time; the route drawn as a
-  line on a plain ground with a start and an end dot ("Your route, without a map: it stays on your phone."; "No GPS
+  line on a plain ground with a start and an end dot (a map since 2.13.5, §7.54; "No GPS
   track was recorded." without one); Distance, Moving time, Avg pace (Avg speed and Max speed on a ride), Total time,
   Climb, Heart rate avg / max, Steps with their average a minute, Calories; **Splits** (km or mi, time, pace, heart
   rate; the fastest whole split highlighted, "Highlighted: your fastest."); "The screen was off for 3:10 in all: the
@@ -5725,8 +5725,29 @@ with the screen off (Chrome freezes it about a minute after it is hidden), so th
   counts toward the weekly minutes, streak days and time totals, like timed cardio; their kilometres never join the
   bike's (rides only). Calories come from the heart rate when it covers at least half the moving time, else from the
   distance (walk 0.75, run 1.0 kcal per kg per km; cycling by speed).
-- **Not medical advice; privacy.** Nothing leaves the phone unless you save a file. The route is in the backup file
-  like every record. Share links never carry a route.
+- **Not medical advice; privacy.** Your route leaves the phone only in a file you save. The map pictures (2.13.5,
+  §7.54) come from OpenStreetMap, which sees the area shown; "Line only" asks it for nothing. The route is in the
+  backup file like every record. Share links never carry a route.
+
+### 7.54 The route map (2.13.5, ARCHITECTURE §10 D44)
+The rider asked for "a maps visualization of the parcours, live and post run". OpenStreetMap's standard tiles under
+the route line, drawn by Momentum itself (no map library).
+- **Live.** The live screen gets **Numbers · Map** under its chips (the choice is kept for the next run). Map: one line
+  "2.41 km  18:05  7:30 /km" (speed on a ride), then the map, which takes the free height. It follows you at street
+  zoom (16; 15 on a ride): your route so far in the brand colour from a green start dot, where you are as a blue dot
+  with the GPS accuracy as a pale circle. Drag to look around: following stops and **Back to where you are** appears
+  at the bottom left. Pinch, the mouse wheel or **+ / −** zoom. "Looking for GPS…" until the first fix. Pause, Finish
+  and Pocket screen stay under the map.
+- **After.** The activity page's route card is the map, fitted to the whole route, with a green start and a white end
+  dot. A tap (or the open button) opens it big in a sheet titled with the activity's name: drag, pinch, wheel, + and
+  −; Back or a swipe down on the title closes it. The note: "Tap the map to open it big. The map pictures come from
+  OpenStreetMap, which sees the area you look at; the map button shows the line only."
+- **Map pictures · Line only.** The map button (on every map) switches the pictures off and on for every map, kept on
+  the phone. Off, the line sits on the plain ground, as before 2.13.5, and nothing is asked of OpenStreetMap. Without
+  the internet: "No map pictures without the internet. Your line is still drawn."
+- **Look.** "© OpenStreetMap" (linked to its copyright page) at the bottom right while pictures show. In the dark
+  theme the pictures are inverted and turned back to their hues, so the map is dark too; the light theme shows them as
+  they are. Buttons are 44 px, on the right.
 
 ## 8. Feedback events
 
@@ -8015,6 +8036,23 @@ kept: „Single Leg Stretch“, „Swimming“). `tests/pilates-2-13.test.mjs` c
 | `ex.spine-stretch-forward.voice` | spine stretch forward |
 | `sw.st-pilates-core.name` | Pilates core |
 | `sw.st-pilates-core.note` | Two rounds of the mat moves: the hundred, roll-up, single- and double-leg stretch, swimming, side-lying leg lift, teaser and spine stretch. A mat helps. |
+
+### 9.52 Route map (2.13.5)
+Keys `map.*` in the 2.13 M1 block, and `out.routeNote` (O1) reworded. The words are §7.54's. FR *tu* (« Chiffres ·
+Carte », « Revenir à ta position », « Fond de carte »), DE *du* („Zahlen · Karte“, „Zurück zu deiner Position“,
+„Kartenbild“).
+
+| Key | English |
+|---|---|
+| `map.view.label` | Show |
+| `map.view.numbers` | Numbers |
+| `map.view.map` | Map |
+| `map.zoomIn` | Zoom in |
+| `map.zoomOut` | Zoom out |
+| `map.tiles` | Map pictures |
+| `map.open` | Open the map |
+| `map.locate` | Back to where you are |
+| `map.offline` | No map pictures without the internet. Your line is still drawn. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

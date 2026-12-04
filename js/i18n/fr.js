@@ -3027,6 +3027,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2135.1': 'Tes marches, courses et sorties à vélo s’affichent maintenant sur une carte (OpenStreetMap) : en direct, avec Chiffres · Carte sur l’écran d’enregistrement et une carte qui te suit, puis sur la page de l’activité, où une touche l’ouvre en grand. Le bouton carte montre la trace seule, sans demander de fond de carte.',
   'rel.r2134.1': 'Les étirements et les postures de yoga bougent : chaque figure montre comment se mettre en position (debout, à genoux, allongé ou en planche), puis la tient. Pendant une série, elle s’y met une fois et tient ; sur la page de l’exercice, elle rejoue en boucle.',
   'rel.r2133.1': '8 mouvements de Pilates avec leur figure : hundred, roll-up, étirements d’une et des deux jambes, teaser, nage, élévation de jambe sur le côté et étirement du dos. Touche Pilates dans Séances › Exercices ; la Bibliothèque a Pilates gainage, environ 15 minutes.',
   'rel.r2132.1': '8 postures de yoga avec leur figure : chien tête en bas, enfant, cobra, chaise, guerrier II, triangle, arbre et pince assise. Touche Yoga dans Séances › Exercices ; la Bibliothèque a un Enchaînement de yoga d’environ 15 minutes.',
@@ -3820,6 +3821,7 @@ export const STRINGS = Object.freeze({
   //        ex.seated-forward-fold. sw.st-yoga-flow.
   //   P1   ex.the-hundred. ex.roll-up. ex.single-leg-stretch. ex.double-leg-stretch. ex.teaser. ex.swimming.
   //        ex.side-lying-leg-lift. ex.spine-stretch-forward. sw.st-pilates-core.
+  //   M1   map.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Dehors',
   'out.lead': 'Marche, cours ou roule dehors. Momentum te suit par GPS : distance, allure, tronçons et ton parcours.',
@@ -3880,7 +3882,7 @@ export const STRINGS = Object.freeze({
   'out.delete': 'Supprimer l’activité',
   'out.routeAria': 'Ton parcours',
   'out.noRoute': 'Aucune trace GPS n’a été enregistrée.',
-  'out.routeNote': 'Ton parcours, sans carte : il reste sur ton téléphone.',
+  'out.routeNote': 'Touche la carte pour l’ouvrir en grand. Le fond de carte vient d’OpenStreetMap, qui voit la zone affichée ; le bouton carte montre la trace seule.',
   'out.k.time': 'Temps en mouvement',
   'out.k.elapsed': 'Temps total',
   'out.k.maxSpeed': 'Vitesse max',
@@ -4039,4 +4041,15 @@ export const STRINGS = Object.freeze({
   'sw.st-pilates-core.name': 'Pilates gainage',
   'sw.st-pilates-core.note': 'Deux tours des mouvements au tapis : hundred, roll-up, étirements d’une et des deux jambes, nage, élévations de jambe, teaser et étirement du dos. Un tapis aide.',
   // ── end 2.13 · P1 ──
+  // ── 2.13 · M1 Route map (UX §9.52) ──
+  'map.view.label': 'Afficher',
+  'map.view.numbers': 'Chiffres',
+  'map.view.map': 'Carte',
+  'map.zoomIn': 'Zoomer',
+  'map.zoomOut': 'Dézoomer',
+  'map.tiles': 'Fond de carte',
+  'map.open': 'Ouvrir la carte',
+  'map.locate': 'Revenir à ta position',
+  'map.offline': 'Pas de fond de carte sans internet. Ta trace reste dessinée.',
+  // ── end 2.13 · M1 ──
 });

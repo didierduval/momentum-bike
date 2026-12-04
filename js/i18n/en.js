@@ -3029,6 +3029,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2135.1': 'Your walks, runs and rides now show on a map (OpenStreetMap): live, with Numbers · Map on the recording screen and a map that follows you, and afterwards on the activity page, where a tap opens it big. The map button shows the line only, without asking for map pictures.',
   'rel.r2134.1': 'The stretches and yoga poses now move: each figure shows how to get into the position (from standing, kneeling, lying or a plank), then holds it. During a set it gets in once and holds; on the exercise’s page it plays again and again.',
   'rel.r2133.1': '8 Pilates moves with their figures: the hundred, roll-up, single- and double-leg stretch, teaser, swimming, side-lying leg lift and spine stretch forward. Tap Pilates in Workouts › Exercises; the Library has Pilates core, about 15 minutes.',
   'rel.r2132.1': '8 yoga poses with their figures: downward dog, child’s pose, cobra, chair, warrior II, triangle, tree and seated forward fold. Tap Yoga in Workouts › Exercises; the Library has a Yoga flow of about 15 minutes.',
@@ -3822,6 +3823,7 @@ export const STRINGS = Object.freeze({
   //        ex.seated-forward-fold. sw.st-yoga-flow.
   //   P1   ex.the-hundred. ex.roll-up. ex.single-leg-stretch. ex.double-leg-stretch. ex.teaser. ex.swimming.
   //        ex.side-lying-leg-lift. ex.spine-stretch-forward. sw.st-pilates-core.
+  //   M1   map.
   // ── 2.13 · O1 Outdoor walks, runs and rides (UX §9.48) ──
   'out.title': 'Outdoor',
   'out.lead': 'Walk, run or ride outside. Momentum follows you by GPS: distance, pace, splits and your route.',
@@ -3882,7 +3884,7 @@ export const STRINGS = Object.freeze({
   'out.delete': 'Delete activity',
   'out.routeAria': 'Your route',
   'out.noRoute': 'No GPS track was recorded.',
-  'out.routeNote': 'Your route, without a map: it stays on your phone.',
+  'out.routeNote': 'Tap the map to open it big. The map pictures come from OpenStreetMap, which sees the area you look at; the map button shows the line only.',
   'out.k.time': 'Moving time',
   'out.k.elapsed': 'Total time',
   'out.k.maxSpeed': 'Max speed',
@@ -4041,4 +4043,15 @@ export const STRINGS = Object.freeze({
   'sw.st-pilates-core.name': 'Pilates core',
   'sw.st-pilates-core.note': 'Two rounds of the mat moves: the hundred, roll-up, single- and double-leg stretch, swimming, side-lying leg lift, teaser and spine stretch. A mat helps.',
   // ── end 2.13 · P1 ──
+  // ── 2.13 · M1 Route map (UX §9.52) ──
+  'map.view.label': 'Show',
+  'map.view.numbers': 'Numbers',
+  'map.view.map': 'Map',
+  'map.zoomIn': 'Zoom in',
+  'map.zoomOut': 'Zoom out',
+  'map.tiles': 'Map pictures',
+  'map.open': 'Open the map',
+  'map.locate': 'Back to where you are',
+  'map.offline': 'No map pictures without the internet. Your line is still drawn.',
+  // ── end 2.13 · M1 ──
 });

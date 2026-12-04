@@ -38,9 +38,14 @@ export function outdoorStats() {
   return rec ? rec.stats() : null;
 }
 
-/** GPS before or during a run: { error, fix: { acc, at } | null }. */
+/** GPS before or during a run: { error, fix: { acc, at, lat, lon } | null }. */
 export function gpsStatus() {
-  return { error: gpsError, fix: lastFix ? { acc: lastFix.acc, at: lastFix.t } : null };
+  return { error: gpsError, fix: lastFix ? { acc: lastFix.acc, at: lastFix.t, lat: lastFix.lat, lon: lastFix.lon } : null };
+}
+
+/** The live run's route so far, for the live map (2.13.5): { lat, lon } (the recorder's own arrays), or null. */
+export function outdoorTrack() {
+  return rec ? { lat: rec.s.lat, lon: rec.s.lon } : null;
 }
 
 /** @param {() => void} fn called after every tick and change @returns {() => void} off */

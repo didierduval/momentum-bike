@@ -2,7 +2,9 @@
    Outdoor walks, runs and rides (2.13.0; UX_SPEC §7.53, ARCHITECTURE §10 D43): the start page of #/outdoor (Walk ·
    Run · Ride, the GPS and heart-rate lines, the screen note, Start), the live screen (chips, distance hero, moving
    time, tiles, Pause / Finish, Pocket screen), the black pocket overlay, and the activity page (route line, numbers,
-   splits table, files). Linked from index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1).
+   splits table, files). 2.13.5 (UX §7.54): the route map (.rmap, js/ui/route-map.js) on the live screen's Map view,
+   on the activity page and big in a sheet. Linked from index.html after css/app.css; uses only the tokens of
+   css/app.css (UX §2.1).
    Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
    ========================================================================================================== */
 
@@ -57,6 +59,15 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-tile__v { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .od-tile__u { color: var(--c-text-2); font-size: var(--fs-sm); }
 .od-gap { margin: 0; color: var(--c-warn); text-align: center; }
+/* 2.13.5: Numbers · Map. The Map view: one line of distance · time · pace over a map that takes the free height. */
+.od-seg { flex: none; }
+.od-numbers { display: flex; flex-direction: column; gap: var(--sp-3); }
+.od-mapview { flex: 1 1 auto; min-height: 260px; display: flex; flex-direction: column; gap: var(--sp-2); }
+.od-mapview[hidden], .od-numbers[hidden] { display: none; }
+.od-mini { display: flex; justify-content: space-between; gap: var(--sp-2); margin: 0; font-size: 26px; font-weight: 700;
+  font-variant-numeric: tabular-nums; }
+.od-mini span:last-child { color: var(--c-text-2); font-weight: 600; }
+.od-mapview .rmap { flex: 1 1 auto; min-height: 220px; }
 .od-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); margin-top: auto; }
 .od-actions .btn { min-height: 64px; }
 .od-pocketbtn { align-self: center; }
@@ -70,7 +81,7 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-pk__note { margin: 0; font-size: var(--fs-sm); }
 .od-unlock { min-width: 220px; min-height: 56px; }
 
-/* Activity page: header with the sport icon, the route card (a 4:3 box, at most 360 px), the numbers, the splits
+/* Activity page: header with the sport icon, the route card (a 4:3 map, at most 360 px), the numbers, the splits
    table (right-aligned numbers, the fastest in the brand colour), the files card. */
 .od-detail { display: flex; flex-direction: column; gap: var(--sp-4); padding-bottom: var(--sp-8); }
 .od-head { display: flex; align-items: center; gap: var(--sp-3); }
@@ -80,12 +91,7 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-head__name { margin: 0; font-size: var(--fs-h2); }
 .od-head__when { margin: 0; color: var(--c-text-2); }
 .od-route-card { padding: var(--sp-3); }
-.od-route { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 360px; border-radius: var(--r-3);
-  background: var(--c-surface-2); overflow: hidden; }
-.od-route svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.od-route__line { fill: none; stroke: var(--c-brand); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.od-route__start { fill: var(--c-ok); stroke: var(--c-bg); stroke-width: 2; }
-.od-route__end { fill: var(--c-text-1); stroke: var(--c-bg); stroke-width: 2; }
+.od-route-card .rmap { width: 100%; aspect-ratio: 4 / 3; max-height: 360px; }
 .od-route__note, .od-empty { margin: var(--sp-2) 0 0; color: var(--c-text-2); font-size: var(--fs-sm); }
 .od-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5em, 1fr)); gap: var(--sp-2); }
 .od-stat { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); border-radius: var(--r-3);
@@ -110,3 +116,45 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-howto ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: var(--sp-2); }
 .od-howto__note { margin: var(--sp-3) 0 0; color: var(--c-text-2); font-size: var(--fs-sm); }
 .od-delete { margin-top: var(--sp-4); }
+
+/* The route map (2.13.5, UX §7.54): a pane of 256 px tiles and an SVG line moved together by a transform; the
+   buttons on the right (+, −, Map pictures, Open), "Back to where you are" at the bottom left, the OpenStreetMap
+   credit at the bottom right. Dark theme: the tiles are inverted and turned back to their hues, so the map is dark
+   too. "Line only" (data-tiles="off") shows the plain ground. */
+.rmap { position: relative; overflow: hidden; border-radius: var(--r-3); background: var(--c-surface-2);
+  touch-action: none; -webkit-user-select: none; user-select: none; contain: strict; }
+.rmap--static { touch-action: auto; contain: content; cursor: pointer; }
+.rmap__pane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.rmap__tiles { position: absolute; left: 0; top: 0; }
+.rmap__tile { position: absolute; width: 256px; height: 256px; max-width: none; opacity: 0;
+  transition: opacity var(--t-fast) var(--ease); pointer-events: none; }
+.rmap__tile.is-in { opacity: 1; }
+:root:not([data-theme="light"]) .rmap__tile { filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9); }
+.rmap__svg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.rmap__line { fill: none; stroke: var(--c-brand); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.rmap__start { fill: var(--c-ok); stroke: var(--c-bg); stroke-width: 2; }
+.rmap__end { fill: var(--c-text-1); stroke: var(--c-bg); stroke-width: 2; }
+.rmap__acc { fill: rgb(var(--c-tint-rgb) / .12); stroke: none; }
+.rmap__here { fill: var(--c-info); stroke: var(--c-bg); stroke-width: 3; }
+.rmap__msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); max-width: 80%; margin: 0;
+  padding: var(--sp-2) var(--sp-3); border-radius: var(--r-3); background: var(--c-surface-1); color: var(--c-text-2);
+  font-size: var(--fs-sm); text-align: center; }
+.rmap__ctl { position: absolute; top: var(--sp-2); right: var(--sp-2); display: flex; flex-direction: column;
+  gap: var(--sp-2); }
+.rmap__btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0;
+  border-radius: var(--r-3); background: var(--c-surface-1); color: var(--c-text-1); box-shadow: var(--e-2);
+  cursor: pointer; }
+.rmap__btn .ic { width: 22px; height: 22px; }
+.rmap__btn[aria-pressed="false"] { color: var(--c-text-2); }
+.rmap__btn[aria-pressed="true"] { color: var(--c-brand); }
+.rmap__btn:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+.rmap__locate { position: absolute; left: var(--sp-2); bottom: var(--sp-2); min-height: 44px; box-shadow: var(--e-2); }
+.rmap__locate[hidden] { display: none; }
+.rmap__attr { position: absolute; right: 0; bottom: 0; padding: 2px 6px; border-top-left-radius: var(--r-2);
+  background: rgb(255 255 255 / .8); color: #333; font-size: 11px; line-height: 1.4; text-decoration: none; }
+.rmap[data-tiles="off"] .rmap__attr { display: none; }
+
+/* The big map: a sheet that is all map under its title. */
+.sheet--map { height: 92dvh; max-height: 92dvh; }
+.sheet--map .sheet__body { display: flex; padding: 0; overflow: hidden; }
+.sheet--map .rmap { flex: 1 1 auto; border-radius: 0; }

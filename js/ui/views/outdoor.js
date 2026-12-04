@@ -3,18 +3,22 @@
 // heart-rate strap or watch, the honest line about the screen, Start. With a run (../outdoor-run.js keeps it): the
 // live screen — distance big, moving time, pace (speed on a ride), average, heart rate, steps or climb, the current
 // split; Pause / Resume, Pocket screen (black, big numbers, hold to unlock), Finish (hold). Each finished split is
-// spoken when Voice is on. The router stays here while the run is live (app.js pins it).
+// spoken when Voice is on. The router stays here while the run is live (app.js pins it). 2.13.5 (UX §7.54): a
+// Numbers · Map switch on the live screen; Map shows distance, time and pace in one line over the map that follows
+// you (../route-map.js), and the choice is kept for the next run.
 
 import { t } from '../strings.js';
 import { distance, fmtDuration, fmtInt, sayDistance, sayDuration, speed } from '../../core/format.js';
 import { SPORTS, sportOf } from '../../outdoor/geo.js';
 import {
   coolGps, discardOutdoor, finishOutdoor, gpsStatus, onOutdoor, outdoorShort, outdoorState, outdoorStats,
-  pauseOutdoor, resumeOutdoor, retryGps, startOutdoor, warmGps,
+  outdoorTrack, pauseOutdoor, resumeOutdoor, retryGps, startOutdoor, warmGps,
 } from '../outdoor-run.js';
 import { SPORT_ICON, paceText, paceUnit } from '../outdoor-format.js';
+import { createRouteMap } from '../route-map.js';
 
 const SPORT_KEY = 'momentum.outdoorSport';
+const VIEW_KEY = 'momentum.outdoorView';
 const DASH = '--';
 
 let current = null;
@@ -27,6 +31,14 @@ function savedSport() {
 
 function saveSport(s) {
   try { globalThis.localStorage?.setItem(SPORT_KEY, s); } catch { /* private mode */ }
+}
+
+function savedView() {
+  try { return globalThis.localStorage?.getItem(VIEW_KEY) === 'map' ? 'map' : 'numbers'; } catch { return 'numbers'; }
+}
+
+function saveView(v) {
+  try { globalThis.localStorage?.setItem(VIEW_KEY, v); } catch { /* private mode */ }
 }
 
 /**
@@ -73,6 +85,7 @@ class OutdoorView {
     if (!force && mode === this.mode) return;
     this.mode = mode;
     for (const d of this.disposers.splice(0)) d?.();
+    this.map = null;
     this.root.replaceChildren(mode === 'live' ? this.buildLive() : this.buildStart());
     this.update();
   }
@@ -205,10 +218,11 @@ class OutdoorView {
       confirm: { title: t('out.finishAsk'), okText: t('out.finish') } }));
     const pocketBtn = h('button', { class: 'btn btn--ghost od-pocketbtn', type: 'button', dataset: { fk: 'pocket' },
       onClick: () => this.openPocket() }, this.icon('lock'), h('span', null, t('out.pocket')));
-    return h('div', { class: 'page od od--live', dataset: { sport } },
-      h('header', { class: 'od-top' },
-        h('span', { class: 'od-top__sport' }, this.icon(SPORT_ICON[sport]), t(`out.sport.${sport}`)),
-        this.stateChip, this.gpsChip),
+    this.viewBtns = ['numbers', 'map'].map((v) => h('button', { class: 'seg__btn', type: 'button',
+      'aria-pressed': 'false', dataset: { fk: `view-${v}`, view: v }, onClick: () => this.setView(v) },
+    this.icon(v === 'map' ? 'map' : 'speed'), h('span', null, t(`map.view.${v}`))));
+    this.mini = { dist: h('span', { class: 'u-num' }), time: h('span', { class: 'u-num' }), pace: h('span', { class: 'u-num' }) };
+    this.numbersEl = h('div', { class: 'od-numbers' },
       h('div', { class: 'od-hero' }, h('span', { class: 'od-hero__vu' }, this.dist, this.distUnit),
         h('span', { class: 'od-hero__k' }, t('out.k.distance')), this.time),
       h('div', { class: 'od-tiles' },
@@ -216,10 +230,38 @@ class OutdoorView {
         sport === 'ride' ? this.tile('avg', t('out.k.avgSpeed')) : this.tile('avg', t('out.k.avgPace')),
         this.tile('hr', t('out.k.hr')),
         sport === 'ride' ? this.tile('climb', t('out.k.climb')) : this.tile('steps', t('out.k.steps')),
-        this.tile('split', t('out.k.split'))),
+        this.tile('split', t('out.k.split'))));
+    this.mapEl = h('div', { class: 'od-mapview', hidden: true },
+      h('div', { class: 'od-mini', role: 'status' }, this.mini.dist, this.mini.time, this.mini.pace));
+    this.page = h('div', { class: 'page od od--live', dataset: { sport, view: 'numbers' } },
+      h('header', { class: 'od-top' },
+        h('span', { class: 'od-top__sport' }, this.icon(SPORT_ICON[sport]), t(`out.sport.${sport}`)),
+        this.stateChip, this.gpsChip),
+      h('div', { class: 'seg od-seg', role: 'group', 'aria-label': t('map.view.label') }, this.viewBtns),
+      this.numbersEl,
+      this.mapEl,
       h('p', { class: 'od-gap', hidden: true }),
       h('div', { class: 'od-actions' }, this.pauseBtn, finish),
       pocketBtn);
+    this.setView(savedView(), { save: false });
+    return this.page;
+  }
+
+  /** Numbers or Map on the live screen; the map is made the first time it shows. */
+  setView(v, { save = true } = {}) {
+    const view = v === 'map' ? 'map' : 'numbers';
+    if (save) saveView(view);
+    this.page.dataset.view = view;
+    for (const b of this.viewBtns) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+    this.numbersEl.hidden = view === 'map';
+    this.mapEl.hidden = view !== 'map';
+    if (view === 'map' && !this.map) {
+      this.map = createRouteMap(this.ctx, { mode: 'live', sport: outdoorStats()?.sport ?? 'walk' });
+      this.mapEl.append(this.map.el);
+      const map = this.map;
+      this.disposers.push(() => map.destroy());
+    }
+    if (this.tiles) this.updateLive();
   }
 
   updateLive() {
@@ -248,6 +290,16 @@ class OutdoorView {
       set('steps', s.motion ? fmtInt(s.steps) : DASH, s.motion && s.cadence > 0 ? t('out.spm', { n: s.cadence }) : '');
     }
     set('hr', isNum(s.hr) ? String(s.hr) : DASH, t('unit.bpm'));
+    if (this.map && !this.mapEl.hidden) {
+      this.mini.dist.textContent = `${d.value} ${d.unit}`;
+      this.mini.time.textContent = fmtDuration(s.movingSec);
+      this.mini.pace.textContent = s.sport === 'ride'
+        ? `${s.moving ? speed(s.speedKmh, units).value : DASH} ${speed(0, units).unit}`
+        : `${s.moving ? paceText(s.paceSec) : DASH} ${paceUnit(units)}`;
+      const track = outdoorTrack();
+      this.map.setRoute(track?.lat, track?.lon);
+      this.map.setHere(gpsStatus().fix);
+    }
     set('split', fmtDuration(s.splitSec), `${distance(s.splitM, units, { decimals: 2 }).value} ${d.unit}`);
     const gpsKey = s.gps === 'good' ? 'out.chip.gps' : s.gps === 'weak' ? 'out.chip.gpsWeak' : 'out.chip.gpsWait';
     this.gpsChip.textContent = t(gpsKey);

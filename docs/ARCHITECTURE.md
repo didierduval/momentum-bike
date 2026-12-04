@@ -1420,6 +1420,21 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `outdoorLive()` pins the router to `#/outdoor` (livePin), holds the strap and bike as an activity does (D13), keeps
   service-worker updates back, and crash recovery restores a run paused on `#/outdoor`. Views: `views/outdoor.js`
   (`#/outdoor`, a SIMPLE_ROUTE with no tab), `views/outdoor-detail.js` (views/detail.js hands it `kind: 'outdoor'`
-  records), `js/ui/outdoor-format.js` (names, History's row, pace). No map tiles (no dependency, nothing sent);
-  Strava by file (its OAuth needs a client secret: a later "own Strava key" button can call Strava from the page,
-  whose token and upload endpoints allow any origin). UX §7.53, §9.48.
+  records), `js/ui/outdoor-format.js` (names, History's row, pace). No map tiles (no dependency, nothing sent;
+  2.13.5 adds them, D44); Strava by file (its OAuth needs a client secret: a later "own Strava key" button can call
+  Strava from the page, whose token and upload endpoints allow any origin). UX §7.53, §9.48.
+- **D44 The route map (2.13.5; amends D43).** The rider asked for the route on a map, live and after. Still no
+  library: `js/outdoor/map-tiles.js` (pure, Node-tested: Web Mercator `project` / `unproject`, `tilesFor()` the
+  256 px tiles covering a view, `fitView()` the largest zoom that fits a box, `ProjectedRoute` projecting only the new
+  points at a zoom, `pathData()` with pen lifts at gaps and sub-pixel steps skipped) and `js/ui/route-map.js`
+  (`createRouteMap(ctx, { mode: 'live'|'static'|'full' })`: a pane of `<img>` tiles and an SVG line placed in world
+  pixels from an origin kept until the zoom changes, so a drag only moves the pane by a transform and adds the tiles
+  coming into view; pointer drag, two-pointer pinch snapped to a whole zoom at the end, wheel, + / −; live follows
+  the latest fix and stops on a drag; static fits the route and opens 'full' in a sheet). Tiles:
+  `https://tile.openstreetmap.org/{z}/{x}/{y}.png` with the "© OpenStreetMap" credit, as the OSM tile usage policy
+  asks of light use (one rider; the browser sends the page's origin as Referer). The service worker does not touch
+  them (cross-origin requests pass through; the browser's HTTP cache keeps them as the server says); nothing is
+  prefetched. "Line only" (localStorage `momentum.mapTiles` = 'off') fetches nothing. The live view reads
+  `outdoorTrack()` (the recorder's `s.lat` / `s.lon`) and `gpsStatus().fix` (now with lat / lon) at each tick; the
+  Numbers · Map choice is `momentum.outdoorView`. If Momentum ever had many riders, the tile host would move to a
+  provider with a key (the URL is one constant). UX §7.54, §9.52.
