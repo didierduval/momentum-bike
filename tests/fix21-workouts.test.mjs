@@ -472,14 +472,15 @@ test('W5: a Library chip, or Only what I have, leaves the chip row where it was 
     fk(root, 'only-mine').click();
     assert.equal(root.querySelector('.wt-chips').scrollLeft, 185, 'Only what I have keeps it too');
     workoutsView.unmount();
-    // the catalogue's two chip rows, when Only what I have draws the catalogue again
+    // the catalogue's three chip rows (2.12: Kind, then equipment and areas), when Only what I have draws it again
     const cat = mountTab(doc, ctx, { section: 'exercises' });
     const rows = cat.querySelectorAll('.exc-chips');
-    assert.equal(rows.length, 2);
-    rows[0].scrollLeft = 60;
-    rows[1].scrollLeft = 240;
+    assert.equal(rows.length, 3);
+    rows[0].scrollLeft = 30;
+    rows[1].scrollLeft = 60;
+    rows[2].scrollLeft = 240;
     fk(cat, 'only-mine').click();
-    assert.deepEqual(cat.querySelectorAll('.exc-chips').map((r) => r.scrollLeft), [60, 240]);
+    assert.deepEqual(cat.querySelectorAll('.exc-chips').map((r) => r.scrollLeft), [30, 60, 240]);
   });
 });
 

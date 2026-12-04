@@ -37,7 +37,7 @@ import { challengesSection } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
 import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
-  bikeRow, catalogueAreas, catalogueKinds, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
+  bikeRow, catalogueAreas, catalogueKinds, catalogueStyles, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
   filterByKind, fitsBasis, libraryChips, ownExerciseList, strengthRow, usualKnob, workoutFits, workoutsModel,
 } from '../workouts-model.js';
 
@@ -108,7 +108,7 @@ class WorkoutsView {
     this.offs = [];
     this.closers = new Set();
     this.started = false;   // a play button worked: this page is on its way out
-    this.st = { kind: this.route.kind, chip: 'all', search: '', equip: new Set(), areas: new Set() };
+    this.st = { kind: this.route.kind, chip: 'all', search: '', styles: new Set(), equip: new Set(), areas: new Set() };
     // 2.4: Up next on the tab's root (it reads the records and follows the events itself)
     this.upNext = this.route.section && this.route.section !== 'plans' ? null
       : createUpNext(ctx, { where: 'workouts', track: (c) => this.track(c) });
@@ -466,6 +466,7 @@ class WorkoutsView {
   renderExercises() {
     const { h } = this;
     const all = this.catalogue();   // 2.1: your own exercises too
+    const styles = catalogueStyles(all);
     const kinds = catalogueKinds(all);
     const areas = catalogueAreas(all);
     const input = h('input', { class: 'input wt-search__input', type: 'search', value: this.st.search,
@@ -486,6 +487,7 @@ class WorkoutsView {
     });
     this.body.replaceChildren(...[
       h('div', { class: 'wt-search' }, this.icon('search', 'wt-search__ic'), input),
+      styles.length > 1 && chipRow('exc.style.label', styles, this.st.styles, (k) => `exc.style.${k}`, 'style'),
       kinds.length > 1 && chipRow('exc.filter.equip', kinds, this.st.equip, (k) => `equip.${k}`, 'equip'),
       this.onlyMineRow(),
       areas.length > 1 && chipRow('exc.filter.area', areas, this.st.areas, (a) => `exc.area.${a}`, 'area'),
@@ -505,7 +507,8 @@ class WorkoutsView {
   renderGrid(grid, count) {
     const { h } = this;
     const own = ownExerciseList(this.lib());
-    const tiles = exerciseTiles(this.shownExercises(), { query: this.st.search, equip: [...this.st.equip],
+    const tiles = exerciseTiles(this.shownExercises(), { query: this.st.search, styles: [...this.st.styles],
+      equip: [...this.st.equip],
       areas: [...this.st.areas], nameOf: (x) => text(exerciseName(x.id, { exercises: own })),
       locale: this.ctx.lang?.locale ?? 'en' });
     const text1 = t('wt.count.exercises', { n: tiles.length });
@@ -514,6 +517,7 @@ class WorkoutsView {
       grid.replaceChildren(h('div', { class: 'exc-none' }, h('p', null, t('exc.none')),
         h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'clear' }, onClick: () => {
           this.st.search = '';
+          this.st.styles.clear();
           this.st.equip.clear();
           this.st.areas.clear();
           if (this.onlyMine()) writeUiMemory({ onlyMine: false });   // 2.1: every filter, "Only what I have" too

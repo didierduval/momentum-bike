@@ -96,11 +96,13 @@ function strengthRecord(id, at, sets, { workoutId = 'st-core-10', source = 'time
 // ---- the catalogue: chips, filters, search ---------------------------------------------------------------------------
 
 test('the area chips run in the UX order (Legs · Glutes · Core · …), a permutation of AREAS; only areas and kinds in use show', () => {
-  assert.deepEqual(M.AREA_ORDER, ['legs', 'glutes', 'core', 'chest', 'back', 'shoulders', 'arms', 'full', 'cardio',
-    'mobility']);
+  // 2.12: the knees, ankles, hips and neck beside their neighbours
+  assert.deepEqual(M.AREA_ORDER, ['legs', 'knees', 'ankles', 'hips', 'glutes', 'core', 'chest', 'back', 'shoulders',
+    'neck', 'arms', 'full', 'cardio', 'mobility']);
   assert.deepEqual([...M.AREA_ORDER].sort(), [...AREAS].sort());
   assert.deepEqual(M.AREA_ORDER.map((a) => t(`exc.area.${a}`)),
-    ['Legs', 'Glutes', 'Core', 'Chest', 'Back', 'Shoulders', 'Arms', 'Full body', 'Cardio', 'Stretch']);
+    ['Legs', 'Knees', 'Ankles', 'Hips', 'Glutes', 'Core', 'Chest', 'Back', 'Shoulders', 'Neck', 'Arms', 'Full body',
+      'Cardio', 'Stretch']);
   assert.deepEqual(M.catalogueKinds(CATALOGUE_2_0), ['none', 'band'], '2.0: body weight and bands');
   assert.deepEqual(M.catalogueAreas(CATALOGUE_2_0), ['legs', 'glutes', 'core', 'chest', 'back', 'shoulders', 'arms', 'full',
     'cardio'], 'no stretch in 2.0, so no Stretch chip');

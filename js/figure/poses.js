@@ -23,10 +23,15 @@ import { POSES as C28 } from './poses-2-8-c.js';
 import { POSES as D28 } from './poses-2-8-d.js';
 import { POSES as E28 } from './poses-2-8-e.js';
 import { POSES as F28 } from './poses-2-8-f.js';
+// 2.12: stretches, yoga and Pilates, a pose file per group (tests/figure-checks-2-12.mjs checks them)
+import { POSES as A212 } from './poses-2-12-a.js';
+import { POSES as B212 } from './poses-2-12-b.js';
+import { POSES as C212 } from './poses-2-12-c.js';
 
-/** Every pose definition of 2.0, 2.1 and 2.8, in registry order. */
+/** Every pose definition of 2.0, 2.1, 2.8 and 2.12, in registry order. */
 export const POSE_DEFS = Object.freeze([...PROTO, ...FLOOR, ...MOVING, ...BAND, ...FRONT,
-  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL, ...A28, ...B28, ...C28, ...D28, ...E28, ...F28]);
+  ...STRETCH, ...STANDING, ...WEIGHTS, ...DUMBBELL, ...A28, ...B28, ...C28, ...D28, ...E28, ...F28,
+  ...A212, ...B212, ...C212]);
 
 let compiled = null;
 

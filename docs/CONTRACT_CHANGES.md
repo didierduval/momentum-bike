@@ -1133,11 +1133,11 @@ strengthWorkoutById(id) → the frozen workout | null
 | band-chest-press | band · door | chest · push | reps · 3 × 12 (10–15), 60 s | 2-1-0 | 3.5 · 02054 | — · dumbbell-floor-press | side |
 | band-overhead-press | band | shoulders · press | reps · 3 × 10 (10–12), 60 s | 2-1-0 | 3.5 · 02054 | — · standing-dumbbell-press | side |
 | band-bicep-curl | band | arms · pull | reps · 3 × 12 (12–15), 45 s | 2-1-0 | 3.5 · 02054 | — · bicep-curl | side |
-| calf-raise | none | legs · squat | reps · 3 × 15 (15–20), 30 s | 2-1-1 | 3.5 · 02030 | — · — | side |
+| calf-raise | none | legs, ankles · squat | reps · 3 × 15 (15–20), 30 s | 2-1-1 | 3.5 · 02030 | — · — | side |
 | burpee | none | full, cardio · cardio | reps · 3 × 8 (6–10), 60 s | 1-2-0 | 8.0 · 02020 | mountain-climber · — | side |
 | cat-cow-stretch | none · mat | mobility, back · stretch | reps · 1 × 8 (8–10), 15 s | 3-3-0 | 2.3 · 02101 | — · — | side |
-| worlds-greatest-stretch | none · mat | mobility, legs, back · stretch | reps each side · 1 × 4 (4–5), 15 s | 2-2-2 | 2.3 · 02101 | kneeling-hip-flexor-stretch · — | side |
-| kneeling-hip-flexor-stretch | none · mat | mobility, legs · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · worlds-greatest-stretch | side |
+| worlds-greatest-stretch | none · mat | mobility, legs, back, hips · stretch | reps each side · 1 × 4 (4–5), 15 s | 2-2-2 | 2.3 · 02101 | kneeling-hip-flexor-stretch · — | side |
+| kneeling-hip-flexor-stretch | none · mat | mobility, legs, hips · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · worlds-greatest-stretch | side |
 | hamstring-stretch | none · mat | mobility, legs · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
 | banded-squat | band | legs, glutes · squat | reps · 3 × 12 (12–15), 60 s | 2-1-0 | 3.5 · 02054 | bodyweight-squat · goblet-squat | side |
 | banded-glute-bridge | miniband · mat | glutes, legs · hinge | reps · 3 × 15, 45 s | 1-1-2 | 3.5 · 02054 | glute-bridge · — | side |
@@ -1171,6 +1171,20 @@ strengthWorkoutById(id) → the frozen workout | null
 | farmer-carry | dumbbell or kettlebell | full, core · carry | time · 3 × 30 s (30–45), 60 s | 0.5-0.5-0 | 3.5 · 02054 | — · — | side |
 | kettlebell-deadlift | kettlebell | legs, glutes · hinge | reps · 3 × 10 (10–12), 60 s | 2-1-0 | 3.5 · 02054 | — · kettlebell-swing | side |
 | dumbbell-thruster | dumbbell | full, legs, shoulders · squat | reps · 3 × 8 (8–10), 60 s | 2-1-0 | 5.0 · 02052 | goblet-squat · — | side |
+| standing-quad-stretch | none | mobility, legs, knees · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| seated-hamstring-stretch | none · mat | mobility, legs, knees · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | hamstring-stretch · — | side |
+| it-band-stretch | none | mobility, legs, knees, hips · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | front |
+| side-lunge-stretch | none | mobility, legs, hips · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | front |
+| figure-four-stretch | none · mat | mobility, glutes, hips · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| wall-calf-stretch | none · wall | mobility, legs, ankles · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| bent-knee-calf-stretch | none · wall | mobility, legs, ankles · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| knee-to-wall-stretch | none · mat, wall | mobility, ankles, knees · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| kneeling-shin-stretch | none · mat | mobility, ankles, legs · stretch | time · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| knees-to-chest | none · mat | mobility, back, glutes · stretch | time · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| lying-spinal-twist | none · mat | mobility, back, hips · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| upper-back-stretch | none | mobility, back, shoulders · stretch | time · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
+| neck-side-stretch | none | mobility, neck · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | front |
+| wall-chest-stretch | none · wall | mobility, chest, shoulders · stretch | time each side · 2 × 30 s (30–45), 15 s | 0-0-3 | 2.3 · 02101 | — · — | side |
 
 Compendium 2011 codes: 02020 calisthenics, vigorous (8.0) · 02022 calisthenics, moderate (3.8) · 02024 calisthenics,
 light (2.8) · 02030 calisthenics, light or moderate, general, going up and down from the floor (3.5) · 02054 resistance
@@ -1195,6 +1209,7 @@ minutes; `tests/exercises.test.mjs` computes it and compares it with `estimateSe
 | `st-kettlebell` | Kettlebell 15 · hard | intervals, 10 rounds, 0:40 between rounds; then sets, 1 round | kettlebell-swing 0:20 (12 kg); then goblet-squat 3 × 10 (12 kg, 1:15) | 825 s → 14 min |
 | `st-warmup` | Warm-up before riding · easy | circuit, 1 round | jumping-jack 0:30 · cat-cow-stretch 0:45 · worlds-greatest-stretch 4 each side · glute-bridge 10 · bodyweight-squat 10; 0:10 between | 233 s → 4 min |
 | `st-stretch` | Stretch after riding · easy | circuit, 1 round | cat-cow-stretch 1:00 · kneeling-hip-flexor-stretch 0:40 each side · hamstring-stretch 0:40 each side · worlds-greatest-stretch 5 each side · glute-bridge 10; 0:10 between | 370 s → 6 min |
+| `st-stretch-ride` | Full stretch after a ride · easy | circuit, 1 round | standing-quad-stretch, kneeling-hip-flexor-stretch, seated-hamstring-stretch, wall-calf-stretch, bent-knee-calf-stretch, it-band-stretch, figure-four-stretch 0:30 each side · knees-to-chest 0:45 · lying-spinal-twist, wall-chest-stretch 0:30 each side · neck-side-stretch 0:20 each side; 0:10 between | 785 s → 13 min |
 
 Copy keys (block F1 of `js/i18n/en.js`, UX_SPEC §9.20): `ex.<id>.name`, `ex.<id>.cue.1` … `.cue.3` (one sentence ≤ 70
 characters with a full stop), `ex.<id>.voice` (the spoken plural, "push-ups"); `sw.<id>.name` (≤ 40) and `.note`

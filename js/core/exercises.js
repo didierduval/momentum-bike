@@ -25,7 +25,7 @@
  *   dose: Dose, tempo: Tempo, met: number,
  *   easier: string|null, harder: string|null,   // ids (a later release's id is allowed; shown once present)
  *   fig: string, view: 'side'|'front',          // the figure (js/figure/poses*.js, the same id) and its projection
- *   since: string,               // the release that added it ('2.0', '2.1', '2.8')
+ *   since: string,               // the release that added it ('2.0', '2.1', '2.8', '2.12')
  * }} Exercise
  * @typedef {{
  *   id: string, name: string, lang: string,     // 'cx-…'; 1–40 typed characters; the UI language when typed
@@ -40,9 +40,15 @@ export const EQUIPMENT = Object.freeze(['none', 'band', 'miniband', 'dumbbell', 
 /** Props an exercise may need. */
 export const PROPS = Object.freeze(['mat', 'chair', 'wall', 'door', 'bench', 'towel']);
 
-/** Body areas (the catalogue's area chips). */
+/** Body areas (the catalogue's area chips); 2.12 adds the neck, hips, knees and ankles. */
 export const AREAS = Object.freeze(['legs', 'glutes', 'chest', 'back', 'shoulders', 'arms', 'core', 'full', 'cardio',
-  'mobility']);
+  'mobility', 'neck', 'hips', 'knees', 'ankles']);
+
+/**
+ * Kinds of exercise (2.12; the catalogue's kind chips): strength, a stretch (pattern 'stretch'), a yoga pose or a
+ * Pilates move. styleOf() reads it: yoga and Pilates are listed by id in STYLE_OF, the rest go by their pattern.
+ */
+export const STYLES = Object.freeze(['strength', 'stretch', 'yoga', 'pilates']);
 
 /** Movement patterns ('stretch' and 'cardio' never make a strength day: js/core/activity.js). */
 export const PATTERNS = Object.freeze(['squat', 'hinge', 'lunge', 'push', 'pull', 'press', 'plank', 'carry', 'jump',
@@ -61,7 +67,7 @@ const REP = Object.freeze({ down: 2, up: 1, hold: 0 });        // 2 s lowering, 
 const HOLD = Object.freeze({ down: 0, up: 0, hold: 3 });       // a hold: the figure holds still
 const LOOP = Object.freeze({ down: 0.5, up: 0.5, hold: 0 });   // timed cardio, about 1 Hz
 
-/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, then 2.8's. @type {readonly Exercise[]} */
+/** Every catalogue exercise, frozen: the 2.0 block (F1), the 2.1 block, 2.8's, then 2.12's. @type {readonly Exercise[]} */
 export const CATALOGUE = frozen([
   // ── 2.0 (F1) ──
   // the 15 body-weight exercises of the three circuits, in PLAN §8.4 order
@@ -150,7 +156,7 @@ export const CATALOGUE = frozen([
   // the 16 exercises of 2.1 in PLAN §8.4 order (frozen in tests/exercises-2-1.mjs): stretches, mini-band, dumbbells,
   // kettlebell. A static stretch is a hold; the slow mobility cycles take 6 s a rep, a swing or a side step 2 s. Areas
   // are the research's, as 2.0's are: hips and hamstrings are legs, the spine and the upper back are back.
-  { id: 'calf-raise', equip: 'none', equipAlt: [], props: [], area: ['legs'], pattern: 'squat',
+  { id: 'calf-raise', equip: 'none', equipAlt: [], props: [], area: ['legs', 'ankles'], pattern: 'squat',
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 3, reps: 15, sec: null, restSec: 30, range: [15, 20] },
     tempo: { down: 2, up: 1, hold: 1 }, met: 3.5,                   // 02030 calisthenics, light or moderate
     easier: null, harder: null, fig: 'calf-raise', view: 'side', since: '2.1' },
@@ -162,13 +168,13 @@ export const CATALOGUE = frozen([
     mode: 'reps', perSide: false, load: 'body', dose: { sets: 1, reps: 8, sec: null, restSec: 15, range: [8, 10] },
     tempo: { down: 3, up: 3, hold: 0 }, met: 2.3,                   // 02101 stretching, mild
     easier: null, harder: null, fig: 'cat-cow-stretch', view: 'side', since: '2.1' },
-  { id: 'worlds-greatest-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs', 'back'],
-    pattern: 'stretch', mode: 'reps', perSide: true, load: 'body',
+  { id: 'worlds-greatest-stretch', equip: 'none', equipAlt: [], props: ['mat'],
+    area: ['mobility', 'legs', 'back', 'hips'], pattern: 'stretch', mode: 'reps', perSide: true, load: 'body',
     dose: { sets: 1, reps: 4, sec: null, restSec: 15, range: [4, 5] },
     tempo: { down: 2, up: 2, hold: 2 }, met: 2.3,                   // 02101 stretching, mild
     easier: 'kneeling-hip-flexor-stretch', harder: null, fig: 'worlds-greatest-stretch', view: 'side', since: '2.1' },
-  { id: 'kneeling-hip-flexor-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs'],
-    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+  { id: 'kneeling-hip-flexor-stretch', equip: 'none', equipAlt: [], props: ['mat'],
+    area: ['mobility', 'legs', 'hips'], pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
     dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
     tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
     easier: null, harder: 'worlds-greatest-stretch', fig: 'kneeling-hip-flexor-stretch', view: 'side', since: '2.1' },
@@ -320,7 +326,98 @@ export const CATALOGUE = frozen([
     dose: { sets: 3, reps: 8, sec: null, restSec: 60, range: [8, 10] },
     tempo: { ...REP }, met: 5.0,                                    // 02052 resistance training, squats
     easier: 'goblet-squat', harder: null, fig: 'dumbbell-thruster', view: 'side', since: '2.8' },
+  // ── 2.12 ──
+  // the rider's stretches, yoga poses and Pilates moves (2.12; UX §9.47), each drawn in js/figure/poses-2-12-*.js and
+  // checked in tests/figure-checks-2-12.mjs. A held stretch is a timed hold (2 × 0:30, each side for a one-sided one,
+  // 0:15 between), 'stretch' work for the counting policy and 'mobility' first, then its body parts; METs are the
+  // Compendium's mild stretching. 2.12.0: 14 stretches for the knees and thighs, the calves and ankles, the back, the
+  // neck and the chest.
+  { id: 'standing-quad-stretch', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'knees'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'standing-quad-stretch', view: 'side', since: '2.12' },
+  { id: 'seated-hamstring-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'legs', 'knees'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: 'hamstring-stretch', harder: null, fig: 'seated-hamstring-stretch', view: 'side', since: '2.12' },
+  { id: 'it-band-stretch', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'knees', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'it-band-stretch', view: 'front', since: '2.12' },
+  { id: 'side-lunge-stretch', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'legs', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'side-lunge-stretch', view: 'front', since: '2.12' },
+  { id: 'figure-four-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'glutes', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'figure-four-stretch', view: 'side', since: '2.12' },
+  { id: 'wall-calf-stretch', equip: 'none', equipAlt: [], props: ['wall'], area: ['mobility', 'legs', 'ankles'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'wall-calf-stretch', view: 'side', since: '2.12' },
+  { id: 'bent-knee-calf-stretch', equip: 'none', equipAlt: [], props: ['wall'], area: ['mobility', 'legs', 'ankles'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'bent-knee-calf-stretch', view: 'side', since: '2.12' },
+  { id: 'knee-to-wall-stretch', equip: 'none', equipAlt: [], props: ['mat', 'wall'], area: ['mobility', 'ankles', 'knees'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'knee-to-wall-stretch', view: 'side', since: '2.12' },
+  { id: 'kneeling-shin-stretch', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'ankles', 'legs'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'kneeling-shin-stretch', view: 'side', since: '2.12' },
+  { id: 'knees-to-chest', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'glutes'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'knees-to-chest', view: 'side', since: '2.12' },
+  { id: 'lying-spinal-twist', equip: 'none', equipAlt: [], props: ['mat'], area: ['mobility', 'back', 'hips'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'lying-spinal-twist', view: 'side', since: '2.12' },
+  { id: 'upper-back-stretch', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'back', 'shoulders'],
+    pattern: 'stretch', mode: 'time', perSide: false, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'upper-back-stretch', view: 'side', since: '2.12' },
+  { id: 'neck-side-stretch', equip: 'none', equipAlt: [], props: [], area: ['mobility', 'neck'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'neck-side-stretch', view: 'front', since: '2.12' },
+  { id: 'wall-chest-stretch', equip: 'none', equipAlt: [], props: ['wall'], area: ['mobility', 'chest', 'shoulders'],
+    pattern: 'stretch', mode: 'time', perSide: true, load: 'body',
+    dose: { sets: 2, reps: null, sec: 30, restSec: 15, range: [30, 45] },
+    tempo: { ...HOLD }, met: 2.3,                                   // 02101 stretching, mild
+    easier: null, harder: null, fig: 'wall-chest-stretch', view: 'side', since: '2.12' },
 ]);
+
+/** The yoga poses and Pilates moves of the catalogue by id (2.12): their kind chip. */
+const STYLE_OF = Object.freeze({});
+
+/**
+ * The kind of an exercise (2.12): 'yoga' or 'pilates' for the catalogue's poses and moves (STYLE_OF), 'stretch' for
+ * any other with the pattern 'stretch' (your own too), else 'strength'.
+ * @param {unknown} x an exercise (catalogue or your own)
+ * @returns {'strength'|'stretch'|'yoga'|'pilates'}
+ */
+export function styleOf(x) {
+  const id = x && typeof x === 'object' ? x.id : null;
+  if (typeof id === 'string' && Object.hasOwn(STYLE_OF, id)) return STYLE_OF[id];
+  return x && typeof x === 'object' && x.pattern === 'stretch' ? 'stretch' : 'strength';
+}
 
 /**
  * The catalogue entry of an id, or null.

@@ -184,6 +184,18 @@ export const DRAWN_SIDES = Object.freeze({
   'banded-pallof-press': 'R',           // the band tied to its right (the image's left) pulls that way
   'split-squat': 'R',                   // the near foot in front
   'single-leg-romanian-deadlift': 'R',  // stands on the near leg, the far one rising behind
+  // 2.12: a stretch names the side it stretches
+  'standing-quad-stretch': 'R',         // the near heel pulled up behind
+  'seated-hamstring-stretch': 'R',      // the near leg long, the far foot against it
+  'it-band-stretch': 'R',               // the near leg crossed behind, that hip pushed out
+  'side-lunge-stretch': 'R',            // the near leg long (its inner thigh), sitting into the far hip
+  'figure-four-stretch': 'R',           // the near ankle crossed over the far knee
+  'wall-calf-stretch': 'R',             // the near leg behind, its heel down
+  'bent-knee-calf-stretch': 'R',        // the near leg behind, its heel down
+  'knee-to-wall-stretch': 'R',          // the near foot in front, its knee to the wall
+  'lying-spinal-twist': 'R',            // the knees drop to its right (toward the viewer)
+  'neck-side-stretch': 'R',             // the head tilts to its right (the image's left)
+  'wall-chest-stretch': 'R',            // the near arm back on the wall
 });
 
 /**

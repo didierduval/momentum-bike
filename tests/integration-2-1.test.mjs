@@ -8,6 +8,7 @@ import { figureById } from '../js/figure/poses.js';
 import { itemTarget, resolveLoads } from '../js/core/strength.js';
 import { StrengthRecorder } from '../js/train/strength-run.js';
 import { DRAWN_SIDES, mirrorFor, playerModel } from '../js/ui/strength-live.js';
+import { WORKING as WORKING_2_12 } from './figure-checks-2-12.mjs';
 
 const T0 = Date.UTC(2026, 10, 28, 8, 0, 0);
 
@@ -53,6 +54,8 @@ test('each side: every each-side figure pinned — mirrored for the side it is n
       'single-leg-glute-bridge': [true, false], 'lateral-lunge': [true, false], 'bicycle-crunch': [true, false],
       'russian-twist': [true, false], 'donkey-kick': [true, false], 'banded-pallof-press': [true, false],
       'split-squat': [true, false], 'single-leg-romanian-deadlift': [true, false],
+      // 2.12: every one-sided stretch is drawn on its right (tests/figure-checks-2-12.mjs WORKING)
+      ...Object.fromEntries(Object.keys(WORKING_2_12).map((fig) => [fig, [true, false]])),
     };
     assert.deepEqual(Object.keys(pins).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, pin] of Object.entries(pins)) {
@@ -110,6 +113,8 @@ test('each side: the side each figure is drawn on, read from its drawing (the ri
       'banded-pallof-press': figureById('banded-pallof-press').props.find((p) => p.type === 'post').x < 0 ? 'N' : 'F',
       'split-squat': at('split-squat', 0.4).ankleN[0] > at('split-squat', 0.4).ankleF[0] + 20 ? 'N' : 'F',
       'single-leg-romanian-deadlift': moves('single-leg-romanian-deadlift', 'ankle') === 'F' ? 'N' : 'F',
+      // 2.12: the stretched limb, as tests/figure-checks-2-12.mjs reads it
+      ...Object.fromEntries(Object.entries(WORKING_2_12).map(([fig, read]) => [fig, read((u) => figureById(fig).solve(u))])),
     };
     assert.deepEqual(Object.keys(named).sort(), Object.keys(DRAWN_SIDES).sort());
     for (const [fig, limb] of Object.entries(named)) assert.equal(DRAWN_SIDES[fig], limb === 'N' ? 'R' : 'L', fig);

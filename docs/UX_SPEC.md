@@ -6774,6 +6774,10 @@ Stretch chip. `tests/exercises.test.mjs` checks this table against `en.js` both 
 | `exc.area.full` | Full body |
 | `exc.area.cardio` | Cardio |
 | `exc.area.mobility` | Stretch |
+| `exc.area.neck` | Neck |
+| `exc.area.hips` | Hips |
+| `exc.area.knees` | Knees |
+| `exc.area.ankles` | Ankles |
 
 #### 9.20.1 Exercise pictures (2.0)
 The F4 block of `js/i18n/en.js` (`fig.*`, §7.39): the name of a figure that is the picture itself (the player's stage,
@@ -6796,7 +6800,8 @@ of at most 70 characters, each one sentence with a full stop, and a spoken form,
 plank. A proper name keeps its capital ("Romanian deadlifts"). The six library workouts of 2.1 have a name (at most 40
 characters) and a note (at most 200). Their minutes are the estimate's and never appear in the copy: Legs and glutes
 about 19 min, Band lower body about 22 min, Dumbbell full body about 30 min, Kettlebell 15 about 14 min, Warm-up before
-riding about 4 min, Stretch after riding about 6 min. The equipment, band and area words are §9.20's.
+riding about 4 min, Stretch after riding about 6 min. The equipment, band and area words are §9.20's. (2.12 adds
+Full stretch after a ride about 13 min, §9.47.)
 `tests/exercises.test.mjs` checks this table against the 2.1 F1 block of `en.js` in both directions.
 
 **Exercises**
@@ -7728,6 +7733,97 @@ rate {bpm}. Ease off.") and `prog.hr.*` (the Progress card: title, "Average, las
 "This week", "Effort per heartbeat: {signed} % vs the 4 weeks before", better · worse · same · not yet, how it counts).
 The words are §7.52's. FR *tu* (« Sortie cardio Léger », « Lève le pied · 4 bpm de trop »), DE *du* („Pulsfahrt
 Leicht“, „Nachlassen · 4 bpm drüber“).
+
+### 9.47 Stretches by body part, the kind chips (2.12.0)
+The 14 stretches of 2.12.0 (the rider's football, knee, back and ankle focus), in the 2.12 S1 block of `js/i18n/en.js`:
+for the knees and thighs (standing quad, seated hamstring, IT band, side lunge, figure-four), the calves and ankles
+(wall calf, bent-knee calf, knee-to-wall, kneeling shin), the back (knees-to-chest, lying spinal twist, upper back), the
+neck and the chest. Each is a hold (2 × 0:30, each side for a one-sided one), with a name, three tips (one sentence, at
+most 70 characters) and a spoken form in the singular, as the 2.1 stretches. Workouts › Exercises and the picker show a
+**Kind** row above the equipment chips — Strength · Stretch (· Yoga · Pilates once they exist) — and the area row loses
+its Stretch chip and gains Neck, Hips, Knees and Ankles (§9.20). `sw.st-stretch-ride.*` is Full stretch after a ride
+(about 13 min). FR *tu*, DE *du*; the kinds « Renforcement · Étirements », „Kraft · Dehnen“.
+`tests/exercises-2-12.test.mjs` checks this table against the block, in order, word for word.
+
+| Key | English |
+|---|---|
+| `exc.style.label` | Kind |
+| `exc.style.strength` | Strength |
+| `exc.style.stretch` | Stretch |
+| `exc.style.yoga` | Yoga |
+| `exc.style.pilates` | Pilates |
+| `ex.standing-quad-stretch.name` | Standing quad stretch |
+| `ex.standing-quad-stretch.cue.1` | Stand tall, a hand on a wall if you need balance. |
+| `ex.standing-quad-stretch.cue.2` | Pull your heel to your glutes, knees side by side. |
+| `ex.standing-quad-stretch.cue.3` | Tuck your pelvis to feel the front of the thigh. |
+| `ex.standing-quad-stretch.voice` | quad stretch |
+| `ex.seated-hamstring-stretch.name` | Seated hamstring stretch |
+| `ex.seated-hamstring-stretch.cue.1` | Sit with one leg long, the other foot against its thigh. |
+| `ex.seated-hamstring-stretch.cue.2` | Fold forward from the hips, back long. |
+| `ex.seated-hamstring-stretch.cue.3` | Reach toward your shin; ease off if it pulls behind the knee. |
+| `ex.seated-hamstring-stretch.voice` | seated hamstring stretch |
+| `ex.it-band-stretch.name` | IT band stretch |
+| `ex.it-band-stretch.cue.1` | Cross one leg behind the other. |
+| `ex.it-band-stretch.cue.2` | Push that hip out to the side. |
+| `ex.it-band-stretch.cue.3` | Lean the other way, the arm reaching over your head. |
+| `ex.it-band-stretch.voice` | outer thigh stretch |
+| `ex.side-lunge-stretch.name` | Side lunge stretch |
+| `ex.side-lunge-stretch.cue.1` | Stand with your feet wide, toes forward. |
+| `ex.side-lunge-stretch.cue.2` | Bend one knee and sit into that hip. |
+| `ex.side-lunge-stretch.cue.3` | Keep the other leg straight to stretch the inner thigh. |
+| `ex.side-lunge-stretch.voice` | side lunge stretch |
+| `ex.figure-four-stretch.name` | Figure-four stretch |
+| `ex.figure-four-stretch.cue.1` | Lie on your back, knees bent, feet flat. |
+| `ex.figure-four-stretch.cue.2` | Cross one ankle over the other knee. |
+| `ex.figure-four-stretch.cue.3` | Let that knee open out; lift the foot to feel more. |
+| `ex.figure-four-stretch.voice` | figure-four stretch |
+| `ex.wall-calf-stretch.name` | Wall calf stretch |
+| `ex.wall-calf-stretch.cue.1` | Hands on a wall, one foot well behind the other. |
+| `ex.wall-calf-stretch.cue.2` | Back leg straight, heel down, toes forward. |
+| `ex.wall-calf-stretch.cue.3` | Bend the front knee and lean in until the calf pulls. |
+| `ex.wall-calf-stretch.voice` | calf stretch |
+| `ex.bent-knee-calf-stretch.name` | Bent-knee calf stretch |
+| `ex.bent-knee-calf-stretch.cue.1` | Hands on a wall, one foot a step behind the other. |
+| `ex.bent-knee-calf-stretch.cue.2` | Bend both knees, the back heel staying down. |
+| `ex.bent-knee-calf-stretch.cue.3` | Feel it low in the calf, just above the heel. |
+| `ex.bent-knee-calf-stretch.voice` | bent-knee calf stretch |
+| `ex.knee-to-wall-stretch.name` | Knee-to-wall ankle stretch |
+| `ex.knee-to-wall-stretch.cue.1` | Half-kneel facing a wall, the front foot a hand away. |
+| `ex.knee-to-wall-stretch.cue.2` | Push the front knee forward to touch the wall. |
+| `ex.knee-to-wall-stretch.cue.3` | Keep that heel down; move the foot back as it gets easy. |
+| `ex.knee-to-wall-stretch.voice` | knee to wall stretch |
+| `ex.kneeling-shin-stretch.name` | Kneeling shin stretch |
+| `ex.kneeling-shin-stretch.cue.1` | Kneel with the tops of your feet flat on the mat. |
+| `ex.kneeling-shin-stretch.cue.2` | Sit back on your heels, hands on your thighs. |
+| `ex.kneeling-shin-stretch.cue.3` | Lean back a little to feel the front of the ankles. |
+| `ex.kneeling-shin-stretch.voice` | shin stretch |
+| `ex.knees-to-chest.name` | Knees-to-chest stretch |
+| `ex.knees-to-chest.cue.1` | Lie on your back and hug both knees. |
+| `ex.knees-to-chest.cue.2` | Draw them to your chest, shoulders relaxed. |
+| `ex.knees-to-chest.cue.3` | Breathe out slowly and let your lower back soften. |
+| `ex.knees-to-chest.voice` | knees to chest |
+| `ex.lying-spinal-twist.name` | Lying spinal twist |
+| `ex.lying-spinal-twist.cue.1` | Lie on your back, knees bent, arms out wide. |
+| `ex.lying-spinal-twist.cue.2` | Let both knees drop to one side. |
+| `ex.lying-spinal-twist.cue.3` | Keep both shoulders on the mat. |
+| `ex.lying-spinal-twist.voice` | spinal twist |
+| `ex.upper-back-stretch.name` | Upper-back stretch |
+| `ex.upper-back-stretch.cue.1` | Stand tall, arms straight in front, hands together. |
+| `ex.upper-back-stretch.cue.2` | Round your upper back and push your hands away. |
+| `ex.upper-back-stretch.cue.3` | Drop your head between your arms. |
+| `ex.upper-back-stretch.voice` | upper back stretch |
+| `ex.neck-side-stretch.name` | Neck side stretch |
+| `ex.neck-side-stretch.cue.1` | Sit or stand tall, shoulders down. |
+| `ex.neck-side-stretch.cue.2` | Tilt your ear toward your shoulder. |
+| `ex.neck-side-stretch.cue.3` | Rest that hand on your head, without pulling. |
+| `ex.neck-side-stretch.voice` | neck stretch |
+| `ex.wall-chest-stretch.name` | Wall chest stretch |
+| `ex.wall-chest-stretch.cue.1` | Stand side-on to a wall, the palm on it at shoulder height. |
+| `ex.wall-chest-stretch.cue.2` | Keep the arm straight behind you. |
+| `ex.wall-chest-stretch.cue.3` | Turn your chest away until the front of the shoulder stretches. |
+| `ex.wall-chest-stretch.voice` | chest stretch |
+| `sw.st-stretch-ride.name` | Full stretch after a ride |
+| `sw.st-stretch-ride.note` | Long holds for the legs, hips and back after your ride, then the chest and neck. A wall and a mat help. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

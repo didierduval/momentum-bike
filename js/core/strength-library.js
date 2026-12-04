@@ -2,7 +2,7 @@
 // catalogue (js/core/exercises.js), names and notes as copy keys (`sw.<id>.name` / `.note`, js/i18n/en.js blocks F1 of
 // 2.0 and 2.1, UX_SPEC §9.20 and §9.20.2), each minute figure the estimate's (strength.estimateSec, PLAN §3.4: get-ready
 // 0:10 + work + rests + 0:05 per timed side switch; tests/exercises.test.mjs checks both). Pure data: no DOM, no copy.
-// 2.0: the four of the rider's first release (R3: the fourth stays Band upper body). 2.1 adds six.
+// 2.0: the four of the rider's first release (R3: the fourth stays Band upper body). 2.1 adds six, 2.12 a long stretch.
 
 /** Plain data frozen all the way down (the library is shared by every caller and copied into records as run). */
 function frozen(value) {
@@ -154,6 +154,24 @@ export const STRENGTH_LIBRARY = frozen([
       timed('hamstring-stretch', 40, 10, { perSide: true }),
       reps('worlds-greatest-stretch', 5, 10, { perSide: true }),
       reps('glute-bridge', 10, 10),
+    ],
+  }]),
+  // ── 2.12 ──
+  // Full stretch after a ride: a circuit of 1 round, 0:10 between holds, 0:30 each side (the neck 0:20), the legs
+  // first, then the back, the chest and the neck. About 13 min (785 s).
+  workout('st-stretch-ride', 'easy', [{
+    kind: 'main', format: 'circuit', rounds: 1, roundRestSec: 0, items: [
+      timed('standing-quad-stretch', 30, 10, { perSide: true }),
+      timed('kneeling-hip-flexor-stretch', 30, 10, { perSide: true }),
+      timed('seated-hamstring-stretch', 30, 10, { perSide: true }),
+      timed('wall-calf-stretch', 30, 10, { perSide: true }),
+      timed('bent-knee-calf-stretch', 30, 10, { perSide: true }),
+      timed('it-band-stretch', 30, 10, { perSide: true }),
+      timed('figure-four-stretch', 30, 10, { perSide: true }),
+      timed('knees-to-chest', 45, 10),
+      timed('lying-spinal-twist', 30, 10, { perSide: true }),
+      timed('wall-chest-stretch', 30, 10, { perSide: true }),
+      timed('neck-side-stretch', 20, 10, { perSide: true }),
     ],
   }]),
 ]);

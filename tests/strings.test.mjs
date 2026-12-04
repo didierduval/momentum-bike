@@ -100,7 +100,8 @@ test('every string key referenced in UX_SPEC §5–8 and §10 exists', () => {
   const notCopy = new Set(['bike.lastId', 'bike.lastName', 'bike.levels', 'bike.level', 'bike.powerSource',
     'bike.powerCalibration', 'bike.speedSource', 'bike.calorieSource', 'bike.wheelMm', 'bike.state', 'bike.info',
     'bike.capabilities', 'bike.lastError', 'bike.lastErrorCode', 'bike.reconnectAttempt', 'bike.nextRetryAt',
-    'bike.lastDataAt', 'bike.canReconnect']);
+    'bike.lastDataAt', 'bike.canReconnect',
+    'sw.js']);   // 2.12: §9.47 lists `sw.` keys, and §5–8 name the service worker file
   const refs = new Set();
   for (const m of (S5TO8 + S10).matchAll(/`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9*]+)+)`/g)) {
     if (namespaces.has(m[1].split('.')[0]) && !notCopy.has(m[1])) refs.add(m[1]);

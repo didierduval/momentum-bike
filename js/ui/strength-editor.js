@@ -24,7 +24,7 @@ import { stillFigure } from './figure.js';
 import { openExerciseSheet } from './exercise-sheet.js';
 import { openMyExerciseSheet } from './my-exercise-sheet.js';
 import {
-  AREA_ORDER, catalogueAreas, catalogueKinds, dayValue, exerciseFits, exerciseName, exerciseTiles, fitsBasis,
+  AREA_ORDER, catalogueAreas, catalogueKinds, catalogueStyles, dayValue, exerciseFits, exerciseName, exerciseTiles, fitsBasis,
   lastValue,
 } from './workouts-model.js';
 
@@ -615,7 +615,7 @@ function switchRowEl(titleKey, subKey, checked, onToggle) {
  * equipment, workouts-model.exerciseFits), and whether that switch hides every one of them (the picker then says
  * equipSheet.noneFits, as the Library does).
  * @param {readonly object[]} exercises the catalogue and your own exercises
- * @param {{ mine?: boolean, equipment?: object|null, query?: string, equip?: string[], areas?: string[],
+ * @param {{ mine?: boolean, equipment?: object|null, query?: string, styles?: string[], equip?: string[], areas?: string[],
  *   nameOf?: (x: object) => string, locale?: string }} [opts] mine: the switch; the rest: workouts-model.exerciseTiles'
  * @returns {{ tiles: ReturnType<typeof exerciseTiles>, hidden: boolean }}
  */
@@ -641,7 +641,7 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
   void format;
   const own = list(exercises).filter((x) => isObj(x) && typeof x.id === 'string');
   const all = [...CATALOGUE, ...own];
-  const st = { search: '', equip: new Set(), areas: new Set(), mine: onlyMine === true, picked: false };
+  const st = { search: '', styles: new Set(), equip: new Set(), areas: new Set(), mine: onlyMine === true, picked: false };
   const nameOf = (x) => text(exerciseName(x.id, { exercises: own }));
   const byId = (id) => all.find((x) => x.id === id) ?? null;
   let close = () => {};
@@ -668,6 +668,7 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
       e.currentTarget.setAttribute('aria-pressed', String(set.has(v)));
       draw();
     } }, t(keyOf(v)))));
+  const styles = catalogueStyles(all);
   const kinds = catalogueKinds(all);
   const areas = catalogueAreas(all).filter((a) => AREA_ORDER.includes(a));
   const mineRow = switchRowEl('equipSheet.onlyMine', 'equipSheet.onlyMineSub', st.mine, (on) => {
@@ -677,7 +678,8 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
   });
 
   const draw = () => {
-    const { tiles, hidden } = pickerRows(all, { mine: st.mine, equipment, query: st.search, equip: [...st.equip],
+    const { tiles, hidden } = pickerRows(all, { mine: st.mine, equipment, query: st.search, styles: [...st.styles],
+      equip: [...st.equip],
       areas: [...st.areas], nameOf, locale: ctx.lang?.locale ?? 'en' });
     const line = t('wt.count.exercises', { n: tiles.length });
     if (count.textContent !== line) count.textContent = line;
@@ -717,6 +719,7 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
   draw();
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'picker' },
     h('div', { class: 'wt-search' }, icon('search', 'wt-search__ic'), input),
+    styles.length > 1 && chipRow('exc.style.label', styles, st.styles, (k) => `exc.style.${k}`),
     kinds.length > 1 && chipRow('exc.filter.equip', kinds, st.equip, (k) => `equip.${k}`),
     areas.length > 1 && chipRow('exc.filter.area', areas, st.areas, (a) => `exc.area.${a}`),
     mineRow.el,

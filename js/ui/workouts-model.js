@@ -7,7 +7,9 @@
 // the rider stay as typed. Views (views/workouts.js, views/workout.js, exercise-sheet.js) draw it. Pure: no DOM, no
 // clock (callers pass `now`), no copy and no Intl formatter at import time.
 
-import { CATALOGUE, EQUIPMENT, exerciseById, searchExercises, validateOwnExercise } from '../core/exercises.js';
+import {
+  CATALOGUE, EQUIPMENT, STYLES, exerciseById, searchExercises, styleOf, validateOwnExercise,
+} from '../core/exercises.js';
 import {
   estimateMinutes, estimateSec, itemTarget, validateStrengthWorkout, workoutTotals,
 } from '../core/strength.js';
@@ -18,9 +20,10 @@ import { DONE_STATUSES, counted, isStrength } from '../core/activity.js';
 import { lastSets } from '../train/strength-records.js';
 import { pairOf } from '../train/strength-summary.js';
 
-/** The catalogue's area chips in the UX order (UX §5.14; AREAS of js/core/exercises.js is the data order). */
-export const AREA_ORDER = Object.freeze(['legs', 'glutes', 'core', 'chest', 'back', 'shoulders', 'arms', 'full', 'cardio',
-  'mobility']);
+/** The catalogue's area chips in the UX order (UX §5.14; AREAS of js/core/exercises.js is the data order); 2.12 adds
+ * the knees, ankles, hips and neck beside their neighbours. */
+export const AREA_ORDER = Object.freeze(['legs', 'knees', 'ankles', 'hips', 'glutes', 'core', 'chest', 'back',
+  'shoulders', 'neck', 'arms', 'full', 'cardio', 'mobility']);
 
 /** How many of the rider's own workouts the tab shows before "See all (n)" (PLAN §4.2). */
 export const MINE_SHOWN = 5;
@@ -135,14 +138,26 @@ export function catalogueKinds(exercises = CATALOGUE) {
 }
 
 /**
- * The body areas of a catalogue in the UX order (Legs · Glutes · Core · Chest · Back · Shoulders · Arms · Full body ·
- * Cardio · Stretch): the area chips show only the areas some exercise has.
+ * The body areas of a catalogue in the UX order (Legs · Knees · Ankles · Hips · Glutes · Core · Chest · Back ·
+ * Shoulders · Neck · Arms · Full body · Cardio): the area chips show only the areas some exercise has. 2.12: no
+ * "Stretch" area chip — the Kind row's Stretch finds the stretches.
  * @param {readonly object[]} [exercises]
  * @returns {string[]}
  */
 export function catalogueAreas(exercises = CATALOGUE) {
   const have = new Set(list(exercises).flatMap((x) => list(x?.area)));
-  return AREA_ORDER.filter((a) => have.has(a));
+  return AREA_ORDER.filter((a) => a !== 'mobility' && have.has(a));
+}
+
+/**
+ * The kinds of a catalogue (2.12; STYLES order: Strength · Stretch · Yoga · Pilates): the Kind chips show only the
+ * kinds some exercise is (exercises.styleOf).
+ * @param {readonly object[]} [exercises]
+ * @returns {string[]}
+ */
+export function catalogueStyles(exercises = CATALOGUE) {
+  const have = new Set(list(exercises).filter(isObj).map(styleOf));
+  return STYLES.filter((k) => have.has(k));
 }
 
 /**
@@ -158,21 +173,24 @@ export function tileDose(x) {
 }
 
 /**
- * The catalogue's tiles after the filters and the search (UX §5.14): equipment chips OR within their row (an
- * exercise's equipment or its alternative), area chips OR within theirs, the rows AND; then the search — case- and
+ * The catalogue's tiles after the filters and the search (UX §5.14): kind chips (2.12), equipment chips OR within their
+ * row (an exercise's equipment or its alternative), area chips OR within theirs, the rows AND; then the search — case- and
  * accent-blind in the UI language, sorted by name with Intl.Collator — through exercises.searchExercises. A tile's
  * line names every kind an exercise takes ("Dumbbells or kettlebell · 3 × 10", the goblet squat).
  * @param {readonly object[]} exercises
- * @param {{ query?: string, equip?: string[], areas?: string[], nameOf?: (x: object) => string, locale?: string }}
- *   [opts] nameOf: the displayed name (t(`ex.${id}.name`) for a catalogue entry)
+ * @param {{ query?: string, styles?: string[], equip?: string[], areas?: string[], nameOf?: (x: object) => string,
+ *   locale?: string }} [opts] nameOf: the displayed name (t(`ex.${id}.name`) for a catalogue entry)
  * @returns {{ id: string, fig: string|null, name: string, perSide: boolean, own: boolean,
  *   meta: { key: string, params: object } }[]}
  */
 export function exerciseTiles(exercises, opts = {}) {
-  const { query = '', equip = [], areas = [], nameOf = (x) => x.name ?? x.id, locale = 'en' } = isObj(opts) ? opts : {};
+  const { query = '', styles = [], equip = [], areas = [], nameOf = (x) => x.name ?? x.id, locale = 'en' } = isObj(opts)
+    ? opts : {};
+  const ki = new Set(list(styles));
   const eq = new Set(list(equip));
   const ar = new Set(list(areas));
   const filtered = list(exercises).filter((x) => isObj(x) && typeof x.id === 'string'
+    && (!ki.size || ki.has(styleOf(x)))
     && (!eq.size || [x.equip, ...list(x.equipAlt)].some((k) => eq.has(k)))
     && (!ar.size || list(x.area).some((a) => ar.has(a))));
   return searchExercises(String(query ?? ''), { exercises: filtered, nameOf, locale }).map((x) => ({

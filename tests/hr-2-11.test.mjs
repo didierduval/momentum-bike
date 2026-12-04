@@ -188,5 +188,5 @@ test('the Progress card, its strings in three languages, the release', () => {
       'rel.r2110.1', 'rel.r2110.2', 'rel.r2110.3']) assert.ok(d[k], k);
   }
   assert.equal(t('prog.hr.effort', { signed: { signed: 4 } }), 'Effort per heartbeat: +4 % vs the 4 weeks before');
-  assert.deepEqual(RELEASES[0], { v: '2.11.0', day: '2026-12-04', lines: 3 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '2.11.0'), { v: '2.11.0', day: '2026-12-04', lines: 3 });
 });
