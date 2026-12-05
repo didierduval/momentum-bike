@@ -1218,8 +1218,9 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       const b = fillZones(zh, caps.maxHr ? st.hrZoneSecs : null, 'hr');
       show(zonesEl, a || b);
       const every = autoLapEvery(frozen, e.units);
-      // 1.3 guided workouts: a workout ride's laps are its steps (auto lap waits)
-      setText(lapsHead.meta, st.workout ? t('wo.laps') : every ? t('nums.lapsAuto', { every }) : t('nums.lapsManual'));
+      // 1.3 guided workouts: a workout's steps start laps (2.13.6: and the auto lap still runs)
+      setText(lapsHead.meta, st.workout ? (every ? t('wo.lapsAuto', { every }) : t('wo.laps'))
+        : every ? t('nums.lapsAuto', { every }) : t('nums.lapsManual'));
       const heads = tList('laps.col', { units: e.units });
       colEls.forEach((th, i) => setText(th, i === 0 ? '' : heads[i]));
       lapCells(thisLap, st.lap, e.units);
@@ -1414,15 +1415,15 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         rows[0]?.cells.forEach((c, i) => setText(currentCells[i], c));
       }
       const every = autoLapEvery(frozen, e.units);
-      // 1.3 guided workouts: a workout ride's laps are its steps (auto lap waits)
-      setText(note, st.workout ? t('wo.laps') : every ? t('laps.autoNote', { every }) : t('laps.manualNote'));
-      // 2.10.0 race a lap (not on a workout ride)
+      // 1.3 guided workouts: a workout's steps start laps (2.13.6: and the auto lap still runs)
+      setText(note, st.workout ? (every ? t('wo.lapsAuto', { every }) : t('wo.laps'))
+        : every ? t('laps.autoNote', { every }) : t('laps.manualNote'));
+      // 2.10.0 race a lap (2.13.6: on a workout ride too)
       const mode = ctx.settings?.ride?.lapRace ?? 'off';
-      show(racePick.parentElement, !st.workout);
       setText(raceText, t(`lapRace.pick.${mode === 'last' || mode === 'fastest' ? mode : 'off'}`));
       racePick.classList.toggle('is-on', mode !== 'off');
-      const m = mode === 'off' || st.workout ? null : lapRaceModel(ctx, e.units);
-      show(raceLine, mode !== 'off' && !st.workout);
+      const m = mode === 'off' ? null : lapRaceModel(ctx, e.units);
+      show(raceLine, mode !== 'off');
       raceLine.className = ['lapcard__race', m && `lapcard__race--${m.look}`].filter(Boolean).join(' ');
       if (mode !== 'off') {
         const aux = m?.aux ? m.aux.text ?? t(m.aux.key, m.aux.params ?? {}) : '';

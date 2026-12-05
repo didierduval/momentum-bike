@@ -205,7 +205,7 @@ test('auto-lap every 5 min of moving time closes on the boundary sample', () => 
   r.run(301, PEDAL);
   assert.deepEqual(r.rec.laps.map((l) => ({ ...l })), [
     { index: 1, startIdx: 0, endIdx: 300, startT: 0 },
-    { index: 2, startIdx: 300, endIdx: null, startT: 300 },
+    { index: 2, startIdx: 300, endIdx: null, startT: 300, trigger: 'time' },
   ]);
   const [lap] = r.of('lap');
   assert.deepEqual([lap.index, lap.auto, lap.manual, lap.stats.movingSec, lap.stats.elapsedSec],
@@ -229,7 +229,7 @@ test('manual lap: closes at the current sample count, never empty, not while pau
   r.run(30, PEDAL);
   const lap = r.rec.lap();
   assert.deepEqual([lap.index, lap.startIdx, lap.endIdx, lap.manual, lap.stats.movingSec], [1, 0, 30, true, 30]);
-  assert.deepEqual({ ...r.rec.laps[1] }, { index: 2, startIdx: 30, endIdx: null, startT: 30 });
+  assert.deepEqual({ ...r.rec.laps[1] }, { index: 2, startIdx: 30, endIdx: null, startT: 30, trigger: 'manual' });
   assert.equal(r.rec.lap(), null, 'no empty lap');
   r.run(10, PEDAL);
   r.rec.pause();

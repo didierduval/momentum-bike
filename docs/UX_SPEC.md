@@ -6451,6 +6451,7 @@ card §5.4.2):
 | `wo.done` / `wo.doneLine` | Workout done / Keep pedalling or finish when you're ready. |
 | `wo.beat` | Pedalling beat |
 | `wo.laps` | Laps follow the workout's steps. |
+| `wo.lapsAuto` | Each step starts a lap · auto lap every {every} (2.13.6: the auto lap also runs on a workout ride) |
 | `wo.say.step` | {kind}, {time}.[ Knob {level}.][ {low} to {high} RPM.] |
 | `wo.say.done` / `wo.cue.done` | Workout done. / Workout done — keep pedalling or finish when you're ready. |
 | `wo.sr.panel` | {step}. {knob}.[ Cadence {low} to {high} rpm[, {state}].] {left} left.[ {next}.] |

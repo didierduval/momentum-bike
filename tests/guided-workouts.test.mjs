@@ -128,7 +128,7 @@ test('recorder: a workout ride resolves its workout against the usual level and 
   assertClean(assert, view);
 });
 
-test('recorder: each step starts on moving time, sets its level and closes its lap; no auto lap', () => {
+test('recorder: each step starts on moving time, sets its level and closes its lap', () => {
   const r = workoutRig(SHORT, { ride: { autoLapMin: 5 } });
   r.run(60, PEDAL);
   assert.equal(r.rec.stats().movingSec, 60);
@@ -149,7 +149,8 @@ test('recorder: each step starts on moving time, sets its level and closes its l
   assert.equal(levels[59], 6, 'the last warm-up second keeps the warm-up level');
   assert.equal(levels[80], 7, 'the rest step');
   r.run(30, PEDAL);
-  assert.equal(r.rec.laps.length, 3, 'no auto lap at 5 minutes in a workout ride');
+  assert.equal(r.rec.laps.length, 3, 'no 5-minute mark yet');
+  assert.deepEqual(r.rec.laps.map((l) => l.trigger ?? null), [null, 'step', 'step']);
 });
 
 test('recorder: a manual −/+ wins until the next step', () => {

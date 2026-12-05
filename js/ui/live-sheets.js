@@ -1084,8 +1084,7 @@ export function openRideMenu(ctx) {
   const sync = () => {
     const riding = rec?.state === 'riding';
     const paused = rec?.state === 'paused';
-    const workoutRide = rec?.goal?.type === 'workout';   // a workout ride's laps are its steps
-    const rows = [riding && lock, paused && goal, strap, video, !workoutRide && lapRace, sounds.row, voice.row, full?.row, floating.row, diag,
+    const rows = [riding && lock, paused && goal, strap, video, lapRace, sounds.row, voice.row, full?.row, floating.row, diag,
       paused && discard];
     list.replaceChildren(...rows.filter(Boolean));
     sounds.sync();

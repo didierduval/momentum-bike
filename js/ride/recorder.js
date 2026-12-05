@@ -323,7 +323,7 @@ function usedHrSource(used, resolved) {
 
 function lapView(lap, sm, elapsedSec) {
   return {
-    index: lap.index, startIdx: lap.startIdx, endIdx: lap.endIdx, startT: lap.startT, elapsedSec,
+    index: lap.index, startIdx: lap.startIdx, endIdx: lap.endIdx, startT: lap.startT, elapsedSec, trigger: lap.trigger ?? null,
     movingSec: sm.movingSec, distanceM: sm.distanceM, avgPower: sm.avgPower, np: sm.np, maxPower: sm.maxPower,
     avgCadence: sm.avgCadence, avgSpeed: sm.avgSpeed, avgHr: sm.avgHr, maxHr: sm.maxHr, kcal: sm.kcal, kj: sm.kj,
   };
@@ -353,11 +353,17 @@ function cleanStreams(raw) {
   return out;
 }
 
+/**
+ * 2.13.6: what started a lap (stored on the lap it starts; lap 1 has none): a tap, the auto lap by distance or by
+ * moving time, an alert that also starts a lap, or a workout step.
+ */
+export const LAP_TRIGGERS = Object.freeze(['manual', 'distance', 'time', 'alert', 'step']);
+
 function cleanLaps(raw, n) {
   const laps = (Array.isArray(raw) ? raw : [])
     .filter((l) => l && Number.isInteger(l.startIdx) && l.startIdx >= 0 && l.startIdx <= n)
     .map((l, k) => ({ index: count(l.index) || k + 1, startIdx: l.startIdx, endIdx: null,
-      startT: Math.max(0, num(l.startT) ?? 0) }))
+      startT: Math.max(0, num(l.startT) ?? 0), ...(LAP_TRIGGERS.includes(l.trigger) ? { trigger: l.trigger } : {}) }))
     .sort((a, b) => a.startIdx - b.startIdx);
   if (!laps.length || laps[0].startIdx !== 0) laps.unshift({ index: 1, startIdx: 0, endIdx: null, startT: 0 });
   laps.forEach((lap, k) => { lap.endIdx = k + 1 < laps.length ? laps[k + 1].startIdx : null; });
@@ -767,7 +773,7 @@ export class RideRecorder extends Emitter {
       const ride = this.#ride;
       const end = ride.streams.t.length;
       if (end > ride.laps[ride.laps.length - 1].startIdx) {
-        closed = this.#closeLap(end, Math.round((this.#cursor - ride.t0) / R.tickMs), false);
+        closed = this.#closeLap(end, Math.round((this.#cursor - ride.t0) / R.tickMs), false, false, 'manual');
       }
     }
     this.#flush();
@@ -1388,11 +1394,10 @@ export class RideRecorder extends Emitter {
     }
     this.#updateTarget(c.power3s, moving, c.hr);
     this.#checkLivePr();
-    if (ride.wo) this.#workoutSecond(i, c, moving);   // 1.3: a workout ride's laps are its steps (no auto lap)
-    else {
-      this.#checkAutoLap(i, c);
-      this.#checkAlertLap(i, c, moving);
-    }
+    if (ride.wo) this.#workoutSecond(i, c, moving);   // 1.3: a workout's steps start laps
+    // 2.13.6: the auto lap and the alert laps also on a workout ride (a long step gets its 5 km laps)
+    this.#checkAutoLap(i, c, moving);
+    this.#checkAlertLap(i, c, moving);
     this.#fireSample(i);
   }
 
@@ -1445,17 +1450,29 @@ export class RideRecorder extends Emitter {
     }
   }
 
-  /** Auto-lap on the sample that first reaches the lap's moving-time or distance boundary. */
-  #checkAutoLap(i, c) {
+  /**
+   * Auto lap on the sample that reaches the next mark: k × the interval of moving time or distance from the ride
+   * start (2.13.6, like the alert laps). A lap tapped, deleted or alert-made in between never moves the marks: every
+   * 5 km lap lands on 5, 10, 15 km. A lap that began ≤ 3 s ago is not closed again (no lap of a few seconds).
+   */
+  #checkAutoLap(i, c, moving) {
     const ride = this.#ride;
     const { autoLapMin, autoLapKm } = ride.cfg;
     if (!(autoLapMin > 0) && !(autoLapKm > 0)) return;
+    const hit = this.#crossing(i, moving, { timeSec: autoLapMin > 0 ? autoLapMin * 60 : null,
+      distanceM: autoLapKm > 0 ? autoLapKm * 1000 : null });
+    if (hit.timeSec === null && hit.distanceM === null) return;
     const lap = ride.laps[ride.laps.length - 1];
+    if (i + 1 - lap.startIdx <= ALERT_RULES.combineSec) return;
+    this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true, false, hit.distanceM !== null ? 'distance' : 'time');
+  }
+
+  /** The marks (k × interval from the ride start) this sample reached, as alertCrossing() finds them. */
+  #crossing(i, moving, cfg) {
+    const ride = this.#ride;
     const dist = ride.streams.distance;
-    const lapDist = dist[i] - (lap.startIdx > 0 ? dist[lap.startIdx - 1] : 0);
-    const byTime = autoLapMin > 0 && ride.lapMoving >= autoLapMin * 60;
-    const byDist = autoLapKm > 0 && lapDist >= autoLapKm * 1000 - 1e-6;
-    if (byTime || byDist) this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true);
+    const prev = { movingSec: ride.movingAll - (moving ? 1 : 0), distanceM: i > 0 ? dist[i - 1] : 0 };
+    return alertCrossing(prev, { movingSec: ride.movingAll, distanceM: dist[i] }, cfg);
   }
 
   /**
@@ -1468,20 +1485,19 @@ export class RideRecorder extends Emitter {
     const cfg = alertLapConfig(this.#settings());
     if (cfg.timeSec === null && cfg.distanceM === null) return;
     const ride = this.#ride;
-    const dist = ride.streams.distance;
-    const prev = { movingSec: ride.movingAll - (moving ? 1 : 0), distanceM: i > 0 ? dist[i - 1] : 0 };
-    const hit = alertCrossing(prev, { movingSec: ride.movingAll, distanceM: dist[i] }, cfg);
+    const hit = this.#crossing(i, moving, cfg);
     if (hit.timeSec === null && hit.distanceM === null) return;
     const lap = ride.laps[ride.laps.length - 1];
     if (i + 1 - lap.startIdx <= ALERT_RULES.combineSec) return;
-    this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true);
+    this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true, false, 'alert');
   }
 
-  #closeLap(endIdx, startT, auto, workout = false) {
+  /** Close the current lap at endIdx; the next one starts there, with what started it (LAP_TRIGGERS). */
+  #closeLap(endIdx, startT, auto, workout = false, trigger = null) {
     const ride = this.#ride;
     const lap = ride.laps[ride.laps.length - 1];
     lap.endIdx = endIdx;
-    ride.laps.push({ index: lap.index + 1, startIdx: endIdx, endIdx: null, startT });
+    ride.laps.push({ index: lap.index + 1, startIdx: endIdx, endIdx: null, startT, ...(trigger ? { trigger } : {}) });
     ride.lapMoving = 0;
     ride.version += 1;
     const closed = { ...lap, auto, manual: !auto, ...(workout ? { workout: true } : {}),   // 1.3: a workout step's lap
@@ -1516,7 +1532,7 @@ export class RideRecorder extends Emitter {
     const run = ride.wo;
     const ev = advanceRun(run, moving);
     run.lastAt = c.e;
-    if (ev.lap) this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true, true);
+    if (ev.lap) this.#closeLap(i + 1, Math.round((c.e - ride.t0) / R.tickMs), true, true, 'step');
     if (ev.step !== null) this.#enterStep(ev.step, c.e);
     if (ev.done) {
       run.endIdx = i + 1;
@@ -1543,7 +1559,7 @@ export class RideRecorder extends Emitter {
     const end = ride.wo.endIdx ?? this.#workoutEndIdx();
     const lap = ride.laps[ride.laps.length - 1];
     if (!isNum(end) || end <= lap.startIdx || end >= ride.streams.t.length) return;
-    this.#closeLap(end, Math.round(ride.streams.t[end - 1]) + 1, true, true);
+    this.#closeLap(end, Math.round(ride.streams.t[end - 1]) + 1, true, true, 'step');
     ride.lapMoving = movingFrom(ride, end);
   }
 
@@ -1607,7 +1623,8 @@ export class RideRecorder extends Emitter {
       const endT = k + 1 < laps.length ? laps[k + 1].startT : ride.finalElapsed;
       const elapsedSec = Math.max(lap.endIdx - lap.startIdx, endT - lap.startT);
       const summary = summarize(sliceStreams(ride.streams, lap.startIdx, lap.endIdx), profile, { elapsedSec });
-      return { index: lap.index, startIdx: lap.startIdx, endIdx: lap.endIdx, startT: lap.startT, summary };
+      return { index: lap.index, startIdx: lap.startIdx, endIdx: lap.endIdx, startT: lap.startT,
+        ...(lap.trigger ? { trigger: lap.trigger } : {}), summary };
     });
   }
 

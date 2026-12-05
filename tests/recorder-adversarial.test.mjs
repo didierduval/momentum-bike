@@ -135,12 +135,13 @@ test('cadence flapping 4 ↔ 11 rpm never auto-pauses, auto-starts or auto-resum
   assert.deepEqual(r.of('autopause').length, 1);
 });
 
-test('rules: auto-lap with both a time and a distance set closes at whichever boundary comes first', () => {
+test('rules: auto-lap with both a time and a distance set closes on its own marks from the ride start', () => {
   const r = rig({ settings: { ride: { autoLapMin: 5, autoLapKm: 5 } } });
   r.run(260, { cadence: 85, speed: 72 });   // 20 m/s: 5 km after 250 s, before 5 min
   assert.deepEqual(r.of('lap').map((l) => l.endIdx), [250]);
-  r.run(300, { cadence: 85, speed: 36 });   // 10 m/s: now the 5 minutes come first
-  assert.deepEqual(r.of('lap').map((l) => [l.endIdx, l.auto]), [[250, true], [550, true]]);
+  r.run(300, { cadence: 85, speed: 36 });   // 10 m/s: 5 min of the ride at 300 s (2.13.6: marks from the ride start)
+  assert.deepEqual(r.of('lap').map((l) => [l.endIdx, l.auto]), [[250, true], [300, true]]);
+  assert.deepEqual(r.rec.laps.map((l) => l.trigger ?? null), [null, 'distance', 'time']);
 });
 
 test('rules: the heart-rate zone moves after 2 samples, or at once beyond 2 % of max HR', () => {
@@ -321,7 +322,7 @@ test('lap at second 0 closes nothing; after the auto-start back-fill lap 1 holds
   a.run(2, PEDAL);
   const lap = a.rec.lap();
   assert.deepEqual([lap.index, lap.startIdx, lap.endIdx, lap.startT, lap.stats.movingSec], [1, 0, 2, 0, 2]);
-  assert.deepEqual({ ...a.rec.laps[1] }, { index: 2, startIdx: 2, endIdx: null, startT: 2 });
+  assert.deepEqual({ ...a.rec.laps[1] }, { index: 2, startIdx: 2, endIdx: null, startT: 2, trigger: 'manual' });
   assert.equal(a.rec.lap(), null, 'a second tap in the same second closes nothing');
   a.rec.pause();
   assert.equal(a.rec.lap(), null);

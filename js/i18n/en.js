@@ -1663,6 +1663,7 @@ export const STRINGS = Object.freeze({
   'wo.doneLine': "Keep pedalling or finish when you're ready.",
   'wo.beat': 'Pedalling beat',
   'wo.laps': "Laps follow the workout's steps.",
+  'wo.lapsAuto': 'Each step starts a lap · auto lap every {every}',   // 2.13.6
   'wo.say.step': '{kind}, {time}.[ Knob {level}.][ {low} to {high} RPM.]',
   'wo.say.done': 'Workout done.',
   'wo.cue.done': "Workout done — keep pedalling or finish when you're ready.",
@@ -3029,6 +3030,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2136.1': 'The auto lap now works on workout rides too, and its laps fall on 5, 10, 15 km (or 5, 10, 15 min) of the ride, whatever lap you tap in between.',
+  'rel.r2136.2': 'Race each lap is there on workout rides too: ⋯ › Race each lap, or the flag chip on the Laps page.',
   'rel.r2135.1': 'Your walks, runs and rides now show on a map (OpenStreetMap): live, with Numbers · Map on the recording screen and a map that follows you, and afterwards on the activity page, where a tap opens it big. The map button shows the line only, without asking for map pictures.',
   'rel.r2134.1': 'The stretches and yoga poses now move: each figure shows how to get into the position (from standing, kneeling, lying or a plank), then holds it. During a set it gets in once and holds; on the exercise’s page it plays again and again.',
   'rel.r2133.1': '8 Pilates moves with their figures: the hundred, roll-up, single- and double-leg stretch, teaser, swimming, side-lying leg lift and spine stretch forward. Tap Pilates in Workouts › Exercises; the Library has Pilates core, about 15 minutes.',

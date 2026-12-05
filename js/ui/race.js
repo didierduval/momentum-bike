@@ -224,15 +224,15 @@ let lapCache = { key: '', track: null };
 
 /**
  * 2.10.0 race a lap: the lap in progress against the last or the fastest finished lap of this ride
- * (settings.ride.lapRace), as raceStatus() of the two laps' tracks — or null (off, a workout ride whose laps are its
- * steps, no usable lap yet). The raced lap's track is worked out once per lap.
+ * (settings.ride.lapRace), as raceStatus() of the two laps' tracks — or null (off, no usable lap yet). 2.13.6: also
+ * on a workout ride (its auto laps split a long step). The raced lap's track is worked out once per lap.
  * @param {object} ctx
  * @returns {{ status: object, lap: number, mode: 'last'|'fastest' } | null}
  */
 export function liveLapRace(ctx) {
   const mode = ctx?.settings?.ride?.lapRace;
   const rec = ctx?.recorder;
-  if ((mode !== 'last' && mode !== 'fastest') || !rec || rec.goal?.type === 'workout') return null;
+  if ((mode !== 'last' && mode !== 'fastest') || !rec) return null;
   const laps = Array.isArray(rec.laps) ? rec.laps : [];
   if (laps.length < 2) return null;
   const lap = racedLap(typeof rec.lapStats === 'function' ? rec.lapStats() : [], mode);
