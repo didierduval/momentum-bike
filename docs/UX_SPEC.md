@@ -5749,6 +5749,33 @@ the route line, drawn by Momentum itself (no map library).
   theme the pictures are inverted and turned back to their hues, so the map is dark too; the light theme shows them as
   they are. Buttons are 44 px, on the right.
 
+### 7.55 Averages on tap (2.14.0)
+
+- During a ride a tap on a number that can be averaged — the power, heart-rate, cadence or speed hero or tile, and
+  the Avg power / Avg heart rate / Avg speed tiles — shows the next of: **now** (3-s power, the heart rate, cadence,
+  speed) · **Avg 30 s** (the last 30 recorded seconds; missing heart rates skipped) · **Lap** (this lap's average) ·
+  **Last lap** · **Ride avg** (the whole ride), then now again. Time, distance, calories and the knob level don't
+  change. A small tag beside the label says what the number shows (none for the tile's own mode: now, or the ride
+  for an "Avg" tile); a small tile drops its icon for it and the tag may wrap under the label. An averaged power or
+  heart rate has no zone pill. Each tile keeps its choice (momentum.ui `tileModes`, per slot and metric), across rides.
+- A long press still explains the number. `js/ride/tile-modes.js` (pure), strings `tile.mode.*`.
+
+### 7.56 The lap page (2.14.0; auto laps from the ride start, 2.13.6)
+
+- Opens with a **long press on the Lap button** or **All laps** under the lap card on the Laps page during the ride,
+  and with **All laps** (or a long press on the table) on a ride's Laps card afterwards. One card per lap, newest
+  first (the current one marked "Now", live: the numbers follow every second): time, distance, average power,
+  cadence, heart rate and speed, and **what started it** — Start (lap 1), Your tap, Auto lap · distance, Auto lap ·
+  time, Alert, Workout step, or Not recorded (a ride from before 2.13.6).
+- **Change** what started a lap (not lap 1): a tap on it, then a choice; only the label changes.
+- **Delete lap** (not lap 1), after a question: it joins the lap before it and the laps after it move up one number.
+  Afterwards the saved ride changes (its lap summary is worked out again from the streams with the ride's own
+  profile); it needs the ride's streams.
+- The auto lap's marks count from the ride start (5, 10, 15 km or 5, 10, 15 min, 2.13.6, also on a workout ride), so
+  a tap, a deletion or a changed trigger never moves the laps still to come. During the ride **Race each lap**
+  (§2.10.0) is the chip at the top of the page.
+- `js/ui/lap-page.js`, `js/ride/lap-edit.js`, RideRecorder `mergeLap()` / `setLapTrigger()`; strings `lapPage.*`.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.

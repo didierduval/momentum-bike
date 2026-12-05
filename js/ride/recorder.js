@@ -781,6 +781,41 @@ export class RideRecorder extends Emitter {
   }
 
   /**
+   * 2.14.0 the lap page: delete lap `index` (not lap 1) — it joins the lap before it and the laps after it are
+   * numbered down; deleting the current lap makes the one before it current again. The auto lap and the alert laps
+   * count from the ride start (2.13.6), so the laps still to come keep their marks.
+   * @param {number} index
+   * @returns {boolean} whether a lap was deleted
+   */
+  mergeLap(index) {
+    const ride = this.#ride;
+    if (!ride || this.#state === 'idle') return false;
+    const k = ride.laps.findIndex((l) => l.index === index);
+    if (k < 1) return false;
+    ride.laps[k - 1].endIdx = ride.laps[k].endIdx;
+    ride.laps.splice(k, 1);
+    ride.laps.forEach((l, j) => { l.index = j + 1; });
+    ride.closedLaps.clear();
+    ride.lapMoving = movingFrom(ride, ride.laps[ride.laps.length - 1].startIdx);
+    ride.version += 1;
+    return true;
+  }
+
+  /**
+   * 2.14.0 the lap page: change what started lap `index` (not lap 1) to one of LAP_TRIGGERS.
+   * @param {number} index
+   * @param {string} trigger
+   * @returns {boolean}
+   */
+  setLapTrigger(index, trigger) {
+    const lap = this.#ride?.laps.find((l) => l.index === index);
+    if (!lap || index === 1 || !LAP_TRIGGERS.includes(trigger)) return false;
+    lap.trigger = trigger;
+    this.#ride.version += 1;
+    return true;
+  }
+
+  /**
    * Finish the ride: state 'finished', lock-out armed. A trailing pause is not part of the ride (endedAt = the
    * pause start). The app adds achievements and saves.
    * @param {{ autoFinished?: boolean }} [opts] autoFinished: saved after 60 min paused

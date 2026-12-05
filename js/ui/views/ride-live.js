@@ -21,6 +21,8 @@ import {
 } from '../live-sheets.js';
 import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workouts (UX §5.2.10, §7.24)
 import { createRaceChip, lapRaceModel, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
+import { cleanMode, homeMode, modeStats, nextMode, tileFamily } from '../../ride/tile-modes.js';   // 2.14.0 averages on tap
+import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page
 import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
 import { isActivationEvent, trackHistoryGestures } from '../back-guard.js';   // 2.0: moved there (D36)
 
@@ -820,6 +822,8 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       distance: { icon: 'route', label: 'hero.distance', sr: 'label.distance', bare: true },
     };
     const spec = SPECS[kind] ?? SPECS.power;
+    // 2.14.0 averages on tap: power, heart rate, cadence and speed cycle now · 30 s · lap · last lap · ride (kept)
+    const avg = modeSlot(SPECS[kind] ? kind : 'power', 'hero');
     const z = spec.zoneKind === 'hr' ? zones.hr : spec.zoneKind === 'power' ? zones.power : null;
     const est = isEstimated(kind, sources);
     const metricKey = SPECS[kind] ? statKey(kind) : 'power';   // data-metric: the explanation key ('movingTime')
@@ -829,7 +833,8 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const pillName = h('span', { class: 'zone-pill__name' });   // a narrow hero shows "Z4" only (CSS)
     const pill = h('span', { class: 'zone-pill', hidden: true }, pillN, pillName);
     el.append(h('div', { class: 'hero__top' },
-      h('span', { class: 'hero__label' }, dom.icon(spec.icon, 'ic--sm'), t(spec.label), est && estTag()), z && pill));
+      h('span', { class: 'hero__label' }, dom.icon(spec.icon, 'ic--sm'), t(spec.label), est && estTag(), avg?.tag), z && pill));
+    if (avg) el.dataset.avg = '1';
     const num = h('span', { class: 'hero__num' });
     const unit = h('span', { class: 'hero__unit' });
     el.append(h('div', { class: 'hero__value', 'aria-hidden': 'true' }, num, unit));
@@ -857,15 +862,16 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     el.append(h('div', { class: 'hero__foot' }, desc, onTarget, h('span', { class: 'hero__ctx' }, ctxTpl.nodes)));
     let pillPaused = null;
 
-    const value = (st, u) => heroValue(kind, st, u);
+    const value = (st, u) => heroValue(kind, avg ? avg.stats(st) : st, u);
 
     function update(st, e) {
       const v = value(st, e.units);
       if (setText(num, v.num)) fit(num);
       setText(unit, v.unit);
-      el.classList.toggle('is-stale', e.stale && (kind === 'power' || kind === 'cadence' || kind === 'speed'));
+      avg?.show(el);
+      el.classList.toggle('is-stale', e.stale && avg?.isNow() !== false && (kind === 'power' || kind === 'cadence' || kind === 'speed'));
       // a short hero keeps its foot while it explains a missing heart rate (UX §3.14)
-      el.classList.toggle('is-missing', kind === 'heartRate' && !isNum(st.heartRate));
+      el.classList.toggle('is-missing', kind === 'heartRate' && avg?.isNow() !== false && !isNum(st.heartRate));
       const zone = Number.isInteger(v.zone) ? v.zone : null;
       const prefix = spec.zoneKind === 'hr' ? 'h' : 'p';
       setData(el, 'zone', z && !e.paused && zone !== null ? `${prefix}${zone}` : 'none');
@@ -939,11 +945,11 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       const v = value(st, e.units);
       const zone = Number.isInteger(v.zone) && spec.zoneKind ? v.zone : null;
       const reason = kind === 'heartRate' && !isNum(st.heartRate) ? t(e.hrMissing) : null;
-      setAria(el, t('sr.tile', { label: t(spec.sr ?? spec.label), value: v.num, unit: v.unit, est,
+      setAria(el, t('sr.tile', { label: avg ? avg.label(t(spec.sr ?? spec.label)) : t(spec.sr ?? spec.label), value: v.num, unit: v.unit, est,
         n: zone, zoneName: zone !== null ? zoneName(zone, spec.zoneKind) : null, reason }));
     }
 
-    return { el, update, aria, kind };
+    return { el, update, aria, kind, cycle: () => avg?.cycle() ?? false };
   }
 
   // =========================================================================================================
@@ -968,6 +974,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       power: { icon: 'power', label: () => t('hero.power'), live: true },
     };
     const key = statKey(metric);   // data-metric, explanation and All-numbers key ('movingTime', 'avgHr')
+    const avg = modeSlot(metric, slot);   // 2.14.0 averages on tap (null: nothing to average)
     const spec = SPECS[metric] ?? { icon: 'info', label: () => t(`label.${key}`) };
     // Heart-rate calories turn "est." once a second without heart rate falls back to estimated power (stats-3).
     const estLive = metric === 'kcal' && kcalMayBeEstimated(sources);
@@ -976,7 +983,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     if (estEl && !est) estEl.setAttribute('hidden', '');
     const labelText = document.createTextNode('');
     const ztag = metric === 'heartRate' ? h('span', { class: 'ztag', hidden: true }) : null;
-    const label = h('span', { class: 'tile__label' }, dom.icon(spec.icon), labelText, estEl, ztag);
+    const label = h('span', { class: 'tile__label' }, dom.icon(spec.icon), labelText, estEl, ztag, avg?.tag);
     const chipIcon = dom.icon('check');
     const chipText = document.createTextNode('');
     const chip = metric === 'cadence' ? h('span', { class: 'tgt-chip', hidden: true }, chipIcon, chipText) : null;
@@ -988,9 +995,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const el = h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm'], dataset: { metric: key, slot }, role: 'group',
       tabindex: '0' }, h('div', { class: 'tile__top' }, label, chip),
       h('div', { class: 'tile__val', 'aria-hidden': 'true' }, num, unit, aux), foot);
+    if (avg) el.dataset.avg = '1';
     let chipState = null;
 
-    const value = (st, e) => tileValue(metric, st, { units: e.units, levels: e.levels, big });
+    const value = (st, e) => tileValue(metric, avg ? avg.stats(st) : st, { units: e.units, levels: e.levels, big });
 
     function update(st, e) {
       if (labelText.data !== spec.label(e)) labelText.data = spec.label(e);
@@ -1002,9 +1010,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       if (setText(num, v.num)) fit(num);
       setText(unit, v.unit);
       show(unit, !!v.unit);
-      const missing = metric === 'heartRate' && !isNum(st.heartRate);
+      avg?.show(el);
+      const missing = metric === 'heartRate' && avg?.isNow() !== false && !isNum(st.heartRate);
       el.classList.toggle('is-missing', missing);
-      el.classList.toggle('is-stale', !!spec.live && e.stale);
+      el.classList.toggle('is-stale', !!spec.live && e.stale && avg?.isNow() !== false);
       if (auxTpl) auxTpl.set('n', metric === 'speed' ? fmtSpeed(st.avgSpeed, e.units).value : fmtInt(st.avgCadence));
       // foot: why heart rate is missing; landscape "78% max" / "239 kJ"
       if (metric === 'heartRate') {
@@ -1037,12 +1046,41 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       const zone = metric === 'heartRate' && Number.isInteger(st.hrZone) && zones.hr ? st.hrZone : null;
       const d = metricDisplay(key, st, e);
       const reason = metric === 'heartRate' && !isNum(st.heartRate) ? t(e.hrMissing) : null;   // "Hold the grips"
-      setAria(el, t('sr.tile', { label: t(`label.${key}`), value: value(st, e).num, unit: d.unit, est,
+      setAria(el, t('sr.tile', { label: avg ? avg.label(t(`label.${key}`)) : t(`label.${key}`), value: value(st, e).num, unit: d.unit, est,
         n: zone, zoneName: zone !== null ? zoneName(zone, 'hr') : null, low: chipState?.low ?? null, high: chipState?.high ?? null,
         reason }));
     }
 
-    return { el, update, aria };
+    return { el, update, aria, cycle: () => avg?.cycle() ?? false };
+  }
+
+  /**
+   * 2.14.0 averages on tap: the mode of a tile (or the hero) that averages — what it shows now (TILE_MODES), its tag,
+   * the stats it formats, the next mode on a tap (kept in momentum.ui per slot and metric) — or null.
+   */
+  function modeSlot(metric, slot) {
+    if (!tileFamily(metric)) return null;
+    const key = `${slot}:${metric}`;
+    let mode = cleanMode(metric, readUi().tileModes?.[key]);
+    const tag = h('span', { class: 'tag tile__mode', hidden: true });
+    const home = homeMode(metric);
+    return {
+      tag,
+      isNow: () => mode === 'now',
+      stats: (st) => modeStats(metric, mode, st, rec.streams),
+      label: (text) => (mode === home ? text : `${text} (${t(`tile.mode.${mode}`)})`),
+      show(el) {
+        const on = mode !== home;
+        show(tag, on);
+        if (on) setText(tag, t(`tile.mode.${mode}`));
+        el.classList.toggle('has-mode', on);
+      },
+      cycle() {
+        mode = nextMode(mode);
+        writeUi({ tileModes: { ...(readUi().tileModes ?? {}), [key]: mode } });
+        return true;
+      },
+    };
   }
 
   /** Level tile (UX §4.6): level number (knob picker) · target chip · vertical − / + stepper; in a small slot (D14)
@@ -1365,7 +1403,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const tbody = h('tbody');
     const table = h('table', { class: 'table table--laps', hidden: true }, h('thead', null, h('tr', null, headCells)), tbody);
     const note = h('p', { class: 'laps__note' });
-    const el = h('div', { class: 'ride__page', dataset: { page: 'laps' } }, h('div', { class: 'laps' }, card, table, note));
+    // 2.14.0 the lap page: every lap, delete one, change what started it (also a long press on the Lap button)
+    const allBtn = h('button', { class: 'btn btn--ghost lapcard__all', type: 'button', onClick: () => openLaps() },
+      t('lapPage.all'), dom.icon('chevron-right'));
+    const el = h('div', { class: 'ride__page', dataset: { page: 'laps' } }, h('div', { class: 'laps' }, card, allBtn, table, note));
     let rowsSig = '';
     let currentCells = [];
 
@@ -1736,6 +1777,22 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       context: { live: true, calibrationPct: frozen.calibrationPct, levels: frozen.levels } }));
   }
 
+  /** 2.14.0 the lap page during the ride: the recorder's laps, deleted or re-labelled there; Race each lap on top. */
+  function openLaps() {
+    const pick = () => {
+      const m = ctx.settings?.ride?.lapRace;
+      return m === 'last' || m === 'fastest' ? m : 'off';
+    };
+    track('lapPage', openLapPage(ctx, {
+      live: true, units,
+      getLaps: () => rec.lapStats?.() ?? [],
+      onDelete: (i) => { const ok = rec.mergeLap?.(i) ?? false; render(true); return ok; },
+      onTrigger: (i, v) => { const ok = rec.setLapTrigger?.(i, v) ?? false; render(true); return ok; },
+      race: { label: () => t(`lapRace.pick.${pick()}`), on: () => pick() !== 'off',
+        open: () => track('lapRace', openLapRaceSheet(ctx)) },
+    }));
+  }
+
   const pauseOrResume = dom.tapGuard(() => {
     if (rec.state === 'riding') act(ctx, 'pauseRide');
     else if (rec.state === 'paused') act(ctx, 'resumeRide');
@@ -1770,6 +1827,17 @@ function createLiveView(root, ctx, params = {}, remount = null) {
 
   pauseBtn.addEventListener('click', pauseOrResume);
   lapBtn.addEventListener('click', lapNow);
+  offs.push(dom.longPress(lapBtn, { onFire: () => openLaps(), keyboard: false }));   // 2.14.0 the lap page
+  // 2.14.0 averages on tap: a tap on a tile that averages (or the hero) shows the next of now · 30 s · lap · last lap · ride
+  listen(rideEl, 'click', (ev) => {
+    const el = ev.target?.closest?.('[data-avg]');
+    if (!el || ev.target.closest('button, a, [data-metric="race"]')) return;
+    const item = [hero, ...tiles].find((x) => x.el === el);
+    if (item?.cycle?.()) {
+      vibrate(10);
+      render(true);
+    }
+  });
   moreChip.addEventListener('click', () => { track('menu', openRideMenu(ctx)); });
   bikeChipEl.addEventListener('click', () => {
     loadSheets().then((mod) => {

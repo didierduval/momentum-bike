@@ -206,7 +206,7 @@ test('Main page container queries: compact cards, wide-short arrangement, Number
   const compactBlock = CSS.slice(CSS.indexOf('@container ride-pages (max-height: 439px) {'));
   assert.match(compactBlock, /\.tile--level\.tile--big \.stepper \{ flex: none; height: 48px; flex-direction: row-reverse;/);
   // the heart-rate hero tells the short layout when it has no reading, so the reason stays on screen
-  assert.match(read('js/ui/views/ride-live.js'), /el\.classList\.toggle\('is-missing', kind === 'heartRate' && !isNum\(st\.heartRate\)\);/);
+  assert.match(read('js/ui/views/ride-live.js'), /el\.classList\.toggle\('is-missing', kind === 'heartRate' && avg\?\.isNow\(\) !== false && !isNum\(st\.heartRate\)\);/);
   assert.match(CSS, /\.hero:not\(\.is-missing\) \.hero__foot \{ display: none; \}/);
 });
 

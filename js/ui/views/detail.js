@@ -25,6 +25,8 @@ import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-r
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
 import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
 import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
+import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page (UX §7.56)
+import { mergeSavedLap, setSavedLapTrigger } from '../../ride/lap-edit.js';
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -852,8 +854,8 @@ class DetailView {
     this.root.replaceChildren(page);
     page.scrollTop = scroll;
     this.mountCharts();
-    this.disposeLongPress = this.ctx.dom.longPress(page,
-      { selector: '[data-metric]', onFire: (el) => this.explain(el) });
+    this.disposeLongPress = this.ctx.dom.longPress(page,   // 2.14.0: a long press on the laps table opens the lap page
+      { selector: '[data-metric], [data-laps]', onFire: (el) => (el.dataset.laps ? this.openLaps() : this.explain(el)) });
     this.scheduleFiles();
     if (this.isSummary) this.startResumeTimer();
   }
@@ -1316,7 +1318,37 @@ class DetailView {
     const table = h('table', { class: 'table' },   // not --laps: its sticky page-coloured header is for the live page
       h('thead', null, h('tr', null, shown.map((c) => h('th', { scope: 'col' }, c.title)))),
       h('tbody', null, rows.map((row) => h('tr', null, shown.map((c) => h('td', null, cell(row, c.key)))))));
-    return this.card(t('sum.card.laps'), {}, h('div', { class: 'table-wrap' }, table));
+    // 2.14.0 the lap page: "All laps" (or a long press on the table) — what started each lap, delete, change it
+    const all = h('button', { class: 'btn btn--ghost btn--sm card__more', type: 'button', onClick: () => this.openLaps() },
+      t('lapPage.all'), icon('chevron-right'));
+    return this.card(t('sum.card.laps'), {}, h('div', { class: 'table-wrap', dataset: { laps: '1' } }, table), all);
+  }
+
+  /** 2.14.0 the lap page after the ride: the saved laps; deleting one joins it to the one before (needs the streams). */
+  openLaps() {
+    openLapPage(this.ctx, {
+      units: () => this.units,
+      getLaps: () => this.ride?.laps ?? [],
+      canDelete: !!this.streams,
+      onDelete: (i) => this.saveLaps(mergeSavedLap(this.ride, this.streams, i)),
+      onTrigger: (i, v) => this.saveLaps(setSavedLapTrigger(this.ride, i, v)),
+    });
+  }
+
+  /** Save edited laps on the ride and show them; false when nothing changed or the write failed (it says so). */
+  async saveLaps(laps) {
+    if (!laps || !this.alive) return false;
+    try {
+      const saved = await this.writeRide({ laps });
+      if (!this.alive) return false;
+      this.ride = saved ?? { ...this.ride, laps };
+      this.rides = this.rides.map((r) => (r.id === this.ride.id ? this.ride : r));
+      this.files = null;
+      this.render();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   curveCard() {
