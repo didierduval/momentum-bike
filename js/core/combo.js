@@ -4,16 +4,20 @@
 // a ride of N minutes or a bike workout — stored by id, so a workout changed later runs as it is then, and one deleted
 // later shows "Workout not found". A session holds up to 8 parts and starts with 2 or more, every workout still there,
 // at most 4 hours estimated, and — without the bike (settings.activities.bike false) — no bike part ("Needs the bike").
+// 2.16.0: a part can also be a walk, run or ride outside, `{ type: 'outdoor', sport, sec }` (a session's own kind of
+// part, not a My plans WHAT): the rider starts it on #/outdoor, the GPS record it saves is the part; `sec` is the time
+// planned (5 min to 4 h, by 5 min, as a ride goal), said when reached, never a stop.
 // Running it: each part is saved as its own record with `combo: { id, index, count, name }` (id 'run-…', the run's),
 // so History shows the session once and activityCount counts it once; the cursor (js/train/run-cursor.js) is kept in
 // kv 'activeCombo'. Also here: which saved record is the running part, the totals of "Session done", and History's
 // grouping. Pure: no DOM, no storage, no clock, no copy.
 
-import { validateWeekItem } from './settings.js';
+import { GOAL_LIMITS, validateWeekItem } from './settings.js';
 import { cleanPlanName, uniquePlanName } from './my-plans.js';
 import { estimateSec, validateStrengthWorkout } from './strength.js';
 import { RIDE_AFTER, exerciseById, gatherStretches, stretchesAfter } from './exercises.js';
 import { workoutGoal, workoutSec } from './workouts.js';
+import { SPORTS } from '../outdoor/geo.js';
 
 /** Caps and ranges. */
 export const COMBO_LIMITS = Object.freeze({
@@ -36,7 +40,9 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const pos = (v) => (isNum(v) && v > 0 ? v : 0);
 
 /**
- * @typedef {import('./settings.js').WeekItem} Part  { type: 'strength'|'bike', id } | { type: 'ride', sec }
+ * @typedef {import('./settings.js').WeekItem
+ *   | { type: 'outdoor', sport: 'walk'|'run'|'ride', sec: number }} Part  { type: 'strength'|'bike', id } |
+ *   { type: 'ride', sec } | 2.16.0 { type: 'outdoor', sport, sec }
  * @typedef {{ id: string, name: string, parts: Part[], createdAt: number|null, updatedAt: number|null }} Combo
  * @typedef {{
  *   strength?: (id: string) => object|null, bike?: (id: string) => object|null, bikeOn?: boolean,
@@ -44,6 +50,31 @@ const pos = (v) => (isNum(v) && v > 0 ? v : 0);
  */
 
 // ---- the session ----------------------------------------------------------------------------------------------------
+
+/**
+ * Validate an outdoor part (2.16.0): a sport of SPORTS and the time planned, rounded and kept within a ride goal's
+ * range (5 min to 4 h, by 5 min); null for anything else.
+ * @param {unknown} x
+ * @returns {{ type: 'outdoor', sport: 'walk'|'run'|'ride', sec: number }|null}
+ */
+export function validateOutdoorPart(x) {
+  if (!isObj(x) || x.type !== 'outdoor' || !SPORTS.includes(x.sport) || !isNum(x.sec)) return null;
+  const lim = GOAL_LIMITS.time;
+  const sec = Math.round(Math.min(lim.max, Math.max(lim.min, x.sec)) / lim.step) * lim.step;
+  return { type: 'outdoor', sport: x.sport, sec };
+}
+
+/**
+ * Validate one part of a session: an outdoor part, else a WHAT of My plans that is not a session (no session inside
+ * a session); null otherwise.
+ * @param {unknown} x
+ * @returns {Part|null}
+ */
+export function validatePart(x) {
+  if (isObj(x) && x.type === 'outdoor') return validateOutdoorPart(x);
+  const item = validateWeekItem(x);
+  return item && item.type !== 'session' ? item : null;
+}
 
 /**
  * Validate one session (kv 'library'.combos): a 'cm-…' id (else null), its name (≤ 40 characters), its parts — each
@@ -58,8 +89,8 @@ export function validateCombo(raw) {
     const parts = [];
     for (const p of Array.isArray(raw.parts) ? raw.parts.slice(0, 4 * COMBO_LIMITS.parts) : []) {
       if (parts.length >= COMBO_LIMITS.parts) break;
-      const item = validateWeekItem(p);
-      if (item && item.type !== 'session') parts.push(item);   // no session inside a session
+      const item = validatePart(p);
+      if (item) parts.push(item);
     }
     const time = (v) => (isNum(v) && v > 0 ? v : null);
     return { id: raw.id, name: cleanPlanName(raw.name), parts, createdAt: time(raw.createdAt),
@@ -139,18 +170,20 @@ export function movePart(parts, index, by) {
 // ---- parts as they stand now -----------------------------------------------------------------------------------------
 
 /**
- * One part as it stands now: its workout (null for a ride), what blocks it ('gone': its workout was deleted;
- * 'needsBike': a ride or bike workout without the bike) and its estimated seconds (null when blocked).
+ * One part as it stands now: its workout (null for a ride or an outdoor part), what blocks it ('gone': its workout
+ * was deleted; 'needsBike': a ride or bike workout without the bike) and its estimated seconds (null when blocked).
+ * An outdoor part (2.16.0) never needs the bike; its estimate is the time planned.
  * @param {Part} part
  * @param {Lookups} lookups
  * @param {{ defaults?: object }} [opts] defaults: settings.strength (the estimate's get-ready and rests)
- * @returns {{ part: Part, kind: 'bike'|'strength', workout: object|null, blocked: null|'gone'|'needsBike',
+ * @returns {{ part: Part, kind: 'bike'|'strength'|'outdoor', workout: object|null, blocked: null|'gone'|'needsBike',
  *   sec: number|null }}
  */
 export function livePart(part, { strength, bike, bikeOn = true } = {}, { defaults = {} } = {}) {
-  const p = validateWeekItem(part);
-  const kind = p?.type === 'strength' ? 'strength' : 'bike';
+  const p = validatePart(part);
+  const kind = p?.type === 'strength' ? 'strength' : p?.type === 'outdoor' ? 'outdoor' : 'bike';
   if (!p) return { part, kind, workout: null, blocked: 'gone', sec: null };
+  if (p.type === 'outdoor') return { part: p, kind, workout: null, blocked: null, sec: p.sec };
   if (p.type === 'strength') {
     const w = typeof strength === 'function' ? strength(p.id) : null;
     if (!w) return { part: p, kind, workout: null, blocked: 'gone', sec: null };
@@ -199,7 +232,8 @@ const exOf = (it, w) => exerciseById(it?.ex) ?? (Array.isArray(w?.exercises) ? w
 
 /**
  * The stretches to suggest at the end of a session (2.12.1, "Add stretches at the end"): a ride or bike workout part
- * asks for exercises.RIDE_AFTER, a strength part for what its exercises recommend (stretchesAfter), gathered legs first,
+ * and (2.16.0) a walk, run or ride outside ask for exercises.RIDE_AFTER (legs, hips, lower back), a strength part for
+ * what its exercises recommend (stretchesAfter), gathered legs first,
  * at most `max`. None when a strength part is mostly stretches already (the session stretches) or nothing asks.
  * @param {{ parts?: object[] }} status comboStatus()
  * @param {{ max?: number }} [opts]
@@ -212,7 +246,7 @@ export function sessionStretches(status, { max = 8 } = {}) {
   if (parts.some((p) => p?.kind === 'strength' && stretching(p.workout))) return [];
   const groups = parts.flatMap((p) => (p?.kind === 'strength'
     ? itemsOf(p.workout).map((it) => stretchesAfter(exOf(it, p.workout)))
-    : p?.kind === 'bike' ? [RIDE_AFTER] : []));
+    : p?.kind === 'bike' || p?.kind === 'outdoor' ? [RIDE_AFTER] : []));
   return gatherStretches(groups, { max });
 }
 
@@ -234,7 +268,8 @@ export function stretchWorkout(ids, { id, name, note = '', lang = 'en' } = {}) {
 
 /**
  * The run definition of a session that can start (js/train/run-cursor.js startRun): a bike part's ride goal (a time
- * goal, or the bike workout's goal) or a strength part's workout, each with its WHAT; null when it cannot start.
+ * goal, or the bike workout's goal), a strength part's workout or (2.16.0) an outdoor part's sport and time, each with
+ * its WHAT; null when it cannot start.
  * @param {Combo} combo
  * @param {Lookups} lookups
  * @param {{ defaults?: object }} [opts]
@@ -243,24 +278,30 @@ export function stretchWorkout(ids, { id, name, note = '', lang = 'en' } = {}) {
 export function runDef(combo, lookups = {}, opts = {}) {
   const status = comboStatus(combo, lookups, opts);
   if (status.why) return null;
-  const parts = status.parts.map((p) => (p.kind === 'strength'
-    ? { kind: 'strength', item: p.part, workout: p.workout }
-    : { kind: 'bike', item: p.part, workout: p.workout,
-      goal: p.part.type === 'ride' ? { type: 'time', value: p.part.sec, zone: null } : workoutGoal(p.workout) }));
+  const parts = status.parts.map((p) => {
+    if (p.kind === 'strength') return { kind: 'strength', item: p.part, workout: p.workout };
+    if (p.kind === 'outdoor') return { kind: 'outdoor', item: p.part, workout: null, sport: p.part.sport, sec: p.part.sec };
+    return { kind: 'bike', item: p.part, workout: p.workout,
+      goal: p.part.type === 'ride' ? { type: 'time', value: p.part.sec, zone: null } : workoutGoal(p.workout) };
+  });
   return { id: combo.id, name: combo.name, parts };
 }
 
 // ---- records of a run ----------------------------------------------------------------------------------------------
 
-/** The record kind a part is saved as: a bike part a ride, a strength part a strength workout. */
+/** The record kind a part is saved as: a bike part a ride, a strength part a strength workout, an outdoor part
+ * (2.16.0) an outdoor record (any of walk, run or ride: the rider may change it on the start page). */
 const partMatches = (part, record) => {
   const kind = record?.kind ?? 'ride';
-  return part?.kind === 'strength' ? kind === 'strength' : kind === 'ride';
+  if (part?.kind === 'strength') return kind === 'strength';
+  if (part?.kind === 'outdoor') return kind === 'outdoor';
+  return kind === 'ride';
 };
 
 /**
  * The `combo` field a record just finished gets when it is the running part: the cursor in phase 'part', the
- * record of the part's kind (a ride for a bike part, a strength workout for a strength part), started once the part
+ * record of the part's kind (a ride for a bike part, a strength workout for a strength part, an outdoor record for an
+ * outdoor part), started once the part
  * began (5 s of slack). Null otherwise: a ride or workout done between parts stays outside the session.
  * @param {object|null} cursor the run cursor (kv 'activeCombo')
  * @param {object} record the record about to be saved
@@ -290,6 +331,10 @@ export function validatePartLink(c) {
   if (typeof c.sid === 'string' && COMBO_ID_RE.test(c.sid)) out.sid = c.sid;
   return out;
 }
+
+/** Whether a session needs the bike: a ride or bike workout among its parts (strength and outdoor parts do not). */
+export const comboNeedsBike = (combo) => (Array.isArray(combo?.parts) ? combo.parts : [])
+  .some((p) => p?.type === 'ride' || p?.type === 'bike');
 
 /**
  * The totals of a run's saved parts ("Session done"): parts saved, active seconds, kcal, km of the rides.

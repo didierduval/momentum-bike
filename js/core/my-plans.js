@@ -399,7 +399,8 @@ export function liveItem(item, { strength, bike, session, bikeOn = true } = {}, 
   if (item.type === 'session') {   // 2.4.3: a session (its `workout` is the session); with a bike part, needs the bike
     const c = typeof session === 'function' ? session(item.id) : null;
     if (!isObj(c) || !Array.isArray(c.parts) || !c.parts.length) return null;
-    if (!bikeOn && c.parts.some((p) => p?.type !== 'strength')) return null;
+    // 2.16.0: a walk, run or ride outside never needs the bike
+    if (!bikeOn && c.parts.some((p) => p?.type !== 'strength' && p?.type !== 'outdoor')) return null;
     return { type: 'session', id: item.id, workout: c };
   }
   if (!bikeOn) return null;

@@ -23,7 +23,7 @@ import { LIBRARY_IDS, STEP_KINDS, WORKOUT_LIMITS, libraryWorkout, newWorkoutId, 
 import { PLAN_IDS as RIDE_PLAN_IDS } from './plans.js';
 import { READY_PLAN_IDS } from './ready-plans.js';
 import { cleanPlanName, newPlanId, uniquePlanName, validatePlan, validateRule } from './my-plans.js';
-import { COMBO_LIMITS, newCombo } from './combo.js';
+import { COMBO_LIMITS, newCombo, validateOutdoorPart } from './combo.js';
 
 /** The envelope schema this app writes and reads. */
 export const ENVELOPE_VERSION = 1;
@@ -52,7 +52,8 @@ export const ENVELOPE_KEYS = Object.freeze({
   me: Object.freeze(['t', 'id', 'i', 's', 'r', 'mo']),   // an entry: type s|w|r|b|x (2.4.4 c), a built-in id, an index,
                                                         // ride s, rule; 2.9.0 mo: its extra rounds (older apps skip it)
   s: Object.freeze(['n', 'e', 'w', 'x']),   // 2.4.4: a session: name, parts, your strength / bike workouts in it
-  se: Object.freeze(['t', 'id', 'i', 's']),   // a part: type s|w|r|b|x, a built-in id, an index, ride s
+  se: Object.freeze(['t', 'id', 'i', 's']),   // a part: type s|w|r|b|x, a built-in id, an index, ride s; 2.16.0 type o:
+                                              // outdoor, its sport in id, its time in s (older apps refuse the link)
   sc: Object.freeze(['n', 'e']),   // a session inside a plan: name, parts (indexes into the plan's w and x)
   // 2.10.4 what was done: kind ride|str|plan, day, moving s, distance m, avg W, kcal, avg bpm (only when ticked),
   // exercises, reps, sets, rows [e, m, values]; a plan's rides done / planned and its weeks
@@ -683,18 +684,23 @@ export function comboEnvelope(combo, { strength = () => null, bike = () => null,
 /**
  * Writes WHATs (plan entries, session parts) as entries: { t: 'r', s } a ride · { t: 's', id } a built-in strength
  * workout · { t: 'w', i } yours (inline in `w`) · { t: 'b', id } a built-in bike workout · { t: 'x', i } yours (in `x`)
- * · { t: 'c', i } a session of yours (in `c`, plans only; its parts index the same `w` and `x`).
+ * · { t: 'c', i } a session of yours (in `c`, plans only; its parts index the same `w` and `x`) · 2.16.0
+ * { t: 'o', id: sport, s } a walk, run or ride outside (session parts only).
  */
 function whatEncoder({ strength, bike, session = () => null, appVersion, lang, equipment, base }) {
   const w = [];
   const x = [];
   const c = [];
   const at = { w: new Map(), x: new Map(), c: new Map() };
-  const can = (what) => what?.type === 'ride'
+  const can = (what) => what?.type === 'ride' || !!validateOutdoorPart(what)
     || (what?.type === 'strength' && (!!strengthWorkoutById(what.id) || !!strength(what.id)))
     || (what?.type === 'bike' && (LIBRARY_IDS.includes(what.id) || !!bike(what.id)));
   const one = (what, inSession = false) => {
     if (what?.type === 'ride') return { t: 'r', s: what.sec };
+    if (what?.type === 'outdoor') {
+      const o = validateOutdoorPart(what);
+      return o ? { t: 'o', id: o.sport, s: o.sec } : null;
+    }
     if (what?.type === 'strength' && strengthWorkoutById(what.id)) return { t: 's', id: what.id };
     if (what?.type === 'strength') {
       const own = strength(what.id);
@@ -755,8 +761,9 @@ function inlineWorkouts(env, { library, custom, now, lang, t, nameOf, noteOf, un
   return { workouts, bikes };
 }
 
-/** The WHAT of one shared entry or part (null when it points nowhere). */
-function whatOfEntry(e, { workouts, bikes, sessions = [] }) {
+/** The WHAT of one shared entry or part (null when it points nowhere); an outdoor part (2.16.0) only in a session. */
+function whatOfEntry(e, { workouts, bikes, sessions = [] }, { part = false } = {}) {
+  if (e?.t === 'o') return part ? validateOutdoorPart({ type: 'outdoor', sport: e.id, sec: e.s }) : null;
   if (e?.t === 's') return { type: 'strength', id: e.id };
   if (e?.t === 'w' && Number.isInteger(e.i) && workouts[e.i]) return { type: 'strength', id: workouts[e.i].id };
   if (e?.t === 'r') return { type: 'ride', sec: e.s };
@@ -773,7 +780,7 @@ function sharedSessions(bodies, { combos = [], now, pools, untitled }) {
   const out = [];
   for (const body of Array.isArray(bodies) ? bodies : []) {
     const list = Array.isArray(body?.e) ? body.e : [];
-    const parts = list.map((e) => whatOfEntry(e, pools)).filter(Boolean);
+    const parts = list.map((e) => whatOfEntry(e, pools, { part: true })).filter(Boolean);
     if (parts.length !== list.length || parts.length < COMBO_LIMITS.minParts) throw new ShareError('invalid');
     const combo = newCombo({ now: now + out.length, name: cleanPlanName(body.n) || untitled, parts, taken, names });
     if (!combo || combo.parts.length !== parts.length) throw new ShareError('invalid');

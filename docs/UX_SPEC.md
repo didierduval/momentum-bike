@@ -5529,7 +5529,25 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   · Bike") and Add to my sessions, which adds the session and your own workouts as theirs; without the bike, the sheet
   says the session needs it. A shared plan brings its sessions along as new sessions of the friend's. A session with
   fewer than 2 parts left is not shared ("A session needs at least 2 parts to share.").
-- Not yet (follow-ups): session pictures, timed cardio without the bike, mixed plans (PLAN H4), workout reminders.
+- **Add part by kind (2.16.0):** the sheet asks the kind first, as chips — Strength · Stretch · Yoga · Pilates · Bike
+  · Outside (no Bike without the bike; the kind chosen stays for the next Add part of the page) — then: for the four
+  workout kinds, Workout (that kind's workouts, built-in then yours: a workout's kind is the kind most of its
+  exercises have, `exercises.styleOfWorkout`; none yet: "None of this kind yet. Make one with + at the top of
+  Workouts, then add it here."); for Bike, "Ride or bike workout" (Rides 5–90 min, Ride 30 min picked, then bike
+  workouts); for Outside, "Walk, run or ride" (Walk / Run / Ride outside, the last sport of #/outdoor picked) and How
+  long (10–120 min, 30 picked). Each row says its kind: "Yoga · About 15 min · 8 exercises", "Outside · 30 min", with
+  a stretching figure for stretch, yoga and Pilates and the sport's icon outside. The plan pickers (§7.46) group the
+  strength workouts the same way: Strength workouts · Stretching · Yoga · Pilates.
+- **Outside as a part (2.16.0):** `{ type: 'outdoor', sport, sec }` ("Run outside 30 min"; a session's own part, not
+  a My plans What; 5 min–4 h by 5 min). Its card says "Tap Start when you are outside and the GPS is ready." with Go
+  outside (also the Start between parts), which opens #/outdoor with the part's sport picked and the session card on
+  top (Skip this part, End session). The rider taps Start; the live screen shows "Session part 2 of 4 · 30 min
+  planned", and once the moving time reaches it, "30 min done · finish when you like" (said and buzzed once; the run
+  goes on). The outdoor record saved after it is the part (`combo` tag, any of the three sports), and its summary
+  shows the session card. An outdoor part never needs the bike, asks for the ride's stretches at the end, and is
+  shared as `{ t: 'o', id: sport, s }` (older apps refuse such a link).
+- Not yet (follow-ups): session pictures, timed cardio without the bike, mixed plans (PLAN H4), workout reminders, an
+  outdoor entry of its own in My plans.
 - Pure rules: `js/core/combo.js` (with `js/train/run-cursor.js`); the runner and card: `js/ui/combo-run.js`; the page:
   `js/ui/views/combo.js`.
 
@@ -7749,7 +7767,9 @@ session, "Session deleted."), the session card (Session, "Part {n} of {count}", 
 {name}", "Then: {name}", Start, Go to the bike, Continue, the pedalling line, "Your session stopped at part {n} of
 {count}.", Skip this part, "Part skipped.", End session and its question) and "Session done" with "{n} of {count}
 parts done"; History's "{clock} · {time} · {n} parts"; 2.4.3 "Session not found" (a plan entry); 2.4.4 `combo.share.*` (the share text, "Add this session?", Add to my
-sessions, the part kinds, the refusals). FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
+sessions, the part kinds, the refusals); 2.16.0 Add part by kind (`combo.f.kind`, `combo.k.*`, `combo.f.*`,
+"None of this kind yet…"), the outdoor part (`combo.out.*`: "Run outside {n} min", the live line and the spoken one,
+Go outside, `combo.kind.*` lines) and the plan pickers' `myplan.group.stretch|yoga|pilates`. FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
 DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: §7.47.
 
 ### 9.37 Progress per exercise (2.5.0)

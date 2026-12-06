@@ -17,14 +17,15 @@ export const RUN_PHASES = Object.freeze(['ready', 'part', 'transition', 'done'])
 /** The statuses a part can end with. */
 export const PART_STATUSES = Object.freeze(['done', 'skipped', 'stopped']);
 
-/** The kinds of part (2.0 runs strength parts; bike parts arrive with sessions in 2.4). */
-export const PART_KINDS = Object.freeze(['strength', 'bike']);
+/** The kinds of part (2.0 runs strength parts; bike parts arrive with sessions in 2.4; 2.16.0 outdoor parts). */
+export const PART_KINDS = Object.freeze(['strength', 'bike', 'outdoor']);
 
 /** Parts in one run (PLAN §2-A #40: a session has 2–8; a single workout is a one-part run). */
 export const RUN_MAX_PARTS = 8;
 
 /**
- * @typedef {{ kind: 'bike', goal: object } | { kind: 'strength', workout: object }} RunPart
+ * @typedef {{ kind: 'bike', goal: object } | { kind: 'strength', workout: object }
+ *   | { kind: 'outdoor', sport: string, sec: number }} RunPart
  * @typedef {{ index: number, kind: string, recordId: string|null, status: 'done'|'skipped'|'stopped' }} PartResult
  * @typedef {{
  *   kind: 'momentum-combo', v: number, savedAt: number|null, id: string,

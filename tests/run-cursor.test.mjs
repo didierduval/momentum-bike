@@ -23,7 +23,7 @@ test('the constants and the run id (\'run-\' + base-36 of the start)', () => {
   assert.equal(RUN_VERSION, 1);
   assert.deepEqual([...RUN_PHASES], ['ready', 'part', 'transition', 'done']);
   assert.deepEqual([...PART_STATUSES], ['done', 'skipped', 'stopped']);
-  assert.deepEqual([...PART_KINDS], ['strength', 'bike']);
+  assert.deepEqual([...PART_KINDS], ['strength', 'bike', 'outdoor']);
   assert.equal(RUN_MAX_PARTS, 8);
   assert.equal(newRunId(NOW), `run-${NOW.toString(36)}`);
   assert.equal(newRunId(-5), 'run-0');

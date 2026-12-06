@@ -5,7 +5,9 @@
 // split; Pause / Resume, Pocket screen (black, big numbers, hold to unlock), Finish (hold). Each finished split is
 // spoken when Voice is on. The router stays here while the run is live (app.js pins it). 2.13.5 (UX §7.54): a
 // Numbers · Map switch on the live screen; Map shows distance, time and pace in one line over the map that follows
-// you (../route-map.js), and the choice is kept for the next run.
+// you (../route-map.js), and the choice is kept for the next run. 2.16.0: during a session's outdoor part, the start
+// page picks its sport and shows the session card (Skip, End), and the live screen shows the part's planned time and
+// says once when it is reached (the run goes on until Finish).
 
 import { t } from '../strings.js';
 import { distance, fmtDuration, fmtInt, sayDistance, sayDuration, speed } from '../../core/format.js';
@@ -16,6 +18,7 @@ import {
 } from '../outdoor-run.js';
 import { SPORT_ICON, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
+import { createComboCard } from '../combo-run.js';
 
 const SPORT_KEY = 'momentum.outdoorSport';
 const VIEW_KEY = 'momentum.outdoorView';
@@ -57,7 +60,7 @@ class OutdoorView {
     this.alive = true;
     this.offs = [];
     this.disposers = [];
-    this.sport = savedSport();
+    this.sport = ctx.combo?.outdoorPart?.sport ?? savedSport();   // 2.16.0: a session's part picks its sport
     this.lastSplits = null;
     this.mode = null;
     this.pocket = null;
@@ -86,6 +89,8 @@ class OutdoorView {
     this.mode = mode;
     for (const d of this.disposers.splice(0)) d?.();
     this.map = null;
+    this.comboCard?.destroy();
+    this.comboCard = null;
     this.root.replaceChildren(mode === 'live' ? this.buildLive() : this.buildStart());
     this.update();
   }
@@ -115,12 +120,14 @@ class OutdoorView {
     this.startBtn = h('button', { class: 'btn btn--primary btn--block btn--lg od-start', type: 'button',
       dataset: { fk: 'start' }, onClick: () => this.start() }, this.icon('play', 'ic--fill'),
     h('span', { class: 'btn__label' }, t('out.start')));
+    this.comboCard = createComboCard(this.ctx, { where: 'outdoor' });   // 2.16.0: a session's outdoor part
     return h('div', { class: 'page od' },
       h('header', { class: 'topbar' },
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'topbar__title', tabindex: '-1' }, t('out.title'))),
       h('div', { class: 'page__body od-body' },
+        this.comboCard.el,
         h('p', { class: 'od-lead' }, t('out.lead')),
         h('div', { class: 'od-sports', role: 'group', 'aria-label': t('out.sport.label') }, this.sportBtns),
         h('div', { class: 'card od-card' },
@@ -205,6 +212,10 @@ class OutdoorView {
     const sport = s?.sport ?? 'walk';
     this.tiles = {};
     this.lastSplits = s?.splits ?? 0;
+    // 2.16.0: a session's outdoor part: "Part 2 of 4 · 30 min planned", then said once when reached
+    this.part = this.ctx.combo?.outdoorPart ?? null;
+    this.partSaid = !!this.part && isNum(s?.movingSec) && s.movingSec >= this.part.sec;
+    this.partLine = this.part ? h('p', { class: 'od-part', role: 'status', dataset: { fk: 'part' } }) : null;
     this.gpsChip = h('span', { class: 'chip od-chip' });
     this.stateChip = h('span', { class: 'chip od-chip od-chip--state' });
     this.dist = h('span', { class: 'od-hero__v u-num' }, '0.00');
@@ -238,6 +249,7 @@ class OutdoorView {
         h('span', { class: 'od-top__sport' }, this.icon(SPORT_ICON[sport]), t(`out.sport.${sport}`)),
         this.stateChip, this.gpsChip),
       h('div', { class: 'seg od-seg', role: 'group', 'aria-label': t('map.view.label') }, this.viewBtns),
+      this.partLine,
       this.numbersEl,
       this.mapEl,
       h('p', { class: 'od-gap', hidden: true }),
@@ -319,7 +331,23 @@ class OutdoorView {
       this.lastSplits = s.splits;
       this.announceSplit();
     }
+    this.updatePart(s);
     this.updatePocket(s);
+  }
+
+  /** 2.16.0: the session part's planned time, and once it is reached a word and a buzz (the run goes on). */
+  updatePart(s) {
+    if (!this.part || !this.partLine) return;
+    const n = Math.round(this.part.sec / 60);
+    const reached = s.movingSec >= this.part.sec;
+    this.partLine.textContent = t(reached ? 'combo.out.reached' : 'combo.out.planned',
+      { n, part: this.part.n, count: this.part.count });
+    this.partLine.dataset.state = reached ? 'done' : 'go';
+    if (reached && !this.partSaid) {
+      this.partSaid = true;
+      this.ctx.feedback?.say?.(t('combo.out.say', { n }));
+      this.ctx.feedback?.vibrate?.([200, 100, 200]);
+    }
   }
 
   /** The split just done, spoken (Voice on) with a short buzz. */
@@ -401,6 +429,8 @@ class OutdoorView {
   destroy() {
     if (!this.alive) return;
     this.alive = false;
+    this.comboCard?.destroy();
+    this.comboCard = null;
     this.closePocket();
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* gone */ }

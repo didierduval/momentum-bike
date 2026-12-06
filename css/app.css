@@ -454,6 +454,11 @@ html[data-route="edit"] .tabbar { display: none; }
 .combo-part__acts .icon-btn:disabled { opacity: .35; }
 .combo-part__warn { color: var(--c-warn, var(--c-text-2)); }
 .combo-why { margin: 4px 0 0; }
+/* 2.16.0: Add part asks the kind first (all six chips stay visible), then that kind's fields */
+.combo-kinds { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
+.combo-add > .field__label { margin: 0; }
+.combo-addslot { display: flex; flex-direction: column; gap: 12px; }
+.combo-addslot .dq { margin: 0; }
 .combo-group { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
 .combo-group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0 4px; }
 .combo-group__name { font-weight: 700; }

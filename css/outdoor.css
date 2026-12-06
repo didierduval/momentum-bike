@@ -59,6 +59,9 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .od-tile__v { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .od-tile__u { color: var(--c-text-2); font-size: var(--fs-sm); }
 .od-gap { margin: 0; color: var(--c-warn); text-align: center; }
+/* 2.16.0: a session's outdoor part — its planned time, then "done" in the good colour once reached */
+.od-part { margin: 0; text-align: center; color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.od-part[data-state="done"] { color: var(--c-ok); }
 /* 2.13.5: Numbers · Map. The Map view: one line of distance · time · pace over a map that takes the free height. */
 .od-seg { flex: none; }
 .od-numbers { display: flex; flex-direction: column; gap: var(--sp-3); }

@@ -511,6 +511,27 @@ export function styleOf(x) {
   return x && typeof x === 'object' && x.pattern === 'stretch' ? 'stretch' : 'strength';
 }
 
+/**
+ * The kind of a whole workout (2.16.0, a session's Add part and the plan pickers): the kind most of its exercises
+ * have (the catalogue's, else the workout's own), a tie going to the first in STYLES; 'strength' for an empty one.
+ * "Yoga flow" is 'yoga', "Full stretch after a ride" 'stretch', a circuit with a stretch at the end 'strength'.
+ * @param {unknown} w a strength workout (built-in or your own)
+ * @returns {'strength'|'stretch'|'yoga'|'pilates'}
+ */
+export function styleOfWorkout(w) {
+  const counts = new Map(STYLES.map((s) => [s, 0]));
+  const own = Array.isArray(w?.exercises) ? w.exercises : [];
+  for (const b of Array.isArray(w?.blocks) ? w.blocks : []) {
+    for (const it of Array.isArray(b?.items) ? b.items : []) {
+      const ex = exerciseById(it?.ex) ?? own.find((x) => x?.id === it?.ex) ?? null;
+      if (ex) counts.set(styleOf(ex), counts.get(styleOf(ex)) + 1);
+    }
+  }
+  let best = 'strength';
+  for (const s of STYLES) if (counts.get(s) > counts.get(best)) best = s;
+  return best;
+}
+
 // ---- stretch afterwards (2.12.1) --------------------------------------------------------------------------------
 // The rider's "stretch afterwards": every strength exercise names the stretches recommended after it (2–3, AFTER), a
 // ride names the legs, hips, lower back and neck (RIDE_AFTER), and your own exercise goes by its body areas

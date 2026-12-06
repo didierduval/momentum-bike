@@ -555,12 +555,12 @@ async function sharedContent(ctx, env) {
       comboUntitled: t('combo.untitled') });
     const partName = (p) => {
       if (p.type === 'ride') return t('myplan.ride', { n: Math.round(p.sec / 60) });
+      if (p.type === 'outdoor') return t(`combo.out.${p.sport}`, { n: Math.round(p.sec / 60) });   // 2.16.0
       if (p.type === 'strength') return preview.workouts.find((w) => w.id === p.id)?.name ?? t(`sw.${p.id}.name`);
       return preview.bikes.find((w) => w.id === p.id)?.name ?? libraryWorkout(p.id, t)?.name ?? p.id;
     };
     return { name: name || preview.combo.name, head: '', note: '', sections: [{ title: null,
-      rows: preview.combo.parts.map((p, i) => ({ name: `${i + 1} · ${partName(p)}`,
-        dose: t(p.type === 'strength' ? 'combo.share.strength' : 'combo.share.bike') })) }] };
+      rows: preview.combo.parts.map((p, i) => ({ name: `${i + 1} · ${partName(p)}`, dose: t(partKindKey(p)) })) }] };
   }
   const ready = readyPlanById(env.lib);
   const p = ready ?? planById(env.lib);
@@ -954,6 +954,10 @@ export async function shareCombo(ctx, combo, { qr = false, file = false } = {}) 
   return file ? saveShareFile(ctx, { kind: 'session', ...what }) : sendLink(ctx, what);
 }
 
+/** A shared session part's kind word: Strength, Bike or (2.16.0) Outside. */
+const partKindKey = (p) => (p?.type === 'strength' ? 'combo.share.strength' : p?.type === 'outdoor' ? 'combo.share.outdoor'
+  : 'combo.share.bike');
+
 /** The add sheet of someone's session: its name and parts; Add to my sessions (with their own workouts). */
 async function comboAddSheet(ctx, env, note) {
   const { libraryWorkout } = await import('../core/workouts.js');
@@ -972,12 +976,13 @@ async function comboAddSheet(ctx, env, note) {
   const bikeOff = ctx.settings?.activities?.bike === false;
   const partName = (p) => {
     if (p.type === 'ride') return t('myplan.ride', { n: Math.round(p.sec / 60) });
+    if (p.type === 'outdoor') return t(`combo.out.${p.sport}`, { n: Math.round(p.sec / 60) });   // 2.16.0
     if (p.type === 'strength') return preview.workouts.find((w) => w.id === p.id)?.name ?? t(`sw.${p.id}.name`);
     return preview.bikes.find((w) => w.id === p.id)?.name ?? libraryWorkout(p.id, t)?.name ?? p.id;
   };
   const rows = preview.combo.parts.map((p, i) => h('li', { class: 'share-ex' },
     h('span', { class: 'share-ex__name' }, `${i + 1} · ${partName(p)}`),
-    h('span', { class: 'share-ex__dose' }, t(p.type === 'strength' ? 'combo.share.strength' : 'combo.share.bike'))));
+    h('span', { class: 'share-ex__dose' }, t(partKindKey(p)))));
   const noRoom = (lib?.combos?.length ?? 0) >= COMBO_LIMITS.combos ? 'combo.full'
     : isFull([...(lib?.workouts ?? []), ...preview.workouts.slice(1)]) && preview.workouts.length > 0 ? 'combo.share.noRoom'
       : custom().length + preview.bikes.length > WORKOUT_LIMITS.custom ? 'combo.share.noRoom' : null;
@@ -1017,7 +1022,7 @@ async function comboAddSheet(ctx, env, note) {
     ctx.ui?.toast?.(t('combo.share.added'), { icon: 'check' });
     ctx.router?.go?.(`#/combo/${encodeURIComponent(made.combo.id)}`);
   };
-  const withBike = preview.combo.parts.some((p) => p.type !== 'strength');
+  const withBike = preview.combo.parts.some((p) => p.type === 'ride' || p.type === 'bike');   // 2.16.0: outside needs none
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)([
     note && h('p', { class: 'dq share-note' }, ctx.dom.icon('info'), h('span', null, note)),
     h('p', { class: 'share-lead' }, t('combo.share.lead')),

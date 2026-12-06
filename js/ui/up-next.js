@@ -15,6 +15,8 @@ import {
   RIDE_MINUTES, comingUp, dayNum, itemValue, newPlan, nthOfMonth, putPlan, upNext, weekToPlan, weekdayOfKey,
 } from '../core/my-plans.js';
 import { dayKeyOf } from '../core/activity.js';
+import { STYLES, styleOfWorkout } from '../core/exercises.js';   // 2.16.0: workouts grouped by kind
+import { sportOf } from '../outdoor/geo.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { reminderDays } from './reminders.js';
 import { comboSub } from './combo-run.js';   // 2.4.3: a session in a plan (combo-run.js imports this module back)
@@ -57,6 +59,8 @@ export function planLookups(ctx) {
 export function itemName(item) {
   if (!item) return '';
   if (item.type === 'ride') return t('myplan.ride', { n: Math.round(item.sec / 60) });
+  // 2.16.0: a session's walk, run or ride outside, "Run outside 30 min"
+  if (item.type === 'outdoor') return t(`combo.out.${sportOf(item.sport)}`, { n: Math.round(item.sec / 60) });
   const w = item.workout;
   let name;
   if (typeof w?.name === 'string' && w.name) name = w.name;
@@ -158,9 +162,38 @@ export function planSub(ctx, plan, now = Date.now()) {
 }
 
 /**
- * The WHAT picker: Pick… · strength workouts (built-in, then yours) · rides · bike workouts · sessions (2.4.3; no
- * rides, no bike workouts and no session with a bike part without the bike). A WHAT no longer there keeps its option,
- * so opening an entry never changes it.
+ * The strength workouts a picker offers (2.16.0): built-in, then yours, each with its kind (exercises.styleOfWorkout:
+ * strength, stretch, yoga or pilates) and its name.
+ * @param {object} ctx
+ * @returns {{ id: string, name: string, style: string }[]}
+ */
+export function strengthChoices(ctx) {
+  const lib = ctx?.library?.get?.() ?? null;
+  return [...STRENGTH_LIBRARY.map((w) => ({ id: w.id, name: t(`sw.${w.id}.name`), style: styleOfWorkout(w) })),
+    ...(lib?.workouts ?? []).filter((w) => w?.id).map((w) => ({ id: w.id, name: w.name || w.id,
+      style: styleOfWorkout(w) }))];
+}
+
+/**
+ * The bike workouts a picker offers (2.16.0, as 2.4.1's): the library's in the rider's language, then yours
+ * (settings.training.custom); none without the bike.
+ * @param {object} ctx
+ * @returns {object[]}
+ */
+export function bikeChoices(ctx) {
+  if (!bikeOn(ctx)) return [];
+  return [...bikeLibraryOf(t).filter(Boolean),
+    ...(Array.isArray(ctx?.settings?.training?.custom) ? ctx.settings.training.custom : [])].filter((w) => w?.id);
+}
+
+/** The picker's group title of each kind of workout (2.16.0). */
+export const STYLE_GROUP = Object.freeze({ strength: 'myplan.group.strength', stretch: 'myplan.group.stretch',
+  yoga: 'myplan.group.yoga', pilates: 'myplan.group.pilates' });
+
+/**
+ * The WHAT picker: Pick… · strength workouts (built-in, then yours; 2.16.0 in four groups: strength, stretching, yoga,
+ * Pilates) · rides · bike workouts · sessions (2.4.3; no rides, no bike workouts and no session with a bike part
+ * without the bike). A WHAT no longer there keeps its option, so opening an entry never changes it.
  * @param {object} ctx
  * @param {string} value itemValue() of the current WHAT ('' for none)
  * @param {string} id the element id
@@ -172,21 +205,22 @@ export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES, sess
   const lib = ctx.library?.get?.() ?? null;
   const withBike = bikeOn(ctx);
   const option = (v, label) => h('option', { value: v, selected: v === value || null }, label);
-  const strength = [...STRENGTH_LIBRARY.map((w) => ({ id: w.id, name: t(`sw.${w.id}.name`) })),
-    ...(lib?.workouts ?? []).filter((w) => w?.id).map((w) => ({ id: w.id, name: w.name || w.id }))];
-  const bikes = withBike ? [...bikeLibraryOf(t).filter(Boolean),
-    ...(Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : [])].filter((w) => w?.id) : [];
+  const strength = strengthChoices(ctx);
+  const bikes = bikeChoices(ctx);
   const minutes = [...rides];
   const rideNow = /^r:(\d+)$/.exec(value);
   if (rideNow && !minutes.includes(Number(rideNow[1]) / 60)) minutes.push(Number(rideNow[1]) / 60);
   const combos = sessions ? (lib?.combos ?? []).filter((c) => c?.id && c.parts?.length
-    && (withBike || c.parts.every((p) => p?.type === 'strength'))) : [];
+    && (withBike || c.parts.every((p) => p?.type === 'strength' || p?.type === 'outdoor'))) : [];
   const values = new Set(['', ...strength.map((w) => `s:${w.id}`), ...bikes.map((w) => `b:${w.id}`),
     ...(withBike ? minutes.map((n) => `r:${n * 60}`) : []), ...combos.map((c) => `c:${c.id}`)]);
   return h('select', { class: 'input', id, dataset: { fk: id } },
     option('', t('myplan.pick')),
     !values.has(value) && option(value, t('myplan.gone')),
-    h('optgroup', { label: t('myplan.group.strength') }, strength.map((w) => option(`s:${w.id}`, w.name))),
+    STYLES.map((st) => {
+      const of = strength.filter((w) => w.style === st);
+      return of.length > 0 && h('optgroup', { label: t(STYLE_GROUP[st]) }, of.map((w) => option(`s:${w.id}`, w.name)));
+    }),
     withBike && h('optgroup', { label: t('myplan.group.ride') },
       minutes.map((n) => option(`r:${n * 60}`, t('myplan.ride', { n })))),
     withBike && bikes.length > 0 && h('optgroup', { label: t('myplan.group.bike') },

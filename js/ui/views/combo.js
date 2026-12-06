@@ -1,6 +1,7 @@
 // A session (2.4.2; #/combo/<id>, UX_SPEC §7.47, §9.36): bike and strength in one go. Its name (typed in place),
-// "About 34 min · 2 parts", PARTS — each part a row with move up, move down and remove — "+ Add part" (a sheet with
-// the WHAT picker of My plans: strength workouts, rides, bike workouts; no bike parts without the bike), and Start
+// "About 34 min · 2 parts", PARTS — each part a row with move up, move down and remove — "+ Add part" (2.16.0: a sheet
+// that asks the kind first — Strength · Stretch · Yoga · Pilates · Bike · Outside — then that kind's workouts, a ride
+// or bike workout, or a walk, run or ride outside and its time; no Bike without the bike), and Start
 // session, which runs the parts in order (../combo-run.js). A session that cannot start says why: fewer than 2 parts,
 // a workout no longer there, "Needs the bike", over 4 hours. The ⋯ menu: Share and QR code (2.4.4), Duplicate, Delete
 // (with Undo). Rules and
@@ -9,18 +10,31 @@
 import { t } from '../strings.js';
 import {
   COMBO_LIMITS, COMBO_RIDE_MINUTES, cleanComboName, duplicateCombo, movePart, putCombo, sessionStretches, stretchWorkout,
-  validateCombo,
+  validateCombo, validateOutdoorPart, validatePart,
 } from '../../core/combo.js';
+import { SPORTS, sportOf } from '../../outdoor/geo.js';
 import { newStrengthId } from '../../core/strength.js';
 import { isFull, putWorkout, uniqueName } from '../../core/strength-draft.js';
 import { itemOfValue } from '../../core/my-plans.js';
-import { whatSelect } from '../up-next.js';
-import { combosOf, estimateText, partMeta, partName, statusOf } from '../combo-run.js';
+import { bikeChoices, bikeOn, strengthChoices } from '../up-next.js';
+import { combosOf, estimateText, partIcon, partMeta, partName, statusOf } from '../combo-run.js';
 
 let current = null;
 
 const WHY = Object.freeze({ tooFew: 'combo.why.tooFew', gone: 'combo.why.gone', needsBike: 'combo.why.needsBike',
   tooLong: 'combo.why.tooLong' });
+
+/** 2.16.0: the kinds Add part asks for first; the four workout kinds are exercises.STYLES. */
+const ADD_KINDS = Object.freeze(['strength', 'stretch', 'yoga', 'pilates', 'bike', 'outdoor']);
+const WORKOUT_KINDS = new Set(['strength', 'stretch', 'yoga', 'pilates']);
+/** The times an outdoor part offers, in minutes (the default 30). */
+const OUTDOOR_MINUTES = Object.freeze([10, 15, 20, 30, 45, 60, 90, 120]);
+const OUTDOOR_DEFAULT_MIN = 30;
+
+/** The outdoor sport last used on #/outdoor (views/outdoor.js keeps it), else a walk. */
+function lastSport() {
+  try { return sportOf(globalThis.localStorage?.getItem('momentum.outdoorSport')); } catch { return 'walk'; }
+}
 
 class ComboView {
   constructor(root, ctx, params) {
@@ -91,7 +105,7 @@ class ComboView {
       const name = p.blocked ? partName({ ...p.part, workout: null }) : partName({ item: p.part, workout: p.workout });
       return h('li', { class: 'list-row list-row--static combo-part', dataset: { fk: `combo-part-${i}` } },
         h('span', { class: 'combo-part__n u-num', 'aria-hidden': 'true' }, String(i + 1)),
-        this.icon(p.kind === 'strength' ? 'dumbbell' : 'bike', 'list-row__ic'),
+        this.icon(partIcon(p), 'list-row__ic'),
         h('span', { class: 'list-row__main' },
           h('span', { class: 'list-row__title' }, p.blocked === 'gone' ? t('combo.gone') : name),
           h('span', { class: ['list-row__sub', p.blocked && 'combo-part__warn'] }, partMeta(ctx, p))),
@@ -214,16 +228,63 @@ class ComboView {
     this.save((c) => { c.parts = c.parts.filter((_, j) => j !== i); });
   }
 
-  /** "+ Add part": the WHAT picker (strength workouts, rides, bike workouts), added at the end. */
+  /**
+   * "+ Add part" (2.16.0): the kind first — Strength · Stretch · Yoga · Pilates · Bike · Outside (no Bike without the
+   * bike) — then what of that kind: one of its workouts (built-in, then yours), a ride or bike workout, or a walk, run
+   * or ride outside and how long. Added at the end; the kind chosen is kept for the next Add part of this page.
+   */
   openAdd() {
     const { h } = this;
     const ctx = this.ctx;
-    const what = whatSelect(ctx, '', 'combo-what', { minutes: COMBO_RIDE_MINUTES, sessions: false });
+    const kinds = ADD_KINDS.filter((k) => k !== 'bike' || bikeOn(ctx));
+    if (!kinds.includes(this.addKind)) this.addKind = kinds[0];
+    const workouts = strengthChoices(ctx);
+    const slot = h('div', { class: 'combo-addslot' });
     const err = h('p', { class: 'field__error', role: 'alert' });
     err.hidden = true;
+    let pick = () => null;   // the part the fields say, or null
+    const field = (id, labelKey, control) => h('div', { class: 'field' },
+      h('label', { class: 'field__label', for: id }, t(labelKey)), control);
+    const select = (id, options) => h('select', { class: 'input', id, dataset: { fk: id } }, options);
+    const option = (value, label, selected = false) => h('option', { value, selected: selected || null }, label);
+    const chips = h('div', { class: 'chips combo-kinds', role: 'group', 'aria-label': t('combo.f.kind') },
+      kinds.map((k) => h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false',
+        dataset: { fk: `combo-kind-${k}`, kind: k }, onClick: () => show(k) }, t(`combo.k.${k}`))));
+    const show = (kind) => {
+      this.addKind = kind;
+      err.hidden = true;
+      for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
+      if (WORKOUT_KINDS.has(kind)) {
+        const of = workouts.filter((w) => w.style === kind);
+        if (!of.length) {
+          pick = () => null;
+          slot.replaceChildren(h('p', { class: 'dq', dataset: { fk: 'combo-none' } }, this.icon('info'),
+            h('span', null, t('combo.none'))));
+          return;
+        }
+        const sel = select('combo-what', of.map((w) => option(`s:${w.id}`, w.name)));
+        pick = () => itemOfValue(sel.value);
+        slot.replaceChildren(field('combo-what', 'combo.f.workout', sel));
+      } else if (kind === 'bike') {
+        const bikes = bikeChoices(ctx);
+        const sel = select('combo-what', [
+          h('optgroup', { label: t('myplan.group.ride') },
+            COMBO_RIDE_MINUTES.map((n) => option(`r:${n * 60}`, t('myplan.ride', { n }), n === 30))),
+          bikes.length > 0 && h('optgroup', { label: t('myplan.group.bike') },
+            bikes.map((w) => option(`b:${w.id}`, w.name || w.id)))]);
+        pick = () => itemOfValue(sel.value);
+        slot.replaceChildren(field('combo-what', 'combo.f.ride', sel));
+      } else {
+        const sport = select('combo-sport', SPORTS.map((sp) => option(sp, t(`combo.out.pick.${sp}`), sp === lastSport())));
+        const min = select('combo-min', OUTDOOR_MINUTES.map((n) => option(String(n), t('combo.min', { n }),
+          n === OUTDOOR_DEFAULT_MIN)));
+        pick = () => validateOutdoorPart({ type: 'outdoor', sport: sport.value, sec: Number(min.value) * 60 });
+        slot.replaceChildren(field('combo-sport', 'combo.f.sport', sport), field('combo-min', 'combo.f.minutes', min));
+      }
+    };
     let close = () => {};
     const add = async () => {
-      const item = itemOfValue(what.value);
+      const item = validatePart(pick());
       if (!item) {
         err.textContent = t('combo.needWhat');
         err.hidden = false;
@@ -231,8 +292,11 @@ class ComboView {
       }
       if (await this.save((c) => { if (c.parts.length < COMBO_LIMITS.parts) c.parts.push(item); })) close('done');
     };
-    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'mpe' },
-      h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'combo-what' }, t('combo.f.what')), what),
+    show(this.addKind);
+    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'mpe combo-add' },
+      h('p', { class: 'field__label', id: 'combo-kind-label' }, t('combo.f.kind')),
+      chips,
+      slot,
       err),
     { title: t('combo.add'), cls: 'sheet--mpe', actions: [
       h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.cancel')),

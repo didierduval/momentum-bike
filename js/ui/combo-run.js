@@ -7,8 +7,10 @@
 // home and the Workouts tab while a session runs, with Skip this part and End session. The cursor
 // (js/train/run-cursor.js) is kept in kv 'activeCombo', so after a reload or a crash the card offers Continue / End
 // session. The goal a bike part set is given back when the part ends, unless another goal was saved meanwhile (a plan's
-// next goal): the newest wins, and 1.3's goal sync is untouched (only ctx.setGoal writes the goal). Browser module:
-// nothing runs at import time; app.js creates the runner, views mount the card.
+// next goal): the newest wins, and 1.3's goal sync is untouched (only ctx.setGoal writes the goal). 2.16.0: an outdoor
+// part opens #/outdoor with its sport picked ("Go outside"); the rider taps Start there and the GPS record it saves is
+// the part (outdoor-run.js tags it). Browser module: nothing runs at import time; app.js creates the runner, views
+// mount the card.
 
 import { t } from './strings.js';
 import { fmtDuration, fmtInt } from '../core/format.js';
@@ -16,6 +18,9 @@ import { COMBO_KV, comboStatus, newCombo, partTag, putCombo, runDef, runTotals }
 import { beginPart, currentPart, partDone, restoreRun, skipPart, snapshotRun, startRun, stopRun } from '../train/run-cursor.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { bikeOn, helpers, itemName, planLookups } from './up-next.js';
+import { styleOfWorkout } from '../core/exercises.js';
+import { sportOf } from '../outdoor/geo.js';
+import { SPORT_ICON } from './outdoor-format.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
@@ -47,13 +52,28 @@ export function estimateText(sec) {
 /** A part's name: "Ride 30 min", "Core 10", a bike workout's name. */
 export const partName = (part) => itemName(part?.item ? { ...part.item, workout: part.workout ?? null } : part);
 
-/** A part's line: "Strength · about 10 min · 6 exercises" / "Bike · 30 min". */
+/** The kind of a live part for the rider (2.16.0): 'strength', 'stretch', 'yoga', 'pilates', 'bike' or 'outdoor'. */
+export function partKind(live) {
+  if (live?.kind === 'strength') return live.workout ? styleOfWorkout(live.workout) : 'strength';
+  return live?.kind === 'outdoor' ? 'outdoor' : live?.kind === 'bike' ? 'bike' : 'strength';
+}
+
+/** A part's icon (2.16.0): a dumbbell, a stretching figure for stretches, yoga and Pilates, the bike, or the sport. */
+export function partIcon(live) {
+  const kind = partKind(live);
+  if (kind === 'outdoor') return SPORT_ICON[sportOf(live?.part?.sport ?? live?.sport ?? live?.item?.sport)];
+  if (kind === 'bike') return 'bike';
+  return kind === 'strength' ? 'dumbbell' : 'stretch';
+}
+
+/** A part's line: "Strength · about 10 min · 6 exercises" / "Yoga · about 15 min" / "Bike · 30 min" / "Outside · 30 min". */
 export function partMeta(ctx, live) {
   if (!live || live.blocked) return t(live?.blocked === 'needsBike' ? 'combo.needsBike' : 'combo.gone');
+  if (live.kind === 'outdoor') return t('combo.kind.outdoor', { meta: t('combo.min', { n: Math.round(live.sec / 60) }) });
   if (live.kind === 'strength') {
     const row = strengthRow(live.workout, { defaults: ctx.settings?.strength,
       equipment: ctx.library?.get?.()?.equipment ?? null });
-    return t('combo.kind.strength', { meta: row ? text(row.meta) : '' });
+    return t(`combo.kind.${partKind(live)}`, { meta: row ? text(row.meta) : '' });
   }
   if (live.part.type === 'bike') {
     const row = bikeRow(live.workout, usualKnob(ctx.settings));
@@ -143,7 +163,8 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
     emit();
   };
 
-  /** Begin the part the cursor is on: a strength part opens the player, a bike part arms the next ride. */
+  /** Begin the part the cursor is on: a strength part opens the player, a bike part arms the next ride, an outdoor
+   * part (2.16.0) opens #/outdoor, where its sport is picked and the rider taps Start. */
   function startPart() {
     const part = currentPart(cursor);
     if (!part || !['ready', 'transition', 'part'].includes(cursor.phase)) return false;
@@ -161,6 +182,9 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
         toast(t('err.generic'), { kind: 'warn' });
         return false;
       }
+    } else if (part.kind === 'outdoor') {
+      cursor = begun;   // the GPS record the rider starts from here on is this part's
+      ctx.router?.go?.('#/outdoor');
     } else {
       if (!bikeOn(ctx)) {
         toast(t('combo.needsBike'), { kind: 'warn' });
@@ -187,6 +211,14 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
     get restored() { return restored; },
     /** A session runs (a part, or between parts). */
     get active() { return !!cursor && cursor.phase !== 'done'; },
+
+    /** 2.16.0: the outdoor part being done now ({ sport, sec, n, count, name }), else null: #/outdoor picks its sport,
+     * shows its card on the start page and says when its time is reached. */
+    get outdoorPart() {
+      const part = cursor?.phase === 'part' ? currentPart(cursor) : null;
+      return part?.kind === 'outdoor' ? { sport: sportOf(part.sport), sec: part.sec, n: cursor.index + 1,
+        count: cursor.count, name: part.name ?? '' } : null;
+    },
 
     /** Read kv 'activeCombo' back (boot, before crash recovery: a recovered part is still tagged). */
     async load() {
@@ -292,9 +324,10 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
 
 /**
  * The session card: what the running session needs next. `where`: 'summary' (a just-saved part's summary: shown
- * when that record belongs to the run), 'home' (Ride home) or 'workouts' (the Workouts tab).
+ * when that record belongs to the run), 'home' (Ride home), 'workouts' (the Workouts tab) or 'outdoor' (2.16.0, the
+ * start page of #/outdoor: no "Go outside" there, its own Start is the next step).
  * @param {object} ctx
- * @param {{ where: 'summary'|'home'|'workouts', record?: object|null }} opts
+ * @param {{ where: 'summary'|'home'|'workouts'|'outdoor', record?: object|null }} opts
  * @returns {{ el: Element, destroy: () => void }}
  */
 export function createComboCard(ctx, { where, record = null }) {
@@ -340,11 +373,14 @@ export function createComboCard(ctx, { where, record = null }) {
     if (c.phase === 'transition') {
       over = t('combo.partDone', { n: c.index, count: c.count });
       title = t('combo.next', { name: part?.name ?? '' });
-      primary = button('start', t(part?.kind === 'bike' ? 'combo.start.bike' : 'combo.start.strength'),
-        () => runner()?.startPart(), 'btn--primary');
+      primary = button('start', t(part?.kind === 'bike' ? 'combo.start.bike' : part?.kind === 'outdoor'
+        ? 'combo.start.outdoor' : 'combo.start.strength'), () => runner()?.startPart(), 'btn--primary');
     } else if (part?.kind === 'bike') {
       why = t('combo.pedal');
       if (where !== 'home') primary = button('go', t('combo.toBike'), () => runner()?.startPart(), 'btn--primary');
+    } else if (part?.kind === 'outdoor') {   // 2.16.0
+      why = t('combo.outside');
+      if (where !== 'outdoor') primary = button('go', t('combo.start.outdoor'), () => runner()?.startPart(), 'btn--primary');
     } else {
       why = t('combo.notDone');
       primary = button('continue', t('combo.continue'), () => runner()?.startPart(), 'btn--primary');
@@ -355,7 +391,7 @@ export function createComboCard(ctx, { where, record = null }) {
     }
     const after = c.def?.parts?.[c.index + 1];
     return h('section', { class: 'card coach combo-card', dataset: { phase: c.phase }, 'aria-labelledby': `combo-${where}-t` },
-      h('span', { class: 'coach__ic', 'aria-hidden': 'true' }, icon(part?.kind === 'bike' ? 'bike' : 'dumbbell')),
+      h('span', { class: 'coach__ic', 'aria-hidden': 'true' }, icon(partIcon(part))),
       h('div', { class: 'coach__text' },
         h('h2', { class: 'overline', id: `combo-${where}-t` }, `${t('combo.title')} · ${name}`),
         h('p', { class: 'combo-card__over' }, over),

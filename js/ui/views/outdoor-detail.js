@@ -10,6 +10,7 @@ import { sportOf } from '../../outdoor/geo.js';
 import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../outdoor/outdoor-export.js';
 import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
+import { createComboCard } from '../combo-run.js';
 
 const NAME_MAX = 60;
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
@@ -72,6 +73,7 @@ class OutdoorPage {
         h('div', null,
           this.isSummary ? h('h1', { class: 'od-head__name' }, this.nameEl) : null,
           h('p', { class: 'od-head__when' }, `${fmtDate(r.startedAt, 'long')} · ${fmtClock(r.startedAt)}`))),
+      this.comboSlot(),
       this.routeCard(),
       this.statsGrid(s, sport, units),
       this.splitsCard(units),
@@ -84,6 +86,16 @@ class OutdoorPage {
         h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: () => this.done() }, t('common.done')))
         : null);
     this.root.replaceChildren(page);
+  }
+
+  /** 2.16.0: a session's outdoor part — "Next: Yoga flow · Start", or "Session done" (one card, kept across renders). */
+  comboSlot() {
+    if (!this.record?.combo) return null;
+    if (!this.comboCard) {
+      this.comboCard = createComboCard(this.ctx, { where: 'summary', record: this.record });
+      this.closers.add(() => this.comboCard?.destroy());
+    }
+    return this.comboCard.el;
   }
 
   routeCard() {

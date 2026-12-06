@@ -254,6 +254,11 @@ export async function finishOutdoor(ctx) {
   saving = true;
   const { record, streams } = rec.finish();
   try {
+    ctx.combo?.tag?.(record);   // 2.16.0: a session's outdoor part gets its `combo` link
+  } catch (err) {
+    console.warn('[outdoor] session link', err);
+  }
+  try {
     await ctx.db.rides.put(record, streams);
   } catch (err) {
     console.error('[outdoor] save failed', err);
