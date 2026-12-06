@@ -11,6 +11,8 @@ import { fmtDuration, fmtMinutes, isNum } from '../core/format.js';
 import { LIBRARY_IDS, STEP_KINDS, WORKOUT_LIMITS, libraryWorkout, workoutGoal, workoutSec } from '../core/workouts.js';
 import * as D from '../core/workout-draft.js';
 import { pressRepeat } from './sheets.js';
+import { sameLapRule, settingLapRule } from '../core/lap-rule.js';   // 2.14.2 a workout's own laps
+import { lapRuleText, openLapRuleSheet } from './lap-rule-sheet.js';
 
 const ACTIVE = new Set(['riding', 'paused']);
 const RIDER_CLOSE = new Set(['back', 'escape', 'scrim', 'drag']);   // the rider closed the sheet (not the app)
@@ -245,6 +247,7 @@ const viewHead = (backLabel, title, onBack) => {
  */
 export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
   const S = () => ctx.settings ?? {};
+  const units = () => (S().units === 'imperial' ? 'imperial' : 'metric');   // 2.14.2 the laps row
   const mine = () => (Array.isArray(S().training?.custom) ? S().training.custom : []);
   const rider = () => ({ base: S().bike?.level, levels: S().bike?.levels });
   const knob = () => (Number.isInteger(S().bike?.levels) ? S().bike.levels : 16);
@@ -426,6 +429,27 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
   const noteId = uid('note');
   const noteInput = h('textarea', { class: 'input wo-ed__note', id: noteId, maxlength: String(WORKOUT_LIMITS.note),
     rows: '2' });
+  // 2.14.2: the workout's own laps (none: the rider's setting) — a row that opens the laps sheet
+  const lapsId = uid('laps');
+  const lapsText = h('span');
+  const lapsTag = h('span', { class: 'tag today__lap-own' }, t('lapRule.yours'));
+  const lapsBtn = h('button', { class: 'today__lap', type: 'button', id: lapsId, 'aria-haspopup': 'dialog',
+    dataset: { act: 'laps' } }, icon('flag'), lapsText, lapsTag);
+  const renderLaps = () => {
+    const own = st.draft?.lap ?? null;
+    lapsText.textContent = lapRuleText(own ?? settingLapRule(ctx.settings), units());
+    lapsTag.hidden = !!own;
+  };
+  lapsBtn.addEventListener('click', () => {
+    if (!st.draft) return;
+    const setting = settingLapRule(ctx.settings);
+    openLapRuleSheet(ctx, { rule: st.draft.lap ?? setting, setting, units: units(), workout: true, onPick: (r) => {
+      if (!st.draft) return;
+      if (r && !sameLapRule(r, setting)) st.draft.lap = r;
+      else delete st.draft.lap;
+      renderLaps();
+    } });
+  });
   const stepsTitleId = uid('steps');
   const stepsList = h('div', { class: 'list wo-steps', role: 'list', 'aria-labelledby': stepsTitleId });
   const noSteps = h('p', { class: 'field__hint' }, t('wo.my.noSteps'));
@@ -439,6 +463,7 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: nameId }, t('wo.my.name')), nameInput, nameHint,
       nameErr.el),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: noteId }, t('wo.my.note')), noteInput),
+    h('div', { class: 'field' }, h('label', { class: 'field__label', for: lapsId }, t('lapRule.editorLabel')), lapsBtn),
     h('section', { class: 'wo-ed__steps', 'aria-labelledby': stepsTitleId },
       h('h4', { class: 'overline', id: stepsTitleId }, t('wo.my.steps')), noSteps, stepsList, stepsErr.el,
       h('div', { class: 'grid' }, addBtn, repeatBtn)));
@@ -525,6 +550,7 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
     ed.head.heading.textContent = t(st.isNew ? 'wo.my.new' : 'wo.my.edit');
     nameInput.value = d.name;
     noteInput.value = d.note;
+    renderLaps();
     showNameError(null);
     stepsErr.show(null);
     renderSteps();

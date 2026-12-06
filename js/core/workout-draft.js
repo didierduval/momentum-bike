@@ -180,6 +180,7 @@ export function draftOf(w, { base, levels } = {}) {
     note: typeof w?.note === 'string' ? w.note : '',
     intensity: ['easy', 'steady', 'hard'].includes(w?.intensity) ? w.intensity : 'steady',
     steps: r.steps.map(stepCopy),
+    ...(w?.lap ? { lap: { ...w.lap } } : {}),   // 2.14.2 its own laps
   };
 }
 
@@ -217,7 +218,7 @@ export function isDirty(draft, start) {
 
 function draftKey(d) {
   return JSON.stringify({
-    name: cleanName(d?.name), note: typeof d?.note === 'string' ? d.note.trim() : '',
+    name: cleanName(d?.name), note: typeof d?.note === 'string' ? d.note.trim() : '', lap: d?.lap ?? null,
     steps: (d?.steps ?? []).map((s) => [s.kind, s.sec, s.level ?? null, s.cadence ? [...s.cadence] : null]),
   });
 }
@@ -371,7 +372,7 @@ export function saveErrors(draft, { isNew = false, count = 0 } = {}) {
  */
 export function toWorkout(draft, { id, levels }) {
   const w = validateWorkout({ id, name: draft?.name, note: draft?.note, intensity: draft?.intensity, source: 'custom',
-    steps: draft?.steps }, { levels: knobTop(levels) });
+    steps: draft?.steps, lap: draft?.lap }, { levels: knobTop(levels) });
   return w ? { ...w, source: 'custom' } : null;
 }
 

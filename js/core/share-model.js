@@ -45,7 +45,7 @@ export const ENVELOPE_KEYS = Object.freeze({
   ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no']),
   c: Object.freeze(['id', 'n', 'f', 'u', 'md', 'x', 'mv', 'v', 'by']),   // 2.3.2: a challenge's d (PLAN §7.5)
   r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
-  b: Object.freeze(['lib', 'n', 'o', 'i', 'st']),                         // 2.3.4: a bike workout's d
+  b: Object.freeze(['lib', 'n', 'o', 'i', 'st', 'lp']),   // 2.14.2 lp: its own laps [km, min]                         // 2.3.4: a bike workout's d
   p: Object.freeze(['lib']),                                              // 2.3.4: a plan's d (2.4 adds a body)
   m: Object.freeze(['n', 'e', 'w', 'x', 'c']),   // 2.4.1: a plan of yours: name, entries, your strength / bike workouts
                                                 // in it; 2.4.4 its sessions (c)
@@ -259,8 +259,10 @@ export function assertPrivate(env) {
   }
   if (env?.k === 'b' && keysOk(env, ENVELOPE_KEYS.top)) {   // steps are numbers only: no id, no level of yours
     const st = env.d?.st;
+    const lp = env.d?.lp;
     const ok = keysOk(env.d, ENVELOPE_KEYS.b) && (st === undefined || (Array.isArray(st)
-      && st.every((s) => Array.isArray(s) && s.length === 5 && s.every((v) => v === null || isNum(v)))));
+      && st.every((s) => Array.isArray(s) && s.length === 5 && s.every((v) => v === null || isNum(v)))))
+      && (lp === undefined || (Array.isArray(lp) && lp.length === 2 && lp.every(isNum)));
     if (!ok) throw new ShareError('invalid');
     return;
   }
@@ -560,6 +562,7 @@ export function bikeEnvelope(workout, { appVersion = '', lang = 'en', base = 8 }
       isNum(s.level) ? clampInt(s.level - base, min, max) : isNum(s.offset) ? s.offset : null,
       s.cadence ? s.cadence[0] : null, s.cadence ? s.cadence[1] : null]) };
     if (w.note) d.o = w.note;
+    if (w.lap) d.lp = [w.lap.km, w.lap.min];   // 2.14.2 its own laps
   }
   const env = { m: 'momentum', v: ENVELOPE_VERSION, k: 'b', a: VERSION_RE.test(appVersion) ? appVersion : '0.0.0',
     l: LANG_RE.test(lang) ? lang : 'en', d };
@@ -589,7 +592,8 @@ export function sharedBikeWorkout(env, { custom = [], now, t = (k) => k, untitle
       kind: STEP_KINDS[s[0]], sec: s[1], level: null, offset: isNum(s[2]) ? s[2] : null,
       cadence: isNum(s[3]) && isNum(s[4]) ? [s[3], s[4]] : null } : null));
     raw = { id, source: 'custom', name: uniqueName(cleanName(typeof d.n === 'string' ? d.n : '') || untitled, names),
-      note: typeof d.o === 'string' ? d.o : '', intensity: d.i, steps };
+      note: typeof d.o === 'string' ? d.o : '', intensity: d.i, steps,
+      lap: Array.isArray(d.lp) ? { km: d.lp[0], min: d.lp[1] } : null };
   }
   const w = validateWorkout(raw);
   if (!w || w.id !== id) throw new ShareError('invalid');

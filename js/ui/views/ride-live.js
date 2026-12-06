@@ -23,7 +23,7 @@ import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workou
 import { createRaceChip, lapRaceModel, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
 import { cleanMode, homeMode, modeStats, nextMode, tileFamily } from '../../ride/tile-modes.js';   // 2.14.0 averages on tap
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page
-import { lapDistIn, lapNum, settingLapRule } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
+import { baseLapRule, lapDistIn, lapNum } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
 import { isActivationEvent, trackHistoryGestures } from '../back-guard.js';   // 2.0: moved there (D36)
@@ -1795,9 +1795,11 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         open: () => track('lapRace', openLapRaceSheet(ctx)) },
       // 2.14.1: this ride's auto lap, changed for this ride only (the next lap comes at the next mark)
       rule: { text: () => lapRuleText(rec.autoLap, units()),
-        open: () => track('lapRule', openLapRuleSheet(ctx, { rule: rec.autoLap, setting: settingLapRule(ctx.settings),
-          units: units(), live: true,
-          onPick: (r) => { rec.setAutoLap?.(r ?? settingLapRule(ctx.settings)); render(true); } })) },
+        open: () => {
+          const base = baseLapRule(ctx.settings, rec.goal);   // 2.14.2: a workout ride falls back to its workout's laps
+          track('lapRule', openLapRuleSheet(ctx, { rule: rec.autoLap, setting: base.rule, baseKind: base.kind,
+            units: units(), live: true, onPick: (r) => { rec.setAutoLap?.(r ?? base.rule); render(true); } }));
+        } },
     }));
   }
 

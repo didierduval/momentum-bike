@@ -5788,6 +5788,11 @@ the route line, drawn by Momentum itself (no map library).
   ride starts from the setting again. During the ride RideRecorder.setAutoLap() changes the ride's config (kept by
   the snapshot); the marks still count from the ride start, so the next lap comes at the next multiple of the new
   value. `js/core/lap-rule.js` (pure), `js/ui/lap-rule-sheet.js`; strings `lapRule.*`.
+- **2.14.2 a workout's own laps.** A saved bike workout may keep a rule (Workout.lap { km, min }, kept by
+  validateWorkout, the editor draft and a shared link as `lp`): the editor's Laps row under the note ("your setting"
+  tag while it has none; the same sheet, titled "Laps of this workout"). The order for a ride: its own rule (Ride home
+  or the lap page) › its workout's › the setting. With a workout goal Ride home's line shows the workout's rule with a
+  "workout" tag, and the sheet's fallback button reads "Use the workout's laps".
 
 ## 8. Feedback events
 

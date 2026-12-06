@@ -1679,6 +1679,15 @@ export const STRINGS = Object.freeze({
   'lapRule.rowTime': 'Runde alle {n} min',
   'lapRule.rowOff': 'Keine Auto-Runde',
   'lapRule.own': 'diese Fahrt',
+  // 2.14.2 a workout's own laps
+  'lapRule.fromWorkout': 'Workout',
+  'lapRule.leadOverWorkout': 'Nur für diese Fahrt: Die nächste nimmt wieder die Runden des Workouts.',
+  'lapRule.settingWorkout': 'Runden dieses Workouts: {what}.',
+  'lapRule.useWorkout': 'Runden des Workouts nehmen',
+  'lapRule.titleWorkout': 'Runden dieses Workouts',
+  'lapRule.leadWorkout': 'Jede Fahrt mit diesem Workout nutzt sie, außer du gibst einer Fahrt auf der Bike-Startseite eigene Runden.',
+  'lapRule.editorLabel': 'Runden',
+  'lapRule.yours': 'deine Einstellung',
   // 2.14.0 averages on tap, the lap page
   'tile.mode.now': 'Jetzt',
   'tile.mode.avg30': 'Ø 30 s',
@@ -3071,6 +3080,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2142.1': 'Ein gespeichertes Bike-Workout kann eigene Runden behalten: Öffne es unter Workouts › Meine Bike-Workouts und tippe auf die Zeile Runden unter der Notiz. Eigene Runden einer Fahrt auf der Bike-Startseite gehen weiterhin vor.',
   'rel.r2141.1': 'Gib einer Fahrt eigene Runden (beliebige km, mi oder Minuten, oder keine): vorher tippst du auf die Runden-Zeile in Heutige Fahrt im Tab Bike; während der Fahrt hältst du Runde gedrückt und tippst oben auf Ändern. Die nächste Fahrt nimmt wieder deine Einstellung.',
   'rel.r2140.1': 'Tippe während einer Fahrt auf eine Zahl für Leistung, Puls, Trittfrequenz oder Tempo: Sie zeigt die letzten 30 s, diese Runde, die letzte Runde oder die ganze Fahrt, dann wieder jetzt. Jede Zahl merkt sich ihre Wahl.',
   'rel.r2140.2': 'Halte die Taste Runde gedrückt (oder Alle Runden auf der Seite Runden oder auf der Runden-Karte einer Fahrt) für jede Runde: Zeit, Strecke, Leistung, Trittfrequenz, Puls, Tempo und was sie gestartet hat. Lösche eine Runde oder ändere, was sie gestartet hat.',

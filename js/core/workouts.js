@@ -7,6 +7,8 @@
 // say how far from the rider's usual level (`offset`, e.g. +3), so one workout suits every rider; your own workouts
 // may also use absolute levels (`level`). resolveWorkout() turns offsets into levels when a ride starts.
 
+import { cleanLapRule } from './lap-rule.js';   // 2.14.2 a workout's own laps
+
 export const STEP_KINDS = Object.freeze(['warmup', 'work', 'rest', 'cooldown']);
 export const INTENSITIES = Object.freeze(['easy', 'steady', 'hard']);
 export const WORKOUT_SOURCES = Object.freeze(['library', 'custom', 'plan']);
@@ -97,6 +99,7 @@ export function validateWorkout(w, { levels = WORKOUT_LIMITS.levels } = {}) {
     intensity: INTENSITIES.includes(w.intensity) ? w.intensity : 'steady',
     source: WORKOUT_SOURCES.includes(w.source) ? w.source : 'custom',
     steps: kept,
+    ...(cleanLapRule(w.lap) ? { lap: cleanLapRule(w.lap) } : {}),   // 2.14.2: its own laps (Ride home may still override)
   };
 }
 

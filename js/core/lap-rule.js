@@ -32,14 +32,34 @@ export function settingLapRule(settings) {
   return cleanLapRule({ km: r.autoLapKm, min: r.autoLapMin });
 }
 
+/** 2.14.2: a workout goal's own laps (a saved bike workout may keep a rule), else null. */
+export function workoutLapRule(goal) {
+  return goal?.type === 'workout' ? cleanLapRule(goal.workout?.lap) : null;
+}
+
 /**
- * The rule the next ride starts with: its own (settings.ride.lapNext, `own: true`) or the rider's setting.
+ * The rule the next ride starts with: its own (settings.ride.lapNext: `own: true`, from 'ride'), else its workout's
+ * (2.14.2, from 'workout'), else the rider's setting (from 'setting').
  * @param {object|null} settings
- * @returns {{ km: number, min: number, own: boolean }}
+ * @param {object|null} [goal] the ride's goal (settings.goals.ride, or the recorder's)
+ * @returns {{ km: number, min: number, own: boolean, from: 'ride'|'workout'|'setting' }}
  */
-export function nextLapRule(settings) {
+export function nextLapRule(settings, goal = null) {
   const own = cleanLapRule(settings?.ride?.lapNext);
-  return own ? { ...own, own: true } : { ...settingLapRule(settings), own: false };
+  if (own) return { ...own, own: true, from: 'ride' };
+  const wo = workoutLapRule(goal);
+  if (wo) return { ...wo, own: false, from: 'workout' };
+  return { ...settingLapRule(settings), own: false, from: 'setting' };
+}
+
+/**
+ * What a ride's own rule falls back to ("Use the workout's laps" / "Use my setting"): its workout's rule, else the
+ * setting.
+ * @returns {{ rule: { km: number, min: number }, kind: 'workout'|'setting' }}
+ */
+export function baseLapRule(settings, goal = null) {
+  const wo = workoutLapRule(goal);
+  return wo ? { rule: wo, kind: 'workout' } : { rule: settingLapRule(settings), kind: 'setting' };
 }
 
 /** Two rules are the same (null = no auto lap). */

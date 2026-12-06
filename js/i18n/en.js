@@ -1681,6 +1681,15 @@ export const STRINGS = Object.freeze({
   'lapRule.rowTime': 'Lap every {n} min',
   'lapRule.rowOff': 'No auto lap',
   'lapRule.own': 'this ride',
+  // 2.14.2 a workout's own laps
+  'lapRule.fromWorkout': 'workout',
+  'lapRule.leadOverWorkout': 'For this ride only: the next ride uses the workout’s laps again.',
+  'lapRule.settingWorkout': 'This workout’s laps: {what}.',
+  'lapRule.useWorkout': 'Use the workout’s laps',
+  'lapRule.titleWorkout': 'Laps of this workout',
+  'lapRule.leadWorkout': 'Every ride of this workout uses them, unless you give one ride its own on Ride home.',
+  'lapRule.editorLabel': 'Laps',
+  'lapRule.yours': 'your setting',
   // 2.14.0 averages on tap, the lap page
   'tile.mode.now': 'Now',
   'tile.mode.avg30': 'Avg 30 s',
@@ -3073,6 +3082,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2142.1': 'A saved bike workout can keep its own laps: in Workouts › My bike workouts, open it and tap the Laps line under the note. A ride’s own laps on Ride home still come first.',
   'rel.r2141.1': 'Give one ride its own laps (any km, mi or minutes, or none): before it, tap the Laps line in Today’s ride on the Ride tab; during it, hold Lap and tap Change at the top. The next ride uses your setting again.',
   'rel.r2140.1': 'Tap a power, heart-rate, cadence or speed number during a ride: it shows the last 30 s, this lap, the last lap or the whole ride, then now again. Each number keeps its choice.',
   'rel.r2140.2': 'Long-press the Lap button (or All laps on the Laps page, or on a ride’s Laps card) for every lap: time, distance, power, cadence, heart rate, speed and what started it. Delete a lap or change what started it.',

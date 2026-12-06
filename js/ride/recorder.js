@@ -1103,7 +1103,7 @@ export class RideRecorder extends Emitter {
     const primary = goal?.type === 'zone' && goal.by === 'hr' && !settings.display?.layout ? 'hr'
       : settings.display?.primary;
     const ride = obj(settings.ride);
-    const lapRule = nextLapRule(settings);   // 2.14.1: the ride's own laps (settings.ride.lapNext) or the setting
+    const lapRule = nextLapRule(settings, goal);   // 2.14.1: the ride's own laps, 2.14.2: its workout's, or the setting
     const year = yearOf(at);
     const ftp = effectiveFtp(profile);
     return {
@@ -1119,8 +1119,8 @@ export class RideRecorder extends Emitter {
       sex: oneOf(profile.sex, ['male', 'female']),
       heightCm: posNum(profile.heightCm),
       autoPause: ride.autoPause !== false,
-      autoLapKm: lapRule.own ? lapRule.km : posNum(ride.autoLapKm) ?? 0,   // the setting as it was (both may be set)
-      autoLapMin: lapRule.own ? lapRule.min : posNum(ride.autoLapMin) ?? 0,
+      autoLapKm: lapRule.from !== 'setting' ? lapRule.km : posNum(ride.autoLapKm) ?? 0,   // the setting as it was
+      autoLapMin: lapRule.from !== 'setting' ? lapRule.min : posNum(ride.autoLapMin) ?? 0,   // (both may be set)
       device: this.#info ? { ...this.#info } : null,
       source: this.#isDemo(settings) ? 'sim' : 'bike',
     };

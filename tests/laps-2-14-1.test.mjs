@@ -21,8 +21,8 @@ test('lap rule: cleaned, one of distance or time, the setting or the ride\'s own
   assert.deepEqual(cleanLapRule({ km: 999 }), { km: 200, min: 0 });
   const s = makeSettings({ ride: { autoLapKm: 5 } });
   assert.deepEqual(settingLapRule(s), { km: 5, min: 0 });
-  assert.deepEqual(nextLapRule(s), { km: 5, min: 0, own: false });
-  assert.deepEqual(nextLapRule(makeSettings({ ride: { autoLapKm: 5, lapNext: { min: 3 } } })), { km: 0, min: 3, own: true });
+  assert.deepEqual(nextLapRule(s), { km: 5, min: 0, own: false, from: 'setting' });
+  assert.deepEqual(nextLapRule(makeSettings({ ride: { autoLapKm: 5, lapNext: { min: 3 } } })), { km: 0, min: 3, own: true, from: 'ride' });
   assert.ok(sameLapRule({ km: 5 }, { km: 5, min: 0 }));
   assert.ok(sameLapRule(null, { km: 0, min: 0 }));
   assert.ok(!sameLapRule({ km: 5 }, { min: 5 }));

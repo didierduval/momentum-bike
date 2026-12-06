@@ -1679,6 +1679,15 @@ export const STRINGS = Object.freeze({
   'lapRule.rowTime': 'Un tour toutes les {n} min',
   'lapRule.rowOff': 'Pas de tour auto',
   'lapRule.own': 'cette sortie',
+  // 2.14.2 a workout's own laps
+  'lapRule.fromWorkout': 'séance',
+  'lapRule.leadOverWorkout': 'Pour cette sortie seulement : la suivante reprend les tours de la séance.',
+  'lapRule.settingWorkout': 'Les tours de cette séance : {what}.',
+  'lapRule.useWorkout': 'Reprendre les tours de la séance',
+  'lapRule.titleWorkout': 'Tours de cette séance',
+  'lapRule.leadWorkout': 'Chaque sortie avec cette séance les utilise, sauf si tu donnes à une sortie ses propres tours sur l’accueil Vélo.',
+  'lapRule.editorLabel': 'Tours',
+  'lapRule.yours': 'ton réglage',
   // 2.14.0 averages on tap, the lap page
   'tile.mode.now': 'Instant',
   'tile.mode.avg30': 'Moy. 30 s',
@@ -3071,6 +3080,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2142.1': 'Une séance vélo enregistrée peut garder ses propres tours : dans Séances › Mes séances vélo, ouvre-la et touche la ligne Tours sous la note. Les tours propres à une sortie, sur l’accueil Vélo, passent toujours en premier.',
   'rel.r2141.1': 'Donne à une sortie ses propres tours (n’importe quels km, mi ou minutes, ou aucun) : avant, touche la ligne des tours dans Sortie du jour, onglet Vélo ; pendant, appui long sur Tour puis Changer en haut. La sortie suivante reprend ton réglage.',
   'rel.r2140.1': 'Touche un chiffre de puissance, de fréquence cardiaque, de cadence ou de vitesse pendant une sortie : il montre les 30 dernières secondes, ce tour, le tour d’avant ou toute la sortie, puis l’instant. Chaque chiffre garde son choix.',
   'rel.r2140.2': 'Appui long sur le bouton Tour (ou Tous les tours sur la page Tours, ou sur la carte Tours d’une sortie) pour voir chaque tour : temps, distance, puissance, cadence, fréquence cardiaque, vitesse et ce qui l’a lancé. Supprime un tour ou change ce qui l’a lancé.',

@@ -24,12 +24,15 @@ export function lapRuleText(rule, units = 'metric') {
 /**
  * Open the sheet.
  * @param {object} ctx
- * @param {{ rule: object|null, setting: object|null, units?: 'metric'|'imperial', live?: boolean,
- *   onPick: (rule: { km: number, min: number } | null) => void }} opts rule: what this ride uses now; setting: the
- *   rider's setting for every ride; onPick(null): back to the setting
+ * @param {{ rule: object|null, setting: object|null, baseKind?: 'setting'|'workout', units?: 'metric'|'imperial',
+ *   live?: boolean, workout?: boolean, onPick: (rule: { km: number, min: number } | null) => void }} opts
+ *   rule: what this ride (or workout) uses now; setting: what it falls back to — the rider's setting for every ride, or
+ *   (baseKind 'workout', 2.14.2) the ride's workout's laps; workout: the sheet of a saved workout (the editor);
+ *   onPick(null): back to that fallback
  * @returns {(reason?: string) => void} close
  */
-export function openLapRuleSheet(ctx, { rule, setting, units = 'metric', live = false, onPick }) {
+export function openLapRuleSheet(ctx, { rule, setting, baseKind = 'setting', units = 'metric', live = false,
+  workout = false, onPick }) {
   const r = cleanLapRule(rule) ?? { km: 0, min: 0 };
   const L = LAP_RULE_LIMITS;
   let mode = r.km ? 'dist' : r.min ? 'time' : 'off';
@@ -58,18 +61,20 @@ export function openLapRuleSheet(ctx, { rule, setting, units = 'metric', live = 
       : t('lapRule.none');
   }
 
-  const lead = h('p', { class: 'sheet__lead' }, t(live ? 'lapRule.leadLive' : 'lapRule.lead'),
-    ' ', t('lapRule.setting', { what: lapRuleText(setting, units) }));
+  const fromWorkout = baseKind === 'workout';
+  const lead = h('p', { class: 'sheet__lead' }, t(workout ? 'lapRule.leadWorkout' : live ? 'lapRule.leadLive' : fromWorkout ? 'lapRule.leadOverWorkout' : 'lapRule.lead'),
+    ' ', t(fromWorkout ? 'lapRule.settingWorkout' : 'lapRule.setting', { what: lapRuleText(setting, units) }));
   const pick = (value) => {
     close('done');
     onPick?.(value);
   };
   const useBtn = sameLapRule(r, setting) ? null
-    : h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => pick(null) }, t('lapRule.useSetting'));
+    : h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => pick(null) },
+      t(fromWorkout ? 'lapRule.useWorkout' : 'lapRule.useSetting'));
   const doneBtn = h('button', { class: 'btn btn--primary', type: 'button', onClick: () => pick(current()) },
     t('common.done'));
   refresh();
   close = dom.sheet([lead, seg.el, h('div', { class: 'lap-rule__value' }, distStep.el, timeStep.el), marks],
-    { title: t('lapRule.title'), cls: 'sheet--lap-rule', actions: [useBtn, doneBtn].filter(Boolean) });
+    { title: t(workout ? 'lapRule.titleWorkout' : 'lapRule.title'), cls: 'sheet--lap-rule', actions: [useBtn, doneBtn].filter(Boolean) });
   return close;
 }
