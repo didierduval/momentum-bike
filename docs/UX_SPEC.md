@@ -5794,6 +5794,26 @@ the route line, drawn by Momentum itself (no map library).
   or the lap page) › its workout's › the setting. With a workout goal Ride home's line shows the workout's rule with a
   "workout" tag, and the sheet's fallback button reads "Use the workout's laps".
 
+### 7.58 The race as a picture; re-split the laps (2.15.0)
+
+- **The picture.** On the Laps page, the lap race (Race each lap: the last or the fastest lap) is drawn under its
+  words, and a ride race (against a past ride) gets its own "Your race" card at the top of the page. Three pictures,
+  settings.ride.raceView (default the track), chosen in ⋯ › Race each lap ("Show the race as: Track · Bars · Gap") or
+  by a tap on the picture (the next one, kept):
+  - **Track**: an athletics track (two straights, two bends), run counter-clockwise from the start line at the left
+    end of the home straight; one lap = the raced lap's distance (a ride race: the race distance, else the past
+    ride's). Your dot (brand colour, with your part of the lap drawn) and the raced lap's dot (info colour) at the
+    same moving time in the lap; in the middle the gap ("120 m ahead", "Level") and your share of the lap.
+  - **Bars**: you and the raced lap (or "Past ride"), each with its distance, and the gap.
+  - **Gap**: the gap over the lap's moving time (+ ahead, − behind), the scale at least ± 10 m.
+  The maths is js/ride/race-view.js (pure); js/ui/race-figure.js draws it; strings `raceFig.*`.
+- **Re-split the laps.** During the ride, the lap page (hold Lap) has "Re-split the laps so far" under the laps line
+  while the ride has an auto lap: after a question, every lap from the ride start becomes a lap of the ride's rule now
+  (RideRecorder.resplitLaps(); taps, alert and step laps are replaced; the lap in progress is what follows the last
+  mark): 10 km ridden with 5 km laps, then 2 km chosen, gives five 2 km laps. After the ride, the lap page's
+  "Re-split this ride's laps…" opens the laps sheet (Distance or Time only), then asks, then saves
+  (lap-edit.js resplitSavedLaps: each lap's summary worked out again with the ride's own profile).
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.

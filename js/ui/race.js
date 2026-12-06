@@ -241,8 +241,21 @@ export function liveLapRace(ctx) {
   const key = `${rec.startedAt}|${mode}|${lap}|${laps.length}`;
   if (lapCache.key !== key) lapCache = { key, track: lapTrack(rec.streams, raced.startIdx, raced.endIdx) };
   const cur = laps[laps.length - 1];
-  const status = raceStatus(lapCache.track, lapTrack(rec.streams, cur.startIdx, null));
-  return status ? { status, lap, mode } : null;
+  const mine = lapTrack(rec.streams, cur.startIdx, null);
+  const status = raceStatus(lapCache.track, mine);
+  return status ? { status, lap, mode, ghost: lapCache.track, mine } : null;   // 2.15.0: the tracks for the picture
+}
+
+/**
+ * 2.15.0 the race as a picture: the ride race in progress (against a past ride) as raceFigureModel() needs it —
+ * the past ride's track (cut at the race distance), yours, and that distance — or null (no race, its ghost loading).
+ * @param {object} ctx
+ * @returns {{ ghost: object, mine: object, distanceM: number|null } | null}
+ */
+export function liveRaceTracks(ctx) {
+  const a = ctl?.ctx === ctx ? ctl.active : null;
+  if (!a?.ghost || a.startedAt !== ctx.recorder?.startedAt || !statusOf(a)) return null;
+  return { ghost: a.ghost, mine: a.mine, distanceM: a.race?.distanceM ?? null };
 }
 
 /**

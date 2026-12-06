@@ -4,7 +4,8 @@
 
 import { isNum } from '../core/format.js';
 import { sliceStreams, summarize } from './metrics.js';
-import { LAP_TRIGGERS } from './recorder.js';
+import { LAP_TRIGGERS, cleanLapRule } from '../core/lap-rule.js';
+import { alertCrossing } from './alerts.js';   // 2.15.0 the marks of a rule, as the auto lap finds them
 
 const add = (a, b) => (isNum(a) || isNum(b) ? (isNum(a) ? a : 0) + (isNum(b) ? b : 0) : undefined);
 
@@ -56,6 +57,72 @@ export function setSavedLapTrigger(ride, index, trigger) {
   const k = laps.findIndex((l) => l?.index === index);
   if (k < 1 || !LAP_TRIGGERS.includes(trigger)) return null;
   return laps.map((lap, j) => (j === k ? { ...lap, trigger } : lap));
+}
+
+/**
+ * Whether each sample is a moving second, as metrics.summarize() and ghost.movingTrack() count them: cadence ≥ 1 rpm;
+ * a ride without any cadence: power ≥ 1 W, then speed.
+ */
+function movingOf(streams) {
+  const col = (key) => (Array.isArray(streams?.[key]) ? streams[key] : []);
+  const any = (a) => a.some((v) => isNum(v));
+  const by = any(col('cadence')) ? col('cadence') : any(col('power')) ? col('power') : col('speed');
+  return (i) => isNum(by[i]) && by[i] >= 1;
+}
+
+/**
+ * 2.15.0 re-split: where the laps of a rule start in a ride's streams — the sample after the one that reaches each mark
+ * (k × the distance, or k × the moving time, from the ride start), exactly as the recorder's auto lap closes them.
+ * @param {object|null} streams
+ * @param {{ km?: number, min?: number }|null} rule
+ * @param {((i: number) => boolean)|null} [moving] whether sample i is a moving second (the recorder passes its own)
+ * @returns {number[]} the first samples of laps 2, 3 … (ascending; one may equal the sample count: an empty lap)
+ */
+export function lapSplits(streams, rule, moving = null) {
+  const r = cleanLapRule(rule);
+  const n = Array.isArray(streams?.t) ? streams.t.length : 0;
+  if (!r || (!r.km && !r.min) || !n) return [];
+  const cfg = { timeSec: r.min ? r.min * 60 : null, distanceM: r.km ? r.km * 1000 : null };
+  const dist = Array.isArray(streams.distance) ? streams.distance : [];
+  const isMoving = typeof moving === 'function' ? moving : movingOf(streams);
+  const out = [];
+  let mv = 0;
+  let d = 0;
+  for (let i = 0; i < n; i += 1) {
+    const prev = { movingSec: mv, distanceM: d };
+    if (isMoving(i)) mv += 1;
+    if (isNum(dist[i]) && dist[i] > d) d = dist[i];
+    const hit = alertCrossing(prev, { movingSec: mv, distanceM: d }, cfg);
+    if (hit.timeSec !== null || hit.distanceM !== null) out.push(i + 1);
+  }
+  return out;
+}
+
+/**
+ * 2.15.0: a saved ride's laps split again by a rule: lap 1 from the start, then one lap per mark, each with what
+ * started it and its summary worked out from the streams with the ride's own profile. Null without a rule (or none),
+ * or without streams.
+ * @param {{ summary?: object }} ride
+ * @param {object|null} streams
+ * @param {{ km?: number, min?: number }} rule
+ * @returns {object[]|null}
+ */
+export function resplitSavedLaps(ride, streams, rule) {
+  const r = cleanLapRule(rule);
+  const n = Array.isArray(streams?.t) ? streams.t.length : 0;
+  if (!r || (!r.km && !r.min) || !n) return null;
+  const starts = [0, ...lapSplits(streams, r).filter((b) => b < n)];
+  const startT = (b) => (b === 0 ? 0 : Math.round(streams.t[b - 1]) + 1);
+  const end = isNum(ride?.summary?.elapsedSec) ? ride.summary.elapsedSec : n;
+  const prof = savedProfile(ride);
+  const trigger = r.km ? 'distance' : 'time';
+  return starts.map((a, k) => {
+    const last = k + 1 === starts.length;
+    const b = last ? n : starts[k + 1];
+    const elapsedSec = Math.max(b - a, (last ? end : startT(b)) - startT(a));
+    return { index: k + 1, startIdx: a, endIdx: b, startT: startT(a), ...(k ? { trigger } : {}),
+      summary: summarize(sliceStreams(streams, a, b), prof, { elapsedSec }) };
+  });
 }
 
 /**

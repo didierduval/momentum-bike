@@ -7,7 +7,8 @@
 
 import { Emitter } from '../core/emitter.js';
 import { rideName } from '../core/format.js';
-import { cleanLapRule, nextLapRule } from '../core/lap-rule.js';   // 2.14.1 a ride's own laps
+import { LAP_TRIGGERS, cleanLapRule, nextLapRule } from '../core/lap-rule.js';   // 2.14.1 a ride's own laps
+import { lapSplits } from './lap-edit.js';   // 2.15.0 re-split the laps so far
 import {
   DEFAULT_SETTINGS, ageFromBirthYear, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
 } from '../core/settings.js';
@@ -354,11 +355,7 @@ function cleanStreams(raw) {
   return out;
 }
 
-/**
- * 2.13.6: what started a lap (stored on the lap it starts; lap 1 has none): a tap, the auto lap by distance or by
- * moving time, an alert that also starts a lap, or a workout step.
- */
-export const LAP_TRIGGERS = Object.freeze(['manual', 'distance', 'time', 'alert', 'step']);
+export { LAP_TRIGGERS } from '../core/lap-rule.js';   // 2.13.6: what started a lap
 
 function cleanLaps(raw, n) {
   const laps = (Array.isArray(raw) ? raw : [])
@@ -822,6 +819,30 @@ export class RideRecorder extends Emitter {
     ride.cfg = { ...ride.cfg, autoLapKm: r.km, autoLapMin: r.min };
     ride.version += 1;
     return true;
+  }
+
+  /**
+   * 2.15.0: re-split the ride so far with its auto lap as it is now: every lap from the ride start becomes a lap of
+   * that rule (k × its distance or moving time, as the auto lap closes them), the lap in progress the part after the
+   * last mark. Laps tapped, made by an alert or by a workout step are replaced.
+   * @returns {number|null} how many laps the ride has now, or null (no ride, or no auto lap to split by)
+   */
+  resplitLaps() {
+    const ride = this.#ride;
+    if (!ride || (this.#state !== 'riding' && this.#state !== 'paused')) return null;
+    const rule = cleanLapRule({ km: ride.cfg.autoLapKm, min: ride.cfg.autoLapMin });
+    if (!rule || (!rule.km && !rule.min)) return null;
+    const st = ride.streams;
+    const hasCadence = ride.cfg.hasCadence;
+    const starts = lapSplits(st, rule, (i) => isMoving(st.cadence[i], st.power[i], st.speed[i], hasCadence));
+    const trigger = rule.km ? 'distance' : 'time';
+    ride.laps = [{ index: 1, startIdx: 0, endIdx: null, startT: 0 },
+      ...starts.map((b, k) => ({ index: k + 2, startIdx: b, endIdx: null, startT: Math.round(st.t[b - 1]) + 1, trigger }))];
+    ride.laps.forEach((lap, k) => { lap.endIdx = k + 1 < ride.laps.length ? ride.laps[k + 1].startIdx : null; });
+    ride.closedLaps.clear();
+    ride.lapMoving = movingFrom(ride, ride.laps[ride.laps.length - 1].startIdx);
+    ride.version += 1;
+    return ride.laps.length;
   }
 
   /**

@@ -32,10 +32,11 @@ export function lapRuleText(rule, units = 'metric') {
  * @returns {(reason?: string) => void} close
  */
 export function openLapRuleSheet(ctx, { rule, setting, baseKind = 'setting', units = 'metric', live = false,
-  workout = false, onPick }) {
+  workout = false, resplit = false, onPick }) {
   const r = cleanLapRule(rule) ?? { km: 0, min: 0 };
   const L = LAP_RULE_LIMITS;
-  let mode = r.km ? 'dist' : r.min ? 'time' : 'off';
+  // 2.15.0 resplit: the value a saved ride's laps are split by (no Off, no fallback button)
+  let mode = r.km ? 'dist' : r.min ? 'time' : resplit ? 'dist' : 'off';
   let dist = r.km ? Math.min(L.dist.max, Math.max(L.dist.min, lapDistIn(r.km, units))) : 5;
   let time = r.min || 10;
   let close = () => {};
@@ -49,7 +50,7 @@ export function openLapRuleSheet(ctx, { rule, setting, baseKind = 'setting', uni
   const timeStep = numStepper({ value: time, min: L.time.min, max: L.time.max, step: L.time.step,
     unit: t('unit.min'), label: t('lapRule.stepper'), onChange: (v) => { time = v; refresh(); } });
   const seg = segControl({ label: t('lapRule.title'), value: mode,
-    options: ['off', 'dist', 'time'].map((v) => ({ value: v, label: t(`lapRule.${v}`) })),
+    options: (resplit ? ['dist', 'time'] : ['off', 'dist', 'time']).map((v) => ({ value: v, label: t(`lapRule.${v}`) })),
     onPick: (v) => { mode = v; refresh(); } });
 
   function refresh() {
@@ -62,19 +63,20 @@ export function openLapRuleSheet(ctx, { rule, setting, baseKind = 'setting', uni
   }
 
   const fromWorkout = baseKind === 'workout';
-  const lead = h('p', { class: 'sheet__lead' }, t(workout ? 'lapRule.leadWorkout' : live ? 'lapRule.leadLive' : fromWorkout ? 'lapRule.leadOverWorkout' : 'lapRule.lead'),
+  const lead = h('p', { class: 'sheet__lead' }, t(resplit ? 'lapRule.leadResplit' : workout ? 'lapRule.leadWorkout'
+    : live ? 'lapRule.leadLive' : fromWorkout ? 'lapRule.leadOverWorkout' : 'lapRule.lead'),
     ' ', t(fromWorkout ? 'lapRule.settingWorkout' : 'lapRule.setting', { what: lapRuleText(setting, units) }));
   const pick = (value) => {
     close('done');
     onPick?.(value);
   };
-  const useBtn = sameLapRule(r, setting) ? null
+  const useBtn = resplit || sameLapRule(r, setting) ? null
     : h('button', { class: 'btn btn--ghost', type: 'button', onClick: () => pick(null) },
       t(fromWorkout ? 'lapRule.useWorkout' : 'lapRule.useSetting'));
   const doneBtn = h('button', { class: 'btn btn--primary', type: 'button', onClick: () => pick(current()) },
     t('common.done'));
   refresh();
   close = dom.sheet([lead, seg.el, h('div', { class: 'lap-rule__value' }, distStep.el, timeStep.el), marks],
-    { title: t(workout ? 'lapRule.titleWorkout' : 'lapRule.title'), cls: 'sheet--lap-rule', actions: [useBtn, doneBtn].filter(Boolean) });
+    { title: t(resplit ? 'lapRule.titleResplit' : workout ? 'lapRule.titleWorkout' : 'lapRule.title'), cls: 'sheet--lap-rule', actions: [useBtn, doneBtn].filter(Boolean) });
   return close;
 }

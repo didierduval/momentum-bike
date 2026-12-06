@@ -20,7 +20,9 @@ import {
   openKnobPicker, openLapRaceSheet, openPausedSheet, openRideMenu, setLock, watchLink,
 } from '../live-sheets.js';
 import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workouts (UX §5.2.10, §7.24)
-import { createRaceChip, lapRaceModel, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
+import { createRaceChip, lapRaceModel, liveLapRace, liveRaceTracks, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
+import { nextRaceView, raceFigureModel } from '../../ride/race-view.js';   // 2.15.0 the race as a picture
+import { createRaceFigure } from '../race-figure.js';
 import { cleanMode, homeMode, modeStats, nextMode, tileFamily } from '../../ride/tile-modes.js';   // 2.14.0 averages on tap
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page
 import { baseLapRule, lapDistIn, lapNum } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
@@ -1396,12 +1398,20 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const racePick = h('button', { class: 'chip lapcard__pick', type: 'button', dataset: { fk: 'lap-race' } },
       dom.icon('flag'), raceText);
     const raceLine = h('p', { class: 'lapcard__race', hidden: true });
+    // 2.15.0 the race as a picture: the lap race in the lap card, a ride race in a card of its own; a tap shows the next
+    // picture (settings.ride.raceView, also in the Race each lap sheet)
+    const nextView = () => Promise.resolve(act(ctx, 'saveSettings',
+      { ride: { raceView: nextRaceView(ctx.settings?.ride?.raceView) } })).then(() => render(true));
+    const lapFig = createRaceFigure({ onTap: nextView });
+    const rideFig = createRaceFigure({ onTap: nextView });
+    const rideRace = h('section', { class: 'card racecard', hidden: true },
+      h('h3', { class: 'overline' }, t('raceFig.rideTitle')), rideFig.el);
     racePick.addEventListener('click', () => {
       track('lapRace', openLapRaceSheet(ctx));
     });
     const card = h('section', { class: 'lapcard card' }, h('header', { class: 'lapcard__head' }, lapTitle, lapStarted), lapTime,
       h('div', { class: 'lapcard__stats' }, sPower.el, sCad.el, sHr.el, sDist.el),
-      h('div', { class: 'lapcard__racing' }, racePick, raceLine));
+      h('div', { class: 'lapcard__racing' }, racePick, raceLine, lapFig.el));
     const headCells = tList('laps.col', { units: units() }).map((c) => h('th', null, c));
     const tbody = h('tbody');
     const table = h('table', { class: 'table table--laps', hidden: true }, h('thead', null, h('tr', null, headCells)), tbody);
@@ -1409,7 +1419,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     // 2.14.0 the lap page: every lap, delete one, change what started it (also a long press on the Lap button)
     const allBtn = h('button', { class: 'btn btn--ghost lapcard__all', type: 'button', onClick: () => openLaps() },
       t('lapPage.all'), dom.icon('chevron-right'));
-    const el = h('div', { class: 'ride__page', dataset: { page: 'laps' } }, h('div', { class: 'laps' }, card, allBtn, table, note));
+    const el = h('div', { class: 'ride__page', dataset: { page: 'laps' } }, h('div', { class: 'laps' }, rideRace, card, allBtn, table, note));
     let rowsSig = '';
     let currentCells = [];
 
@@ -1473,6 +1483,14 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         const aux = m?.aux ? m.aux.text ?? t(m.aux.key, m.aux.params ?? {}) : '';
         setText(raceLine, m ? [t(m.main.key, m.main.params), aux].filter(Boolean).join(' · ') : t('lapRace.wait'));
       }
+      const view = ctx.settings?.ride?.raceView ?? 'track';
+      const lr = mode !== 'off' ? liveLapRace(ctx) : null;
+      lapFig.update(lr ? raceFigureModel(lr.ghost, lr.mine) : null,
+        { view, units: e.units, other: lr ? t('laps.card', { n: lr.lap }) : '' });
+      const rt = liveRaceTracks(ctx);
+      const rm = rt ? raceFigureModel(rt.ghost, rt.mine, { distanceM: rt.distanceM }) : null;
+      show(rideRace, !!rm);
+      rideFig.update(rm, { view, units: e.units, other: t('raceFig.past'), whole: 'race' });
     }
 
     return { el, update };
@@ -1800,6 +1818,16 @@ function createLiveView(root, ctx, params = {}, remount = null) {
           track('lapRule', openLapRuleSheet(ctx, { rule: rec.autoLap, setting: base.rule, baseKind: base.kind,
             units: units(), live: true, onPick: (r) => { rec.setAutoLap?.(r ?? base.rule); render(true); } }));
         } },
+      // 2.15.0: re-split the laps so far with this ride's auto lap as it is now (after a change)
+      resplit: {
+        label: () => (rec.autoLap && (rec.autoLap.km || rec.autoLap.min) ? t('lapPage.resplit') : null),
+        run: async () => {
+          const ok = await dom.confirm({ title: t('lapPage.resplitTitle'),
+            body: t('lapPage.resplitBody', { what: lapRuleText(rec.autoLap, units()) }), okText: t('lapPage.resplitOk') });
+          if (ok) rec.resplitLaps?.();
+          render(true);
+        },
+      },
     }));
   }
 

@@ -50,7 +50,7 @@ export function lapCells(row, units = 'metric') {
  * @returns {(reason?: string) => void} close
  */
 export function openLapPage(ctx, { getLaps, units = () => 'metric', live = false, onDelete, onTrigger,
-  canDelete = true, race = null, rule = null } = {}) {
+  canDelete = true, race = null, rule = null, resplit = null } = {}) {
   const list = h('div', { class: 'lappage__list' });
   const raceText = h('span');
   const raceBtn = race ? h('button', { class: 'chip lapcard__pick lappage__race', type: 'button' }, dom.icon('flag'), raceText) : null;
@@ -58,6 +58,10 @@ export function openLapPage(ctx, { getLaps, units = () => 'metric', live = false
   const ruleText = h('span');
   const ruleBtn = rule ? h('button', { class: 'today__lap lappage__rule', type: 'button', 'aria-haspopup': 'dialog',
     onClick: () => rule.open() }, dom.icon('flag'), ruleText, h('span', { class: 'lappage__change' }, t('today.change'))) : null;
+  // 2.15.0: re-split the laps (live: with the ride's auto lap now; after the ride: a value to pick); the caller asks
+  const resplitText = h('span');
+  const resplitBtn = resplit ? h('button', { class: 'btn btn--ghost btn--sm lappage__resplit', type: 'button',
+    onClick: () => Promise.resolve(resplit.run()).then(() => { sig = ''; render(); }) }, dom.icon('refresh'), resplitText) : null;
   let cards = [];
   let sig = '';
   let timer = 0;
@@ -112,6 +116,11 @@ export function openLapPage(ctx, { getLaps, units = () => 'metric', live = false
       }
     }
     if (ruleBtn && ruleText.textContent !== rule.text()) ruleText.textContent = rule.text();
+    if (resplitBtn) {
+      const label = resplit.label();
+      resplitBtn.hidden = !label;
+      if (label && resplitText.textContent !== label) resplitText.textContent = label;
+    }
     if (raceBtn) {
       raceText.textContent = race.label();
       raceBtn.classList.toggle('is-on', race.on());
@@ -150,7 +159,7 @@ export function openLapPage(ctx, { getLaps, units = () => 'metric', live = false
   if (raceBtn) raceBtn.addEventListener('click', () => race.open());
   render();
   if (live) timer = setInterval(render, 1000);
-  close = dom.sheet([ruleBtn, raceBtn && h('div', { class: 'lappage__racing' }, raceBtn), lead, list].filter(Boolean),
+  close = dom.sheet([ruleBtn, resplitBtn, raceBtn && h('div', { class: 'lappage__racing' }, raceBtn), lead, list].filter(Boolean),
     // base: the trigger picker, the race sheet and the delete question open over it and come back to it
     { title: t('lapPage.title'), cls: 'sheet--laps', base: true, onClose: () => clearInterval(timer) });
   return close;

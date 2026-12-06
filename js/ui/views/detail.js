@@ -26,7 +26,9 @@ import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.j
 import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
 import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page (UX §7.56)
-import { mergeSavedLap, setSavedLapTrigger } from '../../ride/lap-edit.js';
+import { mergeSavedLap, resplitSavedLaps, setSavedLapTrigger } from '../../ride/lap-edit.js';
+import { settingLapRule } from '../../core/lap-rule.js';   // 2.15.0 re-split a saved ride's laps
+import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 
 /** Effort-rating chips (UX §5.4.2 item 6): Easy · Moderate · Hard · Very hard · All out. */
 export const RPE_VALUES = Object.freeze([2, 4, 6, 8, 10]);
@@ -1332,6 +1334,22 @@ class DetailView {
       canDelete: !!this.streams,
       onDelete: (i) => this.saveLaps(mergeSavedLap(this.ride, this.streams, i)),
       onTrigger: (i, v) => this.saveLaps(setSavedLapTrigger(this.ride, i, v)),
+      // 2.15.0: split the ride's laps again by a value picked in the laps sheet (asked first)
+      resplit: { label: () => (this.streams ? t('lapPage.resplitSaved') : null), run: () => this.resplitLaps() },
+    });
+  }
+
+  /** 2.15.0: pick a value, then split the saved ride's laps by it (after a question); resolves when done or dropped. */
+  resplitLaps() {
+    const setting = settingLapRule(this.ctx.settings);
+    return new Promise((resolve) => {
+      openLapRuleSheet(this.ctx, { rule: setting, setting, units: this.units, resplit: true, onPick: async (r) => {
+        const laps = resplitSavedLaps(this.ride, this.streams, r);
+        if (!laps) { resolve(false); return; }
+        const ok = await this.confirm({ title: t('lapPage.resplitTitle'), okText: t('lapPage.resplitOk'),
+          body: t('lapPage.resplitSavedBody', { n: laps.length, what: lapRuleText(r, this.units) }) });
+        resolve(ok ? await this.saveLaps(laps) : false);
+      } });
     });
   }
 

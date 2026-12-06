@@ -7,6 +7,12 @@
 
 import { KM_PER_MI, fmtDec, isNum } from './format.js';
 
+/**
+ * 2.13.6: what started a lap (stored on the lap it starts; lap 1 has none): a tap, the auto lap by distance or by
+ * moving time, an alert that also starts a lap, or a workout step. (Here since 2.15.0; recorder.js re-exports it.)
+ */
+export const LAP_TRIGGERS = Object.freeze(['manual', 'distance', 'time', 'alert', 'step']);
+
 /** The stepper's range: distance in the rider's unit (km or mi), time in minutes. */
 export const LAP_RULE_LIMITS = Object.freeze({
   dist: Object.freeze({ min: 0.5, max: 100, step: 0.5 }),
@@ -69,10 +75,11 @@ export function sameLapRule(a, b) {
   return Math.abs(x.km - y.km) < 1e-9 && x.min === y.min;
 }
 
-/** A rule's distance in the rider's unit, to the half (8.04672 km → 5 mi). */
+/** A rule's distance in the rider's unit, to the half (8.04672 km → 5 mi); below half a unit, to the tenth. */
 export function lapDistIn(km, units = 'metric') {
   const v = units === 'imperial' ? km / KM_PER_MI : km;
-  return Math.round(v * 2) / 2;
+  const half = Math.round(v * 2) / 2;
+  return half > 0 ? half : Math.round(v * 10) / 10;
 }
 
 /** A distance typed in the rider's unit back to km (5 mi → 8.04672). */

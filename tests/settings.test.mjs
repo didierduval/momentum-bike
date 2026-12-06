@@ -42,7 +42,7 @@ const V2_DEFAULTS = {
     week: [null, null, null, null, null, null, null],   // 2.4 My week (CONTRACT_CHANGES §1.8)
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false,
-    lapRace: 'off', lapNext: null },   // 2.10.0 race a lap (tests/rides-2-10.test.mjs); 2.14.1 the next ride's laps
+    lapRace: 'off', lapNext: null, raceView: 'track' },   // 2.10.0 race a lap (tests/rides-2-10.test.mjs); 2.14.1 the next ride's laps
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },   // beat: 1.3 (UX §7.24)
   alerts: { timeOn: false, timeMin: 10, distanceOn: false, distanceM: null, screen: true, sound: true, voice: false,
     vibrate: true, notify: false,   // 1.1 interval alerts (D15; tests/alerts.test.mjs validates them)
@@ -105,7 +105,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
         { type: 'bike', id: 'steady-30' }, { type: 'strength', id: 'sw-sam1' }, null],
     },
     ride: { autoStart: false, autoPause: true, autoLapKm: 8.04672, autoLapMin: 0, autoLock: true, lapRace: 'fastest',
-      lapNext: { km: 2.5, min: 0 } },
+      lapNext: { km: 2.5, min: 0 }, raceView: 'gap' },
     feedback: { sounds: false, haptics: false, voice: true, voiceEvery: 'lap', beat: true },
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true, timeLap: true, distanceLap: false, hrOn: true, hrBpm: 152 },

@@ -14,7 +14,7 @@ import { effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, valid
 import { slotMetricFor, swapLayout } from '../ride/slots.js';
 import { vibrate } from './feedback.js';
 import { floatingRow } from './floating-pip.js';   // 1.5 floating numbers: the ride menu's row (UX §7.33, D29)
-import { choiceGroup } from './controls.js';   // 2.10.0 race a lap: its three choices
+import { choiceGroup, segControl } from './controls.js';   // 2.10.0 race a lap: its three choices; 2.15.0 its picture
 
 /** Timings and thresholds of the paused sheet (UX §5.2.8, §7.4–7.6). */
 export const PAUSE_RULES = Object.freeze({
@@ -1122,6 +1122,11 @@ export function openLapRaceSheet(ctx) {
       act(ctx, 'saveSettings', { ride: { lapRace: v } });
       close('done');
     } });
-  close = dom.sheet([lead, g.el], { title: t('lapRace.title'), cls: 'sheet--lap-race' });
+  // 2.15.0: how the race is drawn on the Laps page (the track, two bars, the gap line); a tap there changes it too
+  const viewLabel = h('p', { class: 'sheet__lead', id: 'lap-race-view' }, t('raceFig.viewLabel'));
+  const views = segControl({ labelledBy: 'lap-race-view', value: ctx?.settings?.ride?.raceView ?? 'track',
+    options: ['track', 'bars', 'gap'].map((v) => ({ value: v, label: t(`raceFig.view.${v}`) })),
+    onPick: (v) => act(ctx, 'saveSettings', { ride: { raceView: v } }) });
+  close = dom.sheet([lead, g.el, viewLabel, views.el], { title: t('lapRace.title'), cls: 'sheet--lap-race' });
   return close;
 }

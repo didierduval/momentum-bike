@@ -57,7 +57,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
     week: [null, null, null, null, null, null, null],
   },
   // 2.10.0: lapRace 'off' | 'last' | 'fastest' — the lap in progress races the last or the fastest lap of the ride
-  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off', lapNext: null },
+  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off', lapNext: null, raceView: 'track' },
   // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
@@ -407,6 +407,9 @@ export function reminderTime(v) {
 /** 2.10.0: what the lap in progress races (settings.ride.lapRace). */
 export const LAP_RACES = Object.freeze(['off', 'last', 'fastest']);
 
+/** 2.15.0: how a race is drawn (settings.ride.raceView): the running track, two bars, or the gap line. */
+export const RACE_VIEWS = Object.freeze(['track', 'bars', 'gap']);
+
 function buildRide(r) {
   const D = DEFAULT_SETTINGS.ride;
   return {
@@ -417,6 +420,7 @@ function buildRide(r) {
     autoLock: bool(r.autoLock, D.autoLock),
     lapRace: oneOf(r.lapRace, LAP_RACES, D.lapRace),
     lapNext: cleanLapRule(r.lapNext),   // 2.14.1: null, or { km, min } for the next ride only
+    raceView: oneOf(r.raceView, RACE_VIEWS, D.raceView),   // 2.15.0 how the race is drawn
   };
 }
 

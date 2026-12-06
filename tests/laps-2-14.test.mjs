@@ -122,7 +122,7 @@ test('saved ride: deleting a lap joins it to the one before, numbers the rest do
 
 test('2.14.0 strings: every key in English, French and German', () => {
   const keys = Object.keys(EN).filter((k) => k.startsWith('lapPage.') || k.startsWith('tile.mode.') || k.startsWith('rel.r2140.'));
-  assert.equal(keys.length, 28);
+  assert.ok(keys.length >= 28, String(keys.length));   // 2.15.0 added the re-split ones
   for (const k of keys) {
     assert.equal(typeof FR[k], 'string', `fr ${k}`);
     assert.equal(typeof DE[k], 'string', `de ${k}`);

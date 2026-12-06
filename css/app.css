@@ -1154,6 +1154,36 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
 .lap-rule__value { display: flex; justify-content: center; margin: 14px 0 6px; }
 .lap-rule__value > [hidden] { display: none; }
 .lap-rule__marks { min-height: 2.6em; font-size: var(--fs-sm); color: var(--c-text-2); text-align: center; }
+.lappage__resplit { margin: 0 0 8px; }
+/* 2.15.0 the race as a picture: you in the brand colour, the lap (or ride) you race in the info colour */
+.lapcard__racing > .racefig { flex: 1 1 100%; }
+.racefig { width: 100%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.racefig__svg { display: block; width: 100%; height: auto; max-height: 170px; }
+.racefig__lane { fill: none; stroke: var(--c-surface-3); stroke-width: 16; }
+.racefig__arc { fill: none; stroke: var(--c-brand); stroke-width: 6; stroke-linecap: round; opacity: .55; }
+.racefig__line { stroke: var(--c-text-2); stroke-width: 2; }
+.racefig__dot { stroke: var(--c-surface-1); stroke-width: 2.5; }
+.racefig__dot--you { fill: var(--c-brand); }
+.racefig__dot--other { fill: var(--c-info); }
+.racefig__gap { fill: var(--c-text-1); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.racefig__pct, .racefig__axis { fill: var(--c-text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.racefig__zero { stroke: var(--c-line-strong); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.racefig__gapline { fill: none; stroke: var(--c-brand); stroke-width: 2.5; stroke-linejoin: round; }
+.racefig__legend { display: flex; justify-content: center; gap: 16px; margin-top: 6px; font-size: var(--fs-xs); color: var(--c-text-2); }
+.racefig__key::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.racefig__key--you::before { background: var(--c-brand); }
+.racefig__key--other::before { background: var(--c-info); }
+.racefig__bars { display: flex; flex-direction: column; gap: 8px; }
+.racefig__row { display: grid; grid-template-columns: minmax(0, 5.5em) minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.racefig__name { overflow: hidden; font-size: var(--fs-sm); color: var(--c-text-2); text-overflow: ellipsis; white-space: nowrap; }
+.racefig__bar { height: 12px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
+.racefig__fill { display: block; height: 100%; border-radius: inherit; }
+.racefig__fill--you { background: var(--c-brand); }
+.racefig__fill--other { background: var(--c-info); }
+.racefig__val { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.racefig__gaptext { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-bold); text-align: center; }
+.racefig:is([data-view="bars"], [data-view="gap"]) .racefig__legend { display: none; }
+.racecard .overline { margin-bottom: 8px; }
 
 /* ==========================================================================================================
    10. OVERLAYS (§3.8–3.11, §4.7): scrim, sheets, dialogs, toasts, banners; paused sheet, knob picker, explain
