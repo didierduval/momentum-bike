@@ -1144,6 +1144,16 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
 .tile.has-mode .tile__label { flex-wrap: wrap; row-gap: 2px; }
 .tile--sm.has-mode .tile__label > .ic { display: none; }
 [data-avg] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* 2.14.1 the laps of one ride: the Laps line in Today's ride and on the lap page, the sheet's stepper and marks */
+.today__lap { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap-min); margin: 4px 0 8px;
+  padding: 0; border: 0; background: none; color: var(--c-text-2); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
+.today__lap .ic { flex: none; width: 18px; height: 18px; }
+.today__lap-own { background: var(--c-brand-soft); color: var(--c-brand-text); }
+.lappage__rule { margin: 0 0 8px; }
+.lappage__change { margin-left: auto; color: var(--c-brand-text); font-weight: var(--fw-medium); }
+.lap-rule__value { display: flex; justify-content: center; margin: 14px 0 6px; }
+.lap-rule__value > [hidden] { display: none; }
+.lap-rule__marks { min-height: 2.6em; font-size: var(--fs-sm); color: var(--c-text-2); text-align: center; }
 
 /* ==========================================================================================================
    10. OVERLAYS (§3.8–3.11, §4.7): scrim, sheets, dialogs, toasts, banners; paused sheet, knob picker, explain

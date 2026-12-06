@@ -7,6 +7,7 @@
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
 
 import { KM_PER_MI } from './format.js';
+import { cleanLapRule } from './lap-rule.js';   // 2.14.1 the next ride's own laps (settings.ride.lapNext)
 import { WORKOUT_LIMITS, validateWorkout, workoutSec } from './workouts.js';
 
 /** Schema version written by mergeSettings(). */
@@ -56,7 +57,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
     week: [null, null, null, null, null, null, null],
   },
   // 2.10.0: lapRace 'off' | 'last' | 'fastest' — the lap in progress races the last or the fastest lap of the ride
-  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off' },
+  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off', lapNext: null },
   // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
@@ -193,6 +194,7 @@ export function patchSettings(current, patch, opts) {
     const merged = mergeDeep(deepClone(asObject(current)), p);
     if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'ride')) merged.goals.ride = deepClone(p.goals.ride);
     if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'race')) merged.goals.race = deepClone(p.goals.race);
+    if (isPlainObject(p.ride) && Object.hasOwn(p.ride, 'lapNext')) merged.ride.lapNext = deepClone(p.ride.lapNext);   // one value
     if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
       merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
     }
@@ -414,6 +416,7 @@ function buildRide(r) {
     autoLapMin: listed(r.autoLapMin, LIMITS.autoLapMin, D.autoLapMin),
     autoLock: bool(r.autoLock, D.autoLock),
     lapRace: oneOf(r.lapRace, LAP_RACES, D.lapRace),
+    lapNext: cleanLapRule(r.lapNext),   // 2.14.1: null, or { km, min } for the next ride only
   };
 }
 

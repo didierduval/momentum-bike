@@ -7,6 +7,7 @@
 
 import { Emitter } from '../core/emitter.js';
 import { rideName } from '../core/format.js';
+import { cleanLapRule, nextLapRule } from '../core/lap-rule.js';   // 2.14.1 a ride's own laps
 import {
   DEFAULT_SETTINGS, ageFromBirthYear, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
 } from '../core/settings.js';
@@ -801,6 +802,28 @@ export class RideRecorder extends Emitter {
     return true;
   }
 
+  /** 2.14.1: this ride's auto lap now ({ km, min }; both 0 = none), or null without a ride. */
+  get autoLap() {
+    const cfg = this.#ride?.cfg;
+    return cfg ? { km: cfg.autoLapKm ?? 0, min: cfg.autoLapMin ?? 0 } : null;
+  }
+
+  /**
+   * 2.14.1: change this ride's auto lap during the ride (the lap page): every `km`, every `min`, or none (both 0).
+   * Its marks still count from the ride start, so the next lap comes at the next multiple of the new value; the
+   * snapshot keeps it (rideSettings).
+   * @param {{ km?: number, min?: number }} rule
+   * @returns {boolean}
+   */
+  setAutoLap(rule) {
+    const ride = this.#ride;
+    const r = cleanLapRule(rule);
+    if (!ride || !r || (this.#state !== 'riding' && this.#state !== 'paused')) return false;
+    ride.cfg = { ...ride.cfg, autoLapKm: r.km, autoLapMin: r.min };
+    ride.version += 1;
+    return true;
+  }
+
   /**
    * 2.14.0 the lap page: change what started lap `index` (not lap 1) to one of LAP_TRIGGERS.
    * @param {number} index
@@ -1080,6 +1103,7 @@ export class RideRecorder extends Emitter {
     const primary = goal?.type === 'zone' && goal.by === 'hr' && !settings.display?.layout ? 'hr'
       : settings.display?.primary;
     const ride = obj(settings.ride);
+    const lapRule = nextLapRule(settings);   // 2.14.1: the ride's own laps (settings.ride.lapNext) or the setting
     const year = yearOf(at);
     const ftp = effectiveFtp(profile);
     return {
@@ -1095,8 +1119,8 @@ export class RideRecorder extends Emitter {
       sex: oneOf(profile.sex, ['male', 'female']),
       heightCm: posNum(profile.heightCm),
       autoPause: ride.autoPause !== false,
-      autoLapKm: posNum(ride.autoLapKm) ?? 0,
-      autoLapMin: posNum(ride.autoLapMin) ?? 0,
+      autoLapKm: lapRule.own ? lapRule.km : posNum(ride.autoLapKm) ?? 0,   // the setting as it was (both may be set)
+      autoLapMin: lapRule.own ? lapRule.min : posNum(ride.autoLapMin) ?? 0,
       device: this.#info ? { ...this.#info } : null,
       source: this.#isDemo(settings) ? 'sim' : 'bike',
     };

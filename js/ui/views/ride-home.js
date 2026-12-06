@@ -30,6 +30,8 @@ import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video ri
 import { mountWhatsNew } from '../whats-new.js';   // 2.0 what's new (UX §9.27, PLAN §4.10): its card fills a slot here
 import { isRide } from '../../core/activity.js';   // 2.0 (PLAN §3.10): "Last ride" counts rides only
 import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
+import { nextLapRule, sameLapRule, settingLapRule } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
+import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -576,7 +578,8 @@ function createHome(root, ctx, params) {
     // 1.4 race your past self (UX §5.1.5, §7.28): the "Race…" chip; a chosen race gets a line
     const race = raceToday(ctx, s.rides, { onOpen: () => track(openRaceSheet(ctx, { rides: s.rides })),
       onChange: () => { if (s.alive) renderToday(); } });
-    const key = JSON.stringify([opt, pressed, env.units, race.key, videoChipKey(ctx.settings)]);   // 1.5: + the Video… chip
+    const laps = nextLapRule(ctx.settings);   // 2.14.1: this ride's own laps, or the setting
+    const key = JSON.stringify([opt, pressed, env.units, race.key, videoChipKey(ctx.settings), laps]);   // 1.5: + the Video… chip
     if (key === s.todayKey) return;
     s.todayKey = key;
     const el = h('section', { class: 'card today' },
@@ -589,6 +592,10 @@ function createHome(root, ctx, params) {
       h('span', null, h('span', { class: 'today__opt-title' }, opt.title),
         opt.sub && h('span', { class: 'today__opt-sub' }, opt.sub))),
       race.line,
+      // 2.14.1 (UX §7.57): the laps of this ride — its own rule, or the setting of every ride
+      h('button', { class: 'today__lap', type: 'button', dataset: { fk: 'laps' }, 'aria-haspopup': 'dialog',
+        onClick: () => openLaps(laps, env.units) }, icon('flag'), h('span', null, lapRuleText(laps, env.units)),
+        laps.own && h('span', { class: 'tag today__lap-own' }, t('lapRule.own'))),
       h('div', { class: 'chips', role: 'group', 'aria-label': t('goalSheet.title') }, chips.map((c) => h('button', {
         class: 'chip', type: 'button', 'aria-pressed': String(c.id === pressed), dataset: { fk: `chip-${c.id}` },
         'aria-haspopup': c.goal ? null : 'dialog',
@@ -605,6 +612,17 @@ function createHome(root, ctx, params) {
     swapEl(todayEl, el);
     todayEl = el;
     revealChip(el.querySelector('.chip[aria-pressed="true"]'));
+  };
+  // 2.14.1: give the next ride its own laps (settings.ride.lapNext, cleared when it starts); the setting's own rule
+  // or "Use my setting" stores none
+  const openLaps = (laps, units) => {
+    const setting = settingLapRule(ctx.settings);
+    track(openLapRuleSheet(ctx, { rule: laps, setting, units, onPick: (r) => {
+      const lapNext = r && !sameLapRule(r, setting) ? r : null;
+      Promise.resolve(ctx.saveSettings?.({ ride: { lapNext } }))
+        .then(() => { if (s.alive) renderToday(); })
+        .catch((err) => console.error('[ride-home] laps', err));
+    } }));
   };
   // Scroll the chip row (not the page) so the selected chip is in view, e.g. "Zone…" at the end of the row.
   const revealChip = (chip) => {

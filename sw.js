@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.14.0';
+const VERSION = '2.14.1';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -64,6 +64,7 @@ const PRECACHE = [
   './js/ride/power-model.js',
   './js/ride/recorder.js',
   './js/ride/tile-modes.js',
+  './js/core/lap-rule.js',
   './js/ride/lap-edit.js',
   './js/ride/scenic.js',
   './js/ride/slots.js',
@@ -84,6 +85,7 @@ const PRECACHE = [
   './js/ui/sheets.js',
   './js/ui/live-sheets.js',
   './js/ui/lap-page.js',
+  './js/ui/lap-rule-sheet.js',
   './js/ui/home-cards.js',
   './js/ui/coach-card.js',
   './js/ui/reminders.js',

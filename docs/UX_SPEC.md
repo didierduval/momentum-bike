@@ -5776,6 +5776,19 @@ the route line, drawn by Momentum itself (no map library).
   (§2.10.0) is the chip at the top of the page.
 - `js/ui/lap-page.js`, `js/ride/lap-edit.js`, RideRecorder `mergeLap()` / `setLapTrigger()`; strings `lapPage.*`.
 
+### 7.57 The laps of one ride (2.14.1)
+
+- Settings › Bike rides › Auto lap stays the rule of every ride. A ride may have its own: **before it**, the Laps line
+  in Today's ride on Ride home ("Lap every 5 km", with a "this ride" tag when it is the ride's own); **during it**, the
+  line at the top of the lap page (hold Lap) with Change. Both open one sheet: Off · Distance · Time, a stepper (half
+  km or mi, 0.5–100; whole minutes, 1–120), the first marks ("Laps start at 2.5, 5, 7.5 km … of the ride"), Done, and
+  "Use my setting" when the ride's rule differs.
+- Before the ride the rule is settings.ride.lapNext (null, or { km, min }; picking the setting's own rule stores
+  null). The recorder freezes it in the ride's config when the ride starts and the app clears it then, so the next
+  ride starts from the setting again. During the ride RideRecorder.setAutoLap() changes the ride's config (kept by
+  the snapshot); the marks still count from the ride start, so the next lap comes at the next multiple of the new
+  value. `js/core/lap-rule.js` (pure), `js/ui/lap-rule-sheet.js`; strings `lapRule.*`.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.

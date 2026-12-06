@@ -1,0 +1,81 @@
+// 2.14.1 the laps of one ride (UX §7.57). Settings › Bike rides › Auto lap is the rule of every ride. Before a ride
+// (Ride home › the Laps line) and during it (the lap page) the rider may give this ride its own rule: off, every N km
+// (or mi) or every N min, any value in half kilometres / miles or whole minutes. Before the ride it is
+// settings.ride.lapNext — the next ride only: the app clears it once that ride starts, and the ride keeps it in its
+// frozen config (and its snapshot). During the ride RideRecorder.setAutoLap() changes it. The laps still fall on
+// marks counted from the ride start (2.13.6). Pure: no DOM.
+
+import { KM_PER_MI, fmtDec, isNum } from './format.js';
+
+/** The stepper's range: distance in the rider's unit (km or mi), time in minutes. */
+export const LAP_RULE_LIMITS = Object.freeze({
+  dist: Object.freeze({ min: 0.5, max: 100, step: 0.5 }),
+  time: Object.freeze({ min: 1, max: 120, step: 1 }),
+});
+
+/**
+ * A lap rule as stored: `{ km, min }` with at most one of them above 0 (both 0: no auto lap), or null (no rule of
+ * its own). A distance wins over a time; values are capped (200 km, 180 min), minutes whole.
+ * @param {unknown} raw
+ * @returns {{ km: number, min: number } | null}
+ */
+export function cleanLapRule(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const km = isNum(raw.km) && raw.km > 0 ? Math.min(raw.km, 200) : 0;
+  const min = isNum(raw.min) && raw.min > 0 ? Math.min(Math.max(1, Math.round(raw.min)), 180) : 0;
+  return km > 0 ? { km, min: 0 } : { km: 0, min };
+}
+
+/** The rider's setting for every ride (settings.ride.autoLapKm / autoLapMin) as a rule. */
+export function settingLapRule(settings) {
+  const r = settings?.ride ?? {};
+  return cleanLapRule({ km: r.autoLapKm, min: r.autoLapMin });
+}
+
+/**
+ * The rule the next ride starts with: its own (settings.ride.lapNext, `own: true`) or the rider's setting.
+ * @param {object|null} settings
+ * @returns {{ km: number, min: number, own: boolean }}
+ */
+export function nextLapRule(settings) {
+  const own = cleanLapRule(settings?.ride?.lapNext);
+  return own ? { ...own, own: true } : { ...settingLapRule(settings), own: false };
+}
+
+/** Two rules are the same (null = no auto lap). */
+export function sameLapRule(a, b) {
+  const x = cleanLapRule(a) ?? { km: 0, min: 0 };
+  const y = cleanLapRule(b) ?? { km: 0, min: 0 };
+  return Math.abs(x.km - y.km) < 1e-9 && x.min === y.min;
+}
+
+/** A rule's distance in the rider's unit, to the half (8.04672 km → 5 mi). */
+export function lapDistIn(km, units = 'metric') {
+  const v = units === 'imperial' ? km / KM_PER_MI : km;
+  return Math.round(v * 2) / 2;
+}
+
+/** A distance typed in the rider's unit back to km (5 mi → 8.04672). */
+export function lapDistKm(value, units = 'metric') {
+  return units === 'imperial' ? value * KM_PER_MI : value;
+}
+
+/** A lap distance or time as its words write it: "5", "2.5" (a decimal comma in French and German). */
+export function lapNum(v) {
+  return Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : fmtDec(v, 1);
+}
+
+/**
+ * The first marks of a rule, in its own unit (km/mi or min), for "Laps start at 2.5, 5, 7.5 km …"; [] without auto
+ * lap.
+ * @param {{ km: number, min: number }} rule
+ * @param {'metric'|'imperial'} [units]
+ * @param {number} [count]
+ * @returns {string[]}
+ */
+export function lapMarks(rule, units = 'metric', count = 3) {
+  const r = cleanLapRule(rule);
+  if (!r || (!r.km && !r.min)) return [];
+  const step = r.km ? lapDistIn(r.km, units) : r.min;
+  return Array.from({ length: count }, (_, i) => lapNum(step * (i + 1)));
+}

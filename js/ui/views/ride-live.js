@@ -23,6 +23,8 @@ import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workou
 import { createRaceChip, lapRaceModel, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
 import { cleanMode, homeMode, modeStats, nextMode, tileFamily } from '../../ride/tile-modes.js';   // 2.14.0 averages on tap
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page
+import { lapDistIn, lapNum, settingLapRule } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
+import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
 import { isActivationEvent, trackHistoryGestures } from '../back-guard.js';   // 2.0: moved there (D36)
 
@@ -448,9 +450,8 @@ export function lapStarts(laps) {
  */
 export function autoLapEvery({ autoLapMin = 0, autoLapKm = 0 } = {}, units = 'metric') {
   if (isNum(autoLapMin) && autoLapMin > 0) return t('goal.chip.time', { n: Math.round(autoLapMin) });
-  if (isNum(autoLapKm) && autoLapKm > 0) {
-    const n = units === 'imperial' ? Math.round(autoLapKm / 1.609344) : Math.round(autoLapKm);
-    return t('goal.chip.distance', { n, units });
+  if (isNum(autoLapKm) && autoLapKm > 0) {   // 2.14.1: any half km / mi ("2.5 km")
+    return t('goal.chip.distance', { n: lapNum(lapDistIn(autoLapKm, units)), units });
   }
   return null;
 }
@@ -672,6 +673,8 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   try { snap = rec.snapshot(); } catch { snap = null; }
   const frozen = frozenConfig(snap, ctx.settings);
   snap = null;
+  // 2.14.1: the ride's auto lap as it is now (the lap page may change it), else as frozen at the start
+  const lapCfg = () => { const a = rec.autoLap; return a ? { autoLapKm: a.km, autoLapMin: a.min } : frozen; };
   const sources = rec.sources ?? {};
   const slots = rec.slots ?? {};
   const startedAt = rec.startedAt;
@@ -1255,7 +1258,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       const a = fillZones(zp, caps.ftp ? st.powerZoneSecs : null, 'power');
       const b = fillZones(zh, caps.maxHr ? st.hrZoneSecs : null, 'hr');
       show(zonesEl, a || b);
-      const every = autoLapEvery(frozen, e.units);
+      const every = autoLapEvery(lapCfg(), e.units);   // 2.14.1: as changed during the ride
       // 1.3 guided workouts: a workout's steps start laps (2.13.6: and the auto lap still runs)
       setText(lapsHead.meta, st.workout ? (every ? t('wo.lapsAuto', { every }) : t('wo.laps'))
         : every ? t('nums.lapsAuto', { every }) : t('nums.lapsManual'));
@@ -1455,7 +1458,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         }
         rows[0]?.cells.forEach((c, i) => setText(currentCells[i], c));
       }
-      const every = autoLapEvery(frozen, e.units);
+      const every = autoLapEvery(lapCfg(), e.units);   // 2.14.1: as changed during the ride
       // 1.3 guided workouts: a workout's steps start laps (2.13.6: and the auto lap still runs)
       setText(note, st.workout ? (every ? t('wo.lapsAuto', { every }) : t('wo.laps'))
         : every ? t('laps.autoNote', { every }) : t('laps.manualNote'));
@@ -1790,6 +1793,11 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       onTrigger: (i, v) => { const ok = rec.setLapTrigger?.(i, v) ?? false; render(true); return ok; },
       race: { label: () => t(`lapRace.pick.${pick()}`), on: () => pick() !== 'off',
         open: () => track('lapRace', openLapRaceSheet(ctx)) },
+      // 2.14.1: this ride's auto lap, changed for this ride only (the next lap comes at the next mark)
+      rule: { text: () => lapRuleText(rec.autoLap, units()),
+        open: () => track('lapRule', openLapRuleSheet(ctx, { rule: rec.autoLap, setting: settingLapRule(ctx.settings),
+          units: units(), live: true,
+          onPick: (r) => { rec.setAutoLap?.(r ?? settingLapRule(ctx.settings)); render(true); } })) },
     }));
   }
 

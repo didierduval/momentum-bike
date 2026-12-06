@@ -59,7 +59,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.14.0';
+export const APP_VERSION = '2.14.1';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1956,6 +1956,11 @@ function onRideState(p) {
 /** A new ride (auto-start or Start ride): records for live PRs, cue context, the old resume window ends. */
 function onRideStart() {
   clearLastFinished();
+  // 2.14.1: the laps set for this ride on Ride home are the ride's own now (frozen in it); the next ride starts
+  // from Settings › Bike rides › Auto lap again
+  if (ctx.settings?.ride?.lapNext) {
+    Promise.resolve().then(() => ctx.saveSettings({ ride: { lapNext: null } })).catch((err) => console.error('[app] lap rule', err));
+  }
   undoDiscard = null;
   carry = null;
   recorder.setRecords(ctx.records?.bests ?? null);
