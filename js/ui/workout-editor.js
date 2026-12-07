@@ -240,12 +240,13 @@ const viewHead = (backLabel, title, onBack) => {
  * `save` (a caller's own, which reports a failed save) or ctx.saveSettings. "Ride" makes the workout the next ride's
  * goal (ctx.setGoal, so the recorder takes it at once) and goes to Ride home.
  * @param {object} ctx app context: settings, saveSettings, setGoal, ui, router, events, recorder
- * @param {{ save?: (patch: object) => any, startNew?: boolean }} [deps] startNew (2.1, [+] New › Bike workout): open
- *   on the editor with a new workout, as the list's New workout does — unless a draft the app put aside comes back,
- *   or the list is full (the list then says so)
+ * @param {{ save?: (patch: object) => any, startNew?: boolean, editId?: string|null }} [deps] startNew (2.1, [+] New ›
+ *   Bike workout): open on the editor with a new workout, as the list's New workout does — unless a draft the app put
+ *   aside comes back, or the list is full (the list then says so); editId (2.17.0, a session part's "Edit this
+ *   workout"): open on the editor of that workout of yours
  * @returns {() => void} close everything (the Workouts view calls it when it goes; an unsaved draft is kept)
  */
-export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
+export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId = null } = {}) {
   const S = () => ctx.settings ?? {};
   const units = () => (S().units === 'imperial' ? 'imperial' : 'metric');   // 2.14.2 the laps row
   const mine = () => (Array.isArray(S().training?.custom) ? S().training.custom : []);
@@ -942,6 +943,12 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false } = {}) {
     startDraft(D.blankDraft(), true);
     showEditor(null);
     openBase(nameInput);
+  } else if (editId && mine().some((w) => w.id === editId)) {
+    // 2.17.0: a session part's "Edit this workout": the editor at once, on that workout; its Back leads to the list
+    renderList();
+    startDraft(D.draftOf(mine().find((w) => w.id === editId), rider()), false);
+    showEditor(null);
+    openBase(ed.head.heading);
   } else {
     renderList();
     show('list');

@@ -3103,6 +3103,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2170.1': 'Touche une partie d’un enchaînement pour la changer : les mêmes types et listes qu’Ajouter une partie, déjà remplis (une autre séance, une autre durée, marcher ou courir…). « Modifier cette séance » ouvre ta séance dans l’éditeur et te ramène ici ; une séance de la bibliothèque propose « Modifier une copie », et ta copie prend la place de la partie. « Retirer cette partie » est là aussi, avec Annuler.',
+  'rel.r2170.2': 'Les noms des parties ont plus de place sur la page de l’enchaînement : monter et descendre restent sur la ligne.',
   'rel.r2160.1': 'Un enchaînement peut contenir de la marche, de la course ou du vélo dehors : Ajouter une partie › Dehors, puis choisis l’activité et la durée. « Aller dehors » ouvre l’écran GPS avec l’activité choisie ; Momentum te dit quand le temps est écoulé, et la sortie que tu enregistres compte comme cette partie.',
   'rel.r2160.2': 'Ajouter une partie demande d’abord le type : Renfo, Étirements, Yoga, Pilates, Vélo ou Dehors. Les listes des plans rangent les séances d’étirements, de yoga et de Pilates dans leurs propres groupes.',
   'rel.r2150.1': 'Ta course contre un tour, et contre une sortie passée, en image sur la page Tours : une piste d’athlétisme dont un tour est le tour que tu affrontes (toi et lui en deux couleurs), deux barres, ou la courbe de l’écart. Touche l’image pour changer, ou choisis dans ⋯ › Course à chaque tour.',
@@ -3442,6 +3444,17 @@ export const STRINGS = Object.freeze({
   'combo.out.reached': '{n} min faites · termine quand tu veux',
   'combo.out.say': '{n} minutes. Cette partie de ton enchaînement est faite. Termine quand tu veux.',
   'combo.share.outdoor': 'Dehors',
+  // 2.17.0: a part's sheet — edit its workout, change it, remove it (UX §7.47)
+  'combo.tapHint': 'Touche une partie pour la changer ou modifier sa séance.',
+  'combo.part.title': 'Partie {n}',
+  'combo.part.edit': 'Modifier cette séance',
+  'combo.part.editCopy': 'Modifier une copie',
+  'combo.part.copyNote': 'Les séances de la bibliothèque restent telles quelles : une fois ta copie enregistrée, cette partie l’utilise.',
+  'combo.part.editNote': 'Tes changements valent aussi partout où tu utilises cette séance.',
+  'combo.part.swap': 'Ou change cette partie',
+  'combo.part.remove': 'Retirer cette partie',
+  'combo.part.removed': 'Partie retirée.',
+  'combo.part.copied': 'La partie {n} utilise maintenant {name}.',
   // ── end 2.4 · H2 ──
   // Namespaces in 2.5:
   //   H1   sprog.

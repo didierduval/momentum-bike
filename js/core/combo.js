@@ -153,6 +153,27 @@ export function putCombo(list, combo) {
 }
 
 /**
+ * A session with one part changed (2.17.0, the part sheet's Save and "Edit a copy"): part `index` becomes `part`
+ * (validated; an index or a part that is not valid leaves the session as it was). `only`, when given, must be the
+ * part now in that place (a part changed meanwhile is left alone).
+ * @param {Combo} combo
+ * @param {number} index
+ * @param {Part} part
+ * @param {{ only?: Part|null }} [opts]
+ * @returns {{ combo: Combo, changed: boolean }}
+ */
+export function setPart(combo, index, part, { only = null } = {}) {
+  const c = validateCombo(combo);
+  const p = validatePart(part);
+  if (!c || !p || !Number.isInteger(index) || index < 0 || index >= c.parts.length) return { combo: c ?? combo, changed: false };
+  if (only && JSON.stringify(validatePart(only)) !== JSON.stringify(c.parts[index])) return { combo: c, changed: false };
+  if (JSON.stringify(c.parts[index]) === JSON.stringify(p)) return { combo: c, changed: false };
+  const parts = [...c.parts];
+  parts[index] = p;
+  return { combo: { ...c, parts }, changed: true };
+}
+
+/**
  * A part moved one place up (-1) or down (+1); the same list when it cannot move.
  * @param {Part[]} parts
  * @param {number} index

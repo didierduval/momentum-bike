@@ -3103,6 +3103,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2170.1': 'Tippe auf einen Teil eines Kombi-Trainings, um ihn zu ändern: dieselben Arten und Listen wie bei „Teil hinzufügen“, schon ausgefüllt (ein anderes Workout, eine andere Dauer, gehen oder laufen …). „Dieses Workout bearbeiten“ öffnet dein Workout im Editor und bringt dich zurück; ein Workout aus der Bibliothek bietet „Eine Kopie bearbeiten“, und deine Kopie tritt an die Stelle des Teils. „Diesen Teil entfernen“ gibt es auch, mit Rückgängig.',
+  'rel.r2170.2': 'Die Namen der Teile haben mehr Platz auf der Seite des Kombi-Trainings: Nach oben und nach unten bleiben in der Zeile.',
   'rel.r2160.1': 'Ein Kombi-Training kann draußen gehen, laufen oder Rad fahren enthalten: Teil hinzufügen › Draußen, dann Aktivität und Dauer wählen. „Nach draußen“ öffnet den GPS-Bildschirm mit der gewählten Aktivität; Momentum sagt dir, wann die Zeit um ist, und die Runde, die du speicherst, zählt als dieser Teil.',
   'rel.r2160.2': 'Teil hinzufügen fragt jetzt zuerst nach der Art: Kraft, Dehnen, Yoga, Pilates, Bike oder Draußen. Die Auswahl in Plänen zeigt Dehn-, Yoga- und Pilates-Workouts in eigenen Gruppen.',
   'rel.r2150.1': 'Dein Rennen gegen eine Runde, und gegen eine frühere Fahrt, als Bild auf der Seite Runden: eine Laufbahn, deren eine Runde die Runde ist, gegen die du fährst (du und sie in zwei Farben), zwei Balken oder die Abstandslinie. Tippe auf das Bild zum Wechseln oder wähle unter ⋯ › Rennen gegen eine Runde.',
@@ -3442,6 +3444,17 @@ export const STRINGS = Object.freeze({
   'combo.out.reached': '{n} min geschafft · beende, wann du willst',
   'combo.out.say': '{n} Minuten. Dieser Teil deines Kombi-Trainings ist geschafft. Beende, wann du willst.',
   'combo.share.outdoor': 'Draußen',
+  // 2.17.0: a part's sheet — edit its workout, change it, remove it (UX §7.47)
+  'combo.tapHint': 'Tippe auf einen Teil, um ihn zu ändern oder sein Workout zu bearbeiten.',
+  'combo.part.title': 'Teil {n}',
+  'combo.part.edit': 'Dieses Workout bearbeiten',
+  'combo.part.editCopy': 'Eine Kopie bearbeiten',
+  'combo.part.copyNote': 'Workouts aus der Bibliothek bleiben, wie sie sind: Sobald du deine Kopie speicherst, nutzt dieser Teil sie.',
+  'combo.part.editNote': 'Deine Änderungen gelten auch überall sonst, wo du dieses Workout nutzt.',
+  'combo.part.swap': 'Oder ändere diesen Teil',
+  'combo.part.remove': 'Diesen Teil entfernen',
+  'combo.part.removed': 'Teil entfernt.',
+  'combo.part.copied': 'Teil {n} nutzt jetzt {name}.',
   // ── end 2.4 · H2 ──
   // Namespaces in 2.5:
   //   H1   sprog.

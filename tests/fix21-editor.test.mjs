@@ -463,7 +463,7 @@ test('E3, R4, E5, E12: Save\'s line in view, a refused write\'s own message, Und
   assert.ok(has(src, "this.dismissUndo = typeof dismiss === 'function' ? dismiss : null;"));
   assert.equal(count(src, 'this.dropUndo();'), 3, 'a new toast, exit(), destroy()');
   // E12: Add to a workout… saves to the workout page, in the editor's place
-  assert.ok(has(src, 'const toPage = !draft.id || !!this.route.add;'));
+  assert.ok(has(src, 'const toPage = !forPart && (!draft.id || !!this.route.add);'));   // 2.17.0 a session part's copy
 });
 
 // ---- R9, decision 5: the copy and the comments -------------------------------------------------------------------

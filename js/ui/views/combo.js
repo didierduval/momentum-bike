@@ -2,22 +2,26 @@
 // "About 34 min · 2 parts", PARTS — each part a row with move up, move down and remove — "+ Add part" (2.16.0: a sheet
 // that asks the kind first — Strength · Stretch · Yoga · Pilates · Bike · Outside — then that kind's workouts, a ride
 // or bike workout, or a walk, run or ride outside and its time; no Bike without the bike), and Start
-// session, which runs the parts in order (../combo-run.js). A session that cannot start says why: fewer than 2 parts,
+// session, which runs the parts in order (../combo-run.js). 2.17.0: a part is tapped to open its sheet — Edit this
+// workout (yours: the editor, back here on Save; a library one: Edit a copy, which then takes the part's place),
+// "Or change this part" with the same kind chips and fields as Add part, filled in, and Remove this part (with
+// Undo); the row keeps move up and move down. A session that cannot start says why: fewer than 2 parts,
 // a workout no longer there, "Needs the bike", over 4 hours. The ⋯ menu: Share and QR code (2.4.4), Duplicate, Delete
 // (with Undo). Rules and
 // checks: js/core/combo.js. Writes go through ctx.library.update (kv 'library'.combos).
 
 import { t } from '../strings.js';
 import {
-  COMBO_LIMITS, COMBO_RIDE_MINUTES, cleanComboName, duplicateCombo, movePart, putCombo, sessionStretches, stretchWorkout,
-  validateCombo, validateOutdoorPart, validatePart,
+  COMBO_LIMITS, COMBO_RIDE_MINUTES, cleanComboName, duplicateCombo, movePart, putCombo, sessionStretches, setPart,
+  stretchWorkout, validateCombo, validateOutdoorPart, validatePart,
 } from '../../core/combo.js';
+import { strengthWorkoutById } from '../../core/strength-library.js';
 import { SPORTS, sportOf } from '../../outdoor/geo.js';
 import { newStrengthId } from '../../core/strength.js';
 import { isFull, putWorkout, uniqueName } from '../../core/strength-draft.js';
-import { itemOfValue } from '../../core/my-plans.js';
+import { itemOfValue, itemValue } from '../../core/my-plans.js';
 import { bikeChoices, bikeOn, strengthChoices } from '../up-next.js';
-import { combosOf, estimateText, partIcon, partMeta, partName, statusOf } from '../combo-run.js';
+import { combosOf, estimateText, partIcon, partKind, partMeta, partName, statusOf } from '../combo-run.js';
 
 let current = null;
 
@@ -101,19 +105,19 @@ class ComboView {
     const last = status.parts.length - 1;
     const iconBtn = (fk, name, label, onClick, disabled = false) => h('button', { class: 'icon-btn icon-btn--sm',
       type: 'button', 'aria-label': label, disabled: disabled || null, dataset: { fk }, onClick }, this.icon(name));
-    const rows = status.parts.map((p, i) => {
-      const name = p.blocked ? partName({ ...p.part, workout: null }) : partName({ item: p.part, workout: p.workout });
-      return h('li', { class: 'list-row list-row--static combo-part', dataset: { fk: `combo-part-${i}` } },
-        h('span', { class: 'combo-part__n u-num', 'aria-hidden': 'true' }, String(i + 1)),
-        this.icon(partIcon(p), 'list-row__ic'),
-        h('span', { class: 'list-row__main' },
-          h('span', { class: 'list-row__title' }, p.blocked === 'gone' ? t('combo.gone') : name),
-          h('span', { class: ['list-row__sub', p.blocked && 'combo-part__warn'] }, partMeta(ctx, p))),
-        h('span', { class: 'combo-part__acts' },
-          iconBtn(`combo-up-${i}`, 'arrow-up', t('combo.up', { n: i + 1 }), () => this.move(i, -1), i === 0),
-          iconBtn(`combo-down-${i}`, 'arrow-down', t('combo.down', { n: i + 1 }), () => this.move(i, 1), i === last),
-          iconBtn(`combo-remove-${i}`, 'close', t('combo.remove', { n: i + 1 }), () => this.removePart(i))));
-    });
+    // 2.17.0: the part itself is a button (its sheet: edit, change, remove); move up and move down stay on the row
+    const rows = status.parts.map((p, i) => h('li', { class: 'list-row list-row--static combo-part',
+      dataset: { fk: `combo-part-${i}` } },
+    h('button', { class: 'combo-part__open', type: 'button', 'aria-haspopup': 'dialog', dataset: { fk: `combo-open-${i}` },
+      onClick: () => this.openPart(i) },
+    h('span', { class: 'combo-part__n u-num', 'aria-hidden': 'true' }, String(i + 1)),
+    this.icon(partIcon(p), 'list-row__ic'),
+    h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__title' }, p.blocked === 'gone' ? t('combo.gone') : this.nameOf(p)),
+      h('span', { class: ['list-row__sub', p.blocked && 'combo-part__warn'] }, partMeta(ctx, p)))),
+    h('span', { class: 'combo-part__acts' },
+      iconBtn(`combo-up-${i}`, 'arrow-up', t('combo.up', { n: i + 1 }), () => this.move(i, -1), i === 0),
+      iconBtn(`combo-down-${i}`, 'arrow-down', t('combo.down', { n: i + 1 }), () => this.move(i, 1), i === last))));
     const full = combo.parts.length >= COMBO_LIMITS.parts;
     const running = ctx.combo?.active === true;
     const canStart = !status.why && !running;
@@ -129,6 +133,7 @@ class ComboView {
         rows.length ? h('ol', { class: 'list combo-parts' }, rows)
           : h('p', { class: 'wt-empty' }, t(ctx.settings?.activities?.bike === false ? 'combo.noPartsNoBike'
             : 'combo.noParts')),
+        rows.length > 0 && h('p', { class: 'combo-hint', dataset: { fk: 'combo-hint' } }, t('combo.tapHint')),
         full ? h('p', { class: 'dq' }, this.icon('info'), h('span', null, t('combo.partsFull')))
           : h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'combo-add' },
             onClick: () => this.openAdd() }, this.icon('plus'), t('combo.add'))),
@@ -224,20 +229,72 @@ class ComboView {
     this.save((c) => { c.parts = movePart(c.parts, i, by); });
   }
 
-  removePart(i) {
-    this.save((c) => { c.parts = c.parts.filter((_, j) => j !== i); });
+  /** A part's name on its row and sheet: a "·" in it never starts a line (a no-break space before it). */
+  nameOf(live) {
+    const name = live?.blocked ? partName({ ...live.part, workout: null })
+      : partName({ item: live?.part, workout: live?.workout ?? null });
+    return String(name ?? '').replace(/ · /g, ' · ');
+  }
+
+  /** Remove part i (2.17.0: from its sheet), with Undo. */
+  async removePart(i) {
+    const removed = this.combo()?.parts?.[i] ?? null;
+    if (!removed || !(await this.save((c) => { c.parts = c.parts.filter((_, j) => j !== i); }))) return;
+    this.ctx.ui?.toast?.(t('combo.part.removed'), { action: { label: t('common.undo'), onClick: () => {
+      this.save((c) => { if (c.parts.length < COMBO_LIMITS.parts) c.parts.splice(Math.min(i, c.parts.length), 0, removed); });
+    } } });
+  }
+
+  /** "+ Add part" (2.16.0). */
+  openAdd() { return this.openPartSheet(null); }
+
+  /** 2.17.0: part i's sheet — edit its workout, change it, remove it. */
+  openPart(i) { return this.openPartSheet(i); }
+
+  /**
+   * What "Edit this workout" does for a part (2.17.0), or null: your strength workout opens in the editor (Save steps
+   * back here); a library one is "Edit a copy" (the editor on a copy; its Save also puts the copy in this part); your
+   * bike workout opens My bike workouts on its editor. Rides, outdoor parts and library bike workouts have none.
+   * @returns {{ label: string, note: string, go: () => void }|null}
+   */
+  editOf(index, live) {
+    const ctx = this.ctx;
+    const p = live?.part;
+    if (!p || live.blocked) return null;
+    if (p.type === 'strength') {
+      const library = !!strengthWorkoutById(p.id);
+      return { label: library ? 'combo.part.editCopy' : 'combo.part.edit',
+        note: library ? 'combo.part.copyNote' : 'combo.part.editNote',
+        go: () => ctx.router.go(library ? `#/edit/new?kind=strength&from=${encodeURIComponent(p.id)}&combo=${
+          encodeURIComponent(this.id)}&part=${index}` : `#/edit/${encodeURIComponent(p.id)}`) };
+    }
+    const custom = Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : [];
+    if (p.type === 'bike' && custom.some((w) => w?.id === p.id)) {
+      return { label: 'combo.part.edit', note: 'combo.part.editNote',
+        go: () => import('../workout-editor.js').then((m) => this.track(m.openMyWorkouts(ctx, { editId: p.id })))
+          .catch((err) => console.warn('[session] bike editor not loaded', err)) };
+    }
+    return null;
   }
 
   /**
-   * "+ Add part" (2.16.0): the kind first — Strength · Stretch · Yoga · Pilates · Bike · Outside (no Bike without the
-   * bike) — then what of that kind: one of its workouts (built-in, then yours), a ride or bike workout, or a walk, run
-   * or ride outside and how long. Added at the end; the kind chosen is kept for the next Add part of this page.
+   * The part sheet. Add part (index null; 2.16.0): the kind first — Strength · Stretch · Yoga · Pilates · Bike ·
+   * Outside (no Bike without the bike) — then what of that kind: one of its workouts (built-in, then yours), a ride or
+   * bike workout, or a walk, run or ride outside and how long; added at the end; the kind chosen is kept for the next
+   * Add part of this page. A part (2.17.0): the part as it is, Edit this workout (editOf), "Or change this part" with
+   * the same chips and fields filled in from the part (Save puts the new part in its place), and Remove this part.
+   * @param {number|null} index
    */
-  openAdd() {
+  openPartSheet(index) {
     const { h } = this;
     const ctx = this.ctx;
+    const editing = Number.isInteger(index);
+    const live = editing ? statusOf(ctx, this.combo()).parts[index] ?? null : null;
+    if (editing && !live) return null;
+    const now = live?.part ?? null;   // the part as it stands (editing)
     const kinds = ADD_KINDS.filter((k) => k !== 'bike' || bikeOn(ctx));
-    if (!kinds.includes(this.addKind)) this.addKind = kinds[0];
+    const nowKind = live && live.blocked !== 'gone' ? partKind(live) : null;
+    let kind = nowKind && kinds.includes(nowKind) ? nowKind : kinds.includes(this.addKind) ? this.addKind : kinds[0];
     const workouts = strengthChoices(ctx);
     const slot = h('div', { class: 'combo-addslot' });
     const err = h('p', { class: 'field__error', role: 'alert' });
@@ -247,61 +304,96 @@ class ComboView {
       h('label', { class: 'field__label', for: id }, t(labelKey)), control);
     const select = (id, options) => h('select', { class: 'input', id, dataset: { fk: id } }, options);
     const option = (value, label, selected = false) => h('option', { value, selected: selected || null }, label);
+    const withNow = (list, n) => (Number.isFinite(n) && n > 0 && !list.includes(n) ? [...list, n].sort((a, b) => a - b)
+      : list);
     const chips = h('div', { class: 'chips combo-kinds', role: 'group', 'aria-label': t('combo.f.kind') },
       kinds.map((k) => h('button', { class: 'chip', type: 'button', 'aria-pressed': 'false',
         dataset: { fk: `combo-kind-${k}`, kind: k }, onClick: () => show(k) }, t(`combo.k.${k}`))));
-    const show = (kind) => {
-      this.addKind = kind;
+    const show = (k) => {
+      kind = k;
+      if (!editing) this.addKind = k;
       err.hidden = true;
-      for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.kind === kind));
-      if (WORKOUT_KINDS.has(kind)) {
-        const of = workouts.filter((w) => w.style === kind);
+      for (const b of chips.children) b.setAttribute('aria-pressed', String(b.dataset.kind === k));
+      const nowValue = now ? itemValue(now) : '';
+      if (WORKOUT_KINDS.has(k)) {
+        const of = workouts.filter((w) => w.style === k);
         if (!of.length) {
           pick = () => null;
           slot.replaceChildren(h('p', { class: 'dq', dataset: { fk: 'combo-none' } }, this.icon('info'),
             h('span', null, t('combo.none'))));
           return;
         }
-        const sel = select('combo-what', of.map((w) => option(`s:${w.id}`, w.name)));
+        const sel = select('combo-what', of.map((w) => option(`s:${w.id}`, w.name, `s:${w.id}` === nowValue)));
         pick = () => itemOfValue(sel.value);
         slot.replaceChildren(field('combo-what', 'combo.f.workout', sel));
-      } else if (kind === 'bike') {
+      } else if (k === 'bike') {
         const bikes = bikeChoices(ctx);
+        const rideNow = now?.type === 'ride' ? now.sec / 60 : null;
+        const pickRide = (n) => (now ? `r:${n * 60}` === nowValue : n === 30);
         const sel = select('combo-what', [
           h('optgroup', { label: t('myplan.group.ride') },
-            COMBO_RIDE_MINUTES.map((n) => option(`r:${n * 60}`, t('myplan.ride', { n }), n === 30))),
+            withNow(COMBO_RIDE_MINUTES, rideNow).map((n) => option(`r:${n * 60}`, t('myplan.ride', { n }), pickRide(n)))),
           bikes.length > 0 && h('optgroup', { label: t('myplan.group.bike') },
-            bikes.map((w) => option(`b:${w.id}`, w.name || w.id)))]);
+            bikes.map((w) => option(`b:${w.id}`, w.name || w.id, `b:${w.id}` === nowValue)))]);
         pick = () => itemOfValue(sel.value);
         slot.replaceChildren(field('combo-what', 'combo.f.ride', sel));
       } else {
-        const sport = select('combo-sport', SPORTS.map((sp) => option(sp, t(`combo.out.pick.${sp}`), sp === lastSport())));
-        const min = select('combo-min', OUTDOOR_MINUTES.map((n) => option(String(n), t('combo.min', { n }),
-          n === OUTDOOR_DEFAULT_MIN)));
+        const out = now?.type === 'outdoor' ? now : null;
+        const minNow = out ? out.sec / 60 : null;
+        const sport = select('combo-sport', SPORTS.map((sp) => option(sp, t(`combo.out.pick.${sp}`),
+          sp === (out?.sport ?? lastSport()))));
+        const min = select('combo-min', withNow(OUTDOOR_MINUTES, minNow).map((n) => option(String(n),
+          t('combo.min', { n }), n === (minNow ?? OUTDOOR_DEFAULT_MIN))));
         pick = () => validateOutdoorPart({ type: 'outdoor', sport: sport.value, sec: Number(min.value) * 60 });
         slot.replaceChildren(field('combo-sport', 'combo.f.sport', sport), field('combo-min', 'combo.f.minutes', min));
       }
     };
     let close = () => {};
-    const add = async () => {
+    const apply = async () => {
       const item = validatePart(pick());
       if (!item) {
         err.textContent = t('combo.needWhat');
         err.hidden = false;
         return;
       }
-      if (await this.save((c) => { if (c.parts.length < COMBO_LIMITS.parts) c.parts.push(item); })) close('done');
+      const ok = editing
+        ? await this.save((c) => {
+          const r = setPart(c, index, item, { only: now });
+          if (r.changed) c.parts = r.combo.parts;
+        })
+        : await this.save((c) => { if (c.parts.length < COMBO_LIMITS.parts) c.parts.push(item); });
+      if (ok) close('done');
     };
-    show(this.addKind);
+    const ed = editing ? this.editOf(index, live) : null;
+    show(kind);
     close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'mpe combo-add' },
+      ...(editing ? [
+        h('div', { class: 'combo-psheet__now', dataset: { fk: 'combo-part-now' } },
+          this.icon(partIcon(live), 'list-row__ic'),
+          h('span', { class: 'list-row__main' },
+            h('span', { class: 'list-row__title' }, live.blocked === 'gone' ? t('combo.gone') : this.nameOf(live)),
+            h('span', { class: ['list-row__sub', live.blocked && 'combo-part__warn'] }, partMeta(ctx, live)))),
+        ed && h('div', { class: 'combo-psheet__edit' },
+          h('button', { class: 'btn btn--block', type: 'button', dataset: { fk: 'combo-part-edit' }, onClick: () => {
+            close('done');
+            ed.go();
+          } }, this.icon('edit'), t(ed.label)),
+          h('p', { class: 'combo-psheet__note' }, t(ed.note))),
+        h('h3', { class: 'overline combo-psheet__head' }, t('combo.part.swap')),
+      ] : []),
       h('p', { class: 'field__label', id: 'combo-kind-label' }, t('combo.f.kind')),
       chips,
       slot,
-      err),
-    { title: t('combo.add'), cls: 'sheet--mpe', actions: [
+      err,
+      editing && h('button', { class: 'btn btn--ghost btn--block combo-psheet__remove', type: 'button',
+        dataset: { fk: 'combo-part-remove' }, onClick: () => {
+          close('done');
+          this.removePart(index);
+        } }, this.icon('trash'), t('combo.part.remove'))),
+    { title: editing ? t('combo.part.title', { n: index + 1 }) : t('combo.add'), cls: 'sheet--mpe', actions: [
       h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.cancel')),
-      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'combo-add-save' }, onClick: add },
-        t('combo.addOk')),
+      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: editing ? 'combo-part-save' : 'combo-add-save' },
+        onClick: apply }, t(editing ? 'common.save' : 'combo.addOk')),
     ] }));
     return close;
   }

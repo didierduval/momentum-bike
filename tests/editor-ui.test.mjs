@@ -44,15 +44,15 @@ function memoryKv() {
 
 test('#/edit addresses: a new workout (its format, a copy\'s source, an exercise to add) or one of yours; a library id is a copy', () => {
   assert.deepEqual(editRoute('new', { kind: 'strength' }), { isNew: true, id: null, format: null, from: null, add: null,
-    change: null, key: 'new::' }, 'no format yet: "How should it run?" first');
+    change: null, combo: null, key: 'new::' }, 'no format yet: "How should it run?" first');
   assert.deepEqual(editRoute('new', { kind: 'strength', t: 'sets', add: 'push-up' }),
-    { isNew: true, id: null, format: 'sets', from: null, add: 'push-up', change: null, key: 'new::sets' });
+    { isNew: true, id: null, format: 'sets', from: null, add: 'push-up', change: null, combo: null, key: 'new::sets' });
   assert.equal(editRoute('new', { t: 'tabata' }).format, null, 'an unknown format asks');
   assert.deepEqual(editRoute('new', { from: 'st-core-10' }).from, 'st-core-10');
   assert.deepEqual(editRoute('sw-abc', {}), { isNew: false, id: 'sw-abc', format: null, from: null, add: null, change: null,
-    key: 'edit:sw-abc' });
+    combo: null, key: 'edit:sw-abc' });
   assert.deepEqual(editRoute('st-7min', {}), { isNew: true, id: null, format: null, from: 'st-7min', add: null, change: null,
-    key: 'new:st-7min:' });
+    combo: null, key: 'new:st-7min:' });
   assert.equal(editRoute(null, null).isNew, true);
   assert.equal(EDIT_GUARD_KEY, 'editGuard');
   assert.equal(NEW_STRENGTH, '#/edit/new?kind=strength');
@@ -318,7 +318,8 @@ test('"needs dumbbells" on a row (text, not colour); your own exercises read thr
 
 test('the editor saves through the library store and toWorkout, leaves through its guard, asks with a sheet without history', () => {
   const src = read('js/ui/views/edit.js');
-  assert.match(src, /await ctx\.library\.update\(\(l\) => \{ l\.workouts = D\.putWorkout\(l\.workouts, w\); \}\);/);
+  // 2.17.0: the same write also puts a session part's copy in its part (one library update)
+  assert.match(src, /await ctx\.library\.update\(\(l\) => \{\s+l\.workouts = D\.putWorkout\(l\.workouts, w\);/);
   assert.match(src, /const w = D\.toWorkout\(draft, \{ id, lang: uiLang\(ctx\) \}\);/);
   assert.match(src, /D\.saveErrors\(draft, \{ isNew: !draft\.id, count: mine\.length, defaults: this\.defaults \}\)/);
   assert.match(src, /createBackGuard\(\{ key: EDIT_GUARD_KEY, onBack: \(\) => this\.onBack\(\) \}\)/);
@@ -327,7 +328,8 @@ test('the editor saves through the library store and toWorkout, leaves through i
   assert.match(src, /if \(this\.ctx\.dom\?\.closeTopOverlay\?\.\(\)\) return;/, 'a sheet open first closes');
   // a new workout (or one an exercise was added to from the catalogue) goes to its page in the editor's place; an
   // edited one steps back (2.1 fix A-editor: Add to a workout… no longer steps back to the catalogue)
-  assert.match(src, /const toPage = !draft\.id \|\| !!this\.route\.add;/);
+  // 2.17.0: a session part's "Edit a copy" steps back to the session
+  assert.match(src, /const toPage = !forPart && \(!draft\.id \|\| !!this\.route\.add\);/);
   assert.match(src, /const page = `#\/workout\/\$\{encodeURIComponent\(w\.id\)\}`;/);
   assert.match(src, /toPage \? ctx\.router\.go\(page, \{ replace: true \}\) : ctx\.router\.back\(\)/);
 });

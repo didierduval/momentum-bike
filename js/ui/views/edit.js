@@ -7,7 +7,9 @@
 // catalogue's "Add to a workout…"). No tab is current and the tab bar is hidden (js/app.js TAB_OF, css/app.css
 // data-route="edit"); Back without history goes to its workout page, a new workout's to #/workouts (app.js
 // parentHash). The model is js/core/strength-draft.js; styles css/editor.css. 2.4 (D45) adds the session builder
-// here (?kind=combo).
+// here (?kind=combo). 2.17.0: `&combo=<session id>&part=<index>` with `&from=<library workout>` is a session part's
+// "Edit a copy": Save also puts the copy in that part (when the part still is that workout) and steps back to the
+// session page.
 //
 // Leaving: the top bar's Back, Android's Back and the browser's Back go through one question while there are unsaved
 // changes ("Discard your changes?", wo.my.leave.*): a back guard (js/ui/back-guard.js, its own history entry, as the
@@ -28,6 +30,7 @@ import { stillFigure } from '../figure.js';
 import { dotParts } from '../exercise-sheet.js';
 import { BLOCK_FORMATS, STRENGTH_ID_RE, STRENGTH_LIMITS } from '../../core/strength.js';
 import { exerciseById } from '../../core/exercises.js';
+import { COMBO_ID_RE, putCombo, setPart } from '../../core/combo.js';
 import * as D from '../../core/strength-draft.js';
 import { lastSets } from '../../train/strength-records.js';
 import { readUiMemory, writeUiMemory } from '../whats-new.js';
@@ -73,8 +76,12 @@ export function editRoute(id, query) {
   const from = isNew ? s(q.from) : typeof id === 'string' && id.startsWith('st-') ? id : null;
   const own = !isNew && !from ? id : null;
   const format = BLOCK_FORMATS.includes(q.t) ? q.t : null;
+  // 2.17.0: a session part's "Edit a copy" (a copy of a library workout only)
+  const combo = from && typeof q.combo === 'string' && COMBO_ID_RE.test(q.combo) && /^\d{1,2}$/.test(String(q.part ?? ''))
+    ? { id: q.combo, part: Number(q.part) } : null;
   return { isNew: isNew || !!from, id: own, format, from, add: s(q.add),
     change: q.change === 'format' ? 'format' : null,   // 2.10.1: the workout page's ⋯ › Change format
+    combo,
     key: own ? `edit:${own}` : `new:${from ?? ''}:${format ?? ''}` };
 }
 
@@ -891,8 +898,19 @@ class EditView {
     this.saving = true;
     let saved = false;
     let refused = false;
+    let partSet = false;
+    const forPart = !draft.id ? this.route.combo : null;   // 2.17.0: a session part's "Edit a copy"
     try {
-      const next = await ctx.library.update((l) => { l.workouts = D.putWorkout(l.workouts, w); });
+      const next = await ctx.library.update((l) => {
+        l.workouts = D.putWorkout(l.workouts, w);
+        const c = forPart ? list(l.combos).find((x) => x?.id === forPart.id) : null;
+        if (!c) return;
+        const r = setPart(c, forPart.part, { type: 'strength', id: w.id },
+          { only: { type: 'strength', id: this.route.from } });
+        if (!r.changed) return;
+        l.combos = putCombo(l.combos, { ...r.combo, updatedAt: Date.now() }).list;
+        partSet = true;
+      });
       saved = list(next?.workouts).some((x) => x?.id === w.id);
     } catch (err) {
       refused = true;
@@ -910,9 +928,11 @@ class EditView {
     }
     this.start = this.draft = { ...draft, id: w.id };
     announce(t('sed.saved'));
+    if (partSet) ctx.ui?.toast?.(t('combo.part.copied', { n: forPart.part + 1, name: w.name }), { icon: 'check' });
     // a new workout, or one an exercise was added to from the catalogue (Add to a workout…): its page in the editor's
-    // place (Back then returns where the rider came from); an edit opened from its page steps back to it
-    const toPage = !draft.id || !!this.route.add;
+    // place (Back then returns where the rider came from); an edit opened from its page steps back to it; 2.17.0 a
+    // session part's copy steps back to the session
+    const toPage = !forPart && (!draft.id || !!this.route.add);
     const page = `#/workout/${encodeURIComponent(w.id)}`;
     this.exit(() => (toPage ? ctx.router.go(page, { replace: true }) : ctx.router.back()));
   }

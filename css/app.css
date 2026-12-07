@@ -459,6 +459,21 @@ html[data-route="edit"] .tabbar { display: none; }
 .combo-add > .field__label { margin: 0; }
 .combo-addslot { display: flex; flex-direction: column; gap: 12px; }
 .combo-addslot .dq { margin: 0; }
+/* 2.17.0: a part is a button (its sheet); move up and move down stay beside it */
+.combo-part { padding-right: 8px; }
+.combo-part__open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; margin: -8px 0; padding: 8px 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--r-2);
+  -webkit-tap-highlight-color: transparent; }
+.combo-part__open:active { opacity: .7; }
+.combo-part__open:focus-visible { outline: 2px solid var(--c-brand, currentColor); outline-offset: 2px; }
+.combo-part__open .list-row__title { text-wrap: pretty; }
+.combo-hint { margin: 8px 0 0; color: var(--c-text-2); font-size: 13px; }
+.combo-psheet__now { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-3, 12px);
+  background: var(--c-surface-2); }
+.combo-psheet__edit { display: flex; flex-direction: column; gap: 6px; }
+.combo-psheet__note { margin: 0; color: var(--c-text-2); font-size: 13px; line-height: 1.4; }
+.combo-psheet__head { margin: 6px 0 -4px; }
+.btn.combo-psheet__remove { color: var(--c-danger-text); }
 .combo-group { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
 .combo-group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0 4px; }
 .combo-group__name { font-weight: 700; }
