@@ -5546,17 +5546,20 @@ on My plans' pieces; the PLAN's transition screen, session strip, timed cardio a
   goes on). The outdoor record saved after it is the part (`combo` tag, any of the three sports), and its summary
   shows the session card. An outdoor part never needs the bike, asks for the ride's stretches at the end, and is
   shared as `{ t: 'o', id: sport, s }` (older apps refuse such a link).
-- **A part's sheet (2.17.0):** the part (number, icon, name, line) is a button; move up and move down stay on the row
-  (remove moved into the sheet, which gives the name more room; a "·" in a name never starts a line), and under the
-  list "Tap a part to change it or edit its workout.". The sheet, "Part 2": the part as it is; **Edit this workout**
-  for your own strength workout (the editor; Save steps back to the session; "Your changes also count wherever else
-  you use this workout.") or your own bike workout (My bike workouts on its editor); **Edit a copy** for a library
-  workout (`#/edit/new?kind=strength&from=<id>&combo=<session>&part=<index>`; "Library workouts stay as they are: once
-  you save your copy, this part uses it." — Save puts the copy in the part when the part still is that workout, toast
-  "Part 2 now uses Copy of 7-minute circuit.", and steps back); none for rides, outdoor parts and library bike
-  workouts. Then "Or change this part": the Add part chips and fields, filled in from the part (its kind, its workout,
-  its minutes, its sport), and Save puts the new part in its place (`combo.setPart`). Last, Remove this part (toast
-  "Part removed." with Undo).
+- **Tap a part: its editor (2.17.0, 2.18.0):** the part (number, icon, name, line) is a button that opens the editor
+  the Workouts tab has for it (the rider: "the same window as when I edit the workout from the workouts page", for
+  every kind of part): your strength, stretch, yoga or Pilates workout in the strength editor (`#/edit/<id>`; Save or
+  Back steps back to the session); a library workout in the editor on a copy (`#/edit/new?kind=strength&from=<id>&
+  combo=<session>&part=<index>`: Save puts the copy in the part when the part still is that workout, toast "Part 2 now
+  uses Copy of 7-minute circuit.", and steps back); a ride ("Ride 60 min") in the bike workout editor on a new workout
+  of yours, "Ride · {session}", its time as work steps of at most an hour at the usual level and no cadence target
+  (`workout-draft.rideDraft`), and a library bike workout on a copy — Save puts the new workout in the part ("Part 1
+  now uses …") and closes the sheet, Back closes it with nothing changed; your own bike workout in that editor as it
+  is; a walk, run or ride outside in a small sheet (Walk / Run / Ride outside, the time with − / + by 5 min, Save). A
+  workout no longer there opens Replace. The row's other control is a ⋯ (40 px): Edit · Move up · Move down · Replace
+  with something else (the Add part chips and fields filled in from the part, title "Replace part 2", Save) · Remove
+  this part (toast "Part removed." with Undo). Under the list: "Tap a part to edit it. ⋯ moves, replaces or removes
+  it." A "·" in a name never starts a line.
 - Not yet (follow-ups): session pictures, timed cardio without the bike, mixed plans (PLAN H4), workout reminders, an
   outdoor entry of its own in My plans.
 - Pure rules: `js/core/combo.js` (with `js/train/run-cursor.js`); the runner and card: `js/ui/combo-run.js`; the page:
@@ -7780,8 +7783,8 @@ session, "Session deleted."), the session card (Session, "Part {n} of {count}", 
 parts done"; History's "{clock} · {time} · {n} parts"; 2.4.3 "Session not found" (a plan entry); 2.4.4 `combo.share.*` (the share text, "Add this session?", Add to my
 sessions, the part kinds, the refusals); 2.16.0 Add part by kind (`combo.f.kind`, `combo.k.*`, `combo.f.*`,
 "None of this kind yet…"), the outdoor part (`combo.out.*`: "Run outside {n} min", the live line and the spoken one,
-Go outside, `combo.kind.*` lines) and the plan pickers' `myplan.group.stretch|yoga|pilates`; 2.17.0 the part's sheet
-(`combo.part.*`, `combo.tapHint`). FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
+Go outside, `combo.kind.*` lines) and the plan pickers' `myplan.group.stretch|yoga|pilates`; 2.17.0/2.18.0 the part's editor, its
+⋯ and Replace (`combo.part.*`, `combo.tapHint`). FR *tu*: « Enchaînement » (séance = workout, sortie = ride);
 DE *du*: „Kombi-Training“ (Workout, Fahrt; the bike is „Bike“). Rules: §7.47.
 
 ### 9.37 Progress per exercise (2.5.0)

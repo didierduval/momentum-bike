@@ -3103,6 +3103,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r2180.1': 'Tippe auf einen Teil eines Kombi-Trainings, um denselben Editor wie unter Workouts zu öffnen: deine Workouts im Workout-Editor, ein Workout aus der Bibliothek als deine Kopie, eine Fahrt oder ein Bike-Workout im Bike-Workout-Editor (eine Fahrt wird zu deinem Bike-Workout: Dauer, Stufen, Trittfrequenz, Runden), Gehen oder Laufen draußen mit der Dauer. Über das ⋯ jedes Teils verschiebst, ersetzt oder entfernst du ihn.',
   'rel.r2170.1': 'Tippe auf einen Teil eines Kombi-Trainings, um ihn zu ändern: dieselben Arten und Listen wie bei „Teil hinzufügen“, schon ausgefüllt (ein anderes Workout, eine andere Dauer, gehen oder laufen …). „Dieses Workout bearbeiten“ öffnet dein Workout im Editor und bringt dich zurück; ein Workout aus der Bibliothek bietet „Eine Kopie bearbeiten“, und deine Kopie tritt an die Stelle des Teils. „Diesen Teil entfernen“ gibt es auch, mit Rückgängig.',
   'rel.r2170.2': 'Die Namen der Teile haben mehr Platz auf der Seite des Kombi-Trainings: Nach oben und nach unten bleiben in der Zeile.',
   'rel.r2160.1': 'Ein Kombi-Training kann draußen gehen, laufen oder Rad fahren enthalten: Teil hinzufügen › Draußen, dann Aktivität und Dauer wählen. „Nach draußen“ öffnet den GPS-Bildschirm mit der gewählten Aktivität; Momentum sagt dir, wann die Zeit um ist, und die Runde, die du speicherst, zählt als dieser Teil.',
@@ -3357,6 +3358,7 @@ export const STRINGS = Object.freeze({
   'combo.gone': 'Workout nicht gefunden',
   'combo.kind.strength': 'Kraft · {meta}',
   'combo.kind.bike': 'Bike · {meta}',
+  'combo.bikeMeta': '{time}[ · Regler {knob}]',   // 2.18.0 a bike workout part's line, after "Bike · "
   'combo.min': '{n} min',
   'combo.notFound': 'Dieses Kombi-Training ist nicht mehr auf diesem Handy.',
   'combo.f.name': 'Name',
@@ -3445,16 +3447,18 @@ export const STRINGS = Object.freeze({
   'combo.out.say': '{n} Minuten. Dieser Teil deines Kombi-Trainings ist geschafft. Beende, wann du willst.',
   'combo.share.outdoor': 'Draußen',
   // 2.17.0: a part's sheet — edit its workout, change it, remove it (UX §7.47)
-  'combo.tapHint': 'Tippe auf einen Teil, um ihn zu ändern oder sein Workout zu bearbeiten.',
+  'combo.tapHint': 'Tippe auf einen Teil, um ihn zu bearbeiten. Über ⋯ verschiebst, ersetzt oder entfernst du ihn.',
   'combo.part.title': 'Teil {n}',
-  'combo.part.edit': 'Dieses Workout bearbeiten',
-  'combo.part.editCopy': 'Eine Kopie bearbeiten',
-  'combo.part.copyNote': 'Workouts aus der Bibliothek bleiben, wie sie sind: Sobald du deine Kopie speicherst, nutzt dieser Teil sie.',
-  'combo.part.editNote': 'Deine Änderungen gelten auch überall sonst, wo du dieses Workout nutzt.',
-  'combo.part.swap': 'Oder ändere diesen Teil',
   'combo.part.remove': 'Diesen Teil entfernen',
   'combo.part.removed': 'Teil entfernt.',
   'combo.part.copied': 'Teil {n} nutzt jetzt {name}.',
+  // 2.18.0: tap a part for its editor; the row's ⋯ (UX §7.47)
+  'combo.part.menu': 'Optionen für Teil {n}',
+  'combo.part.up': 'Nach oben',
+  'combo.part.down': 'Nach unten',
+  'combo.part.replace': 'Durch etwas anderes ersetzen',
+  'combo.part.replaceTitle': 'Teil {n} ersetzen',
+  'combo.part.rideName': 'Fahrt · {name}',
   // ── end 2.4 · H2 ──
   // Namespaces in 2.5:
   //   H1   sprog.

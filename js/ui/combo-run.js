@@ -75,9 +75,9 @@ export function partMeta(ctx, live) {
       equipment: ctx.library?.get?.()?.equipment ?? null });
     return t(`combo.kind.${partKind(live)}`, { meta: row ? text(row.meta) : '' });
   }
-  if (live.part.type === 'bike') {
+  if (live.part.type === 'bike') {   // 2.18.0: "Bike · 45 min · knob 8" (the Workouts line says "bike" itself)
     const row = bikeRow(live.workout, usualKnob(ctx.settings));
-    return t('combo.kind.bike', { meta: row ? text(row.meta) : '' });
+    return t('combo.kind.bike', { meta: row ? t('combo.bikeMeta', row.meta?.params ?? {}) : '' });
   }
   return t('combo.kind.bike', { meta: t('combo.min', { n: Math.round(live.sec / 60) }) });
 }

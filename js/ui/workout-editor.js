@@ -240,13 +240,16 @@ const viewHead = (backLabel, title, onBack) => {
  * `save` (a caller's own, which reports a failed save) or ctx.saveSettings. "Ride" makes the workout the next ride's
  * goal (ctx.setGoal, so the recorder takes it at once) and goes to Ride home.
  * @param {object} ctx app context: settings, saveSettings, setGoal, ui, router, events, recorder
- * @param {{ save?: (patch: object) => any, startNew?: boolean, editId?: string|null }} [deps] startNew (2.1, [+] New ›
- *   Bike workout): open on the editor with a new workout, as the list's New workout does — unless a draft the app put
- *   aside comes back, or the list is full (the list then says so); editId (2.17.0, a session part's "Edit this
- *   workout"): open on the editor of that workout of yours
+ * @param {{ save?: (patch: object) => any, startNew?: boolean, editId?: string|null, draft?: object|null,
+ *   onSaved?: ((w: object) => void)|null }} [deps] startNew (2.1, [+] New › Bike workout): open on the editor with a
+ *   new workout, as the list's New workout does — unless a draft the app put aside comes back, or the list is full
+ *   (the list then says so); editId (2.17.0, a session part): open on the editor of that workout of yours; draft
+ *   (2.18.0, a session's ride or library bike workout): open on the editor with that new workout; onSaved (2.18.0, a
+ *   session part): the editor alone — Save hands the saved workout over and closes the sheet, its Back closes it too
  * @returns {() => void} close everything (the Workouts view calls it when it goes; an unsaved draft is kept)
  */
-export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId = null } = {}) {
+export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId = null, draft: given = null,
+  onSaved = null } = {}) {
   const S = () => ctx.settings ?? {};
   const units = () => (S().units === 'imperial' ? 'imperial' : 'metric');   // 2.14.2 the laps row
   const mine = () => (Array.isArray(S().training?.custom) ? S().training.custom : []);
@@ -596,6 +599,11 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
     if (token !== st.token || !st.open) return;
     st.draft = null;
     st.start = null;
+    if (typeof onSaved === 'function') {   // 2.18.0: a session part's editor hands the workout over and closes
+      try { onSaved(w); } catch (err) { console.warn('[workouts] session part', err); }
+      closeAll();
+      return;
+    }
     showList({ act: 'edit', id: w.id });
   };
 
@@ -609,6 +617,10 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
     const id = st.draft?.id;
     st.draft = null;
     st.start = null;
+    if (typeof onSaved === 'function') {   // 2.18.0: a session part's editor: Back is back to the session
+      closeAll();
+      return;
+    }
     showList(id ? { act: 'edit', id } : { act: 'new' });
   };
 
@@ -941,6 +953,12 @@ export function openMyWorkouts(ctx, { save: saveWith, startNew = false, editId =
     // [+] New › Bike workout (2.1): the editor at once, on a new workout; its Back leads to the list
     renderList();
     startDraft(D.blankDraft(), true);
+    showEditor(null);
+    openBase(nameInput);
+  } else if (given && Array.isArray(given.steps)) {
+    // 2.18.0: a session's ride or library bike workout: the editor at once, on that new workout
+    renderList();
+    startDraft({ ...D.blankDraft(), ...given, id: null }, true);
     showEditor(null);
     openBase(nameInput);
   } else if (editId && mine().some((w) => w.id === editId)) {

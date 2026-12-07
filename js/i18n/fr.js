@@ -3103,6 +3103,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r2180.1': 'Touche une partie d’un enchaînement pour ouvrir le même éditeur que dans Séances : tes séances dans l’éditeur, une séance de la bibliothèque en copie à toi, une sortie ou une séance vélo dans l’éditeur des séances vélo (une sortie devient une séance vélo à toi : durée, niveaux, cadence, tours), la marche ou la course dehors avec sa durée. Le ⋯ de chaque partie la déplace, la remplace ou la retire.',
   'rel.r2170.1': 'Touche une partie d’un enchaînement pour la changer : les mêmes types et listes qu’Ajouter une partie, déjà remplis (une autre séance, une autre durée, marcher ou courir…). « Modifier cette séance » ouvre ta séance dans l’éditeur et te ramène ici ; une séance de la bibliothèque propose « Modifier une copie », et ta copie prend la place de la partie. « Retirer cette partie » est là aussi, avec Annuler.',
   'rel.r2170.2': 'Les noms des parties ont plus de place sur la page de l’enchaînement : monter et descendre restent sur la ligne.',
   'rel.r2160.1': 'Un enchaînement peut contenir de la marche, de la course ou du vélo dehors : Ajouter une partie › Dehors, puis choisis l’activité et la durée. « Aller dehors » ouvre l’écran GPS avec l’activité choisie ; Momentum te dit quand le temps est écoulé, et la sortie que tu enregistres compte comme cette partie.',
@@ -3357,6 +3358,7 @@ export const STRINGS = Object.freeze({
   'combo.gone': 'Séance introuvable',
   'combo.kind.strength': 'Renfo · {meta}',
   'combo.kind.bike': 'Vélo · {meta}',
+  'combo.bikeMeta': '{time}[ · molette {knob}]',   // 2.18.0 a bike workout part's line, after "Bike · "
   'combo.min': '{n} min',
   'combo.notFound': 'Cet enchaînement n’est plus sur ce téléphone.',
   'combo.f.name': 'Nom',
@@ -3445,16 +3447,18 @@ export const STRINGS = Object.freeze({
   'combo.out.say': '{n} minutes. Cette partie de ton enchaînement est faite. Termine quand tu veux.',
   'combo.share.outdoor': 'Dehors',
   // 2.17.0: a part's sheet — edit its workout, change it, remove it (UX §7.47)
-  'combo.tapHint': 'Touche une partie pour la changer ou modifier sa séance.',
+  'combo.tapHint': 'Touche une partie pour la modifier. ⋯ pour la déplacer, la remplacer ou la retirer.',
   'combo.part.title': 'Partie {n}',
-  'combo.part.edit': 'Modifier cette séance',
-  'combo.part.editCopy': 'Modifier une copie',
-  'combo.part.copyNote': 'Les séances de la bibliothèque restent telles quelles : une fois ta copie enregistrée, cette partie l’utilise.',
-  'combo.part.editNote': 'Tes changements valent aussi partout où tu utilises cette séance.',
-  'combo.part.swap': 'Ou change cette partie',
   'combo.part.remove': 'Retirer cette partie',
   'combo.part.removed': 'Partie retirée.',
   'combo.part.copied': 'La partie {n} utilise maintenant {name}.',
+  // 2.18.0: tap a part for its editor; the row's ⋯ (UX §7.47)
+  'combo.part.menu': 'Options de la partie {n}',
+  'combo.part.up': 'Monter',
+  'combo.part.down': 'Descendre',
+  'combo.part.replace': 'Remplacer par autre chose',
+  'combo.part.replaceTitle': 'Remplacer la partie {n}',
+  'combo.part.rideName': 'Sortie · {name}',
   // ── end 2.4 · H2 ──
   // Namespaces in 2.5:
   //   H1   sprog.

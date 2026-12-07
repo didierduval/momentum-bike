@@ -449,9 +449,6 @@ html[data-route="edit"] .tabbar { display: none; }
 .combo-parts { list-style: none; margin: 0; padding: 0; }
 .combo-part { gap: 8px; }
 .combo-part__n { flex: none; width: 18px; text-align: center; font-weight: 700; color: var(--c-text-2); }
-.combo-part__acts { flex: none; display: flex; gap: 2px; margin-left: auto; }
-.combo-part__acts .icon-btn { width: 36px; height: 36px; min-width: 36px; }
-.combo-part__acts .icon-btn:disabled { opacity: .35; }
 .combo-part__warn { color: var(--c-warn, var(--c-text-2)); }
 .combo-why { margin: 4px 0 0; }
 /* 2.16.0: Add part asks the kind first (all six chips stay visible), then that kind's fields */
@@ -459,7 +456,7 @@ html[data-route="edit"] .tabbar { display: none; }
 .combo-add > .field__label { margin: 0; }
 .combo-addslot { display: flex; flex-direction: column; gap: 12px; }
 .combo-addslot .dq { margin: 0; }
-/* 2.17.0: a part is a button (its sheet); move up and move down stay beside it */
+/* 2.17.0: a part is a button (2.18.0: its editor); its ⋯ beside it (move, replace, remove) */
 .combo-part { padding-right: 8px; }
 .combo-part__open { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; margin: -8px 0; padding: 8px 0;
   border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: var(--r-2);
@@ -467,13 +464,11 @@ html[data-route="edit"] .tabbar { display: none; }
 .combo-part__open:active { opacity: .7; }
 .combo-part__open:focus-visible { outline: 2px solid var(--c-brand, currentColor); outline-offset: 2px; }
 .combo-part__open .list-row__title { text-wrap: pretty; }
+.combo-part__more { flex: none; width: 40px; height: 40px; min-width: 40px; margin-left: auto; }
 .combo-hint { margin: 8px 0 0; color: var(--c-text-2); font-size: 13px; }
 .combo-psheet__now { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r-3, 12px);
   background: var(--c-surface-2); }
-.combo-psheet__edit { display: flex; flex-direction: column; gap: 6px; }
-.combo-psheet__note { margin: 0; color: var(--c-text-2); font-size: 13px; line-height: 1.4; }
-.combo-psheet__head { margin: 6px 0 -4px; }
-.btn.combo-psheet__remove { color: var(--c-danger-text); }
+
 .combo-group { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
 .combo-group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0 4px; }
 .combo-group__name { font-weight: 700; }

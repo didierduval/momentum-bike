@@ -185,6 +185,26 @@ export function draftOf(w, { base, levels } = {}) {
 }
 
 /**
+ * A new draft made from a session's plain ride (2.18.0, tapping "Ride 60 min" opens the bike workout editor on it): its
+ * name, and its time as work steps of at most an hour each (a step's longest) at the usual knob level with no cadence
+ * target, so it rides as the plain ride did until the rider changes it.
+ * @param {number} sec the ride's seconds (a session ride: 5 min to 4 h)
+ * @param {{ name?: string, base?: number, levels?: number }} [opts] base: settings.bike.level; levels: settings.bike.levels
+ * @returns {Draft}
+ */
+export function rideDraft(sec, { name = '', base, levels } = {}) {
+  const top = knobTop(levels);
+  const level = knobLevel(isNum(base) ? base : Math.round(top / 2), top);
+  const { min, max } = WORKOUT_LIMITS.stepSec;
+  const total = Math.max(min, Math.round(isNum(sec) ? sec : 0));
+  const steps = [];
+  for (let left = total; left > 0 && steps.length < 8; left -= max) {
+    steps.push({ kind: 'work', sec: Math.max(min, Math.min(left, max)), level, offset: null, cadence: null });
+  }
+  return { ...blankDraft(), name: cleanName(name), steps };
+}
+
+/**
  * A new draft copied from a library workout ("Start from a library workout", UX §7.25): named "Copy of Pyramid" (a
  * number added when that name is taken: "Copy of Pyramid 2"), its note and intensity kept, and its knob levels
  * worked out from the usual level, so the copy holds absolute levels the rider can change.

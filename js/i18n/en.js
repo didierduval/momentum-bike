@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r2180.1': 'Tap a part of a session to open the same editor as on the Workouts tab: your workouts in the workout editor, a library workout as your own copy, a ride or a bike workout in the bike workout editor (a ride becomes a bike workout of yours: its time, levels, cadence, laps), a walk or run outside with its time. Each part’s ⋯ moves, replaces or removes it.',
   'rel.r2170.1': 'Tap a part of a session to change it: the same kinds and lists as Add part, already filled in (another workout, a new time, walk or run…). Edit this workout opens your own workout in the editor and brings you back; a library workout offers Edit a copy, and your copy then takes the part’s place. Remove this part is there too, with Undo.',
   'rel.r2170.2': 'Part names get more room on the session page: move up and move down stay on the row.',
   'rel.r2160.1': 'Sessions can hold a walk, run or ride outside: Add part › Outside, then pick it and how long. Go outside opens the GPS screen with it picked; Momentum says when the time is up, and the walk or run you save counts as that part.',
@@ -3359,6 +3360,7 @@ export const STRINGS = Object.freeze({
   'combo.gone': 'Workout not found',
   'combo.kind.strength': 'Strength · {meta}',
   'combo.kind.bike': 'Bike · {meta}',
+  'combo.bikeMeta': '{time}[ · knob {knob}]',   // 2.18.0 a bike workout part's line, after "Bike · "
   'combo.min': '{n} min',
   'combo.notFound': 'This session is no longer on this phone.',
   'combo.f.name': 'Name',
@@ -3447,16 +3449,18 @@ export const STRINGS = Object.freeze({
   'combo.out.say': '{n} minutes. This part of your session is done. Finish when you like.',
   'combo.share.outdoor': 'Outside',
   // 2.17.0: a part's sheet — edit its workout, change it, remove it (UX §7.47)
-  'combo.tapHint': 'Tap a part to change it or edit its workout.',
+  'combo.tapHint': 'Tap a part to edit it. ⋯ moves, replaces or removes it.',
   'combo.part.title': 'Part {n}',
-  'combo.part.edit': 'Edit this workout',
-  'combo.part.editCopy': 'Edit a copy',
-  'combo.part.copyNote': 'Library workouts stay as they are: once you save your copy, this part uses it.',
-  'combo.part.editNote': 'Your changes also count wherever else you use this workout.',
-  'combo.part.swap': 'Or change this part',
   'combo.part.remove': 'Remove this part',
   'combo.part.removed': 'Part removed.',
   'combo.part.copied': 'Part {n} now uses {name}.',
+  // 2.18.0: tap a part for its editor; the row's ⋯ (UX §7.47)
+  'combo.part.menu': 'Part {n} options',
+  'combo.part.up': 'Move up',
+  'combo.part.down': 'Move down',
+  'combo.part.replace': 'Replace with something else',
+  'combo.part.replaceTitle': 'Replace part {n}',
+  'combo.part.rideName': 'Ride · {name}',
   // ── end 2.4 · H2 ──
   // Namespaces in 2.5:
   //   H1   sprog.
