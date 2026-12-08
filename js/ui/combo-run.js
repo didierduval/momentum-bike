@@ -217,7 +217,7 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
     get outdoorPart() {
       const part = cursor?.phase === 'part' ? currentPart(cursor) : null;
       return part?.kind === 'outdoor' ? { sport: sportOf(part.sport), sec: part.sec, n: cursor.index + 1,
-        count: cursor.count, name: part.name ?? '' } : null;
+        count: cursor.count, name: part.name ?? '', ...(part.item?.wid ? { wid: part.item.wid } : {}) } : null;   // 3.1
     },
 
     /** Read kv 'activeCombo' back (boot, before crash recovery: a recovered part is still tagged). */

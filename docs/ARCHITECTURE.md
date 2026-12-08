@@ -1452,3 +1452,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   links to the stats pages (`#/stats?only=<section>`, `progress.js` `STAT_SECTIONS`; the route `stats`). The History
   filter gains Outside (`HISTORY_TYPES` all · rides · outdoor · workouts; Workouts leaves outdoor out). Nothing in the
   data changes. UX §3.5, §7.59, §9.53.
+- **D47 Outdoor workouts (3.1).** A walk, run or ride outside in steps (`js/core/outdoor-workouts.js`, pure): a step
+  is an effort (five, worded by sport), a time or a distance and at most one target (a heart-rate zone; a pace on foot,
+  a speed on a bike). Yours in kv 'library'.outdoor (a new collection, ≤ 30, merged by id on restore); seven ready-made.
+  The recorder gains `activeSec` (seconds not paused) as the workout clock; `advanceSteps()` moves the steps with it
+  and the distance, logging each step's time and distance; `outdoor-run.js` speaks, chimes and buzzes a new step,
+  nudges once per step after 20 s off target, keeps the steps in the snapshot and writes `outdoor.workout` into the
+  record. A session's outdoor part may carry `wid`; a plan's WHAT may be `{ type: 'outdoor', id }` (validateWeekItem,
+  item value 'o:<id>'; done when an outdoor record followed it that day). Outside records are `js/outdoor/
+  outdoor-records.js` (from summaries and splits) on `#/stats?only=outdoor`. UX §7.60, §9.54.

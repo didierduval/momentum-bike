@@ -12,6 +12,7 @@ import { EQUIPMENT, PROPS } from './exercises.js';
 import { validateStrengthWorkout } from './strength.js';
 import { validatePlan } from './my-plans.js';
 import { validateCombo } from './combo.js';
+import { validateOutdoorWorkout } from './outdoor-workouts.js';   // 3.1 your outdoor workouts (D47)
 
 /**
  * @typedef {{ id: string, level: number, colour: string|null, label: string }} Band   'b1'…'b8' / 'm1'…'m6'; level 1–5
@@ -24,7 +25,7 @@ import { validateCombo } from './combo.js';
  * }} Equipment
  * @typedef {{
  *   v: number, exercises: object[], workouts: object[], combos: object[], challenges: object[], plans: object[],
- *   equipment: Equipment, updatedAt: number|null, readOnly?: boolean,
+ *   outdoor: object[], equipment: Equipment, updatedAt: number|null, readOnly?: boolean,
  * }} Library
  * @typedef {{ get(): Library, update(fn: (lib: Library) => Library|void): Promise<Library> }} LibraryStore  ctx.library
  */
@@ -38,6 +39,7 @@ export const LIBRARY_KV = 'library';
 /** Caps (D33), equipment ranges and the record's size limit. */
 export const LIBRARY_LIMITS = Object.freeze({
   exercises: 50, workouts: 50, combos: 20, challenges: 40, plans: 20,   // plans: 2.4.1 My plans
+  outdoor: 30,   // 3.1 your outdoor workouts (js/core/outdoor-workouts.js)
   bands: 8, minibands: 6, dumbbells: 12, kettlebells: 8,
   bytes: 512 * 1024,
   labelLength: 24,                                   // a band's own label ("15–35 lb")
@@ -54,7 +56,7 @@ export const BAND_COLOURS = Object.freeze(['yellow', 'red', 'green', 'blue', 'bl
 export const BAND_LEVELS = Object.freeze([1, 2, 3, 4, 5]);
 
 /** The library's lists, merged by id. */
-const COLLECTIONS = Object.freeze(['exercises', 'workouts', 'combos', 'challenges', 'plans']);
+const COLLECTIONS = Object.freeze(['exercises', 'workouts', 'combos', 'challenges', 'plans', 'outdoor']);
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const OWN_ID_RE = /^cx-[a-z0-9][a-z0-9-]{0,36}$/;
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -72,7 +74,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
  */
 export function emptyLibrary(now = null) {
   return {
-    v: LIBRARY_VERSION, exercises: [], workouts: [], combos: [], challenges: [], plans: [],
+    v: LIBRARY_VERSION, exercises: [], workouts: [], combos: [], challenges: [], plans: [], outdoor: [],
     equipment: emptyEquipment(), updatedAt: Number.isFinite(now) ? now : null,
   };
 }
@@ -105,6 +107,7 @@ export function validateLibrary(raw) {
     lib.combos = uniqueById(raw.combos, validateCombo, 'combos');   // 2.4.2 Sessions (js/core/combo.js)
     lib.challenges = uniqueById(raw.challenges, keyedPlain, 'challenges');
     lib.plans = uniqueById(raw.plans, validatePlan, 'plans');   // 2.4.1 My plans (js/core/my-plans.js)
+    lib.outdoor = uniqueById(raw.outdoor, validateOutdoorWorkout, 'outdoor');   // 3.1 (D47)
     lib.equipment = validateEquipment(raw.equipment);
     if (isNum(raw.v) && raw.v > LIBRARY_VERSION) {
       lib.v = raw.v;

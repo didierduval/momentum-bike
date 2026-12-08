@@ -97,11 +97,13 @@ export function statLinks(records) {
   const list = (Array.isArray(records) ? records : []).filter((r) => !isDemo(r));
   const rides = list.some((r) => isRide(r));
   const strength = list.some((r) => isStrength(r));
+  const outdoor = list.some((r) => isOutdoor(r));   // 3.1 Outside records
   return [
     list.length > 0 && { id: 'records', href: '#/stats?only=records', label: 'stats.records' },
     rides && { id: 'fitness', href: '#/stats?only=fitness', label: 'stats.fitness' },
     rides && { id: 'heart', href: '#/stats?only=heart', label: 'stats.heart' },
     strength && { id: 'strength', href: '#/stats?only=strength', label: 'stats.strength' },
+    outdoor && { id: 'outdoor', href: '#/stats?only=outdoor', label: 'stats.outdoor' },
     { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges' },
     { id: 'badges', href: '#/badges', label: 'stats.badges' },
     { id: 'year', href: '#/year', label: 'stats.year' },

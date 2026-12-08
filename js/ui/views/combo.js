@@ -29,6 +29,8 @@ import { isFull, putWorkout, uniqueName } from '../../core/strength-draft.js';
 import { itemOfValue, itemValue } from '../../core/my-plans.js';
 import { bikeChoices, bikeOn, strengthChoices } from '../up-next.js';
 import { combosOf, estimateText, partIcon, partKind, partMeta, partName, statusOf } from '../combo-run.js';
+import { outdoorWorkoutList, outdoorWorkoutTotals } from '../../core/outdoor-workouts.js';   // 3.1 outdoor workouts
+import { outdoorWorkoutName } from '../outdoor-workout-words.js';
 
 let current = null;
 
@@ -334,7 +336,8 @@ class ComboView {
     let close = () => {};
     const save = async () => {
       min.commit?.();
-      const part = validateOutdoorPart({ type: 'outdoor', sport, sec });
+      // 3.1: its outdoor workout stays while the sport does
+      const part = validateOutdoorPart({ type: 'outdoor', sport, sec, wid: sport === was.sport ? was.wid : null });
       if (!part) return;
       const ok = await this.save((c) => {
         const r = setPart(c, index, part, { only: was });
@@ -444,8 +447,20 @@ class ComboView {
           sp === (out?.sport ?? lastSport()))));
         const min = select('combo-min', withNow(OUTDOOR_MINUTES, minNow).map((n) => option(String(n),
           t('combo.min', { n }), n === (minNow ?? OUTDOOR_DEFAULT_MIN))));
-        pick = () => validateOutdoorPart({ type: 'outdoor', sport: sport.value, sec: Number(min.value) * 60 });
-        slot.replaceChildren(field('combo-sport', 'combo.f.sport', sport), field('combo-min', 'combo.f.minutes', min));
+        // 3.1 (D47): or an outdoor workout's steps — its sport, and its time rounded up to 5 min
+        const outs = outdoorWorkoutList(ctx.library?.get?.() ?? null);
+        const wsel = select('combo-ow', [option('', t('ow.free'), !out?.wid),
+          ...outs.map((w) => option(w.id, outdoorWorkoutName(w), w.id === out?.wid))]);
+        pick = () => {
+          const w = wsel.value ? outs.find((x) => x.id === wsel.value) : null;
+          if (w) {
+            return validateOutdoorPart({ type: 'outdoor', sport: w.sport,
+              sec: Math.ceil(outdoorWorkoutTotals(w).estSec / 300) * 300, wid: w.id });
+          }
+          return validateOutdoorPart({ type: 'outdoor', sport: sport.value, sec: Number(min.value) * 60 });
+        };
+        slot.replaceChildren(field('combo-ow', 'ow.f.part', wsel), field('combo-sport', 'combo.f.sport', sport),
+          field('combo-min', 'combo.f.minutes', min));
       }
     };
     let close = () => {};

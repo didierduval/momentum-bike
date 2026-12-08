@@ -161,3 +161,44 @@ html[data-route="outdoor"] .tabbar { display: none; }
 .sheet--map { height: 92dvh; max-height: 92dvh; }
 .sheet--map .sheet__body { display: flex; padding: 0; overflow: hidden; }
 .sheet--map .rmap { flex: 1 1 auto; border-radius: 0; }
+
+/* 3.1 Outdoor workouts (UX §7.60, ARCHITECTURE D47): the start page's Workout row, the live step panel (the effort big,
+   what is left, the target with a word in colour and text: on target, speed up, ease off), the activity page's steps,
+   "Choose a workout" and the editor's step cards. */
+.od-workout { margin: 0; }
+.od-step { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; }
+.od-step .overline { margin: 0; }
+.od-step__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.od-step__now { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 22px; font-weight: var(--fw-heavy);
+  line-height: 1.2; color: var(--c-text-1); overflow-wrap: anywhere; }
+.od-step__now .ic { width: 22px; height: 22px; color: var(--c-ok); }
+.od-step__left { flex: none; font-size: 28px; font-weight: var(--fw-heavy); color: var(--c-text-1); }
+.od-step__target { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; color: var(--c-text-2);
+  font-size: var(--fs-sm); }
+.od-step__state { padding: 2px 8px; border-radius: var(--r-pill); font-weight: var(--fw-bold); font-size: var(--fs-xs); }
+.od-step__target[data-state="ok"] .od-step__state { background: var(--c-ok-soft); color: var(--c-ok); }
+.od-step__target[data-state="below"] .od-step__state,
+.od-step__target[data-state="above"] .od-step__state { background: var(--c-warn-soft); color: var(--c-warn); }
+.od-step__next { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-steps__sum { margin: 0 0 8px; color: var(--c-text-2); font-size: var(--fs-sm); }
+.od-steps__n { display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: var(--r-pill);
+  background: var(--c-surface-2); font-size: var(--fs-xs); font-weight: var(--fw-bold); }
+.od-step--part td { color: var(--c-text-3); }
+.ow-pick { display: flex; flex-direction: column; gap: 8px; }
+.ow-pick__head { margin: 12px 0 0; }
+.ow-row .wt-row__main[aria-pressed="true"] .list-row__title,
+.ow-free[aria-pressed="true"] .list-row__title { color: var(--c-brand-text); }
+.ow-edit { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.ow-sport .seg__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ow-total { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); }
+.ow-step-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ow-step { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+.ow-step__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ow-step__head .overline { margin: 0; }
+.ow-step__btns { display: flex; gap: 2px; }
+.ow-step__line { display: flex; flex-wrap: wrap; gap: 8px; }
+.ow-select { flex: 1 1 140px; min-width: 0; }
+.ow-num { flex: 0 1 110px; min-width: 80px; }
+.ow-edit__more { display: flex; flex-wrap: wrap; gap: 8px; }
+.ow-edit__more .btn { flex: 1 1 150px; }
+.ow-note { margin: 0; color: var(--c-text-3); font-size: var(--fs-xs); }

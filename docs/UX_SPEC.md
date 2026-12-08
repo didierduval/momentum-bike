@@ -5888,6 +5888,43 @@ start page and the bike is one kind of workout among six.
   when none of its cards has anything; `#/stats` alone shows every card of the 2.x page.
 - **What's new 3.0**: the card on Train, "New: Train is your start page" with Got it (it only closes the card).
 
+### 7.60 Outdoor workouts and Outside records (3.1, ARCHITECTURE §10 D47)
+
+The rider's wish: outdoor workouts made like bike workouts.
+
+- **The workout.** A sport (walk, run, ride) and 1–60 steps. A step has an effort (recover · easy · steady · fast ·
+  sprint, worded by sport: on a run "Walk · Easy run · Steady run · Fast run · Sprint", on a walk "Slow walk … Power
+  walk", on a ride "Spin easy … Hard ride"), a time (10 s – 3 h) or a distance (50 m – 50 km), and at most one target:
+  a heart-rate zone 1–5, or a pace (walk, run; 2:30–20:00 a km, shown per mile in miles) or a speed (ride, km/h or
+  mph). Yours: kv 'library'.outdoor, at most 30 (`js/core/outdoor-workouts.js` validates). Seven ready-made ones:
+  Walk–run starter (8 × 1 min run / 2 min walk), Brisk walk intervals, Easy run 30 (zone 2), Run 6 × 1 min, Tempo run
+  20 (zone 3), Kilometre repeats (4 × 1 km, distance steps), Ride 3 × 5 min.
+- **Choosing one.** The Outside page has a Workout row under the sports ("Just go", or the workout and "34 min · 18
+  steps"); a tap opens "Choose a workout": Just go, yours (a pencil edits), New outdoor workout, the ready-made ones (a
+  pencil edits a copy). A workout picks its sport; picking another sport drops it. `#/outdoor?w=<id>` (a plan's Start)
+  and a session's outdoor part with a workout pick it too.
+- **The editor** (a sheet): name, sport (Walk · Run · Ride), the total, then each step as a card — how hard (a
+  select), its length (a number, then min or km/mi), its target (No target · Zone 1–5 · Pace or Speed, then m:ss or a
+  number) and ↑ ↓ remove; Add step (a copy of the last), Repeat the last two (one more round of intervals); Save
+  (a name is needed), Delete (asks).
+- **During the run.** The workout clock is every second not paused (standing still counts, a frozen page's seconds
+  too): a time step ends when its time has passed, a distance step when its distance is covered (what goes past is
+  the next step's). The live screen shows a step panel above the numbers: "Step 3 of 18", the effort, the time or
+  distance left, the target with a word in colour and text — On target, Speed up, Ease off (a pace or speed over the
+  last 30 s; a zone from the strap's heart rate) — and "Next: Walk · 2 min" (or "Last step"). Each new step is said
+  ("Fast run, 1 minute, zone 4"; Voice on), chimed (the lap sound) and buzzed; after 20 s off target, never in a step's
+  first 30 s, one word per step ("A bit faster." / "Ease off a little."). After the last step: "Workout done", said
+  once; the run goes on until Finish.
+- **After.** The record keeps `outdoor.workout` { id, name, steps, log } and is named after the workout; its page has a
+  "Workout · <name>" card: "All 18 steps done" or "12 of 18 steps done", then each step (planned words, time,
+  distance, pace or speed; the one cut short by Finish in grey).
+- **Sessions and plans.** A session's outdoor part may follow a workout (Add part › Outside › Workout: its sport, its
+  time rounded up to 5 min). A plan's entry may be an outdoor workout (the "Outside" group of the picker; Up next's
+  Start opens the Outside page with it; done when a walk, run or ride outside followed it that day).
+- **Outside records** (`#/stats?only=outdoor`, a link on Progress once there is an outdoor record): per sport, the
+  longest, the longest time, the best pace (activities of 1 km or more; a ride: the best average speed), the fastest
+  kilometre (a mile in miles) and on foot the fastest 5 km (five whole km splits in a row). Demo records never count.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -8265,6 +8302,118 @@ and the new `hist.type.rides` are §9.25's. The words are §7.59's. FR *tu* (« 
 | `stats.title.challenges` | Challenges |
 | `stats.title.all` | All stats |
 | `stats.empty` | Nothing to show here yet. |
+| `stats.outdoor` | Outside records |
+| `stats.title.outdoor` | Outside records |
+
+### 9.54 Outdoor workouts, Outside records (3.1)
+Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60's. FR *tu* (« Partir librement »,
+« Choisir une séance », « Accélère », « Ralentis »), DE *du* („Einfach los“, „Workout wählen“, „Schneller“,
+„Langsamer“).
+
+| Key | English |
+|---|---|
+| `ow.min` | {n} min |
+| `ow.m` | {n} m |
+| `ow.km` | {n} km |
+| `ow.mi` | {n} mi |
+| `ow.kmh` | {n} km/h |
+| `ow.mph` | {n} mph |
+| `ow.zone` | Zone {n} |
+| `ow.meta` | {length} · {n} steps |
+| `ow.meta.one` | {length} · 1 step |
+| `ow.group` | Outside |
+| `ow.row.label` | Workout |
+| `ow.free` | Just go |
+| `ow.freeSub` | No steps: walk, run or ride as you like |
+| `ow.pick.title` | Choose a workout |
+| `ow.noneYet` | None of yours yet. Make one, or edit a copy of a ready-made one. |
+| `ow.full` | You have 30 outdoor workouts, the most there is room for. Delete one to make another. |
+| `ow.new` | New outdoor workout |
+| `ow.editAria` | Edit {name} |
+| `ow.copyAria` | Edit a copy of {name} |
+| `ow.copyName` | {name} (copy) |
+| `ow.saved` | {name} saved |
+| `ow.deleted` | Workout deleted |
+| `ow.f.titleNew` | New outdoor workout |
+| `ow.f.titleEdit` | Edit outdoor workout |
+| `ow.f.name` | Name |
+| `ow.f.namePh` | Walk–run Tuesday |
+| `ow.f.needName` | Give it a name first. |
+| `ow.f.step` | Step {n} |
+| `ow.f.up` | Move step {n} up |
+| `ow.f.down` | Move step {n} down |
+| `ow.f.remove` | Remove step {n} |
+| `ow.f.effort` | Step {n}: how hard |
+| `ow.f.lengthKind` | Step {n}: time or distance |
+| `ow.f.minutes` | Step {n}: minutes |
+| `ow.f.distance` | Step {n}: distance |
+| `ow.f.min` | min |
+| `ow.f.km` | km |
+| `ow.f.mi` | mi |
+| `ow.f.target` | Step {n}: target |
+| `ow.f.noTarget` | No target |
+| `ow.f.pace` | Pace |
+| `ow.f.speed` | Speed |
+| `ow.f.paceAria` | Pace, minutes:seconds per {unit} |
+| `ow.f.speedAria` | Speed in {unit} |
+| `ow.f.add` | Add step |
+| `ow.f.repeat` | Repeat the last two |
+| `ow.f.note` | A heart-rate zone needs a strap or a watch. A pace or a speed is checked over the last 30 seconds. |
+| `ow.f.delete` | Delete |
+| `ow.f.deleteAsk` | Delete {name}? |
+| `ow.f.part` | Workout |
+| `ow.live.step` | Step {n} of {count} |
+| `ow.live.next` | Next: {what} · {length} |
+| `ow.live.last` | Last step |
+| `ow.live.ok` | On target |
+| `ow.live.below` | Speed up |
+| `ow.live.above` | Ease off |
+| `ow.live.done` | Workout done |
+| `ow.live.doneSub` | Keep going, or finish when you like. |
+| `ow.say.start` | {name}. Let’s go. |
+| `ow.say.step` | {what}, {length}. |
+| `ow.say.stepTarget` | {what}, {length}, {target}. |
+| `ow.say.zone` | zone {n} |
+| `ow.say.pace` | pace {pace} |
+| `ow.say.speed` | {speed} |
+| `ow.say.done` | Workout done. Keep going, or finish when you like. |
+| `ow.say.below` | A bit faster. |
+| `ow.say.above` | Ease off a little. |
+| `ow.d.title` | Workout · {name} |
+| `ow.d.all` | All {count} steps done |
+| `ow.d.some` | {n} of {count} steps done |
+| `ow.d.step` | Step |
+| `ow.rec.count` | {n} times |
+| `ow.rec.count.one` | once |
+| `ow.rec.longest` | Longest |
+| `ow.rec.longestTime` | Longest time |
+| `ow.rec.bestPace` | Best pace |
+| `ow.rec.bestSpeed` | Best average speed |
+| `ow.rec.fastestKm` | Fastest kilometre |
+| `ow.rec.fastestMi` | Fastest mile |
+| `ow.rec.fastest5k` | Fastest 5 km |
+| `ow.effort.walk.recover` | Slow walk |
+| `ow.effort.walk.easy` | Easy walk |
+| `ow.effort.walk.steady` | Brisk walk |
+| `ow.effort.walk.fast` | Power walk |
+| `ow.effort.walk.sprint` | Fastest walk |
+| `ow.effort.run.recover` | Walk |
+| `ow.effort.run.easy` | Easy run |
+| `ow.effort.run.steady` | Steady run |
+| `ow.effort.run.fast` | Fast run |
+| `ow.effort.run.sprint` | Sprint |
+| `ow.effort.ride.recover` | Spin easy |
+| `ow.effort.ride.easy` | Easy ride |
+| `ow.effort.ride.steady` | Steady ride |
+| `ow.effort.ride.fast` | Hard ride |
+| `ow.effort.ride.sprint` | Sprint |
+| `ow.ow-walk-run.name` | Walk–run starter |
+| `ow.ow-brisk-walk.name` | Brisk walk intervals |
+| `ow.ow-easy-run.name` | Easy run 30 |
+| `ow.ow-run-intervals.name` | Run 6 × 1 min |
+| `ow.ow-tempo.name` | Tempo run 20 |
+| `ow.ow-km-repeats.name` | Kilometre repeats |
+| `ow.ow-ride-intervals.name` | Ride 3 × 5 min |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

@@ -36,6 +36,9 @@ export const paceUnit = (units) => (units === 'imperial' ? '/mi' : '/km');
 export function outdoorName(record) {
   const typed = typeof record?.name === 'string' ? record.name.replace(/\s+/g, ' ').trim() : '';
   if (typed) return typed;
+  // 3.1: a run that followed an outdoor workout is named after it
+  const workout = typeof record?.outdoor?.workout?.name === 'string' ? record.outdoor.workout.name.trim() : '';
+  if (workout) return workout;
   const sport = sportOf(record?.outdoor?.sport);
   const d = isNum(record?.startedAt) ? new Date(record.startedAt) : null;
   return t(`out.name.${sport}.${d && !Number.isNaN(d.getTime()) ? slot(d.getHours()) : 'any'}`);

@@ -20,6 +20,8 @@ import { sportOf } from '../outdoor/geo.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { reminderDays } from './reminders.js';
 import { comboSub } from './combo-run.js';   // 2.4.3: a session in a plan (combo-run.js imports this module back)
+import { outdoorWorkoutById, outdoorWorkoutList } from '../core/outdoor-workouts.js';   // 3.1 outdoor workouts
+import { outdoorWorkoutMeta, outdoorWorkoutName } from './outdoor-workout-words.js';
 
 /** The view's element helpers (ctx.dom, as the Workouts tab's), else js/ui/dom.js's. */
 export const helpers = (ctx) => ({ h: ctx?.dom?.h ?? domH, icon: ctx?.dom?.icon ?? domIcon });
@@ -48,6 +50,7 @@ export function planLookups(ctx) {
     strength: (id) => strengthWorkoutById(id) ?? own.find((w) => w?.id === id) ?? null,
     bike: (id) => libraryWorkout(id, t) ?? custom.find((w) => w?.id === id) ?? null,
     session: (id) => combos.find((c) => c?.id === id) ?? null,
+    outdoor: (id) => outdoorWorkoutById(id, lib),   // 3.1 an outdoor workout (yours, then the ready-made ones)
     bikeOn: bikeOn(ctx),
   };
 }
@@ -59,6 +62,8 @@ export function planLookups(ctx) {
 export function itemName(item) {
   if (!item) return '';
   if (item.type === 'ride') return t('myplan.ride', { n: Math.round(item.sec / 60) });
+  // 3.1: an outdoor workout of a plan, by its name
+  if (item.type === 'outdoor' && item.workout) return outdoorWorkoutName(item.workout);
   // 2.16.0: a session's walk, run or ride outside, "Run outside 30 min"
   if (item.type === 'outdoor') return t(`combo.out.${sportOf(item.sport)}`, { n: Math.round(item.sec / 60) });
   const w = item.workout;
@@ -141,6 +146,10 @@ export function whatText(ctx, what, lookups = planLookups(ctx), more = null) {
     if (!lookups.bikeOn && c.parts?.some((p) => p?.type !== 'strength')) return t('myplan.needsBike');
     return c.name || t('combo.untitled');
   }
+  if (what.type === 'outdoor') {   // 3.1
+    const w = lookups.outdoor?.(what.id) ?? null;
+    return w ? outdoorWorkoutName(w) : t('myplan.gone');
+  }
   if (what.type !== 'strength' && !lookups.bikeOn) return t('myplan.needsBike');
   const w = what.type === 'strength' ? lookups.strength(what.id) : what.type === 'bike' ? lookups.bike(what.id) : null;
   if (what.type !== 'ride' && !w) return t('myplan.gone');
@@ -212,8 +221,10 @@ export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES, sess
   if (rideNow && !minutes.includes(Number(rideNow[1]) / 60)) minutes.push(Number(rideNow[1]) / 60);
   const combos = sessions ? (lib?.combos ?? []).filter((c) => c?.id && c.parts?.length
     && (withBike || c.parts.every((p) => p?.type === 'strength' || p?.type === 'outdoor'))) : [];
+  const outdoor = outdoorWorkoutList(lib);   // 3.1: yours, then the ready-made ones
   const values = new Set(['', ...strength.map((w) => `s:${w.id}`), ...bikes.map((w) => `b:${w.id}`),
-    ...(withBike ? minutes.map((n) => `r:${n * 60}`) : []), ...combos.map((c) => `c:${c.id}`)]);
+    ...(withBike ? minutes.map((n) => `r:${n * 60}`) : []), ...combos.map((c) => `c:${c.id}`),
+    ...outdoor.map((w) => `o:${w.id}`)]);
   return h('select', { class: 'input', id, dataset: { fk: id } },
     option('', t('myplan.pick')),
     !values.has(value) && option(value, t('myplan.gone')),
@@ -225,6 +236,7 @@ export function whatSelect(ctx, value, id, { minutes: rides = RIDE_MINUTES, sess
       minutes.map((n) => option(`r:${n * 60}`, t('myplan.ride', { n })))),
     withBike && bikes.length > 0 && h('optgroup', { label: t('myplan.group.bike') },
       bikes.map((w) => option(`b:${w.id}`, w.name || w.id))),
+    h('optgroup', { label: t('ow.group') }, outdoor.map((w) => option(`o:${w.id}`, outdoorWorkoutName(w)))),
     combos.length > 0 && h('optgroup', { label: t('combo.sec') },
       combos.map((c) => option(`c:${c.id}`, c.name || t('combo.untitled')))));
 }
@@ -331,6 +343,11 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
       else if (!ctx.combo?.active) ctx.ui?.toast?.(t('err.generic'), { kind: 'warn' });
       return;
     }
+    if (item.type === 'outdoor') {   // 3.1: the Outside start page with the workout picked (Start is there)
+      st.started = true;
+      ctx.router?.go?.(`#/outdoor?w=${encodeURIComponent(item.id)}`);
+      return;
+    }
     if (item.type === 'strength') {
       // inside the tap: the player's get-ready voice may play (ctx.train.start unlocks audio)
       const ok = ctx.train?.start?.({ workout: item.workout, from: where === 'home' ? '#/ride' : '#/workouts' }) === true;
@@ -364,6 +381,9 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
     if (item.type === 'bike') {
       const row = bikeRow(item.workout, usualKnob(ctx.settings));
       return row ? text(row.meta) : '';
+    }
+    if (item.type === 'outdoor' && item.workout) {   // 3.1
+      return outdoorWorkoutMeta(item.workout, ctx.settings?.units === 'imperial' ? 'imperial' : 'metric');
     }
     return '';
   };

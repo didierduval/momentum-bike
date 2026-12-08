@@ -8,6 +8,9 @@
 // you (../route-map.js), and the choice is kept for the next run. 2.16.0: during a session's outdoor part, the start
 // page picks its sport and shows the session card (Skip, End), and the live screen shows the part's planned time and
 // says once when it is reached (the run goes on until Finish).
+// 3.1 (D47, UX §7.60): the start page's Workout row (Just go, or an outdoor workout: ../outdoor-workout-sheets.js picks
+// and edits them; `#/outdoor?w=<id>` and a session's part pick one); the live screen's step panel: "Step 3 of 18",
+// the effort, the time or distance left, the target and whether you are on it, what comes next.
 
 import { t } from '../strings.js';
 import { distance, fmtDuration, fmtInt, sayDistance, sayDuration, speed } from '../../core/format.js';
@@ -19,6 +22,12 @@ import {
 import { SPORT_ICON, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
 import { createComboCard } from '../combo-run.js';
+import { outdoorWorkoutById } from '../../core/outdoor-workouts.js';   // 3.1 outdoor workouts
+import { outdoorSteps } from '../outdoor-run.js';
+import { openOutdoorPicker } from '../outdoor-workout-sheets.js';
+import {
+  effortLabel, outdoorWorkoutMeta, outdoorWorkoutName, shortLength, stepLength, stepTarget,
+} from '../outdoor-workout-words.js';
 
 const SPORT_KEY = 'momentum.outdoorSport';
 const VIEW_KEY = 'momentum.outdoorView';
@@ -54,13 +63,18 @@ export function splitSpeech(split, units) {
 }
 
 class OutdoorView {
-  constructor(root, ctx) {
+  constructor(root, ctx, params = {}) {
     this.root = root;
     this.ctx = ctx;
     this.alive = true;
+    // 3.1: the workout to follow — the address's `w`, else a session part's, else none (Just go)
+    const lib = ctx.library?.get?.() ?? null;
+    const wid = typeof params?.query?.w === 'string' ? params.query.w : ctx.combo?.outdoorPart?.wid ?? null;
+    this.workout = wid ? outdoorWorkoutById(wid, lib) : null;
     this.offs = [];
     this.disposers = [];
     this.sport = ctx.combo?.outdoorPart?.sport ?? savedSport();   // 2.16.0: a session's part picks its sport
+    if (this.workout) this.sport = sportOf(this.workout.sport);   // 3.1: a workout picks its own
     this.lastSplits = null;
     this.mode = null;
     this.pocket = null;
@@ -130,6 +144,7 @@ class OutdoorView {
         this.comboCard.el,
         h('p', { class: 'od-lead' }, t('out.lead')),
         h('div', { class: 'od-sports', role: 'group', 'aria-label': t('out.sport.label') }, this.sportBtns),
+        this.workoutRow = h('div', { class: 'list od-workout' }),   // 3.1: Just go, or a workout's steps
         h('div', { class: 'card od-card' },
           h('div', { class: 'od-row' }, this.icon('pin', 'od-row__ic'), this.gpsLine, this.gpsRetry),
           this.hrLine),
@@ -140,11 +155,45 @@ class OutdoorView {
   pickSport(s) {
     this.sport = sportOf(s);
     saveSport(this.sport);
+    if (this.workout && this.workout.sport !== this.sport) this.workout = null;   // 3.1: a workout is for its sport
     this.updateStart();
+  }
+
+  /** 3.1: the Workout row — Just go, or the workout picked; a tap opens "Choose a workout". */
+  renderWorkoutRow() {
+    if (!this.workoutRow) return;
+    const { h } = this;
+    const w = this.workout;
+    const key = w ? `${w.id}|${outdoorWorkoutMeta(w, this.units())}|${outdoorWorkoutName(w)}` : 'free';
+    if (this.workoutRow.dataset.key === key) return;
+    this.workoutRow.dataset.key = key;
+    this.workoutRow.replaceChildren(h('button', { class: 'list-row wt-nav', type: 'button', 'aria-haspopup': 'dialog',
+      dataset: { fk: 'workout' }, onClick: () => this.openPicker() },
+    h('span', { class: 'wt-thumb wt-thumb--icon', 'aria-hidden': 'true' }, this.icon(w ? 'workout' : 'route')),
+    h('span', { class: 'list-row__main' },
+      h('span', { class: 'list-row__sub' }, t('ow.row.label')),
+      h('span', { class: 'list-row__title' }, w ? outdoorWorkoutName(w) : t('ow.free')),
+      h('span', { class: 'list-row__sub' }, w ? outdoorWorkoutMeta(w, this.units()) : t('ow.freeSub'))),
+    this.icon('chevron-right', 'list-row__chev')));
+  }
+
+  openPicker() {
+    const close = openOutdoorPicker(this.ctx, { selected: this.workout?.id ?? null, sport: this.sport, onPick: (w) => {
+      if (!this.alive) return;
+      this.workout = w ?? null;
+      if (w) {
+        this.sport = sportOf(w.sport);
+        saveSport(this.sport);
+      }
+      this.updateStart();
+      this.root.querySelector('[data-fk="workout"]')?.focus?.({ preventScroll: true });
+    } });
+    if (typeof close === 'function') this.offs.push(() => close('unmount'));
   }
 
   updateStart() {
     for (const b of this.sportBtns ?? []) b.setAttribute('aria-pressed', String(b.dataset.sport === this.sport));
+    this.renderWorkoutRow();
     const g = gpsStatus();
     let text;
     let state = 'wait';
@@ -187,12 +236,16 @@ class OutdoorView {
 
   start() {
     if (this.busy) return;
-    if (!startOutdoor(this.ctx, this.sport)) {
+    const workout = this.workout && this.workout.sport === this.sport ? this.workout : null;
+    // the start word first, then (outdoor-run.js) the first step of a workout
+    this.ctx.feedback?.say?.(workout ? t('ow.say.start', { name: outdoorWorkoutName(workout) })
+      : t('out.say.start', { sport: t(`out.sport.${this.sport}`) }));
+    if (!startOutdoor(this.ctx, this.sport, { workout })) {
+      this.ctx.feedback?.hush?.();
       this.ctx.ui?.toast?.(t('out.busy'), { kind: 'warn' });
       return;
     }
     this.lastSplits = 0;
-    this.ctx.feedback?.say?.(t('out.say.start', { sport: t(`out.sport.${this.sport}`) }));
   }
 
   // ---- live screen ----
@@ -216,6 +269,8 @@ class OutdoorView {
     this.part = this.ctx.combo?.outdoorPart ?? null;
     this.partSaid = !!this.part && isNum(s?.movingSec) && s.movingSec >= this.part.sec;
     this.partLine = this.part ? h('p', { class: 'od-part', role: 'status', dataset: { fk: 'part' } }) : null;
+    // 3.1: the step panel of a workout
+    this.stepEl = outdoorSteps() ? h('section', { class: 'card od-step', 'aria-live': 'polite', dataset: { fk: 'step' } }) : null;
     this.gpsChip = h('span', { class: 'chip od-chip' });
     this.stateChip = h('span', { class: 'chip od-chip od-chip--state' });
     this.dist = h('span', { class: 'od-hero__v u-num' }, '0.00');
@@ -250,6 +305,7 @@ class OutdoorView {
         this.stateChip, this.gpsChip),
       h('div', { class: 'seg od-seg', role: 'group', 'aria-label': t('map.view.label') }, this.viewBtns),
       this.partLine,
+      this.stepEl,
       this.numbersEl,
       this.mapEl,
       h('p', { class: 'od-gap', hidden: true }),
@@ -332,7 +388,43 @@ class OutdoorView {
       this.announceSplit();
     }
     this.updatePart(s);
+    this.updateStep(s);
     this.updatePocket(s);
+  }
+
+  /** 3.1: the step panel — "Step 3 of 18 · Fast run", what is left, the target and whether you are on it, Next. */
+  updateStep(s) {
+    if (!this.stepEl) return;
+    const steps = outdoorSteps();
+    if (!steps) return;
+    const { h } = this;
+    const { now, target, workout } = steps;
+    const units = s.units;
+    let key;
+    let kids;
+    if (now.done) {
+      key = 'done';
+      kids = [h('p', { class: 'overline' }, outdoorWorkoutName(workout)),
+        h('p', { class: 'od-step__now' }, this.icon('check'), t('ow.live.done')),
+        h('p', { class: 'od-step__next' }, t('ow.live.doneSub'))];
+    } else {
+      const left = now.leftSec !== null ? fmtDuration(Math.ceil(now.leftSec)) : shortLength(now.leftM, units);
+      const tgt = stepTarget(now.step, units);
+      key = [now.n, left, tgt, target, now.next ? now.next.effort : ''].join('|');
+      kids = [h('p', { class: 'overline' }, t('ow.live.step', { n: now.n, count: now.count })),
+        h('div', { class: 'od-step__row' },
+          h('span', { class: 'od-step__now' }, effortLabel(workout.sport, now.step.effort)),
+          h('span', { class: 'od-step__left u-num' }, left)),
+        tgt && h('p', { class: 'od-step__target', dataset: { state: target ?? 'none' } },
+          h('span', null, tgt), target && h('span', { class: 'od-step__state' }, t(`ow.live.${target}`))),
+        h('p', { class: 'od-step__next' }, now.next
+          ? t('ow.live.next', { what: effortLabel(workout.sport, now.next.effort), length: stepLength(now.next, units) })
+          : t('ow.live.last'))];
+    }
+    if (this.stepEl.dataset.key === key) return;
+    this.stepEl.dataset.key = key;
+    this.stepEl.dataset.target = target ?? 'none';
+    this.stepEl.replaceChildren(...kids.filter(Boolean));
   }
 
   /** 2.16.0: the session part's planned time, and once it is reached a word and a buzz (the run goes on). */
@@ -443,9 +535,9 @@ class OutdoorView {
 /** View module (CONTRACT_CHANGES §8.6). */
 export default {
   id: 'outdoor',
-  mount(root, ctx) {
+  mount(root, ctx, params = {}) {
     current?.destroy();
-    current = new OutdoorView(root, ctx);
+    current = new OutdoorView(root, ctx, params);
   },
   unmount() {
     current?.destroy();

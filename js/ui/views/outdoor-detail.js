@@ -11,6 +11,7 @@ import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../
 import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
 import { createComboCard } from '../combo-run.js';
+import { effortLabel, stepLength, stepTarget } from '../outdoor-workout-words.js';   // 3.1 a workout's steps
 
 const NAME_MAX = 60;
 const STRAVA_UPLOAD = 'https://www.strava.com/upload/select';
@@ -76,6 +77,7 @@ class OutdoorPage {
       this.comboSlot(),
       this.routeCard(),
       this.statsGrid(s, sport, units),
+      this.stepsCard(sport, units),   // 3.1: the workout's steps, each one's time, distance and pace
       this.splitsCard(units),
       this.gapsNote(),
       this.filesCard(),
@@ -139,6 +141,37 @@ class OutdoorPage {
     return h('div', { class: 'od-stats' }, cells.map(([k, v, u]) => h('div', { class: 'od-stat' },
       h('span', { class: 'od-stat__k' }, k), h('span', { class: 'od-stat__v u-num' }, v,
         u ? h('span', { class: 'od-stat__u' }, ` ${u}`) : null))));
+  }
+
+  /** 3.1 (D47): a run that followed an outdoor workout — its name, then each step done: planned, time, distance, pace. */
+  stepsCard(sport, units) {
+    const w = this.record.outdoor?.workout;
+    const log = Array.isArray(w?.log) ? w.log : [];
+    if (!w || !Array.isArray(w.steps) || !log.length) return null;
+    const { h } = this;
+    const per = units === 'imperial' ? 1609.344 : 1000;
+    const rows = log.map((x) => {
+      const step = w.steps[x.i];
+      if (!step) return null;
+      const pace = x.m >= 20 ? (x.sec / x.m) * per : null;
+      const plan = [effortLabel(sport, step.effort), stepLength(step, units), stepTarget(step, units)].filter(Boolean)
+        .join(' · ');
+      return h('tr', { class: x.part ? 'od-step--part' : null },
+        h('td', { 'data-l': t('ow.d.step') }, h('span', { class: 'od-steps__n' }, String(x.i + 1)), ` ${plan}`),
+        h('td', { class: 'u-num', 'data-l': t('out.split.time') }, fmtDuration(x.sec)),
+        h('td', { class: 'u-num', 'data-l': t('out.k.distance') }, distance(x.m, units, { decimals: 2 }).value),
+        h('td', { class: 'u-num', 'data-l': sport === 'ride' ? t('out.k.speed') : t('out.split.pace') },
+          sport === 'ride' ? (x.sec > 0 ? speed((x.m / x.sec) * 3.6, units).value : '--') : paceText(pace)));
+    }).filter(Boolean);
+    const done = log.filter((x) => !x.part).length;
+    return h('section', { class: 'card od-steps' },
+      h('h2', { class: 'overline' }, t('ow.d.title', { name: w.name })),
+      h('p', { class: 'od-steps__sum' }, t(done >= w.steps.length ? 'ow.d.all' : 'ow.d.some',
+        { n: done, count: w.steps.length })),
+      h('table', { class: 'od-table' },
+        h('thead', null, h('tr', null, h('th', null, t('ow.d.step')), h('th', null, t('out.split.time')),
+          h('th', null, distance(0, units).unit), h('th', null, sport === 'ride' ? speed(0, units).unit : paceUnit(units)))),
+        h('tbody', null, rows)));
   }
 
   splitsCard(units) {

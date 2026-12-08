@@ -14,7 +14,7 @@
 // the streaks — through mountProgressCards()) and the stats pages, #/stats?only=<section> (STAT_SECTIONS: records,
 // fitness, heart, strength, challenges; no `only`: every card, as the 2.x page).
 
-import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum } from '../../core/format.js';
+import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum, speed } from '../../core/format.js';
 import { countsIn, isRide, isStrength } from '../../core/activity.js';
 import { LIMITS, effectiveFtp } from '../../core/settings.js';
 import {
@@ -31,6 +31,8 @@ import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
 import { mountStrengthCards } from '../strength-cards.js';   // 2.0 strength after Totals (UX §5.17, PLAN §4.8)
 import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
 import { HR_TREND_RULES, hrTrendModel, rideHrPoint } from '../../ride/hr-trend.js';   // 2.11.0 heart-rate trend
+import { outdoorRecords } from '../../outdoor/outdoor-records.js';   // 3.1 Outside records (D47)
+import { paceText, paceUnit } from '../outdoor-format.js';
 
 /** 3.0 (D46): the cards at the top of the Progress tab, above the month and the list. */
 export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal', 'streaks']);
@@ -42,11 +44,12 @@ export const STAT_SECTIONS = Object.freeze({
   heart: Object.freeze(['hrTrend']),
   strength: Object.freeze(['strength']),
   challenges: Object.freeze(['challenge', 'workoutChallenge']),
+  outdoor: Object.freeze(['outdoor']),   // 3.1 Outside records
 });
 
 /** Every card of the 2.x Progress page, in its order (#/stats with no section). */
 export const ALL_CARDS = Object.freeze(['ftpSuggest', 'goal', 'challenge', 'workoutChallenge', 'streaks', 'badges', 'year',
-  'load', 'minutes', 'hrTrend', 'curve', 'records', 'totals', 'strength', 'ftp']);
+  'load', 'minutes', 'hrTrend', 'curve', 'records', 'totals', 'strength', 'outdoor', 'ftp']);
 
 /**
  * The section a #/stats address asks for: one of STAT_SECTIONS, else null (every card).
@@ -422,6 +425,7 @@ class ProgressView {
       records: () => this.recordsCard(rides, settings, now, n),
       totals: () => this.totalsCard(rides, settings, now),
       strength: () => this.strengthSlot(rides, now),   // 2.0: the strength cards (js/ui/strength-cards.js) in a slot
+      outdoor: () => this.outdoorCard(rides, settings, now),   // 3.1 Outside records
       ftp: () => this.ftpCard(settings, now),
     };
     const cards = this.cardIds.map((id) => builders[id]?.() ?? null).filter(Boolean);
@@ -678,6 +682,33 @@ class ProgressView {
         fill();
       });
     return h('section', { class: 'card records' }, head, h('div', { class: 'stack' }, chips, list));
+  }
+
+  /** 3.1 (D47): Outside records — per sport the longest, the best pace (a speed on a bike), the fastest split and 5 km. */
+  outdoorCard(rides, settings, now) {
+    const units = settings.units === 'imperial' ? 'imperial' : 'metric';
+    const recs = outdoorRecords(rides, { units });
+    const sports = Object.keys(recs);
+    if (!sports.length) return null;
+    const { h } = this;
+    const per = units === 'imperial' ? 1609.344 : 1000;
+    const row = (label, value, x) => this.recordRow({ label, sub: dayLabel(x.at, now), value, rideId: x.id });
+    return h('section', { class: 'card records od-records' }, this.cardHead(t('stats.title.outdoor')),
+      sports.map((sp) => {
+        const e = recs[sp];
+        const rows = [
+          e.longest && row(t('ow.rec.longest'), `${distance(e.longest.m, units).value} ${distance(0, units).unit}`, e.longest),
+          e.longestTime && row(t('ow.rec.longestTime'), fmtDuration(e.longestTime.sec), e.longestTime),
+          e.bestPace && row(t('ow.rec.bestPace'), `${paceText((e.bestPace.sec * per) / 1000)} ${paceUnit(units)}`, e.bestPace),
+          e.bestSpeed && row(t('ow.rec.bestSpeed'), `${speed(e.bestSpeed.kmh, units).value} ${speed(0, units).unit}`,
+            e.bestSpeed),
+          e.fastestSplit && row(t(units === 'imperial' ? 'ow.rec.fastestMi' : 'ow.rec.fastestKm'),
+            fmtDuration(e.fastestSplit.sec), e.fastestSplit),
+          e.fastest5k && row(t('ow.rec.fastest5k'), fmtDuration(e.fastest5k.sec), e.fastest5k),
+        ].filter(Boolean);
+        return h('div', { class: 'stack od-records__sport', dataset: { sport: sp } },
+          h('h3', { class: 'overline' }, `${t(`out.kind.${sp}`)} · ${t('ow.rec.count', { n: e.count })}`), rows);
+      }));
   }
 
   recordRow(r) {

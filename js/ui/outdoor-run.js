@@ -5,9 +5,19 @@
 // page cannot record with the screen off: Chrome freezes it about a minute after it is hidden, and the recorder
 // marks that gap when the page comes back. app.js pins the router to #/outdoor while outdoorState() is running or
 // paused, and calls recoverOutdoor() at launch.
+// 3.1 (D47, UX §7.60): a run may follow an outdoor workout's steps (js/core/outdoor-workouts.js): at every tick the
+// steps move with the workout clock (the recorder's activeSec) and distance; a new step is said (Voice), buzzed and
+// chimed, and once per step a nudge when the target has been missed for 20 s. The snapshot keeps the steps; the record
+// gets `outdoor.workout` { id, name, steps, log } (each step's time and distance; the last one cut short at Finish).
 
 import { OutdoorRecorder } from '../outdoor/outdoor-recorder.js';
-import { ageFromBirthYear } from '../core/settings.js';
+import { ageFromBirthYear, effectiveHrZoneMethod, effectiveMaxHr } from '../core/settings.js';
+import {
+  advanceSteps, startSteps, stepNow, targetState, validateOutdoorWorkout,
+} from '../core/outdoor-workouts.js';
+import { hrZones } from '../ride/metrics.js';
+import { t } from './strings.js';
+import { outdoorWorkoutName, stepSpeech } from './outdoor-workout-words.js';
 
 export const OUTDOOR_KV = 'activeOutdoor';
 const TICK_MS = 500;
@@ -24,7 +34,10 @@ let timer = null;
 let lastSnap = 0;
 let hrOff = null;
 let saving = false;
+let plan = null;         // 3.1: { workout, st, zones, offSince, nudged } while the run follows a workout
 const listeners = new Set();
+const NUDGE_MS = 20_000;     // off target this long → one word per step
+const NUDGE_AFTER_SEC = 30;  // never in a step's first 30 s
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -46,6 +59,59 @@ export function gpsStatus() {
 /** The live run's route so far, for the live map (2.13.5): { lat, lon } (the recorder's own arrays), or null. */
 export function outdoorTrack() {
   return rec ? { lat: rec.s.lat, lon: rec.s.lon } : null;
+}
+
+/**
+ * 3.1: the workout the live run follows, where it is and whether the rider is on target; null without one.
+ * @returns {{ workout: object, state: object, now: ReturnType<typeof stepNow>, target: 'ok'|'below'|'above'|null }|null}
+ */
+export function outdoorSteps() {
+  if (!rec || !plan) return null;
+  const at = { sec: rec.activeSec, m: rec.distanceM };
+  const now = stepNow(plan.workout, plan.st, at);
+  return { workout: plan.workout, state: plan.st, now, target: now.done ? null : targetNow(now.step) };
+}
+
+function targetNow(step) {
+  const s = rec.stats();
+  const paceSecKm = s.paceSec === null ? null : (s.paceSec * 1000) / s.unitM;
+  return targetState(step, rec.sport, { paceSecKm, kmh: s.moving ? s.speedKmh : null, hr: s.hr, zones: plan.zones });
+}
+
+/** 3.1: move the steps on after a tick; a new step is said, buzzed and chimed; a missed target is nudged once. */
+function followSteps() {
+  if (!rec || !plan || rec.state !== 'running') return;
+  const { state, ended } = advanceSteps(plan.workout, plan.st, { sec: rec.activeSec, m: rec.distanceM });
+  plan.st = state;
+  const fb = ctxRef?.feedback;
+  const units = rec.units;
+  if (ended.length) {
+    plan.offSince = null;
+    if (state.done) fb?.say?.(t('ow.say.done'));
+    else fb?.say?.(stepSpeech(plan.workout.steps[state.i], plan.workout.sport, units));
+    fb?.play?.('lap');
+    fb?.vibrate?.([150, 80, 150]);
+    writeSnapshot();
+    return;
+  }
+  if (state.done) return;
+  const step = plan.workout.steps[state.i];
+  const tgt = targetNow(step);
+  if (tgt !== 'below' && tgt !== 'above') {
+    plan.offSince = null;
+    return;
+  }
+  const nowMs = Date.now();
+  plan.offSince ??= nowMs;
+  if (plan.nudged !== state.i && nowMs - plan.offSince >= NUDGE_MS && rec.activeSec - state.startSec >= NUDGE_AFTER_SEC) {
+    plan.nudged = state.i;
+    fb?.say?.(t(tgt === 'below' ? 'ow.say.below' : 'ow.say.above'));
+  }
+}
+
+function zonesOf(ctx) {
+  const p = ctx?.settings?.profile ?? {};
+  return hrZones(effectiveMaxHr(p), p.restHr ?? null, effectiveHrZoneMethod(p));
 }
 
 /** @param {() => void} fn called after every tick and change @returns {() => void} off */
@@ -146,6 +212,7 @@ function onVisibility() {
   if (document.visibilityState === 'hidden') writeSnapshot();
   else {
     rec.tick();
+    followSteps();   // 3.1
     holdWake();
     emit();
   }
@@ -167,6 +234,7 @@ function wire(ctx) {
     timer = setInterval(() => {
       if (!rec) return;
       rec.tick();
+      followSteps();   // 3.1
       if (rec.state === 'running' && Date.now() - lastSnap >= SNAPSHOT_MS) writeSnapshot();
       emit();
     }, TICK_MS);
@@ -197,7 +265,9 @@ function unwire() {
 function writeSnapshot() {
   if (!rec || !outdoorState() || !ctxRef?.db?.kv) return;
   lastSnap = Date.now();
-  ctxRef.db.kv.set(OUTDOOR_KV, rec.snapshot()).catch((err) => console.warn('[outdoor] snapshot', err));
+  const snap = rec.snapshot();
+  if (plan) snap.plan = { workout: plan.workout, st: plan.st, nudged: plan.nudged };   // 3.1
+  ctxRef.db.kv.set(OUTDOOR_KV, snap).catch((err) => console.warn('[outdoor] snapshot', err));
 }
 
 function clearSnapshot(ctx) {
@@ -207,18 +277,22 @@ function clearSnapshot(ctx) {
 // ---- the run ------------------------------------------------------------------------------------------------------
 
 /**
- * Start a walk, run or ride.
+ * Start a walk, run or ride; 3.1: following an outdoor workout's steps (its sport wins), whose first step is said.
  * @param {object} ctx @param {'walk'|'run'|'ride'} sport
+ * @param {{ workout?: object|null }} [opts]
  * @returns {boolean} started
  */
-export function startOutdoor(ctx, sport) {
+export function startOutdoor(ctx, sport, { workout = null } = {}) {
   if (outdoorState() || (typeof ctx?.activity === 'function' && ctx.activity())) return false;
-  rec = new OutdoorRecorder({ sport, units: ctx?.settings?.units, profile: profileOf(ctx) });
+  const w = workout ? validateOutdoorWorkout({ ...workout, name: outdoorWorkoutName(workout) || workout.id }) : null;
+  rec = new OutdoorRecorder({ sport: w?.sport ?? sport, units: ctx?.settings?.units, profile: profileOf(ctx) });
+  plan = w ? { workout: w, st: startSteps(), zones: zonesOf(ctx), offSince: null, nudged: -1 } : null;
   rec.start();
   if (lastFix && Date.now() - lastFix.t < 5000) rec.addFix(lastFix);
   wire(ctx);
   ctx?.feedback?.unlock?.();
   writeSnapshot();
+  if (w) ctx?.feedback?.say?.(stepSpeech(w.steps[0], w.sport, rec.units));
   emit();
   return true;
 }
@@ -253,6 +327,14 @@ export async function finishOutdoor(ctx) {
   if (!rec || saving) return null;
   saving = true;
   const { record, streams } = rec.finish();
+  if (plan) {   // 3.1: the workout and each step's time and distance (the step in progress, cut short)
+    const log = [...plan.st.log];
+    if (!plan.st.done) {
+      log.push({ i: plan.st.i, sec: Math.max(0, rec.activeSec - plan.st.startSec),
+        m: Math.max(0, Math.round(rec.distanceM - plan.st.startM)), part: true });
+    }
+    record.outdoor.workout = { id: plan.workout.id, name: plan.workout.name, steps: plan.workout.steps, log };
+  }
   try {
     ctx.combo?.tag?.(record);   // 2.16.0: a session's outdoor part gets its `combo` link
   } catch (err) {
@@ -270,6 +352,7 @@ export async function finishOutdoor(ctx) {
   }
   saving = false;
   rec = null;
+  plan = null;
   unwire();
   await clearSnapshot(ctx);
   coolGps();
@@ -281,6 +364,7 @@ export async function finishOutdoor(ctx) {
 /** Throw the live run away. */
 export async function discardOutdoor(ctx) {
   rec = null;
+  plan = null;
   unwire();
   await clearSnapshot(ctx);
   coolGps();
@@ -306,6 +390,13 @@ export async function recoverOutdoor(ctx) {
     return false;
   }
   rec = back;
+  const w = snap.plan ? validateOutdoorWorkout(snap.plan.workout) : null;   // 3.1: the steps it was following
+  const st = snap.plan?.st;
+  plan = w && st && Number.isInteger(st.i) && Array.isArray(st.log)
+    ? { workout: w, st: { i: st.i, startSec: Number(st.startSec) || 0, startM: Number(st.startM) || 0, done: st.done === true,
+      log: st.log.filter((x) => x && Number.isInteger(x.i)) }, zones: zonesOf(ctx), offSince: null,
+    nudged: Number.isInteger(snap.plan.nudged) ? snap.plan.nudged : -1 }
+    : null;
   wire(ctx);
   emit();
   return true;

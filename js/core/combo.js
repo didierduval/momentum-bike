@@ -53,15 +53,17 @@ const pos = (v) => (isNum(v) && v > 0 ? v : 0);
 
 /**
  * Validate an outdoor part (2.16.0): a sport of SPORTS and the time planned, rounded and kept within a ride goal's
- * range (5 min to 4 h, by 5 min); null for anything else.
+ * range (5 min to 4 h, by 5 min); 3.1 (D47): `wid`, the outdoor workout it follows (an id; its sport is the part's);
+ * null for anything else.
  * @param {unknown} x
- * @returns {{ type: 'outdoor', sport: 'walk'|'run'|'ride', sec: number }|null}
+ * @returns {{ type: 'outdoor', sport: 'walk'|'run'|'ride', sec: number, wid?: string }|null}
  */
 export function validateOutdoorPart(x) {
   if (!isObj(x) || x.type !== 'outdoor' || !SPORTS.includes(x.sport) || !isNum(x.sec)) return null;
   const lim = GOAL_LIMITS.time;
   const sec = Math.round(Math.min(lim.max, Math.max(lim.min, x.sec)) / lim.step) * lim.step;
-  return { type: 'outdoor', sport: x.sport, sec };
+  const wid = typeof x.wid === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(x.wid) ? x.wid : null;
+  return wid ? { type: 'outdoor', sport: x.sport, sec, wid } : { type: 'outdoor', sport: x.sport, sec };
 }
 
 /**
@@ -200,11 +202,14 @@ export function movePart(parts, index, by) {
  * @returns {{ part: Part, kind: 'bike'|'strength'|'outdoor', workout: object|null, blocked: null|'gone'|'needsBike',
  *   sec: number|null }}
  */
-export function livePart(part, { strength, bike, bikeOn = true } = {}, { defaults = {} } = {}) {
+export function livePart(part, { strength, bike, outdoor, bikeOn = true } = {}, { defaults = {} } = {}) {
   const p = validatePart(part);
   const kind = p?.type === 'strength' ? 'strength' : p?.type === 'outdoor' ? 'outdoor' : 'bike';
   if (!p) return { part, kind, workout: null, blocked: 'gone', sec: null };
-  if (p.type === 'outdoor') return { part: p, kind, workout: null, blocked: null, sec: p.sec };
+  if (p.type === 'outdoor') {   // 3.1: with an outdoor workout, that workout (still there, else none: just go)
+    const w = p.wid && typeof outdoor === 'function' ? outdoor(p.wid) : null;
+    return { part: p, kind, workout: w ?? null, blocked: null, sec: p.sec };
+  }
   if (p.type === 'strength') {
     const w = typeof strength === 'function' ? strength(p.id) : null;
     if (!w) return { part: p, kind, workout: null, blocked: 'gone', sec: null };
@@ -301,7 +306,9 @@ export function runDef(combo, lookups = {}, opts = {}) {
   if (status.why) return null;
   const parts = status.parts.map((p) => {
     if (p.kind === 'strength') return { kind: 'strength', item: p.part, workout: p.workout };
-    if (p.kind === 'outdoor') return { kind: 'outdoor', item: p.part, workout: null, sport: p.part.sport, sec: p.part.sec };
+    if (p.kind === 'outdoor') {
+      return { kind: 'outdoor', item: p.part, workout: p.workout ?? null, sport: p.part.sport, sec: p.part.sec };
+    }
     return { kind: 'bike', item: p.part, workout: p.workout,
       goal: p.part.type === 'ride' ? { type: 'time', value: p.part.sec, zone: null } : workoutGoal(p.workout) };
   });

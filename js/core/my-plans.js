@@ -375,6 +375,7 @@ export function weekToPlan(week, { now, name, taken = [], names = [] }) {
  *   strength?: (id: string) => object|null,   // a strength workout by id: the built-in ones and your own
  *   bike?: (id: string) => object|null,       // a bike workout by id: the library's and your own
  *   session?: (id: string) => object|null,    // 2.4.3: a session by id (kv 'library'.combos)
+ *   outdoor?: (id: string) => object|null,    // 3.1: an outdoor workout by id (yours, then the ready-made ones)
  *   bikeOn?: boolean,                         // settings.activities.bike !== false
  * }} Lookups
  * @typedef {WeekItem & { workout: object|null }} LiveItem  an item that still stands, with its workout (null for a ride)
@@ -387,7 +388,7 @@ export function weekToPlan(week, { now, name, taken = [], names = [] }) {
  * @param {number|null} [more] 2.9.0: the entry's extra rounds (a strength workout: oneMoreRound, `more` kept on it)
  * @returns {LiveItem|null}
  */
-export function liveItem(item, { strength, bike, session, bikeOn = true } = {}, more = null) {
+export function liveItem(item, { strength, bike, session, outdoor, bikeOn = true } = {}, more = null) {
   if (!isObj(item)) return null;
   if (item.type === 'strength') {
     const w = typeof strength === 'function' ? strength(item.id) : null;
@@ -402,6 +403,10 @@ export function liveItem(item, { strength, bike, session, bikeOn = true } = {}, 
     // 2.16.0: a walk, run or ride outside never needs the bike
     if (!bikeOn && c.parts.some((p) => p?.type !== 'strength' && p?.type !== 'outdoor')) return null;
     return { type: 'session', id: item.id, workout: c };
+  }
+  if (item.type === 'outdoor') {   // 3.1: an outdoor workout never needs the bike
+    const w = typeof outdoor === 'function' ? outdoor(item.id) : null;
+    return w ? { type: 'outdoor', id: item.id, workout: w } : null;
   }
   if (!bikeOn) return null;
   if (item.type === 'ride') return isNum(item.sec) && item.sec > 0 ? { type: 'ride', sec: item.sec, workout: null } : null;
@@ -427,6 +432,8 @@ export function itemDone(item, records, now) {
     .filter((r) => counted(r) && r.startedAt <= now && dayKeyOf(r.startedAt) === day);
   const moving = (r) => (isNum(r.summary?.movingSec) && r.summary.movingSec > 0 ? r.summary.movingSec : 0);
   if (item.type === 'strength') return today.some((r) => isCountedWorkout(r) && r.strength?.workout?.id === item.id);
+  // 3.1: an outdoor workout by a walk, run or ride outside that followed it
+  if (item.type === 'outdoor') return today.some((r) => r.kind === 'outdoor' && r.outdoor?.workout?.id === item.id);
   if (item.type === 'ride') return today.filter(isRide).reduce((sum, r) => sum + moving(r), 0) + 1e-6 >= item.sec * DONE_PCT;
   if (item.type === 'bike') {
     return today.some((r) => {
@@ -553,10 +560,12 @@ export function upNext({ plans, records, now, lookups = {}, patternOf } = {}) {
 
 // ---- the entry sheet's values -------------------------------------------------------------------------------------
 
-/** A WHAT as one string (the sheet's select values): 's:<id>', 'b:<id>', 'r:<sec>', 'c:<id>' (2.4.3 a session). */
+/** A WHAT as one string (the sheet's select values): 's:<id>', 'b:<id>', 'r:<sec>', 'c:<id>' (2.4.3 a session),
+ * 'o:<id>' (3.1 an outdoor workout). */
 export function itemValue(item) {
   if (!isObj(item)) return '';
   if (item.type === 'strength') return `s:${item.id}`;
+  if (item.type === 'outdoor') return `o:${item.id}`;
   if (item.type === 'session') return `c:${item.id}`;
   if (item.type === 'bike') return `b:${item.id}`;
   if (item.type === 'ride' && isNum(item.sec)) return `r:${item.sec}`;
@@ -565,9 +574,10 @@ export function itemValue(item) {
 
 /** The WHAT of a select value (itemValue's inverse), validated; null for '' or anything else. */
 export function itemOfValue(value) {
-  const m = /^([sbrc]):(.+)$/.exec(typeof value === 'string' ? value : '');
+  const m = /^([sbrco]):(.+)$/.exec(typeof value === 'string' ? value : '');
   if (!m) return null;
   if (m[1] === 's') return validateWeekItem({ type: 'strength', id: m[2] });
+  if (m[1] === 'o') return validateWeekItem({ type: 'outdoor', id: m[2] });
   if (m[1] === 'c') return validateWeekItem({ type: 'session', id: m[2] });
   if (m[1] === 'b') return validateWeekItem({ type: 'bike', id: m[2] });
   return validateWeekItem({ type: 'ride', sec: Number(m[2]) });

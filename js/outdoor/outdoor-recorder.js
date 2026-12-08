@@ -60,6 +60,7 @@ export class OutdoorRecorder {
     this.startedAt = null;
     this.endedAt = null;
     this.k = 0;                 // seconds processed since the start
+    this.activeSec = 0;         // 3.1: seconds not paused (standing still and a frozen page count): a workout's clock
     this.movingSec = 0;
     this.distanceM = 0;
     this.maxSpeed = 0;          // m/s, from the 10 s window
@@ -186,6 +187,7 @@ export class OutdoorRecorder {
     const target = this.#secNow(at);
     if (target - this.k > OUTDOOR_RULES.gapSec) {
       this.gap = { fromSec: this.k, toSec: target };
+      this.activeSec += target - this.k;   // 3.1: the world went on while the page was frozen
       this.k = target;
       this.distAt = [];
       return;
@@ -231,6 +233,7 @@ export class OutdoorRecorder {
         s.cadence.push(this.sport === 'ride' || !this.motion ? null : cad);
       }
       this.k += 1;
+      this.activeSec += 1;
     }
   }
 
@@ -253,6 +256,7 @@ export class OutdoorRecorder {
       units: this.units,
       unitM: this.unitM,
       elapsedSec: this.startedAt === null ? 0 : this.#secNow(at),
+      activeSec: this.activeSec,   // 3.1: a workout's clock
       movingSec: this.movingSec,
       distanceM: this.distanceM,
       moving: this.state === 'running' && (speed >= GEO_RULES.stopSpeed[this.sport]
@@ -285,6 +289,7 @@ export class OutdoorRecorder {
   snapshot() {
     return {
       v: 1, sport: this.sport, units: this.units, state: this.state, startedAt: this.startedAt, k: this.k,
+      activeSec: this.activeSec,
       movingSec: this.movingSec, distanceM: this.distanceM, maxSpeed: this.maxSpeed, steps: this.steps,
       motion: this.motion, climbUp: this.climb.up, climbBase: this.climb.base, anchor: this.track.anchor,
       pos: this.pos, hrSum: this.hrSum, hrN: this.hrN, hrMax: this.hrMax, hrSeen: this.hrSeen, kcal: this.kcal,
@@ -306,7 +311,7 @@ export class OutdoorRecorder {
     r.state = 'paused';
     r.startedAt = snap.startedAt;
     r.k = isNum(snap.k) ? snap.k : 0;
-    for (const key of ['movingSec', 'distanceM', 'maxSpeed', 'hrSum', 'hrN', 'hrMax', 'kcal', 'kcalHrSec']) {
+    for (const key of ['movingSec', 'distanceM', 'maxSpeed', 'hrSum', 'hrN', 'hrMax', 'kcal', 'kcalHrSec', 'activeSec']) {
       if (isNum(snap[key])) r[key] = snap[key];
     }
     r.stepsBase = isNum(snap.steps) ? snap.steps : 0;
