@@ -1471,3 +1471,18 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   in Settings › General › Activities (66 rows); a kind off leaves Train, the kind chips, Add part and Do it again,
   never the history. One colour per family (cardio: the brand's; body: blue) through `[data-fam]`; History's calendar
   draws an outdoor or timed-cardio day as a disc (`calendarCells().cardio`). UX §7.61, §9.55.
+- **D49 Your own training plans (3.3).** The rider asked to edit the 1.3 training plans (D22). Built-in plans stay as
+  they are; Edit copies one into a plan of yours, or New training plan starts one. Yours live in kv 'library'
+  `rideplans` (a new collection, ≤ 20, merged by id on restore, so backups carry them; `validateRidePlan`): a 'tp-…' id
+  (base-36 time, never a built-in's, short enough for the session workout id 'plan-tp-…-w12s7'), a name, 1–12 weeks of
+  1–7 rides — `{ kind: 'easy'|'steady', min }` (5–120), `{ kind: 'library', id }` or `{ kind: 'mine', id, min }`
+  (settings.training.custom by id; deleted, it rides steady for `min`) — and `from` (the built-in plan copied).
+  `planById()` finds them through `setOwnPlanSources()` (getters set once by js/app.js: the library and the settings),
+  so planStatus, sessionWorkout, newPlanState, the ride-saved and Skip rules, Ride home's card, Train's plan row and
+  Settings › Goals work on them unchanged; `planName()` / `planShortName()` / `planDesc()` give their own name.
+  `planShape().perWeek` is the most rides any week has, and `sessionDays()` lays out the sessions week by week (equal
+  to `plannedDays()` for the built-in plans). The editor's draft keeps each ride's old session key: `draftToPlan()`
+  returns the plan and old key → new key, `stateAfterEdit()` moves the done and skipped marks with their rides (and
+  to a copy that takes over the built-in plan you follow), `goalAfterEdit()` the next ride's goal. `steadyWorkout()`
+  splits a main part over an hour into equal steps of an hour at most. Links to built-in plans are unchanged; sharing a
+  plan of yours by link is left for later. UX §7.62, §9.56.

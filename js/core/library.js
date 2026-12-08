@@ -1,5 +1,6 @@
 // Your library (2.0 F2; ARCHITECTURE §10 D33, PLAN §3.3, §3.7): one kv record 'library' — own exercises and strength
-// workouts (2.1), sessions (2.4), challenges (2.3), My plans (2.4.1) and My equipment — never in settings (an older app's mergeSettings
+// workouts (2.1), sessions (2.4), challenges (2.3), My plans (2.4.1), outdoor workouts (3.1), training plans (3.3, `rideplans`)
+// and My equipment — never in settings (an older app's mergeSettings
 // would drop it). Validation never throws (caps 50 / 50 / 20 / 40; a newer `v` is kept untouched and read-only),
 // merging is by id with the phone winning, and the equipment helpers pick the rider's nearest band or weight.
 // Writes go through ctx.library.update(fn) in js/app.js (serialized read-modify-write, ≤ 512 KB, emits 'library').
@@ -13,6 +14,7 @@ import { validateStrengthWorkout } from './strength.js';
 import { validatePlan } from './my-plans.js';
 import { validateCombo } from './combo.js';
 import { validateOutdoorWorkout } from './outdoor-workouts.js';   // 3.1 your outdoor workouts (D47)
+import { validateRidePlan } from './plans.js';   // 3.3 your training plans (D49)
 
 /**
  * @typedef {{ id: string, level: number, colour: string|null, label: string }} Band   'b1'…'b8' / 'm1'…'m6'; level 1–5
@@ -25,7 +27,7 @@ import { validateOutdoorWorkout } from './outdoor-workouts.js';   // 3.1 your ou
  * }} Equipment
  * @typedef {{
  *   v: number, exercises: object[], workouts: object[], combos: object[], challenges: object[], plans: object[],
- *   outdoor: object[], equipment: Equipment, updatedAt: number|null, readOnly?: boolean,
+ *   outdoor: object[], rideplans: object[], equipment: Equipment, updatedAt: number|null, readOnly?: boolean,
  * }} Library
  * @typedef {{ get(): Library, update(fn: (lib: Library) => Library|void): Promise<Library> }} LibraryStore  ctx.library
  */
@@ -40,6 +42,7 @@ export const LIBRARY_KV = 'library';
 export const LIBRARY_LIMITS = Object.freeze({
   exercises: 50, workouts: 50, combos: 20, challenges: 40, plans: 20,   // plans: 2.4.1 My plans
   outdoor: 30,   // 3.1 your outdoor workouts (js/core/outdoor-workouts.js)
+  rideplans: 20,   // 3.3 your training plans (js/core/plans.js OWN_PLAN_LIMITS.plans)
   bands: 8, minibands: 6, dumbbells: 12, kettlebells: 8,
   bytes: 512 * 1024,
   labelLength: 24,                                   // a band's own label ("15–35 lb")
@@ -56,7 +59,7 @@ export const BAND_COLOURS = Object.freeze(['yellow', 'red', 'green', 'blue', 'bl
 export const BAND_LEVELS = Object.freeze([1, 2, 3, 4, 5]);
 
 /** The library's lists, merged by id. */
-const COLLECTIONS = Object.freeze(['exercises', 'workouts', 'combos', 'challenges', 'plans', 'outdoor']);
+const COLLECTIONS = Object.freeze(['exercises', 'workouts', 'combos', 'challenges', 'plans', 'outdoor', 'rideplans']);
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const OWN_ID_RE = /^cx-[a-z0-9][a-z0-9-]{0,36}$/;
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -74,7 +77,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
  */
 export function emptyLibrary(now = null) {
   return {
-    v: LIBRARY_VERSION, exercises: [], workouts: [], combos: [], challenges: [], plans: [], outdoor: [],
+    v: LIBRARY_VERSION, exercises: [], workouts: [], combos: [], challenges: [], plans: [], outdoor: [], rideplans: [],
     equipment: emptyEquipment(), updatedAt: Number.isFinite(now) ? now : null,
   };
 }
@@ -108,6 +111,7 @@ export function validateLibrary(raw) {
     lib.challenges = uniqueById(raw.challenges, keyedPlain, 'challenges');
     lib.plans = uniqueById(raw.plans, validatePlan, 'plans');   // 2.4.1 My plans (js/core/my-plans.js)
     lib.outdoor = uniqueById(raw.outdoor, validateOutdoorWorkout, 'outdoor');   // 3.1 (D47)
+    lib.rideplans = uniqueById(raw.rideplans, validateRidePlan, 'rideplans');   // 3.3 (D49)
     lib.equipment = validateEquipment(raw.equipment);
     if (isNum(raw.v) && raw.v > LIBRARY_VERSION) {
       lib.v = raw.v;

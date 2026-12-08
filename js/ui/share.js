@@ -808,7 +808,7 @@ async function planAddSheet(ctx, env, note) {
     ready?.bike && ctx.settings?.activities?.bike === false && h('p', { class: 'dq share-needs' }, ctx.dom.icon('info'),
       h('span', null, t('plan.ready.needsBike'))),
     other && h('p', { class: 'dq share-needs' }, ctx.dom.icon('info'),
-      h('span', null, t('pshare.following', { name: t(`plan.${other}.name`) }))),
+      h('span', null, t('pshare.following', { name: planById(other)?.name || t(`plan.${other}.name`) }))),   // 3.3 yours
   ].filter(Boolean), { title: t('pshare.title'), cls: 'sheet--share', actions: [
     h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')),
     h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'share-plan' }, onClick: open },

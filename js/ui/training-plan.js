@@ -4,15 +4,20 @@
 // hooks for saved and resumed rides. The rules live in js/core/plans.js, the copy in js/ui/strings.js (D10). Pure
 // helpers first (unit-tested), then the DOM.
 
-import { h, icon } from './dom.js';
+import { announce, h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DATE_LOCALE, fmtRange } from '../core/format.js';
-import { workoutGoal, workoutRange, workoutSec } from '../core/workouts.js';
+import { LIBRARY_IDS, workoutGoal, workoutRange, workoutSec } from '../core/workouts.js';
 import { isRide } from '../core/activity.js';   // 2.0 (D32): a bike plan's days are done by rides only
 import {
   PLANS, addDays, afterResume, afterRideSaved, afterSkip, afterUndoSkip, dayKey, defaultDays, isPlanGoal, newPlanState,
   noonOf, parseDayKey, parseSessionKey, planById, planShape, planStatus, plannedDays, sessionWorkout,
 } from '../core/plans.js';
+import {   // 3.3 your own training plans (UX §7.62, D49)
+  OWN_PLAN_LIMITS, addRide, addWeek, deleteRide, deleteWeek, draftOf, draftToPlan, duplicateWeek, goalAfterEdit,
+  isOwnPlanId, moveRide, moveWeek, myWorkout, newDraft, ownPlans, putRidePlan, setRide, stateAfterEdit,
+} from '../core/plans.js';
+import { cleanPlanName } from '../core/my-plans.js';
 import { reminderDays } from './reminders.js';
 import { libraryWorkout } from '../core/workouts.js';
 import { strengthWorkoutById } from '../core/strength-library.js';
@@ -21,33 +26,79 @@ import {
   READY_PLANS, readyDefaultDays, readyPlanById, readyShape, readyStretches, readyToMyPlan, slotDays,
 } from '../core/ready-plans.js';
 import { missingEquipment, workoutEquipment } from './workouts-model.js';
+import { pressRepeat } from './sheets.js';   // 3.3 the ride sheet's minutes
 
 const DAY_MS = 86_400_000;
 const START_AHEAD_DAYS = 60;                 // the first day can be picked up to two months ahead
 const FREE_GOAL = Object.freeze({ type: 'free', value: null, zone: null });
+const RIDER_CLOSE = new Set(['back', 'escape', 'scrim', 'drag']);   // the rider closed the sheet (not the app)
 let seq = 0;
+/** 3.3: an editor's draft whose sheet the app closed (a ride started) or the rider kept: it opens again next time. */
+let parked = null;
 
 // ---- pure helpers (unit-tested) ---------------------------------------------------------------------------------
 
-/** A plan's name from strings.js (`plan.<id>.name`; `.short` is the Settings row's, `.desc` its line). @param {string} id */
-export const planName = (id) => t(`plan.${id}.name`);
+/**
+ * A plan's name from strings.js (`plan.<id>.name`; `.short` is the Settings row's, `.desc` its line); 3.3: one of
+ * yours, its own name ("Untitled plan" without one).
+ * @param {string} id
+ */
+export const planName = (id) => (isOwnPlanId(id) ? planById(id)?.name || t('tp.untitled') : t(`plan.${id}.name`));
+
+/** 3.3: the short name (Train's plan row, the Settings value): a built-in plan's `.short`, yours its name. */
+export const planShortName = (id) => (isOwnPlanId(id) ? planName(id) : t(`plan.${id}.short`));
+
+/** 3.3: a plan's line: a built-in plan's `.desc`; yours "Your own plan." or "Your version of Get started." */
+export function planDesc(id) {
+  if (!isOwnPlanId(id)) return t(`plan.${id}.desc`);
+  const from = planById(id)?.from;
+  return from ? t('tp.descFrom', { name: t(`plan.${from}.name`) }) : t('tp.desc');
+}
 
 /**
  * 2.9.0: the plans the sheet lists — the ride plans (with the bike), then the ready-made mixed plans (Strength basics
- * also without the bike) — as { id, ready, weeks, perWeek }.
+ * also without the bike) — as { id, ready, weeks, perWeek }. 3.3: your own ride plans first (`own: true`).
  * @param {boolean} bikeOn settings.activities.bike !== false
  */
 export function listedPlans(bikeOn = true) {
   return [
+    ...(bikeOn ? ownPlans().map((p) => ({ id: p.id, ready: false, own: true, ...planShape(p) })) : []),
     ...(bikeOn ? PLANS.map((p) => ({ id: p.id, ready: false, ...planShape(p) })) : []),
     ...READY_PLANS.filter((p) => bikeOn || !p.bike).map((p) => ({ id: p.id, ready: true, ...readyShape(p) })),
   ];
 }
 
-/** "6 weeks · 4 rides a week", or for a ready-made plan "6 weeks · 4 days a week". */
+/**
+ * "6 weeks · 4 rides a week", or for a ready-made plan "6 weeks · 4 days a week"; 3.3 yours, which may be one week
+ * long or have one ride a week: "1 week · 3 rides a week".
+ */
 export function planFacts(row) {
+  if (row.own) return `${t('tp.weeks', { n: row.weeks })} · ${t('tp.perWeek', { n: row.perWeek })}`;
   return t(row.ready ? 'plan.ready.facts' : 'plan.facts', { weeks: row.weeks, n: row.perWeek });
 }
+
+/** 3.3: a ride of your plan in words: "Easy 20 min", "Steady 45 min", a bike workout's name. */
+export function rideSpecName(spec) {
+  if (spec?.kind === 'library') return libraryWorkout(spec.id, t)?.name ?? spec.id;
+  if (spec?.kind === 'mine') return myWorkout(spec.id)?.name ?? t('plan.wo.steady', { n: spec.min });
+  return t(spec?.kind === 'easy' ? 'plan.wo.easy' : 'plan.wo.steady', { n: spec?.min ?? 0 });
+}
+
+/** 3.3: a ride's minutes (a bike workout's, rounded). */
+export function rideSpecMin(spec) {
+  if (spec?.kind === 'library') return Math.round(workoutSec(libraryWorkout(spec.id, t)) / 60);
+  if (spec?.kind === 'mine' && myWorkout(spec.id)) return Math.round(workoutSec(myWorkout(spec.id)) / 60);
+  return spec?.min ?? 0;
+}
+
+/** 3.3: the editor's count, "6 weeks · 18 rides · 7 h 30 min" without the time: "6 weeks · 18 rides". */
+export function draftFacts(weeks) {
+  const rides = weeks.reduce((n, w) => n + w.length, 0);
+  return `${t('tp.weeks', { n: weeks.length })} · ${t('tp.rides', { n: rides })}`;
+}
+
+/** 3.3: whether the draft changed since the editor opened (name and rides; the keys don't count). */
+export const draftSig = (d) => JSON.stringify([cleanPlanName(d?.name ?? ''), (d?.weeks ?? []).map((w) => w.map((r) => r.spec))]);
 
 /** A ready-made plan's day in words: a strength workout's name (with "one more round"), a bike workout's. */
 export function readyDayName(what) {
@@ -127,7 +178,7 @@ export function planRowValue(state, { now = Date.now() } = {}) {
   const p = planById(state?.id);
   if (!p) return t('set.goals.plan.off');
   const st = planStatus(p, state, { now });
-  const name = t(`plan.${p.id}.short`);
+  const name = planShortName(p.id);   // 3.3: yours by its own name
   if (st.finished) return t('set.goals.plan.done', { name });
   return t('set.goals.plan.value', { name, week: st.week, weeks: st.weeks });
 }
@@ -441,7 +492,9 @@ export function buildPlanCard(ctx, m, { track = (close) => close } = {}) {
 export function openPlanSheet(ctx, { view = null, openSheet = null, planId = null } = {}) {
   seq += 1;
   const id = seq;
-  const s = { view: null, planId: null, days: null, start: null, rides: [], key: '', offs: [], closed: false };
+  // 3.3 edit: the editor's draft, its signature when it opened, where Back leads, the plan copied (a built-in one's
+  // id), whether it was opened from the plan you follow, the name's error
+  const s = { view: null, planId: null, days: null, start: null, rides: [], key: '', offs: [], closed: false, edit: null };
   const body = h('div', { class: 'plan' });
   const foot = h('div', { class: 'plan__foot' });
   const plan = () => ctx.settings?.training?.plan ?? null;
@@ -453,7 +506,8 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   // each view's heading takes the focus when the view changes (tabindex -1: focusable, not a tab stop)
   const title = (text) => h('h3', { class: 'plan__title', id: `plan-title-${id}`, tabindex: '-1',
     dataset: { fk: 'title' } }, text);
-  const show = (nodes, actions, focus) => {
+  // 3.3 `top: false`: the editor redraws where it is (a ride moved, a week added) instead of going back to the top
+  const show = (nodes, actions, focus, { top = true } = {}) => {
     const active = globalThis.document?.activeElement;
     const keep = active && (body.contains(active) || foot.contains(active)) ? active.dataset?.fk ?? null : null;
     body.replaceChildren(...nodes.filter(Boolean));
@@ -461,7 +515,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
     if (foot.parentElement) foot.parentElement.hidden = foot.childElementCount === 0;
     const find = (sel) => body.querySelector(sel) ?? foot.querySelector(sel);
     const where = redrawFocus({ keep, kept: !!keep && !!find(`[data-fk="${keep}"]`), focus });
-    if (focus) body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
+    if (focus && top) body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
     if (where) find(where.selector)?.focus?.({ preventScroll: !where.scroll });
   };
 
@@ -483,10 +537,13 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
       onClick: () => (row.id === plan()?.id && following() ? showPlan('[data-fk="title"]') : showOverview(row.id)) },
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, planName(row.id)),
       h('span', { class: 'list-row__sub' }, planFacts(row)),
-      h('span', { class: 'list-row__sub' }, t(`plan.${row.id}.desc`))),
+      h('span', { class: 'list-row__sub' }, planDesc(row.id))),
     icon('chevron-right', 'list-row__chev')));
-    show([h('p', { class: 'plan__lead' }, t(bike() ? 'plan.lead' : 'plan.ready.leadNoBike')), h('div', { class: 'list' }, rows)],
-      [], focusPlan ? `[data-plan="${focusPlan}"]` : first ? '.list-row' : null);
+    show([h('p', { class: 'plan__lead' }, t(bike() ? 'plan.lead' : 'plan.ready.leadNoBike')), h('div', { class: 'list' }, rows),
+      // 3.3: a ride plan of your own, from scratch
+      bike() && h('button', { class: 'btn btn--ghost plan__new', type: 'button', dataset: { fk: 'plan-new' },
+        onClick: () => editNew() }, icon('plus'), t('tp.new'))],
+    [], focusPlan ? `[data-plan="${focusPlan}"]` : first ? '.list-row' : null);
   };
 
   // ---- 2.9.0: a ready-made mixed plan, before it starts: it becomes a plan of yours ----
@@ -645,21 +702,27 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
       showPlan('[data-fk="title"]');
     });
     sync();
+    const mine = isOwnPlanId(p.id);   // 3.3: one of yours — Edit changes it, Delete; no link for it yet
     show([
       h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: planId })), title(planName(p.id)),
-        h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
-          dataset: { fk: 'plan-menu' }, onClick: () => import('./workout-picker.js')   // 2.3.4: Share · QR code
+        !mine && h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'),
+          'aria-haspopup': 'dialog', dataset: { fk: 'plan-menu' }, onClick: () => import('./workout-picker.js')   // 2.3.4
             .then((m) => m.openShareMenu(ctx, { title: planName(p.id), kind: 'p', planId: p.id })) }, icon('more'))),
-      h('p', { class: 'plan__sub' }, t('plan.facts', { weeks: shape.weeks, n: shape.perWeek })),
-      h('p', { class: 'plan__lead' }, t(`plan.${p.id}.desc`)),
+      h('p', { class: 'plan__sub' }, planFacts({ own: mine, ...shape })),
+      h('p', { class: 'plan__lead' }, planDesc(p.id)),
       h('div', { class: 'plan-weeks' }, overviewWeeks(p).map((w) => h('div', { class: 'plan-week' },
         h('h4', { class: 'plan-week__title' }, w.title), h('p', { class: 'plan-week__rides' }, w.rides)))),
+      // 3.3: Edit — a built-in plan becomes a copy of yours (it stays as it is), yours changes
+      h('button', { class: 'btn btn--ghost plan__edit', type: 'button', dataset: { fk: 'plan-edit' },
+        onClick: () => editPlan(p, { back: { overview: p.id } }) }, icon('edit'), t('tp.edit')),
       h('div', { class: 'field' }, h('label', { class: 'field__label', for: dateId }, t('plan.start.when')), date),
       h('div', { class: 'field' }, h('span', { class: 'field__label', id: daysId }, t('plan.start.days')),
         h('div', { class: 'plan-days', role: 'group', 'aria-labelledby': daysId, 'aria-describedby': hintId }, chips),
         h('p', { class: 'field__hint', id: hintId }, t('plan.start.daysHint', { n: shape.perWeek }))),
       first,
       busy && h('p', { class: 'dq' }, icon('info'), h('span', null, t('plan.ready.busy', { name: planName(plan().id) }))),
+      mine && h('button', { class: 'btn btn--text btn--danger plan__stop', type: 'button', dataset: { fk: 'plan-delete' },
+        onClick: () => deleteOwn(p.id) }, t('tp.delete')),
     ], [go], '[data-fk="title"]');
   };
 
@@ -692,8 +755,13 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
             t(st.done === st.total ? 'plan.end.allTitle' : 'plan.end.title'))),
           h('p', { class: 'plan-next__meta' }, line)),
         weekList(p, st),
-        // 2.10.2 Share what you did: the plan's result (rides done, week by week) and a link to the plan
-        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
+        // 3.3: Edit — add weeks to a plan of yours and it goes on; a built-in one becomes yours
+        h('button', { class: 'btn btn--ghost plan__edit', type: 'button', dataset: { fk: 'plan-edit' },
+          onClick: () => editPlan(p, { follow: true, back: 'plan' }) }, icon('edit'),
+        t('tp.edit')),
+        // 2.10.2 Share what you did: the plan's result (rides done, week by week) and a link to the plan (3.3: a
+        // built-in plan's: a link can't carry a plan of yours yet)
+        !isOwnPlanId(p.id) && h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
           const rows = planWeeks(p, st).map((w) => ({ name: w.title, line: t('done.weekRides',
             { done: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
           const weeks = planWeeks(p, st).map((w) => [w.rides.filter((r) => r.status === 'done').length, w.rides.length]);
@@ -729,6 +797,10 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
         set && h('p', { class: 'plan-card__set' }, icon('check'), h('span', null, t('plan.card.set')))),
       weekList(p, st),
       h('p', { class: 'dq' }, icon('info'), h('span', null, t('plan.note'))),
+      // 3.3: Edit the plan you follow — the rides done or skipped keep their marks (a built-in plan: your copy takes over)
+      h('button', { class: 'btn btn--ghost plan__edit', type: 'button', dataset: { fk: 'plan-edit' },
+        onClick: () => editPlan(p, { follow: true, back: 'plan' }) }, icon('edit'),
+      t('tp.edit')),
       h('button', { class: 'btn btn--text btn--danger plan__stop', type: 'button', dataset: { fk: 'stop' },
         onClick: async () => {
           if (await stopPlan(ctx) && !s.closed && s.view !== 'list') showList({ first: true });
@@ -743,6 +815,328 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
     ], focus);
   };
 
+  // ---- 3.3: your own training plans — the editor (UX §7.62) ----
+  const ownFull = () => ownPlans().length >= OWN_PLAN_LIMITS.plans;
+  const toastFull = () => ctx.ui?.toast?.(t('tp.full', { n: OWN_PLAN_LIMITS.plans }), { kind: 'warn' });
+  const openEdit = (draft, { follow = false, back, copyOf = null }) => {
+    s.edit = { draft, start: draftSig(draft), follow, back, copyOf, err: null };
+    showEdit('[data-fk="title"]');
+  };
+  /** Edit: one of your plans as it is; a built-in one as a new copy of yours (follow: from the plan you follow). */
+  const editPlan = (p, { follow = false, back }) => {
+    const yours = isOwnPlanId(p.id);
+    if (!yours && ownFull()) {
+      toastFull();
+      return;
+    }
+    openEdit(draftOf(p, { name: t('tp.copyName', { name: planName(p.id) }) }), { follow, back, copyOf: yours ? null : p.id });
+  };
+  const editNew = () => {
+    if (ownFull()) {
+      toastFull();
+      return;
+    }
+    openEdit(newDraft(t('tp.newName')), { back: 'list' });
+  };
+  /** Where the editor's Back leads: the plan you follow ('plan'), a plan's overview ({ overview: id }), the plans. */
+  const goBack = (to) => {
+    if (to === 'plan' && following()) showPlan('[data-fk="title"]');
+    else if (to?.overview && planById(to.overview)) showOverview(to.overview);
+    else showList({ first: true });
+  };
+  const dirty = () => !!s.edit && draftSig(s.edit.draft) !== s.edit.start;
+  const leaveEdit = async () => {
+    if (dirty() && !(await ctx.ui.confirm({ title: t('tp.leaveTitle'), body: t('tp.leaveBody'), okText: t('tp.leave'),
+      cancelText: t('tp.keep'), danger: true }))) return;
+    const back = s.edit?.back;
+    s.edit = null;
+    if (!s.closed) goBack(back);
+  };
+  /** The draft's rides changed: the editor redraws where it is, the focus on `focus` (a selector) when given. */
+  const change = (weeks, focus = null) => {
+    if (!s.edit || weeks === s.edit.draft.weeks) return;
+    s.edit.draft.weeks = weeks;
+    if (focus) globalThis.document?.activeElement?.blur?.();
+    showEdit(focus);
+  };
+  const moveR = (w, i, dir) => {
+    const weeks = moveRide(s.edit.draft.weeks, w, i, dir);
+    if (weeks === s.edit.draft.weeks) return;
+    const to = i + dir;
+    const edge = dir < 0 ? to === 0 : to === weeks[w].length - 1;   // at the end: the other arrow keeps the focus
+    const act = (dir < 0) !== edge ? 'up' : 'down';
+    change(weeks, `[data-fk="tp-${act}-${w}-${to}"]`);
+    announce(t('tp.sr.moved', { from: i + 1, to: to + 1 }));
+  };
+
+  const rideRow = (r, w, i, n) => {
+    const name = rideSpecName(r.spec);
+    const workout = r.spec.kind === 'library' || r.spec.kind === 'mine';
+    return h('div', { class: 'list-row list-row--static wo-step tp-ride', role: 'listitem' },
+      h('button', { class: 'wo-step__main', type: 'button', 'aria-haspopup': 'dialog',
+        'aria-label': t('tp.rideAria', { n: i + 1, name }), dataset: { fk: `tp-ride-${w}-${i}` },
+        onClick: () => rideSheet(w, i) },
+      h('span', { class: 'wo-step__n', 'aria-hidden': 'true' }, String(i + 1)),
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, name),
+        workout && h('span', { class: 'list-row__sub' }, t('tp.workoutLine', { n: rideSpecMin(r.spec) })))),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tp.rideUp', { n: i + 1 }),
+        'aria-disabled': String(i === 0), dataset: { fk: `tp-up-${w}-${i}` },
+        onClick: (e) => { if (e.currentTarget.getAttribute('aria-disabled') !== 'true') moveR(w, i, -1); } }, icon('arrow-up')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tp.rideDown', { n: i + 1 }),
+        'aria-disabled': String(i === n - 1), dataset: { fk: `tp-down-${w}-${i}` },
+        onClick: (e) => { if (e.currentTarget.getAttribute('aria-disabled') !== 'true') moveR(w, i, 1); } }, icon('arrow-down')));
+  };
+
+  const weekBlock = (week, w) => {
+    const headId = `tp-week-${id}-${w}`;
+    return h('section', { class: 'tp-week', 'aria-labelledby': headId },
+      h('div', { class: 'tp-week__head' },
+        h('h4', { class: 'plan-week__title', id: headId, tabindex: '-1', dataset: { fk: `tp-week-${w}` } },
+          t('plan.weekN', { n: w + 1 })),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('tp.weekMenu', { n: w + 1 }),
+          'aria-haspopup': 'dialog', dataset: { fk: `tp-wmenu-${w}` }, onClick: () => weekMenu(w) }, icon('more'))),
+      h('div', { class: 'list tp-rides', role: 'list', 'aria-labelledby': headId },
+        week.map((r, i) => rideRow(r, w, i, week.length))),
+      h('button', { class: 'btn btn--text tp-add', type: 'button', dataset: { fk: `tp-add-${w}` },
+        disabled: week.length >= OWN_PLAN_LIMITS.maxRides,
+        onClick: () => change(addRide(s.edit.draft.weeks, w), `[data-fk="tp-ride-${w}-${week.length}"]`) },
+      icon('plus'), t('tp.addRide')));
+  };
+
+  const showEdit = (focus = null) => {
+    const e = s.edit;
+    if (!e) return;
+    s.view = 'edit';
+    const d = e.draft;
+    const nameId = `tp-name-${id}`;
+    const errId = `tp-err-${id}`;
+    const name = h('input', { class: 'input', id: nameId, type: 'text', value: d.name, autocomplete: 'off',
+      maxlength: String(OWN_PLAN_LIMITS.name), enterkeyhint: 'done', dataset: { fk: 'tp-name' },
+      'aria-invalid': String(e.err === 'name'), 'aria-describedby': errId });
+    const err = h('p', { class: 'field__error', id: errId, hidden: e.err !== 'name' }, icon('warning'),
+      h('span', null, t('tp.nameErr')));
+    name.addEventListener('input', () => {
+      d.name = name.value;
+      if (e.err && cleanPlanName(name.value)) {
+        e.err = null;
+        err.hidden = true;
+        name.setAttribute('aria-invalid', 'false');
+      }
+    });
+    name.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      name.blur();
+    });
+    const state = plan();
+    const takesOver = !!e.copyOf && e.follow && state?.id === e.copyOf;
+    const note = e.copyOf ? t(takesOver ? 'tp.copyNoteFollow' : 'tp.copyNote', { name: planName(e.copyOf) })
+      : d.id && state?.id === d.id ? t('tp.followNote') : null;
+    show([
+      h('div', { class: 'plan__head' }, backBtn(() => leaveEdit()), title(t(d.id || e.copyOf ? 'tp.editTitle' : 'tp.new'))),
+      note && h('p', { class: 'dq' }, icon('info'), h('span', null, note)),
+      h('div', { class: 'field' }, h('label', { class: 'field__label', for: nameId }, t('tp.name')), name, err),
+      h('p', { class: 'tp-sum' }, draftFacts(d.weeks)),
+      h('div', { class: 'tp-weeks' }, d.weeks.map((week, w) => weekBlock(week, w))),
+      h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'tp-add-week' },
+        disabled: d.weeks.length >= OWN_PLAN_LIMITS.maxWeeks,
+        onClick: () => change(addWeek(d.weeks), `[data-fk="tp-week-${d.weeks.length}"]`) }, icon('plus'), t('tp.addWeek')),
+    ], [h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'tp-save' },
+      onClick: () => saveEdit() }, icon('check'), t('common.save'))], focus, { top: focus === '[data-fk="title"]' });
+  };
+
+  /** A week's ⋯: Duplicate week · Move up · Move down · Delete week (a plan keeps one week). */
+  const weekMenu = (w) => {
+    const weeks = s.edit?.draft.weeks;
+    if (!weeks?.[w]) return;
+    const n = weeks.length;
+    let shut = () => {};
+    const row = (fk, ic, label, on, act) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
+      disabled: !on, onClick: () => {
+        shut('done');
+        act();
+      } }, icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
+    shut = ctx.ui.sheet(h('div', { class: 'list' },
+      row('tp-wdup', 'copy', t('tp.weekDup'), n < OWN_PLAN_LIMITS.maxWeeks,
+        () => change(duplicateWeek(weeks, w), `[data-fk="tp-week-${w + 1}"]`)),
+      row('tp-wup', 'arrow-up', t('tp.weekUp'), w > 0, () => change(moveWeek(weeks, w, -1), `[data-fk="tp-wmenu-${w - 1}"]`)),
+      row('tp-wdown', 'arrow-down', t('tp.weekDown'), w < n - 1,
+        () => change(moveWeek(weeks, w, 1), `[data-fk="tp-wmenu-${w + 1}"]`)),
+      row('tp-wdel', 'trash', t('tp.weekDelete'), n > 1,
+        () => change(deleteWeek(weeks, w), `[data-fk="tp-week-${Math.min(w, n - 2)}"]`))),
+    { title: t('plan.weekN', { n: w + 1 }), cls: 'sheet--wt-menu' });
+  };
+
+  /** A ride's sheet: easy, steady (5–120 min) or a bike workout (the library's, yours); Delete; Cancel · Done. */
+  const rideSheet = (w, i) => {
+    const r = s.edit?.draft.weeks[w]?.[i];
+    if (!r) return;
+    const { min: lo, max: hi, step } = OWN_PLAN_LIMITS.min;
+    const fit = (m) => Math.min(hi, Math.max(lo, Math.round(m / step) * step));
+    let kind = r.spec.kind === 'library' || r.spec.kind === 'mine' ? 'workout' : r.spec.kind;
+    let min = fit(rideSpecMin(r.spec) || 20);
+    const mineList = (ctx.settings?.training?.custom ?? []).filter((x) => typeof x?.id === 'string' && x.name);
+    const value = r.spec.kind === 'library' ? `library:${r.spec.id}` : r.spec.kind === 'mine' && myWorkout(r.spec.id)
+      ? `mine:${r.spec.id}` : null;
+    const opt = (v, label) => h('option', { value: v, selected: v === value }, label);
+    const kindId = `tp-kind-${id}`;
+    const minId = `tp-min-${id}`;
+    const pickId = `tp-pick-${id}`;
+    const select = h('select', { class: 'input', id: pickId, dataset: { fk: 'tp-pick' } },
+      mineList.length > 0 && h('optgroup', { label: t('tp.yours') }, mineList.map((x) => opt(`mine:${x.id}`, x.name))),
+      h('optgroup', { label: t('tp.library') },
+        LIBRARY_IDS.map((lid) => opt(`library:${lid}`, libraryWorkout(lid, t)?.name ?? lid))));
+    if (!value) select.selectedIndex = 0;
+    const text = h('span', null, '');
+    const less = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.less') }, icon('minus'));
+    const more = h('button', { class: 'num-stepper__btn', type: 'button', 'aria-label': t('stepper.more') }, icon('plus'));
+    const render = () => {
+      text.textContent = String(min);
+      less.setAttribute('aria-disabled', String(min <= lo));
+      more.setAttribute('aria-disabled', String(min >= hi));
+    };
+    const bump = (dir) => {
+      const next = fit(min + dir * step);
+      if (next === min) return false;
+      min = next;
+      render();
+      return true;
+    };
+    const offs = [pressRepeat(less, () => bump(-1)), pressRepeat(more, () => bump(1))];
+    const minField = h('div', { class: 'field' }, h('span', { class: 'field__label', id: minId }, t('tp.minutes')),
+      h('div', { class: 'num-stepper', role: 'group', 'aria-labelledby': minId }, less,
+        h('span', { class: 'num-stepper__value', 'aria-live': 'polite' }, text,
+          h('span', { class: 'num-stepper__unit' }, t('tp.min'))), more));
+    const pickField = h('div', { class: 'field' }, h('label', { class: 'field__label', for: pickId }, t('tp.workout')), select);
+    const kinds = ['easy', 'steady', 'workout'].map((k) => {
+      const b = h('button', { class: 'seg__btn', type: 'button', 'aria-pressed': String(k === kind), dataset: { fk: `tp-k-${k}` } },
+        t(`tp.kind.${k}`));
+      b.addEventListener('click', () => {
+        kind = k;
+        for (const x of kinds) x.setAttribute('aria-pressed', String(x === b));
+        sync();
+      });
+      return b;
+    });
+    const sync = () => {
+      minField.hidden = kind === 'workout';
+      pickField.hidden = kind !== 'workout';
+    };
+    const week = s.edit.draft.weeks[w];
+    const only = week.length <= 1;
+    const del = h('button', { class: 'btn btn--text btn--danger', type: 'button', dataset: { fk: 'tp-del' },
+      'aria-disabled': String(only), 'aria-describedby': only ? `tp-only-${id}` : null }, icon('trash'), t('tp.deleteRide'));
+    render();
+    sync();
+    let done = false;
+    let shut = () => {};
+    const finish = (weeks, focus) => {
+      done = true;
+      shut('done');
+      change(weeks, focus);
+    };
+    del.addEventListener('click', () => {
+      if (only) return;
+      finish(deleteRide(s.edit.draft.weeks, w, i), `[data-fk="tp-ride-${w}-${Math.min(i, week.length - 2)}"]`);
+    });
+    const ok = h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'tp-ok' } }, t('common.done'));
+    ok.addEventListener('click', () => {
+      const [type, wid] = select.value.split(':');
+      const spec = kind !== 'workout' ? { kind, min }
+        : type === 'mine' ? { kind: 'mine', id: wid, min: fit(Math.round(workoutSec(myWorkout(wid)) / 60) || min) }
+          : { kind: 'library', id: wid };
+      finish(setRide(s.edit.draft.weeks, w, i, spec), `[data-fk="tp-ride-${w}-${i}"]`);
+    });
+    const cancel = h('button', { class: 'btn', type: 'button' }, t('common.cancel'));
+    cancel.addEventListener('click', () => shut('cancel'));
+    shut = ctx.ui.sheet(h('div', { class: 'tp-ridesheet' },
+      h('div', { class: 'field' }, h('span', { class: 'field__label', id: kindId }, t('tp.kind')),
+        h('div', { class: 'seg', role: 'group', 'aria-labelledby': kindId }, kinds)),
+      minField, pickField,
+      h('div', { class: 'tp-ridesheet__del' }, del,
+        only && h('p', { class: 'field__hint', id: `tp-only-${id}` }, t('tp.lastRide')))),
+    { title: t('tp.rideTitle', { week: w + 1, n: i + 1 }), cls: 'sheet--tp-ride', actions: [cancel, ok],
+      onClose: () => {
+        for (const off of offs.splice(0)) off();
+        if (!done && !s.closed && s.view === 'edit') {   // back on the ride it opened from
+          globalThis.document?.querySelector?.(`[data-fk="tp-ride-${w}-${i}"]`)?.focus?.();
+        }
+      } });
+  };
+
+  /** Save: the plan into kv 'library'.rideplans; the plan you follow keeps its marks (a built-in one's copy takes over). */
+  const saveEdit = async () => {
+    const e = s.edit;
+    if (!e || s.saving) return;
+    if (!cleanPlanName(e.draft.name)) {
+      e.err = 'name';
+      showEdit('[data-fk="tp-name"]');
+      return;
+    }
+    s.saving = true;
+    let saved = null;
+    let full = false;
+    try {
+      await ctx.library.update((lib) => {
+        const list = Array.isArray(lib.rideplans) ? lib.rideplans : [];
+        const was = list.find((x) => x?.id === e.draft.id);
+        const made = draftToPlan(e.draft, { now: Date.now(), taken: list.map((x) => x?.id),
+          names: list.filter((x) => x?.id !== e.draft.id).map((x) => x?.name).filter((x) => typeof x === 'string'),
+          createdAt: was?.createdAt ?? null });
+        const r = made ? putRidePlan(list, made.plan) : { saved: false };
+        full = !!made && !r.saved;
+        if (r.saved) {
+          lib.rideplans = r.list;
+          saved = made;
+        }
+      });
+    } catch (err) {
+      console.warn('[plans] training plan not saved', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    } finally {
+      s.saving = false;
+    }
+    if (!saved) {
+      if (full) toastFull();
+      else ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+      return;
+    }
+    // the plan you follow: its marks move with their rides, and a next ride of it with them (Ride this)
+    const state = plan();
+    const oldId = e.draft.id ?? (e.follow ? e.copyOf : null);
+    if (state && oldId && state.id === oldId) {
+      const goal = goalAfterEdit(nextGoalOf(ctx), { oldId, plan: saved.plan, moved: saved.moved }, t);
+      ctx.saveSettings({ training: { plan: stateAfterEdit(state, saved.moved, saved.plan.id) } });
+      if (goal) setNextGoal(ctx, goal);
+    }
+    s.edit = null;
+    ctx.ui?.toast?.(t('tp.saved', { name: saved.plan.name }), { icon: 'check' });
+    if (s.closed) return;
+    if (plan()?.id === saved.plan.id && following()) showPlan('[data-fk="title"]');
+    else showOverview(saved.plan.id);
+  };
+
+  /** Delete one of your plans (asked first; one you follow stops). */
+  const deleteOwn = async (planId) => {
+    const name = planName(planId);
+    const ok = await ctx.ui.confirm({ title: t('tp.deleteTitle', { name }), body: t('tp.deleteBody'),
+      okText: t('tp.deleteOk'), danger: true });
+    if (!ok) return;
+    if (plan()?.id === planId) endPlan(ctx);
+    try {
+      await ctx.library.update((lib) => {
+        lib.rideplans = (Array.isArray(lib.rideplans) ? lib.rideplans : []).filter((x) => x?.id !== planId);
+      });
+    } catch (err) {
+      console.warn('[plans] training plan not deleted', err);
+      ctx.ui?.toast?.(t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    ctx.ui?.toast?.(t('tp.deleted', { name }));
+    if (!s.closed) showList({ first: true });
+  };
+
   // settings changed (Skip, its Undo toast, Stop): the plan page follows; the plans and a draft start stay as they are
   const onSettings = () => {
     if (s.closed || (s.view !== 'plan' && s.view !== 'finished')) return;
@@ -751,18 +1145,38 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   };
   if (typeof ctx.events?.on === 'function') s.offs.push(ctx.events.on('settings', onSettings));
 
-  if (planId && readyPlanById(planId)) showReady(planId);   // 2.9.0: a ready-made plan (shared, or its row)
+  const resume = parked;   // 3.3: an editor the app closed, or one the rider chose to go on with
+  parked = null;
+  if (resume) {
+    s.edit = resume;
+    showEdit('[data-fk="title"]');
+  } else if (planId && readyPlanById(planId)) showReady(planId);   // 2.9.0: a ready-made plan (shared, or its row)
   else if (view !== 'list' && following()) showPlan();
   else if (planId && planById(planId)) showOverview(planId);   // 2.3.4: a shared plan's "See the plan"
   else showList();
   const open = openSheet ?? ((content, opts) => ctx.ui.sheet(content, opts));
   close = open(body, {
-    title: t('set.goals.plan'), cls: 'sheet--plan', actions: foot,
+    // 3.3 base: the editor's ride sheet and week menu (and the ⋯ share menu) open above it, never instead of it
+    title: t('set.goals.plan'), cls: 'sheet--plan', actions: foot, base: true,
     // the plan page opens on its heading, never on "Stop the plan" (the first button in it); the plans on the first
     initialFocus: s.view === 'list' ? undefined : body.querySelector('.plan__title'),
-    onClose: () => {
+    onClose: (reason) => {
       s.closed = true;
       for (const off of s.offs.splice(0)) off?.();
+      // 3.3: an editor with changes — the app closed it (a ride starting): it comes back next time; the rider closed
+      // it: asked first, and "Keep editing" opens it again
+      if (s.view !== 'edit' || !dirty()) return;
+      const kept = s.edit;
+      if (!RIDER_CLOSE.has(reason)) {
+        parked = kept;
+        return;
+      }
+      Promise.resolve(ctx.ui.confirm({ title: t('tp.leaveTitle'), body: t('tp.leaveBody'), okText: t('tp.leave'),
+        cancelText: t('tp.keep'), danger: true })).then((leave) => {
+        if (leave) return;
+        parked = kept;
+        openPlanSheet(ctx, { openSheet });
+      }).catch(() => {});
     },
   });
   if (foot.parentElement) foot.parentElement.hidden = foot.childElementCount === 0;

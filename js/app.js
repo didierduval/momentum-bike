@@ -45,6 +45,7 @@ import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
+import { setOwnPlanSources } from './core/plans.js';   // 3.3 your own training plans (D49)
 import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
 import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
@@ -59,7 +60,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.2.0';
+export const APP_VERSION = '3.3.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1680,6 +1681,8 @@ function build(db, settings) {
     library,
     activity: () => liveKind(),
   };
+  // 3.3 (D49): planById() and the plan rides find your own training plans and bike workouts, always the current lists
+  setOwnPlanSources({ plans: () => ctx?.library?.get()?.rideplans, workouts: () => ctx?.settings?.training?.custom });
   ctx.train = createTrainController(ctx, {
     persist: persistStrength,
     now: strengthNow,

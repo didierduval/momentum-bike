@@ -4,10 +4,17 @@
 // the sessions done and skipped), the ride due today with its carry-over, and which saved ride completes a session.
 // Pure: no DOM and no clock (`now` comes in); names come from strings.js through the `t` passed in. Dates are local
 // calendar days held at noon, so DST changes never move a ride to another day.
+//
+// 3.3 (UX §7.62, §9.56; ARCHITECTURE §10 D49): your own training plans — a built-in one copied and changed, or one
+// from scratch — in kv 'library'.rideplans ('tp-…' ids, never a built-in's): 1–12 weeks of 1–7 rides, a ride easy or
+// steady for 5–120 minutes, a library bike workout or one of yours (`mine`: settings.training.custom by id; gone, it
+// rides steady for its minutes). planById() and sessionWorkout() find them through setOwnPlanSources() (js/app.js
+// points it at the library and the settings once), so every rule below works on them as on the built-in plans.
 
 import { orderedDays } from './calendar.js';
-import { libraryWorkout, steadyWorkout, workoutGoal, workoutSec } from './workouts.js';
+import { LIBRARY_IDS, libraryWorkout, steadyWorkout, workoutGoal, workoutSec } from './workouts.js';
 import { isRide } from './activity.js';   // 2.0 (D32): the bike plans count rides only
+import { cleanPlanName, uniquePlanName } from './my-plans.js';   // 3.3 a plan's name, as My plans keep theirs
 
 /** A ride completes its session once it covered this share of the session's moving time; plans last 4–8 weeks. */
 export const PLAN_RULES = Object.freeze({ donePct: 0.9, minWeeks: 4, maxWeeks: 8 });
@@ -83,19 +90,274 @@ export const PLANS = Object.freeze([
 /** The ids of the built-in plans, in list order. */
 export const PLAN_IDS = Object.freeze(PLANS.map((p) => p.id));
 
-/** A built-in plan, or null. @param {unknown} id */
+// ---- 3.3: your own training plans ---------------------------------------------------------------------------------
+
+/** Your own plans: how many, weeks, rides a week (one a day at most), an easy or steady ride's minutes, the name. */
+export const OWN_PLAN_LIMITS = Object.freeze({
+  plans: 20, minWeeks: 1, maxWeeks: 12, maxRides: 7, name: 40,
+  min: Object.freeze({ min: 5, max: 120, step: 5 }),
+});
+
+/** 'tp-' and a short base-36 time (+ '-2' …): never a built-in plan's id, and 'plan-<id>-w12s7' stays ≤ 40. */
+export const OWN_PLAN_ID_RE = /^tp-[a-z0-9]{1,12}(?:-\d{1,3})?$/;
+
+const MY_WORKOUT_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+const own = { plans: () => [], workouts: () => [] };
+
+/**
+ * Where planById() finds your own plans (kv 'library'.rideplans, validated) and sessionWorkout() your own bike
+ * workouts (settings.training.custom): getters, read at each call, so they are always the current lists. Unset (tests,
+ * a module on its own), there are none.
+ * @param {{ plans?: (() => unknown[])|null, workouts?: (() => unknown[])|null }} [sources]
+ */
+export function setOwnPlanSources({ plans = null, workouts = null } = {}) {
+  own.plans = typeof plans === 'function' ? plans : () => [];
+  own.workouts = typeof workouts === 'function' ? workouts : () => [];
+}
+
+const listOf = (get) => {
+  try {
+    const list = get();
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+};
+
+/** Your own plans, in the library's order (the newest first). */
+export const ownPlans = () => listOf(own.plans).filter((p) => typeof p?.id === 'string' && OWN_PLAN_ID_RE.test(p.id));
+
+/** Whether an id is one of your own plans' (by its form: 'tp-…'). @param {unknown} id */
+export const isOwnPlanId = (id) => typeof id === 'string' && OWN_PLAN_ID_RE.test(id);
+
+/** A built-in plan or one of yours (3.3), or null. @param {unknown} id */
 export function planById(id) {
-  return PLANS.find((p) => p.id === id) ?? null;
+  return PLANS.find((p) => p.id === id) ?? (isOwnPlanId(id) ? ownPlans().find((p) => p.id === id) ?? null : null);
 }
 
 /**
- * Weeks, rides a week (of the first week) and rides in all.
+ * Weeks, rides a week and rides in all. 3.3: rides a week is the most any week has (a built-in plan's weeks all have
+ * the same); a week with fewer leaves its last riding days free.
  * @param {{ weeks: object[][] }} p
  * @returns {{ weeks: number, perWeek: number, total: number }}
  */
 export function planShape(p) {
   const weeks = p?.weeks ?? [];
-  return { weeks: weeks.length, perWeek: weeks[0]?.length ?? 0, total: weeks.reduce((n, w) => n + w.length, 0) };
+  return { weeks: weeks.length, perWeek: weeks.reduce((n, w) => Math.max(n, w.length), 0),
+    total: weeks.reduce((n, w) => n + w.length, 0) };
+}
+
+const intOf = (v) => (isNum(v) ? Math.round(v) : null);
+const clampMin = (v) => Math.min(OWN_PLAN_LIMITS.min.max, Math.max(OWN_PLAN_LIMITS.min.min, v));
+
+/**
+ * One ride of your own plan, valid, or null: easy or steady for 5–120 minutes (rounded, clamped), a library bike
+ * workout by id, or one of your bike workouts by id with its minutes (what it rides, steady, if it is deleted).
+ * @param {unknown} raw
+ * @returns {{ kind: 'easy'|'steady', min: number }|{ kind: 'library', id: string }|{ kind: 'mine', id: string,
+ *   min: number }|null}
+ */
+export function validateRideSpec(raw) {
+  if (raw === null || typeof raw !== 'object') return null;
+  if (raw.kind === 'easy' || raw.kind === 'steady') {
+    const min = intOf(raw.min);
+    return min === null ? null : { kind: raw.kind, min: clampMin(min) };
+  }
+  if (raw.kind === 'library') return LIBRARY_IDS.includes(raw.id) ? { kind: 'library', id: raw.id } : null;
+  if (raw.kind === 'mine' && typeof raw.id === 'string' && MY_WORKOUT_RE.test(raw.id)) {
+    const min = intOf(raw.min);
+    return { kind: 'mine', id: raw.id, min: clampMin(min ?? 30) };
+  }
+  return null;
+}
+
+/**
+ * One of your own plans (kv 'library'.rideplans), valid, or null: a 'tp-…' id, a name (≤ 40 characters, '' kept: the
+ * list names it "Untitled plan"), 1–12 weeks of 1–7 valid rides (a ride that isn't dropped, a week left empty too, the
+ * rest cut), the built-in plan it was copied from (or null) and its times. Never throws.
+ * @param {unknown} raw
+ */
+export function validateRidePlan(raw) {
+  try {
+    if (raw === null || typeof raw !== 'object' || !isOwnPlanId(raw.id)) return null;
+    const weeks = [];
+    for (const w of Array.isArray(raw.weeks) ? raw.weeks.slice(0, 4 * OWN_PLAN_LIMITS.maxWeeks) : []) {
+      if (weeks.length >= OWN_PLAN_LIMITS.maxWeeks) break;
+      const rides = (Array.isArray(w) ? w.slice(0, 4 * OWN_PLAN_LIMITS.maxRides) : []).map(validateRideSpec)
+        .filter(Boolean).slice(0, OWN_PLAN_LIMITS.maxRides);
+      if (rides.length) weeks.push(rides);
+    }
+    if (!weeks.length) return null;
+    const time = (v) => (isNum(v) && v > 0 ? v : null);
+    return { id: raw.id, name: cleanPlanName(raw.name), weeks, from: PLAN_IDS.includes(raw.from) ? raw.from : null,
+      createdAt: time(raw.createdAt), updatedAt: time(raw.updatedAt) };
+  } catch {
+    return null;
+  }
+}
+
+/** A new own plan id: 'tp-' + base-36 of `now`, unique among `taken`. */
+export function newRidePlanId(now, taken = []) {
+  const used = new Set(taken);
+  const base = `tp-${Math.max(0, Math.floor(isNum(now) ? now : 0)).toString(36).slice(-12)}`;
+  let id = base;
+  for (let n = 2; used.has(id) && n < 1000; n += 1) id = `${base}-${n}`;
+  return id;
+}
+
+/**
+ * The list with one of your plans put in (replacing the one of its id, else first), validated; unchanged when the
+ * list is full and the plan is new.
+ * @param {unknown[]} list kv 'library'.rideplans
+ * @param {object} plan
+ * @returns {{ list: object[], saved: boolean }}
+ */
+export function putRidePlan(list, plan) {
+  const p = validateRidePlan(plan);
+  const out = (Array.isArray(list) ? list : []).map(validateRidePlan).filter(Boolean);
+  if (!p) return { list: out, saved: false };
+  const i = out.findIndex((x) => x.id === p.id);
+  if (i >= 0) out[i] = p;
+  else if (out.length >= OWN_PLAN_LIMITS.plans) return { list: out, saved: false };
+  else out.unshift(p);
+  return { list: out, saved: true };
+}
+
+// ---- 3.3: the editor's draft --------------------------------------------------------------------------------------
+// A draft is { id, name, from, weeks }: each week a list of { spec, key } — the ride and the session key it had in the
+// saved plan ('w2s1'), null for a ride added (or a week duplicated) since, so the marks of the plan you follow can
+// move with their rides (stateAfterEdit). Every step returns new weeks; one that can't happen returns them unchanged.
+
+const R = OWN_PLAN_LIMITS;
+const copyWeek = (week) => week.map((r) => ({ spec: { ...r.spec }, key: null }));
+
+/**
+ * The draft of a plan to edit: one of yours as it is, or a built-in one (or a plan shared…) to make yours — then a new
+ * plan (id null) named `name`, copied `from` it. The keys are the plan's own session keys either way.
+ * @param {{ id: string, name?: string, weeks: object[][] }} p
+ * @param {{ name?: string }} [opts] the copy's name
+ */
+export function draftOf(p, { name = '' } = {}) {
+  const mine = isOwnPlanId(p?.id);
+  return {
+    id: mine ? p.id : null,
+    name: mine ? p.name ?? '' : name,
+    from: mine ? p.from ?? null : PLAN_IDS.includes(p?.id) ? p.id : null,
+    weeks: (p?.weeks ?? []).map((rides, w) => rides.map((spec, i) => ({ spec: { ...spec }, key: sessionKey(w + 1, i + 1) }))),
+  };
+}
+
+/** A new plan from scratch: one week of an easy, a steady and an easy ride of 20 minutes. */
+export function newDraft(name = '') {
+  return { id: null, name, from: null, weeks: [[easy(20), steady(20), easy(20)].map((spec) => ({ spec: { ...spec }, key: null }))] };
+}
+
+/** A week added at the end, a copy of the last one. */
+export const addWeek = (weeks) => (weeks.length >= R.maxWeeks || !weeks.length ? weeks
+  : [...weeks, copyWeek(weeks[weeks.length - 1])]);
+
+/** A copy of week `w` (0-based) right after it. */
+export const duplicateWeek = (weeks, w) => (weeks.length >= R.maxWeeks || !weeks[w] ? weeks
+  : [...weeks.slice(0, w + 1), copyWeek(weeks[w]), ...weeks.slice(w + 1)]);
+
+/** Week `w` gone; the last week stays. */
+export const deleteWeek = (weeks, w) => (weeks.length <= R.minWeeks || !weeks[w] ? weeks : weeks.filter((_, i) => i !== w));
+
+/** Week `w` one place up (dir −1) or down (+1). */
+export function moveWeek(weeks, w, dir) {
+  const to = w + dir;
+  if (!weeks[w] || to < 0 || to >= weeks.length) return weeks;
+  const out = [...weeks];
+  [out[w], out[to]] = [out[to], out[w]];
+  return out;
+}
+
+/** A ride added at the end of week `w`: a copy of its last ride (a week has at most 7). */
+export function addRide(weeks, w) {
+  const week = weeks[w];
+  if (!week || week.length >= R.maxRides) return weeks;
+  const last = week[week.length - 1]?.spec ?? steady(20);
+  return weeks.map((x, i) => (i === w ? [...x, { spec: { ...last }, key: null }] : x));
+}
+
+/** Ride `i` of week `w` gone; a week keeps one ride (delete the week instead). */
+export const deleteRide = (weeks, w, i) => (!weeks[w]?.[i] || weeks[w].length <= 1 ? weeks
+  : weeks.map((x, j) => (j === w ? x.filter((_, k) => k !== i) : x)));
+
+/** Ride `i` of week `w` one place up or down in its week. */
+export function moveRide(weeks, w, i, dir) {
+  const week = weeks[w];
+  const to = i + dir;
+  if (!week?.[i] || to < 0 || to >= week.length) return weeks;
+  const next = [...week];
+  [next[i], next[to]] = [next[to], next[i]];
+  return weeks.map((x, j) => (j === w ? next : x));
+}
+
+/** Ride `i` of week `w` changed to `spec` (validated; an invalid one changes nothing). It keeps its key. */
+export function setRide(weeks, w, i, spec) {
+  const s = validateRideSpec(spec);
+  if (!s || !weeks[w]?.[i]) return weeks;
+  return weeks.map((x, j) => (j === w ? x.map((r, k) => (k === i ? { spec: s, key: r.key } : r)) : x));
+}
+
+/**
+ * What Save keeps: the plan (validated; a new one gets its id and a name no other plan of yours has) and where each
+ * ride of the saved plan went (old key → new key), for stateAfterEdit(). Null for a draft without a ride.
+ * @param {{ id: string|null, name: string, from: string|null, weeks: { spec: object, key: string|null }[][] }} draft
+ * @param {{ now: number, taken?: string[], names?: string[], createdAt?: number|null }} opts taken: your plans' ids;
+ *   names: the other plans' names (a new plan never repeats one)
+ * @returns {{ plan: object, moved: Map<string, string> } | null}
+ */
+export function draftToPlan(draft, { now, taken = [], names = [], createdAt = null }) {
+  const id = draft?.id ?? newRidePlanId(now, taken);
+  const name = draft?.id ? cleanPlanName(draft.name) : uniquePlanName(draft?.name ?? '', names);
+  const weeks = (draft?.weeks ?? []).map((week) => week.map((r) => validateRideSpec(r?.spec)).filter(Boolean))
+    .filter((w) => w.length);
+  const plan = validateRidePlan({ id, name, weeks, from: draft?.from ?? null, createdAt: createdAt ?? now,
+    updatedAt: now });
+  if (!plan) return null;
+  const moved = new Map();
+  let w = 0;
+  for (const week of draft.weeks) {
+    const kept = week.filter((r) => validateRideSpec(r?.spec));
+    if (!kept.length) continue;
+    w += 1;
+    kept.forEach((r, i) => { if (r.key) moved.set(r.key, sessionKey(w, i + 1)); });
+  }
+  return { plan, moved };
+}
+
+/**
+ * The plan state after you changed the plan you follow (or made a copy of it that takes its place): each ride's mark,
+ * done or skipped, goes with the ride to its new place; a ride taken out takes its mark away; new rides have none.
+ * The first day and the riding days stay.
+ * @param {object|null} state settings.training.plan
+ * @param {Map<string, string>} moved old key → new key (draftToPlan)
+ * @param {string} [id] the plan's id (a copy's, when it takes over from the built-in one)
+ */
+export function stateAfterEdit(state, moved, id = state?.id) {
+  if (!state) return null;
+  const map = moved instanceof Map ? moved : new Map();
+  const keep = (list) => [...new Set((Array.isArray(list) ? list : []).map((k) => map.get(k)).filter(Boolean))];
+  const done = keep(state.done);
+  return { ...state, id, done, skipped: keep(state.skipped).filter((k) => !done.includes(k)) };
+}
+
+/**
+ * Where the next ride's goal goes when it is a ride of the plan you changed: the same ride at its new place (its
+ * workout as the plan has it now), or a free ride when that ride is gone. Null: the goal is no ride of that plan.
+ * @param {object|null} goal the next ride's goal
+ * @param {{ oldId: string, plan: object, moved: Map<string, string> }} change
+ * @param {(key: string, params?: object) => string} t
+ * @returns {object|null}
+ */
+export function goalAfterEdit(goal, { oldId, plan: p, moved }, t) {
+  if (!isPlanGoal(goal, oldId)) return null;
+  const key = moved.get(sessionOfWorkout(goal.workout.id).key);
+  const k = key ? parseSessionKey(key) : null;
+  const w = k ? sessionWorkout(p, k.week, k.n, t) : null;
+  return w ? workoutGoal(w) : { ...FREE_GOAL };
 }
 
 // ---- sessions and their workouts ------------------------------------------------------------------------------
@@ -148,12 +410,17 @@ export function planSessions(p) {
  * @returns {import('./workouts.js').Workout|null}
  */
 export function sessionWorkout(p, week, n, t) {
-  const spec = p?.weeks?.[week - 1]?.[n - 1];
+  let spec = p?.weeks?.[week - 1]?.[n - 1];
   if (!spec) return null;
   const id = sessionWorkoutId(p.id, week, n);
   if (spec.kind === 'library') {
     const w = libraryWorkout(spec.id, t);
     return w ? { ...w, id, source: 'plan' } : null;
+  }
+  if (spec.kind === 'mine') {   // 3.3 one of your bike workouts; deleted since, a steady ride of its minutes
+    const w = myWorkout(spec.id);
+    if (w) return { ...structuredClone(w), id, source: 'plan' };
+    spec = { kind: 'steady', min: spec.min };
   }
   const kind = RIDE_KINDS[spec.kind];
   if (!kind) return null;
@@ -161,6 +428,12 @@ export function sessionWorkout(p, week, n, t) {
     id, name: t(`plan.wo.${spec.kind}`, { n: spec.min }), note: t(`plan.wo.${spec.kind}Note`, { n: spec.min }),
     minutes: spec.min, offset: kind.offset, cadence: [...kind.cadence], intensity: kind.intensity, source: 'plan',
   });
+}
+
+/** 3.3: one of your bike workouts (settings.training.custom) by id, or null. @param {string} id */
+export function myWorkout(id) {
+  const w = listOf(own.workouts).find((x) => x?.id === id);
+  return w && Array.isArray(w.steps) && w.steps.length ? w : null;
 }
 
 /** Whether `goal` is a ride goal for one of this plan's sessions (any session when `key` is omitted). */
@@ -224,6 +497,32 @@ export function plannedDays(count, startedAt, days) {
   return out;
 }
 
+/**
+ * 3.3: the planned day of every session of a plan, week by week: plan week w is the 7 days from the first day +
+ * 7 (w − 1), and its k-th ride falls on that week's k-th riding day. With as many riding days as rides in every week
+ * (the built-in plans) it is plannedDays(); a week with fewer rides leaves its last riding days free, one with more
+ * (you added a ride to the plan you follow) puts the extra ones on its last riding day, and planStatus() moves them on.
+ * @param {{ weeks: object[][] }} p
+ * @param {number|Date} startedAt
+ * @param {string[]} days BYDAY codes
+ * @returns {Date[]} noon of each day, in planSessions() order; [] without a riding day or a valid start
+ */
+export function sessionDays(p, startedAt, days) {
+  const want = new Set(orderedDays(days).map((d) => JS_DAY[d]));
+  const first = noonOf(startedAt);
+  const out = [];
+  if (!want.size || !first) return out;
+  (p?.weeks ?? []).forEach((rides, w) => {
+    const slots = [];
+    for (let k = 0; k < 7; k += 1) {
+      const d = addDays(first, 7 * w + k);
+      if (want.has(d.getDay())) slots.push(d);
+    }
+    rides.forEach((_, i) => out.push(slots[Math.min(i, slots.length - 1)]));
+  });
+  return out;
+}
+
 /** The first riding day after `day` (the next day at the earliest). */
 function nextRidingDay(day, want) {
   let d = addDays(day, 1);
@@ -268,7 +567,7 @@ export function planStatus(p, state, { now, rides = [] } = {}) {
   const skipped = new Set(Array.isArray(state?.skipped) ? state.skipped : []);
   const shape = planShape(p);
   const list = planSessions(p);
-  const planned = plannedDays(list.length, state?.startedAt, state?.days);
+  const planned = sessionDays(p, state?.startedAt, state?.days);   // 3.3 week by week (a week may have fewer rides)
   const want = new Set(orderedDays(state?.days).map((d) => JS_DAY[d]));
   const today = noonOf(now);
   const todayKey = dayKey(today);

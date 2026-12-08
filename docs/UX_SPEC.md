@@ -5959,6 +5959,46 @@ The five extras the rider took after 3.0's proposal (E2, E6, E7, E8, E12).
   outdoor activity's sport) and calendar (a walk, run or ride outside is a disc like a ride; a workout's square is
   blue; the legend reads "Ride or outside" and "Workout").
 
+### 7.62 Your own training plans (3.3, ARCHITECTURE §10 D49)
+
+The rider asked to edit the training plans (Train › Plans › Training plans, §7.26). Ready-made things stay as they are
+and you make them yours, as with bike workouts (§7.25) and the ready-made mixed plans (§7.51, which already become a
+plan of yours and are left alone here).
+
+- **Where.** The plan sheet lists your training plans first (their name, "4 weeks · 3 rides a week" — `tp.weeks` and
+  `tp.perWeek`, so one week or one ride reads right — and "Your own plan." or "Your version of Get started."), then
+  the four built-in plans and the ready-made mixed plans, then "+ New training plan" (`tp.new`); none of it without
+  the bike. A plan's page (§7.26) gains "Edit this plan" (`tp.edit`) under its weeks; yours also "Delete this plan"
+  (asked first: "Delete “{name}”?", "Your rides stay in History."; one you follow stops) and no ⋯ (a link can't carry
+  a plan of yours yet). The plan you follow has "Edit this plan" above "Stop the plan", and its finished page under
+  its weeks.
+- **Edit.** A built-in plan opens as a new copy named "Get started (my version)" (made unique among yours), with the
+  note "Your own copy of Get started: the ready-made plan stays as it is."; yours opens as it is. The editor is the
+  sheet's view: Back (changes asked about first: "Discard your changes?" · Discard / Keep editing), the title "Edit
+  plan" or "New training plan", the name (required: "Give your plan a name."), "6 weeks · 18 rides", then each week —
+  its overline "Week 2" with a ⋯ (Duplicate week · Move week up · Move week down · Delete week; a plan keeps one week,
+  and has 12 at most) and its rides as numbered rows with ↑ ↓ (the bike workout editor's step rows; a bike workout
+  says "Bike workout · 35 min" under its name), then "+ Add ride" (a copy of the week's last ride; 7 rides at most,
+  one a day) — and "+ Add week" (a copy of the last week). Save keeps it ("“{name}” saved") and opens its page (the
+  plan page when you follow it). Closing the sheet with changes asks the same question; when the app closes it (a
+  ride starting) the draft comes back at the next visit. New training plan starts with one week of Easy 20 · Steady
+  20 · Easy 20, named "My training plan".
+- **A ride.** Tapping a ride opens its sheet ("Week 2 · ride 1"): Ride — Easy · Steady · Workout; for Easy and Steady
+  the minutes (− / +, 5 to 120 in fives; over an hour the steady part comes in equal parts of an hour at most, the
+  longest step a workout keeps); for Workout a list of your bike workouts, then the library's; "Delete ride" (a week
+  keeps one ride: "A week keeps at least one ride: delete the week instead."); Cancel · Done.
+- **Following it.** Your plans start as the built-in ones do (first day; as many riding days as the most rides a week
+  has), and every rule of §7.26 holds. Plan week w is the 7 days from the first day + 7 (w − 1): its k-th ride falls on
+  its k-th riding day, so a week with fewer rides leaves its last riding days free (the built-in plans, whose weeks all
+  match the riding days, are unchanged). One of your bike workouts that was deleted rides steady for its minutes.
+  Editing the plan you follow keeps its first day and riding days; a ride done or skipped keeps its mark where the ride
+  goes (moved, or in a moved week), a ride taken out takes its mark away, new rides have none; the next ride's goal, if
+  it is one of the plan's rides, follows it (a free ride if it was taken out). Editing a built-in plan you follow
+  makes a copy that takes its place the same way ("Your own copy of Get started takes its place, with the rides
+  you've done or skipped.").
+- **Sharing.** Links to the built-in plans work as before; a plan of yours has no link yet, and its finished page no
+  "Share what you did".
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -8487,6 +8527,68 @@ DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
 | `act.pilates` | Pilates |
 | `act.all` | All |
 | `act.none` | None |
+
+### 9.56 Your own training plans (3.3)
+Keys `tp.*` (the 3.3 group at the end of `js/i18n/en.js`). The words are §7.62's. FR *tu* (« Modifier ce plan »,
+« Nouveau plan d’entraînement », « Facile » · « Régulier » · « Séance »), DE *du* („Plan bearbeiten“, „Neuer
+Trainingsplan“, „Locker“ · „Gleichmäßig“ · „Workout“).
+
+| Key | English |
+|---|---|
+| `tp.edit` | Edit this plan |
+| `tp.new` | New training plan |
+| `tp.newName` | My training plan |
+| `tp.copyName` | {name} (my version) |
+| `tp.untitled` | Untitled plan |
+| `tp.desc` | Your own plan. |
+| `tp.descFrom` | Your version of {name}. |
+| `tp.weeks` | {n} weeks |
+| `tp.weeks.one` | 1 week |
+| `tp.perWeek` | {n} rides a week |
+| `tp.perWeek.one` | 1 ride a week |
+| `tp.rides` | {n} rides |
+| `tp.rides.one` | 1 ride |
+| `tp.editTitle` | Edit plan |
+| `tp.copyNote` | Your own copy of {name}: the ready-made plan stays as it is. |
+| `tp.copyNoteFollow` | Your own copy of {name} takes its place, with the rides you’ve done or skipped. |
+| `tp.followNote` | You follow this plan: the rides you’ve done or skipped keep their marks. |
+| `tp.name` | Name |
+| `tp.nameErr` | Give your plan a name. |
+| `tp.weekMenu` | More for week {n} |
+| `tp.weekDup` | Duplicate week |
+| `tp.weekUp` | Move week up |
+| `tp.weekDown` | Move week down |
+| `tp.weekDelete` | Delete week |
+| `tp.addWeek` | Add week |
+| `tp.addRide` | Add ride |
+| `tp.rideAria` | Ride {n}: {name} |
+| `tp.rideUp` | Move ride {n} up |
+| `tp.rideDown` | Move ride {n} down |
+| `tp.sr.moved` | Ride {from} is now ride {to}. |
+| `tp.workoutLine` | Bike workout · {n} min |
+| `tp.rideTitle` | Week {week} · ride {n} |
+| `tp.kind` | Ride |
+| `tp.kind.easy` | Easy |
+| `tp.kind.steady` | Steady |
+| `tp.kind.workout` | Workout |
+| `tp.minutes` | Minutes |
+| `tp.min` | min |
+| `tp.workout` | Bike workout |
+| `tp.yours` | Your bike workouts |
+| `tp.library` | Library |
+| `tp.deleteRide` | Delete ride |
+| `tp.lastRide` | A week keeps at least one ride: delete the week instead. |
+| `tp.saved` | “{name}” saved |
+| `tp.full` | You have {n} training plans of your own, the most Momentum keeps. Delete one first. |
+| `tp.delete` | Delete this plan |
+| `tp.deleteTitle` | Delete “{name}”? |
+| `tp.deleteBody` | Your rides stay in History. |
+| `tp.deleteOk` | Delete |
+| `tp.deleted` | “{name}” deleted |
+| `tp.leaveTitle` | Discard your changes? |
+| `tp.leaveBody` | Your changes to this plan aren’t saved yet. |
+| `tp.leave` | Discard |
+| `tp.keep` | Keep editing |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

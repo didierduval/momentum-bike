@@ -2153,6 +2153,18 @@ button.cal__day:active::before { filter: brightness(1.06); }
 @media (min-width: 700px) and (min-height: 521px) {
   .plan-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 }
+/* 3.3 your own training plans (§7.62): Edit and New training plan in the sheet; the editor's weeks of rides (a ride
+   row is the bike workout editor's step row: number, name, ↑ ↓); the ride sheet */
+.plan__edit, .plan__new { align-self: flex-start; }
+.tp-sum { margin-block: -8px -4px; font-size: 13px; line-height: 1.35; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
+.tp-weeks { display: flex; flex-direction: column; gap: 18px; }
+.tp-week { display: flex; flex-direction: column; gap: 6px; }
+.tp-week__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: -6px -2px; }
+.tp-week__head .plan-week__title { outline: none; }
+.tp-add { align-self: flex-start; margin-left: -8px; }
+.tp-ridesheet { display: flex; flex-direction: column; gap: 16px; }
+.tp-ridesheet__del { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.tp-ridesheet__del .btn { margin-left: -8px; }
 
 /* ==========================================================================================================
    14. BREAKPOINTS (§3.3) — landscape phone: left rail, side sheets, landscape ride cockpit (§5.2.2);

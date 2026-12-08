@@ -212,8 +212,13 @@ export const repeat = (n, ...steps) => Array.from({ length: n }, () => steps.map
 export function steadyWorkout({ id, name, minutes, offset = 0, cadence = [80, 90], note = '', intensity = 'steady',
   source = 'plan' }) {
   const m = Math.max(1, Math.round(minutes));
+  // 3.3: a main part over an hour (your own plans ride up to 120 minutes) comes in equal parts of an hour at most,
+  // the longest step a workout keeps (WORKOUT_LIMITS.stepSec)
+  const parts = Math.max(1, Math.ceil((m - 10) / 60));
   const steps = m >= 20
-    ? [step('warmup', 5, offset - 2, [75, 85]), step('work', m - 10, offset, cadence), step('cooldown', 5, offset - 2, [70, 80])]
+    ? [step('warmup', 5, offset - 2, [75, 85]),
+      ...Array.from({ length: parts }, () => step('work', (m - 10) / parts, offset, cadence ? [...cadence] : null)),
+      step('cooldown', 5, offset - 2, [70, 80])]
     : [step('work', m, offset, cadence)];
   return { id, name, note, intensity, source, steps };
 }
