@@ -1484,5 +1484,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   to `plannedDays()` for the built-in plans). The editor's draft keeps each ride's old session key: `draftToPlan()`
   returns the plan and old key → new key, `stateAfterEdit()` moves the done and skipped marks with their rides (and
   to a copy that takes over the built-in plan you follow), `goalAfterEdit()` the next ride's goal. `steadyWorkout()`
-  splits a main part over an hour into equal steps of an hour at most. Links to built-in plans are unchanged; sharing a
-  plan of yours by link is left for later. UX §7.62, §9.56.
+  splits a main part over an hour into equal steps of an hour at most. Links to built-in plans are unchanged. 3.3.1:
+  a plan of yours travels as share kind 'p' without `lib` (share-model.js `ridePlanEnvelope` / `sharedRidePlan`):
+  `n`, weeks `w` of ['e'|'s', min] · ['l', id] · ['x', i] and your bike workouts in it once each in `x` (as kind 'b'
+  writes them); the friend's copy gets a new 'tp-' id and its bike workouts new 'my-' ids. 3.3.0 and older answer
+  'version'. UX §7.62, §9.56.

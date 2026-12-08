@@ -5996,8 +5996,15 @@ plan of yours and are left alone here).
   it is one of the plan's rides, follows it (a free ride if it was taken out). Editing a built-in plan you follow
   makes a copy that takes its place the same way ("Your own copy of Get started takes its place, with the rides
   you've done or skipped.").
-- **Sharing.** Links to the built-in plans work as before; a plan of yours has no link yet, and its finished page no
-  "Share what you did".
+- **Sharing (3.3.1).** Links to the built-in plans work as before. A plan of yours has the same ⋯ (Share · QR code):
+  its link (kind 'p' without `lib`) carries its name and weeks, each ride as ['e', min] easy, ['s', min] steady,
+  ['l', id] a library workout or ['x', i] one of your bike workouts (inline once each in `x`, as a shared bike workout;
+  one deleted since travels as a steady ride); never an id. The link opens "Try this plan?" — its name, "4 weeks · 3
+  rides a week", every week's rides, "Their own workouts in it are added to yours too." when it has some — and "Add to
+  my training plans" (`tp.share.add`; a new plan, a unique name, never replacing one; at 20, or with no room for its
+  bike workouts, not added), then its page, where it starts ("“{name}” is in your training plans."). Its finished
+  page has "Share what you did" too, and the page of the plan you follow its ⋯ as well (so the plan you ride can be
+  shared). 3.3.0 and older apps answer such a link "needs a newer Momentum".
 
 ## 8. Feedback events
 
@@ -8529,7 +8536,8 @@ DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
 | `act.none` | None |
 
 ### 9.56 Your own training plans (3.3)
-Keys `tp.*` (the 3.3 group at the end of `js/i18n/en.js`). The words are §7.62's. FR *tu* (« Modifier ce plan »,
+Keys `tp.*` (the 3.3 group at the end of `js/i18n/en.js`; 3.3.1 adds `tp.share.*` in its own group after it). The
+words are §7.62's. FR *tu* (« Modifier ce plan »,
 « Nouveau plan d’entraînement », « Facile » · « Régulier » · « Séance »), DE *du* („Plan bearbeiten“, „Neuer
 Trainingsplan“, „Locker“ · „Gleichmäßig“ · „Workout“).
 
@@ -8589,6 +8597,8 @@ Trainingsplan“, „Locker“ · „Gleichmäßig“ · „Workout“).
 | `tp.leaveBody` | Your changes to this plan aren’t saved yet. |
 | `tp.leave` | Discard |
 | `tp.keep` | Keep editing |
+| `tp.share.add` | Add to my training plans |
+| `tp.share.added` | “{name}” is in your training plans. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

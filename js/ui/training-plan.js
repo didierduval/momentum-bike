@@ -484,9 +484,10 @@ export function buildPlanCard(ctx, m, { track = (close) => close } = {}) {
  * ride, every week's rides and their state, "Ride this", "Skip this ride", "Stop the plan"; a finished plan offers
  * another. One sheet whose body changes view; it follows settings changes made elsewhere (an Undo toast).
  * @param {object} ctx
- * @param {{ view?: 'list'|null, openSheet?: (content: any, opts: object) => Function, planId?: string|null }} [opts]
- *   planId (2.3.4): a shared plan's overview, unless a plan is followed; view 'list': the plans
- *   even while a finished plan is on; openSheet: the Settings view's tracked sheet opener
+ * @param {{ view?: 'list'|'overview'|null, openSheet?: (content: any, opts: object) => Function,
+ *   planId?: string|null }} [opts] planId (2.3.4): a shared plan's overview, unless a plan is followed; view 'list': the
+ *   plans even while a finished plan is on; 'overview' (3.3.1, a shared plan just added to yours): `planId`'s
+ *   overview even while you follow a plan; openSheet: the Settings view's tracked sheet opener
  * @returns {() => void} close
  */
 export function openPlanSheet(ctx, { view = null, openSheet = null, planId = null } = {}) {
@@ -702,10 +703,10 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
       showPlan('[data-fk="title"]');
     });
     sync();
-    const mine = isOwnPlanId(p.id);   // 3.3: one of yours — Edit changes it, Delete; no link for it yet
+    const mine = isOwnPlanId(p.id);   // 3.3: one of yours — Edit changes it, Delete; 3.3.1 its link carries it whole
     show([
       h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: planId })), title(planName(p.id)),
-        !mine && h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'),
+        h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'),
           'aria-haspopup': 'dialog', dataset: { fk: 'plan-menu' }, onClick: () => import('./workout-picker.js')   // 2.3.4
             .then((m) => m.openShareMenu(ctx, { title: planName(p.id), kind: 'p', planId: p.id })) }, icon('more'))),
       h('p', { class: 'plan__sub' }, planFacts({ own: mine, ...shape })),
@@ -759,9 +760,9 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
         h('button', { class: 'btn btn--ghost plan__edit', type: 'button', dataset: { fk: 'plan-edit' },
           onClick: () => editPlan(p, { follow: true, back: 'plan' }) }, icon('edit'),
         t('tp.edit')),
-        // 2.10.2 Share what you did: the plan's result (rides done, week by week) and a link to the plan (3.3: a
-        // built-in plan's: a link can't carry a plan of yours yet)
-        !isOwnPlanId(p.id) && h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
+        // 2.10.2 Share what you did: the plan's result (rides done, week by week) and a link to the plan (3.3.1: a
+        // plan of yours too, inline)
+        h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
           const rows = planWeeks(p, st).map((w) => ({ name: w.title, line: t('done.weekRides',
             { done: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
           const weeks = planWeeks(p, st).map((w) => [w.rides.filter((r) => r.status === 'done').length, w.rides.length]);
@@ -784,8 +785,12 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
     const when = st.today ? t('plan.today') : t('plan.nextDay', { day: dayWord(next.due, Date.now()) });
     const where = t('plan.ride', { week: next.week, n: next.n, count: next.count });
     show([
-      // 2.9.0: "All plans" — the ready-made plans are there too, and they run beside this one
-      h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: p.id })), title(planName(p.id))),
+      // 2.9.0: "All plans" — the ready-made plans are there too, and they run beside this one; 3.3.1 its ⋯ (Share ·
+      // QR code) as on a plan's overview, so the plan you ride can be shared
+      h('div', { class: 'plan__head' }, backBtn(() => showList({ plan: p.id })), title(planName(p.id)),
+        h('button', { class: 'icon-btn plan__more', type: 'button', 'aria-label': t('wt.menu'),
+          'aria-haspopup': 'dialog', dataset: { fk: 'plan-menu' }, onClick: () => import('./workout-picker.js')
+            .then((m) => m.openShareMenu(ctx, { title: planName(p.id), kind: 'p', planId: p.id })) }, icon('more'))),
       h('p', { class: 'plan__sub' }, t('plan.page.progress', { week: st.week, weeks: st.weeks, done: st.done,
         total: st.total })),
       h('div', { class: ['plan-next', st.today && 'is-today'] },
@@ -1150,7 +1155,8 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
   if (resume) {
     s.edit = resume;
     showEdit('[data-fk="title"]');
-  } else if (planId && readyPlanById(planId)) showReady(planId);   // 2.9.0: a ready-made plan (shared, or its row)
+  } else if (view === 'overview' && planId && planById(planId)) showOverview(planId);   // 3.3.1 one just added
+  else if (planId && readyPlanById(planId)) showReady(planId);   // 2.9.0: a ready-made plan (shared, or its row)
   else if (view !== 'list' && following()) showPlan();
   else if (planId && planById(planId)) showOverview(planId);   // 2.3.4: a shared plan's "See the plan"
   else showList();

@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r331.1': 'Teile einen deiner Trainingspläne per Link: ⋯ auf seiner Seite › Teilen oder QR-Code. Deine Freundin oder dein Freund sieht die Wochen und fügt ihn zu den eigenen Trainingsplänen hinzu, mit deinen Bike-Workouts darin. Ein fertiger Plan von dir kann auch teilen, was du gemacht hast.',
   'rel.r330.1': 'Bearbeite einen Trainingsplan: Auf seiner Seite macht Plan bearbeiten ihn zu deinem. Ändere seinen Namen, seine Wochen (hinzufügen, duplizieren, verschieben, löschen) und die Fahrten jeder Woche: locker oder gleichmäßig für so viele Minuten, oder ein beliebiges Bike-Workout. Neuer Trainingsplan legt einen ganz neu an.',
   'rel.r330.2': 'Deine Trainingspläne stehen bei den anderen und starten genauso. Ändere den Plan, dem du folgst, jederzeit: Gemachte oder übersprungene Fahrten behalten ihre Markierung.',
   'rel.r320.1': 'Eine Woche, die plant: Tage, an denen deine Pläne etwas vorsehen, sind gestrichelt, bis du sie machst (Training, Bike, Fortschritt). Nochmal, auf Training: deine letzten drei verschiedenen Aktivitäten, mit einem Tipp.',
@@ -4455,4 +4456,7 @@ export const STRINGS = Object.freeze({
   'tp.leaveBody': 'Deine Änderungen an diesem Plan sind noch nicht gespeichert.',
   'tp.leave': 'Verwerfen',
   'tp.keep': 'Weiter bearbeiten',
+  // 3.3.1: sharing a training plan of yours — the add sheet's button and its toast (UX §7.62, §9.56; D49)
+  'tp.share.add': 'Zu meinen Trainingsplänen hinzufügen',
+  'tp.share.added': '„{name}“ ist in deinen Trainingsplänen.',
 });

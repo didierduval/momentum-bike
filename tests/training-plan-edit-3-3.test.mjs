@@ -240,7 +240,7 @@ test('long steady rides: an hour at most per step; up to 70 minutes as before', 
   assert.equal(W.workoutSec(v), 95 * 60, 'a ride goal keeps every second');
 });
 
-test('the sheet: your plans first in the list, their names, facts and lines; New and Edit; no link for yours', () => {
+test('the sheet: your plans first in the list, their names, facts and lines; New and Edit; 3.3.1 their link', () => {
   use();
   try {
     const list = UI.listedPlans(true);
@@ -262,8 +262,9 @@ test('the sheet: your plans first in the list, their names, facts and lines; New
   const src = read('js/ui/training-plan.js');
   assert.match(src, /dataset: \{ fk: 'plan-new' \}/);
   assert.equal(src.match(/dataset: \{ fk: 'plan-edit' \}/g).length, 3, 'a plan\'s page, the plan you follow, finished');
-  assert.match(src, /!mine && h\('button', \{ class: 'icon-btn plan__more'/, 'no Share menu for a plan of yours');
-  assert.match(src, /!isOwnPlanId\(p\.id\) && h\('button', \{ class: 'btn btn--ghost', type: 'button', dataset: \{ fk: 'plan-done-share' \}/);
+  // 3.3.1: a plan of yours has the ⋯ (Share · QR code) and, finished, Share what you did, as a built-in one
+  assert.doesNotMatch(src, /!mine && h\('button', \{ class: 'icon-btn plan__more'/);
+  assert.doesNotMatch(src, /!isOwnPlanId\(p\.id\) && h\('button'/);
   assert.match(read('js/app.js'), /setOwnPlanSources\(\{ plans: \(\) => ctx\?\.library\?\.get\(\)\?\.rideplans, workouts: \(\) => ctx\?\.settings\?\.training\?\.custom \}\);/);
   assert.match(read('js/ui/share.js'), /pshare\.following', \{ name: planById\(other\)\?\.name \|\| t\(`plan\.\$\{other\}\.name`\) \}/);
   assert.match(read('css/app.css'), /\.tp-week__head \{/);
@@ -275,7 +276,7 @@ test('copy and release: §9.56 word for word, FR and DE for every key, §7.62, D
   assert.ok(start > 0);
   const deck = ux.slice(start, ux.indexOf('\n### ', start + 10));
   const keys = Object.keys(EN).filter((k) => k.startsWith('tp.'));
-  assert.equal(keys.length, 54);
+  assert.equal(keys.length, 56, '3.3: 54, 3.3.1: tp.share.add and tp.share.added');
   for (const k of keys) {
     assert.ok(deck.includes(`| \`${k}\` | ${EN[k]} |`), `UX §9.56 has ${k}`);
     assert.equal(typeof FR[k], 'string', `fr ${k}`);
@@ -283,10 +284,8 @@ test('copy and release: §9.56 word for word, FR and DE for every key, §7.62, D
   }
   assert.match(ux, /\n### 7\.62 Your own training plans \(3\.3, ARCHITECTURE §10 D49\)/);
   assert.match(read('docs/ARCHITECTURE.md'), /\*\*D49 Your own training plans \(3\.3\)\.\*\*/);
-  assert.deepEqual(RELEASES[0], { v: '3.3.0', day: '2026-12-08', lines: 2 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.3.0'), { v: '3.3.0', day: '2026-12-08', lines: 2 });
   for (const k of ['rel.r330.1', 'rel.r330.2']) for (const d of [EN, FR, DE]) assert.equal(typeof d[k], 'string', k);
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.3\.0';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.3\.0';/);
   assert.equal(FR['tp.kind.steady'], 'Régulier', 'the words of the French plan sheet');
   assert.equal(FR['tp.kind.easy'], 'Facile');
 });

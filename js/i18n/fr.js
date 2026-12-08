@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r331.1': 'Partage un de tes plans d’entraînement par lien : ⋯ sur sa page › Partager ou Code QR. Ton ami voit ses semaines et l’ajoute à ses plans d’entraînement, avec tes séances vélo qu’il contient. Un de tes plans terminé peut aussi partager ce que tu as fait.',
   'rel.r330.1': 'Modifie un plan d’entraînement : sur sa page, Modifier ce plan en fait le tien. Change son nom, ses semaines (ajouter, dupliquer, déplacer, supprimer) et les sorties de chaque semaine : facile ou régulier pendant tant de minutes, ou n’importe quelle séance vélo. Nouveau plan d’entraînement en crée un de zéro.',
   'rel.r330.2': 'Tes plans d’entraînement sont dans la liste avec les autres et se lancent de la même façon. Change le plan que tu suis quand tu veux : les sorties faites ou passées gardent leur marque.',
   'rel.r320.1': 'Une semaine qui prévoit : les jours où tes plans prévoient quelque chose sont en pointillés jusqu’à ce que tu les fasses (Entraînement, Vélo, Progrès). À refaire, sur Entraînement : tes trois dernières activités différentes, en un geste.',
@@ -4455,4 +4456,7 @@ export const STRINGS = Object.freeze({
   'tp.leaveBody': 'Tes modifications de ce plan ne sont pas encore enregistrées.',
   'tp.leave': 'Abandonner',
   'tp.keep': 'Continuer à modifier',
+  // 3.3.1: sharing a training plan of yours — the add sheet's button and its toast (UX §7.62, §9.56; D49)
+  'tp.share.add': 'Ajouter à mes plans d’entraînement',
+  'tp.share.added': '« {name} » est dans tes plans d’entraînement.',
 });

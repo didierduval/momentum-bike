@@ -3107,6 +3107,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r331.1': 'Share a training plan of yours by link: its page’s ⋯ › Share or QR code. Your friend sees its weeks and adds it to their training plans, with the bike workouts of yours in it. A finished plan of yours can share what you did too.',
   'rel.r330.1': 'Edit a training plan: on its page, Edit this plan makes it yours. Change its name, its weeks (add, duplicate, move, delete) and each week’s rides: easy or steady for so many minutes, or any bike workout. New training plan starts one from scratch.',
   'rel.r330.2': 'Your training plans are listed with the others and start the same way. Change the plan you follow any time: the rides you’ve done or skipped keep their marks.',
   'rel.r320.1': 'A week strip that plans: the days your plans hold something are dashed until you do them (Train, Bike, Progress). Do it again on Train: your last three different activities, one tap each.',
@@ -4457,4 +4458,7 @@ export const STRINGS = Object.freeze({
   'tp.leaveBody': 'Your changes to this plan aren’t saved yet.',
   'tp.leave': 'Discard',
   'tp.keep': 'Keep editing',
+  // 3.3.1: sharing a training plan of yours — the add sheet's button and its toast (UX §7.62, §9.56; D49)
+  'tp.share.add': 'Add to my training plans',
+  'tp.share.added': '“{name}” is in your training plans.',
 });

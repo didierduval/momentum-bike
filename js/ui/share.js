@@ -11,6 +11,8 @@
 // newer Momentum kept across the update (js/core/share-handoff.js keepForUpdate), so it opens once the app is updated.
 // 3.1.1 (D47): outdoor workouts (the outdoor editor's Share), their add sheet ("Add to my outdoor workouts", opening
 // the Outside page with it), and the outdoor workouts inside a shared plan or session (added to yours with it).
+// 3.3.1 (D49): a training plan of yours (its page's ⋯, and a finished one's Share what you did), its add sheet ("Add to
+// my training plans", with the bike workouts of the sender's in it; then its page, where it starts).
 
 import { STRINGS, t } from './strings.js';
 import { DATE_LOCALE, LANG, distance as fmtDistance, fmtDuration } from '../core/format.js';
@@ -19,16 +21,16 @@ import { APP_LANGS, ShareError, decodeShare, encodeShare, findShareCodes, helloL
   readShareFile, shareFileName, shareFileText } from '../core/share-code.js';
 import { addSharedBikeWorkout, addSharedWorkout, adoptOwnExercises, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
   sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, withoutWeights, workoutEnvelope, doneDay, withDone,
-  addSharedOutdoorWorkout, outdoorEnvelope, sharedOutdoorWorkout,
+  addSharedOutdoorWorkout, outdoorEnvelope, sharedOutdoorWorkout, ridePlanEnvelope, sharedRidePlan,
 } from '../core/share-model.js';
 import { OUTDOOR_WORKOUT_LIMITS, readyOutdoorById } from '../core/outdoor-workouts.js';   // 3.1.1
 import { outdoorWorkoutMeta, outdoorWorkoutName, stepText } from './outdoor-workout-words.js';
 import { MY_PLAN_LIMITS, putPlan } from '../core/my-plans.js';
 import { COMBO_LIMITS, putCombo } from '../core/combo.js';   // 2.4.4 sharing a session
 import { keepForUpdate } from '../core/share-handoff.js';
-import { planById, planShape } from '../core/plans.js';
+import { OWN_PLAN_LIMITS, isOwnPlanId, planById, planShape, putRidePlan } from '../core/plans.js';
 import { readyPlanById, readyShape } from '../core/ready-plans.js';
-import { WORKOUT_LIMITS, resolveWorkout } from '../core/workouts.js';
+import { WORKOUT_LIMITS, libraryWorkout, resolveWorkout } from '../core/workouts.js';
 import { strengthWorkoutById } from '../core/strength-library.js';
 import { isFull } from '../core/strength-draft.js';
 import { dotParts, openExerciseSheet } from './exercise-sheet.js';
@@ -286,7 +288,7 @@ async function rideResultLink(ctx, ride, { hr = false } = {}) {
 export async function shareDonePlan(ctx, { planId, name, line, rows, done = null }) {
   let link = null;
   try {
-    const env = planEnvelope(planId, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) });
+    const env = await anyPlanEnvelope(ctx, planId);   // 3.3.1 a plan of yours too
     link = shareLink(await encodeShare(done ? withDone(env, { k: 'plan', t: doneDay(Date.now()), ...done }) : env), appUrl());
   } catch (err) {
     console.warn('[share] plan link not made', err);
@@ -569,6 +571,13 @@ async function sharedContent(ctx, env) {
     return { name: name || preview.combo.name, head: '', note: '', sections: [{ title: null,
       rows: preview.combo.parts.map((p, i) => ({ name: `${i + 1} · ${partName(p)}`, dose: t(partKindKey(p)) })) }] };
   }
+  if (env.kind === 'p' && !env.lib) {   // 3.3.1 a training plan of someone's own: its weeks
+    const preview = ridePlanPreview(ctx, env);
+    const shape = planShape(preview.plan);
+    return { name: name || preview.plan.name, note: '',
+      head: `${t('tp.weeks', { n: shape.weeks })} · ${t('tp.perWeek', { n: shape.perWeek })}`,
+      sections: [{ title: null, rows: ridePlanWeeks(preview).map((w) => ({ name: w.name, dose: w.line })) }] };
+  }
   const ready = readyPlanById(env.lib);
   const p = ready ?? planById(env.lib);
   const shape = p ? (ready ? readyShape(p) : planShape(p)) : null;
@@ -700,11 +709,25 @@ async function bikeLink(ctx, workout) {
   }
 }
 
+/**
+ * 3.3.1: a plan's envelope — a built-in one by its id; one of yours inline, with your bike workouts in it.
+ * @param {object} ctx
+ * @param {string} planId
+ */
+async function anyPlanEnvelope(ctx, planId) {
+  const opts = { appVersion: ctx?.version ?? '', lang: uiLang(ctx) };
+  if (!isOwnPlanId(planId)) return planEnvelope(planId, opts);
+  const custom = Array.isArray(ctx?.settings?.training?.custom) ? ctx.settings.training.custom : [];
+  return ridePlanEnvelope(planById(planId), { ...opts, base: (await knobOf(ctx)).base,
+    bike: (id) => custom.find((w) => w?.id === id) ?? null });
+}
+
 /** A plan's link, or null. */
 async function planLink(ctx, planId) {
   try {
-    const env = planEnvelope(planId, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) });
-    return { name: t(`plan.${planId}.name`), link: shareLink(await encodeShare(env), appUrl()) };
+    const env = await anyPlanEnvelope(ctx, planId);
+    const name = isOwnPlanId(planId) ? planById(planId)?.name || t('tp.untitled') : t(`plan.${planId}.name`);
+    return { name, link: shareLink(await encodeShare(env), appUrl()) };
   } catch (err) {
     console.warn('[share] plan not encoded', err);
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
@@ -785,6 +808,7 @@ async function bikeAddSheet(ctx, env, note) {
 
 /** The add sheet of a plan: its name, weeks and rides a week; See the plan (the plan sheet, where it starts). */
 async function planAddSheet(ctx, env, note) {
+  if (!env.lib) return ridePlanAddSheet(ctx, env, note);   // 3.3.1 a training plan of someone's own
   const ready = readyPlanById(env.lib);   // 2.9.0: a ready-made mixed plan becomes a plan of yours, beside any other
   const p = ready ?? planById(env.lib);
   if (!p) return refusal(ctx, 'share.err.newer');
@@ -813,6 +837,86 @@ async function planAddSheet(ctx, env, note) {
     h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')),
     h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'share-plan' }, onClick: open },
       t('pshare.open'))] });
+  return close;
+}
+
+// ---- 3.3.1: a training plan of someone's own -----------------------------------------------------------------------
+
+/** 3.3.1: what a shared training plan of someone's own would add here (nothing saved). */
+function ridePlanPreview(ctx, env) {
+  const custom = Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : [];
+  return sharedRidePlan(env, { rideplans: ctx.library?.get?.()?.rideplans ?? [], custom, now: Date.now(), t,
+    untitled: t('tab.workouts'), planUntitled: t('tp.untitled') });
+}
+
+/** 3.3.1: its weeks in words, "Week 1" · "Easy 20 min · Pyramid · Hills" (the sender's bike workouts by name). */
+function ridePlanWeeks(preview) {
+  const name = (r) => {
+    if (r.kind === 'library') return libraryWorkout(r.id, t)?.name ?? r.id;
+    if (r.kind === 'mine') return preview.bikes.find((b) => b.id === r.id)?.name ?? t('plan.wo.steady', { n: r.min });
+    return t(r.kind === 'easy' ? 'plan.wo.easy' : 'plan.wo.steady', { n: r.min });
+  };
+  return preview.plan.weeks.map((rides, i) => ({ name: t('plan.weekN', { n: i + 1 }), line: rides.map(name).join(' · ') }));
+}
+
+/**
+ * 3.3.1: the add sheet of a training plan of someone's own: its name, weeks and rides a week, every week's rides; Add
+ * to my training plans (with the bike workouts of theirs in it, as new ones of yours), then its page, where it starts.
+ */
+async function ridePlanAddSheet(ctx, env, note) {
+  let preview;
+  try {
+    preview = ridePlanPreview(ctx, env);
+  } catch (err) {
+    return refusal(ctx, errorKey(err));
+  }
+  const h = ctx.dom.h;
+  const custom = () => (Array.isArray(ctx.settings?.training?.custom) ? ctx.settings.training.custom : []);
+  const weeks = ridePlanWeeks(preview);
+  const shape = planShape(preview.plan);
+  const noRoom = (ctx.library?.get?.()?.rideplans?.length ?? 0) >= OWN_PLAN_LIMITS.plans
+    ? t('tp.full', { n: OWN_PLAN_LIMITS.plans })
+    : custom().length + preview.bikes.length > WORKOUT_LIMITS.custom ? t('mshare.noRoom') : null;
+  const bikeOff = ctx.settings?.activities?.bike === false;
+  let close = () => {};
+  const addBtn = h('button', { class: 'btn btn--primary', type: 'button', disabled: !!noRoom,
+    dataset: { fk: 'share-add' }, onClick: () => add() }, t('tp.share.add'));
+  const add = async () => {
+    addBtn.disabled = true;
+    let made = null;
+    try {
+      made = ridePlanPreview(ctx, env);
+      await ctx.library.update((l) => {
+        const r = putRidePlan(l.rideplans ?? [], made.plan);
+        if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
+        l.rideplans = r.list;
+      });
+      if (made.bikes.length) await ctx.saveSettings({ training: { custom: [...made.bikes, ...custom()] } });
+    } catch (err) {
+      console.warn('[share] training plan not added', err);
+      ctx.ui?.toast?.(err?.code === 'full' ? t('tp.full', { n: OWN_PLAN_LIMITS.plans })
+        : t(err?.code === 'readonly' ? 'wt.kit.readonly' : 'err.generic'), { kind: 'error' });
+      addBtn.disabled = false;
+      return;
+    }
+    close('done');
+    ctx.ui?.toast?.(t('tp.share.added', { name: made.plan.name }), { icon: 'check' });
+    const { openPlanSheet } = await import('./training-plan.js');
+    openPlanSheet(ctx, { planId: made.plan.id, view: 'overview' });
+  };
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)([
+    note && h('p', { class: 'dq share-note' }, ctx.dom.icon('info'), h('span', null, note)),
+    h('p', { class: 'share-lead' }, t('pshare.lead')),
+    h('h3', { class: 'share-name' }, preview.plan.name),
+    h('p', { class: 'share-head u-num' }, `${t('tp.weeks', { n: shape.weeks })} · ${t('tp.perWeek', { n: shape.perWeek })}`),
+    h('ul', { class: 'share-list' }, weeks.slice(0, MAX_ROWS).map((w) => h('li', { class: 'share-ex' },
+      h('span', { class: 'share-ex__name' }, w.name), h('span', { class: 'share-ex__dose' }, w.line)))),
+    weeks.length > MAX_ROWS && h('p', { class: 'share-more' }, t('share.more', { n: weeks.length - MAX_ROWS })),
+    preview.bikes.length > 0 && h('p', { class: 'share-hint' }, t('mshare.withOwn')),
+    bikeOff && h('p', { class: 'dq share-needs' }, ctx.dom.icon('info'), h('span', null, t('plan.ready.needsBike'))),
+    noRoom && h('p', { class: 'dq' }, ctx.dom.icon('info'), h('span', null, noRoom)),
+  ].filter(Boolean), { title: t('pshare.title'), cls: 'sheet--share', actions: [
+    h('button', { class: 'btn', type: 'button', onClick: () => close('cancel') }, t('common.notNow')), addBtn] });
   return close;
 }
 
