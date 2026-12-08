@@ -3,7 +3,8 @@
 // ready-made ones (each with "Edit a copy") — and the editor of your own: a name, the sport (it words the efforts), the
 // steps (an effort, a time or a distance, an optional target: a heart-rate zone, a pace or on a ride a speed; move,
 // remove), Add step (a copy of the last), Repeat the last two (one more round of intervals), Save and Delete. Yours are
-// kept in kv 'library'.outdoor through ctx.library.update. The DOM goes through ctx.dom.
+// kept in kv 'library'.outdoor through ctx.library.update. The DOM goes through ctx.dom. 3.1.1: Share (one of yours,
+// as saved) sends it by link (./share.js shareOutdoor).
 
 import { t } from './strings.js';
 import {
@@ -254,7 +255,13 @@ export function openOutdoorEditor(ctx, { workout = null, copyOf = null, sport = 
     totalEl,
     stepsEl,
     h('div', { class: 'ow-edit__more' }, addBtn, repeatBtn),
-    h('p', { class: 'ow-note' }, t('ow.f.note')));
+    h('p', { class: 'ow-note' }, t('ow.f.note')),
+    // 3.1.1: send it as saved (the share sheet, else the link copied)
+    workout && h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'ow-share' },
+      onClick: () => {
+        import('./share.js').then((m) => m.shareOutdoor(ctx, ownOutdoor(ctx).find((w) => w.id === workout.id) ?? workout))
+          .catch((err) => console.warn('[outdoor workouts] share', err));
+      } }, icon('share'), t('ow.f.share')));
   let close = () => {};
   const save = async () => {
     const name = draft.name.trim();

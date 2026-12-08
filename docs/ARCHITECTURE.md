@@ -1460,4 +1460,6 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   nudges once per step after 20 s off target, keeps the steps in the snapshot and writes `outdoor.workout` into the
   record. A session's outdoor part may carry `wid`; a plan's WHAT may be `{ type: 'outdoor', id }` (validateWeekItem,
   item value 'o:<id>'; done when an outdoor record followed it that day). Outside records are `js/outdoor/
-  outdoor-records.js` (from summaries and splits) on `#/stats?only=outdoor`. UX §7.60, §9.54.
+  outdoor-records.js` (from summaries and splits) on `#/stats?only=outdoor`. 3.1.1: share kind 'o' (share-model.js
+  outdoorEnvelope / sharedOutdoorWorkout: a ready-made one by id, yours as name, sport and steps, `myo-` ids guarded),
+  and the pool `d.y` of a plan or session envelope (entries `{ t: 'y', i }`, parts `{ t: 'o', …, i }`). UX §7.60, §9.54.

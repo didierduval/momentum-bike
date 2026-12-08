@@ -5924,6 +5924,11 @@ The rider's wish: outdoor workouts made like bike workouts.
 - **Outside records** (`#/stats?only=outdoor`, a link on Progress once there is an outdoor record): per sport, the
   longest, the longest time, the best pace (activities of 1 km or more; a ride: the best average speed), the fastest
   kilometre (a mile in miles) and on foot the fastest 5 km (five whole km splits in a row). Demo records never count.
+- **Sharing (3.1.1).** The editor of one of yours has Share this workout (a link, kind 'o': a ready-made one by id,
+  yours as name, sport and steps; never an id). The link opens "Add this outdoor workout?" — its name, sport, length and
+  steps — and Add to my outdoor workouts (a new workout, a unique name, never replacing one; at 30, not added), then
+  the Outside page with it. A shared plan or session carries its outdoor workouts in a pool `y` (ready-made by id,
+  yours inline) and adds them to the friend's with it.
 
 ## 8. Feedback events
 
@@ -8359,6 +8364,12 @@ Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60'
 | `ow.f.add` | Add step |
 | `ow.f.repeat` | Repeat the last two |
 | `ow.f.note` | A heart-rate zone needs a strap or a watch. A pace or a speed is checked over the last 30 seconds. |
+| `ow.f.share` | Share this workout |
+| `oshare.text` | An outdoor workout for you in Momentum: {name} |
+| `oshare.title` | Add this outdoor workout? |
+| `oshare.lead` | A friend shared this outdoor workout with you. |
+| `oshare.add` | Add to my outdoor workouts |
+| `oshare.added` | Added to your outdoor workouts. |
 | `ow.f.delete` | Delete |
 | `ow.f.deleteAsk` | Delete {name}? |
 | `ow.f.part` | Workout |

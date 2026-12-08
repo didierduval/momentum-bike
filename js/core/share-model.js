@@ -12,6 +12,8 @@
 // this app reads only `lib` and answers anything else with 'version' ("This link needs a newer Momentum").
 // 2.4.4: a session ('s': its name and parts, written as a plan's entries without rules, your own workouts inline), and
 // a plan of yours ('m') carries its sessions inline (`d.c`, entries `{ t: 'c', i }`).
+// 3.1.1 (D47): an outdoor workout ('o': a ready-made one by id, or yours as its name, sport and steps); a plan's and a
+// session's outdoor workouts travel in a pool `d.y` (a plan entry `{ t: 'y', i }`, a session part `{ t: 'o', …, i }`).
 
 import { ShareError } from './share-code.js';
 import { exerciseById, validateOwnExercise } from './exercises.js';
@@ -24,6 +26,9 @@ import { PLAN_IDS as RIDE_PLAN_IDS } from './plans.js';
 import { READY_PLAN_IDS } from './ready-plans.js';
 import { cleanPlanName, newPlanId, uniquePlanName, validatePlan, validateRule } from './my-plans.js';
 import { COMBO_LIMITS, newCombo, validateOutdoorPart } from './combo.js';
+import {
+  EFFORTS, OUTDOOR_WORKOUT_LIMITS, READY_OUTDOOR, newOutdoorId, readyOutdoorById, validateOutdoorWorkout,
+} from './outdoor-workouts.js';   // 3.1.1 outdoor workouts
 
 /** The envelope schema this app writes and reads. */
 export const ENVELOPE_VERSION = 1;
@@ -33,8 +38,9 @@ export const ENVELOPE_VERSION = 1;
 const PLAN_IDS = Object.freeze([...RIDE_PLAN_IDS, ...READY_PLAN_IDS]);
 
 /** Kinds this app can add (2.3: strength workouts; 2.3.2: a challenge 'c' and a friend's result 'r'; 2.3.4: a bike
- * workout 'b' and a training plan 'p'; 2.4.1: a plan of your own 'm'; 2.4.4: a session 's'). */
-export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p', 'm', 's']);
+ * workout 'b' and a training plan 'p'; 2.4.1: a plan of your own 'm'; 2.4.4: a session 's'; 3.1.1: an outdoor
+ * workout 'o'). */
+export const SHARE_KINDS = Object.freeze(['w', 'c', 'r', 'b', 'p', 'm', 's', 'o']);
 
 /** The keys an envelope may hold, by level (the privacy guard). */
 export const ENVELOPE_KEYS = Object.freeze({
@@ -47,11 +53,13 @@ export const ENVELOPE_KEYS = Object.freeze({
   r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
   b: Object.freeze(['lib', 'n', 'o', 'i', 'st', 'lp']),   // 2.14.2 lp: its own laps [km, min]                         // 2.3.4: a bike workout's d
   p: Object.freeze(['lib']),                                              // 2.3.4: a plan's d (2.4 adds a body)
-  m: Object.freeze(['n', 'e', 'w', 'x', 'c']),   // 2.4.1: a plan of yours: name, entries, your strength / bike workouts
-                                                // in it; 2.4.4 its sessions (c)
+  m: Object.freeze(['n', 'e', 'w', 'x', 'c', 'y']),   // 2.4.1: a plan of yours: name, entries, your strength / bike
+                                                     // workouts in it; 2.4.4 its sessions (c); 3.1.1 outdoor (y)
   me: Object.freeze(['t', 'id', 'i', 's', 'r', 'mo']),   // an entry: type s|w|r|b|x (2.4.4 c), a built-in id, an index,
                                                         // ride s, rule; 2.9.0 mo: its extra rounds (older apps skip it)
-  s: Object.freeze(['n', 'e', 'w', 'x']),   // 2.4.4: a session: name, parts, your strength / bike workouts in it
+  s: Object.freeze(['n', 'e', 'w', 'x', 'y']),   // 2.4.4: a session: name, parts, your strength / bike workouts in it;
+                                                 // 3.1.1 its outdoor workouts (y)
+  o: Object.freeze(['lib', 'n', 'sp', 'st']),   // 3.1.1: an outdoor workout: a ready-made one's id, or name, sport, steps
   se: Object.freeze(['t', 'id', 'i', 's']),   // a part: type s|w|r|b|x, a built-in id, an index, ride s; 2.16.0 type o:
                                               // outdoor, its sport in id, its time in s (older apps refuse the link)
   sc: Object.freeze(['n', 'e']),   // a session inside a plan: name, parts (indexes into the plan's w and x)
@@ -65,7 +73,7 @@ export const DONE_CAPS = Object.freeze({ rows: 40, sets: 30, weeks: 52, name: 60
 
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-const PRIVATE_ID_RE = /^(sw|cx)-[a-z0-9]/;
+const PRIVATE_ID_RE = /^(sw|cx|myo)-[a-z0-9]/;   // 3.1.1 myo-: your outdoor workouts' ids
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -219,6 +227,7 @@ export function assertPrivate(env) {
     && (d.c ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.ex));
   const partsOk = (e) => Array.isArray(e) && e.every((p) => keysOk(p, ENVELOPE_KEYS.se)
     && Object.values(p).every((v) => v === null || typeof v === 'string' || isNum(v)));
+  const outdoorsOk = (y) => y === undefined || (Array.isArray(y) && y.every(outdoorBodyOk));   // 3.1.1
   const noPrivate = (d) => {
     const strings = [];
     const walk = (v) => {
@@ -237,7 +246,8 @@ export function assertPrivate(env) {
         ? Array.isArray(v) && v.length === 8 && v.every(flat) : flat(v))))
       && (d.w === undefined || (Array.isArray(d.w) && d.w.every(strengthOk)))
       && (d.x === undefined || (Array.isArray(d.x) && d.x.every((b) => keysOk(b, ENVELOPE_KEYS.b) && stOk(b.st))))
-      && (d.c === undefined || (Array.isArray(d.c) && d.c.every((c) => keysOk(c, ENVELOPE_KEYS.sc) && partsOk(c.e))));
+      && (d.c === undefined || (Array.isArray(d.c) && d.c.every((c) => keysOk(c, ENVELOPE_KEYS.sc) && partsOk(c.e))))
+      && outdoorsOk(d.y);
     if (!ok) throw new ShareError('invalid');
     noPrivate(d);
     return;
@@ -247,9 +257,15 @@ export function assertPrivate(env) {
     const flat = (v) => v === null || typeof v === 'string' || isNum(v);
     const ok = keysOk(d, ENVELOPE_KEYS.s) && partsOk(d.e)
       && (d.w === undefined || (Array.isArray(d.w) && d.w.every(strengthOk)))
-      && (d.x === undefined || (Array.isArray(d.x) && d.x.every((b) => keysOk(b, ENVELOPE_KEYS.b) && stOk(b.st))));
+      && (d.x === undefined || (Array.isArray(d.x) && d.x.every((b) => keysOk(b, ENVELOPE_KEYS.b) && stOk(b.st))))
+      && outdoorsOk(d.y);
     if (!ok || !Object.values(d.e).every((e) => Object.values(e).every(flat))) throw new ShareError('invalid');
     noPrivate(d);
+    return;
+  }
+  if (env?.k === 'o' && keysOk(env, ENVELOPE_KEYS.top)) {   // 3.1.1: a ready-made id, or a name, a sport and numbers
+    if (!outdoorBodyOk(env.d)) throw new ShareError('invalid');
+    noPrivate(env.d);
     return;
   }
   if ((env?.k === 'c' || env?.k === 'r' || env?.k === 'p') && keysOk(env, ENVELOPE_KEYS.top)) {
@@ -321,6 +337,19 @@ function readBody(raw) {
       if (e?.t === 'b' && !LIBRARY_IDS.includes(e.id)) throw new ShareError('version');
     }
   };
+  // 3.1.1: a ready-made outdoor workout this app does not have needs a newer app
+  for (const od of Array.isArray(raw.d.y) ? raw.d.y : []) {
+    if (typeof od?.lib === 'string' && !readyOutdoorById(od.lib)) throw new ShareError('version');
+  }
+  if (raw.k === 'o') {   // 3.1.1: an outdoor workout
+    if (raw.d.lib !== undefined) {
+      if (typeof raw.d.lib !== 'string' || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(raw.d.lib)) throw new ShareError('invalid');
+      if (!readyOutdoorById(raw.d.lib)) throw new ShareError('version');
+      return { kind: 'o', lib: raw.d.lib, lang, d: raw.d };
+    }
+    if (!Array.isArray(raw.d.st) || !raw.d.st.length) throw new ShareError('invalid');
+    return { kind: 'o', lib: null, lang, d: raw.d };
+  }
   if (raw.k === 'm') {   // 2.4.1: a plan of yours (2.4.4: with its sessions)
     if (!Array.isArray(raw.d.e) || !raw.d.e.length) throw new ShareError('invalid');
     builtIns(raw.d.e);
@@ -640,11 +669,11 @@ export function planEnvelope(planId, { appVersion = '', lang = 'en' } = {}) {
  * @param {{ strength?: (id: string) => object|null, bike?: (id: string) => object|null, appVersion?: string,
  *   lang?: string, equipment?: object|null, base?: number }} [opts] strength / bike: your workouts by id
  */
-export function myPlanEnvelope(plan, { strength = () => null, bike = () => null, session = () => null, appVersion = '',
-  lang = 'en', equipment = null, base = 8 } = {}) {
+export function myPlanEnvelope(plan, { strength = () => null, bike = () => null, session = () => null,
+  outdoor = () => null, appVersion = '', lang = 'en', equipment = null, base = 8 } = {}) {
   const p = validatePlan(plan);
   if (!p) throw new ShareError('invalid');
-  const enc = whatEncoder({ strength, bike, session, appVersion, lang, equipment, base });
+  const enc = whatEncoder({ strength, bike, session, outdoor, appVersion, lang, equipment, base });
   const e = [];
   for (const entry of p.entries) {
     const r = entry.rule;
@@ -669,10 +698,10 @@ export function myPlanEnvelope(plan, { strength = () => null, bike = () => null,
  * @param {{ strength?: (id: string) => object|null, bike?: (id: string) => object|null, appVersion?: string,
  *   lang?: string, equipment?: object|null, base?: number }} [opts]
  */
-export function comboEnvelope(combo, { strength = () => null, bike = () => null, appVersion = '', lang = 'en',
-  equipment = null, base = 8 } = {}) {
+export function comboEnvelope(combo, { strength = () => null, bike = () => null, outdoor = () => null, appVersion = '',
+  lang = 'en', equipment = null, base = 8 } = {}) {
   const parts = Array.isArray(combo?.parts) ? combo.parts : [];
-  const enc = whatEncoder({ strength, bike, appVersion, lang, equipment, base });
+  const enc = whatEncoder({ strength, bike, outdoor, appVersion, lang, equipment, base });
   if (parts.filter((p) => enc.can(p)).length < COMBO_LIMITS.minParts) throw new ShareError('invalid');
   const e = parts.map((p) => enc.one(p)).filter(Boolean);
   const env = { m: 'momentum', v: ENVELOPE_VERSION, k: 's', a: VERSION_RE.test(appVersion) ? appVersion : '0.0.0',
@@ -685,21 +714,39 @@ export function comboEnvelope(combo, { strength = () => null, bike = () => null,
  * Writes WHATs (plan entries, session parts) as entries: { t: 'r', s } a ride · { t: 's', id } a built-in strength
  * workout · { t: 'w', i } yours (inline in `w`) · { t: 'b', id } a built-in bike workout · { t: 'x', i } yours (in `x`)
  * · { t: 'c', i } a session of yours (in `c`, plans only; its parts index the same `w` and `x`) · 2.16.0
- * { t: 'o', id: sport, s } a walk, run or ride outside (session parts only).
+ * { t: 'o', id: sport, s } a walk, run or ride outside (session parts only; 3.1.1 `i`: its outdoor workout in `y`) ·
+ * 3.1.1 { t: 'y', i } an outdoor workout (a plan's entry; in `y`: a ready-made one by id, yours inline).
  */
-function whatEncoder({ strength, bike, session = () => null, appVersion, lang, equipment, base }) {
+function whatEncoder({ strength, bike, session = () => null, outdoor = () => null, appVersion, lang, equipment, base }) {
   const w = [];
   const x = [];
   const c = [];
-  const at = { w: new Map(), x: new Map(), c: new Map() };
+  const y = [];
+  const at = { w: new Map(), x: new Map(), c: new Map(), y: new Map() };
+  const outdoorOf = (id) => (typeof id === 'string' ? outdoor(id) ?? readyOutdoorById(id) : null);
+  const outdoorIndex = (id) => {   // 3.1.1: the outdoor workout's place in `y` (written once)
+    const ow = outdoorOf(id);
+    if (!ow) return null;
+    if (!at.y.has(id)) {
+      at.y.set(id, y.length);
+      y.push(outdoorBody(ow));
+    }
+    return at.y.get(id);
+  };
   const can = (what) => what?.type === 'ride' || !!validateOutdoorPart(what)
+    || (what?.type === 'outdoor' && !!outdoorOf(what.id))
     || (what?.type === 'strength' && (!!strengthWorkoutById(what.id) || !!strength(what.id)))
     || (what?.type === 'bike' && (LIBRARY_IDS.includes(what.id) || !!bike(what.id)));
   const one = (what, inSession = false) => {
     if (what?.type === 'ride') return { t: 'r', s: what.sec };
     if (what?.type === 'outdoor') {
       const o = validateOutdoorPart(what);
-      return o ? { t: 'o', id: o.sport, s: o.sec } : null;
+      if (o) {
+        const i = o.wid ? outdoorIndex(o.wid) : null;
+        return i === null ? { t: 'o', id: o.sport, s: o.sec } : { t: 'o', id: o.sport, s: o.sec, i };
+      }
+      const i = outdoorIndex(what.id);   // 3.1.1: a plan's outdoor workout
+      return i === null ? null : { t: 'y', i };
     }
     if (what?.type === 'strength' && strengthWorkoutById(what.id)) return { t: 's', id: what.id };
     if (what?.type === 'strength') {
@@ -736,7 +783,8 @@ function whatEncoder({ strength, bike, session = () => null, appVersion, lang, e
   return {
     can,
     one,
-    pools: () => ({ ...(w.length ? { w } : {}), ...(x.length ? { x } : {}), ...(c.length ? { c } : {}) }),
+    pools: () => ({ ...(w.length ? { w } : {}), ...(x.length ? { x } : {}), ...(c.length ? { c } : {}),
+      ...(y.length ? { y } : {}) }),
   };
 }
 
@@ -758,12 +806,33 @@ function inlineWorkouts(env, { library, custom, now, lang, t, nameOf, noteOf, un
     bikes.push(b);
     mine = [b, ...mine];
   }
-  return { workouts, bikes };
+  // 3.1.1: the outdoor workouts — a ready-made one points at its own id, yours become new workouts of the receiver's
+  let ownO = Array.isArray(library?.outdoor) ? [...library.outdoor] : [];
+  const outdoors = [];
+  const newOutdoor = [];
+  for (const od of Array.isArray(d.y) ? d.y : []) {
+    if (typeof od?.lib === 'string') {
+      if (!readyOutdoorById(od.lib)) throw new ShareError('version');
+      outdoors.push({ id: od.lib });
+      continue;
+    }
+    const o = outdoorFromBody(od, { own: ownO, now, t, untitled });
+    outdoors.push(o);
+    newOutdoor.push(o);
+    ownO = [o, ...ownO];
+  }
+  return { workouts, bikes, outdoors, newOutdoor };
 }
 
 /** The WHAT of one shared entry or part (null when it points nowhere); an outdoor part (2.16.0) only in a session. */
-function whatOfEntry(e, { workouts, bikes, sessions = [] }, { part = false } = {}) {
-  if (e?.t === 'o') return part ? validateOutdoorPart({ type: 'outdoor', sport: e.id, sec: e.s }) : null;
+function whatOfEntry(e, { workouts, bikes, sessions = [], outdoors = [] }, { part = false } = {}) {
+  if (e?.t === 'o') {   // 3.1.1: with `i`, the outdoor workout it follows
+    const wid = Number.isInteger(e.i) && outdoors[e.i] ? outdoors[e.i].id : null;
+    return part ? validateOutdoorPart({ type: 'outdoor', sport: e.id, sec: e.s, ...(wid ? { wid } : {}) }) : null;
+  }
+  if (e?.t === 'y') {   // 3.1.1: a plan's outdoor workout
+    return !part && Number.isInteger(e.i) && outdoors[e.i] ? { type: 'outdoor', id: outdoors[e.i].id } : null;
+  }
   if (e?.t === 's') return { type: 'strength', id: e.id };
   if (e?.t === 'w' && Number.isInteger(e.i) && workouts[e.i]) return { type: 'strength', id: workouts[e.i].id };
   if (e?.t === 'r') return { type: 'ride', sec: e.s };
@@ -821,7 +890,7 @@ export function sharedMyPlan(env, { library = null, custom = [], now, lang = 'en
   noteOf = () => '', untitled = 'Workout', planUntitled = 'Plan', comboUntitled = 'Session' } = {}) {
   const d = isObj(env?.d) ? env.d : {};
   const pools = inlineWorkouts(env, { library, custom, now, lang, t, nameOf, noteOf, untitled });
-  const { workouts, bikes } = pools;
+  const { workouts, bikes, outdoors, newOutdoor } = pools;
   // 2.4.4: the plan's sessions, new sessions of yours (an older app leaves `c` and its entries out)
   const sessions = sharedSessions(d.c, { combos: library?.combos ?? [], now, pools, untitled: comboUntitled });
   const entries = [];
@@ -829,7 +898,7 @@ export function sharedMyPlan(env, { library = null, custom = [], now, lang = 'en
     const r = Array.isArray(e?.r) ? e.r : [];
     const rule = validateRule({ start: r[0], freq: r[1], every: r[2], days: typeof r[3] === 'string' ? r[3].split(',') : [],
       monthBy: r[4], end: r[5], until: r[6], count: r[7] });
-    const what = whatOfEntry(e, { workouts, bikes, sessions });
+    const what = whatOfEntry(e, { workouts, bikes, sessions, outdoors });
     if (rule && what) entries.push({ id: `e${entries.length + 1}`, what, rule, ...(e.mo ? { more: e.mo } : {}) });
   }
   const plans = Array.isArray(library?.plans) ? library.plans : [];
@@ -837,7 +906,89 @@ export function sharedMyPlan(env, { library = null, custom = [], now, lang = 'en
     name: uniquePlanName(cleanPlanName(d.n) || planUntitled, plans.map((p) => p?.name).filter((n) => typeof n === 'string')),
     createdAt: now, updatedAt: now });
   if (!plan || plan.entries.length !== entries.length || !entries.length) throw new ShareError('invalid');
-  return { plan, workouts, bikes, sessions };
+  return { plan, workouts, bikes, sessions, newOutdoor };
+}
+
+// ---- 3.1.1: outdoor workouts -------------------------------------------------------------------------------------
+
+const READY_OUTDOOR_IDS = Object.freeze(READY_OUTDOOR.map((w) => w.id));
+
+/**
+ * An outdoor workout's body: a ready-made one by id (the friend reads it in their own language), yours as its name, its
+ * sport and its steps `[effort, sec, m, hr, pace, kmh]` (effort an index of EFFORTS; numbers or null). Never an id.
+ * @param {object} workout
+ */
+export function outdoorBody(workout) {
+  if (!isObj(workout) || typeof workout.id !== 'string') throw new ShareError('invalid');
+  if (workout.source === 'library' && READY_OUTDOOR_IDS.includes(workout.id)) return { lib: workout.id };
+  const w = validateOutdoorWorkout(workout);
+  if (!w) throw new ShareError('invalid');
+  return { n: w.name, sp: w.sport, st: w.steps.map((s) => [EFFORTS.indexOf(s.effort), s.sec, s.m, s.hr, s.pace, s.kmh]) };
+}
+
+function outdoorBodyOk(d) {
+  if (!isObj(d) || !Object.keys(d).every((k) => ENVELOPE_KEYS.o.includes(k))) return false;
+  if (d.lib !== undefined) return typeof d.lib === 'string' && Object.keys(d).length === 1;
+  return (d.n === undefined || typeof d.n === 'string') && (d.sp === undefined || typeof d.sp === 'string')
+    && Array.isArray(d.st) && d.st.length > 0
+    && d.st.every((s) => Array.isArray(s) && s.length === 6 && s.every((v) => v === null || isNum(v)));
+}
+
+/**
+ * The envelope of an outdoor workout (3.1.1, kind 'o').
+ * @param {object} workout a ready-made one (READY_OUTDOOR) or yours (kv 'library'.outdoor)
+ * @param {{ appVersion?: string, lang?: string }} [opts]
+ */
+export function outdoorEnvelope(workout, { appVersion = '', lang = 'en' } = {}) {
+  const env = { ...head('o', appVersion, lang), d: outdoorBody(workout) };
+  assertPrivate(env);
+  return env;
+}
+
+/** A new outdoor workout of the receiver's from a body: a new id among theirs, a unique name, source 'custom'. */
+function outdoorFromBody(d, { own = [], now, t = (k) => k, untitled = 'Workout' }) {
+  const mine = Array.isArray(own) ? own : [];
+  const id = newOutdoorId(mine.map((w) => w?.id), now);
+  const names = mine.map((w) => w?.name).filter((n) => typeof n === 'string');
+  let raw;
+  if (typeof d?.lib === 'string') {
+    const base = readyOutdoorById(d.lib);
+    if (!base) throw new ShareError('version');
+    raw = { ...base, id, source: 'custom', name: uniqueName(cleanName(t(base.name)) || untitled, names),
+      steps: base.steps.map((s) => ({ ...s })) };
+  } else {
+    const steps = (Array.isArray(d?.st) ? d.st : []).slice(0, OUTDOOR_WORKOUT_LIMITS.steps).map((s) => (Array.isArray(s)
+      ? { effort: EFFORTS[s[0]], sec: s[1], m: s[2], hr: s[3], pace: s[4], kmh: s[5] } : null));
+    raw = { id, source: 'custom', sport: d?.sp, steps,
+      name: uniqueName(cleanName(typeof d?.n === 'string' ? d.n : '') || untitled, names) };
+  }
+  const w = validateOutdoorWorkout(raw);
+  if (!w || w.id !== id) throw new ShareError('invalid');
+  return w;
+}
+
+/**
+ * The outdoor workout a read envelope adds: a new one of yours (a ready-made one too: a copy you may change).
+ * @param {{ lib: string|null, d: object }} env readEnvelope() of kind 'o'
+ * @param {{ own?: object[], now: number, t?: (key: string) => string, untitled?: string }} opts own: kv 'library'.outdoor
+ */
+export function sharedOutdoorWorkout(env, { own = [], now, t = (k) => k, untitled = 'Workout' }) {
+  return outdoorFromBody(env?.lib ? { lib: env.lib } : env?.d, { own, now, t, untitled });
+}
+
+/**
+ * Your outdoor workouts with a shared one added first (a new id never replaces one); unchanged when you have 30.
+ * @param {object[]} list kv 'library'.outdoor
+ * @param {object} workout sharedOutdoorWorkout()
+ * @returns {{ list: object[], added: boolean }}
+ */
+export function addSharedOutdoorWorkout(list, workout) {
+  const out = Array.isArray(list) ? list.slice() : [];
+  if (!isObj(workout) || out.length >= OUTDOOR_WORKOUT_LIMITS.own || out.some((w) => w?.id === workout.id)) {
+    return { list: out, added: false };
+  }
+  out.unshift(workout);
+  return { list: out, added: true };
 }
 
 // ---- 2.10.2 share what you did ------------------------------------------------------------------------------------
