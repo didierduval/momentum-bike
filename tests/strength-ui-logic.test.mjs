@@ -299,14 +299,16 @@ test('switch sides: the right side\'s card mirrored, 5 → 1, a tap starts the r
   assert.equal(m.phase, 'switch');
   assert.equal(m.overline, 'Switch sides');
   assert.equal(m.title, 'Side plank');
-  assert.equal(m.target, '0:20 · Right');
+  assert.equal(m.target, '0:20', '3.4: the side tag says the side');
+  assert.deepEqual(m.sideTag, { kind: 'R', text: 'Right side' });
   assert.deepEqual([m.side, m.sideLabel, m.stage.mirror], ['R', 'Right', true]);
   assert.deepEqual([m.done.kind, m.done.label, m.done.caption, m.done.value, m.done.action, m.done.side],
     ['switch', 'Start now', 'Switch sides', '5', 'skip', 'Right']);
   assert.equal(m.cardLabel, 'Switch sides. Side plank. 20 seconds, Right.');
   r.run(5);
   assert.equal(r.m().phase, 'timed');
-  assert.equal(r.m().target, '0:20 · Right');
+  assert.equal(r.m().target, '0:20');
+  assert.deepEqual(r.m().sideTag, { kind: 'R', text: 'Right side' });
   assert.equal(r.m().done.side, 'Right', 'the side pill');
 });
 

@@ -70,12 +70,13 @@ export const ENVELOPE_KEYS = Object.freeze({
                                               // outdoor, its sport in id, its time in s (older apps refuse the link)
   sc: Object.freeze(['n', 'e']),   // a session inside a plan: name, parts (indexes into the plan's w and x)
   // 2.10.4 what was done: kind ride|str|plan, day, moving s, distance m, avg W, kcal, avg bpm (only when ticked),
-  // exercises, reps, sets, rows [e, m, values]; a plan's rides done / planned and its weeks
-  x: Object.freeze(['k', 't', 'ms', 'dm', 'w', 'kc', 'hr', 'n', 'rp', 'st', 'ex', 'pd', 'pt', 'wk']),
+  // exercises, reps, sets, rows [e, m, values]; a plan's rides done / planned and its weeks; 3.4 ps: a session's parts
+  x: Object.freeze(['k', 't', 'ms', 'dm', 'w', 'kc', 'hr', 'n', 'rp', 'st', 'ex', 'pd', 'pt', 'wk', 'ps']),
 });
 
 /** 2.10.4: the caps of what was done (a result link). */
-export const DONE_CAPS = Object.freeze({ rows: 40, sets: 30, weeks: 52, name: 60, sec: 86_400, count: 100_000 });
+export const DONE_CAPS = Object.freeze({ rows: 40, sets: 30, weeks: 52, name: 60, sec: 86_400, count: 100_000,
+  parts: 8 });   // 3.4 parts: a session's (COMBO_LIMITS: 8 at most)
 
 const LANG_RE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -1121,13 +1122,15 @@ const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
  * What was done, as a result link carries it (`x`), checked and cleaned — or null. `k` 'ride' (moving time, distance,
  * average power, calories), 'str' (moving time, exercises, reps, sets, rows `[exercise, 'r'|'t', values]`: a value is a
  * number, a pair [left, right] or null for a skipped set; the exercise a catalogue id or a name), 'plan' (rides done
- * of planned, and per week); `t` the day ('2026-12-03'); `hr` an average heart rate only when the sender ticked it.
+ * of planned, and per week), 3.4 'ses' (a session: moving time, calories, parts `ps` [its place in the session 0–7,
+ * 'r' ride | 'w' workout | 'o' outside, moving s, distance m or null], in order); `t` the day ('2026-12-03'); `hr` an
+ * average heart rate only when the sender ticked it.
  * Never a weight. Unknown keys are dropped.
  * @param {unknown} x
  * @returns {object|null}
  */
 export function validateDone(x) {
-  if (!isObj(x) || !['ride', 'str', 'plan'].includes(x.k) || typeof x.t !== 'string' || !DAY_RE.test(x.t)) return null;
+  if (!isObj(x) || !['ride', 'str', 'plan', 'ses'].includes(x.k) || typeof x.t !== 'string' || !DAY_RE.test(x.t)) return null;
   const C = DONE_CAPS;
   const int = (v, max) => (isNum(v) && v >= 0 && v <= max ? Math.round(v) : undefined);
   const out = { k: x.k, t: x.t };
@@ -1150,6 +1153,16 @@ export function validateDone(x) {
     put('dm', int(x.dm, 1_000_000));
     put('w', int(x.w, 2000));
     put('kc', int(x.kc, 20_000));
+    return out;
+  }
+  if (x.k === 'ses') {   // 3.4: a session's parts, each [its place, kind, moving s, distance m or null]
+    put('kc', int(x.kc, 20_000));
+    const ps = (Array.isArray(x.ps) ? x.ps : []).slice(0, C.parts)
+      .filter((p) => Array.isArray(p) && p.length === 4 && Number.isInteger(p[0]) && p[0] >= 0 && p[0] < C.parts
+        && ['r', 'w', 'o'].includes(p[1]) && int(p[2], C.sec) !== undefined)
+      .map(([i, k, s, dm]) => [i, k, int(s, C.sec), k === 'w' ? null : int(dm, 1_000_000) ?? null]);
+    if (!ps.length) return null;
+    out.ps = ps;
     return out;
   }
   put('n', int(x.n, C.rows));

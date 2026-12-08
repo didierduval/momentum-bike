@@ -87,7 +87,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // timed sets and rests move on by themselves, whether a rep set waits for Done ('tap') or ends after about the time
   // its reps take ('auto'), the default rests of a new item (s; used from 2.1) and the editor's weight step (kg,
   // shown as 1 · 2.5 · 5 lb in imperial; used from 2.1)
-  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1 },
+  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1, switchSec: 5 },
 });
 
 /** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
@@ -151,6 +151,7 @@ export const OPTIONS = deepFreeze({
   calorieSource: ['power', 'hr', 'bike'],
   // 2.0 strength workouts (PLAN §3.8), in the order the workout options sheet shows them
   prepSec: [0, 5, 10, 15],                         // strength.prepSec: Off · 5 · 10 · 15 s
+  switchSec: [5, 10, 15, 20],                      // 3.4 strength.switchSec: the pause between two sides
   repSets: ['tap', 'auto'],                        // strength.repSets: Wait for Done · End on their own
   weightStep: [0.5, 1, 2.5],                       // strength.weightStep, stored in kg…
   weightStepLb: [1, 2.5, 5],                       // …and what imperial shows for each, index for index
@@ -736,10 +737,11 @@ function cleanTitle(v) {
  * Validate `settings.strength` (PLAN §3.8): `prepSec` one of 0, 5, 10, 15 (else 10); `autoNext` a boolean (else true);
  * `repSets` 'tap' (wait for Done) or 'auto' (end after about the time the reps take; else 'tap'); `restSetSec` and
  * `restMoveSec` clamped to 0–300 s and rounded to 15 s (not a number → 60 / 90); `weightStep` one of 0.5, 1, 2.5 kg
- * (else 1; imperial shows 1, 2.5, 5 lb, OPTIONS.weightStepLb). Extra keys are dropped. Never throws.
+ * (else 1; imperial shows 1, 2.5, 5 lb, OPTIONS.weightStepLb); 3.4 `switchSec` one of 5, 10, 15, 20 s (else 5).
+ * Extra keys are dropped. Never throws.
  * @param {unknown} strength
  * @returns {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto', restSetSec: number, restMoveSec: number,
- *   weightStep: number }}
+ *   weightStep: number, switchSec: number }}
  */
 export function validateStrengthSettings(strength) {
   try {
@@ -752,6 +754,7 @@ export function validateStrengthSettings(strength) {
       restSetSec: stepClampOr(s.restSetSec, LIMITS.restSetSec, D.restSetSec),
       restMoveSec: stepClampOr(s.restMoveSec, LIMITS.restMoveSec, D.restMoveSec),
       weightStep: listed(s.weightStep, OPTIONS.weightStep, D.weightStep),
+      switchSec: oneOf(s.switchSec, OPTIONS.switchSec, D.switchSec),   // 3.4
     };
   } catch {
     return deepClone(DEFAULT_SETTINGS.strength);

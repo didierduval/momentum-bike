@@ -1,7 +1,9 @@
 // The player (#/train, 2.0 H7; UX_SPEC §5.16, PLAN §4.7, ARCHITECTURE §10 D36): everything the rider sees during a
 // workout — get ready, a rep set (the 144 px Done block and the whole stage are Done targets), a rep set that ends on
 // its own, a timed set with its lead-in, switch sides, rest (−15 s · +15 s · Skip rest, the "what you did" row, the
-// next-up card), the waiting screen after an away ("Welcome back"), the paused sheet, "Workout done"; the Back sheet;
+// next-up card — 3.4: its picture moves and a tap shows it large; after −15 s / +15 s "Rest 0:25 instead of 0:10 from now
+// on?"), the waiting screen after an away ("Welcome back"), the paused sheet, "Workout done"; the Back sheet; 3.4 the
+// side on the card ("Left side", "Right side", "Alternate sides");
 // portrait, landscape, short windows and the pop-up view. Pinned while a workout runs (app.js pinRoute → '#/train');
 // the tab bar hides (<html data-player="active">). It draws js/ui/strength-live.js's playerModel() (H8: every word and
 // number, the actions behind each tap) and calls ctx.strength's methods those actions name — never finish() or
@@ -40,7 +42,7 @@ export const PLAYER_VIEW_RULES = Object.freeze({
 
 /** What a tap may ask of the engine (a PlayerModel action → ctx.strength[action](arg)); finish and discard never. */
 export const PLAYER_ACTIONS = Object.freeze(['completeSet', 'go', 'skip', 'back', 'pause', 'resume', 'addRest',
-  'undoSkip', 'skipExercise']);
+  'undoSkip', 'skipExercise', 'keepRest']);
 
 const V = PLAYER_VIEW_RULES;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -307,6 +309,7 @@ function createPlayer(root, ctx) {
   // ---- the work card ----
   const overEl = h('p', { class: 'sp-over overline' });
   const nameEl = h('h2', { class: 'sp-name' });
+  const sideTagEl = h('p', { class: 'sp-sidetag', hidden: true });   // 3.4 "Left side" · "Right side" · "Alternate sides"
   const targetEl = h('p', { class: 'sp-target' });
   const lastEl = h('p', { class: 'sp-meta' });
   const keepOnText = h('span');
@@ -321,7 +324,7 @@ function createPlayer(root, ctx) {
   const voiceBtn = h('button', { class: 'btn btn--text sp-link', type: 'button', role: 'switch', aria: { checked: 'false' } },
     icon('voice'), voiceText, voiceValue);
   const links = h('div', { class: 'sp-links', hidden: true }, optionsLink, voiceBtn);
-  const card = h('div', { class: 'sp-card', role: 'group' }, overEl, nameEl, targetEl, lastEl);
+  const card = h('div', { class: 'sp-card', role: 'group' }, overEl, nameEl, sideTagEl, targetEl, lastEl);
   // the get-ready's lines: under the card (portrait), over the stage's foot (landscape)
   const notes = h('div', { class: 'sp-notes', hidden: true }, keepOnEl, safetyEl);
 
@@ -333,6 +336,10 @@ function createPlayer(root, ctx) {
   const minusBtn = h('button', { class: 'sp-rest__adj', type: 'button' });
   const plusBtn = h('button', { class: 'sp-rest__adj', type: 'button' });
   const restEl = h('div', { class: 'sp-rest', hidden: true }, minusBtn, restRingEl, plusBtn);
+  // 3.4: after −15 s / +15 s, "Rest 0:25 instead of 0:10 from now on?" [Yes]
+  const keepText = h('span', { class: 'sp-keep__text' });
+  const keepBtn = h('button', { class: 'btn btn--sm sp-keep__btn', type: 'button' });
+  const keepEl = h('div', { class: 'sp-keep', role: 'group', hidden: true }, keepText, keepBtn);
 
   // ---- "what you did" ----
   const didTitle = h('span', { class: 'sp-did__title' });
@@ -350,7 +357,7 @@ function createPlayer(root, ctx) {
     icon('edit'), fixText);
 
   // ---- the next-up card ----
-  const nextFig = h('span', { class: 'sp-next__fig', 'aria-hidden': 'true' });
+  const nextFig = h('button', { class: 'sp-next__fig', type: 'button', 'aria-haspopup': 'dialog' });   // 3.4 a tap: large
   const nextOver = h('span', { class: 'sp-next__over overline' });
   const nextName = h('span', { class: 'sp-next__name' });
   const nextTarget = h('span', { class: 'sp-next__target' });
@@ -393,7 +400,8 @@ function createPlayer(root, ctx) {
   const ctl = h('nav', { class: 'sp-ctl' }, backC.btn, pauseC.btn, skipC.btn);
 
   const h1 = h('h1', { class: 'u-sr' });
-  const side = h('div', { class: 'sp-side' }, head, bar, card, notes, links, restEl, fixChip, didEl, nextEl, actEl, ctl);
+  const side = h('div', { class: 'sp-side' }, head, bar, card, notes, links, restEl, keepEl, fixChip, didEl, nextEl, actEl,
+    ctl);
   const el = h('div', { class: 'sp', dataset: { layout: 'portrait', screen: 'none', state: 'idle', tall: '1' } }, h1, stage, side);
   root.append(el);
   offs.push(() => el.remove());
@@ -533,15 +541,56 @@ function createPlayer(root, ctx) {
     }
   }
 
-  // ---- the next-up card's still ----
+  // ---- the next-up card's picture: it moves (3.4; a still under "Moving pictures: Still" or reduced motion) ----
   let nextFigKey = null;
+  let nextHandle = null;
+  function dropNextFig() {
+    if (nextHandle) call(() => nextHandle.destroy(), 'next figure destroy');
+    nextHandle = null;
+    nextFigKey = null;
+  }
   function syncNextFig(n) {
     const figId = typeof n?.fig === 'string' && n.fig ? n.fig : null;
-    const key = figId ? `${figId}|${n.mirror === true}` : '';
+    const moving = !!figId && !stillMode() && !reducedMotion();
+    const key = figId ? `${figId}|${n.mirror === true}|${moving}` : '';
     if (key === nextFigKey) return;
+    dropNextFig();
     nextFigKey = key;
+    if (moving) {
+      nextHandle = call(() => mountFigure(nextFig, figId, { mode: 'animated', tempo: isObj(n.tempo) ? n.tempo : null,
+        mirror: n.mirror === true, playing: true }), 'next figure') ?? null;
+      if (nextHandle) return;
+    }
     const svg = figId ? stillFigure(figId, { pose: 'start', mirror: n.mirror === true }) : null;
     nextFig.replaceChildren(svg ?? icon('dumbbell'));
+  }
+
+  /** 3.4: the next exercise large, moving (a tap on the next-up card's picture); it closes when the rest ends. */
+  function openNextZoom() {
+    const n = isObj(lastModel?.nextUp) ? lastModel.nextUp : null;
+    const figId = typeof n?.fig === 'string' && n.fig ? n.fig : null;
+    if (!figId || sheets.has('zoom')) return;
+    const host = h('div', { class: 'sp-zoom__fig' });
+    const howTo = h('button', { class: 'btn btn--xl', type: 'button' }, t('sp.menu.howTo'));
+    let handle = null;
+    let close = () => {};
+    close = sheet(h('div', { class: 'sp-zoom' }, host,
+      str(n.target) ? h('p', { class: 'sp-zoom__target u-num' }, str(n.target)) : null), {
+      title: str(n.name), cls: 'sheet--sp-zoom', actions: [howTo],
+      onClose: () => {
+        if (handle) call(() => handle.destroy(), 'zoom figure destroy');
+        handle = null;
+        untrack('zoom', close);
+      },
+    });
+    handle = call(() => mountFigure(host, figId, { mode: stillMode() ? 'still' : 'animated',
+      tempo: isObj(n.tempo) ? n.tempo : null, mirror: n.mirror === true, playing: true, name: str(n.name) }),
+      'zoom figure') ?? null;
+    howTo.addEventListener('click', () => {
+      close('pick');
+      if (n.ex) track('exercise', call(() => openExerciseSheet(ctx, n.ex, { context: 'player' }), 'exercise sheet'));
+    });
+    track('zoom', close);
   }
 
   // ---- landscape: a card over the stage's foot (a rest's next-up card, the get-ready's lines, the "what you did" row of
@@ -633,6 +682,7 @@ function createPlayer(root, ctx) {
       keepOn: firstFew || ctx.wake?.refused === true, safety: strengthCount === 0, voice: ctx.settings?.feedback?.voice === true,
       sets, kcal, stillThere, pace: ctx.train?.pace ?? null,   // 2.5.0 "0:12 ahead"
       count,   // 2.10.6: playerModel keeps it only on the rep set it was set on
+      keep: st?.phase === 'rest' ? call(() => engine.restKeep?.() ?? null, 'restKeep') ?? null : null,   // 3.4
     }), 'playerModel');
     return isObj(model) ? model : {};
   }
@@ -716,6 +766,10 @@ function createPlayer(root, ctx) {
     show(overEl, !!str(m.overline));
     setText(nameEl, str(m.title));
     show(nameEl, !!str(m.title));   // "Workout done" on the stage where it is large (css/player.css), here elsewhere
+    const tag = isObj(m.sideTag) ? m.sideTag : null;   // 3.4
+    setText(sideTagEl, str(tag?.text));
+    setData(sideTagEl, 'side', str(tag?.kind) || 'none');
+    show(sideTagEl, !!str(tag?.text));
     setText(targetEl, str(m.target));
     // the Done block says the reps itself; the get-ready, timed sets and a set waiting for Start say it here
     show(targetEl, !!str(m.target) && !['reps', 'auto'].includes(phase));
@@ -739,6 +793,13 @@ function createPlayer(root, ctx) {
   function renderRest(m) {
     const r = isObj(m.rest) ? m.rest : null;
     show(restEl, !!r);
+    const k = isObj(r?.keep) ? r.keep : null;   // 3.4
+    show(keepEl, !!k);
+    if (k) {
+      setText(keepText, str(k.text));
+      setText(keepBtn, str(k.label));
+      setAttr(keepBtn, 'aria-label', `${str(k.text)} ${str(k.label)}`);
+    }
     if (!r) return;
     setText(restNum, str(m.big) || str(m.countdown?.text));
     restRing.update(clamp01(m.countdown?.frac));
@@ -779,8 +840,13 @@ function createPlayer(root, ctx) {
   function renderNext(m) {
     const n = isObj(m.nextUp) ? m.nextUp : null;
     show(nextEl, !!n);
-    if (!n) return;
+    if (!n) {
+      if (nextHandle) dropNextFig();   // 3.4: a moving picture stops with its card…
+      if (sheets.has('zoom')) call(() => sheets.get('zoom')('done'), 'zoom close');   // …and its large view
+      return;
+    }
     syncNextFig(n);
+    setAttr(nextFig, 'aria-label', str(n.zoom) || null);
     setText(nextOver, str(n.overline));
     setText(nextName, str(n.name));
     setText(nextTarget, str(n.target));
@@ -916,6 +982,14 @@ function createPlayer(root, ctx) {
   skipC.btn.addEventListener('click', tapSkip);
   minusBtn.addEventListener('click', adjust('minus'));
   plusBtn.addEventListener('click', adjust('plus'));
+  // 3.4: Yes — the later rests take this one's length
+  keepBtn.addEventListener('click', dom.tapGuard(() => {
+    const k = lastModel?.rest?.keep;
+    if (!isObj(k) || lastModel?.state !== 'running') return;
+    const n = act('keepRest');
+    if (isNum(n) && n > 0) toast(str(k.done));
+  }, V.tapMs));
+  nextFig.addEventListener('click', () => openNextZoom());   // 3.4
   didMinus.addEventListener('click', () => fixDid(-1));
   didPlus.addEventListener('click', () => fixDid(1));
   didLoad.addEventListener('click', () => openLoadPicker());
@@ -1295,6 +1369,7 @@ function createPlayer(root, ctx) {
       for (const id of timers) clearTimeout(id);
       timers.clear();
       dropFigure();
+      dropNextFig();   // 3.4
       for (const off of offs.splice(0).reverse()) call(off, 'cleanup');
     },
     get el() { return el; },

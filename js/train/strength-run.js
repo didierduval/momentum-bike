@@ -231,10 +231,12 @@ function exCountOf(steps) {
 function cleanOptions(o) {
   const d = isObj(o) ? o : {};
   const prep = num(d.prepSec);
+  const sw = num(d.switchSec);
   return {
     prepSec: prep === null ? 10 : clamp(Math.round(prep), 0, 60),
     autoNext: d.autoNext !== false,
     repSets: d.repSets === 'auto' ? 'auto' : 'tap',
+    switchSec: sw === null || sw <= 0 ? R.switchSec : clamp(Math.round(sw), 3, 30),   // 3.4 the pause between two sides
   };
 }
 
@@ -317,7 +319,7 @@ export class StrengthRecorder extends Emitter {
   /** The set entries so far (copies, in step order). */
   get sets() { return this.#run ? json(this.#run.pos.sets) : []; }
 
-  /** The run's options { prepSec, autoNext, repSets }. */
+  /** The run's options { prepSec, autoNext, repSets, switchSec }. */
   get options() { return this.#run ? { ...this.#run.opts } : cleanOptions({}); }
 
   // ---- loading and the clock --------------------------------------------------------------------------------------
@@ -360,8 +362,8 @@ export class StrengthRecorder extends Emitter {
   /**
    * Change the run's options while it is loaded or running (the Workout options sheet; CONTRACT_CHANGES §5.13):
    * `autoNext` from now on, `repSets` from the next rep set (one already running keeps its way), `prepSec` while the
-   * get-ready has not ended.
-   * @param {{ autoNext?: boolean, repSets?: 'tap'|'auto', prepSec?: number }} patch
+   * get-ready has not ended; 3.4 `switchSec` from the next switch between two sides (one under way takes it now).
+   * @param {{ autoNext?: boolean, repSets?: 'tap'|'auto', prepSec?: number, switchSec?: number }} patch
    * @returns {boolean}
    */
   setOptions(patch = {}) {
@@ -385,6 +387,16 @@ export class StrengthRecorder extends Emitter {
       if (p.phase === 'prep' && this.#isActive()) {
         p.phaseSec = o.prepSec;
         p.remaining = Math.max(0, o.prepSec - p.elapsed);
+        if (p.remaining === 0) this.#enter(p.index + 1, run.cursor, { by: 'user' });
+      }
+    }
+    if (isNum(patch.switchSec) && patch.switchSec > 0) {   // 3.4
+      o.switchSec = clamp(Math.round(patch.switchSec), 3, 30);
+      run.steps.forEach((s, k) => { if (s.kind === 'switch' && k >= p.index) s.sec = o.switchSec; });
+      this.#idx = null;   // the planned lengths changed
+      if (p.phase === 'switch' && this.#isActive()) {
+        p.phaseSec = o.switchSec;
+        p.remaining = Math.max(0, o.switchSec - p.elapsed);
         if (p.remaining === 0) this.#enter(p.index + 1, run.cursor, { by: 'user' });
       }
     }
@@ -683,6 +695,55 @@ export class StrengthRecorder extends Emitter {
   }
 
   /**
+   * 3.4: what keepRest() would do now — the rest showing was planned `from` s (its step), ±15 s made it `to` s, and
+   * `count` later rests are planned `from` s too — or null (no rest running, not changed, an EMOM's minute, or no
+   * later rest like it).
+   * @returns {{ from: number, to: number, count: number }|null}
+   */
+  restKeep() {
+    const run = this.#run;
+    const p = run?.pos;
+    if (!run || this.#state !== 'running' || p.phase !== 'rest') return null;
+    const step = run.steps[p.index];
+    const from = step?.kind === 'rest' && !step.fill ? step.sec : null;
+    const to = isNum(p.phaseSec) ? Math.round(p.phaseSec) : null;
+    if (!isNum(from) || !isNum(to) || to <= 0 || to === from) return null;
+    let count = 0;
+    for (let k = p.index + 1; k < run.steps.length; k += 1) {
+      const s = run.steps[k];
+      if (s.kind === 'rest' && !s.fill && s.sec === from) count += 1;
+    }
+    return count > 0 ? { from, to, count } : null;
+  }
+
+  /**
+   * 3.4 "Keep it": the rest showing, changed with −15 s / +15 s, sets the rest of the workout — every later rest
+   * planned as long as this one was (restKeep's `from`) now lasts its new length, and so does this rest's own step,
+   * so a further change asks again. The steps travel in the snapshot, so a resumed workout keeps it.
+   * @returns {number} the later rests changed (0: nothing to keep)
+   */
+  keepRest() {
+    this.#advanceTo(this.#clock());
+    const run = this.#run;
+    const k = this.restKeep();
+    let n = 0;
+    if (k) {
+      const p = run.pos;
+      for (let j = p.index + 1; j < run.steps.length; j += 1) {
+        const s = run.steps[j];
+        if (s.kind === 'rest' && !s.fill && s.sec === k.from) {
+          s.sec = k.to;
+          n += 1;
+        }
+      }
+      run.steps[p.index].sec = k.to;
+      this.#idx = null;   // the planned lengths changed (time left)
+    }
+    this.#flush();
+    return n;
+  }
+
+  /**
    * The rest / waiting screen's "what you did" row, on the set logged last (done: false or 0 reps = skipped). A changed
    * weight or band carries to the later sets of that exercise in this workout.
    * @param {{ reps?: number, sec?: number, kg?: number|null, band?: object|null, done?: boolean }} what
@@ -915,7 +976,7 @@ export class StrengthRecorder extends Emitter {
       kind: STRENGTH_SNAPSHOT_KIND, v: STRENGTH_SNAPSHOT_VERSION, savedAt: this.#clock(),
       state: this.#state, startedAt: run.startedAt, cursorSec: Math.round((run.cursor - run.startedAt) / SEC),
       workout: json(run.workout), steps: json(run.steps), profile: json(run.profile),
-      autoNext: run.opts.autoNext, repSets: run.opts.repSets, prepSec: run.opts.prepSec,
+      autoNext: run.opts.autoNext, repSets: run.opts.repSets, prepSec: run.opts.prepSec, switchSec: run.opts.switchSec,
       expandedRepSets: run.expandedRepSets,
       index: p.index, phase: p.phase, phaseSec: p.phaseSec, phaseElapsedSec: p.elapsed, remainingSec: p.remaining,
       leadInSec: p.leadIn, workDoneSec: p.workDone, t0: p.t0, wait: p.wait, waitCause: p.cause, mode: p.mode,
@@ -2024,7 +2085,7 @@ function runFromSnapshot(snap, now) {
     const raw = snap.steps[k];
     if (s.kind === 'work' && isObj(raw?.target)) s.target = cleanTarget(raw.target, s.mode, raw.sec);
   });
-  const opts = cleanOptions({ prepSec: snap.prepSec, autoNext: snap.autoNext, repSets: snap.repSets });
+  const opts = cleanOptions({ prepSec: snap.prepSec, autoNext: snap.autoNext, repSets: snap.repSets, switchSec: snap.switchSec });
   const startedAt = snap.startedAt;
   const cursorSec = Math.max(0, Math.round(num(snap.cursorSec) ?? 0));
   const snapCursor = startedAt + cursorSec * SEC;

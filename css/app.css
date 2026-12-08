@@ -470,9 +470,12 @@ html[data-route="edit"] .tabbar { display: none; }
   background: var(--c-surface-2); }
 
 .combo-group { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
-.combo-group__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 0 4px; }
+.combo-group__head { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+  padding: 0 44px 0 4px; }
 .combo-group__name { font-weight: 700; }
 .combo-group__meta { flex-basis: 100%; font-size: 13px; color: var(--c-text-2); }
+/* 3.4 (UX §7.63): the session's Share, at the head's end */
+.combo-group__head .combo-group__share { position: absolute; top: 50%; right: -4px; transform: translateY(-50%); }
 .combo-group .ride-row { box-shadow: none; margin: 0; }
 /* 2.5.0 Progress per exercise (UX §7.48): the summary's NEXT TIME card */
 .ssum-next__lead { margin: 0 0 8px; color: var(--c-text-2); font-size: 14px; }

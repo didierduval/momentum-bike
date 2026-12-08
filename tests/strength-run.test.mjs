@@ -97,7 +97,7 @@ test('load: expands with the injected expander, refuses while a workout runs or 
   assert.equal(r.rec.load(workoutOf([{ ex: 'squat', mode: 'reps', reps: 10, sets: 1 }]), { defaults: { prepSec: 5 } }), true);
   assert.equal(r.rec.state, 'idle');
   assert.equal(r.rec.steps.length, 2);
-  assert.deepEqual(r.rec.options, { prepSec: 5, autoNext: true, repSets: 'tap' });
+  assert.deepEqual(r.rec.options, { prepSec: 5, autoNext: true, repSets: 'tap', switchSec: 5 });   // 3.4 switchSec
   const idle = r.stats();
   assert.equal(idle.phase, null);
   assert.equal(idle.next.ex, 'squat');

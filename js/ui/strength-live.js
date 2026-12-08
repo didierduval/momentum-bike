@@ -153,6 +153,7 @@ function exerciseInfo(ex, workout) {
     tempo: isObj(src?.tempo) ? { ...src.tempo } : null,
     dose: isObj(src?.dose) ? src.dose : null,
     mode: src?.mode === 'time' || src?.mode === 'reps' ? src.mode : null,
+    perSide: src?.perSide === true,   // 3.4: an each-side exercise ("Alternate sides" when played as one set)
   };
 }
 
@@ -434,8 +435,9 @@ function restOverline(stats) {
 // ---- the model ----------------------------------------------------------------------------------------------------
 
 /**
- * @typedef {'completeSet'|'go'|'skip'|'back'|'pause'|'resume'|'addRest'|'undoSkip'|'skipExercise'} PlayerAction
+ * @typedef {'completeSet'|'go'|'skip'|'back'|'pause'|'resume'|'addRest'|'undoSkip'|'skipExercise'|'keepRest'} PlayerAction
  *   what a tap does: the ctx.strength (StrengthRecorder) method of that name, addRest with `arg` (−15 or +15);
+ *   3.4 keepRest: a changed rest becomes the rest of the workout's;
  *   finishing and discarding always go through ctx.train (finishModel() says what to ask first)
  * @typedef {{ id: string, label: string, aria: string, enabled: boolean, action: PlayerAction|null,
  *   arg?: number }} PlayerButton
@@ -467,12 +469,14 @@ function restOverline(stats) {
  *   bar: { total: number, index: number, done: number, fill: number },
  *   stage: { show: boolean, ex: string|null, fig: string|null, tempo: object|null, mirror: boolean,
  *     playing: boolean, still: boolean, done: boolean, tap: PlayerAction|null, label: string },
- *   overline: string, title: string, ex: string|null, side: 'L'|'R'|null, sideLabel: string, target: string,
+ *   overline: string, title: string, ex: string|null, side: 'L'|'R'|null, sideLabel: string,
+ *   sideTag: { kind: 'L'|'R'|'alt', text: string }|null, target: string,
  *   last: string|null, big: string|null, countdown: Countdown|null, next: string|null,
  *   nextUp: { ex: string, name: string, overline: string, target: string, fig: string|null, mirror: boolean,
- *     oneLine: boolean }|null,
+ *     tempo: object|null, zoom: string, oneLine: boolean }|null,
  *   setNo: number|null, setCount: number|null, roundNo: number|null, roundCount: number|null,
- *   done: DoneBlock|null, buttons: PlayerButton[], rest: { minus: PlayerButton, plus: PlayerButton }|null,
+ *   done: DoneBlock|null, buttons: PlayerButton[], rest: { minus: PlayerButton, plus: PlayerButton,
+ *     keep: { text: string, label: string, done: string, action: 'keepRest', from: number, to: number }|null }|null,
  *   did: DidRow|null, waiting: { cause: 'away'|'autoNext'|'restore'|null, wait: 'start'|'done' }|null,
  *   away: { gapSec: number, waiting: boolean, setsEnded: number, restsDone: number, at: number,
  *     notice: string|null }|null,
@@ -491,7 +495,9 @@ function restOverline(stats) {
  *   8 kg" or "Usual: 3 × 12–15 reps"; big: the frame's numeral; next: "Next: …" during a set; nextUp: a rest's card;
  *   waiting: why a set waits; away: the screen the rider came back to after an away (overline "Welcome back" on its
  *   set until the first tap; null once a later step began by itself) and its toast — show `notice` once per `at`;
- *   undo: the 6 s Undo of a skipped set; ready: the get-ready's lines and its one-tap voice;
+ *   undo: the 6 s Undo of a skipped set; ready: the get-ready's lines and its one-tap voice; 3.4 sideTag: the side
+ *   on the card ("Left side" / "Right side" for a set done one side at a time, "Alternate sides" for an each-side
+ *   exercise played as one set); rest.keep: the question after −15 s / +15 s (null when no later rest is like it);
  *   pausedSheet: pausedModel(); h1, cardLabel (refresh at most every 5 s), stageLabel, restLabel: accessible names
  */
 
@@ -510,7 +516,8 @@ function restOverline(stats) {
  *   ctx.strength.workout (your own exercises' names); workoutName: the paused sheet's line; figures:
  *   settings.display.figures; keepOn / safety: show the get-ready's screen-on line and the one-time safety line; voice:
  *   Spoken updates is on; sets: ctx.strength.sets (the paused sheet's reps); kcal: an estimate for the paused sheet;
- *   stillThere: the engine's 600 s 'long-pause' came (after a restore the pause clock starts again)
+ *   stillThere: the engine's 600 s 'long-pause' came (after a restore the pause clock starts again); keep (3.4): the
+ *   engine's restKeep() during a rest
  * @returns {PlayerModel}
  */
 export function playerModel(stats, opts = {}) {
@@ -544,6 +551,10 @@ export function playerModel(stats, opts = {}) {
   const chosen = phase === 'reps' && isObj(o.count) && o.count.index === s.index && o.count.seq === s.seq
     && isNum(o.count.reps) ? o.count.reps : null;
   const done = doneBlock(phase, { step, name, side, countdown, live, chosen });
+  // 3.4: which side, large on the card (the get-ready and the switch name the set that comes)
+  const sideTag = !onCard ? null
+    : side ? { kind: side, text: t(side === 'L' ? 'play.side.left' : 'play.side.right') }
+      : info.perSide && step?.kind === 'work' ? { kind: 'alt', text: t('play.side.alt') } : null;
 
   const stage = {
     show: phase !== null && layout.stage !== 'none' && (phase !== 'rest' || layout.kind === 'landscape'),
@@ -562,8 +573,9 @@ export function playerModel(stats, opts = {}) {
     stage,
     overline,
     title: phase === 'done' ? t('sp.doneTitle') : phase === 'rest' ? '' : name,
-    ex, side, sideLabel: sideText(side),
-    target: onCard ? targetText(step.target, { units, mode: step.mode, side }) : '',
+    ex, side, sideLabel: sideText(side), sideTag,
+    // the side is the tag's (3.4), not the target line's
+    target: onCard ? targetText(step.target, { units, mode: step.mode, side: sideTag ? null : side }) : '',
     last: lastNow ? t('sp.last', { value: lastNow }) : usual ? t('sp.usual', { dose: usual }) : null,
     big: done?.value ?? (phase === 'rest' ? countdown?.text ?? null : null),
     countdown,
@@ -573,7 +585,7 @@ export function playerModel(stats, opts = {}) {
     roundNo: isNum(step?.round) ? step.round : null, roundCount: isNum(step?.rounds) ? step.rounds : null,
     done,
     buttons: controls(s, phase, live),
-    rest: restButtons(s, phase, live),
+    rest: restButtons(s, phase, live, o.keep),
     did: didRow(s, phase, { units, names, layout, back, chosen }),
     waiting: phase === 'waiting' || phase === 'timeUp'
       ? { cause: s.waitCause ?? null, wait: phase === 'timeUp' ? 'done' : 'start' } : null,
@@ -749,11 +761,17 @@ function controls(s, phase, live) {
   ];
 }
 
-/** −15 s / +15 s in a rest (its time left stays 0…600 s; −15 with 15 s or less left ends the rest). */
-function restButtons(s, phase, live) {
+/** −15 s / +15 s in a rest (its time left stays 0…600 s; −15 with 15 s or less left ends the rest); 3.4 `keep`, after
+ * a change: "Rest 0:25 instead of 0:10 from now on?" (keep: the engine's restKeep(), later rests as long as this one
+ * was planned). */
+function restButtons(s, phase, live, keep = null) {
   if (phase !== 'rest') return null;
   const left = isNum(s.remainingSec) ? s.remainingSec : 0;
+  const k = live && isObj(keep) && isNum(keep.from) && isNum(keep.to) && keep.to > 0 && keep.count > 0 ? keep : null;
+  const times = k ? { time: fmtDuration(k.to), was: fmtDuration(k.from) } : null;
   return {
+    keep: k ? { text: t('play.keep.ask', times), label: t('play.keep.yes'), done: t('play.keep.done', times),
+      action: 'keepRest', from: k.from, to: k.to } : null,
     minus: { id: 'minus15', label: t('sp.minus15'), aria: t('sp.minus15Aria'), enabled: live && left > 0,
       action: live ? 'addRest' : null, arg: -P.restStepSec },
     plus: { id: 'plus15', label: t('sp.plus15'), aria: t('sp.plus15Aria'), enabled: live && left < P.restMaxSec,
@@ -772,6 +790,8 @@ function nextUpModel(next, { units, names, layout }) {
     target: targetText(next.target, { units, mode: next.mode, side: next.side }),
     fig: info.fig,
     mirror: mirrorFor(next.side, info.fig),
+    tempo: info.tempo,   // 3.4: the card's picture moves
+    zoom: t('play.nextZoom', { name: exerciseName(next.ex, names) }),   // 3.4: a tap shows it large
     oneLine: layout.oneLine,
   };
 }

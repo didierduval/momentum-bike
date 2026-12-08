@@ -380,7 +380,7 @@ test('ctx.train.start: the engine gets the plan as run (the rider\'s bands), set
   r.train.start({ workout: BAND });
   const planned = resolveLoads(BAND, { equipment: EQUIPMENT });
   assert.deepEqual(r.engine.workout, planned, 'resolveLoads(workout, { equipment }) is what runs');
-  assert.deepEqual(r.engine.options, { ...DEFAULTS });
+  assert.deepEqual(r.engine.options, { ...DEFAULTS, switchSec: 5 });   // 3.4: the pause between two sides
   assert.deepEqual(r.engine.snapshot().profile, { ...PROFILE });
   toTheEnd(r, rider());
   const { record } = await save(r);

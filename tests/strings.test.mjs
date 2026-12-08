@@ -101,7 +101,8 @@ test('every string key referenced in UX_SPEC §5–8 and §10 exists', () => {
     'bike.powerCalibration', 'bike.speedSource', 'bike.calorieSource', 'bike.wheelMm', 'bike.state', 'bike.info',
     'bike.capabilities', 'bike.lastError', 'bike.lastErrorCode', 'bike.reconnectAttempt', 'bike.nextRetryAt',
     'bike.lastDataAt', 'bike.canReconnect',
-    'sw.js']);   // 2.12: §9.47 lists `sw.` keys, and §5–8 name the service worker file
+    'sw.js',     // 2.12: §9.47 lists `sw.` keys, and §5–8 name the service worker file
+    'combo.sid']);   // 3.4: §9.57 lists `combo.` keys, and §7.48 names a record's session link field
   const refs = new Set();
   for (const m of (S5TO8 + S10).matchAll(/`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9*]+)+)`/g)) {
     if (namespaces.has(m[1].split('.')[0]) && !notCopy.has(m[1])) refs.add(m[1]);
@@ -202,8 +203,9 @@ test('§9.6 explanation titles and texts are verbatim (D6 changes the calorie ef
 
 test('§5.7 settings rows, groups and help texts are in the dictionary', () => {
   // 2.1: Strength's Get ready, Move on by itself, Rep sets and Moving pictures are the Workout options sheet's rows
-  const setValues = Object.entries(STRINGS).filter(([k]) => k.startsWith('set.') || k.startsWith('wopt.'))
-    .map(([, v]) => v);
+  // 3.4: Switch sides is the sheet's row too, in the player's new namespace (play.switch)
+  const setValues = Object.entries(STRINGS).filter(([k]) => k.startsWith('set.') || k.startsWith('wopt.')
+    || k.startsWith('play.')).map(([, v]) => v);
   const all = Object.values(STRINGS).map((v) => norm(v).toLowerCase());
   let rowsSeen = 0;
   for (const { cells } of tableRows(S57)) {

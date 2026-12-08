@@ -113,7 +113,7 @@ export const PAGE_LISTS = Object.freeze({
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
-  strength: [[null, ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
+  strength: [[null, ['restSet', 'prepSec', 'switchSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
   general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen', 'activities']]],   // 3.2 (E8) Activities
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
@@ -2082,6 +2082,7 @@ function createSettings(root, ctx, params, deps) {
       title: t('set.strength.restSet'), sub: t('set.strength.restSet.help'),
       value: fmtDuration(S().strength.restSetSec) }) }),
     prepSec: () => optionSegRow('prepSec'),
+    switchSec: () => optionSegRow('switchSec'),   // 3.4
     autoNext: () => switchRow({ render: () => {
       const spec = optionSpec('autoNext');
       return { title: spec.title, sub: spec.sub, checked: spec.value };

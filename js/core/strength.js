@@ -59,7 +59,8 @@ import { nearestBand, nearestWeight } from './library.js';
  *   prev: object|null,          // "Last time" (strength-records.lastSets)
  *   last: boolean,              // the workout's last work step
  * }} StrengthStep
- * @typedef {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto' }} StepDefaults  settings.strength
+ * @typedef {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto', switchSec?: number }} StepDefaults
+ *   settings.strength (3.4 switchSec: the pause between two sides, 5 s when not given)
  */
 
 /** The limits of PLAN §2-A #28 (seconds where a time) and the expansion's fixed times (§3.4). */
@@ -404,6 +405,7 @@ function stepDefaults(d) {
     prepSec: isNum(src.prepSec) ? clamp(Math.round(src.prepSec), 0, 60) : STEP_DEFAULTS.prepSec,
     autoNext: typeof src.autoNext === 'boolean' ? src.autoNext : STEP_DEFAULTS.autoNext,
     repSets: src.repSets === 'auto' ? 'auto' : 'tap',
+    switchSec: isNum(src.switchSec) ? clamp(Math.round(src.switchSec), 3, 30) : L.switchSec,   // 3.4
   };
 }
 
@@ -432,7 +434,7 @@ export function restAfter(workout, { block: b, round: r, item: k, set: s, side =
 
 /** The skeleton of the queue: prep, then per block, round, item, set and side a work step, the switch between two
  * sides (timed sets, and rep sets under repSets 'auto') and the rest after the set. */
-function skeleton(w, { prepSec, repSets }) {
+function skeleton(w, { prepSec, repSets, switchSec = L.switchSec }) {
   const out = [];
   if (prepSec > 0) out.push({ kind: 'prep', sec: prepSec, b: 0, r: 1, k: 0, s: 1 });
   w.blocks.forEach((block, b) => {
@@ -443,14 +445,14 @@ function skeleton(w, { prepSec, repSets }) {
           if (item.perSide) {
             out.push({ kind: 'work', ...at, side: 'L' });
             if (item.mode === 'time' || repSets === 'auto') {
-              out.push({ kind: 'switch', sec: L.switchSec, ...at, side: 'R' });
+              out.push({ kind: 'switch', sec: switchSec, ...at, side: 'R' });
             }
             out.push({ kind: 'work', ...at, side: 'R' });
           } else {
             out.push({ kind: 'work', ...at, side: null });
           }
           if (block.format === 'emom') {   // 2.6.0: the rest of the minute (its length is decided as it begins)
-            const work = (item.perSide ? 2 : 1) * workSecOf(item, {}, s) + (item.perSide && item.mode === 'time' ? L.switchSec : 0);
+            const work = (item.perSide ? 2 : 1) * workSecOf(item, {}, s) + (item.perSide && item.mode === 'time' ? switchSec : 0);
             out.push({ kind: 'rest', sec: Math.max(1, L.slotSec - work), restKind: 'minute', fill: L.slotSec, ...at,
               side: null });
             continue;

@@ -3107,6 +3107,9 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r340.1': 'Workouts: a set done one side at a time says “Left side” or “Right side” on its card, and an exercise you do on both sides in one set says “Alternate sides”. Workout options › Switch sides sets the pause between the two sides: 5, 10, 15 or 20 s (it was always 5 s).',
+  'rel.r340.2': 'In a rest, the next exercise’s picture moves: tap it to see it large. After −15 s or +15 s, Momentum asks whether the rests after it should be that long too.',
+  'rel.r340.3': 'A finished session has a Share button, in Progress and on “Session done”: share what you did (a picture and a link), or the session itself.',
   'rel.r332.1': 'In French, a finished plan’s weeks now read “1 sortie sur 2”, not “1 sorties”.',
   'rel.r331.1': 'Share a training plan of yours by link: its page’s ⋯ › Share or QR code. Your friend sees its weeks and adds it to their training plans, with the bike workouts of yours in it. A finished plan of yours can share what you did too.',
   'rel.r330.1': 'Edit a training plan: on its page, Edit this plan makes it yours. Change its name, its weeks (add, duplicate, move, delete) and each week’s rides: easy or steady for so many minutes, or any bike workout. New training plan starts one from scratch.',
@@ -4463,4 +4466,18 @@ export const STRINGS = Object.freeze({
   // 3.3.1: sharing a training plan of yours — the add sheet's button and its toast (UX §7.62, §9.56; D49)
   'tp.share.add': 'Add to my training plans',
   'tp.share.added': '“{name}” is in your training plans.',
+  // 3.4: workouts and sessions — the side on the player's card, the keep question after −15 s / +15 s ({time} the new
+  // rest, {was} the planned one: "0:25", "0:10"), the next-up picture's tap, Workout options' switch time, a finished
+  // session's Share (UX §7.63, §9.57; ARCHITECTURE §10 D50)
+  'play.side.left': 'Left side',
+  'play.side.right': 'Right side',
+  'play.side.alt': 'Alternate sides',
+  'play.keep.ask': 'Rest {time} instead of {was} from now on?',
+  'play.keep.yes': 'Yes',
+  'play.keep.done': 'Every {was} rest is now {time}.',
+  'play.nextZoom': 'Show {name} larger',
+  'play.switch': 'Switch sides',
+  'play.switch.help': 'The pause between the left and the right side of an exercise done on each side.',
+  'combo.shareAria': 'Share {name}',
+  'combo.shareThis': 'Share this session',
 });

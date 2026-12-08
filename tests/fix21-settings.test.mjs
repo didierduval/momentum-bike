@@ -21,8 +21,8 @@ const NO_GOAL = Object.freeze({ strengthGoalShown: () => false, equipmentRowValu
 // ---- one rest row (settings-1, R1, docs-1) --------------------------------------------------------------------------
 
 test('Settings › Strength: one rest row, Rest between sets — no Rest between exercises, which changed nothing', () => {
-  assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures',
-    'equipment']);
+  assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'switchSec', 'autoNext', 'repSets', 'weightStep',
+    'figures', 'equipment']);   // 3.4 Switch sides
   const code = SRC.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert.doesNotMatch(code, /restMove/, 'no row, no sheet branch, no summary part');
   for (const k of ['set.strength.restMove', 'set.strength.restMove.help']) assert.equal(STRINGS[k], undefined, k);
@@ -427,8 +427,8 @@ test('css: a word longer than its box breaks inside the sheet lead, the steps an
 test('docs: UX §5.7, §7.40, §9.26, ARCHITECTURE D39 and CONTRACT_CHANGES §1.1 say 61 rows and one rest', () => {
   const counts = S.PAGE_KEYS.map((p) => S.pageRows(p).length);
   const total = counts.reduce((a, b) => a + b, 0);
-  assert.equal(total, 66);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2: Share;
-  // 2.11.0: Heart-rate alert; 3.2: General › Activities
+  assert.equal(total, 67);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2: Share;
+  // 2.11.0: Heart-rate alert; 3.2: General › Activities; 3.4: Strength › Switch sides
   const s740 = UX.slice(UX.indexOf('\n### 7.40 '), UX.indexOf('\n## 8. '));
   const head = /\*\*(\d+) rows, at most 11 a page:\*\* ([^—]+)—/.exec(s740);
   assert.equal(Number(head[1]), total);

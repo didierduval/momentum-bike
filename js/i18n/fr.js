@@ -3105,6 +3105,9 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r340.1': 'Séances : une série faite d’un côté puis de l’autre affiche « Côté gauche » ou « Côté droit », et un exercice fait des deux côtés dans la même série « Côtés en alternance ». Options de séance › Changement de côté règle la pause entre les deux côtés : 5, 10, 15 ou 20 s (c’était toujours 5 s).',
+  'rel.r340.2': 'Pendant un repos, l’image de l’exercice suivant bouge : touche-la pour la voir en grand. Après −15 s ou +15 s, Momentum te demande si les repos suivants doivent durer autant.',
+  'rel.r340.3': 'Un enchaînement terminé a un bouton Partager, dans Progrès et sur « Enchaînement terminé » : partage ce que tu as fait (une image et un lien) ou l’enchaînement lui-même.',
   'rel.r332.1': 'Les semaines d’un plan terminé disent maintenant « 1 sortie sur 2 », et plus « 1 sorties ».',
   'rel.r331.1': 'Partage un de tes plans d’entraînement par lien : ⋯ sur sa page › Partager ou Code QR. Ton ami voit ses semaines et l’ajoute à ses plans d’entraînement, avec tes séances vélo qu’il contient. Un de tes plans terminé peut aussi partager ce que tu as fait.',
   'rel.r330.1': 'Modifie un plan d’entraînement : sur sa page, Modifier ce plan en fait le tien. Change son nom, ses semaines (ajouter, dupliquer, déplacer, supprimer) et les sorties de chaque semaine : facile ou régulier pendant tant de minutes, ou n’importe quelle séance vélo. Nouveau plan d’entraînement en crée un de zéro.',
@@ -4461,4 +4464,18 @@ export const STRINGS = Object.freeze({
   // 3.3.1: sharing a training plan of yours — the add sheet's button and its toast (UX §7.62, §9.56; D49)
   'tp.share.add': 'Ajouter à mes plans d’entraînement',
   'tp.share.added': '« {name} » est dans tes plans d’entraînement.',
+  // 3.4: workouts and sessions — the side on the player's card, the keep question after −15 s / +15 s ({time} the new
+  // rest, {was} the planned one: "0:25", "0:10"), the next-up picture's tap, Workout options' switch time, a finished
+  // session's Share (UX §7.63, §9.57; ARCHITECTURE §10 D50)
+  'play.side.left': 'Côté gauche',
+  'play.side.right': 'Côté droit',
+  'play.side.alt': 'Côtés en alternance',
+  'play.keep.ask': 'Repos de {time} au lieu de {was} pour la suite ?',
+  'play.keep.yes': 'Oui',
+  'play.keep.done': 'Chaque repos de {was} dure maintenant {time}.',
+  'play.nextZoom': 'Voir {name} en grand',
+  'play.switch': 'Changement de côté',
+  'play.switch.help': 'La pause entre le côté gauche et le côté droit d’un exercice fait de chaque côté.',
+  'combo.shareAria': 'Partager {name}',
+  'combo.shareThis': 'Partager cet enchaînement',
 });

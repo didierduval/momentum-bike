@@ -1,5 +1,5 @@
-// The Workout options sheet (2.0 H7; UX_SPEC §5.16.10, PLAN §2-A #53, §4.7): Get ready · Move on by itself · Rep sets ·
-// Spoken updates · Moving pictures — settings.strength, feedback.voice and display.figures, saved at once; during a
+// The Workout options sheet (2.0 H7; UX_SPEC §5.16.10, PLAN §2-A #53, §4.7): Get ready · Switch sides (3.4) · Move on
+// by itself · Rep sets · Spoken updates · Moving pictures — settings.strength, feedback.voice and display.figures, saved at once; during a
 // workout the engine follows from the next set (ctx.strength.setOptions). Opened from the get-ready screen, the
 // player's ⋯ and the Workouts tab's ⋯; from 2.1 its row builders also make Settings › Strength. Copy: the H8 block of
 // js/i18n/en.js (`wopt.*`). The specs and patches are pure (no DOM at import time; tests/player-view.test.mjs).
@@ -8,7 +8,7 @@ import { t } from './strings.js';
 import { OPTIONS } from '../core/settings.js';
 
 /** The options in the order the sheet shows them. */
-export const WORKOUT_OPTION_IDS = Object.freeze(['prepSec', 'autoNext', 'repSets', 'voice', 'figures']);
+export const WORKOUT_OPTION_IDS = Object.freeze(['prepSec', 'switchSec', 'autoNext', 'repSets', 'voice', 'figures']);
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const live = (engine) => engine?.state === 'running' || engine?.state === 'paused';
@@ -16,14 +16,16 @@ let seq = 0;
 const uid = (p) => `${p}-${Date.now().toString(36)}-${++seq}`;
 
 /**
- * The five values now, from the settings (each with its default when missing).
+ * The six values now, from the settings (each with its default when missing).
  * @param {object|null} settings
- * @returns {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto', voice: boolean, figures: 'animated'|'still' }}
+ * @returns {{ prepSec: number, switchSec: number, autoNext: boolean, repSets: 'tap'|'auto', voice: boolean,
+ *   figures: 'animated'|'still' }}
  */
 export function workoutOptionValues(settings) {
   const s = isObj(settings?.strength) ? settings.strength : {};
   return {
     prepSec: OPTIONS.prepSec.includes(s.prepSec) ? s.prepSec : 10,
+    switchSec: OPTIONS.switchSec.includes(s.switchSec) ? s.switchSec : 5,   // 3.4
     autoNext: s.autoNext !== false,
     repSets: s.repSets === 'auto' ? 'auto' : 'tap',
     voice: settings?.feedback?.voice === true,
@@ -45,6 +47,10 @@ export function workoutOptionSpecs(settings) {
     {
       id: 'prepSec', kind: 'seg', title: t('wopt.prep'), sub: t('wopt.prep.help'), value: v.prepSec,
       options: OPTIONS.prepSec.map((sec) => ({ value: sec, label: sec === 0 ? t('wopt.prep.off') : t('wopt.prep.sec', { sec }) })),
+    },
+    {   // 3.4: the pause between the two sides of an each-side exercise (it was a fixed 5 s)
+      id: 'switchSec', kind: 'seg', title: t('play.switch'), sub: t('play.switch.help'), value: v.switchSec,
+      options: OPTIONS.switchSec.map((sec) => ({ value: sec, label: t('wopt.prep.sec', { sec }) })),
     },
     { id: 'autoNext', kind: 'switch', title: t('wopt.autoNext'), sub: t('wopt.autoNext.help'), value: v.autoNext },
     {
@@ -68,6 +74,7 @@ export function workoutOptionSpecs(settings) {
 export function workoutOptionPatch(id, value) {
   switch (id) {
     case 'prepSec': return OPTIONS.prepSec.includes(value) ? { strength: { prepSec: value } } : null;
+    case 'switchSec': return OPTIONS.switchSec.includes(value) ? { strength: { switchSec: value } } : null;
     case 'autoNext': return typeof value === 'boolean' ? { strength: { autoNext: value } } : null;
     case 'repSets': return OPTIONS.repSets.includes(value) ? { strength: { repSets: value } } : null;
     case 'voice': return typeof value === 'boolean' ? { feedback: { voice: value } } : null;
@@ -77,16 +84,16 @@ export function workoutOptionPatch(id, value) {
 }
 
 /**
- * What a running workout's engine takes after a change (StrengthRecorder.setOptions: the three it plays by), or null
+ * What a running workout's engine takes after a change (StrengthRecorder.setOptions: the four it plays by), or null
  * when the option is not the engine's (the voice, the pictures).
  * @param {string} id
  * @param {object|null} settings the settings after the change
- * @returns {{ autoNext: boolean, repSets: 'tap'|'auto', prepSec: number }|null}
+ * @returns {{ autoNext: boolean, repSets: 'tap'|'auto', prepSec: number, switchSec: number }|null}
  */
 export function engineOptionsFor(id, settings) {
-  if (!['prepSec', 'autoNext', 'repSets'].includes(id)) return null;
+  if (!['prepSec', 'switchSec', 'autoNext', 'repSets'].includes(id)) return null;
   const v = workoutOptionValues(settings);
-  return { autoNext: v.autoNext, repSets: v.repSets, prepSec: v.prepSec };
+  return { autoNext: v.autoNext, repSets: v.repSets, prepSec: v.prepSec, switchSec: v.switchSec };
 }
 
 /**

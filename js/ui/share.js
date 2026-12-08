@@ -280,6 +280,73 @@ async function rideResultLink(ctx, ride, { hr = false } = {}) {
   return { message: t('done.msg.plain', { name }), link: null };
 }
 
+/** The session a run's saved parts belong to, while it is still in your sessions (else null). */
+function sessionOf(ctx, records) {
+  const sid = (Array.isArray(records) ? records : []).find((r) => r?.combo?.sid)?.combo?.sid;
+  const lib = ctx?.library?.get?.() ?? null;
+  return sid ? (Array.isArray(lib?.combos) ? lib.combos : []).find((c) => c?.id === sid) ?? null : null;
+}
+
+/**
+ * 3.4 Share what you did, for a whole session (UX §7.63): one picture of its parts with the session's total, and a
+ * link to add the same session that also carries what was done (each part's time and distance: validateDone 'ses')
+ * — while the session is still in your sessions; else the picture alone.
+ * @param {object} ctx
+ * @param {object[]} records the run's saved parts, in part order
+ */
+export async function shareDoneSession(ctx, records) {
+  const { sessionShareModel } = await import('./views/history.js');
+  const m = sessionShareModel(records, ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric');
+  const combo = sessionOf(ctx, records);
+  let link = null;
+  let message = t('done.msg.plain', { name: m.name });
+  if (combo && m.parts.length) {
+    try {
+      const lib = ctx?.library?.get?.() ?? null;
+      const { planLookups } = await import('./up-next.js');
+      const lk = planLookups(ctx);
+      const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, outdoor: lk.outdoor, appVersion: ctx?.version ?? '',
+        lang: uiLang(ctx), equipment: lib?.equipment ?? null, base: (await knobOf(ctx)).base });
+      const done = { k: 'ses', t: doneDay(m.startedAt ?? Date.now()), ms: m.ms, ...(m.kc > 0 ? { kc: m.kc } : {}), ps: m.parts };
+      link = shareLink(await encodeShare(withDone(withoutWeights(env), done)), appUrl());
+      message = t('done.msg.session', { name: m.name });
+    } catch (err) {
+      console.warn('[share] session result link not made', err);   // the picture still goes, with its own words
+    }
+  }
+  const { resultPictureModel } = await import('./share-picture-layout.js');
+  return deliverResult(ctx, resultPictureModel({ name: m.name, day: resultDay(m.startedAt ?? Date.now()), line: m.line,
+    rows: m.rows, file: 'session' }), { message, link });
+}
+
+/**
+ * 3.4: a finished session's Share (its group in Progress, "Session done"): Share what you did · Share this session
+ * (the session to add, while it is still in your sessions).
+ * @param {object} ctx
+ * @param {object[]} records the run's saved parts, in part order
+ * @returns {() => void} close
+ */
+export function openSessionShareMenu(ctx, records) {
+  const { h, icon } = ctx.dom;
+  const list = (Array.isArray(records) ? records : []).filter((r) => r && typeof r === 'object');
+  if (!list.length) return () => {};
+  const combo = sessionOf(ctx, list);
+  const fail = (err) => {
+    console.warn('[share] session share failed', err);
+    ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+  };
+  let close = () => {};
+  const row = (fk, ic, label, run) => h('button', { class: 'list-row', type: 'button', dataset: { fk }, onClick: () => {
+    close('done');
+    Promise.resolve().then(run).catch(fail);
+  } }, icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
+    row('session-done', 'image', t('done.action'), () => shareDoneSession(ctx, list)),
+    combo ? row('session-share', 'share', t('combo.shareThis'), () => shareCombo(ctx, combo)) : null),
+    { title: list.find((r) => r.combo?.name)?.combo.name || t('combo.untitled'), cls: 'sheet--wp-menu' });
+  return close;
+}
+
 /**
  * Share a finished training plan: its result (how many rides of how many, week by week) and a link to the plan.
  * @param {object} ctx
@@ -502,6 +569,14 @@ export function doneView(env, { units = 'metric', nameOf = null } = {}) {
       return { e, name: typeof STRINGS[`ex.${e}.name`] === 'string' ? t(`ex.${e}.name`) : e,
         line: m === 'r' ? t('ssum.ex.reps', { values }) : values };
     });
+  } else if (x.k === 'ses') {   // 3.4 a session: its total, then each part done by its place in the session
+    line = [t('combo.sub', { time: fmtDuration(x.ms), n: (x.ps ?? []).length }), x.kc && `${x.kc} ${t('unit.kcal')}`, bpm]
+      .filter(Boolean).join(' · ');
+    rows = (x.ps ?? []).map(([i, , sec, dm]) => {
+      const dist = dm ? fmtDistance(dm, units) : null;
+      return { i, name: String(i + 1), line: [fmtDuration(sec), dist && `${dist.value} ${t(`unit.${dist.unit}`)}`]
+        .filter(Boolean).join(' · ') };
+    });
   } else {
     line = t('done.weekRides', { n: x.pd, total: x.pt });
     rows = (x.wk ?? []).map(([dn, pl], i) => ({ name: t('plan.weekN', { n: i + 1 }),
@@ -569,7 +644,7 @@ async function sharedContent(ctx, env) {
       return preview.bikes.find((w) => w.id === p.id)?.name ?? libraryWorkout(p.id, t)?.name ?? p.id;
     };
     return { name: name || preview.combo.name, head: '', note: '', sections: [{ title: null,
-      rows: preview.combo.parts.map((p, i) => ({ name: `${i + 1} · ${partName(p)}`, dose: t(partKindKey(p)) })) }] };
+      rows: preview.combo.parts.map((p, i) => ({ name: `${i + 1} · ${partName(p)}`, dose: t(partKindKey(p)), i })) }] };
   }
   if (env.kind === 'p' && !env.lib) {   // 3.3.1 a training plan of someone's own: its weeks
     const preview = ridePlanPreview(ctx, env);
@@ -617,7 +692,9 @@ async function doneSheet(ctx, env, onAdd) {
     closers.add(shut);
   };
   const exRow = (row) => {
-    const did = env.kind === 'w' ? didOf(row) : null;
+    // 3.4: a session's part says what was done in it (by its place in the session)
+    const did = env.kind === 'w' ? didOf(row) : env.done?.k === 'ses' && Number.isInteger(row.i)
+      ? m.rows.find((r) => r.i === row.i)?.line ?? null : null;
     const fig = row.fig ? stillFigure(row.fig, { pose: 'clear' }) : null;
     const inner = [
       env.kind === 'w' && h('span', { class: ['wp-ex__fig', !fig && 'wp-ex__fig--icon'], 'aria-hidden': 'true' },
@@ -654,7 +731,7 @@ async function doneSheet(ctx, env, onAdd) {
         s.title && h('h2', { class: 'overline wp-block__title' }, s.title),
         h('div', { class: 'list wp-list' }, s.rows.map(exRow)),
         s.rest && h('p', { class: 'dq wp-rest' }, icon('clock'), h('span', null, s.rest)))),
-      env.kind !== 'w' && m.rows.length > 0 && h('section', { class: 'wp-block' },
+      env.kind !== 'w' && env.done?.k !== 'ses' && m.rows.length > 0 && h('section', { class: 'wp-block' },
         h('div', { class: 'list wp-list' }, m.rows.map((r) => h('div', { class: 'list-row list-row--static' },
           h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, r.name),
             h('span', { class: 'list-row__sub u-num' }, r.line))))))));

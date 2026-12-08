@@ -2562,6 +2562,7 @@ The Settings tab stays current.
 | | Keep screen on | switch (2.1: the last row of Bike rides) | | on | on: "Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on." off: "Without this, Android may stop Momentum when the screen turns off and your ride stops recording." (warn colour) |
 | Strength | Rest between sets | time sheet: an m:ss `.num-stepper`, 15 s steps, typed "1:30" or seconds (2.1, `strength.restSetSec`; the typing rules below the table) | 0:00–5:00 | 1:00 | "For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it." Sheet hint "Tap the time to type it: {clock}, or {seconds} for seconds." |
 | | Get ready | `.seg`: the Workout options sheet's row (§5.16.10; `strength.prepSec`) | Off · 5 s · 10 s · 15 s | 10 s | "A countdown before the first exercise." |
+| | Switch sides | `.seg`: the Workout options sheet's row (3.4, §5.16.10, §7.63; `strength.switchSec`) | 5 s · 10 s · 15 s · 20 s | 5 s | "The pause between the left and the right side of an exercise done on each side." |
 | | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
 | | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Fix the count during the rest." Value: the choice |
 | | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
@@ -2619,9 +2620,9 @@ stays, without a row, until a Sets block can hold a rest of its own before the n
 0:15 between exercises. Its sheet types a time as its hint says: "1:30", or a number of seconds ("90" is 1:30), on a
 keyboard with ':'; a time off the 15 s grid takes the nearest step, a rest above 0:00 at least 0:15 (a typed "2" is
 0:15, never no rest), and the field says "Rests go in steps of 0:15." (`set.strength.rest.step`). Weight steps is the
-editor's weight stepper; Get ready, Move on by itself, Rep sets and Moving pictures are the Workout options sheet's
-rows (§5.16.10: the same settings, titles and help lines, `wopt.*`), so a change in one shows in the other; My
-equipment opens the sheet of §5.15.
+editor's weight stepper; Get ready, Switch sides (3.4), Move on by itself, Rep sets and Moving pictures are the Workout
+options sheet's rows (§5.16.10: the same settings, titles and help lines, `wopt.*`; 3.4 `play.switch`), so a
+change in one shows in the other; My equipment opens the sheet of §5.15.
 
 **Backup reminder banner** (1.1, §7.20): while a backup is due, a `.banner.banner--info.backup-banner` (`i-download`)
 sits at the top of Backup & data, above its rows: the reminder's title in bold and its line, then on a row of their
@@ -5370,10 +5371,10 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **66 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 6 · Sound, voice & alerts
+- **67 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 8 · General 6 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
-  Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  Strength (3.4 adds its eighth, Switch sides). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
@@ -6005,6 +6006,42 @@ plan of yours and are left alone here).
   bike workouts, not added), then its page, where it starts ("“{name}” is in your training plans."). Its finished
   page has "Share what you did" too, and the page of the plan you follow its ⋯ as well (so the plan you ride can be
   shared). 3.3.0 and older apps answer such a link "needs a newer Momentum".
+
+### 7.63 Workouts and sessions: sides, rests, the next exercise, sharing a session (3.4, ARCHITECTURE §10 D50)
+
+The rider's latest circuit and stretches asked for four things: to see that an exercise works two sides and which one
+is on, to set the time to change sides, to keep a longer rest without tapping +15 s at every rest, and to see the next
+exercise move during a rest, large on a tap. And to share a finished session, as a session to add or as what was done.
+
+- **Which side** (the player's card, §5.16): an each-side exercise says its side under its name, large — a
+  `.sp-sidetag` pill "Left side" / "Right side" (`play.side.left`, `play.side.right`) on a set done one side at a time
+  (the get-ready and the switch name the side that comes), "Alternate sides" (`play.side.alt`, dashed) on an each-side
+  exercise played as one set (the 7-minute circuit's reverse lunge, whose figure alternates). The target line then
+  drops its "· Left" / "· Right"; the card's accessible name keeps it. Whether an exercise runs left then right or
+  alternates in one set is the editor's Each side switch (§5.15).
+- **Switch sides** (Workout options §5.16.10, and Settings › Strength's third row): the pause between the two sides of
+  an each-side exercise, `strength.switchSec` 5 · 10 · 15 · 20 s (5 s, the time it always had; `play.switch`,
+  `play.switch.help`). During a workout it applies from the next switch; a switch under way takes it at once. The
+  pause is the same "Switch sides" countdown screen.
+- **Keep a changed rest**: after −15 s or +15 s, under the ring, `.sp-keep`: "Rest 0:25 instead of 0:10 from now on?"
+  with **Yes** (`play.keep.ask`, `play.keep.yes`; landscape and the short windows put it in the Fix chip's row). Yes:
+  every later rest planned as long as this one was takes its new length — rests of another length stay — and this
+  rest's own step too, so a further change asks again; a toast says "Every 0:10 rest is now 0:25."
+  (`play.keep.done`). No answer changes nothing: the question goes with the rest. It shows only while a later rest of
+  that length is still to come (never in an EMOM's minute). A resumed workout keeps it (the steps travel in the
+  snapshot).
+- **The next exercise, moving**: the rest's next-up card's 72 px picture moves (one cycle per rep at its tempo; a still
+  under Moving pictures: Still or reduced motion). It is a button named "Show {name} larger" (`play.nextZoom`): a
+  sheet shows the exercise large and moving (340 px at most), its target under it and "How to do this exercise"; the
+  sheet closes itself when the rest ends.
+- **Sharing a session** (§7.47, §7.55): a finished session's group in Progress has a Share button at its head's end
+  (`i-share`, "Share {name}", `combo.shareAria`), and "Session done" has **Share**. Both open a menu: Share what you
+  did — one picture: the session's name, "Done · Tue 8 Dec", "1:22:10 · 3 parts · 807 kcal" and a row per part (its
+  name; "1:01:24 · 23.67 km · 169 W", "11:51 · 12 exercises", "42:10 · 3.42 km"), with a link to add the session that
+  also carries what was done — and Share this session (`combo.shareThis`, the session's own link of §7.47), both while
+  the session is still in your sessions; else the picture alone. A friend's page (§7.55) shows each part with "Done:
+  1:01:24 · 23.67 km" under it. The link carries the totals and each part's place, kind, time and distance only: no
+  weight, heart rate, place or id of yours. An older Momentum opens it as the session to add.
 
 ## 8. Feedback events
 
@@ -8599,6 +8636,25 @@ Trainingsplan“, „Locker“ · „Gleichmäßig“ · „Workout“).
 | `tp.keep` | Keep editing |
 | `tp.share.add` | Add to my training plans |
 | `tp.share.added` | “{name}” is in your training plans. |
+
+### 9.57 Workouts and sessions (3.4)
+Keys `play.*` and `combo.shareAria`, `combo.shareThis` (the 3.4 group at the end of `js/i18n/en.js`). The words are
+§7.63's. FR *tu* (« Côté gauche », « Côtés en alternance », « Changement de côté », « Partager cet enchaînement »),
+DE *du* („Linke Seite“, „Seiten im Wechsel“, „Seitenwechsel“, „Dieses Kombi-Training teilen“).
+
+| Key | English |
+|---|---|
+| `play.side.left` | Left side |
+| `play.side.right` | Right side |
+| `play.side.alt` | Alternate sides |
+| `play.keep.ask` | Rest {time} instead of {was} from now on? |
+| `play.keep.yes` | Yes |
+| `play.keep.done` | Every {was} rest is now {time}. |
+| `play.nextZoom` | Show {name} larger |
+| `play.switch` | Switch sides |
+| `play.switch.help` | The pause between the left and the right side of an exercise done on each side. |
+| `combo.shareAria` | Share {name} |
+| `combo.shareThis` | Share this session |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

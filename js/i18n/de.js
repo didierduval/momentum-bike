@@ -3105,6 +3105,9 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r340.1': 'Workouts: Ein Satz, den du Seite für Seite machst, zeigt auf seiner Karte „Linke Seite“ oder „Rechte Seite“, und eine Übung für beide Seiten in einem Satz „Seiten im Wechsel“. Workout-Optionen › Seitenwechsel stellt die Pause zwischen den Seiten ein: 5, 10, 15 oder 20 s (bisher immer 5 s).',
+  'rel.r340.2': 'In einer Pause bewegt sich das Bild der nächsten Übung: Tipp darauf, um es groß zu sehen. Nach −15 s oder +15 s fragt Momentum, ob die folgenden Pausen auch so lang sein sollen.',
+  'rel.r340.3': 'Ein fertiges Kombi-Training hat einen Teilen-Knopf, in Fortschritt und bei „Kombi-Training fertig“: Teile, was du gemacht hast (ein Bild und einen Link), oder das Kombi-Training selbst.',
   'rel.r332.1': 'Auf Französisch zeigen die Wochen eines fertigen Plans jetzt „1 sortie sur 2“ statt „1 sorties“.',
   'rel.r331.1': 'Teile einen deiner Trainingspläne per Link: ⋯ auf seiner Seite › Teilen oder QR-Code. Deine Freundin oder dein Freund sieht die Wochen und fügt ihn zu den eigenen Trainingsplänen hinzu, mit deinen Bike-Workouts darin. Ein fertiger Plan von dir kann auch teilen, was du gemacht hast.',
   'rel.r330.1': 'Bearbeite einen Trainingsplan: Auf seiner Seite macht Plan bearbeiten ihn zu deinem. Ändere seinen Namen, seine Wochen (hinzufügen, duplizieren, verschieben, löschen) und die Fahrten jeder Woche: locker oder gleichmäßig für so viele Minuten, oder ein beliebiges Bike-Workout. Neuer Trainingsplan legt einen ganz neu an.',
@@ -4461,4 +4464,18 @@ export const STRINGS = Object.freeze({
   // 3.3.1: sharing a training plan of yours — the add sheet's button and its toast (UX §7.62, §9.56; D49)
   'tp.share.add': 'Zu meinen Trainingsplänen hinzufügen',
   'tp.share.added': '„{name}“ ist in deinen Trainingsplänen.',
+  // 3.4: workouts and sessions — the side on the player's card, the keep question after −15 s / +15 s ({time} the new
+  // rest, {was} the planned one: "0:25", "0:10"), the next-up picture's tap, Workout options' switch time, a finished
+  // session's Share (UX §7.63, §9.57; ARCHITECTURE §10 D50)
+  'play.side.left': 'Linke Seite',
+  'play.side.right': 'Rechte Seite',
+  'play.side.alt': 'Seiten im Wechsel',
+  'play.keep.ask': 'Ab jetzt {time} statt {was} Pause?',
+  'play.keep.yes': 'Ja',
+  'play.keep.done': 'Jede Pause von {was} dauert jetzt {time}.',
+  'play.nextZoom': '{name} groß zeigen',
+  'play.switch': 'Seitenwechsel',
+  'play.switch.help': 'Die Pause zwischen linker und rechter Seite einer Übung, die du auf jeder Seite machst.',
+  'combo.shareAria': '{name} teilen',
+  'combo.shareThis': 'Dieses Kombi-Training teilen',
 });

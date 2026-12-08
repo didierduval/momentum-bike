@@ -1327,7 +1327,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 66 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities), every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 67 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1489,3 +1489,14 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `n`, weeks `w` of ['e'|'s', min] · ['l', id] · ['x', i] and your bike workouts in it once each in `x` (as kind 'b'
   writes them); the friend's copy gets a new 'tp-' id and its bike workouts new 'my-' ids. 3.3.0 and older answer
   'version'. UX §7.62, §9.56.
+- **D50 Workouts and sessions (3.4).** From the rider's latest circuit and stretches. The player names the side of an
+  each-side exercise on its card (strength-live `sideTag`: 'L' | 'R' on a set done one side at a time, 'alt' on one
+  played as one set). The pause between two sides is `settings.strength.switchSec` (5 · 10 · 15 · 20 s, default 5 —
+  additive, SETTINGS_VERSION stays 2): the expansion writes it into each switch step's `sec`, the engine's options
+  carry it (`setOptions({ switchSec })` updates the switches still to come, the snapshot keeps it). After −15 s / +15 s
+  the engine's `restKeep()` says whether later rests share this rest's planned length; `keepRest()` gives them (and
+  this rest's step) the new length — steps travel in the snapshot, so a resumed workout keeps it. The rest's next-up
+  picture is a moving figure (figure.js's one-moving-figure rule: the stage's is paused in a rest) and a button for a
+  large one. A finished session shares what was done: a 'ses' result (`x`: `k`, `t`, `ms`, `kc`, `ps` [place 0–7,
+  r|w|o, moving s, distance m or null]) on the session's own 's' link; validateDone and the privacy guard check it;
+  an older app drops it and offers the session. UX §7.63, §9.57.

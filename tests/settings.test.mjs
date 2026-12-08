@@ -60,7 +60,7 @@ const V2_DEFAULTS = {
   data: { lastBackupAt: null, ftpDismissedW: null },
   training: { custom: [], plan: null },   // 1.3 (D20)
   scenic: { videoId: null, recent: [], refKmh: 25 },   // 1.5 scenic video rides (D30; tests/scenic.test.mjs validates it)
-  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1 },   // 2.0
+  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1, switchSec: 5 },   // 2.0; 3.4 switchSec
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -127,7 +127,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     },
     scenic: { videoId: 'M7lc1UVf-VE', recent: [{ id: 'M7lc1UVf-VE', title: 'Alpine pass climb' },
       { id: 'a1B2c3D4e5_', title: null }], refKmh: 25.75 },
-    strength: { prepSec: 15, autoNext: false, repSets: 'auto', restSetSec: 45, restMoveSec: 120, weightStep: 2.5 },
+    strength: { prepSec: 15, autoNext: false, repSets: 'auto', restSetSec: 45, restMoveSec: 120, weightStep: 2.5,
+      switchSec: 15 },   // 3.4 switchSec
   };
   assert.deepEqual(merge(custom), custom);
   assert.deepEqual(merge(merge(custom)), custom);

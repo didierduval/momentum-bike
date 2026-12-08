@@ -305,8 +305,8 @@ test('desktop keys: Space Pause, Enter Done, → Skip, ← Back — also on a co
 
 test('the player finishes and discards only through ctx.train, never on the engine (H5, D36)', () => {
   assert.ok(!PLAYER_ACTIONS.includes('finish') && !PLAYER_ACTIONS.includes('discard'));
-  assert.deepEqual([...PLAYER_ACTIONS].sort(), ['addRest', 'back', 'completeSet', 'go', 'pause', 'resume', 'skip',
-    'skipExercise', 'undoSkip']);
+  assert.deepEqual([...PLAYER_ACTIONS].sort(), ['addRest', 'back', 'completeSet', 'go', 'keepRest', 'pause', 'resume',
+    'skip', 'skipExercise', 'undoSkip']);   // 3.4 keepRest: a changed rest for the rest of the workout
   const code = VIEW.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n');
   assert.doesNotMatch(code, /\b(engine|strength)\??\.(finish|discard)\b/, 'no ctx.strength.finish() / discard()');
   assert.match(code, /ctx\.train\?\.finish\?\.\(\)/);
@@ -326,7 +326,7 @@ test("the view draws H8's model: strength-live imported as a namespace, its keys
   assert.match(VIEW, /import \* as live from '\.\.\/strength-live\.js';/, 'the S0 stub can never break the link step');
   for (const name of ['playerModel', 'createPlayerLoop', 'targetText']) assert.match(VIEW, new RegExp(`live\\.${name}\\(`));
   const keys = (src) => [...src.matchAll(/\bt\(\s*'([^']+)'/g)].map((m) => m[1]);
-  const allowed = /^(sp\.|wopt\.|common\.|short\.|hold\.label$)/;
+  const allowed = /^(sp\.|wopt\.|play\.|common\.|short\.|hold\.label$)/;   // 3.4 play.*: the player's new words
   for (const k of [...keys(VIEW), ...keys(SHEET)]) assert.match(k, allowed, k);
   for (const tpl of VIEW.matchAll(/`([^`]*)`/g)) assert.doesNotMatch(tpl[1], /\b(kg|lb)\b/, 'no unit in a template');
   assert.doesNotMatch(VIEW, /\.toFixed\(/, 'no toFixed in a view');
@@ -426,21 +426,29 @@ test('landscape: the figure stands above the card over the stage\'s foot (a rest
 // ---- the Workout options sheet ---------------------------------------------------------------------------------------
 
 test('workout options: the values and their defaults (settings.strength, feedback.voice, display.figures)', () => {
-  assert.deepEqual(workoutOptionValues(null), { prepSec: 10, autoNext: true, repSets: 'tap', voice: false, figures: 'animated' });
-  assert.deepEqual(workoutOptionValues({ strength: { prepSec: 0, autoNext: false, repSets: 'auto' }, feedback: { voice: true },
-    display: { figures: 'still' } }), { prepSec: 0, autoNext: false, repSets: 'auto', voice: true, figures: 'still' });
+  assert.deepEqual(workoutOptionValues(null), { prepSec: 10, switchSec: 5, autoNext: true, repSets: 'tap', voice: false,
+    figures: 'animated' });
+  assert.deepEqual(workoutOptionValues({ strength: { prepSec: 0, autoNext: false, repSets: 'auto', switchSec: 15 },
+    feedback: { voice: true }, display: { figures: 'still' } }),
+  { prepSec: 0, switchSec: 15, autoNext: false, repSets: 'auto', voice: true, figures: 'still' });
   assert.equal(workoutOptionValues({ strength: { prepSec: 7 } }).prepSec, 10, 'Off · 5 · 10 · 15 only');
+  assert.equal(workoutOptionValues({ strength: { switchSec: 7 } }).switchSec, 5, '3.4: 5 · 10 · 15 · 20 only');
 });
 
-test('workout options: five rows in order — Get ready, Move on by itself, Rep sets, Spoken updates, Moving pictures', () => {
-  const specs = workoutOptionSpecs({ strength: { prepSec: 5 }, display: { figures: 'still' } });
+test('workout options: six rows in order — Get ready, Switch sides (3.4), Move on by itself, Rep sets, Spoken updates, Moving pictures', () => {
+  const specs = workoutOptionSpecs({ strength: { prepSec: 5, switchSec: 10 }, display: { figures: 'still' } });
   assert.deepEqual(specs.map((s) => s.id), [...WORKOUT_OPTION_IDS]);
-  assert.deepEqual(specs.map((s) => s.kind), ['seg', 'switch', 'choice', 'switch', 'seg']);
+  assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'autoNext', 'repSets', 'voice', 'figures']);
+  assert.deepEqual(specs.map((s) => s.kind), ['seg', 'seg', 'switch', 'choice', 'switch', 'seg']);
   assert.deepEqual(specs[0].options.map((o) => o.value), [0, 5, 10, 15]);
   assert.equal(specs[0].value, 5);
-  assert.deepEqual(specs[2].options.map((o) => o.value), ['tap', 'auto']);
-  assert.deepEqual(specs[4].options.map((o) => o.value), ['animated', 'still']);
-  assert.equal(specs[4].value, 'still');
+  assert.deepEqual(specs[1].options.map((o) => o.value), [5, 10, 15, 20]);
+  assert.deepEqual(specs[1].options.map((o) => o.label), ['5 s', '10 s', '15 s', '20 s']);
+  assert.equal(specs[1].value, 10);
+  assert.equal(specs[1].title, 'Switch sides');
+  assert.deepEqual(specs[3].options.map((o) => o.value), ['tap', 'auto']);
+  assert.deepEqual(specs[5].options.map((o) => o.value), ['animated', 'still']);
+  assert.equal(specs[5].value, 'still');
   for (const s of specs) {
     assert.ok(s.title && s.sub, `${s.id} has a title and a help line`);
     for (const o of s.options ?? []) assert.ok(o.label, `${s.id} ${o.value}`);
@@ -458,9 +466,11 @@ test('workout options: the settings patch of each change, and what the engine ta
   assert.deepEqual(workoutOptionPatch('figures', 'still'), { display: { figures: 'still' } });
   assert.equal(workoutOptionPatch('figures', 'art'), null);
   assert.equal(workoutOptionPatch('nope', 1), null);
-  const after = { strength: { prepSec: 5, autoNext: false, repSets: 'auto' } };
-  for (const id of ['prepSec', 'autoNext', 'repSets']) {
-    assert.deepEqual(engineOptionsFor(id, after), { autoNext: false, repSets: 'auto', prepSec: 5 }, id);
+  assert.deepEqual(workoutOptionPatch('switchSec', 15), { strength: { switchSec: 15 } });   // 3.4
+  assert.equal(workoutOptionPatch('switchSec', 3), null);
+  const after = { strength: { prepSec: 5, autoNext: false, repSets: 'auto', switchSec: 20 } };
+  for (const id of ['prepSec', 'switchSec', 'autoNext', 'repSets']) {
+    assert.deepEqual(engineOptionsFor(id, after), { autoNext: false, repSets: 'auto', prepSec: 5, switchSec: 20 }, id);
   }
   assert.equal(engineOptionsFor('voice', after), null);
   assert.equal(engineOptionsFor('figures', after), null);
@@ -483,12 +493,12 @@ test('workout options: a change is saved at once; during a workout the engine ge
   const during = make('running');
   await applyWorkoutOption(during.ctx, 'autoNext', false);
   assert.deepEqual(during.calls.saved, [{ strength: { autoNext: false } }]);
-  assert.deepEqual(during.calls.engine, [{ autoNext: false, repSets: 'tap', prepSec: 10 }]);
+  assert.deepEqual(during.calls.engine, [{ autoNext: false, repSets: 'tap', prepSec: 10, switchSec: 5 }]);
   await applyWorkoutOption(during.ctx, 'voice', true);
   assert.equal(during.calls.engine.length, 1, 'the voice is not the engine\'s');
   const paused = make('paused');
   await applyWorkoutOption(paused.ctx, 'repSets', 'auto');
-  assert.deepEqual(paused.calls.engine, [{ autoNext: true, repSets: 'auto', prepSec: 10 }]);
+  assert.deepEqual(paused.calls.engine, [{ autoNext: true, repSets: 'auto', prepSec: 10, switchSec: 5 }]);
   const idle = make('idle');
   await applyWorkoutOption(idle.ctx, 'prepSec', 5);
   assert.deepEqual(idle.calls.saved, [{ strength: { prepSec: 5 } }]);

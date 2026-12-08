@@ -347,6 +347,21 @@ export function createComboCard(ctx, { where, record = null }) {
     if (ok) runner()?.end();
   };
 
+  // 3.4 (UX §7.63): the finished session's Share — what you did, or the session itself
+  const shareRun = async (c) => {
+    try {
+      const list = await ctx.db?.rides?.list?.();
+      const records = (Array.isArray(list) ? list : []).filter((r) => r?.combo?.id === c.id)
+        .sort((a, b) => ((a.combo.index ?? 0) - (b.combo.index ?? 0)) || (a.startedAt - b.startedAt));
+      if (!records.length || !st.alive) return;
+      const m = await import('./share.js');
+      m.openSessionShareMenu(ctx, records);
+    } catch (err) {
+      console.warn('[session] share failed', err);
+      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    }
+  };
+
   const build = (c) => {
     const name = c.def?.name || t('combo.untitled');
     if (c.phase === 'done') {
@@ -362,7 +377,9 @@ export function createComboCard(ctx, { where, record = null }) {
         h('div', { class: 'coach__text' },
           h('h2', { class: 'overline', id: `combo-${where}-t` }, t('combo.done.title')),
           h('p', { class: 'coach__pick' }, name),
-          lines.map((line) => h('p', { class: 'coach__why' }, line))));
+          lines.map((line) => h('p', { class: 'coach__why' }, line))),
+        c.results.some((r) => r.status === 'done') && h('div', { class: 'coach__actions' },
+          button('share', t('share.action'), () => shareRun(c), 'btn--primary')));
     }
     const part = currentPart(c);
     const n = c.index + 1;

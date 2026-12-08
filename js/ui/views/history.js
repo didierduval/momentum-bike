@@ -202,6 +202,52 @@ export function workoutRowModel(record, units = 'metric') {
 // ---- pure helpers -----------------------------------------------------------------------------------------
 
 /**
+ * 3.4 (UX §7.63): a finished session's result, as "Share what you did" draws and sends it — its name, the line
+ * ("1:22:10 · 3 parts · 807 kcal"), a row per part (its name; "1:01:24 · 23.67 km · 169 W", "11:51 · 12 exercises",
+ * "42:10 · 3.42 km") and what the link carries: each part's place in the session, kind (r ride, w workout, o outside),
+ * moving seconds and distance — never a weight, a heart rate or a place.
+ * @param {object[]} records a session's saved parts (one run, in part order: groupSessions)
+ * @param {'metric'|'imperial'} [units]
+ * @returns {{ name: string, line: string, rows: { name: string, line: string }[], startedAt: number|null, ms: number,
+ *   kc: number, parts: [number, 'r'|'w'|'o', number, number|null][] }}
+ */
+export function sessionShareModel(records, units = 'metric') {
+  const list = (Array.isArray(records) ? records : []).filter((r) => r && typeof r === 'object');
+  const pos = (v) => (isNum(v) && v > 0 ? v : 0);
+  const distOf = (m) => {
+    if (!pos(m)) return null;
+    const d = distance(m, units);
+    return `${d.value} ${t(`unit.${d.unit}`)}`;
+  };
+  const rows = [];
+  const parts = [];
+  list.forEach((r, k) => {
+    const s = r.summary && typeof r.summary === 'object' ? r.summary : {};
+    const time = fmtDuration(pos(s.movingSec));
+    const kind = isRide(r) ? 'r' : r.kind === 'outdoor' ? 'o' : 'w';
+    const dm = kind === 'w' ? 0 : pos(s.distanceM);
+    if (kind === 'r') {
+      rows.push({ name: displayName(r), line: [time, distOf(dm),
+        pos(s.avgPower) ? `${fmtInt(s.avgPower)} ${t('unit.w')}` : null].filter(Boolean).join(' · ') });
+    } else if (kind === 'o') {
+      rows.push({ name: outdoorName(r), line: [time, distOf(dm)].filter(Boolean).join(' · ') });
+    } else {
+      const sets = Array.isArray(r.strength?.sets) ? r.strength.sets.filter((x) => x && typeof x.ex === 'string') : [];
+      const n = new Set(sets.map((x) => x.ex)).size;
+      rows.push({ name: strengthName(r), line: [time, n > 0 ? t('wt.count.exercises', { n }) : null].filter(Boolean).join(' · ') });
+    }
+    const at = Number.isInteger(r.combo?.index) && r.combo.index >= 0 ? r.combo.index : k;
+    parts.push([at, kind, Math.round(pos(s.movingSec)), dm ? Math.round(dm) : null]);
+  });
+  const ms = Math.round(list.reduce((a, r) => a + pos(r.summary?.movingSec), 0));
+  const kc = Math.round(list.reduce((a, r) => a + pos(r.summary?.kcal), 0));
+  const name = list.find((r) => typeof r.combo?.name === 'string' && r.combo.name)?.combo.name || t('combo.untitled');
+  const line = [t('combo.sub', { time: fmtDuration(ms), n: list.length }), kc > 0 ? `${fmtInt(kc)} ${t('unit.kcal')}` : null]
+    .filter(Boolean).join(' · ');
+  return { name, line, rows, startedAt: isNum(list[0]?.startedAt) ? list[0].startedAt : null, ms, kc, parts };
+}
+
+/**
  * Local midnight of the 1st of the month containing `ms`, moved by `n` months.
  * @param {number} ms epoch ms
  * @param {number} [n]
@@ -828,17 +874,25 @@ class HistoryView {
         : isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
   }
 
-  /** 2.4.2 (UX §7.47): a session's parts as one entry — "SESSION · Ride 30 + Core", "18:12 · 42:10 · 2 parts". */
+  /** 2.4.2 (UX §7.47): a session's parts as one entry — "SESSION · Ride 30 + Core", "18:12 · 42:10 · 2 parts"; 3.4
+   * (UX §7.63) its Share: what you did, or the session itself. */
   sessionGroup(g) {
     const { h } = this;
     const first = g.records[0];
+    const share = () => import('../share.js').then((m) => m.openSessionShareMenu(this.ctx, g.records)).catch((err) => {
+      console.warn('[session] share not loaded', err);
+      this.ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+    });
     const sec = g.records.reduce((s, r) => s + (isNum(r.summary?.movingSec) ? r.summary.movingSec : 0), 0);
     return h('section', { class: 'card combo-group', dataset: { combo: g.combo.id } },
       h('header', { class: 'combo-group__head' },
         h('span', { class: 'overline' }, t('combo.title')),
         h('span', { class: 'combo-group__name' }, g.combo.name || t('combo.untitled')),
         h('span', { class: 'combo-group__meta' }, t('combo.hist.meta', { clock: keepTogether(fmtClock(first.startedAt)),
-          time: fmtDuration(sec), n: g.records.length }))),
+          time: fmtDuration(sec), n: g.records.length })),
+        h('button', { class: 'icon-btn combo-group__share', type: 'button', 'aria-haspopup': 'dialog',
+          'aria-label': t('combo.shareAria', { name: g.combo.name || t('combo.untitled') }), dataset: { fk: 'combo-group-share' },
+          onClick: share }, this.icon('share'))),
       g.records.map((r) => (isRide(r) ? this.rideRow(r) : this.workoutRow(r))));
   }
 
