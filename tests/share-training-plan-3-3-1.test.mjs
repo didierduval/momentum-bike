@@ -143,8 +143,14 @@ test('copy and release 3.3.1: tp.share.* in §9.56, FR and DE; §7.62 and D49 sa
   assert.equal(FR['tp.share.added'], '« {name} » est dans tes plans d’entraînement.');
   assert.match(ux, /- \*\*Sharing \(3\.3\.1\)\.\*\* Links to the built-in plans work as before\./);
   assert.match(read('docs/ARCHITECTURE.md'), /3\.3\.1:\n {2}a plan of yours travels as share kind 'p' without `lib`/);
-  assert.deepEqual(RELEASES[0], { v: '3.3.1', day: '2026-12-08', lines: 1 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.3.1'), { v: '3.3.1', day: '2026-12-08', lines: 1 });
   for (const d of [EN, FR, DE]) assert.equal(typeof d['rel.r331.1'], 'string');
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.3\.1';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.3\.1';/);
+  // 3.3.2: a finished plan's weeks in French — "1 sortie sur 2", "0 sortie sur 2", "2 sorties sur 3"
+  assert.deepEqual(RELEASES[0], { v: '3.3.2', day: '2026-12-08', lines: 1 });
+  for (const d of [EN, FR, DE]) assert.equal(typeof d['rel.r332.1'], 'string');
+  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.3\.2';/);
+  assert.match(read('sw.js'), /const VERSION = '3\.3\.2';/);
+  assert.deepEqual([FR['done.weekRides'], FR['done.weekRides.one']], ['{n} sorties sur {total}', '{n} sortie sur {total}']);
+  assert.deepEqual([EN['done.weekRides'], EN['done.weekRides.one']], ['{n} of {total} rides', '1 of {total} rides']);
+  for (const f of ['js/ui/share.js', 'js/ui/training-plan.js']) assert.doesNotMatch(read(f), /done\.weekRides',\s*\{ done:/, f);
 });

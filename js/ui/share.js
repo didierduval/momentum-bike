@@ -503,9 +503,9 @@ export function doneView(env, { units = 'metric', nameOf = null } = {}) {
         line: m === 'r' ? t('ssum.ex.reps', { values }) : values };
     });
   } else {
-    line = t('done.weekRides', { done: x.pd, total: x.pt });
+    line = t('done.weekRides', { n: x.pd, total: x.pt });
     rows = (x.wk ?? []).map(([dn, pl], i) => ({ name: t('plan.weekN', { n: i + 1 }),
-      line: t('done.weekRides', { done: dn, total: pl }) }));
+      line: t('done.weekRides', { n: dn, total: pl }) }));
   }
   return { name: typeof nameOf === 'function' ? nameOf(env) : env.d?.n ?? '', day, line, rows };
 }

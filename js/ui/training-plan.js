@@ -764,7 +764,7 @@ export function openPlanSheet(ctx, { view = null, openSheet = null, planId = nul
         // plan of yours too, inline)
         h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'plan-done-share' }, onClick: () => {
           const rows = planWeeks(p, st).map((w) => ({ name: w.title, line: t('done.weekRides',
-            { done: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
+            { n: w.rides.filter((r) => r.status === 'done').length, total: w.rides.length }) }));
           const weeks = planWeeks(p, st).map((w) => [w.rides.filter((r) => r.status === 'done').length, w.rides.length]);
           import('./share.js').then((m) => m.shareDonePlan(ctx, { planId: p.id, name: planName(p.id), line, rows,
             done: { pd: st.done, pt: st.total, wk: weeks } }))
