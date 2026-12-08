@@ -81,21 +81,32 @@ const today = () => dayKeyOf(Date.now());
  */
 export function challengesSection(ctx, { head, track }) {
   const { h, icon } = ctx.dom;
-  const list = Array.isArray(ctx.library?.get?.()?.challenges) ? ctx.library.get().challenges : [];
-  const day = today();
-  const sorted = list.filter((e) => e?.def).slice()
-    .sort((a, b) => Number(a.def.u < day) - Number(b.def.u < day) || (a.def.u < b.def.u ? -1 : 1));
-  const rows = sorted.map((e) => h('button', { class: 'list-row wt-nav fch-row', type: 'button',
-    dataset: { fk: `fch-${e.def.id}` }, onClick: () => ctx.router.go(`#/challenge/${encodeURIComponent(e.def.id)}`) },
-  h('span', { class: 'wt-thumb' }, icon('trophy')),
-  h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, e.def.n),
-    h('span', { class: 'list-row__sub' }, `${datesText(e.def)} · ${stateText(e.def, day)}`)),
-  icon('chevron-right', 'list-row__chev')));
+  const rows = friendChallengeRows(ctx);
   return h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-fch' },
     head('fch.title', 'wt-fch'),
     rows.length ? h('div', { class: 'list' }, rows) : h('p', { class: 'wt-empty fch-empty' }, t('fch.empty')),
     h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'fch-new' },
       onClick: () => track(openCreateSheet(ctx)) }, icon('plus'), t('fch.new')));
+}
+
+/**
+ * 3.0 (D46): one row per challenge with friends (running first, then finished), each opening #/challenge/<id> — the
+ * rows of the 2.3.2 section, which Train lists under "Plans and challenges".
+ * @param {object} ctx
+ * @returns {HTMLElement[]}
+ */
+export function friendChallengeRows(ctx) {
+  const { h, icon } = ctx.dom;
+  const list = Array.isArray(ctx.library?.get?.()?.challenges) ? ctx.library.get().challenges : [];
+  const day = today();
+  const sorted = list.filter((e) => e?.def).slice()
+    .sort((a, b) => Number(a.def.u < day) - Number(b.def.u < day) || (a.def.u < b.def.u ? -1 : 1));
+  return sorted.map((e) => h('button', { class: 'list-row wt-nav fch-row', type: 'button',
+    dataset: { fk: `fch-${e.def.id}` }, onClick: () => ctx.router.go(`#/challenge/${encodeURIComponent(e.def.id)}`) },
+  h('span', { class: 'wt-thumb' }, icon('trophy')),
+  h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, e.def.n),
+    h('span', { class: 'list-row__sub' }, `${datesText(e.def)} · ${stateText(e.def, day)}`)),
+  icon('chevron-right', 'list-row__chev')));
 }
 
 // ---- New challenge ----------------------------------------------------------------------------------------------------

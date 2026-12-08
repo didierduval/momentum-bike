@@ -426,10 +426,11 @@ test('Ride this: the pick becomes the next goal — settings keep it, the record
 
 test('Ride home hooks: placed after the 1.1 cards (D16), moved and re-rendered with them; only rides it could read', () => {
   const home = read('js/ui/views/ride-home.js');
-  assert.match(home, /after: \(\) => cards\.plan \?\? cards\.backup \?\? cards\.recap \?\? cardsAnchor\(\),/,
-    'after the recap / reminder / Today\'s plan');
-  assert.match(home, /\n {4}coach\.move\(\);[^\n]*\n {2}\};\n {2}const buildRecap/, 'moveCards ends by moving it');
-  assert.match(home, /renderBackup\(\);\n {4}renderPlan\(\);\n {4}coach\.render\(\);/, 'renderCards renders it');
+  // 3.0 (D46): the recap and the backup reminder are Train's (js/ui/hub-cards.js); Ride home (the Bike page) keeps
+  // Today's plan and the coach pick, placed by the same rule
+  assert.match(home, /after: \(\) => cards\.plan \?\? cardsAnchor\(\),/, 'after Today\'s plan');
+  assert.match(home, /\n {4}coach\.move\(\);[^\n]*\n {2}\};\n/, 'moveCards ends by moving it');
+  assert.match(home, /renderPlan\(\);\n {4}coach\.render\(\);/, 'renderCards renders it');
   // a failed rides.list() must not hand over an empty history: the pick would say "Start easy" to a rider with rides
   const load = home.slice(home.indexOf('const loadRides = async () => {'), home.indexOf('// ---- subscriptions'));
   const read0 = load.indexOf('s.rides = Array.isArray(list) ? list : [];');

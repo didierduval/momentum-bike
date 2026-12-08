@@ -59,7 +59,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '2.18.0';
+export const APP_VERSION = '3.0.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -93,13 +93,17 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'challenge',   // 2.3.2 a challenge with friends, #/challenge/<id> (UX §9.30)
   'myplan',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
   'combo',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
-  'outdoor']);   // 2.13.0 a walk, run or ride outside, #/outdoor (UX §7.53, D43)
+  'outdoor',   // 2.13.0 a walk, run or ride outside, #/outdoor (UX §7.53, D43)
+  'stats']);   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
   detail: './ui/views/detail.js',
   history: './ui/views/history.js',
-  progress: './ui/views/progress.js',
+  // 3.0 (D46): the Progress tab is History and Progress in one page (views/history.js); the cards that were on the
+  // Progress page are its "stats" pages (views/progress.js, #/stats?only=<section>)
+  progress: './ui/views/history.js',
+  stats: './ui/views/progress.js',
   settings: './ui/views/settings.js',
   diagnostics: './ui/views/diagnostics.js',
   badges: './ui/views/badges.js',   // 1.4 badges (UX §5.6.1, D26)
@@ -118,13 +122,14 @@ const LAZY_MODULES = Object.freeze({
   liveSheets: './ui/live-sheets.js',
   onboarding: './ui/views/onboarding.js',
 });
-const SIMPLE_ROUTES = new Set(['history', 'progress', 'settings', 'diagnostics',
+const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diagnostics',
   'badges', 'year',   // 1.4 badges, year in review (#/year)
   'workouts', 'train',   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
   'outdoor']);   // 2.13.0 outdoor recording (D43)
 const TAB_OF = Object.freeze({
-  ride: '#/ride', history: '#/history', detail: '#/history', progress: '#/progress', settings: '#/settings',
-  diagnostics: '#/settings', summary: null,
+  // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
+  ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress', settings: '#/settings',
+  stats: '#/progress', diagnostics: '#/settings', summary: null,
   badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
   year: '#/progress',   // 1.4 year in review: the Progress tab stays current
   workouts: '#/workouts', workout: '#/workouts',   // 2.0 the Workouts tab and its workout pages (D39)
@@ -136,13 +141,13 @@ const TAB_OF = Object.freeze({
   outdoor: null,   // 2.13.0 outdoor recording: no tab (the bar is hidden there)
 });
 /**
- * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39): Ride · Workouts · History · Progress · Settings. `label` is
- * the copy key of the tab's name, `icon` its sprite symbol; index.html holds the same five links.
+ * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39, 3.0 D46): Train · Progress · Settings. Train is the start
+ * page (#/workouts: plans, challenges, sessions and every kind of workout, the bike one of them); Progress holds the
+ * history and the stats. `label` is the copy key of the tab's name, `icon` its sprite symbol; index.html holds the
+ * same three links. (2.x had five: Ride · Workouts · History · Progress · Settings.)
  */
 export const TABS = Object.freeze([
-  Object.freeze({ id: 'ride', href: '#/ride', icon: 'bike', label: 'tab.ride' }),
-  Object.freeze({ id: 'workouts', href: '#/workouts', icon: 'dumbbell', label: 'tab.workouts' }),
-  Object.freeze({ id: 'history', href: '#/history', icon: 'history', label: 'tab.history' }),
+  Object.freeze({ id: 'train', href: '#/workouts', icon: 'activity', label: 'tab.train' }),
   Object.freeze({ id: 'progress', href: '#/progress', icon: 'progress', label: 'tab.progress' }),
   Object.freeze({ id: 'settings', href: '#/settings', icon: 'settings', label: 'tab.settings' }),
 ]);
@@ -243,7 +248,8 @@ export function parseRoute(hash) {
   }
   const segs = path.split('/').filter(Boolean);
   const out = (route, view, id = null, unknown = false) => ({ route, view, id, query: unknown ? {} : query, unknown });
-  if (segs.length === 0 || (segs[0] === 'ride' && segs.length === 1)) return out('ride', 'ride');
+  if (segs.length === 0) return out('workouts', 'workouts');   // 3.0 (D46): the bare address opens Train
+  if (segs[0] === 'ride' && segs.length === 1) return out('ride', 'ride');
   if (segs[0] === 'ride' && segs.length === 2) {
     const id = safeDecode(segs[1]);
     if (id) return out(query.new === '1' ? 'summary' : 'detail', 'detail', id);
@@ -269,16 +275,17 @@ export function parseRoute(hash) {
     if (id) return out('combo', 'combo', id);
   }
   if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
-  return out('ride', 'ride', null, true);
+  return out('workouts', 'workouts', null, true);   // 3.0: unknown → Train
 }
 
 /**
- * Canonical hash of a parsed route ('#/ride/r1?new=1'); unknown routes give '#/ride'.
+ * Canonical hash of a parsed route ('#/ride/r1?new=1'); unknown routes give '#/workouts' (3.0: Train).
  * @param {{ route: string, view: string, id?: string|null, query?: object, unknown?: boolean }} r
  */
 export function routeHash(r) {
-  let path = '#/ride';
+  let path = '#/workouts';
   if (!r || r.unknown) return path;
+  if (r.route === 'ride' && !r.id) path = '#/ride';
   if (r.view === 'detail' && r.id) path = `#/ride/${encodeURIComponent(r.id)}`;
   else if (r.view === 'workout' && r.id) path = `#/workout/${encodeURIComponent(r.id)}`;
   else if (r.view === 'edit' && r.id) path = `#/edit/${encodeURIComponent(r.id)}`;
@@ -302,17 +309,19 @@ export function sameRoute(a, b) {
 const pinOf = (pin, rideActive) => (typeof pin === 'string' && pin ? pin : rideActive ? '#/ride' : null);
 
 /**
- * Redirect rule (UX §3.2): unknown hashes → '#/ride'; while an activity is live (2.0: `pin` = pinRoute(); 1.x:
- * `rideActive: true` = pin '#/ride') every route except the pinned one and diagnostics → the pin. Null = show the
- * route.
- * @param {{ route: string, unknown?: boolean }} r
+ * Redirect rule (UX §3.2): unknown hashes → '#/workouts' (3.0: Train; 2.x '#/ride'); while an activity is live (2.0:
+ * `pin` = pinRoute(); 1.x: `rideActive: true` = pin '#/ride') every route except the pinned one and diagnostics → the
+ * pin. 3.0 (D46): '#/history' is the Progress tab now → '#/progress' with its query (a `type` filter stays). Null =
+ * show the route.
+ * @param {{ route: string, unknown?: boolean, query?: object }} r
  * @param {{ rideActive?: boolean, pin?: string|null }} [opts]
  * @returns {string|null}
  */
 export function redirectFor(r, { rideActive = false, pin = null } = {}) {
-  if (!r || r.unknown) return '#/ride';
+  if (!r || r.unknown) return '#/workouts';
   const at = pinOf(pin, rideActive);
   if (at && r.route !== parseRoute(at).route && r.route !== 'diagnostics') return at;
+  if (r.route === 'history') return routeHash({ route: 'progress', view: 'progress', query: r.query ?? {} });
   return null;
 }
 
@@ -335,7 +344,7 @@ export function tabFor(route) {
 export function parentHash(r, { rideActive = false, pin = null } = {}) {
   const at = pinOf(pin, rideActive);
   if (at) return at;
-  if (r?.route === 'detail') return '#/history';
+  if (r?.route === 'detail' || r?.route === 'stats' || r?.route === 'history') return '#/progress';   // 3.0 (D46)
   if (r?.route === 'outdoor') return '#/workouts';   // 2.13.0 (D43)
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
@@ -350,7 +359,8 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
     return typeof id === 'string' && id ? `#/workout/${encodeURIComponent(id)}` : '#/workouts';
   }
   if (r?.route === 'settings' && Object.keys(r.query ?? {}).length) return '#/settings';   // 2.1: a page → the hub
-  return '#/ride';
+  if (r?.route === 'summary') return '#/ride';   // a ride's summary → the Bike page
+  return '#/workouts';   // 3.0 (D46): the Bike page and the rest → Train
 }
 
 /**
@@ -382,8 +392,8 @@ export function activityKind({ rideState = null, strengthState = null, comboActi
 }
 
 /**
- * The tabs to show (UX §3.5, D39): all five in 2.0. 2.3 (D44) leaves out the Ride tab when settings.activities.bike
- * is off (four tabs).
+ * The tabs to show (UX §3.5, D39): all five in 2.0; 2.3 (D44) left out the Ride tab without the bike. 3.0 (D46): the
+ * same three tabs with or without the bike (the bike is a tile of Train, hidden without it).
  * @param {object|null|undefined} settings
  * @returns {readonly { id: string, href: string, icon: string, label: string }[]}
  */
@@ -391,8 +401,8 @@ export function tabsFor(settings) {
   return usesBike(settings) ? TABS : TABS_NO_BIKE;
 }
 
-/** 2.3.1 (H3): every tab but Ride, for Momentum without the bike. */
-const TABS_NO_BIKE = Object.freeze(TABS.filter((tab) => tab.id !== 'ride'));
+/** 2.3.1 (H3): the tabs without the bike — since 3.0 the same three. */
+const TABS_NO_BIKE = TABS;
 
 /**
  * Whether the rider uses an exercise bike (settings.activities.bike; true unless switched off).
@@ -403,11 +413,12 @@ export function usesBike(settings) {
 }
 
 /**
- * The route a bare or unknown address opens: Ride, or Workouts without the bike (2.3.1, H3).
- * @param {object|null|undefined} settings
+ * The route a bare or unknown address opens: Train (3.0, D46), with or without the bike (2.x: Ride, or Workouts
+ * without the bike).
+ * @param {object|null|undefined} [settings]
  */
 export function defaultRoute(settings) {
-  return usesBike(settings) ? '#/ride' : '#/workouts';
+  return '#/workouts';
 }
 
 /**
@@ -1295,7 +1306,7 @@ function safe(fn, label = 'callback') {
 async function boot() {
   flags = parseFlags(location.search, location.hostname);
   startTheme();
-  captureHello('#/ride');   // 2.10.2: a "Share Momentum" link (#/hi?l=fr), before the router
+  captureHello('#/workouts');   // 2.10.2: a "Share Momentum" link (#/hi?l=fr), before the router (3.0: to Train)
   shareWaiting = captureShare('#/workouts') || storedShare() !== null;   // 2.3: before the lock and the router
   watchLaunches();   // 2.3.3: links handed to this window by the manifest's launch_handler
   captureInstall();
@@ -2521,7 +2532,7 @@ function startRouter() {
 
 function onHashChange() {
   if (!routerOn) return;
-  if (captureHello(current ? routeHash(current) : '#/ride')) useHello();   // 2.10.2, while Momentum is open
+  if (captureHello(current ? routeHash(current) : '#/workouts')) useHello();   // 2.10.2, while Momentum is open
   if (captureShare(current ? routeHash(current) : '#/workouts')) {   // 2.3: a link tapped while Momentum is open
     shareWaiting = true;
     openPendingShare();

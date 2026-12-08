@@ -271,6 +271,30 @@ export function workoutChallengeCard(ctx, records, settings, now = Date.now()) {
 }
 
 /**
+ * 3.0 (D46, UX §7.59): this month's challenges as rows of Train's "Plans and challenges" — the km challenge (with the
+ * bike, or once a counted ride exists, as its Progress card) and the workouts challenge (workoutChallengeShown): the
+ * card's goal line, its "so far" line and the bar's share. Their cards are one tap away (#/stats?only=challenges).
+ * @param {object[]} records every saved record
+ * @param {object} [settings]
+ * @param {{ now?: number }} [opts]
+ * @returns {{ id: 'km'|'workouts', title: string, sub: string, p: number, bar: string }[]}
+ */
+export function challengeRows(records, settings, { now = Date.now() } = {}) {
+  const list = Array.isArray(records) ? records : [];
+  const out = [];
+  const anyRide = list.some((r) => isRide(r) && counted(r));
+  if (settings?.activities?.bike !== false || anyRide) {
+    const m = challengeCardModel(list, { now, units: settings?.units });
+    out.push({ id: 'km', title: m.title, sub: m.sub, p: m.p, bar: m.bar });
+  }
+  if (workoutChallengeShown(list, settings)) {
+    const m = workoutChallengeCardModel(list, { now });
+    out.push({ id: 'workouts', title: m.title, sub: m.sub, p: m.p, bar: m.bar });
+  }
+  return out;
+}
+
+/**
  * The achievement card of a workout that reached a level of its month's workouts challenge ("December challenge" ·
  * "Silver" · "8 workouts so far"); null otherwise (demo, not counted, no new level).
  * @param {object} record

@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '2.18.0';
+const VERSION = '3.0.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -89,6 +89,7 @@ const PRECACHE = [
   './js/ui/lap-rule-sheet.js',
   './js/ui/race-figure.js',
   './js/ui/home-cards.js',
+  './js/ui/hub-cards.js',          // 3.0 Train's app-wide cards (D46)
   './js/ui/coach-card.js',
   './js/ui/reminders.js',
   './js/ui/plan-calendar.js',

@@ -342,8 +342,10 @@ test('applySetEdits: reps, seconds, weight and band; statuses follow; summary an
 // ---- History -------------------------------------------------------------------------------------------------------
 
 test('History filters: chips only with both kinds; Rides and Workouts lists; the route type checked', () => {
-  assert.deepEqual(H.kindsPresent(HISTORY), { rides: true, workouts: true, both: true });
-  assert.deepEqual(H.kindsPresent([R1, R2]), { rides: true, workouts: false, both: false });
+  // 3.0 (D46): outdoor activities have a chip of their own (none in this history)
+  assert.deepEqual(H.kindsPresent(HISTORY), { rides: true, outdoor: false, workouts: true, both: true });
+  assert.deepEqual(H.kindsPresent([R1, R2]), { rides: true, outdoor: false, workouts: false, both: false });
+  assert.equal(H.historyType('outdoor', HISTORY), 'all', 'a kind the history does not hold: everything');
   assert.equal(H.historyType('workouts', HISTORY), 'workouts');
   assert.equal(H.historyType('workouts', [R1]), 'all', 'no chips: everything');
   assert.equal(H.historyType('nonsense', HISTORY), 'all');
@@ -351,7 +353,12 @@ test('History filters: chips only with both kinds; Rides and Workouts lists; the
   assert.deepEqual(H.filterByType(HISTORY, 'workouts').map((r) => r.id),
     [band.rec.id, fb1.rec.id, fb2.rec.id, core.rec.id, demo7.rec.id, X1.id], 'every other kind');
   assert.equal(H.filterByType(HISTORY, 'all').length, HISTORY.length);
-  assert.deepEqual(H.HISTORY_TYPES, ['all', 'rides', 'workouts']);
+  assert.deepEqual(H.HISTORY_TYPES, ['all', 'rides', 'outdoor', 'workouts']);
+  const walk = { id: 'o1', kind: 'outdoor', startedAt: R1.startedAt + 1, summary: {} };
+  assert.deepEqual(H.kindsPresent([R1, walk]), { rides: true, outdoor: true, workouts: false, both: true });
+  assert.deepEqual(H.filterByType([R1, walk, ...HISTORY], 'outdoor').map((r) => r.id), ['o1']);
+  assert.ok(!H.filterByType([walk, ...HISTORY], 'workouts').includes(walk), 'Workouts leaves the outdoor ones out');
+  assert.equal(H.historyType('outdoor', [R1, walk]), 'outdoor');
   assert.equal(H.recordName(R1), 'Morning ride');
   assert.equal(H.recordName(fb1.rec), 'Full body circuit');
 });

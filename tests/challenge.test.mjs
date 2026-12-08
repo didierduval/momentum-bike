@@ -440,8 +440,10 @@ test('spec and hooks: §7.29, the §5.4.1 row, D25, PRECACHE and the one-line ho
   assert.match(sw, /'\.\/js\/core\/challenge\.js'/);
   assert.match(sw, /'\.\/js\/ui\/challenge\.js'/);
   const progress = read('js/ui/views/progress.js');
+  // 3.0 (D46): built by id, in the 2.x order; shown on #/stats?only=challenges and as rows on Train
   assert.match(progress,
-    /this\.goalCard\(rides, settings, now\),\n {6}challengeCard\(this\.ctx, rides, settings, now\),/);
+    /goal: \(\) => this\.goalCard\(rides, settings, now\),\n {6}challenge: \(\) => challengeCard\(this\.ctx, rides, settings, now\),/);
+  assert.match(progress, /challenges: Object\.freeze\(\['challenge', 'workoutChallenge'\]\)/);
   const detail = read('js/ui/views/detail.js');
   assert.match(detail, /this\.cel = challengeHeader\(this\.cel, ride, this\.rides, this\.units\);/);
   assert.match(detail,

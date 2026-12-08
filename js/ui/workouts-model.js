@@ -8,7 +8,7 @@
 // clock (callers pass `now`), no copy and no Intl formatter at import time.
 
 import {
-  CATALOGUE, EQUIPMENT, STYLES, exerciseById, searchExercises, styleOf, validateOwnExercise,
+  CATALOGUE, EQUIPMENT, STYLES, exerciseById, searchExercises, styleOf, styleOfWorkout, validateOwnExercise,
 } from '../core/exercises.js';
 import {
   estimateMinutes, estimateSec, itemTarget, validateStrengthWorkout, workoutTotals,
@@ -517,6 +517,33 @@ export function workoutsModel(input = {}) {
   ];
   return { sections: sections.filter((s) => (s.id === 'mine' ? s.total > 0 : s.id === 'library'
     ? s.rows.length > 0 || s.bikeCount > 0 : s.id === 'exercises' ? s.count > 0 : true)) };
+}
+
+/**
+ * 3.0 (D46, UX §7.59): the workouts of one kind — Strength, Stretch, Yoga or Pilates (exercises.styleOfWorkout: the
+ * kind most of its exercises have) — for that kind's page on Train: yours in their stored order, then the ready-made
+ * ones in library order.
+ * @param {'strength'|'stretch'|'yoga'|'pilates'} kind
+ * @param {{ library?: object|null, strengthLibrary?: object[] }} [input] library: kv 'library'
+ * @returns {{ own: object[], ready: object[] }}
+ */
+export function workoutsOfKind(kind, { library = null, strengthLibrary = STRENGTH_LIBRARY } = {}) {
+  const of = (w) => isObj(w) && Array.isArray(w.blocks) && styleOfWorkout(w) === kind;
+  return { own: list(library?.workouts).filter(of), ready: list(strengthLibrary).filter(of) };
+}
+
+/**
+ * 3.0: how many workouts each kind has (yours and the ready-made ones), for Train's tiles.
+ * @param {{ library?: object|null, strengthLibrary?: object[] }} [input]
+ * @returns {Record<'strength'|'stretch'|'yoga'|'pilates', number>}
+ */
+export function kindCounts(input = {}) {
+  const out = {};
+  for (const k of STYLES) {
+    const { own, ready } = workoutsOfKind(k, input);
+    out[k] = own.length + ready.length;
+  }
+  return out;
 }
 
 /**

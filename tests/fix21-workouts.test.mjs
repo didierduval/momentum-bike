@@ -546,7 +546,7 @@ test('E9: [+] New › Bike workout opens the bike editor on a new workout, title
     const { ctx, sheets } = appCtx();
     const root = mountTab(doc, ctx);
     fk(root, 'new').click();
-    assert.equal(sheets.at(-1).opts.title, t('sed.new.title'));
+    assert.equal(sheets.at(-1).opts.title, t('train.create'), '3.0: [+] is Create');
     sheets.at(-1).content.querySelector('[data-fk="new-bike"]').click();
     const bike = sheets.at(-1);
     assert.equal(bike.opts.title, 'My bike workouts');

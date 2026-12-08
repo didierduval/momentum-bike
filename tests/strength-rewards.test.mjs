@@ -225,7 +225,7 @@ test('the year\'s Strength card: counted workouts of that year, reps, weight lif
 
 test('hooks: Progress, the workout summary\'s strip, the Badges page; the spec; 2.7.0 or later on both version lines', () => {
   const progress = read('js/ui/views/progress.js');
-  assert.match(progress, /challengeCard\(this\.ctx, rides, settings, now\),[^\n]*\n {6}workoutChallengeCard\(this\.ctx, rides, settings, now\),/);
+  assert.match(progress, /challenge: \(\) => challengeCard\(this\.ctx, rides, settings, now\),[^\n]*\n {6}workoutChallenge: \(\) => workoutChallengeCard\(this\.ctx, rides, settings, now\),/);
   const detail = read('js/ui/views/strength-detail.js');
   assert.match(detail, /const chal = workoutChallengeAchievement\(this\.record, this\.records\);/);
   assert.match(detail, /cards\.push\(\.\.\.strengthBadgeCards\(this\.record, this\.records, this\.ctx\.settings\)\);/);

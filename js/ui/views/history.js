@@ -6,11 +6,15 @@
 // 2.0 (PLAN §4.8, UX §5.5): workouts beside the rides — All · Rides · Workouts chips (`?type=`, once both kinds
 // exist), the month card by filter, a drawn square on workout days (a legend of both marks), the week header with
 // both counts, workout rows (tests/strength-log.test.mjs), rides-only exports, and a restore that brings the library.
+// 3.0 (ARCHITECTURE §10 D46, UX §7.59): this is the Progress tab (#/progress; #/history redirects here) — History and
+// Progress on one page. Under its chips (All · Bike · Outside · Workouts, the kinds the history holds) the top of the
+// old Progress page (./progress.js mountProgressCards: the FTP suggestion, the weekly goal, the streaks), a row of
+// links to the detailed stats (#/stats?only=…, #/badges, #/year), then the month card and the weeks as before.
 
 import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
-import { isDemo, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { isDemo, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
@@ -19,6 +23,7 @@ import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimat
 import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
+import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
 
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
@@ -33,41 +38,74 @@ const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight s
 const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
 const BADGE = { pr: ['badge--pr', 'hist.pr'], goal: ['badge--goal', 'hist.goal'], demo: ['badge--demo', 'hist.demo'] };
 
-/** The History filters (2.0, `?type=`): every record, rides, every other kind ("Workouts"). */
-export const HISTORY_TYPES = Object.freeze(['all', 'rides', 'workouts']);
+/**
+ * The History filters (2.0, `?type=`): every record, rides, every other kind ("Workouts"). 3.0 (D46): rides are
+ * "Bike", and outdoor walks, runs and rides have a chip of their own ("Outside"), out of "Workouts".
+ */
+export const HISTORY_TYPES = Object.freeze(['all', 'rides', 'outdoor', 'workouts']);
+
+/** 3.0: a record of the "Workouts" filter — any kind but a ride and an outdoor activity. */
+const isOtherWorkout = (r) => isWorkout(r) && !isOutdoor(r);
 
 /**
- * Which kinds a history holds: rides, and records of any other kind (workouts; a newer app's kinds too).
+ * Which kinds a history holds: rides, outdoor activities (3.0) and records of any other kind (workouts; a newer app's
+ * kinds too); `both` once it holds two of them (the chips show then).
  * @param {object[]} records
- * @returns {{ rides: boolean, workouts: boolean, both: boolean }}
+ * @returns {{ rides: boolean, outdoor: boolean, workouts: boolean, both: boolean }}
  */
 export function kindsPresent(records) {
   const list = Array.isArray(records) ? records : [];
   const rides = list.some((r) => isRide(r));
-  const workouts = list.some((r) => isWorkout(r));
-  return { rides, workouts, both: rides && workouts };
+  const outdoor = list.some((r) => isOutdoor(r));
+  const workouts = list.some((r) => isOtherWorkout(r));
+  return { rides, outdoor, workouts, both: [rides, outdoor, workouts].filter(Boolean).length >= 2 };
 }
 
 /**
- * The filter shown: the route's `type` when the history holds both kinds (the chips show only then), else 'all'.
+ * The filter shown: the route's `type` when the history holds two kinds or more (the chips show only then) and that
+ * kind, else 'all'.
  * @param {unknown} type the `?type=` value
  * @param {object[]} records
- * @returns {'all'|'rides'|'workouts'}
+ * @returns {'all'|'rides'|'outdoor'|'workouts'}
  */
 export function historyType(type, records) {
-  return HISTORY_TYPES.includes(type) && kindsPresent(records).both ? type : 'all';
+  const k = kindsPresent(records);
+  return HISTORY_TYPES.includes(type) && k.both && (type === 'all' || k[type]) ? type : 'all';
 }
 
 /**
- * The records a filter lists: all, rides only, or every other kind.
+ * The records a filter lists: all, rides only, outdoor activities only (3.0), or every other kind.
  * @param {object[]} records
- * @param {'all'|'rides'|'workouts'} type
+ * @param {'all'|'rides'|'outdoor'|'workouts'} type
  */
 export function filterByType(records, type) {
   const list = Array.isArray(records) ? records : [];
   if (type === 'rides') return list.filter((r) => isRide(r));
-  if (type === 'workouts') return list.filter((r) => isWorkout(r));
+  if (type === 'outdoor') return list.filter((r) => isOutdoor(r));
+  if (type === 'workouts') return list.filter((r) => isOtherWorkout(r));
   return list;
+}
+
+/**
+ * 3.0 (D46): the links under the Progress tab's top cards — each stats page (#/stats?only=…), the badges and the
+ * year — with what each needs: a counted record for Records, a ride for Fitness and Heart rate, a strength workout
+ * for Strength.
+ * @param {object[]} records
+ * @returns {{ id: string, href: string, label: string }[]}
+ */
+export function statLinks(records) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => !isDemo(r));
+  const rides = list.some((r) => isRide(r));
+  const strength = list.some((r) => isStrength(r));
+  return [
+    list.length > 0 && { id: 'records', href: '#/stats?only=records', label: 'stats.records' },
+    rides && { id: 'fitness', href: '#/stats?only=fitness', label: 'stats.fitness' },
+    rides && { id: 'heart', href: '#/stats?only=heart', label: 'stats.heart' },
+    strength && { id: 'strength', href: '#/stats?only=strength', label: 'stats.strength' },
+    { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges' },
+    { id: 'badges', href: '#/badges', label: 'stats.badges' },
+    { id: 'year', href: '#/year', label: 'stats.year' },
+  ].filter(Boolean);
 }
 
 /** A record's name in the list: a ride's (detail.displayName), a workout's (strength-detail.strengthName). */
@@ -87,6 +125,9 @@ export function recordName(record) {
  * @returns {{ count: { value: string, label: string }, third: 'distance'|'reps', reps: string }}
  */
 export function monthCells(cur, type, { mixed = false, rides = true } = {}) {
+  if (type === 'outdoor') {   // 3.0: outdoor activities, with their distance
+    return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
+  }
   if (type === 'workouts' || (type === 'all' && mixed && !rides)) {
     return { count: { value: fmtInt(cur?.workouts ?? 0), label: t('hist.month.workouts') }, third: 'reps',
       reps: fmtInt(cur?.reps ?? 0) };
@@ -491,6 +532,7 @@ class HistoryView {
     this.chunks = [];
     this.shown = 0;
     this.picker = null;
+    this.offTop = null;   // 3.0: the Progress cards at the top (./progress.js)
     const fresh = Date.now() - memory.at < MEMORY_MS;
     this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : monthStart(Date.now());
     this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
@@ -515,8 +557,9 @@ class HistoryView {
       'aria-label': t('hist.menu'), onClick: () => this.openMenu(),
     }, this.icon('more'));
     this.body = h('div', { class: 'page__body' });
+    // 3.0 (D46): the Progress tab — its title is Progress, its menu still backs up and restores
     this.page = h('div', { class: 'page' },
-      h('header', { class: 'page__head' }, h('h1', { class: 'page__title' }, t('hist.title')),
+      h('header', { class: 'page__head' }, h('h1', { class: 'page__title', tabindex: '-1' }, t('prog.title')),
         h('div', { class: 'page__actions' }, this.menuBtn)),
       this.body);
     this.ctx.dom.clear(this.root);
@@ -553,14 +596,15 @@ class HistoryView {
       this.body.append(this.emptyState(t('err.idb'), false));
       return;
     }
+    const chips = this.rides.length ? this.typeChips() : null;
+    if (chips) this.body.append(chips);
+    this.body.append(this.topCards(), this.statsRow());   // 3.0: Progress's top cards and the stats links
     if (!this.rides.length) {
       this.body.append(this.emptyState(t('hist.empty.body'), true));
       return;
     }
     const oldest = Math.min(...this.list.map((r) => r.startedAt));
     this.monthMs = Math.min(monthStart(Date.now()), Math.max(monthStart(oldest), this.monthMs));
-    const chips = this.typeChips();
-    if (chips) this.body.append(chips);
     this.monthEl = this.monthCard();
     this.body.append(this.monthEl);
     if (this.list.every(isDemoRide)) {
@@ -576,17 +620,45 @@ class HistoryView {
     this.page.scrollTop = top;
   }
 
-  /** 2.0: All · Rides · Workouts (`?type=`), only once the history holds both kinds; the route keeps the choice. */
+  /**
+   * 2.0: All · Rides · Workouts (`?type=`), only once the history holds both kinds; the route keeps the choice. 3.0:
+   * All · Bike · Outside · Workouts, the kinds it holds, once it holds two of them.
+   */
   typeChips() {
-    if (!kindsPresent(this.rides).both) return null;
+    const kinds = kindsPresent(this.rides);
+    if (!kinds.both) return null;
     const { h } = this;
     const pick = (type) => {
       if (type === this.type) return;
-      this.ctx.router.go(type === 'all' ? '#/history' : `#/history?type=${type}`, { replace: true });
+      this.ctx.router.go(type === 'all' ? '#/progress' : `#/progress?type=${type}`, { replace: true });
     };
     return h('div', { class: 'chips hist-types', role: 'group', 'aria-label': t('hist.type.aria') },
-      HISTORY_TYPES.map((type) => h('button', { class: 'chip', type: 'button', dataset: { type },
-        aria: { pressed: String(type === this.type) }, onClick: () => pick(type) }, t(`hist.type.${type}`))));
+      HISTORY_TYPES.filter((type) => type === 'all' || kinds[type]).map((type) => h('button', { class: 'chip',
+        type: 'button', dataset: { type }, aria: { pressed: String(type === this.type) }, onClick: () => pick(type) },
+      t(`hist.type.${type}`))));
+  }
+
+  /** 3.0 (D46): the top of the 2.x Progress page — the FTP suggestion, the weekly goal, the streaks — in a slot. */
+  topCards() {
+    try { this.offTop?.(); } catch { /* gone */ }
+    this.offTop = null;
+    const el = this.h('div', { class: 'prog-top' });
+    try {
+      this.offTop = mountProgressCards(el, this.ctx);
+    } catch (err) {
+      console.error('[progress] top cards', err);
+    }
+    return el;
+  }
+
+  /** 3.0 (D46): the links to the detailed stats, the badges and the year. */
+  statsRow() {
+    const { h } = this;
+    return h('section', { class: 'prog-stats', 'aria-labelledby': 'prog-stats-title' },
+      h('h2', { class: 'overline', id: 'prog-stats-title' }, t('stats.more')),
+      h('div', { class: 'prog-stats__links' }, statLinks(this.rides).map((l) => h('button', { class: 'chip',
+        type: 'button', dataset: { fk: `stats-${l.id}` }, onClick: () => this.ctx.router.go(l.href) },
+      t(l.label), this.icon('chevron-right')))));
   }
 
   emptyState(body, actions) {
@@ -1195,6 +1267,8 @@ class HistoryView {
     memory.at = Date.now();
     this.alive = false;
     this.teardownList();
+    try { this.offTop?.(); } catch { /* gone */ }
+    this.offTop = null;
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* already gone */ }
     }
@@ -1217,7 +1291,7 @@ export default {
   /**
    * @param {HTMLElement} root view outlet
    * @param {object} ctx app context
-   * @param {{ query?: { type?: string } }} [params] 2.0: `?type=` all | rides | workouts
+   * @param {{ query?: { type?: string } }} [params] 2.0: `?type=` all | rides | workouts (3.0: | outdoor)
    */
   mount(root, ctx, params = {}) {
     active?.destroy();

@@ -313,7 +313,8 @@ test('Progress: the goal card\'s line says the same; focusable, its long-press e
   assert.match(card, /sl && h\('span', \{ class: 'goal__sub', tabindex: 0, dataset: \{ metric: 'counting', value: fmtInt\(sl\.days\),/);
   assert.ok(card.indexOf("t('prog.goal.sub'") < card.indexOf('sl && h(') && card.indexOf('sl && h(') < card.indexOf("t('prog.goal.edit')"),
     'under the sub-line, before Edit goal');
-  assert.match(src, /this\.goalCard\(rides, settings, now\),\n {6}challengeCard\(this\.ctx, rides, settings, now\),/, 'its place is kept');
+  assert.match(src, /goal: \(\) => this\.goalCard\(rides, settings, now\),\n {6}challenge: \(\) => challengeCard\(this\.ctx, rides, settings, now\),/, 'its place is kept');
+  assert.match(src, /export const SUMMARY_CARDS = Object\.freeze\(\['ftpSuggest', 'goal', 'streaks'\]\);/, '3.0: on the Progress tab, at the top');
 });
 
 // ---- the summary -------------------------------------------------------------------------------------------------------

@@ -7,8 +7,8 @@
      The inline theme script before it paints the light or dark theme before the first frame (1.2).
      2.0: five tabs (Ride · Workouts · History · Progress · Settings; js/app.js labels them from the tab.* keys),
      data-player (a live workout hides the tab bar) and the per-feature stylesheets after css/app.css (2.1: the
-     editor's and the Settings hub's). -->
-<html lang="en" data-ride="idle" data-route="ride" data-lock="off" data-player="idle">
+     editor's and the Settings hub's). 3.0 (D46): three tabs, Train · Progress · Settings; Train is the start page. -->
+<html lang="en" data-ride="idle" data-route="workouts" data-lock="off" data-player="idle">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -302,6 +302,10 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></symbol>
     <!-- 2.1 the Settings hub (UX §11.1, PLAN §4.12): Profile; General (2.2: its Language row) -->
     <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.75"/><path d="M5 20c.6-3.7 3.4-6.25 7-6.25s6.4 2.55 7 6.25"/></symbol>
+    <!-- 3.0 the Train tab and the kinds of workout on it (UX §7.59): a pulse line, a yoga pose, a Pilates move -->
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M3 12.5h3.5L9 6.5l4 11 3-8 1.5 3H21"/></symbol>
+    <symbol id="i-yoga" viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2"/><path d="M12 7.5v6M6 9.5l6 2.5 6-2.5M5 18.5c2.5-.3 4.6-1.6 7-5 2.4 3.4 4.5 4.7 7 5M7 21h10"/></symbol>
+    <symbol id="i-pilates" viewBox="0 0 24 24"><circle cx="5" cy="12.5" r="2"/><path d="M7.5 13.5l7 2.5 5.5-6M10.5 14.5l1.5-3.5 3 1.5M3 19.5h18"/></symbol>
     <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c-2.3 2.3-3.5 5.2-3.5 8.5s1.2 6.2 3.5 8.5M12 3.5c2.3 2.3 3.5 5.2 3.5 8.5s-1.2 6.2-3.5 8.5"/></symbol>
   </svg>
   <main id="view" class="view" tabindex="-1">
@@ -310,15 +314,9 @@
   </main>
 
   <nav id="tabs" class="tabbar" aria-label="Main">
-    <a class="tab" href="#/ride" aria-current="page">
-      <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-bike"/></svg></span>
-      <span class="tab__label">Ride</span></a>
-    <a class="tab" href="#/workouts">
-      <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-dumbbell"/></svg></span>
-      <span class="tab__label">Workouts</span></a>
-    <a class="tab" href="#/history">
-      <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg></span>
-      <span class="tab__label">History</span></a>
+    <a class="tab" href="#/workouts" aria-current="page">
+      <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-activity"/></svg></span>
+      <span class="tab__label">Train</span></a>
     <a class="tab" href="#/progress">
       <span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-progress"/></svg></span>
       <span class="tab__label">Progress</span></a>

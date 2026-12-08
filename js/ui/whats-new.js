@@ -10,11 +10,14 @@
 //   weights come with My equipment in 2.1. The card shows until the rider answers (Nothing is an answer) or closes it
 //   (remembered per device in 'momentum.ui' `kitClosed`).
 // The pure rules are exported for tests/workouts-ui.test.mjs; the DOM goes through ctx.dom; styles css/workouts.css.
+// 3.0 (D46, UX §7.59): the card is Train's (the start page, ../hub-cards.js places it): "New: Train is your start page"
+// with Got it, which only closes it (you are on the page it tells of); "What do you have at home?" sits on the
+// Strength page.
 
 import { t } from './strings.js';
 
-/** The release whose card this module shows. */
-export const WHATS_NEW_RELEASE = '2.1';
+/** The release whose card this module shows (3.0: the new layout; 2.1's card told of your own workouts). */
+export const WHATS_NEW_RELEASE = '3.0';
 
 /** Per-device UI memory (the key of ride-home.js UI_KEY; merged, never replaced). */
 const UI_KEY = 'momentum.ui';
@@ -130,21 +133,16 @@ export function mountWhatsNew(el, ctx) {
     markWhatsNewSeen();
     hide();
   };
-  const open = () => {
-    markWhatsNewSeen();
-    hide();
-    ctx.router?.go?.('#/workouts');
-  };
   el.replaceChildren(h('section', { class: 'card card--accent whatsnew', 'aria-labelledby': titleId },
-    h('span', { class: 'whatsnew__ic', 'aria-hidden': 'true' }, icon('dumbbell')),
+    h('span', { class: 'whatsnew__ic', 'aria-hidden': 'true' }, icon('activity')),
     h('div', { class: 'whatsnew__text' },
-      h('h2', { class: 'whatsnew__title', id: titleId }, t('new.v21.title')),
-      h('p', null, t('new.v21.body'))),
+      h('h2', { class: 'whatsnew__title', id: titleId }, t('train.news.title')),
+      h('p', null, t('train.news.body'))),
     h('button', { class: 'icon-btn whatsnew__close', type: 'button', 'aria-label': t('common.close'),
       dataset: { fk: 'whatsnew-close' }, onClick: close }, icon('close')),
     h('div', { class: 'whatsnew__actions' },
-      h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'whatsnew-open' }, onClick: open },
-        t('new.v21.open')))));
+      h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'whatsnew-open' }, onClick: close },
+        t('train.news.open')))));
   return () => {};
 }
 

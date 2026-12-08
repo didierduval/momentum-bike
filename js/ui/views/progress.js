@@ -9,6 +9,10 @@
 // of the bike cards counts rides only.
 // 2.1 (H7, D38; UX §9.25.1): the goal card's strength-days line once a strength workout exists (strengthGoalLine,
 // js/train/strength-week.js); its long-press explains how workouts count.
+// 3.0 (ARCHITECTURE §10 D46, UX §7.59): History and Progress are one page, the Progress tab (views/history.js). This
+// module draws its cards in two places: the top of that page (SUMMARY_CARDS — the FTP suggestion, the weekly goal,
+// the streaks — through mountProgressCards()) and the stats pages, #/stats?only=<section> (STAT_SECTIONS: records,
+// fitness, heart, strength, challenges; no `only`: every card, as the 2.x page).
 
 import { DASH, distance, fmtDuration, fmtInt, fmtSigned, fmtWkg, isNum } from '../../core/format.js';
 import { countsIn, isRide, isStrength } from '../../core/activity.js';
@@ -27,6 +31,32 @@ import { yearCard } from './year.js';   // 1.4 year in review (UX §7.31)
 import { mountStrengthCards } from '../strength-cards.js';   // 2.0 strength after Totals (UX §5.17, PLAN §4.8)
 import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
 import { HR_TREND_RULES, hrTrendModel, rideHrPoint } from '../../ride/hr-trend.js';   // 2.11.0 heart-rate trend
+
+/** 3.0 (D46): the cards at the top of the Progress tab, above the month and the list. */
+export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal', 'streaks']);
+
+/** 3.0 (D46): the stats pages (#/stats?only=<section>) and their cards, in the 2.x page's order. */
+export const STAT_SECTIONS = Object.freeze({
+  records: Object.freeze(['records', 'totals']),
+  fitness: Object.freeze(['ftpSuggest', 'load', 'minutes', 'curve', 'ftp']),
+  heart: Object.freeze(['hrTrend']),
+  strength: Object.freeze(['strength']),
+  challenges: Object.freeze(['challenge', 'workoutChallenge']),
+});
+
+/** Every card of the 2.x Progress page, in its order (#/stats with no section). */
+export const ALL_CARDS = Object.freeze(['ftpSuggest', 'goal', 'challenge', 'workoutChallenge', 'streaks', 'badges', 'year',
+  'load', 'minutes', 'hrTrend', 'curve', 'records', 'totals', 'strength', 'ftp']);
+
+/**
+ * The section a #/stats address asks for: one of STAT_SECTIONS, else null (every card).
+ * @param {Record<string, string>|null|undefined} query
+ * @returns {string|null}
+ */
+export function statSection(query) {
+  const only = query && typeof query === 'object' ? query.only : null;
+  return typeof only === 'string' && Object.hasOwn(STAT_SECTIONS, only) ? only : null;
+}
 
 /** Minutes per week, power curve and records need this many non-demo rides (UX §5.6). */
 export const MIN_RIDES = 3;
@@ -301,9 +331,18 @@ const hrPoints = new Map();
 const hrPointKey = (r) => `${r.id}|${r.endedAt ?? ''}|${r.gripHrClean ?? ''}|${r.summary?.avgHr ?? ''}`;
 
 class ProgressView {
-  constructor(root, ctx) {
+  /**
+   * @param {HTMLElement} root
+   * @param {object} ctx
+   * @param {{ cards?: readonly string[]|null, embedded?: boolean, section?: string|null }} [opts] 3.0: the cards to
+   *   draw (null: every card), embedded = inside the Progress tab's page (no page of its own), section = a stats page
+   */
+  constructor(root, ctx, { cards = null, embedded = false, section = null } = {}) {
     this.root = root;
     this.ctx = ctx;
+    this.cardIds = Array.isArray(cards) ? cards : ALL_CARDS;
+    this.embedded = embedded === true;
+    this.section = section;
     this.alive = true;
     this.rides = [];
     this.loaded = false;
@@ -326,9 +365,21 @@ class ProgressView {
 
   build() {
     const { h } = this;
+    if (this.embedded) {   // 3.0: the top of the Progress tab's page — a column of cards in its slot
+      this.body = h('div', { class: 'prog-embed' });
+      this.page = this.body;
+      this.ctx.dom.clear(this.root);
+      this.root.append(this.body);
+      return;
+    }
     this.body = h('div', { class: 'page__body' });
-    this.page = h('div', { class: 'page' },
-      h('header', { class: 'page__head' }, h('h1', { class: 'page__title' }, t('prog.title'))), this.body);
+    // 3.0: a stats page (#/stats) has a top bar (Back · its name), under the Progress tab
+    const head = h('header', { class: 'topbar' },
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
+        onClick: () => this.ctx.router?.back?.() }, this.icon('arrow-left')),
+      h('h1', { class: 'topbar__title', tabindex: '-1' }, t(`stats.title.${this.section ?? 'all'}`)),
+      h('div', { class: 'topbar__actions' }));
+    this.page = h('div', { class: 'page stats-page' }, head, this.body);
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);
   }
@@ -355,23 +406,26 @@ class ProgressView {
     const rides = this.rides;
     const counts = trendCounts(rides);   // 2.0: the bike cards' gate counts rides only
     const n = counts.rides;
-    const cards = [
-      this.ftpSuggestCard(rides, settings, now),
-      this.goalCard(rides, settings, now),
-      challengeCard(this.ctx, rides, settings, now),   // 1.4 monthly challenge (js/ui/challenge.js, UX §7.29)
-      workoutChallengeCard(this.ctx, rides, settings, now),   // 2.7.0 monthly workouts (UX §7.50), with or without a bike
-      this.streaksCard(rides, settings, now),
-      badgesCard(this.ctx, rides, settings, now),   // 1.4 badges (UX §5.6, §7.30): count + latest, opens #/badges
-      yearCard(this.ctx, rides, now),   // 1.4 year in review: "2026 so far · 1240 km · 52 h" → #/year (UX §7.31)
-      this.loadCard(rides, now),
-      this.minutesCard(rides, settings, now, counts.weekly, counts.withWorkouts),
-      this.hrTrendCard(rides, now),   // 2.11.0 heart rate (UX §7.52): only with rides that have one
-      this.curveCard(rides, now, n),
-      this.recordsCard(rides, settings, now, n),
-      this.totalsCard(rides, settings, now),
-      this.strengthSlot(rides, now),   // 2.0: the strength cards (js/ui/strength-cards.js) in a slot after Totals
-      this.ftpCard(settings, now),
-    ].filter(Boolean);
+    // 3.0 (D46): each card by its id, drawn only when this page (or the Progress tab's top) wants it
+    const builders = {
+      ftpSuggest: () => this.ftpSuggestCard(rides, settings, now),
+      goal: () => this.goalCard(rides, settings, now),
+      challenge: () => challengeCard(this.ctx, rides, settings, now),   // 1.4 monthly challenge (UX §7.29)
+      workoutChallenge: () => workoutChallengeCard(this.ctx, rides, settings, now),   // 2.7.0 monthly workouts (§7.50)
+      streaks: () => this.streaksCard(rides, settings, now),
+      badges: () => badgesCard(this.ctx, rides, settings, now),   // 1.4 badges (UX §5.6, §7.30): opens #/badges
+      year: () => yearCard(this.ctx, rides, now),   // 1.4 year in review → #/year (UX §7.31)
+      load: () => this.loadCard(rides, now),
+      minutes: () => this.minutesCard(rides, settings, now, counts.weekly, counts.withWorkouts),
+      hrTrend: () => this.hrTrendCard(rides, now),   // 2.11.0 heart rate (UX §7.52): only with rides that have one
+      curve: () => this.curveCard(rides, now, n),
+      records: () => this.recordsCard(rides, settings, now, n),
+      totals: () => this.totalsCard(rides, settings, now),
+      strength: () => this.strengthSlot(rides, now),   // 2.0: the strength cards (js/ui/strength-cards.js) in a slot
+      ftp: () => this.ftpCard(settings, now),
+    };
+    const cards = this.cardIds.map((id) => builders[id]?.() ?? null).filter(Boolean);
+    if (!cards.length && !this.embedded) cards.push(this.placeholder(t('stats.empty')));
     this.body.append(...cards);
     this.page.scrollTop = top;
   }
@@ -925,15 +979,30 @@ class ProgressView {
 
 let active = null;
 
+/**
+ * 3.0 (D46): draw some of these cards inside another page — the Progress tab's top (SUMMARY_CARDS).
+ * @param {HTMLElement} el the slot
+ * @param {object} ctx app context
+ * @param {readonly string[]} [cards]
+ * @returns {() => void} cleanup
+ */
+export function mountProgressCards(el, ctx, cards = SUMMARY_CARDS) {
+  const view = new ProgressView(el, ctx, { cards, embedded: true });
+  return () => view.destroy();
+}
+
 export default {
   id: 'progress',
   /**
+   * The stats pages (3.0, #/stats?only=<section>; no section: every card).
    * @param {HTMLElement} root view outlet
    * @param {object} ctx app context
+   * @param {{ query?: Record<string, string> }} [params]
    */
-  mount(root, ctx) {
+  mount(root, ctx, params = {}) {
     active?.destroy();
-    active = new ProgressView(root, ctx);
+    const section = statSection(params?.query);
+    active = new ProgressView(root, ctx, { cards: section ? STAT_SECTIONS[section] : ALL_CARDS, section });
   },
   unmount() {
     active?.destroy();

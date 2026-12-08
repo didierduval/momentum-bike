@@ -599,7 +599,7 @@ test('wiring: precached modules, the app hooks, the Ride home card and the Worko
   assert.match(app, /ev\.on\('ride-resumed', \(\) => safe\(\(\) => planRideResumed\(ctx\), 'plan'\)\)/);
   const home = read('js/ui/views/ride-home.js');
   assert.match(home, /planCardModel\(\{ state: ctx\.settings\?\.training\?\.plan, goal: currentGoal\(\), rides: s\.rides \}\)/);
-  assert.match(home, /for \(const el of \[cards\.recap, cards\.backup, cards\.plan\]\)/, 'the card moves with the others');
+  assert.match(home, /for \(const el of \[cards\.plan\]\)/, 'the card moves as before (3.0: the only one left)');
   // 2.1 (H6): the plan row lives in the Workouts tab (views/workouts.js, its Plans section), which opens the plan sheet
   // and names the plan you follow; Settings has none any more (its Goals page says where it went)
   const workouts = read('js/ui/views/workouts.js');

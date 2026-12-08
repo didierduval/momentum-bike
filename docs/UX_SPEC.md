@@ -673,7 +673,9 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   600 label. Active (`aria-current="page"`): pill `--c-brand-soft`, icon `--c-brand`, label `--c-text-1` weight 700.
   Inactive: icon + label `--c-text-2`. At 360 px a cell is 72 px (the pill + 7 px each side); a label stays within
   64 px of 12 px bold (about 10 characters; "Workouts" is 51.6 px). Labels come from the `tab.*` keys (`app.js` sets
-  them; the inline HTML is the English first paint).
+  them; the inline HTML is the English first paint). **3.0 (§7.59, ARCHITECTURE §10 D46): three tabs — Train ·
+  Progress · Settings — with or without the bike;** a cell at 360 px is 120 px, so a label may be about 16 characters
+  ("Entraînement" in French).
 - Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals (five
   60 px items + 4 × 8 + 16 = 348 px, which fits a 390 px-tall phone).
 - Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
@@ -5846,6 +5848,46 @@ the route line, drawn by Momentum itself (no map library).
   "Re-split this ride's laps…" opens the laps sheet (Distance or Time only), then asks, then saves
   (lap-edit.js resplitSavedLaps: each lap's summary worked out again with the ride's own profile).
 
+### 7.59 Train, the Bike page and Progress as one page (3.0, ARCHITECTURE §10 D46)
+
+The rider's relayout of 8 Dec 2026: Momentum is no longer a bike app with workouts beside it, so the workouts are the
+start page and the bike is one kind of workout among six.
+
+- **Tabs.** Train (`#/workouts`, the start page: a bare or unknown address opens it) · Progress (`#/progress`) ·
+  Settings, the same three with or without the bike (§3.5). `#/history` redirects to `#/progress` with its query.
+- **Train** (`views/workouts.js` root), top to bottom: the date and the greeting with [+] Create and ⋯; the running
+  session's card; the app-wide cards that were Ride home's (`js/ui/hub-cards.js`: what's new, last week's recap and
+  the backup reminder of §7.20, the install card of §5.10); Today (Up next, §7.46); the week card (ring, "0 of 200
+  min", strength days, the streak, the day strip; a tap opens Progress); **Plans and challenges** — your plans, the
+  training plans, this month's km and workouts challenges as rows with a bar (each opens `#/stats?only=challenges`),
+  your challenges with friends, then New plan · New challenge; **Sessions**, each row with its ▶ Start (a session that
+  cannot start opens its page, which says why); **Workouts** — Cardio: Bike (its line: connected / connecting / not;
+  `#/ride`; hidden without the bike) · Outside (`#/outdoor`); Body: Strength · Stretch · Yoga · Pilates (each "N
+  workouts", yours and the ready-made ones) — and "All 88 exercises" (`?section=exercises`, the 2.x catalogue).
+- **A kind's page** (`#/workouts?section=strength|stretch|yoga|pilates`): the four kinds as chips (each switches the
+  page, replacing the address), Workouts | Exercises · n (`&tab=exercises`), then on Workouts: "What do you have at
+  home?" (Strength only, while due), Yours (your workouts of that kind: `exercises.styleOfWorkout`) with New workout,
+  Ready-made with Only what I have; on Exercises: the catalogue's search and chips with that kind only. Top bar:
+  Back · the kind · ⋯ (My equipment, your own exercises) · + (a new workout).
+- **Bike workouts** (`?section=bike`): yours (▶ makes one the next ride, as 1.3), New bike workout, My bike
+  workouts, then the 11 ready-made ones.
+- **[+] Create**: Plan · Challenge · Session · Workout (strength, stretching, yoga or Pilates: the editor) · Bike
+  workout (with the bike) · Exercise (your own). ⋯ keeps Workout options, My equipment, your own exercises, How
+  workouts count, Paste a link.
+- **The Bike page** (`#/ride` without a ride; Ride home until 2.18): top bar Back · Bike (a demo bike's badge), the
+  running session's card, the week card, the training plan's card and the coach pick (placed as before), Today's
+  ride, a "Bike workouts" row ("1 yours · 11 ready-made" → `?section=bike`) and the bike card at the bottom. The
+  bike still connects by itself at launch, whatever page is open.
+- **Progress** (`views/history.js` on `#/progress`): title Progress, ⋯ backup and restore as before; the chips
+  All · Bike · Outside · Workouts (the kinds the history holds, once it holds two; `?type=rides|outdoor|workouts`);
+  the top of the 2.x Progress page (the FTP suggestion, the weekly goal, the streaks: `progress.js`
+  `mountProgressCards`); **More stats**, links to `#/stats?only=records` (Records and totals), `fitness` (Fitness and
+  form: load, minutes per week, power curve, FTP), `heart` (Heart rate), `strength`, `challenges`, `#/badges` and
+  `#/year` (Records with a counted record; Fitness and Heart rate with a ride; Strength with a strength workout); then
+  the month card and the weeks as §5.5. A stats page has a top bar (Back · its name) and "Nothing to show here yet."
+  when none of its cards has anything; `#/stats` alone shows every card of the 2.x page.
+- **What's new 3.0**: the card on Train, "New: Train is your start page" with Got it (it only closes the card).
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7591,8 +7633,9 @@ The summary also reuses the ride summary's lines where the words are the same: `
 | `ssum.sets.saved` | Sets updated |
 | `hist.type.aria` | Show |
 | `hist.type.all` | All |
-| `hist.type.rides` | Rides |
+| `hist.type.rides` | Bike |
 | `hist.type.workouts` | Workouts |
+| `hist.type.outdoor` | Outside |
 | `hist.month.activities` | Activities |
 | `hist.month.workouts` | Workouts |
 | `hist.month.reps` | Reps |
@@ -8154,6 +8197,74 @@ Carte », « Revenir à ta position », « Fond de carte »), DE *du* („Zahlen
 | `map.open` | Open the map |
 | `map.locate` | Back to where you are |
 | `map.offline` | No map pictures without the internet. Your line is still drawn. |
+
+### 9.53 Train, the Bike page, Progress (3.0)
+Keys `tab.train`, `train.*`, `bikep.*` and `stats.*` (the 3.0 group at the end of `js/i18n/en.js`); `hist.type.outdoor`
+and the new `hist.type.rides` are §9.25's. The words are §7.59's. FR *tu* (« Entraînement », « Plans et défis »,
+« Les tiennes », « Toutes prêtes »), DE *du* („Training“, „Pläne und Challenges“, „Deine“, „Fertige“).
+
+| Key | English |
+|---|---|
+| `tab.train` | Train |
+| `train.create` | Create |
+| `train.week` | This week |
+| `train.plans` | Plans and challenges |
+| `train.workouts` | Workouts |
+| `train.cardio` | Cardio |
+| `train.body` | Body |
+| `train.kind.bike` | Bike |
+| `train.kind.outdoor` | Outside |
+| `train.kind.outdoorSub` | Walk · run · ride |
+| `train.kind.strength` | Strength |
+| `train.kind.stretch` | Stretch |
+| `train.kind.yoga` | Yoga |
+| `train.kind.pilates` | Pilates |
+| `train.kind.count` | {n} workouts |
+| `train.kind.count.one` | 1 workout |
+| `train.bike.connected` | Connected · ready |
+| `train.bike.demo` | Demo bike |
+| `train.bike.connecting` | Connecting… |
+| `train.bike.idle` | Connect and ride |
+| `train.allExercises` | All {n} exercises |
+| `train.allExercisesSub` | Every move, by kind, equipment and body part |
+| `train.startSession` | Start {name} |
+| `train.newBike` | New bike workout |
+| `train.yours` | Yours |
+| `train.yoursEmpty` | None of yours yet. Make one, or open a ready-made one and edit a copy. |
+| `train.ready` | Ready-made |
+| `train.kindsAria` | Kind of workout |
+| `train.tab.workouts` | Workouts |
+| `train.tab.exercises` | Exercises · {n} |
+| `train.create.plan` | Plan |
+| `train.create.planSub` | What you do on which days, once or repeating |
+| `train.create.challenge` | Challenge |
+| `train.create.challengeSub` | With a friend, or a goal for yourself |
+| `train.create.session` | Session |
+| `train.create.sessionSub` | Several workouts, rides or walks in one go |
+| `train.create.workout` | Workout |
+| `train.create.workoutSub` | Strength, stretching, yoga or Pilates |
+| `train.create.exercise` | Exercise |
+| `train.create.exerciseSub` | A move of your own, for your workouts |
+| `train.news.title` | New: Train is your start page |
+| `train.news.body` | Plans, challenges, sessions and every kind of workout are here. Your bike is under Bike, and History is part of Progress now. |
+| `train.news.open` | Got it |
+| `bikep.title` | Bike |
+| `bikep.workoutsSub` | {own} yours · {ready} ready-made |
+| `stats.more` | More stats |
+| `stats.records` | Records and totals |
+| `stats.fitness` | Fitness and form |
+| `stats.heart` | Heart rate |
+| `stats.strength` | Strength |
+| `stats.challenges` | Challenges |
+| `stats.badges` | Badges |
+| `stats.year` | Your year |
+| `stats.title.records` | Records and totals |
+| `stats.title.fitness` | Fitness and form |
+| `stats.title.heart` | Heart rate |
+| `stats.title.strength` | Strength |
+| `stats.title.challenges` | Challenges |
+| `stats.title.all` | All stats |
+| `stats.empty` | Nothing to show here yet. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

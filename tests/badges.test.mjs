@@ -427,7 +427,9 @@ test('route #/badges: a sub-page of Progress (tab, back, redirect while riding)'
 
 test('hooks: one card on Progress after the streaks; the summary\'s Badge header only replaces a Plain one', () => {
   const progress = read('js/ui/views/progress.js');
-  assert.match(progress, /this\.streaksCard\(rides, settings, now\),\n\s+badgesCard\(this\.ctx, rides, settings, now\),/);
+  // 3.0 (D46): the cards are built by id; badges after the streaks in the 2.x order (every card, #/stats)
+  assert.match(progress, /streaks: \(\) => this\.streaksCard\(rides, settings, now\),\n\s+badges: \(\) => badgesCard\(this\.ctx, rides, settings, now\),/);
+  assert.match(progress, /'streaks', 'badges', 'year',/);
   const detail = read('js/ui/views/detail.js');
   assert.match(detail, /this\.badgeWins = rideBadgeWins\(ride, this\.rides, this\.ctx\.settings\);/);
   assert.match(detail, /if \(this\.isSummary && this\.cel\.level === 'plain'\) this\.cel = badgeCelebration\(this\.badgeWins\) \?\? this\.cel;\n\s+const plain = this\.cel\.level === 'plain';/);

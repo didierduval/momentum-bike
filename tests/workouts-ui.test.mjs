@@ -649,7 +649,7 @@ test('the ⋯ menu\'s My equipment sheet: the answer pressed, Done waits for a c
 // ---- what's new --------------------------------------------------------------------------------------------------------
 
 test('what\'s new: due once per release, never during an activity; its close or Show me remembers it', () => {
-  assert.equal(WHATS_NEW_RELEASE, '2.1', '2.1 shows its own card');
+  assert.equal(WHATS_NEW_RELEASE, '3.0', '3.0 shows its own card (the new layout)');
   assert.equal(whatsNewDue({ ui: {}, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: null, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: {}, release: '2.0', active: true }), false);
@@ -658,18 +658,18 @@ test('what\'s new: due once per release, never during an activity; its close or 
   assert.equal(whatsNewDue({ ui: {}, release: '' }), false);
   const storage = memoryStorage({ 'momentum.ui': JSON.stringify({ cmLevel: 9, swipeHints: 2 }) });
   const merged = markWhatsNewSeen({ now: NOW, storage });
-  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '2.1': NOW } }, "Ride home's own memory is kept");
-  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '2.1': NOW }, 'the first time stays');
-  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '2.1': NOW }, kitClosed: 3 });
-  // a rider who closed 2.0's card sees 2.1's once (2.1 integration)
-  const closed20 = memoryStorage({ 'momentum.ui': JSON.stringify({ whatsNew: { '2.0': NOW - 1 } }) });
-  assert.equal(whatsNewDue({ ui: readUiMemory(closed20), release: WHATS_NEW_RELEASE }), true);
-  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed20 }).whatsNew, { '2.0': NOW - 1, '2.1': NOW });
+  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '3.0': NOW } }, "Ride home's own memory is kept");
+  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '3.0': NOW }, 'the first time stays');
+  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '3.0': NOW }, kitClosed: 3 });
+  // a rider who closed 2.1's card sees 3.0's once (3.0)
+  const closed21 = memoryStorage({ 'momentum.ui': JSON.stringify({ whatsNew: { '2.1': NOW - 1 } }) });
+  assert.equal(whatsNewDue({ ui: readUiMemory(closed21), release: WHATS_NEW_RELEASE }), true);
+  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed21 }).whatsNew, { '2.1': NOW - 1, '3.0': NOW });
   assert.deepEqual(readUiMemory(memoryStorage({ 'momentum.ui': 'not json' })), {});
   assert.deepEqual(readUiMemory(null), {});
 });
 
-test('the Ride home card: title, body, Show me (opens Workouts) and close, both remembered; none while a workout runs', () => {
+test('the Train card (3.0): title, body, Got it and close, both remembered and closing it; none while a workout runs', () => {
   const dom = fakeDom();
   const storage = memoryStorage();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -683,11 +683,11 @@ test('the Ride home card: title, body, Show me (opens Workouts) and close, both 
     assert.equal(el.kids.length, 1);
     const card = el.kids[0];
     assert.match(card.props.class, /\bwhatsnew\b/);
-    assert.equal(dom.textOf(card).includes(t('new.v21.title')), true);
-    assert.equal(dom.textOf(card).includes(t('new.v21.body')), true);
-    assert.equal(dom.textOf(card).includes(t('new.v21.open')), true);
+    assert.equal(dom.textOf(card).includes(t('train.news.title')), true);
+    assert.equal(dom.textOf(card).includes(t('train.news.body')), true);
+    assert.equal(dom.textOf(card).includes(t('train.news.open')), true);
     dom.all(card).find((n) => n.dataset?.fk === 'whatsnew-open').click();
-    assert.deepEqual(went, ['#/workouts']);
+    assert.deepEqual(went, [], 'Got it only closes it: Train is the page it tells of');
     assert.equal(el.kids.length, 0);
     const again = slot();
     mountWhatsNew(again, ctx);
@@ -700,7 +700,7 @@ test('the Ride home card: title, body, Show me (opens Workouts) and close, both 
     mountWhatsNew(closing, ctx);
     dom.all(closing.kids[0]).find((n) => n.dataset?.fk === 'whatsnew-close').click();
     assert.equal(closing.kids.length, 0);
-    assert.ok(readUiMemory(storage).whatsNew['2.1'] > 0);
+    assert.ok(readUiMemory(storage).whatsNew['3.0'] > 0);
   } finally {
     if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
     else delete globalThis.localStorage;
@@ -710,12 +710,16 @@ test('the Ride home card: title, body, Show me (opens Workouts) and close, both 
 // ---- routes and the views' helpers -------------------------------------------------------------------------------------
 
 test('#/workouts routes: the sub-lists, the Library\'s side, the exercise deep link; the address without it', () => {
-  assert.deepEqual(SECTIONS, ['mine', 'library', 'exercises', 'plans']);
-  assert.deepEqual(workoutsRoute({}), { section: null, kind: 'strength', ex: null });
-  assert.deepEqual(workoutsRoute({ section: 'library', kind: 'bike' }), { section: 'library', kind: 'bike', ex: null });
-  assert.deepEqual(workoutsRoute({ section: 'challenges', ex: 'push-up' }), { section: null, kind: 'strength', ex: 'push-up' },
-    '2.3 sections are not 2.0 pages yet');
-  assert.deepEqual(workoutsRoute(null), { section: null, kind: 'strength', ex: null });
+  // 3.0 (D46): the bike workouts and the four kinds' pages join the 2.0 sub-lists; a kind's page has two sides
+  assert.deepEqual(SECTIONS, ['mine', 'library', 'exercises', 'plans', 'bike', 'strength', 'stretch', 'yoga', 'pilates']);
+  assert.deepEqual(workoutsRoute({}), { section: null, kind: 'strength', ex: null, tab: 'workouts' });
+  assert.deepEqual(workoutsRoute({ section: 'library', kind: 'bike' }),
+    { section: 'library', kind: 'bike', ex: null, tab: 'workouts' });
+  assert.deepEqual(workoutsRoute({ section: 'challenges', ex: 'push-up' }),
+    { section: null, kind: 'strength', ex: 'push-up', tab: 'workouts' }, '2.3 sections are not 2.0 pages yet');
+  assert.deepEqual(workoutsRoute({ section: 'yoga', tab: 'exercises' }),
+    { section: 'yoga', kind: 'strength', ex: null, tab: 'exercises' });
+  assert.deepEqual(workoutsRoute(null), { section: null, kind: 'strength', ex: null, tab: 'workouts' });
   assert.equal(workoutsHash({ section: 'exercises', ex: 'plank' }, ['ex']), '#/workouts?section=exercises');
   assert.equal(workoutsHash({ ex: 'plank' }, ['ex']), '#/workouts');
   assert.equal(workoutsHash({ section: 'plans' }, ['section']), '#/workouts');
@@ -776,7 +780,8 @@ test('a double tap on Start or a play button starts once, and never says "Anothe
     assert.deepEqual(toasts, [], 'no "Another activity is running" over the player that just opened');
     workoutView.unmount();
     live = null;
-    workoutsView.mount(root, ctx, { query: {} });
+    // 3.0 (D46): the ready-made rows are on the Strength page (#/workouts?section=strength)
+    workoutsView.mount(root, ctx, { query: { section: 'strength' } });
     const play = dom.all(root).find((n) => n.dataset?.fk === 'play-strength-st-7min');
     play.click();
     play.click();
@@ -785,7 +790,7 @@ test('a double tap on Start or a play button starts once, and never says "Anothe
     assert.deepEqual(toasts, []);
     workoutsView.unmount();
     // a real refusal (another activity runs) still says so, and the next tap may try again
-    workoutsView.mount(root, ctx, { query: {} });
+    workoutsView.mount(root, ctx, { query: { section: 'strength' } });
     const other = dom.all(root).find((n) => n.dataset?.fk === 'play-strength-st-full-body');
     other.click();
     assert.deepEqual(toasts, [t('wt.busy')]);
@@ -821,7 +826,7 @@ test('the "Saved… in the Workouts menu" toast goes when that menu opens (over 
     workoutsView.mount(root, ctx, { query: {} });
     const menu = dom.all(root).find((n) => n.dataset?.fk === 'menu');
     menu.click();
-    assert.equal(sheets.at(-1).title, t('tab.workouts'), 'the ⋯ menu opened');
+    assert.equal(sheets.at(-1).title, t('tab.train'), 'the ⋯ menu opened');
     assert.equal(dismissed, 1, 'and the toast that pointed to it went');
     menu.click();
     assert.equal(dismissed, 1, 'once: nothing left to dismiss');

@@ -1438,3 +1438,17 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `outdoorTrack()` (the recorder's `s.lat` / `s.lon`) and `gpsStatus().fix` (now with lat / lon) at each tick; the
   Numbers · Map choice is `momentum.outdoorView`. If Momentum ever had many riders, the tile host would move to a
   provider with a key (the URL is one constant). UX §7.54, §9.52.
+- **D46 Train is the start page; History and Progress are one page (3.0; amends D39).** The rider asked on 8 Dec 2026
+  for a relayout now that Momentum is multi-purpose. Three tabs (`TABS`: Train `#/workouts` · Progress `#/progress` ·
+  Settings), the same without the bike; `parseRoute('')` and unknown addresses give `#/workouts`, `redirectFor()`
+  sends `#/history` to `#/progress` (query kept), `parentHash()` sends the Bike page and tab roots to `#/workouts`.
+  Train (`views/workouts.js`) takes Ride home's app-wide cards (`js/ui/hub-cards.js`: what's new, recap, backup
+  reminder, install, the week card) and orders the rider's hierarchy: Today → Plans and challenges (this month's
+  challenges as rows, `challenge.js` `challengeRows`; friend challenges, `friend-challenge.js` `friendChallengeRows`)
+  → Sessions (▶ on each row) → Workouts in two families (Cardio: Bike, Outside; Body: the four `exercises.STYLES`,
+  each a page `?section=<kind>` that merges the 2.x Library, Exercises and My workouts of that kind,
+  `workouts-model.js` `workoutsOfKind`). Ride home becomes the Bike page (`#/ride`, its tab Train): a top bar, no
+  greeting, no Up next. Progress is `views/history.js` with `progress.js` cards at its top (`mountProgressCards`) and
+  links to the stats pages (`#/stats?only=<section>`, `progress.js` `STAT_SECTIONS`; the route `stats`). The History
+  filter gains Outside (`HISTORY_TYPES` all · rides · outdoor · workouts; Workouts leaves outdoor out). Nothing in the
+  data changes. UX §3.5, §7.59, §9.53.

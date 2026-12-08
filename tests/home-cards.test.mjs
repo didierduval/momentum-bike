@@ -281,10 +281,10 @@ test('backupAllRides: Settings\' backup — the .json download, then the date (w
   assert.deepEqual(calls.map((c) => c[0]), ['export', 'file', 'toast'], 'the file is saved even if the date is not');
 });
 
-test('one backup flow: Ride home runs Settings\' backupAllRides(); nothing is duplicated', () => {
-  const home = read('js/ui/views/ride-home.js');
+test('one backup flow: Train runs Settings\' backupAllRides(); nothing is duplicated', () => {
+  const home = read('js/ui/hub-cards.js');   // 3.0 (D46): the reminder is on Train
   const settings = read('js/ui/views/settings.js');
-  assert.match(home, /import\('\.\/settings\.js'\)/);
+  assert.match(home, /import\('\.\/views\/settings\.js'\)/);
   assert.match(home, /backupAllRides\(ctx\)/);
   assert.doesNotMatch(home, /exportBackup|downloadText|backupFileName/);
   assert.equal(settings.match(/exportBackup\(/g)?.length, 1, 'Settings builds the backup in one place');
@@ -334,7 +334,11 @@ test('merge: with the bike connecting, connected or asleep the cards go after th
   const home = read('js/ui/views/ride-home.js');
   assert.match(home, /const COMPACT_KINDS = new Set\(\['connecting', 'ready', 'asleep'\]\);/);
   assert.match(home, /const cardsAnchor = \(\) => \(COMPACT_KINDS\.has\(s\.kind\) \? s\.card\.el : greetEl\);/);
-  assert.match(home, /placeCard\('recap', copy && buildRecap\(recap\.week, copy\), cardsAnchor\(\)\);/);
-  assert.match(home, /placeCard\('backup', copy && buildBackup\(copy\), cards\.recap \?\? cardsAnchor\(\)\);/);
+  // 3.0 (D46): the recap and the backup reminder are Train's now (js/ui/hub-cards.js); the Bike page places Today's plan
+  assert.match(home, /placeCard\('plan', m && buildPlanCard\(ctx, m, \{ track \}\), cardsAnchor\(\)\);/);
+  assert.doesNotMatch(home, /buildRecap|buildBackup|lastWeekRecap|backupReminder/);
   assert.match(home, /if \(kindChanged\) \{\n {6}renderWeek\(\);\n {6}moveCards\(\);\n {4}\}/, 'a state change moves them');
+  const hub = read('js/ui/hub-cards.js');
+  assert.match(hub, /lastWeekRecap\(st\.records, \{ weeklyMinutes: ctx\.settings\?\.goals\?\.weeklyMinutes \}\)/);
+  assert.match(hub, /backupReminder\(\{ rides: st\.records, lastBackupAt: ctx\.settings\?\.data\?\.lastBackupAt \?\? null,/);
 });
