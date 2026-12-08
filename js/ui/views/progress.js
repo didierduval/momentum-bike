@@ -33,6 +33,7 @@ import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-we
 import { HR_TREND_RULES, hrTrendModel, rideHrPoint } from '../../ride/hr-trend.js';   // 2.11.0 heart-rate trend
 import { outdoorRecords } from '../../outdoor/outdoor-records.js';   // 3.1 Outside records (D47)
 import { paceText, paceUnit } from '../outdoor-format.js';
+import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the day strip's planned days
 
 /** 3.0 (D46): the cards at the top of the Progress tab, above the month and the list. */
 export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal', 'streaks']);
@@ -485,6 +486,7 @@ class ProgressView {
   goalCard(rides, settings, now) {
     const { h } = this;
     const wp = weekProgress(rides, settings.goals?.weeklyMinutes, now);
+    const planned = plannedWeek(this.ctx, now);   // 3.2 (E2)
     const sl = strengthGoalLine(rides, settings, now);   // 2.1 (D38): the strength-days line, once a workout exists
     const ring = this.ctx.charts.ringSvg(132, 11);
     ring.update(Math.min(1, wp.minutes / wp.goal));
@@ -507,7 +509,8 @@ class ProgressView {
         h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onClick: () => this.openGoalEditor() },
           this.icon('edit'), t('prog.goal.edit'))),
       h('div', { class: 'daystrip', 'aria-hidden': 'true' }, wp.days.map((d, i) => h('span', {
-        class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout'] }, letters[i]))));
+        class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout',
+          !d.done && planned.has(d.date) && 'is-planned'] }, letters[i]))));
   }
 
   streaksCard(rides, settings, now) {

@@ -2572,6 +2572,7 @@ The Settings tab stays current.
 | | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
 | | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
+| | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
 | Sound, voice & alerts | Sounds | switch | | on | "Tones for rides and workouts." |
 | | Vibration | switch | | on | "Confirms taps. A phone in a holder may not feel it." |
 | | Spoken updates | switch | | off | "Uses your phone's voice." |
@@ -2723,7 +2724,8 @@ Three steps; `.onb__dots` shows progress; at first launch the onboarding title t
 without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
 (`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
 1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: bluetooth
-   "Connects to your bike over Bluetooth" · target "Goals and streaks that keep you going" · shield "Your rides
+   "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · target
+   "Goals and streaks that keep you going" · shield "Your rides
    stay on this phone — no account" · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
    demo bike, `profileSkipped = true`).
 2. **A little about you** ("So calories, zones and power fit you. Change it any time in Settings."):
@@ -5368,7 +5370,7 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **65 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 5 · Sound, voice & alerts
+- **66 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 7 · General 6 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength. Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
@@ -5929,6 +5931,33 @@ The rider's wish: outdoor workouts made like bike workouts.
   steps — and Add to my outdoor workouts (a new workout, a unique name, never replacing one; at 30, not added), then
   the Outside page with it. A shared plan or session carries its outdoor workouts in a pool `y` (ready-made by id,
   yours inline) and adds them to the friend's with it.
+
+### 7.61 Planned days, Do it again, ready-made sessions, Activities, the families' colours (3.2, ARCHITECTURE §10 D48)
+
+The five extras the rider took after 3.0's proposal (E2, E6, E7, E8, E12).
+
+- **Planned days (E2).** The week strips (Train's week card, the Bike page's, Progress's goal card) draw a day your
+  plans hold something on (`up-next.js` `plannedWeek()`: My plans' items that still stand, paused plans left out) with
+  a dashed outline until it is done; today keeps its own ring.
+- **Do it again (E7).** On Train after the week card, the last three different things you did (`js/ui/do-again.js`
+  `recentPicks()`: newest first, demo never; a strength, stretch, yoga or Pilates workout still there, a session of
+  yours (a part's `sid`), a bike workout or a ride, an outdoor workout or a walk, run or ride outside), each a row with
+  its icon, "Last: <day>" and ▶: the player, the session, the Bike page with the workout as the next ride, the Outside
+  page with the workout or the sport picked. Nothing to show: no section.
+- **Ready-made sessions (E6).** Train › Sessions › "Ready-made sessions" (`js/core/ready-sessions.js`, names
+  `rs.<id>.name`): Warm-up, ride 45, full stretch · Ride 30, core, stretch · Walk 20 and core · Easy run and yoga (the
+  Easy run 30 outdoor workout) · Full body and stretch; those with a bike part hidden without the bike. A sheet: ▶
+  starts one at once; + copies it into your sessions and opens its page.
+- **Activities (E8).** Settings › General › Activities ("All", "None" or the ones on): Bike, Outside, Strength,
+  Stretch, Yoga, Pilates, each a switch (`settings.activities.<kind>`, true unless off; the bike's is also Bike &
+  heart-rate strap's). Off: the kind's tile leaves Train (a family with none left loses its heading), its chip a kind's
+  page, its chip Add part, and Do it again; Create keeps Workout while one body kind is on. History keeps everything.
+  The welcome screen's first point names every kind ("Workouts at home, walks and runs outside, your bike").
+- **The families' colours (E12).** Cardio (the bike, outside) in the brand's colour, as rides always were; body
+  (strength, stretch, yoga, Pilates) in blue (`--fam-cardio`, `--fam-body`, `[data-fam]`): Train's tiles, Do it again,
+  a session's parts, History's rows (a ride's bike icon; a workout's kind icon: dumbbell, stretch, yoga, Pilates; an
+  outdoor activity's sport) and calendar (a walk, run or ride outside is a disc like a ride; a workout's square is
+  blue; the legend reads "Ride or outside" and "Workout").
 
 ## 8. Feedback events
 
@@ -6537,7 +6566,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.point1` / `.point2` / `.point3` | Connects to your bike over Bluetooth / Goals and streaks that keep you going / Everything stays on this phone — no account |
+| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Goals and streaks that keep you going / Everything stays on this phone — no account |
 | `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
 | `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
 | `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
@@ -7681,7 +7710,7 @@ The summary also reuses the ride summary's lines where the words are the same: `
 | `hist.month.activities` | Activities |
 | `hist.month.workouts` | Workouts |
 | `hist.month.reps` | Reps |
-| `hist.legend.ride` | Ride |
+| `hist.legend.ride` | Ride or outside |
 | `hist.legend.workout` | Workout |
 | `hist.week.totalsMixed` | [{rides} · ][{workouts} · ]{time}[ · {distance}] |
 | `hist.count.workouts` (`.one`) | {n} workouts (`.one`: 1 workout) |
@@ -8425,6 +8454,39 @@ Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60'
 | `ow.ow-tempo.name` | Tempo run 20 |
 | `ow.ow-km-repeats.name` | Kilometre repeats |
 | `ow.ow-ride-intervals.name` | Ride 3 × 5 min |
+
+### 9.55 Do it again, ready-made sessions, Activities (3.2)
+Keys `again.*`, `rs.*` and `act.*` (the 3.2 group at the end of `js/i18n/en.js`); `hist.legend.ride` (§9.25) and
+`onb.1.point1` changed. The words are §7.61's. FR *tu* (« À refaire », « Enchaînements tout prêts », « Activités »),
+DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
+
+| Key | English |
+|---|---|
+| `again.title` | Do it again |
+| `again.aria` | Start {name} again |
+| `again.last` | Last: {day} |
+| `again.ride` | Ride |
+| `rs.row` | Ready-made sessions |
+| `rs.rowSub` | {n} to start at once or make yours |
+| `rs.title` | Ready-made sessions |
+| `rs.copyAria` | Add {name} to my sessions |
+| `rs.copied` | {name} added to your sessions |
+| `rs.rs-ride-stretch.name` | Warm-up, ride 45, full stretch |
+| `rs.rs-ride-core.name` | Ride 30, core, stretch |
+| `rs.rs-walk-core.name` | Walk 20 and core |
+| `rs.rs-run-yoga.name` | Easy run and yoga |
+| `rs.rs-strength-stretch.name` | Full body and stretch |
+| `set.activities` | Activities |
+| `set.activities.help` | What you do: the others leave Train and the lists |
+| `act.lead` | Switch off what you don’t do. Its tile and its workouts leave Train and the pickers; your history keeps everything. |
+| `act.bike` | Bike |
+| `act.outdoor` | Outside |
+| `act.strength` | Strength |
+| `act.stretch` | Stretch |
+| `act.yoga` | Yoga |
+| `act.pilates` | Pilates |
+| `act.all` | All |
+| `act.none` | None |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

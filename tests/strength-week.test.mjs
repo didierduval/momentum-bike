@@ -280,7 +280,7 @@ test('the week card: "Strength · 1 of 2 days" once a strength workout exists; m
 test('the week card\'s markup: under the week\'s lines, before the streak line, in both layouts; its long-press', () => {
   const src = read('js/ui/views/ride-home.js');
   const week = src.slice(src.indexOf('const renderWeek = () => {'), src.indexOf('// ---- today card'));
-  assert.match(week, /weekModel\(s\.rides, \{ weeklyMinutes: ctx\.settings\?\.goals\?\.weeklyMinutes,\n\s+strengthDays: ctx\.settings\?\.goals\?\.strengthDays \}\)/);
+  assert.match(week, /weekModel\(s\.rides, \{ weeklyMinutes: ctx\.settings\?\.goals\?\.weeklyMinutes,\n\s+strengthDays: ctx\.settings\?\.goals\?\.strengthDays, planned: plannedWeek\(ctx\) \}\)/);   // 3.2 (E2)
   assert.match(week, /const strengthEl = m\.strength && h\('span', \{ class: 'week__sub', dataset: \{ metric: 'counting' \} \}, m\.strength\.text\);/);
   assert.match(week, /h\('span', \{ class: 'week__big' \}, m\.compact\), strengthEl, streakEl\)/, 'compact: under its one line');
   assert.match(week, /h\('span', \{ class: 'week__sub' \}, m\.sub\), strengthEl, streakEl\);/, 'full: after the sub-line');

@@ -32,6 +32,7 @@ import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-we
 import { baseLapRule, nextLapRule, sameLapRule } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { library as bikeLibraryOf } from '../../core/workouts.js';   // 3.0: the "Bike workouts" row's count
+import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the week strip's planned days
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -225,7 +226,8 @@ export function streakLine(st, week) {
  * @param {{ weeklyMinutes?: number, strengthDays?: number, now?: number, locale?: string }} [opts] strengthDays:
  *   settings.goals.strengthDays (missing: the default, 2)
  */
-export function weekModel(rides, { weeklyMinutes = 150, strengthDays, now = Date.now(), locale = DATE_LOCALE } = {}) {
+export function weekModel(rides, { weeklyMinutes = 150, strengthDays, now = Date.now(), locale = DATE_LOCALE,
+  planned = null } = {}) {
   const w = weekProgress(rides, weeklyMinutes, now);
   const st = streak(rides, now, { weeklyMinutes: w.goal });
   const letter = new Intl.DateTimeFormat(locale, { weekday: 'narrow' });
@@ -243,7 +245,8 @@ export function weekModel(rides, { weeklyMinutes = 150, strengthDays, now = Date
     streak: streakLine(st, w),
     days: w.days.map((d) => {
       const [y, m, day] = d.date.split('-').map(Number);
-      return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today, workout: d.workout === true };
+      return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today, workout: d.workout === true,
+        planned: !d.done && planned?.has?.(d.date) === true };   // 3.2 (E2): a plan holds something that day
     }),
     strength: sw && { days: sw.days, goal: sw.goal, met: sw.met,
       text: t(sw.met ? 'week.strength.done' : 'week.strength.line', { days: fmtInt(sw.days), n: fmtInt(sw.goal) }) },
@@ -537,7 +540,7 @@ function createHome(root, ctx, params) {
   const isCompact = () => s.mq?.matches === true || COMPACT_KINDS.has(s.kind);
   const renderWeek = () => {
     const m = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
-      strengthDays: ctx.settings?.goals?.strengthDays });
+      strengthDays: ctx.settings?.goals?.strengthDays, planned: plannedWeek(ctx) });
     const compact = isCompact();
     const key = JSON.stringify([m, compact]);
     if (key === s.weekKey) return;
@@ -562,7 +565,7 @@ function createHome(root, ctx, params) {
       },
     }, ringEl(m, compact), text, !compact && h('div', { class: 'daystrip', 'aria-hidden': 'true' },
       m.days.map((d) => h('span', { class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today',
-        d.workout && 'has-workout'] }, d.letter))));
+        d.workout && 'has-workout', d.planned && 'is-planned'] }, d.letter))));
     swapEl(weekEl, el);
     weekEl = el;
   };

@@ -30,7 +30,8 @@ const V2_DEFAULTS = {
   profileSkipped: false,
   units: 'metric',
   language: 'auto',
-  activities: { bike: true },   // 2.3.1 workouts only (PLAN §1.4 H3)
+  // 2.3.1 workouts only (PLAN §1.4 H3); 3.2 every kind of activity (ARCHITECTURE §10 D48)
+  activities: { bike: true, outdoor: true, strength: true, stretch: true, yoga: true, pilates: true },
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null, maxHr: null, restHr: null, hrZoneMethod: 'max',
@@ -91,7 +92,8 @@ test('mergeSettings: garbage in → fresh, mutable defaults', () => {
 
 test('mergeSettings: a valid v2 object round-trips unchanged', () => {
   const custom = {
-    version: 2, onboarded: true, profileSkipped: true, units: 'imperial', language: 'de', activities: { bike: false },
+    version: 2, onboarded: true, profileSkipped: true, units: 'imperial', language: 'de',
+    activities: { bike: false, outdoor: true, strength: true, stretch: false, yoga: true, pilates: true },
     profile: {
       name: 'Alex', weightKg: 78.5, heightCm: 181, birthYear: 1981, sex: 'female', ftp: 175,
       ftpSource: 'suggested', ftpSetAt: 1_764_000_000_000, maxHr: 182, restHr: 52, hrZoneMethod: 'hrr',

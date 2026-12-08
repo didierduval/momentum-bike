@@ -40,8 +40,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 2.2 (UX §7.41): the UI language — 'auto' follows the phone (French or German, else English); mirrored into
   // localStorage `momentum.lang` by js/app.js for the next launch's first paint (js/i18n/locale.js)
   language: 'auto',
-  // 2.3.1 (PLAN §1.4 H3): bike false = Momentum for workouts only (no Ride tab, no bike connection at launch)
-  activities: { bike: true },
+  // 2.3.1 (PLAN §1.4 H3): bike false = Momentum for workouts only (no Ride tab, no bike connection at launch);
+  // 3.2 (D48): every kind of activity — off hides it on Train and in the pickers (the history keeps it)
+  activities: { bike: true, outdoor: true, strength: true, stretch: true, yoga: true, pilates: true },
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null,
@@ -216,7 +217,7 @@ function buildSettings(src, nowYear) {
     profileSkipped: bool(src.profileSkipped, D.profileSkipped),
     units,
     language: oneOf(src.language, OPTIONS.language, D.language),
-    activities: { bike: bool(asObject(src.activities).bike, D.activities.bike) },
+    activities: Object.fromEntries(ACTIVITY_KINDS.map((k) => [k, bool(asObject(src.activities)[k], D.activities[k])])),
     profile: buildProfile(asObject(src.profile), nowYear),
     goals: buildGoals(asObject(src.goals), units),
     ride: buildRide(asObject(src.ride)),
@@ -614,6 +615,18 @@ export function ageFromBirthYear(birthYear, nowYear = currentYear()) {
   if (!isNum(birthYear) || !isNum(nowYear)) return null;
   const age = Math.round(nowYear) - Math.round(birthYear);
   return age >= 0 ? age : null;
+}
+
+/** 3.2 (D48): the kinds of activity the rider may switch off (settings.activities), in Train's order. */
+export const ACTIVITY_KINDS = Object.freeze(['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']);
+
+/**
+ * Whether the rider does a kind of activity (settings.activities[kind], true unless switched off).
+ * @param {object|null|undefined} settings
+ * @param {string} kind one of ACTIVITY_KINDS
+ */
+export function activityOn(settings, kind) {
+  return settings?.activities?.[kind] !== false;
 }
 
 /**

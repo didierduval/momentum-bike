@@ -54,6 +54,10 @@ import { styleOf } from '../../core/exercises.js';
 import { challengeRows } from '../challenge.js';   // 3.0 this month's challenges on Train
 import { createHubCards } from '../hub-cards.js';   // 3.0 the app-wide cards, Ride home's until 2.18
 import { greetDate, greetingText } from './ride-home.js';   // 3.0 the greeting, Ride home's until 2.18
+import { activityOn } from '../../core/settings.js';   // 3.2 (E8) the activities you do
+import { createDoAgain, STYLE_ICON } from '../do-again.js';   // 3.2 (E7) Do it again
+import { readySessions } from '../../core/ready-sessions.js';   // 3.2 (E6) ready-made sessions
+import { putCombo, newCombo } from '../../core/combo.js';
 
 /** The editor's address for a new strength workout (UX §5.15). */
 export const NEW_STRENGTH = '#/edit/new?kind=strength';
@@ -145,6 +149,7 @@ class WorkoutsView {
     this.comboCard = this.upNext ? createComboCard(ctx, { where: 'workouts' }) : null;
     // 3.0: Train's app-wide cards and the records its week card and challenge rows read
     this.hub = this.upNext ? createHubCards(ctx) : null;
+    this.again = this.hub ? createDoAgain(ctx) : null;   // 3.2 (E7)
     this.records = null;
     // 2.1: a visit no longer closes Ride home's what's-new card (only its ✕ and Show me do): 2.0's card pointed only
     // to this tab, 2.1's also tells of Settings' nine pages, and an update that lands here would lose it unseen
@@ -386,6 +391,10 @@ class WorkoutsView {
     if (this.hub) parts.push(this.hub.cards);   // what's new, last week's recap, the backup reminder, install
     if (this.upNext) parts.push(this.upNext.el);   // Today
     if (this.hub) parts.push(this.hub.week);
+    if (this.again) {   // 3.2 (E7): the last three things done, each one tap away (settings may have changed)
+      if (this.records) this.again.update(this.records);
+      parts.push(this.again.el);
+    }
     parts.push(this.plansSection(), this.sessions(), this.kindsSection());
     this.body.replaceChildren(...parts.filter(Boolean));
   }
@@ -401,6 +410,7 @@ class WorkoutsView {
     if (!this.alive) return;
     this.records = Array.isArray(list) ? list : [];
     this.hub?.update(this.records);
+    this.again?.update(this.records);
     this.redraw();
   }
 
@@ -464,13 +474,15 @@ class WorkoutsView {
     h('span', { class: 'hub-tile__ic', 'aria-hidden': 'true' }, this.icon(iconName)),
     h('span', { class: 'hub-tile__title' }, title),
     h('span', { class: 'hub-tile__sub' }, sub));
+    // 3.2 (E8): only the activities you do (Settings › General › Activities)
     const cardio = [
-      ctx.settings?.activities?.bike !== false
+      activityOn(ctx.settings, 'bike')
         && tile('kind-bike', 'bike', t('train.kind.bike'), this.bikeStatus(), '#/ride', 'cardio'),
-      tile('kind-outdoor', 'route', t('train.kind.outdoor'), t('train.kind.outdoorSub'), '#/outdoor', 'cardio'),
+      activityOn(ctx.settings, 'outdoor')
+        && tile('kind-outdoor', 'route', t('train.kind.outdoor'), t('train.kind.outdoorSub'), '#/outdoor', 'cardio'),
     ].filter(Boolean);
-    const body = BODY_KINDS.map((k) => tile(`kind-${k}`, KIND_ICONS[k], t(`train.kind.${k}`),
-      t('train.kind.count', { n: counts[k] }), `#/workouts?section=${k}`, 'body'));
+    const body = BODY_KINDS.filter((k) => activityOn(ctx.settings, k)).map((k) => tile(`kind-${k}`, KIND_ICONS[k],
+      t(`train.kind.${k}`), t('train.kind.count', { n: counts[k] }), `#/workouts?section=${k}`, 'body'));
     const all = this.catalogue();
     const figs = h('span', { class: 'wt-figs', 'aria-hidden': 'true' },
       all.map((x) => x?.fig).filter((f) => typeof f === 'string').slice(0, 6)
@@ -478,10 +490,10 @@ class WorkoutsView {
         .map((svg) => h('span', { class: 'wt-figs__one' }, svg)));
     return h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-kinds' },
       this.sectionHead('train.workouts', 'wt-kinds'),
-      h('h3', { class: 'hub-family' }, t('train.cardio')),
-      h('div', { class: 'hub-tiles' }, cardio),
-      h('h3', { class: 'hub-family' }, t('train.body')),
-      h('div', { class: 'hub-tiles' }, body),
+      cardio.length > 0 && h('h3', { class: 'hub-family' }, t('train.cardio')),
+      cardio.length > 0 && h('div', { class: 'hub-tiles' }, cardio),
+      body.length > 0 && h('h3', { class: 'hub-family' }, t('train.body')),
+      body.length > 0 && h('div', { class: 'hub-tiles' }, body),
       h('div', { class: 'list' }, this.navRow({ fk: 'exercises', lead: figs,
         title: t('train.allExercises', { n: all.length }), sub: t('train.allExercisesSub'),
         onClick: () => ctx.router.go('#/workouts?section=exercises') })));
@@ -517,7 +529,58 @@ class WorkoutsView {
         : h('p', { class: 'wt-empty' }, t(this.ctx.settings?.activities?.bike === false ? 'combo.emptyListNoBike'
           : 'combo.emptyList')),
       h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'new-combo' },
-        onClick: () => createCombo(this.ctx) }, this.icon('plus'), t('combo.new')));
+        onClick: () => createCombo(this.ctx) }, this.icon('plus'), t('combo.new')),
+      // 3.2 (E6): the ready-made sessions, started at once or copied into yours
+      h('div', { class: 'list' }, this.navRow({ fk: 'ready-sessions', lead: this.thumb([], 'route'),
+        title: t('rs.row'), sub: t('rs.rowSub', { n: readySessions({ bikeOn: activityOn(this.ctx.settings, 'bike') }).length }),
+        onClick: () => this.openReadySessions() })));
+  }
+
+  /** 3.2 (E6): the ready-made sessions — ▶ starts one, + makes it yours (then its page opens). */
+  openReadySessions() {
+    const { h } = this;
+    const ctx = this.ctx;
+    let close = () => {};
+    const list = readySessions({ bikeOn: activityOn(ctx.settings, 'bike') }).map((s) => ({ ...s, name: t(s.name),
+      parts: s.parts.map((p) => ({ ...p })) }));
+    const start = (s) => {
+      if (activityOf(ctx) && ctx.combo?.active !== true) {
+        ctx.ui?.toast?.(t('wt.busy'), { kind: 'warn' });
+        return;
+      }
+      close('done');
+      ctx.combo?.start?.(s);
+    };
+    const copy = async (s) => {
+      let made = null;
+      try {
+        await ctx.library.update((l) => {
+          const own = l.combos ?? [];
+          made = newCombo({ now: Date.now(), name: s.name, parts: s.parts, taken: own.map((c) => c?.id),
+            names: own.map((c) => c?.name).filter((n) => typeof n === 'string') });
+          const r = made ? putCombo(own, made) : { saved: false };
+          if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
+          l.combos = r.list;
+        });
+      } catch (err) {
+        console.warn('[train] ready session not copied', err);
+        ctx.ui?.toast?.(t(err?.code === 'full' ? 'combo.full' : 'err.generic'), { kind: 'error' });
+        return;
+      }
+      close('done');
+      ctx.ui?.toast?.(t('rs.copied', { name: made.name }), { icon: 'check' });
+      ctx.router.go(`#/combo/${encodeURIComponent(made.id)}`);
+    };
+    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list rs-list' }, list.map((s) => h('div', {
+      class: 'list-row wt-row', dataset: { id: s.id } },
+    h('div', { class: 'wt-row__main rs-row__main' }, this.thumb([], 'route'),
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title wt-row__title' }, s.name),
+        h('span', { class: 'list-row__sub wt-row__meta' }, comboSub(ctx, s)))),
+    h('button', { class: 'icon-btn icon-btn--soft', type: 'button', 'aria-label': t('rs.copyAria', { name: s.name }),
+      dataset: { fk: `rs-copy-${s.id}` }, onClick: () => copy(s) }, this.icon('plus')),
+    h('button', { class: 'icon-btn icon-btn--soft wt-row__play', type: 'button', 'aria-label': t('train.startSession',
+      { name: s.name }), dataset: { fk: `rs-play-${s.id}` }, onClick: () => start(s) }, this.icon('play', 'ic--fill'))))),
+    { title: t('rs.title'), cls: 'sheet--wt-menu' }));
   }
 
   // ---- 3.0: a kind's page (Strength, Stretch, Yoga, Pilates) ----
@@ -531,7 +594,8 @@ class WorkoutsView {
     const exercises = this.catalogue().filter((x) => styleOf(x) === kind).length;
     return [
       h('div', { class: 'chips wt-chips hub-kinds', role: 'group', 'aria-label': t('train.kindsAria') },
-        BODY_KINDS.map((k) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(k === kind),
+        BODY_KINDS.filter((k) => k === kind || activityOn(ctx.settings, k)).map((k) => h('button', { class: 'chip',
+          type: 'button', 'aria-pressed': String(k === kind),
           dataset: { fk: `kind-${k}` }, onClick: () => {
             if (k !== kind) go(tab === 'exercises' ? { section: k, tab } : { section: k });
           } }, t(`train.kind.${k}`)))),
@@ -833,8 +897,8 @@ class WorkoutsView {
       row('new-challenge', 'trophy', 'train.create.challenge', 'train.create.challengeSub',
         () => this.track(openChallengeSheet(ctx))),
       row('new-combo', 'route', 'train.create.session', 'train.create.sessionSub', () => createCombo(ctx)),
-      row('new-strength', 'dumbbell', 'train.create.workout', full ? 'sed.full' : 'train.create.workoutSub',
-        () => ctx.router.go(NEW_STRENGTH), full),
+      BODY_KINDS.some((k) => activityOn(ctx.settings, k)) && row('new-strength', 'dumbbell', 'train.create.workout',
+        full ? 'sed.full' : 'train.create.workoutSub', () => ctx.router.go(NEW_STRENGTH), full),
       ctx.settings?.activities?.bike !== false && row('new-bike', 'workout', 'sed.new.bike', 'sed.new.bikeSub',
         () => this.track(openMyWorkouts(ctx, { startNew: true }))),
       row('new-exercise', 'edit', 'train.create.exercise', 'train.create.exerciseSub',

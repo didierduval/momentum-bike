@@ -12,7 +12,8 @@ import { DATE_LOCALE } from '../core/format.js';
 import { STRENGTH_LIBRARY, strengthWorkoutById } from '../core/strength-library.js';
 import { library as bikeLibraryOf, libraryWorkout, workoutGoal } from '../core/workouts.js';
 import {
-  RIDE_MINUTES, comingUp, dayNum, itemValue, newPlan, nthOfMonth, putPlan, upNext, weekToPlan, weekdayOfKey,
+  RIDE_MINUTES, addDays, comingUp, dayNum, itemValue, itemsOn, mondayOf, newPlan, nthOfMonth, putPlan, upNext, weekToPlan,
+  weekdayOfKey,
 } from '../core/my-plans.js';
 import { dayKeyOf } from '../core/activity.js';
 import { STYLES, styleOfWorkout } from '../core/exercises.js';   // 2.16.0: workouts grouped by kind
@@ -53,6 +54,26 @@ export function planLookups(ctx) {
     outdoor: (id) => outdoorWorkoutById(id, lib),   // 3.1 an outdoor workout (yours, then the ready-made ones)
     bikeOn: bikeOn(ctx),
   };
+}
+
+/**
+ * 3.2 (E2, D48): the days of this week (Monday first) your plans hold something on — the week strips draw them dashed
+ * until done. Paused plans and items that no longer stand are left out.
+ * @param {object} ctx
+ * @param {number} [now]
+ * @returns {Set<string>} day keys ('YYYY-MM-DD')
+ */
+export function plannedWeek(ctx, now = Date.now()) {
+  const out = new Set();
+  const plans = plansOf(ctx);
+  if (!plans.length) return out;
+  const lookups = planLookups(ctx);
+  const monday = dayKeyOf(mondayOf(now));
+  for (let i = 0; i < 7; i += 1) {
+    const key = addDays(monday, i);
+    if (key && itemsOn(plans, key, lookups).length) out.add(key);
+  }
+  return out;
 }
 
 /**

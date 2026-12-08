@@ -30,6 +30,7 @@ import { itemOfValue, itemValue } from '../../core/my-plans.js';
 import { bikeChoices, bikeOn, strengthChoices } from '../up-next.js';
 import { combosOf, estimateText, partIcon, partKind, partMeta, partName, statusOf } from '../combo-run.js';
 import { outdoorWorkoutList, outdoorWorkoutTotals } from '../../core/outdoor-workouts.js';   // 3.1 outdoor workouts
+import { activityOn } from '../../core/settings.js';   // 3.2 (E8) the activities you do
 import { outdoorWorkoutName } from '../outdoor-workout-words.js';
 
 let current = null;
@@ -43,6 +44,12 @@ const WORKOUT_KINDS = new Set(['strength', 'stretch', 'yoga', 'pilates']);
 /** The times an outdoor part offers, in minutes (the default 30). */
 const OUTDOOR_MINUTES = Object.freeze([10, 15, 20, 30, 45, 60, 90, 120]);
 const OUTDOOR_DEFAULT_MIN = 30;
+
+/** 3.2 (E12): an icon in its family's colour (cardio: the bike and outside; body: the strength-engine kinds). */
+const famIcon = (el, fam) => {
+  if (el?.dataset) el.dataset.fam = fam;
+  return el;
+};
 
 /** The outdoor sport last used on #/outdoor (views/outdoor.js keeps it), else a walk. */
 function lastSport() {
@@ -118,7 +125,7 @@ class ComboView {
     h('button', { class: 'combo-part__open', type: 'button', dataset: { fk: `combo-open-${i}` },
       onClick: () => this.editPart(i) },
     h('span', { class: 'combo-part__n u-num', 'aria-hidden': 'true' }, String(i + 1)),
-    this.icon(partIcon(p), 'list-row__ic'),
+    famIcon(this.icon(partIcon(p), 'list-row__ic'), p.kind === 'strength' ? 'body' : 'cardio'),   // 3.2 (E12)
     h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, p.blocked === 'gone' ? t('combo.gone') : this.nameOf(p)),
       h('span', { class: ['list-row__sub', p.blocked && 'combo-part__warn'] }, partMeta(ctx, p)))),
@@ -395,7 +402,9 @@ class ComboView {
     const live = editing ? statusOf(ctx, this.combo()).parts[index] ?? null : null;
     if (editing && !live) return null;
     const now = live?.part ?? null;   // the part as it stands (editing)
-    const kinds = ADD_KINDS.filter((k) => k !== 'bike' || bikeOn(ctx));
+    // 3.2 (E8): only the activities you do (and the part's own kind when changing it)
+    const kinds = ADD_KINDS.filter((k) => (k !== 'bike' || bikeOn(ctx)) && (activityOn(ctx.settings, k)
+      || (live && partKind(live) === k)));
     const nowKind = live && live.blocked !== 'gone' ? partKind(live) : null;
     let kind = nowKind && kinds.includes(nowKind) ? nowKind : kinds.includes(this.addKind) ? this.addKind : kinds[0];
     const workouts = strengthChoices(ctx);

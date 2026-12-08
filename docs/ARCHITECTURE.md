@@ -1327,7 +1327,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 65 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert), every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 66 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1463,3 +1463,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   outdoor-records.js` (from summaries and splits) on `#/stats?only=outdoor`. 3.1.1: share kind 'o' (share-model.js
   outdoorEnvelope / sharedOutdoorWorkout: a ready-made one by id, yours as name, sport and steps, `myo-` ids guarded),
   and the pool `d.y` of a plan or session envelope (entries `{ t: 'y', i }`, parts `{ t: 'o', …, i }`). UX §7.60, §9.54.
+- **D48 Planned days, Do it again, ready-made sessions, Activities, the families' colours (3.2).** The week strips mark
+  the days My plans hold something on (`up-next.js` `plannedWeek()`; weekModel's `planned`). Train's Do it again
+  (`js/ui/do-again.js`: the last three different activities from the records, started again with one tap). Ready-made
+  sessions (`js/core/ready-sessions.js`, 'rs-…' ids, started as they are or copied with `newCombo`). `settings.
+  activities` holds every kind (`ACTIVITY_KINDS`: bike, outdoor, strength, stretch, yoga, pilates; `activityOn()`), set
+  in Settings › General › Activities (66 rows); a kind off leaves Train, the kind chips, Add part and Do it again,
+  never the history. One colour per family (cardio: the brand's; body: blue) through `[data-fam]`; History's calendar
+  draws an outdoor or timed-cardio day as a disc (`calendarCells().cardio`). UX §7.61, §9.55.

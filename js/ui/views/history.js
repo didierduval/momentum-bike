@@ -14,7 +14,8 @@
 import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
-import { isDemo, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { isCardio, isDemo, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { styleOfWorkout } from '../../core/exercises.js';   // 3.2 (E12) a workout's kind, for its icon
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
@@ -37,6 +38,9 @@ const HIGHLIGHT_MS = 1000;          // calendar tap → the ride row is highligh
 const SCROLL_SETTLE_MS = 450;       // smooth scroll time before the highlight starts counting
 const MEMORY_MS = 10 * 60 * 1000;   // back from a ride detail within 10 min → same month, rows and scroll
 const BADGE = { pr: ['badge--pr', 'hist.pr'], goal: ['badge--goal', 'hist.goal'], demo: ['badge--demo', 'hist.demo'] };
+
+/** 3.2 (E12): each strength-engine kind's icon. */
+const FAM_STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch', yoga: 'yoga', pilates: 'pilates' });
 
 /**
  * The History filters (2.0, `?type=`): every record, rides, every other kind ("Workouts"). 3.0 (D46): rides are
@@ -167,7 +171,7 @@ export function weekTotalsText(w, units = 'metric') {
  */
 export function workoutRowModel(record, units = 'metric') {
   if (record?.kind === 'outdoor') {   // 2.13.0: "Morning walk", "07:30 · 42:10 · 3.42 km", the distance (D43)
-    return { ...outdoorRowModel(record, units), badges: [], strength: false };
+    return { ...outdoorRowModel(record, units), badges: [], strength: false, fam: 'cardio' };
   }
   const s = record?.summary && typeof record.summary === 'object' ? record.summary : {};
   const strength = isStrength(record);
@@ -189,6 +193,9 @@ export function workoutRowModel(record, units = 'metric') {
     // a completed workout is the usual case: its GOAL badge shows on the detail, never in the list (UX §5.5)
     badges: strengthBadges(record).filter((b) => b !== 'goal'),
     strength,
+    // 3.2 (E12): its kind's icon (strength, stretch, yoga, Pilates) in the body family's colour; timed cardio: cardio
+    icon: strength ? FAM_STYLE_ICON[styleOfWorkout(record?.strength?.workout)] : null,
+    fam: strength ? 'body' : isCardio(record) ? 'cardio' : null,
   };
 }
 
@@ -254,9 +261,11 @@ export function calendarCells(monthMs, rides, now = Date.now()) {
     const out = d.getMonth() !== first.getMonth();
     const list = out ? [] : byDay.get(key) ?? [];
     const ride = list.some((r) => isRide(r) && !isDemoRide(r));
-    const workout = list.some((r) => !isRide(r) && !isDemoRide(r));
+    // 3.2 (E12): a walk, run or ride outside (and timed cardio) is cardio, as a ride: a disc; the rest a square
+    const cardio = list.some((r) => (isOutdoor(r) || isCardio(r)) && !isDemoRide(r));
+    const workout = list.some((r) => !isRide(r) && !isOutdoor(r) && !isCardio(r) && !isDemoRide(r));
     cells.push({ ms: d.getTime(), key, day: d.getDate(), out, today: key === todayKey, future: key > todayKey,
-      ride, workout, demo: !ride && !workout && list.length > 0, rideIds: list.map((r) => r.id),
+      ride, cardio, workout, demo: !ride && !cardio && !workout && list.length > 0, rideIds: list.map((r) => r.id),
       rides: list.filter((r) => isRide(r)).length, workouts: list.filter((r) => isStrength(r)).length,
       others: list.filter((r) => !isRide(r) && !isStrength(r)).length });
   }
@@ -455,6 +464,12 @@ const round3 = (v) => Math.round(v * 1000) / 1000;
 // ---- files (exports and backup) -------------------------------------------------------------------------
 
 /** Save text as a file through a temporary download link. */
+/** 3.2 (E12): an icon in its family's colour (css/workouts.css [data-fam]). */
+function famOf(el, fam) {
+  if (fam && el?.dataset) el.dataset.fam = fam;
+  return el;
+}
+
 function download({ text, name, type }) {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
@@ -724,7 +739,8 @@ class HistoryView {
       trend && h('p', { class: 'month__trend' }, this.icon(trend.dir === 'up' ? 'arrow-up' : 'arrow-down'),
         t('hist.month.trend', { pct: trend.pct, month: monthNameFmt.format(prev) })),
       this.calendar(m0, now),
-      this.type === 'all' && kindsPresent(this.rides).both && this.legend());
+      // 3.2 (E12): the disc (a ride or outside) and the square (a workout), once the month can hold both
+      this.type === 'all' && ((k) => (k.rides || k.outdoor) && k.workouts)(kindsPresent(this.rides)) && this.legend());
   }
 
   /** 2.0: the two drawn marks and their words (shape and word, never colour alone; UX §5.5). */
@@ -743,7 +759,7 @@ class HistoryView {
       letters.map((l) => h('span', { class: 'cal__dow', 'aria-hidden': 'true' }, l)),
       cells.map((c) => {
         if (c.out) return h('span', { class: 'cal__day is-out', 'aria-hidden': 'true' });
-        const cls = ['cal__day', c.ride && 'has-ride', c.workout && 'has-workout', c.demo && 'has-demo',
+        const cls = ['cal__day', c.ride && 'has-ride', c.cardio && 'has-cardio', c.workout && 'has-workout', c.demo && 'has-demo',
           c.today && 'is-today', c.future && 'is-future'];
         if (!c.rideIds.length) return h('span', { class: cls, 'aria-hidden': 'true' }, String(c.day));
         const label = [dayLabel(c.ms, now), c.rides > 0 && t('unit.rides', { n: c.rides }),
@@ -837,8 +853,8 @@ class HistoryView {
     h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
       h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
     h('span', { class: 'ride-row__main' },
-      h('span', { class: 'ride-row__name' }, this.icon(m.icon ?? (m.strength ? 'dumbbell' : 'clock'), 'ride-row__kind'),
-        h('span', null, m.name), m.badges.map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
+      h('span', { class: 'ride-row__name' }, famOf(this.icon(m.icon ?? (m.strength ? 'dumbbell' : 'clock'), 'ride-row__kind'),
+        m.fam), h('span', null, m.name), m.badges.map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
       h('span', { class: 'ride-row__meta' }, m.meta)),
     h('span', { class: 'ride-row__kpi' },
       m.kpi && h('span', { class: 'ride-row__kpi-main' }, m.kpi),
@@ -856,7 +872,8 @@ class HistoryView {
       h('span', { class: 'ride-row__date' }, h('span', { class: 'ride-row__dow' }, weekdayFmt.format(date)),
         h('span', { class: 'ride-row__dom' }, String(date.getDate()))),
       h('span', { class: 'ride-row__main' },
-        h('span', { class: 'ride-row__name' }, h('span', null, displayName(ride)),
+        h('span', { class: 'ride-row__name' }, famOf(this.icon('bike', 'ride-row__kind'), 'cardio'),   // 3.2 (E12)
+          h('span', null, displayName(ride)),
           rideBadges(ride).map((b) => h('span', { class: ['badge', BADGE[b][0]] }, t(BADGE[b][1])))),
         // non-breaking spaces inside each part: a narrow row wraps the line at the " · " only, never "13.35 / km"
         h('span', { class: 'ride-row__meta' }, t('hist.row.meta', {

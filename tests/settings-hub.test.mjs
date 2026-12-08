@@ -57,11 +57,11 @@ test('nine pages in the hub\'s order, each with its key, icon (in the sprite) an
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 65 in all, no row twice (8 · 3 · 9 · 7 · 5 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 5, 11, 11, 6, 5]);
+test('at most 11 rows a page, 66 in all, no row twice (8 · 3 · 9 · 7 · 6 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 7, 6, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 65);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
-  // 2.11.0 Heart-rate alert
+  assert.equal(all.length, 66);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  // 2.11.0 Heart-rate alert; 3.2 General › Activities
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -83,10 +83,10 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
     assert.equal(n, MOVED_TO_WORKOUTS.includes(id) ? 0 : 1, id);
   }
   const added = placed.filter((id) => !rows15.includes(id));
-  assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr'].sort(),
+  assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
-    + '2.11.0 one');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 5);
+    + '2.11.0 one; 3.2 one (General › Activities)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 6);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {

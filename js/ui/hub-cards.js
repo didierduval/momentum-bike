@@ -13,6 +13,7 @@ import {
 } from './home-cards.js';
 import { mountWhatsNew } from './whats-new.js';
 import { installEligible, readUi, ringEl, weekModel, writeUi } from './views/ride-home.js';
+import { plannedWeek } from './up-next.js';   // 3.2 (E2): the planned days of the week
 
 /** The live activity's kind (ctx.activity()), or null. */
 function activityOf(ctx) {
@@ -162,7 +163,7 @@ export function createHubCards(ctx) {
   const renderWeek = () => {
     if (!st.records) return;
     const m = weekModel(st.records, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
-      strengthDays: ctx.settings?.goals?.strengthDays });
+      strengthDays: ctx.settings?.goals?.strengthDays, planned: plannedWeek(ctx) });
     const key = JSON.stringify(m);
     if (key === st.weekKey) return;
     st.weekKey = key;
@@ -183,7 +184,8 @@ export function createHubCards(ctx) {
       m.strength && h('span', { class: 'week__sub', dataset: { metric: 'counting' } }, m.strength.text),
       h('span', { class: 'week__sub hub-week__streak' }, m.streak.title, m.streak.sub && ` · ${m.streak.sub}`)),
     h('div', { class: 'daystrip', 'aria-hidden': 'true' }, m.days.map((d) => h('span', {
-      class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout'] }, d.letter)))));
+      class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout',
+        d.planned && 'is-planned'] }, d.letter)))));
     if (had) week.querySelector('.week')?.focus?.({ preventScroll: true });
   };
 

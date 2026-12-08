@@ -10,6 +10,7 @@
 // tests. All copy lives in js/i18n/en.js (D10, D40).
 
 import { h, icon } from '../dom.js';
+import { ACTIVITY_KINDS, activityOn } from '../../core/settings.js';   // 3.2 (E8) the activities you do
 import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-alert.js';
 import { t } from '../strings.js';
 import { phoneLang } from '../../i18n/locale.js';
@@ -75,6 +76,17 @@ export const HUB_PAGES = Object.freeze([
   Object.freeze({ key: 'about', icon: 'help' }),
 ]);
 
+/**
+ * 3.2 (E8): General › Activities' value — "All", "None", or the ones you do ("Bike, Outside, Strength").
+ * @param {object|null|undefined} activities settings.activities
+ */
+export function activitiesValueText(activities) {
+  const on = ACTIVITY_KINDS.filter((k) => activities?.[k] !== false);
+  if (on.length === ACTIVITY_KINDS.length) return t('act.all');
+  if (!on.length) return t('act.none');
+  return on.map((k) => t(`act.${k}`)).join(', ');
+}
+
 /** The `?section=` keys of the nine pages. */
 export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
 
@@ -102,7 +114,7 @@ export const PAGE_LISTS = Object.freeze({
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
   strength: [[null, ['restSet', 'prepSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
-  general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen']]],
+  general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen', 'activities']]],   // 3.2 (E8) Activities
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
   devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
@@ -1123,6 +1135,24 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
+  /** 3.2 (E8, D48): General › Activities — a switch per kind (the bike's is Bike & heart-rate strap's too). */
+  const openActivitiesSheet = () => {
+    const rows = ACTIVITY_KINDS.map((k) => {
+      const sw = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(activityOn(S(), k)),
+        'aria-label': t(`act.${k}`), dataset: { fk: `act-${k}` }, onClick: () => {
+          const on = !activityOn(S(), k);
+          sw.setAttribute('aria-checked', String(on));
+          save({ activities: { [k]: on } });
+        } }, h('span', { class: 'switch__thumb' }));
+      const row = h('div', { class: 'list-row list-row--static' },
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(`act.${k}`))), sw);
+      row.addEventListener('click', (e) => { if (!sw.contains(e.target)) sw.click(); });
+      return row;
+    });
+    openSheet(h('div', { class: 'act-sheet' }, h('p', { class: 'set-lead' }, t('act.lead')), h('div', { class: 'list' }, rows)),
+      { title: t('set.activities') });
+  };
+
   /** 2.1 (PLAN §5, D38): Goals › Strength days a week, 0–7; 0 reads "Off". */
   const openStrengthDaysSheet = () => {
     openStepperSheet({
@@ -2018,6 +2048,9 @@ function createSettings(root, ctx, params, deps) {
     // Bike rides
     ftp: () => navRow({ onClick: openFtpSheet, render: () => ({ title: t('set.you.ftp'), sub: t('set.you.ftp.help'),
       value: ftpValueText(S().profile) }) }),
+    // 3.2 (E8, D48): the activities you do — off hides a kind on Train and in the pickers (History keeps it)
+    activities: () => navRow({ onClick: openActivitiesSheet, render: () => ({ title: t('set.activities'), sub: t('set.activities.help'),
+      value: activitiesValueText(S().activities) }) }),
     // 2.3.1 (H3): off = Momentum for workouts only (no Ride tab, no bike at launch)
     useBike: () => switchRow({ render: () => ({ title: t('set.nobike.row'), sub: t('set.nobike.row.help'),
       checked: S().activities?.bike !== false }), onToggle: (on) => save({ activities: { bike: on } }) }),

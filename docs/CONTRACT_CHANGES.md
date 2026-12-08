@@ -40,7 +40,9 @@ export const DEFAULT_SETTINGS = {
   profileSkipped: false,                        // NEW  onboarding skipped → first summary shows the profile nudge
   units: 'metric',                              //      'metric' | 'imperial'
   language: 'auto',                             // 2.2  'auto' | 'en' | 'fr' | 'de' (mirror: localStorage momentum.lang)
-  activities: { bike: true },                   // 2.3.1 false = workouts only: no Ride tab, Workouts first (PLAN §1.4 H3)
+  activities: { bike: true, outdoor: true, strength: true, stretch: true, yoga: true, pilates: true },
+                                                // 2.3.1 bike false = workouts only (PLAN §1.4 H3); 3.2 every kind:
+                                                //      off hides it on Train and in the pickers (D48)
                                                 // REMOVED 1.2 (ARCHITECTURE §10 D18): top-level theme (v1 accepted
                                                 //      only 'dark'); the theme is display.theme
   profile: {

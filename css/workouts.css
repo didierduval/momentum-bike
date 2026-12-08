@@ -282,8 +282,8 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .hub-tile__ic { grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-2);
                 background: var(--c-surface-2); }
 .hub-tile__ic .ic { width: 22px; height: 22px; }
-.hub-tile--cardio .hub-tile__ic { background: var(--c-info-soft); color: var(--c-info); }
-.hub-tile--body .hub-tile__ic { background: var(--c-brand-soft); color: var(--c-brand-text); }
+.hub-tile--cardio .hub-tile__ic { background: var(--fam-cardio-bg); color: var(--fam-cardio); }   /* 3.2 (E12) the families */
+.hub-tile--body .hub-tile__ic { background: var(--fam-body-bg); color: var(--fam-body); }
 .hub-tile__title { font-weight: var(--fw-bold); line-height: 1.25; overflow-wrap: anywhere; }
 .hub-tile__sub { font-size: var(--fs-xs); line-height: 1.3; color: var(--c-text-2); overflow-wrap: anywhere; }
 .hub-kinds { margin-bottom: -4px; }
@@ -294,3 +294,29 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .prog-stats__links { display: flex; flex-wrap: wrap; gap: 8px; }
 .prog-stats__links .chip { display: inline-flex; align-items: center; gap: 2px; }
 .prog-stats__links .chip .ic { width: 16px; height: 16px; margin-right: -4px; color: var(--c-text-3); }
+
+/* 3.2 (UX §7.61, ARCHITECTURE D48): the families' colours — cardio (the bike, outside) the brand's, as rides always
+   were; body (strength, stretch, yoga, Pilates) blue — on Train's tiles, History's row icons and calendar, a session's
+   parts, Do it again and the outdoor picker ([data-fam]); the week strips' planned days (dashed until done); Do it
+   again's rows; the ready-made sessions; Settings › General › Activities. */
+:root { --fam-cardio: var(--c-brand-text); --fam-cardio-bg: var(--c-brand-soft); --fam-body: var(--c-info);
+        --fam-body-bg: var(--c-info-soft); }
+[data-fam="cardio"] { color: var(--fam-cardio); }
+[data-fam="body"] { color: var(--fam-body); }
+.wt-thumb[data-fam="cardio"] { background: var(--fam-cardio-bg); }
+.wt-thumb[data-fam="body"] { background: var(--fam-body-bg); }
+.ride-row__kind[data-fam="cardio"], .ride-row__kind[data-fam="body"] { opacity: 1; }
+.cal__day.has-cardio { color: var(--c-on-brand); font-weight: var(--fw-bold); }
+.cal__day.has-cardio::before { background: var(--g-brand); }
+.cal__day.is-today.has-cardio::before { box-shadow: 0 0 0 2px var(--c-surface-1), 0 0 0 4px var(--c-brand); }
+.cal__day.has-workout::after { background: var(--fam-body); }
+.cal__day.has-workout.has-ride::after, .cal__day.has-workout.has-cardio::after { background: var(--c-on-brand); }
+.cal__day.has-workout.has-cardio { color: var(--c-on-brand); }
+.cal-legend__item--workout::before { background: var(--fam-body); }
+.daystrip__day.is-planned:not(.is-today) { outline: 2px dashed var(--c-brand); outline-offset: -3px; color: var(--c-text-1); }
+.again-row__play { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-pill);
+  background: var(--c-surface-2); color: var(--c-text-1); }
+.again-row__play .ic { width: 18px; height: 18px; }
+.rs-list .rs-row__main { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 10px 0; }
+.rs-list .wt-row { gap: 6px; }
+.set-lead { margin: 0 0 12px; color: var(--c-text-2); font-size: var(--fs-sm); }
