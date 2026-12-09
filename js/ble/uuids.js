@@ -26,6 +26,7 @@ export const SVC = Object.freeze({
   BATTERY: uuid16(0x180f),
   DIS: uuid16(0x180a),
   FITSHOW: uuid16(0xfff0),
+  RSC: uuid16(0x1814), // stage 5: Running Speed and Cadence (a footpod)
 });
 
 /** Characteristics the app may use (all verified against the SIG assigned numbers). */
@@ -55,6 +56,9 @@ export const CHR = Object.freeze({
   SOFTWARE: uuid16(0x2a28),
   FITSHOW_NOTIFY: uuid16(0xfff1),
   FITSHOW_WRITE: uuid16(0xfff2),
+  TREADMILL_DATA: uuid16(0x2acd), // stage 5 machines
+  ROWER_DATA: uuid16(0x2ad1),
+  RSC_MEASUREMENT: uuid16(0x2a53),
 });
 
 const NORDIC_UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -68,7 +72,7 @@ const NORDIC_UART = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
  * blocklisted Serial Number characteristic 0x2A25 is never read.
  */
 export const OPTIONAL_SERVICES = Object.freeze([
-  SVC.FTMS, SVC.CPS, SVC.CSC, SVC.HRS, SVC.BATTERY, SVC.DIS, SVC.FITSHOW,
+  SVC.FTMS, SVC.CPS, SVC.CSC, SVC.HRS, SVC.BATTERY, SVC.DIS, SVC.FITSHOW, SVC.RSC,
   uuid16(0xffe0), uuid16(0xae00), NORDIC_UART,
 ]);
 
@@ -85,6 +89,7 @@ const NAMES = new Map([
   [0x1800, 'Generic Access'], [0x1801, 'Generic Attribute'], [0x180a, 'Device Information'],
   [0x180d, 'Heart Rate'], [0x180f, 'Battery'], [0x1816, 'Cycling Speed and Cadence'],
   [0x1818, 'Cycling Power'], [0x181c, 'User Data'], [0x1826, 'Fitness Machine'],
+  [0x1814, 'Running Speed and Cadence'], [0x2a53, 'RSC Measurement'], [0x2a54, 'RSC Feature'],
   [0x2a00, 'Device Name'], [0x2a01, 'Appearance'], [0x2a04, 'Preferred Connection Parameters'],
   [0x2a05, 'Service Changed'], [0x2a19, 'Battery Level'], [0x2a23, 'System ID'],
   [0x2a24, 'Model Number'], [0x2a25, 'Serial Number (blocklisted)'], [0x2a26, 'Firmware Revision'],

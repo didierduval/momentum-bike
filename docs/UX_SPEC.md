@@ -6290,6 +6290,53 @@ html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-
 :root[data-theme="light"] .swatch[data-accent="graphite"] { --sw-a: #4A5263; --sw-b: #11141B; --sw-on: #FFFFFF; }
 ```
 
+### 7.67 Machines: treadmill, rower, cross-trainer (stage 5, ARCHITECTURE §10 D54)
+
+After the bike, the rider wanted machines: a treadmill first, then a rower. Train's START has a **Machines** tile (the
+cardio family, `i-treadmill`; Settings › General › Activities switches it off like any kind) that opens **#/machine**,
+a page of its own without the tab bar (`views/machine.js`). One machine and one session at a time.
+
+**Start page.** Three type buttons, Treadmill · Rower · Cross-trainer (`aria-pressed`, kept per phone in
+`momentum.machineType`). The machine's card: its line — "Not connected. Switch the machine on, then tap Connect.",
+"Choose your treadmill in the list…", "Connecting…", "Connected: {name}", or what went wrong in words (Bluetooth off, no
+answer, another app holds it, or "{name} doesn't send treadmill data Momentum can read." with what it seems to be: "It
+looks like a rower: pick Rower above.", "…an exercise bike: connect it on the Bike page."); once connected, what the
+machine says now ("8.0 km/h · 1.5 %", "24 strokes/min · 150 W", "Belt not moving"); **Try the demo** (a demo machine of
+the type: no Bluetooth, but it speaks real FTMS bytes, so the whole path is the real one) or **Disconnect**; the
+heart-rate strap's row (without a strap, the machine's own heart rate counts). A treadmill adds the **Belt control**
+card. The main button reads Connect, Connecting… or Start. A session also starts by itself when the machine starts
+moving while the page is open; leaving the page without a session lets the machine go (D13).
+
+**Belt control** (a treadmill): the switch "Control the belt from Momentum", off until the rider switches it on, per
+phone (`momentum.machine.belt`). Switching it on asks first: "Let Momentum control the belt?" — stand on the side
+rails when the belt starts, keep the safety key clipped on, Stop belt stops it at once. On: **Top speed** − value +
+(3–20 km/h by 0.5, 10 at first; mph in imperial) — Momentum never asks the belt for more — and the safety-key line. A
+treadmill without FTMS control says so ("This treadmill doesn't take speed commands from apps. Use its own buttons.").
+Off, Momentum only reads.
+
+**Live screen** (app.js pins the router here while the session is live): the type, the state chip (Moving · Stopped ·
+Paused), the distance big (a rower's in metres) over the moving time. With belt control on, the **belt panel** comes
+right under them: Speed − value + (0.5 km/h a tap, never above the top speed: "Top speed reached: 10.0 km/h."), Incline
+− value + (0.5 % a tap, when the treadmill takes it), **Start belt** while the belt stands, and **Stop belt** — 72 px
+high, as wide as the screen, filled red, one tap (no hold), sent ahead of anything queued, with a buzz; the machine's
+own word when it stops ("Belt stopped.", "Safety key pulled: the belt stopped."). Then the tiles of the type: a
+treadmill's speed, pace, incline, heart rate, climb, calories and current split; a rower's pace /500 m, stroke rate,
+power, heart rate, average pace, strokes and current 500 m; a cross-trainer's step rate, power, speed, heart rate,
+resistance, calories and split. **Pause** (with belt control on it pauses, else stops, the belt; Resume never starts it
+again) and **Finish** (hold; under a minute or 100 m it offers to discard, as outside, and a moving belt is stopped
+first). A machine that drops: "Machine not connected. Your time is kept." with Connect; the link also comes back by
+itself. Each kilometre or mile is spoken (Voice on) with a buzz; a rower's 500 m buzzes only. The screen stays on
+(wake lock); in the Android app the live notification carries the session (§11.5).
+
+**The saved session** (#/ride/<id>, kind `machine`, `views/machine-detail.js`): the type, the day and time, a line
+when it was the demo ("Demo session: it doesn't count in your totals."); the numbers of its type — distance, moving
+time, then average speed, average pace, max speed, incline avg / max and climb (treadmill), pace /500 m, stroke rate and
+strokes (rower) or step rate (cross-trainer), and for all power avg / max, heart rate avg / max, calories, total time;
+the splits with the fastest marked (500 m on a rower); the machine's name and "Belt control on · top speed 10.0 km/h";
+⋯ Rename and Delete (with Undo). History lists it under All and Workouts with its icon and its name ("Morning
+treadmill", "Evening row", a typed name wins), the calendar draws it as cardio, and its moving time counts toward the
+weekly goal as an outdoor activity's does; a demo session never counts.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -8617,6 +8664,7 @@ and the new `hist.type.rides` are §9.25's. The words are §7.59's. FR *tu* (« 
 | `train.kind.bike` | Bike |
 | `train.kind.outdoor` | Outside |
 | `train.kind.outdoorSub` | Walk · run · ride |
+| `train.kind.machines` | Machines |
 | `train.kind.strength` | Strength |
 | `train.kind.stretch` | Stretch |
 | `train.kind.yoga` | Yoga |
@@ -8812,6 +8860,7 @@ DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
 | `act.lead` | Switch off what you don’t do. Its tile and its workouts leave Train and the pickers; your history keeps everything. |
 | `act.bike` | Bike |
 | `act.outdoor` | Outside |
+| `act.machines` | Machines |
 | `act.strength` | Strength |
 | `act.stretch` | Stretch |
 | `act.yoga` | Yoga |
@@ -8967,6 +9016,113 @@ d’accent », « Soleil couchant »), DE *du* („Darstellung“, „Akze
 | `set.accent.mint` | Mint |
 | `set.accent.lime` | Lime |
 | `set.accent.graphite` | Graphite |
+
+### 9.61 Machines (stage 5)
+Keys `mach.*` (the stage 5 group of `js/i18n/en.js`, after the 2.13 O1 block), with `train.kind.machines` (§9.53)
+and `act.machines` (§9.55); the live notification names a machine session by its type (`mach.type.*`). The words are
+§7.67's; the outdoor keys the page shares (`out.k.*`, `out.chip.*`, `out.short.*`, Finish, Pause, Resume, the strap
+row) keep §9.48's words. FR *tu* (« Tapis », « Rameur », « Elliptique », « Commande du tapis »), DE *du* („Laufband“,
+„Rudergerät“, „Crosstrainer“, „Bandsteuerung“).
+
+| Key | English |
+|---|---|
+| `mach.title` | Machines |
+| `mach.lead` | Treadmill, rowing machine or cross-trainer: connect it over Bluetooth and Momentum records your session. |
+| `mach.type.label` | Machine |
+| `mach.type.treadmill` | Treadmill |
+| `mach.type.rower` | Rower |
+| `mach.type.crosstrainer` | Cross-trainer |
+| `mach.connect` | Connect |
+| `mach.demo` | Try the demo |
+| `mach.disconnect` | Disconnect |
+| `mach.line.none` | Not connected. Switch the machine on, then tap Connect. |
+| `mach.line.choose.treadmill` | Choose your treadmill in the list… |
+| `mach.line.choose.rower` | Choose your rower in the list… |
+| `mach.line.choose.crosstrainer` | Choose your cross-trainer in the list… |
+| `mach.line.connecting` | Connecting… |
+| `mach.line.connected` | Connected: {name} |
+| `mach.line.demo` | Demo machine: {name} |
+| `mach.read.wait` | Waiting for its numbers… |
+| `mach.read.beltStill` | Belt not moving |
+| `mach.read.still` | Not moving |
+| `mach.read.strokes` | {n} strokes/min |
+| `mach.read.steps` | {n} steps/min |
+| `mach.hr.none` | Heart rate from the machine, or connect a strap (optional) |
+| `mach.note` | The session starts by itself when the machine starts moving, or tap Start. Keep this page open: the screen stays on. |
+| `mach.err.device` | This device |
+| `mach.err.not.treadmill` | {name} doesn't send treadmill data Momentum can read. |
+| `mach.err.not.rower` | {name} doesn't send rowing data Momentum can read. |
+| `mach.err.not.crosstrainer` | {name} doesn't send cross-trainer data Momentum can read. |
+| `mach.err.found.treadmill` | It looks like a treadmill: pick Treadmill above. |
+| `mach.err.found.rower` | It looks like a rower: pick Rower above. |
+| `mach.err.found.crosstrainer` | It looks like a cross-trainer: pick Cross-trainer above. |
+| `mach.err.found.bike` | It looks like an exercise bike: connect it on the Bike page. |
+| `mach.err.btOff` | Bluetooth is off. Turn it on, then tap Connect. |
+| `mach.err.gatt` | Couldn't connect. Wake the machine (press a button on it) and make sure no other phone, watch or app is connected to it: it talks to one at a time. Then try again. |
+| `mach.err.timeout` | The machine didn't answer. Wake it, disconnect it from any other phone, watch or app, then try again. |
+| `mach.err.unsupported` | Bluetooth isn't available here. Use Chrome on Android or the Momentum app. You can still try the demo. |
+| `mach.belt.title` | Belt control |
+| `mach.belt.switch` | Control the belt from Momentum |
+| `mach.belt.offSub` | Off: you set the speed and incline on the treadmill. |
+| `mach.belt.onSub` | On: Momentum can start and stop the belt and change its speed and incline. |
+| `mach.belt.top` | Top speed |
+| `mach.belt.topDown` | Lower the top speed |
+| `mach.belt.topUp` | Raise the top speed |
+| `mach.belt.topNote` | Momentum never asks the belt to go faster than this. |
+| `mach.belt.none` | This treadmill doesn't take speed commands from apps. Use its own buttons. |
+| `mach.belt.safety` | Clip the safety key to your clothes: its cord stops the belt if you fall behind. |
+| `mach.belt.askTitle` | Let Momentum control the belt? |
+| `mach.belt.askBody` | Momentum will be able to start the belt and change its speed and incline. Stand on the side rails when the belt starts, and keep the safety key clipped on. Stop belt, on the live screen, stops it at once. |
+| `mach.belt.askOk` | Switch on |
+| `mach.belt.start` | Start belt |
+| `mach.belt.stop` | Stop belt |
+| `mach.belt.slower` | Slower |
+| `mach.belt.faster` | Faster |
+| `mach.belt.lower` | Less incline |
+| `mach.belt.higher` | More incline |
+| `mach.belt.atTop` | Top speed reached: {speed}. |
+| `mach.belt.refused` | The treadmill didn't take it. Use its own buttons. |
+| `mach.belt.stopFailed` | Couldn't reach the treadmill. Press Stop on it or pull the safety key. |
+| `mach.belt.stopped` | Belt stopped. |
+| `mach.belt.safetyKey` | Safety key pulled: the belt stopped. |
+| `mach.k.incline` | Incline |
+| `mach.k.pace500` | Pace |
+| `mach.k.avgPace500` | Avg pace |
+| `mach.k.strokeRate` | Stroke rate |
+| `mach.k.strokes` | Strokes |
+| `mach.k.stepRate` | Step rate |
+| `mach.k.power` | Power |
+| `mach.k.resistance` | Resistance |
+| `mach.k.inclineAvgMax` | Incline avg / max |
+| `mach.k.powerAvgMax` | Power avg / max |
+| `mach.u.per500` | /500 m |
+| `mach.u.perMin` | /min |
+| `mach.live.lost` | Machine not connected. Your time is kept. |
+| `mach.kind.treadmill` | Treadmill |
+| `mach.kind.rower` | Rowing machine |
+| `mach.kind.crosstrainer` | Cross-trainer |
+| `mach.d.demo` | Demo session: it doesn't count in your totals. |
+| `mach.d.device` | Machine: {name} |
+| `mach.d.belt` | Belt control on · top speed {speed} |
+| `mach.d.deleteConfirm` | Delete this session? |
+| `mach.name.treadmill.morning` | Morning treadmill |
+| `mach.name.treadmill.lunch` | Lunch treadmill |
+| `mach.name.treadmill.afternoon` | Afternoon treadmill |
+| `mach.name.treadmill.evening` | Evening treadmill |
+| `mach.name.treadmill.night` | Night treadmill |
+| `mach.name.treadmill.any` | Treadmill |
+| `mach.name.rower.morning` | Morning row |
+| `mach.name.rower.lunch` | Lunch row |
+| `mach.name.rower.afternoon` | Afternoon row |
+| `mach.name.rower.evening` | Evening row |
+| `mach.name.rower.night` | Night row |
+| `mach.name.rower.any` | Row |
+| `mach.name.crosstrainer.morning` | Morning cross-trainer |
+| `mach.name.crosstrainer.lunch` | Lunch cross-trainer |
+| `mach.name.crosstrainer.afternoon` | Afternoon cross-trainer |
+| `mach.name.crosstrainer.evening` | Evening cross-trainer |
+| `mach.name.crosstrainer.night` | Night cross-trainer |
+| `mach.name.crosstrainer.any` | Cross-trainer |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
@@ -9213,6 +9369,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-level` | knob: circle with an indicator tick | level tile, knob rows |
 | `i-route` | wavy path with end dots | distance, distance goal, monthly-challenge medal (1.4) |
 | `i-speed` | gauge with needle | speed |
+| `i-treadmill` / `i-rower` / `i-elliptical` | a runner on a belt / a rail, a seat, a flywheel and a handle / an elliptical pedal path, its post and handles | Machines: the type buttons, the Train tile, the live screen (stage 5) |
 | `i-flame` | flame | calories tile, calorie goal, streaks |
 | `i-clock` | clock face | time goal, moving time |
 | `i-infinity` | infinity loop | free ride |

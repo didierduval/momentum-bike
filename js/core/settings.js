@@ -42,7 +42,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   language: 'auto',
   // 2.3.1 (PLAN §1.4 H3): bike false = Momentum for workouts only (no Ride tab, no bike connection at launch);
   // 3.2 (D48): every kind of activity — off hides it on Train and in the pickers (the history keeps it)
-  activities: { bike: true, outdoor: true, strength: true, stretch: true, yoga: true, pilates: true },
+  activities: { bike: true, outdoor: true, machines: true, strength: true, stretch: true, yoga: true, pilates: true },
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null,
@@ -623,8 +623,8 @@ export function ageFromBirthYear(birthYear, nowYear = currentYear()) {
   return age >= 0 ? age : null;
 }
 
-/** 3.2 (D48): the kinds of activity the rider may switch off (settings.activities), in Train's order. */
-export const ACTIVITY_KINDS = Object.freeze(['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']);
+/** 3.2 (D48): the kinds of activity the rider may switch off (settings.activities), in Train's order (stage 5: machines). */
+export const ACTIVITY_KINDS = Object.freeze(['bike', 'outdoor', 'machines', 'strength', 'stretch', 'yoga', 'pilates']);
 
 /**
  * Whether the rider does a kind of activity (settings.activities[kind], true unless switched off).
