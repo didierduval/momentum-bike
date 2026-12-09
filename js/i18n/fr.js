@@ -4560,5 +4560,6 @@ export const STRINGS = Object.freeze({
   'remind.here.done': 'Momentum te le rappellera sur ce téléphone : {when}.',
   'remind.here.blocked': 'Les notifications de Momentum sont coupées : autorise-les dans les réglages d’Android pour voir les rappels.',
   'remind.here.on': 'Momentum te le rappelle sur ce téléphone. Décoche tous les jours pour arrêter.',
+  'set.goals.reminders.phone': 'Ce téléphone te le rappelle les jours que tu choisis.',
   'remind.note.app': 'Ce téléphone peut te le rappeler, même quand Momentum est fermé. Ton agenda aussi.',
 });

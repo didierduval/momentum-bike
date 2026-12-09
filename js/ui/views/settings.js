@@ -2090,7 +2090,8 @@ function createSettings(root, ctx, params, deps) {
       title: t('set.goals.strengthDays'), sub: t('set.goals.strengthDays.help'),
       value: strengthDaysText(S().goals.strengthDays) }) }),
     reminders: () => navRow({ onClick: () => openRemindersSheet(ctx, { openSheet, save, download: downloadText }),
-      render: () => ({ title: t('set.goals.reminders'), sub: t('set.goals.reminders.help'),
+      render: () => ({ title: t('set.goals.reminders'),
+        sub: t(ctx.phone?.remindOn?.() ? 'set.goals.reminders.phone' : 'set.goals.reminders.help'),   // §11.7
         value: remindersValueText(S().goals.reminders) }) }),
     // Bike rides
     ftp: () => navRow({ onClick: openFtpSheet, render: () => ({ title: t('set.you.ftp'), sub: t('set.you.ftp.help'),

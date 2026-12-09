@@ -4562,5 +4562,6 @@ export const STRINGS = Object.freeze({
   'remind.here.done': 'Momentum will remind you on this phone: {when}.',
   'remind.here.blocked': "Notifications are off for Momentum: allow them in Android's settings to see the reminders.",
   'remind.here.on': 'Momentum reminds you on this phone. Clear every day to stop.',
+  'set.goals.reminders.phone': 'This phone reminds you on the days you choose.',
   'remind.note.app': 'This phone can remind you, even with Momentum closed. Your calendar can too.',
 });
