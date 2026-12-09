@@ -26,7 +26,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  * @param {{ minSpan?: number, maxTicks?: number }} [opts]
  * @returns {{ lo: number, hi: number, step: number, ticks: number[] }|null}
  */
-export function yScale(values, { minSpan = 2, maxTicks = 4 } = {}) {
+export function yScale(values, { minSpan = 2, maxTicks = 5 } = {}) {
   const v = values.filter(isNum);
   if (!v.length) return null;
   let lo = Math.min(...v);
@@ -51,8 +51,8 @@ export function tickDate(ms, spanDays) {
   return new Intl.DateTimeFormat(UI_LOCALE, opts).format(new Date(ms));
 }
 
-/** A y label: whole numbers on whole steps, else one decimal (two for quarter steps). */
-const num = (v, step) => decimal(v.toFixed(step >= 1 ? 0 : step === 0.25 ? 2 : 1));
+/** A y label, exact and short: "75", "77.5", "0.25" (the decimal sign of the language). */
+export const tickLabel = (v) => decimal(String(Math.round(v * 100) / 100));
 
 /**
  * @param {HTMLCanvasElement} canvas
@@ -107,7 +107,7 @@ export function weightChart(canvas, data) {
       const yy = y(v);
       if (yy < TOP - 1 || yy > B + 1) continue;
       hline(ctx, L, R, yy, pal.get('--c-grid'));
-      label(ctx, pal, num(v, sc.step), R + 6, yy, { baseline: 'middle' });
+      label(ctx, pal, tickLabel(v), R + 6, yy, { baseline: 'middle' });
     }
     if (bmi) {
       for (const v of BMI_LINES) {

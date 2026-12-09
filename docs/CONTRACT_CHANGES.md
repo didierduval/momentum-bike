@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS = {
                                                 //      only 'dark'); the theme is display.theme
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,   // sex: 'male'|'female'|null
+    birthDate: null, lifestyle: 'sit',          // NEW D54: 'YYYY-MM-DD' (birthYear follows it); 'sit'|'mixed'|'feet'
     ftp: null,
     ftpSource: null,                            // NEW  'user' | 'suggested' | null
     ftpSetAt: null,                             // NEW  epoch ms of the last FTP change
@@ -186,6 +187,8 @@ settings key, kv record or ride field.
 | `profile.heightCm` | number | 120–230 | clamp |
 | `profile.name` | string | trimmed, ≤ 30 characters | truncate |
 | `profile.birthYear` | int or null | currentYear − 100 … currentYear − 10 (age 10–100, as in the UX) | null |
+| `profile.birthDate` (D54) | 'YYYY-MM-DD' or null | a real calendar day whose year fits `birthYear`'s range; when set, `birthYear` is its year | null (a year alone is never given a day) |
+| `profile.lifestyle` (D54) | enum | sit, mixed, feet (`OPTIONS.lifestyle`) | 'sit' |
 | `profile.sex` | enum or null | male, female | null |
 | `profile.ftp` | int or null | 50–600 | null |
 | `profile.ftpSource` | enum or null | user, suggested | null |
@@ -193,6 +196,8 @@ settings key, kv record or ride field.
 | `profile.restHr` | int or null | 30–100 | null |
 | `profile.hrZoneMethod` | enum | max, hrr (`hrr` requires `restHr`, else stored but resolved as `max`) | 'max' |
 | `goals.weeklyMinutes` | int | 30–1200, step 10 | clamp + round |
+| `goals.weight` (D54) | null or `{ kg, by, date, rateKg, fromKg, fromAt }` | `kg` 30–250; `by` date (a 'YYYY-MM-DD' `date`) or rate (`rateKg` 0.1–1.5 a week); `fromKg`, `fromAt` where it started. `validateWeightGoal()` | null; anything unsound → null |
+| `goals.weighIn` (D54) | `{ days, time }` | as `goals.reminders` | `{ days: [], time: '07:30' }` |
 | `goals.ride` | object | see 1.3 | `{ type: 'free', value: null, zone: null }` |
 | `goals.race` (1.4, D24) | null or `{ rideId, distanceM }` | `rideId` a string of 1–128 characters; `distanceM` null, or 1 000–100 000 m (to the millimetre); extra keys dropped; `patchSettings` replaces it whole | null (no race). `validateRace()` |
 | `goals.reminders` | `{ days, time }` | `days`: any of MO, TU, WE, TH, FR, SA, SU (`OPTIONS.reminderDays`), stored Monday first, each once; `time`: 'HH:MM' 00:00–23:59 ('H:MM' and seconds accepted) | unknown days dropped (not an array → none); time → '18:00'. `validateReminders()` |
@@ -256,6 +261,8 @@ see §1.7.
 effectiveMaxHr(profile, nowYear) → number|null        // unchanged: maxHr, else round(208 − 0.7 × age)
 maxHrSource(profile) → 'user'|'age'|null              // NEW for "max HR 182 (from age)" copy
 ageFromBirthYear(birthYear, nowYear) → number|null    // NEW
+ageOn(profile, when) → number|null                     // NEW D54: the exact age on `when` (ms) from birthDate, else the
+                                                       //   birth-year age; a `when` under 10 000 is a year
 numScale(display) → .9 | 1 | 1.1                      // NEW
 resolveTheme(setting, prefersLight) → 'dark'|'light'  // NEW 1.2 (D18): 'light' → light, 'system' → prefersLight, else dark
 THEME_KEY = 'momentum.theme'                          // NEW 1.2: the localStorage mirror (§1.6)

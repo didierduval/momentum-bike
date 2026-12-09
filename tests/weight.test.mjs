@@ -22,7 +22,7 @@ import {
   birthRange, birthValueText, clockValue, dayTimeMs, feetInchesText, goalLine, heightWords, isoDay, isoDayText,
   lenLimits, lenText, massChangeText, massLimits, massText, paceChoices, paceText, parseFeetInches, signedMass,
 } from '../js/ui/weight-sheets.js';
-import { BMI_LINES, tickDate, yScale } from '../js/ui/weight-chart.js';
+import { BMI_LINES, tickDate, tickLabel, yScale } from '../js/ui/weight-chart.js';
 import { LOG_SHOWN, bmiScalePos, chartInput, freshPace, logRows } from '../js/ui/views/weight.js';
 import { WEIGH_IN, RIDE_REMINDERS, weighInTexts } from '../js/ui/reminders.js';
 import { statLinks } from '../js/ui/views/history.js';
@@ -390,6 +390,7 @@ test('graph: nice y steps, dates under it, BMI limits', () => {
   assert.equal(yScale([]), null);
   assert.deepEqual(BMI_LINES, [18.5, 25, 30]);
   assert.equal(typeof tickDate(NOW, 30), 'string');
+  assert.deepEqual([75, 77.5, 0.25, 80.00000001].map(tickLabel), ['75', '77.5', '0.25', '80'], 'labels exact, never rounded off');
 });
 
 test('the weigh-in reminder: the reminder sheet with its own key, words and file; no plans', () => {
