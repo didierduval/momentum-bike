@@ -12,4 +12,6 @@
     <string name="no_app">Aucune appli de ce téléphone ne peut ouvrir ceci.</string>
     <string name="channel_alerts">Alertes de sortie</string>
     <string name="share">Partager</string>
+    <string name="channel_live">Sorties et séances</string>
+    <string name="channel_live_text">Le temps et tes valeurs pendant qu’une sortie ou une séance s’enregistre, avec Pause et Terminer.</string>
 </resources>

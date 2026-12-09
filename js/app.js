@@ -18,6 +18,8 @@
 // and the parents of the Settings hub's pages (→ #/settings) and of #/diagnostics (→ #/settings?section=devices).
 
 import './native/install.js';   // 3.8.0 first: inside the Android app, Web Bluetooth and the rest (ARCHITECTURE §11)
+import { nativeApp } from './native/install.js';   // 3.9.0 the app's bridge, for the live notification
+import { createLiveService } from './native/live.js';   // 3.9.0 (ARCHITECTURE §11.5)
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
 import { goalSec, isRide } from './core/activity.js';
@@ -51,19 +53,19 @@ import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3
 import { setOwnPlanSources } from './core/plans.js';   // 3.3 your own training plans (D49)
 import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
-import { RETRY, createTrainController } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
+import { RETRY, createTrainController, workoutName } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.combo (D45)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
-import { outdoorState, recoverOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
+import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.8.0';
+export const APP_VERSION = '3.9.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1247,6 +1249,7 @@ let strengthCues = null;          // 2.0 its cues (keys + typed params), fed her
 let away = null;                  // 2.0 strengthPlumbing(): the away rule's page side, the engine's ticks, snapshots
 let strengthClock = fastClock(1); // 2.0 the engine's clock: Date.now, or ?fast=<n> on a dev host
 let strengthWas = false;          // the engine was running or paused at its last 'state' event
+let live = null;                  // 3.9.0 the Android app's live notification (js/native/live.js); inert in a browser
 let dbError = null;
 let started = false;
 let dead = false;                 // the window lock went to another window: no timers, no storage writes
@@ -1557,6 +1560,7 @@ async function start() {
     const settings = await loadSettings(db);
     build(db, settings);
     wire();
+    startLive();
     if (flags.dev) globalThis.__momentum = ctx;
     applySettings(ctx.settings, null);
     registerServiceWorker();
@@ -1988,6 +1992,7 @@ function onRideState(p) {
   applyLock();
   syncWake();
   syncUnloadGuard(activityActive());
+  live?.sync();   // 3.9.0 the app's live notification
   // D13 R5: nothing stays let go of during a ride (after this event: the reconnect emits states of its own)
   if (active && (released.bike || released.hrm)) queueMicrotask(() => reconnectReleased('ride'));
   syncRelease();   // a ride cancels the release timers; its end arms them again (hidden: the grace starts now, L2)
@@ -2039,6 +2044,7 @@ function onStrengthState(p) {
   recorder.suppressAutoStart('strength', active);
   syncWake();
   syncUnloadGuard(activityActive());
+  live?.sync();
   syncRelease();   // a workout holds the strap and the bike like a ride; its end arms the release timers again
   if (p?.state === 'paused') requestSnapshot();
   if (active) {
@@ -2070,6 +2076,69 @@ function tickLive() {
   const kind = liveKind();
   if (kind === 'ride') safe(() => recorder.tick(), 'recorder.tick');
   else if (kind === 'strength') away.tick();
+}
+
+// ---- the Android app's live notification (3.9.0, ARCHITECTURE §11.5) ---------------------------------------------
+
+/** Inside the Android app: the notification follows the live activity (a no-op in a browser). */
+function startLive() {
+  live = createLiveService(nativeApp, { read: liveNow, act: liveAct, t });
+  onOutdoor(() => live?.sync());   // an outdoor activity's start, pause and end (its ticks too: cheap)
+}
+
+/**
+ * What is live now, in the numbers its own screen shows (js/native/live.js liveNotice); null when nothing is.
+ * @returns {import('./native/live.js').LiveNow|null}
+ */
+function liveNow() {
+  if (!ctx || dead) return null;
+  const units = ctx.settings.units === 'imperial' ? 'imperial' : 'metric';
+  const strap = hrm?.state === 'connected';
+  if (outdoorLive()) {
+    const s = outdoorStats();
+    return { kind: 'outdoor', paused: outdoorState() === 'paused', name: s?.sport ? t(`out.sport.${s.sport}`) : null,
+      timeSec: s?.movingSec ?? null, hr: s?.hr ?? null, distanceM: s?.distanceM ?? null, units, bluetooth: strap,
+      gps: true };
+  }
+  const kind = liveKind();
+  if (kind === 'ride') {
+    const s = recorder.stats();
+    return { kind, paused: s.state === 'paused', name: s.workout?.name ?? null, timeSec: s.movingSec,
+      power: s.power, hr: s.heartRate, cadence: s.cadence, distanceM: s.distanceM, units,
+      bluetooth: strap || realBike?.state === 'connected' };
+  }
+  if (kind === 'strength') {
+    const s = strength.stats();
+    return { kind, paused: s.state === 'paused', name: workoutName(strength.workout), timeSec: s.clockSec,
+      hr: s.hr?.bpm ?? null, units, bluetooth: strap };
+  }
+  if (kind === 'combo') {   // a session between its parts
+    return { kind: 'session', paused: false, pausable: false, name: ctx.train?.run?.name ?? null, bluetooth: strap };
+  }
+  return null;
+}
+
+/**
+ * The notification's buttons: Pause and Resume act at once; End pauses too and opens the activity's own screen, where
+ * Finish is (the app comes to the front for it).
+ * @param {'pause'|'resume'|'end'} action
+ */
+function liveAct(action) {
+  if (!ctx || dead) return;
+  if (outdoorLive()) {
+    if (action === 'resume') resumeOutdoor();
+    else pauseOutdoor();
+  } else if (liveKind() === 'ride') {
+    if (action === 'resume') resumeRide();
+    else if (recorder.state === 'riding') pauseRide();
+  } else if (strengthActive()) {
+    if (action === 'resume') safe(() => strength.resume(), 'strength.resume');
+    else if (strength.state === 'running') safe(() => strength.pause('manual'), 'strength.pause');
+  }
+  if (action === 'end') {
+    const pin = livePin();
+    if (pin) go(pin);
+  }
 }
 
 /** D35: tell the engine whether the page is away now (visibilitychange, freeze, resume, pagehide, pageshow). */
@@ -3839,6 +3908,8 @@ async function onLockLost(err) {
   dead = true;
   stopTimers();
   syncUnloadGuard(false);
+  live?.dispose();   // 3.9.0: the other window's page owns the live notification now
+  live = null;
   releaseWake();
   await flushed.catch(() => {});
   safe(() => feedback.hush(), 'hush');

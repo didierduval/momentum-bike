@@ -41,7 +41,7 @@ import android.window.OnBackInvokedDispatcher
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
-    lateinit var webView: WebView
+    lateinit var webView: AppWebView
         private set
     private lateinit var bridge: NativeBridge
     private var offline: View? = null
@@ -69,8 +69,27 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (intent.action == Live.ACTION_END) {   // the live notification's End: the page pauses and offers Finish
+            Live.fromNotification("end")
+            return
+        }
         val url = intent.dataString
         if (url != null && isAppUrl(url)) webView.loadUrl(url)
+    }
+
+    /** On screen (started, maybe behind a dialog): Android lets the app start its live service only then. */
+    var shown = false
+        private set
+
+    override fun onStart() {
+        super.onStart()
+        shown = true
+        bridge.live.onShown()
+    }
+
+    override fun onStop() {
+        shown = false
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -99,7 +118,7 @@ class MainActivity : Activity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun buildWebView(): WebView = WebView(this).apply {
+    private fun buildWebView(): AppWebView = AppWebView(this).apply {
         setBackgroundColor(barColor)
         settings.apply {
             javaScriptEnabled = true
@@ -280,6 +299,11 @@ class MainActivity : Activity() {
     fun keepScreenOn(on: Boolean) {
         if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** 3.9.0: while a ride is live the page stays shown with the screen off (AppWebView, ARCHITECTURE §11.5). */
+    fun keepPageShown(on: Boolean) {
+        if (::webView.isInitialized) webView.keepShown = on
     }
 
     // ---- other apps, permissions, results ---------------------------------------------------------------------------

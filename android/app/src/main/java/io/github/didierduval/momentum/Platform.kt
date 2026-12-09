@@ -278,8 +278,31 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
     private fun requestNotifyPermission(call: Call) {
         if (Build.VERSION.SDK_INT < 33) return call.ok(notifyPermission())
         activity.ensurePermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) {
-            prefs.edit().putBoolean("notifyAsked", true).apply()
+            rememberNotifyAnswer()
             call.ok(notifyPermission())
+        }
+    }
+
+    /** 3.9.0: the live notification asks once (Android 13+), the first time something is live; never again. */
+    fun askNotifyOnce() {
+        if (notifyAsking || notifyPermission() != "default") return
+        notifyAsking = true
+        activity.ensurePermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) {
+            notifyAsking = false
+            rememberNotifyAnswer()
+        }
+    }
+
+    private var notifyAsking = false
+
+    /**
+     * 3.9.0: asked = the rider answered, Allow or Don't allow (Android then offers a reason to ask: rationale). A
+     * question that never reached the screen (Momentum left it first) or was swiped away stays unasked, as in a browser.
+     */
+    private fun rememberNotifyAnswer() {
+        val allowed = activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (allowed || activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+            prefs.edit().putBoolean("notifyAsked", true).apply()
         }
     }
 

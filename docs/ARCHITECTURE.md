@@ -1553,11 +1553,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   colour-blind ones of that theme. General's hub line names the units and the language instead of
   the theme. 69 rows. UX §7.66, §9.60.
 
-## 11. The Android app (3.8.0)
+## 11. The Android app (3.8.0, 3.9.0)
 
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
-strap reconnect by themselves. Not yet: recording with the screen off (a foreground service), a live notification,
-Health Connect, sign-in and sync, the Play Store, iOS.
+strap reconnect by themselves. Stage 2 (3.9.0, §11.5): a ride keeps recording with the screen off or the app in the
+background, with a live notification. Not yet: workout reminders from the app, Health Connect, sign-in and sync, the
+Play Store, iOS.
 
 ### 11.1 Shape
 
@@ -1634,3 +1635,53 @@ Health Connect, sign-in and sync, the Play Store, iOS.
   repository. Android installs an update only with the same key, and an uninstall deletes the app's data (the rides):
   the folder must be kept safe.
 - The app and the Chrome app have separate storage: moving over is Backup in Chrome, then Restore in the app, once.
+- 3.9.0 is the APK's versionName 1.1.0 (versionCode 2); 3.8.0 was 1.0.0 (1). An APK from before 3.9.0 still runs the
+  newest web app: its hello has no `live` feature, so the page never asks for the notification.
+
+### 11.5 Recording with the screen off (3.9.0)
+
+- **The page keeps recording; nothing is recorded twice.** A workout's steps, the bike's resistance, laps, alerts
+  and the voice all live in the web app, and a recorder in Kotlin would have to repeat them. What stopped a ride in
+  the app was Android, not the page: a background app is frozen within seconds (the cached-app freezer) and the
+  processor sleeps with the screen off. So while something is live, the app runs a foreground service, and the page
+  goes on as with the screen on.
+- **`LiveService`** (`Live.kt`) runs while a bike ride (free or a workout), an outdoor walk, run or ride, a strength
+  workout or a session between its parts is live, with a partial wake lock (`Momentum:live`; 12 h at most, a safety
+  net). Type `connectedDevice` for the bike and the strap (Android 14+ wants "Nearby devices" granted: the bike's
+  pairing asked for it), plus `location` for an outdoor activity's GPS (the location permission granted). A workout
+  with neither still runs as `connectedDevice` when Nearby devices is granted (Android checks the permission only; to
+  explain in a Play review). Not `health`: it needs "Physical activity" or a body-sensor permission for nothing here.
+  The service always calls `startForeground()` before it may stop (Android ends an app whose service stops before
+  that); `stopWithTask`: swiping Momentum away from Recents ends it with the page (crash recovery offers the ride).
+- **`AppWebView.keepShown`**: during a bike ride or an outdoor activity the WebView does not hear that its window went
+  away (`onWindowVisibilityChanged`). Chromium would otherwise treat the page as hidden, and in the app a hidden page
+  stops outright (stop in background; seen on the Pixel: not even DevTools got an answer until the app came back); a
+  workout's countdown, the demo bike, the resistance steps and the voice would stop with it. The page stays `visible`
+  (no visibilitychange, so no hidden-page work either: D13's release does not apply during a ride anyway), and nothing
+  is drawn (`requestAnimationFrame` waits for the screen). A strength workout keeps the away rule (D35): its page is
+  hidden as before, so it holds still while away and its notification keeps the time it went away with; the service
+  only keeps it alive (no freezing, no kill). The WebView's renderer keeps the default priority policy (important,
+  also when not visible), so it lives as long as the app.
+- **The bridge**: `live.show { title, text, paused, pausable, pause, resume, end, keepShown, bluetooth, gps }` starts
+  the service or posts new words and answers `{ running }` (false: Android refused — no permission for any type, or
+  the app is not on screen: Android refuses a foreground service to an app in the background, so the app asks only
+  between onStart and onStop, and a ride that went live in the background, by pedalling, gets it the moment Momentum
+  comes on screen (`Live.onShown`); the page asks again on its next tick too);
+  `live.stop`. The event `live.action { action: 'pause'|'resume'|'end' }`. hello lists `live` among its `features`;
+  hello (a new page) and the app's end (onDestroy, the page's process gone) stop the service.
+- **The notification** (channel "Rides and workouts", low importance: no sound): the title "Ride · 12:34" (a
+  workout's name, an outdoor activity's sport; "· paused"), the values "182 W · 134 bpm · 87 rpm · 12.40 km" (power
+  and cadence on a bike ride only), public on the lock screen, shown at once (`FOREGROUND_SERVICE_IMMEDIATE`),
+  category workout, posted again when the page's words change (once a second at most: the time). Pause and Resume (a
+  PendingIntent to the service) act at once; End (a PendingIntent to the activity, so the lock screen asks to unlock
+  first) pauses and opens the activity's own screen (`livePin()`), where Finish is one hold away: a tap in a pocket
+  never ends a ride. POST_NOTIFICATIONS is asked once, the first time something is live (Android 13+); asked means
+  answered (Allow, or Don't allow: Android then gives a rationale): a question Android cancelled because Momentum had
+  left the screen, or one swiped away, is asked again next time. Without it the service still runs and shows only in
+  Android's list of active apps.
+- **The web half**: `js/native/live.js` — `liveNotice(now, t)` (pure) and `createLiveService(bridge, { read, act, t })`:
+  `live.show` on a change, then every second while something is live and the words changed, `live.stop` once nothing
+  is. app.js `liveNow()` reads the numbers each screen shows (a ride's moving time and live values, an outdoor
+  activity's moving time, a workout's clock); `liveAct()` pauses or resumes the live activity, and End goes to its
+  pin; it syncs on the ride's and the workout's state changes and on outdoor updates (onOutdoor), then on its own
+  tick. Tests: tests/native-live.test.mjs.

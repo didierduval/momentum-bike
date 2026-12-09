@@ -3106,6 +3106,7 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
   'rel.r372.1': 'Geteilte Bilder übernehmen auch deine Zonenfarben: Mit „Farbenblind-freundlich“ nutzen ihre Leistungs- und Herzfrequenzzonen diese Palette.',
+  'rel.r390.1': 'In der Momentum-App für Android zeichnet eine Fahrt weiter auf, auch bei ausgeschaltetem Bildschirm oder im Hintergrund. Eine Benachrichtigung zeigt die Zeit und deine Werte, mit Pausieren und Beenden. In Chrome ändert sich nichts.',
   'rel.r380.1': 'Bereit für die Momentum-App für Android: In der App verbinden sich dein Rad und dein Gurt von selbst wieder. In Chrome ändert sich nichts.',
   'rel.r371.1': 'Geteilte Bilder (Fahrt, Rennen, Workout, Rangliste einer Challenge) übernehmen jetzt deine Darstellung: helles oder dunkles Design und deine Akzentfarbe.',
   'rel.r370.1': 'Optionen › Darstellung (neu): Wähle eine Akzentfarbe — Abendrot, Ozean, Violett, Minze, Limette oder Graphit — für Schaltflächen, Ringe, den gewählten Tab und Hervorhebungen, im hellen wie im dunklen Design.',
@@ -4538,4 +4539,14 @@ export const STRINGS = Object.freeze({
   'set.accent.mint': 'Minze',
   'set.accent.lime': 'Limette',
   'set.accent.graphite': 'Graphit',
+  // 3.9: the Android app's live notification — the activity and its time, its buttons (ARCHITECTURE §11.5)
+  'live.title': '{what} · {time}',
+  'live.titlePaused': '{what} · {time} · pausiert',
+  'live.ride': 'Fahrt',
+  'live.outdoor': 'Draußen',
+  'live.strength': 'Workout',
+  'live.session': 'Kombi-Training',
+  'live.pause': 'Pausieren',
+  'live.resume': 'Fortsetzen',
+  'live.end': 'Beenden',
 });

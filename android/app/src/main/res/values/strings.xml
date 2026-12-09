@@ -13,4 +13,6 @@
     <string name="no_app">No app on this phone can open this.</string>
     <string name="channel_alerts">Ride alerts</string>
     <string name="share">Share</string>
+    <string name="channel_live">Rides and workouts</string>
+    <string name="channel_live_text">The time and your numbers while a ride or workout records, with Pause and End.</string>
 </resources>

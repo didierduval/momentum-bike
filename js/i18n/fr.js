@@ -3106,6 +3106,7 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
   'rel.r372.1': 'Les images partagées prennent aussi tes couleurs des zones : avec « Adapté au daltonisme », leurs zones de puissance et de fréquence cardiaque utilisent cette palette.',
+  'rel.r390.1': 'Dans l’app Momentum pour Android, une sortie continue de s’enregistrer écran éteint ou l’app en arrière-plan. Une notification montre le temps et tes valeurs, avec Pause et Terminer. Rien ne change dans Chrome.',
   'rel.r380.1': 'Prêt pour l’app Momentum pour Android : dans l’app, ton vélo et ta ceinture se reconnectent tout seuls. Rien ne change dans Chrome.',
   'rel.r371.1': 'Les images partagées (sortie, course, séance, classement d’un défi) prennent maintenant ton apparence : thème clair ou sombre, et ta couleur d’accent.',
   'rel.r370.1': 'Réglages › Apparence (nouveau) : choisis une couleur d’accent — Soleil couchant, Océan, Violet, Menthe, Citron vert ou Graphite — pour les boutons, les anneaux, l’onglet choisi et les mises en avant, en thème clair comme sombre.',
@@ -4538,4 +4539,14 @@ export const STRINGS = Object.freeze({
   'set.accent.mint': 'Menthe',
   'set.accent.lime': 'Citron vert',
   'set.accent.graphite': 'Graphite',
+  // 3.9: the Android app's live notification — the activity and its time, its buttons (ARCHITECTURE §11.5)
+  'live.title': '{what} · {time}',
+  'live.titlePaused': '{what} · {time} · en pause',
+  'live.ride': 'Sortie',
+  'live.outdoor': 'Dehors',
+  'live.strength': 'Séance',
+  'live.session': 'Enchaînement',
+  'live.pause': 'Pause',
+  'live.resume': 'Reprendre',
+  'live.end': 'Terminer',
 });

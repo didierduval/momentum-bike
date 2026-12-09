@@ -2,7 +2,8 @@
 // Momentum's own origin (WebViewCompat.addWebMessageListener), so a video or map frame never sees it. Messages are JSON
 // text both ways. The page sends { id, op, args }; the reply is { id, ok: true, result } or { id, ok: false, error:
 // { name, message } } with a DOMException name the web code understands. Events (Bluetooth values, disconnections,
-// speech) are { event, ... }, sent to the page that said "hello" last. Everything runs on the main thread.
+// speech, the live notification's buttons) are { event, ... }, sent to the page that said "hello" last. Everything
+// runs on the main thread.
 package io.github.didierduval.momentum
 
 import android.net.Uri
@@ -59,6 +60,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
     private var page: JavaScriptReplyProxy? = null
     val ble = Ble(activity, this)
     val platform = Platform(activity, this)
+    val live = Live(activity, this)
 
     fun attach(webView: WebView) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -82,6 +84,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
             when {
                 op == "hello" -> hello(replyProxy, call)
                 op.startsWith("ble.") -> ble.handle(op, args, call)
+                op.startsWith("live.") -> live.handle(op, args, call)
                 else -> platform.handle(op, args, call)
             }
         } catch (e: JSONException) {
@@ -97,6 +100,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
         page = proxy
         ble.reset()
         platform.reset()
+        live.reset()
         call.ok(JSONObject()
             .put("protocol", BRIDGE_PROTOCOL)
             .put("version", BuildConfig.VERSION_NAME)
@@ -104,7 +108,8 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
             .put("android", Build.VERSION.SDK_INT)
             .put("debug", BuildConfig.DEBUG)
             .put("notify", platform.notifyPermission())
-            .put("features", JSONArray(listOf("ble", "files", "share", "clipboard", "tts", "notify", "screen", "bars", "open"))))
+            .put("features", JSONArray(listOf("ble", "files", "share", "clipboard", "tts", "notify", "screen", "bars", "open",
+                "live"))))
     }
 
     /** Send an event to the page; dropped when no page said hello. */
@@ -118,6 +123,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
     }
 
     fun dispose() {
+        live.reset()
         ble.reset()
         platform.dispose()
         page = null
