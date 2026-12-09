@@ -618,9 +618,11 @@ export function demoRideIds(rides) {
 }
 
 /**
- * "Recalculate all rides" (UX §5.7 / §5.4.3): metrics.recomputeRide() for every ride with streams, written back
- * in one putMany (changed streams too). Rides without streams are left alone.
- * @param {{ rides: { list: Function, putMany: Function }, streams: { get: Function } }} db
+ * "Recalculate all rides" (UX §5.7 / §5.4.3): metrics.recomputeRide() for every ride with streams, each re-read and
+ * written back in its own transaction (rides.rewrite; changed streams too), so an edit, a deletion or a synced change
+ * landing meanwhile is kept, and the change syncs as derived (§12.3: it never undoes a change made on another device).
+ * Rides without streams are left alone; a ride that cannot be read or written is skipped.
+ * @param {{ rides: { list: Function, rewrite: Function } }} db
  * @param {object} settings current settings
  * @param {{ recompute?: Function }} [opts]
  * @returns {Promise<string[]>} ids of the rides that were updated
@@ -628,23 +630,22 @@ export function demoRideIds(rides) {
 export async function recalcAllRides(db, settings, { recompute = recomputeRide } = {}) {
   const list = await db.rides.list();
   const updated = [];
-  const streamsById = new Map();
   for (const ride of Array.isArray(list) ? list : []) {
     if (!isRide(ride)) continue;   // 2.0: a workout's summary comes from its sets, never from a ride recalculation
-    let streams = null;
+    let out = null;
     try {
-      streams = await db.streams.get(ride.id);
+      out = await db.rides.rewrite(ride.id, (fresh, streams) => {
+        if (!isRide(fresh) || !streams || !Array.isArray(streams.t) || streams.t.length === 0) return null;
+        const res = recompute(fresh, streams, settings);
+        if (!res?.ride) return null;
+        return res.streams && res.streams !== streams ? { ride: res.ride, streams: res.streams } : { ride: res.ride };
+      });
     } catch {
-      streams = null;
+      out = null;
     }
-    if (!streams || !Array.isArray(streams.t) || streams.t.length === 0) continue;
-    const res = recompute(ride, streams, settings);
-    if (!res?.ride) continue;
-    updated.push(res.ride);
-    if (res.streams && res.streams !== streams) streamsById.set(ride.id, res.streams);
+    if (out?.ride) updated.push(out.ride.id);
   }
-  if (updated.length) await db.rides.putMany(updated, streamsById);
-  return updated.map((r) => r.id);
+  return updated;
 }
 
 // ---- Customise ride screen (ARCHITECTURE §10 D14, UX §5.7.1) ---------------------------------------------------

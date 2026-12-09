@@ -6307,7 +6307,9 @@ signed-in email (a warning while sync keeps failing) or "Not signed in".
   in."); **Sync**, its state ("Syncing…", "Last synced at 14:05" or "Last synced Mon 7 Dec", "Not synced yet",
   "Offline: it syncs when you're back online.", "Couldn't sync. It tries again soon.", "The cloud isn't answering. It
   tries again soon.", or, signed in with another account than the one this device synced with, "This device holds
-  another account's activities, so it doesn't sync with this one. Sign out, then sign in with that account.") with a text action **Sync now**; **Sign out** ("This device keeps its activities.") behind a
+  another account's activities, so it doesn't sync with this one. Sign out, then sign in with that account."), and
+  after it, when items from the account wait for room here, " · 2 items from your account couldn't be added here: a
+  list is full, or Momentum needs an update." (ARCHITECTURE §12.3, held rows) with a text action **Sync now**; **Sign out** ("This device keeps its activities.") behind a
   confirm, "Sign out on this device?"; **Delete account** (danger) behind a danger confirm, "Delete your account?":
   "Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each
   device keeps its own copy." Toasts: "Signed out", "Account deleted".
@@ -9022,6 +9024,8 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.sync.never` | Not synced yet |
 | `acc.sync.atTime` | Last synced at {when} |
 | `acc.sync.atDay` | Last synced {when} |
+| `acc.sync.held` | {n} items from your account couldn't be added here: a list is full, or Momentum needs an update. |
+| `acc.sync.held.one` | 1 item from your account couldn't be added here: a list is full, or Momentum needs an update. |
 | `acc.sync.offline` | Offline: it syncs when you're back online. |
 | `acc.sync.error` | Couldn't sync. It tries again soon. |
 | `acc.sync.otherAccount` | This device holds another account's activities, so it doesn't sync with this one. Sign out, then sign in with that account. |

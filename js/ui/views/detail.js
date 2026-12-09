@@ -1862,7 +1862,8 @@ async function undoDelete(ctx, removed, from, back) {
 
 /**
  * "Apply to earlier rides" after taking the FTP suggestion: metrics.recomputeRide() on every saved ride with the
- * current settings, written in small batches (streams are written back only when power was re-estimated). 2.0
+ * current settings, each re-read and written in its own transaction (rides.rewrite: a change landing meanwhile is
+ * kept, and the change syncs as derived, §12.3); streams are written back only when power was re-estimated. 2.0
  * (PLAN §3.10): rides only — a workout or any other kind of record is never rewritten.
  * @param {object} ctx app context
  * @returns {Promise<number>} rides updated
@@ -1871,18 +1872,13 @@ export async function recalculateAll(ctx) {
   let done = 0;
   try {
     const list = (await ctx.db.rides.list()).filter(isRide);
-    for (let i = 0; i < list.length; i += 8) {
-      const batch = [];
-      const streamsById = new Map();
-      for (const ride of list.slice(i, i + 8)) {
-        const streams = await ctx.db.streams.get(ride.id);
-        if (!sampleCount(streams)) continue;
-        const next = recomputeRide(ride, streams, ctx.settings);
-        batch.push(next.ride);
-        if (ride.sources?.power === 'estimate') streamsById.set(ride.id, next.streams);
-      }
-      if (batch.length) await ctx.db.rides.putMany(batch, streamsById);
-      done += batch.length;
+    for (const ride of list) {
+      const out = await ctx.db.rides.rewrite(ride.id, (fresh, streams) => {
+        if (!isRide(fresh) || !sampleCount(streams)) return null;
+        const next = recomputeRide(fresh, streams, ctx.settings);
+        return fresh.sources?.power === 'estimate' ? { ride: next.ride, streams: next.streams } : { ride: next.ride };
+      });
+      if (out) done += 1;
     }
   } catch {
     ctx.ui.toast(t('err.generic'), { kind: 'error' });

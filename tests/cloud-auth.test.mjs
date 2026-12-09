@@ -224,4 +224,8 @@ test('Settings › Account: what a failed sign-in says, and the Sync row\'s stat
   assert.equal(syncStatusText({ state: 'offline', lastAt: 1 }, now), t('acc.sync.offline'));
   assert.equal(syncStatusText({ state: 'error', error: 'unavailable', lastAt: 1 }, now), t('acc.sync.asleep'));
   assert.equal(syncStatusText({ state: 'error', error: 'failed', lastAt: 1 }, now), t('acc.sync.error'));
+  assert.equal(syncStatusText({ state: 'error', error: 'other-account', lastAt: 1 }, now), t('acc.sync.otherAccount'));
+  assert.equal(syncStatusText({ state: 'idle', lastAt: new Date(2026, 11, 9, 14, 5).getTime(), held: 2 }, now),
+    "Last synced at 14:05 · 2 items from your account couldn't be added here: a list is full, or Momentum needs an update.");
+  assert.match(syncStatusText({ state: 'idle', lastAt: null, held: 1 }, now), /^Not synced yet · 1 item from your account/);
 });

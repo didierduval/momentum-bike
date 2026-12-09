@@ -47,8 +47,7 @@ test('stats-1: applyCalibrationNow puts the calibration in ctx.settings before t
   assert.equal(ctx.settings.bike.powerCalibration, 120, 'synchronously');
   const seen = [];
   const db = {
-    rides: { list: async () => [{ id: 'r1' }, { id: 'r2' }], putMany: async () => {} },
-    streams: { get: async () => ({ t: [0, 1] }) },
+    rides: { list: async () => [{ id: 'r1' }, { id: 'r2' }], rewrite: async (id, fn) => fn({ id }, { t: [0, 1] }) },
   };
   const ids = await S.recalcAllRides(db, ctx.settings, {
     recompute: (ride, streams, settings) => {

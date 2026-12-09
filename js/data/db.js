@@ -304,16 +304,30 @@ export const streamsKey = (id) => `streams:${id}`;
 /**
  * The sync record with `keys` noted as changed at `at` (pure). A missing or broken record starts as { v: 1 }; the
  * other fields of the record (js/cloud/sync.js's) are kept as they are.
+ * A derived change (a recalculation, a repair: rides.rewrite) is noted with the pull cursor it was made at
+ * (`derived[key]`), and only where nothing is noted yet: a change made here stays a change made here, a joining
+ * device's weak note stays weak. The push sends a derived change only if no other device changed the key since that
+ * cursor, so a recalculation on an old copy never brings back a ride deleted elsewhere or undoes a rename (§12.3).
  * @param {unknown} rec kv 'sync'
  * @param {Iterable<string>} keys
  * @param {number} at ms
+ * @param {{ derived?: boolean }} [opts]
  * @returns {object}
  */
-export function markChanged(rec, keys, at) {
+export function markChanged(rec, keys, at, { derived = false } = {}) {
   const base = isObj(rec) ? rec : { v: 1 };
   const dirty = isObj(base.dirty) ? { ...base.dirty } : {};
-  for (const key of keys) dirty[key] = at;
-  return { ...base, dirty };
+  const made = isObj(base.derived) ? { ...base.derived } : {};
+  for (const key of keys) {
+    if (!derived) {
+      dirty[key] = at;
+      delete made[key];
+    } else if (!Object.hasOwn(dirty, key)) {
+      dirty[key] = at;
+      made[key] = typeof base.cursor === 'string' ? base.cursor : null;
+    }
+  }
+  return Object.keys(made).length || isObj(base.derived) ? { ...base, dirty, derived: made } : { ...base, dirty };
 }
 
 /** A ride record a cloud row may write here (the backup's own check: checkRide), or null. */
@@ -432,11 +446,11 @@ export function createDb(opts = {}) {
   /** The stores of a write, plus 'kv' when changes are noted. */
   const withKv = (stores) => (track ? [...stores, 'kv'] : stores);
   /** Note `keys` as changed, inside the write's own transaction (no-op when not tracking or nothing changed). */
-  const noteChanged = async (tx, keys) => {
+  const noteChanged = async (tx, keys, opts) => {
     if (!track || !keys.length) return;
     const store = tx.objectStore('kv');
     const rec = await req(store.get(SYNC_KV));
-    store.put(markChanged(rec ?? null, keys, clock()), SYNC_KV);
+    store.put(markChanged(rec ?? null, keys, clock(), opts), SYNC_KV);
   };
   const getIdb = () => opts.indexedDB ?? globalThis.indexedDB;
   const getStorage = () => ('storage' in opts ? opts.storage : globalThis.navigator?.storage);
@@ -591,7 +605,9 @@ export function createDb(opts = {}) {
 
     /**
      * Re-read a ride and its streams and store what `fn(ride, streams)` returns, all in one read-write transaction,
-     * so no edit, delete or restore can land between the read and the write (1.2 grip heart-rate cleanup, D19).
+     * so no edit, delete or restore can land between the read and the write (1.2 grip heart-rate cleanup, D19;
+     * recalculate all, a strength repair). 3.10: the change is noted as derived (markChanged), so it never wins over
+     * a change made on another device that this one has not pulled yet.
      * `fn` is synchronous and returns `{ ride, streams? }` to write, or null for nothing.
      * @param {string} id @param {(ride: Ride, streams: Streams|null) => ({ ride: Ride, streams?: Streams }|null)} fn
      * @returns {Promise<{ ride: Ride, streams?: Streams }|null>} what was written; null when gone or nothing to do
@@ -612,7 +628,7 @@ export function createDb(opts = {}) {
         if (out.streams) assertStreams(out.streams);
         rideStore.put(out.ride);
         if (out.streams) streamStore.put(out.streams, id);
-        await noteChanged(tx, out.streams ? [rideKey(id), streamsKey(id)] : [rideKey(id)]);
+        await noteChanged(tx, out.streams ? [rideKey(id), streamsKey(id)] : [rideKey(id)], { derived: true });
         return out;
       });
     },
@@ -751,6 +767,7 @@ export function createDb(opts = {}) {
         const kvStore = tx.objectStore('kv');
         const rec = (await req(kvStore.get(SYNC_KV))) ?? { v: 1 };
         const dirty = isObj(rec.dirty) ? { ...rec.dirty } : {};
+        const made = isObj(rec.derived) ? { ...rec.derived } : null;
         const changed = new Set();
         let skipped = 0;
         for (const row of list) {
@@ -776,9 +793,10 @@ export function createDb(opts = {}) {
             streamStore.put(s, row.id);
           }
           delete dirty[key];
+          if (made) delete made[key];
           changed.add(row.id);
         }
-        kvStore.put({ ...rec, dirty }, SYNC_KV);
+        kvStore.put(made ? { ...rec, dirty, derived: made } : { ...rec, dirty }, SYNC_KV);
         return { changed: [...changed], skipped };
       });
     },

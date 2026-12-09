@@ -4562,6 +4562,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.never': 'Pas encore synchronisé',
   'acc.sync.atTime': 'Dernière synchro à {when}',
   'acc.sync.atDay': 'Dernière synchro : {when}',
+  'acc.sync.held': '{n} éléments de ton compte n’ont pas pu être ajoutés ici : une liste est pleine, ou Momentum doit être mis à jour.',
+  'acc.sync.held.one': '{n} élément de ton compte n’a pas pu être ajouté ici : une liste est pleine, ou Momentum doit être mis à jour.',
   'acc.sync.offline': 'Hors ligne : la synchro reprend quand tu es en ligne.',
   'acc.sync.error': 'La synchro n’a pas marché. Nouvel essai bientôt.',
   'acc.sync.asleep': 'Le cloud ne répond pas. Nouvel essai bientôt.',

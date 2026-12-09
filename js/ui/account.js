@@ -34,11 +34,12 @@ export function syncStatusText(st, now = Date.now()) {
   if (st.state === 'offline') return t('acc.sync.offline');
   if (st.state === 'error' && st.error === 'other-account') return t('acc.sync.otherAccount');
   if (st.state === 'error') return t(st.error === 'unavailable' ? 'acc.sync.asleep' : 'acc.sync.error');
-  if (!Number.isFinite(st.lastAt)) return t('acc.sync.never');
+  const held = Number.isInteger(st.held) && st.held > 0 ? ` · ${t('acc.sync.held', { n: st.held })}` : '';
+  if (!Number.isFinite(st.lastAt)) return t('acc.sync.never') + held;
   const day = new Date(st.lastAt).toDateString() === new Date(now).toDateString();
   const when = day ? new Intl.DateTimeFormat(DATE_LOCALE, { hour: '2-digit', minute: '2-digit' }).format(st.lastAt)
     : fmtDayLabel(st.lastAt, now);
-  return t(day ? 'acc.sync.atTime' : 'acc.sync.atDay', { when });
+  return t(day ? 'acc.sync.atTime' : 'acc.sync.atDay', { when }) + held;
 }
 
 /** Whether this page runs inside the Android app with native Google sign-in (an app from 3.10 on). */

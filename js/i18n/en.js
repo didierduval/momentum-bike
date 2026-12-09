@@ -4564,6 +4564,8 @@ export const STRINGS = Object.freeze({
   'acc.sync.never': 'Not synced yet',
   'acc.sync.atTime': 'Last synced at {when}',
   'acc.sync.atDay': 'Last synced {when}',
+  'acc.sync.held': "{n} items from your account couldn't be added here: a list is full, or Momentum needs an update.",
+  'acc.sync.held.one': "1 item from your account couldn't be added here: a list is full, or Momentum needs an update.",
   'acc.sync.offline': "Offline: it syncs when you're back online.",
   'acc.sync.error': "Couldn't sync. It tries again soon.",
   'acc.sync.asleep': "The cloud isn't answering. It tries again soon.",

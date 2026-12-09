@@ -71,6 +71,10 @@ function fakeServer() {
   async function request(userId, path, { method = 'POST', body, headers = {} } = {}) {
     if (state.offline) throw fail(0, 'offline', 'No connection');
     if (!userId) throw fail(401, 'signed-out', 'Not signed in');
+    if (method === 'POST' && Number.isFinite(state.postsLeft)) {   // the connection drops after this many uploads
+      if (state.postsLeft <= 0) throw fail(0, 'offline', 'No connection');
+      state.postsLeft -= 1;
+    }
     const url = new URL(path, 'https://project.supabase.co');
     assert.equal(url.pathname, '/rest/v1/items');
     const q = url.searchParams;
@@ -197,6 +201,101 @@ test('two devices change different fields of one section: both changes stay (a d
   await a.sync.now();
   for (const d of [a, b]) assert.deepEqual([d.settings.goals.weeklyMinutes, d.settings.goals.strengthDays], [200, 4]);
   stopAll(a, b);
+});
+
+test('a recalculation on an old copy keeps a deletion and a rename made elsewhere; the other rides take it', async () => {
+  const server = fakeServer();
+  const a = await device('a', server);
+  const b = await device('b', server, { at: T0 + 500 });
+  try {
+    for (const id of ['r1', 'r2', 'r3']) await a.db.rides.put(ride(id, T0), streamsOf(3));
+    await a.sync.now();
+    await b.sync.now();
+    b.clock.now = T0 + 10_000;
+    await b.db.rides.delete('r1');
+    await b.db.rides.update('r2', { name: 'Hill repeats' });
+    await b.sync.now();
+    a.clock.now = T0 + 20_000;   // later than b's changes, but made on a copy from before them (a has not pulled)
+    for (const id of await a.rideIds()) {
+      await a.db.rides.rewrite(id, (r, s) => ({ ride: { ...r, summary: { ...r.summary, ftp: 250 } },
+        ...(id === 'r2' ? { streams: { ...s, power: s.power.map((w) => w + 5) } } : {}) }));
+    }
+    assert.deepEqual(Object.keys((await a.record()).derived).sort(), ['ride:r1', 'ride:r2', 'ride:r3', 'streams:r2']);
+    await a.sync.now();
+    assert.deepEqual(await a.rideIds(), ['r2', 'r3'], 'the deletion made elsewhere stays');
+    assert.equal((await a.db.rides.get('r2')).name, 'Hill repeats', 'so does the rename');
+    assert.equal((await a.db.streams.get('r2')).power[0], 100, 'a ride and its streams yield together');
+    assert.equal((await a.db.rides.get('r3')).summary.ftp, 250, 'a ride nobody else changed takes the recalculation');
+    assert.equal(server.row(USER.id, 'ride', 'r1').deleted, true);
+    assert.equal(server.row(USER.id, 'ride', 'r2').data.name, 'Hill repeats');
+    assert.equal(server.row(USER.id, 'streams', 'r2').data.power[0], 100);
+    assert.equal(server.row(USER.id, 'ride', 'r3').updated_at, 1, "one step past the copy it was made from (a join's 0)");
+    assert.deepEqual(await a.notes(), {}, 'nothing left to send');
+    await b.sync.now();
+    assert.equal((await b.db.rides.get('r3')).summary.ftp, 250);
+    b.clock.now = T0 + 30_000;
+    await b.db.rides.update('r3', { name: 'Easy spin' });   // a change after the recalculation still wins
+    await b.sync.now();
+    await a.sync.now();
+    assert.deepEqual([(await a.db.rides.get('r3')).name, (await a.db.rides.get('r3')).summary.ftp], ['Easy spin', 250]);
+  } finally {
+    stopAll(a, b);
+  }
+});
+
+test('items that do not fit here (a full list) wait, are counted, and come in once there is room', async () => {
+  const server = fakeServer();
+  const a = await device('a', server);
+  const b = await device('b', server, { at: T0 + 500 });
+  const own = (who, n) => Array.from({ length: n }, (_, i) => ({ id: `cx-${who}${i}`, name: `${who} ${i}` }));
+  try {
+    await a.lib((d) => { d.exercises = own('a', 48); });
+    await b.lib((d) => { d.exercises = own('b', 4); });
+    await a.sync.now();
+    await b.sync.now();
+    await a.sync.now();
+    for (const d of [a, b]) {
+      assert.equal(d.library.get().exercises.length, 50, 'the cap');
+      assert.equal(d.sync.status().held, 2, 'two of the account\'s exercises wait here');
+      assert.equal(Object.keys((await d.record()).held).length, 2);
+    }
+    await a.lib((d) => { d.exercises = d.exercises.filter((x) => !['cx-a0', 'cx-a1'].includes(x.id)); });
+    await a.sync.now();
+    await b.sync.now();
+    for (const d of [a, b]) {
+      assert.equal(d.library.get().exercises.length, 50, 'room made: the waiting ones came in');
+      assert.equal(d.sync.status().held, 0);
+    }
+    assert.ok(!b.library.get().exercises.some((x) => x.id === 'cx-a0'), 'the deletion reached b');
+  } finally {
+    stopAll(a, b);
+  }
+});
+
+test('a first upload cut off halfway goes on from the next request, not from the start', async () => {
+  const server = fakeServer();
+  const a = await device('a', server, { user: null });
+  try {
+    for (let i = 0; i < 60; i++) await a.db.rides.put(ride(`r${i}`, T0 + i), streamsOf(3));
+    server.state.postsLeft = 1;
+    a.signIn(USER);
+    await a.sync.now();
+    assert.equal(a.sync.status().state, 'offline');
+    const first = server.calls.filter((c) => c.method === 'POST');
+    assert.equal(first.length, 1);
+    const left = Object.keys(await a.notes()).length;
+    server.state.postsLeft = Infinity;
+    await a.sync.now();
+    const total = server.rows(USER.id).length;   // 60 rides, their streams, the settings field 'onboarded'
+    assert.equal(total, 121);
+    assert.equal(left, total - first[0].rows, 'the answered request was settled at once');
+    assert.ok(left > 0);
+    const again = server.calls.filter((c) => c.method === 'POST').slice(1);
+    assert.equal(again.reduce((n, c) => n + c.rows, 0), left, 'only what was left went');
+    assert.deepEqual(await a.notes(), {});
+  } finally {
+    stopAll(a);
+  }
 });
 
 test('a registered source (a weight log, as the weight-control work adds one) syncs entry by entry', async () => {
@@ -549,6 +648,12 @@ test('db: with notes on, every ride and streams write is noted with its time; a 
   await plain.rides.put(ride('r1', T0), streamsOf(2));
   assert.equal(await plain.kv.get(SYNC_KV, null), null);
   assert.deepEqual(markChanged(null, ['ride:a'], 5), { v: 1, dirty: { 'ride:a': 5 } });
+  const rec = { v: 1, cursor: 'c1', dirty: { 'ride:b': 3, 'ride:w': 0 } };
+  assert.deepEqual(markChanged(rec, ['ride:a', 'ride:b', 'ride:w'], 9, { derived: true }),
+    { v: 1, cursor: 'c1', dirty: { 'ride:a': 9, 'ride:b': 3, 'ride:w': 0 }, derived: { 'ride:a': 'c1' } },
+    'derived: only where nothing is noted yet, with the cursor it was made at');
+  assert.deepEqual(markChanged({ ...rec, dirty: { 'ride:a': 9 }, derived: { 'ride:a': 'c1' } }, ['ride:a'], 12),
+    { v: 1, cursor: 'c1', dirty: { 'ride:a': 12 }, derived: {} }, 'a change made here after it: a plain change');
 });
 
 test('db.sync.apply: the winner rule, a ride deletion takes its streams, a wrong id is refused, notes of written keys go', async () => {

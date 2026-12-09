@@ -181,22 +181,22 @@ test('delete confirmation word, demo ride ids', () => {
   assert.deepEqual(S.demoRideIds(null), []);
 });
 
-test('recalcAllRides: recompute every ride with streams, write rides and changed streams in one putMany', async () => {
+test('recalcAllRides: every ride with streams re-read and rewritten on its own (rides.rewrite), changed streams too', async () => {
   const stored = {
     a: { t: [0, 1], power: [100, 110] },
     b: { t: [0], power: [90] },
     empty: { t: [] },
   };
-  const calls = [];
+  const now = { a: { id: 'a', name: 'renamed meanwhile' } };   // what rewrite re-reads wins over the listed copy
+  const written = [];
   const db = {
     rides: {
       list: async () => [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'empty' }, { id: 'boom' }],
-      putMany: async (list, streams) => { calls.push({ list, streams }); return list.length; },
-    },
-    streams: {
-      get: async (id) => {
+      rewrite: async (id, fn) => {
         if (id === 'boom') throw new Error('read failed');
-        return stored[id] ?? null;
+        const out = fn(now[id] ?? { id }, stored[id] ?? null);
+        if (out) written.push(out);
+        return out;
       },
     },
   };
@@ -204,10 +204,11 @@ test('recalcAllRides: recompute every ride with streams, write rides and changed
     streams: ride.id === 'a' ? { ...streams, power: [1, 2] } : streams });
   const ids = await S.recalcAllRides(db, DEFAULT_SETTINGS, { recompute });
   assert.deepEqual(ids, ['a', 'b']);
-  assert.equal(calls.length, 1);
-  assert.deepEqual(calls[0].list, [{ id: 'a', done: true }, { id: 'b', done: true }]);
-  assert.deepEqual([...calls[0].streams.keys()], ['a']);
-  const none = { rides: { list: async () => [], putMany: async () => assert.fail('nothing to write') }, streams: { get: async () => null } };
+  assert.deepEqual(written, [
+    { ride: { id: 'a', name: 'renamed meanwhile', done: true }, streams: { t: [0, 1], power: [1, 2] } },
+    { ride: { id: 'b', done: true } },
+  ]);
+  const none = { rides: { list: async () => [], rewrite: async () => assert.fail('nothing to write') } };
   assert.deepEqual(await S.recalcAllRides(none, DEFAULT_SETTINGS), []);
 });
 
@@ -217,13 +218,12 @@ test('recalcAllRides with the real metrics.recomputeRide keeps a recorded ride\'
   const ride = { id: 'r1', startedAt: Date.UTC(2026, 10, 20), sources: { power: 'estimate', speed: 'bike', kcal: 'power' },
     levels: 16, summary: { elapsedSec: 4 }, laps: [{ index: 0, startIdx: 0, endIdx: 4, summary: {} }] };
   let written = null;
-  const db = { rides: { list: async () => [ride], putMany: async (list, s) => { written = { list, s }; } },
-    streams: { get: async () => streams } };
+  const db = { rides: { list: async () => [ride], rewrite: async (id, fn) => (written = fn(ride, streams)) } };
   const settings = mergeSettings({ version: 2, bike: { powerCalibration: 90 } });
   assert.deepEqual(await S.recalcAllRides(db, settings), ['r1']);
-  assert.equal(written.list[0].calibrationPct, 90);
-  assert.ok(written.s.get('r1').power.every((p) => Number.isFinite(p)));
-  assert.equal(written.list[0].laps.length, 1);
+  assert.equal(written.ride.calibrationPct, 90);
+  assert.ok(written.streams.power.every((p) => Number.isFinite(p)));
+  assert.equal(written.ride.laps.length, 1);
 });
 
 test('debounced(): latest value, flush now, cancel drops it', () => {

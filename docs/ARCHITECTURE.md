@@ -1779,11 +1779,25 @@ works offline as before and syncs when it can.
   `dirty[key] = time`; `createDb({ track: true })`, which tests' databases are not). Library items and settings
   sections are noted from the 'library' and 'settings' events (before and after compared by canonical hash), in one
   queue a round waits for. A row written from the cloud is no change of this device's (`applying`).
+- **Derived changes.** `rides.rewrite` (Recalculate all rides, Apply to earlier rides, the grip heart-rate cleanup,
+  the strength repair) re-reads each ride in its own transaction and notes the change as derived (`markChanged(…, {
+  derived: true })`: `derived[key]` = the pull cursor it was made at, and only where nothing is noted yet). Before a
+  push, the account's copy of each derived key is read (`select=kind,id,updated_at,device,changed_at`): one from this
+  device, or from another device at or before that cursor, was the copy it was made from, so the row goes one step
+  past it (`updated_at + 1`: a change made elsewhere meanwhile still wins); one another device changed later yields:
+  the note goes and the account's copy is fetched here (a ride and its streams together). So a recalculation on an
+  old copy never brings back a ride deleted elsewhere or undoes a rename; that ride keeps the other device's figures
+  until the next recalculation.
+- **Held rows.** A doc row that wins but does not land (a list at its cap, the library at 512 KB, a save that fails)
+  is kept in `held` and fetched again after every pull, until it lands or the account's copy is gone; the cursor goes
+  on past it. Settings › Account counts them ("2 items from your account couldn't be added here: a list is full, or
+  Momentum needs an update.").
 - **A round** (4 s after a change, 2.5 s after the start, back on screen after a minute away, back online, every 10
   minutes on screen, Sync now; never during a live ride, workout, session or outdoor activity): push every note — the
   current value, or a tombstone (`deleted`) — at most 100 rows and about 1.5 MB a request, `Prefer:
   resolution=merge-duplicates, return=representation`; a row the server kept out (it held a newer change) is fetched
-  back at once. Then pull the other devices' rows changed since the cursor less two minutes (`changed_at=gte`,
+  back at once. Each answered request settles its own notes, so a first sync cut off halfway goes on from the next
+  request. Then pull the other devices' rows changed since the cursor less two minutes (`changed_at=gte`,
   `device=neq.<me>`, 100 a page), take each row that wins (nothing noted here, or a weak note: the remote row; else the
   newer time, then the larger device id — the server's rule) and differs from what is here, and emit 'ride-updated' {
   ids, all: true, reason: 'sync' } so the views reload.
@@ -1807,7 +1821,8 @@ works offline as before and syncs when it can.
   writes in their own transaction, and a new IndexedDB store would be noted there the same way.
 - **Tests:** tests/cloud-sync.test.mjs runs devices of one account against a fake PostgREST with the trigger and
   row-level security (rides and streams both ways, deletions, the newer change, joining, defaults, the library, the
-  settings, offline, pages, accounts); tests/cloud-auth.test.mjs the sign-in calls and the session.
+  settings field by field, derived changes, held rows, an upload cut off, offline, pages, accounts);
+  tests/cloud-auth.test.mjs the sign-in calls and the session.
 
 ### 12.4 Limits
 
@@ -1818,3 +1833,7 @@ works offline as before and syncs when it can.
   accounts listed as test users can sign in with Google.
 - The newest change wins by the device's clock: a phone whose clock is far off can win when it should not. The
   fetch-back keeps every device on the server's choice.
+- A ride is one doc: an edit made on a copy that has not pulled another device's edit of the same ride replaces it
+  (the newer time wins). Derived changes are kept from this; two people editing one ride offline are not.
+- Two narrow races are left: a local edit made while a round takes the same key can be overwritten, and a token
+  refresh in flight during Sign out can sign the device back in.

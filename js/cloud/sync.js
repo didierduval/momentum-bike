@@ -416,7 +416,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
   const applying = new Set();   // doc keys being written from the cloud: their own change events are not changes here
   let noting = Promise.resolve();   // the notes of doc changes, written in order; a round reads the record after them
   const offs = [];
-  const status = { state: 'off', lastAt: null, error: null, user: null };
+  const status = { state: 'off', lastAt: null, error: null, user: null, held: 0 };
   const docSources = [...(library ? [librarySource(library)] : []), ...(settings ? [settingsSource(settings)] : []),
     ...sources];
   const sourceOf = (key) => {
@@ -532,6 +532,12 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       const changedRides = new Set();
       await push(user.id, changedRides);
       await pull(user.id, changedRides);
+      await retryHeld(changedRides);
+      const held = Object.keys((await record()).held ?? {}).length;
+      if (held !== status.held) {
+        status.held = held;
+        emit();
+      }
       failures = 0;
       status.lastAt = now();
       await db.sync.update((cur) => ({ ...(cur ?? {}), at: status.lastAt }));
@@ -564,7 +570,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     const docs = [...allDocs()].filter(([k, v]) => !atDefault(k, v)).map(([k]) => k);
     const keys = [...rides.map(rideKey), ...streams.map(streamsKey), ...docs];
     return db.sync.update((cur) => ({ ...(cur ?? { v: 1 }), user: userId, cursor: null, base: {}, device: makeId(),
-      dirty: Object.fromEntries(keys.map((k) => [k, 0])) }));
+      dirty: Object.fromEntries(keys.map((k) => [k, 0])), derived: {}, held: {} }));
   }
 
   /**
@@ -589,11 +595,19 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       ...Object.fromEntries(unseen.filter((k) => !Object.hasOwn(cur?.dirty ?? {}, k)).map((k) => [k, 0])) } }));
   }
 
-  /** Push every noted change: current values (or deletions), the account's newer copies fetched back. */
+  /**
+   * Push every noted change: current values (or deletions), the account's newer copies fetched back. A derived change
+   * (markChanged: a recalculation, a repair) goes only where no other device changed the key after the cursor it was
+   * made at, and then one step past the account's copy, so a change made elsewhere meanwhile still wins; otherwise the
+   * account's copy comes here in its place (a ride and its streams together). Each request's notes are settled as
+   * soon as it is answered: a first sync cut off halfway goes on from the next request, not from the start.
+   */
   async function push(userId, changedRides) {
     const rec = await record();
     const notes = Object.entries(isObj(rec.dirty) ? rec.dirty : {});
     if (!notes.length) return;
+    const noted = new Map(notes);
+    const made = isObj(rec.derived) ? rec.derived : {};
     const docs = allDocs();
     const rideIds = [];
     const streamIds = [];
@@ -614,62 +628,131 @@ export function createSync({ db, auth, library = null, settings = null, sources 
         if (isLocked(key)) continue;
         value = docs.get(key);
       } else {
-        drop.push([key, at]);
+        drop.push(key);
         continue;
       }
       if (value === undefined && at === 0) {
-        drop.push([key, at]);
+        drop.push(key);
         continue;
       }
       rows.push({ user_id: userId, kind, id, data: value === undefined ? null : value, deleted: value === undefined,
         updated_at: at, device: rec.device });
     }
-    const written = new Set();
-    const sent = [];
-    for (const batch of batchesOf(rows)) {
+    const yielded = await checkDerived(rows.filter((r) => r.updated_at > 0 && Object.hasOwn(made, `${r.kind}:${r.id}`)),
+      made, rec.device);
+    if (drop.length || yielded.size) {
+      await settle([...drop, ...yielded], noted, (base, key) => {
+        if (drop.includes(key)) delete base[key];   // a doc gone out of sight stays gone here; the account's copy comes back if it changes
+      });
+    }
+    // a derived change that yields takes the account's copy (which may be this device's own, never in a pull)
+    if (yielded.size) await fetchRows([...yielded].map(splitKey), changedRides);
+    for (const batch of batchesOf(rows.filter((r) => !yielded.has(`${r.kind}:${r.id}`)))) {
       const weak = batch[0].updated_at === 0;
       const answer = await auth.request(`/rest/v1/items?on_conflict=user_id,kind,id&select=kind,id`, {
         body: batch,
         headers: { Prefer: `resolution=${weak ? 'ignore' : 'merge'}-duplicates,return=representation` },
       });
-      for (const r of Array.isArray(answer) ? answer : []) written.add(`${r.kind}:${r.id}`);
-      sent.push(...batch);
+      const written = new Set((Array.isArray(answer) ? answer : []).map((r) => `${r.kind}:${r.id}`));
+      const byKey = new Map(batch.map((r) => [`${r.kind}:${r.id}`, r]));
+      await settle([...byKey.keys()], noted, (base, key) => {
+        const r = byKey.get(key);
+        if (r.kind === 'ride' || r.kind === 'streams' || !written.has(key)) return;
+        if (r.deleted) delete base[key];
+        else base[key] = hashOf(r.data);
+      });
+      // the account's newer copies come at once; a device joining (no cursor yet) gets them in the pull that follows
+      const kept = batch.filter((r) => !written.has(`${r.kind}:${r.id}`));
+      if (kept.length && rec.cursor) await fetchRows(kept, changedRides);
     }
-    const skipped = sent.filter((r) => !written.has(`${r.kind}:${r.id}`));
+  }
+
+  /**
+   * Settle notes in the sync record: each key's note goes unless it changed since `noted` was read (and its derived
+   * mark with it); `alsoBase(base, key)` updates what was last synced. @param {string[]} keys
+   */
+  async function settle(keys, noted, alsoBase) {
     await db.sync.update((cur) => {
       const dirty = { ...(cur?.dirty ?? {}) };
       const base = { ...(cur?.base ?? {}) };
-      for (const [key, at] of drop) {
-        if (dirty[key] === at) delete dirty[key];
-        delete base[key];   // a doc gone out of sight stays gone here; the account's copy comes back if it changes
+      const made = isObj(cur?.derived) ? { ...cur.derived } : null;
+      for (const key of keys) {
+        if (Object.hasOwn(dirty, key) && dirty[key] === noted.get(key)) {
+          delete dirty[key];
+          if (made) delete made[key];
+        }
+        alsoBase(base, key);
       }
-      for (const r of sent) {
-        const key = `${r.kind}:${r.id}`;
-        if (dirty[key] === r.updated_at) delete dirty[key];
-        if (r.kind === 'ride' || r.kind === 'streams' || !written.has(key)) continue;
-        if (r.deleted) delete base[key];
-        else base[key] = hashOf(r.data);
-      }
-      return { ...cur, dirty, base };
+      return made ? { ...cur, dirty, base, derived: made } : { ...cur, dirty, base };
     });
-    // a device joining (no cursor yet) gets every row of the account in the pull that follows
-    if (skipped.length && rec.cursor) await fetchRows(skipped, changedRides);
   }
 
-  /** Fetch the account's copy of these keys (pushes it kept because they were newer) and take them here. */
-  async function fetchRows(keys, changedRides) {
+  /**
+   * Derived rows against the account's copies: a key the account has from this device, or from another device at or
+   * before the cursor the change was made at, goes one step past that copy (rows are changed in place); one another
+   * device changed later yields. @returns {Promise<Set<string>>} the keys that yield (a ride and its streams together)
+   */
+  async function checkDerived(rows, made, me) {
+    const yielded = new Set();
+    if (!rows.length) return yielded;
+    const remote = new Map((await getRows(rows, 'kind,id,updated_at,device,changed_at'))
+      .map((r) => [`${r.kind}:${r.id}`, r]));
+    for (const r of rows) {
+      const key = `${r.kind}:${r.id}`;
+      const have = remote.get(key);
+      if (!have) continue;   // the account has none: it goes as it is
+      const at = made[key];
+      const seen = have.device === me
+        || (typeof at === 'string' && stampMicros(have.changed_at) <= stampMicros(at));
+      const step = Number(have.updated_at) + 1;
+      if (seen && Number.isSafeInteger(step)) r.updated_at = step;
+      else if (!seen) yielded.add(key);
+    }
+    for (const key of [...yielded]) {
+      const { kind, id } = splitKey(key);
+      const twin = kind === 'ride' ? streamsKey(id) : rideKey(id);
+      if (rows.some((r) => `${r.kind}:${r.id}` === twin)) yielded.add(twin);
+    }
+    return yielded;
+  }
+
+  /** The account's rows for these keys ({ kind, id }), `select` columns, in requests of ID_CHUNK ids. */
+  async function getRows(keys, select) {
     const byKind = new Map();
     for (const { kind, id } of keys) byKind.set(kind, [...(byKind.get(kind) ?? []), id]);
     const rows = [];
     for (const [kind, ids] of byKind) {
       for (let i = 0; i < ids.length; i += ID_CHUNK) {
         const part = ids.slice(i, i + ID_CHUNK);
-        const answer = await auth.request(`/rest/v1/items?select=${SELECT}&kind=eq.${encodeURIComponent(kind)}`
+        const answer = await auth.request(`/rest/v1/items?select=${select}&kind=eq.${encodeURIComponent(kind)}`
           + `&id=in.${encodeURIComponent(inList(part))}`, { method: 'GET' });
         if (Array.isArray(answer)) rows.push(...answer);
       }
     }
+    return rows;
+  }
+
+  /** Fetch the account's copy of these keys (pushes it kept because they were newer) and take them here. */
+  async function fetchRows(keys, changedRides) {
+    const rows = await getRows(keys, SELECT);
     await take(rows, changedRides);
+    return rows;
+  }
+
+  /** The account's rows that did not land here (held: a full list, a library at its size) are tried again. */
+  async function retryHeld(changedRides) {
+    const rec = await record();
+    const keys = Object.keys(isObj(rec.held) ? rec.held : {});
+    if (!keys.length) return;
+    const found = new Set((await fetchRows(keys.map(splitKey), changedRides)).map((r) => `${r.kind}:${r.id}`));
+    const gone = keys.filter((k) => !found.has(k));
+    if (gone.length) {
+      await db.sync.update((cur) => {
+        const held = { ...(isObj(cur?.held) ? cur.held : {}) };
+        for (const k of gone) delete held[k];
+        return { ...cur, held };
+      });
+    }
   }
 
   /** Pull the other devices' changes since the last pull (with an overlap), page by page. */
@@ -733,6 +816,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       taken.set(key, have);
       return false;
     };
+    const held = new Set();   // winning rows that did not land here (a full list, a library at its size): tried again
     for (const src of docSources) {
       if (src.locked?.() === true) continue;
       const mine = rows.filter((r) => sourceOf(`${r.kind}:${r.id}`) === src && wins(r) && differs(r, src));
@@ -741,23 +825,31 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       for (const k of keys) applying.add(k);
       try {
         const next = src.docs((await src.apply(mine)) ?? src.get());
-        for (const k of keys) taken.set(k, next.has(k) ? hashOf(next.get(k)) : null);
+        for (const r of mine) {
+          const k = `${r.kind}:${r.id}`;
+          if (!r.deleted && !next.has(k)) held.add(k);
+          else taken.set(k, next.has(k) ? hashOf(next.get(k)) : null);
+        }
       } catch (err) {
         console.warn(`[sync] ${src.name} not updated`, err);
+        for (const k of keys) held.add(k);
       } finally {
         for (const k of keys) applying.delete(k);
       }
     }
-    if (taken.size) {
+    if (taken.size || held.size) {
       await db.sync.update((cur) => {
         const d = { ...(cur?.dirty ?? {}) };
         const base = { ...(cur?.base ?? {}) };
+        const wait = { ...(isObj(cur?.held) ? cur.held : {}) };
         for (const [k, h] of taken) {
           delete d[k];
+          delete wait[k];
           if (h === null) delete base[k];
           else base[k] = h;
         }
-        return { ...cur, dirty: d, base };
+        for (const k of held) wait[k] = true;
+        return { ...cur, dirty: d, base, held: wait };
       });
     }
   }
@@ -795,6 +887,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       try {
         const rec = await db.sync.get();
         status.lastAt = Number.isFinite(rec?.at) ? rec.at : null;
+        status.held = isObj(rec?.held) ? Object.keys(rec.held).length : 0;
       } catch {
         status.lastAt = null;
       }
