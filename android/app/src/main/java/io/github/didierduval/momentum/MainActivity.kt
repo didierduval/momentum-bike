@@ -10,6 +10,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -73,6 +74,10 @@ class MainActivity : Activity() {
             Live.fromNotification("end")
             return
         }
+        bridge.phone.urlFor(intent, webView.url)?.let {   // the widget's Start ride: only the route changes (§11.7)
+            webView.loadUrl(it)
+            return
+        }
         val url = intent.dataString
         if (url != null && isAppUrl(url)) webView.loadUrl(url)
     }
@@ -92,6 +97,12 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    /** Into or out of the floating numbers' window (Pip.kt, §11.7). */
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        bridge.phone.pip.changed(isInPictureInPictureMode)
+    }
+
     override fun onDestroy() {
         bridge.dispose()
         if (::webView.isInitialized) {
@@ -105,6 +116,7 @@ class MainActivity : Activity() {
 
     /** The site, a Momentum link that opened the app, or (debug builds) `--es url http://localhost:5173/…`. */
     private fun startUrl(intent: Intent?): String {
+        bridge.phone.urlFor(intent, null)?.let { return it }
         intent?.dataString?.let { if (isAppUrl(it)) return it }
         if (BuildConfig.DEBUG) intent?.getStringExtra("url")?.let { if (isAppUrl(it)) return it }
         return BuildConfig.HOME_URL

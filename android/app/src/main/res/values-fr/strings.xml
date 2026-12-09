@@ -14,4 +14,20 @@
     <string name="share">Partager</string>
     <string name="channel_live">Sorties et séances</string>
     <string name="channel_live_text">Le temps et tes valeurs pendant qu’une sortie ou une séance s’enregistre, avec Pause et Terminer.</string>
+    <!-- Phone extras (ARCHITECTURE §11.7) -->
+    <string name="close">Fermer</string>
+    <string name="health_title">Santé Connect</string>
+    <string name="health_rationale">Momentum enregistre tes sorties et séances terminées dans Santé Connect comme des sessions d’exercice, avec la fréquence cardiaque, la puissance, les calories et la distance, pour que tes autres applis santé les voient aussi. Il lit et écrit ton poids et ta taille, pour garder ton profil et ton suivi du poids à jour avec elles.
+
+Rien ne part ailleurs : Santé Connect garde les données sur ce téléphone. Tu peux l’arrêter à tout moment dans Réglages › Sauvegarde et données de Momentum ; les réglages de Santé Connect retirent l’accès.</string>
+    <string name="widget_name">Momentum : cette semaine</string>
+    <string name="widget_description">Les minutes de la semaine face à ton objectif, et Démarrer une sortie.</string>
+    <string name="widget_week">Cette semaine</string>
+    <string name="widget_goal">sur %1$d min</string>
+    <string name="widget_goal_sample">sur 150 min</string>
+    <string name="widget_start">Démarrer une sortie</string>
+    <string name="channel_reminders">Rappels de séance</string>
+    <string name="channel_reminders_text">Le rappel les jours et à l’heure choisis dans Momentum.</string>
+    <string name="remind_title">C’est l’heure de Momentum</string>
+    <string name="remind_text">C’est l’heure de bouger</string>
 </resources>

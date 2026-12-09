@@ -61,6 +61,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
     val ble = Ble(activity, this)
     val platform = Platform(activity, this)
     val live = Live(activity, this)
+    val phone = PhoneExtras(activity, this)   // health.*, pip.*, widget.*, remind.* (§11.7)
 
     fun attach(webView: WebView) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
@@ -85,6 +86,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
                 op == "hello" -> hello(replyProxy, call)
                 op.startsWith("ble.") -> ble.handle(op, args, call)
                 op.startsWith("live.") -> live.handle(op, args, call)
+                phone.handles(op) -> phone.handle(op, args, call)
                 else -> platform.handle(op, args, call)
             }
         } catch (e: JSONException) {
@@ -109,7 +111,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
             .put("debug", BuildConfig.DEBUG)
             .put("notify", platform.notifyPermission())
             .put("features", JSONArray(listOf("ble", "files", "share", "clipboard", "tts", "notify", "screen", "bars", "open",
-                "live"))))
+                "live") + phone.features())))
     }
 
     /** Send an event to the page; dropped when no page said hello. */
@@ -123,6 +125,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
     }
 
     fun dispose() {
+        phone.dispose()
         live.reset()
         ble.reset()
         platform.dispose()
