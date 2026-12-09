@@ -1771,7 +1771,8 @@ works offline as before and syncs when it can.
 
 - **What syncs.** Every record of the `rides` store (rides, workouts, outdoor activities, sessions: every kind) and its
   `streams`; each library item (`lib.<list>:<id>`, a challenge by its `def.id`) and the equipment (`lib.equipment:all`);
-  each settings section (`settings:<section>`). **What stays on each device:** the language, the settings version, the
+  each settings field (`settings:<section>.<field>`), the bike workouts item by item (`settings.training.custom:<id>`):
+  a doc per field, so a save that touches one field (the plan's progress after a ride) never carries another back. **What stays on each device:** the language, the settings version, the
   strap section, the bike's Bluetooth id and name and the demo switch, the last backup date, live activities and the
   other kv records (per-device memories).
 - **Notes.** The app's database notes every ride and streams write in the write's own transaction (kv `sync`,
@@ -1786,7 +1787,11 @@ works offline as before and syncs when it can.
   `device=neq.<me>`, 100 a page), take each row that wins (nothing noted here, or a weak note: the remote row; else the
   newer time, then the larger device id — the server's rule) and differs from what is here, and emit 'ride-updated' {
   ids, all: true, reason: 'sync' } so the views reload.
-- **Joining an account** (the first sign-in on this device, or another account than last time): the device takes a new
+- **Another account** than the one this device synced with does not sync at all (state error `other-account`): none
+  of this device's data goes to it and none of its comes here; Sign out and the first account again, or Delete account
+  (forgetAccount), lets it join. Only the window holding the one-window lock syncs (onLockLost stops it), and a call
+  that hangs gives up after a minute (CALL_TIMEOUT_MS).
+- **Joining an account** (the first sign-in on this device, or after Delete account): the device takes a new
   id, and every record and every doc not at its default gets a weak note (time 0), which the server inserts only where
   the account has nothing (`resolution=ignore-duplicates`): the account's copy wins, what only this device has is
   added. Docs at their default (an untouched settings section, no equipment) are not offered, so a fresh laptop signing

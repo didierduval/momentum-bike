@@ -4565,6 +4565,7 @@ export const STRINGS = Object.freeze({
   'acc.sync.offline': 'Hors ligne : la synchro reprend quand tu es en ligne.',
   'acc.sync.error': 'La synchro n’a pas marché. Nouvel essai bientôt.',
   'acc.sync.asleep': 'Le cloud ne répond pas. Nouvel essai bientôt.',
+  'acc.sync.otherAccount': 'Cet appareil contient les activités d’un autre compte : il ne se synchronise donc pas avec celui-ci. Déconnecte-toi, puis connecte-toi avec ce compte-là.',
   'acc.signOut': 'Se déconnecter',
   'acc.signOut.help': 'Cet appareil garde ses activités.',
   'acc.signOut.title': 'Te déconnecter sur cet appareil ?',

@@ -182,6 +182,23 @@ const stopAll = (...devices) => { for (const d of devices) d.sync.stop(); };
 
 // ---- two devices, one account ---------------------------------------------------------------------------------------
 
+test('two devices change different fields of one section: both changes stay (a doc per field)', async () => {
+  const server = fakeServer();
+  const a = await device('a', server);
+  const b = await device('b', server, { at: T0 + 500 });
+  await a.sync.now();
+  await b.sync.now();
+  a.clock.now = T0 + 1000;
+  await a.save({ goals: { weeklyMinutes: 200 } });
+  b.clock.now = T0 + 2000;   // b's change is newer, and must not carry a's field back to its old value
+  await b.save({ goals: { strengthDays: 4 } });
+  await a.sync.now();
+  await b.sync.now();
+  await a.sync.now();
+  for (const d of [a, b]) assert.deepEqual([d.settings.goals.weeklyMinutes, d.settings.goals.strengthDays], [200, 4]);
+  stopAll(a, b);
+});
+
 test('a registered source (a weight log, as the weight-control work adds one) syncs entry by entry', async () => {
   const server = fakeServer();
   const a = await device('a', server, { log: true });
@@ -403,9 +420,10 @@ test('settings go section by section; the language, the paired bike and the last
     a.clock.now = T0 + 100;
     await a.save({ language: 'fr', bike: { lastId: 'AA:AA', levels: 24 }, data: { lastBackupAt: T0 },
       goals: { strengthDays: 3 } });
-    assert.deepEqual(Object.keys(await a.notes()).sort(), ['settings:bike', 'settings:goals']);
+    assert.deepEqual(Object.keys(await a.notes()).sort(), ['settings:bike.levels', 'settings:goals.strengthDays'],
+      'a doc per field: only what changed');
     await a.sync.now();
-    assert.equal(server.row(USER.id, 'settings', 'bike').data.lastId, undefined, 'never leaves the device');
+    assert.equal(server.row(USER.id, 'settings', 'bike.lastId'), null, 'never leaves the device');
     await b.sync.now();
     assert.equal(b.settings.bike.levels, 24);
     assert.equal(b.settings.goals.strengthDays, 3);
@@ -462,7 +480,7 @@ test('more rows than a page come down in pages', async () => {
   }
 });
 
-test('signing out keeps the notes; the same account goes on, another account is joined afresh', async () => {
+test('signing out keeps the notes; the same account goes on, another account is refused until Delete account', async () => {
   const server = fakeServer();
   const a = await device('a', server);
   try {
@@ -478,10 +496,9 @@ test('signing out keeps the notes; the same account goes on, another account is 
     assert.equal((await a.record()).device, 'a2');
     a.signIn(OTHER);
     await a.sync.now();
-    assert.equal((await a.record()).device, 'a3', 'another account: a new id there');
-    assert.deepEqual(server.rows(OTHER.id).filter((r) => r.kind === 'ride').map((r) => r.id).sort(), ['r1', 'r2']);
-    assert.ok(server.rows(OTHER.id).every((r) => r.updated_at === 0), 'offered weakly: the account\'s copies win');
-    assert.equal(server.rows(USER.id).filter((r) => r.kind === 'ride').length, 2, 'each account its own rows');
+    assert.deepEqual([a.sync.status().state, a.sync.status().error], ['error', 'other-account'], 'another account');
+    assert.equal(server.rows(OTHER.id).length, 0, "nothing of this device goes to another person's account");
+    assert.equal(server.rows(USER.id).filter((r) => r.kind === 'ride').length, 2);
     await a.sync.forgetAccount();
     const rec = await a.record();
     assert.deepEqual([rec.user, rec.cursor, rec.at], [null, null, null], 'a deleted account: the next sign-in joins');
@@ -594,16 +611,20 @@ test('library and settings as documents: the ids, the defaults, a remote patch a
   assert.deepEqual([...SY.libraryDocs(lib).keys()], ['lib.exercises:cx-a', 'lib.challenges:ch-1', 'lib.equipment:all']);
   assert.equal(SY.libraryDocs({ ...lib, readOnly: true }).size, 0, 'a newer Momentum\'s library: hands off');
   assert.equal(SY.isDefaultDoc('lib.equipment:all', emptyEquipment()), true);
-  assert.equal(SY.isDefaultDoc('settings:goals', mergeSettings({}).goals), true);
-  assert.equal(SY.isDefaultDoc('settings:goals', { ...mergeSettings({}).goals, weeklyMinutes: 200 }), false);
-  const docs = SY.settingsDocs(mergeSettings({ bike: { lastId: 'x' } }));
-  assert.ok(!docs.has('settings:language') && !docs.has('settings:version') && !docs.has('settings:hrm'));
-  assert.equal(docs.get('settings:bike').lastId, undefined);
+  assert.equal(SY.isDefaultDoc('settings:goals.weeklyMinutes', mergeSettings({}).goals.weeklyMinutes), true);
+  assert.equal(SY.isDefaultDoc('settings:goals.weeklyMinutes', 200), false);
+  const docs = SY.settingsDocs({ ...mergeSettings({ bike: { lastId: 'x' } }), training: { custom: [{ id: 'w1', n: 1 }], plan: null } });
+  assert.ok(![...docs.keys()].some((k) => /^settings:(language|version|hrm)|^settings:bike\.(lastId|lastName|demo)$/.test(k)));
+  assert.ok(docs.has('settings:bike.levels') && !docs.has('settings:training.custom'));
+  assert.deepEqual(docs.get('settings.training.custom:w1'), { id: 'w1', n: 1 }, 'bike workouts go item by item');
   assert.deepEqual(SY.settingsPatch([
-    { kind: 'settings', id: 'bike', data: { levels: 20, lastId: 'y', demo: true }, deleted: false },
+    { kind: 'settings', id: 'bike.levels', data: 20, deleted: false },
+    { kind: 'settings', id: 'bike.lastId', data: 'y', deleted: false },
     { kind: 'settings', id: 'language', data: 'fr', deleted: false },
-    { kind: 'settings', id: 'goals', data: null, deleted: true },
-  ]), { bike: { levels: 20 } });
+    { kind: 'settings', id: 'goals.weeklyMinutes', data: null, deleted: true },
+    { kind: 'settings.training.custom', id: 'w2', data: { id: 'w2' }, deleted: false },
+    { kind: 'settings.training.custom', id: 'w1', data: null, deleted: true },
+  ], { training: { custom: [{ id: 'w1' }, { id: 'w0' }] } }), { bike: { levels: 20 }, training: { custom: [{ id: 'w0' }, { id: 'w2' }] } });
   const draft = { exercises: [{ id: 'cx-a', name: 'A' }], challenges: [{ def: { id: 'ch-1' }, n: 1 }] };
   SY.applyLibraryRows(draft, [
     { kind: 'lib.exercises', id: 'cx-a', deleted: false, data: { id: 'cx-a', name: 'A2' } },

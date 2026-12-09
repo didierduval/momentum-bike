@@ -12,6 +12,8 @@
 export const ACCOUNT_KV = 'account';
 
 /** Refresh the access token this long (s) before it runs out. */
+/** How long one call may take before it counts as no connection (a 1.5 MB upload on a slow line fits). */
+export const CALL_TIMEOUT_MS = 60_000;
 export const REFRESH_EARLY_S = 120;
 
 /**
@@ -127,7 +129,9 @@ export function createAuth({ config, kv, fetch: doFetch = (...a) => globalThis.f
     if (!ready) throw new AuthError('config', 'No cloud project is set up');
     let res;
     try {
-      res = await doFetch(base + path, { method, headers: { ...headersFor(token), ...headers },
+      // a connection that never answers (a captive portal) gives up after a minute instead of holding every round
+      const signal = typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(CALL_TIMEOUT_MS) : undefined;
+      res = await doFetch(base + path, { method, headers: { ...headersFor(token), ...headers }, signal,
         body: body === undefined ? undefined : JSON.stringify(body) });
     } catch (err) {
       throw new AuthError('offline', 'No connection', { cause: err });

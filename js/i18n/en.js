@@ -4567,6 +4567,7 @@ export const STRINGS = Object.freeze({
   'acc.sync.offline': "Offline: it syncs when you're back online.",
   'acc.sync.error': "Couldn't sync. It tries again soon.",
   'acc.sync.asleep': "The cloud isn't answering. It tries again soon.",
+  'acc.sync.otherAccount': "This device holds another account's activities, so it doesn't sync with this one. Sign out, then sign in with that account.",
   'acc.signOut': 'Sign out',
   'acc.signOut.help': 'This device keeps its activities.',
   'acc.signOut.title': 'Sign out on this device?',

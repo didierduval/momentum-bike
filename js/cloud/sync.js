@@ -129,34 +129,75 @@ export function libraryDocs(lib) {
   return out;
 }
 
-/** A synced settings section without its device-only fields. */
-function sectionOut(id, value) {
-  const local = LOCAL_SETTINGS_FIELDS[id];
-  if (!local || !isObj(value)) return value;
-  const out = { ...value };
-  for (const f of local) delete out[f];
-  return out;
+/** Settings lists that sync item by item (each item has an id): 'settings.<section>.<field>:<id>'. */
+export const SETTINGS_ID_LISTS = Object.freeze({ training: Object.freeze(['custom']) });
+
+const idLists = (section) => SETTINGS_ID_LISTS[section] ?? [];
+
+/**
+ * Whether a settings field syncs on its own ('section.field'): a field of a synced section that is neither kept on
+ * this device nor a list synced item by item. One doc per field, so two devices changing different fields of one
+ * section (the plan's progress here, a new bike workout there) both keep their change.
+ */
+export function isSyncedField(key) {
+  const at = typeof key === 'string' ? key.indexOf('.') : -1;
+  if (at < 0) return false;
+  const section = key.slice(0, at);
+  const field = key.slice(at + 1);
+  return isSyncedSection(section) && isObj(DEFAULT_SETTINGS[section]) && !field.includes('.')
+    && !(LOCAL_SETTINGS_FIELDS[section] ?? []).includes(field) && !idLists(section).includes(field);
 }
 
-/** The settings as sync keys → values ('settings:<section>'). @param {object|null} settings */
+/** 'settings.<section>.<field>' → [section, field] for a list synced item by item, else null. */
+export function settingsList(kind) {
+  const m = /^settings\.([^.]+)\.([^.]+)$/.exec(kind);
+  return m && isSyncedSection(m[1]) && idLists(m[1]).includes(m[2]) ? [m[1], m[2]] : null;
+}
+
+/** Whether a key is one of the settings' docs. */
+export function isSettingsKey(kind, id) {
+  if (kind === 'settings') return isSyncedField(id) || (isSyncedSection(id) && !isObj(DEFAULT_SETTINGS[id]));
+  return settingsList(kind) !== null;
+}
+
+/**
+ * The settings as sync keys → values: 'settings:<section>.<field>' per field, 'settings.<section>.<field>:<id>' per
+ * item of a list synced item by item (a section that is not an object: 'settings:<section>').
+ * @param {object|null} settings
+ */
 export function settingsDocs(settings) {
   const out = new Map();
   if (!isObj(settings)) return out;
-  for (const id of Object.keys(DEFAULT_SETTINGS)) {
-    if (!isSyncedSection(id) || !Object.hasOwn(settings, id)) continue;
-    out.set(`settings:${id}`, sectionOut(id, settings[id]));
+  for (const section of Object.keys(DEFAULT_SETTINGS)) {
+    if (!isSyncedSection(section) || settings[section] === undefined) continue;
+    const value = settings[section];
+    if (!isObj(DEFAULT_SETTINGS[section])) {
+      out.set(`settings:${section}`, value);
+      continue;
+    }
+    if (!isObj(value)) continue;
+    for (const [field, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      if (idLists(section).includes(field)) {
+        for (const item of Array.isArray(v) ? v : []) {
+          if (isObj(item) && typeof item.id === 'string' && item.id) out.set(`settings.${section}.${field}:${item.id}`, item);
+        }
+      } else if (isSyncedField(`${section}.${field}`)) {
+        out.set(`settings:${section}.${field}`, v);
+      }
+    }
   }
   return out;
 }
 
-/** Every syncing document of this device. */
+/** Every doc of this device's library and settings. */
 export function docsOf(lib, settings) {
   return new Map([...libraryDocs(lib), ...settingsDocs(settings)]);
 }
 
 let defaultHashes = null;
 /**
- * Whether a doc still holds what a device that never touched it has (default settings sections, no equipment). A
+ * Whether a doc still holds what a device that never touched it has (default settings fields, no equipment). A
  * joining device does not offer these: a laptop with nothing set must not hand the account its defaults before the
  * phone, which has the rider's weight, FTP and equipment, joins. @param {string} key @param {unknown} value
  */
@@ -166,14 +207,45 @@ export function isDefaultDoc(key, value) {
 }
 
 /**
- * The settings patch of remote settings rows (deletions and unknown sections ignored; device-only fields left out,
- * so this device keeps its own). @param {object[]} rows @returns {object}
+ * The settings patch of remote settings rows: a field takes its value (a deletion is ignored); an item of a list synced
+ * item by item replaces the one with its id, joins the end of the list or, deleted, leaves it (the lists start from
+ * `current`, this device's settings). Device-only sections and fields are never in it.
+ * @param {object[]} rows @param {object|null} [current] @returns {object}
  */
-export function settingsPatch(rows) {
+export function settingsPatch(rows, current = null) {
   const patch = {};
+  const lists = new Map();
   for (const row of rows) {
-    if (row.deleted || !isSyncedSection(row.id) || row.data === undefined) continue;
-    patch[row.id] = sectionOut(row.id, row.data);
+    if (row.kind === 'settings') {
+      if (row.deleted || row.data === undefined) continue;
+      if (isSyncedField(row.id)) {
+        const at = row.id.indexOf('.');
+        (patch[row.id.slice(0, at)] ??= {})[row.id.slice(at + 1)] = row.data;
+      } else if (isSyncedSection(row.id) && !isObj(DEFAULT_SETTINGS[row.id])) {
+        patch[row.id] = row.data;
+      }
+      continue;
+    }
+    const list = settingsList(row.kind);
+    if (!list) continue;
+    const [section, field] = list;
+    const k = `${section}.${field}`;
+    if (!lists.has(k)) {
+      const have = current?.[section]?.[field];
+      lists.set(k, Array.isArray(have) ? [...have] : []);
+    }
+    const items = lists.get(k);
+    const at = items.findIndex((x) => x?.id === row.id);
+    if (row.deleted) {
+      if (at >= 0) items.splice(at, 1);
+    } else if (isObj(row.data) && row.data.id === row.id) {
+      if (at >= 0) items[at] = row.data;
+      else items.push(row.data);
+    }
+  }
+  for (const [k, items] of lists) {
+    const [section, field] = k.split('.');
+    (patch[section] ??= {})[field] = items;
   }
   return patch;
 }
@@ -249,18 +321,17 @@ export function librarySource(library) {
   };
 }
 
-/** The settings as a source: a section per doc, without what stays on this device. @returns {SyncSource} */
+/** The settings as a source: a doc per field, bike workouts item by item, nothing kept on this device. @returns {SyncSource} */
 export function settingsSource(settings) {
   return {
     name: 'settings',
-    owns: (kind, id) => kind === 'settings' && isSyncedSection(id),
+    owns: isSettingsKey,
     docs: settingsDocs,
     get: () => settings.get(),
     apply: (rows) => {
-      const patch = settingsPatch(rows);
+      const patch = settingsPatch(rows, settings.get());
       return Object.keys(patch).length ? settings.save(patch) : Promise.resolve(settings.get());
     },
-    rowValue: (row) => sectionOut(row.id, row.data),
     empty: mergeSettings({}),
   };
 }
@@ -451,6 +522,11 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     try {
       await noting;
       let rec = await record();
+      if (rec.user && rec.user !== user.id) {
+        // another account's data is on this device: none of it goes to this account and nothing of it comes here
+        setState('error', 'other-account');
+        return;
+      }
       if (rec.user !== user.id) rec = await join(user.id);
       await noteUnseen(rec);
       const changedRides = new Set();

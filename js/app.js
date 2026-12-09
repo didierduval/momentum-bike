@@ -3922,6 +3922,7 @@ async function promptInstall() {
 async function onLockLost(err) {
   if (dead) return;
   console.warn('[app] Momentum moved to another window', err);
+  ctx?.cloud?.sync?.stop();   // 3.10: only the window holding the lock syncs (its notes and its library are the live ones)
   shareChannel?.close();   // 2.3.3: links go to the new holder
   shareChannel = null;
   const flushed = writeSnapshot();

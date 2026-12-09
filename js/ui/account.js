@@ -32,6 +32,7 @@ export function syncStatusText(st, now = Date.now()) {
   if (!st || st.state === 'off') return '';
   if (st.state === 'syncing') return t('acc.sync.busy');
   if (st.state === 'offline') return t('acc.sync.offline');
+  if (st.state === 'error' && st.error === 'other-account') return t('acc.sync.otherAccount');
   if (st.state === 'error') return t(st.error === 'unavailable' ? 'acc.sync.asleep' : 'acc.sync.error');
   if (!Number.isFinite(st.lastAt)) return t('acc.sync.never');
   const day = new Date(st.lastAt).toDateString() === new Date(now).toDateString();
