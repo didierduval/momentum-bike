@@ -1685,3 +1685,37 @@ Play Store, iOS.
   activity's moving time, a workout's clock); `liveAct()` pauses or resumes the live activity, and End goes to its
   pin; it syncs on the ride's and the workout's state changes and on outdoor updates (onOutdoor), then on its own
   tick. Tests: tests/native-live.test.mjs.
+
+### 11.6 Keeping the app and Chrome in step (the rider's rule)
+
+One web app, two shells: a feature is written once in the web code and reaches Chrome and the Android app with the
+same release. A new feature goes to both whenever the platform allows it and it makes sense there. A difference is
+allowed only when one side cannot do it (or it makes no sense there), and it is written down below with its reason;
+a difference that can be closed is a gap, with when it closes. tests/parity.test.mjs holds the list: every
+`navigator` member the web code reads, a watched set of other browser features (notifications, speech, full screen,
+picture-in-picture, downloads…), every op and event of the native bridge, and the manifest's app features, each
+pointing to its row here. Anything new fails that test until its other side is decided. A release that changes
+either side is tried on both: Chrome on the phone and the app's debug build (android/README.md).
+
+| Feature | Chrome | Android app | How, or why not |
+|---|---|---|---|
+| Bluetooth bikes and straps | Web Bluetooth | bridge | js/native/bluetooth.js over Ble.kt (§11.2) |
+| Reconnect by itself | only with a Chrome flag | yes | Chrome keeps getDevices() and watchAdvertisements() behind chrome://flags; the app remembers the devices picked (§11.2) |
+| Save and open files | downloads | bridge | 768 KB pieces to Downloads; a calendar file opens the calendar (§11.3) |
+| Share | share sheet | bridge | app.share, files included |
+| Copy | clipboard | bridge | app.clipboard |
+| Spoken cues | speech | bridge | Android's text-to-speech (tts.*) |
+| Alert notifications | notifications | bridge | the channel "Alerts" (app.notify); the permission comes through Notification.permission |
+| Screen stays on | wake lock | bridge | FLAG_KEEP_SCREEN_ON (app.screenOn) |
+| Storage kept | persist() | bridge | an app's storage is never evicted |
+| Installed look | installed app | bridge | display-mode standalone, the theme colour behind the system bars, no Install card |
+| Other sites and mail links | a new tab | bridge | the browser or the mail app (app.open) |
+| Location for outdoor activities | yes | same | the app asks Android for location |
+| Vibration, sounds, offline, updates and the rest | yes | same | the WebView's own: vibration, audio, service worker, IndexedDB, languages, the file picker |
+| Recording with the screen off, live notification | no | yes | Chrome cannot keep a page running with the screen off; it keeps the screen on instead (§11.5) |
+| Full screen while riding | yes | gap | needs WebChromeClient.onShowCustomView: stage 3's app release |
+| Home-screen shortcut (Start ride) | yes | gap | the manifest's shortcut as an Android app shortcut: stage 3's app release |
+| Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: stage 3, with the rider's OK |
+| Floating numbers | yes | gap | needs Android's picture-in-picture: stage 4 |
+| Reminders when the app is closed | no | gap | Chrome cannot schedule them; the app can with Android alarms: stage 2's leftover, not planned yet |
+| Text size | the page's | the page's | textZoom = 100 (§11.1): Android's font size would push the fitted ride numbers out of their boxes in the app only |
