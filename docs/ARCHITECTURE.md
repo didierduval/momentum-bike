@@ -62,6 +62,8 @@ sw.js                   service worker: versioned cache-first app shell + update
 assets/icons/           icon-192.png, icon-512.png, icon-maskable-512.png, icon.svg
 css/app.css             design tokens + components + view styles (sectioned)
 js/app.js               bootstrap & wiring (context, router, timers, wake lock, SW, recovery)
+js/native/              3.8.0: inside the Android app only, Web Bluetooth and the platform APIs over the app's bridge (§11)
+android/                3.8.0: the Android app (Kotlin): a WebView on the site plus the native half of the bridge (§11)
 js/core/calendar.js     ride reminders: next start, Google Calendar link, .ics file (pure, §10 D17)
 js/core/challenge.js    monthly challenge: each month's bronze / silver / gold from the ride history (pure, §10 D25)
 js/core/emitter.js      tiny event emitter
@@ -1550,3 +1552,85 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   3.7.2: the zone palette too — `zones: 'cb'` (from `<html data-zones>`) swaps the power and heart-rate fills for the
   colour-blind ones of that theme. General's hub line names the units and the language instead of
   the theme. 69 rows. UX §7.66, §9.60.
+
+## 11. The Android app (3.8.0)
+
+Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
+strap reconnect by themselves. Not yet: recording with the screen off (a foreground service), a live notification,
+Health Connect, sign-in and sync, the Play Store, iOS.
+
+### 11.1 Shape
+
+- `android/` is a Gradle project (AGP 8.7.3, Kotlin 2.0.21, compileSdk and targetSdk 35, minSdk 26 = Android 8;
+  libraries: androidx.webkit and androidx.core only). One activity, `MainActivity`, shows the live site
+  `https://didierduval.github.io/momentum-bike/` in a WebView, edge to edge, with text at the page's own size like Chrome (`textZoom = 100`: the WebView would
+  otherwise apply Android's font size (up to 200 %) and push the fitted ride numbers out of their boxes): a web release reaches the app at once and
+  the service worker keeps it working offline (a first launch without internet shows a native Try again). Links to
+  other sites open the browser; Back goes back in the page and, on its first page, sends the app to the background
+  (a ride keeps going). Momentum links open the app once Android has verified them: that needs
+  `https://didierduval.github.io/.well-known/assetlinks.json`, i.e. a user-site repository (not done; until then
+  Android's app settings can turn "Open supported links" on).
+- The bridge: `WebViewCompat.addWebMessageListener` puts a `MomentumNative` object into pages of Momentum's origin
+  only (debug builds also `http://localhost:5173`, reached on the phone with `adb reverse tcp:5173 tcp:5173` and opened
+  with `adb shell am start -n io.github.didierduval.momentum/.MainActivity --es url 'http://localhost:5173/?sw=1'`; `?sw=1` turns the
+  dev server's offline cache on, otherwise an unplugged phone cannot load the pages it has not opened yet).
+  Messages are JSON text. A request `{ id, op, args }` gets one reply `{ id, ok: true, result }` or
+  `{ id, ok: false, error: { name, message } }`, rejected on the web side as a DOMException of that name and text.
+  Events `{ event, … }` go to the page that said `hello` last; `hello` (protocol 1, app version, Android version,
+  notification permission) also closes what an earlier page left open: Bluetooth links, speech, the screen kept on.
+- `js/native/install.js` is the first import of js/app.js: with `MomentumNative` it installs `navigator.bluetooth`
+  (`js/native/bluetooth.js`) and the rest (`js/native/platform.js`); in a browser it does nothing. The rest of the web
+  app does not know it runs in the app, except that it counts as installed (no Install card).
+
+### 11.2 Bluetooth
+
+- The app's half (`Ble.kt`): `ble.requestDevice` shows the app's own chooser (Web Bluetooth filter semantics, devices
+  listed as heard, strongest first; it asks for "Nearby devices" on Android 12+ or location on 8–11, and offers to
+  turn Bluetooth on); `ble.getDevices` and `ble.forget`: a picked device is remembered with the services the page asked
+  for, so js/ble/base.js's silent reconnect (`reconnectKnown()`, behind a flag in Chrome) works; `ble.watch` /
+  `ble.unwatch`: a scan for that address, its first advertisement is the event `ble.advert` and ends it (15 s at
+  most); `ble.connect`: an LE link and service discovery, answered with the GATT table (services, characteristics with
+  `handle` = Android's instance id and their properties); `ble.disconnect`; `ble.read`, `ble.write`, `ble.notify`
+  (the CCCD, notify preferred over indicate). One operation at a time per device (Android's rule), 10 s each; a
+  connect gets 25 s (base.js gives up first). Events: `ble.value { id, handle, bytes }`, `ble.disconnected { id }`
+  (a link that was up dropped), `ble.advert { id, rssi }`.
+- The web half (`js/native/bluetooth.js`) behaves like Chrome on Android as tests/fakes/fake-bluetooth.mjs models it,
+  so js/ble/* runs unchanged: one object per device; one tree of service and characteristic objects per connection
+  (older ones fail with "GATT Characteristic no longer exists."); only the services the page asked for;
+  `characteristicvaluechanged` after reads too; `disconnect()` fires `gattserverdisconnected` at once and cancels a
+  pending connect with AbortError; a drop fails the operations in flight with "GATT Server disconnected while
+  performing a GATT operation.". tests/native-app.test.mjs runs js/ble/hrm.js on it (pick, drop and reconnect,
+  silent reconnect through getDevices()).
+- Errors the UI reads: Bluetooth off → "Bluetooth adapter is off." (base.js BT_OFF_RE: the 'bt-off' copy, at connect
+  too, where Chrome only says "Connection attempt failed."); the permission refused → NotFoundError "Bluetooth
+  permission has been denied." (code 'permission'); Cancel → Chrome's "User cancelled the requestDevice() chooser.".
+
+### 11.3 Files, sharing, speech, alerts, screen
+
+- Downloads: a click on an `<a download>` with a blob: or data: link (from code or a tap) goes to the app in 768 KB
+  pieces (`app.fileBegin`, `app.fileAppend`…) and is saved to Downloads with a toast (`app.saveFile`; MediaStore on
+  Android 10+, the Downloads folder with the storage permission on 8–9). A calendar file (.ics) opens in the calendar
+  app instead (`app.openFile`), or is saved when no app opens it.
+- `navigator.share` / `canShare` with any files (`app.share`: the share sheet), `navigator.clipboard.writeText`.
+- `speechSynthesis` and `SpeechSynthesisUtterance` on Android's text-to-speech: the installed voices (lang as a BCP 47
+  tag), a queue, `start` / `end` / `error` per utterance, `cancel()` → `interrupted` for the one speaking and
+  `canceled` for the rest, a watchdog so `speaking` never sticks.
+- The interval alert's notification: `Notification.permission` / `requestPermission()` (POST_NOTIFICATIONS on
+  Android 13+) and `registration.showNotification()` / `getNotifications()`: one notification per tag on the channel
+  "Alerts"; a tap opens the app.
+- `navigator.wakeLock` keeps the screen on (FLAG_KEEP_SCREEN_ON) and, like Chrome, lets go when the page is hidden;
+  `storage.persist()` → true (an app's storage is not evicted); `matchMedia('(display-mode: standalone)')` → true;
+  `window.open` to another site → the browser; `<meta name="theme-color">` → the colour behind the status and
+  navigation bars, with light or dark icons.
+- The WebView's own: geolocation (with the app's location prompt), the file picker (Restore, imports; any file type),
+  vibration (the VIBRATE permission), IndexedDB and the service worker.
+
+### 11.4 Build, sign, install
+
+- Build in `android/` with JDK 17 (`JAVA_HOME`): `gradlew assembleDebug` or `gradlew assembleRelease`
+  (android/README.md). On this PC Claude's shell needs `JAVA_TOOL_OPTIONS=-Djdk.net.unixdomain.tmpdir=C:\no-such-dir`
+  (Java's Unix-socket pipe fails there with "Unable to establish loopback connection"; this forces its TCP fallback).
+- One signing key for every build: `~/.momentum-android/momentum-release.jks` with `signing.properties`, outside the
+  repository. Android installs an update only with the same key, and an uninstall deletes the app's data (the rides):
+  the folder must be kept safe.
+- The app and the Chrome app have separate storage: moving over is Backup in Chrome, then Restore in the app, once.

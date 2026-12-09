@@ -17,6 +17,7 @@
 // 2.1 (S0; 2.1 has no app.js owner): the strength editor's route (#/edit/<id>, two segments, no tab, the tab bar hidden)
 // and the parents of the Settings hub's pages (→ #/settings) and of #/diagnostics (→ #/settings?section=devices).
 
+import './native/install.js';   // 3.8.0 first: inside the Android app, Web Bluetooth and the rest (ARCHITECTURE §11)
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
 import { goalSec, isRide } from './core/activity.js';
@@ -62,7 +63,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.7.2';
+export const APP_VERSION = '3.8.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';

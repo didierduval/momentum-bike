@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chooser_title">Choisis ton appareil</string>
+    <string name="chooser_searching">Recherche des appareils… Absent de la liste ? Réveille-le (quelques coups de pédale).</string>
+    <string name="chooser_unnamed">Appareil sans nom</string>
+    <string name="cancel">Annuler</string>
+    <string name="offline_title">Pas de connexion</string>
+    <string name="offline_text">Momentum a besoin d’internet la première fois qu’il s’ouvre. Ensuite, il marche hors ligne.</string>
+    <string name="retry">Réessayer</string>
+    <string name="saved_to">Enregistré dans Téléchargements : %1$s</string>
+    <string name="save_failed">Impossible d’enregistrer le fichier.</string>
+    <string name="no_app">Aucune appli de ce téléphone ne peut ouvrir ceci.</string>
+    <string name="channel_alerts">Alertes de sortie</string>
+    <string name="share">Partager</string>
+</resources>

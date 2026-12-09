@@ -93,7 +93,8 @@ test('3.7.2 the ride picture: its zoned columns and legend come from the colour-
 });
 
 test('3.7.2: the release, its line in three languages, the docs, the versions', () => {
-  assert.deepEqual(RELEASES[0], { v: '3.7.2', day: '2026-12-09', lines: 1 });
+  // 3.8.0 came after: the newest release's test pins RELEASES[0] and the versions
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.7.2'), { v: '3.7.2', day: '2026-12-09', lines: 1 });
   for (const d of [EN, FR, DE]) {
     assert.equal(typeof d['rel.r372.1'], 'string');
     assert.equal(d['rel.r372.2'], undefined);
@@ -105,6 +106,4 @@ test('3.7.2: the release, its line in three languages, the docs, the versions', 
   assert.match(ux, /\n- \*\*3\.7\.2: and its zone colours\.\*\* /);
   assert.match(ux, /\n3\.7\.2: shared pictures \(§7\.32\) take these fills too while Colour-blind friendly is on/);
   assert.match(read('docs/ARCHITECTURE.md'), /3\.7\.2: the zone palette too — `zones: 'cb'`/);
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.7\.2';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.7\.2';/);
 });

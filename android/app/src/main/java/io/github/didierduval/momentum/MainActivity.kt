@@ -1,0 +1,340 @@
+// The app's one screen: Momentum's web app (the same site as in Chrome) in a WebView, edge to edge, with the native
+// bridge (NativeBridge) for what a web page cannot do inside an app: Bluetooth, saving and sharing files, speech,
+// notifications, keeping the screen on (ARCHITECTURE §11). Links to other sites open in the browser; Back goes back in
+// the app and, on its first page, sends Momentum to the background instead of closing it (a ride keeps running).
+package io.github.didierduval.momentum
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
+
+class MainActivity : Activity() {
+    private lateinit var root: FrameLayout
+    lateinit var webView: WebView
+        private set
+    private lateinit var bridge: NativeBridge
+    private var offline: View? = null
+    private var mainFrameFailed = false
+    private var barColor = Color.parseColor("#0A0C10")
+
+    private var nextCode = 100
+    private val permissionWaiters = HashMap<Int, (Boolean) -> Unit>()
+    private val resultWaiters = HashMap<Int, (Int, Intent?) -> Unit>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        root = FrameLayout(this).apply { setBackgroundColor(barColor) }
+        setContentView(root)
+        goEdgeToEdge()
+        bridge = NativeBridge(this)
+        webView = buildWebView()
+        root.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        bridge.attach(webView)
+        watchBack()
+        webView.loadUrl(startUrl(intent))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val url = intent.dataString
+        if (url != null && isAppUrl(url)) webView.loadUrl(url)
+    }
+
+    override fun onDestroy() {
+        bridge.dispose()
+        if (::webView.isInitialized) {
+            root.removeView(webView)
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
+
+    // ---- the page ------------------------------------------------------------------------------------------------
+
+    /** The site, a Momentum link that opened the app, or (debug builds) `--es url http://localhost:5173/…`. */
+    private fun startUrl(intent: Intent?): String {
+        intent?.dataString?.let { if (isAppUrl(it)) return it }
+        if (BuildConfig.DEBUG) intent?.getStringExtra("url")?.let { if (isAppUrl(it)) return it }
+        return BuildConfig.HOME_URL
+    }
+
+    /** A page of Momentum itself (stays in the app); anything else opens in the browser. */
+    fun isAppUrl(url: String): Boolean {
+        if (url.startsWith(BuildConfig.START_URL)) return true
+        val dev = BuildConfig.DEV_ORIGIN
+        return dev.isNotEmpty() && (url == dev || url.startsWith("$dev/"))
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildWebView(): WebView = WebView(this).apply {
+        setBackgroundColor(barColor)
+        settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false   // beeps and spoken cues start from timers, not taps
+            textZoom = 100   // like Chrome: Android's font size (up to 200 %) would push the fitted ride numbers out of their boxes
+            setSupportMultipleWindows(false)           // target=_blank: shouldOverrideUrlLoading opens the browser
+            javaScriptCanOpenWindowsAutomatically = false
+            allowFileAccess = false
+            allowContentAccess = false
+            setGeolocationEnabled(true)
+            userAgentString = "$userAgentString MomentumApp/${BuildConfig.VERSION_NAME}"
+        }
+        webViewClient = PageClient()
+        webChromeClient = ChromeClient()
+    }
+
+    private inner class PageClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val url = request.url.toString()
+            if (isAppUrl(url)) return false
+            if (request.url.scheme in setOf("blob", "data", "about", "javascript")) return true   // never replace the app
+            openExternal(request.url)
+            return true
+        }
+
+        override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+            mainFrameFailed = false
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            if (!mainFrameFailed) hideOffline()
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (!request.isForMainFrame) return
+            mainFrameFailed = true
+            showOffline()
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            Log.w(TAG, "The page's process ended (crashed: ${detail.didCrash()}); starting it again")
+            bridge.dispose()
+            recreate()
+            return true
+        }
+    }
+
+    private inner class ChromeClient : WebChromeClient() {
+        private var files: ValueCallback<Array<Uri>>? = null
+
+        override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+            files?.onReceiveValue(null)
+            files = callback
+            // every file type: phones label JSON backups and TCX files inconsistently; the app checks what it opens
+            val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+            }
+            startForResult(pick) { code, data ->
+                val chosen = files
+                files = null
+                chosen?.onReceiveValue(FileChooserParams.parseResult(code, data))
+            }
+            return true
+        }
+
+        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+            if (!isAppUrl(if (origin.endsWith("/")) origin else "$origin/")) {
+                callback.invoke(origin, false, false)
+                return
+            }
+            ensurePermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                anyOf = true) { granted -> callback.invoke(origin, granted, false) }
+        }
+
+        override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+
+        override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+            if (BuildConfig.DEBUG) Log.d(TAG, "${message.messageLevel()} ${message.message()} (${message.sourceId()}:${message.lineNumber()})")
+            return true
+        }
+    }
+
+    /** First launch without internet (later launches come from the app's offline copy): a message and Try again. */
+    private fun showOffline() {
+        if (offline != null) return
+        val pad = (24 * resources.displayMetrics.density).toInt()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(pad, pad, pad, pad)
+            setBackgroundColor(barColor)
+            addView(TextView(context).apply {
+                setText(R.string.offline_title)
+                textSize = 22f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            })
+            addView(TextView(context).apply {
+                setText(R.string.offline_text)
+                textSize = 16f
+                setTextColor(Color.parseColor("#C9CED6"))
+                gravity = Gravity.CENTER
+                setPadding(0, pad / 2, 0, pad)
+            })
+            addView(Button(context).apply {
+                setText(R.string.retry)
+                setOnClickListener { webView.loadUrl(BuildConfig.HOME_URL) }
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        }
+        offline = panel
+        root.addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+    }
+
+    private fun hideOffline() {
+        offline?.let { root.removeView(it) }
+        offline = null
+    }
+
+    // ---- system bars, back, screen ---------------------------------------------------------------------------------
+
+    /** Draw behind the status and navigation bars; the root's padding keeps the page between them (and the keyboard). */
+    @Suppress("DEPRECATION")
+    private fun goEdgeToEdge() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+        } else {
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+        if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            if (Build.VERSION.SDK_INT >= 30) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                val ime = insets.getInsets(WindowInsets.Type.ime())
+                v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+            } else {
+                v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            }
+            insets
+        }
+        setBars(barColor)
+    }
+
+    /** The page's theme-color: the colour behind the bars, light or dark bar icons to match. */
+    @Suppress("DEPRECATION")
+    fun setBars(color: Int) {
+        barColor = color
+        root.setBackgroundColor(color)
+        if (::webView.isInitialized) webView.setBackgroundColor(color)
+        val light = (0.299 * Color.red(color) + 0.587 * Color.green(color) + 0.114 * Color.blue(color)) / 255 > 0.6
+        if (Build.VERSION.SDK_INT >= 30) {
+            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
+        } else {
+            val flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            val v = window.decorView
+            v.systemUiVisibility = if (light) v.systemUiVisibility or flags else v.systemUiVisibility and flags.inv()
+        }
+    }
+
+    private fun watchBack() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goBack() }
+        }
+    }
+
+    @Deprecated("Back before Android 13")
+    override fun onBackPressed() = goBack()
+
+    private fun goBack() {
+        if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+    }
+
+    fun keepScreenOn(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    // ---- other apps, permissions, results ---------------------------------------------------------------------------
+
+    fun openExternal(uri: Uri) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
+        } catch (e: ActivityNotFoundException) {
+            toast(getString(R.string.no_app))
+        }
+    }
+
+    fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+
+    /**
+     * Ask for the missing runtime permissions, then call `then(granted)`: all of them granted, or with `anyOf` at least
+     * one (fine or coarse location).
+     */
+    fun ensurePermissions(perms: Array<String>, anyOf: Boolean = false, then: (Boolean) -> Unit) {
+        val ok = { p: String -> checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED }
+        if (if (anyOf) perms.any(ok) else perms.all(ok)) {
+            then(true)
+            return
+        }
+        val code = nextCode++
+        permissionWaiters[code] = { granted -> then(granted || (anyOf && perms.any(ok))) }
+        requestPermissions(perms.filterNot(ok).toTypedArray(), code)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        val waiter = permissionWaiters.remove(code) ?: return
+        waiter(results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED })
+    }
+
+    fun startForResult(intent: Intent, then: (Int, Intent?) -> Unit) {
+        val code = nextCode++
+        resultWaiters[code] = then
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, code)
+        } catch (e: ActivityNotFoundException) {
+            resultWaiters.remove(code)
+            then(RESULT_CANCELED, null)
+        }
+    }
+
+    @Deprecated("Activity results")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(code, result, data)
+        resultWaiters.remove(code)?.invoke(result, data)
+    }
+
+    companion object {
+        const val TAG = "Momentum"
+    }
+}

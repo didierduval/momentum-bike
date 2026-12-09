@@ -2,3 +2,6 @@
 # and GitHub Pages serves the files exactly as committed.
 * text=auto eol=lf
 *.png binary
+*.bat text eol=crlf
+*.jar binary
+*.webp binary

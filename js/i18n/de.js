@@ -3106,6 +3106,7 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
   'rel.r372.1': 'Geteilte Bilder übernehmen auch deine Zonenfarben: Mit „Farbenblind-freundlich“ nutzen ihre Leistungs- und Herzfrequenzzonen diese Palette.',
+  'rel.r380.1': 'Bereit für die Momentum-App für Android: In der App verbinden sich dein Rad und dein Gurt von selbst wieder. In Chrome ändert sich nichts.',
   'rel.r371.1': 'Geteilte Bilder (Fahrt, Rennen, Workout, Rangliste einer Challenge) übernehmen jetzt deine Darstellung: helles oder dunkles Design und deine Akzentfarbe.',
   'rel.r370.1': 'Optionen › Darstellung (neu): Wähle eine Akzentfarbe — Abendrot, Ozean, Violett, Minze, Limette oder Graphit — für Schaltflächen, Ringe, den gewählten Tab und Hervorhebungen, im hellen wie im dunklen Design.',
   'rel.r370.2': 'Design und Zonenfarben sind von Allgemein dorthin umgezogen.',

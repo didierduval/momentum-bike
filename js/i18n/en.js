@@ -3108,6 +3108,7 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
   'rel.r372.1': 'Shared pictures also take your zone colours: with Colour-blind friendly on, their power and heart-rate zones use that palette.',
+  'rel.r380.1': 'Ready for the Momentum app for Android: in the app, your bike and strap reconnect by themselves. Nothing changes in Chrome.',
   'rel.r371.1': 'Shared pictures (a ride, a race, a workout, a challenge’s standings) now take the look you use: the light or the dark theme, and your accent colour.',
   'rel.r370.1': 'Settings › Appearance (new): pick an accent colour — Sunset, Ocean, Violet, Mint, Lime or Graphite — for buttons, rings, the selected tab and highlights, in the light and the dark theme.',
   'rel.r370.2': 'Theme and Zone colours moved there from General.',

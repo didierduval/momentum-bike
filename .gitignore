@@ -1,3 +1,13 @@
 # Local tooling: never published (GitHub Pages serves the whole branch as-is once .nojekyll turns Jekyll off)
 .claude/
 node_modules/
+# Android build output and machine-local files (the signing key lives in ~/.momentum-android, never here)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/.kotlin/
+*.iml
+*.jks
+*.keystore
