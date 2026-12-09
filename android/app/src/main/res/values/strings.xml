@@ -15,4 +15,6 @@
     <string name="share">Share</string>
     <string name="channel_live">Rides and workouts</string>
     <string name="channel_live_text">The time and your numbers while a ride or workout records, with Pause and End.</string>
+    <string name="shortcut_ride">Start ride</string>
+    <string name="shortcut_ride_long">Start a ride</string>
 </resources>

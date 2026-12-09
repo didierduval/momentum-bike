@@ -8,6 +8,10 @@
 // and the backup schema 2: the backup checks are kind-aware (a strength record's sets stay a list of objects; an
 // unknown kind passes on the common rules only), and a backup carries kv 'library' as an optional top-level `library`,
 // which importBackup hands back for the caller to apply through ctx.library (restoredLibrary), as it does settings.
+// 3.10 (ARCHITECTURE §12, accounts and sync): the app's database notes every ride and streams change in kv 'sync'
+// (`dirty`: 'ride:<id>' / 'streams:<id>' → the time of the change) in the same transaction as the change, so a change
+// made offline or while signed out still reaches the cloud; `sync` (get, update, keys, read, apply) is js/cloud/sync.js's
+// way in. createDb({ track: true }) turns this on; the module's own instance has it, tests' databases don't unless asked.
 
 import { BACKUP_APP, BACKUP_SCHEMA, buildBackup } from './export.js';
 import { kindOf } from '../core/activity.js';
@@ -26,6 +30,8 @@ export const BACKUP_SCHEMAS = Object.freeze([1, BACKUP_SCHEMA]);
 export const RIDE_TIME_MAX = Date.UTC(2200, 0, 1);
 
 const STREAM_CHANNELS = ['power', 'cadence', 'speed', 'hr', 'distance', 'kcal', 'resistance'];
+/** 3.10 (§12): the kv record of cloud sync: { v, device, user, cursor, dirty: { key: time }, base, … } (js/cloud/sync.js). */
+export const SYNC_KV = 'sync';
 const BLOCKED_TIMEOUT_MS = 10000;
 const MAX_ID_LENGTH = 128;
 
@@ -289,6 +295,32 @@ export function mergeBackup(backup, existingIds, { mode = 'merge' } = {}) {
   return { mode, clear, rides, streams, added: rides.length, skipped };
 }
 
+// ---- 3.10 change notes for cloud sync (ARCHITECTURE §12) ---------------------------------------------
+
+/** The sync key of a ride record or of its streams ('ride:<id>', 'streams:<id>'). */
+export const rideKey = (id) => `ride:${id}`;
+export const streamsKey = (id) => `streams:${id}`;
+
+/**
+ * The sync record with `keys` noted as changed at `at` (pure). A missing or broken record starts as { v: 1 }; the
+ * other fields of the record (js/cloud/sync.js's) are kept as they are.
+ * @param {unknown} rec kv 'sync'
+ * @param {Iterable<string>} keys
+ * @param {number} at ms
+ * @returns {object}
+ */
+export function markChanged(rec, keys, at) {
+  const base = isObj(rec) ? rec : { v: 1 };
+  const dirty = isObj(base.dirty) ? { ...base.dirty } : {};
+  for (const key of keys) dirty[key] = at;
+  return { ...base, dirty };
+}
+
+/** A ride record a cloud row may write here (the backup's own check: checkRide), or null. */
+export const syncedRide = (raw) => checkRide(raw);
+/** Streams a cloud row may write here (the backup's own check: checkStreams), or null. */
+export const syncedStreams = (raw) => checkStreams(raw);
+
 // ---- IndexedDB plumbing -------------------------------------------------------------------------
 
 /** Create the three stores (version 1). */
@@ -389,11 +421,23 @@ const isKey = (k) => (typeof k === 'string' && k.length > 0) || isNum(k);
 /**
  * A database API bound to one IndexedDB database. The module exports one instance for 'momentum-bike';
  * tests pass a fake `indexedDB` / `storage` or another name.
- * @param {{ name?: string, indexedDB?: IDBFactory, storage?: StorageManager|null, blockedTimeoutMs?: number }} [opts]
+ * @param {{ name?: string, indexedDB?: IDBFactory, storage?: StorageManager|null, blockedTimeoutMs?: number,
+ *   track?: boolean, now?: () => number }} [opts] track (3.10): note changes for cloud sync in kv 'sync'
  */
 export function createDb(opts = {}) {
   const name = opts.name ?? DB_NAME;
   const blockedMs = opts.blockedTimeoutMs ?? BLOCKED_TIMEOUT_MS;
+  const track = opts.track === true;   // 3.10: note ride and streams changes in kv 'sync' (§12)
+  const clock = typeof opts.now === 'function' ? opts.now : Date.now;
+  /** The stores of a write, plus 'kv' when changes are noted. */
+  const withKv = (stores) => (track ? [...stores, 'kv'] : stores);
+  /** Note `keys` as changed, inside the write's own transaction (no-op when not tracking or nothing changed). */
+  const noteChanged = async (tx, keys) => {
+    if (!track || !keys.length) return;
+    const store = tx.objectStore('kv');
+    const rec = await req(store.get(SYNC_KV));
+    store.put(markChanged(rec ?? null, keys, clock()), SYNC_KV);
+  };
   const getIdb = () => opts.indexedDB ?? globalThis.indexedDB;
   const getStorage = () => ('storage' in opts ? opts.storage : globalThis.navigator?.storage);
   let pending = null;
@@ -470,9 +514,10 @@ export function createDb(opts = {}) {
       assertRide(ride);
       if (streams !== null) assertStreams(streams);
       const stores = streams === null ? ['rides'] : ['rides', 'streams'];
-      return run(stores, 'readwrite', 'strict', (tx) => {
+      return run(withKv(stores), 'readwrite', 'strict', async (tx) => {
         tx.objectStore('rides').put(ride);
         if (streams !== null) tx.objectStore('streams').put(streams, ride.id);
+        await noteChanged(tx, streams === null ? [rideKey(ride.id)] : [rideKey(ride.id), streamsKey(ride.id)]);
         return ride.id;
       });
     },
@@ -502,12 +547,13 @@ export function createDb(opts = {}) {
      */
     async delete(id) {
       if (!isKey(id)) return { ride: null, streams: null };
-      return run(['rides', 'streams'], 'readwrite', 'strict', async (tx) => {
+      return run(withKv(['rides', 'streams']), 'readwrite', 'strict', async (tx) => {
         const rideStore = tx.objectStore('rides');
         const streamStore = tx.objectStore('streams');
         const [ride, streams] = await Promise.all([req(rideStore.get(id)), req(streamStore.get(id))]);
         rideStore.delete(id);
         streamStore.delete(id);
+        if (ride || streams) await noteChanged(tx, [rideKey(id), streamsKey(id)]);
         return { ride: ride ?? null, streams: streams ?? null };
       });
     },
@@ -515,11 +561,12 @@ export function createDb(opts = {}) {
     /** Delete several rides and their streams in one transaction. @param {string[]} ids */
     async deleteMany(ids) {
       const keys = [...(ids ?? [])].filter(isKey);
-      return run(['rides', 'streams'], 'readwrite', 'strict', (tx) => {
+      return run(withKv(['rides', 'streams']), 'readwrite', 'strict', async (tx) => {
         for (const id of keys) {
           tx.objectStore('rides').delete(id);
           tx.objectStore('streams').delete(id);
         }
+        await noteChanged(tx, keys.flatMap((id) => [rideKey(id), streamsKey(id)]));
         return keys.length;
       });
     },
@@ -531,12 +578,13 @@ export function createDb(opts = {}) {
     async update(id, patch) {
       if (!isObj(patch)) throw new TypeError('rides.update: patch must be an object');
       if (!isKey(id)) return null;
-      return run(['rides'], 'readwrite', 'strict', async (tx) => {
+      return run(withKv(['rides']), 'readwrite', 'strict', async (tx) => {
         const store = tx.objectStore('rides');
         const ride = await req(store.get(id));
         if (!ride) return null;
         const next = { ...ride, ...patch, id: ride.id };
         store.put(next);
+        await noteChanged(tx, [rideKey(ride.id)]);
         return next;
       });
     },
@@ -551,7 +599,7 @@ export function createDb(opts = {}) {
     async rewrite(id, fn) {
       if (typeof fn !== 'function') throw new TypeError('rides.rewrite: fn must be a function');
       if (!isKey(id)) return null;
-      return run(['rides', 'streams'], 'readwrite', 'strict', async (tx) => {
+      return run(withKv(['rides', 'streams']), 'readwrite', 'strict', async (tx) => {
         const rideStore = tx.objectStore('rides');
         const streamStore = tx.objectStore('streams');
         const ride = await req(rideStore.get(id));
@@ -564,6 +612,7 @@ export function createDb(opts = {}) {
         if (out.streams) assertStreams(out.streams);
         rideStore.put(out.ride);
         if (out.streams) streamStore.put(out.streams, id);
+        await noteChanged(tx, out.streams ? [rideKey(id), streamsKey(id)] : [rideKey(id)]);
         return out;
       });
     },
@@ -578,9 +627,10 @@ export function createDb(opts = {}) {
       all.forEach(assertRide);
       const entries = streamsById instanceof Map ? [...streamsById] : Object.entries(streamsById ?? {});
       entries.forEach(([, s]) => assertStreams(s));
-      return run(['rides', 'streams'], 'readwrite', 'strict', (tx) => {
+      return run(withKv(['rides', 'streams']), 'readwrite', 'strict', async (tx) => {
         for (const ride of all) tx.objectStore('rides').put(ride);
         for (const [id, s] of entries) tx.objectStore('streams').put(s, id);
+        await noteChanged(tx, [...all.map((r) => rideKey(r.id)), ...entries.map(([id]) => streamsKey(id))]);
         return all.length;
       });
     },
@@ -591,7 +641,10 @@ export function createDb(opts = {}) {
     async put(id, value) {
       if (!isKey(id)) throw new TypeError('streams.put: id must be a ride id');
       assertStreams(value);
-      await run(['streams'], 'readwrite', 'strict', (tx) => { tx.objectStore('streams').put(value, id); });
+      await run(withKv(['streams']), 'readwrite', 'strict', async (tx) => {
+        tx.objectStore('streams').put(value, id);
+        await noteChanged(tx, [streamsKey(id)]);
+      });
     },
 
     /** @param {string} id @returns {Promise<Streams|null>} */
@@ -621,6 +674,113 @@ export function createDb(opts = {}) {
     /** @param {string} key */
     async delete(key) {
       await run(['kv'], 'readwrite', 'relaxed', (tx) => { tx.objectStore('kv').delete(key); });
+    },
+  };
+
+  /**
+   * 3.10 cloud sync's access (ARCHITECTURE §12; js/cloud/sync.js): the sync record, the keys stored here, records by
+   * id, and remote rows written in one transaction that re-reads the change notes first (a change made here after the
+   * row's time keeps its place: `wins(row, notedAt)` decides). Writes made here through `apply` are not noted.
+   */
+  const sync = {
+    /** kv 'sync', or null. @returns {Promise<object|null>} */
+    async get() {
+      return run(['kv'], 'readonly', null, async (tx) => (await req(tx.objectStore('kv').get(SYNC_KV))) ?? null);
+    },
+
+    /**
+     * Read-modify-write the sync record in one transaction; `fn(current|null)` returns the next record, or
+     * undefined to leave it. @param {(rec: object|null) => object|undefined} fn @returns {Promise<object|null>}
+     */
+    async update(fn) {
+      if (typeof fn !== 'function') throw new TypeError('sync.update: fn must be a function');
+      return run(['kv'], 'readwrite', 'strict', async (tx) => {
+        const store = tx.objectStore('kv');
+        const cur = (await req(store.get(SYNC_KV))) ?? null;
+        const next = fn(cur);
+        if (next === undefined) return cur;
+        store.put(next, SYNC_KV);
+        return next;
+      });
+    },
+
+    /** The ids of every stored ride record and streams record. @returns {Promise<{ rides: string[], streams: string[] }>} */
+    async keys() {
+      return run(['rides', 'streams'], 'readonly', null, async (tx) => {
+        const [rideIds, streamIds] = await Promise.all([req(tx.objectStore('rides').getAllKeys()),
+          req(tx.objectStore('streams').getAllKeys())]);
+        return { rides: rideIds, streams: streamIds };
+      });
+    },
+
+    /**
+     * Records by id, in one read. @param {{ rides?: string[], streams?: string[] }} ids
+     * @returns {Promise<{ rides: Map<string, Ride|null>, streams: Map<string, Streams|null> }>}
+     */
+    async read({ rides: rideIds = [], streams: streamIds = [] } = {}) {
+      return run(['rides', 'streams'], 'readonly', null, async (tx) => {
+        const rideStore = tx.objectStore('rides');
+        const streamStore = tx.objectStore('streams');
+        const [a, b] = await Promise.all([
+          Promise.all(rideIds.filter(isKey).map((id) => req(rideStore.get(id)))),
+          Promise.all(streamIds.filter(isKey).map((id) => req(streamStore.get(id)))),
+        ]);
+        const okRides = rideIds.filter(isKey);
+        const okStreams = streamIds.filter(isKey);
+        return { rides: new Map(okRides.map((id, i) => [id, a[i] ?? null])),
+          streams: new Map(okStreams.map((id, i) => [id, b[i] ?? null])) };
+      });
+    },
+
+    /**
+     * Write remote rows of kind 'ride' / 'streams' ({ kind, id, data, deleted, updated_at, device }) in one strict
+     * transaction with the change notes: a row is written when `wins(row, notedAt)` says so (notedAt: this phone's
+     * note for its key, or undefined), and its note is then dropped. A ride's deletion takes its streams too. Rows
+     * whose data fails the backup checks are skipped. Nothing written here is noted as a change.
+     * @param {object[]} rows @param {(row: object, notedAt: number|undefined) => boolean} wins
+     * @returns {Promise<{ changed: string[], skipped: number }>} changed: the record ids written or deleted
+     */
+    async apply(rows, wins) {
+      if (typeof wins !== 'function') throw new TypeError('sync.apply: wins must be a function');
+      const list = [...(rows ?? [])].filter((r) => isObj(r) && (r.kind === 'ride' || r.kind === 'streams')
+        && typeof r.id === 'string' && r.id && r.id.length <= MAX_ID_LENGTH);
+      if (!list.length) return { changed: [], skipped: 0 };
+      return run(['rides', 'streams', 'kv'], 'readwrite', 'strict', async (tx) => {
+        const rideStore = tx.objectStore('rides');
+        const streamStore = tx.objectStore('streams');
+        const kvStore = tx.objectStore('kv');
+        const rec = (await req(kvStore.get(SYNC_KV))) ?? { v: 1 };
+        const dirty = isObj(rec.dirty) ? { ...rec.dirty } : {};
+        const changed = new Set();
+        let skipped = 0;
+        for (const row of list) {
+          const key = `${row.kind}:${row.id}`;
+          if (!wins(row, Object.hasOwn(dirty, key) ? dirty[key] : undefined)) {
+            skipped++;
+            continue;
+          }
+          if (row.kind === 'ride') {
+            if (row.deleted) {
+              rideStore.delete(row.id);
+              streamStore.delete(row.id);
+            } else {
+              const ride = checkRide(row.data);
+              if (!ride || ride.id !== row.id) { skipped++; continue; }
+              rideStore.put(ride);
+            }
+          } else if (row.deleted) {
+            streamStore.delete(row.id);
+          } else {
+            const s = checkStreams(row.data);
+            if (!s) { skipped++; continue; }
+            streamStore.put(s, row.id);
+          }
+          delete dirty[key];
+          changed.add(row.id);
+        }
+        kvStore.put({ ...rec, dirty }, SYNC_KV);
+        return { changed: [...changed], skipped };
+      });
     },
   };
 
@@ -662,10 +822,14 @@ export function createDb(opts = {}) {
   async function importBackup(input, { mode = 'merge' } = {}) {
     if (mode !== 'merge' && mode !== 'replace') throw new TypeError(`importBackup: unknown mode "${mode}"`);
     const backup = parseBackup(input);
-    return run(['rides', 'streams'], 'readwrite', 'strict', async (tx) => {
+    return run(withKv(['rides', 'streams']), 'readwrite', 'strict', async (tx) => {
       const rideStore = tx.objectStore('rides');
       const streamStore = tx.objectStore('streams');
       const existing = mode === 'merge' ? await req(rideStore.getAllKeys()) : [];
+      // 3.10 (§12): a Replace removes this phone's other records, so the cloud hears of those deletions too
+      const replaced = track && mode === 'replace'
+        ? [...(await req(rideStore.getAllKeys())).map(rideKey), ...(await req(streamStore.getAllKeys())).map(streamsKey)]
+        : [];
       const plan = mergeBackup(backup, existing, { mode });
       if (plan.clear) {
         rideStore.clear();
@@ -673,6 +837,8 @@ export function createDb(opts = {}) {
       }
       for (const ride of plan.rides) rideStore.put(ride);
       for (const [id, s] of plan.streams) streamStore.put(s, id);
+      await noteChanged(tx, [...new Set([...replaced, ...plan.rides.map((r) => rideKey(r.id)),
+        ...plan.streams.map(([id]) => streamsKey(id))])]);
       return { added: plan.added, skipped: plan.skipped, invalid: backup.invalid, settings: backup.settings,
         exportedAt: backup.exportedAt ?? null, library: backup.library ?? null };
     });
@@ -722,14 +888,14 @@ export function createDb(opts = {}) {
   }
 
   return {
-    name, openDb, close, rides, streams, kv,
+    name, openDb, close, rides, streams, kv, sync, tracking: track,
     exportBackup, importBackup, clearAll, requestPersistence, estimate,
   };
 }
 
 // ---- the app's database ('momentum-bike') -------------------------------------------------------
 
-const main = createDb();
+const main = createDb({ track: true });   // 3.10: the app's own database notes its changes for cloud sync (§12)
 
 /** Open (once) the app database; rejects with DbError 'unavailable' (e.g. blocked storage) or 'blocked'. */
 export const openDb = main.openDb;
@@ -749,3 +915,5 @@ export const clearAll = main.clearAll;
 export const requestPersistence = main.requestPersistence;
 /** @see createDb */
 export const estimate = main.estimate;
+/** 3.10 cloud sync's access (§12): get, update, keys, read, apply. @see createDb */
+export const sync = main.sync;

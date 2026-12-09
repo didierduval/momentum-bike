@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { REPEAT_MS, handoffChannelName, isRepeat, launchShare, listenForShares, sendToHolder, shareMessage }
+import { REPEAT_MS, handoffChannelName, isRepeat, launchRide, launchShare, listenForShares, sendToHolder, shareMessage }
   from '../js/core/share-handoff.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -81,7 +81,18 @@ test('app.js: the launch queue before the lock, the hand-off before "Use here", 
   assert.match(sent, /t\('handoff\.sent'\)/);
   assert.doesNotMatch(sent, /window\.use|useHere/, 'never "Use here" after a hand-off');
   assert.match(APP, /queue\.setConsumer\(/);
+  // 3.10: Start ride while Momentum is open goes to the ride screen (redirectFor keeps a live activity as it is)
+  assert.match(APP, /queue\.setConsumer\(\(params\) => \{\s+if \(launchRide\(params\?\.targetURL\)\) \{[^}]+go\('#\/ride\?go=1'\);/);
   assert.match(APP, /shareChannel\?\.close\(\);\s+\/\/ 2\.3\.3/, 'a window that loses the lock stops listening');
   assert.equal(EN['handoff.sent'], 'Sent to Momentum — switch to the app.');
   for (const S of [FR, DE]) assert.ok(S['handoff.sent'] && S['handoff.body']);
+});
+
+test('launchRide: the Start ride shortcut, and nothing else', () => {
+  assert.equal(launchRide('https://didierduval.github.io/momentum-bike/#/ride?go=1'), true);
+  assert.equal(launchRide('http://localhost:5173/?sw=1#/ride?go=1'), true);
+  for (const url of ['https://didierduval.github.io/momentum-bike/#/ride', 'https://x.test/#/ride?go=2',
+    'https://x.test/#/add?z=abcdefgh&v=1', 'https://x.test/', 'not a url', '', null, undefined, 42]) {
+    assert.equal(launchRide(url), false, String(url));
+  }
 });

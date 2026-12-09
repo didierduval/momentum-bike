@@ -21,6 +21,7 @@ import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';  
 import { strengthGoalShown } from '../../train/strength-week.js';   // 2.1 H7: the strength-days rule (D38)
 import { openReleaseLog } from '../release-log.js';   // 2.3.1: Help & info › What's new
 import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for updates
+import { syncStatusText } from '../account.js';   // 3.10 Settings › Account (the sign-in sheet loads when opened)
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
@@ -65,6 +66,7 @@ export const AUTO_LAP_OPTIONS = Object.freeze(['off', '5min', '10min', '5km', '1
  * `?section=` key and the icon of its hub row. A page's title is `set.group.<key>`, its summary line hubSummaries().
  */
 export const HUB_PAGES = Object.freeze([
+  Object.freeze({ key: 'account', icon: 'cloud' }),   // 3.10 (§12): sign in, sync, sign out, delete the account
   Object.freeze({ key: 'profile', icon: 'user' }),
   Object.freeze({ key: 'goals', icon: 'target' }),
   Object.freeze({ key: 'ride', icon: 'bike' }),
@@ -88,7 +90,7 @@ export function activitiesValueText(activities) {
   return on.map((k) => t(`act.${k}`)).join(', ');
 }
 
-/** The `?section=` keys of the ten pages. */
+/** The `?section=` keys of the eleven pages. */
 export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
 
 /** The 1.x one-page Settings' `section` values that are not a page's key, and their page (kept forever). */
@@ -111,6 +113,7 @@ export const MAX_PAGE_ROWS = 11;
  * (`strength.restMoveSec`, kept in the settings) would change nothing (2.1 fix C-settings).
  */
 export const PAGE_LISTS = Object.freeze({
+  account: [[null, ['account', 'syncNow', 'signOut', 'deleteAccount']]],   // 3.10 accounts and sync (UX §7.67)
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
@@ -321,7 +324,11 @@ export function hubSummaries(s, deps = HUB_DEPS) {
   const due = records !== null && s?.dueReady !== false && !!backupReminder({ rides: records, lastBackupAt: at,
     laterAt: s?.laterAt ?? null, now, rideActive: s?.rideActive === true });
   const ok = (text) => ({ text, warn: false });
+  const who = s?.account?.user ?? null;
   return {
+    // 3.10: who is signed in, or the invitation (a sync that keeps failing shows as a warning)
+    account: who ? { text: who.email || t('acc.you'), warn: s?.account?.state === 'error' }
+      : ok(t('acc.sum.off')),
     profile: ok(t('set.sum.profile', { name: p.name || null, weight: weightText(p.weightKg, units),
       age: age === null ? null : { key: 'set.sum.age', params: { n: age } } })),
     goals: ok(t('set.sum.goals', { minutes: fmtInt(set.goals.weeklyMinutes),
@@ -2048,7 +2055,59 @@ function createSettings(root, ctx, params, deps) {
   // ---- the rows, by id (PAGE_LISTS) ----
   const rows = {};
   /** @type {Record<string, () => HTMLElement>} */
+  // 3.10 Settings › Account (UX §7.67): who is signed in and what sync is doing (ctx.cloud, js/ui/account.js)
+  const cloud = () => ctx.cloud ?? null;
+  const cloudUser = () => cloud()?.auth?.user?.() ?? null;
+  const signIn = () => import('../account.js').then((m) => m.openSignInSheet(ctx, { native: ctx.native ?? null,
+    openSheet: (c, o) => track(openSheet(c, o)) })).catch(toastError);
+  const syncNow = () => {
+    const sync = cloud()?.sync;
+    if (!sync) return;
+    sync.now().catch(() => {});
+    later(refresh, 50);
+  };
+  const signOut = async () => {
+    const ok = await ctx.ui.confirm({ title: t('acc.signOut.title'), body: t('acc.signOut.body'),
+      okText: t('acc.signOut') });
+    if (!ok || state.disposed) return;
+    try {
+      await cloud()?.auth?.signOut();
+      ctx.ui.toast(t('acc.signedOut'));
+    } catch (err) {
+      toastError(err);
+    }
+  };
+  const deleteAccount = async () => {
+    const ok = await ctx.ui.confirm({ title: t('acc.delete.title'), body: t('acc.delete.body'),
+      okText: t('acc.delete'), danger: true });
+    if (!ok || state.disposed) return;
+    try {
+      await cloud()?.auth?.deleteAccount();
+      await cloud()?.sync?.forgetAccount?.();
+      ctx.ui.toast(t('acc.deleted'));
+    } catch (err) {
+      const text = (await import('../account.js')).signInErrorText(err);
+      ctx.ui.toast(text ?? t('acc.err.failed'), { kind: 'error' });
+    }
+  };
   const ROW = {
+    // 3.10 Account
+    account: () => navRow({ ic: 'cloud', chevron: false, onClick: () => { if (!cloudUser()) signIn(); },
+      render: () => {
+        const user = cloudUser();
+        if (!user) return { title: t('acc.row.signIn'), sub: t('acc.row.signIn.help') };
+        return { title: user.email || t('acc.you'), sub: t('acc.row.signedIn') };
+      } }),
+    syncNow: () => staticRow({ ic: 'refresh', render: Object.assign(() => {
+      const st = cloud()?.sync?.status?.() ?? null;
+      if (!cloudUser()) return { hidden: true, title: '' };
+      return { title: t('acc.sync'), sub: syncStatusText(st), warn: st?.state === 'error',
+        action: { label: t('acc.sync.now'), disabled: st?.state === 'syncing', onClick: syncNow } };
+    }, { fk: 'acc-sync' }) }),
+    signOut: () => navRow({ ic: 'close', chevron: false, onClick: signOut, render: () => ({ title: t('acc.signOut'),
+      sub: t('acc.signOut.help'), hidden: !cloudUser() }) }),
+    deleteAccount: () => navRow({ ic: 'trash', danger: true, chevron: false, onClick: deleteAccount,
+      render: () => ({ title: t('acc.delete'), sub: t('acc.delete.help'), hidden: !cloudUser() }) }),
     // Profile
     name: () => navRow({ onClick: openNameSheet, render: () => ({ title: t('set.you.name'), sub: t('set.you.name.help'),
       value: S().profile.name || t('common.notSet') }) }),
@@ -2330,6 +2389,7 @@ function createSettings(root, ctx, params, deps) {
 
   // ---- the hub ----
   const summaries = () => hubSummaries({
+    account: ctx.cloud?.sync?.status?.() ?? null,   // 3.10
     settings: S(), records: state.rides, equipment: library()?.equipment ?? null,
     bike: { name: bikeName(), status: rowStatusText() }, version: ctx.version ?? null, updateReady: state.updateReady,
     laterAt: reminder.laterAt, dueReady: reminder.loaded, rideActive: rideActive(),
@@ -2410,7 +2470,7 @@ function createSettings(root, ctx, params, deps) {
     if (typeof emitter?.on === 'function') offs.push(emitter.on(type, fn));
   };
   const needsRides = page === null || page === 'goals' || page === 'data';
-  for (const type of ['settings', 'installed', 'install-available', 'lock', 'library']) on(ctx.events, type, refresh);
+  for (const type of ['settings', 'installed', 'install-available', 'lock', 'library', 'cloud']) on(ctx.events, type, refresh);
   for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) {
     on(ctx.events, type, () => { if (needsRides) reloadRides(); else state.rides = null; });
   }

@@ -14,4 +14,6 @@
     <string name="share">Partager</string>
     <string name="channel_live">Sorties et séances</string>
     <string name="channel_live_text">Le temps et tes valeurs pendant qu’une sortie ou une séance s’enregistre, avec Pause et Terminer.</string>
+    <string name="shortcut_ride">Démarrer</string>
+    <string name="shortcut_ride_long">Démarrer une sortie</string>
 </resources>

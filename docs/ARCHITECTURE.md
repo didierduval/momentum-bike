@@ -64,6 +64,9 @@ css/app.css             design tokens + components + view styles (sectioned)
 js/app.js               bootstrap & wiring (context, router, timers, wake lock, SW, recovery)
 js/native/              3.8.0: inside the Android app only, Web Bluetooth and the platform APIs over the app's bridge (§11)
 android/                3.8.0: the Android app (Kotlin): a WebView on the site plus the native half of the bridge (§11)
+js/cloud/               3.10: accounts and cloud sync, plain fetch to Supabase: config, auth, sync, Google's button (§12)
+supabase/schema.sql     3.10: the cloud's one table, its row-level security, the newest-write trigger, account deletion (§12)
+js/ui/account.js        3.10: Settings › Account's sign-in sheet and the texts of its rows (§12, UX §7.67)
 js/core/calendar.js     ride reminders: next start, Google Calendar link, .ics file (pure, §10 D17)
 js/core/challenge.js    monthly challenge: each month's bronze / silver / gold from the ride history (pure, §10 D25)
 js/core/emitter.js      tiny event emitter
@@ -1329,8 +1332,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 69 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
-  General), every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 73 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
+  General; 3.10 the Account page, first: Sign in, Sync, Sign out, Delete account, §12), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1569,8 +1572,9 @@ Play Store, iOS.
   the service worker keeps it working offline (a first launch without internet shows a native Try again). Links to
   other sites open the browser; Back goes back in the page and, on its first page, sends the app to the background
   (a ride keeps going). Momentum links open the app once Android has verified them: that needs
-  `https://didierduval.github.io/.well-known/assetlinks.json`, i.e. a user-site repository (not done; until then
-  Android's app settings can turn "Open supported links" on).
+  `https://didierduval.github.io/.well-known/assetlinks.json`, i.e. a user-site repository (not made yet; the file
+  is ready in `android/well-known/assetlinks.json`, android/README.md says where it goes; until then Android's app
+  settings can turn "Open supported links" on).
 - The bridge: `WebViewCompat.addWebMessageListener` puts a `MomentumNative` object into pages of Momentum's origin
   only (debug builds also `http://localhost:5173`, reached on the phone with `adb reverse tcp:5173 tcp:5173` and opened
   with `adb shell am start -n io.github.didierduval.momentum/.MainActivity --es url 'http://localhost:5173/?sw=1'`; `?sw=1` turns the
@@ -1713,9 +1717,99 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Location for outdoor activities | yes | same | the app asks Android for location |
 | Vibration, sounds, offline, updates and the rest | yes | same | the WebView's own: vibration, audio, service worker, IndexedDB, languages, the file picker |
 | Recording with the screen off, live notification | no | yes | Chrome cannot keep a page running with the screen off; it keeps the screen on instead (§11.5) |
-| Full screen while riding | yes | gap | needs WebChromeClient.onShowCustomView: stage 3's app release |
-| Home-screen shortcut (Start ride) | yes | gap | the manifest's shortcut as an Android app shortcut: stage 3's app release |
-| Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: stage 3, with the rider's OK |
+| Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
+| Home-screen shortcut (Start ride) | yes | yes | the manifest's shortcut as the app icon's shortcut (res/xml/shortcuts.xml), the same `#/ride?go=1` (app 1.2.0); with Momentum already open, Chrome takes it from the launch queue (launchRide) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor) |
+| Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
+| Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: the file is ready (android/well-known/), the repository waits for the rider's OK |
 | Floating numbers | yes | gap | needs Android's picture-in-picture: stage 4 |
 | Reminders when the app is closed | no | gap | Chrome cannot schedule them; the app can with Android alarms: stage 2's leftover, not planned yet |
 | Text size | the page's | the page's | textZoom = 100 (§11.1): Android's font size would push the fitted ride numbers out of their boxes in the app only |
+
+## 12. Accounts and cloud sync (3.10)
+
+Sign in once and every device of the account holds the same activities, library and settings: Chrome on the phone and
+the laptop, the Android app, later iOS. No SDK and no build step: plain `fetch` to Supabase (Postgres with row-level
+security, Central EU / Frankfurt), the same web code on every device. IndexedDB stays the truth on each device: the app
+works offline as before and syncs when it can.
+
+### 12.1 The server
+
+- **`supabase/schema.sql`**, run once in the project's SQL editor: one table, `public.items (user_id, kind, id, data
+  jsonb, deleted, updated_at bigint, device, changed_at)`, primary key (user_id, kind, id). Row-level security: a
+  signed-in person reads and writes only their own rows (`auth.uid() = user_id`); `anon` gets nothing. A trigger keeps
+  the newest write (the larger `updated_at`, the device's time of the change; on a tie the larger device id) and stamps
+  `changed_at = clock_timestamp()`. `delete_my_account()` (security definer) deletes the person's rows and the user.
+- **`js/cloud/config.js`**: the project URL, its publishable key and the Google web client id. All three are public
+  by design (every copy of the page carries them); what keeps data private is row-level security. No secret is in the
+  repository: no service-role or secret key, no database password, no Google client secret
+  (tests/cloud-auth.test.mjs checks the cloud files).
+- The project is "momentum" (ref `urunpkdgzehguruwrfyl`). Google Cloud project `momentum-517221` holds two OAuth
+  clients: a Web client (JavaScript origins: the site, `http://localhost:5173` and `http://localhost`; no redirect URI,
+  its secret unused) and an Android client (the package and the signing key's SHA-1, §11.4). Supabase's Google
+  provider takes the web client id and no secret.
+
+### 12.2 Signing in (`js/cloud/auth.js`, `js/cloud/google.js`, `js/ui/account.js`)
+
+- **Google.** In Chrome: Google's own button (Google Identity Services, loaded when the sign-in sheet opens, FedCM)
+  hands over an ID token. In the app: Android's sign-in sheet (Credential Manager, bridge op `auth.google`, `Auth.kt`;
+  hello's features say `auth`), because Google refuses its sign-in page inside an app's web view. Either way the page
+  makes a fresh nonce, gives Google its SHA-256 (hex) and sends Supabase the token with the raw nonce
+  (`/auth/v1/token?grant_type=id_token`).
+- **A code by email** (`/auth/v1/otp`, then `/auth/v1/verify` with type `email`) is written and tested but off
+  (`CLOUD.emailCodes = false`): Supabase's built-in mailer sends only a link, and its template can change only once the
+  project sends through its own SMTP. Turning it on: an SMTP sender in Supabase, `{{ .Token }}` in the "Magic link"
+  template, then `emailCodes: true`.
+- **The session** (access and refresh tokens, expiry, the user's id and email) lives in kv `account` on this device
+  only: never in a backup; Settings › Delete all data removes it. The access token is refreshed two minutes before it
+  runs out, one refresh for every call waiting; a refused refresh signs out (the account was deleted elsewhere). A 401
+  refreshes once and tries again.
+- **Settings › Account**, the hub's first page (UX §7.67): Sign in, or the email once signed in; Sync (its state, Sync
+  now); Sign out (this device keeps its data; the cloud keeps it too); Delete account (a danger confirm: every row and
+  the user go; each device keeps its own copy and signs out).
+
+### 12.3 Sync (`js/cloud/sync.js`, `js/data/db.js`)
+
+- **What syncs.** Every record of the `rides` store (rides, workouts, outdoor activities, sessions: every kind) and its
+  `streams`; each library item (`lib.<list>:<id>`, a challenge by its `def.id`) and the equipment (`lib.equipment:all`);
+  each settings section (`settings:<section>`). **What stays on each device:** the language, the settings version, the
+  strap section, the bike's Bluetooth id and name and the demo switch, the last backup date, live activities and the
+  other kv records (per-device memories).
+- **Notes.** The app's database notes every ride and streams write in the write's own transaction (kv `sync`,
+  `dirty[key] = time`; `createDb({ track: true })`, which tests' databases are not). Library items and settings
+  sections are noted from the 'library' and 'settings' events (before and after compared by canonical hash), in one
+  queue a round waits for. A row written from the cloud is no change of this device's (`applying`).
+- **A round** (4 s after a change, 2.5 s after the start, back on screen after a minute away, back online, every 10
+  minutes on screen, Sync now; never during a live ride, workout, session or outdoor activity): push every note — the
+  current value, or a tombstone (`deleted`) — at most 100 rows and about 1.5 MB a request, `Prefer:
+  resolution=merge-duplicates, return=representation`; a row the server kept out (it held a newer change) is fetched
+  back at once. Then pull the other devices' rows changed since the cursor less two minutes (`changed_at=gte`,
+  `device=neq.<me>`, 100 a page), take each row that wins (nothing noted here, or a weak note: the remote row; else the
+  newer time, then the larger device id — the server's rule) and differs from what is here, and emit 'ride-updated' {
+  ids, all: true, reason: 'sync' } so the views reload.
+- **Joining an account** (the first sign-in on this device, or another account than last time): the device takes a new
+  id, and every record and every doc not at its default gets a weak note (time 0), which the server inserts only where
+  the account has nothing (`resolution=ignore-duplicates`): the account's copy wins, what only this device has is
+  added. Docs at their default (an untouched settings section, no equipment) are not offered, so a fresh laptop signing
+  in first cannot overwrite the phone's weight, FTP and equipment.
+- **Signed out**, changes keep their notes and times: the same account again goes on from there; another account joins
+  afresh. After Delete account, `forgetAccount()` makes the next sign-in a join.
+- **Sources.** What syncs as docs comes from a registry: `librarySource` and `settingsSource` are built in, and a
+  later store registers its own with `createSync({ sources })`, a `SyncSource` (js/cloud/sync.js): its name (its change
+  event too, emitted as `{ [name]: next, prev }`), the kinds it owns (never another source's), its value as docs,
+  `get`, `apply(rows)` (the remote rows that won, deletions included) and its `empty` value, which a joining device
+  does not offer. The weight log (kv `weights`, an entry per doc, kind `weight`) is meant to join this way; a source
+  shaped like it is synced in tests/cloud-sync.test.mjs. Rides and streams are not sources: js/data/db.js notes their
+  writes in their own transaction, and a new IndexedDB store would be noted there the same way.
+- **Tests:** tests/cloud-sync.test.mjs runs devices of one account against a fake PostgREST with the trigger and
+  row-level security (rides and streams both ways, deletions, the newer change, joining, defaults, the library, the
+  settings, offline, pages, accounts); tests/cloud-auth.test.mjs the sign-in calls and the session.
+
+### 12.4 Limits
+
+- Supabase's free plan: 500 MB of database (a ride's streams are tens of KB; a row is capped at 8 MB). A project
+  without requests for a week pauses; sync then says "The cloud isn't answering. It tries again soon." until it is
+  restored.
+- Google's consent screen stays in Testing until the site has a privacy-policy page: until then only the Google
+  accounts listed as test users can sign in with Google.
+- The newest change wins by the device's clock: a phone whose clock is far off can win when it should not. The
+  fetch-back keeps every device on the server's choice.

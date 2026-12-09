@@ -205,8 +205,9 @@ test('§9.6 explanation titles and texts are verbatim (D6 changes the calorie ef
 test('§5.7 settings rows, groups and help texts are in the dictionary', () => {
   // 2.1: Strength's Get ready, Move on by itself, Rep sets and Moving pictures are the Workout options sheet's rows
   // 3.4: Switch sides is the sheet's row too, in the player's new namespace (play.switch)
+  // 3.10: Settings › Account's rows are the account's own strings (acc.*)
   const setValues = Object.entries(STRINGS).filter(([k]) => k.startsWith('set.') || k.startsWith('wopt.')
-    || k.startsWith('play.')).map(([, v]) => v);
+    || k.startsWith('play.') || k.startsWith('acc.')).map(([, v]) => v);
   const all = Object.values(STRINGS).map((v) => norm(v).toLowerCase());
   let rowsSeen = 0;
   for (const { cells } of tableRows(S57)) {

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 3.10 (app 1.2.0): the app icon's long-press menu, like the web manifest's shortcut (./#/ride?go=1): Start ride opens
+     the ride screen ready to start (MainActivity.ACTION_RIDE). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_ride"
+        android:shortcutId="ride"
+        android:shortcutLongLabel="@string/shortcut_ride_long"
+        android:shortcutShortLabel="@string/shortcut_ride">
+        <intent
+            android:action="io.github.didierduval.momentum.RIDE"
+            android:targetClass="io.github.didierduval.momentum.MainActivity"
+            android:targetPackage="io.github.didierduval.momentum" />
+    </shortcut>
+</shortcuts>

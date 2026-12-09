@@ -2,8 +2,9 @@
 
 The web app in an Android app, with what a web page cannot do there: Bluetooth (the bike and the strap reconnect by
 themselves), saving and sharing files, speech, the alert notification, and (1.1.0, web 3.9.0) a ride or workout that
-keeps recording with the screen off, its notification showing the time and your numbers with Pause and End. How it
-works: docs/ARCHITECTURE.md §11.
+keeps recording with the screen off, its notification showing the time and your numbers with Pause and End; (1.2.0,
+web 3.10.0) Google sign-in for the account through Android's own sign-in sheet, full screen on the ride page, and Start
+ride when you hold the app icon. How it works: docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
 
@@ -27,6 +28,17 @@ uninstalling the app deletes its rides.
 
 The app does not share storage with Momentum in Chrome. In Chrome: Settings › Backup & data › Back up everything. In
 the app: Settings › Backup & data › Restore a backup, and pick that file (in Downloads).
+
+## Momentum links open the app (verified links)
+
+Android opens `https://didierduval.github.io/momentum-bike/…` links in the app without asking once it finds
+`https://didierduval.github.io/.well-known/assetlinks.json` naming the app and its signing key. The file is ready:
+`android/well-known/assetlinks.json` (the SHA-256 of the key in `~/.momentum-android`, read from a built APK with
+`apksigner verify --print-certs`, no password needed). It needs a repository named `didierduval.github.io` (the user
+site) holding `.well-known/assetlinks.json` and an empty `.nojekyll` (GitHub Pages leaves out dot folders without it),
+published with Pages. Not made yet: only with the rider's OK. Check it with
+`adb shell pm verify-app-links --re-verify io.github.didierduval.momentum`, then `adb shell pm get-app-links
+io.github.didierduval.momentum` (verified).
 
 ## Try a change before publishing it (debug build)
 

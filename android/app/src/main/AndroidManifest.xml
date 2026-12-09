@@ -55,6 +55,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- 3.10: the app icon's Start ride shortcut, like the web manifest's -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
             <!-- Momentum links (shared rides, plans, challenges) open the app once the site lists it -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

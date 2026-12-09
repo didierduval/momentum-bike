@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Start ride shortcut's icon: the app's bike (index.html's i-bike) in the accent, on the app's dark background. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/bg" />
+    <foreground android:drawable="@drawable/ic_shortcut_ride_fg" />
+</adaptive-icon>

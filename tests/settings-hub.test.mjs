@@ -38,16 +38,24 @@ const ROWS_1_5 = Object.freeze({
 const MOVED_TO_WORKOUTS = Object.freeze(['myWorkouts', 'trainingPlan']);
 const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', 'prepSec', 'autoNext', 'repSets',
   'weightStep', 'figures', 'equipment']);
-const PAGE_TITLES = Object.freeze(['Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Appearance',
-  'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Help & about']);   // 3.7 Appearance
+const PAGE_TITLES = Object.freeze(['Account', 'Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Appearance',
+  'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Help & about']);   // 3.7 Appearance; 3.10 Account
+/** 3.10: a signed-in account for the view (ctx.cloud), so Settings › Account shows all four rows. */
+const signedInCloud = (calls = []) => ({
+  auth: { user: () => ({ id: 'u1', email: 'sam@example.com' }), signOut: async () => { calls.push('signOut'); },
+    deleteAccount: async () => { calls.push('deleteAccount'); } },
+  sync: { status: () => ({ state: 'idle', lastAt: NOW - 60_000, error: null, user: { id: 'u1', email: 'sam@example.com' } }),
+    now: async () => { calls.push('now'); }, forgetAccount: async () => { calls.push('forgetAccount'); } },
+  config: {}, ready: true,
+});
 
 // ---- pages and rows -------------------------------------------------------------------------------------------------
 
-test('ten pages in the hub\'s order, each with its key, icon (in the sprite) and title', () => {
-  assert.deepEqual(S.PAGE_KEYS, ['profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound', 'devices',
-    'data', 'about']);   // 3.7 Appearance, after General
+test('eleven pages in the hub\'s order, each with its key, icon (in the sprite) and title', () => {
+  assert.deepEqual(S.PAGE_KEYS, ['account', 'profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound',
+    'devices', 'data', 'about']);   // 3.7 Appearance, after General; 3.10 Account, first
   assert.deepEqual(S.HUB_PAGES.map((p) => p.icon),
-    ['user', 'target', 'bike', 'dumbbell', 'globe', 'palette', 'volume', 'bluetooth', 'download', 'help']);
+    ['cloud', 'user', 'target', 'bike', 'dumbbell', 'globe', 'palette', 'volume', 'bluetooth', 'download', 'help']);
   const index = read('index.html');
   for (const { key, icon } of S.HUB_PAGES) {
     assert.match(index, new RegExp(`<symbol id="i-${icon}"`), `i-${icon} in the sprite`);
@@ -58,12 +66,12 @@ test('ten pages in the hub\'s order, each with its key, icon (in the sprite) and
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 69 in all, no row twice (8 · 3 · 9 · 9 · 4 · 3 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 9, 4, 3, 11, 11, 6, 5]);
+test('at most 11 rows a page, 73 in all, no row twice (4 · 8 · 3 · 9 · 9 · 4 · 3 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 3, 9, 9, 4, 3, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 69);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 73);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
-  // 3.7 Appearance › Accent colour
+  // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account)
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -86,11 +94,11 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   }
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
-    'switchSec', 'adjustSec', 'accent'].sort(),
+    'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
-    + '3.7 one (Appearance › Accent colour)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 9);
+    + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 13);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -378,7 +386,7 @@ test('the H6 block holds exactly the keys of UX §9.26, word for word; every key
   for (const p of S.PAGE_KEYS) assert.equal(typeof STRINGS[`set.group.${p}`], 'string', p);
 });
 
-test('UX §5.7: its table holds the ten pages in order, each with as many rows as the page (the code)', () => {
+test('UX §5.7: its table holds the eleven pages in order, each with as many rows as the page (the code)', () => {
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
   const counts = [];
   for (const line of s57.split('\n')) {
@@ -577,7 +585,7 @@ function emitter() {
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
 /** Mount the view on the fake DOM: { root, ctx, sheets, gone, saves, deps calls, rows(), unmount }. */
-async function mount(query, { settings = {}, records = [], deps = {}, library = null, kv = null } = {}) {
+async function mount(query, { settings = {}, records = [], deps = {}, library = null, kv = null, cloud = undefined } = {}) {
   const doc = { createElement: (tag) => new FakeEl(tag), createElementNS: (ns, tag) => new FakeEl(tag),
     createTextNode: (s) => new FakeText(s), activeElement: null, body: new FakeEl('body') };
   globalThis.document = doc;
@@ -607,7 +615,7 @@ async function mount(query, { settings = {}, records = [], deps = {}, library = 
     db: { rides: { list: async () => records }, estimate: async () => ({ usage: 1_200_000, persisted: false }),
       kv: kv ?? { get: async () => null, set: async () => {} } },
     events, library: library ? { get: () => library } : null, bike: null, hrm: null, recorder: { state: 'idle' },
-    version: '2.1.0', update: null,
+    version: '2.1.0', update: null, cloud,
   };
   S.default.mount(root, ctx, { id: null, query }, deps);
   await tick();
@@ -618,22 +626,23 @@ async function mount(query, { settings = {}, records = [], deps = {}, library = 
 const titleOf = (row) => row.querySelector('.list-row__title')?.textContent ?? null;
 const rowById = (m, id) => m.root.querySelectorAll('.list-row').find((r) => r.dataset.row === id);
 
-test('view: the hub — ten rows with their titles and summaries; a tap opens the page', async () => {
+test('view: the hub — eleven rows with their titles and summaries; a tap opens the page', async () => {
   const keep = globalThis.document;
   try {
     const m = await mount({}, { settings: { profile: { name: 'Sam', weightKg: 80 } }, records: [],
       deps: { strengthGoalShown: () => true, equipmentRowValue: () => '2 bands' } });
     assert.equal(m.title(), 'Settings');
     const hub = m.root.querySelectorAll('.hub-row');
-    assert.equal(hub.length, 10);   // 3.7 Appearance
+    assert.equal(hub.length, 11);   // 3.7 Appearance; 3.10 Account
     assert.deepEqual(hub.map(titleOf), PAGE_TITLES);
     const sums = hub.map((r) => r.querySelector('.hub-row__sum').textContent);
-    assert.match(sums[0], /^Sam · 80 kg/);
-    assert.equal(sums[1], '150 min a week · 2 strength days');
-    assert.equal(sums[3], 'Rest 1:00 · 2 bands');
-    assert.equal(sums[5], 'Dark · Sunset');   // 3.7 Appearance
-    assert.equal(sums[9], '2.1.0 · Up to date');
-    hub[7].click();
+    assert.equal(sums[0], 'Not signed in');   // 3.10 Account
+    assert.match(sums[1], /^Sam · 80 kg/);
+    assert.equal(sums[2], '150 min a week · 2 strength days');
+    assert.equal(sums[4], 'Rest 1:00 · 2 bands');
+    assert.equal(sums[6], 'Dark · Sunset');   // 3.7 Appearance
+    assert.equal(sums[10], '2.1.0 · Up to date');
+    hub[8].click();
     assert.deepEqual(m.gone.at(-1), ['#/settings?section=devices', null]);
     m.unmount();
     assert.equal(m.events.count(), 0, 'every listener off when the view goes');
@@ -648,7 +657,7 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
   try {
     for (const p of S.PAGE_KEYS) {
       const m = await mount({ section: p }, { records: [{ id: 'd', source: 'sim', startedAt: 1 }],
-        settings: { feedback: { voice: true } }, deps: { strengthGoalShown: () => true } });
+        settings: { feedback: { voice: true } }, deps: { strengthGoalShown: () => true }, cloud: signedInCloud() });
       assert.equal(m.title(), t(`set.group.${p}`), p);
       const shown = m.rows();
       assert.deepEqual(shown.map((r) => r.dataset.row), S.pageRows(p), `${p}: every row, in order`);
@@ -674,6 +683,41 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
       assert.ok(seen.includes(title), title);
     }
     assert.ok(!seen.includes('Rest between exercises'), 'no row that changes nothing (2.1 fix C-settings)');
+  } finally {
+    globalThis.document = keep;
+  }
+});
+
+test('view: Settings › Account — signed out, Sign in opens the sheet; signed in, four rows: sync, sign out, delete', async () => {
+  const keep = globalThis.document;
+  try {
+    const signedOut = { auth: { user: () => null }, config: {}, ready: true,
+      sync: { status: () => ({ state: 'off', lastAt: null, error: null, user: null }) } };
+    const out = await mount({ section: 'account' }, { cloud: signedOut });
+    assert.deepEqual(out.rows().map((r) => r.dataset.row), ['account']);
+    assert.equal(titleOf(out.rows()[0]), 'Sign in');
+    out.rows()[0].click();
+    for (let i = 0; i < 4 && !out.sheets.length; i++) await tick();
+    assert.equal(out.sheets.at(-1)?.opts.title, 'Sign in to sync');
+    assert.match(out.sheets.at(-1).content.textContent, /Accounts aren't set up in this copy of Momentum\./,
+      'no Google client and no email codes: it says so');
+    out.unmount();
+
+    const calls = [];
+    const m = await mount({ section: 'account' }, { cloud: signedInCloud(calls) });
+    assert.deepEqual(m.rows().map((r) => r.dataset.row), ['account', 'syncNow', 'signOut', 'deleteAccount']);
+    assert.deepEqual(m.rows().map(titleOf), ['sam@example.com', 'Sync', 'Sign out', 'Delete account']);
+    assert.match(rowById(m, 'syncNow').querySelector('.list-row__sub').textContent, /^Last synced /);
+    m.ctx.ui.confirm = async (o) => { calls.push(`confirm: ${o.title}${o.danger ? ' (danger)' : ''}`); return true; };
+    rowById(m, 'syncNow').querySelector('.btn').click();
+    rowById(m, 'signOut').click();
+    await tick();
+    rowById(m, 'deleteAccount').click();
+    await tick();
+    assert.deepEqual(calls, ['now', 'confirm: Sign out on this device?', 'signOut', 'confirm: Delete your account? (danger)',
+      'deleteAccount', 'forgetAccount']);
+    m.unmount();
+    assert.equal(m.events.count(), 0, 'every listener off when the view goes');
   } finally {
     globalThis.document = keep;
   }

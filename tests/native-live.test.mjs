@@ -238,7 +238,7 @@ test('the Android app: the foreground service, its permissions and types; hello 
   const live = read(`${dir}/Live.kt`);
   for (const op of ['"live.show"', '"live.stop"', 'PARTIAL_WAKE_LOCK', 'FOREGROUND_SERVICE_IMMEDIATE', 'CATEGORY_WORKOUT',
     '"live.action"']) assert.ok(live.includes(op), op);
-  assert.match(read(`${dir}/NativeBridge.kt`), /"open",\s*"live"\)/);
+  assert.match(read(`${dir}/NativeBridge.kt`), /"open",\s*"live"[,)]/);
   assert.match(read(`${dir}/MainActivity.kt`), /intent\.action == Live\.ACTION_END/);
   assert.match(read(`${dir}/AppWebView.kt`), /if \(keepShown && visibility != View\.VISIBLE\) return/);
   for (const lang of ['values', 'values-fr', 'values-de']) {

@@ -2515,6 +2515,7 @@ when it sits below the fold (412 × 430, landscape).
 ```
 Settings                                                       .page__head (set.title)
 [i  Update ready                                  Reload]      the §3.11 banner, only while an update waits
+[i-cloud]      Account                                    >    sam@example.com
 [i-user]       Profile                                    >    Sam · 78 kg · 45 years
 [i-target]     Goals                                      >    150 min a week · 2 strength days
 [i-bike]       Bike rides                                 >    FTP 150 W · provisional
@@ -2543,6 +2544,10 @@ The Settings tab stays current.
 
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
+| Account | Sign in | the sign-in sheet (§7.67): Google, then a code by email once Supabase sends codes; signed in, the row's title is the email | — | signed out | "Your activities, workouts and settings on all your devices." Signed in: "Your activities, workouts and settings sync on every device where you sign in." |
+| | Sync | static row, text action "Sync now"; only signed in | — | — | "Syncing…" · "Last synced at {when}" · "Offline: it syncs when you're back online." · "Couldn't sync. It tries again soon." |
+| | Sign out | confirm "Sign out on this device?"; only signed in | — | — | "This device keeps its activities." |
+| | Delete account | danger confirm "Delete your account?"; only signed in | — | — | "Deletes your account and everything kept in the cloud." |
 | Profile | Name | text sheet | 0–30 chars | empty | "Used in the greeting. Optional." |
 | | Weight | `.num-stepper` sheet, step 0.5 kg / 1 lb | 30–250 kg | 75 kg | "Used for watts per kg and calories." |
 | | Height | `.num-stepper` sheet, step 1 cm / 1 in (2.1: the existing `profile.heightCm` gets a row) | 120–230 cm (48–90 in) | 175 cm | "Used for calories from heart rate." |
@@ -2731,8 +2736,8 @@ without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and
 (`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
 1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: bluetooth
    "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · target
-   "Goals and streaks that keep you going" · shield "Your rides
-   stay on this phone — no account" · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
+   "Goals and streaks that keep you going" · shield "No account
+   needed — everything stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
    demo bike, `profileSkipped = true`).
 2. **A little about you** ("So calories, zones and power fit you. Change it any time in Settings."):
    - Units `.seg` "Metric · kg, km" / "Imperial · lb, mi" (preset from the locale).
@@ -5389,11 +5394,12 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **69 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · Sound, voice & alerts
+- **73 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
-  Theme and Zone colours from General, and the new Accent colour (§7.66). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
+  in, Sync, Sign out and Delete account (§7.67). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
@@ -6290,6 +6296,35 @@ html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-
 :root[data-theme="light"] .swatch[data-accent="graphite"] { --sw-a: #4A5263; --sw-b: #11141B; --sw-on: #FFFFFF; }
 ```
 
+### 7.67 Account: sign in, sync, sign out, delete (3.10, ARCHITECTURE §12)
+
+Settings gets an eleventh page, first in the hub: **Account** (`set.group.account`, `i-cloud`). Its hub line is the
+signed-in email (a warning while sync keeps failing) or "Not signed in".
+
+- **Signed out**, one row: **Sign in**, "Your activities, workouts and settings on all your devices." A tap opens the
+  sign-in sheet.
+- **Signed in**, four rows: the **email** ("Your activities, workouts and settings sync on every device where you sign
+  in."); **Sync**, its state ("Syncing…", "Last synced at 14:05" or "Last synced Mon 7 Dec", "Not synced yet",
+  "Offline: it syncs when you're back online.", "Couldn't sync. It tries again soon.", "The cloud isn't answering. It
+  tries again soon.") with a text action **Sync now**; **Sign out** ("This device keeps its activities.") behind a
+  confirm, "Sign out on this device?"; **Delete account** (danger) behind a danger confirm, "Delete your account?":
+  "Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each
+  device keeps its own copy." Toasts: "Signed out", "Account deleted".
+
+**The sign-in sheet**, "Sign in to sync": the lead ("Your activities, workouts and settings stay the same on every
+device where you sign in. What is on this device is added to your account."), then Google: in Chrome Google's own
+"Continue with Google" button (Google draws it: a pill, dark or light with the theme, in the app's language; "Loading
+Google sign-in…" until it is there, "Google sign-in didn't load. Check your connection, then open this again." if it
+does not), in the Android app our own button with the same words, which opens Android's sign-in sheet (an app from
+before 1.2.0 has no such sheet: "To sign in with Google, update the Momentum app."). Below, once codes are on
+(ARCHITECTURE §12.2), "or" and a code by email in two steps: **Email** and "Email me a code"; then "We sent a code to
+{email}. It can take a minute.", **Code from the email** (six digits sign in by themselves), **Sign in**, "Send a new
+code" (again after 30 s) and "Use another email". One error line under them says what went wrong (no connection, too
+many tries, a wrong code, no Google account on the phone, the cloud not answering); closing Google's sheet says
+nothing. At the bottom, with a shield: "Kept in the EU (Supabase, Frankfurt). Delete your account any time in Settings ›
+Account." Signing in closes the sheet with a toast, "Signed in as {email}", and the first sync starts at once: the
+account's copy wins for what both have, what only this device has is added (ARCHITECTURE §12.3).
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -6897,7 +6932,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Goals and streaks that keep you going / Everything stays on this phone — no account |
+| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Goals and streaks that keep you going / No account needed — everything stays on this phone |
 | `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
 | `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
 | `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
@@ -8967,6 +9002,62 @@ d’accent », « Soleil couchant »), DE *du* („Darstellung“, „Akze
 | `set.accent.mint` | Mint |
 | `set.accent.lime` | Lime |
 | `set.accent.graphite` | Graphite |
+
+### 9.61 Account (3.10)
+Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.js`); the words are §7.67's. FR *tu*
+(« Compte », « Se connecter », « Supprimer le compte »), DE *du* („Konto“, „Anmelden“, „Konto löschen“).
+
+| Key | English |
+|---|---|
+| `set.group.account` | Account |
+| `acc.sum.off` | Not signed in |
+| `acc.you` | You |
+| `acc.row.signIn` | Sign in |
+| `acc.row.signIn.help` | Your activities, workouts and settings on all your devices. |
+| `acc.row.signedIn` | Your activities, workouts and settings sync on every device where you sign in. |
+| `acc.sync` | Sync |
+| `acc.sync.now` | Sync now |
+| `acc.sync.busy` | Syncing… |
+| `acc.sync.never` | Not synced yet |
+| `acc.sync.atTime` | Last synced at {when} |
+| `acc.sync.atDay` | Last synced {when} |
+| `acc.sync.offline` | Offline: it syncs when you're back online. |
+| `acc.sync.error` | Couldn't sync. It tries again soon. |
+| `acc.sync.asleep` | The cloud isn't answering. It tries again soon. |
+| `acc.signOut` | Sign out |
+| `acc.signOut.help` | This device keeps its activities. |
+| `acc.signOut.title` | Sign out on this device? |
+| `acc.signOut.body` | Your activities stay on this device and in your account. They stop syncing here until you sign in again. |
+| `acc.signedOut` | Signed out |
+| `acc.delete` | Delete account |
+| `acc.delete.help` | Deletes your account and everything kept in the cloud. |
+| `acc.delete.title` | Delete your account? |
+| `acc.delete.body` | Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each device keeps its own copy. |
+| `acc.deleted` | Account deleted |
+| `acc.welcome` | Signed in as {email} |
+| `acc.sheet.title` | Sign in to sync |
+| `acc.sheet.lead` | Your activities, workouts and settings stay the same on every device where you sign in. What is on this device is added to your account. |
+| `acc.google` | Continue with Google |
+| `acc.google.loading` | Loading Google sign-in… |
+| `acc.google.failed` | Google sign-in didn't load. Check your connection, then open this again. |
+| `acc.google.update` | To sign in with Google, update the Momentum app. |
+| `acc.or` | or |
+| `acc.email` | Email |
+| `acc.email.send` | Email me a code |
+| `acc.code` | Code from the email |
+| `acc.code.sent` | We sent a code to {email}. It can take a minute. |
+| `acc.code.go` | Sign in |
+| `acc.code.again` | Send a new code |
+| `acc.code.other` | Use another email |
+| `acc.where` | Kept in the EU (Supabase, Frankfurt). Delete your account any time in Settings › Account. |
+| `acc.err.offline` | No connection. Try again when you're online. |
+| `acc.err.rate` | Too many tries. Wait a few minutes, then try again. |
+| `acc.err.code` | That code didn't work. Check it, or send a new one. |
+| `acc.err.email` | Check the email address. |
+| `acc.err.noGoogle` | There's no Google account on this phone. Add one in Android's settings, then try again. |
+| `acc.err.failed` | Sign-in didn't work. Try again. |
+| `acc.err.unavailable` | The cloud isn't answering right now. Try again later. |
+| `acc.err.config` | Accounts aren't set up in this copy of Momentum. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
