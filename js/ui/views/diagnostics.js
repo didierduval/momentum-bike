@@ -15,6 +15,7 @@ import { resolveSources } from '../../ride/sources.js';
 import { CHR } from '../../ble/uuids.js';
 import { rideFileName } from '../../data/export.js';
 import { switchControl, downloadText, formatBytes } from './settings.js';
+import { machineConn } from '../machine-run.js';   // stage 5 (D55): a treadmill's or rower's log joins the bike's
 
 const REFRESH_MS = 500;          // ≤ 4 updates / s (UX §7.1); ages and counters move every half second
 const RATE_WINDOW_MS = 10000;
@@ -102,6 +103,7 @@ export function formatLogEntry(entry, { millis = false } = {}) {
   const e = entry ?? {};
   const parts = [clockTime(e.at, { millis }), e.kind ?? 'info'];
   if (e.src === 'hrm') parts.push('HR');
+  else if (e.src === 'machine') parts.push('Machine');   // stage 5 (D55)
   const short = shortUuid(e.uuid);
   if (short) parts.push(short);
   parts.push(String(e.text ?? ''));
@@ -120,16 +122,17 @@ export function logMatches(entry, filter) {
 }
 
 /**
- * Bike and strap logs merged by time (stable), tagged with `src`, newest `limit` entries kept. "Newest" counts a
- * folded entry by its last repeat (`lastAt`), so a run still going on is never cut because it started long ago.
+ * Bike, strap and machine logs merged by time (stable), tagged with `src`, newest `limit` entries kept. "Newest"
+ * counts a folded entry by its last repeat (`lastAt`), so a run still going on is never cut because it started long ago.
  * @param {object[]} bikeLog
  * @param {object[]} [hrmLog]
  * @param {number} [limit]
+ * @param {object[]} [machineLog] stage 5 (D55): a treadmill's, rower's or cross-trainer's
  * @returns {object[]}
  */
-export function mergeLogs(bikeLog, hrmLog = [], limit = LOG_MAX) {
+export function mergeLogs(bikeLog, hrmLog = [], limit = LOG_MAX, machineLog = []) {
   const tag = (list, src) => (Array.isArray(list) ? list : []).filter(Boolean).map((e, i) => ({ ...e, src, i }));
-  const all = [...tag(bikeLog, 'bike'), ...tag(hrmLog, 'hrm')];
+  const all = [...tag(bikeLog, 'bike'), ...tag(hrmLog, 'hrm'), ...tag(machineLog, 'machine')];   // stage 5: the machine (D55)
   all.sort((a, b) => (num(a.at) - num(b.at)) || (a.src === b.src ? a.i - b.i : a.src === 'bike' ? -1 : 1));
   let kept = all;
   if (all.length > limit) {
@@ -665,7 +668,7 @@ function createDiagnostics(root, ctx) {
       canShareFiles() ? 'share' : 'download'));
   const logCard = card(t('diag.section.log'), h('div', { class: 'stack' }, filterRow,
     h('div', { class: 'row--wrap' }, pauseChip, followChip), pausedNote, logEmpty, logList, logActions));
-  const allLog = () => mergeLogs(bike?.getLog?.() ?? [], hrm?.getLog?.() ?? []);
+  const allLog = () => mergeLogs(bike?.getLog?.() ?? [], hrm?.getLog?.() ?? [], LOG_MAX, machineConn()?.getLog?.() ?? []);
   const rowKind = (kind) => (['rx', 'tx', 'error'].includes(kind) ? kind : 'info');
   const rows = new Map();   // `${src}:${seq}` -> its <li> while on screen: a folded entry's repeats update it in place
   const rowKey = (e) => (Number.isInteger(e?.seq) ? `${e.src}:${e.seq}` : null);
@@ -953,6 +956,7 @@ function createDiagnostics(root, ctx) {
   });
   on(bike, 'log', onLog('bike'));
   on(hrm, 'log', onLog('hrm'));
+  on(machineConn(), 'log', onLog('machine'));   // stage 5 (D55): the machine connected last, while it is held
   on(hrm, 'state', () => tick());
   on(ctx.recorder, 'state', () => tick());
   on(ctx.events, 'settings', () => tick());

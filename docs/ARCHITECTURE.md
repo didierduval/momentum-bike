@@ -1607,7 +1607,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (js/ble/sim-machines.js, pure): `demoBluetooth(type)` is a fake `navigator.bluetooth` with one device whose FTMS
   service sends real frames every second (a treadmill program that runs until the app takes control, a rower's pieces,
   a cross-trainer's steps) and answers the control point as a treadmill does, so the demo walks the real parsers and
-  the real control path. Train's Machines tile and Settings › General › Activities' "Machines" switch
+  the real control path. Settings › Diagnostics merges the machine's Bluetooth log (lines marked "Machine") with the
+  bike's and the strap's, for as long as machine-run.js holds the connection (until Disconnect). Train's Machines tile and Settings › General › Activities' "Machines" switch
   (`activities.machines`, on by default). UX §7.69, §9.63.
 
 ## 11. The Android app (3.8.0, 3.9.0)

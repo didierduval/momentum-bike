@@ -17,6 +17,7 @@ import { MACHINE_RULES, MachineRecorder, treadmillKcalPerSec } from '../js/machi
 import { KINDS, goalSec, isMachine, workSec } from '../js/core/activity.js';
 import { machineDistance, machineName, machineRowModel, pace500Text } from '../js/ui/machine-format.js';
 import { liveNotice } from '../js/native/live.js';
+import { formatLogEntry, mergeLogs } from '../js/ui/views/diagnostics.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
@@ -384,6 +385,13 @@ test('live notification: a machine session shows its watts only when it makes so
   assert.ok(!walk.text.includes(EN['unit.w']));
   const ride = liveNotice({ kind: 'ride', timeSec: 60, power: 0 }, t);
   assert.ok(ride.text.includes(`0 ${EN['unit.w']}`), 'a ride keeps showing 0 W');
+});
+
+test('Diagnostics: the machine log joins the bike and strap logs, marked "Machine"', () => {
+  const merged = mergeLogs([{ at: 1, text: 'bike' }], [{ at: 3, text: 'strap' }], 500, [{ at: 2, text: 'belt' }]);
+  assert.deepEqual(merged.map((e) => [e.text, e.src]), [['bike', 'bike'], ['belt', 'machine'], ['strap', 'hrm']]);
+  assert.ok(formatLogEntry({ at: 2, kind: 'tx', text: 'Control Point: Stop', src: 'machine' }).includes('Machine'));
+  assert.deepEqual(mergeLogs([{ at: 1, text: 'b' }], [], 1, [{ at: 2, text: 'm' }]).map((e) => e.text), ['m']);
 });
 
 // ---- copy, files ---------------------------------------------------------------------------------------------------
