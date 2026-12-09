@@ -613,7 +613,7 @@ starts normally (crash recovery picks up an active ride). Browsers without `navi
 | `#/ride/<id>` | Ride detail | `detail` | visible (History tab active) | `.topbar` back · name · ⋯ |
 | `#/ride/<id>?new=1` | Post-ride summary | `summary` | **hidden** | `.topbar` ✕ · "Ride saved" · share |
 | `#/progress` | Progress | `progress` | visible | `.page__head` "Progress" |
-| `#/settings` (2.1: the hub; `?section=<key>` one of its nine pages, §5.7, §7.40) | Settings | `settings` | visible | `.page__head` "Settings"; a page: its own top bar (§5.7) |
+| `#/settings` (2.1: the hub; `?section=<key>` one of its ten pages — 3.7 adds Appearance — §5.7, §7.40) | Settings | `settings` | visible | `.page__head` "Settings"; a page: its own top bar (§5.7) |
 | `#/diagnostics` | Diagnostics | `diagnostics` | visible (Settings tab active); hidden while a ride is active | `.topbar` back · "Diagnostics" |
 | `#/badges` (1.4) | Badges (§5.6.1) | `badges` | visible (Progress tab active) | `.topbar` back · "Badges" |
 | `#/year` (1.4) | Year in review (§7.31), opened from the Progress card | `year` | visible (Progress tab active) | `.topbar` back · "2026 so far" / "2026 in review" |
@@ -2502,13 +2502,14 @@ the title centred. The tab bar stays, with Progress current; while a ride is act
 
 ### 5.7 Settings (`#/settings`)
 2.1 (the build plan §5, ARCHITECTURE §10 D39; the rules §7.40, copy §9.10 and §9.26, styles `css/hub.css`): a **hub**
-of nine rows, each opening its **page** at `#/settings?section=<key>`. Every row of 1.5 lives on exactly one page —
+of ten rows (nine until 3.7 added Appearance, §7.66), each opening its **page** at `#/settings?section=<key>`. Every row of 1.5 lives on exactly one page —
 the two that moved to the Workouts tab are said on the Goals page — and the 1.x `section` and `open` values stay as
 aliases (§7.40).
 
 **The hub** (`#/settings`): `.page__head` "Settings", the update banner (§3.11) at the top of its body while an update
-waits, then one `.list` of nine `.hub-row`s (72 px: the page's 24 px icon · its title 16/500 · a 13 px summary line,
-which wraps · a chevron), one screen at 390 × 844. A row opens its page; Back from a page (its `.topbar` back, the
+waits, then one `.list` of ten `.hub-row`s (72 px: the page's 24 px icon · its title 16/500 · a 13 px summary line,
+which wraps · a chevron), one screen at 390 × 844 (with ten rows since 3.7, the last one's foot slips 5 px under
+the tab bar). A row opens its page; Back from a page (its `.topbar` back, the
 system Back, or a tap on the Settings tab) returns here, and the page's row takes the focus again, scrolled into sight
 when it sits below the fold (412 × 430, landscape).
 ```
@@ -2518,7 +2519,8 @@ Settings                                                       .page__head (set.
 [i-target]     Goals                                      >    150 min a week · 2 strength days
 [i-bike]       Bike rides                                 >    FTP 150 W · provisional
 [i-dumbbell]   Strength                                   >    Rest 1:00 · 3 bands · 4 dumbbells
-[i-globe]      General                                    >    Metric · Dark
+[i-globe]      General                                    >    Metric · English
+[i-palette]    Appearance                                 >    Dark · Sunset
 [i-volume]     Sound, voice & alerts                      >    Sounds on · voice off
 [i-bluetooth]  Bike & heart-rate strap                    >    Toputure TEB6 · Not connected
 [i-download]   Backup & data                              >    Last backup: Thu 12 Nov
@@ -2572,10 +2574,11 @@ The Settings tab stays current.
 | | My equipment | row → the My equipment sheet (§5.15, the library's equipment, D33) | | body weight only | Its sub-line is the equipment list, as the sheet's openers say it (§5.15) |
 | General | Language | list sheet (2.2, §7.41) | Phone language (…) · English · Français · Deutsch | Phone language | "Momentum restarts in the language you pick." |
 | | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
-| | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
-| | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
 | | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
+| Appearance | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
+| | Accent colour | six swatches in the row, three a line (3.7, §7.66; `display.accent`) | Sunset · Ocean · Violet · Mint · Lime · Graphite | Sunset | "Buttons, rings, the selected tab and highlights." |
+| | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
 | Sound, voice & alerts | Sounds | switch | | on | "Tones for rides and workouts." |
 | | Vibration | switch | | on | "Confirms taps. A phone in a holder may not feel it." |
 | | Spoken updates | switch | | off | "Uses your phone's voice." |
@@ -5375,10 +5378,11 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **68 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 6 · Sound, voice & alerts
+- **69 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
-  Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
+  Theme and Zone colours from General, and the new Accent colour (§7.66). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
@@ -6125,6 +6129,154 @@ rider choose how many seconds they move.
   lowercase in every language (`inlineDay` also knows `day.today` and `day.yesterday`), and French and German give the
   day and time in parentheses, « Séance inachevée (aujourd’hui, 11:20) — … », „Unfertiges Workout (heute, 11:20) — …“,
   where they said « du Aujourd’hui » and „vom Heute“. English keeps "from today, 11:20".
+
+### 7.66 Appearance: the accent colour (3.7, ARCHITECTURE §10 D53)
+
+The rider asked for an app customisation section, "specifically to change the accent colour, and more if you see the
+need". Settings gets a tenth page, **Appearance** (`set.group.appearance`, `i-palette`), after General, with three rows:
+
+- **Theme**, moved from General, unchanged (Dark · Light · Match phone, §7.23).
+- **Accent colour** (`display.accent`, new): six choices, three a line (`.swatches`), each a 40 px disc of its gradient in
+  the theme shown over its name: **Sunset** (the default: the app's colours until now), **Ocean**, **Violet**, **Mint**,
+  **Lime**, **Graphite**. A tap saves it and recolours the app at once: primary buttons, rings and goal bars, the
+  selected tab, selected and on-target states, switches, the focus ring, coloured words, the exercise figures and the
+  charts' best marks. The chosen one is ringed in the accent it set, with a check on its disc; each is a button named
+  by its name (`aria-pressed`, as a `.seg`'s), the row's title naming the group.
+- **Zone colours**, moved from General, unchanged (§7.35).
+
+What keeps its colours: the status colours (ok, warning, danger, info), the zone colours, the streak flame, the app's
+icon and splash, and the share pictures, which keep one look in any chat (Sunset on the dark theme, §7.32). General keeps
+Language, Units, Full screen and Activities, and its hub line names the units and the language ("Metric · English",
+`set.sum.general`); Appearance's names the theme and the accent ("Dark · Sunset", `set.appearance.sum`). The two
+activity families keep apart (3.2: cardio in the accent, the body family in the info blue): with Ocean, as blue as
+the info colour, the body family takes Violet's.
+
+The accent is painted before the first frame, as the theme: index.html's theme script reads the mirror
+`momentum.accent` (`ACCENT_KEY`; missing, unknown or unreadable → none, Sunset) and sets `<html data-accent>`; js/app.js
+keeps the attribute and the mirror in step with the setting, charts.js redraws when it changes, and Delete all removes
+the mirror. Section 1d of css/app.css swaps the brand tokens of §2.1 and §2.1.1 per accent and per theme; every accent
+is held to §2.3 — words on both stops of the gradient ≥ 4.5:1, the solid accent ≥ 3:1 on bg, s-1, s-2 and on its own
+soft fill, its coloured words ≥ 4.5:1, both stops ≥ 3:1 on the s-3 ring track, and an on switch's thumb ≥ 3:1 on its
+track (a dark thumb on the light tracks of Ocean, Mint, Lime and Graphite in the dark theme).
+
+```css
+/* Accent colours (3.7, UX §7.66, ARCHITECTURE §10 D53). <html data-accent> (Settings › Appearance › Accent colour;
+   index.html's theme script sets it before the first paint from js/app.js's mirror 'momentum.accent') swaps the brand
+   tokens of 1 and 1b: the gradient's two stops, the solid accent and its triplet, the accent's text, its soft fill,
+   the wash, the glow, and the words on the gradient. Sunset, the default, is those blocks themselves (no rule of its
+   own). Every accent is held to §2.3: words on both stops ≥ 4.5:1, the solid accent ≥ 3:1 on bg / s-1 / s-2 and on its
+   own soft fill, its text ≥ 4.5:1 on bg / s-1 / s-2, both stops ≥ 3:1 on the s-3 ring track. */
+:root[data-accent="ocean"] {
+  --c-brand-a: #38D3F2; --c-brand-b: #4C7DFF; --c-brand: #5B8DFF; --c-brand-rgb: 91 141 255; --c-brand-text: #94B6FF;
+  --c-brand-soft: rgb(91 141 255 / .14); --c-on-brand: #04122B;
+  --g-accent: linear-gradient(135deg, rgb(56 211 242 / .09), rgb(76 125 255 / .11));
+  --e-brand: 0 10px 28px rgb(76 125 255 / .32);
+}
+:root[data-accent="violet"] {
+  --c-brand-a: #D684FF; --c-brand-b: #8061FF; --c-brand: #9D72FF; --c-brand-rgb: 157 114 255; --c-brand-text: #C7A9FF;
+  --c-brand-soft: rgb(157 114 255 / .14); --c-on-brand: #170730;
+  --g-accent: linear-gradient(135deg, rgb(214 132 255 / .09), rgb(128 97 255 / .11));
+  --e-brand: 0 10px 28px rgb(128 97 255 / .32);
+}
+:root[data-accent="mint"] {
+  --c-brand-a: #7DF2C6; --c-brand-b: #20BCD4; --c-brand: #2FD4B8; --c-brand-rgb: 47 212 184; --c-brand-text: #80E8D3;
+  --c-brand-soft: rgb(47 212 184 / .14); --c-on-brand: #03201B;
+  --g-accent: linear-gradient(135deg, rgb(125 242 198 / .09), rgb(32 188 212 / .11));
+  --e-brand: 0 10px 28px rgb(32 188 212 / .32);
+}
+:root[data-accent="lime"] {
+  --c-brand-a: #E6F65A; --c-brand-b: #7FDB3D; --c-brand: #9BE24A; --c-brand-rgb: 155 226 74; --c-brand-text: #C4F08C;
+  --c-brand-soft: rgb(155 226 74 / .14); --c-on-brand: #132004;
+  --g-accent: linear-gradient(135deg, rgb(230 246 90 / .09), rgb(127 219 61 / .11));
+  --e-brand: 0 10px 28px rgb(127 219 61 / .32);
+}
+:root[data-accent="graphite"] {
+  --c-brand-a: #F3F5F9; --c-brand-b: #A8AFBD; --c-brand: #D5DAE3; --c-brand-rgb: 213 218 227; --c-brand-text: #E3E7EE;
+  --c-brand-soft: rgb(213 218 227 / .14); --c-on-brand: #0A0C10;
+  --g-accent: linear-gradient(135deg, rgb(243 245 249 / .09), rgb(168 175 189 / .11));
+  --e-brand: 0 10px 28px rgb(168 175 189 / .32);
+}
+:root[data-theme="light"][data-accent="ocean"] {
+  --c-brand-a: #087A9A; --c-brand-b: #2F5BE8; --c-brand: #2F5BE8; --c-brand-rgb: 47 91 232; --c-brand-text: #1F45C2;
+  --c-brand-soft: rgb(47 91 232 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(8 122 154 / .08), rgb(47 91 232 / .09));
+  --e-brand: 0 8px 24px rgb(47 91 232 / .28);
+}
+:root[data-theme="light"][data-accent="violet"] {
+  --c-brand-a: #A146D6; --c-brand-b: #6B3FE0; --c-brand: #6B3FE0; --c-brand-rgb: 107 63 224; --c-brand-text: #5729C2;
+  --c-brand-soft: rgb(107 63 224 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(161 70 214 / .08), rgb(107 63 224 / .09));
+  --e-brand: 0 8px 24px rgb(107 63 224 / .28);
+}
+:root[data-theme="light"][data-accent="mint"] {
+  --c-brand-a: #0C8064; --c-brand-b: #0B7896; --c-brand: #0B8268; --c-brand-rgb: 11 130 104; --c-brand-text: #076956;
+  --c-brand-soft: rgb(11 130 104 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(12 128 100 / .08), rgb(11 120 150 / .09));
+  --e-brand: 0 8px 24px rgb(11 120 150 / .28);
+}
+:root[data-theme="light"][data-accent="lime"] {
+  --c-brand-a: #527A0A; --c-brand-b: #2F7F1C; --c-brand: #3F7A10; --c-brand-rgb: 63 122 16; --c-brand-text: #356A0D;
+  --c-brand-soft: rgb(63 122 16 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(82 122 10 / .08), rgb(47 127 28 / .09));
+  --e-brand: 0 8px 24px rgb(47 127 28 / .28);
+}
+:root[data-theme="light"][data-accent="graphite"] {
+  --c-brand-a: #4A5263; --c-brand-b: #11141B; --c-brand: #2B303B; --c-brand-rgb: 43 48 59; --c-brand-text: #2B303B;
+  --c-brand-soft: rgb(43 48 59 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(74 82 99 / .08), rgb(17 20 27 / .09));
+  --e-brand: 0 8px 24px rgb(17 20 27 / .28);
+}
+/* The toast stays dark in the light theme (1b): its action takes the accent's dark text. */
+:root[data-theme="light"][data-accent="ocean"] .toast { --c-brand: #5B8DFF; --c-brand-text: #94B6FF;
+  --c-brand-soft: rgb(91 141 255 / .14); }
+:root[data-theme="light"][data-accent="violet"] .toast { --c-brand: #9D72FF; --c-brand-text: #C7A9FF;
+  --c-brand-soft: rgb(157 114 255 / .14); }
+:root[data-theme="light"][data-accent="mint"] .toast { --c-brand: #2FD4B8; --c-brand-text: #80E8D3;
+  --c-brand-soft: rgb(47 212 184 / .14); }
+:root[data-theme="light"][data-accent="lime"] .toast { --c-brand: #9BE24A; --c-brand-text: #C4F08C;
+  --c-brand-soft: rgb(155 226 74 / .14); }
+:root[data-theme="light"][data-accent="graphite"] .toast { --c-brand: #D5DAE3; --c-brand-text: #E3E7EE;
+  --c-brand-soft: rgb(213 218 227 / .14); }
+/* Ring arcs: index.html's #g-ring gradient takes the accent's stops in both themes (1b does it for the light Sunset). */
+#g-ring > stop:first-child { stop-color: var(--c-brand-a); }
+#g-ring > stop:last-child { stop-color: var(--c-brand-b); }
+/* An on switch in the dark theme: a dark thumb on the light tracks of Ocean, Mint, Lime, Graphite
+   (the light thumb would be under 3:1 there). */
+:root[data-accent="ocean"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb,
+:root[data-accent="mint"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb,
+:root[data-accent="lime"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb,
+:root[data-accent="graphite"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb {
+  background: var(--c-bg); }
+/* Ocean is as blue as the body family's colour (info): with Ocean the body family takes Violet's, so the two families
+   of Train, Create and Progress (cardio in the accent, body apart) stay apart. */
+html[data-accent="ocean"] { --fam-body: #C7A9FF; --fam-body-bg: rgb(157 114 255 / .14); }
+html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-bg: rgb(107 63 224 / .10); }
+/* Settings › Appearance › Accent colour: six choices, three a line — each a 40 px disc of its gradient in the theme
+   shown, over its name; the chosen one is ringed in the accent it set, with a check on its disc. */
+.swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: var(--tap-min);
+  padding: 10px 4px 8px; border-radius: var(--r-3); background: var(--c-surface-2); border: 1.5px solid transparent;
+  color: var(--c-text-2); font-size: 13px; font-weight: var(--fw-medium); line-height: 1.25; text-align: center;
+  overflow-wrap: anywhere; hyphens: auto; }
+.swatch[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); color: var(--c-text-1);
+  font-weight: var(--fw-bold); }
+.swatch__dot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--sw-a), var(--sw-b)); color: var(--sw-on); }
+.swatch__dot .ic { width: 20px; height: 20px; stroke-width: 2.6; visibility: hidden; }
+.swatch[aria-pressed="true"] .swatch__dot .ic { visibility: visible; }
+.swatch[data-accent="sunset"] { --sw-a: #FF8A4C; --sw-b: #FF2E93; --sw-on: #1A0711; }
+.swatch[data-accent="ocean"] { --sw-a: #38D3F2; --sw-b: #4C7DFF; --sw-on: #04122B; }
+.swatch[data-accent="violet"] { --sw-a: #D684FF; --sw-b: #8061FF; --sw-on: #170730; }
+.swatch[data-accent="mint"] { --sw-a: #7DF2C6; --sw-b: #20BCD4; --sw-on: #03201B; }
+.swatch[data-accent="lime"] { --sw-a: #E6F65A; --sw-b: #7FDB3D; --sw-on: #132004; }
+.swatch[data-accent="graphite"] { --sw-a: #F3F5F9; --sw-b: #A8AFBD; --sw-on: #0A0C10; }
+:root[data-theme="light"] .swatch[data-accent="sunset"] { --sw-a: #D85424; --sw-b: #F0207F; --sw-on: #1A0711; }
+:root[data-theme="light"] .swatch[data-accent="ocean"] { --sw-a: #087A9A; --sw-b: #2F5BE8; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="violet"] { --sw-a: #A146D6; --sw-b: #6B3FE0; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="mint"] { --sw-a: #0C8064; --sw-b: #0B7896; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="lime"] { --sw-a: #527A0A; --sw-b: #2F7F1C; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="graphite"] { --sw-a: #4A5263; --sw-b: #11141B; --sw-on: #FFFFFF; }
+```
 
 ## 8. Feedback events
 
@@ -7963,7 +8115,7 @@ keep their place, in §9.10 and beside their siblings: `set.group.sound` / `.dat
 | `set.sum.profile` / `set.sum.age` / `set.sum.age.one` | [{name} · ]{weight}[ · {age}] / {n} years / 1 year |
 | `set.sum.goals` / `set.sum.strengthDays` / `set.sum.strengthDays.one` | {minutes} min a week[ · {days}] / {n} strength days / 1 strength day |
 | `set.sum.ride` / `set.sum.strength` | FTP {ftp} / Rest {set}[ · {equipment}] |
-| `set.sum.general` / `set.sum.metric` / `set.sum.imperial` | {units} · {theme} / Metric / Imperial |
+| `set.sum.general` / `set.sum.metric` / `set.sum.imperial` | {units} · {language} / Metric / Imperial |
 | `set.sum.sound` / `set.sum.soundsOn` / `set.sum.soundsOff` / `set.sum.voiceOn` / `set.sum.voiceOff` | {sounds} · {voice} / Sounds on / Sounds off / voice on / voice off |
 | `set.sum.devices` / `set.sum.backupDue` | [{bike} · ]{state} / Backup due[ · last one {date}] |
 | `set.you.height` / `set.you.height.help` / `.cm` / `.in` | Height / Used for calories from heart rate. / cm / in |
@@ -8785,6 +8937,24 @@ les séries suivantes ? »), DE *du* („Tasten − und +“, „0:45 statt 
 | `pl.workKeep.done` | The next sets now last {time}. |
 | `play.adjust` | − and + buttons |
 | `play.adjust.help` | The seconds they take off or add, in a rest or a timed set. |
+
+### 9.60 Appearance (3.7)
+Keys `set.group.appearance`, `set.accent*` and `set.appearance.sum` (the 3.7 group at the end of `js/i18n/en.js`);
+`set.sum.general` now names the language (§9.26). The words are §7.66's. FR *tu* (« Apparence », « Couleur
+d’accent », « Soleil couchant »), DE *du* („Darstellung“, „Akzentfarbe“, „Abendrot“).
+
+| Key | English |
+|---|---|
+| `set.group.appearance` | Appearance |
+| `set.appearance.sum` | {theme} · {accent} |
+| `set.accent` | Accent colour |
+| `set.accent.help` | Buttons, rings, the selected tab and highlights. |
+| `set.accent.sunset` | Sunset |
+| `set.accent.ocean` | Ocean |
+| `set.accent.violet` | Violet |
+| `set.accent.mint` | Mint |
+| `set.accent.lime` | Lime |
+| `set.accent.graphite` | Graphite |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

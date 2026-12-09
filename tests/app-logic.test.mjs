@@ -224,8 +224,8 @@ test('2.1 routes: the two-segment #/edit/<id> — no tab, the bar hidden, Back t
 
 test('2.1 Settings hub routes: every page\'s parent is the hub, #/diagnostics goes back to Bike & heart-rate strap', () => {
   const p = app.parseRoute;
-  for (const key of ['profile', 'goals', 'ride', 'strength', 'general', 'sound', 'devices', 'data', 'about',
-    'you', 'riding', 'alerts', 'bike', 'strap', 'app']) {   // the nine pages and the 1.x aliases (PLAN §5)
+  for (const key of ['profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound', 'devices', 'data',
+    'about', 'you', 'riding', 'alerts', 'bike', 'strap', 'app']) {   // the ten pages and the 1.x aliases (PLAN §5)
     const r = p(`#/settings?section=${key}`);
     assert.equal(r.route, 'settings', key);
     assert.equal(app.parentHash(r), '#/settings', key);

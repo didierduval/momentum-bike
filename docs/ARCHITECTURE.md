@@ -1327,7 +1327,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 68 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons), every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 69 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
+  General), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1532,3 +1533,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   additive, SETTINGS_VERSION stays 2; the words `pl.minus` "−{n} s" and `pl.minusAria` with a `.one` form). The
   setting is a Workout options row of a new kind, 'stepper' (controls.js `numStepper`, each step saved), and Settings ›
   Strength's row (68 rows). UX §7.65, §9.59.
+- **D53 Appearance: the accent colour (3.7).** The rider asked for an app customisation section with the accent colour
+  "and more if you see the need". A tenth Settings page, Appearance (after General), gathers what sets the look: Theme
+  and Zone colours, moved from General unchanged, and Accent colour, `settings.display.accent` ('sunset' — the default,
+  the colours until now — | 'ocean' | 'violet' | 'mint' | 'lime' | 'graphite'; `OPTIONS.accent`; additive, anything
+  else → 'sunset', SETTINGS_VERSION stays 2). The CSS was already all tokens, so an accent is a rule per accent and
+  theme in css/app.css section 1d (`:root[data-accent]`, `:root[data-theme="light"][data-accent]`) that swaps the
+  brand tokens (stops, solid, triplet, text, soft, wash, glow, words on the gradient) — the token blocks of §2.1 stay
+  as they are, Sunset needs no rule — plus the dark toast's, #g-ring's stops in both themes, a dark switch thumb on
+  the four light dark-theme tracks, and the swatches. index.html's theme script sets `<html data-accent>` before the
+  first paint from the localStorage mirror `momentum.accent` (`ACCENT_KEY`; js/app.js `applyAccent()` keeps both in
+  step; Delete all removes it); charts.js redraws on `data-accent` as on `data-theme`. The share pictures keep their one
+  dark Sunset look (they are the same in any chat). General's hub line names the units and the language instead of
+  the theme. 69 rows. UX §7.66, §9.60.

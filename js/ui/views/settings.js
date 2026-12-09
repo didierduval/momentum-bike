@@ -24,7 +24,7 @@ import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
-  LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
+  ACCENT_KEY, LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
   mergeSettings,
 } from '../../core/settings.js';
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
@@ -61,7 +61,7 @@ export const AUTO_LAP_OPTIONS = Object.freeze(['off', '5min', '10min', '5km', '1
 // ---- the hub and its pages (2.1, PLAN §5, UX §5.7, §7.40) -------------------------------------------------------
 
 /**
- * The nine pages, in the hub's order (personal → activities → app-wide → devices and data → about): each one's
+ * The ten pages, in the hub's order (personal → activities → app-wide → devices and data → about): each one's
  * `?section=` key and the icon of its hub row. A page's title is `set.group.<key>`, its summary line hubSummaries().
  */
 export const HUB_PAGES = Object.freeze([
@@ -70,6 +70,7 @@ export const HUB_PAGES = Object.freeze([
   Object.freeze({ key: 'ride', icon: 'bike' }),
   Object.freeze({ key: 'strength', icon: 'dumbbell' }),
   Object.freeze({ key: 'general', icon: 'globe' }),
+  Object.freeze({ key: 'appearance', icon: 'palette' }),   // 3.7 (D53): Theme, Accent colour, Zone colours
   Object.freeze({ key: 'sound', icon: 'volume' }),
   Object.freeze({ key: 'devices', icon: 'bluetooth' }),
   Object.freeze({ key: 'data', icon: 'download' }),
@@ -87,7 +88,7 @@ export function activitiesValueText(activities) {
   return on.map((k) => t(`act.${k}`)).join(', ');
 }
 
-/** The `?section=` keys of the nine pages. */
+/** The `?section=` keys of the ten pages. */
 export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
 
 /** The 1.x one-page Settings' `section` values that are not a page's key, and their page (kept forever). */
@@ -115,7 +116,8 @@ export const PAGE_LISTS = Object.freeze({
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
   strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
     'equipment']]],   // 3.6 adjustSec: − and + buttons
-  general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen', 'activities']]],   // 3.2 (E8) Activities
+  general: [[null, ['language', 'units', 'fullscreen', 'activities']]],   // 3.2 (E8) Activities
+  appearance: [[null, ['theme', 'accent', 'zoneColors']]],   // 3.7 (D53): Theme and Zone colours came from General
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
   devices: [[null, ['useBike', 'bike', 'levels', 'power', 'calibration', 'speed', 'kcal', 'demo', 'notListed', 'diagnostics']],
@@ -326,8 +328,12 @@ export function hubSummaries(s, deps = HUB_DEPS) {
       days: goalOn ? { key: 'set.sum.strengthDays', params: { n: goal } } : null })),
     ride: ok(t('set.sum.ride', { ftp: ftpValueText(p) })),
     strength: ok(t('set.sum.strength', { set: { sec: set.strength.restSetSec }, equipment: kit || null })),
+    // 3.7: General names its units and language; Appearance its theme and accent
     general: ok(t('set.sum.general', { units: { key: units === 'imperial' ? 'set.sum.imperial' : 'set.sum.metric' },
-      theme: { key: `set.app.theme.${set.display.theme}` } })),
+      language: { key: `set.lang.${set.language === 'auto' ? phoneLang(globalThis.navigator?.languages ?? [])
+        : set.language}` } })),
+    appearance: ok(t('set.appearance.sum', { theme: { key: `set.app.theme.${set.display.theme}` },
+      accent: { key: `set.accent.${set.display.accent}` } })),
     sound: ok(t('set.sum.sound', { sounds: { key: set.feedback.sounds ? 'set.sum.soundsOn' : 'set.sum.soundsOff' },
       voice: { key: set.feedback.voice ? 'set.sum.voiceOn' : 'set.sum.voiceOff' } })),
     devices: ok(t('set.sum.devices', { bike: s?.bike?.name || null,
@@ -958,6 +964,33 @@ function createSettings(root, ctx, params, deps) {
         seg.setDisabled(opt.value, !!r.disabled?.includes(opt.value));
         if (r.labels?.[opt.value]) seg.setLabel(opt.value, r.labels[opt.value]);
       }
+    };
+    return addRow({ el, update });
+  };
+
+  /**
+   * 3.7 (UX §7.66): Appearance › Accent colour — six swatches, three a line, each the accent's gradient over its name
+   * (aria-pressed, as a .seg's buttons); a tap saves, and app.js recolours the app at once (<html data-accent>).
+   */
+  const accentRow = () => {
+    const titleId = uid('acc');
+    const subId = uid('acc');
+    const btns = OPTIONS.accent.map((id) => {
+      const b = h('button', { class: 'swatch', type: 'button', dataset: { accent: id }, aria: { pressed: 'false' },
+        'aria-describedby': subId }, h('span', { class: 'swatch__dot', 'aria-hidden': 'true' }, icon('check')),
+      h('span', { class: 'swatch__name' }, t(`set.accent.${id}`)));
+      b.addEventListener('click', () => {
+        if (b.getAttribute('aria-pressed') !== 'true') save({ display: { accent: id } });
+      });
+      return b;
+    });
+    const el = h('div', { class: 'list-row list-row--static list-row--stack', dataset: { row: 'accent' } },
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title', id: titleId }, t('set.accent')),
+        h('span', { class: 'list-row__sub', id: subId }, t('set.accent.help'))),
+      h('div', { class: 'swatches', role: 'group', 'aria-labelledby': titleId }, btns));
+    const update = () => {
+      const on = S().display.accent;
+      for (const b of btns) b.setAttribute('aria-pressed', String(b.dataset.accent === on));
     };
     return addRow({ el, update });
   };
@@ -1734,6 +1767,7 @@ function createSettings(root, ctx, params, deps) {
         try {
           globalThis.localStorage?.removeItem('momentum.ui');
           globalThis.localStorage?.removeItem(THEME_KEY);   // the theme mirror: the reload paints the default (dark)
+          globalThis.localStorage?.removeItem(ACCENT_KEY);   // 3.7: the accent's, so the reload paints the Sunset
         } catch { /* per-device memory is optional */ }
         globalThis.location.reload();
       } catch (err) {
@@ -2134,6 +2168,7 @@ function createSettings(root, ctx, params, deps) {
     // use
     zoneColors: () => withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),
       sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),
+    accent: () => accentRow(),   // 3.7 (UX §7.66, D53)
     fullscreen: () => switchRow({ render: () => ({ title: t('set.general.fullscreen'),
       sub: t('set.general.fullscreen.help'), checked: S().display.fullscreen }),
     onToggle: (on) => save({ display: { fullscreen: on } }) }),

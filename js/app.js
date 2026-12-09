@@ -21,7 +21,9 @@ import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
 import { goalSec, isRide } from './core/activity.js';
 import { LIBRARY_KV, LIBRARY_LIMITS, LIBRARY_VERSION, validateLibrary } from './core/library.js';
-import { THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme } from './core/settings.js';
+import {
+  ACCENT_KEY, OPTIONS, THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme,
+} from './core/settings.js';
 import { BikeConnection } from './ble/bike.js';
 import { BikeHub } from './ble/hub.js';
 import { HeartRateMonitor } from './ble/hrm.js';
@@ -60,7 +62,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.6.1';
+export const APP_VERSION = '3.7.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1743,6 +1745,7 @@ function applySettings(next, prev) {
   html.dataset.numSize = next.display?.numberSize ?? 'm';
   if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
   if (!prev || prev.language !== next.language) applyLanguage(next.language ?? 'auto', Boolean(prev));
+  applyAccent(next.display?.accent);   // 3.7 (UX §7.66, ARCHITECTURE §10 D53): <html data-accent> and its mirror
   // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
   // because charts.js redraws every live chart when it changes (as for data-theme)
   const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';
@@ -1816,6 +1819,21 @@ function paintTheme() {
   if (html.dataset.theme !== theme) html.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[theme]);
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
+}
+
+/**
+ * 3.7: <html data-accent> = display.accent (css/app.css section 1d swaps the brand tokens; set only on a change,
+ * because charts.js redraws every live chart when it changes), and the mirror index.html paints the next launch from.
+ */
+function applyAccent(setting) {
+  const accent = OPTIONS.accent.includes(setting) ? setting : 'sunset';
+  const html = rootEl();
+  if (html.dataset.accent !== accent) html.dataset.accent = accent;
+  try {
+    if (localStorage.getItem(ACCENT_KEY) !== accent) localStorage.setItem(ACCENT_KEY, accent);
+  } catch {
+    // storage blocked: the next launch paints the Sunset first, then this accent once the settings load
+  }
 }
 
 // ---- wiring (CONTRACT_CHANGES §9 steps 2–6) ----------------------------------------------------------------------

@@ -51,7 +51,8 @@ const V2_DEFAULTS = {
     hrOn: false, hrBpm: 160 },            // 2.11.0 the heart-rate alert (tests/hr-2-11.test.mjs)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
     zoneColors: 'standard',   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
-    figures: 'animated' },    // 2.0 exercise pictures (D37)
+    figures: 'animated',      // 2.0 exercise pictures (D37)
+    accent: 'sunset' },       // 3.7 Settings › Appearance › Accent colour (D53; tests/appearance-3-7.test.mjs)
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -113,7 +114,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true, timeLap: true, distanceLap: false, hrOn: true, hrBpm: 152 },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
-      zoneColors: 'cb', figures: 'still' },
+      zoneColors: 'cb', figures: 'still', accent: 'violet' },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,

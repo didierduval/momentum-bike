@@ -266,7 +266,7 @@ function onThemeChange(fn) {
   if (!themeObserver && typeof MutationObserver === 'function' && typeof document !== 'undefined') {
     themeObserver = new MutationObserver(() => { for (const redraw of themed) redraw(); });
     themeObserver.observe(document.documentElement,
-      { attributes: true, attributeFilter: ['data-theme', 'data-zones'] });
+      { attributes: true, attributeFilter: ['data-theme', 'data-zones', 'data-accent'] });
   }
   return () => themed.delete(fn);
 }

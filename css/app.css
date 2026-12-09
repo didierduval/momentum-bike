@@ -342,6 +342,126 @@ html[data-zones="cb"] .zone-pill__n { background: none; box-shadow: inset 0 0 0 
 .list-row__main > .zmix { margin-top: 6px; }
 
 /* ==========================================================================================================
+   1d. ACCENT COLOURS (3.7) — UX_SPEC §7.66, pasted verbatim (do not edit here; change the spec first)
+   ========================================================================================================== */
+/* Accent colours (3.7, UX §7.66, ARCHITECTURE §10 D53). <html data-accent> (Settings › Appearance › Accent colour;
+   index.html's theme script sets it before the first paint from js/app.js's mirror 'momentum.accent') swaps the brand
+   tokens of 1 and 1b: the gradient's two stops, the solid accent and its triplet, the accent's text, its soft fill,
+   the wash, the glow, and the words on the gradient. Sunset, the default, is those blocks themselves (no rule of its
+   own). Every accent is held to §2.3: words on both stops ≥ 4.5:1, the solid accent ≥ 3:1 on bg / s-1 / s-2 and on its
+   own soft fill, its text ≥ 4.5:1 on bg / s-1 / s-2, both stops ≥ 3:1 on the s-3 ring track. */
+:root[data-accent="ocean"] {
+  --c-brand-a: #38D3F2; --c-brand-b: #4C7DFF; --c-brand: #5B8DFF; --c-brand-rgb: 91 141 255; --c-brand-text: #94B6FF;
+  --c-brand-soft: rgb(91 141 255 / .14); --c-on-brand: #04122B;
+  --g-accent: linear-gradient(135deg, rgb(56 211 242 / .09), rgb(76 125 255 / .11));
+  --e-brand: 0 10px 28px rgb(76 125 255 / .32);
+}
+:root[data-accent="violet"] {
+  --c-brand-a: #D684FF; --c-brand-b: #8061FF; --c-brand: #9D72FF; --c-brand-rgb: 157 114 255; --c-brand-text: #C7A9FF;
+  --c-brand-soft: rgb(157 114 255 / .14); --c-on-brand: #170730;
+  --g-accent: linear-gradient(135deg, rgb(214 132 255 / .09), rgb(128 97 255 / .11));
+  --e-brand: 0 10px 28px rgb(128 97 255 / .32);
+}
+:root[data-accent="mint"] {
+  --c-brand-a: #7DF2C6; --c-brand-b: #20BCD4; --c-brand: #2FD4B8; --c-brand-rgb: 47 212 184; --c-brand-text: #80E8D3;
+  --c-brand-soft: rgb(47 212 184 / .14); --c-on-brand: #03201B;
+  --g-accent: linear-gradient(135deg, rgb(125 242 198 / .09), rgb(32 188 212 / .11));
+  --e-brand: 0 10px 28px rgb(32 188 212 / .32);
+}
+:root[data-accent="lime"] {
+  --c-brand-a: #E6F65A; --c-brand-b: #7FDB3D; --c-brand: #9BE24A; --c-brand-rgb: 155 226 74; --c-brand-text: #C4F08C;
+  --c-brand-soft: rgb(155 226 74 / .14); --c-on-brand: #132004;
+  --g-accent: linear-gradient(135deg, rgb(230 246 90 / .09), rgb(127 219 61 / .11));
+  --e-brand: 0 10px 28px rgb(127 219 61 / .32);
+}
+:root[data-accent="graphite"] {
+  --c-brand-a: #F3F5F9; --c-brand-b: #A8AFBD; --c-brand: #D5DAE3; --c-brand-rgb: 213 218 227; --c-brand-text: #E3E7EE;
+  --c-brand-soft: rgb(213 218 227 / .14); --c-on-brand: #0A0C10;
+  --g-accent: linear-gradient(135deg, rgb(243 245 249 / .09), rgb(168 175 189 / .11));
+  --e-brand: 0 10px 28px rgb(168 175 189 / .32);
+}
+:root[data-theme="light"][data-accent="ocean"] {
+  --c-brand-a: #087A9A; --c-brand-b: #2F5BE8; --c-brand: #2F5BE8; --c-brand-rgb: 47 91 232; --c-brand-text: #1F45C2;
+  --c-brand-soft: rgb(47 91 232 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(8 122 154 / .08), rgb(47 91 232 / .09));
+  --e-brand: 0 8px 24px rgb(47 91 232 / .28);
+}
+:root[data-theme="light"][data-accent="violet"] {
+  --c-brand-a: #A146D6; --c-brand-b: #6B3FE0; --c-brand: #6B3FE0; --c-brand-rgb: 107 63 224; --c-brand-text: #5729C2;
+  --c-brand-soft: rgb(107 63 224 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(161 70 214 / .08), rgb(107 63 224 / .09));
+  --e-brand: 0 8px 24px rgb(107 63 224 / .28);
+}
+:root[data-theme="light"][data-accent="mint"] {
+  --c-brand-a: #0C8064; --c-brand-b: #0B7896; --c-brand: #0B8268; --c-brand-rgb: 11 130 104; --c-brand-text: #076956;
+  --c-brand-soft: rgb(11 130 104 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(12 128 100 / .08), rgb(11 120 150 / .09));
+  --e-brand: 0 8px 24px rgb(11 120 150 / .28);
+}
+:root[data-theme="light"][data-accent="lime"] {
+  --c-brand-a: #527A0A; --c-brand-b: #2F7F1C; --c-brand: #3F7A10; --c-brand-rgb: 63 122 16; --c-brand-text: #356A0D;
+  --c-brand-soft: rgb(63 122 16 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(82 122 10 / .08), rgb(47 127 28 / .09));
+  --e-brand: 0 8px 24px rgb(47 127 28 / .28);
+}
+:root[data-theme="light"][data-accent="graphite"] {
+  --c-brand-a: #4A5263; --c-brand-b: #11141B; --c-brand: #2B303B; --c-brand-rgb: 43 48 59; --c-brand-text: #2B303B;
+  --c-brand-soft: rgb(43 48 59 / .10); --c-on-brand: #FFFFFF;
+  --g-accent: linear-gradient(135deg, rgb(74 82 99 / .08), rgb(17 20 27 / .09));
+  --e-brand: 0 8px 24px rgb(17 20 27 / .28);
+}
+/* The toast stays dark in the light theme (1b): its action takes the accent's dark text. */
+:root[data-theme="light"][data-accent="ocean"] .toast { --c-brand: #5B8DFF; --c-brand-text: #94B6FF;
+  --c-brand-soft: rgb(91 141 255 / .14); }
+:root[data-theme="light"][data-accent="violet"] .toast { --c-brand: #9D72FF; --c-brand-text: #C7A9FF;
+  --c-brand-soft: rgb(157 114 255 / .14); }
+:root[data-theme="light"][data-accent="mint"] .toast { --c-brand: #2FD4B8; --c-brand-text: #80E8D3;
+  --c-brand-soft: rgb(47 212 184 / .14); }
+:root[data-theme="light"][data-accent="lime"] .toast { --c-brand: #9BE24A; --c-brand-text: #C4F08C;
+  --c-brand-soft: rgb(155 226 74 / .14); }
+:root[data-theme="light"][data-accent="graphite"] .toast { --c-brand: #D5DAE3; --c-brand-text: #E3E7EE;
+  --c-brand-soft: rgb(213 218 227 / .14); }
+/* Ring arcs: index.html's #g-ring gradient takes the accent's stops in both themes (1b does it for the light Sunset). */
+#g-ring > stop:first-child { stop-color: var(--c-brand-a); }
+#g-ring > stop:last-child { stop-color: var(--c-brand-b); }
+/* An on switch in the dark theme: a dark thumb on the light tracks of Ocean, Mint, Lime, Graphite
+   (the light thumb would be under 3:1 there). */
+:root[data-accent="ocean"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb,
+:root[data-accent="mint"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb,
+:root[data-accent="lime"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb,
+:root[data-accent="graphite"]:not([data-theme="light"]) .switch[aria-checked="true"] .switch__thumb {
+  background: var(--c-bg); }
+/* Ocean is as blue as the body family's colour (info): with Ocean the body family takes Violet's, so the two families
+   of Train, Create and Progress (cardio in the accent, body apart) stay apart. */
+html[data-accent="ocean"] { --fam-body: #C7A9FF; --fam-body-bg: rgb(157 114 255 / .14); }
+html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-bg: rgb(107 63 224 / .10); }
+/* Settings › Appearance › Accent colour: six choices, three a line — each a 40 px disc of its gradient in the theme
+   shown, over its name; the chosen one is ringed in the accent it set, with a check on its disc. */
+.swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; min-height: var(--tap-min);
+  padding: 10px 4px 8px; border-radius: var(--r-3); background: var(--c-surface-2); border: 1.5px solid transparent;
+  color: var(--c-text-2); font-size: 13px; font-weight: var(--fw-medium); line-height: 1.25; text-align: center;
+  overflow-wrap: anywhere; hyphens: auto; }
+.swatch[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); color: var(--c-text-1);
+  font-weight: var(--fw-bold); }
+.swatch__dot { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--sw-a), var(--sw-b)); color: var(--sw-on); }
+.swatch__dot .ic { width: 20px; height: 20px; stroke-width: 2.6; visibility: hidden; }
+.swatch[aria-pressed="true"] .swatch__dot .ic { visibility: visible; }
+.swatch[data-accent="sunset"] { --sw-a: #FF8A4C; --sw-b: #FF2E93; --sw-on: #1A0711; }
+.swatch[data-accent="ocean"] { --sw-a: #38D3F2; --sw-b: #4C7DFF; --sw-on: #04122B; }
+.swatch[data-accent="violet"] { --sw-a: #D684FF; --sw-b: #8061FF; --sw-on: #170730; }
+.swatch[data-accent="mint"] { --sw-a: #7DF2C6; --sw-b: #20BCD4; --sw-on: #03201B; }
+.swatch[data-accent="lime"] { --sw-a: #E6F65A; --sw-b: #7FDB3D; --sw-on: #132004; }
+.swatch[data-accent="graphite"] { --sw-a: #F3F5F9; --sw-b: #A8AFBD; --sw-on: #0A0C10; }
+:root[data-theme="light"] .swatch[data-accent="sunset"] { --sw-a: #D85424; --sw-b: #F0207F; --sw-on: #1A0711; }
+:root[data-theme="light"] .swatch[data-accent="ocean"] { --sw-a: #087A9A; --sw-b: #2F5BE8; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="violet"] { --sw-a: #A146D6; --sw-b: #6B3FE0; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="mint"] { --sw-a: #0C8064; --sw-b: #0B7896; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="lime"] { --sw-a: #527A0A; --sw-b: #2F7F1C; --sw-on: #FFFFFF; }
+:root[data-theme="light"] .swatch[data-accent="graphite"] { --sw-a: #4A5263; --sw-b: #11141B; --sw-on: #FFFFFF; }
+
+/* ==========================================================================================================
    2. BASE — reset, focus ring, form defaults
    ========================================================================================================== */
 *, *::before, *::after { box-sizing: border-box; }

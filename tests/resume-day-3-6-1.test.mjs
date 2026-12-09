@@ -48,7 +48,8 @@ test('3.6.1: inlineDay lowers today and yesterday in the app\'s language as well
 });
 
 test('3.6.1: the release, its line in three languages, the versions', () => {
-  assert.deepEqual(RELEASES[0], { v: '3.6.1', day: '2026-12-09', lines: 1 });
+  // 3.7.0 came after: the newest release's test pins RELEASES[0] and the versions
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.6.1'), { v: '3.6.1', day: '2026-12-09', lines: 1 });
   for (const d of [EN, FR, DE]) {
     assert.equal(typeof d['rel.r361.1'], 'string');
     assert.equal(d['rel.r361.2'], undefined);
@@ -57,6 +58,4 @@ test('3.6.1: the release, its line in three languages, the versions', () => {
   assert.ok(FR['rel.r361.1'].includes(`«${NN}Reprendre là où tu t’étais arrêté${NN}?${NN}»`));
   assert.ok(DE['rel.r361.1'].includes('„Unfertiges Workout (heute, 11:20)“ statt „vom Heute“'));
   assert.match(read('docs/UX_SPEC.md'), /\n- \*\*3\.6\.1\.\*\* The resume sheets /);
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.6\.1';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.6\.1';/);
 });

@@ -102,6 +102,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      friendly); <html data-zones> holds it (UX §7.35)
     figures: 'animated',                        // NEW 2.0 (ARCHITECTURE §10 D37) 'animated' | 'still' (start and end
                                                 //      side by side); 'art' in 2.5 if the Gemini set is adopted
+    accent: 'sunset',                           // NEW 3.7 (ARCHITECTURE §10 D53) 'sunset' | 'ocean' | 'violet' | 'mint' |
+                                                //      'lime' | 'graphite' (Settings › Appearance); <html data-accent>
   },
   bike: {
     lastId: null, lastName: null,
@@ -205,6 +207,7 @@ settings key, kv record or ride field.
 | `display.numberSize` | enum | s, m, l | 'm' |
 | `display.theme` (1.2, D18) | enum | dark, light, system (`OPTIONS.theme`, Settings order) | 'dark' |
 | `display.zoneColors` (1.5, D31) | enum | standard, cb (`OPTIONS.zoneColors`, Settings order) | 'standard' |
+| `display.accent` (3.7, D53) | enum | sunset, ocean, violet, mint, lime, graphite (`OPTIONS.accent`, Settings order) | 'sunset' |
 | `bike.levels` | int | 4–32 | 16 |
 | `bike.level` | int | 1 … `bike.levels` | clamp |
 | `bike.powerSource` | enum | auto, estimate, bike | 'auto' |
@@ -271,6 +274,11 @@ record, never replaces it.
 the theme changes, read by `index.html`'s inline `<script id="theme-boot">` to paint the theme before IndexedDB has
 answered (UX §7.23). Every access in try/catch; missing, unknown or unreadable → dark. Not a setting: backups carry
 `display.theme`, never this key; "Delete all data" removes it with `momentum.ui`.
+
+`localStorage` key `momentum.accent` (NEW 3.7, ARCHITECTURE §10 D53; `ACCENT_KEY`): the same kind of mirror for
+`settings.display.accent`, written by `js/app.js` (`applyAccent()`), read by the same inline script to set
+`<html data-accent>` before the first paint (UX §7.66); missing, unknown or unreadable → no attribute (Sunset). Backups
+carry `display.accent`, never this key; "Delete all data" removes it.
 
 ### 1.7 `goals.strengthDays` (NEW 2.1, ARCHITECTURE §10 D38)
 The strength-days goal: how many **strength days** a week the rider aims for — a local day with at least 3 done sets

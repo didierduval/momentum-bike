@@ -69,7 +69,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette).
   // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
-    zoneColors: 'standard', figures: 'animated' },
+    zoneColors: 'standard', figures: 'animated', accent: 'sunset' },   // 3.7 accent: Settings › Appearance (D53)
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -136,6 +136,7 @@ export const OPTIONS = deepFreeze({
   language: ['auto', 'en', 'fr', 'de'],            // language (2.2), in Settings order after the phone's
   theme: ['dark', 'light', 'system'],              // display.theme (1.2, D18), in Settings order
   zoneColors: ['standard', 'cb'],                  // display.zoneColors (1.5, D31): Standard · Colour-blind friendly
+  accent: ['sunset', 'ocean', 'violet', 'mint', 'lime', 'graphite'],   // display.accent (3.7, D53), in Settings order
   sex: ['male', 'female'],
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
@@ -475,6 +476,7 @@ function buildDisplay(d) {
     theme: oneOf(d.theme, OPTIONS.theme, D.theme),
     zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
     figures: oneOf(d.figures, OPTIONS.figures, D.figures),               // 2.0 (D37): anything else → animated
+    accent: oneOf(d.accent, OPTIONS.accent, D.accent),                   // 3.7 (D53): anything else → sunset
   };
 }
 
@@ -772,6 +774,10 @@ export function validateStrengthSettings(strength) {
  * index.html's inline script can paint the right theme before IndexedDB has answered (CONTRACT_CHANGES §1.6).
  */
 export const THEME_KEY = 'momentum.theme';
+
+/** 3.7 (UX §7.66, ARCHITECTURE §10 D53): localStorage mirror of `display.accent`, which index.html's theme script reads
+ *  to paint the accent before the first frame (as THEME_KEY the theme). Not a setting: backups carry display.accent. */
+export const ACCENT_KEY = 'momentum.accent';
 
 /** `<meta name="theme-color">` (Android's status bar) of each painted theme: that theme's --c-bg (UX §7.23). */
 export const THEME_COLOR = deepFreeze({ dark: '#0A0C10', light: '#F2F4F7' });

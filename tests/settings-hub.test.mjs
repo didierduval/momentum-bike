@@ -38,15 +38,16 @@ const ROWS_1_5 = Object.freeze({
 const MOVED_TO_WORKOUTS = Object.freeze(['myWorkouts', 'trainingPlan']);
 const NEW_IN_2_1 = Object.freeze(['height', 'strengthDays', 'beat', 'restSet', 'prepSec', 'autoNext', 'repSets',
   'weightStep', 'figures', 'equipment']);
-const PAGE_TITLES = Object.freeze(['Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Sound, voice & alerts',
-  'Bike & heart-rate strap', 'Backup & data', 'Help & about']);
+const PAGE_TITLES = Object.freeze(['Profile', 'Goals', 'Bike rides', 'Strength', 'General', 'Appearance',
+  'Sound, voice & alerts', 'Bike & heart-rate strap', 'Backup & data', 'Help & about']);   // 3.7 Appearance
 
 // ---- pages and rows -------------------------------------------------------------------------------------------------
 
-test('nine pages in the hub\'s order, each with its key, icon (in the sprite) and title', () => {
-  assert.deepEqual(S.PAGE_KEYS, ['profile', 'goals', 'ride', 'strength', 'general', 'sound', 'devices', 'data', 'about']);
+test('ten pages in the hub\'s order, each with its key, icon (in the sprite) and title', () => {
+  assert.deepEqual(S.PAGE_KEYS, ['profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound', 'devices',
+    'data', 'about']);   // 3.7 Appearance, after General
   assert.deepEqual(S.HUB_PAGES.map((p) => p.icon),
-    ['user', 'target', 'bike', 'dumbbell', 'globe', 'volume', 'bluetooth', 'download', 'help']);
+    ['user', 'target', 'bike', 'dumbbell', 'globe', 'palette', 'volume', 'bluetooth', 'download', 'help']);
   const index = read('index.html');
   for (const { key, icon } of S.HUB_PAGES) {
     assert.match(index, new RegExp(`<symbol id="i-${icon}"`), `i-${icon} in the sprite`);
@@ -57,11 +58,12 @@ test('nine pages in the hub\'s order, each with its key, icon (in the sprite) an
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 68 in all, no row twice (8 · 3 · 9 · 9 · 6 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 9, 6, 11, 11, 6, 5]);
+test('at most 11 rows a page, 69 in all, no row twice (8 · 3 · 9 · 9 · 4 · 3 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 9, 4, 3, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 68);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
-  // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons
+  assert.equal(all.length, 69);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
+  // 3.7 Appearance › Accent colour
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -84,17 +86,18 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   }
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
-    'switchSec', 'adjustSec'].sort(),
+    'switchSec', 'adjustSec', 'accent'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
-    + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 8);
+    + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
+    + '3.7 one (Appearance › Accent colour)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 9);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
   const pageOfRow = (id) => S.PAGE_KEYS.find((p) => S.pageRows(p).includes(id));
   const expect = {
-    ftp: 'ride', keepAwake: 'ride', beat: 'ride', fullscreen: 'general', units: 'general', theme: 'general',
-    zoneColors: 'general', figures: 'strength', equipment: 'strength', notListed: 'devices', strap: 'devices',
+    ftp: 'ride', keepAwake: 'ride', beat: 'ride', fullscreen: 'general', units: 'general', theme: 'appearance',
+    zoneColors: 'appearance', accent: 'appearance', figures: 'strength', equipment: 'strength', notListed: 'devices', strap: 'devices',
     height: 'profile', strengthDays: 'goals', reminders: 'goals', install: 'about', version: 'about',
   };
   for (const [id, page] of Object.entries(expect)) assert.equal(pageOfRow(id), page, id);
@@ -206,7 +209,8 @@ test('hubSummaries: each page\'s most telling values; the hooks injected, both a
   assert.equal(a.ride.text, `FTP ${S.ftpValueText(settings.profile)}`);
   assert.match(a.ride.text, /^FTP \d+ W · provisional$/);
   assert.equal(a.strength.text, 'Rest 1:00 · 3 bands · 4 dumbbells');
-  assert.equal(a.general.text, 'Metric · Dark');
+  assert.equal(a.general.text, 'Metric · English');   // 3.7: units · language
+  assert.equal(a.appearance.text, 'Dark · Sunset');   // 3.7: theme · accent
   assert.equal(a.sound.text, 'Sounds on · voice off');
   assert.equal(a.devices.text, 'Toputure TEB6 · Not connected');
   assert.equal(a.data.text, `Last backup: ${fmtDayLabel(NOW - 3 * DAY, NOW)}`);
@@ -222,7 +226,11 @@ test('hubSummaries: each page\'s most telling values; the hooks injected, both a
   assert.equal(c.profile.text, '172 lb');
   assert.equal(c.goals.text, '150 min a week · 1 strength day');
   assert.equal(c.strength.text, 'Rest 0:45 · 3 bands · 4 dumbbells', 'the kept restMoveSec (0) is not said');
-  assert.equal(c.general.text, 'Imperial · Light');
+  assert.equal(c.general.text, 'Imperial · English');
+  assert.equal(c.appearance.text, 'Light · Sunset');
+  const french = S.hubSummaries({ ...base, settings: patchSettings(settings, { language: 'fr', display: { accent: 'mint' } }) },
+    on);
+  assert.deepEqual([french.general.text, french.appearance.text], ['Metric · Français', 'Dark · Mint']);
   assert.equal(c.sound.text, 'Sounds off · voice on');
   assert.equal(c.devices.text, 'No bike yet');
   assert.equal(c.about.text, '2.1.0 · Update ready');
@@ -370,7 +378,7 @@ test('the H6 block holds exactly the keys of UX §9.26, word for word; every key
   for (const p of S.PAGE_KEYS) assert.equal(typeof STRINGS[`set.group.${p}`], 'string', p);
 });
 
-test('UX §5.7: its table holds the nine pages in order, each with as many rows as the page (the code)', () => {
+test('UX §5.7: its table holds the ten pages in order, each with as many rows as the page (the code)', () => {
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
   const counts = [];
   for (const line of s57.split('\n')) {
@@ -610,21 +618,22 @@ async function mount(query, { settings = {}, records = [], deps = {}, library = 
 const titleOf = (row) => row.querySelector('.list-row__title')?.textContent ?? null;
 const rowById = (m, id) => m.root.querySelectorAll('.list-row').find((r) => r.dataset.row === id);
 
-test('view: the hub — nine rows with their titles and summaries; a tap opens the page', async () => {
+test('view: the hub — ten rows with their titles and summaries; a tap opens the page', async () => {
   const keep = globalThis.document;
   try {
     const m = await mount({}, { settings: { profile: { name: 'Sam', weightKg: 80 } }, records: [],
       deps: { strengthGoalShown: () => true, equipmentRowValue: () => '2 bands' } });
     assert.equal(m.title(), 'Settings');
     const hub = m.root.querySelectorAll('.hub-row');
-    assert.equal(hub.length, 9);
+    assert.equal(hub.length, 10);   // 3.7 Appearance
     assert.deepEqual(hub.map(titleOf), PAGE_TITLES);
     const sums = hub.map((r) => r.querySelector('.hub-row__sum').textContent);
     assert.match(sums[0], /^Sam · 80 kg/);
     assert.equal(sums[1], '150 min a week · 2 strength days');
     assert.equal(sums[3], 'Rest 1:00 · 2 bands');
-    assert.equal(sums[8], '2.1.0 · Up to date');
-    hub[6].click();
+    assert.equal(sums[5], 'Dark · Sunset');   // 3.7 Appearance
+    assert.equal(sums[9], '2.1.0 · Up to date');
+    hub[7].click();
     assert.deepEqual(m.gone.at(-1), ['#/settings?section=devices', null]);
     m.unmount();
     assert.equal(m.events.count(), 0, 'every listener off when the view goes');

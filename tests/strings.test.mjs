@@ -123,8 +123,9 @@ test('key-less §9 rows and §5.7 settings rows have keys', () => {
       'highestLoad', 'longestStreak'],
     'sum.card': ['power', 'chart', 'zones', 'hr', 'cadence', 'bests', 'laps', 'curve', 'notes', 'about'],
     'prog.totals': ['week', 'month', 'year', 'all', 'rides', 'time', 'distance', 'kcal'],
-    // 2.1: the hub's nine pages, then the two sub-headings (Interval alerts, Heart-rate strap)
-    'set.group': ['profile', 'goals', 'ride', 'strength', 'general', 'sound', 'devices', 'data', 'about', 'alerts', 'strap'],
+    // 2.1: the hub's nine pages, then the two sub-headings (Interval alerts, Heart-rate strap); 3.7 Appearance
+    'set.group': ['profile', 'goals', 'ride', 'strength', 'general', 'appearance', 'sound', 'devices', 'data', 'about',
+      'alerts', 'strap'],
     'diag.section': ['connection', 'caps', 'live', 'powerCheck', 'status', 'log', 'services', 'tools'],
   };
   for (const [ns, ids] of Object.entries(lists)) {

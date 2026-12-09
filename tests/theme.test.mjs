@@ -64,14 +64,15 @@ test('resolveTheme: light → light, Match phone → the phone, anything else �
   }
 });
 
-test('copy: Settings › General › Theme is in strings.js (UX §5.7 and §9.10 hold it word for word)', () => {
+test('copy: Settings › Appearance › Theme (General until 3.6) is in strings.js (UX §5.7 and §9.10 hold it word for word)', () => {
   assert.equal(STRINGS['set.app.theme'], 'Theme');
   assert.deepEqual(OPTIONS.theme.map((v) => STRINGS[`set.app.theme.${v}`]), ['Dark', 'Light', 'Match phone']);
   assert.match(STRINGS['set.app.theme.help'], /bright room/);
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
-  // 2.1: the second row of General (after Units), the key unchanged
-  assert.ok(s57.includes(`| | Theme | list sheet | Dark · Light · Match phone | Dark | "${STRINGS['set.app.theme.help']}" |`));
-  assert.ok(s57.indexOf('| General | Units |') < s57.indexOf('| | Theme |'), 'on the General page');
+  // 3.7: the first row of Appearance, the page after General (2.1–3.6: General's, after Units), the key unchanged
+  assert.ok(s57.includes(`| Appearance | Theme | list sheet | Dark · Light · Match phone | Dark | "${
+    STRINGS['set.app.theme.help']}" |`));
+  assert.ok(s57.indexOf('| General | Language |') < s57.indexOf('| Appearance | Theme |'), 'the page after General');
   const s910 = UX.slice(UX.indexOf('\n### 9.10 Settings'), UX.indexOf('\n### 9.11 '));
   assert.ok(s910.includes(`| \`set.app.theme\` / \`set.app.theme.help\` | Theme / ${STRINGS['set.app.theme.help']} |`));
   assert.ok(s910.includes('| `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |'));
@@ -386,6 +387,7 @@ test('wiring: app.js paints and mirrors the setting, follows the phone; charts r
   assert.match(app, /const PREFERS_LIGHT = '\(prefers-color-scheme: light\)';/);
   assert.match(app, /setAttribute\('content', THEME_COLOR\[theme\]\)/);
   assert.match(app, /^async function boot\(\) \{\n {2}flags = [^\n]*\n {2}startTheme\(\);/m, 'before the window lock');
-  assert.match(read('js/ui/charts.js'), /attributeFilter: \['data-theme'(, 'data-zones')?\]/);   // 1.5: zone colours too
+  assert.match(read('js/ui/charts.js'), /attributeFilter: \['data-theme'(, 'data-zones')?(, 'data-accent')?\]/);   // 1.5:
+  // zone colours too; 3.7 the accent
   assert.match(read('js/ui/views/settings.js'), /localStorage\?\.removeItem\(THEME_KEY\)/);
 });

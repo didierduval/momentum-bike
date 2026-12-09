@@ -479,7 +479,7 @@ test('wiring: app.js keeps <html data-zones> in step, charts redraw on it, Setti
   has(apply, "  const zones = next.display?.zoneColors === 'cb' ? 'cb' : 'standard';\n"
     + '  if (html.dataset.zones !== zones) html.dataset.zones = zones;\n  if (!prev) return;',
   'written only when it changes, before the early return (so the first load sets it too)');
-  has(read('js/ui/charts.js'), "attributeFilter: ['data-theme', 'data-zones']");
+  has(read('js/ui/charts.js'), "attributeFilter: ['data-theme', 'data-zones'");   // 3.7: then 'data-accent'
   const view = read('js/ui/views/settings.js');
   has(view, "title: t('set.app.zoneColors'), lead: t('set.app.zoneColors.help'), value: S().display.zoneColors,",
     'the help text leads the sheet');
@@ -488,9 +488,9 @@ test('wiring: app.js keeps <html data-zones> in step, charts redraw on it, Setti
   has(view, "withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),\n"
     + '      sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),', 'the row names the choice over the strip');
   assert.ok(view.indexOf('openZoneColorsSheet, render') > view.indexOf('onClick: openThemeSheet'), 'after Theme');
-  // 2.1: the General page of the hub, right under Theme
-  const general = PAGE_LISTS.general.flatMap(([, ids]) => ids);
-  assert.equal(general.indexOf('zoneColors'), general.indexOf('theme') + 1, 'right under Theme on Settings › General');
+  // 2.1: the General page of the hub, right under Theme; 3.7: Appearance's, after Theme and Accent colour
+  const look = PAGE_LISTS.appearance.flatMap(([, ids]) => ids);
+  assert.deepEqual(look, ['theme', 'accent', 'zoneColors'], 'Settings › Appearance');
 });
 
 test('withZoneStrip puts a decorative Z1–Z7 strip under the row\'s text', () => {
