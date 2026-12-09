@@ -6323,7 +6323,7 @@ own word when it stops ("Belt stopped.", "Safety key pulled: the belt stopped.")
 treadmill's speed, pace, incline, heart rate, climb, calories and current split; a rower's pace /500 m, stroke rate,
 power, heart rate, average pace, strokes and current 500 m; a cross-trainer's step rate, power, speed, heart rate,
 resistance, calories and split. **Pause** (with belt control on it pauses, else stops, the belt; Resume never starts it
-again) and **Finish** (hold; under a minute or 100 m it offers to discard, as outside, and a moving belt is stopped
+again) and **Finish** (hold; under a minute, or under 100 m when the machine counts metres, it offers to discard, as outside, and a moving belt is stopped
 first). A machine that drops: "Machine not connected. Your time is kept." with Connect; the link also comes back by
 itself. Each kilometre or mile is spoken (Voice on) with a buzz; a rower's 500 m buzzes only. The screen stays on
 (wake lock); in the Android app the live notification carries the session (§11.5).

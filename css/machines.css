@@ -23,15 +23,16 @@ html[data-route="machine"] .tabbar { display: none; }
 .mc-small .ic, .mc-warn .ic { flex: none; margin-top: 2px; }
 .mc-warn { color: var(--c-warn); }
 
-/* The steppers: a label, then − value + (56 px buttons, the value wide enough for "12.5 km/h"). */
-.mc-belt__row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+/* The steppers: a label, then − value + (52 px buttons, the value wide enough for "12.5 km/h"); the stepper goes
+   under its label when the row is too narrow. */
+.mc-belt__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .mc-belt__row[hidden] { display: none; }
 .mc-belt__k { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
 .mc-step { display: flex; align-items: center; gap: var(--sp-2); }
-.mc-step .icon-btn { width: 56px; height: 56px; border-radius: var(--r-3); }
+.mc-step .icon-btn { width: 52px; height: 52px; border-radius: var(--r-3); }
 .mc-step .icon-btn[disabled] { opacity: .4; }
-.mc-step__v { min-width: 6.5em; text-align: center; font-size: 24px; font-weight: var(--fw-bold);
-  font-variant-numeric: tabular-nums; }
+.mc-step__v { min-width: 4.6em; text-align: center; font-size: 22px; font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Live screen: the machine's line while it is not connected, the belt panel, the Stop belt button. */
 .mc-conn { padding: var(--sp-3) var(--sp-4); }

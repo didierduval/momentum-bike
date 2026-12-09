@@ -35,6 +35,8 @@ let armed = false;        // the Machines page is open: movement starts a sessio
 let lastReading = null;   // the machine's latest values, also before a session
 let target = { kmh: null, incline: null };   // what the belt was last asked for (or the console reported)
 let note = null;          // 'safety' | 'stopped' | null: what the machine said last
+let askedAt = { kmh: 0, incline: 0 };   // when the app last asked the belt for a speed / an incline (Date.now())
+const ECHO_MS = 3000;     // the machine's reports of a target this soon after the app's own ask are its echoes
 const offs = [];
 const listeners = new Set();
 
@@ -140,14 +142,17 @@ function onData(r) {
   lastReading = { ...(lastReading ?? {}), ...r };
   if (rec) rec.addReading(r, r.at);
   else if (armed && ctxRef && moving(r) && !outdoorState() && !ctxRef.activity?.()) startMachine(ctxRef, { auto: true });
+  else emit();   // the start page's line of what the machine says now
 }
 
 function onStatus(s) {
   if (s?.name === 'stoppedBySafetyKey') note = 'safety';
   else if (s?.name === 'stoppedOrPausedByUser') note = 'stopped';
   else if (s?.name === 'startedOrResumedByUser') note = null;
-  if (isNum(s?.targetSpeed)) target.kmh = s.targetSpeed;
-  if (isNum(s?.targetInclination)) target.incline = s.targetInclination;
+  // a target the machine reports is taken unless it echoes the app's own asks (quick taps would step back)
+  const now = Date.now();
+  if (isNum(s?.targetSpeed) && now - askedAt.kmh > ECHO_MS) target.kmh = s.targetSpeed;
+  if (isNum(s?.targetInclination) && now - askedAt.incline > ECHO_MS) target.incline = s.targetInclination;
   if (s?.name === 'stoppedOrPausedByUser' || s?.name === 'stoppedBySafetyKey') target.kmh = null;
   emit();
 }
@@ -255,6 +260,7 @@ export async function beltSpeed(kmh) {
   const v = Math.round(Math.min(beltSpeedLimit(), Math.max(range?.min ?? 0.5, kmh)) * 100) / 100;
   const was = target.kmh;
   target.kmh = v;
+  askedAt.kmh = Date.now();
   note = null;
   emit();
   const ok = await conn.setSpeed(v);
@@ -281,6 +287,7 @@ export async function beltInclineStep(dir) {
   const v = Math.min(range.max, Math.max(range.min, Math.round((base + dir * BELT_STEP.incline) * 10) / 10));
   const was = target.incline;
   target.incline = v;
+  askedAt.incline = Date.now();
   emit();
   const ok = await conn.setIncline(v);
   if (!ok && target.incline === v) {

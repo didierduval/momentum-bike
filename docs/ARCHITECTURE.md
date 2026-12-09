@@ -1582,13 +1582,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   goes first. It is the rider's choice per phone, off until switched on (localStorage `momentum.machine.belt`:
   `{ on, topKmh }`, the top speed 3–20 km/h, 10 at first); the app never asks for more than the top speed or the
   machine's range; Pause pauses (else stops) a moving belt, Finish and Discard stop it first; Resume never starts it.
+  The page shows the target the app asked for; a target the machine reports (Machine Status 0x05 / 0x06) is taken,
+  except within 3 s of the app's own ask (its echo: quick taps would step back).
   The machine's status (0x2ADA) tells the page a stop by the user or by the safety key. **Recording**
   (js/machine/machine-recorder.js `MachineRecorder`, pure): one second at a time of wall clock while running, only
   moving seconds stored (treadmill: speed > 0.3 km/h; rower, cross-trainer: strokes or steps or watts); the machine's
   counters (distance, energy, strokes) taken as deltas (a drop is a reset, a jump is capped at 12 m/s), else distance
   from speed and strokes from the rate; climb from incline × distance; kcal the machine's when it counts them, else
   ACSM walking / running for a treadmill (weight, speed, grade), else the work in watts at 24 %; splits per km or mile,
-  per 500 m on a rower. **The record:** kind 'machine' in the rides store, `id 'm<startedAt>'`, `source` 'machine' |
+  per 500 m on a rower. Too short to keep: under a minute, or under 100 m when the machine counts metres (a rower
+  that sends only strokes and watts is kept after a minute). **The record:** kind 'machine' in the rides store, `id 'm<startedAt>'`, `source` 'machine' |
   'sim' (the demo never counts), `device` { name, protocol }, `machine` { v: 1, type, units, splits, belt: { control,
   topKmh } | null }, `summary` { movingSec, elapsedSec, distanceM, avgSpeedKmh, maxSpeedKmh, paceSecKm, pace500Sec,
   climbM, avgIncline, maxIncline, avgPower, maxPower, avgCadence, maxCadence, strokes, avgHr, maxHr, kcal, kcalSource },

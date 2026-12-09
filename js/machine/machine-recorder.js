@@ -299,7 +299,9 @@ export class MachineRecorder {
 
   /** Too short to keep (the finish asks first). */
   isShort() {
-    return this.movingSec < MACHINE_RULES.shortSec || this.distanceM < MACHINE_RULES.shortM;
+    // a rower or a cross-trainer may send no distance at all: then a minute of strokes or steps is enough
+    const metres = this.type === 'treadmill' || this.distanceM > 0;
+    return this.movingSec < MACHINE_RULES.shortSec || (metres && this.distanceM < MACHINE_RULES.shortM);
   }
 
   /** Plain JSON that restore() takes back (kv 'activeMachine'). */
