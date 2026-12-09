@@ -182,8 +182,7 @@ test('3.5.2 X1 and the copy: + New › Exercise opens the editor; pl.last word f
   assert.ok(ux.slice(ux.indexOf('\n### 9.58 '), ux.indexOf('\n### 9.40 ')).includes('| `pl.last` | last time {value} |'));
   assert.match(ux, /\n- \*\*3\.5\.2 \(P2, X1\)\.\*\*/);
   assert.match(read('docs/ARCHITECTURE.md'), /3\.5\.2 \(P2, X1\):/);
-  assert.deepEqual(RELEASES[0], { v: '3.5.2', day: '2026-12-09', lines: 1 });
+  // 3.6.0 came after: the newest release's test pins RELEASES[0] and the versions
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.5.2'), { v: '3.5.2', day: '2026-12-09', lines: 1 });
   for (const d of [EN, FR, DE]) assert.equal(typeof d['rel.r352.1'], 'string');
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.5\.2';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.5\.2';/);
 });

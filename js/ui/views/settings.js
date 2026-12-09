@@ -113,7 +113,8 @@ export const PAGE_LISTS = Object.freeze({
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
-  strength: [[null, ['restSet', 'prepSec', 'switchSec', 'autoNext', 'repSets', 'weightStep', 'figures', 'equipment']]],
+  strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
+    'equipment']]],   // 3.6 adjustSec: − and + buttons
   general: [[null, ['language', 'units', 'theme', 'zoneColors', 'fullscreen', 'activities']]],   // 3.2 (E8) Activities
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
@@ -1174,6 +1175,14 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
+  /** 3.6 (D52): Strength › − and + buttons — the seconds the player's − and + take off or give, 1–60. */
+  const openAdjustSheet = () => {
+    openStepperSheet({
+      title: t('play.adjust'), lead: t('play.adjust.help'), value: S().strength.adjustSec, ...LIMITS.adjustSec,
+      unit: 's', onSave: (val) => save({ strength: { adjustSec: val } }),
+    });
+  };
+
   const openLevelsSheet = () => {
     openStepperSheet({
       title: t('set.bike.levels'), lead: t('set.bike.levels.help'), value: S().bike.levels, ...LIMITS.levels,
@@ -2083,6 +2092,8 @@ function createSettings(root, ctx, params, deps) {
       value: fmtDuration(S().strength.restSetSec) }) }),
     prepSec: () => optionSegRow('prepSec'),
     switchSec: () => optionSegRow('switchSec'),   // 3.4
+    adjustSec: () => navRow({ onClick: openAdjustSheet, render: () => ({ title: t('play.adjust'),   // 3.6
+      sub: t('play.adjust.help'), value: t('wopt.prep.sec', { sec: S().strength.adjustSec }) }) }),
     autoNext: () => switchRow({ render: () => {
       const spec = optionSpec('autoNext');
       return { title: spec.title, sub: spec.sub, checked: spec.value };

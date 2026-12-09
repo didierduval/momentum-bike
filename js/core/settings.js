@@ -87,7 +87,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // timed sets and rests move on by themselves, whether a rep set waits for Done ('tap') or ends after about the time
   // its reps take ('auto'), the default rests of a new item (s; used from 2.1) and the editor's weight step (kg,
   // shown as 1 · 2.5 · 5 lb in imperial; used from 2.1)
-  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1, switchSec: 5 },
+  // 3.6: adjustSec — the seconds the player's − and + take off or give to a rest or a timed set
+  strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1, switchSec: 5,
+    adjustSec: 15 },
 });
 
 /** Numeric ranges of CONTRACT_CHANGES §1.2 (also meant for the Settings / onboarding steppers). */
@@ -115,6 +117,7 @@ export const LIMITS = deepFreeze({
   raceDistanceM: { min: 1000, max: 100000 },      // 1.4 goals.race.distanceM (the sheet offers 5 km … 30 mi)
   // 2.0 strength (PLAN §3.8): the default rests, 0:00–5:00 in 15 s steps (an item's own rest may go to 10:00)
   restSetSec: { min: 0, max: 300, step: 15 },
+  adjustSec: { min: 1, max: 60, step: 1 },          // 3.6 strength.adjustSec: the player's − and + (s)
   restMoveSec: { min: 0, max: 300, step: 15 },
 });
 
@@ -737,11 +740,11 @@ function cleanTitle(v) {
  * Validate `settings.strength` (PLAN §3.8): `prepSec` one of 0, 5, 10, 15 (else 10); `autoNext` a boolean (else true);
  * `repSets` 'tap' (wait for Done) or 'auto' (end after about the time the reps take; else 'tap'); `restSetSec` and
  * `restMoveSec` clamped to 0–300 s and rounded to 15 s (not a number → 60 / 90); `weightStep` one of 0.5, 1, 2.5 kg
- * (else 1; imperial shows 1, 2.5, 5 lb, OPTIONS.weightStepLb); 3.4 `switchSec` one of 5, 10, 15, 20 s (else 5).
- * Extra keys are dropped. Never throws.
+ * (else 1; imperial shows 1, 2.5, 5 lb, OPTIONS.weightStepLb); 3.4 `switchSec` one of 5, 10, 15, 20 s (else 5); 3.6
+ * `adjustSec` 1–60 s, whole seconds (else 15). Extra keys are dropped. Never throws.
  * @param {unknown} strength
  * @returns {{ prepSec: number, autoNext: boolean, repSets: 'tap'|'auto', restSetSec: number, restMoveSec: number,
- *   weightStep: number, switchSec: number }}
+ *   weightStep: number, switchSec: number, adjustSec: number }}
  */
 export function validateStrengthSettings(strength) {
   try {
@@ -755,6 +758,7 @@ export function validateStrengthSettings(strength) {
       restMoveSec: stepClampOr(s.restMoveSec, LIMITS.restMoveSec, D.restMoveSec),
       weightStep: listed(s.weightStep, OPTIONS.weightStep, D.weightStep),
       switchSec: oneOf(s.switchSec, OPTIONS.switchSec, D.switchSec),   // 3.4
+      adjustSec: stepClampOr(s.adjustSec, LIMITS.adjustSec, D.adjustSec),   // 3.6
     };
   } catch {
     return deepClone(DEFAULT_SETTINGS.strength);

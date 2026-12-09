@@ -1327,7 +1327,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 67 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides), every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 68 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1519,3 +1519,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   went. 3.5.2 (P2, X1): playerModel's `timerLine` (a 'timed' phase: the target and `pl.last`), drawn under the
   countdown (`.sp-timer__line`) while the card's target and last lines stay hidden; + New › Exercise calls
   `openMyExerciseSheet` (the editor) instead of the list. UX §7.64, §9.58.
+- **D52 − and + on a timed set (3.6).** The rider, mid-plank, wanted to change the time. The engine's `addWork(sec)`
+  mirrors `addRest`: on a timed set counting down (not in its lead-in, not in an EMOM minute) it moves `pos.remaining`
+  by `sec` (kept to 1…3600 s) and `phaseSec` with it, so the countdown, its bar and the time left follow; a − with that
+  much or less left logs the set as Done early does (`#timedEntry`, the seconds held) and moves on. It remembers the set
+  it changed (`#workAdj`, this run only, not in the snapshot): `workKeep()` offers `{ from, to, count }` (later timed
+  sets of that exercise planned `from` s) during the set and in the rest right after it (the other side of the set may
+  stand between); `keepWork()` gives those steps' `target.sec` the new length, and the set under way too (a set done
+  keeps its plan) — the steps travel in the snapshot, the saved workout is untouched. playerModel's `timed` ({ minus,
+  plus, keep }, a 'timed' phase) and the rest's `keep`, which asks the set's question (action 'keepWork') when the rest
+  has none of its own; both use `adjustSec`, the new `settings.strength.adjustSec` (1–60 s, whole seconds, default 15 —
+  additive, SETTINGS_VERSION stays 2; the words `pl.minus` "−{n} s" and `pl.minusAria` with a `.one` form). The
+  setting is a Workout options row of a new kind, 'stepper' (controls.js `numStepper`, each step saved), and Settings ›
+  Strength's row (68 rows). UX §7.65, §9.59.

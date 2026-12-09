@@ -3107,6 +3107,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r360.1': 'During a timed set, − and + change its time as in a rest: + adds seconds, − takes some off (or ends the set). Then “0:45 instead of 0:30 for the next sets?” [Yes] changes the next sets of that exercise, also in the rest after it.',
+  'rel.r360.2': 'Settings › Strength › − and + buttons (also in Workout options) sets how many seconds they move, from 1 to 60 s (15 s until now), in rests and timed sets.',
   'rel.r352.1': 'A timed set says its target and last time on one line under the countdown (“0:30 · last time 0:30”), and Create › New › Exercise opens the editor at once.',
   'rel.r351.1': 'The Strength page: “What do you have at home?” is one line, My equipment and what it holds, and “Only what I have” is a pill beside the ready-made workouts.',
   'rel.r351.2': 'Progress: the streaks are a line of the goal card (their cards, with your bests, are under Records and totals), Edit goal is a pencil, the stats are a grid of icons, and the calendar comes up into the first screen.',
@@ -4510,4 +4512,15 @@ export const STRINGS = Object.freeze({
   'pg.year': 'Year',
   // 3.5.2: a timed set's line under its countdown (UX §7.64, §9.58; D51)
   'pl.last': 'last time {value}',
+  // 3.6: − and + on a timed set, and their seconds (UX §7.65, §9.59; ARCHITECTURE §10 D52)
+  'pl.minus': '−{n} s',
+  'pl.plus': '+{n} s',
+  'pl.minusAria': '{n} seconds less',
+  'pl.minusAria.one': '1 second less',
+  'pl.plusAria': '{n} seconds more',
+  'pl.plusAria.one': '1 second more',
+  'pl.workKeep.ask': '{time} instead of {was} for the next sets?',
+  'pl.workKeep.done': 'The next sets now last {time}.',
+  'play.adjust': '− and + buttons',
+  'play.adjust.help': 'The seconds they take off or add, in a rest or a timed set.',
 });

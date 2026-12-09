@@ -57,11 +57,11 @@ test('nine pages in the hub\'s order, each with its key, icon (in the sprite) an
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 67 in all, no row twice (8 · 3 · 9 · 8 · 6 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 8, 6, 11, 11, 6, 5]);
+test('at most 11 rows a page, 68 in all, no row twice (8 · 3 · 9 · 9 · 6 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 9, 6, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 67);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
-  // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides
+  assert.equal(all.length, 68);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -84,10 +84,10 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   }
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
-    'switchSec'].sort(),
+    'switchSec', 'adjustSec'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
-    + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 7);
+    + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 8);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -104,8 +104,9 @@ test('a row lives on the page of the activity it is about (PLAN §5)', () => {
   assert.equal(sound.indexOf('test'), sound.indexOf('voiceEvery') + 1);
   assert.equal(sound.indexOf('alertTry'), sound.indexOf('alertWith') + 1);
   assert.deepEqual(S.pageRows('data').slice(-2), ['demoDelete', 'deleteAll']);
-  assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'switchSec', 'autoNext', 'repSets', 'weightStep',
-    'figures', 'equipment']);   // 3.4 Switch sides after Get ready, as in the Workout options sheet
+  assert.deepEqual(S.pageRows('strength'), ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets',
+    'weightStep', 'figures', 'equipment']);   // 3.4 Switch sides after Get ready, as in the Workout options sheet; 3.6
+  // − and + buttons after it
   assert.deepEqual(S.pageRows('ride').slice(-2), ['beat', 'keepAwake'], 'Keep screen on moved to Bike rides, last');
 });
 

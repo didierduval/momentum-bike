@@ -3105,6 +3105,8 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r360.1': 'Während eines Satzes auf Zeit ändern − und + seine Zeit wie in einer Pause: + gibt Sekunden dazu, − nimmt welche weg (oder beendet den Satz). Danach ändert „0:45 statt 0:30 für die nächsten Sätze?“ [Ja] die nächsten Sätze dieser Übung, auch noch in der Pause danach.',
+  'rel.r360.2': 'Optionen › Kraft › Tasten − und + (auch in den Workout-Optionen) stellt ein, um wie viele Sekunden sie die Zeit ändern, von 1 bis 60 s (bisher 15 s), für Pausen und Sätze auf Zeit.',
   'rel.r352.1': 'Ein Satz auf Zeit zeigt Ziel und letztes Mal in einer Zeile unter dem Countdown („0:30 · letztes Mal 0:30“), und Erstellen › Neu › Übung öffnet sofort den Editor.',
   'rel.r351.1': 'Die Seite Kraft: „Was hast du zu Hause?“ ist eine Zeile, Meine Ausrüstung und was sie enthält, und „Nur was ich habe“ ist ein Chip neben den fertigen Workouts.',
   'rel.r351.2': 'Fortschritt: Die Serien sind eine Zeile der Zielkarte (ihre Karten mit deinen Bestwerten stehen unter Rekorde und Summen), Ziel bearbeiten ist ein Stift, die Statistiken sind ein Raster aus Symbolen, und der Kalender rückt auf den ersten Bildschirm.',
@@ -4508,4 +4510,15 @@ export const STRINGS = Object.freeze({
   'pg.year': 'Jahr',
   // 3.5.2: a timed set's line under its countdown (UX §7.64, §9.58; D51)
   'pl.last': 'letztes Mal {value}',
+  // 3.6: − and + on a timed set, and their seconds (UX §7.65, §9.59; ARCHITECTURE §10 D52)
+  'pl.minus': '−{n} s',
+  'pl.plus': '+{n} s',
+  'pl.minusAria': '{n} Sekunden weniger',
+  'pl.minusAria.one': '1 Sekunde weniger',
+  'pl.plusAria': '{n} Sekunden mehr',
+  'pl.plusAria.one': '1 Sekunde mehr',
+  'pl.workKeep.ask': '{time} statt {was} für die nächsten Sätze?',
+  'pl.workKeep.done': 'Die nächsten Sätze dauern jetzt {time}.',
+  'play.adjust': 'Tasten − und +',
+  'play.adjust.help': 'Die Sekunden, die sie abziehen oder hinzufügen, in einer Pause oder einem Satz auf Zeit.',
 });

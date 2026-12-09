@@ -42,7 +42,7 @@ export const PLAYER_VIEW_RULES = Object.freeze({
 
 /** What a tap may ask of the engine (a PlayerModel action → ctx.strength[action](arg)); finish and discard never. */
 export const PLAYER_ACTIONS = Object.freeze(['completeSet', 'go', 'skip', 'back', 'pause', 'resume', 'addRest',
-  'undoSkip', 'skipExercise', 'keepRest']);
+  'undoSkip', 'skipExercise', 'keepRest', 'addWork', 'keepWork']);   // 3.6 a timed set's − / + and its Keep it
 
 const V = PLAYER_VIEW_RULES;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -384,7 +384,15 @@ function createPlayer(root, ctx) {
   const timerNum = h('b', { class: 'sp-timer__num u-num', 'aria-hidden': 'true' });
   const timerBar = h('span', { class: 'sp-timer__bar', 'aria-hidden': 'true' }, h('i'));
   const timerLine = h('p', { class: 'sp-timer__line', hidden: true });   // 3.5.2 (P2) "0:30 · last time 0:30"
-  const timerBox = h('div', { class: 'sp-timer', role: 'timer', hidden: true }, timerNum, timerBar, timerLine);
+  // 3.6 (D52): − and + around a timed set's countdown, as around a rest's ring
+  const workMinus = h('button', { class: 'sp-timer__adj', type: 'button', dataset: { fk: 'work-minus' } });
+  const workPlus = h('button', { class: 'sp-timer__adj', type: 'button', dataset: { fk: 'work-plus' } });
+  const timerRow = h('div', { class: 'sp-timer__row' }, workMinus, timerNum, workPlus);
+  // 3.6: after − / +, "0:45 instead of 0:30 for the next sets?" [Yes], in the box (landscape keeps Done early beside it)
+  const workKeepText = h('span', { class: 'sp-keep__text' });
+  const workKeepBtn = h('button', { class: 'btn btn--sm sp-keep__btn', type: 'button', dataset: { fk: 'work-keep' } });
+  const workKeepEl = h('div', { class: 'sp-workkeep', role: 'group', hidden: true }, workKeepText, workKeepBtn);
+  const timerBox = h('div', { class: 'sp-timer', role: 'timer', hidden: true }, timerRow, timerBar, timerLine, workKeepEl);
   const earlyBtn = h('button', { class: 'btn sp-early', type: 'button', hidden: true });
   const actEl = h('div', { class: 'sp-act' }, doneBtn, timerBox, earlyBtn);
 
@@ -685,6 +693,10 @@ function createPlayer(root, ctx) {
       sets, kcal, stillThere, pace: ctx.train?.pace ?? null,   // 2.5.0 "0:12 ahead"
       count,   // 2.10.6: playerModel keeps it only on the rep set it was set on
       keep: st?.phase === 'rest' ? call(() => engine.restKeep?.() ?? null, 'restKeep') ?? null : null,   // 3.4
+      // 3.6: a timed set's − / + and its "Keep it"; the seconds of − and + (Settings › Strength › − and + buttons)
+      workKeep: st?.phase === 'work' || st?.phase === 'rest'
+        ? call(() => engine.workKeep?.() ?? null, 'workKeep') ?? null : null,
+      adjustSec: ctx.settings?.strength?.adjustSec,
     }), 'playerModel');
     return isObj(model) ? model : {};
   }
@@ -867,6 +879,20 @@ function createPlayer(root, ctx) {
     show(doneBtn, !!d && !timer);
     show(timerBox, timer);
     show(earlyBtn, timer);
+    const tb = timer && isObj(m.timed) ? m.timed : null;   // 3.6
+    const wk = isObj(tb?.keep) ? tb.keep : null;
+    show(workKeepEl, !!wk);
+    if (wk) {
+      setText(workKeepText, str(wk.text));
+      setText(workKeepBtn, str(wk.label));
+      setAttr(workKeepBtn, 'aria-label', `${str(wk.text)} ${str(wk.label)}`);
+    }
+    for (const [btn, b] of [[workMinus, tb?.minus], [workPlus, tb?.plus]]) {
+      show(btn, !!b);
+      setText(btn, str(b?.label));
+      setAttr(btn, 'aria-label', str(b?.aria) || str(b?.label));
+      setDisabled(btn, !b || b.enabled === false || !b.action);
+    }
     if (!d) return;
     if (timer) {
       setText(timerNum, str(d.value));
@@ -987,11 +1013,24 @@ function createPlayer(root, ctx) {
   skipC.btn.addEventListener('click', tapSkip);
   minusBtn.addEventListener('click', adjust('minus'));
   plusBtn.addEventListener('click', adjust('plus'));
-  // 3.4: Yes — the later rests take this one's length
+  // 3.6: a timed set's − / + and its "Keep it"
+  const adjustWork = (which) => dom.tapGuard(() => {
+    const b = lastModel?.timed?.[which];
+    if (isObj(b) && b.enabled !== false && b.action) act(b.action, b.arg);
+  }, V.adjustTapMs);
+  workMinus.addEventListener('click', adjustWork('minus'));
+  workPlus.addEventListener('click', adjustWork('plus'));
+  workKeepBtn.addEventListener('click', dom.tapGuard(() => {
+    const k = lastModel?.timed?.keep;
+    if (!isObj(k) || lastModel?.state !== 'running') return;
+    const n = act('keepWork');
+    if (isNum(n) && n > 0) toast(str(k.done));
+  }, V.tapMs));
+  // 3.4: Yes — the later rests take this one's length; 3.6: or the later timed sets the set's just done
   keepBtn.addEventListener('click', dom.tapGuard(() => {
     const k = lastModel?.rest?.keep;
     if (!isObj(k) || lastModel?.state !== 'running') return;
-    const n = act('keepRest');
+    const n = act(k.action === 'keepWork' ? 'keepWork' : 'keepRest');
     if (isNum(n) && n > 0) toast(str(k.done));
   }, V.tapMs));
   nextFig.addEventListener('click', () => openNextZoom());   // 3.4

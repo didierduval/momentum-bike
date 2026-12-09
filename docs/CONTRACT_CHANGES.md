@@ -142,6 +142,7 @@ export const DEFAULT_SETTINGS = {
     weightStep: 1,                              //      the editor's weight step in kg: 0.5 | 1 | 2.5 (imperial shows
                                                 //      1 | 2.5 | 5 lb, OPTIONS.weightStepLb; used from 2.1)
     switchSec: 5,                               //      3.4: the pause between two sides: 5 | 10 | 15 | 20 s (D50)
+    adjustSec: 15,                              //      3.6: the seconds of the player's − and +: 1–60 s (D52)
   },
 };
 // REMOVED: bike.powerScale
@@ -224,6 +225,7 @@ settings key, kv record or ride field.
 | `strength.restSetSec`, `strength.restMoveSec` (2.0) | int | 0–300 s, step 15 (`LIMITS.restSetSec`, `LIMITS.restMoveSec`; an item's own rest may go to 600) | clamp + round; not a number → 60 / 90 |
 | `strength.weightStep` (2.0) | enum | 0.5, 1, 2.5 kg (`OPTIONS.weightStep`; imperial shows `OPTIONS.weightStepLb` 1, 2.5, 5 lb, index for index) | 1. The group: `validateStrengthSettings()`; extra keys dropped, never throws |
 | `strength.switchSec` (3.4, D50) | enum | 5, 10, 15, 20 s (`OPTIONS.switchSec`) | 5 |
+| `strength.adjustSec` (3.6, D52) | int | 1–60 s, whole seconds (`LIMITS.adjustSec`) | 15; clamp + round, not a number → 15 |
 | `goals.strengthDays` (2.1, D38) | int | 0–7 (`LIMITS.strengthDays`; 0 = off), rounded first like the other integer settings | 2 (§1.7) |
 | `goals.week` (2.4) | array of 7 | Monday first; each day null or `{ type: 'strength'\|'bike', id }` (id a–z 0–9 '-', ≤ 40) or `{ type: 'ride', sec }` (300–14 400 s, step 300, clamped and rounded) | anything else on a day → null; not an array → seven nulls; extra days and keys dropped. `patchSettings` replaces it whole. `validateWeek()` (§1.8) |
 

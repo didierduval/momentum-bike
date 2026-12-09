@@ -385,3 +385,26 @@ html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px
 /* 3.5.2 (P2, UX §7.64): a timed set's target and last time, one line under its countdown */
 .sp-timer__line { margin: 0; font-size: 13px; line-height: 1.3; color: var(--c-text-2); text-align: center; }
 
+/* 3.6 (UX §7.65): − and + around a timed set's countdown (the rest's buttons' look), and "0:45 instead of 0:30 for
+   the next sets?" [Yes] under it */
+.sp-timer__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.sp-timer__row .sp-timer__num { flex: 1; min-width: 0; text-align: center; }
+.sp-timer__adj { flex: none; display: grid; place-items: center; width: 52px; height: 52px; padding: 4px; border-radius: 50%;
+  background: var(--c-surface-2); border: 1px solid var(--c-line-strong); color: var(--c-text-1); font-size: 14px;
+  font-weight: var(--fw-bold); line-height: 1.05; text-align: center; font-variant-numeric: tabular-nums;
+  transition: transform var(--t-fast) var(--ease); }
+.sp-timer__adj:active { transform: scale(.96); background-color: var(--c-surface-3); }
+.sp-workkeep { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; width: 100%;
+  padding: 6px 8px 6px 14px; border-radius: var(--r-4); background: var(--c-brand-soft); }
+
+/* 3.6: in landscape and short windows the question keeps the box low — the target's line steps aside, smaller words
+   (844 × 390 ran 20 px past the frame) */
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-timer:has(.sp-workkeep:not([hidden])) {
+  gap: 4px; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-timer:has(.sp-workkeep:not([hidden])) .sp-timer__line {
+  display: none; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-workkeep { padding: 4px 6px 4px 10px; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-workkeep .sp-keep__text {
+  font-size: 13px; }
+.sp:is([data-layout="landscape"], [data-layout="compact"], [data-layout="popup"]) .sp-timer__adj { width: 44px; height: 44px;
+  font-size: 13px; }

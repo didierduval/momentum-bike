@@ -73,14 +73,15 @@ test('switch sides: settings.strength.switchSec 5 · 10 · 15 · 20 s (5), the e
 });
 
 test('switch sides: Workout options and Settings › Strength have the row; the engine gets it during a workout', () => {
-  assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'autoNext', 'repSets', 'voice', 'figures']);
+  assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'voice',
+    'figures']);   // 3.6 adjustSec: the − and + buttons
   const spec = workoutOptionSpecs({ strength: { switchSec: 15 } }).find((s) => s.id === 'switchSec');
   assert.deepEqual([spec.kind, spec.title, spec.value], ['seg', 'Switch sides', 15]);
   assert.equal(spec.sub, 'The pause between the left and the right side of an exercise done on each side.');
   assert.deepEqual(workoutOptionPatch('switchSec', 10), { strength: { switchSec: 10 } });
   assert.equal(engineOptionsFor('switchSec', { strength: { switchSec: 10 } }).switchSec, 10);
   const settings = read('js/ui/views/settings.js');
-  assert.match(settings, /strength: \[\[null, \['restSet', 'prepSec', 'switchSec', 'autoNext'/);
+  assert.match(settings, /strength: \[\[null, \['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext'/);
   assert.match(settings, /switchSec: \(\) => optionSegRow\('switchSec'\)/);
 });
 
@@ -161,7 +162,7 @@ test('the next exercise in a rest: its tempo (the picture moves) and the button\
   assert.match(view, /nextFig\.addEventListener\('click', \(\) => openNextZoom\(\)\);/);
   assert.match(view, /if \(sheets\.has\('zoom'\)\) call\(\(\) => sheets\.get\('zoom'\)\('done'\), 'zoom close'\);/,
     'the large view closes when the rest ends');
-  assert.match(view, /const n = act\('keepRest'\);\n\s+if \(isNum\(n\) && n > 0\) toast\(str\(k\.done\)\);/);
+  assert.match(view, /const n = act\(k\.action === 'keepWork' \? 'keepWork' : 'keepRest'\);\n\s+if \(isNum\(n\) && n > 0\) toast\(str\(k\.done\)\);/);
 });
 
 // ---- a session's result ----------------------------------------------------------------------------------------------

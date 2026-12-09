@@ -435,7 +435,8 @@ function restOverline(stats) {
 // ---- the model ----------------------------------------------------------------------------------------------------
 
 /**
- * @typedef {'completeSet'|'go'|'skip'|'back'|'pause'|'resume'|'addRest'|'undoSkip'|'skipExercise'|'keepRest'} PlayerAction
+ * @typedef {'completeSet'|'go'|'skip'|'back'|'pause'|'resume'|'addRest'|'undoSkip'|'skipExercise'|'keepRest'
+ *   |'addWork'|'keepWork'} PlayerAction
  *   what a tap does: the ctx.strength (StrengthRecorder) method of that name, addRest with `arg` (−15 or +15);
  *   3.4 keepRest: a changed rest becomes the rest of the workout's;
  *   finishing and discarding always go through ctx.train (finishModel() says what to ask first)
@@ -589,7 +590,8 @@ export function playerModel(stats, opts = {}) {
     roundNo: isNum(step?.round) ? step.round : null, roundCount: isNum(step?.rounds) ? step.rounds : null,
     done,
     buttons: controls(s, phase, live),
-    rest: restButtons(s, phase, live, o.keep),
+    rest: restButtons(s, phase, live, o.keep, adjustOf(o), o.workKeep),
+    timed: timedButtons(s, phase, live, o.workKeep, adjustOf(o)),   // 3.6 (D52)
     did: didRow(s, phase, { units, names, layout, back, chosen }),
     waiting: phase === 'waiting' || phase === 'timeUp'
       ? { cause: s.waitCause ?? null, wait: phase === 'timeUp' ? 'done' : 'start' } : null,
@@ -765,21 +767,56 @@ function controls(s, phase, live) {
   ];
 }
 
+/** A "keep it" the engine offers (restKeep(), workKeep()), or null. */
+function keepOf(live, keep) {
+  return live && isObj(keep) && isNum(keep.from) && isNum(keep.to) && keep.to > 0 && keep.count > 0 ? keep : null;
+}
+
+/** 3.6: the seconds of − and + (settings.strength.adjustSec 1–60, passed as `adjustSec`; else 15). */
+function adjustOf(o) {
+  return isNum(o?.adjustSec) && o.adjustSec >= 1 ? Math.min(60, Math.round(o.adjustSec)) : P.restStepSec;
+}
+
 /** −15 s / +15 s in a rest (its time left stays 0…600 s; −15 with 15 s or less left ends the rest); 3.4 `keep`, after
  * a change: "Rest 0:25 instead of 0:10 from now on?" (keep: the engine's restKeep(), later rests as long as this one
- * was planned). */
-function restButtons(s, phase, live, keep = null) {
+ * was planned). 3.6: `step` seconds a tap (Settings › Strength › − and + buttons), its words "−10 s", "10 seconds less". */
+function restButtons(s, phase, live, keep = null, step = P.restStepSec, workKeep = null) {
   if (phase !== 'rest') return null;
   const left = isNum(s.remainingSec) ? s.remainingSec : 0;
-  const k = live && isObj(keep) && isNum(keep.from) && isNum(keep.to) && keep.to > 0 && keep.count > 0 ? keep : null;
+  const k = keepOf(live, keep);
   const times = k ? { time: fmtDuration(k.to), was: fmtDuration(k.from) } : null;
+  // 3.6: with no question of its own, the rest asks the timed set's just done ("0:45 instead of 0:30 for the next
+  // sets?"): during the set the hands were busy
+  const w = k ? null : keepOf(live, workKeep);
+  const wTimes = w ? { time: fmtDuration(w.to), was: fmtDuration(w.from) } : null;
   return {
     keep: k ? { text: t('play.keep.ask', times), label: t('play.keep.yes'), done: t('play.keep.done', times),
-      action: 'keepRest', from: k.from, to: k.to } : null,
-    minus: { id: 'minus15', label: t('sp.minus15'), aria: t('sp.minus15Aria'), enabled: live && left > 0,
-      action: live ? 'addRest' : null, arg: -P.restStepSec },
-    plus: { id: 'plus15', label: t('sp.plus15'), aria: t('sp.plus15Aria'), enabled: live && left < P.restMaxSec,
-      action: live ? 'addRest' : null, arg: P.restStepSec },
+      action: 'keepRest', from: k.from, to: k.to }
+      : w ? { text: t('pl.workKeep.ask', wTimes), label: t('play.keep.yes'), done: t('pl.workKeep.done', wTimes),
+        action: 'keepWork', from: w.from, to: w.to } : null,
+    minus: { id: 'minus15', label: t('pl.minus', { n: step }), aria: t('pl.minusAria', { n: step }),
+      enabled: live && left > 0, action: live ? 'addRest' : null, arg: -step },
+    plus: { id: 'plus15', label: t('pl.plus', { n: step }), aria: t('pl.plusAria', { n: step }),
+      enabled: live && left < P.restMaxSec, action: live ? 'addRest' : null, arg: step },
+  };
+}
+
+/**
+ * 3.6 (D52): − and + on a timed set counting down — + gives it `step` seconds, − takes them off (with that much or
+ * less left it ends the set, as Done early); after a change, as a rest's: "0:45 instead of 0:30 for the next sets?"
+ * (keep: the engine's workKeep(), the later timed sets of that exercise planned as this one was).
+ */
+function timedButtons(s, phase, live, keep = null, step = P.restStepSec) {
+  if (phase !== 'timed' || isNum(s.step?.slotNo)) return null;   // not in an EMOM: its minute holds the set
+  const k = keepOf(live, keep);
+  const times = k ? { time: fmtDuration(k.to), was: fmtDuration(k.from) } : null;
+  return {
+    keep: k ? { text: t('pl.workKeep.ask', times), label: t('play.keep.yes'), done: t('pl.workKeep.done', times),
+      action: 'keepWork', from: k.from, to: k.to } : null,
+    minus: { id: 'workMinus', label: t('pl.minus', { n: step }), aria: t('pl.minusAria', { n: step }), enabled: live,
+      action: live ? 'addWork' : null, arg: -step },
+    plus: { id: 'workPlus', label: t('pl.plus', { n: step }), aria: t('pl.plusAria', { n: step }), enabled: live,
+      action: live ? 'addWork' : null, arg: step },
   };
 }
 

@@ -2564,6 +2564,7 @@ The Settings tab stays current.
 | Strength | Rest between sets | time sheet: an m:ss `.num-stepper`, 15 s steps, typed "1:30" or seconds (2.1, `strength.restSetSec`; the typing rules below the table) | 0:00–5:00 | 1:00 | "For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it." Sheet hint "Tap the time to type it: {clock}, or {seconds} for seconds." |
 | | Get ready | `.seg`: the Workout options sheet's row (§5.16.10; `strength.prepSec`) | Off · 5 s · 10 s · 15 s | 10 s | "A countdown before the first exercise." |
 | | Switch sides | `.seg`: the Workout options sheet's row (3.4, §5.16.10, §7.63; `strength.switchSec`) | 5 s · 10 s · 15 s · 20 s | 5 s | "The pause between the left and the right side of an exercise done on each side." |
+| | − and + buttons | a stepper sheet (Settings); in the Workout options sheet a − · value · + stepper row (3.6, §5.16.10, §7.65; `strength.adjustSec`) | 1–60 s | 15 s | "The seconds they take off or add, in a rest or a timed set." |
 | | Move on by itself | switch, the sheet's row (`strength.autoNext`) | | on | "A timed set ends at 0:00 and the next one starts on its own. Off: you tap Done at 0:00, and Start after a rest." |
 | | Rep sets | list sheet with the help as its lead (the sheet's radio pair; `strength.repSets`) | Wait for Done · End on their own | Wait for Done | "End on their own: a set ends after about the time your reps take. Fix the count during the rest." Value: the choice |
 | | Weight steps | `.seg` (2.1, `strength.weightStep`, stored in kg; the editor's weight stepper) | 0.5 kg · 1 kg · 2.5 kg (imperial 1 lb · 2.5 lb · 5 lb) | 1 kg (2.5 lb) | "How much − and + change a weight." |
@@ -3324,7 +3325,9 @@ saved at once: **Get ready** (Off · 5 s · 10 s · 15 s) · **Move on by itself
 End on their own, a radio pair) · **Spoken updates** (switch, the app's one voice setting) · **Moving pictures** (Moving ·
 Still). Each row has its help line. During a workout a lead line says "Changes apply from the next set." and the engine
 takes Get ready, Move on by itself and Rep sets from the next set (StrengthRecorder setOptions); Moving pictures turns
-the stage still or moving at once. From 2.1 the same rows make Settings › Strength.
+the stage still or moving at once. From 2.1 the same rows make Settings › Strength. 3.4 adds **Switch sides** after Get
+ready; 3.6 **− and + buttons** after it (1–60 s, a − · value · + stepper: the seconds the rest's and a timed set's −
+and + move, §7.65).
 
 #### 5.16.11 The end
 "Workout done" with the check in --c-ok fills the stage for 1.2 s (the done chord plays), then the workout is saved and
@@ -5372,10 +5375,10 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **67 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 8 · General 6 · Sound, voice & alerts
+- **68 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 6 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
-  Strength (3.4 adds its eighth, Switch sides). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
@@ -6098,6 +6101,26 @@ Progress · Settings** (§3.5).
   ("0:30 · last time 0:30", `pl.last`); the card under the exercise's name no longer repeats them (the get-ready, a
   rep set and a set at 0:00 keep their lines). Create › + New › Exercise opens the exercise editor at once (the list of
   your own exercises is Create › Exercises' first row).
+
+### 7.65 − and + on a timed set (3.6, ARCHITECTURE §10 D52)
+
+The rider, holding a plank: why can't I change the time while I'm doing it? A rep set already had its count to fix
+before Done (2.10.6); a timed set had only Done early. 3.6 gives the countdown the rest's two buttons, and lets the
+rider choose how many seconds they move.
+
+- **A timed set counting down** shows **−15 s** and **+15 s** on each side of its time (`.sp-timer__adj`, 52 px
+  circles, named "15 seconds less" and "15 seconds more"). + adds the seconds (up to an hour left); − takes them off,
+  and with that much or less left it ends the set as Done early does (the seconds held are logged). The bar and the
+  time left follow. Not during the lead-in, and not in an EMOM, whose minute holds the set and its rest.
+- **For the next sets?** After a change, when later timed sets of the same exercise are planned as long as this one
+  was: "0:45 instead of 0:30 for the next sets?" [Yes] (`pl.workKeep.ask`, the look of §7.63's rest question) under
+  the countdown, and again in the rest after the set (the hands are busy during a plank), unless that rest has its own
+  question. Yes gives those sets the new length for this workout ("The next sets now last 0:45.", a toast); the saved
+  workout keeps its times, and a set already done keeps what it was planned. In landscape and short windows, while the
+  question shows, the target's line under the bar steps aside and its words are smaller (844 × 390 fits).
+- **− and + buttons** (`strength.adjustSec`, 1–60 s, 15 by default) sets the seconds both the rest's and the timed
+  set's buttons move: a row of the Workout options sheet (a − · value · + stepper, saved at each step) and of
+  Settings › Strength (§5.7, a stepper sheet). The buttons say it: "−10 s", "+10 s", "10 seconds less".
 
 ## 8. Feedback events
 
@@ -8740,6 +8763,24 @@ Kombi-Trainings“, „Vorlagen zum Kopieren“).
 | `pg.badges` | Badges |
 | `pg.year` | Year |
 | `pl.last` | last time {value} |
+
+### 9.59 − and + on a timed set (3.6)
+Keys `pl.*` and `play.adjust*` (the 3.6 group at the end of `js/i18n/en.js`). The words are §7.65's; `{n}` is the
+setting's seconds (the `.one` forms at 1: "1 second less"). FR *tu* (« Boutons − et + », « 0:45 au lieu de 0:30 pour
+les séries suivantes ? »), DE *du* („Tasten − und +“, „0:45 statt 0:30 für die nächsten Sätze?“).
+
+| Key | English |
+|---|---|
+| `pl.minus` | −{n} s |
+| `pl.plus` | +{n} s |
+| `pl.minusAria` | {n} seconds less |
+| `pl.minusAria.one` | 1 second less |
+| `pl.plusAria` | {n} seconds more |
+| `pl.plusAria.one` | 1 second more |
+| `pl.workKeep.ask` | {time} instead of {was} for the next sets? |
+| `pl.workKeep.done` | The next sets now last {time}. |
+| `play.adjust` | − and + buttons |
+| `play.adjust.help` | The seconds they take off or add, in a rest or a timed set. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

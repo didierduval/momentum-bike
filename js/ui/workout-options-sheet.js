@@ -5,10 +5,12 @@
 // js/i18n/en.js (`wopt.*`). The specs and patches are pure (no DOM at import time; tests/player-view.test.mjs).
 
 import { t } from './strings.js';
-import { OPTIONS } from '../core/settings.js';
+import { LIMITS, OPTIONS } from '../core/settings.js';
+import { numStepper } from './controls.js';   // 3.6 the − and + buttons row
 
 /** The options in the order the sheet shows them. */
-export const WORKOUT_OPTION_IDS = Object.freeze(['prepSec', 'switchSec', 'autoNext', 'repSets', 'voice', 'figures']);
+export const WORKOUT_OPTION_IDS = Object.freeze(['prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'voice',
+  'figures']);   // 3.6 adjustSec: the seconds of − and +
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const live = (engine) => engine?.state === 'running' || engine?.state === 'paused';
@@ -26,6 +28,7 @@ export function workoutOptionValues(settings) {
   return {
     prepSec: OPTIONS.prepSec.includes(s.prepSec) ? s.prepSec : 10,
     switchSec: OPTIONS.switchSec.includes(s.switchSec) ? s.switchSec : 5,   // 3.4
+    adjustSec: adjustValue(s.adjustSec),   // 3.6
     autoNext: s.autoNext !== false,
     repSets: s.repSets === 'auto' ? 'auto' : 'tap',
     voice: settings?.feedback?.voice === true,
@@ -35,11 +38,11 @@ export function workoutOptionValues(settings) {
 
 /**
  * The rows as data (what the sheet and, from 2.1, Settings › Strength draw): segmented rows (Get ready, Moving
- * pictures), switches (Move on by itself, Spoken updates) and a radio group (Rep sets), each with its title, its
- * help line and its value.
+ * pictures), switches (Move on by itself, Spoken updates), a radio group (Rep sets) and, 3.6, a stepper (− and +
+ * buttons), each with its title, its help line and its value.
  * @param {object|null} settings
- * @returns {{ id: string, kind: 'seg'|'switch'|'choice', title: string, sub: string, value: any,
- *   options?: { value: any, label: string }[] }[]}
+ * @returns {{ id: string, kind: 'seg'|'switch'|'choice'|'stepper', title: string, sub: string, value: any,
+ *   options?: { value: any, label: string }[], min?: number, max?: number, unit?: string }[]}
  */
 export function workoutOptionSpecs(settings) {
   const v = workoutOptionValues(settings);
@@ -51,6 +54,10 @@ export function workoutOptionSpecs(settings) {
     {   // 3.4: the pause between the two sides of an each-side exercise (it was a fixed 5 s)
       id: 'switchSec', kind: 'seg', title: t('play.switch'), sub: t('play.switch.help'), value: v.switchSec,
       options: OPTIONS.switchSec.map((sec) => ({ value: sec, label: t('wopt.prep.sec', { sec }) })),
+    },
+    {   // 3.6: the seconds the player's − and + take off or give (rests and timed sets), 1–60
+      id: 'adjustSec', kind: 'stepper', title: t('play.adjust'), sub: t('play.adjust.help'), value: v.adjustSec,
+      min: LIMITS.adjustSec.min, max: LIMITS.adjustSec.max, unit: 's',
     },
     { id: 'autoNext', kind: 'switch', title: t('wopt.autoNext'), sub: t('wopt.autoNext.help'), value: v.autoNext },
     {
@@ -75,6 +82,8 @@ export function workoutOptionPatch(id, value) {
   switch (id) {
     case 'prepSec': return OPTIONS.prepSec.includes(value) ? { strength: { prepSec: value } } : null;
     case 'switchSec': return OPTIONS.switchSec.includes(value) ? { strength: { switchSec: value } } : null;
+    case 'adjustSec': return Number.isInteger(value) && value >= LIMITS.adjustSec.min && value <= LIMITS.adjustSec.max
+      ? { strength: { adjustSec: value } } : null;   // 3.6
     case 'autoNext': return typeof value === 'boolean' ? { strength: { autoNext: value } } : null;
     case 'repSets': return OPTIONS.repSets.includes(value) ? { strength: { repSets: value } } : null;
     case 'voice': return typeof value === 'boolean' ? { feedback: { voice: value } } : null;
@@ -138,6 +147,22 @@ function segRow(h, spec, onPick) {
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title', id: titleId }, spec.title),
       spec.sub ? h('span', { class: 'list-row__sub' }, spec.sub) : null),
     h('div', { class: 'seg', role: 'group', 'aria-labelledby': titleId }, btns));
+}
+
+/** 3.6: whole seconds within the option's limits (else 15). */
+function adjustValue(v) {
+  return Number.isInteger(v) && v >= LIMITS.adjustSec.min && v <= LIMITS.adjustSec.max ? v : 15;
+}
+
+/** 3.6: a row with a − · value · + stepper (controls.js numStepper); each step saves. */
+function stepperRow(h, spec, onPick) {
+  const titleId = uid('wopt');
+  const subId = uid('wopt');
+  const stepper = numStepper({ value: spec.value, min: spec.min, max: spec.max, step: 1, unit: spec.unit ?? '',
+    labelledBy: titleId, describedBy: spec.sub ? subId : null, onChange: (v) => onPick(v) });
+  return h('div', { class: 'list-row list-row--static list-row--stack wopt-row', dataset: { option: spec.id } },
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title', id: titleId }, spec.title),
+      spec.sub ? h('span', { class: 'list-row__sub', id: subId }, spec.sub) : null), stepper.el);   // as a seg row
 }
 
 function switchRow(h, spec, onPick) {
@@ -220,6 +245,7 @@ export function workoutOptionRows(ctx, { onChange, only } = {}) {
   return specs.map((spec) => {
     if (spec.kind === 'seg') return segRow(h, spec, changed(spec.id));
     if (spec.kind === 'choice') return choiceRow(h, spec, changed(spec.id));
+    if (spec.kind === 'stepper') return stepperRow(h, spec, changed(spec.id));   // 3.6
     return switchRow(h, spec, changed(spec.id));
   });
 }

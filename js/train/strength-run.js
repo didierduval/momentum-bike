@@ -69,6 +69,8 @@ export const STRENGTH_PHASES = Object.freeze(['prep', 'work', 'rest', 'switch', 
  */
 
 const R = STRENGTH_RULES;
+/** 3.6: a timed set's time left, as − / + leave it (an hour). */
+const TIMED_MAX_SEC = 3600;
 const SEC = 1000;
 const LATE_MS = R.lateSec * SEC;
 const UNDO_MS = R.undoSec * SEC;
@@ -282,6 +284,7 @@ export class StrengthRecorder extends Emitter {
   #hrLast = null;       // the newest strap reading
   #zones = null;
   #idx = null;          // the run's derived numbers and its step views (#index)
+  #workAdj = null;      // 3.6 { run, index, to }: the timed set − / + changed last, and the length it was given
   #outbox = [];
   #flushing = false;
 
@@ -737,6 +740,105 @@ export class StrengthRecorder extends Emitter {
         }
       }
       run.steps[p.index].sec = k.to;
+      this.#idx = null;   // the planned lengths changed (time left)
+    }
+    this.#flush();
+    return n;
+  }
+
+  /**
+   * 3.6 (ARCHITECTURE §10 D52): ±N s on the timed set under way, as addRest() on a rest — its time left kept to
+   * 1…3600 s and its planned length (phaseSec, the countdown's ring) following; −N with N s or less left ends it as
+   * Done early does (the seconds held). The set's step keeps its planned seconds (workKeep()'s `from`). Not in an
+   * EMOM, whose minute holds the set and its rest.
+   * @param {number} sec
+   * @returns {boolean}
+   */
+  addWork(sec) {
+    this.#advanceTo(this.#clock());
+    const run = this.#run;
+    const p = run?.pos;
+    let ok = false;
+    const d = isNum(sec) ? Math.round(sec) : 0;
+    if (this.#state === 'running' && p.phase === 'work' && p.mode === 'time' && !(p.leadIn > 0) && p.t0 !== null
+      && d !== 0 && !run.steps[p.index]?.slot) {
+      if (d < 0 && p.remaining <= -d) {   // ends now, as Done early (the seconds held)
+        const step = run.steps[p.index];
+        const logged = this.#logWork({ ...this.#timedEntry(step, {}), away: false, at: run.cursor });
+        this.#carryLoad(logged, {});
+        this.#enter(p.index + 1, run.cursor, { by: 'user' });
+        this.#touched();
+      } else {   // as addRest(): the countdown and its ring follow at the next frame
+        const next = clamp(p.remaining + d, 1, TIMED_MAX_SEC);
+        p.phaseSec += next - p.remaining;
+        p.remaining = next;
+        this.#workAdj = { run, index: p.index, to: Math.round(p.phaseSec) };
+      }
+      ok = true;
+    }
+    this.#flush();
+    return ok;
+  }
+
+  /**
+   * 3.6: what keepWork() would do now — the timed set under way (or, in the rest after it, the set just done) was
+   * planned `from` s (its step), − / + made it `to` s, and `count` later timed sets of the same exercise are planned
+   * `from` s too — or null. The question waits for the rest: during a plank the hands are busy.
+   * @returns {{ from: number, to: number, count: number, ex: string, index: number }|null}
+   */
+  workKeep() {
+    const run = this.#run;
+    const p = run?.pos;
+    if (!run || this.#state !== 'running') return null;
+    let i = -1;
+    let to = null;
+    if (p.phase === 'work' && p.mode === 'time') {
+      i = p.index;
+      to = p.phaseSec;
+    } else if (p.phase === 'rest') {   // the set just done (the other side of it may stand between)
+      const a = this.#workAdj;
+      const set = a && a.run === run && a.index < p.index ? run.steps[a.index] : null;
+      const sameSet = (s) => s.kind !== 'work' || (s.block === set.block && s.item === set.item
+        && s.round === set.round && s.set === set.set);
+      if (set && run.steps.slice(a.index + 1, p.index).every(sameSet)) {
+        i = a.index;
+        to = a.to;
+      }
+    }
+    const step = run.steps[i];
+    const from = step?.kind === 'work' && step.mode === 'time' && isNum(step.target?.sec) ? step.target.sec : null;
+    const len = isNum(to) ? Math.round(to) : null;
+    if (!isNum(from) || !isNum(len) || len <= 0 || len === from) return null;
+    let count = 0;   // the sets still to come
+    for (let k = p.index + 1; k < run.steps.length; k += 1) {
+      const s = run.steps[k];
+      if (s.kind === 'work' && s.ex === step.ex && s.mode === 'time' && s.target?.sec === from) count += 1;
+    }
+    return count > 0 ? { from, to: len, count, ex: step.ex, index: i } : null;
+  }
+
+  /**
+   * 3.6 "Keep it": the timed set changed with − / + sets the next ones — every later timed set of that exercise
+   * planned as long as this one was now lasts its new length. A set under way takes it too (a further change asks
+   * again); a set already done keeps what it was planned. The steps travel in the snapshot, so a resumed workout
+   * keeps it.
+   * @returns {number} the later sets changed (0: nothing to keep)
+   */
+  keepWork() {
+    this.#advanceTo(this.#clock());
+    const run = this.#run;
+    const k = this.workKeep();
+    let n = 0;
+    if (k) {
+      for (let j = run.pos.index + 1; j < run.steps.length; j += 1) {
+        const s = run.steps[j];
+        if (s.kind === 'work' && s.ex === k.ex && s.mode === 'time' && s.target?.sec === k.from) {
+          s.target = { ...s.target, sec: k.to };
+          n += 1;
+        }
+      }
+      if (k.index === run.pos.index) run.steps[k.index].target = { ...run.steps[k.index].target, sec: k.to };
+      this.#workAdj = null;
       this.#idx = null;   // the planned lengths changed (time left)
     }
     this.#flush();

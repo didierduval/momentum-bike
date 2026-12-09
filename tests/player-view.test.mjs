@@ -305,8 +305,9 @@ test('desktop keys: Space Pause, Enter Done, → Skip, ← Back — also on a co
 
 test('the player finishes and discards only through ctx.train, never on the engine (H5, D36)', () => {
   assert.ok(!PLAYER_ACTIONS.includes('finish') && !PLAYER_ACTIONS.includes('discard'));
-  assert.deepEqual([...PLAYER_ACTIONS].sort(), ['addRest', 'back', 'completeSet', 'go', 'keepRest', 'pause', 'resume',
-    'skip', 'skipExercise', 'undoSkip']);   // 3.4 keepRest: a changed rest for the rest of the workout
+  assert.deepEqual([...PLAYER_ACTIONS].sort(), ['addRest', 'addWork', 'back', 'completeSet', 'go', 'keepRest',
+    'keepWork', 'pause', 'resume', 'skip', 'skipExercise', 'undoSkip']);   // 3.4 keepRest: a changed rest for the rest
+  // of the workout; 3.6 addWork, keepWork: − / + on a timed set and its next sets
   const code = VIEW.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n');
   assert.doesNotMatch(code, /\b(engine|strength)\??\.(finish|discard)\b/, 'no ctx.strength.finish() / discard()');
   assert.match(code, /ctx\.train\?\.finish\?\.\(\)/);
@@ -426,19 +427,21 @@ test('landscape: the figure stands above the card over the stage\'s foot (a rest
 // ---- the Workout options sheet ---------------------------------------------------------------------------------------
 
 test('workout options: the values and their defaults (settings.strength, feedback.voice, display.figures)', () => {
-  assert.deepEqual(workoutOptionValues(null), { prepSec: 10, switchSec: 5, autoNext: true, repSets: 'tap', voice: false,
-    figures: 'animated' });
-  assert.deepEqual(workoutOptionValues({ strength: { prepSec: 0, autoNext: false, repSets: 'auto', switchSec: 15 },
-    feedback: { voice: true }, display: { figures: 'still' } }),
-  { prepSec: 0, switchSec: 15, autoNext: false, repSets: 'auto', voice: true, figures: 'still' });
+  assert.deepEqual(workoutOptionValues(null), { prepSec: 10, switchSec: 5, adjustSec: 15, autoNext: true, repSets: 'tap',
+    voice: false, figures: 'animated' });
+  assert.deepEqual(workoutOptionValues({ strength: { prepSec: 0, autoNext: false, repSets: 'auto', switchSec: 15,
+    adjustSec: 10 }, feedback: { voice: true }, display: { figures: 'still' } }),
+  { prepSec: 0, switchSec: 15, adjustSec: 10, autoNext: false, repSets: 'auto', voice: true, figures: 'still' });
   assert.equal(workoutOptionValues({ strength: { prepSec: 7 } }).prepSec, 10, 'Off · 5 · 10 · 15 only');
   assert.equal(workoutOptionValues({ strength: { switchSec: 7 } }).switchSec, 5, '3.4: 5 · 10 · 15 · 20 only');
 });
 
-test('workout options: six rows in order — Get ready, Switch sides (3.4), Move on by itself, Rep sets, Spoken updates, Moving pictures', () => {
-  const specs = workoutOptionSpecs({ strength: { prepSec: 5, switchSec: 10 }, display: { figures: 'still' } });
-  assert.deepEqual(specs.map((s) => s.id), [...WORKOUT_OPTION_IDS]);
-  assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'autoNext', 'repSets', 'voice', 'figures']);
+test('workout options: seven rows in order — Get ready, Switch sides (3.4), − and + buttons (3.6), Move on by itself, Rep sets, Spoken updates, Moving pictures', () => {
+  const specs = workoutOptionSpecs({ strength: { prepSec: 5, switchSec: 10 }, display: { figures: 'still' } })
+    .filter((s) => s.id !== 'adjustSec');   // 3.6: its own test (timed-adjust-3-6)
+  assert.deepEqual(specs.map((s) => s.id), WORKOUT_OPTION_IDS.filter((id) => id !== 'adjustSec'));
+  assert.deepEqual([...WORKOUT_OPTION_IDS], ['prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'voice',
+    'figures']);
   assert.deepEqual(specs.map((s) => s.kind), ['seg', 'seg', 'switch', 'choice', 'switch', 'seg']);
   assert.deepEqual(specs[0].options.map((o) => o.value), [0, 5, 10, 15]);
   assert.equal(specs[0].value, 5);
