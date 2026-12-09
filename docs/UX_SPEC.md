@@ -6083,6 +6083,17 @@ Progress · Settings** (§3.5).
 - **Fixes:** a workout's page no longer shows "false" above Start (since 2.10.1); the get-ready's "Keep this screen on"
   line shows for the first three workouts only while the screen lock holds — when it is refused, its toast (§5.12)
   says it, once.
+- **3.5.1 (K1, G1).** The rider took two more proposals:
+  - **The Strength page** (both tabs): 2.0's "What do you have at home?" card is one line, "My equipment" with what it
+    holds (Settings › Strength's value: "Body weight only", "3 bands · 4 dumbbells"; before an answer "Say what you
+    have", `kit.unset`) and a chevron — its sheet on a tap. "Only what I have" is a pill beside the ready-made list's
+    title (`aria-pressed`; its lead line read out through `aria-describedby`); the Library and the catalogue keep its row.
+  - **Progress:** the goal card's top line ends with a pencil, "Edit goal" (its name); the two streak cards are one line
+    of it, a flame and "Streaks: 0 days · 0 weeks" (`pg.streaks`, a long-press explains the streak) — the cards
+    themselves, with your bests, moved to Records and totals (`#/stats?only=records`). "More stats" is a grid of icons
+    with one word each (`pg.*`: Records, Fitness, Heart, Strength, Outside, Challenges, Badges, Year; each button
+    named in full). This week's day bars left the history list (the goal card shows the week; past weeks keep theirs),
+    so the calendar comes up into the first screen.
 
 ## 8. Feedback events
 
@@ -8698,7 +8709,7 @@ DE *du* („Linke Seite“, „Seiten im Wechsel“, „Seitenwechsel“, „Die
 | `combo.shareThis` | Share this session |
 
 ### 9.58 Train and Create (3.5)
-Keys `tab.create`, `tr.*` and `cr.*` (the 3.5 group at the end of `js/i18n/en.js`). The words are §7.64's. FR *tu*
+Keys `tab.create`, `tr.*` and `cr.*` (the 3.5 group at the end of `js/i18n/en.js`); 3.5.1 `kit.unset` and `pg.*`. The words are §7.64's. FR *tu*
 (« Créer », « Démarrer », « Tes enchaînements », « Modèles à copier »), DE *du* („Erstellen“, „Loslegen“, „Deine
 Kombi-Trainings“, „Vorlagen zum Kopieren“).
 
@@ -8714,6 +8725,16 @@ Kombi-Trainings“, „Vorlagen zum Kopieren“).
 | `cr.copyAria` | Copy {name} into your workouts |
 | `cr.newOutdoor` | Outdoor workout |
 | `cr.newOutdoorSub` | A walk, run or ride outside, in steps |
+| `kit.unset` | Say what you have |
+| `pg.streaks` | Streaks: {days} · {weeks} |
+| `pg.records` | Records |
+| `pg.fitness` | Fitness |
+| `pg.heart` | Heart |
+| `pg.strength` | Strength |
+| `pg.outdoor` | Outside |
+| `pg.challenges` | Challenges |
+| `pg.badges` | Badges |
+| `pg.year` | Year |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

@@ -10,6 +10,7 @@ import createView from '../js/ui/views/create.js';
 import workoutsView, { SECTIONS, viewModule, workoutsRoute } from '../js/ui/views/workouts.js';
 import { WHATS_NEW_RELEASE } from '../js/ui/whats-new.js';
 import { weekModel } from '../js/ui/views/ride-home.js';
+import { statLinks } from '../js/ui/views/history.js';   // 3.5.1 (G1) the stats grid
 import { RELEASES } from '../js/ui/release-log.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -97,8 +98,59 @@ test('copy 3.5: the group at the end of each dictionary, word for word in UX §9
   assert.match(ux, /\n### 7\.64 Train and Create: starting and making \(3\.5, ARCHITECTURE §10 D51\)/);
   assert.match(ux, /\*\*3\.5 \(§7\.64, ARCHITECTURE §10 D51\): four tabs — Train · Create · Progress · Settings;\*\*/);
   assert.match(read('docs/ARCHITECTURE.md'), /- \*\*D51 Train and Create \(3\.5\)\.\*\*/);
-  assert.deepEqual(RELEASES[0], { v: '3.5.0', day: '2026-12-09', lines: 3 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.5.0'), { v: '3.5.0', day: '2026-12-09', lines: 3 });
   for (const d of [EN, FR, DE]) for (const n of [1, 2, 3]) assert.equal(typeof d[`rel.r350.${n}`], 'string');
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.5\.0';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.5\.0';/);
+});
+
+// ---- 3.5.1 (K1, G1): the Strength page's equipment line, Progress's goal card and stats grid -------------------------
+
+test('3.5.1 sources: the equipment line and the pill (K1); the goal card\'s pencil and streaks, the grid, the bars (G1)', () => {
+  const w = read('js/ui/views/workouts.js');
+  assert.doesNotMatch(w, /kitCard\(/, 'the first-visit card no longer on the Strength page');
+  assert.equal(w.match(/kind === 'strength' && this\.kitLine\(\)|kind === 'strength' \? this\.kitLine\(\) : null/g).length, 2,
+    'the line on the Strength page, on Train and on Create');
+  assert.match(w, /title: t\('wt\.menu\.equipment'\), sub: equipmentAnswered\(equipment\) \? equipmentRowValue\(equipment\) : t\('kit\.unset'\),/);
+  assert.equal(w.match(/this\.sectionHead\('(?:train\.ready|cr\.models)', 'wt-ready', this\.onlyMinePill\(\)\)/g).length, 2);
+  const p = read('js/ui/views/progress.js');
+  assert.match(p, /export const SUMMARY_CARDS = Object\.freeze\(\['ftpSuggest', 'goal'\]\);/);
+  assert.match(p, /records: Object\.freeze\(\['records', 'streaks', 'totals'\]\),/, 'the streak cards, with the bests, on Records');
+  assert.match(p, /'aria-label': t\('prog\.goal\.edit'\),\n\s+dataset: \{ fk: 'goal-edit' \}/);
+  assert.match(p, /t\('pg\.streaks', \{ days, weeks: t\('unit\.weeks', \{ n: st\.weeks \}\) \}\)/);
+  const hist = read('js/ui/views/history.js');
+  assert.match(hist, /const bars = counted && titleKey !== 'hist\.week\.this' && h\('div', \{ class: 'wkbars'/);
+  assert.match(hist, /h\('div', \{ class: 'prog-grid' \}, statLinks\(this\.rides\)\.map/);
+});
+
+test('3.5.1 the stats grid: each link its icon and one word, every one named in full', () => {
+  const links = statLinks([{ id: 'r', kind: 'ride', startedAt: 1, summary: { movingSec: 600 } },
+    { id: 's', kind: 'strength', startedAt: 2, strength: { workout: { id: 'st-core-10' } } },
+    { id: 'o', kind: 'outdoor', startedAt: 3, outdoor: { sport: 'run' } }]);
+  assert.deepEqual(links.map((l) => [l.id, l.icon, l.short]), [['records', 'trophy', 'pg.records'],
+    ['fitness', 'activity', 'pg.fitness'], ['heart', 'heart', 'pg.heart'], ['strength', 'dumbbell', 'pg.strength'],
+    ['outdoor', 'route', 'pg.outdoor'], ['challenges', 'flag', 'pg.challenges'], ['badges', 'medal', 'pg.badges'],
+    ['year', 'calendar', 'pg.year']]);
+  for (const l of links) for (const d of [EN, FR, DE]) assert.equal(typeof d[l.short], 'string', l.short);
+  assert.deepEqual(links.map((l) => FR[l.short]), ['Records', 'Forme', 'Cœur', 'Renfo', 'Dehors', 'Défis', 'Badges', 'Année']);
+});
+
+test('copy 3.5.1: its group after 3.5\'s, word for word in UX §9.58; §7.64 and D51 say it; the release', () => {
+  const en = read('js/i18n/en.js');
+  const from = en.indexOf('  // 3.5.1: the Strength page');
+  assert.ok(from > en.indexOf("'cr.newOutdoorSub'"), 'after 3.5\'s group');
+  const keys = Object.keys(EN).filter((k) => k === 'kit.unset' || k.startsWith('pg.'));
+  assert.equal(keys.length, 10);
+  const ux = read('docs/UX_SPEC.md');
+  const deck = ux.slice(ux.indexOf('\n### 9.58 '), ux.indexOf('\n### 9.40 '));
+  for (const k of keys) {
+    assert.ok(en.indexOf(`'${k}'`) > from, `${k} in the 3.5.1 group`);
+    for (const d of [FR, DE]) assert.equal(typeof d[k], 'string', k);
+    assert.ok(deck.includes(`| \`${k}\` | ${EN[k]} |`), `UX §9.58 has ${k}`);
+  }
+  assert.equal(FR['pg.streaks'], 'Séries\u00a0: {days} · {weeks}');
+  assert.match(ux, /\n- \*\*3\.5\.1 \(K1, G1\)\.\*\*/);
+  assert.match(read('docs/ARCHITECTURE.md'), /3\.5\.1 \(K1, G1\):/);
+  assert.deepEqual(RELEASES[0], { v: '3.5.1', day: '2026-12-09', lines: 2 });
+  for (const d of [EN, FR, DE]) for (const n of [1, 2]) assert.equal(typeof d[`rel.r351.${n}`], 'string');
+  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.5\.1';/);
+  assert.match(read('sw.js'), /const VERSION = '3\.5\.1';/);
 });

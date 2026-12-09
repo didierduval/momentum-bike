@@ -388,3 +388,27 @@ button.tr-today--next:active { background: var(--c-surface-2); }
 .tr-chip__play .ic { width: 14px; height: 14px; }
 .cr-head .page__actions { gap: 4px; }
 .cr-new .ic { width: 18px; height: 18px; }
+
+/* 3.5.1 (UX §7.64): K1 — the Strength page's My equipment line (2.0's "What do you have at home?" card) and "Only what
+   I have" as a pill beside the ready-made list's title; G1 — Progress's goal card with its pencil and the streaks as
+   one line, the stats links as a grid of icons with one word each. */
+.wt-onlypill { display: inline-flex; flex: none; }
+.wt-onlypill__btn { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px; font-size: 13px; }
+.wt-onlypill__btn .ic { width: 16px; height: 16px; }
+.goal__text { width: 100%; }
+.goal__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; width: 100%; }
+.goal__top .overline { padding-top: 6px; }
+.goal__edit { flex: none; width: 36px; height: 36px; margin: -4px -10px 0 0; }
+.goal__edit .ic { width: 18px; height: 18px; }
+.goal__streaks { display: inline-flex; align-items: center; gap: 4px; }
+.goal__streaks .ic { width: 15px; height: 15px; color: var(--c-brand-a); }
+.prog-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.prog-grid__item { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 0;
+  min-height: 68px; padding: 8px 2px; border: 1px solid var(--c-line); border-radius: var(--r-3); background: var(--c-surface-1);
+  color: var(--c-text-1); font: inherit; cursor: pointer; }
+.prog-grid__item:active { background: var(--c-surface-2); }
+.prog-grid__ic { width: 22px; height: 22px; color: var(--fam-cardio); }
+.prog-grid__item[data-fam="body"] .prog-grid__ic { color: var(--fam-body); }
+.prog-grid__label { max-width: 100%; font-size: 12px; font-weight: var(--fw-bold); line-height: 1.2; text-align: center;
+  overflow-wrap: normal; -webkit-hyphens: auto; hyphens: auto; }
+

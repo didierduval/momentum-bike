@@ -104,14 +104,15 @@ export function statLinks(records) {
   const strength = list.some((r) => isStrength(r));
   const outdoor = list.some((r) => isOutdoor(r));   // 3.1 Outside records
   return [
-    list.length > 0 && { id: 'records', href: '#/stats?only=records', label: 'stats.records' },
-    rides && { id: 'fitness', href: '#/stats?only=fitness', label: 'stats.fitness' },
-    rides && { id: 'heart', href: '#/stats?only=heart', label: 'stats.heart' },
-    strength && { id: 'strength', href: '#/stats?only=strength', label: 'stats.strength' },
-    outdoor && { id: 'outdoor', href: '#/stats?only=outdoor', label: 'stats.outdoor' },
-    { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges' },
-    { id: 'badges', href: '#/badges', label: 'stats.badges' },
-    { id: 'year', href: '#/year', label: 'stats.year' },
+    // 3.5.1 (G1): each with its icon and its one word for the grid (`label` stays its name)
+    list.length > 0 && { id: 'records', href: '#/stats?only=records', label: 'stats.records', icon: 'trophy', short: 'pg.records' },
+    rides && { id: 'fitness', href: '#/stats?only=fitness', label: 'stats.fitness', icon: 'activity', short: 'pg.fitness' },
+    rides && { id: 'heart', href: '#/stats?only=heart', label: 'stats.heart', icon: 'heart', short: 'pg.heart' },
+    strength && { id: 'strength', href: '#/stats?only=strength', label: 'stats.strength', icon: 'dumbbell', short: 'pg.strength' },
+    outdoor && { id: 'outdoor', href: '#/stats?only=outdoor', label: 'stats.outdoor', icon: 'route', short: 'pg.outdoor' },
+    { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges', icon: 'flag', short: 'pg.challenges' },
+    { id: 'badges', href: '#/badges', label: 'stats.badges', icon: 'medal', short: 'pg.badges' },
+    { id: 'year', href: '#/year', label: 'stats.year', icon: 'calendar', short: 'pg.year' },
   ].filter(Boolean);
 }
 
@@ -718,14 +719,16 @@ class HistoryView {
     return el;
   }
 
-  /** 3.0 (D46): the links to the detailed stats, the badges and the year. */
+  /** 3.0 (D46): the links to the detailed stats, the badges and the year; 3.5.1 (G1): a grid of icons, one word each
+   * (each button named in full). */
   statsRow() {
     const { h } = this;
     return h('section', { class: 'prog-stats', 'aria-labelledby': 'prog-stats-title' },
       h('h2', { class: 'overline', id: 'prog-stats-title' }, t('stats.more')),
-      h('div', { class: 'prog-stats__links' }, statLinks(this.rides).map((l) => h('button', { class: 'chip',
-        type: 'button', dataset: { fk: `stats-${l.id}` }, onClick: () => this.ctx.router.go(l.href) },
-      t(l.label), this.icon('chevron-right')))));
+      h('div', { class: 'prog-grid' }, statLinks(this.rides).map((l) => h('button', { class: 'prog-grid__item',
+        type: 'button', 'aria-label': t(l.label), dataset: { fk: `stats-${l.id}`, fam: l.id === 'strength' ? 'body' : null },
+        onClick: () => this.ctx.router.go(l.href) },
+      this.icon(l.icon, 'prog-grid__ic'), h('span', { class: 'prog-grid__label', 'aria-hidden': 'true' }, t(l.short))))));
   }
 
   emptyState(body, actions) {
@@ -868,7 +871,8 @@ class HistoryView {
         titleKey ? [t(titleKey), h('span', { class: 'wk__range' }, range)] : range,
         w.met && h('span', { class: 'badge badge--goal' }, t('hist.goal'))),
       counted && h('span', { class: 'wk__totals' }, weekTotalsText(w, units)));
-    const bars = counted && h('div', { class: 'wkbars', 'aria-hidden': 'true' }, w.days.map((d, i) => h('div', {
+    // 3.5.1 (G1): this week's bars went — the goal card at the top shows this week's days (past weeks keep theirs)
+    const bars = counted && titleKey !== 'hist.week.this' && h('div', { class: 'wkbars', 'aria-hidden': 'true' }, w.days.map((d, i) => h('div', {
       class: ['wkbars__col', d.today && 'is-today', d.future && 'is-future'],
     }, h('i', { class: 'wkbars__bar', style: { '--h': round3(d.h) } }), h('span', null, letters[i]))));
     const goal = counted && h('div', { class: 'wk__goal', style: { '--p': round3(w.share) }, role: 'img',

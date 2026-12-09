@@ -1512,4 +1512,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `#/edit/new?kind=strength&from=<id>`) on Create; `?section=outdoor` (SECTIONS) lists the outdoor workouts on
   Create. Last week's recap moved to Progress (`history.js`, `hub-cards.js` `place: 'progress'`). What's new: release
   '3.5', a slim line (`whats-new.js`). Fixes: `workout.js` no longer hands `false` to replaceChildren; `train.js`
-  shows `keepOn` only while the screen lock holds. UX §7.64, §9.58.
+  shows `keepOn` only while the screen lock holds. 3.5.1 (K1, G1): the Strength page's `kitLine()` (My equipment,
+  `equipmentRowValue`, its sheet) and `onlyMinePill()` replace 2.0's card and the switch row on the kind pages;
+  Progress's `SUMMARY_CARDS` = ftpSuggest, goal (the goal card carries a pencil and the streaks' line; `streaks` moved
+  to `STAT_SECTIONS.records`), `statLinks()` gives each link `icon` and `short` for the grid, and this week's `wkbars`
+  went. UX §7.64, §9.58.

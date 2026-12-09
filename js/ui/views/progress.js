@@ -36,11 +36,11 @@ import { paceText, paceUnit } from '../outdoor-format.js';
 import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the day strip's planned days
 
 /** 3.0 (D46): the cards at the top of the Progress tab, above the month and the list. */
-export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal', 'streaks']);
+export const SUMMARY_CARDS = Object.freeze(['ftpSuggest', 'goal']);   // 3.5.1 (G1): the streaks are the goal's line
 
 /** 3.0 (D46): the stats pages (#/stats?only=<section>) and their cards, in the 2.x page's order. */
 export const STAT_SECTIONS = Object.freeze({
-  records: Object.freeze(['records', 'totals']),
+  records: Object.freeze(['records', 'streaks', 'totals']),   // 3.5.1 (G1): the streak cards, with your bests
   fitness: Object.freeze(['ftpSuggest', 'load', 'minutes', 'curve', 'ftp']),
   heart: Object.freeze(['hrTrend']),
   strength: Object.freeze(['strength']),
@@ -497,17 +497,25 @@ class ProgressView {
       dataset: { metric: 'weeklyGoal', value: String(wp.minutes), unit: t('unit.min') },
     }, ring.el, h('div', { class: 'ring__center' }, h('b', null, String(wp.minutes)),
       h('span', null, t('week.ringCentre', { goal: wp.goal }))));
+    const st = streak(rides, now, { weeklyMinutes: settings.goals?.weeklyMinutes });   // 3.5.1 (G1)
+    const days = t('unit.days', { n: st.days });
     return h('section', { class: 'card goal' }, ringEl,
-      h('div', null,
-        h('span', { class: 'overline' }, t('prog.goal.over', { pct: goalPct(wp.pct, wp.met) })),
+      h('div', { class: 'goal__text' },
+        // 3.5.1 (G1): "Edit goal" is a pencil at the top line's end
+        h('span', { class: 'goal__top' },
+          h('span', { class: 'overline' }, t('prog.goal.over', { pct: goalPct(wp.pct, wp.met) })),
+          h('button', { class: 'icon-btn goal__edit', type: 'button', 'aria-label': t('prog.goal.edit'),
+            dataset: { fk: 'goal-edit' }, onClick: () => this.openGoalEditor() }, this.icon('edit'))),
         h('span', { class: 'goal__big' }, wp.met ? t('week.done', { value: wp.minutes, goal: wp.goal })
           : t('prog.goal.big', { value: wp.remaining })),
         h('span', { class: 'goal__sub' }, wp.met ? t('week.doneSub', { n: wp.daysLeft })
           : t('prog.goal.sub', { n: wp.daysLeft, perDay: wp.perDay })),
         sl && h('span', { class: 'goal__sub', tabindex: 0, dataset: { metric: 'counting', value: fmtInt(sl.days),
           unit: t('week.strength.unit', { n: fmtInt(sl.goal) }) } }, sl.text),   // a long-press: How workouts count
-        h('button', { class: 'btn btn--ghost btn--sm', type: 'button', onClick: () => this.openGoalEditor() },
-          this.icon('edit'), t('prog.goal.edit'))),
+        // 3.5.1 (G1): the two streak cards as one line (the cards, with your bests, moved to Records and totals)
+        h('span', { class: 'goal__sub goal__streaks', tabindex: 0, dataset: { metric: 'streak',
+          value: fmtInt(st.days), unit: countParts(days, st.days).unit } },
+        this.icon('flame'), t('pg.streaks', { days, weeks: t('unit.weeks', { n: st.weeks }) }))),
       h('div', { class: 'daystrip', 'aria-hidden': 'true' }, wp.days.map((d, i) => h('span', {
         class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout',
           !d.done && planned.has(d.date) && 'is-planned'] }, letters[i]))));

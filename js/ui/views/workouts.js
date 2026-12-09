@@ -42,8 +42,8 @@ import { library as bikeLibraryOf, workoutGoal } from '../../core/workouts.js';
 import { isFull } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
-import { dismissKitToast, kitCard, readUiMemory, writeUiMemory } from '../whats-new.js';
-import { openEquipmentSheet } from '../equipment-sheet.js';
+import { dismissKitToast, readUiMemory, writeUiMemory } from '../whats-new.js';
+import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';
 import { openMyExercises } from '../my-exercise-sheet.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
 import { openMyWorkouts } from '../workout-editor.js';
@@ -685,6 +685,7 @@ class WorkoutsView {
       const full = isFull(this.lib()?.workouts ?? []);
       this.body.replaceChildren(...[
         ...this.kindHead(kind),
+        kind === 'strength' && this.kitLine(),   // 3.5.1 (K1): My equipment, one line
         h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-yours' },
           this.sectionHead('train.yours', 'wt-yours'),
           ownRows.length > 0 ? h('div', { class: 'list' }, ownRows.map((r) => this.editItem(r)))
@@ -693,16 +694,15 @@ class WorkoutsView {
             : h('button', { class: 'btn btn--ghost btn--block wt-new', type: 'button', dataset: { fk: 'new-workout' },
               onClick: () => this.newStrength() }, this.icon('plus'), t('sed.newWorkout'))),
         h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-ready' },
-          this.sectionHead('cr.models', 'wt-ready'),
-          this.onlyMineRow(),
+          this.sectionHead('cr.models', 'wt-ready', this.onlyMinePill()),
           readyRows.length > 0 ? h('div', { class: 'list' }, readyRows.map((r) => this.modelItem(r, full)))
             : h('p', { class: 'wt-empty' }, t('equipSheet.noneFits'))),
       ].filter(Boolean));
       return;
     }
-    // "What do you have at home?" (2.0), on the Strength page since 3.0 (it was the tab's first card)
-    const kit = kind === 'strength'
-      ? kitCard(ctx, { onClose: () => this.page.querySelector('[data-fk="exc-menu"]')?.focus?.() }) : null;
+    // "What do you have at home?" (2.0), on the Strength page since 3.0 (it was the tab's first card); 3.5.1 (K1): one
+    // line — My equipment and what it holds, its sheet on a tap
+    const kit = kind === 'strength' ? this.kitLine() : null;
     // 3.5 (D51): Train — ▶ on every row; yours only once there are some, nothing to make here (Create's)
     this.body.replaceChildren(...[
       ...this.kindHead(kind),
@@ -711,11 +711,38 @@ class WorkoutsView {
         this.sectionHead('train.yours', 'wt-yours'),
         h('div', { class: 'list' }, ownRows.map((r) => this.strengthItem(r)))),
       h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-ready' },
-        this.sectionHead('train.ready', 'wt-ready'),
-        this.onlyMineRow(),
+        this.sectionHead('train.ready', 'wt-ready', this.onlyMinePill()),
         readyRows.length > 0 ? h('div', { class: 'list' }, readyRows.map((r) => this.strengthItem(r, { withTag: true })))
           : h('p', { class: 'wt-empty' }, t('equipSheet.noneFits'))),
     ].filter(Boolean));
+  }
+
+  /**
+   * 3.5.1 (K1, UX §7.64): My equipment as one line on the Strength page — what it holds ("Body weight only", "3 bands ·
+   * 4 dumbbells"), or "Say what you have" before an answer; a tap opens its sheet (2.0's card asked it in full).
+   */
+  kitLine() {
+    const { h } = this;
+    const equipment = this.lib()?.equipment ?? null;
+    return h('div', { class: 'list wt-kitline' }, this.navRow({ fk: 'kit-line',
+      lead: h('span', { class: 'wt-thumb wt-thumb--icon', 'aria-hidden': 'true', dataset: { fam: 'body' } },
+        this.icon('dumbbell')),
+      title: t('wt.menu.equipment'), sub: equipmentAnswered(equipment) ? equipmentRowValue(equipment) : t('kit.unset'),
+      onClick: () => this.track(openEquipmentSheet(this.ctx)) }));
+  }
+
+  /** 3.5.1 (K1): "Only what I have" as a pill beside the ready-made list's title (2.1's row with its lead line). */
+  onlyMinePill() {
+    const { h } = this;
+    const on = this.onlyMine();
+    return h('span', { class: 'wt-onlypill' },
+      h('button', { class: 'chip wt-onlypill__btn', type: 'button', 'aria-pressed': String(on),
+        'aria-describedby': 'wt-only-sub', dataset: { fk: 'only-mine' }, onClick: () => {
+          writeUiMemory({ onlyMine: !this.onlyMine() });
+          this.renderInPlace();
+          this.page.querySelector('[data-fk="only-mine"]')?.focus?.({ preventScroll: true });
+        } }, on && this.icon('check'), t('equipSheet.onlyMine')),
+      h('span', { class: 'u-sr', id: 'wt-only-sub' }, t('equipSheet.onlyMineSub')));
   }
 
   /** 3.5 (D51): one of your workouts on Create — it opens in the editor. */
