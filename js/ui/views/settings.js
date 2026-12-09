@@ -24,7 +24,7 @@ import { updateRowModel } from '../../core/app-update.js';   // 2.3.5: Check for
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
-  ACCENT_KEY, LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageFromBirthYear,
+  ACCENT_KEY, LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageOn,
   mergeSettings,
 } from '../../core/settings.js';
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
@@ -35,6 +35,9 @@ import {
 import { resolveSources } from '../../ride/sources.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
 import { parseBackup, writeRestoredLibrary } from '../../data/db.js';
+import { writeRestoredWeights } from '../../data/weight-store.js';
+import { birthValueText, feetInchesText, heightWords, openBirthDateSheet, openWeighInSheet,
+  parseFeetInches } from '../weight-sheets.js';   // D54 weight control: Profile's Weight, Height, Date of birth
 import { CARD_KV, backupCopy, backupReminder, readCardMemory } from '../home-cards.js';
 import {
   choiceGroup, debounced, fieldError, numStepper, numberField, parseClockText, segControl, snapValue, stepperText,
@@ -97,7 +100,8 @@ export const SECTION_ALIASES = Object.freeze({
 });
 
 /** The `open` values of 1.x links (the value sheets they open) and the page each opens on. */
-export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals' });
+export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals',
+  height: 'profile' });   // D54: ?open=height (the weight page's BMI card); ?open=age opens the date of birth
 
 /** At most this many rows on a page (PLAN §5). */
 export const MAX_PAGE_ROWS = 11;
@@ -244,11 +248,12 @@ export function heightFromView(value, units = 'metric') {
 }
 
 /**
- * Height for a row value: "175 cm", "69 in".
+ * Height for a row value: "175 cm"; D54: "5 ft 10 in" in imperial.
  * @param {number} cm
  * @param {'metric'|'imperial'} [units]
  */
 export function heightText(cm, units = 'metric') {
+  if (units === 'imperial') return heightWords(heightFromView(heightView(cm, units).value, units), units);
   const v = heightView(cm, units);
   return `${stepperText(v.value)} ${v.unit}`;
 }
@@ -303,7 +308,8 @@ export function hubSummaries(s, deps = HUB_DEPS) {
   const nowYear = isNum(s?.nowYear) ? s.nowYear : new Date(now).getFullYear();
   const records = Array.isArray(s?.records) ? s.records : null;
   const p = set.profile;
-  const age = ageFromBirthYear(p.birthYear, nowYear);
+  // D54: the exact age from the date of birth (a year-only `nowYear` keeps the birth-year rule)
+  const age = isNum(s?.nowYear) && !isNum(s?.now) ? ageOn(p, nowYear) : ageOn(p, now);
   const goal = set.goals.strengthDays;
   let goalOn = false;
   try {
@@ -469,14 +475,14 @@ export function ftpValueText(profile) {
 /**
  * Max-heart-rate row value: "190 bpm", "182 bpm · from age" or "Not set".
  * @param {object} profile
- * @param {number} [nowYear]
+ * @param {number} [when] a time (ms; D54: the exact age from the date of birth) or a year
  * @returns {string}
  */
-export function maxHrValueText(profile, nowYear) {
-  const n = effectiveMaxHr(profile, nowYear);
+export function maxHrValueText(profile, when) {
+  const n = effectiveMaxHr(profile, when);
   if (n === null) return t('common.notSet');
   const v = `${fmtInt(n)} ${t('unit.bpm')}`;
-  return maxHrSource(profile, nowYear) === 'age' ? `${v} · ${t('dq.from.age')}` : v;
+  return maxHrSource(profile, when) === 'age' ? `${v} · ${t('dq.from.age')}` : v;
 }
 
 /**
@@ -816,7 +822,6 @@ function createSettings(root, ctx, params, deps) {
   let removeBanner = null;
 
   const S = () => ctx.settings;
-  const nowYear = () => new Date().getFullYear();
   const rideActive = () => RIDE_ACTIVE.has(ctx.recorder?.state);
   const later = (fn, ms) => {
     const id = setTimeout(() => {
@@ -1122,34 +1127,27 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
-  const openWeightSheet = () => {
-    const units = S().units;
-    const v = weightView(S().profile.weightKg, units);
-    openStepperSheet({
-      title: t('set.you.weight'), lead: t('set.you.weight.help'), ...v,
-      onSave: (val) => save({ profile: { weightKg: weightFromView(val, units) } }),
-    });
-  };
+  // D54: the weight is a weigh-in — it goes into the weight log, whose latest entry is the profile weight
+  const openWeightSheet = () => openWeighInSheet(ctx, { openSheet });
 
-  /** 2.1 (PLAN §5): Profile › Height gives the existing profile.heightCm a row (cm, or inches in imperial). */
+  /**
+   * 2.1 (PLAN §5): Profile › Height gives the existing profile.heightCm a row (cm, or inches in imperial). D54: in
+   * imperial the stepper shows feet and inches ("5 ft 10 in") and reads "5'10", "5 10" or a number of inches.
+   */
   const openHeightSheet = () => {
     const units = S().units;
     const v = heightView(S().profile.heightCm, units);
+    const feet = units === 'imperial'
+      ? { unit: '', format: (val) => feetInchesText(val), parse: (text, lim) => parseFeetInches(text, lim), inputmode: 'text' }
+      : {};
     openStepperSheet({
-      title: t('set.you.height'), lead: t('set.you.height.help'), ...v,
+      title: t('set.you.height'), lead: t('set.you.height.help'), ...v, ...feet,
       onSave: (val) => save({ profile: { heightCm: heightFromView(val, units) } }),
     });
   };
 
-  const openAgeSheet = () => {
-    const p = S().profile;
-    const age = ageFromBirthYear(p.birthYear, nowYear());
-    openStepperSheet({
-      title: t('set.you.age'), lead: t('set.you.age.help'), value: age ?? 45, ...LIMITS.age,
-      onSave: (val) => save({ profile: { birthYear: nowYear() - val } }),
-      clear: p.birthYear === null ? null : { label: t('common.notSet'), onClear: () => save({ profile: { birthYear: null } }) },
-    });
-  };
+  // D54: Profile › Date of birth (the exact age; the year follows the date)
+  const openAgeSheet = () => openBirthDateSheet(ctx, { save, openSheet });
 
   const openRestHrSheet = () => {
     const p = S().profile;
@@ -1253,7 +1251,7 @@ function createSettings(root, ctx, params, deps) {
 
   const openMaxHrSheet = () => {
     const p = S().profile;
-    const fromAge = effectiveMaxHr({ ...p, maxHr: null }, nowYear());
+    const fromAge = effectiveMaxHr({ ...p, maxHr: null }, Date.now());
     const saver = debounced((v) => save({ profile: { maxHr: v } }));
     const field = numberField({ label: t('set.you.maxHr'), value: p.maxHr ?? fromAge ?? 180, limits: LIMITS.maxHr,
       onValid: (v) => saver.push(v) });
@@ -1714,6 +1712,7 @@ function createSettings(root, ctx, params, deps) {
         const before = mode === 'replace' ? [] : await ctx.db.rides.list().catch(() => null);
         const res = await ctx.db.importBackup(text, { mode });
         await restoreLibrary(ctx, res, mode);   // 2.0: importBackup returns the file's library and never writes it
+        await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, the same way
         const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings, res.exportedAt) : null;
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });
@@ -2056,9 +2055,10 @@ function createSettings(root, ctx, params, deps) {
       sub: t('set.you.weight.help'), value: weightText(S().profile.weightKg, units()) }) }),
     height: () => navRow({ onClick: openHeightSheet, render: () => ({ title: t('set.you.height'),
       sub: t('set.you.height.help'), value: heightText(S().profile.heightCm, units()) }) }),
-    age: () => navRow({ onClick: openAgeSheet, render: () => {
-      const age = ageFromBirthYear(S().profile.birthYear, nowYear());
-      return { title: t('set.you.age'), sub: t('set.you.age.help'), value: age === null ? t('common.notSet') : String(age) };
+    age: () => navRow({ onClick: openAgeSheet, render: () => {   // D54: the date of birth, its age in the note
+      const age = ageOn(S().profile, Date.now());
+      return { title: t('set.you.born'), sub: t('set.you.born.help'), value: birthValueText(S().profile),
+        note: age === null ? null : t('wgt.born.age', { n: age }) };
     } }),
     sex: () => segRow({ title: t('set.you.sex'),
       options: [{ value: 'female', label: t('set.you.sex.female') }, { value: 'male', label: t('set.you.sex.male') },
@@ -2066,7 +2066,7 @@ function createSettings(root, ctx, params, deps) {
       render: () => ({ value: S().profile.sex ?? 'none', sub: t('set.you.sex.help') }),
       onPick: (v) => save({ profile: { sex: v === 'none' ? null : v } }) }),
     maxHr: () => navRow({ onClick: openMaxHrSheet, render: () => ({ title: t('set.you.maxHr'),
-      sub: t('set.you.maxHr.help'), value: maxHrValueText(S().profile, nowYear()) }) }),
+      sub: t('set.you.maxHr.help'), value: maxHrValueText(S().profile, Date.now()) }) }),
     restHr: () => navRow({ onClick: openRestHrSheet, render: () => {
       const r = S().profile.restHr;
       return { title: t('set.you.restHr'), sub: t('set.you.restHr.help'),
@@ -2460,7 +2460,8 @@ function createSettings(root, ctx, params, deps) {
   // Deep links (settingsRoute): ?open=ftp | weight | age | weekly opens that sheet over its page; ?open=workouts
   // goes to the Workouts tab's My workouts (1.3's row moved there in 2.1).
   if (route.redirect) later(() => ctx.router.go(route.redirect, { replace: true }), 0);
-  const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet }[route.open];
+  const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet,
+    height: openHeightSheet }[route.open];
   if (opener) later(opener, 0);
   // Back from a page: its row on the hub takes the focus again (after app.js focuses the view), scrolled into sight
   // when it sits below the fold (a short window such as 412 × 430, landscape)

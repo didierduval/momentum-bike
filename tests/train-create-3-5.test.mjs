@@ -130,9 +130,10 @@ test('3.5.1 the stats grid: each link its icon and one word, every one named in 
   assert.deepEqual(links.map((l) => [l.id, l.icon, l.short]), [['records', 'trophy', 'pg.records'],
     ['fitness', 'activity', 'pg.fitness'], ['heart', 'heart', 'pg.heart'], ['strength', 'dumbbell', 'pg.strength'],
     ['outdoor', 'route', 'pg.outdoor'], ['challenges', 'flag', 'pg.challenges'], ['badges', 'medal', 'pg.badges'],
-    ['year', 'calendar', 'pg.year']]);
+    ['year', 'calendar', 'pg.year'], ['weight', 'weight', 'wgt.short']]);   // D54: the weight page
   for (const l of links) for (const d of [EN, FR, DE]) assert.equal(typeof d[l.short], 'string', l.short);
-  assert.deepEqual(links.map((l) => FR[l.short]), ['Records', 'Forme', 'Cœur', 'Renfo', 'Dehors', 'Défis', 'Badges', 'Année']);
+  assert.deepEqual(links.map((l) => FR[l.short]), ['Records', 'Forme', 'Cœur', 'Renfo', 'Dehors', 'Défis', 'Badges', 'Année',
+    'Poids']);
 });
 
 test('copy 3.5.1: its group after 3.5\'s, word for word in UX §9.58; §7.64 and D51 say it; the release', () => {

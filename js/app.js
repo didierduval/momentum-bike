@@ -24,6 +24,8 @@ import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
 import { goalSec, isRide } from './core/activity.js';
 import { LIBRARY_KV, LIBRARY_LIMITS, LIBRARY_VERSION, validateLibrary } from './core/library.js';
+import { profileWeightFromLog } from './core/weight.js';   // D54 weight control: the latest weigh-in is the weight
+import { createWeightStore } from './data/weight-store.js';
 import {
   ACCENT_KEY, OPTIONS, THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme,
 } from './core/settings.js';
@@ -101,7 +103,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'combo',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
   'outdoor',   // 2.13.0 a walk, run or ride outside, #/outdoor (UX §7.53, D43)
   'stats',   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
-  'create']);   // 3.5 (D51): the Create tab, #/create — everything you make or change
+  'create',   // 3.5 (D51): the Create tab, #/create — everything you make or change
+  'weight']);   // D54 weight control, #/weight (UX §7.67): a sub-page of Progress
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -124,6 +127,7 @@ const VIEW_MODULES = Object.freeze({
   combo: './ui/views/combo.js',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
   outdoor: './ui/views/outdoor.js',   // 2.13.0 outdoor recording, #/outdoor (UX §7.53, D43)
   create: './ui/views/create.js',   // 3.5 (D51): the Create tab — views/workouts.js in its "make" mode
+  weight: './ui/views/weight.js',   // D54 weight control (UX §7.67): a Progress sub-page
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -134,7 +138,8 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'badges', 'year',   // 1.4 badges, year in review (#/year)
   'workouts', 'train',   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
   'outdoor',   // 2.13.0 outdoor recording (D43)
-  'create']);   // 3.5 (D51) the Create tab
+  'create',   // 3.5 (D51) the Create tab
+  'weight']);   // D54 weight control (#/weight)
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
   ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress', settings: '#/settings',
@@ -150,6 +155,7 @@ const TAB_OF = Object.freeze({
   combo: '#/create',   // 2.4.2 a session
   outdoor: null,   // 2.13.0 outdoor recording: no tab (the bar is hidden there)
   create: '#/create',   // 3.5 (D51) the Create tab and its pages
+  weight: '#/progress',   // D54 weight control: the Progress tab stays current on its sub-page
 });
 /**
  * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39, 3.0 D46, 3.5 D51): Train · Create · Progress · Settings.
@@ -367,6 +373,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
+  if (r?.route === 'weight') return '#/progress';   // D54 weight control
   // 3.5 (D51): your plans, your sessions, a challenge and Create's pages → Create
   if (r?.route === 'challenge' || r?.route === 'myplan' || r?.route === 'combo') return '#/create';
   if (r?.route === 'create' && Object.keys(r.query ?? {}).length) return '#/create';   // a page of Create → Create
@@ -1567,6 +1574,7 @@ async function start() {
     for (const name of Object.keys(LAZY_MODULES)) loadModule(name);
     await loadLastFinished();
     await ctx.library.load();   // 2.0 (D33): kv 'library' before the router (the Workouts tab, the player's equipment)
+    await ctx.weights.load();   // D54: the weight log (its event sets the profile weight from the latest weigh-in)
     await refreshRecords();
     cleanSavedGripHr();   // 1.2 (D19): in the background, once per saved grip ride
     repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
@@ -1630,6 +1638,8 @@ function build(db, settings) {
   strengthCues = new StrengthCues({ now: strengthNow });
   away = strengthPlumbing({ engine: strength, cues: strengthCues, now: strengthNow });
   const library = createLibraryStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
+  // D54 weight control: the weight log (kv 'weights'), its own store; its 'weights' event sets the profile weight
+  const weights = createWeightStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
   feedback.configure({ getSettings });
   ctx = {
     settings,
@@ -1699,6 +1709,7 @@ function build(db, settings) {
     // 2.0 (D33, D35, D36): the strength engine, the library, the live activity; ctx.train below (it reads ctx)
     strength,
     library,
+    weights,   // D54: ctx.weights — get(), load(), update(fn); the weight page and Settings › Profile › Weight
     activity: () => liveKind(),
   };
   // 3.3 (D49): planById() and the plan rides find your own training plans and bike workouts, always the current lists
@@ -1907,7 +1918,13 @@ function wire() {
     if (p?.restored === true || p?.reason === 'restore') {
       repairStrength();
       ctx.library.load();
+      ctx.weights.load();   // D54: read again after the restored settings, so the latest weigh-in sets the weight
     }
+  });
+  // D54 weight control: the latest weigh-in is the profile weight (calories, W/kg); an empty log changes nothing
+  ev.on('weights', (p) => {
+    const kg = profileWeightFromLog(p?.weights, ctx.settings?.profile?.weightKg);
+    if (kg !== null) saveSettings({ profile: { weightKg: kg } });
   });
   ev.on('ride-deleted', (p) => {
     // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)

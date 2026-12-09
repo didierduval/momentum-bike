@@ -11,7 +11,7 @@
 // gets `outdoor.workout` { id, name, steps, log } (each step's time and distance; the last one cut short at Finish).
 
 import { OutdoorRecorder } from '../outdoor/outdoor-recorder.js';
-import { ageFromBirthYear, effectiveHrZoneMethod, effectiveMaxHr } from '../core/settings.js';
+import { ageOn, effectiveHrZoneMethod, effectiveMaxHr } from '../core/settings.js';
 import {
   advanceSteps, startSteps, stepNow, targetState, validateOutdoorWorkout,
 } from '../core/outdoor-workouts.js';
@@ -128,7 +128,7 @@ function emit() {
 
 function profileOf(ctx) {
   const p = ctx?.settings?.profile ?? {};
-  return { weightKg: p.weightKg, age: ageFromBirthYear(p.birthYear), sex: p.sex ?? null, heightCm: p.heightCm };
+  return { weightKg: p.weightKg, age: ageOn(p), sex: p.sex ?? null, heightCm: p.heightCm };
 }
 
 // ---- GPS ----------------------------------------------------------------------------------------------------------

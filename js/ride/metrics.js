@@ -10,7 +10,7 @@ import {
 } from './power-model.js';
 import { BEST_WINDOWS, isDemoRide, rpeLoad } from './insights.js';
 import { GRIP_CLEAN_VERSION, cleanGripHr, gripCleanLevel } from './grip-hr.js';
-import { ageFromBirthYear, effectiveFtp, effectiveMaxHr, maxHrSource } from '../core/settings.js';
+import { ageOn, effectiveFtp, effectiveMaxHr, maxHrSource } from '../core/settings.js';
 import { isRide } from '../core/activity.js';   // 2.0 (D32): recalculation and the grip clean-up touch rides only
 
 export * from './power-model.js';
@@ -690,17 +690,17 @@ export function summarize(streams, profile = {}, extras = {}) {
  */
 function profileFromSettings(settings, startedAt) {
   const p = settings?.profile ?? {};
-  const year = isNum(startedAt) ? new Date(startedAt).getFullYear() : undefined;
+  const when = isNum(startedAt) ? startedAt : undefined;   // D54: the age on the ride's day
   const ftp = effectiveFtp(p);
   return {
     ftp: ftp?.watts ?? null,
     ftpProvisional: ftp?.provisional === true,
     weightKg: posNum(p.weightKg),
-    maxHr: effectiveMaxHr(p, year),
+    maxHr: effectiveMaxHr(p, when),
     restHr: posNum(p.restHr),
     hrZoneMethod: p.hrZoneMethod,
-    maxHrSource: maxHrSource(p, year),
-    age: ageFromBirthYear(p.birthYear, year),
+    maxHrSource: maxHrSource(p, when),
+    age: ageOn(p, when),
     sex: p.sex ?? null,
     heightCm: posNum(p.heightCm),
   };

@@ -35,12 +35,14 @@ const V2_DEFAULTS = {
   profile: {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null, maxHr: null, restHr: null, hrZoneMethod: 'max',
+    birthDate: null, lifestyle: 'sit',   // weight control (D54): the date of birth, everyday life
   },
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
     race: null,   // 1.4 race your past self (D24; tests/ghost.test.mjs races it)
     strengthDays: 2,   // 2.1 strength days a week (PLAN §3.8, D38)
     week: [null, null, null, null, null, null, null],   // 2.4 My week (CONTRACT_CHANGES §1.8)
+    weight: null, weighIn: { days: [], time: '07:30' },   // weight control (D54): the goal weight, the weigh-in reminder
   },
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false,
     lapRace: 'off', lapNext: null, raceView: 'track' },   // 2.10.0 race a lap (tests/rides-2-10.test.mjs); 2.14.1 the next ride's laps
@@ -99,9 +101,12 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     profile: {
       name: 'Alex', weightKg: 78.5, heightCm: 181, birthYear: 1981, sex: 'female', ftp: 175,
       ftpSource: 'suggested', ftpSetAt: 1_764_000_000_000, maxHr: 182, restHr: 52, hrZoneMethod: 'hrr',
+      birthDate: '1981-03-14', lifestyle: 'mixed',   // weight control (D54)
     },
     goals: {
       weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 },
+      weight: { kg: 72.5, by: 'date', date: '2027-03-01', rateKg: null, fromKg: 78.5, fromAt: 1_764_000_000_000 },
+      weighIn: { days: ['MO', 'TH'], time: '06:45' },
       reminders: { days: ['MO', 'WE', 'FR'], time: '07:30' },
       race: { rideId: 'r1764000000000', distanceM: 16093.44 },
       strengthDays: 3,

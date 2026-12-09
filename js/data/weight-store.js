@@ -1,0 +1,86 @@
+// The weight log's store (UX §7.67, ARCHITECTURE §10 D54): kv 'weights' through js/data/db.js's kv, the way ctx.library
+// keeps kv 'library' (js/app.js createLibraryStore). load() reads and validates it (at start-up, after a restore or
+// Delete all); get() is that validated copy, read-only; update(fn) is a serialized read-modify-write — the stored
+// record read again, fn(copy) returns the next record (or changes the copy), which is validated, stamped (v, updatedAt),
+// written, then emitted as 'weights' { weights, prev } (js/app.js then sets the profile weight from the latest
+// weigh-in). A log saved by a newer Momentum is never written (err.code 'readonly'). Cloud sync (3.10) registers this
+// store at merge: its entries sync one by one by id. Browser-free: tests pass a fake kv.
+
+import { WEIGHT_KV, WEIGHT_VERSION, restoredWeights, validateWeights } from '../core/weight.js';
+
+/**
+ * @param {{ kv: { get: (key: string, fallback: any) => Promise<any>, set: (key: string, value: any) => Promise<any> },
+ *   emit?: (type: string, payload: object) => void, now?: () => number }} deps
+ * @returns {{ get(): object, load(): Promise<object>, update(fn: (rec: object) => object|void): Promise<object> }}
+ */
+export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) {
+  let rec = validateWeights(null);
+  let chain = Promise.resolve();
+  const queue = (job) => {
+    const run = chain.then(job);
+    chain = run.catch(() => {});
+    return run;
+  };
+  const reread = async () => {
+    try {
+      rec = validateWeights(await kv.get(WEIGHT_KV, null));
+    } catch (err) {
+      console.warn('[weights] not readable', err);
+    }
+    return rec;
+  };
+  return {
+    get: () => rec,
+    load: () => queue(async () => {
+      const prev = rec;
+      const next = await reread();
+      if (next !== prev) {
+        try {
+          emit('weights', { weights: next, prev });
+        } catch (err) {
+          console.error('[weights] event failed', err);
+        }
+      }
+      return next;
+    }),
+    update: (fn) => queue(async () => {
+      await reread();
+      if (rec.readOnly === true) throw Object.assign(new Error('the weight log was saved by a newer Momentum'),
+        { code: 'readonly' });
+      const draft = structuredClone(rec);
+      const out = await fn(draft);
+      const next = validateWeights({ ...(out && typeof out === 'object' ? out : draft), v: WEIGHT_VERSION,
+        updatedAt: now() });
+      await kv.set(WEIGHT_KV, next);
+      const prev = rec;
+      rec = next;
+      try {
+        emit('weights', { weights: next, prev });
+      } catch (err) {
+        console.error('[weights] event failed', err);
+      }
+      return next;
+    }),
+  };
+}
+
+/**
+ * Write the weight log a restore leaves on this phone (Settings › Restore, History's restore), through the store
+ * (ctx.weights): restoredWeights() decides; a file without a log, or a newer log on either side, writes nothing. A
+ * failed write is logged and answers null: the restored records stand.
+ * @param {{ get?: () => unknown, update?: (fn: (cur: unknown) => unknown) => unknown }|null|undefined} store
+ * @param {unknown} incoming importBackup()'s `weights`
+ * @param {'merge'|'replace'} mode
+ * @returns {Promise<object|null>} the log written, or null
+ */
+export async function writeRestoredWeights(store, incoming, mode) {
+  if (typeof store?.get !== 'function' || typeof store?.update !== 'function' || !incoming) return null;
+  try {
+    const next = restoredWeights(store.get(), incoming, mode);
+    if (!next) return null;
+    return await store.update(() => next);
+  } catch (err) {
+    console.warn('[weights] the backup\'s weight log was not restored', err);
+    return null;
+  }
+}

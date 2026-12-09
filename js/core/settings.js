@@ -1,7 +1,9 @@
 // Settings v2: frozen defaults, validation + v1 → v2 migration (mergeSettings), ride-goal validation, the
 // derived profile helpers (effective FTP / max HR), the theme resolution (1.2), the scenic video settings (1.5) and
 // the strength workout options (2.0: `strength`, `display.figures`; additive, SETTINGS_VERSION stays 2, PLAN §3.8) and
-// the strength-days goal (2.1: `goals.strengthDays`, additive too).
+// the strength-days goal (2.1: `goals.strengthDays`, additive too). Weight control (UX §7.67, ARCHITECTURE §10 D54):
+// the date of birth (`profile.birthDate`; `birthYear` follows it), `profile.lifestyle`, `goals.weight` and
+// `goals.weighIn` — additive as well; ageOn() is the one age rule.
 // Pure: no DOM, no storage — app.js persists the object through js/data/db.js (kv 'settings').
 // Rules: docs/CONTRACT_CHANGES.md §1 (defaults, validation table, goal shape, migration, helpers) and
 // docs/ARCHITECTURE.md §10 D1 (provisional FTP). mergeSettings() never throws and never returns NaN.
@@ -47,6 +49,9 @@ export const DEFAULT_SETTINGS = deepFreeze({
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null,
     maxHr: null, restHr: null, hrZoneMethod: 'max',
+    // weight control (D54): the date of birth 'YYYY-MM-DD' (null: only the year is known, or nothing; a 1.x–3.x
+    // birthYear is never given a day), and the everyday activity behind the daily energy estimate
+    birthDate: null, lifestyle: 'sit',
   },
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null },
@@ -56,6 +61,10 @@ export const DEFAULT_SETTINGS = deepFreeze({
     // 2.4.0 My week: Monday first, each day null or an item; 2.4.1 moves it once into a plan of kv 'library'.plans
     // (js/core/my-plans.js weekToPlan) and clears it
     week: [null, null, null, null, null, null, null],
+    // weight control (D54): the goal weight (null, or validateWeightGoal's shape) and the weigh-in reminder last sent
+    // to a calendar (as `reminders`)
+    weight: null,
+    weighIn: { days: [], time: '07:30' },
   },
   // 2.10.0: lapRace 'off' | 'last' | 'fastest' — the lap in progress races the last or the fastest lap of the ride
   ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off', lapNext: null, raceView: 'track' },
@@ -118,6 +127,8 @@ export const LIMITS = deepFreeze({
   // 2.0 strength (PLAN §3.8): the default rests, 0:00–5:00 in 15 s steps (an item's own rest may go to 10:00)
   restSetSec: { min: 0, max: 300, step: 15 },
   adjustSec: { min: 1, max: 60, step: 1 },          // 3.6 strength.adjustSec: the player's − and + (s)
+  waistCm: { min: 40, max: 200 },                  // weight control (D54): a waist measurement
+  weightRateKg: { min: 0.1, max: 1.5 },            // weight control: a goal's pace, kg a week
   restMoveSec: { min: 0, max: 300, step: 15 },
 });
 
@@ -138,6 +149,8 @@ export const OPTIONS = deepFreeze({
   zoneColors: ['standard', 'cb'],                  // display.zoneColors (1.5, D31): Standard · Colour-blind friendly
   accent: ['sunset', 'ocean', 'violet', 'mint', 'lime', 'graphite'],   // display.accent (3.7, D53), in Settings order
   sex: ['male', 'female'],
+  lifestyle: ['sit', 'mixed', 'feet'],             // profile.lifestyle (D54): mostly sitting · some · on your feet
+  weightGoalBy: ['date', 'rate'],                  // goals.weight.by (D54): by a date, or at a pace
   ftpSource: ['user', 'suggested'],
   hrZoneMethod: ['max', 'hrr'],
   goalType: ['free', 'time', 'distance', 'kcal', 'zone', 'workout'],
@@ -200,6 +213,7 @@ export function patchSettings(current, patch, opts) {
     const merged = mergeDeep(deepClone(asObject(current)), p);
     if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'ride')) merged.goals.ride = deepClone(p.goals.ride);
     if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'race')) merged.goals.race = deepClone(p.goals.race);
+    if (isPlainObject(p.goals) && Object.hasOwn(p.goals, 'weight')) merged.goals.weight = deepClone(p.goals.weight);
     if (isPlainObject(p.ride) && Object.hasOwn(p.ride, 'lapNext')) merged.ride.lapNext = deepClone(p.ride.lapNext);   // one value
     if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
       merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
@@ -242,11 +256,15 @@ function buildProfile(p, nowYear) {
   const D = DEFAULT_SETTINGS.profile;
   const ftp = intOrNull(p.ftp, LIMITS.ftp);
   const years = { min: nowYear - LIMITS.age.max, max: nowYear - LIMITS.age.min };
+  const birthDate = birthDateOrNull(p.birthDate, years);
   return {
     name: cleanName(p.name),
     weightKg: clampOr(p.weightKg, LIMITS.weightKg, D.weightKg),
     heightCm: clampOr(p.heightCm, LIMITS.heightCm, D.heightCm),
-    birthYear: intOrNull(p.birthYear, years),
+    // D54: a date of birth sets the year; without one the year stands alone (never given a day)
+    birthYear: birthDate ? Number(birthDate.slice(0, 4)) : intOrNull(p.birthYear, years),
+    birthDate,
+    lifestyle: oneOf(p.lifestyle, OPTIONS.lifestyle, D.lifestyle),
     sex: oneOf(p.sex, OPTIONS.sex, null),
     ftp,
     ftpSource: ftp === null ? null : oneOf(p.ftpSource, OPTIONS.ftpSource, null),   // no FTP → no source
@@ -267,7 +285,65 @@ function buildGoals(g, units) {
     // 2.1 (PLAN §3.8): a whole number of days 0–7 (rounded first, like the other integer settings); else the default
     strengthDays: intOrNull(g.strengthDays, LIMITS.strengthDays) ?? D.strengthDays,
     week: validateWeek(g.week),   // 2.4 My week
+    weight: validateWeightGoal(g.weight),   // D54 weight control
+    weighIn: validateReminders(g.weighIn, D.weighIn.time),
   };
+}
+
+/**
+ * A date of birth 'YYYY-MM-DD' (D54): a real calendar date whose year lies in `years` (the birth-year range, ages
+ * 10–100), else null. Never throws.
+ * @param {unknown} v
+ * @param {{ min: number, max: number }} years
+ * @returns {string|null}
+ */
+export function birthDateOrNull(v, years) {
+  const d = parseIsoDate(v);
+  if (!d || d.y < years.min || d.y > years.max) return null;
+  return v;
+}
+
+/**
+ * A plain calendar date 'YYYY-MM-DD' as numbers, or null when it is not one (a 30 February, another shape).
+ * @param {unknown} v
+ * @returns {{ y: number, m: number, d: number }|null}
+ */
+export function parseIsoDate(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const y = Number(v.slice(0, 4));
+  const m = Number(v.slice(5, 7));
+  const d = Number(v.slice(8, 10));
+  const at = new Date(Date.UTC(y, m - 1, d));
+  if (at.getUTCFullYear() !== y || at.getUTCMonth() !== m - 1 || at.getUTCDate() !== d) return null;
+  return { y, m, d };
+}
+
+/**
+ * Validate `goals.weight` (D54): `{ kg, by: 'date', date: 'YYYY-MM-DD', rateKg: null, fromKg, fromAt }` or
+ * `{ kg, by: 'rate', date: null, rateKg, fromKg, fromAt }` — the goal weight (30–250 kg), reached by a date or at a pace
+ * (0.1–1.5 kg a week), and where it started (the weight and the time the goal was set, for its progress bar; null
+ * when unknown). Anything else is null (no goal). Never throws.
+ * @param {unknown} goal
+ * @returns {{ kg: number, by: 'date'|'rate', date: string|null, rateKg: number|null, fromKg: number|null,
+ *   fromAt: number|null }|null}
+ */
+export function validateWeightGoal(goal) {
+  try {
+    if (!isPlainObject(goal) || !isNum(goal.kg)) return null;
+    const lim = LIMITS.weightKg;
+    if (goal.kg < lim.min || goal.kg > lim.max) return null;
+    const by = oneOf(goal.by, OPTIONS.weightGoalBy, null);
+    const date = by === 'date' ? (parseIsoDate(goal.date) ? goal.date : null) : null;
+    const rate = by === 'rate' && isNum(goal.rateKg) ? goal.rateKg : null;
+    const rateLim = LIMITS.weightRateKg;
+    if (!by || (by === 'date' && !date) || (by === 'rate' && (rate === null || rate < rateLim.min - EPS
+      || rate > rateLim.max + EPS))) return null;
+    const fromKg = isNum(goal.fromKg) && goal.fromKg >= lim.min && goal.fromKg <= lim.max ? goal.fromKg : null;
+    return { kg: Math.round(goal.kg * 1000) / 1000, by, date, rateKg: rate === null ? null : Math.round(rate * 1000) / 1000,
+      fromKg, fromAt: epochOrNull(goal.fromAt) };
+  } catch {
+    return null;
+  }
 }
 
 const WEEK_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -342,20 +418,22 @@ export function validateRace(race) {
 /**
  * Validate `goals.reminders` (UX §7.21, ARCHITECTURE §10 D17): the chosen weekdays as BYDAY codes in Monday-first
  * order, each once (unknown values dropped; not an array → none), and the time as 'HH:MM' (anything else → 18:00).
- * No days means the reminders are off. Never throws.
+ * No days means the reminders are off. Never throws. D54: `goals.weighIn` (the weigh-in reminder) has the same shape,
+ * with 07:30 as its fallback time.
  * @param {unknown} reminders
+ * @param {string} [fallbackTime] the time when `reminders` has none
  * @returns {{ days: string[], time: string }}
  */
-export function validateReminders(reminders) {
+export function validateReminders(reminders, fallbackTime = DEFAULT_SETTINGS.goals.reminders.time) {
   try {
     const r = asObject(reminders);
     const chosen = new Set(Array.isArray(r.days) ? r.days : []);
     return {
       days: OPTIONS.reminderDays.filter((d) => chosen.has(d)),
-      time: reminderTime(r.time) ?? DEFAULT_SETTINGS.goals.reminders.time,
+      time: reminderTime(r.time) ?? fallbackTime,
     };
   } catch {
-    return deepClone(DEFAULT_SETTINGS.goals.reminders);
+    return { days: [], time: fallbackTime };
   }
 }
 
@@ -612,6 +690,28 @@ export function effectiveFtp(profile) {
 }
 
 /**
+ * The one age rule (D54): the age on a day, from the date of birth when the profile has one (a birthday later in
+ * that year not reached yet), else from the birth year alone (that year minus the birth year: the day is unknown).
+ * `when` is a time (ms since 1970, local calendar) or, as the 1.x–3.x helpers took it, a calendar year — a year
+ * gives the birth-year age even with a date of birth (the day of that year is not known).
+ * @param {object|null|undefined} profile settings.profile (birthDate, birthYear)
+ * @param {number} [when] ms, or a year (< 10 000); default now
+ * @returns {number|null} null when unknown or not born yet
+ */
+export function ageOn(profile, when = Date.now()) {
+  const p = asObject(profile);
+  if (!isNum(when)) return null;
+  if (when < 10000) return ageFromBirthYear(p.birthYear, when);
+  const at = new Date(when);
+  const born = parseIsoDate(p.birthDate);
+  if (!born) return ageFromBirthYear(p.birthYear, at.getFullYear());
+  const m = at.getMonth() + 1;
+  const before = m < born.m || (m === born.m && at.getDate() < born.d);
+  const age = at.getFullYear() - born.y - (before ? 1 : 0);
+  return age >= 0 ? age : null;
+}
+
+/**
  * Age from a birth year (birthday unknown, so simply nowYear − birthYear).
  * @param {number|null} birthYear
  * @param {number} [nowYear] defaults to the current year
@@ -638,26 +738,26 @@ export function activityOn(settings, kind) {
 /**
  * Max heart rate to compute with: the rider's own, else Tanaka round(208 − 0.7 × age).
  * @param {object|null|undefined} profile
- * @param {number} [nowYear] defaults to the current year
+ * @param {number} [when] a time (ms) or a year, as ageOn(); default now
  * @returns {number|null} null when neither max HR nor birth year is known
  */
-export function effectiveMaxHr(profile, nowYear = currentYear()) {
+export function effectiveMaxHr(profile, when = Date.now()) {
   const p = asObject(profile);
   if (isNum(p.maxHr) && p.maxHr > 0) return Math.round(p.maxHr);
-  const age = ageFromBirthYear(p.birthYear, nowYear);
+  const age = ageOn(p, when);
   return age === null ? null : Math.round(208 - 0.7 * age);
 }
 
 /**
  * Where effectiveMaxHr() comes from, for the "max HR 182 (from age)" copy.
  * @param {object|null|undefined} profile
- * @param {number} [nowYear]
+ * @param {number} [when] a time (ms) or a year, as ageOn()
  * @returns {'user'|'age'|null}
  */
-export function maxHrSource(profile, nowYear = currentYear()) {
+export function maxHrSource(profile, when = Date.now()) {
   const p = asObject(profile);
   if (isNum(p.maxHr) && p.maxHr > 0) return 'user';
-  return ageFromBirthYear(p.birthYear, nowYear) === null ? null : 'age';
+  return ageOn(p, when) === null ? null : 'age';
 }
 
 /**

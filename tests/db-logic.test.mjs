@@ -186,7 +186,7 @@ test('validateBackup: idempotent, and round-trips exported backups', () => {
     settings: { version: 2 }, rides: [ride(1000)], streams: new Map([['r1000', streamsOf(5)]]), exportedAt: 99,
   });
   const back = parseBackup(toBackupText(built));
-  assert.deepEqual(back, { ...built, invalid: 0, library: null });   // 2.0: no library in the file → null
+  assert.deepEqual(back, { ...built, invalid: 0, library: null, weights: null });   // 2.0: no library → null (D54: no log)
 });
 
 // ---- mergeBackup --------------------------------------------------------------------------------
@@ -585,7 +585,7 @@ test('exportBackup: momentum schema 2 with settings, rides and streams keyed by 
   const restored = setup();
   const result = await restored.db.importBackup(toBackupText(backup), { mode: 'merge' });
   assert.deepEqual(result, { added: 2, skipped: 0, invalid: 0, settings: { version: 2, units: 'imperial' },
-    exportedAt: 1234, library: null });
+    exportedAt: 1234, library: null, weights: null });
   assert.deepEqual(await restored.db.streams.get('r1000'), streamsOf());
 });
 
@@ -595,7 +595,7 @@ test('importBackup merge: keeps local rides, adds missing ones in one strict tra
   const before = idb.log.length;
   const result = await db.importBackup(backupObj({ rides: [ride(1000), ride(2000), null] }));
   assert.deepEqual(result, { added: 1, skipped: 1, invalid: 1, settings: { version: 2, units: 'metric' },
-    exportedAt: 1700000000000, library: null });
+    exportedAt: 1700000000000, library: null, weights: null });
   assert.equal(idb.log.length - before, 1);
   assert.deepEqual(lastTx(idb), { stores: ['rides', 'streams'], mode: 'readwrite', durability: 'strict' });
   assert.equal((await db.rides.get('r1000')).name, 'Local');
@@ -724,7 +724,7 @@ test('importBackup: a ride dated past 2200 (or past the Date range) is counted i
   const odd = ride(3000, { endedAt: 'soon' });
   const result = await db.importBackup(JSON.stringify(backupObj({ rides: [...late, ride(2000), odd] })), { mode: 'replace' });
   assert.deepEqual(result, { added: 2, skipped: 0, invalid: 3, settings: { version: 2, units: 'metric' },
-    exportedAt: 1700000000000, library: null });
+    exportedAt: 1700000000000, library: null, weights: null });
   assert.deepEqual([...stored(idb, 'rides').keys()].sort(), ['r2000', 'r3000']);
   assert.equal((await db.rides.get('r3000')).endedAt, null, 'an unusable end time is cleared, the ride kept');
   assert.deepEqual((await db.rides.list()).map((r) => r.id), ['r3000', 'r2000']);
