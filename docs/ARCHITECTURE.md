@@ -1546,5 +1546,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   step; Delete all removes it); charts.js redraws on `data-accent` as on `data-theme`. 3.7.1: the share pictures follow both —
   `pictureColors({ theme, accent })` (js/ui/ride-picture-layout.js; PICTURE_COLORS stays the dark Sunset default,
   PICTURE_COLORS_LIGHT the light tokens) from `<html data-theme>` and `data-accent` at share time; the layouts read
-  the palette through `withPictureColors()`, the renderer takes it as an argument. General's hub line names the units and the language instead of
+  the palette through `withPictureColors()`, the renderer takes it as an argument.
+  3.7.2: the zone palette too — `zones: 'cb'` (from `<html data-zones>`) swaps the power and heart-rate fills for the
+  colour-blind ones of that theme. General's hub line names the units and the language instead of
   the theme. 69 rows. UX §7.66, §9.60.

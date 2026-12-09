@@ -85,26 +85,41 @@ const PICTURE_ACCENTS = Object.freeze({
   graphite: Object.freeze([['#F3F5F9', '#A8AFBD', '#E3E7EE', '#0A0C10'], ['#4A5263', '#11141B', '#2B303B', '#FFFFFF']]),
 });
 
+/** 3.7.2: the colour-blind friendly zone fills (UX §7.35, css/app.css 1c) — dark, then light. */
+const PICTURE_ZONES_CB = Object.freeze([
+  Object.freeze({ power: Object.freeze(['#8F9399', '#3F87D5', '#33CFA8', '#FCE115', '#E1903F', '#D6465A', '#A88AF3']),
+    hr: Object.freeze(['#8F9399', '#3F87D5', '#33CFA8', '#E1903F', '#D6465A']) }),
+  Object.freeze({ power: Object.freeze(['#848A93', '#2D5AB1', '#009C7E', '#B48400', '#9C4503', '#ED4E66', '#9C6CF0']),
+    hr: Object.freeze(['#848A93', '#2D5AB1', '#009C7E', '#9C4503', '#ED4E66']) }),
+]);
+
 const triplet = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
 
 /**
  * 3.7.1 (UX §7.32, §7.66): the picture's palette for the look the app shows — the dark or the light tokens, with the
- * accent's two stops, its words and the words on its gradient (the washes come from the stops). The dark Sunset is
- * PICTURE_COLORS itself; an unknown theme or accent falls back to the dark one and Sunset.
- * @param {{ theme?: string, accent?: string }} [look]
+ * accent's two stops, its words and the words on its gradient (the washes come from the stops); 3.7.2 and its zone
+ * colours ('cb': the colour-blind friendly fills of that theme). The dark Sunset with the standard zones is
+ * PICTURE_COLORS itself; an unknown theme, accent or zone palette falls back to dark, Sunset and standard.
+ * @param {{ theme?: string, accent?: string, zones?: string }} [look]
  * @returns {typeof PICTURE_COLORS}
  */
-export function pictureColors({ theme = 'dark', accent = 'sunset' } = {}) {
+export function pictureColors({ theme = 'dark', accent = 'sunset', zones = 'standard' } = {}) {
   const light = theme === 'light';
   const base = light ? PICTURE_COLORS_LIGHT : PICTURE_COLORS;
   const own = Object.hasOwn(PICTURE_ACCENTS, accent) ? PICTURE_ACCENTS[accent][light ? 1 : 0] : null;
-  if (!own) return base;
-  const [brandA, brandB, brandText, onBrand] = own;
-  return Object.freeze({
-    ...base, brandA, brandB, brandText, onBrand,
-    glowB: `rgb(${triplet(brandB)} / ${light ? '.12' : '.16'})`,
-    glowA: `rgb(${triplet(brandA)} / ${light ? '.08' : '.10'})`,
-  });
+  const cb = zones === 'cb' ? PICTURE_ZONES_CB[light ? 1 : 0] : null;
+  if (!own && !cb) return base;
+  const out = { ...base };
+  if (own) {
+    const [brandA, brandB, brandText, onBrand] = own;
+    Object.assign(out, {
+      brandA, brandB, brandText, onBrand,
+      glowB: `rgb(${triplet(brandB)} / ${light ? '.12' : '.16'})`,
+      glowA: `rgb(${triplet(brandA)} / ${light ? '.08' : '.10'})`,
+    });
+  }
+  if (cb) Object.assign(out, { power: cb.power, hr: cb.hr });
+  return Object.freeze(out);
 }
 
 /** 3.7.1: a palette as pictureColors() makes them. */

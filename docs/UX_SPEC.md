@@ -4702,6 +4702,9 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
   `data-accent`: the light tokens of §2.1.1 in the light theme (its washes at 12 % and 8 %, the columns without zones
   at 70 % of text-2, which keeps 3:1 on white), with the accent's two stops, its words and the words on its gradient.
   Every one of the twelve looks passes the checks below (the test computes them); the table prints the dark Sunset.
+- **3.7.2: and its zone colours.** With Zone colours on Colour-blind friendly (§7.35), the power columns, the zone bar
+  and their legend take the colour-blind fills of the theme shown (`zones`, from `<html data-zones>`); no text sits on
+  a fill there, and every fill keeps 3:1 on the card. Twenty-four looks now, all through the same checks.
 - **One look: the dark theme (1.4–3.7.0).** The picture always uses the dark tokens of §2.1, whatever theme the app shows: it is
   made for other people, Momentum can't know the theme of the chat it lands in, a near-black card with the sunset
   reads well on light and dark chat backgrounds alike and matches the app icon and splash, and the same ride always
@@ -4996,6 +4999,9 @@ Notes: the inner number pill's text sits on the fill itself (its outline is deco
 rows cover it. The zone-bar marker keeps its 2 px surface-1 halo, so it stands out on deep and bright fills alike; in
 the light theme the text-1 marker also meets every dark-text fill at ≥ 3:1 on its own. **Decorative (exempt)** as in
 §2.3: the unlit zone-bar segments (28 % tints of these fills), card hairlines, chart grid lines.
+
+3.7.2: shared pictures (§7.32) take these fills too while Colour-blind friendly is on — their power columns, zone bar
+and legend, in the theme the app shows.
 
 ### 7.34 Scenic video rides (1.5, ARCHITECTURE §10 D30; Ride home §5.1.5–5.1.6, live §5.2.9, 5.2.11)
 The rider asked for "a YouTube cycling video that speeds up and slows down with your pedalling" — knowing it "needs

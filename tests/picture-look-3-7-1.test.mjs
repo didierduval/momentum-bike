@@ -159,7 +159,8 @@ test('3.7.1 wiring: both ways a picture is made pass the look; the renderer draw
 });
 
 test('3.7.1: the release, its line in three languages, the docs, the versions', () => {
-  assert.deepEqual(RELEASES[0], { v: '3.7.1', day: '2026-12-09', lines: 1 });
+  // 3.7.2 came after: the newest release's test pins RELEASES[0] and the versions
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.7.1'), { v: '3.7.1', day: '2026-12-09', lines: 1 });
   for (const d of [EN, FR, DE]) {
     assert.equal(typeof d['rel.r371.1'], 'string');
     assert.equal(d['rel.r371.2'], undefined);
@@ -169,6 +170,4 @@ test('3.7.1: the release, its line in three languages, the docs, the versions', 
   assert.match(ux, /\n- \*\*3\.7\.1: the look the app shows\.\*\* /);
   assert.match(ux, /\n- \*\*One look: the dark theme \(1\.4–3\.7\.0\)\.\*\* /);
   assert.match(read('docs/ARCHITECTURE.md'), /3\.7\.1: the share pictures follow both —/);
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.7\.1';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.7\.1';/);
 });

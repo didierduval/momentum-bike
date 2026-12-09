@@ -41,8 +41,8 @@ export function shareListPicture(ctx, makeModel, env = {}) {
 }
 
 /**
- * 3.7.1 (UX §7.32): the palette of the look the app shows — <html data-theme> (Match phone already resolved) and
- * data-accent, else the accent setting; a document without them gives the dark Sunset.
+ * 3.7.1 (UX §7.32): the palette of the look the app shows — <html data-theme> (Match phone already resolved),
+ * data-accent and (3.7.2) data-zones, else the settings; a document without them gives the dark Sunset.
  * @param {object} [ctx]
  * @param {Document} [doc]
  * @returns {typeof PICTURE_COLORS}
@@ -50,7 +50,8 @@ export function shareListPicture(ctx, makeModel, env = {}) {
 export function pictureColorsFor(ctx, doc = globalThis.document) {
   const set = doc?.documentElement?.dataset ?? {};
   return pictureColors({ theme: set.theme === 'light' ? 'light' : 'dark',
-    accent: set.accent || ctx?.settings?.display?.accent || 'sunset' });
+    accent: set.accent || ctx?.settings?.display?.accent || 'sunset',
+    zones: (set.zones || ctx?.settings?.display?.zoneColors) === 'cb' ? 'cb' : 'standard' });
 }
 
 async function sharePicture(ctx, makeModel, layout, env) {

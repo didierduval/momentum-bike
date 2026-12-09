@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r372.1': 'Les images partagées prennent aussi tes couleurs des zones : avec « Adapté au daltonisme », leurs zones de puissance et de fréquence cardiaque utilisent cette palette.',
   'rel.r371.1': 'Les images partagées (sortie, course, séance, classement d’un défi) prennent maintenant ton apparence : thème clair ou sombre, et ta couleur d’accent.',
   'rel.r370.1': 'Réglages › Apparence (nouveau) : choisis une couleur d’accent — Soleil couchant, Océan, Violet, Menthe, Citron vert ou Graphite — pour les boutons, les anneaux, l’onglet choisi et les mises en avant, en thème clair comme sombre.',
   'rel.r370.2': 'Thème et Couleurs des zones ont quitté Général pour Apparence.',
