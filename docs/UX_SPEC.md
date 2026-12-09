@@ -6121,6 +6121,10 @@ rider choose how many seconds they move.
 - **− and + buttons** (`strength.adjustSec`, 1–60 s, 15 by default) sets the seconds both the rest's and the timed
   set's buttons move: a row of the Workout options sheet (a − · value · + stepper, saved at each step) and of
   Settings › Strength (§5.7, a stepper sheet). The buttons say it: "−10 s", "+10 s", "10 seconds less".
+- **3.6.1.** The resume sheets (a ride's and a workout's) and Bike's "Last ride {day}" write today and yesterday in
+  lowercase in every language (`inlineDay` also knows `day.today` and `day.yesterday`), and French and German give the
+  day and time in parentheses, « Séance inachevée (aujourd’hui, 11:20) — … », „Unfertiges Workout (heute, 11:20) — …“,
+  where they said « du Aujourd’hui » and „vom Heute“. English keeps "from today, 11:20".
 
 ## 8. Feedback events
 

@@ -1441,7 +1441,7 @@ export const STRINGS = Object.freeze({
   'update.toast': 'Eine neue Version von Momentum ist bereit.',
   'update.reload': 'Neu laden',
   'recover.title': 'Weitermachen, wo du aufgehört hast?',
-  'recover.body': 'Unfertige Fahrt vom {day}, {clock} — {time} · {distance} · {kcal} kcal.',
+  'recover.body': 'Unfertige Fahrt ({day}, {clock}) — {time} · {distance} · {kcal} kcal.',
   'recover.resume': 'Fahrt fortsetzen',
   'recover.save': 'Fahrt speichern',
   'recover.discard': 'Verwerfen',
@@ -2191,7 +2191,7 @@ export const STRINGS = Object.freeze({
 
   // ── 2.0 · H5 Live plumbing (UX §9.23.1) ──
   'run.workout': 'Workout',
-  'run.recover.body': 'Unfertiges Workout vom {day}, {clock} — {name} · Übung {n} von {count} · {time}.',
+  'run.recover.body': 'Unfertiges Workout ({day}, {clock}) — {name} · Übung {n} von {count} · {time}.',
   'run.recover.resume': 'Workout fortsetzen',
   'run.recover.save': 'Workout speichern',
   'run.recover.discardConfirm': 'Dieses Workout verwerfen? Das lässt sich nicht rückgängig machen.',
@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r361.1': 'Heute und gestern stehen jetzt richtig im Fenster „Weitermachen, wo du aufgehört hast?“ („Unfertiges Workout (heute, 11:20)“ statt „vom Heute“) und in „Letzte Fahrt gestern“.',
   'rel.r360.1': 'Während eines Satzes auf Zeit ändern − und + seine Zeit wie in einer Pause: + gibt Sekunden dazu, − nimmt welche weg (oder beendet den Satz). Danach ändert „0:45 statt 0:30 für die nächsten Sätze?“ [Ja] die nächsten Sätze dieser Übung, auch noch in der Pause danach.',
   'rel.r360.2': 'Optionen › Kraft › Tasten − und + (auch in den Workout-Optionen) stellt ein, um wie viele Sekunden sie die Zeit ändern, von 1 bis 60 s (bisher 15 s), für Pausen und Sätze auf Zeit.',
   'rel.r352.1': 'Ein Satz auf Zeit zeigt Ziel und letztes Mal in einer Zeile unter dem Countdown („0:30 · letztes Mal 0:30“), und Erstellen › Neu › Übung öffnet sofort den Editor.',

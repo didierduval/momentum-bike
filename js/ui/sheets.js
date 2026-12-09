@@ -291,11 +291,13 @@ export function pressedChipId(goal, chips) {
 
 /**
  * "Today" / "Yesterday" from format.fmtDayLabel() inside a sentence ("Last ride yesterday"); dates stay as they are.
+ * 3.6.1: in the app's language too (« Aujourd’hui », „Gestern“ were left capitalised mid-sentence).
  * @param {string} label
  * @returns {string}
  */
 export function inlineDay(label) {
-  return label === 'Today' || label === 'Yesterday' ? label.toLowerCase() : label;
+  const days = ['Today', 'Yesterday', t('day.today'), t('day.yesterday')];
+  return days.includes(label) ? label.toLowerCase() : label;
 }
 
 /**

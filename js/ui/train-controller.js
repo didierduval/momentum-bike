@@ -103,9 +103,11 @@ export function exerciseProgress(steps, index = 0) {
   return { n: current === null ? count : order.indexOf(current) + 1, count };
 }
 
-/** "Today" / "Yesterday" from format.fmtDayLabel() inside a sentence (as js/ui/sheets.js inlineDay). */
+/** "Today" / "Yesterday" from format.fmtDayLabel() inside a sentence (as js/ui/sheets.js inlineDay; 3.6.1: in the
+ * app's language too). */
 function inlineDay(label) {
-  return label === 'Today' || label === 'Yesterday' ? label.toLowerCase() : label;
+  const days = ['Today', 'Yesterday', t('day.today'), t('day.yesterday')];
+  return days.includes(label) ? label.toLowerCase() : label;
 }
 
 /**

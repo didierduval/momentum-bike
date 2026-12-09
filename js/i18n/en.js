@@ -3107,6 +3107,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r361.1': 'Today and yesterday now read right in French and German on the resume sheet and in the Bike page’s “Last ride” line.',
   'rel.r360.1': 'During a timed set, − and + change its time as in a rest: + adds seconds, − takes some off (or ends the set). Then “0:45 instead of 0:30 for the next sets?” [Yes] changes the next sets of that exercise, also in the rest after it.',
   'rel.r360.2': 'Settings › Strength › − and + buttons (also in Workout options) sets how many seconds they move, from 1 to 60 s (15 s until now), in rests and timed sets.',
   'rel.r352.1': 'A timed set says its target and last time on one line under the countdown (“0:30 · last time 0:30”), and Create › New › Exercise opens the editor at once.',

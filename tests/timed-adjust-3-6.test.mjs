@@ -275,7 +275,8 @@ test('3.6 docs: UX §7.65 and §5.7, ARCHITECTURE D52, CONTRACT_CHANGES §1.1', 
 });
 
 test('3.6.0: the release, its two lines in three languages, the versions', () => {
-  assert.deepEqual(RELEASES[0], { v: '3.6.0', day: '2026-12-09', lines: 2 });
+  // 3.6.1 came after: the newest release's test pins RELEASES[0] and the versions
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.6.0'), { v: '3.6.0', day: '2026-12-09', lines: 2 });
   for (const d of [EN, FR, DE]) {
     for (const n of [1, 2]) assert.equal(typeof d[`rel.r360.${n}`], 'string', `rel.r360.${n}`);
     assert.equal(d['rel.r360.3'], undefined);
@@ -284,6 +285,4 @@ test('3.6.0: the release, its two lines in three languages, the versions', () =>
   assert.match(FR['rel.r360.2'], /^Réglages › Renfo › Boutons − et \+ \(aussi dans Options de séance\)/);
   assert.match(DE['rel.r360.2'], /^Optionen › Kraft › Tasten − und \+ \(auch in den Workout-Optionen\)/);
   assert.match(EN['rel.r360.2'], /^Settings › Strength › − and \+ buttons \(also in Workout options\)/);
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.6\.0';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.6\.0';/);
 });

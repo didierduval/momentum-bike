@@ -1441,7 +1441,7 @@ export const STRINGS = Object.freeze({
   'update.toast': 'Une nouvelle version de Momentum est prête.',
   'update.reload': 'Recharger',
   'recover.title': 'Reprendre là où tu t’étais arrêté ?',
-  'recover.body': 'Sortie inachevée du {day}, {clock} — {time} · {distance} · {kcal} kcal.',
+  'recover.body': 'Sortie inachevée ({day}, {clock}) — {time} · {distance} · {kcal} kcal.',
   'recover.resume': 'Reprendre la sortie',
   'recover.save': 'Enregistrer la sortie',
   'recover.discard': 'Supprimer',
@@ -2191,7 +2191,7 @@ export const STRINGS = Object.freeze({
 
   // ── 2.0 · H5 Live plumbing (UX §9.23.1) ──
   'run.workout': 'Séance',
-  'run.recover.body': 'Séance inachevée du {day}, {clock} — {name} · exercice {n} sur {count} · {time}.',
+  'run.recover.body': 'Séance inachevée ({day}, {clock}) — {name} · exercice {n} sur {count} · {time}.',
   'run.recover.resume': 'Reprendre la séance',
   'run.recover.save': 'Enregistrer la séance',
   'run.recover.discardConfirm': 'Supprimer cette séance ? C’est définitif.',
@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r361.1': 'Aujourd’hui et hier s’écrivent correctement sur la fenêtre « Reprendre là où tu t’étais arrêté ? » (« Séance inachevée (aujourd’hui, 11:20) » au lieu de « du Aujourd’hui ») et dans « Dernière sortie hier ».',
   'rel.r360.1': 'Pendant une série chronométrée, − et + changent son temps comme pendant un repos : + ajoute des secondes, − en retire (ou termine la série). Puis « 0:45 au lieu de 0:30 pour les séries suivantes ? » [Oui] change les séries suivantes de cet exercice, aussi pendant le repos qui suit.',
   'rel.r360.2': 'Réglages › Renfo › Boutons − et + (aussi dans Options de séance) règle de combien de secondes ils changent le temps, de 1 à 60 s (15 s jusqu’ici), pour les repos et les séries chronométrées.',
   'rel.r352.1': 'Une série chronométrée affiche son objectif et la dernière fois sur une ligne sous le chrono (« 0:30 · la dernière fois 0:30 »), et Créer › Nouveau › Exercice ouvre l’éditeur tout de suite.',
