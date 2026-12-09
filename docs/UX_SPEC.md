@@ -6290,7 +6290,7 @@ html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-
 :root[data-theme="light"] .swatch[data-accent="graphite"] { --sw-a: #4A5263; --sw-b: #11141B; --sw-on: #FFFFFF; }
 ```
 
-### 7.67 Machines: treadmill, rower, cross-trainer (stage 5, ARCHITECTURE §10 D54)
+### 7.69 Machines: treadmill, rower, cross-trainer (stage 5, ARCHITECTURE §10 D55)
 
 After the bike, the rider wanted machines: a treadmill first, then a rower. Train's START has a **Machines** tile (the
 cardio family, `i-treadmill`; Settings › General › Activities switches it off like any kind) that opens **#/machine**,
@@ -9017,10 +9017,10 @@ d’accent », « Soleil couchant »), DE *du* („Darstellung“, „Akze
 | `set.accent.lime` | Lime |
 | `set.accent.graphite` | Graphite |
 
-### 9.61 Machines (stage 5)
+### 9.63 Machines (stage 5)
 Keys `mach.*` (the stage 5 group of `js/i18n/en.js`, after the 2.13 O1 block), with `train.kind.machines` (§9.53)
 and `act.machines` (§9.55); the live notification names a machine session by its type (`mach.type.*`). The words are
-§7.67's; the outdoor keys the page shares (`out.k.*`, `out.chip.*`, `out.short.*`, Finish, Pause, Resume, the strap
+§7.69's; the outdoor keys the page shares (`out.k.*`, `out.chip.*`, `out.short.*`, Finish, Pause, Resume, the strap
 row) keep §9.48's words. FR *tu* (« Tapis », « Rameur », « Elliptique », « Commande du tapis »), DE *du* („Laufband“,
 „Rudergerät“, „Crosstrainer“, „Bandsteuerung“).
 

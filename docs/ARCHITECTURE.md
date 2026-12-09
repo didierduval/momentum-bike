@@ -85,13 +85,13 @@ js/ble/bike.js          BikeConnection (Web Bluetooth, protocol detection, contr
 js/ble/hrm.js           HeartRateMonitor (Web Bluetooth)
 js/ble/sim.js           SimulatedBike — same interface as BikeConnection (demo + tests)
 js/ble/hub.js           BikeHub — facade forwarding events/methods of the active source
-js/ble/machine.js       stage 5: MachineConnection — a treadmill, rower or cross-trainer over FTMS, a footpod over RSC (§10 D54)
-js/ble/ftms-control.js  stage 5: a machine's FTMS control point — Request Control once, one command at a time, Stop first (§10 D54)
-js/ble/sim-machines.js  stage 5: the demo machines — a fake Web Bluetooth that speaks real FTMS bytes (pure, §10 D54)
+js/ble/machine.js       stage 5: MachineConnection — a treadmill, rower or cross-trainer over FTMS, a footpod over RSC (§10 D55)
+js/ble/ftms-control.js  stage 5: a machine's FTMS control point — Request Control once, one command at a time, Stop first (§10 D55)
+js/ble/sim-machines.js  stage 5: the demo machines — a fake Web Bluetooth that speaks real FTMS bytes (pure, §10 D55)
 js/ble/protocols/rsc.js   stage 5: Running Speed and Cadence parser (pure)
-js/machine/machine-recorder.js  stage 5: a machine session's recorder — seconds, counters, splits, kcal, the record (pure, §10 D54)
+js/machine/machine-recorder.js  stage 5: a machine session's recorder — seconds, counters, splits, kcal, the record (pure, §10 D55)
 js/ui/machine-run.js    stage 5: the live machine session, belt control, wake lock, snapshot; views/machine.js,
-                        views/machine-detail.js and machine-format.js draw it (§10 D54)
+                        views/machine-detail.js and machine-format.js draw it (§10 D55)
 js/ride/recorder.js     RideRecorder state machine, 1 Hz sampling, auto start/pause, laps
 js/core/workouts.js     the workout model: steps, library, resolve, stepAt (pure, §10 D20)
 js/ride/workout-run.js  guided workouts' live engine: the run of a ride's workout, its lap plan (pure, §10 D20)
@@ -276,7 +276,7 @@ class BikeHub extends Emitter {
 ```
 Views only ever talk to `ctx.bike` (a BikeHub) — they never hold a raw source.
 
-Stage 5 (§10 D54): treadmills, rowers and cross-trainers are `MachineConnection`s (js/ble/machine.js, kind 'machine',
+Stage 5 (§10 D55): treadmills, rowers and cross-trainers are `MachineConnection`s (js/ble/machine.js, kind 'machine',
 on the same BleDevice base and its reconnect), held by js/ui/machine-run.js — never by the BikeHub. Their Readings carry
 `source: 'machine'` and, beyond the fields above, `incline` (%), `pace500` (s per 500 m), `strokes` (a counter).
 
@@ -1564,7 +1564,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   colour-blind ones of that theme. General's hub line names the units and the language instead of
   the theme. 69 rows. UX §7.66, §9.60.
 
-- **D54 Machines: treadmill, rower, cross-trainer (stage 5).** The rider wanted machines after the bike: a treadmill,
+- **D55 Machines: treadmill, rower, cross-trainer (stage 5).** The rider wanted machines after the bike: a treadmill,
   then a rower. **Generic by type, not by brand:** FTMS Treadmill Data 0x2ACD, Rower Data 0x2AD1 and Cross Trainer Data
   0x2ACE (js/ble/protocols/ftms.js `parseTreadmillData`, `parseRowerData`, `…ToReading`; a treadmill's pace field is
   one byte or two, decided by the frame's length; a rower's stroke rate is in halves), and for a treadmill without FTMS a
@@ -1608,7 +1608,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   service sends real frames every second (a treadmill program that runs until the app takes control, a rower's pieces,
   a cross-trainer's steps) and answers the control point as a treadmill does, so the demo walks the real parsers and
   the real control path. Train's Machines tile and Settings › General › Activities' "Machines" switch
-  (`activities.machines`, on by default). UX §7.67, §9.61.
+  (`activities.machines`, on by default). UX §7.69, §9.63.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -1757,7 +1757,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Feature | Chrome | Android app | How, or why not |
 |---|---|---|---|
 | Bluetooth bikes and straps | Web Bluetooth | bridge | js/native/bluetooth.js over Ble.kt (§11.2) |
-| Bluetooth machines (treadmill, rower, cross-trainer) | Web Bluetooth | bridge | the same path: the bridge passes every service the page asks for, so FTMS and RSC need nothing new (D54) |
+| Bluetooth machines (treadmill, rower, cross-trainer) | Web Bluetooth | bridge | the same path: the bridge passes every service the page asks for, so FTMS and RSC need nothing new (D55) |
 | Reconnect by itself | only with a Chrome flag | yes | Chrome keeps getDevices() and watchAdvertisements() behind chrome://flags; the app remembers the devices picked (§11.2) |
 | Save and open files | downloads | bridge | 768 KB pieces to Downloads; a calendar file opens the calendar (§11.3) |
 | Share | share sheet | bridge | app.share, files included |

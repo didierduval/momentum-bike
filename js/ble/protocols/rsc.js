@@ -1,5 +1,5 @@
 // Running Speed and Cadence (RSC, service 0x1814) measurement parser (pure, no browser APIs): a running footpod on a
-// treadmill without Bluetooth of its own (stage 5 machines, ARCHITECTURE §10 D54). RSC Measurement 0x2A53: flags uint8
+// treadmill without Bluetooth of its own (stage 5 machines, ARCHITECTURE §10 D55). RSC Measurement 0x2A53: flags uint8
 // (bit 0 stride length present, bit 1 total distance present, bit 2 running), speed uint16 1/256 m/s, cadence uint8
 // per minute, [stride length uint16 cm], [total distance uint32 dm]. Never throws: short input gives truncated: true.
 

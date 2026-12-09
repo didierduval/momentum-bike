@@ -1,4 +1,4 @@
-// A saved machine session (stage 5, UX §7.67, D54): #/ride/<id> and its summary #/ride/<id>?new=1 hand a machine
+// A saved machine session (stage 5, UX §7.69, D55): #/ride/<id> and its summary #/ride/<id>?new=1 hand a machine
 // record here (views/detail.js). The type and the time, the numbers of its type (a treadmill's speed, pace, climb and
 // incline; a rower's pace per 500 m, strokes and watts; a cross-trainer's steps a minute and watts; heart rate and
 // calories for all), the splits (a kilometre or a mile, 500 m on a rower) with the fastest marked, the machine and its

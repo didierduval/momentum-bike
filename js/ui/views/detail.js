@@ -24,7 +24,7 @@ import { badgeAchCards, badgeCelebration, rideBadgeWins } from '../badges.js';  
 import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-ride kind) have their own pages (D32)
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
 import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
-import { renderMachinePage } from './machine-detail.js';   // stage 5 treadmill, rower, cross-trainer (UX §7.67, D54)
+import { renderMachinePage } from './machine-detail.js';   // stage 5 treadmill, rower, cross-trainer (UX §7.69, D55)
 import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page (UX §7.56)
 import { mergeSavedLap, resplitSavedLaps, setSavedLapTrigger } from '../../ride/lap-edit.js';
@@ -797,7 +797,7 @@ class DetailView {
         { summary: this.isSummary, streams: sampleCount(streams) > 0 ? streams : null });
       return;
     }
-    if (ride.kind === 'machine') {   // stage 5: a machine session's page is views/machine-detail.js's (D54)
+    if (ride.kind === 'machine') {   // stage 5: a machine session's page is views/machine-detail.js's (D55)
       if (typeof this.offKind === 'function') this.offKind();
       this.offKind = renderMachinePage(this.root, ride, this.ctx, { summary: this.isSummary });
       return;

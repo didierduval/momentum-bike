@@ -1,4 +1,4 @@
-// Demo machines (stage 5, ARCHITECTURE §10 D54; pure, timers injectable): a treadmill, a rower and a cross-trainer
+// Demo machines (stage 5, ARCHITECTURE §10 D55; pure, timers injectable): a treadmill, a rower and a cross-trainer
 // behind a small fake of Web Bluetooth, so the demo runs the real path — js/ble/machine.js connects, discovers, reads
 // the FTMS feature and ranges, parses real Treadmill / Rower / Cross Trainer Data bytes once a second and drives the
 // belt through the real Control Point (Request Control, Start, Stop, Set Target Speed and Inclination, each answered

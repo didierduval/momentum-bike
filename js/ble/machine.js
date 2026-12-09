@@ -1,4 +1,4 @@
-// MachineConnection (stage 5, ARCHITECTURE §10 D54): a treadmill, rower or cross-trainer over Web Bluetooth — FTMS
+// MachineConnection (stage 5, ARCHITECTURE §10 D55): a treadmill, rower or cross-trainer over Web Bluetooth — FTMS
 // Treadmill Data 0x2ACD, Rower Data 0x2AD1, Cross Trainer Data 0x2ACE — or a running footpod (RSC 0x1814) for a
 // treadmill without Bluetooth. Generic by machine type: no brand adapter (none is needed for FTMS machines). Emits each
 // notification as a partial Reading (source 'machine': speed, distance, incline, power, cadence = strokes or steps per

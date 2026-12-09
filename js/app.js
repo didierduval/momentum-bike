@@ -59,7 +59,7 @@ import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI langua
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
-import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // stage 5 machines (D54)
+import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // stage 5 machines (D55)
 import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
 
@@ -101,7 +101,7 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'myplan',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
   'combo',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
   'outdoor',   // 2.13.0 a walk, run or ride outside, #/outdoor (UX §7.53, D43)
-  'machine',   // stage 5 a treadmill, rower or cross-trainer, #/machine (UX §7.67, D54)
+  'machine',   // stage 5 a treadmill, rower or cross-trainer, #/machine (UX §7.69, D55)
   'stats',   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
   'create']);   // 3.5 (D51): the Create tab, #/create — everything you make or change
 
@@ -125,7 +125,7 @@ const VIEW_MODULES = Object.freeze({
   myplan: './ui/views/my-plan.js',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
   combo: './ui/views/combo.js',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
   outdoor: './ui/views/outdoor.js',   // 2.13.0 outdoor recording, #/outdoor (UX §7.53, D43)
-  machine: './ui/views/machine.js',   // stage 5 machines, #/machine (UX §7.67, D54)
+  machine: './ui/views/machine.js',   // stage 5 machines, #/machine (UX §7.69, D55)
   create: './ui/views/create.js',   // 3.5 (D51): the Create tab — views/workouts.js in its "make" mode
 });
 const LAZY_MODULES = Object.freeze({
@@ -137,7 +137,7 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'badges', 'year',   // 1.4 badges, year in review (#/year)
   'workouts', 'train',   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
   'outdoor',   // 2.13.0 outdoor recording (D43)
-  'machine',   // stage 5 machines (D54)
+  'machine',   // stage 5 machines (D55)
   'create']);   // 3.5 (D51) the Create tab
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
@@ -368,7 +368,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   const at = pinOf(pin, rideActive);
   if (at) return at;
   if (r?.route === 'detail' || r?.route === 'stats' || r?.route === 'history') return '#/progress';   // 3.0 (D46)
-  if (r?.route === 'outdoor' || r?.route === 'machine') return '#/workouts';   // 2.13.0 (D43), stage 5 (D54)
+  if (r?.route === 'outdoor' || r?.route === 'machine') return '#/workouts';   // 2.13.0 (D43), stage 5 (D55)
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
@@ -1309,7 +1309,7 @@ const activityActive = () => rideActive() || strengthActive() || comboActive();
 const liveKind = () => activityKind({ rideState: recorder?.state ?? null, strengthState: strength?.state ?? null,
   comboActive: comboActive() });
 // 2.13.0 (D43): a live outdoor run pins #/outdoor; it is not a liveKind() (its own wake lock, snapshot and recorder).
-// Stage 5 (D54): a live machine session is held the same way (outdoorLive() covers it) and pins #/machine.
+// Stage 5 (D55): a live machine session is held the same way (outdoorLive() covers it) and pins #/machine.
 const machineLive = () => machineState() !== null;
 const outdoorLive = () => outdoorState() !== null || machineLive();
 const livePin = () => (machineLive() ? '#/machine' : outdoorLive() ? '#/outdoor' : pinRoute({ rideState: recorder?.state ?? null,
@@ -2102,7 +2102,7 @@ function liveNow() {
   if (!ctx || dead) return null;
   const units = ctx.settings.units === 'imperial' ? 'imperial' : 'metric';
   const strap = hrm?.state === 'connected';
-  if (machineLive()) {   // stage 5 (D54): the machine's time, distance, watts and heart rate
+  if (machineLive()) {   // stage 5 (D55): the machine's time, distance, watts and heart rate
     const s = machineStats();
     return { kind: 'machine', paused: machineState() === 'paused', name: t(`mach.type.${machineType()}`),
       timeSec: s?.movingSec ?? null, hr: s?.hr ?? null, power: s?.power ?? null, distanceM: s?.distanceM ?? null,
@@ -3484,7 +3484,7 @@ async function runCrashRecovery() {
   }
   // 2.13.0 (D43): an unfinished outdoor run comes back paused on #/outdoor (Resume or Finish there)
   if (!activityActive() && !dead && await recoverOutdoor(ctx)) go('#/outdoor', { replace: true, overGuard: true });
-  // stage 5 (D54): an unfinished machine session comes back paused on #/machine (connect the machine, Resume or Finish)
+  // stage 5 (D55): an unfinished machine session comes back paused on #/machine (connect the machine, Resume or Finish)
   else if (!activityActive() && !dead && await recoverMachine(ctx)) go('#/machine', { replace: true, overGuard: true });
 }
 

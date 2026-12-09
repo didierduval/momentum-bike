@@ -13,7 +13,7 @@ import { distance, fmtDuration, fmtInt, isNum } from '../core/format.js';
 /** How often the notification follows the page's numbers while something is live. */
 export const LIVE_TICK_MS = 1000;
 
-const KINDS = Object.freeze(['ride', 'outdoor', 'strength', 'session', 'machine']);   // stage 5 'machine' (D54)
+const KINDS = Object.freeze(['ride', 'outdoor', 'strength', 'session', 'machine']);   // stage 5 'machine' (D55)
 const ACTIONS = Object.freeze(['pause', 'resume', 'end']);
 
 /**

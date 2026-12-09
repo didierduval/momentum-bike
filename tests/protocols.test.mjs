@@ -87,7 +87,7 @@ test('uuids: uuid16 gives canonical lower-case 128-bit strings', () => {
 
 test('uuids: SVC and CHR carry the SIG numbers', () => {
   const expectSvc = { FTMS: 0x1826, CPS: 0x1818, CSC: 0x1816, HRS: 0x180d, BATTERY: 0x180f, DIS: 0x180a, FITSHOW: 0xfff0,
-    RSC: 0x1814 };   // stage 5: a running footpod (D54)
+    RSC: 0x1814 };   // stage 5: a running footpod (D55)
   assert.deepEqual(Object.keys(SVC).sort(), Object.keys(expectSvc).sort());
   for (const [k, n] of Object.entries(expectSvc)) assert.equal(SVC[k], uuid16(n), k);
   const expectChr = {
@@ -97,7 +97,7 @@ test('uuids: SVC and CHR carry the SIG numbers', () => {
     CP_FEATURE: 0x2a65, CSC_MEASUREMENT: 0x2a5b, CSC_FEATURE: 0x2a5c, HR_MEASUREMENT: 0x2a37,
     BODY_SENSOR_LOCATION: 0x2a38, BATTERY_LEVEL: 0x2a19, MANUFACTURER: 0x2a29, MODEL: 0x2a24,
     FIRMWARE: 0x2a26, HARDWARE: 0x2a27, SOFTWARE: 0x2a28, FITSHOW_NOTIFY: 0xfff1, FITSHOW_WRITE: 0xfff2,
-    TREADMILL_DATA: 0x2acd, ROWER_DATA: 0x2ad1, RSC_MEASUREMENT: 0x2a53,   // stage 5 machines (D54)
+    TREADMILL_DATA: 0x2acd, ROWER_DATA: 0x2ad1, RSC_MEASUREMENT: 0x2a53,   // stage 5 machines (D55)
   };
   assert.deepEqual(Object.keys(CHR).sort(), Object.keys(expectChr).sort());
   for (const [k, n] of Object.entries(expectChr)) assert.equal(CHR[k], uuid16(n), k);

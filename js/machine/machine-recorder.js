@@ -1,4 +1,4 @@
-// MachineRecorder (stage 5, ARCHITECTURE §10 D54; pure, clock injectable): one session on a treadmill, rower or
+// MachineRecorder (stage 5, ARCHITECTURE §10 D55; pure, clock injectable): one session on a treadmill, rower or
 // cross-trainer. Whole seconds since the start; a second counts as moving when the machine moved in it (belt or
 // machine speed, strokes or steps, power; a value older than 3 s reads as 0), and only moving seconds are stored
 // (streams t, speed, incline, power, cadence, hr, distance). Distance, energy and strokes come from the machine's own

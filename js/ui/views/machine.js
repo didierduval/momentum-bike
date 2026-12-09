@@ -1,4 +1,4 @@
-// #/machine (stage 5, UX §7.67, ARCHITECTURE §10 D54): a treadmill, a rowing machine or a cross-trainer over
+// #/machine (stage 5, UX §7.69, ARCHITECTURE §10 D55): a treadmill, a rowing machine or a cross-trainer over
 // Bluetooth (FTMS; a running footpod for a treadmill without FTMS). Without a session: the start page — Treadmill ·
 // Rower · Cross-trainer, the machine's card (its line, what it says now: "8.0 km/h · 1.0 %", Try the demo or
 // Disconnect), the heart-rate strap, a treadmill's Belt control card (off until switched on, with the top speed), then

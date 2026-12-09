@@ -4107,7 +4107,7 @@ export const STRINGS = Object.freeze({
   // ── end 2.13 · O1 ──
   // stage 5: Machines — a treadmill, a rowing machine or a cross-trainer over Bluetooth (FTMS): the Machines page, belt
   // control, the live screen, the activity page, History's names, the Train tile, the Activities switch, the live
-  // notification (UX §7.67, §9.61; ARCHITECTURE §10 D54)
+  // notification (UX §7.69, §9.63; ARCHITECTURE §10 D55)
   'mach.title': 'Geräte',
   'mach.lead': 'Laufband, Rudergerät oder Crosstrainer: Verbinde es per Bluetooth, und Momentum zeichnet dein Training auf.',
   'mach.type.label': 'Gerät',

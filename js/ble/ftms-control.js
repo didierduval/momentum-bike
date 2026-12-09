@@ -1,4 +1,4 @@
-// The FTMS Control Point (0x2AD9) for a machine (stage 5, ARCHITECTURE §10 D54): Request Control once per link, one
+// The FTMS Control Point (0x2AD9) for a machine (stage 5, ARCHITECTURE §10 D55): Request Control once per link, one
 // command at a time, each answered by its 0x80 indication within 5 s, "control not permitted" asked again once. An
 // urgent command (the treadmill's Stop) does not wait for the queue: commands not yet sent are dropped and the one
 // waiting for its answer stops waiting, then Stop goes out. Used by js/ble/machine.js through BleDevice's protected

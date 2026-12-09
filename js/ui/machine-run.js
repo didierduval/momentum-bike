@@ -1,4 +1,4 @@
-// The live machine session (stage 5, UX §7.67, ARCHITECTURE §10 D54; browser-only). One machine and one session at a
+// The live machine session (stage 5, UX §7.69, ARCHITECTURE §10 D55; browser-only). One machine and one session at a
 // time, kept here across the #/machine view's mounts: the MachineConnection (Web Bluetooth, the Android app's bridge,
 // or a demo machine from js/ble/sim-machines.js), the MachineRecorder, a tick every 500 ms, the screen wake lock, the
 // strap's heart rate and the crash-safe snapshot (kv 'activeMachine' every 5 s, on pause and when the page is hidden).

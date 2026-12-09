@@ -2,7 +2,7 @@
 // Layouts: FTMS v1.0.1, SIG GSS 2026-09-09 and the 2017 GATT XML that deployed bikes implement
 // (research specs.md §2 as corrected by specs.verify.md). Parsers never throw: short or garbage input
 // yields whatever could be decoded plus `truncated: true`, and a field absent from a frame is absent.
-// Extra exports beyond ARCHITECTURE.md: OP_CODES, TRAINING_STATUS_NAMES, crossTrainerDataToReading; stage 5 (D54):
+// Extra exports beyond ARCHITECTURE.md: OP_CODES, TRAINING_STATUS_NAMES, crossTrainerDataToReading; stage 5 (D55):
 // parseTreadmillData, parseRowerData, treadmillDataToReading, rowerDataToReading, cmd.setTargetSpeed,
 // cmd.setTargetInclination.
 

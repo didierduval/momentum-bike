@@ -8,7 +8,7 @@
 import { exerciseById } from './exercises.js';
 
 /** The kinds this app knows. Any other string is an "unknown kind": kept, counted in all-kinds rows only. */
-export const KINDS = Object.freeze(['ride', 'strength', 'cardio', 'outdoor', 'machine']);   // 2.13.0 'outdoor' (D43), stage 5 'machine' (D54)
+export const KINDS = Object.freeze(['ride', 'strength', 'cardio', 'outdoor', 'machine']);   // 2.13.0 'outdoor' (D43), stage 5 'machine' (D55)
 
 /** The counting rules' numbers (PLAN §3.10, §2-A #31). */
 export const COUNTING = Object.freeze({
@@ -116,7 +116,7 @@ export const isCardio = (r) => kindOf(r) === 'cardio';
 /** An outdoor walk, run or ride (kind 'outdoor', 2.13.0, D43: GPS). @param {unknown} r */
 export const isOutdoor = (r) => kindOf(r) === 'outdoor';
 
-/** A treadmill, rowing machine or cross-trainer session (kind 'machine', stage 5, D54: FTMS). @param {unknown} r */
+/** A treadmill, rowing machine or cross-trainer session (kind 'machine', stage 5, D55: FTMS). @param {unknown} r */
 export const isMachine = (r) => kindOf(r) === 'machine';
 
 /** Every record that is not a ride — strength, cardio, unknown kinds: the "Workouts" filter. @param {unknown} r */

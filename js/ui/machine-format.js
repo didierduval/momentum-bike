@@ -1,4 +1,4 @@
-// Machine words and numbers shared by the Machines page, the activity page and History (stage 5, UX §7.67, D54):
+// Machine words and numbers shared by the Machines page, the activity page and History (stage 5, UX §7.69, D55):
 // the type names and icons, the automatic name ("Morning treadmill", typed names win), History's row (kind,
 // "07:30 · 32:10 · 5.12 km", the distance), a rower's distance in metres and its pace per 500 m ("2:05").
 

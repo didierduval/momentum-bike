@@ -24,7 +24,7 @@ import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimat
 import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
-import { machineName, machineRowModel } from '../machine-format.js';   // stage 5 treadmill, rower, cross-trainer (D54)
+import { machineName, machineRowModel } from '../machine-format.js';   // stage 5 treadmill, rower, cross-trainer (D55)
 import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
 import { createHubCards } from '../hub-cards.js';   // 3.5 (D51): last week's recap, Train's until 3.4
 
@@ -120,7 +120,7 @@ export function statLinks(records) {
 /** A record's name in the list: a ride's (detail.displayName), a workout's (strength-detail.strengthName). */
 export function recordName(record) {
   if (record?.kind === 'outdoor') return outdoorName(record);   // 2.13.0 (D43)
-  if (record?.kind === 'machine') return machineName(record);   // stage 5 (D54)
+  if (record?.kind === 'machine') return machineName(record);   // stage 5 (D55)
   return isRide(record) ? displayName(record) : strengthName(record);
 }
 
@@ -177,7 +177,7 @@ export function workoutRowModel(record, units = 'metric') {
   if (record?.kind === 'outdoor') {   // 2.13.0: "Morning walk", "07:30 · 42:10 · 3.42 km", the distance (D43)
     return { ...outdoorRowModel(record, units), badges: [], strength: false, fam: 'cardio' };
   }
-  if (record?.kind === 'machine') {   // stage 5: "Morning treadmill", "07:30 · 32:10 · 5.12 km", the distance (D54)
+  if (record?.kind === 'machine') {   // stage 5: "Morning treadmill", "07:30 · 32:10 · 5.12 km", the distance (D55)
     return { ...machineRowModel(record, units), badges: [], strength: false, fam: 'cardio' };
   }
   const s = record?.summary && typeof record.summary === 'object' ? record.summary : {};
