@@ -44,6 +44,9 @@ const ROW = Object.freeze({
   shortcut: 'Home-screen shortcut (Start ride)',
   openLinks: 'Momentum links open the app',
   floating: 'Floating numbers',
+  reminders: 'Reminders when the app is closed',
+  health: 'Health Connect',
+  widget: 'Home-screen widget',
 });
 
 /** Members of `navigator` the web code reads (directly or through `const x = globalThis.navigator;`) → row. */
@@ -101,6 +104,12 @@ const NATIVE = Object.freeze({
   'tts.voices': ROW.speech, 'tts.speak': ROW.speech, 'tts.cancel': ROW.speech, 'tts.start': ROW.speech,
   'tts.end': ROW.speech, 'tts.error': ROW.speech, 'tts.voiceschanged': ROW.speech,
   'live.show': ROW.background, 'live.stop': ROW.background, 'live.action': ROW.background,
+  'pip.enter': ROW.floating, 'pip.exit': ROW.floating, 'pip.change': ROW.floating,
+  'remind.get': ROW.reminders, 'remind.set': ROW.reminders,
+  'health.status': ROW.health, 'health.enable': ROW.health, 'health.disable': ROW.health, 'health.install': ROW.health,
+  'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
+  'health.write': ROW.health,
+  'widget.update': ROW.widget,
 });
 /** The bridge's own handshake: no feature of its own. */
 const INTERNAL = Object.freeze(['hello']);

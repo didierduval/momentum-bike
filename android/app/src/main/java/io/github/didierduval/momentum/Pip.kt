@@ -28,7 +28,10 @@ class Pip(private val activity: MainActivity, private val bridge: NativeBridge) 
     private fun enter(args: JSONObject): Boolean {
         if (!supported()) return false
         if (activity.isInPictureInPictureMode) return true
-        val ratio = Rational(args.optInt("width", 16).coerceIn(1, 4096), args.optInt("height", 9).coerceIn(1, 4096))
+        val w = args.optInt("width", 16).coerceIn(1, 4096)
+        val h = args.optInt("height", 9).coerceIn(1, 4096)
+        // Android takes 1:2.39 to 2.39:1 only (anything else throws); the picture is 16:9 today
+        val ratio = Rational(((w.toDouble() / h).coerceIn(0.42, 2.38) * 1000).toInt(), 1000)
         val params = PictureInPictureParams.Builder().setAspectRatio(ratio).apply {
             if (Build.VERSION.SDK_INT >= 31) setSeamlessResizeEnabled(false)   // a picture of numbers, not a video
         }.build()

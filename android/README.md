@@ -2,7 +2,8 @@
 
 The web app in an Android app, with what a web page cannot do there: Bluetooth (the bike and the strap reconnect by
 themselves), saving and sharing files, speech, the alert notification, and (1.1.0, web 3.9.0) a ride or workout that
-keeps recording with the screen off, its notification showing the time and your numbers with Pause and End. How it
+keeps recording with the screen off, its notification showing the time and your numbers with Pause and End; then
+Health Connect, floating numbers, a home-screen widget and workout reminders with the app closed (§11.7). How it
 works: docs/ARCHITECTURE.md §11.
 
 ## Build

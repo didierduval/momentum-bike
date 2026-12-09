@@ -58,10 +58,10 @@ test('ten pages in the hub\'s order, each with its key, icon (in the sprite) and
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 69 in all, no row twice (8 · 3 · 9 · 9 · 4 · 3 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 9, 4, 3, 11, 11, 6, 5]);
+test('at most 11 rows a page, 70 in all, no row twice (8 · 3 · 9 · 9 · 5 · 3 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [8, 3, 9, 9, 5, 3, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 69);   // 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 70);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
   // 3.7 Appearance › Accent colour
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
@@ -86,11 +86,11 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   }
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
-    'switchSec', 'adjustSec', 'accent'].sort(),
+    'switchSec', 'adjustSec', 'accent', 'health'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
-    + '3.7 one (Appearance › Accent colour)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 9);
+    + '3.7 one (Appearance › Accent colour); the Android app one (General › Health Connect)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 10);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -651,7 +651,9 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
         settings: { feedback: { voice: true } }, deps: { strengthGoalShown: () => true } });
       assert.equal(m.title(), t(`set.group.${p}`), p);
       const shown = m.rows();
-      assert.deepEqual(shown.map((r) => r.dataset.row), S.pageRows(p), `${p}: every row, in order`);
+      // a browser has no app-only row (General › Health Connect)
+      assert.deepEqual(shown.map((r) => r.dataset.row), S.pageRows(p).filter((id) => !S.APP_ONLY_ROWS.includes(id)),
+        `${p}: every row, in order`);
       assert.ok(shown.length <= 11, p);
       seen.push(...shown.map(titleOf));
       m.unmount();

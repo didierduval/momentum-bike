@@ -1,5 +1,5 @@
-// Health Connect (ARCHITECTURE §11.7), in the app only: Chrome has nothing like it. Switched on in Settings › Backup &
-// data, which is the only place that asks for its permissions. Each finished ride or workout is written as an exercise
+// Health Connect (ARCHITECTURE §11.7), in the app only: Chrome has nothing like it. Switched on in Settings › General,
+// the only place that asks for its permissions. Each finished ride or workout is written as an exercise
 // session with its heart rate, power, active calories and distance (health.writeSession); its id makes the write an
 // update when it comes again, and health.deleteSession removes it with the ride. Weight and height go both ways
 // (health.read, health.write) for the weight log. Health Connect's calls are suspend functions: they run on a main-

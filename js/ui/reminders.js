@@ -149,10 +149,15 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
   const google = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('calendar'),
     t('remind.google'));
   const file = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('download'), t('remind.ics'));
+  // the Android app (ARCHITECTURE §11.7): this phone reminds you itself, even with Momentum closed — first there
+  const phone = ctx.phone?.canRemind?.() ? ctx.phone : null;
+  const here = phone ? h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('clock'), t('remind.here')) : null;
+  if (here) google.className = 'btn btn--ghost';
   const sync = () => {
     const off = !reminderChoice(days, time.value);
     google.disabled = off;
     file.disabled = off;
+    if (here) here.disabled = off;
   };
   let close = null;
   let sent = false;
@@ -182,10 +187,19 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
     done(choice);
     ctx.ui.toast(t('remind.saved'));
   });
+  here?.addEventListener('click', () => {
+    const choice = reminderChoice(days, time.value);
+    if (!choice) return;
+    const asked = phone.remindHere(choice);   // on before the save below moves the phone's reminders
+    done(choice);
+    asked.then((s) => ctx.ui.toast(s?.notify === false ? t('remind.here.blocked')
+      : t('remind.here.done', { when: remindersValueText(choice) })));
+  });
   time.addEventListener('input', sync);
   time.addEventListener('change', sync);
   sync();
-  const notes = [h('p', { class: 'dq' }, icon('info'), h('span', null, t('remind.note')))];
+  const notes = [h('p', { class: 'dq' }, icon('info'), h('span', null, t(phone ? 'remind.note.app' : 'remind.note')))];
+  if (phone?.remindOn()) notes.push(h('p', { class: 'dq' }, icon('clock'), h('span', null, t('remind.here.on'))));
   // a second event does not replace the first one: say so to a rider who already sent one
   if (saved.days.length) notes.push(h('p', { class: 'dq' }, icon('calendar'), h('span', null, t('remind.change'))));
   // 2.9.0: your plans (My week too) — each opens its own calendar sheet, an event per entry
@@ -210,7 +224,8 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
     h('section', { class: 'remind__plans', 'aria-labelledby': plansId },
       h('h3', { class: 'overline', id: plansId }, t('rplan.title')),
       planRows.length ? h('div', { class: 'list' }, planRows) : h('p', { class: 'field__hint' }, t('rplan.none'))));
-  close = openSheet(content, { title: t('set.goals.reminders'), cls: 'sheet--remind', actions: [google, file],
+  close = openSheet(content, { title: t('set.goals.reminders'), cls: 'sheet--remind',
+    actions: here ? [here, google, file] : [google, file],
     onClose });
 }
 

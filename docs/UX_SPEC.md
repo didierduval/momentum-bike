@@ -2576,6 +2576,7 @@ The Settings tab stays current.
 | | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
 | | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
+| | Health Connect | switch, the Android app only (ARCHITECTURE §11.7); on asks for Health Connect's permissions | | off | "Send your rides and workouts to Health Connect, and share your weight with your other health apps." |
 | Appearance | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
 | | Accent colour | six swatches in the row, three a line (3.7, §7.66; `display.accent`) | Sunset · Ocean · Violet · Mint · Lime · Graphite | Sunset | "Buttons, rings, the selected tab and highlights." |
 | | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
@@ -5389,11 +5390,12 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **69 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · Sound, voice & alerts
+- **70 rows, at most 11 a page:** Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 5 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
-  Theme and Zone colours from General, and the new Accent colour (§7.66). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  Theme and Zone colours from General, and the new Accent colour (§7.66). General's fifth row, Health Connect, shows
+  in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed

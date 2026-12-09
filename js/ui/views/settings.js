@@ -15,6 +15,7 @@ import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-ale
 import { t } from '../strings.js';
 import { phoneLang } from '../../i18n/locale.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
+import { healthRow } from '../../native/health.js';   // the Android app's Health Connect row (§11.7)
 import { WORKOUTS_MINE } from '../workout-picker.js';
 import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet.js';   // 2.0 H7's rows (UX §5.16.10)
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
@@ -99,6 +100,9 @@ export const SECTION_ALIASES = Object.freeze({
 /** The `open` values of 1.x links (the value sheets they open) and the page each opens on. */
 export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals' });
 
+/** Rows only the Android app shows (ARCHITECTURE §11.7): hidden in a browser. */
+export const APP_ONLY_ROWS = Object.freeze(['health']);
+
 /** At most this many rows on a page (PLAN §5). */
 export const MAX_PAGE_ROWS = 11;
 
@@ -116,7 +120,7 @@ export const PAGE_LISTS = Object.freeze({
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
   strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
     'equipment']]],   // 3.6 adjustSec: − and + buttons
-  general: [[null, ['language', 'units', 'fullscreen', 'activities']]],   // 3.2 (E8) Activities
+  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'health']]],   // 3.2 (E8) Activities; health: the app (§11.7)
   appearance: [[null, ['theme', 'accent', 'zoneColors']]],   // 3.7 (D53): Theme and Zone colours came from General
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
@@ -2243,6 +2247,23 @@ function createSettings(root, ctx, params, deps) {
       return { title: name, sub: t(on ? 'set.strap.device.connected' : 'set.strap.device.notConnected') };
     } }),
     // Backup & data
+    // the Android app only (ARCHITECTURE §11.7): Health Connect, whose permissions are asked for here and only here
+    health: () => {
+      let busy = false;
+      ctx.phone?.health?.check().then(() => { if (!state.disposed) refresh(); });
+      return switchRow({ ic: 'heart', render: () => {
+        const r = healthRow(ctx.phone?.health?.status ?? null, busy);
+        return { hidden: r.hidden, title: t('set.data.health'), sub: r.sub ? t(r.sub) : '', warn: r.warn,
+          checked: r.checked, disabled: r.disabled };
+      }, onToggle: (on) => {
+        busy = true;
+        refresh();
+        Promise.resolve(ctx.phone?.health?.toggle(on)).finally(() => {
+          busy = false;
+          if (!state.disposed) refresh();
+        });
+      } });
+    },
     backup: () => navRow({ ic: 'download', chevron: false, onClick: backup, render: () => {
       const at = S().data.lastBackupAt;
       return { title: t('set.data.backup'), sub: backupCountsText(state.rides),

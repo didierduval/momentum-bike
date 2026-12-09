@@ -19,7 +19,7 @@
     <string name="health_title">Santé Connect</string>
     <string name="health_rationale">Momentum enregistre tes sorties et séances terminées dans Santé Connect comme des sessions d’exercice, avec la fréquence cardiaque, la puissance, les calories et la distance, pour que tes autres applis santé les voient aussi. Il lit et écrit ton poids et ta taille, pour garder ton profil et ton suivi du poids à jour avec elles.
 
-Rien ne part ailleurs : Santé Connect garde les données sur ce téléphone. Tu peux l’arrêter à tout moment dans Réglages › Sauvegarde et données de Momentum ; les réglages de Santé Connect retirent l’accès.</string>
+Rien ne part ailleurs : Santé Connect garde les données sur ce téléphone. Tu peux l’arrêter à tout moment dans Réglages › Général de Momentum ; les réglages de Santé Connect retirent l’accès.</string>
     <string name="widget_name">Momentum : cette semaine</string>
     <string name="widget_description">Les minutes de la semaine face à ton objectif, et Démarrer une sortie.</string>
     <string name="widget_week">Cette semaine</string>

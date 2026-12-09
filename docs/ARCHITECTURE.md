@@ -1329,7 +1329,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 69 rows, at most 11 a page (2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
+  check the structure the rider sees: 70 rows, at most 11 a page (the Android app's General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
   General), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
@@ -1557,13 +1557,13 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
 strap reconnect by themselves. Stage 2 (3.9.0, §11.5): a ride keeps recording with the screen off or the app in the
-background, with a live notification. Not yet: workout reminders from the app, Health Connect, sign-in and sync, the
-Play Store, iOS.
+background, with a live notification. Stage 4 (§11.7): Health Connect, floating numbers, a home-screen widget and
+reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
 
 ### 11.1 Shape
 
 - `android/` is a Gradle project (AGP 8.7.3, Kotlin 2.0.21, compileSdk and targetSdk 35, minSdk 26 = Android 8;
-  libraries: androidx.webkit and androidx.core only). One activity, `MainActivity`, shows the live site
+  libraries: androidx.webkit and androidx.core; Health Connect's client and Kotlin coroutines for §11.7). One activity, `MainActivity`, shows the live site
   `https://didierduval.github.io/momentum-bike/` in a WebView, edge to edge, with text at the page's own size like Chrome (`textZoom = 100`: the WebView would
   otherwise apply Android's font size (up to 200 %) and push the fitted ride numbers out of their boxes): a web release reaches the app at once and
   the service worker keeps it working offline (a first launch without internet shows a native Try again). Links to
@@ -1716,6 +1716,56 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Full screen while riding | yes | gap | needs WebChromeClient.onShowCustomView: stage 3's app release |
 | Home-screen shortcut (Start ride) | yes | gap | the manifest's shortcut as an Android app shortcut: stage 3's app release |
 | Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: stage 3, with the rider's OK |
-| Floating numbers | yes | gap | needs Android's picture-in-picture: stage 4 |
-| Reminders when the app is closed | no | gap | Chrome cannot schedule them; the app can with Android alarms: stage 2's leftover, not planned yet |
+| Floating numbers | yes | bridge | Chrome: video picture-in-picture; the app: Android's picture-in-picture of the activity, which shows the same picture (pip.*, js/native/pip.js, §11.7) |
+| Reminders when the app is closed | no | yes | Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.*, §11.7) |
+| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions and reads and writes weight and height (health.*, §11.7) |
+| Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7) |
 | Text size | the page's | the page's | textZoom = 100 (§11.1): Android's font size would push the fitted ride numbers out of their boxes in the app only |
+
+### 11.7 Phone extras (stage 4)
+
+What only an Android app can do, plus the floating numbers the WebView could not open. The app's half: `Phone.kt`
+(routes `health.*`, `pip.*`, `widget.*`, `remind.*`), `HealthConnect.kt`, `Pip.kt`, `Widget.kt`, `Reminders.kt`; the
+page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure payloads and the calls) and
+`js/ui/phone-extras.js`, which wires them to the app's events and is `ctx.phone` (null in a browser). hello's
+`features` lists `health`, `widget`, `remind` and, when the phone has picture-in-picture, `pip`; an app from before has
+none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs.
+
+- **Health Connect.** Settings › General › Health Connect, a switch shown in the app only (`APP_ONLY_ROWS`), is the
+  only place that asks for its permissions (Health Connect's own screen): write exercise, heart rate, power, active
+  calories, distance; read and write weight and height. On sticks only with exercise granted; off stops sending and
+  leaves the permissions (Health Connect's settings take them back). Without Health Connect (Android 8–13 without its
+  app) the row offers the Play Store. Each saved ride or workout, not a demo, is `health.writeSession { id, version,
+  sport, start, end, title, notes, hr, power, kcal, distanceM }`: an exercise session (a bike ride is stationary
+  biking; an outdoor walk, run or ride, strength, stretches, yoga and Pilates their own types) with heart rate, power
+  (bike rides), active calories and distance (not strength) as records of their own. Each has the client id
+  `<ride id>-<part>` and the save time as its version, so a renamed ride or a cleaned heart rate replaces its copy
+  instead of adding one; a deleted ride is `health.deleteSession { id }`. Rides saved before the switch went on are
+  not sent. `health.read { type: 'weight'|'height', since, until, limit }` (newest first, `{ time, value, id, source,
+  mine }` in kg or cm) and `health.write { type, value, time, id, version }` are there for the weight log (a branch
+  of its own); nothing calls them yet. `HealthRationaleActivity` is the privacy text Health Connect links to. The
+  client is connect-client 1.1.0-beta01: 1.1.0 wants compileSdk 36 and a newer AGP.
+- **Floating numbers.** js/ui/floating-pip.js runs unchanged: js/native/pip.js gives the WebView the video
+  picture-in-picture API it lacks (`document.pictureInPictureEnabled` once hello lists `pip`,
+  `requestPictureInPicture()`, `exitPictureInPicture()`, `pictureInPictureElement`, the enter and leave events).
+  Floating puts the picture (480 × 270) over the whole page and asks `pip.enter { width, height }`: the activity goes
+  into Android's picture-in-picture, a 16:9 window showing just that picture, while the ride goes on recording (§11.5).
+  Back to full screen or the window closed: `pip.change { on: false }` → leavepictureinpicture, the picture goes back
+  and the page shows again. The ride's end closes the window (`pip.exit`: the app goes to the background, as when the
+  rider closes it). A phone without picture-in-picture has no `pip`: the ride menu has no Floating numbers, as in a
+  browser without it.
+- **Home-screen widget.** "This week" (3 × 2, resizable): the week's minutes, "of 150 min", a bar and Start ride, in
+  the accent colour (Android 12+). The page sends `widget.update { minutes, goal, weekEnds, title, goalText, start,
+  accent }` when it starts, after a ride or workout is saved, changed or deleted, and after a settings change (once
+  per 600 ms) — the Train page's own numbers (weekProgress), in the app's language — and the app keeps the last one
+  for every widget placed (`{ placed }`). From Monday 00:00 (`weekEnds`) it shows 0 until the next numbers; Android
+  redraws it hourly. A tap opens the app; Start ride opens `#/ride?go=1`, the manifest shortcut's page, in the same
+  document when the app is open (a live ride is not reloaded). With the bike off (Activities) there is no button.
+- **Reminders with the app closed.** In the app, Settings › Goals › Workout reminders' first button is "Remind me on
+  this phone", above Google Calendar and the calendar file: it saves the days and time like they do and calls
+  `remind.set { on, days, time, title, text }` → `{ on, days, time, next, exact, notify }`. An alarm (AlarmManager)
+  posts "Time for Momentum" on the channel "Reminders" (a tap opens the app) and sets the next one. It is exact when
+  Android allows ("Alarms & reminders", usually off on Android 14+), else within 10 minutes. A reboot, an app update,
+  a new time or time zone set it again (`ReminderReceiver`). Changed days or time move it; no days turn it off. The
+  notification permission is asked when it goes on (Android 13+); refused, a toast says so. A plan's day reminders
+  stay with the calendar.

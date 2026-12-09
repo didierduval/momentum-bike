@@ -5,6 +5,7 @@
 import { createBridge } from './bridge.js';
 import { createNativeBluetooth } from './bluetooth.js';
 import { installPlatform } from './platform.js';
+import { installPip } from './pip.js';
 
 /** The app's bridge (call, on, ready), or null in a browser. */
 export const nativeApp = install(globalThis);
@@ -20,5 +21,10 @@ function install(g) {
     console.error('[native] Bluetooth not installed', err);
   }
   installPlatform(bridge, g);
+  try {
+    installPip(bridge, g);   // the floating numbers in Android's picture-in-picture (§11.7)
+  } catch (err) {
+    console.error('[native] picture-in-picture not installed', err);
+  }
   return bridge;
 }

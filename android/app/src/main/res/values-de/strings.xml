@@ -19,7 +19,7 @@
     <string name="health_title">Health Connect</string>
     <string name="health_rationale">Momentum schreibt deine beendeten Fahrten und Workouts als Trainingseinheiten in Health Connect, mit Herzfrequenz, Leistung, Kalorien und Distanz, damit deine anderen Gesundheits-Apps sie auch sehen. Es liest und schreibt dein Gewicht und deine Größe, damit dein Profil und dein Gewichtsverlauf mit ihnen übereinstimmen.
 
-Nichts geht anderswohin: Health Connect behält die Daten auf diesem Handy. Du kannst es jederzeit in Momentums Optionen › Sicherung &amp; Daten ausschalten; in den Einstellungen von Health Connect nimmst du den Zugriff zurück.</string>
+Nichts geht anderswohin: Health Connect behält die Daten auf diesem Handy. Du kannst es jederzeit in Momentums Optionen › Allgemein ausschalten; in den Einstellungen von Health Connect nimmst du den Zugriff zurück.</string>
     <string name="widget_name">Momentum: diese Woche</string>
     <string name="widget_description">Die Minuten dieser Woche gegenüber deinem Ziel, und Fahrt starten.</string>
     <string name="widget_week">Diese Woche</string>
