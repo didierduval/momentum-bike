@@ -44,7 +44,7 @@ import { stillFigure } from '../figure.js';
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dismissKitToast, readUiMemory, writeUiMemory } from '../whats-new.js';
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';
-import { openMyExercises } from '../my-exercise-sheet.js';
+import { openMyExerciseSheet, openMyExercises } from '../my-exercise-sheet.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
 import { openMyWorkouts } from '../workout-editor.js';
 import { listedPlans, openPlanSheet, planRowValue } from '../training-plan.js';
@@ -1068,8 +1068,9 @@ class WorkoutsView {
       // 3.5 (D51): an outdoor workout (3.1's editor, until now only from the Outside page)
       activityOn(ctx.settings, 'outdoor') && row('new-outdoor', 'route', 'cr.newOutdoor', 'cr.newOutdoorSub',
         () => this.track(openOutdoorEditor(ctx, { sport: 'run' }))),
+      // 3.5.2 (X1): straight into the editor (your list is Create › Exercises' first row)
       row('new-exercise', 'edit', 'train.create.exercise', 'train.create.exerciseSub',
-        () => this.track(openMyExercises(ctx)))),
+        () => this.track(openMyExerciseSheet(ctx)))),
     { title: t('train.create'), cls: 'sheet--wt-new' }));
     return close;
   }

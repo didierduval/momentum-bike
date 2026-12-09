@@ -1516,4 +1516,6 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `equipmentRowValue`, its sheet) and `onlyMinePill()` replace 2.0's card and the switch row on the kind pages;
   Progress's `SUMMARY_CARDS` = ftpSuggest, goal (the goal card carries a pencil and the streaks' line; `streaks` moved
   to `STAT_SECTIONS.records`), `statLinks()` gives each link `icon` and `short` for the grid, and this week's `wkbars`
-  went. UX §7.64, §9.58.
+  went. 3.5.2 (P2, X1): playerModel's `timerLine` (a 'timed' phase: the target and `pl.last`), drawn under the
+  countdown (`.sp-timer__line`) while the card's target and last lines stay hidden; + New › Exercise calls
+  `openMyExerciseSheet` (the editor) instead of the list. UX §7.64, §9.58.

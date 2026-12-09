@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r352.1': 'Ein Satz auf Zeit zeigt Ziel und letztes Mal in einer Zeile unter dem Countdown („0:30 · letztes Mal 0:30“), und Erstellen › Neu › Übung öffnet sofort den Editor.',
   'rel.r351.1': 'Die Seite Kraft: „Was hast du zu Hause?“ ist eine Zeile, Meine Ausrüstung und was sie enthält, und „Nur was ich habe“ ist ein Chip neben den fertigen Workouts.',
   'rel.r351.2': 'Fortschritt: Die Serien sind eine Zeile der Zielkarte (ihre Karten mit deinen Bestwerten stehen unter Rekorde und Summen), Ziel bearbeiten ist ein Stift, die Statistiken sind ein Raster aus Symbolen, und der Kalender rückt auf den ersten Bildschirm.',
   'rel.r350.1': 'Ein Tab Erstellen: Pläne und Challenges, Kombi-Trainings, Workouts nach Art und Übungen – alles, was du baust oder änderst, mit + Neu. Training behält, was du startest.',
@@ -4505,4 +4506,6 @@ export const STRINGS = Object.freeze({
   'pg.challenges': 'Challenges',
   'pg.badges': 'Abzeichen',
   'pg.year': 'Jahr',
+  // 3.5.2: a timed set's line under its countdown (UX §7.64, §9.58; D51)
+  'pl.last': 'letztes Mal {value}',
 });

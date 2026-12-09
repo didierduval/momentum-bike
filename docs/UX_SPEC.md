@@ -6094,6 +6094,10 @@ Progress · Settings** (§3.5).
     with one word each (`pg.*`: Records, Fitness, Heart, Strength, Outside, Challenges, Badges, Year; each button
     named in full). This week's day bars left the history list (the goal card shows the week; past weeks keep theirs),
     so the calendar comes up into the first screen.
+- **3.5.2 (P2, X1).** A timed set counting down says its target and its last time on one line under the countdown
+  ("0:30 · last time 0:30", `pl.last`); the card under the exercise's name no longer repeats them (the get-ready, a
+  rep set and a set at 0:00 keep their lines). Create › + New › Exercise opens the exercise editor at once (the list of
+  your own exercises is Create › Exercises' first row).
 
 ## 8. Feedback events
 
@@ -8709,7 +8713,7 @@ DE *du* („Linke Seite“, „Seiten im Wechsel“, „Seitenwechsel“, „Die
 | `combo.shareThis` | Share this session |
 
 ### 9.58 Train and Create (3.5)
-Keys `tab.create`, `tr.*` and `cr.*` (the 3.5 group at the end of `js/i18n/en.js`); 3.5.1 `kit.unset` and `pg.*`. The words are §7.64's. FR *tu*
+Keys `tab.create`, `tr.*` and `cr.*` (the 3.5 group at the end of `js/i18n/en.js`); 3.5.1 `kit.unset` and `pg.*`; 3.5.2 `pl.last`. The words are §7.64's. FR *tu*
 (« Créer », « Démarrer », « Tes enchaînements », « Modèles à copier »), DE *du* („Erstellen“, „Loslegen“, „Deine
 Kombi-Trainings“, „Vorlagen zum Kopieren“).
 
@@ -8735,6 +8739,7 @@ Kombi-Trainings“, „Vorlagen zum Kopieren“).
 | `pg.challenges` | Challenges |
 | `pg.badges` | Badges |
 | `pg.year` | Year |
+| `pl.last` | last time {value} |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

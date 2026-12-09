@@ -11,6 +11,8 @@ import workoutsView, { SECTIONS, viewModule, workoutsRoute } from '../js/ui/view
 import { WHATS_NEW_RELEASE } from '../js/ui/whats-new.js';
 import { weekModel } from '../js/ui/views/ride-home.js';
 import { statLinks } from '../js/ui/views/history.js';   // 3.5.1 (G1) the stats grid
+import { playerModel } from '../js/ui/strength-live.js';   // 3.5.2 (P2) the timer's line
+import { t } from '../js/ui/strings.js';
 import { RELEASES } from '../js/ui/release-log.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -149,8 +151,39 @@ test('copy 3.5.1: its group after 3.5\'s, word for word in UX §9.58; §7.64 and
   assert.equal(FR['pg.streaks'], 'Séries\u00a0: {days} · {weeks}');
   assert.match(ux, /\n- \*\*3\.5\.1 \(K1, G1\)\.\*\*/);
   assert.match(read('docs/ARCHITECTURE.md'), /3\.5\.1 \(K1, G1\):/);
-  assert.deepEqual(RELEASES[0], { v: '3.5.1', day: '2026-12-09', lines: 2 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.5.1'), { v: '3.5.1', day: '2026-12-09', lines: 2 });
   for (const d of [EN, FR, DE]) for (const n of [1, 2]) assert.equal(typeof d[`rel.r351.${n}`], 'string');
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.5\.1';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.5\.1';/);
+});
+
+// ---- 3.5.2 (P2, X1): a timed set's line under its countdown; + New › Exercise opens the editor -------------------
+
+test('3.5.2 P2: a timed set counting down says its target and last time on one line under the countdown', () => {
+  const model = (extra = {}) => playerModel({ state: 'running', phase: 'work', index: 0, seq: 1,
+    step: { kind: 'work', ex: 'plank', mode: 'time', target: { sec: 30 }, prev: { mode: 'time', sec: 30 }, set: 1, sets: 3 },
+    remainingSec: 22, phaseSec: 30, ...extra }, { units: 'metric' });
+  const m = model();
+  assert.equal(m.phase, 'timed');
+  assert.equal(model({ phase: 'await', wait: 'done' }).timerLine, null, 'at 0:00 the card keeps its lines');
+  assert.equal(m.timerLine, `${m.target} · ${t('pl.last', { value: '0:30' })}`);
+  assert.equal(m.timerLine, '0:30 · last time 0:30');
+  const v = read('js/ui/views/train.js');
+  assert.match(v, /show\(targetEl, !!str\(m\.target\) && !\['reps', 'auto', 'timed'\]\.includes\(phase\)\);/);
+  assert.match(v, /show\(lastEl, !!str\(m\.last\) && phase !== 'timed'\);/);
+  assert.match(v, /setText\(timerLine, str\(m\.timerLine\)\);/);
+  assert.match(read('css/player.css'), /\.sp-timer__line \{/);
+});
+
+test('3.5.2 X1 and the copy: + New › Exercise opens the editor; pl.last word for word; the release', () => {
+  assert.match(read('js/ui/views/workouts.js'), /row\('new-exercise', 'edit', 'train\.create\.exercise', 'train\.create\.exerciseSub',\n\s+\(\) => this\.track\(openMyExerciseSheet\(ctx\)\)\)/);
+  const en = read('js/i18n/en.js');
+  assert.ok(en.indexOf("'pl.last'") > en.indexOf('  // 3.5.2: a timed set'), 'in the 3.5.2 group');
+  assert.deepEqual([EN['pl.last'], FR['pl.last'], DE['pl.last']], ['last time {value}', 'la dernière fois {value}', 'letztes Mal {value}']);
+  const ux = read('docs/UX_SPEC.md');
+  assert.ok(ux.slice(ux.indexOf('\n### 9.58 '), ux.indexOf('\n### 9.40 ')).includes('| `pl.last` | last time {value} |'));
+  assert.match(ux, /\n- \*\*3\.5\.2 \(P2, X1\)\.\*\*/);
+  assert.match(read('docs/ARCHITECTURE.md'), /3\.5\.2 \(P2, X1\):/);
+  assert.deepEqual(RELEASES[0], { v: '3.5.2', day: '2026-12-09', lines: 1 });
+  for (const d of [EN, FR, DE]) assert.equal(typeof d['rel.r352.1'], 'string');
+  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.5\.2';/);
+  assert.match(read('sw.js'), /const VERSION = '3\.5\.2';/);
 });

@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Partage ce que tu as fait après une sortie qui suivait une séance (ou un enchaînement) : Partager dans son résumé, ou Historique › la sortie › ⋯ › Partager ce que tu as fait. L’image de la sortie part avec un lien pour ajouter la même séance.',
   'rel.r2104.1': 'Un résultat partagé s’ouvre maintenant en lecture seule chez ton ami : ce que tu as fait, avec un petit lien pour ajouter la séance seulement s’il le veut.',
   'rel.r2105.1': 'Un résultat partagé s’ouvre maintenant comme une page à regarder seulement : ce que ton ami a fait, avec les exercices de la séance et leurs images. Pour l’ajouter, c’est dans son menu ⋯.',
+  'rel.r352.1': 'Une série chronométrée affiche son objectif et la dernière fois sur une ligne sous le chrono (« 0:30 · la dernière fois 0:30 »), et Créer › Nouveau › Exercice ouvre l’éditeur tout de suite.',
   'rel.r351.1': 'La page Renforcement : « Qu’as-tu à la maison ? » tient sur une ligne, Mon matériel et ce qu’il contient, et « Seulement mon matériel » devient une pastille à côté des séances toutes prêtes.',
   'rel.r351.2': 'Progrès : les séries sont une ligne de la carte de l’objectif (leurs cartes, avec tes records, sont dans Records et totaux), Modifier l’objectif devient un crayon, les stats une grille d’icônes, et le calendrier remonte dans le premier écran.',
   'rel.r350.1': 'Un onglet Créer : plans et défis, enchaînements, séances par type et exercices — tout ce que tu fabriques ou modifies, avec + Nouveau. Entraînement garde ce que tu lances.',
@@ -4505,4 +4506,6 @@ export const STRINGS = Object.freeze({
   'pg.challenges': 'Défis',
   'pg.badges': 'Badges',
   'pg.year': 'Année',
+  // 3.5.2: a timed set's line under its countdown (UX §7.64, §9.58; D51)
+  'pl.last': 'la dernière fois {value}',
 });

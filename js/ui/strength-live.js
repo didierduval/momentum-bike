@@ -555,6 +555,7 @@ export function playerModel(stats, opts = {}) {
   const sideTag = !onCard ? null
     : side ? { kind: side, text: t(side === 'L' ? 'play.side.left' : 'play.side.right') }
       : info.perSide && step?.kind === 'work' ? { kind: 'alt', text: t('play.side.alt') } : null;
+  const target = onCard ? targetText(step.target, { units, mode: step.mode, side: sideTag ? null : side }) : '';
 
   const stage = {
     show: phase !== null && layout.stage !== 'none' && (phase !== 'rest' || layout.kind === 'landscape'),
@@ -575,8 +576,11 @@ export function playerModel(stats, opts = {}) {
     title: phase === 'done' ? t('sp.doneTitle') : phase === 'rest' ? '' : name,
     ex, side, sideLabel: sideText(side), sideTag,
     // the side is the tag's (3.4), not the target line's
-    target: onCard ? targetText(step.target, { units, mode: step.mode, side: sideTag ? null : side }) : '',
+    target,
     last: lastNow ? t('sp.last', { value: lastNow }) : usual ? t('sp.usual', { dose: usual }) : null,
+    // 3.5.2 (P2): a timed set counting down says its target and last time on one line under the countdown
+    timerLine: phase === 'timed' ? [target, lastNow ? t('pl.last', { value: lastNow }) : ''].filter(Boolean).join(' · ') || null
+      : null,
     big: done?.value ?? (phase === 'rest' ? countdown?.text ?? null : null),
     countdown,
     next: WORK.includes(phase) && isObj(s.next) ? nextText(s.next, { units, ...names }) || null : null,

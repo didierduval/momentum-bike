@@ -383,7 +383,8 @@ function createPlayer(root, ctx) {
     h('span', { class: 'sp-done__main' }, doneCap, doneFig), doneLabel, doneBar);
   const timerNum = h('b', { class: 'sp-timer__num u-num', 'aria-hidden': 'true' });
   const timerBar = h('span', { class: 'sp-timer__bar', 'aria-hidden': 'true' }, h('i'));
-  const timerBox = h('div', { class: 'sp-timer', role: 'timer', hidden: true }, timerNum, timerBar);
+  const timerLine = h('p', { class: 'sp-timer__line', hidden: true });   // 3.5.2 (P2) "0:30 · last time 0:30"
+  const timerBox = h('div', { class: 'sp-timer', role: 'timer', hidden: true }, timerNum, timerBar, timerLine);
   const earlyBtn = h('button', { class: 'btn sp-early', type: 'button', hidden: true });
   const actEl = h('div', { class: 'sp-act' }, doneBtn, timerBox, earlyBtn);
 
@@ -772,10 +773,11 @@ function createPlayer(root, ctx) {
     setData(sideTagEl, 'side', str(tag?.kind) || 'none');
     show(sideTagEl, !!str(tag?.text));
     setText(targetEl, str(m.target));
-    // the Done block says the reps itself; the get-ready, timed sets and a set waiting for Start say it here
-    show(targetEl, !!str(m.target) && !['reps', 'auto'].includes(phase));
+    // the Done block says the reps itself; the get-ready and a set waiting for Start say it here; 3.5.2 (P2): a timed
+    // set counting down says it under its countdown, with its last time (the timer's line)
+    show(targetEl, !!str(m.target) && !['reps', 'auto', 'timed'].includes(phase));
     setText(lastEl, str(m.last));
-    show(lastEl, !!str(m.last));
+    show(lastEl, !!str(m.last) && phase !== 'timed');
     const r = isObj(m.ready) ? m.ready : null;
     setText(keepOnText, str(r?.keepOn));
     show(keepOnEl, !!str(r?.keepOn));
@@ -869,6 +871,8 @@ function createPlayer(root, ctx) {
     if (timer) {
       setText(timerNum, str(d.value));
       setVar(timerBar, '--p', frac(1 - clamp01(d.countdown?.frac)));
+      setText(timerLine, str(m.timerLine));
+      show(timerLine, !!str(m.timerLine));
       setText(earlyBtn, str(d.label));
       setAttr(earlyBtn, 'aria-label', str(d.aria) || str(d.label));
       setDisabled(earlyBtn, d.enabled === false || !d.action);
