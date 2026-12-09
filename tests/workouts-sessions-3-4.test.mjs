@@ -254,8 +254,6 @@ test('copy 3.4: the group at the end of each dictionary, word for word in UX §9
   assert.match(ux, /\n### 7\.63 Workouts and sessions: sides, rests, the next exercise, sharing a session \(3\.4, ARCHITECTURE §10 D50\)/);
   assert.match(read('docs/ARCHITECTURE.md'), /- \*\*D50 Workouts and sessions \(3\.4\)\.\*\*/);
   assert.match(read('docs/CONTRACT_CHANGES.md'), /\| `strength\.switchSec` \(3\.4, D50\) \| enum \| 5, 10, 15, 20 s/);
-  assert.deepEqual(RELEASES[0], { v: '3.4.0', day: '2026-12-08', lines: 3 });
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.4.0'), { v: '3.4.0', day: '2026-12-08', lines: 3 });
   for (const d of [EN, FR, DE]) for (const n of [1, 2, 3]) assert.equal(typeof d[`rel.r340.${n}`], 'string');
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.4\.0';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.4\.0';/);
 });

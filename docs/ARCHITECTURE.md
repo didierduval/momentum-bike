@@ -1500,3 +1500,16 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   large one. A finished session shares what was done: a 'ses' result (`x`: `k`, `t`, `ms`, `kc`, `ps` [place 0–7,
   r|w|o, moving s, distance m or null]) on the session's own 's' link; validateDone and the privacy guard check it;
   an older app drops it and offers the session. UX §7.63, §9.57.
+- **D51 Train and Create (3.5).** The rider asked for a leaner start page and for the line between starting and making.
+  A fourth tab, Create (`#/create`, `views/create.js`), is `views/workouts.js` in its 'make' mode; Train
+  (`#/workouts`) is its 'do' mode (`viewModule(mode)`). `TABS` = Train · Create · Progress · Settings; `TAB_OF` puts
+  `myplan`, `combo`, `challenge` and `create` under Create and `tabFor(route, query)` a workout's page opened with
+  `from=create`; `parentHash` follows. Train's root: the date, one notice (`hub-cards.js` `place: 'train'`: backup,
+  else what's new, else install), the week card in numbers (`weekModel().streakDays`), Today (`up-next.js`
+  `buildToday`; `onPick` tells the page what it shows), Start tiles, session chips and Do it again chips
+  (`do-again.js` `chips`). Create's root: + New (an outdoor workout too), ⋯, plans and challenges, sessions, the kinds,
+  exercises. A kind's page reads the mode: ▶ rows on Train; editor rows, New workout and models (+ opens
+  `#/edit/new?kind=strength&from=<id>`) on Create; `?section=outdoor` (SECTIONS) lists the outdoor workouts on
+  Create. Last week's recap moved to Progress (`history.js`, `hub-cards.js` `place: 'progress'`). What's new: release
+  '3.5', a slim line (`whats-new.js`). Fixes: `workout.js` no longer hands `false` to replaceChildren; `train.js`
+  shows `keepOn` only while the screen lock holds. UX §7.64, §9.58.

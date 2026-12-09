@@ -27,12 +27,12 @@ test('the release log: newest first, this version on top, every line in every la
   assert.deepEqual(releaseKeys({ v: '2.3.1', lines: 2 }), ['rel.r231.1', 'rel.r231.2']);
 });
 
-test('without the bike: the setting, the three tabs (3.0), Train first, and the welcome button', () => {
+test('without the bike: the setting, the same tabs (3.0; 3.5 four), Train first, and the welcome button', () => {
   assert.equal(mergeSettings({}).activities.bike, true, 'a bike unless switched off');
   assert.equal(mergeSettings({ activities: { bike: false } }).activities.bike, false);
   assert.equal(mergeSettings({ activities: { bike: 'no' } }).activities.bike, true);
   const off = mergeSettings({ activities: { bike: false } });
-  assert.deepEqual(app.tabsFor(off).map((x) => x.id), ['train', 'progress', 'settings'], '3.0: the same three tabs');
+  assert.deepEqual(app.tabsFor(off).map((x) => x.id), ['train', 'create', 'progress', 'settings'], '3.5: the same four tabs');
   assert.equal(app.tabsFor(mergeSettings({})), app.TABS);
   assert.equal(app.defaultRoute(off), '#/workouts');
   assert.equal(app.defaultRoute(null), '#/workouts', '3.0 (D46): Train is the start page with the bike too');

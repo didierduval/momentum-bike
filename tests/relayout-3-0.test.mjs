@@ -81,7 +81,7 @@ test('Progress: its filters, its links to the stats pages, and the cards of each
 });
 
 test('routes: Train is the start page, the kind pages and the stats pages; History lands on Progress', () => {
-  assert.deepEqual(SECTIONS.slice(-5), ['bike', 'strength', 'stretch', 'yoga', 'pilates']);
+  assert.deepEqual(SECTIONS.slice(-6), ['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates'], '3.5: outdoor (Create)');
   assert.equal(workoutsRoute({ section: 'pilates', tab: 'exercises' }).tab, 'exercises');
   assert.equal(workoutsRoute({ section: 'pilates', tab: 'x' }).tab, 'workouts');
   const p = app.parseRoute;

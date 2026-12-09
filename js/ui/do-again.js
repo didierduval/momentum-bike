@@ -117,9 +117,10 @@ function startPick(ctx, p) {
 /**
  * Train's "Do it again" section; empty (no room taken) until there is something to do again.
  * @param {object} ctx
+ * @param {{ chips?: boolean }} [opts] 3.5 (D51, UX §7.64): one row of ▶ chips (no "Last: …" line) — Train's
  * @returns {{ el: HTMLElement, update: (records: object[]) => void }}
  */
-export function createDoAgain(ctx) {
+export function createDoAgain(ctx, { chips = false } = {}) {
   const { h, icon } = ctx.dom;
   const el = h('div', { class: 'hub-cards' });
   let key = '';
@@ -134,6 +135,17 @@ export function createDoAgain(ctx) {
       key = k;
       if (!looks.length) {
         el.replaceChildren();
+        return;
+      }
+      if (chips) {   // 3.5: a chip each — its kind's icon in its family's colour, its name, ▶
+        el.replaceChildren(h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-again' },
+          h('div', { class: 'wt-sec__head' }, h('h2', { class: 'overline wt-sec__title', id: 'wt-again' }, t('again.title'))),
+          h('div', { class: 'tr-chips' }, looks.map(({ p, name, icon: ic, fam }) => h('button', {
+            class: 'tr-chip again-chip', type: 'button', dataset: { fk: `again-${p.key}` },
+            'aria-label': t('again.aria', { name }), onClick: () => startPick(ctx, p) },
+          h('span', { class: 'tr-chip__ic', 'aria-hidden': 'true', dataset: { fam } }, icon(ic)),
+          h('span', { class: 'tr-chip__name' }, name),
+          h('span', { class: 'tr-chip__play', 'aria-hidden': 'true' }, icon('play', 'ic--fill')))))));
         return;
       }
       el.replaceChildren(h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-again' },

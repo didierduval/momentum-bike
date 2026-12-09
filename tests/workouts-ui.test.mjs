@@ -22,6 +22,7 @@ import {
   openKitSheet, readUiMemory, saveKit, toggleKit, whatsNewDue, writeUiMemory,
 } from '../js/ui/whats-new.js';
 import workoutsView, { SECTIONS, workoutsHash, workoutsRoute } from '../js/ui/views/workouts.js';
+import createView from '../js/ui/views/create.js';   // 3.5 (D50) the Create tab
 import workoutView, { findWorkout } from '../js/ui/views/workout.js';
 import { dotParts } from '../js/ui/exercise-sheet.js';
 import { createLibraryStore, parentHash, parseRoute, tabTap } from '../js/app.js';
@@ -649,7 +650,7 @@ test('the ⋯ menu\'s My equipment sheet: the answer pressed, Done waits for a c
 // ---- what's new --------------------------------------------------------------------------------------------------------
 
 test('what\'s new: due once per release, never during an activity; its close or Show me remembers it', () => {
-  assert.equal(WHATS_NEW_RELEASE, '3.0', '3.0 shows its own card (the new layout)');
+  assert.equal(WHATS_NEW_RELEASE, '3.5', '3.5 shows its own line (the Create tab)');
   assert.equal(whatsNewDue({ ui: {}, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: null, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: {}, release: '2.0', active: true }), false);
@@ -658,18 +659,18 @@ test('what\'s new: due once per release, never during an activity; its close or 
   assert.equal(whatsNewDue({ ui: {}, release: '' }), false);
   const storage = memoryStorage({ 'momentum.ui': JSON.stringify({ cmLevel: 9, swipeHints: 2 }) });
   const merged = markWhatsNewSeen({ now: NOW, storage });
-  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '3.0': NOW } }, "Ride home's own memory is kept");
-  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '3.0': NOW }, 'the first time stays');
-  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '3.0': NOW }, kitClosed: 3 });
-  // a rider who closed 2.1's card sees 3.0's once (3.0)
-  const closed21 = memoryStorage({ 'momentum.ui': JSON.stringify({ whatsNew: { '2.1': NOW - 1 } }) });
-  assert.equal(whatsNewDue({ ui: readUiMemory(closed21), release: WHATS_NEW_RELEASE }), true);
-  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed21 }).whatsNew, { '2.1': NOW - 1, '3.0': NOW });
+  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '3.5': NOW } }, "Ride home's own memory is kept");
+  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '3.5': NOW }, 'the first time stays');
+  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '3.5': NOW }, kitClosed: 3 });
+  // a rider who closed 3.0's card sees 3.5's line once (3.5)
+  const closed30 = memoryStorage({ 'momentum.ui': JSON.stringify({ whatsNew: { '3.0': NOW - 1 } }) });
+  assert.equal(whatsNewDue({ ui: readUiMemory(closed30), release: WHATS_NEW_RELEASE }), true);
+  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed30 }).whatsNew, { '3.0': NOW - 1, '3.5': NOW });
   assert.deepEqual(readUiMemory(memoryStorage({ 'momentum.ui': 'not json' })), {});
   assert.deepEqual(readUiMemory(null), {});
 });
 
-test('the Train card (3.0): title, body, Got it and close, both remembered and closing it; none while a workout runs', () => {
+test('the Train notice (3.5): one line, its words open Create, its close; both remembered and closing it; none while a workout runs', () => {
   const dom = fakeDom();
   const storage = memoryStorage();
   const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -682,12 +683,11 @@ test('the Train card (3.0): title, body, Got it and close, both remembered and c
     assert.equal(typeof mountWhatsNew(el, ctx), 'function');
     assert.equal(el.kids.length, 1);
     const card = el.kids[0];
+    assert.match(card.props.class, /\bnotice\b/);
     assert.match(card.props.class, /\bwhatsnew\b/);
-    assert.equal(dom.textOf(card).includes(t('train.news.title')), true);
-    assert.equal(dom.textOf(card).includes(t('train.news.body')), true);
-    assert.equal(dom.textOf(card).includes(t('train.news.open')), true);
+    assert.equal(dom.textOf(card), t('tr.news'), 'one line, nothing else');
     dom.all(card).find((n) => n.dataset?.fk === 'whatsnew-open').click();
-    assert.deepEqual(went, [], 'Got it only closes it: Train is the page it tells of');
+    assert.deepEqual(went, ['#/create'], 'its words open Create, the tab it tells of');
     assert.equal(el.kids.length, 0);
     const again = slot();
     mountWhatsNew(again, ctx);
@@ -700,7 +700,7 @@ test('the Train card (3.0): title, body, Got it and close, both remembered and c
     mountWhatsNew(closing, ctx);
     dom.all(closing.kids[0]).find((n) => n.dataset?.fk === 'whatsnew-close').click();
     assert.equal(closing.kids.length, 0);
-    assert.ok(readUiMemory(storage).whatsNew['3.0'] > 0);
+    assert.ok(readUiMemory(storage).whatsNew['3.5'] > 0);
   } finally {
     if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
     else delete globalThis.localStorage;
@@ -711,7 +711,8 @@ test('the Train card (3.0): title, body, Got it and close, both remembered and c
 
 test('#/workouts routes: the sub-lists, the Library\'s side, the exercise deep link; the address without it', () => {
   // 3.0 (D46): the bike workouts and the four kinds' pages join the 2.0 sub-lists; a kind's page has two sides
-  assert.deepEqual(SECTIONS, ['mine', 'library', 'exercises', 'plans', 'bike', 'strength', 'stretch', 'yoga', 'pilates']);
+  assert.deepEqual(SECTIONS, ['mine', 'library', 'exercises', 'plans', 'bike', 'outdoor', 'strength', 'stretch', 'yoga',
+    'pilates'], '3.5: outdoor (Create)');
   assert.deepEqual(workoutsRoute({}), { section: null, kind: 'strength', ex: null, tab: 'workouts' });
   assert.deepEqual(workoutsRoute({ section: 'library', kind: 'bike' }),
     { section: 'library', kind: 'bike', ex: null, tab: 'workouts' });
@@ -723,6 +724,7 @@ test('#/workouts routes: the sub-lists, the Library\'s side, the exercise deep l
   assert.equal(workoutsHash({ section: 'exercises', ex: 'plank' }, ['ex']), '#/workouts?section=exercises');
   assert.equal(workoutsHash({ ex: 'plank' }, ['ex']), '#/workouts');
   assert.equal(workoutsHash({ section: 'plans' }, ['section']), '#/workouts');
+  assert.equal(workoutsHash({ section: 'yoga', ex: 'plank' }, ['ex'], '#/create'), '#/create?section=yoga', '3.5: Create');
   // the router (S0) parses them, a tab tap from any of them returns to the root, Back goes to the tab's root
   const r = parseRoute('#/workouts?section=library&kind=bike');
   assert.equal(r.route, 'workouts');
@@ -823,17 +825,17 @@ test('the "Saved… in the Workouts menu" toast goes when that menu opens (over 
     };
     assert.equal(await saveKit(ctx, new Set(['bands'])), true);
     const root = dom.h('main', {});
-    workoutsView.mount(root, ctx, { query: {} });
+    createView.mount(root, ctx, { query: {} });   // 3.5 (D50): the ⋯ menu is Create's
     const menu = dom.all(root).find((n) => n.dataset?.fk === 'menu');
     menu.click();
-    assert.equal(sheets.at(-1).title, t('tab.train'), 'the ⋯ menu opened');
+    assert.equal(sheets.at(-1).title, t('train.create'), 'the ⋯ menu opened');
     assert.equal(dismissed, 1, 'and the toast that pointed to it went');
     menu.click();
     assert.equal(dismissed, 1, 'once: nothing left to dismiss');
     dismissKitToast();
     assert.equal(dismissed, 1);
   } finally {
-    workoutsView.unmount();
+    createView.unmount();
     if (prevLs) Object.defineProperty(globalThis, 'localStorage', prevLs);
     else delete globalThis.localStorage;
   }

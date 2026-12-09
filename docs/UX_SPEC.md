@@ -675,7 +675,8 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   64 px of 12 px bold (about 10 characters; "Workouts" is 51.6 px). Labels come from the `tab.*` keys (`app.js` sets
   them; the inline HTML is the English first paint). **3.0 (§7.59, ARCHITECTURE §10 D46): three tabs — Train ·
   Progress · Settings — with or without the bike;** a cell at 360 px is 120 px, so a label may be about 16 characters
-  ("Entraînement" in French).
+  ("Entraînement" in French). **3.5 (§7.64, ARCHITECTURE §10 D51): four tabs — Train · Create · Progress · Settings;** a
+  cell at 360 px is 90 px, so a label stays within 86 px of 12 px bold, about 12 characters ("Entraînement", "Fortschritt").
 - Landscape phone: 80 px rail on the left (+ left inset), items stacked top-down with 8 px gaps, same visuals (five
   60 px items + 4 × 8 + 16 = 348 px, which fits a 390 px-tall phone).
 - Short window (§3.14): the portrait bar at 56 px + bottom inset, 2 px between the icon pill and the label.
@@ -6043,6 +6044,46 @@ exercise move during a rest, large on a tap. And to share a finished session, as
   1:01:24 · 23.67 km" under it. The link carries the totals and each part's place, kind, time and distance only: no
   weight, heart rate, place or id of yours. An older Momentum opens it as the session to add.
 
+### 7.64 Train and Create: starting and making (3.5, ARCHITECTURE §10 D51)
+
+The rider asked for a leaner start page — what matters at a glance, no words it does not need — and missed the line
+between doing a plan, a session or a workout and making one. 3.5 splits them into two tabs: **Train · Create ·
+Progress · Settings** (§3.5).
+
+- **Train** (`#/workouts`) holds what you start; on a usual day it fits one screen:
+  - its head is the date (3.0's greeting, its + and its ⋯ went: those are Create's);
+  - one notice at a time, a slim line (`.notice`): the backup reminder when it is due (Back up now, Later), else
+    what's new ("New: a Create tab for everything you make", `tr.news`: its words open Create, its ✕ closes it, both
+    remember it), else Install (Install, ✕). Last week's recap moved to the top of Progress;
+  - the week card in numbers: the ring, "2 / 200 min" (`tr.weekGoal`), the strength days ("0/2", a dumbbell) and the
+    streak (a flame and its days); no sentence — its accessible name says it whole; a tap opens Progress;
+  - Today (§7.46's Up next): on a day with something planned its name, its line and one big **Start**, the page's only
+    gradient button; a later day's item is a quiet line ("Tomorrow", its name and line, ›) that opens its plan; no
+    "Make a plan" (Create's);
+  - **Start** (`tr.start`): a tile a kind you do (Settings › General › Activities), one word under its icon in its
+    family's colours — Bike (the Bike page), Outside (`#/outdoor`), Strength, Stretch, Yoga, Pilates (that kind's page,
+    to start from). A name never breaks inside a word (3.4's "Renforceme / nt"): it hyphenates;
+  - **Your sessions** (`tr.sessions`): a ▶ chip each, a tap starts it;
+  - **Do it again** (§7.61): its three as ▶ chips (no "Last: …" line), not on a day with something planned.
+- **Create** (`#/create`) holds what you make or change, in the rider's order:
+  - its head: the title, **+ New** (`cr.new`: a plan, a challenge, a session, a workout, a bike workout, an outdoor
+    workout — `cr.newOutdoor`, 3.1's editor, until now only from the Outside page — an exercise of your own) and ⋯
+    (Train's until 3.4: Workout options, My equipment, Your own exercises, How we count, Paste a link);
+  - Plans and challenges (3.0's section: your plans, Training plans, this month's challenges, challenges with friends,
+    New plan, New challenge); Sessions (a row to each session's page, New session, Ready-made sessions); Workouts (a
+    tile a kind you do, to Create's page of that kind); Exercises (Your own exercises with their count, every exercise).
+- **A kind's page follows its tab.** From Train (`#/workouts?section=<kind>`): ▶ on every row, yours only once there
+  are some, no + and no New workout. From Create (`#/create?section=<kind>`): your workouts open in the editor, + and
+  New workout, the ready-made ones as models ("Ready-made, to copy", `cr.models`): a row opens its page (Create stays
+  current: `?from=create`), its + (`cr.copyAria`) opens a copy in the editor. The bike's: ▶ only on Train; on Create
+  your rows open the bike editor. `#/create?section=outdoor` lists the outdoor workouts: yours (the editor), New
+  outdoor workout, the ready-made ones (Edit a copy).
+- **The current tab:** a plan of yours, a session and a challenge's page are Create's; a workout's page is Train's,
+  Create's when opened from Create.
+- **Fixes:** a workout's page no longer shows "false" above Start (since 2.10.1); the get-ready's "Keep this screen on"
+  line shows for the first three workouts only while the screen lock holds — when it is refused, its toast (§5.12)
+  says it, once.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -8655,6 +8696,24 @@ DE *du* („Linke Seite“, „Seiten im Wechsel“, „Seitenwechsel“, „Die
 | `play.switch.help` | The pause between the left and the right side of an exercise done on each side. |
 | `combo.shareAria` | Share {name} |
 | `combo.shareThis` | Share this session |
+
+### 9.58 Train and Create (3.5)
+Keys `tab.create`, `tr.*` and `cr.*` (the 3.5 group at the end of `js/i18n/en.js`). The words are §7.64's. FR *tu*
+(« Créer », « Démarrer », « Tes enchaînements », « Modèles à copier »), DE *du* („Erstellen“, „Loslegen“, „Deine
+Kombi-Trainings“, „Vorlagen zum Kopieren“).
+
+| Key | English |
+|---|---|
+| `tab.create` | Create |
+| `tr.start` | Start |
+| `tr.sessions` | Your sessions |
+| `tr.weekGoal` | / {goal} min |
+| `tr.news` | New: a Create tab for everything you make |
+| `cr.new` | New |
+| `cr.models` | Ready-made, to copy |
+| `cr.copyAria` | Copy {name} into your workouts |
+| `cr.newOutdoor` | Outdoor workout |
+| `cr.newOutdoorSub` | A walk, run or ride outside, in steps |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

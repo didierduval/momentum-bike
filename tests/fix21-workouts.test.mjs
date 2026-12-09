@@ -16,6 +16,10 @@ import { validateEquipment, validateLibrary } from '../js/core/library.js';
 import { DEFAULT_SETTINGS } from '../js/core/settings.js';
 import * as M from '../js/ui/workouts-model.js';
 import workoutsView from '../js/ui/views/workouts.js';
+import createView from '../js/ui/views/create.js';   // 3.5 (D51): + New is Create's
+import workoutView from '../js/ui/views/workout.js';   // 3.5: the stray "false" under a workout's page
+import { newCombo } from '../js/core/combo.js';
+import { READY_OUTDOOR } from '../js/core/outdoor-workouts.js';
 import { isHold, openExerciseSheet } from '../js/ui/exercise-sheet.js';
 import { mountWhatsNew, readUiMemory, whatsNewDue, WHATS_NEW_RELEASE } from '../js/ui/whats-new.js';
 import { openMyWorkouts } from '../js/ui/workout-editor.js';
@@ -298,6 +302,7 @@ async function withDom(fn, { ui = {} } = {}) {
     return await fn({ doc, storage });
   } finally {
     workoutsView.unmount();
+    createView.unmount();
     for (const [k, d] of keep) {
       if (d) Object.defineProperty(globalThis, k, d);
       else delete globalThis[k];
@@ -333,11 +338,11 @@ function appCtx({ library = null, settings = DEFAULT_SETTINGS, records = [] } = 
   return { ctx, sheets, went };
 }
 
-/** Mount the Workouts tab at `query` into the document's body. */
-function mountTab(doc, ctx, query = {}) {
+/** Mount the Workouts tab at `query` into the document's body (3.5: `view` = createView for the Create tab). */
+function mountTab(doc, ctx, query = {}, view = workoutsView) {
   const root = doc.createElement('main');
   doc.body.append(root);
-  workoutsView.mount(root, ctx, { query });
+  view.mount(root, ctx, { query });
   return root;
 }
 
@@ -544,9 +549,9 @@ test('W9: a moving exercise\'s longest timed set is its "Longest set", a hold\'s
 test('E9: [+] New › Bike workout opens the bike editor on a new workout, titled My bike workouts', async () => {
   await withDom(async ({ doc }) => {
     const { ctx, sheets } = appCtx();
-    const root = mountTab(doc, ctx);
+    const root = mountTab(doc, ctx, {}, createView);
     fk(root, 'new').click();
-    assert.equal(sheets.at(-1).opts.title, t('train.create'), '3.0: [+] is Create');
+    assert.equal(sheets.at(-1).opts.title, t('train.create'), '3.0: [+] is Create; 3.5: on the Create tab');
     sheets.at(-1).content.querySelector('[data-fk="new-bike"]').click();
     const bike = sheets.at(-1);
     assert.equal(bike.opts.title, 'My bike workouts');
@@ -596,3 +601,127 @@ test('W4 and E10: the "needs …" tag wraps inside its row; the workout page\'s 
   assert.match(rule('.wp-note'), /white-space: pre-line;/);
   assert.match(css, /\.wp-note\.is-clamped \{[^}]*-webkit-line-clamp: 3;/, 'still three lines, then More');
 });
+
+// ---- 3.5 (ARCHITECTURE §10 D51, UX §7.64): Train holds what you start, Create what you make -------------------------
+
+/** A context with one session of yours and the combo player (3.5's chips start it). */
+function sessionCtx() {
+  const combo = newCombo({ now: NOW, name: 'Mine', parts: [{ type: 'strength', id: 'st-core-10' }], taken: [], names: [] });
+  const made = appCtx({ library: { combos: [combo] } });
+  const started = [];
+  made.ctx.combo = { start: (c) => { started.push(c.id); return true; }, active: false };
+  made.ctx.activity = () => null;
+  return { ...made, combo, started };
+}
+
+test('3.5 Train: the date, no + nor ⋯, a Start tile a kind, your sessions as ▶ chips; nothing to make', async () => {
+  await withDom(async ({ doc }) => {
+    const { ctx, combo, started, went } = sessionCtx();
+    const root = mountTab(doc, ctx);
+    await settle();
+    assert.equal(fk(root, 'new'), null, 'no + on Train');
+    assert.equal(fk(root, 'menu'), null, 'no ⋯ on Train');
+    assert.ok(root.querySelector('.hub-head__date'), 'the date');
+    for (const k of ['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']) assert.ok(fk(root, `kind-${k}`), k);
+    for (const make of ['new-plan', 'fch-new', 'new-combo', 'ready-sessions', 'exercises']) {
+      assert.equal(fk(root, make), null, `${make} is Create's`);
+    }
+    fk(root, 'kind-yoga').click();
+    assert.equal(went.at(-1), '#/workouts?section=yoga', 'a kind\'s page, to start from');
+    fk(root, `play-combo-${combo.id}`).click();
+    assert.deepEqual(started, [combo.id], 'a session\'s chip starts it');
+  });
+});
+
+test('3.5 Create: + New and ⋯, plans and challenges, sessions to their page, the kinds and the exercises', async () => {
+  await withDom(async ({ doc }) => {
+    const { ctx, combo, went, sheets, started } = sessionCtx();
+    const root = mountTab(doc, ctx, {}, createView);
+    await settle();
+    for (const key of ['new', 'menu', 'new-plan', 'fch-new', 'plans', 'new-combo', 'ready-sessions', 'own-exercises', 'exercises']) {
+      assert.ok(fk(root, key), key);
+    }
+    fk(root, `open-combo-${combo.id}`).click();
+    assert.equal(went.at(-1), `#/combo/${combo.id}`, 'a session\'s row opens its page');
+    assert.deepEqual(started, [], 'Create starts nothing');
+    fk(root, 'make-strength').click();
+    assert.equal(went.at(-1), '#/create?section=strength');
+    fk(root, 'make-outdoor').click();
+    assert.equal(went.at(-1), '#/create?section=outdoor');
+    fk(root, 'new').click();
+    const rows = sheets.at(-1).content.querySelectorAll('[data-fk]').map((n) => n.dataset.fk);
+    assert.deepEqual(rows, ['new-plan', 'new-challenge', 'new-combo', 'new-strength', 'new-bike', 'new-outdoor', 'new-exercise'],
+      '+ New: an outdoor workout too');
+  });
+});
+
+test('3.5 a kind\'s page follows its tab: ▶ only on Train; the editor, New workout and models to copy on Create', async () => {
+  await withDom(async ({ doc }) => {
+    const { ctx, went } = appCtx();
+    const train = mountTab(doc, ctx, { section: 'strength' });
+    assert.equal(fk(train, 'new-workout'), null);
+    assert.equal(fk(train, 'new-kind'), null);
+    assert.ok(fk(train, 'play-strength-st-core-10'), 'a ready-made one with its ▶');
+    workoutsView.unmount();
+    const make = mountTab(doc, ctx, { section: 'strength' }, createView);
+    assert.ok(fk(make, 'new-workout'));
+    assert.ok(fk(make, 'new-kind'));
+    assert.equal(fk(make, 'play-strength-st-core-10'), null, 'no ▶ on Create');
+    fk(make, 'copy-strength-st-core-10').click();
+    assert.equal(went.at(-1), '#/edit/new?kind=strength&from=st-core-10', '+ copies it into the editor');
+    fk(make, 'open-strength-st-core-10').click();
+    assert.equal(went.at(-1), '#/workout/st-core-10?from=create', 'its page, Create still current');
+    fk(make, 'kind-yoga').click();
+    assert.equal(went.at(-1), '#/create?section=yoga', 'the chips stay in Create');
+    createView.unmount();
+    const outdoor = mountTab(doc, ctx, { section: 'outdoor' }, createView);
+    assert.ok(fk(outdoor, 'new-outdoor-workout'));
+    for (const w of READY_OUTDOOR) assert.ok(fk(outdoor, `copy-outdoor-${w.id}`), w.id);
+  });
+});
+
+test('3.5: a workout\'s page no longer says "false" above Start', async () => {
+  await withDom(async ({ doc }) => {
+    const { ctx } = appCtx();
+    const root = doc.createElement('main');
+    doc.body.append(root);
+    const raf = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+    globalThis.requestAnimationFrame = (cb) => setTimeout(cb, 0);
+    try {
+      workoutView.mount(root, ctx, { id: 'st-core-10', query: {} });
+      await settle();
+      const foot = root.querySelector('.wp-foot');
+      assert.ok(foot && fk(foot, 'start'), 'its Start');
+      assert.equal(foot.textContent.includes('false'), false);
+    } finally {
+      workoutView.unmount();
+      if (raf) Object.defineProperty(globalThis, 'requestAnimationFrame', raf);
+      else delete globalThis.requestAnimationFrame;
+    }
+  });
+});
+
+test('3.5 Today: a day with something planned shows its name and one big Start, which starts it', async () => {
+  await withDom(async ({ doc }) => {
+    const code = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][new Date().getDay()];
+    const plan = { id: 'mp-a', name: 'Mine', paused: false, createdAt: 1, updatedAt: 1, entries: [{ id: 'e1',
+      what: { type: 'strength', id: 'st-core-10' }, rule: { start: '2026-01-05', freq: 'week', every: 1, days: [code],
+        monthBy: 'date', end: 'never', until: null, count: null } }] };
+    const { ctx } = appCtx({ library: { plans: [plan] } });
+    const started = [];
+    ctx.activity = () => null;
+    ctx.train = { start: ({ workout }) => { started.push(workout.id); return true; } };
+    const root = mountTab(doc, ctx);
+    await settle();
+    await settle();
+    const go = fk(root, 'upnext-start-workouts');
+    assert.ok(go, 'one big Start');
+    assert.ok(go.classList.contains('btn--primary'), 'the page\'s primary');
+    assert.equal(go.textContent, t('upnext.start'));
+    assert.equal(root.querySelector('.tr-today__when').textContent, t('day.today'));
+    assert.equal(root.querySelector('.tr-today__name').textContent, 'Core 10', 'its name, no "Today:" sentence');
+    go.click();
+    assert.deepEqual(started, ['st-core-10']);
+  });
+});
+

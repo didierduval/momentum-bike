@@ -243,6 +243,7 @@ export function weekModel(rides, { weeklyMinutes = 150, strengthDays, now = Date
     sub: done ? t('week.doneSub', { n: w.daysLeft }) : t('week.perDay', { n: w.daysLeft, perDay: w.perDay }),
     compact: t(done ? 'week.done' : 'week.compact', counts),
     streak: streakLine(st, w),
+    streakDays: st.days > 0 ? st.days : 0,   // 3.5 (D51): Train's week card says the streak as a number
     days: w.days.map((d) => {
       const [y, m, day] = d.date.split('-').map(Number);
       return { letter: letter.format(new Date(y, m - 1, day)), done: d.done, today: d.today, workout: d.workout === true,

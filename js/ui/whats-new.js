@@ -12,12 +12,14 @@
 // The pure rules are exported for tests/workouts-ui.test.mjs; the DOM goes through ctx.dom; styles css/workouts.css.
 // 3.0 (D46, UX §7.59): the card is Train's (the start page, ../hub-cards.js places it): "New: Train is your start page"
 // with Got it, which only closes it (you are on the page it tells of); "What do you have at home?" sits on the
-// Strength page.
+// Strength page. 3.5 (D51, UX §7.64): a slim line, one of Train's notices — "New: a Create tab for all you make" —
+// whose tap opens Create and whose ✕ closes it; both remember it.
 
 import { t } from './strings.js';
 
-/** The release whose card this module shows (3.0: the new layout; 2.1's card told of your own workouts). */
-export const WHATS_NEW_RELEASE = '3.0';
+/** The release whose card this module shows (3.5: the Create tab; 3.0's told of the new layout, 2.1's of your own
+ * workouts). */
+export const WHATS_NEW_RELEASE = '3.5';
 
 /** Per-device UI memory (the key of ride-home.js UI_KEY; merged, never replaced). */
 const UI_KEY = 'momentum.ui';
@@ -109,12 +111,13 @@ function activityOf(ctx) {
 }
 
 /**
- * Fill (or leave empty) the what's-new slot of Ride home.
- * @param {HTMLElement} el the slot (div.whats-new-slot)
+ * Fill (or leave empty) the what's-new slot of Train (3.0; Ride home's until 2.18): 3.5's slim line.
+ * @param {HTMLElement} el the slot
  * @param {object} ctx app context
- * @returns {() => void} cleanup (listeners, timers), called when Ride home unmounts
+ * @param {{ onDone?: (() => void)|null }} [opts] 3.5: called once the line has gone (hub-cards.js shows the next notice)
+ * @returns {() => void} cleanup (listeners, timers), called when the page unmounts
  */
-export function mountWhatsNew(el, ctx) {
+export function mountWhatsNew(el, ctx, { onDone = null } = {}) {
   if (!el || !ctx?.dom) return () => {};
   // Ride home itself goes while a ride or a workout is live (the live ride replaces it, the player pins #/train), so
   // the activity is asked once, here.
@@ -122,27 +125,26 @@ export function mountWhatsNew(el, ctx) {
     return () => {};
   }
   const { h, icon } = ctx.dom;
-  const titleId = 'whatsnew-title';
   const hide = () => {
     const had = el.contains(globalThis.document?.activeElement);
     el.replaceChildren();
-    // a card that goes hands the keyboard focus to the week card, never to the page (as ride-home.js dropCard)
+    // a line that goes hands the keyboard focus to the week card, never to the page (as ride-home.js dropCard)
     if (had) el.closest('.page')?.querySelector('.week')?.focus?.({ preventScroll: true });
+    onDone?.();
   };
   const close = () => {
     markWhatsNewSeen();
     hide();
   };
-  el.replaceChildren(h('section', { class: 'card card--accent whatsnew', 'aria-labelledby': titleId },
-    h('span', { class: 'whatsnew__ic', 'aria-hidden': 'true' }, icon('activity')),
-    h('div', { class: 'whatsnew__text' },
-      h('h2', { class: 'whatsnew__title', id: titleId }, t('train.news.title')),
-      h('p', null, t('train.news.body'))),
-    h('button', { class: 'icon-btn whatsnew__close', type: 'button', 'aria-label': t('common.close'),
-      dataset: { fk: 'whatsnew-close' }, onClick: close }, icon('close')),
-    h('div', { class: 'whatsnew__actions' },
-      h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'whatsnew-open' }, onClick: close },
-        t('train.news.open')))));
+  // 3.5: one line — its words open Create (the page it tells of), its ✕ closes it; both remember it
+  el.replaceChildren(h('section', { class: 'card notice whatsnew', dataset: { fk: 'notice-news' } },
+    h('span', { class: 'notice__ic', 'aria-hidden': 'true' }, icon('sparkle')),
+    h('button', { class: 'notice__text notice__link', type: 'button', dataset: { fk: 'whatsnew-open' }, onClick: () => {
+      close();
+      ctx.router?.go?.('#/create');
+    } }, t('tr.news')),
+    h('button', { class: 'icon-btn notice__close whatsnew__close', type: 'button', 'aria-label': t('common.close'),
+      dataset: { fk: 'whatsnew-close' }, onClick: close }, icon('close'))));
   return () => {};
 }
 

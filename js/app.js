@@ -60,7 +60,7 @@ import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, 
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.4.0';
+export const APP_VERSION = '3.5.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -95,7 +95,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'myplan',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
   'combo',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
   'outdoor',   // 2.13.0 a walk, run or ride outside, #/outdoor (UX §7.53, D43)
-  'stats']);   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
+  'stats',   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
+  'create']);   // 3.5 (D51): the Create tab, #/create — everything you make or change
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -117,6 +118,7 @@ const VIEW_MODULES = Object.freeze({
   myplan: './ui/views/my-plan.js',   // 2.4.1 a plan of your own, #/myplan/<id> (UX §7.46)
   combo: './ui/views/combo.js',   // 2.4.2 a session, #/combo/<id> (UX §7.47)
   outdoor: './ui/views/outdoor.js',   // 2.13.0 outdoor recording, #/outdoor (UX §7.53, D43)
+  create: './ui/views/create.js',   // 3.5 (D51): the Create tab — views/workouts.js in its "make" mode
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -126,7 +128,8 @@ const LAZY_MODULES = Object.freeze({
 const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diagnostics',
   'badges', 'year',   // 1.4 badges, year in review (#/year)
   'workouts', 'train',   // 2.0 the Workouts tab, the player (#/workout/<id> has two segments, like #/ride/<id>)
-  'outdoor']);   // 2.13.0 outdoor recording (D43)
+  'outdoor',   // 2.13.0 outdoor recording (D43)
+  'create']);   // 3.5 (D51) the Create tab
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
   ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress', settings: '#/settings',
@@ -136,19 +139,24 @@ const TAB_OF = Object.freeze({
   workouts: '#/workouts', workout: '#/workouts',   // 2.0 the Workouts tab and its workout pages (D39)
   train: null,   // 2.0 the player: no tab (the bar is hidden there)
   edit: null,   // 2.1 the strength editor: no tab (the bar is hidden there)
-  challenge: '#/workouts',   // 2.3.2 a challenge's page: the Workouts tab stays current
-  myplan: '#/workouts',   // 2.4.1 a plan of your own
-  combo: '#/workouts',   // 2.4.2 a session
+  // 3.5 (D51): what you make lives under Create — your plans, your sessions, a challenge with friends
+  challenge: '#/create',   // 2.3.2 a challenge's page
+  myplan: '#/create',   // 2.4.1 a plan of your own
+  combo: '#/create',   // 2.4.2 a session
   outdoor: null,   // 2.13.0 outdoor recording: no tab (the bar is hidden there)
+  create: '#/create',   // 3.5 (D51) the Create tab and its pages
 });
 /**
- * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39, 3.0 D46): Train · Progress · Settings. Train is the start
- * page (#/workouts: plans, challenges, sessions and every kind of workout, the bike one of them); Progress holds the
- * history and the stats. `label` is the copy key of the tab's name, `icon` its sprite symbol; index.html holds the
- * same three links. (2.x had five: Ride · Workouts · History · Progress · Settings.)
+ * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39, 3.0 D46, 3.5 D51): Train · Create · Progress · Settings.
+ * Train is the start page and holds what you start (#/workouts: today, the week, the kinds, your sessions, Do it
+ * again); Create holds what you make or change (#/create: plans and challenges, sessions, workouts by kind,
+ * exercises); Progress holds the history and the stats. `label` is the copy key of the tab's name, `icon` its sprite
+ * symbol; index.html holds the same four links. (2.x had five: Ride · Workouts · History · Progress · Settings; 3.0
+ * three: Train · Progress · Settings.)
  */
 export const TABS = Object.freeze([
   Object.freeze({ id: 'train', href: '#/workouts', icon: 'activity', label: 'tab.train' }),
+  Object.freeze({ id: 'create', href: '#/create', icon: 'edit', label: 'tab.create' }),   // 3.5 (D51)
   Object.freeze({ id: 'progress', href: '#/progress', icon: 'progress', label: 'tab.progress' }),
   Object.freeze({ id: 'settings', href: '#/settings', icon: 'settings', label: 'tab.settings' }),
 ]);
@@ -328,9 +336,13 @@ export function redirectFor(r, { rideActive = false, pin = null } = {}) {
 
 /**
  * Tab (href) that is current for a route: detail → History, diagnostics → Settings, badges → Progress (1.4),
- * workout → Workouts (2.0), summary, train and edit (2.1) → none.
+ * workout → Workouts (2.0), summary, train and edit (2.1) → none. 3.5 (D51): a workout page opened from Create
+ * (`from=create`, a ready-made one to copy) keeps Create current.
+ * @param {string} route
+ * @param {Record<string, string>|null} [query]
  */
-export function tabFor(route) {
+export function tabFor(route, query = null) {
+  if (route === 'workout' && query?.from === 'create') return '#/create';
   return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
 }
 
@@ -350,10 +362,11 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
-  if (r?.route === 'workout' || r?.route === 'train' || r?.route === 'challenge' || r?.route === 'myplan'
-    || r?.route === 'combo') {
-    return '#/workouts';   // 2.0, 2.3.2, 2.4.1, 2.4.2
-  }
+  // 3.5 (D51): your plans, your sessions, a challenge and Create's pages → Create
+  if (r?.route === 'challenge' || r?.route === 'myplan' || r?.route === 'combo') return '#/create';
+  if (r?.route === 'create' && Object.keys(r.query ?? {}).length) return '#/create';   // a page of Create → Create
+  if (r?.route === 'workout' && r.query?.from === 'create') return '#/create';
+  if (r?.route === 'workout' || r?.route === 'train') return '#/workouts';   // 2.0
   if (r?.route === 'workouts' && Object.keys(r.query ?? {}).length) return '#/workouts';   // a sub-list → the tab
   if (r?.route === 'edit') {   // 2.1 (UX §3.2): #/edit/<id> → its workout page; #/edit/new?…&from=<id> → that one's
     const id = r.id === 'new' ? r.query?.from : r.id;
@@ -2725,7 +2738,7 @@ function swapView(mod, r) {
 
 function setRouteAttrs(r) {
   rootEl().dataset.route = r.route;
-  const want = tabFor(r.route);
+  const want = tabFor(r.route, r.query);
   for (const a of tabsEl()?.querySelectorAll('a.tab') ?? []) {
     if (a.getAttribute('href') === want) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');

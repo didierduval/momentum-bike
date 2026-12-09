@@ -210,7 +210,8 @@ class WorkoutView {
     const base = this.base();
     const count = base ? adjustCount(base, this.adj) : 0;
     const own = base ? !strengthWorkoutById(base.id) : false;
-    this.foot.replaceChildren(
+    // 3.5: the DOM's replaceChildren writes a `false` as the text "false" (2.10.1 showed it above Start): no falsy child
+    this.foot.replaceChildren(...[
       count > 0 && h('div', { class: 'wp-adjbar', role: 'status' },
         h('span', { class: 'wp-adjbar__text' }, t('wp.adj.count', { n: count })),
         h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'wp-adj-reset' },
@@ -218,7 +219,8 @@ class WorkoutView {
         h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'wp-adj-keep' },
           onClick: () => this.keepAdjust() }, t(own ? 'wp.adj.keep' : 'wp.adj.keepCopy'))),
       h('button', { class: 'btn btn--primary btn--xl wp-start', type: 'button',
-        dataset: { fk: 'start' }, onClick: () => this.start() }, this.icon('play', 'ic--fill'), t('wp.start')));
+        dataset: { fk: 'start' }, onClick: () => this.start() }, this.icon('play', 'ic--fill'), t('wp.start'))]
+      .filter(Boolean));
     this.renderLast();
     if (more) {
       // "More" only for a note longer than its three lines (measured once laid out)

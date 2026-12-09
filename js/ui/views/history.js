@@ -25,6 +25,7 @@ import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './sett
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
+import { createHubCards } from '../hub-cards.js';   // 3.5 (D51): last week's recap, Train's until 3.4
 
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
@@ -596,6 +597,7 @@ class HistoryView {
     this.shown = 0;
     this.picker = null;
     this.offTop = null;   // 3.0: the Progress cards at the top (./progress.js)
+    this.recap = createHubCards(ctx, { place: 'progress' });   // 3.5 (D51): last week's recap, at the top
     const fresh = Date.now() - memory.at < MEMORY_MS;
     this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : monthStart(Date.now());
     this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
@@ -644,6 +646,7 @@ class HistoryView {
     this.type = historyType(this.wantType, this.rides);
     this.list = filterByType(this.rides, this.type);
     this.loaded = true;
+    this.recap?.update(this.rides);
     this.render();
     if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
   }
@@ -659,6 +662,7 @@ class HistoryView {
       this.body.append(this.emptyState(t('err.idb'), false));
       return;
     }
+    this.body.append(this.recap.cards);   // 3.5 (D51): last week's recap (an empty slot takes no room)
     const chips = this.rides.length ? this.typeChips() : null;
     if (chips) this.body.append(chips);
     this.body.append(this.topCards(), this.statsRow());   // 3.0: Progress's top cards and the stats links
@@ -1342,6 +1346,7 @@ class HistoryView {
     this.teardownList();
     try { this.offTop?.(); } catch { /* gone */ }
     this.offTop = null;
+    this.recap?.destroy();
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* already gone */ }
     }

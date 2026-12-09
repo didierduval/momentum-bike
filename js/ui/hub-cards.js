@@ -3,15 +3,20 @@
 // last week's recap and the backup reminder (1.1, UX §7.20, D16; their rules: ./home-cards.js), the install card
 // (UX §5.10) and the week card (ring, streak, strength days and the day strip; a tap opens Progress). Ride home — the
 // Bike page since 3.0 — keeps the bike's own: Today's ride, the training plan's card, the coach pick and the bike card.
-// createHubCards() hands back two elements the page places (`cards` under the greeting, `week` after Today) and
+// createHubCards() hands back two elements the page places (`cards` under the head, `week` after them) and
 // update(records) for the list the page has read. Both elements are display: contents (css/workouts.css), so each
 // card is a row of the page and an empty slot takes no room. The DOM goes through ctx.dom.
+// 3.5 (ARCHITECTURE §10 D51, UX §7.64): Train shows one notice at a time, a slim line — the backup reminder when it is
+// due, else what's new (whats-new.js), else install — and the week card in numbers (ring, minutes of the goal, strength
+// days, the streak; no sentence: its label says it whole). Last week's recap moved to the top of Progress
+// (`place: 'progress'`: views/history.js).
 
 import { t } from './strings.js';
+import { fmtInt } from '../core/format.js';
 import {
   CARD_KV, backupCopy, backupReminder, lastWeekRecap, readCardMemory, recapCopy, recapVisible,
 } from './home-cards.js';
-import { mountWhatsNew } from './whats-new.js';
+import { WHATS_NEW_RELEASE, mountWhatsNew, readUiMemory, whatsNewDue } from './whats-new.js';
 import { installEligible, readUi, ringEl, weekModel, writeUi } from './views/ride-home.js';
 import { plannedWeek } from './up-next.js';   // 3.2 (E2): the planned days of the week
 
@@ -26,39 +31,41 @@ function activityOf(ctx) {
 
 /**
  * @param {object} ctx app context
+ * @param {{ place?: 'train'|'progress' }} [opts] 3.5 (D51): Train's notice and week card, or Progress's recap
  * @returns {{ cards: HTMLElement, week: HTMLElement, update: (records: object[]) => void, tick: () => void,
  *   destroy: () => void }}
  */
-export function createHubCards(ctx) {
+export function createHubCards(ctx, { place = 'train' } = {}) {
   const { h, icon } = ctx.dom;
-  const st = { alive: true, records: null, memory: null, recapKey: '', recapWeek: null, backupKey: '', weekKey: '',
-    installKey: '', busy: false, ui: readUi(), offs: [] };
-  const whatsNew = h('div', { class: 'whats-new-slot' });
+  const train = place !== 'progress';
+  const st = { alive: true, records: null, memory: null, recapKey: '', recapWeek: null, noticeKey: '', weekKey: '',
+    busy: false, ui: readUi(), offs: [] };
+  const noticeSlot = h('div', { class: 'hub-slot' });
   const recapSlot = h('div', { class: 'hub-slot' });
-  const backupSlot = h('div', { class: 'hub-slot' });
-  const installSlot = h('div', { class: 'hub-slot' });
-  const cards = h('div', { class: 'hub-cards' }, whatsNew, recapSlot, backupSlot, installSlot);
+  const cards = h('div', { class: 'hub-cards' }, train ? noticeSlot : recapSlot);
   const week = h('div', { class: 'hub-cards' });
   const live = () => activityOf(ctx) !== null;
 
-  // A card that goes hands keyboard focus to the week card, never to the page.
+  // A card that goes hands keyboard focus to the week card (Progress: to the page's heading), never to the page.
   const empty = (slot) => {
     const had = slot.contains(globalThis.document?.activeElement);
     slot.replaceChildren();
-    if (had) week.querySelector('.week')?.focus?.({ preventScroll: true });
+    if (!had) return;
+    const to = week.querySelector('.week') ?? slot.closest?.('.page')?.querySelector?.('h1');
+    to?.focus?.({ preventScroll: true });
   };
 
-  // ---- last week's recap (1.1) ----
+  // ---- last week's recap (1.1): 3.5 at the top of Progress ----
   const closeRecap = () => {
     if (!st.memory || !st.recapWeek) return;
     st.memory = { ...st.memory, recapClosed: st.recapWeek };   // kv: closed for that week only
     Promise.resolve(ctx.db?.kv?.set(CARD_KV.recapClosed, st.recapWeek)).catch((err) => {
-      console.warn('[train] closing the recap', err);
+      console.warn('[progress] closing the recap', err);
     });
     renderRecap();
   };
   const renderRecap = () => {
-    if (!st.memory || !st.records) return;
+    if (train || !st.memory || !st.records) return;
     const recap = lastWeekRecap(st.records, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes });
     const copy = recapVisible(recap, { closedWeek: st.memory.recapClosed, rideActive: live() })
       ? recapCopy(recap, { units: ctx.settings?.units }) : null;
@@ -81,7 +88,16 @@ export function createHubCards(ctx) {
       h('p', { class: 'recap__coach' }, copy.coach)));
   };
 
-  // ---- the backup reminder (1.1) ----
+  // ---- Train's notice: one slim line at a time ----
+  /** A notice: its icon, its line, an optional action and its close (✕, or "Later"). */
+  const noticeEl = ({ fk, ic, text, action = null, close }) => h('section', { class: 'card notice', dataset: { fk: `notice-${fk}` } },
+    h('span', { class: 'notice__ic', 'aria-hidden': 'true' }, icon(ic)),
+    h('p', { class: 'notice__text' }, text),
+    action && h('button', { class: 'btn btn--sm notice__act', type: 'button', dataset: { fk: action.fk },
+      onClick: (e) => action.run(e.currentTarget) }, action.label),
+    h('button', { class: 'icon-btn notice__close', type: 'button', 'aria-label': close.label, dataset: { fk: close.fk },
+      onClick: close.run }, icon('close')));
+
   const backupNow = async (btn) => {
     if (st.busy) return;
     st.busy = true;
@@ -89,7 +105,7 @@ export function createHubCards(ctx) {
     btn.setAttribute('aria-busy', 'true');
     try {
       const { backupAllRides } = await import('./views/settings.js');   // Settings' own backup, loaded when tapped
-      await backupAllRides(ctx);   // saves data.lastBackupAt: the 'settings' event then takes the card away
+      await backupAllRides(ctx);   // saves data.lastBackupAt: the 'settings' event then takes the notice away
     } catch (err) {
       console.error('[train] backup failed', err);
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
@@ -106,62 +122,57 @@ export function createHubCards(ctx) {
     Promise.resolve(ctx.db?.kv?.set(CARD_KV.backupLaterAt, at)).catch((err) => {
       console.warn('[train] putting off the backup reminder', err);
     });
-    renderBackup();
+    renderNotice();
   };
-  const renderBackup = () => {
-    if (!st.memory || !st.records) return;
-    const copy = backupCopy(backupReminder({ rides: st.records, lastBackupAt: ctx.settings?.data?.lastBackupAt ?? null,
-      laterAt: st.memory.backupLaterAt, rideActive: live() }));
-    const key = copy ? JSON.stringify(copy) : '';
-    if (key === st.backupKey) return;
-    st.backupKey = key;
-    if (!copy) {
-      empty(backupSlot);
-      return;
-    }
-    backupSlot.replaceChildren(h('section', { class: 'card backup-nudge', 'aria-labelledby': 'backup-nudge-title' },
-      h('span', { class: 'backup-nudge__ic', 'aria-hidden': 'true' }, icon('download')),
-      h('div', { class: 'backup-nudge__text' },
-        h('h2', { class: 'backup-nudge__title', id: 'backup-nudge-title' }, copy.title), h('p', null, copy.body)),
-      h('div', { class: 'backup-nudge__actions' },
-        h('button', { class: 'btn btn--sm', type: 'button', dataset: { fk: 'backup-now' },
-          onClick: (e) => backupNow(e.currentTarget) }, t('backup.nudge.go')),
-        h('button', { class: 'btn btn--ghost btn--sm', type: 'button', dataset: { fk: 'backup-later' },
-          onClick: backupLater }, t('common.later')))));
-  };
-
-  // ---- the install card (UX §5.10) ----
-  const renderInstall = () => {
-    if (!st.records) return;
+  const installShown = () => {
     const standalone = globalThis.matchMedia?.('(display-mode: standalone)').matches === true;
-    const show = installEligible({ rideCount: st.records.length, canPrompt: ctx.install?.canPrompt === true,
+    return installEligible({ rideCount: st.records.length, canPrompt: ctx.install?.canPrompt === true,
       installed: ctx.install?.installed === true, standalone, dismissedAt: st.ui.installDismissedAt ?? null });
-    const key = show ? 'on' : '';
-    if (key === st.installKey) return;
-    st.installKey = key;
-    if (!show) {
-      empty(installSlot);
-      return;
-    }
-    installSlot.replaceChildren(h('section', { class: 'card install' },
-      h('span', { class: 'install__ic', 'aria-hidden': 'true' }, icon('install')),
-      h('p', { class: 'install__text' }, h('b', null, t('install.title')), t('install.body')),
-      h('button', { class: 'btn btn--sm', type: 'button', onClick: async () => {
-        let result = null;
-        try { result = await ctx.install.prompt(); } catch (err) { console.error('[train] install', err); }
-        if (result === 'accepted') ctx.ui?.toast?.(t('install.done'));
-        st.installKey = '';
-        if (st.alive) renderInstall();
-      } }, t('install.btn')),
-      h('button', { class: 'icon-btn install__close', type: 'button', 'aria-label': t('common.close'), onClick: () => {
-        st.ui = writeUi({ installDismissedAt: Date.now() });
-        renderInstall();
-      } }, icon('close'))));
+  };
+  const install = async () => {
+    let result = null;
+    try { result = await ctx.install.prompt(); } catch (err) { console.error('[train] install', err); }
+    if (result === 'accepted') ctx.ui?.toast?.(t('install.done'));
+    st.noticeKey = '';
+    if (st.alive) renderNotice();
   };
 
-  // ---- the week card: ring, this week's line, strength days, the streak and the day strip → Progress ----
+  /** The backup reminder when it is due, else what's new, else install; nothing while an activity is live. */
+  const renderNotice = () => {
+    if (!train || !st.memory || !st.records) return;
+    const backup = backupCopy(backupReminder({ rides: st.records, lastBackupAt: ctx.settings?.data?.lastBackupAt ?? null,
+      laterAt: st.memory.backupLaterAt, rideActive: live() }));
+    const news = !backup && whatsNewDue({ ui: readUiMemory(), release: WHATS_NEW_RELEASE, active: live() });
+    const inst = !backup && !news && installShown();
+    const key = backup ? `backup:${backup.title}` : news ? `news:${WHATS_NEW_RELEASE}` : inst ? 'install' : '';
+    if (key === st.noticeKey) return;
+    st.noticeKey = key;
+    if (!key) {
+      empty(noticeSlot);
+      return;
+    }
+    if (news) {   // its line, its ✕ and its tap (Create) remember it; the next notice may then show
+      mountWhatsNew(noticeSlot, ctx, { onDone: () => {
+        st.noticeKey = '';
+        renderNotice();
+      } });
+      return;
+    }
+    noticeSlot.replaceChildren(backup
+      ? noticeEl({ fk: 'backup', ic: 'download', text: backup.title,
+        action: { fk: 'backup-now', label: t('backup.nudge.go'), run: backupNow },
+        close: { fk: 'backup-later', label: t('common.later'), run: backupLater } })
+      : noticeEl({ fk: 'install', ic: 'install', text: t('install.title'),
+        action: { fk: 'install-go', label: t('install.btn'), run: install },
+        close: { fk: 'install-close', label: t('common.close'), run: () => {
+          st.ui = writeUi({ installDismissedAt: Date.now() });
+          renderNotice();
+        } } }));
+  };
+
+  // ---- the week card in numbers: ring, minutes of the goal, strength days, the streak, the day strip → Progress ----
   const renderWeek = () => {
-    if (!st.records) return;
+    if (!train || !st.records) return;
     const m = weekModel(st.records, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
       strengthDays: ctx.settings?.goals?.strengthDays, planned: plannedWeek(ctx) });
     const key = JSON.stringify(m);
@@ -169,20 +180,27 @@ export function createHubCards(ctx) {
     st.weekKey = key;
     const go = () => ctx.router?.go('#/progress');
     const had = week.contains(globalThis.document?.activeElement);
+    const said = [t('train.week'), m.compact, m.strength?.text, m.streak.title].filter(Boolean).join(' · ');
     week.replaceChildren(h('section', {
-      class: ['card', 'week', 'hub-week'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
-      'aria-label': `${t('train.week')} · ${m.compact}`,
+      class: ['card', 'week', 'hub-week', 'tr-week'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
+      'aria-label': said,
       onClick: go,
       onKeydown: (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         go();
       },
-    }, ringEl(m, true),
-    h('div', null, h('span', { class: 'overline' }, t('train.week')),
-      h('span', { class: 'week__big' }, m.done ? m.compact : t('recap.goal', { value: m.value, goal: m.goal })),
-      m.strength && h('span', { class: 'week__sub', dataset: { metric: 'counting' } }, m.strength.text),
-      h('span', { class: 'week__sub hub-week__streak' }, m.streak.title, m.streak.sub && ` · ${m.streak.sub}`)),
+    },
+    h('div', { class: 'tr-week__top', 'aria-hidden': 'true' },
+      ringEl({ ...m, value: '' }, true),
+      h('div', { class: 'tr-week__nums' },
+        h('span', { class: 'tr-week__big' }, h('b', { class: 'u-num' }, fmtInt(m.value)),
+          h('span', null, t('tr.weekGoal', { goal: fmtInt(m.goal) }))),
+        h('span', { class: 'tr-week__stats' },
+          m.strength && h('span', { class: ['tr-week__stat', m.strength.met && 'is-met'], dataset: { metric: 'counting' } },
+            icon('dumbbell'), h('span', { class: 'u-num' }, `${fmtInt(m.strength.days)}/${fmtInt(m.strength.goal)}`)),
+          h('span', { class: 'tr-week__stat tr-week__streak' }, icon('flame'),
+            h('span', { class: 'u-num' }, fmtInt(m.streakDays)))))),
     h('div', { class: 'daystrip', 'aria-hidden': 'true' }, m.days.map((d) => h('span', {
       class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today', d.workout && 'has-workout',
         d.planned && 'is-planned'] }, d.letter)))));
@@ -191,18 +209,10 @@ export function createHubCards(ctx) {
 
   const renderAll = () => {
     renderRecap();
-    renderBackup();
-    renderInstall();
+    renderNotice();
     renderWeek();
   };
 
-  // ---- what's new: one closable card per release (whats-new.js) ----
-  try {
-    const off = mountWhatsNew(whatsNew, ctx);
-    if (typeof off === 'function') st.offs.push(off);
-  } catch (err) {
-    console.error('[train] what\'s new', err);
-  }
   readCardMemory(ctx.db).then((memory) => {
     if (!st.alive) return;
     st.memory = memory;
@@ -211,7 +221,9 @@ export function createHubCards(ctx) {
   const ev = ctx.events;
   if (typeof ev?.on === 'function') {
     st.offs.push(ev.on('settings', () => renderAll()));   // units, the goals, a backup just made
-    for (const type of ['install-available', 'installed']) st.offs.push(ev.on(type, () => renderInstall()));
+    if (train) {
+      for (const type of ['install-available', 'installed']) st.offs.push(ev.on(type, () => renderNotice()));
+    }
   }
   return {
     cards,

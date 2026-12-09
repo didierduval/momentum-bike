@@ -3,6 +3,9 @@
 // policy, dev flags) plus sw.js run in a sandbox (precache list vs the files on disk, install / activate / fetch
 // behaviour, own-cache cleanup, version; 1.0.1: downloads as <path>?v=<VERSION> stored under the plain URLs, a stale
 // CDN edge, all-or-nothing storing) and manifest.webmanifest against CONTRACT_CHANGES §10. Run: npm test.
+import { STRINGS as EN_DICT } from '../js/i18n/en.js';
+import { STRINGS as FR_DICT } from '../js/i18n/fr.js';
+import { STRINGS as DE_DICT } from '../js/i18n/de.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
@@ -167,10 +170,10 @@ test('2.0 pins: pinRoute, activityKind, and redirectFor / parentHash with a pin 
   assert.equal(app.parentHash(p('#/diagnostics'), { pin: '#/train' }), '#/train');
 });
 
-test('3.0 tabs: Train · Progress · Settings — TABS, tabsFor, index.html, labels and icons', () => {
-  assert.deepEqual(app.TABS.map((x) => x.href), ['#/workouts', '#/progress', '#/settings']);
-  assert.deepEqual(app.TABS.map((x) => x.label), ['tab.train', 'tab.progress', 'tab.settings']);
-  assert.equal(app.tabsFor({}), app.TABS, '3.0: the same three tabs with or without the bike');
+test('3.5 tabs: Train · Create · Progress · Settings — TABS, tabsFor, index.html, labels and icons', () => {
+  assert.deepEqual(app.TABS.map((x) => x.href), ['#/workouts', '#/create', '#/progress', '#/settings']);
+  assert.deepEqual(app.TABS.map((x) => x.label), ['tab.train', 'tab.create', 'tab.progress', 'tab.settings']);
+  assert.equal(app.tabsFor({}), app.TABS, '3.0: the same tabs with or without the bike');
   assert.equal(app.tabsFor(null), app.TABS);
   assert.deepEqual(app.tabsFor({ activities: { bike: false } }), app.TABS);
   assert.equal(app.defaultRoute({}), '#/workouts');
@@ -179,14 +182,16 @@ test('3.0 tabs: Train · Progress · Settings — TABS, tabsFor, index.html, lab
   const index = readFileSync(join(ROOT, 'index.html'), 'utf8');
   const nav = index.slice(index.indexOf('<nav id="tabs"'), index.indexOf('</nav>'));
   const links = [...nav.matchAll(/<a class="tab" href="(#\/[a-z]+)"[^>]*>\s*<span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-([a-z-]+)"\/><\/svg><\/span>\s*<span class="tab__label">([^<]+)<\/span><\/a>/g)];
-  assert.deepEqual(links.map((m) => m[1]), app.TABS.map((x) => x.href), 'index.html holds the three links in order');
+  assert.deepEqual(links.map((m) => m[1]), app.TABS.map((x) => x.href), 'index.html holds the four links in order');
   assert.deepEqual(links.map((m) => m[2]), app.TABS.map((x) => x.icon));
   assert.deepEqual(links.map((m) => m[3]), app.TABS.map((x) => t(x.label)), 'first paint = the tab.* copy');
   for (const name of ['dumbbell', 'kettlebell', 'band', 'stretch', 'skip-forward', 'skip-back', 'search', ...app.TABS.map((x) => x.icon)]) {
     assert.match(index, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
   }
-  // each 120 px cell at 360 px holds its label: ≤ 112 px of 12 px bold text, about 16 characters (UX §3.5, §7.58)
-  for (const tab of app.TABS) assert.ok(t(tab.label).length <= 16, tab.label);
+  // 3.5: each 90 px cell at 360 px holds its label: ≤ 86 px of 12 px bold text, about 12 characters (UX §3.5, §7.64)
+  for (const dict of [EN_DICT, FR_DICT, DE_DICT]) {
+    for (const tab of app.TABS) assert.ok(dict[tab.label].length <= 12, `${tab.label}: ${dict[tab.label]}`);
+  }
 });
 
 // ---- 2.1 routes (UX §3.2, §5.15, §7.40, PLAN §4.1, §5, ARCHITECTURE §10 D39) -----------------------------------------

@@ -333,14 +333,17 @@ export function moveMyWeek(ctx) {
 
 /**
  * The Up next card. `el` is a slot that holds the card or nothing (an empty slot takes no room).
+ * 3.5 (D51, UX §7.64): Train's is Today — on a day with something planned its name, its line and one big Start (the
+ * page's only gradient); a later day's item a quiet line that opens its plan; no "Make a plan" (Create's).
  * @param {object} ctx
- * @param {{ where: 'workouts'|'home', now?: () => number }} opts where: the Workouts tab (Start is the page's
- *   primary; "Make a plan" shows) or Ride home (a secondary Start)
+ * @param {{ where: 'workouts'|'home', now?: () => number, onPick?: ((kind: string|null) => void)|null }} opts where:
+ *   Train (Start is the page's primary) or Ride home (a secondary Start, "Make a plan" never); onPick (3.5): told
+ *   what the card shows ('today', 'next', 'suggest' or null) each time that changes
  * @returns {{ el: Element, refresh: () => void, destroy: () => void }}
  */
-export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
+export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick = null } = {}) {
   const { h, icon } = helpers(ctx);
-  const st = { alive: true, records: null, key: '', pick: null, started: false, offs: [] };
+  const st = { alive: true, records: null, key: '', pick: null, started: false, offs: [], kind: undefined };
   const el = h('div', { class: 'upnext-slot', dataset: { where } });
 
   const busy = () => {
@@ -409,7 +412,39 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
     return '';
   };
 
+  /** 3.5 (D51): Train's Today — a day ahead as a quiet line (it opens its plan), today's item with one big Start. */
+  const buildToday = (pick, today) => {
+    const id = 'upnext-workouts';
+    const name = itemName(pick.item);
+    const meta = metaOf(pick.item);
+    const planId = pick.plan?.id ?? null;
+    if (pick.kind === 'next') {
+      const when = dayWord(pick.key, today);
+      return h('button', { class: 'card tr-today tr-today--next', type: 'button', dataset: { fk: 'upnext-open-workouts',
+        kind: pick.kind }, 'aria-label': t('upnext.day', { day: when, name }), onClick: () => {
+        if (planId) ctx.router?.go?.(`#/myplan/${encodeURIComponent(planId)}`);
+      } },
+      h('span', { class: 'tr-today__text' },
+        h('span', { class: 'overline tr-today__when' }, when),
+        h('span', { class: 'tr-today__name' }, name),
+        pick.doneToday && h('span', { class: 'tr-today__meta' }, t('upnext.doneToday')),
+        meta && h('span', { class: 'tr-today__meta' }, meta)),
+      icon('chevron-right', 'tr-today__chev'));
+    }
+    const today1 = pick.kind === 'today';
+    const lines = today1 ? [meta, pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '']
+      : [t('upnext.suggestWhy'), meta];
+    return h('section', { class: 'card tr-today', 'aria-labelledby': `${id}-pick`, dataset: { kind: pick.kind } },
+      h('div', { class: 'tr-today__text' },
+        h('h2', { class: 'overline tr-today__when' }, t(today1 ? 'day.today' : 'upnext.title')),
+        h('p', { class: 'tr-today__name', id: `${id}-pick` }, today1 ? name : t('upnext.suggest', { name })),
+        lines.filter(Boolean).map((line) => h('p', { class: 'tr-today__meta' }, line))),
+      h('button', { class: 'btn btn--primary btn--block tr-today__go', type: 'button', dataset: { fk: 'upnext-start-workouts' },
+        'aria-describedby': `${id}-pick`, onClick: start }, icon('play', 'ic--fill'), t('upnext.start')));
+  };
+
   const build = (pick, today) => {
+    if (where === 'workouts') return buildToday(pick, today);
     const primary = where === 'workouts';
     let title = '';
     let lines = [];
@@ -460,8 +495,13 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now } = {}) {
     } catch (err) {
       console.error('[up next] pick', err);
     }
-    // Ride home stays the bike's: no "Make a plan" there (UX §7.46)
-    if (!pick || pick.kind === 'none' || (pick.kind === 'plan' && where === 'home')) pick = null;
+    // Ride home stays the bike's: no "Make a plan" there (UX §7.46); 3.5 (D51) nor on Train (making is Create's)
+    if (!pick || pick.kind === 'none' || pick.kind === 'plan') pick = null;
+    const kind = pick?.kind ?? null;
+    if (kind !== st.kind) {
+      st.kind = kind;
+      try { onPick?.(kind); } catch (err) { console.error('[up next] onPick', err); }
+    }
     const key = pick ? JSON.stringify([pick.kind, pick.key ?? today, pick.more ?? 0, pick.doneToday ?? false,
       pick.plan?.id ?? '', itemValue(pick.item), itemName(pick.item), pick.item ? metaOf(pick.item) : '']) : '';
     st.pick = pick;

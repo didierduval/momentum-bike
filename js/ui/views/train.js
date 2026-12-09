@@ -679,7 +679,8 @@ function createPlayer(root, ctx) {
       units: units(), width: size.width, height: size.height, landscape: layout === 'landscape',
       subWidth: size.sub || undefined, workout, workoutName: workoutName(workout),
       figures: ctx.settings?.display?.figures === 'still' ? 'still' : 'animated', reducedMotion: reducedMotion(),
-      keepOn: firstFew || ctx.wake?.refused === true, safety: strengthCount === 0, voice: ctx.settings?.feedback?.voice === true,
+      // 3.5: said once — when the screen lock was refused its toast says it (app.js wakeRefusedToast), not this line
+      keepOn: firstFew && ctx.wake?.refused !== true, safety: strengthCount === 0, voice: ctx.settings?.feedback?.voice === true,
       sets, kcal, stillThere, pace: ctx.train?.pace ?? null,   // 2.5.0 "0:12 ahead"
       count,   // 2.10.6: playerModel keeps it only on the rep set it was set on
       keep: st?.phase === 'rest' ? call(() => engine.restKeep?.() ?? null, 'restKeep') ?? null : null,   // 3.4
