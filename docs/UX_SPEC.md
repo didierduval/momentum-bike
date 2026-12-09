@@ -4697,7 +4697,12 @@ ride (4 : 5 portrait, a shape chat apps show whole) and hands it to the phone's 
   Text is set in the app's `--font` with the app's letter spacing (overlines .1em, labels .08em, numerals −.03em). What
   goes on the picture, the numbers as shown, the text fitting and every position are the pure
   `js/ui/ride-picture-layout.js` (`tests/ride-picture.test.mjs`); `js/ui/ride-picture.js` only draws them.
-- **One look: the dark theme.** The picture always uses the dark tokens of §2.1, whatever theme the app shows: it is
+- **3.7.1: the look the app shows.** The rider asked that a shared picture follow the light theme and the accent
+  colour (§7.66). `pictureColors({ theme, accent })` builds the palette at share time from `<html data-theme>` and
+  `data-accent`: the light tokens of §2.1.1 in the light theme (its washes at 12 % and 8 %, the columns without zones
+  at 70 % of text-2, which keeps 3:1 on white), with the accent's two stops, its words and the words on its gradient.
+  Every one of the twelve looks passes the checks below (the test computes them); the table prints the dark Sunset.
+- **One look: the dark theme (1.4–3.7.0).** The picture always uses the dark tokens of §2.1, whatever theme the app shows: it is
   made for other people, Momentum can't know the theme of the chat it lands in, a near-black card with the sunset
   reads well on light and dark chat backgrounds alike and matches the app icon and splash, and the same ride always
   gives the same picture. Brand accents: the sunset pill, the logo's ring, the brand-text date and two faint sunset
@@ -6145,7 +6150,8 @@ need". Settings gets a tenth page, **Appearance** (`set.group.appearance`, `i-pa
 - **Zone colours**, moved from General, unchanged (§7.35).
 
 What keeps its colours: the status colours (ok, warning, danger, info), the zone colours, the streak flame, the app's
-icon and splash, and the share pictures, which keep one look in any chat (Sunset on the dark theme, §7.32). General keeps
+icon and splash (3.7.0 kept the share pictures on their dark Sunset too; 3.7.1 has them follow the theme and the
+accent, §7.32). General keeps
 Language, Units, Full screen and Activities, and its hub line names the units and the language ("Metric · English",
 `set.sum.general`); Appearance's names the theme and the accent ("Dark · Sunset", `set.appearance.sum`). The two
 activity families keep apart (3.2: cardio in the accent, the body family in the info blue): with Ocean, as blue as

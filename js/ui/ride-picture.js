@@ -5,11 +5,11 @@
 // in the summary's share sheet and in a ride's ⋯ menu. Nothing runs at import time, so Node tests deliverPicture()
 // with a fake navigator.
 
-import { PICTURE, PICTURE_COLORS, pictureLayout, pictureModel } from './ride-picture-layout.js';
+import { PICTURE, PICTURE_COLORS, isPicturePalette, pictureColors, pictureLayout, pictureModel }
+  from './ride-picture-layout.js';
 import { listPictureLayout } from './share-picture-layout.js';
 import { t } from './strings.js';
 
-const C = PICTURE_COLORS;
 /** --font of UX §2.1, used when the stylesheet can't be read. */
 const FALLBACK_FONT = 'Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif';
 
@@ -40,13 +40,26 @@ export function shareListPicture(ctx, makeModel, env = {}) {
   return sharePicture(ctx, makeModel, listPictureLayout, env);
 }
 
+/**
+ * 3.7.1 (UX §7.32): the palette of the look the app shows — <html data-theme> (Match phone already resolved) and
+ * data-accent, else the accent setting; a document without them gives the dark Sunset.
+ * @param {object} [ctx]
+ * @param {Document} [doc]
+ * @returns {typeof PICTURE_COLORS}
+ */
+export function pictureColorsFor(ctx, doc = globalThis.document) {
+  const set = doc?.documentElement?.dataset ?? {};
+  return pictureColors({ theme: set.theme === 'light' ? 'light' : 'dark',
+    accent: set.accent || ctx?.settings?.display?.accent || 'sunset' });
+}
+
 async function sharePicture(ctx, makeModel, layout, env) {
   const { nav = globalThis.navigator, doc = globalThis.document } = env;
   if (busy) return 'busy';
   busy = true;
   try {
     const model = makeModel();
-    const blob = await pictureBlob(renderPicture(model, doc, layout));
+    const blob = await pictureBlob(renderPicture(model, doc, layout, pictureColorsFor(ctx, doc)));
     return await deliverPicture(blob, {
       fileName: model.fileName, title: model.title, nav,
       download: (b, name) => downloadBlob(b, name, doc), toast: (msg) => ctx?.ui?.toast?.(msg),
@@ -91,9 +104,11 @@ export async function deliverPicture(blob, { fileName, title, nav, download, toa
  * @param {ReturnType<typeof pictureModel>} model
  * @param {Document} [doc]
  * @param {Function} [layout] pictureLayout (a ride) or listPictureLayout (2.3.3: a workout, a challenge's standings)
+ * @param {object} [colors] 3.7.1: the palette, pictureColorsFor() (default the dark Sunset)
  * @returns {HTMLCanvasElement}
  */
-export function renderPicture(model, doc = globalThis.document, layout = pictureLayout) {
+export function renderPicture(model, doc = globalThis.document, layout = pictureLayout, colors = PICTURE_COLORS) {
+  const P = isPicturePalette(colors) ? colors : PICTURE_COLORS;
   const canvas = doc.createElement('canvas');
   canvas.width = PICTURE.width;
   canvas.height = PICTURE.height;
@@ -103,8 +118,8 @@ export function renderPicture(model, doc = globalThis.document, layout = picture
     setFont(g, f, family);
     return g.measureText(text).width;
   };
-  const { items } = layout(model, measure);
-  for (const item of items) drawItem(g, item, family, doc);
+  const { items } = layout(model, measure, P);
+  for (const item of items) drawItem(g, item, family, doc, P);
   return canvas;
 }
 
@@ -133,11 +148,11 @@ function setFont(g, f, family) {
   if ('letterSpacing' in g) g.letterSpacing = `${(f.tracking ?? 0) * f.size}px`;   // Chrome 99+; else no tracking
 }
 
-function drawItem(g, item, family, doc) {
+function drawItem(g, item, family, doc, P = PICTURE_COLORS) {
   switch (item.kind) {
     case 'rect': {
       roundRect(g, item.x, item.y, item.w, item.h, item.r);
-      g.fillStyle = item.fill === 'brand' ? sunset(g, item.x, item.y, item.w, item.h) : item.fill;
+      g.fillStyle = item.fill === 'brand' ? sunset(g, item.x, item.y, item.w, item.h, P) : item.fill;
       g.fill();
       if (item.stroke) {
         roundRect(g, item.x + 1, item.y + 1, item.w - 2, item.h - 2, Math.max(0, item.r - 1));
@@ -168,7 +183,7 @@ function drawItem(g, item, family, doc) {
       return;
     }
     case 'logo':
-      drawLogo(g, item.x, item.y, item.size);
+      drawLogo(g, item.x, item.y, item.size, P);
       return;
     case 'icon':
       drawIcon(g, item, doc);
@@ -178,11 +193,11 @@ function drawItem(g, item, family, doc) {
   }
 }
 
-/** The sunset gradient across a box, start colour top left (as --g-brand's 135°). */
-function sunset(g, x, y, w, h) {
+/** The accent's gradient across a box (Sunset until 3.7.1), start colour top left (as --g-brand's 135°). */
+function sunset(g, x, y, w, h, P = PICTURE_COLORS) {
   const grad = g.createLinearGradient(x, y, x + w, y + h);
-  grad.addColorStop(0, C.brandA);
-  grad.addColorStop(1, C.brandB);
+  grad.addColorStop(0, P.brandA);
+  grad.addColorStop(1, P.brandB);
   return grad;
 }
 
@@ -213,7 +228,7 @@ function topRounded(g, x, y, w, h, r) {
  * The app icon of UX §11.2 at (x, y), `size` px square: near-black rounded square, the 80 % ring in the sunset on its
  * surface-3 track from 12 o'clock, the light chevron (drawn in its 512-unit grid).
  */
-function drawLogo(g, x, y, size) {
+function drawLogo(g, x, y, size, C = PICTURE_COLORS) {
   const k = size / 512;
   g.save();
   g.translate(x, y);

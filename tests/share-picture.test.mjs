@@ -93,7 +93,7 @@ test('a challenge\'s standings picture: rank, name, value, "as of" and the medal
   assert.ok(items.some((i) => i.kind === 'rect' && i.fill === PICTURE_COLORS.surface3), 'your row stands out');
 });
 
-test('one look in both themes: the layout reads no theme, and the same model gives the same items', () => {
+test('the layout reads no theme itself (3.7.1: the caller passes the palette), and the same model gives the same items', () => {
   const model = standingsPictureModel({ name: 'Plank week', dates: '1–7 Dec', line: 'Workouts · Race',
     rows: [{ rank: 1, name: 'Sam', sub: 'today', value: '3 workouts' }] });
   const a = JSON.stringify(listPictureLayout(model, measure));

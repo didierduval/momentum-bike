@@ -507,7 +507,7 @@ function rootTokens() {
 }
 const TOKENS = rootTokens();
 
-test('palette: the dark theme\'s tokens of css/app.css (UX §2.1), whatever theme the app shows', () => {
+test('palette: PICTURE_COLORS is the dark theme\'s tokens of css/app.css (UX §2.1), the default dark Sunset (3.7.1: pictureColors() gives the light and accent looks)', () => {
   const map = { bg: '--c-bg', surface1: '--c-surface-1', surface3: '--c-surface-3', line: '--c-line',
     text1: '--c-text-1', text2: '--c-text-2', onBrand: '--c-on-brand', brandA: '--c-brand-a', brandB: '--c-brand-b',
     brandText: '--c-brand-text', est: '--c-est', estSoft: '--c-est-soft' };

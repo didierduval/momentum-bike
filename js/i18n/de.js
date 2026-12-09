@@ -3105,6 +3105,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Teilen, was du gemacht hast, gibt es jetzt auch nach einer Fahrt mit einem Workout (oder Kombi-Training): Teilen in der Zusammenfassung oder Verlauf › die Fahrt › ⋯ › Teilen, was du gemacht hast. Das Bild der Fahrt geht mit einem Link, um dasselbe Workout hinzuzufügen.',
   'rel.r2104.1': 'Ein geteiltes Ergebnis öffnet sich jetzt nur zum Ansehen: was du gemacht hast, mit einem kleinen Link, um das Workout nur bei Bedarf hinzuzufügen.',
   'rel.r2105.1': 'Ein geteiltes Ergebnis öffnet sich jetzt als Seite nur zum Ansehen: was gemacht wurde, mit den Übungen des Workouts und ihren Bildern. Hinzufügen geht über ihr ⋯-Menü.',
+  'rel.r371.1': 'Geteilte Bilder (Fahrt, Rennen, Workout, Rangliste einer Challenge) übernehmen jetzt deine Darstellung: helles oder dunkles Design und deine Akzentfarbe.',
   'rel.r370.1': 'Optionen › Darstellung (neu): Wähle eine Akzentfarbe — Abendrot, Ozean, Violett, Minze, Limette oder Graphit — für Schaltflächen, Ringe, den gewählten Tab und Hervorhebungen, im hellen wie im dunklen Design.',
   'rel.r370.2': 'Design und Zonenfarben sind von Allgemein dorthin umgezogen.',
   'rel.r361.1': 'Heute und gestern stehen jetzt richtig im Fenster „Weitermachen, wo du aufgehört hast?“ („Unfertiges Workout (heute, 11:20)“ statt „vom Heute“) und in „Letzte Fahrt gestern“.',

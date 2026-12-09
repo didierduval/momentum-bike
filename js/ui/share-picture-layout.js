@@ -2,15 +2,15 @@
 // 1080 × 1350 frame as the ride picture (js/ui/ride-picture-layout.js: its backdrop, footer, colours and type) with a
 // list card: an overline, the name, a line, then rows — a workout's exercises with their doses, or the standings with
 // rank, name, value and medal. Nothing personal: a workout picture holds the workout only; a standings picture holds
-// what the standings sheet shows (the nicknames typed for sharing, never the profile). One look whatever the theme:
-// the colours are PICTURE_COLORS and nothing here reads the theme. js/ui/ride-picture.js draws and shares it.
+// what the standings sheet shows (the nicknames typed for sharing, never the profile). The colours are the palette the
+// caller passes (3.7.1: pictureColors(), the look the app shows); nothing here reads the theme. js/ui/ride-picture.js draws and shares it.
 
 import { DATE_LOCALE } from '../core/format.js';
-import { PICTURE, PICTURE_COLORS, PICTURE_TYPE, ellipsize, fitText, pictureBackdrop, pictureFooter }
+import { PICTURE, PICTURE_COLORS, PICTURE_TYPE, ellipsize, fitText, pictureBackdrop, pictureFooter, withPictureColors }
   from './ride-picture-layout.js';
 import { t } from './strings.js';
 
-const C = PICTURE_COLORS;
+let C = PICTURE_COLORS;   // 3.7.1: the palette of the layout under way (listPictureLayout's `colors`)
 const TY = PICTURE_TYPE;
 const { width: W, margin: M, ascent: ASC, descent: DESC } = PICTURE;
 const CW = W - 2 * M;
@@ -102,12 +102,30 @@ export function standingsPictureModel({ name, dates, line, rows }) {
 }
 
 /**
+ * A list picture's draw items in `colors` (3.7.1: pictureColors(), the look the app shows; default the dark Sunset).
+ * @param {object} model workoutPictureModel(), standingsPictureModel() or resultPictureModel()
+ * @param {(text: string, font: object) => number} measure
+ * @param {object} [colors]
+ */
+export function listPictureLayout(model, measure, colors = PICTURE_COLORS) {
+  return withPictureColors(colors, (P) => {
+    const keep = C;
+    C = P;
+    try {
+      return listLayout(model, measure);
+    } finally {
+      C = keep;
+    }
+  });
+}
+
+/**
  * Where everything goes on a list picture, as draw items in paint order (the kinds of pictureLayout()), plus the boxes
  * `header`, `title`, `card`, `rows` (one per row shown), `more` and `footer` for the tests.
  * @param {ReturnType<typeof workoutPictureModel>} model
  * @param {(text: string, font: object) => number} measure px width
  */
-export function listPictureLayout(model, measure) {
+function listLayout(model, measure) {
   const items = [];
   const boxes = { rows: [] };
   const put = (str, x, y, f, color, align = 'left') => {

@@ -1543,6 +1543,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   as they are, Sunset needs no rule — plus the dark toast's, #g-ring's stops in both themes, a dark switch thumb on
   the four light dark-theme tracks, and the swatches. index.html's theme script sets `<html data-accent>` before the
   first paint from the localStorage mirror `momentum.accent` (`ACCENT_KEY`; js/app.js `applyAccent()` keeps both in
-  step; Delete all removes it); charts.js redraws on `data-accent` as on `data-theme`. The share pictures keep their one
-  dark Sunset look (they are the same in any chat). General's hub line names the units and the language instead of
+  step; Delete all removes it); charts.js redraws on `data-accent` as on `data-theme`. 3.7.1: the share pictures follow both —
+  `pictureColors({ theme, accent })` (js/ui/ride-picture-layout.js; PICTURE_COLORS stays the dark Sunset default,
+  PICTURE_COLORS_LIGHT the light tokens) from `<html data-theme>` and `data-accent` at share time; the layouts read
+  the palette through `withPictureColors()`, the renderer takes it as an argument. General's hub line names the units and the language instead of
   the theme. 69 rows. UX §7.66, §9.60.

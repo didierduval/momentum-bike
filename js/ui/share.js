@@ -371,9 +371,10 @@ export async function shareDonePlan(ctx, { planId, name, line, rows, done = null
  * @returns {Promise<'shared'|'cancelled'|'downloaded'>}
  */
 async function deliverResult(ctx, model, { message, link }, layout = null) {
-  const [{ renderPicture, pictureBlob }, { listPictureLayout }] = await Promise.all([import('./ride-picture.js'),
-    import('./share-picture-layout.js')]);
-  const blob = await pictureBlob(renderPicture(model, globalThis.document, layout ?? listPictureLayout));
+  const [{ renderPicture, pictureBlob, pictureColorsFor }, { listPictureLayout }] = await Promise.all([
+    import('./ride-picture.js'), import('./share-picture-layout.js')]);
+  const blob = await pictureBlob(renderPicture(model, globalThis.document, layout ?? listPictureLayout,
+    pictureColorsFor(ctx)));   // 3.7.1: the look the app shows
   const text = link ? `${message}\n${link}` : message;
   const nav = globalThis.navigator;
   const file = typeof File === 'function' ? new File([blob], model.fileName, { type: 'image/png' }) : null;

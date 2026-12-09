@@ -27,8 +27,9 @@ export const POWER_COLUMNS = 120;
 export const MIN_POWER_SAMPLES = 60;
 
 /**
- * The picture's one look: the dark theme's tokens (UX §2.1, css/app.css :root), so a picture reads the same in any
- * chat, whatever theme the app shows. The washes are the two sunset stops at a low alpha (decorative).
+ * The picture's dark look with the Sunset accent: the dark theme's tokens (UX §2.1, css/app.css :root) — the default
+ * palette (1.4–3.7.0 its only one); 3.7.1 pictureColors() gives the light one and the accents'. The washes are the two
+ * stops at a low alpha (decorative).
  */
 export const PICTURE_COLORS = Object.freeze({
   bg: '#0A0C10',                          // --c-bg
@@ -50,7 +51,88 @@ export const PICTURE_COLORS = Object.freeze({
   glowA: 'rgb(255 138 76 / .10)',         // brand-a wash, bottom left
 });
 
-const C = PICTURE_COLORS;
+/**
+ * 3.7.1 (UX §7.32): the picture in the light theme — its tokens (UX §2.1.1, css/app.css :root[data-theme="light"]); the
+ * washes are the two stops at 12 % and 8 %, and the columns without zones are text-2 at 70 % (60 % is under 3:1 on
+ * white).
+ */
+export const PICTURE_COLORS_LIGHT = Object.freeze({
+  bg: '#F2F4F7',                          // --c-bg
+  surface1: '#FFFFFF',                    // --c-surface-1: the cards
+  surface3: '#E1E5EB',                    // --c-surface-3: the demo mark, the logo's ring track
+  line: 'rgb(17 20 27 / .09)',            // --c-line
+  text1: '#11141B',                       // --c-text-1
+  text2: '#4A5160',                       // --c-text-2
+  onBrand: '#1A0711',                     // --c-on-brand
+  brandA: '#D85424',                      // --c-brand-a: the deeper sunset
+  brandB: '#F0207F',                      // --c-brand-b
+  brandText: '#B8124F',                   // --c-brand-text
+  est: '#7A4700',                         // --c-est
+  estSoft: 'rgb(255 176 32 / .18)',       // --c-est-soft
+  power: Object.freeze(['#808A9C', '#3A84F2', '#1F9D55', '#B07F00', '#DB6511', '#F23F3F', '#B15CFF']), // --pz1…7
+  hr: Object.freeze(['#808A9C', '#3A84F2', '#1F9D55', '#DB6511', '#F23F3F']),                         // --hz1…5
+  neutral: 'rgb(74 81 96 / .7)',          // text-2 at 70 %
+  glowB: 'rgb(240 32 127 / .12)',         // brand-b wash, top right
+  glowA: 'rgb(216 84 36 / .08)',          // brand-a wash, bottom left
+});
+
+/** 3.7.1: each accent's two stops, its words and the words on its gradient — dark, then light (css/app.css 1d). */
+const PICTURE_ACCENTS = Object.freeze({
+  ocean: Object.freeze([['#38D3F2', '#4C7DFF', '#94B6FF', '#04122B'], ['#087A9A', '#2F5BE8', '#1F45C2', '#FFFFFF']]),
+  violet: Object.freeze([['#D684FF', '#8061FF', '#C7A9FF', '#170730'], ['#A146D6', '#6B3FE0', '#5729C2', '#FFFFFF']]),
+  mint: Object.freeze([['#7DF2C6', '#20BCD4', '#80E8D3', '#03201B'], ['#0C8064', '#0B7896', '#076956', '#FFFFFF']]),
+  lime: Object.freeze([['#E6F65A', '#7FDB3D', '#C4F08C', '#132004'], ['#527A0A', '#2F7F1C', '#356A0D', '#FFFFFF']]),
+  graphite: Object.freeze([['#F3F5F9', '#A8AFBD', '#E3E7EE', '#0A0C10'], ['#4A5263', '#11141B', '#2B303B', '#FFFFFF']]),
+});
+
+const triplet = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(' ');
+
+/**
+ * 3.7.1 (UX §7.32, §7.66): the picture's palette for the look the app shows — the dark or the light tokens, with the
+ * accent's two stops, its words and the words on its gradient (the washes come from the stops). The dark Sunset is
+ * PICTURE_COLORS itself; an unknown theme or accent falls back to the dark one and Sunset.
+ * @param {{ theme?: string, accent?: string }} [look]
+ * @returns {typeof PICTURE_COLORS}
+ */
+export function pictureColors({ theme = 'dark', accent = 'sunset' } = {}) {
+  const light = theme === 'light';
+  const base = light ? PICTURE_COLORS_LIGHT : PICTURE_COLORS;
+  const own = Object.hasOwn(PICTURE_ACCENTS, accent) ? PICTURE_ACCENTS[accent][light ? 1 : 0] : null;
+  if (!own) return base;
+  const [brandA, brandB, brandText, onBrand] = own;
+  return Object.freeze({
+    ...base, brandA, brandB, brandText, onBrand,
+    glowB: `rgb(${triplet(brandB)} / ${light ? '.12' : '.16'})`,
+    glowA: `rgb(${triplet(brandA)} / ${light ? '.08' : '.10'})`,
+  });
+}
+
+/** 3.7.1: a palette as pictureColors() makes them. */
+export function isPicturePalette(colors) {
+  return !!colors && typeof colors === 'object' && typeof colors.bg === 'string' && Array.isArray(colors.power);
+}
+
+/** 3.7.1: the palette of the layout under way (withPictureColors); the helpers below read it. */
+let C = PICTURE_COLORS;
+
+/**
+ * 3.7.1: lay a picture out in `colors` — pictureLayout() and js/ui/share-picture-layout.js listPictureLayout() run
+ * through it; the dark Sunset comes back afterwards, even when the layout throws. Layouts are synchronous, so nothing
+ * else runs in between.
+ * @template T
+ * @param {object} colors pictureColors()
+ * @param {(colors: typeof PICTURE_COLORS) => T} layout
+ * @returns {T}
+ */
+export function withPictureColors(colors, layout) {
+  const keep = C;
+  C = isPicturePalette(colors) ? colors : PICTURE_COLORS;
+  try {
+    return layout(C);
+  } finally {
+    C = keep;
+  }
+}
 
 /** Font of an item: size in px, weight, tracking in em (the letter spacing is tracking × size). */
 const font = (size, weight, tracking = 0) => ({ size, weight, tracking });
@@ -378,7 +460,7 @@ const CHART_MAX = 440;
  * @param {(text: string, font: { size: number, weight: number, tracking: number }) => number} measure px width
  * @returns {{ items: object[], boxes: Record<string, { x: number, y: number, w: number, h: number }> }}
  */
-export function pictureLayout(model, measure) {
+function rideLayout(model, measure) {
   const items = [];
   const boxes = {};
   const text = (str, x, y, f, color, align = 'left') => {
@@ -438,6 +520,16 @@ export function pictureLayout(model, measure) {
     boxes.chart = { x: M, y: chartTop, w: CW, h: chartH };
   }
   return { items, boxes };
+}
+
+/**
+ * The ride picture's draw items in `colors` (3.7.1: pictureColors(), the look the app shows; default the dark Sunset).
+ * @param {ReturnType<typeof pictureModel>} model
+ * @param {(text: string, font: object) => number} measure
+ * @param {object} [colors]
+ */
+export function pictureLayout(model, measure, colors = PICTURE_COLORS) {
+  return withPictureColors(colors, () => rideLayout(model, measure));
 }
 
 /** The background of every picture (2.3.3: shared with js/ui/share-picture-layout.js): the bg and the two washes. */

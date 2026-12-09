@@ -3107,6 +3107,7 @@ export const STRINGS = Object.freeze({
   'rel.r2103.1': 'Share what you did after a ride that followed a workout (or a session): its summary’s Share, or History › the ride › ⋯ › Share what you did. The ride’s picture goes with a link to add the same workout.',
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
+  'rel.r371.1': 'Shared pictures (a ride, a race, a workout, a challenge’s standings) now take the look you use: the light or the dark theme, and your accent colour.',
   'rel.r370.1': 'Settings › Appearance (new): pick an accent colour — Sunset, Ocean, Violet, Mint, Lime or Graphite — for buttons, rings, the selected tab and highlights, in the light and the dark theme.',
   'rel.r370.2': 'Theme and Zone colours moved there from General.',
   'rel.r361.1': 'Today and yesterday now read right in French and German on the resume sheet and in the Bike page’s “Last ride” line.',

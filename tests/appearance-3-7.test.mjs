@@ -233,7 +233,8 @@ test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (69 rows), ARCHITECTURE D
 });
 
 test('3.7.0: the release, its two lines in three languages, the versions', () => {
-  assert.deepEqual(RELEASES[0], { v: '3.7.0', day: '2026-12-09', lines: 2 });
+  // 3.7.1 came after: the newest release's test pins RELEASES[0] and the versions
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.7.0'), { v: '3.7.0', day: '2026-12-09', lines: 2 });
   for (const d of [EN, FR, DE]) {
     for (const n of [1, 2]) assert.equal(typeof d[`rel.r370.${n}`], 'string', `rel.r370.${n}`);
     assert.equal(d['rel.r370.3'], undefined);
@@ -242,6 +243,4 @@ test('3.7.0: the release, its two lines in three languages, the versions', () =>
   assert.match(FR['rel.r370.1'], /^Réglages › Apparence \(nouveau\) : choisis une couleur d’accent/);
   assert.match(DE['rel.r370.1'], /^Optionen › Darstellung \(neu\): Wähle eine Akzentfarbe/);
   assert.ok(!FR['rel.r370.1'].includes(` ${NN}`));
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.7\.0';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.7\.0';/);
 });
