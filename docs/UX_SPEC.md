@@ -6374,7 +6374,9 @@ height in feet and inches) with the decimal sign of the language.
 
 The **weigh-in sheet**: a day (today at most), a time, the weight (one decimal) and an optional waist; Save adds or
 changes it (`wgt.toast.added` / `saved`); an entry being changed has Delete, with Undo in its toast. The latest
-weigh-in is the profile weight: calories and W/kg follow the log.
+weigh-in is the profile weight: calories and W/kg follow the log. A typo past the hard range ("784" kg) is set to the
+range's end as the field loses focus; the Save tap that does it only shows it (`valid.high` / `valid.low` under the
+field), the next Save keeps it; the goal sheet's weight the same (`rangeGuard()`, 3.13).
 
 **Settings › Profile**: **Weight** opens the weigh-in sheet; **Height** shows feet and inches in imperial ("5 ft 10 in",
 typed as 5'10, 5 10 or 70); **Age** becomes **Date of birth** (`set.you.born`): a date field (ages 10–100), its age in

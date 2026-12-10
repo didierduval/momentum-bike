@@ -430,3 +430,24 @@ test('copy: every wgt. key in French and German, FR plurals with {n}; no literal
   assert.equal(FR['wgt.bmi.short'], 'IMC');
   assert.equal(DE['wgt.bmi.short'], 'BMI');
 });
+
+test('rangeGuard: the Save that sets a typo to the range\'s end only shows it; the next one keeps it', async () => {
+  const { rangeGuard } = await import('../js/ui/weight-sheets.js');
+  const g = rangeGuard();
+  const kg = g.watch('kg');
+  const waist = g.watch('waist');
+  assert.equal(g.stop(), false, 'nothing shown: Save goes on');
+  kg('valid.high');   // "784" set to 250 as the field loses focus to the Save tap
+  assert.equal(g.stop(), true, 'that Save stops: the field shows the value and "That looks high — check it?"');
+  assert.equal(g.stop(), false, 'the next Save keeps it');
+  kg('valid.low');
+  kg(null);   // fixed while typing
+  assert.equal(g.stop(), false);
+  waist('valid.high');
+  kg(null);   // the other field's message stays
+  assert.equal(g.stop(), true);
+  const src = readFileSync(new URL('../js/ui/weight-sheets.js', import.meta.url), 'utf8');
+  assert.equal(src.match(/const guard = rangeGuard\(\);/g)?.length, 2, 'the weigh-in sheet and the goal sheet');
+  assert.equal(src.match(/onMessage: guard\.watch\('(kg|waist)'\)/g)?.length, 3, 'weight, waist, goal weight');
+  assert.equal(src.match(/guard\.stop\(\)\) return;/g)?.length, 2, 'both Saves');
+});

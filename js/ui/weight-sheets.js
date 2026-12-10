@@ -175,6 +175,27 @@ export function paceText(kg, units) {
 const unitsOf = (ctx) => (ctx?.settings?.units === 'imperial' ? 'imperial' : 'metric');
 
 /**
+ * A typed value past the hard range is set to the range's end when its field loses focus, which a tap on Save does
+ * ("784" kg becomes 250 kg): the Save that does it only shows it, under the field ("That looks high — check it?"),
+ * and the next one keeps it. watch(name) is a field's onMessage; stop() tells Save to stop this once.
+ * @returns {{ watch: (name: string) => (key: string|null) => void, stop: () => boolean }}
+ */
+export function rangeGuard() {
+  const shown = new Set();
+  return {
+    watch: (name) => (key) => {
+      if (key) shown.add(name);
+      else shown.delete(name);
+    },
+    stop() {
+      const stop = shown.size > 0;
+      shown.clear();
+      return stop;
+    },
+  };
+}
+
+/**
  * The weigh-in sheet: a date (today at most), a time, a weight and an optional waist, prefilled with now and the
  * latest values (an entry's own when editing). Save writes the entry through ctx.weights (the latest weigh-in then
  * becomes the profile weight); Delete removes it with Undo in the toast. `focus: 'waist'` opens on the waist, the
@@ -196,12 +217,14 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
   const waistStart = editing ? entry.waistCm : null;
   const mLim = massLimits(units);
   const lLim = lenLimits(units);
+  const guard = rangeGuard();
   const weightField = numberField({ label: t('wgt.sheet.weight', { unit: t(`unit.${massUnit(units)}`) }),
-    value: isNum(kgStart) ? Math.round(toMass(kgStart, units) * 10) / 10 : null, limits: mLim, decimals: 1 });
+    value: isNum(kgStart) ? Math.round(toMass(kgStart, units) * 10) / 10 : null, limits: mLim, decimals: 1,
+    onMessage: guard.watch('kg') });
   const lastWaist = latestWaist(rec);
   const waistField = numberField({ label: t('wgt.sheet.waist', { unit: t(`wgt.unit.${lenUnit(units)}`) }),
     value: isNum(waistStart) ? Math.round((imperial(units) ? waistStart / CM_PER_IN : waistStart) * 10) / 10 : null,
-    limits: lLim, decimals: 1,
+    limits: lLim, decimals: 1, onMessage: guard.watch('waist'),
     placeholder: !editing && lastWaist ? lenText(lastWaist.waistCm, units) : t('wgt.sheet.optional') });
   const err = fieldError();
   const read = (field, lim) => parseNumberText(field.input.value, { ...lim, decimals: 1 }).value;
@@ -210,7 +233,7 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
   const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'weigh-save' } },
     icon('check'), t('common.save'));
   save.addEventListener('click', async () => {
-    if (busy) return;
+    if (busy || guard.stop()) return;   // a typo just set to the range's end: shown first (rangeGuard)
     const atMs = dayTimeMs(day.value, time.value);
     const mass = read(weightField, mLim);
     const len = read(waistField, lLim);
@@ -281,9 +304,10 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
     rateKg: old?.rateKg ?? choices[1],
   };
   const mLim = massLimits(units);
+  const guard = rangeGuard();
   const goalField = numberField({ label: t('wgt.goal.weight', { unit: t(`unit.${massUnit(units)}`) }),
     value: isNum(draft.kg) ? Math.round(toMass(draft.kg, units) * 10) / 10 : null, limits: mLim, decimals: 1,
-    onValid: (v) => { draft.kg = fromMass(v, units); update(); } });
+    onValid: (v) => { draft.kg = fromMass(v, units); update(); }, onMessage: guard.watch('kg') });
   const dateId = uid('gdate');
   const date = h('input', { class: 'input', id: dateId, type: 'date', value: draft.date, min: isoDay(now + DAY) });
   date.addEventListener('change', () => { draft.date = date.value; update(); });
@@ -331,6 +355,7 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
   }
   let close = null;
   save.addEventListener('click', async () => {
+    if (guard.stop()) return;   // a typo just set to the range's end: shown first (rangeGuard)
     const goal = stored();
     if (!goal) return;
     await ctx.saveSettings({ goals: { weight: goal } });
