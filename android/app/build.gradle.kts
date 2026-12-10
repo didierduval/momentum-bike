@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.didierduval.momentum"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"   // 3.9.0: recording with the screen off, the live notification
+        versionCode = 3
+        versionName = "1.2.0"   // 3.10.0: Google sign-in, full screen, the Start ride shortcut (1.1.0, 3.9.0: the screen off)
         buildConfigField("String", "START_URL", "\"https://didierduval.github.io/momentum-bike/\"")
     }
 

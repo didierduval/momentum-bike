@@ -367,8 +367,8 @@ test('the H6 block holds exactly the keys of UX §9.26, word for word; every key
   for (const [k, v] of Object.entries({ 'set.group.sound': 'Sound, voice & alerts', 'set.group.data': 'Backup & data',
     'set.group.alerts': 'Ride alerts', 'set.app.help': 'Bike not listed?',
     'set.riding.keepAwake.help': 'Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on.',
-    'set.privacy': 'No account. Your data never leaves this phone.',
-    'set.app.about.help': 'No account. Your data never leaves this phone.',
+    'set.privacy': 'No account needed. Your data stays on this phone unless you sync it.',
+    'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it.',
     'laps.autoNote': 'Auto lap: every {every} · change in Settings › Bike rides',
     'persist.toast': 'Rides are stored on this phone. Back them up in Settings › Backup & data.',
     'run.persist.toast': 'Workouts are stored on this phone. Back them up in Settings › Backup & data.' })) {

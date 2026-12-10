@@ -10,7 +10,7 @@ export const STRINGS = Object.freeze({
   // §9.1 App, navigation, generic
   'app.name': 'Momentum',
   'app.tagline': 'Keep the wheel turning.',
-  'app.promise': 'Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone.',
+  'app.promise': 'Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone unless you sync it.',
   'tab.ride': 'Ride',
   'tab.workouts': 'Workouts',   // 2.0 (S0): the fifth tab, between Ride and History (UX §3.5, ARCHITECTURE §10 D39)
   'tab.history': 'History',
@@ -1163,7 +1163,7 @@ export const STRINGS = Object.freeze({
   'set.app.version.updateReady': '{v} · Update ready',
   'set.app.help': 'Bike not listed?',   // 2.1 (H6): its row moved to Bike & heart-rate strap
   'set.app.about': 'About & privacy',
-  'set.app.about.help': 'No account. Your data never leaves this phone.',
+  'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it.',
   'set.units.metric': 'Metric · kg, km',
   'set.units.imperial': 'Imperial · lb, mi',
   'set.maxhr.age': 'From my age (≈ {n} bpm)',
@@ -1239,7 +1239,7 @@ export const STRINGS = Object.freeze({
   'set.updateReady': 'Update ready',
   'set.reload': 'Reload',
   'set.about': 'About & privacy',
-  'set.privacy': 'No account. Your data never leaves this phone.',   // 2.1 (H6, PLAN §4.13)
+  'set.privacy': 'No account needed. Your data stays on this phone unless you sync it.',   // 2.1 (H6, PLAN §4.13)
   'valid.high': 'That looks high — check it?',
   'valid.low': 'That looks low — check it?',
 
@@ -3108,6 +3108,8 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
   'rel.r372.1': 'Shared pictures also take your zone colours: with Colour-blind friendly on, their power and heart-rate zones use that palette.',
+  'rel.r3100.1': 'Sign in with Google in Settings › Account (new), and your activities, workouts, plans and settings stay the same on all your devices: Chrome on your phone and laptop, and the Momentum app. Each device still works offline; your language and your paired bike stay per device.',
+  'rel.r3100.2': 'In the Momentum app for Android (1.2.0): full screen while riding, and Start ride when you hold the app icon.',
   'rel.r390.1': 'In the Momentum app for Android, a ride keeps recording with the screen off or the app in the background. A notification shows the time and your numbers, with Pause and End. Nothing changes in Chrome.',
   'rel.r380.1': 'Ready for the Momentum app for Android: in the app, your bike and strap reconnect by themselves. Nothing changes in Chrome.',
   'rel.r371.1': 'Shared pictures (a ride, a race, a workout, a challenge’s standings) now take the look you use: the light or the dark theme, and your accent colour.',
