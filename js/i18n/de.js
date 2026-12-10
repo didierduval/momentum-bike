@@ -4743,4 +4743,17 @@ export const STRINGS = Object.freeze({
   'wgt.unit.cm': 'cm',
   'wgt.unit.in': 'in',
   'wgt.ftIn': '{ft} ft {in} in',
+  // Android app, phone extras (ARCHITECTURE §11.7): Health Connect, the home-screen widget, reminders on this phone
+  'set.data.health': 'Health Connect',
+  'health.on': 'Deine Fahrten und Workouts gehen an Health Connect, mit Herzfrequenz, Leistung, Kalorien und Distanz.',
+  'health.off': 'Schick deine Fahrten und Workouts an Health Connect und teile dein Gewicht mit deinen anderen Gesundheits-Apps.',
+  'health.install': 'Installiere zuerst Health Connect: Tippe, um es im Play Store zu öffnen.',
+  'health.na': 'Dieses Handy kann Health Connect nicht nutzen.',
+  'widget.goal': 'von {goal} min',
+  'remind.here': 'Auf diesem Handy erinnern',
+  'remind.here.done': 'Momentum erinnert dich auf diesem Handy: {when}.',
+  'remind.here.blocked': 'Benachrichtigungen für Momentum sind aus: Erlaube sie in den Android-Einstellungen, um die Erinnerungen zu sehen.',
+  'remind.here.on': 'Momentum erinnert dich auf diesem Handy. Wähl alle Tage ab, um es zu beenden.',
+  'set.goals.reminders.phone': 'Dieses Handy erinnert dich an den Tagen, die du wählst.',
+  'remind.note.app': 'Dieses Handy kann dich erinnern, auch wenn Momentum geschlossen ist. Dein Kalender auch.',
 });

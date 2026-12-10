@@ -33,13 +33,13 @@ test('3.7 setting: display.accent, Sunset by default (riders see no change), six
   assert.notEqual(ACCENT_KEY, THEME_KEY);
 });
 
-test('3.7 hub: Appearance after General — Theme, Accent colour, Zone colours; General keeps four rows', () => {
+test('3.7 hub: Appearance after General — Theme, Accent colour, Zone colours; General keeps four rows (and Health Connect in the app)', () => {
   const at = S.PAGE_KEYS.indexOf('appearance');
   assert.equal(at, S.PAGE_KEYS.indexOf('general') + 1);
   assert.equal(S.HUB_PAGES[at].icon, 'palette');
   assert.match(INDEX, /<symbol id="i-palette" viewBox="0 0 24 24">/);
   assert.deepEqual(S.pageRows('appearance'), ['theme', 'accent', 'zoneColors']);
-  assert.deepEqual(S.pageRows('general'), ['language', 'units', 'fullscreen', 'activities']);
+  assert.deepEqual(S.pageRows('general'), ['language', 'units', 'fullscreen', 'activities', 'health']);   // health: §11.7, app only
   const view = read('js/ui/views/settings.js');
   assert.match(view, /accent: \(\) => accentRow\(\),/);
   assert.match(view, /const btns = OPTIONS\.accent\.map\(\(id\) => \{/);
@@ -216,7 +216,7 @@ test('3.7 copy: EN word for word with UX §9.60; FR (tu) and DE (du); General na
   for (const k of KEYS) assert.doesNotMatch(FR[k], / [?!;:]/, `FR ${k}`);
 });
 
-test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (73 rows since 3.10), ARCHITECTURE D53, CONTRACT_CHANGES display.accent', () => {
+test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (74 rows since 3.10 and Health Connect), ARCHITECTURE D53, CONTRACT_CHANGES display.accent', () => {
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
   const look = s57.indexOf('| Appearance | Theme |');
   assert.ok(look > s57.indexOf('| | Activities |'), 'after General');
@@ -224,7 +224,7 @@ test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (73 rows since 3.10), ARC
   assert.ok(s57.indexOf('| | Zone colours |') > s57.indexOf('| | Accent colour |'));
   assert.match(s57, /\[i-palette\] +Appearance +> +Dark · Sunset/);
   assert.match(s57, /\[i-globe\] +General +> +Metric · English/);
-  assert.match(UX, /\*\*73 rows, at most 11 a page:\*\* Account 4 · Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · /);
+  assert.match(UX, /\*\*74 rows, at most 11 a page:\*\* Account 4 · Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 5 · Appearance 3 · /);
   assert.match(read('docs/ARCHITECTURE.md'), /\n- \*\*D53 Appearance: the accent colour \(3\.7\)\.\*\*/);
   const cc = read('docs/CONTRACT_CHANGES.md');
   assert.match(cc, /\n {4}accent: 'sunset', +\/\/ NEW 3\.7 \(ARCHITECTURE §10 D53\)/);

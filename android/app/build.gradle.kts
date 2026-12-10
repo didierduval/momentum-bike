@@ -71,4 +71,8 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
+    // Phone extras (ARCHITECTURE §11.7): Health Connect. 1.1.0-beta01 is the newest that builds with compileSdk 35 and
+    // this AGP (1.1.0 wants compileSdk 36 and AGP 8.9.1); its calls are suspend functions, hence coroutines.
+    implementation("androidx.health.connect:connect-client:1.1.0-beta01")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
 }

@@ -50,6 +50,10 @@ const PRECACHE = [
   './js/cloud/sync.js',
   './js/cloud/google.js',
   './js/ui/account.js',
+  './js/native/health.js',         // the Android app's phone extras (ARCHITECTURE §11.7): Health Connect,
+  './js/native/phone.js',          // the widget and the phone's reminders,
+  './js/native/pip.js',            // floating numbers in Android's picture-in-picture
+  './js/ui/phone-extras.js',
   './js/ble/base.js',
   './js/ble/bike.js',
   './js/ble/gatt-queue.js',

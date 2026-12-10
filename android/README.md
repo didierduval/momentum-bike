@@ -4,7 +4,8 @@ The web app in an Android app, with what a web page cannot do there: Bluetooth (
 themselves), saving and sharing files, speech, the alert notification, and (1.1.0, web 3.9.0) a ride or workout that
 keeps recording with the screen off, its notification showing the time and your numbers with Pause and End; (1.2.0,
 web 3.10.0) Google sign-in for the account through Android's own sign-in sheet, full screen on the ride page, and Start
-ride when you hold the app icon. How it works: docs/ARCHITECTURE.md §11 and §12.
+ride when you hold the app icon; (1.3.0, web 3.12.0) Health Connect, floating numbers, a home-screen widget and workout
+reminders with the app closed (§11.7). How it works: docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
 

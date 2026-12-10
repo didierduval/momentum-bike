@@ -16,4 +16,20 @@
     <string name="channel_live_text">Die Zeit und deine Werte, während eine Fahrt oder ein Workout aufzeichnet, mit Pause und Beenden.</string>
     <string name="shortcut_ride">Fahrt starten</string>
     <string name="shortcut_ride_long">Eine Fahrt starten</string>
+    <!-- Phone extras (ARCHITECTURE §11.7) -->
+    <string name="close">Schließen</string>
+    <string name="health_title">Health Connect</string>
+    <string name="health_rationale">Momentum schreibt deine beendeten Fahrten und Workouts als Trainingseinheiten in Health Connect, mit Herzfrequenz, Leistung, Kalorien und Distanz, damit deine anderen Gesundheits-Apps sie auch sehen. Es liest und schreibt dein Gewicht und deine Größe, damit dein Profil und dein Gewichtsverlauf mit ihnen übereinstimmen.
+
+Nichts geht anderswohin: Health Connect behält die Daten auf diesem Handy. Du kannst es jederzeit in Momentums Optionen › Allgemein ausschalten; in den Einstellungen von Health Connect nimmst du den Zugriff zurück.</string>
+    <string name="widget_name">Momentum: diese Woche</string>
+    <string name="widget_description">Die Minuten dieser Woche gegenüber deinem Ziel, und Fahrt starten.</string>
+    <string name="widget_week">Diese Woche</string>
+    <string name="widget_goal">von %1$d min</string>
+    <string name="widget_goal_sample">von 150 min</string>
+    <string name="widget_start">Fahrt starten</string>
+    <string name="channel_reminders">Workout-Erinnerungen</string>
+    <string name="channel_reminders_text">Die Erinnerung an den Tagen und zur Uhrzeit, die du in Momentum gewählt hast.</string>
+    <string name="remind_title">Zeit für Momentum</string>
+    <string name="remind_text">Zeit für Bewegung</string>
 </resources>

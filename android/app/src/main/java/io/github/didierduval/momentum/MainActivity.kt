@@ -12,6 +12,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -77,8 +78,9 @@ class MainActivity : Activity() {
             Live.fromNotification("end")
             return
         }
-        if (intent.action == ACTION_RIDE) {   // the Start ride shortcut while the app runs: the page goes to the ride
-            // by its hash, never a page load, which would stop a ride or workout that is live (the ride view shows it)
+        if (intent.action == ACTION_RIDE || bridge.phone.urlFor(intent, webView.url) != null) {
+            // the Start ride shortcut or the widget's Start ride (§11.7) while the app runs: the page goes to the ride by
+            // its hash, never a page load, which would stop a ride or workout that is live (the ride view shows it)
             webView.evaluateJavascript("location.hash = '#/ride?go=1'", null)
             return
         }
@@ -101,6 +103,12 @@ class MainActivity : Activity() {
         super.onStop()
     }
 
+    /** Into or out of the floating numbers' window (Pip.kt, §11.7). */
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        bridge.phone.pip.changed(isInPictureInPictureMode)
+    }
+
     override fun onDestroy() {
         bridge.dispose()
         if (::webView.isInitialized) {
@@ -115,6 +123,7 @@ class MainActivity : Activity() {
     /** The site, a Momentum link that opened the app, or (debug builds) `--es url http://localhost:5173/…`. */
     private fun startUrl(intent: Intent?): String {
         if (intent?.action == ACTION_RIDE) return rideUrl()
+        bridge.phone.urlFor(intent, null)?.let { return it }
         intent?.dataString?.let { if (isAppUrl(it)) return it }
         if (BuildConfig.DEBUG) intent?.getStringExtra("url")?.let { if (isAppUrl(it)) return it }
         return BuildConfig.HOME_URL

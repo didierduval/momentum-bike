@@ -17,4 +17,20 @@
     <string name="channel_live_text">The time and your numbers while a ride or workout records, with Pause and End.</string>
     <string name="shortcut_ride">Start ride</string>
     <string name="shortcut_ride_long">Start a ride</string>
+    <!-- Phone extras (ARCHITECTURE §11.7) -->
+    <string name="close">Close</string>
+    <string name="health_title">Health Connect</string>
+    <string name="health_rationale">Momentum writes your finished rides and workouts to Health Connect as exercise sessions, with heart rate, power, calories and distance, so your other health apps see them too. It reads and writes your weight and height, to keep your profile and weight log in step with them.
+
+Nothing goes anywhere else: Health Connect keeps the data on this phone. Turn it off any time in Momentum’s Settings › General; Health Connect’s own settings take the access back.</string>
+    <string name="widget_name">Momentum: this week</string>
+    <string name="widget_description">This week’s minutes against your goal, and Start ride.</string>
+    <string name="widget_week">This week</string>
+    <string name="widget_goal">of %1$d min</string>
+    <string name="widget_goal_sample">of 150 min</string>
+    <string name="widget_start">Start ride</string>
+    <string name="channel_reminders">Workout reminders</string>
+    <string name="channel_reminders_text">The reminder on the days and at the time you chose in Momentum.</string>
+    <string name="remind_title">Time for Momentum</string>
+    <string name="remind_text">Time to move</string>
 </resources>

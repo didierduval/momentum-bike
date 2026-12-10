@@ -20,6 +20,7 @@
 import './native/install.js';   // 3.8.0 first: inside the Android app, Web Bluetooth and the rest (ARCHITECTURE §11)
 import { nativeApp } from './native/install.js';   // 3.9.0 the app's bridge, for the live notification
 import { createLiveService } from './native/live.js';   // 3.9.0 (ARCHITECTURE §11.5)
+import { startPhoneExtras } from './ui/phone-extras.js';   // Health Connect, widget, reminders (ARCHITECTURE §11.7)
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
 import { goalSec, isRide } from './core/activity.js';
@@ -2122,6 +2123,7 @@ function tickLive() {
 /** Inside the Android app: the notification follows the live activity (a no-op in a browser). */
 function startLive() {
   live = createLiveService(nativeApp, { read: liveNow, act: liveAct, t });
+  ctx.phone = startPhoneExtras(ctx, nativeApp);   // null in a browser
   onOutdoor(() => live?.sync());   // an outdoor activity's start, pause and end (its ticks too: cheap)
 }
 
