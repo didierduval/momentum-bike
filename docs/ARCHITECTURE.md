@@ -1822,7 +1822,9 @@ page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure pa
 none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs.
 
 - **Health Connect.** Settings › General › Health Connect, a switch shown in the app only (`APP_ONLY_ROWS`), is the
-  only place that asks for its permissions (Health Connect's own screen): write exercise, heart rate, power, active
+  only place that asks for its permissions (Health Connect's own screen: on Android 14 and later through Android's
+  runtime permission request, as AndroidX's contract intent needs an ActivityResultRegistry the plain MainActivity
+  lacks; on 13 and earlier through Health Connect's contract): write exercise, heart rate, power, active
   calories, distance; read and write weight and height. On sticks only with exercise granted; off stops sending and
   leaves the permissions (Health Connect's settings take them back). Without Health Connect (Android 8–13 without its
   app) the row offers the Play Store. Each saved ride or workout, not a demo, is `health.writeSession { id, version,

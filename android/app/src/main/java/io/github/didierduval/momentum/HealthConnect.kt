@@ -133,12 +133,26 @@ class Health(private val activity: MainActivity) {
         }
     }
 
-    /** The permission screen; resumes with what it returned (the coroutine waits for the activity's result). */
-    private suspend fun ask(): Set<String> = kotlinx.coroutines.suspendCancellableCoroutine { cont ->
-        val contract = PermissionController.createRequestPermissionResultContract()
-        activity.startForResult(contract.createIntent(activity, ALL)) { code, data ->
-            val granted = try { contract.parseResult(code, data) } catch (e: Exception) { emptySet() }
-            if (cont.isActive) cont.resumeWith(Result.success(granted))
+    /**
+     * The permission screen; resumes with what the rider allowed (the coroutine waits for the answer). Android 14 and
+     * later: health permissions are the platform's own runtime permissions, asked like the others (ensurePermissions);
+     * there Health Connect's contract gives AndroidX's stand-in intent (action REQUEST_PERMISSIONS), which only an
+     * ActivityResultRegistry resolves, and MainActivity is a plain Activity: started as it is, it resolves to nothing
+     * and the switch stayed off (3.13, the Pixel test). Android 13 and earlier: the Health Connect app's own screen.
+     */
+    private suspend fun ask(): Set<String> {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            kotlinx.coroutines.suspendCancellableCoroutine<Unit> { cont ->
+                activity.ensurePermissions(ALL.toTypedArray()) { if (cont.isActive) cont.resumeWith(Result.success(Unit)) }
+            }
+            return client().permissionController.getGrantedPermissions()
+        }
+        return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            val contract = PermissionController.createRequestPermissionResultContract()
+            activity.startForResult(contract.createIntent(activity, ALL)) { code, data ->
+                val granted = try { contract.parseResult(code, data) } catch (e: Exception) { emptySet() }
+                if (cont.isActive) cont.resumeWith(Result.success(granted))
+            }
         }
     }
 

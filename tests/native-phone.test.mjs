@@ -340,6 +340,15 @@ test('pip: a phone without picture-in-picture (no \'pip\' in hello) offers none'
   assert.equal(app.calls.length, 0);
 });
 
+test('Health Connect asks through Android\'s runtime permissions on Android 14+, its contract only before (3.13)', () => {
+  // the contract's intent on 14+ is AndroidX's stand-in REQUEST_PERMISSIONS: started by a plain Activity it resolves
+  // to nothing, and the switch never went on (found on the Pixel, Android 17)
+  const kt = read('android/app/src/main/java/io/github/didierduval/momentum/HealthConnect.kt');
+  assert.match(kt, /SDK_INT >= 34\) \{\s+kotlinx\.coroutines\.suspendCancellableCoroutine<Unit> \{ cont ->\s+activity\.ensurePermissions\(ALL\.toTypedArray\(\)\)/);
+  assert.match(read('android/app/src/main/java/io/github/didierduval/momentum/MainActivity.kt'), /^class MainActivity : Activity\(\)/m,
+    'a ComponentActivity could use registerForActivityResult instead');
+});
+
 test('the widget\'s Start button: the native placeholder says what the web app draws, in the three languages', () => {
   for (const [dir, d] of [['values', EN], ['values-fr', FR], ['values-de', DE]]) {
     const xml = read(`android/app/src/main/res/${dir}/strings.xml`);
