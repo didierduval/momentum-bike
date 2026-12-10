@@ -1430,5 +1430,6 @@ export function ringSvg(size = 120, stroke = 10) {
 
 // ---- 1.4: shared with charts that live in their own module (js/ui/year-chart.js, UX §7.31) ------------------------
 // The shell (sizing, scheduling, palette() at every draw, the redraw on a data-theme change, scrub, the .chart parts)
-// and the drawing primitives, so such a chart draws and behaves exactly like the ones above.
-export { shell, label, textWidth, hline, topRounded, hairline };
+// and the drawing primitives, so such a chart draws and behaves exactly like the ones above. D54: the weight graph
+// (js/ui/weight-chart.js) draws its trend and dots with polyline() and ringDot().
+export { shell, label, textWidth, hline, topRounded, hairline, polyline, ringDot };

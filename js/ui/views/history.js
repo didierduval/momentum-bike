@@ -18,6 +18,7 @@ import { isCardio, isDemo, isOutdoor, isRide, isStrength, isWorkout } from '../.
 import { styleOfWorkout } from '../../core/exercises.js';   // 3.2 (E12) a workout's kind, for its icon
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
+import { writeRestoredWeights } from '../../data/weight-store.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
@@ -92,8 +93,8 @@ export function filterByType(records, type) {
 }
 
 /**
- * 3.0 (D46): the links under the Progress tab's top cards — each stats page (#/stats?only=…), the badges and the
- * year — with what each needs: a counted record for Records, a ride for Fitness and Heart rate, a strength workout
+ * 3.0 (D46): the links under the Progress tab's top cards — each stats page (#/stats?only=…), the badges, the
+ * year and (D54) the weight page — with what each needs: a counted record for Records, a ride for Fitness and Heart rate, a strength workout
  * for Strength.
  * @param {object[]} records
  * @returns {{ id: string, href: string, label: string }[]}
@@ -113,6 +114,8 @@ export function statLinks(records) {
     { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges', icon: 'flag', short: 'pg.challenges' },
     { id: 'badges', href: '#/badges', label: 'stats.badges', icon: 'medal', short: 'pg.badges' },
     { id: 'year', href: '#/year', label: 'stats.year', icon: 'calendar', short: 'pg.year' },
+    // D54 weight control: always there (a weigh-in needs no ride)
+    { id: 'weight', href: '#/weight', label: 'wgt.link', icon: 'weight', short: 'wgt.short' },
   ].filter(Boolean);
 }
 
@@ -1306,6 +1309,7 @@ class HistoryView {
       }
     }
     await restoreLibrary(ctx, res.library, mode);
+    await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, written like the library
     ctx.events?.emit('ride-updated', { all: true, restored: true, count: res.added });
     const key = restoreToastKey({ restored: !!patch, hadSettings: !!res.settings });
     ctx.ui.toast(t(key, { added: res.added, skipped: res.skipped }));

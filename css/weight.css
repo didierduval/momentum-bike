@@ -1,0 +1,92 @@
+/* ==========================================================================================================
+   Weight control (UX_SPEC §7.68, ARCHITECTURE §10 D54): the weight page (#/weight, js/ui/views/weight.js) — the Now
+   card's numbers, the graph (js/ui/weight-chart.js, its legend), the goal, the BMI bar, the energy lines, the waist,
+   the log and the reminder row — and the sheets of js/ui/weight-sheets.js (a weigh-in, the goal). Linked from
+   index.html after css/app.css; uses only the tokens of css/app.css (UX §2.1).
+   Every section header stays inside its comment (tests/css-sanity.test.mjs checks every css/*.css file).
+   ========================================================================================================== */
+
+/* The page: cards one under the other (.page__body), with room under the last one. */
+.wgt { padding-bottom: var(--sp-7, 32px); }
+.wgt-lead { margin: 0 0 12px; color: var(--c-text-2); line-height: 1.45; }
+.wgt-when { flex: none; font-size: var(--fs-xs); font-weight: var(--fw-medium); color: var(--c-text-3);
+  font-variant-numeric: tabular-nums lining-nums; text-transform: none; letter-spacing: 0; }
+.wgt-line { margin: 12px 0 0; line-height: 1.45; color: var(--c-text-1); }
+.wgt .card > .dq { margin-top: 12px; }
+.wgt .card > .row--wrap { margin-top: 14px; }
+.wgt-now .stats4 + .dq { margin-top: 14px; }
+
+/* A big value with its word next to it: the goal weight, the BMI, the waist. */
+.wgt-big { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; margin: 0; }
+.wgt-big__val { font-size: var(--fs-stat, 26px); font-weight: var(--fw-bold); line-height: 1.1; color: var(--c-text-1);
+  font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.wgt-big__sub { color: var(--c-text-2); }
+.wgt-goal .goalbar { margin-top: 14px; }
+
+/* A category word (BMI, waist-to-height): green within the healthy band, amber just outside, red further. */
+.wgt-cat { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--r-pill);
+  font-size: var(--fs-xs); font-weight: var(--fw-bold); white-space: nowrap; background: var(--c-surface-2); color: var(--c-text-2); }
+.wgt-cat[data-level="ok"] { background: var(--c-ok-soft); color: var(--c-ok); }
+.wgt-cat[data-level="raised"] { background: var(--c-warn-soft); color: var(--c-warn); }
+.wgt-cat[data-level="high"] { background: var(--c-danger-soft); color: var(--c-danger-text); }
+
+/* The BMI bar: 15 to 40, the WHO limits at 18.5 · 25 · 30, a marker where the rider is. */
+.wgt-scale { position: relative; margin: 16px 0 4px; }
+.wgt-scale__bar { position: relative; display: flex; height: 10px; border-radius: var(--r-pill); overflow: visible; }
+.wgt-scale__seg { flex-basis: 0; height: 100%; opacity: .55; background: var(--c-surface-3); }
+.wgt-scale__seg:first-child { border-radius: var(--r-pill) 0 0 var(--r-pill); }
+.wgt-scale__seg:nth-last-child(2) { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
+.wgt-scale__seg[data-level="ok"] { background: var(--c-ok); }
+.wgt-scale__seg[data-level="raised"] { background: var(--c-warn); }
+.wgt-scale__seg[data-level="high"] { background: var(--c-danger); }
+.wgt-scale__mark { position: absolute; top: 50%; width: 18px; height: 18px; border-radius: 50%; transform: translate(-50%, -50%);
+  background: var(--c-surface-1); border: 3px solid var(--c-text-1); box-shadow: var(--e-1); }
+.wgt-scale__ticks { position: relative; height: 18px; margin-top: 6px; font-size: var(--fs-2xs, 11px); color: var(--c-text-3);
+  font-variant-numeric: tabular-nums lining-nums; }
+.wgt-scale__ticks > span { position: absolute; top: 0; transform: translateX(-50%); }
+
+/* The graph: Weight · BMI and the ranges on one line (wrapping on a narrow phone), the canvas, the legend. */
+.wgt-graph__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+.wgt-graph__bar > .seg { flex: none; }
+.wgt-graph__bar > .chips { flex: 1 1 14em; }
+.chart[data-chart="weight"] .chart__canvas, .chart__canvas[data-chart="weight"] { height: 200px; }
+[data-series="weigh"] { --series: var(--c-text-3); }
+[data-series="trend"] { --series: var(--c-brand); }
+[data-series="goal"] { --series: var(--c-text-1); }
+[data-series="healthy"] { --series: var(--c-ok); }
+.legend-item[data-series="weigh"]::before { width: 6px; height: 6px; border-radius: 50%; }
+.legend-item[data-series="healthy"]::before { height: 10px; opacity: .3; }
+
+/* Energy: label and value on a line each, the total last and strong. */
+.wgt-kvs { display: flex; flex-direction: column; }
+.wgt-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 0;
+  border-bottom: 1px solid var(--c-line); }
+.wgt-kv__k { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--c-text-2); }
+.wgt-kv__sub { font-size: var(--fs-xs); color: var(--c-text-3); }
+.wgt-kv__v { flex: none; font-weight: var(--fw-medium); color: var(--c-text-1); font-variant-numeric: tabular-nums lining-nums; }
+.wgt-kv--total { border-bottom: 0; }
+.wgt-kv--total > .wgt-kv__k { color: var(--c-text-1); font-weight: var(--fw-bold); }
+.wgt-kv--total > .wgt-kv__v { font-weight: var(--fw-bold); }
+.wgt-energy .field { margin-top: 12px; }
+.wgt-energy .seg { flex-wrap: wrap; }
+
+/* The log: a heading with the count, the list (a tap changes an entry), Show all. */
+.wgt-logcard { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wgt-logcard__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 8px 0 0; }
+.wgt-log__change { color: var(--c-text-2); }
+.wgt-logcard > .btn--text { align-self: center; }
+
+/* A line that asks for care (a pace faster than about 1 % a week, a log saved by a newer Momentum). */
+.dq--warn { color: var(--c-text-1); }
+.dq--warn > .ic { color: var(--c-warn); }
+
+/* The weigh-in sheet: the day and the time side by side, Delete in red. */
+.weigh-sheet { display: flex; flex-direction: column; gap: 14px; }
+.weigh-sheet__when { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; }
+.weigh-sheet__when .input { width: 100%; min-width: 0; }
+.weigh-del { color: var(--c-danger-text); }
+
+/* The goal sheet: the live line under the choices. */
+.weigh-goal { display: flex; flex-direction: column; gap: 14px; }
+.weigh-goal__line { margin: 0; min-height: 1.45em; line-height: 1.45; color: var(--c-text-1); }
+.weigh-goal .dq { margin: 0; }

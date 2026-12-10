@@ -30,6 +30,7 @@ const PRECACHE = [
   './css/editor.css',              // 2.1 the strength editor, My equipment, your own exercises
   './css/hub.css',                 // 2.1 the Settings hub
   './css/outdoor.css',             // 2.13.0 outdoor recording (D43)
+  './css/weight.css',              // D54 weight control
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -118,6 +119,11 @@ const PRECACHE = [
   './js/ui/badges.js',
   './js/ui/year-chart.js',         // 1.4 year in review
   './js/ui/views/year.js',         // 1.4 year in review
+  './js/core/weight.js',           // D54 weight control: the log, BMI, the trend, the goal, energy, the waist
+  './js/data/weight-store.js',
+  './js/ui/weight-sheets.js',
+  './js/ui/weight-chart.js',
+  './js/ui/views/weight.js',
   './js/ui/ride-picture.js',          // 1.4 ride picture (UX §7.32, D28)
   './js/ui/ride-picture-layout.js',
   './js/ui/scenic.js',          // 1.5 scenic video rides (D30): the sheet, the chip, the Video page

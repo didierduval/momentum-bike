@@ -2,7 +2,8 @@
 // (pure, unit-tested) and the sheet: seven day chips and a time. Either calendar button saves the choice and hands
 // the weekly event to Google Calendar (a new tab) or to any other calendar (an .ics download); clearing every day and
 // closing the sheet turns the row back to Off. Momentum itself never notifies. The link and the file come from
-// js/core/calendar.js; all copy lives in js/ui/strings.js (D10).
+// js/core/calendar.js; all copy lives in js/ui/strings.js (D10). D54: the same sheet sends the weigh-in reminder of
+// the weight page (WEIGH_IN: settings.goals.weighIn, its own title, event and file name, no plans).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -118,6 +119,31 @@ export function reminderTexts(href) {
     url };
 }
 
+/** D54: the weigh-in reminder's texts (its event's title and alarm; the same details). */
+export function weighInTexts(href) {
+  const url = appUrl(href);
+  return { title: t('wgt.remind.event'), details: t('remind.event.details', { url }), alarm: t('wgt.remind.alarm'), url };
+}
+
+/**
+ * Which reminder a sheet sends: the ride (workout) reminders of Settings › Goals (1.0, with your plans), or D54's
+ * weigh-in reminder of the weight page — its settings.goals key, title, lead, event texts and file name.
+ */
+export const RIDE_REMINDERS = Object.freeze({ key: 'reminders', title: 'set.goals.reminders', lead: 'rplan.lead',
+  heading: 'rplan.weekly', texts: reminderTexts, file: 'remind.file', time: '18:00', plans: true });
+export const WEIGH_IN = Object.freeze({ key: 'weighIn', title: 'wgt.remind.title', lead: 'wgt.remind.lead',
+  heading: null, texts: weighInTexts, file: 'wgt.remind.file', time: '07:30', plans: false });
+
+/** Save `text` as a download (Blob + <a download>; the Android app saves it through its bridge, ARCHITECTURE §11.3). */
+function downloadFile(text, name, mime) {
+  const url = URL.createObjectURL(new Blob([text], { type: mime }));
+  const a = h('a', { href: url, download: name, hidden: true });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 // ---- the sheet ----------------------------------------------------------------------------------------------------
 
 /**
@@ -126,10 +152,11 @@ export function reminderTexts(href) {
  * with every day cleared saves Off (reminderOffChoice).
  * @param {{ settings: object, ui: { toast: Function } }} ctx
  * @param {{ openSheet: (content: any, opts: object) => Function, save: (patch: object) => any,
- *   download: (text: string, name: string, mime: string) => void }} deps the Settings view's helpers
+ *   download?: (text: string, name: string, mime: string) => void }} deps the Settings view's helpers
+ * @param {typeof RIDE_REMINDERS} [spec] which reminder (D54: WEIGH_IN for the weight page's)
  */
-export function openRemindersSheet(ctx, { openSheet, save, download }) {
-  const saved = validateReminders(ctx.settings?.goals?.reminders);   // never undefined days: no day, 18:00
+export function openRemindersSheet(ctx, { openSheet, save, download = downloadFile }, spec = RIDE_REMINDERS) {
+  const saved = validateReminders(ctx.settings?.goals?.[spec.key], spec.time);   // never undefined days
   const days = new Set(saved.days);
   idSeq += 1;
   const daysId = `remind-days-${idSeq}`;
@@ -158,17 +185,17 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
   let sent = false;
   const done = (choice) => {
     sent = true;
-    save({ goals: { reminders: choice } });
+    save({ goals: { [spec.key]: choice } });
     close?.();
   };
   // Esc, Back, the scrim or a drag: nothing goes to a calendar, but clearing every day turns the reminders off
   const onClose = () => {
     const off = sent ? null : reminderOffChoice(saved, days);
-    if (off) save({ goals: { reminders: off } });
+    if (off) save({ goals: { [spec.key]: off } });
   };
   google.addEventListener('click', () => {
     const choice = reminderChoice(days, time.value);
-    const url = choice && googleCalendarUrl(choice, { now: new Date(), ...reminderTexts(globalThis.location?.href) });
+    const url = choice && googleCalendarUrl(choice, { now: new Date(), ...spec.texts(globalThis.location?.href) });
     if (!url) return;
     globalThis.open?.(url, '_blank', 'noopener');   // inside the tap: a new tab, never a blocked pop-up
     done(choice);
@@ -176,9 +203,9 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
   file.addEventListener('click', () => {
     const choice = reminderChoice(days, time.value);
     const text = choice && icsText(choice, { now: new Date(), uid: eventUid(),
-      ...reminderTexts(globalThis.location?.href) });
+      ...spec.texts(globalThis.location?.href) });
     if (!text) return;
-    download(text, t('remind.file'), ICS_MIME);
+    download(text, t(spec.file), ICS_MIME);
     done(choice);
     ctx.ui.toast(t('remind.saved'));
   });
@@ -188,8 +215,8 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
   const notes = [h('p', { class: 'dq' }, icon('info'), h('span', null, t('remind.note')))];
   // a second event does not replace the first one: say so to a rider who already sent one
   if (saved.days.length) notes.push(h('p', { class: 'dq' }, icon('calendar'), h('span', null, t('remind.change'))));
-  // 2.9.0: your plans (My week too) — each opens its own calendar sheet, an event per entry
-  const plans = reminderPlans(ctx.library?.get?.()?.plans);
+  // 2.9.0: your plans (My week too) — each opens its own calendar sheet, an event per entry (not for a weigh-in)
+  const plans = spec.plans ? reminderPlans(ctx.library?.get?.()?.plans) : [];
   const plansId = `remind-plans-${idSeq}`;
   const planRows = plans.map((p) => h('button', { class: 'list-row', type: 'button', dataset: { fk: `remind-plan-${p.id}` },
     onClick: () => {
@@ -201,16 +228,16 @@ export function openRemindersSheet(ctx, { openSheet, save, download }) {
     h('span', { class: 'list-row__sub' }, t('rplan.entries', { n: p.entries.length }))),
   icon('chevron-right', 'list-row__chev')));
   const content = h('div', { class: 'remind' },
-    h('p', { class: 'sheet__lead' }, t('rplan.lead')),
-    h('h3', { class: 'overline' }, t('rplan.weekly')),
+    h('p', { class: 'sheet__lead' }, t(spec.lead)),
+    spec.heading && h('h3', { class: 'overline' }, t(spec.heading)),
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: daysId }, t('remind.days')),
       h('div', { class: 'remind__days', role: 'group', 'aria-labelledby': daysId }, chips)),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: timeId }, t('remind.time')), time),
     h('div', null, notes),
-    h('section', { class: 'remind__plans', 'aria-labelledby': plansId },
+    spec.plans && h('section', { class: 'remind__plans', 'aria-labelledby': plansId },
       h('h3', { class: 'overline', id: plansId }, t('rplan.title')),
       planRows.length ? h('div', { class: 'list' }, planRows) : h('p', { class: 'field__hint' }, t('rplan.none'))));
-  close = openSheet(content, { title: t('set.goals.reminders'), cls: 'sheet--remind', actions: [google, file],
+  close = openSheet(content, { title: t(spec.title), cls: 'sheet--remind', actions: [google, file],
     onClose });
 }
 

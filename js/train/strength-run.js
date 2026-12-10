@@ -2008,8 +2008,7 @@ export class StrengthRecorder extends Emitter {
     const profile = this.#run?.profile;
     if (!isObj(profile)) return null;
     if (!this.#zones) {
-      const year = new Date(this.#run.startedAt ?? now).getUTCFullYear();
-      this.#zones = hrZones(effectiveMaxHr(profile, year), profile.restHr ?? null, effectiveHrZoneMethod(profile)) ?? [];
+      this.#zones = hrZones(effectiveMaxHr(profile, this.#run.startedAt ?? now), profile.restHr ?? null, effectiveHrZoneMethod(profile)) ?? [];
     }
     return this.#zones.length ? zoneOf(bpm, this.#zones) : null;
   }

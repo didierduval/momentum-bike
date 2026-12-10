@@ -16,6 +16,7 @@
 import { BACKUP_APP, BACKUP_SCHEMA, buildBackup } from './export.js';
 import { kindOf } from '../core/activity.js';
 import { LIBRARY_KV, LIBRARY_VERSION, mergeLibrary, validateLibrary } from '../core/library.js';
+import { WEIGHT_KV } from '../core/weight.js';   // D54: the weight log travels in backups (js/data/weight-store.js)
 
 export const DB_NAME = 'momentum-bike';
 export const DB_VERSION = 1;
@@ -40,7 +41,7 @@ const MAX_ID_LENGTH = 128;
  * @typedef {{ id: string, startedAt: number, endedAt?: number|null, name?: string, summary: object,
  *   laps: object[], schema?: number, kind?: string }} Ride  any activity record; no `kind` = a ride
  * @typedef {{ app: string, schema: number, exportedAt: number|null, settings: object|null, rides: Ride[],
- *   streams: Record<string, Streams>, invalid: number, library: object|null }} CheckedBackup
+ *   streams: Record<string, Streams>, invalid: number, library: object|null, weights: object|null }} CheckedBackup
  * @typedef {{ mode: 'merge'|'replace', clear: boolean, rides: Ride[], streams: Array<[string, Streams]>,
  *   added: number, skipped: number }} ImportPlan
  */
@@ -198,6 +199,7 @@ export function validateBackup(obj) {
     streams: Object.fromEntries(streams),
     invalid: obj.rides.length - rides.length,
     library: isObj(obj.library) ? obj.library : null,
+    weights: isObj(obj.weights) ? obj.weights : null,   // D54: checked by the caller (weight-store.js)
   };
 }
 
@@ -805,8 +807,8 @@ export function createDb(opts = {}) {
   /**
    * Everything needed to restore this phone: `{ app: 'momentum', schema: 2, exportedAt, settings, rides,
    * streams }` (streams keyed by ride id; rides: every kind of record) plus, when the phone has one, `library`
-   * (kv 'library', 2.0). Turn it into a file with toBackupText() from export.js. Per-device records (activeRide,
-   * activeStrength, the caches, the card memory) never go in.
+   * (kv 'library', 2.0) and `weights` (kv 'weights', the weight log, D54). Turn it into a file with toBackupText() from
+   * export.js. Per-device records (activeRide, activeStrength, the caches, the card memory) never go in.
    * @param {{ now?: number }} [opts]
    */
   async function exportBackup({ now = Date.now() } = {}) {
@@ -816,11 +818,12 @@ export function createDb(opts = {}) {
       req(tx.objectStore('streams').getAll()),
       req(tx.objectStore('kv').get('settings')),
       req(tx.objectStore('kv').get(LIBRARY_KV)),
+      req(tx.objectStore('kv').get(WEIGHT_KV)),
     ]));
-    const [rideList, ids, values, settings, library] = parts;
+    const [rideList, ids, values, settings, library, weights] = parts;
     const map = new Map(ids.map((id, i) => [id, values[i]]));
     return buildBackup({ settings: settings ?? null, rides: rideList, streams: map, exportedAt: now,
-      library: library ?? null });
+      library: library ?? null, weights: weights ?? null });
   }
 
   /**
@@ -834,7 +837,8 @@ export function createDb(opts = {}) {
    * @param {string|object} input file text or parsed object
    * @param {{ mode?: 'merge'|'replace' }} [opts]
    * @returns {Promise<{ added: number, skipped: number, invalid: number, settings: object|null,
-   *   exportedAt: number|null, library: object|null }>}
+   *   exportedAt: number|null, library: object|null, weights: object|null }>} weights (D54): the file's weight log,
+   *   written by the caller too (weight-store.js writeRestoredWeights)
    * @throws {DbError} 'not-a-backup' before anything is written; 'quota' when storage is full
    */
   async function importBackup(input, { mode = 'merge' } = {}) {
@@ -858,7 +862,7 @@ export function createDb(opts = {}) {
       await noteChanged(tx, [...new Set([...replaced, ...plan.rides.map((r) => rideKey(r.id)),
         ...plan.streams.map(([id]) => streamsKey(id))])]);
       return { added: plan.added, skipped: plan.skipped, invalid: backup.invalid, settings: backup.settings,
-        exportedAt: backup.exportedAt ?? null, library: backup.library ?? null };
+        exportedAt: backup.exportedAt ?? null, library: backup.library ?? null, weights: backup.weights ?? null };
     });
   }
 

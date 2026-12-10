@@ -62,11 +62,12 @@ test('Train\'s challenge rows: the km one with the bike (or a ride), the workout
 
 test('Progress: its filters, its links to the stats pages, and the cards of each page', () => {
   assert.deepEqual(HISTORY_TYPES, ['all', 'rides', 'outdoor', 'workouts']);
-  assert.deepEqual(statLinks([]).map((l) => l.id), ['challenges', 'badges', 'year']);
-  assert.deepEqual(statLinks([ride(3)]).map((l) => l.id), ['records', 'fitness', 'heart', 'challenges', 'badges', 'year']);
+  assert.deepEqual(statLinks([]).map((l) => l.id), ['challenges', 'badges', 'year', 'weight']);
+  assert.deepEqual(statLinks([ride(3)]).map((l) => l.id), ['records', 'fitness', 'heart', 'challenges', 'badges', 'year',
+    'weight']);
   const lift = { id: 'w1', kind: 'strength', startedAt: NOW - 1000 };
-  assert.deepEqual(statLinks([lift]).map((l) => l.id), ['records', 'strength', 'challenges', 'badges', 'year']);
-  assert.deepEqual(statLinks([{ ...ride(3), source: 'sim' }]).map((l) => l.id), ['challenges', 'badges', 'year'],
+  assert.deepEqual(statLinks([lift]).map((l) => l.id), ['records', 'strength', 'challenges', 'badges', 'year', 'weight']);
+  assert.deepEqual(statLinks([{ ...ride(3), source: 'sim' }]).map((l) => l.id), ['challenges', 'badges', 'year', 'weight'],
     'demo rides never count');
   for (const l of statLinks([ride(3), lift])) assert.equal(typeof EN[l.label], 'string', l.label);
   for (const [section, cards] of Object.entries(STAT_SECTIONS)) {

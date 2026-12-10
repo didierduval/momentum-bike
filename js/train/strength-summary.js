@@ -11,6 +11,7 @@
 // never from the engine's step queue.
 
 import { DONE_STATUSES } from '../core/activity.js';
+import { ageOn } from '../core/settings.js';
 import { exerciseById } from '../core/exercises.js';
 import { restAfter } from '../core/strength.js';
 import { kcalFromHr } from '../ride/power-model.js';
@@ -221,8 +222,8 @@ export function pairOf(s, workout) {
 /** The profile numbers the summary uses (settings.profile or a derived profile with `age`). */
 function readProfile(p, src) {
   const profile = isObj(p) ? p : {};
-  const year = isNum(src.startedAt) ? new Date(src.startedAt).getFullYear() : new Date(0).getFullYear();
-  const born = isNum(profile.birthYear) ? year - Math.round(profile.birthYear) : null;
+  // D54: the age on the workout's day (settings.ageOn: the date of birth, else the birth year)
+  const born = ageOn(profile, isNum(src.startedAt) ? src.startedAt : new Date(0).getFullYear());
   const age = isNum(profile.age) && profile.age >= 0 ? profile.age : born !== null && born >= 0 ? born : null;
   // the same rule as settings.effectiveMaxHr(): the rider's own, else Tanaka from the age
   const maxHr = pos(profile.maxHr) !== null ? Math.round(profile.maxHr)

@@ -278,7 +278,7 @@ test('Height: whole cm (120–230) or inches (48–90), back to cm inside LIMITS
   assert.deepEqual(S.heightView(175), { value: 175, unit: 'cm', min: 120, max: 230, step: 1, decimals: 0 });
   assert.deepEqual(S.heightView(175, 'imperial'), { value: 69, unit: 'in', min: 48, max: 90, step: 1, decimals: 0 });
   assert.equal(S.heightText(177.8), '178 cm');
-  assert.equal(S.heightText(177.8, 'imperial'), '70 in');
+  assert.equal(S.heightText(177.8, 'imperial'), '5 ft 10 in');   // D54: feet and inches
   assert.equal(S.heightFromView(70, 'imperial'), 177.8);
   assert.equal(S.heightFromView(181, 'metric'), 181);
   assert.equal(S.heightFromView(null), null);
@@ -666,7 +666,7 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
       m.unmount();
     }
     assert.equal(new Set(seen).size, seen.length, 'no title twice');
-    for (const title of ['Name', 'Units', 'Weight', 'Age', 'Sex', 'Max heart rate', 'Resting heart rate', 'Heart-rate zones',
+    for (const title of ['Name', 'Units', 'Weight', 'Date of birth', 'Sex',   // D54: Age → Date of birth 'Max heart rate', 'Resting heart rate', 'Heart-rate zones',
       'FTP', 'Weekly goal', 'Workout reminders', 'Start automatically when I pedal', 'Pause automatically when I stop',
       'Auto lap', 'Ride screen', 'Number size', 'Full screen', 'Keep screen on', 'Lock the screen while riding',
       'Time alert', 'Distance alert', 'Alert with', 'Phone notification', 'Try the alert', 'Sounds', 'Vibration',
@@ -761,7 +761,9 @@ test('view: the aliases show their page; ?open= opens its sheet over it; ?open=w
       assert.equal(m.title(), t(`set.group.${page}`), alias);
       m.unmount();
     }
-    for (const [open, title] of [['ftp', 'FTP'], ['weight', 'Weight'], ['age', 'Age'], ['weekly', 'Weekly goal']]) {
+    // D54: ?open=weight adds a weigh-in (the log sets the weight), ?open=age opens the date of birth, ?open=height
+    for (const [open, title] of [['ftp', 'FTP'], ['weight', 'Add a weigh-in'], ['age', 'Date of birth'],
+      ['weekly', 'Weekly goal'], ['height', 'Height']]) {
       const m = await mount({ open });
       assert.equal(m.title(), t(`set.group.${S.OPEN_PAGES[open]}`), open);
       assert.equal(m.sheets.at(-1)?.opts?.title, title, `${open} opens its sheet`);
@@ -890,7 +892,7 @@ test('view: Height and Strength days open their steppers; Pedalling beat and Ful
   const keep = globalThis.document;
   try {
     const p = await mount({ section: 'profile' }, { settings: { units: 'imperial', profile: { heightCm: 180 } } });
-    assert.equal(rowById(p, 'height').querySelector('.list-row__value').textContent, '71 in');
+    assert.equal(rowById(p, 'height').querySelector('.list-row__value').textContent, '5 ft 11 in');   // D54
     rowById(p, 'height').click();
     assert.equal(p.sheets.at(-1).opts.title, 'Height');
     p.unmount();

@@ -6328,6 +6328,59 @@ nothing. At the bottom, with a shield: "Kept in the EU (Supabase, Frankfurt). De
 Account." Signing in closes the sheet with a toast, "Signed in as {email}", and the first sync starts at once: the
 account's copy wins for what both have, what only this device has is added (ARCHITECTURE §12.3).
 
+### 7.68 Weight control (D54, ARCHITECTURE §10 D54)
+
+The rider asked for weight control "on both versions, with a real date of birth, height, BMI calculation, weight
+tracking and graphs with targets and all about weight control". Progress gets a tile, **Weight** (`wgt.short`, `i-weight`,
+always there: a weigh-in needs no ride), that opens **#/weight**, a sub-page of Progress (back button, the Progress tab
+current). Weights are kept in kg and waists in cm; every number shows in the rider's units (kg or lb, cm or in, a
+height in feet and inches) with the decimal sign of the language.
+
+- **Where you are**: the latest weigh-in, the 7-day average (from two weigh-ins in a week), the pace (kg or lb a week,
+  the least-squares line through the last 4 weeks, from a week of weigh-ins and while the last one is under 3 weeks
+  old) and BMI, as `.stats4` cells; the day and time of the latest weigh-in; **Add a weigh-in**. Before the first one:
+  a lead (`wgt.empty.lead`) and **Add your first weigh-in**.
+- **Over time**: Weight · BMI (BMI needs a height) and 30 days · 90 days · 1 year · All (kept while the app runs); the
+  graph (§10) draws each weigh-in as a small dot, the 7-day trend (the mean of the weigh-ins of the 7 days up to each
+  one, over the whole log) as the accent line, the goal as a dashed line with its value, and the healthy band (BMI
+  18.5–24.9 for the height, adults only) in soft green; BMI adds faint lines at 18.5, 25 and 30. Tap or drag: the
+  day, the weigh-in and the trend.
+- **Goal**: none yet → `wgt.goal.none` and **Set a goal**. Set → the goal weight and how (by a date, or a pace), a bar
+  from where it started (the latest weigh-in when it was set, kept while the goal weight stays the same) with the
+  share done and what is left, the line of what it asks (`wgt.goal.lineLose` / `lineGain`; the date passed →
+  `wgt.goal.late`; there → `wgt.goal.there`), the day the current pace gets there (`wgt.goal.proj`; heading away →
+  `wgt.goal.projAway`), and, when the pace asked is faster than about 1 % of the weight a week, a gentle
+  `wgt.goal.tooFast` with that safe pace. The goal sheet: the goal weight, By a date (a date from tomorrow) or At a pace
+  (0.25 · 0.5 · 0.75 · 1 kg, or 0.5 · 1 · 1.5 · 2 lb a week), the same live line and note, under 18 `wgt.goal.young`;
+  Save, Remove the goal.
+- **BMI**: the value and its WHO category (from the value rounded to 0.1: under 18.5, 18.5–24.9, 25–29.9, 30–34.9,
+  35–39.9, 40 and over), a bar from 15 to 40 with a marker, the healthy weight range for the height, and what BMI can't
+  tell (`wgt.bmi.note`). Under 18 no category (`wgt.bmi.young`): BMI is read on growth charts. No height → **Add your
+  height** (#/settings?open=height). From the latest weigh-in, else the profile weight.
+- **Energy**: the resting rate (Mifflin–St Jeor; no sex set: the average of the two), with everyday life (Mostly
+  sitting × 1.2 · Some walking × 1.375 · On your feet × 1.55, `profile.lifestyle`), the workouts Momentum counted in
+  the last 7 days (their own estimates, demo rides left out) spread over the days, and the total a day; with a goal,
+  what its pace means a day (7 700 kcal per kg). Needs the date of birth, the height and a weight
+  (`wgt.energy.need` → Settings › Profile).
+- **Waist**: the latest measurement, its waist-to-height ratio and band (under 0.5 no raised risk, 0.5–0.59 raised,
+  0.6 and over high: NICE), how to measure; **Add a waist measurement** opens the weigh-in sheet on the waist, the weight
+  left empty.
+- **Log**: every entry, newest first — the weight and/or the waist, the day and time, the change from the weigh-in
+  before; the first 10, then **Show all {n}**. A tap opens the entry in the weigh-in sheet.
+- **Weigh-in reminder**: the ride reminders' sheet (§7.21) with its own key, title, lead, event and file
+  (`goals.weighIn`, 07:30 by default, no plans).
+
+The **weigh-in sheet**: a day (today at most), a time, the weight (one decimal) and an optional waist; Save adds or
+changes it (`wgt.toast.added` / `saved`); an entry being changed has Delete, with Undo in its toast. The latest
+weigh-in is the profile weight: calories and W/kg follow the log.
+
+**Settings › Profile**: **Weight** opens the weigh-in sheet; **Height** shows feet and inches in imperial ("5 ft 10 in",
+typed as 5'10, 5 10 or 70); **Age** becomes **Date of birth** (`set.you.born`): a date field (ages 10–100), its age in
+the row's note ("51 years old"). Age is worked out from the date wherever it is used (the max heart rate, the zones,
+calories, BMI's adult categories); a profile with only the year (onboarding, 2.x) keeps the year rule and is never given
+a made-up day (`wgt.born.yearOnly` says so in the sheet). The **Backup** holds the log; **Restore** merges it by entry
+or replaces it, as the rides.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -9064,6 +9117,149 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.err.failed` | Sign-in didn't work. Try again. |
 | `acc.err.unavailable` | The cloud isn't answering right now. Try again later. |
 | `acc.err.config` | Accounts aren't set up in this copy of Momentum. |
+
+### 9.62 Weight control (D54)
+Keys `wgt.*` and `set.you.born*` (the D54 group at the end of `js/i18n/en.js`). The words are §7.68's. FR *tu*
+(« Poids », « Pesée », « IMC », « Tour de taille »), DE *du* („Gewicht“, „Wiegen“, „BMI“, „Taillenumfang“).
+
+| Key | English |
+|---|---|
+| `wgt.link` | Your weight |
+| `wgt.short` | Weight |
+| `set.you.born` | Date of birth |
+| `set.you.born.help` | For your exact age: heart-rate zones and calories. |
+| `wgt.title` | Weight |
+| `wgt.add` | Add a weigh-in |
+| `wgt.addFirst` | Add your first weigh-in |
+| `wgt.when` | {day}, {time} |
+| `wgt.now.title` | Where you are |
+| `wgt.empty.lead` | Weigh yourself a few times a week, at the same time of day: Momentum draws your trend, works out your BMI and shows the way to a goal. |
+| `wgt.now.latest` | Latest |
+| `wgt.now.avg` | 7-day average |
+| `wgt.now.pace` | Pace |
+| `wgt.unit.perWeek` | {unit}/wk |
+| `wgt.bmi.short` | BMI |
+| `wgt.now.paceWait` | Your pace shows after a week of weigh-ins. |
+| `wgt.graph.title` | Over time |
+| `wgt.graph.what` | Show |
+| `wgt.graph.range` | Period |
+| `wgt.range.30d` | 30 days |
+| `wgt.range.90d` | 90 days |
+| `wgt.range.1y` | 1 year |
+| `wgt.range.all` | All |
+| `wgt.chart.weight` | Weight |
+| `wgt.chart.bmi` | BMI |
+| `wgt.chart.weighIns` | Weigh-ins |
+| `wgt.chart.trend` | 7-day trend |
+| `wgt.chart.goal` | Goal |
+| `wgt.chart.healthy` | Healthy range |
+| `wgt.chart.empty` | No weigh-in in this period. |
+| `wgt.chart.goalAt` | Goal {v} |
+| `wgt.chart.read` | {date} · {v} · trend {avg} |
+| `wgt.chart.readBmi` | {date} · BMI {v} |
+| `wgt.chart.aria` | {what}: {n} weigh-ins, the trend from {from} to {to} |
+| `wgt.chart.aria.one` | {what}: 1 weigh-in, {to} |
+| `wgt.goal.title` | Goal |
+| `wgt.goal.none` | Set a goal weight, by a date or at a pace: Momentum shows how far you are and when you get there. |
+| `wgt.goal.set` | Set a goal |
+| `wgt.goal.edit` | Change the goal |
+| `wgt.goal.byOn` | by {date} |
+| `wgt.goal.from` | From {from} |
+| `wgt.goal.left` | {pct} · {left} to go |
+| `wgt.goal.reached` | Reached |
+| `wgt.goal.projWait` | After a week of weigh-ins, Momentum says when your trend gets there. |
+| `wgt.goal.proj` | At your current pace ({pace}): {date}. |
+| `wgt.goal.projThere` | Your trend is there. |
+| `wgt.goal.projAway` | Your trend isn't heading there yet. |
+| `wgt.goal.noWeigh` | Add a weigh-in to follow your goal. |
+| `wgt.goal.weight` | Goal weight ({unit}) |
+| `wgt.goal.how` | How |
+| `wgt.goal.byDate` | By a date |
+| `wgt.goal.byPace` | At a pace |
+| `wgt.goal.date` | Date |
+| `wgt.goal.pace` | Pace |
+| `wgt.goal.lead` | You weigh {now} now. |
+| `wgt.goal.lineLose` | {left} to lose: {pace}, until {date}. |
+| `wgt.goal.lineGain` | {left} to gain: {pace}, until {date}. |
+| `wgt.goal.there` | You're at your goal. Keep it steady. |
+| `wgt.goal.late` | This date has passed: choose a new one. |
+| `wgt.goal.tooFast` | That's faster than about 1 % of your weight a week ({safe}). A gentler pace is easier to keep, and kinder to your muscles. |
+| `wgt.goal.young` | Under 18, talk to a doctor or a parent before aiming at a weight: you're still growing. |
+| `wgt.goal.saved` | Goal saved. |
+| `wgt.goal.removed` | Goal removed. |
+| `wgt.goal.remove` | Remove the goal |
+| `wgt.perWeek` | {value} a week |
+| `wgt.bmi.title` | BMI |
+| `wgt.bmi.noHeight` | Add your height to see your BMI and the healthy weight range for it. |
+| `wgt.bmi.addHeight` | Add your height |
+| `wgt.bmi.cat.under` | Underweight |
+| `wgt.bmi.cat.healthy` | Healthy weight |
+| `wgt.bmi.cat.over` | Overweight |
+| `wgt.bmi.cat.obese1` | Obesity, class 1 |
+| `wgt.bmi.cat.obese2` | Obesity, class 2 |
+| `wgt.bmi.cat.obese3` | Obesity, class 3 |
+| `wgt.bmi.range` | Healthy weight for {height}: {range}. |
+| `wgt.bmi.young` | Under 18, BMI is read on growth charts for your age and sex, so Momentum gives no category. |
+| `wgt.bmi.note` | BMI can't tell muscle from fat, nor where the fat sits: muscular people can read as overweight. Your waist says more about health. |
+| `wgt.energy.title` | Energy |
+| `wgt.energy.need` | Add your date of birth, your height and a weight to see your daily energy estimate. |
+| `wgt.energy.profile` | Open your profile |
+| `wgt.energy.rest` | Resting (BMR) |
+| `wgt.energy.everyday` | With everyday life |
+| `wgt.energy.workouts` | Your workouts, a day |
+| `wgt.energy.week` | {kcal} in the last 7 days ({n} workouts) |
+| `wgt.energy.week.one` | {kcal} in the last 7 days (1 workout) |
+| `wgt.energy.total` | Total |
+| `wgt.energy.perDay` | ≈ {kcal} a day |
+| `wgt.energy.life` | Everyday life |
+| `wgt.life.sit` | Mostly sitting |
+| `wgt.life.mixed` | Some walking |
+| `wgt.life.feet` | On your feet |
+| `wgt.energy.lose` | Your goal's pace, {pace}, means about {kcal} a day less than this. |
+| `wgt.energy.gain` | Your goal's pace, {pace}, means about {kcal} a day more than this. |
+| `wgt.energy.sex` | Set your sex in your profile for a closer estimate. |
+| `wgt.energy.note` | Estimates: the resting rate by Mifflin–St Jeor, your workouts as Momentum counted them. Real needs vary by 10 % or more. |
+| `wgt.waist.title` | Waist |
+| `wgt.waist.add` | Add a waist measurement |
+| `wgt.waist.lead` | Your waist tells more than BMI about health. Measure it now and then. |
+| `wgt.waist.how` | Measure halfway between your lowest rib and the top of your hip bone, after breathing out. |
+| `wgt.waist.ratio` | Waist-to-height ratio: {v}. Under 0.5 is the aim. |
+| `wgt.waist.noHeight` | Add your height to see the waist-to-height ratio. |
+| `wgt.waist.band.ok` | No raised risk |
+| `wgt.waist.band.raised` | Raised risk |
+| `wgt.waist.band.high` | High risk |
+| `wgt.log.title` | Log |
+| `wgt.log.count` | {n} entries |
+| `wgt.log.count.one` | 1 entry |
+| `wgt.log.waist` | Waist {v} |
+| `wgt.log.all` | Show all {n} |
+| `wgt.remind.title` | Weigh-in reminder |
+| `wgt.remind.help` | Your calendar reminds you to weigh in. |
+| `wgt.remind.lead` | Same days, same time, same scale: that is how weigh-ins compare best. Pick the days and the time. |
+| `wgt.remind.event` | Weigh-in · Momentum |
+| `wgt.remind.alarm` | Time to weigh in |
+| `wgt.remind.file` | momentum-weigh-in.ics |
+| `wgt.sheet.add` | Add a weigh-in |
+| `wgt.sheet.edit` | Change the weigh-in |
+| `wgt.sheet.day` | Day |
+| `wgt.sheet.time` | Time |
+| `wgt.sheet.weight` | Weight ({unit}) |
+| `wgt.sheet.waist` | Waist ({unit}) |
+| `wgt.sheet.optional` | Optional |
+| `wgt.sheet.note` | Weigh yourself in the morning, after the toilet and before eating: the same conditions each time keep the trend true. |
+| `wgt.sheet.noDate` | Choose a day and a time. |
+| `wgt.sheet.nothing` | Enter a weight or a waist. |
+| `wgt.sheet.delete` | Delete |
+| `wgt.toast.added` | Weigh-in added. |
+| `wgt.toast.saved` | Weigh-in saved. |
+| `wgt.toast.deleted` | Weigh-in deleted. |
+| `wgt.readonly` | This weight log comes from a newer Momentum: update the app to change it. |
+| `wgt.born.lead` | Your exact age keeps your heart-rate zones and calories right, birthday after birthday. |
+| `wgt.born.age` | {n} years old |
+| `wgt.born.yearOnly` | Only the year is on file ({year}): add the day for an exact age. |
+| `wgt.unit.cm` | cm |
+| `wgt.unit.in` | in |
+| `wgt.ftIn` | {ft} ft {in} in |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

@@ -10,7 +10,7 @@ import { rideName } from '../core/format.js';
 import { LAP_TRIGGERS, cleanLapRule, nextLapRule } from '../core/lap-rule.js';   // 2.14.1 a ride's own laps
 import { lapSplits } from './lap-edit.js';   // 2.15.0 re-split the laps so far
 import {
-  DEFAULT_SETTINGS, ageFromBirthYear, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
+  DEFAULT_SETTINGS, ageOn, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
 } from '../core/settings.js';
 import {
   POWER_MODEL_ID, cadenceSpeedKmh, createZoneTracker, estimatePower, goalProgress, hrTargetBand, hrZones,
@@ -1125,18 +1125,17 @@ export class RideRecorder extends Emitter {
       : settings.display?.primary;
     const ride = obj(settings.ride);
     const lapRule = nextLapRule(settings, goal);   // 2.14.1: the ride's own laps, 2.14.2: its workout's, or the setting
-    const year = yearOf(at);
     const ftp = effectiveFtp(profile);
     return {
       ...base,
       slots: assignSlots({ sources: base.sources, capabilities: base.caps, primary, layout: settings.display?.layout }),
       ftp: ftp?.watts ?? null,
       ftpProvisional: ftp?.provisional === true,
-      maxHr: effectiveMaxHr(profile, year),
+      maxHr: effectiveMaxHr(profile, at),   // D54: the age on the ride's day
       restHr: posNum(profile.restHr),
       hrZoneMethod: effectiveHrZoneMethod(profile),
-      maxHrSource: maxHrSource(profile, year),
-      age: ageFromBirthYear(profile.birthYear, year),
+      maxHrSource: maxHrSource(profile, at),
+      age: ageOn(profile, at),
       sex: oneOf(profile.sex, ['male', 'female']),
       heightCm: posNum(profile.heightCm),
       autoPause: ride.autoPause !== false,

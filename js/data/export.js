@@ -365,12 +365,13 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
  * The backup object (CONTRACT_CHANGES §6.2): `{ app: 'momentum', schema: 2, exportedAt, settings,
  * rides, streams }` with `streams` an object keyed by ride id; `rides` holds every kind of record. 2.0 (D33): plus
  * `library` (kv 'library' as stored) when there is one — additive at schema 2, so 1.5.0 restores the file and
- * ignores it; without a library the file has no `library` key at all.
+ * ignores it; without a library the file has no `library` key at all. Weight control (D54): plus `weights` (kv
+ * 'weights', the weight log) when it has an entry — additive the same way.
  * @param {{ settings?: object|null, rides?: object[], streams?: Map<string, Streams>|Record<string, Streams>,
- *   exportedAt?: number, library?: object|null }} [parts]
+ *   exportedAt?: number, library?: object|null, weights?: object|null }} [parts]
  */
 export function buildBackup({ settings = null, rides = [], streams = {}, exportedAt = Date.now(),
-  library = null } = {}) {
+  library = null, weights = null } = {}) {
   let map = {};
   if (streams instanceof Map) map = Object.fromEntries(streams);
   else if (isPlainObject(streams)) map = { ...streams };
@@ -382,6 +383,7 @@ export function buildBackup({ settings = null, rides = [], streams = {}, exporte
     rides: Array.isArray(rides) ? rides : [],
     streams: map,
     ...(isPlainObject(library) ? { library } : {}),
+    ...(isPlainObject(weights) && Array.isArray(weights.entries) && weights.entries.length ? { weights } : {}),
   };
 }
 

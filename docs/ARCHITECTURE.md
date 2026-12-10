@@ -71,6 +71,7 @@ js/core/calendar.js     ride reminders: next start, Google Calendar link, .ics f
 js/core/challenge.js    monthly challenge: each month's bronze / silver / gold from the ride history (pure, §10 D25)
 js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
+js/core/weight.js       weight control: the log's record, BMI, the trend and pace, the goal, energy, the waist (pure, §10 D54)
 js/core/settings.js     default settings, deep-merge, validation (pure)
 js/core/activity.js     2.0: kinds of activity record and the counting policy (pure, §10 D32)
 js/i18n/en.js           2.0: the English dictionary, re-exported by js/ui/strings.js (data, §10 D40)
@@ -104,6 +105,7 @@ js/ride/year-review.js  1.4 year in review: a calendar year's totals, months, be
 js/ride/scenic.js       scenic video rides: YouTube link, recent videos, playback rate, play / pause (pure, §10 D30)
 js/data/db.js           IndexedDB persistence
 js/data/export.js       TCX / CSV / JSON backup builders (pure)
+js/data/weight-store.js the weight log's store, kv 'weights' (ctx.weights, §10 D54)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
@@ -127,6 +129,9 @@ js/ui/scenic-player.js  the YouTube IFrame Player API: loader + YT.Player wrappe
 js/ui/badges.js         badge words, the Progress card, the summary's badge header and cards (1.4, §10 D26)
 js/ui/views/badges.js   the Badges page, #/badges (1.4, §10 D26)
 js/ui/year-chart.js     1.4 year in review: the distance-per-month chart, on charts.js's shell (§10 D27)
+js/ui/weight-chart.js   the weight page's graph (weight or BMI, trend, goal, healthy band), on charts.js's shell (§10 D54)
+js/ui/weight-sheets.js  the weigh-in, goal and date-of-birth sheets and the weight page's unit words (§10 D54)
+js/ui/views/weight.js   the weight page, #/weight, a Progress sub-page; css/weight.css (§10 D54)
 js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27);
                         2.0: workouts, workout, train, strength-detail (§10 D36, D38, D39); 2.1: edit (§10 D34)
 js/ui/controls.js       2.1: the form controls — stepper, segments, switch, choices, number field (views/settings.js
@@ -1555,6 +1560,28 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   3.7.2: the zone palette too — `zones: 'cb'` (from `<html data-zones>`) swaps the power and heart-rate fills for the
   colour-blind ones of that theme. General's hub line names the units and the language instead of
   the theme. 69 rows. UX §7.66, §9.60.
+
+- **D54 Weight control.** The rider asked for weight tracking with a real date of birth, height, BMI, graphs and targets,
+  on both versions. The weight log is its own record, kv **'weights'** `{ v: 1, updatedAt, entries }` (js/core/weight.js
+  `validateWeights`: each entry `{ id, at, kg|null, waistCm|null }`, at least one of the two, ids unique, oldest first, at
+  most 5 000; a newer `v` is shown, never written), kept by **js/data/weight-store.js** (`createWeightStore`: get, load,
+  update — serialized read-modify-write — emitting **'weights'** `{ weights, prev }`), ctx.weights. Its own store, not
+  settings: it grows, and cloud sync (3.10) registers it as a store whose entries sync one by one by id. js/app.js sets
+  `profile.weightKg` from the latest weigh-in on every 'weights' event (`profileWeightFromLog`), so the rest of the app
+  keeps reading the profile. The backup carries `weights` when the log has entries (export.js `buildBackup`); a
+  restore merges by id or replaces (`restoredWeights`, `writeRestoredWeights`) after the settings. Settings, additive
+  (SETTINGS_VERSION stays 2): `profile.birthDate` ('YYYY-MM-DD' or null; `birthYear` follows it, a year alone is kept
+  as it is), `profile.lifestyle` ('sit' | 'mixed' | 'feet'), `goals.weight` (`validateWeightGoal`: `{ kg, by: 'date' |
+  'rate', date, rateKg, fromKg, fromAt }` or null) and `goals.weighIn` (the reminders' shape). **`ageOn(profile, when)`**
+  is the one age rule: the exact age on that day from the date of birth, else the birth-year age; a `when` under 10 000
+  is a year (the 1.x callers). effectiveMaxHr, maxHrSource, the recorder, the strength summary, outdoor recording and
+  Settings take it at the activity's start. The maths are pure (js/core/weight.js): BMI and the WHO categories, the
+  healthy range, the 7-day trend, the pace (least squares over 28 days), the projection, the goal's status and safe
+  pace (1 % a week), Mifflin–St Jeor and the week's counted workouts, the waist-to-height bands, the graph's data. The
+  page is js/ui/views/weight.js (#/weight, a Progress sub-page), its sheets and unit words js/ui/weight-sheets.js, its
+  graph js/ui/weight-chart.js on charts.js's shell; css/weight.css. reminders.js's sheet takes a spec (RIDE_REMINDERS
+  or WEIGH_IN). Nothing new on the native side: the date and time fields, the .ics file and the calendar link use what
+  §11.6 already lists. UX §7.68, §9.62.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

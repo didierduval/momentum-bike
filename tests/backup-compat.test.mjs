@@ -213,7 +213,8 @@ test('2.0 restores a 1.5.0 backup: rides only, no library — Replace keeps the 
   assert.ok(checked.rides.every((r) => !Object.hasOwn(r, 'kind')), 'records without kind: rides');
   const { db } = await phone20();
   const res = await db.importBackup(text, { mode: 'replace' });
-  assert.deepEqual(res, { added: 2, skipped: 0, invalid: 0, settings: backup15.settings, exportedAt: T0, library: null });
+  assert.deepEqual(res, { added: 2, skipped: 0, invalid: 0, settings: backup15.settings, exportedAt: T0, library: null,
+    weights: null });   // D54: a file without a weight log
   assert.deepEqual((await db.rides.list()).map((r) => r.id), [`r${T0}`, `r${T0 - 86_400_000}`],
     'Replace removes the phone\'s records, workouts included (as Replace always does)');
   assert.deepEqual(await db.kv.get('library'), LIBRARY, 'the library is not touched by importBackup');
