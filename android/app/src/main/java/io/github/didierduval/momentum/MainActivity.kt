@@ -2,6 +2,8 @@
 // bridge (NativeBridge) for what a web page cannot do inside an app: Bluetooth, saving and sharing files, speech,
 // notifications, keeping the screen on (ARCHITECTURE §11). Links to other sites open in the browser; Back goes back in
 // the app and, on its first page, sends Momentum to the background instead of closing it (a ride keeps running).
+// 3.10 (app 1.2.0): the page's full screen (the ride screen's Full screen setting), and the app icon's Start ride
+// shortcut (res/xml/shortcuts.xml), as in Chrome.
 package io.github.didierduval.momentum
 
 import android.Manifest
@@ -47,6 +49,8 @@ class MainActivity : Activity() {
     private var offline: View? = null
     private var mainFrameFailed = false
     private var barColor = Color.parseColor("#0A0C10")
+    private var fullView: View? = null                                   // the page in full screen (onShowCustomView)
+    private var fullDone: WebChromeClient.CustomViewCallback? = null
 
     private var nextCode = 100
     private val permissionWaiters = HashMap<Int, (Boolean) -> Unit>()
@@ -71,6 +75,11 @@ class MainActivity : Activity() {
         setIntent(intent)
         if (intent.action == Live.ACTION_END) {   // the live notification's End: the page pauses and offers Finish
             Live.fromNotification("end")
+            return
+        }
+        if (intent.action == ACTION_RIDE) {   // the Start ride shortcut while the app runs: the page goes to the ride
+            // by its hash, never a page load, which would stop a ride or workout that is live (the ride view shows it)
+            webView.evaluateJavascript("location.hash = '#/ride?go=1'", null)
             return
         }
         val url = intent.dataString
@@ -105,10 +114,14 @@ class MainActivity : Activity() {
 
     /** The site, a Momentum link that opened the app, or (debug builds) `--es url http://localhost:5173/…`. */
     private fun startUrl(intent: Intent?): String {
+        if (intent?.action == ACTION_RIDE) return rideUrl()
         intent?.dataString?.let { if (isAppUrl(it)) return it }
         if (BuildConfig.DEBUG) intent?.getStringExtra("url")?.let { if (isAppUrl(it)) return it }
         return BuildConfig.HOME_URL
     }
+
+    /** The ride screen, ready to start: the web manifest's Start ride shortcut (`./#/ride?go=1`). */
+    private fun rideUrl() = BuildConfig.HOME_URL.substringBefore('#') + "#/ride?go=1"
 
     /** A page of Momentum itself (stays in the app); anything else opens in the browser. */
     fun isAppUrl(url: String): Boolean {
@@ -197,6 +210,20 @@ class MainActivity : Activity() {
         }
 
         override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+
+        // Full screen (requestFullscreen): WebView hands over a view of the page, shown over everything, bars hidden
+        override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+            if (fullView != null) {
+                callback.onCustomViewHidden()
+                return
+            }
+            fullView = view
+            fullDone = callback
+            (window.decorView as FrameLayout).addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            showSystemBars(false)
+        }
+
+        override fun onHideCustomView() = leaveFullScreen()
 
         override fun onConsoleMessage(message: ConsoleMessage): Boolean {
             if (BuildConfig.DEBUG) Log.d(TAG, "${message.messageLevel()} ${message.message()} (${message.sourceId()}:${message.lineNumber()})")
@@ -293,7 +320,38 @@ class MainActivity : Activity() {
     override fun onBackPressed() = goBack()
 
     private fun goBack() {
+        if (fullView != null) {
+            fullDone?.onCustomViewHidden()   // Back leaves full screen first, as in Chrome
+            leaveFullScreen()
+            return
+        }
         if (webView.canGoBack()) webView.goBack() else moveTaskToBack(true)
+    }
+
+    private fun leaveFullScreen() {
+        val view = fullView ?: return
+        fullView = null
+        fullDone = null
+        (window.decorView as FrameLayout).removeView(view)
+        showSystemBars(true)
+    }
+
+    /** Hide the status and navigation bars (a swipe brings them back for a moment), or show them again. */
+    @Suppress("DEPRECATION")
+    private fun showSystemBars(show: Boolean) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val c = window.insetsController ?: return
+            if (show) {
+                c.show(WindowInsets.Type.systemBars())
+            } else {
+                c.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                c.hide(WindowInsets.Type.systemBars())
+            }
+        } else {
+            val hide = View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            val v = window.decorView
+            v.systemUiVisibility = if (show) v.systemUiVisibility and hide.inv() else v.systemUiVisibility or hide
+        }
     }
 
     fun keepScreenOn(on: Boolean) {
@@ -360,5 +418,6 @@ class MainActivity : Activity() {
 
     companion object {
         const val TAG = "Momentum"
+        const val ACTION_RIDE = "io.github.didierduval.momentum.RIDE"   // res/xml/shortcuts.xml
     }
 }

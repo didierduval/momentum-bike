@@ -216,7 +216,7 @@ test('3.7 copy: EN word for word with UX §9.60; FR (tu) and DE (du); General na
   for (const k of KEYS) assert.doesNotMatch(FR[k], / [?!;:]/, `FR ${k}`);
 });
 
-test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (69 rows), ARCHITECTURE D53, CONTRACT_CHANGES display.accent', () => {
+test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (73 rows since 3.10), ARCHITECTURE D53, CONTRACT_CHANGES display.accent', () => {
   const s57 = UX.slice(UX.indexOf('\n### 5.7 Settings'), UX.indexOf('\n#### 5.7.1 '));
   const look = s57.indexOf('| Appearance | Theme |');
   assert.ok(look > s57.indexOf('| | Activities |'), 'after General');
@@ -224,7 +224,7 @@ test('3.7 docs: UX §5.7 (the Appearance rows), §7.40 (69 rows), ARCHITECTURE D
   assert.ok(s57.indexOf('| | Zone colours |') > s57.indexOf('| | Accent colour |'));
   assert.match(s57, /\[i-palette\] +Appearance +> +Dark · Sunset/);
   assert.match(s57, /\[i-globe\] +General +> +Metric · English/);
-  assert.match(UX, /\*\*69 rows, at most 11 a page:\*\* Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · /);
+  assert.match(UX, /\*\*73 rows, at most 11 a page:\*\* Account 4 · Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 4 · Appearance 3 · /);
   assert.match(read('docs/ARCHITECTURE.md'), /\n- \*\*D53 Appearance: the accent colour \(3\.7\)\.\*\*/);
   const cc = read('docs/CONTRACT_CHANGES.md');
   assert.match(cc, /\n {4}accent: 'sunset', +\/\/ NEW 3\.7 \(ARCHITECTURE §10 D53\)/);

@@ -42,6 +42,20 @@ export function launchShare(targetURL) {
 }
 
 /**
+ * 3.10: whether a launch's target URL is the Start ride shortcut (the manifest's `./#/ride?go=1`): an open Momentum
+ * window takes it too and shows the ride screen, as the Android app does from its icon's shortcut.
+ * @param {unknown} targetURL
+ */
+export function launchRide(targetURL) {
+  if (typeof targetURL !== 'string' || !targetURL) return false;
+  try {
+    return new URL(targetURL).hash === '#/ride?go=1';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A share message from another window, checked: `{ type: 'share', id, code, v }` with a code that could be one.
  * @param {unknown} data
  * @returns {{ id: string, code: string, v: number }|null}

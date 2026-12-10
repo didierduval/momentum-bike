@@ -44,6 +44,11 @@ const PRECACHE = [
   './js/native/bluetooth.js',
   './js/native/platform.js',
   './js/native/live.js',           // 3.9.0 the live notification (ARCHITECTURE §11.5)
+  './js/cloud/config.js',          // 3.10 accounts and cloud sync (ARCHITECTURE §12)
+  './js/cloud/auth.js',
+  './js/cloud/sync.js',
+  './js/cloud/google.js',
+  './js/ui/account.js',
   './js/ble/base.js',
   './js/ble/bike.js',
   './js/ble/gatt-queue.js',

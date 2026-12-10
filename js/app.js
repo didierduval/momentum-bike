@@ -37,6 +37,9 @@ import * as metrics from './ride/metrics.js';
 import { RideRecorder } from './ride/recorder.js';
 import { STRENGTH_EVENTS, STRENGTH_SNAPSHOT_KIND, STRENGTH_SNAPSHOT_VERSION, StrengthRecorder } from './train/strength-run.js';
 import { StrengthCues } from './train/strength-cues.js';
+import { CLOUD, cloudReady } from './cloud/config.js';   // 3.10 accounts and cloud sync (ARCHITECTURE §12)
+import { createAuth } from './cloud/auth.js';
+import { createSync } from './cloud/sync.js';
 import { strengthAchievements } from './train/strength-records.js';
 import { summarizeStrength } from './train/strength-summary.js';
 import * as dbModule from './data/db.js';
@@ -59,7 +62,7 @@ import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI langua
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
-import { handoffChannelName, isRepeat, keptShare, launchShare, listenForShares, sendToHolder }
+import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, listenForShares, sendToHolder }
   from './core/share-handoff.js';   // 2.3.3 links to the open app; 2.3.4 a link kept across an update
 
 // ---- constants ---------------------------------------------------------------------------------------------------
@@ -335,6 +338,8 @@ export function redirectFor(r, { rideActive = false, pin = null } = {}) {
   if (!r || r.unknown) return '#/workouts';
   const at = pinOf(pin, rideActive);
   if (at && r.route !== parseRoute(at).route && r.route !== 'diagnostics') return at;
+  // 3.10: the Start ride shortcut (?go=1) while something is live: the live screen as it is, not mounted again
+  if (at && r.query?.go !== undefined && routeHash(r) !== at) return at;
   if (r.route === 'history') return routeHash({ route: 'progress', view: 'progress', query: r.query ?? {} });
   return null;
 }
@@ -1432,6 +1437,10 @@ function watchLaunches() {
   const queue = globalThis.window?.launchQueue;
   if (typeof queue?.setConsumer !== 'function') return;
   queue.setConsumer((params) => {
+    if (launchRide(params?.targetURL)) {   // 3.10: Start ride while Momentum is open: the ride screen, as in the app
+      go('#/ride?go=1');
+      return;
+    }
     const share = launchShare(params?.targetURL);
     if (!share || isRepeat(lastShare, share.code, Date.now())) return;
     if (lockBusy || dead) {
@@ -1570,6 +1579,8 @@ async function start() {
     await refreshRecords();
     cleanSavedGripHr();   // 1.2 (D19): in the background, once per saved grip ride
     repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
+    await ctx.cloud.auth.load();   // 3.10 (§12): this device's session, then sync (its first round a moment later)
+    ctx.cloud.sync.start();
     startTimers();
     startRouter();
     await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
@@ -1593,7 +1604,7 @@ async function start() {
 
 /** ctx.db: the db.js namespace, bound to a separate database with ?db=<name>. */
 function openDatabase() {
-  const own = flags.db ? dbModule.createDb({ name: flags.db }) : null;
+  const own = flags.db ? dbModule.createDb({ name: flags.db, track: true }) : null;
   return { ...dbModule, ...(own ?? {}), name: own?.name ?? dbModule.DB_NAME };
 }
 
@@ -1717,6 +1728,16 @@ function build(db, settings) {
     },
   });
   ctx.combo = createComboRunner(ctx);   // 2.4.2 Sessions: the cursor in kv 'activeCombo' (D45)
+  // 3.10 (ARCHITECTURE §12): the account of this device and the sync of its data; Settings › Account shows both
+  const auth = createAuth({ config: CLOUD, kv: db.kv, onChange: (user) => {
+    if (!ctx?.cloud) return;
+    ctx.cloud.sync.signedIn(user);
+    ctx.events.emit('cloud', ctx.cloud.sync.status());
+  } });
+  const sync = createSync({ db, auth, library, events: ctx.events, busy: () => liveKind() != null || outdoorLive(),
+    settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) } });
+  ctx.cloud = { auth, sync, config: CLOUD, ready: cloudReady(CLOUD) };
+  ctx.native = nativeApp;   // the Android app's bridge (null in a browser): its native Google sign-in
 }
 
 function emptyRecords() {
@@ -3901,6 +3922,7 @@ async function promptInstall() {
 async function onLockLost(err) {
   if (dead) return;
   console.warn('[app] Momentum moved to another window', err);
+  ctx?.cloud?.sync?.stop();   // 3.10: only the window holding the lock syncs (its notes and its library are the live ones)
   shareChannel?.close();   // 2.3.3: links go to the new holder
   shareChannel = null;
   const flushed = writeSnapshot();

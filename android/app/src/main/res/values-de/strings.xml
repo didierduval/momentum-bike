@@ -14,4 +14,6 @@
     <string name="share">Teilen</string>
     <string name="channel_live">Fahrten und Workouts</string>
     <string name="channel_live_text">Die Zeit und deine Werte, während eine Fahrt oder ein Workout aufzeichnet, mit Pause und Beenden.</string>
+    <string name="shortcut_ride">Fahrt starten</string>
+    <string name="shortcut_ride_long">Eine Fahrt starten</string>
 </resources>

@@ -88,7 +88,11 @@ test('redirectFor: an active ride pins every route except the ride and diagnosti
   assert.equal(app.redirectFor(p('#/history'), { rideActive: false }), '#/progress');
   assert.equal(app.redirectFor(p('#/history?type=rides')), '#/progress?type=rides');
   assert.equal(app.redirectFor(p('#/ride'), { rideActive: true }), null);
-  assert.equal(app.redirectFor(p('#/ride?go=1'), { rideActive: true }), null);
+  // 3.10: the Start ride shortcut during a ride: the live ride as it is (the same route, so it is not mounted again)
+  assert.equal(app.redirectFor(p('#/ride?go=1'), { rideActive: true }), '#/ride');
+  assert.equal(app.sameRoute(p(app.redirectFor(p('#/ride?go=1'), { rideActive: true })), p('#/ride')), true);
+  assert.equal(app.redirectFor(p('#/ride?go=1'), { pin: '#/train' }), '#/train');
+  assert.equal(app.redirectFor(p('#/ride?go=1'), { rideActive: false }), null, 'nothing live: the ride home');
   assert.equal(app.redirectFor(p('#/diagnostics'), { rideActive: true }), null);
   assert.equal(app.redirectFor(p('#/what'), { rideActive: false }), '#/workouts');
   assert.equal(app.redirectFor(null), '#/workouts');

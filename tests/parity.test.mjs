@@ -44,6 +44,7 @@ const ROW = Object.freeze({
   shortcut: 'Home-screen shortcut (Start ride)',
   openLinks: 'Momentum links open the app',
   floating: 'Floating numbers',
+  accounts: 'Accounts and sync',   // 3.10 (§12)
 });
 
 /** Members of `navigator` the web code reads (directly or through `const x = globalThis.navigator;`) → row. */
@@ -75,6 +76,7 @@ const GLOBALS = Object.freeze({
   indexedDB: [/\bindexedDB\b/, ROW.rest],
   caches: [/\bcaches\./, ROW.rest],
   'input type=file': [/type: ?'file'|type="file"/, ROW.rest],
+  'Sign in with Google': [/accounts\.google\.com\/gsi\/client/, ROW.accounts],   // 3.10: Chrome's way; the app's is auth.google
 });
 
 /** Watched features the web code does not use yet: a first use must get a row (and its app side). */
@@ -101,6 +103,7 @@ const NATIVE = Object.freeze({
   'tts.voices': ROW.speech, 'tts.speak': ROW.speech, 'tts.cancel': ROW.speech, 'tts.start': ROW.speech,
   'tts.end': ROW.speech, 'tts.error': ROW.speech, 'tts.voiceschanged': ROW.speech,
   'live.show': ROW.background, 'live.stop': ROW.background, 'live.action': ROW.background,
+  'auth.google': ROW.accounts,
 });
 /** The bridge's own handshake: no feature of its own. */
 const INTERNAL = Object.freeze(['hello']);

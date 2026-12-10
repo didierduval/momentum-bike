@@ -603,10 +603,13 @@ function fakeCtx(entries, settings) {
     db: {
       rides: {
         list: async () => [...rides.values()].sort((a, b) => b.startedAt - a.startedAt),
-        putMany: async (list, byId) => {
-          for (const r of list) rides.set(r.id, r);
-          for (const [id, s] of byId ?? []) streams.set(id, s);
-          return list.length;
+        rewrite: async (id, fn) => {   // like db.js: re-read, write what fn returns
+          if (!rides.has(id)) return null;
+          const out = fn(structuredClone(rides.get(id)), structuredClone(streams.get(id) ?? null));
+          if (!out?.ride) return null;
+          rides.set(id, out.ride);
+          if (out.streams) streams.set(id, out.streams);
+          return out;
         },
       },
       streams: { get: async (id) => streams.get(id) ?? null },

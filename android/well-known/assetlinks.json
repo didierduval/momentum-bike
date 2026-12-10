@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.didierduval.momentum",
+      "sha256_cert_fingerprints": [
+        "5A:D1:D9:4E:00:77:F8:89:02:B9:66:8B:D6:4D:21:DF:E2:C9:5B:53:78:07:73:A1:36:75:C0:C1:20:1A:08:FA"
+      ]
+    }
+  }
+]

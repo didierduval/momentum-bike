@@ -67,4 +67,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.12.1")
     // FileProvider: hands shared pictures and files to other apps
     implementation("androidx.core:core:1.13.1")
+    // 3.10: Android's sign-in sheet for the account's Google sign-in (Auth.kt)
+    implementation("androidx.credentials:credentials:1.3.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }
