@@ -25,7 +25,7 @@ import * as format from './core/format.js';
 import { goalSec, isRide } from './core/activity.js';
 import { LIBRARY_KV, LIBRARY_LIMITS, LIBRARY_VERSION, validateLibrary } from './core/library.js';
 import { profileWeightFromLog } from './core/weight.js';   // D54 weight control: the latest weigh-in is the weight
-import { createWeightStore } from './data/weight-store.js';
+import { createWeightStore, weightSource } from './data/weight-store.js';
 import {
   ACCENT_KEY, OPTIONS, THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme,
 } from './core/settings.js';
@@ -70,7 +70,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.10.0';
+export const APP_VERSION = '3.11.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1746,7 +1746,8 @@ function build(db, settings) {
     ctx.events.emit('cloud', ctx.cloud.sync.status());
   } });
   const sync = createSync({ db, auth, library, events: ctx.events, busy: () => liveKind() != null || outdoorLive(),
-    settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) } });
+    settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) },
+    sources: [weightSource(weights)] });   // 3.11: the weight log (D54) syncs too, an entry per doc (§12.3)
   ctx.cloud = { auth, sync, config: CLOUD, ready: cloudReady(CLOUD) };
   ctx.native = nativeApp;   // the Android app's bridge (null in a browser): its native Google sign-in
 }

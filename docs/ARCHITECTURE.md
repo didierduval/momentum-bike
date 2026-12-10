@@ -1566,7 +1566,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `validateWeights`: each entry `{ id, at, kg|null, waistCm|null }`, at least one of the two, ids unique, oldest first, at
   most 5 000; a newer `v` is shown, never written), kept by **js/data/weight-store.js** (`createWeightStore`: get, load,
   update — serialized read-modify-write — emitting **'weights'** `{ weights, prev }`), ctx.weights. Its own store, not
-  settings: it grows, and cloud sync (3.10) registers it as a store whose entries sync one by one by id. js/app.js sets
+  settings: it grows, and cloud sync takes it as a source (3.11, `weightSource`), its entries one by one by id. js/app.js sets
   `profile.weightKg` from the latest weigh-in on every 'weights' event (`profileWeightFromLog`), so the rest of the app
   keeps reading the profile. The backup carries `weights` when the log has entries (export.js `buildBackup`); a
   restore merges by id or replaces (`restoredWeights`, `writeRestoredWeights`) after the settings. Settings, additive
@@ -1843,8 +1843,8 @@ works offline as before and syncs when it can.
   later store registers its own with `createSync({ sources })`, a `SyncSource` (js/cloud/sync.js): its name (its change
   event too, emitted as `{ [name]: next, prev }`), the kinds it owns (never another source's), its value as docs,
   `get`, `apply(rows)` (the remote rows that won, deletions included) and its `empty` value, which a joining device
-  does not offer. The weight log (kv `weights`, an entry per doc, kind `weight`) is meant to join this way; a source
-  shaped like it is synced in tests/cloud-sync.test.mjs. Rides and streams are not sources: js/data/db.js notes their
+  does not offer. The weight log joins this way (3.11): `weightSource` (js/data/weight-store.js), kv `weights`, an entry
+  per doc, kind `weight`; tests/cloud-sync.test.mjs syncs it between devices. Rides and streams are not sources: js/data/db.js notes their
   writes in their own transaction, and a new IndexedDB store would be noted there the same way.
 - **Tests:** tests/cloud-sync.test.mjs runs devices of one account against a fake PostgREST with the trigger and
   row-level security (rides and streams both ways, deletions, the newer change, joining, defaults, the library, the

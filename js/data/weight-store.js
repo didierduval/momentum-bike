@@ -3,10 +3,10 @@
 // Delete all); get() is that validated copy, read-only; update(fn) is a serialized read-modify-write — the stored
 // record read again, fn(copy) returns the next record (or changes the copy), which is validated, stamped (v, updatedAt),
 // written, then emitted as 'weights' { weights, prev } (js/app.js then sets the profile weight from the latest
-// weigh-in). A log saved by a newer Momentum is never written (err.code 'readonly'). Cloud sync (3.10) registers this
-// store at merge: its entries sync one by one by id. Browser-free: tests pass a fake kv.
+// weigh-in). A log saved by a newer Momentum is never written (err.code 'readonly'). Cloud sync (3.10) takes this
+// store through weightSource() below (3.11): its entries sync one by one by id. Browser-free: tests pass a fake kv.
 
-import { WEIGHT_KV, WEIGHT_VERSION, restoredWeights, validateWeights } from '../core/weight.js';
+import { WEIGHT_KV, WEIGHT_VERSION, cleanEntry, restoredWeights, validateWeights } from '../core/weight.js';
 
 /**
  * @param {{ kv: { get: (key: string, fallback: any) => Promise<any>, set: (key: string, value: any) => Promise<any> },
@@ -83,4 +83,33 @@ export async function writeRestoredWeights(store, incoming, mode) {
     console.warn('[weights] the backup\'s weight log was not restored', err);
     return null;
   }
+}
+
+/**
+ * The weight log as a cloud sync source (3.11, ARCHITECTURE §12.3; js/cloud/sync.js SyncSource): an entry per doc,
+ * 'weight:<id>'. A remote entry that won is cleaned (cleanEntry) and replaces its id here; a deleted doc removes its
+ * entry. A log saved by a newer Momentum syncs neither way (locked), as the store never writes it.
+ * @param {{ get(): object, update(fn: (rec: object) => object|void): Promise<object> }} store createWeightStore()
+ */
+export function weightSource(store) {
+  return {
+    name: 'weights',
+    owns: (kind) => kind === 'weight',
+    docs: (rec) => new Map((Array.isArray(rec?.entries) ? rec.entries : []).map((e) => [`weight:${e.id}`, e])),
+    get: () => store.get(),
+    apply: (rows) => store.update((draft) => {
+      const byId = new Map(draft.entries.map((e) => [e.id, e]));
+      for (const row of rows) {
+        if (row.deleted) {
+          byId.delete(row.id);
+          continue;
+        }
+        const entry = cleanEntry(row.data);
+        if (entry && entry.id === row.id) byId.set(row.id, entry);
+      }
+      return { ...draft, entries: [...byId.values()] };
+    }),
+    locked: () => store.get()?.readOnly === true,
+    empty: validateWeights(null),
+  };
 }

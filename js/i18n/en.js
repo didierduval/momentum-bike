@@ -3108,6 +3108,8 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
   'rel.r372.1': 'Shared pictures also take your zone colours: with Colour-blind friendly on, their power and heart-rate zones use that palette.',
+  'rel.r3110.1': 'Progress › Weight (new): log your weigh-ins and see your trend, your BMI and a graph with your goal and the healthy range. Set a goal weight by a date or at a weekly pace; the page also estimates your daily energy, keeps your waist and can remind you to weigh in. Signed in, your weigh-ins sync too.',
+  'rel.r3110.2': 'Settings › Profile: your date of birth instead of the year, for your exact age; in Imperial, your height in feet and inches.',
   'rel.r3100.1': 'Sign in with Google in Settings › Account (new), and your activities, workouts, plans and settings stay the same on all your devices: Chrome on your phone and laptop, and the Momentum app. Each device still works offline; your language and your paired bike stay per device.',
   'rel.r3100.2': 'In the Momentum app for Android (1.2.0): full screen while riding, and Start ride when you hold the app icon.',
   'rel.r390.1': 'In the Momentum app for Android, a ride keeps recording with the screen off or the app in the background. A notification shows the time and your numbers, with Pause and End. Nothing changes in Chrome.',

@@ -12,6 +12,8 @@ import * as SY from '../js/cloud/sync.js';
 import { Emitter } from '../js/core/emitter.js';
 import { mergeSettings, patchSettings } from '../js/core/settings.js';
 import { emptyEquipment } from '../js/core/library.js';
+import { withEntry } from '../js/core/weight.js';
+import { createWeightStore, weightSource } from '../js/data/weight-store.js';
 
 const { createLibraryStore } = await import('../js/app.js');
 
@@ -140,31 +142,11 @@ async function device(name, server, { user = USER, at = T0, busy = () => false, 
   let who = user;
   let ids = 0;
   const auth = { user: () => who, request: (path, opts) => server.request(who?.id ?? null, path, opts) };
-  // a store registered as a source, shaped like the weight log of the weight-control work (kv 'weights')
-  let weights = { v: 1, entries: [] };
-  const setWeights = (next) => {
-    const prev = weights;
-    weights = next;
-    events.emit('weights', { weights, prev });
-    return weights;
-  };
-  const weightSource = {
-    name: 'weights',
-    owns: (kind) => kind === 'weight',
-    docs: (rec) => new Map((rec?.entries ?? []).map((e) => [`weight:${e.id}`, e])),
-    get: () => weights,
-    apply: async (rows) => {
-      const byId = new Map(weights.entries.map((e) => [e.id, e]));
-      for (const r of rows) {
-        if (r.deleted) byId.delete(r.id);
-        else byId.set(r.id, r.data);
-      }
-      return setWeights({ ...weights, entries: [...byId.values()].sort((x, y) => x.at - y.at) });
-    },
-    empty: { v: 1, entries: [] },
-  };
+  // the weight log (D54) as js/app.js registers it: its store on this device's kv, and its source
+  const weights = createWeightStore({ kv: db.kv, emit: (type, p) => events.emit(type, p), now });
+  await weights.load();
   const sync = SY.createSync({ db, auth, library, events, busy, now, settings: { get: () => settings, save },
-    sources: log ? [weightSource] : [], setTimer: () => 0, clearTimer: () => {}, makeId: () => `${name}${++ids}` });
+    sources: log ? [weightSource(weights)] : [], setTimer: () => 0, clearTimer: () => {}, makeId: () => `${name}${++ids}` });
   await sync.start();
   return {
     db, library, sync, clock, save,
@@ -176,9 +158,9 @@ async function device(name, server, { user = USER, at = T0, busy = () => false, 
     record: () => db.sync.get(),
     updates: () => heard.filter(([type]) => type === 'ride-updated').map(([, p]) => p),
     lib: async (fn) => { await library.update(fn); await sync.settled(); },
-    weigh: async (e) => { setWeights({ ...weights, entries: [...weights.entries, e] }); await sync.settled(); },
-    unweigh: async (id) => { setWeights({ ...weights, entries: weights.entries.filter((e) => e.id !== id) }); await sync.settled(); },
-    weightIds: () => weights.entries.map((e) => e.id).sort(),
+    weigh: async (e) => { await weights.update((rec) => withEntry(rec, e)); await sync.settled(); },
+    unweigh: async (id) => { await weights.update((rec) => withEntry(rec, null, id)); await sync.settled(); },
+    weightIds: () => weights.get().entries.map((e) => e.id).sort(),
   };
 }
 
@@ -743,4 +725,30 @@ test('library and settings as documents: the ids, the defaults, a remote patch a
   assert.equal(draft.equipment.pairs, false);
   assert.deepEqual(SY.changedKeys(new Map([['a', 1], ['b', 2]]), new Map([['a', 1], ['b', 3], ['c', 4]])), ['b', 'c']);
   assert.deepEqual(SY.changedKeys(new Map([['a', 1]]), new Map()), ['a']);
+});
+
+test('the weight log as a source (3.11): a remote entry is cleaned and keyed by its id, a bad one dropped, a newer log locked', async () => {
+  const mem = new Map();
+  const kv = {
+    get: async (k, fallback) => (mem.has(k) ? structuredClone(mem.get(k)) : fallback),
+    set: async (k, v) => { mem.set(k, structuredClone(v)); return v; },
+  };
+  const store = createWeightStore({ kv, now: () => T0 });
+  await store.load();
+  const src = weightSource(store);
+  assert.equal(src.owns('weight', 'w1'), true);
+  assert.equal(src.owns('item', 'w1'), false);
+  await src.apply([
+    { kind: 'weight', id: 'w1', data: { id: 'w1', at: T0, kg: 80.0004, extra: 1 } },
+    { kind: 'weight', id: 'w2', data: { id: 'other', at: T0, kg: 80 } },
+    { kind: 'weight', id: 'w3', data: { id: 'w3', at: T0, kg: 900 } },
+  ]);
+  assert.deepEqual(store.get().entries, [{ id: 'w1', at: T0, kg: 80, waistCm: null }], 'cleaned; a wrong id or weight dropped');
+  assert.deepEqual([...src.docs(store.get()).keys()], ['weight:w1']);
+  await src.apply([{ kind: 'weight', id: 'w1', deleted: true }]);
+  assert.deepEqual(store.get().entries, []);
+  assert.equal(src.locked(), false);
+  mem.set('weights', { v: 99, entries: [] });
+  await store.load();
+  assert.equal(src.locked(), true, 'a log saved by a newer Momentum syncs neither way');
 });
