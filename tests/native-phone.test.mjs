@@ -340,6 +340,16 @@ test('pip: a phone without picture-in-picture (no \'pip\' in hello) offers none'
   assert.equal(app.calls.length, 0);
 });
 
+test('a reminder pops up on screen: a high-importance channel with a new id, and the quiet first one goes (3.13)', () => {
+  // the quiet one (an icon and a sound) went unnoticed in the Pixel test; Android keeps a channel's importance once
+  // it exists, so raising it takes a new id
+  const kt = read('android/app/src/main/java/io/github/didierduval/momentum/Reminders.kt');
+  assert.match(kt, /^private const val REMIND_CHANNEL = "reminders-v2"$/m);
+  assert.match(kt, /^private const val OLD_REMIND_CHANNEL = "reminders"$/m);
+  assert.match(kt, /nm\.deleteNotificationChannel\(OLD_REMIND_CHANNEL\)\s+nm\.createNotificationChannel\(NotificationChannel\(REMIND_CHANNEL, [^)]*\),\s+NotificationManager\.IMPORTANCE_HIGH\)/);
+  assert.doesNotMatch(kt, /IMPORTANCE_DEFAULT|IMPORTANCE_LOW/);
+});
+
 test('Health Connect asks through Android\'s runtime permissions on Android 14+, its contract only before (3.13)', () => {
   // the contract's intent on 14+ is AndroidX's stand-in REQUEST_PERMISSIONS: started by a plain Activity it resolves
   // to nothing, and the switch never went on (found on the Pixel, Android 17)

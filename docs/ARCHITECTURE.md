@@ -1865,7 +1865,10 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
 - **Reminders with the app closed.** In the app, Settings › Goals › Workout reminders' first button is "Remind me on
   this phone", above Google Calendar and the calendar file: it saves the days and time like they do and calls
   `remind.set { on, days, time, title, text }` → `{ on, days, time, next, exact, notify }`. An alarm (AlarmManager)
-  posts "Time for Momentum" on the channel "Reminders" (a tap opens the app) and sets the next one. It is exact when
+  posts "Time for Momentum" on the channel "Reminders" (a tap opens the app) and sets the next one. The channel is
+  high importance, so the reminder pops up on screen like the alerts: the first one, quiet (an icon and a sound), went
+  unnoticed in the Pixel test, and as Android keeps a channel's importance once made, the new one has its own id
+  (`reminders-v2`) and the old `reminders` goes (3.12 test builds only). It is exact when
   Android allows ("Alarms & reminders", usually off on Android 14+), else within 10 minutes. A reboot, an app update,
   a new time or time zone set it again (`ReminderReceiver`). Changed days or time move it; no days turn it off. The
   notification permission is asked when it goes on (Android 13+); refused, a toast says so. A plan's day reminders

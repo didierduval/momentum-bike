@@ -1,9 +1,9 @@
 // Workout reminders that fire with the app closed (ARCHITECTURE §11.7). Chrome hands the weekly reminder to a calendar
 // (js/core/calendar.js); the app can post it itself. remind.set { on, days: ['MO'…'SU'], time: 'HH:MM', title, text }
 // keeps the choice (the same days and time as Settings › Goals › Workout reminders) and sets an alarm for the next
-// one; when it goes off, ReminderReceiver posts the notification and sets the next. On time when Android allows exact
-// alarms (Android 14+ asks the rider: "Alarms & reminders"), otherwise within 10 minutes. A restart, an update or a
-// clock change sets the alarm again.
+// one; when it goes off, ReminderReceiver posts the notification, which pops up on screen, and sets the next. On time
+// when Android allows exact alarms (Momentum's "Alarms & reminders" switch in Android's settings, off by default from
+// Android 14), otherwise within 10 minutes. A restart, an update or a clock change sets the alarm again.
 package io.github.didierduval.momentum
 
 import android.Manifest
@@ -23,7 +23,11 @@ import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.ZonedDateTime
 
-private const val REMIND_CHANNEL = "reminders"
+// The reminder pops up on screen (high importance, like the alerts). The first channel, "reminders" (3.12 test builds
+// only), was quiet, an icon and a sound, and went unnoticed in the Pixel test; Android keeps a channel's importance once
+// it exists, so the change takes a new id and the old channel goes.
+private const val REMIND_CHANNEL = "reminders-v2"
+private const val OLD_REMIND_CHANNEL = "reminders"
 private const val REMIND_ID = 3   // the alert is 1 (Platform.kt), the live notification 2 (Live.kt)
 private val DAY_CODES = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")   // DayOfWeek 1..7
 
@@ -133,8 +137,9 @@ class Reminders(private val activity: MainActivity) {
             if (!p.getBoolean("on", false)) return
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (nm.getNotificationChannel(REMIND_CHANNEL) == null) {
+                nm.deleteNotificationChannel(OLD_REMIND_CHANNEL)
                 nm.createNotificationChannel(NotificationChannel(REMIND_CHANNEL, ctx.getString(R.string.channel_reminders),
-                    NotificationManager.IMPORTANCE_DEFAULT).apply { description = ctx.getString(R.string.channel_reminders_text) })
+                    NotificationManager.IMPORTANCE_HIGH).apply { description = ctx.getString(R.string.channel_reminders_text) })
             }
             val open = PendingIntent.getActivity(ctx, 31,
                 Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
