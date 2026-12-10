@@ -92,7 +92,7 @@ const CTD_LAYOUT = Object.freeze([
   { bit: 14, name: 'remainingTime', type: 'u16' },
 ]);
 
-// Stage 5 machines: Treadmill Data (0x2ACD) and Rower Data (0x2AD1), FTMS v1.0.1 §4.9 and §4.8.
+// 3.13 machines: Treadmill Data (0x2ACD) and Rower Data (0x2AD1), FTMS v1.0.1 §4.9 and §4.8.
 const TREADMILL_LAYOUT = Object.freeze([
   { bit: 0, inverted: true, name: 'instantaneousSpeed', type: 'u16', div: 100 },
   { bit: 1, name: 'averageSpeed', type: 'u16', div: 100 },
@@ -245,7 +245,7 @@ export function indoorBikeDataToReading(parsed) {
 export const crossTrainerDataToReading = indoorBikeDataToReading;
 
 /**
- * Stage 5: parse a Treadmill Data (0x2ACD) notification (16-bit flags). Fields in canonical units:
+ * 3.13: parse a Treadmill Data (0x2ACD) notification (16-bit flags). Fields in canonical units:
  * instantaneousSpeed / averageSpeed km/h, totalDistance m, inclination %, rampAngle deg,
  * positive / negativeElevationGain m, instantaneousPace / averagePace raw (note 8, unused), totalEnergy kcal,
  * energyPerHour, energyPerMinute, heartRate bpm, metabolicEquivalent, elapsedTime / remainingTime s,
@@ -259,7 +259,7 @@ export function parseTreadmillData(dataView) {
 }
 
 /**
- * Stage 5: parse a Rower Data (0x2AD1) notification (16-bit flags; bit 0 = More Data: 0 means Stroke Rate and
+ * 3.13: parse a Rower Data (0x2AD1) notification (16-bit flags; bit 0 = More Data: 0 means Stroke Rate and
  * Stroke Count are present). Fields: strokeRate / averageStrokeRate strokes per minute, strokeCount, totalDistance m,
  * instantaneousPace / averagePace s per 500 m, instantaneousPower / averagePower W, resistanceLevel (note 9),
  * totalEnergy kcal, energyPerHour, energyPerMinute, heartRate bpm, metabolicEquivalent, elapsedTime / remainingTime s.
@@ -276,7 +276,7 @@ const positive = (v) => isNum(v) && v > 0;
 const watts = (v) => isNum(v) && v >= 0 && v !== 0x7fff;
 
 /**
- * Stage 5: a parsed Treadmill Data record as partial Reading fields { speed, distance, incline, energy, heartRate,
+ * 3.13: a parsed Treadmill Data record as partial Reading fields { speed, distance, incline, energy, heartRate,
  * elapsed, met, power }: speed is Instantaneous Speed only; incline the Inclination (absent when not available);
  * power the Power Output when ≥ 0; heartRate and met 0 are omitted.
  * @param {ReturnType<typeof parseTreadmillData>} parsed
@@ -298,7 +298,7 @@ export function treadmillDataToReading(parsed) {
 }
 
 /**
- * Stage 5: a parsed Rower Data record as partial Reading fields { cadence (strokes per minute), strokes (the stroke
+ * 3.13: a parsed Rower Data record as partial Reading fields { cadence (strokes per minute), strokes (the stroke
  * count), distance, pace500 (s per 500 m, > 0 only), power, resistance, energy, heartRate, elapsed, met }.
  * @param {ReturnType<typeof parseRowerData>} parsed
  * @returns {{ cadence?: number, strokes?: number, distance?: number, pace500?: number, power?: number,

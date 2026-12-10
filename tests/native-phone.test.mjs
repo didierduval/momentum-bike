@@ -10,6 +10,8 @@ import { installPip, pictureOf } from '../js/native/pip.js';
 import { startPhoneExtras } from '../js/ui/phone-extras.js';
 import { weekProgress } from '../js/ride/insights.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
+import { STRINGS as FR } from '../js/i18n/fr.js';
+import { STRINGS as DE } from '../js/i18n/de.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const settle = async () => {
@@ -117,9 +119,16 @@ test('createHealth: writes only when on; deletes follow; install path; an older 
   await h.write('height', 181, { id: 'log-1', time: 5, version: 6 });
   assert.deepEqual(app.ops('health.write')[0].args, { type: 'height', value: 181, time: 5, id: 'log-1', version: 6 });
   await assert.rejects(h.write('weight', -1), TypeError);
+  await h.remove('weight', ['log-1', '', 7, 'log-2']);
+  assert.deepEqual(app.ops('health.remove')[0].args, { type: 'weight', ids: ['log-1', 'log-2'] });
+  assert.equal(await h.remove('weight', []), null, 'nothing to take away: no call');
+  assert.equal(await h.remove('mood', ['x']), null);
+  assert.equal(app.ops('health.remove').length, 1);
   assert.equal((await h.toggle(false)).on, false);
   await h.deleted('r1');
   assert.equal(app.ops('health.deleteSession').length, 1, 'off: Momentum leaves Health Connect alone');
+  assert.equal(await h.remove('weight', ['log-1']), null);
+  assert.equal(app.ops('health.remove').length, 1);
 
   // Health Connect missing: switching on opens the Play Store instead
   const missing = fakeBridge(['health'], { 'health.status': { available: 'install', on: false } });
@@ -331,6 +340,13 @@ test('pip: a phone without picture-in-picture (no \'pip\' in hello) offers none'
   assert.equal(app.calls.length, 0);
 });
 
+test('the widget\'s Start button: the native placeholder says what the web app draws, in the three languages', () => {
+  for (const [dir, d] of [['values', EN], ['values-fr', FR], ['values-de', DE]]) {
+    const xml = read(`android/app/src/main/res/${dir}/strings.xml`);
+    assert.equal(/<string name="widget_start">([^<]*)<\/string>/.exec(xml)?.[1], d['ready.start'], dir);
+  }
+});
+
 test('startPhoneExtras: saved, changed and deleted records reach Health Connect and the widget; settings move the reminders', async () => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
@@ -346,7 +362,8 @@ test('startPhoneExtras: saved, changed and deleted records reach Health Connect 
     const records = [ride()];
     const ctx = {
       events: { on: (name, fn) => handlers.set(name, fn) },
-      db: { rides: { list: async () => records }, streams: { get: async () => streams } },
+      db: { rides: { list: async () => records, get: async (id) => (id === 'r9' ? ride({ id: 'r9' }) : null) },
+        streams: { get: async () => streams } },
       settings: { goals: { weeklyMinutes: 150, reminders: { days: ['TU'], time: '06:45' } }, activities: { bike: true } },
     };
     const phone = startPhoneExtras(ctx, app);
@@ -367,12 +384,16 @@ test('startPhoneExtras: saved, changed and deleted records reach Health Connect 
     handlers.get('ride-updated')({ all: true });
     await settle();
     assert.equal(app.ops('health.writeSession').length, 2, 'a bulk change (a restore) writes nothing');
+    handlers.get('ride-updated')({ ids: ['r9', 'gone1'], all: true, reason: 'sync', count: 2 });
+    await settle();
+    assert.deepEqual(app.ops('health.deleteSession').map((c) => c.args.id), ['gone1'],
+      'a ride a sync took away (deleted on another device) leaves Health Connect; one still here stays (3.13)');
     handlers.get('ride-deleted')({ id: 'r9' });
     await settle();
     assert.deepEqual(app.ops('health.deleteSession').at(-1).args, { id: 'r9' });
     mock.timers.tick(600);
     await settle();
-    assert.equal(app.ops('widget.update').length, 2, 'four events, one redraw');
+    assert.equal(app.ops('widget.update').length, 2, 'five events, one redraw');
 
     // the reminders follow Settings while they are on
     handlers.get('settings')();

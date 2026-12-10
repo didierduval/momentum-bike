@@ -21,4 +21,7 @@ test('3.12.0: the release, its two lines in three languages', () => {
     assert.ok(two.includes(`${d['tab.settings']} › ${d['set.group.goals']} › ${d['set.goals.reminders']} › ${d['remind.here']}`));
     assert.equal(d['rel.r3120.3'], undefined);
   }
+  assert.ok(EN['rel.r3120.2'].includes(`with ${EN['ready.start']}, `), 'the widget\'s button by its own label');
+  assert.ok(FR['rel.r3120.2'].includes(`avec ${FR['ready.start']}, `));
+  assert.ok(DE['rel.r3120.2'].includes(`„${DE['ready.start']}“`));
 });

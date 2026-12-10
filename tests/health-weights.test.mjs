@@ -3,7 +3,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HC_PREFIX, SEEN_KEY, WRITE_MAX, linkWeights, weighInsFromHealth, weighInsToWrite } from '../js/native/health-weights.js';
+import {
+  HC_PREFIX, SAME_MS, SEEN_KEY, WRITE_MAX, linkWeights, weighInsFromHealth, weighInsToRemove, weighInsToWrite,
+} from '../js/native/health-weights.js';
 import { createWeightStore } from '../js/data/weight-store.js';
 import { Emitter } from '../js/core/emitter.js';
 
@@ -33,6 +35,47 @@ test('weighInsFromHealth: other apps\' weigh-ins, once each, cleaned', () => {
   const log = { entries: [e(`${HC_PREFIX}r4`, T0, 79.8)] };
   const out = weighInsFromHealth(rows, log, new Set([`${HC_PREFIX}r5`]));
   assert.deepEqual(out, [e(`${HC_PREFIX}r1`, T0, 80.2)], 'not mine, a real weight, not in the log, not taken before');
+});
+
+test('weighInsToRemove: the log\'s own weigh-ins that left it or lost their weight; other apps\' stay theirs (3.13)', () => {
+  const prev = { entries: [e('a', T0, 80), e('b', T0 + 1, 81), e(`${HC_PREFIX}x`, T0 + 2, 79), e('c', T0 + 3, 82),
+    { id: 'w', at: T0 + 4, kg: null, waistCm: 90 }] };
+  const next = { entries: [e('a', T0, 80), { id: 'c', at: T0 + 3, kg: null, waistCm: 88 }] };
+  assert.deepEqual(weighInsToRemove(next, prev), ['b', 'c'], 'deleted, and kept for its waist only; never a waist alone');
+  assert.deepEqual(weighInsToRemove(prev, null), []);
+});
+
+test('weighInsFromHealth: another app\'s copy of a weigh-in the log has is skipped and remembered (3.13)', () => {
+  const seen = new Set();
+  const log = { entries: [e('mine', T0, 80.2)] };
+  const rows = [
+    { time: T0 + 60_000, value: 80.2, id: 'copy', source: 'other', mine: false },   // a copy, a minute later
+    { time: T0 + SAME_MS + 60_000, value: 80.2, id: 'later', source: 'scale', mine: false },   // a weigh-in of its own
+    { time: T0 + 120_000, value: 80.5, id: 'heavier', source: 'scale', mine: false },
+    { time: T0 + SAME_MS + 120_000, value: 80.21, id: 'twice', source: 'other', mine: false },   // a copy of 'later'
+  ];
+  assert.deepEqual(weighInsFromHealth(rows, log, seen).map((x) => x.id), [`${HC_PREFIX}later`, `${HC_PREFIX}heavier`]);
+  assert.deepEqual([...seen], [`${HC_PREFIX}copy`, `${HC_PREFIX}twice`], 'never taken later, even once the log\'s one is gone');
+});
+
+test('linkWeights: a weigh-in that leaves the log leaves Health Connect too, by its id (3.13)', async () => {
+  const mem = new Map();
+  const kv = { get: async (k, f) => (mem.has(k) ? structuredClone(mem.get(k)) : f), set: async (k, v) => { mem.set(k, v); } };
+  const events = new Emitter();
+  const weights = createWeightStore({ kv, emit: (type, p) => events.emit(type, p), now: () => T0 });
+  const removed = [];
+  const health = { status: { on: true }, read: async () => [], write: async () => {},
+    remove: async (type, ids) => { removed.push([type, ids]); } };
+  mem.set('weights', { v: 1, entries: [e('a', T0 - DAY, 82), e('b', T0, 81), e(`${HC_PREFIX}s`, T0 - 2 * DAY, 83)] });
+  linkWeights({ health, weights, onWeights: (fn) => events.on('weights', fn), storage: null, now: () => T0 });
+  await weights.load();
+  await weights.update((rec) => ({ ...rec, entries: rec.entries.filter((x) => x.id === 'a') }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(removed, [['weight', ['b']]], 'its own, not another app\'s');
+  health.status = { on: false };
+  await weights.update((rec) => ({ ...rec, entries: [] }));
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(removed.length, 1, 'off: Health Connect is left alone');
 });
 
 test('linkWeights: writes follow the log (not its load), pull takes Health Connect\'s in once, none echo back', async () => {

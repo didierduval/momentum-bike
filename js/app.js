@@ -1322,7 +1322,7 @@ const activityActive = () => rideActive() || strengthActive() || comboActive();
 const liveKind = () => activityKind({ rideState: recorder?.state ?? null, strengthState: strength?.state ?? null,
   comboActive: comboActive() });
 // 2.13.0 (D43): a live outdoor run pins #/outdoor; it is not a liveKind() (its own wake lock, snapshot and recorder).
-// Stage 5 (D55): a live machine session is held the same way (outdoorLive() covers it) and pins #/machine.
+// 3.13 (D55): a live machine session is held the same way (outdoorLive() covers it) and pins #/machine.
 const machineLive = () => machineState() !== null;
 const outdoorLive = () => outdoorState() !== null || machineLive();
 const livePin = () => (machineLive() ? '#/machine' : outdoorLive() ? '#/outdoor' : pinRoute({ rideState: recorder?.state ?? null,

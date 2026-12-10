@@ -1,4 +1,4 @@
-// Stage 5 machines (ARCHITECTURE §10 D55, UX §7.69): the Treadmill / Rower Data and RSC parsers and the belt
+// 3.13 machines (ARCHITECTURE §10 D55, UX §7.69): the Treadmill / Rower Data and RSC parsers and the belt
 // encoders; MachineConnection over the demo machines (js/ble/sim-machines.js, real FTMS bytes) with fake timers —
 // connect, readings, belt speed and incline, the urgent Stop, a rower without control, the wrong machine; the
 // MachineRecorder (moving time, counters, pause, splits, kcal, a rower without distance, snapshot / restore, the

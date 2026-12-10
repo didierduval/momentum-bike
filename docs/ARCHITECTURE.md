@@ -284,7 +284,7 @@ class BikeHub extends Emitter {
 ```
 Views only ever talk to `ctx.bike` (a BikeHub) — they never hold a raw source.
 
-Stage 5 (§10 D55): treadmills, rowers and cross-trainers are `MachineConnection`s (js/ble/machine.js, kind 'machine',
+3.13 (stage 5, §10 D55): treadmills, rowers and cross-trainers are `MachineConnection`s (js/ble/machine.js, kind 'machine',
 on the same BleDevice base and its reconnect), held by js/ui/machine-run.js — never by the BikeHub. Their Readings carry
 `source: 'machine'` and, beyond the fields above, `incline` (%), `pace500` (s per 500 m), `strokes` (a counter).
 
@@ -1644,7 +1644,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
 strap reconnect by themselves. Stage 2 (3.9.0, §11.5): a ride keeps recording with the screen off or the app in the
-background, with a live notification. Stage 4 (§11.7): Health Connect, floating numbers, a home-screen widget and
+background, with a live notification. Stage 4 (3.12.0, §11.7): Health Connect, floating numbers, a home-screen widget and
 reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
 
 ### 11.1 Shape
@@ -1831,13 +1831,17 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   on a treadmill, a rowing machine and an elliptical) with heart rate, power (bike rides, rowers, cross-trainers), active
   calories and distance (not strength) as records of their own. Each has the client id
   `<ride id>-<part>` and the save time as its version, so a renamed ride or a cleaned heart rate replaces its copy
-  instead of adding one; a deleted ride is `health.deleteSession { id }`. Rides saved before the switch went on are
+  instead of adding one; a deleted ride is `health.deleteSession { id }`, also one deleted on another device when a
+  sync takes it away (3.13). Rides saved before the switch went on are
   not sent. `health.read { type: 'weight'|'height', since, until, limit }` (newest first, `{ time, value, id, source,
   mine }` in kg or cm) and `health.write { type, value, time, id, version }` link the weight log (D54; 3.12,
   js/native/health-weights.js): a weigh-in added or changed in Momentum is written with the log's id, so writing it
   again replaces it; at start and whenever the app comes back to the front, the last 30 days' weigh-ins of other apps (a
   smart scale's) come into the log once each as `hc-<record id>`, never written back, and one deleted in Momentum stays
-  deleted (its id is kept on the phone, localStorage `momentum.health.weights`). The store's load writes nothing (its
+  deleted (its id is kept on the phone, localStorage `momentum.health.weights`); another app's within 15 min and
+  0.05 kg of a log entry (its copy of one) is skipped and kept out the same way (3.13). `health.remove { type, ids }`
+  takes the log's own weigh-ins out again when they leave the log: deleted here, on another device (sync) or by a
+  Replace restore (3.13; Delete all leaves Health Connect alone, as for rides). The store's load writes nothing (its
   event says `loaded`); a restore or a first sync writes its newest 50. Height is not linked yet. `HealthRationaleActivity` is the privacy text Health Connect links to. The
   client is connect-client 1.1.0-beta01: 1.1.0 wants compileSdk 36 and a newer AGP.
 - **Floating numbers.** js/ui/floating-pip.js runs unchanged: js/native/pip.js gives the WebView the video

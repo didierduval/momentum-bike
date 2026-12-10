@@ -2,7 +2,7 @@
 // the only place that asks for its permissions. Each finished ride or workout is written as an exercise
 // session with its heart rate, power, active calories and distance (health.writeSession); its id makes the write an
 // update when it comes again, and health.deleteSession removes it with the ride. Weight and height go both ways
-// (health.read, health.write) for the weight log. Health Connect's calls are suspend functions: they run on a main-
+// (health.read, health.write, health.remove) for the weight log. Health Connect's calls are suspend functions: they run on a main-
 // thread coroutine scope (the library does its own I/O) and every call is answered exactly once.
 package io.github.didierduval.momentum
 
@@ -71,6 +71,7 @@ class Health(private val activity: MainActivity) {
             "health.deleteSession" -> launch(call) { deleteSession(args.getString("id")) }
             "health.read" -> launch(call) { read(args) }
             "health.write" -> launch(call) { write(args) }
+            "health.remove" -> launch(call) { remove(args) }
             else -> call.fail("NotSupportedError", "Unknown operation $op")
         }
     }
@@ -297,6 +298,24 @@ class Health(private val activity: MainActivity) {
         }
         val ids = client().insertRecords(listOf(record)).recordIdsList
         return JSONObject().put("id", ids.firstOrNull() ?: JSONObject.NULL)
+    }
+
+    /**
+     * { type: 'weight' | 'height', ids: [the web app's ids] } → { removed }: measurements that left the weight log
+     * leave Health Connect too, by the client ids health.write gave them; other apps' records are never touched (3.13).
+     */
+    private suspend fun remove(a: JSONObject): JSONObject {
+        requireOn()
+        val type = a.getString("type")
+        val kind: KClass<out Record> = when (type) {
+            "weight" -> WeightRecord::class
+            "height" -> HeightRecord::class
+            else -> throw HealthFail("TypeError", "Unknown type $type.")
+        }
+        val list = a.optJSONArray("ids") ?: JSONArray()
+        val keys = (0 until list.length()).mapNotNull { i -> list.optString(i).ifBlank { null }?.let { "$type-$it" } }
+        if (keys.isNotEmpty()) client().deleteRecords(kind, recordIdsList = emptyList(), clientRecordIdsList = keys)
+        return JSONObject().put("removed", keys.size)
     }
 
     companion object {

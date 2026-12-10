@@ -2,7 +2,7 @@
 // Settings › General, the only place that asks for its permissions (Health Connect's own screen, where the
 // rider picks what to share). Then each finished ride or workout goes to Health Connect as an exercise session with
 // its heart rate, power, active calories and distance (healthSession() says what, HealthConnect.kt writes it); a
-// ride deleted in Momentum leaves it again. Weight and height go both ways (read / write) for the weight log. Demo
+// ride deleted in Momentum leaves it again. Weight and height go both ways (read / write / remove) for the weight log. Demo
 // rides never go. Pure helpers first; createHealth() talks to the app (a no-op in a browser).
 
 import { isNum } from '../core/format.js';
@@ -171,6 +171,18 @@ export function createHealth(bridge) {
       if (!supported) throw new TypeError('Health Connect is only in the Android app.');
       if (!Object.hasOwn(BODY_TYPES, type) || num(value) === null || value <= 0) throw new TypeError('Bad measurement');
       return bridge.call('health.write', { type, value, time, id: String(id ?? ''), version });
+    },
+    /**
+     * Measurements that left the log leave Health Connect too, by the log's ids they were written with (3.13).
+     * @param {'weight'|'height'} type
+     * @param {string[]} ids
+     */
+    async remove(type, ids) {
+      await ready;
+      if (!supported || status?.on !== true || !Object.hasOwn(BODY_TYPES, type)) return null;
+      const list = (Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id);
+      if (!list.length) return null;
+      return bridge.call('health.remove', { type, ids: list }).catch(quiet('health.remove'));
     },
   };
 }

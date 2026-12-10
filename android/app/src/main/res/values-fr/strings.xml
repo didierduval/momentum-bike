@@ -27,7 +27,7 @@ Rien ne part ailleurs : Santé Connect garde les données sur ce téléphone. Tu
     <string name="widget_week">Cette semaine</string>
     <string name="widget_goal">sur %1$d min</string>
     <string name="widget_goal_sample">sur 150 min</string>
-    <string name="widget_start">Démarrer une sortie</string>
+    <string name="widget_start">Démarrer</string>
     <string name="channel_reminders">Rappels de séance</string>
     <string name="channel_reminders_text">Le rappel les jours et à l’heure choisis dans Momentum.</string>
     <string name="remind_title">C’est l’heure de Momentum</string>

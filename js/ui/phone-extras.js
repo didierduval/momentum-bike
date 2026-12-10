@@ -1,5 +1,6 @@
 // The Android app's phone extras, wired to the app's events (ARCHITECTURE §11.7): a saved ride or workout goes to
-// Health Connect when it is on and redraws the home-screen widget; a deleted one leaves Health Connect; a changed
+// Health Connect when it is on and redraws the home-screen widget; a deleted one leaves Health Connect (one deleted on
+// another device too, when a sync takes it away: 3.13); a changed
 // goal, language or accent redraws the widget; changed reminder days or time move the phone's own reminders, when
 // they are on. ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
 
@@ -49,6 +50,16 @@ export function startPhoneExtras(ctx, bridge) {
     await health.saved(record, streams ?? null);
   };
 
+  /** The rides a sync changed that are no longer here (deleted on another device) leave Health Connect too. */
+  const goneFromHealth = async (ids) => {
+    if (!Array.isArray(ids) || health.status?.on !== true) return;
+    for (const id of ids) {
+      if (typeof id !== 'string') continue;
+      const ride = await Promise.resolve(ctx.db?.rides?.get?.(id)).catch(() => undefined);
+      if (ride === null) health.deleted(id);
+    }
+  };
+
   const ev = ctx.events;
   ev.on('ride-saved', (p) => {
     drawWidget();
@@ -57,6 +68,7 @@ export function startPhoneExtras(ctx, bridge) {
   ev.on('ride-updated', (p) => {
     drawWidget();
     if (!p?.all) toHealth(p?.ride);   // renamed, notes, a cleaned heart rate: the new copy replaces the old one
+    else if (p.reason === 'sync') goneFromHealth(p.ids);   // 3.13: deleted on another device
   });
   ev.on('ride-deleted', (p) => {
     drawWidget();

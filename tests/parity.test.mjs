@@ -111,7 +111,7 @@ const NATIVE = Object.freeze({
   'remind.get': ROW.reminders, 'remind.set': ROW.reminders,
   'health.status': ROW.health, 'health.enable': ROW.health, 'health.disable': ROW.health, 'health.install': ROW.health,
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
-  'health.write': ROW.health,
+  'health.write': ROW.health, 'health.remove': ROW.health,
   'widget.update': ROW.widget,
 });
 /** The bridge's own handshake: no feature of its own. */
