@@ -53,14 +53,16 @@ export function drive(recs, clock, sec, feed = null, { tickEvery = 250, onStep =
 
 /**
  * A recorder wired like app.js: capabilities + device info, bike connected (unless `connect: false`), every event
- * recorded as { type, p, at }.
+ * recorded as { type, p, at }. `askFirst: true` asks before an automatic start, as the app does (3.14, D56).
  */
-export function rig({ settings = {}, caps = TEB6, info = TEB6_INFO, connect = true, start = T0, gripWarmup = false } = {}) {
+export function rig({ settings = {}, caps = TEB6, info = TEB6_INFO, connect = true, start = T0, gripWarmup = false,
+  askFirst = false } = {}) {
   const clock = { now: start };
   let current = makeSettings(settings);
   const getSettings = () => current;
   // 2.10.6: the console's grip warm-up (D19) hides a steady bike heart rate for up to 8 s; only the grip tests want it
-  const rec = new RideRecorder({ now: () => clock.now, getSettings, gripWarmup });
+  // 3.14 (D56): the app's recorder asks before an automatic start; the tests about anything else start after 2 s
+  const rec = new RideRecorder({ now: () => clock.now, getSettings, gripWarmup, askFirst });
   const events = [];
   for (const type of RECORDER_EVENTS) rec.on(type, (p) => events.push({ type, p, at: clock.now }));
   rec.setCapabilities(caps, info);

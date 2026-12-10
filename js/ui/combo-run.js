@@ -14,7 +14,7 @@
 
 import { t } from './strings.js';
 import { fmtDuration, fmtInt } from '../core/format.js';
-import { COMBO_KV, comboStatus, newCombo, partTag, putCombo, runDef, runTotals } from '../core/combo.js';
+import { COMBO_KV, comboStatus, newCombo, partTag, putCombo, runDef, runTotals, sessionMenuRow } from '../core/combo.js';
 import { beginPart, currentPart, partDone, restoreRun, skipPart, snapshotRun, startRun, stopRun } from '../train/run-cursor.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { bikeOn, helpers, itemName, planLookups } from './up-next.js';
@@ -32,6 +32,27 @@ export const combosOf = (ctx) => ctx?.library?.get?.()?.combos ?? [];
 
 /** A session's status for the rider: its estimate and why it cannot start (js/core/combo.js comboStatus). */
 export const statusOf = (ctx, combo) => comboStatus(combo, planLookups(ctx), { defaults: ctx?.settings?.strength ?? {} });
+
+/**
+ * 3.14 (D57, UX §7.71): the session row of a finished record's menu — "Add to a session…" for an activity on its own,
+ * "Take out of the session" for a part of one — or null (a part of the session running now). js/ui/session-join.js
+ * loads when it is tapped; `onDone(written)` lets the view show the records as written.
+ * @param {object} ctx
+ * @param {object} record
+ * @param {{ onDone?: (written: object[]) => void }} [opts]
+ * @returns {{ icon: string, label: string, run: () => void }|null}
+ */
+export function sessionMenuItem(ctx, record, { onDone = null } = {}) {
+  const which = sessionMenuRow(record, ctx?.combo?.active ? ctx.combo.cursor?.id ?? null : null);
+  if (!which) return null;
+  const fail = (err) => {
+    console.warn('[sessions] not loaded', err);
+    ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
+  };
+  const run = () => import('./session-join.js').then((m) => (which === 'add'
+    ? m.openJoinSheet(ctx, record, { onDone }) : m.takeOutOfSession(ctx, record, { onDone }))).catch(fail);
+  return { icon: 'workout', label: t(which === 'add' ? 'join.add' : 'join.out'), run };
+}
 
 /** "About 34 min · 2 parts", or why it cannot start ("Needs the bike"). */
 export function comboSub(ctx, combo) {
@@ -164,16 +185,18 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
   };
 
   /** Begin the part the cursor is on: a strength part opens the player, a bike part arms the next ride, an outdoor
-   * part (2.16.0) opens #/outdoor, where its sport is picked and the rider taps Start. */
-  function startPart() {
+   * part (2.16.0) opens #/outdoor, where its sport is picked and the rider taps Start. 3.14 (D56): `at`, when the part
+   * began — the ride that pedalling asked about began at its first pedalling second, before this call. */
+  function startPart({ at } = {}) {
     const part = currentPart(cursor);
     if (!part || !['ready', 'transition', 'part'].includes(cursor.phase)) return false;
     if (busy()) {
       toast(t('wt.busy'), { kind: 'warn' });
       return false;
     }
+    const from = Number.isFinite(at) && at <= now() ? at : now();
     const before = cursor;
-    const begun = cursor.phase === 'part' ? { ...cursor, partAt: now() } : beginPart(cursor, { now: now() });
+    const begun = cursor.phase === 'part' ? { ...cursor, partAt: from } : beginPart(cursor, { now: from });
     if (part.kind === 'strength') {
       cursor = begun;   // before the player starts: its record is this part's
       const ok = ctx.train?.start?.({ workout: part.workout, from: '#/workouts' }) === true;
@@ -242,8 +265,9 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
     /**
      * Start a session (its page's Start): refused while another activity runs or when it cannot start.
      * @param {object} combo a session of kv 'library'.combos
+     * @param {{ at?: number }} [opts] 3.14: when it began (the first pedalling second of the ride asked about)
      */
-    start(combo) {
+    start(combo, { at } = {}) {
       if (busy() || runner.active) {
         toast(t(runner.active ? 'combo.running' : 'wt.busy'), { kind: 'warn' });
         return false;
@@ -251,9 +275,10 @@ export function createComboRunner(ctx, { now = Date.now } = {}) {
       const def = runDef(combo, planLookups(ctx), { defaults: ctx.settings?.strength ?? {} });
       if (!def) return false;
       def.parts.forEach((p) => { p.name = partName(p); });
-      cursor = startRun(def, { now: now(), idleGoal: ctx.settings?.goals?.ride ?? null });
+      const from = Number.isFinite(at) && at <= now() ? at : now();
+      cursor = startRun(def, { now: from, idleGoal: ctx.settings?.goals?.ride ?? null });
       armedGoal = null;
-      if (!startPart()) {
+      if (!startPart({ at: from })) {
         cursor = null;
         persist();
         emit();

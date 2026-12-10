@@ -121,6 +121,9 @@ js/ui/floating-pip.js   1.5 floating numbers: the picture-in-picture window and 
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
 js/ui/workout-panel.js  the live ride's workout panel (§10 D20)
 js/ui/workout-picker.js Today's ride workout chip, the Workouts sheet, the summary's workout card (§10 D20)
+js/ui/auto-start.js     3.14: what pedalling starts — the question, its choices (a session's bike part, today's plan, a
+                        ride), Not now (§10 D56)
+js/ui/session-join.js   3.14: Add to a session / Take out of the session — the sheet, the write, Undo (§10 D57)
 js/ui/workout-audio.js  workout tones, the pedalling beat (Web Audio look-ahead), workout cue delivery (§10 D20)
 js/ui/workout-editor.js My bike workouts (Workouts › My workouts; 1.3–2.0 Settings › Goals): the list, library and
                         editor sheets (§10 D21)
@@ -319,11 +322,15 @@ class RideRecorder extends Emitter {
   snapshot() → object; static restore(obj, opts) → RideRecorder   // crash recovery
 }
 // events: 'state' ({state, reason}), 'sample' ({index, stats}), 'lap' (lap),
-//         'autostart', 'autopause', 'autoresume'
+//         'autostart', 'autopause', 'autoresume'; 3.14 (D56): 'autostart-ask' ({since, dueAt}),
+//         'autostart-due' ({since}), 'autostart-drop' ({reason})
 ```
 Rules:
 - Staleness: a bike field not refreshed for 3 s → power/cadence/speed read as 0; HR null after 5 s.
-- Auto-start (setting): idle + bike connected + cadence > 0 or power > 0 → `start()`.
+- Auto-start (setting): idle + bike connected + cadence > 0 or power > 0 → `start()` (2 s; `askFirst: false`). 3.14
+  (D56, the app's recorder): after 4 s it asks ('autostart-ask'), after 10 s it is due ('autostart-due') and starts
+  from the first pedalling second; 3 s still drops the question; Not now (`cancelAutoStart`) holds it off as the end
+  of a ride does (`stats().notNow`).
 - Auto-pause (setting): riding + cadence = 0 and power = 0 (speed ≤ 1 km/h) for 3 s → pause('auto');
   paused('auto' or 'disconnect') + pedalling → resume. Manual pause needs manual resume.
 - Distance: speed source (settings.bike.speedSource) `bike` → device distance counter deltas
@@ -1639,6 +1646,45 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the real control path. Settings › Diagnostics merges the machine's Bluetooth log (lines marked "Machine") with the
   bike's and the strap's, for as long as machine-run.js holds the connection (until Disconnect). Train's Machines tile and Settings › General › Activities' "Machines" switch
   (`activities.machines`, on by default). UX §7.69, §9.63.
+- **D56 Pedalling asks what to start (3.14; amends the auto-start rule of §6).** The rider found auto-start too quick —
+  a turn of the pedals started a ride — and it started a plain ride when a bike + circuit + stretching session was
+  planned. **The recorder** (js/ride/recorder.js, pure; `askFirst`, true in the app, false in the test rig and for
+  2.x snapshots' replays): 4 s of pedalling (`askAfterSamples`) while idle raises the question (event 'autostart-ask'
+  {since, dueAt}); 10 s (`askWaitSec` + the 4) makes it due ('autostart-due' {since}): the listeners set what to record
+  (a goal, a session part), then `confirmAutoStart()` begins the ride at `since`, the first pedalling second, and
+  replays the seconds held, so nothing is lost and the ride is the one a 2-s start would have recorded. 3 s without
+  pedalling (`askDropSec`), the bike going, Auto-start switched off, a reset or a restored snapshot drop the question
+  ('autostart-drop' {reason}); Start ride while asking starts it at `since` too. Not now (`cancelAutoStart()`) is the
+  lock-out of a finished ride (no start until 10 s of stillness) and says so: `stats().notNow`, the Ready card's "Not
+  recording". A page frozen in the background and catching up (ticks in a burst) ends the same: a 3rd still second
+  after due starts the ride there, so a burst and a steady run record identical streams (tests/auto-start-ask). **The
+  question** (js/ui/auto-start.js, a bottom sheet without history, opened from app.js `wireAutoStart`): the first
+  choice is big and fills over the 6 s left, then starts by itself; the choices, by `startChoices` (pure): the running
+  session's bike part when it is next (armed: nothing to set), else today's first plan item — a session whose first
+  part is the bike (`ctx.combo.start(combo, { at: since })`, so its part's `partAt` is the ride's first second and
+  `partTag` tags it), a bike workout or a ride length (`ctx.setGoal`) when the Bike page's goal is free — else a ride
+  with the Bike page's goal; then "Just a ride" and up to 2 other sessions that start with the bike (the one beginning
+  with the Bike page's workout first, then the most recent). Big targets, no typing; Not now, the scrim, Back or
+  Escape all mean Not now. The ride screen comes when it starts ('autostart' → #/ride, as before). **The Android app**
+  needs nothing new: the question is the page's, and the ride it starts is a ride as any, so the screen-off recording
+  (§11.5) and the live notification take it from 'state' riding; with the screen off and no one to answer, the
+  question starts the first choice after 10 s as the 2-s rule would have. UX §7.70, §9.64.
+- **D57 Activities combined into a session after the fact (3.14).** The rider rode, then did a circuit and stretches
+  recorded as a session of two, and wanted the ride in that session. A record's session is its `combo` link {id, index,
+  count, name, sid?} (2.4.2), so combining is writing links: js/core/combo.js (pure) `joinOptions(records, record)` —
+  the sessions with a part within 6 hours (`JOIN_NEAR_MS`), nearest first, never the running one, its own or a full
+  one (8 parts), and the activities on their own within 6 hours (no link, or the last part left of a session);
+  `joinPlan(records, { ids, runId | name })` — every part numbered by start time and `count` the parts there are, an
+  existing session's name and plan id (`sid`) kept, a new session's id `run-` + its first start in base 36 (one ms on
+  while taken); `leavePlan(records, id)` — the link goes, the rest renumbered, one part left is a plain record again.
+  js/data/db.js `rides.updateAll(fn)` writes the patches `fn(every record)` returns in one read-write transaction and
+  notes each record changed for sync (§12.3), so a joined session is one session on the other devices and offline
+  it waits like any edit. js/ui/session-join.js: the sheet (sessions within 6 hours: a tap joins; "New session with…":
+  a switch per activity, a name, Make the session), Take out of the session, a toast with Undo (the old links written
+  back the same way), and 'ride-updated' { ids, all: true, reason: 'session' } — Progress regroups, the pages reload,
+  sync schedules a push, Health Connect is untouched (nothing it holds changed). The rows: Progress's row menu (a
+  session's part rows too) and each activity page's ⋯ (combo-run.js `sessionMenuItem`, `sessionMenuRow`). A planned
+  session stays done (its `sid` kept); records, streams and summaries are untouched. UX §7.71, §9.64.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -1928,6 +1974,8 @@ works offline as before and syncs when it can.
   `dirty[key] = time`; `createDb({ track: true })`, which tests' databases are not). Library items and settings
   sections are noted from the 'library' and 'settings' events (before and after compared by canonical hash), in one
   queue a round waits for. A row written from the cloud is no change of this device's (`applying`).
+- **Several records in one write** (3.14, D57): `rides.updateAll` notes each record it changes as `rides.update` does
+  (a session joined or taken apart rewrites every part's `combo` link); tests/cloud-sync.test.mjs syncs one both ways.
 - **Derived changes.** `rides.rewrite` (Recalculate all rides, Apply to earlier rides, the grip heart-rate cleanup,
   the strength repair) re-reads each ride in its own transaction and notes the change as derived (`markChanged(…, {
   derived: true })`: `derived[key]` = the pull cursor it was made at, and only where nothing is noted yet). Before a

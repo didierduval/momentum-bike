@@ -1276,11 +1276,19 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
 .lappage__v { font-size: 17px; font-variant-numeric: tabular-nums; }
 .lappage__u { overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--c-text-2); }
 .lappage__foot { display: flex; justify-content: flex-end; margin-top: 6px; }
-/* 2.14.0 averages on tap: the tag saying what a tile shows (Avg 30 s, Lap …); a small tile drops its icon for it */
-.tile__mode, .hero__label .tile__mode { padding: 1px 5px; font-size: 10px; letter-spacing: 0; text-transform: none;
-  background: var(--c-brand-soft); color: var(--c-brand-text); }
-.tile.has-mode .tile__label { flex-wrap: wrap; row-gap: 2px; }
+/* 2.14.0 averages on tap. 3.14 (UX §7.55): a tile showing another mode than its own says so by its label — the mode's
+   whole name ("Lap avg speed", tile-modes.modeNameKey), in brand colour, on two lines when it needs them (a small tile
+   drops its icon for it) — and a tap shows the new name big over the tile for 1.4 s (ride-live.js flashMode). */
+.tile.has-mode .tile__label, .hero.has-mode .hero__label { color: var(--c-brand-text); }
+.tile.has-mode .tile__label { flex-wrap: wrap; row-gap: 2px; white-space: normal; }
 .tile--sm.has-mode .tile__label > .ic { display: none; }
+.tile > .tile__flash, .hero > .tile__flash { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center;
+  justify-content: center; margin: 0; padding: 10px 12px; border-radius: inherit; background: var(--c-surface-1);
+  box-shadow: inset 0 0 0 2px var(--c-brand-text); color: var(--c-brand-text); font-size: clamp(18px, 12cqw, 34px);
+  font-weight: var(--fw-bold); line-height: 1.15; text-align: center; pointer-events: none;
+  animation: tile-flash 1.4s ease-out forwards; }
+@keyframes tile-flash { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tile > .tile__flash, .hero > .tile__flash { animation: none; } }
 [data-avg] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 /* 2.14.1 the laps of one ride: the Laps line in Today's ride and on the lap page, the sheet's stepper and marks */
 .today__lap { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--tap-min); margin: 4px 0 8px;
@@ -2576,6 +2584,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
   :is(.btn.is-busy, .is-pending .level-num, .bikecard.is-connecting .bikecard__dev-ic)::after,
   .btn--hold.is-done .btn__label::before { animation: none; }
   .btn__fill { display: none; }                       /* JS shows the stepped "Hold · 50 %" label instead */
+  .as-choice__fill { display: none; }                 /* 3.14 (§21): the countdown line says the seconds */
 }
 
 /* ==========================================================================================================
@@ -2635,6 +2644,15 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .wo__seg { flex: 1 1 0; min-width: 1px; height: calc(var(--h, .6) * 100%); border-radius: 2px; background: var(--c-outline); }
 .wo__seg.is-done { background: var(--c-brand); }
 .wo__seg.is-current { background: linear-gradient(to right, var(--c-brand) calc(var(--p, 0) * 100%), var(--c-outline) 0); }
+/* 3.14 (UX §5.2.10): on the live panel and the ride summary the steps to come are empty boxes with a ≥ 3:1 border, the
+   steps ridden are filled, and the current one is outlined in the text colour and fills up as it goes — filled against
+   empty, not one colour against another, so it reads in both themes with all six accents (a lime fill on the grey
+   outline was 1.2:1). The Workouts sheet's preview stays solid; a strength card's bar has its own states. */
+:is(.wo, .wo-sum:not(.str-wo)) .wo__bar { gap: 2px; }
+:is(.wo, .wo-sum:not(.str-wo)) .wo__seg { min-height: 5px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--c-outline); }
+:is(.wo, .wo-sum:not(.str-wo)) .wo__seg.is-done { background: var(--c-brand); box-shadow: none; }
+:is(.wo, .wo-sum:not(.str-wo)) .wo__seg.is-current { min-height: 9px; box-shadow: inset 0 0 0 2px var(--c-text-1);
+  background: linear-gradient(to right, var(--c-brand) calc(var(--p, 0) * 100%), transparent 0); }
 .wo__next { grid-area: next; align-self: center; min-width: 0; font-size: 13px; line-height: 1.3; color: var(--c-text-2);
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wo__done { grid-column: 1 / -1; grid-row: 1 / 3; align-self: center; display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -2970,3 +2988,34 @@ html[data-ride="riding"][data-route="ride"]:has(.ride .pager__dot:first-child[ar
 .acc-note { color: var(--c-text-2); font-size: 13px; line-height: 1.45; }
 .acc-where { display: flex; align-items: flex-start; gap: 8px; margin-top: 2px; color: var(--c-text-3); }
 .acc-where .ic { flex: none; margin-top: 1px; }
+
+
+/* ==========================================================================================================
+   21. WHAT PEDALLING STARTS (3.14, UX §7.70, ARCHITECTURE §10 D56) — the sheet four pedalling seconds open: big
+       buttons safe to hit while riding (72 px), the first one filling up until it starts by itself; Not now below.
+   ========================================================================================================== */
+@keyframes as-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.as__sub { margin-bottom: 14px; color: var(--c-text-2); font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.as__choices { display: flex; flex-direction: column; gap: 10px; }
+.as-choice { justify-content: flex-start; gap: 14px; min-height: 72px; padding: 12px 18px; overflow: hidden; text-align: start; }
+.as-choice__ic { position: relative; flex: none; width: 26px; height: 26px; }
+.as-choice__text { position: relative; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.as-choice__name { font-size: 19px; overflow-wrap: anywhere; }
+.as-choice__meta { font-size: 14px; font-weight: var(--fw-medium); color: var(--c-text-2); overflow-wrap: anywhere; }
+.as-choice--first .as-choice__meta { color: inherit; }   /* on the brand fill: the same ≥ 4.5:1 text colour */
+/* the countdown: a tint of the button's own text colour sweeps across it, under the words */
+.as-choice__fill { position: absolute; inset: 0; background: currentColor; opacity: .14; transform: scaleX(0);
+  transform-origin: left center; animation: as-fill var(--as-ms, 6s) linear forwards; pointer-events: none; }
+.as__later { min-height: var(--btn-h); margin-top: 8px; }
+
+
+/* ==========================================================================================================
+   22. ADD TO A SESSION (3.14, UX §7.71, ARCHITECTURE §10 D57) — the sheet of a finished activity's menu: the sessions
+       within 6 hours (a tap joins), then "New session with…" — the activities on their own, each with a switch, this
+       one ticked, the name — and Make the session in the footer.
+   ========================================================================================================== */
+.join__part + .join__part { margin-top: 20px; }
+.join__head { margin-bottom: 8px; color: var(--c-text-2); }
+.join__hint { margin-bottom: 8px; color: var(--c-text-2); font-size: 15px; line-height: 1.45; }
+.join__part .list-row[data-self] .list-row__ic { color: var(--c-brand-text); }
+.join__name { margin-top: 14px; }

@@ -411,3 +411,135 @@ export function groupSessions(records) {
   // a run whose other parts were deleted shows as the plain row it is
   return out.map((x) => (x?.records && x.records.length === 1 ? x.records[0] : x));
 }
+
+// ---- 3.14 joining finished activities (ARCHITECTURE §10 D57, UX_SPEC §7.71) ---------------------------------------------
+// "Add to a session": a finished ride, workout or outdoor record joins a session done near it in time, or makes a new
+// one with other activities on their own near it; "Take out of the session" undoes that. Either way every part's
+// `combo` link is written again — index by start time, count the parts there are — so Progress groups them exactly as
+// a session recorded in one go. A session left with one part is a plain activity again (no link). The functions here
+// only decide; js/ui/session-join.js writes the patches (db.rides.updateAll, one transaction, synced).
+
+/** Activities of one session start at most 6 hours apart from the one being added. */
+export const JOIN_NEAR_MS = 6 * 3600 * 1000;
+
+const linkOf = (r) => (isObj(r) ? validatePartLink(r.combo) : null);
+const byStart = (a, b) => (a.startedAt - b.startedAt) || String(a.id).localeCompare(String(b.id));
+const sameLink = (a, b) => JSON.stringify(validatePartLink(a)) === JSON.stringify(validatePartLink(b));
+
+/** Each run id with its records (any order). */
+function runsOf(list) {
+  const runs = new Map();
+  for (const r of list) {
+    const link = linkOf(r);
+    if (!link) continue;
+    if (!runs.has(link.id)) runs.set(link.id, []);
+    runs.get(link.id).push(r);
+  }
+  return runs;
+}
+
+/** A record on its own: no session link, or the only part left of its session. */
+const isLoose = (r, runs) => {
+  const link = linkOf(r);
+  return !link || (runs.get(link.id)?.length ?? 0) < 2;
+};
+
+/**
+ * What "Add to a session" offers for a record (pure): the sessions done near it, nearest first, and the activities on
+ * their own near it, in time order. Never the session running now, a full session (8 parts) or the record's own.
+ * @param {readonly object[]} records every record
+ * @param {object} record the one to add
+ * @param {{ activeRunId?: string|null, nearMs?: number }} [opts]
+ * @returns {{ runs: { id: string, name: string, count: number, startedAt: number, records: object[] }[], loose: object[] }}
+ */
+export function joinOptions(records, record, { activeRunId = null, nearMs = JOIN_NEAR_MS } = {}) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && isNum(r.startedAt));
+  if (!isObj(record) || !isNum(record.startedAt)) return { runs: [], loose: [] };
+  const gap = (r) => Math.abs(r.startedAt - record.startedAt);
+  const near = (r) => gap(r) <= nearMs;
+  const runs = runsOf(list);
+  const own = linkOf(record)?.id ?? null;
+  const out = [];
+  for (const [id, parts] of runs) {
+    if (parts.length < 2 || id === own || id === activeRunId || parts.length >= COMBO_LIMITS.parts) continue;
+    if (!parts.some(near)) continue;
+    const sorted = [...parts].sort(byStart);
+    out.push({ id, name: linkOf(sorted[0]).name, count: sorted.length, startedAt: sorted[0].startedAt, records: sorted,
+      gap: Math.min(...sorted.map(gap)) });
+  }
+  out.sort((a, b) => a.gap - b.gap);
+  const loose = list.filter((r) => r.id !== record.id && near(r) && isLoose(r, runs)
+    && linkOf(r)?.id !== activeRunId).sort(byStart);
+  return { runs: out.map(({ gap: _, ...run }) => run), loose };
+}
+
+/** A run id for a new session: 'run-' + its first start in base 36, one ms on until no record uses it. */
+function freshRunId(startedAt, runs) {
+  let ms = Math.max(0, Math.floor(startedAt));
+  while (runs.has(`run-${ms.toString(36)}`)) ms += 1;
+  return `run-${ms.toString(36)}`;
+}
+
+/**
+ * The patches that join records into a session (pure): `runId` an existing session (its name and plan id kept), else a
+ * new one named `name`. Every part numbered by start time, `count` the parts there are; at most 8, at least 2. Only
+ * records on their own join; nothing when the result would not be a session.
+ * @param {readonly object[]} records every record
+ * @param {{ ids: string[], runId?: string|null, name?: string }} opts
+ * @returns {Array<[string, { combo: object }]>} [record id, patch] for every part whose link changes
+ */
+export function joinPlan(records, { ids = [], runId = null, name = '' } = {}) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && typeof r.id === 'string' && isNum(r.startedAt));
+  const runs = runsOf(list);
+  const byId = new Map(list.map((r) => [r.id, r]));
+  const adding = [...new Set(ids)].map((id) => byId.get(id)).filter((r) => r && isLoose(r, runs));
+  const members = runId ? (runs.get(runId) ?? []) : [];
+  if (!adding.length || (runId && members.length < 2)) return [];
+  const all = [...members, ...adding.filter((r) => !members.includes(r))].sort(byStart);
+  if (all.length < COMBO_LIMITS.minParts || all.length > COMBO_LIMITS.parts) return [];
+  const head = runId ? linkOf([...members].sort(byStart)[0]) : null;
+  const id = runId ?? freshRunId(all[0].startedAt, runs);
+  const title = head ? head.name : cleanPlanName(typeof name === 'string' ? name : '');
+  const sid = head?.sid ?? null;
+  return all.map((r, index) => [r.id, { combo: { id, index, count: all.length, name: title, ...(sid ? { sid } : {}) } }])
+    .filter(([rid, patch]) => !sameLink(byId.get(rid).combo, patch.combo));
+}
+
+/**
+ * The patches that take a record out of its session (pure): its link goes, the other parts are numbered again; a
+ * session left with one part is a plain activity again.
+ * @param {readonly object[]} records every record
+ * @param {string} id
+ * @returns {Array<[string, { combo: object|null }]>}
+ */
+export function leavePlan(records, id) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => isObj(r) && typeof r.id === 'string' && isNum(r.startedAt));
+  const record = list.find((r) => r.id === id);
+  const link = linkOf(record);
+  if (!link) return record?.combo ? [[id, { combo: null }]] : [];
+  const rest = list.filter((r) => r.id !== id && linkOf(r)?.id === link.id).sort(byStart);
+  const out = [[id, { combo: null }]];
+  if (rest.length < COMBO_LIMITS.minParts) {
+    for (const r of rest) out.push([r.id, { combo: null }]);
+    return out;
+  }
+  rest.forEach((r, index) => {
+    const next = { ...linkOf(r), index, count: rest.length };
+    if (!sameLink(r.combo, next)) out.push([r.id, { combo: next }]);
+  });
+  return out;
+}
+
+/**
+ * Which session row a finished record's menu shows (pure): 'out' for a part of a session, 'add' for an activity on its
+ * own, null for a part of the session running now (its parts never move).
+ * @param {object} record
+ * @param {string|null} [activeRunId]
+ * @returns {'add'|'out'|null}
+ */
+export function sessionMenuRow(record, activeRunId = null) {
+  if (!isObj(record)) return null;
+  const link = linkOf(record);
+  if (link && link.id === activeRunId) return null;
+  return link && link.count >= COMBO_LIMITS.minParts ? 'out' : 'add';
+}

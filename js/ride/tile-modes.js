@@ -43,6 +43,19 @@ export function nextMode(mode) {
   return TILE_MODES[(TILE_MODES.indexOf(mode) + 1) % TILE_MODES.length];
 }
 
+/**
+ * 3.14 (UX §7.55): the string key naming what a tile of `metric` shows in `mode` — one name that reads right on its
+ * own, never "Avg speed (Now)": Speed · Avg speed 30 s · Lap avg speed · Last lap avg speed · Avg speed. Null for a
+ * tile that does not average or a mode that is not one.
+ * @param {string} metric slot metric
+ * @param {string} mode
+ * @returns {string|null}
+ */
+export function modeNameKey(metric, mode) {
+  const fam = tileFamily(metric);
+  return fam && TILE_MODES.includes(mode) ? `tile.mm.${fam}.${mode}` : null;
+}
+
 /** A stored mode as the tile may use it: a known mode for a tile that averages, else its home mode. */
 export function cleanMode(metric, mode) {
   return tileFamily(metric) && TILE_MODES.includes(mode) ? mode : homeMode(metric);

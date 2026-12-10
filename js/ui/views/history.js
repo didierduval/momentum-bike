@@ -17,6 +17,7 @@ import {
 import { isCardio, isDemo, isMachine, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
 import { styleOfWorkout } from '../../core/exercises.js';   // 3.2 (E12) a workout's kind, for its icon
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
+import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session, take out of it (D57)
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
@@ -1051,8 +1052,13 @@ class HistoryView {
     const item = (ic, key, fn, danger = false) => h('button', {
       class: ['list-row', danger && 'list-row--danger'], type: 'button', onClick: () => { close(); fn(); },
     }, this.icon(ic, 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(key))));
+    const session = sessionMenuItem(this.ctx, ride);   // 3.14 (D57, UX §7.71)
     const list = h('div', { class: 'list' },
       item('edit', 'hist.row.sheet.rename', () => this.later(() => this.openRename(ride), 250)),
+      session && h('button', { class: 'list-row', type: 'button', dataset: { fk: 'row-session' },
+        onClick: () => { close(); this.later(session.run, 250); } },
+      this.icon(session.icon, 'list-row__ic'), h('span', { class: 'list-row__main' },
+        h('span', { class: 'list-row__title' }, session.label))),
       exportable && item('download', 'hist.row.sheet.tcx', () => this.exportFile(ride, files, ready, 'tcx')),
       exportable && item('share', 'hist.row.sheet.csv', () => this.exportFile(ride, files, ready, 'csv')),
       item('trash', 'hist.row.sheet.delete', () => this.deleteRide(ride), true));

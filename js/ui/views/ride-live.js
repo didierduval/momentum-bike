@@ -23,7 +23,7 @@ import { createWorkoutPanel } from '../workout-panel.js';   // 1.3 guided workou
 import { createRaceChip, lapRaceModel, liveLapRace, liveRaceTracks, raceExplainValue } from '../race.js';   // 1.4 race your past self (UX §5.2.4, §7.28)
 import { nextRaceView, raceFigureModel } from '../../ride/race-view.js';   // 2.15.0 the race as a picture
 import { createRaceFigure } from '../race-figure.js';
-import { cleanMode, homeMode, modeStats, nextMode, tileFamily } from '../../ride/tile-modes.js';   // 2.14.0 averages on tap
+import { cleanMode, homeMode, modeNameKey, modeStats, nextMode, tileFamily } from '../../ride/tile-modes.js';   // 2.14.0 averages on tap
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page
 import { baseLapRule, lapDistIn, lapNum } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
@@ -51,6 +51,7 @@ export const LIVE_RULES = Object.freeze({
   pauseTapMs: 600,        // Pause / Resume debounce
   lapTapMs: 2000,         // Lap debounce
   pageVisible: 0.6,       // a page is current when ≥ 60 % of it is visible
+  modeFlashMs: 1400,      // 3.14: a tapped tile's new mode, big over it (UX §7.55)
 });
 
 const PAGES = Object.freeze(['main', 'numbers', 'graph', 'laps']);
@@ -837,8 +838,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const pillN = h('span', { class: 'zone-pill__n' });
     const pillName = h('span', { class: 'zone-pill__name' });   // a narrow hero shows "Z4" only (CSS)
     const pill = h('span', { class: 'zone-pill', hidden: true }, pillN, pillName);
+    // 3.14: the label names what the hero shows ("Lap avg power"), never a home label with a tag
+    const heroLabel = document.createTextNode(t(spec.label));
     el.append(h('div', { class: 'hero__top' },
-      h('span', { class: 'hero__label' }, dom.icon(spec.icon, 'ic--sm'), t(spec.label), est && estTag(), avg?.tag), z && pill));
+      h('span', { class: 'hero__label' }, dom.icon(spec.icon, 'ic--sm'), heroLabel, est && estTag()), z && pill));
     if (avg) el.dataset.avg = '1';
     const num = h('span', { class: 'hero__num' });
     const unit = h('span', { class: 'hero__unit' });
@@ -874,6 +877,8 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       if (setText(num, v.num)) fit(num);
       setText(unit, v.unit);
       avg?.show(el);
+      const labelNow = avg ? avg.label(t(spec.label)) : t(spec.label);
+      if (heroLabel.data !== labelNow) heroLabel.data = labelNow;
       el.classList.toggle('is-stale', e.stale && avg?.isNow() !== false && (kind === 'power' || kind === 'cadence' || kind === 'speed'));
       // a short hero keeps its foot while it explains a missing heart rate (UX §3.14)
       el.classList.toggle('is-missing', kind === 'heartRate' && avg?.isNow() !== false && !isNum(st.heartRate));
@@ -954,7 +959,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         n: zone, zoneName: zone !== null ? zoneName(zone, spec.zoneKind) : null, reason }));
     }
 
-    return { el, update, aria, kind, cycle: () => avg?.cycle() ?? false };
+    return { el, update, aria, kind, cycle: () => avg?.cycle() ?? false, modeName: () => avg?.name() ?? '' };
   }
 
   // =========================================================================================================
@@ -988,7 +993,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     if (estEl && !est) estEl.setAttribute('hidden', '');
     const labelText = document.createTextNode('');
     const ztag = metric === 'heartRate' ? h('span', { class: 'ztag', hidden: true }) : null;
-    const label = h('span', { class: 'tile__label' }, dom.icon(spec.icon), labelText, estEl, ztag, avg?.tag);
+    const label = h('span', { class: 'tile__label' }, dom.icon(spec.icon), labelText, estEl, ztag);
     const chipIcon = dom.icon('check');
     const chipText = document.createTextNode('');
     const chip = metric === 'cadence' ? h('span', { class: 'tgt-chip', hidden: true }, chipIcon, chipText) : null;
@@ -1006,7 +1011,8 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const value = (st, e) => tileValue(metric, avg ? avg.stats(st) : st, { units: e.units, levels: e.levels, big });
 
     function update(st, e) {
-      if (labelText.data !== spec.label(e)) labelText.data = spec.label(e);
+      const labelNow = avg ? avg.label(spec.label(e)) : spec.label(e);   // 3.14: "Avg speed 30 s", not "Avg speed (Now)"
+      if (labelText.data !== labelNow) labelText.data = labelNow;
       if (estLive) {
         est = isEstimated(metric, sources, st.hrCoverage);
         show(estEl, est);
@@ -1056,29 +1062,27 @@ function createLiveView(root, ctx, params = {}, remount = null) {
         reason }));
     }
 
-    return { el, update, aria, cycle: () => avg?.cycle() ?? false };
+    return { el, update, aria, cycle: () => avg?.cycle() ?? false, modeName: () => avg?.name() ?? '' };
   }
 
   /**
-   * 2.14.0 averages on tap: the mode of a tile (or the hero) that averages — what it shows now (TILE_MODES), its tag,
-   * the stats it formats, the next mode on a tap (kept in momentum.ui per slot and metric) — or null.
+   * 2.14.0 averages on tap: the mode of a tile (or the hero) that averages — what it shows now (TILE_MODES), the stats
+   * it formats, the next mode on a tap (kept in momentum.ui per slot and metric) — or null. 3.14: its name reads right
+   * on its own (tile-modes.modeNameKey) and is the label itself — the home label in the home mode.
    */
   function modeSlot(metric, slot) {
     if (!tileFamily(metric)) return null;
     const key = `${slot}:${metric}`;
     let mode = cleanMode(metric, readUi().tileModes?.[key]);
-    const tag = h('span', { class: 'tag tile__mode', hidden: true });
     const home = homeMode(metric);
+    const name = () => t(modeNameKey(metric, mode));
     return {
-      tag,
       isNow: () => mode === 'now',
+      name,
       stats: (st) => modeStats(metric, mode, st, rec.streams),
-      label: (text) => (mode === home ? text : `${text} (${t(`tile.mode.${mode}`)})`),
+      label: (text) => (mode === home ? text : name()),
       show(el) {
-        const on = mode !== home;
-        show(tag, on);
-        if (on) setText(tag, t(`tile.mode.${mode}`));
-        el.classList.toggle('has-mode', on);
+        el.classList.toggle('has-mode', mode !== home);
       },
       cycle() {
         mode = nextMode(mode);
@@ -1866,6 +1870,24 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   pauseBtn.addEventListener('click', pauseOrResume);
   lapBtn.addEventListener('click', lapNow);
   offs.push(dom.longPress(lapBtn, { onFire: () => openLaps(), keyboard: false }));   // 2.14.0 the lap page
+  // 3.14 (UX §7.55): the mode a tap chose, big over its tile for a moment — the label is small at arm's length while
+  // pedalling — and said to a screen reader. One at a time: a tap on another tile moves it there.
+  let flashNode = null;
+  let flashTimer = 0;
+  function flashMode(el, text) {
+    if (!el || !text) return;
+    clearTimeout(flashTimer);
+    flashNode?.remove();
+    const node = h('span', { class: 'tile__flash', 'aria-hidden': 'true' }, h('span', { class: 'tile__flash-t' }, text));
+    flashNode = node;
+    el.append(node);
+    flashTimer = setTimeout(() => {
+      node.remove();
+      if (flashNode === node) flashNode = null;
+    }, LIVE_RULES.modeFlashMs);
+    dom.announce(text);
+  }
+  offs.push(() => { clearTimeout(flashTimer); flashNode?.remove(); });
   // 2.14.0 averages on tap: a tap on a tile that averages (or the hero) shows the next of now · 30 s · lap · last lap · ride
   listen(rideEl, 'click', (ev) => {
     const el = ev.target?.closest?.('[data-avg]');
@@ -1874,6 +1896,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     if (item?.cycle?.()) {
       vibrate(10);
       render(true);
+      flashMode(item.el, item.modeName?.());   // 3.14: what it shows now, big for a moment
     }
   });
   moreChip.addEventListener('click', () => { track('menu', openRideMenu(ctx)); });

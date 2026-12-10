@@ -25,7 +25,7 @@ import { isRide } from '../../core/activity.js';   // 2.0: workouts (every non-r
 import { renderStrengthDetail, renderStrengthSummary } from './strength-detail.js';   // 2.0 (UX §5.17, H10)
 import { renderOutdoorPage } from './outdoor-detail.js';   // 2.13.0 outdoor walks, runs and rides (UX §7.53, D43)
 import { renderMachinePage } from './machine-detail.js';   // 3.13 treadmill, rower, cross-trainer (UX §7.69, D55)
-import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
+import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
 import { openLapPage } from '../lap-page.js';   // 2.14.0 the lap page (UX §7.56)
 import { mergeSavedLap, resplitSavedLaps, setSavedLapTrigger } from '../../ride/lap-edit.js';
 import { settingLapRule } from '../../core/lap-rule.js';   // 2.15.0 re-split a saved ride's laps
@@ -1558,8 +1558,10 @@ class DetailView {
 
   openMenu() {
     if (!this.ride) return;
+    const session = sessionMenuItem(this.ctx, this.ride);   // 3.14 (D57): its page reloads on the 'ride-updated'
     this.openMenuSheet(displayName(this.ride), [
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
+      session && [session.icon, session.label, session.run],
       this.canShareDone() && ['share', t('done.action'), () => this.shareDone()],   // 2.10.3
       ['image', t('picture.share'), () => this.sharePicture()],   // 1.4 ride picture (UX §7.32)
       ['download', t('hist.row.sheet.tcx'), () => this.exportTcx()],

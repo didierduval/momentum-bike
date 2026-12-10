@@ -14,6 +14,7 @@ import { mergeSettings, patchSettings } from '../js/core/settings.js';
 import { emptyEquipment } from '../js/core/library.js';
 import { withEntry } from '../js/core/weight.js';
 import { createWeightStore, weightSource } from '../js/data/weight-store.js';
+import { groupSessions, joinPlan, leavePlan } from '../js/core/combo.js';   // 3.14 (D57)
 
 const { createLibraryStore } = await import('../js/app.js');
 
@@ -751,4 +752,36 @@ test('the weight log as a source (3.11): a remote entry is cleaned and keyed by 
   mem.set('weights', { v: 99, entries: [] });
   await store.load();
   assert.equal(src.locked(), true, 'a log saved by a newer Momentum syncs neither way');
+});
+
+test('3.14 (D57): activities joined into a session on one device are that session on the other; taken out, too', async () => {
+  const server = fakeServer();
+  const a = await device('a', server);
+  const b = await device('b', server, { at: T0 + 500 });
+  try {
+    for (const [id, at] of [['r1', T0], ['r2', T0 + 3_600_000], ['r3', T0 + 4_500_000]]) await a.db.rides.put(ride(id, at), streamsOf(3));
+    await a.sync.now();
+    await b.sync.now();
+    a.clock.now = T0 + 6_000_000;
+    const { after } = await a.db.rides.updateAll((all) => joinPlan(all, { ids: ['r1', 'r2', 'r3'], name: 'Evening' }));
+    assert.equal(after.length, 3);
+    assert.deepEqual(Object.keys(await a.notes()).sort(), ['ride:r1', 'ride:r2', 'ride:r3'], 'noted for sync');
+    await a.sync.now();
+    await b.sync.now();
+    const seen = groupSessions(await b.db.rides.list());
+    assert.equal(seen.length, 1, 'one session on the other device');
+    assert.deepEqual(seen[0].records.map((r) => [r.id, r.combo.index, r.combo.count]), [['r1', 0, 3], ['r2', 1, 3], ['r3', 2, 3]]);
+    assert.equal((await b.db.streams.get('r1')).power[0], 100, 'the streams untouched');
+    b.clock.now = T0 + 7_000_000;
+    await b.db.rides.updateAll((all) => leavePlan(all, 'r2'));
+    await b.sync.now();
+    await a.sync.now();
+    assert.deepEqual(groupSessions(await a.db.rides.list()).map((g) => (g.records ? g.records.map((r) => r.id) : g.id)),
+      [['r1', 'r3'], 'r2'], 'Progress there: the session of 2, then r2 on its own');
+    assert.equal((await a.db.rides.get('r2')).combo, null, 'taken out there, out here');
+    assert.deepEqual([(await a.db.rides.get('r1')).combo.count, (await a.db.rides.get('r3')).combo.index], [2, 1]);
+    assert.deepEqual(await a.notes(), {}, 'nothing left to send');
+  } finally {
+    stopAll(a, b);
+  }
 });

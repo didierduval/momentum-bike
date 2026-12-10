@@ -54,6 +54,7 @@ export const READY_COPY = Object.freeze({
   ready: Object.freeze(['ready.title', 'ready.line']),
   manual: Object.freeze(['ready.manualTitle', 'ready.manualLine']),
   cooldown: Object.freeze(['ready.cooldownTitle', 'ready.cooldownLine']),
+  notNow: Object.freeze(['ready.notNowTitle', 'ready.notNowLine']),   // 3.14 (D56): "Not now" to pedalling's question
   noData: Object.freeze(['ready.noDataTitle', 'ready.noDataLine']),
   noData30: Object.freeze(['ready.noDataTitle', 'ready.noData30']),
 });
@@ -101,14 +102,17 @@ export function dataAgeSec(now, lastDataAt, connectedAt) {
 
 /**
  * Ready card wording (UX §5.1.3): no data for 30 s / 15 s first, then the lock-out while pedalling ("Cooling
- * down?"), then auto-start off ("Ready when you are"), else "Ready — start pedalling".
- * @param {{ autoStart?: boolean, lockout?: boolean, pedalling?: boolean, dataAgeSec?: number|null }} input
- * @returns {'ready'|'manual'|'cooldown'|'noData'|'noData30'}
+ * down?"; 3.14: "Not recording" when the rider said Not now to pedalling's question), then auto-start off ("Ready
+ * when you are"), else "Ready — start pedalling".
+ * @param {{ autoStart?: boolean, lockout?: boolean, notNow?: boolean, pedalling?: boolean,
+ *   dataAgeSec?: number|null }} input
+ * @returns {'ready'|'manual'|'cooldown'|'notNow'|'noData'|'noData30'}
  */
-export function readyVariant({ autoStart = true, lockout = false, pedalling = false, dataAgeSec: age = null }) {
+export function readyVariant({ autoStart = true, lockout = false, notNow = false, pedalling = false,
+  dataAgeSec: age = null }) {
   if (isNum(age) && age >= NO_DATA_LONG_SEC) return 'noData30';
   if (isNum(age) && age >= NO_DATA_SEC) return 'noData';
-  if (lockout && pedalling) return 'cooldown';
+  if (lockout && pedalling) return notNow ? 'notNow' : 'cooldown';
   return autoStart === false ? 'manual' : 'ready';
 }
 
@@ -767,7 +771,8 @@ function createHome(root, ctx, params) {
         m.stats = stats;
         m.power = ctx.recorder.sources?.power ?? null;
         m.variant = readyVariant({ autoStart: settings.ride?.autoStart, lockout: stats.lockout === true,
-          pedalling: stats.pedalling === true, dataAgeSec: dataAgeSec(now, bike.lastDataAt, s.connectedAt) });
+          notNow: stats.notNow === true, pedalling: stats.pedalling === true,
+          dataAgeSec: dataAgeSec(now, bike.lastDataAt, s.connectedAt) });
         m.coach = s.ui.cmLevel !== true;
         m.strapOn = strapOn;
         m.key = [kind, demo, m.name, m.variant === 'noData30', m.coach, strapOn];

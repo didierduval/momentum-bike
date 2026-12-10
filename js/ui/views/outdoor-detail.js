@@ -10,7 +10,7 @@ import { sportOf } from '../../outdoor/geo.js';
 import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../outdoor/outdoor-export.js';
 import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
-import { createComboCard } from '../combo-run.js';
+import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
 import { effortLabel, stepLength, stepTarget } from '../outdoor-workout-words.js';   // 3.1 a workout's steps
 
 const NAME_MAX = 60;
@@ -270,13 +270,22 @@ class OutdoorPage {
     const row = (ic, label, fn, danger = false) => h('button', { class: ['list-row', danger && 'list-row--danger'],
       type: 'button', onClick: () => { close(); fn(); } }, this.icon(ic, 'list-row__ic'),
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
+    // 3.14 (D57): its record as written (the menu's row follows it)
+    const session = sessionMenuItem(this.ctx, this.record, { onDone: (written) => this.took(written) });
     const list = h('div', { class: 'list' },
       row('edit', t('hist.row.sheet.rename'), () => this.openRename()),
+      session && row(session.icon, session.label, session.run),
       row('download', t('out.saveGpx'), () => this.save('gpx')),
       row('download', t('out.saveTcx'), () => this.save('tcx')),
       row('upload', t('out.strava'), () => this.openStrava()),
       row('trash', t('out.delete'), () => this.deleteRecord(), true));
     close = this.openSheet(list, { title: outdoorName(this.record), cls: 'sheet--menu' });
+  }
+
+  /** 3.14: a session joined or left — this record as written. */
+  took(written) {
+    const mine = (written ?? []).find((r) => r?.id === this.record.id);
+    if (mine) this.record = mine;
   }
 
   openRename() {

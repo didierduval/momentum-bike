@@ -15,7 +15,7 @@ import { pairOf, summarizeStrength } from '../../train/strength-summary.js';
 import { PR_MEASURES, lastSets, parsePrKey, strengthAchievements } from '../../train/strength-records.js';
 import { reachedStrengthGoal } from '../../train/strength-week.js';   // 2.1 the STRENGTH GOAL header (H7, D38)
 import { STRINGS, t } from '../strings.js';
-import { createComboCard } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47)
+import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
 import { amrapScores, applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import { strengthBadgeCards } from '../badges.js';   // 2.7.0 strength rewards (UX §7.50)
 import { workoutChallengeAchievement } from '../challenge.js';   // 2.7.0 monthly workouts (UX §7.50)
@@ -1204,9 +1204,11 @@ class StrengthPage {
   }
 
   openMenu() {
+    const session = sessionMenuItem(this.ctx, this.record);   // 3.14 (D57): its page reloads on the 'ride-updated'
     this.openMenuSheet(strengthName(this.record), [
       this.canShareDone() && ['image', t('done.action'), () => this.shareDone()],   // 2.10.2
       ['edit', t('hist.row.sheet.rename'), () => this.openRename()],
+      session && [session.icon, session.label, session.run],
       this.canAgain() && ['refresh', t('ssum.again'), () => this.doAgain()],
       ['copy', t('sum.export.copy'), () => this.copySummary()],
       ['trash', t(this.strength ? 'ssum.delete' : 'ssum.deleteOther'), () => this.deleteRecord(), true],

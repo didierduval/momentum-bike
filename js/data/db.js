@@ -606,6 +606,36 @@ export function createDb(opts = {}) {
     },
 
     /**
+     * 3.14 (D57): change several records at once — `fn(records)` (every record, newest first) returns
+     * `[id, patch]` pairs, each shallow-merged into its record — in one read-write transaction, so what it decided on
+     * is what it writes (a session joined or taken apart: every part's `combo` link). A change made here, noted for
+     * sync as rides.update's. `fn` is synchronous.
+     * @param {(records: Ride[]) => Array<[string, object]>} fn
+     * @returns {Promise<{ before: Ride[], after: Ride[] }>} the records changed, as they were and as written
+     */
+    async updateAll(fn) {
+      if (typeof fn !== 'function') throw new TypeError('rides.updateAll: fn must be a function');
+      return run(withKv(['rides']), 'readwrite', 'strict', async (tx) => {
+        const store = tx.objectStore('rides');
+        const all = (await req(store.index('startedAt').getAll())).reverse();
+        const byId = new Map(all.map((r) => [r.id, r]));
+        const before = [];
+        const after = [];
+        for (const [id, patch] of fn(all) ?? []) {
+          const ride = byId.get(id);
+          if (!ride || !isObj(patch)) continue;
+          const next = { ...ride, ...patch, id: ride.id };
+          store.put(next);
+          before.push(ride);
+          after.push(next);
+          byId.set(id, next);
+        }
+        if (after.length) await noteChanged(tx, after.map((r) => rideKey(r.id)));
+        return { before, after };
+      });
+    },
+
+    /**
      * Re-read a ride and its streams and store what `fn(ride, streams)` returns, all in one read-write transaction,
      * so no edit, delete or restore can land between the read and the write (1.2 grip heart-rate cleanup, D19;
      * recalculate all, a strength repair). 3.10: the change is noted as derived (markChanged), so it never wins over

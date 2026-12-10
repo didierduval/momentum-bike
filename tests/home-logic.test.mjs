@@ -63,6 +63,10 @@ test('readyVariant priority: no data 30 s › 15 s › cooling down › auto-sta
   assert.equal(readyVariant({ autoStart: false }), 'manual');
   assert.equal(readyVariant({ lockout: true, pedalling: false }), 'ready');
   assert.equal(readyVariant({ autoStart: false, lockout: true, pedalling: true }), 'cooldown');
+  // 3.14 (D56): Not now on the auto-start question holds recording off while the rider keeps pedalling
+  assert.equal(readyVariant({ lockout: true, notNow: true, pedalling: true }), 'notNow');
+  assert.equal(readyVariant({ lockout: true, notNow: true, pedalling: false }), 'ready');
+  assert.equal(readyVariant({ lockout: true, notNow: true, pedalling: true, dataAgeSec: 15 }), 'noData');
   assert.equal(readyVariant({ lockout: true, pedalling: true, dataAgeSec: 15 }), 'noData');
   assert.equal(readyVariant({ dataAgeSec: 14.9 }), 'ready');
   assert.equal(readyVariant({ dataAgeSec: 30 }), 'noData30');

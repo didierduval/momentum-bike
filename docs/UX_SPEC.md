@@ -1256,9 +1256,10 @@ text-2, "Work · 3 of 15") · `.wo__knob` (`.wo__label` "Knob" 15 / 600 text-2 +
 too fast, no icon while paused; `.wo__cad--any` "Any cadence" in text-2; the only part of its row that gives way: its
 text ends in an ellipsis when the row is short of room) · `.wo__time` (34 / 700 text-1 tabular × `--num-scale`;
 `.is-long` 26 px for "1:00:00") · `.wo__beat` (a `.chip-ic` with `i-beat`, `aria-pressed`; pressed = brand-soft fill + 1.5 px inset
-brand ring) · `.wo__bar` (the profile: a flex row, 1 px gaps, 14 px tall, 8 px compact) of `.wo__seg` (flex-grow =
-the step's seconds, height `--h`; `--c-outline` ahead, `--c-brand` `.is-done`, `.is-current` brand up to `--p` then
-outline) · `.wo__next` (13 px text-2, one line, ellipsis) · `.wo__done` (a 30 px `i-check` in `--c-ok`, "Workout
+brand ring) · `.wo__bar` (the profile: a flex row, 2 px gaps, 14 px tall, 8 px compact) of `.wo__seg` (flex-grow =
+the step's seconds, height `--h`; 3.14: empty ahead — transparent with a 1.5 px inset `--c-outline` border, 5 px at
+least — `--c-brand` `.is-done`, `.is-current` brand up to `--p` then empty, inside a 2 px inset `--c-text-1` ring, 9 px
+at least; the same on the ride summary's `.wo__bar--sum`, not the Workouts sheet's solid preview) · `.wo__next` (13 px text-2, one line, ellipsis) · `.wo__done` (a 30 px `i-check` in `--c-ok`, "Workout
 done" 18 / 800 and its line 13 px text-2) · Workouts sheet: `.sheet--workouts`, `.wo-pick` (the list view: `.sheet__lead`,
 `.list__title` + `.list` of `.list-row`s, `aria-current` on the chosen workout, `.wo-pick__empty`), `.wo-detail`
 (`.wo-detail__head` with the back `.btn--text`, `.wo-detail__title` 22 / 800, `.wo-detail__note` 15 px text-2,
@@ -1583,7 +1584,7 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 │ Match the knob on your bike                             │
 ├─────────────────────────────────────────────────────────┤
 │ Ready — start pedalling                                 │ .bikecard__title 22/800
-│ Recording starts on its own.                            │ .bikecard__line
+│ Momentum asks what to record, then starts on its own.   │ .bikecard__line
 │ [ ▶  Start ride ]                                       │ primary
 │ [ ♥ HR strap ]   [ Disconnect ]                         │ ghosts
 └─────────────────────────────────────────────────────────┘
@@ -2139,9 +2140,11 @@ hero 265 px, medium tiles 141, small tiles 97, the trend one swipe away on Graph
   slow, `i-arrow-down` too fast (the hysteresis of §7.24), no icon while paused, "Any cadence" without a target; the
   step's countdown on moving time (m:ss; "1:00:00" smaller); "Next: Rest · knob 7 · 85–95 rpm" (parts the next step
   lacks left out; "Last step" on the last); the profile bar — one segment per step, as wide as its time and as tall as
-  its knob level (the workout's lowest level 35 %, its highest 100 %, a step without a level 60 %), steps done in
-  `--c-brand`, the current one filling up in brand, the rest in `--c-outline` (both ≥ 3:1 on surface-1 in both themes,
-  §2.3); the pedalling-beat switch (§7.24).
+  its knob level (the workout's lowest level 35 %, its highest 100 %, a step without a level 60 %), steps done filled
+  in `--c-brand`, the steps to come empty boxes with a `--c-outline` border, the current one ringed in `--c-text-1` and
+  filling up in brand (3.14: filled against empty, so it reads with every accent — a lime fill against the grey of the
+  steps to come was 1.2:1; the border ≥ 3:1, the ring ≥ 7:1, the fill ≥ 3:1 on surface-1 in both themes, §2.3); the
+  pedalling-beat switch (§7.24).
 - **Done:** a check in `--c-ok`, "Workout done" and "Keep pedalling or finish when you're ready.", the whole bar filled;
   the step, knob, cadence, countdown and beat switch go. The panel keeps its height, so nothing moves.
 - **States:** a short stop freezes its numerals to text-2 like the dashboard; behind the paused sheet it is dimmed with
@@ -2560,7 +2563,7 @@ The Settings tab stays current.
 | | Strength days a week | `.num-stepper` sheet, 0 reads Off (2.1, D38; `goals.strengthDays`); shown once a strength workout exists, whatever the goal, so Off stays reachable | 0–7 | 2 | "Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week." Value `unit.days` or `common.off` |
 | | Workout reminders | sheet "Workout reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | Bike rides | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
-| | Start automatically when I pedal | switch | | on | "Recording starts after 2 seconds of pedalling." |
+| | Start automatically when I pedal | switch | | on | "After 4 seconds of pedalling Momentum asks what to start, and starts it after 10." (3.14, §7.70) |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
 | | Ride screen | sheet "Customise ride screen" (§5.7.1) | Automatic · Custom | Automatic | "Choose the numbers on the ride screen. Changes apply to your next ride." Value "Automatic" (`display.layout` null) or "Custom". |
@@ -5819,10 +5822,18 @@ the route line, drawn by Momentum itself (no map library).
   the Avg power / Avg heart rate / Avg speed tiles — shows the next of: **now** (3-s power, the heart rate, cadence,
   speed) · **Avg 30 s** (the last 30 recorded seconds; missing heart rates skipped) · **Lap** (this lap's average) ·
   **Last lap** · **Ride avg** (the whole ride), then now again. Time, distance, calories and the knob level don't
-  change. A small tag beside the label says what the number shows (none for the tile's own mode: now, or the ride
-  for an "Avg" tile); a small tile drops its icon for it and the tag may wrap under the label. An averaged power or
-  heart rate has no zone pill. Each tile keeps its choice (momentum.ui `tileModes`, per slot and metric), across rides.
-- A long press still explains the number. `js/ride/tile-modes.js` (pure), strings `tile.mode.*`.
+  change. An averaged power or heart rate has no zone pill. Each tile keeps its choice (momentum.ui `tileModes`, per
+  slot and metric), across rides.
+- **3.14: the label is the mode's name.** The rider found "Avg speed" with a small "Now" tag hard to read and asked
+  for plain names. A tile's label now names exactly what it shows, one name per metric and mode: Speed · Avg speed
+  30 s · Lap avg speed · Last lap avg speed · Avg speed (and Power…, BPM…, Cadence… alike; FR « Vitesse · Vitesse moy.
+  30 s · Vitesse moy. du tour · Vitesse moy. tour préc. · Vitesse moy. », DE „Tempo · Ø Tempo 30 s · Ø Tempo Runde ·
+  Ø Tempo letzte Rd. · Ø Tempo“). In its own mode a tile keeps the label it always had; in another the label turns
+  `--c-brand-text` and may take two lines (a small tile drops its icon for it). The hero alike (its own mode keeps
+  "Heart rate"…). **A tap shows the new name big over the tile** for 1.4 s (`.tile__flash`: surface-1, a 2 px brand
+  ring, 18–34 px bold by the tile's width, fading out over its last 0.35 s; without the fade under reduced motion),
+  one at a time, and says it to a screen reader (`announce`); the accessible label is the name too.
+- A long press still explains the number. `js/ride/tile-modes.js` (pure: `modeNameKey`), strings `tile.mm.*`.
 
 ### 7.56 The lap page (2.14.0; auto laps from the ride start, 2.13.6)
 
@@ -6432,6 +6443,51 @@ the splits with the fastest marked (500 m on a rower); the machine's name and "B
 treadmill", "Evening row", a typed name wins), the calendar draws it as cardio, and its moving time counts toward the
 weekly goal as an outdoor activity's does; a demo session never counts.
 
+### 7.70 Pedalling asks what to start (3.14, ARCHITECTURE §10 D56)
+
+After Thursday's ride the rider found auto-start too quick ("it restarts as soon as I move the pedal") and it started
+a plain ride when a bike + circuit + stretching session was planned. With **Start automatically when I pedal** on
+(§5.7), on Ride home, the bike connected and no ride running:
+
+- **4 s of pedalling asks.** A bottom sheet (no history entry; first focus on the first choice) titled "Start
+  recording?" with "Starts by itself in {n} s if you keep pedalling." counting down (role status; "Starting…" at the
+  end). Nothing is recorded yet, nothing is lost: the ride, once it starts, begins at the first pedalling second.
+- **The choices** — big buttons (72 px, the name 19 px, a line under it), no typing: first and primary, what Momentum
+  thinks the rider means — the running session's next part when it is the bike ("Ride 60 min · Part 1 of 3 ·
+  Evening"), else today's first plan item when it can start now (a session whose first part is the bike, a bike
+  workout, a ride length; "Planned for today"), else **Ride** with the Bike page's goal. Its button fills from the
+  left over the 6 s left (`--as-ms`; none under reduced motion). Then **Just a ride** (unless the first is it) and up
+  to two other sessions that start with the bike (the one beginning with the Bike page's workout first, then the most
+  recent). Then **Not now** (ghost).
+- **10 s of pedalling starts the first choice by itself**; a tap starts the one tapped at once. Starting a session
+  starts it the way Sessions' Start does (§7.47), its bike part tagged from the first second.
+- **Stopping drops the question:** 3 s without pedalling closes it, nothing recorded; so do the bike going, Auto-start
+  switched off, and a ride started otherwise (Start ride starts at once and closes it).
+- **Not now** (also the scrim, Back, Escape): no recording until the pedals have been still for 10 s, as after a
+  ride's end; the Ready card says "Not recording — You chose Not now. Tap Start ride when you want to record."
+  (`ready.notNowTitle` / `ready.notNowLine`); Start ride still works.
+- The ride screen comes when the ride starts, as before. In the Android app with the screen off nobody answers, so the
+  first choice starts after 10 s; the ride then records with the screen off as any ride (§11.5).
+
+### 7.71 Add to a session (3.14, ARCHITECTURE §10 D57)
+
+The rider rode a bike workout on its own, then did a circuit and stretches as a session, and wanted the three together.
+A finished activity's menus offer it: Progress's row menu (long press, or right click; a session's part rows too) and
+the ⋯ of its page (a ride, a workout, an outdoor activity, a machine session).
+
+- **Add to a session…** (an activity on its own) opens the sheet "Add to a session" (sub: the activity's name and
+  "21:00 · 1:00:00"): **Sessions within 6 hours** — each a row with `i-workout`, its name and "22:05 · 15:00 · 2
+  parts", nearest first, a tap adds the activity and closes the sheet — then **New session with…** ("Pick the
+  activities that go with this one."): this activity ticked (`i-check`, "· this one"), then each activity on its own
+  within 6 hours with its icon, name, time and length and a switch; the **Session name** (the first chosen activity's
+  name until typed in, 40 characters); **Make the session** in the footer, off until another activity is on (at most
+  8 parts). Nothing near: "Nothing else within 6 hours of this activity."
+- **Take out of the session** (a part of a session) takes it out at once.
+- Either way a toast says so — "Added to {name}", "Session made: {name}", "Taken out of {name}" — with **Undo**.
+  The parts are numbered by start time; a session left with one part is a plain activity again; the session running
+  now is never offered and its parts have neither row. Progress shows the result exactly as a session recorded in one
+  go (one card, the parts in order, counted once); a planned session done stays done. It works offline and syncs.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -6581,7 +6637,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | `err.timeout` | The bike didn't answer. It talks to one device at a time: disconnect it on any other phone, computer or app. Check that Bluetooth is on, wake the bike, then try again. |
 | `err.noService` | This device doesn't share ride data Momentum understands. Is it the right bike? |
 | `err.diagnostics` | Diagnostics |
-| `ready.title` / `ready.line` | Ready — start pedalling / Recording starts on its own. |
+| `ready.title` / `ready.line` | Ready — start pedalling / Momentum asks what to record, then starts on its own. (3.14) |
 | `ready.manualTitle` / `ready.manualLine` | Ready when you are / Tap Start ride to begin. |
 | `ready.cooldownTitle` / `ready.cooldownLine` | Cooling down? / This isn't recorded. Tap Start ride to begin a new ride. |
 | `ready.noDataTitle` / `ready.noDataLine` | Connected, but no ride data yet / Pedal a few strokes. |
@@ -9420,6 +9476,39 @@ row) keep §9.48's words. FR *tu* (« Tapis », « Rameur », « Elliptique », 
 | `mach.name.crosstrainer.evening` | Evening cross-trainer |
 | `mach.name.crosstrainer.night` | Night cross-trainer |
 | `mach.name.crosstrainer.any` | Cross-trainer |
+
+### 9.64 3.14: what pedalling starts, sessions after the fact, tile names
+Keys `auto.*` and `ready.notNow*` (§7.70), `join.*` (§7.71), `tile.mm.<power|hr|cadence|speed>.<mode>` (§7.55, which
+replace the 2.14 tags `tile.mode.*`), `rel.r3140.*`; `ready.line` and `set.riding.autoStart.help` change. FR *tu*
+(« Démarrer l’enregistrement ? », « Pas maintenant », « Ajouter à un enchaînement »), DE *du* („Aufzeichnung
+starten?“, „Jetzt nicht“, „Zu einem Kombi-Training hinzufügen“).
+
+| Key | English |
+|---|---|
+| `auto.title` | Start recording? |
+| `auto.sub` | Starts by itself in {n} s if you keep pedalling. |
+| `auto.subNow` | Starting… |
+| `auto.ride` / `auto.justRide` | Ride / Just a ride |
+| `auto.today` | Planned for today |
+| `auto.notNow` | Not now |
+| `ready.notNowTitle` / `ready.notNowLine` | Not recording / You chose Not now. Tap Start ride when you want to record. |
+| `ready.line` | Momentum asks what to record, then starts on its own. |
+| `set.riding.autoStart.help` | After 4 seconds of pedalling Momentum asks what to start, and starts it after 10. |
+| `join.add` / `join.out` | Add to a session… / Take out of the session |
+| `join.title` | Add to a session |
+| `join.sessions` | Sessions within {h} hours |
+| `join.new` / `join.newHint` | New session with… / Pick the activities that go with this one. |
+| `join.this` | this one |
+| `join.name` / `join.make` | Session name / Make the session |
+| `join.none` | Nothing else within {h} hours of this activity. |
+| `join.added` / `join.made` / `join.taken` | Added to {name} / Session made: {name} / Taken out of {name} |
+| `tile.mm.speed.now` / `.avg30` / `.lap` / `.lastLap` / `.ride` | Speed / Avg speed 30 s / Lap avg speed / Last lap avg speed / Avg speed |
+| `tile.mm.power.now` / `.avg30` / `.lap` / `.lastLap` / `.ride` | Power / Avg power 30 s / Lap avg power / Last lap avg power / Avg power |
+| `tile.mm.hr.now` / `.avg30` / `.lap` / `.lastLap` / `.ride` | BPM / Avg BPM 30 s / Lap avg BPM / Last lap avg BPM / Avg BPM |
+| `tile.mm.cadence.now` / `.avg30` / `.lap` / `.lastLap` / `.ride` | Cadence / Avg cadence 30 s / Lap avg cadence / Last lap avg cadence / Avg cadence |
+| `rel.r3140.1` | Pedalling now asks what to record first: the session or workout planned for today, a ride, or another session that starts on the bike — big buttons, nothing to type. Keep pedalling and it starts by itself after 10 seconds, or tap Not now. |
+| `rel.r3140.2` | Add to a session: from a finished activity’s ⋯ menu or its row in Progress, add it to a session done within 6 hours, or make a new session with the activities done around it. Take out of the session undoes it. Both sync. |
+| `rel.r3140.3` | On the ride screen a tile’s label says just what it shows — Speed, Avg speed 30 s, Lap avg speed… — and a tap shows it big for a moment. The workout bar’s steps to come are empty boxes that fill up as you ride. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

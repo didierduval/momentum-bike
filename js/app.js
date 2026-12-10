@@ -61,6 +61,7 @@ import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
 import { RETRY, createTrainController, workoutName } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
 import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.combo (D45)
+import { wireAutoStart } from './ui/auto-start.js';   // 3.14 pedalling asks what to start (D56)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
@@ -72,7 +73,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.13.0';
+export const APP_VERSION = '3.14.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -1912,6 +1913,9 @@ function wire() {
   for (const type of RECORDER_CUE_EVENTS) recorder.on(type, (payload) => cues.onEvent(type, payload));
   recorder.on('lap', () => requestSnapshot());
   recorder.on('autostart', () => go('#/ride'));
+  // 3.14 (D56, UX §7.70): pedalling asks what to start first — the session part, today's session, a ride — and starts
+  // it by itself after 10 s (js/ui/auto-start.js)
+  wireAutoStart(ctx, { recorder, records: () => rideCache, unlock: () => feedback.unlock() });
   recorder.on('long-pause', onLongPause);
   cues.on('cue', onCue);
   recorder.on('sample', onAlertSample);

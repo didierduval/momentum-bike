@@ -8,6 +8,7 @@ import { t } from '../strings.js';
 import { decimal, distance, fmtClock, fmtDate, fmtDuration, fmtInt, speed } from '../../core/format.js';
 import { MACHINE_ICON, machineDistance, machineName, machineTypeOf, pace500Text } from '../machine-format.js';
 import { paceText, paceUnit } from '../outdoor-format.js';
+import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
 
 const NAME_MAX = 60;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -162,10 +163,19 @@ class MachinePage {
     const row = (ic, label, fn, danger = false) => h('button', { class: ['list-row', danger && 'list-row--danger'],
       type: 'button', onClick: () => { close(); fn(); } }, this.icon(ic, 'list-row__ic'),
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, label)));
+    // 3.14 (D57): its record as written (the menu's row follows it)
+    const session = sessionMenuItem(this.ctx, this.record, { onDone: (written) => this.took(written) });
     const list = h('div', { class: 'list' },
       row('edit', t('hist.row.sheet.rename'), () => this.openRename()),
+      session && row(session.icon, session.label, session.run),
       row('trash', t('out.delete'), () => this.deleteRecord(), true));
     close = this.openSheet(list, { title: machineName(this.record), cls: 'sheet--menu' });
+  }
+
+  /** 3.14: a session joined or left — this record as written. */
+  took(written) {
+    const mine = (written ?? []).find((r) => r?.id === this.record.id);
+    if (mine) this.record = mine;
   }
 
   openRename() {
