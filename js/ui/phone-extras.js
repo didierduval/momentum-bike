@@ -4,6 +4,7 @@
 // they are on. ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
 
 import { createHealth } from '../native/health.js';
+import { linkWeights } from '../native/health-weights.js';
 import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
 import { t } from './strings.js';
 
@@ -17,6 +18,9 @@ const WIDGET_DELAY_MS = 600;   // a burst of saves and settings redraws the widg
 export function startPhoneExtras(ctx, bridge) {
   if (!bridge || !ctx?.events) return null;
   const health = createHealth(bridge);
+  // 3.12: the weight log (D54) and Health Connect, both ways (js/native/health-weights.js)
+  const weighIns = ctx.weights ? linkWeights({ health, weights: ctx.weights,
+    onWeights: (fn) => ctx.events.on('weights', fn) }) : null;
   const phone = createPhone(bridge);
   let remindOn = false;
   let timer = 0;
@@ -63,7 +67,10 @@ export function startPhoneExtras(ctx, bridge) {
     if (remindOn) syncReminders();
   });
 
-  health.check();
+  health.check().then(() => weighIns?.pull());   // other apps' weigh-ins (a scale's) come into the log
+  globalThis.document?.addEventListener?.('visibilitychange', () => {
+    if (globalThis.document.visibilityState === 'visible') weighIns?.pull();
+  });
   drawWidget();
   phone.remindState().then((s) => { remindOn = s?.on === true; });
 

@@ -1750,7 +1750,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: the file is ready (android/well-known/), the repository waits for the rider's OK |
 | Floating numbers | yes | bridge | Chrome: video picture-in-picture; the app: Android's picture-in-picture of the activity, which shows the same picture (pip.*, js/native/pip.js, §11.7) |
 | Reminders when the app is closed | no | yes | Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.*, §11.7) |
-| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions and reads and writes weight and height (health.*, §11.7) |
+| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, and the weight log's weigh-ins both ways (health.*, §11.7) |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7) |
 | Text size | the page's | the page's | textZoom = 100 (§11.1): Android's font size would push the fitted ride numbers out of their boxes in the app only |
 
@@ -1774,8 +1774,12 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   `<ride id>-<part>` and the save time as its version, so a renamed ride or a cleaned heart rate replaces its copy
   instead of adding one; a deleted ride is `health.deleteSession { id }`. Rides saved before the switch went on are
   not sent. `health.read { type: 'weight'|'height', since, until, limit }` (newest first, `{ time, value, id, source,
-  mine }` in kg or cm) and `health.write { type, value, time, id, version }` are there for the weight log (a branch
-  of its own); nothing calls them yet. `HealthRationaleActivity` is the privacy text Health Connect links to. The
+  mine }` in kg or cm) and `health.write { type, value, time, id, version }` link the weight log (D54; 3.12,
+  js/native/health-weights.js): a weigh-in added or changed in Momentum is written with the log's id, so writing it
+  again replaces it; at start and whenever the app comes back to the front, the last 30 days' weigh-ins of other apps (a
+  smart scale's) come into the log once each as `hc-<record id>`, never written back, and one deleted in Momentum stays
+  deleted (its id is kept on the phone, localStorage `momentum.health.weights`). The store's load writes nothing (its
+  event says `loaded`); a restore or a first sync writes its newest 50. Height is not linked yet. `HealthRationaleActivity` is the privacy text Health Connect links to. The
   client is connect-client 1.1.0-beta01: 1.1.0 wants compileSdk 36 and a newer AGP.
 - **Floating numbers.** js/ui/floating-pip.js runs unchanged: js/native/pip.js gives the WebView the video
   picture-in-picture API it lacks (`document.pictureInPictureEnabled` once hello lists `pip`,

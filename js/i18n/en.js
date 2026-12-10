@@ -3108,6 +3108,8 @@ export const STRINGS = Object.freeze({
   'rel.r2104.1': 'A shared result now opens read only on your friend’s phone: what you did, with a small link to add the workout only if they want.',
   'rel.r2105.1': 'A shared result now opens as a page you can only look at: what your friend did, with the workout’s exercises and pictures. Adding it is in its ⋯ menu.',
   'rel.r372.1': 'Shared pictures also take your zone colours: with Colour-blind friendly on, their power and heart-rate zones use that palette.',
+  'rel.r3120.1': 'In the Momentum app for Android (1.3.0): your rides and workouts go to Health Connect (Settings › General), and your weigh-ins go both ways: a smart scale’s come into Progress › Weight. Floating numbers work in the app too.',
+  'rel.r3120.2': 'Also in the app: a home-screen widget shows your week with Start ride, and Momentum can remind you itself, even when it’s closed (Settings › Goals › Workout reminders › Remind me on this phone).',
   'rel.r3110.1': 'Progress › Weight (new): log your weigh-ins and see your trend, your BMI and a graph with your goal and the healthy range. Set a goal weight by a date or at a weekly pace; the page also estimates your daily energy, keeps your waist and can remind you to weigh in. Signed in, your weigh-ins sync too.',
   'rel.r3110.2': 'Settings › Profile: your date of birth instead of the year, for your exact age; in Imperial, your height in feet and inches.',
   'rel.r3100.1': 'Sign in with Google in Settings › Account (new), and your activities, workouts, plans and settings stay the same on all your devices: Chrome on your phone and laptop, and the Momentum app. Each device still works offline; your language and your paired bike stay per device.',

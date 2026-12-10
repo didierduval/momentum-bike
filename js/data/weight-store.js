@@ -36,7 +36,7 @@ export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) 
       const next = await reread();
       if (next !== prev) {
         try {
-          emit('weights', { weights: next, prev });
+          emit('weights', { weights: next, prev, loaded: true });   // a load, not a change (Health Connect: 3.12)
         } catch (err) {
           console.error('[weights] event failed', err);
         }

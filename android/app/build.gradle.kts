@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.didierduval.momentum"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2.0"   // 3.10.0: Google sign-in, full screen, the Start ride shortcut (1.1.0, 3.9.0: the screen off)
+        versionCode = 4
+        versionName = "1.3.0"   // 3.12.0: Health Connect, floating numbers, the widget, reminders (1.2.0, 3.10.0: sign-in)
         buildConfigField("String", "START_URL", "\"https://didierduval.github.io/momentum-bike/\"")
     }
 
