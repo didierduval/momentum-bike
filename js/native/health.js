@@ -10,6 +10,9 @@ import { isNum } from '../core/format.js';
 /** Health Connect's sport for an outdoor activity's `sport`, as HealthConnect.kt names them. */
 const OUTDOOR = Object.freeze({ walk: 'walk', run: 'run', ride: 'ride' });
 
+/** Health Connect's sport for a machine session's type (3.13, js/machine/machine-recorder.js), as HealthConnect.kt names them. */
+const MACHINE = Object.freeze({ treadmill: 'treadmill', rower: 'rower', crosstrainer: 'elliptical' });
+
 /** Kinds of measurement health.read / health.write know, with their unit. */
 export const BODY_TYPES = Object.freeze({ weight: 'kg', height: 'cm' });
 
@@ -49,6 +52,7 @@ export function healthSession(record, streams, { version = 0 } = {}) {
   else if (kind === 'outdoor') sport = OUTDOOR[record.outdoor?.sport] ?? null;   // js/outdoor/outdoor-recorder.js
   else if (kind === 'strength') sport = 'strength';
   else if (kind === 'cardio') sport = 'bike';   // a session's bike part done without the bike
+  else if (kind === 'machine') sport = MACHINE[record.machine?.type] ?? null;   // 3.13: a treadmill, rower, cross-trainer
   if (!sport) return null;
   const s = record.summary ?? {};
   const start = num(record.startedAt);
@@ -66,7 +70,7 @@ export function healthSession(record, streams, { version = 0 } = {}) {
     title: typeof record.name === 'string' ? record.name.trim() : '',
     notes: typeof record.notes === 'string' ? record.notes.trim() : '',
     hr: series(streams, 'hr'),
-    power: kind === 'ride' ? series(streams, 'power') : null,
+    power: kind === 'ride' || kind === 'machine' ? series(streams, 'power') : null,
     kcal: kcal !== null && kcal > 0 ? Math.round(kcal) : null,
     distanceM: distanceM !== null && distanceM > 0 ? Math.round(distanceM) : null,
   };

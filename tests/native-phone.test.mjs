@@ -415,3 +415,22 @@ test('wiring: app.js starts the extras, the Settings row is app-only, the sheet 
     assert.doesNotMatch(read(f), /events\.on\(/, f);
   }
 });
+
+test('3.13: a machine session goes to Health Connect as its own exercise, with power; a demo never', () => {
+  const at = Date.UTC(2026, 11, 10, 8);
+  const rec = (type, extra = {}) => ({ id: `m${at}`, kind: 'machine', startedAt: at, endedAt: at + 600_000,
+    summary: { elapsedSec: 600, distanceM: 2000, kcal: 120 }, machine: { v: 1, type }, ...extra });
+  const streams = { t: [0, 1, 2], power: [150, 160, 0], hr: [120, 121, 122] };
+  assert.equal(healthSession(rec('treadmill'), streams).sport, 'treadmill');
+  const row = healthSession(rec('rower'), streams);
+  assert.equal(row.sport, 'rower');
+  assert.deepEqual(row.power, { t: [0, 1], v: [150, 160] });
+  assert.equal(row.distanceM, 2000);
+  assert.equal(healthSession(rec('crosstrainer'), streams).sport, 'elliptical');
+  assert.equal(healthSession(rec('unicycle'), streams), null);
+  assert.equal(healthSession(rec('rower', { source: 'sim' }), streams), null, 'a demo machine never goes');
+  const kt = readFileSync(new URL('../android/app/src/main/java/io/github/didierduval/momentum/HealthConnect.kt', import.meta.url), 'utf8');
+  for (const [sport, type] of [['treadmill', 'RUNNING_TREADMILL'], ['rower', 'ROWING_MACHINE'], ['elliptical', 'ELLIPTICAL']]) {
+    assert.match(kt, new RegExp(`"${sport}" -> ExerciseSessionRecord\\.EXERCISE_TYPE_${type}`));
+  }
+});

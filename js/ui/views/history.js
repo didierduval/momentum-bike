@@ -14,7 +14,7 @@
 import {
   DASH, DATE_LOCALE, distance, fmtClock, fmtDuration, fmtInt, fmtMinutes, isNum, monthLabel, weekRangeLabel,
 } from '../../core/format.js';
-import { isCardio, isDemo, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
+import { isCardio, isDemo, isMachine, isOutdoor, isRide, isStrength, isWorkout } from '../../core/activity.js';
 import { styleOfWorkout } from '../../core/exercises.js';   // 3.2 (E12) a workout's kind, for its icon
 import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's parts as one entry
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
@@ -25,6 +25,7 @@ import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimat
 import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
+import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
 import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
 import { createHubCards } from '../hub-cards.js';   // 3.5 (D51): last week's recap, Train's until 3.4
 
@@ -122,6 +123,7 @@ export function statLinks(records) {
 /** A record's name in the list: a ride's (detail.displayName), a workout's (strength-detail.strengthName). */
 export function recordName(record) {
   if (record?.kind === 'outdoor') return outdoorName(record);   // 2.13.0 (D43)
+  if (record?.kind === 'machine') return machineName(record);   // 3.13 (D55)
   return isRide(record) ? displayName(record) : strengthName(record);
 }
 
@@ -177,6 +179,9 @@ export function weekTotalsText(w, units = 'metric') {
 export function workoutRowModel(record, units = 'metric') {
   if (record?.kind === 'outdoor') {   // 2.13.0: "Morning walk", "07:30 · 42:10 · 3.42 km", the distance (D43)
     return { ...outdoorRowModel(record, units), badges: [], strength: false, fam: 'cardio' };
+  }
+  if (record?.kind === 'machine') {   // 3.13: "Morning treadmill", "07:30 · 32:10 · 5.12 km", the distance (D55)
+    return { ...machineRowModel(record, units), badges: [], strength: false, fam: 'cardio' };
   }
   const s = record?.summary && typeof record.summary === 'object' ? record.summary : {};
   const strength = isStrength(record);
@@ -313,8 +318,8 @@ export function calendarCells(monthMs, rides, now = Date.now()) {
     const list = out ? [] : byDay.get(key) ?? [];
     const ride = list.some((r) => isRide(r) && !isDemoRide(r));
     // 3.2 (E12): a walk, run or ride outside (and timed cardio) is cardio, as a ride: a disc; the rest a square
-    const cardio = list.some((r) => (isOutdoor(r) || isCardio(r)) && !isDemoRide(r));
-    const workout = list.some((r) => !isRide(r) && !isOutdoor(r) && !isCardio(r) && !isDemoRide(r));
+    const cardio = list.some((r) => (isOutdoor(r) || isCardio(r) || isMachine(r)) && !isDemoRide(r));   // 3.13 machines
+    const workout = list.some((r) => !isRide(r) && !isOutdoor(r) && !isCardio(r) && !isMachine(r) && !isDemoRide(r));
     cells.push({ ms: d.getTime(), key, day: d.getDate(), out, today: key === todayKey, future: key > todayKey,
       ride, cardio, workout, demo: !ride && !cardio && !workout && list.length > 0, rideIds: list.map((r) => r.id),
       rides: list.filter((r) => isRide(r)).length, workouts: list.filter((r) => isStrength(r)).length,

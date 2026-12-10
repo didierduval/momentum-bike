@@ -1,0 +1,54 @@
+/* ==========================================================================================================
+   Machines (3.13, UX §7.69, ARCHITECTURE §10 D55): #/machine — a treadmill, a rowing machine or a cross-trainer.
+   The page borrows the outdoor page's layout (css/outdoor.css: the type buttons, the card and its rows, the live
+   hero, tiles and actions, the activity page). Its own: no tab bar, the machine's buttons and reading line, the Belt
+   control card (switch, top speed, safety line), the belt panel (speed and incline − / +, Start belt) and the big
+   Stop belt button, filled red and as wide as the screen so a thumb finds it mid-stride.
+   ========================================================================================================== */
+
+html[data-route="machine"] .tabbar { display: none; }
+
+/* Start page: the machine card's reading line and buttons, the Belt control card. */
+.mc-read { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+.mc-read[hidden] { display: none; }
+.mc-btns { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.mc-btns:empty { display: none; }
+.mc-btns .btn { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.mc-beltset { gap: var(--sp-2); }
+.mc-beltset[hidden] { display: none; }
+.mc-beltset .overline { margin: 0; }
+.mc-beltset__row { padding-inline: 0; cursor: pointer; }
+.mc-small, .mc-warn { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0; color: var(--c-text-2);
+  font-size: var(--fs-sm); }
+.mc-small .ic, .mc-warn .ic { flex: none; margin-top: 2px; }
+.mc-warn { color: var(--c-warn); }
+
+/* The steppers: a label, then − value + (52 px buttons, the value wide enough for "12.5 km/h"); the stepper goes
+   under its label when the row is too narrow. */
+.mc-belt__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.mc-belt__row[hidden] { display: none; }
+.mc-belt__k { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium); }
+.mc-step { display: flex; align-items: center; gap: var(--sp-2); }
+.mc-step .icon-btn { width: 52px; height: 52px; border-radius: var(--r-3); }
+.mc-step .icon-btn[disabled] { opacity: .4; }
+.mc-step__v { min-width: 4.6em; text-align: center; font-size: 22px; font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Live screen: the machine's line while it is not connected, the belt panel, the Stop belt button. */
+.mc-conn { padding: var(--sp-3) var(--sp-4); }
+.mc-conn[hidden] { display: none; }
+.mc-belt { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); }
+.mc-belt[hidden] { display: none; }
+.mc-beltstart[hidden] { display: none; }
+.mc-note { margin: 0; color: var(--c-text-2); font-size: var(--fs-sm); text-align: center; }
+.mc-note[hidden] { display: none; }
+.mc-note[data-state="safety"] { color: var(--c-danger-text); font-weight: var(--fw-bold); }
+.mc-stop { display: flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 72px; border: 0;
+  border-radius: var(--r-4); background: rgb(var(--c-danger-rgb)); color: #fff; font-size: var(--fs-h3);
+  font-weight: var(--fw-heavy); letter-spacing: .04em; text-transform: uppercase; }
+.mc-stop .ic { width: 26px; height: 26px; }
+.mc-stop:active { transform: scale(.98); filter: brightness(.92); }
+.mc-stop:focus-visible { outline: 3px solid var(--c-text-1); outline-offset: 2px; }
+
+/* Activity page: the machine and its belt control under the splits. */
+.mc-machine { gap: var(--sp-2); }

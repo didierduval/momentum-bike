@@ -518,6 +518,7 @@ class WorkoutsView {
       activityOn(ctx.settings, 'bike') && tile('bike', 'bike', make ? '#/create?section=bike' : '#/ride', 'cardio'),
       activityOn(ctx.settings, 'outdoor')
         && tile('outdoor', 'route', make ? '#/create?section=outdoor' : '#/outdoor', 'cardio'),
+      !make && activityOn(ctx.settings, 'machines') && tile('machines', 'treadmill', '#/machine', 'cardio'),   // 3.13 (D55)
       ...BODY_KINDS.filter((k) => activityOn(ctx.settings, k)).map((k) => tile(k, KIND_ICONS[k],
         `${make ? '#/create' : '#/workouts'}?section=${k}`, 'body')),
     ].filter(Boolean);

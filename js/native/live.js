@@ -13,12 +13,12 @@ import { distance, fmtDuration, fmtInt, isNum } from '../core/format.js';
 /** How often the notification follows the page's numbers while something is live. */
 export const LIVE_TICK_MS = 1000;
 
-const KINDS = Object.freeze(['ride', 'outdoor', 'strength', 'session']);
+const KINDS = Object.freeze(['ride', 'outdoor', 'strength', 'session', 'machine']);   // 3.13 'machine' (D55)
 const ACTIONS = Object.freeze(['pause', 'resume', 'end']);
 
 /**
  * @typedef {object} LiveNow what is live now (js/app.js liveNow()); numbers may be null
- * @property {'ride'|'outdoor'|'strength'|'session'} kind
+ * @property {'ride'|'outdoor'|'strength'|'session'|'machine'} kind
  * @property {boolean} paused
  * @property {boolean} [pausable] false: no Pause button (a session between its parts)
  * @property {string|null} [name] a workout's or a session's name; an outdoor activity's sport word
@@ -48,7 +48,7 @@ export function liveNotice(now, t) {
   const time = isNum(now.timeSec) && now.timeSec >= 0 ? fmtDuration(now.timeSec) : '';
   const title = time ? t(paused ? 'live.titlePaused' : 'live.title', { what, time }) : what;
   const values = [];
-  if (isNum(now.power) && kind === 'ride') values.push(`${fmtInt(now.power)} ${t('unit.w')}`);
+  if (isNum(now.power) && (kind === 'ride' || (kind === 'machine' && now.power > 0))) values.push(`${fmtInt(now.power)} ${t('unit.w')}`);
   if (isNum(now.hr) && now.hr > 0) values.push(`${fmtInt(now.hr)} ${t('unit.bpm')}`);
   if (isNum(now.cadence) && kind === 'ride') values.push(`${fmtInt(now.cadence)} ${t('unit.rpm')}`);
   if (isNum(now.distanceM) && now.distanceM > 0) {
@@ -63,7 +63,7 @@ export function liveNotice(now, t) {
     pause: t('live.pause'),
     resume: t('live.resume'),
     end: t('live.end'),
-    keepShown: kind === 'ride' || kind === 'outdoor',
+    keepShown: kind === 'ride' || kind === 'outdoor' || kind === 'machine',
     bluetooth: now.bluetooth === true,
     gps: now.gps === true,
   };

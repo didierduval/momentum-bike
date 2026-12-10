@@ -31,6 +31,7 @@ const PRECACHE = [
   './css/hub.css',                 // 2.1 the Settings hub
   './css/outdoor.css',             // 2.13.0 outdoor recording (D43)
   './css/weight.css',              // D54 weight control
+  './css/machines.css',            // 3.13 machines (D55)
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -238,6 +239,15 @@ const PRECACHE = [
   './js/ui/route-map.js',
   './js/ui/views/outdoor.js',
   './js/ui/views/outdoor-detail.js',
+  './js/ble/protocols/rsc.js',     // 3.13 machines (D55): a running footpod, FTMS control, the machine, the demo
+  './js/ble/ftms-control.js',
+  './js/ble/machine.js',
+  './js/ble/sim-machines.js',
+  './js/machine/machine-recorder.js',
+  './js/ui/machine-format.js',
+  './js/ui/machine-run.js',
+  './js/ui/views/machine.js',
+  './js/ui/views/machine-detail.js',
   './js/core/combo.js',
   './js/ui/combo-run.js',
   './js/ui/views/combo.js',

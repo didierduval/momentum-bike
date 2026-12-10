@@ -2,7 +2,9 @@
 // Layouts: FTMS v1.0.1, SIG GSS 2026-09-09 and the 2017 GATT XML that deployed bikes implement
 // (research specs.md §2 as corrected by specs.verify.md). Parsers never throw: short or garbage input
 // yields whatever could be decoded plus `truncated: true`, and a field absent from a frame is absent.
-// Extra exports beyond ARCHITECTURE.md: OP_CODES, TRAINING_STATUS_NAMES, crossTrainerDataToReading.
+// Extra exports beyond ARCHITECTURE.md: OP_CODES, TRAINING_STATUS_NAMES, crossTrainerDataToReading; 3.13 (D55):
+// parseTreadmillData, parseRowerData, treadmillDataToReading, rowerDataToReading, cmd.setTargetSpeed,
+// cmd.setTargetInclination.
 
 import { toDataView, ByteReader, TYPE_SIZE, isNum } from './bytes.js';
 
@@ -39,9 +41,15 @@ import { toDataView, ByteReader, TYPE_SIZE, isNum } from './bytes.js';
  * 7. "Not available" sentinels exist only where FTMS defines them (energy 0xFFFF/0xFFFF/0xFF; cross
  *    trainer steps 0xFFFF and inclination/ramp 0x7FFF): those fields are omitted from `fields`.
  *    The TEB5 sends energy-per-hour 0x00FF on 2ACE; that is not a spec sentinel and is kept.
+ * 8. Treadmill Data (0x2ACD) Instantaneous / Average Pace: FTMS v1.0 says uint8, 0.1 km/min (QZ reads one
+ *    byte); later readings of the spec give two bytes. One byte by default, two only when the frame is
+ *    exactly that much longer. Nothing uses the value (pace comes from the speed); the width only keeps
+ *    the fields after it (energy, heart rate, time, power) in place.
+ * 9. Rower Data (0x2AD1) Resistance Level: the same rule and scale as note 1; Stroke Rate is uint8 x0.5.
  */
 
 const RES = 'res'; // marker type: Resistance Level, 2 or 1 bytes (note 1)
+const PACE = 'pace'; // marker type: Treadmill Pace, 1 or 2 bytes (note 8)
 
 const IBD_LAYOUT = Object.freeze([
   { bit: 0, inverted: true, name: 'instantaneousSpeed', type: 'u16', div: 100 },
@@ -84,6 +92,47 @@ const CTD_LAYOUT = Object.freeze([
   { bit: 14, name: 'remainingTime', type: 'u16' },
 ]);
 
+// Stage 5 machines: Treadmill Data (0x2ACD) and Rower Data (0x2AD1), FTMS v1.0.1 §4.9 and §4.8.
+const TREADMILL_LAYOUT = Object.freeze([
+  { bit: 0, inverted: true, name: 'instantaneousSpeed', type: 'u16', div: 100 },
+  { bit: 1, name: 'averageSpeed', type: 'u16', div: 100 },
+  { bit: 2, name: 'totalDistance', type: 'u24' },
+  { bit: 3, name: 'inclination', type: 's16', div: 10, na: 0x7fff },
+  { bit: 3, name: 'rampAngle', type: 's16', div: 10, na: 0x7fff },
+  { bit: 4, name: 'positiveElevationGain', type: 'u16', div: 10 },
+  { bit: 4, name: 'negativeElevationGain', type: 'u16', div: 10 },
+  { bit: 5, name: 'instantaneousPace', type: PACE },
+  { bit: 6, name: 'averagePace', type: PACE },
+  { bit: 7, name: 'totalEnergy', type: 'u16', na: 0xffff },
+  { bit: 7, name: 'energyPerHour', type: 'u16', na: 0xffff },
+  { bit: 7, name: 'energyPerMinute', type: 'u8', na: 0xff },
+  { bit: 8, name: 'heartRate', type: 'u8' },
+  { bit: 9, name: 'metabolicEquivalent', type: 'u8', div: 10 },
+  { bit: 10, name: 'elapsedTime', type: 'u16' },
+  { bit: 11, name: 'remainingTime', type: 'u16' },
+  { bit: 12, name: 'forceOnBelt', type: 's16', na: 0x7fff },
+  { bit: 12, name: 'powerOutput', type: 's16', na: 0x7fff },
+]);
+
+const ROWER_LAYOUT = Object.freeze([
+  { bit: 0, inverted: true, name: 'strokeRate', type: 'u8', div: 2 },
+  { bit: 0, inverted: true, name: 'strokeCount', type: 'u16' },
+  { bit: 1, name: 'averageStrokeRate', type: 'u8', div: 2 },
+  { bit: 2, name: 'totalDistance', type: 'u24' },
+  { bit: 3, name: 'instantaneousPace', type: 'u16' }, // s per 500 m
+  { bit: 4, name: 'averagePace', type: 'u16' },
+  { bit: 5, name: 'instantaneousPower', type: 's16' },
+  { bit: 6, name: 'averagePower', type: 's16' },
+  { bit: 7, name: 'resistanceLevel', type: RES },
+  { bit: 8, name: 'totalEnergy', type: 'u16', na: 0xffff },
+  { bit: 8, name: 'energyPerHour', type: 'u16', na: 0xffff },
+  { bit: 8, name: 'energyPerMinute', type: 'u8', na: 0xff },
+  { bit: 9, name: 'heartRate', type: 'u8' },
+  { bit: 10, name: 'metabolicEquivalent', type: 'u8', div: 10 },
+  { bit: 11, name: 'elapsedTime', type: 'u16' },
+  { bit: 12, name: 'remainingTime', type: 'u16' },
+]);
+
 /** Read up to `count` little-endian bytes at `offset` as an unsigned integer (short input: fewer). */
 function readPartialUint(dv, count, offset = 0) {
   let v = 0;
@@ -102,15 +151,20 @@ function parseFlaggedRecord(input, flagBytes, layout, resistanceBit) {
     return out;
   }
   const present = layout.filter((f) => ((flags >>> f.bit) & 1) === (f.inverted ? 0 : 1));
-  const hasResistance = ((flags >>> resistanceBit) & 1) === 1;
+  const hasResistance = resistanceBit !== null && ((flags >>> resistanceBit) & 1) === 1;
   let expected = flagBytes;
-  for (const f of present) expected += f.type === RES ? 2 : TYPE_SIZE[f.type];
+  for (const f of present) expected += f.type === RES ? 2 : f.type === PACE ? 1 : TYPE_SIZE[f.type];
   const resistanceBytes = hasResistance && len === expected - 1 ? 1 : 2;
   if (resistanceBytes === 1) expected -= 1;
+  const paces = present.filter((f) => f.type === PACE).length; // note 8: one byte each, or two
+  const paceBytes = paces && len === expected + paces ? 2 : 1;
+  if (paceBytes === 2) expected += paces;
 
   const r = new ByteReader(dv, flagBytes);
   for (const f of present) {
-    const type = f.type === RES ? (resistanceBytes === 1 ? 'u8' : 's16') : f.type;
+    let type = f.type;
+    if (type === RES) type = resistanceBytes === 1 ? 'u8' : 's16';
+    else if (type === PACE) type = paceBytes === 2 ? 'u16' : 'u8';
     if (!r.has(TYPE_SIZE[type])) break;
     const raw = r.read(type);
     if (f.na !== undefined && raw === f.na) continue;
@@ -119,6 +173,7 @@ function parseFlaggedRecord(input, flagBytes, layout, resistanceBit) {
   out.truncated = len < expected;
   out.trailingBytes = len > expected ? len - expected : 0;
   if (hasResistance) out.resistanceBytes = resistanceBytes;
+  if (paces) out.paceBytes = paceBytes;
   return out;
 }
 
@@ -188,6 +243,82 @@ export function indoorBikeDataToReading(parsed) {
 
 /** Alias of indoorBikeDataToReading for parseCrossTrainerData output (readability). */
 export const crossTrainerDataToReading = indoorBikeDataToReading;
+
+/**
+ * Stage 5: parse a Treadmill Data (0x2ACD) notification (16-bit flags). Fields in canonical units:
+ * instantaneousSpeed / averageSpeed km/h, totalDistance m, inclination %, rampAngle deg,
+ * positive / negativeElevationGain m, instantaneousPace / averagePace raw (note 8, unused), totalEnergy kcal,
+ * energyPerHour, energyPerMinute, heartRate bpm, metabolicEquivalent, elapsedTime / remainingTime s,
+ * forceOnBelt N, powerOutput W. Same output style as parseIndoorBikeData, plus `paceBytes` when a pace is present.
+ * @param {DataView|ArrayBuffer|ArrayBufferView|number[]} dataView
+ * @returns {{ flags: number, moreData: boolean, fields: Object<string, number>,
+ *   trailingBytes: number, truncated: boolean, paceBytes?: 1|2 }}
+ */
+export function parseTreadmillData(dataView) {
+  return parseFlaggedRecord(dataView, 2, TREADMILL_LAYOUT, null);
+}
+
+/**
+ * Stage 5: parse a Rower Data (0x2AD1) notification (16-bit flags; bit 0 = More Data: 0 means Stroke Rate and
+ * Stroke Count are present). Fields: strokeRate / averageStrokeRate strokes per minute, strokeCount, totalDistance m,
+ * instantaneousPace / averagePace s per 500 m, instantaneousPower / averagePower W, resistanceLevel (note 9),
+ * totalEnergy kcal, energyPerHour, energyPerMinute, heartRate bpm, metabolicEquivalent, elapsedTime / remainingTime s.
+ * @param {DataView|ArrayBuffer|ArrayBufferView|number[]} dataView
+ * @returns {{ flags: number, moreData: boolean, fields: Object<string, number>,
+ *   trailingBytes: number, truncated: boolean, resistanceBytes?: 1|2 }}
+ */
+export function parseRowerData(dataView) {
+  return parseFlaggedRecord(dataView, 2, ROWER_LAYOUT, 7);
+}
+
+const usable = (v) => isNum(v);
+const positive = (v) => isNum(v) && v > 0;
+const watts = (v) => isNum(v) && v >= 0 && v !== 0x7fff;
+
+/**
+ * Stage 5: a parsed Treadmill Data record as partial Reading fields { speed, distance, incline, energy, heartRate,
+ * elapsed, met, power }: speed is Instantaneous Speed only; incline the Inclination (absent when not available);
+ * power the Power Output when ≥ 0; heartRate and met 0 are omitted.
+ * @param {ReturnType<typeof parseTreadmillData>} parsed
+ * @returns {{ speed?: number, distance?: number, incline?: number, energy?: number, heartRate?: number,
+ *   elapsed?: number, met?: number, power?: number }}
+ */
+export function treadmillDataToReading(parsed) {
+  const f = (parsed && parsed.fields) || {};
+  const out = {};
+  if (usable(f.instantaneousSpeed)) out.speed = f.instantaneousSpeed;
+  if (usable(f.totalDistance)) out.distance = f.totalDistance;
+  if (usable(f.inclination)) out.incline = f.inclination;
+  if (usable(f.totalEnergy)) out.energy = f.totalEnergy;
+  if (positive(f.heartRate)) out.heartRate = f.heartRate;
+  if (usable(f.elapsedTime)) out.elapsed = f.elapsedTime;
+  if (positive(f.metabolicEquivalent)) out.met = f.metabolicEquivalent;
+  if (watts(f.powerOutput)) out.power = f.powerOutput;
+  return out;
+}
+
+/**
+ * Stage 5: a parsed Rower Data record as partial Reading fields { cadence (strokes per minute), strokes (the stroke
+ * count), distance, pace500 (s per 500 m, > 0 only), power, resistance, energy, heartRate, elapsed, met }.
+ * @param {ReturnType<typeof parseRowerData>} parsed
+ * @returns {{ cadence?: number, strokes?: number, distance?: number, pace500?: number, power?: number,
+ *   resistance?: number, energy?: number, heartRate?: number, elapsed?: number, met?: number }}
+ */
+export function rowerDataToReading(parsed) {
+  const f = (parsed && parsed.fields) || {};
+  const out = {};
+  if (usable(f.strokeRate)) out.cadence = f.strokeRate;
+  if (usable(f.strokeCount)) out.strokes = f.strokeCount;
+  if (usable(f.totalDistance)) out.distance = f.totalDistance;
+  if (positive(f.instantaneousPace) && f.instantaneousPace < 0xffff) out.pace500 = f.instantaneousPace;
+  if (watts(f.instantaneousPower)) out.power = f.instantaneousPower;
+  if (usable(f.resistanceLevel)) out.resistance = f.resistanceLevel;
+  if (usable(f.totalEnergy)) out.energy = f.totalEnergy;
+  if (positive(f.heartRate)) out.heartRate = f.heartRate;
+  if (usable(f.elapsedTime)) out.elapsed = f.elapsedTime;
+  if (positive(f.metabolicEquivalent)) out.met = f.metabolicEquivalent;
+  return out;
+}
 
 const FITNESS_FEATURE_NAMES = Object.freeze([
   'averageSpeed', 'cadence', 'totalDistance', 'inclination', 'elevationGain', 'pace', 'stepCount',
@@ -500,6 +631,10 @@ export const cmd = Object.freeze({
   requestControl: () => Uint8Array.of(0x00),
   /** 01: Reset (zeroes time fields, sets Training Status idle, revokes control). */
   reset: () => Uint8Array.of(0x01),
+  /** 02 (3.13): Set Target Speed, uint16 km/h x100 (a treadmill's belt). @param {number} kmh */
+  setTargetSpeed: (kmh) => Uint8Array.of(0x02, ...u16le(toInt(kmh * 100, 0, 65535))),
+  /** 03 (3.13): Set Target Inclination, sint16 % x10. @param {number} percent */
+  setTargetInclination: (percent) => Uint8Array.of(0x03, ...u16le(toInt(percent * 10, -32768, 32767))),
   /**
    * 04: Set Target Resistance Level (note 4).
    * 'uint8x10' (spec, default): uint8 level x10, max 25.5; 'int16x10': sint16 level x10;

@@ -245,6 +245,9 @@ class Health(private val activity: MainActivity) {
         "stretch" -> ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING
         "yoga" -> ExerciseSessionRecord.EXERCISE_TYPE_YOGA
         "pilates" -> ExerciseSessionRecord.EXERCISE_TYPE_PILATES
+        "treadmill" -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL   // 3.13: the machines
+        "rower" -> ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE
+        "elliptical" -> ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL
         else -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
     }
 
