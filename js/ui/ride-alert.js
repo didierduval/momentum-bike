@@ -71,7 +71,8 @@ export function deliverAlert(alert, ctx, { test = false, now = null, away = fals
   const cfg = alertConfig(ctx?.settings);
   const hidden = globalThis.document?.visibilityState === 'hidden';
   const update = alert.update === true;
-  const plan = alertPlan(cfg, { hidden, away: away === true, permission: notifyPermission(), update, test });
+  const plan = alertPlan(cfg, { hidden, away: away === true, buzz: feedback.hasBuzzer(), permission: notifyPermission(),
+    update, test });
   const text = alertText(alert);
   if (plan.banner && (!update || banner?.el.isConnected)) showBanner(text, { fresh: !update });
   if (plan.sound) feedback.play('alert', { force: true, lateMs: ALERT_RULES.soundLateMs });

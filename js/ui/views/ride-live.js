@@ -14,7 +14,7 @@ import {
 } from '../../core/format.js';
 import { hrZones, largestRemainder, powerZones, weekProgress } from '../../ride/metrics.js';
 import { TILE_SLOTS, hiddenSlots, statKey } from '../../ride/slots.js';
-import { vibrate } from '../feedback.js';
+import { tapBuzz } from '../feedback.js';
 import {
   act, bindStepper, isEstimated, kcalMayBeEstimated, loadSheets, lockOn, metricDisplay, noDataSeconds, openExplain,
   openKnobPicker, openLapRaceSheet, openPausedSheet, openRideMenu, setLock, watchLink,
@@ -1837,7 +1837,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const next = clamp(Math.round(rec.level) + delta, 1, levels);
     if (next === rec.level) return;
     act(ctx, 'setLevel', next);
-    vibrate(10);
+    tapBuzz(10);
     render(true);
   }
 
@@ -1955,7 +1955,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     if (!el || ev.target.closest('button, a, [data-metric="race"]')) return;
     const item = [hero, ...tiles].find((x) => x.el === el);
     if (item?.cycle?.()) {
-      vibrate(10);
+      tapBuzz(10);
       render(true);
       flashMode(item.el, item.modeName?.());   // 3.14: what it shows now, big for a moment
     }

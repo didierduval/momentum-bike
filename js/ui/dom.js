@@ -6,7 +6,7 @@
 // Additive extensions to CONTRACT_CHANGES §8.2–8.3 are named in each JSDoc; new: fitOnResize, closeAll, tapGuard.
 
 import { t } from './strings.js';
-import { vibrate } from './feedback.js';
+import { tapBuzz } from './feedback.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SVG_TAGS = new Set(['svg', 'use', 'g', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse',
@@ -868,7 +868,7 @@ export function holdButton(button, opts = {}) {
     setP(1);
     if (words) setText(words.done);
     if (fromHold) {
-      vibrate(40);
+      tapBuzz(40);
       swallowNextClick({ pointerId: heldPointer });   // the release must not land on what replaces this button
     }
     finishDone(onDone, () => { if (!st.disposed) toIdle(); });
@@ -907,7 +907,7 @@ export function holdButton(button, opts = {}) {
       awaitUp: null, reduced: prefersReducedMotion() });
     button.classList.add('is-holding');
     if (words) setText(st.reduced ? reducedText(0) : words.holding);
-    vibrate(10);
+    tapBuzz(10);
     st.raf = requestAnimationFrame(frame);
   };
   const onMove = (e) => {
@@ -1054,7 +1054,7 @@ export function longPress(el, { ms = 500, tolerancePx = 10, onFire, selector = n
     cancel();
     if (!target) return;
     swallowClick = true;
-    vibrate(10);
+    tapBuzz(10);
     swallowNextClick({ pointerId });   // the release must not land on a control onFire puts under the finger
     safeCall(onFire, target);
   };
@@ -1235,7 +1235,7 @@ function htmlLocked() {
 
 function lockedTouch() {
   toast(t('lock.toast'));
-  vibrate(30);
+  tapBuzz(30);
 }
 
 function isAllowed(allow, target) {

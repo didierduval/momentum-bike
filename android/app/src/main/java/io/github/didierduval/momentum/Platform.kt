@@ -19,11 +19,16 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.media.AudioAttributes
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import android.provider.MediaStore
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -41,6 +46,8 @@ import java.util.concurrent.Executors
 private const val ALERT_CHANNEL = "alerts"
 private const val NOTIFY_ID = 1
 private const val SILENT_GROUP = "momentum-silent"   // 1.4.0: an alert that must not sound (notifyAlert)
+private const val MAX_PATTERN = 99          // 1.4.0 app.vibrate: a pattern's length, as navigator.vibrate allows
+private const val MAX_PULSE_MS = 10_000L    // and each step's
 private const val STAGE_DIR = "shared"   // res/xml/file_paths.xml hands this folder to other apps
 
 class Platform(private val activity: MainActivity, private val bridge: NativeBridge) {
@@ -81,6 +88,7 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
             "app.notify" -> { notifyAlert(args); call.ok() }
             "app.notifications" -> call.ok(manager().activeNotifications.count { it.tag == tagOf(args) })
             "app.closeNotifications" -> { manager().cancel(tagOf(args), NOTIFY_ID); call.ok() }
+            "app.vibrate" -> call.ok(vibrate(args))
             "tts.voices" -> withSpeech(call) { call.ok(voices()) }
             "tts.speak" -> withSpeech(call) { speak(args); call.ok() }
             "tts.cancel" -> { tts?.stop(); call.ok() }
@@ -334,6 +342,30 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
             }
             .build()
         nm.notify(tagOf(args), NOTIFY_ID, notification)
+    }
+
+    // ---- vibration (1.4.0, web 3.15) ----------------------------------------------------------------------------
+
+    /**
+     * A cue's, an alert's or an event's buzz: [on, off, on, …] ms as navigator.vibrate takes it, but as a
+     * notification's vibration. Android takes the page's own for touch feedback, which a phone may have off (the
+     * rider's Pixel drops every one); a notification's follows the phone's notification vibration and ringer mode,
+     * and may also buzz with Momentum off screen. A tap's buzz stays the page's (feedback.js tapBuzz).
+     */
+    private fun vibrate(args: JSONObject): Boolean {
+        val list = args.optJSONArray("pattern") ?: return false
+        val ms = (0 until minOf(list.length(), MAX_PATTERN)).map { list.optLong(it, 0).coerceIn(0, MAX_PULSE_MS) }
+        if (ms.none { it > 0 }) return false
+        val vibrator = (if (Build.VERSION.SDK_INT >= 31) activity.getSystemService(VibratorManager::class.java)?.defaultVibrator
+            else activity.getSystemService(Vibrator::class.java))?.takeIf { it.hasVibrator() } ?: return false
+        val effect = VibrationEffect.createWaveform((listOf(0L) + ms).toLongArray(), -1)   // a waveform starts with a pause
+        if (Build.VERSION.SDK_INT >= 33) {
+            vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_NOTIFICATION))
+        } else {
+            @Suppress("DEPRECATION")
+            vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build())
+        }
+        return true
     }
 
     // ---- speech ------------------------------------------------------------------------------------------------

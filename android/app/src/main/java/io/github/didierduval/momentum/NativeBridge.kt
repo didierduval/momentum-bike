@@ -114,7 +114,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
             .put("debug", BuildConfig.DEBUG)
             .put("notify", platform.notifyPermission())
             .put("features", JSONArray(listOf("ble", "files", "share", "clipboard", "tts", "notify", "screen", "bars", "open",
-                "live", "auth") + phone.features())))
+                "live", "auth", "vibrate") + phone.features())))   // 1.4.0 'vibrate': app.vibrate (Platform.kt)
     }
 
     /** Send an event to the page; dropped when no page said hello. */

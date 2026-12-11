@@ -3873,9 +3873,9 @@ and may be on as well.
 - **The Android app off screen** (3.15, app 1.4.0): a ride keeps the app's page shown (ARCHITECTURE §11.5), so with
   the screen off or another app in front the alert still plays as on screen (sound, voice, vibration as set), and
   with Phone notification on it also posts the notification, with the "Now …" line. It is silent when the page plays
-  a sound or the voice, so nothing sounds twice; with only Vibration on it buzzes as the phone's notifications do,
-  since Android may drop the page's own vibration (it counts as touch feedback). Back in Momentum, it closes. Before
-  1.4.0 the app never showed it during a ride.
+  a sound, the voice or the app's own vibration (§8), so nothing sounds or buzzes twice; a vibration Android may drop
+  (the page's own, which counts as touch feedback) does not count, and the notification buzzes then. Back in
+  Momentum, it closes. Before 1.4.0 the app never showed it during a ride.
 - **Phone notification switch:** turning it on asks for the notification permission inside that tap. Refused or
   dismissed → the switch goes back off; blocked → it stays off and the row's sub-line, in the warn colour, says how
   to allow it (`set.alerts.notify.blocked`); a browser without the Notifications API → the row is disabled with
@@ -6577,7 +6577,10 @@ changes a ride in progress (they apply when the screen is next drawn).
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
 Haptics: `navigator.vibrate` — only to confirm a touch (a phone in a holder damps vibration; never the only signal),
-plus the interval alert's own vibration, which the rider chooses (§7.19).
+plus the interval alert's own vibration, which the rider chooses (§7.19). 3.15: Android counts a page's vibration as
+touch feedback, so a phone with that off drops all of it (the rider's Pixel did, alerts and workout cues included). In
+the Android app (1.4.0) the buzzes of cues, alerts and events are therefore the app's own, which follow the phone's
+notification vibration instead; a tap's buzz stays the page's and follows touch feedback (`tapBuzz`), as in Chrome.
 Voice: `speechSynthesis` in the page language, rate 1.0, **off by default**; queued utterances older than 5 s are
 dropped; a new utterance never interrupts a lap or goal message. All three are unlocked inside the first Connect /
 Start ride / Demo / Get started tap (resume the `AudioContext`, speak an empty utterance). Nothing plays while the
@@ -9676,7 +9679,7 @@ Keys `scr.*` (§7.72: the ride screen's pages, the floating numbers, the notific
 | `alert.notifyNow` | Now {values} |
 | `rel.r3150.1` | Settings › Bike rides › Ride screen: choose what each page shows, hide a page or a tile, put the numbers in your order, and pick the mode each tile starts a ride on (a tap still changes it, for that ride). |
 | `rel.r3150.2` | Choose the floating numbers and how many (Settings › Bike rides › Floating numbers) and the numbers your notifications say (Settings › General › Notification numbers). Workout reminders can say your own words. |
-| `rel.r3150.3` | In the Android app (1.4.0): choose what the home-screen widget shows — this week, strength days, your streak, up next, your last activity, Start ride. Touch and hold the widget to change it. A ride’s alerts now also reach the phone notification while the app is off screen. |
+| `rel.r3150.3` | In the Android app (1.4.0): choose what the home-screen widget shows — this week, strength days, your streak, up next, your last activity, Start ride. Touch and hold the widget to change it. A ride’s alerts now also reach the phone notification while the app is off screen, and they vibrate, like workout cues, even with the phone’s touch feedback off. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

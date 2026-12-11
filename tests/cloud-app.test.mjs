@@ -17,7 +17,7 @@ test('stage 3: the docs describe accounts and sync', () => {
 
 test('the app: Google sign-in through Android\'s sheet, full screen, the Start ride shortcut', () => {
   assert.match(kt('NativeBridge.kt'), /op\.startsWith\("auth\."\) -> auth\.handle\(op, args, call\)/);
-  assert.match(kt('NativeBridge.kt'), /"live", "auth"\) \+ phone\.features\(\)/, 'hello tells the page the app signs in itself');
+  assert.match(kt('NativeBridge.kt'), /"live", "auth"(?:, "\w+")*\) \+ phone\.features\(\)/, 'hello tells the page the app signs in itself');
   assert.match(kt('Auth.kt'), /GetSignInWithGoogleOption\.Builder\(clientId\)\.setNonce\(nonce\)/);
   assert.match(read('js/ui/account.js'), /native\.call\('auth\.google', \{ clientId: config\.googleClientId, nonce: nonce\.hashed \}\)/,
     'the page sends the web client id and the nonce\'s SHA-256');

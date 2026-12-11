@@ -8,7 +8,8 @@ ride when you hold the app icon; (1.3.0, web 3.12.0) Health Connect, floating nu
 reminders with the app closed (§11.7); (1.3.1) Android's font size zooms the whole page, text and layout together,
 like Chrome's zoom, and a change applies at once (§11.1); (1.4.0, web 3.15.0) the home-screen widget shows the parts
 you choose, as many as its size fits at your font size, and a touch and hold opens its settings (§11.7); a ride's
-alerts also reach the notification while Momentum is off screen (§11.5). How it works:
+alerts also reach the notification while Momentum is off screen (§11.5); cues, alerts and events vibrate as the app's
+own buzz, also with the phone's touch feedback off (§11.6). How it works:
 docs/ARCHITECTURE.md §11 and §12.
 
 ## Build

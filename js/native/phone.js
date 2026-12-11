@@ -85,7 +85,8 @@ export function reminderAlarm(reminders, on, t, words = '') {
 /**
  * @param {{ call: Function, ready: Promise<object> }|null} bridge
  * @returns {{ ready: Promise<void>, has: (feature: string) => boolean, widget: (week: object) => Promise<any>,
- *   remindState: () => Promise<object|null>, remind: (alarm: object) => Promise<object|null> }}
+ *   remindState: () => Promise<object|null>, remind: (alarm: object) => Promise<object|null>,
+ *   buzz: (pattern: number[]) => Promise<any> }}
  */
 export function createPhone(bridge) {
   const features = new Set();
@@ -115,6 +116,15 @@ export function createPhone(bridge) {
       await ready;
       if (!features.has('remind')) return null;
       return bridge.call('remind.set', alarm).catch(quiet('remind.set'));
+    },
+    /**
+     * 3.15 (app 1.4.0): buzz as the app's own vibration (app.vibrate), which Android counts as a notification's, not
+     * as touch feedback like the page's (feedback.js setBuzzer). Null without the feature (an app before 1.4.0).
+     * @param {number[]} pattern ms, [on, off, on, …]
+     */
+    buzz(pattern) {
+      if (!features.has('vibrate')) return Promise.resolve(null);
+      return bridge.call('app.vibrate', { pattern }).catch(quiet('app.vibrate'));
     },
   };
 }

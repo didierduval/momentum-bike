@@ -117,7 +117,7 @@ js/data/export.js       TCX / CSV / JSON backup builders (pure)
 js/data/weight-store.js the weight log's store, kv 'weights' (ctx.weights, §10 D54)
 js/ui/dom.js            h() element builder, toast, confirm dialog, bottom sheet, hold-button
 js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline, ring)
-js/ui/feedback.js       beeps (Web Audio), vibration, speech
+js/ui/feedback.js       beeps (Web Audio), vibration (3.15: a cue's buzz the app's own, a tap's the page's), speech
 js/ui/floating.js       1.5 floating numbers: what the floating window shows and how it is drawn (pure, §10 D29)
 js/ui/floating-pip.js   1.5 floating numbers: the picture-in-picture window and the ride menu's row (§10 D29)
 js/ui/screen-sheets.js  3.15: the order lists and sheets of the ride screen's pages, floating numbers, notification
@@ -432,7 +432,7 @@ export default {
   metrics, format,        // module namespaces
   ui: { toast(msg, {kind, action}), confirm({ title, body, okText, cancelText, danger }) → Promise<bool>,
         sheet(contentEl, { title }) → close() },
-  feedback,               // { beep(kind), vibrate(pattern), say(text) }
+  feedback,               // { beep(kind), vibrate(pattern), tapBuzz(pattern) (3.15), say(text) }
   router: { go(hash), back() },
   events,                 // Emitter: 'settings', 'ride-saved', 'ride-deleted', 'sw-update'
   useSimulator(on),       // swap bike source
@@ -606,7 +606,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   distance due within `ALERT_RULES.combineSec` = 3 s of moving time give one combined alert — by looking ahead, or
   as an `update` of the last alert when also within 3 s of ride time (`elapsedSec`: never after a pause); a ride
   joined mid-way starts from its next sample, so nothing is stored with the ride or the snapshot),
-  `alertPlan(cfg, { hidden, permission, update, test })`, `alertCopy(alert)` (string keys and typed params, no
+  `alertPlan(cfg, { hidden, away, buzz, permission, update, test })`, `alertCopy(alert)` (string keys and typed params, no
   English) and the Settings distance-stepper helpers. `js/ui/ride-alert.js` (browser) delivers:
   `deliverAlert(alert, ctx)` — the `.alert-banner` and `.alert-flash` in `#toast-root`, `feedback.play('alert')`,
   `vibrate([180, 90, 180])` and `say()` with `{ force: true }` (the alert's own switches override `settings.feedback`;
@@ -1860,9 +1860,10 @@ reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
   `away()`. A ride's interval or heart-rate alert while Momentum is off screen (the screen off, another app in front)
   then still plays in the page as set, and also posts its notification, with the "Now …" line: `alertPlan`'s `away`,
   `silent` when the page plays a sound or the voice itself (app.notify's `silent`: a group that lets only its
-  summary alert, with no summary, as NotificationCompat's setSilent does). A vibration does not count: Android takes
-  the WebView's for touch feedback (`usage: TOUCH`), dropped when that is off, as on the rider's Pixel (1.4.0's
-  phone check), and the notification's own buzz then is the only one. Back on screen, `onShown` closes it (ride-alert.js `closeAlerts`), as a page shown again does in Chrome.
+  summary alert, with no summary, as NotificationCompat's setSilent does). A vibration counts only as the app's own
+  (`buzz`: app.vibrate, §11.6 "Vibration for cues and alerts"): Android takes the WebView's for touch feedback
+  (`usage: TOUCH`), dropped when that is off, as on the rider's Pixel (1.4.0's phone check), and then the
+  notification's own buzz is the only one. Back on screen, `onShown` closes it (ride-alert.js `closeAlerts`), as a page shown again does in Chrome.
   Before 1.4.0 such an alert never reached the notification in the app.
 - **The bridge**: `live.show { title, text, paused, pausable, pause, resume, end, keepShown, bluetooth, gps }` starts
   the service or posts new words and answers `{ running }` (false: Android refused — no permission for any type, or
@@ -1915,7 +1916,8 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Installed look | installed app | bridge | display-mode standalone, the theme colour behind the system bars, no Install card |
 | Other sites and mail links | a new tab | bridge | the browser or the mail app (app.open) |
 | Location for outdoor activities | yes | same | the app asks Android for location |
-| Vibration, sounds, offline, updates and the rest | yes | same | the WebView's own: vibration, audio, service worker, IndexedDB, languages, the file picker |
+| Vibration, sounds, offline, updates and the rest | yes | same | the WebView's own: a tap's vibration, audio, service worker, IndexedDB, languages, the file picker |
+| Vibration for cues and alerts | the page's own | the app's own (app.vibrate, 1.4.0) | Android takes a page's vibration for touch feedback, dropped when the phone has that off: the rider's Pixel drops every one, alerts and workout cues included. The app's counts as a notification's, so cues, alerts and events buzz as the phone's notifications do; a tap's buzz stays the page's on both sides (feedback.js `tapBuzz`). Chrome cannot choose (3.15) |
 | Recording with the screen off, live notification | no | yes | Chrome cannot keep a page running with the screen off; it keeps the screen on instead (§11.5) |
 | Full screen while riding | yes | yes | the WebView's full screen through WebChromeClient.onShowCustomView, the system bars hidden; Back leaves it (app 1.2.0) |
 | Home-screen shortcut (Start ride) | yes | yes | the manifest's shortcut as the app icon's shortcut (res/xml/shortcuts.xml), the same `#/ride?go=1` (app 1.2.0); with Momentum already open, Chrome takes it from the launch queue (launchRide) and the app sets the hash, never a page load, and a live activity stays on screen as it is (redirectFor) |

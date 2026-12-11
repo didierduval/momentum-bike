@@ -48,6 +48,7 @@ const ROW = Object.freeze({
   reminders: 'Reminders when the app is closed',
   health: 'Health Connect',
   widget: 'Home-screen widget',
+  buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
 });
 
 /** Members of `navigator` the web code reads (directly or through `const x = globalThis.navigator;`) → row. */
@@ -113,6 +114,7 @@ const NATIVE = Object.freeze({
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
   'health.write': ROW.health, 'health.remove': ROW.health,
   'widget.update': ROW.widget,
+  'app.vibrate': ROW.buzz,
 });
 /** The bridge's own handshake: no feature of its own. */
 const INTERNAL = Object.freeze(['hello']);

@@ -2,12 +2,14 @@
 // Health Connect when it is on and redraws the home-screen widget; a deleted one leaves Health Connect (one deleted on
 // another device too, when a sync takes it away: 3.13); a changed
 // goal, language, accent, widget choice or plan redraws the widget; changed reminder days or time move the phone's own reminders, when
-// they are on. ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
+// they are on; 3.15 (app 1.4.0) cues, alerts and events buzz as the app's own vibration (feedback.js setBuzzer).
+// ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
 
 import { createHealth } from '../native/health.js';
 import { linkWeights } from '../native/health-weights.js';
 import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
 import { t } from './strings.js';
+import { setBuzzer } from './feedback.js';
 import { isDemo } from '../core/activity.js';
 import { DATE_LOCALE } from '../core/format.js';
 import { validateWidget } from '../core/screen-config.js';
@@ -120,6 +122,9 @@ export function startPhoneExtras(ctx, bridge) {
   });
   drawWidget();
   phone.remindState().then((s) => { remindOn = s?.on === true; });
+  // 3.15 (app 1.4.0): Android drops the page's own vibration when the phone has touch feedback off (the rider's
+  // Pixel), so cues, alerts and events buzz as the app's own; a tap's stays the page's (feedback.js tapBuzz)
+  phone.ready.then(() => { if (phone.has('vibrate')) setBuzzer((pattern) => phone.buzz(pattern)); });
 
   return {
     health,
