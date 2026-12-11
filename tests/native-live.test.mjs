@@ -179,6 +179,27 @@ test('createLiveService: the buttons — pause, resume, end reach act() and the 
   assert.deepEqual(acts, ['pause', 'end'], 'and hears no more buttons');
 });
 
+test('createLiveService 3.15: live.shown — away while Momentum is off screen, onShown once it is back', async () => {
+  const app = new FakeApp({});
+  let back = 0;
+  const live = createLiveService(createBridge(app), { read: () => null, act() {}, t, timers: fakeTimers(),
+    onShown: () => { back += 1; } });
+  await settle();
+  assert.equal(live.away(), false, 'on screen until the app says otherwise (an app before 1.4.0 never does)');
+  app.emit('live.shown', { shown: false });
+  assert.equal(live.away(), true);
+  assert.equal(back, 0);
+  app.emit('live.shown', { shown: true });
+  assert.deepEqual([live.away(), back], [false, 1], 'back on screen');
+  app.emit('live.shown', { shown: true });
+  assert.equal(back, 1, 'only a return counts');
+  live.dispose();
+  app.emit('live.shown', { shown: false });
+  app.emit('live.shown', { shown: true });
+  assert.deepEqual([live.away(), back], [false, 1], 'a page that let go hears no more');
+  assert.equal(createLiveService(null, { read: () => null, act() {}, t }).away(), false, 'a browser: never away');
+});
+
 test('createLiveService: refused by Android (in the background) → asked again on the next tick', async () => {
   const { app, timers, live } = rig({ running: false, now: RIDE });
   await settle();
@@ -219,7 +240,8 @@ test('app.js: the live notification follows rides, workouts, sessions and outdoo
   assert.match(app, /wire\(\);\n {4}startLive\(\);/);
   const body = (name) => app.slice(app.indexOf(`function ${name}(`), app.indexOf('\n}\n', app.indexOf(`function ${name}(`)));
   for (const name of ['onRideState', 'onStrengthState']) assert.match(body(name), /live\?\.sync\(\);/, name);
-  assert.match(body('startLive'), /createLiveService\(nativeApp, \{ read: liveNow, act: liveAct, t \}\)/);
+  assert.match(body('startLive'),
+    /createLiveService\(nativeApp, \{ read: liveNow, act: liveAct, t, onShown: \(\) => rideAlert\.closeAlerts\(\) \}\)/);
   assert.match(body('startLive'), /onOutdoor\(\(\) => live\?\.sync\(\)\)/);
   assert.match(body('onLockLost'), /live\?\.dispose\(\);/);
   assert.match(body('liveNow'), /kind: 'session', paused: false, pausable: false/);

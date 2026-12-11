@@ -61,21 +61,24 @@ export function requestNotifyPermission() {
  * on a hidden one; an update (a boundary that joined the last alert) only refreshes the banner or the notification.
  * @param {object} alert AlertTracker alert, or sampleAlert() for "Try the alert"
  * @param {{ settings: object }} ctx
- * @param {{ test?: boolean }} [opts] test: "Try the alert" (the notification shows on a visible page too)
+ * @param {{ test?: boolean, now?: () => string[], away?: boolean }} [opts] test: "Try the alert" (the notification
+ *   shows on a visible page too); now: 3.15 (D58) the rider's notification numbers as they are ("180 W"), a "Now …"
+ *   line under the alert; away: 3.15, the Android app is off screen while a ride keeps the page shown (live.js)
  * @returns {ReturnType<typeof alertPlan>|null} what was played
  */
-export function deliverAlert(alert, ctx, { test = false } = {}) {
+export function deliverAlert(alert, ctx, { test = false, now = null, away = false } = {}) {
   if (!alert || typeof alert !== 'object') return null;
   const cfg = alertConfig(ctx?.settings);
   const hidden = globalThis.document?.visibilityState === 'hidden';
   const update = alert.update === true;
-  const plan = alertPlan(cfg, { hidden, permission: notifyPermission(), update, test });
+  const plan = alertPlan(cfg, { hidden, away: away === true, buzz: feedback.hasBuzzer(), permission: notifyPermission(),
+    update, test });
   const text = alertText(alert);
   if (plan.banner && (!update || banner?.el.isConnected)) showBanner(text, { fresh: !update });
   if (plan.sound) feedback.play('alert', { force: true, lateMs: ALERT_RULES.soundLateMs });
   if (plan.vibrate) feedback.vibrate(ALERT_RULES.vibrateMs, { force: true });
   if (plan.voice && text.spoken) feedback.say(text.spoken, { priority: 'high', force: true });
-  if (plan.notify) notify(text, { quiet: plan.quiet });
+  if (plan.notify) notify(text, { quiet: plan.quiet, now: nowLine(now), silent: plan.silent });
   return plan;
 }
 
@@ -157,7 +160,18 @@ function flash(root) {
 
 // ---- the phone notification (service-worker registration) ----------------------------------------------------
 
-async function notify(text, { quiet }) {
+/** The "Now 180 W · 142 bpm" line, or '' (no numbers chosen, none yet, or no ride). @param {(() => string[])|null} now */
+export function nowLine(now) {
+  let values = [];
+  try {
+    values = typeof now === 'function' ? now() : [];
+  } catch (err) {
+    console.warn('[alert] numbers not read', err);
+  }
+  return Array.isArray(values) && values.length ? t('alert.notifyNow', { values: values.join(' · ') }) : '';
+}
+
+async function notify(text, { quiet, now = '', silent = false }) {
   try {
     const reg = await globalThis.navigator?.serviceWorker?.getRegistration?.();
     if (typeof reg?.showNotification !== 'function') return false;
@@ -166,8 +180,9 @@ async function notify(text, { quiet }) {
       if (!open?.length) return false;
     }
     await reg.showNotification(t('app.name'), {
-      body: t('alert.notify', { headline: text.headline, sub: text.sub }),
+      body: [t('alert.notify', { headline: text.headline, sub: text.sub }), now].filter(Boolean).join('\n'),
       tag: ALERT_RULES.tag, renotify: !quiet, icon: new URL(NOTIFY_ICON, globalThis.location.href).href,
+      ...(silent ? { silent: true } : {}),   // 3.15: the page sounds the alert itself (the app, off screen)
     });
     watchReturn(reg);
     return true;
@@ -182,9 +197,19 @@ function watchReturn(reg) {
   if (watching || typeof globalThis.document?.addEventListener !== 'function') return;
   watching = true;
   globalThis.document.addEventListener('visibilitychange', () => {
-    if (globalThis.document.visibilityState !== 'visible') return;
-    Promise.resolve(reg.getNotifications?.({ tag: ALERT_RULES.tag }))
-      .then((list) => { for (const n of list ?? []) n.close(); })
-      .catch(() => {});
+    if (globalThis.document.visibilityState === 'visible') closeAlerts(reg);
   });
+}
+
+/**
+ * Close the alert notifications still shown: the page showing again (above), or 3.15 the Android app back on screen
+ * while a ride kept the page shown (app.js, live.js's onShown).
+ * @param {object} [reg] the service-worker registration, else asked for
+ * @returns {Promise<void>}
+ */
+export function closeAlerts(reg = null) {
+  return Promise.resolve(reg ?? globalThis.navigator?.serviceWorker?.getRegistration?.())
+    .then((r) => r?.getNotifications?.({ tag: ALERT_RULES.tag }))
+    .then((list) => { for (const n of list ?? []) n.close(); })
+    .catch(() => {});
 }

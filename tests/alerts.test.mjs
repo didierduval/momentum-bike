@@ -18,7 +18,8 @@ import {
 import { DEFAULT_SETTINGS, LIMITS, mergeSettings, patchSettings } from '../js/core/settings.js';
 import * as fb from '../js/ui/feedback.js';
 import { STRINGS, speech, t } from '../js/ui/strings.js';
-import { alertText, deliverAlert, notifyPermission, requestNotifyPermission } from '../js/ui/ride-alert.js';
+import { alertText, closeAlerts, deliverAlert, notifyPermission, requestNotifyPermission }
+  from '../js/ui/ride-alert.js';
 import { tickOnBikeData } from '../js/app.js';
 import { stepValue } from '../js/ui/views/settings.js';
 
@@ -313,18 +314,42 @@ test('Settings › Alerts › Distance alert: metres shown in the rider\'s unit,
 test('alertPlan: a visible page plays the alert\'s own choices; a hidden page only notifies (on and permitted)', () => {
   const cfg = on({ timeOn: true, voice: true, notify: true });
   assert.deepEqual(alertPlan(cfg, { permission: 'granted' }),
-    { banner: true, sound: true, voice: true, vibrate: true, notify: false, quiet: false });
+    { banner: true, sound: true, voice: true, vibrate: true, notify: false, quiet: false, silent: false });
   assert.deepEqual(alertPlan(cfg, { hidden: true, permission: 'granted' }),
-    { banner: false, sound: false, voice: false, vibrate: false, notify: true, quiet: false });
+    { banner: false, sound: false, voice: false, vibrate: false, notify: true, quiet: false, silent: false });
   assert.equal(alertPlan(cfg, { hidden: true, permission: 'denied' }).notify, false);
   assert.equal(alertPlan(on({ notify: false }), { hidden: true, permission: 'granted' }).notify, false);
   assert.deepEqual(alertPlan(cfg, { update: true, permission: 'granted' }),
-    { banner: true, sound: false, voice: false, vibrate: false, notify: false, quiet: true }, 'an update: banner only');
+    { banner: true, sound: false, voice: false, vibrate: false, notify: false, quiet: true, silent: false },
+    'an update: banner only');
   assert.deepEqual(alertPlan(cfg, { hidden: true, update: true, permission: 'granted' }).quiet, true);
   assert.deepEqual(alertPlan(cfg, { test: true, permission: 'granted' }),
-    { banner: true, sound: true, voice: true, vibrate: true, notify: true, quiet: false }, 'Try the alert');
+    { banner: true, sound: true, voice: true, vibrate: true, notify: true, quiet: false, silent: false }, 'Try the alert');
   const quiet = on({ screen: false, sound: false, voice: false, vibrate: false });
   assert.deepEqual(Object.values(alertPlan(quiet, { test: true })).filter(Boolean), []);
+});
+
+test('alertPlan 3.15: the app off screen (away) — the page plays its choices, the notification comes silently', () => {
+  const cfg = on({ timeOn: true, voice: true, notify: true });
+  assert.deepEqual(alertPlan(cfg, { away: true, permission: 'granted' }),
+    { banner: true, sound: true, voice: true, vibrate: true, notify: true, quiet: false, silent: true });
+  const mute = on({ timeOn: true, notify: true, sound: false, voice: false, vibrate: false });
+  assert.equal(alertPlan(mute, { away: true, permission: 'granted' }).silent, false, 'nothing plays: the notification may');
+  const buzz = on({ timeOn: true, notify: true, sound: false, voice: false, vibrate: true });
+  assert.deepEqual(alertPlan(buzz, { away: true, permission: 'granted' }),
+    { banner: true, sound: false, voice: false, vibrate: true, notify: true, quiet: false, silent: false },
+    'a vibration alone: Android may ignore the page\'s (touch feedback off, as on the rider\'s Pixel)');
+  const speak = on({ timeOn: true, notify: true, sound: false, voice: true, vibrate: false });
+  assert.equal(alertPlan(speak, { away: true, permission: 'granted' }).silent, true, 'the voice is heard');
+  assert.equal(alertPlan(cfg, { away: true, permission: 'denied' }).notify, false);
+  assert.equal(alertPlan(on({ notify: false }), { away: true, permission: 'granted' }).notify, false);
+  assert.deepEqual(alertPlan(cfg, { away: true, update: true, permission: 'granted' }),
+    { banner: true, sound: false, voice: false, vibrate: false, notify: true, quiet: true, silent: false },
+    'an update: replaced quietly');
+  assert.deepEqual(alertPlan(cfg, { away: true, hidden: true, permission: 'granted' }),
+    { banner: false, sound: false, voice: false, vibrate: false, notify: true, quiet: false, silent: false },
+    'a hidden page (Chrome) stays as it was');
+  assert.equal(alertPlan(cfg, { away: true, test: true, permission: 'granted' }).silent, false, 'Try the alert sounds');
 });
 
 test('alertPlan: the alert\'s own switches ignore the general Sounds / Vibration / Spoken updates switches', () => {
@@ -443,7 +468,8 @@ test('deliverAlert on a hidden page: only the phone notification (title, tag, re
     const alert = { update: false, timeSec: 1200, distanceM: null, movingSec: 1200, distanceNow: 6400, heartRate: 132,
       units: 'metric' };
     const plan = deliverAlert(alert, ctx);
-    assert.deepEqual(plan, { banner: false, sound: false, voice: false, vibrate: false, notify: true, quiet: false });
+    assert.deepEqual(plan,
+      { banner: false, sound: false, voice: false, vibrate: false, notify: true, quiet: false, silent: false });
     await new Promise((r) => setTimeout(r, 0));
     assert.deepEqual(shown, [{ title: 'Momentum', body: '20 minutes · 6.4 km · 132 bpm', tag: 'momentum-alert',
       renotify: true, icon: 'https://example.test/app/assets/icons/icon-192.png' }]);
@@ -453,6 +479,40 @@ test('deliverAlert on a hidden page: only the phone notification (title, tag, re
     const off = { settings: mergeSettings({ alerts: { timeOn: true, notify: false } }) };
     assert.equal(deliverAlert(alert, off).notify, false);
     assert.equal(deliverAlert(null, ctx), null);
+  });
+});
+
+test('deliverAlert 3.15: the app off screen — played in the page, notified with the Now line, silently when it sounds', async () => {
+  const shown = [];
+  const closed = [];
+  const reg = {
+    showNotification: async (title, opts) => { shown.push({ title, ...opts }); },
+    getNotifications: async () => shown.map(() => ({ close() { closed.push(1); } })),
+  };
+  const N = function Notification() {};
+  N.permission = 'granted';
+  N.requestPermission = async () => 'granted';
+  const doc = { visibilityState: 'visible', addEventListener() {}, getElementById: () => null };
+  await withGlobals({ Notification: N, document: doc, location: { href: 'https://example.test/app/#/ride' },
+    navigator: { serviceWorker: { getRegistration: async () => reg } } }, async () => {
+    const ctx = { settings: mergeSettings({ alerts: { timeOn: true, notify: true, screen: false, sound: true,
+      voice: false, vibrate: true } }) };
+    const alert = { update: false, timeSec: 1200, distanceM: null, movingSec: 1200, distanceNow: 6400, heartRate: 132,
+      units: 'metric' };
+    assert.equal(deliverAlert(alert, ctx).notify, false, 'on screen: the page alone');
+    const plan = deliverAlert(alert, ctx, { away: true, now: () => ['180 W', '142 bpm'] });
+    assert.deepEqual([plan.sound, plan.vibrate, plan.notify, plan.silent], [true, true, true, true]);
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(shown.length, 1);
+    assert.equal(shown[0].body, '20 minutes · 6.4 km · 132 bpm\nNow 180 W · 142 bpm');
+    assert.equal(shown[0].silent, true);
+    ctx.settings = mergeSettings({ alerts: { timeOn: true, notify: true, screen: false, sound: false, voice: false,
+      vibrate: true } });
+    assert.equal(deliverAlert(alert, ctx, { away: true }).silent, false, 'a vibration alone: the notification buzzes');
+    await new Promise((r) => setTimeout(r, 0));
+    assert.deepEqual([shown.length, 'silent' in shown[1]], [2, false]);
+    await closeAlerts();
+    assert.equal(closed.length, shown.length, 'back on screen: closed');
   });
 });
 

@@ -8,7 +8,8 @@
 // Pause and Resume act at once; End pauses and opens the activity's own screen, where Finish is. In a browser, or in an
 // app from before 3.9.0 (no 'live' among hello's features), nothing happens.
 
-import { distance, fmtDuration, fmtInt, isNum } from '../core/format.js';
+import { distance, fmtDuration, fmtInt, isNum, speed as fmtSpeed } from '../core/format.js';
+import { validateNotify } from '../core/screen-config.js';   // 3.15 (D58): the numbers the rider wants
 
 /** How often the notification follows the page's numbers while something is live. */
 export const LIVE_TICK_MS = 1000;
@@ -27,13 +28,54 @@ const ACTIONS = Object.freeze(['pause', 'resume', 'end']);
  * @property {number|null} [hr] bpm
  * @property {number|null} [cadence] rpm (bike rides)
  * @property {number|null} [distanceM]
+ * @property {number|null} [speedKmh] 3.15: km/h (rides, outdoor activities, machines)
+ * @property {number|null} [kcal] 3.15
+ * @property {string[]} [numbers] 3.15 (D58): settings.display.notify — which numbers, in order (missing: the default)
  * @property {'metric'|'imperial'} [units]
  * @property {boolean} [bluetooth] the bike or the strap is in use
  * @property {boolean} [gps] an outdoor activity
  */
 
 /**
- * The notification for what is live, in the rider's language; null when nothing is.
+ * 3.15 (D58): the numbers a notification shows, in the rider's order (settings.display.notify): power (a ride; a
+ * machine's once it reads one), heart rate, cadence (a ride), speed, distance and calories — each only when the
+ * activity has it (a heart rate, a distance or calories of 0 is left out). `skip` leaves out numbers another part of
+ * the text already says (an alert's own words).
+ * @param {LiveNow|object|null} now
+ * @param {unknown} numbers settings.display.notify
+ * @param {(key: string, params?: object) => string} t
+ * @param {{ skip?: string[] }} [opts]
+ * @returns {string[]} e.g. ['124 W', '132 bpm', '72 rpm', '6.40 km']
+ */
+export function noteValues(now, numbers, t, { skip = [] } = {}) {
+  const n = now ?? {};
+  const kind = n.kind ?? 'ride';
+  const units = n.units === 'imperial' ? 'imperial' : 'metric';
+  const out = [];
+  for (const key of validateNotify(numbers)) {
+    if (skip.includes(key)) continue;
+    if (key === 'power' && isNum(n.power) && (kind === 'ride' || (kind === 'machine' && n.power > 0))) {
+      out.push(`${fmtInt(n.power)} ${t('unit.w')}`);
+    } else if (key === 'heartRate' && isNum(n.hr) && n.hr > 0) {
+      out.push(`${fmtInt(n.hr)} ${t('unit.bpm')}`);
+    } else if (key === 'cadence' && isNum(n.cadence) && kind === 'ride') {
+      out.push(`${fmtInt(n.cadence)} ${t('unit.rpm')}`);
+    } else if (key === 'speed' && isNum(n.speedKmh) && n.speedKmh > 0) {
+      const v = fmtSpeed(n.speedKmh, units);
+      out.push(`${v.value} ${v.unit}`);
+    } else if (key === 'distance' && isNum(n.distanceM) && n.distanceM > 0) {
+      const d = distance(n.distanceM, units);
+      out.push(`${d.value} ${t(`unit.${d.unit}`)}`);
+    } else if (key === 'kcal' && isNum(n.kcal) && n.kcal > 0) {
+      out.push(`${fmtInt(n.kcal)} ${t('unit.kcal')}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The notification for what is live, in the rider's language; null when nothing is. 3.15 (D58): its line holds the
+ * rider's numbers (noteValues), in their order.
  * @param {LiveNow|null} now
  * @param {(key: string, params?: object) => string} t
  * @returns {{ title: string, text: string, paused: boolean, pausable: boolean, pause: string, resume: string,
@@ -47,14 +89,7 @@ export function liveNotice(now, t) {
   const paused = now.paused === true;
   const time = isNum(now.timeSec) && now.timeSec >= 0 ? fmtDuration(now.timeSec) : '';
   const title = time ? t(paused ? 'live.titlePaused' : 'live.title', { what, time }) : what;
-  const values = [];
-  if (isNum(now.power) && (kind === 'ride' || (kind === 'machine' && now.power > 0))) values.push(`${fmtInt(now.power)} ${t('unit.w')}`);
-  if (isNum(now.hr) && now.hr > 0) values.push(`${fmtInt(now.hr)} ${t('unit.bpm')}`);
-  if (isNum(now.cadence) && kind === 'ride') values.push(`${fmtInt(now.cadence)} ${t('unit.rpm')}`);
-  if (isNum(now.distanceM) && now.distanceM > 0) {
-    const d = distance(now.distanceM, now.units === 'imperial' ? 'imperial' : 'metric');
-    values.push(`${d.value} ${t(`unit.${d.unit}`)}`);
-  }
+  const values = noteValues(now, now.numbers, t);
   return {
     title,
     text: values.join(' · '),
@@ -75,17 +110,21 @@ export function liveNotice(now, t) {
  * A show the app could not start (Android refuses a foreground service to an app in the background) is tried again
  * on the next tick.
  * @param {{ call: Function, on: Function, ready: Promise<object> }|null} bridge js/native/bridge.js, null in a browser
+ * 3.15 (app 1.4.0): `live.shown` says whether Momentum is on screen. A ride keeps the page "shown", so the page cannot
+ * tell by itself: away() is true while Momentum is off screen (its alerts also post their notification then), and
+ * onShown runs when it is back (the alert notifications have done their job). An older app never says: never away.
  * @param {{ read: () => (LiveNow|null), act: (action: 'pause'|'resume'|'end') => void,
  *   t: (key: string, params?: object) => string,
- *   timers?: { setInterval: Function, clearInterval: Function } }} opts
- * @returns {{ sync: () => void, dispose: () => void }}
+ *   timers?: { setInterval: Function, clearInterval: Function }, onShown?: (() => void)|null }} opts
+ * @returns {{ sync: () => void, away: () => boolean, dispose: () => void }}
  */
-export function createLiveService(bridge, { read, act, t, timers = globalThis }) {
-  if (!bridge) return { sync() {}, dispose() {} };
+export function createLiveService(bridge, { read, act, t, timers = globalThis, onShown = null }) {
+  if (!bridge) return { sync() {}, away: () => false, dispose() {} };
   let supported = false;   // the app says hello with 'live' among its features
   let disposed = false;
   let sent = null;         // the words last sent (JSON), null when stopped
   let ticker = 0;
+  let shown = true;        // 3.15: Momentum on screen, as live.shown last said
 
   const fail = (op) => (err) => console.warn(`[native] ${op} failed`, err);
 
@@ -128,6 +167,17 @@ export function createLiveService(bridge, { read, act, t, timers = globalThis })
     sync();
   });
 
+  const offShown = bridge.on('live.shown', (m) => {
+    const back = m?.shown !== false && !shown;
+    shown = m?.shown !== false;
+    if (!back || disposed) return;
+    try {
+      onShown?.();
+    } catch (err) {
+      console.error('[native] live shown', err);
+    }
+  });
+
   bridge.ready.then((info) => {
     supported = Array.isArray(info?.features) && info.features.includes('live');
     sync();
@@ -135,9 +185,11 @@ export function createLiveService(bridge, { read, act, t, timers = globalThis })
 
   return {
     sync,
+    away: () => !shown,
     dispose() {
       disposed = true;
       off();
+      offShown();
       if (ticker) timers.clearInterval(ticker);
       ticker = 0;
       if (supported && sent !== null) bridge.call('live.stop').catch(fail('live.stop'));

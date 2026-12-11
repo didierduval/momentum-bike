@@ -42,6 +42,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
+import org.json.JSONObject
 
 class MainActivity : Activity() {
     private lateinit var root: FrameLayout
@@ -90,10 +91,12 @@ class MainActivity : Activity() {
             Live.fromNotification("end")
             return
         }
-        if (intent.action == ACTION_RIDE || bridge.phone.urlFor(intent, webView.url) != null) {
-            // the Start ride shortcut or the widget's Start ride (§11.7) while the app runs: the page goes to the ride by
-            // its hash, never a page load, which would stop a ride or workout that is live (the ride view shows it)
-            webView.evaluateJavascript("location.hash = '#/ride?go=1'", null)
+        val route = if (intent.action == ACTION_RIDE) "#/ride?go=1"
+            else bridge.phone.urlFor(intent, webView.url)?.let { "#" + it.substringAfter('#') }
+        if (route != null) {
+            // the Start ride shortcut, the widget's Start ride or its setup (§11.7) while the app runs: the page goes
+            // there by its hash, never a page load, which would stop a ride or workout that is live (it stays pinned)
+            webView.evaluateJavascript("location.hash = ${JSONObject.quote(route)}", null)
             return
         }
         val url = intent.dataString
@@ -112,6 +115,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         shown = false
+        bridge.live.onHidden()
         super.onStop()
     }
 

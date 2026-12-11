@@ -12,7 +12,7 @@ import {
 } from '../core/format.js';
 import { effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, validateLayout } from '../core/settings.js';
 import { slotMetricFor, swapLayout } from '../ride/slots.js';
-import { vibrate } from './feedback.js';
+import { tapBuzz } from './feedback.js';
 import { floatingRow } from './floating-pip.js';   // 1.5 floating numbers: the ride menu's row (UX §7.33, D29)
 import { choiceGroup, segControl } from './controls.js';   // 2.10.0 race a lap: its three choices; 2.15.0 its picture
 
@@ -654,7 +654,7 @@ export function openPausedSheet(ctx, opts = {}) {
     const next = clamp(Math.round(rec.level) + delta, 1, levels());
     if (next === rec.level) return;
     act(ctx, 'setLevel', next);
-    vibrate(10);
+    tapBuzz(10);
     update();
   };
   const busy = (btn, promise) => {
@@ -769,7 +769,7 @@ export function openKnobPicker(ctx, { level, levels = 16, control = false, onPic
     if (!btn || picked) return;
     picked = true;
     const value = Number(btn.dataset.level);
-    vibrate(10);
+    tapBuzz(10);
     close('pick');
     dom.toast(t('toast.level', { n: value }));
     safe(onPick, value);

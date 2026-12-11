@@ -13,8 +13,8 @@ import {
   DASH, isNum, fmtCountdown, fmtDuration, fmtInt, fmtRange, distance as fmtDistance, speed as fmtSpeed,
 } from '../../core/format.js';
 import { hrZones, largestRemainder, powerZones, weekProgress } from '../../ride/metrics.js';
-import { TILE_SLOTS, statKey } from '../../ride/slots.js';
-import { vibrate } from '../feedback.js';
+import { TILE_SLOTS, hiddenSlots, statKey } from '../../ride/slots.js';
+import { tapBuzz } from '../feedback.js';
 import {
   act, bindStepper, isEstimated, kcalMayBeEstimated, loadSheets, lockOn, metricDisplay, noDataSeconds, openExplain,
   openKnobPicker, openLapRaceSheet, openPausedSheet, openRideMenu, setLock, watchLink,
@@ -29,6 +29,9 @@ import { baseLapRule, lapDistIn, lapNum } from '../../core/lap-rule.js';   // 2.
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { createVideoPage, videoWanted } from '../scenic.js';   // 1.5 scenic video rides (UX §5.2.11, §7.34)
 import { isActivationEvent, trackHistoryGestures } from '../back-guard.js';   // 2.0: moved there (D36)
+import {
+  LAP_STATS, NUMBERS_NOW, NUMBERS_RIDE, pagesShown, startModeOf, validatePages,
+} from '../../core/screen-config.js';   // 3.15 (D58): what the rider chose to see on each page
 
 // 2.0 (ARCHITECTURE §10 D36): the Back-guard helpers live in ../back-guard.js, shared with the player; re-exported
 // here, where views/ride.js starts the tracker and tests/review-ride-ui.test.mjs imports them.
@@ -168,15 +171,38 @@ const LEFT_COLUMN = new Set(['time', 'distance']);
  * Landscape cells of the Main page's tiles (UX §5.2.2, ARCHITECTURE §10 D14): a tile showing the time or the distance
  * is hidden (the left column shows both); the other tiles take the cells next to the hero in slot order — 4 tiles:
  * c1 c2 / c3 c4 (the automatic layout: b1 b2 / s1 s3, distance hidden), 3 tiles: c1 c2 / c3 across the row, 5 tiles:
- * c1 c2 / c3 c4 c5. Decided once at mount: rotating never moves a tile.
+ * c1 c2 / c3 c4 c5. Decided once at mount: rotating never moves a tile. An empty tile keeps its cell. 3.15 (D58): a
+ * tile the rider hid takes none; 0–2 tiles fill the column beside the hero.
  * @param {Record<string, string|null>} slots recorder.slots
+ * @param {string[]} [gone] the slots the rider hid (hiddenSlots), empty this ride
  * @returns {{ cells: Record<string, string|null>, count: number }} cells: slot → 'c1'…'c5', or null (hidden)
  */
-export function landscapeCells(slots) {
-  const shown = TILE_SLOTS.filter((slot) => !LEFT_COLUMN.has(slots?.[slot] ?? null));
+export function landscapeCells(slots, gone = []) {
+  const shown = TILE_SLOTS.filter((slot) => !gone.includes(slot) && !LEFT_COLUMN.has(slots?.[slot] ?? null));
   const cells = Object.fromEntries(TILE_SLOTS.map((slot) => [slot, null]));
   shown.forEach((slot, i) => { cells[slot] = `c${i + 1}`; });
   return { cells, count: shown.length };
+}
+
+/**
+ * 3.15 (D58): the portrait Main page's tile rows with the tiles the rider hid left out — how many tiles each row shows
+ * (the row's columns) and how many rows have any (the page's grid rows). An empty tile keeps its place, as in 1.0.
+ * @param {string[]} [gone] the slots the rider hid (hiddenSlots), empty this ride
+ * @returns {{ big: number, small: number, rows: number }}
+ */
+export function tileRows(gone = []) {
+  const big = ['b1', 'b2'].filter((s) => !gone.includes(s)).length;
+  const small = ['s1', 's2', 's3'].filter((s) => !gone.includes(s)).length;
+  return { big, small, rows: (big ? 1 : 0) + (small ? 1 : 0) };
+}
+
+/**
+ * 3.15 (D58): the swipe hint names the page it leads to — "Swipe for all numbers →" only when All numbers is next.
+ * @param {string[]} pages pagesShown()
+ * @returns {boolean}
+ */
+export function swipeHintFits(pages) {
+  return Array.isArray(pages) && pages[1] === 'numbers';
 }
 
 /** "6:19 left" · "2.4 km to go" · "62 kcal to go". */
@@ -680,6 +706,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   const lapCfg = () => { const a = rec.autoLap; return a ? { autoLapKm: a.km, autoLapMin: a.min } : frozen; };
   const sources = rec.sources ?? {};
   const slots = rec.slots ?? {};
+  // 3.15 (D58): the pages and numbers the rider chose (Settings › Bike rides › Ride screen), as at this mount
+  const pageCfg = validatePages(ctx.settings?.display?.pages);
+  const pageList = pagesShown(pageCfg);   // 'main' first, then the pages not hidden
+  const has = (page) => pageList.includes(page);
   const startedAt = rec.startedAt;
   if (memory.startedAt !== startedAt) Object.assign(memory, { startedAt, page: 0, relock: false, hintShown: false, swiped: false });
   const link = watchLink(bike, { droppedAt: rec.pauseReason === 'disconnect' ? rec.pausedAt : null });
@@ -762,14 +792,20 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   // ---- hero, tiles, trend ----
   const hero = createHero(slots.hero ?? 'power');
   const raceChip = createRaceChip(ctx, hero.el);   // 1.4: in the hero's foot, hidden without a race
-  const tiles = TILE_SLOTS.map((slot) => createTile(slot, slots[slot]));
-  const land = landscapeCells(slots);   // landscape grid cells (CSS only reads them in landscape)
+  // 3.15 (D58): the tiles the rider hid take no place; an empty one (nothing left for this bike to show) keeps it
+  const gone = hiddenSlots(ctx.settings?.display?.layout).filter((s) => !slots[s]);
+  const tiles = TILE_SLOTS.map((slot) => createTile(slot, slots[slot], gone.includes(slot)));
+  const land = landscapeCells(slots, gone);   // landscape grid cells (CSS only reads them in landscape)
   tiles.forEach((tile, i) => { tile.el.dataset.cell = land.cells[TILE_SLOTS[i]] ?? 'off'; });
   const trendCanvas = h('canvas', { class: 'chart__canvas', dataset: { chart: 'trend' } });
   const trendBox = h('div', { class: 'trend' }, h('span', { class: 'trend__label' }, t('chart.trend')), trendCanvas);
-  const dash = h('div', { class: 'ride__page dash', dataset: { page: 'main', cells: String(land.count) } }, hero.el,
-    h('div', { class: 'tiles2' }, tiles[0].el, tiles[1].el), h('div', { class: 'tiles3' }, tiles[2].el, tiles[3].el, tiles[4].el),
-    trendBox);
+  // 3.15 (D58): a tile the rider hid is left out; the others of its row share it, a row without any goes
+  const rowsN = tileRows(gone);
+  const row2 = h('div', { class: 'tiles2', dataset: { n: String(rowsN.big) }, hidden: !rowsN.big }, tiles[0].el, tiles[1].el);
+  const row3 = h('div', { class: 'tiles3', dataset: { n: String(rowsN.small) }, hidden: !rowsN.small }, tiles[2].el,
+    tiles[3].el, tiles[4].el);
+  const dash = h('div', { class: 'ride__page dash', dataset: { page: 'main', cells: String(land.count),
+    rows: String(rowsN.rows) } }, hero.el, row2, row3, trendBox);
 
   // ---- pages 2–4 ----
   const nums = createNumbers();
@@ -782,11 +818,15 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   const mainAt = video ? 1 : 0;
   if (memory.video !== !!video) memory.page = video ? 0 : Math.max(0, memory.page - 1);   // the page came or went
   memory.video = !!video;
-  const pagesEl = h('div', { class: 'ride__pages' }, video?.el, dash, nums.el, graph.el, laps.el);
-  const pageEls = [video?.el, dash, nums.el, graph.el, laps.el].filter(Boolean);
-  const dots = [...(video ? ['video'] : []), ...PAGES].map((p, i) => h('button', { class: 'pager__dot', type: 'button',
+  // 3.15 (D58): only the pages the rider shows; pageKeys[i] is the page at pager index i
+  const pageOf = { main: dash, numbers: nums.el, graph: graph.el, laps: laps.el };
+  const pageKeys = [...(video ? ['video'] : []), ...pageList];
+  const pageEls = pageKeys.map((p) => (p === 'video' ? video.el : pageOf[p]));
+  memory.page = clamp(memory.page, 0, pageEls.length - 1);
+  const pagesEl = h('div', { class: 'ride__pages' }, pageEls);
+  const dots = pageKeys.map((p, i) => h('button', { class: 'pager__dot', type: 'button',
     'aria-label': p === 'video' ? video.label : t(PAGE_LABELS[p]), onClick: () => goPage(i) }));
-  const pager = h('nav', { class: 'pager' }, dots);
+  const pager = h('nav', { class: 'pager', hidden: dots.length < 2 }, dots);
 
   // ---- controls ----
   const lapCount = h('span', { class: 'rc__count' });
@@ -809,7 +849,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   // ---- charts (after insertion so they can measure) ----
   const trend = charts.trend(trendCanvas, rec.streams.power, { zones: zones.power, ftp: first.ftp, target: first.target });
   offs.push(() => trend.destroy());
-  graph.start();
+  if (has('graph')) graph.start();
   offs.push(() => ring.destroy());
 
   // =========================================================================================================
@@ -967,10 +1007,14 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   // =========================================================================================================
 
   /** A Main-page tile (UX §4.6): big (b1, b2) or small (s1–s3); the level tile has its own markup. */
-  function createTile(slot, metric) {
+  function createTile(slot, metric, gone = false) {
     const big = slot === 'b1' || slot === 'b2';
     if (metric === 'level') return createLevelTile(slot);
-    if (!metric) return { el: h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm'], dataset: { slot } }), update() {}, aria() {} };
+    // no metric: an empty tile, in its place; 3.15 (D58) one the rider hid takes no place
+    if (!metric) {
+      return { el: h('div', { class: ['tile', big ? 'tile--big' : 'tile--sm'], dataset: { slot }, hidden: gone || null }),
+        update() {}, aria() {} };
+    }
     const SPECS = {
       cadence: { icon: 'cadence', label: () => t('tile.cadence'), live: true },
       speed: { icon: 'speed', label: () => t('tile.speed'), live: true },
@@ -1073,7 +1117,13 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   function modeSlot(metric, slot) {
     if (!tileFamily(metric)) return null;
     const key = `${slot}:${metric}`;
-    let mode = cleanMode(metric, readUi().tileModes?.[key]);
+    // 3.15 (D58): a ride starts each tile on the mode Settings chose; a tap lasts for this ride (momentum.ui keeps the
+    // taps with the ride's start, so a remount or a reload keeps them, and the next ride starts afresh)
+    const rideModes = () => {
+      const kept = readUi().tileModes;
+      return kept && kept.at === startedAt && kept.modes && typeof kept.modes === 'object' ? kept.modes : {};
+    };
+    let mode = cleanMode(metric, rideModes()[key] ?? startModeOf(ctx.settings, metric));
     const home = homeMode(metric);
     const name = () => t(modeNameKey(metric, mode));
     return {
@@ -1086,7 +1136,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       },
       cycle() {
         mode = nextMode(mode);
-        writeUi({ tileModes: { ...(readUi().tileModes ?? {}), [key]: mode } });
+        writeUi({ tileModes: { at: startedAt, modes: { ...rideModes(), [key]: mode } } });
         return true;
       },
     };
@@ -1171,10 +1221,12 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       const meta = h('span', { class: 'nums__meta' });
       return { meta, el: h('header', { class: 'nums__head' }, h('h2', { class: 'nums__title' }, t(titleKey)), meta) };
     };
+    // 3.15 (D58): the numbers the rider shows, in their order (Settings › Bike rides › Ride screen › All numbers)
+    const nowList = pageCfg.now ?? NUMBERS_NOW;
+    const rideList = pageCfg.ride ?? NUMBERS_RIDE;
     const nowHead = head('nums.now');
-    const now = h('section', { class: 'nums__group card' }, nowHead.el, h('div', { class: 'nums__grid' },
-      ['power', 'power30s', 'wkg', 'pctFtp', 'cadence', 'speed', 'heartRate', 'hrPctMax', 'level'].map((m) => nstat(m)),
-      nstat('powerZone', { wide: true }), nstat('hrZone', { wide: true })));
+    const now = h('section', { class: 'nums__group card', hidden: !nowList.length }, nowHead.el, h('div', { class: 'nums__grid' },
+      nowList.map((m) => nstat(m, { wide: m === 'powerZone' || m === 'hrZone' }))));
     // time in zones (compact bars) inside "This ride"
     const zoneBlock = (kind) => {
       const rows = (kind === 'hr' ? zones.hr : zones.power)?.map((z) => {
@@ -1195,10 +1247,8 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       h('div', { class: 'nstat__label' }, t('label.timeInZones'), isEstimated('timeInZones', sources) && estTag()),
       h('div', { class: 'stack' }, zp.wrap, zh.wrap));
     const rideHead = head('nums.ride');
-    const ride = h('section', { class: 'nums__group card' }, rideHead.el, h('div', { class: 'nums__grid' },
-      ['movingTime', 'elapsed', 'paused', 'distance', 'avgSpeed', 'maxSpeed', 'avgPower', 'maxPower', 'np', 'if', 'tss',
-        'vi', 'kj', 'kcal', 'avgCadence', 'maxCadence', 'revolutions', 'avgHr', 'maxHr', 'avgLevel', 'best60', 'best300',
-        'best1200', 'onTarget'].map((m) => nstat(m)), zonesEl));
+    const ride = h('section', { class: 'nums__group card', hidden: !rideList.length }, rideHead.el, h('div', { class: 'nums__grid' },
+      rideList.map((m) => (m === 'timeInZones' ? zonesEl : nstat(m)))));
     // laps mini table
     const lapsHead = head('nums.laps');
     const cols = tList('laps.col', { units: units() });
@@ -1210,7 +1260,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const thisLap = miniRow('nums.thisLap');
     const lastLap = miniRow('nums.lastLap');
     const mini = h('table', { class: 'laps-mini' }, h('thead', null, h('tr', null, colEls)), h('tbody', null, thisLap.el, lastLap.el));
-    const lapsCard = h('section', { class: 'nums__group card' }, lapsHead.el, mini);
+    const lapsCard = h('section', { class: 'nums__group card', hidden: !pageCfg.lapsMini }, lapsHead.el, mini);
     const el = h('div', { class: 'ride__page', dataset: { page: 'numbers' } }, h('div', { class: 'nums' }, now, ride, lapsCard));
 
     function fillZones(block, secs, kind) {
@@ -1263,7 +1313,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       }
       const a = fillZones(zp, caps.ftp ? st.powerZoneSecs : null, 'power');
       const b = fillZones(zh, caps.maxHr ? st.hrZoneSecs : null, 'hr');
-      show(zonesEl, a || b);
+      show(zonesEl, (a || b) && rideList.includes('timeInZones'));
       const every = autoLapEvery(lapCfg(), e.units);   // 2.14.1: as changed during the ride
       // 1.3 guided workouts: a workout's steps start laps (2.13.6: and the auto lap still runs)
       setText(lapsHead.meta, st.workout ? (every ? t('wo.lapsAuto', { every }) : t('wo.laps'))
@@ -1283,11 +1333,18 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   // =========================================================================================================
 
   function createGraph() {
-    const state = { window: 'whole', show: { hr: caps.hr, cadence: true, level: true }, zoneKind: caps.ftp ? 'power' : 'hr' };
+    // 3.15 (D58): the window, the lines and the zones the rider starts with (Settings › Ride screen › Graph)
+    const lanes = pageCfg.graphLanes;
+    const zonesPick = pageCfg.graphZones;
+    const state = { window: pageCfg.graphWindow === 'last10' ? 'last10' : 'whole',
+      show: { hr: caps.hr && lanes.includes('hr'), cadence: lanes.includes('cadence'), level: lanes.includes('level') },
+      zoneKind: zonesPick === 'hr' ? (caps.maxHr ? 'hr' : 'power') : zonesPick === 'power' ? (caps.ftp ? 'power' : 'hr')
+        : caps.ftp ? 'power' : 'hr' };
     const segBtn = (key, labelKey) => h('button', { class: 'seg__btn', type: 'button', 'aria-pressed': String(state.window === key),
       dataset: { window: key } }, t(labelKey));
     const winSeg = h('div', { class: 'seg', role: 'group' }, segBtn('whole', 'graph.whole'), segBtn('last10', 'graph.last10'));
-    const chip = (key, labelKey) => h('button', { class: 'chip', type: 'button', 'aria-pressed': 'true', dataset: { lane: key } }, t(labelKey));
+    const chip = (key, labelKey) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(state.show[key]),
+      dataset: { lane: key } }, t(labelKey));
     const laneChips = [caps.hr && chip('hr', 'graph.lane.hr'), caps.power && caps.cadence && chip('cadence', 'graph.lane.cadence'),
       chip('level', 'graph.lane.level')].filter(Boolean);
     const chipsEl = h('div', { class: 'chips', role: 'group' }, laneChips);
@@ -1301,7 +1358,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const zoneBars = h('div', { class: 'zone-bars' });
     let zoneRowsEls = [];
     let zoneRowsKind = null;
-    const card = h('section', { class: 'card', hidden: !(caps.ftp || caps.maxHr) },
+    const card = h('section', { class: 'card', hidden: !(caps.ftp || caps.maxHr) || zonesPick === 'off' },
       h('header', { class: 'card__head' }, h('h2', { class: 'card__title' }, t('graph.zones'), zoneTitleEst)),
       h('div', { class: 'stack' }, zoneSeg, zoneBars));
     const el = h('div', { class: 'ride__page', dataset: { page: 'graph' } }, h('div', { class: 'graph' },
@@ -1369,7 +1426,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
 
     function update(st, env, { chartsDue }) {
       if (chartsDue) chart?.update({ streams: rec.streams, laps: rec.laps, target: env.chartTarget });
-      if (chartsDue || zoneRowsKind === null) renderZones(st);
+      if (zonesPick !== 'off' && (chartsDue || zoneRowsKind === null)) renderZones(st);
     }
 
     return { el, start, update };
@@ -1397,6 +1454,9 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const sCad = stat('avgCadence', 'label.avgCadence');
     const sHr = stat('avgHr', 'label.avgHr');
     const sDist = stat('distance', 'label.distance');
+    // 3.15 (D58): the lap card's numbers the rider shows, in their order; the lap table only when wanted
+    const lapStatEls = { avgPower: sPower.el, avgCadence: sCad.el, avgHr: sHr.el, distance: sDist.el };
+    const lapShown = (pageCfg.lapStats ?? LAP_STATS).map((k) => lapStatEls[k]).filter(Boolean);
     // 2.10.0 race a lap: what this lap races (a tap picks Off / the last lap / the fastest lap) and how it stands
     const raceText = h('span');
     const racePick = h('button', { class: 'chip lapcard__pick', type: 'button', dataset: { fk: 'lap-race' } },
@@ -1414,7 +1474,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       track('lapRace', openLapRaceSheet(ctx));
     });
     const card = h('section', { class: 'lapcard card' }, h('header', { class: 'lapcard__head' }, lapTitle, lapStarted), lapTime,
-      h('div', { class: 'lapcard__stats' }, sPower.el, sCad.el, sHr.el, sDist.el),
+      h('div', { class: 'lapcard__stats', dataset: { n: String(lapShown.length) }, hidden: !lapShown.length }, lapShown),
       h('div', { class: 'lapcard__racing' }, racePick, raceLine, lapFig.el));
     const headCells = tList('laps.col', { units: units() }).map((c) => h('th', null, c));
     const tbody = h('tbody');
@@ -1460,7 +1520,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
       putDelta(sDist, deltas.distance);
       const heads = tList('laps.col', { units: e.units });
       headCells.forEach((th, i) => setText(th, heads[i]));
-      show(table, list.length > 1);
+      show(table, list.length > 1 && pageCfg.lapTable);
       if (list.length > 1) {
         const rows = lapRows(list, e.units);
         const sig = `${list.length}|${e.units}`;
@@ -1576,10 +1636,10 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     for (const tile of tiles) tile.update(st, env);
     video?.update(st, env);   // 1.5: play / pause, rate and volume of the scenic video
     if (chartsDue) trend.update({ power: rec.streams.power, target: env.chartTarget });
-    const page = memory.page - mainAt;
-    if (page === 1 || force) nums.update(st, env);
-    if (page === 2 || force) graph.update(st, env, { chartsDue: chartsDue || force });
-    if (page === 3 || force) laps.update(st, env);
+    const page = pageKeys[memory.page];   // 3.15: by key, as hidden pages take no place
+    if (has('numbers') && (page === 'numbers' || force)) nums.update(st, env);
+    if (has('graph') && (page === 'graph' || force)) graph.update(st, env, { chartsDue: chartsDue || force });
+    if (has('laps') && (page === 'laps' || force)) laps.update(st, env);
     renderControls(st);
     syncLock();
     maybeSwipeHint(st);
@@ -1758,6 +1818,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
   // ---- swipe hint (UX §3.7) ----
   function maybeSwipeHint(st) {
     const count = Number(readUiCache.swipeHints) || 0;
+    if (!swipeHintFits(pageList)) return;   // 3.15: All numbers hidden — the hint would point at the wrong page
     if (!swipeHintDue({ count, movingSec: st.movingSec, shown: memory.hintShown, swiped: memory.swiped,
       page: memory.page - mainAt, riding: st.state === 'riding' })) return;
     memory.hintShown = true;
@@ -1776,7 +1837,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     const next = clamp(Math.round(rec.level) + delta, 1, levels);
     if (next === rec.level) return;
     act(ctx, 'setLevel', next);
-    vibrate(10);
+    tapBuzz(10);
     render(true);
   }
 
@@ -1894,7 +1955,7 @@ function createLiveView(root, ctx, params = {}, remount = null) {
     if (!el || ev.target.closest('button, a, [data-metric="race"]')) return;
     const item = [hero, ...tiles].find((x) => x.el === el);
     if (item?.cycle?.()) {
-      vibrate(10);
+      tapBuzz(10);
       render(true);
       flashMode(item.el, item.modeName?.());   // 3.14: what it shows now, big for a moment
     }

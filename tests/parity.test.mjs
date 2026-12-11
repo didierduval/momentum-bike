@@ -48,6 +48,7 @@ const ROW = Object.freeze({
   reminders: 'Reminders when the app is closed',
   health: 'Health Connect',
   widget: 'Home-screen widget',
+  buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
 });
 
 /** Members of `navigator` the web code reads (directly or through `const x = globalThis.navigator;`) → row. */
@@ -102,7 +103,7 @@ const NATIVE = Object.freeze({
   'app.share': ROW.share, 'app.clipboard': ROW.copy, 'app.open': ROW.links,
   'app.screenOn': ROW.screenOn, 'app.bars': ROW.installed,
   'app.notify': ROW.alerts, 'app.notifications': ROW.alerts, 'app.closeNotifications': ROW.alerts,
-  'app.notifyPermission': ROW.alerts, 'app.requestNotifyPermission': ROW.alerts,
+  'app.notifyPermission': ROW.alerts, 'app.requestNotifyPermission': ROW.alerts, 'live.shown': ROW.alerts,
   'tts.voices': ROW.speech, 'tts.speak': ROW.speech, 'tts.cancel': ROW.speech, 'tts.start': ROW.speech,
   'tts.end': ROW.speech, 'tts.error': ROW.speech, 'tts.voiceschanged': ROW.speech,
   'live.show': ROW.background, 'live.stop': ROW.background, 'live.action': ROW.background,
@@ -113,6 +114,7 @@ const NATIVE = Object.freeze({
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
   'health.write': ROW.health, 'health.remove': ROW.health,
   'widget.update': ROW.widget,
+  'app.vibrate': ROW.buzz,
 });
 /** The bridge's own handshake: no feature of its own. */
 const INTERNAL = Object.freeze(['hello']);

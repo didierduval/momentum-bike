@@ -67,6 +67,8 @@ export const DEFAULT_SETTINGS = {
                                                 //      (§1.7)
     week: [null, null, null, null, null, null, null],   // NEW 2.4 My week (§1.8): Monday first, each day null or
                                                 //      { type: 'strength'|'bike', id } or { type: 'ride', sec }
+    remindText: '',                             // NEW 3.15 (ARCHITECTURE §10 D58) the workout reminder's own words
+                                                //      ('' = "Time to move"): calendar event, phone reminder
   },
   ride: {
     autoStart: true, autoPause: true,
@@ -105,6 +107,14 @@ export const DEFAULT_SETTINGS = {
                                                 //      side by side); 'art' in 2.5 if the Gemini set is adopted
     accent: 'sunset',                           // NEW 3.7 (ARCHITECTURE §10 D53) 'sunset' | 'ocean' | 'violet' | 'mint' |
                                                 //      'lime' | 'graphite' (Settings › Appearance); <html data-accent>
+    tileStart: {},                              // NEW 3.15 (ARCHITECTURE §10 D58, js/core/screen-config.js) the mode a
+                                                //      Main tile that averages starts each ride on: { metric: mode }
+    pages: { off: [], now: null, ride: null, lapsMini: true, graphWindow: 'whole',   // NEW 3.15 (D58) the ride
+      graphLanes: ['hr', 'cadence', 'level'], graphZones: 'auto', lapStats: null,    //      screen's pages after Main:
+      lapTable: true },                         //      hidden ones, their numbers in order (null = the usual)
+    float: null,                                // NEW 3.15 (D58) the floating numbers: null = automatic, or 1–6 keys
+    notify: ['power', 'heartRate', 'cadence', 'distance'],   // NEW 3.15 (D58) the notifications' numbers, 0–4
+    widget: ['week', 'start'],                  // NEW 3.15 (D58) the Android widget's parts, top to bottom (1–6)
   },
   bike: {
     lastId: null, lastName: null,
@@ -198,6 +208,7 @@ settings key, kv record or ride field.
 | `goals.weeklyMinutes` | int | 30–1200, step 10 | clamp + round |
 | `goals.weight` (D54) | null or `{ kg, by, date, rateKg, fromKg, fromAt }` | `kg` 30–250; `by` date (a 'YYYY-MM-DD' `date`) or rate (`rateKg` 0.1–1.5 a week); `fromKg`, `fromAt` where it started. `validateWeightGoal()` | null; anything unsound → null |
 | `goals.weighIn` (D54) | `{ days, time }` | as `goals.reminders` | `{ days: [], time: '07:30' }` |
+| `goals.remindText` (3.15, D58) | string | one line, trimmed, control characters out, at most 60 characters (`cleanRemindText`) | '' |
 | `goals.ride` | object | see 1.3 | `{ type: 'free', value: null, zone: null }` |
 | `goals.race` (1.4, D24) | null or `{ rideId, distanceM }` | `rideId` a string of 1–128 characters; `distanceM` null, or 1 000–100 000 m (to the millimetre); extra keys dropped; `patchSettings` replaces it whole | null (no race). `validateRace()` |
 | `goals.reminders` | `{ days, time }` | `days`: any of MO, TU, WE, TH, FR, SA, SU (`OPTIONS.reminderDays`), stored Monday first, each once; `time`: 'HH:MM' 00:00–23:59 ('H:MM' and seconds accepted) | unknown days dropped (not an array → none); time → '18:00'. `validateReminders()` |
@@ -213,6 +224,12 @@ settings key, kv record or ride field.
 | `display.theme` (1.2, D18) | enum | dark, light, system (`OPTIONS.theme`, Settings order) | 'dark' |
 | `display.zoneColors` (1.5, D31) | enum | standard, cb (`OPTIONS.zoneColors`, Settings order) | 'standard' |
 | `display.accent` (3.7, D53) | enum | sunset, ocean, violet, mint, lime, graphite (`OPTIONS.accent`, Settings order) | 'sunset' |
+| `display.layout` tile slots (3.15, D58) | `'none'` too | a tile the rider hid (never the hero; repeats allowed) | — |
+| `display.tileStart` (3.15, D58) | `{ metric: mode }` | metric of `MODE_METRICS`, mode of now, avg30, lap, lastLap, ride; the tile's own mode is dropped; replaced whole by `patchSettings` | `{}` |
+| `display.pages` (3.15, D58) | object | `off` ⊂ numbers, graph, laps; `now` / `ride` / `lapStats` null or the known keys in order, each once; `lapsMini`, `lapTable` boolean; `graphWindow` whole, last10; `graphLanes` ⊂ hr, cadence, level; `graphZones` auto, power, hr, off; replaced whole by `patchSettings` | the usual (`DEFAULT_PAGES`) |
+| `display.float` (3.15, D58) | null or keys | 1–6 of `FLOAT_CHOICES`, in order, each once; none valid → null | null |
+| `display.notify` (3.15, D58) | keys | 0–4 of `NOTE_CHOICES`, in order, each once; not a list → the default | power, heartRate, cadence, distance |
+| `display.widget` (3.15, D58) | keys | 1–6 of `WIDGET_ITEMS`, kept in that order; none valid or not a list → the default | week, start |
 | `bike.levels` | int | 4–32 | 16 |
 | `bike.level` | int | 1 … `bike.levels` | clamp |
 | `bike.powerSource` | enum | auto, estimate, bike | 'auto' |

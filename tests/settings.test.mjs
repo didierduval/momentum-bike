@@ -43,6 +43,7 @@ const V2_DEFAULTS = {
     strengthDays: 2,   // 2.1 strength days a week (PLAN §3.8, D38)
     week: [null, null, null, null, null, null, null],   // 2.4 My week (CONTRACT_CHANGES §1.8)
     weight: null, weighIn: { days: [], time: '07:30' },   // weight control (D54): the goal weight, the weigh-in reminder
+    remindText: '',   // 3.15 (D58): the workout reminder's own words (tests/screen-config.test.mjs)
   },
   ride: { autoStart: true, autoStartMode: 'ask', autoStartSec: 4, autoStartWaitSec: 6,   // 3.14.1 (D56) how pedalling starts
     autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false,
@@ -55,7 +56,12 @@ const V2_DEFAULTS = {
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
     zoneColors: 'standard',   // 1.5 colour-blind zone colours (D31; tests/zones.test.mjs validates them)
     figures: 'animated',      // 2.0 exercise pictures (D37)
-    accent: 'sunset' },       // 3.7 Settings › Appearance › Accent colour (D53; tests/appearance-3-7.test.mjs)
+    accent: 'sunset',         // 3.7 Settings › Appearance › Accent colour (D53; tests/appearance-3-7.test.mjs)
+    // 3.15 (D58; tests/screen-config.test.mjs): the ride screen's pages, the floating and notification numbers, the widget
+    tileStart: {},
+    pages: { off: [], now: null, ride: null, lapsMini: true, graphWindow: 'whole', graphLanes: ['hr', 'cadence', 'level'],
+      graphZones: 'auto', lapStats: null, lapTable: true },
+    float: null, notify: ['power', 'heartRate', 'cadence', 'distance'], widget: ['week', 'start'] },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8, powerSource: 'auto', powerCalibration: 100,
     speedSource: 'bike', calorieSource: 'power', wheelMm: 2105, demo: false,
@@ -113,6 +119,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       strengthDays: 3,
       week: [{ type: 'strength', id: 'st-core-10' }, null, { type: 'ride', sec: 1800 }, null,
         { type: 'bike', id: 'steady-30' }, { type: 'strength', id: 'sw-sam1' }, null],
+      remindText: 'Leg day, no excuses',   // 3.15 (D58)
     },
     ride: { autoStart: false, autoStartMode: 'tap', autoStartSec: 12, autoStartWaitSec: 20, autoPause: true,
       autoLapKm: 8.04672, autoLapMin: 0, autoLock: true, lapRace: 'fastest',
@@ -121,7 +128,13 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     alerts: { timeOn: true, timeMin: 15, distanceOn: true, distanceM: 804.672, screen: false, sound: true, voice: true,
       vibrate: false, notify: true, timeLap: true, distanceLap: false, hrOn: true, hrBpm: 152 },
     display: { keepAwake: false, primary: 'hr', numberSize: 'l', fullscreen: true, layout: null, theme: 'light',
-      zoneColors: 'cb', figures: 'still', accent: 'violet' },
+      zoneColors: 'cb', figures: 'still', accent: 'violet',
+      // 3.15 (D58): every choice away from its default
+      tileStart: { power: 'avg30', heartRate: 'lap' },
+      pages: { off: ['graph'], now: ['heartRate', 'power', 'cadence'], ride: ['avgPower', 'distance', 'timeInZones'],
+        lapsMini: false, graphWindow: 'last10', graphLanes: ['hr'], graphZones: 'hr', lapStats: ['avgHr', 'avgPower'],
+        lapTable: false },
+      float: ['time', 'heartRate', 'power'], notify: ['heartRate', 'speed'], widget: ['week', 'streak', 'next', 'start'] },
     bike: {
       lastId: 'aGVsbG8=', lastName: 'Toputure TEB6', levels: 24, level: 13, powerSource: 'estimate',
       powerCalibration: 115, speedSource: 'power', calorieSource: 'hr', wheelMm: 2096, demo: true,

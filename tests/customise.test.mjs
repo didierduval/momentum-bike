@@ -324,7 +324,8 @@ test('layoutOptions: allowed metrics in order, the shown one checked, unavailabl
   const time = hero.find((o) => o.metric === 'time');
   assert.deepEqual([time.swap, time.from], ['b2', null], 'time ↔ heart rate between the hero and medium tile 2');
   const s3 = layoutOptions('s3', shown, has);
-  assert.deepEqual(s3.map((o) => o.metric), TILE_METRICS);
+  assert.deepEqual(s3.map((o) => o.metric), ['none', ...TILE_METRICS], '3.15 (D58): Nothing first, then the metrics');
+  assert.deepEqual(s3[0], { metric: 'none', checked: false, disabled: false, why: null, swap: null, from: null });
   const hr = s3.find((o) => o.metric === 'heartRate');
   assert.deepEqual([hr.swap, hr.from], [null, 'hero'], 'kcal cannot be the big number: the hero turns automatic');
   assert.deepEqual(s3.find((o) => o.metric === 'level').swap, 's2');
@@ -332,7 +333,7 @@ test('layoutOptions: allowed metrics in order, the shown one checked, unavailabl
     why: null, swap: null, from: null });
   assert.deepEqual(s3.filter((o) => o.disabled).map((o) => o.why), ['layout.why.cadence', 'layout.why.power',
     'layout.why.power']);
-  for (const o of s3) assert.equal(typeof STRINGS[`layout.metric.${o.metric}`], 'string', o.metric);
+  for (const o of s3.slice(1)) assert.equal(typeof STRINGS[`layout.metric.${o.metric}`], 'string', o.metric);
   for (const key of ['layout.why.power', 'layout.why.speed', 'layout.why.cadence']) assert.ok(t(key).length < 45, key);
   for (const m of TILE_METRICS) assert.equal(typeof LAYOUT_ICONS[m], 'string', m);
 });

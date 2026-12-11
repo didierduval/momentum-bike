@@ -127,7 +127,18 @@
                 <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
             </intent-filter>
         </activity-alias>
-        <!-- the home-screen widget: this week's minutes against the goal, and Start ride -->
+        <!-- 1.4.0 (3.15): the widget's setup — says yes at once and opens Settings › General › Home-screen widget -->
+        <activity
+            android:name=".WidgetSetup"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+        <!-- the home-screen widget: this week's minutes against the goal, and Start ride (1.4.0: the parts you choose) -->
         <receiver
             android:name=".WeekWidget"
             android:exported="false"

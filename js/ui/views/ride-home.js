@@ -518,7 +518,7 @@ function createHome(root, ctx, params) {
       const next = Math.min(levels, Math.max(1, cur + delta));
       if (next === cur) return false;
       setLevel(next);
-      ctx.feedback?.vibrate?.(10);
+      ctx.feedback?.tapBuzz?.(10);
       return next > 1 && next < levels;
     },
     knob: () => track(ctx.ui?.knobPicker?.({

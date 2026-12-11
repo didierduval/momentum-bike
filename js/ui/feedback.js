@@ -3,6 +3,9 @@
 // touches window / document / navigator at import time, so Node imports it for the pure helpers' tests.
 // Extensions: configure({ getSettings }) makes play / vibrate / say honour settings.feedback ({ force: true }
 // bypasses it, e.g. Diagnostics tests), hush(), the UI-local sound kinds 'error' and 'drift', the pure helpers.
+// 3.15: vibrate() is a cue's, an alert's or an event's buzz, the app's own in the Android app (setBuzzer); tapBuzz()
+// confirms a touch (a tapped connect, pause or resume cue included), always the page's own, which Android counts as
+// touch feedback.
 
 import { speech as speechText } from './strings.js';
 import { LANG, DATE_LOCALE } from '../core/format.js';
@@ -16,6 +19,9 @@ const AUDIO_IDLE_MS = 20000;     // suspend the AudioContext after this much sil
 const SPEECH_MAX_AGE_MS = 5000;  // UX §8: queued utterances older than 5 s are dropped
 const MIN_GAP_MS = { error: 10000 };                      // UX §8: error sound at most once per 10 s
 const HIGH_PRIORITY = new Set(['lap', 'goal', 'week']);   // speech a new utterance never interrupts
+// 3.15: the cues whose buzz confirms the rider's own tap (CueEngine's TAP_HAPTIC: a tapped connect, a manual pause or
+// resume; only then do they carry one): it stays the page's own, touch feedback, as every tap's (tapBuzz)
+const TAP_CUES = new Set(['connected', 'pause', 'resume']);
 const MAX_PATTERN = 99;          // Chrome's vibration-pattern length limit
 
 function tone(f, at, on, { rel = RELEASE_MS, gain = GAIN, type = 'sine' } = {}) {
@@ -260,6 +266,7 @@ export class SpeechQueue {
 
 let getSettings = null;
 let inited = false;
+let buzzer = null;   // 3.15: the Android app's own vibration for vibrate() (setBuzzer), null in a browser
 let speechPrimed = false;
 let queue = null;
 const audio = { ctx: null, out: null, idle: 0 };
@@ -418,15 +425,54 @@ export function play(kind, { force = false, lateMs = LATE_SOUND_MS } = {}) {
 }
 
 /**
- * Vibrate (guarded: unsupported, before the first tap, or invalid patterns do nothing).
+ * 3.15 (app 1.4.0): give vibrate() the Android app's own vibration, which Android counts as a notification's. The
+ * page's own counts as touch feedback, and a phone may have that off: the rider's Pixel drops every one, cues and
+ * alerts included. Null: the page's own again.
+ * @param {((pattern: number[]) => unknown)|null} fn
+ */
+export function setBuzzer(fn) {
+  buzzer = typeof fn === 'function' ? fn : null;
+}
+
+/** Whether vibrate() buzzes as the app's own (3.15: an alert then counts its vibration as heard, alerts.js). */
+export function hasBuzzer() {
+  return buzzer !== null;
+}
+
+/**
+ * A cue's, an alert's or an event's buzz (guarded: invalid patterns, or a browser without it or before the first tap,
+ * do nothing). In the Android app 1.4.0 it is the app's own (setBuzzer), so it buzzes with touch feedback off too.
  * @param {number|number[]} pattern ms, or [on, off, on, …]
  * @param {{ force?: boolean }} [opts] force: ignore settings.feedback.haptics
- * @returns {boolean} whether the browser accepted the pattern
+ * @returns {boolean} whether the browser (or the app) took the pattern
  */
 export function vibrate(pattern, { force = false } = {}) {
   const p = normalizePattern(pattern);
+  if (p === null || !gate('haptics', force)) return false;
+  if (!buzzer) return pageVibrate(p);
+  try {
+    buzzer(Array.isArray(p) ? p : [p]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * 3.15: a touch's confirmation (10–40 ms), the page's own vibration on both sides: Android counts it as touch
+ * feedback, so it follows the phone's touch-vibration setting, as a tap's buzz should.
+ * @param {number|number[]} pattern
+ * @param {{ force?: boolean }} [opts]
+ * @returns {boolean}
+ */
+export function tapBuzz(pattern, { force = false } = {}) {
+  const p = normalizePattern(pattern);
+  return p !== null && gate('haptics', force) && pageVibrate(p);
+}
+
+function pageVibrate(p) {
   const nav = globalThis.navigator;
-  if (p === null || !gate('haptics', force) || typeof nav?.vibrate !== 'function') return false;
+  if (typeof nav?.vibrate !== 'function') return false;
   if (nav.userActivation && !nav.userActivation.hasBeenActive) return false;   // Chrome blocks it anyway
   try {
     return nav.vibrate(p) === true;
@@ -468,7 +514,7 @@ export function handleCue(cue, settings) {
   }
   const plan = cueActions(cue, s, { hidden: pageHidden() });
   if (plan.sound) play(plan.sound, { force: true });
-  if (plan.haptic !== null) vibrate(plan.haptic, { force: true });
+  if (plan.haptic !== null) (TAP_CUES.has(cue.kind) ? tapBuzz : vibrate)(plan.haptic, { force: true });
   if (plan.speech) speakCue(plan.speech);
   return plan;
 }

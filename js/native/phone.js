@@ -1,11 +1,15 @@
 // The Android app's home-screen widget and its workout reminders, web half (ARCHITECTURE §11.7). The widget shows this
 // week's minutes against the weekly goal — the Train page's own numbers (weekProgress), sent to the app whenever they
-// may change — and a Start ride button. The reminders are Settings › Goals › Workout reminders: Chrome hands them to a
+// may change — and a Start ride button; from 3.15 (D58) the parts the rider chose (Settings › General › Home-screen
+// widget): the week, strength days, the streak, the next planned workout, the last activity and Start. The reminders are Settings › Goals › Workout reminders: Chrome hands them to a
 // calendar (js/core/calendar.js); the app can also post them itself, with the app closed, on the same days and at the
 // same time. Pure payload builders first; createPhone() talks to the app (a no-op in a browser or an older app).
 
-import { weekProgress } from '../ride/insights.js';
+import { streak, weekProgress } from '../ride/insights.js';
 import { validateReminders } from '../core/settings.js';
+import { cleanRemindText, validateWidget } from '../core/screen-config.js';
+import { fmtInt } from '../core/format.js';
+import { strengthDaysThisWeek, strengthGoalShown } from '../train/strength-week.js';
 
 /** Midnight that starts next Monday, local time: the widget shows 0 from then on until the app sends new numbers. */
 export function nextWeekStart(now) {
@@ -15,21 +19,51 @@ export function nextWeekStart(now) {
   return d.getTime();
 }
 
+/** Midnight that starts the day `days` after the day of `now`, local time. */
+export function dayStart(now, days) {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+}
+
 /**
- * What the widget shows: { minutes, goal, weekEnds, title, goalText, start ('' without the bike: no button), accent }.
+ * What the widget shows: { items, minutes, goal, weekEnds, title, goalText, strength, streak, streakEnds, next,
+ * nextEnds, last, start ('' without the bike or without Start: no button), accent }. 3.15 (D58): `items` are the parts
+ * the rider chose, top to bottom (the app shows those its size fits); a line is '' when it has nothing to say, and a
+ * line with an end (epoch ms) goes once that time has come, should the app not have run since.
  * @param {object[]} records every saved record (any kind; demo records never count)
  * @param {object} settings
- * @param {{ now?: number, t: Function, accent?: string }} opts accent: the solid accent colour ('#RRGGBB')
+ * @param {{ now?: number, t: Function, accent?: string, next?: { text: string, ends: number }|null,
+ *   last?: string }} opts accent: the solid accent colour ('#RRGGBB'); next: the next planned workout's line and
+ *   the midnight that ends its day (phone-extras.js works it out from your plans); last: the last activity's line
  */
-export function widgetWeek(records, settings, { now = Date.now(), t, accent = '' }) {
-  const week = weekProgress(Array.isArray(records) ? records : [], settings?.goals?.weeklyMinutes, now);
+export function widgetWeek(records, settings, { now = Date.now(), t, accent = '', next = null, last = '' }) {
+  const list = Array.isArray(records) ? records : [];
+  const items = validateWidget(settings?.display?.widget);
+  const wants = (k) => items.includes(k);
+  const week = weekProgress(list, settings?.goals?.weeklyMinutes, now);
+  const goalDays = settings?.goals?.strengthDays;
+  const sw = wants('strength') && strengthGoalShown(list, goalDays) ? strengthDaysThisWeek(list, { now, goal: goalDays })
+    : null;
+  const st = wants('streak') ? streak(list, now, { weeklyMinutes: week.goal }) : null;
+  const streakDays = st && st.days > 0 ? st.days : 0;
   return {
+    items,
     minutes: week.minutes,
     goal: week.goal,
     weekEnds: nextWeekStart(now),
     title: t('week.title'),
     goalText: t('widget.goal', { goal: week.goal }),
-    start: settings?.activities?.bike === false ? '' : t('ready.start'),
+    strength: sw ? t(sw.met ? 'week.strength.done' : 'week.strength.line', { days: fmtInt(sw.days), n: fmtInt(sw.goal) })
+      : '',
+    // a streak lasts until the end of the day after its last day: tomorrow's midnight, or the next one's
+    streak: streakDays ? t('streak.days', { n: streakDays }) : '',
+    streakEnds: streakDays ? dayStart(now, st.todayCounted ? 2 : 1) : 0,
+    next: wants('next') && typeof next?.text === 'string' ? next.text : '',
+    nextEnds: wants('next') && Number.isFinite(next?.ends) ? next.ends : 0,
+    last: wants('last') && typeof last === 'string' ? last : '',
+    start: wants('start') && settings?.activities?.bike !== false ? t('ready.start') : '',
     accent: /^#[0-9a-f]{6}$/i.test(String(accent).trim()) ? String(accent).trim() : '',
   };
 }
@@ -39,17 +73,20 @@ export function widgetWeek(records, settings, { now = Date.now(), t, accent = ''
  * @param {unknown} reminders settings.goals.reminders
  * @param {boolean} on the rider asked for reminders on this phone
  * @param {Function} t
+ * @param {unknown} [words] settings.goals.remindText (3.15): the reminder's own words; '' = "Time to move"
  */
-export function reminderAlarm(reminders, on, t) {
+export function reminderAlarm(reminders, on, t, words = '') {
   const r = validateReminders(reminders);
+  const own = cleanRemindText(words);   // 3.15 (D58): the rider's own words, else "Time to move"
   return { on: on === true && r.days.length > 0, days: r.days, time: r.time, title: t('remind.event.title'),
-    text: t('remind.event.alarm') };
+    text: own || t('remind.event.alarm') };
 }
 
 /**
  * @param {{ call: Function, ready: Promise<object> }|null} bridge
  * @returns {{ ready: Promise<void>, has: (feature: string) => boolean, widget: (week: object) => Promise<any>,
- *   remindState: () => Promise<object|null>, remind: (alarm: object) => Promise<object|null> }}
+ *   remindState: () => Promise<object|null>, remind: (alarm: object) => Promise<object|null>,
+ *   buzz: (pattern: number[]) => Promise<any> }}
  */
 export function createPhone(bridge) {
   const features = new Set();
@@ -79,6 +116,15 @@ export function createPhone(bridge) {
       await ready;
       if (!features.has('remind')) return null;
       return bridge.call('remind.set', alarm).catch(quiet('remind.set'));
+    },
+    /**
+     * 3.15 (app 1.4.0): buzz as the app's own vibration (app.vibrate), which Android counts as a notification's, not
+     * as touch feedback like the page's (feedback.js setBuzzer). Null without the feature (an app before 1.4.0).
+     * @param {number[]} pattern ms, [on, off, on, …]
+     */
+    buzz(pattern) {
+      if (!features.has('vibrate')) return Promise.resolve(null);
+      return bridge.call('app.vibrate', { pattern }).catch(quiet('app.vibrate'));
     },
   };
 }
