@@ -2563,7 +2563,7 @@ The Settings tab stays current.
 | | Strength days a week | `.num-stepper` sheet, 0 reads Off (2.1, D38; `goals.strengthDays`); shown once a strength workout exists, whatever the goal, so Off stays reachable | 0–7 | 2 | "Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week." Value `unit.days` or `common.off` |
 | | Workout reminders | sheet "Workout reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | Bike rides | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
-| | Start automatically when I pedal | switch | | on | "After 4 seconds of pedalling Momentum asks what to start, and starts it after 10." (3.14, §7.70) |
+| | Start automatically when I pedal | sheet (3.14.1; a switch before): `.choice` "Ask first" / "Ask, and wait for my tap" / "Start without asking" / "Off", then − / + "Pedalling before the question" (or "Pedalling before it starts") and, for Ask first, "Time to answer before it starts" | 2–30 s; 3–30 s | Ask first, 4 s, 6 s | The row's line says what is set: "Asks after {after} s of pedalling, then starts by itself {wait} s later." The sheet's lead ends "Whatever you choose, the ride begins at your first pedalling second." (§7.70) |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
 | | Ride screen | sheet "Customise ride screen" (§5.7.1) | Automatic · Custom | Automatic | "Choose the numbers on the ride screen. Changes apply to your next ride." Value "Automatic" (`display.layout` null) or "Custom". |
@@ -3557,6 +3557,10 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
   pedalling, home shows "Cooling down? This isn't recorded. Tap Start ride to begin a new ride."
 - Auto-start from any other tab routes to `#/ride` (live) and plays the start cue.
 - Auto-start off: home shows "Ready when you are" and only "Start ride" starts (no countdown).
+- 3.14 (§7.70, D56): the app's recorder asks first instead. After 4 pedalling seconds comes a question; its first
+  choice starts by itself 6 s later. Since 3.14.1 Settings sets both (`ride.autoStartSec`, `ride.autoStartWaitSec`)
+  and can make it wait for a tap or start without asking (`ride.autoStartMode`). The 2-sample rule above stays the rule of a
+  recorder that does not ask (`askFirst: false`, the tests).
 
 ### 7.3 Auto-pause and the short-stop banner (setting `ride.autoPause`, default on)
 - **Trigger:** riding and **3 consecutive stopped samples** → `pause('auto')`. Those 3 samples are removed from the
@@ -6449,6 +6453,8 @@ After Thursday's ride the rider found auto-start too quick ("it restarts as soon
 a plain ride when a bike + circuit + stretching session was planned. With **Start automatically when I pedal** on
 (§5.7), on Ride home, the bike connected and no ride running:
 
+The timings below are the defaults of **Ask first**; since 3.14.1 Settings sets them and the other ways (the last bullet).
+
 - **4 s of pedalling asks.** A bottom sheet (no history entry; first focus on the first choice) titled "Start
   recording?" with "Starts by itself in {n} s if you keep pedalling." counting down (role status; "Starting…" at the
   end). Nothing is recorded yet, nothing is lost: the ride, once it starts, begins at the first pedalling second.
@@ -6468,6 +6474,24 @@ a plain ride when a bike + circuit + stretching session was planned. With **Star
   (`ready.notNowTitle` / `ready.notNowLine`); Start ride still works.
 - The ride screen comes when the ride starts, as before. In the Android app with the screen off nobody answers, so the
   first choice starts after 10 s; the ride then records with the screen off as any ride (§11.5).
+- **Settings › Bike rides › Start automatically when I pedal** (3.14.1, §5.7; a switch until then) opens a sheet. Its lead:
+  "With the bike connected and nothing recording. Whatever you choose, the ride begins at your first pedalling
+  second." Four `.choice` rows, saved at once (`ride.autoStart`, `ride.autoStartMode`):
+  - **Ask first** (the default): all of the above.
+  - **Ask, and wait for my tap** ('tap'): the same sheet, with no countdown and no fill — "Tap what to record. Nothing
+    records until you do." (`auto.subTap`). Nothing starts by itself, so with the screen off nothing records. Stopping
+    still drops the question.
+  - **Start without asking** ('start'): no sheet; the first choice starts at once.
+  - **Off** (`ride.autoStart` false): "Ready when you are"; only Start ride starts.
+
+  Under them, − / + steppers saved as they change:
+  - **Pedalling before the question** ("Pedalling before it starts" for Start without asking): 2–30 s, default 4
+    (`ride.autoStartSec`).
+  - **Time to answer before it starts** (Ask first only): 3–30 s, default 6 (`ride.autoStartWaitSec`).
+
+  The row's line says what is set, e.g. "Asks after 4 s of pedalling, then starts by itself 6 s later."
+  (`set.riding.autoStart.line.*`). The Ready card's line follows the choice (`ready.line` / `ready.lineTap` /
+  `ready.lineStart`). A question keeps the timing it was asked with. The fields sync with the rest of `ride` (D56).
 
 ### 7.71 Add to a session (3.14, ARCHITECTURE §10 D57)
 
@@ -9479,7 +9503,9 @@ row) keep §9.48's words. FR *tu* (« Tapis », « Rameur », « Elliptique », 
 
 ### 9.64 3.14: what pedalling starts, sessions after the fact, tile names
 Keys `auto.*` and `ready.notNow*` (§7.70), `join.*` (§7.71), `tile.mm.<power|hr|cadence|speed>.<mode>` (§7.55, which
-replace the 2.14 tags `tile.mode.*`), `rel.r3140.*`; `ready.line` and `set.riding.autoStart.help` change. FR *tu*
+replace the 2.14 tags `tile.mode.*`), `rel.r3140.*`; `ready.line` and `set.riding.autoStart.help` change. 3.14.1: the
+auto-start settings `set.riding.autoStart.*` (§5.7, §7.70; the help changes again, as the sheet's lead), `ready.lineTap`
+/ `ready.lineStart`, `auto.subTap` and `rel.r3141.1`. FR *tu*
 (« Démarrer l’enregistrement ? », « Pas maintenant », « Ajouter à un enchaînement »), DE *du* („Aufzeichnung
 starten?“, „Jetzt nicht“, „Zu einem Kombi-Training hinzufügen“).
 
@@ -9488,12 +9514,21 @@ starten?“, „Jetzt nicht“, „Zu einem Kombi-Training hinzufügen“).
 | `auto.title` | Start recording? |
 | `auto.sub` | Starts by itself in {n} s if you keep pedalling. |
 | `auto.subNow` | Starting… |
+| `auto.subTap` | Tap what to record. Nothing records until you do. |
 | `auto.ride` / `auto.justRide` | Ride / Just a ride |
 | `auto.today` | Planned for today |
 | `auto.notNow` | Not now |
 | `ready.notNowTitle` / `ready.notNowLine` | Not recording / You chose Not now. Tap Start ride when you want to record. |
 | `ready.line` | Momentum asks what to record, then starts on its own. |
-| `set.riding.autoStart.help` | After 4 seconds of pedalling Momentum asks what to start, and starts it after 10. |
+| `ready.lineTap` / `ready.lineStart` | Momentum asks what to record and waits for your tap. / Recording starts on its own. |
+| `set.riding.autoStart.help` | With the bike connected and nothing recording. Whatever you choose, the ride begins at your first pedalling second. |
+| `set.riding.autoStart.ask` / `.tap` / `.start` / `.off` | Ask first / Ask, and wait for my tap / Start without asking / Off |
+| `set.riding.autoStart.ask.sub` | Big buttons: today's session, a ride… If you keep pedalling, the first one starts by itself. |
+| `set.riding.autoStart.tap.sub` | Nothing records until you tap. With the screen off, nothing starts. |
+| `set.riding.autoStart.start.sub` | What the question would offer first: today's session if it begins on the bike, else a ride. |
+| `set.riding.autoStart.off.sub` | Tap Start ride to record. |
+| `set.riding.autoStart.after` / `.afterStart` / `.wait` | Pedalling before the question / Pedalling before it starts / Time to answer before it starts |
+| `set.riding.autoStart.line.ask` / `.tap` / `.start` / `.off` | Asks after {after} s of pedalling, then starts by itself {wait} s later. / Asks after {after} s of pedalling and waits for your tap. / Starts after {after} s of pedalling, without asking. / Off: tap Start ride to record. |
 | `join.add` / `join.out` | Add to a session… / Take out of the session |
 | `join.title` | Add to a session |
 | `join.sessions` | Sessions within {h} hours |
@@ -9509,6 +9544,7 @@ starten?“, „Jetzt nicht“, „Zu einem Kombi-Training hinzufügen“).
 | `rel.r3140.1` | Pedalling now asks what to record first: the session or workout planned for today, a ride, or another session that starts on the bike — big buttons, nothing to type. Keep pedalling and it starts by itself after 10 seconds, or tap Not now. |
 | `rel.r3140.2` | Add to a session: from a finished activity’s ⋯ menu or its row in Progress, add it to a session done within 6 hours, or make a new session with the activities done around it. Take out of the session undoes it. Both sync. |
 | `rel.r3140.3` | On the ride screen a tile’s label says just what it shows — Speed, Avg speed 30 s, Lap avg speed… — and a tap shows it big for a moment. The workout bar’s steps to come are empty boxes that fill up as you ride. |
+| `rel.r3141.1` | Settings › Bike rides › Start automatically when I pedal: ask first, ask and wait for your tap, or start without asking — and after how many seconds of pedalling. Whatever you choose, the ride begins at your first pedalling second. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

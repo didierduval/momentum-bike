@@ -326,3 +326,40 @@ test('the big buttons are 72 px; the countdown fill sits under the words and sto
   const block = css.slice(css.indexOf('21. WHAT PEDALLING STARTS'));
   assert.doesNotMatch(block, /#[0-9a-f]{3,8}\b/i, 'tokens only');
 });
+
+// ---- 3.14.1 Settings › Bike rides › Start automatically when I pedal (UX §7.70) ---------------------------------------
+
+test('"Start without asking": no sheet — what the question would offer first starts at once, the session\'s part', () => {
+  const plan = validatePlan({ id: 'mp-sam', name: 'Sam', entries: [
+    { id: 'e1', what: { type: 'session', id: 'cm-sam' }, rule: { start: '2026-01-01', freq: 'day', every: 1 } }] });
+  const { r, ctx, f, wired } = asked({ plans: [plan], settings: { ride: { autoStartMode: 'start' } } });
+  r.run(3, PEDAL);
+  assert.equal(r.rec.state, 'idle');
+  r.run(1, PEDAL);
+  assert.equal(f.sheets.length, 0, 'no question');
+  assert.equal(wired.open, false);
+  assert.equal(r.rec.state, 'riding');
+  assert.equal(r.rec.startedAt, T0);
+  assert.equal(ctx.combo.cursor.def.id, 'cm-sam', 'the planned session');
+  assert.equal(r.rec.goal.value, 3600, 'its bike part\'s goal');
+  assert.equal(ctx.combo.tag({ id: 'r1', startedAt: r.rec.startedAt }).index, 0, 'the ride is its first part');
+});
+
+test('"Ask, and wait for my tap": no countdown and no fill; nothing starts by itself; a tap starts it from the first second', () => {
+  const { r, f, wired } = asked({ settings: { ride: { autoStartMode: 'tap', autoStartSec: 6 } } });
+  r.run(5, PEDAL);
+  assert.equal(f.sheets.length, 0);
+  r.run(1, PEDAL);
+  const [s] = f.sheets;
+  assert.equal(s.body[0].textContent, 'Tap what to record. Nothing records until you do.');
+  const first = f.buttons(s)[0];
+  assert.ok(!first.kids.some((k) => k.props?.class === 'as-choice__fill'), 'no fill: it does not start by itself');
+  r.run(60, PEDAL);
+  assert.equal(r.rec.state, 'idle', 'a minute later: still waiting');
+  assert.equal(s.closed, null, 'the question stays while the pedals turn');
+  assert.equal(wired.open, true);
+  f.tap(s, 'ride');
+  assert.equal(r.rec.state, 'riding');
+  assert.equal(r.rec.startedAt, T0);
+  assert.equal(s.closed, 'done');
+});

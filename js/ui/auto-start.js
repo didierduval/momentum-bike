@@ -9,11 +9,15 @@
 // rider's other sessions that start on the bike (at most 2) and Not now (nothing until the pedals rest 10 s; Start ride
 // still works) are there too, and closing the sheet is Not now. Whatever the choice, the ride begins at the first
 // pedalling second. In the Android app with the screen off nobody sees the question: the ride starts after 10 s as
-// planned and the live notification follows it. Browser module: nothing runs at import time; app.js wires it.
+// planned and the live notification follows it. Since 3.14.1 Settings › Bike rides sets how (settings.ride, autoStartPlan): the
+// seconds before the question and to answer it; "Ask, and wait for my tap" (no countdown, nothing starts by itself)
+// and "Start without asking" (no sheet: the first choice starts at once). Browser module: nothing runs at import time;
+// app.js wires it.
 
 import * as dom from './dom.js';
 import { goalText, t } from './strings.js';
 import { dayKeyOf } from '../core/activity.js';
+import { autoStartPlan } from '../core/settings.js';
 import { runDef } from '../core/combo.js';
 import { itemDone, itemsOn } from '../core/my-plans.js';
 import { workoutGoal } from '../core/workouts.js';
@@ -23,6 +27,18 @@ import { itemName, planLookups, plansOf } from './up-next.js';
 
 /** At most this many other sessions are offered. */
 export const MORE_SESSIONS = 2;
+
+/**
+ * 3.14.1 Settings › Bike rides › Start automatically when I pedal: the row's line, what is set ("Asks after 4 s of pedalling,
+ * then starts by itself 6 s later.").
+ * @param {unknown} ride settings.ride
+ * @returns {string}
+ */
+export function autoStartLine(ride) {
+  const plan = autoStartPlan(ride);
+  if (!plan.on) return t('set.riding.autoStart.line.off');
+  return t(`set.riding.autoStart.line.${plan.mode}`, { after: plan.afterSec, wait: plan.waitSec });
+}
 
 const isFree = (goal) => !goal || goal.type === 'free' || !(Number(goal.value) > 0);
 const itemGoal = (item) => (item.type === 'ride' ? { type: 'time', value: item.sec, zone: null } : workoutGoal(item.workout));
@@ -181,11 +197,15 @@ export function wireAutoStart(ctx, { recorder, records = () => [], unlock = () =
 
   const left = (a) => Math.max(0, Math.ceil((a.dueAt - now()) / 1000));
   const paint = (a) => {
+    if (a.dueAt === null) {   // it waits for a tap: no countdown
+      a.sub.textContent = t('auto.subTap');
+      return;
+    }
     const n = left(a);
     a.sub.textContent = n > 0 ? t('auto.sub', { n }) : t('auto.subNow');
   };
 
-  const open = ({ since, dueAt }) => {
+  const open = ({ since, dueAt = null, mode = 'ask' }) => {
     finish();
     let choices;
     try {
@@ -199,6 +219,7 @@ export function wireAutoStart(ctx, { recorder, records = () => [], unlock = () =
     }
     const a = { since, dueAt, ...choices, chosen: false, closing: false, close: null, timer: 0 };
     ask = a;
+    if (mode === 'start') return;   // "Start without asking": no sheet — 'autostart-due' follows at once
     const button = (choice, primary) => {
       const w = choiceWords(ctx, choice, { primary });
       return ui.h('button', { class: ['btn', 'btn--block', 'as-choice', primary && 'btn--primary as-choice--first'],
@@ -209,9 +230,11 @@ export function wireAutoStart(ctx, { recorder, records = () => [], unlock = () =
         w.meta && ui.h('span', { class: 'as-choice__meta' }, w.meta)));
     };
     const first = button(a.first, true);
-    a.fill = ui.h('span', { class: 'as-choice__fill', 'aria-hidden': 'true' });
-    first.prepend(a.fill);
-    a.fill.style.setProperty('--as-ms', `${Math.max(0, dueAt - now())}ms`);
+    if (dueAt !== null) {   // the button fills up until it starts by itself; waiting for a tap, it does not
+      a.fill = ui.h('span', { class: 'as-choice__fill', 'aria-hidden': 'true' });
+      first.prepend(a.fill);
+      a.fill.style.setProperty('--as-ms', `${Math.max(0, dueAt - now())}ms`);
+    }
     a.sub = ui.h('p', { class: 'as__sub', role: 'status' });
     paint(a);
     const body = [
@@ -226,17 +249,18 @@ export function wireAutoStart(ctx, { recorder, records = () => [], unlock = () =
         if (reason === 'replaced') return;   // another sheet over it: the question goes on, and the ride starts
         notNow();   // swiped away, Back, Esc, the scrim: no ride
       } });
-    a.timer = setInterval(() => paint(a), 250);
+    if (dueAt !== null) a.timer = setInterval(() => paint(a), 250);
   };
 
   recorder.on('autostart-ask', (p) => {
     try {
       open(p ?? {});
     } catch (err) {
-      console.warn('[auto-start] sheet', err);   // no sheet: it still starts as planned after 10 s
+      console.warn('[auto-start] sheet', err);   // no sheet: it still starts as planned (unless it waits for a tap)
     }
   });
-  // no tap within 10 s: the first choice — made while the recorder is still idle, so a session's part is this ride
+  // no tap in time (or "Start without asking"): the first choice — made while the recorder is still idle, so a
+  // session's part is this ride
   recorder.on('autostart-due', () => {
     const a = ask;
     if (!a || a.chosen) return;

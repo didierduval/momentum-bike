@@ -322,7 +322,7 @@ class RideRecorder extends Emitter {
   snapshot() → object; static restore(obj, opts) → RideRecorder   // crash recovery
 }
 // events: 'state' ({state, reason}), 'sample' ({index, stats}), 'lap' (lap),
-//         'autostart', 'autopause', 'autoresume'; 3.14 (D56): 'autostart-ask' ({since, dueAt}),
+//         'autostart', 'autopause', 'autoresume'; 3.14 (D56): 'autostart-ask' ({since, dueAt, mode}),
 //         'autostart-due' ({since}), 'autostart-drop' ({reason})
 ```
 Rules:
@@ -330,7 +330,8 @@ Rules:
 - Auto-start (setting): idle + bike connected + cadence > 0 or power > 0 → `start()` (2 s; `askFirst: false`). 3.14
   (D56, the app's recorder): after 4 s it asks ('autostart-ask'), after 10 s it is due ('autostart-due') and starts
   from the first pedalling second; 3 s still drops the question; Not now (`cancelAutoStart`) holds it off as the end
-  of a ride does (`stats().notNow`).
+  of a ride does (`stats().notNow`). Since 3.14.1 the seconds and the mode come from settings.ride (`autoStartPlan`): 2–30 s
+  before the question, 3–30 s to answer; 'tap' is never due, 'start' is due at once.
 - Auto-pause (setting): riding + cadence = 0 and power = 0 (speed ≤ 1 km/h) for 3 s → pause('auto');
   paused('auto' or 'disconnect') + pedalling → resume. Manual pause needs manual resume.
 - Distance: speed source (settings.bike.speedSource) `bike` → device distance counter deltas
@@ -1668,7 +1669,20 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   Escape all mean Not now. The ride screen comes when it starts ('autostart' → #/ride, as before). **The Android app**
   needs nothing new: the question is the page's, and the ride it starts is a ride as any, so the screen-off recording
   (§11.5) and the live notification take it from 'state' riding; with the screen off and no one to answer, the
-  question starts the first choice after 10 s as the 2-s rule would have. UX §7.70, §9.64.
+  question starts the first choice after 10 s as the 2-s rule would have.
+
+  **The settings (3.14.1)** came after the rider asked to make it configurable. Settings › Bike rides › Start automatically
+  when I pedal became a sheet; it was a switch. It holds three fields of `ride` next to `autoStart`:
+  - `autoStartMode`: 'ask' (the above), 'tap' (the question, never due: nothing starts by itself, nor with the screen
+    off) or 'start' (due at once: no sheet, the first choice starts);
+  - `autoStartSec`: 2–30 s of pedalling before the question, default 4;
+  - `autoStartWaitSec`: 3–30 s to answer, default 6.
+
+  `autoStartPlan(ride)` (js/core/settings.js) reads them for the recorder, the sheet, the row's line and the Ready
+  card. The recorder reads them when it asks and keeps them for that question; 'autostart-ask' says the mode, and
+  dueAt is null for 'tap'. It keeps the last 30 ticks (`LIMITS.autoStartSec.max`), so the ride still begins at the
+  first pedalling second. The fields sync as any field of `ride` (§12.3); `askAfterSamples` and `askWaitSec` stay the
+  rules' defaults. UX §7.70, §9.64.
 - **D57 Activities combined into a session after the fact (3.14).** The rider rode, then did a circuit and stretches
   recorded as a session of two, and wanted the ride in that session. A record's session is its `combo` link {id, index,
   count, name, sid?} (2.4.2), so combining is writing links: js/core/combo.js (pure) `joinOptions(records, record)` —

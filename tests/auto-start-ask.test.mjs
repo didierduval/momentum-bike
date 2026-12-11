@@ -25,7 +25,7 @@ test('4 pedalling seconds ask; 10 start the ride at the first one, every second 
   assert.deepEqual(r.types(), [], 'three seconds: nothing yet');
   r.run(1, PEDAL);
   assert.deepEqual(r.types(), ['autostart-ask']);
-  assert.deepEqual(r.of('autostart-ask'), [{ since: T0, dueAt: T0 + 10_000 }]);
+  assert.deepEqual(r.of('autostart-ask'), [{ since: T0, dueAt: T0 + 10_000, mode: 'ask' }]);
   assert.equal(r.rec.state, 'idle', 'asking is not riding');
   assert.deepEqual(r.rec.autoStartPending, { since: T0, dueAt: T0 + 10_000, due: false });
   assert.deepEqual(r.rec.stats().autoStartPending, r.rec.autoStartPending);
@@ -63,7 +63,7 @@ test('a short stop keeps the question; 3 stopped seconds drop it, and pedalling 
   assert.equal(s.rec.state, 'idle');
   s.clear();
   s.run(4, PEDAL);
-  assert.deepEqual(s.of('autostart-ask'), [{ since: T0 + 18_000, dueAt: T0 + 28_000 }], 'asked again');
+  assert.deepEqual(s.of('autostart-ask'), [{ since: T0 + 18_000, dueAt: T0 + 28_000, mode: 'ask' }], 'asked again');
   s.run(6, PEDAL);
   assert.equal(s.rec.startedAt, T0 + 18_000);
 });
@@ -208,4 +208,69 @@ test('a frozen page catching up records the same ride, also when the pedals stop
   const before = ridden(plans['stop before due'], 60, 30_000).r;
   assert.deepEqual(before.of('autostart-drop'), [{ reason: 'stopped' }]);
   assert.equal(before.rec.startedAt, T0 + 9_000, 'asked again once the pedals turned again');
+});
+
+// ---- 3.14.1 Settings › Bike rides › Start automatically when I pedal: how and when (UX §7.70) --------------------------
+
+test('settings: the question after autoStartSec pedalling seconds, due autoStartWaitSec later — from the first one', () => {
+  const r = asking({ settings: { ride: { autoStartSec: 8, autoStartWaitSec: 12 } } });
+  r.run(7, PEDAL);
+  assert.deepEqual(r.types(), [], 'seven seconds: nothing yet');
+  r.run(1, PEDAL);
+  assert.deepEqual(r.of('autostart-ask'), [{ since: T0, dueAt: T0 + 20_000, mode: 'ask' }]);
+  r.run(11, PEDAL);
+  assert.equal(r.rec.state, 'idle', '19 seconds: still asking');
+  r.run(1, PEDAL);
+  assert.equal(r.rec.state, 'riding');
+  assert.equal(r.rec.startedAt, T0);
+  assert.deepEqual(r.rec.streams.t, range(20), 'every second since the first one kept');
+});
+
+test('settings: "Ask, and wait for my tap" is never due — a tap starts it at the first second; stopping drops it', () => {
+  const r = asking({ settings: { ride: { autoStartMode: 'tap' } } });
+  r.run(4, PEDAL);
+  assert.deepEqual(r.of('autostart-ask'), [{ since: T0, dueAt: null, mode: 'tap' }]);
+  assert.deepEqual(r.rec.autoStartPending, { since: T0, dueAt: null, due: false });
+  r.run(116, PEDAL);
+  assert.equal(r.rec.state, 'idle', 'two minutes of pedalling: still waiting');
+  assert.equal(r.of('autostart-due').length, 0);
+  assert.equal(r.rec.confirmAutoStart(), true, 'the tap');
+  assert.equal(r.rec.startedAt, T0);
+  assert.deepEqual(r.rec.streams.t.slice(0, 120), range(120), 'the two minutes are the ride');
+
+  const s = asking({ settings: { ride: { autoStartMode: 'tap' } } });
+  s.run(10, PEDAL);
+  s.run(3, STOP);
+  assert.deepEqual(s.of('autostart-drop'), [{ reason: 'stopped' }]);
+  assert.equal(s.rec.state, 'idle');
+});
+
+test('settings: "Start without asking" — asked and due in the same second; with no listener it starts as it is', () => {
+  const r = asking({ settings: { ride: { autoStartMode: 'start', autoStartSec: 3 } } });
+  r.run(2, PEDAL);
+  assert.deepEqual(r.types(), []);
+  r.run(1, PEDAL);
+  assert.deepEqual(r.types(), ['autostart-ask', 'autostart-due', 'state', 'autostart']);
+  assert.deepEqual(r.of('autostart-ask'), [{ since: T0, dueAt: T0 + 3_000, mode: 'start' }]);
+  assert.equal(r.rec.startedAt, T0);
+  assert.deepEqual(r.rec.streams.t, range(3));
+});
+
+test('settings: 30 s before the start still keeps the first pedalling second', () => {
+  const r = asking({ settings: { ride: { autoStartMode: 'start', autoStartSec: 30 } } });
+  r.run(29, PEDAL);
+  assert.equal(r.rec.state, 'idle');
+  r.run(1, PEDAL);
+  assert.equal(r.rec.state, 'riding');
+  assert.equal(r.rec.startedAt, T0);
+  assert.deepEqual(r.rec.streams.t, range(30));
+});
+
+test('settings: a question keeps the timing it was asked with', () => {
+  const r = asking();
+  r.run(4, PEDAL);
+  r.patch({ ride: { autoStartWaitSec: 30, autoStartMode: 'tap' } });
+  r.run(6, PEDAL);
+  assert.equal(r.rec.state, 'riding', 'due 10 s after the first second, as it was asked');
+  assert.equal(r.rec.startedAt, T0);
 });

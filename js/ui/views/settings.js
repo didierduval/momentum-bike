@@ -26,9 +26,10 @@ import { syncStatusText } from '../account.js';   // 3.10 Settings › Account (
 import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, lbToKg } from '../../core/format.js';
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
-  ACCENT_KEY, LIMITS, OPTIONS, THEME_KEY, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource, ageOn,
-  mergeSettings,
+  ACCENT_KEY, AUTO_START_MODES, LIMITS, OPTIONS, THEME_KEY, autoStartPlan, effectiveFtp, effectiveHrZoneMethod,
+  effectiveMaxHr, maxHrSource, ageOn, mergeSettings,
 } from '../../core/settings.js';
+import { autoStartLine } from '../auto-start.js';   // 3.14.1 (D56): Bike rides › Start automatically when I pedal
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
 import { eftp, estimatePower, isDemoRide, recomputeRide, suggestFtp } from '../../ride/metrics.js';
 import {
@@ -1405,6 +1406,53 @@ function createSettings(root, ctx, params, deps) {
     await save({ bike: { lastId: null, lastName: null } });
   };
 
+  /**
+   * 3.14.1 (D56, UX §7.70) Bike rides › Start automatically when I pedal: Ask first · Ask, and wait for my tap · Start
+   * without asking · Off (`.choice` rows, saved at once), then the pedalling seconds before the question — or the
+   * start — and, for Ask first, the seconds to answer (steppers, saved as they change).
+   */
+  const openAutoStartSheet = () => {
+    const ride = S().ride;
+    const plan = autoStartPlan(ride);
+    const stepperField = (labelKey, value, limits, saveSec) => {
+      const saver = debounced(saveSec);
+      const label = h('span', { class: 'field__label', id: uid('as') }, t(labelKey));
+      const stepper = numStepper({ value, ...limits, unit: 's', labelledBy: label.id, onChange: (v) => saver.push(v) });
+      return { el: h('div', { class: 'field as-set__field' }, label, stepper.el), label, stepper, saver };
+    };
+    const after = stepperField('set.riding.autoStart.after', plan.afterSec, LIMITS.autoStartSec,
+      (v) => save({ ride: { autoStartSec: v } }));
+    const wait = stepperField('set.riding.autoStart.wait', ride.autoStartWaitSec, LIMITS.autoStartWaitSec,
+      (v) => save({ ride: { autoStartWaitSec: v } }));
+    const show = (v) => {
+      after.el.hidden = v === 'off';
+      wait.el.hidden = v !== 'ask';
+      setText(after.label, t(v === 'start' ? 'set.riding.autoStart.afterStart' : 'set.riding.autoStart.after'));
+    };
+    const value = plan.on ? plan.mode : 'off';
+    const choices = choiceGroup({
+      label: t('set.riding.autoStart'), value,
+      options: [...AUTO_START_MODES, 'off'].map((v) => ({ value: v, title: t(`set.riding.autoStart.${v}`),
+        sub: t(`set.riding.autoStart.${v}.sub`) })),
+      onPick: (v) => {
+        show(v);
+        save({ ride: v === 'off' ? { autoStart: false } : { autoStart: true, autoStartMode: v } });
+      },
+    });
+    show(value);
+    openSheet([h('p', { class: 'sheet__lead' }, t('set.riding.autoStart.help')),
+      h('div', { class: 'stack as-set' }, choices.el, after.el, wait.el)], {
+      title: t('set.riding.autoStart'),
+      onClose: () => {
+        for (const f of [after, wait]) {
+          f.stepper.commit();
+          f.saver.flush();
+          f.stepper.destroy();
+        }
+      },
+    });
+  };
+
   const openAutoLapSheet = () => {
     const units = S().units;
     openListSheet({
@@ -2162,8 +2210,9 @@ function createSettings(root, ctx, params, deps) {
     // 2.3.1 (H3): off = Momentum for workouts only (no Ride tab, no bike at launch)
     useBike: () => switchRow({ render: () => ({ title: t('set.nobike.row'), sub: t('set.nobike.row.help'),
       checked: S().activities?.bike !== false }), onToggle: (on) => save({ activities: { bike: on } }) }),
-    autoStart: () => switchRow({ render: () => ({ title: t('set.riding.autoStart'), sub: t('set.riding.autoStart.help'),
-      checked: S().ride.autoStart }), onToggle: (on) => save({ ride: { autoStart: on } }) }),
+    // 3.14.1 (D56): a sheet — how pedalling starts a ride, and after how many seconds; the line says what is set
+    autoStart: () => navRow({ onClick: openAutoStartSheet, render: () => ({ title: t('set.riding.autoStart'),
+      sub: autoStartLine(S().ride) }) }),
     autoPause: () => switchRow({ render: () => ({ title: t('set.riding.autoPause'), sub: t('set.riding.autoPause.help'),
       checked: S().ride.autoPause }), onToggle: (on) => save({ ride: { autoPause: on } }) }),
     autoLap: () => navRow({ onClick: openAutoLapSheet, render: () => ({ title: t('set.riding.autoLap'),

@@ -10,7 +10,7 @@ import { rideName } from '../core/format.js';
 import { LAP_TRIGGERS, cleanLapRule, nextLapRule } from '../core/lap-rule.js';   // 2.14.1 a ride's own laps
 import { lapSplits } from './lap-edit.js';   // 2.15.0 re-split the laps so far
 import {
-  DEFAULT_SETTINGS, ageOn, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
+  DEFAULT_SETTINGS, LIMITS, ageOn, autoStartPlan, effectiveFtp, effectiveHrZoneMethod, effectiveMaxHr, maxHrSource,
 } from '../core/settings.js';
 import {
   POWER_MODEL_ID, cadenceSpeedKmh, createZoneTracker, estimatePower, goalProgress, hrTargetBand, hrZones,
@@ -77,8 +77,9 @@ export const SNAPSHOT_KIND = 'momentum-ride';
 export const SNAPSHOT_VERSION = 1;
 
 const R = RECORDER_RULES;
-/** Ticks kept for a back-fill: auto-start (2), auto-resume (2), 3.14 the start asked about (its first 4). */
-const RECENT_TICKS = Math.max(R.autoStartSamples, R.autoResumeSamples, R.askAfterSamples);
+/** Ticks kept for a back-fill: auto-start (2), auto-resume (2), 3.14 the start asked about (its first 4; since
+ *  3.14.1 as many as Settings › Bike rides sets: up to 30). */
+const RECENT_TICKS = Math.max(R.autoStartSamples, R.autoResumeSamples, R.askAfterSamples, LIMITS.autoStartSec.max);
 const PAUSE_REASONS = ['manual', 'auto', 'disconnect'];
 const PAUSE_RANK = Object.freeze({ auto: 1, disconnect: 2, manual: 3 });   // a pause only gets stronger
 const GOAL_TYPES = ['free', 'time', 'distance', 'kcal', 'zone', 'workout'];
@@ -476,10 +477,11 @@ function rideFromSnapshot(s, now) {
  * at } (a step starts: the knob level is set to its level; a lap of the workout carries `workout: true`) ·
  * 'workout-done' { count, totalSec, at }.
  * 3.14 (D56), a recorder that asks first (the default; `askFirst: false` starts after autoStartSamples as before):
- * 'autostart-ask' { since, dueAt } (4 pedalling seconds: what should start? the app asks) · 'autostart-due' { since }
- * (6 more seconds: a listener may now start what the rider meant — a session's goal, then confirmAutoStart() — inside
- * that same delivery; when none does, the ride starts as it is right after) · 'autostart-drop' { reason: 'stopped' |
- * 'blocked' | 'disconnect' | 'cancel' } (the question went away: no ride).
+ * 'autostart-ask' { since, dueAt, mode } (4 pedalling seconds, or settings.ride.autoStartSec: what should start? the
+ * app asks; dueAt null when it waits for a tap) · 'autostart-due' { since } (6 more seconds, or autoStartWaitSec; at
+ * once with mode 'start', never with 'tap': a listener may now start what the rider meant — a session's goal, then
+ * confirmAutoStart() — inside that same delivery; when none does, the ride starts as it is right after) ·
+ * 'autostart-drop' { reason: 'stopped' | 'blocked' | 'disconnect' | 'cancel' } (the question went away: no ride).
  */
 export class RideRecorder extends Emitter {
   #now;
@@ -496,9 +498,9 @@ export class RideRecorder extends Emitter {
   #lastBikeAt = null;
   #cursor;                            // epoch ms: start of the next tick to process
   #ring = [];                         // displayed power of the last 30 ticks
-  #recent = [];                       // the last 4 ticks (auto-start / auto-resume / asked-start back-fill)
+  #recent = [];                       // the last 30 ticks (auto-start / auto-resume / asked-start back-fill)
   #askFirst = true;                   // 3.14 (D56): ask before an automatic start
-  #ask = null;                        // 3.14: the start being asked about: { since, ticks (back-fill), due }
+  #ask = null;                        // 3.14: the start being asked about: { since, ticks (back-fill), due, after, wait }
   #pedalStreak = 0;
   #stopStreak = 0;
   #pedalling = false;
@@ -583,11 +585,12 @@ export class RideRecorder extends Emitter {
 
   /**
    * 3.14 (D56): the start being asked about — { since (its first pedalling second, the ride's t0), dueAt (when it
-   * starts by itself if the pedalling goes on), due } — or null.
+   * starts by itself if the pedalling goes on; null when it waits for a tap), due } — or null.
    */
   get autoStartPending() {
     const a = this.#ask;
-    return a ? { since: a.since, dueAt: a.since + (R.askAfterSamples + R.askWaitSec) * R.tickMs, due: a.due } : null;
+    if (!a) return null;
+    return { since: a.since, dueAt: Number.isFinite(a.wait) ? a.since + (a.after + a.wait) * R.tickMs : null, due: a.due };
   }
 
   /** Instantaneous values (stale: power / cadence / speed 0, heart rate null). */
@@ -1403,17 +1406,32 @@ export class RideRecorder extends Emitter {
       for (const tick of backfill) this.#commit(tick);
       return;
     }
-    if (this.#pedalStreak < R.askAfterSamples || !this.#canAutoStart()) return;
-    const ticks = this.#recent.slice(-R.askAfterSamples);
-    this.#ask = { since: ticks[0].s, ticks, due: false };
+    const plan = this.#askPlan();
+    if (this.#pedalStreak < plan.after || !this.#canAutoStart()) return;
+    const ticks = this.#recent.slice(-plan.after);
+    this.#ask = { since: ticks[0].s, ticks, due: false, after: plan.after, wait: plan.wait };
     const { since, dueAt } = this.autoStartPending;
-    this.#fire('autostart-ask', { since, dueAt });
+    this.#fire('autostart-ask', { since, dueAt, mode: plan.mode });
+    if (plan.wait === 0) {   // 'start': no question, the first choice now (the listener chooses it, else #flush)
+      this.#ask.due = true;
+      this.#fire('autostart-due', { since });
+    }
+  }
+
+  /**
+   * 3.14.1 (D56): the timing of a question, read from Settings › Bike rides when it is asked (a question keeps its own):
+   * the pedalling seconds before it (`after`, ≤ the ticks kept) and the seconds to answer (`wait`: 0 starts at once,
+   * Infinity waits for a tap).
+   */
+  #askPlan() {
+    const plan = autoStartPlan(this.#settings().ride);
+    return { mode: plan.mode, after: Math.min(plan.afterSec, RECENT_TICKS), wait: plan.waitSec };
   }
 
   /**
    * 3.14 (D56): a second of the start asked about — kept for the back-fill. Auto-start switched off, blocked or
-   * locked out drops it; so do 3 stopped seconds before it is due. Due after 6 seconds more: 'autostart-due', and
-   * #flush starts it unless a listener did. Seconds after it was due reach here only in a burst (a frozen page
+   * locked out drops it; so do 3 stopped seconds before it is due. Due after the seconds to answer (6, or Settings ›
+   * Riding's; never when it waits for a tap): 'autostart-due', and #flush starts it unless a listener did. Seconds after it was due reach here only in a burst (a frozen page
    * catching up, the events not delivered yet): they are kept too, and a third stopped one starts the ride as it is
    * right then — that second pauses it, as it would have paused the ride begun on time.
    */
@@ -1432,7 +1450,7 @@ export class RideRecorder extends Emitter {
       this.#dropAsk('stopped');
       return;
     }
-    if (ask.ticks.length >= R.askAfterSamples + R.askWaitSec) {
+    if (ask.ticks.length >= ask.after + ask.wait) {   // never when it waits for a tap (Infinity)
       ask.due = true;
       this.#fire('autostart-due', { since: ask.since });
     }

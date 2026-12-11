@@ -67,7 +67,10 @@ export const DEFAULT_SETTINGS = deepFreeze({
     weighIn: { days: [], time: '07:30' },
   },
   // 2.10.0: lapRace 'off' | 'last' | 'fastest' — the lap in progress races the last or the fastest lap of the ride
-  ride: { autoStart: true, autoPause: true, autoLapKm: 0, autoLapMin: 0, autoLock: false, lapRace: 'off', lapNext: null, raceView: 'track' },
+  // 3.14.1 (D56): how pedalling starts a ride — autoStartMode 'ask' | 'tap' | 'start', after autoStartSec pedalling
+  // seconds; 'ask' starts by itself autoStartWaitSec later (autoStartPlan)
+  ride: { autoStart: true, autoStartMode: 'ask', autoStartSec: 4, autoStartWaitSec: 6, autoPause: true, autoLapKm: 0,
+    autoLapMin: 0, autoLock: false, lapRace: 'off', lapNext: null, raceView: 'track' },
   // 1.3 guided workouts (UX §7.24): beat — the optional pedalling beat at a step's target cadence (the workout panel)
   feedback: { sounds: true, haptics: true, voice: false, voiceEvery: '5min', beat: false },
   // 1.1 interval alerts (ARCHITECTURE §10 D15): distanceM null = 1 km (1 mi in imperial) until the rider picks one
@@ -130,6 +133,10 @@ export const LIMITS = deepFreeze({
   waistCm: { min: 40, max: 200 },                  // weight control (D54): a waist measurement
   weightRateKg: { min: 0.1, max: 1.5 },            // weight control: a goal's pace, kg a week
   restMoveSec: { min: 0, max: 300, step: 15 },
+  // 3.14.1 (D56) Settings › Bike rides › Start automatically when I pedal: whole seconds of pedalling before the question
+  // (or the start), and the time to answer before it starts by itself
+  autoStartSec: { min: 2, max: 30, step: 1 },
+  autoStartWaitSec: { min: 3, max: 30, step: 1 },
 });
 
 /** Ride-goal ranges (CONTRACT_CHANGES §1.3). Distance counts whole km or mi (the rider's units). */
@@ -497,10 +504,40 @@ export const LAP_RACES = Object.freeze(['off', 'last', 'fastest']);
 /** 2.15.0: how a race is drawn (settings.ride.raceView): the running track, two bars, or the gap line. */
 export const RACE_VIEWS = Object.freeze(['track', 'bars', 'gap']);
 
+/**
+ * 3.14.1 (D56, UX §7.70): what pedalling does with nothing recording (settings.ride.autoStartMode) — 'ask' the question,
+ * and the first choice by itself if nobody answers; 'tap' the question, and nothing without a tap; 'start' the first
+ * choice at once, no question.
+ */
+export const AUTO_START_MODES = Object.freeze(['ask', 'tap', 'start']);
+
+/**
+ * 3.14.1 (D56): how pedalling starts a ride, from settings.ride (anything else → the defaults): `on`, the `mode`, the
+ * pedalling seconds before the question or the start (`afterSec`) and the seconds after the question before the
+ * first choice starts by itself (`waitSec`: 0 for 'start', Infinity for 'tap').
+ * @param {unknown} ride
+ * @returns {{ on: boolean, mode: 'ask'|'tap'|'start', afterSec: number, waitSec: number }}
+ */
+export function autoStartPlan(ride) {
+  const r = isPlainObject(ride) ? ride : {};
+  const D = DEFAULT_SETTINGS.ride;
+  const mode = oneOf(r.autoStartMode, AUTO_START_MODES, D.autoStartMode);
+  const wait = stepClampOr(r.autoStartWaitSec, LIMITS.autoStartWaitSec, D.autoStartWaitSec);
+  return {
+    on: r.autoStart !== false,
+    mode,
+    afterSec: stepClampOr(r.autoStartSec, LIMITS.autoStartSec, D.autoStartSec),
+    waitSec: mode === 'start' ? 0 : mode === 'tap' ? Infinity : wait,
+  };
+}
+
 function buildRide(r) {
   const D = DEFAULT_SETTINGS.ride;
   return {
     autoStart: bool(r.autoStart, D.autoStart),
+    autoStartMode: oneOf(r.autoStartMode, AUTO_START_MODES, D.autoStartMode),   // 3.14.1 (D56)
+    autoStartSec: stepClampOr(r.autoStartSec, LIMITS.autoStartSec, D.autoStartSec),
+    autoStartWaitSec: stepClampOr(r.autoStartWaitSec, LIMITS.autoStartWaitSec, D.autoStartWaitSec),
     autoPause: bool(r.autoPause, D.autoPause),
     autoLapKm: listed(r.autoLapKm, LIMITS.autoLapKm, D.autoLapKm),
     autoLapMin: listed(r.autoLapMin, LIMITS.autoLapMin, D.autoLapMin),

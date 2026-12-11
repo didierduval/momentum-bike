@@ -33,6 +33,7 @@ import { baseLapRule, nextLapRule, sameLapRule } from '../../core/lap-rule.js'; 
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { library as bikeLibraryOf } from '../../core/workouts.js';   // 3.0: the "Bike workouts" row's count
 import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the week strip's planned days
+import { autoStartPlan } from '../../core/settings.js';   // 3.14.1 (D56): the Ready line per Settings › Bike rides
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -58,6 +59,18 @@ export const READY_COPY = Object.freeze({
   noData: Object.freeze(['ready.noDataTitle', 'ready.noDataLine']),
   noData30: Object.freeze(['ready.noDataTitle', 'ready.noData30']),
 });
+
+/** 3.14.1 (D56): the "Ready — start pedalling" line per Settings › Bike rides's mode (autoStartPlan). */
+export const READY_LINES = Object.freeze({ ask: 'ready.line', tap: 'ready.lineTap', start: 'ready.lineStart' });
+
+/**
+ * The Ready card's line key: READY_COPY's, or for 'ready' the one of the auto-start mode.
+ * @param {string} variant readyVariant()
+ * @param {string} [mode] autoStartPlan(settings.ride).mode
+ */
+export function readyLineKey(variant, mode = 'ask') {
+  return variant === 'ready' ? READY_LINES[mode] ?? READY_LINES.ask : READY_COPY[variant][1];
+}
 
 // ---- pure helpers ----------------------------------------------------------------------------------------------
 
@@ -773,6 +786,7 @@ function createHome(root, ctx, params) {
         m.variant = readyVariant({ autoStart: settings.ride?.autoStart, lockout: stats.lockout === true,
           notNow: stats.notNow === true, pedalling: stats.pedalling === true,
           dataAgeSec: dataAgeSec(now, bike.lastDataAt, s.connectedAt) });
+        m.mode = autoStartPlan(settings.ride).mode;
         m.coach = s.ui.cmLevel !== true;
         m.strapOn = strapOn;
         m.key = [kind, demo, m.name, m.variant === 'noData30', m.coach, strapOn];
@@ -964,9 +978,8 @@ function createHome(root, ctx, params) {
       setText(r.line, m.asleep ? t('asleep.line') : t('lost.line', { n: Math.max(1, bike.reconnectAttempt) }));
     }
     if (m.kind === 'ready') {
-      const [title, line] = READY_COPY[m.variant];
-      setText(r.title, t(title));
-      setText(r.line, t(line));
+      setText(r.title, t(READY_COPY[m.variant][0]));
+      setText(r.line, t(readyLineKey(m.variant, m.mode)));
       showLive(r.live, liveParts(m.stats, m.power));
       showLevel(levelNow());
     }
