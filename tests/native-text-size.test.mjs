@@ -36,18 +36,21 @@ test('1.3.1: the zoom rule, its limits and the documented examples', () => {
   assert.match(src, /fontScale\.coerceIn\(1f, MAX_SCALE\)/);
   assert.match(src, /Math\.round\(zoom \* density \* 100f\)/, 'setInitialScale counts physical pixels');
   const { zoom, percent } = model(c);
-  // a phone 425 dp wide, upright: 133 %, the zoom Chrome showed the rider's site at; turned: a little over 100 %
-  assert.equal(zoom(1.5, 425, 880).toFixed(3), '1.328');
-  assert.equal(zoom(2, 425, 880).toFixed(3), '1.328', '200 % stops at 320 CSS px wide');
+  // the rider's Pixel, upright (448 × 907 dp of page at a 150 % font, measured 11 Dec): 140 %, 320 CSS px wide;
+  // their Chrome shows 133 %; turned: a little over 100 %
+  assert.equal(zoom(1.5, 448, 907).toFixed(3), '1.400');
+  assert.equal(zoom(2, 448, 907).toFixed(3), '1.400', '200 % stops at 320 CSS px wide');
+  assert.equal(zoom(1.5, 425, 880).toFixed(3), '1.328', 'a narrower phone stops sooner');
   assert.equal(zoom(1.5, 880, 380).toFixed(3), '1.056', 'turned, it stops at 360 CSS px tall');
-  assert.equal(zoom(1.3, 425, 880), 1.3, 'within the limits the zoom is the font size');
+  assert.equal(zoom(1.3, 448, 907), 1.3, 'within the limits the zoom is the font size');
   assert.equal(zoom(2, 800, 1200), 2, 'a tablet takes 200 %');
-  assert.equal(zoom(0.85, 425, 880), 1, 'a smaller font leaves 100 %, as Chrome shows it');
-  assert.equal(zoom(1.5, 240, 135), 1, 'picture-in-picture: 100 %');
+  assert.equal(zoom(0.85, 448, 907), 1, 'a smaller font leaves 100 %, as Chrome shows it');
+  assert.equal(zoom(1.5, 249, 140), 1, 'picture-in-picture (the Pixel\'s Floating numbers window): 100 %');
   assert.equal(zoom(1.5, 0, 0), 1, 'no area yet');
-  assert.equal(zoom(Number.NaN, 425, 880), 1);
+  assert.equal(zoom(Number.NaN, 448, 907), 1);
   assert.equal(percent(1, 2.625), 0, '100 %: the page\'s own scale, as before 1.3.1');
   assert.equal(percent(1.5, 2.625), 394);
+  assert.equal(percent(1.4, 2.25), 315, 'the rider\'s Pixel (density 2.25): setInitialScale(315)');
   assert.equal(percent(1.3, 3), 390);
 });
 

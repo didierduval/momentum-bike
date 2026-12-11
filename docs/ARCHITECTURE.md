@@ -1714,15 +1714,17 @@ reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
   boxes before 1.3.1. The zoom is the font scale from 100 % to 200 %, as far as the page keeps 320 × 360 CSS px of the
   window without its system bars (the keyboard never counts): narrower, the ride screen loses its right column;
   shorter, the power tile loses its zone pill and the workout player its Pause row. A font size under 100 % leaves
-  100 %. On a phone 425 dp wide that is 133 % upright and a little over 100 % turned. `onConfigurationChanged` (the
-  activity stays: `configChanges` has `fontScale` and `density`) applies a change without a reload, so a ride keeps
-  going; turning the phone, split screen and picture-in-picture (100 %) work it out again. What Chrome does (Chromium's
+  100 %. On the rider's Pixel (448 dp wide, font 150 %) that is 140 % upright and a little over 100 % turned.
+  `onConfigurationChanged` (the activity stays: `configChanges` has `fontScale` and `density`) applies a change without
+  a reload, so a ride keeps going; turning the phone, split screen and picture-in-picture (100 %) work it out again.
+  Checked on that Pixel (11 Dec, debug build): the page is 320 × 648 CSS px at scale 1.4, the ride screen and Train
+  fit, and Floating numbers took the same page to 100 % and back to 140 % without a reload. What Chrome does (Chromium's
   source, Dec 2026): its page zoom is its own setting (⋮ › Zoom, Settings › Accessibility › Default zoom), which the
   font size does not set (HostZoomMap's adjustment for the OS font scale ships off); the font size reaches a page only
   through text autosizing, which Momentum's `text-size-adjust: 100%` turns off. The rider's Chrome showed the site at
-  133 %, as the app now does on their phone. Limits: in the page's full screen (Full screen while riding) Blink holds the
-  page scale at 1, so the page shows at 100 % there; canvases (the charts) keep `devicePixelRatio` and are drawn up to
-  the zoom, a little soft.
+  133 %; the app shows it a little bigger there, as far as the 320 CSS px floor allows. Limits: in the page's full
+  screen (Full screen while riding) Blink holds the page scale at 1, so the page shows at 100 % there; canvases (the
+  charts) keep `devicePixelRatio` and are drawn up to the zoom, a little soft.
 - The bridge: `WebViewCompat.addWebMessageListener` puts a `MomentumNative` object into pages of Momentum's origin
   only (debug builds also `http://localhost:5173`, reached on the phone with `adb reverse tcp:5173 tcp:5173` and opened
   with `adb shell am start -n io.github.didierduval.momentum/.MainActivity --es url 'http://localhost:5173/?sw=1'`; `?sw=1` turns the

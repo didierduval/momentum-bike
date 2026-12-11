@@ -6,8 +6,8 @@
 // alone and push the fitted ride numbers out of their boxes (9 Dec), so textZoom stays 100 (MainActivity).
 // The zoom stops where the page would get smaller than 320 × 360 CSS px, the smallest it is laid out for: narrower, the
 // ride screen loses its right column; shorter (a phone turned), the ride's power tile loses its zone pill and the
-// workout player its Pause row. On a phone 425 dp wide that is 133 % upright, the zoom Chrome showed the rider's site at
-// on 11 Dec, and little more than 100 % turned.
+// workout player its Pause row. The rider's Pixel (448 dp wide, font 150 %) gets 140 % upright (measured 11 Dec), a
+// little more than the 133 % their Chrome shows, and a little over 100 % turned.
 package io.github.didierduval.momentum
 
 object PageZoom {
