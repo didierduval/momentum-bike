@@ -9869,9 +9869,12 @@ Settings rows have no leading icons except the hub's nine rows (2.1: each its pa
 - **Gestures:** every gesture has a tap alternative — pages: dots; finish / unlock: dialog; history row
   long-press: the detail ⋯ menu; explanations: keyboard or TalkBack long-press (double-tap and hold).
 - **Motion:** §3.13; nothing flashes more than 3 times per second; no auto-playing animation is longer than 1 s.
-- **Text size:** pages use `rem` (16 px root) and follow Android font scaling up to 200 % without loss (text wraps,
-  rows grow, no essential text truncated; one-line ellipsis only on ride names and the ride sub-line). Ride numerals
-  are container-sized and follow the in-app "Number size" (S / M / L).
+- **Text size:** the whole page zooms, text and layout together: in Chrome by Chrome's zoom (⋮ › Zoom, Settings ›
+  Accessibility), in the Android app (1.3.1) by Android's font size, from 100 % up to where the page keeps
+  320 × 360 CSS px (133 % on a phone 425 dp wide; ARCHITECTURE §11.1). Pages work down to 320 × 360 without loss (text
+  wraps, rows grow, no essential text truncated; one-line ellipsis only on ride names and the ride sub-line). Ride
+  numerals are container-sized, so they stay in their boxes at any zoom, and follow the in-app "Number size"
+  (S / M / L).
 - **Timing:** nothing important lives only in a toast; Undo toasts last 10 s and every deletion asks first.
 - **Language:** `<html lang="en">`; numbers and dates via `Intl`; speech uses a voice matching `lang`.
 - **Forms:** labels are real `<label>`s; hints and errors are tied with `aria-describedby`; errors use icon + text.

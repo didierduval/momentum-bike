@@ -1697,14 +1697,32 @@ reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
 
 - `android/` is a Gradle project (AGP 8.7.3, Kotlin 2.0.21, compileSdk and targetSdk 35, minSdk 26 = Android 8;
   libraries: androidx.webkit and androidx.core; Health Connect's client and Kotlin coroutines for §11.7). One activity, `MainActivity`, shows the live site
-  `https://didierduval.github.io/momentum-bike/` in a WebView, edge to edge, with text at the page's own size like Chrome (`textZoom = 100`: the WebView would
-  otherwise apply Android's font size (up to 200 %) and push the fitted ride numbers out of their boxes): a web release reaches the app at once and
+  `https://didierduval.github.io/momentum-bike/` in a WebView, edge to edge, zoomed by Android's font size (below): a web release reaches the app at once and
   the service worker keeps it working offline (a first launch without internet shows a native Try again). Links to
   other sites open the browser; Back goes back in the page and, on its first page, sends the app to the background
   (a ride keeps going). Momentum links open the app once Android has verified them: that needs
   `https://didierduval.github.io/.well-known/assetlinks.json`, i.e. a user-site repository (not made yet; the file
   is ready in `android/well-known/assetlinks.json`, android/README.md says where it goes; until then Android's app
   settings can turn "Open supported links" on).
+- **Text size (app 1.3.1, `PageZoom.kt`).** Android's font size (Settings › Display › Font size) zooms the whole page,
+  text, icons and gaps together, the way Chrome's page zoom does: `WebView.setInitialScale(zoom × density × 100)` (it
+  counts physical pixels) on a page with `width=device-width` and no wide viewport (WebView's default) lays the page out
+  `zoom` times narrower and shows it `zoom` times bigger (Blink's `PageScaleConstraintsSet::AdjustForAndroidWebViewQuirks`
+  divides the layout width by that initial scale). So media queries, `vw` / `dvh`, `getBoundingClientRect` and the fit
+  rule (UX §4.6) all work in a smaller page of CSS pixels, as in Chrome, and a fitted number stays in its box.
+  `textZoom = 100`: WebView's own text zoom grows the text alone, which pushed the fitted ride numbers out of their
+  boxes before 1.3.1. The zoom is the font scale from 100 % to 200 %, as far as the page keeps 320 × 360 CSS px of the
+  window without its system bars (the keyboard never counts): narrower, the ride screen loses its right column;
+  shorter, the power tile loses its zone pill and the workout player its Pause row. A font size under 100 % leaves
+  100 %. On a phone 425 dp wide that is 133 % upright and a little over 100 % turned. `onConfigurationChanged` (the
+  activity stays: `configChanges` has `fontScale` and `density`) applies a change without a reload, so a ride keeps
+  going; turning the phone, split screen and picture-in-picture (100 %) work it out again. What Chrome does (Chromium's
+  source, Dec 2026): its page zoom is its own setting (⋮ › Zoom, Settings › Accessibility › Default zoom), which the
+  font size does not set (HostZoomMap's adjustment for the OS font scale ships off); the font size reaches a page only
+  through text autosizing, which Momentum's `text-size-adjust: 100%` turns off. The rider's Chrome showed the site at
+  133 %, as the app now does on their phone. Limits: in the page's full screen (Full screen while riding) Blink holds the
+  page scale at 1, so the page shows at 100 % there; canvases (the charts) keep `devicePixelRatio` and are drawn up to
+  the zoom, a little soft.
 - The bridge: `WebViewCompat.addWebMessageListener` puts a `MomentumNative` object into pages of Momentum's origin
   only (debug builds also `http://localhost:5173`, reached on the phone with `adb reverse tcp:5173 tcp:5173` and opened
   with `adb shell am start -n io.github.didierduval.momentum/.MainActivity --es url 'http://localhost:5173/?sw=1'`; `?sw=1` turns the
@@ -1770,7 +1788,8 @@ reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
   the folder must be kept safe.
 - The app and the Chrome app have separate storage: moving over is Backup in Chrome, then Restore in the app, once.
 - 3.9.0 is the APK's versionName 1.1.0 (versionCode 2); 3.8.0 was 1.0.0 (1). An APK from before 3.9.0 still runs the
-  newest web app: its hello has no `live` feature, so the page never asks for the notification.
+  newest web app: its hello has no `live` feature, so the page never asks for the notification. App 1.3.1
+  (versionCode 5, after web 3.14.0) changes the app alone: Android's font size as the page's zoom (§11.1).
 
 ### 11.5 Recording with the screen off (3.9.0)
 
@@ -1856,7 +1875,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Reminders when the app is closed | no | yes | Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.*, §11.7) |
 | Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, and the weight log's weigh-ins both ways (health.*, §11.7) |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7) |
-| Text size | the page's | the page's | textZoom = 100 (§11.1): Android's font size would push the fitted ride numbers out of their boxes in the app only |
+| Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
 
 ### 11.7 Phone extras (3.12.0)
 

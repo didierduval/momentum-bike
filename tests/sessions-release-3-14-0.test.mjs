@@ -1,8 +1,8 @@
 // 3.14.0: the release of what the rider asked after Thursday's ride (ARCHITECTURE §10 D56, D57; UX §7.70, §7.71,
 // §7.55, §5.2.10): pedalling asks what to record, finished activities join a session, the tiles name their mode, the
-// workout bar's steps to come are empty boxes. The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION and
-// the APK's number, unchanged here (move them on at the next release, as they moved here from
-// machines-release-3-13-0.test.mjs).
+// workout bar's steps to come are empty boxes. The newest release's pins: RELEASES[0], APP_VERSION and sw.js VERSION
+// (move them on at the next release, as they moved here from machines-release-3-13-0.test.mjs). The APK's number,
+// unchanged by 3.14.0, moved on to native-text-size.test.mjs with app 1.3.1.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -23,8 +23,6 @@ test('3.14.0: the release, its three lines in three languages, the versions', ()
     assert.ok(d['rel.r3140.3'].includes(d['tile.mm.speed.avg30']), 'a tile name as the tile shows it');
     assert.equal(d['rel.r3140.4'], undefined);
   }
-  // the Android app loads the live site: nothing new in it, its number stays
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 4\n\s+versionName = "1\.3\.0"/);
   assert.match(read('js/app.js'), /export const APP_VERSION = '3\.14\.0';/);
   assert.match(read('sw.js'), /const VERSION = '3\.14\.0';/);
   for (const file of ['./js/ui/auto-start.js', './js/ui/session-join.js']) assert.ok(read('sw.js').includes(`'${file}',`), file);

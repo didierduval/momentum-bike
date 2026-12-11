@@ -3,7 +3,8 @@
 // notifications, keeping the screen on (ARCHITECTURE §11). Links to other sites open in the browser; Back goes back in
 // the app and, on its first page, sends Momentum to the background instead of closing it (a ride keeps running).
 // 3.10 (app 1.2.0): the page's full screen (the ride screen's Full screen setting), and the app icon's Start ride
-// shortcut (res/xml/shortcuts.xml), as in Chrome.
+// shortcut (res/xml/shortcuts.xml), as in Chrome. App 1.3.1: Android's font size zooms the whole page, text and layout
+// together, like Chrome's page zoom (PageZoom.kt), and follows a change at once.
 package io.github.didierduval.momentum
 
 import android.Manifest
@@ -68,7 +69,18 @@ class MainActivity : Activity() {
         root.addView(webView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         bridge.attach(webView)
         watchBack()
+        applyPageZoom()   // before the first page, so it is laid out at its zoom straight away
         webView.loadUrl(startUrl(intent))
+    }
+
+    /**
+     * The font size, the window (turned, split screen, picture-in-picture) or the display size changed: the activity
+     * stays (android:configChanges), and the page takes its new zoom without a reload, so a ride keeps going. Posted, so
+     * the WebView has taken a new display density first (setInitialScale counts physical pixels).
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::webView.isInitialized) webView.post { applyPageZoom() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -146,7 +158,9 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false   // beeps and spoken cues start from timers, not taps
-            textZoom = 100   // like Chrome: Android's font size (up to 200 %) would push the fitted ride numbers out of their boxes
+            // Android's font size is the page's zoom instead (applyPageZoom): WebView's text zoom grows the text alone,
+            // which pushed the fitted ride numbers out of their boxes (9 Dec)
+            textZoom = 100
             setSupportMultipleWindows(false)           // target=_blank: shouldOverrideUrlLoading opens the browser
             javaScriptCanOpenWindowsAutomatically = false
             allowFileAccess = false
@@ -274,6 +288,40 @@ class MainActivity : Activity() {
     private fun hideOffline() {
         offline?.let { root.removeView(it) }
         offline = null
+    }
+
+    // ---- text size (PageZoom.kt, ARCHITECTURE §11.1) ---------------------------------------------------------------
+
+    private var zoomPercent = -1   // the last setInitialScale; -1: none yet
+
+    /** Android's font size as the page's zoom: laid out that many times narrower, shown that many times bigger. */
+    private fun applyPageZoom() {
+        if (!::webView.isInitialized) return
+        val density = resources.displayMetrics.density
+        val fontScale = resources.configuration.fontScale
+        val (w, h) = pageAreaDp(density)
+        val zoom = PageZoom.zoom(fontScale, w, h)
+        val percent = PageZoom.initialScalePercent(zoom, density)
+        if (percent == zoomPercent) return
+        zoomPercent = percent
+        if (BuildConfig.DEBUG) Log.d(TAG, "Page zoom $zoom: font $fontScale, page area ${w.toInt()} × ${h.toInt()} dp")
+        webView.setInitialScale(percent)
+    }
+
+    /**
+     * The page's area in dp: the window without the system bars and the camera cutout, whether shown or hidden (hiding
+     * them changes nothing), and without counting the keyboard (typing never changes the zoom).
+     */
+    private fun pageAreaDp(density: Float): Pair<Float, Float> {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val m = windowManager.currentWindowMetrics
+            val bars = m.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+            return Pair((m.bounds.width() - bars.left - bars.right) / density,
+                (m.bounds.height() - bars.top - bars.bottom) / density)
+        }
+        val c = resources.configuration   // Android 8–10: the screen without the navigation bar
+        return Pair(c.screenWidthDp.toFloat(), c.screenHeightDp.toFloat())
     }
 
     // ---- system bars, back, screen ---------------------------------------------------------------------------------
