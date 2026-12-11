@@ -2566,7 +2566,8 @@ The Settings tab stays current.
 | | Start automatically when I pedal | sheet (3.14.1; a switch before): `.choice` "Ask first" / "Ask, and wait for my tap" / "Start without asking" / "Off", then − / + "Pedalling before the question" (or "Pedalling before it starts") and, for Ask first, "Time to answer before it starts" | 2–30 s; 3–30 s | Ask first, 4 s, 6 s | The row's line says what is set: "Asks after {after} s of pedalling, then starts by itself {wait} s later." The sheet's lead ends "Whatever you choose, the ride begins at your first pedalling second." (§7.70) |
 | | Pause automatically when I stop | switch | | on | "The ride pauses 3 seconds after you stop pedalling and carries on when you pedal." |
 | | Auto lap | list sheet | Off · Every 5 min · Every 10 min · Every 5 km · Every 10 km (5 / 10 mi) | Off | — |
-| | Ride screen | sheet "Customise ride screen" (§5.7.1) | Automatic · Custom | Automatic | "Choose the numbers on the ride screen. Changes apply to your next ride." Value "Automatic" (`display.layout` null) or "Custom". |
+| | Ride screen | sheet "Customise ride screen" (§5.7.1; 3.15: the screen's pages first, §7.72) | Automatic · Custom | Automatic | "Choose the numbers on the ride screen. Changes apply to your next ride." Value "Automatic" (`display.layout` null, no tile start, every page as it comes: `display.pages` the default) or "Custom". |
+| | Floating numbers | sheet "Floating numbers" (3.15, §7.72; `display.float`) | Automatic · 1–6 of Time, Power, Cadence, Heart rate, Speed, Distance, Calories, Knob level, Avg power, Avg speed, Avg heart rate, in order | Automatic | "Which numbers float over a video, and how many" Value "Automatic" or "{n} numbers". |
 | | Number size | `.seg` | S · M · L | M | "Size of the numbers on the ride screen." |
 | | Lock the screen while riding | switch | | off | "Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock." |
 | | Pedalling beat | switch (2.1: the existing `feedback.beat`, the workout panel's beat, gets a row) | | off | "A tick for each pedal turn in bike workouts with a cadence target." |
@@ -2584,6 +2585,8 @@ The Settings tab stays current.
 | | Units | `.seg` in row | Metric (kg, km) · Imperial (lb, mi) | from locale (imperial for en-US) | — |
 | | Full screen | switch (in the code since 1.5, in this table from 2.1) | | off | "Hides Android's bars during rides and workouts." |
 | | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
+| | Notification numbers | order sheet (3.15, §7.72; `display.notify`) | 0–4 of Power, Heart rate, Cadence, Speed, Distance, Calories, in order | Power · Heart rate · Cadence · Distance | The app: "What the notification shows while you ride"; Chrome: "What an alert’s notification adds". Value "{n} numbers" or "None". |
+| | Home-screen widget | switches sheet, the Android app 1.4.0 on only (3.15, §7.72; `display.widget`) | This week · Strength days · Streak · Up next · Last activity · Start ride, at least one | This week · Start ride | "What Momentum’s widget shows" Value "{n} parts". |
 | | Health Connect | switch, the Android app only (ARCHITECTURE §11.7); on asks for Health Connect's permissions | | off | "Send your rides and workouts to Health Connect, and share your weight with your other health apps." |
 | Appearance | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
 | | Accent colour | six swatches in the row, three a line (3.7, §7.66; `display.accent`) | Sunset · Ocean · Violet · Mint · Lime · Graphite | Sunset | "Buttons, rings, the selected tab and highlights." |
@@ -2667,7 +2670,9 @@ Opened from Settings › Bike rides › Ride screen. One sheet, title `layout.ti
   overline `layout.slot.hero`), named `sr.layoutSlot` ("Big number: Heart rate"). It shows what the next ride would
   show on this bike: `assignSlots()` with the saved layout and the connected — or this session's last — bike's
   capabilities; before any bike has reported its capabilities this session every metric counts as available. Below:
-  `set.applyNext` ("Changes apply to your next ride.") as a `.field__hint`. Footer: `.btn--ghost` `layout.reset`
+  `set.applyNext` ("Changes apply to your next ride.") as a `.field__hint`. 3.15 (§7.72): the sheet opens on the
+  screen's pages (Main page · All numbers · Graph · Laps); the schematic is Main page's view, with a Back to them, a
+  box may show Nothing and a picker that averages also sets the mode the tile starts on. Footer: `.btn--ghost` `layout.reset`
   (refresh icon), disabled while the layout is automatic; it saves `display.layout = null` and puts focus on the big
   number.
 - **Picker** (a tap on a box; the same sheet, the schematic and the footer hidden): a head row with a `.btn--text`
@@ -5402,13 +5407,14 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **74 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 9 · Strength 9 · General 5 · Appearance 3 · Sound, voice & alerts
+- **77 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 10 · Strength 9 · General 7 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
   Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
-  in, Sync, Sign out and Delete account (§7.67). General's fifth row, Health Connect, shows in the Android app only
-  (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
+  numbers and Home-screen widget (§7.72). General's last two rows, Home-screen widget and Health Connect, show in the
+  Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
@@ -6511,6 +6517,55 @@ the ⋯ of its page (a ride, a workout, an outdoor activity, a machine session).
   The parts are numbered by start time; a session left with one part is a plain activity again; the session running
   now is never offered and its parts have neither row. Progress shows the result exactly as a session recorded in one
   go (one card, the parts in order, counted once); a planned session done stays done. It works offline and syncs.
+
+### 7.72 Your screens your way: the ride screen's pages, floating numbers, notifications, the widget (3.15, ARCHITECTURE §10 D58)
+
+The rider asked to choose what the ride screen's pages, the app's widget, the notifications and the floating numbers
+show. Every choice is a setting (`display.*`, `goals.remindText`) that syncs with the account like the others; none
+changes a ride in progress (they apply when the screen is next drawn).
+
+- **Ride screen** (Settings › Bike rides › Ride screen, the sheet of §5.7.1) opens on its pages: Main page
+  ("Automatic" · "Custom"), All numbers, Graph, Laps ("Shown" · "Hidden"), lead `scr.lead`. A ride shows the pages
+  that are on, in this order, after the Video page of a ride with a video; with one page the dots go, and the swipe
+  hint shows only when All numbers comes next. Each view has a Back to the list; **Reset to automatic** resets the
+  view it is on (on the list: everything).
+  - **Main page** is the schematic. A tile (never the big number) may show **Nothing** (`scr.tile.none`, sub "The
+    tile goes and the others take its room"; `display.layout` holds `'none'`): it takes no place — the other tiles
+    of its row share it, a row without any goes, and in landscape the cells close up. An empty tile (nothing left
+    for this bike to show) keeps its place, as before. A tile that shows power, heart rate, cadence or speed, or
+    their averages, gets **Each ride starts on** above the list: its five modes (2.14.0) as the tile names them;
+    `display.tileStart` keeps the ones away from the tile's own. A tap on a tile still changes its mode, for the
+    ride (2.14.0 kept it for the next rides too).
+  - **All numbers**: Show this page; **Right now** and **This ride** — order lists: a shown number has ↑ and ↓
+    ("Move {name} up / down", 48 px each) and its switch; hidden ones follow, dimmed, in their usual order; a group
+    with none on goes. **Laps**: the last laps under the numbers, on or off.
+  - **Graph**: Show this page; Time shown (Whole ride · Last 10 min: where the graph starts each ride); Under the
+    graph (Heart rate · Cadence · Level switches, as the graph names its lines); Time in zones (Automatic · Power ·
+    Heart rate · Off).
+  - **Laps**: Show this page; This lap's numbers (an order list of Avg power · Avg cadence · Avg heart rate ·
+    Distance); Every lap: Lap table, "A row for each lap".
+- **Floating numbers** (Settings › Bike rides; `display.float`): **Automatic** (on: time, the ride screen's big
+  number, cadence, heart rate and distance, as before) and, off, an order list of Time · Power · Cadence · Heart
+  rate · Speed · Distance · Calories · Knob level · Avg power · Avg speed · Avg heart rate, 1 to 6 on ("{n} of up
+  to 6"). The window draws one or two numbers big across, three to five as two big over the rest, six as three over
+  three. The page draws it, so Chrome (a video's picture-in-picture) and the app (Android's) show the same.
+- **Notification numbers** (Settings › General; `display.notify`): an order list of Power · Heart rate · Cadence ·
+  Speed · Distance · Calories, up to 4 (default Power · Heart rate · Cadence · Distance, the 3.9 line), above it an
+  example made of the chosen numbers ("For example: 180 W · 142 bpm · 85 rpm · 12.40 km"); footer **Reset to
+  default**, off at the default. In the app the live notification says the time, then these numbers in this order,
+  each when the activity has it (cadence on a ride, power on a ride or on a machine that measures it). An alert's
+  notification — Chrome's and the app's — adds a second line, `alert.notifyNow`: "Now 180 W · 142 bpm". None: the
+  time alone, and no second line.
+- **Workout reminders** (§5.7.2) gain **Reminder text** (`remind.words`; 60 characters, placeholder "Time to move"):
+  the calendar event's title and alarm, and the phone's own reminder. Empty: as before. Typed and closed without
+  sending, the words are kept for next time.
+- **Home-screen widget** (Settings › General, the Android app 1.4.0 on; `display.widget`): a switch a part, top to
+  bottom — This week (minutes against the goal), Strength days ("Strength · 1 of 2 days", once there are strength
+  workouts and the goal is on), Streak ("5-day streak"), Up next ("Up next · Thu 17 Dec · Leg day", your plans as
+  Train's Up next), Last activity ("Last · Tue 15 Dec · Leg day"), Start ride; one stays on. The widget shows the
+  week and Start, then as many lines as its height fits; a line whose time is over goes (the streak after the day it
+  would break, Up next after its day, strength days after their week) until the app draws it again — dates in full,
+  so they stay true. Android offers the widget's setup when it is placed and on a long press: it opens this sheet.
 
 ## 8. Feedback events
 
@@ -9545,6 +9600,77 @@ starten?“, „Jetzt nicht“, „Zu einem Kombi-Training hinzufügen“).
 | `rel.r3140.2` | Add to a session: from a finished activity’s ⋯ menu or its row in Progress, add it to a session done within 6 hours, or make a new session with the activities done around it. Take out of the session undoes it. Both sync. |
 | `rel.r3140.3` | On the ride screen a tile’s label says just what it shows — Speed, Avg speed 30 s, Lap avg speed… — and a tap shows it big for a moment. The workout bar’s steps to come are empty boxes that fill up as you ride. |
 | `rel.r3141.1` | Settings › Bike rides › Start automatically when I pedal: ask first, ask and wait for your tap, or start without asking — and after how many seconds of pedalling. Whatever you choose, the ride begins at your first pedalling second. |
+
+### 9.65 3.15: your screens your way
+Keys `scr.*` (§7.72: the ride screen's pages, the floating numbers, the notification numbers, the widget's parts),
+`widget.next` / `widget.last` (the widget's lines), `remind.words` (the reminder's own words, §5.7.2),
+`alert.notifyNow` (an alert notification's second line) and `rel.r3150.*`. FR *tu* (« Afficher cette page »,
+« Chiffres flottants »), DE *du* („Diese Seite zeigen“, „Schwebende Werte“).
+
+| Key | English |
+|---|---|
+| `scr.lead` | Choose what each page of the ride screen shows, or hide a page. Swipe between them while you ride. |
+| `scr.page.main` | Main page |
+| `scr.showPage` | Show this page |
+| `scr.shown` | Shown |
+| `scr.hidden` | Hidden |
+| `scr.moveUp` | Move {name} up |
+| `scr.moveDown` | Move {name} down |
+| `scr.tile.none` | Nothing |
+| `scr.tile.noneSub` | The tile goes and the others take its room |
+| `scr.tile.starts` | Each ride starts on |
+| `scr.lapsMini` | Your last laps, under the numbers |
+| `scr.graph.window` | Time shown |
+| `scr.graph.lanes` | Under the graph |
+| `scr.graph.zones.auto` | Automatic |
+| `scr.graph.zones.off` | Off |
+| `scr.laps.card` | This lap’s numbers |
+| `scr.laps.tableHead` | Every lap |
+| `scr.laps.table` | Lap table |
+| `scr.laps.tableSub` | A row for each lap |
+| `scr.numbers` | {n} numbers |
+| `scr.numbers.one` | 1 number |
+| `scr.parts` | {n} parts |
+| `scr.parts.one` | 1 part |
+| `scr.reset` | Reset to default |
+| `scr.float.title` | Floating numbers |
+| `scr.float.row` | Which numbers float over a video, and how many |
+| `scr.float.lead` | The small window that floats over a video or another app shows these numbers, the first ones bigger. |
+| `scr.float.auto` | Automatic |
+| `scr.float.autoSub` | Time, your main number, cadence, heart rate and distance |
+| `scr.float.which` | Your numbers |
+| `scr.float.count` | {n} of up to {max} |
+| `scr.notify.title` | Notification numbers |
+| `scr.notify.row` | What an alert’s notification adds |
+| `scr.notify.rowApp` | What the notification shows while you ride |
+| `scr.notify.leadApp` | With the screen off, the notification shows your time and these numbers, in this order. An alert’s notification ends with them too. |
+| `scr.notify.lead` | When an alert comes while Momentum is in the background, its notification ends with these numbers, in this order. |
+| `scr.notify.example` | For example: {values} |
+| `scr.notify.max` | Up to {max} numbers. |
+| `scr.notify.none` | None |
+| `scr.widget.title` | Home-screen widget |
+| `scr.widget.row` | What Momentum’s widget shows |
+| `scr.widget.lead` | Choose what the widget on your home screen shows, top to bottom. |
+| `scr.widget.fit` | A small widget shows what fits: make it taller to see more. To come back here, touch and hold the widget. |
+| `scr.widget.week` | This week |
+| `scr.widget.week.sub` | Your minutes against your weekly goal |
+| `scr.widget.strength` | Strength days |
+| `scr.widget.strength.sub` | Once you do strength workouts and their goal is on |
+| `scr.widget.streak` | Streak |
+| `scr.widget.streak.sub` | The days in a row you moved |
+| `scr.widget.next` | Up next |
+| `scr.widget.next.sub` | The next workout your plans hold |
+| `scr.widget.last` | Last activity |
+| `scr.widget.last.sub` | What you did last, and when |
+| `scr.widget.start` | Start ride |
+| `scr.widget.start.sub` | A button that opens the ride screen |
+| `widget.next` | Up next · {day} · {name} |
+| `widget.last` | Last · {day} · {name} |
+| `remind.words` | Reminder text |
+| `alert.notifyNow` | Now {values} |
+| `rel.r3150.1` | Settings › Bike rides › Ride screen: choose what each page shows, hide a page or a tile, put the numbers in your order, and pick the mode each tile starts a ride on (a tap still changes it, for that ride). |
+| `rel.r3150.2` | Choose the floating numbers and how many (Settings › Bike rides › Floating numbers) and the numbers your notifications say (Settings › General › Notification numbers). Workout reminders can say your own words. |
+| `rel.r3150.3` | In the Android app (1.4.0): choose what the home-screen widget shows — this week, strength days, your streak, up next, your last activity, Start ride. Touch and hold the widget to change it. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

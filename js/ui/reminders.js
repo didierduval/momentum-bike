@@ -10,6 +10,7 @@ import { t } from './strings.js';
 import { DASH, DATE_LOCALE, EN_DASH } from '../core/format.js';
 import { reminderTime, validateReminders } from '../core/settings.js';
 import { ICS_MIME, WEEK_DAYS, appUrl, googleCalendarUrl, icsText, orderedDays } from '../core/calendar.js';
+import { REMIND_TEXT_MAX, cleanRemindText } from '../core/screen-config.js';
 
 const RANGE_MIN = 3;                        // three or more days in a row read as a range: "Mon–Fri"
 const MONDAY_UTC = Date.UTC(1970, 0, 5);    // a Monday: the reference week for day names and clock times
@@ -109,14 +110,17 @@ export function reminderOffChoice(saved, days) {
 }
 
 /**
- * The texts both calendars get (from strings.js), with the app's own address in the details.
+ * The texts both calendars get (from strings.js), with the app's own address in the details. 3.15 (D58): the rider's
+ * own words, when they wrote some, are the event's title and its alarm.
  * @param {string} href location.href
+ * @param {unknown} [words] settings.goals.remindText
  * @returns {{ title: string, details: string, alarm: string, url: string }}
  */
-export function reminderTexts(href) {
+export function reminderTexts(href, words = '') {
   const url = appUrl(href);
-  return { title: t('remind.event.title'), details: t('remind.event.details', { url }), alarm: t('remind.event.alarm'),
-    url };
+  const own = cleanRemindText(words);
+  return { title: own || t('remind.event.title'), details: t('remind.event.details', { url }),
+    alarm: own || t('remind.event.alarm'), url };
 }
 
 /** D54: the weigh-in reminder's texts (its event's title and alarm; the same details). */
@@ -173,6 +177,20 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
     return chip;
   });
   const time = h('input', { class: 'input', id: timeId, type: 'time', value: saved.time, autocomplete: 'off' });
+  // 3.15 (D58): the workout reminder's own words (the calendar event's and the phone's); empty = "Time to move"
+  const wordsId = `remind-words-${idSeq}`;
+  let ownWords = cleanRemindText(ctx.settings?.goals?.remindText);
+  const words = spec.key === RIDE_REMINDERS.key ? h('input', { class: 'input', id: wordsId, type: 'text',
+    value: ownWords, maxlength: String(REMIND_TEXT_MAX), placeholder: t('remind.event.alarm'), autocomplete: 'off',
+    enterkeyhint: 'done' }) : null;
+  const wordsNow = () => (words ? cleanRemindText(words.value) : ownWords);
+  const saveWords = () => {
+    const w = wordsNow();
+    if (!words || w === ownWords) return;
+    ownWords = w;
+    save({ goals: { remindText: w } });
+  };
+  words?.addEventListener('change', saveWords);
   const google = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('calendar'),
     t('remind.google'));
   const file = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('download'), t('remind.ics'));
@@ -191,17 +209,22 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
   let sent = false;
   const done = (choice) => {
     sent = true;
-    save({ goals: { [spec.key]: choice } });
+    const w = wordsNow();
+    const changed = words && w !== ownWords;   // the words go with the choice, when they changed
+    ownWords = w;
+    save({ goals: { [spec.key]: choice, ...(changed ? { remindText: w } : {}) } });
     close?.();
   };
   // Esc, Back, the scrim or a drag: nothing goes to a calendar, but clearing every day turns the reminders off
   const onClose = () => {
     const off = sent ? null : reminderOffChoice(saved, days);
     if (off) save({ goals: { [spec.key]: off } });
+    if (!sent) saveWords();   // words typed, then the sheet closed: they are kept for next time
   };
   google.addEventListener('click', () => {
     const choice = reminderChoice(days, time.value);
-    const url = choice && googleCalendarUrl(choice, { now: new Date(), ...spec.texts(globalThis.location?.href) });
+    const url = choice && googleCalendarUrl(choice, { now: new Date(),
+      ...spec.texts(globalThis.location?.href, wordsNow()) });
     if (!url) return;
     globalThis.open?.(url, '_blank', 'noopener');   // inside the tap: a new tab, never a blocked pop-up
     done(choice);
@@ -209,7 +232,7 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
   file.addEventListener('click', () => {
     const choice = reminderChoice(days, time.value);
     const text = choice && icsText(choice, { now: new Date(), uid: eventUid(),
-      ...spec.texts(globalThis.location?.href) });
+      ...spec.texts(globalThis.location?.href, wordsNow()) });
     if (!text) return;
     download(text, t(spec.file), ICS_MIME);
     done(choice);
@@ -248,6 +271,7 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: daysId }, t('remind.days')),
       h('div', { class: 'remind__days', role: 'group', 'aria-labelledby': daysId }, chips)),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: timeId }, t('remind.time')), time),
+    words && h('div', { class: 'field' }, h('label', { class: 'field__label', for: wordsId }, t('remind.words')), words),
     h('div', null, notes),
     spec.plans && h('section', { class: 'remind__plans', 'aria-labelledby': plansId },
       h('h3', { class: 'overline', id: plansId }, t('rplan.title')),

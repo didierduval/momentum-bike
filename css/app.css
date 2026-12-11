@@ -1001,9 +1001,17 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 .tiles2, .tiles3 { display: grid; gap: 10px; min-width: 0; min-height: 0; }
 .tiles2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tiles3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 3.15 (D58): tiles the rider hid leave their row to the others; a row without tiles goes, and the hero takes its
+   share (data-rows: how many tile rows are left). */
+.tiles2[data-n="1"], .tiles3[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
+.tiles3[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dash[data-rows="1"] { grid-template-rows: minmax(220px, 4.2fr) minmax(116px, 1.5fr) minmax(56px, 1fr); }
+.dash[data-rows="0"] { grid-template-rows: minmax(220px, 5fr) minmax(56px, 1fr); }
 @media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
   @container ride-pages (max-height: 560px) {
     .dash { grid-template-rows: minmax(220px, 3fr) minmax(116px, 1.6fr) minmax(84px, 1.1fr); }
+    .dash[data-rows="1"] { grid-template-rows: minmax(220px, 3fr) minmax(116px, 1.6fr); }
+    .dash[data-rows="0"] { grid-template-rows: minmax(0, 1fr); }
     .dash > .trend { display: none; }
   }
 }
@@ -1247,6 +1255,9 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
 .lapcard__time { margin: 6px 0 14px; font-size: 40px; font-weight: var(--fw-bold); line-height: 1; letter-spacing: var(--ls-num);
                  font-variant-numeric: tabular-nums lining-nums; }
 .lapcard__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.lapcard__stats[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }   /* 3.15: numbers the rider hid */
+.lapcard__stats[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lapcard__stats[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
 .delta { display: inline-flex; align-items: center; gap: 2px; margin-top: 4px; font-size: var(--fs-xs); font-weight: var(--fw-medium);
          color: var(--c-text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .delta .ic { width: 12px; height: 12px; stroke-width: 2.6; }
@@ -1570,6 +1581,18 @@ html:not(:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]) .to
 .layout-pick .list-row:disabled { opacity: 1; }
 .layout-pick .list-row:disabled :is(.list-row__ic, .list-row__title) { opacity: .45; }
 .layout-pick .list-row[aria-checked="true"] .list-row__title { font-weight: var(--fw-bold); }
+/* 3.15 (D58, UX §7.72): the ride screen sheet's list of pages and each page's editor, and the other sheets of the kind
+   (floating numbers, notification numbers, the widget). An order list: a shown item has its up and down buttons
+   (48 px each) before its switch; the hidden ones follow, dimmed. A Main tile that shows nothing is dashed. */
+.scr-sheet, .scr-page, .scr-view, .scr-pages { display: flex; flex-direction: column; gap: 12px; }
+.scr-page__head { margin: 8px 0 -4px; color: var(--c-text-2); }
+.order-list__row { gap: 4px; }
+.order-list__moves { display: inline-flex; flex: none; }
+.order-list__move:disabled { opacity: .35; }
+.order-list__row.is-off .list-row__title { color: var(--c-text-2); }
+.scr-page.is-off > :not(:first-child) { opacity: .55; }
+.scr-modes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+.layout-map__slot.is-hidden { background: transparent; border-style: dashed; color: var(--c-text-2); }
 
 /* Ride reminders (.sheet--remind, Settings › Goals, §5.7.2, §7.21, D17): the day chips fill a five-column grid, so
    Mon–Fri make the first row and Sat, Sun the second (one row of seven in the wide 560 px sheet); each chip stretches
@@ -2393,6 +2416,10 @@ button.cal__day:active::before { filter: brightness(1.06); }
   .dash { grid-template-columns: minmax(0, 1fr) 142px 142px; grid-template-rows: repeat(2, minmax(0, 1fr));
           grid-template-areas: "hero c1 c2" "hero c3 c4"; }
   .dash[data-cells="3"] { grid-template-areas: "hero c1 c2" "hero c3 c3"; }
+  /* 3.15 (D58): fewer tiles (some hidden) fill the column beside the hero */
+  .dash[data-cells="2"] { grid-template-areas: "hero c1 c2" "hero c1 c2"; }
+  .dash[data-cells="1"] { grid-template-areas: "hero c1 c1" "hero c1 c1"; }
+  .dash[data-cells="0"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "hero"; }
   .dash[data-cells="5"] { grid-template-columns: minmax(0, 1fr) repeat(6, calc((294px - 50px) / 6));
                           grid-template-areas: "hero c1 c1 c1 c2 c2 c2" "hero c3 c3 c4 c4 c5 c5"; }
   .dash > .hero { grid-area: hero; }
@@ -2487,6 +2514,8 @@ button.cal__day:active::before { filter: brightness(1.06); }
 @media not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px)) {
   @container ride-pages (max-height: 439px) {
     .dash { gap: 8px; grid-template-rows: minmax(0, 1fr) clamp(80px, 29%, 116px) clamp(56px, 23%, 84px); }
+    .dash[data-rows="1"] { grid-template-rows: minmax(0, 1fr) clamp(80px, 29%, 116px); }
+    .dash[data-rows="0"] { grid-template-rows: minmax(0, 1fr); }
     .dash > :is(.tiles2, .tiles3) { gap: 8px; }
   }
   /* Medium tiles under 116 px (the vertical − / + stepper needs 8 + 48 + 4 + 48 + 8): a medium level tile puts its
@@ -2509,6 +2538,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
   @container ride-pages (max-height: 233px) {
     .dash { grid-template-rows: minmax(0, 1fr) clamp(80px, 40%, 116px); }
     .dash > .tiles3 { display: none; }
+    .dash[data-rows="1"] > .tiles3 { display: grid; }   /* 3.15: the only tile row left keeps its place */
   }
   /* A wide, short Main page (twice as wide as tall: 640 × 360, 600 × 412): the hero on the left, the medium tiles
      over the small ones on the right, so all five tiles stay (not under 150 px, e.g. under a banner in a pop-up
@@ -2519,6 +2549,9 @@ button.cal__day:active::before { filter: brightness(1.06); }
     .dash > .hero { grid-area: hero; }
     .dash > .tiles2 { grid-area: t2; }
     .dash > .tiles3 { grid-area: t3; display: grid; }
+    .dash[data-rows="1"] { grid-template-areas: "hero t2" "hero t2"; }   /* 3.15: one tile row takes the column */
+    .dash[data-rows="1"] > :is(.tiles2, .tiles3) { grid-area: t2; }
+    .dash[data-rows="0"] { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hero" "hero"; }
   }
   /* The hero under its portrait minimum (220 px; the queries read the content box, 2 px less): tighter insets;
      under 180 px the zone bar and under 133 px the foot give way (a target-zone ride's on-target chip then takes

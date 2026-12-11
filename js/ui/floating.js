@@ -5,8 +5,9 @@
 // context. Pure: no DOM, no globals, no clock; js/ui/floating-pip.js owns the picture-in-picture side
 // (tests/floating.test.mjs).
 
-import { DASH, isNum, fmtDuration, fmtInt, distance as fmtDistance } from '../core/format.js';
+import { DASH, isNum, fmtDuration, fmtInt, distance as fmtDistance, speed as fmtSpeed } from '../core/format.js';
 import { t, zoneShort } from './strings.js';
+import { FLOAT_CHOICES, FLOAT_MAX, validateFloat } from '../core/screen-config.js';   // 3.15 (D58): the rider's numbers
 
 /** Sizes and timings of the floating window (UX §7.33). */
 export const FLOAT_RULES = Object.freeze({
@@ -25,10 +26,13 @@ export const FLOAT_METRICS = Object.freeze(['time', 'power', 'cadence', 'heartRa
 /** Ride-screen big numbers the window can put beside the clock; any other (speed, the time) keeps power there. */
 const SECOND = new Set(['power', 'cadence', 'heartRate', 'distance']);
 const REST = Object.freeze(['power', 'cadence', 'heartRate', 'distance']);
-/** Big cells use the hero words (UX §5.2.4), small cells the small tiles' (UX §5.2.4: "BPM", "KM" / "MI"). */
+/** Big cells use the hero words (UX §5.2.4), small cells the small tiles' (UX §5.2.4: "BPM", "KM" / "MI"). 3.15: the
+ *  other numbers the rider may float use their tiles' words in both. */
 const BIG_LABELS = Object.freeze({ time: 'hero.time', power: 'hero.power', cadence: 'hero.cadence', heartRate: 'hero.hr',
-  distance: 'hero.distance' });
-const SMALL_LABELS = Object.freeze({ power: 'hero.power', cadence: 'tile.cadence', heartRate: 'tile.bpm' });
+  distance: 'hero.distance', speed: 'hero.speed', kcal: 'tile.kcal', level: 'tile.level', avgPower: 'tile.avgPower',
+  avgSpeed: 'tile.avgSpeed', avgHeartRate: 'tile.avgBpm' });
+const SMALL_LABELS = Object.freeze({ power: 'hero.power', cadence: 'tile.cadence', heartRate: 'tile.bpm', speed: 'tile.speed',
+  kcal: 'tile.kcal', level: 'tile.level', avgPower: 'tile.avgPower', avgSpeed: 'tile.avgSpeed', avgHeartRate: 'tile.avgBpm' });
 /** Live bike values that go stale with the bike's silence (distance and the clock are totals, HR has its own 5 s). */
 const BIKE_LIVE = new Set(['power', 'cadence']);
 
@@ -59,13 +63,23 @@ export function floatMenuRow({ support = null, active = false } = {}) {
 
 /**
  * The cells in drawing order: the moving time, then the ride screen's big number when it is power, cadence, heart
- * rate or distance (else power), then the other three of power · cadence · heart rate · distance.
+ * rate or distance (else power), then the other three of power · cadence · heart rate · distance. 3.15 (D58): the
+ * rider's own numbers instead, when Settings › Bike rides › Floating numbers lists them (1–6, in their order).
  * @param {string|null} hero recorder.slots.hero (frozen at the ride's start)
- * @returns {string[]} five metric keys; the first two are the big cells
+ * @param {unknown} [chosen] settings.display.float
+ * @returns {string[]} the metric keys; floatGeometry() says which cells are big
  */
-export function floatOrder(hero) {
+export function floatOrder(hero, chosen = null) {
+  const own = validateFloat(chosen);
+  if (own) return own;
   const second = SECOND.has(hero) ? hero : 'power';
   return ['time', second, ...REST.filter((m) => m !== second)];
+}
+
+/** How many of `n` cells go in the top row, the big one (3.15): 1–2 all, 6 three by three, else two. */
+export function topCount(n) {
+  if (n <= 2) return Math.max(0, n);
+  return n >= 6 ? 3 : 2;
 }
 
 /**
@@ -88,6 +102,10 @@ function zoneTag(z, kind) {
 
 /** A cell's number, unit and zone: the hero's and tiles' formats (UX §5.2.4, D6). */
 function cellValue(key, s, units) {
+  const spd = (v) => {
+    const d = fmtSpeed(v, units);
+    return { num: d.value, unit: d.unit, zone: null };
+  };
   switch (key) {
     case 'time': return { num: fmtDuration(s.movingSec), unit: '', zone: null };
     case 'cadence': return { num: fmtInt(s.cadence), unit: t('unit.rpm'), zone: null };
@@ -96,20 +114,27 @@ function cellValue(key, s, units) {
       const d = fmtDistance(s.distanceM, units, { decimals: 1 });
       return { num: d.value, unit: d.unit, zone: null };
     }
+    // 3.15 (D58): the other ride-screen numbers the rider may float
+    case 'speed': return spd(s.speed);
+    case 'avgSpeed': return spd(s.avgSpeed);
+    case 'avgPower': return { num: fmtInt(s.avgPower), unit: t('unit.w'), zone: null };
+    case 'avgHeartRate': return { num: fmtInt(s.avgHr), unit: t('unit.bpm'), zone: null };
+    case 'kcal': return { num: fmtInt(s.kcal), unit: t('unit.kcal'), zone: null };
+    case 'level': return { num: fmtInt(s.level), unit: isNum(s.levels) ? `/${fmtInt(s.levels)}` : '', zone: null };
     default: return { num: fmtInt(s.power3s ?? s.power ?? null), unit: t('unit.w'), zone: zoneTag(s.powerZone, 'power') };
   }
 }
 
 function labelKey(key, big, units) {
-  if (big || key === 'time') return BIG_LABELS[key];
+  if (big || key === 'time') return BIG_LABELS[key] ?? 'hero.power';
   if (key === 'distance') return units === 'imperial' ? 'tile.mi' : 'tile.km';
-  return SMALL_LABELS[key];
+  return SMALL_LABELS[key] ?? 'hero.power';
 }
 
-/** "est." as on the live screen: power from the estimate, distance from virtual speed (UX §6, D7). */
+/** "est." as on the live screen: power from the estimate, distance and speed from virtual speed (UX §6, D7). */
 function estimated(key, sources) {
-  if (key === 'power') return sources?.power === 'estimate';
-  if (key === 'distance') return sources?.speed === 'virtual';
+  if (key === 'power' || key === 'avgPower') return sources?.power === 'estimate';
+  if (key === 'distance' || key === 'speed' || key === 'avgSpeed') return sources?.speed === 'virtual';
   return false;
 }
 
@@ -122,8 +147,9 @@ function estimated(key, sources) {
  * read as a zone without a number). Tone: 'missing' (text-3) for "--", 'frozen' (text-2) while paused, 'stale'
  * (text-3) for power and cadence when the bike is silent, else 'live' (text-1). While paused the clock's label reads
  * "Paused" (flag 'paused': warn colour and a pause mark).
+ * 3.15 (D58): `metrics` — the rider's numbers (settings.display.float); the top row's cells are big (topCount()).
  * @param {object|null} st LiveStats (recorder.stats())
- * @param {{ units?: string, sources?: object|null, hero?: string|null, stale?: boolean }} [env]
+ * @param {{ units?: string, sources?: object|null, hero?: string|null, stale?: boolean, metrics?: unknown }} [env]
  * @returns {{ key: string, big: boolean, label: string, num: string, unit: string, est: boolean,
  *   zone: { kind: 'p'|'h', n: number, text: string }|null, tone: 'live'|'frozen'|'stale'|'missing',
  *   flag: 'paused'|null }[]}
@@ -132,8 +158,10 @@ export function floatCells(st, env = {}) {
   const s = st ?? {};
   const units = env.units === 'imperial' ? 'imperial' : 'metric';
   const paused = s.state === 'paused';
-  return floatOrder(env.hero ?? null).map((key, i) => {
-    const big = i < 2;
+  const order = floatOrder(env.hero ?? null, env.metrics ?? null);
+  const top = topCount(order.length);
+  return order.map((key, i) => {
+    const big = i < top;
     const v = cellValue(key, s, units);
     const tone = v.num === DASH ? 'missing'
       : paused ? 'frozen'
@@ -163,33 +191,54 @@ export function floatFrame(st, env = {}) {
 
 /**
  * The window's layout (UX §7.33): 8 px margins and gaps; a top row (56 % of the height) of two big cells — the clock
- * a little wider (54 %), since "23:41" is longer than "172 W" — and a bottom row of three equal small cells.
+ * a little wider (54 %), since "23:41" is longer than "172 W" — and a bottom row of three equal small cells. 3.15
+ * (D58): for `count` numbers (1–6) — 1 or 2 fill the window (two side by side), 3–5 put two big cells over 1–3 small
+ * ones, 6 three over three; a row's cells share it equally, except the two big cells over small ones (54 % / 46 %).
  * @param {number} [width]
  * @param {number} [height]
+ * @param {number} [count] how many numbers (default 5, as before 3.15)
  * @returns {{ pad: number, gap: number, cells: { x: number, y: number, w: number, h: number, big: boolean }[] }}
  */
-export function floatGeometry(width = FLOAT_RULES.width, height = FLOAT_RULES.height) {
+export function floatGeometry(width = FLOAT_RULES.width, height = FLOAT_RULES.height, count = 5) {
   const pad = 8;
   const gap = 8;
+  const n = Math.min(FLOAT_MAX, Math.max(1, Math.round(Number(count) || 5)));
   const inner = width - 2 * pad;
-  const topH = Math.round((height - 2 * pad - gap) * 0.56);
+  const top = topCount(n);
+  const bottom = n - top;
+  const topH = bottom ? Math.round((height - 2 * pad - gap) * 0.56) : height - 2 * pad;
   const botY = pad + topH + gap;
   const botH = height - pad - botY;
-  const leftW = Math.round((inner - gap) * 0.54);
-  const third = (inner - 2 * gap) / 3;
-  const cells = [
-    { x: pad, y: pad, w: leftW, h: topH, big: true },
-    { x: pad + leftW + gap, y: pad, w: inner - gap - leftW, h: topH, big: true },
-    ...[0, 1, 2].map((i) => ({ x: pad + i * (third + gap), y: botY, w: third, h: botH, big: false })),
-  ];
+  const row = (k, y, h, big, split = null) => {
+    if (split && k === 2) {
+      const leftW = Math.round((inner - gap) * split);
+      return [{ x: pad, y, w: leftW, h, big }, { x: pad + leftW + gap, y, w: inner - gap - leftW, h, big }];
+    }
+    const w = (inner - (k - 1) * gap) / k;
+    return Array.from({ length: k }, (_, i) => ({ x: pad + i * (w + gap), y, w, h, big }));
+  };
+  const cells = [...row(top, pad, topH, true, bottom ? 0.54 : null), ...(bottom ? row(bottom, botY, botH, false) : [])];
   return { pad, gap, cells };
 }
 
-/** Insets, label size, largest numeral and corner radius of a big or a small cell. */
-export function cellMetrics(big) {
-  return big
+/** The numbers a window can float, in the editor's order (screen-config FLOAT_CHOICES). */
+export const FLOAT_KEYS = FLOAT_CHOICES;
+
+/**
+ * Insets, label size, largest numeral and corner radius of a big or a small cell. 3.15: a taller cell (one or two
+ * numbers fill the window) lets its number grow with it.
+ * @param {boolean} big
+ * @param {number} [h] the cell's height (canvas px)
+ */
+export function cellMetrics(big, h = 0) {
+  const m = big
     ? { inX: 16, inTop: 12, inBottom: 14, labelPx: 17, numMax: 120, radius: 18 }
     : { inX: 12, inTop: 11, inBottom: 11, labelPx: 15, numMax: 88, radius: 16 };
+  if (big && h > 160) {
+    m.labelPx = 20;
+    m.numMax = Math.min(220, Math.floor((h - m.inTop - m.labelPx - m.inBottom - 8) / 0.74));
+  }
+  return m;
 }
 
 /** A unit's size and its gap after the number (the hero's 28 px unit beside a 132 px numeral, UX §4.6). */
@@ -364,7 +413,7 @@ function labelLayout(g, c, m, font, avail) {
 }
 
 function drawCell(g, c, r, p, font, numPx) {
-  const m = cellMetrics(r.big);
+  const m = cellMetrics(r.big, r.h);
   box(g, r.x, r.y, r.w, r.h, m.radius, p.cell);
   const left = r.x + m.inX;
   const right = r.x + r.w - m.inX;
@@ -416,12 +465,12 @@ function drawCell(g, c, r, p, font, numPx) {
 export function drawFloat(g, frame, palette, { width = FLOAT_RULES.width, height = FLOAT_RULES.height } = {}) {
   const p = palette ?? floatPalette(() => '');
   const font = p.font || 'sans-serif';
-  const geo = floatGeometry(width, height);
+  const geo = floatGeometry(width, height, frame?.cells?.length ?? 5);
   const boxes = (frame?.cells ?? []).map((c, i) => ({ c, r: geo.cells[i] })).filter((b) => b.r);
   const sizes = { big: Infinity, small: Infinity };
   const measure = measurer(g, font);
   for (const { c, r } of boxes) {
-    const m = cellMetrics(r.big);
+    const m = cellMetrics(r.big, r.h);
     const px = fitSize({ num: c.num, unit: c.unit, maxPx: m.numMax, maxWidth: r.w - 2 * m.inX, measure });
     const row = r.big ? 'big' : 'small';
     sizes[row] = Math.min(sizes[row], px);

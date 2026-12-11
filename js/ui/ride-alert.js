@@ -61,10 +61,11 @@ export function requestNotifyPermission() {
  * on a hidden one; an update (a boundary that joined the last alert) only refreshes the banner or the notification.
  * @param {object} alert AlertTracker alert, or sampleAlert() for "Try the alert"
  * @param {{ settings: object }} ctx
- * @param {{ test?: boolean }} [opts] test: "Try the alert" (the notification shows on a visible page too)
+ * @param {{ test?: boolean, now?: () => string[] }} [opts] test: "Try the alert" (the notification shows on a visible
+ *   page too); now: 3.15 (D58) the rider's notification numbers as they are ("180 W"), a "Now …" line under the alert
  * @returns {ReturnType<typeof alertPlan>|null} what was played
  */
-export function deliverAlert(alert, ctx, { test = false } = {}) {
+export function deliverAlert(alert, ctx, { test = false, now = null } = {}) {
   if (!alert || typeof alert !== 'object') return null;
   const cfg = alertConfig(ctx?.settings);
   const hidden = globalThis.document?.visibilityState === 'hidden';
@@ -75,7 +76,7 @@ export function deliverAlert(alert, ctx, { test = false } = {}) {
   if (plan.sound) feedback.play('alert', { force: true, lateMs: ALERT_RULES.soundLateMs });
   if (plan.vibrate) feedback.vibrate(ALERT_RULES.vibrateMs, { force: true });
   if (plan.voice && text.spoken) feedback.say(text.spoken, { priority: 'high', force: true });
-  if (plan.notify) notify(text, { quiet: plan.quiet });
+  if (plan.notify) notify(text, { quiet: plan.quiet, now: nowLine(now) });
   return plan;
 }
 
@@ -157,7 +158,18 @@ function flash(root) {
 
 // ---- the phone notification (service-worker registration) ----------------------------------------------------
 
-async function notify(text, { quiet }) {
+/** The "Now 180 W · 142 bpm" line, or '' (no numbers chosen, none yet, or no ride). @param {(() => string[])|null} now */
+export function nowLine(now) {
+  let values = [];
+  try {
+    values = typeof now === 'function' ? now() : [];
+  } catch (err) {
+    console.warn('[alert] numbers not read', err);
+  }
+  return Array.isArray(values) && values.length ? t('alert.notifyNow', { values: values.join(' · ') }) : '';
+}
+
+async function notify(text, { quiet, now = '' }) {
   try {
     const reg = await globalThis.navigator?.serviceWorker?.getRegistration?.();
     if (typeof reg?.showNotification !== 'function') return false;
@@ -166,7 +178,7 @@ async function notify(text, { quiet }) {
       if (!open?.length) return false;
     }
     await reg.showNotification(t('app.name'), {
-      body: t('alert.notify', { headline: text.headline, sub: text.sub }),
+      body: [t('alert.notify', { headline: text.headline, sub: text.sub }), now].filter(Boolean).join('\n'),
       tag: ALERT_RULES.tag, renotify: !quiet, icon: new URL(NOTIFY_ICON, globalThis.location.href).href,
     });
     watchReturn(reg);

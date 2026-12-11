@@ -24,17 +24,26 @@ class PhoneExtras(private val activity: MainActivity, bridge: NativeBridge) {
     }
 
     /**
-     * The address the app opens with: the widget's Start ride (the manifest shortcut's route), or null for the usual.
-     * At launch `current` is null (the start address); later it is the page's own, so only the route changes.
+     * The address the app opens with: the widget's Start ride (the manifest shortcut's route) or, 1.4.0, the widget's
+     * setup (Settings › General › Home-screen widget), or null for the usual. At launch `current` is null (the start
+     * address); later it is the page's own, so only the route changes.
      */
     fun urlFor(intent: Intent?, current: String?): String? {
-        if (intent?.action != WeekWidget.ACTION_START) return null
+        val route = when (intent?.action) {
+            WeekWidget.ACTION_START -> "#/ride?go=1"
+            WeekWidget.ACTION_SETUP -> "#/settings?open=widget"
+            else -> return null
+        }
         val base = (current?.takeIf { activity.isAppUrl(it) } ?: BuildConfig.HOME_URL).substringBefore('#')
-        return "$base#/ride?go=1"
+        return base + route
     }
 
-    /** What hello adds to its features: picture-in-picture only where the phone has it. */
-    fun features() = listOf("health", "widget", "remind") + (if (pip.supported()) listOf("pip") else emptyList())
+    /**
+     * What hello adds to its features: picture-in-picture only where the phone has it; 1.4.0 'widgetParts', the
+     * widget draws the parts the rider chose (3.15).
+     */
+    fun features() = listOf("health", "widget", "widgetParts", "remind") +
+        (if (pip.supported()) listOf("pip") else emptyList())
 
     fun dispose() = health.dispose()
 

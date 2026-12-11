@@ -446,7 +446,7 @@ test('wiring: app.js starts the extras, the Settings row is app-only, the sheet 
   const app = read('js/app.js');
   assert.match(app, /ctx\.phone = startPhoneExtras\(ctx, nativeApp\)/);
   const settings = read('js/ui/views/settings.js');
-  assert.match(settings, /APP_ONLY_ROWS = Object\.freeze\(\['health'\]\)/);
+  assert.match(settings, /APP_ONLY_ROWS = Object\.freeze\(\['health', 'widget'\]\)/);   // 3.15: the widget's parts
   const reminders = read('js/ui/reminders.js');
   assert.match(reminders, /phone\.remindHere\(choice\)/);
   assert.match(read('js/native/install.js'), /installPip\(/);

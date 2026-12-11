@@ -36,6 +36,13 @@ import {
   HERO_METRICS, SLOT_KEYS, TILE_METRICS, assignSlots, slotAllows, slotAvailability, swapLayout,
 } from '../../ride/slots.js';
 import { resolveSources } from '../../ride/sources.js';
+import { modeNameKey } from '../../ride/tile-modes.js';
+import {
+  HIDDEN_TILE, MODE_METRICS, PAGE_KEYS as SCREEN_PAGES, TILE_MODES, homeModeOf, pagesAreDefault, validateTileStart,
+} from '../../core/screen-config.js';   // 3.15 (D58): Ride screen, Floating numbers, Notifications, widget
+import {
+  floatValue, notifyValue, openFloatSheet, openNotifySheet, openWidgetSheet, pageEditor, pageValue, widgetValue,
+} from '../screen-sheets.js';
 import { EXPORT_MIME, backupFileName, toBackupText } from '../../data/export.js';
 import { parseBackup, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
@@ -105,10 +112,11 @@ export const SECTION_ALIASES = Object.freeze({
 
 /** The `open` values of 1.x links (the value sheets they open) and the page each opens on. */
 export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: 'profile', weekly: 'goals',
-  height: 'profile' });   // D54: ?open=height (the weight page's BMI card); ?open=age opens the date of birth
+  height: 'profile',   // D54: ?open=height (the weight page's BMI card); ?open=age opens the date of birth
+  widget: 'general' });   // 3.15 (D58): the Android widget's configure screen opens General › Home-screen widget
 
 /** Rows only the Android app shows (ARCHITECTURE §11.7): hidden in a browser. */
-export const APP_ONLY_ROWS = Object.freeze(['health']);
+export const APP_ONLY_ROWS = Object.freeze(['health', 'widget']);   // 3.15: the home-screen widget
 
 /** At most this many rows on a page (PLAN §5). */
 export const MAX_PAGE_ROWS = 11;
@@ -125,10 +133,13 @@ export const PAGE_LISTS = Object.freeze({
   account: [[null, ['account', 'syncNow', 'signOut', 'deleteAccount']]],   // 3.10 accounts and sync (UX §7.67)
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
   goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
-  ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'numberSize', 'autoLock', 'beat', 'keepAwake']]],
+  // 3.15 (D58): Floating numbers, under Ride screen
+  ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'float', 'numberSize', 'autoLock', 'beat',
+    'keepAwake']]],
   strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
     'equipment']]],   // 3.6 adjustSec: − and + buttons
-  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'health']]],   // 3.2 (E8) Activities; health: the app (§11.7)
+  // 3.2 (E8) Activities; health: the app (§11.7); 3.15 (D58): Notifications, and the app's Home-screen widget
+  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'widget', 'health']]],
   appearance: [[null, ['theme', 'accent', 'zoneColors']]],   // 3.7 (D53): Theme and Zone colours came from General
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
@@ -697,8 +708,11 @@ export function layoutBike(settings, capabilities, { hrmConnected = false } = {}
  */
 export function layoutShown(settings, bike) {
   const display = settings?.display ?? {};
-  return assignSlots({ sources: bike?.sources, capabilities: bike?.capabilities, primary: display.primary,
+  const out = assignSlots({ sources: bike?.sources, capabilities: bike?.capabilities, primary: display.primary,
     layout: display.layout ?? null });
+  // 3.15 (D58): a tile the rider hid reads 'none', so a pick elsewhere keeps it hidden
+  for (const slot of SLOT_KEYS) if (display.layout?.[slot] === HIDDEN_TILE) out[slot] = HIDDEN_TILE;
+  return out;
 }
 
 /**
@@ -712,11 +726,15 @@ export function layoutShown(settings, bike) {
  *   from: string|null }[]}
  */
 export function layoutOptions(slot, shown, has) {
-  const list = slot === 'hero' ? HERO_METRICS : TILE_METRICS;
+  const list = slot === 'hero' ? HERO_METRICS : [HIDDEN_TILE, ...TILE_METRICS];   // 3.15: a tile may show nothing
   return list.map((metric) => {
+    if (metric === HIDDEN_TILE) {
+      return { metric, checked: shown?.[slot] === HIDDEN_TILE, disabled: false, why: null, swap: null, from: null };
+    }
     const disabled = has?.[metric] !== true;
     const other = disabled ? null : SLOT_KEYS.find((s) => s !== slot && shown?.[s] === metric) ?? null;
-    const swaps = other !== null && slotAllows(other, shown?.[slot] ?? null);
+    // 3.15: into a hidden tile a number moves (the tile it leaves goes empty)
+    const swaps = other !== null && shown?.[slot] !== HIDDEN_TILE && slotAllows(other, shown?.[slot] ?? null);
     return { metric, checked: shown?.[slot] === metric, disabled, why: disabled ? LAYOUT_WHY[metric] ?? null : null,
       swap: swaps ? other : null, from: other !== null && !swaps ? other : null };
   });
@@ -1524,30 +1542,77 @@ function createSettings(root, ctx, params, deps) {
   };
 
   /** Customise ride screen (D14, UX §5.7.1): the schematic of the Main page; a tap on a slot shows its picker in the
-   *  same sheet; a pick saves at once (swapping with the slot that showed the metric) and returns to the schematic. */
+   *  same sheet; a pick saves at once (swapping with the slot that showed the metric) and returns to the schematic.
+   *  3.15 (D58, UX §7.72): the sheet opens on the ride screen's pages — Main (the schematic; a tile may show nothing,
+   *  and a tile that averages starts on the mode chosen here), All numbers, Graph and Laps (screen-sheets.js) — and
+   *  Reset to default resets the view it is on (on the pages' list: all of them). */
   const openLayoutSheet = () => {
     const sheetOffs = [];
+    const viewHead = (titleKey, onBack) => {
+      const back = h('button', { class: 'btn btn--text layout-pick__back', type: 'button' }, icon('chevron-left'),
+        t('common.back'));
+      back.addEventListener('click', onBack);
+      return { back, el: h('div', { class: 'layout-pick__head' }, back, h('h3', { class: 'layout-pick__title' }, t(titleKey))) };
+    };
+    // the pages' list
+    const pageRows = {};
+    const listView = h('div', { class: 'scr-pages' }, h('p', { class: 'sheet__lead' }, t('scr.lead')),
+      h('div', { class: 'list' }, ['main', ...SCREEN_PAGES].map((page) => {
+        const value = h('span', { class: 'list-row__value' });
+        const btn = h('button', { class: 'list-row', type: 'button', dataset: { page } },
+          h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' },
+            t(page === 'main' ? 'scr.page.main' : `page.${page}`))), value, icon('chevron-right', 'list-row__chev'));
+        btn.addEventListener('click', () => showView(page));
+        pageRows[page] = { btn, value };
+        return btn;
+      })), h('p', { class: 'field__hint' }, t('set.applyNext')));
     const lead = h('p', { class: 'sheet__lead' }, t('layout.lead'));
     const mapEl = h('div', { class: 'layout-map', role: 'group', 'aria-label': t('set.riding.layout') });
     const note = h('p', { class: 'field__hint' }, t('set.applyNext'));
-    const mapView = h('div', { class: 'layout-ed__map' }, lead, mapEl, note);
+    const mainHead = viewHead('scr.page.main', () => showView('list', 'main'));
+    const mapView = h('div', { class: 'layout-ed__map', hidden: true }, mainHead.el, lead, mapEl, note);
     const pickTitle = h('h3', { class: 'layout-pick__title', id: uid('pick') });
     const backBtn = h('button', { class: 'btn btn--text layout-pick__back', type: 'button' }, icon('chevron-left'),
       t('common.back'));
     const pickList = h('div', { class: 'list', role: 'radiogroup', 'aria-labelledby': pickTitle.id });
+    const modeTitle = h('h3', { class: 'overline scr-page__head', id: uid('mode') });
+    const modeList = h('div', { class: 'list', role: 'radiogroup', 'aria-labelledby': modeTitle.id });
+    const modeBox = h('div', { class: 'scr-modes', hidden: true }, modeTitle, modeList);
     const pickView = h('div', { class: 'layout-pick', hidden: true },
-      h('div', { class: 'layout-pick__head' }, backBtn, pickTitle), pickList);
+      h('div', { class: 'layout-pick__head' }, backBtn, pickTitle), modeBox, pickList);
     const resetBtn = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('refresh'), t('layout.reset'));
+    const editors = Object.fromEntries(SCREEN_PAGES.map((page) => {
+      const ed = pageEditor(page, { S, save });
+      const head = viewHead(`page.${page}`, () => showView('list', page));
+      return [page, { ed, head, el: h('div', { class: 'scr-view', hidden: true, dataset: { view: page } }, head.el, ed.el) }];
+    }));
     const slotBtns = Object.fromEntries(SLOT_KEYS.map((slot) => {
       const btn = h('button', { class: `layout-map__slot layout-map__slot--${slot}`, type: 'button', dataset: { slot } });
       btn.addEventListener('click', () => showPicker(slot));
       mapEl.append(btn);
       return [slot, btn];
     }));
+    let view = 'list';
     let editing = null;
     let busy = false;
     const bike = () => layoutBike(S(), ctx.bike?.capabilities ?? null, { hrmConnected: ctx.hrm?.state === 'connected' });
-    const metricName = (m) => t(`layout.metric.${m}`);
+    const metricName = (m) => t(m === HIDDEN_TILE ? 'scr.tile.none' : `layout.metric.${m}`);
+    const mainIsDefault = () => !S().display.layout && !Object.keys(validateTileStart(S().display.tileStart)).length;
+    const pageIsDefault = (page) => {
+      const p = S().display.pages ?? {};
+      if (p.off?.includes(page)) return false;
+      if (page === 'numbers') return p.now == null && p.ride == null && p.lapsMini !== false;
+      if (page === 'graph') return pagesAreDefault({ graphWindow: p.graphWindow, graphLanes: p.graphLanes, graphZones: p.graphZones });
+      return p.lapStats == null && p.lapTable !== false;
+    };
+    const DEFAULT_PART = { numbers: { now: null, ride: null, lapsMini: true },
+      graph: { graphWindow: 'whole', graphLanes: ['hr', 'cadence', 'level'], graphZones: 'auto' },
+      laps: { lapStats: null, lapTable: true } };
+
+    const renderList = () => {
+      pageRows.main.value.textContent = t(mainIsDefault() ? 'set.riding.layout.auto' : 'set.riding.layout.custom');
+      for (const page of SCREEN_PAGES) pageRows[page].value.textContent = pageValue(S(), page);
+    };
 
     const renderMap = () => {
       const shown = layoutShown(S(), bike());
@@ -1556,19 +1621,49 @@ function createSettings(root, ctx, params, deps) {
         const btn = slotBtns[slot];
         const name = m ? metricName(m) : DASH;
         const kind = slot === 'hero' ? h('span', { class: 'layout-map__kind' }, t('layout.slot.hero')) : null;
-        btn.replaceChildren(...[kind, h('span', { class: 'layout-map__name' }, m ? icon(LAYOUT_ICONS[m] ?? 'info') : null,
+        const ic = m === HIDDEN_TILE ? 'close' : LAYOUT_ICONS[m] ?? 'info';   // 3.15: a tile that shows nothing
+        btn.replaceChildren(...[kind, h('span', { class: 'layout-map__name' }, m ? icon(ic) : null,
           h('span', null, name))].filter(Boolean));
+        btn.classList.toggle('is-hidden', m === HIDDEN_TILE);
         btn.setAttribute('aria-label', t('sr.layoutSlot', { slot: t(`layout.slot.${slot}`), metric: name }));
       }
-      resetBtn.disabled = !S().display.layout;
     };
 
+    const renderReset = () => {
+      resetBtn.hidden = view === 'pick';
+      resetBtn.disabled = view === 'list' ? mainIsDefault() && pagesAreDefault(S().display.pages)
+        : view === 'main' ? mainIsDefault() : !SCREEN_PAGES.includes(view) || pageIsDefault(view);
+    };
+
+    /** One view of the sheet at a time: the list, Main's schematic, a page's editor (the picker: showPicker). */
+    function showView(next, focusPage = null) {
+      view = next;
+      editing = null;
+      listView.hidden = next !== 'list';
+      mapView.hidden = next !== 'main';
+      pickView.hidden = true;
+      for (const page of SCREEN_PAGES) editors[page].el.hidden = next !== page;
+      if (next === 'list') {
+        renderList();
+        if (focusPage) pageRows[focusPage]?.btn.focus();
+      } else if (next === 'main') {
+        renderMap();
+        mainHead.back.focus();
+      } else {
+        editors[next].ed.render();
+        editors[next].head.back.focus();
+      }
+      renderReset();
+      listView.closest('.sheet__body')?.scrollTo?.({ top: 0 });
+    }
+
     const showMap = (focusSlot = null) => {
+      view = 'main';
       editing = null;
       pickView.hidden = true;
       mapView.hidden = false;
-      resetBtn.hidden = false;
       renderMap();
+      renderReset();
       if (focusSlot) slotBtns[focusSlot]?.focus();
     };
 
@@ -1582,22 +1677,55 @@ function createSettings(root, ctx, params, deps) {
       });
     };
 
+    /** 3.15 (D58): how a tile showing `metric` starts each ride — its five modes, named as the tile names them. */
+    const renderModes = (slot, metric) => {
+      const on = MODE_METRICS.includes(metric);
+      modeBox.hidden = !on;
+      if (!on) return;
+      const chosen = validateTileStart(S().display.tileStart)[metric] ?? homeModeOf(metric);
+      modeTitle.textContent = t('scr.tile.starts');
+      modeList.replaceChildren(...TILE_MODES.map((mode) => {
+        const checked = mode === chosen;
+        const row = h('button', { class: 'list-row', type: 'button', role: 'radio', aria: { checked: String(checked) },
+          dataset: { mode } }, h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' },
+          t(modeNameKey(metric, mode)))), h('span', { class: 'list-row__value' }, checked ? icon('check') : null));
+        row.addEventListener('click', () => {
+          if (checked || busy) return;
+          busy = true;
+          const next = { ...validateTileStart(S().display.tileStart) };
+          if (mode === homeModeOf(metric)) delete next[metric];
+          else next[metric] = mode;
+          save({ display: { tileStart: next } }).finally(() => {
+            busy = false;
+            if (state.disposed || editing !== slot) return;
+            renderModes(slot, metric);
+            modeList.querySelector(`[data-mode="${mode}"]`)?.focus();
+            renderReset();
+          });
+        });
+        return row;
+      }));
+    };
+
     /** @param {string} slot @param {string|null} [focusMetric] keep focus on this row (a re-render), else the checked one */
     function showPicker(slot, focusMetric = null) {
       const again = editing === slot && focusMetric !== null;
       editing = slot;
+      view = 'pick';
       const b = bike();
       const shown = layoutShown(S(), b);
       setText(pickTitle, t(`layout.slot.${slot}`));
+      renderModes(slot, shown[slot]);
       let checkedRow = null;
       let firstRow = null;
       const rows = layoutOptions(slot, shown, b.has).map((o) => {
-        const sub = o.disabled ? (o.why ? t(o.why) : '')
-          : o.swap ? t('layout.swap', { slot: t(`layout.slot.${o.swap}`) })
-            : o.from ? t('layout.from', { slot: t(`layout.slot.${o.from}`) }) : '';
+        const sub = o.metric === HIDDEN_TILE ? t('scr.tile.noneSub')
+          : o.disabled ? (o.why ? t(o.why) : '')
+            : o.swap ? t('layout.swap', { slot: t(`layout.slot.${o.swap}`) })
+              : o.from ? t('layout.from', { slot: t(`layout.slot.${o.from}`) }) : '';
         const row = h('button', { class: 'list-row', type: 'button', role: 'radio', aria: { checked: String(o.checked) },
           disabled: o.disabled, dataset: { metric: o.metric } },
-        icon(LAYOUT_ICONS[o.metric] ?? 'info', 'list-row__ic'),
+        icon(o.metric === HIDDEN_TILE ? 'close' : LAYOUT_ICONS[o.metric] ?? 'info', 'list-row__ic'),
         h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, metricName(o.metric)),
           sub ? h('span', { class: 'list-row__sub' }, sub) : null),
         h('span', { class: 'list-row__value' }, o.checked ? icon('check') : null));
@@ -1611,7 +1739,7 @@ function createSettings(root, ctx, params, deps) {
       });
       pickList.replaceChildren(...rows);
       mapView.hidden = true;
-      resetBtn.hidden = true;
+      renderReset();
       pickView.hidden = false;
       if (again) {
         const same = rows.find((r) => r.dataset.metric === focusMetric && !r.disabled);
@@ -1624,29 +1752,41 @@ function createSettings(root, ctx, params, deps) {
 
     backBtn.addEventListener('click', () => showMap(editing));
     resetBtn.addEventListener('click', () => {
-      if (busy || !S().display.layout) return;
+      if (busy || resetBtn.disabled) return;
       busy = true;
-      save({ display: { layout: null } }).finally(() => {
+      const pages = S().display.pages ?? {};
+      const patch = view === 'list' ? { display: { layout: null, tileStart: {}, pages: null } }
+        : view === 'main' ? { display: { layout: null, tileStart: {} } }
+          : { display: { pages: { ...pages, ...DEFAULT_PART[view], off: (pages.off ?? []).filter((k) => k !== view) } } };
+      const at = view;
+      save(patch).finally(() => {
         busy = false;
-        if (!state.disposed) showMap();
-        slotBtns.hero?.focus();
+        if (state.disposed) return;
+        if (at === 'main') showMap('hero');
+        else showView(at);
       });
     });
     const sync = () => {   // settings or the bike changed elsewhere: redraw in place, focus stays where it was
       if (state.disposed) return;
       const focused = pickList.contains(globalThis.document?.activeElement) ? globalThis.document.activeElement : null;
       if (editing) showPicker(editing, focused?.dataset?.metric ?? '');
-      else renderMap();
+      else if (view === 'main') renderMap();
+      else if (view === 'list') renderList();
+      renderReset();
     };
     for (const [emitter, type] of [[ctx.events, 'settings'], [ctx.bike, 'info'], [ctx.bike, 'source']]) {
       if (typeof emitter?.on === 'function') sheetOffs.push(emitter.on(type, () => { if (!busy) sync(); }));
     }
-    renderMap();
-    openSheet([mapView, pickView], {
-      title: t('layout.title'), cls: 'sheet--layout', actions: resetBtn, initialFocus: slotBtns.hero,
+    renderList();
+    renderReset();
+    openSheet([listView, mapView, pickView, ...SCREEN_PAGES.map((page) => editors[page].el)], {
+      title: t('layout.title'), cls: 'sheet--layout', actions: resetBtn, initialFocus: pageRows.main.btn,
       onClose: () => { for (const off of sheetOffs.splice(0)) off?.(); },
     });
   };
+
+  /** 3.15 (D58): General › Home-screen widget — also what the widget's configure screen opens (?open=widget). */
+  const openWidget = () => openWidgetSheet({ openSheet, save, S });
 
   const openTextSheet = (title, text) => openSheet(h('p', { class: 'sheet__lead' }, text), { title });
 
@@ -2219,7 +2359,11 @@ function createSettings(root, ctx, params, deps) {
       value: t(`set.riding.autoLap.${autoLapOption(S().ride)}`, { units: units() }) }) }),
     layout: () => navRow({ onClick: openLayoutSheet, render: () => ({ title: t('set.riding.layout'),
       sub: t('set.riding.layout.help'),
-      value: t(S().display.layout ? 'set.riding.layout.custom' : 'set.riding.layout.auto') }) }),
+      value: t(S().display.layout || Object.keys(validateTileStart(S().display.tileStart)).length
+        || !pagesAreDefault(S().display.pages) ? 'set.riding.layout.custom' : 'set.riding.layout.auto') }) }),
+    // 3.15 (D58, UX §7.72): which numbers float, and how many
+    float: () => navRow({ onClick: () => openFloatSheet({ openSheet, save, S }), render: () => ({
+      title: t('scr.float.title'), sub: t('scr.float.row'), value: floatValue(S()) }) }),
     numberSize: () => segRow({ title: t('set.riding.numberSize'),
       options: ['s', 'm', 'l'].map((v) => ({ value: v, label: t(`set.riding.numberSize.${v}`) })),
       render: () => ({ value: S().display.numberSize, sub: t('set.riding.numberSize.help') }),
@@ -2283,6 +2427,12 @@ function createSettings(root, ctx, params, deps) {
     zoneColors: () => withZoneStrip(navRow({ onClick: openZoneColorsSheet, render: () => ({ title: t('set.app.zoneColors'),
       sub: t(`set.app.zoneColors.${S().display.zoneColors}`) }) })),
     accent: () => accentRow(),   // 3.7 (UX §7.66, D53)
+    // 3.15 (D58, UX §7.72): the numbers in the phone's notifications (the app's live one, the alerts' in both)
+    notices: () => navRow({ onClick: () => openNotifySheet({ openSheet, save, S, inApp: !!ctx.phone }), render: () => ({
+      title: t('scr.notify.title'), sub: t(ctx.phone ? 'scr.notify.rowApp' : 'scr.notify.row'), value: notifyValue(S()) }) }),
+    // 3.15: the Android app's home-screen widget (APP_ONLY_ROWS: an app from before 3.15 or Chrome has none)
+    widget: () => navRow({ onClick: openWidget, render: () => ({ hidden: !ctx.phone?.canWidget?.(),
+      title: t('scr.widget.title'), sub: t('scr.widget.row'), value: widgetValue(S()) }) }),
     fullscreen: () => switchRow({ render: () => ({ title: t('set.general.fullscreen'),
       sub: t('set.general.fullscreen.help'), checked: S().display.fullscreen }),
     onToggle: (on) => save({ display: { fullscreen: on } }) }),
@@ -2593,7 +2743,7 @@ function createSettings(root, ctx, params, deps) {
   // goes to the Workouts tab's My workouts (1.3's row moved there in 2.1).
   if (route.redirect) later(() => ctx.router.go(route.redirect, { replace: true }), 0);
   const opener = { ftp: openFtpSheet, weight: openWeightSheet, age: openAgeSheet, weekly: openWeeklySheet,
-    height: openHeightSheet }[route.open];
+    height: openHeightSheet, widget: ctx.phone ? openWidget : null }[route.open];   // 3.15: the widget only in the app
   if (opener) later(opener, 0);
   // Back from a page: its row on the hub takes the focus again (after app.js focuses the view), scrolled into sight
   // when it sits below the fold (a short window such as 412 × 430, landscape)

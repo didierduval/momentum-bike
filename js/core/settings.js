@@ -11,6 +11,10 @@
 import { KM_PER_MI } from './format.js';
 import { cleanLapRule } from './lap-rule.js';   // 2.14.1 the next ride's own laps (settings.ride.lapNext)
 import { WORKOUT_LIMITS, validateWorkout, workoutSec } from './workouts.js';
+import {
+  DEFAULT_PAGES, HIDDEN_TILE, NOTE_DEFAULT, WIDGET_DEFAULT, cleanRemindText, validateFloat, validateNotify,
+  validatePages, validateTileStart, validateWidget,
+} from './screen-config.js';   // 3.15 (D58): what the ride screen's pages, notifications, widget and floating numbers show
 
 /** Schema version written by mergeSettings(). */
 export const SETTINGS_VERSION = 2;
@@ -65,6 +69,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
     // to a calendar (as `reminders`)
     weight: null,
     weighIn: { days: [], time: '07:30' },
+    remindText: '',   // 3.15 (D58): the workout reminder's own words ('' = "Time to move")
   },
   // 2.10.0: lapRace 'off' | 'last' | 'fastest' — the lap in progress races the last or the fastest lap of the ride
   // 3.14.1 (D56): how pedalling starts a ride — autoStartMode 'ask' | 'tap' | 'start', after autoStartSec pedalling
@@ -80,8 +85,12 @@ export const DEFAULT_SETTINGS = deepFreeze({
   // 1.2 (ARCHITECTURE §10 D18): theme 'dark' | 'light' | 'system' (follows the phone); it replaces 1.1's top-level
   // `theme`, which could only be 'dark'. 1.5 (D31): zoneColors 'standard' | 'cb' (the colour-blind zone palette).
   // 2.0 (D37): figures 'animated' | 'still' — the exercise pictures (still: start and end side by side)
+  // 3.15 (D58, js/core/screen-config.js): tileStart — how each Main tile that averages starts a ride; pages — the
+  // pages after Main and their numbers; float — the floating numbers (null: automatic); notify — the numbers in the
+  // phone's notifications; widget — the Android home-screen widget's parts
   display: { keepAwake: true, primary: 'power', numberSize: 'm', fullscreen: false, layout: null, theme: 'dark',
-    zoneColors: 'standard', figures: 'animated', accent: 'sunset' },   // 3.7 accent: Settings › Appearance (D53)
+    zoneColors: 'standard', figures: 'animated', accent: 'sunset',   // 3.7 accent: Settings › Appearance (D53)
+    tileStart: {}, pages: DEFAULT_PAGES, float: null, notify: NOTE_DEFAULT, widget: WIDGET_DEFAULT },
   bike: {
     lastId: null, lastName: null, levels: 16, level: 8,
     powerSource: 'auto', powerCalibration: 100, speedSource: 'bike', calorieSource: 'power',
@@ -225,6 +234,9 @@ export function patchSettings(current, patch, opts) {
     if (isPlainObject(p.display) && Object.hasOwn(p.display, 'layout')) {
       merged.display.layout = deepClone(p.display.layout);   // a layout is one value, replaced whole
     }
+    for (const key of ['tileStart', 'pages']) {   // 3.15 (D58): one value each, replaced whole
+      if (isPlainObject(p.display) && Object.hasOwn(p.display, key)) merged.display[key] = deepClone(p.display[key]);
+    }
     if (isPlainObject(p.training) && Object.hasOwn(p.training, 'plan')) {
       merged.training.plan = deepClone(p.training.plan);     // a plan state is one value, replaced whole
     }
@@ -294,6 +306,7 @@ function buildGoals(g, units) {
     week: validateWeek(g.week),   // 2.4 My week
     weight: validateWeightGoal(g.weight),   // D54 weight control
     weighIn: validateReminders(g.weighIn, D.weighIn.time),
+    remindText: cleanRemindText(g.remindText),   // 3.15 (D58)
   };
 }
 
@@ -592,14 +605,19 @@ function buildDisplay(d) {
     zoneColors: oneOf(d.zoneColors, OPTIONS.zoneColors, D.zoneColors),   // 1.5 (UX §7.35): anything else → standard
     figures: oneOf(d.figures, OPTIONS.figures, D.figures),               // 2.0 (D37): anything else → animated
     accent: oneOf(d.accent, OPTIONS.accent, D.accent),                   // 3.7 (D53): anything else → sunset
+    tileStart: validateTileStart(d.tileStart),                           // 3.15 (D58)
+    pages: validatePages(d.pages),
+    float: validateFloat(d.float),
+    notify: validateNotify(d.notify),
+    widget: validateWidget(d.widget),
   };
 }
 
 /**
  * Validate `display.layout` (ARCHITECTURE §10 D14): null (automatic) or `{ hero, b1, b2, s1, s2, s3 }`, each a metric
- * key the slot may hold (OPTIONS.layoutHero / layoutTile) or null (automatic for that slot). An unknown or disallowed
- * value, or a metric already chosen for an earlier slot (hero, b1, b2, s1, s2, s3 order), becomes null; a layout with
- * no choice left is null. Never throws.
+ * key the slot may hold (OPTIONS.layoutHero / layoutTile) or null (automatic for that slot); 3.15 (D58): a tile slot
+ * may also be 'none' (hidden; several may be). An unknown or disallowed value, or a metric already chosen for an
+ * earlier slot (hero, b1, b2, s1, s2, s3 order), becomes null; a layout with no choice left is null. Never throws.
  * @param {unknown} layout
  * @returns {{ hero: string|null, b1: string|null, b2: string|null, s1: string|null, s2: string|null,
  *   s3: string|null } | null}
@@ -609,14 +627,20 @@ export function validateLayout(layout) {
     if (!isPlainObject(layout)) return null;
     const out = {};
     const seen = new Set();
+    let hidden = 0;
     for (const slot of LAYOUT_SLOTS) {
       const v = layout[slot];
+      if (slot !== 'hero' && v === HIDDEN_TILE) {
+        out[slot] = HIDDEN_TILE;
+        hidden += 1;
+        continue;
+      }
       const allowed = slot === 'hero' ? OPTIONS.layoutHero : OPTIONS.layoutTile;
       const ok = typeof v === 'string' && allowed.includes(v) && !seen.has(v);
       out[slot] = ok ? v : null;
       if (ok) seen.add(v);
     }
-    return seen.size ? out : null;
+    return seen.size || hidden ? out : null;
   } catch {
     return null;
   }

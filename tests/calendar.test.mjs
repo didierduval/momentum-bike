@@ -472,7 +472,7 @@ test('copy: the reminder strings match UX_SPEC §5.7 and §9.10 word for word', 
       seen += 1;
     });
   }
-  assert.equal(seen, 14, 'every §9.10 reminder string');
+  assert.equal(seen, 15, 'every §9.10 reminder string, and 3.15\'s Reminder text (§9.65)');
   const note = "Your calendar sends the reminders. Momentum can't remind you by itself while it's closed.";
   assert.equal(STRINGS['remind.note'], note, 'the note exactly as asked for');
   assert.equal(STRINGS['remind.google'], 'Add to Google Calendar');

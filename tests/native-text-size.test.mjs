@@ -1,8 +1,8 @@
 // App 1.3.1 (ARCHITECTURE §11.1): Android's font size zooms the whole page in the app, text and layout together, like
 // Chrome's page zoom, so the fitted ride numbers stay in their boxes (WebView's text zoom, which grows the text alone,
 // stays at 100). The rule lives in android/…/PageZoom.kt, which Node cannot run: this test reads its constants, checks
-// the documented examples against a model of its zoom(), and pins the wiring in MainActivity, the manifest and the APK's
-// number (the newest app release's pin, moved here from sessions-release-3-14-0.test.mjs).
+// the documented examples against a model of its zoom(), and pins the wiring in MainActivity and the manifest (the APK's
+// number, the newest app release's pin, moved on to screens-release-3-15-0.test.mjs with app 1.4.0).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -72,8 +72,7 @@ test('1.3.1: MainActivity zooms the page by the font size, at start and on every
     'the page\'s width=device-width is what the zoom divides');
 });
 
-test('1.3.1: the APK\'s number and the docs', () => {
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 5\n\s+versionName = "1\.3\.1"/);
+test('1.3.1: the docs (the APK\'s number moved on to screens-release-3-15-0.test.mjs with app 1.4.0)', () => {
   const arch = read('docs/ARCHITECTURE.md');
   assert.ok(arch.includes('**Text size (app 1.3.1, `PageZoom.kt`).**'));
   assert.ok(arch.includes('`textZoom = 100`') && arch.includes('320 × 360 CSS px'));

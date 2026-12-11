@@ -8,7 +8,8 @@
 // Pause and Resume act at once; End pauses and opens the activity's own screen, where Finish is. In a browser, or in an
 // app from before 3.9.0 (no 'live' among hello's features), nothing happens.
 
-import { distance, fmtDuration, fmtInt, isNum } from '../core/format.js';
+import { distance, fmtDuration, fmtInt, isNum, speed as fmtSpeed } from '../core/format.js';
+import { validateNotify } from '../core/screen-config.js';   // 3.15 (D58): the numbers the rider wants
 
 /** How often the notification follows the page's numbers while something is live. */
 export const LIVE_TICK_MS = 1000;
@@ -27,13 +28,54 @@ const ACTIONS = Object.freeze(['pause', 'resume', 'end']);
  * @property {number|null} [hr] bpm
  * @property {number|null} [cadence] rpm (bike rides)
  * @property {number|null} [distanceM]
+ * @property {number|null} [speedKmh] 3.15: km/h (rides, outdoor activities, machines)
+ * @property {number|null} [kcal] 3.15
+ * @property {string[]} [numbers] 3.15 (D58): settings.display.notify — which numbers, in order (missing: the default)
  * @property {'metric'|'imperial'} [units]
  * @property {boolean} [bluetooth] the bike or the strap is in use
  * @property {boolean} [gps] an outdoor activity
  */
 
 /**
- * The notification for what is live, in the rider's language; null when nothing is.
+ * 3.15 (D58): the numbers a notification shows, in the rider's order (settings.display.notify): power (a ride; a
+ * machine's once it reads one), heart rate, cadence (a ride), speed, distance and calories — each only when the
+ * activity has it (a heart rate, a distance or calories of 0 is left out). `skip` leaves out numbers another part of
+ * the text already says (an alert's own words).
+ * @param {LiveNow|object|null} now
+ * @param {unknown} numbers settings.display.notify
+ * @param {(key: string, params?: object) => string} t
+ * @param {{ skip?: string[] }} [opts]
+ * @returns {string[]} e.g. ['124 W', '132 bpm', '72 rpm', '6.40 km']
+ */
+export function noteValues(now, numbers, t, { skip = [] } = {}) {
+  const n = now ?? {};
+  const kind = n.kind ?? 'ride';
+  const units = n.units === 'imperial' ? 'imperial' : 'metric';
+  const out = [];
+  for (const key of validateNotify(numbers)) {
+    if (skip.includes(key)) continue;
+    if (key === 'power' && isNum(n.power) && (kind === 'ride' || (kind === 'machine' && n.power > 0))) {
+      out.push(`${fmtInt(n.power)} ${t('unit.w')}`);
+    } else if (key === 'heartRate' && isNum(n.hr) && n.hr > 0) {
+      out.push(`${fmtInt(n.hr)} ${t('unit.bpm')}`);
+    } else if (key === 'cadence' && isNum(n.cadence) && kind === 'ride') {
+      out.push(`${fmtInt(n.cadence)} ${t('unit.rpm')}`);
+    } else if (key === 'speed' && isNum(n.speedKmh) && n.speedKmh > 0) {
+      const v = fmtSpeed(n.speedKmh, units);
+      out.push(`${v.value} ${v.unit}`);
+    } else if (key === 'distance' && isNum(n.distanceM) && n.distanceM > 0) {
+      const d = distance(n.distanceM, units);
+      out.push(`${d.value} ${t(`unit.${d.unit}`)}`);
+    } else if (key === 'kcal' && isNum(n.kcal) && n.kcal > 0) {
+      out.push(`${fmtInt(n.kcal)} ${t('unit.kcal')}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The notification for what is live, in the rider's language; null when nothing is. 3.15 (D58): its line holds the
+ * rider's numbers (noteValues), in their order.
  * @param {LiveNow|null} now
  * @param {(key: string, params?: object) => string} t
  * @returns {{ title: string, text: string, paused: boolean, pausable: boolean, pause: string, resume: string,
@@ -47,14 +89,7 @@ export function liveNotice(now, t) {
   const paused = now.paused === true;
   const time = isNum(now.timeSec) && now.timeSec >= 0 ? fmtDuration(now.timeSec) : '';
   const title = time ? t(paused ? 'live.titlePaused' : 'live.title', { what, time }) : what;
-  const values = [];
-  if (isNum(now.power) && (kind === 'ride' || (kind === 'machine' && now.power > 0))) values.push(`${fmtInt(now.power)} ${t('unit.w')}`);
-  if (isNum(now.hr) && now.hr > 0) values.push(`${fmtInt(now.hr)} ${t('unit.bpm')}`);
-  if (isNum(now.cadence) && kind === 'ride') values.push(`${fmtInt(now.cadence)} ${t('unit.rpm')}`);
-  if (isNum(now.distanceM) && now.distanceM > 0) {
-    const d = distance(now.distanceM, now.units === 'imperial' ? 'imperial' : 'metric');
-    values.push(`${d.value} ${t(`unit.${d.unit}`)}`);
-  }
+  const values = noteValues(now, now.numbers, t);
   return {
     title,
     text: values.join(' · '),

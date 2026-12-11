@@ -19,7 +19,7 @@
 
 import './native/install.js';   // 3.8.0 first: inside the Android app, Web Bluetooth and the rest (ARCHITECTURE §11)
 import { nativeApp } from './native/install.js';   // 3.9.0 the app's bridge, for the live notification
-import { createLiveService } from './native/live.js';   // 3.9.0 (ARCHITECTURE §11.5)
+import { createLiveService, noteValues } from './native/live.js';   // 3.9.0 (ARCHITECTURE §11.5)
 import { startPhoneExtras } from './ui/phone-extras.js';   // Health Connect, widget, reminders (ARCHITECTURE §11.7)
 import { Emitter } from './core/emitter.js';
 import * as format from './core/format.js';
@@ -73,7 +73,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.14.1';
+export const APP_VERSION = '3.15.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -2147,29 +2147,30 @@ function liveNow() {
   if (!ctx || dead) return null;
   const units = ctx.settings.units === 'imperial' ? 'imperial' : 'metric';
   const strap = hrm?.state === 'connected';
+  const numbers = ctx.settings.display?.notify;   // 3.15 (D58): the numbers the rider wants in the notification
   if (machineLive()) {   // 3.13 (D55): the machine's time, distance, watts and heart rate
     const s = machineStats();
     return { kind: 'machine', paused: machineState() === 'paused', name: t(`mach.type.${machineType()}`),
       timeSec: s?.movingSec ?? null, hr: s?.hr ?? null, power: s?.power ?? null, distanceM: s?.distanceM ?? null,
-      units, bluetooth: true };
+      speedKmh: s?.speedKmh ?? null, kcal: s?.kcal ?? null, numbers, units, bluetooth: true };
   }
   if (outdoorLive()) {
     const s = outdoorStats();
     return { kind: 'outdoor', paused: outdoorState() === 'paused', name: s?.sport ? t(`out.sport.${s.sport}`) : null,
-      timeSec: s?.movingSec ?? null, hr: s?.hr ?? null, distanceM: s?.distanceM ?? null, units, bluetooth: strap,
-      gps: true };
+      timeSec: s?.movingSec ?? null, hr: s?.hr ?? null, distanceM: s?.distanceM ?? null, speedKmh: s?.speedKmh ?? null,
+      kcal: s?.kcal ?? null, numbers, units, bluetooth: strap, gps: true };
   }
   const kind = liveKind();
   if (kind === 'ride') {
     const s = recorder.stats();
     return { kind, paused: s.state === 'paused', name: s.workout?.name ?? null, timeSec: s.movingSec,
-      power: s.power, hr: s.heartRate, cadence: s.cadence, distanceM: s.distanceM, units,
-      bluetooth: strap || realBike?.state === 'connected' };
+      power: s.power, hr: s.heartRate, cadence: s.cadence, distanceM: s.distanceM, speedKmh: s.speed ?? null,
+      kcal: s.kcal ?? null, numbers, units, bluetooth: strap || realBike?.state === 'connected' };
   }
   if (kind === 'strength') {
     const s = strength.stats();
     return { kind, paused: s.state === 'paused', name: workoutName(strength.workout), timeSec: s.clockSec,
-      hr: s.hr?.bpm ?? null, units, bluetooth: strap };
+      hr: s.hr?.bpm ?? null, numbers, units, bluetooth: strap };
   }
   if (kind === 'combo') {   // a session between its parts
     return { kind: 'session', paused: false, pausable: false, name: ctx.train?.run?.name ?? null, bluetooth: strap };
@@ -2230,9 +2231,11 @@ function onAlertSample(payload) {
   if (dead) return;
   const cfg = alertConfig(ctx.settings);
   const alert = safe(() => alerts.step(payload, cfg), 'alerts.step');
-  if (alert) safe(() => rideAlert.deliverAlert(alert, ctx), 'alert delivery');
+  // 3.15 (D58): a notification also says the rider's notification numbers as they are ("Now 180 W · 142 bpm")
+  const now = () => noteValues(liveNow(), ctx.settings.display?.notify, t);
+  if (alert) safe(() => rideAlert.deliverAlert(alert, ctx, { now }), 'alert delivery');
   const hr = safe(() => hrAlerts.step(payload, cfg), 'hrAlerts.step');   // 2.11.0
-  if (hr) safe(() => rideAlert.deliverAlert(hr, ctx), 'hr alert delivery');
+  if (hr) safe(() => rideAlert.deliverAlert(hr, ctx, { now }), 'hr alert delivery');
 }
 
 function onVisibility() {

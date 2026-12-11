@@ -28,7 +28,9 @@ test('the app: Google sign-in through Android\'s sheet, full screen, the Start r
   assert.match(read('android/app/src/main/res/xml/shortcuts.xml'), /android:action="io\.github\.didierduval\.momentum\.RIDE"/);
   assert.match(kt('MainActivity.kt'), /const val ACTION_RIDE = "io\.github\.didierduval\.momentum\.RIDE"/);
   assert.match(kt('MainActivity.kt'), /"#\/ride\?go=1"/, 'a cold start opens the ride screen');
-  assert.match(kt('MainActivity.kt'), /evaluateJavascript\("location\.hash = '#\/ride\?go=1'", null\)/,
+  // 1.4.0 (3.15): the widget's setup goes the same way, to Settings › General › Home-screen widget (PhoneExtras.urlFor)
+  assert.match(kt('MainActivity.kt'), /val route = if \(intent\.action == ACTION_RIDE\) "#\/ride\?go=1"/);
+  assert.match(kt('MainActivity.kt'), /evaluateJavascript\("location\.hash = \$\{JSONObject\.quote\(route\)\}", null\)/,
     'with the app open, only the hash changes: a page load would stop a live ride');
   assert.equal(JSON.parse(read('manifest.webmanifest')).shortcuts[0].url, './#/ride?go=1', 'where Chrome\'s goes');
   for (const lang of ['values', 'values-fr', 'values-de']) {

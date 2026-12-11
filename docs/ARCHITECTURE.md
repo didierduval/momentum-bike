@@ -73,6 +73,8 @@ js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
 js/core/weight.js       weight control: the log's record, BMI, the trend and pace, the goal, energy, the waist (pure, §10 D54)
 js/core/settings.js     default settings, deep-merge, validation (pure)
+js/core/screen-config.js 3.15: the ride screen's pages, floating and notification numbers, the widget — choices and
+                        their checks (pure, §10 D58)
 js/core/activity.js     2.0: kinds of activity record and the counting policy (pure, §10 D32)
 js/i18n/en.js           2.0: the English dictionary, re-exported by js/ui/strings.js (data, §10 D40)
 js/train/               2.0: the strength engine, its cues, the run cursor, summaries and records (pure, §10 D35, D38)
@@ -118,6 +120,8 @@ js/ui/charts.js         canvas charts (time series, bars, power curve, sparkline
 js/ui/feedback.js       beeps (Web Audio), vibration, speech
 js/ui/floating.js       1.5 floating numbers: what the floating window shows and how it is drawn (pure, §10 D29)
 js/ui/floating-pip.js   1.5 floating numbers: the picture-in-picture window and the ride menu's row (§10 D29)
+js/ui/screen-sheets.js  3.15: the order lists and sheets of the ride screen's pages, floating numbers, notification
+                        numbers and the widget (§10 D58)
 js/ui/reminders.js      Settings › Goals › Ride reminders: row value + sheet (§10 D17)
 js/ui/workout-panel.js  the live ride's workout panel (§10 D20)
 js/ui/workout-picker.js Today's ride workout chip, the Workouts sheet, the summary's workout card (§10 D20)
@@ -1356,8 +1360,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 74 rows, at most 11 a page (the Android app's General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
-  General; 3.10 the Account page, first: Sign in, Sync, Sign out, Delete account, §12), every row of 1.5 on exactly one page except My
+  check the structure the rider sees: 77 rows, at most 11 a page (the Android app's General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
+  General; 3.10 the Account page, first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General ›
+  Notification numbers and, in the app, Home-screen widget, D58), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1699,6 +1704,26 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   sync schedules a push, Health Connect is untouched (nothing it holds changed). The rows: Progress's row menu (a
   session's part rows too) and each activity page's ⋯ (combo-run.js `sessionMenuItem`, `sessionMenuRow`). A planned
   session stays done (its `sid` kept); records, streams and summaries are untouched. UX §7.71, §9.64.
+- **D58 Your screens your way (3.15).** The rider asked to choose what the ride screen's pages, the app's widget, the
+  notifications and the floating numbers show. js/core/screen-config.js (pure) holds the choices and their checks;
+  each is a setting, so it syncs field by field like the others (§12.3) and a backup carries it: `display.layout`
+  accepts `'none'` in a tile slot (a tile the rider hid: `assignSlots` leaves it empty and never fills it, `swapLayout`
+  never swaps a hiding; ride-live.js gives its row's room to the others — an empty tile of 1.0, nothing left for the
+  bike to show, keeps its place); `display.tileStart` {metric: mode} — the mode a tile that averages starts each ride
+  on (a tap lasts for that ride, stored with its `startedAt`: 2.14.0's taps lasted across rides); `display.pages`
+  {off, now, ride, lapsMini, graphWindow, graphLanes, graphZones, lapStats, lapTable} — the pages after Main (hidden
+  ones skipped by the pager, the swipe hint only before All numbers) and their numbers, each list the shown items in
+  order (null: the usual); `display.float` (null: automatic, else 1–6 numbers; floating.js `floatOrder`,
+  `floatGeometry(w, h, n)`); `display.notify` (0–4 numbers; live.js `noteValues`, the live notification's line and
+  an alert notification's "Now …" line); `display.widget` (the widget's parts); `goals.remindText` (the workout
+  reminder's own words). Every list keeps the shown items in order and the hidden ones in their usual order after
+  them (screen-sheets.js `listEditor`: ↑ ↓ and a switch), so one editor serves All numbers, the lap card, the floating
+  and the notification numbers. The sheets: Settings › Bike rides › Ride screen (its pages first, then the 1.0
+  schematic for Main) and › Floating numbers; Settings › General › Notification numbers and, in the app 1.4.0 on
+  (`widgetParts` in hello's features), › Home-screen widget. The outdoor and machine screens have their own tiles
+  (views/outdoor.js, views/machine.js) and stay as they are. Chrome has no Document picture-in-picture worth it here:
+  it is desktop-only (Chrome 116+), and the rider rides with a phone; the video picture-in-picture both sides share
+  stays. UX §7.72.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -1888,9 +1913,11 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Accounts and sync | Google's button, or a code by email | Android's sign-in sheet | Google refuses its sign-in page inside an app's web view, so the app signs in with Credential Manager (auth.google, Auth.kt) and hands the page the same ID token; sync itself is the web code's on both (§12) |
 | Momentum links open the app | yes, when installed | gap | verified links need assetlinks.json on a didierduval.github.io site: the file is ready (android/well-known/), the repository waits for the rider's OK |
 | Floating numbers | yes | bridge | Chrome: video picture-in-picture; the app: Android's picture-in-picture of the activity, which shows the same picture (pip.*, js/native/pip.js, §11.7) |
+| Which floating numbers, how many (3.15) | yes | yes | the page draws the window, so `display.float` reaches both; Chrome's Document picture-in-picture (any page in the window) is desktop-only (Chrome 116+), not on a phone: not worth it (D58) |
+| Notification numbers (3.15) | an alert's notification | the live notification and an alert's | `display.notify`: the app's live notification line (live.js `noteValues`, no native change) and, on both sides, an alert notification's "Now …" line; Chrome has no live notification (row above) |
 | Reminders when the app is closed | no | yes | Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.*, §11.7) |
 | Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, and the weight log's weigh-ins both ways (health.*, §11.7) |
-| Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7) |
+| Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58) |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
 
 ### 11.7 Phone extras (3.12.0)
@@ -1899,7 +1926,7 @@ What only an Android app can do, plus the floating numbers the WebView could not
 (routes `health.*`, `pip.*`, `widget.*`, `remind.*`), `HealthConnect.kt`, `Pip.kt`, `Widget.kt`, `Reminders.kt`; the
 page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure payloads and the calls) and
 `js/ui/phone-extras.js`, which wires them to the app's events and is `ctx.phone` (null in a browser). hello's
-`features` lists `health`, `widget`, `remind` and, when the phone has picture-in-picture, `pip`; an app from before has
+`features` lists `health`, `widget`, `remind` (1.4.0 also `widgetParts`) and, when the phone has picture-in-picture, `pip`; an app from before has
 none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs.
 
 - **Health Connect.** Settings › General › Health Connect, a switch shown in the app only (`APP_ONLY_ROWS`), is the
@@ -1943,10 +1970,20 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   for every widget placed (`{ placed }`). From Monday 00:00 (`weekEnds`) it shows 0 until the next numbers; Android
   redraws it hourly. A tap opens the app; Start ride opens `#/ride?go=1`, the manifest shortcut's page, in the same
   document when the app is open (a live ride is not reloaded). With the bike off (Activities) there is no button.
+  1.4.0 (3.15, D58): hello lists `widgetParts`, and Settings › General › Home-screen widget picks the parts
+  (`display.widget`): the payload adds `items` (the parts, top to bottom) and the lines `strength`, `streak` (with
+  `streakEnds`), `next` (with `nextEnds`; phone-extras.js works it out from the plans, as Train's Up next, and
+  redraws on 'library') and `last`; `start` is '' without Start. Widget.kt shows the week and Start, then as many
+  lines as the widget's height fits (`onAppWidgetOptionsChanged`, 24 dp a line), and hides a line whose end has come.
+  An older page sends no `items`: the week and Start, as before. `WidgetSetup` is the widget's setup screen
+  (`android:configure`, `widgetFeatures="reconfigurable|configuration_optional"`): the launcher may skip it when the
+  widget is placed and offers it on a long press; it answers OK at once, draws the widget and opens the app at
+  `#/settings?open=widget` (`WIDGET_SETUP`, by its hash when the app is open).
 - **Reminders with the app closed.** In the app, Settings › Goals › Workout reminders' first button is "Remind me on
   this phone", above Google Calendar and the calendar file: it saves the days and time like they do and calls
   `remind.set { on, days, time, title, text }` → `{ on, days, time, next, exact, notify }`. An alarm (AlarmManager)
-  posts "Time for Momentum" on the channel "Reminders" (a tap opens the app) and sets the next one. The channel is
+  posts "Time for Momentum" on the channel "Reminders" (a tap opens the app) and sets the next one. 3.15: `text` is
+  the rider's Reminder text (`goals.remindText`), else "Time to move"; the calendars take it as the event's title. The channel is
   high importance, so the reminder pops up on screen like the alerts: the first one, quiet (an icon and a sound), went
   unnoticed in the Pixel test, and as Android keeps a channel's importance once made, the new one has its own id
   (`reminders-v2`) and the old `reminders` goes (3.12 test builds only). It is exact when

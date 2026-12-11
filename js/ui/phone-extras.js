@@ -1,13 +1,16 @@
 // The Android app's phone extras, wired to the app's events (ARCHITECTURE §11.7): a saved ride or workout goes to
 // Health Connect when it is on and redraws the home-screen widget; a deleted one leaves Health Connect (one deleted on
 // another device too, when a sync takes it away: 3.13); a changed
-// goal, language or accent redraws the widget; changed reminder days or time move the phone's own reminders, when
+// goal, language, accent, widget choice or plan redraws the widget; changed reminder days or time move the phone's own reminders, when
 // they are on. ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
 
 import { createHealth } from '../native/health.js';
 import { linkWeights } from '../native/health-weights.js';
 import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
 import { t } from './strings.js';
+import { isDemo } from '../core/activity.js';
+import { DATE_LOCALE } from '../core/format.js';
+import { validateWidget } from '../core/screen-config.js';
 
 const WIDGET_DELAY_MS = 600;   // a burst of saves and settings redraws the widget once
 
@@ -33,14 +36,45 @@ export function startPhoneExtras(ctx, bridge) {
       return '';
     }
   };
+  // 3.15 (D58): the widget's "Up next" line (your plans, as Train's Up next: today's first, else the next day's) and
+  // its last activity; dates in full ("Thu 17 Dec"), so they stay true on the days the app does not run
+  const nextLine = async (records, now) => {
+    const [{ upNext }, un] = await Promise.all([import('../core/my-plans.js'), import('./up-next.js')]);
+    const pick = upNext({ plans: un.plansOf(ctx), records, now, lookups: un.planLookups(ctx) });
+    if ((pick?.kind !== 'today' && pick?.kind !== 'next') || !pick.item) return null;
+    const [y, m, d] = String(pick.key).split('-').map(Number);
+    return { text: t('widget.next', { day: un.shortDay(pick.key), name: un.itemName(pick.item) }),
+      ends: new Date(y, m - 1, d + 1).getTime() };
+  };
+  const lastLine = async (records) => {
+    let last = null;
+    for (const r of records) {
+      if (r && !isDemo(r) && Number.isFinite(r.startedAt) && (!last || r.startedAt > last.startedAt)) last = r;
+    }
+    if (!last) return '';
+    const { recordName } = await import('./views/history.js');
+    const day = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })
+      .format(new Date(last.startedAt));
+    return t('widget.last', { day, name: recordName(last) });
+  };
+  const quietly = (what) => (err) => {
+    console.warn(`[phone] widget ${what} not worked out`, err);
+    return null;
+  };
   const drawWidget = () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
       const records = await ctx.db?.rides?.list?.().catch(() => null);
-      if (Array.isArray(records)) phone.widget(widgetWeek(records, ctx.settings, { t, accent: accent() }));
+      if (!Array.isArray(records)) return;
+      const items = validateWidget(ctx.settings?.display?.widget);
+      const now = Date.now();
+      const next = items.includes('next') ? await nextLine(records, now).catch(quietly('next')) : null;
+      const last = items.includes('last') ? await lastLine(records).catch(quietly('last')) : '';
+      phone.widget(widgetWeek(records, ctx.settings, { now, t, accent: accent(), next, last: last ?? '' }));
     }, WIDGET_DELAY_MS);
   };
-  const syncReminders = () => phone.remind(reminderAlarm(ctx.settings?.goals?.reminders, remindOn, t)).then((s) => {
+  const syncReminders = () => phone.remind(reminderAlarm(ctx.settings?.goals?.reminders, remindOn, t,
+    ctx.settings?.goals?.remindText)).then((s) => {
     if (s) remindOn = s.on === true;
     return s;
   });
@@ -78,6 +112,7 @@ export function startPhoneExtras(ctx, bridge) {
     drawWidget();
     if (remindOn) syncReminders();
   });
+  ev.on('library', drawWidget);   // 3.15: a plan changed, so may the widget's Up next
 
   health.check().then(() => weighIns?.pull());   // other apps' weigh-ins (a scale's) come into the log
   globalThis.document?.addEventListener?.('visibilitychange', () => {
@@ -90,6 +125,8 @@ export function startPhoneExtras(ctx, bridge) {
     health,
     /** The app can post reminders itself (an app from before has no 'remind' feature). */
     canRemind: () => phone.has('remind'),
+    /** 3.15 (D58): the app's widget shows the parts the rider chooses (app 1.4.0 on: 'widgetParts'). */
+    canWidget: () => phone.has('widgetParts'),
     remindOn: () => remindOn,
     /**
      * The sheet's "Remind me on this phone": on, with these days and time (the sheet saves them too).
@@ -98,7 +135,7 @@ export function startPhoneExtras(ctx, bridge) {
      */
     remindHere(choice) {
       remindOn = true;
-      return phone.remind(reminderAlarm(choice, true, t)).then((s) => {
+      return phone.remind(reminderAlarm(choice, true, t, ctx.settings?.goals?.remindText)).then((s) => {
         if (s) remindOn = s.on === true;
         return s;
       });

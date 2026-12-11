@@ -830,7 +830,7 @@ test('wiring: the chip on Ride home, the Video page in the live view, the ride m
   assert.match(home, /videoChipKey\(ctx\.settings\)/);
   const live = read('js/ui/views/ride-live.js');
   assert.match(live, /const video = createVideoPage\(ctx, \{ slots, makeTile: \(metric\) => createTile\('b1', metric\) \}\);/);
-  assert.match(live, /const page = memory\.page - mainAt;/);
+  assert.match(live, /const page = pageKeys\[memory\.page\];/);   // 3.15 (D58): pages by key, the Video page first
   assert.match(live, /video\?\.update\(st, env\);/);
   assert.match(live, /if \(videoWanted\(ctx\.settings\) !== !!video\) setTimeout\(\(\) => \{ if \(!dead\) remount\?\.\(\); \}, 0\);/);
   const sheets = read('js/ui/live-sheets.js');

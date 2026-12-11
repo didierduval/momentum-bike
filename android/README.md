@@ -6,7 +6,9 @@ keeps recording with the screen off, its notification showing the time and your 
 web 3.10.0) Google sign-in for the account through Android's own sign-in sheet, full screen on the ride page, and Start
 ride when you hold the app icon; (1.3.0, web 3.12.0) Health Connect, floating numbers, a home-screen widget and workout
 reminders with the app closed (§11.7); (1.3.1) Android's font size zooms the whole page, text and layout together,
-like Chrome's zoom, and a change applies at once (§11.1). How it works: docs/ARCHITECTURE.md §11 and §12.
+like Chrome's zoom, and a change applies at once (§11.1); (1.4.0, web 3.15.0) the home-screen widget shows the parts
+you choose, as many as its size fits, and a touch and hold opens its settings (§11.7). How it works:
+docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
 

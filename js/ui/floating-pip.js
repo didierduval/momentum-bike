@@ -268,6 +268,7 @@ function update(s, trigger, force = false, stats = null) {
   }
   const frame = floatFrame(st, {
     units: ctx.settings?.units, sources: s.sources, hero: s.hero,
+    metrics: ctx.settings?.display?.float ?? null,   // 3.15 (D58): the rider's numbers (a change shows at once)
     stale: bikeStale({ state: ctx.bike?.state ?? null, dataAgeSec: st?.dataAgeSec ?? null }),
   });
   if (!shouldDraw({ changed: frame.key !== s.key, sinceMs: at - s.drawnAt, force })) return;

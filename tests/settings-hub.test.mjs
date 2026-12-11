@@ -66,12 +66,13 @@ test('eleven pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 74 in all, no row twice (4 · 8 · 3 · 9 · 9 · 5 · 3 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 3, 9, 9, 5, 3, 11, 11, 6, 5]);
+test('at most 11 rows a page, 77 in all, no row twice (4 · 8 · 3 · 10 · 9 · 7 · 3 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 3, 10, 9, 7, 3, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 74);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 77);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
-  // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account)
+  // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
+  // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -94,11 +95,13 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   }
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
-    'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount', 'health'].sort(),
+    'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
+    'widget'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
-    + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 14);
+    + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect); '
+    + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 17);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {

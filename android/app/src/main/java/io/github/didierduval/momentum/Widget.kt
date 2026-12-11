@@ -1,9 +1,13 @@
 // The home-screen widget (ARCHITECTURE §11.7): this week's minutes against the weekly goal, and Start ride. The page
 // works the numbers out (the Train page's weekProgress) and sends them with widget.update whenever they may change:
 // at launch, after a ride or workout is saved or deleted, when the goal changes. The widget keeps the last ones and
-// shows 0 once their week is over (a new week starts on Monday), even when the app has not run since.
+// shows 0 once their week is over (a new week starts on Monday), even when the app has not run since. 1.4.0 (3.15,
+// D58): the parts the rider chose in Settings › General › Home-screen widget — the week, strength days, the streak,
+// up next, the last activity, Start — top to bottom, as many lines as the widget's size fits; a line whose time is
+// over (a streak, a planned day) goes. WidgetSetup is the widget's setup: it opens that Settings sheet.
 package io.github.didierduval.momentum
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -11,8 +15,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONException
@@ -30,13 +36,28 @@ class WidgetOps(private val ctx: Context) {
 
 class WeekWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val views = views(context)
-        for (id in ids) manager.updateAppWidget(id, views)
+        for (id in ids) draw(context, manager, id)
+    }
+
+    /** Resized: as many lines as the new size fits. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        draw(context, manager, id)
     }
 
     companion object {
         /** The Start ride button: MainActivity opens the ride page (the manifest shortcut's #/ride?go=1). */
         const val ACTION_START = "io.github.didierduval.momentum.START_RIDE"
+        /** 1.4.0: the widget's setup — MainActivity opens Settings › General › Home-screen widget. */
+        const val ACTION_SETUP = "io.github.didierduval.momentum.WIDGET_SETUP"
+
+        /** The parts in the order they are drawn; without a choice (a page from before 3.15), the week and Start. */
+        private val LINES = listOf("strength", "streak", "next", "last")
+        private val DEFAULT_ITEMS = listOf("week", "start")
+        // the heights (dp) the fit counts with: the padding, the week block, Start, and a line
+        private const val PADDING_DP = 28
+        private const val WEEK_DP = 72
+        private const val START_DP = 56
+        private const val LINE_DP = 24
 
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
@@ -44,32 +65,63 @@ class WeekWidget : AppWidgetProvider() {
             AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, WeekWidget::class.java))
 
         /**
-         * Keep { minutes, goal, weekEnds (epoch ms: next Monday 00:00), title, goalText, start (the button's word, ''
-         * without the bike), accent ('#RRGGBB') } and redraw every placed widget. Returns whether one is placed.
+         * Keep { items, minutes, goal, weekEnds (epoch ms: next Monday 00:00), title, goalText, strength, streak,
+         * streakEnds, next, nextEnds, last, start (the button's word, '' without the bike or without Start), accent
+         * ('#RRGGBB') } and redraw every placed widget. Returns whether one is placed.
          */
         fun save(ctx: Context, week: JSONObject): Boolean {
             prefs(ctx).edit().putString("week", week.toString()).apply()
-            val ids = ids(ctx)
-            if (ids.isEmpty()) return false
-            val manager = AppWidgetManager.getInstance(ctx)
-            val views = views(ctx)
-            for (id in ids) manager.updateAppWidget(id, views)
-            return true
+            return redraw(ctx)
         }
 
-        private fun views(ctx: Context): RemoteViews {
+        /** Redraw every placed widget (the setup screen's too); whether one is placed. */
+        fun redraw(ctx: Context): Boolean {
+            val ids = ids(ctx)
+            val manager = AppWidgetManager.getInstance(ctx)
+            for (id in ids) draw(ctx, manager, id)
+            return ids.isNotEmpty()
+        }
+
+        private fun draw(ctx: Context, manager: AppWidgetManager, id: Int) {
+            manager.updateAppWidget(id, views(ctx, heightDp(ctx, manager.getAppWidgetOptions(id))))
+        }
+
+        /** The widget's height now (portrait: its max height; landscape: its min height), 0 when not known. */
+        private fun heightDp(ctx: Context, options: Bundle?): Int {
+            if (options == null) return 0
+            val landscape = ctx.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            return options.getInt(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT
+                else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        }
+
+        private fun views(ctx: Context, heightDp: Int): RemoteViews {
             val week = try { JSONObject(prefs(ctx).getString("week", null) ?: "{}") } catch (e: JSONException) { JSONObject() }
-            val over = week.optLong("weekEnds", 0).let { it > 0 && System.currentTimeMillis() >= it }
+            val now = System.currentTimeMillis()
+            val over = week.optLong("weekEnds", 0).let { it > 0 && now >= it }
             val goal = week.optInt("goal", 150).coerceAtLeast(1)
             val minutes = if (over) 0 else week.optInt("minutes", 0).coerceAtLeast(0)
+            val items = week.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: DEFAULT_ITEMS
             val v = RemoteViews(ctx.packageName, R.layout.widget_week)
+            val showWeek = "week" in items
+            v.setViewVisibility(R.id.widget_week_box, if (showWeek) View.VISIBLE else View.GONE)
             v.setTextViewText(R.id.widget_title, week.optString("title").ifBlank { ctx.getString(R.string.widget_week) })
             v.setTextViewText(R.id.widget_minutes, minutes.toString())
             v.setTextViewText(R.id.widget_goal, week.optString("goalText").ifBlank { ctx.getString(R.string.widget_goal, goal) })
             v.setProgressBar(R.id.widget_progress, goal, minutes.coerceAtMost(goal), false)
             val start = if (week.has("start")) week.optString("start") else ctx.getString(R.string.widget_start)
+            val showStart = "start" in items && start.isNotBlank()
             v.setTextViewText(R.id.widget_start, start)
-            v.setViewVisibility(R.id.widget_start, if (start.isBlank()) View.GONE else View.VISIBLE)
+            v.setViewVisibility(R.id.widget_start, if (showStart) View.VISIBLE else View.GONE)
+            // the lines that have something to say now, in the drawn order; then as many as the size fits
+            val said = LINES.filter { it in items }.map { it to lineText(week, it, now, over) }.filter { it.second.isNotBlank() }
+            val room = heightDp - PADDING_DP - (if (showWeek) WEEK_DP else 0) - (if (showStart) START_DP else 0)
+            val fits = if (heightDp <= 0) said.size else (room / LINE_DP).coerceIn(0, said.size)
+            val shown = said.take(fits).toMap()
+            for (key in LINES) {
+                val text = shown[key]
+                v.setTextViewText(lineId(key), text ?: "")
+                v.setViewVisibility(lineId(key), if (text != null) View.VISIBLE else View.GONE)
+            }
             val accent = try { Color.parseColor(week.optString("accent")) } catch (e: IllegalArgumentException) { null }
             if (accent != null && Build.VERSION.SDK_INT >= 31) {
                 v.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accent))
@@ -82,5 +134,44 @@ class WeekWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.widget_start, PendingIntent.getActivity(ctx, 21, ride, flags))
             return v
         }
+
+        /**
+         * A line's words, '' once they are no longer true: the strength days after their week, a streak or a planned
+         * day after its end.
+         */
+        private fun lineText(week: JSONObject, key: String, now: Long, over: Boolean): String {
+            val ends = when (key) {
+                "streak" -> week.optLong("streakEnds", 0)
+                "next" -> week.optLong("nextEnds", 0)
+                else -> 0L
+            }
+            if ((key == "strength" && over) || (ends > 0 && now >= ends)) return ""
+            return week.optString(key)
+        }
+
+        private fun lineId(key: String) = when (key) {
+            "strength" -> R.id.widget_strength
+            "streak" -> R.id.widget_streak
+            "next" -> R.id.widget_next
+            else -> R.id.widget_last
+        }
+    }
+}
+
+/**
+ * 1.4.0 (3.15, D58): the widget's setup, which Android opens when the widget is placed (where the launcher asks for
+ * it) and from the widget's own settings (long press). It says yes at once — the widget is placed as it is — and opens
+ * Settings › General › Home-screen widget in the app, where the rider picks the parts.
+ */
+class WidgetSetup : Activity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val id = intent?.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+            ?: AppWidgetManager.INVALID_APPWIDGET_ID
+        WeekWidget.redraw(this)   // with a setup screen, Android leaves the first drawing to it
+        setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        startActivity(Intent(this, MainActivity::class.java).setAction(WeekWidget.ACTION_SETUP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        finish()
     }
 }

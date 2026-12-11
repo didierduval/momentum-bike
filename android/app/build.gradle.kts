@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.didierduval.momentum"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.1"   // Android's font size zooms the page like Chrome (1.3.0, 3.12.0: Health Connect, floating numbers…)
+        versionCode = 6
+        versionName = "1.4.0"   // the widget shows the parts you choose, with a setup screen (1.3.1: font size zooms the page)
         buildConfigField("String", "START_URL", "\"https://didierduval.github.io/momentum-bike/\"")
     }
 

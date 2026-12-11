@@ -5,6 +5,7 @@
 // shows; explanations use `movingTime`) and `avgHeartRate` (explanations use `avgHr`).
 
 import { LAYOUT_SLOTS, OPTIONS, validateLayout } from '../core/settings.js';
+import { HIDDEN_TILE } from '../core/screen-config.js';   // 3.15 (D58): a tile the rider hid
 
 /** Hero fallback order when the preferred metric is unavailable. */
 export const HERO_ORDER = Object.freeze(['power', 'cadence', 'heartRate', 'speed']);
@@ -63,7 +64,7 @@ export function slotMetricFor(key) {
  */
 export function slotAllows(slot, metric) {
   if (slot === 'hero') return HERO_METRICS.includes(metric);
-  return TILE_SLOTS.includes(slot) && TILE_METRICS.includes(metric);
+  return TILE_SLOTS.includes(slot) && (TILE_METRICS.includes(metric) || metric === HIDDEN_TILE);
 }
 
 /**
@@ -100,8 +101,9 @@ export function slotAvailability(sources = {}, capabilities = {}) {
  * Custom (D14): every slot shows the rider's metric when this ride can show it; the other slots fall back to the
  * automatic arrangement around the hero, skipping metrics already placed: first their own automatic metric, then the
  * automatic metrics the rider's choices displaced, then any metric not shown yet. Never the same metric twice.
+ * 3.15 (D58): a tile slot the rider hid ('none') stays empty (null) and is never filled.
  * @param {{ sources?: object, capabilities?: object, primary?: string, layout?: object|null }} [input]
- * @returns {{ hero: string, b1: string|null, b2: string|null, s1: string, s2: string, s3: string }}
+ * @returns {{ hero: string, b1: string|null, b2: string|null, s1: string|null, s2: string|null, s3: string|null }}
  */
 export function assignSlots(input) {
   const { sources = {}, capabilities = {}, primary = 'power', layout = null } =
@@ -114,9 +116,10 @@ export function assignSlots(input) {
   // 1. the rider's choices this ride can show (validateLayout already dropped repeats and disallowed metrics)
   const out = {};
   const used = new Set();
+  const hidden = new Set(TILE_SLOTS.filter((s) => chosen[s] === HIDDEN_TILE));
   for (const slot of SLOT_KEYS) {
     const m = chosen[slot];
-    out[slot] = m && has[m] ? m : null;
+    out[slot] = m && m !== HIDDEN_TILE && has[m] ? m : null;
     if (out[slot]) used.add(out[slot]);
   }
   // 2. an automatic hero: the primary metric, else power → cadence → heart rate → speed → time → distance,
@@ -133,7 +136,7 @@ export function assignSlots(input) {
   }
   // 3. the other slots: the automatic arrangement around this hero, then what the choices displaced, then spares
   const auto = automatic(has, out.hero);
-  const open = () => TILE_SLOTS.filter((s) => !out[s]);
+  const open = () => TILE_SLOTS.filter((s) => !out[s] && !hidden.has(s));
   const place = (slot, m) => {
     out[slot] = m;
     used.add(m);
@@ -164,6 +167,17 @@ function smallFirst(hero, has, big) {
 }
 
 /**
+ * 3.15 (D58): the tile slots the rider hid ('none' in display.layout): on the Main page they take no place, and the
+ * other tiles of their row share it.
+ * @param {unknown} layout settings.display.layout
+ * @returns {string[]} in TILE_SLOTS order
+ */
+export function hiddenSlots(layout) {
+  const chosen = validateLayout(layout);
+  return chosen ? TILE_SLOTS.filter((s) => chosen[s] === HIDDEN_TILE) : [];
+}
+
+/**
  * The layout editor's pick (D14 swap rule, also "Make this the big number" with a custom layout): `slot` now shows
  * `metric`; when another slot showed it, that slot takes this slot's previous metric — or turns automatic (null) when
  * it may not hold that metric (a tile metric never moves into the hero). Every other slot keeps its value.
@@ -177,7 +191,8 @@ export function swapLayout(layout, slot, metric) {
   const src = layout && typeof layout === 'object' ? layout : {};
   const out = Object.fromEntries(SLOT_KEYS.map((s) => [s, typeof src[s] === 'string' ? src[s] : null]));
   if (!slotAllows(slot, metric) || out[slot] === metric) return out;
-  const other = SLOT_KEYS.find((s) => s !== slot && out[s] === metric);
+  // 3.15 (D58): hiding a tile takes its number off the screen; a number moved into a hidden tile leaves its own empty
+  const other = metric === HIDDEN_TILE ? null : SLOT_KEYS.find((s) => s !== slot && out[s] === metric);
   if (other) out[other] = slotAllows(other, out[slot]) ? out[slot] : null;
   out[slot] = metric;
   return out;
