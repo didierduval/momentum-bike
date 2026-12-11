@@ -260,23 +260,71 @@ test('widgetWeek: the parts the rider chose, each line when it has something to 
   assert.equal(dayStart(now, 2), new Date(2026, 11, 11).getTime());
 });
 
+test('alerts in the app 1.4.0 while Momentum is off screen: live.shown, the notification, silent', () => {
+  const K = 'android/app/src/main/java/io/github/didierduval/momentum/';
+  const live = read(`${K}Live.kt`);
+  assert.match(live, /fun onShown\(\) \{\n\s+if \(current != null && !requested\) start\(\)\n\s+bridge\.emit\("live\.shown", JSONObject\(\)\.put\("shown", true\)\)/);
+  assert.match(live, /fun onHidden\(\) \{\n\s+bridge\.emit\("live\.shown", JSONObject\(\)\.put\("shown", false\)\)/);
+  assert.match(read(`${K}MainActivity.kt`), /override fun onStop\(\) \{\n\s+shown = false\n\s+bridge\.live\.onHidden\(\)/);
+  assert.match(read(`${K}Platform.kt`),
+    /if \(args\.optBoolean\("silent"\)\) setGroup\(SILENT_GROUP\)\.setGroupAlertBehavior\(Notification\.GROUP_ALERT_SUMMARY\)/);
+  const app = read('js/app.js');
+  assert.match(app, /const away = live\?\.away\?\.\(\) === true;/);
+  assert.match(app, /if \(alert\) safe\(\(\) => rideAlert\.deliverAlert\(alert, ctx, \{ now, away \}\), 'alert delivery'\);/);
+});
+
 test('the widget in the app 1.4.0: its parts, what its size fits, the lines that end, the setup screen', () => {
   const kt = read('android/app/src/main/java/io/github/didierduval/momentum/Widget.kt');
-  const num = (name) => Number(kt.match(new RegExp(`const val ${name} = (\\d+)`))[1]);
-  const [PAD, WEEK, START, LINE] = ['PADDING_DP', 'WEEK_DP', 'START_DP', 'LINE_DP'].map(num);
+  const num = (name) => Number(kt.match(new RegExp(`const val ${name} = (\\d+(?:\\.\\d+)?)f`))[1]);
+  const [PAD, GAP, START_GAP, START_PAD, START_MIN] = ['PADDING_DP', 'GAP_DP', 'START_GAP_DP', 'START_PAD_DP',
+    'START_MIN_DP'].map(num);
   assert.match(kt, /private val LINES = listOf\("strength", "streak", "next", "last"\)/);
   assert.deepEqual(C.WIDGET_ITEMS.filter((k) => k !== 'week' && k !== 'start'), ['strength', 'streak', 'next', 'last'],
     'the settings and the app draw the lines in one order');
   assert.match(kt, /private val DEFAULT_ITEMS = listOf\("week", "start"\)/);
-  // the fit rule, as views() has it: the week and Start, then as many lines as the height fits
-  assert.match(kt, /val room = heightDp - PADDING_DP - \(if \(showWeek\) WEEK_DP else 0\) - \(if \(showStart\) START_DP else 0\)/);
-  assert.match(kt, /val fits = if \(heightDp <= 0\) said\.size else \(room \/ LINE_DP\)\.coerceIn\(0, said\.size\)/);
-  const fits = (h, { week = true, start = true, said = 4 } = {}) => (h <= 0 ? said
-    : Math.max(0, Math.min(said, Math.trunc((h - PAD - (week ? WEEK : 0) - (start ? START : 0)) / LINE))));
+  // the fit rule (linesFit): the gaps in dp, the text in px at the phone's own font size, so a line at 150 % counts as
+  // tall as it is drawn (1.4.0's phone check: fixed dp let two lines push Start out of the rider's widget)
+  assert.match(kt, /TypedValue\.applyDimension\(TypedValue\.COMPLEX_UNIT_SP, sp, dm\)/);
+  assert.match(kt, /return fm\.bottom - fm\.top/);
+  assert.match(kt, /val week = textPx\(dm, 13f\) \+ textPx\(dm, 30f\) \+ 2 \* GAP_DP \* d/);
+  assert.match(kt, /val start = START_GAP_DP \* d \+ maxOf\(START_MIN_DP \* d, textPx\(dm, 15f\) \+ START_PAD_DP \* d\)/);
+  assert.match(kt, /val line = GAP_DP \* d \+ textPx\(dm, 14f\)/);
+  assert.match(kt,
+    /val room = \(heightDp - PADDING_DP\) \* d - \(if \(showWeek\) week else 0f\) - \(if \(showStart\) start else 0f\)/);
+  assert.match(kt, /val fits = if \(heightDp <= 0\) said\.size\s+else linesFit\(ctx\.resources\.displayMetrics, heightDp, showWeek, showStart\)\.coerceIn\(0, said\.size\)/);
+  // ...with the sizes the layout has: a change there must change the rule too
+  const xml = read('android/app/src/main/res/layout/widget_week.xml');
+  const view = (id) => xml.slice(xml.indexOf(`@+id/${id}"`), xml.indexOf('/>', xml.indexOf(`@+id/${id}"`)));
+  assert.match(xml, /android:id="@\+id\/widget_root"[\s\S]*?android:padding="14dp"/);
+  assert.match(view('widget_title'), /android:textSize="13sp"/);
+  assert.match(view('widget_minutes'), /android:textSize="30sp"/);
+  assert.match(view('widget_goal'), /android:textSize="14sp"/);
+  assert.match(view('widget_progress'), /android:layout_height="6dp"\s+android:layout_marginTop="6dp"/);
+  for (const id of ['widget_strength', 'widget_streak', 'widget_next', 'widget_last']) {
+    assert.match(view(id), /android:layout_marginTop="6dp"[\s\S]*android:maxLines="1"[\s\S]*android:textSize="14sp"/, id);
+  }
+  assert.match(view('widget_start'), /android:layout_marginTop="10dp"[\s\S]*android:minHeight="40dp"[\s\S]*android:textSize="15sp"/);
+  // the same rule here: a TextView's line as Paint gives it for Roboto (its box: 2163 up and 555 down of 2048 units,
+  // rounded out to whole px) at density 2.25, at the size Android draws (from Android 14, 150 % makes 13 sp 20 dp,
+  // 14 sp 22 dp and 15 sp 22.5 dp, and leaves 30 sp at 30 dp)
+  const D = 2.25;
+  const textPx = (dp) => Math.ceil((555 / 2048) * dp * D) - Math.floor((-2163 / 2048) * dp * D);
+  assert.deepEqual([textPx(20), textPx(22), textPx(30)], [61, 67, 91], 'the title, a line and the minutes at 150 %, '
+    + 'as measured on the rider\'s Pixel');
+  const SIZES = { 100: { 13: 13, 14: 14, 15: 15, 30: 30 }, 150: { 13: 20, 14: 22, 15: 22.5, 30: 30 } };
+  const fits = (h, { font = 100, week = true, start = true, said = 4 } = {}) => {
+    if (h <= 0) return said;
+    const px = (sp) => textPx(SIZES[font][sp]);
+    const wk = px(13) + px(30) + 2 * GAP * D;
+    const st = START_GAP * D + Math.max(START_MIN * D, px(15) + START_PAD * D);
+    const room = (h - PAD) * D - (week ? wk : 0) - (start ? st : 0);
+    return Math.min(said, room <= 0 ? 0 : Math.trunc(room / (GAP * D + px(14))));
+  };
   assert.equal(fits(0), 4, 'size not known: every line');
   assert.equal(fits(110), 0, 'the smallest: the week and Start');
-  assert.equal(fits(200), 1);
-  assert.equal(fits(200, { start: false }), 4);
+  assert.equal(fits(220), 2, 'font size 100 %');
+  assert.equal(fits(220, { font: 150 }), 1, '150 %: one line (24 dp a line counted two, and Start was cut off)');
+  assert.equal(fits(200, { font: 150, start: false }), 2);
   assert.equal(fits(300, { said: 2 }), 2);
   assert.match(kt, /OPTION_APPWIDGET_MIN_HEIGHT\s+else AppWidgetManager\.OPTION_APPWIDGET_MAX_HEIGHT/);
   assert.match(kt, /override fun onAppWidgetOptionsChanged\(/);

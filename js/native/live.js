@@ -110,17 +110,21 @@ export function liveNotice(now, t) {
  * A show the app could not start (Android refuses a foreground service to an app in the background) is tried again
  * on the next tick.
  * @param {{ call: Function, on: Function, ready: Promise<object> }|null} bridge js/native/bridge.js, null in a browser
+ * 3.15 (app 1.4.0): `live.shown` says whether Momentum is on screen. A ride keeps the page "shown", so the page cannot
+ * tell by itself: away() is true while Momentum is off screen (its alerts also post their notification then), and
+ * onShown runs when it is back (the alert notifications have done their job). An older app never says: never away.
  * @param {{ read: () => (LiveNow|null), act: (action: 'pause'|'resume'|'end') => void,
  *   t: (key: string, params?: object) => string,
- *   timers?: { setInterval: Function, clearInterval: Function } }} opts
- * @returns {{ sync: () => void, dispose: () => void }}
+ *   timers?: { setInterval: Function, clearInterval: Function }, onShown?: (() => void)|null }} opts
+ * @returns {{ sync: () => void, away: () => boolean, dispose: () => void }}
  */
-export function createLiveService(bridge, { read, act, t, timers = globalThis }) {
-  if (!bridge) return { sync() {}, dispose() {} };
+export function createLiveService(bridge, { read, act, t, timers = globalThis, onShown = null }) {
+  if (!bridge) return { sync() {}, away: () => false, dispose() {} };
   let supported = false;   // the app says hello with 'live' among its features
   let disposed = false;
   let sent = null;         // the words last sent (JSON), null when stopped
   let ticker = 0;
+  let shown = true;        // 3.15: Momentum on screen, as live.shown last said
 
   const fail = (op) => (err) => console.warn(`[native] ${op} failed`, err);
 
@@ -163,6 +167,17 @@ export function createLiveService(bridge, { read, act, t, timers = globalThis })
     sync();
   });
 
+  const offShown = bridge.on('live.shown', (m) => {
+    const back = m?.shown !== false && !shown;
+    shown = m?.shown !== false;
+    if (!back || disposed) return;
+    try {
+      onShown?.();
+    } catch (err) {
+      console.error('[native] live shown', err);
+    }
+  });
+
   bridge.ready.then((info) => {
     supported = Array.isArray(info?.features) && info.features.includes('live');
     sync();
@@ -170,9 +185,11 @@ export function createLiveService(bridge, { read, act, t, timers = globalThis })
 
   return {
     sync,
+    away: () => !shown,
     dispose() {
       disposed = true;
       off();
+      offShown();
       if (ticker) timers.clearInterval(ticker);
       ticker = 0;
       if (supported && sent !== null) bridge.call('live.stop').catch(fail('live.stop'));

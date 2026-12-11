@@ -40,6 +40,7 @@ import java.util.concurrent.Executors
 
 private const val ALERT_CHANNEL = "alerts"
 private const val NOTIFY_ID = 1
+private const val SILENT_GROUP = "momentum-silent"   // 1.4.0: an alert that must not sound (notifyAlert)
 private const val STAGE_DIR = "shared"   // res/xml/file_paths.xml hands this folder to other apps
 
 class Platform(private val activity: MainActivity, private val bridge: NativeBridge) {
@@ -325,6 +326,12 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
             .setAutoCancel(true)
             .setOnlyAlertOnce(!args.optBoolean("renotify", true))
             .setCategory(Notification.CATEGORY_REMINDER)
+            // 1.4.0 (3.15): silent while the page plays the alert itself (Momentum off screen during a ride, §11.5). A
+            // notification in a group that lets only its summary alert never sounds, vibrates or pops up, and none is
+            // posted: NotificationCompat's setSilent does the same (Notification.Builder has no setSilent).
+            .apply {
+                if (args.optBoolean("silent")) setGroup(SILENT_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            }
             .build()
         nm.notify(tagOf(args), NOTIFY_ID, notification)
     }

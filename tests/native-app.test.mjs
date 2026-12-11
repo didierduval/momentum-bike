@@ -462,6 +462,9 @@ test('platform: the alert notification, the wake lock, installed, storage, links
   assert.equal(open.length, 1);
   open[0].close();
   assert.deepEqual(app.ops('app.closeNotifications')[0].args, { tag: 'ride-alert' });
+  await reg.showNotification('Momentum', { body: 'Lap 4', tag: 'ride-alert', renotify: true, silent: true });
+  assert.deepEqual(app.ops('app.notify').at(-1).args,
+    { title: 'Momentum', body: 'Lap 4', tag: 'ride-alert', renotify: true, silent: true }, '3.15: silent reaches the app');
 
   const first = await g.navigator.wakeLock.request('screen');
   const second = await g.navigator.wakeLock.request();

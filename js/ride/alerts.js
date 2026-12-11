@@ -245,17 +245,27 @@ export class HrAlertTracker {
  * announcement), sound, voice, vibration — even when the general Sound & voice switches are off; an update (a boundary
  * joining the last alert) only refreshes the banner. A hidden page: nothing in the page, only the phone notification
  * when it is on and permitted (an update replaces it quietly). "Try the alert" (`test`) shows the notification too.
+ * 3.15 (D58) `away`: in the Android app a ride keeps the page shown (ARCHITECTURE §11.5), so while Momentum is off
+ * screen (the screen off, another app in front) the page still plays the alert's own choices, and the notification
+ * comes too: `silent` when the page plays a sound, the voice or a vibration itself, so nothing sounds twice.
  * @param {ReturnType<typeof alertConfig>|null} cfg
- * @param {{ hidden?: boolean, permission?: string, update?: boolean, test?: boolean }} [env]
- * @returns {{ banner: boolean, sound: boolean, voice: boolean, vibrate: boolean, notify: boolean, quiet: boolean }}
+ * @param {{ hidden?: boolean, away?: boolean, permission?: string, update?: boolean, test?: boolean }} [env]
+ * @returns {{ banner: boolean, sound: boolean, voice: boolean, vibrate: boolean, notify: boolean, quiet: boolean,
+ *   silent: boolean }}
  */
-export function alertPlan(cfg, { hidden = false, permission = 'default', update = false, test = false } = {}) {
+export function alertPlan(cfg,
+  { hidden = false, away = false, permission = 'default', update = false, test = false } = {}) {
   const c = cfg ?? {};
-  const notify = c.notify === true && permission === 'granted' && (hidden || test);
-  if (hidden && !test) return { banner: false, sound: false, voice: false, vibrate: false, notify, quiet: update };
+  const notify = c.notify === true && permission === 'granted' && (hidden || away || test);
+  if (hidden && !test) {
+    return { banner: false, sound: false, voice: false, vibrate: false, notify, quiet: update, silent: false };
+  }
   const fresh = !update;
-  return { banner: c.screen === true, sound: c.sound === true && fresh, voice: c.voice === true && fresh,
-    vibrate: c.vibrate === true && fresh, notify, quiet: update };
+  const sound = c.sound === true && fresh;
+  const voice = c.voice === true && fresh;
+  const vibrate = c.vibrate === true && fresh;
+  return { banner: c.screen === true, sound, voice, vibrate, notify, quiet: update,
+    silent: notify && away && !test && (sound || voice || vibrate) };
 }
 
 /**

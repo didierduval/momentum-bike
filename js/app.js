@@ -2133,7 +2133,8 @@ function tickLive() {
 
 /** Inside the Android app: the notification follows the live activity (a no-op in a browser). */
 function startLive() {
-  live = createLiveService(nativeApp, { read: liveNow, act: liveAct, t });
+  // 3.15: back on screen, an alert's notification has done its job (the page itself never looked hidden)
+  live = createLiveService(nativeApp, { read: liveNow, act: liveAct, t, onShown: () => rideAlert.closeAlerts() });
   ctx.phone = startPhoneExtras(ctx, nativeApp);   // null in a browser
   onOutdoor(() => live?.sync());   // an outdoor activity's start, pause and end (its ticks too: cheap)
   onMachine(() => live?.sync());   // 3.13: a machine session's too
@@ -2231,11 +2232,13 @@ function onAlertSample(payload) {
   if (dead) return;
   const cfg = alertConfig(ctx.settings);
   const alert = safe(() => alerts.step(payload, cfg), 'alerts.step');
-  // 3.15 (D58): a notification also says the rider's notification numbers as they are ("Now 180 W · 142 bpm")
+  // 3.15 (D58): a notification also says the rider's notification numbers as they are ("Now 180 W · 142 bpm"); in
+  // the app it also comes while Momentum is off screen, as the ride keeps the page shown (live.js away())
   const now = () => noteValues(liveNow(), ctx.settings.display?.notify, t);
-  if (alert) safe(() => rideAlert.deliverAlert(alert, ctx, { now }), 'alert delivery');
+  const away = live?.away?.() === true;
+  if (alert) safe(() => rideAlert.deliverAlert(alert, ctx, { now, away }), 'alert delivery');
   const hr = safe(() => hrAlerts.step(payload, cfg), 'hrAlerts.step');   // 2.11.0
-  if (hr) safe(() => rideAlert.deliverAlert(hr, ctx, { now }), 'hr alert delivery');
+  if (hr) safe(() => rideAlert.deliverAlert(hr, ctx, { now, away }), 'hr alert delivery');
 }
 
 function onVisibility() {

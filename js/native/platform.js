@@ -311,6 +311,7 @@ function installNotifications(bridge, g) {
       return bridge.call('app.notify', {
         title: String(title ?? ''), body: String(options?.body ?? ''), tag: String(options?.tag ?? ''),
         renotify: options?.renotify === true,
+        ...(options?.silent === true ? { silent: true } : {}),   // 3.15: app 1.4.0 posts it without a sound
       }).then(() => undefined);
     });
     define(R.prototype, 'getNotifications', function getNotifications(filter = {}) {

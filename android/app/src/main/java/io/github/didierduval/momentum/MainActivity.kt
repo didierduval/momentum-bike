@@ -115,6 +115,7 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         shown = false
+        bridge.live.onHidden()
         super.onStop()
     }
 

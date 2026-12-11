@@ -142,7 +142,7 @@ test('Settings › Sound, voice & alerts: Heart-rate alert under Ride alerts; ap
   const app = read('js/app.js');
   assert.match(app, /const hr = safe\(\(\) => hrAlerts\.step\(payload, cfg\), 'hrAlerts\.step'\);/);
   // 3.15 (D58): with the rider's notification numbers, a "Now …" line in the notification
-  assert.match(app, /if \(hr\) safe\(\(\) => rideAlert\.deliverAlert\(hr, ctx, \{ now \}\), 'hr alert delivery'\);/);
+  assert.match(app, /if \(hr\) safe\(\(\) => rideAlert\.deliverAlert\(hr, ctx, \{ now, away \}\), 'hr alert delivery'\);/);
 });
 
 // ---- Progress › Heart rate --------------------------------------------------------------------------------------

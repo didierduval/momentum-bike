@@ -17,8 +17,11 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Paint
 import android.os.Build
 import android.os.Bundle
+import android.util.DisplayMetrics
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import org.json.JSONException
@@ -53,11 +56,30 @@ class WeekWidget : AppWidgetProvider() {
         /** The parts in the order they are drawn; without a choice (a page from before 3.15), the week and Start. */
         private val LINES = listOf("strength", "streak", "next", "last")
         private val DEFAULT_ITEMS = listOf("week", "start")
-        // the heights (dp) the fit counts with: the padding, the week block, Start, and a line
-        private const val PADDING_DP = 28
-        private const val WEEK_DP = 72
-        private const val START_DP = 56
-        private const val LINE_DP = 24
+        // What the fit counts with (widget_week.xml): the padding and the gaps in dp, the text in pixels at the phone's
+        // own font size. Android's font size scales sp (big text less, from Android 14): at 150 % a line is ~36 dp, not
+        // 24, and fixed dp let the lines push Start out of the widget (the rider's Pixel, 1.4.0's phone check).
+        private const val PADDING_DP = 28f      // the root's 14 dp, top and bottom
+        private const val GAP_DP = 6f           // above a line; the progress bar is 6 dp tall under a 6 dp gap
+        private const val START_GAP_DP = 10f    // above Start
+        private const val START_PAD_DP = 24f    // the button around its text (23 measured)
+        private const val START_MIN_DP = 40f    // the button's minHeight
+
+        /** A TextView's line of `sp` text in px, as the phone draws it now: Paint's font box at the scaled size. */
+        private fun textPx(dm: DisplayMetrics, sp: Float): Int {
+            val fm = Paint().apply { textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, dm) }.fontMetricsInt
+            return fm.bottom - fm.top
+        }
+
+        /** How many lines fit a widget `heightDp` tall, under the week (13 and 30 sp) and over Start (15 sp). */
+        private fun linesFit(dm: DisplayMetrics, heightDp: Int, showWeek: Boolean, showStart: Boolean): Int {
+            val d = dm.density
+            val week = textPx(dm, 13f) + textPx(dm, 30f) + 2 * GAP_DP * d
+            val start = START_GAP_DP * d + maxOf(START_MIN_DP * d, textPx(dm, 15f) + START_PAD_DP * d)
+            val line = GAP_DP * d + textPx(dm, 14f)
+            val room = (heightDp - PADDING_DP) * d - (if (showWeek) week else 0f) - (if (showStart) start else 0f)
+            return if (room <= 0f) 0 else (room / line).toInt()
+        }
 
         private fun prefs(ctx: Context) = ctx.getSharedPreferences("widget", Context.MODE_PRIVATE)
 
@@ -114,8 +136,8 @@ class WeekWidget : AppWidgetProvider() {
             v.setViewVisibility(R.id.widget_start, if (showStart) View.VISIBLE else View.GONE)
             // the lines that have something to say now, in the drawn order; then as many as the size fits
             val said = LINES.filter { it in items }.map { it to lineText(week, it, now, over) }.filter { it.second.isNotBlank() }
-            val room = heightDp - PADDING_DP - (if (showWeek) WEEK_DP else 0) - (if (showStart) START_DP else 0)
-            val fits = if (heightDp <= 0) said.size else (room / LINE_DP).coerceIn(0, said.size)
+            val fits = if (heightDp <= 0) said.size
+                else linesFit(ctx.resources.displayMetrics, heightDp, showWeek, showStart).coerceIn(0, said.size)
             val shown = said.take(fits).toMap()
             for (key in LINES) {
                 val text = shown[key]

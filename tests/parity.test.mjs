@@ -102,7 +102,7 @@ const NATIVE = Object.freeze({
   'app.share': ROW.share, 'app.clipboard': ROW.copy, 'app.open': ROW.links,
   'app.screenOn': ROW.screenOn, 'app.bars': ROW.installed,
   'app.notify': ROW.alerts, 'app.notifications': ROW.alerts, 'app.closeNotifications': ROW.alerts,
-  'app.notifyPermission': ROW.alerts, 'app.requestNotifyPermission': ROW.alerts,
+  'app.notifyPermission': ROW.alerts, 'app.requestNotifyPermission': ROW.alerts, 'live.shown': ROW.alerts,
   'tts.voices': ROW.speech, 'tts.speak': ROW.speech, 'tts.cancel': ROW.speech, 'tts.start': ROW.speech,
   'tts.end': ROW.speech, 'tts.error': ROW.speech, 'tts.voiceschanged': ROW.speech,
   'live.show': ROW.background, 'live.stop': ROW.background, 'live.action': ROW.background,

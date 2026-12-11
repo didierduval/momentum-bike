@@ -93,9 +93,19 @@ class Live(private val activity: MainActivity, private val bridge: NativeBridge)
         }
     }
 
-    /** Momentum came on screen: something live without its service gets it now, before the page's next tick. */
+    /**
+     * Momentum came on screen: something live without its service gets it now, before the page's next tick. 1.4.0
+     * (3.15): the page hears live.shown either way, since a ride keeps it "shown" and it cannot see this itself; its
+     * alerts then also post their notification while Momentum is off screen (js/native/live.js, §11.5).
+     */
     fun onShown() {
         if (current != null && !requested) start()
+        bridge.emit("live.shown", JSONObject().put("shown", true))
+    }
+
+    /** Momentum went off screen (the screen off, another app in front): the page hears it (live.shown). */
+    fun onHidden() {
+        bridge.emit("live.shown", JSONObject().put("shown", false))
     }
 
     /** Nothing live any more (live.stop, a new page, the app closing): the service goes, the page may be hidden. */

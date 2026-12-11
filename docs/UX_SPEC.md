@@ -3870,6 +3870,11 @@ and may be on as well.
   ride's due seconds (they are not timer tasks): the alert comes on time while the bike's data flow; a page Chrome
   has frozen alerts when it runs again — late, never early. Without a service worker (localhost without `?sw=1`)
   there is no notification.
+- **The Android app off screen** (3.15, app 1.4.0): a ride keeps the app's page shown (ARCHITECTURE §11.5), so with
+  the screen off or another app in front the alert still plays as on screen (sound, voice, vibration as set), and
+  with Phone notification on it also posts the notification, with the "Now …" line. It is silent when the page plays
+  a sound, the voice or a vibration, so nothing sounds twice. Back in Momentum, it closes. Before 1.4.0 the app never
+  showed it during a ride.
 - **Phone notification switch:** turning it on asks for the notification permission inside that tap. Refused or
   dismissed → the switch goes back off; blocked → it stays off and the row's sub-line, in the warn colour, says how
   to allow it (`set.alerts.notify.blocked`); a browser without the Notifications API → the row is disabled with
@@ -6554,8 +6559,8 @@ changes a ride in progress (they apply when the screen is next drawn).
   example made of the chosen numbers ("For example: 180 W · 142 bpm · 85 rpm · 12.40 km"); footer **Reset to
   default**, off at the default. In the app the live notification says the time, then these numbers in this order,
   each when the activity has it (cadence on a ride, power on a ride or on a machine that measures it). An alert's
-  notification — Chrome's and the app's — adds a second line, `alert.notifyNow`: "Now 180 W · 142 bpm". None: the
-  time alone, and no second line.
+  notification — Chrome's and the app's (1.4.0: while Momentum is off screen, §7.19) — adds a second line,
+  `alert.notifyNow`: "Now 180 W · 142 bpm". None: the time alone, and no second line.
 - **Workout reminders** (§5.7.2) gain **Reminder text** (`remind.words`; 60 characters, placeholder "Time to move"):
   the calendar event's title and alarm, and the phone's own reminder. Empty: as before. Typed and closed without
   sending, the words are kept for next time.
@@ -9670,7 +9675,7 @@ Keys `scr.*` (§7.72: the ride screen's pages, the floating numbers, the notific
 | `alert.notifyNow` | Now {values} |
 | `rel.r3150.1` | Settings › Bike rides › Ride screen: choose what each page shows, hide a page or a tile, put the numbers in your order, and pick the mode each tile starts a ride on (a tap still changes it, for that ride). |
 | `rel.r3150.2` | Choose the floating numbers and how many (Settings › Bike rides › Floating numbers) and the numbers your notifications say (Settings › General › Notification numbers). Workout reminders can say your own words. |
-| `rel.r3150.3` | In the Android app (1.4.0): choose what the home-screen widget shows — this week, strength days, your streak, up next, your last activity, Start ride. Touch and hold the widget to change it. |
+| `rel.r3150.3` | In the Android app (1.4.0): choose what the home-screen widget shows — this week, strength days, your streak, up next, your last activity, Start ride. Touch and hold the widget to change it. A ride’s alerts now also reach the phone notification while the app is off screen. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

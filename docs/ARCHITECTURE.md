@@ -1855,13 +1855,20 @@ reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
   is drawn (`requestAnimationFrame` waits for the screen). A strength workout keeps the away rule (D35): its page is
   hidden as before, so it holds still while away and its notification keeps the time it went away with; the service
   only keeps it alive (no freezing, no kill). The WebView's renderer keeps the default priority policy (important,
-  also when not visible), so it lives as long as the app.
+  also when not visible), so it lives as long as the app. Since the page cannot tell it is off screen, 1.4.0 (3.15)
+  says so: `live.shown { shown }` (Live.onShown / onHidden, from MainActivity.onStart / onStop) feeds live.js's
+  `away()`. A ride's interval or heart-rate alert while Momentum is off screen (the screen off, another app in front)
+  then still plays in the page as set, and also posts its notification, with the "Now …" line: `alertPlan`'s `away`,
+  `silent` when the page plays a sound, the voice or a vibration itself (app.notify's `silent`: a group that lets
+  only its summary alert, with no summary, as NotificationCompat's setSilent does). Back on screen, `onShown` closes it (ride-alert.js `closeAlerts`), as a page shown again does in Chrome.
+  Before 1.4.0 such an alert never reached the notification in the app.
 - **The bridge**: `live.show { title, text, paused, pausable, pause, resume, end, keepShown, bluetooth, gps }` starts
   the service or posts new words and answers `{ running }` (false: Android refused — no permission for any type, or
   the app is not on screen: Android refuses a foreground service to an app in the background, so the app asks only
   between onStart and onStop, and a ride that went live in the background, by pedalling, gets it the moment Momentum
   comes on screen (`Live.onShown`); the page asks again on its next tick too);
-  `live.stop`. The event `live.action { action: 'pause'|'resume'|'end' }`. hello lists `live` among its `features`;
+  `live.stop`. The events `live.action { action: 'pause'|'resume'|'end' }` and, 1.4.0, `live.shown { shown }`
+  (above). hello lists `live` among its `features`;
   hello (a new page) and the app's end (onDestroy, the page's process gone) stop the service.
 - **The notification** (channel "Rides and workouts", low importance: no sound): the title "Ride · 12:34" (a
   workout's name, an outdoor activity's sport; "· paused"), the values "182 W · 134 bpm · 87 rpm · 12.40 km" (power
@@ -1900,7 +1907,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Share | share sheet | bridge | app.share, files included |
 | Copy | clipboard | bridge | app.clipboard |
 | Spoken cues | speech | bridge | Android's text-to-speech (tts.*) |
-| Alert notifications | notifications | bridge | the channel "Alerts" (app.notify); the permission comes through Notification.permission |
+| Alert notifications | notifications | bridge | the channel "Alerts" (app.notify); the permission comes through Notification.permission. Chrome notifies from a hidden page; the app, whose ride keeps the page shown, when Momentum is off screen (1.4.0: live.shown, `silent` while the page plays the alert itself; §11.5) |
 | Screen stays on | wake lock | bridge | FLAG_KEEP_SCREEN_ON (app.screenOn) |
 | Storage kept | persist() | bridge | an app's storage is never evicted |
 | Installed look | installed app | bridge | display-mode standalone, the theme colour behind the system bars, no Install card |
@@ -1974,7 +1981,10 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   (`display.widget`): the payload adds `items` (the parts, top to bottom) and the lines `strength`, `streak` (with
   `streakEnds`), `next` (with `nextEnds`; phone-extras.js works it out from the plans, as Train's Up next, and
   redraws on 'library') and `last`; `start` is '' without Start. Widget.kt shows the week and Start, then as many
-  lines as the widget's height fits (`onAppWidgetOptionsChanged`, 24 dp a line), and hides a line whose end has come.
+  lines as the widget's height fits (`onAppWidgetOptionsChanged`), and hides a line whose end has come. The fit
+  counts the layout's text at the phone's own font size (`linesFit`: Paint's font box at `applyDimension(SP)`, which
+  follows Android 14's curve), the gaps in dp: a line is ~24 dp at 100 % and ~36 dp at 150 %, where fixed dp let two
+  lines push Start out of the rider's widget (1.4.0's phone check).
   An older page sends no `items`: the week and Start, as before. `WidgetSetup` is the widget's setup screen
   (`android:configure`, `widgetFeatures="reconfigurable|configuration_optional"`): the launcher may skip it when the
   widget is placed and offers it on a long press; it answers OK at once, draws the widget and opens the app at
