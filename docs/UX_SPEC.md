@@ -6580,7 +6580,8 @@ Haptics: `navigator.vibrate` — only to confirm a touch (a phone in a holder da
 plus the interval alert's own vibration, which the rider chooses (§7.19). 3.15: Android counts a page's vibration as
 touch feedback, so a phone with that off drops all of it (the rider's Pixel did, alerts and workout cues included). In
 the Android app (1.4.0) the buzzes of cues, alerts and events are therefore the app's own, which follow the phone's
-notification vibration instead; a tap's buzz stays the page's and follows touch feedback (`tapBuzz`), as in Chrome.
+notification vibration instead; a tap's buzz (a tapped Connect's, a manual Pause's or Resume's included) stays the
+page's and follows touch feedback (`tapBuzz`), as in Chrome.
 Voice: `speechSynthesis` in the page language, rate 1.0, **off by default**; queued utterances older than 5 s are
 dropped; a new utterance never interrupts a lap or goal message. All three are unlocked inside the first Connect /
 Start ride / Demo / Get started tap (resume the `AudioContext`, speak an empty utterance). Nothing plays while the

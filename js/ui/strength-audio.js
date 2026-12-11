@@ -25,6 +25,9 @@ export const STRENGTH_AUDIO_RULES = Object.freeze({
 
 const A = STRENGTH_AUDIO_RULES;
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// 3.15: StrengthCues' tapHaptic confirms the rider's tap (a manual pause, the resume): touch feedback, as every
+// tap's (feedback.js tapBuzz)
+const TAP_CUES = new Set(['paused', 'resumed']);
 
 /**
  * A line as said and announced: the first letter of the line and of every sentence in it upper-cased — the spoken
@@ -116,8 +119,8 @@ export function cuePlan(cue, { settings = null, hidden = false } = {}) {
  * (`document.hidden`) or the engine is away (setHidden(true) delivers the events of the last visible second after the
  * flag flips). Voice and vibration also follow Spoken updates and Vibration inside js/ui/feedback.js (configure()).
  * @param {{ engine: object, cues: object, ctx: object, tone?: (kind: string) => boolean, doc?: object|null }} deps
- *   engine: ctx.strength; cues: its StrengthCues; ctx: settings, feedback (say, vibrate), dom (announce); tone and doc
- *   are for tests (defaults: workout-audio.js playTone, the page's document)
+ *   engine: ctx.strength; cues: its StrengthCues; ctx: settings, feedback (say, vibrate, tapBuzz), dom (announce);
+ *   tone and doc are for tests (defaults: workout-audio.js playTone, the page's document)
  * @returns {() => void} stop
  */
 export function startStrengthFeedback({ engine, cues, ctx, tone = playTone, doc = globalThis.document }) {
@@ -130,7 +133,10 @@ export function startStrengthFeedback({ engine, cues, ctx, tone = playTone, doc 
     const plan = cuePlan(cue, { settings: ctx?.settings ?? null, hidden: hidden() });
     if (plan.tone) safe(() => tone(plan.tone), 'tone');
     if (plan.say) safe(() => ctx?.feedback?.say?.(plan.say.text, { priority: plan.say.priority }), 'voice');
-    if (plan.haptic) safe(() => ctx?.feedback?.vibrate?.(plan.haptic), 'vibration');
+    if (plan.haptic) {
+      const buzz = TAP_CUES.has(cue.kind) ? ctx?.feedback?.tapBuzz : ctx?.feedback?.vibrate;
+      safe(() => buzz?.(plan.haptic), 'vibration');
+    }
     if (plan.announce) safe(() => ctx?.dom?.announce?.(plan.announce), 'announcement');
   });
   return () => {

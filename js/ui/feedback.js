@@ -4,7 +4,8 @@
 // Extensions: configure({ getSettings }) makes play / vibrate / say honour settings.feedback ({ force: true }
 // bypasses it, e.g. Diagnostics tests), hush(), the UI-local sound kinds 'error' and 'drift', the pure helpers.
 // 3.15: vibrate() is a cue's, an alert's or an event's buzz, the app's own in the Android app (setBuzzer); tapBuzz()
-// confirms a touch, always the page's own, which Android counts as touch feedback.
+// confirms a touch (a tapped connect, pause or resume cue included), always the page's own, which Android counts as
+// touch feedback.
 
 import { speech as speechText } from './strings.js';
 import { LANG, DATE_LOCALE } from '../core/format.js';
@@ -18,6 +19,9 @@ const AUDIO_IDLE_MS = 20000;     // suspend the AudioContext after this much sil
 const SPEECH_MAX_AGE_MS = 5000;  // UX §8: queued utterances older than 5 s are dropped
 const MIN_GAP_MS = { error: 10000 };                      // UX §8: error sound at most once per 10 s
 const HIGH_PRIORITY = new Set(['lap', 'goal', 'week']);   // speech a new utterance never interrupts
+// 3.15: the cues whose buzz confirms the rider's own tap (CueEngine's TAP_HAPTIC: a tapped connect, a manual pause or
+// resume; only then do they carry one): it stays the page's own, touch feedback, as every tap's (tapBuzz)
+const TAP_CUES = new Set(['connected', 'pause', 'resume']);
 const MAX_PATTERN = 99;          // Chrome's vibration-pattern length limit
 
 function tone(f, at, on, { rel = RELEASE_MS, gain = GAIN, type = 'sine' } = {}) {
@@ -510,7 +514,7 @@ export function handleCue(cue, settings) {
   }
   const plan = cueActions(cue, s, { hidden: pageHidden() });
   if (plan.sound) play(plan.sound, { force: true });
-  if (plan.haptic !== null) vibrate(plan.haptic, { force: true });
+  if (plan.haptic !== null) (TAP_CUES.has(cue.kind) ? tapBuzz : vibrate)(plan.haptic, { force: true });
   if (plan.speech) speakCue(plan.speech);
   return plan;
 }

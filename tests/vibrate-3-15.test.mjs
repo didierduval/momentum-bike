@@ -109,12 +109,54 @@ test('a tap\'s buzz stays touch feedback (tapBuzz); cues, alerts and events keep
   assert.match(read('js/ui/views/ride-home.js'), /ctx\.feedback\?\.tapBuzz\?\.\(10\);/);
   // the others are cues, alerts and events: the app's own buzz there
   assert.match(read('js/ui/ride-alert.js'), /feedback\.vibrate\(ALERT_RULES\.vibrateMs, \{ force: true \}\)/);
-  assert.match(read('js/ui/feedback.js'), /if \(plan\.haptic !== null\) vibrate\(plan\.haptic, \{ force: true \}\);/);
-  assert.match(read('js/ui/strength-audio.js'), /ctx\?\.feedback\?\.vibrate\?\.\(plan\.haptic\)/);
+  assert.match(read('js/ui/feedback.js'),
+    /if \(plan\.haptic !== null\) \(TAP_CUES\.has\(cue\.kind\) \? tapBuzz : vibrate\)\(plan\.haptic, \{ force: true \}\);/);
+  assert.match(read('js/ui/strength-audio.js'),
+    /TAP_CUES\.has\(cue\.kind\) \? ctx\?\.feedback\?\.tapBuzz : ctx\?\.feedback\?\.vibrate;/);
   assert.match(read('js/ui/workout-audio.js'), /feedback\?\.vibrate\?\.\(cue\.haptic\)/);
   for (const f of ['js/ui/machine-run.js', 'js/ui/outdoor-run.js', 'js/ui/views/machine.js', 'js/ui/views/outdoor.js']) {
     assert.match(read(f), /\.vibrate\?\.\(\[\d+, \d+, \d+\]\)/, f);
   }
   assert.match(read('js/ui/views/diagnostics.js'), /fb\?\.vibrate\?\.\(\[40, 60, 40\], \{ force: true \}\)/,
     'Test vibration tries what cues use');
+});
+
+test('ride cues that confirm a tap (a tapped connect, a manual pause or resume) stay touch feedback', () => {
+  const page = [];
+  const app = [];
+  withNavigator({ vibrate: (p) => { page.push(p); return true; }, languages: ['en-GB'] }, () => {
+    fb.setBuzzer((p) => app.push(p));
+    const on = { feedback: { haptics: true } };
+    for (const kind of ['connected', 'pause', 'resume']) fb.handleCue({ kind, haptic: 10 }, on);
+    fb.handleCue({ kind: 'lap', haptic: [20, 40, 20] }, on);
+    fb.handleCue({ kind: 'pause', haptic: null }, on);   // an automatic pause: no buzz at all
+  });
+  assert.deepEqual(page, [10, 10, 10]);
+  assert.deepEqual(app, [[20, 40, 20]]);
+  // the cue engine gives those kinds a buzz only when the rider tapped (found on the phone: the ?demo=1 start buzzed)
+  const ride = read('js/ride/cues.js');
+  assert.equal((ride.match(/TAP_HAPTIC/g) ?? []).length, 4, 'the constant and its three cues');
+  assert.match(ride, /cue\('connected', [^;]*p\.fromTap === false \? null : TAP_HAPTIC\)/);
+  assert.match(ride, /cue\('resume', [^;]*manual \? TAP_HAPTIC : null\)/);
+  assert.match(ride, /cue\('pause', [^;]*manual \? TAP_HAPTIC : null\)/);
+});
+
+test('strength cues: a manual pause\'s and the resume\'s buzz stay touch feedback; the others are the app\'s', async () => {
+  const { startStrengthFeedback } = await import('../js/ui/strength-audio.js');
+  const felt = { tap: [], cue: [] };
+  let deliver = null;
+  const cues = { on: (event, fn) => { deliver = fn; return () => {}; } };
+  const ctx = { settings: { units: 'metric', feedback: { sounds: false, voice: false, haptics: true } },
+    feedback: { vibrate: (p) => felt.cue.push(p), tapBuzz: (p) => felt.tap.push(p), say: () => {} },
+    dom: { announce: () => {} } };
+  const stop = startStrengthFeedback({ engine: { hidden: false }, cues, ctx, tone: () => true,
+    doc: { hidden: false, visibilityState: 'visible' } });
+  for (const kind of ['paused', 'resumed']) deliver({ kind, haptic: [10] });
+  deliver({ kind: 'start', haptic: [40, 60, 40] });
+  stop();
+  assert.deepEqual(felt, { tap: [[10], [10]], cue: [[40, 60, 40]] });
+  const sc = read('js/train/strength-cues.js');
+  assert.equal((sc.match(/C\.tapHaptic/g) ?? []).length, 2, 'only those two');
+  assert.match(sc, /this\.#cue\('paused', at, \{ tone: 'pause', haptic: C\.tapHaptic/);
+  assert.match(sc, /this\.#cue\('resumed', at, \{ tone: 'resume', haptic: C\.tapHaptic/);
 });
