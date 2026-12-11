@@ -181,7 +181,7 @@ async function notify(text, { quiet, now = '', silent = false }) {
     await reg.showNotification(t('app.name'), {
       body: [t('alert.notify', { headline: text.headline, sub: text.sub }), now].filter(Boolean).join('\n'),
       tag: ALERT_RULES.tag, renotify: !quiet, icon: new URL(NOTIFY_ICON, globalThis.location.href).href,
-      ...(silent ? { silent: true } : {}),   // 3.15: the page plays the alert itself (the app, off screen)
+      ...(silent ? { silent: true } : {}),   // 3.15: the page sounds the alert itself (the app, off screen)
     });
     watchReturn(reg);
     return true;

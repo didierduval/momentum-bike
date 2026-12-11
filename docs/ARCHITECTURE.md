@@ -1859,8 +1859,10 @@ reminders with the app closed. Not yet: sign-in and sync, the Play Store, iOS.
   says so: `live.shown { shown }` (Live.onShown / onHidden, from MainActivity.onStart / onStop) feeds live.js's
   `away()`. A ride's interval or heart-rate alert while Momentum is off screen (the screen off, another app in front)
   then still plays in the page as set, and also posts its notification, with the "Now …" line: `alertPlan`'s `away`,
-  `silent` when the page plays a sound, the voice or a vibration itself (app.notify's `silent`: a group that lets
-  only its summary alert, with no summary, as NotificationCompat's setSilent does). Back on screen, `onShown` closes it (ride-alert.js `closeAlerts`), as a page shown again does in Chrome.
+  `silent` when the page plays a sound or the voice itself (app.notify's `silent`: a group that lets only its
+  summary alert, with no summary, as NotificationCompat's setSilent does). A vibration does not count: Android takes
+  the WebView's for touch feedback (`usage: TOUCH`), dropped when that is off, as on the rider's Pixel (1.4.0's
+  phone check), and the notification's own buzz then is the only one. Back on screen, `onShown` closes it (ride-alert.js `closeAlerts`), as a page shown again does in Chrome.
   Before 1.4.0 such an alert never reached the notification in the app.
 - **The bridge**: `live.show { title, text, paused, pausable, pause, resume, end, keepShown, bluetooth, gps }` starts
   the service or posts new words and answers `{ running }` (false: Android refused — no permission for any type, or
@@ -1907,7 +1909,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Share | share sheet | bridge | app.share, files included |
 | Copy | clipboard | bridge | app.clipboard |
 | Spoken cues | speech | bridge | Android's text-to-speech (tts.*) |
-| Alert notifications | notifications | bridge | the channel "Alerts" (app.notify); the permission comes through Notification.permission. Chrome notifies from a hidden page; the app, whose ride keeps the page shown, when Momentum is off screen (1.4.0: live.shown, `silent` while the page plays the alert itself; §11.5) |
+| Alert notifications | notifications | bridge | the channel "Alerts" (app.notify); the permission comes through Notification.permission. Chrome notifies from a hidden page; the app, whose ride keeps the page shown, when Momentum is off screen (1.4.0: live.shown, `silent` while the page sounds the alert itself; §11.5) |
 | Screen stays on | wake lock | bridge | FLAG_KEEP_SCREEN_ON (app.screenOn) |
 | Storage kept | persist() | bridge | an app's storage is never evicted |
 | Installed look | installed app | bridge | display-mode standalone, the theme colour behind the system bars, no Install card |

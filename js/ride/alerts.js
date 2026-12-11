@@ -247,7 +247,9 @@ export class HrAlertTracker {
  * when it is on and permitted (an update replaces it quietly). "Try the alert" (`test`) shows the notification too.
  * 3.15 (D58) `away`: in the Android app a ride keeps the page shown (ARCHITECTURE §11.5), so while Momentum is off
  * screen (the screen off, another app in front) the page still plays the alert's own choices, and the notification
- * comes too: `silent` when the page plays a sound, the voice or a vibration itself, so nothing sounds twice.
+ * comes too: `silent` when the page plays a sound or the voice itself, so nothing sounds twice. A vibration does not
+ * count: Android takes the page's for touch feedback, which a phone may have off (the rider's Pixel does), and then
+ * the notification's own buzz is the only one.
  * @param {ReturnType<typeof alertConfig>|null} cfg
  * @param {{ hidden?: boolean, away?: boolean, permission?: string, update?: boolean, test?: boolean }} [env]
  * @returns {{ banner: boolean, sound: boolean, voice: boolean, vibrate: boolean, notify: boolean, quiet: boolean,
@@ -265,7 +267,7 @@ export function alertPlan(cfg,
   const voice = c.voice === true && fresh;
   const vibrate = c.vibrate === true && fresh;
   return { banner: c.screen === true, sound, voice, vibrate, notify, quiet: update,
-    silent: notify && away && !test && (sound || voice || vibrate) };
+    silent: notify && away && !test && (sound || voice) };
 }
 
 /**

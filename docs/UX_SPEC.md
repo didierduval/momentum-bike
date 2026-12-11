@@ -3873,8 +3873,9 @@ and may be on as well.
 - **The Android app off screen** (3.15, app 1.4.0): a ride keeps the app's page shown (ARCHITECTURE §11.5), so with
   the screen off or another app in front the alert still plays as on screen (sound, voice, vibration as set), and
   with Phone notification on it also posts the notification, with the "Now …" line. It is silent when the page plays
-  a sound, the voice or a vibration, so nothing sounds twice. Back in Momentum, it closes. Before 1.4.0 the app never
-  showed it during a ride.
+  a sound or the voice, so nothing sounds twice; with only Vibration on it buzzes as the phone's notifications do,
+  since Android may drop the page's own vibration (it counts as touch feedback). Back in Momentum, it closes. Before
+  1.4.0 the app never showed it during a ride.
 - **Phone notification switch:** turning it on asks for the notification permission inside that tap. Refused or
   dismissed → the switch goes back off; blocked → it stays off and the row's sub-line, in the warn colour, says how
   to allow it (`set.alerts.notify.blocked`); a browser without the Notifications API → the row is disabled with
