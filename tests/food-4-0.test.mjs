@@ -200,13 +200,16 @@ test('a number of one’s own gets no workouts', () => {
   assert.deepEqual([g.kcal, g.workouts, g.floored], [2200, 0, false]);
 });
 
-test('under 18: the weight goal takes nothing off and an own number is never under the needs', () => {
+test('under 18 there is no calorie goal at all, not even a number of one’s own: the formula is an adult’s', () => {
   const teen = { birthYear: 2016, birthDate: '2016-01-01', weightKg: 60, heightCm: 170 };
-  const g = dayGoal({ settings: rider(teen, {}, lose(55, 0.5)), weights: weighed(60), now: NOW });
-  assert.deepEqual([g.minor, g.gap.kcal, g.losing], [true, 0, false]);
-  const own = dayGoal({ settings: rider(teen, { goalKcal: 1500 }), weights: weighed(60), now: NOW });
-  assert.equal(own.kcal, g.base);
-  assert.ok(own.floored);
+  for (const food of [{}, { goalKcal: 1500 }, { goalKcal: 2600 }]) {
+    const settings = rider(teen, food, lose(55, 0.5));
+    const g = dayGoal({ settings, weights: weighed(60), records: [{ startedAt: at(10, 7), summary: { kcal: 300 } }], now: NOW });
+    assert.deepEqual([g.minor, g.kind, g.kcal, g.base, g.rest, g.everyday, g.gap.kcal, g.losing], [true, 'none', null, null, null, null, 0, false]);
+    assert.equal(macroTargets({ goal: g, settings }), null);
+  }
+  const grown = dayGoal({ settings: rider({ ...teen, birthYear: 2012, birthDate: '2012-01-01' }), weights: weighed(60), now: NOW });
+  assert.deepEqual([grown.minor, grown.kind], [false, 'worked']);
 });
 
 test('no goal without an age, but a number of one’s own still works', () => {

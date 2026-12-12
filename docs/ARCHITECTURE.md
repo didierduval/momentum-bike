@@ -1751,8 +1751,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   the rider's own latest height (`profileHeightFromLog` on 'heights'), as its weight follows the latest weigh-in. Tests:
   tests/health-base-4-0.test.mjs, tests/cloud-sync.test.mjs. docs/health/README.md is the trackers' contract.
 - **D60 Under 18 (4.0).** The height tracker is for teenagers, so children's data and eyes come into the app. `isMinor(settings,
-  now)` (js/core/health-age.js, the profile's date of birth, D54's `ageOn`): no calorie deficit and no "lose weight"
-  wording, no fasting plan longer than a night (12:12), no AI (both providers ask for 18+), growth charts instead of
+  now)` (js/core/health-age.js, the profile's date of birth, D54's `ageOn`): no calorie goal and no energy estimate (both
+  formulas are made for adults and ask too little of a body that grows), no "lose weight" wording, no fasting plan longer than a night (12:12), no AI (both providers ask for 18+), growth charts instead of
   adult BMI classes. For everyone: numbers inform and never scold, calorie goals have a floor, and a plain line sends to
   a doctor where health decides. Without a date of birth the rider counts as an adult. Momentum gives no medical advice.
 - **D61 Today, five tabs, a map of every place (4.0).** The rider asked for a main page that leads to every category, the

@@ -1,6 +1,7 @@
 // The calorie goal of a day and what it means in protein, carbs and fat (4.0, docs/health/food.md names every source):
 // resting energy (Mifflin–St Jeor) × everyday life, the day's workouts on top, less or more for the weight goal — never
-// faster than the weight page's safe pace, never under a floor, never less than needed under 18. Pure: `now` is given.
+// faster than the weight page's safe pace, never under a floor. Under 18 there is no goal: the formula is made for adults
+// and asks too little of a body that grows (ARCHITECTURE §10 D60). Pure: `now` is given.
 
 import { isDemo } from './activity.js';
 import { dayKey } from './day.js';
@@ -11,8 +12,8 @@ import { KCAL_PER_KG, energyEstimate, goalStatus, healthyRange, latestWeighIn } 
 export const KCAL_FLOOR = Object.freeze({ female: 1200, other: 1500 });
 /** The most a weight goal takes off a day (the guideline's 500–750 kcal), and the most it adds. */
 export const GAP_MAX = Object.freeze({ lose: 750, gain: 500 });
-/** Protein, g per kg a day: the default, while losing weight, and under 18. */
-export const PROTEIN_PER_KG = Object.freeze({ normal: 1.4, losing: 1.6, minor: 1 });
+/** Protein, g per kg a day: the default, and while losing weight. */
+export const PROTEIN_PER_KG = Object.freeze({ normal: 1.4, losing: 1.6 });
 const KCAL_PER_G = Object.freeze({ protein: 4, carbs: 4, fat: 9 });
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -50,7 +51,7 @@ export function weightGap(settings, weights, now) {
 
 /**
  * The calorie goal of a day.
- * kind: 'own' (the rider's number), 'worked' (worked out) or 'none' (the age is missing: kcal null).
+ * kind: 'own' (the rider's number), 'worked' (worked out) or 'none' (kcal null: the age is missing, or `minor`).
  * @param {{ settings: object, weights?: object|null, records?: object[], now: number, day?: string }} o
  * @returns {{ kind: 'own'|'worked'|'none', kcal: number|null, base: number|null, rest: number|null, everyday: number|null,
  *   workouts: number, gap: { kcal: number, dir: string|null, why: string|null }, floor: number, floored: boolean,
@@ -65,24 +66,24 @@ export function dayGoal({ settings, weights = null, records = [], now, day = day
   const est = energyEstimate({ profile, kg, now });
   const rest = est ? Math.round(est.bmr) : null;
   const everyday = est ? Math.round(est.everyday) : null;
-  const gap = minor || food.weightGoal === false ? { kcal: 0, dir: null, why: null } : weightGap(settings, weights, now);
+  const gap = food.weightGoal === false ? { kcal: 0, dir: null, why: null } : weightGap(settings, weights, now);
   const out = { kind: 'none', kcal: null, base: null, rest, everyday, workouts: 0, gap, floor, floored: false, kg, minor,
     losing: gap.dir === 'lose' && gap.kcal < 0 };
+  if (minor) return { ...out, rest: null, everyday: null, gap: { kcal: 0, dir: null, why: null }, losing: false };
   if (isNum(food.goalKcal)) {
-    const low = minor ? to10(everyday ?? floor) : floor;   // under 18: never less than the day needs
-    const kcal = Math.max(low, food.goalKcal);
+    const kcal = Math.max(floor, food.goalKcal);
     return { ...out, kind: 'own', kcal, base: kcal, floored: kcal > food.goalKcal };
   }
   if (everyday === null) return out;
   const workouts = food.addWorkouts === false ? 0 : workoutKcalOn(records, day);
   const wanted = to10(everyday + gap.kcal);
-  const base = minor ? wanted : Math.max(floor, wanted);
+  const base = Math.max(floor, wanted);
   return { ...out, kind: 'worked', kcal: to10(base + workouts), base, workouts, floored: base > wanted };
 }
 
 /** Protein per kg as used: the rider's own, else the default for them. @param {object} food settings.health.food @param {object} goal */
 export const proteinPerKg = (food, goal) => food?.proteinPerKg
-  ?? (goal.minor ? PROTEIN_PER_KG.minor : goal.losing ? PROTEIN_PER_KG.losing : PROTEIN_PER_KG.normal);
+  ?? (goal.losing ? PROTEIN_PER_KG.losing : PROTEIN_PER_KG.normal);
 
 /**
  * The day's protein, carbs and fat in grams for a calorie goal: protein by body weight (a weight above BMI 30 counts as

@@ -53,12 +53,12 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     const food = ctx.settings.health.food;
     const why = goal.gap.why ? t(`food.goal.gap.${goal.gap.why}`) : goal.gap.dir && goal.gap.dir !== 'reached' ? null : t('food.goal.gap.none');
     return [
-      h('p', { class: 'sheet__lead' }, t(goal.minor ? 'food.goal.explain.minor' : 'food.goal.explain', { kg: massText(goal.kg, ctx.settings.units), height: heightWords(p.heightCm, ctx.settings.units),
+      h('p', { class: 'sheet__lead' }, t('food.goal.explain', { kg: massText(goal.kg, ctx.settings.units), height: heightWords(p.heightCm, ctx.settings.units),
         n: ageOn(p, Date.now()) })),
       h('div', { class: 'list' },
         line(t('food.goal.rest'), kcalText(goal.rest)),
         line(t('wgt.energy.life'), signed(goal.everyday - goal.rest), { sub: t(`wgt.life.${p.lifestyle ?? 'sit'}`) }),
-        !goal.minor && line(t('food.goal.gap'), food.weightGoal !== false && goal.gap.kcal ? signed(goal.gap.kcal) : null,
+        line(t('food.goal.gap'), food.weightGoal !== false && goal.gap.kcal ? signed(goal.gap.kcal) : null,
           { sub: food.weightGoal === false ? null : why, control: toggle('weightGoal', t('food.goal.gap')) }),
         line(t('food.goal.workouts'), food.addWorkouts !== false ? signed(goal.workouts) : null,
           { control: toggle('addWorkouts', t('food.goal.workouts')) }),
@@ -67,14 +67,14 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     ];
   };
   const ownPart = (goal) => {
-    const low = goal.minor ? Math.max(1000, Math.round((goal.everyday ?? goal.floor) / 10) * 10) : kcalFloor(ctx.settings.profile);
+    const low = kcalFloor(ctx.settings.profile);
     const field = numberField({ label: t('food.goal.number'), value: goal.kcal, limits: { min: low, max: 6000 } });
     field.input.dataset.fk = 'goal-number';
     field.input.addEventListener('change', () => {
       const v = field.commit();
       if (v !== null) save({ goalKcal: v }).then(drawSplit);
     });
-    return [field.el, h('p', { class: 'field__hint' }, t(goal.minor ? 'food.goal.low.minor' : 'food.goal.low', { kcal: kcalText(low) }))];
+    return [field.el, h('p', { class: 'field__hint' }, t('food.goal.low', { kcal: kcalText(low) }))];
   };
 
   const split = h('div', { class: 'food-form' });
@@ -101,6 +101,10 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   }
   function draw() {
     const goal = goalNow();
+    if (goal.minor) {   // under 18 there is nothing to set: only why
+      body.replaceChildren(h('p', { class: 'sheet__lead' }, t('food.goal.young.text')), h('p', null, t('food.goal.young.eat')), note(t('food.doctor')));
+      return;
+    }
     const fk = body.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
     body.replaceChildren(seg.el, ...(own ? ownPart(goal) : worked(goal)), split, note(t('food.goal.note')), note(t('food.doctor')));
     drawSplit();

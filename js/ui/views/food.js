@@ -40,7 +40,7 @@ function hero(view, { day, list, goal, now }) {
   const sum = sumFood(list);
   const macros = macroTargets({ goal, settings: ctx.settings });
   const left = goal.kcal === null ? null : goal.kcal - sum.kcal;
-  const leftText = left === null ? t('food.goal.set') : left >= 0 ? t('food.left', { kcal: kcalText(left) }) : t('food.over', { kcal: kcalText(-left) });
+  const leftText = left === null ? t(goal.minor ? 'food.goal.young' : 'food.goal.set') : left >= 0 ? t('food.left', { kcal: kcalText(left) }) : t('food.over', { kcal: kcalText(-left) });
   const label = [t('food.eaten', { kcal: kcalText(sum.kcal) }), goal.kcal !== null && t('today.of', { goal: kcalText(goal.kcal) }), goal.kcal !== null && leftText]
     .filter(Boolean).join(', ');
   return h('div', { class: 'card food-hero' },
@@ -49,7 +49,7 @@ function hero(view, { day, list, goal, now }) {
       h('div', { class: 'food-hero__side' },
         h('button', { class: 'food-hero__goal', type: 'button', dataset: { fk: 'food-goal' }, onClick: () => openGoal(view) },
           h('b', null, leftText),
-          h('span', null, goal.kcal === null ? t('food.goal.why') : t('food.goal.line', { kcal: kcalText(goal.kcal) }), icon('chevron-right')),
+          h('span', null, goal.kcal === null ? t(goal.minor ? 'food.goal.young.why' : 'food.goal.why') : t('food.goal.line', { kcal: kcalText(goal.kcal) }), icon('chevron-right')),
           goal.workouts > 0 && h('span', { class: 'food-hero__work' }, t('food.goal.with', { n: fmtInt(goal.workouts) }))),
         h('button', { class: 'food-hero__macros', type: 'button', dataset: { fk: 'food-day' }, 'aria-label': t('food.day.open'),
           onClick: () => openDaySheet(ctx, { day, goal, macros }) },

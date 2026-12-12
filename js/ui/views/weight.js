@@ -328,6 +328,9 @@ class WeightView {
   energyCard(m) {
     const { p, kg, units, st } = m;
     const head = this.head(t('wgt.energy.title'), 'wgt-energy-title');
+    if (!m.adult) {   // the formula is an adult's: it would ask too little of a body that grows (D60)
+      return h('section', { class: 'card wgt-energy', 'aria-labelledby': 'wgt-energy-title' }, head, h('p', { class: 'wgt-lead' }, t('wgt.energy.young')));
+    }
     const week = weekWorkoutKcal(this.records, m.now);
     const est = isNum(kg) ? energyEstimate({ profile: p, kg, now: m.now, weekKcal: week.kcal }) : null;
     if (!est) {

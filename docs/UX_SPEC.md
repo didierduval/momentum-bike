@@ -6390,7 +6390,7 @@ height in feet and inches) with the decimal sign of the language.
   sitting × 1.2 · Some walking × 1.375 · On your feet × 1.55, `profile.lifestyle`), the workouts Momentum counted in
   the last 7 days (their own estimates, demo rides left out) spread over the days, and the total a day; with a goal,
   what its pace means a day (7 700 kcal per kg). Needs the date of birth, the height and a weight
-  (`wgt.energy.need` → Settings › Profile).
+  (`wgt.energy.need` → Settings › Profile). 4.0: under 18 only `wgt.energy.young`, no numbers (ARCHITECTURE §10 D60).
 - **Waist**: the latest measurement, its waist-to-height ratio and band (under 0.5 no raised risk, 0.5–0.59 raised,
   0.6 and over high: NICE), how to measure; **Add a waist measurement** opens the weigh-in sheet on the waist, the weight
   left empty.
@@ -9401,6 +9401,7 @@ Keys `wgt.*` and `set.you.born*` (the D54 group at the end of `js/i18n/en.js`). 
 | `wgt.bmi.note` | BMI can't tell muscle from fat, nor where the fat sits: muscular people can read as overweight. Your waist says more about health. |
 | `wgt.energy.title` | Energy |
 | `wgt.energy.need` | Add your date of birth, your height and a weight to see your daily energy estimate. |
+| `wgt.energy.young` | Under 18, Momentum gives no daily estimate: the formula is made for adults, and a body that grows needs more. |
 | `wgt.energy.profile` | Open your profile |
 | `wgt.energy.rest` | Resting (BMR) |
 | `wgt.energy.everyday` | With everyday life |

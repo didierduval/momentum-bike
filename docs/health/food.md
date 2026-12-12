@@ -41,10 +41,13 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 4. **Never under 1,200 kcal (women) or 1,500 (men, and when the sex is not given)**, also for a number of your own.
    Workouts come on top of that floor. *Also possible:* a warning only; a limit is safer.
 5. **Your own number gets no workouts added.** Why: you chose a number, so it stays that number.
-6. **Under 18**: the weight goal is ignored, an own number is never under what the body needs, no AI, no adult aims for
-   fibre and salt, and the text says to eat enough. The formula for rest is made for adults, so it is rougher here.
+6. **Under 18 there is no calorie goal**, not worked out and not a number of one's own: no ring to fill, no "left", no
+   aims for protein, carbs and fat; the page still adds up what was eaten and says why. No AI either. Why: the formula for
+   rest is made for adults and asks too little of a body that grows (about 1,560 kcal for a 14-year-old who mostly sits),
+   and a target to stay under is the last thing a teenager needs. *Also possible:* a formula for children with a growth
+   allowance; it would still turn every meal into a number to hit. The weight page's energy card follows the same rule.
 7. **No age, no goal**: the page still counts, and one line opens the profile. Nothing is guessed.
-8. **Protein 1.4 g per kg, 1.6 while losing weight, 1 under 18; fat 30 % of the energy; carbs the rest.** All editable.
+8. **Protein 1.4 g per kg, 1.6 while losing weight; fat 30 % of the energy; carbs the rest.** All editable.
    Protein counts body weight up to a BMI of 30 and stops at 35 % of the energy, so the target stays reachable.
 9. **Calories over the goal are said plainly** ("171 kcal over"), never in red and without a comment.
 
@@ -98,7 +101,7 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 | Carbs 45–60 %, fat 20–35 % of the energy, fibre 25 g a day | [EFSA 2010](https://www.efsa.europa.eu/en/press/news/nda100326) |
 | Salt under 5 g a day | [WHO, healthy diet](https://www.who.int/news-room/fact-sheets/detail/healthy-diet) |
 
-**Our own choices, without a source:** protein 1.6 g per kg while losing weight (inside the ISSN range) and 1 g per kg
+**Our own choices, without a source:** protein 1.6 g per kg while losing weight (inside the ISSN range), no goal
 under 18, the surplus of at most 500 kcal, the usual portions, the recipe shares and the hours of the meals. The fat choice
 of 40 % is above EFSA's range; it is there for people who eat that way on purpose.
 
