@@ -58,7 +58,7 @@ async function askCoach(ctx, question) {
     if (shown && !shown.state.input.value.trim()) setInput(shown, words2);   // nothing the rider typed is lost
   }
   shown?.refresh();
-  toEnd();
+  toAnswer();
 }
 
 /** The answer so far, without drawing the page again. */
@@ -73,6 +73,15 @@ function paint() {
 
 const atEnd = () => { const p = shown?.page; return !p || p.scrollHeight - p.scrollTop - p.clientHeight < 120; };
 const toEnd = () => { const p = shown?.page; if (p) p.scrollTop = p.scrollHeight; };
+
+/** The newest question at the top when its answer is longer than the page, else the end; what went wrong is at the end. */
+function toAnswer() {
+  toEnd();
+  const asked = [...(shown?.body.querySelectorAll('.ai-msg--me') ?? [])].at(-1);
+  if (!asked || broken) return;
+  const over = asked.getBoundingClientRect().top - shown.page.getBoundingClientRect().top - 76;   // 76: the page's head
+  if (over < 0) shown.page.scrollTop += over;
+}
 
 const setInput = (view, text) => { view.state.input.value = text; fit(view.state.input); };
 const fit = (el) => { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight + 2, 132)}px`; };
@@ -119,20 +128,24 @@ function draw(view) {
   const now = Date.now();
   const { chat, reviews } = ctx.ai.memory();
   const onSettings = () => settings(ctx);
-  const quick = h('div', { class: 'ai-chips', role: 'group', 'aria-label': t('ai.ready') }, readyQuestions(now).map((k) => h('button', { class: 'chip', type: 'button',
-    disabled: run !== null, dataset: { fk: `ai-q-${k}` }, onClick: () => askCoach(ctx, t(`ai.q.${k}`)) }, t(`ai.q.${k}`))));
+  const talk = chat.length > 0 || run !== null;   // the questions first; once there is a chat, the chat stays next to the field
+  const quick = h('div', { class: talk ? 'chips' : 'ai-chips', role: 'group', 'aria-label': t('ai.ready') },
+    readyQuestions(now).map((k) => h('button', { class: 'chip', type: 'button', disabled: run !== null, dataset: { fk: `ai-q-${k}` },
+      onClick: () => askCoach(ctx, t(`ai.q.${k}`)) }, t(`ai.q.${k}`))));
   const offer = isReviewDay(now) && !reviewOfToday(reviews, now);
+  const rows = h('div', { class: 'list' },
+    openRow({ ic: 'dumbbell', title: t('ai.wo.title'), sub: t('ai.wo.sub'), fk: 'ai-maker', onClick: () => openWorkoutMaker(ctx, { onSettings }) }),
+    openRow({ ic: 'calendar', title: t('ai.rev.title'), sub: reviews.length ? t('ai.rev.last', { week: weekText(reviews[0].day) }) : t('ai.rev.sub'),
+      fk: 'ai-reviews', onClick: () => openReviews(ctx, { onSettings }) }),
+    openRow({ ic: 'shield', title: t('ai.send.title'), sub: t('ai.send.sub'), fk: 'ai-sent', onClick: () => openSendSheet(ctx) }),
+    openRow({ ic: 'key', title: t('ai.settings'), sub: info.model.name, fk: 'ai-settings', onClick: onSettings }));
   return [
     offer && h('div', { class: 'card ai-monday' }, h('span', { class: 'ai-mark' }, icon('calendar')),
       h('div', null, h('h2', null, t('ai.rev.offer')), h('p', null, t('ai.rev.offerSub'))),
       h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'ai-monday' }, onClick: () => openReviews(ctx, { start: true, onSettings }) }, t('ai.rev.make'))),
-    h('div', { class: 'list' },
-      openRow({ ic: 'dumbbell', title: t('ai.wo.title'), sub: t('ai.wo.sub'), fk: 'ai-maker', onClick: () => openWorkoutMaker(ctx, { onSettings }) }),
-      openRow({ ic: 'calendar', title: t('ai.rev.title'), sub: reviews.length ? t('ai.rev.last', { week: weekText(reviews[0].day) }) : t('ai.rev.sub'),
-        fk: 'ai-reviews', onClick: () => openReviews(ctx, { onSettings }) }),
-      openRow({ ic: 'shield', title: t('ai.send.title'), sub: t('ai.send.sub'), fk: 'ai-sent', onClick: () => openSendSheet(ctx) }),
-      openRow({ ic: 'key', title: t('ai.settings'), sub: info.model.name, fk: 'ai-settings', onClick: onSettings })),
-    !chat.length && !run && h('p', { class: 'ai-hello' }, t('ai.hello')),
+    !talk && h('p', { class: 'ai-hello' }, t('ai.hello')),
+    !talk && quick,
+    rows,
     h('div', { class: 'ai-log', role: 'log', 'aria-live': 'polite', 'aria-busy': String(run !== null), 'aria-label': t('ai.log') },
       chat.map(bubble), run && bubble({ who: 'me', text: run.question }),
       run && h('div', { class: 'ai-msg ai-msg--coach ai-msg--live', hidden: !run.text }, answer(run.text))),
@@ -140,7 +153,7 @@ function draw(view) {
     broken && !run && failed(ctx, broken.err, { onSettings }),
     chat.length > 0 && !run && h('div', { class: 'ai-clear' }, h('span', null, t('ai.keep')),
       h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'ai-clear' }, onClick: () => clearChat(ctx) }, t('ai.clear'))),
-    !run && quick,
+    talk && !run && quick,
     state.composer,
   ];
 }
@@ -150,7 +163,7 @@ export default trackerView({
   group: null,
   title: () => t('today.feat.coach'),
   events: ['ai'],
-  cls: 'coach fam-coach',
+  cls: 'ai-page fam-coach',
   draw(view) {
     if (!view.state.composer) composer(view);
     shown = view;
@@ -161,7 +174,7 @@ export default trackerView({
     if (broken && !view.state.input.value) setInput(view, broken.question);
     if (ctx.ai.info().adult === 'no') return;
     if (view.query.open === 'settings') settings(ctx);
-    else if (ctx.ai.ready() && (run || ctx.ai.memory().chat.length)) toEnd();
+    else if (ctx.ai.ready() && (run || ctx.ai.memory().chat.length)) toAnswer();
   },
   closed(view) {
     if (shown === view) shown = null;

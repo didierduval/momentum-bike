@@ -39,8 +39,8 @@ export function centsText(cents) {
 /** "A meal photo: about 3 cents · a question: about 2 cents" @param {object} model */
 export const priceText = (model) => t('ai.price', { meal: centsText(typicalCents(model, 'meal')), chat: centsText(typicalCents(model, 'chat')) });
 
-/** Dollars of the month's estimate. @param {number} usd */
-export const usdText = (usd) => (usd > 0 && usd < 0.01 ? `< ${fmtDec(0.01, 2)}` : fmtDec(usd, 2));
+/** Dollars of the month's estimate, at least a cent once anything was asked. @param {number} usd */
+export const usdText = (usd) => fmtDec(usd > 0 ? Math.max(0.01, usd) : 0, 2);
 
 /** The quiet line while an answer is on its way, with Stop. @param {string} text @param {() => void} onStop */
 export const working = (text, onStop) => h('div', { class: 'ai-busy', role: 'status' }, h('span', { class: 'ai-busy__dots', 'aria-hidden': 'true' },

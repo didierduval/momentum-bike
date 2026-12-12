@@ -38,11 +38,12 @@
 .ai-chips .chip { max-width: 100%; white-space: normal; text-align: start; line-height: 1.25; }
 
 /* The question's field stays in reach at the bottom of the page. */
-.ai-ask { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 6px; margin: 0 calc(var(--gutter) * -1) -32px;
+.ai-ask { position: sticky; bottom: 0; z-index: 2; display: flex; flex-direction: column; gap: 6px; box-sizing: border-box;
+          width: calc(100% + 2 * var(--gutter)); max-width: none; margin: 0 calc(var(--gutter) * -1) -32px;
           padding: 10px var(--gutter) 8px; background: var(--c-bg); border-top: 1px solid var(--c-line); }
 .ai-ask__row { display: flex; align-items: flex-end; gap: 8px; }
-.ai-ask__input, .ai-area { resize: none; padding-block: 13px; line-height: 1.4; }
-.ai-ask__input { flex: 1; min-width: 0; height: 52px; max-height: 132px; }
+.ai-ask textarea.ai-ask__input, textarea.ai-area { resize: none; padding-block: 13px; line-height: 1.4; }
+.ai-ask textarea.ai-ask__input { flex: 1; min-width: 0; min-height: 52px; height: 52px; max-height: 132px; }
 .ai-ask__go { flex: none; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--r-pill);
               background: var(--g-brand); color: var(--c-on-brand); -webkit-tap-highlight-color: transparent; }
 .ai-ask__go:active { transform: scale(.95); }

@@ -104,7 +104,7 @@ export function openAiSettings(ctx) {
       options: modelsOf(info.provider).map((m) => ({ value: m.id, title: m.name, sub: `${t(`ai.model.${m.size}`)} ${priceText(m)}` })),
       onPick: async (id) => { await saveAi(ctx, { model: id }); draw(); } });
     const limit = choiceGroup({ label: t('ai.limit.title'), value: info.limitUsd,
-      options: AI_LIMITS.map((v) => ({ value: v, title: v === null ? t('ai.limit.none') : `$${v}` })),
+      options: AI_LIMITS.map((v) => ({ value: v, title: v === null ? t('ai.limit.none') : t('ai.limit.usd', { usd: v }) })),
       onPick: async (v) => { await saveAi(ctx, { limitUsd: v }); draw(); } });
     limit.el.classList.add('ai-limits');
     const provider = choiceGroup({ label: t('ai.who.title'), value: info.provider,
