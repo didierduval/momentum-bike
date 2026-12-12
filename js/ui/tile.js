@@ -18,6 +18,7 @@ import { t } from './strings.js';
  * @property {number|null} [share] 0–1: the bar (null or absent: none)
  * @property {boolean} [done] the day's goal is reached: a check on the icon
  * @property {string} [label] what a screen reader says instead of value + unit + sub
+ * @property {string} [href] another address than the spec's (the coach before it is set up)
  * @property {{ icon: string, label: string, run: (ctx: object, button: HTMLElement) => void }|null} [action]
  *
  * @typedef {object} TileSpec
@@ -72,6 +73,8 @@ export function createTile(ctx, spec) {
       set(valueEl, d.value);
       set(unitEl, d.unit ?? '');
       set(subEl, d.sub ?? '');
+      const href = d.href ?? spec.href;
+      if (open.getAttribute('href') !== href) open.setAttribute('href', href);
       const share = typeof d.share === 'number' && Number.isFinite(d.share) ? Math.min(1, Math.max(0, d.share)) : null;
       bar.hidden = share === null;
       fill.style.setProperty('--p', (share ?? 0).toFixed(3));
