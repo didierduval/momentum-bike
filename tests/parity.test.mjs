@@ -61,6 +61,7 @@ const NAVIGATOR = Object.freeze({
   permissions: ROW.alerts,
   geolocation: ROW.location,
   vibrate: ROW.rest, serviceWorker: ROW.rest, onLine: ROW.rest, languages: ROW.rest, language: ROW.rest,
+  mediaDevices: ROW.rest,   // 4.0 food: the barcode camera (the app's camera is off: there the number is typed)
   userAgent: ROW.rest, userAgentData: ROW.rest, userActivation: ROW.rest, locks: ROW.rest, standalone: ROW.rest,
 });
 
@@ -79,13 +80,14 @@ const GLOBALS = Object.freeze({
   BroadcastChannel: [/\bBroadcastChannel\b/, ROW.rest],
   indexedDB: [/\bindexedDB\b/, ROW.rest],
   caches: [/\bcaches\./, ROW.rest],
+  getUserMedia: [/\bgetUserMedia\b/, ROW.rest],   // 4.0 food: reading a barcode (js/ui/food-scan.js)
   'input type=file': [/type: ?'file'|type="file"/, ROW.rest],
   'Sign in with Google': [/accounts\.google\.com\/gsi\/client/, ROW.accounts],   // 3.10: Chrome's way; the app's is auth.google
 });
 
 /** Watched features the web code does not use yet: a first use must get a row (and its app side). */
 const WATCHED = Object.freeze({
-  getUserMedia: /\bgetUserMedia\b/, mediaSession: /\bmediaSession\b/, setAppBadge: /\bsetAppBadge\b/,
+  mediaSession: /\bmediaSession\b/, setAppBadge: /\bsetAppBadge\b/,
   documentPictureInPicture: /\bdocumentPictureInPicture\b/, filePickers: /\bshow(?:Open|Save)FilePicker\b/,
   orientationLock: /\bscreen\.orientation\b/, push: /\bpushManager\b|\bPushManager\b/, periodicSync: /\bperiodicSync\b/,
   notificationTrigger: /\bshowTrigger\b|\bTimestampTrigger\b/, eyeDropper: /\bEyeDropper\b/,

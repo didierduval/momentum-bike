@@ -1,0 +1,356 @@
+# The built-in food list's picks (docs/health/food.md): tools/make-food-list.mjs reads them and the official tables and
+# writes js/core/food-list.js. One food per line:  code ; usual amount ; English ; French ; German ; other words to find it
+#   code    c<number> CIQUAL 2025 (ANSES) · b<number> BLS 4.0 (Max Rubner-Institut) · r<n> worked out from ingredients
+#           (r<n>=c<number>*share+…, shares of the finished dish, the rest water)
+#   amount  150p: one piece is 150 g · 150: a portion of 150 g · 250m: a portion of 250 ml (a drink)
+## fruit
+c13039;180p;Apple;Pomme;Apfel;maçã
+c13005;120p;Banana;Banane;Banane;
+c13034;150p;Orange;Orange;Orange;laranja apfelsine
+c13024;70p;Clementine, mandarin;Clémentine, mandarine;Clementine, Mandarine;tangerina
+c13009;90p;Lemon;Citron;Zitrone;limão
+c13040;250p;Grapefruit;Pamplemousse;Grapefruit;toranja
+c13037;170p;Pear;Poire;Birne;pera
+c13043;140p;Peach;Pêche;Pfirsich;pêssego
+c13399;130p;Nectarine;Nectarine;Nektarine;brugnon
+c13000;45p;Apricot;Abricot;Aprikose;marille damasco
+c13100;50p;Plum;Prune;Pflaume;zwetschge ameixa
+c13008;125;Cherries;Cerises;Kirschen;cereja
+c13395;125;Grapes;Raisin;Weintrauben;trauben uvas
+c13014;150;Strawberries;Fraises;Erdbeeren;morango
+c13015;125;Raspberries;Framboises;Himbeeren;framboesa
+c13028;125;Blueberries;Myrtilles;Heidelbeeren;blaubeeren mirtilo
+c13029;125;Blackberries;Mûres;Brombeeren;amora
+c13021;75p;Kiwi;Kiwi;Kiwi;
+c13002;120;Pineapple;Ananas;Ananas;abacaxi
+c13025;200p;Mango;Mangue;Mango;manga
+c13036;250;Watermelon;Pastèque;Wassermelone;melancia
+c13026;200;Melon (cantaloupe);Melon (charentais);Melone (Cantaloupe);melão
+c13018;150;Pomegranate;Grenade;Granatapfel;romã
+c13012;50p;Fig;Figue;Feige;figo
+c13066;170p;Persimmon;Kaki;Kaki;dióspiro sharon
+c13035;150;Papaya;Papaye;Papaya;
+c13134;150;Fruit salad;Salade de fruits;Obstsalat;
+c13038;100;Apple compote;Compote de pommes;Apfelmus;applesauce
+c13011;8p;Date, dried;Datte séchée;Dattel, getrocknet;tâmara
+c13042;8p;Prune;Pruneau;Trockenpflaume;dried plum ameixa seca
+c13046;30;Raisins;Raisins secs;Rosinen;sultanas passas
+c13001;8p;Dried apricot;Abricot sec;Aprikose, getrocknet;
+## vegetables
+c20385;120p;Tomato;Tomate;Tomate;
+c20172;15p;Cherry tomato;Tomate cerise;Kirschtomate;
+c20019;100;Cucumber;Concombre;Gurke;pepino
+c20009;80p;Carrot, raw;Carotte crue;Karotte, roh;möhre cenoura
+c20353;150;Carrots, cooked;Carottes cuites;Karotten, gekocht;möhren
+c25604;60;Green salad, no dressing;Salade verte, sans sauce;Grüner Salat, ohne Dressing;lettuce laitue kopfsalat alface
+c20041;150p;Sweet pepper, raw;Poivron cru;Paprika, roh;pimento
+c20034;90p;Onion, raw;Oignon cru;Zwiebel, roh;cebola
+c20351;150;Broccoli, cooked;Brocoli cuit;Brokkoli, gekocht;brócolos
+c20017;150;Cauliflower, cooked;Chou-fleur cuit;Blumenkohl, gekocht;couve-flor karfiol
+c20021;150;Courgette, cooked;Courgette cuite;Zucchini, gekocht;curgete
+c20002;150;Aubergine, cooked;Aubergine cuite;Aubergine, gekocht;eggplant beringela
+c20030;150;Green beans, cooked;Haricots verts cuits;Grüne Bohnen, gekocht;feijão verde
+c20326;120;Peas, cooked;Petits pois cuits;Erbsen, gekocht;ervilhas
+c20336;150;Spinach, cooked;Épinards cuits;Spinat, gekocht;espinafres
+c20327;150;Leek, cooked;Poireau cuit;Lauch, gekocht;porree alho francês
+c20066;80;Sweetcorn, canned;Maïs doux en boîte;Mais, Dose;milho
+c20003;100;Beetroot, cooked;Betterave cuite;Rote Bete, gekocht;beterraba
+c20056;80;Mushrooms, raw;Champignons crus;Champignons, roh;cogumelos
+c20096;150;Pumpkin, cooked;Potiron cuit;Kürbis, gekocht;courge abóbora
+c20045;10p;Radish;Radis;Radieschen;rabanete
+c20023;60;Celery;Céleri branche;Staudensellerie;aipo
+c20028;100;Fennel, raw;Fenouil cru;Fenchel, roh;funcho
+c20349;150;Asparagus, cooked;Asperges cuites;Spargel, gekocht;espargos
+c20309;150;Brussels sprouts, cooked;Choux de Bruxelles cuits;Rosenkohl, gekocht;
+c20308;150;White cabbage, cooked;Chou blanc cuit;Weißkohl, gekocht;repolho
+b40398;150;Red cabbage with apple;Chou rouge aux pommes;Rotkohl mit Apfel;blaukraut
+b42638;150;Kale, cooked;Chou kale cuit;Grünkohl, gekocht;couve galega
+b40227;150;Sauerkraut;Choucroute (chou seul);Sauerkraut;
+c13004;140p;Avocado;Avocat;Avocado;abacate
+c13184;4p;Olive;Olive;Olive;azeitona
+c25018;200;Ratatouille;Ratatouille;Ratatouille;
+## potatoes, pasta, rice, grains
+c4003;200;Potatoes, boiled;Pommes de terre à l’eau;Salzkartoffeln;batata cozida
+c4026;200;Potatoes, baked;Pommes de terre au four;Ofenkartoffeln;batata assada
+c4015;200;Potatoes, fried in a pan;Pommes de terre sautées;Bratkartoffeln;
+c4032;150;Chips, French fries;Frites;Pommes frites;batatas fritas
+c4040;200;Mashed potatoes;Purée de pommes de terre;Kartoffelpüree;puré stampf
+b45496;120;Potato croquettes;Croquettes de pommes de terre;Kartoffelkroketten;
+b39943;150;Potato pancakes;Galettes de pommes de terre;Kartoffelpuffer;reibekuchen rösti
+c4102;180;Sweet potato, cooked;Patate douce cuite;Süßkartoffel, gekocht;batata doce
+c9811;200;Pasta, cooked;Pâtes cuites;Nudeln, gekocht;spaghetti massa esparguete
+c9870;80;Wholewheat pasta, dry;Pâtes complètes, crues;Vollkornnudeln, roh;
+c9104;180;White rice, cooked;Riz blanc cuit;Reis, gekocht;arroz
+c9125;180;Basmati rice, cooked;Riz basmati cuit;Basmatireis, gekocht;
+c9103;180;Brown rice, cooked;Riz complet cuit;Vollkornreis, gekocht;arroz integral
+c9683;180;Couscous, cooked;Couscous cuit;Couscous, gekocht;semoule cuscuz
+c9691;180;Bulgur, cooked;Boulgour cuit;Bulgur, gekocht;
+c9340;60;Quinoa, dry;Quinoa cru;Quinoa, roh;
+c25510;200;Gnocchi, cooked;Gnocchis cuits;Gnocchi, gekocht;
+b45125;100p;Bread dumpling;Quenelle de pain (Knödel);Semmelknödel;
+## pulses
+c20360;200;Lentils, cooked;Lentilles cuites;Linsen, gekocht;lentilhas
+c20507;150;Chickpeas, cooked;Pois chiches cuits;Kichererbsen, gekocht;grão de bico
+c20503;150;Kidney beans, cooked;Haricots rouges cuits;Kidneybohnen, gekocht;feijão encarnado
+c20502;150;White beans, cooked;Haricots blancs cuits;Weiße Bohnen, gekocht;feijão branco
+c25621;50;Hummus;Houmous;Hummus;
+c25571;20p;Falafel;Falafel;Falafel;
+c20904;100;Tofu;Tofu;Tofu;
+c20917;100;Tempeh;Tempeh;Tempeh;
+## bread and breakfast
+c7001;60;Baguette;Baguette;Baguette;french bread pain cacete
+c7000;40p;Bread (average), slice;Pain (moyenne), tranche;Brot (Durchschnitt), Scheibe;pão toast
+c7110;40p;Wholemeal bread, slice;Pain complet, tranche;Weizenvollkornbrot, Scheibe;pão integral
+b38110;50p;Wholegrain rye bread, slice;Pain de seigle complet, tranche;Roggenvollkornbrot, Scheibe;
+b38112;45p;Rye and wheat bread, slice;Pain bis au seigle, tranche;Roggenmischbrot, Scheibe;graubrot
+b40367;40p;Pumpernickel, slice;Pumpernickel, tranche;Pumpernickel, Scheibe;schwarzbrot
+b38113;50p;White bread roll;Petit pain blanc;Brötchen;semmel weggli pãozinho
+c7200;25p;Sandwich bread, slice;Pain de mie, tranche;Toastbrot, Scheibe;pão de forma
+c7180;80p;Pita bread;Pain pita;Pitabrot;
+c7815;60p;Wheat tortilla wrap;Tortilla de blé;Weizentortilla;
+c7263;85p;Soft pretzel;Bretzel moelleux;Laugenbrezel;brezn
+c7300;9p;Rusk;Biscotte;Zwieback;tosta
+b38129;8p;Rice cake;Galette de riz soufflé;Reiswaffel;
+c7603;50p;Croissant;Croissant;Croissant;
+c7730;65p;Chocolate croissant;Pain au chocolat;Schokocroissant;chocolatine
+c7746;40;Brioche;Brioche;Brioche;
+c32140;50;Oat flakes;Flocons d’avoine;Haferflocken;oats aveia
+b41671;250;Porridge with milk;Porridge au lait;Porridge mit Milch;haferbrei papas de aveia
+b39335;250;Porridge with water;Porridge à l’eau;Porridge mit Wasser;
+c32004;50;Muesli;Muesli;Müsli;
+c32014;30;Corn flakes;Corn flakes;Cornflakes;cereals
+c32109;50;Chocolate granola;Granola au chocolat;Schoko-Granola;crunchy knuspermüsli
+## dairy and eggs
+c19033;250m;Milk, semi-skimmed;Lait demi-écrémé;Milch, fettarm (1,5 %);leite meio-gordo
+c19016;250m;Milk, whole;Lait entier;Vollmilch (3,5 %);leite gordo
+c19050;250m;Milk, skimmed;Lait écrémé;Magermilch;leite magro
+b38268;250m;Buttermilk;Babeurre (lait ribot);Buttermilch;
+c19865;200m;Kefir;Kéfir de lait;Kefir;
+b38136;250m;Oat drink;Boisson à l’avoine;Haferdrink;oat milk lait d’avoine hafermilch
+c18900;250m;Soy drink;Boisson au soja;Sojadrink;soya milk lait de soja
+c18107;250m;Almond drink;Boisson à l’amande;Mandeldrink;almond milk
+c19593;125;Yogurt, plain;Yaourt nature;Naturjoghurt;iogurte
+c19594;125;Yogurt, plain, 0% fat;Yaourt nature 0 %;Naturjoghurt, 0 % Fett;
+c19860;150;Greek-style yogurt;Yaourt à la grecque;Joghurt griechischer Art;iogurte grego
+c19542;125;Fruit yogurt;Yaourt aux fruits;Fruchtjoghurt;
+b38683;150;Skyr;Skyr;Skyr;
+b38285;250;Low-fat quark;Fromage blanc 0 % (quark);Magerquark;
+b39011;150;Quark, 40% fat;Fromage blanc 40 % (quark);Speisequark, 40 %;
+c19646;150;Fromage blanc, 3% fat;Fromage blanc 3 %;Frischer Weißkäse, 3 %;
+b38685;200;Cottage cheese;Cottage cheese;Körniger Frischkäse;hüttenkäse
+c12115;30;Emmental;Emmental;Emmentaler;queijo
+c12110;30;Comté;Comté;Comté;
+c12114;30;Gruyère;Gruyère;Greyerzer;
+c12736;30;Gouda;Gouda;Gouda;
+c12726;30;Cheddar;Cheddar;Cheddar;
+c12001;30;Camembert;Camembert;Camembert;
+c12020;30;Brie;Brie;Brie;
+c12120;20;Parmesan;Parmesan;Parmesan;
+c19590;125;Mozzarella;Mozzarella;Mozzarella;
+c12060;50;Feta-style cheese;Fromage type feta;Feta-Käse;hirtenkäse
+c12812;30;Goat’s cheese;Bûche de chèvre;Ziegenkäse;queijo de cabra
+c12500;30;Roquefort;Roquefort;Roquefort;blue cheese bleu
+c12749;50;Raclette cheese;Fromage à raclette;Raclettekäse;
+c12068;30;Cream cheese;Fromage à tartiner;Frischkäse;philadelphia
+c16400;10;Butter;Beurre;Butter;manteiga
+c19410;30;Cream, 30% fat;Crème fraîche 30 %;Sahne, 30 %;natas rahm
+c22010;55p;Boiled egg;Œuf dur;Ei, gekocht;ovo cozido
+c22505;55p;Fried egg;Œuf au plat;Spiegelei;ovo estrelado
+c22502;120;Scrambled eggs;Œufs brouillés;Rührei;ovos mexidos
+c22500;120;Omelette;Omelette;Omelett;
+c22510;150;Spanish tortilla;Tortilla espagnole;Spanische Tortilla;
+## meat
+c36018;130;Chicken breast, cooked;Blanc de poulet cuit;Hähnchenbrust, gebraten;peito de frango
+c36005;150;Roast chicken, with skin;Poulet rôti, avec peau;Brathähnchen, mit Haut;frango assado
+c36306;130;Turkey escalope, cooked;Escalope de dinde cuite;Putenschnitzel, gebraten;peru
+c36205;150;Duck breast, cooked;Magret de canard cuit;Entenbrust, gebraten;
+c36027;20p;Chicken nugget;Nugget de poulet;Chicken Nugget;
+c6200;150;Beef steak, cooked;Steak de bœuf cuit;Rindersteak, gebraten;bife
+c6253;100p;Minced beef patty, 10% fat;Steak haché 10 %;Rinderhacksteak, 10 % Fett;hamburguer
+c6210;120;Roast beef;Rosbif;Roastbeef;
+c6564;130;Veal, cooked;Veau cuit;Kalbfleisch, gegart;vitela
+c21503;130;Leg of lamb, roast;Gigot d’agneau rôti;Lammkeule, gebraten;borrego
+c28101;130;Pork chop, cooked;Côte de porc cuite;Schweinekotelett, gebraten;costeleta
+c28301;130;Roast pork;Rôti de porc;Schweinebraten;porco assado
+c34002;130;Rabbit, cooked;Lapin cuit;Kaninchen, gegart;coelho
+c28900;40;Cooked ham;Jambon blanc;Kochschinken;fiambre
+c28800;30;Cured ham;Jambon cru;Rohschinken;presunto serrano
+c28725;50;Bacon lardons, cooked;Lardons fumés cuits;Speckwürfel, gebraten;toucinho
+c30300;30;Dry sausage;Saucisson sec;Salami, luftgetrocknet;
+c30350;30;Salami;Salami;Salami;
+c30315;40;Chorizo;Chorizo;Chorizo;chouriço paprikawurst
+c30789;30;Mortadella;Mortadelle;Mortadella;
+c8305;40;Liver pâté;Pâté de foie;Leberpastete;
+b43786;30;Liver sausage;Saucisse de foie à tartiner;Leberwurst;
+c30134;50p;Frankfurter;Saucisse de Francfort;Frankfurter Würstchen;wiener hot dog salsicha
+c30005;60p;Chipolata, cooked;Chipolata cuite;Chipolata, gebraten;salsicha fresca
+c30155;50p;Merguez, cooked;Merguez cuite;Merguez, gebraten;
+b44731;110p;Bratwurst, fried;Saucisse à griller (Bratwurst);Bratwurst, gebraten;
+b45481;80p;Munich white sausage;Saucisse blanche de Munich;Weißwurst;
+b41898;150;Leberkäse, fried;Leberkäse grillé;Leberkäse, gebraten;fleischkäse
+b43389;100p;Meatball, pork, fried;Boulette de porc frite;Frikadelle, gebraten;bulette fleischpflanzerl almôndega
+## fish and seafood
+c25996;130;Salmon, cooked;Saumon cuit;Lachs, gegart;salmão
+c26037;40;Smoked salmon;Saumon fumé;Räucherlachs;
+c25997;130;Cod, cooked;Cabillaud cuit;Kabeljau, gegart;dorsch
+c26024;130;Salt cod, cooked;Morue cuite;Klippfisch, gegart;bacalhau cozido
+c26039;80;Tuna, canned in brine;Thon en boîte au naturel;Thunfisch im eigenen Saft;atum
+c26041;130;Tuna, cooked;Thon cuit;Thunfisch, gegart;
+c26136;40p;Sardine, grilled;Sardine grillée;Sardine, gegrillt;sardinha assada
+c26040;80;Sardines in olive oil;Sardines à l’huile d’olive;Sardinen in Olivenöl;
+c26019;130;Mackerel, cooked;Maquereau cuit;Makrele, gegart;cavala
+c27006;130;Trout, cooked;Truite cuite;Forelle, gegart;truta
+c27031;130;Sea bream, cooked;Dorade cuite;Goldbrasse, gegart;dourada
+c26030;100;Breaded fish;Poisson pané;Backfisch, paniert;fish fingers fischstäbchen
+c10007;100;Prawns, cooked;Crevettes cuites;Garnelen, gekocht;shrimp camarão
+c10013;150;Mussels, cooked;Moules cuites;Miesmuscheln, gekocht;mexilhão
+c10037;130;Squid, cooked;Calamar cuit;Tintenfisch, gegart;lulas
+c10079;130;Octopus, cooked;Poulpe cuit;Krake, gegart;polvo
+c26046;15p;Surimi stick;Bâtonnet de surimi;Surimi-Stick;
+## dishes
+c25516;350;Pizza (average);Pizza (moyenne);Pizza (Durchschnitt);
+c25404;350;Pizza Margherita;Pizza margherita;Pizza Margherita;
+c25085;350;Pasta bolognese;Pâtes à la bolognaise;Nudeln mit Bolognese;spaghetti
+c25135;350;Pasta carbonara;Pâtes à la carbonara;Nudeln Carbonara;spaghetti
+c25081;350;Lasagne with meat;Lasagnes à la viande;Lasagne mit Fleisch;bolognese
+c25149;200;Cheese ravioli, cooked;Raviolis au fromage cuits;Käseravioli, gekocht;tortellini
+c25189;300;Cheese risotto;Risotto au fromage;Käserisotto;
+c25242;350;Paella;Paëlla;Paella;
+c25088;250;Fried rice, Cantonese style;Riz cantonais;Gebratener Reis;
+c9085;300;Asian noodles, seasoned;Nouilles asiatiques;Asiatische Nudeln;wok ramen
+c25456;25p;Sushi, maki;Sushi, maki;Sushi, Maki;
+c25174;300;Chicken curry;Poulet au curry;Hähnchencurry;caril
+c25111;300;Chili con carne;Chili con carne;Chili con Carne;
+c25152;350;Couscous with meat;Couscous à la viande;Couscous mit Fleisch;
+c25204;300;Chicken tagine;Tajine de poulet;Hähnchen-Tajine;
+c25405;150p;Quiche Lorraine;Quiche lorraine;Quiche Lorraine;
+c25009;300;Cottage pie;Hachis parmentier;Hackfleisch-Kartoffel-Auflauf;shepherd empadão
+c25137;300;Tartiflette;Tartiflette;Tartiflette;
+c25003;400;Sauerkraut with meats;Choucroute garnie;Sauerkraut mit Fleisch und Wurst;
+c25033;300;Beef bourguignon;Bœuf bourguignon;Rinderschmorgericht Burgunder Art;
+c25001;300;Veal stew in white sauce;Blanquette de veau;Kalbsragout;
+c25099;350;Cassoulet;Cassoulet;Cassoulet;
+c25089;130p;Veal cordon bleu;Cordon bleu de veau;Kalbs-Cordon-bleu;
+c25509;200;Cheese fondue;Fondue savoyarde;Käsefondue;
+c25123;300;Moussaka;Moussaka;Moussaka;
+c25608;200;Tabbouleh;Taboulé;Taboulé;
+c26262;200;Greek salad;Salade grecque;Griechischer Salat;
+c25606;200;Potato salad;Salade de pommes de terre;Kartoffelsalat;
+c26259;150;Coleslaw;Coleslaw;Krautsalat (Coleslaw);
+c26257;100;Grated carrot salad;Carottes râpées;Karottensalat;
+b46303;200;Potato salad with mayonnaise;Salade de pommes de terre mayonnaise;Kartoffelsalat mit Mayonnaise;
+b45256;150p;Wiener schnitzel;Escalope viennoise;Wiener Schnitzel;
+b45665;150p;Breaded pork schnitzel;Escalope de porc panée;Schweineschnitzel, paniert;
+b45773;200;Currywurst;Currywurst;Currywurst;
+b40720;300;Beef goulash;Goulasch de bœuf;Rindergulasch;
+b45664;250;Sauerbraten with sauce;Sauerbraten (bœuf mariné);Sauerbraten mit Sauce;
+b45427;300;Cheese spaetzle;Spätzle au fromage;Käsespätzle;
+b45560;200;Maultaschen;Maultaschen (gros raviolis);Maultaschen;
+b43485;300;Flammkuchen;Flammekueche;Flammkuchen;tarte flambée
+b45442;350p;Doner kebab in bread;Sandwich kebab (döner);Döner im Brot;
+c25413;110p;Hamburger, fast food;Hamburger, fast-food;Hamburger, Fast Food;
+c25414;120p;Cheeseburger, fast food;Cheeseburger, fast-food;Cheeseburger, Fast Food;
+c25517;130p;Ham and butter baguette;Sandwich jambon-beurre;Baguette mit Schinken und Butter;sandes
+c25547;130p;Toasted ham and cheese sandwich;Croque-monsieur;Schinken-Käse-Toast;tosta mista
+c25647;180p;Chicken wrap;Wrap au poulet;Hähnchen-Wrap;
+r1=c4003*.28+b42638*.12+c30315*.03+c17270*.015+c20035*.05;300;Caldo verde (kale soup);Caldo verde (soupe au chou);Caldo verde (Grünkohlsuppe);sopa
+r2=c26024*.3+c4032*.3+c22502*.3+c20035*.08+c17270*.02;300;Bacalhau à Brás (cod and eggs);Bacalhau à Brás (morue, œufs);Bacalhau à Brás (Klippfisch, Ei);
+r3=c23426*.45+c19684*.55;70p;Pastel de nata;Pastel de nata;Pastel de nata;custard tart nata
+r4=b38113*.45+c28301*.5+c17270*.05;160p;Bifana (pork sandwich);Bifana (sandwich au porc);Bifana (Schweinefleischbrötchen);
+## soups
+c25969;250;Soup (average);Soupe (moyenne);Suppe (Durchschnitt);sopa
+c25914;250;Tomato soup;Soupe à la tomate;Tomatensuppe;
+c25945;250;Pumpkin soup;Soupe au potiron;Kürbissuppe;
+b45429;300;Lentil soup with vegetables;Soupe de lentilles aux légumes;Linsensuppe mit Gemüse;
+b45530;300;Pea stew;Potée aux pois;Erbseneintopf;
+## nuts and seeds
+c15000;25;Almonds;Amandes;Mandeln;amêndoa
+c15005;25;Walnuts;Noix;Walnüsse;nozes
+c15004;25;Hazelnuts;Noisettes;Haselnüsse;avelã
+c15054;25;Cashews, roasted;Noix de cajou grillées;Cashewkerne, geröstet;caju
+c15009;25;Pistachios, salted;Pistaches salées;Pistazien, gesalzen;
+c15002;30;Peanuts, salted;Cacahuètes salées;Erdnüsse, gesalzen;amendoim
+c15202;20;Peanut butter;Beurre de cacahuète;Erdnussbutter;erdnussmus
+c15011;15;Sunflower seeds;Graines de tournesol;Sonnenblumenkerne;
+c15047;10;Chia seeds;Graines de chia;Chiasamen;
+c15034;10;Flaxseed;Graines de lin;Leinsamen;
+## sweet
+c31016;5;Sugar;Sucre;Zucker;açúcar
+c31008;20;Honey;Miel;Honig;mel
+c31024;20;Strawberry jam;Confiture de fraises;Erdbeermarmelade;konfitüre doce
+c31032;20;Hazelnut chocolate spread;Pâte à tartiner chocolat-noisettes;Nuss-Nougat-Creme;nutella
+c31004;25;Milk chocolate;Chocolat au lait;Milchschokolade;
+c31074;25;Dark chocolate, 70%;Chocolat noir 70 %;Zartbitterschokolade, 70 %;
+c31000;50p;Chocolate biscuit bar;Barre chocolatée biscuitée;Schokoriegel mit Keks;twix
+c31060;25;Jelly sweets;Bonbons gélifiés;Fruchtgummi;gummibärchen haribo gomas
+c24001;10p;Plain biscuit;Biscuit sec;Keks;bolacha cookie
+c24684;15p;Chocolate chip cookie;Cookie au chocolat;Schokokeks;
+c24015;9p;Butter biscuit;Petit-beurre;Butterkeks;
+c31113;25p;Cereal bar with fruit;Barre de céréales aux fruits;Müsliriegel mit Früchten;
+c24630;25p;Madeleine;Madeleine;Madeleine;
+c23585;80;Chocolate cake;Gâteau au chocolat;Schokoladenkuchen;bolo
+c23588;80;Yogurt cake;Gâteau au yaourt;Joghurtkuchen;
+c23490;120;Apple tart;Tarte aux pommes;Apfeltarte;apfelkuchen
+c23485;100;Lemon tart;Tarte au citron;Zitronentarte;
+c23477;90p;Éclair;Éclair;Éclair;
+c24666;100p;Mille-feuille;Mille-feuille;Mille-feuille;cremeschnitte
+c23952;80p;Chocolate muffin;Muffin au chocolat;Schoko-Muffin;
+c23880;60p;Doughnut, sugared;Beignet au sucre;Donut mit Zucker;
+b45204;70p;Doughnut with jam;Beignet à la confiture;Berliner mit Marmelade;krapfen bola de berlim
+c23799;50p;Crêpe, plain;Crêpe nature;Crêpe, ohne Füllung;pfannkuchen panqueca
+c23850;80p;Waffle;Gaufre;Waffel;
+b43691;120;Baked cheesecake (quark);Gâteau au fromage blanc;Käsekuchen;
+b45579;120;Black Forest cake;Forêt-noire;Schwarzwälder Kirschtorte;
+b42946;150;Apple strudel;Strudel aux pommes;Apfelstrudel;
+b39388;50;Christmas stollen;Stollen de Noël;Christstollen;
+b43821;40p;Lebkuchen;Pain d’épices (Lebkuchen);Lebkuchen;gingerbread
+b39744;200;Kaiserschmarrn;Kaiserschmarrn (crêpe brisée);Kaiserschmarrn;
+b43305;250;Rice pudding with cinnamon;Riz au lait à la cannelle;Milchreis mit Zimt;arroz doce
+b42958;150;Red berry compote;Compote de fruits rouges;Rote Grütze;
+c39209;100;Caramel custard;Crème caramel;Karamellpudding;flan pudim
+c39210;80;Chocolate mousse;Mousse au chocolat;Schokoladenmousse;
+c39213;100;Crème brûlée;Crème brûlée;Crème brûlée;leite creme
+c19698;100;Tiramisu;Tiramisu;Tiramisu;
+c39527;60;Ice cream;Crème glacée;Eiscreme;glace gelado
+c39524;60;Sorbet;Sorbet;Sorbet;
+## salty snacks
+c4004;30;Potato crisps;Chips;Kartoffelchips;
+c38417;30;Tortilla chips;Chips de maïs;Tortillachips;nachos
+c9230;30;Popcorn, salted;Pop-corn salé;Popcorn, gesalzen;pipocas
+c38399;30;Crackers;Biscuits apéritifs;Cracker;
+b38138;30;Pretzel sticks;Sticks salés;Salzstangen;
+## oils and sauces
+c17270;10;Olive oil;Huile d’olive;Olivenöl;azeite
+c17440;10;Sunflower oil;Huile de tournesol;Sonnenblumenöl;
+c17130;10;Rapeseed oil;Huile de colza;Rapsöl;canola
+c11054;15;Mayonnaise;Mayonnaise;Mayonnaise;maionese
+c11008;15;Ketchup;Ketchup;Ketchup;
+c11013;10;Mustard;Moutarde;Senf;mostarda
+c11187;20;Salad dressing;Vinaigrette;Salatdressing;molho
+c11107;100;Tomato sauce;Sauce tomate;Tomatensauce;
+c11179;40;Pesto;Pesto;Pesto;
+c11104;15;Soy sauce;Sauce soja;Sojasauce;
+c25620;50;Guacamole;Guacamole;Guacamole;
+c19863;50;Tzatziki;Tzatziki;Tzatziki;
+## drinks
+c18004;150m;Coffee, black;Café noir;Kaffee, schwarz;
+c18071;40m;Espresso;Expresso;Espresso;bica café
+b42261;200m;Cappuccino;Cappuccino;Cappuccino;
+c18151;200m;Coffee with milk;Café au lait;Milchkaffee;galão meia de leite latte
+c18020;200m;Tea, unsweetened;Thé sans sucre;Tee, ungesüßt;chá
+c18104;250m;Hot chocolate;Chocolat chaud;Heiße Schokolade;cacao kakao
+c2070;200m;Orange juice;Jus d’orange;Orangensaft;sumo de laranja
+c2074;200m;Apple juice;Jus de pomme;Apfelsaft;
+c18018;330m;Cola;Cola;Cola;coca pepsi
+c18010;330m;Lemonade;Limonade;Limonade;sprite
+c18352;250m;Energy drink;Boisson énergisante;Energydrink;red bull
+c18348;500m;Sports drink;Boisson de l’effort;Sportgetränk;isotonic
+c5001;330m;Beer;Bière;Bier;cerveja
+b38299;500m;Wheat beer;Bière de blé;Weizenbier;hefeweizen
+b38709;500m;Wheat beer, alcohol-free;Bière de blé sans alcool;Weizenbier, alkoholfrei;
+b41783;330m;Shandy (beer and lemonade);Panaché;Radler;alster
+c5214;125m;Red wine;Vin rouge;Rotwein;vinho tinto
+c5215;125m;White wine;Vin blanc;Weißwein;vinho branco
+c5207;100m;Champagne;Champagne;Champagner;sekt sparkling espumante
+c5003;250m;Cider;Cidre;Apfelwein (Cidre);sidra
+c1005;40m;Whisky;Whisky;Whisky;
