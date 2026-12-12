@@ -1,0 +1,362 @@
+// 4.0, the base every health tracker stands on (ARCHITECTURE §10 D59–D61, docs/health/README.md): the log stores (one
+// entry at a time, undo, a newer format, two writes at once), the entry checks of every log, settings.health, the backup
+// and the restore of the logs, the days (clock changes too), under 18, the rider's height as the profile's, the Today
+// page's groups and tiles, and the feature map: every place of the app at most three taps away.
+// The cloud half (a kind per log, what an updated device fetches) is in tests/cloud-sync.test.mjs.
+// Run: node --test tests/health-base-4-0.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { fakeIndexedDB } from './fakes/fake-idb.mjs';
+
+process.env.TZ = 'Europe/Paris';
+
+const { createDb } = await import('../js/data/db.js');
+const { toBackupText } = await import('../js/data/export.js');
+const { createLogStore, logKey, logSource, readLog } = await import('../js/data/log-store.js');
+const { createHealthStores } = await import('../js/data/health-stores.js');
+const { HEALTH_LOGS } = await import('../js/core/health-logs.js');
+const { ENTRY_TIME_MAX, entryBase, newEntryId } = await import('../js/core/log-entry.js');
+const D = await import('../js/core/day.js');
+const { HEALTH_DEFAULTS, TODAY_TILES, todayTiles, validateHealth } = await import('../js/core/health-settings.js');
+const { DEFAULT_SETTINGS, mergeSettings, patchSettings } = await import('../js/core/settings.js');
+const { isMinor } = await import('../js/core/health-age.js');
+const { profileHeightFromLog } = await import('../js/core/height.js');
+const { FEATURES, FEATURE_GROUPS, featureById, featuresOf } = await import('../js/core/feature-map.js');
+const { TILES } = await import('../js/ui/tiles/index.js');
+const { todayGroups } = await import('../js/ui/views/today.js');
+const app = await import('../js/app.js');
+const EN = (await import('../js/i18n/en.js')).STRINGS;
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const NOW = new Date(2026, 11, 12, 18, 30).getTime();
+
+/** A kv like the database's: values cloned in and out, every call a task later; `fail` makes writes fail. */
+function fakeKv(start = {}) {
+  const map = new Map(Object.entries(start));
+  const state = { fail: false, sets: 0 };
+  return { map, state,
+    get: async (key, fallback) => (map.has(key) ? structuredClone(map.get(key)) : fallback),
+    set: async (key, value) => {
+      await null;
+      if (state.fail) throw Object.assign(new Error('full'), { code: 'quota' });
+      state.sets += 1;
+      map.set(key, structuredClone(value));
+    } };
+}
+
+/** A made-up entry of every log: the least each needs, so a tracker that adds fields keeps taking older entries. */
+const SAMPLES = Object.freeze({
+  water: { ml: 250, drink: 'tea' },
+  food: { name: 'Soup', meal: 'lunch', amount: 300, unit: 'g', n: { kcal: 180, protein: 7, carbs: 20, fat: 6 }, src: 'quick' },
+  myfoods: { name: 'My bread', per: 100, unit: 'g', n: { kcal: 250 } },
+  fasts: { end: null, goalH: 14 },
+  supplements: { name: 'Vitamin D', dose: 10, unit: 'µg', times: ['08:00'] },
+  doses: { sid: 's1', day: '2026-12-12', time: '08:00' },
+  people: { name: 'Alex', sex: 'f', birthDate: '2013-05-04' },
+  heights: { who: 'me', cm: 171.4 },
+});
+
+// ---- entries and stores ---------------------------------------------------------------------------------------------
+
+test('what every entry has: an id of 1–40 characters and a time before 2200; a made id sorts and fits', () => {
+  assert.deepEqual(entryBase({ id: 'a', at: 12.6, x: 1 }), { id: 'a', at: 13 });
+  for (const bad of [null, [], {}, { id: '', at: 1 }, { id: 'x'.repeat(41), at: 1 }, { id: 'a' }, { id: 'a', at: 0 },
+    { id: 'a', at: NaN }, { id: 'a', at: ENTRY_TIME_MAX }]) assert.equal(entryBase(bad), null);
+  const id = newEntryId('w', NOW, () => 0.5);
+  assert.match(id, /^w[0-9a-z]+$/);
+  assert.ok(id.length <= 40 && id === newEntryId('w', NOW, () => 0.5) && id !== newEntryId('w', NOW, () => 0.6));
+});
+
+test('every log: the README names it, its least entry passes and reads back the same, junk does not', () => {
+  const readme = read('docs/health/README.md');
+  const kinds = HEALTH_LOGS.map((l) => l.kind);
+  assert.equal(new Set(kinds).size, kinds.length, 'a cloud kind each');
+  assert.deepEqual(HEALTH_LOGS.map((l) => l.name), Object.keys(SAMPLES));
+  for (const spec of HEALTH_LOGS) {
+    assert.ok(readme.includes(`\`${spec.name}\``), `${spec.name} in docs/health/README.md`);
+    const x = spec.clean({ id: 'e1', at: NOW, ...SAMPLES[spec.name] });
+    assert.ok(x && x.id === 'e1' && x.at === NOW, spec.name);
+    assert.deepEqual(spec.clean(structuredClone(x)), x, `${spec.name}: an entry as stored stays as it is`);
+    for (const junk of [null, 7, 'x', [], {}, { id: 'e1', at: NOW }, { ...SAMPLES[spec.name] }]) {
+      const y = spec.clean(junk);
+      // a fast needs nothing but its start; the others say no without their own fields
+      if (!(spec.name === 'fasts' && junk?.id)) assert.equal(y, null, `${spec.name}: ${JSON.stringify(junk)}`);
+    }
+  }
+});
+
+test('a log store: add, replace, remove and undo; oldest first; every write told with what was before', async () => {
+  const kv = fakeKv();
+  const heard = [];
+  const health = createHealthStores({ kv, now: () => NOW, emit: (type, p) => heard.push([type, p]) });
+  await health.load();
+  heard.length = 0;
+  const b = await health.water.put({ ml: 500, drink: 'water', at: NOW });
+  const a = await health.water.put({ ml: 250, drink: 'tea', at: NOW - 5000 });
+  assert.match(b.id, /^w/);
+  assert.deepEqual(health.water.entries().map((e) => e.ml), [250, 500]);
+  assert.equal(heard.length, 2);
+  assert.deepEqual([heard[1][0], heard[1][1].water.entries.length, heard[1][1].prev.entries.length], ['water', 2, 1]);
+  assert.equal(health.water.entries()[1], b, 'an entry that did not change stays the same object');
+  assert.ok(Object.isFrozen(b) && Object.isFrozen(health.water.entries()));
+  await health.water.put({ ...b, ml: 330 });
+  assert.equal(health.water.find(b.id).ml, 330);
+  const gone = await health.water.remove(a.id);
+  assert.equal(gone, a);
+  assert.equal(await health.water.remove('nobody'), null);
+  await health.water.put(gone);   // Undo
+  assert.deepEqual(health.water.entries().map((e) => e.ml), [250, 330]);
+  assert.deepEqual(kv.map.get(logKey('water')).entries, health.water.entries().map((e) => ({ ...e })), 'what is stored');
+  // a second start reads the same
+  const again = createHealthStores({ kv });
+  await again.load();
+  assert.deepEqual(again.water.entries(), health.water.entries());
+});
+
+test('two taps at once both stay; an entry that does not pass is refused and a full phone loses nothing', async () => {
+  const kv = fakeKv();
+  const store = createLogStore(HEALTH_LOGS[0], { kv, now: () => NOW });
+  await Promise.all([store.put({ ml: 100 }), store.put({ ml: 200 }), store.put({ ml: 300 })]);
+  assert.deepEqual(store.entries().map((e) => e.ml).sort((x, y) => x - y), [100, 200, 300]);
+  await assert.rejects(store.put({ ml: -5 }), { code: 'invalid' });
+  kv.state.fail = true;
+  await assert.rejects(store.put({ ml: 400 }), { code: 'quota' });
+  assert.equal(store.entries().length, 3, 'not shown as saved when it was not');
+  kv.state.fail = false;
+  await store.put({ ml: 400 });
+  assert.equal(store.entries().length, 4, 'and the next one works');
+});
+
+test('a log of a newer Momentum is shown and never written; a broken record reads as what is readable', async () => {
+  const spec = HEALTH_LOGS[0];
+  const raw = { v: 9, updatedAt: 5, entries: [{ id: 'a', at: NOW, ml: 250, future: true }, { id: 'a', at: NOW, ml: 1 }, 'junk', { id: 'b' }] };
+  const rec = readLog(spec, raw);
+  assert.deepEqual([rec.v, rec.readOnly, rec.entries.length], [9, true, 1]);
+  const kv = fakeKv({ [logKey('water')]: raw });
+  const store = createLogStore(spec, { kv });
+  await store.load();
+  assert.equal(store.entries().length, 1);
+  await assert.rejects(store.put({ ml: 100 }), { code: 'readonly' });
+  assert.equal(await store.restore({ entries: [{ id: 'z', at: NOW, ml: 100 }] }, 'replace'), null);
+  assert.deepEqual(kv.map.get(logKey('water')), raw, 'left as it was');
+  assert.equal(logSource(store, spec).locked(), true, 'and sync keeps its hands off');
+  for (const junk of [null, 'x', { entries: 5 }, { entries: null }]) assert.deepEqual(readLog(spec, junk).entries, []);
+  const long = Array.from({ length: 12 }, (_, i) => ({ id: `e${i}`, at: NOW + i, ml: 100 }));
+  assert.deepEqual(readLog({ ...spec, limit: 10 }, { entries: long }).entries.map((e) => e.id).slice(0, 2), ['e2', 'e3'],
+    'a full log keeps the newest');
+});
+
+// ---- settings -------------------------------------------------------------------------------------------------------
+
+test('settings.health: the defaults, one tracker changed at a time, junk back to the defaults', () => {
+  assert.deepEqual(DEFAULT_SETTINGS.health, HEALTH_DEFAULTS);
+  assert.deepEqual(mergeSettings({}).health, validateHealth(undefined));
+  assert.deepEqual(validateHealth(HEALTH_DEFAULTS), validateHealth(null), 'the defaults are valid');
+  assert.deepEqual(validateHealth({ water: 'x', food: 3, tiles: { order: ['water', 'water', 'nope'], off: 'x' }, junk: 1 }),
+    { ...validateHealth(null), tiles: { order: ['water'], off: [] } });
+  const start = mergeSettings({});
+  const next = patchSettings(start, { health: { water: { ...start.health.water, goalMl: 2500 } } });
+  assert.equal(next.health.water.goalMl, 2500);
+  for (const key of Object.keys(start.health)) {
+    if (key !== 'water') assert.deepEqual(next.health[key], start.health[key], key);
+  }
+  assert.equal(JSON.stringify(next).includes('apiKey'), false);
+});
+
+test('the AI key has no place in the settings: whatever is put there, only the known fields stay', () => {
+  const s = patchSettings(mergeSettings({}), { health: { ai: { provider: 'claude', key: 'sk-made-up', apiKey: 'sk-made-up' } } });
+  assert.equal(JSON.stringify(s).includes('sk-made-up'), false);
+  assert.deepEqual(Object.keys(s.health.ai).sort(), Object.keys(HEALTH_DEFAULTS.ai).sort());
+});
+
+// ---- the backup -----------------------------------------------------------------------------------------------------
+
+const newDb = () => createDb({ name: 'momentum-bike', indexedDB: fakeIndexedDB(), storage: null });
+
+test('the backup carries every log; Merge adds what is missing, Replace takes the file; an older file changes nothing', async () => {
+  const db = newDb();
+  const health = createHealthStores({ kv: db.kv, now: () => NOW });
+  await health.load();
+  const none = JSON.parse(toBackupText(await db.exportBackup({ now: NOW })));
+  assert.equal('health' in none, false, 'no log, no part');
+  for (const [name, e] of Object.entries(SAMPLES)) await health[name].put({ id: `${name}-1`, at: NOW, ...e });
+  const text = toBackupText(await db.exportBackup({ now: NOW }));
+  assert.deepEqual(Object.keys(JSON.parse(text).health).sort(), Object.keys(SAMPLES).sort());
+
+  const other = newDb();
+  const there = createHealthStores({ kv: other.kv, now: () => NOW });
+  await there.load();
+  await there.water.put({ id: 'mine', at: NOW + 1, ml: 111 });
+  await there.water.put({ id: 'water-1', at: NOW, ml: 999 });   // the same entry, changed here
+  const merged = await other.importBackup(text, { mode: 'merge' });
+  await there.restore(merged.health, 'merge');
+  assert.deepEqual(there.water.entries().map((e) => [e.id, e.ml]), [['water-1', 999], ['mine', 111]], 'this phone\'s stays');
+  for (const name of Object.keys(SAMPLES).filter((n) => n !== 'water')) {
+    assert.deepEqual(there[name].entries(), health[name].entries(), name);
+  }
+  const replaced = await other.importBackup(text, { mode: 'replace' });
+  await there.restore(replaced.health, 'replace');
+  assert.deepEqual(there.water.entries(), health.water.entries());
+
+  const old = await other.importBackup(JSON.stringify(none), { mode: 'replace' });   // a file from before 4.0
+  await there.restore(old.health, 'replace');
+  assert.equal(there.water.entries().length, 1, 'no health part: the logs stay');
+});
+
+test('a restore with one unreadable log still brings the others', async () => {
+  const kv = fakeKv();
+  const health = createHealthStores({ kv, now: () => NOW });
+  await health.load();
+  await health.restore({ water: { v: 99, entries: [{ id: 'w', at: NOW, ml: 100 }] }, heights: { v: 1,
+    entries: [{ id: 'h', at: NOW, who: 'me', cm: 171 }, { id: 'bad', at: NOW, cm: 9999 }] }, unknown: { entries: [] } }, 'replace');
+  assert.deepEqual([health.water.entries().length, health.heights.entries().length], [0, 1]);
+  await health.restore(null);
+  await health.restore('x');
+});
+
+// ---- days, age, height ----------------------------------------------------------------------------------------------
+
+test('days: keys, shifts and the clock changes (a 23-hour and a 25-hour day are one day each)', () => {
+  assert.equal(D.dayKey(NOW), '2026-12-12');
+  assert.equal(D.dayKey(null), null);
+  assert.equal(D.shiftDay('2026-03-01', -1), '2026-02-28');
+  assert.equal(D.shiftDay('2024-02-28', 1), '2024-02-29');
+  assert.equal(D.keyStart('2026-02-30'), null);
+  assert.equal(D.keyParts('26-1-1'), null);
+  assert.equal((D.keyStart('2026-03-30') - D.keyStart('2026-03-29')) / 3_600_000, 23);
+  assert.equal((D.keyStart('2026-10-26') - D.keyStart('2026-10-25')) / 3_600_000, 25);
+  assert.equal(D.daysBetween('2026-03-28', '2026-03-31'), 3);
+  assert.deepEqual(D.lastDays(new Date(2026, 9, 26, 0, 10).getTime(), 3), ['2026-10-24', '2026-10-25', '2026-10-26']);
+  const late = new Date(2026, 9, 25, 23, 59).getTime();
+  assert.deepEqual(D.ofDay([{ at: late }, { at: late + 60_000 }], '2026-10-25'), [{ at: late }]);
+  assert.deepEqual([...D.byDay([{ at: late }, { at: late + 60_000 }, { at: 'x' }]).keys()], ['2026-10-25', '2026-10-26']);
+  assert.equal(D.dayStart(late), D.keyStart('2026-10-25'));
+});
+
+test('an entry added to an earlier day keeps the time of day; a streak may still be open today', () => {
+  assert.equal(D.momentOn('2026-12-12', NOW), NOW);
+  assert.equal(D.momentOn('2026-12-10', NOW), new Date(2026, 11, 10, 18, 30).getTime());
+  assert.equal(D.momentOn('nonsense', NOW), NOW);
+  const good = new Set(['2026-12-11', '2026-12-10', '2026-12-08']);
+  assert.equal(D.dayStreak((k) => good.has(k), '2026-12-12'), 2);
+  good.add('2026-12-12');
+  assert.equal(D.dayStreak((k) => good.has(k), '2026-12-12'), 3);
+  assert.equal(D.dayStreak(() => false, '2026-12-12'), 0);
+  assert.equal(D.dayStreak(() => true, '2026-12-12', 5), 5);
+});
+
+test('under 18: by the date of birth to the day, by the year alone; without one an adult', () => {
+  const born = (birthDate, birthYear = null) => ({ profile: { birthDate, birthYear } });
+  assert.equal(isMinor(born('2008-12-13'), NOW), true, '18 tomorrow');
+  assert.equal(isMinor(born('2008-12-12'), NOW), false, '18 today');
+  assert.equal(isMinor(born(null, 2012), NOW), true);
+  assert.equal(isMinor(born(null, 1980), NOW), false);
+  assert.equal(isMinor(born(null), NOW), false);
+  assert.equal(isMinor(null, NOW), false);
+});
+
+test("the rider's own latest height becomes the profile's; a family member's and the same one do not", () => {
+  const at = (n) => NOW + n;
+  const log = [{ id: '1', at: at(0), who: 'me', cm: 170 }, { id: '2', at: at(1), who: 'p1', cm: 140 }];
+  assert.equal(profileHeightFromLog(log, 168), 170);
+  assert.equal(profileHeightFromLog(log, 170), null);
+  assert.equal(profileHeightFromLog([log[1]], 168), null);
+  assert.equal(profileHeightFromLog([{ id: '3', at: at(2), who: 'me', cm: 60 }], 168), null, 'out of the profile\'s range');
+  assert.equal(profileHeightFromLog(null, 168), null);
+  assert.match(read('js/app.js'), /ev\.on\('heights',[\s\S]{0,160}profileHeightFromLog/);
+});
+
+// ---- the pages ------------------------------------------------------------------------------------------------------
+
+/** A ctx as the tiles read it, with empty logs and the given settings. */
+function fakeCtx(settings = {}) {
+  const health = createHealthStores({ kv: fakeKv(), now: () => NOW });
+  return { settings: mergeSettings(settings), health, weights: { get: () => ({ entries: [] }) }, ai: { ready: () => false },
+    library: { get: () => null }, router: { go() {} }, ui: { toast() {} } };
+}
+
+test('Today: a tile per tracker, in groups by their first tile; the rider\'s order and what is off', () => {
+  assert.deepEqual(Object.keys(TILES).sort(), TODAY_TILES.filter((id) => id !== 'week').sort());
+  for (const [id, tile] of Object.entries(TILES)) {
+    assert.equal(tile.id, id);
+    assert.ok(Object.hasOwn(EN, tile.title), `${id}: ${tile.title}`);
+    assert.ok(tile.events.length > 0 && tile.href === featureById(id).href && tile.icon === featureById(id).icon, id);
+  }
+  const env = { now: NOW, records: [] };
+  const groups = (s) => todayGroups(fakeCtx(s), env).map((g) => `${g.group}: ${g.tiles.join(' ')}`);
+  assert.deepEqual(groups(), ['move: week', 'eat: food water fasting supplements', 'body: weight', 'coach: coach'],
+    'height: nobody is growing here');
+  assert.deepEqual(groups({ health: { tiles: { order: ['weight', 'water'], off: ['fasting', 'week'] } } }),
+    ['body: weight', 'eat: water food supplements', 'coach: coach']);
+  assert.deepEqual(groups({ profile: { birthDate: '2012-02-03' } }),
+    ['move: week', 'eat: food water fasting supplements', 'body: weight height'], 'a teenager: height, no AI');
+  assert.deepEqual(todayTiles({}).map((x) => x.id), [...TODAY_TILES]);
+});
+
+test('every tile says something on an empty phone, and never breaks', () => {
+  const ctx = fakeCtx({ profile: { birthDate: '2012-02-03' } });
+  for (const tile of Object.values(TILES)) {
+    const d = tile.data(ctx, { now: NOW, records: [] });
+    assert.equal(typeof d.value, 'string', tile.id);
+    assert.ok(d.value.length > 0, tile.id);
+    if (d.action) assert.ok(typeof d.action.run === 'function' && d.action.label.length > 0 && d.action.icon, tile.id);
+    assert.ok(d.share === undefined || d.share === null || (d.share >= 0 && d.share <= 1), tile.id);
+  }
+});
+
+test('three taps at most: from any page the tab bar, a tab\'s sub-tabs, Today\'s All features; every address is real', () => {
+  const tabs = app.TABS.map((t) => t.href);
+  const taps = new Map(tabs.map((href) => [href, 1]));
+  const reach = (href, n) => { if (!taps.has(href) || taps.get(href) > n) taps.set(href, n); };
+  for (const f of FEATURES) reach(f.href, taps.get('#/today') + 1);   // Today › All features
+  for (const f of FEATURES.filter((x) => x.sub)) {
+    const tab = app.tabFor(app.parseRoute(f.href).route);
+    assert.ok(tabs.includes(tab), `${f.id} belongs to a tab`);
+    reach(f.href, taps.get(tab) + 1);   // tab › sub-tab
+  }
+  for (const f of FEATURES) {
+    const r = app.parseRoute(f.href);
+    assert.equal(r.unknown, false, f.href);
+    assert.equal(app.redirectFor(r), null, f.href);
+    assert.ok(FEATURE_GROUPS.includes(f.group), f.id);
+    assert.ok(Object.hasOwn(EN, f.label), f.label);
+    assert.ok(read('index.html').includes(`id="i-${f.icon}"`), `icon ${f.icon}`);
+    assert.ok(taps.get(f.href) <= 2, `${f.id}: ${taps.get(f.href)} taps to its page, so at most three to do something there`);
+  }
+  // each tracker's add sheet opens by its address too (the tiles' buttons, a widget, a reminder)
+  for (const id of ['food', 'water', 'supplements', 'fasting', 'weight', 'height']) {
+    assert.deepEqual(app.parseRoute(`#/${id}?add=1`).query, { add: '1' });
+    assert.equal(app.parentHash(app.parseRoute(`#/${id}?add=1`)), `#/${id}`, 'Back closes to the page');
+    assert.equal(app.parentHash(app.parseRoute(`#/${id}`)), '#/today');
+  }
+});
+
+test('what the rider switched off in Activities leaves All features; the trackers stay', () => {
+  const all = FEATURE_GROUPS.flatMap((g) => featuresOf(g, mergeSettings({}))).map((f) => f.id);
+  assert.equal(all.length, FEATURES.length);
+  const lean = mergeSettings({ activities: { bike: false, machines: false, yoga: false } });
+  const move = featuresOf('move', lean).map((f) => f.id);
+  for (const id of ['bike', 'machines', 'yoga']) assert.equal(move.includes(id), false, id);
+  assert.deepEqual(featuresOf('eat', lean).map((f) => f.id), ['food', 'water', 'fasting', 'supplements']);
+});
+
+test('every tracker has its page, its tile, its styles and its texts in three languages, all kept offline', () => {
+  const sw = read('sw.js');
+  const html = read('index.html');
+  const prefix = { food: 'food', water: 'water', fasting: 'fast', supplements: 'supp', height: 'height', coach: 'ai' };
+  for (const [id, pre] of Object.entries(prefix)) {
+    for (const path of [`js/ui/views/${id}.js`, `js/ui/tiles/${id}-tile.js`, `css/${id}.css`]) {
+      assert.ok(existsSync(new URL(`../${path}`, import.meta.url)), path);
+      assert.ok(sw.includes(`'./${path}'`), `${path} in PRECACHE`);
+    }
+    assert.ok(html.includes(`css/${id}.css`), `css/${id}.css linked`);
+    for (const lang of ['en', 'fr', 'de']) {
+      const src = read(`js/i18n/${lang}.js`);
+      const block = src.split(`// ---- 4.0 ${id}: `)[1]?.split(`// ---- end 4.0 ${id} ----`)[0];
+      assert.ok(block !== undefined, `${lang}: the ${id} block`);
+      const keys = [...block.matchAll(/^ {2}'([^']+)':/gm)].map((m) => m[1]);
+      for (const key of keys) assert.ok(key.startsWith(`${pre}.`), `${lang} ${key} in the ${id} block`);
+    }
+  }
+});

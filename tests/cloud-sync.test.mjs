@@ -14,6 +14,7 @@ import { mergeSettings, patchSettings } from '../js/core/settings.js';
 import { emptyEquipment } from '../js/core/library.js';
 import { withEntry } from '../js/core/weight.js';
 import { createWeightStore, weightSource } from '../js/data/weight-store.js';
+import { createHealthStores } from '../js/data/health-stores.js';   // 4.0 (D59)
 import { groupSessions, joinPlan, leavePlan } from '../js/core/combo.js';   // 3.14 (D57)
 
 const { createLibraryStore } = await import('../js/app.js');
@@ -59,6 +60,9 @@ function fakeServer() {
     if (op === 'neq') return String(row[col]) !== arg;
     if (op === 'gte') return SY.stampMicros(row[col]) >= SY.stampMicros(arg);
     if (op === 'in') return parseIn(arg).includes(String(row[col]));
+    if (op === 'like') {   // `*` is PostgREST's %
+      return new RegExp(`^${arg.split('*').map((s) => s.replace(/[.\\^$+?()[\]{}|]/g, '\\$&')).join('.*')}$`).test(String(row[col]));
+    }
     throw new Error(`no filter ${op}`);
   };
   const order = (spec) => (a, b) => {
@@ -123,10 +127,11 @@ function fakeServer() {
 }
 
 /** One device: its database (notes on), library store, settings, events and sync, signed in as `user` (or not). */
-async function device(name, server, { user = USER, at = T0, busy = () => false, settings: start = {}, log = false } = {}) {
+async function device(name, server, { user = USER, at = T0, busy = () => false, settings: start = {}, log = false,
+  idb = fakeIndexedDB(), health: logs = false } = {}) {   // 4.0: `idb` the same phone again; `health` its trackers' logs
   const clock = { now: at };
   const now = () => clock.now;
-  const db = createDb({ name: 'momentum-bike', indexedDB: fakeIndexedDB(), storage: null, track: true, now });
+  const db = createDb({ name: 'momentum-bike', indexedDB: idb, storage: null, track: true, now });
   const events = new Emitter();
   const heard = [];
   for (const type of ['ride-updated', 'cloud']) events.on(type, (p) => heard.push([type, p]));
@@ -146,11 +151,13 @@ async function device(name, server, { user = USER, at = T0, busy = () => false, 
   // the weight log (D54) as js/app.js registers it: its store on this device's kv, and its source
   const weights = createWeightStore({ kv: db.kv, emit: (type, p) => events.emit(type, p), now });
   await weights.load();
+  const health = createHealthStores({ kv: db.kv, emit: (type, p) => events.emit(type, p), now });   // 4.0 (D59)
+  await health.load();
   const sync = SY.createSync({ db, auth, library, events, busy, now, settings: { get: () => settings, save },
-    sources: log ? [weightSource(weights)] : [], setTimer: () => 0, clearTimer: () => {}, makeId: () => `${name}${++ids}` });
+    sources: [...(log ? [weightSource(weights)] : []), ...(logs ? health.sources() : [])], setTimer: () => 0, clearTimer: () => {}, makeId: () => `${name}${++ids}` });
   await sync.start();
   return {
-    db, library, sync, clock, save,
+    db, library, sync, clock, save, health,
     get settings() { return settings; },
     signIn(u) { who = u; sync.signedIn(u); },
     signOut() { who = null; sync.signedIn(null); },
@@ -781,6 +788,104 @@ test('3.14 (D57): activities joined into a session on one device are that sessio
     assert.equal((await a.db.rides.get('r2')).combo, null, 'taken out there, out here');
     assert.deepEqual([(await a.db.rides.get('r1')).combo.count, (await a.db.rides.get('r3')).combo.index], [2, 1]);
     assert.deepEqual(await a.notes(), {}, 'nothing left to send');
+  } finally {
+    stopAll(a, b);
+  }
+});
+
+// ---- 4.0: the health trackers' logs (D59) ---------------------------------------------------------------------------
+
+test('4.0 (D59): a glass of water, a meal and a goal go to the other device entry by entry, and so does an Undo', async () => {
+  const server = fakeServer();
+  const a = await device('a', server, { health: true });
+  const b = await device('b', server, { health: true, at: T0 + 500 });
+  try {
+    const glass = await a.health.water.put({ at: T0, ml: 250, drink: 'water' });
+    await a.health.food.put({ id: 'f1', at: T0 + 1, meal: 'lunch', name: 'Soup', amount: 300, unit: 'g', n: { kcal: 180 }, src: 'quick' });
+    await a.save({ health: { water: { ...a.settings.health.water, goalMl: 2400 } } });
+    await a.sync.now();
+    await b.sync.now();
+    assert.deepEqual(b.health.water.entries(), a.health.water.entries());
+    assert.deepEqual(b.health.food.entries(), a.health.food.entries());
+    assert.equal(b.settings.health.water.goalMl, 2400);
+    assert.deepEqual(server.rows(USER.id).filter((r) => ['water', 'food'].includes(r.kind)).map((r) => `${r.kind}:${r.id}`).sort(),
+      ['food:f1', `water:${glass.id}`], 'a row per entry');
+    // both log at the same time, away from each other: both stay; b takes a's glass back
+    b.clock.now = T0 + 60_000;
+    await b.health.water.put({ id: 'w-b', at: T0 + 60_000, ml: 500, drink: 'tea' });
+    await b.health.water.remove(glass.id);
+    a.clock.now = T0 + 61_000;
+    await a.health.water.put({ id: 'w-a', at: T0 + 61_000, ml: 330, drink: 'water' });
+    await b.sync.now();
+    await a.sync.now();
+    await b.sync.now();
+    for (const d of [a, b]) assert.deepEqual(d.health.water.entries().map((e) => e.id), ['w-b', 'w-a']);
+    assert.equal(server.row(USER.id, 'water', glass.id).deleted, true);
+    assert.deepEqual([await a.notes(), await b.notes()], [{}, {}], 'nothing left to send');
+  } finally {
+    stopAll(a, b);
+  }
+});
+
+test('4.0 (D59): a phone updated from 3.15 fetches once what the others logged while it did not know the kinds', async () => {
+  const server = fakeServer();
+  const idb = fakeIndexedDB();
+  const a = await device('a', server, { health: true });
+  await a.sync.now();
+  let b = await device('b', server, { idb, at: T0 + 500, log: true });   // 3.15: the weight log, none of the others
+  try {
+    await b.sync.now();
+    await a.health.water.put({ id: 'w1', at: T0 + 1000, ml: 250, drink: 'water' });
+    await a.save({ health: { fasting: { ...a.settings.health.fasting, plan: '16:8' } } });
+    a.clock.now = T0 + 2000;
+    await a.sync.now();
+    b.clock.now = T0 + 3000;
+    await b.sync.now();   // the rows go by: this version has no place for them, and its cursor is past them
+    await a.db.rides.put(ride('r1', T0 + 10 * 60_000), streamsOf(3));
+    a.clock.now = T0 + 11 * 60_000;
+    await a.sync.now();
+    b.clock.now = T0 + 12 * 60_000;
+    await b.sync.now();
+    assert.deepEqual([b.health.water.entries().length, await b.rideIds()], [0, ['r1']]);
+    b.sync.stop();
+    await b.db.sync.update(({ words, ...rest }) => rest);   // 3.15 keeps no list of what it knows
+    const { health, ...before } = b.settings;   // nor a health section
+
+    b = await device('b', server, { idb, at: T0 + 20 * 60_000, log: true, health: true, settings: before });
+    server.calls.length = 0;
+    await b.sync.now();
+    assert.deepEqual(b.health.water.entries().map((e) => [e.id, e.ml]), [['w1', 250]]);
+    assert.equal(b.settings.health.fasting.plan, '16:8');
+    const asked = () => server.calls.filter((c) => c.method === 'GET' && /kind=in\.|id=like\./.test(decodeURIComponent(c.search)));
+    assert.equal(asked().length, 2, 'the new kinds, the new settings section');
+    assert.match(decodeURIComponent(asked()[0].search), /kind=in\.\("water","food",/);
+    server.calls.length = 0;
+    await b.sync.now();
+    assert.equal(asked().length, 0, 'once');
+    assert.ok((await b.record()).words.includes('water') && (await b.record()).words.includes('settings:health'));
+    // what b logs after the update goes to a as usual
+    await b.health.water.put({ id: 'w2', at: T0 + 21 * 60_000, ml: 400, drink: 'water' });
+    await b.sync.now();
+    await a.sync.now();
+    assert.deepEqual(a.health.water.entries().map((e) => e.id), ['w1', 'w2']);
+  } finally {
+    stopAll(a, b);
+  }
+});
+
+test('4.0 (D59): a new phone signing in gets the logs in its first pull, and asks for nothing twice', async () => {
+  const server = fakeServer();
+  const a = await device('a', server, { health: true });
+  const entries = Array.from({ length: 130 }, (_, i) => ({ id: `w${String(i).padStart(3, '0')}`, at: T0 + i, ml: 200, drink: 'water' }));
+  await a.health.water.update(() => entries);
+  await a.sync.now();
+  const b = await device('b', server, { health: true, at: T0 + 500 });
+  try {
+    server.calls.length = 0;
+    await b.sync.now();
+    assert.equal(b.health.water.entries().length, 130, 'more than a page');
+    assert.equal(server.calls.some((c) => /kind=in\./.test(decodeURIComponent(c.search))), false);
+    assert.deepEqual(await b.notes(), {}, 'nothing to send back');
   } finally {
     stopAll(a, b);
   }
