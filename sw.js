@@ -294,6 +294,10 @@ const PRECACHE = [
   // 4.0 water
   './js/core/water.js',
   './js/core/water-settings.js',
+  './js/core/tracker-calendar.js',
+  './js/ui/tracker-reminders.js',
+  './js/ui/water-sheets.js',
+  './js/ui/water-words.js',
   './js/ui/tiles/water-tile.js',
   './js/ui/views/water.js',
   // 4.0 fasting
@@ -304,6 +308,9 @@ const PRECACHE = [
   // 4.0 supplements
   './js/core/supplements.js',
   './js/core/supplements-settings.js',
+  './js/core/nutrients.js',
+  './js/ui/supplements-sheets.js',
+  './js/ui/supplements-words.js',
   './js/ui/tiles/supplements-tile.js',
   './js/ui/views/supplements.js',
   // 4.0 height

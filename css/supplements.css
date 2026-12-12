@@ -1,2 +1,74 @@
-/* Momentum — supplements (4.0, docs/health/supplements.md): the rules of this tracker's page and sheets. Linked from index.html after
-   css/health.css (shared: the head, sub-tabs, tiles, the big card, quick buttons); tokens only. */
+/* Momentum — supplements (4.0, docs/health/supplements.md): the rules of this tracker's page and sheets. Linked from
+   index.html after css/health.css (shared: the head, sub-tabs, tiles, the big card, quick buttons); tokens only. */
+
+/* The day at a glance: a small ring beside its line; a complete day wears the tracker's colour. */
+.supp-hero { flex-direction: row; gap: 16px; padding: 12px 16px; text-align: start; }
+.supp-hero .trk-hero__ring { flex: none; width: 76px; }
+.supp-hero .trk-hero__num { font-size: 21px; }
+.supp-hero .trk-hero__mid { max-width: 86%; }
+.supp-hero.is-done { background: var(--fam-bg); border-color: var(--fam); }
+.supp-hero__text { min-width: 0; }
+.supp-hero p { margin: 0; }
+.supp-hero__line { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: var(--fw-bold); line-height: 1.25; }
+.supp-hero__line .ic { flex: none; width: 24px; height: 24px; color: var(--fam); }
+.supp-hero__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+
+/* A dose: its name opens the menu, the round check takes it. */
+.supp-dose-row { position: relative; display: flex; align-items: center; min-height: 64px; padding-right: 10px; }
+.supp-dose-row + .supp-dose-row::after { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--c-line); }
+.supp-dose-row__main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 64px;
+                       padding: 10px 8px 10px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start;
+                       -webkit-tap-highlight-color: transparent; }
+.supp-dose-row__main:active { background: var(--c-surface-2); }
+.supp-check { flex: none; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 2px solid var(--c-outline);
+              border-radius: var(--r-pill); background: transparent; color: var(--c-text-3); -webkit-tap-highlight-color: transparent; }
+.supp-check .ic { width: 26px; height: 26px; stroke-width: 2.6; }
+.supp-check:active { border-color: var(--fam); }
+.supp-dose-row.is-taken .supp-check { border-color: var(--fam); background: var(--fam); color: var(--c-bg); }
+.supp-dose-row.is-skipped .list-row__title { color: var(--c-text-2); }
+.supp-all { flex: none; min-height: 48px; }
+
+/* The pack that runs low. */
+.supp-low { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.supp-low__text { flex: 1 1 150px; display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.supp-low__text > span { font-size: 13px; color: var(--c-text-2); }
+.supp-low .btn { min-height: 48px; }
+
+/* How regular: the bars, then a line per supplement. */
+.supp-regular { display: flex; flex-direction: column; gap: 14px; }
+.supp-reg { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.35; }
+.supp-reg li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.supp-reg li > span:first-child { min-width: 0; font-weight: var(--fw-medium); overflow-wrap: anywhere; }
+.supp-reg li > span:last-child { color: var(--c-text-2); }
+
+/* The first page, and what the numbers are. */
+.supp-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.supp-empty p { margin: 0; line-height: 1.45; color: var(--c-text-2); }
+.supp-empty__ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-pill); background: var(--fam-bg); color: var(--fam); }
+.supp-empty__ic .ic { width: 28px; height: 28px; }
+.supp-empty .btn { width: 100%; }
+.supp-info { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45; color: var(--c-text-2); }
+.supp-info p { margin: 0; }
+.supp-src { display: flex; align-items: center; gap: 8px; min-height: 48px; color: var(--c-brand-text); font-weight: var(--fw-medium); }
+.supp-src .ic { flex: none; width: 18px; height: 18px; }
+
+/* The form. */
+.supp-form { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.supp-form .field { min-width: 0; }
+.supp-dose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.supp-dose select { padding-inline: 10px 4px; text-overflow: ellipsis; }
+.supp-exact { display: flex; gap: 10px; }
+.supp-exact .input { flex: 1 1 110px; min-width: 0; }
+.supp-exact .btn { flex: none; min-height: 52px; }
+.supp-more { border-top: 1px solid var(--c-line); }
+.supp-more__sum { display: flex; align-items: center; justify-content: space-between; min-height: 52px; font-weight: var(--fw-bold); cursor: pointer; list-style: none; }
+.supp-more__sum::-webkit-details-marker { display: none; }
+.supp-more__sum .ic { width: 22px; height: 22px; transition: transform var(--t-fast) ease; }
+.supp-more[open] .supp-more__sum .ic { transform: rotate(180deg); }
+.supp-aside { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding-top: 4px; border-top: 1px solid var(--c-line); }
+.supp-aside > .btn:first-child { margin-top: 12px; }
+.supp-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.supp-switch p { margin: 0; }
+.supp-menu { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; color: var(--c-text-2); }
+.supp-menu p { margin: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .supp-more__sum .ic { transition: none; } }
