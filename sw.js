@@ -306,6 +306,7 @@ const PRECACHE = [
   './js/core/fasting.js',
   './js/core/fasting-settings.js',
   './js/ui/tiles/fasting-tile.js',
+  './js/ui/fasting-sheets.js',
   './js/ui/views/fasting.js',
   // 4.0 supplements
   './js/core/supplements.js',
