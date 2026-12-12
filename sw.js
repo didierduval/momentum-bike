@@ -319,6 +319,9 @@ const PRECACHE = [
   // 4.0 height
   './js/core/height.js',
   './js/core/height-settings.js',
+  './js/core/growth-tables.js',
+  './js/ui/height-chart.js',
+  './js/ui/height-sheets.js',
   './js/ui/tiles/height-tile.js',
   './js/ui/views/height.js',
   // 4.0 coach (AI)
