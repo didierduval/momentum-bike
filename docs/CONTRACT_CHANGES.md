@@ -2021,7 +2021,7 @@ Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) a
   "id": "momentum",
   "name": "Momentum",
   "short_name": "Momentum",
-  "description": "Live stats, goals and a ride log for your exercise bike.",
+  "description": "Your health in one app: rides and workouts, food, water, fasting, vitamins, weight and height.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
