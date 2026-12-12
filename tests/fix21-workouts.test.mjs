@@ -614,14 +614,15 @@ function sessionCtx() {
   return { ...made, combo, started };
 }
 
-test('3.5 Train: the date, no + nor ⋯, a Start tile a kind, your sessions as ▶ chips; nothing to make', async () => {
+test('3.5 Train: its title (4.0), no + nor ⋯, a Start tile a kind, your sessions as ▶ chips; nothing to make', async () => {
   await withDom(async ({ doc }) => {
     const { ctx, combo, started, went } = sessionCtx();
     const root = mountTab(doc, ctx);
     await settle();
     assert.equal(fk(root, 'new'), null, 'no + on Train');
     assert.equal(fk(root, 'menu'), null, 'no ⋯ on Train');
-    assert.ok(root.querySelector('.hub-head__date'), 'the date');
+    assert.equal(root.querySelector('h1').textContent, 'Train', 'its title; the date is on Today (4.0)');
+    assert.ok(fk(root, 'settings'), 'Settings, as on every tab (4.0)');
     for (const k of ['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']) assert.ok(fk(root, `kind-${k}`), k);
     for (const make of ['new-plan', 'fch-new', 'new-combo', 'ready-sessions', 'exercises']) {
       assert.equal(fk(root, make), null, `${make} is Create's`);

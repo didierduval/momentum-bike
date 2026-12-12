@@ -51,7 +51,7 @@ import { listedPlans, openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { friendChallengeRows, openCreateSheet as openChallengeSheet } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
-import { settingsButton } from '../page-head.js';   // 4.0 (D61)
+import { pageHead } from '../page-head.js';   // 4.0 (D61)
 import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
   bikeRow, catalogueAreas, catalogueKinds, catalogueStyles, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
@@ -61,7 +61,6 @@ import {
 import { styleOf } from '../../core/exercises.js';
 import { challengeRows } from '../challenge.js';   // 3.0 this month's challenges on Train
 import { createHubCards } from '../hub-cards.js';   // 3.0 the app-wide cards, Ride home's until 2.18
-import { greetDate } from './ride-home.js';   // 3.0 the date, Ride home's until 2.18
 import { openOutdoorEditor, ownOutdoor } from '../outdoor-workout-sheets.js';   // 3.5 (D51) Create › Outside
 import { OUTDOOR_WORKOUT_LIMITS, READY_OUTDOOR } from '../../core/outdoor-workouts.js';
 import { outdoorWorkoutMeta, outdoorWorkoutName } from '../outdoor-workout-words.js';
@@ -238,11 +237,7 @@ class WorkoutsView {
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
             dataset: { fk: 'menu' }, onClick: () => this.openMenu() }, this.icon('more'))));
     } else {
-      // 3.5 (D51): Train's head — the date only (3.0's greeting went; its + and ⋯ are Create's)
-      this.dateEl = h('p', { class: 'greet__date hub-head__date' }, greetDate(Date.now()));
-      head = h('header', { class: 'page__head hub-head tr-head' },
-        h('div', { class: 'hub-head__text' }, this.dateEl, h('h1', { class: 'u-sr', tabindex: '-1' }, t('tab.train'))),
-        h('div', { class: 'page__actions' }, settingsButton(this.ctx)));   // 4.0 (D61): the gear
+      head = pageHead(this.ctx, { title: t('today.tab.train') });   // 4.0 (D61): as every tab; the date is Today's
     }
     this.page = h('div', { class: ['page', 'wt', make && 'wt--make', section && `wt--${section}`] }, head, this.body);
     this.root.replaceChildren(this.page);
@@ -463,11 +458,9 @@ class WorkoutsView {
     this.redraw();
   }
 
-  /** 3.0: the clock — a new day's date, a new week, a card's "Later" running out. */
+  /** 3.0: the clock — a new week, a card's "Later" running out. */
   tick() {
     if (!this.alive) return;
-    const date = greetDate(Date.now());
-    if (this.dateEl && this.dateEl.textContent !== date) this.dateEl.textContent = date;
     this.hub?.tick();
   }
 

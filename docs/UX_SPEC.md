@@ -2547,7 +2547,7 @@ The Settings tab stays current.
 
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
-| Account | Sign in | the sign-in sheet (§7.67): Google, then a code by email once Supabase sends codes; signed in, the row's title is the email | — | signed out | "Your activities, workouts and settings on all your devices." Signed in: "Your activities, workouts and settings sync on every device where you sign in." |
+| Account | Sign in | the sign-in sheet (§7.67): Google, then a code by email once Supabase sends codes; signed in, the row's title is the email | — | signed out | "Your activities, workouts, health logs and settings on all your devices." Signed in: "Your activities, workouts, health logs and settings sync on every device where you sign in." |
 | | Sync | static row, text action "Sync now"; only signed in | — | — | "Syncing…" · "Last synced at {when}" · "Offline: it syncs when you're back online." · "Couldn't sync. It tries again soon." |
 | | Sign out | confirm "Sign out on this device?"; only signed in | — | — | "This device keeps its activities." |
 | | Delete account | danger confirm "Delete your account?"; only signed in | — | — | "Deletes your account and everything kept in the cloud." |
@@ -2613,12 +2613,12 @@ The Settings tab stays current.
 | | Bike not listed? | row (`i-help`) → the help sheet (1.x: App › Help) | | | — |
 | | Diagnostics | nav row → `#/diagnostics`, whose Back returns to this page | | | "Connection details, live data and a log for troubleshooting." |
 | | {strap name} or "Add a strap" | under the sub-heading "Heart-rate strap": row (`i-heart`) → strap sheet | | | "Connected" / "Not connected"; without a strap "Shows your heart rate in rides and workouts." |
-| Backup & data | Back up everything | button row (`i-download`) | | | the records by kind (2.1, `set.data.backup.counts`), then "Rides, workouts and settings. Last backup: never" / "Rides, workouts and settings. Last backup: 12 Nov" (2.0) |
+| Backup & data | Back up everything | button row (`i-download`) | | | the records by kind (2.1, `set.data.backup.counts`), then "Rides, workouts, health logs and settings. Last backup: never" / "Rides, workouts, health logs and settings. Last backup: 12 Nov" (2.0) |
 | | Restore a backup | button row → file picker → Merge / Replace sheet | | | — |
 | | Storage | status row | | | "2.4 MB · protected" (+ `i-check` in `--c-ok`) or "2.4 MB · not protected" + `.btn--text` "Protect" (`storage.persist()`) |
 | | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
-| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout and setting on this phone." |
+| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout, health log and setting on this phone." |
 | Help & about | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
 | | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
@@ -6330,9 +6330,9 @@ html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-
 Settings gets an eleventh page, first in the hub: **Account** (`set.group.account`, `i-cloud`). Its hub line is the
 signed-in email (a warning while sync keeps failing) or "Not signed in".
 
-- **Signed out**, one row: **Sign in**, "Your activities, workouts and settings on all your devices." A tap opens the
+- **Signed out**, one row: **Sign in**, "Your activities, workouts, health logs and settings on all your devices." A tap opens the
   sign-in sheet.
-- **Signed in**, four rows: the **email** ("Your activities, workouts and settings sync on every device where you sign
+- **Signed in**, four rows: the **email** ("Your activities, workouts, health logs and settings sync on every device where you sign
   in."); **Sync**, its state ("Syncing…", "Last synced at 14:05" or "Last synced Mon 7 Dec", "Not synced yet",
   "Offline: it syncs when you're back online.", "Couldn't sync. It tries again soon.", "The cloud isn't answering. It
   tries again soon.", or, signed in with another account than the one this device synced with, "This device holds
@@ -6343,7 +6343,7 @@ signed-in email (a warning while sync keeps failing) or "Not signed in".
   "Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each
   device keeps its own copy." Toasts: "Signed out", "Account deleted".
 
-**The sign-in sheet**, "Sign in to sync": the lead ("Your activities, workouts and settings stay the same on every
+**The sign-in sheet**, "Sign in to sync": the lead ("Your activities, workouts, health logs and settings stay the same on every
 device where you sign in. What is on this device is added to your account."), then Google: in Chrome Google's own
 "Continue with Google" button (Google draws it: a pill, dark or light with the theme, in the app's language; "Loading
 Google sign-in…" until it is there, "Google sign-in didn't load. Check your connection, then open this again." if it
@@ -7168,7 +7168,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.backup.last` / `set.backup.never` | Last backup: {date} / Last backup: never |
 | `set.recalc` / `set.recalcConfirm` / `set.recalcDone` (`.one`) | Recalculate all rides / This updates power, zones and training load of every ride with your current settings. / Updated {n} rides. (`.one`: Updated 1 ride.) |
 | `set.demoDelete` / `set.demoDeleteConfirm` (`.one`) | Delete demo rides / Delete {n} demo rides? (`.one`: Delete 1 demo ride?) |
-| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride, workout and setting on this phone? / Type DELETE to confirm. / DELETE |
+| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride, workout, health log and setting on this phone? / Type DELETE to confirm. / DELETE |
 | `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
@@ -9267,8 +9267,8 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.sum.off` | Not signed in |
 | `acc.you` | You |
 | `acc.row.signIn` | Sign in |
-| `acc.row.signIn.help` | Your activities, workouts and settings on all your devices. |
-| `acc.row.signedIn` | Your activities, workouts and settings sync on every device where you sign in. |
+| `acc.row.signIn.help` | Your activities, workouts, health logs and settings on all your devices. |
+| `acc.row.signedIn` | Your activities, workouts, health logs and settings sync on every device where you sign in. |
 | `acc.sync` | Sync |
 | `acc.sync.now` | Sync now |
 | `acc.sync.busy` | Syncing… |
@@ -9289,11 +9289,11 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.delete` | Delete account |
 | `acc.delete.help` | Deletes your account and everything kept in the cloud. |
 | `acc.delete.title` | Delete your account? |
-| `acc.delete.body` | Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each device keeps its own copy. |
+| `acc.delete.body` | Your account and everything kept in it (activities, workouts, health logs, settings) are deleted from the cloud for good. Each device keeps its own copy. |
 | `acc.deleted` | Account deleted |
 | `acc.welcome` | Signed in as {email} |
 | `acc.sheet.title` | Sign in to sync |
-| `acc.sheet.lead` | Your activities, workouts and settings stay the same on every device where you sign in. What is on this device is added to your account. |
+| `acc.sheet.lead` | Your activities, workouts, health logs and settings stay the same on every device where you sign in. What is on this device is added to your account. |
 | `acc.google` | Continue with Google |
 | `acc.google.loading` | Loading Google sign-in… |
 | `acc.google.failed` | Google sign-in didn't load. Check your connection, then open this again. |

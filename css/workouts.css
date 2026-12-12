@@ -258,7 +258,6 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
    Progress tab's top cards and its links to the stats pages. */
 .hub-head { position: relative; min-height: calc(var(--page-head-h) + 12px); padding-top: 8px; padding-bottom: 4px; }   /* not sticky: the greeting is two lines */
 .hub-head__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.hub-head__date { margin: 0; }
 .hub-head__title { flex: none; }
 .hub-cards { display: contents; }
 .hub-slot:empty { display: none; }
@@ -326,7 +325,6 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
    a quiet line for a later day (js/ui/up-next.js); START, a tile a kind: one word under its icon, hyphenated, never
    cut inside a word (3.4's "Renforceme/nt"); your sessions and Do it again as ▶ chips. Create's head: its title,
    + New and ⋯; its workouts use the same tiles. */
-.tr-head { min-height: 0; padding-top: 14px; padding-bottom: 0; }
 .notice { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 12px; }
 .notice__ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-pill);
   background: var(--c-brand-soft); color: var(--c-brand-text); }
