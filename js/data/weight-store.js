@@ -94,6 +94,7 @@ export async function writeRestoredWeights(store, incoming, mode) {
 export function weightSource(store) {
   return {
     name: 'weights',
+    kinds: ['weight'],
     owns: (kind) => kind === 'weight',
     docs: (rec) => new Map((Array.isArray(rec?.entries) ? rec.entries : []).map((e) => [`weight:${e.id}`, e])),
     get: () => store.get(),

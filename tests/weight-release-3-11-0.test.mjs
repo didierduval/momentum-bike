@@ -21,6 +21,6 @@ test('3.11.0: the release, its two lines in three languages', () => {
 });
 
 test('3.11.0: the weight log is one of the stores that sync (stage 3\'s registry)', () => {
-  assert.match(read('js/app.js'), /sources: \[weightSource\(weights\)\]/);
+  assert.match(read('js/app.js'), /sources: \[weightSource\(weights\), \.\.\.health\.sources\(\)\]/);
   assert.match(read('js/app.js'), /import \{ createWeightStore, weightSource \} from '\.\/data\/weight-store\.js';/);
 });

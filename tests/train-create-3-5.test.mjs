@@ -21,17 +21,16 @@ import { STRINGS as DE } from '../js/i18n/de.js';
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const at = (d, h = 18) => new Date(2026, 11, d, h).getTime();   // December 2026: Mon 7 … Sun 13
 
-test('tabs and routes: Train · Create · Progress · Settings; your plans, sessions and challenges are Create\'s', () => {
-  assert.deepEqual(app.TABS.map((x) => x.id), ['train', 'create', 'progress', 'settings']);
-  assert.deepEqual({ ...app.TABS[1] }, { id: 'create', href: '#/create', icon: 'edit', label: 'tab.create' });
+test('routes: Create is a page of Train (4.0; 3.5 a tab); your plans, sessions and challenges are Create\'s', () => {
+  assert.ok(!app.TABS.some((x) => x.id === 'create'));
   const p = app.parseRoute;
   const r = p('#/create?section=yoga');
   assert.deepEqual([r.route, r.view, r.query], ['create', 'create', { section: 'yoga' }]);
   assert.equal(app.routeHash(r), '#/create?section=yoga');
   assert.equal(app.redirectFor(p('#/create')), null);
-  for (const route of ['create', 'myplan', 'combo', 'challenge']) assert.equal(app.tabFor(route), '#/create', route);
+  for (const route of ['create', 'myplan', 'combo', 'challenge']) assert.equal(app.tabFor(route), '#/workouts', route);
   assert.equal(app.tabFor('workout'), '#/workouts', 'a workout\'s page is Train\'s');
-  assert.equal(app.tabFor('workout', { from: 'create' }), '#/create', '… Create\'s when opened from Create');
+  assert.equal(app.parentHash(p('#/create')), '#/workouts');
   assert.equal(app.tabFor('workouts', { from: 'create' }), '#/workouts');
   assert.equal(app.parentHash(p('#/create?section=bike')), '#/create');
   assert.equal(app.parentHash(p('#/combo/cm-1')), '#/create');
@@ -39,15 +38,13 @@ test('tabs and routes: Train · Create · Progress · Settings; your plans, sess
   assert.equal(app.parentHash(p('#/challenge/fc-1')), '#/create');
   assert.equal(app.parentHash(p('#/workout/st-7min?from=create')), '#/create');
   assert.equal(app.parentHash(p('#/workout/st-7min')), '#/workouts');
-  assert.equal(app.tabTap(p('#/create?section=yoga'), '#/create'), 'go', 'a tab tap from a page of Create goes to its root');
-  assert.equal(app.tabTap(p('#/create'), '#/create'), 'scroll');
+  assert.equal(app.tabTap(p('#/create'), '#/workouts'), 'go', 'a tap on Train leaves Create');
   assert.ok(SECTIONS.includes('outdoor'));
   assert.equal(workoutsRoute({ section: 'outdoor' }).section, 'outdoor');
   assert.deepEqual([createView.id, workoutsView.id, viewModule('make').id, viewModule().id],
     ['create', 'workouts', 'create', 'workouts']);
   assert.match(read('js/app.js'), /create: '\.\/ui\/views\/create\.js'/);
   assert.match(read('sw.js'), /'\.\/js\/ui\/views\/create\.js'/);
-  assert.match(read('index.html'), /<a class="tab" href="#\/create">/);
 });
 
 test('the week card in numbers: weekModel counts the streak\'s days', () => {
@@ -61,7 +58,7 @@ test('the sources: Train makes nothing, Create makes everything; the recap on Pr
   const w = read('js/ui/views/workouts.js');
   const train = w.slice(w.indexOf('  renderTrain() {'), w.indexOf('  renderCreate() {'));
   assert.doesNotMatch(train, /plansSection|this\.sessions\(\)|createKinds|newStrength|openNew/, 'Train makes nothing');
-  assert.match(train, /this\.startTiles\(\), this\.sessionChips\(\)/);
+  assert.match(train, /this\.startTiles\(\), this\.createRow\(\), this\.sessionChips\(\)/);
   assert.match(train, /this\.again && this\.pickKind !== 'today'/, 'no Do it again on a day with something planned');
   const create = w.slice(w.indexOf('  renderCreate() {'), w.indexOf('  onPick(kind) {'));
   assert.match(create, /this\.plansSection\(\), this\.sessions\(\), this\.createKinds\(\), this\.exercisesSection\(\)/);
@@ -70,7 +67,7 @@ test('the sources: Train makes nothing, Create makes everything; the recap on Pr
   assert.match(read('js/ui/views/history.js'), /createHubCards\(ctx, \{ place: 'progress' \}\)/);
   assert.match(read('js/ui/up-next.js'), /if \(where === 'workouts'\) return buildToday\(pick, today\);/);
   assert.match(read('js/ui/up-next.js'), /if \(!pick \|\| pick\.kind === 'none' \|\| pick\.kind === 'plan'\) pick = null;/);
-  assert.equal(WHATS_NEW_RELEASE, '3.5');
+  assert.equal(WHATS_NEW_RELEASE, '4.0');
   // the stray "false" (2.10.1) and the screen warning said twice
   assert.match(read('js/ui/views/workout.js'), /this\.foot\.replaceChildren\(\.\.\.\[\n[\s\S]*?\]\n\s+\.filter\(Boolean\)\);/);
   assert.match(read('js/ui/views/train.js'), /keepOn: firstFew && ctx\.wake\?\.refused !== true/);

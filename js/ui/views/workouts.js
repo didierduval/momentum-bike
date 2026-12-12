@@ -51,6 +51,7 @@ import { listedPlans, openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { friendChallengeRows, openCreateSheet as openChallengeSheet } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
+import { settingsButton } from '../page-head.js';   // 4.0 (D61)
 import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
   bikeRow, catalogueAreas, catalogueKinds, catalogueStyles, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
@@ -228,6 +229,8 @@ class WorkoutsView {
     } else if (make) {
       // 3.5 (D51): Create's head — its title, + New (everything you can make) and ⋯ (Train's until 3.4)
       head = h('header', { class: 'page__head cr-head' },
+        h('button', { class: 'icon-btn cr-head__back', type: 'button', 'aria-label': t('common.back'),   // 4.0: under Train
+          onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'page__title', tabindex: '-1' }, t('train.create')),
         h('div', { class: 'page__actions' },
           h('button', { class: 'btn btn--primary btn--sm cr-new', type: 'button', 'aria-haspopup': 'dialog',
@@ -238,7 +241,8 @@ class WorkoutsView {
       // 3.5 (D51): Train's head — the date only (3.0's greeting went; its + and ⋯ are Create's)
       this.dateEl = h('p', { class: 'greet__date hub-head__date' }, greetDate(Date.now()));
       head = h('header', { class: 'page__head hub-head tr-head' },
-        h('div', { class: 'hub-head__text' }, this.dateEl, h('h1', { class: 'u-sr', tabindex: '-1' }, t('tab.train'))));
+        h('div', { class: 'hub-head__text' }, this.dateEl, h('h1', { class: 'u-sr', tabindex: '-1' }, t('tab.train'))),
+        h('div', { class: 'page__actions' }, settingsButton(this.ctx)));   // 4.0 (D61): the gear
     }
     this.page = h('div', { class: ['page', 'wt', make && 'wt--make', section && `wt--${section}`] }, head, this.body);
     this.root.replaceChildren(this.page);
@@ -414,15 +418,21 @@ class WorkoutsView {
   renderTrain() {
     const parts = [];
     if (this.comboCard) parts.push(this.comboCard.el);   // a session on its way
-    if (this.hub) parts.push(this.hub.cards, this.hub.week);   // one notice at a time; the week card
+    if (this.hub) parts.push(this.hub.week);   // the week card (4.0: the notices are Today's)
     if (this.upNext) parts.push(this.upNext.el);   // Today: the plan's item and its Start
-    parts.push(this.startTiles(), this.sessionChips());
+    parts.push(this.startTiles(), this.createRow(), this.sessionChips());
     // 3.2 (E7): the last three things done, each one tap away — 3.5: not on a day with something planned
     if (this.again && this.pickKind !== 'today') {
       if (this.records) this.again.update(this.records);
       parts.push(this.again.el);
     }
     this.body.replaceChildren(...parts.filter(Boolean));
+  }
+
+  /** 4.0 (D61): Create left the tab bar; Train opens it (plans, sessions, workouts, exercises, challenges). */
+  createRow() {
+    return this.h('div', { class: 'list' }, this.navRow({ fk: 'create', lead: this.thumb([], 'edit'), title: t('today.create'),
+      sub: t('today.createSub'), onClick: () => this.ctx.router.go('#/create') }));
   }
 
   /** 3.5 (D51): Create — what you make or change: plans and challenges, sessions, workouts by kind, exercises. */

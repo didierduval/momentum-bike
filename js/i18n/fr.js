@@ -4988,4 +4988,79 @@ export const STRINGS = Object.freeze({
   'widget.last': 'Dernière fois · {day} · {name}',
   'remind.words': 'Texte du rappel',
   'alert.notifyNow': 'Maintenant {values}',
+  // 4.0 the health app (ARCHITECTURE §10 D59–D62, docs/health/README.md): a block per feature, its own key prefix only
+  // ---- 4.0 base: today. trk. health. unit. ----
+  'today.tab.today': 'Accueil',
+  'today.tab.train': 'Sport',
+  'today.tab.nutrition': 'Nutrition',
+  'today.tab.body': 'Corps',
+  'today.pageTitle': 'Aujourd’hui',
+  'today.news': 'Nouveau : toute ta journée sur une page',
+  'today.next.start': 'Commencer {name}',
+  'today.group.move': 'Bouger',
+  'today.group.eat': 'Manger et boire',
+  'today.group.body': 'Corps',
+  'today.group.coach': 'Coach',
+  'today.group.insight': 'Progrès',
+  'today.group.app': 'Appli',
+  'today.all': 'Toutes les fonctions',
+  'today.edit': 'Choisis tes tuiles',
+  'today.edit.lead': 'Affiche ce que tu utilises, dans l’ordre que tu veux. Un groupe se place là où est sa première tuile.',
+  'today.tile.week': 'À suivre et ta semaine',
+  'today.of': 'sur {goal}',
+  'today.feat.plans': 'Plans',
+  'today.feat.food': 'Repas',
+  'today.feat.water': 'Eau',
+  'today.feat.fasting': 'Jeûne',
+  'today.feat.supplements': 'Vitamines',
+  'today.feat.weight': 'Poids',
+  'today.feat.height': 'Taille',
+  'today.feat.history': 'Historique',
+  'today.feat.challenges': 'Défis',
+  'today.feat.coach': 'Coach IA',
+  'today.feat.account': 'Compte',
+  'today.water.add': 'Ajouter {ml} ml d’eau',
+  'today.water.added': '{ml} ml ajoutés',
+  'today.food.sub': 'mangées aujourd’hui',
+  'today.food.add': 'Ajouter un aliment',
+  'today.fast.idle': 'Ton plan',
+  'today.fast.start': 'Commencer le jeûne',
+  'today.fast.end': 'Terminer le jeûne',
+  'today.supp.none': 'Rien à prendre pour l’instant',
+  'today.supp.add': 'Ajouter une vitamine ou un complément',
+  'today.supp.next': 'Suivant : {name}',
+  'today.supp.done': 'Tout est pris',
+  'today.supp.take': 'Prendre {name}',
+  'today.weight.none': 'Pas encore de pesée',
+  'today.height.none': 'Pas encore mesurée',
+  'today.height.add': 'Ajouter une taille',
+  'today.coach.ask': 'Pose une question sur ta journée',
+  'today.coach.sub': 'Ton coach IA lit ce que tu as noté',
+  'today.coach.setup': 'Configurer le coach IA',
+  'today.coach.setupSub': 'Avec ta propre clé Claude ou Gemini',
+  'today.create': 'Créer et planifier',
+  'today.createSub': 'Tes plans, séances, entraînements et défis',
+  'trk.day.before': 'Le jour d’avant',
+  'trk.day.after': 'Le jour d’après',
+  'trk.readonly': 'Cette liste a été enregistrée par une version plus récente de Momentum. Mets l’appli à jour pour la modifier.',
+  'health.soon': 'Cette page arrive bientôt.',
+  'unit.ml': 'ml',
+  'unit.h': 'h',
+  'unit.cm': 'cm',
+  'rel.r400.1': 'Nouvelle page d’accueil : Aujourd’hui montre ta journée d’un coup d’œil et ouvre chaque partie de l’appli en une ou deux touches. Les réglages sont maintenant en haut à droite, et Créer est sous Sport.',
+  'rel.r400.2': 'Nouveaux suivis : repas et calories, eau, jeûne intermittent, vitamines et compléments sous Nutrition ; la taille avec ses courbes de croissance à côté du poids sous Corps.',
+  'rel.r400.3': 'Nouveau : un coach IA qui répond à tes questions sur ta journée et lit un repas sur une photo, avec ta propre clé Claude ou Gemini.',
+  // ---- end 4.0 base ----
+  // ---- 4.0 food: food. ----
+  // ---- end 4.0 food ----
+  // ---- 4.0 water: water. ----
+  // ---- end 4.0 water ----
+  // ---- 4.0 fasting: fast. ----
+  // ---- end 4.0 fasting ----
+  // ---- 4.0 supplements: supp. ----
+  // ---- end 4.0 supplements ----
+  // ---- 4.0 height: height. ----
+  // ---- end 4.0 height ----
+  // ---- 4.0 coach: ai. ----
+  // ---- end 4.0 coach ----
 });

@@ -4988,4 +4988,79 @@ export const STRINGS = Object.freeze({
   'widget.last': 'Zuletzt · {day} · {name}',
   'remind.words': 'Text der Erinnerung',
   'alert.notifyNow': 'Jetzt {values}',
+  // 4.0 the health app (ARCHITECTURE §10 D59–D62, docs/health/README.md): a block per feature, its own key prefix only
+  // ---- 4.0 base: today. trk. health. unit. ----
+  'today.tab.today': 'Heute',
+  'today.tab.train': 'Training',
+  'today.tab.nutrition': 'Ernährung',
+  'today.tab.body': 'Körper',
+  'today.pageTitle': 'Heute',
+  'today.news': 'Neu: dein ganzer Tag auf einer Seite',
+  'today.next.start': '{name} starten',
+  'today.group.move': 'Bewegen',
+  'today.group.eat': 'Essen & Trinken',
+  'today.group.body': 'Körper',
+  'today.group.coach': 'Coach',
+  'today.group.insight': 'Fortschritt',
+  'today.group.app': 'App',
+  'today.all': 'Alle Funktionen',
+  'today.edit': 'Kacheln auswählen',
+  'today.edit.lead': 'Zeig, was du nutzt, in deiner Reihenfolge. Eine Gruppe steht dort, wo ihre erste Kachel ist.',
+  'today.tile.week': 'Als Nächstes und deine Woche',
+  'today.of': 'von {goal}',
+  'today.feat.plans': 'Pläne',
+  'today.feat.food': 'Essen',
+  'today.feat.water': 'Wasser',
+  'today.feat.fasting': 'Fasten',
+  'today.feat.supplements': 'Vitamine',
+  'today.feat.weight': 'Gewicht',
+  'today.feat.height': 'Größe',
+  'today.feat.history': 'Verlauf',
+  'today.feat.challenges': 'Challenges',
+  'today.feat.coach': 'KI-Coach',
+  'today.feat.account': 'Konto',
+  'today.water.add': '{ml} ml Wasser eintragen',
+  'today.water.added': '{ml} ml eingetragen',
+  'today.food.sub': 'heute gegessen',
+  'today.food.add': 'Essen eintragen',
+  'today.fast.idle': 'Dein Plan',
+  'today.fast.start': 'Fasten starten',
+  'today.fast.end': 'Fasten beenden',
+  'today.supp.none': 'Noch nichts einzunehmen',
+  'today.supp.add': 'Vitamin oder Nahrungsergänzung hinzufügen',
+  'today.supp.next': 'Als Nächstes: {name}',
+  'today.supp.done': 'Alles genommen',
+  'today.supp.take': '{name} nehmen',
+  'today.weight.none': 'Noch kein Wiegen',
+  'today.height.none': 'Noch nicht gemessen',
+  'today.height.add': 'Größe eintragen',
+  'today.coach.ask': 'Frag nach deinem Tag',
+  'today.coach.sub': 'Dein KI-Coach liest, was du eingetragen hast',
+  'today.coach.setup': 'KI-Coach einrichten',
+  'today.coach.setupSub': 'Mit deinem eigenen Claude- oder Gemini-Schlüssel',
+  'today.create': 'Erstellen und planen',
+  'today.createSub': 'Deine Pläne, Einheiten, Workouts und Challenges',
+  'trk.day.before': 'Der Tag davor',
+  'trk.day.after': 'Der Tag danach',
+  'trk.readonly': 'Diese Liste wurde mit einer neueren Version von Momentum gespeichert. Aktualisiere die App, um sie zu ändern.',
+  'health.soon': 'Diese Seite kommt bald.',
+  'unit.ml': 'ml',
+  'unit.h': 'h',
+  'unit.cm': 'cm',
+  'rel.r400.1': 'Neue Startseite: Heute zeigt deinen Tag auf einen Blick und öffnet jeden Teil der App mit ein- oder zweimal Tippen. Die Einstellungen sind jetzt oben rechts, und Erstellen ist unter Training.',
+  'rel.r400.2': 'Neue Tracker: Essen und Kalorien, Wasser, Intervallfasten, Vitamine und Nahrungsergänzung unter Ernährung; die Größe mit Wachstumskurven neben dem Gewicht unter Körper.',
+  'rel.r400.3': 'Neu: ein KI-Coach, der Fragen zu deinem Tag beantwortet und eine Mahlzeit auf einem Foto erkennt, mit deinem eigenen Claude- oder Gemini-Schlüssel.',
+  // ---- end 4.0 base ----
+  // ---- 4.0 food: food. ----
+  // ---- end 4.0 food ----
+  // ---- 4.0 water: water. ----
+  // ---- end 4.0 water ----
+  // ---- 4.0 fasting: fast. ----
+  // ---- end 4.0 fasting ----
+  // ---- 4.0 supplements: supp. ----
+  // ---- end 4.0 supplements ----
+  // ---- 4.0 height: height. ----
+  // ---- end 4.0 height ----
+  // ---- 4.0 coach: ai. ----
+  // ---- end 4.0 coach ----
 });

@@ -4991,4 +4991,79 @@ export const STRINGS = Object.freeze({
   'widget.last': 'Last · {day} · {name}',
   'remind.words': 'Reminder text',
   'alert.notifyNow': 'Now {values}',
+  // 4.0 the health app (ARCHITECTURE §10 D59–D62, docs/health/README.md): a block per feature, its own key prefix only
+  // ---- 4.0 base: today. trk. health. unit. ----
+  'today.tab.today': 'Today',
+  'today.tab.train': 'Train',
+  'today.tab.nutrition': 'Nutrition',
+  'today.tab.body': 'Body',
+  'today.pageTitle': 'Today',
+  'today.news': 'New: your whole day on one page',
+  'today.next.start': 'Start {name}',
+  'today.group.move': 'Move',
+  'today.group.eat': 'Eat & drink',
+  'today.group.body': 'Body',
+  'today.group.coach': 'Coach',
+  'today.group.insight': 'Progress',
+  'today.group.app': 'App',
+  'today.all': 'All features',
+  'today.edit': 'Choose your tiles',
+  'today.edit.lead': 'Show what you use, in the order you like. A group stands where its first tile is.',
+  'today.tile.week': 'Up next and your week',
+  'today.of': 'of {goal}',
+  'today.feat.plans': 'Plans',
+  'today.feat.food': 'Food',
+  'today.feat.water': 'Water',
+  'today.feat.fasting': 'Fasting',
+  'today.feat.supplements': 'Vitamins',
+  'today.feat.weight': 'Weight',
+  'today.feat.height': 'Height',
+  'today.feat.history': 'History',
+  'today.feat.challenges': 'Challenges',
+  'today.feat.coach': 'AI coach',
+  'today.feat.account': 'Account',
+  'today.water.add': 'Add {ml} ml of water',
+  'today.water.added': '{ml} ml added',
+  'today.food.sub': 'eaten today',
+  'today.food.add': 'Add food',
+  'today.fast.idle': 'Your plan',
+  'today.fast.start': 'Start fasting',
+  'today.fast.end': 'End the fast',
+  'today.supp.none': 'Nothing to take yet',
+  'today.supp.add': 'Add a vitamin or supplement',
+  'today.supp.next': 'Next: {name}',
+  'today.supp.done': 'All taken',
+  'today.supp.take': 'Take {name}',
+  'today.weight.none': 'No weigh-in yet',
+  'today.height.none': 'Not measured yet',
+  'today.height.add': 'Add a height',
+  'today.coach.ask': 'Ask about your day',
+  'today.coach.sub': 'Your AI coach reads what you logged',
+  'today.coach.setup': 'Set up the AI coach',
+  'today.coach.setupSub': 'With your own Claude or Gemini key',
+  'today.create': 'Create and plan',
+  'today.createSub': 'Your plans, sessions, workouts and challenges',
+  'trk.day.before': 'The day before',
+  'trk.day.after': 'The day after',
+  'trk.readonly': 'This list was saved by a newer Momentum. Update the app to change it.',
+  'health.soon': 'This page is on its way.',
+  'unit.ml': 'ml',
+  'unit.h': 'h',
+  'unit.cm': 'cm',
+  'rel.r400.1': 'New start page: Today shows your day at a glance and opens every part of the app in one or two taps. Settings is now at the top right, and Create is under Train.',
+  'rel.r400.2': 'New trackers: food and calories, water, intermittent fasting, vitamins and supplements under Nutrition; height with growth curves beside your weight under Body.',
+  'rel.r400.3': 'New: an AI coach that answers questions about your day and reads a meal from a photo, with your own Claude or Gemini key.',
+  // ---- end 4.0 base ----
+  // ---- 4.0 food: food. ----
+  // ---- end 4.0 food ----
+  // ---- 4.0 water: water. ----
+  // ---- end 4.0 water ----
+  // ---- 4.0 fasting: fast. ----
+  // ---- end 4.0 fasting ----
+  // ---- 4.0 supplements: supp. ----
+  // ---- end 4.0 supplements ----
+  // ---- 4.0 height: height. ----
+  // ---- end 4.0 height ----
+  // ---- 4.0 coach: ai. ----
+  // ---- end 4.0 coach ----
 });

@@ -17,6 +17,7 @@ import {
 } from '../core/my-plans.js';
 import { dayKeyOf } from '../core/activity.js';
 import { STYLES, styleOfWorkout } from '../core/exercises.js';   // 2.16.0: workouts grouped by kind
+import { featureById } from '../core/feature-map.js';   // 4.0 (D61): a kind's icon
 import { sportOf } from '../outdoor/geo.js';
 import { bikeRow, strengthRow, usualKnob } from './workouts-model.js';
 import { reminderDays } from './reminders.js';
@@ -336,8 +337,9 @@ export function moveMyWeek(ctx) {
  * 3.5 (D51, UX §7.64): Train's is Today — on a day with something planned its name, its line and one big Start (the
  * page's only gradient); a later day's item a quiet line that opens its plan; no "Make a plan" (Create's).
  * @param {object} ctx
- * @param {{ where: 'workouts'|'home', now?: () => number, onPick?: ((kind: string|null) => void)|null }} opts where:
- *   Train (Start is the page's primary) or Ride home (a secondary Start, "Make a plan" never); onPick (3.5): told
+ * @param {{ where: 'workouts'|'home'|'today', now?: () => number, onPick?: ((kind: string|null) => void)|null }} opts
+ *   where: Train (Start is the page's primary), Ride home (a secondary Start, "Make a plan" never) or 4.0 (D61) Today
+ *   (one row with a round Start); onPick (3.5): told
  *   what the card shows ('today', 'next', 'suggest' or null) each time that changes
  * @returns {{ el: Element, refresh: () => void, destroy: () => void }}
  */
@@ -374,7 +376,7 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     }
     if (item.type === 'strength') {
       // inside the tap: the player's get-ready voice may play (ctx.train.start unlocks audio)
-      const ok = ctx.train?.start?.({ workout: item.workout, from: where === 'home' ? '#/ride' : '#/workouts' }) === true;
+      const ok = ctx.train?.start?.({ workout: item.workout, from: where === 'home' ? '#/ride' : where === 'today' ? '#/today' : '#/workouts' }) === true;
       if (ok) st.started = true;
       else ctx.ui?.toast?.(t('err.generic'), { kind: 'warn' });
       return;
@@ -443,7 +445,30 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
         'aria-describedby': `${id}-pick`, onClick: start }, icon('play', 'ic--fill'), t('upnext.start')));
   };
 
+  /** 4.0 (D61): Today's row — the kind's icon, what comes next, and a round Start (a later day's opens its plan). */
+  const buildRow = (pick, today) => {
+    const { item, kind } = pick;
+    const name = itemName(item);
+    const planId = pick.plan?.id ?? null;
+    const when = kind === 'today' ? t('day.today') : kind === 'next' ? dayWord(pick.key, today) : t('upnext.title');
+    const line = [kind === 'today' && pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '',
+      kind === 'next' && pick.doneToday ? t('upnext.doneToday') : '', metaOf(item)].filter(Boolean).join(' · ');
+    const place = featureById(item.type === 'strength' ? styleOfWorkout(item.workout) : item.type === 'outdoor' ? 'outdoor' : 'bike');
+    return h('section', { class: ['dtile', 'dnext', `fam-${item.type === 'session' ? 'strength' : place?.id ?? 'bike'}`],
+      dataset: { kind } },
+    h('button', { class: 'dnext__open', type: 'button', dataset: { fk: 'upnext-open-today' },
+      onClick: () => ctx.router?.go?.(planId ? `#/myplan/${encodeURIComponent(planId)}` : '#/workouts') },
+    h('span', { class: 'dtile__ic', 'aria-hidden': 'true' }, icon(item.type === 'session' ? 'activity' : place?.icon ?? 'bike')),
+    h('span', { class: 'dnext__text' },
+      h('span', { class: 'overline dnext__when' }, when),
+      h('span', { class: 'dnext__name' }, name),
+      line && h('span', { class: 'dtile__sub' }, line))),
+    kind !== 'next' && h('button', { class: 'dnext__go', type: 'button', 'aria-label': t('today.next.start', { name }),
+      dataset: { fk: 'upnext-start-today' }, onClick: start }, icon('play', 'ic--fill')));
+  };
+
   const build = (pick, today) => {
+    if (where === 'today') return buildRow(pick, today);
     if (where === 'workouts') return buildToday(pick, today);
     const primary = where === 'workouts';
     let title = '';

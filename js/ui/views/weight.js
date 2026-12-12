@@ -1,5 +1,5 @@
-// The weight page (#/weight, UX §7.68, ARCHITECTURE §10 D54): a sub-page of Progress with a back button (the tab bar
-// stays, Progress current) and an Add button. Its cards: Now (the latest weigh-in, the 7-day average, the pace, BMI),
+// The weight page (#/weight, UX §7.68, ARCHITECTURE §10 D54; 4.0 D61: the Body tab's first page, with the sub-tabs
+// Weight and Height) and an Add button. Its cards: Now (the latest weigh-in, the 7-day average, the pace, BMI),
 // the graph (Weight or BMI; 30 d · 90 d · 1 y · All), the goal (how far, what it asks, the day at the current pace,
 // the gentle safe-pace note), BMI (its WHO category, the healthy range for the height, what BMI cannot tell), energy
 // (the resting rate, everyday life, the week's workouts), the waist (waist-to-height), the log (a tap changes an
@@ -18,6 +18,8 @@ import { LIFESTYLES, goalLine, heightWords, isoDayText, lenText, massChangeText,
 import { weightChart } from '../weight-chart.js';
 import { WEIGH_IN, openRemindersSheet, remindersValueText } from '../reminders.js';
 import { segControl } from '../controls.js';
+import { headButton, pageHead } from '../page-head.js';   // 4.0 (D61)
+import { subTabs } from '../sub-tabs.js';
 
 const DAY = 86_400_000;
 /** The log shows this many entries until "Show all". */
@@ -124,17 +126,12 @@ class WeightView {
   get units() { return this.ctx.settings?.units === 'imperial' ? 'imperial' : 'metric'; }
 
   build() {
-    const back = () => this.ctx.router.back();   // the router falls back to the parent route (#/progress)
+    // 4.0 (D61): the Body tab's first page — its title, Add, the gear, and the sub-tabs (Weight, Height)
     this.body = h('div', { class: 'page__body wgt' });
     this.page = h('div', { class: 'page' },
-      h('header', { class: 'topbar' },
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), onClick: back },
-          icon('arrow-left')),
-        h('h1', { class: 'topbar__title' }, t('wgt.title')),
-        h('div', { class: 'topbar__actions' },
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wgt.add'), dataset: { fk: 'weigh-add' },
-            onClick: () => this.addWeighIn() }, icon('plus')))),
-      this.body);
+      pageHead(this.ctx, { title: t('wgt.title'),
+        actions: [headButton('plus', t('wgt.add'), () => this.addWeighIn(), 'weigh-add')] }),
+      subTabs(this.ctx, 'body', 'weight'), this.body);
     clear(this.root);
     this.root.append(this.page);
   }

@@ -27,6 +27,9 @@ import { goalSec, isRide } from './core/activity.js';
 import { LIBRARY_KV, LIBRARY_LIMITS, LIBRARY_VERSION, validateLibrary } from './core/library.js';
 import { profileWeightFromLog } from './core/weight.js';   // D54 weight control: the latest weigh-in is the weight
 import { createWeightStore, weightSource } from './data/weight-store.js';
+import { profileHeightFromLog } from './core/height.js';   // 4.0: a measured height is the profile's
+import { createHealthStores } from './data/health-stores.js';   // 4.0 (D59): ctx.health, the health trackers' logs
+import { createAi } from './ai/index.js';   // 4.0 (D62): ctx.ai, the rider's own AI key (Claude or Gemini)
 import {
   ACCENT_KEY, OPTIONS, THEME_COLOR, THEME_KEY, mergeSettings, numScale, patchSettings, resolveTheme,
 } from './core/settings.js';
@@ -73,7 +76,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '3.15.0';
+export const APP_VERSION = '4.0.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -111,7 +114,9 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'machine',   // 3.13 a treadmill, rower or cross-trainer, #/machine (UX §7.69, D55)
   'stats',   // 3.0 (D46): the detailed Progress cards, #/stats?only=<section>
   'create',   // 3.5 (D51): the Create tab, #/create — everything you make or change
-  'weight']);   // D54 weight control, #/weight (UX §7.68): a sub-page of Progress
+  'weight',   // D54 weight control, #/weight (UX §7.68); 4.0: the Body tab's first page
+  // 4.0 the health app (D61): the start page; Nutrition's pages; Body's; the AI coach
+  'today', 'food', 'water', 'fasting', 'supplements', 'height', 'coach']);
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -135,7 +140,14 @@ const VIEW_MODULES = Object.freeze({
   outdoor: './ui/views/outdoor.js',   // 2.13.0 outdoor recording, #/outdoor (UX §7.53, D43)
   machine: './ui/views/machine.js',   // 3.13 machines, #/machine (UX §7.69, D55)
   create: './ui/views/create.js',   // 3.5 (D51): the Create tab — views/workouts.js in its "make" mode
-  weight: './ui/views/weight.js',   // D54 weight control (UX §7.68): a Progress sub-page
+  weight: './ui/views/weight.js',   // D54 weight control (UX §7.68); 4.0: the Body tab's first page
+  today: './ui/views/today.js',   // 4.0 (D61): the start page
+  food: './ui/views/food.js',
+  water: './ui/views/water.js',
+  fasting: './ui/views/fasting.js',
+  supplements: './ui/views/supplements.js',
+  height: './ui/views/height.js',
+  coach: './ui/views/coach.js',
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
@@ -148,38 +160,44 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'outdoor',   // 2.13.0 outdoor recording (D43)
   'machine',   // 3.13 machines (D55)
   'create',   // 3.5 (D51) the Create tab
-  'weight']);   // D54 weight control (#/weight)
+  'weight',   // D54 weight control (#/weight)
+  'today', 'food', 'water', 'fasting', 'supplements', 'height', 'coach']);   // 4.0 (D61)
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
-  ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress', settings: '#/settings',
-  stats: '#/progress', diagnostics: '#/settings', summary: null,
+  ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress',
+  settings: null, diagnostics: null,   // 4.0 (D61): Settings left the bar (the gear on every tab's first page)
+  stats: '#/progress', summary: null,
   badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
   year: '#/progress',   // 1.4 year in review: the Progress tab stays current
   workouts: '#/workouts', workout: '#/workouts',   // 2.0 the Workouts tab and its workout pages (D39)
   train: null,   // 2.0 the player: no tab (the bar is hidden there)
   edit: null,   // 2.1 the strength editor: no tab (the bar is hidden there)
-  // 3.5 (D51): what you make lives under Create — your plans, your sessions, a challenge with friends
-  challenge: '#/create',   // 2.3.2 a challenge's page
-  myplan: '#/create',   // 2.4.1 a plan of your own
-  combo: '#/create',   // 2.4.2 a session
+  // 4.0 (D61): Create is a page of Train (3.5's tab), and what you make with it — your plans, sessions, challenges
+  challenge: '#/workouts',   // 2.3.2 a challenge's page
+  myplan: '#/workouts',   // 2.4.1 a plan of your own
+  combo: '#/workouts',   // 2.4.2 a session
   outdoor: null,   // 2.13.0 outdoor recording: no tab (the bar is hidden there)
   machine: null,   // 3.13 machines: no tab (the bar is hidden there)
-  create: '#/create',   // 3.5 (D51) the Create tab and its pages
-  weight: '#/progress',   // D54 weight control: the Progress tab stays current on its sub-page
+  create: '#/workouts',   // 3.5 (D51) Create and its pages; 4.0: under Train
+  today: '#/today', coach: '#/today',   // 4.0 (D61)
+  food: '#/food', water: '#/food', fasting: '#/food', supplements: '#/food',   // Nutrition
+  weight: '#/weight', height: '#/weight',   // Body
 });
 /**
- * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D39, 3.0 D46, 3.5 D51): Train · Create · Progress · Settings.
- * Train is the start page and holds what you start (#/workouts: today, the week, the kinds, your sessions, Do it
- * again); Create holds what you make or change (#/create: plans and challenges, sessions, workouts by kind,
- * exercises); Progress holds the history and the stats. `label` is the copy key of the tab's name, `icon` its sprite
- * symbol; index.html holds the same four links. (2.x had five: Ride · Workouts · History · Progress · Settings; 3.0
- * three: Train · Progress · Settings.)
+ * The tab bar, in order (UX §3.5, ARCHITECTURE §10 D61): Today · Train · Nutrition · Body · Progress. Today is the start
+ * page: the whole day at a glance and every feature (js/ui/views/today.js). Train holds what you start (#/workouts) and,
+ * a tap further, what you make (#/create); Nutrition food, water, fasting and supplements (#/food, with sub-tabs); Body
+ * weight and height (#/weight); Progress the history and the stats. Settings is the gear on every tab's first page.
+ * `label` is the copy key of the tab's name, `icon` its sprite symbol; index.html holds the same five links. (2.x had
+ * Ride · Workouts · History · Progress · Settings; 3.0 Train · Progress · Settings; 3.5 Train · Create · Progress ·
+ * Settings.)
  */
 export const TABS = Object.freeze([
-  Object.freeze({ id: 'train', href: '#/workouts', icon: 'activity', label: 'tab.train' }),
-  Object.freeze({ id: 'create', href: '#/create', icon: 'edit', label: 'tab.create' }),   // 3.5 (D51)
+  Object.freeze({ id: 'today', href: '#/today', icon: 'home', label: 'today.tab.today' }),
+  Object.freeze({ id: 'train', href: '#/workouts', icon: 'activity', label: 'today.tab.train' }),
+  Object.freeze({ id: 'nutrition', href: '#/food', icon: 'apple', label: 'today.tab.nutrition' }),
+  Object.freeze({ id: 'body', href: '#/weight', icon: 'body', label: 'today.tab.body' }),
   Object.freeze({ id: 'progress', href: '#/progress', icon: 'progress', label: 'tab.progress' }),
-  Object.freeze({ id: 'settings', href: '#/settings', icon: 'settings', label: 'tab.settings' }),
 ]);
 const RECORDER_CUE_EVENTS = Object.freeze(['lap', 'autopause', 'autoresume', 'nudge', 'target', 'pr']);
 /** 2.0 (PLAN §3.9): the crash-safety snapshot of a live strength workout (per device, never in a backup). */
@@ -278,7 +296,7 @@ export function parseRoute(hash) {
   }
   const segs = path.split('/').filter(Boolean);
   const out = (route, view, id = null, unknown = false) => ({ route, view, id, query: unknown ? {} : query, unknown });
-  if (segs.length === 0) return out('workouts', 'workouts');   // 3.0 (D46): the bare address opens Train
+  if (segs.length === 0) return out('today', 'today');   // 4.0 (D61): the bare address opens Today (3.0: Train)
   if (segs[0] === 'ride' && segs.length === 1) return out('ride', 'ride');
   if (segs[0] === 'ride' && segs.length === 2) {
     const id = safeDecode(segs[1]);
@@ -305,15 +323,15 @@ export function parseRoute(hash) {
     if (id) return out('combo', 'combo', id);
   }
   if (SIMPLE_ROUTES.has(segs[0]) && segs.length === 1) return out(segs[0], segs[0]);
-  return out('workouts', 'workouts', null, true);   // 3.0: unknown → Train
+  return out('today', 'today', null, true);   // 4.0: unknown → Today
 }
 
 /**
- * Canonical hash of a parsed route ('#/ride/r1?new=1'); unknown routes give '#/workouts' (3.0: Train).
+ * Canonical hash of a parsed route ('#/ride/r1?new=1'); unknown routes give '#/today' (4.0: the start page).
  * @param {{ route: string, view: string, id?: string|null, query?: object, unknown?: boolean }} r
  */
 export function routeHash(r) {
-  let path = '#/workouts';
+  let path = '#/today';
   if (!r || r.unknown) return path;
   if (r.route === 'ride' && !r.id) path = '#/ride';
   if (r.view === 'detail' && r.id) path = `#/ride/${encodeURIComponent(r.id)}`;
@@ -339,7 +357,7 @@ export function sameRoute(a, b) {
 const pinOf = (pin, rideActive) => (typeof pin === 'string' && pin ? pin : rideActive ? '#/ride' : null);
 
 /**
- * Redirect rule (UX §3.2): unknown hashes → '#/workouts' (3.0: Train; 2.x '#/ride'); while an activity is live (2.0:
+ * Redirect rule (UX §3.2): unknown hashes → '#/today' (4.0; 3.0 '#/workouts', 2.x '#/ride'); while an activity is live (2.0:
  * `pin` = pinRoute(); 1.x: `rideActive: true` = pin '#/ride') every route except the pinned one and diagnostics → the
  * pin. 3.0 (D46): '#/history' is the Progress tab now → '#/progress' with its query (a `type` filter stays). Null =
  * show the route.
@@ -348,7 +366,7 @@ const pinOf = (pin, rideActive) => (typeof pin === 'string' && pin ? pin : rideA
  * @returns {string|null}
  */
 export function redirectFor(r, { rideActive = false, pin = null } = {}) {
-  if (!r || r.unknown) return '#/workouts';
+  if (!r || r.unknown) return '#/today';
   const at = pinOf(pin, rideActive);
   if (at && r.route !== parseRoute(at).route && r.route !== 'diagnostics') return at;
   // 3.10: the Start ride shortcut (?go=1) while something is live: the live screen as it is, not mounted again
@@ -358,14 +376,12 @@ export function redirectFor(r, { rideActive = false, pin = null } = {}) {
 }
 
 /**
- * Tab (href) that is current for a route: detail → History, diagnostics → Settings, badges → Progress (1.4),
- * workout → Workouts (2.0), summary, train and edit (2.1) → none. 3.5 (D51): a workout page opened from Create
- * (`from=create`, a ready-made one to copy) keeps Create current.
+ * Tab (href) that is current for a route: a ride's page → Progress, badges → Progress (1.4), a workout's page and
+ * Create → Train (4.0, D61), a tracker → its group's tab, Settings, summary, train and edit (2.1) → none.
  * @param {string} route
  * @param {Record<string, string>|null} [query]
  */
 export function tabFor(route, query = null) {
-  if (route === 'workout' && query?.from === 'create') return '#/create';
   return Object.hasOwn(TAB_OF, route) ? TAB_OF[route] : null;
 }
 
@@ -385,7 +401,10 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
-  if (r?.route === 'weight') return '#/progress';   // D54 weight control
+  // 4.0 (D61): a tracker's own address with a query (its add or settings sheet) → its page; its page → Today
+  if (HEALTH_PAGES.has(r?.route)) return Object.keys(r.query ?? {}).length ? `#/${r.route}` : '#/today';
+  if (r?.route === 'settings' && !Object.keys(r.query ?? {}).length) return '#/today';   // the gear's page
+  if (r?.route === 'create' && !Object.keys(r.query ?? {}).length) return '#/workouts';   // a page of Train
   // 3.5 (D51): your plans, your sessions, a challenge and Create's pages → Create
   if (r?.route === 'challenge' || r?.route === 'myplan' || r?.route === 'combo') return '#/create';
   if (r?.route === 'create' && Object.keys(r.query ?? {}).length) return '#/create';   // a page of Create → Create
@@ -400,6 +419,9 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (r?.route === 'summary') return '#/ride';   // a ride's summary → the Bike page
   return '#/workouts';   // 3.0 (D46): the Bike page and the rest → Train
 }
+
+/** 4.0 (D61): Nutrition's and Body's pages and the coach. */
+const HEALTH_PAGES = new Set(['food', 'water', 'fasting', 'supplements', 'weight', 'height', 'coach']);
 
 /**
  * Which live route pins the router (2.0, PLAN §3.11, ARCHITECTURE §10 D36): a ride riding or paused → '#/ride'; a
@@ -431,7 +453,7 @@ export function activityKind({ rideState = null, strengthState = null, comboActi
 
 /**
  * The tabs to show (UX §3.5, D39): all five in 2.0; 2.3 (D44) left out the Ride tab without the bike. 3.0 (D46): the
- * same three tabs with or without the bike (the bike is a tile of Train, hidden without it).
+ * same tabs with or without the bike (the bike is a tile of Train, hidden without it).
  * @param {object|null|undefined} settings
  * @returns {readonly { id: string, href: string, icon: string, label: string }[]}
  */
@@ -439,7 +461,7 @@ export function tabsFor(settings) {
   return usesBike(settings) ? TABS : TABS_NO_BIKE;
 }
 
-/** 2.3.1 (H3): the tabs without the bike — since 3.0 the same three. */
+/** 2.3.1 (H3): the tabs without the bike — since 3.0 the same ones. */
 const TABS_NO_BIKE = TABS;
 
 /**
@@ -451,12 +473,11 @@ export function usesBike(settings) {
 }
 
 /**
- * The route a bare or unknown address opens: Train (3.0, D46), with or without the bike (2.x: Ride, or Workouts
- * without the bike).
+ * The route a bare or unknown address opens: Today (4.0, D61), with or without the bike (3.0: Train; 2.x: Ride).
  * @param {object|null|undefined} [settings]
  */
 export function defaultRoute(settings) {
-  return '#/workouts';
+  return '#/today';
 }
 
 /**
@@ -1347,8 +1368,8 @@ function safe(fn, label = 'callback') {
 async function boot() {
   flags = parseFlags(location.search, location.hostname);
   startTheme();
-  captureHello('#/workouts');   // 2.10.2: a "Share Momentum" link (#/hi?l=fr), before the router (3.0: to Train)
-  shareWaiting = captureShare('#/workouts') || storedShare() !== null;   // 2.3: before the lock and the router
+  captureHello('#/today');   // 2.10.2: a "Share Momentum" link (#/hi?l=fr), before the router (4.0: to Today)
+  shareWaiting = captureShare('#/today') || storedShare() !== null;   // 2.3: before the lock and the router
   watchLaunches();   // 2.3.3: links handed to this window by the manifest's launch_handler
   captureInstall();
   let steal = false;
@@ -1593,6 +1614,8 @@ async function start() {
     await loadLastFinished();
     await ctx.library.load();   // 2.0 (D33): kv 'library' before the router (the Workouts tab, the player's equipment)
     await ctx.weights.load();   // D54: the weight log (its event sets the profile weight from the latest weigh-in)
+    await ctx.health.load();   // 4.0 (D59): the health trackers' logs, before the router (Today reads them)
+    await ctx.ai.load();   // 4.0 (D62): whether this device holds an AI key
     await refreshRecords();
     cleanSavedGripHr();   // 1.2 (D19): in the background, once per saved grip ride
     repairStrength();     // 2.0 (D32, PLAN §1.8): in the background, the workouts an older app recalculated
@@ -1660,6 +1683,8 @@ function build(db, settings) {
   const library = createLibraryStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
   // D54 weight control: the weight log (kv 'weights'), its own store; its 'weights' event sets the profile weight
   const weights = createWeightStore({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
+  // 4.0 (D59): water, food, fasts, supplements, doses, heights… — a log each, with its own event
+  const health = createHealthStores({ kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) });
   feedback.configure({ getSettings });
   ctx = {
     settings,
@@ -1730,6 +1755,8 @@ function build(db, settings) {
     strength,
     library,
     weights,   // D54: ctx.weights — get(), load(), update(fn); the weight page and Settings › Profile › Weight
+    health,   // 4.0 (D59): ctx.health.water, .food, .myfoods, .fasts, .supplements, .doses, .people, .heights
+    ai: createAi({ getSettings, kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) }),   // 4.0 (D62)
     activity: () => liveKind(),
   };
   // 3.3 (D49): planById() and the plan rides find your own training plans and bike workouts, always the current lists
@@ -1756,7 +1783,7 @@ function build(db, settings) {
   } });
   const sync = createSync({ db, auth, library, events: ctx.events, busy: () => liveKind() != null || outdoorLive(),
     settings: { get: () => ctx.settings, save: (patch) => saveSettings(patch) },
-    sources: [weightSource(weights)] });   // 3.11: the weight log (D54) syncs too, an entry per doc (§12.3)
+    sources: [weightSource(weights), ...health.sources()] });   // 3.11 the weight log (D54), 4.0 the health logs (D59)
   ctx.cloud = { auth, sync, config: CLOUD, ready: cloudReady(CLOUD) };
   ctx.native = nativeApp;   // the Android app's bridge (null in a browser): its native Google sign-in
 }
@@ -1953,12 +1980,18 @@ function wire() {
       repairStrength();
       ctx.library.load();
       ctx.weights.load();   // D54: read again after the restored settings, so the latest weigh-in sets the weight
+      ctx.health.load();
     }
   });
   // D54 weight control: the latest weigh-in is the profile weight (calories, W/kg); an empty log changes nothing
   ev.on('weights', (p) => {
     const kg = profileWeightFromLog(p?.weights, ctx.settings?.profile?.weightKg);
     if (kg !== null) saveSettings({ profile: { weightKg: kg } });
+  });
+  // 4.0: the rider's own latest height is the profile height (BMI, calories)
+  ev.on('heights', (p) => {
+    const cm = profileHeightFromLog(p?.heights?.entries, ctx.settings?.profile?.heightCm);
+    if (cm !== null) saveSettings({ profile: { heightCm: cm } });
   });
   ev.on('ride-deleted', (p) => {
     // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)
@@ -2704,8 +2737,8 @@ function startRouter() {
 
 function onHashChange() {
   if (!routerOn) return;
-  if (captureHello(current ? routeHash(current) : '#/workouts')) useHello();   // 2.10.2, while Momentum is open
-  if (captureShare(current ? routeHash(current) : '#/workouts')) {   // 2.3: a link tapped while Momentum is open
+  if (captureHello(current ? routeHash(current) : '#/today')) useHello();   // 2.10.2, while Momentum is open
+  if (captureShare(current ? routeHash(current) : '#/today')) {   // 2.3: a link tapped while Momentum is open
     shareWaiting = true;
     openPendingShare();
   }

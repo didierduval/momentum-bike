@@ -650,7 +650,7 @@ test('the ⋯ menu\'s My equipment sheet: the answer pressed, Done waits for a c
 // ---- what's new --------------------------------------------------------------------------------------------------------
 
 test('what\'s new: due once per release, never during an activity; its close or Show me remembers it', () => {
-  assert.equal(WHATS_NEW_RELEASE, '3.5', '3.5 shows its own line (the Create tab)');
+  assert.equal(WHATS_NEW_RELEASE, '4.0', '4.0 shows its own line (Today)');
   assert.equal(whatsNewDue({ ui: {}, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: null, release: '2.0' }), true);
   assert.equal(whatsNewDue({ ui: {}, release: '2.0', active: true }), false);
@@ -659,13 +659,13 @@ test('what\'s new: due once per release, never during an activity; its close or 
   assert.equal(whatsNewDue({ ui: {}, release: '' }), false);
   const storage = memoryStorage({ 'momentum.ui': JSON.stringify({ cmLevel: 9, swipeHints: 2 }) });
   const merged = markWhatsNewSeen({ now: NOW, storage });
-  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '3.5': NOW } }, "Ride home's own memory is kept");
-  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '3.5': NOW }, 'the first time stays');
-  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '3.5': NOW }, kitClosed: 3 });
+  assert.deepEqual(merged, { cmLevel: 9, swipeHints: 2, whatsNew: { '4.0': NOW } }, "Ride home's own memory is kept");
+  assert.deepEqual(markWhatsNewSeen({ now: NOW + 5, storage }).whatsNew, { '4.0': NOW }, 'the first time stays');
+  assert.deepEqual(writeUiMemory({ kitClosed: 3 }, storage), { cmLevel: 9, swipeHints: 2, whatsNew: { '4.0': NOW }, kitClosed: 3 });
   // a rider who closed 3.0's card sees 3.5's line once (3.5)
   const closed30 = memoryStorage({ 'momentum.ui': JSON.stringify({ whatsNew: { '3.0': NOW - 1 } }) });
   assert.equal(whatsNewDue({ ui: readUiMemory(closed30), release: WHATS_NEW_RELEASE }), true);
-  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed30 }).whatsNew, { '3.0': NOW - 1, '3.5': NOW });
+  assert.deepEqual(markWhatsNewSeen({ now: NOW, storage: closed30 }).whatsNew, { '3.0': NOW - 1, '4.0': NOW });
   assert.deepEqual(readUiMemory(memoryStorage({ 'momentum.ui': 'not json' })), {});
   assert.deepEqual(readUiMemory(null), {});
 });
@@ -678,16 +678,16 @@ test('the Train notice (3.5): one line, its words open Create, its close; both r
   const slot = () => ({ kids: [], replaceChildren(...k) { this.kids = k; }, contains: () => false, closest: () => null });
   try {
     const went = [];
-    const ctx = { dom, router: { go: (hash) => went.push(hash) }, activity: () => null };
+    const ctx = { dom, ui: { sheet: (c, o) => went.push(o.title) }, activity: () => null };
     const el = slot();
     assert.equal(typeof mountWhatsNew(el, ctx), 'function');
     assert.equal(el.kids.length, 1);
     const card = el.kids[0];
     assert.match(card.props.class, /\bnotice\b/);
     assert.match(card.props.class, /\bwhatsnew\b/);
-    assert.equal(dom.textOf(card), t('tr.news'), 'one line, nothing else');
+    assert.equal(dom.textOf(card), t('today.news'), 'one line, nothing else');
     dom.all(card).find((n) => n.dataset?.fk === 'whatsnew-open').click();
-    assert.deepEqual(went, ['#/create'], 'its words open Create, the tab it tells of');
+    assert.deepEqual(went, [t('rel.title')], 'its words open What\'s new, the page that tells it all');
     assert.equal(el.kids.length, 0);
     const again = slot();
     mountWhatsNew(again, ctx);
@@ -700,7 +700,7 @@ test('the Train notice (3.5): one line, its words open Create, its close; both r
     mountWhatsNew(closing, ctx);
     dom.all(closing.kids[0]).find((n) => n.dataset?.fk === 'whatsnew-close').click();
     assert.equal(closing.kids.length, 0);
-    assert.ok(readUiMemory(storage).whatsNew['3.5'] > 0);
+    assert.ok(readUiMemory(storage).whatsNew['4.0'] > 0);
   } finally {
     if (prev) Object.defineProperty(globalThis, 'localStorage', prev);
     else delete globalThis.localStorage;

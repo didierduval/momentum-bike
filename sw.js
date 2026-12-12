@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '3.15.0';
+const VERSION = '4.0.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -32,6 +32,13 @@ const PRECACHE = [
   './css/outdoor.css',             // 2.13.0 outdoor recording (D43)
   './css/weight.css',              // D54 weight control
   './css/machines.css',            // 3.13 machines (D55)
+  './css/health.css',              // 4.0 the health app (D59–D62): Today, the trackers' shared parts, then one each
+  './css/food.css',
+  './css/water.css',
+  './css/fasting.css',
+  './css/supplements.css',
+  './css/height.css',
+  './css/coach.css',
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -262,6 +269,53 @@ const PRECACHE = [
   './assets/icons/icon-maskable-512.png',
   './assets/icons/favicon-32.png',
   './assets/icons/apple-touch-icon.png',
+  // 4.0 the health app (ARCHITECTURE §10 D59–D62, docs/health/): the base — days, logs, settings, the Today page
+  './js/core/day.js',
+  './js/core/log-entry.js',
+  './js/core/health-logs.js',
+  './js/core/health-settings.js',
+  './js/core/health-age.js',
+  './js/core/feature-map.js',
+  './js/data/log-store.js',
+  './js/data/health-stores.js',
+  './js/ui/page-head.js',
+  './js/ui/sub-tabs.js',
+  './js/ui/tile.js',
+  './js/ui/tracker-view.js',
+  './js/ui/tracker-parts.js',
+  './js/ui/tiles/index.js',
+  './js/ui/tiles/weight-tile.js',
+  './js/ui/views/today.js',
+  // 4.0 food
+  './js/core/food.js',
+  './js/core/food-settings.js',
+  './js/ui/tiles/food-tile.js',
+  './js/ui/views/food.js',
+  // 4.0 water
+  './js/core/water.js',
+  './js/core/water-settings.js',
+  './js/ui/tiles/water-tile.js',
+  './js/ui/views/water.js',
+  // 4.0 fasting
+  './js/core/fasting.js',
+  './js/core/fasting-settings.js',
+  './js/ui/tiles/fasting-tile.js',
+  './js/ui/views/fasting.js',
+  // 4.0 supplements
+  './js/core/supplements.js',
+  './js/core/supplements-settings.js',
+  './js/ui/tiles/supplements-tile.js',
+  './js/ui/views/supplements.js',
+  // 4.0 height
+  './js/core/height.js',
+  './js/core/height-settings.js',
+  './js/ui/tiles/height-tile.js',
+  './js/ui/views/height.js',
+  // 4.0 coach (AI)
+  './js/core/ai-settings.js',
+  './js/ai/index.js',
+  './js/ui/tiles/coach-tile.js',
+  './js/ui/views/coach.js',
 ];
 
 /** Same-origin responses under these folders are added to the cache when they were missing from it. */

@@ -1913,6 +1913,7 @@ function createSettings(root, ctx, params, deps) {
         const res = await ctx.db.importBackup(text, { mode });
         await restoreLibrary(ctx, res, mode);   // 2.0: importBackup returns the file's library and never writes it
         await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, the same way
+        await ctx.health?.restore?.(res.health, mode);   // 4.0 (D59): the health trackers' logs
         const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings, res.exportedAt) : null;
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });
@@ -2643,7 +2644,10 @@ function createSettings(root, ctx, params, deps) {
     });
     const titleId = uid('hub');
     return h('div', { class: 'page hub' },
-      h('header', { class: 'page__head' }, h('h1', { class: 'page__title', id: titleId }, t('set.title'))),
+      // 4.0 (D61): Settings left the tab bar: a page with a way back
+      h('header', { class: 'page__head hub-head--back' }, h('button', { class: 'icon-btn', type: 'button',
+        'aria-label': t('common.back'), onClick: () => ctx.router.back() }, icon('arrow-left')),
+      h('h1', { class: 'page__title', id: titleId }, t('set.title'))),
       h('div', { class: 'page__body' }, banner,
         h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
           h('div', { class: 'list hub__list' }, made.map((r) => r.el)))));

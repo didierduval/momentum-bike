@@ -368,13 +368,16 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
  * ignores it; without a library the file has no `library` key at all. Weight control (D54): plus `weights` (kv
  * 'weights', the weight log) when it has an entry — additive the same way.
  * @param {{ settings?: object|null, rides?: object[], streams?: Map<string, Streams>|Record<string, Streams>,
- *   exportedAt?: number, library?: object|null, weights?: object|null }} [parts]
+ *   exportedAt?: number, library?: object|null, weights?: object|null, health?: Record<string, object|null>|null }} [parts]
+ *   health (4.0, D59): the health trackers' logs by name; those with an entry go in, additive the same way
  */
 export function buildBackup({ settings = null, rides = [], streams = {}, exportedAt = Date.now(),
-  library = null, weights = null } = {}) {
+  library = null, weights = null, health = null } = {}) {
   let map = {};
   if (streams instanceof Map) map = Object.fromEntries(streams);
   else if (isPlainObject(streams)) map = { ...streams };
+  const logs = Object.entries(isPlainObject(health) ? health : {})
+    .filter(([, rec]) => isPlainObject(rec) && Array.isArray(rec.entries) && rec.entries.length);
   return {
     app: BACKUP_APP,
     schema: BACKUP_SCHEMA,
@@ -384,6 +387,7 @@ export function buildBackup({ settings = null, rides = [], streams = {}, exporte
     streams: map,
     ...(isPlainObject(library) ? { library } : {}),
     ...(isPlainObject(weights) && Array.isArray(weights.entries) && weights.entries.length ? { weights } : {}),
+    ...(logs.length ? { health: Object.fromEntries(logs) } : {}),
   };
 }
 
