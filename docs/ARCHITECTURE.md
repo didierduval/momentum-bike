@@ -73,6 +73,17 @@ js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
 js/core/weight.js       weight control: the log's record, BMI, the trend and pace, the goal, energy, the waist (pure, §10 D54)
 js/core/settings.js     default settings, deep-merge, validation (pure)
+js/core/day.js          4.0: local calendar days — keys, sums per day, streaks, clock changes (pure, §10 D59)
+js/core/log-entry.js, health-logs.js, health-settings.js, health-age.js  4.0: what every log entry has, the list of logs,
+                        settings.health, under 18 (pure, §10 D59, D60)
+js/core/{water,food,fasting,supplements,height}*.js  4.0: each tracker's rules and settings (pure, docs/health/)
+js/core/feature-map.js  4.0: every place of the app, by group, with its address (pure, §10 D61)
+js/data/log-store.js    4.0: one health log's store and its cloud sync source (§10 D59)
+js/data/health-stores.js  4.0: ctx.health, all of them
+js/ai/                  4.0: the AI door (ctx.ai): Claude or Gemini with the rider's own key (§10 D62)
+js/ui/views/today.js    4.0: the Today page; js/ui/tile.js and js/ui/tiles/ its tiles (§10 D61)
+js/ui/tracker-view.js, tracker-parts.js, page-head.js, sub-tabs.js  4.0: a tracker's page and its parts (§10 D61)
+docs/health/            4.0: the trackers' contract (README.md) and a page each: what it does, decisions, sources
 js/core/screen-config.js 3.15: the ride screen's pages, floating and notification numbers, the widget — choices and
                         their checks (pure, §10 D58)
 js/core/activity.js     2.0: kinds of activity record and the counting policy (pure, §10 D32)
@@ -1724,6 +1735,41 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (views/outdoor.js, views/machine.js) and stay as they are. Chrome has no Document picture-in-picture worth it here:
   it is desktop-only (Chrome 116+), and the rider rides with a phone; the video picture-in-picture both sides share
   stays. UX §7.72.
+- **D59 One store for every health tracker (4.0).** The rider asked for water, food, vitamins, fasting and height
+  beside the weight: the app becomes the one place for a person's health. The weight log's way (D54), made general:
+  **js/data/log-store.js** keeps a log as one kv record `log.<name>` `{ v, updatedAt, entries }`, each entry checked by its
+  tracker's own pure `clean(entry)` (js/core/health-logs.js `HEALTH_LOGS`: name, cloud kind, clean, length), oldest
+  first, frozen, its object kept while it does not change (an add checks one entry, whatever the log's length); writes
+  run one after the other and emit the log's own event `{ [name]: next, prev }`; `put`, `remove` (returns the entry: put it
+  back to undo), `update`, `restore`. A log of a newer format is shown and never written. **js/data/health-stores.js**
+  makes them all: `ctx.health.water`, `.food`, `.myfoods`, `.fasts`, `.supplements`, `.doses`, `.people`, `.heights`.
+  Days are local days (js/core/day.js: keys 'YYYY-MM-DD', clock changes are one day). Settings: `settings.health.<tracker>`, one
+  value each, checked by its tracker's import-free `<tracker>-settings.js`, and `settings.health.tiles` (Today's order
+  and what is off). **Sync** (§12.3): an entry per doc, so two devices that log at the same time both keep their entries; the
+  backup carries `health` (a log without entries is left out) and Restore merges by id or replaces. The profile follows
+  the rider's own latest height (`profileHeightFromLog` on 'heights'), as its weight follows the latest weigh-in. Tests:
+  tests/health-base-4-0.test.mjs, tests/cloud-sync.test.mjs. docs/health/README.md is the trackers' contract.
+- **D60 Under 18 (4.0).** The height tracker is for teenagers, so children's data and eyes come into the app. `isMinor(settings,
+  now)` (js/core/health-age.js, the profile's date of birth, D54's `ageOn`): no calorie deficit and no "lose weight"
+  wording, no fasting plan longer than a night (12:12), no AI (both providers ask for 18+), growth charts instead of
+  adult BMI classes. For everyone: numbers inform and never scold, calorie goals have a floor, and a plain line sends to
+  a doctor where health decides. Without a date of birth the rider counts as an adult. Momentum gives no medical advice.
+- **D61 Today, five tabs, a map of every place (4.0).** The rider asked for a main page that leads to every category, the
+  best grouping, everything within two to three taps. **Tabs** (js/app.js `TABS`): Today (`#/today`, the start page
+  and where a bare or unknown address goes) · Train (`#/workouts`) · Nutrition (`#/food`; sub-tabs Food, Water,
+  Fasting, Vitamins) · Body (`#/weight`; Weight, Height) · Progress. Settings left the bar: the same button at the top right of every
+  tab's first page (js/ui/page-head.js `pageHead`), its page with a back arrow; Create is a page of Train ("Create and
+  plan"), `#/create` keeps its address. **js/core/feature-map.js** names every place once — its group, icon, label,
+  address — for Today's All features, the sub-tabs (js/ui/sub-tabs.js) and the test of the three-tap rule. **Today**
+  (js/ui/views/today.js): Up next with its Start and the week as two short rows (js/ui/up-next.js `where: 'today'`,
+  js/ui/hub-cards.js `place: 'today'`), then a tile per tracker (js/ui/tile.js, js/ui/tiles/): the number that matters,
+  a line, a bar towards the goal and a round button that logs without leaving the page. The rider chooses the tiles and
+  their order; a group stands where its first tile is; a tile with nothing to say for this rider (Height for an adult
+  on their own) is not shown. The one-line notices (backup, what's new, install) are Today's. **A tracker's page** is
+  js/ui/tracker-view.js `trackerView` with the parts of js/ui/tracker-parts.js, so all read alike: the day, the big ring and
+  its quick buttons, the day's log, the last days, what it means, its settings; adding is a sheet, Undo instead of
+  "Are you sure?". `#/<tracker>?add=1` opens its add sheet, `?open=settings` its settings (tiles, reminders and widgets
+  use them). css/health.css holds the shared styles and each tracker's colour (`.fam-<id>`: `--fam`, `--fam-bg`).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -1929,6 +1975,9 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Reminders when the app is closed | no | yes | Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.*, §11.7) |
 | Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, and the weight log's weigh-ins both ways (health.*, §11.7) |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58) |
+| Food, water, fasting, vitamins, height, Today, the AI coach (4.0) | yes | same | the page's own on both sides: the logs in IndexedDB and the cloud (D59), the pages (D61), plain `fetch` to Open Food Facts and the AI provider (D62) |
+| Reminders for water, vitamins and fasting (4.0) | a calendar | a calendar; gap | Chrome cannot schedule a notification; the app 1.4.0 holds one reminder, the workouts': several need its next version (remind.* with a name each, §11.7) |
+| Food, water and height with Health Connect (4.0) | no | gap | a browser has no way in; the app writes rides and weight today (§11.7), hydration, nutrition and height need its next version |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
 
 ### 11.7 Phone extras (3.12.0)
@@ -2100,8 +2149,13 @@ works offline as before and syncs when it can.
   event too, emitted as `{ [name]: next, prev }`), the kinds it owns (never another source's), its value as docs,
   `get`, `apply(rows)` (the remote rows that won, deletions included) and its `empty` value, which a joining device
   does not offer. The weight log joins this way (3.11): `weightSource` (js/data/weight-store.js), kv `weights`, an entry
-  per doc, kind `weight`; tests/cloud-sync.test.mjs syncs it between devices. Rides and streams are not sources: js/data/db.js notes their
+  per doc, kind `weight`; tests/cloud-sync.test.mjs syncs it between devices. 4.0's health logs join through `logSource`
+  (js/data/log-store.js), one source a log (D59). Rides and streams are not sources: js/data/db.js notes their
   writes in their own transaction, and a new IndexedDB store would be noted there the same way.
+- **New kinds (4.0).** A device on an older version skips rows of kinds it does not know, and its cursor goes past them.
+  So the sync record keeps the list of what this Momentum takes (`words`: the sources' kinds, the settings sections; none:
+  3.15's). A round that finds new words fetches those kinds once from the start (`learn()`: `kind=in.(…)`, `id=like.<section>.*`)
+  before its usual pull; a device without a cursor gets everything in its first pull anyway.
 - **Tests:** tests/cloud-sync.test.mjs runs devices of one account against a fake PostgREST with the trigger and
   row-level security (rides and streams both ways, deletions, the newer change, joining, defaults, the library, the
   settings field by field, derived changes, held rows, an upload cut off, offline, pages, accounts);
