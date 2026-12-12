@@ -30,6 +30,7 @@ import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0
 import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
 import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
 import { createHubCards } from '../hub-cards.js';   // 3.5 (D51): last week's recap, Train's until 3.4
+import { createHealthWeek } from '../health-week.js';   // 4.0 (D61): the trackers' week
 
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
@@ -609,6 +610,7 @@ class HistoryView {
     this.picker = null;
     this.offTop = null;   // 3.0: the Progress cards at the top (./progress.js)
     this.recap = createHubCards(ctx, { place: 'progress' });   // 3.5 (D51): last week's recap, at the top
+    this.healthWeek = createHealthWeek(ctx);   // 4.0 (D61): the trackers' week, hidden until something is logged
     const fresh = Date.now() - memory.at < MEMORY_MS;
     this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : monthStart(Date.now());
     this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
@@ -676,7 +678,8 @@ class HistoryView {
     this.body.append(this.recap.cards);   // 3.5 (D51): last week's recap (an empty slot takes no room)
     const chips = this.rides.length ? this.typeChips() : null;
     if (chips) this.body.append(chips);
-    this.body.append(this.topCards(), this.statsRow());   // 3.0: Progress's top cards and the stats links
+    // 3.0: Progress's top cards and the stats links; 4.0 (D61): the week's health between them
+    this.body.append(this.topCards(), this.healthWeek.el, this.statsRow());
     if (!this.rides.length) {
       this.body.append(this.emptyState(t('hist.empty.body'), true));
       return;
@@ -1368,6 +1371,7 @@ class HistoryView {
     try { this.offTop?.(); } catch { /* gone */ }
     this.offTop = null;
     this.recap?.destroy();
+    this.healthWeek?.destroy();
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* already gone */ }
     }

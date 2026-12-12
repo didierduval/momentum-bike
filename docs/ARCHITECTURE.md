@@ -83,6 +83,7 @@ js/data/health-stores.js  4.0: ctx.health, all of them
 js/ai/                  4.0: the AI door (ctx.ai): Claude or Gemini with the rider's own key (§10 D62)
 js/ui/views/today.js    4.0: the Today page; js/ui/tile.js and js/ui/tiles/ its tiles (§10 D61)
 js/ui/tracker-view.js, tracker-parts.js, page-head.js, sub-tabs.js  4.0: a tracker's page and its parts (§10 D61)
+js/core/health-week.js, js/ui/health-week.js  4.0: Progress › Health, the trackers' week at a glance (§10 D61)
 docs/health/            4.0: the trackers' contract (README.md) and a page each: what it does, decisions, sources
 js/core/screen-config.js 3.15: the ride screen's pages, floating and notification numbers, the widget — choices and
                         their checks (pure, §10 D58)
@@ -1770,6 +1771,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   its quick buttons, the day's log, the last days, what it means, its settings; adding is a sheet, Undo instead of
   "Are you sure?". `#/<tracker>?add=1` opens its add sheet, `?open=settings` its settings (tiles, reminders and widgets
   use them). css/health.css holds the shared styles and each tracker's colour (`.fam-<id>`: `--fam`, `--fam-bg`).
+  **Progress › Health** (js/core/health-week.js, js/ui/health-week.js): a week at a glance, a row per tracker used, its
+  seven days as dots (reached, partly, nothing, not due), ‹ › to look back, so habits that go together are seen together.
+  Food counts the days logged, never the calories: a day over the goal is no failure.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

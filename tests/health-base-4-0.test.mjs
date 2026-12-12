@@ -25,6 +25,8 @@ const { profileHeightFromLog } = await import('../js/core/height.js');
 const { FEATURES, FEATURE_GROUPS, featureById, featuresOf } = await import('../js/core/feature-map.js');
 const { TILES } = await import('../js/ui/tiles/index.js');
 const { todayGroups } = await import('../js/ui/views/today.js');
+const { HEALTH_WEEK_ROWS, firstHealthWeek, healthWeek, mondayOf } = await import('../js/core/health-week.js');
+const { weekName } = await import('../js/ui/health-week.js');
 const app = await import('../js/app.js');
 const EN = (await import('../js/i18n/en.js')).STRINGS;
 
@@ -359,4 +361,52 @@ test('every tracker has its page, its tile, its styles and its texts in three la
       for (const key of keys) assert.ok(key.startsWith(`${pre}.`), `${lang} ${key} in the ${id} block`);
     }
   }
+});
+
+// ---- Progress: the week's health --------------------------------------------------------------------------------------
+
+/** NOW is Saturday 12 December 2026; a time of that week's day `d` (0 Monday … 6 Sunday). */
+const inWeek = (d, hh, mm = 0) => new Date(2026, 11, 7 + d, hh, mm).getTime();
+
+test('a week of health: reached, partly, nothing, not due, ahead; only the trackers used that week', () => {
+  const sup = { id: 's1', at: inWeek(1, 9), name: 'Vitamin D', dose: 10, unit: 'µg', times: ['08:00', '20:00'], days: [2, 3, 5], off: false };
+  const dose = (d, time, skipped = false) => ({ id: `d${d}${time}`, at: inWeek(d, 8), sid: 's1', day: D.dayKey(inWeek(d, 8)), time, skipped });
+  const logs = {
+    food: [{ id: 'f1', at: inWeek(0, 12) }, { id: 'f2', at: inWeek(0, 19) }],
+    water: [{ id: 'w1', at: inWeek(0, 9), ml: 2000 }, { id: 'w2', at: inWeek(1, 9), ml: 500 }],
+    // ended on Tuesday, long enough; ended on Wednesday, too short; one running: it has no day yet
+    fasts: [{ id: 'a1', at: inWeek(0, 19), end: inWeek(1, 11), goalH: 16 }, { id: 'a2', at: inWeek(1, 20), end: inWeek(2, 8), goalH: 16 },
+      { id: 'a3', at: inWeek(5, 1), end: null, goalH: 16 }],
+    supplements: [sup],
+    doses: [dose(1, '08:00'), dose(1, '20:00'), dose(2, '08:00'), dose(2, '20:00', true)],
+  };
+  const settings = mergeSettings({ health: { water: { goalMl: 2000 } } });
+  const rows = healthWeek({ settings, logs, weights: [], week: '2026-12-07', now: NOW });
+  const states = Object.fromEntries(rows.map((r) => [r.id, r.days.map((d) => d.state)]));
+  assert.deepEqual(rows.map((r) => r.id), ['food', 'water', 'fasting', 'supplements'], 'no weigh-in: no row for the weight');
+  assert.deepEqual(states.food, ['met', 'none', 'none', 'none', 'none', 'none', 'ahead']);
+  assert.deepEqual(states.water, ['met', 'some', 'none', 'none', 'none', 'none', 'ahead']);
+  assert.deepEqual(states.fasting, ['none', 'met', 'some', 'none', 'none', 'none', 'ahead'], 'the day a fast ended');
+  assert.deepEqual(states.supplements, ['off', 'met', 'some', 'off', 'none', 'off', 'ahead'], 'on the list since Tuesday; Tue, Wed and Fri');
+  assert.deepEqual(rows.map((r) => [r.met, r.of]), [[1, 6], [1, 6], [1, 6], [1, 3]]);
+  assert.deepEqual(healthWeek({ settings, logs, weights: [], week: '2026-11-30', now: NOW }), [], 'a week without anything');
+  assert.deepEqual(healthWeek({ settings, logs: {}, weights: [{ id: 'k', at: NOW, kg: 70 }], week: '2026-12-07', now: NOW })
+    .map((r) => [r.id, r.met]), [['weight', 1]]);
+});
+
+test("the week's Monday, the first week with an entry, and a week in words", () => {
+  assert.deepEqual(['2026-12-07', '2026-12-12', '2026-12-13', '2027-01-01'].map(mondayOf),
+    ['2026-12-07', '2026-12-07', '2026-12-07', '2026-12-28']);
+  assert.equal(mondayOf('2026-02-30'), null);
+  assert.equal(firstHealthWeek({}), null);
+  assert.equal(firstHealthWeek({ logs: { water: [{ at: NOW }], doses: [{ at: inWeek(-9, 8) }] }, weights: [] }), '2026-11-23');
+  assert.equal(weekName('2026-12-07', NOW), EN['week.title']);
+  assert.equal(weekName('2026-11-30', NOW), EN['hist.week.last']);
+  assert.match(weekName('2026-11-23', NOW), /23.*29/);
+});
+
+test("the week's health: every row is a place of the app, on the Progress page, kept offline", () => {
+  for (const id of HEALTH_WEEK_ROWS) assert.ok(featureById(id)?.href, id);
+  assert.match(read('js/ui/views/history.js'), /this\.topCards\(\), this\.healthWeek\.el, this\.statsRow\(\)/);
+  for (const file of ['js/core/health-week.js', 'js/ui/health-week.js']) assert.ok(read('sw.js').includes(`'./${file}'`), file);
 });
