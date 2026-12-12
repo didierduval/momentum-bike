@@ -1,2 +1,67 @@
 /* Momentum — fasting (4.0, docs/health/fasting.md): the rules of this tracker's page and sheets. Linked from index.html after
    css/health.css (shared: the head, sub-tabs, tiles, the big card, quick buttons); tokens only. */
+
+/* The plans as cards (the first visit, the settings sheet): the hours, whom it suits, the eating window. */
+.fast-choose { display: flex; flex-direction: column; gap: 12px; }
+.fast-choose__title { margin: 0; font-size: 20px; font-weight: var(--fw-heavy); line-height: 1.25; }
+.fast-choose__lead { margin: 0; font-size: var(--fs-sm); line-height: 1.45; color: var(--c-text-2); }
+.fast-plan .choice__title { font-size: 20px; font-weight: var(--fw-heavy); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.fast-plan__text { display: flex; flex-direction: column; gap: 3px; margin-top: 3px; line-height: 1.4; }
+.fast-plan__hours { font-weight: var(--fw-medium); color: var(--c-text-1); }
+.fast-plan__when { color: var(--fam); font-weight: var(--fw-medium); }
+.fast-plan__long { display: flex; align-items: flex-start; gap: 6px; margin-top: 3px; color: var(--c-text-1); }
+.fast-plan__long .ic { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--c-warn); }
+.fast-plan > .field { grid-column: 1 / -1; }
+
+/* The big card: the plan on top, the ring, the buttons (a long time breaks inside its button, never the page). */
+.fast-chip { max-width: 100%; height: auto; min-height: 40px; white-space: normal; text-align: start; line-height: 1.25; }
+.fast-chip > span { font-weight: var(--fw-medium); color: var(--c-text-2); }
+.fasting .trk-hero > .trk-quick { width: 100%; }
+.fasting .trk-quick__btn, .fast-form .trk-quick__btn { max-width: 100%; padding-inline: 14px; font-size: 14px; line-height: 1.25; }
+.fasting .trk-quick__btn .ic, .fast-form .trk-quick__btn .ic { flex: none; }
+.fast-ask { margin: 0; font-size: 17px; font-weight: var(--fw-bold); line-height: 1.3; }
+
+/* The last days. */
+.fast-history { display: flex; flex-direction: column; gap: 14px; }
+.fast-history .stats4 { margin: 0; }
+.fast-day { margin: 0; font-size: var(--fs-sm); line-height: 1.4; color: var(--c-text-2); }
+.fast-day b { color: var(--c-text-1); }
+
+/* What usually happens: a quiet line of dots, the stage now in the tracker's colour. */
+.fast-stages__list { margin: 0 0 14px; padding: 0; list-style: none; }
+.fast-stages__list li { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 0 0 16px 24px; font-size: var(--fs-sm);
+                        line-height: 1.45; color: var(--c-text-2); }
+.fast-stages__list li:last-child { padding-bottom: 0; }
+.fast-stages__list li::before { content: ''; position: absolute; left: 2px; top: 4px; width: 10px; height: 10px; border-radius: var(--r-pill);
+                                background: var(--c-surface-3); }
+.fast-stages__list li:not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 18px; bottom: 0; width: 2px; background: var(--c-surface-3); }
+.fast-stages__list b { color: var(--c-text-1); font-weight: var(--fw-bold); }
+.fast-stages__h { font-size: var(--fs-xs); }
+.fast-stages__list :is(.is-past, .is-now)::before { background: var(--fam); }
+.fast-stages__list .is-now::before { box-shadow: 0 0 0 4px var(--fam-bg); }
+.fast-stages__list .is-now .fast-stages__h { color: var(--fam); font-weight: var(--fw-bold); }
+
+/* The sheets. */
+.fast-form, .fast-set { display: flex; flex-direction: column; gap: 14px; }
+.fast-form > p { margin: 0; line-height: 1.45; }
+.fast-when { min-width: 0; margin: 0; padding: 0; border: 0; }
+.fast-when > legend { margin-bottom: 8px; padding: 0; font-size: var(--fs-body); font-weight: var(--fw-bold); }
+.fast-when .field__label { color: var(--c-text-2); }
+.fast-when > legend.field__label { color: var(--c-text-1); }
+.fast-when .input { padding-inline: 10px; }
+.fast-line { min-height: 1.45em; font-weight: var(--fw-medium); }
+.fast-set { gap: 26px; }
+.fast-part { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 8px; }
+.fast-part > * { margin: 0; }
+.fast-window { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fast-window .input { min-width: 0; padding-inline: 10px; }
+.fast-window .btn { padding-inline: 8px; font-size: var(--fs-sm); line-height: 1.2; }
+.fast-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
+.fast-days .chip { min-width: 0; padding-inline: 4px; }
+.fast-part .btn--block { justify-content: flex-start; text-align: start; line-height: 1.25; font-size: 15px; }
+.fast-part .btn--block .ic { flex: none; color: var(--fam); }
+.fast-safe { display: flex; flex-direction: column; gap: 14px; line-height: 1.45; }
+.fast-safe > * { margin: 0; }
+.fast-safe__list { display: flex; flex-direction: column; gap: 8px; padding-left: 20px; }
+.fast-safe__list li::marker { color: var(--fam); }
+@media (min-width: 600px) { .fast-days { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
