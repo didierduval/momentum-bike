@@ -390,6 +390,10 @@ test('discard: kv activeStrength cleared, #/workouts, "Workout discarded" with U
   toast.opts.action.onClick();
   assert.equal(r.engine.calls.filter(([c]) => c === 'loadSnapshot').length, 1, 'one Undo');
   assert.equal(await rig().train.discard(), false, 'nothing to discard');
+  const today = rig();   // 4.0: started on the Today page
+  today.train.start({ workout: WORKOUT, from: '#/today' });
+  assert.equal(await today.train.discard(), true);
+  assert.deepEqual(today.gone.at(-1), ['#/today', { replace: true }]);
 });
 
 test('60 min paused: saved on its own — or, without a done set, discarded with a word (no Undo); 10 min: nothing', async () => {

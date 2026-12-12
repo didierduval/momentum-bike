@@ -377,7 +377,8 @@ export function createTrainController(ctx, {
     }
     // The player's Back guard takes its entry off as the engine stops (createBackGuard release()), and the router
     // waits for that pop before it replaces the player's entry.
-    ctx.router?.go?.('#/workouts', { replace: true });
+    // 4.0 (D61): started on Today → back to Today, as after a finished workout
+    ctx.router?.go?.(run?.def?.from === '#/today' ? '#/today' : '#/workouts', { replace: true });
     toast(t(toastKey), entry ? { action: { label: t('common.undo'), onClick: () => undoDiscard(entry) } } : {});
     return true;
   }
