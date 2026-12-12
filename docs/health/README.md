@@ -55,7 +55,13 @@ in Restore (merge or replace). A device that updates to 4.0 fetches the new kind
 **Settings**: `ctx.settings.health.<f>` — one value per tracker, checked by `validate<F>Settings()`; save the whole value:
 `ctx.saveSettings({ health: { water: { ...ctx.settings.health.water, goalMl: 2500 } } })`.
 
-**The AI key** is in this device's own kv record `ai`: never in settings, in the cloud, in a backup or in a log.
+**On this device only**: the AI key (kv `ai`), the coach's chat and reviews (kv `aiCoach`) and what Open Food Facts answered
+(kv `foodfacts`): never in settings, in the cloud, in a backup or in a log.
+
+**Fields beyond an entry's `id` and `at`:** a food of the rider's own keeps its recipe in `parts`; a supplement has `food` (with
+a meal), `note`, `until`, `stock` (what is left, and when to say so) and `past` (its earlier plans, so an old day keeps
+its own doses); a person has `motherCm` and `fatherCm` for the adult-height estimate, the rider's own are in
+`settings.health.height`.
 
 ## 4. Pages
 
@@ -69,18 +75,25 @@ a tap picks the day) and a longer view, **what it means** (short notes, `note`),
 
 - Adding is a bottom sheet (`ctx.ui.sheet(content, { title, actions })`); one primary button; the date and time with
   `whenField`; saved with `putWithUndo`, removed with `removeWithUndo` (Undo instead of "Are you sure?").
-- Deep links: `#/<f>?add=1` opens the add sheet, `#/<f>?open=settings` the tracker's settings sheet (`opened(view)`).
+- Deep links: `#/<f>?add=1` opens the add sheet, `#/<f>?open=settings` the tracker's settings sheet (`opened(view)`). Also
+  `#/food?add=1&meal=lunch`, `#/water?open=reminders`, `#/supplements?open=reminders`, `#/fasting?start=1` and `?end=1`,
+  `#/height?open=person` and `?open=reminder`, `#/coach?open=settings`.
 - The rider's phone shows a page **320 CSS px wide** with large text: one column, 48 px targets, nothing cut off in
   French or German. Colours: `var(--fam)` / `var(--fam-bg)` from the class `fam-<id>`, on dark and light.
 
 **Today tile** (`js/ui/tile.js` TileSpec): the number that matters, a unit, one line, a bar towards the goal, and a round
-button that logs without leaving Today. `shown()` hides it from a rider it says nothing to.
+button that logs without leaving Today. `shown()` hides it from a rider it says nothing to; its data may name another
+`href` for the moment (the coach's leads to its settings until it is set up).
+
+**One rule for a day, everywhere**: a page, its tile, Progress › Health and the coach's summary ask the same function what a
+day's goal was and whether it was reached — `dayGoal()` (food), `waterGoal(settings, { now, sec })` with that day's workouts
+(`workoutSecByDay()`), `fastsByDay()` and `plannedDay()`, `dosesOn()` and `countDay()`.
 
 ## 5. Under 18 (D60)
 
-`isMinor(settings, now)` (`js/core/health-age.js`) reads the profile's date of birth. Under 18: no calorie deficit and no
-"lose weight" wording, no fasting plan longer than 12:12 (a night), no AI (both providers ask for 18+), the weight read on
-growth charts instead of adult BMI classes. For everyone: numbers inform, they never scold — no red for eating more, a
+`isMinor(settings, now)` (`js/core/health-age.js`) reads the profile's date of birth. Under 18: no calorie goal and no
+energy estimate (the formulas are made for adults), no "lose weight" wording, no fasting plan longer than 12:12 (a night), no
+AI (the providers ask for 18 or older), the weight read on growth charts instead of adult BMI classes. For everyone: numbers inform, they never scold — no red for eating more, a
 floor under calorie goals (1,200 kcal a day for women, 1,500 for men and when the sex is not given), and a plain line to talk
 to a doctor where health decides (pregnancy, diabetes, medicines, an eating disorder). Momentum is no medical device.
 
@@ -94,12 +107,15 @@ the AI found for the rider to check and confirm — nothing is saved from an AI 
   unit }`; `errorText(err)`; `n` = `{ kcal, protein, carbs, fat, fiber, sugar, salt }` (null: not known).
 - A rejection has `err.code`: `off`, `key`, `quota`, `network`, `busy`, `refused`, `unreadable`, `aborted`.
 - Where it is not set up, a tracker shows at most one quiet row that leads to `#/coach?open=settings`.
+- The coach's own pages also use `info`, `saveKey`, `removeKey`, `setAdult`, `test`, `chat`, `review`, `workout`, `memory` and
+  `remember` (`coach.md`).
 
 ## 7. Reminders
 
 The Android app 1.4.0 can keep one reminder (the workouts'); a page cannot remind when it is closed. So 4.0's trackers
-offer their reminders as calendar events (`js/ui/reminders.js`, `js/core/calendar.js`), the way the weigh-in does; native ones
-need the next app version (docs/ARCHITECTURE.md §11.6 lists the gap).
+offer their reminders as calendar events, the way the weigh-in does: `openTrackerReminders()` (`js/ui/tracker-reminders.js`,
+`js/core/tracker-calendar.js`) is one sheet for any tracker. An event never names what is taken. Native ones need the next app
+version (docs/ARCHITECTURE.md §11.6 lists the gap).
 
 ## 8. Rules of the house
 

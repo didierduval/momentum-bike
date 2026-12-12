@@ -77,10 +77,17 @@ js/core/day.js          4.0: local calendar days — keys, sums per day, streaks
 js/core/log-entry.js, health-logs.js, health-settings.js, health-age.js  4.0: what every log entry has, the list of logs,
                         settings.health, under 18 (pure, §10 D59, D60)
 js/core/{water,food,fasting,supplements,height}*.js  4.0: each tracker's rules and settings (pure, docs/health/)
+js/core/food-{goal,list,search,off}.js  4.0: the day's calorie goal; the foods in the app (made by tools/make-food-list.mjs);
+                        the search; what Open Food Facts answers (pure, docs/health/food.md)
+js/core/growth-tables.js  4.0: the CDC growth curves, 2 to 20 years (data, docs/health/height.md)
+js/core/tracker-calendar.js, js/ui/tracker-reminders.js  4.0: a tracker's reminders as calendar events, one sheet for all
 js/core/feature-map.js  4.0: every place of the app, by group, with its address (pure, §10 D61)
 js/data/log-store.js    4.0: one health log's store and its cloud sync source (§10 D59)
 js/data/health-stores.js  4.0: ctx.health, all of them
 js/ai/                  4.0: the AI door (ctx.ai): Claude or Gemini with the rider's own key (§10 D62)
+js/core/ai-*.js         4.0: what the AI gets and gives — the summary, schemas and limits, models and cost, workouts, the
+                        chat (pure, §10 D62)
+js/ui/food-*.js, js/ui/ai-*.js  4.0: the sheets of the food tracker and of the coach
 js/ui/views/today.js    4.0: the Today page; js/ui/tile.js and js/ui/tiles/ its tiles (§10 D61)
 js/ui/tracker-view.js, tracker-parts.js, page-head.js, sub-tabs.js  4.0: a tracker's page and its parts (§10 D61)
 js/core/health-week.js, js/ui/health-week.js  4.0: Progress › Health, the trackers' week at a glance (§10 D61)
@@ -1752,9 +1759,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   tests/health-base-4-0.test.mjs, tests/cloud-sync.test.mjs. docs/health/README.md is the trackers' contract.
 - **D60 Under 18 (4.0).** The height tracker is for teenagers, so children's data and eyes come into the app. `isMinor(settings,
   now)` (js/core/health-age.js, the profile's date of birth, D54's `ageOn`): no calorie goal and no energy estimate (both
-  formulas are made for adults and ask too little of a body that grows), no "lose weight" wording, no fasting plan longer than a night (12:12), no AI (both providers ask for 18+), growth charts instead of
-  adult BMI classes. For everyone: numbers inform and never scold, calorie goals have a floor, and a plain line sends to
-  a doctor where health decides. Without a date of birth the rider counts as an adult. Momentum gives no medical advice.
+  formulas are made for adults and ask too little of a body that grows: a 14-year-old who mostly sits would get about
+  1,560 kcal), no "lose weight" wording, no fasting plan longer than a night (12:12), no EFSA level for supplements, water
+  by age, no AI (the providers ask for 18 or older), growth charts instead of adult BMI classes. For everyone: numbers inform
+  and never scold, calorie goals have a floor, and a plain line sends to a doctor where health decides. Without a date of
+  birth the rider counts as an adult, but the AI asks. Momentum gives no medical advice.
 - **D61 Today, five tabs, a map of every place (4.0).** The rider asked for a main page that leads to every category, the
   best grouping, everything within two to three taps. **Tabs** (js/app.js `TABS`): Today (`#/today`, the start page
   and where a bare or unknown address goes) · Train (`#/workouts`) · Nutrition (`#/food`; sub-tabs Food, Water,
@@ -1774,6 +1783,19 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Progress › Health** (js/core/health-week.js, js/ui/health-week.js): a week at a glance, a row per tracker used, its
   seven days as dots (reached, partly, nothing, not due), ‹ › to look back, so habits that go together are seen together.
   Food counts the days logged, never the calories: a day over the goal is no failure.
+- **D62 The AI coach: the rider's own key, on their device, asked by a tap (4.0).** The rider wanted AI features and offered a
+  Google or Claude key. Neither sign-in can be used by another app, an API key can: so each rider brings their own, Claude
+  (first choice) or Gemini, and the page talks to that service directly — no server, no bill and no health data for us.
+  **js/ai/index.js** is the only door (`ctx.ai`): `ready()`, `meal()`, `label()`, `chat()`, `review()`, `workout()`, errors as
+  `err.code`; js/ai/client.js speaks to either service (claude.js, gemini.js), js/ai/prompts.js holds the instructions. The
+  key is the kv record `ai`, the chat and the last reviews `aiCoach`: this device only — not in settings, the cloud, a backup,
+  a log or an error. **What goes out** is js/core/ai-summary.js `summarize()`, numbers only (the trackers' own goals and
+  sums, never a name, a date of birth, a place, or a word the rider typed), shown line by line in "What I send" with a
+  switch per part. **What comes back is data**: it must fit its schema and possible limits (js/core/ai-schemas.js), is shown
+  as plain text, and nothing is saved from it without a tap. Workouts are made from the app's own exercises only
+  (js/core/ai-workout.js). Adults only, a monthly limit from our own estimate of the cost, no medical advice. On localhost
+  `?ai=mock` answers without a key (dev/ai-mock.js, not in the released app's list). docs/health/coach.md: every
+  decision, the terms and prices read, what is not checked yet.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -1980,6 +2002,8 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, and the weight log's weigh-ins both ways (health.*, §11.7) |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58) |
 | Food, water, fasting, vitamins, height, Today, the AI coach (4.0) | yes | same | the page's own on both sides: the logs in IndexedDB and the cloud (D59), the pages (D61), plain `fetch` to Open Food Facts and the AI provider (D62) |
+| Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | the number typed; gap | the WebView has no barcode reader and the app does not give a page the camera: its next version reads barcodes itself (js/ui/food-scan.js shows the camera only where it works) |
+| A photo for the AI (4.0) | camera or gallery | same | a file field on both (§11.3); the AI's answer comes by plain `fetch` (D62) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | a calendar; gap | Chrome cannot schedule a notification; the app 1.4.0 holds one reminder, the workouts': several need its next version (remind.* with a name each, §11.7) |
 | Food, water and height with Health Connect (4.0) | no | gap | a browser has no way in; the app writes rides and weight today (§11.7), hydration, nutrition and height need its next version |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
