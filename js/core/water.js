@@ -31,6 +31,11 @@ export const CHILD_WATER = Object.freeze([
 export const WORKOUT_ML_PER_H = 500;
 export const WORKOUT_CAP = Object.freeze({ adult: Object.freeze({ extra: 1500, total: 4000 }),
   minor: Object.freeze({ extra: 1000, total: 3000 }) });
+/** A goal counts as reached this much before it (ml): amounts in fluid ounces are rounded, 64 of 64 is all of it. */
+export const REACHED_WITHIN = 20;
+/** Whether a day's drinks reach its goal, the same everywhere. @param {number} ml @param {number} goal */
+export const goalReached = (ml, goal) => ml > 0 && ml >= goal - REACHED_WITHIN;
+
 /** Where the page says "that is a lot": in a day (adult, under 18) and within an hour (ml). */
 export const A_LOT = Object.freeze({ adult: 4000, minor: 3000, hour: 1000 });
 
@@ -55,6 +60,7 @@ export function childGoal(age, sex = null) {
  * A day's goal and where it comes from.
  * @param {object|null} settings @param {{ now?: number|null, sec?: number }} [day] now: the age counts at this time
  *   (without it an adult's goal); sec: the day's active time in workouts
+ * An own goal under 18 stops at WORKOUT_CAP.minor.total, where the page starts to say that it is a lot.
  * @returns {{ base: number, from: 'own'|'age'|'weight', kg: number, age: number|null, minor: boolean, minutes: number,
  *   extra: number, total: number }} ml; kg: the weight it was worked out from
  */
@@ -66,9 +72,9 @@ export function goalParts(settings, { now = null, sec = 0 } = {}) {
   const kg = isNum(p?.weightKg) ? p.weightKg : 70;
   const own = isNum(w?.goalMl);
   const from = own ? 'own' : minor ? 'age' : 'weight';
-  const base = own ? w.goalMl : minor ? childGoal(age, p?.sex)
-    : Math.min(WATER_GOAL.max, Math.max(WATER_GOAL.min, to50(kg * WATER_PER_KG)));
   const cap = minor ? WORKOUT_CAP.minor : WORKOUT_CAP.adult;
+  const base = own ? (minor ? Math.min(w.goalMl, cap.total) : w.goalMl) : minor ? childGoal(age, p?.sex)
+    : Math.min(WATER_GOAL.max, Math.max(WATER_GOAL.min, to50(kg * WATER_PER_KG)));
   const minutes = w?.workouts !== false && isNum(sec) && sec > 0 ? Math.round(sec / 60) : 0;
   const raw = Math.min(cap.extra, to50((minutes / 60) * WORKOUT_ML_PER_H));
   const total = Math.max(base, Math.min(cap.total, base + raw));
@@ -98,14 +104,14 @@ export function waterDays(entries, keys, goalOf) {
   return keys.map((key) => {
     const ml = totalMl(days.get(key));
     const goal = goalOf(key);
-    return { key, ml, goal, met: ml > 0 && ml >= goal };
+    return { key, ml, goal, met: goalReached(ml, goal) };
   });
 }
 
 /** Days in a row at the goal, up to today (today still open does not break it). */
 export function waterStreak(entries, today, goalOf) {
   const days = byDay(entries);
-  return dayStreak((key) => days.has(key) && totalMl(days.get(key)) >= goalOf(key), today);
+  return dayStreak((key) => days.has(key) && goalReached(totalMl(days.get(key)), goalOf(key)), today);
 }
 
 /** The average of the days with something logged (ml), or null. @param {{ ml: number }[]} days */

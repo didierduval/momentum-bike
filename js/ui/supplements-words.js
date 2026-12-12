@@ -12,8 +12,8 @@ import { reminderDaysText } from './reminders.js';
 import { timeText } from './tracker-reminders.js';
 import { isoDayText } from './weight-sheets.js';
 
-/** A number as short as it is: "1000", "2.5". */
-export const numText = (n) => (isNum(n) ? decimal(String(Math.round(n * 100) / 100)) : t('common.dash'));
+/** A number as short as it is: "1000", "2.5", "0.025". */
+export const numText = (n) => (isNum(n) ? decimal(String(Math.round(n * 1e4) / 1e4)) : t('common.dash'));
 /** Units that are counted ("2 tablets"); the others are a weight or a volume. */
 const COUNTED = Object.freeze(['tablet', 'capsule', 'drop', 'scoop', 'spray']);
 /** "1000 IU", "2 tablets", "25 µg". */

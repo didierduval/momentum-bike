@@ -3,7 +3,7 @@
 // tile itself is a link to the tracker's page. update(env) writes only what changed, so the focus and a screen reader
 // stay where they are.
 
-import { h, icon, iconHref } from './dom.js';
+import { h, icon, iconHref, tapGuard } from './dom.js';
 import { t } from './strings.js';
 
 /**
@@ -50,14 +50,14 @@ export function createTile(ctx, spec) {
   const goIcon = icon('plus');
   const go = h('button', { class: 'dtile__go', type: 'button', hidden: true, dataset: { fk: `log-${spec.id}` } }, goIcon);
   let action = null;
-  go.addEventListener('click', () => {
+  go.addEventListener('click', tapGuard(() => {   // a double tap logs once
     try {
       action?.run(ctx, go);
     } catch (err) {
       console.error(`[today] ${spec.id}`, err);
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
     }
-  });
+  }, 600));
   const el = h('div', { class: ['dtile', `fam-${spec.id}`, spec.wide && 'dtile--wide'], dataset: { tile: spec.id } }, open, go);
   return {
     el,

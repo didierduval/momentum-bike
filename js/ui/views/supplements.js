@@ -32,8 +32,9 @@ const empty = (ctx) => h('section', { class: 'card fam-supplements supp-empty' }
 /** The day at a glance: a small ring and one line, so the doses stay in reach. */
 function hero(m) {
   const c = countDay(m.due);
+  const open = m.day === m.today ? 'supp.day.open' : 'supp.day.notLogged';
   const done = c.due > 0 && c.open === 0;
-  const line = !c.due ? t('supp.day.none') : done ? t(c.taken === c.due ? 'today.supp.done' : 'supp.day.done') : t('supp.day.open', { n: c.open });
+  const line = !c.due ? t('supp.day.none') : done ? t(c.taken === c.due ? 'today.supp.done' : 'supp.day.done') : t(open, { n: c.open });
   return h('section', { class: ['card fam-supplements trk-hero supp-hero', done && 'is-done'] },
     c.due > 0 && bigRing({ share: (c.due - c.open) / c.due, value: `${c.taken}/${c.due}`, label: t('supp.day.say', { taken: c.taken, due: c.due }) }),
     h('div', { class: 'supp-hero__text' }, h('p', { class: 'supp-hero__line' }, done && icon('check'), h('span', null, line)),

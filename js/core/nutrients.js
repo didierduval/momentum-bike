@@ -46,19 +46,21 @@ export const EFSA_LINKS = Object.freeze({
 /** IU in one µg of vitamin D (EFSA: 1 µg = 40 IU). */
 export const IU_PER_UG_D = 40;
 
-/** Names by nutrient, tested on text in lower case without accents. */
+/** "Vitamin D", "vitamines D", "VitaminD", "Vit. D" — and "vitamine" is no vitamin E. */
+const vit = (letter) => `\\bvit(?:amin(?:es|en|e|s)?\\.? |amin(?!e\\b)|\\.? ?)${letter}`;
+/** Names by nutrient, tested on text in lower case without accents and hyphens. */
 const NAMES = Object.freeze([
-  ['vitA', /\bvitamine? a\b|\bretinol/],
+  ['vitA', new RegExp(`${vit('a')}\\b(?! (?:z|a z|to z|bis z)\\b)|\\bretinol`)],
   ['vitB2', /\bb ?2\b|\briboflavin/],
   ['vitB5', /\bb ?5\b|\bpantothen/],
   ['vitB6', /\bb ?6\b|\bpyridoxin/],
   ['biotin', /\bb ?[78]\b|\bbiotin/],
   ['folate', /\bb ?9\b|\bfolic\b|\bfolique\b|\bfolsaure\b|\bfolate?s?\b/],
   ['vitB12', /\bb ?12\b|cobalamin/],
-  ['vitC', /\bvitamine? c\b|\bascorbi/],
-  ['vitD', /\bvitamine? d ?[23]?\b|\bd3\b|\bch?olecalciferol/],
-  ['vitE', /\bvitamine? e\b|\btocopherol/],
-  ['vitK', /\bvitamine? k ?[12]?\b|\bk2\b/],
+  ['vitC', new RegExp(`${vit('c')}\\b|\\bascorbi`)],
+  ['vitD', new RegExp(`${vit('d')} ?[23]?\\b|\\bd3\\b|\\bch?olecalciferol`)],
+  ['vitE', new RegExp(`${vit('e')}\\b|\\btocopherol`)],
+  ['vitK', new RegExp(`${vit('k')} ?[12]?\\b|\\bk2\\b`)],
   ['calcium', /\b[ck]al[cz]ium/],
   ['magnesium', /\bmagnesium/],
   ['zinc', /\bzin[ck]/],
@@ -71,11 +73,19 @@ const NAMES = Object.freeze([
   ['potassium', /\bpotassium\b|\bkalium/],
   ['omega3', /\bomega ?-? ?3|\bfish oil|\bfischol|\bhuile de poisson|\bepa\b|\bdha\b/],
 ]);
-const plain = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s\-\u2010-\u2015]+/g, ' ');
+/** Two vitamins by their letters ("Vitamin A+E", "vitamin D and K"): a mix. */
+const MIX = new RegExp(`${vit('[a-k]')}\\d{0,2} ?(?:[+&/,]|and|und|et) ?(?:${vit('')})?[a-k]\\d{0,2}\\b`);
+/** The salts a mineral is sold as: a weight beside one is the salt's as often as the mineral's. */
+const SALT = /gluconat|picolinat|glycinat|citrat|ox[iy]d|chlorid|chlorur|sul(?:f|ph)at|carbonat|aspartat|malat|orotat|taurat|lactat|fumarat|threonat/;
+
+/** Whether a name is a mineral's salt ("Zinc gluconate"). @param {unknown} name */
+export const isSalt = (name) => SALT.test(plain(name));
 
 /** The one nutrient a name means; null for none, or for a mix of several. @param {unknown} name @returns {string|null} */
 export function nutrientOf(name) {
   const text = plain(name);
+  if (MIX.test(text)) return null;
   const hits = NAMES.filter(([, re]) => re.test(text)).map(([id]) => id);
   return hits.length === 1 ? hits[0] : null;
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { CHILD_WATER, DRINKS, WORKOUT_CAP, averageMl, childGoal, cleanWater, fastestHour, goalParts, remindTimes, tooMuch,
+import { CHILD_WATER, DRINKS, WORKOUT_CAP, averageMl, childGoal, cleanWater, fastestHour, goalParts, goalReached, remindTimes, tooMuch,
   totalMl, waterDays, waterGoal, waterStreak, workoutSecByDay } from '../js/core/water.js';
 import { REMIND_EVERY, REMIND_START, WATER_DEFAULTS, validateWaterSettings } from '../js/core/water-settings.js';
 import { dayCodes, slotEvent } from '../js/core/tracker-calendar.js';
@@ -142,4 +142,19 @@ test('every drink has a name in the three languages', async () => {
     const text = readFileSync(new URL(`../js/i18n/${lang}.js`, import.meta.url), 'utf8');
     for (const d of DRINKS) assert.ok(text.includes(`'water.drink.${d}': '`), `${lang} ${d}`);
   }
+});
+
+test('reached is the same everywhere, a sip before the goal: 64 of 64 fl oz is all of it', () => {
+  const oz = 8 * 237;   // eight glasses of 8 fl oz for a goal of 1900 ml (64 fl oz)
+  assert.equal(goalReached(oz, 1900), true);
+  assert.deepEqual([goalReached(1879, 1900), goalReached(1880, 1900), goalReached(0, 10)], [false, true, false]);
+  const day = [{ id: 'a', at: new Date(2026, 11, 12, 9).getTime(), ml: oz, drink: 'water' }];
+  assert.equal(waterDays(day, ['2026-12-12'], () => 1900)[0].met, true);
+  assert.equal(waterStreak(day, '2026-12-12', () => 1900), 1);
+});
+
+test('under 18 a goal of one\'s own stops at 3 l, where the page says that it is a lot', () => {
+  const now = new Date(2026, 11, 12, 9).getTime();
+  const at14 = { profile: { birthYear: 2012, weightKg: 50 }, health: { water: { goalMl: 6000, workouts: true } } };
+  assert.deepEqual([goalParts(at14, { now, sec: 3600 }).total, goalParts({ ...at14, profile: { birthYear: 1990 } }, { now }).total], [3000, 6000]);
 });

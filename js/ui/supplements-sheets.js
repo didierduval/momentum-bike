@@ -7,7 +7,7 @@ import { t } from './strings.js';
 import { dayKey } from '../core/day.js';
 import { isMinor } from '../core/health-age.js';
 import { EFSA_LINKS, NUTRIENTS, nutrientOf, refOf } from '../core/nutrients.js';
-import { DAY_PARTS, DOSE_UNITS, SUPP_LIMITS, reminderSlots, stockDays, stockLeft, withPast } from '../core/supplements.js';
+import { DAY_PARTS, DOSE_UNITS, SUPP_LIMITS, readDose, reminderSlots, stockDays, stockLeft, withPack, withPast } from '../core/supplements.js';
 import { LOW_DAYS } from '../core/supplements-settings.js';
 import { EN_DASH } from '../core/format.js';
 import { fieldError, numberField, parseNumberText, segControl, switchControl, uid } from './controls.js';
@@ -78,8 +78,12 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     info.hidden = !info.textContent;
   };
   name.addEventListener('input', drawName);
-  const dose = numberField({ label: t('supp.form.dose'), value: sup?.dose ?? null, limits: { min: 0.01, max: SUPP_LIMITS.dose }, decimals: 2,
-    placeholder: t('wgt.sheet.optional') });
+  const dose = numberField({ label: t('supp.form.dose'), value: sup?.dose ?? null, decimals: 4, placeholder: t('wgt.sheet.optional'),
+    parse: (text) => ({ value: readDose(text) ?? null, raw: null, message: null }) });
+  dose.input.addEventListener('change', () => {   // the field shows the number it read: "1.000" is 1000
+    const n = readDose(dose.input.value);
+    if (typeof n === 'number') dose.set(n);
+  });
   const unit = h('select', { class: 'input', id: ids.unit, dataset: { fk: 'supp-unit' }, onChange: () => { draft.unit = unit.value; } },
     DOSE_UNITS.map((u) => h('option', { value: u, selected: u === draft.unit }, t(`supp.unitName.${u}`))));
   const setUnit = (u) => {
@@ -178,7 +182,7 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     const perN = parseNumberText(per.input.value, { ...perLim, decimals: 2 }).value ?? 1;
     const same = sup?.stock && stockN === left && perN === sup.stock.per;   // not touched: the count and its time stay
     const stock = same ? sup.stock : stockN === null ? null : { n: stockN, at: Date.now(), per: perN, pack: sup?.stock?.pack ?? (stockN || null) };
-    return { ...(sup ?? {}), name: name.value, dose: parseNumberText(dose.input.value, { min: 0.01, max: SUPP_LIMITS.dose, decimals: 2 }).value,
+    return { ...(sup ?? {}), name: name.value, dose: readDose(dose.input.value) ?? null,
       unit: draft.unit, times: [...draft.times], days: draft.some ? [...draft.days] : null, food: draft.food, note: noteField.value,
       until: until.value || null, stock, off: sup?.off ?? false };
   };
@@ -198,6 +202,7 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
   };
   const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'supp-save' }, onClick: () => {
     if (!name.value.trim()) return fail('supp.form.noName', name, name);
+    if (readDose(dose.input.value) === undefined) return fail('supp.form.badDose', dose.el, dose.input);
     if (draft.some && !draft.days.size) return fail('supp.form.noDay', dayRow, dayChips[0]);
     if (exact.value) addTime.click();   // a time typed and not added yet
     const next = value();
@@ -238,7 +243,7 @@ export function openDoseSheet(ctx, d, day) {
   const lines = [[doseText(sup), planText(sup)].filter(Boolean).join(' · '), sup.note,
     left === null ? null : packText(left, stockDays(sup, doses, dayKey(Date.now())))].filter(Boolean);
   close = ctx.ui.sheet(h('div', { class: 'supp-menu' }, lines.map((x) => h('p', null, x))), { title: sup.name, actions: [
-    (!dose || dose.skipped) && act('btn btn--primary btn--xl', 'check', t('supp.take'), 'dose-take', () => answerDose(ctx, d, day)),
+    (!dose || dose.skipped) && act('btn btn--primary btn--xl', 'check', t(day === dayKey(Date.now()) ? 'supp.take' : 'supp.took'), 'dose-take', () => answerDose(ctx, d, day)),
     !dose && act('btn btn--ghost', 'skip-forward', t('supp.skip'), 'dose-skip', () => answerDose(ctx, d, day, { skipped: true })),
     dose && act('btn btn--ghost', 'refresh', t('supp.reset'), 'dose-reset', () => removeWithUndo(ctx, ctx.health.doses, dose.id, t('supp.toast.reset', { name: sup.name }))),
     sup.stock && act('btn btn--ghost', 'plus', t('supp.pack.new'), 'dose-pack', () => openPackSheet(ctx, sup)),
@@ -249,7 +254,8 @@ export function openDoseSheet(ctx, d, day) {
 
 /** A new pack: how many it holds; they come on top of what is left. @param {object} ctx @param {object} sup */
 export function openPackSheet(ctx, sup) {
-  const left = stockLeft(sup, ctx.health.doses.entries()) ?? 0;
+  const doses = () => ctx.health.doses.entries();
+  const left = stockLeft(sup, doses()) ?? 0;
   const lim = { min: 1, max: SUPP_LIMITS.stock - Math.ceil(left) };
   const field = numberField({ label: t('supp.pack.size'), value: sup.stock?.pack ?? null, limits: lim });
   const err = fieldError();
@@ -257,7 +263,7 @@ export function openPackSheet(ctx, sup) {
   const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'pack-save' }, onClick: async () => {
     const pack = parseNumberText(field.input.value, lim).value;
     if (pack === null) return err.show('supp.pack.noSize');
-    const done = await putWithUndo(ctx, ctx.health.supplements, { ...sup, stock: { n: left + pack, at: Date.now(), per: sup.stock?.per ?? 1, pack } },
+    const done = await putWithUndo(ctx, ctx.health.supplements, { ...sup, stock: withPack(sup, doses(), pack, Date.now()) },
       t('supp.toast.pack', { name: sup.name, left: numText(left + pack) }), { ic: 'pill' });
     if (done) close?.();
   } }, icon('check'), t('supp.pack.add'));

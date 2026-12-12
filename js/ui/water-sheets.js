@@ -4,7 +4,7 @@
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
-import { DRINKS, WATER_LIMITS, WORKOUT_ML_PER_H, goalParts, remindTimes } from '../core/water.js';
+import { DRINKS, WATER_LIMITS, WORKOUT_CAP, WORKOUT_ML_PER_H, goalParts, remindTimes } from '../core/water.js';
 import { REMIND_EVERY, REMIND_START, WATER_SETTING_LIMITS } from '../core/water-settings.js';
 import { fieldError, numberField, parseNumberText, segControl, switchControl, uid } from './controls.js';
 import { putWithUndo, removeWithUndo, whenField } from './tracker-parts.js';
@@ -78,13 +78,14 @@ export function openWaterSettings(ctx, { sec = 0, now = Date.now() } = {}) {
   const guard = rangeGuard();
   const glass = glassMl(ctx.settings);
   const [small, big] = otherAmounts(ctx.settings);
-  const worked = goalParts({ ...ctx.settings, health: { water: { ...w, goalMl: null, workouts: false } } }, { now, sec }).total;
-  const draft = { own: w.goalMl !== null, goalMl: w.goalMl ?? worked, glass, small, big, workouts: w.workouts };
+  const { total: worked, minor } = goalParts({ ...ctx.settings, health: { water: { ...w, goalMl: null, workouts: false } } }, { now, sec });
+  const most = minor ? WORKOUT_CAP.minor.total : WATER_SETTING_LIMITS.goalMl.max;
+  const draft = { own: w.goalMl !== null, goalMl: Math.min(w.goalMl ?? worked, most), glass, small, big, workouts: w.workouts };
   const amount = (key, label, lim) => numberField({ label: `${label} (${fluidUnit(units)})`, value: toFluid(draft[key], units),
     limits: fluidLimits(lim, units), onMessage: guard.watch(key),
     onValid: (v) => { if (v !== toFluid(draft[key], units)) draft[key] = fromFluid(v, units); } });
   const { goalMl, glassMl: cup } = WATER_SETTING_LIMITS;
-  const own = amount('goalMl', t('water.set.own'), goalMl);
+  const own = amount('goalMl', t('water.set.own'), { min: goalMl.min, max: most });
   const hint = h('p', { class: 'field__hint' }, t('water.set.workedOut', { amount: litresText(worked, units) }));
   const show = () => {
     own.el.hidden = !draft.own;
@@ -96,11 +97,15 @@ export function openWaterSettings(ctx, { sec = 0, now = Date.now() } = {}) {
   extra.el.dataset.fk = 'water-workouts';
   show();
   let close = null;
-  const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'water-set-save' }, onClick: async () => {
-    if (guard.stop()) return;
+  const put = async () => {
+    if (guard.stop()) return false;
     const quick = w.quickMl !== null || draft.small !== small || draft.big !== big ? [draft.small, draft.big] : null;
     await ctx.saveSettings({ health: { water: { ...ctx.settings.health.water, goalMl: draft.own ? draft.goalMl : null,
       glassMl: draft.glass === glass ? w.glassMl : draft.glass, quickMl: quick, workouts: draft.workouts } } });
+    return true;
+  };
+  const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'water-set-save' }, onClick: async () => {
+    if (!await put()) return;
     close?.();
     ctx.ui.toast(t('water.set.saved'));
   } }, icon('check'), t('common.save'));
@@ -111,7 +116,7 @@ export function openWaterSettings(ctx, { sec = 0, now = Date.now() } = {}) {
     amount('glass', t('water.set.glass'), cup).el, amount('small', t('water.set.small'), cup).el,
     amount('big', t('water.set.big'), cup).el,
     h('div', { class: 'list' }, h('button', { class: 'list-row', type: 'button', dataset: { fk: 'water-set-remind' },
-      onClick: () => openWaterReminders(ctx) }, icon('clock', 'list-row__ic'),
+      onClick: async () => { if (await put()) openWaterReminders(ctx); } }, icon('clock', 'list-row__ic'),   // what was changed here is kept
     h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('water.remind.title')),
       h('span', { class: 'list-row__sub' }, remindText(ctx.settings.health.water.remind))), icon('chevron-right', 'list-row__chev'))));
   close = ctx.ui.sheet(content, { title: t('water.set.title'), actions: [save], initialFocus: '.seg__btn' });

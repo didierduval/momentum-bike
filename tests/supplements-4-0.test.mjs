@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { DAY_PARTS, DOSE_UNITS, aboveUpper, byPart, cleanDose, cleanSupplement, countDay, dailyAmounts, doseId, dosesOn,
-  lowStock, partOf, regularity, reminderSlots, stockDays, stockLeft, timesOn, withPast } from '../js/core/supplements.js';
-import { EFSA_LINKS, NUTRIENTS, inNutrientUnit, nutrientOf, refOf } from '../js/core/nutrients.js';
+import { DAY_PARTS, DOSE_UNITS, aboveUpper, byPart, cleanDose, cleanSupplement, countDay, dailyAmounts, doseId, doseNow, dosesOn,
+  lowStock, partOf, readDose, regularity, reminderSlots, stockDays, stockLeft, timesOn, withPack, withPast } from '../js/core/supplements.js';
+import { EFSA_LINKS, NUTRIENTS, inNutrientUnit, isSalt, nutrientOf, refOf } from '../js/core/nutrients.js';
 import { LOW_DAYS, SUPPLEMENTS_DEFAULTS, validateSupplementsSettings } from '../js/core/supplements-settings.js';
 import { dayKey, lastDays } from '../js/core/day.js';
 
@@ -188,4 +188,76 @@ test('the files are in the app shell; units and parts have a name in the three l
     for (const k of keys) assert.ok(text.includes(`'${k}': '`), `${lang} ${k}`);
   }
   assert.equal(dayKey(at(12)), TODAY);
+});
+
+test('a dose as typed: groups of thousands in every language, small fractions kept, nothing guessed', () => {
+  for (const [text, n] of [['1.000', 1000], ['1,000', 1000], ['1 000', 1000], ['1\u202f000', 1000], ['1’000', 1000], ['10.000', 10000],
+    ['500', 500], ['0.025', 0.025], ['0,0025', 0.0025], ['2,5', 2.5], ['2.5', 2.5], ['.5', 0.5], [' 25 ', 25]]) assert.equal(readDose(text), n, text);
+  assert.equal(readDose('  '), null, 'nothing typed: no dose');
+  for (const text of ['12 mg', 'two', '1.2.3', '-5', '0', '1e3', '9999999']) assert.equal(readDose(text), undefined, text);
+  assert.equal(sup({ dose: 0.0025 }).dose, 0.0025, 'and stored as typed');
+  assert.equal(sup({ dose: 0.00001 }).dose, null);
+});
+
+test('names with hyphens, short or in one word; A–Z is no vitamin A; a salt is never added up as its mineral', () => {
+  for (const [name, id] of [['Vitamin B-6', 'vitB6'], ['Vitamin-D', 'vitD'], ['Vit D', 'vitD'], ['vit. D3', 'vitD'], ['VitaminC', 'vitC'],
+    ['Vitamine D3', 'vitD'], ['Vitamine E', 'vitE'], ['Vitamine', null], ['Vitamin A-Z', null], ['Vitamine A à Z', null],
+    ['Vitamin A bis Z', null], ['Vitamin A + E', null], ['Vitamine D et K2', null]]) assert.equal(nutrientOf(name), id, name);
+  assert.deepEqual([isSalt('Zinc gluconate'), isSalt('Magnesiumcitrat'), isSalt('Zinc')], [true, true, false]);
+  const day = [sup({ id: 'a', name: 'Zinc gluconate', dose: 50, unit: 'mg' }), sup({ id: 'b', name: 'Zinc', dose: 20, unit: 'mg' })];
+  assert.equal(dailyAmounts(day, TODAY).get('zinc'), 20);
+  assert.deepEqual(aboveUpper(day, TODAY), []);
+});
+
+test('one tap takes the dose whose time has come, never a missed one or one for later', () => {
+  const mag = sup({ id: 'm', name: 'Magnesium', times: ['08:00', '22:00'] });
+  const d = sup({ id: 'd', name: 'Vitamin D', times: ['08:00'] });
+  const now = (h, m, doses = [], list = [mag]) => doseNow(list, doses, at(12, h, m));
+  const says = (x) => [x.next && [x.next.sup.id, x.next.time], x.later && x.later.time];
+  assert.deepEqual(says(now(9, 0)), [['m', '08:00'], '22:00']);
+  assert.deepEqual(says(now(22, 5)), [['m', '22:00'], null], 'the morning was missed: the evening is taken, not the morning');
+  assert.deepEqual(says(now(22, 5, [dose('m', 12, '22:00')])), [null, null], 'and the morning is not offered after it');
+  assert.deepEqual(says(now(6, 0)), [['m', '08:00'], '08:00'], 'the first of the day a little early');
+  assert.deepEqual(says(now(4, 30)), [null, '08:00']);
+  assert.deepEqual(says(now(21, 10, [dose('m', 12, '08:00')])), [['m', '22:00'], '22:00']);
+  assert.deepEqual(says(now(20, 0, [dose('m', 12, '08:00')])), [null, '22:00'], 'a second dose only within the hour');
+  assert.deepEqual(says(now(9, 0, [dose('m', 12, '08:00')], [mag, d])), [['d', '08:00'], '22:00']);
+});
+
+test('after midnight the evening before goes first, then the new day waits for its hour', () => {
+  const mag = sup({ id: 'm', name: 'Magnesium', times: ['08:00', '22:00'] });
+  const night = doseNow([mag], [dose('m', 11, '08:00')], at(12, 0, 20));
+  assert.deepEqual([night.day, night.next.time], ['2026-12-11', '22:00']);
+  const after = doseNow([mag], [dose('m', 11, '08:00'), dose('m', 11, '22:00')], at(12, 0, 20));
+  assert.deepEqual([after.day, after.next, after.later.time], [TODAY, null, '08:00']);
+  assert.equal(doseNow([mag], [], at(12, 2, 0)).next.time, '22:00', 'a missed morning stays missed');
+  assert.equal(doseNow([sup({ times: [] })], [], at(12, 9, 0)).next.time, '', 'any time: all day');
+});
+
+test('what was taken stays on its day when the supplement is put aside or planned anew later that day', () => {
+  const taken = [dose('s1', 12, '08:00')];
+  const aside = withPast(sup(), { ...sup(), off: true }, TODAY);
+  assert.deepEqual(dosesOn([aside], taken, TODAY).map((x) => [x.time, Boolean(x.dose)]), [['08:00', true]]);
+  assert.deepEqual(dosesOn([aside], [], TODAY), [], 'nothing taken: nothing due');
+  const mondays = withPast(sup(), { ...sup(), days: [1] }, TODAY);
+  assert.deepEqual(countDay(dosesOn([mondays], taken, TODAY)), { due: 1, taken: 1, skipped: 0, open: 0 });
+});
+
+test('an end that has passed and is taken off again leaves no missed days in between', () => {
+  const ended = sup({ until: '2026-12-05' });
+  const on = cleanSupplement(withPast(ended, { ...ended, until: null }, TODAY));
+  assert.deepEqual(['2026-12-05', '2026-12-06', '2026-12-11', TODAY].map((k) => timesOn(on, k).length), [1, 0, 0, 1]);
+  const again = cleanSupplement(withPast(on, { ...on, times: ['20:00'] }, TODAY));
+  assert.deepEqual(['2026-12-05', '2026-12-06', TODAY].map((k) => timesOn(again, k)), [['08:00'], [], ['20:00']]);
+});
+
+test('a new pack comes on top and keeps the count, so a dose taken back still returns its pill', () => {
+  const s = sup({ stock: { n: 10, at: at(5), per: 1, pack: 30 } });
+  const two = [dose('s1', 10), dose('s1', 11)];
+  const more = { ...s, stock: withPack(s, two, 30, at(12)) };
+  assert.equal(stockLeft(more, two), 38);
+  assert.equal(stockLeft(more, two.slice(1)), 39, 'one taken back');
+  const empty = sup({ stock: { n: 1, at: at(5), per: 1, pack: 30 } });
+  assert.equal(stockLeft({ ...empty, stock: withPack(empty, two, 30, at(12)) }, two), 30, 'more taken than counted: the pack alone');
+  assert.deepEqual(withPack(sup(), [], 30, at(12)), { n: 30, at: at(12), per: 1, pack: 30 });
 });

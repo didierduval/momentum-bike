@@ -70,6 +70,9 @@ test('parseNumberText: comma decimals, clamping with the message, garbage → nu
   assert.deepEqual(S.parseNumberText('700', { min: 50, max: 600 }), { value: 600, raw: 700, message: 'valid.high' });
   assert.deepEqual(S.parseNumberText('7', { min: 10, max: 100 }), { value: 10, raw: 7, message: 'valid.low' });
   assert.deepEqual(S.parseNumberText('179.6', { min: 120, max: 230 }), { value: 180, raw: 180, message: null });
+  // 4.0: thousands as people type them, in a whole-number field; a decimal field keeps its point and its comma
+  for (const text of ['1200', '1,200', '1.200', '1 200', '1\u202f200', '1’200']) assert.equal(S.parseNumberText(text, { min: 0, max: 5000 }).value, 1200, text);
+  assert.equal(S.parseNumberText('75.500', { min: 30, max: 250, decimals: 1 }).value, 75.5);
   for (const bad of ['', '  ', 'abc', '1e3', '-5', '12a', null, undefined]) {
     assert.deepEqual(S.parseNumberText(bad, { min: 0, max: 10 }), { value: null, raw: null, message: null }, String(bad));
   }

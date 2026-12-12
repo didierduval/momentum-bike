@@ -14,7 +14,7 @@ import { sumFood } from './food.js';
 import { dayGoal } from './food-goal.js';
 import { ageOn } from './settings.js';
 import { dosesOn } from './supplements.js';
-import { totalMl, waterGoal, workoutSecByDay } from './water.js';
+import { goalReached, totalMl, waterGoal, workoutSecByDay } from './water.js';
 import { goalStatus, latestWeighIn, weightPace } from './weight.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -77,7 +77,7 @@ function waterPart(entries, days, today, goalOf) {
   const now = today !== null && per.has(today) ? totalMl(per.get(today)) : null;
   if (!full.length && now === null) return null;
   return { todayMl: now, days: full.length, of: days.filter((k) => k !== today).length, avgMl: round(mean(full.map((d) => d.ml))),
-    met: full.filter((d) => d.ml >= d.goal).length, goalMl: today === null ? null : goalOf(today) };
+    met: full.filter((d) => goalReached(d.ml, d.goal)).length, goalMl: today === null ? null : goalOf(today) };
 }
 
 function fastingPart(entries, days, today, now) {

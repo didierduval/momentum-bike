@@ -6,7 +6,7 @@
 import { dayKey, keyParts, ofDay, shiftDay } from './day.js';
 import { fastsByDay, plannedDay } from './fasting.js';
 import { countDay, dosesOn } from './supplements.js';
-import { totalMl, waterGoal, workoutSecByDay } from './water.js';
+import { goalReached, totalMl, waterGoal, workoutSecByDay } from './water.js';
 
 /** The rows, in the order of Today's tiles; ids of js/core/feature-map.js. */
 export const HEALTH_WEEK_ROWS = Object.freeze(['food', 'water', 'fasting', 'supplements', 'weight']);
@@ -22,7 +22,7 @@ const DAY_STATE = Object.freeze({
   food: (key, { logs }) => (ofDay(logs.food, key).length ? 'met' : 'none'),
   water(key, { logs, settings, now, secs }) {
     const ml = totalMl(ofDay(logs.water, key));
-    return ml <= 0 ? 'none' : ml >= waterGoal(settings, { now, sec: secs.get(key) ?? 0 }) ? 'met' : 'some';
+    return ml <= 0 ? 'none' : goalReached(ml, waterGoal(settings, { now, sec: secs.get(key) ?? 0 })) ? 'met' : 'some';
   },
   // a fast belongs to the day it ends on; a day without an eating window has none due
   fasting(key, { fasts, settings }) {

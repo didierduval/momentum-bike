@@ -86,13 +86,15 @@ export function rangeMessageKey(value, { min = -Infinity, max = Infinity } = {})
 }
 
 /**
- * Parse a typed number ("75,5" works too) and clamp it to the hard range. Empty or unreadable text → value null.
+ * Parse a typed number ("75,5" works too, and "1 200"; in a whole-number field "1.200" and "1,200" are 1200) and clamp it
+ * to the hard range. Empty or unreadable text → value null.
  * @param {string|null} text
  * @param {{ min?: number, max?: number, decimals?: number }} [opts]
  * @returns {{ value: number|null, raw: number|null, message: 'valid.high'|'valid.low'|null }}
  */
 export function parseNumberText(text, { min = -Infinity, max = Infinity, decimals = 0 } = {}) {
-  const s = String(text ?? '').trim().replace(',', '.');
+  let s = String(text ?? '').trim().replace(/[\s'’]+(?=\d{3}(?!\d))/g, '');
+  s = !(decimals > 0) && /^[1-9]\d{0,2}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s.replace(',', '.');
   if (!/^[+]?(\d+\.?\d*|\.\d+)$/.test(s)) return { value: null, raw: null, message: null };
   const n = Number(s);
   if (!Number.isFinite(n)) return { value: null, raw: null, message: null };
@@ -439,7 +441,7 @@ export function choiceGroup({ label, labelledBy, options, value, onPick }) {
  * @returns {{ el: HTMLElement, input: HTMLInputElement, commit: () => number|null, focus: () => void,
  *   set: (v: number|null) => void }}
  */
-export function numberField({ label, value = null, limits, decimals = 0, placeholder, onValid, onMessage }) {
+export function numberField({ label, value = null, limits, decimals = 0, placeholder, onValid, onMessage, parse = parseNumberText }) {
   const id = uid('num');
   const err = fieldError(`${id}-err`);
   const input = h('input', {
@@ -454,7 +456,7 @@ export function numberField({ label, value = null, limits, decimals = 0, placeho
     onMessage?.(key);
   };
   const check = (commit) => {
-    const res = parseNumberText(input.value, { ...limits, decimals });
+    const res = parse(input.value, { ...limits, decimals });
     show(res.message);
     if (res.value === null) return null;
     if (commit) {

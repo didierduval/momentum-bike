@@ -5,7 +5,7 @@
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { dayKey, lastDays, momentOn, ofDay } from '../../core/day.js';
-import { A_LOT, WATER_PER_KG, averageMl, goalParts, tooMuch, totalMl, waterDays, waterGoal, waterStreak, workoutSecByDay }
+import { A_LOT, WATER_PER_KG, averageMl, goalParts, goalReached, tooMuch, totalMl, waterDays, waterGoal, waterStreak, workoutSecByDay }
   from '../../core/water.js';
 import { segControl } from '../controls.js';
 import { headButton } from '../page-head.js';
@@ -41,14 +41,16 @@ const addDrink = (view) => openDrinkSheet(view.ctx, { at: momentOn(dayOf(view), 
 function hero(view, m) {
   const { ctx, units, parts, ml, now, day } = m;
   const today = day === dayKey(now);
-  const line = ml >= parts.total ? t('water.reached') : today ? t('water.left', { amount: leftText(ml, parts.total, units) }) : null;
+  const met = goalReached(ml, parts.total);
+  const much = today ? tooMuch(m.entries, { minor: parts.minor }) : null;
+  // past "that is a lot" the page names nothing more to drink, whatever the rider's own goal
+  const line = met ? t('water.reached') : today && much !== 'day' ? t('water.left', { amount: leftText(ml, parts.total, units) }) : null;
   const quick = quickAmounts(ctx.settings).map((x, i) => quickButton({ label: fluidText(x, units), fk: `quick-${i}`,
     said: t('water.quick.say', { amount: fluidText(x, units) }), onClick: () => logDrink(ctx, { ml: x, at: momentOn(day, Date.now()) }) }));
-  const much = today ? tooMuch(m.entries, { minor: parts.minor }) : null;
   return h('section', { class: 'card fam-water trk-hero water-hero', 'aria-label': t('today.feat.water') },
     bigRing({ share: ml / parts.total, value: fluidNum(ml, units), unit: fluidUnit(units), line: t('today.of', { goal: fluidText(parts.total, units) }),
       label: `${fluidText(ml, units)} ${t('today.of', { goal: fluidText(parts.total, units) })}` }),
-    line && h('p', { class: ['water-line', ml >= parts.total && 'is-met'] }, ml >= parts.total && icon('check'), h('span', null, line)),
+    line && h('p', { class: ['water-line', met && 'is-met'] }, met && icon('check'), h('span', null, line)),
     parts.extra > 0 && h('p', { class: 'water-extra' }, icon('activity'),
       h('span', null, t('water.extra', { amount: fluidText(parts.extra, units), min: parts.minutes }))),
     quickRow([...quick, quickButton({ label: t('water.other'), ic: 'edit', said: t('water.sheet.add'), fk: 'quick-other', onClick: () => addDrink(view) })],

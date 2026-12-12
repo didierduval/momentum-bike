@@ -2,7 +2,7 @@
 
 import { t } from '../strings.js';
 import { dayKey, ofDay } from '../../core/day.js';
-import { totalMl, waterGoal, workoutSecByDay } from '../../core/water.js';
+import { goalReached, totalMl, waterGoal, workoutSecByDay } from '../../core/water.js';
 import { fluidNum, fluidText, fluidUnit, glassMl, logDrink } from '../water-words.js';
 
 /** The workouts per day, worked out once per list of records (the tile updates every half minute). */
@@ -22,7 +22,7 @@ export default {
     const goal = waterGoal(ctx.settings, { now, sec: secOf(records, day) });
     const glass = glassMl(ctx.settings);
     return { value: fluidNum(ml, units), unit: fluidUnit(units), sub: t('today.of', { goal: fluidText(goal, units) }),
-      share: ml / goal, done: ml >= goal,
+      share: ml / goal, done: goalReached(ml, goal),
       action: { icon: 'plus', label: t('water.quick.say', { amount: fluidText(glass, units) }),
         run: () => logDrink(ctx, { ml: glass }) } };
   },
