@@ -10,6 +10,7 @@
 import { clear, h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { EN_DASH, decimal, fmtClock, fmtDate, fmtDayLabel, fmtInt, fmtPct, isNum } from '../../core/format.js';
+import { knownHeight } from '../../core/settings.js';
 import { BMI_HEALTHY, PACE_STALE_DAYS, WEIGHT_RANGES, adultBmi, bmiCategory, bmiOf, energyEstimate, goalStatus,
   graphData, healthyRange, latestWaist, latestWeighIn, projectedDate, trendSeries, waistBand, waistRatio,
   weekWorkoutKcal, weightPace } from '../../core/weight.js';
@@ -164,7 +165,7 @@ class WeightView {
     const last = latestWeighIn(rec);
     const kg = last?.kg ?? (isNum(p.weightKg) ? p.weightKg : null);
     const m = { now, s, p, rec, units, last, kg, adult: adultBmi(p, now), pace: freshPace(rec, now),
-      st: goalStatus(s.goals?.weight, rec, now), heightCm: isNum(p.heightCm) ? p.heightCm : null };
+      st: goalStatus(s.goals?.weight, rec, now), heightCm: knownHeight(p) };
     this.chart?.destroy();
     this.chart = null;
     clear(this.body);

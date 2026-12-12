@@ -47,11 +47,13 @@ export function cleanFast(e) {
   return { ...base, end, goalH: isNum(e.goalH) && e.goalH >= 8 ? Math.min(GOAL_MAX_HOURS, Math.round(e.goalH * 2) / 2) : 14 };
 }
 
-/** The running fast (the latest without an end), or null. @param {object[]} entries */
+/**
+ * The running fast, or null: the newest one, while it has no end. An older one without an end (two phones) stopped when
+ * the next began: the list asks for its end. @param {object[]} entries oldest first
+ */
 export function runningFast(entries) {
-  const list = Array.isArray(entries) ? entries : [];
-  for (let i = list.length - 1; i >= 0; i -= 1) if (list[i].end === null) return list[i];
-  return null;
+  const last = Array.isArray(entries) ? entries.at(-1) : null;
+  return last && last.end === null ? last : null;
 }
 
 /** Hours of a fast so far or in all. @param {{ at: number, end: number|null }} fast @param {number} now */
@@ -61,21 +63,22 @@ export const fastHours = (fast, now) => Math.max(0, ((fast.end ?? now) - fast.at
  * A running fast ended at a moment, ready for `ctx.health.fasts.put()` — for the food tracker, whose entry ends it. Null
  * when there is nothing to end: no fast, one that has ended, a moment that is not after its start, or more than 72 h.
  * @param {{ at: number, end: number|null }|null|undefined} fast @param {number} at ms
+ * @param {boolean} [minor] under 18: the goal is the night's, also when the fast began with a longer one
  */
-export function endFastAt(fast, at) {
+export function endFastAt(fast, at, minor = false) {
   if (!fast || (fast.end ?? null) !== null || !isNum(at) || at <= fast.at || at - fast.at > FAST_MAX_HOURS * HOUR) return null;
-  return { ...fast, end: Math.round(at) };
+  return { ...fast, end: Math.round(at), ...(minor && { goalH: Math.min(fast.goalH, planHours(MINOR_PLAN)) }) };
 }
 
 /** Whether a fast reached its goal (to the minute). @param {object} fast @param {number} now */
 export const reachedGoal = (fast, now) => fastHours(fast, now) >= fast.goalH - 1 / 60;
 
-/** The first other fast that shares time with this one (a running fast has no end yet), or null.
- * @param {object[]} entries @param {{ id?: string|null, at: number, end: number|null }} fast */
+/** The first other fast that shares time with this one, or null. A running fast has no end yet; an older one without an
+ * end lasts until the next. @param {object[]} entries @param {{ id?: string|null, at: number, end: number|null }} fast */
 export function overlapOf(entries, { id = null, at, end }) {
   const to = end ?? Infinity;
-  return (Array.isArray(entries) ? entries : []).find((e) => e.id !== id
-    && Math.min(to, e.end ?? Infinity) - Math.max(at, e.at) > TOUCH) ?? null;
+  const list = Array.isArray(entries) ? entries : [];
+  return list.find((e, i) => e.id !== id && Math.min(to, e.end ?? list[i + 1]?.at ?? Infinity) - Math.max(at, e.at) > TOUCH) ?? null;
 }
 
 /**

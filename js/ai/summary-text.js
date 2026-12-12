@@ -8,7 +8,8 @@ import { keyStart } from '../core/day.js';
 
 const weekday = (key, style = 'short') => new Intl.DateTimeFormat(DATE_LOCALE, { weekday: style }).format(new Date(keyStart(key) + 43_200_000));
 const dots = (list) => list.filter(Boolean).join(' · ');
-const KIND = Object.freeze({ ride: 'act.bike', strength: 'act.strength', machine: 'act.machines', cardio: 'exc.area.cardio' });
+const KIND = Object.freeze({ ride: 'act.bike', strength: 'act.strength', stretch: 'act.stretch', yoga: 'act.yoga', pilates: 'act.pilates',
+  machine: 'act.machines', cardio: 'exc.area.cardio' });
 
 const g = (n) => `${fmtInt(n)} g`;
 const ml = (n) => `${fmtInt(n)} ${t('unit.ml')}`;

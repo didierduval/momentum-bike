@@ -258,7 +258,7 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
         h('ul', { class: 'wo-steps' }, lines));
     }).flat();
     const titleId = `wo-detail-${w.id}`;
-    detailView.replaceChildren(
+    detailView.replaceChildren(...[
       h('div', { class: 'wo-detail__head' }, back, w.source !== 'plan' && more),
       h('h3', { class: 'wo-detail__title', id: titleId, tabindex: '-1' }, w.name),
       w.note && h('p', { class: 'wo-detail__note' }, w.note),
@@ -266,7 +266,8 @@ export function openWorkoutsSheet(ctx, { workoutId = null } = {}) {
         steps: t('wo.sheet.steps', { n: w.steps.length }) })),
       bar,
       h('ul', { class: 'wo-steps', 'aria-labelledby': titleId }, groups),
-      w.steps.some((s) => isNum(s.offset)) && h('p', { class: 'field__hint' }, t('wo.sheet.base', { n: env.base })));
+      w.steps.some((s) => isNum(s.offset)) && h('p', { class: 'field__hint' }, t('wo.sheet.base', { n: env.base })),
+    ].filter(Boolean));   // replaceChildren() would write "false"
     listView.hidden = true;
     detailView.hidden = false;
     rideBtn.hidden = false;

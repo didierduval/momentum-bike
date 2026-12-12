@@ -78,6 +78,9 @@ export function openAiMealSheet(ctx, { meal, at, back = null, was = null }) {
     found.replaceChildren(h('div', { class: 'food-list' }, items.map(row)), note(t('food.ai.check')),
       h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'ai-again' }, onClick: () => {
         items = null;
+        image = null;   // the words stay to be changed; a photo has no trace here, so it is chosen again
+        pick.value = '';
+        photoText.textContent = t('food.ai.photo');
         say('');
         draw();
       } }, icon('refresh'), t('food.ai.again')));

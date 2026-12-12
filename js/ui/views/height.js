@@ -112,7 +112,7 @@ function chartCard(view, m) {
     const r = heightRank(person, p);
     says.replaceChildren(h('b', null, heightText(p.cm, units)), ` · ${fmtDate(p.at)}`,
       h('span', { class: 'hgt-read__age' }, ageText(ageParts(person.birthDate, p.at))),
-      r && h('span', { class: 'hgt-read__rank' }, rankText(person, r.n)));
+      r ? h('span', { class: 'hgt-read__rank' }, rankText(person, r.n)) : '');
     before.disabled = i <= 0;
     after.disabled = i >= points().length - 1;
   };

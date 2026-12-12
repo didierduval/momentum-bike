@@ -1242,18 +1242,19 @@ export function createLibraryStore({ kv, emit = () => {}, validate = validateLib
   };
   const fail = (code, message) => Object.assign(new Error(message), { code });
   const reread = async () => {
-    try {
-      lib = validate(await kv.get(LIBRARY_KV, null));
-    } catch (err) {
-      console.warn('[app] library not readable', err);
-    }
+    lib = validate(await kv.get(LIBRARY_KV, null));
     return lib;
   };
   return {
     get: () => lib,
-    load: () => queue(reread),
+    load: () => queue(() => reread().catch((err) => {
+      console.warn('[app] library not readable', err);
+      return lib;
+    })),
     update: (fn) => queue(async () => {
-      await reread();
+      await reread().catch((err) => {   // 4.0: what cannot be read is never written over
+        throw Object.assign(fail('unread', 'the library is not readable'), { cause: err });
+      });
       if (lib?.readOnly === true) throw fail('readonly', 'the library was saved by a newer Momentum');
       const draft = structuredClone(lib);
       const out = await fn(draft);
@@ -1291,6 +1292,7 @@ let strengthClock = fastClock(1); // 2.0 the engine's clock: Date.now, or ?fast=
 let strengthWas = false;          // the engine was running or paused at its last 'state' event
 let live = null;                  // 3.9.0 the Android app's live notification (js/native/live.js); inert in a browser
 let dbError = null;
+let settingsUnread = false;        // the stored settings could not be read at launch: this session never writes over them
 let started = false;
 let dead = false;                 // the window lock went to another window: no timers, no storage writes
 let rideCache = [];               // stored rides (newest first), refreshed with ctx.records
@@ -1655,6 +1657,7 @@ async function loadSettings(db) {
     stored = await db.kv.get('settings', null);
   } catch (err) {
     dbError = err?.code ?? 'failed';
+    settingsUnread = true;
     console.warn('[app] storage unavailable; settings and rides will not be kept', err);
   }
   const settings = mergeSettings(stored);
@@ -1807,7 +1810,7 @@ function saveSettings(patch) {
   if (idleGoalFollows(patch, rideActive())) safe(() => recorder?.setGoal(next.goals.ride), 'idle goal');
   ctx.events.emit('settings', { settings: next, prev, patch });
   const write = settingsChain
-    .then(() => (dead ? undefined : ctx.db.kv.set('settings', next)))
+    .then(() => (dead || settingsUnread ? undefined : ctx.db.kv.set('settings', next)))
     .catch((err) => console.warn('[app] settings not saved', err));
   settingsChain = write;
   return write.then(() => next);
@@ -1988,11 +1991,12 @@ function wire() {
     const kg = profileWeightFromLog(p?.weights, ctx.settings?.profile?.weightKg);
     if (kg !== null) saveSettings({ profile: { weightKg: kg } });
   });
-  // 4.0: the rider's own latest height is the profile height (BMI, calories)
+  // 4.0: the rider's own latest height is the profile height (BMI, calories); without one, the height before comes back
   ev.on('heights', (p) => {
-    const list = p?.heights?.entries;   // read at start-up: nothing changed, so a height set in Settings stays
-    const cm = profileHeightFromLog(list, ctx.settings?.profile?.heightCm, p?.loaded ? list : p?.prev?.entries);
-    if (cm !== null) saveSettings({ profile: { heightCm: cm } });
+    if (p?.loaded || p?.synced) return;   // only read, or changed on another device: its profile syncs by itself
+    const own = ctx.settings.health.height;
+    const next = profileHeightFromLog(p?.heights?.entries, p?.prev?.entries, ctx.settings.profile, own.kept);
+    if (next) saveSettings({ ...(next.profile && { profile: next.profile }), health: { height: { ...own, kept: next.kept } } });
   });
   ev.on('ride-deleted', (p) => {
     // payloads: 'id' | { id, ride } (detail, history) | { ids: [...] } (Settings › Delete demo rides)

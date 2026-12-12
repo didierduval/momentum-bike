@@ -7,8 +7,9 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DATE_LOCALE, fmtClock } from '../core/format.js';
 import { dayKey, keyStart, shiftDay } from '../core/day.js';
+import { maybeAdult } from '../core/health-age.js';
 import { uid } from './controls.js';
-import { clockValue, dayTimeMs, isoDay } from './weight-sheets.js';
+import { clockValue, dayTimeMs, isoDay, openBirthDateSheet } from './weight-sheets.js';
 
 const noon = (key) => new Date((keyStart(key) ?? 0) + 12 * 3_600_000);
 
@@ -116,9 +117,15 @@ export function section(title, content, { id, action = null } = {}) {
 /** A quiet note with the info sign. @param {Node|string} text */
 export const note = (text) => h('p', { class: 'dq' }, icon('info'), h('span', null, text));
 
+/** "Already 18?": with only a year of birth that makes 17 or 18, the way to give the full date (D60); else null. @param {object} ctx */
+export const of18 = (ctx) => (maybeAdult(ctx.settings, Date.now()) ? h('button', { class: 'btn btn--ghost btn--block trk-of18', type: 'button',
+  dataset: { fk: 'of-18' }, onClick: () => openBirthDateSheet(ctx, { save: (patch) => ctx.saveSettings(patch) }) },
+icon('calendar'), h('span', null, t('trk.of18'))) : null);
+
 /**
  * The date and the time of an entry, side by side (today at most). @param {{ at: number, now: number }} o
- * @returns {{ el: HTMLElement, value: () => number|null }} value(): ms, or null when a field is empty
+ * @returns {{ el: HTMLElement, value: () => number|null, future: () => boolean }} value(): ms, or null when a field is
+ *   empty; future(): a day after today was typed (`max` only limits the picker): refuse it, no page shows that day
  */
 export function whenField({ at, now }) {
   const ids = [uid('wday'), uid('wtime')];
@@ -129,13 +136,14 @@ export function whenField({ at, now }) {
       h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids[0] }, t('wgt.sheet.day')), day),
       h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids[1] }, t('wgt.sheet.time')), time)),
     value: () => dayTimeMs(day.value, time.value),
+    future: () => day.value > isoDay(Date.now()),
   };
 }
 
-/** The words of a failed save: a log saved by a newer Momentum, else "Something went wrong". */
+/** The words of a failed save: a log saved by a newer Momentum, one that cannot be read, else "Something went wrong". */
 export function saveFailed(ctx, err) {
   console.error('[tracker] not saved', err);
-  ctx.ui.toast(t(err?.code === 'readonly' ? 'trk.readonly' : 'err.generic'), { kind: 'error' });
+  ctx.ui.toast(t({ readonly: 'trk.readonly', unread: 'trk.unread' }[err?.code] ?? 'err.generic'), { kind: 'error' });
 }
 
 /**

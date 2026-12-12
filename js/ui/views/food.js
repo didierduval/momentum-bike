@@ -49,7 +49,8 @@ function hero(view, { day, list, goal, now }) {
       h('div', { class: 'food-hero__side' },
         h('button', { class: 'food-hero__goal', type: 'button', dataset: { fk: 'food-goal' }, onClick: () => openGoal(view) },
           h('b', null, leftText),
-          h('span', null, goal.kcal === null ? t(goal.minor ? 'food.goal.young.why' : 'food.goal.why') : t('food.goal.line', { kcal: kcalText(goal.kcal) }), icon('chevron-right')),
+          h('span', null, goal.kcal !== null ? t('food.goal.line', { kcal: kcalText(goal.kcal) })
+            : t(goal.minor ? 'food.goal.young.why' : goal.missing.includes('born') ? 'food.goal.why' : 'food.goal.why.height'), icon('chevron-right')),
           goal.workouts > 0 && h('span', { class: 'food-hero__work' }, t('food.goal.with', { n: fmtInt(goal.workouts) }))),
         h('button', { class: 'food-hero__macros', type: 'button', dataset: { fk: 'food-day' }, 'aria-label': t('food.day.open'),
           onClick: () => openDaySheet(ctx, { day, goal, macros }) },
@@ -93,7 +94,7 @@ function backCard(view, { day, now }) {
   const base = goalOf(view, today, now).base;
   return section(t('food.back'), h('div', { class: 'card food-back' },
     dayBars({ days, goal: base, selected: day, label: t('food.back.label'), onPick: (key) => {
-      view.state.day = key;
+      view.state.day = key === today ? null : key;
       view.refresh();
       view.page.scrollTop = 0;
     } }),
@@ -120,7 +121,7 @@ export default trackerView({
     const goal = goalOf(view, day, now);
     return [
       dayNav({ day, now, onPick: (key) => {
-        view.state.day = key;
+        view.state.day = key === today ? null : key;
         view.refresh();
       } }),
       hero(view, { day, list, goal, now }),

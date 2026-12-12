@@ -22,9 +22,18 @@ export const PROVIDERS = Object.freeze({ claude, gemini });
 /** Waits: a whole answer may think for a while; a streamed one must keep arriving. */
 export const TIMEOUT = Object.freeze({ whole: 90_000, stream: 45_000 });
 
-/** A rough count when the provider could not say (stopped, timed out): 4 characters a token, a photo 1,500. @param {Question} q */
+/**
+ * A rough count when the provider could not say (stopped, timed out, connection lost): 4 characters a token, a photo
+ * 1,500, and a usual answer — a sixth of what was allowed. @param {Question} q
+ */
 const guess = (q) => ({ input: Math.round((q.system.length + q.turns.reduce((n, m) => n + m.text.length, 0)
-  + (q.schema ? JSON.stringify(q.schema).length : 0)) / 4) + (q.image ? 1500 : 0), output: 0 });
+  + (q.schema ? JSON.stringify(q.schema).length : 0)) / 4) + (q.image ? 1500 : 0), output: Math.round(q.maxTokens / 6) });
+
+/** What an answer that broke off used: its count comes at the start, so what it wrote since is missing there. */
+const brokenOff = (q, a) => {
+  const usual = guess(q);
+  return { input: a.usage.input || usual.input, output: Math.max(a.usage.output, usual.output, Math.round(a.text.length / 3)) };
+};
 
 /**
  * Ask. Resolves to { text, data } — `data` the checked answer of `clean` when there is a schema.
@@ -42,7 +51,12 @@ export async function ask(q, { provider, key, model, fetch, signal, wait, onText
     a = { text: '', usage: { input: 0, output: 0 }, stop: null };
     for await (const e of events(res, beat)) {
       const before = a.text.length;
-      provider.event(a, e);
+      try {
+        provider.event(a, e);
+      } catch (err) {
+        if (before > 0) err.again = false;   // words are on the screen already: never asked, and paid, a second time
+        throw Object.assign(err, { sent: before > 0 });
+      }
       if (a.text.length !== before) onText?.(a.text);
     }
   };
@@ -56,11 +70,10 @@ export async function ask(q, { provider, key, model, fetch, signal, wait, onText
       await go({ ...q, plain: true });   // the API no longer knows our beta option: ask without it
     }
   } catch (err) {
-    if (a.usage.input || a.usage.output) used(a.usage);
-    else if (err.code === 'aborted' || err.why === 'timeout') used(guess(q));
+    if (err.sent) used(brokenOff(q, a));
     throw err;
   }
-  used(a.usage.input || a.usage.output ? a.usage : guess(q));
+  used(q.stream && a.stop === null ? brokenOff(q, a) : a.usage.input || a.usage.output ? a.usage : guess(q));
   if (a.stop === 'refused') throw new AiError('refused');
   if (a.stop === null) throw new AiError('network', 'cut');
   if (a.stop === 'length' && q.schema) throw new AiError('unreadable', 'length');

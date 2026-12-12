@@ -37,8 +37,9 @@ Links: `#/fasting`, `?start=1` (start sheet), `?end=1` (end sheet), `?add=1` (a 
 - A fast in `ctx.health.fasts`: `{ id, at, end, goalH }` — start and end in ms (`end: null` while it runs), the goal in hours.
 - `settings.health.fasting`: `{ plan, ownHours, eatUntil, days, noted, sent }`. `noted`: the safety notes were read;
   `sent`: the times and days the calendar was last given.
-- **For Meals**: `runningFast(entries)` gives the fast that runs, or null. `endFastAt(fast, at)` gives the entry to `put` so
-  that the fast ends at `at` (the meal's time), or null when it cannot (no fast, already over, a time before its start).
+- **For Meals**: `runningFast(entries)` gives the fast that runs, or null. `endFastAt(fast, at, minor)` gives the entry to
+  `put` so that the fast ends at `at` (the meal's time), or null when it cannot (no fast, already over, a time before its
+  start).
 
 ## Decisions
 
@@ -55,8 +56,9 @@ Links: `#/fasting`, `?start=1` (start sheet), `?end=1` (end sheet), `?add=1` (a 
 5. **14:10 is suggested first**, and the first visit shows the plans. Why: a gentle step after a normal night.
 6. **The safety notes come once**, before the first plan is taken, then stay under "Good to know". Why: a warning on
    every visit is no longer read. 20:4 and an own plan over 18 hours show one more line on their card.
-7. **Under 18: only 12:12.** No own plan, no longer one; a running goal is capped at 12 hours; the note about weight is
-   hidden. Nothing already logged is changed.
+7. **Under 18: only 12:12.** No own plan, no longer one; a running goal is capped at 12 hours, also when the fast is ended
+   from the food page; the note about weight is hidden. Nothing already logged is changed. The year someone turns 18
+   counts as under 18 until the date of birth is given; the page offers to give it.
 8. **No goal above 24 hours**, own plans end at 23. A log may be up to 72 hours long, so that a real long fast can be
    written down; Momentum never proposes it.
 9. **A timer older than 36 hours is taken as forgotten**: it asks when you ate, with the goal's time filled in. Nothing is
@@ -69,12 +71,14 @@ Links: `#/fasting`, `?start=1` (start sheet), `?end=1` (end sheet), `?add=1` (a 
     meal.
 14. **Days without a planned fast neither count nor break the days in a row**, and today is still open. Past days are
     judged with the days chosen now. Instead of: a history of the rhythm, more data for little.
-15. **Two phones, two timers**: the one started last runs; the other waits in the list for its end.
+15. **Two phones, two timers**: only the newest fast can run. An older one without an end stopped when the next one began;
+    it waits in the list for its end, and it never makes "already running" or "forgotten" show up later.
 16. **The steps of a fast never go beyond your goal.** Why: showing "18 h" to someone on 14:10 is a push to go on.
 17. **Nothing about autophagy, "detox", hormones or longer life.** The evidence is mostly from animals or too thin.
 18. **Reminders are calendar events**: one Google link each, or both in one .ics file. After a change of times, a line says
     that the calendar still has the old ones (Momentum cannot change them).
 19. **One quiet message at the goal**, only while the Fasting page is open. No sound, no vibration.
+20. **The big button takes one tap**: a double tap does not start a fast and end it again.
 
 ## Sources
 
@@ -95,4 +99,4 @@ hours on, 5 kcal, 12:12 as "a night". No doctor has checked these texts.
 ## Later
 
 - Reminders of the Android app itself (its next version), and the goal's message while the page is closed.
-- Ending the fast from Meals when something is logged (Meals' side, with `endFastAt`).
+- Keeping the plan of earlier days, so that a changed plan does not judge them anew.

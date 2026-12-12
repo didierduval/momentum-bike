@@ -8,11 +8,11 @@
 import { activeSec, counted, doneSets, isStrength, kindOf, strengthDayKeys } from './activity.js';
 import { AI_PARTS } from './ai-settings.js';
 import { byDay, dayKey, keyStart, shiftDay } from './day.js';
-import { exerciseById } from './exercises.js';
+import { exerciseById, styleOfWorkout } from './exercises.js';
 import { fastHours, planHours, runningFast } from './fasting.js';
 import { sumFood } from './food.js';
 import { dayGoal } from './food-goal.js';
-import { ageOn } from './settings.js';
+import { ageOn, knownHeight } from './settings.js';
 import { dosesOn } from './supplements.js';
 import { goalReached, totalMl, waterGoal, workoutSecByDay } from './water.js';
 import { goalStatus, latestWeighIn, weightPace } from './weight.js';
@@ -34,8 +34,10 @@ export function areasOf(record) {
 /** One workout as the coach sees it: its kind, minutes and what can be counted. */
 function workoutLine(r) {
   const s = r.summary ?? {};
+  const kind = kindOf(r);
   return {
-    kind: kindOf(r), sport: ['walk', 'run', 'ride'].includes(r.outdoor?.sport) ? r.outdoor.sport : null, min: Math.max(1, Math.round(activeSec(r) / 60)),
+    kind: kind === 'strength' ? styleOfWorkout(r.strength?.workout) : kind,   // yoga, stretching and Pilates by their name
+    sport: ['walk', 'run', 'ride'].includes(r.outdoor?.sport) ? r.outdoor.sport : null, min: Math.max(1, Math.round(activeSec(r) / 60)),
     distanceM: isNum(s.distanceM) && s.distanceM > 0 && !isStrength(r) ? Math.round(s.distanceM) : null,
     avgHr: isNum(s.avgHr) && s.avgHr > 0 ? Math.round(s.avgHr) : null,
     sets: isStrength(r) ? doneSets(r) : null, areas: isStrength(r) ? areasOf(r) : [],
@@ -125,7 +127,7 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
     about: () => {
       const age = ageOn(p, now);
       const x = { age: isNum(age) ? age : null, sex: ['male', 'female'].includes(p.sex) ? p.sex : null,
-        heightCm: round(p.heightCm) };
+        heightCm: round(knownHeight(p)) };
       return Object.values(x).some((v) => v !== null) ? x : null;
     },
     goals: () => ({ weeklyMin: isNum(goals.weeklyMinutes) ? goals.weeklyMinutes : null,
@@ -151,5 +153,8 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
   return { todayKey, hour: new Date(now).getHours(), review, days, parts };
 }
 
-/** Is there anything logged to review at all? @param {ReturnType<typeof summarize>} s */
-export const hasLog = (s) => ['workouts', 'weight', 'food', 'water', 'fasting', 'supplements'].some((id) => s.parts[id] !== null);
+/** Is there anything in the seven days to review? Workouts of the weeks before and an older weigh-in are only for
+ * comparing. @param {ReturnType<typeof summarize>} s */
+export const hasLog = ({ parts }) => parts.workouts?.days.some((d) => d.items.length > 0) === true
+  || (parts.weight !== null && parts.weight.daysAgo <= DAYS)
+  || ['food', 'water', 'fasting', 'supplements'].some((id) => parts[id] !== null);

@@ -1749,13 +1749,19 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   tracker's own pure `clean(entry)` (js/core/health-logs.js `HEALTH_LOGS`: name, cloud kind, clean, length), oldest
   first, frozen, its object kept while it does not change (an add checks one entry, whatever the log's length); writes
   run one after the other and emit the log's own event `{ [name]: next, prev }`; `put`, `remove` (returns the entry: put it
-  back to undo), `update`, `restore`. A log of a newer format is shown and never written. **js/data/health-stores.js**
+  back to undo), `update`, `restore`. A log of a newer format is shown and never written. **What could not be read is never
+  written over**: when the read at start-up failed, the next change reads the log again first and is refused (`err.code
+  'unread'`, told as `loaded`) if that fails too; before, it would have replaced the whole log with the one new entry. The
+  weight log and the library (older than 4.0) follow the same rule now, and a session that could not read the settings
+  writes none. **js/data/health-stores.js**
   makes them all: `ctx.health.water`, `.food`, `.myfoods`, `.fasts`, `.supplements`, `.doses`, `.people`, `.heights`.
   Days are local days (js/core/day.js: keys 'YYYY-MM-DD', clock changes are one day). Settings: `settings.health.<tracker>`, one
   value each, checked by its tracker's import-free `<tracker>-settings.js`, and `settings.health.tiles` (Today's order
   and what is off). **Sync** (§12.3): an entry per doc, so two devices that log at the same time both keep their entries; the
-  backup carries `health` (a log without entries is left out) and Restore merges by id or replaces. The profile follows
-  the rider's own latest height (`profileHeightFromLog` on 'heights'), as its weight follows the latest weigh-in. Tests:
+  backup carries `health` (a log without entries is left out) and Restore merges by id or replaces, and then says that the
+  health logs go too. Changes that came from another device say `synced` in their event. The profile follows the rider's own
+  latest height (`profileHeightFromLog` on 'heights'), as its weight follows the latest weigh-in; the height before the first
+  one is kept in `settings.health.height.kept` and comes back when they are gone. Tests:
   tests/health-base-4-0.test.mjs, tests/cloud-sync.test.mjs. docs/health/README.md is the trackers' contract.
 - **D60 Under 18 (4.0).** The height tracker is for teenagers, so children's data and eyes come into the app. `isMinor(settings,
   now)` (js/core/health-age.js, the profile's date of birth, D54's `ageOn`): no calorie goal and no energy estimate (both
@@ -1763,7 +1769,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   1,560 kcal), no "lose weight" wording, no fasting plan longer than a night (12:12), no EFSA level for supplements, water
   by age, no AI (the providers ask for 18 or older), growth charts instead of adult BMI classes. For everyone: numbers inform
   and never scold, calorie goals have a floor, and a plain line sends to a doctor where health decides. Without a date of
-  birth the rider counts as an adult, but the AI asks. Momentum gives no medical advice.
+  birth the rider counts as an adult, but the AI asks. With only the year, 18 still counts as under 18 (`adultBmi`, the one
+  rule for all pages: the birthday may be to come) and the pages offer to give the date (`of18`). **Nothing is worked out
+  from a height nobody gave**: setup never asks for one, so the 175 cm of the defaults count only once the rider has typed or
+  saved a height (`profile.heightSet`, `knownHeight()`); until then BMI, energy and calorie goals ask for it. Momentum gives
+  no medical advice.
 - **D61 Today, five tabs, a map of every place (4.0).** The rider asked for a main page that leads to every category, the
   best grouping, everything within two to three taps. **Tabs** (js/app.js `TABS`): Today (`#/today`, the start page
   and where a bare or unknown address goes) · Train (`#/workouts`) · Nutrition (`#/food`; sub-tabs Food, Water,
@@ -1791,7 +1801,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   key is the kv record `ai`, the chat and the last reviews `aiCoach`: this device only — not in settings, the cloud, a backup,
   a log or an error. **What goes out** is js/core/ai-summary.js `summarize()`, numbers only (the trackers' own goals and
   sums, never a name, a date of birth, a place, or a word the rider typed), shown line by line in "What I send" with a
-  switch per part. **What comes back is data**: it must fit its schema and possible limits (js/core/ai-schemas.js), is shown
+  switch per part; up to four earlier questions and answers go along, and that page says so. **What comes back is data**: it must fit its schema and possible limits (js/core/ai-schemas.js), is shown
   as plain text, and nothing is saved from it without a tap. Workouts are made from the app's own exercises only
   (js/core/ai-workout.js). Adults only, a monthly limit from our own estimate of the cost, no medical advice. On localhost
   `?ai=mock` answers without a key (dev/ai-mock.js, not in the released app's list). docs/health/coach.md: every

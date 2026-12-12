@@ -48,6 +48,19 @@ What is due today, what you took, how regular you are and when a pack runs out. 
 10. **The calendar event does not name what you take.** Calendars are shared and show on a locked screen. As the events
     all say the same, a time that another event already covers gets no second one.
 11. **An exact time on a new supplement takes the place of the form's own "Morning"**, unless you chose a part yourself.
+12. **The tile's check never takes the wrong dose.** It takes the latest dose whose time has come; a missed one before it
+    stays missed, so one tap cannot double. A day's first dose can be taken up to 3 hours early, the next one an hour
+    early and only once the one before is answered. Until 3 at night it still means the evening before. When nothing is
+    ready it opens the page and says what comes next. A double tap takes one. *Else*: simply the first open dose of the
+    day; at noon that logs the forgotten morning pill as taken.
+13. **A dose is read the way you type it**: "1.000", "1,000" and "1 000" are a thousand, "0.025" and "0,5" are fractions,
+    with up to four decimals. A text that is no number is said, never dropped in silence.
+14. **The weight of a salt is not the weight of the mineral.** 50 mg of zinc gluconate hold about 7 mg of zinc, so a name
+    with a salt in it (gluconate, citrate, oxide…) is not added up. A mix ("Vitamin D3 + K2", "A–Z") is not either.
+15. **A dose that was taken stays on its day**, also when the supplement is put aside or gets new times later that day.
+16. **Earlier days say "not logged" and "I took it"**, not "still open" and "Take": the day is over.
+17. **A supplement that had ended and goes on again had nothing due in between.**
+18. **A new pack is added to the count**, which goes on from when you first counted.
 
 ## Sources
 

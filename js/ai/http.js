@@ -10,9 +10,12 @@ export class AiError extends Error {
   constructor(code, why = '', { status = 0, again = false, waitMs = null, simpler = false } = {}) {
     super(`AI: ${code}${why ? ` (${why})` : ''}${status ? ` ${status}` : ''}`);
     this.name = 'AiError';
-    Object.assign(this, { code, why, status, again, waitMs, simpler });
+    Object.assign(this, { code, why, status, again, waitMs, simpler, sent: false });
   }
 }
+
+/** A question whose connection broke after this long had arrived: the answer was being written, and costs. */
+const ARRIVED_MS = 2000;
 
 /** The wait before the second try: what the provider asks for, else about 1.5 s. Longer than this: no second try. */
 export const RETRY = Object.freeze({ baseMs: 1500, maxMs: 8000 });
@@ -42,7 +45,8 @@ async function bodyOf(res) {
 
 /**
  * Send a question and read its answer: `read(res, beat)` for a good response (beat(): more arrived, the time limit
- * starts again), `fail(status, body)` → AiError for a bad one.
+ * starts again), `fail(status, body)` → AiError for a bad one. An error says with `sent` that the question arrived and
+ * an answer was on its way (stopped, too slow, the connection lost): it costs like an answer.
  * @template T @param {{ url: string, headers: Record<string, string>, body: object }} req
  * @param {{ fetch: typeof fetch, signal?: AbortSignal, timeoutMs: number, read: (res: Response, beat: () => void) => Promise<T>,
  *   fail: (status: number, body: any) => AiError, wait?: typeof pause }} o @returns {Promise<T>}
@@ -59,22 +63,26 @@ export async function send(req, { fetch: go, signal, timeoutMs, read, fail, wait
     };
     const stop = () => own.abort();
     signal?.addEventListener('abort', stop, { once: true });
+    const since = Date.now();
+    let answering = false;
     let err;
     try {
       beat();
       const res = await go(req.url, { method: 'POST', headers: req.headers, body: JSON.stringify(req.body), signal: own.signal,
         cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+      answering = res.ok;
       if (res.ok) return await read(res, beat);
       err = fail(res.status, await bodyOf(res));
       err.waitMs = askedWait(res);
     } catch (e) {
       err = e instanceof AiError ? e : signal?.aborted ? new AiError('aborted')
         : new AiError('network', late ? 'timeout' : '');   // the original error stays out: it may name the request
+      if (err !== e) err.sent = answering || late || signal?.aborted === true || Date.now() - since > ARRIVED_MS;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
     }
-    if (signal?.aborted) throw new AiError('aborted');
+    if (signal?.aborted) throw Object.assign(new AiError('aborted'), { sent: err.sent });
     const ms = err.waitMs ?? RETRY.baseMs;
     if (!err.again || turn > 0 || ms > RETRY.maxMs) throw err;
     await wait(ms, signal);

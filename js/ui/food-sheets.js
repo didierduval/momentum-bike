@@ -10,7 +10,7 @@ import { dayKey, ofDay } from '../core/day.js';
 import { FOOD_LIMITS, MEALS, NUTRIENTS, copyEntries, foodOfMine, frequentFoods, kcalPer100, mealAsFood, mealAt, mealMoment,
   mealOf, nutritionOf, scaleNutrition, sumFood, unitsOfFood } from '../core/food.js';
 import { searchFoods } from '../core/food-search.js';
-import { endFastAt, fastHours, runningFast } from '../core/fasting.js';
+import { FORGOT_HOURS, endFastAt, fastHours, runningFast } from '../core/fasting.js';
 import { isMinor } from '../core/health-age.js';
 import { newEntryId } from '../core/log-entry.js';
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
@@ -45,10 +45,18 @@ export async function putFoods(ctx, list, said) {
   }
 }
 
-/** Copies a meal's entries to a day. @param {object} ctx @param {object[]} list @param {{ day: string }} o */
-export function copyMeal(ctx, list, { day }) {
-  const copies = copyEntries(list, { day, now: Date.now() });
-  return putFoods(ctx, copies, t('food.copied', { n: copies.length, meal: mealName(copies[0].meal), kcal: kcalText(sumFood(copies).kcal) }));
+let copying = false;
+
+/** Copies a meal's entries to a day, once: a second tap while it is saved does nothing. @param {object} ctx @param {object[]} list @param {{ day: string }} o */
+export async function copyMeal(ctx, list, { day }) {
+  if (copying) return false;
+  copying = true;
+  try {
+    const copies = copyEntries(list, { day, now: Date.now() });
+    return await putFoods(ctx, copies, t('food.copied', { n: copies.length, meal: mealName(copies[0].meal), kcal: kcalText(sumFood(copies).kcal) }));
+  } finally {
+    copying = false;
+  }
 }
 
 const entryOf = (food, { amount, unit, at, meal }) => ({ at, meal, name: food.name, amount: food.quick ? null : amount, unit,
@@ -83,17 +91,20 @@ function mealTime({ meal, at, now }) {
       if (!more.hidden) more.scrollIntoView({ block: 'nearest' });
     } }, icon('clock'), words, icon('chevron-down', 'food-when__chev'));
   say();
-  return { el: h('div', { class: 'food-when__box' }, row, more), meal: () => m, at: when.value };
+  return { el: h('div', { class: 'food-when__box' }, row, more), meal: () => m, at: when.value, future: when.future };
 }
 
-/** "You are fasting": ends the running fast with the food's time. Null when no fast runs then. @param {object} ctx @param {() => number} at */
+/**
+ * "You are fasting": ends the running fast with the food's time; a timer that was forgotten (over FORGOT_HOURS) is asked
+ * about on the fasting page instead. Null when no fast runs then. @param {object} ctx @param {() => number} at
+ */
 function fastingLine(ctx, at) {
   const run = runningFast(ctx.health.fasts.entries());
   if (!endFastAt(run, at())) return null;
   const el = h('div', { class: 'food-fast fam-fasting' }, icon('fasting'), h('span', null, t('food.fast.line')),
     h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'food-fast-end' }, onClick: async () => {
-      const ended = endFastAt(run, at());   // null: the food's time was set before the fast since
-      if (!ended) ctx.router.go('#/fasting?end=1');
+      const ended = endFastAt(run, at(), isMinor(ctx.settings, Date.now()));   // null: the food's time was set before the fast since
+      if (!ended || fastHours(ended, ended.end) > FORGOT_HOURS) ctx.router.go('#/fasting?end=1');
       else if (await putWithUndo(ctx, ctx.health.fasts, ended, t('food.fast.ended', { h: plain(fastHours(ended, ended.end), 1) }), { ic: 'fasting' })) el.remove();
     } }, t('food.fast.end')));
   return el;
@@ -184,8 +195,8 @@ export function openAmountSheet(ctx, { food, entry = null, day = dayKey(Date.now
       return;
     }
     const at = when.at();
-    if (at === null) {
-      err.show('wgt.sheet.noDate');
+    if (at === null || when.future()) {
+      err.show(at === null ? 'wgt.sheet.noDate' : 'trk.future');
       return;
     }
     busy = true;
@@ -259,8 +270,8 @@ export function openQuickSheet(ctx, { entry = null, day = dayKey(Date.now()), me
     const v = parseNumberText(kcal.input.value, limits).value;
     const at = when.at();
     if (busy) return;
-    if (v === null || at === null) {
-      err.show(v === null ? 'food.quick.need' : 'wgt.sheet.noDate');
+    if (v === null || at === null || when.future()) {
+      err.show(v === null ? 'food.quick.need' : at === null ? 'wgt.sheet.noDate' : 'trk.future');
       return;
     }
     busy = true;
@@ -302,8 +313,17 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   let adding = false;
   let close = null;
   const facts = foodFacts(ctx);
-  const moment = () => mealMoment({ day, meal: m, now: Date.now() });
+  // a sheet opened for today stays on today, also when it is left open past midnight
+  const today = day === dayKey(Date.now());
+  const theDay = () => (today ? dayKey(Date.now()) : day);
+  const moment = () => mealMoment({ day: theDay(), meal: m, now: Date.now() });
   const mine = () => ctx.health.myfoods.entries();
+  // what is eaten often is worked out once per meal: the list does not move under the finger after a "+"
+  const frequent = new Map();
+  const oftenAt = (x) => {
+    if (!frequent.has(x)) frequent.set(x, frequentFoods(ctx.health.food.entries(), { now: Date.now(), meal: x }));
+    return frequent.get(x);
+  };
 
   const results = h('div', { class: 'food-results' });
   const doneText = h('span');
@@ -315,8 +335,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   /** Every food the typed words are looked up in: eaten often, own, the list, packaged foods seen before. */
   const pool = () => {
     const sources = { list, mine: mine(), known: facts.known };
-    const often = frequentFoods(ctx.health.food.entries(), { now: Date.now(), meal: m })
-      .map((x) => ({ ...foodAgain(x.entry, sources), boost: 30 + Math.min(20, x.count * 2) }));
+    const often = oftenAt(m).map((x) => ({ ...foodAgain(x.entry, sources), boost: 30 + Math.min(20, x.count * 2) }));
     const key = (f) => (f.ref ? `${f.src}:${f.ref}` : `${f.name}:${f.unit}`);
     const seen = new Set(often.map(key));
     const rest = [...mine().slice().reverse().map((x) => ({ ...foodOfMine(x), boost: 40 })), ...list,
@@ -328,15 +347,20 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
 
   const draw = () => {
     if (!alive) return;
-    const sum = sumFood(mealOf(ctx.health.food.entries(), day, m));
+    const sum = sumFood(mealOf(ctx.health.food.entries(), theDay(), m));
     doneText.textContent = sum.kcal ? t('food.doneSum', { meal: mealName(m), kcal: kcalText(sum.kcal) }) : t('common.done');
     const { often, all } = pool();
     const q = query.trim();
     tools.hidden = q !== '';
     if (!q) {
-      const starters = STARTERS[m].map((id) => list.find((f) => f.ref === id)).filter(Boolean);
-      const shown = often.length ? often.slice(0, 20) : starters;
-      results.replaceChildren(h('h3', { class: 'overline' }, t(often.length ? 'food.often' : 'food.start')), rows(shown, 'often'), ...(setUpAi ? [setUpAi] : []));
+      // a short log is filled up with common foods
+      const known = new Set(often.map((f) => f.ref));
+      const starters = often.length >= STARTERS[m].length ? []
+        : STARTERS[m].filter((id) => !known.has(id)).map((id) => list.find((f) => f.ref === id)).filter(Boolean);
+      results.replaceChildren(...[
+        often.length > 0 && h('h3', { class: 'overline' }, t('food.often')), often.length > 0 && rows(often.slice(0, 20), 'often'),
+        starters.length > 0 && h('h3', { class: 'overline' }, t('food.start')), starters.length > 0 && rows(starters, 'start'),
+        setUpAi].filter(Boolean));
       return;
     }
     // what the search just found has its own heading; packaged foods of earlier searches are among the others
@@ -374,8 +398,8 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     draw();
   };
   /** Open this sheet again after another one: where it was, or ready for the next food when one was added. */
-  const back = (added = null) => openAddSheet(ctx, added ? { day, meal: dayKey(added.at) === day ? added.meal : m, lastAt: added.at }
-    : { day, meal: m, query, online: online?.state === 'busy' ? null : online, lastAt });
+  const back = (added = null) => openAddSheet(ctx, added ? { day: theDay(), meal: dayKey(added.at) === theDay() ? added.meal : m, lastAt: added.at }
+    : { day: theDay(), meal: m, query, online: online?.state === 'busy' ? null : online, lastAt });
   const add = async (food) => {
     if (adding) return;
     adding = true;
@@ -384,7 +408,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     if (x) lastAt = x.at;
   };
   // calories without a food have no amount to choose: a tap adds them again
-  const open = (food) => (food.quick ? add(food) : openAmountSheet(ctx, { food, day, meal: m, back }));
+  const open = (food) => (food.quick ? add(food) : openAmountSheet(ctx, { food, day: theDay(), meal: m, back }));
   const createOwn = async (name) => {
     const { openMyFoodSheet } = await import('./food-mine.js');
     openMyFoodSheet(ctx, { draft: { name }, back, onSaved: (my) => open(foodOfMine(my)) });
@@ -403,7 +427,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   });
   const tool = (ic, label, fk, onClick) => h('button', { class: 'food-tool', type: 'button', dataset: { fk }, onClick }, icon(ic), h('span', null, label));
   const tools = h('div', { class: 'food-tools' },
-    tool('flame', t('food.quick'), 'food-quick', () => openQuickSheet(ctx, { day, meal: m, back })),
+    tool('flame', t('food.quick'), 'food-quick', () => openQuickSheet(ctx, { day: theDay(), meal: m, back })),
     tool('edit', t('food.mine'), 'food-mine', async () => {
       const { openMyFoodsSheet } = await import('./food-mine.js');
       openMyFoodsSheet(ctx, { back, onPick: open });
@@ -424,7 +448,6 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
       openScanSheet(ctx, { back, onFood: open });
     } }, icon('barcode'));
   const offs = ['food', 'myfoods'].map((type) => ctx.events.on(type, draw));
-  const today = day === dayKey(Date.now());
   close = ctx.ui.sheet(h('div', { class: 'food-add fam-food' }, fastingLine(ctx, () => lastAt ?? moment()), seg.el,
     h('div', { class: 'food-search' }, h('span', { class: 'food-search__ic', 'aria-hidden': 'true' }, icon('search')), search, scan), tools, results),
   { title: today ? t('food.add') : t('food.addOn', { day: dayName(day, Date.now()) }), cls: 'food-sheet food-sheet--tall',

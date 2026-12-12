@@ -88,8 +88,8 @@ app's file list.
    eating and weight advice from a machine is no thing for a teenager.
 5. **The summary is made of numbers.** Age in years, sex, height, goals, and per tracker the sums and averages. Never the
    name, the date of birth, places, routes, or the names of foods, supplements and workouts. "What I send" shows the very
-   lines that go out, made by the same function. The last ten messages of the chat go along. What the rider types goes
-   as typed.
+   lines that go out, made by the same function. Up to four earlier questions with their answers go along, and that page
+   says so. What the rider types goes as typed. Yoga, stretching and Pilates go by their own name, not as strength.
 6. **Photos** are drawn anew at 1,200 px at most as JPEG, which leaves out the place and the camera's notes. If that
    fails, the photo is not sent.
 7. **An answer is data.** It must fit its schema and possible limits (no food above about 950 kcal per 100 g), else the
@@ -97,18 +97,23 @@ app's file list.
    answer can save, change or delete anything; it is shown as plain text.
 8. **No medical advice.** The instructions send questions about illness, medicine, pregnancy or eating disorders to a
    doctor, and "AI can be wrong. It is not medical advice." stands under the field at all times.
-9. **A monthly limit of $5 by default** (2, 5, 10, 20 or none), from our estimate, per device. A question stopped halfway
-   counts as a typical one. The firm limit is the one set at the service.
+9. **A monthly limit of $5 by default** (2, 5, 10, 20 or none), from our estimate, per device. A question that was stopped,
+   timed out or lost its connection halfway counts as a typical one, because the service was already writing. The firm
+   limit is the one set at the service.
 10. **The chat and the last reviews stay on this device** (kv `aiCoach`), not in the cloud or a backup. One tap clears the
     chat, with Undo. A question that failed goes back into the field.
 11. **The review covers the seven complete days before today,** so that a half day does not count as a bad one. It is
-    offered on Mondays and only ever made after a tap. With nothing logged, nothing is sent.
+    offered on Mondays and only ever made after a tap. With nothing logged in those seven days, nothing is sent: a workout
+    of the week before or an old weigh-in is not enough for a review.
 12. **The workout maker picks from the app's own exercises only.** The list is cut before the AI sees it: jumps go when
     the wish says so in English, French or German or the switch is on, and equipment the rider does not have when that
     switch is on. The answer passes the app's own check for workouts; an unknown exercise is dropped, and if more than
     half are unknown the whole answer is refused. The app then adds or takes rounds to come close to the asked minutes,
-    with at most six sets of an exercise. Weights and bands are never chosen by the AI.
-13. **One retry** after 429 or a server error, with a pause; a wait above 8 seconds is told to the rider instead.
+    with at most six sets of an exercise. Weights and bands are never chosen by the AI. The minutes are read from the wish
+    in numbers or words ("ten easy minutes", "1h30", "une demi-heure", "anderthalb Stunden"); of several, the longest counts,
+    5 to 120. With none named, the AI chooses. An answer that is no workout says so in its own words.
+13. **One retry** after 429 or a server error, with a pause; a wait above 8 seconds is told to the rider instead. Once words
+    of the answer are on the screen there is no retry, so nothing is paid twice behind the rider's back.
 
 ## Where the facts come from
 

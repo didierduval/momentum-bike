@@ -64,11 +64,21 @@ export function openAiSettings(ctx) {
     if (ctx.ai.ready()) test();
     else draw();
   };
+  /** A change of this device's AI record, or a toast that it was not saved (never the error: it could hold the record). */
+  const trying = async (change) => {
+    try {
+      await change();
+      return true;
+    } catch {
+      console.error('[coach] not saved');
+      ctx.ui.toast(t('err.generic'), { kind: 'error' });
+      return false;
+    }
+  };
   const remove = async (provider) => {
     ctrl?.abort();
     tested = null;
-    await ctx.ai.removeKey(provider);
-    ctx.ui.toast(t('ai.key.removed'), { icon: 'trash' });
+    if (await trying(() => ctx.ai.removeKey(provider))) ctx.ui.toast(t('ai.key.removed'), { icon: 'trash' });
     draw();
   };
 
@@ -111,7 +121,7 @@ export function openAiSettings(ctx) {
       options: AI_PROVIDERS.map((p) => ({ value: p, title: t(`ai.who.${p}`), sub: t(`ai.who.${p}.sub`) })),
       onPick: async (p) => { ctrl?.abort(); tested = null; problem = null; input.value = ''; await saveAi(ctx, { provider: p, model: null }); draw(); } });
     const adult = info.adult === 'yes' && ctx.settings.profile?.birthYear ? null : switchControl({ label: t('ai.adult'), checked: info.adult === 'yes',
-      onToggle: async (on) => { await ctx.ai.setAdult(on); draw(); } });
+      onToggle: async (on) => { await trying(() => ctx.ai.setAdult(on)); draw(); } });
     if (adult) adult.el.dataset.fk = 'ai-adult';
     box.replaceChildren(...[
       h('p', { class: 'sheet__lead' }, t('ai.set.lead')),

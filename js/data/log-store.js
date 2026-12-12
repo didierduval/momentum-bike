@@ -3,8 +3,9 @@
 // is checked by its tracker's own pure `clean(entry)` (null: dropped), keeps its identity while it does not change
 // (adding one entry checks one entry, whatever the log's length) and is frozen: change an entry by putting a new object
 // with its id. Writes run one after the other; each emits the log's own event, { [name]: next, prev } ('water', 'food'…).
-// A log saved by a newer Momentum is shown and never written (err.code 'readonly'). Cloud sync takes a log through
-// logSource(): a doc per entry, '<kind>:<id>'. Browser-free: tests pass a fake kv.
+// A log saved by a newer Momentum is shown and never written (err.code 'readonly'). A log that could not be read is
+// never written over: the next change reads it again first, and is refused when that fails too (err.code 'unread').
+// Cloud sync takes a log through logSource(): a doc per entry, '<kind>:<id>'. Browser-free: tests pass a fake kv.
 
 import { newEntryId } from '../core/log-entry.js';
 
@@ -75,6 +76,7 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
   const key = logKey(spec.name);
   const known = new WeakSet();
   let rec = readLog(spec, null, known);
+  let isRead = false;   // `rec` is what is stored; false until a read worked
   let chain = Promise.resolve();
   const queue = (job) => {
     const run = chain.then(job);
@@ -88,8 +90,22 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
       console.error(`[${spec.name}] event failed`, err);
     }
   };
-  /** Write the entries as the next record, then tell. */
-  const write = async (entries) => {
+  const reread = async () => {
+    rec = readLog(spec, await kv.get(key, null), known);
+    isRead = true;
+  };
+  /** Before a change: the log as stored, read now when the last read failed. Told as a load: nothing changed. */
+  const sure = async () => {
+    if (isRead) return;
+    try {
+      await reread();
+    } catch (err) {
+      throw Object.assign(new Error(`${spec.name}: not readable`, { cause: err }), { code: 'unread' });
+    }
+    tell({ [spec.name]: rec, prev: rec, loaded: true });
+  };
+  /** Write the entries as the next record, then tell (`more` goes with the event). */
+  const write = async (entries, more = {}) => {
     if (rec.readOnly === true) {
       throw Object.assign(new Error(`${spec.name}: saved by a newer Momentum`), { code: 'readonly' });
     }
@@ -97,7 +113,7 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
     await kv.set(key, { v: next.v, updatedAt: next.updatedAt, entries: [...next.entries] });
     const prev = rec;
     rec = next;
-    tell({ [spec.name]: next, prev });
+    tell({ [spec.name]: next, prev, ...more });
     return next;
   };
   const find = (id) => rec.entries.find((e) => e.id === id) ?? null;
@@ -113,8 +129,9 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
     /** Read the stored record (at start-up, after a restore or Delete all). */
     load: () => queue(async () => {
       const prev = rec;
+      isRead = false;
       try {
-        rec = readLog(spec, await kv.get(key, null), known);
+        await reread();
       } catch (err) {
         console.warn(`[${spec.name}] not readable`, err);
       }
@@ -126,6 +143,7 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
      * @returns {Promise<object>} the entry as stored; rejects with err.code 'invalid' when it does not pass `clean`
      */
     put: (entry) => queue(async () => {
+      await sure();
       const at = isNum(entry?.at) ? entry.at : now();
       const x = deepFreeze(spec.clean({ ...entry, at, id: entry?.id || newEntryId(spec.kind[0], at) }));
       if (!x) throw Object.assign(new Error(`${spec.name}: entry not valid`), { code: 'invalid' });
@@ -135,12 +153,19 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
     }),
     /** Remove an entry. @param {string} id @returns {Promise<object|null>} the removed entry (put it back to undo) */
     remove: (id) => queue(async () => {
+      await sure();
       const gone = find(id);
       if (gone) await write(rec.entries.filter((e) => e.id !== id));
       return gone;
     }),
-    /** Change the whole list at once. @param {(entries: object[]) => object[]} fn */
-    update: (fn) => queue(async () => write((await fn([...rec.entries])) ?? rec.entries)),
+    /**
+     * Change the whole list at once. @param {(entries: object[]) => object[]} fn
+     * @param {{ synced?: boolean }} [o] synced: another device's changes; the event says so
+     */
+    update: (fn, { synced = false } = {}) => queue(async () => {
+      await sure();
+      return write((await fn([...rec.entries])) ?? rec.entries, synced ? { synced: true } : {});
+    }),
     /**
      * A backup's record: 'replace' takes the file's entries, 'merge' adds the ids this phone does not have. Nothing
      * happens without entries in the file (merge), or with a newer format on either side.
@@ -148,6 +173,7 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
      */
     restore: (incoming, mode = 'merge') => queue(async () => {
       if (!isObj(incoming)) return null;
+      await sure();
       const file = readLog(spec, incoming, known);
       if (file.readOnly || rec.readOnly) return null;
       if (mode === 'replace') return write(file.entries);
@@ -181,7 +207,7 @@ export function logSource(store, spec) {
         if (entry && entry.id === row.id) byId.set(row.id, entry);
       }
       return [...byId.values()];
-    }),
+    }, { synced: true }),
     locked: () => store.get()?.readOnly === true,
     empty: readLog(spec, null),
   };

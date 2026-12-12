@@ -29,7 +29,8 @@ export function openReviews(ctx, { start = false, onSettings }) {
   const box = h('div', { class: 'ai-reviews' });
   const foot = h('div', { class: 'ai-maker__foot' });
   const state = { ctrl: null, err: null, empty: false };
-  const remember = (change) => ctx.ai.remember(change).then(() => ctx.events.emit('ai', {})).catch(() => ctx.ui.toast(t('err.generic'), { kind: 'error' }));
+  const remember = (change) => ctx.ai.remember(change).then(() => { ctx.events.emit('ai', {}); return true; })
+    .catch(() => { ctx.ui.toast(t('err.generic'), { kind: 'error' }); return false; });
 
   const make = async () => {
     const ctrl = new AbortController();
@@ -50,7 +51,7 @@ export function openReviews(ctx, { start = false, onSettings }) {
     draw();
   };
   const drop = async (r) => {
-    await remember((m) => ({ reviews: m.reviews.filter((x) => x.at !== r.at) }));
+    if (!await remember((m) => ({ reviews: m.reviews.filter((x) => x.at !== r.at) }))) return;
     draw();
     ctx.ui.toast(t('ai.rev.removed'), { icon: 'trash', action: { label: t('common.undo'), onClick: async () => {
       await remember((m) => ({ reviews: [...m.reviews, r] }));

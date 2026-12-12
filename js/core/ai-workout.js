@@ -14,27 +14,49 @@ const FORMATS = Object.freeze(['circuit', 'sets', 'superset']);
 /** Exercises with a jump or a run on the spot in them. */
 export const JUMPING = Object.freeze(['jumping-jack', 'high-knees', 'burpee', 'jump-squat']);
 
+// (?<!\p{L}) and (?!\p{L}): the ends of a word also next to an accent, which \b does not know
 const NO_JUMP_RE = [
-  /\b(no|without|don'?t want( any| to)?|low[- ]impact|avoid|zero)\b[^.,;!?]{0,24}\b(jump|jumps|jumping|impact|hop|hops|hopping)\b/i,
-  /\blow[- ]impact\b|\bneighbou?rs?\b/i,
-  /\b(sans|pas de|aucun|éviter?)\b[^.,;!?]{0,20}\b(saut|sauts|sauter|impact|impacts)\b|\bvoisins?\b/i,
-  /\b(ohne|kein|keine|keinen|nicht)\b[^.,;!?]{0,20}\b(sprung|sprünge|springen|hüpfen|stöße)|\bgelenkschonend|\bnachbarn\b/i,
+  /(?<!\p{L})(no|not|without|don['’]?t|avoid|zero)(?!\p{L})[^.,;!?]{0,24}(?<!\p{L})(jump\p{L}*|impact|hop|hops|hopping)(?!\p{L})/iu,
+  /(?<!\p{L})low[- ]impact(?!\p{L})|(?<!\p{L})neighbou?rs?(?!\p{L})/iu,
+  /(?<!\p{L})(sans|pas|aucuns?|évit\p{L}*)(?!\p{L})[^.,;!?]{0,20}(?<!\p{L})(saut\p{L}*|impacts?)(?!\p{L})|(?<!\p{L})voisine?s?(?!\p{L})/iu,
+  /(?<!\p{L})(ohne|keine?n?|nicht)(?!\p{L})[^.,;!?]{0,20}(?<!\p{L})(sprung|sprünge|springen|hüpf\p{L}*|stöße)|(?<!\p{L})gelenkschonend|(?<!\p{L})nachbarn(?!\p{L})/iu,
 ];
 
 /** Does a wish rule out jumping, in English, French or German? @param {string} text */
 export const wantsNoJumps = (text) => NO_JUMP_RE.some((re) => re.test(String(text ?? '')));
 
+// numbers as people write a length in words (the hours apart: "two hours", "deux heures", "zwei Stunden")
+const IN_WORDS = Object.freeze({ five: 5, ten: 10, fifteen: 15, twenty: 20, 'twenty-five': 25, thirty: 30, forty: 40, 'forty-five': 45,
+  fifty: 50, sixty: 60, ninety: 90, two: 2, cinq: 5, dix: 10, quinze: 15, vingt: 20, 'vingt-cinq': 25, trente: 30, quarante: 40,
+  'quarante-cinq': 45, cinquante: 50, soixante: 60, deux: 2, fünf: 5, zehn: 10, fünfzehn: 15, zwanzig: 20, fünfundzwanzig: 25,
+  dreißig: 30, dreissig: 30, vierzig: 40, fünfundvierzig: 45, fünfzig: 50, sechzig: 60, neunzig: 90, zwei: 2 });
+const IN_WORDS_RE = new RegExp(`(?<![\\p{L}-])(${Object.keys(IN_WORDS).sort((a, b) => b.length - a.length).join('|')})(?=-?(?:min|hour)|(?![\\p{L}-]))`, 'gu');
+// the fixed ones, before a plain "hour" is looked for
+const SPANS = Object.freeze([
+  [/hour and a half|heure et demie|anderthalb stunden?|eineinhalb stunden?/u, 90],
+  [/three[- ]quarters of an hour|trois quarts d['’]heure|dreiviertelstunde|drei viertelstunden/u, 45],
+  [/half[- ](an )?hour|demi[- ]heure|halbe[nr]? stunde|halbstündig/u, 30],
+  [/quarter (of an )?hour|quart d['’]heure|viertelstunde/u, 15],
+]);
+// "1 h", "2 hours", "1h30", "1,5 Stunden"; more than 3 is a time of day
+const HOURS_RE = /(?<![\d.,])([1-3])(?:[.,](\d))?\s*-?(?:h(?!\p{L})|hrs?(?!\p{L})|hours?(?!\p{L})|heures?(?!\p{L})|std\.?(?!\p{L})|stunden?(?!\p{L}))(?:\s*(?:and|et|und)?\s*([0-5]\d)(?!\d))?/u;
+const ONE_HOUR_RE = /(?<!\p{L})(an|one)[- ]hour(?!\p{L})|(?<!\p{L})une heure(?!\p{L})|(?<!\p{L})einer? stunde(?!\p{L})/u;
+// "20 minutes", "10 easy minutes", "20-minütig", "15'"
+const MINUTES_RE = /(?<![\d.,])(\d{1,3})(?:\s*[-\u2010-\u2015]?\s*(?:\p{L}+\s+)?min(?:s|utes?|uten|ütig\p{L}*)?(?!\p{L})|['’′](?!\p{L}))/gu;
+
 /**
- * The minutes a wish names ("20 minutes", "une demi-heure", "eine Viertelstunde"), or null.
+ * The minutes a wish names, 5 to 120 ("20 minutes", "ten easy minutes", "1h30", "une demi-heure", "eine Viertelstunde"),
+ * or null. With several, the longest: the others are a rest, a hold or a warm-up.
  * @param {string} text
  */
 export function askedMinutes(text) {
-  const s = String(text ?? '').toLowerCase();
-  const m = /(\d{1,3})\s*[-\u2010-\u2015]?\s*(min\b|mins\b|minute|minuten|minütig|')/.exec(s);
-  if (m) return Math.min(120, Math.max(5, Number(m[1])));
-  if (/half[- ](an )?hour|demi[- ]heure|halbe[nr]? stunde|halbstündig/.test(s)) return 30;
-  if (/quarter (of an )?hour|quart d['’]heure|viertelstunde/.test(s)) return 15;
-  return /\b(an|one|1)[- ]hour\b|\b(une|1) ?h(eure)?\b|\b(eine|1) stunde\b/.test(s) ? 60 : null;
+  const s = String(text ?? '').toLowerCase().replace(IN_WORDS_RE, (w) => String(IN_WORDS[w]));
+  const span = SPANS.find(([re]) => re.test(s));
+  const hour = HOURS_RE.exec(s);
+  const all = [...[...s.matchAll(MINUTES_RE)].map((m) => Number(m[1])).filter((n) => n >= 5), span?.[1] ?? 0,
+    hour ? Number(hour[1]) * 60 + Number(hour[2] ?? 0) * 6 + Number(hour[3] ?? 0) : 0, !span && ONE_HOUR_RE.test(s) ? 60 : 0];
+  const most = Math.max(...all);
+  return most > 0 ? Math.min(120, Math.max(5, most)) : null;
 }
 
 /** The exercises on offer. @param {{ fits?: (x: object) => boolean, noJumps?: boolean }} [o] */

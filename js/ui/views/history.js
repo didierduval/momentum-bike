@@ -24,7 +24,7 @@ import { settingsButton } from '../page-head.js';   // 4.0 (D61)
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
-import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
+import { replaceWarnKey, restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
@@ -1286,7 +1286,7 @@ class HistoryView {
     const n = backup.rides.length;
     const buttons = ['merge', 'replace'].map((m) => h('button', { class: 'seg__btn', type: 'button',
       'aria-pressed': String(m === mode), onClick: () => { mode = m; sync(); } }, t(`restore.${m}`)));
-    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'), t('restore.replaceWarn'));
+    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'), t(replaceWarnKey(backup)));
     const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('restore.go'));
     const sync = () => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(['merge', 'replace'][i] === mode)));

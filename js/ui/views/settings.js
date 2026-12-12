@@ -27,7 +27,7 @@ import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, l
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
   ACCENT_KEY, AUTO_START_MODES, LIMITS, OPTIONS, THEME_KEY, autoStartPlan, effectiveFtp, effectiveHrZoneMethod,
-  effectiveMaxHr, maxHrSource, ageOn, mergeSettings,
+  effectiveMaxHr, knownHeight, maxHrSource, ageOn, mergeSettings,
 } from '../../core/settings.js';
 import { autoStartLine } from '../auto-start.js';   // 3.14.1 (D56): Bike rides › Start automatically when I pedal
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
@@ -560,6 +560,13 @@ export function restoreToastKey({ restored, hadSettings }) {
   if (!hadSettings) return 'restore.done';
   return restored ? 'restore.doneSettings' : 'restore.doneKept';
 }
+
+/**
+ * What "Replace" deletes first, in words: the health logs too when the file brings its own (4.0: one from before them
+ * leaves this phone's as they are). Shared by Settings and History › Restore.
+ * @param {{ health?: object|null, weights?: object|null }} backup parseBackup()'s
+ */
+export const replaceWarnKey = (backup) => (backup?.health || backup?.weights ? 'restore.replaceWarn.health' : 'restore.replaceWarn');
 
 /**
  * Settings to apply after a restore that brings settings back (shouldRestoreSettings): the backup's settings,
@@ -1108,7 +1115,12 @@ function createSettings(root, ctx, params, deps) {
       saver.cancel();
       spec.clear.onClear();
       closeSheet?.();
-    } }, spec.clear.label) : null;
+    } }, spec.clear.label) : spec.confirm ? h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'stepper-save' },
+      onClick: () => {
+        stepper.commit();
+        saver.push(stepper.value);   // saved when the sheet closes, also unchanged
+        closeSheet?.();
+      } }, icon('check'), t('common.save')) : null;
     openSheet(content, {
       title: spec.title, actions, initialFocus: stepper.valueEl,
       onClose: () => {
@@ -1173,7 +1185,8 @@ function createSettings(root, ctx, params, deps) {
       : {};
     openStepperSheet({
       title: t('set.you.height'), lead: t('set.you.height.help'), ...v, ...feet,
-      onSave: (val) => save({ profile: { heightCm: heightFromView(val, units) } }),
+      onSave: (val) => save({ profile: { heightCm: heightFromView(val, units), heightSet: true } }),
+      confirm: knownHeight(S().profile) === null,   // 4.0: nobody gave it yet — the height shown may well be right
     });
   };
 
@@ -1896,7 +1909,7 @@ function createSettings(root, ctx, params, deps) {
   const openRestoreSheet = (text, checked) => {
     const n = checked.rides.length;
     let mode = 'merge';
-    const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'), t('restore.replaceWarn'));
+    const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'), t(replaceWarnKey(checked)));
     const seg = segControl({ label: t('hist.restore'), value: mode,
       options: [{ value: 'merge', label: t('restore.merge') }, { value: 'replace', label: t('restore.replace') }],
       onPick: (v) => {
@@ -2307,7 +2320,7 @@ function createSettings(root, ctx, params, deps) {
     weight: () => navRow({ onClick: openWeightSheet, render: () => ({ title: t('set.you.weight'),
       sub: t('set.you.weight.help'), value: weightText(S().profile.weightKg, units()) }) }),
     height: () => navRow({ onClick: openHeightSheet, render: () => ({ title: t('set.you.height'),
-      sub: t('set.you.height.help'), value: heightText(S().profile.heightCm, units()) }) }),
+      sub: t('set.you.height.help'), value: knownHeight(S().profile) === null ? t('common.notSet') : heightText(S().profile.heightCm, units()) }) }),
     age: () => navRow({ onClick: openAgeSheet, render: () => {   // D54: the date of birth, its age in the note
       const age = ageOn(S().profile, Date.now());
       return { title: t('set.you.born'), sub: t('set.you.born.help'), value: birthValueText(S().profile),

@@ -34,13 +34,15 @@ What you drank today against a goal that fits you, one tap per glass.
    from food [3] that is 27 and 29 ml of drinks per kg. 30 is our rounding, not an EFSA number. *Else*: the same 2 l for
    all, which fits a light and a heavy rider badly.
 3. **Under 18 the goal comes from the age**, not the weight: EFSA's intake for the age [1] less the fifth from food. The
-   age alone gives 1300 ml (4–8 years), 1600 ml (9–13), 1800 ml (14–17); knowing the sex makes it finer.
+   age alone gives 1300 ml (4–8 years), 1600 ml (9–13), 1800 ml (14–17); knowing the sex makes it finer. A goal of their
+   own stops at 3 l, where the page starts to say that it is a lot.
 4. **Workouts add 500 ml an hour** on their own line, at most 1.5 l a day (1 l under 18), and never push a goal past
    4 l (3 l). *Why*: the American College of Sports Medicine names 0.4–0.8 l an hour as a starting point [4]; we took the
    lower half, as most sessions here are short. It also applies to a goal of your own; one switch turns it off.
 5. **A gentle note, never a block**: above 4 l in a day (3 l under 18), or above 1 l within an hour, today only. *Why*:
    healthy kidneys clear about 0.7–1 l an hour [1]. EFSA sets no daily maximum: the 4 l are ours, next to the highest
-   usual intake of men (95 % drink less than 4.0 l, food included) [1].
+   usual intake of men (95 % drink less than 4.0 l, food included) [1]. From then on the page no longer says how much is
+   "left" of a higher goal.
 6. **Past days are judged by today's goal** plus their own workouts. *Why*: no second history to keep. *Else*: store each
    day's goal. A changed goal therefore also recolours old bars.
 7. **The average counts only days with something logged.** A forgotten day is not a day without water.
@@ -49,6 +51,9 @@ What you drank today against a goal that fits you, one tap per glass.
 9. **Ounces start with round ounces** (8, 6, 16 fl oz), not with converted millilitres.
 10. **Reminders are calendar events**: one file holds all times; Google Calendar takes one event per link, so there is a
     button per time. The sheet says that the phone app's own reminders come with its next version.
+11. **A goal is reached within 20 ml.** *Why*: amounts in ounces are rounded, so 64 of 64 oz could miss it by a few ml.
+    The ring, the bars, the streak, the week in Progress and the coach all use this one rule.
+12. **A drink cannot be logged for a day to come.** Add one to an earlier day as often as you like.
 
 ## Sources
 

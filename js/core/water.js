@@ -6,7 +6,7 @@ import { activeSec, counted } from './activity.js';
 import { byDay, dayKey, dayStreak } from './day.js';
 import { entryBase } from './log-entry.js';
 import { ageOn } from './settings.js';
-import { ADULT_AGE } from './weight.js';
+import { adultBmi } from './weight.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const to50 = (ml) => Math.round(ml / 50) * 50;
@@ -68,7 +68,7 @@ export function goalParts(settings, { now = null, sec = 0 } = {}) {
   const w = settings?.health?.water;
   const p = settings?.profile;
   const age = isNum(now) ? ageOn(p, now) : null;
-  const minor = age !== null && age < ADULT_AGE;
+  const minor = age !== null && !adultBmi(p, now);
   const kg = isNum(p?.weightKg) ? p.weightKg : 70;
   const own = isNum(w?.goalMl);
   const from = own ? 'own' : minor ? 'age' : 'weight';

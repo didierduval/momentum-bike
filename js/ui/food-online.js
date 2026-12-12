@@ -98,8 +98,8 @@ export function createFoodFacts({ kv, fetchFn = (...a) => globalThis.fetch(...a)
     async search(words, { lang = 'en', signal } = {}) {
       await load();
       const key = `${lang}:${fold(words)}`;
-      const had = searches.get(key)?.map((c) => foods.get(c)).filter(Boolean);
-      if (had?.length) return had;
+      const had = searches.get(key)?.map((c) => foods.get(c)) ?? [];
+      if (had.length && had.every(Boolean)) return had;   // all still kept: fewer would look like the whole answer
       if (!online()) throw fail('offline');
       ration('search');
       let json;

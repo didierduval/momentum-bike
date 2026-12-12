@@ -57,6 +57,7 @@ export const DEFAULT_SETTINGS = deepFreeze({
     // weight control (D54): the date of birth 'YYYY-MM-DD' (null: only the year is known, or nothing; a 1.x–3.x
     // birthYear is never given a day), and the everyday activity behind the daily energy estimate
     birthDate: null, lifestyle: 'sit',
+    heightSet: false,   // 4.0 (D60): the rider gave the height; setup never asks for it, so the default says nothing
   },
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null },
@@ -285,6 +286,7 @@ function buildProfile(p, nowYear) {
     name: cleanName(p.name),
     weightKg: clampOr(p.weightKg, LIMITS.weightKg, D.weightKg),
     heightCm: clampOr(p.heightCm, LIMITS.heightCm, D.heightCm),
+    heightSet: bool(p.heightSet, D.heightSet),
     // D54: a date of birth sets the year; without one the year stands alone (never given a day)
     birthYear: birthDate ? Number(birthDate.slice(0, 4)) : intOrNull(p.birthYear, years),
     birthDate,
@@ -775,6 +777,18 @@ export function ageOn(profile, when = Date.now()) {
   const before = m < born.m || (m === born.m && at.getDate() < born.d);
   const age = at.getFullYear() - born.y - (before ? 1 : 0);
   return age >= 0 ? age : null;
+}
+
+/**
+ * The rider's height in cm, or null while nobody gave it (4.0, D60): setup does not ask for a height, so the default
+ * counts only once the rider has set it (`heightSet`). BMI, energy and calorie goals are never worked out from a guess.
+ * @param {object|null|undefined} profile settings.profile
+ * @returns {number|null}
+ */
+export function knownHeight(profile) {
+  const p = asObject(profile);
+  if (!isNum(p.heightCm)) return null;
+  return p.heightSet === true || p.heightCm !== DEFAULT_SETTINGS.profile.heightCm ? p.heightCm : null;
 }
 
 /**

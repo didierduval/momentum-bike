@@ -3,6 +3,7 @@
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
+import { EARLIER_ASKED } from '../core/ai-chat.js';
 import { AI_PARTS } from '../core/ai-settings.js';
 import { switchControl } from './controls.js';
 import { linesOf, logSummary, saveAi } from './ai-parts.js';
@@ -30,7 +31,7 @@ export async function openSendSheet(ctx) {
   };
   draw();
   ctx.ui.sheet([
-    h('p', { class: 'sheet__lead' }, t('ai.send.lead', { who: t(`ai.who.${ctx.ai.info().provider}`) })),
+    h('p', { class: 'sheet__lead' }, t('ai.send.lead', { who: t(`ai.who.${ctx.ai.info().provider}`), n: EARLIER_ASKED })),
     h('p', { class: 'ai-sent__day' }, full.head), list,
     h('p', { class: 'dq' }, icon('shield'), h('span', null, t('ai.send.never'))),
   ], { title: t('ai.send.title'), cls: 'sheet--ai' });

@@ -3,7 +3,8 @@
 // Delete all); get() is that validated copy, read-only; update(fn) is a serialized read-modify-write — the stored
 // record read again, fn(copy) returns the next record (or changes the copy), which is validated, stamped (v, updatedAt),
 // written, then emitted as 'weights' { weights, prev } (js/app.js then sets the profile weight from the latest
-// weigh-in). A log saved by a newer Momentum is never written (err.code 'readonly'). Cloud sync (3.10) takes this
+// weigh-in). A log saved by a newer Momentum is never written (err.code 'readonly'), nor one that cannot be read just
+// now (4.0: err.code 'unread'), so a failed read never costs the log. Cloud sync (3.10) takes this
 // store through weightSource() below (3.11): its entries sync one by one by id. Browser-free: tests pass a fake kv.
 
 import { WEIGHT_KV, WEIGHT_VERSION, cleanEntry, restoredWeights, validateWeights } from '../core/weight.js';
@@ -22,18 +23,19 @@ export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) 
     return run;
   };
   const reread = async () => {
-    try {
-      rec = validateWeights(await kv.get(WEIGHT_KV, null));
-    } catch (err) {
-      console.warn('[weights] not readable', err);
-    }
+    rec = validateWeights(await kv.get(WEIGHT_KV, null));
     return rec;
   };
   return {
     get: () => rec,
     load: () => queue(async () => {
       const prev = rec;
-      const next = await reread();
+      try {
+        await reread();
+      } catch (err) {
+        console.warn('[weights] not readable', err);
+      }
+      const next = rec;
       if (next !== prev) {
         try {
           emit('weights', { weights: next, prev, loaded: true });   // a load, not a change (Health Connect: 3.12)
@@ -44,7 +46,11 @@ export function createWeightStore({ kv, emit = () => {}, now = Date.now } = {}) 
       return next;
     }),
     update: (fn) => queue(async () => {
-      await reread();
+      try {
+        await reread();
+      } catch (err) {
+        throw Object.assign(new Error('the weight log is not readable', { cause: err }), { code: 'unread' });
+      }
       if (rec.readOnly === true) throw Object.assign(new Error('the weight log was saved by a newer Momentum'),
         { code: 'readonly' });
       const draft = structuredClone(rec);

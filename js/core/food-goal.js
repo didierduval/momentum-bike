@@ -1,11 +1,13 @@
 // The calorie goal of a day and what it means in protein, carbs and fat (4.0, docs/health/food.md names every source):
 // resting energy (Mifflin–St Jeor) × everyday life, the day's workouts on top, less or more for the weight goal — never
 // faster than the weight page's safe pace, never under a floor. Under 18 there is no goal: the formula is made for adults
-// and asks too little of a body that grows (ARCHITECTURE §10 D60). Pure: `now` is given.
+// and asks too little of a body that grows (ARCHITECTURE §10 D60). Nothing is worked out from a height nobody gave. Pure:
+// `now` is given.
 
 import { isDemo } from './activity.js';
 import { dayKey } from './day.js';
 import { isMinor } from './health-age.js';
+import { ageOn, knownHeight } from './settings.js';
 import { KCAL_PER_KG, energyEstimate, goalStatus, healthyRange, latestWeighIn } from './weight.js';
 
 /** The lowest goal the app gives, kcal a day: women; men and when the sex is not given (docs/health/README.md §5). */
@@ -36,13 +38,16 @@ export function workoutKcalOn(records, day) {
 /**
  * What the weight goal takes off (negative) or adds, kcal a day, and why it is less than asked:
  * 'held' (faster than the safe pace or than GAP_MAX), 'under' (the goal is under a healthy weight), 'late' (its date has
- * passed), null. @param {object} settings @param {object|null} weights the weight log @param {number} now
+ * passed), null. A goal that was passed — lighter than a weight to lose to, heavier than one to gain — is reached: it
+ * never turns round. @param {object} settings @param {object|null} weights the weight log @param {number} now
  */
 export function weightGap(settings, weights, now) {
   const st = goalStatus(settings?.goals?.weight, weights, now);
   if (!st || st.dir === 'reached') return { kcal: 0, dir: st?.dir ?? null, why: null };
+  const asked = st.fromKg - st.kg;   // > 0: the goal was set to lose, < 0: to gain
+  if ((asked > 0 && st.dir === 'gain') || (asked < 0 && st.dir === 'lose')) return { kcal: 0, dir: 'reached', why: null };
   if (st.late || st.perWeek === null) return { kcal: 0, dir: st.dir, why: 'late' };
-  const low = healthyRange(settings.profile?.heightCm)?.minKg ?? null;
+  const low = healthyRange(knownHeight(settings.profile))?.minKg ?? null;
   if (st.dir === 'lose' && low !== null && st.kg < low) return { kcal: 0, dir: st.dir, why: 'under' };
   const safe = (Math.min(st.perWeek, st.safeKg) * KCAL_PER_KG) / 7;
   const kcal = Math.min(safe, GAP_MAX[st.dir]);
@@ -51,11 +56,13 @@ export function weightGap(settings, weights, now) {
 
 /**
  * The calorie goal of a day.
- * kind: 'own' (the rider's number), 'worked' (worked out) or 'none' (kcal null: the age is missing, or `minor`).
+ * kind: 'own' (the rider's number), 'worked' (worked out) or 'none' (kcal null: `missing` says what the rider has not
+ * told yet — 'born', 'height' —, or `minor`).
  * @param {{ settings: object, weights?: object|null, records?: object[], now: number, day?: string }} o
  * @returns {{ kind: 'own'|'worked'|'none', kcal: number|null, base: number|null, rest: number|null, everyday: number|null,
  *   workouts: number, gap: { kcal: number, dir: string|null, why: string|null }, floor: number, floored: boolean,
- *   kg: number|null, minor: boolean, losing: boolean }} base: the goal without the day's workouts
+ *   kg: number|null, minor: boolean, losing: boolean, missing: ('born'|'height')[] }} base: the goal without the day's
+ *   workouts
  */
 export function dayGoal({ settings, weights = null, records = [], now, day = dayKey(now) }) {
   const food = settings?.health?.food ?? {};
@@ -68,7 +75,8 @@ export function dayGoal({ settings, weights = null, records = [], now, day = day
   const everyday = est ? Math.round(est.everyday) : null;
   const gap = food.weightGoal === false ? { kcal: 0, dir: null, why: null } : weightGap(settings, weights, now);
   const out = { kind: 'none', kcal: null, base: null, rest, everyday, workouts: 0, gap, floor, floored: false, kg, minor,
-    losing: gap.dir === 'lose' && gap.kcal < 0 };
+    losing: gap.dir === 'lose' && gap.kcal < 0,
+    missing: [ageOn(profile, now) === null && 'born', knownHeight(profile) === null && 'height'].filter(Boolean) };
   if (minor) return { ...out, rest: null, everyday: null, gap: { kcal: 0, dir: null, why: null }, losing: false };
   if (isNum(food.goalKcal)) {
     const kcal = Math.max(floor, food.goalKcal);
@@ -94,7 +102,7 @@ export const proteinPerKg = (food, goal) => food?.proteinPerKg
 export function macroTargets({ goal, settings }) {
   if (!isNum(goal?.kcal) || !isNum(goal.kg)) return null;
   const food = settings?.health?.food ?? {};
-  const m = (settings?.profile?.heightCm ?? 0) / 100;
+  const m = (knownHeight(settings?.profile) ?? 0) / 100;
   const kg = m > 0 ? Math.min(goal.kg, 30 * m * m) : goal.kg;
   const perKg = proteinPerKg(food, goal);
   const fatPct = food.fatPct ?? 30;

@@ -5,9 +5,10 @@
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DASH, DATE_LOCALE, decimal, fmtDate, fmtSigned, isNum } from '../core/format.js';
-import { HEIGHT_LIMITS, ME, ageParts, heightsOf, isGrowing, nextMeasureDay, oddHeight, personOf } from '../core/height.js';
+import { HEIGHT_LIMITS, ME, PEOPLE_MAX, ageParts, farFromProfile, heightsOf, isGrowing, nextMeasureDay, oddHeight,
+  personOf } from '../core/height.js';
 import { PARENT_CM } from '../core/height-settings.js';
-import { LIMITS, parseIsoDate } from '../core/settings.js';
+import { LIMITS, knownHeight, parseIsoDate } from '../core/settings.js';
 import { ICS_MIME, appUrl, entryEvent, googleEventUrl, icsEvents } from '../core/calendar.js';
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
 import { putWithUndo, saveFailed, whenField } from './tracker-parts.js';
@@ -125,20 +126,9 @@ const textButton = (label, fk, onClick, { ic = null, danger = false } = {}) => h
 
 // ---- a height ------------------------------------------------------------------------------------------------------
 
-/** The heights' store whose Undo of the rider's only own height also gives the profile its height back. */
-function heightsWithProfile(ctx) {
-  const store = ctx.health.heights;
-  const profileCm = ctx.settings.profile?.heightCm ?? null;
-  return { find: store.find, put: store.put, remove: async (id) => {
-    const gone = await store.remove(id);
-    if (gone?.who === ME && isNum(profileCm) && !heightsOf(store.entries(), ME).length) await ctx.saveSettings({ profile: { heightCm: profileCm } });
-    return gone;
-  } };
-}
-
 /**
  * Add or change a height: who, the height, the day and the time, how to measure well. A height that does not fit the last
- * one is asked back once; Save then keeps it.
+ * one (the rider's first: the profile's) is asked back once; Save then keeps it.
  * @param {object} ctx @param {{ entry?: object|null, who?: string|null, now?: number }} [o]
  */
 export function openHeightSheet(ctx, { entry = null, who = null, now = Date.now() } = {}) {
@@ -191,22 +181,23 @@ export function openHeightSheet(ctx, { entry = null, who = null, now = Date.now(
       err.show('height.sheet.nothing');
       return;
     }
-    if (at === null || (person.birthDate && !ageParts(person.birthDate, at))) {
-      err.show(at === null ? 'wgt.sheet.noDate' : 'height.sheet.beforeBirth');
+    if (at === null || when.future() || (person.birthDate && !ageParts(person.birthDate, at))) {
+      err.show(at === null ? 'wgt.sheet.noDate' : when.future() ? 'trk.future' : 'height.sheet.beforeBirth');
       return;
     }
-    const odd = asked ? null : oddHeight(others(), person, { at, cm });
+    const known = person.me && !others().length ? knownHeight(ctx.settings.profile) : null;
+    const odd = asked ? null : farFromProfile(person, { at, cm }, known) ? { kind: 'profile' } : oddHeight(others(), person, { at, cm });
     if (odd) {
       asked = true;
-      ask.lastChild.textContent = odd.kind === 'age' ? t('height.ask.age', { height: heightText(cm, units) })
-        : t(`height.ask.${odd.kind}`, { diff: changeText(odd.cm, units).replace(/^\+/, ''), height: heightText(odd.than.cm, units),
+      ask.lastChild.textContent = odd.kind === 'profile' ? t('height.ask.profile', { height: heightText(cm, units), was: heightText(known, units) })
+        : odd.kind === 'age' ? t('height.ask.age', { height: heightText(cm, units) }) : t(`height.ask.${odd.kind}`, { diff: changeText(odd.cm, units).replace(/^\+/, ''), height: heightText(odd.than.cm, units),
           date: fmtDate(odd.than.at) });
       ask.hidden = false;
       save.lastChild.textContent = t('height.ask.yes');
       return;
     }
     busy = true;
-    const done = await putWithUndo(ctx, heightsWithProfile(ctx), { ...(entry ?? {}), at, cm, who: person.id },
+    const done = await putWithUndo(ctx, store, { ...(entry ?? {}), at, cm, who: person.id },
       t(entry ? 'height.toast.saved' : 'height.toast.added', { name: nameOf(person), height: heightText(cm, units) }), { ic: 'height' });
     busy = false;
     if (!done) return;
@@ -269,6 +260,10 @@ export function openPersonSheet(ctx, { person = null, now = Date.now() } = {}) {
   const onSave = async () => {
     if (busy) return;
     const birthDate = born.value || null;
+    if (!me && !stored && people.entries().length >= PEOPLE_MAX) {
+      err.show('height.person.full', { n: PEOPLE_MAX });
+      return;
+    }
     if (!me && !name.value.trim()) {
       err.show('height.person.noName');
       return;

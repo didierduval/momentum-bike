@@ -141,9 +141,15 @@ export function createAi({ getSettings, kv, emit, fetch = (...a) => globalThis.f
     memory: () => ({ chat: coach.chat, reviews: coach.reviews }),
     /** Change what the coach keeps on this device. @param {(m: { chat: object[], reviews: object[] }) => object} change */
     async remember(change) {
+      const before = coach;
       const next = cleanCoach({ ...coach, ...change({ chat: coach.chat, reviews: coach.reviews }), use: coach.use });
       coach = next;
-      await write(COACH_KV, next);
+      try {
+        await write(COACH_KV, next);
+      } catch (err) {
+        if (coach === next) coach = before;   // not kept: what is shown stays what is stored
+        throw err;
+      }
     },
   };
 }

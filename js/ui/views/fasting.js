@@ -4,7 +4,7 @@
 // reminders. The ring ticks by itself: the page is drawn again only when something else changes. Deep links: ?start=1,
 // ?end=1, ?add=1, ?open=settings. Rules: js/core/fasting.js; sheets and words: js/ui/fasting-sheets.js.
 
-import { h, icon } from '../dom.js';
+import { h, icon, tapGuard } from '../dom.js';
 import { t } from '../strings.js';
 import { dayKey } from '../../core/day.js';
 import { isMinor } from '../../core/health-age.js';
@@ -12,7 +12,7 @@ import { fastDays, fastHours, fastPlan, fastStats, fastingNow, lastMealAt, reach
   stagesFor } from '../../core/fasting.js';
 import { segControl } from '../controls.js';
 import { headButton } from '../page-head.js';
-import { bigRing, dayBars, dayName, logRow, note, quickButton, quickRow, section } from '../tracker-parts.js';
+import { bigRing, dayBars, dayName, logRow, note, of18, quickButton, quickRow, section } from '../tracker-parts.js';
 import { trackerView } from '../tracker-view.js';
 import { clockText, daysText, endFast, hoursClock, hoursText, momentText, openEndSheet, openFastSheet, openFastingSettings,
   openSafetySheet, openStartSheet, pickPlan, planCards, planName, sentIsOld, sentText, spanText, startFast } from '../fasting-sheets.js';
@@ -62,8 +62,11 @@ function chooser(ctx, minor) {
   const cards = planCards(ctx, { onPick: (id, own) => pickPlan(ctx, id, own, () => cards.set(null)) });
   return h('section', { class: 'card fast-choose', 'aria-labelledby': 'fast-choose' },
     h('h2', { class: 'fast-choose__title', id: 'fast-choose' }, t('fast.choose')),
-    h('p', { class: 'fast-choose__lead' }, t(minor ? 'fast.minor' : 'fast.choose.lead')), cards.el);
+    h('p', { class: 'fast-choose__lead' }, t(minor ? 'fast.minor' : 'fast.choose.lead')), minor && of18(ctx), cards.el);
 }
+
+/** The page is drawn again at once, with "End" where "Start" was: the second half of a double tap does nothing. */
+const once = tapGuard((fn) => fn(), 800);
 
 /** The big card: the plan (a tap changes it), the ring, and what the rider can do now. */
 function hero(view, st, now) {
@@ -75,7 +78,7 @@ function hero(view, st, now) {
       h('b', { class: 'u-num' }, planName(st.plan)),
       h('span', null, t('fast.chip', { from: clockText(st.plan.from), until: clockText(st.plan.until) })), icon('chevron-down')),
     ring, ...kids);
-  const big = (label, ic, fk, onClick) => h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk }, onClick },
+  const big = (label, ic, fk, go) => h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk }, onClick: () => once(go) },
     icon(ic), label);
   if (st.kind === 'forgotten') {
     return card(h('p', { class: 'fast-ask' }, t('fast.forgot.title')),

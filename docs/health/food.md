@@ -37,7 +37,8 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    *Also possible:* one activity factor that includes training; it would count the workouts Momentum measures twice.
 2. **A gentle deficit only**: at most 1 % of body weight a week (the weight page's safe pace) and at most 750 kcal a day;
    a surplus of at most 500. The goal sheet says so when it takes less off than your weight goal asks.
-3. **Nothing is taken off when the goal weight is under a healthy weight** (BMI 18.5) or when its date has passed.
+3. **Nothing is taken off when the goal weight is under a healthy weight** (BMI 18.5) or when its date has passed. A goal
+   that was passed is reached: at 70 kg with a goal of 72, nothing is added to gain the 2 kg back.
 4. **Never under 1,200 kcal (women) or 1,500 (men, and when the sex is not given)**, also for a number of your own.
    Workouts come on top of that floor. *Also possible:* a warning only; a limit is safer.
 5. **Your own number gets no workouts added.** Why: you chose a number, so it stays that number.
@@ -46,7 +47,9 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
    rest is made for adults and asks too little of a body that grows (about 1,560 kcal for a 14-year-old who mostly sits),
    and a target to stay under is the last thing a teenager needs. *Also possible:* a formula for children with a growth
    allowance; it would still turn every meal into a number to hit. The weight page's energy card follows the same rule.
-7. **No age, no goal**: the page still counts, and one line opens the profile. Nothing is guessed.
+   With only a year of birth, the year someone turns 18 still counts as under 18, and a line offers to give the date.
+7. **No age or no height, no goal**: the page still counts, and the goal sheet asks for exactly what is missing. Nothing is
+   guessed: the 175 cm the app starts with count only once you have typed or saved them.
 8. **Protein 1.4 g per kg, 1.6 while losing weight; fat 30 % of the energy; carbs the rest.** All editable.
    Protein counts body weight up to a BMI of 30 and stops at 35 % of the energy, so the target stays reachable.
 9. **Calories over the goal are said plainly** ("171 kcal over"), never in red and without a comment.
@@ -62,8 +65,9 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
     meal or day gets that meal's usual hour, never later than now. Both can be changed.
 14. **A copied meal** comes from the last 7 days, keeps its times, and is never later than now.
 15. **While a fast runs**, adding food shows one line, "You are fasting. End the fast now?". It ends the fast at the time of
-    the food and never blocks.
+    the food and never blocks. A timer over 36 hours old was forgotten: the fasting page then asks when you ate.
 16. **Grams, millilitres and kcal for everyone**, also with imperial units: food labels here use them.
+    The list of what you eat often does not move while the sheet is open, so a second "+" adds what you see.
 
 **Where the numbers come from**
 
@@ -78,8 +82,9 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
     likes apps to name themselves in a header; a web page cannot set it, and an address with the app's name was left out.
 21. **Products already looked up stay on the phone** (300 products, 40 searches) and work offline. They are not synced.
 22. **A barcode looks in your own foods first**, then in kept products, then online; unknown ones open "New food" with the
-    barcode filled in.
-23. **A nutrient nobody gave stays unknown**, not 0, and the page says when a sum may be a little low.
+    barcode filled in. A 12-digit American barcode is the 13-digit one with a zero in front, so both find the same product.
+23. **A nutrient nobody gave stays unknown**, not 0, and the page says when a sum may be a little low. A meal kept as one
+    food only has a nutrient when it is known for at least 90 % of the meal's calories.
 24. **An AI guess is never saved by itself**, and it keeps the source "an AI's guess".
 
 **Looking back**

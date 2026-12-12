@@ -23,7 +23,7 @@ export function weekName(week, now) {
 /** A row's count in words: "5 of 6 days", "2 weigh-ins". */
 function countText({ id, met, of }) {
   if (id !== 'weight') return t('health.week.days', { n: met, of });
-  return met === 1 ? t('health.week.weigh.one') : t('health.week.weigh', { n: met });
+  return t('health.week.weigh', { n: met });
 }
 
 /**
@@ -60,7 +60,7 @@ export function createHealthWeek(ctx) {
     const rows = healthWeek({ ...data, week, now });
     const letter = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'narrow' });
     const step = (n) => () => { week = shiftDay(week, n * 7); draw(); };
-    el.replaceChildren(
+    el.replaceChildren(...[
       h('div', { class: 'hweek__head' }, h('h2', { class: 'overline', id: 'hweek-title' }, t('health.week.title')),
         h('div', { class: 'hweek__nav' },
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('health.week.before'), dataset: { fk: 'hweek-before' },
@@ -73,7 +73,7 @@ export function createHealthWeek(ctx) {
           letter.format(noon(shiftDay(week, i)))))),
       ...(rows.length ? rows.map(row) : [h('p', { class: 'hweek__none' }, t('health.week.none'))]),
       rows.length > 0 && h('p', { class: 'hweek__legend', 'aria-hidden': 'true' }, h('i', { class: 'hweek__dot is-met' }), t('health.week.met'),
-        h('i', { class: 'hweek__dot is-some' }), t('health.week.some')));
+        h('i', { class: 'hweek__dot is-some' }), t('health.week.some'))].filter(Boolean));
     if (fk) el.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus?.({ preventScroll: true });
   }
 

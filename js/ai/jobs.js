@@ -22,6 +22,12 @@ const photo = async (image, { shrink = shrinkPhoto }) => {
   return shrink(image);
 };
 
+/** An unusable answer to a question without a photo: its own words (js/ai/index.js errorText), not "a sharper photo". */
+const noPhoto = (why) => (err) => {
+  if (err.why === 'content') err.why = why;
+  throw err;
+};
+
 /** @param {{ text?: string, image?: Blob|null, signal?: AbortSignal }} o @param {Env} env */
 export async function meal({ text = '', image = null, signal }, env) {
   const words = String(text ?? '').trim().slice(0, MEAL_TEXT);
@@ -56,7 +62,7 @@ export async function chat({ question, log, summary, onText, signal }, env) {
 /** @param {{ summary: string, signal?: AbortSignal }} o @param {Env} env @returns {Promise<{ good: string[], try: string }>} */
 export async function review({ summary, signal }, env) {
   const { data } = await ask({ system: prompts.reviewSystem(env.lang), turns: [{ role: 'user', text: prompts.reviewTurn(summary) }],
-    schema: REVIEW_SCHEMA, effort: 'medium', maxTokens: 6000 }, { ...env.asker, signal, clean: cleanReview });
+    schema: REVIEW_SCHEMA, effort: 'medium', maxTokens: 6000 }, { ...env.asker, signal, clean: cleanReview }).catch(noPhoto(''));
   return data;
 }
 
@@ -70,7 +76,8 @@ export async function workout({ wish, list, noJumps, id, fallbackName, defaults,
   const minutes = askedMinutes(words);
   const { data } = await ask({ system: prompts.workoutSystem(env.lang, { lines: exerciseLines(list), noJumps, minutes }),
     turns: [{ role: 'user', text: prompts.workoutTurn(words) }], schema: workoutSchema(list), effort: 'medium', maxTokens: 16000 },
-  { ...env.asker, signal, clean: (v) => workoutFrom(v, { list, id, lang: env.lang, fallbackName, minutes: minutes ?? 20, defaults }) });
+  { ...env.asker, signal, clean: (v) => workoutFrom(v, { list, id, lang: env.lang, fallbackName, minutes, defaults }) })
+    .catch(noPhoto('workout'));
   return data;
 }
 

@@ -49,7 +49,8 @@ The tile shows when you are under 21, or as soon as there is a person or a heigh
    *Also possible:* warn outside 3 to 97. That would worry 6 healthy children in 100.
 5. **Speed in cm a year needs at least about half a year between two heights.** Over a shorter time the error of measuring is
    larger than the growth. When there is a change over a whole year, only that one is shown: it already is the speed.
-6. **An odd value is asked back once** ("Really 3.8 in less?"), then saved if you say yes. Nothing is refused.
+6. **An odd value is asked back once** ("Really 3.8 in less?"), then saved if you say yes. Your own first height is compared
+   with the one in your profile, because a child's height is easily logged as your own. Only a day to come is refused.
 7. **Adult height from the parents is off until you ask.** It is shown as a range of 17 cm, never as one number.
 8. **BMI of a growing rider is information only**, without a class such as "overweight". It needs a weight and a height less
    than half a year apart.
@@ -58,10 +59,12 @@ The tile shows when you are under 21, or as soon as there is a person or a heigh
 11. **A complete date of birth is needed for the curves.** If your profile only has a year, the page asks for the day and does
     not make one up.
 12. **Removing a person removes their heights too**, with Undo. Their name should not stay behind.
-13. **Your own newest height also becomes the height in your profile** (used for BMI). Undo, or deleting it, gives the profile
-    the height before. A child's height never touches your profile.
+13. **Your own newest height also becomes the height in your profile** (used for BMI and calories). The height your profile
+    had before the first one is kept: delete your heights, take one back with Undo or give it to your child, and it returns.
+    A height you set in Settings after that stays. A child's height never touches your profile.
 14. **An adult rider comes after the family in the row**, and sees no curves, no years table and no reminder.
 15. **The adult note says "after 40"**, not "since 25" as first planned: that is what the source says.
+16. **At most 20 people**, besides you. The next one is refused with a reason, so nobody is dropped without a word.
 
 ## Where the numbers come from
 

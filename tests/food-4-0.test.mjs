@@ -9,6 +9,8 @@ import { GAP_MAX, dayGoal, kcalFloor, macroTargets, weightGap, workoutKcalOn } f
 import { fold, parseFoodList, searchFoods } from '../js/core/food-search.js';
 import { barcodeOf, foodOfProduct, oldSearchUrl, parseProduct, parseSearch, productUrl, searchUrl } from '../js/core/food-off.js';
 import { FOOD_DEFAULTS, validateFoodSettings } from '../js/core/food-settings.js';
+import { maybeAdult } from '../js/core/health-age.js';
+import { DEFAULT_SETTINGS } from '../js/core/settings.js';
 import { FOOD_LIST } from '../js/core/food-list.js';
 import { FACTS_KV, PER_MINUTE, createFoodFacts } from '../js/ui/food-online.js';
 import { aiFoods } from '../js/ui/food-ai.js';
@@ -109,6 +111,11 @@ test('a meal kept as one food: one portion with the sums and the names of its fo
   assert.equal(my.n.fiber, null);
   assert.deepEqual(my.parts, ['Rice', 'Beans']);
   assert.equal(nutritionOf(foodOfMine(my), 2, 'portion').kcal, 900);
+  // a nutrient known for nearly all of the energy is a sum; with a third missing it would read as a fact
+  const salted = (kcal, salt) => entry({ n: { ...N(kcal, 5, 10, 2), salt } });
+  assert.equal(mealAsFood([salted(950, 1.2), salted(50, null)], 'x').n.salt, 1.2);
+  assert.equal(mealAsFood([salted(600, 1.2), salted(300, null)], 'x').n.salt, null);
+  assert.equal(mealAsFood([salted(0, 0.1), salted(0, null)], 'x').n.salt, null);
 });
 
 test('what is eaten often: lately and at this meal first, with the latest amount', () => {
@@ -178,6 +185,13 @@ test('no deficit for a goal under a healthy weight, or when its date has passed'
   assert.equal(weightGap(rider(), weighed(80), NOW).kcal, 0);
 });
 
+test('a weight goal that was passed is reached: it never turns round into eating more, or less', () => {
+  assert.deepEqual(weightGap(rider({}, {}, lose(72, 0.5)), weighed(70), NOW), { kcal: 0, dir: 'reached', why: null });
+  assert.deepEqual(weightGap(rider({}, {}, { kg: 72, by: 'rate', rateKg: 0.5, fromKg: 66 }), weighed(74), NOW), { kcal: 0, dir: 'reached', why: null });
+  const g = dayGoal({ settings: rider({}, {}, lose(72, 0.5)), weights: weighed(70), now: NOW });
+  assert.deepEqual([g.losing, g.kcal], [false, dayGoal({ settings: rider(), weights: weighed(70), now: NOW }).kcal]);
+});
+
 test('the floor: 1200 for women, 1500 for men and unknown, also for a number of one’s own', () => {
   assert.equal(kcalFloor({ sex: 'female' }), 1200);
   assert.equal(kcalFloor({ sex: 'male' }), 1500);
@@ -210,6 +224,8 @@ test('under 18 there is no calorie goal at all, not even a number of one’s own
   }
   const grown = dayGoal({ settings: rider({ ...teen, birthYear: 2012, birthDate: '2012-01-01' }), weights: weighed(60), now: NOW });
   assert.deepEqual([grown.minor, grown.kind], [false, 'worked']);
+  const perhaps = rider({ ...teen, birthYear: 2013, birthDate: null });
+  assert.deepEqual([dayGoal({ settings: perhaps, now: NOW }).minor, maybeAdult(perhaps, NOW)], [true, true], '18 this year: only the day says whether already');
 });
 
 test('no goal without an age, but a number of one’s own still works', () => {
@@ -217,6 +233,17 @@ test('no goal without an age, but a number of one’s own still works', () => {
   assert.deepEqual([none.kind, none.kcal], ['none', null]);
   assert.equal(macroTargets({ goal: none, settings: rider() }), null);
   assert.equal(dayGoal({ settings: rider({ birthYear: null, birthDate: null }, { goalKcal: 2000 }), now: NOW }).kcal, 2000);
+});
+
+test('what is missing for a goal is named: the date of birth, the height nobody gave (never the 175 the app starts with)', () => {
+  const missing = (profile) => dayGoal({ settings: rider(profile), now: NOW });
+  assert.deepEqual(missing({ birthYear: null, birthDate: null }).missing, ['born']);
+  const start = missing({ heightCm: DEFAULT_SETTINGS.profile.heightCm });
+  assert.deepEqual([start.kind, start.kcal, start.missing], ['none', null, ['height']]);
+  assert.deepEqual(missing({ birthYear: null, birthDate: null, heightCm: 175 }).missing, ['born', 'height']);
+  assert.deepEqual([missing({ heightCm: 175, heightSet: true }).kind, missing({}).missing], ['worked', []]);
+  const own = { settings: rider({ heightCm: 175 }, { goalKcal: 2000 }), now: NOW };
+  assert.equal(macroTargets({ goal: dayGoal(own), settings: own.settings }).protein, 112, 'an own number works without a height');
 });
 
 test('protein by weight, fat as a share, carbs the rest; together they make the goal', () => {
@@ -301,6 +328,21 @@ test('barcodes: spaces are fine, a wrong check digit or length is not', () => {
   assert.equal(barcodeOf(null), null);
 });
 
+test('a 12-digit barcode is the 13-digit one with a zero in front, so a product is found again with no network', async () => {
+  const twelve = '012345678905';
+  assert.equal(barcodeOf(twelve), `0${twelve}`);
+  assert.equal(barcodeOf(`0${twelve}`), `0${twelve}`);
+  assert.equal(barcodeOf('000000000000'), null);
+  assert.equal(foodOfProduct({ ...product(), code: twelve }).code, `0${twelve}`);
+  const net = { on: true };
+  const x = facts(() => ({ json: { code: `0${twelve}`, status: 1, product: product() } }), { online: () => net.on });
+  const door = x.make();
+  await door.product(barcodeOf(twelve));
+  net.on = false;
+  assert.equal((await door.product(barcodeOf(twelve))).name, 'Crunchy Testflakes');
+  assert.equal(x.calls.length, 1);
+});
+
 test('the addresses carry the barcode or the typed words, nothing about the rider or the app', () => {
   assert.ok(productUrl(CODE).startsWith(`https://world.openfoodfacts.org/api/v2/product/${CODE}.json?fields=code,`));
   assert.match(searchUrl('Müsli & nuts', 'de'), /\?q=M%C3%BCsli%20%26%20nuts&langs=de,en&page_size=20&/);
@@ -345,7 +387,7 @@ function facts(answer, { online = true } = {}) {
     const a = await answer(url, calls.length);
     return { ok: (a.status ?? 200) < 400, status: a.status ?? 200, json: async () => a.json };
   };
-  const make = () => createFoodFacts({ kv, fetchFn, now: () => clock.now, online: () => online });
+  const make = () => createFoodFacts({ kv, fetchFn, now: () => clock.now, online: typeof online === 'function' ? online : () => online });
   return { make, calls, clock, box };
 }
 

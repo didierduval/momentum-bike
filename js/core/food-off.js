@@ -17,13 +17,19 @@ const numberOf = (v) => {
 };
 const textOf = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 
-/** The digits of a typed or scanned barcode, or null: 8, 12, 13 or 14 digits with a right check digit. @param {unknown} text */
+/** A barcode as Open Food Facts writes it: 8 or 13 digits (an American 12-digit one gets its leading zero). @param {string} code */
+function fullCode(code) {
+  const digits = code.replace(/^0+/, '');
+  return digits.padStart(digits.length > 8 ? 13 : 8, '0');
+}
+
+/** The digits of a typed or scanned barcode (fullCode), or null: 8, 12, 13 or 14 digits with a right check digit. @param {unknown} text */
 export function barcodeOf(text) {
   const code = String(text ?? '').replace(/[\s-]/g, '');
   if (!/^(?:\d{8}|\d{12,14})$/.test(code)) return null;
   const digits = [...code].map(Number).reverse();
   const sum = digits.slice(1).reduce((s, d, i) => s + d * (i % 2 === 0 ? 3 : 1), 0);
-  return (10 - (sum % 10)) % 10 === digits[0] ? code : null;
+  return (10 - (sum % 10)) % 10 === digits[0] && /[1-9]/.test(code) ? fullCode(code) : null;
 }
 
 /** A product's address. @param {string} code */
@@ -54,7 +60,7 @@ export function foodOfProduct(p, lang = 'en') {
     || textOf(p.product_name_fr) || textOf(p.product_name_de);
   const kj = numberOf(x['energy-kj_100g']) ?? numberOf(x.energy_100g);
   const kcal = numberOf(x['energy-kcal_100g']) ?? (kj === null ? null : kj / KJ_PER_KCAL);
-  const code = /^\d{6,14}$/.test(String(p.code ?? '')) ? String(p.code) : null;
+  const code = /^\d{6,14}$/.test(String(p.code ?? '')) ? fullCode(String(p.code)) : null;
   if (!name || kcal === null || kcal > 950) return null;   // pure fat has 900: more is a typing mistake
   const grams = (v) => { const g = numberOf(v); return g === null || g > 100 ? null : g; };
   const n = cleanNutrition({ kcal, protein: grams(x.proteins_100g), carbs: grams(x.carbohydrates_100g), fat: grams(x.fat_100g),

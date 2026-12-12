@@ -53,7 +53,7 @@ export function openDrinkSheet(ctx, { entry = null, at = Date.now(), now = Date.
   const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'drink-save' }, onClick: async () => {
     if (busy || guard.stop()) return;
     const time = when.value();
-    if (time === null) return err.show('wgt.sheet.noDate');
+    if (time === null || when.future()) return err.show(time === null ? 'wgt.sheet.noDate' : 'trk.future');
     if (parseNumberText(field.input.value, lim).value === null) return err.show('water.sheet.noAmount');
     busy = true;
     const said = entry ? t('water.toast.changed')

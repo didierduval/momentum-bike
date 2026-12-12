@@ -37,6 +37,7 @@ const V2_DEFAULTS = {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null, maxHr: null, restHr: null, hrZoneMethod: 'max',
     birthDate: null, lifestyle: 'sit',   // weight control (D54): the date of birth, everyday life
+    heightSet: false,   // 4.0 (D60): the rider gave the height
   },
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
@@ -111,6 +112,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       name: 'Alex', weightKg: 78.5, heightCm: 181, birthYear: 1981, sex: 'female', ftp: 175,
       ftpSource: 'suggested', ftpSetAt: 1_764_000_000_000, maxHr: 182, restHr: 52, hrZoneMethod: 'hrr',
       birthDate: '1981-03-14', lifestyle: 'mixed',   // weight control (D54)
+      heightSet: true,   // 4.0 (D60)
     },
     goals: {
       weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 },

@@ -1,6 +1,7 @@
 // The calorie goal (4.0, docs/health/food.md): worked out — each part on its own line, the workouts and the weight goal
-// with a switch — or the rider's own number, and the protein and fat that split it. Every change is saved at once.
-// Maths: js/core/food-goal.js.
+// with a switch — or the rider's own number, and the protein and fat that split it. Every change is saved at once. What it
+// still needs to know (a date of birth, a height) is asked here, with the sheets of their own pages on top. Maths:
+// js/core/food-goal.js.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -8,9 +9,11 @@ import { MINUS, fmtInt, isNum } from '../core/format.js';
 import { ageOn } from '../core/settings.js';
 import { FAT_CHOICES, FOOD_DEFAULTS, PROTEIN_CHOICES } from '../core/food-settings.js';
 import { dayGoal, kcalFloor, macroTargets, proteinPerKg } from '../core/food-goal.js';
+import { ME } from '../core/height.js';
 import { numberField, segControl, switchControl, uid } from './controls.js';
-import { note } from './tracker-parts.js';
-import { heightWords, massText } from './weight-sheets.js';
+import { logRow, note, of18 } from './tracker-parts.js';
+import { openHeightSheet } from './height-sheets.js';
+import { heightWords, massText, openBirthDateSheet } from './weight-sheets.js';
 import { gramText, kcalText, plain } from './food-words.js';
 
 /** "+250 kcal", "−500 kcal". */
@@ -20,6 +23,7 @@ const signed = (v) => `${v < 0 ? MINUS : '+'}${kcalText(Math.abs(v))}`;
 export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   const body = h('div', { class: 'food-form fam-food' });
   let own = isNum(ctx.settings.health.food.goalKcal);
+  let asking = false;   // the sheet waits for something the rider has not told yet
   const save = (patch) => ctx.saveSettings({ health: { food: { ...ctx.settings.health.food, ...patch } } });
   const change = async (patch) => {
     await save(patch);
@@ -30,7 +34,8 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     options: [{ value: 'worked', label: t('food.goal.worked') }, { value: 'own', label: t('food.goal.own') }],
     onPick: (v) => {
       own = v === 'own';
-      change({ goalKcal: own ? Math.max(1000, Math.min(6000, goalNow().kcal ?? 2000)) : null });
+      // the goal without today's workouts: they are not added to a number of one's own
+      change({ goalKcal: own ? Math.max(1000, Math.min(6000, goalNow().base ?? 2000)) : null });
     } });
 
   const line = (title, value, { sub = null, control = null, total = false } = {}) => h('div',
@@ -47,9 +52,15 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     ctx.router.go('#/settings?section=profile');
   } }, icon('user'), label);
 
+  const ask = { born: ['calendar', 'food.goal.need.born', () => openBirthDateSheet(ctx, { save: (patch) => ctx.saveSettings(patch) })],
+    height: ['height', 'wgt.bmi.addHeight', () => openHeightSheet(ctx, { who: ME })] };
   const worked = (goal) => {
     const p = ctx.settings.profile;
-    if (goal.kind === 'none') return [note(t('food.goal.need')), toProfile(t('wgt.energy.profile'))];
+    if (goal.kind === 'none') {
+      asking = true;
+      return [h('p', { class: 'sheet__lead' }, t('food.goal.need')),
+        h('div', { class: 'list' }, goal.missing.map((x) => logRow({ ic: ask[x][0], title: t(ask[x][1]), fk: `goal-${x}`, onClick: ask[x][2] })))];
+    }
     const food = ctx.settings.health.food;
     const why = goal.gap.why ? t(`food.goal.gap.${goal.gap.why}`) : goal.gap.dir && goal.gap.dir !== 'reached' ? null : t('food.goal.gap.none');
     return [
@@ -63,8 +74,9 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
         line(t('food.goal.workouts'), food.addWorkouts !== false ? signed(goal.workouts) : null,
           { control: toggle('addWorkouts', t('food.goal.workouts')) }),
         line(t('food.goal.today'), kcalText(goal.kcal), { total: true, sub: goal.floored ? t('food.goal.floored', { kcal: kcalText(goal.floor) }) : null })),
+      p.sex !== 'male' && p.sex !== 'female' && note(t('wgt.energy.sex')),
       toProfile(t('food.goal.profile')),
-    ];
+    ].filter(Boolean);
   };
   const ownPart = (goal) => {
     const low = kcalFloor(ctx.settings.profile);
@@ -101,8 +113,10 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   }
   function draw() {
     const goal = goalNow();
+    asking = goal.minor;
     if (goal.minor) {   // under 18 there is nothing to set: only why
-      body.replaceChildren(h('p', { class: 'sheet__lead' }, t('food.goal.young.text')), h('p', null, t('food.goal.young.eat')), note(t('food.doctor')));
+      body.replaceChildren(...[h('p', { class: 'sheet__lead' }, t('food.goal.young.text')), h('p', null, t('food.goal.young.eat')), of18(ctx),
+        note(t('food.doctor'))].filter(Boolean));
       return;
     }
     const fk = body.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
@@ -111,7 +125,8 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     if (fk) body.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
   }
   draw();
-  const close = ctx.ui.sheet(body, { title: t('food.goal'), cls: 'food-sheet',
+  const off = ctx.events.on('settings', () => { if (asking) draw(); });
+  const close = ctx.ui.sheet(body, { title: t('food.goal'), cls: 'food-sheet', onClose: off,
     actions: h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'goal-done' }, onClick: () => close() }, t('common.done')) });
   return close;
 }

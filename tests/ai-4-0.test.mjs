@@ -11,7 +11,7 @@ import { PHOTO, base64, photoSize } from '../js/ai/image.js';
 import { coachSystem, mealTurn, tagged } from '../js/ai/prompts.js';
 import { summaryLines, summaryText } from '../js/ai/summary-text.js';
 import { mockFetch } from '../dev/ai-mock.js';
-import { answerBlocks, cleanCoach, isReviewDay, turnsFor } from '../js/core/ai-chat.js';
+import { CHAT_LIMITS, EARLIER_ASKED, answerBlocks, cleanCoach, isReviewDay, turnsFor } from '../js/core/ai-chat.js';
 import { AI_MODELS, TYPICAL, addUse, cleanKey, costUsd, keyProblem, keyTail, modelFor, modelsOf, monthUse, overLimit, typicalCents }
   from '../js/core/ai-models.js';
 import { readyQuestions } from '../js/core/ai-questions.js';
@@ -21,7 +21,7 @@ import { AI_DEFAULTS, AI_PARTS, validateAiSettings } from '../js/core/ai-setting
 import { hasLog, summarize } from '../js/core/ai-summary.js';
 import { JUMPING, askedMinutes, pickable, wantsNoJumps, workoutFrom, workoutSchema } from '../js/core/ai-workout.js';
 import { dayKey, shiftDay } from '../js/core/day.js';
-import { exerciseById } from '../js/core/exercises.js';
+import { CATALOGUE, exerciseById, styleOf } from '../js/core/exercises.js';
 import { DEFAULT_SETTINGS, mergeSettings } from '../js/core/settings.js';
 import { estimateSec, validateStrengthWorkout } from '../js/core/strength.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
@@ -222,8 +222,10 @@ test('stopped by the rider: aborted, before and while the answer is on its way; 
   const p = d.ai.meal({ text: 'rice', signal: ctrl.signal });
   setTimeout(() => ctrl.abort(), 10);
   await assert.rejects(p, code('aborted'));
-  assert.ok(d.kv.get(COACH_KV).use.usd > 0, 'a stopped question may cost: it counts');
-  await assert.rejects((await door()).ai.meal({ text: 'rice', signal: AbortSignal.abort() }), code('aborted'));
+  assert.ok(d.kv.get(COACH_KV).use.usd > 0.01, 'a stopped question may cost, the answer too: it counts');
+  const never = await door();
+  await assert.rejects(never.ai.meal({ text: 'rice', signal: AbortSignal.abort() }), code('aborted'));
+  assert.deepEqual([never.calls.length, never.ai.info().use.usd], [0, 0], 'stopped before it was sent: nothing');
   await assert.rejects(send({ url: 'https://example.test', headers: {}, body: {} }, { fetch: (_u, i) => hang(i), timeoutMs: 10, read: async () => 1,
     fail: () => new AiError('busy') }), code('network', 'timeout'));
 });
@@ -232,6 +234,33 @@ test('a stream that breaks off is an error, not a short answer', async () => {
   const { ai } = await door({ answers: [sse([{ type: 'message_start', message: { usage: { input_tokens: 5 } } },
     { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Half' } }])] });
   await assert.rejects(ai.chat({ question: 'x', log: [], summary: '' }), code('network', 'cut'));
+  assert.ok(ai.info().use.usd > 0.005, 'what was written before it broke off costs');
+});
+
+test('busy in the middle of an answer: asked again only while no word of it was shown', async () => {
+  const start = { type: 'message_start', message: { usage: { input_tokens: 1000 } } };
+  const busy = { type: 'error', error: { type: 'overloaded_error' } };
+  const words = { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Half' } };
+  const full = [start, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Good week.' } },
+    { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 5 } }, { type: 'message_stop' }];
+  const none = await door({ answers: [sse([start, busy]), sse(full)] });
+  assert.equal((await none.ai.chat({ question: 'x', log: [], summary: '' })).text, 'Good week.');
+  assert.equal(none.calls.length, 2);
+  const some = await door({ answers: [sse([start, words, busy]), sse(full)] });
+  await assert.rejects(some.ai.chat({ question: 'x', log: [], summary: '' }), code('busy'));
+  assert.equal(some.calls.length, 1, 'never paid a second time behind the rider\'s back');
+  assert.ok(some.ai.info().use.usd > 0);
+});
+
+test('a connection that never was costs nothing; an answer that was no workout says so without a photo', async () => {
+  const off = await door({ answers: [() => { throw new TypeError('Failed to fetch'); }, () => { throw new TypeError('Failed to fetch'); }] });
+  await assert.rejects(off.ai.meal({ text: 'rice' }), code('network'));
+  assert.equal(off.ai.info().use.usd, 0);
+  const odd = await door({ answers: [claudeSays('{"possible":false,"name":"","note":"","intensity":"easy","blocks":[]}')] });
+  const err = await odd.ai.workout({ wish: 'hello', list: pickable(), id: 'sw-a', fallbackName: 'x' }).catch((e) => e);
+  assert.deepEqual([err.code, err.why], ['unreadable', 'workout']);
+  assert.equal(odd.ai.errorText(err), EN['ai.err.unreadable.workout']);
+  for (const D of [EN, FR, DE]) assert.ok(!/photo|foto/i.test(D['ai.err.unreadable.workout']));
 });
 
 test('errorText: words in three languages for every code, with the service\'s name and without a technical word', async () => {
@@ -470,6 +499,10 @@ test('the chat: cleaned when read, the last ones go along by turns, an unanswere
   const long = Array.from({ length: 40 }, (_, i) => ({ who: i % 2 ? 'coach' : 'me', text: `m${i}` }));
   const sent = turnsFor(long, 'new');
   assert.ok(sent.length <= 10 && sent.at(-1).text === 'new' && sent[0].role === 'user' && sent.at(-2).text === 'm39');
+  // "What I send" names them
+  assert.equal(sent.filter((m) => m.role === 'user').length - 1, EARLIER_ASKED);
+  assert.ok(EARLIER_ASKED * 2 < CHAT_LIMITS.sent);
+  for (const D of [EN, FR, DE]) assert.match(D['ai.send.lead'], /\{n\}/);
   assert.equal(isReviewDay(new Date(2026, 11, 14).getTime()), true);
   assert.equal(isReviewDay(NOW), false);
   const { ai, kv } = await door();
@@ -477,6 +510,22 @@ test('the chat: cleaned when read, the last ones go along by turns, an unanswere
   assert.equal(kv.get(COACH_KV).chat.length, 1);
   await ai.remember(() => ({ chat: [] }));
   assert.equal(kv.get(COACH_KV).chat.length, 0);
+});
+
+test('a change of the coach\'s record that cannot be saved is an error, and what is shown stays what is stored', async () => {
+  const { settings } = await door();
+  const full = { on: false };
+  const kv = new Map();
+  const ai = createAi({ getSettings: () => settings, emit() {}, fetch: async () => { throw new Error('no'); }, now: () => NOW, mock: false,
+    kv: { get: async (k, f) => kv.get(k) ?? f, set: async (k, v) => { if (full.on) throw new Error('full'); kv.set(k, structuredClone(v)); }, delete: async () => {} } });
+  await ai.load();
+  await ai.remember(() => ({ chat: [{ who: 'me', text: 'hi', at: 1 }, { who: 'coach', text: 'hello', at: 2 }] }));
+  full.on = true;
+  await assert.rejects(ai.remember(() => ({ chat: [] })));
+  assert.equal(ai.memory().chat.length, 2);
+  full.on = false;
+  await ai.remember((m) => ({ chat: m.chat.slice(1) }));
+  assert.equal(kv.get(COACH_KV).chat.length, 1);
 });
 
 test('ready questions: four at any hour, with words in three languages', () => {
@@ -576,14 +625,39 @@ test('the summary: an empty log, and the review\'s seven whole days without toda
   assert.match(summaryText(summaryLines(r)), /^The seven days from Saturday to Friday\./);
 });
 
+test('a review needs something in its seven days: older workouts and an old weigh-in are none', () => {
+  const only = (data) => hasLog(summarize({ settings: DATA.settings, ...data }, { now: NOW, review: true }));
+  const ride = (back) => [{ id: 'r', startedAt: at(back), summary: { movingSec: 1800 } }];
+  const weigh = (back) => ({ v: 1, entries: [{ id: 'a', at: at(back), kg: 70 }] });
+  assert.deepEqual([only({ records: ride(3) }), only({ records: ride(12) }), only({ records: ride(0) })], [true, false, false]);
+  assert.deepEqual([only({ weights: weigh(3) }), only({ weights: weigh(20) })], [true, false]);
+  assert.equal(only({ water: [{ id: 'w', at: at(2), ml: 500, drink: 'water' }] }), true);
+});
+
+test('yoga, stretching and Pilates go by their name, not as strength', () => {
+  const done = (ex) => summarize({ settings: DATA.settings, records: [{ id: 'r', startedAt: at(1), kind: 'strength', summary: { movingSec: 900 },
+    strength: { workout: { blocks: [{ kind: 'main', items: ex.map((id) => ({ ex: id })) }] }, sets: ex.map((id) => ({ ex: id, status: 'done' })) } }] }, { now: NOW });
+  const of = (style) => CATALOGUE.filter((x) => styleOf(x) === style).slice(0, 3).map((x) => x.id);
+  for (const [style, word] of [['yoga', EN['act.yoga']], ['stretch', EN['act.stretch']], ['pilates', EN['act.pilates']], ['strength', EN['act.strength']]]) {
+    const s = done(of(style));
+    assert.equal(s.parts.workouts.days.flatMap((d) => d.items)[0].kind, style);
+    assert.ok(summaryText(summaryLines(s)).includes(word), word);
+  }
+});
+
 // ---- the workout maker -------------------------------------------------------------------------------------------
 
 test('a wish: no jumping and the minutes, in three languages', () => {
   for (const s of ['leg workout with bands, no jumping', 'without any jumps please', 'low impact', 'sans sauts', 'pas de saut', 'ohne Springen',
-    'keine Sprünge', 'gelenkschonend']) assert.ok(wantsNoJumps(s), s);
-  for (const s of ['jump rope style', 'legs', 'mit Springen', '']) assert.ok(!wantsNoJumps(s), s);
+    'keine Sprünge', 'gelenkschonend', 'I don’t want to jump', 'éviter les sauts', 'ne pas sauter', 'sans sauter', 'ma voisine du dessous',
+    'nicht hüpfen', 'wegen der Nachbarn']) assert.ok(wantsNoJumps(s), s);
+  for (const s of ['jump rope style', 'legs', 'mit Springen', '', 'avec des sauts', 'pas de matériel, avec des sauts', 'no equipment, jumping jacks are fine'])
+    assert.ok(!wantsNoJumps(s), s);
   for (const [s, m] of [['a 20-minute leg workout', 20], ['15 min', 15], ['25 Minuten Beine', 25], ['une demi-heure', 30], ['eine Viertelstunde', 15],
-    ['an hour', 60], ['legs', null], ['3 sets', null]]) assert.equal(askedMinutes(s), m, s);
+    ['an hour', 60], ['legs', null], ['3 sets', null], ['10 easy minutes', 10], ['ten minutes of yoga', 10], ['zwanzigminütiges Training', 20],
+    ['2 hours', 120], ['1h30', 90], ['1 hour 30 minutes', 90], ['an hour and a half', 90], ['une heure et demie', 90], ['anderthalb Stunden', 90],
+    ['1,5 Stunden', 90], ['trois quarts d’heure', 45], ['20 to 30 minutes', 30], ['20 minutes with 1 minute rest', 20], ['30 s planks', null],
+    ['2 minutes', null], ['200 minutes', 120], ['at 7 h', null]]) assert.equal(askedMinutes(s), m, s);
 });
 
 const block = (items, more = {}) => ({ kind: 'main', format: 'circuit', rounds: 2, roundRestSec: 30, items, ...more });
@@ -678,4 +752,10 @@ test('ask(): what a question used is told once; a question that never ran costs 
   assert.deepEqual(used, [{ input: 1000, output: 500 }]);
   await assert.rejects(ask(q, { ...o, fetch: async () => json({}, 401) }), code('key'));
   assert.equal(used.length, 1);
+  // stopped while it was answering: the usual answer counts, not nothing
+  const ctrl = new AbortController();
+  const hang = (_u, init) => new Promise((_, no) => { init.signal.addEventListener('abort', () => no(new DOMException('x', 'AbortError'))); });
+  setTimeout(() => ctrl.abort(), 10);
+  await assert.rejects(ask({ ...q, maxTokens: 6000 }, { ...o, fetch: hang, signal: ctrl.signal }), code('aborted'));
+  assert.equal(used.at(-1).output, 1000);
 });

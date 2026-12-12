@@ -44,6 +44,8 @@ Every new file is listed in `sw.js` `PRECACHE` under its tracker's `// 4.0 <f>` 
 - `entries()`, `find(id)`, `get()` read at once; `put(entry)` adds (no id) or replaces (its id) and returns the entry as
   stored; `remove(id)` returns the removed entry (put it back to undo); `update(fn)` for many at once.
 - Every write emits the log's name (`'water'`, `'food'`…) with `{ [name]: next, prev }`; pages and tiles redraw on it.
+- A log that could not be read is never written over: a change is refused with `err.code 'unread'` (a newer format:
+  `'readonly'`); `saveFailed()` (`js/ui/tracker-parts.js`) has the words for both.
 - The tracker's `clean<X>()` is the gate: an entry that does not pass is refused (`err.code 'invalid'`) or dropped when
   read. Adding a field: give it a safe default in `clean`, so older entries stay valid; never rename or remove one.
 - Everything in metric base units (ml, g, kcal, cm, kg, hours, ms); the rider's units only in `js/ui`.
@@ -87,15 +89,21 @@ button that logs without leaving Today. `shown()` hides it from a rider it says 
 
 **One rule for a day, everywhere**: a page, its tile, Progress › Health and the coach's summary ask the same function what a
 day's goal was and whether it was reached — `dayGoal()` (food), `waterGoal(settings, { now, sec })` with that day's workouts
-(`workoutSecByDay()`), `fastsByDay()` and `plannedDay()`, `dosesOn()` and `countDay()`.
+(`workoutSecByDay()`) and `goalReached()`, `fastsByDay()` and `plannedDay()`, `dosesOn()` and `countDay()`; what one tap on
+the Vitamins tile takes is `doseNow()`.
 
 ## 5. Under 18 (D60)
 
 `isMinor(settings, now)` (`js/core/health-age.js`) reads the profile's date of birth. Under 18: no calorie goal and no
 energy estimate (the formulas are made for adults), no "lose weight" wording, no fasting plan longer than 12:12 (a night), no
-AI (the providers ask for 18 or older), the weight read on growth charts instead of adult BMI classes. For everyone: numbers inform, they never scold — no red for eating more, a
-floor under calorie goals (1,200 kcal a day for women, 1,500 for men and when the sex is not given), and a plain line to talk
-to a doctor where health decides (pregnancy, diabetes, medicines, an eating disorder). Momentum is no medical device.
+AI (the providers ask for 18 or older), the weight read on growth charts instead of adult BMI classes. With only a year of
+birth, the year someone turns 18 counts as under 18; show `of18(ctx)` next to the reason, it offers to give the date.
+
+A height counts only when the rider gave it: use `knownHeight(profile)`, never `profile.heightCm`, for BMI and energy.
+
+For everyone: numbers inform, they never scold — no red for eating more, a floor under calorie goals (1,200 kcal a day for
+women, 1,500 for men and when the sex is not given), and a plain line to talk to a doctor where health decides (pregnancy,
+diabetes, medicines, an eating disorder). Momentum is no medical device.
 
 ## 6. AI (D62)
 

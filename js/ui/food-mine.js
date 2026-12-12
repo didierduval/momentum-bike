@@ -51,7 +51,7 @@ export function openMyFoodSheet(ctx, { food = null, draft = {}, back = null, onS
   let busy = false;
   let close = null;
 
-  const readLabel = ctx.ai?.ready?.() && !parts.length ? labelReader(ctx, (x) => {
+  const label = ctx.ai?.ready?.() && !parts.length ? labelReader(ctx, (x) => {
     if (!name.value.trim() && x.name) name.value = x.name;
     pickMeasure(MEASURES[x.unit === 'ml' ? 1 : 0]);
     for (const k of Object.keys(fields)) fields[k].set(x.n?.[k] ?? null);
@@ -82,21 +82,25 @@ export function openMyFoodSheet(ctx, { food = null, draft = {}, back = null, onS
   const more = h('details', { class: 'food-more' }, h('summary', null, t('food.mine.more')), h('div', { class: 'food-grid' }, second),
     !parts.length && h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids.code }, t('food.scan.number')), code));
   more.open = Boolean(src.code) || (!parts.length && MORE.some((k) => typeof src.n?.[k] === 'number'));
-  close = foodSheet(ctx, h('div', { class: 'food-form fam-food' }, readLabel,
+  close = foodSheet(ctx, h('div', { class: 'food-form fam-food' }, label?.el,
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids.name }, t('food.mine.name')), name),
     parts.length ? note(t('food.mine.parts', { list: parts.join(', ') }))
       : h('div', { class: 'field' }, h('span', { class: 'field__label', id: ids.per }, t('food.per')),
         h('div', { class: 'chips chips--wrap', role: 'group', 'aria-labelledby': ids.per }, chips)),
     fields.kcal.el, h('div', { class: 'food-grid' }, first), more, err.el),
   { title: t(food ? 'food.mine.edit' : parts.length ? 'food.keepMeal' : 'food.mine.new'),
-    initialFocus: food ? undefined : src.name ? fields.kcal.input : name,
+    initialFocus: food ? undefined : src.name ? fields.kcal.input : name, onClose: () => label?.stop(),
     actions: [h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'my-save' }, onClick: save }, icon('check'),
       h('span', null, t('common.save'))), del].filter(Boolean) }, back);
   return close;
 }
 
-/** "Read a label": a photo of a nutrition table, its numbers into the fields (the rider checks them before saving). */
+/**
+ * "Read a label": a photo of a nutrition table, its numbers into the fields (the rider checks them before saving).
+ * stop(): the sheet is closing, so is the question.
+ */
 function labelReader(ctx, found) {
+  const abort = new AbortController();
   const state = h('p', { class: 'field__hint', role: 'status', hidden: true });
   const say = (text) => {
     state.hidden = !text;
@@ -111,16 +115,19 @@ function labelReader(ctx, found) {
     button.disabled = true;
     say(t('food.ai.busy'));
     try {
-      found(await ctx.ai.label({ kind: 'food', image }));
+      const x = await ctx.ai.label({ kind: 'food', image, signal: abort.signal });
+      if (abort.signal.aborted) return;
+      found(x);
       say(t('food.ai.check'));
     } catch (err) {
+      if (abort.signal.aborted) return;
       console.warn('[food] label', err);
       say(ctx.ai.errorText(err));
     }
     pick.value = '';
     button.disabled = false;
   });
-  return h('div', { class: 'food-form' }, button, pick, state);
+  return { el: h('div', { class: 'food-form' }, button, pick, state), stop: () => abort.abort() };
 }
 
 /**

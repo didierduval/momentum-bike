@@ -7,7 +7,7 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DASH, MINUS, decimal, fmtDate, isNum, kgToLb, lbToKg } from '../core/format.js';
 import { LIMITS, OPTIONS, ageOn, parseIsoDate } from '../core/settings.js';
-import { entryId, goalStatus, latestWaist, latestWeighIn, withEntry } from '../core/weight.js';
+import { adultBmi, entryId, goalStatus, latestWaist, latestWeighIn, withEntry } from '../core/weight.js';
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
 
 export const CM_PER_IN = 2.54;
@@ -250,7 +250,7 @@ export function openWeighInSheet(ctx, { entry = null, focus = 'weight', now = Da
     } catch (e) {
       busy = false;
       console.error('[weight] save', e);
-      ctx.ui.toast(t(e?.code === 'readonly' ? 'wgt.readonly' : 'err.generic'), { kind: 'error' });
+      ctx.ui.toast(t({ readonly: 'wgt.readonly', unread: 'trk.unread' }[e?.code] ?? 'err.generic'), { kind: 'error' });
     }
   });
   const del = editing ? h('button', { class: 'btn btn--text weigh-del', type: 'button', dataset: { fk: 'weigh-delete' },
@@ -330,7 +330,7 @@ export function openWeightGoalSheet(ctx, { now = Date.now() } = {}) {
     onPick: (v) => { draft.by = v; update(); } });
   const line = h('p', { class: 'weigh-goal__line', 'aria-live': 'polite' });
   const warn = h('p', { class: 'dq dq--warn', hidden: true }, icon('warning'), h('span', null));
-  const young = (ageOn(s.profile, now) ?? 99) < 18;
+  const young = !adultBmi(s.profile, now);
   const save = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'goal-save' } },
     icon('check'), t('common.save'));
   /** The goal as it would be stored, or null when the sheet does not hold one yet. */

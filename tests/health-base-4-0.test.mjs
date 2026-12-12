@@ -20,7 +20,7 @@ const { ENTRY_TIME_MAX, entryBase, newEntryId } = await import('../js/core/log-e
 const D = await import('../js/core/day.js');
 const { HEALTH_DEFAULTS, TODAY_TILES, todayTiles, validateHealth } = await import('../js/core/health-settings.js');
 const { DEFAULT_SETTINGS, mergeSettings, patchSettings } = await import('../js/core/settings.js');
-const { isMinor } = await import('../js/core/health-age.js');
+const { isMinor, maybeAdult } = await import('../js/core/health-age.js');
 const { profileHeightFromLog } = await import('../js/core/height.js');
 const { FEATURES, FEATURE_GROUPS, featureById, featuresOf } = await import('../js/core/feature-map.js');
 const { TILES } = await import('../js/ui/tiles/index.js');
@@ -33,12 +33,15 @@ const EN = (await import('../js/i18n/en.js')).STRINGS;
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const NOW = new Date(2026, 11, 12, 18, 30).getTime();
 
-/** A kv like the database's: values cloned in and out, every call a task later; `fail` makes writes fail. */
+/** A kv like the database's: values cloned in and out, every call a task later; `fail` makes writes fail, `deaf` reads. */
 function fakeKv(start = {}) {
   const map = new Map(Object.entries(start));
-  const state = { fail: false, sets: 0 };
+  const state = { fail: false, deaf: false, sets: 0 };
   return { map, state,
-    get: async (key, fallback) => (map.has(key) ? structuredClone(map.get(key)) : fallback),
+    get: async (key, fallback) => {
+      if (state.deaf) throw new Error('not now');
+      return map.has(key) ? structuredClone(map.get(key)) : fallback;
+    },
     set: async (key, value) => {
       await null;
       if (state.fail) throw Object.assign(new Error('full'), { code: 'quota' });
@@ -128,6 +131,53 @@ test('two taps at once both stay; an entry that does not pass is refused and a f
   kv.state.fail = false;
   await store.put({ ml: 400 });
   assert.equal(store.entries().length, 4, 'and the next one works');
+});
+
+test('a log that could not be read is never written over: the next change reads it first, or is refused', async () => {
+  const stored = { v: 1, updatedAt: 5, entries: [{ id: 'a', at: NOW - 9000, ml: 250, drink: 'water' }, { id: 'b', at: NOW - 8000, ml: 330, drink: 'tea' }] };
+  const kv = fakeKv({ [logKey('water')]: stored });
+  const heard = [];
+  const store = createLogStore(HEALTH_LOGS[0], { kv, now: () => NOW, emit: (type, p) => heard.push(p) });
+  const warn = console.warn;
+  console.warn = () => {};
+  kv.state.deaf = true;
+  await store.load();   // never throws: the app starts
+  console.warn = warn;
+  assert.equal(store.entries().length, 0);
+  for (const change of [() => store.put({ ml: 500 }), () => store.remove('a'), () => store.update((list) => list),
+    () => store.restore({ v: 1, entries: [{ id: 'c', at: NOW, ml: 1 }] }, 'replace')]) await assert.rejects(change(), { code: 'unread' });
+  assert.equal(kv.state.sets, 0);
+  assert.deepEqual(kv.map.get(logKey('water')), stored, 'what is stored stays');
+  kv.state.deaf = false;
+  heard.length = 0;
+  await store.put({ ml: 500 });
+  assert.deepEqual(store.entries().map((e) => e.ml), [250, 330, 500], 'the next change reads it first');
+  assert.equal(heard[0].loaded, true, 'told as a load: nobody takes the old entries for new ones');
+  assert.deepEqual([heard[1].loaded, heard[1].prev.entries.length, heard[1].water.entries.length], [undefined, 2, 3]);
+});
+
+test('the weights and the library the same: what cannot be read is never written over', async () => {
+  const { createWeightStore } = await import('../js/data/weight-store.js');
+  const { WEIGHT_KV } = await import('../js/core/weight.js');
+  const weights = { v: 1, updatedAt: 5, entries: [{ id: 'a', at: NOW - 9000, kg: 70 }] };
+  const library = { v: 1, updatedAt: 5, favorites: ['x'] };
+  const kv = fakeKv({ [WEIGHT_KV]: weights, library });
+  const store = createWeightStore({ kv, now: () => NOW });
+  const lib = app.createLibraryStore({ kv, validate: (raw) => raw ?? { v: 1, favorites: [] } });
+  const warn = console.warn;
+  console.warn = () => {};
+  kv.state.deaf = true;
+  await Promise.all([store.load(), lib.load()]);
+  console.warn = warn;
+  await assert.rejects(store.update((r) => { r.entries.push({ id: 'b', at: NOW, kg: 69 }); }), { code: 'unread' });
+  await assert.rejects(lib.update((l) => { l.favorites = []; }), { code: 'unread' });
+  assert.equal(kv.state.sets, 0);
+  kv.state.deaf = false;
+  await store.update((r) => { r.entries.push({ id: 'b', at: NOW, kg: 69 }); });
+  await lib.update((l) => { l.favorites.push('y'); });
+  assert.deepEqual([store.get().entries.length, lib.get().favorites], [2, ['x', 'y']]);
+  // the settings: read once at start, so a session that could not read them writes none
+  assert.match(read('js/app.js'), /settingsUnread = true;[\s\S]*\(dead \|\| settingsUnread \? undefined : ctx\.db\.kv\.set\('settings', next\)\)/);
 });
 
 test('a log of a newer Momentum is shown and never written; a broken record reads as what is readable', async () => {
@@ -253,6 +303,11 @@ test('under 18: by the date of birth to the day, by the year alone; without one 
   assert.equal(isMinor(born('2008-12-13'), NOW), true, '18 tomorrow');
   assert.equal(isMinor(born('2008-12-12'), NOW), false, '18 today');
   assert.equal(isMinor(born(null, 2012), NOW), true);
+  assert.equal(isMinor(born(null, 2008), NOW), true, 'the birthday of this year may be to come');
+  assert.equal(maybeAdult(born(null, 2008), NOW), true, 'and only its day settles it');
+  assert.equal(maybeAdult(born(null, 2012), NOW), false);
+  assert.equal(maybeAdult(born('2008-12-12', 2008), NOW), false);
+  assert.equal(isMinor(born(null, 2007), NOW), false);
   assert.equal(isMinor(born(null, 1980), NOW), false);
   assert.equal(isMinor(born(null), NOW), false);
   assert.equal(isMinor(null, NOW), false);
@@ -260,13 +315,14 @@ test('under 18: by the date of birth to the day, by the year alone; without one 
 
 test("the rider's own latest height becomes the profile's; a family member's and the same one do not", () => {
   const at = (n) => NOW + n;
+  const was = { heightCm: 168, heightSet: true };
   const log = [{ id: '1', at: at(0), who: 'me', cm: 170 }, { id: '2', at: at(1), who: 'p1', cm: 140 }];
-  assert.equal(profileHeightFromLog(log, 168), 170);
-  assert.equal(profileHeightFromLog(log, 170), null);
-  assert.equal(profileHeightFromLog([log[1]], 168), null);
-  assert.equal(profileHeightFromLog([{ id: '3', at: at(2), who: 'me', cm: 60 }], 168), null, 'out of the profile\'s range');
-  assert.equal(profileHeightFromLog(null, 168), null);
-  assert.match(read('js/app.js'), /ev\.on\('heights',[\s\S]{0,160}profileHeightFromLog/);
+  assert.deepEqual(profileHeightFromLog(log, [log[1]], was).profile, { heightCm: 170, heightSet: true });
+  assert.equal(profileHeightFromLog(log, [log[0]], was), null);
+  assert.equal(profileHeightFromLog([log[1]], [], was), null);
+  assert.equal(profileHeightFromLog([{ id: '3', at: at(2), who: 'me', cm: 60 }], [], was), null, 'out of the profile\'s range');
+  assert.equal(profileHeightFromLog(null, null, was), null);
+  assert.match(read('js/app.js'), /ev\.on\('heights',[\s\S]{0,400}profileHeightFromLog/);
 });
 
 // ---- the pages ------------------------------------------------------------------------------------------------------

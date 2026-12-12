@@ -6,11 +6,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BMI, STATURE, TABLE_MONTHS } from '../js/core/growth-tables.js';
-import { LINES, ME, ageMonths, ageParts, bmiRank, cleanHeight, cleanPerson, growthNote, growthSpeed, heightRank, heightsOf,
+import { LINES, ME, PEOPLE_MAX, ageMonths, ageParts, bmiRank, cleanHeight, cleanPerson, farFromProfile, growthNote, growthSpeed, heightRank, heightsOf,
   isGrowing, linePoints, lmsAt, nextMeasureDay, oddHeight, ofHundred, parentEstimate, percentOf, personOf, profileHeightFromLog,
   sinceLast, valueAt, yearChange, yearRows, zScore } from '../js/core/height.js';
 import { HEIGHT_DEFAULTS, validateHeightSettings } from '../js/core/height-settings.js';
-import { DEFAULT_SETTINGS, mergeSettings } from '../js/core/settings.js';
+import { HEALTH_LOGS } from '../js/core/health-logs.js';
+import { DEFAULT_SETTINGS, knownHeight, mergeSettings } from '../js/core/settings.js';
+import { energyEstimate } from '../js/core/weight.js';
 import { ageText, changeText, heightText, joinHeight, reminderEvent, sinceText, splitHeight } from '../js/ui/height-sheets.js';
 import { chartWindow, heightTicks } from '../js/ui/height-chart.js';
 import { googleEventUrl } from '../js/core/calendar.js';
@@ -140,7 +142,9 @@ test('a person and a height: checked, older entries stay valid, a parent\'s heig
 
 test('settings: safe defaults, ids and parents\' heights checked, part of the app\'s settings', () => {
   assert.deepEqual(validateHeightSettings(null), { ...HEIGHT_DEFAULTS });
-  assert.deepEqual(validateHeightSettings({ person: 'p1', motherCm: 165.04, fatherCm: 'x' }), { person: 'p1', motherCm: 165, fatherCm: null });
+  assert.deepEqual(validateHeightSettings({ person: 'p1', motherCm: 165.04, fatherCm: 'x' }), { person: 'p1', motherCm: 165, fatherCm: null, kept: null });
+  assert.deepEqual(validateHeightSettings({ kept: { cm: 171.04, set: 'yes' } }).kept, { cm: 171, set: false });
+  for (const kept of [{ cm: 900, set: true }, { set: true }, 'x', []]) assert.equal(validateHeightSettings({ kept }).kept, null);
   assert.equal(validateHeightSettings({ person: 'x'.repeat(41) }).person, null);
   assert.deepEqual(DEFAULT_SETTINGS.health.height, { ...HEIGHT_DEFAULTS });
   assert.equal(mergeSettings({ health: { height: { person: 'p1' } } }).health.height.person, 'p1');
@@ -255,15 +259,58 @@ test('the next measurement: 3 months after the last, tomorrow when that is past,
 
 test('the profile height follows the rider\'s own latest height, and only when that one changed', () => {
   const mine = { id: 'h1', at: 10, who: ME, cm: 178.4 };
+  const later = { id: 'h3', at: 30, who: ME, cm: 179 };
   const child = { id: 'h2', at: 20, who: 'p1', cm: 150 };
-  assert.equal(profileHeightFromLog([mine], 175), 178.4);
-  assert.equal(profileHeightFromLog([mine], 178.4), null);
-  assert.equal(profileHeightFromLog([child], 175), null);
-  assert.equal(profileHeightFromLog([mine, child], 180, [mine]), null, 'a child\'s height leaves a height set in Settings');
-  assert.equal(profileHeightFromLog([{ ...mine, cm: 179 }], 180, [mine]), 179);
+  const was = { heightCm: 176, heightSet: true };
+  const now = { heightCm: 178.4, heightSet: true };
+  const kept = { cm: 176, set: true };
+  assert.deepEqual(profileHeightFromLog([mine], [], was), { profile: now, kept }, 'the first one: the height before it is kept');
+  assert.deepEqual(profileHeightFromLog([mine, later], [mine], now, kept), { profile: { heightCm: 179, heightSet: true }, kept });
+  assert.equal(profileHeightFromLog([mine, child], [mine], { heightCm: 180, heightSet: true }, kept), null, 'a child\'s height leaves one set in Settings');
+  assert.equal(profileHeightFromLog([child], [], was), null);
+  assert.deepEqual(profileHeightFromLog([{ ...mine, cm: 177 }], [mine], now, kept).profile, { heightCm: 177, heightSet: true }, 'corrected');
+  assert.equal(profileHeightFromLog([{ id: 'h4', at: 5, who: ME, cm: 170 }, mine], [mine], now, kept), null, 'an older one added');
+  assert.equal(profileHeightFromLog([{ ...mine, cm: 95 }], [], was), null, 'no height of a profile');
   assert.equal(heightsOf([mine, child], 'p1').length, 1);
   const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
-  assert.match(app, /profileHeightFromLog\(list, ctx\.settings\?\.profile\?\.heightCm, p\?\.loaded \? list : p\?\.prev\?\.entries\)/);
+  assert.match(app, /if \(p\?\.loaded \|\| p\?\.synced\) return;[\s\S]{0,200}profileHeightFromLog\(p\?\.heights\?\.entries, p\?\.prev\?\.entries/);
+});
+
+test('the profile height comes back when the rider\'s logged ones go (Undo, deleted, given to a child)', () => {
+  const mine = { id: 'h1', at: 10, who: ME, cm: 152 };
+  const later = { id: 'h3', at: 30, who: ME, cm: 179 };
+  const kept = { cm: 176, set: true };
+  const back = { profile: { heightCm: 176, heightSet: true }, kept: null };
+  const now = { heightCm: 152, heightSet: true };
+  assert.deepEqual(profileHeightFromLog([], [mine], now, kept), back);
+  assert.deepEqual(profileHeightFromLog([{ ...mine, who: 'p1' }], [mine], now, kept), back, 'it was the child\'s');
+  assert.deepEqual(profileHeightFromLog([mine], [mine, later], { heightCm: 179, heightSet: true }, kept).profile, now, 'the one before');
+  assert.deepEqual(profileHeightFromLog([], [mine], now, { cm: 175, set: false }).profile, { heightCm: 175, heightSet: false },
+    'no height was ever given: none is known again');
+  const byHand = { heightCm: 181, heightSet: true };
+  assert.deepEqual(profileHeightFromLog([], [mine], byHand, kept), { profile: null, kept: null }, 'set in Settings since: it stays');
+  assert.equal(profileHeightFromLog([mine], [mine, later], byHand, kept), null);
+});
+
+test('a first height far from the profile\'s is asked back: perhaps a child\'s, logged as the rider\'s', () => {
+  const adult = { birthDate: '1985-01-01', birthYear: 1985 };
+  const teen = { birthDate: '2012-01-01', birthYear: 2012 };
+  const x = (cm) => ({ at: at('2026-12-12'), cm });
+  assert.deepEqual([174, 178.9, 173, 180, 151].map((cm) => farFromProfile(adult, x(cm), 176)), [false, false, false, true, true]);
+  assert.deepEqual([150, 165, 147, 170].map((cm) => farFromProfile(teen, x(cm), 150)), [false, false, true, true], 'a teenager may have grown');
+  assert.equal(farFromProfile(adult, x(120), null), false, 'nobody gave a height');
+  assert.equal(HEALTH_LOGS.find((l) => l.name === 'people').limit, PEOPLE_MAX);
+});
+
+test('nothing is worked out from a height nobody gave', () => {
+  const p = (more) => mergeSettings({ profile: { birthYear: 1985, sex: 'female', ...more } }).profile;
+  assert.equal(knownHeight(p({})), null, 'the default says nothing');
+  assert.equal(knownHeight(p({ heightCm: 175, heightSet: true })), 175);
+  assert.equal(knownHeight(p({ heightCm: 168 })), 168, 'older settings: another number was typed by the rider');
+  assert.equal(knownHeight(null), null);
+  const now = at('2026-12-12');
+  assert.equal(energyEstimate({ profile: p({}), kg: 70, now }), null);
+  assert.ok(energyEstimate({ profile: p({ heightCm: 168 }), kg: 70, now }).bmr > 1000);
 });
 
 // ---- words ---------------------------------------------------------------------------------------------------------------

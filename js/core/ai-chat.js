@@ -5,6 +5,8 @@ import { cleanReview } from './ai-schemas.js';
 import { dayKey, keyParts } from './day.js';
 
 export const CHAT_LIMITS = Object.freeze({ question: 500, answer: 6000, kept: 60, sent: 10, sentChars: 6000, reviews: 12 });
+/** At most this many questions and answers from before go along with a new one ("What I send" says so). */
+export const EARLIER_ASKED = Math.floor((CHAT_LIMITS.sent - 1) / 2);
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isTime = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;

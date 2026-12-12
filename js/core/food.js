@@ -182,11 +182,17 @@ export function copyEntries(list, { day, now }) {
   });
 }
 
-/** Some foods of a meal as one own food: one portion, their sums, their names. @param {object[]} list @param {string} name */
+/**
+ * Some foods of a meal as one own food: one portion, their sums, their names. A nutrient counts as known when it is for
+ * nearly all of the meal's energy; else it stays unknown: a sum that is too low would read as a fact.
+ * @param {object[]} list @param {string} name
+ */
 export function mealAsFood(list, name) {
   const n = sumFood(list);
-  // a nutrient nobody knew stays unknown, not 0
-  for (const k of NUTRIENTS) if (!list.some((e) => e.n[k] !== null)) n[k] = null;
+  for (const k of NUTRIENTS) {
+    const without = list.filter((e) => e.n[k] === null);
+    if (without.length && (n.kcal <= 0 || sumFood(without).kcal > 0.1 * n.kcal)) n[k] = null;
+  }
   return { name, per: 1, unit: 'portion', n, code: null, parts: list.map((e) => e.name) };
 }
 

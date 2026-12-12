@@ -56,19 +56,33 @@ export function cleanHeight(e) {
 export const heightsOf = (entries, who = ME) => (Array.isArray(entries) ? entries : []).filter((e) => e.who === who);
 
 /**
- * The profile height the rider's own latest height asks for (cm, a tenth), or null when it is the one the profile has or
- * there is none: js/app.js saves it on the 'heights' event, so BMI and calories follow.
- * @param {object[]} entries @param {number|null|undefined} profileCm
- * @param {object[]} [before] the entries before this change: when the rider's own latest height is the same there,
- *   nothing is asked — a height set by hand in Settings stays while a child's height is logged
+ * What a change of the heights does to the profile's height (js/app.js, on the 'heights' event), so BMI and calories
+ * follow the rider's own newest height. The height the profile had before the first one is kept, and comes back when the
+ * last one goes (Undo, deleted, given to someone else). A height set by hand in Settings since then stays, as it does
+ * while a child's height is logged.
+ * @param {object[]} entries @param {object[]} before the entries before this change
+ * @param {{ heightCm?: number|null, heightSet?: boolean }} profile
+ * @param {{ cm: number, set: boolean }|null} [kept] settings.health.height.kept
+ * @returns {{ profile: { heightCm: number, heightSet: boolean }|null, kept: { cm: number, set: boolean }|null }|null}
+ *   what to save; null: nothing
  */
-export function profileHeightFromLog(entries, profileCm, before = []) {
-  const last = heightsOf(entries, ME).at(-1);
-  const old = heightsOf(before, ME).at(-1);
-  if (last && old && last.id === old.id && last.cm === old.cm) return null;
+export function profileHeightFromLog(entries, before, profile, kept = null) {
   const { min, max } = LIMITS.heightCm;
-  return last && last.cm >= min && last.cm <= max && last.cm !== profileCm ? last.cm : null;
+  const newest = (list) => heightsOf(list, ME).filter((e) => e.cm >= min && e.cm <= max).at(-1) ?? null;
+  const last = newest(entries);
+  const old = newest(before);
+  if (last === old || (last && old && last.id === old.id && last.cm === old.cm)) return null;
+  const to = (heightCm, heightSet = true) => (profile.heightCm === heightCm && (profile.heightSet === true) === heightSet ? null
+    : { heightCm, heightSet });
+  if (!old) return { profile: to(last.cm), kept: { cm: profile.heightCm, set: profile.heightSet === true } };
+  if (last && last.at >= old.at) return { profile: to(last.cm), kept };
+  const byHand = profile.heightCm !== old.cm;   // set in Settings after that height was logged
+  if (last) return byHand ? null : { profile: to(last.cm), kept };
+  return { profile: byHand || !kept ? null : to(kept.cm, kept.set), kept: null };
 }
+
+/** The most people a family has here. */
+export const PEOPLE_MAX = 20;
 
 /**
  * Who a height belongs to, the rider and the family in one shape.
@@ -280,6 +294,16 @@ export function oddHeight(list, person, x) {
   }
   const z = before || after ? null : heightRank(person, x)?.z ?? null;
   return z !== null && Math.abs(z) > 4 ? { kind: 'age' } : null;
+}
+
+/**
+ * Whether the rider's first own height is far from the profile's: nobody measured it here before, so someone else's
+ * height was perhaps logged as theirs. @param {object} person the rider @param {{ at: number, cm: number }} x
+ * @param {number|null} profileCm a height the rider gave (knownHeight()), or null
+ */
+export function farFromProfile(person, { at, cm }, profileCm) {
+  if (!isNum(profileCm)) return false;
+  return isGrowing(person, at) === false ? Math.abs(cm - profileCm) > 3 : cm < profileCm - 2 || cm > profileCm + 17;
 }
 
 /**

@@ -12,7 +12,7 @@ import { LONG_PLAN_HOURS, checkFast, endFastAt, fastHours, fastPlan, fastingNow,
 import { isMinor } from '../core/health-age.js';
 import { ICS_MIME, appUrl, googleCalendarUrl, icsEvents, reminderEvent } from '../core/calendar.js';
 import { choiceGroup, debounced, fieldError, numStepper } from './controls.js';
-import { dayName, note, putWithUndo, quickButton, quickRow, removeWithUndo, saveFailed, whenField } from './tracker-parts.js';
+import { dayName, note, of18, putWithUndo, quickButton, quickRow, removeWithUndo, saveFailed, whenField } from './tracker-parts.js';
 import { clockValue, isoDay } from './weight-sheets.js';
 import { reminderDays, reminderDaysText } from './reminders.js';
 
@@ -68,8 +68,8 @@ export function problemOf(entries, fast, now, running) {
   if (bad === 'long') return [running ? 'fast.err.longAgo' : 'fast.err.long'];
   if (bad !== 'overlap') return [`fast.err.${bad}`];
   const other = overlapOf(entries, { ...fast, end: running ? null : fast.end });
-  return other.end === null ? ['fast.err.running', { when: momentText(other.at, now) }]
-    : ['fast.err.overlap', { when: `${dayName(dayKey(other.end), now)}, ${spanText(other, now)}` }];
+  if (other.end === null) return [other === runningFast(entries) ? 'fast.err.running' : 'fast.err.overlap', { when: momentText(other.at, now) }];
+  return ['fast.err.overlap', { when: `${dayName(dayKey(other.end), now)}, ${spanText(other, now)}` }];
 }
 
 // ---- actions ------------------------------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ export async function startFast(ctx, at = Date.now()) {
  */
 export async function endFast(ctx, run, at = Date.now()) {
   if (at - run.at < SHORT_MIN * MIN) return removeWithUndo(ctx, ctx.health.fasts, run.id, t('fast.toast.short'));
-  const fast = endFastAt(run, at);
+  const fast = endFastAt(run, at, isMinor(ctx.settings, Date.now()));
   if (!fast) return false;
   return await putWithUndo(ctx, ctx.health.fasts, fast, t(reachedGoal(fast, at) ? 'fast.toast.endedGoal' : 'fast.toast.ended',
     { time: hoursClock(fastHours(fast, at)) })) !== null;
@@ -497,7 +497,7 @@ export function openFastingSettings(ctx, { focus = 'plan' } = {}) {
     oldText.textContent = t(sentIsOld(s, p) ? 'fast.remind.old' : 'remind.change');
   }
   const content = h('div', { class: 'fast-set fam-fasting' },
-    part('plan', t('fast.plan.title'), minor && note(t('fast.minor')), cards.el),
+    part('plan', t('fast.plan.title'), minor && note(t('fast.minor')), minor && of18(ctx), cards.el),
     part('window', t('fast.window'),
       h('div', { class: 'fast-window' },
         h('div', { class: 'field' }, h('label', { class: 'field__label', for: from.id }, t('fast.window.from')), from),

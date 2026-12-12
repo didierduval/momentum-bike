@@ -12,6 +12,7 @@ import { openSendSheet } from '../ai-send-sheet.js';
 import { openAiSettings } from '../ai-settings-sheet.js';
 import { openWorkoutMaker } from '../ai-maker.js';
 import { openReviews, weekText } from '../ai-review.js';
+import { of18 } from '../tracker-parts.js';
 import { trackerView } from '../tracker-view.js';
 
 /** The question on its way: { question, text, ctrl }, or null; its failure: { question, err }. Outlives the page. */
@@ -105,13 +106,12 @@ function composer(view) {
 
 async function clearChat(ctx) {
   const { chat } = ctx.ai.memory();
-  const save = (list) => ctx.ai.remember(() => ({ chat: list })).then(() => shown?.refresh())
-    .catch(() => ctx.ui.toast(t('err.generic'), { kind: 'error' }));
-  await save([]);
-  ctx.ui.toast(t('ai.cleared'), { icon: 'trash', action: { label: t('common.undo'), onClick: () => save([...chat, ...ctx.ai.memory().chat]) } });
+  const save = (list) => ctx.ai.remember(() => ({ chat: list })).then(() => { shown?.refresh(); return true; })
+    .catch(() => { ctx.ui.toast(t('err.generic'), { kind: 'error' }); return false; });
+  if (await save([])) ctx.ui.toast(t('ai.cleared'), { icon: 'trash', action: { label: t('common.undo'), onClick: () => save([...chat, ...ctx.ai.memory().chat]) } });
 }
 
-const minorCard = () => h('div', { class: 'card ai-minor' }, h('span', { class: 'ai-mark' }, icon('shield')), h('p', null, t('ai.minor')));
+const minorCard = (ctx) => h('div', { class: 'card ai-minor' }, h('span', { class: 'ai-mark' }, icon('shield')), h('p', null, t('ai.minor')), of18(ctx));
 
 const setupCard = (ctx) => h('div', { class: 'card ai-setup' },
   h('span', { class: 'ai-mark' }, icon('sparkle')),
@@ -123,7 +123,7 @@ const setupCard = (ctx) => h('div', { class: 'card ai-setup' },
 function draw(view) {
   const { ctx, state } = view;
   const info = ctx.ai.info();
-  if (info.adult === 'no') return [minorCard()];
+  if (info.adult === 'no') return [minorCard(ctx)];
   if (!ctx.ai.ready()) return [setupCard(ctx)];
   const now = Date.now();
   const { chat, reviews } = ctx.ai.memory();

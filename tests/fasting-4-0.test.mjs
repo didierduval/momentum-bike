@@ -81,6 +81,19 @@ test('endFastAt (for the food tracker): the entry to put, or null when there is 
   assert.equal(endFastAt(night(6, 2), at(6, 2, 13)), null, 'already ended');
   assert.equal(endFastAt(null, 5), null);
   assert.equal(endFastAt(run, null), null);
+  assert.equal(endFastAt(run, at(6, 2, 9), true).goalH, 12, 'under 18 a longer goal is never noted');
+  assert.equal(endFastAt(fast(at(6, 1, 20), null, 10), at(6, 2, 9), true).goalH, 10);
+});
+
+test('two timers (two phones): only the newest runs; the older one lasts until it, and the list asks for its end', () => {
+  const older = fast(at(6, 1, 20), null);
+  const done = night(6, 3);   // 2 June 20:00 → 3 June 12:00
+  const now = at(6, 3, 18);
+  assert.equal(runningFast([older, done]), null, 'ended since: nothing runs');
+  assert.notEqual(fastingNow([older, done], S(), { now }).kind, 'forgotten');
+  assert.equal(overlapOf([older, done], { at: at(6, 3, 13), end: at(6, 3, 17) }), null, 'it does not last for ever');
+  assert.equal(overlapOf([older, done], { at: at(6, 2, 10), end: at(6, 2, 18) }), older);
+  assert.equal(problemOf([older, done], { at: at(6, 2, 10), end: at(6, 2, 18) }, now, false)[0], 'fast.err.overlap', 'not "already running"');
 });
 
 test('overlaps: touching is fine, sharing time is not, a running fast has no end yet', () => {
