@@ -374,21 +374,23 @@ test('a week of health: reached, partly, nothing, not due, ahead; only the track
   const logs = {
     food: [{ id: 'f1', at: inWeek(0, 12) }, { id: 'f2', at: inWeek(0, 19) }],
     water: [{ id: 'w1', at: inWeek(0, 9), ml: 2000 }, { id: 'w2', at: inWeek(1, 9), ml: 500 }],
-    // ended on Tuesday, long enough; ended on Wednesday, too short; one running: it has no day yet
+    // ended on Tuesday, long enough; ended on Wednesday, too short; one running since 1:00 today, past its goal
     fasts: [{ id: 'a1', at: inWeek(0, 19), end: inWeek(1, 11), goalH: 16 }, { id: 'a2', at: inWeek(1, 20), end: inWeek(2, 8), goalH: 16 },
       { id: 'a3', at: inWeek(5, 1), end: null, goalH: 16 }],
     supplements: [sup],
     doses: [dose(1, '08:00'), dose(1, '20:00'), dose(2, '08:00'), dose(2, '20:00', true)],
   };
-  const settings = mergeSettings({ health: { water: { goalMl: 2000 } } });
+  const settings = mergeSettings({ health: { water: { goalMl: 2000 }, fasting: { days: ['MO', 'TU', 'WE', 'FR', 'SA'] } } });
   const rows = healthWeek({ settings, logs, weights: [], week: '2026-12-07', now: NOW });
   const states = Object.fromEntries(rows.map((r) => [r.id, r.days.map((d) => d.state)]));
   assert.deepEqual(rows.map((r) => r.id), ['food', 'water', 'fasting', 'supplements'], 'no weigh-in: no row for the weight');
   assert.deepEqual(states.food, ['met', 'none', 'none', 'none', 'none', 'none', 'ahead']);
   assert.deepEqual(states.water, ['met', 'some', 'none', 'none', 'none', 'none', 'ahead']);
-  assert.deepEqual(states.fasting, ['none', 'met', 'some', 'none', 'none', 'none', 'ahead'], 'the day a fast ended');
+  assert.deepEqual(states.fasting, ['none', 'met', 'some', 'off', 'none', 'met', 'ahead'], 'the day a fast ends; Thursday has none planned');
   assert.deepEqual(states.supplements, ['off', 'met', 'some', 'off', 'none', 'off', 'ahead'], 'on the list since Tuesday; Tue, Wed and Fri');
-  assert.deepEqual(rows.map((r) => [r.met, r.of]), [[1, 6], [1, 6], [1, 6], [1, 3]]);
+  assert.deepEqual(rows.map((r) => [r.met, r.of]), [[1, 6], [1, 6], [2, 5], [1, 3]]);
+  const ride = { id: 'r', startedAt: inWeek(0, 17), summary: { movingSec: 3600 } };   // an hour's ride asks for 500 ml more
+  assert.equal(healthWeek({ settings, logs, weights: [], records: [ride], week: '2026-12-07', now: NOW })[1].days[0].state, 'some');
   assert.deepEqual(healthWeek({ settings, logs, weights: [], week: '2026-11-30', now: NOW }), [], 'a week without anything');
   assert.deepEqual(healthWeek({ settings, logs: {}, weights: [{ id: 'k', at: NOW, kg: 70 }], week: '2026-12-07', now: NOW })
     .map((r) => [r.id, r.met]), [['weight', 1]]);

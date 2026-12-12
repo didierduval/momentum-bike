@@ -660,6 +660,7 @@ class HistoryView {
     this.list = filterByType(this.rides, this.type);
     this.loaded = true;
     this.recap?.update(this.rides);
+    this.healthWeek?.update(this.rides);
     this.render();
     if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
   }

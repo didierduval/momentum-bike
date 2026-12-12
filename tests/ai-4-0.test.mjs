@@ -522,7 +522,8 @@ test('the summary: right numbers, demo rides left out', () => {
     { min: 0, count: 0, strengthDays: 0 }]);
   assert.deepEqual(s.parts.food.today, { kcal: 600, protein: 20, carbs: 100, fat: 30, fiber: 10 });
   assert.deepEqual([s.parts.food.avg.kcal, s.parts.food.days, s.parts.food.of, s.parts.food.goalKcal], [1800, 1, 6, 1900]);
-  assert.deepEqual([s.parts.water.todayMl, s.parts.water.avgMl, s.parts.water.goalMl, s.parts.water.met], [750, 2200, 2100, 1]);
+  assert.deepEqual([s.parts.water.todayMl, s.parts.water.avgMl, s.parts.water.goalMl, s.parts.water.met], [750, 2200, 2100, 0],
+    'yesterday had a ride: its water goal was 2,600 ml, as the Water page says');
   assert.deepEqual([s.parts.fasting.done, s.parts.fasting.avgH, s.parts.fasting.met], [1, 15, 1]);
   assert.deepEqual(s.parts.supplements, { today: { due: 1, taken: 0 }, before: { due: 6, taken: 1 } });
   assert.deepEqual([s.parts.weight.kg, s.parts.weight.daysAgo, s.parts.weight.goalKg], [70, 1, 66]);
@@ -547,6 +548,10 @@ test('the summary in words: what the rider reads is what is sent; each part can 
   }
   assert.match(text, /^Today is Saturday, about 15:00\./);
   assert.match(text, /protein 20 g/);
+  assert.match(text, /goal today, workouts counted: 1,?900 kcal/);
+  assert.match(text, /goal today, workouts counted: 2,?100 ml/);
+  assert.match(text, /6 sets \(Legs, Glutes\)/);
+  assert.doesNotMatch(text, /\b[a-z]+\.[a-z]+\.[a-z]/, 'no key without its words');
   for (const id of AI_PARTS) {
     const s = summarize(DATA, { now: NOW, off: [id] });
     assert.equal(s.parts[id], null);
@@ -566,6 +571,8 @@ test('the summary: an empty log, and the review\'s seven whole days without toda
   assert.deepEqual([r.days[0], r.days.at(-1)], [shiftDay(dayKey(NOW), -7), shiftDay(dayKey(NOW), -1)]);
   assert.equal(r.parts.food.today, null);
   assert.equal(r.parts.water.todayMl, null);
+  assert.deepEqual([r.parts.food.goalKcal, r.parts.water.goalMl], [null, null], 'no goal for a day that is not in it');
+  assert.equal(empty.parts.goals.fastH, null, 'never fasted: no fasting goal');
   assert.match(summaryText(summaryLines(r)), /^The seven days from Saturday to Friday\./);
 });
 

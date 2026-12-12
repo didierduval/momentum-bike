@@ -10,7 +10,7 @@ import { dayKey, ofDay } from '../core/day.js';
 import { FOOD_LIMITS, MEALS, NUTRIENTS, copyEntries, foodOfMine, frequentFoods, kcalPer100, mealAsFood, mealAt, mealMoment,
   mealOf, nutritionOf, scaleNutrition, sumFood, unitsOfFood } from '../core/food.js';
 import { searchFoods } from '../core/food-search.js';
-import { FAST_MAX_HOURS, fastHours, runningFast } from '../core/fasting.js';
+import { endFastAt, fastHours, runningFast } from '../core/fasting.js';
 import { isMinor } from '../core/health-age.js';
 import { newEntryId } from '../core/log-entry.js';
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
@@ -19,7 +19,6 @@ import { amountChips, amountText, foodAgain, foodRow, foodSheet, foodToEdit, gra
   plain, unitName } from './food-words.js';
 import { foodFacts } from './food-online.js';
 
-const HOUR = 3_600_000;
 /** What an empty log offers first, per meal (ids of js/core/food-list.js). */
 export const STARTERS = Object.freeze({
   breakfast: ['c18004', 'c7000', 'c13005', 'c19593', 'c32004', 'c22010'],
@@ -90,12 +89,12 @@ function mealTime({ meal, at, now }) {
 /** "You are fasting": ends the running fast with the food's time. Null when no fast runs then. @param {object} ctx @param {() => number} at */
 function fastingLine(ctx, at) {
   const run = runningFast(ctx.health.fasts.entries());
-  if (!run || at() <= run.at) return null;
+  if (!endFastAt(run, at())) return null;
   const el = h('div', { class: 'food-fast fam-fasting' }, icon('fasting'), h('span', null, t('food.fast.line')),
     h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'food-fast-end' }, onClick: async () => {
-      const end = Math.min(run.at + FAST_MAX_HOURS * HOUR, Math.max(run.at + 60_000, at()));
-      if (await putWithUndo(ctx, ctx.health.fasts, { ...run, end },
-        t('food.fast.ended', { h: plain(fastHours({ ...run, end }, end), 1) }), { ic: 'fasting' })) el.remove();
+      const ended = endFastAt(run, at());   // null: the food's time was set before the fast since
+      if (!ended) ctx.router.go('#/fasting?end=1');
+      else if (await putWithUndo(ctx, ctx.health.fasts, ended, t('food.fast.ended', { h: plain(fastHours(ended, ended.end), 1) }), { ic: 'fasting' })) el.remove();
     } }, t('food.fast.end')));
   return el;
 }

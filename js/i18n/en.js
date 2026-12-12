@@ -5816,6 +5816,7 @@ export const STRINGS = Object.freeze({
   'ai.sum.pace': 'trend {d} a week',
   'ai.sum.goalKg': 'goal {d}',
   'ai.sum.today': 'Today so far: {x}',
+  'ai.sum.goalToday': 'goal today, workouts counted: {x}',
   'ai.sum.before': 'The days before: {x}',
   'ai.sum.avg': 'On average: {x} ({n} of {of} days noted)',
   'ai.sum.met': 'Days with the goal reached: {n}',

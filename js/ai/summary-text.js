@@ -46,9 +46,9 @@ const LINES = {
       pace !== null && t('ai.sum.pace', { d: `${fmtSigned(pace, 2)} ${units === 'imperial' ? 'lb' : 'kg'}` }),
       x.goalKg !== null && t('ai.sum.goalKg', { d: kg(x.goalKg) })])];
   },
-  food: (x) => [x.today && t('ai.sum.today', { x: food(x.today) }),
+  food: (x) => [x.today && dots([t('ai.sum.today', { x: food(x.today) }), x.goalKcal !== null && t('ai.sum.goalToday', { x: `${fmtInt(x.goalKcal)} ${t('unit.kcal')}` })]),
     x.avg && t('ai.sum.avg', { x: food(x.avg), n: x.days, of: x.of })].filter(Boolean),
-  water: (x) => [x.todayMl !== null && t('ai.sum.today', { x: ml(x.todayMl) }),
+  water: (x) => [x.todayMl !== null && dots([t('ai.sum.today', { x: ml(x.todayMl) }), x.goalMl !== null && t('ai.sum.goalToday', { x: ml(x.goalMl) })]),
     x.avgMl !== null && t('ai.sum.avg', { x: ml(x.avgMl), n: x.days, of: x.of }),
     x.days > 0 && t('ai.sum.met', { n: x.met })].filter(Boolean),
   fasting: (x) => [x.runningH !== null && t('ai.sum.fastNow', { h: hours(x.runningH), goal: hours(x.goalH) }),

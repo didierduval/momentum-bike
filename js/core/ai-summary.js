@@ -11,9 +11,10 @@ import { byDay, dayKey, keyStart, shiftDay } from './day.js';
 import { exerciseById } from './exercises.js';
 import { fastHours, planHours, runningFast } from './fasting.js';
 import { sumFood } from './food.js';
+import { dayGoal } from './food-goal.js';
 import { ageOn } from './settings.js';
 import { dosesOn } from './supplements.js';
-import { totalMl, waterGoal } from './water.js';
+import { totalMl, waterGoal, workoutSecByDay } from './water.js';
 import { goalStatus, latestWeighIn, weightPace } from './weight.js';
 
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -26,7 +27,7 @@ const WEEKS = 4;
 export function areasOf(record) {
   const sets = Array.isArray(record?.strength?.sets) ? record.strength.sets : [];
   const found = sets.filter((s) => s?.status === 'done' || s?.status === 'partial')
-    .map((s) => exerciseById(s.ex)?.area).filter(Boolean);
+    .flatMap((s) => exerciseById(s.ex)?.area ?? []);
   return [...new Set(found)];
 }
 
@@ -69,13 +70,14 @@ function foodPart(entries, days, today, goalKcal) {
     goalKcal: isNum(goalKcal) ? goalKcal : null };
 }
 
-function waterPart(entries, days, today, goalMl) {
+/** @param {(key: string) => number} goalOf a day's goal, its workouts counted (as on the Water page) */
+function waterPart(entries, days, today, goalOf) {
   const per = byDay(entries);
-  const full = days.filter((k) => k !== today && per.has(k)).map((k) => totalMl(per.get(k)));
+  const full = days.filter((k) => k !== today && per.has(k)).map((k) => ({ ml: totalMl(per.get(k)), goal: goalOf(k) }));
   const now = today !== null && per.has(today) ? totalMl(per.get(today)) : null;
   if (!full.length && now === null) return null;
-  return { todayMl: now, days: full.length, of: days.filter((k) => k !== today).length, avgMl: round(mean(full)),
-    met: full.filter((ml) => ml >= goalMl).length, goalMl };
+  return { todayMl: now, days: full.length, of: days.filter((k) => k !== today).length, avgMl: round(mean(full.map((d) => d.ml))),
+    met: full.filter((d) => d.ml >= d.goal).length, goalMl: today === null ? null : goalOf(today) };
 }
 
 function fastingPart(entries, days, today, now) {
@@ -115,6 +117,10 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
   const p = settings.profile ?? {};
   const goals = settings.goals ?? {};
   const health = settings.health ?? {};
+  // the goals as the trackers' own pages show them: calories from the food page's, water with each day's workouts
+  const kcalGoal = dayGoal({ settings, weights: data.weights ?? null, records: arr(data.records), now, day: todayKey });
+  const secs = workoutSecByDay(data.records);
+  const waterOf = (key) => waterGoal(settings, { now, sec: secs.get(key) ?? 0 });
   const make = {
     about: () => {
       const age = ageOn(p, now);
@@ -124,8 +130,8 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
     },
     goals: () => ({ weeklyMin: isNum(goals.weeklyMinutes) ? goals.weeklyMinutes : null,
       strengthDays: goals.strengthDays > 0 ? goals.strengthDays : null,
-      kcal: isNum(health.food?.goalKcal) ? health.food.goalKcal : null, waterMl: waterGoal(settings),
-      fastH: planHours(health.fasting?.plan, health.fasting?.ownHours ?? null) }),
+      kcal: kcalGoal.base, waterMl: waterGoal(settings, { now }),
+      fastH: arr(data.fasts).length ? planHours(health.fasting?.plan, health.fasting?.ownHours ?? null) : null }),
     workouts: () => workoutsPart(data.records, days, now),
     weight: () => {
       const latest = latestWeighIn(data.weights);
@@ -135,8 +141,8 @@ export function summarize(data, { now, review = false, off = data.settings?.heal
       return { kg: round(latest.kg, 1), daysAgo: Math.max(0, Math.round((keyStart(todayKey) - keyStart(dayKey(latest.at))) / 86_400_000)),
         perWeekKg: pace ? round(pace.perWeek, 2) : null, goalKg: goal ? round(goal.kg, 1) : null, goalDir: goal?.dir ?? null };
     },
-    food: () => foodPart(arr(data.food), days, today, health.food?.goalKcal),
-    water: () => waterPart(arr(data.water), days, today, waterGoal(settings)),
+    food: () => foodPart(arr(data.food), days, today, today === null ? null : kcalGoal.kcal),
+    water: () => waterPart(arr(data.water), days, today, waterOf),
     fasting: () => fastingPart(arr(data.fasts), days, today, now),
     supplements: () => supplementsPart(arr(data.supplements), arr(data.doses), days, today),
   };

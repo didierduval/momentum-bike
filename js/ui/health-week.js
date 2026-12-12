@@ -26,12 +26,16 @@ function countText({ id, met, of }) {
   return met === 1 ? t('health.week.weigh.one') : t('health.week.weigh', { n: met });
 }
 
-/** @param {object} ctx @returns {{ el: HTMLElement, destroy: () => void }} */
+/**
+ * @param {object} ctx
+ * @returns {{ el: HTMLElement, update: (records: object[]) => void, destroy: () => void }} update: the workouts, once read
+ */
 export function createHealthWeek(ctx) {
   let week = mondayOf(dayKey(Date.now()));
+  let records = [];
   const el = h('section', { class: 'card hweek', hidden: true, 'aria-labelledby': 'hweek-title' });
 
-  const read = () => ({ settings: ctx.settings, weights: ctx.weights?.get?.().entries ?? [],
+  const read = () => ({ settings: ctx.settings, records, weights: ctx.weights?.get?.().entries ?? [],
     logs: Object.fromEntries(['food', 'water', 'fasts', 'supplements', 'doses'].map((k) => [k, ctx.health?.[k]?.entries() ?? []])) });
 
   const row = (r) => {
@@ -75,5 +79,6 @@ export function createHealthWeek(ctx) {
 
   const offs = EVENTS.map((type) => ctx.events?.on?.(type, draw)).filter(Boolean);
   draw();
-  return { el, destroy: () => { for (const off of offs.splice(0)) off(); } };
+  return { el, update: (list) => { records = Array.isArray(list) ? list : []; draw(); },
+    destroy: () => { for (const off of offs.splice(0)) off(); } };
 }
