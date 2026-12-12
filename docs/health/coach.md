@@ -1,0 +1,148 @@
+# The AI coach
+
+Questions about your own log, a weekly review, a workout from a wish, and reading meals and labels from a photo. It works
+with the rider's own key for Claude or Gemini. Without a key nothing is ever sent, and everything else in Momentum works.
+
+Official pages below were read on 12 and 13 December 2026. Prices and terms change: check them before relying on them.
+
+## The plain answer
+
+**Can the app use "the one from my Google account"?** Not directly. Being signed in to Google, or paying for Gemini, gives
+the app nothing. With a Google account you can make a Gemini API key in Google AI Studio, and Momentum takes that key. But
+Google's terms ask for the paid tier when an app is made available to people in the EEA, Switzerland or the UK, so it
+needs a project with billing. They also forbid apps that are directed at, or likely to be used by, people under 18
+([terms](https://aistudio.google.com/docs/terms)). Momentum has a height tracker for teenagers, so that is a real risk.
+
+**Can it use "the current Claude API"?** Yes, with an API key from [platform.claude.com](https://platform.claude.com/settings/keys).
+A Claude or Claude Code login cannot be used: Anthropic does not allow other apps to run on a subscription's login
+([Claude Code: legal](https://code.claude.com/docs/en/legal-and-compliance)), and API use is billed apart from the plan
+([help page](https://support.claude.com/en/articles/9876003-i-have-a-paid-claude-subscription-pro-max-team-or-enterprise-plans-why-is-claude-api-usage-billed-separately-from-my-paid-claude-plan)).
+
+**But a plan may pay for the key.** Claude Max includes $100 of API credits a month, Ultra $200, Team $20–100 per seat.
+They are claimed once on claude.ai (Settings › Billing › API credits) by linking a Console organization; no card is needed.
+Pro and Free have none ([API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)).
+Without such a plan, the smallest purchase is $5 ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)).
+
+**What does it cost?** Our estimates in US cents, not measured: no real answer has been paid for yet.
+
+| | A meal photo | A question | A review | A workout |
+| --- | --- | --- | --- | --- |
+| Claude Opus 5.5 (our default) | 2.8 | 2.2 | 2.9 | 7.2 |
+| Claude Sonnet 5.5 | 1.4 | 1.1 | 1.5 | 3.6 |
+| Claude Haiku 5.5 | under 0.1 | under 0.1 | under 0.1 | 0.2 |
+| Gemini 4 Hydrogen | 1.0 | 0.8 | 1.1 | 2.7 |
+
+Three photos and one question a day for a month are about $3.10 with Opus 5.5 and under $0.10 with Haiku 5.5.
+
+**Recommendation: Claude, with an API key.** It is allowed for this use, it does not train on what is sent without
+permission, and a Max plan's credits would cover it many times over. Start with Opus 5.5; if the cost matters, try Haiku
+5.5 on a few meals and compare. Gemini stays in the app as a choice for an adult with a billed project.
+
+## How to reach it
+
+| What | Taps |
+| --- | --- |
+| The coach | Today › the Coach tile, or Today › All features › AI coach |
+| Set it up | the Coach tile without a key opens the settings; `#/coach?open=settings` |
+| Ask | a ready question, or type and send; Stop ends it |
+| What is sent | AI coach › What I send (a switch per part) |
+| Weekly review | AI coach › Weekly review; on Mondays a card offers it |
+| A workout from a wish | AI coach › Make a workout › Make it › Save to my workouts |
+
+**First time:** choose Claude, get a key at platform.claude.com, paste it, *Save and test*. Set a spending limit in the
+Console too.
+
+## For the other trackers
+
+`ctx.ai` is made in `js/app.js`. `ready()` says whether to show an AI button; `meal({ text, image, signal })` and
+`label({ kind: 'food' | 'supplement', image, signal })` return what README §6 describes; `errorText(err)` gives the words.
+Errors carry a `code`: off, key, quota, network, busy, refused, unreadable, aborted. An answer is a suggestion: the page
+shows it, the rider changes it and saves it.
+
+Also there, for the coach's own pages: `info()`, `saveKey`, `removeKey`, `setAdult`, `test`, `chat`, `review`, `workout`,
+`memory`, `remember`.
+
+**Files.** `js/core/ai-*.js` the rules (no browser); `js/ai/` the door (`index.js`), one client for both services
+(`client.js`, `http.js`, `claude.js`, `gemini.js`), the instructions (`prompts.js`), the photo (`image.js`);
+`js/ui/ai-*.js` the sheets; `js/ui/views/coach.js` the page; `dev/ai-mock.js` the stand-in.
+
+**Trying it without a key:** on localhost, open the app with `?ai=mock`. `&aierr=` followed by `key`, `quota`, `busy`,
+`refused`, `length`, `network` or `junk` shows a failure. It is refused on any other address and is not in the released
+app's file list.
+
+## Decisions
+
+1. **The rider's own key, from the device straight to the service.** Why: no server of ours, no cost for us, no health
+   data through our hands. Other way: our own server with one key; it needs accounts, billing and a privacy contract.
+   Both services accept calls from a page. Google advises against keys in an app used by others; here each rider only
+   ever holds their own.
+2. **The key lives in the kv record `ai` of this device and nowhere else.** Not in settings, the cloud, a backup, a log, an
+   error or an address; only the last four characters are shown. Tests check each of these. It is not encrypted: whoever
+   can use the unlocked device can use it, and the settings say so. Removing it has no Undo, so that "removed" is true.
+3. **Claude first, Opus 5.5 by default.** Effort is always set, so that cost stays predictable: low for a question and a label,
+   medium for a meal, the review and a workout. Claude's own stand-in for wrongly declined harmless questions is switched on
+   (`fallbacks: "default"`, a beta, Opus and Sonnet only); if the service drops that beta, the question is asked again without it
+   ([refusals](https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback)).
+4. **Adults only.** Under 18 (by the date of birth) the tile is gone and the page says why in one line. With no date of
+   birth the rider switches on "I am 18 or older"; a date of birth always counts more. Why: Google's terms require it, and
+   eating and weight advice from a machine is no thing for a teenager.
+5. **The summary is made of numbers.** Age in years, sex, height, goals, and per tracker the sums and averages. Never the
+   name, the date of birth, places, routes, or the names of foods, supplements and workouts. "What I send" shows the very
+   lines that go out, made by the same function. The last ten messages of the chat go along. What the rider types goes
+   as typed.
+6. **Photos** are drawn anew at 1,200 px at most as JPEG, which leaves out the place and the camera's notes. If that
+   fails, the photo is not sent.
+7. **An answer is data.** It must fit its schema and possible limits (no food above about 950 kcal per 100 g), else the
+   rider is told that nothing usable came back. Text in photos, logs and wishes is marked as data in the instructions. No
+   answer can save, change or delete anything; it is shown as plain text.
+8. **No medical advice.** The instructions send questions about illness, medicine, pregnancy or eating disorders to a
+   doctor, and "AI can be wrong. It is not medical advice." stands under the field at all times.
+9. **A monthly limit of $5 by default** (2, 5, 10, 20 or none), from our estimate, per device. A question stopped halfway
+   counts as a typical one. The firm limit is the one set at the service.
+10. **The chat and the last reviews stay on this device** (kv `aiCoach`), not in the cloud or a backup. One tap clears the
+    chat, with Undo. A question that failed goes back into the field.
+11. **The review covers the seven complete days before today,** so that a half day does not count as a bad one. It is
+    offered on Mondays and only ever made after a tap. With nothing logged, nothing is sent.
+12. **The workout maker picks from the app's own exercises only.** The list is cut before the AI sees it: jumps go when
+    the wish says so in English, French or German or the switch is on, and equipment the rider does not have when that
+    switch is on. The answer passes the app's own check for workouts; an unknown exercise is dropped, and if more than
+    half are unknown the whole answer is refused. The app then adds or takes rounds to come close to the asked minutes,
+    with at most six sets of an exercise. Weights and bands are never chosen by the AI.
+13. **One retry** after 429 or a server error, with a pause; a wait above 8 seconds is told to the rider instead.
+
+## Where the facts come from
+
+| Fact | Source |
+| --- | --- |
+| Claude prices per million tokens: Opus 5.5 $4 in, $20 out; Sonnet 5.5 $2, $10; Haiku 5.5 $0.10, $0.50 | [pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
+| Gemini prices: 4 Hydrogen $1.50, $7.50; 3.5 Flash-Lite $0.30, $2.50; 4 Carbon $4, $20 | [pricing](https://aistudio.google.com/docs/pricing) |
+| A photo costs one token per 28 × 28 px: 1,419 for 1,200 × 900 | [vision](https://platform.claude.com/docs/en/build-with-claude/vision) |
+| Anthropic deletes API content within 30 days; flagged content up to 2 years | [retention](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) |
+| Kept content is never used for training without permission | [API and data retention](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention) |
+| Gemini: paid tier in the EEA, Switzerland and the UK; 18 or older; outside them free content improves Google's products | [terms](https://aistudio.google.com/docs/terms) |
+| Which schemas Claude accepts | [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) |
+| Gemini's error codes | [errors](https://aistudio.google.com/docs/api-errors) |
+
+The tokens of a typical request (`TYPICAL` in `js/core/ai-models.js`) are our own guess, apart from the photo.
+
+## Not checked yet
+
+- **No real answer from either service.** There is no key. Requests and answers follow the official pages and are tested
+  against stand-ins. First thing to do with a key: one test, one meal photo, one question, and compare the cost.
+- How good the estimates, the advice and the workouts are, above all in French and German.
+- The Android app and a real camera photo.
+
+## Ideas for later
+
+| Idea | Effort | Value |
+| --- | --- | --- |
+| Measure real tokens and correct the estimates | small | high |
+| Plan and "My week" in the summary, so that advice fits what is planned | small | high |
+| A wish with a reason: "make today's workout easier" on an existing workout | medium | high |
+| Recipe from a photo or a link: portions and values into My foods | medium | high |
+| "What can I still eat today?" from the goals and My foods | medium | medium |
+| Talk instead of typing (the phone's keyboard can already do it) | small | medium |
+| A monthly look back with two charts | medium | medium |
+| Two supplements with the same ingredient: a hint to ask a pharmacist | medium | medium, with care |
+| Signing in with a Claude Platform account instead of pasting a key ([help page](https://support.claude.com/en/articles/18467148-use-your-claude-platform-account-in-a-third-party-app)): whether a small app like this may use it is open | unknown | high |
+| Form check from a video | large | doubtful: costly, and wrong advice can hurt |
