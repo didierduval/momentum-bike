@@ -139,7 +139,7 @@ export const WEIGH_IN = Object.freeze({ key: 'weighIn', title: 'wgt.remind.title
   heading: null, texts: weighInTexts, file: 'wgt.remind.file', time: '07:30', plans: false });
 
 /** Save `text` as a download (Blob + <a download>; the Android app saves it through its bridge, ARCHITECTURE §11.3). */
-function downloadFile(text, name, mime) {
+export function downloadFile(text, name, mime) {
   const url = URL.createObjectURL(new Blob([text], { type: mime }));
   const a = h('a', { href: url, download: name, hidden: true });
   document.body.appendChild(a);

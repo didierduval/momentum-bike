@@ -1990,7 +1990,8 @@ function wire() {
   });
   // 4.0: the rider's own latest height is the profile height (BMI, calories)
   ev.on('heights', (p) => {
-    const cm = profileHeightFromLog(p?.heights?.entries, ctx.settings?.profile?.heightCm);
+    const list = p?.heights?.entries;   // read at start-up: nothing changed, so a height set in Settings stays
+    const cm = profileHeightFromLog(list, ctx.settings?.profile?.heightCm, p?.loaded ? list : p?.prev?.entries);
     if (cm !== null) saveSettings({ profile: { heightCm: cm } });
   });
   ev.on('ride-deleted', (p) => {
