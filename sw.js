@@ -289,6 +289,17 @@ const PRECACHE = [
   // 4.0 food
   './js/core/food.js',
   './js/core/food-settings.js',
+  './js/core/food-goal.js',
+  './js/core/food-list.js',
+  './js/core/food-off.js',
+  './js/core/food-search.js',
+  './js/ui/food-ai.js',
+  './js/ui/food-goal-sheet.js',
+  './js/ui/food-mine.js',
+  './js/ui/food-online.js',
+  './js/ui/food-scan.js',
+  './js/ui/food-sheets.js',
+  './js/ui/food-words.js',
   './js/ui/tiles/food-tile.js',
   './js/ui/views/food.js',
   // 4.0 water
