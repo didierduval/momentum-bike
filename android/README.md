@@ -11,7 +11,9 @@ you choose, as many as its size fits at your font size, and a touch and hold ope
 alerts also reach the notification while Momentum is off screen (§11.5); cues, alerts and events vibrate as the app's
 own buzz, also with the phone's touch feedback off (§11.6); (1.5.0, web 4.1.0) reminders to drink, for vitamins and for
 fasting with the app closed, Google's barcode scanner and the camera for a photo, both without a camera permission
-(§11.3, §11.7); (1.6.0, web 4.3.0) what you drink and eat goes to Health Connect too, once you allow it (§11.7). How it works: docs/ARCHITECTURE.md §11 and §12.
+(§11.3, §11.7); (1.6.0, web 4.3.0) what you drink and eat goes to Health Connect too, once you allow it (§11.7); (1.7.0,
+web 4.4.0) the camera for a film of an exercise of your own, also without a camera permission (§11.3). How it works:
+docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
 

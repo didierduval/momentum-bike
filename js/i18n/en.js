@@ -5085,6 +5085,9 @@ export const STRINGS = Object.freeze({
   'rel.r431.1': 'Safer updates: when a new version doesn’t arrive complete, Momentum keeps the one you have and tries again later.',
   'rel.r432.1': 'Updates on a weak connection: Momentum fetches a lost file again right away, instead of starting over later.',
   'rel.r432.2': '“Check for updates” no longer says you have the latest version when a newer one didn’t arrive complete.',
+  'rel.r440.1': 'Film it: do a move of your own in front of your phone. The app makes a moving figure of it and fills in the exercise, for you to check and save. Under Train › Create › New › Exercise.',
+  'rel.r440.2': 'The video stays on your phone, and the app does not keep it. With your own AI key, the AI can add a name and tips from one picture with your face covered.',
+  'rel.r440.3': 'In the Android app the camera opens from version 1.7.0 on. Before that, choose a video you already have.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',

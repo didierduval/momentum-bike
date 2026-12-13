@@ -1,8 +1,7 @@
 // 4.3.0 with the Android app 1.6.0 (ARCHITECTURE §10 D66, §11.7; UX §7.76): the health logs and Health Connect
 // (js/native/health-logs.js) — the rider's own heights both ways, drinks and foods there only, each with its permission,
 // what an app before 1.6.0 gets — and what the Kotlin side must keep. Invented data only; the logs are the real stores
-// (tests/fakes/fake-phone.mjs). The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION and the APK's number
-// (move them on at the next release, as they moved here from app-release-4-2-0.test.mjs).
+// (tests/fakes/fake-phone.mjs). The newest release's pins are in app-release-4-4-0.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -198,14 +197,11 @@ test('Android: every permission the app asks for is declared, and its privacy te
 
 // ---- the release -------------------------------------------------------------------------------------------------------------
 
-test('4.3.0, 4.3.1, then 4.3.2 the newest release: their lines, the new file offline, and the app’s number', () => {
+test('4.3.0, 4.3.1 and 4.3.2: their lines, and the new file offline', () => {
   // 4.3.1: an update never stores an empty file; 4.3.2: it asks again for a lost one (sw.js; tests in app-logic.test.mjs)
-  assert.deepEqual(RELEASES.slice(0, 3), [{ v: '4.3.2', day: '2026-12-13', lines: 2 }, { v: '4.3.1', day: '2026-12-13', lines: 1 },
-    { v: '4.3.0', day: '2026-12-13', lines: 1 }]);
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.3\.2'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.3\.2'/);
+  assert.deepEqual(RELEASES.filter((r) => r.v.startsWith('4.3.')), [{ v: '4.3.2', day: '2026-12-13', lines: 2 },
+    { v: '4.3.1', day: '2026-12-13', lines: 1 }, { v: '4.3.0', day: '2026-12-13', lines: 1 }]);
   assert.ok(read('sw.js').includes("'./js/native/health-logs.js',"));
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 8\n\s+versionName = "1\.6\.0"/);
   for (const d of [EN, FR, DE]) {
     assert.ok(d['rel.r430.1'].includes('1.6.0'), 'it needs the new app');
     assert.ok(d['rel.r430.1'].includes(d['health.more'].split(/\s?:/)[0]), 'the row by its own name');

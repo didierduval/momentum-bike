@@ -7,6 +7,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STRINGS, t } from '../js/ui/strings.js';
+import { STRINGS as EN } from '../js/i18n/en.js';
+import { STRINGS as FR } from '../js/i18n/fr.js';
+import { STRINGS as DE } from '../js/i18n/de.js';
 import { PATTERNS, exerciseById, validateOwnExercise } from '../js/core/exercises.js';
 import { PACE, equipChoiceOf, exerciseFromForm, filmedForm, formOf, LOOKS_LIKE, paceStep } from '../js/ui/my-exercise-sheet.js';
 import { madeUpFilm } from '../js/ui/film-sheet.js';
@@ -177,4 +180,15 @@ test('the sheet promises only what is so: the video stays here, and the app does
   const sources = ['js/ui/film-sheet.js', 'js/film/camera.js', 'js/film/index.js'].map(read).join('\n');
   assert.doesNotMatch(sources, /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|indexedDB|localStorage|caches\./, 'nothing of it is sent or kept');
   assert.match(read('js/film/camera.js'), /URL\.revokeObjectURL\(url\)/);
+});
+
+test('UX §9.69 holds every word of it, in the code\'s order and in three languages; §7.77 and D67 are written', () => {
+  const ux = read('docs/UX_SPEC.md');
+  const part = ux.slice(ux.indexOf('### 9.69 '), ux.indexOf('### 9.40 '));
+  const rows = [...part.matchAll(/^\| `([\w.]+)` \| (.+?) \| (.+?) \| (.+?) \|$/gm)].map((m) => m.slice(1));
+  const keys = Object.keys(STRINGS).filter((k) => k.startsWith('film.') || k.startsWith('rel.r440.'));
+  assert.deepEqual(rows.map((r) => r[0]), [...keys, 'ai.know.sent']);
+  for (const [k, en, fr, de] of rows) assert.deepEqual([en, fr, de], [EN[k], FR[k], DE[k]], k);
+  assert.match(ux, /^### 7\.77 Film it \(4\.4, ARCHITECTURE §10 D67\)$/m);
+  assert.match(read('docs/ARCHITECTURE.md'), /^- \*\*D67 Film it: /m);
 });

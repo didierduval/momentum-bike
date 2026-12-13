@@ -46,7 +46,7 @@ Momentum informs; it is not a medical device and does not replace a doctor.
 
 ## The AI coach (optional)
 
-Ask about your training, your food or your week, get a weekly review, have a workout made from a wish, or estimate a meal from a photo or a few words. It needs **your own key** for Claude (Anthropic) or Gemini (Google), and you pay that service directly, usually a few cents a question. Set it up from the **Coach** tile on Today. The key stays on your device. Without a key nothing is ever sent, and everything else works. **AI coach › What I send** shows the exact lines that go along and lets you switch parts off.
+Ask about your training, your food or your week, get a weekly review, have a workout made from a wish, estimate a meal from a photo or a few words, or get a name and tips for an exercise you filmed (from one picture, your face covered). It needs **your own key** for Claude (Anthropic) or Gemini (Google), and you pay that service directly, usually a few cents a question. Set it up from the **Coach** tile on Today. The key stays on your device. Without a key nothing is ever sent, and everything else works. **AI coach › What I send** shows the exact lines that go along and lets you switch parts off.
 
 ## Your first ride
 
@@ -76,6 +76,7 @@ Ask about your training, your food or your week, get a weekly review, have a wor
 - **Machines › Treadmill, Rower, Cross-trainer:** recorded over Bluetooth, with their own numbers and splits.
 - **Outside:** walk, run or ride with GPS: distance, pace, splits and your route on a map.
 - **Strength, Stretch, Yoga, Pilates:** 88 exercises with moving figures and 13 ready-made workouts. List what you have at home in **Settings → Strength → My equipment** to see only what fits. Most body-weight workouts need nothing.
+- **Film it:** do a move of your own in front of your phone (**Train → Create → New → Exercise**). The app follows your body, makes its own moving figure do the same and fills in the rest for you to check. The video stays on your device and is not kept. The figure copies you; it can't tell whether a movement is done well or is safe.
 - **Create and plan:** your own workouts, sessions (a ride and a workout in one go), plans for the days you choose, and challenges with a friend. Send any of them as a link.
 - **Progress:** weekly goal, streaks, records, heart-rate and fitness trends, monthly challenge, badges and your year.
 - **During a ride:** alerts every so many minutes or km, spoken updates, split screen next to a video, and (experimental) floating numbers on top of other apps.

@@ -24,10 +24,11 @@ shape that another module consumes.
 - All URLs relative (`./`), so the app works under a sub-path (e.g. GitHub Pages
   `https://<user>.github.io/<repo>/`).
 - **Pure modules** (`js/core/*`, `js/ble/protocols/*`, `js/ble/uuids.js`, `js/ble/sim.js`,
-  `js/ride/*`, `js/data/export.js`; 2.0: the folders `js/i18n/*`, `js/train/*`, `js/figure/*`) must not touch
+  `js/ride/*`, `js/data/export.js`; 2.0: the folders `js/i18n/*`, `js/train/*`, `js/figure/*`; 4.4: `js/film/*` but for
+  camera.js, stills.js and tracker.js, D67) must not touch
   `window`, `document`, `navigator`, `indexedDB`, `localStorage` at import time or inside their logic (inject
   clocks/timers when needed). They are unit-tested in Node 24 with `node --test tests/`. `js/core` never imports
-  `js/ride`, `js/train` or `js/figure` (§10 D32).
+  `js/ride`, `js/train`, `js/figure` or `js/film` (§10 D32).
 - Browser-only modules: `js/ble/bike.js`, `js/ble/hrm.js`, `js/ble/hub.js`, `js/data/db.js`,
   `js/ui/**`, `js/app.js`, `sw.js`.
 - Style: 2-space indent, semicolons, single quotes, JSDoc on exported functions/classes,
@@ -103,7 +104,13 @@ js/core/activity.js     2.0: kinds of activity record and the counting policy (p
 js/i18n/en.js           2.0: the English dictionary, re-exported by js/ui/strings.js (data, §10 D40)
 js/train/               2.0: the strength engine, its cues, the run cursor, summaries and records (pure, §10 D35, D38)
 js/train/strength-week.js  2.1: strength days — the week's count, when the goal shows, the goal reached (pure, §10 D38)
-js/figure/              2.0: the figure rig and one pose file per figure helper (pure, §10 D37)
+js/figure/              2.0: the figure rig and one pose file per figure helper (pure, §10 D37); 4.4: move.js, a filmed
+                        movement as a figure, and which figure an exercise has (D67)
+js/film/                4.4: Film it — from a video to the movement of an exercise (pure but for the video, the model and
+                        the AI's picture, §10 D67)
+js/core/moves.js        4.4: a filmed movement as data: its format, its check, the copies in workouts (pure, §10 D67)
+js/ui/film-sheet.js, film-ai.js  4.4: the sheet that films and the one that asks the rider's AI (§10 D67)
+dev/film-mock.js        4.4: made-up films of the catalogue's figures, for the tests and localhost (§10 D67)
 js/ble/uuids.js         service/characteristic UUID constants, OPTIONAL_SERVICES
 js/ble/gatt-queue.js    serialized GATT operation queue with timeouts
 js/ble/protocols/ftms.js  FTMS parsers + command encoders (pure)
@@ -1891,6 +1898,61 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   Android does not show it any more. When that has happened the row says where to allow it.
   **From then on.** What was logged before is not sent, as with rides; changed, it is. Delete all data leaves Health Connect as
   it is, as for rides and weigh-ins. A height typed in Settings › Profile is no measurement with a day, so it is not sent.
+- **D67 Film it: an exercise of the rider's own from a video of them (4.4, app 1.7.0).** The rider: the app should make new
+  exercises by filming somebody doing one, understand it, animate it and fill in its words and numbers. Until now an own
+  exercise (D34) borrowed a catalogue figure; a filmed one has its own.
+  **Two halves.** *The movement*: a model finds the joints in each picture, then plain maths makes the figure, all on the
+  device. *Words and numbers*: from the catalogue exercise that moves most alike, or, by a tap, from the rider's own AI
+  (D62). *Why*: it works without a key, and no video leaves the phone. *Else*: stills to the AI alone, which needs a key and
+  can only guess the angles and the pace.
+  **New module boundary: js/film/**, pure but for camera.js (the video), tracker.js (the model) and the drawing in stills.js.
+  `understand(film)` in index.js is the one call: a film is `{ width, height, frames: [{ t, people, light, points, world }] }`
+  with 33 points a picture, and out comes the movement, its pace, reps or a hold, each side and the exercises it looks
+  like, or the reason why not. In between: track.js (one steady body: left, right, up and down from the picture, depth from
+  the model), reps.js, body.js (which way it stands), build.js and solve.js (the figure), match.js. js/core never imports it.
+  Nobody is filmed for a test: dev/film-mock.js turns the 88 catalogue figures into made-up films.
+  **A rep is what comes back.** The body leaves a pose, goes somewhere and comes back to that pose, and does so again in the
+  same way. Nothing is assumed about speed, breaks or direction, so walking in, lying down before and getting up after fall
+  away by themselves. Reps that are alike are laid over one another, and the middle of them is the clean one. *Else*: the
+  best single rep; its wobbles would stay in the figure for good. Still for long enough is a hold.
+  **The film gives directions, the mannequin keeps its own lengths.** This thigh points there, this heel stays on its spot;
+  solve.js finds the pose that fits both best. *Else*: the rider's own proportions; the figures would look like different
+  people. No model sees how a back bends, so its curve is guessed from the hips and the head, and the page says so.
+  **Stored as numbers.** `move` on the exercise, the format in js/core/moves.js: at most 13 poses, a limb an angle or a spot
+  that is held, at most 3,200 characters, about 900 in a link. It also comes from links, backups and the cloud: every
+  number has its range, and js/figure/move.js draws it only when the figure solves (nobody under the floor, hands and feet
+  within reach). Otherwise the movement goes and the exercise stays.
+  **`fig` stays a catalogue figure**, the nearest one: older versions of the app and older links read it.
+  **The figure's id is made of its numbers** (`mv-…`). Filmed again it is another one, so no old picture can show anywhere;
+  the same movement in a copy is one figure. Every place that draws asks `figureOf(exercise)`: the movement the library has
+  now, else the copy's own (a shared workout, a deleted exercise), else `fig`. Workouts and past sessions carry copies from
+  their own day, so app.js tells `ownMoves()` at every change of the library.
+  **An older app on a second device** drops `move` when it saves that exercise, and sync would spread the loss. So a film
+  taken away on purpose is `move: null`, and a row without the key comes from an app that does not know it: this device
+  keeps its movement and pace and gives them back to the account (`keepFilmed`, `isFilmLost`). *Else*: raise the library's
+  version; the older app would then refuse to change anything in it.
+  **A link too long** for the limit (8,192 characters) goes without the movements: the workout works, with the nearest figures.
+  **The pace is the exercise's own too**: `tempo { down, up, hold }`, up to 10 s a way and 60 s held, for the moving figure, the
+  estimate and sets that end on their own. The page calls it There, Hold and Back: which way is down depends on the movement.
+  **Who decides what.** Measured: the movement, its pace, reps or seconds, each side. From the nearest exercise, when it is
+  really alike (the joints 10 cm apart or less on average): movement, areas, dose, equipment, tips. When it is not: movement,
+  areas and dose only, marked as not the same. What the rider chose already is never overwritten, the name is always typed
+  or the AI's, and only Save stores anything. Right and left in turn are one loop with both sides; one side alone is an
+  exercise for each side, drawn from the side that works.
+  **The app copies, it does not judge.** It never says whether a movement is done well or is safe; the page says that too.
+  **The video stays on the device.** It is read from the file, shown while it is read, at most 90 s of it, and let go when the
+  sheet closes; the points go too. The page says what is so and no more: a phone's camera app may keep its own copy.
+  **The AI gets one picture** (stills.js): up to three moments of one rep side by side, the body with a little room around it
+  and a grey disc, larger than a head, where the face was found. It is made only when a key is set up, shown before
+  anything is sent together with the very lines that go along, and never stored. It answers with a name, the kind of movement,
+  equipment, areas, a dose and three tips, checked like every answer (js/core/ai-exercise.js), and never touches what was
+  measured. *Why one picture*: the disc, the rider's look and the cost are for one, not for three.
+  **The camera** is a file field, as for a photo (§11.3): no camera permission, and the phone's own camera app with its
+  zoom and its countdown. *Else*: a camera inside the page with a live check of the distance; nicer, but the app would need
+  the permission. Once the rider has tried it, that is the first thing to look at again.
+  **Measured** on made-up films of the 88 figures: the rebuilt figure is 0.7 % of the body's height away from the original in
+  the middle of all, 3.3 % at worst; 86 find themselves again (two are twins of another one); with trembling points, gaps and
+  a body turned by 20° away from the camera 786 of 792 films give an exercise.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -1898,7 +1960,8 @@ Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app a
 strap reconnect by themselves. Stage 2 (3.9.0, §11.5): a ride keeps recording with the screen off or the app in the
 background, with a live notification. Stage 4 (3.12.0, §11.7): Health Connect, floating numbers, a home-screen widget and
 reminders with the app closed. App 1.5.0 (4.1, D64): the trackers' reminders, barcodes and photos. App 1.6.0 (4.3, D66):
-drinks and foods to Health Connect. Not yet: the Play Store, iOS.
+drinks and foods to Health Connect. App 1.7.0 (4.4, D67): the camera for a film of an exercise. Not yet: the Play Store,
+iOS.
 
 ### 11.1 Shape
 
@@ -1993,6 +2056,10 @@ drinks and foods to Health Connect. Not yet: the Play Store, iOS.
   CAMERA, so ours must never name it (tests/app-release-4-1-0.test.mjs). A photo goes when the next one is taken (not when the
   camera opens: going back leaves the page the one it has) and when a page starts. hello lists `camera`, and the page then
   shows both buttons, as Chrome does; with an older app it keeps the one that chooses.
+- **A film of an exercise (1.7.0, D67)**: the same with a field for videos (js/ui/film-sheet.js): the camera app fills
+  `film-….mp4` in the same folder (`Platform.newFilm`), at most 90 s, as long as the page looks at; a camera app that keeps it
+  elsewhere says where, and the page gets that one. The film goes as soon as the sheet closes (`app.filmDone`), and when a
+  page starts. No permission either. hello lists `film` (tests/app-release-4-4-0.test.mjs).
 
 ### 11.4 Build, sign, install
 
@@ -2007,7 +2074,8 @@ drinks and foods to Health Connect. Not yet: the Play Store, iOS.
   newest web app: its hello has no `live` feature, so the page never asks for the notification. App 1.3.1
   (versionCode 5, after web 3.14.0) changes the app alone: Android's font size as the page's zoom (§11.1). App 1.5.0
   (versionCode 7) goes with web 4.1.0; with an older page it offers nothing new, as that never asks for it. Its scanner library
-  adds one permission, `ACCESS_NETWORK_STATE` (granted at install, no question), and 0.3 MB.
+  adds one permission, `ACCESS_NETWORK_STATE` (granted at install, no question), and 0.3 MB. App 1.7.0 (versionCode 9) goes
+  with web 4.4.0.
 - `gradlew testDebugUnitTest` (1.5.0) runs what needs no phone: when a reminder rings next (`RemindTimes.kt`).
 
 ### 11.5 Recording with the screen off (3.9.0)
@@ -2123,7 +2191,8 @@ What only an Android app can do, plus the floating numbers the WebView could not
 page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure payloads and the calls) and
 `js/ui/phone-extras.js`, which wires them to the app's events and is `ctx.phone` (null in a browser), with
 `js/ui/phone-reminders.js` (4.1) for the trackers' reminders. hello's
-`features` lists `health`, `widget`, `remind` (1.4.0 also `widgetParts`, 1.5.0 also `reminders` and `camera`) and, when the
+`features` lists `health`, `widget`, `remind` (1.4.0 also `widgetParts`, 1.5.0 also `reminders` and `camera`, 1.7.0 also
+`film`) and, when the
 phone has picture-in-picture, `pip`, with Google Play services (1.5.0) `scan`; an app from before has
 none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs, tests/app-release-4-1-0.test.mjs,
 tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.

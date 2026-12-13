@@ -5082,6 +5082,9 @@ export const STRINGS = Object.freeze({
   'rel.r431.1': 'Sicherere Updates: Kommt eine neue Version nicht vollständig an, behält Momentum deine und versucht es später noch einmal.',
   'rel.r432.1': 'Updates bei schwacher Verbindung: Momentum holt eine verlorene Datei sofort noch einmal, statt später von vorn zu beginnen.',
   'rel.r432.2': '„Nach Updates suchen“ sagt nicht mehr, dass du die neueste Version hast, wenn eine neuere nicht vollständig angekommen ist.',
+  'rel.r440.1': 'Übung filmen: Mach eine eigene Bewegung vor deinem Handy. Die App macht daraus eine bewegte Figur und füllt die Übung aus, du prüfst und speicherst sie. Unter Training › Erstellen › Neu › Übung.',
+  'rel.r440.2': 'Das Video bleibt auf deinem Handy, und die App behält es nicht. Mit deinem eigenen KI-Schlüssel kann die KI aus einem Bild mit verdecktem Gesicht einen Namen und Tipps ergänzen.',
+  'rel.r440.3': 'In der Android-App öffnet sich die Kamera ab Version 1.7.0. Vorher kannst du ein Video auswählen, das du schon hast.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
