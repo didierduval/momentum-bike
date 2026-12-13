@@ -42,6 +42,7 @@ import { strengthWorkoutById } from '../../core/strength-library.js';
 import { library as bikeLibraryOf, workoutGoal } from '../../core/workouts.js';
 import { isFull } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
+import { figureOf } from '../../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
 import { dismissKitToast, readUiMemory, writeUiMemory } from '../whats-new.js';
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';
@@ -553,7 +554,7 @@ class WorkoutsView {
     const { h } = this;
     const all = this.catalogue();
     const figs = h('span', { class: 'wt-figs', 'aria-hidden': 'true' },
-      all.map((x) => x?.fig).filter((f) => typeof f === 'string').slice(0, 6)
+      all.slice(0, 12).map((x) => figureOf(x)).filter(Boolean).slice(0, 6)
         .map((f) => stillFigure(f, { pose: 'clear' })).filter(Boolean).slice(0, 3)
         .map((svg) => h('span', { class: 'wt-figs__one' }, svg)));
     return h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-exercises' },

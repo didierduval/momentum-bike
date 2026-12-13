@@ -497,6 +497,56 @@ test('library: an item from each device, a deletion, a challenge (by def.id) —
   }
 });
 
+test('4.4 (D67): an older version that saves a filmed exercise does not take its movement from the others', async () => {
+  const server = fakeServer();
+  const phone = await device('a', server);
+  const tablet = await device('b', server);   // its app is older than 4.4
+  const move = { v: 1, view: 'side', d: 2000, t: [0, 0.5], c: { x: 0, y: [52, 40], tr: 0, thN: 0, shN: 0, thF: 0, shF: 0,
+    uaN: 0, faN: 0, uaF: 0, faF: 0 } };
+  const tempo = { down: 2, up: 1, hold: 0 };
+  const of = (d) => d.library.get().exercises.find((x) => x.id === 'cx-mine');
+  const older = (x, change) => { const { move: m, tempo: t, ...rest } = x; return { ...rest, ...change }; };
+  try {
+    await phone.lib((d) => { d.exercises.push({ id: 'cx-mine', name: 'Mine', fig: 'bodyweight-squat', tempo, move }); });
+    await phone.sync.now();
+    await tablet.sync.now();
+    assert.deepEqual(of(tablet).move, move, 'an older app keeps what it does not know, until its user saves');
+
+    tablet.clock.now = T0 + 1000;
+    await tablet.lib((d) => { d.exercises = d.exercises.map((x) => older(x, { name: 'Mine, slower' })); });
+    await tablet.sync.now();
+    assert.equal(server.row(USER.id, 'lib.exercises', 'cx-mine').data.move, undefined, 'lost in the account');
+
+    phone.clock.now = T0 + 500;   // even a phone whose clock is behind
+    await phone.sync.now();
+    assert.equal(of(phone).name, 'Mine, slower');
+    assert.deepEqual(of(phone).move, move);
+    assert.deepEqual(Object.keys(await phone.notes()), ['lib.exercises:cx-mine'], 'it goes back to the account');
+    await phone.sync.now();
+    const row = server.row(USER.id, 'lib.exercises', 'cx-mine');
+    assert.deepEqual([row.data.name, row.data.move, row.data.tempo], ['Mine, slower', move, tempo]);
+    assert.deepEqual(await phone.notes(), {});
+
+    const fresh = await device('c', server);
+    await fresh.sync.now();
+    assert.deepEqual(of(fresh).move, move, 'a device that never had it gets it');
+    await tablet.sync.now();
+    const sent = server.calls.filter((c) => c.method === 'POST').length;
+    for (const d of [phone, tablet, fresh, phone]) await d.sync.now();
+    assert.equal(server.calls.filter((c) => c.method === 'POST').length, sent, 'and then it is quiet');
+
+    // taken away on purpose: that travels
+    phone.clock.now = T0 + 5000;
+    await phone.lib((d) => { d.exercises = d.exercises.map((x) => older(x, { move: null })); });
+    await phone.sync.now();
+    await fresh.sync.now();
+    assert.equal(of(fresh).move, null);
+    fresh.sync.stop();
+  } finally {
+    stopAll(phone, tablet);
+  }
+});
+
 test('settings go section by section; the language, the paired bike and the last backup stay on each device', async () => {
   const server = fakeServer();
   const a = await device('a', server);

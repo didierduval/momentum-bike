@@ -10,6 +10,8 @@
 
 import { fmtDuration, fmtInt, fmtLoad, fmtMinutes, isNum, sayDuration } from '../core/format.js';
 import { exerciseById } from '../core/exercises.js';
+import { paceOf } from '../core/moves.js';
+import { figureOf, moveSide } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { BAND_LEVELS } from '../core/library.js';
 import { STRENGTH_RULES } from '../train/strength-run.js';
 import { PROGRESS_RULES, paceAhead } from '../train/strength-progress.js';   // 2.5.0 the pace
@@ -144,13 +146,14 @@ function voiceName(ex, opts) {
   return has(`ex.${ex}.voice`) ? t(`ex.${ex}.voice`) : exerciseName(ex, opts);
 }
 
-/** An exercise's figure, tempo, usual dose and its mode: the catalogue's, else your own exercise's ("Looks like" a
- * catalogue figure). */
+/** An exercise's figure, tempo, usual dose and its mode: the catalogue's, else your own exercise's (the movement you
+ * filmed, else the catalogue figure it "Looks like"). */
 function exerciseInfo(ex, workout) {
   const src = exerciseById(ex) ?? ownExercise(ex, workout);
+  const tempo = paceOf(src);
   return {
-    fig: typeof src?.fig === 'string' && src.fig ? src.fig : (typeof ex === 'string' && ex ? ex : null),
-    tempo: isObj(src?.tempo) ? { ...src.tempo } : null,
+    fig: figureOf(src) ?? (typeof ex === 'string' && ex ? ex : null),   // 4.4: your own exercise as you filmed it
+    tempo: tempo ? { ...tempo } : null,
     dose: isObj(src?.dose) ? src.dose : null,
     mode: src?.mode === 'time' || src?.mode === 'reps' ? src.mode : null,
     perSide: src?.perSide === true,   // 3.4: an each-side exercise ("Alternate sides" when played as one set)
@@ -210,15 +213,16 @@ export const DRAWN_SIDES = Object.freeze({
  * Whether an each-side set's figure is drawn mirrored (2.1 fix; UX §5.16.3): the side pill names the figure's own
  * side, never a mirror image — "Left" shows the figure working its left side — so a figure is mirrored when the named
  * side is not the one its drawing works (DRAWN_SIDES). A figure not listed there (your own each-side exercise that
- * "Looks like" a figure working both sides alike) counts as drawn on its right, the rig's near side. Mirroring swaps
- * a figure's two sides in either view. No side (a set that is not one side): false.
+ * "Looks like" a figure working both sides alike) counts as drawn on its right, the rig's near side; a filmed figure
+ * (4.4) says which side it works itself. Mirroring swaps a figure's two sides in either view. No side (a set that is
+ * not one side): false.
  * @param {'L'|'R'|null|undefined} side
  * @param {string|null|undefined} fig the figure (the catalogue's `fig`, or your own exercise's "Looks like")
  * @returns {boolean}
  */
 export function mirrorFor(side, fig) {
   if (side !== 'L' && side !== 'R') return false;
-  const drawn = typeof fig === 'string' && Object.hasOwn(DRAWN_SIDES, fig) ? DRAWN_SIDES[fig] : 'R';
+  const drawn = typeof fig === 'string' && Object.hasOwn(DRAWN_SIDES, fig) ? DRAWN_SIDES[fig] : moveSide(fig) ?? 'R';
   return side !== drawn;
 }
 

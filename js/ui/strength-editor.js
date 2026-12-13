@@ -21,6 +21,7 @@ import { BLOCK_FORMATS, STRENGTH_LIMITS, kindOn } from '../core/strength.js';
 import { CATALOGUE, EQUIPMENT } from '../core/exercises.js';
 import { EDITOR_LIMITS, defaultPair, parseTime, timeStep, weightStep } from '../core/strength-draft.js';
 import { stillFigure } from './figure.js';
+import { figureOf } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { openExerciseSheet } from './exercise-sheet.js';
 import { openMyExerciseSheet } from './my-exercise-sheet.js';
 import {
@@ -385,7 +386,8 @@ export function openDoseSheet(ctx, { item, format, prev = null, onChange, onActi
   const parts = [];
 
   // the picture and "How to"
-  const fig = exercise?.fig ? stillFigure(exercise.fig, { pose: 'clear' }) : null;
+  const figId = figureOf(exercise);
+  const fig = figId ? stillFigure(figId, { pose: 'clear' }) : null;
   const howTo = h('button', { class: 'btn btn--text sed-dose__how', type: 'button', dataset: { fk: 'dose-how' } },
     icon('info'), t('sed.dose.howTo'));
   howTo.addEventListener('click', () => {

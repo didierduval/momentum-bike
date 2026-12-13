@@ -1,6 +1,6 @@
 // The clean rep as a movement of the figure (4.4, ARCHITECTURE §10 D67): the directions of every limb, what touches the
 // floor and what stays on its spot, the mannequin fitted to both (js/film/solve.js), and from its many phases the few
-// poses that tell the movement (js/figure/move.js has the format). Pure maths, phase by phase.
+// poses that tell the movement (js/core/moves.js has the format). Pure maths, phase by phase.
 
 import { B, FOOT, FRONT, norm, outline, solve, util } from '../figure/rig.js';
 import { MAT_H, poseAt } from '../figure/move.js';
@@ -277,7 +277,7 @@ function handOf(frames, on, s, floor) {
  * @param {object[]} frames bodyFrames(): one for each phase of a loop, or a single held pose
  * @param {{ view: 'side'|'front', trunkLen?: number }} o trunkLen: the trunk's length when it was seen straight
  * @returns {{ n: number, front: boolean, c: Record<string, number[]>, pin: string|null, flat: string|null, mat: boolean,
- *   same: { legs: boolean, arms: boolean }, bench: number[]|null, spots: object[] }} c: every channel of js/figure/move.js,
+ *   same: { legs: boolean, arms: boolean }, bench: number[]|null, spots: object[] }} c: every channel of js/core/moves.js,
  *   phase by phase, the floor at 0
  */
 export function fitBody(frames, { view, trunkLen = 0 }) {

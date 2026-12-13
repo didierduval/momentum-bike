@@ -291,14 +291,15 @@ export class StrengthRecorder extends Emitter {
   /**
    * @param {{ now?: () => number, expand?: Function, tempoOf?: (ex: string, workout: object|null) => object|null,
    *   summarize?: Function }} [opts] now: the clock (epoch ms); expand: strength.expandSteps (tests inject their own);
-   *   tempoOf: the seconds per rep phase of an exercise (default: the catalogue's tempo); summarize:
+   *   tempoOf: the seconds per rep phase of an exercise (default: the catalogue's tempo, or your own exercise's); summarize:
    *   strength-summary.summarizeStrength
    */
   constructor({ now = Date.now, expand = expandSteps, tempoOf = null, summarize = summarizeStrength } = {}) {
     super();
     this.#now = typeof now === 'function' ? now : Date.now;
     this.#expand = typeof expand === 'function' ? expand : expandSteps;
-    this.#tempoOf = typeof tempoOf === 'function' ? tempoOf : (ex) => exerciseById(ex)?.tempo ?? null;
+    this.#tempoOf = typeof tempoOf === 'function' ? tempoOf : (ex, w) => (exerciseById(ex)
+      ?? (Array.isArray(w?.exercises) ? w.exercises.find((x) => x?.id === ex) : null))?.tempo ?? null;
     this.#summarize = typeof summarize === 'function' ? summarize : summarizeStrength;
   }
 

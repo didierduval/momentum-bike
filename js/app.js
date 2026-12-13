@@ -60,6 +60,7 @@ import * as strings from './ui/strings.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { setOwnPlanSources } from './core/plans.js';   // 3.3 your own training plans (D49)
+import { ownMoves } from './core/moves.js';   // 4.4 the movements the rider filmed (D67)
 import { stopFloating } from './ui/floating-pip.js';   // 1.5 floating numbers (UX §7.33, D29): closed on lock loss
 import { startStrengthFeedback } from './ui/strength-audio.js';   // 2.0 a workout's tones and voice (H8)
 import { RETRY, createTrainController, workoutName } from './ui/train-controller.js';   // 2.0 ctx.train (D36)
@@ -1234,6 +1235,10 @@ const utf8Bytes = (text) => new TextEncoder().encode(text).length;
  */
 export function createLibraryStore({ kv, emit = () => {}, validate = validateLibrary, now = Date.now } = {}) {
   let lib = validate(null);
+  const set = (next) => {
+    lib = next;
+    ownMoves(lib?.exercises);   // 4.4: the filmed movements of today, for the copies in workouts and past sessions
+  };
   let chain = Promise.resolve();
   const queue = (job) => {
     const run = chain.then(job);
@@ -1242,7 +1247,7 @@ export function createLibraryStore({ kv, emit = () => {}, validate = validateLib
   };
   const fail = (code, message) => Object.assign(new Error(message), { code });
   const reread = async () => {
-    lib = validate(await kv.get(LIBRARY_KV, null));
+    set(validate(await kv.get(LIBRARY_KV, null)));
     return lib;
   };
   return {
@@ -1262,7 +1267,7 @@ export function createLibraryStore({ kv, emit = () => {}, validate = validateLib
       if (utf8Bytes(JSON.stringify(next)) > LIBRARY_LIMITS.bytes) throw fail('too-big', 'the library would pass 512 KB');
       await kv.set(LIBRARY_KV, next);
       const prev = lib;
-      lib = next;
+      set(next);
       try {
         emit('library', { library: next, prev });
       } catch (err) {

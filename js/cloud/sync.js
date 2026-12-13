@@ -15,6 +15,7 @@
 
 import { DEFAULT_SETTINGS, mergeSettings } from '../core/settings.js';
 import { LIBRARY_KV, validateLibrary } from '../core/library.js';
+import { keepFilmed } from '../core/moves.js';   // 4.4 the movements the rider filmed (D67)
 import { SYNC_KV, rideKey, streamsKey } from '../data/db.js';
 
 /** The library's lists that sync item by item (each item has an id). */
@@ -270,9 +271,12 @@ export function settingsPatch(rows, current = null) {
 
 /**
  * Write remote library rows into a library draft (in place): an item replaces the one with its id or joins the end
- * of its list; a deletion removes it; equipment replaces the equipment. @param {object} draft @param {object[]} rows
+ * of its list; a deletion removes it; equipment replaces the equipment. 4.4: a version before it drops the movement of
+ * an exercise the rider filmed when it saves that exercise, or a workout that uses it; the one this device has stays
+ * (js/core/moves.js keepFilmed). @param {object} draft @param {object[]} rows
  */
 export function applyLibraryRows(draft, rows) {
+  const workouts = new Set();
   for (const row of rows) {
     if (row.kind === 'lib.equipment') {
       if (!row.deleted && isObj(row.data)) draft.equipment = row.data;
@@ -285,13 +289,27 @@ export function applyLibraryRows(draft, rows) {
     if (row.deleted) {
       if (at >= 0) items.splice(at, 1);
     } else if (isObj(row.data) && itemId(list, row.data) === row.id) {
-      if (at >= 0) items[at] = row.data;
+      if (at >= 0) items[at] = list === 'exercises' ? keepFilmed(row.data, items[at]) : row.data;
       else items.push(row.data);
+      if (list === 'workouts') workouts.add(row.id);
     }
     draft[list] = items;
   }
+  if (workouts.size) {
+    const own = new Map((Array.isArray(draft.exercises) ? draft.exercises : []).map((x) => [x?.id, x]));
+    draft.workouts = draft.workouts.map((w) => (workouts.has(w?.id) && Array.isArray(w.exercises)
+      ? { ...w, exercises: w.exercises.map((x) => keepFilmed(x, own.get(x?.id))) } : w));
+  }
   return draft;
 }
+
+/**
+ * Whether a library row lost the movement the rider filmed on its way (4.4) and this device still has it: the exercise
+ * then goes back to the account, for the devices that never had it.
+ * @param {object} row @param {unknown} value the item as stored here now
+ */
+export const isFilmLost = (row, value) => row.kind === 'lib.exercises' && isObj(row.data)
+  && !Object.hasOwn(row.data, 'move') && isObj(value?.move);
 
 /**
  * The doc keys whose value differs between two versions (library or settings). @param {Map} before @param {Map} after
@@ -323,6 +341,8 @@ export function changedKeys(before, after) {
  * @property {(rows: object[]) => Promise<unknown>} apply writes remote rows that won (deletions too: `deleted`, no
  *   data); resolves to the new value
  * @property {(row: object) => unknown} [rowValue] a row's value as this device keeps it (default: row.data)
+ * @property {(row: object, value: unknown) => boolean} [goesBack] 4.4: whether what this device keeps from a row it took
+ *   is more than the row says, so that it goes back to the account
  * @property {() => boolean} [locked] while true it syncs neither way (a library saved by a newer Momentum)
  * @property {unknown} [empty] the value of a device that never touched it: docs still holding theirs are not offered
  *   when joining an account
@@ -336,6 +356,7 @@ export function librarySource(library) {
     docs: libraryDocs,
     get: () => library.get(),
     apply: (rows) => library.update((draft) => applyLibraryRows(draft, rows)),
+    goesBack: isFilmLost,
     locked: () => library.get()?.readOnly === true,
     empty: validateLibrary(null),
   };
@@ -864,6 +885,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       return false;
     };
     const held = new Set();   // winning rows that did not land here (a full list, a library at its size): tried again
+    const back = new Map();   // 4.4: rows an older app saved without the film: what is stored here goes back, key → changed_at
     for (const src of docSources) {
       if (src.locked?.() === true) continue;
       const mine = rows.filter((r) => sourceOf(`${r.kind}:${r.id}`) === src && wins(r) && differs(r, src));
@@ -876,6 +898,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
           const k = `${r.kind}:${r.id}`;
           if (!r.deleted && !next.has(k)) held.add(k);
           else taken.set(k, next.has(k) ? hashOf(next.get(k)) : null);
+          if (!r.deleted && next.has(k) && src.goesBack?.(r, next.get(k)) === true) back.set(k, r.changed_at);
         }
       } catch (err) {
         console.warn(`[sync] ${src.name} not updated`, err);
@@ -896,8 +919,17 @@ export function createSync({ db, auth, library = null, settings = null, sources 
           else base[k] = h;
         }
         for (const k of held) wait[k] = true;
-        return { ...cur, dirty: d, base, held: wait };
+        if (!back.size) return { ...cur, dirty: d, base, held: wait };
+        // noted as a repair (js/data/db.js markChanged): one step past the row it repairs, and only while nobody else
+        // has changed it since
+        const made = { ...(isObj(cur?.derived) ? cur.derived : {}) };
+        for (const [k, at] of back) {
+          d[k] = now();
+          made[k] = at;
+        }
+        return { ...cur, dirty: d, base, held: wait, derived: made };
       });
+      if (back.size) schedule(SYNC_TIMING.afterChange);
     }
   }
 

@@ -17,9 +17,13 @@
 // 3.3.1 (D49): a training plan of yours travels as 'p' with an inline body — its name `n`, its weeks `w` (each ride
 // ['e', min] easy · ['s', min] steady · ['l', id] a library workout · ['x', i] one of your bike workouts, written once
 // each in `x` as kind 'b' writes them). 3.3.0 and older apps answer it with 'version' ("needs a newer Momentum").
+// 4.4 (D67): one of your own exercises that you filmed takes its movement along (`mv`, js/core/moves.js) and its pace
+// (`te`: seconds down, up, held); older apps skip both and show the catalogue figure it names (`fg`). A link that gets
+// too long for it goes without: withoutMoves().
 
-import { ShareError } from './share-code.js';
+import { ShareError, encodeShare } from './share-code.js';
 import { exerciseById, validateOwnExercise } from './exercises.js';
+import { asItIsNow, checkMove } from './moves.js';
 import { newStrengthId, validateStrengthWorkout, STRENGTH_ID_RE } from './strength.js';
 import { strengthWorkoutById } from './strength-library.js';
 import { cleanName, isFull, uniqueName } from './strength-draft.js';
@@ -53,7 +57,7 @@ export const ENVELOPE_KEYS = Object.freeze({
   d: Object.freeze(['lib', 'n', 'o', 'i', 'b', 'c']),
   block: Object.freeze(['k', 'f', 'r', 'rr', 'x', 'cs']),   // 2.6.0 cs: an AMRAP's time (s)
   item: Object.freeze(['e', 'm', 'n', 's', 'st', 'p', 'sd', 'kg', 'pr', 'bl', 'ld']),   // 2.6.0 ld: a ladder's reps
-  ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no']),
+  ex: Object.freeze(['n', 'q', 'm', 'pt', 'fg', 'ar', 'pp', 'sd', 'ds', 'tp', 'no', 'te', 'mv']),   // 4.4 te mv: filmed
   c: Object.freeze(['id', 'n', 'f', 'u', 'md', 'x', 'mv', 'v', 'by']),   // 2.3.2: a challenge's d (PLAN §7.5)
   r: Object.freeze(['c', 'pid', 'by', 'd', 'v']),                         // 2.3.2: a result's d
   b: Object.freeze(['lib', 'n', 'o', 'i', 'st', 'lp']),   // 2.14.2 lp: its own laps [km, min]                         // 2.3.4: a bike workout's d
@@ -107,7 +111,7 @@ export function workoutEnvelope(workout, { appVersion = '', lang = 'en', equipme
     const own = new Map();
     const c = [];
     for (const x of w.exercises) {
-      const v = validateOwnExercise(x);
+      const v = validateOwnExercise(asItIsNow(x));   // 4.4: a past session's copy with the movement of today
       if (v && !own.has(v.id)) {
         own.set(v.id, `#${c.length}`);
         c.push(exerciseOut(v));
@@ -211,7 +215,41 @@ function exerciseOut(x) {
   while (tips.length && !tips[tips.length - 1]) tips.pop();
   if (tips.length) out.tp = tips;
   if (x.note) out.no = x.note;
+  if (x.tempo) out.te = [x.tempo.down, x.tempo.up, x.tempo.hold];
+  if (x.move) out.mv = x.move;
   return out;
+}
+
+/**
+ * The code of an envelope for its link (share-code.js encodeShare). 4.4: one that gets too long with the movements the
+ * rider filmed goes without them; the friend sees the catalogue figures instead.
+ * @param {object} env @returns {Promise<string>} rejects as encodeShare does
+ */
+export async function codeOf(env) {
+  try {
+    return await encodeShare(env);
+  } catch (err) {
+    const plain = err instanceof ShareError && err.reason === 'size' ? withoutMoves(env) : null;
+    if (!plain) throw err;
+    return encodeShare(plain);
+  }
+}
+
+/**
+ * The same envelope without the filmed movements (4.4): what is left of them is the catalogue figure each names.
+ * @param {object} env an envelope @returns {object|null} null when there was none in it
+ */
+export function withoutMoves(env) {
+  let found = false;
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (!isObj(v)) return v;
+    const { mv, ...rest } = v;
+    if (isObj(mv)) found = true;   // a challenge's `mv` is a word and stays
+    return Object.fromEntries(Object.entries(isObj(mv) ? rest : v).map(([k, x]) => [k, walk(x)]));
+  };
+  const out = walk(env);
+  return found ? out : null;
 }
 
 /**
@@ -231,7 +269,10 @@ export function assertPrivate(env) {
     && st.every((s) => Array.isArray(s) && s.length === 5 && s.every((v) => v === null || isNum(v))));
   const strengthOk = (d) => keysOk(d, ENVELOPE_KEYS.d)
     && (d.b ?? []).every((b) => keysOk(b, ENVELOPE_KEYS.block) && (b.x ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.item)))
-    && (d.c ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.ex));
+    && (d.c ?? []).every((x) => keysOk(x, ENVELOPE_KEYS.ex)
+      // 4.4: a movement holds its own numbers only, exactly as the rider's library keeps them
+      && (x.mv === undefined || JSON.stringify(x.mv) === JSON.stringify(checkMove(x.mv)))
+      && (x.te === undefined || (Array.isArray(x.te) && x.te.length === 3 && x.te.every(isNum))));
   const partsOk = (e) => Array.isArray(e) && e.every((p) => keysOk(p, ENVELOPE_KEYS.se)
     && Object.values(p).every((v) => v === null || typeof v === 'string' || isNum(v)));
   const outdoorsOk = (y) => y === undefined || (Array.isArray(y) && y.every(outdoorBodyOk));   // 3.1.1
@@ -469,7 +510,9 @@ function ownWorkoutRaw(env, { id, now, library, names, untitled }) {
     const own = validateOwnExercise({ id: newCx(), name: x.n, lang: env.lang, equip: x.q, mode, pattern: x.pt,
       fig: x.fg, area: x.ar, props: x.pp, perSide: x.sd === 1 || x.sd === true,
       dose: { sets: ds[0], reps: mode === 'reps' ? ds[1] : null, sec: mode === 'time' ? ds[1] : null, restSec: ds[2] },
-      tips: x.tp, note: x.no });
+      tips: x.tp, note: x.no,
+      ...(Array.isArray(x.te) ? { tempo: { down: x.te[0], up: x.te[1], hold: x.te[2] } } : {}),
+      ...(isObj(x.mv) ? { move: x.mv } : {}) });
     if (own) exercises.push(own);
     return own;
   });

@@ -14,6 +14,7 @@ import { segControl, switchControl, uid } from './controls.js';
 import { CATALOGUE, validateOwnExercise } from '../core/exercises.js';
 import { LIBRARY_LIMITS } from '../core/library.js';
 import { figureInfo, stillFigure } from './figure.js';
+import { figureOf } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { AREA_ORDER, exerciseName, ownExerciseList, tileDose } from './workouts-model.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -377,7 +378,7 @@ export function openMyExercises(ctx) {
     newBtn.disabled = full;
     body.replaceChildren(...[
       mine.length ? h('div', { class: 'list' }, mine.map((x) => {
-        const svg = stillFigure(x.fig, { pose: 'clear' });
+        const svg = stillFigure(figureOf(x), { pose: 'clear' });
         return h('div', { class: 'list-row list-row--static myex-row', dataset: { ex: x.id } },
           h('span', { class: ['sed-thumb', 'sed-thumb--sm', !svg && 'sed-thumb--icon'], 'aria-hidden': 'true' },
             svg ?? icon('dumbbell')),

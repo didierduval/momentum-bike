@@ -16,6 +16,8 @@ import { fmtDuration, fmtLoad } from '../core/format.js';
 import { figureInfo, isHoldTempo, mountFigure, stillFigure } from './figure.js';
 import { exerciseHistory } from '../train/strength-progress.js';   // 2.5.1 an exercise's history (UX §7.48)
 import { exerciseById, stretchesAfter } from '../core/exercises.js';   // 2.12.1 the stretches recommended after it
+import { paceOf } from '../core/moves.js';
+import { figureOf } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import {
   dayValue, exerciseName, exerciseOf, exerciseRecords, exerciseTags, lastValue, ownExerciseList, usualDose, variants,
 } from './workouts-model.js';
@@ -48,8 +50,9 @@ const capFirst = (s) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
  */
 export function isHold(x) {
   // 2.13.4: a held stretch's figure moves into its pose, so its tempo (or its figure's exercise's) says it holds
-  if (isHoldTempo(x?.tempo ?? (typeof x?.fig === 'string' ? exerciseById(x.fig)?.tempo : null))) return true;
-  const info = typeof x?.fig === 'string' ? figureInfo(x.fig) : null;
+  const fig = figureOf(x);
+  if (isHoldTempo(paceOf(x) ?? exerciseById(fig)?.tempo)) return true;
+  const info = fig ? figureInfo(fig) : null;
   return info ? info.hold === true : x?.tempo?.down === 0 && x?.tempo?.up === 0;
 }
 
@@ -118,7 +121,9 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     st.fig = null;
     figEl.replaceChildren();
     const still = ctx.settings?.display?.figures === 'still' || reducedMotion();
-    const info = typeof x.fig === 'string' ? figureInfo(x.fig) : null;
+    const figId = figureOf(x);   // 4.4: your own exercise as you filmed it
+    const tempo = paceOf(x);
+    const info = figId ? figureInfo(figId) : null;
     if (!info) {
       // a figure not drawn yet (a later pose pack): the stage still names the exercise
       figEl.append(h('span', { class: 'exs-fig__none', role: 'img', 'aria-label': t('fig.aria', { name: nameText(x) }) },
@@ -128,8 +133,8 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     }
     st.playing = !still;
     // 2.13.4: a hold's figure loops its way into the pose and out again here (the player gets in once and holds)
-    st.fig = mountFigure(figEl, x.fig, { mode: still ? 'still' : 'animated',
-      tempo: isHoldTempo(x.tempo) ? null : x.tempo ?? null, playing: !still,
+    st.fig = mountFigure(figEl, figId, { mode: still ? 'still' : 'animated',
+      tempo: isHoldTempo(tempo) ? null : tempo, playing: !still,
       name: nameText(x) });
     pause.hidden = still || info.hold;
     setPauseLabel();
@@ -141,7 +146,8 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     variantsBox.replaceChildren(...(vs.length ? [h('h3', { class: 'overline' }, t('exc.variants')),
       h('div', { class: 'list exs-variants' }, vs.map((v) => {
         const other = findExercise(ctx, v.id);
-        const thumb = other?.fig ? stillFigure(other.fig, { pose: 'clear' }) : null;
+        const fig = figureOf(other);
+        const thumb = fig ? stillFigure(fig, { pose: 'clear' }) : null;
         return h('button', { class: 'list-row exs-variant', type: 'button', dataset: { ex: v.id },
           onClick: () => show(v.id, { push: true }) },
         h('span', { class: 'exs-variant__thumb', 'aria-hidden': 'true' }, thumb ?? icon('dumbbell')),
@@ -158,7 +164,8 @@ export function openExerciseSheet(ctx, id, { context = 'catalogue', onClose = nu
     afterBox.replaceChildren(...(ids.length ? [h('h3', { class: 'overline' }, t('after.sheet')),
       h('div', { class: 'list exs-variants' }, ids.map((id) => {
         const other = findExercise(ctx, id);
-        const thumb = other?.fig ? stillFigure(other.fig, { pose: 'clear' }) : null;
+        const fig = figureOf(other);
+        const thumb = fig ? stillFigure(fig, { pose: 'clear' }) : null;
         return h('button', { class: 'list-row exs-variant', type: 'button', dataset: { ex: id },
           onClick: () => show(id, { push: true }) },
         h('span', { class: 'exs-variant__thumb', 'aria-hidden': 'true' }, thumb ?? icon('dumbbell')),

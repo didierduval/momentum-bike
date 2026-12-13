@@ -643,10 +643,13 @@ test('modules: the rig and pose files are pure (no DOM, no copy); the screen mod
   // the rig, the registry and every pose file (H6's need: each poses-*.js, also the ones a later release adds)
   const poseFiles = readdirSync(new URL('../js/figure/', import.meta.url)).filter((f) => /^poses-[a-z0-9-]+\.js$/.test(f));
   assert.ok(poseFiles.length >= 5, `the pose files: ${poseFiles.join(', ')}`);
-  for (const p of ['../js/figure/rig.js', '../js/figure/poses.js', ...poseFiles.map((f) => `../js/figure/${f}`)]) {
+  for (const p of ['../js/figure/rig.js', '../js/figure/poses.js', '../js/figure/move.js', ...poseFiles.map((f) => `../js/figure/${f}`)]) {
     const code = src(p).replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(code, /\bdocument\b|\bwindow\b|requestAnimationFrame|\bt\('|strings\.js|i18n\/|Intl\./, p);
-    for (const m of code.matchAll(/from '([^']+)'/g)) assert.match(m[1], /^\.\/(rig|poses-[a-z0-9-]+)\.js$/, `${p} imports only the figure layer`);
+    for (const m of code.matchAll(/from '([^']+)'/g)) {
+      if (p === '../js/figure/move.js' && m[1] === '../core/moves.js') continue;   // 4.4: what a filmed movement may hold
+      assert.match(m[1], /^\.\/(rig|move|poses-[a-z0-9-]+)\.js$/, `${p} imports only the figure layer`);
+    }
   }
   const ui = src('../js/ui/figure.js');
   assert.match(ui, /import \{ t \} from '\.\/strings\.js';/);

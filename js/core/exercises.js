@@ -31,8 +31,13 @@
  *   id: string, name: string, lang: string,     // 'cx-…'; 1–40 typed characters; the UI language when typed
  *   equip: EquipKind, props: string[], area: string[], pattern: string, mode: 'reps'|'time', perSide: boolean,
  *   load: 'body'|'band'|'weight', dose: Dose, fig: string, tips: string[], note: string,
- * }} OwnExercise  your own exercise (kv 'library'.exercises, from 2.1; typed text, never translated)
+ *   tempo?: Tempo,               // 4.4: the pace the film showed, or the rider set
+ *   move?: object|null,          // 4.4: the movement the rider filmed (js/core/moves.js); null: filmed once, taken away
+ * }} OwnExercise  your own exercise (kv 'library'.exercises, from 2.1; typed text, never translated). `fig` is always a
+ *   catalogue figure, also beside a movement: older versions read it, and draw it
  */
+
+import { checkMove } from './moves.js';
 
 /** Equipment kinds, in the order the filters show them. */
 export const EQUIPMENT = Object.freeze(['none', 'band', 'miniband', 'dumbbell', 'kettlebell']);
@@ -672,6 +677,8 @@ const OWN = Object.freeze({
   name: 40, tip: 80, tips: 3, note: 200,
   sets: [1, 10], reps: [1, 100], sec: [5, 600], restSec: [0, 600],
 });
+/** An own exercise's pace (4.4), in seconds: a way there or back, a wait, and the shortest rep there is. */
+export const TEMPO_LIMITS = Object.freeze({ way: 10, hold: 60, least: 0.4 });
 const OWN_ID_RE = /^cx-[a-z0-9][a-z0-9-]{0,36}$/;
 const LANG_RE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const LOAD_OF_EQUIP = Object.freeze({ none: 'body', band: 'band', miniband: 'band', dumbbell: 'weight',
@@ -690,6 +697,10 @@ const LOAD_OF_EQUIP = Object.freeze({ none: 'body', band: 'band', miniband: 'ban
  *   null; whole numbers.
  * - fig ("Looks like"): a catalogue figure, else the first catalogue exercise of the pattern's, else bodyweight-squat.
  * - tips: three lines of at most 80 characters ('' when absent); note: at most 200 characters, line breaks kept.
+ * - tempo (4.4): seconds down, up and held (validateTempo); left out when there is none.
+ * - move (4.4): the filmed movement as checkMove() lets it pass, or null when its film was taken away. Anything else is
+ *   left out, also a movement in a form only a newer version reads: an exercise without the field says "this app knows
+ *   nothing of a movement", and then the other devices keep theirs (keepFilmed).
  * @param {unknown} raw
  * @returns {OwnExercise|null}
  */
@@ -705,6 +716,8 @@ export function validateOwnExercise(raw) {
     const mode = raw.mode === 'time' ? 'time' : 'reps';
     const dose = raw.dose && typeof raw.dose === 'object' ? raw.dose : {};
     const tips = Array.isArray(raw.tips) ? raw.tips : [];
+    const tempo = validateTempo(raw.tempo);
+    const move = raw.move === null ? null : checkMove(raw.move) ?? undefined;
     return {
       id, name, lang: typeof raw.lang === 'string' && LANG_RE.test(raw.lang) ? raw.lang : 'en',
       equip, props: known(raw.props, PROPS), area: known(raw.area, AREAS), pattern, mode, perSide: raw.perSide === true,
@@ -718,10 +731,25 @@ export function validateOwnExercise(raw) {
       fig: like?.fig ?? CATALOGUE.find((x) => x.pattern === pattern)?.fig ?? 'bodyweight-squat',
       tips: Array.from({ length: OWN.tips }, (_, i) => cleanText(tips[i], OWN.tip, false)),
       note: cleanText(raw.note, OWN.note, true),
+      ...(tempo ? { tempo } : {}),
+      ...(move === undefined ? {} : { move }),
     };
   } catch {
     return null;
   }
+}
+
+/**
+ * A pace as it may be stored: seconds down and up (0–10) and held (0–60), in tenths, a whole rep of at least 0.4 s; a
+ * held pose is { 0, 0, hold }. Null for anything else.
+ * @param {unknown} raw
+ * @returns {Tempo|null}
+ */
+export function validateTempo(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const sec = (v, max) => (typeof v === 'number' && v >= 0 && v <= max ? Math.round(v * 10) / 10 : NaN);
+  const tempo = { down: sec(raw.down, TEMPO_LIMITS.way), up: sec(raw.up, TEMPO_LIMITS.way), hold: sec(raw.hold, TEMPO_LIMITS.hold) };
+  return tempo.down + tempo.up + tempo.hold >= TEMPO_LIMITS.least ? tempo : null;
 }
 
 /** Typed text: bidi marks and controls stripped, spaces collapsed, at most `max` characters (code points). */

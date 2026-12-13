@@ -4,7 +4,8 @@
 // catalogue exercise it looks like. Everything happens on the device and nothing in here knows what is right or safe: it
 // copies a movement. Pure maths: no DOM, no camera, no model (js/film/camera.js and js/film/tracker.js bring the points).
 
-import { checkMove, figureOfMove, moveFigure } from '../figure/move.js';
+import { checkMove } from '../core/moves.js';
+import { figureOfMove, moveFigure } from '../figure/move.js';
 import { figureById } from '../figure/poses.js';
 import { keyPhases } from '../figure/rig.js';
 import { exerciseById } from '../core/exercises.js';
@@ -30,7 +31,7 @@ const no = (why) => ({ ok: false, why });
  *   DRAWN_SIDES; not listed: the right one)
  * @returns {{ ok: true, move: object, held: boolean, mode: 'reps'|'time', tempo: { down: number, up: number, hold: number },
  *   perSide: boolean, reps: number, close: boolean, like: { id: string, d: number, swap: boolean }[] }|{ ok: false, why: string }}
- *   move: the checked movement (js/figure/move.js); reps: how many the film shows (0: a hold); like: the nearest three of
+ *   move: the checked movement (js/core/moves.js); reps: how many the film shows (0: a hold); like: the nearest three of
  *   the catalogue; close: whether the first one really looks like it
  */
 export function understand(film, { drawn = {} } = {}) {
@@ -77,7 +78,7 @@ export function understand(film, { drawn = {} } = {}) {
   const { move: raw } = fewPoses(fit, { ms: rep.ms, ...(found.turns ? { rest: 0 } : {}) });
   const focus = close ? focusLike(first, like[0].swap) : focusFor(first.area, side);
   const move = checkMove({ ...raw, fo: focus, ...(side ? { sd: side } : {}) });
-  if (!move) return no('figure');
+  if (!figureOfMove(move)) return no('figure');
   const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms);
   const loop = (tempo.down + tempo.up + tempo.hold) * 1000;
   const mode = held ? 'time' : close ? first.mode : loop <= FILM.quickMs ? 'time' : 'reps';
