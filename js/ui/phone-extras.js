@@ -12,10 +12,11 @@ import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
 import { t } from './strings.js';
 import { setBuzzer } from './feedback.js';
 import { isDemo } from '../core/activity.js';
-import { DATE_LOCALE } from '../core/format.js';
+import { DATE_LOCALE, LANG } from '../core/format.js';
 import { validateWidget } from '../core/screen-config.js';
 
 const WIDGET_DELAY_MS = 600;   // a burst of saves and settings redraws the widget once
+const REMIND_LANG = 'momentum.remindLang';   // localStorage: the language the app has the workouts' reminder's words in (4.1)
 
 /**
  * @param {object} ctx the app context (events, db, settings)
@@ -76,11 +77,18 @@ export function startPhoneExtras(ctx, bridge) {
       phone.widget(widgetWeek(records, ctx.settings, { now, t, accent: accent(), next, last: last ?? '' }));
     }, WIDGET_DELAY_MS);
   };
-  const syncReminders = () => phone.remind(reminderAlarm(ctx.settings?.goals?.reminders, remindOn, t,
-    ctx.settings?.goals?.remindText)).then((s) => {
-    if (s) remindOn = s.on === true;
-    return s;
-  });
+  /** The workouts' reminder goes to the app, which says its words as they came: their language is noted (see the start). */
+  const sendReminder = (choice) => {
+    try { globalThis.localStorage?.setItem(REMIND_LANG, LANG); } catch { /* private mode */ }
+    return phone.remind(reminderAlarm(choice, remindOn, t, ctx.settings?.goals?.remindText)).then((s) => {
+      if (s) remindOn = s.on === true;
+      return s;
+    });
+  };
+  /** It follows Settings while it is on; not settings that could not be read: without days it would go off. */
+  const syncReminders = () => {
+    if (remindOn && !ctx.dbError) sendReminder(ctx.settings?.goals?.reminders);
+  };
   const toHealth = async (record) => {
     if (!record?.id || health.status?.on !== true) return;
     const streams = await Promise.resolve(ctx.db?.streams?.get?.(record.id)).catch(() => null);
@@ -117,7 +125,7 @@ export function startPhoneExtras(ctx, bridge) {
   });
   ev.on('settings', () => {
     drawWidget();
-    if (remindOn) syncReminders();
+    syncReminders();
     remindAgain();
   });
   for (const log of ['water', 'supplements', 'doses', 'fasts']) ev.on(log, remindAgain);
@@ -128,7 +136,12 @@ export function startPhoneExtras(ctx, bridge) {
     if (globalThis.document.visibilityState === 'visible') weighIns?.pull();
   });
   drawWidget();
-  phone.remindState().then((s) => { remindOn = s?.on === true; });
+  phone.remindState().then((s) => {
+    remindOn = s?.on === true;
+    let words = null;
+    try { words = globalThis.localStorage?.getItem(REMIND_LANG) ?? null; } catch { /* private mode */ }
+    if (words && words !== LANG) syncReminders();   // 4.1: the first start after a change of language
+  });
   // 3.15 (app 1.4.0): Android drops the page's own vibration when the phone has touch feedback off (the rider's
   // Pixel), so cues, alerts and events buzz as the app's own; a tap's stays the page's (feedback.js tapBuzz)
   phone.ready.then(() => { if (phone.has('vibrate')) setBuzzer((pattern) => phone.buzz(pattern)); });
@@ -161,10 +174,7 @@ export function startPhoneExtras(ctx, bridge) {
      */
     remindHere(choice) {
       remindOn = true;
-      return phone.remind(reminderAlarm(choice, true, t, ctx.settings?.goals?.remindText)).then((s) => {
-        if (s) remindOn = s.on === true;
-        return s;
-      });
+      return sendReminder(choice);
     },
     /** 4.1, Settings › Delete all data: the reminders this phone posts go with it, the workouts' and the trackers'. */
     async stopReminders() {

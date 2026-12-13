@@ -2149,7 +2149,9 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   Android allows ("Alarms & reminders", usually off on Android 14+), else within 10 minutes. A reboot, an app update,
   a new time or time zone set it again (`ReminderReceiver`). Changed days or time move it; no days turn it off. The
   notification permission is asked when it goes on (Android 13+); refused, a toast says so. A plan's day reminders
-  stay with the calendar.
+  stay with the calendar. The words are the page's, and the app says them as they came: the page notes their language
+  (localStorage `momentum.remindLang`), and its first start in another one sends them again (4.1; until then the old
+  language stayed until the next change in Settings).
 - **The trackers' reminders, each by its name (1.5.0, 4.1, D64).** Water and Vitamins have one switch, "Remind me on this
   phone", Fasting has two, for a fast's goal and for the next start (UX §7.74).
   `remind.put { name, on, ask, channel, title, text, hash, at, slots: [{ time, days, until, quiet }] }`
@@ -2157,11 +2159,12 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   `{ exact, notify, items: [{ name, next }] }`: what Android allows and the reminders that are on. `slots` ring on their
   weekdays up to a last day (`until`), never before `quiet` (epoch ms); `at` is one moment. Only the rider's own tap asks for
   the notification permission (`ask`); the alarm is set whatever the answer.
-  The page sends a reminder that is on again at its start, when it comes back on screen, and 0.4 s after the settings, a log
-  it follows or the day's workouts changed, but only if it came out different. Each has a channel of its own, `reminder-<name>`,
-  named in the app's language, so Android's settings can silence one; and one notification, the newest. It says no more than
-  that it is time: no name of a supplement on the lock screen. A tap opens the page it came with (`hash`, checked against
-  Momentum's routes) as the widget does, by the hash when the app is open, so a live ride goes on.
+  The page sends a reminder that is on again at its start (so a new language reaches it too), when it comes back on screen,
+  and 0.4 s after the settings, a log it follows or the day's workouts changed, but only if it came out different. Each has
+  a channel of its own, `reminder-<name>`, named in the app's language, so Android's settings can silence one; and one
+  notification, the newest. It says no more than that it is time: no name of a supplement on the lock screen. A tap
+  opens the page it came with (`hash`, checked against Momentum's routes) as the widget does, by the hash when the app is
+  open, so a live ride goes on.
   `RemindTimes.next` finds the next moment (14 days ahead, on the phone's clock; an hour the clocks skip moves on).
   **On time**: with exact alarms allowed, one alarm. Without, two: `setWindow` within 10 minutes, which Android holds back
   while the phone lies still (Doze), and `setAndAllowWhileIdle`, which comes then too. The moment they stand for is kept, the

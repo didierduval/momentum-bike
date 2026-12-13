@@ -6623,6 +6623,8 @@ start, and Bike and Machines should be one category.
   Vitamins, the sheet that ends the fast or the one that starts it, and a ride that is recording goes on. Once it has come,
   each kind has its own switch in Android's settings: Water · Vitamins · When a fast reaches its goal · When the next fast
   starts. A new one takes the place of the last of its kind.
+- **Every reminder speaks the app's language**, the workouts' one too: after a change of language the app, starting again in
+  it, sends them anew.
 - **Quiet when there is nothing to do**: water until tomorrow once the day's goal is reached (a workout afterwards raises the
   goal, so it can ring again); a time of the vitamins when nothing is open at it; the next start while a fast still runs.
 - **Chrome** cannot remind with Momentum closed: its sheets keep the calendar, and `trk.remind.calendar` says what the app

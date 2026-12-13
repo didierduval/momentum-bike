@@ -47,15 +47,17 @@ async function rider({ health = {}, logs = {}, rides = [], unread = false } = {}
   if (!unread) await ctx.health.load();
   return ctx;
 }
-/** The app 1.5.0, as js/native/bridge.js shows it: it keeps the reminders by name. */
+/** The app 1.5.0, as js/native/bridge.js shows it: it keeps the reminders by name, and the workouts' (`alarm`). */
 function fakeApp(kept = [], features = ['remind', 'reminders']) {
   const named = new Map(kept.map((name) => [name, {}]));
-  const app = { calls: [], named, android: { exact: false, notify: true }, fails: false,
+  const app = { calls: [], named, alarm: null, android: { exact: false, notify: true }, fails: false,
     ready: Promise.resolve({ protocol: 1, features }),
     call(op, args) {
       app.calls.push({ op, args });
       if (app.fails) return Promise.reject(new Error('no'));
       if (op === 'remind.put') args.on ? named.set(args.name, args) : named.delete(args.name);
+      if (op === 'remind.set') app.alarm = args;
+      if (op === 'remind.get' || op === 'remind.set') return Promise.resolve(app.alarm);
       return Promise.resolve(op === 'remind.list' || op === 'remind.put'
         ? { ...app.android, items: [...named.keys()].map((name) => ({ name, next: null })) } : null);
     },
@@ -177,6 +179,34 @@ test('settings that could not be read at the start (ctx.dbError) are the default
   const app = fakeApp(['water', 'fast-start']);
   await phoneOf(t, ctx, app);
   assert.deepEqual(app.puts(), []);
+});
+
+test('the workouts’ reminder speaks the page’s language: the first start in another one sends its words again', async (t) => {
+  const kept = new Map();
+  const was = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true,
+    value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) } });
+  t.after(() => (was ? Object.defineProperty(globalThis, 'localStorage', was) : delete globalThis.localStorage));
+  const start = async (more = {}) => {
+    const ctx = Object.assign(await rider(), more);
+    ctx.settings = mergeSettings({ goals: { reminders: { days: ['TU'], time: '06:45' } } });
+    const app = Object.assign(fakeApp([], ['remind']), { alarm: { on: true } });   // an app before 1.5.0 has this one too
+    await phoneOf(t, ctx, app);
+    mock.timers.reset();
+    return { ctx, sets: () => app.calls.filter((c) => c.op === 'remind.set').map((c) => c.args) };
+  };
+  const first = await start();
+  assert.deepEqual(first.sets(), [], 'the app keeps what it has');
+  first.ctx.events.emit('settings', {});   // a change of language tells the old page first, then the app starts again in it
+  assert.equal(kept.get('momentum.remindLang'), 'en', 'noted before anything else: the page may be gone in a moment');
+  assert.deepEqual((await start()).sets(), [], 'the same language');
+  kept.set('momentum.remindLang', 'de');   // sent by the German page, and this one is English
+  const unread = await start({ dbError: 'failed' });
+  unread.ctx.events.emit('settings', {});
+  assert.deepEqual(unread.sets(), [], 'settings that could not be read have no days: it would go off');
+  assert.deepEqual((await start()).sets(),
+    [{ on: true, days: ['TU'], time: '06:45', title: EN['remind.event.title'], text: EN['remind.event.alarm'] }]);
+  assert.deepEqual((await start()).sets(), [], 'once');
 });
 
 test('the rider’s switch: asks Android, tells the pages, says when the app did not take it; Delete all data stops them', async (t) => {
