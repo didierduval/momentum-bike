@@ -172,7 +172,7 @@ test('a month\'s workouts challenge: whole months only, counted workouts only (n
   assert.equal(m.title, 'December: 5 workouts');
   assert.equal(m.sub, '3 so far · 29 days left');
   assert.equal(m.next, 'Bronze reached · 1 more to silver');
-  assert.deepEqual(m.levels.map((l) => [l.km, l.reached]), [['3 workouts', true], ['4 workouts', false],
+  assert.deepEqual(m.levels.map((l) => [l.amount, l.reached]), [['3 workouts', true], ['4 workouts', false],
     ['5 workouts', false]]);
   assert.deepEqual(m.history.map((h) => [h.short, h.level]), [['Aug', null], ['Sept', null], ['Oct', 'gold'],
     ['Nov', null]], 'September: the starter challenge (4 / 8 / 12), 2 workouts');
@@ -192,15 +192,16 @@ test('what a workout did for its month: the levels it crossed, deterministic; de
     k: 'October challenge', v: 'Silver', est: false, d: '3 workouts so far' });
 });
 
-test('Progress: the workouts card with or without a bike; the km card left out without a bike and without rides', () => {
-  assert.equal(UC.workoutChallengeShown([ride(at(2026, 11, 1))], {}), false);
-  assert.equal(UC.workoutChallengeShown([workout(at(2026, 11, 1), { demo: true })], {}), false);
-  assert.equal(UC.workoutChallengeShown([workout(at(2026, 11, 1))], {}), true);
-  assert.equal(UC.workoutChallengeShown([], { activities: { bike: false } }), true);
+test('Progress: the workouts card once there is a workout; the minutes card (4.0.2) always', () => {
+  assert.equal(UC.workoutChallengeShown([ride(at(2026, 11, 1))]), false);
+  assert.equal(UC.workoutChallengeShown([workout(at(2026, 11, 1), { demo: true })]), false);
+  assert.equal(UC.workoutChallengeShown([workout(at(2026, 11, 1))]), true);
   const ctx = { dom: { h: () => ({}) } };
-  assert.equal(UC.challengeCard(ctx, [], { activities: { bike: false } }, NOW), null);
-  assert.notEqual(UC.challengeCard(ctx, [ride(at(2026, 11, 1))], { activities: { bike: false } }, NOW), null);
-  assert.notEqual(UC.challengeCard(ctx, [], {}, NOW), null, 'with a bike the km card is always there');
+  assert.equal(UC.workoutChallengeCard(ctx, [ride(at(2026, 11, 1))], NOW), null);
+  assert.notEqual(UC.workoutChallengeCard(ctx, [workout(at(2026, 11, 1))], NOW), null);
+  for (const list of [[], [ride(at(2026, 11, 1))], [workout(at(2026, 11, 1))]]) {
+    assert.notEqual(UC.challengeCard(ctx, list, NOW), null, 'whatever the kinds');
+  }
 });
 
 // ---- the year page --------------------------------------------------------------------------------------------------
@@ -225,7 +226,7 @@ test('the year\'s Strength card: counted workouts of that year, reps, weight lif
 
 test('hooks: Progress, the workout summary\'s strip, the Badges page; the spec; 2.7.0 or later on both version lines', () => {
   const progress = read('js/ui/views/progress.js');
-  assert.match(progress, /challenge: \(\) => challengeCard\(this\.ctx, rides, settings, now\),[^\n]*\n {6}workoutChallenge: \(\) => workoutChallengeCard\(this\.ctx, rides, settings, now\),/);
+  assert.match(progress, /challenge: \(\) => challengeCard\(this\.ctx, rides, now\),[^\n]*\n {6}workoutChallenge: \(\) => workoutChallengeCard\(this\.ctx, rides, now\),/);
   const detail = read('js/ui/views/strength-detail.js');
   assert.match(detail, /const chal = workoutChallengeAchievement\(this\.record, this\.records\);/);
   assert.match(detail, /cards\.push\(\.\.\.strengthBadgeCards\(this\.record, this\.records, this\.ctx\.settings\)\);/);

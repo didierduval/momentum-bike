@@ -1,19 +1,20 @@
 // Monthly challenge maths (1.4, UX_SPEC §7.29, ARCHITECTURE §10 D25), pure: every calendar month (local time) has a
-// distance challenge with bronze, silver and gold, worked out from the ride history alone — nothing is stored. Gold is
-// the average distance of the three months before (whole months with Momentum only) × 1.25, rounded up to a round
-// number in the rider's unit; silver and bronze are 75 % and 50 % of it, rounded to 5. Demo rides (source 'sim', as
-// metrics.isDemoRide) never count. Returns numbers and level codes; js/ui/challenge.js writes the English.
-// 2.0 (PLAN §3.10): a km challenge counts rides only — the month of the first ride starts it, and a workout (or any
-// other kind of record) neither adds distance nor moves that first month.
+// challenge with bronze, silver and gold, worked out from the history alone — nothing is stored. Gold is the average of
+// the three months before (whole months with Momentum only) × 1.25, rounded up to a round number; silver and bronze are
+// 75 % and 50 % of it, rounded to 5. Demo records (source 'sim') never count. Returns numbers and level codes;
+// js/ui/challenge.js writes the words.
+// 4.0.2: it counts the **active minutes of every activity**, by the weekly goal's rule (activity.goalSec: the moving time
+// of a ride, a walk, a run or a machine session, the work time of a workout — never its rests). Until 4.0.1 it counted
+// the kilometres of bike rides only, so a rider without a bike had a challenge nothing could fill.
 // 2.7.0 (PLAN §1.6 item 21, D25; UX §7.50): a monthly **workouts** challenge beside it, the same maths on counted
 // workouts (activity.isCountedWorkout: ≥ 3 done sets, never demo) — gold = the average of the three whole months
 // before × 1.25 rounded up to a whole workout, never below 4; silver and bronze 75 % and 50 % of it, rounded; a starter
 // challenge of 4 / 8 / 12. The month of the first counted workout starts it; rides never count.
 
-import { KM_PER_MI, isNum } from './format.js';
-import { counted, isCountedWorkout, isRide } from './activity.js';
+import { isNum } from './format.js';
+import { goalSec, isCountedWorkout } from './activity.js';
 
-/** The rules of UX §7.29 (also read by the tests). */
+/** The rules of UX §7.29, in minutes (also read by the tests). */
 export const CHALLENGE_RULES = Object.freeze({
   months: 3,             // months averaged before the challenge month
   factor: 1.25,          // gold = that average × 1.25, rounded up
@@ -23,29 +24,18 @@ export const CHALLENGE_RULES = Object.freeze({
   /** Gold is rounded up to `step` while the raw value is at most `upTo`. */
   steps: Object.freeze([Object.freeze({ upTo: 100, step: 10 }), Object.freeze({ upTo: 500, step: 25 }),
     Object.freeze({ upTo: Infinity, step: 50 })]),
-  minGold: 20,           // the smallest gold that keeps bronze < silver < gold apart (10 would make silver 10)
+  minGold: 60,           // an hour a month: the smallest gold
   history: 6,            // past months shown on the Progress card
-  /** Without any distance in the months before: a starter challenge. */
-  fallback: Object.freeze({
-    metric: Object.freeze({ bronze: 50, silver: 100, gold: 150 }),
-    imperial: Object.freeze({ bronze: 30, silver: 60, gold: 90 }),
-  }),
+  /** Without any activity in the months before: a starter challenge, 50, 100 and 150 minutes a week. */
+  fallback: Object.freeze({ bronze: 200, silver: 400, gold: 600 }),
 });
 
 /** Medal levels, lowest first. "No medal" is null. */
 export const LEVELS = Object.freeze(['bronze', 'silver', 'gold']);
 
-/** A millimetre in km (or mi): float noise from summing and converting never decides a level. */
+/** Float noise from summing seconds and turning them into minutes never decides a level. */
 const EPS = 1e-6;
-const M_PER_MI = KM_PER_MI * 1000;
 const pad2 = (n) => String(n).padStart(2, '0');
-
-/** A ride that counts: not demo, a finite start, kind ride (activity.js). */
-const countedRide = (r) => counted(r) && isRide(r);
-const metresOf = (ride) => {
-  const m = ride?.summary?.distanceM;
-  return isNum(m) && m > 0 ? m : 0;
-};
 
 // ---- calendar (local time, DST-safe: months are built from dates, never by adding milliseconds) ---------------
 
@@ -81,21 +71,11 @@ export function daysLeft(now) {
   return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
 }
 
-// ---- units and rounding -----------------------------------------------------------------------------------------
+// ---- rounding ---------------------------------------------------------------------------------------------------
 
 /**
- * Metres in the rider's unit: km, or mi for imperial (1 mi = 1.609344 km).
- * @param {number} m
- * @param {'metric'|'imperial'} [units]
- * @returns {number}
- */
-export function toUnit(m, units = 'metric') {
-  return m / (units === 'imperial' ? M_PER_MI : 1000);
-}
-
-/**
- * Gold from its raw value (average × 1.25, in km or mi): rounded up to 10 up to 100, to 25 up to 500, to 50 above;
- * never below 20.
+ * Gold from its raw value (average × 1.25, in minutes): rounded up to 10 up to 100, to 25 up to 500, to 50 above; never
+ * below 60.
  * @param {number} raw
  * @returns {number}
  */
@@ -106,7 +86,7 @@ export function roundGold(raw) {
 }
 
 /**
- * Nearest multiple of 5, halves up (gold 30 → silver 22.5 → 25).
+ * Nearest multiple of 5, halves up (gold 70 → silver 52.5 → 55).
  * @param {number} x
  * @returns {number}
  */
@@ -116,30 +96,27 @@ export function roundTo5(x) {
 }
 
 /**
- * The three levels of a month from its base — the average distance of the months before, in the rider's unit. No
- * base (null, 0) gives the starter challenge: 50 / 100 / 150 km, or 30 / 60 / 90 mi.
+ * The three levels of a month from its base — the average minutes of the months before. No base (null, 0) gives the
+ * starter challenge: 200 / 400 / 600 minutes.
  * @param {number|null} base
- * @param {'metric'|'imperial'} [units]
  * @returns {{ bronze: number, silver: number, gold: number, fallback: boolean }}
  */
-export function challengeTargets(base, units = 'metric') {
-  if (!isNum(base) || base <= 0) {
-    return { ...CHALLENGE_RULES.fallback[units === 'imperial' ? 'imperial' : 'metric'], fallback: true };
-  }
+export function challengeTargets(base) {
+  if (!isNum(base) || base <= 0) return { ...CHALLENGE_RULES.fallback, fallback: true };
   const gold = roundGold(base * CHALLENGE_RULES.factor);
   return { bronze: roundTo5(gold * CHALLENGE_RULES.bronze), silver: roundTo5(gold * CHALLENGE_RULES.silver), gold,
     fallback: false };
 }
 
 /**
- * The highest level a distance (km or mi) reaches; null for none.
- * @param {number} distance
+ * The highest level a value (minutes, or workouts) reaches; null for none.
+ * @param {number} value
  * @param {{ bronze: number, silver: number, gold: number }} targets
  * @returns {'bronze'|'silver'|'gold'|null}
  */
-export function levelOf(distance, targets) {
+export function levelOf(value, targets) {
   let out = null;
-  for (const level of LEVELS) if (isNum(distance) && distance + EPS >= targets[level]) out = level;
+  for (const level of LEVELS) if (isNum(value) && value + EPS >= targets[level]) out = level;
   return out;
 }
 
@@ -155,38 +132,41 @@ export function nextLevel(level) {
 // ---- months -----------------------------------------------------------------------------------------------------
 
 /**
- * Non-demo distance per local month (a ride counts in the month it started) and the 1st of the month of the first
- * non-demo ride (null without one). Rides only: every other kind of record is left out.
- * @param {object[]} rides every saved record, any kind
- * @returns {{ byMonth: Map<string, number>, firstMonth: number|null }} metres per 'YYYY-MM'
+ * Active seconds per local month (an activity counts in the month it started) and the 1st of the month of the first
+ * activity (null without one): every kind, as the weekly goal counts it (activity.goalSec — demos, unknown kinds and a
+ * workout's rests add nothing, and a record that adds nothing never starts the first month).
+ * @param {object[]} records every saved record, any kind
+ * @returns {{ byMonth: Map<string, number>, firstMonth: number|null }} seconds per 'YYYY-MM'
  */
-export function monthDistances(rides) {
+export function monthSeconds(records) {
   const byMonth = new Map();
   let first = null;
-  for (const r of Array.isArray(rides) ? rides : []) {
-    if (!countedRide(r)) continue;
+  for (const r of Array.isArray(records) ? records : []) {
+    const sec = goalSec(r);
+    if (!(sec > 0)) continue;
     const key = monthKey(r.startedAt);
     if (key === null) continue;
     if (first === null || r.startedAt < first) first = r.startedAt;
-    byMonth.set(key, (byMonth.get(key) ?? 0) + metresOf(r));
+    byMonth.set(key, (byMonth.get(key) ?? 0) + sec);
   }
   return { byMonth, firstMonth: first === null ? null : monthStart(first) };
 }
 
 /**
  * One month's challenge. The base is the average over the three months before it, counting only whole months with
- * Momentum: the month of the first non-demo ride holds only part of a month's riding and the months before it none,
- * so both are left out. No month left, or no distance in them → the starter challenge. `distance` is the month's
- * distance so far (rides started that month).
- * @param {object[]} rides
+ * Momentum: the month of the first activity holds only part of a month and the months before it none, so both are left
+ * out. No month left, or no activity in them → the starter challenge. Each month adds its whole minutes, the number the
+ * card shows for it, so the average can be checked by hand and a few odd seconds never lift gold a step. `minutes` are
+ * the month's so far (activities started that month), not rounded.
+ * @param {object[]} records every saved record, any kind
  * @param {number} monthMs any time in the month
- * @param {{ units?: 'metric'|'imperial', totals?: ReturnType<typeof monthDistances> }} [opts] totals: precomputed
- * @returns {{ start: number, end: number, key: string, units: string, months: number, base: number|null,
- *   targets: { bronze: number, silver: number, gold: number, fallback: boolean }, distanceM: number,
- *   distance: number, level: 'bronze'|'silver'|'gold'|null }}
+ * @param {{ totals?: ReturnType<typeof monthSeconds> }} [opts] totals: precomputed
+ * @returns {{ start: number, end: number, key: string, months: number, base: number|null,
+ *   targets: { bronze: number, silver: number, gold: number, fallback: boolean }, minutes: number,
+ *   level: 'bronze'|'silver'|'gold'|null }}
  */
-export function monthChallenge(rides, monthMs, { units = 'metric', totals = null } = {}) {
-  const t = totals ?? monthDistances(rides);
+export function monthChallenge(records, monthMs, { totals = null } = {}) {
+  const t = totals ?? monthSeconds(records);
   const start = monthStart(monthMs);
   let sum = 0;
   let months = 0;
@@ -194,65 +174,58 @@ export function monthChallenge(rides, monthMs, { units = 'metric', totals = null
     const s = monthStart(start, -i);
     if (t.firstMonth === null || s <= t.firstMonth) continue;   // a partial first month would make gold far too easy
     months += 1;
-    sum += t.byMonth.get(monthKey(s)) ?? 0;
+    sum += Math.floor((t.byMonth.get(monthKey(s)) ?? 0) / 60 + EPS);
   }
-  const base = months > 0 && sum > 0 ? toUnit(sum / months, units) : null;
-  const targets = challengeTargets(base, units);
+  const base = months > 0 && sum > 0 ? sum / months : null;
+  const targets = challengeTargets(base);
   const key = monthKey(start);
-  const distanceM = t.byMonth.get(key) ?? 0;
-  const distance = toUnit(distanceM, units);
-  return { start, end: monthStart(start, 1), key, units: units === 'imperial' ? 'imperial' : 'metric', months, base,
-    targets, distanceM, distance, level: levelOf(distance, targets) };
+  const minutes = (t.byMonth.get(key) ?? 0) / 60;
+  return { start, end: monthStart(start, 1), key, months, base, targets, minutes, level: levelOf(minutes, targets) };
 }
 
 /**
  * The Progress card's challenges: this month (with its days left) and up to `history` months before it, oldest
- * first — only months from the month of the first non-demo ride on.
- * @param {object[]} rides
- * @param {{ now?: number, units?: 'metric'|'imperial', history?: number }} [opts]
+ * first — only months from the month of the first activity on.
+ * @param {object[]} records
+ * @param {{ now?: number, history?: number }} [opts]
  * @returns {{ current: object, past: object[] }} monthChallenge() results; current also has daysLeft
  */
-export function challengeOverview(rides, opts = {}) {
-  const { now = Date.now(), units = 'metric', history = CHALLENGE_RULES.history } = opts;
-  const totals = monthDistances(rides);
-  const current = { ...monthChallenge(rides, now, { units, totals }), daysLeft: daysLeft(now) };
+export function challengeOverview(records, { now = Date.now(), history = CHALLENGE_RULES.history } = {}) {
+  const totals = monthSeconds(records);
+  const current = { ...monthChallenge(records, now, { totals }), daysLeft: daysLeft(now) };
   const past = [];
   for (let i = history; i >= 1; i -= 1) {
     const s = monthStart(now, -i);
-    if (totals.firstMonth !== null && s >= totals.firstMonth) past.push(monthChallenge(rides, s, { units, totals }));
+    if (totals.firstMonth !== null && s >= totals.firstMonth) past.push(monthChallenge(records, s, { totals }));
   }
   return { current, past };
 }
 
 /**
- * What a ride did for the challenge of the month it started in: the month's non-demo distance before it (rides of
- * that month started earlier) and with it, and the levels it crossed. Null for a demo ride, a ride without distance,
- * any other kind of record, or one that reached no new level. Deterministic, so the summary and the ride detail
- * agree at any later time.
- * @param {object} ride
- * @param {object[]} rides the history (this ride in it or not; rides started later and other kinds are ignored)
- * @param {{ units?: 'metric'|'imperial' }} [opts]
- * @returns {{ start: number, key: string, units: string, targets: object, before: number, after: number,
- *   from: string|null, to: string, crossed: string[] } | null} before / after in km or mi
+ * What an activity did for the challenge of the month it started in: the month's minutes before it (activities of that
+ * month started earlier) and with it, and the levels it crossed. Null for a demo, a record that adds no minutes, or one
+ * that reached no new level. Deterministic, so the summary and the detail agree at any later time.
+ * @param {object} record any kind
+ * @param {object[]} records the history (this record in it or not; records started later are ignored)
+ * @returns {{ start: number, key: string, targets: object, before: number, after: number, from: string|null,
+ *   to: string, crossed: string[] } | null} before / after in minutes, not rounded
  */
-export function rideChallenge(ride, rides, { units = 'metric' } = {}) {
-  if (!countedRide(ride) || metresOf(ride) <= 0) return null;
-  const others = (Array.isArray(rides) ? rides : []).filter((r) => r && r.id !== ride.id);
-  const month = monthChallenge([...others, ride], ride.startedAt, { units });
-  let beforeM = 0;
+export function activityChallenge(record, records) {
+  const sec = goalSec(record);
+  if (!(sec > 0)) return null;
+  const others = (Array.isArray(records) ? records : []).filter((r) => r && r.id !== record.id);
+  const month = monthChallenge([...others, record], record.startedAt);
+  let beforeSec = 0;
   for (const r of others) {
-    if (countedRide(r) && r.startedAt < ride.startedAt && monthKey(r.startedAt) === month.key) {
-      beforeM += metresOf(r);
-    }
+    if (r.startedAt < record.startedAt && monthKey(r.startedAt) === month.key) beforeSec += goalSec(r);
   }
-  const before = toUnit(beforeM, units);
-  const after = toUnit(beforeM + metresOf(ride), units);
+  const before = beforeSec / 60;
+  const after = (beforeSec + sec) / 60;
   const from = levelOf(before, month.targets);
   const to = levelOf(after, month.targets);
   const crossed = LEVELS.slice(LEVELS.indexOf(from) + 1, LEVELS.indexOf(to) + 1);
   if (!crossed.length) return null;
-  return { start: month.start, key: month.key, units: month.units, targets: month.targets, before, after, from, to,
-    crossed };
+  return { start: month.start, key: month.key, targets: month.targets, before, after, from, to, crossed };
 }
 
 // ---- 2.7.0: the monthly workouts challenge (D25 maths on counted workouts) ---------------------------------------

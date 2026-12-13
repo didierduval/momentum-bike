@@ -9,6 +9,7 @@ import { decimal, distance, fmtClock, fmtDate, fmtDuration, fmtInt, speed } from
 import { MACHINE_ICON, machineDistance, machineName, machineTypeOf, pace500Text } from '../machine-format.js';
 import { paceText, paceUnit } from '../outdoor-format.js';
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
+import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
 
 const NAME_MAX = 60;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -51,10 +52,11 @@ export function machineStatRows(record, units = 'metric') {
 }
 
 class MachinePage {
-  constructor(root, record, ctx, { summary = false } = {}) {
+  constructor(root, record, ctx, { summary = false, records = [] } = {}) {
     this.root = root;
     this.record = record;
     this.ctx = ctx;
+    this.records = records;
     this.isSummary = summary;
     this.alive = true;
     this.closers = new Set();
@@ -87,6 +89,7 @@ class MachinePage {
     const stats = h('div', { class: 'od-stats', dataset: { fk: 'stats' } }, machineStatRows(r, units).map(([k, v, u]) =>
       h('div', { class: 'od-stat' }, h('span', { class: 'od-stat__k' }, k), h('span', { class: 'od-stat__v u-num' }, v,
         u ? h('span', { class: 'od-stat__u' }, ` ${u}`) : null))));
+    const medal = challengeStrip(this.ctx, r, this.records);   // 4.0.2: the news right after it, later under the numbers
     const body = h('div', { class: 'page__body od-detail' },
       h('div', { class: 'od-head' },
         h('span', { class: 'od-head__ic' }, this.icon(MACHINE_ICON[type])),
@@ -95,7 +98,9 @@ class MachinePage {
           h('p', { class: 'od-head__when' }, `${t(`mach.kind.${type}`)} · ${fmtDate(r.startedAt, 'long')} · ${fmtClock(r.startedAt)}`))),
       r.source === 'sim' ? h('p', { class: 'od-note', dataset: { fk: 'demo' } }, this.icon('info', 'ic--sm'),
         h('span', null, t('mach.d.demo'))) : null,
+      this.isSummary ? medal : null,
       stats,
+      this.isSummary ? null : medal,
       this.splitsCard(type, units),
       this.machineCard(units),
       this.isSummary ? null : h('button', { class: 'btn btn--danger btn--block od-delete', type: 'button',
@@ -243,7 +248,8 @@ class MachinePage {
 
 /**
  * Draw a machine record's page into `el` (views/detail.js). Returns its dispose function.
- * @param {HTMLElement} el @param {object} record @param {object} ctx @param {{ summary?: boolean }} [data]
+ * @param {HTMLElement} el @param {object} record @param {object} ctx
+ * @param {{ summary?: boolean, records?: object[] }} [data] records: the history, every kind
  */
 export function renderMachinePage(el, record, ctx, data = {}) {
   const page = new MachinePage(el, record, ctx, data);

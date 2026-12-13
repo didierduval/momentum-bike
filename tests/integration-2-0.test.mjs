@@ -592,7 +592,7 @@ test('check fix: the streak explanation says the rule the app counts — 10 minu
   assert.match(STRINGS['explain.streak.text'], /^Day streak: days in a row with at least 10 minutes toward your weekly goal, or a workout of 3 sets or more\. /);
   assert.doesNotMatch(STRINGS['explain.streak.text'], /10 minutes of riding/);
   // the weekly goal's own explanation says what those minutes are
-  assert.match(STRINGS['explain.weeklyGoal.text'], /^Minutes of riding this week, plus the time you spent exercising in workouts/);
+  assert.match(STRINGS['explain.weeklyGoal.text'], /^Minutes of rides, walks, runs and machines this week, plus the time you spent exercising in workouts/);
 });
 
 test('UX §7.37: "Move on by itself" off waits for Start after a rest only', () => {
