@@ -250,6 +250,7 @@ const PRECACHE = [
   './js/film/build.js',
   './js/film/match.js',
   './js/film/camera.js',
+  './js/film/tracker.js',
   './js/film/stills.js',
   './js/core/ready-plans.js',
   './js/ui/up-next.js',

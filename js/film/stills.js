@@ -2,6 +2,7 @@
 // side, the body with a little room around it and a grey disc over the face. It is made while the video is at hand, and
 // only when the rider's own AI key is set up; it stays in memory, is shown before anything is sent (js/ui/film-ai.js) and
 // is never stored. The disc is larger than a head and lies where the tracker found the face, so the rider looks first.
+// When somebody else was seen in the film, also far behind, there is no such picture: that face would show.
 
 import { median, pixelsPerMetre, POINTS } from './track.js';
 
@@ -68,12 +69,23 @@ export function bodyBox(film, at) {
 }
 
 /**
+ * Whether nobody else is in these pictures, also far behind: only the face of the body that was followed is covered. One
+ * wrong find somewhere else in the film is no person.
+ * @param {{ frames: { t: number, others?: number }[] }} film @param {number[]} at ms
+ */
+export function isAlone(film, at) {
+  const more = film.frames.filter((f) => f.others > 0);
+  return more.length < 3 && !more.some((f) => at.some((ms) => Math.abs(f.t - ms) <= 500));
+}
+
+/**
  * @param {{ at: (ms: number) => Promise<CanvasImageSource & { width: number, videoWidth?: number }> }} pictures the video's, by
  *   their time (js/film/camera.js videoPictures())
  * @param {{ width: number, height: number, frames: object[] }} film @param {number[]} at js/film/index.js understand()
  * @returns {Promise<Blob>} a JPEG
  */
 export async function stillStrip(pictures, film, at) {
+  if (!isAlone(film, at)) throw new Error('film: somebody else is in it');
   const box = bodyBox(film, at);
   const n = at.length;
   const scale = Math.min((STRIP.side - STRIP.gap * (n - 1)) / n / box.w, STRIP.high / box.h);

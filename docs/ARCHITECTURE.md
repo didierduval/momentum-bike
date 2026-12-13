@@ -2,7 +2,8 @@
 
 A plain HTML/CSS/JavaScript Progressive Web App that connects to a BLE exercise bike with
 Web Bluetooth (Chrome on Android), shows live stats, records rides and keeps everything in
-IndexedDB on the phone. **No frameworks, no build step, no dependencies, no backend.**
+IndexedDB on the phone. **No frameworks, no build step, no dependencies, no backend.** (4.4: one exception, the body
+tracker of Film it, in a folder of its own: `vendor/`, §10 D67.)
 
 This file is the contract every module is written against. If a module needs something that is
 not here, add it to the module *and* note it in its header comment — never silently change a
@@ -20,7 +21,8 @@ shape that another module consumes.
 ## 1. Ground rules
 
 - ES2022 modules, loaded natively (`<script type="module" src="js/app.js">`). Relative import
-  paths **with** the `.js` extension. No bare imports, no CDN code.
+  paths **with** the `.js` extension. No bare imports, no CDN code. Code that others wrote lives in `vendor/` only, with its
+  licence, its version and what was changed in it, and only the one module that needs it knows it is there (§10 D67).
 - All URLs relative (`./`), so the app works under a sub-path (e.g. GitHub Pages
   `https://<user>.github.io/<repo>/`).
 - **Pure modules** (`js/core/*`, `js/ble/protocols/*`, `js/ble/uuids.js`, `js/ble/sim.js`,
@@ -111,6 +113,8 @@ js/film/                4.4: Film it — from a video to the movement of an exer
 js/core/moves.js        4.4: a filmed movement as data: its format, its check, the copies in workouts (pure, §10 D67)
 js/ui/film-sheet.js, film-ai.js  4.4: the sheet that films and the one that asks the rider's AI (§10 D67)
 dev/film-mock.js        4.4: made-up films of the catalogue's figures, for the tests and localhost (§10 D67)
+vendor/mediapipe-pose/  4.4: the body tracker of Film it, by Google (Apache-2.0), 25 MB, loaded with the first video by
+                        js/film/tracker.js; tools/make-tracker.mjs makes it from the originals (§10 D67)
 js/ble/uuids.js         service/characteristic UUID constants, OPTIONAL_SERVICES
 js/ble/gatt-queue.js    serialized GATT operation queue with timeouts
 js/ble/protocols/ftms.js  FTMS parsers + command encoders (pure)
@@ -1944,14 +1948,36 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   or the AI's, and only Save stores anything. Right and left in turn are one loop with both sides; one side alone is an
   exercise for each side, drawn from the side that works.
   **The app copies, it does not judge.** It never says whether a movement is done well or is safe; the page says that too.
-  **The body tracker is not in yet: it waits for the rider's yes.** js/film/tracker.js is missing, so a real video ends with
-  "The part that follows your body could not be loaded"; only made-up films on localhost go all the way, and 4.4 must not go
-  out before it is in (tests/film-ui.test.mjs keeps it on the list). The best fit is Google's MediaPipe Pose Landmarker: from
-  npm `@mediapipe/tasks-vision` 1.4.0 (Apache-2.0) three files, 15 MB, and the model `pose_landmarker_full.task`, 9.4 MB. Two
-  things come with it. It would be the first code of somebody else's in the app (§1), so: a folder of its own with licence and
-  version, loaded only when somebody films, not in `PRECACHE`, in a cache of its own that a new version of the app keeps. And
-  it reports to Google once a minute while it runs (the kind of task, its version, how many pictures, how long they took; no
-  picture and no point of the body) and has no switch for that, so our copy goes without that part, which the licence allows.
+  **The body tracker is Google's** MediaPipe Pose Landmarker, the only code in the app that others wrote; the rider said yes
+  to it on 13 December 2026. It finds 33 points of a body in each picture, on the device. *Else*: one of our own is out of
+  reach, and an AI sees single pictures only. It has a folder of its own, vendor/mediapipe-pose/, whose README says which
+  version, under which licence and what was changed. It comes with the first video somebody chooses, 25 MB, once; the help
+  says so before, on a device that does not have it yet. The service worker does not know it.
+  **It reported to Google** about once a minute while it ran (the kind of task, its version, how many pictures, how long they
+  took; no picture and no point of the body), with no switch for it. Nothing leaves without a tap, so tools/make-tracker.mjs
+  takes that part out, which the licence allows. Looked at twice: in the source (tests/film-tracker.test.mjs: no address, no
+  way of sending, no clock, and the engine can call nothing that reaches a network), and in the browser, with a rule that
+  stops and writes down every outside address: the original reached for Google's log after a minute, our copy not once in 80
+  seconds and 1,487 pictures, nor when it was closed, nor while sixteen videos were read.
+  **Its files count only when size and checksum are right**, and its code runs from the very bytes that were checked: half a
+  file, an empty one (4.3.1) or another version's is asked for again. They stay in a cache of their own, `momentum-film`,
+  which js/film/tracker.js keeps and sw.js leaves alone with every release; a second video needs no internet.
+  **It looks for two bodies, though one is filmed.** Then it says when somebody else is there, and gives every picture as it
+  sees it: asked for one it evens its points out, and its mistakes with them, so that they cannot be put right any more.
+  Followed is the largest body, later the one nearest to where it was; somebody who looks less than 60 % as tall is farther
+  back and does not count. But then there is no picture for the AI: only the followed face would be covered.
+  **What it gets wrong, the maths puts right**, fitted to what it saw of the 88 figures drawn as a clothed person. How far a
+  point is from the phone is often 10 to 20 cm off: that direction counts a quarter. A limb behind the body is a guess, a
+  fair one: it is used, but it does not say where the floor is or that a hand is planted, and counts less where both sides
+  do the same. Left and right change places for up to half a second: they are put back where both sides are seen to jump,
+  measured against how fast they were moving, so quick legs stay as they are. It sees a turn a moment early, so a wait under
+  0.75 s is none.
+  **The graphics chip does the work**, two to three times as fast as the processor, which takes over where the chip cannot.
+  Both take the pictures in through WebGL. A browser may take that away in the middle of a video (an app in the background),
+  and the tracker then says nothing: it sees nobody any more. So js/film/tracker.js asks for itself after every picture,
+  and the video is read again from its start, once, on the processor. A device without WebGL is told that it cannot do this.
+  **What stays hard**: quick legs in turn filmed from the side (high knees), where nothing in the points tells which leg is
+  which; a body that turns over on the floor; lying on the side, where the figure may come out facing the other way.
   **The video stays on the device.** It is read from the file, shown while it is read, at most 90 s of it, and let go when the
   sheet closes; the points go too. The page says what is so and no more: a phone's camera app may keep its own copy.
   **The AI gets one picture** (stills.js): up to three moments of one rep side by side, the body with a little room around it
@@ -1962,9 +1988,15 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **The camera** is a file field, as for a photo (§11.3): no camera permission, and the phone's own camera app with its
   zoom and its countdown. *Else*: a camera inside the page with a live check of the distance; nicer, but the app would need
   the permission. Once the rider has tried it, that is the first thing to look at again.
-  **Measured** on made-up films of the 88 figures: the rebuilt figure is 0.7 % of the body's height away from the original in
-  the middle of all, 3.9 % at worst (the burpee); 86 find themselves again (two are twins of another one); with trembling
-  points, gaps and a body turned by 20° away from the camera 786 of 792 films give an exercise.
+  **Measured**, in parts of the body's height, the joints on average over a rep. *Made-up films* of the 88 figures: all give
+  an exercise, 0.7 % away from the original in the middle of all, 3.9 % at worst (the burpee); 86 find themselves again, the
+  other two their twins. With trembling points, gaps and a body turned 20° away from the camera, 786 of 792 films give one.
+  *The real tracker* on the same 88, drawn as a clothed person in a room: all give an exercise, 80 find themselves first and
+  86 among the first three; 1.7 % away in the middle of all, 4.6 % or less for nine of ten. Seven are more than 5 % off, two
+  of them only because they face the other way. Each number of the pace is 0.2 s off on average, and for one exercise in ten
+  one of them is a second off. *Real video files* of that drawn person, read in the browser as the app does it: sixteen,
+  upright and lengthwise, one nearly dark, one with somebody farther back: the right exercise first for thirteen, the right
+  reason why not for three (two people, nobody, feet out of the picture). A real person's video: none yet.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

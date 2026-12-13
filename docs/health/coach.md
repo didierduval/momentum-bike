@@ -121,7 +121,8 @@ app's file list.
     three moments of one rep with a grey disc over the face; the lines are what the film measured (how long a rep takes,
     reps or seconds, one side or both, the nearest exercises of the app). The sheet shows exactly both before anything is
     sent and asks the rider to look whether the face is covered: the disc lies where the app found the head, and that can be
-    wrong. The instructions forbid any word about the person and any judgement of how well or how safely they move. The
+    wrong. Only one face is covered, so when somebody else was seen in the video there is no picture, and the button is
+    not there. The instructions forbid any word about the person and any judgement of how well or how safely they move. The
     answer is a name, the kind of movement, equipment, areas, a usual dose and three tips, only in values the form has
     (`js/core/ai-exercise.js`). It fills what the rider had left open and never what the film measured. Other way: the whole
     video; more to look at, but a face, a home and a voice would go out for a name. ARCHITECTURE §10 D67.

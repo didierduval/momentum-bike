@@ -12,7 +12,7 @@ import { CATALOGUE } from '../core/exercises.js';
 export const MATCH = Object.freeze({ phases: 24, close: 5.5, twin: 1 });
 
 const JOINTS = Object.freeze(['sho', 'elbow', 'wrist', 'knee', 'ankle']);
-const DEEP = 0.5;   // the camera guesses how far something is from it: that direction counts half
+const DEEP = 0.25;   // the tracker guesses how far something is from the phone, often 10 to 20 cm off: that direction counts a quarter
 const RAD = Math.PI / 180;
 const isHeld = (tempo) => !tempo.down && !tempo.up;
 

@@ -77,7 +77,7 @@ export function understand(film, { drawn = {} } = {}) {
   const [a, b] = found.kind === 'reps' ? found.reps[(found.reps.length - 1) >> 1] : [from, to];
   const at = parts.map((p) => Math.round(track.t0 + ((a + p * (b - a)) * 1000) / track.fps));
   const v = viewOf(rep.R, rep.K);
-  const frames = bodyFrames(rep.R, rep.K, v);
+  const frames = bodyFrames(rep.R, rep.K, v, sureOf(track, from, to));
   const like = nearest(frames, { view: v.view, held });
   const close = like[0].d <= MATCH.close;
   const first = exerciseById(like[0].id);
@@ -91,9 +91,12 @@ export function understand(film, { drawn = {} } = {}) {
   const fit = fitBody(held ? frames : frames.slice(0, rep.K), { view: v.view, trunkLen: trunkOf(track) });
   const { move: raw } = fewPoses(fit, { ms: rep.ms, ...(found.turns ? { rest: 0 } : {}) });
   const focus = close ? focusLike(first, like[0].swap) : focusFor(first.area, side);
-  // a hand that dips into the floor on its way from one pose to the next: the body goes up a little, rather than no figure
+  // a hand that dips into the floor on its way from one pose to the next: the body goes up a little, or the hand is no
+  // longer laid flat, rather than no figure
   let move = null;
-  for (let up = 0; up <= FILM.lift && !figureOfMove(move); up += 1) move = checkMove({ ...lifted(raw, up), fo: focus, ...(side ? { sd: side } : {}) });
+  for (const form of [raw, loose(raw)]) {
+    for (let up = 0; up <= FILM.lift && !figureOfMove(move); up += 1) move = checkMove({ ...lifted(form, up), fo: focus, ...(side ? { sd: side } : {}) });
+  }
   if (!figureOfMove(move)) return no('figure');
   const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms, found.turns === true);
   const loop = (tempo.down + tempo.up + tempo.hold) * 1000;
@@ -101,11 +104,22 @@ export function understand(film, { drawn = {} } = {}) {
   return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like, at };
 }
 
-/** A movement with the body (or the point it is held by) a little higher. */
+/** How well each point was seen over a part of the film. */
+function sureOf(track, from, to) {
+  return Array.from({ length: POINTS }, (_, i) => median(Array.from({ length: to - from + 1 }, (__, k) => track.V[(from + k) * POINTS + i])));
+}
+
+/** A movement with the body (or the point it is held by) and its hands a little higher. */
 function lifted(raw, by) {
-  const k = raw.p ? 'py' : 'y';
   const up = (v) => (Array.isArray(v) ? v.map(up) : v + by);
-  return by ? { ...raw, c: { ...raw.c, [k]: up(raw.c[k]) } } : raw;
+  return by ? { ...raw, c: Object.fromEntries(Object.entries(raw.c).map(([k, v]) => [k, /^(y|py|ay[NF])$/.test(k) ? up(v) : v])) } : raw;
+}
+
+/** A movement whose hands go on from the forearms: none lies flat. */
+function loose(raw) {
+  const { h, ...move } = raw;
+  const { haN, haF, ...c } = raw.c;
+  return { ...move, c };
 }
 
 /** The length of the trunk seen straight: what it is in most of the film (a bent or turned one looks shorter). */
@@ -163,6 +177,8 @@ const apartOf = (reps, track) => (reps.length < 2 ? 0
  * rest a little at both ends, so of the seconds a pace gives a way they move about five sixths. */
 const WAY = 2.35;
 const REST = 1.2;
+/** A shorter wait at the far end, seconds, is the turn itself: the tracker stops a moment before the body does. */
+const TURN = 0.75;
 /** Limbs that turn less than this (units: the angle times the length) say too little: then the points' way counts. */
 const LITTLE = 12;
 /** A pose this far from the one at the far end is another one (a share of the whole way, and at least so many units: a
@@ -193,7 +209,7 @@ function paceOf(rep, apart) {
   let out = WAY * (up(0.8) - up(0.2)) * sec;
   let back = WAY * (down(0.2) - down(0.8)) * sec;
   let hold = (down(0.5) - up(0.5)) * sec - (out + back) / 2;
-  if (hold < 0.4) hold = 0;
+  if (hold < TURN) hold = 0;
   out *= REST;
   back *= REST;
   const all = out + back + hold;

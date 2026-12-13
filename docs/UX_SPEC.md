@@ -6692,13 +6692,16 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
   does, five tips (alone and whole in the picture; the phone stands still, 2 to 4 metres away; side on; 4 to 6 reps, or a
   pose held for 10 seconds; light) and what happens to the video: looked at on this device only, not kept, sent nowhere.
   Where the camera opens it adds that the video may stay in the phone's gallery, and with an AI key what the AI would get.
+  On a device that has not got it yet it says that the first video also loads the part that follows the body: 25 MB, once.
 - **Film now** opens the phone's camera (Chrome on a phone, the Android app from 1.7.0 on), **Choose a video** the videos that
   are there already. A computer and an older app have the second one only.
 - **While it is read** the video runs in the sheet without sound, the body that was found drawn over it in the accent colour,
-  with a bar, the step in words and Stop. Stop goes back to the help.
+  with a bar, the step in words and Stop. Stop goes back to the help. The first time, the bar fills for the 25 MB before
+  that; what has come when the rider stops it, or the connection ends, is kept for the next try.
 - **When it gives no exercise** the sheet says why and what to do next (`film.no.*`: nobody seen, two people, too dark, too
   short, feet or head out of the picture, too far away, no clear rep, a movement the figure cannot do, a video that does not
-  open, no connection for the first load), and that Looks like still works by hand. The tips and both buttons stay below it.
+  open, no connection for the first load, a device that cannot follow a body), and that Looks like still works by hand. The
+  tips and both buttons stay below it.
 - **When it does**, the form is back with the moving figure on top (pause on it), how many reps were found and how long each
   takes, or that it is a pose one holds, and which exercise it looks like. Under that: the figure copies what the camera saw,
   and the app cannot tell whether a movement is done well or is safe. **Film again** and **Remove the figure** (Looks like is
@@ -6707,10 +6710,11 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
   below one; the figure follows at once. Equipment says that the app cannot see what one holds. Areas change the parts in
   colour. What the rider had chosen or typed stays as it was; nothing is stored before Save.
 - **Every exercise of one's own** now also has its usual sets, reps or seconds, and rest (until 4.3 always 3 × 10 and 60 s).
-- **Name and tips from AI**, a button under the figure, only with a key and for adults (docs/health/coach.md). Its sheet shows
-  the one picture (up to three moments of a rep, the face under a grey disc) and the lines that go with it, word for word,
-  what does not go, "Look first that your face is covered", and the cost. **Send to Claude** sends it. The answer fills in what
-  the rider had left open, the line on top says so, and the film's own measures stay.
+- **Name and tips from AI**, a button under the figure, only with a key, for adults, and when nobody else was seen in the
+  video (docs/health/coach.md). Its sheet shows the one picture (up to three moments of a rep, the face under a grey disc) and
+  the lines that go with it, word for word, what does not go, "Look first that your face is covered", and the cost. **Send to
+  Claude** sends it. The answer fills in what the rider had left open, the line on top says so, and the film's own measures
+  stay.
 - **From then on** the exercise moves in the player and stands still in lists and pictures like one of the catalogue's, also in
   workouts, links, backups and past sessions. Filmed again, it changes everywhere at once. With figures set to still, or
   reduced motion, it stands still in the form too.
@@ -9901,6 +9905,7 @@ table against the code.
 | `film.private` | The app looks at the video on this device only. It does not keep it and sends it nowhere. | L’appli regarde la vidéo sur cet appareil seulement. Elle ne la garde pas et ne l’envoie nulle part. | Die App schaut sich das Video nur auf diesem Gerät an. Sie behält es nicht und sendet es nirgendwohin. |
 | `film.gallery` | A video you take here may stay in your phone’s gallery. | Une vidéo prise ici peut rester dans la galerie de ton téléphone. | Ein Video, das du hier aufnimmst, kann in der Galerie deines Handys bleiben. |
 | `film.private.ai` | Ask the AI for a name afterwards, and it gets one picture with your face covered. You see it first. | Si tu demandes ensuite un nom à l’IA, elle reçoit une image où ton visage est couvert. Tu la vois d’abord. | Fragst du danach die KI nach einem Namen, bekommt sie ein Bild mit verdecktem Gesicht. Du siehst es vorher. |
+| `film.first` | The first time, the app also loads the part that follows your body: {size} MB, only once. Best on Wi-Fi. | La première fois, l’appli télécharge aussi ce qui suit ton corps : {size} Mo, une seule fois. De préférence en Wi-Fi. | Beim ersten Mal lädt die App auch den Teil, der deinem Körper folgt: {size} MB, nur dieses eine Mal. Am besten im WLAN. |
 | `film.take` | Film now | Filmer maintenant | Jetzt filmen |
 | `film.pick` | Choose a video | Choisir une vidéo | Video auswählen |
 | `film.busy.open` | Opening the video… | Ouverture de la vidéo… | Das Video wird geöffnet… |
@@ -9919,6 +9924,7 @@ table against the code.
 | `film.no.figure` | The app followed you but cannot draw this movement. Film it once more, exactly from the side. | L’appli voit ton mouvement, mais ne sait pas le dessiner. Filme-le encore une fois, bien de profil. | Die App sieht deine Bewegung, kann sie aber nicht zeichnen. Film sie noch einmal, genau von der Seite. |
 | `film.no.open` | This video cannot be opened here. Film it again, or choose another one. | Cette vidéo ne s’ouvre pas ici. Filme de nouveau, ou choisis-en une autre. | Dieses Video lässt sich hier nicht öffnen. Film noch einmal oder wähle ein anderes. |
 | `film.no.load` | The part that follows your body could not be loaded. Check your internet connection and try again. | Ce qui suit ton corps n’a pas pu être téléchargé. Vérifie ta connexion internet et réessaie. | Der Teil, der deinem Körper folgt, konnte nicht geladen werden. Prüfe deine Internetverbindung und versuch es noch einmal. |
+| `film.no.device` | The app cannot follow a body on this device. Try it with another phone or computer. | L’appli ne peut pas suivre un corps sur cet appareil. Essaie avec un autre téléphone ou un ordinateur. | Auf diesem Gerät kann die App keinem Körper folgen. Versuch es mit einem anderen Handy oder Computer. |
 | `film.no.hand` | Or go back and choose a picture yourself under “Looks like”. | Ou reviens en arrière et choisis toi-même une image sous « Ressemble à ». | Oder geh zurück und wähle unter „Ähnelt“ selbst ein Bild. |
 | `film.found.reps` | {n} reps found, about {sec} s each. | {n} répétitions trouvées, environ {sec} s chacune. | {n} Wiederholungen gefunden, je etwa {sec} s. |
 | `film.found.hold` | Found: a pose you hold. | Trouvé : une posture que l’on tient. | Gefunden: eine Haltung, die gehalten wird. |

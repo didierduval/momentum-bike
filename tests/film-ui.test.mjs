@@ -5,7 +5,7 @@
 // node --test tests/film-ui.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { STRINGS, t } from '../js/ui/strings.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -157,7 +157,7 @@ test('a video is looked at small, and no faster than the phone can follow', () =
 });
 
 test('every reason, step, tip and movement has its words, in plain sentences', () => {
-  for (const why of [...WHY, 'open', 'load', 'hand']) {
+  for (const why of [...WHY, 'open', 'load', 'device', 'hand']) {
     const line = STRINGS[`film.no.${why}`];
     assert.equal(typeof line, 'string', why);
     assert.ok(line.length <= 140, `${why}: ${line.length} characters`);
@@ -193,8 +193,14 @@ test('UX §9.69 holds every word of it, in the code\'s order and in three langua
   assert.match(read('docs/ARCHITECTURE.md'), /^- \*\*D67 Film it: /m);
 });
 
-// D67: the part that finds the body in a real video is somebody else's code and waits for the rider's yes. Once
-// js/film/tracker.js is in, take the `todo` away; 4.4 goes out only with it.
-test('a real video has its body tracker', { todo: 'js/film/tracker.js waits for the rider\'s yes (D67)' }, () => {
-  assert.ok(existsSync(new URL('../js/film/tracker.js', import.meta.url)));
+// D67: the part that finds the body in a real video (tests/film-tracker.test.mjs)
+test('the body tracker comes with the first video, and the help says so before it', async () => {
+  const { openTracker, SIZE_MB } = await import('../js/film/tracker.js');
+  assert.equal(typeof openTracker, 'function');
+  assert.match(read('js/film/camera.js'), /\(await import\('\.\/tracker\.js'\)\)\.openTracker/);
+  const sheet = read('js/ui/film-sheet.js');
+  assert.match(sheet, /t\('film\.first', \{ size: SIZE_MB \}\)/);
+  assert.match(sheet, /trackerIsHere\(\)\.then\(\(here\) => \{ first\.hidden = here; \}\)/, 'only until it is here');
+  for (const words of [EN, FR, DE]) for (const k of ['film.first', 'film.busy.load']) assert.match(words[k], /\{size\}/);
+  assert.ok(SIZE_MB > 1 && SIZE_MB < 40);
 });

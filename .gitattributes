@@ -5,3 +5,7 @@
 *.bat text eol=crlf
 *.jar binary
 *.webp binary
+# The body tracker is used only when its files have exactly the size and checksum in js/film/tracker.js.
+vendor/** -text
+*.wasm binary
+*.task binary

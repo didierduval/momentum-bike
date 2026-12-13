@@ -12,9 +12,10 @@
 export const READ = Object.freeze({ fps: 15, maxSec: 90, side: 720, openMs: 20000, stallMs: 4000, lightEvery: 5,
   slowest: 0.25, fastest: 2 });
 
-/** Why a video gives no points: 'open' (not one this device can play) or 'load' (the tracker is not there). */
+/** Why a video gives no points: 'open' (not one this device can play), 'load' (the tracker's files did not come), 'device'
+ * (the tracker does not run here) or 'again' (it gave up in the middle: filmPoints() starts the video over, once). */
 export class FilmError extends Error {
-  /** @param {'open'|'load'} why @param {unknown} [cause] */
+  /** @param {'open'|'load'|'device'|'again'} why @param {unknown} [cause] */
   constructor(why, cause) {
     super(`film: ${why}`, cause === undefined ? undefined : { cause });
     this.name = 'FilmError';
@@ -114,9 +115,22 @@ export async function filmPoints(file, { signal, onStep, stage, open = null }) {
     video.setAttribute('aria-hidden', 'true');
     await once(video, ['loadedmetadata'], { signal, ms: READ.openMs });
     if (!(video.videoWidth > 0)) throw new FilmError('open', 'no picture');
-    tracker = await (open ?? await theTracker())({ signal, onStep });
-    if (signal.aborted) throw new FilmError('open', 'stopped');
-    return await follow(video, tracker, { signal, onStep, stage });
+    const start = open ?? await theTracker();
+    for (let second = false; ; second = true) {
+      tracker = await start({ signal, onStep });
+      if (signal.aborted) throw new FilmError('open', 'stopped');
+      try {
+        return await follow(video, tracker, { signal, onStep, stage });
+      } catch (err) {
+        if (err?.why !== 'again') throw err;
+        if (second) throw new FilmError('device', err);
+        tracker.close();
+        tracker = null;
+        const there = once(video, ['seeked'], { signal, ms: READ.openMs });
+        video.currentTime = 0;
+        await there;
+      }
+    }
   } finally {
     tracker?.close();
     video.removeAttribute('src');
@@ -153,7 +167,7 @@ export async function videoPictures(file, { signal }) {
   } };
 }
 
-/** The part that finds a body in a picture comes with the first video. */
+/** The part that finds a body in a picture, which loads what it needs with the first video. */
 async function theTracker() {
   try {
     return (await import('./tracker.js')).openTracker;
@@ -191,7 +205,7 @@ async function follow(video, tracker, { signal, onStep, stage }) {
     drawBody(lines, seen.points, colour);
     if (frames.length) rate = faster(performance.now() - t0, sec - last);   // the first one also wakes the model
     last = sec;
-    frames.push({ t: ms, light, people: seen.people, points: seen.points, world: seen.world });
+    frames.push({ t: ms, light, people: seen.people, others: seen.others, points: seen.points, world: seen.world });
     onStep('read', Number.isFinite(video.duration) ? sec / until : null);
   };
 

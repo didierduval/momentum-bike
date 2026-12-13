@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { filmOf } from '../dev/film-mock.js';
 import { understand, WHY } from '../js/film/index.js';
-import { cleanTrack } from '../js/film/track.js';
+import { cleanTrack, pixelsPerMetre } from '../js/film/track.js';
 import { checkMove, MOVE_RULES } from '../js/core/moves.js';
 import { figureOf, figureOfMove, focusFor, moveFigure, moveId, moveSide } from '../js/figure/move.js';
 import { figureById, figureIds } from '../js/figure/poses.js';
@@ -60,8 +60,8 @@ const at = (list, q) => [...list].sort((a, b) => a - b)[Math.round((list.length 
 const phases = (fig, held) => { const p = keyPhases(fig); return p.hold ? [0] : held ? [p.end] : Array.from({ length: 24 }, (_, k) => k / 24); };
 
 /** A film through the whole chain, with what the numbers say about it. */
-function tried(x, o) {
-  const r = understand(filmOf(x.id, o), { drawn: DRAWN_SIDES });
+function tried(x, o, film = filmOf(x.id, o)) {
+  const r = understand(film, { drawn: DRAWN_SIDES });
   if (!r.ok) return { x, why: r.why };
   const held = !x.tempo.down && !x.tempo.up;
   const fig = moveFigure(figureOfMove(r.move));
@@ -185,10 +185,44 @@ test('a movement of several parts is one rep, all of it, and keeps the time of i
   const t = understand(filmOf('burpee', { seed: 3 })).tempo;
   assert.ok(t.hold === 0 && Math.abs(t.down - 1) <= 0.2 && Math.abs(t.up - 2) <= 0.5, JSON.stringify(t));
   // a small movement in a shaky film keeps its wait: trembling is no other pose
-  for (const id of ['superman', 'russian-twist']) {
+  for (const id of ['superman', 'calf-raise']) {
     const { tempo } = understand(filmOf(id, { seed: 5, noise: 1.2, depth: 4 }));
     assert.ok(Math.abs(tempo.hold - exerciseById(id).tempo.hold) <= 0.5, `${id}: ${JSON.stringify(tempo)}`);
   }
+});
+
+test('what the real tracker gets wrong is put right: hidden limbs it guesses, left and right exchanged for a while', () => {
+  const HAND = [15, 17, 19, 21];   // the body's left is the side behind it, seen from its right
+  const LEFT = [13, ...HAND, 25, 27, 29, 31];
+  const LEGS = [[25, 26], [27, 28], [29, 30], [31, 32]];
+  const within = (id, most, o, change) => {
+    const film = filmOf(id, { seed: 2, walk: true, ...o });
+    film.frames.filter((f) => f.points).forEach((f, k) => change(f, k, film));
+    const t = tried(exerciseById(id), {}, film);
+    assert.ok(!t.why && t.d < most, `${id}: ${t.why ?? t.d.toFixed(1)}`);
+  };
+  // unsure nearly all the time: its guess counts, not a straight line between two sure moments far apart
+  const hidden = (f, k) => LEFT.forEach((i) => { f.points[i].v = k % 40 ? 0.15 : 0.7; });
+  for (const id of ['push-up', 'mountain-climber', 'glute-bridge']) within(id, 2, {}, hidden);
+  // a hidden hand guessed 20 cm too low is not the floor, and not planted on it
+  const low = (f, k, film) => HAND.forEach((i) => { f.points[i].v = 0.15; f.points[i].y += (0.2 * pixelsPerMetre(f, film.width, film.height)) / film.height; });
+  for (const id of ['side-plank', 'single-leg-glute-bridge']) within(id, 2, {}, low);
+  // the legs exchanged for half a second now and then, with one picture halfway at each change
+  const mixed = (f, k) => {
+    const at = k % 45;
+    if (at < 20 || at > 28) return;
+    const part = at === 20 || at === 28 ? 0.5 : 1;
+    for (const list of [f.points, f.world]) {
+      for (const [a, b] of LEGS) {
+        const [l, r] = [list[a], list[b]];
+        const put = (p, q) => ({ ...p, ...Object.fromEntries(['x', 'y', 'z'].filter((c) => Number.isFinite(p[c])).map((c) => [c, p[c] + (q[c] - p[c]) * part])) });
+        [list[a], list[b]] = [put(l, r), put(r, l)];
+      }
+    }
+  };
+  for (const id of ['reverse-lunge', 'split-squat', 'bird-dog']) within(id, 3, {}, mixed);
+  // quick legs that pass each other are no mistake
+  for (const seed of [2, 6, 8, 11, 12]) within('mountain-climber', 2.5, { seed }, () => {});
 });
 
 test('a hand that would dip into the floor between two poses lifts the body a little; the film is not refused', () => {

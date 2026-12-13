@@ -12,6 +12,7 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DRAWN_SIDES } from './strength-live.js';
 import { FilmError, filmPoints, videoPictures } from '../film/camera.js';
+import { SIZE_MB, trackerIsHere } from '../film/tracker.js';
 import { understand } from '../film/index.js';
 import { stillStrip } from '../film/stills.js';
 
@@ -102,6 +103,7 @@ export function openFilmSheet(ctx, { onFound }) {
     el?.replaceChildren(...buttons);
   };
   const helpButtons = () => (camera ? [take, pick] : [pick]);
+  const first = h('p', { class: 'dq', hidden: true }, icon('download'), h('span', null, t('film.first', { size: SIZE_MB })));
 
   /** How to film, under the reason when the last video gave nothing. @param {string|null} [why] */
   function help(why = null) {
@@ -112,7 +114,9 @@ export function openFilmSheet(ctx, { onFound }) {
       h('ul', { class: 'film-tips' }, TIPS.map((k) => h('li', null, icon('check', 'ic--sm'), h('span', null, t(`film.tip.${k}`))))),
       h('p', { class: 'dq' }, icon('lock'), h('span', null, t('film.private'), camera && ` ${t('film.gallery')}`,
         ai() && ` ${t('film.private.ai')}`)),
+      first,
     ].filter(Boolean));
+    if (!made) trackerIsHere().then((here) => { first.hidden = here; });
     footer(...helpButtons());
     if (why) {
       box.closest('.sheet__body')?.scrollTo?.({ top: 0 });

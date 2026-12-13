@@ -13,7 +13,7 @@ import { AI_MODELS, typicalCents } from '../js/core/ai-models.js';
 import { AREAS, CATALOGUE, PATTERNS, validateOwnExercise } from '../js/core/exercises.js';
 import { mergeSettings } from '../js/core/settings.js';
 import { STRENGTH_LIMITS } from '../js/core/strength.js';
-import { bodyBox, faceDisc, STRIP } from '../js/film/stills.js';
+import { bodyBox, faceDisc, isAlone, STRIP, stillStrip } from '../js/film/stills.js';
 import { understand } from '../js/film/index.js';
 import { measuredLines } from '../js/ui/film-ai.js';
 import { EQUIP_CHOICES, exerciseFromForm, filmedForm, formOf, MYEX_LIMITS, wordedForm } from '../js/ui/my-exercise-sheet.js';
@@ -76,6 +76,19 @@ test('the disc lies over the whole face at every one of those moments, with room
   }
   assert.ok(least > 0.2, `the nearest point of a face to the disc's edge: ${(least * 100).toFixed(0)} % of its radius inside`);
   assert.ok(STRIP.head > 0.15, 'larger than a head');
+});
+
+test('somebody else in the film, also far behind: no picture, because only one face is covered', async () => {
+  const film = filmOf('bodyweight-squat');
+  const { at } = understand(film, {});
+  assert.equal(isAlone(film, at), true);
+  const seen = (...times) => ({ ...film, frames: film.frames.map((f) => ({ ...f, others: times.some((ms) => Math.abs(f.t - ms) < 40) ? 1 : 0 })) });
+  assert.equal(isAlone(seen(at[0] + 200), at), false, 'beside one of the moments');
+  const away = film.frames.at(-1).t;
+  assert.ok(at.every((ms) => Math.abs(ms - away) > 500));
+  assert.equal(isAlone(seen(away), at), true, 'one wrong find somewhere else');
+  assert.equal(isAlone(seen(away, 0, 100, 200), at), at.some((ms) => ms < 700), 'again and again');
+  await assert.rejects(stillStrip({ at: () => assert.fail('no picture is looked at') }, seen(at[0]), at), /somebody else/);
 });
 
 test('only the body and a little room around it is shown, not the whole place', () => {

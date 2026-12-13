@@ -4,7 +4,7 @@
 
 import { B, FOOT, FRONT, norm, outline, solve, util } from '../figure/rig.js';
 import { MAT_H, poseAt } from '../figure/move.js';
-import { smooth } from './track.js';
+import { TRACK, smooth } from './track.js';
 import { PADS, least, points, wrap } from './solve.js';
 
 const RAD = Math.PI / 180;
@@ -100,6 +100,12 @@ function measure(frames, front, trunkLen) {
   return m;
 }
 
+/** How much the far side's directions count beside the near one's, 0 to 1, where both do the same: a hidden limb is only guessed. */
+function farShare(frames, parts) {
+  const [N, F] = S.map((s) => Math.max(0.1, mean(parts.map((p) => frames[0][s][p][3] ?? 1))) ** 2);
+  return F / (N + F);
+}
+
 /** Whether both sides do the same at the same time. */
 function alikeSides(m, keys, front, limit) {
   let off = 0;
@@ -143,14 +149,19 @@ function contacts(frames, front, lying, same, can) {
   for (const [p, alike] of [['heel', same.legs], ['toe', same.legs], ['knee', same.legs], ['wrist', same.arms], ['elbow', same.arms]]) {
     if (alike) gap[`${p}N`] = gap[`${p}F`] = gap[`${p}N`].map((g, k) => (g + gap[`${p}F`][k]) / 2);
   }
-  // the floor: first by what is lowest, then by everything that is about that low
-  const all = Object.values(gap).flat();
-  let floor = quantile(Array.from({ length: n }, (_, k) => Math.min(...Object.values(gap).map((g) => g[k]))), 0.35) + 0.6;
+  // the floor: first by what is lowest, then by everything that is about that low. Only what the tracker saw well tells
+  // it: where an arm behind the body is, it guesses, and one guessed too low would lift the whole body off the mat
+  const sure = (name) => pick[name][1](frames[0])[3] ?? 1;
+  const told = Object.keys(pick).filter((name) => sure(name) >= 0.5).map((name) => gap[name]);
+  const all = told.flat();
+  let floor = quantile(Array.from({ length: n }, (_, k) => Math.min(...told.map((g) => g[k]))), 0.35) + 0.6;
   for (let i = 0; i < 3; i += 1) floor = mean(all.filter((g) => g - floor > -3 && g - floor < 2.2));
   const on = {};
   for (const [name, [kind]] of Object.entries(pick)) {
     const near = gap[name].filter((g) => g - floor < NEAR[kind]);
-    if (near.length < n * 0.04) { on[name] = new Array(n).fill(false); continue; }
+    // a hand the tracker hardly saw is not taken for planted, unless the other one does the same
+    const guessed = /^(wrist|elbow)/.test(name) && !same.arms && sure(name) < TRACK.sure;
+    if (guessed || near.length < n * 0.04) { on[name] = new Array(n).fill(false); continue; }
     const own = clamp(quantile(near, 0.2), floor - 2.6, floor + NEAR[kind]);
     on[name] = mend(gap[name].map((g, k) => g - own < 1.8 && g - floor < NEAR[kind] + 0.8 && can(kind, name.slice(-1), k)), Math.max(1, Math.round(n / 20)));
   }
@@ -342,17 +353,18 @@ export function fitBody(frames, { view, trunkLen = 0 }) {
       st[s] = { th: m[s].th.a[k], sh: m[s].sh.a[k], ua: m[s].ua.a[k], fa: m[s].fa.a[k], ft: feet[s].a[k],
         t1: tilt(s, 'th', k), t2: tilt(s, 'sh', k), u1: tilt(s, 'ua', k), u2: tilt(s, 'fa', k) };
     }
-    const one = (keys) => {
+    const one = (keys, far) => {
       for (const i of [0, 1]) {
-        st.N[keys[i]] += wrap((front ? -180 - st.F[keys[i]] : st.F[keys[i]]) - st.N[keys[i]]) / 2;
+        st.N[keys[i]] += wrap((front ? -180 - st.F[keys[i]] : st.F[keys[i]]) - st.N[keys[i]]) * far;
         const [a, b] = [st.N[keys[i + 2]], st.F[keys[i + 2]]];
-        st.N[keys[i + 2]] = a * b >= 0 ? (a + b) / 2 : (a - b) / 2;
-        st.F[keys[i + 2]] = a * b >= 0 ? (a + b) / 2 : (b - a) / 2;
+        const way = a * b >= 0 ? 1 : -1;   // both out of the picture the same way, or one to the front and one to the back
+        st.N[keys[i + 2]] = a + (way * b - a) * far;
+        st.F[keys[i + 2]] = way * st.N[keys[i + 2]];
       }
       copySide(st, keys, front);
     };
-    if (same.legs) one(LEG);
-    if (same.arms) one(ARM);
+    if (same.legs) one(LEG, farShare(frames, ['knee', 'ankle']));
+    if (same.arms) one(ARM, farShare(frames, ['elbow', 'wrist']));
     if (even) Object.assign(st, { tr: 90, x: 0 });
     return st;
   });

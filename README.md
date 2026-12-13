@@ -76,7 +76,7 @@ Ask about your training, your food or your week, get a weekly review, have a wor
 - **Machines › Treadmill, Rower, Cross-trainer:** recorded over Bluetooth, with their own numbers and splits.
 - **Outside:** walk, run or ride with GPS: distance, pace, splits and your route on a map.
 - **Strength, Stretch, Yoga, Pilates:** 88 exercises with moving figures and 13 ready-made workouts. List what you have at home in **Settings → Strength → My equipment** to see only what fits. Most body-weight workouts need nothing.
-- **Film it:** do a move of your own in front of your phone (**Train → Create → New → Exercise**). The app follows your body, makes its own moving figure do the same and fills in the rest for you to check. The video stays on your device and is not kept. The figure copies you; it can't tell whether a movement is done well or is safe.
+- **Film it:** do a move of your own in front of your phone (**Train → Create → New → Exercise**). The app follows your body, makes its own moving figure do the same and fills in the rest for you to check. The video stays on your device and is not kept; the first one also loads the body tracker (25 MB, once). The figure copies you; it can't tell whether a movement is done well or is safe.
 - **Create and plan:** your own workouts, sessions (a ride and a workout in one go), plans for the days you choose, and challenges with a friend. Send any of them as a link.
 - **Progress:** weekly goal, streaks, records, heart-rate and fitness trends, monthly challenge, badges and your year.
 - **During a ride:** alerts every so many minutes or km, spoken updates, split screen next to a video, and (experimental) floating numbers on top of other apps.
@@ -113,7 +113,7 @@ The site is served by GitHub Pages straight from the `main` branch (**Settings �
 
 ## For developers
 
-Plain HTML, CSS and JavaScript modules, with no dependencies and no build step.
+Plain HTML, CSS and JavaScript modules, with no dependencies and no build step. One part is by others: the body tracker of Film it, Google's MediaPipe Pose Landmarker (Apache 2.0), in [`vendor/mediapipe-pose/`](vendor/mediapipe-pose/README.md). Momentum's copy reports nothing to anybody, and it is loaded only with the first video somebody chooses.
 
 ```
 npm test        # unit tests (Node 24+)

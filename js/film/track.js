@@ -62,6 +62,10 @@ export function pixelsPerMetre(f, W, H) {
 
 /** Left and right points that a model may take for each other, limb by limb. */
 const LIMBS = Object.freeze([[[25, 26], [27, 28], [29, 30], [31, 32]], [[13, 14], [15, 16], [17, 18], [19, 20], [21, 22]]]);
+/** price: what a second with a limb's sides exchanged costs, in metres its points seem to jump; apart: how far apart the
+ * sides must be, metres, for a jump to be seen; less: a jump is this much shorter with the sides exchanged; near: how far
+ * from a stretch its jump may lie, ms. */
+const SWAP = Object.freeze({ price: 0.15, apart: 0.12, less: 0.5, near: 1000 });
 
 /**
  * Clean a film's points.
@@ -106,6 +110,7 @@ export function cleanTrack(film) {
       return [((p.x - 0.5) * W * near) / s, ((0.5 - p.y) * H * near) / s, z, p.v ?? 1];
     });
   });
+  unswap(raw, seen);
   const P = new Float64Array(n * POINTS * 3);
   const V = new Float32Array(n * POINTS);
   const inside = new Uint8Array(n);
@@ -114,7 +119,15 @@ export function cleanTrack(film) {
   for (let i = 0; i < POINTS; i += 1) {
     const good = [];
     seen.forEach((f, k) => { if (raw[k][i][3] >= TRACK.sure) good.push(k); });
-    const keys = good.length >= 3 ? good : seen.map((_, k) => k);
+    // a point that is unsure for a moment lies between its neighbours; one that stays hidden (the arm and the leg behind
+    // the body) is where the model guesses it, which is close
+    const keys = [];
+    for (let k = 0, g = 0; k < seen.length; k += 1) {
+      while (g < good.length && good[g] < k) g += 1;
+      const sure = good[g] === k;
+      const near = !sure && g > 0 && g < good.length && seen[good[g]].t - seen[good[g - 1]].t <= gap;
+      if (sure || !near) keys.push(k);
+    }
     let j = 0;
     for (let f = 0; f < n; f += 1) {
       const t = t0 + (f * 1000) / TRACK.fps;
@@ -124,7 +137,7 @@ export function cleanTrack(film) {
       const span = seen[b].t - seen[a].t;
       const k = span > 0 ? Math.max(0, Math.min(1, (t - seen[a].t) / span)) : 0;
       for (let d = 0; d < 3; d += 1) P[at3(f, i, d)] = raw[a][i][d] + (raw[b][i][d] - raw[a][i][d]) * k;
-      V[f * POINTS + i] = good.length >= 3 && span <= gap ? Math.min(raw[a][i][3], raw[b][i][3]) : 0.1;
+      V[f * POINTS + i] = span <= gap ? Math.min(raw[a][i][3], raw[b][i][3]) : 0.1;
     }
   }
   {
@@ -137,8 +150,6 @@ export function cleanTrack(film) {
         | ([0, 7, 8].some((i) => inPicture(p[i])) ? 2 : 0);
     }
   }
-
-  unswap(P, n);
 
   // single wrong points out (the middle of three), then the trembling
   const column = new Float64Array(n);
@@ -180,34 +191,65 @@ export function cleanTrack(film) {
     tall: ((TRACK.height / unit) * usual) / H };
 }
 
-/** Put back limbs whose left and right the model exchanged for a while: the way that moves the points least is kept. */
-function unswap(P, n) {
+/**
+ * Put back limbs whose left and right the model exchanged for a while. Over the whole film the shortest way is taken:
+ * a limb goes on from where it was, and every second in which its sides are exchanged costs a little, so one doubtful
+ * moment (legs side by side) never turns the rest of the film around. And only where the sides are seen to change places
+ * at once: quick legs that pass each other are no mistake. On the pictures as they came: filled in between, a jump would
+ * look like a crossing.
+ * @param {number[][][]} raw per picture 33 × [x, y, z, sure], metres; changed in place @param {{ t: number }[]} seen
+ */
+function unswap(raw, seen) {
   for (const limb of LIMBS) {
-    const prev = limb.map(([a, b]) => [a, b].map((i) => [0, 1].map((d) => P[at3(0, i, d)])));
-    let swapped = false;
-    for (let f = 1; f < n; f += 1) {
-      let stay = 0;
-      let cross = 0;
-      limb.forEach(([a, b], k) => {
-        const A = [0, 1].map((d) => P[at3(f, a, d)]);
-        const B = [0, 1].map((d) => P[at3(f, b, d)]);
-        const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
-        stay += d(A, prev[k][0]) + d(B, prev[k][1]);
-        cross += d(B, prev[k][0]) + d(A, prev[k][1]);
-      });
-      // a change of sides has to be a jump, not two limbs passing each other
-      if (cross < stay * 0.5 && stay - cross > 0.12 * limb.length) swapped = !swapped;
-      limb.forEach(([a, b], k) => {
-        if (swapped) {
-          for (let d = 0; d < 3; d += 1) {
-            const x = P[at3(f, a, d)];
-            P[at3(f, a, d)] = P[at3(f, b, d)];
-            P[at3(f, b, d)] = x;
-          }
-        }
-        prev[k] = [a, b].map((i) => [0, 1].map((d) => P[at3(f, i, d)]));
-      });
+    const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const wide = raw.map((r) => limb.reduce((s, [a, b]) => s + gap(r[a], r[b]), 0) / limb.length);
+    /** How far the limb is in picture f from where it was in g, as it is (0) or with its sides exchanged (1). */
+    const way = (f, g, e) => limb.reduce((s, p) => s + gap(raw[f][p[0]], raw[g][p[e]]) + gap(raw[f][p[1]], raw[g][p[1 - e]]), 0) / limb.length;
+    // while it changes its mind the model puts both sides halfway for a picture: that one says nothing
+    const halfway = raw.map((_, f) => f > 0 && f < raw.length - 1 && seen[f + 1].t - seen[f - 1].t < 250
+      && wide[f] < 0.8 * Math.min(wide[f - 1], wide[f + 1]) && way(f + 1, f - 1, 1) < 0.6 * way(f + 1, f - 1, 0));
+    const list = raw.map((_, f) => f).filter((f) => !halfway[f]);
+    const step = list.map((f, k) => (k ? [way(f, list[k - 1], 0), way(f, list[k - 1], 1)] : [0, 0]));
+    /** The same, from where the limb would be in f by now, had it gone on as it did from picture h to g. */
+    const onward = (f, g, h, e) => {
+      if (h === undefined) return way(f, g, e);
+      const s = Math.min(2, (seen[f].t - seen[g].t) / (seen[g].t - seen[h].t));
+      const then = (i) => [0, 1].map((d) => raw[g][i][d] + s * (raw[g][i][d] - raw[h][i][d]));
+      return limb.reduce((sum, p) => sum + gap(raw[f][p[e]], then(p[0])) + gap(raw[f][p[1 - e]], then(p[1])), 0) / limb.length;
+    };
+    // a jump: apart before and after, each side now where the other was and was going, seen from before and from after it
+    const jumps = list.filter((f, k) => {
+      const g = list[k - 1];
+      if (!k || seen[f].t - seen[g].t > 250 || Math.min(wide[f], wide[g]) < SWAP.apart) return false;
+      return [(e) => step[k][e], (e) => onward(f, g, list[k - 2], e), (e) => onward(g, f, list[k + 1], e)].every((far) => far(1) <= SWAP.less * far(0));
+    }).map((f) => seen[f].t);
+    if (!jumps.length) continue;
+
+    let cost = [0, SWAP.price * 0.1];
+    const from = list.map((f, k) => {
+      if (!k) return [0, 0];
+      const sec = Math.min(0.5, (seen[f].t - seen[list[k - 1]].t) / 1000);
+      const all = [0, 1].map((now) => [0, 1].map((was) => cost[was] + step[k][now ^ was] + now * SWAP.price * sec));
+      cost = all.map((c) => Math.min(...c));
+      return all.map(([a, b]) => (b < a ? 1 : 0));
+    });
+    const turned = new Array(list.length).fill(0);
+    for (let k = list.length - 1, now = cost[1] < cost[0] ? 1 : 0; k >= 0; k -= 1) {
+      turned[k] = now;
+      now = from[k][now];
     }
+    for (let a = 0; a < list.length; a += 1) {
+      let b = a;
+      while (turned[a] && turned[b + 1]) b += 1;
+      const [t0, t1] = [seen[list[a]].t - SWAP.near, seen[list[b]].t + SWAP.near];
+      if (turned[a] && jumps.some((t) => t > t0 && t < t1)) {
+        for (let k = a; k <= b; k += 1) for (const [l, r] of limb) [raw[list[k]][l], raw[list[k]][r]] = [raw[list[k]][r], raw[list[k]][l]];
+      }
+      a = b;
+    }
+    halfway.forEach((is, f) => {
+      if (is) for (const i of limb.flat()) raw[f][i] = raw[f][i].map((v, d) => (d < 3 ? (raw[f - 1][i][d] + raw[f + 1][i][d]) / 2 : v));
+    });
   }
 }
 

@@ -66,28 +66,30 @@ export function viewOf(R, K) {
       way[d] += vs.reduce((s, x) => s + (x - mean) ** 2, 0) / vs.length;
     });
   }
-  const worth = (off) => 0.12 + 0.88 * Math.cos(off * RAD) ** 2;   // the model sees across the picture, it guesses the depth
+  const worth = (off) => 0.05 + 0.95 * Math.cos(off * RAD) ** 2;   // the tracker sees across the picture, it guesses the depth
   const lying = Math.abs(r[1]) > 0.72;
   const asSide = lying ? 0 : flat ** 2 * (way[0] + 0.5 * way[1] + 4) * worth(side.off);
   // from the front a trunk that leans far forward or back is seen end on: the steeper the worse
   const asFront = level ** 5 * (way[2] + 0.5 * way[1] + 4) * worth(front.off);
-  return asFront > asSide * 1.1 ? { view: 'front', ...front } : { view: 'side', ...side };
+  // a pose that is held sticks out to the front by what the tracker guesses wrong, so there the phone's place counts more
+  return asFront > asSide * (K ? 0.7 : 0.2) ? { view: 'front', ...front } : { view: 'side', ...side };
 }
 
 /**
  * The body in the rig's view, frame by frame.
  * @param {Float64Array} R @param {number} K @param {{ view: string, turn: number, mirror: boolean }} v viewOf()
+ * @param {ArrayLike<number>} [sure] how well each of the 33 points was seen, 0–1
  * @returns {{ hip: number[], sho: number[], ear: number[], nose: number[], N: object, F: object }[]} each point
- *   [x, y, z]; N and F: sho, elbow, wrist, hand, hip, knee, ankle, heel, toe
+ *   [x, y, z]; N and F: sho, elbow, wrist, hand, hip, knee, ankle, heel, toe, with how well it was seen as a fourth number
  */
-export function bodyFrames(R, K, v) {
+export function bodyFrames(R, K, v, sure) {
   const c = Math.cos(v.turn * RAD);
   const s = Math.sin(v.turn * RAD);
   const out = [];
   for (let k = 0; k <= K; k += 1) {
     const p = (name) => {
       const [x, y, z] = [0, 1, 2].map((d) => R[at3(k, POINT[name], d)]);
-      return [(x * c - z * s) * (v.mirror ? -1 : 1), y, x * s + z * c];
+      return [(x * c - z * s) * (v.mirror ? -1 : 1), y, x * s + z * c, sure?.[POINT[name]] ?? 1];
     };
     const limb = (S) => {
       const [sho, elbow, wrist, pinky, index, hip, knee, ankle, heel, toe] = SIDES[S].map(p);
