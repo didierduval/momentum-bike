@@ -5,7 +5,7 @@
 // node --test tests/film-ui.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { STRINGS, t } from '../js/ui/strings.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -191,4 +191,10 @@ test('UX §9.69 holds every word of it, in the code\'s order and in three langua
   for (const [k, en, fr, de] of rows) assert.deepEqual([en, fr, de], [EN[k], FR[k], DE[k]], k);
   assert.match(ux, /^### 7\.77 Film it \(4\.4, ARCHITECTURE §10 D67\)$/m);
   assert.match(read('docs/ARCHITECTURE.md'), /^- \*\*D67 Film it: /m);
+});
+
+// D67: the part that finds the body in a real video is somebody else's code and waits for the rider's yes. Once
+// js/film/tracker.js is in, take the `todo` away; 4.4 goes out only with it.
+test('a real video has its body tracker', { todo: 'js/film/tracker.js waits for the rider\'s yes (D67)' }, () => {
+  assert.ok(existsSync(new URL('../js/film/tracker.js', import.meta.url)));
 });

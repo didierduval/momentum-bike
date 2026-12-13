@@ -694,7 +694,10 @@ export function fewPoses(f, { ms, rest = 0.05, wait = 0.06, most = 12, fine = 1.
   const round = (v) => Math.round(v * 10) / 10 + 0;
   const channels = {};
   for (const name of names) {
-    const list = taken.map((k) => round(c[name][k]));
+    const own = taken.map((k) => c[name][k]);
+    // a limb's angle is the same a whole turn further: around zero, inside the range a movement may hold
+    const turns = /^(th|sh|ft|ua|fa|ha)[NF]$/.test(name) ? 360 * Math.round((Math.min(...own) + Math.max(...own)) / 720) : 0;
+    const list = own.map((v) => round(v - turns));
     channels[name] = list.every((v) => v === list[0]) ? list[0] : list;
   }
   const move = { v: 1, view, d: Math.round(clamp((ms * (moves / n)) / (1 - kept) / (1 - pause), 400, 20000)), t: t.map((v) => Math.round(v * 1000) / 1000), c: channels, ...meta };

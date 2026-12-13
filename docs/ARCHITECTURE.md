@@ -1913,15 +1913,18 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   Nobody is filmed for a test: dev/film-mock.js turns the 88 catalogue figures into made-up films.
   **A rep is what comes back.** The body leaves a pose, goes somewhere and comes back to that pose, and does so again in the
   same way. Nothing is assumed about speed, breaks or direction, so walking in, lying down before and getting up after fall
-  away by themselves. Reps that are alike are laid over one another, and the middle of them is the clean one. *Else*: the
-  best single rep; its wobbles would stay in the figure for good. Still for long enough is a hold.
+  away by themselves. Between two reps the body waits in that pose or does the other side; when it does something else
+  there, it was only a part of a longer rep (a flow: arms up, bow, squat, bow, arms up). Reps that are alike are laid over one
+  another, and the middle of them is the clean one. *Else*: the best single rep; its wobbles would stay in the figure for
+  good. Still for long enough is a hold.
   **The film gives directions, the mannequin keeps its own lengths.** This thigh points there, this heel stays on its spot;
   solve.js finds the pose that fits both best. *Else*: the rider's own proportions; the figures would look like different
   people. No model sees how a back bends, so its curve is guessed from the hips and the head, and the page says so.
   **Stored as numbers.** `move` on the exercise, the format in js/core/moves.js: at most 13 poses, a limb an angle or a spot
   that is held, at most 3,200 characters, about 900 in a link. It also comes from links, backups and the cloud: every
   number has its range, and js/figure/move.js draws it only when the figure solves (nobody under the floor, hands and feet
-  within reach). Otherwise the movement goes and the exercise stays.
+  within reach). Otherwise the movement goes and the exercise stays. A film is not refused for a hand that dips into the
+  floor between two poses: the body goes up by at most 3 units (5 cm) first.
   **`fig` stays a catalogue figure**, the nearest one: older versions of the app and older links read it.
   **The figure's id is made of its numbers** (`mv-…`). Filmed again it is another one, so no old picture can show anywhere;
   the same movement in a copy is one figure. Every place that draws asks `figureOf(exercise)`: the movement the library has
@@ -1934,12 +1937,21 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **A link too long** for the limit (8,192 characters) goes without the movements: the workout works, with the nearest figures.
   **The pace is the exercise's own too**: `tempo { down, up, hold }`, up to 10 s a way and 60 s held, for the moving figure, the
   estimate and sets that end on their own. The page calls it There, Hold and Back: which way is down depends on the movement.
+  A movement of several parts (a burpee: down, out, in, up) has no one far end to wait at: it keeps the time its parts have.
   **Who decides what.** Measured: the movement, its pace, reps or seconds, each side. From the nearest exercise, when it is
   really alike (the joints 10 cm apart or less on average): movement, areas, dose, equipment, tips. When it is not: movement,
   areas and dose only, marked as not the same. What the rider chose already is never overwritten, the name is always typed
   or the AI's, and only Save stores anything. Right and left in turn are one loop with both sides; one side alone is an
   exercise for each side, drawn from the side that works.
   **The app copies, it does not judge.** It never says whether a movement is done well or is safe; the page says that too.
+  **The body tracker is not in yet: it waits for the rider's yes.** js/film/tracker.js is missing, so a real video ends with
+  "The part that follows your body could not be loaded"; only made-up films on localhost go all the way, and 4.4 must not go
+  out before it is in (tests/film-ui.test.mjs keeps it on the list). The best fit is Google's MediaPipe Pose Landmarker: from
+  npm `@mediapipe/tasks-vision` 1.4.0 (Apache-2.0) three files, 15 MB, and the model `pose_landmarker_full.task`, 9.4 MB. Two
+  things come with it. It would be the first code of somebody else's in the app (§1), so: a folder of its own with licence and
+  version, loaded only when somebody films, not in `PRECACHE`, in a cache of its own that a new version of the app keeps. And
+  it reports to Google once a minute while it runs (the kind of task, its version, how many pictures, how long they took; no
+  picture and no point of the body) and has no switch for that, so our copy goes without that part, which the licence allows.
   **The video stays on the device.** It is read from the file, shown while it is read, at most 90 s of it, and let go when the
   sheet closes; the points go too. The page says what is so and no more: a phone's camera app may keep its own copy.
   **The AI gets one picture** (stills.js): up to three moments of one rep side by side, the body with a little room around it
@@ -1951,8 +1963,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   zoom and its countdown. *Else*: a camera inside the page with a live check of the distance; nicer, but the app would need
   the permission. Once the rider has tried it, that is the first thing to look at again.
   **Measured** on made-up films of the 88 figures: the rebuilt figure is 0.7 % of the body's height away from the original in
-  the middle of all, 3.3 % at worst; 86 find themselves again (two are twins of another one); with trembling points, gaps and
-  a body turned by 20° away from the camera 786 of 792 films give an exercise.
+  the middle of all, 3.9 % at worst (the burpee); 86 find themselves again (two are twins of another one); with trembling
+  points, gaps and a body turned by 20° away from the camera 786 of 792 films give an exercise.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

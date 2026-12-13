@@ -19,8 +19,9 @@ import { MATCH, nearest, sidesOf } from './match.js';
 export const WHY = Object.freeze(['nobody', 'two', 'dark', 'short', 'feet', 'head', 'far', 'norep', 'figure']);
 
 /** inside: the share of the pictures feet and head must be in; far: a body smaller than this share of the picture's height
- * says too little; holdSec: a rep that waits this long at its far end is a held pose; quickMs: faster ones go by time. */
-export const FILM = Object.freeze({ inside: 0.7, far: 0.28, dark: 0.16, holdSec: 8, quickMs: 1200, apart: 17.5, later: 15 });
+ * says too little; holdSec: a rep that waits this long at its far end is a held pose; quickMs: faster ones go by time;
+ * lift: the most a body is put higher so that no hand dips into the floor (units). */
+export const FILM = Object.freeze({ inside: 0.7, far: 0.28, dark: 0.16, holdSec: 8, quickMs: 1200, apart: 17.5, later: 15, lift: 3 });
 
 const no = (why) => ({ ok: false, why });
 
@@ -34,7 +35,8 @@ const no = (why) => ({ ok: false, why });
  *   |{ ok: false, why: string }}
  *   move: the checked movement (js/core/moves.js); reps: how many the film shows (0: a hold); like: the nearest three of
  *   the catalogue; close: whether the first one really looks like it; at: the film's times, ms, that show it best: the
- *   start, half way and the far end of one rep, or the middle of a hold (js/film/stills.js)
+ *   start, half way and the far end of one rep, three parts of a movement that has several, or the middle of a hold
+ *   (js/film/stills.js)
  */
 export function understand(film, { drawn = {} } = {}) {
   const track = cleanTrack(film);
@@ -63,10 +65,13 @@ export function understand(film, { drawn = {} } = {}) {
       rep = fromFarEnd(rep);
       parts = [0, 0.25, 0.5].map((p) => (rep.from + p) % 1);
     } else {
-      pace = paceOf(rep, apartOf(found.reps, track));
-      const end = (pace.end[0] + pace.end[1]) / 2 / rep.K;
-      parts = [0, pace.half / rep.K, end];
-      if (pace.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; parts = [end]; }
+      const apart = apartOf(found.reps, track);
+      pace = paceOf(rep, apart);
+      // several parts: it leaves the start pose slowly and comes back slowly, so half of what lies between two reps is movement
+      if (!pace) rep.ms = (rep.ms + Math.max(rep.ms, Math.min(apart * 1000, 1.25 * rep.ms))) / 2;
+      const end = pace ? (pace.end[0] + pace.end[1]) / 2 / rep.K : 0;
+      parts = pace ? [0, pace.half / rep.K, end] : momentsOf(rep);
+      if (pace?.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; parts = [end]; }
     }
   }
   const [a, b] = found.kind === 'reps' ? found.reps[(found.reps.length - 1) >> 1] : [from, to];
@@ -86,12 +91,21 @@ export function understand(film, { drawn = {} } = {}) {
   const fit = fitBody(held ? frames : frames.slice(0, rep.K), { view: v.view, trunkLen: trunkOf(track) });
   const { move: raw } = fewPoses(fit, { ms: rep.ms, ...(found.turns ? { rest: 0 } : {}) });
   const focus = close ? focusLike(first, like[0].swap) : focusFor(first.area, side);
-  const move = checkMove({ ...raw, fo: focus, ...(side ? { sd: side } : {}) });
+  // a hand that dips into the floor on its way from one pose to the next: the body goes up a little, rather than no figure
+  let move = null;
+  for (let up = 0; up <= FILM.lift && !figureOfMove(move); up += 1) move = checkMove({ ...lifted(raw, up), fo: focus, ...(side ? { sd: side } : {}) });
   if (!figureOfMove(move)) return no('figure');
-  const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms);
+  const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms, found.turns === true);
   const loop = (tempo.down + tempo.up + tempo.hold) * 1000;
   const mode = held ? 'time' : close ? first.mode : loop <= FILM.quickMs ? 'time' : 'reps';
   return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like, at };
+}
+
+/** A movement with the body (or the point it is held by) a little higher. */
+function lifted(raw, by) {
+  const k = raw.p ? 'py' : 'y';
+  const up = (v) => (Array.isArray(v) ? v.map(up) : v + by);
+  return by ? { ...raw, c: { ...raw.c, [k]: up(raw.c[k]) } } : raw;
 }
 
 /** The length of the trunk seen straight: what it is in most of the film (a bent or turned one looks shorter). */
@@ -105,27 +119,36 @@ function trunkOf(track) {
   return Math.min(33, all[Math.floor((all.length - 1) * 0.8)]);
 }
 
-/** How far the body is from its start pose in every phase (units, over the points that tell a pose). */
-function awayOf({ R, K }) {
+/** How far the body is from its pose at one phase, the start, in every phase (units, over the points that tell a pose). */
+function awayOf({ R, K }, o = 0) {
   const parts = [7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
   return Array.from({ length: K + 1 }, (_, k) => Math.sqrt(parts.reduce((s, i) => s
-    + (R[at3(k, i, 0)] - R[at3(0, i, 0)]) ** 2 + (R[at3(k, i, 1)] - R[at3(0, i, 1)]) ** 2 + 0.25 * (R[at3(k, i, 2)] - R[at3(0, i, 2)]) ** 2, 0)));
+    + (R[at3(k, i, 0)] - R[at3(o, i, 0)]) ** 2 + (R[at3(k, i, 1)] - R[at3(o, i, 1)]) ** 2 + 0.25 * (R[at3(k, i, 2)] - R[at3(o, i, 2)]) ** 2, 0)));
+}
+
+/** Three moments that tell a movement of several parts: the start, the pose farthest from it, and the one farthest from both. */
+function momentsOf(rep) {
+  const largest = (d) => d.indexOf(Math.max(...d));
+  const a = awayOf(rep);
+  const one = largest(a);
+  const two = largest(awayOf(rep, one).map((v, k) => Math.min(v, a[k])));
+  return [0, Math.min(one, two), Math.max(one, two)].map((k) => k / rep.K);
 }
 
 /** The limbs by their ends (the middle of two points is written as a pair) and how much each counts: its length. */
 const LIMBS = Object.freeze([[[23, 24], [11, 12], 33], [23, 25, 24], [24, 26, 24], [25, 27, 24], [26, 28, 24], [11, 13, 17], [12, 14, 17],
   [13, 15, 15], [14, 16, 15]]);
 
-/** How far the limbs have turned from the start pose in every phase. Joints turn evenly where points do not: a knee that
- * begins to bend hardly lowers the hip yet. */
-function turnOf({ R, K }) {
+/** How far the limbs have turned from their pose at one phase, the start, in every phase. Joints turn evenly where points
+ * do not: a knee that begins to bend hardly lowers the hip yet. */
+function turnOf({ R, K }, o = 0) {
   const at = (k, p, d) => (Array.isArray(p) ? (R[at3(k, p[0], d)] + R[at3(k, p[1], d)]) / 2 : R[at3(k, p, d)]);
   const way = (k, [a, b]) => {
     const v = [0, 1, 2].map((d) => (at(k, b, d) - at(k, a, d)) * (d === 2 ? 0.5 : 1));   // the depth is a guess
     const n = Math.hypot(...v) || 1;
     return v.map((x) => x / n);
   };
-  const start = LIMBS.map((l) => way(0, l));
+  const start = LIMBS.map((l) => way(o, l));
   return Array.from({ length: K + 1 }, (_, k) => Math.sqrt(LIMBS.reduce((s, l, i) => {
     const v = way(k, l);
     return s + (l[2] * Math.acos(Math.max(-1, Math.min(1, v[0] * start[i][0] + v[1] * start[i][1] + v[2] * start[i][2])))) ** 2;
@@ -142,20 +165,28 @@ const WAY = 2.35;
 const REST = 1.2;
 /** Limbs that turn less than this (units: the angle times the length) say too little: then the points' way counts. */
 const LITTLE = 12;
+/** A pose this far from the one at the far end (a share of the whole way) is another one, and once so much of the time out
+ * there goes by in other ones, the movement has several parts. */
+const OTHER = 0.4;
+const PARTLY = 0.3;
 
 /**
  * The pace of a clean rep, seconds: out to the far end, the wait there, and back. A movement sets off and arrives
  * slowly, so its ends are hard to see: the time from a fifth to four fifths of the way says how long it takes.
  * @param {{ R: Float64Array, K: number, ms: number }} rep @param {number} apart seconds from one rep to the next
- * @returns {{ out: number, hold: number, back: number, half: number, end: [number, number] }} half: the phase half way
- *   there; end: the phases at the far end
+ * @returns {{ out: number, hold: number, back: number, half: number, end: [number, number] }|null} half: the phase half way
+ *   there; end: the phases at the far end. null: a movement of several parts (a burpee: down, out, in, up) has no one far
+ *   end; it keeps the time its poses have in the loop
  */
 function paceOf(rep, apart) {
-  let d = turnOf(rep);
-  if (Math.max(...d) < LITTLE) d = awayOf(rep);   // hardly any limb turns: the back does the work
+  let far = turnOf;
+  if (Math.max(...far(rep)) < LITTLE) far = awayOf;   // hardly any limb turns: the back does the work
+  const d = far(rep);
   const top = Math.max(...d);
   const up = (q) => { const k = d.findIndex((v) => v >= q * top); return k < 1 ? 0 : k - (d[k] - q * top) / Math.max(1e-6, d[k] - d[k - 1]); };
   const down = (q) => { let k = rep.K; while (k > 0 && d[k] < q * top) k -= 1; return k >= rep.K ? rep.K : k + (d[k] - q * top) / Math.max(1e-6, d[k] - d[k + 1]); };
+  const there = far(rep, d.indexOf(top)).slice(Math.ceil(up(0.8)), Math.floor(down(0.8)) + 1);
+  if (there.filter((v) => v > OTHER * top).length > PARTLY * there.length) return null;
   const sec = rep.ms / 1000 / rep.K;
   let out = WAY * (up(0.8) - up(0.2)) * sec;
   let back = WAY * (down(0.2) - down(0.8)) * sec;
@@ -173,11 +204,12 @@ function paceOf(rep, apart) {
 /** Seconds as somebody would say them: halves, tenths for what is quicker than a second. */
 const tidy = (s) => (s < 0.95 ? Math.max(0.3, Math.round(s * 10) / 10) : Math.min(10, Math.round(s * 2) / 2));
 
-/** The pace as a tempo: which way is down and which is up, the figure says. */
-function tempoOf(move, pace, ms) {
+/** The pace as a tempo: which way is down and which is up, the figure says; without a pace its own far end divides the loop.
+ * @param {object} move @param {ReturnType<typeof paceOf>} pace @param {number} ms the loop @param {boolean} turns right and left in turn */
+function tempoOf(move, pace, ms, turns) {
   const ph = keyPhases(moveFigure(figureOfMove(move)));
   let [a, b, hold] = pace ? [pace.out, pace.back, pace.hold] : [(ph.e0 - ph.s1) * (ms / 1000), (1 - ph.e0 + ph.s1) * (ms / 1000), 0];
-  if (!pace && Math.abs(a - b) < 0.35 * (a + b)) a = b = (a + b) / 2;   // both sides in turn: the same for each
+  if (turns && Math.abs(a - b) < 0.35 * (a + b)) a = b = (a + b) / 2;   // the same for each side
   [a, b] = [tidy(a), tidy(b)];
   hold = hold ? Math.round(hold * 2) / 2 : 0;
   return ph.first === 'up' ? { down: b, up: a, hold } : { down: a, up: b, hold };

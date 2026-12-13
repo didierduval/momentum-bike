@@ -10,7 +10,7 @@ import { cleanTrack } from '../js/film/track.js';
 import { checkMove, MOVE_RULES } from '../js/core/moves.js';
 import { figureOf, figureOfMove, focusFor, moveFigure, moveId, moveSide } from '../js/figure/move.js';
 import { figureById, figureIds } from '../js/figure/poses.js';
-import { define, keyPhases, outline } from '../js/figure/rig.js';
+import { ankleFromHeel, define, keyPhases, outline } from '../js/figure/rig.js';
 import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
 import { DRAWN_SIDES } from '../js/ui/strength-live.js';
 
@@ -158,6 +158,38 @@ test('an arm that goes all the way round does so in the figure; one that points 
   // lying with the arms out to the sides, filmed side on: the forearms point at the camera and away from it
   const rough = understand(filmOf('lying-spinal-twist', { seed: 3, noise: 1.2, missing: 0.06 }));
   assert.ok(rough.ok, rough.why);
+});
+
+test('a movement of several parts is one rep, all of it, and keeps the time of its parts', () => {
+  // arms up, bow down, squat, bow, arms up, stand: from "arms up" to "arms up" is the larger movement, but only a part
+  const stand = { x: 1.4, y: 51.5, trunk: 90, abs: { uarm: -86, farm: -84 } };
+  const high = { ...stand, abs: { uarm: 84, farm: 88 } };
+  const bow = { x: -7, y: 50, trunk: -25, abs: { uarm: -80, farm: -82 } };
+  const squat = { x: -10.6, y: 23.6, trunk: 50, abs: { uarm: 2, farm: 5 } };
+  define({ id: 'mv-test-flow', dur: 8000, focus: [], props: [{ type: 'floor' }], base: { ik: { leg: ankleFromHeel(0, 0) }, abs: { foot: 0 } },
+    keys: [[0, stand], [0.05, stand], [0.2, high], [0.38, bow], [0.52, squat], [0.66, bow], [0.84, high]] });
+  for (const sec of [4, 8]) {
+    const r = understand(filmOf('mv-test-flow', { reps: 3, seed: 3, tempo: { down: sec / 2, up: sec / 2, hold: 0 } }));
+    assert.ok(r.ok, r.why);
+    assert.equal(r.reps, 3);
+    const fig = moveFigure(figureOfMove(r.move));
+    const way = Array.from({ length: 24 }, (_, k) => fig.solve(k / 24).P);
+    const [hip, hand, heel] = ['hip', 'wristN', 'heelN'].map((p) => way.map((P) => P[p][1]));
+    const tops = hand.filter((y, k) => y > 95 && !(hand[k - 1] > 95)).length;
+    assert.ok(tops === 2 && hand[0] < 85 && Math.min(...hand) < 20, `${sec} s: the arms go up, down to the feet and up again: ${hand.map(Math.round)}`);
+    assert.ok(Math.min(...hip) < 33 && Math.max(...heel) < 2, `${sec} s: the squat is in it, the feet stay on the floor`);
+    const { down, up, hold } = r.tempo;
+    assert.ok(Math.abs(down + up + hold - sec) <= sec * 0.2 && hold === 0, `${sec} s: ${JSON.stringify(r.tempo)}`);
+  }
+  // a burpee goes down, out, in and up: what lies between is no wait at the far end
+  const t = understand(filmOf('burpee', { seed: 3 })).tempo;
+  assert.ok(t.hold === 0 && Math.abs(t.down - 1) <= 0.2 && Math.abs(t.up - 2) <= 0.5, JSON.stringify(t));
+});
+
+test('a hand that would dip into the floor between two poses lifts the body a little; the film is not refused', () => {
+  const r = understand(filmOf('burpee', { seed: 1, noise: 1.2, missing: 0.06, depth: 4 }));
+  assert.ok(r.ok, r.why);
+  assert.equal(r.like[0].id, 'burpee');
 });
 
 test('a steady track: units of the figure, gaps closed', () => {

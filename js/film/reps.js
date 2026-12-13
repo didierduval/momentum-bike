@@ -170,7 +170,7 @@ function bestReps(D, m) {
     for (let size = REPS.small; size < 520; size *= 1.3) {
       const out = leaves(D, row, m, size);
       if (out.length < REPS.least) continue;
-      cands.push({ a, size, out, score: Math.sqrt(size) * Math.min(out.length, 5) });
+      cands.push({ a, size, out, score: Math.sqrt(size) * Math.min(out.length, 5) * told(D, row, out, size, out[0][0], out[out.length - 1][1]) });
     }
   }
   cands.sort((x, y) => y.score - x.score);
@@ -186,7 +186,7 @@ function bestReps(D, m) {
     const spent = g.reduce((s, [x, y]) => s + y - x, 0);
     const long = spent / g.length / REPS.hz;
     const score = Math.sqrt(c.size) * Math.min(g.length, 5) * (1 + 0.02 * Math.min(g.length, 20)) * (1 + 0.25 * (dwell / (last - first + 20)))
-      * (g.length === 2 && long > 8 ? 0.7 : 1) * (0.8 + 0.2 * (spent / Math.max(1, last - first)));
+      * (g.length === 2 && long > 8 ? 0.7 : 1) * (0.8 + 0.2 * (spent / Math.max(1, last - first))) * told(D, c.a * m, c.out, c.size, first, last);
     if (!best || score > best.score) best = { ...c, reps: g, score };
   }
   if (!best) return null;
@@ -206,6 +206,13 @@ function bestReps(D, m) {
   if (reps.length < best.reps.length) { ({ out, reps } = best); row = best.a * m; size = median(reps.map(([x, y]) => peak(D, row, x, y))); }
   const all = out.map((r, i) => edges(D, row, m, r, size, out[i - 1]?.[1] ?? 0, out[i + 1]?.[0] ?? m - 1));
   return { reps: reps.map((r) => all[out.indexOf(r)]), all, size, off: reps.off };
+}
+/** The share of the time from the first rep to the last that such movements tell: the body does one of them (the other
+ * side's too) or waits in the start pose. When it does something else in between, this is only a part of the rep. */
+function told(D, row, out, size, first, last) {
+  let n = out.reduce((s, [x, y]) => s + (x >= first && y <= last ? y - x - 1 : 0), 0);
+  for (let f = first; f <= last; f += 1) if (D[row + f] < size * 0.3) n += 1;
+  return Math.min(1, n / Math.max(1, last - first + 1));
 }
 const peak = (D, row, x, y) => {
   let p = 0;
