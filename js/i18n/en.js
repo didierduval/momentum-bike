@@ -10,7 +10,7 @@ export const STRINGS = Object.freeze({
   // §9.1 App, navigation, generic
   'app.name': 'Momentum',
   'app.tagline': 'Keep the wheel turning.',
-  'app.promise': 'Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone unless you sync it.',
+  'app.promise': 'Workouts with live guidance · Food, water, fasting, vitamins, weight and height · Free, and it works offline.',
   'tab.ride': 'Ride',
   'tab.workouts': 'Workouts',   // 2.0 (S0): the fifth tab, between Ride and History (UX §3.5, ARCHITECTURE §10 D39)
   'tab.history': 'History',
@@ -1208,7 +1208,7 @@ export const STRINGS = Object.freeze({
   'set.app.version.updateReady': '{v} · Update ready',
   'set.app.help': 'Bike not listed?',   // 2.1 (H6): its row moved to Bike & heart-rate strap
   'set.app.about': 'About & privacy',
-  'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it.',
+  'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it or use the AI.',
   'set.units.metric': 'Metric · kg, km',
   'set.units.imperial': 'Imperial · lb, mi',
   'set.maxhr.age': 'From my age (≈ {n} bpm)',
@@ -1284,7 +1284,7 @@ export const STRINGS = Object.freeze({
   'set.updateReady': 'Update ready',
   'set.reload': 'Reload',
   'set.about': 'About & privacy',
-  'set.privacy': 'No account needed. Your data stays on this phone unless you sync it.',   // 2.1 (H6, PLAN §4.13)
+  'set.privacy': 'No account needed. Your data stays on this phone unless you sync it or use the AI.',   // 2.1 (H6, PLAN §4.13)
   'valid.high': 'That looks high — check it?',
   'valid.low': 'That looks low — check it?',
 
@@ -1451,7 +1451,7 @@ export const STRINGS = Object.freeze({
   // §9.11 Onboarding
   'onb.skip': 'Skip',
   'onb.1.point1': 'Workouts at home, walks and runs outside, your bike',
-  'onb.1.point2': 'Goals and streaks that keep you going',
+  'onb.1.point2': 'Food, water, fasting, vitamins, weight and height',
   'onb.1.point3': 'No account needed — everything stays on this phone',
   'onb.1.start': 'Get started',
   'onb.1.demo': 'Try a demo ride',

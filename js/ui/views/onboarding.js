@@ -175,7 +175,7 @@ function createOnboarding(ctx, resolve) {
   };
 
   function stepWelcome() {
-    const points = [['bluetooth', 'onb.1.point1'], ['target', 'onb.1.point2'], ['shield', 'onb.1.point3']];
+    const points = [['activity', 'onb.1.point1'], ['apple', 'onb.1.point2'], ['shield', 'onb.1.point3']];
     return {
       content: [
         h('img', { class: 'onb__icon', src: 'assets/icons/icon-192.png', alt: '', width: '96', height: '96' }),

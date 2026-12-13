@@ -8,7 +8,7 @@ export const STRINGS = Object.freeze({
   // §9.1 App, navigation, generic
   'app.name': 'Momentum',
   'app.tagline': 'Fais tourner la roue.',
-  'app.promise': 'Sorties et séances guidées en direct · Des objectifs qui motivent · Tes données restent sur ce téléphone, sauf si tu les synchronises.',
+  'app.promise': 'Séances guidées en direct · Repas, eau, jeûne, vitamines, poids et taille · Gratuit, et ça marche hors ligne.',
   'tab.ride': 'Vélo',
   'tab.workouts': 'Séances',
   'tab.history': 'Historique',
@@ -1206,7 +1206,7 @@ export const STRINGS = Object.freeze({
   'set.app.version.updateReady': '{v} · Mise à jour prête',
   'set.app.help': 'Vélo absent de la liste ?',
   'set.app.about': 'À propos et confidentialité',
-  'set.app.about.help': 'Pas besoin de compte. Tes données restent sur ce téléphone, sauf si tu les synchronises.',
+  'set.app.about.help': 'Pas besoin de compte. Tes données restent sur ce téléphone, sauf si tu les synchronises ou utilises l’IA.',
   'set.units.metric': 'Métrique · kg, km',
   'set.units.imperial': 'Impérial · lb, mi',
   'set.maxhr.age': 'D’après mon âge (≈ {n} bpm)',
@@ -1282,7 +1282,7 @@ export const STRINGS = Object.freeze({
   'set.updateReady': 'Mise à jour prête',
   'set.reload': 'Recharger',
   'set.about': 'À propos et confidentialité',
-  'set.privacy': 'Pas besoin de compte. Tes données restent sur ce téléphone, sauf si tu les synchronises.',
+  'set.privacy': 'Pas besoin de compte. Tes données restent sur ce téléphone, sauf si tu les synchronises ou utilises l’IA.',
   'valid.high': 'Ça semble élevé — tu vérifies ?',
   'valid.low': 'Ça semble bas — tu vérifies ?',
 
@@ -1449,7 +1449,7 @@ export const STRINGS = Object.freeze({
   // §9.11 Onboarding
   'onb.skip': 'Passer',
   'onb.1.point1': 'Séances à la maison, marche et course dehors, ton vélo',
-  'onb.1.point2': 'Des objectifs et des séries qui motivent',
+  'onb.1.point2': 'Repas, eau, jeûne, vitamines, poids et taille',
   'onb.1.point3': 'Pas besoin de compte — tout reste sur ce téléphone',
   'onb.1.start': 'Commencer',
   'onb.1.demo': 'Essayer une sortie démo',

@@ -8,7 +8,7 @@ export const STRINGS = Object.freeze({
   // §9.1 App, navigation, generic
   'app.name': 'Momentum',
   'app.tagline': 'Halte das Rad in Bewegung.',
-  'app.promise': 'Fahrten und Workouts mit Live-Anleitung · Ziele, die dich dranbleiben lassen · Deine Daten bleiben auf diesem Handy, außer du synchronisierst sie.',
+  'app.promise': 'Workouts mit Live-Anleitung · Essen, Wasser, Fasten, Vitamine, Gewicht und Größe · Kostenlos, und es läuft offline.',
   'tab.ride': 'Bike',
   'tab.workouts': 'Workouts',
   'tab.history': 'Verlauf',
@@ -1206,7 +1206,7 @@ export const STRINGS = Object.freeze({
   'set.app.version.updateReady': '{v} · Update bereit',
   'set.app.help': 'Bike nicht in der Liste?',
   'set.app.about': 'Über & Datenschutz',
-  'set.app.about.help': 'Kein Konto nötig. Deine Daten bleiben auf diesem Handy, außer du synchronisierst sie.',
+  'set.app.about.help': 'Kein Konto nötig. Deine Daten bleiben auf diesem Handy, außer du synchronisierst sie oder nutzt die KI.',
   'set.units.metric': 'Metrisch · kg, km',
   'set.units.imperial': 'Imperial · lb, mi',
   'set.maxhr.age': 'Nach meinem Alter (≈ {n} bpm)',
@@ -1282,7 +1282,7 @@ export const STRINGS = Object.freeze({
   'set.updateReady': 'Update bereit',
   'set.reload': 'Neu laden',
   'set.about': 'Über & Datenschutz',
-  'set.privacy': 'Kein Konto nötig. Deine Daten bleiben auf diesem Handy, außer du synchronisierst sie.',
+  'set.privacy': 'Kein Konto nötig. Deine Daten bleiben auf diesem Handy, außer du synchronisierst sie oder nutzt die KI.',
   'valid.high': 'Das wirkt hoch — prüfen?',
   'valid.low': 'Das wirkt niedrig — prüfen?',
 
@@ -1449,7 +1449,7 @@ export const STRINGS = Object.freeze({
   // §9.11 Onboarding
   'onb.skip': 'Überspringen',
   'onb.1.point1': 'Workouts zu Hause, Gehen und Laufen draußen, dein Bike',
-  'onb.1.point2': 'Ziele und Serien, die dich dranbleiben lassen',
+  'onb.1.point2': 'Essen, Wasser, Fasten, Vitamine, Gewicht und Größe',
   'onb.1.point3': 'Kein Konto nötig — alles bleibt auf diesem Handy',
   'onb.1.start': 'Los geht’s',
   'onb.1.demo': 'Demo-Fahrt ausprobieren',

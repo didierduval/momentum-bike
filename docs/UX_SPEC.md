@@ -23,8 +23,8 @@ put an `<svg class="ic">` next to the text.
 ## 0. Product
 
 **Name:** Momentum. **Tagline:** "Keep the wheel turning." Manifest `name` "Momentum", `short_name` "Momentum".
-**Promise (onboarding, About):** "Rides and workouts with live guidance · Goals that keep you going · Your data stays on
-this phone." (2.0; 1.x: "Live stats for your bike · … · Your rides stay on this phone.")
+**Promise (About):** "Workouts with live guidance · Food, water, fasting, vitamins, weight and height · Free, and it works
+offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone."; 1.x: "Live stats for your bike · … · Your rides stay on this phone.")
 
 ### 0.1 Tone of voice — a good coach beside you
 - **Warm, brief, specific, honest.** Numbers before adjectives: "+9 W on your 20-min best", never "Amazing!!!".
@@ -2623,7 +2623,7 @@ The Settings tab stays current.
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
 | | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
 | | Share Momentum | row (`i-share`, 2.10.2) → sheet: the friend's language, Share or QR code (§9.44) | | | "Send the app to a friend, in their language" |
-| | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it." (3.10: an account is optional) |
+| | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it or use the AI." (3.10: an account is optional) |
 
 **Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
 Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. (The line at the bottom of the Goals page that said
@@ -2742,9 +2742,9 @@ While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
 Three steps; `.onb__dots` shows progress; at first launch the onboarding title takes focus for screen readers,
 without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
 (`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
-1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: bluetooth
-   "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · target
-   "Goals and streaks that keep you going" · shield "No account
+1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: activity
+   "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · apple
+   "Food, water, fasting, vitamins, weight and height" (4.0; before, "Goals and streaks that keep you going") · shield "No account
    needed — everything stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
    demo bike, `profileSkipped = true`).
 2. **A little about you** ("So calories, zones and power fit you. Change it any time in Settings."):
@@ -6653,7 +6653,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | Key | Text |
 |---|---|
 | `app.name` / `app.tagline` | Momentum / Keep the wheel turning. |
-| `app.promise` | Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone unless you sync it. |
+| `app.promise` | Workouts with live guidance · Food, water, fasting, vitamins, weight and height · Free, and it works offline. |
 | `tab.ride` / `tab.workouts` / `tab.history` / `tab.progress` / `tab.settings` | Ride / Workouts / History / Progress / Settings |
 | `common.done` / `common.cancel` / `common.close` / `common.back` / `common.save` / `common.undo` | Done / Cancel / Close / Back / Save / Undo |
 | `common.gotIt` / `common.later` / `common.notNow` / `common.tryAgain` / `common.change` / `common.edit` | Got it / Later / Not now / Try again / Change / Edit |
@@ -7171,7 +7171,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
-| `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it. |
+| `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it or use the AI. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
 | `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |
@@ -7183,7 +7183,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Goals and streaks that keep you going / No account needed — everything stays on this phone |
+| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Food, water, fasting, vitamins, weight and height / No account needed — everything stays on this phone |
 | `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
 | `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
 | `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
