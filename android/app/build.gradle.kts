@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.didierduval.momentum"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.5.0"   // the trackers' own reminders, the barcode scanner, taking a photo (1.4.0: the widget's parts)
+        versionCode = 8
+        versionName = "1.6.0"   // drinks and foods to Health Connect (1.5.0: the trackers' own reminders, the scanner, photos)
         buildConfigField("String", "START_URL", "\"https://didierduval.github.io/momentum-bike/\"")
     }
 
@@ -77,5 +77,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     // 1.5.0: Google's barcode scanner, a screen of Play services with its own camera (Scanner.kt): no camera permission
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
-    testImplementation("junit:junit:4.13.2")   // src/test: when a reminder rings (RemindTimes.kt), on the computer
+    testImplementation("junit:junit:4.13.2")   // src/test, on the computer: when a reminder rings, Health Connect's records
 }

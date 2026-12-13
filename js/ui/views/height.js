@@ -7,7 +7,7 @@
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { decimal, fmtClock, fmtDate, fmtDayLabel } from '../../core/format.js';
-import { ageMonths, ageParts, bmiRank, growthNote, growthSpeed, heightRank, heightsOf, isGrowing, parentEstimate, sinceLast,
+import { ageMonths, ageParts, bmiRank, growthNote, growthSpeed, heightRank, heightsOf, isFollowed, isGrowing, parentEstimate, sinceLast,
   yearChange, yearRows } from '../../core/height.js';
 import { latestWeighIn } from '../../core/weight.js';
 import { trackerView } from '../tracker-view.js';
@@ -15,7 +15,7 @@ import { headButton } from '../page-head.js';
 import { note, section } from '../tracker-parts.js';
 import { segControl } from '../controls.js';
 import { chartWindow, heightChart } from '../height-chart.js';
-import { ageText, changeText, everyone, heightText, nameOf, openHeightReminder, openHeightSheet, openParentsSheet,
+import { ageText, changeText, everyone, heightRemindText, heightText, nameOf, openHeightReminder, openHeightSheet, openParentsSheet,
   openPersonSheet, showPerson, shownPerson, sinceText, unitsOf } from '../height-sheets.js';
 import { lenText, massText } from '../weight-sheets.js';
 
@@ -196,7 +196,7 @@ function bmiCard({ ctx, person, list, units, growing }) {
 }
 
 /** The rows at the end: the estimate from the parents' heights, the reminder, the person. */
-function moreRows({ ctx, person, list, units, growing }) {
+function moreRows({ ctx, person, list, units, growing, now }) {
   const est = growing === false ? null : parentEstimate(person);
   return [
     est && section(t('height.parents.title'), h('div', { class: 'card hgt-text' },
@@ -205,7 +205,7 @@ function moreRows({ ctx, person, list, units, growing }) {
     h('div', { class: 'list' }, [
       growing === true && person.sex && navRow({ ic: 'sparkle', title: t(est ? 'height.parents.edit' : 'height.parents.title'),
         sub: est ? null : t('height.parents.sub'), fk: 'height-parents', onClick: () => openParentsSheet(ctx, person) }),
-      (growing === true || (growing === null && list.length > 0)) && navRow({ ic: 'calendar', title: t('height.remind.title'), sub: t('height.remind.sub'), fk: 'height-remind',
+      isFollowed(person, list, now) && navRow({ ic: 'calendar', title: t('height.remind.title'), sub: heightRemindText(ctx, now), fk: 'height-remind',
         onClick: () => openHeightReminder(ctx, { last: list.at(-1) ?? null }) }),
       navRow({ ic: 'user', title: person.me ? t('height.person.me') : t('height.person.edit', { name: person.name }), fk: 'height-person',
         sub: person.birthDate ? fmtDate(new Date(`${person.birthDate}T12:00`).getTime()) : t('common.notSet'),
@@ -218,7 +218,7 @@ export default trackerView({
   id: 'height',
   group: 'body',
   title: () => t('today.feat.height'),
-  events: ['heights', 'people', 'weights'],
+  events: ['heights', 'people', 'weights', 'reminders'],
   cls: 'height fam-height',
   actions: (view) => [headButton('plus', t('today.height.add'), () => openHeightSheet(view.ctx), 'height-add')],
   draw(view) {
@@ -241,6 +241,7 @@ export default trackerView({
         m.growing === true && note(t('height.note.growing', { v: lenText(6, m.units) })),
         m.growing !== true && person.me && note(t('height.note.adult', { v: lenText(1, m.units) })),
         note(t('height.note.privacy')),
+        person.me && ctx.phone?.health?.can('heightWrite') && note(t('height.note.health')),   // 4.3, the Android app
         view.chart && note(t('height.note.source'))),
     ];
   },

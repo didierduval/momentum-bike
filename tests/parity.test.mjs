@@ -123,7 +123,7 @@ const NATIVE = Object.freeze({
   'scan.code': ROW.barcode,
   'health.status': ROW.health, 'health.enable': ROW.health, 'health.disable': ROW.health, 'health.install': ROW.health,
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
-  'health.write': ROW.health, 'health.remove': ROW.health,
+  'health.write': ROW.health, 'health.writeLog': ROW.health, 'health.remove': ROW.health,
   'widget.update': ROW.widget,
   'app.vibrate': ROW.buzz,
 });

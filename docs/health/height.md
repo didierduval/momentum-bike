@@ -9,13 +9,14 @@ Write down how tall your children are, and your own height if you like. Momentum
 - in plain words where a height stands: "Taller than about 62 of 100 boys of this age";
 - every height in a list, and one line per year of age;
 - if you ask for it, a rough idea of the adult height from the heights of both parents;
-- a reminder in your calendar every 3 months.
+- a reminder every 3 months: from the Android app itself, or in your calendar.
 
 A rider who is still growing (under 20) gets the same page for themself, first in the row, plus their BMI among 100 of
 their age when there is a weigh-in from about the same time. An adult gets a simple list without curves.
 
 **Where the data is kept:** on this phone, and in your own cloud copy when you are signed in. No link you share contains a
-height, a name or a date of birth. The page says so too.
+height, a name or a date of birth. In the Android app your own heights, nobody else's, also go to Health Connect once you
+allow it (4.3). The page says so too.
 
 Momentum is not a medical device. It never names a condition; it only says when a measurement is worth showing to a doctor.
 
@@ -29,7 +30,7 @@ Momentum is not a medical device. It never names a condition; it only says when 
 | Change or delete a height | Height page › tap it in the list | 1 |
 | Read a point of the chart | tap it, or the arrows under the chart | 1 |
 | Adult height, estimated | Height page › the row near the end | 1, then both parents' heights |
-| Reminder | Height page › Remind me every 3 months | 1, then Google Calendar or a calendar file |
+| Reminder | Height page › Remind me every 3 months | 1, then in the app its switch; in Chrome Google Calendar or a calendar file |
 | Remove a person | Height page › their row at the end › Remove this person | 2 (Undo follows) |
 
 The tile shows when you are under 21, or as soon as there is a person or a height. Addresses: `#/height`,
@@ -55,7 +56,8 @@ The tile shows when you are under 21, or as soon as there is a person or a heigh
 8. **BMI of a growing rider is information only**, without a class such as "overweight". It needs a weight and a height less
    than half a year apart.
 9. **Feet and inches keep a tenth of an inch.** Whole inches would hide months of growth. Everything is stored in cm.
-10. **The calendar event has no name in it**, because a calendar is another service.
+10. **The calendar event has no name in it**, because a calendar is another service. The app's own notification has none
+    either: a lock screen is read by others.
 11. **A complete date of birth is needed for the curves.** If your profile only has a year, the page asks for the day and does
     not make one up.
 12. **Removing a person removes their heights too**, with Undo. Their name should not stay behind.
@@ -65,6 +67,17 @@ The tile shows when you are under 21, or as soon as there is a person or a heigh
 14. **An adult rider comes after the family in the row**, and sees no curves, no years table and no reminder.
 15. **The adult note says "after 40"**, not "since 25" as first planned: that is what the source says.
 16. **At most 20 people**, besides you. The next one is refused with a reason, so nobody is dropped without a word.
+17. **The app's own reminder skips a time when everyone who is growing was measured in the 30 days before it** (4.2), and
+    comes back 3 months later. Grown-ups are not waited for. When nobody grows any more, it stays silent.
+    *Also possible:* count 3 months from the last height. With two children measured on different days the reminder would
+    wander, and the first day you chose would mean nothing.
+18. **The next reminder is worked out when Momentum opens** (4.2). If you do not open it for 3 months after one has come, the
+    next does not come either. The calendar has no such limit.
+19. **Only your own height goes to Health Connect** (4.3), because it holds one person's data. Give one to your child
+    afterwards and it leaves Health Connect again.
+20. **A height from another app is taken only when Momentum knows none, or while you are growing** (under 20) and it is newer
+    and at least half a centimetre different. Why: other apps mostly share a height typed in once, often rounded, and your
+    BMI and calories depend on it. *Also possible:* the newest always wins. Deleted here, it does not come back.
 
 ## Where the numbers come from
 
@@ -92,5 +105,3 @@ the CDC's printed curves is 0.002 cm for height and 0.003 for BMI.
 - Curves from birth to 2 years (length lying down, head size). Heights before 2 are kept and listed, without curves.
 - A BMI for family members: the weight log is the rider's own.
 - Sharing a growth chart as a picture or a PDF for the doctor.
-- Being reminded by the app itself: today your calendar does it. From 1.5.0 the app keeps reminders by name, so it only needs its
-  rule in `js/ui/phone-reminders.js` (README §7).

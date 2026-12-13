@@ -134,6 +134,12 @@ export function isGrowing(person, at) {
   return y === null ? null : y < 20;
 }
 
+/** Whether someone's heights are followed, and worth a reminder: they still grow, or their age is not known and there are some. */
+export function isFollowed(person, list, at) {
+  const growing = isGrowing(person, at);
+  return growing === true || (growing === null && list.length > 0);
+}
+
 // ---- the growth charts (LMS) -------------------------------------------------------------------------------------
 
 const TABLES = { stature: STATURE, bmi: BMI };
@@ -341,4 +347,29 @@ export function nextMeasureDay(last, now) {
   const d = due > tomorrow ? due : tomorrow;
   if (d.getDate() > 28) d.setMonth(d.getMonth() + 1, 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** Someone measured in this many days before a time of the 3-month reminder needs no new height at it. */
+export const MEASURED_DAYS = 30;
+
+/**
+ * When the phone's own 3-month reminder rings next (4.2, settings.health.height.remind { day, time }): at its time on its
+ * first day, then every 3 months on that day of the month (a shorter month: its last day). A time waits for the next one
+ * when everyone who is followed was measured shortly before it.
+ * @param {object} settings @param {object[]} people @param {object[]} heights the logs @param {number} now
+ * @returns {number|null} null: no reminder, or there is nobody to measure
+ */
+export function nextRemindAt(settings, people, heights, now) {
+  const { remind } = settings.health.height;
+  const lists = [ME, ...people.map((p) => p.id)].map((id) => ({ person: personOf(id, people, settings), list: heightsOf(heights, id) }))
+    .filter(({ person, list }) => isFollowed(person, list, now)).map(({ list }) => list);
+  if (!remind || !lists.length) return null;
+  const [y, m, d] = remind.day.split('-').map(Number);
+  const [hour, minute] = remind.time.split(':').map(Number);
+  const measured = (at) => lists.every((list) => at - (list.at(-1)?.at ?? 0) <= MEASURED_DAYS * DAY);
+  for (let month = m - 1; ; month += RHYTHM_MONTHS) {
+    const days = new Date(y, month + 1, 0).getDate();
+    const at = new Date(y, month, Math.min(d, days), hour, minute).getTime();
+    if (at > now && !measured(at)) return at;
+  }
 }

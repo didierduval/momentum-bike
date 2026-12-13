@@ -57,6 +57,10 @@ What you drank today against a goal that fits you, one tap per glass.
 11. **A goal is reached within 20 ml.** *Why*: amounts in ounces are rounded, so 64 of 64 oz could miss it by a few ml.
     The ring, the bars, the streak, the week in Progress and the coach all use this one rule.
 12. **A drink cannot be logged for a day to come.** Add one to an earlier day as often as you like.
+13. **Your drinks go to Health Connect; none come from it** (4.3, the Android app 1.6.0, once you allow it). Changed or deleted
+    here, they change there. *Why not both ways*: a glass logged in Momentum and in a watch's app is one glass, and two
+    glasses minutes apart are two; nothing tells the cases apart, so a day could count twice. *Else*: read one app of your
+    choice. Every drink goes as its full amount, as in decision 1, without its kind: Health Connect has no field for it.
 
 ## Sources
 
@@ -81,7 +85,7 @@ Read on 12 December 2026.
 - Entry: `{ id, at, ml, drink }`. Settings: `{ goalMl, glassMl, quickMl, workouts, remind }`.
 - `waterGoal(settings, { now, sec })`: give `now`, or a minor gets an adult's goal; `sec` is the day's workout time.
 - `js/ui/tracker-reminders.js` with `js/core/tracker-calendar.js` is the reminder sheet for any tracker;
-  `js/ui/phone-reminders.js` says when the app rings.
+  `js/ui/phone-reminders.js` says when the app rings. `js/native/health-logs.js` sends the drinks to Health Connect.
 
 ## Left for later
 

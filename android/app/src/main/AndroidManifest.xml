@@ -26,7 +26,8 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
     <!-- Phone extras (ARCHITECTURE §11.7). Health Connect, asked only when switched on in Settings: rides and workouts
-         as exercise sessions with heart rate, power, calories and distance; weight and height both ways -->
+         as exercise sessions with heart rate, power, calories and distance; weight and height both ways; 1.6.0: what
+         the rider drinks and eats, written only -->
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
     <uses-permission android:name="android.permission.health.WRITE_HEART_RATE" />
     <uses-permission android:name="android.permission.health.WRITE_POWER" />
@@ -36,6 +37,8 @@
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_HEIGHT" />
     <uses-permission android:name="android.permission.health.WRITE_HEIGHT" />
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
+    <uses-permission android:name="android.permission.health.WRITE_NUTRITION" />
     <!-- reminders that fire with the app closed: on time when Android allows exact alarms, and again after a restart -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />

@@ -20,9 +20,9 @@
     <!-- Phone extras (ARCHITECTURE §11.7) -->
     <string name="close">Close</string>
     <string name="health_title">Health Connect</string>
-    <string name="health_rationale">Momentum writes your finished rides and workouts to Health Connect as exercise sessions, with heart rate, power, calories and distance, so your other health apps see them too. It reads and writes your weight and height, to keep your profile and weight log in step with them.
+    <string name="health_rationale">Momentum writes your finished rides and workouts to Health Connect as exercise sessions, with heart rate, power, calories and distance, so your other health apps see them too. It also writes what you drink and what you eat, from your water and food logs: the food’s name, the meal, calories and nutrients. It reads and writes your weight and your own height, to keep your logs and your profile in step with them. Other people’s heights are never sent.
 
-Nothing goes anywhere else: Health Connect keeps the data on this phone. Turn it off any time in Momentum’s Settings › General; Health Connect’s own settings take the access back.</string>
+Health Connect keeps the data on this phone. What Momentum reads there joins your logs, which stay on this phone too unless you sync them or use the AI. Turn it off any time in Momentum’s Settings › General; Health Connect’s own settings take the access back.</string>
     <string name="widget_name">Momentum: this week</string>
     <string name="widget_description">This week’s minutes against your goal, and Start ride.</string>
     <string name="widget_week">This week</string>

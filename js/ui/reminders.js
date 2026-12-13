@@ -3,7 +3,8 @@
 // the weekly event to Google Calendar (a new tab) or to any other calendar (an .ics download); clearing every day and
 // closing the sheet turns the row back to Off. Momentum itself never notifies. The link and the file come from
 // js/core/calendar.js; all copy lives in js/ui/strings.js (D10). D54: the same sheet sends the weigh-in reminder of
-// the weight page (WEIGH_IN: settings.goals.weighIn, its own title, event and file name, no plans).
+// the weight page (WEIGH_IN: settings.goals.weighIn, its own title, event and file name, no plans); 4.2: the Android app
+// posts that one itself, with the switch of the trackers' pages (tracker-reminders.js phoneSwitches).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -131,12 +132,14 @@ export function weighInTexts(href) {
 
 /**
  * Which reminder a sheet sends: the ride (workout) reminders of Settings › Goals (1.0, with your plans), or D54's
- * weigh-in reminder of the weight page — its settings.goals key, title, lead, event texts and file name.
+ * weigh-in reminder of the weight page — its settings.goals key, title, lead, event texts and file name. `phone` (4.2): the
+ * name the Android app keeps it by (js/ui/phone-reminders.js), and the lead that goes with it.
  */
 export const RIDE_REMINDERS = Object.freeze({ key: 'reminders', title: 'set.goals.reminders', lead: 'rplan.lead',
   heading: 'rplan.weekly', texts: reminderTexts, file: 'remind.file', time: '18:00', plans: true });
 export const WEIGH_IN = Object.freeze({ key: 'weighIn', title: 'wgt.remind.title', lead: 'wgt.remind.lead',
-  heading: null, texts: weighInTexts, file: 'wgt.remind.file', time: '07:30', plans: false });
+  heading: null, texts: weighInTexts, file: 'wgt.remind.file', time: '07:30', plans: false,
+  phone: Object.freeze({ name: 'weigh-in', lead: 'wgt.remind.lead.app' }) });
 
 /** Save `text` as a download (Blob + <a download>; the Android app saves it through its bridge, ARCHITECTURE §11.3). */
 export function downloadFile(text, name, mime) {
@@ -156,11 +159,13 @@ export function downloadFile(text, name, mime) {
  * with every day cleared saves Off (reminderOffChoice).
  * @param {{ settings: object, ui: { toast: Function } }} ctx
  * @param {{ openSheet: (content: any, opts: object) => Function, save: (patch: object) => any,
- *   download?: (text: string, name: string, mime: string) => void }} deps the Settings view's helpers
+ *   download?: (text: string, name: string, mime: string) => void, switches?: Function }} deps the Settings view's helpers;
+ *   switches: phoneSwitches (tracker-reminders.js), for a spec with `phone`
  * @param {typeof RIDE_REMINDERS} [spec] which reminder (D54: WEIGH_IN for the weight page's)
  */
-export function openRemindersSheet(ctx, { openSheet, save, download = downloadFile }, spec = RIDE_REMINDERS) {
+export function openRemindersSheet(ctx, { openSheet, save, download = downloadFile, switches = null }, spec = RIDE_REMINDERS) {
   const saved = validateReminders(ctx.settings?.goals?.[spec.key], spec.time);   // never undefined days
+  let kept = saved;   // what is saved now: while the app's switch is on, every change is
   const days = new Set(saved.days);
   idSeq += 1;
   const daysId = `remind-days-${idSeq}`;
@@ -195,16 +200,28 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
     t('remind.google'));
   const file = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('download'), t('remind.ics'));
   // the Android app (ARCHITECTURE §11.7): this phone reminds you itself, even with Momentum closed — first there.
-  // Workout reminders only: this is the app's one reminder without a name (the trackers' have theirs, 4.1), so a weigh-in
-  // reminder (D54) goes to a calendar, as in Chrome.
+  // Workout reminders only: this is the app's one reminder without a name (the trackers' have theirs, 4.1).
   const phone = spec.key === RIDE_REMINDERS.key && ctx.phone?.canRemind?.() ? ctx.phone : null;
   const here = phone ? h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('clock'), t('remind.here')) : null;
   if (here) google.className = 'btn btn--ghost';
+  // 4.2: one with a name (the weigh-in's) has the trackers' switch; off also clears the days, as its row then says Off
+  const keep = (choice) => {
+    kept = choice;
+    save({ goals: { [spec.key]: choice } });
+  };
+  const byApp = spec.phone ? switches?.(ctx, [{ name: spec.phone.name, label: t('remind.here'),
+    keep: (on) => keep((on && reminderChoice(days, time.value)) || { days: [], time: kept.time }) }], () => sync()) ?? null : null;
+  const calendar = byApp && h('div', { class: 'trk-cal' }, google, file);
+  if (byApp) google.className = 'btn btn--ghost';
   const sync = () => {
-    const off = !reminderChoice(days, time.value);
-    google.disabled = off;
-    file.disabled = off;
-    if (here) here.disabled = off;
+    const choice = reminderChoice(days, time.value);
+    google.disabled = !choice;
+    file.disabled = !choice;
+    if (here) here.disabled = !choice;
+    if (!byApp) return;
+    byApp.allow(choice !== null);
+    calendar.hidden = byApp.any();
+    if (byApp.any() && choice && (choice.time !== kept.time || choice.days.join() !== kept.days.join())) keep(choice);
   };
   let close = null;
   let sent = false;
@@ -218,7 +235,7 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
   };
   // Esc, Back, the scrim or a drag: nothing goes to a calendar, but clearing every day turns the reminders off
   const onClose = () => {
-    const off = sent ? null : reminderOffChoice(saved, days);
+    const off = sent ? null : reminderOffChoice(kept, days);
     if (off) save({ goals: { [spec.key]: off } });
     if (!sent) saveWords();   // words typed, then the sheet closed: they are kept for next time
   };
@@ -250,10 +267,12 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
   time.addEventListener('input', sync);
   time.addEventListener('change', sync);
   sync();
-  const notes = [h('p', { class: 'dq' }, icon('info'), h('span', null, t(phone ? 'remind.note.app' : 'remind.note')))];
-  if (phone?.remindOn()) notes.push(h('p', { class: 'dq' }, icon('clock'), h('span', null, t('remind.here.on'))));
+  const line = (ic, key) => h('p', { class: 'dq' }, icon(ic), h('span', null, t(key)));
+  const notes = byApp ? [] : [line('info', phone ? 'remind.note.app' : spec.phone ? 'trk.remind.calendar' : 'remind.note')];
+  if (phone?.remindOn()) notes.push(line('clock', 'remind.here.on'));
   // a second event does not replace the first one: say so to a rider who already sent one
-  if (saved.days.length) notes.push(h('p', { class: 'dq' }, icon('calendar'), h('span', null, t('remind.change'))));
+  if (saved.days.length) notes.push(line('calendar', 'remind.change'));
+  if (byApp) calendar.append(...notes.splice(0));   // they are about the calendar, and go with its buttons
   // 2.9.0: your plans (My week too) — each opens its own calendar sheet, an event per entry (not for a weigh-in)
   const plans = spec.plans ? reminderPlans(ctx.library?.get?.()?.plans) : [];
   const plansId = `remind-plans-${idSeq}`;
@@ -267,19 +286,18 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
     h('span', { class: 'list-row__sub' }, t('rplan.entries', { n: p.entries.length }))),
   icon('chevron-right', 'list-row__chev')));
   const content = h('div', { class: 'remind' },
-    h('p', { class: 'sheet__lead' }, t(spec.lead)),
+    h('p', { class: 'sheet__lead' }, t(byApp ? spec.phone.lead : spec.lead)),
     spec.heading && h('h3', { class: 'overline' }, t(spec.heading)),
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: daysId }, t('remind.days')),
       h('div', { class: 'remind__days', role: 'group', 'aria-labelledby': daysId }, chips)),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: timeId }, t('remind.time')), time),
     words && h('div', { class: 'field' }, h('label', { class: 'field__label', for: wordsId }, t('remind.words')), words),
-    h('div', null, notes),
+    byApp ? [byApp.el, calendar] : h('div', null, notes),   // under the days, as it waits for one like the calendar's buttons
     spec.plans && h('section', { class: 'remind__plans', 'aria-labelledby': plansId },
       h('h3', { class: 'overline', id: plansId }, t('rplan.title')),
       planRows.length ? h('div', { class: 'list' }, planRows) : h('p', { class: 'field__hint' }, t('rplan.none'))));
   close = openSheet(content, { title: t(spec.title), cls: 'sheet--remind',
-    actions: here ? [here, google, file] : [google, file],
-    onClose });
+    ...(byApp ? {} : { actions: here ? [here, google, file] : [google, file] }), onClose });
 }
 
 /**

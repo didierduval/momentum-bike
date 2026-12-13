@@ -2596,7 +2596,8 @@ The Settings tab stays current.
 | | Activities | switches sheet (3.2, §7.61) | Bike · Outside · Strength · Stretch · Yoga · Pilates | all on | "What you do: the others leave Train and the lists" |
 | | Notification numbers | order sheet (3.15, §7.72; `display.notify`) | 0–4 of Power, Heart rate, Cadence, Speed, Distance, Calories, in order | Power · Heart rate · Cadence · Distance | The app: "What the notification shows while you ride"; Chrome: "What an alert’s notification adds". Value "{n} numbers" or "None". |
 | | Home-screen widget | switches sheet, the Android app 1.4.0 on only (3.15, §7.72; `display.widget`) | This week · Strength days · Streak · Up next · Last activity · Start ride, at least one | This week · Start ride | "What Momentum’s widget shows" Value "{n} parts". |
-| | Health Connect | switch, the Android app only (ARCHITECTURE §11.7); on asks for Health Connect's permissions | | off | "Send your rides and workouts to Health Connect, and share your weight with your other health apps." |
+| | Health Connect | switch, the Android app only (ARCHITECTURE §11.7); on asks for Health Connect's permissions | | off | "Share with your other health apps: {what}." On: "Shared with Health Connect: {what}." ({what}: the parts, §7.76) |
+| | Also share: {what} | row, the Android app 1.6.0 on only, while Health Connect is on and does not get everything (4.3, §7.76); opens Android's question | | — | "Health Connect asks you first, then gets what you log from now on." |
 | Appearance | Theme | list sheet | Dark · Light · Match phone | Dark | "Light is easier to read in a bright room. Match phone follows your phone's dark theme setting." |
 | | Accent colour | six swatches in the row, three a line (3.7, §7.66; `display.accent`) | Sunset · Ocean · Violet · Mint · Lime · Graphite | Sunset | "Buttons, rings, the selected tab and highlights." |
 | | Zone colours | list sheet | Standard · Colour-blind friendly | Standard | "Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness." |
@@ -5422,14 +5423,14 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **77 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 10 · Strength 9 · General 7 · Appearance 3 · Sound, voice & alerts
+- **78 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
   Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
   in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
-  numbers and Home-screen widget (§7.72). General's last two rows, Home-screen widget and Health Connect, show in the
-  Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
+  numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76). General's last three rows, Home-screen
+  widget, Health Connect and Also share, show in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
   are new, §9.10), except Full screen's title, now its own `set.general.fullscreen` with a help line (1.5 borrowed
@@ -6409,7 +6410,7 @@ height in feet and inches) with the decimal sign of the language.
 - **Log**: every entry, newest first — the weight and/or the waist, the day and time, the change from the weigh-in
   before; the first 10, then **Show all {n}**. A tap opens the entry in the weigh-in sheet.
 - **Weigh-in reminder**: the ride reminders' sheet (§7.21) with its own key, title, lead, event and file
-  (`goals.weighIn`, 07:30 by default, no plans).
+  (`goals.weighIn`, 07:30 by default, no plans). 4.2: in the Android app a switch of its own (§7.75).
 
 The **weigh-in sheet**: a day (today at most), a time, the weight (one decimal) and an optional waist; Save adds or
 changes it (`wgt.toast.added` / `saved`); an entry being changed has Delete, with Undo in its toast. The latest
@@ -6643,6 +6644,40 @@ start, and Bike and Machines should be one category.
 - **A photo for the AI**: in the app the two buttons of Chrome on a phone, one that opens the camera and a small one for
   the photos that are there already. Back from the camera without a photo keeps the one before.
 - Settings › Delete all data stops this phone's reminders as well.
+
+### 7.75 The app reminds of the weigh-in and the height (4.2, ARCHITECTURE §10 D65)
+
+In the Android app from 1.5.0 the two reminders that still went to a calendar get §7.74's switch, **Remind me on this phone**.
+
+- **Weigh-in reminder** (the Weight page): the days, the time, then the switch; it waits, off, until a day is chosen. The
+  lead is `wgt.remind.lead.app`. On, the calendar's buttons and notes go, and other days or another time count at once. The
+  last day taken away, the reminder goes when the sheet closes. The row says "This phone reminds you on the days you choose."
+  and the days with the time, or "Off". It stays quiet for the rest of a day with a weigh-in.
+- **Remind me every 3 months** (the Height page): the first day, the time, then the switch, with `height.remind.lead.app`. On,
+  the row says when the next one comes: "On this phone: Fri 12 Mar 2027, 09:00"; the sheet opened again shows that day. When
+  everyone who is growing was measured in the month before, that time is passed over.
+- **The notification**: "Time to weigh in" opens the Weight page, "Time to measure the height again" the Height page. No name.
+  In Android's settings they are called Weight and Height.
+- **Chrome**, and the app before 1.5.0: the sheets as they were, with `trk.remind.calendar` in place of the general note. The
+  app offers the calendar too, while the switch is off.
+
+### 7.76 Water, food and height in Health Connect (4.3, ARCHITECTURE §10 D66)
+
+In the Android app only: Settings › General › Health Connect.
+
+- **The switch names what it shares**, in this order: rides and workouts, weight, height, water, food (`health.part.*`). Off,
+  "Share with your other health apps: …" with everything this app can send (before 1.6.0 without water and food). On,
+  "Shared with Health Connect: …" with what Android allows now.
+- **Also share: water, food** is a row under it with a plus, for what is still missing while the switch is on: after the
+  update to app 1.6.0, or when a part was not allowed at first. A tap opens Android's question. Everything allowed: the row goes.
+- **Not allowed**: the sub-line turns to the warning colour, "Not allowed yet. If no screen opened, search for Health Connect in
+  Android’s settings and allow it for Momentum there." (after two refusals Android opens no screen any more), on this row or,
+  when nothing was allowed, on the switch. Allowed there meanwhile, the rows are right when Momentum is back in front.
+- **The Height page** says under its privacy note that your own heights also go to Health Connect and nobody else's do, while
+  that is so and your own are shown.
+- **A height from another app** comes in without a word, like a weigh-in from a scale, and stands in the list: when Momentum
+  knows none, or a newer one while the rider grows. Deleted here, it does not come back.
+- **Chrome** shows nothing of this.
 
 ## 8. Feedback events
 
@@ -9774,6 +9809,36 @@ Keys `trk.remind.*` (any tracker's reminders), `*.remind.lead.app` (the lead of 
 | `food.scan.google` | Google’s scanner reads the barcode on your phone. Google gets neither the picture nor the number, only technical data about the scanner’s use. | Le scanner de Google lit le code-barres sur ton téléphone. Google ne reçoit ni l’image ni le numéro, seulement des données techniques sur l’utilisation du scanner. | Der Scanner von Google liest den Strichcode auf deinem Handy. Google bekommt weder das Bild noch die Nummer, nur technische Daten zur Nutzung des Scanners. |
 | `rel.r410.1` | In the Android app (1.5.0): Momentum reminds you itself, even when it’s closed — to drink, to take your vitamins, when a fast reaches its goal and when the next one starts. Switch it on under Reminders on each of these pages. | Dans l’appli Android (1.5.0) : Momentum te prévient tout seul, même quand il est fermé — pour boire, pour tes vitamines, quand un jeûne atteint son objectif et quand le prochain commence. À activer sous Rappels, sur chacune de ces pages. | In der Android-App (1.5.0): Momentum erinnert dich selbst, auch wenn es geschlossen ist — ans Trinken, an deine Vitamine, wenn ein Fasten sein Ziel erreicht und wenn das nächste beginnt. Schalte es auf jeder dieser Seiten unter Erinnerungen ein. |
 | `rel.r410.2` | Also in the app: scan a food’s barcode, and take the photo of a meal or a label for the AI. | Dans l’appli aussi : scanne le code-barres d’un aliment, et prends la photo d’un repas ou d’une étiquette pour l’IA. | Auch in der App: Scanne den Strichcode eines Lebensmittels, und nimm das Foto einer Mahlzeit oder eines Etiketts für die KI auf. |
+
+### 9.67 4.2: the weigh-in and the height from the app itself
+The words of §7.75; the switch and its notes are 4.1's (`remind.here`, `trk.remind.*`). FR *tu*, DE *du*.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `wgt.remind.lead.app` | Same days, same time, same scale: that is how weigh-ins compare best. This phone reminds you, even with Momentum closed. Once you have weighed in, it stays quiet for that day. | Mêmes jours, même heure, même balance : c’est ainsi que les pesées se comparent le mieux. Ce téléphone te prévient, même quand Momentum est fermé. Une fois la pesée faite, il ne sonne plus ce jour-là. | Gleiche Tage, gleiche Uhrzeit, gleiche Waage: So lassen sich die Werte am besten vergleichen. Dieses Handy erinnert dich, auch wenn Momentum geschlossen ist. Hast du dich gewogen, bleibt es an dem Tag still. |
+| `height.remind.lead.app` | Every 3 months is enough to see someone grow. This phone reminds you from the first day on, even with Momentum closed. When everyone was measured in the month before, it waits for the next time. | Tous les 3 mois, c’est assez pour voir quelqu’un grandir. Ce téléphone te prévient à partir du premier jour, même quand Momentum est fermé. Si tout le monde a été mesuré dans le mois d’avant, il attend la fois suivante. | Alle 3 Monate reicht, um jemanden wachsen zu sehen. Dieses Handy erinnert dich ab dem ersten Tag, auch wenn Momentum geschlossen ist. Wurden alle im Monat davor gemessen, wartet es bis zum nächsten Mal. |
+| `height.remind.next` | On this phone: {when} | Sur ce téléphone : {when} | Auf diesem Handy: {when} |
+| `height.remind.alarm` | Time to measure the height again | C’est le moment de mesurer la taille | Zeit, die Größe wieder zu messen |
+| `rel.r420.1` | In the Android app (1.5.0): Momentum also reminds you itself to weigh in (Weight › Weigh-in reminder) and, every 3 months, to measure who is growing (Height › Remind me every 3 months). | Dans l’appli Android (1.5.0) : Momentum te rappelle aussi lui-même de te peser (Poids › Rappel de pesée) et, tous les 3 mois, de mesurer qui grandit (Taille › Me le rappeler tous les 3 mois). | In der Android-App (1.5.0): Momentum erinnert dich auch selbst ans Wiegen (Gewicht › Wiege-Erinnerung) und alle 3 Monate daran, zu messen, wer noch wächst (Größe › Alle 3 Monate erinnern). |
+
+### 9.68 4.3: water, food and height in Health Connect
+The words of §7.76. FR *tu*, DE *du*. The privacy text Android shows (`health_rationale`) is in
+`android/app/src/main/res/values*/strings.xml`.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `health.on` | Shared with Health Connect: {what}. | Partagé avec Santé Connect : {what}. | Mit Health Connect geteilt: {what}. |
+| `health.off` | Share with your other health apps: {what}. | À partager avec tes autres applis santé : {what}. | Mit deinen anderen Gesundheits-Apps teilen: {what}. |
+| `health.part.sessions` | rides and workouts | sorties et séances | Fahrten und Workouts |
+| `health.part.weight` | weight | poids | Gewicht |
+| `health.part.height` | height | taille | Größe |
+| `health.part.water` | water | eau | Wasser |
+| `health.part.food` | food | repas | Essen |
+| `health.more` | Also share: {what} | Partager aussi : {what} | Auch teilen: {what} |
+| `health.more.sub` | Health Connect asks you first, then gets what you log from now on. | Santé Connect te demande d’abord, puis reçoit ce que tu notes à partir de maintenant. | Health Connect fragt dich zuerst und bekommt dann, was du ab jetzt einträgst. |
+| `health.blocked` | Not allowed yet. If no screen opened, search for Health Connect in Android’s settings and allow it for Momentum there. | Pas encore autorisé. Si aucun écran ne s’est ouvert, cherche Santé Connect dans les réglages d’Android et autorise Momentum là-bas. | Noch nicht erlaubt. Wenn sich nichts geöffnet hat, such in den Android-Einstellungen nach Health Connect und erlaube es dort für Momentum. |
+| `height.note.health` | Your own heights also go to Health Connect (Settings › General), for the apps you allow there. Nobody else’s do. | Tes propres tailles vont aussi dans Santé Connect (Réglages › Général), pour les applis que tu y autorises. Jamais celles des autres. | Deine eigenen Größen gehen auch an Health Connect (Optionen › Allgemein), für die Apps, denen du es dort erlaubst. Die von anderen nie. |
+| `rel.r430.1` | In the Android app (1.6.0): Health Connect can also get what you drink and eat, and your own height goes both ways. If it is on already, tap “Also share” in Settings › General. | Dans l’appli Android (1.6.0) : Santé Connect peut aussi recevoir ce que tu bois et manges, et ta propre taille va dans les deux sens. S’il est déjà activé, touche « Partager aussi » dans Réglages › Général. | In der Android-App (1.6.0): Health Connect kann auch bekommen, was du trinkst und isst, und deine eigene Größe geht in beide Richtungen. Ist es schon an, tippe in Optionen › Allgemein auf „Auch teilen“. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

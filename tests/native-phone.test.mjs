@@ -4,7 +4,7 @@
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { BODY_TYPES, createHealth, healthRow, healthSession } from '../js/native/health.js';
+import { BODY_TYPES, createHealth, healthMore, healthRow, healthSession } from '../js/native/health.js';
 import { createPhone, nextWeekStart, reminderAlarm, widgetWeek } from '../js/native/phone.js';
 import { installPip, pictureOf } from '../js/native/pip.js';
 import { startPhoneExtras } from '../js/ui/phone-extras.js';
@@ -82,14 +82,36 @@ test('healthSession: what Health Connect gets for each kind; demo rides and brok
 test('healthRow: hidden in a browser; install, unavailable, on and off in the app', () => {
   assert.equal(healthRow(null).hidden, true);
   assert.deepEqual(healthRow({ available: 'no', on: false }),
-    { hidden: false, checked: false, sub: 'health.na', warn: false, disabled: true });
+    { hidden: false, checked: false, sub: 'health.na', what: [], warn: false, disabled: true });
   assert.deepEqual(healthRow({ available: 'install', on: false }),
-    { hidden: false, checked: false, sub: 'health.install', warn: true, disabled: false });
+    { hidden: false, checked: false, sub: 'health.install', what: [], warn: true, disabled: false });
   assert.deepEqual(healthRow({ available: 'ready', on: true }),
-    { hidden: false, checked: true, sub: 'health.on', warn: false, disabled: false });
+    { hidden: false, checked: true, sub: 'health.on', what: ['sessions'], warn: false, disabled: false });
   assert.equal(healthRow({ available: 'ready', on: false }).sub, 'health.off');
-  assert.equal(healthRow({ available: 'ready', on: true }, true).disabled, true);
+  assert.equal(healthRow({ available: 'ready', on: true }, { busy: true }).disabled, true);
   for (const key of ['set.data.health', 'health.on', 'health.off', 'health.install', 'health.na']) assert.ok(EN[key], key);
+});
+
+test('4.3: Health Connect’s row names what is shared; what the app could ask for too; refused, then allowed in Android', () => {
+  const before = ['sessions', 'heartRate', 'weightRead', 'weightWrite', 'heightRead', 'heightWrite'];   // an app before 1.6.0
+  const asks = [...before, 'waterWrite', 'foodWrite'];
+  const ready = (more) => ({ available: 'ready', on: true, granted: before, ...more });
+  assert.deepEqual(healthRow(ready()).what, ['sessions', 'weight', 'height']);
+  assert.deepEqual(healthMore(ready()), [], 'an app before 1.6.0 says nothing of what it can ask for');
+  assert.deepEqual(healthRow(ready({ on: false, granted: [] })).what, ['sessions', 'weight', 'height'], 'nor does its row');
+  assert.deepEqual(healthMore(ready({ asks })), ['water', 'food'], 'after the update');
+  assert.deepEqual(healthRow(ready({ asks, granted: ['sessions', 'weightRead', 'foodWrite'] })).what, ['sessions', 'food'], 'only what goes there');
+  assert.deepEqual(healthMore(ready({ asks, granted: asks })), []);
+  assert.deepEqual(healthMore(ready({ asks, on: false })), [], 'off: the switch asks for everything');
+  assert.deepEqual(healthMore(null), []);
+  const off = ready({ asks, on: false, granted: [] });
+  assert.deepEqual(healthRow(off).what, ['sessions', 'weight', 'height', 'water', 'food']);
+  assert.deepEqual([healthRow(off, { refused: true }).sub, healthRow(off, { refused: true }).warn], ['health.blocked', true]);
+  assert.equal(healthRow({ ...off, granted: asks }, { refused: true }).sub, 'health.off', 'allowed meanwhile: one more tap');
+  for (const d of [EN, FR, DE]) {
+    for (const part of ['sessions', 'weight', 'height', 'water', 'food']) assert.ok(d[`health.part.${part}`], part);
+    for (const key of ['health.on', 'health.off', 'health.more']) assert.match(d[key], /\{what\}/);
+  }
 });
 
 test('createHealth: writes only when on; deletes follow; install path; an older app or a browser does nothing', async () => {
@@ -124,11 +146,16 @@ test('createHealth: writes only when on; deletes follow; install path; an older 
   assert.equal(await h.remove('weight', []), null, 'nothing to take away: no call');
   assert.equal(await h.remove('mood', ['x']), null);
   assert.equal(app.ops('health.remove').length, 1);
+  assert.deepEqual([h.can('exercise'), h.can('waterWrite')], [true, false]);
+  await h.writeLog('water', [{ id: 'w', at: 5, version: 6, ml: 200 }]);   // 4.3 (app 1.6.0)
+  assert.deepEqual(app.ops('health.writeLog').map((c) => c.args), [{ type: 'water', entries: [{ id: 'w', at: 5, version: 6, ml: 200 }] }]);
+  assert.deepEqual([await h.writeLog('water', []), await h.writeLog('mood', [{ id: 'x' }])], [null, null]);
   assert.equal((await h.toggle(false)).on, false);
   await h.deleted('r1');
   assert.equal(app.ops('health.deleteSession').length, 1, 'off: Momentum leaves Health Connect alone');
   assert.equal(await h.remove('weight', ['log-1']), null);
   assert.equal(app.ops('health.remove').length, 1);
+  assert.deepEqual([h.can('exercise'), await h.writeLog('water', [{ id: 'w' }])], [false, null]);
 
   // Health Connect missing: switching on opens the Play Store instead
   const missing = fakeBridge(['health'], { 'health.status': { available: 'install', on: false } });
@@ -380,7 +407,7 @@ test('startPhoneExtras: saved, changed and deleted records reach Health Connect 
     const handlers = new Map();
     const records = [ride()];
     const ctx = {
-      events: { on: (name, fn) => handlers.set(name, fn) },
+      events: { on: (name, fn) => handlers.set(name, fn), emit: () => {} },
       db: { rides: { list: async () => records, get: async (id) => (id === 'r9' ? ride({ id: 'r9' }) : null) },
         streams: { get: async () => streams } },
       settings: { goals: { weeklyMinutes: 150, reminders: { days: ['TU'], time: '06:45' } }, activities: { bike: true } },
@@ -446,12 +473,12 @@ test('wiring: app.js starts the extras, the Settings row is app-only, the sheet 
   const app = read('js/app.js');
   assert.match(app, /ctx\.phone = startPhoneExtras\(ctx, nativeApp\)/);
   const settings = read('js/ui/views/settings.js');
-  assert.match(settings, /APP_ONLY_ROWS = Object\.freeze\(\['health', 'widget'\]\)/);   // 3.15: the widget's parts
+  assert.match(settings, /APP_ONLY_ROWS = Object\.freeze\(\['health', 'healthMore', 'widget'\]\)/);   // 3.15: the widget's parts; 4.3
   const reminders = read('js/ui/reminders.js');
   assert.match(reminders, /phone\.remindHere\(choice\)/);
   assert.match(read('js/native/install.js'), /installPip\(/);
   // js/native/* must not reach the app's event bus: the wiring lives in js/ui/phone-extras.js (parity scans js/native)
-  for (const f of ['js/native/health.js', 'js/native/phone.js', 'js/native/pip.js']) {
+  for (const f of ['js/native/health.js', 'js/native/health-logs.js', 'js/native/phone.js', 'js/native/pip.js']) {
     assert.doesNotMatch(read(f), /events\.on\(/, f);
   }
 });
