@@ -92,6 +92,8 @@ js/core/ai-*.js         4.0: what the AI gets and gives — the summary, schemas
 js/ui/food-*.js, js/ui/ai-*.js  4.0: the sheets of the food tracker and of the coach
 js/ui/views/today.js    4.0: the Today page; js/ui/tile.js and js/ui/tiles/ its tiles (§10 D61)
 js/ui/tracker-view.js, tracker-parts.js, page-head.js, sub-tabs.js  4.0: a tracker's page and its parts (§10 D61)
+js/ui/machine-tabs.js   4.0.1: Machines, one category — the row Bike · Treadmill · Rower · Cross-trainer, the machine shown
+                        last (§10 D63)
 js/core/health-week.js, js/ui/health-week.js  4.0: Progress › Health, the trackers' week at a glance (§10 D61)
 docs/health/            4.0: the trackers' contract (README.md) and a page each: what it does, decisions, sources
 js/core/screen-config.js 3.15: the ride screen's pages, floating and notification numbers, the widget — choices and
@@ -1426,7 +1428,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `js/i18n/de.js` hold every key of `en.js` in its order, with the same placeholders, optional parts and bold
   (`tests/i18n.test.mjs`: parity, typography, plurals, fallback). The choice is `settings.language` ('auto' | 'en' |
   'fr' | 'de'; 'auto' = the phone's first language when French or German, else English), mirrored by `js/app.js` in
-  localStorage `momentum.lang`; `js/i18n/locale.js` reads the mirror synchronously, so `format.js` fixes its locale at
+  localStorage `momentum.lang`; a change to another language reloads the page from `saveSettings()`, after every queued
+  settings write (4.0.1: on a phone the reload used to win, and the choice was gone at the next start); `js/i18n/locale.js` reads the mirror synchronously, so `format.js` fixes its locale at
   import (`LANG`, `DATE_LOCALE` 'fr-FR' / 'de-DE', the decimal comma, a no-break space before %) and `strings.js`
   loads the dictionary with a top-level dynamic `import()` before the router starts. Lookup is active language →
   English → key: the dictionary is laid over a frozen copy of the English one; a failed import keeps English. Plurals
@@ -1808,6 +1811,17 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (js/core/ai-workout.js). Adults only, a monthly limit from our own estimate of the cost, no medical advice. On localhost
   `?ai=mock` answers without a key (dev/ai-mock.js, not in the released app's list). docs/health/coach.md: every
   decision, the terms and prices read, what is not checked yet.
+- **D63 The bike is one machine among others (4.0.1).** The rider: the app began as a bike's, its scope is bigger now.
+  Two things follow. **The first start** (js/ui/views/onboarding.js, UX §5.9) asks nothing about a bike: no demo ride, no
+  Connect bike, no "I don't have an exercise bike" (every kind is on, Settings switches it off), no FTP; `profilePatch()`
+  leaves a stored FTP alone. **Machines is one category** (js/ui/machine-tabs.js, UX §7.73): the two pages stay two routes
+  and two views — `#/ride` with everything a ride needs, `#/machine` —, because links, the router's pins, plans and
+  sessions name them; what the rider sees as one is the tile, the title, the row, the Activities switch and Progress's
+  filter. `machinesOf(settings)` is the list, `machinesPlace(settings)` where the tile goes, `machineTabs()` the row (it
+  replaces the history entry). `settings.activities` keeps `bike` and `machines` apart, so nothing is migrated and an
+  older app reads the same settings; ACTIVITY_ROWS (js/ui/views/settings.js) puts both behind one switch. In the feature
+  map they are one entry. `rideTotals()` gains `distanceAll`, every kind's metres, for what adds up a list of all kinds
+  (Progress's month and weeks, Monday's recap); `distance` stays the rides' for the ride stats, the year and the badges.
 - **D64 The app reminds by itself, reads barcodes and takes photos (4.1, app 1.5.0).** Three things 4.0 needed and app 1.4.0
   could not do (§11.6). Chrome keeps its way for each; an app before 1.5.0 keeps working as it did, as its hello lists none
   of the features `reminders`, `scan` and `camera`.

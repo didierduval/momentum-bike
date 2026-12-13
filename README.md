@@ -20,7 +20,7 @@ Five tabs at the bottom, and **Settings** behind the button at the top right of 
 | Tab | What is there |
 | --- | --- |
 | **Today** | Your whole day: what to train, a tile per tracker with a button that logs at once, and **All features** |
-| **Train** | Bike, Outside, Machines, Strength, Stretch, Yoga, Pilates; **Create and plan** for your own workouts and plans |
+| **Train** | Machines (bike, treadmill, rower, cross-trainer), Outside, Strength, Stretch, Yoga, Pilates; **Create and plan** for your own workouts and plans |
 | **Nutrition** | Food, Water, Fasting, Vitamins |
 | **Body** | Weight, Height |
 | **Progress** | Your week, the trackers day by day, records, badges, your year, and every activity |
@@ -51,7 +51,7 @@ Ask about your training, your food or your week, get a weekly review, have a wor
 ## Your first ride
 
 1. **Wake the bike's console:** pedal a few strokes or press **M**. The console turns itself off after about 4 minutes of rest.
-2. In Momentum, open **Train → Bike**, tap **Find my bike**, then pick **Toputure TEB6** in Chrome's list. After you reopen the app, Chrome usually asks again: tap **Connect bike** and pick the bike.
+2. In Momentum, open **Train → Machines → Bike**, tap **Find my bike**, then pick **Toputure TEB6** in Chrome's list. After you reopen the app, Chrome usually asks again: tap **Connect bike** and pick the bike.
 3. Set the **knob level** in the app to the position of the knob on your bike (1–16). The bike can't send its knob position, and the app needs it to estimate your power.
 4. Start pedalling. Momentum asks what to record; keep pedalling and it starts by itself. It pauses when you stop. (**Settings → Bike rides → Start automatically when I pedal** changes this.) Hold the handlebar grips if you want your heart rate.
 5. To end the ride, tap **Pause**, then press and hold **Hold to finish**.
@@ -72,9 +72,9 @@ Ask about your training, your food or your week, get a weekly review, have a wor
 
 ## Training
 
-- **Bike:** free rides, goals, 11 guided workouts with the knob level and cadence to hold, races against your past self, and scenic YouTube videos that follow your pedalling.
+- **Machines › Bike:** free rides, goals, 11 guided workouts with the knob level and cadence to hold, races against your past self, and scenic YouTube videos that follow your pedalling.
+- **Machines › Treadmill, Rower, Cross-trainer:** recorded over Bluetooth, with their own numbers and splits.
 - **Outside:** walk, run or ride with GPS: distance, pace, splits and your route on a map.
-- **Machines:** a treadmill, rowing machine or cross-trainer over Bluetooth.
 - **Strength, Stretch, Yoga, Pilates:** 88 exercises with moving figures and 13 ready-made workouts. List what you have at home in **Settings → Strength → My equipment** to see only what fits. Most body-weight workouts need nothing.
 - **Create and plan:** your own workouts, sessions (a ride and a workout in one go), plans for the days you choose, and challenges with a friend. Send any of them as a link.
 - **Progress:** weekly goal, streaks, records, heart-rate and fitness trends, monthly challenge, badges and your year.

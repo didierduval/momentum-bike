@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import * as S from '../js/ui/views/settings.js';
 import * as D from '../js/ui/views/diagnostics.js';
 import * as O from '../js/ui/views/onboarding.js';
-import { DEFAULT_SETTINGS, mergeSettings } from '../js/core/settings.js';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_SETTINGS, mergeSettings, patchSettings } from '../js/core/settings.js';
+import { STRINGS } from '../js/i18n/en.js';
 
 const NOW_YEAR = 2026;
 const SIG = (hex) => `0000${hex}-0000-1000-8000-00805f9b34fb`;
@@ -367,32 +369,43 @@ test('reportText and logCaptureText', () => {
 
 test('initialForm: units from the locale on a first launch, the saved profile otherwise', () => {
   const first = O.initialForm(DEFAULT_SETTINGS, 'en-US', NOW_YEAR);
-  assert.deepEqual(first, { units: 'imperial', weightKg: 75, age: null, knowMaxHr: false, maxHr: null, ftpMode: 'auto',
-    ftp: null, weeklyMinutes: 150 });
+  assert.deepEqual(first, { units: 'imperial', weightKg: 75, age: null, knowMaxHr: false, maxHr: null,
+    weeklyMinutes: 150 }, '4.0.1 (D63): no FTP question, the app is no longer about the bike first');
   assert.equal(O.initialForm(DEFAULT_SETTINGS, 'en-GB', NOW_YEAR).units, 'metric');
   const saved = O.initialForm({ version: 2, onboarded: true, units: 'metric', profile: { birthYear: 1981, maxHr: 185,
     ftp: 210 }, goals: { weeklyMinutes: 200 } }, 'en-US', NOW_YEAR);
   assert.equal(saved.units, 'metric');
   assert.equal(saved.age, 45);
   assert.equal(saved.knowMaxHr, true);
-  assert.equal(saved.ftpMode, 'know');
   assert.equal(saved.weeklyMinutes, 200);
 });
 
-test('profilePatch: clamps to the hard ranges, "Not sure" keeps the FTP unset (D1)', () => {
-  const p = O.profilePatch({ units: 'imperial', weightKg: 75.3, age: 7, knowMaxHr: true, maxHr: 250, ftpMode: 'know',
-    ftp: 700 }, { nowYear: NOW_YEAR, now: 42, autoLapKm: 5 });
-  assert.deepEqual(p, { units: 'imperial', ride: { autoLapKm: 8.04672 }, profile: { weightKg: 75.3, birthYear: 2016,
-    maxHr: 230, ftp: 600, ftpSource: 'user', ftpSetAt: 42 } });
-  const auto = O.profilePatch({ units: 'metric', weightKg: 300, age: null, knowMaxHr: false, maxHr: 190, ftpMode: 'auto',
-    ftp: 250 }, { nowYear: NOW_YEAR, now: 42 });
-  assert.deepEqual(auto.profile, { weightKg: 250, birthYear: null, maxHr: null, ftp: null, ftpSource: null, ftpSetAt: null });
-  assert.equal(auto.units, 'metric');
-  // the patch survives settings validation unchanged
-  const merged = mergeSettings({ version: 2, ...p }, { nowYear: NOW_YEAR });
+test('profilePatch: clamps to the hard ranges; a rider who meets the welcome again keeps the FTP (4.0.1)', () => {
+  const p = O.profilePatch({ units: 'imperial', weightKg: 75.3, age: 7, knowMaxHr: true, maxHr: 250 },
+    { nowYear: NOW_YEAR, autoLapKm: 5 });
+  assert.deepEqual(p, { units: 'imperial', ride: { autoLapKm: 8.04672 },
+    profile: { weightKg: 75.3, birthYear: 2016, maxHr: 230 } });
+  const blank = O.profilePatch({ units: 'metric', weightKg: 300, age: null, knowMaxHr: false, maxHr: 190 },
+    { nowYear: NOW_YEAR });
+  assert.deepEqual(blank.profile, { weightKg: 250, birthYear: null, maxHr: null });
+  assert.equal(blank.units, 'metric');
+  // the patch survives settings validation unchanged, and the FTP set in Settings stays
+  const before = mergeSettings({ version: 2, profile: { ftp: 210, ftpSource: 'user', ftpSetAt: 42 } }, { nowYear: NOW_YEAR });
+  const merged = patchSettings(before, p);
   assert.equal(merged.profile.birthYear, 2016);
-  assert.equal(merged.profile.ftp, 600);
   assert.equal(merged.profile.maxHr, 230);
+  assert.deepEqual([merged.profile.ftp, merged.profile.ftpSource, merged.profile.ftpSetAt], [210, 'user', 42]);
+});
+
+test('the welcome is about the whole day: no demo ride, no bike to connect, no FTP (4.0.1, UX §7.73)', () => {
+  const src = readFileSync(new URL('../js/ui/views/onboarding.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /startDemo|BikeConnection|connection\.connect|noBike|ftp:/i);
+  assert.doesNotMatch(src, /#\/ride/, 'it leads to Today, whatever the choice');
+  for (const key of ['onb.1.demo', 'onb.2.ftp', 'onb.3.connect', 'onb.3.later', 'nobike.onb', 'hist.empty.demo']) {
+    assert.equal(STRINGS[key], undefined, key);
+  }
+  assert.doesNotMatch(['onb.1.lead', 'onb.1.point1', 'onb.1.point2', 'onb.1.point3', 'onb.2.lead'].map((k) => STRINGS[k])
+    .join(' '), /\b(bike|ride|watts?)\b/i);
 });
 
 test('finishPatch and weeklyChoice', () => {

@@ -194,7 +194,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
       },
     },
     h('div', { class: 'tr-week__top', 'aria-hidden': 'true' },
-      ringEl({ ...m, value: '' }, true),
+      ringEl({ ...m, value: '' }),
       h('div', { class: 'tr-week__nums' },
         h('span', { class: 'tr-week__big' }, h('b', { class: 'u-num' }, fmtInt(m.value)),
           h('span', null, t('tr.weekGoal', { goal: fmtInt(m.goal) }))),

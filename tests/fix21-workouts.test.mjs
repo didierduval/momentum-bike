@@ -23,6 +23,8 @@ import { READY_OUTDOOR } from '../js/core/outdoor-workouts.js';
 import { isHold, openExerciseSheet } from '../js/ui/exercise-sheet.js';
 import { mountWhatsNew, readUiMemory, whatsNewDue, WHATS_NEW_RELEASE } from '../js/ui/whats-new.js';
 import { openMyWorkouts } from '../js/ui/workout-editor.js';
+import { machineTabs } from '../js/ui/machine-tabs.js';   // 4.0.1 (D63)
+import { mergeSettings } from '../js/core/settings.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
@@ -623,7 +625,8 @@ test('3.5 Train: its title (4.0), no + nor ⋯, a Start tile a kind, your sessio
     assert.equal(fk(root, 'menu'), null, 'no ⋯ on Train');
     assert.equal(root.querySelector('h1').textContent, 'Train', 'its title; the date is on Today (4.0)');
     assert.ok(fk(root, 'settings'), 'Settings, as on every tab (4.0)');
-    for (const k of ['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']) assert.ok(fk(root, `kind-${k}`), k);
+    for (const k of ['machines', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates']) assert.ok(fk(root, `kind-${k}`), k);
+    assert.equal(fk(root, 'kind-bike'), null, '4.0.1: the bike is one of the Machines');
     for (const make of ['new-plan', 'fch-new', 'new-combo', 'ready-sessions', 'exercises']) {
       assert.equal(fk(root, make), null, `${make} is Create's`);
     }
@@ -631,6 +634,50 @@ test('3.5 Train: its title (4.0), no + nor ⋯, a Start tile a kind, your sessio
     assert.equal(went.at(-1), '#/workouts?section=yoga', 'a kind\'s page, to start from');
     fk(root, `play-combo-${combo.id}`).click();
     assert.deepEqual(started, [combo.id], 'a session\'s chip starts it');
+  });
+});
+
+test('4.0.1 (D63) one Machines tile: it opens the machine shown last; the row switches and takes the page\'s place', async () => {
+  await withDom(async ({ doc, storage }) => {
+    const { ctx } = appCtx();
+    const went = [];
+    ctx.router.go = (hash, opts) => went.push([hash, opts?.replace === true]);
+    const tile = (settings) => {
+      const root = mountTab(doc, { ...ctx, settings: mergeSettings(settings) });
+      const el = fk(root, 'kind-machines');
+      const out = el && [el.textContent, el.querySelector('use').getAttribute('href')];
+      el?.click();
+      workoutsView.unmount();
+      return out && [...out, went.pop()[0]];
+    };
+    assert.deepEqual(tile({}), ['Machines', '#i-bike', '#/ride'], 'the bike at first');
+    // the row on the bike's page: four machines, the bike marked; a tap goes to the other page in the same history entry
+    const row = machineTabs({ ...ctx, settings: mergeSettings({}) }, 'bike');
+    assert.deepEqual(row.children.map((a) => a.textContent), ['Bike', 'Treadmill', 'Rower', 'Cross-trainer']);
+    const marked = () => row.children.filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.dataset.machine);
+    assert.deepEqual(marked(), ['bike']);
+    fk(row, 'mach-bike').click();
+    assert.deepEqual(went, [], 'the one shown: nothing to open');
+    fk(row, 'mach-rower').click();
+    assert.deepEqual(went.pop(), ['#/machine', true]);
+    assert.deepEqual([storage.getItem('momentum.machine'), storage.getItem('momentum.machineType')], ['rower', 'rower']);
+    assert.deepEqual(tile({}), ['Machines', '#i-rower', '#/machine'], 'the tile opens it next time');
+    // on the machines' page the page shows another type itself, and hands the bike over
+    const own = [];
+    const row2 = machineTabs({ ...ctx, settings: mergeSettings({}) }, 'rower', (m) => { own.push(m); return m !== 'bike'; });
+    fk(row2, 'mach-treadmill').click();
+    assert.equal(fk(row2, 'mach-treadmill').getAttribute('aria-current'), 'page');
+    assert.equal(fk(row2, 'mach-rower').getAttribute('aria-current'), null);
+    assert.deepEqual(went, []);
+    fk(row2, 'mach-bike').click();
+    assert.deepEqual([own, went.pop()], [['treadmill', 'bike'], ['#/ride', true]]);
+    // without an exercise bike: the three others; the bike alone (Machines off in 3.13–4.0): its name, and no row
+    storage.setItem('momentum.machine', 'bike');
+    assert.deepEqual(tile({ activities: { bike: false } }), ['Machines', '#i-treadmill', '#/machine']);
+    assert.equal(machineTabs({ ...ctx, settings: mergeSettings({ activities: { bike: false } }) }, 'rower').children.length, 3);
+    assert.deepEqual(tile({ activities: { machines: false } }), ['Bike', '#i-bike', '#/ride']);
+    assert.equal(machineTabs({ ...ctx, settings: mergeSettings({ activities: { machines: false } }) }, 'bike'), null);
+    assert.equal(tile({ activities: { bike: false, machines: false } }), null, 'both off: no tile');
   });
 });
 

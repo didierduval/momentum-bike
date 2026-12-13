@@ -439,9 +439,9 @@ const PERIODS = {
 };
 
 function emptyTotals(start) {
-  return { start, key: localDayKey(start), rides: 0, seconds: 0, distance: 0, kcal: 0, kj: 0, tss: 0, load: 0,
+  return { start, key: localDayKey(start), rides: 0, seconds: 0, distance: 0, distanceAll: 0, kcal: 0, kj: 0, tss: 0, load: 0,
     zoneSecs: [0, 0, 0, 0, 0, 0, 0], noZoneSecs: 0,
-    activities: 0, workouts: 0, sets: 0, reps: 0, volumeKg: 0, rideSec: 0, goalSec: 0, strengthGoalSec: 0 };
+    activities: 0, workouts: 0, others: 0, sets: 0, reps: 0, volumeKg: 0, rideSec: 0, goalSec: 0, strengthGoalSec: 0 };
 }
 
 /** Reps of a strength record: its summary's, else the done sets' (a summary an older app rewrote has none). */
@@ -466,6 +466,7 @@ function addToTotals(t, record, keys) {
   t.activities = keys.size;
   t.seconds += active;
   t.kcal += posNum(s.kcal) ?? 0;
+  t.distanceAll += posNum(s.distanceM) ?? 0;
   t.load += recordLoad(record)?.load ?? 0;
   const goal = goalSec(record);
   t.goalSec += goal;
@@ -486,6 +487,8 @@ function addToTotals(t, record, keys) {
     t.reps += repsOf(record);
     t.volumeKg += posNum(s.volumeKg) ?? 0;
     t.strengthGoalSec += goal;
+  } else {
+    t.others += 1;
   }
   return t;
 }
@@ -494,8 +497,10 @@ function addToTotals(t, record, keys) {
  * Totals of the non-demo records started in [from, to) (epoch ms; omit for no bound), every kind as PLAN §3.10 counts
  * it: seconds = active time (a ride's moving time, a workout's active time) and kcal of every kind; rides = rides,
  * distance in m, kj, tss, zoneSecs = rides' moving seconds per power zone, noZoneSecs = their moving seconds without
- * zone data, rideSec = rides' moving time; load of every kind (recordLoad); activities = every record (a session
- * once); workouts = counted workouts (≥ 3 done sets); sets, reps and volumeKg of strength records; goalSec =
+ * zone data, rideSec = rides' moving time; distanceAll = every kind's metres (4.0.1: a walk, a run, a treadmill too);
+ * load of every kind (recordLoad); activities = every record (a session
+ * once); workouts = counted workouts (≥ 3 done sets); others = what is neither a ride nor a strength workout (a walk, a
+ * run, a machine session); sets, reps and volumeKg of strength records; goalSec =
  * weekly-goal time (activity.goalSec) and strengthGoalSec its strength part (the Minutes-per-week chart's segment).
  * A list of rides only gives the 1.x numbers.
  * @param {object[]} rides every saved record, any kind
@@ -510,8 +515,8 @@ export function rideTotals(rides, { from = -Infinity, to = Infinity } = {}) {
 
 /**
  * Totals per ISO week, month or year (non-demo, every kind as rideTotals() counts it), oldest first: { start, key,
- * rides, seconds, distance, kcal, kj, tss, load, zoneSecs, noZoneSecs, activities, workouts, sets, reps, volumeKg,
- * rideSec, goalSec, strengthGoalSec }. With { now, count }: exactly `count` contiguous periods ending with the one
+ * rides, seconds, distance, distanceAll, kcal, kj, tss, load, zoneSecs, noZoneSecs, activities, workouts, others, sets,
+ * reps, volumeKg, rideSec, goalSec, strengthGoalSec }. With { now, count }: exactly `count` contiguous periods ending with the one
  * containing `now` (empty periods included); otherwise only periods that have records.
  * @param {object[]} rides every saved record, any kind
  * @param {'week'|'month'|'year'} [period='week']

@@ -141,8 +141,8 @@ keyboard, Back, a meal estimate by a stand-in for the AI, and both photo buttons
 Checked for 4.1 in the browser, on a page that stood in for the app 1.5.0: the barcode sheet with a barcode read, gone back,
 still fetching the scanner, not working, a wrong number and an unknown product; both photo buttons.
 
-**Not checked:** a barcode in front of the live camera or Google's scanner, a real photo, real AI answers, and Food inside
-the Android app.
+**Not checked:** a barcode in front of the live camera or Google's scanner, a real photo, real AI answers, and the
+sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then 1.4.0, on 13 December: good.)
 
 ## 7. Left for later
 

@@ -255,6 +255,7 @@ const PRECACHE = [
   './js/machine/machine-recorder.js',
   './js/ui/machine-format.js',
   './js/ui/machine-run.js',
+  './js/ui/machine-tabs.js',        // 4.0.1 the bike is one of the Machines (D63)
   './js/ui/views/machine.js',
   './js/ui/views/machine-detail.js',
   './js/core/combo.js',

@@ -989,14 +989,14 @@ typing) + `.num-stepper__btn` (+). Press-and-hold repeats at 4 / s after 500 ms.
 brand-soft fill + 2 px brand ring + filled radio. May reveal a nested `.field` when checked.
 
 ### 4.5 Rings (`.ring`, SVG)
-`<div class="ring ring--120" style="--p:.43">` containing `<svg class="ring__svg" viewBox="0 0 100 100">` with
+`<div class="ring ring--132" style="--p:.43">` containing `<svg class="ring__svg" viewBox="0 0 100 100">` with
 `<circle class="ring__track">` and `<circle class="ring__val">` (stroke `url(#g-ring)` — the sprite defines the
 `linearGradient id="g-ring"` with the two brand stops; round caps; starts at 12 o'clock; dash offset from `--p`),
 plus `.ring__center` (absolutely centred text). Sizes (outer px / stroke): `.ring--52` 52 / 6 · `.ring--64` 64 / 7 ·
-`.ring--120` 120 / 10 · `.ring--128` 128 / 10 · `.ring--132` 132 / 11. Track `--c-surface-3`. `.ring--done` → full
+`.ring--128` 128 / 10 · `.ring--132` 132 / 11. Track `--c-surface-3`. `.ring--done` → full
 ring + a check icon in the centre; values over 100 % keep the full ring (no second lap).
 ```html
-<div class="ring ring--120" style="--p:.43" role="img" aria-label="65 of 150 minutes this week">
+<div class="ring ring--132" style="--p:.43" role="img" aria-label="65 of 150 minutes this week">
   <svg class="ring__svg" viewBox="0 0 100 100" aria-hidden="true">
     <circle class="ring__track" cx="50" cy="50" r="45"/><circle class="ring__val" cx="50" cy="50" r="45"/></svg>
   <div class="ring__center"><b>65</b><span>of 150 min</span></div>
@@ -1223,8 +1223,7 @@ Heights: trend 66–92 (flex), lanes chart 220, ride chart 200, fitness 140, pow
 ### 4.10 Screen-specific blocks (full class names)
 **Home** — `.home` (page body) ·
 `.greet`, `.greet__date` (overline), `.greet__title` (27 / 800) ·
-`.week`, `.week--compact`, `.week__ring`, `.week__big` (21 / 800), `.week__sub` (13 px text-2) ·
-`.streak-line`, `.streak-line__ic` (34 px flame tile on rgb(255 138 76 / .16), icon #FF9A52) ·
+`.week`, `.week__ring` (Train's and Today's week cards, §7.64, §7.73; the Bike page's own went in 4.0.1) ·
 `.today`, `.today__head`, `.today__opt` (selected-goal button, surface-2, 1.5 px inset brand ring, radius 16),
 `.today__opt-ic` (42 px tile), `.today__opt-title` (16 / 700), `.today__opt-sub` (12.5 px text-2) + a `.chips` row ·
 `.install`, `.install__ic`, `.install__text`, `.install__close` (an `.icon-btn` with `i-close`, 48 × 48) ·
@@ -1492,10 +1491,9 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 └────────────────────────────────────────────────────┘
 [ tab bar ]
 ```
-- `.week` renders as `.week--compact` (ring 64, one line "65 of 150 min this week", the streak line as sub-text, no day
-  strip) whenever the viewport is less than 800 px tall **or** the bike is connecting, connected or asleep — so the
-  bike card (with the knob-level row and Start ride) stays above the fold (e.g. 64 + 96 + 150 + 330 + gaps = 676 px
-  of a 716 px home on a 780 px viewport).
+- 4.0.1 (D63, §7.73): no week card here any more (Today, Train and Progress show the week): the row of machines stands
+  under the top bar instead, and the bike card (with the knob-level row and Start ride) stays above the fold once the
+  bike is connected. Until 4.0 `.week` shrank to one line on a short screen for the same reason.
 - Landscape phone: rail + two columns (gap 16): left column scrolls (greeting, week, today, install), right column
   holds the bike card vertically centred (sticky).
 - Greeting: "Good morning" 05:00–11:59, "Good afternoon" 12:00–16:59, "Good evening" 17:00–21:59, "Hello" otherwise;
@@ -1541,7 +1539,7 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
 - `.bikecard__dev`: bike icon tile · "Your bike" / "Not connected yet" · pill "○ Not connected".
 - Primary "Find my bike" (bluetooth icon) → Chrome chooser (call `bike.connect()` synchronously in the tap).
 - `.bikecard__alt` (2 columns): `.btn--ghost` "HR strap" (heart) · `.btn--ghost` "Demo ride" (play).
-- `.bikecard__hint`: "Tip: pedal a few strokes to wake the console first." · `.btn--text` "Bike not listed?" (help sheet).
+- `.bikecard__hint` (`bike.tip`): "Tip: pedal a few strokes to wake the console first." · `.btn--text` "Bike not listed?" (help sheet).
 
 **Not connected, known bike**
 - Dev row: "Toputure TEB6" (`bike.lastName`) / "Last ride yesterday" (`fmtDayLabel`; "No rides yet") · pill
@@ -1634,6 +1632,8 @@ Good evening, Alex                     [DEMO]           ← .greet__title 27/800
   primary "Copy link" (toast "Link copied"); always ghost "Try the demo ride".
 
 #### 5.1.4 Week card (`.week`)
+4.0.1 (D63): the Bike page draws it no more. The numbers and the words below are `weekModel()`'s, which Train's and
+Today's week cards read (`js/ui/hub-cards.js`: ring, minutes of the goal, strength days, streak, day strip; §7.64).
 - `.ring--120`, `--p` = week minutes ÷ goal (non-demo rides' moving time, 2.0: plus workouts' work time, §7.38; ISO
   week Monday–Sunday, local time); centre "65"
   (34 / 700) over "of 150 min" (12 px text-2).
@@ -2392,6 +2392,11 @@ Portrait (`.page`; head "History" + ⋯ → "Back up everything" (2.0; 1.x "Back
   a history without a ride yet (no chips) shows the Workouts cells. TIME and KCAL are every listed kind's active time
   and calories; the trend compares that active time. A squeezed value wraps at its space ("1 h / 23 min", long labels)
   rather than run into the next cell.
+- 4.0.1 (D63): "Rides" is now **Machines** (the rides and the treadmill, rower and cross-trainer sessions; ACTIVITIES once it
+  holds one of those; "Bike" while the bike is the only machine), and KM adds up every listed kind — a walk, a run, a
+  treadmill too (a month of walks said "0.0") —, as the week headers and Monday's recap (§7.20) do. Those count what
+  they add up: a week with a walk, a run or a machine session reads "4 activities · 1 h 42 min · 21.0 km", one of rides
+  and strength workouts "2 rides · 1 workout · …" as before.
 - **Calendar**: a ride day keeps its gradient disc (`.has-ride`); a day with a workout (or another kind) draws a 6 px
   square under the number (`.has-workout`; in text-1, on-brand inside a ride's disc, the number bold on its own); both →
   both; only demo records → the dashed ring. A day's label counts each kind ("Thu 19 Nov · 1 ride · 1 workout", "1
@@ -2745,29 +2750,23 @@ While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
 ### 5.9 Onboarding (first launch overlay, `.onb`)
 Three steps; `.onb__dots` shows progress; at first launch the onboarding title takes focus for screen readers,
 without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
-(`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
-1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: activity
-   "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · apple
-   "Food, water, fasting, vitamins, weight and height" (4.0; before, "Goals and streaks that keep you going") · shield "No account
-   needed — everything stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
-   demo bike, `profileSkipped = true`).
-2. **A little about you** ("So calories, zones and power fit you. Change it any time in Settings."):
+(`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge). 4.0.1 (D63, §7.73): it is about
+the whole day and asks nothing about a bike — no "Try a demo ride", no "Connect bike", no "I don't have an exercise
+bike", no FTP (Settings › Bike rides; unset, the provisional FTP applies).
+1. **Welcome**: app icon (96 px) · "Momentum" · "Training and health, all in one place." (4.0.1; before, the tagline) ·
+   three `.onb__point`s: activity "Workouts at home, walks and runs outside, fitness machines" (4.0.1; 3.2 "…, your
+   bike") · apple "Food, water, fasting, vitamins, weight and height" (4.0) · shield "No account needed — everything
+   stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started", the only button.
+2. **A little about you** ("So calories and heart-rate zones fit you. Change it any time in Settings."):
    - Units `.seg` "Metric · kg, km" / "Imperial · lb, mi" (preset from the locale).
    - Weight `.num-stepper` (default 75 kg / 165 lb).
    - Age `.field` (numeric, optional, placeholder "e.g. 45"); once filled: "Estimated max heart rate: {n} bpm ·
      **I know mine**" — the link reveals a "Max heart rate" field (120–230).
-   - FTP — "the power you could hold for about an hour": `.choice` "I know my FTP" (reveals a W field, 50–600) /
-     `.choice` (default, checked) "Not sure — work it out for me" with sub "We'll suggest one after a ride with 20
-     solid minutes."
    - Primary "Continue".
 3. **Your weekly goal**: "How many minutes a week?" chips 60 · 90 · 150 (selected) · 200 · Custom (stepper sheet)
    with "150 minutes a week is the WHO recommendation for moderate activity." · install card (when
-   `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · the hint "Tip:
-   pedal a few strokes to wake the console first." (`bike.tip`, 13 px text-2) · primary "Connect bike" (the tap opens
-   the Chrome chooser; success or failure closes onboarding and lands on the Bike page, where the bike card shows the
-   result or the inline error of §5.1.3) · ghost "Later" and text button "I don't have an exercise bike" (both → Today,
-   4.0). Unsupported browser: primary replaced by the line "Open Momentum in Chrome on Android to connect your bike." +
-   ghost "Try a demo ride" (→ the Bike page).
+   `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · primary "Done"
+   (4.0.1) → Today.
 Validation: out-of-range values show the inline message "That looks high — check it?" / "That looks low — check it?"
 and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
 
@@ -3744,7 +3743,7 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
   bike").
 
 ### 7.16 Demo mode
-- Entry: home "Demo ride", onboarding "Try a demo ride", unsupported card, Settings › Bike & heart-rate strap › Demo
+- Entry: the Bike page's "Demo ride", unsupported card, Settings › Bike & heart-rate strap › Demo
   bike, Diagnostics.
   Starting the demo connects the simulated TEB6 (`SimulatedBike` profile `teb6`: cadence, cadence-derived speed,
   meaningless firmware power, intermittent grip heart rate, no resistance field, no control); from "Demo ride" the
@@ -4651,8 +4650,8 @@ the card's year.
    below, in `<figure class="chart" data-chart="months">`.
 5. `.dq` (`i-info`) `year.demo` when that year has demo rides.
 - **No non-demo ride at all** (the page opened by its address, or every ride deleted): `.empty` (`i-calendar`) with
-  `hist.empty.title` "No rides or workouts yet" / `year.empty` "Your year fills in as you ride.", the demo note when demo rides
-  exist, and the primary `hist.empty.start` "Start a ride" (→ `#/ride`).
+  `hist.empty.title` "No rides or workouts yet" / `year.empty` "Your year fills in as you train.", the demo note when demo rides
+  exist, and the primary `hist.empty.start` "Go to Train" (→ `#/workouts`; 4.0.1, "Start a ride" before).
 - A ride saved, deleted or recalculated reloads the page; a change of units redraws it. While a ride is active the
   router pins `#/ride` (§3.2), as for every page but Diagnostics. The numbers have no long-press explanation (they
   are totals, like the Totals table).
@@ -5341,7 +5340,7 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
   counts any activity.
 - **Time and calories** (History's month card and week header, Progress › Totals, Your year, the Monday recap): every
   kind — a workout's active time (each rest counted up to its plan + 1 minute) and its calories (always "est.").
-- **Rides only**: ride counts, distance, speed, power and the power curve, FTP and eFTP, the Records card and ride
+- **Rides only**: ride counts, distance (4.0.1: every kind's in the month card, the week headers and the Monday recap), speed, power and the power curve, FTP and eFTP, the Records card and ride
   personal bests, live bests and every "Ride 3 times" gate, the zone colours of Minutes per week, the monthly km
   challenge (its first month is the first ride's), race your past self, the rides, distance, time and longest-ride
   badges, the ride picture, TCX and CSV, Recalculate, Apply to earlier rides and the grip clean-up, the bike plans and
@@ -5353,7 +5352,7 @@ spent exercising in workouts, never the rests. This amends §7.14 (week, streaks
 - **History and the backup reminder**: every kind; a session (2.4) is one activity in the month card; the reminder
   counts workouts like rides (3 records, or one since the last backup). The Monday recap shows a week of workouts only
   too; with H10 its totals read as History's week header: "3 rides · 2 workouts · 3 h 10 min · 32.5 km · avg 142 bpm",
-  "1 workout · 30 min · avg 118 bpm" (a week of other time only: its time alone).
+  "1 workout · 30 min · avg 118 bpm"; with any other kind in the week "4 activities · …" (4.0.1).
 - **Demo records** never count anywhere. **A newer app's kind** counts only in time, calories, load and the activity
   count, and is never dropped from a backup (CONTRACT_CHANGES §6.1).
 - **The copy follows** (§9.2, §9.9, §9.6): "Day streak", "Longest streak"; the zero lines stay "Ride today to start a
@@ -5494,7 +5493,8 @@ Momentum speaks English, French (*tu*) and German (*du*). English (`js/i18n/en.j
 
 - **Choice:** Settings › General › Language, the first row: Phone language (…) · English · Français · Deutsch
   (`settings.language`: 'auto' | 'en' | 'fr' | 'de'; 'auto' = the phone's first language when French or German, else
-  English). Picking another language restarts the app in it; during a ride or a workout the row only says to finish
+  English). Picking another language restarts the app in it, once the choice is saved (4.0.1: the restart could overtake
+  the save, and the next start had forgotten the language); during a ride or a workout the row only says to finish
   first. The choice is mirrored in localStorage `momentum.lang`, so `<html lang>` and every string are right from the
   first paint.
 - **Loading:** `js/ui/strings.js` imports the dictionary before the router starts; a missing key, or a dictionary that
@@ -5936,11 +5936,12 @@ start page and the bike is one kind of workout among six.
   workout (with the bike) · Exercise (your own). ⋯ keeps Workout options, My equipment, your own exercises, How
   workouts count, Paste a link.
 - **The Bike page** (`#/ride` without a ride; Ride home until 2.18): top bar Back · Bike (a demo bike's badge), the
-  running session's card, the week card, the training plan's card and the coach pick (placed as before), Today's
-  ride, a "Bike workouts" row ("1 yours · 11 ready-made" → `?section=bike`) and the bike card at the bottom. The
+  running session's card, the week card (until 4.0.1, §7.73), the training plan's card and the coach pick (placed as
+  before), Today's ride, a "Bike workouts" row ("1 yours · 11 ready-made" → `?section=bike`) and the bike card at the bottom. The
   bike still connects by itself at launch, whatever page is open.
 - **Progress** (`views/history.js` on `#/progress`): title Progress, ⋯ backup and restore as before; the chips
-  All · Bike · Outside · Workouts (the kinds the history holds, once it holds two; `?type=rides|outdoor|workouts`);
+  All · Bike (4.0.1: Machines, with the treadmill, rower and cross-trainer sessions) · Outside · Workouts (the kinds the
+  history holds, once it holds two; `?type=rides|outdoor|workouts`);
   the top of the 2.x Progress page (the FTP suggestion, the weekly goal, the streaks: `progress.js`
   `mountProgressCards`); **More stats**, links to `#/stats?only=records` (Records and totals), `fitness` (Fitness and
   form: load, minutes per week, power curve, FTP), `heart` (Heart rate), `strength`, `challenges`, `#/badges` and
@@ -5995,7 +5996,7 @@ The rider's wish: outdoor workouts made like bike workouts.
 
 The five extras the rider took after 3.0's proposal (E2, E6, E7, E8, E12).
 
-- **Planned days (E2).** The week strips (Train's week card, the Bike page's, Progress's goal card) draw a day your
+- **Planned days (E2).** The week strips (Train's and Today's week card, Progress's goal card) draw a day your
   plans hold something on (`up-next.js` `plannedWeek()`: My plans' items that still stand, paused plans left out) with
   a dashed outline until it is done; today keeps its own ring.
 - **Do it again (E7).** On Train after the week card, the last three different things you did (`js/ui/do-again.js`
@@ -6007,11 +6008,11 @@ The five extras the rider took after 3.0's proposal (E2, E6, E7, E8, E12).
   `rs.<id>.name`): Warm-up, ride 45, full stretch · Ride 30, core, stretch · Walk 20 and core · Easy run and yoga (the
   Easy run 30 outdoor workout) · Full body and stretch; those with a bike part hidden without the bike. A sheet: ▶
   starts one at once; + copies it into your sessions and opens its page.
-- **Activities (E8).** Settings › General › Activities ("All", "None" or the ones on): Bike, Outside, Strength,
-  Stretch, Yoga, Pilates, each a switch (`settings.activities.<kind>`, true unless off; the bike's is also Bike &
-  heart-rate strap's). Off: the kind's tile leaves Train (a family with none left loses its heading), its chip a kind's
+- **Activities (E8).** Settings › General › Activities ("All", "None" or the ones on): Machines (4.0.1, §7.73: the bike
+  and the other machines, one switch for both), Outside, Strength, Stretch, Yoga, Pilates, each a switch
+  (`settings.activities.<kind>`, true unless off; Bike & heart-rate strap has one for the bike alone). Off: the kind's tile leaves Train (a family with none left loses its heading), its chip a kind's
   page, its chip Add part, and Do it again; Create keeps Workout while one body kind is on. History keeps everything.
-  The welcome screen's first point names every kind ("Workouts at home, walks and runs outside, your bike").
+  The welcome screen's first point names every kind (4.0.1: "Workouts at home, walks and runs outside, fitness machines").
 - **The families' colours (E12).** Cardio (the bike, outside) in the brand's colour, as rides always were; body
   (strength, stretch, yoga, Pilates) in blue (`--fam-cardio`, `--fam-body`, `[data-fam]`): Train's tiles, Do it again,
   a session's parts, History's rows (a ride's bike icon; a workout's kind icon: dumbbell, stretch, yoga, Pilates; an
@@ -6418,15 +6419,15 @@ or replaces it, as the rides.
 
 ### 7.69 Machines: treadmill, rower, cross-trainer (3.13, ARCHITECTURE §10 D55)
 
-After the bike, the rider wanted machines: a treadmill first, then a rower. Train's START has a **Machines** tile (the
-cardio family, `i-treadmill`; Settings › General › Activities switches it off like any kind) that opens **#/machine**,
-a page of its own without the tab bar (`views/machine.js`). One machine and one session at a time.
+After the bike, the rider wanted machines: a treadmill first, then a rower. **#/machine** is their page
+(`views/machine.js`); since 4.0.1 the bike is one of them (§7.73: one tile on Train, a row of machines at the top of both
+pages). One machine and one session at a time; the tab bar leaves during a session.
 
-**Start page.** Three type buttons, Treadmill · Rower · Cross-trainer (`aria-pressed`, kept per phone in
-`momentum.machineType`). The machine's card: its line — "Not connected. Switch the machine on, then tap Connect.",
+**Start page.** The row of machines (§7.73; until 4.0 three type buttons), the type kept per phone in
+`momentum.machineType`. The machine's card: its line — "Not connected. Switch the machine on, then tap Connect.",
 "Choose your treadmill in the list…", "Connecting…", "Connected: {name}", or what went wrong in words (Bluetooth off, no
 answer, another app holds it, or "{name} doesn't send treadmill data Momentum can read." with what it seems to be: "It
-looks like a rower: pick Rower above.", "…an exercise bike: connect it on the Bike page."); once connected, what the
+looks like a rower: pick Rower above.", "…an exercise bike: pick Bike above."); once connected, what the
 machine says now ("8.0 km/h · 1.5 %", "24 strokes/min · 150 W", "Belt not moving"); **Try the demo** (a demo machine of
 the type: no Bluetooth, but it speaks real FTMS bytes, so the whole path is the real one) or **Disconnect**; the
 heart-rate strap's row (without a strap, the machine's own heart rate counts). A treadmill adds the **Belt control**
@@ -6459,7 +6460,7 @@ when it was the demo ("Demo session: it doesn't count in your totals."); the num
 time, then average speed, average pace, max speed, incline avg / max and climb (treadmill), pace /500 m, stroke rate and
 strokes (rower) or step rate (cross-trainer), and for all power avg / max, heart rate avg / max, calories, total time;
 the splits with the fastest marked (500 m on a rower); the machine's name and "Belt control on · top speed 10.0 km/h";
-⋯ Rename and Delete (with Undo). History lists it under All and Workouts with its icon and its name ("Morning
+⋯ Rename and Delete (with Undo). Progress lists it under All and Machines (4.0.1) with its icon and its name ("Morning
 treadmill", "Evening row", a typed name wins), the calendar draws it as cardio, and its moving time counts toward the
 weekly goal as an outdoor activity's does; a demo session never counts.
 
@@ -6576,6 +6577,31 @@ changes a ride in progress (they apply when the screen is next drawn).
   week and Start, then as many lines as its height fits; a line whose time is over goes (the streak after the day it
   would break, Up next after its day, strength days after their week) until the app draws it again — dates in full,
   so they stay true. Android offers the widget's setup when it is placed and on a long press: it opens this sheet.
+
+### 7.73 The first start, and the bike as one of the Machines (4.0.1, ARCHITECTURE §10 D63)
+
+The rider, on 4.0: the app began with a bike, its scope is bigger now, so "Try a demo ride" has no place at the first
+start, and Bike and Machines should be one category.
+
+- **The first start** (§5.9) is about the whole day: what the app holds, units, weight, age, the weekly goal, then
+  Today. Nothing about a bike is asked; a bike, a treadmill or a strap is connected where it is used. Progress without a
+  record says "Go to Train" and no longer offers a demo ride either. The demos stay on the machines' own pages.
+- **One category, Machines** (`js/ui/machine-tabs.js`). Train's START has one **Machines** tile, the first, where it had
+  Bike and Machines; Today's All features likewise. It opens the machine shown last on this phone
+  (`localStorage` `momentum.machine`; its icon is on the tile), the bike at first. The bike's page (`#/ride`) and the
+  other machines' (`#/machine`) share their title, "Machines", and under it a row: **Bike · Treadmill · Rower ·
+  Cross-trainer** (the sub-tabs of Nutrition and Body). A tap switches at once; the new page takes the old one's place
+  in the history, so Back leaves Machines however often the rider switched. The machine shown is marked
+  (`aria-current="page"`); tapping it again goes to the top. The tab bar stays, Train marked, and leaves during a
+  session as on a ride. While a session waits for its bike part the row is not shown: there is nothing to switch to.
+- **The Bike page has no week card any more** (§5.1.4), so the bike card starts higher.
+- **Settings › General › Activities** has one switch, Machines, for `activities.bike` and `activities.machines`.
+  Settings › Bike & heart-rate strap › "I use an exercise bike" still switches the bike alone: the row then holds the
+  three others. Whoever had switched only Machines off before keeps the bike alone: the tile, the title and Progress's
+  chip say "Bike", and there is no row. Create keeps its Bike tile (bike workouts are the bike's).
+- **Progress** has one chip for them, Machines: the rides and the machine sessions, which were under Workouts. The
+  address keeps `?type=rides`. The month card, the week headers and Monday's recap add up the kilometres of everything
+  listed (`rideTotals().distanceAll`), not the rides' alone, and the line counts what it adds up: "4 activities".
 
 ### 7.74 The app reminds you itself, reads barcodes and takes photos (4.1, app 1.5.0, ARCHITECTURE §10 D64)
 
@@ -7092,7 +7118,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `hist.row.meta` | {clock} · {time} · {distance} |
 | `hist.row.sheet.rename` / `.tcx` / `.csv` / `.delete` | Rename / Export TCX / Export CSV / Delete |
 | `hist.dayRides` | Rides on {day} |
-| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` / `hist.empty.demo` | No rides or workouts yet / They'll show up here and stay on this phone. / Start a ride / Try a demo ride |
+| `hist.empty.title` / `hist.empty.body` / `hist.empty.start` | No rides or workouts yet / They'll show up here and stay on this phone. / Go to Train |
 | `hist.demoOnly` | Demo rides are listed but don't count toward your progress. |
 | `backup.saved` / `backup.file` | Backup saved to Downloads. / momentum-backup-{date}.json |
 | `restore.title` (`.one`) / `restore.merge` / `restore.replace` / `restore.replaceWarn` / `restore.go` | Restore {n} activities? (`.one`: Restore 1 activity?) / Merge / Replace / This deletes the rides and workouts on this phone first. / Restore |
@@ -7157,7 +7183,7 @@ plus a share of that reserve: Z2 60 % · Z3 70 % · Z4 80 % · Z5 90 %."
 | `year.chart.title` / `year.chart.readout` | Distance per month / {month} · {distance} · {rides} |
 | `year.chart.aria` | Distance per month in {year}, best month {month} with {distance} |
 | `year.chart.empty` | No distance recorded in {year}. |
-| `year.empty` / `year.demo` | Your year fills in as you ride. / Demo rides don't count toward your year. |
+| `year.empty` / `year.demo` | Your year fills in as you train. / Demo rides don't count toward your year. |
 
 ### 9.10 Settings
 Row titles, option labels and help texts are the strings of the §5.7 table; store them as `set.<group>.<row>`,
@@ -7220,16 +7246,17 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Food, water, fasting, vitamins, weight and height / No account needed — everything stays on this phone |
-| `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
-| `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
+| `onb.1.lead` | Training and health, all in one place. |
+| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, fitness machines / Food, water, fasting, vitamins, weight and height / No account needed — everything stays on this phone |
+| `onb.1.start` | Get started |
+| `onb.2.title` / `onb.2.lead` | A little about you / So calories and heart-rate zones fit you. Change it any time in Settings. |
 | `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
 | `onb.2.maxhrEst` / `onb.2.maxhrKnow` / `onb.2.maxhr` | Estimated max heart rate: {n} bpm · / I know mine / Max heart rate |
-| `onb.2.ftp` / `onb.2.ftpKnow` / `onb.2.ftpKnowSub` / `onb.2.ftpAuto` / `onb.2.ftpAutoSub` | FTP — the power you could hold for about an hour / I know my FTP / Enter it in watts / Not sure — work it out for me / We'll suggest one after a ride with 20 solid minutes. |
+| `onb.2.ftpKnowSub` | Enter it in watts |
 | `onb.2.continue` | Continue |
 | `onb.3.title` / `onb.3.lead` / `onb.3.who` / `onb.3.custom` | Your weekly goal / How many minutes a week? / 150 minutes a week is the WHO recommendation for moderate activity. / Custom |
 | `onb.3.install` / `onb.3.installBtn` | Install Momentum — opens full screen, works offline. / Install |
-| `onb.3.connect` / `onb.3.later` / `onb.3.unsupported` | Connect bike / Later / Open Momentum in Chrome on Android to connect your bike. |
+| `onb.3.done` | Done |
 
 ### 9.12 Install, update, recovery, data, errors
 
@@ -8358,7 +8385,6 @@ The summary also reuses the ride summary's lines where the words are the same: `
 | `ssum.sets.saved` | Sets updated |
 | `hist.type.aria` | Show |
 | `hist.type.all` | All |
-| `hist.type.rides` | Bike |
 | `hist.type.workouts` | Workouts |
 | `hist.type.outdoor` | Outside |
 | `hist.month.activities` | Activities |
@@ -8391,7 +8417,8 @@ The summary also reuses the ride summary's lines where the words are the same: `
 | `chart.aria.volumeMixed` | Minutes per week for {weeks} weeks, all activities, this week {minutes}[, strength {strength}] |
 
 `hist.week.totalsMixed` takes `{rides}` and `{workouts}` already counted (`unit.rides`, `hist.count.workouts`) and leaves
-out a zero; the Monday recap (§7.20) reads the same line. `hist.row.kind.*` begin a row's accessible name (a visually
+out a zero; with another kind in the week (4.0.1) `hist.count.activities` stands for both (`strings.totalsParts()`); the
+Monday recap (§7.20) reads the same line. `hist.row.kind.*` begin a row's accessible name (a visually
 hidden "Strength workout, "). `chart.readout.volumeMixed` and `chart.aria.volumeMixed` replace `chart.readout.volume` /
 `chart.aria.volume` once the chart's weeks hold another kind than rides (a rides-only chart reads as in 1.x).
 
@@ -8924,7 +8951,7 @@ Carte », « Revenir à ta position », « Fond de carte »), DE *du* („Zahlen
 
 ### 9.53 Train, the Bike page, Progress (3.0)
 Keys `tab.train`, `train.*`, `bikep.*` and `stats.*` (the 3.0 group at the end of `js/i18n/en.js`); `hist.type.outdoor`
-and the new `hist.type.rides` are §9.25's. The words are §7.59's. FR *tu* (« Entraînement », « Plans et défis »,
+is §9.25's (the rides' chip: `mach.title` or `bikep.title` since 4.0.1, §7.73). The words are §7.59's. FR *tu* (« Entraînement », « Plans et défis »,
 « Les tiennes », « Toutes prêtes »), DE *du* („Training“, „Pläne und Challenges“, „Deine“, „Fertige“).
 
 | Key | English |
@@ -9505,8 +9532,6 @@ row) keep §9.48's words. FR *tu* (« Tapis », « Rameur », « Elliptique », 
 | Key | English |
 |---|---|
 | `mach.title` | Machines |
-| `mach.lead` | Treadmill, rowing machine or cross-trainer: connect it over Bluetooth and Momentum records your session. |
-| `mach.type.label` | Machine |
 | `mach.type.treadmill` | Treadmill |
 | `mach.type.rower` | Rower |
 | `mach.type.crosstrainer` | Cross-trainer |
@@ -9534,7 +9559,7 @@ row) keep §9.48's words. FR *tu* (« Tapis », « Rameur », « Elliptique », 
 | `mach.err.found.treadmill` | It looks like a treadmill: pick Treadmill above. |
 | `mach.err.found.rower` | It looks like a rower: pick Rower above. |
 | `mach.err.found.crosstrainer` | It looks like a cross-trainer: pick Cross-trainer above. |
-| `mach.err.found.bike` | It looks like an exercise bike: connect it on the Bike page. |
+| `mach.err.found.bike` | It looks like an exercise bike: pick Bike above. |
 | `mach.err.btOff` | Bluetooth is off. Turn it on, then tap Connect. |
 | `mach.err.gatt` | Couldn't connect. Wake the machine (press a button on it) and make sure no other phone, watch or app is connected to it: it talks to one at a time. Then try again. |
 | `mach.err.timeout` | The machine didn't answer. Wake it, disconnect it from any other phone, watch or app, then try again. |

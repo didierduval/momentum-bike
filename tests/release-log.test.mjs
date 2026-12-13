@@ -27,7 +27,7 @@ test('the release log: newest first, this version on top, every line in every la
   assert.deepEqual(releaseKeys({ v: '2.3.1', lines: 2 }), ['rel.r231.1', 'rel.r231.2']);
 });
 
-test('without the bike: the setting, the same tabs (4.0 five), Today first, and the welcome button', () => {
+test('without the bike: the setting, the same tabs (4.0 five), Today first; the first start asks nothing about it', () => {
   assert.equal(mergeSettings({}).activities.bike, true, 'a bike unless switched off');
   assert.equal(mergeSettings({ activities: { bike: false } }).activities.bike, false);
   assert.equal(mergeSettings({ activities: { bike: 'no' } }).activities.bike, true);
@@ -37,7 +37,6 @@ test('without the bike: the setting, the same tabs (4.0 five), Today first, and 
   assert.equal(app.defaultRoute(off), '#/today');
   assert.equal(app.defaultRoute(null), '#/today', '4.0 (D61): Today is the start page with the bike too');
   assert.equal(app.usesBike(undefined), true);
-  assert.deepEqual(finishPatch({ profileDone: false, weeklyMinutes: 90, noBike: true }),
-    { onboarded: true, profileSkipped: true, goals: { weeklyMinutes: 90 }, activities: { bike: false } });
-  assert.equal(finishPatch({ profileDone: true }).activities, undefined);
+  assert.deepEqual(finishPatch({ profileDone: false, weeklyMinutes: 90 }),
+    { onboarded: true, profileSkipped: true, goals: { weeklyMinutes: 90 } }, '4.0.1 (D63): every kind stays on');
 });

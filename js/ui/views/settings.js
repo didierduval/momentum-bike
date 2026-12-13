@@ -92,14 +92,22 @@ export const HUB_PAGES = Object.freeze([
 ]);
 
 /**
- * 3.2 (E8): General › Activities' value — "All", "None", or the ones you do ("Bike, Outside, Strength").
+ * 4.0.1 (D63): the rows of Activities, in Train's order, with the settings.activities each one switches: the bike is one
+ * of the Machines ("I use an exercise bike" in Bike & heart-rate strap still switches it alone).
+ */
+export const ACTIVITY_ROWS = Object.freeze([['machines', ['bike', 'machines']],
+  ...ACTIVITY_KINDS.filter((k) => k !== 'bike' && k !== 'machines').map((k) => [k, [k]])]
+  .map(([id, kinds]) => Object.freeze({ id, kinds: Object.freeze(kinds) })));
+
+/**
+ * 3.2 (E8): General › Activities' value — "All", "None", or the ones you do ("Machines, Outside, Strength").
  * @param {object|null|undefined} activities settings.activities
  */
 export function activitiesValueText(activities) {
-  const on = ACTIVITY_KINDS.filter((k) => activities?.[k] !== false);
-  if (on.length === ACTIVITY_KINDS.length) return t('act.all');
+  const on = ACTIVITY_ROWS.filter((row) => row.kinds.some((k) => activities?.[k] !== false));
+  if (on.length === ACTIVITY_ROWS.length) return t('act.all');
   if (!on.length) return t('act.none');
-  return on.map((k) => t(`act.${k}`)).join(', ');
+  return on.map((row) => t(`act.${row.id}`)).join(', ');
 }
 
 /** The `?section=` keys of the eleven pages. */
@@ -1225,17 +1233,18 @@ function createSettings(root, ctx, params, deps) {
     });
   };
 
-  /** 3.2 (E8, D48): General › Activities — a switch per kind (the bike's is Bike & heart-rate strap's too). */
+  /** 3.2 (E8, D48): General › Activities — a switch per kind (4.0.1: Machines' switches the bike too, ACTIVITY_ROWS). */
   const openActivitiesSheet = () => {
-    const rows = ACTIVITY_KINDS.map((k) => {
-      const sw = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(activityOn(S(), k)),
-        'aria-label': t(`act.${k}`), dataset: { fk: `act-${k}` }, onClick: () => {
-          const on = !activityOn(S(), k);
+    const rows = ACTIVITY_ROWS.map(({ id, kinds }) => {
+      const isOn = () => kinds.some((k) => activityOn(S(), k));
+      const sw = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(isOn()),
+        'aria-label': t(`act.${id}`), dataset: { fk: `act-${id}` }, onClick: () => {
+          const on = !isOn();
           sw.setAttribute('aria-checked', String(on));
-          save({ activities: { [k]: on } });
+          save({ activities: Object.fromEntries(kinds.map((k) => [k, on])) });
         } }, h('span', { class: 'switch__thumb' }));
       const row = h('div', { class: 'list-row list-row--static' },
-        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(`act.${k}`))), sw);
+        h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t(`act.${id}`))), sw);
       row.addEventListener('click', (e) => { if (!sw.contains(e.target)) sw.click(); });
       return row;
     });

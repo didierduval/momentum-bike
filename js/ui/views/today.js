@@ -8,6 +8,7 @@
 import { clear, h, icon } from '../dom.js';
 import { t } from '../strings.js';
 import { FEATURE_GROUPS, featuresOf } from '../../core/feature-map.js';
+import { machinesPlace } from '../machine-tabs.js';   // 4.0.1 (D63)
 import { TODAY_TILES, todayTiles } from '../../core/health-settings.js';
 import { isMinor } from '../../core/health-age.js';
 import { createHubCards } from '../hub-cards.js';
@@ -105,7 +106,7 @@ class TodayView {
     if (this.dateEl.textContent !== date) this.dateEl.textContent = date;
     this.hub.tick();
     const groups = todayGroups(this.ctx, this.env);
-    const layout = JSON.stringify([groups, FEATURE_GROUPS.map((g) => featuresOf(g, this.ctx.settings).map((f) => f.id))]);
+    const layout = JSON.stringify([groups, FEATURE_GROUPS.map((g) => this.places(g))]);
     if (layout !== this.layout) {
       this.layout = layout;
       this.draw(groups);
@@ -135,19 +136,25 @@ class TodayView {
       made.length > 0 && h('div', { class: 'dtiles' }, made));
   }
 
+  /** A group's places as All features shows them (4.0.1: Machines opens the machine shown last, with its icon). */
+  places(group) {
+    return featuresOf(group, this.ctx.settings).filter((f) => f.id !== 'coach' || !isMinor(this.ctx.settings, this.env.now))
+      .map((f) => ({ id: f.id, icon: f.icon, href: f.href, name: t(f.label),
+        ...(f.id === 'machines' ? machinesPlace(this.ctx.settings) : null) }));
+  }
+
   /** All features: every place of the app the rider uses, by group. */
   launcher() {
-    const now = this.env.now;
     return h('section', { class: 'dayp__group launch', 'aria-labelledby': 'today-all' },
       h('h2', { class: 'overline dayp__title', id: 'today-all' }, t('today.all')),
       h('div', { class: 'card launch__card' }, FEATURE_GROUPS.map((g) => {
-        const places = featuresOf(g, this.ctx.settings).filter((f) => f.id !== 'coach' || !isMinor(this.ctx.settings, now));
+        const places = this.places(g);
         return places.length > 0 && h('div', { class: 'launch__group', role: 'group', 'aria-label': t(`today.group.${g}`) },
           h('p', { class: 'launch__name', 'aria-hidden': 'true' }, t(`today.group.${g}`)),
           h('div', { class: 'launch__grid' }, places.map((f) => h('a', { class: ['launch__item', `fam-${f.id}`], href: f.href,
             dataset: { fk: `go-${f.id}` } },
           h('span', { class: 'launch__ic', 'aria-hidden': 'true' }, icon(f.icon)),
-          h('span', { class: 'launch__label' }, t(f.label))))));
+          h('span', { class: 'launch__label' }, f.name)))));
       })));
   }
 

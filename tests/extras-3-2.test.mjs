@@ -100,8 +100,13 @@ test('Activities: every kind on unless switched off; a partial change keeps the 
   assert.equal(activityOn(null, 'yoga'), true);
   assert.equal(activitiesValueText(mergeSettings({}).activities), 'All');
   assert.equal(activitiesValueText(Object.fromEntries(ACTIVITY_KINDS.map((k) => [k, false]))), 'None');
-  assert.equal(activitiesValueText({ ...mergeSettings({}).activities, bike: false, strength: false, stretch: false,
-    pilates: false }), 'Outside, Machines, Yoga');
+  // 4.0.1 (D63): the bike and the machines are one row, on while either is
+  const some = { ...mergeSettings({}).activities, strength: false, stretch: false, pilates: false };
+  for (const machines of [{}, { bike: false }, { machines: false }]) {
+    assert.equal(activitiesValueText({ ...some, ...machines }), 'Machines, Outside, Yoga');
+  }
+  assert.equal(activitiesValueText({ ...some, bike: false, machines: false }), 'Outside, Yoga');
+  assert.equal(activitiesValueText({ ...mergeSettings({}).activities, bike: false }), 'All', 'every row is on');
 });
 
 test('the families: an outdoor day is a disc like a ride, a workout\'s square; row icons by kind and family', () => {

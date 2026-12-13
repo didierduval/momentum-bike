@@ -262,7 +262,6 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 .hub-cards { display: contents; }
 .hub-slot:empty { display: none; }
 .hub-week { gap: 10px 14px; padding-block: 14px; }
-.hub-week .week__big { font-size: 17px; font-weight: var(--fw-bold); }
 .hub-week .ring__center b { font-size: 16px; }
 .hub-week__streak { color: var(--c-text-2); }
 .hub-new { display: flex; flex-wrap: wrap; gap: 8px; }

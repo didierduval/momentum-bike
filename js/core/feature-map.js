@@ -22,9 +22,11 @@ const on = (kind) => (settings) => activityOn(settings, kind);
 
 /** @type {readonly Feature[]} */
 export const FEATURES = Object.freeze([
-  { id: 'bike', group: 'move', icon: 'bike', label: 'train.kind.bike', href: '#/ride', shown: on('bike') },
+  // 4.0.1 (D63): the bike, the treadmill, the rower and the cross-trainer are one place; it opens the machine shown last
+  // (../ui/machine-tabs.js), the bike at first
+  { id: 'machines', group: 'move', icon: 'bike', label: 'train.kind.machines', href: '#/ride',
+    shown: (settings) => activityOn(settings, 'bike') || activityOn(settings, 'machines') },
   { id: 'outdoor', group: 'move', icon: 'route', label: 'train.kind.outdoor', href: '#/outdoor', shown: on('outdoor') },
-  { id: 'machines', group: 'move', icon: 'treadmill', label: 'train.kind.machines', href: '#/machine', shown: on('machines') },
   { id: 'strength', group: 'move', icon: 'dumbbell', label: 'today.feat.strength', href: '#/workouts?section=strength', shown: on('strength') },
   { id: 'stretch', group: 'move', icon: 'stretch', label: 'train.kind.stretch', href: '#/workouts?section=stretch', shown: on('stretch') },
   { id: 'yoga', group: 'move', icon: 'yoga', label: 'train.kind.yoga', href: '#/workouts?section=yoga', shown: on('yoga') },

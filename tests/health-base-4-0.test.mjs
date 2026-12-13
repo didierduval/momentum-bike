@@ -374,6 +374,10 @@ test('three taps at most: from any page the tab bar, a tab\'s sub-tabs, Today\'s
     assert.ok(tabs.includes(tab), `${f.id} belongs to a tab`);
     reach(f.href, taps.get(tab) + 1);   // tab › sub-tab
   }
+  // 4.0.1 (D63): the row of machines leads from the bike to the treadmill, the rower and the cross-trainer
+  assert.deepEqual(['#/ride', '#/machine'].map((href) => [app.parseRoute(href).unknown, app.tabFor(app.parseRoute(href).route)]),
+    [[false, '#/workouts'], [false, '#/workouts']]);
+  assert.ok(taps.get(featureById('machines').href) + 1 <= 3);
   for (const f of FEATURES) {
     const r = app.parseRoute(f.href);
     assert.equal(r.unknown, false, f.href);
@@ -411,7 +415,11 @@ test('what the rider switched off in Activities leaves All features; the tracker
   assert.equal(all.length, FEATURES.length);
   const lean = mergeSettings({ activities: { bike: false, machines: false, yoga: false } });
   const move = featuresOf('move', lean).map((f) => f.id);
-  for (const id of ['bike', 'machines', 'yoga']) assert.equal(move.includes(id), false, id);
+  for (const id of ['machines', 'yoga']) assert.equal(move.includes(id), false, id);
+  for (const one of ['bike', 'machines']) {   // 4.0.1 (D63): one place, there while either is on
+    assert.ok(featuresOf('move', mergeSettings({ activities: { [one]: false } })).some((f) => f.id === 'machines'), one);
+  }
+  assert.equal(featureById('bike'), null);
   assert.deepEqual(featuresOf('eat', lean).map((f) => f.id), ['food', 'water', 'fasting', 'supplements']);
 });
 
