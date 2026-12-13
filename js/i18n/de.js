@@ -5021,6 +5021,7 @@ export const STRINGS = Object.freeze({
   'today.feat.history': 'Verlauf',
   'today.feat.challenges': 'Challenges',
   'today.feat.coach': 'KI-Coach',
+  'today.feat.settings': 'Einstel\u00ADlungen',   // where it may break: four places a row on a narrow phone
   'today.feat.account': 'Konto',
   'today.water.add': '{ml} ml Wasser eintragen',
   'today.water.added': '{ml} ml eingetragen',
@@ -5366,7 +5367,7 @@ export const STRINGS = Object.freeze({
   'fast.forgot.go': 'Zeit wählen',
   'fast.forgot.lead': 'Dieser Timer begann {when} und läuft seit {time}. Wann hast du wieder gegessen?',
   'fast.forgot.still': 'Wirklich so lange nichts gegessen? Iss jetzt bitte etwas und sprich mit einer Ärztin oder einem Arzt, bevor du so lange fastest.',
-  'fast.add': 'Früheres Fasten eintragen',
+  'fast.add': 'Fasten nachtragen',
   'fast.edit': 'Fasten ändern',
   'fast.edit.start': 'Beginn ändern',
   'fast.delete': 'Löschen',

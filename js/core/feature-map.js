@@ -40,7 +40,7 @@ export const FEATURES = Object.freeze([
   { id: 'badges', group: 'insight', icon: 'medal', label: 'badge.title', href: '#/badges' },
   { id: 'challenges', group: 'insight', icon: 'trophy', label: 'today.feat.challenges', href: '#/stats?only=challenges' },
   { id: 'coach', group: 'insight', icon: 'sparkle', label: 'today.feat.coach', href: '#/coach' },
-  { id: 'settings', group: 'app', icon: 'settings', label: 'set.title', href: '#/settings' },
+  { id: 'settings', group: 'app', icon: 'settings', label: 'today.feat.settings', href: '#/settings' },
   { id: 'account', group: 'app', icon: 'cloud', label: 'today.feat.account', href: '#/settings?section=account' },
 ].map(Object.freeze));
 

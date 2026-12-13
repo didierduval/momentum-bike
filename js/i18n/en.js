@@ -5024,6 +5024,7 @@ export const STRINGS = Object.freeze({
   'today.feat.history': 'History',
   'today.feat.challenges': 'Challenges',
   'today.feat.coach': 'AI coach',
+  'today.feat.settings': 'Settings',
   'today.feat.account': 'Account',
   'today.water.add': 'Add {ml} ml of water',
   'today.water.added': '{ml} ml added',
