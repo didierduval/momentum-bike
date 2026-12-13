@@ -4884,6 +4884,7 @@ export const STRINGS = Object.freeze({
   'wgt.remind.title': 'Weigh-in reminder',
   'wgt.remind.help': 'Your calendar reminds you to weigh in.',
   'wgt.remind.lead': 'Same days, same time, same scale: that is how weigh-ins compare best. Pick the days and the time.',
+  'wgt.remind.lead.app': 'Same days, same time, same scale: that is how weigh-ins compare best. This phone reminds you, even with Momentum closed. Once you have weighed in, it stays quiet for that day.',
   'wgt.remind.event': 'Weigh-in · Momentum',
   'wgt.remind.alarm': 'Time to weigh in',
   'wgt.remind.file': 'momentum-weigh-in.ics',
@@ -5071,6 +5072,7 @@ export const STRINGS = Object.freeze({
   'rel.r400.3': 'New: an AI coach that answers questions about your day and reads a meal from a photo, with your own Claude or Gemini key.',
   'rel.r410.1': 'In the Android app (1.5.0): Momentum reminds you itself, even when it’s closed — to drink, to take your vitamins, when a fast reaches its goal and when the next one starts. Switch it on under Reminders on each of these pages.',
   'rel.r410.2': 'Also in the app: scan a food’s barcode, and take the photo of a meal or a label for the AI.',
+  'rel.r420.1': 'In the Android app (1.5.0): Momentum also reminds you itself to weigh in (Weight › Weigh-in reminder) and, every 3 months, to measure who is growing (Height › Remind me every 3 months).',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5716,7 +5718,10 @@ export const STRINGS = Object.freeze({
   'height.remind.title': 'Remind me every 3 months',
   'height.remind.sub': 'A new measurement every 3 months is enough',
   'height.remind.lead': 'Every 3 months is enough to see someone grow. Your calendar repeats it from the first day.',
+  'height.remind.lead.app': 'Every 3 months is enough to see someone grow. This phone reminds you from the first day on, even with Momentum closed. When everyone was measured in the month before, it waits for the next time.',
   'height.remind.first': 'First day',
+  'height.remind.next': 'On this phone: {when}',
+  'height.remind.alarm': 'Time to measure the height again',
   'height.remind.event': 'Measure the height · Momentum',
   'height.remind.file': 'momentum-height.ics',
   'height.note.growing': 'Between 2 years and puberty, children grow about {v} a year, then faster for a while: the spurt comes about 2 years earlier in girls than in boys.',

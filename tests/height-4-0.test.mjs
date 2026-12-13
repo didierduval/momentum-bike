@@ -142,7 +142,7 @@ test('a person and a height: checked, older entries stay valid, a parent\'s heig
 
 test('settings: safe defaults, ids and parents\' heights checked, part of the app\'s settings', () => {
   assert.deepEqual(validateHeightSettings(null), { ...HEIGHT_DEFAULTS });
-  assert.deepEqual(validateHeightSettings({ person: 'p1', motherCm: 165.04, fatherCm: 'x' }), { person: 'p1', motherCm: 165, fatherCm: null, kept: null });
+  assert.deepEqual(validateHeightSettings({ person: 'p1', motherCm: 165.04, fatherCm: 'x' }), { person: 'p1', motherCm: 165, fatherCm: null, kept: null, remind: null });
   assert.deepEqual(validateHeightSettings({ kept: { cm: 171.04, set: 'yes' } }).kept, { cm: 171, set: false });
   for (const kept of [{ cm: 900, set: true }, { set: true }, 'x', []]) assert.equal(validateHeightSettings({ kept }).kept, null);
   assert.equal(validateHeightSettings({ person: 'x'.repeat(41) }).person, null);

@@ -1,24 +1,31 @@
 // The trackers' reminders that the phone posts itself, with Momentum closed (4.1, app 1.5.0; ARCHITECTURE §11.7,
-// docs/health/README.md §7): water, vitamins, the end of a fast and the start of the next one, each kept in the app under
-// its name. In the Android app only; Chrome hands the same times to a calendar (tracker-reminders.js). Which ones are on
-// is this phone's own business: the app remembers it and nothing of it syncs. When they ring follows the trackers'
-// settings and logs, so a change there sends the reminder again (phone-extras.js calls refresh). What is done does not
-// ring: no water once the day's goal is reached, no vitamins already taken or skipped, no start of a fast while one runs.
+// docs/health/README.md §7): water, vitamins, the end of a fast and the start of the next one; 4.2: the weigh-in and the
+// height every 3 months. Each is kept in the app under its name. In the Android app only; Chrome hands the same times to
+// a calendar (tracker-reminders.js). Which ones are on is this phone's own business: the app remembers it and nothing of
+// it syncs. When they ring follows the trackers' settings and logs, so a change there sends the reminder again
+// (phone-extras.js calls refresh). What is done does not ring: no water once the day's goal is reached, no vitamins
+// already taken or skipped, no start of a fast while one runs, no weigh-in twice a day.
 
 import { t } from './strings.js';
 import { dayKey, keyStart, ofDay, shiftDay } from '../core/day.js';
 import { fastingNow } from '../core/fasting.js';
 import { isMinor } from '../core/health-age.js';
+import { nextRemindAt } from '../core/height.js';
 import { DAY_PARTS, dosesOn, reminderSlots } from '../core/supplements.js';
 import { dayCodes } from '../core/tracker-calendar.js';
 import { goalReached, remindTimes, totalMl, waterGoal, workoutSecByDay } from '../core/water.js';
+import { latestWeighIn } from '../core/weight.js';
 import { fastReminders, planName } from './fasting-sheets.js';
 
 /** A burst of changes (a synced log, a time being typed) sends a reminder once. */
 export const SEND_DELAY_MS = 400;
 
-/** Each reminder's logs: until they are read nobody knows when it rings, so it stays as the app has it. */
-const LOGS = Object.freeze({ water: ['water'], supplements: ['supplements', 'doses'], 'fast-end': ['fasts'], 'fast-start': ['fasts'] });
+/**
+ * Each reminder's logs (ctx.health): until they are read nobody knows when it rings, so it stays as the app has it. The
+ * weigh-in's days and time are settings; its log (ctx.weights) only says whether today's is done.
+ */
+const LOGS = Object.freeze({ water: ['water'], supplements: ['supplements', 'doses'], 'fast-end': ['fasts'], 'fast-start': ['fasts'],
+  'weigh-in': [], height: ['people', 'heights'] });
 export const PHONE_REMINDERS = Object.freeze(Object.keys(LOGS));
 
 const nextMidnight = (now) => keyStart(shiftDay(dayKey(now), 1));
@@ -57,11 +64,25 @@ const BUILD = {
     return { channel: t('fast.remind.start'), title, hash: '#/fasting?start=1',
       slots: [{ time, days, until: null, quiet: st.run ? st.goalAt : 0 }] };
   },
+  /** 4.2: the weight page's days and time (no day: the rider stopped it), quiet until tomorrow after a weigh-in today. */
+  'weigh-in'({ settings, weights }, { now }) {
+    const { days, time } = settings.goals.weighIn;
+    if (!days.length) return null;
+    const done = dayKey(latestWeighIn(weights?.get?.())?.at) === dayKey(now);
+    return { channel: t('today.feat.weight'), title: t('wgt.remind.alarm'), hash: '#/weight',
+      slots: [{ time, days, until: null, quiet: done ? nextMidnight(now) : 0 }] };
+  },
+  /** 4.2: every 3 months for everyone who grows, with no name; the page works out the next time after each. */
+  height({ settings, health }, { now }) {
+    if (!settings.health.height.remind) return null;
+    return { channel: t('today.feat.height'), title: t('height.remind.alarm'), hash: '#/height',
+      at: nextRemindAt(settings, health.people.entries(), health.heights.entries(), now) };
+  },
 };
 
 /**
  * One reminder as the app keeps it (remind.put without its switches); null: the rider stopped it.
- * @param {string} name a PHONE_REMINDERS name @param {{ settings: object, health: object }} ctx
+ * @param {string} name a PHONE_REMINDERS name @param {{ settings: object, health: object, weights?: object }} ctx
  * @param {{ now: number, sec?: number }} day sec: today's active time in workouts (water's goal)
  */
 export function phoneReminder(name, ctx, { now, sec = 0 }) {

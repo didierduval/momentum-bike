@@ -4881,6 +4881,7 @@ export const STRINGS = Object.freeze({
   'wgt.remind.title': 'Rappel de pesée',
   'wgt.remind.help': 'Ton agenda te rappelle de te peser.',
   'wgt.remind.lead': 'Mêmes jours, même heure, même balance : c’est ainsi que les pesées se comparent le mieux. Choisis les jours et l’heure.',
+  'wgt.remind.lead.app': 'Mêmes jours, même heure, même balance : c’est ainsi que les pesées se comparent le mieux. Ce téléphone te prévient, même quand Momentum est fermé. Une fois la pesée faite, il ne sonne plus ce jour-là.',
   'wgt.remind.event': 'Pesée · Momentum',
   'wgt.remind.alarm': 'C’est l’heure de la pesée',
   'wgt.remind.file': 'momentum-pesee.ics',
@@ -5068,6 +5069,7 @@ export const STRINGS = Object.freeze({
   'rel.r400.3': 'Nouveau : un coach IA qui répond à tes questions sur ta journée et lit un repas sur une photo, avec ta propre clé Claude ou Gemini.',
   'rel.r410.1': 'Dans l’appli Android (1.5.0) : Momentum te prévient tout seul, même quand il est fermé — pour boire, pour tes vitamines, quand un jeûne atteint son objectif et quand le prochain commence. À activer sous Rappels, sur chacune de ces pages.',
   'rel.r410.2': 'Dans l’appli aussi : scanne le code-barres d’un aliment, et prends la photo d’un repas ou d’une étiquette pour l’IA.',
+  'rel.r420.1': 'Dans l’appli Android (1.5.0) : Momentum te rappelle aussi lui-même de te peser (Poids › Rappel de pesée) et, tous les 3 mois, de mesurer qui grandit (Taille › Me le rappeler tous les 3 mois).',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5713,7 +5715,10 @@ export const STRINGS = Object.freeze({
   'height.remind.title': 'Me le rappeler tous les 3 mois',
   'height.remind.sub': 'Une nouvelle mesure tous les 3 mois suffit',
   'height.remind.lead': 'Tous les 3 mois, c’est assez pour voir quelqu’un grandir. Ton calendrier le répète à partir du premier jour.',
+  'height.remind.lead.app': 'Tous les 3 mois, c’est assez pour voir quelqu’un grandir. Ce téléphone te prévient à partir du premier jour, même quand Momentum est fermé. Si tout le monde a été mesuré dans le mois d’avant, il attend la fois suivante.',
   'height.remind.first': 'Premier jour',
+  'height.remind.next': 'Sur ce téléphone : {when}',
+  'height.remind.alarm': 'C’est le moment de mesurer la taille',
   'height.remind.event': 'Mesurer la taille · Momentum',
   'height.remind.file': 'momentum-taille.ics',
   'height.note.growing': 'Entre 2 ans et la puberté, les enfants grandissent d’environ {v} par an, puis plus vite pendant un moment : la poussée vient environ 2 ans plus tôt chez les filles que chez les garçons.',

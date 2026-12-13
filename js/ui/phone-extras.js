@@ -128,7 +128,7 @@ export function startPhoneExtras(ctx, bridge) {
     syncReminders();
     remindAgain();
   });
-  for (const log of ['water', 'supplements', 'doses', 'fasts']) ev.on(log, remindAgain);
+  for (const log of ['water', 'supplements', 'doses', 'fasts', 'weights', 'people', 'heights']) ev.on(log, remindAgain);
   ev.on('library', drawWidget);   // 3.15: a plan changed, so may the widget's Up next
 
   health.check().then(() => weighIns?.pull());   // other apps' weigh-ins (a scale's) come into the log

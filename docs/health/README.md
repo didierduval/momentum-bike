@@ -121,14 +121,14 @@ the AI found for the rider to check and confirm — nothing is saved from an AI 
 ## 7. Reminders
 
 A page cannot remind when it is closed. So Chrome offers a tracker's times as calendar events, the way the weigh-in does, and
-the Android app (1.5.0, 4.1) posts them itself. `openTrackerReminders()` (`js/ui/tracker-reminders.js`,
+the Android app (1.5.0, 4.1; the weigh-in and the height since 4.2) posts them itself. `openTrackerReminders()` (`js/ui/tracker-reminders.js`,
 `js/core/tracker-calendar.js`) is one sheet for any tracker: in the app its switch comes first, and the calendar is there
 while it is off. An app before 1.5.0 has the calendar only. Neither an event nor a notification names what is taken.
 
 What the app says, when it rings and which page a tap opens is worked out in `js/ui/phone-reminders.js`, and nothing rings for
 what is done already. A tracker that wants a reminder adds it there, with the logs it follows, and passes `phone: { name, lead }`
-to the sheet (or puts `phoneSwitches()` into its own, as Fasting does): the app itself needs no change. The rules and the
-alarms: docs/ARCHITECTURE.md §10 D64 and §11.7.
+to the sheet (or puts `phoneSwitches()` into its own, as Fasting, the weigh-in and the height do): the app itself needs no
+change. The rules and the alarms: docs/ARCHITECTURE.md §10 D64, D65 and §11.7.
 
 ## 8. Rules of the house
 

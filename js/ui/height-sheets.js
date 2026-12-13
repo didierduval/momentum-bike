@@ -1,18 +1,21 @@
 // The height tracker's words and sheets (4.0, docs/health/height.md): a height in the rider's unit (cm with a tenth, or feet
 // and inches with a tenth), its change, an age in words; the sheets to add or change a height, a person (or the rider's
-// own date of birth and sex), the parents' heights, and the 3-month reminder as a calendar event. The log keeps cm.
+// own date of birth and sex), the parents' heights, and the 3-month reminder: a calendar event, or (4.2) the Android app's
+// own. The log keeps cm.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
-import { DASH, DATE_LOCALE, decimal, fmtDate, fmtSigned, isNum } from '../core/format.js';
-import { HEIGHT_LIMITS, ME, PEOPLE_MAX, ageParts, farFromProfile, heightsOf, isGrowing, nextMeasureDay, oddHeight,
+import { DASH, DATE_LOCALE, decimal, fmtClock, fmtDate, fmtSigned, isNum } from '../core/format.js';
+import { HEIGHT_LIMITS, ME, PEOPLE_MAX, ageParts, farFromProfile, heightsOf, isGrowing, nextMeasureDay, nextRemindAt, oddHeight,
   personOf } from '../core/height.js';
+import { dayKey } from '../core/day.js';
 import { PARENT_CM } from '../core/height-settings.js';
 import { LIMITS, knownHeight, parseIsoDate } from '../core/settings.js';
 import { ICS_MIME, appUrl, entryEvent, googleEventUrl, icsEvents } from '../core/calendar.js';
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
-import { putWithUndo, saveFailed, whenField } from './tracker-parts.js';
+import { dayName, putWithUndo, saveFailed, whenField } from './tracker-parts.js';
 import { downloadFile } from './reminders.js';
+import { phoneSwitches } from './tracker-reminders.js';
 import { CM_PER_IN, birthRange, isoDay, lenUnit, rangeGuard } from './weight-sheets.js';
 
 const DAY = 86_400_000;
@@ -378,14 +381,31 @@ export function reminderEvent(day, time) {
   return ev ? { ev, texts: (href) => ({ title: t('height.remind.event'), details: t('remind.event.details', { url: appUrl(href) }) }) } : null;
 }
 
-/** "Every 3 months" as a calendar event: the first day and the time, then Google Calendar or an .ics file. */
+/** When this phone's own reminder rings next (4.2), or null: it is off here, or nobody is followed. @param {object} ctx */
+const nextHere = (ctx, now) => (ctx.phone?.reminders?.on('height')
+  ? nextRemindAt(ctx.settings, ctx.health.people.entries(), ctx.health.heights.entries(), now) : null);
+
+/** The reminder row's second line: that this phone does it, and when next, or why every 3 months. @param {object} ctx */
+export function heightRemindText(ctx, now) {
+  const at = nextHere(ctx, now);
+  return at === null ? t('height.remind.sub') : t('height.remind.next', { when: t('wgt.when', { day: dayName(dayKey(at), now), time: fmtClock(at) }) });
+}
+
+/**
+ * "Every 3 months": the first day and the time, then Google Calendar or an .ics file; 4.2: in the Android app (from 1.5.0) a
+ * switch, and the calendar while it is off. Nothing but the phone's own is kept (settings.health.height.remind).
+ */
 export function openHeightReminder(ctx, { last = null, now = Date.now(), download = downloadFile } = {}) {
   const ids = [uid('rday'), uid('rtime')];
-  const day = h('input', { class: 'input', id: ids[0], type: 'date', value: nextMeasureDay(last, now), min: isoDay(now),
-    dataset: { fk: 'height-remind-day' } });
-  const time = h('input', { class: 'input', id: ids[1], type: 'time', value: '09:00', dataset: { fk: 'height-remind-time' } });
+  const next = nextHere(ctx, now);
+  const day = h('input', { class: 'input', id: ids[0], type: 'date', value: next === null ? nextMeasureDay(last, now) : isoDay(next),
+    min: isoDay(now), dataset: { fk: 'height-remind-day' } });
+  const time = h('input', { class: 'input', id: ids[1], type: 'time', value: ctx.settings.health.height.remind?.time ?? '09:00',
+    dataset: { fk: 'height-remind-time' } });
   const href = globalThis.location?.href;
   let close = null;
+  const here = phoneSwitches(ctx, [{ name: 'height', label: t('remind.here'),
+    keep: (on) => saveOwn(ctx, { remind: on ? { day: day.value, time: time.value } : null }) }], () => sync());
   const google = primary(t('remind.google'), 'height-remind-google', () => {
     const r = reminderEvent(day.value, time.value);
     const url = r && googleEventUrl(r.ev, r.texts(href));
@@ -402,18 +422,27 @@ export function openHeightReminder(ctx, { last = null, now = Date.now(), downloa
     close?.();
     ctx.ui.toast(t('remind.saved'));
   } }, icon('download'), t('remind.ics'));
+  const calendar = here && h('div', { class: 'trk-cal' }, google, file);
+  if (here) google.className = 'btn btn--ghost';
   const sync = () => {
-    const off = !reminderEvent(day.value, time.value);
-    google.disabled = off;
-    file.disabled = off;
+    const ok = Boolean(reminderEvent(day.value, time.value));
+    google.disabled = !ok;
+    file.disabled = !ok;
+    if (!here) return;
+    here.allow(ok);
+    calendar.hidden = here.any();
   };
-  for (const el of [day, time]) el.addEventListener('input', sync);
+  const changed = () => {
+    sync();
+    if (here?.any() && !google.disabled) saveOwn(ctx, { remind: { day: day.value, time: time.value } });   // it moves with them
+  };
+  for (const el of [day, time]) el.addEventListener('input', changed);
   sync();
-  close = ctx.ui.sheet(h('div', { class: 'weigh-sheet' }, h('p', { class: 'sheet__lead' }, t('height.remind.lead')),
+  close = ctx.ui.sheet(h('div', { class: 'weigh-sheet' }, h('p', { class: 'sheet__lead' }, t(here ? 'height.remind.lead.app' : 'height.remind.lead')),
     h('div', { class: 'weigh-sheet__when' },
       h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids[0] }, t('height.remind.first')), day),
       h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids[1] }, t('remind.time')), time)),
-    h('p', { class: 'dq' }, icon('info'), h('span', null, t('remind.note')))),
-  { title: t('height.remind.title'), actions: [google, file] });
+    here ? [here.el, calendar] : h('p', { class: 'dq' }, icon('info'), h('span', null, t('trk.remind.calendar')))),
+  { title: t('height.remind.title'), ...(here ? {} : { actions: [google, file] }) });
   return close;
 }

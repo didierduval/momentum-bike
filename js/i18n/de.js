@@ -4881,6 +4881,7 @@ export const STRINGS = Object.freeze({
   'wgt.remind.title': 'Wiege-Erinnerung',
   'wgt.remind.help': 'Dein Kalender erinnert dich ans Wiegen.',
   'wgt.remind.lead': 'Gleiche Tage, gleiche Uhrzeit, gleiche Waage: So lassen sich die Werte am besten vergleichen. Wähl die Tage und die Uhrzeit.',
+  'wgt.remind.lead.app': 'Gleiche Tage, gleiche Uhrzeit, gleiche Waage: So lassen sich die Werte am besten vergleichen. Dieses Handy erinnert dich, auch wenn Momentum geschlossen ist. Hast du dich gewogen, bleibt es an dem Tag still.',
   'wgt.remind.event': 'Wiegen · Momentum',
   'wgt.remind.alarm': 'Zeit zum Wiegen',
   'wgt.remind.file': 'momentum-wiegen.ics',
@@ -5068,6 +5069,7 @@ export const STRINGS = Object.freeze({
   'rel.r400.3': 'Neu: ein KI-Coach, der Fragen zu deinem Tag beantwortet und eine Mahlzeit auf einem Foto erkennt, mit deinem eigenen Claude- oder Gemini-Schlüssel.',
   'rel.r410.1': 'In der Android-App (1.5.0): Momentum erinnert dich selbst, auch wenn es geschlossen ist — ans Trinken, an deine Vitamine, wenn ein Fasten sein Ziel erreicht und wenn das nächste beginnt. Schalte es auf jeder dieser Seiten unter Erinnerungen ein.',
   'rel.r410.2': 'Auch in der App: Scanne den Strichcode eines Lebensmittels, und nimm das Foto einer Mahlzeit oder eines Etiketts für die KI auf.',
+  'rel.r420.1': 'In der Android-App (1.5.0): Momentum erinnert dich auch selbst ans Wiegen (Gewicht › Wiege-Erinnerung) und alle 3 Monate daran, zu messen, wer noch wächst (Größe › Alle 3 Monate erinnern).',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5713,7 +5715,10 @@ export const STRINGS = Object.freeze({
   'height.remind.title': 'Alle 3 Monate erinnern',
   'height.remind.sub': 'Eine neue Messung alle 3 Monate reicht',
   'height.remind.lead': 'Alle 3 Monate reicht, um jemanden wachsen zu sehen. Dein Kalender wiederholt es ab dem ersten Tag.',
+  'height.remind.lead.app': 'Alle 3 Monate reicht, um jemanden wachsen zu sehen. Dieses Handy erinnert dich ab dem ersten Tag, auch wenn Momentum geschlossen ist. Wurden alle im Monat davor gemessen, wartet es bis zum nächsten Mal.',
   'height.remind.first': 'Erster Tag',
+  'height.remind.next': 'Auf diesem Handy: {when}',
+  'height.remind.alarm': 'Zeit, die Größe wieder zu messen',
   'height.remind.event': 'Größe messen · Momentum',
   'height.remind.file': 'momentum-groesse.ics',
   'height.note.growing': 'Zwischen 2 Jahren und der Pubertät wachsen Kinder etwa {v} im Jahr, danach eine Zeit lang schneller: Der Schub kommt bei Mädchen etwa 2 Jahre früher als bei Jungen.',

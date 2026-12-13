@@ -1,20 +1,18 @@
 // 4.1.0 with the Android app 1.5.0 (ARCHITECTURE §10 D64, §11.7; docs/health/README.md §7): the trackers' reminders the
 // phone posts itself, each by its name — when they ring, when they are sent again, what an older app and a browser get —
 // the barcode scanner, a photo from the camera, and what the Kotlin side must keep so the workouts' reminder survives the
-// update. Invented data only. The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION and the APK's number (move
-// them on at the next release, as they moved here from screens-release-3-15-0.test.mjs).
+// update. Invented data only; the rider and the app are tests/fakes/fake-phone.mjs. The newest release's pins are in
+// app-release-4-2-0.test.mjs.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-import { startPhoneExtras } from '../js/ui/phone-extras.js';
+import { at, fakeApp, phoneOf as startPhone, rider } from './fakes/fake-phone.mjs';
 import { createPhone } from '../js/native/phone.js';
-import { PHONE_REMINDERS, SEND_DELAY_MS, phoneReminder } from '../js/ui/phone-reminders.js';
+import { PHONE_REMINDERS, phoneReminder } from '../js/ui/phone-reminders.js';
 import { suppRemindText } from '../js/ui/supplements-sheets.js';
 import { remindText } from '../js/ui/fasting-sheets.js';
 import { phoneSwitches } from '../js/ui/tracker-reminders.js';
-import { Emitter } from '../js/core/emitter.js';
-import { createHealthStores } from '../js/data/health-stores.js';
 import { mergeSettings } from '../js/core/settings.js';
 import { fastPlan } from '../js/core/fasting.js';
 import { RELEASES } from '../js/ui/release-log.js';
@@ -24,47 +22,10 @@ import { STRINGS as DE } from '../js/i18n/de.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const KOTLIN = 'android/app/src/main/java/io/github/didierduval/momentum/';
-const settle = async () => {
-  for (let i = 0; i < 12; i++) await new Promise((resolve) => setImmediate(resolve));
-};
 const HOUR = 3_600_000;
-const at = (d, h = 9, m = 0) => new Date(2026, 11, d, h, m).getTime();   // a day of December 2026; the 14th is a Monday
 const NOW = at(14, 10);
+const phoneOf = (t, ctx, app) => startPhone(t, ctx, app, NOW);
 const EVERY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-
-/** ctx with real stores over a fake kv: `logs` as stored, `unread: true` before load(). */
-async function rider({ health = {}, logs = {}, rides = [], unread = false } = {}) {
-  const kept = new Map(Object.entries(logs).map(([name, entries]) => [`log.${name}`, { v: 1, updatedAt: 1, entries }]));
-  const events = new Emitter();
-  const ctx = { events, settings: mergeSettings({ profile: { weightKg: 60 }, health }), dbError: null,
-    db: { rides: { list: async () => rides } } };
-  ctx.health = createHealthStores({ kv: { get: async (k, fallback) => kept.get(k) ?? fallback, set: async (k, v) => { kept.set(k, v); } },
-    emit: (type, payload) => events.emit(type, payload) });
-  ctx.save = (health2) => {
-    ctx.settings = mergeSettings({ ...ctx.settings, health: { ...ctx.settings.health, ...health2 } });
-    events.emit('settings', { settings: ctx.settings });
-  };
-  if (!unread) await ctx.health.load();
-  return ctx;
-}
-/** The app 1.5.0, as js/native/bridge.js shows it: it keeps the reminders by name, and the workouts' (`alarm`). */
-function fakeApp(kept = [], features = ['remind', 'reminders']) {
-  const named = new Map(kept.map((name) => [name, {}]));
-  const app = { calls: [], named, alarm: null, android: { exact: false, notify: true }, fails: false,
-    ready: Promise.resolve({ protocol: 1, features }),
-    call(op, args) {
-      app.calls.push({ op, args });
-      if (app.fails) return Promise.reject(new Error('no'));
-      if (op === 'remind.put') args.on ? named.set(args.name, args) : named.delete(args.name);
-      if (op === 'remind.set') app.alarm = args;
-      if (op === 'remind.get' || op === 'remind.set') return Promise.resolve(app.alarm);
-      return Promise.resolve(op === 'remind.list' || op === 'remind.put'
-        ? { ...app.android, items: [...named.keys()].map((name) => ({ name, next: null })) } : null);
-    },
-    on: () => () => {},
-    puts: () => app.calls.filter((c) => c.op === 'remind.put').map((c) => c.args) };
-  return app;
-}
 
 // ---- when they ring --------------------------------------------------------------------------------------------------
 
@@ -122,20 +83,6 @@ test('fasting: once when the running fast reaches its goal; the next start on th
 
 // ---- when they are sent ----------------------------------------------------------------------------------------------
 
-/** startPhoneExtras with the clock stopped; `later()` lets the waiting sends go. */
-async function phoneOf(t, ctx, app) {
-  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: NOW });
-  t.after(() => mock.timers.reset());
-  ctx.phone = startPhoneExtras(ctx, app);
-  const later = async () => {
-    await settle();
-    mock.timers.tick(SEND_DELAY_MS);
-    await settle();
-  };
-  for (let i = 0; i < 200 && !ctx.phone.reminders && app.named.size >= 0; i++) await settle();   // its code loads by itself
-  await later();
-  return later;
-}
 const WATER = { water: { remind: { from: '09:00', to: '19:00', every: 120 } } };
 
 test('the reminders that are on go out again at the start and when something changes, once, and only when it matters', async (t) => {
@@ -281,7 +228,8 @@ test('Kotlin: the workouts’ reminder keeps its place and its alarm, and each n
   assert.match(kt, /if \(intent\.action != ACTION_FIRE\) return setAll\(ctx\)/, 'and after the update itself');
   const name = new RegExp(`^(?:${/NAME_RE = Regex\("([^"]+)"\)/.exec(kt)[1]})$`);
   const route = new RegExp(`^(?:${/ROUTE_RE = Regex\("([^"]+)"\)/.exec(kt)[1]})$`);
-  const ctx = { settings: mergeSettings({ health: WATER }), health: new Proxy({}, { get: () => ({ entries: () => [] }) }) };
+  const ctx = { settings: mergeSettings({ health: { ...WATER, height: { remind: { day: '2027-03-12', time: '09:00' } } },
+    goals: { weighIn: { days: ['MO'], time: '07:30' } } }), health: new Proxy({}, { get: () => ({ entries: () => [] }) }) };
   for (const id of PHONE_REMINDERS) {
     assert.match(id, name, 'the app takes its name');
     assert.match(phoneReminder(id, ctx, { now: NOW }).hash, route, `${id}: a tap opens its page`);
@@ -321,12 +269,9 @@ test('Kotlin: Back out of Google’s scanner is no broken camera', () => {
 
 // ---- the release ---------------------------------------------------------------------------------------------------------
 
-test('4.1.0: the newest release, its lines, the new file offline, and the app’s number', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.1.0', day: '2026-12-13', lines: 2 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.1\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.1\.0'/);
+test('4.1.0: its lines, the new file offline', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.1.0'), { v: '4.1.0', day: '2026-12-13', lines: 2 });
   assert.ok(read('sw.js').includes("'./js/ui/phone-reminders.js',"));
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 7\n\s+versionName = "1\.5\.0"/);
   for (const d of [EN, FR, DE]) {
     assert.ok(d['rel.r410.1'].includes('1.5.0') && d['trk.remind.calendar'].includes('1.5.0'), 'it needs the new app');
     assert.ok(d['rel.r410.1'].includes(d['water.remind.title']), 'the row by its own name');

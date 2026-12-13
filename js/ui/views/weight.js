@@ -18,6 +18,7 @@ import { LIFESTYLES, goalLine, heightWords, isoDayText, lenText, massChangeText,
   openWeightGoalSheet, paceText, signedMass, toMass } from '../weight-sheets.js';
 import { weightChart } from '../weight-chart.js';
 import { WEIGH_IN, openRemindersSheet, remindersValueText } from '../reminders.js';
+import { phoneSwitches } from '../tracker-reminders.js';
 import { segControl } from '../controls.js';
 import { headButton, pageHead } from '../page-head.js';   // 4.0 (D61)
 import { subTabs } from '../sub-tabs.js';
@@ -117,8 +118,7 @@ class WeightView {
     const ev = ctx.events;
     if (ev?.on) {
       for (const type of ['ride-saved', 'ride-deleted', 'ride-updated']) this.offs.push(ev.on(type, () => this.load()));
-      this.offs.push(ev.on('weights', () => this.render()));
-      this.offs.push(ev.on('settings', () => this.render()));
+      for (const type of ['weights', 'settings', 'reminders']) this.offs.push(ev.on(type, () => this.render()));
     }
     this.render();
     this.load();
@@ -409,12 +409,14 @@ class WeightView {
 
   reminderCard(m) {
     const value = remindersValueText(m.s.goals?.weighIn);
+    const link = this.ctx.phone?.reminders;   // 4.2: the Android app posts it itself; days it has not switched on are a calendar's
+    const byApp = link && (link.on(WEIGH_IN.phone.name) || !m.s.goals?.weighIn?.days?.length);
     return h('div', { class: 'list wgt-remind' },
-      h('button', { class: 'list-row', type: 'button', dataset: { fk: 'weigh-remind' }, onClick: () => openRemindersSheet(
-        this.ctx, { openSheet: this.ctx.ui.sheet, save: (patch) => this.ctx.saveSettings(patch) }, WEIGH_IN) },
+      h('button', { class: 'list-row', type: 'button', dataset: { fk: 'weigh-remind' }, onClick: () => openRemindersSheet(this.ctx,
+        { openSheet: this.ctx.ui.sheet, save: (patch) => this.ctx.saveSettings(patch), switches: phoneSwitches }, WEIGH_IN) },
       icon('calendar', 'list-row__ic'),
       h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('wgt.remind.title')),
-        h('span', { class: 'list-row__sub' }, t('wgt.remind.help'))),
+        h('span', { class: 'list-row__sub' }, t(byApp ? 'set.goals.reminders.phone' : 'wgt.remind.help'))),
       h('span', { class: 'list-row__value' }, value), icon('chevron-right', 'list-row__chev')));
   }
 
