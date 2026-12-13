@@ -700,7 +700,30 @@ test('sw.js (1.2): the install completes over HTTP/1.1 — each download is read
   const cache = s.stores.get(`momentum-shell-${app.APP_VERSION}`);
   assert.equal(cache.size, PRECACHE.length);
   assert.equal(cache.get('https://example.test/app/js/app.js').body, 'body of ./js/app.js', 'the response itself is kept');
-  assert.match(SW_SOURCE, /await response\.clone\(\)\.arrayBuffer\(\);\n {6}return \[shellUrl\(path\), response\];/);
+  assert.match(SW_SOURCE, /= await response\.clone\(\)\.arrayBuffer\(\);\n/, 'a copy is read; the response stays whole for the cache');
+});
+
+test('sw.js (4.3.1): an empty file with "200 OK" fails the install, so the version that is there stays', async () => {
+  // GitHub Pages, 13 Dec 2026: every tenth file came as "200 OK" with nothing in it, also index.html
+  const old = 'momentum-shell-4.3.0', current = `momentum-shell-${app.APP_VERSION}`;
+  for (const empty of ['index.html', 'js/core/food.js', 'assets/icons/icon-192.png']) {
+    const s = loadSw({ files: { ...SHELL_FILES(), [empty]: '' }, cacheNames: [old] });
+    const { waited } = await dispatch(s, 'install');
+    assert.notEqual(waited, 'ok', empty);
+    assert.ok(String(waited?.message).includes(empty), `${empty} is named: ${waited?.message}`);
+    assert.deepEqual([...s.stores.keys()], [old], 'nothing is stored');
+    assert.equal(s.stores.has(current), false);
+  }
+  const none = PRECACHE.filter((p) => p !== './' && !readFileSync(join(ROOT, p.slice(2))).length);
+  assert.deepEqual(none, [], 'no shell file is empty by itself, or no update would ever install');
+});
+
+test('sw.js (4.3.1): an empty file the page asks for is passed on, never kept', async () => {
+  const s = loadSw({ files: { 'js/new-module.js': '' } });
+  const r = await dispatch(s, 'fetch', { request: new FakeRequest('https://example.test/app/js/new-module.js') });
+  assert.equal(r.responded.body, '');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(s.stores.get(`momentum-shell-${app.APP_VERSION}`)?.size ?? 0, 0);
 });
 
 test('sw.js (1.0.1): a CDN edge still serving the old version on plain URLs never reaches the new cache', async () => {
