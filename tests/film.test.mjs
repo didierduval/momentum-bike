@@ -1,0 +1,202 @@
+// "Film it" (4.4, ARCHITECTURE §10 D67): the maths from a film's points to a figure, measured without any film. The 88
+// figures of the catalogue become made-up films (dev/film-mock.js: distance, trembling, missing points, several reps,
+// walking in and out), go through js/film/ and are compared with the figure that went in.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { filmOf } from '../dev/film-mock.js';
+import { understand, WHY, focusFor } from '../js/film/index.js';
+import { cleanTrack } from '../js/film/track.js';
+import { checkMove, figureOf, figureOfMove, moveFigure, moveId, moveSide, MOVE_RULES } from '../js/figure/move.js';
+import { figureById, figureIds } from '../js/figure/poses.js';
+import { keyPhases, outline } from '../js/figure/rig.js';
+import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
+import { DRAWN_SIDES } from '../js/ui/strength-live.js';
+
+const JOINTS = ['hip', 'sho', 'head', 'kneeN', 'kneeF', 'ankleN', 'ankleF', 'elbowN', 'elbowF', 'wristN', 'wristF'];
+const other = (j) => (j.endsWith('N') ? `${j.slice(0, -1)}F` : j.endsWith('F') ? `${j.slice(0, -1)}N` : j);
+
+/** How far two figures' movements are apart: every pose of one against the pose of the other it stands for (the loops
+ * laid over one another, whatever their pace), the joints' mean distance in the figure's units (1 is 1.8 cm). */
+function apart(a, b, usA, usB) {
+  const A = usA.map((u) => a.solve(u).P);
+  const B = usB.map((u) => b.solve(u).P);
+  const [n, m] = [A.length, B.length];
+  const middle = (L) => L.reduce((s, P) => s + JOINTS.reduce((q, j) => q + P[j][0], 0), 0) / (L.length * JOINTS.length);
+  let best = Infinity;
+  for (const name of [(j) => j, other]) {
+    let dx = middle(A) - middle(B);
+    for (let pass = 0; pass < 2; pass += 1) {
+      const D = A.map((P) => B.map((Q) => JOINTS.reduce((s, j) => s + Math.hypot(P[j][0] - Q[name(j)][0] - dx, P[j][1] - Q[name(j)][1]), 0) / JOINTS.length));
+      let top = { c: Infinity };
+      for (let shift = 0; shift < m; shift += 1) {
+        const C = new Float64Array((n + 1) * (m + 1)).fill(Infinity);
+        C[0] = 0;
+        for (let i = 1; i <= n; i += 1) {
+          for (let j = 1; j <= m; j += 1) {
+            C[i * (m + 1) + j] = D[i - 1][(j - 1 + shift) % m] + Math.min(C[(i - 1) * (m + 1) + j - 1], C[(i - 1) * (m + 1) + j], C[i * (m + 1) + j - 1]);
+          }
+        }
+        if (C[n * (m + 1) + m] < top.c) top = { c: C[n * (m + 1) + m], shift, C };
+      }
+      // back along the way to the pairs that belong together
+      let [i, j, count, sum, off] = [n, m, 0, 0, 0];
+      while (i > 0 && j > 0) {
+        const J = (j - 1 + top.shift) % m;
+        count += 1;
+        sum += D[i - 1][J];
+        off += JOINTS.reduce((s, p) => s + A[i - 1][p][0] - B[J][name(p)][0], 0) / JOINTS.length;
+        const at = (x, y) => top.C[x * (m + 1) + y];
+        if (at(i - 1, j - 1) <= at(i - 1, j) && at(i - 1, j - 1) <= at(i, j - 1)) { i -= 1; j -= 1; } else if (at(i - 1, j) <= at(i, j - 1)) i -= 1; else j -= 1;
+      }
+      best = Math.min(best, sum / count);
+      dx = off / count;
+    }
+  }
+  return best;
+}
+const at = (list, q) => [...list].sort((a, b) => a - b)[Math.round((list.length - 1) * q)];
+const phases = (fig, held) => { const p = keyPhases(fig); return p.hold ? [0] : held ? [p.end] : Array.from({ length: 24 }, (_, k) => k / 24); };
+
+/** A film through the whole chain, with what the numbers say about it. */
+function tried(x, o) {
+  const r = understand(filmOf(x.id, o), { drawn: DRAWN_SIDES });
+  if (!r.ok) return { x, why: r.why };
+  const held = !x.tempo.down && !x.tempo.up;
+  const fig = moveFigure(figureOfMove(r.move));
+  const orig = figureById(x.fig);
+  const ground = r.move.mat ? 1.6 : 0;
+  let floor = Infinity;
+  for (let k = 0; k < 24; k += 1) for (const [, y, q] of outline(fig.solve(k / 24), fig)) floor = Math.min(floor, y - q - ground);
+  return { x, r, held, floor, view: r.move.view === x.view, d: r.move.view === x.view ? apart(orig, fig, phases(orig, held), phases(fig, r.held)) : NaN };
+}
+
+test('all 88 figures: filmed four times over, walking in and out, each comes back as itself', () => {
+  const all = CATALOGUE.map((x) => tried(x, { walk: true }));
+  assert.deepEqual(all.filter((t) => t.why).map((t) => `${t.x.id}: ${t.why}`), [], 'every film gives a figure');
+  assert.deepEqual(all.filter((t) => !t.view).map((t) => t.x.id), [], 'in the view the catalogue draws');
+  assert.deepEqual(all.filter((t) => t.r.held !== t.held).map((t) => t.x.id), [], 'a hold is a hold, reps are reps');
+  const d = all.map((t) => t.d);
+  assert.ok(at(d, 0.5) < 0.9, `half of them within 0.9 units (1.6 cm): ${at(d, 0.5).toFixed(2)}`);
+  assert.ok(at(d, 0.9) < 2, `nine of ten within 2 units: ${at(d, 0.9).toFixed(2)}`);
+  assert.ok(at(d, 1) < 4, `none further than 4 units: ${at(d, 1).toFixed(2)} ${all[d.indexOf(at(d, 1))].x.id}`);
+  const low = all.filter((t) => t.floor < -1.5).map((t) => `${t.x.id} ${t.floor.toFixed(1)}`);
+  assert.deepEqual(low, [], 'nobody sinks into the floor');
+  // what the sheet starts with
+  const same = all.filter((t) => t.r.like[0].id === t.x.id).length;
+  assert.ok(same >= 85, `the nearest exercise is the one that was filmed: ${same} of 88 (the others are twins with other equipment)`);
+  for (const t of all) assert.ok(t.r.like.slice(0, 2).some((l) => l.id === t.x.id), `${t.x.id} is among the first two`);
+  assert.deepEqual(all.filter((t) => t.r.perSide !== t.x.perSide).map((t) => t.x.id), [], 'each side or not');
+  assert.deepEqual(all.filter((t) => t.x.perSide && t.r.move.sd !== DRAWN_SIDES[t.x.fig]).map((t) => t.x.id), [], 'and which side works');
+  assert.deepEqual(all.filter((t) => t.r.mode !== t.x.mode).map((t) => t.x.id), [], 'reps or seconds');
+  // a band or a weight shows only in the film, not in the points: which way is "up" may differ there
+  const pace = all.filter((t) => !t.held && t.x.load === 'body' && ['down', 'up', 'hold'].some((k) => Math.abs(t.r.tempo[k] - t.x.tempo[k]) > 0.5));
+  assert.ok(pace.length <= 4, `the tempo within half a second: not ${pace.map((t) => t.x.id)}`);
+  assert.ok(Math.max(...all.map((t) => JSON.stringify(t.r.move).length)) < MOVE_RULES.chars * 0.7, 'small enough to travel');
+});
+
+const SOME = ['bodyweight-squat', 'push-up', 'reverse-lunge', 'glute-bridge', 'crunch', 'plank', 'bird-dog', 'jumping-jack', 'high-knees', 'cobra',
+  'lateral-lunge', 'band-bicep-curl', 'single-leg-romanian-deadlift', 'tree-pose', 'downward-dog', 'roll-up'];
+for (const [name, o, half, most] of [
+  ['35° from side on', { walk: true, seed: 4, yaw: -35 }, 1.3, 4.5],
+  ['from the other side, three reps, more points missing', { walk: true, seed: 9, reps: 3, yaw: -15, flip: true, missing: 0.08 }, 1.2, 4.5],
+  ['twice the trembling and no rest between the reps', { walk: true, seed: 22, noise: 1.2, depth: 4, jitter: 0.15, pause: 0.1 }, 1.6, 5],
+  ['ten pictures a second, close up, without walking in', { walk: false, seed: 31, fps: 10, reps: 6, distance: 2.6 }, 1.4, 5],
+]) {
+  test(`harder films: ${name}`, () => {
+    const all = SOME.map((id) => tried(exerciseById(id), o));
+    assert.deepEqual(all.filter((t) => t.why || !t.view).map((t) => `${t.x.id} ${t.why ?? 'view'}`), []);
+    const d = all.map((t) => t.d);
+    assert.ok(at(d, 0.5) < half, `half of them within ${half}: ${at(d, 0.5).toFixed(2)}`);
+    assert.ok(at(d, 1) < most, `none further than ${most}: ${at(d, 1).toFixed(2)} ${all[d.indexOf(at(d, 1))].x.id}`);
+    assert.ok(all.filter((t) => t.r.like[0].id === t.x.id).length >= SOME.length - 1, 'and they still look like themselves');
+  });
+}
+
+test('a film that cannot work says why', () => {
+  const why = (o, change = (f) => f) => { const r = understand(change(filmOf('bodyweight-squat', { walk: true, ...o }))); return r.ok ? 'ok' : r.why; };
+  const unseen = (every) => (f) => { f.frames.forEach((p, i) => { if (!every || i % every) Object.assign(p, { people: 0, points: null, world: null }); }); return f; };
+  assert.equal(why({}), 'ok');
+  assert.equal(why({}, unseen(0)), 'nobody');
+  assert.equal(why({ light: 0.05 }, unseen(6)), 'dark');
+  assert.equal(why({ people: 2 }), 'two');
+  assert.equal(why({ cut: 'feet' }), 'feet');
+  assert.equal(why({ cut: 'head' }), 'head');
+  assert.equal(why({ reps: 1 }), 'norep');
+  assert.equal(why({ reps: 0 }), 'norep', 'only walking in and out');
+  assert.equal(why({}, (f) => ({ ...f, frames: f.frames.slice(0, 35) })), 'short');
+  for (const bad of [null, undefined, {}, { frames: 'x' }, { frames: [{ t: 0 }] }, { frames: [null, 4] }]) assert.equal(understand(bad).why, 'short');
+  for (const w of ['nobody', 'two', 'dark', 'short', 'feet', 'head', 'norep']) assert.ok(WHY.includes(w));
+});
+
+test('right and left in turn are one loop with both sides', () => {
+  const r = understand(filmOf('high-knees', { walk: true, reps: 6 }));
+  assert.equal(r.ok, true);
+  assert.equal(r.perSide, false);
+  assert.equal(r.move.sd, undefined);
+  const fig = moveFigure(figureOfMove(r.move));
+  const high = (s) => Math.max(...Array.from({ length: 24 }, (_, k) => fig.solve(k / 24).P[`knee${s}`][1]));
+  assert.ok(Math.abs(high('N') - high('F')) < 4, 'both knees come up');
+});
+
+test('a steady track: units of the figure, gaps closed', () => {
+  const t = cleanTrack(filmOf('bodyweight-squat', { walk: true, missing: 0.1 }));
+  assert.equal(t.ok, true);
+  assert.equal(t.fps, 20);
+  assert.ok(t.P.every(Number.isFinite));
+  assert.ok(t.noise > 0 && t.noise < 3, String(t.noise));
+});
+
+const GOOD = understand(filmOf('reverse-lunge', { walk: true, seed: 2 })).move;
+
+test('a stored movement is checked strictly', () => {
+  assert.deepEqual(checkMove(JSON.parse(JSON.stringify(GOOD))), GOOD, 'a good one stays as it is');
+  assert.deepEqual(checkMove({ ...GOOD, extra: 'x', c: { ...GOOD.c, zz: 4 } }), GOOD, 'unknown fields go');
+  const bad = (change) => { const m = JSON.parse(JSON.stringify(GOOD)); change(m); return checkMove(m); };
+  const first = Object.keys(GOOD.c).find((k) => Array.isArray(GOOD.c[k]));
+  assert.equal(checkMove(null), null);
+  assert.equal(checkMove([]), null);
+  assert.equal(checkMove('mv-1'), null);
+  assert.equal(bad((m) => { m.v = 2; }), null);
+  assert.equal(bad((m) => { m.view = 'top'; }), null);
+  assert.equal(bad((m) => { m.d = 10; }), null);
+  assert.equal(bad((m) => { m.d = 1e9; }), null);
+  assert.equal(bad((m) => { m.t = []; }), null);
+  assert.equal(bad((m) => { m.t[1] = 1.2; }), null);
+  assert.equal(bad((m) => { m.t.reverse(); }), null);
+  assert.equal(bad((m) => { m.t = Array.from({ length: 40 }, (_, i) => i / 40); }), null);
+  assert.equal(bad((m) => { m.c[first][0] = '12'; }), null);
+  assert.equal(bad((m) => { m.c[first][0] = NaN; }), null);
+  assert.equal(bad((m) => { m.c[first][0] = 1e6; }), null);
+  assert.equal(bad((m) => { m.c[first].pop(); }), null);
+  assert.equal(bad((m) => { delete m.c.tr; }), null);
+  assert.equal(bad((m) => { m.c.y = -60; }), null, 'a body under the floor');
+  assert.equal(bad((m) => { m.fo = ['<img>', 'thigh', 'thigh']; })?.fo?.join(), 'thigh', 'only known parts are coloured');
+  assert.equal(bad((m) => { m.p = 'nose'; }) === null || !bad((m) => { m.p = 'nose'; }).p, true);
+});
+
+test('a figure is named by its numbers: filmed again is another one, a copy the same', () => {
+  const id = figureOfMove(GOOD);
+  assert.match(id, /^mv-[a-z0-9]+$/);
+  assert.equal(id, moveId(GOOD));
+  assert.equal(figureOfMove(JSON.parse(JSON.stringify(GOOD))), id);
+  assert.ok(moveFigure(id));
+  assert.equal(moveSide(id), GOOD.sd);
+  const again = understand(filmOf('reverse-lunge', { walk: true, seed: 3 })).move;
+  assert.notEqual(figureOfMove(again), id);
+  assert.equal(moveFigure('reverse-lunge'), null);
+  assert.equal(moveFigure('mv-nothing'), null);
+  assert.equal(figureOf({ fig: 'plank', move: GOOD }), id);
+  assert.equal(figureOf({ fig: 'plank', move: { v: 1 } }), 'plank', 'a broken one falls back to the catalogue figure');
+  assert.equal(figureOf({ fig: 'plank' }), 'plank');
+  assert.equal(figureOf(null), null);
+  assert.equal(figureIds().includes(id), false, 'the catalogue stays the catalogue');
+});
+
+test('the parts in colour follow the areas', () => {
+  assert.deepEqual(focusFor(['legs', 'glutes']), ['thigh', 'shin', 'pelvis']);
+  assert.deepEqual(focusFor(['legs'], 'R'), ['thighN', 'shinN']);
+  assert.deepEqual(focusFor(['arms'], 'L'), ['uarmF', 'farmF']);
+  assert.deepEqual(focusFor([]), []);
+  assert.deepEqual(focusFor(null), []);
+});

@@ -1,0 +1,201 @@
+// "Film it" (4.4, ARCHITECTURE §10 D67): from the points a pose model found in a film to the rider's own exercise. One call,
+// understand(film): clean the points, find the reps or the held pose, lay the reps over one another, turn the body side on
+// or front on, fit the figure to it, keep its few poses, measure the tempo, see whether one side works, and find the
+// catalogue exercise it looks like. Everything happens on the device and nothing in here knows what is right or safe: it
+// copies a movement. Pure maths: no DOM, no camera, no model (js/film/camera.js and js/film/tracker.js bring the points).
+
+import { checkMove, figureOfMove, moveFigure } from '../figure/move.js';
+import { figureById } from '../figure/poses.js';
+import { keyPhases } from '../figure/rig.js';
+import { exerciseById } from '../core/exercises.js';
+import { at3, cleanTrack, median, POINTS } from './track.js';
+import { cleanRep, findReps, heldPose } from './reps.js';
+import { bodyFrames, viewOf } from './body.js';
+import { fewPoses, fitBody } from './build.js';
+import { MATCH, nearest, sidesOf } from './match.js';
+
+/** Why a film gives no exercise; each has its own words on the page (copy keys film.no.<why>). */
+export const WHY = Object.freeze(['nobody', 'two', 'dark', 'short', 'feet', 'head', 'far', 'norep', 'figure']);
+
+/** inside: the share of the pictures feet and head must be in; far: a body smaller than this share of the picture's height
+ * says too little; holdSec: a rep that waits this long at its far end is a held pose; quickMs: faster ones go by time. */
+export const FILM = Object.freeze({ inside: 0.7, far: 0.28, dark: 0.16, holdSec: 8, quickMs: 1200, apart: 17.5, later: 15 });
+
+const no = (why) => ({ ok: false, why });
+
+/**
+ * What a film shows.
+ * @param {object} film js/film/track.js cleanTrack()
+ * @param {{ drawn?: Record<string, 'L'|'R'> }} [o] drawn: the side the catalogue's each-side figures work (strength-live.js
+ *   DRAWN_SIDES; not listed: the right one)
+ * @returns {{ ok: true, move: object, held: boolean, mode: 'reps'|'time', tempo: { down: number, up: number, hold: number },
+ *   perSide: boolean, reps: number, close: boolean, like: { id: string, d: number, swap: boolean }[] }|{ ok: false, why: string }}
+ *   move: the checked movement (js/figure/move.js); reps: how many the film shows (0: a hold); like: the nearest three of
+ *   the catalogue; close: whether the first one really looks like it
+ */
+export function understand(film, { drawn = {} } = {}) {
+  const track = cleanTrack(film);
+  if (!track.ok) return no(track.why);
+  const found = findReps(track);
+  const [from, to] = found.kind === 'reps' ? [found.reps[0][0], found.reps[found.reps.length - 1][1]]
+    : found.kind === 'hold' ? [found.from, found.to] : [0, track.n - 1];
+  const inside = (bit) => {
+    let n = 0;
+    for (let f = from; f <= to; f += 1) if (track.inside[f] & bit) n += 1;
+    return n / (to - from + 1);
+  };
+  if (inside(1) < FILM.inside) return no('feet');
+  if (inside(2) < FILM.inside) return no('head');
+  if (found.kind === 'none') {
+    if (track.tall < FILM.far) return no('far');
+    return no(median((film.frames ?? []).map((f) => f.light ?? 0.5)) < FILM.dark ? 'dark' : 'norep');
+  }
+
+  let held = found.kind === 'hold';
+  let rep = held ? { R: heldPose(track, found.from, found.to), K: 0, ms: 3000 } : cleanRep(track, found.reps);
+  let pace = null;
+  if (!held) {
+    if (found.turns) rep = fromFarEnd(rep);
+    else {
+      pace = paceOf(rep);
+      if (pace.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; }
+    }
+  }
+  const v = viewOf(rep.R, rep.K);
+  const frames = bodyFrames(rep.R, rep.K, v);
+  const like = nearest(frames, { view: v.view, held });
+  const close = like[0].d <= MATCH.close;
+  const first = exerciseById(like[0].id);
+
+  // one side: the body does not do the same with both, now or half a loop later
+  const sides = sidesOf(frames, v.view);
+  const both = found.turns === true || (sides.now > FILM.apart && sides.later < FILM.later);
+  const perSide = !both && (close ? first.perSide : sides.now > FILM.apart);
+  const side = perSide ? sideOf(frames, like[0], close, drawn) : null;
+
+  const fit = fitBody(held ? frames : frames.slice(0, rep.K), { view: v.view, trunkLen: trunkOf(track) });
+  const { move: raw } = fewPoses(fit, { ms: rep.ms, ...(found.turns ? { rest: 0 } : {}) });
+  const focus = close ? focusLike(first, like[0].swap) : focusFor(first.area, side);
+  const move = checkMove({ ...raw, fo: focus, ...(side ? { sd: side } : {}) });
+  if (!move) return no('figure');
+  const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms);
+  const loop = (tempo.down + tempo.up + tempo.hold) * 1000;
+  const mode = held ? 'time' : close ? first.mode : loop <= FILM.quickMs ? 'time' : 'reps';
+  return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like };
+}
+
+/** The length of the trunk seen straight: what it is in most of the film (a bent or turned one looks shorter). */
+function trunkOf(track) {
+  const all = [];
+  for (let f = 0; f < track.n; f += 4) {
+    const d = [0, 1].map((k) => (track.P[at3(f, 11, k)] + track.P[at3(f, 12, k)] - track.P[at3(f, 23, k)] - track.P[at3(f, 24, k)]) / 2);
+    all.push(Math.hypot(d[0], d[1]));
+  }
+  all.sort((a, b) => a - b);
+  return Math.min(33, all[Math.floor((all.length - 1) * 0.8)]);
+}
+
+/** How far the body is from its start pose in every phase (units, over the points that tell a pose). */
+function awayOf({ R, K }) {
+  const parts = [7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+  return Array.from({ length: K + 1 }, (_, k) => Math.sqrt(parts.reduce((s, i) => s
+    + (R[at3(k, i, 0)] - R[at3(0, i, 0)]) ** 2 + (R[at3(k, i, 1)] - R[at3(0, i, 1)]) ** 2 + 0.25 * (R[at3(k, i, 2)] - R[at3(0, i, 2)]) ** 2, 0)));
+}
+
+/**
+ * The pace of a clean rep, seconds: out to the far end, the wait there, and back. A movement sets off and arrives
+ * slowly, so its ends are hard to see: the time from a fifth to four fifths of the way says how long it takes.
+ * @returns {{ out: number, hold: number, back: number, end: [number, number] }} end: the phases at the far end
+ */
+function paceOf(rep) {
+  const d = awayOf(rep);
+  const top = Math.max(...d);
+  const up = (q) => { const k = d.findIndex((v) => v >= q * top); return k < 1 ? 0 : k - (d[k] - q * top) / Math.max(1e-6, d[k] - d[k - 1]); };
+  const down = (q) => { let k = rep.K; while (k > 0 && d[k] < q * top) k -= 1; return k >= rep.K ? rep.K : k + (d[k] - q * top) / Math.max(1e-6, d[k] - d[k + 1]); };
+  const sec = rep.ms / 1000 / rep.K;
+  let out = 2.35 * (up(0.8) - up(0.2)) * sec;
+  let back = 2.35 * (down(0.2) - down(0.8)) * sec;
+  let hold = (down(0.5) - up(0.5)) * sec - (out + back) / 2;
+  if (hold < 0.4) hold = 0;
+  const all = out + back + hold;
+  const most = rep.ms / 1000;
+  // a quick movement has no rest to speak of: one follows the other, so its reps last as long as they are apart
+  if (all > most || (most < 1.5 && all > 0)) [out, back, hold] = [out, back, hold].map((v) => (v * most) / all);
+  return { out, hold, back, end: [Math.ceil(up(0.93)), Math.floor(down(0.93))] };
+}
+
+/** Seconds as somebody would say them: halves, tenths for what is quicker than a second. */
+const tidy = (s) => (s < 0.95 ? Math.max(0.3, Math.round(s * 10) / 10) : Math.min(10, Math.round(s * 2) / 2));
+
+/** The pace as a tempo: which way is down and which is up, the figure says. */
+function tempoOf(move, pace, ms) {
+  const ph = keyPhases(moveFigure(figureOfMove(move)));
+  let [a, b, hold] = pace ? [pace.out, pace.back, pace.hold] : [(ph.e0 - ph.s1) * (ms / 1000), (1 - ph.e0 + ph.s1) * (ms / 1000), 0];
+  if (!pace && Math.abs(a - b) < 0.35 * (a + b)) a = b = (a + b) / 2;   // both sides in turn: the same for each
+  [a, b] = [tidy(a), tidy(b)];
+  hold = hold ? Math.round(hold * 2) / 2 : 0;
+  return ph.first === 'up' ? { down: b, up: a, hold } : { down: a, up: b, hold };
+}
+
+/** The middle of every point over some phases, as one pose. */
+function middleOf(R, from, to) {
+  const out = new Float64Array(POINTS * 3);
+  for (let i = 0; i < POINTS * 3; i += 1) {
+    const all = [];
+    for (let k = from; k <= Math.max(from, to); k += 1) all.push(R[k * POINTS * 3 + i]);
+    out[i] = median(all);
+  }
+  return out;
+}
+
+/** Right and left in turn: the loop starts at the far end of one side, so the other side's is its other end. */
+function fromFarEnd(rep) {
+  const { R, K } = rep;
+  const d = awayOf(rep);
+  const quarter = Math.round(K / 4);
+  let mid = quarter;
+  for (let k = quarter; k <= K - quarter; k += 1) if (d[k] < d[mid]) mid = k;
+  let top = 0;
+  for (let k = 0; k <= mid; k += 1) if (d[k] > d[top]) top = k;
+  const size = POINTS * 3;
+  const out = new Float64Array(R.length);
+  for (let k = 0; k <= K; k += 1) out.set(R.subarray(((k + top) % K) * size, (((k + top) % K) + 1) * size), k * size);
+  return { ...rep, R: out };
+}
+
+/** Which of the figure's sides works, 'R' the near one: as the nearest exercise draws it, else the one that moves more. */
+function sideOf(frames, like, close, drawn) {
+  const swap = (s, on) => (on ? (s === 'R' ? 'L' : 'R') : s);
+  if (close) return swap(drawn[exerciseById(like.id).fig] ?? 'R', like.swap);
+  const way = (s) => ['elbow', 'wrist', 'knee', 'ankle'].reduce((sum, j) => sum + [0, 1, 2].reduce((q, d) => {
+    const all = frames.map((f) => f[s][j][d] - f.hip[d]);
+    return q + Math.max(...all) - Math.min(...all);
+  }, 0), 0);
+  return way('F') > way('N') * 1.15 ? 'L' : 'R';
+}
+
+/** The parts the nearest exercise's figure shows in colour, sides exchanged when the film did. */
+function focusLike(x, swap) {
+  const turn = { N: 'F', F: 'N' };
+  return (figureById(x.fig)?.focus ?? []).map((s) => (swap && turn[s.slice(-1)] ? s.slice(0, -1) + turn[s.slice(-1)] : s));
+}
+
+const PARTS = Object.freeze({ legs: ['thigh', 'shin'], glutes: ['pelvis', 'thigh'], chest: ['chest', 'uarm'], back: ['chest'],
+  shoulders: ['uarm', 'chest'], arms: ['uarm', 'farm'], core: ['waist', 'pelvis'], full: ['thigh', 'chest'], cardio: ['thigh'],
+  mobility: ['pelvis', 'waist'], neck: ['neck', 'head'], hips: ['pelvis', 'thigh'], knees: ['thigh', 'shin'], ankles: ['shin', 'foot'] });
+
+/**
+ * The parts of a figure to colour for the areas an exercise works.
+ * @param {string[]} area js/core/exercises.js AREAS, the main one first @param {'L'|'R'|null} [side] the side it works
+ * @returns {string[]}
+ */
+export function focusFor(area, side = null) {
+  const out = [];
+  for (const a of (Array.isArray(area) ? area : []).slice(0, 2)) {
+    for (const p of PARTS[a] ?? []) {
+      const one = side && /^(thigh|shin|foot|uarm|farm)$/.test(p) ? p + (side === 'R' ? 'N' : 'F') : p;
+      if (!out.includes(one)) out.push(one);
+    }
+  }
+  return out.slice(0, 4);
+}
