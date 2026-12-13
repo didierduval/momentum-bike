@@ -5,7 +5,7 @@
 // copies a movement. Pure maths: no DOM, no camera, no model (js/film/camera.js and js/film/tracker.js bring the points).
 
 import { checkMove } from '../core/moves.js';
-import { figureOfMove, moveFigure } from '../figure/move.js';
+import { figureOfMove, focusFor, moveFigure } from '../figure/move.js';
 import { figureById } from '../figure/poses.js';
 import { keyPhases } from '../figure/rig.js';
 import { exerciseById } from '../core/exercises.js';
@@ -58,7 +58,7 @@ export function understand(film, { drawn = {} } = {}) {
   if (!held) {
     if (found.turns) rep = fromFarEnd(rep);
     else {
-      pace = paceOf(rep);
+      pace = paceOf(rep, apartOf(found.reps, track));
       if (pace.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; }
     }
   }
@@ -103,23 +103,58 @@ function awayOf({ R, K }) {
     + (R[at3(k, i, 0)] - R[at3(0, i, 0)]) ** 2 + (R[at3(k, i, 1)] - R[at3(0, i, 1)]) ** 2 + 0.25 * (R[at3(k, i, 2)] - R[at3(0, i, 2)]) ** 2, 0)));
 }
 
+/** The limbs by their ends (the middle of two points is written as a pair) and how much each counts: its length. */
+const LIMBS = Object.freeze([[[23, 24], [11, 12], 33], [23, 25, 24], [24, 26, 24], [25, 27, 24], [26, 28, 24], [11, 13, 17], [12, 14, 17],
+  [13, 15, 15], [14, 16, 15]]);
+
+/** How far the limbs have turned from the start pose in every phase. Joints turn evenly where points do not: a knee that
+ * begins to bend hardly lowers the hip yet. */
+function turnOf({ R, K }) {
+  const at = (k, p, d) => (Array.isArray(p) ? (R[at3(k, p[0], d)] + R[at3(k, p[1], d)]) / 2 : R[at3(k, p, d)]);
+  const way = (k, [a, b]) => {
+    const v = [0, 1, 2].map((d) => (at(k, b, d) - at(k, a, d)) * (d === 2 ? 0.5 : 1));   // the depth is a guess
+    const n = Math.hypot(...v) || 1;
+    return v.map((x) => x / n);
+  };
+  const start = LIMBS.map((l) => way(0, l));
+  return Array.from({ length: K + 1 }, (_, k) => Math.sqrt(LIMBS.reduce((s, l, i) => {
+    const v = way(k, l);
+    return s + (l[2] * Math.acos(Math.max(-1, Math.min(1, v[0] * start[i][0] + v[1] * start[i][1] + v[2] * start[i][2])))) ** 2;
+  }, 0)));
+}
+
+/** The seconds from the start of a rep to the next one's. */
+const apartOf = (reps, track) => (reps.length < 2 ? 0
+  : median(reps.slice(1).map((r, i) => r[0] - reps[i][0])) / track.fps);
+
+/** From a fifth to four fifths of the way is this share of one that sets off and arrives softly; and the app's figures
+ * rest a little at both ends, so of the seconds a pace gives a way they move about five sixths. */
+const WAY = 2.35;
+const REST = 1.2;
+/** Limbs that turn less than this (units: the angle times the length) say too little: then the points' way counts. */
+const LITTLE = 12;
+
 /**
  * The pace of a clean rep, seconds: out to the far end, the wait there, and back. A movement sets off and arrives
  * slowly, so its ends are hard to see: the time from a fifth to four fifths of the way says how long it takes.
+ * @param {{ R: Float64Array, K: number, ms: number }} rep @param {number} apart seconds from one rep to the next
  * @returns {{ out: number, hold: number, back: number, end: [number, number] }} end: the phases at the far end
  */
-function paceOf(rep) {
-  const d = awayOf(rep);
+function paceOf(rep, apart) {
+  let d = turnOf(rep);
+  if (Math.max(...d) < LITTLE) d = awayOf(rep);   // hardly any limb turns: the back does the work
   const top = Math.max(...d);
   const up = (q) => { const k = d.findIndex((v) => v >= q * top); return k < 1 ? 0 : k - (d[k] - q * top) / Math.max(1e-6, d[k] - d[k - 1]); };
   const down = (q) => { let k = rep.K; while (k > 0 && d[k] < q * top) k -= 1; return k >= rep.K ? rep.K : k + (d[k] - q * top) / Math.max(1e-6, d[k] - d[k + 1]); };
   const sec = rep.ms / 1000 / rep.K;
-  let out = 2.35 * (up(0.8) - up(0.2)) * sec;
-  let back = 2.35 * (down(0.2) - down(0.8)) * sec;
+  let out = WAY * (up(0.8) - up(0.2)) * sec;
+  let back = WAY * (down(0.2) - down(0.8)) * sec;
   let hold = (down(0.5) - up(0.5)) * sec - (out + back) / 2;
   if (hold < 0.4) hold = 0;
+  out *= REST;
+  back *= REST;
   const all = out + back + hold;
-  const most = rep.ms / 1000;
+  const most = Math.max(rep.ms / 1000, Math.min(apart, 1.25 * (rep.ms / 1000)));
   // a quick movement has no rest to speak of: one follows the other, so its reps last as long as they are apart
   if (all > most || (most < 1.5 && all > 0)) [out, back, hold] = [out, back, hold].map((v) => (v * most) / all);
   return { out, hold, back, end: [Math.ceil(up(0.93)), Math.floor(down(0.93))] };
@@ -179,24 +214,4 @@ function sideOf(frames, like, close, drawn) {
 function focusLike(x, swap) {
   const turn = { N: 'F', F: 'N' };
   return (figureById(x.fig)?.focus ?? []).map((s) => (swap && turn[s.slice(-1)] ? s.slice(0, -1) + turn[s.slice(-1)] : s));
-}
-
-const PARTS = Object.freeze({ legs: ['thigh', 'shin'], glutes: ['pelvis', 'thigh'], chest: ['chest', 'uarm'], back: ['chest'],
-  shoulders: ['uarm', 'chest'], arms: ['uarm', 'farm'], core: ['waist', 'pelvis'], full: ['thigh', 'chest'], cardio: ['thigh'],
-  mobility: ['pelvis', 'waist'], neck: ['neck', 'head'], hips: ['pelvis', 'thigh'], knees: ['thigh', 'shin'], ankles: ['shin', 'foot'] });
-
-/**
- * The parts of a figure to colour for the areas an exercise works.
- * @param {string[]} area js/core/exercises.js AREAS, the main one first @param {'L'|'R'|null} [side] the side it works
- * @returns {string[]}
- */
-export function focusFor(area, side = null) {
-  const out = [];
-  for (const a of (Array.isArray(area) ? area : []).slice(0, 2)) {
-    for (const p of PARTS[a] ?? []) {
-      const one = side && /^(thigh|shin|foot|uarm|farm)$/.test(p) ? p + (side === 'R' ? 'N' : 'F') : p;
-      if (!out.includes(one)) out.push(one);
-    }
-  }
-  return out.slice(0, 4);
 }

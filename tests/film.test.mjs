@@ -5,10 +5,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { filmOf } from '../dev/film-mock.js';
-import { understand, WHY, focusFor } from '../js/film/index.js';
+import { understand, WHY } from '../js/film/index.js';
 import { cleanTrack } from '../js/film/track.js';
 import { checkMove, MOVE_RULES } from '../js/core/moves.js';
-import { figureOf, figureOfMove, moveFigure, moveId, moveSide } from '../js/figure/move.js';
+import { figureOf, figureOfMove, focusFor, moveFigure, moveId, moveSide } from '../js/figure/move.js';
 import { figureById, figureIds } from '../js/figure/poses.js';
 import { keyPhases, outline } from '../js/figure/rig.js';
 import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
@@ -93,6 +93,9 @@ test('all 88 figures: filmed four times over, walking in and out, each comes bac
   // a band or a weight shows only in the film, not in the points: which way is "up" may differ there
   const pace = all.filter((t) => !t.held && t.x.load === 'body' && ['down', 'up', 'hold'].some((k) => Math.abs(t.r.tempo[k] - t.x.tempo[k]) > 0.5));
   assert.ok(pace.length <= 4, `the tempo within half a second: not ${pace.map((t) => t.x.id)}`);
+  const whole = (p) => p.down + p.up + p.hold;
+  const off = all.filter((t) => !t.held).map((t) => Math.abs(whole(t.r.tempo) - whole(t.x.tempo))).sort((a, b) => a - b);
+  assert.ok(off[off.length >> 1] <= 0.25, `a whole rep's length, in the middle: ${off[off.length >> 1]} s off`);
   assert.ok(Math.max(...all.map((t) => JSON.stringify(t.r.move).length)) < MOVE_RULES.chars * 0.7, 'small enough to travel');
 });
 

@@ -238,6 +238,7 @@ const PRECACHE = [
   // 2.4.0 Up next, 2.4.1 My plans
   './js/core/my-plans.js',
   './js/core/moves.js',            // 4.4 Film it (D67): the movement's rules, then film → figure
+  './js/ui/film-sheet.js',
   './js/film/index.js',
   './js/film/track.js',
   './js/film/reps.js',
@@ -245,6 +246,7 @@ const PRECACHE = [
   './js/film/solve.js',
   './js/film/build.js',
   './js/film/match.js',
+  './js/film/camera.js',
   './js/core/ready-plans.js',
   './js/ui/up-next.js',
   './js/ui/views/my-plan.js',

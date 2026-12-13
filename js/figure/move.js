@@ -149,3 +149,23 @@ export function figureOf(x) {
   const it = asItIsNow(x);
   return (it?.move ? figureOfMove(it.move) : null) ?? (typeof it?.fig === 'string' && it.fig ? it.fig : null);
 }
+
+const PARTS_OF = Object.freeze({ legs: ['thigh', 'shin'], glutes: ['pelvis', 'thigh'], chest: ['chest', 'uarm'], back: ['chest'],
+  shoulders: ['uarm', 'chest'], arms: ['uarm', 'farm'], core: ['waist', 'pelvis'], full: ['thigh', 'chest'], cardio: ['thigh'],
+  mobility: ['pelvis', 'waist'], neck: ['neck', 'head'], hips: ['pelvis', 'thigh'], knees: ['thigh', 'shin'], ankles: ['shin', 'foot'] });
+
+/**
+ * The parts of a figure to colour for the areas an exercise works.
+ * @param {string[]} area js/core/exercises.js AREAS, the main one first @param {'L'|'R'|null} [side] the side it works
+ * @returns {string[]}
+ */
+export function focusFor(area, side = null) {
+  const out = [];
+  for (const a of (Array.isArray(area) ? area : []).slice(0, 2)) {
+    for (const p of PARTS_OF[a] ?? []) {
+      const one = side && /^(thigh|shin|foot|uarm|farm)$/.test(p) ? p + (side === 'R' ? 'N' : 'F') : p;
+      if (!out.includes(one)) out.push(one);
+    }
+  }
+  return out.slice(0, 4);
+}
