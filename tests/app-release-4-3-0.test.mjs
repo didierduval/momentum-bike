@@ -193,6 +193,7 @@ test('Android: every permission the app asks for is declared, and its privacy te
     for (const w of words) assert.ok(text.includes(w), `${dir}: ${w}`);
     assert.doesNotMatch(text, /'/, 'a straight one ends the text early on Android');
   }
+  assert.match(kt.slice(kt.indexOf('class HealthRationaleActivity')), /fitsSystemWindows = true/, 'its title clears the status bar');
 });
 
 // ---- the release -------------------------------------------------------------------------------------------------------------
