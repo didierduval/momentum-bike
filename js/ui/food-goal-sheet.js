@@ -1,7 +1,7 @@
 // The calorie goal (4.0, docs/health/food.md): worked out — each part on its own line, the workouts and the weight goal
 // with a switch — or the rider's own number, and the protein and fat that split it. Every change is saved at once. What it
-// still needs to know (a date of birth, a height) is asked here, with the sheets of their own pages on top. Maths:
-// js/core/food-goal.js.
+// still needs to know (a date of birth, a height) is asked here, in the sheets of their own pages, which lead back to this
+// one. Maths: js/core/food-goal.js.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -11,7 +11,7 @@ import { FAT_CHOICES, FOOD_DEFAULTS, PROTEIN_CHOICES } from '../core/food-settin
 import { dayGoal, kcalFloor, macroTargets, proteinPerKg } from '../core/food-goal.js';
 import { ME } from '../core/height.js';
 import { numberField, segControl, switchControl, uid } from './controls.js';
-import { logRow, note, of18 } from './tracker-parts.js';
+import { andBack, logRow, note, of18 } from './tracker-parts.js';
 import { openHeightSheet } from './height-sheets.js';
 import { heightWords, massText, openBirthDateSheet } from './weight-sheets.js';
 import { gramText, kcalText, plain } from './food-words.js';
@@ -23,7 +23,7 @@ const signed = (v) => `${v < 0 ? MINUS : '+'}${kcalText(Math.abs(v))}`;
 export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   const body = h('div', { class: 'food-form fam-food' });
   let own = isNum(ctx.settings.health.food.goalKcal);
-  let asking = false;   // the sheet waits for something the rider has not told yet
+  const again = () => openFoodGoalSheet(ctx, { records });
   const save = (patch) => ctx.saveSettings({ health: { food: { ...ctx.settings.health.food, ...patch } } });
   const change = async (patch) => {
     await save(patch);
@@ -52,12 +52,12 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     ctx.router.go('#/settings?section=profile');
   } }, icon('user'), label);
 
-  const ask = { born: ['calendar', 'food.goal.need.born', () => openBirthDateSheet(ctx, { save: (patch) => ctx.saveSettings(patch) })],
-    height: ['height', 'wgt.bmi.addHeight', () => openHeightSheet(ctx, { who: ME })] };
+  const ask = { born: ['calendar', 'food.goal.need.born', () => openBirthDateSheet(ctx, { save: (patch) => ctx.saveSettings(patch),
+    openSheet: andBack(ctx, again) })],
+  height: ['height', 'wgt.bmi.addHeight', () => openHeightSheet(ctx, { who: ME, openSheet: andBack(ctx, again) })] };
   const worked = (goal) => {
     const p = ctx.settings.profile;
     if (goal.kind === 'none') {
-      asking = true;
       return [h('p', { class: 'sheet__lead' }, t('food.goal.need')),
         h('div', { class: 'list' }, goal.missing.map((x) => logRow({ ic: ask[x][0], title: t(ask[x][1]), fk: `goal-${x}`, onClick: ask[x][2] })))];
     }
@@ -113,9 +113,8 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   }
   function draw() {
     const goal = goalNow();
-    asking = goal.minor;
     if (goal.minor) {   // under 18 there is nothing to set: only why
-      body.replaceChildren(...[h('p', { class: 'sheet__lead' }, t('food.goal.young.text')), h('p', null, t('food.goal.young.eat')), of18(ctx),
+      body.replaceChildren(...[h('p', { class: 'sheet__lead' }, t('food.goal.young.text')), h('p', null, t('food.goal.young.eat')), of18(ctx, again),
         note(t('food.doctor'))].filter(Boolean));
       return;
     }
@@ -125,8 +124,7 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     if (fk) body.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
   }
   draw();
-  const off = ctx.events.on('settings', () => { if (asking) draw(); });
-  const close = ctx.ui.sheet(body, { title: t('food.goal'), cls: 'food-sheet', onClose: off,
+  const close = ctx.ui.sheet(body, { title: t('food.goal'), cls: 'food-sheet',
     actions: h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'goal-done' }, onClick: () => close() }, t('common.done')) });
   return close;
 }

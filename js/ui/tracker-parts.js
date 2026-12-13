@@ -117,9 +117,23 @@ export function section(title, content, { id, action = null } = {}) {
 /** A quiet note with the info sign. @param {Node|string} text */
 export const note = (text) => h('p', { class: 'dq' }, icon('info'), h('span', null, text));
 
-/** "Already 18?": with only a year of birth that makes 17 or 18, the way to give the full date (D60); else null. @param {object} ctx */
-export const of18 = (ctx) => (maybeAdult(ctx.settings, Date.now()) ? h('button', { class: 'btn btn--ghost btn--block trk-of18', type: 'button',
-  dataset: { fk: 'of-18' }, onClick: () => openBirthDateSheet(ctx, { save: (patch) => ctx.saveSettings(patch) }) },
+/**
+ * For a sheet that asks something in a sheet of another page: sheets take each other's place, so when that one goes —
+ * saved or put away — `back()` opens the first again. Pass it as that sheet's `openSheet`.
+ * @param {object} ctx @param {() => void} back
+ */
+export const andBack = (ctx, back) => (content, opts) => ctx.ui.sheet(content, { ...opts, onClose: (reason) => {
+  opts.onClose?.(reason);
+  if (reason !== 'replaced') back();
+} });
+
+/**
+ * "Already 18?": with only a year of birth that makes 17 or 18, the way to give the full date (D60); else null.
+ * @param {object} ctx @param {(() => void)|null} [back] opens the sheet it stands in again
+ */
+export const of18 = (ctx, back = null) => (maybeAdult(ctx.settings, Date.now()) ? h('button', { class: 'btn btn--ghost btn--block trk-of18',
+  type: 'button', dataset: { fk: 'of-18' }, onClick: () => openBirthDateSheet(ctx, { save: (patch) => ctx.saveSettings(patch),
+    openSheet: back ? andBack(ctx, back) : ctx.ui.sheet }) },
 icon('calendar'), h('span', null, t('trk.of18'))) : null);
 
 /**

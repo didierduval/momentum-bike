@@ -57,6 +57,7 @@
 .supp-form .field { min-width: 0; }
 .supp-dose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
 .supp-dose select { padding-inline: 10px 4px; text-overflow: ellipsis; }
+.supp-dose > .field__error { grid-column: 1 / -1; order: 1; }   /* under both fields: the unit keeps its place */
 .supp-exact { display: flex; gap: 10px; }
 .supp-exact .input { flex: 1 1 110px; min-width: 0; }
 .supp-exact .btn { flex: none; min-height: 52px; }

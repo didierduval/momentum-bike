@@ -497,7 +497,7 @@ export function openFastingSettings(ctx, { focus = 'plan' } = {}) {
     oldText.textContent = t(sentIsOld(s, p) ? 'fast.remind.old' : 'remind.change');
   }
   const content = h('div', { class: 'fast-set fam-fasting' },
-    part('plan', t('fast.plan.title'), minor && note(t('fast.minor')), minor && of18(ctx), cards.el),
+    part('plan', t('fast.plan.title'), minor && note(t('fast.minor')), minor && of18(ctx, () => openFastingSettings(ctx)), cards.el),
     part('window', t('fast.window'),
       h('div', { class: 'fast-window' },
         h('div', { class: 'field' }, h('label', { class: 'field__label', for: from.id }, t('fast.window.from')), from),

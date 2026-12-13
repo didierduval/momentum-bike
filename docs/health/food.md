@@ -60,7 +60,8 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 11. **The sheet stays open after a food** and its button says the meal's sum ("Done · Lunch 818 kcal"), because a meal is
     often several foods.
 12. **One sheet at a time, and Back returns to the one before**, with your search as you left it. This is how the app's
-    sheets work; the food sheets open the one they came from again.
+    sheets work; the food sheets open the one they came from again, and so does a question asked in another page's sheet
+    (the goal that still needs your height or date of birth).
 13. **The meal follows the clock**: breakfast 4:00–10:30, lunch 11–15, dinner 18–23, else a snack. A food added to another
     meal or day gets that meal's usual hour, never later than now. Both can be changed.
 14. **A copied meal** comes from the last 7 days, keeps its times, and is never later than now.

@@ -129,9 +129,10 @@ const textButton = (label, fk, onClick, { ic = null, danger = false } = {}) => h
 /**
  * Add or change a height: who, the height, the day and the time, how to measure well. A height that does not fit the last
  * one (the rider's first: the profile's) is asked back once; Save then keeps it.
- * @param {object} ctx @param {{ entry?: object|null, who?: string|null, now?: number }} [o]
+ * @param {object} ctx @param {{ entry?: object|null, who?: string|null, openSheet?: Function, now?: number }} [o]
+ *   openSheet: tracker-parts.js andBack() when another sheet asks for the height
  */
-export function openHeightSheet(ctx, { entry = null, who = null, now = Date.now() } = {}) {
+export function openHeightSheet(ctx, { entry = null, who = null, openSheet = ctx.ui.sheet, now = Date.now() } = {}) {
   const units = unitsOf(ctx);
   const store = ctx.health.heights;
   let person = personOf(entry?.who ?? who ?? ctx.settings.health.height.person, ctx.health.people.entries(), ctx.settings);
@@ -227,7 +228,7 @@ export function openHeightSheet(ctx, { entry = null, who = null, now = Date.now(
     slot, when.el, err.el, ask,
     h('details', { class: 'explain__how hgt-how' }, h('summary', { dataset: { fk: 'height-how' } }, t('height.how.title')),
       h('ul', null, ['shoes', 'wall', 'look', 'book', 'time'].map((k) => h('li', null, t(`height.how.${k}`))))));
-  close = ctx.ui.sheet(content, { title: t(entry ? 'height.sheet.edit' : 'today.height.add'), actions: [save, del].filter(Boolean),
+  close = openSheet(content, { title: t(entry ? 'height.sheet.edit' : 'today.height.add'), actions: [save, del].filter(Boolean),
     initialFocus: field.input });
   return close;
 }

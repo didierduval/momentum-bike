@@ -24,6 +24,7 @@ const { isMinor, maybeAdult } = await import('../js/core/health-age.js');
 const { profileHeightFromLog } = await import('../js/core/height.js');
 const { FEATURES, FEATURE_GROUPS, featureById, featuresOf } = await import('../js/core/feature-map.js');
 const { TILES } = await import('../js/ui/tiles/index.js');
+const { andBack } = await import('../js/ui/tracker-parts.js');
 const { todayGroups } = await import('../js/ui/views/today.js');
 const { HEALTH_WEEK_ROWS, firstHealthWeek, healthWeek, mondayOf } = await import('../js/core/health-week.js');
 const { weekName } = await import('../js/ui/health-week.js');
@@ -388,6 +389,21 @@ test('three taps at most: from any page the tab bar, a tab\'s sub-tabs, Today\'s
     assert.equal(app.parentHash(app.parseRoute(`#/${id}?add=1`)), `#/${id}`, 'Back closes to the page');
     assert.equal(app.parentHash(app.parseRoute(`#/${id}`)), '#/today');
   }
+});
+
+test('a sheet that asks in a sheet of another page comes back, saved or put away, but not when a third one takes its place', () => {
+  const sheets = [];
+  const ctx = { ui: { sheet: (content, opts) => { sheets.push({ content, opts }); return () => opts.onClose('close'); } } };
+  const seen = [];
+  const close = andBack(ctx, () => seen.push('back'))('the question', { title: 'Height', onClose: (why) => seen.push(why) });
+  assert.deepEqual([sheets[0].content, sheets[0].opts.title], ['the question', 'Height']);
+  close();
+  for (const why of ['back', 'escape', 'scrim', 'drag', 'replaced']) sheets[0].opts.onClose(why);
+  assert.deepEqual(seen, ['close', 'back', 'back', 'back', 'escape', 'back', 'scrim', 'back', 'drag', 'back', 'replaced']);
+  // who asks what: the calorie goal (a height, a date of birth, "Already 18?") and the fasting plans
+  assert.equal(read('js/ui/food-goal-sheet.js').match(/andBack\(ctx, again\)/g).length, 2);
+  assert.match(read('js/ui/food-goal-sheet.js'), /of18\(ctx, again\)/);
+  assert.match(read('js/ui/fasting-sheets.js'), /of18\(ctx, \(\) => openFastingSettings\(ctx\)\)/);
 });
 
 test('what the rider switched off in Activities leaves All features; the trackers stay', () => {
