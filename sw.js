@@ -9,9 +9,10 @@
 // 1.1: a tap on an interval-alert notification focuses the open Momentum window, or opens one (notificationclick).
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // 4.3.1: an empty file is a failed download, also with "200 OK": GitHub Pages sent some on 13 Dec 2026 (see precache).
+// 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.3.1';
+const VERSION = '4.3.2';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -365,6 +366,9 @@ const PRECACHE = [
   './js/ui/views/coach.js',
 ];
 
+/** The waits before the install asks again for the files that did not arrive whole (4.3.2); after the last it gives up. */
+const ASK_AGAIN_MS = [1000, 4000, 10_000];
+
 /** Same-origin responses under these folders are added to the cache when they were missing from it. */
 const RUNTIME_DIRS = ['js/', 'css/', 'assets/'];
 
@@ -387,10 +391,12 @@ function shellUrl(path) {
 /**
  * The URL the install downloads a shell path from: the plain URL plus ?v=<VERSION>. A CDN caches every distinct URL
  * on its own, so this one cannot be answered from a copy of the previous version (the plain URL can, for minutes).
+ * Asked for again (4.3.2) a file gets a URL of its own each time (&again=1): the CDN keeps an empty answer for minutes too.
  */
-function versionedUrl(path, version = VERSION) {
+function versionedUrl(path, version = VERSION, again = 0) {
   const url = new URL(path, self.location.href);
   url.searchParams.set('v', version);
+  if (again) url.searchParams.set('again', String(again));
   return url.href;
 }
 
@@ -405,41 +411,55 @@ self.addEventListener('install', (event) => {
 });
 
 /**
+ * One shell file, whole. Throws when nobody answers, on an error status, when the body breaks off and when there is
+ * nothing in it (4.3.1): no shell file is empty, and a stored empty index.html is a blank page until the next version,
+ * with no boot watchdog in it to repair anything.
+ */
+async function download(path, again) {
+  const response = await fetch(new Request(versionedUrl(path, VERSION, again), { cache: 'reload' }));
+  if (!response || !response.ok) throw new Error(`HTTP ${response ? response.status : 'error'}`);
+  // 1.2: read a copy of the body to the end now (the response keeps it buffered for cache.put), so each download
+  // finishes at once. Unread, every body held its connection until all were in: over HTTP/1.1 (6 connections
+  // per host) the other downloads then never started and the install hung.
+  const body = await response.clone().arrayBuffer();
+  if (!body.byteLength) throw new Error('empty');
+  return response;
+}
+
+/**
  * Install: download every shell file (<path>?v=<VERSION>, cache: 'reload' so the browser's HTTP cache is skipped
- * too), then cache them under their plain URLs. Any failure (one dropped download on a weak signal) fails the
- * install, so the old, complete worker and cache stay; the next update check retries. A partial cache would
- * activate later and leave an offline launch with a module graph that cannot load (a blank screen). No shell file is
- * empty, so an empty answer is a failure too (4.3.1): a stored empty index.html is a blank page until the next version,
- * with no boot watchdog in it to repair anything. A cache this
- * install created is deleted again when storing fails part-way (never one that was already there).
+ * too), then cache them under their plain URLs. Files that did not arrive whole are asked for again, those alone
+ * (4.3.2: one connection lost among the hundreds of downloads used to throw all of them away). One still missing after
+ * the last try fails the install, so the old, complete worker and cache stay; the next update check starts over. A
+ * partial cache would activate later and leave an offline launch with a module graph that cannot load (a blank
+ * screen). A cache this install created is deleted again when storing fails part-way (never one that was already there).
  */
 async function precache() {
-  const failed = [];
-  const fetched = await Promise.all(PRECACHE.map(async (path) => {
-    try {
-      const response = await fetch(new Request(versionedUrl(path), { cache: 'reload' }));
-      if (!response || !response.ok) throw new Error(`HTTP ${response ? response.status : 'error'}`);
-      // 1.2: read a copy of the body to the end now (the response keeps it buffered for cache.put), so each download
-      // finishes at once. Unread, every body held its connection until all were in: over HTTP/1.1 (6 connections
-      // per host) the other downloads then never started and the install hung.
-      const body = await response.clone().arrayBuffer();
-      if (!body.byteLength) throw new Error('empty');
-      return [shellUrl(path), response];
-    } catch (err) {
-      failed.push(path);
-      console.warn(`[sw] could not precache ${path}`, err);
-      return null;
-    }
-  }));
-  if (failed.length) {
-    const core = failed.filter((path) => CORE_FILES.includes(path));
-    const rest = failed.filter((path) => !CORE_FILES.includes(path));
+  const fetched = new Map();   // plain URL → its response
+  let missing = PRECACHE;
+  for (let again = 0; ; again += 1) {
+    const failed = [];
+    await Promise.all(missing.map(async (path) => {
+      try {
+        fetched.set(shellUrl(path), await download(path, again));
+      } catch (err) {
+        failed.push(path);
+        console.warn(`[sw] could not precache ${path}`, err);
+      }
+    }));
+    missing = failed;
+    if (!missing.length || again === ASK_AGAIN_MS.length) break;
+    await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS[again]));
+  }
+  if (missing.length) {
+    const core = missing.filter((path) => CORE_FILES.includes(path));
+    const rest = missing.filter((path) => !CORE_FILES.includes(path));
     throw new Error(`[sw] app shell incomplete: ${[...core, ...rest].join(', ')}`);
   }
   const existed = (await caches.keys()).includes(CACHE_NAME);
   const cache = await caches.open(CACHE_NAME);
   try {
-    await Promise.all(fetched.map(([url, response]) => cache.put(url, response)));
+    await Promise.all([...fetched].map(([url, response]) => cache.put(url, response)));
   } catch (err) {
     if (!existed) await caches.delete(CACHE_NAME).catch(() => {});
     throw err;

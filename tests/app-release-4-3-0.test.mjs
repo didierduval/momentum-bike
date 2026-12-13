@@ -198,11 +198,12 @@ test('Android: every permission the app asks for is declared, and its privacy te
 
 // ---- the release -------------------------------------------------------------------------------------------------------------
 
-test('4.3.0, then 4.3.1 the newest release: their lines, the new file offline, and the app’s number', () => {
-  // 4.3.1: an update never stores an empty file (sw.js; its tests are in app-logic.test.mjs)
-  assert.deepEqual(RELEASES.slice(0, 2), [{ v: '4.3.1', day: '2026-12-13', lines: 1 }, { v: '4.3.0', day: '2026-12-13', lines: 1 }]);
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.3\.1'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.3\.1'/);
+test('4.3.0, 4.3.1, then 4.3.2 the newest release: their lines, the new file offline, and the app’s number', () => {
+  // 4.3.1: an update never stores an empty file; 4.3.2: it asks again for a lost one (sw.js; tests in app-logic.test.mjs)
+  assert.deepEqual(RELEASES.slice(0, 3), [{ v: '4.3.2', day: '2026-12-13', lines: 2 }, { v: '4.3.1', day: '2026-12-13', lines: 1 },
+    { v: '4.3.0', day: '2026-12-13', lines: 1 }]);
+  assert.match(read('js/app.js'), /APP_VERSION = '4\.3\.2'/);
+  assert.match(read('sw.js'), /const VERSION = '4\.3\.2'/);
   assert.ok(read('sw.js').includes("'./js/native/health-logs.js',"));
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 8\n\s+versionName = "1\.6\.0"/);
   for (const d of [EN, FR, DE]) {
@@ -211,5 +212,8 @@ test('4.3.0, then 4.3.1 the newest release: their lines, the new file offline, a
     assert.equal(d['rel.r430.2'], undefined);
     assert.ok(d['rel.r431.1'].includes('Momentum'));
     assert.equal(d['rel.r431.2'], undefined);
+    assert.ok(d['rel.r432.1'].includes('Momentum'));
+    assert.ok(d['rel.r432.2'].includes(d['upd.check']), 'the button by its own name');
+    assert.equal(d['rel.r432.3'], undefined);
   }
 });

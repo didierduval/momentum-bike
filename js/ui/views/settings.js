@@ -2611,7 +2611,7 @@ function createSettings(root, ctx, params, deps) {
       const m = updateRowModel({ version: ctx.version ?? DASH, ready: state.updateReady,
         newVersion: ctx.update?.version ?? state.updatePayload?.version ?? null, check: state.updateCheck,
         busy: ctx.activity?.() != null });
-      return { title: t('set.app.version'), value: t(m.value.key, m.value.params),
+      return { title: t('set.app.version'), value: m.value.text ?? t(m.value.key, m.value.params),
         sub: m.sub ? t(m.sub.key, m.sub.params) : null,
         action: { label: t(m.action.key, m.action.params), disabled: m.action.disabled, onClick: updateNow } };
     }, { fk: 'set-update' }) }),
