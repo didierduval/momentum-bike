@@ -414,8 +414,8 @@ class ProgressView {
     const builders = {
       ftpSuggest: () => this.ftpSuggestCard(rides, settings, now),
       goal: () => this.goalCard(rides, settings, now),
-      challenge: () => challengeCard(this.ctx, rides, settings, now),   // 1.4 monthly challenge (UX §7.29)
-      workoutChallenge: () => workoutChallengeCard(this.ctx, rides, settings, now),   // 2.7.0 monthly workouts (§7.50)
+      challenge: () => challengeCard(this.ctx, rides, now),   // 1.4 monthly challenge (UX §7.29), 4.0.2 every activity
+      workoutChallenge: () => workoutChallengeCard(this.ctx, rides, now),   // 2.7.0 monthly workouts (§7.50)
       streaks: () => this.streaksCard(rides, settings, now),
       badges: () => badgesCard(this.ctx, rides, settings, now),   // 1.4 badges (UX §5.6, §7.30): opens #/badges
       year: () => yearCard(this.ctx, rides, now),   // 1.4 year in review → #/year (UX §7.31)

@@ -143,9 +143,10 @@ test('SCOPES: every number of PLAN §3.10 takes its records from one scope', () 
   for (const [what, scope] of Object.entries(A.SCOPES)) assert.ok(scopes.has(scope), `${what} → ${scope}`);
   for (const s of scopes) if (Object.hasOwn(A.SCOPES, s)) assert.equal(A.SCOPES[s], s, `the key ${s} is its own scope`);
   const want = {
-    weeklyMinutes: 'goal', dayStreak: 'goal', goalStreak: 'goal', load: 'all', time: 'all', kcal: 'all',
+    weeklyMinutes: 'goal', dayStreak: 'goal', goalStreak: 'goal', monthlyMinutes: 'goal',   // 4.0.2: was the rides' km
+    load: 'all', time: 'all', kcal: 'all',
     history: 'all', backupReminder: 'all', installCard: 'all', rides: 'rides', distance: 'rides', power: 'rides',
-    records: 'rides', rideGates: 'rides', zoneMinutes: 'rides', monthKm: 'rides', race: 'rides', rideBadges: 'rides',
+    records: 'rides', rideGates: 'rides', zoneMinutes: 'rides', race: 'rides', rideBadges: 'rides',
     ridePicture: 'rides', exports: 'rides', recalculate: 'rides', bikePlans: 'rides', lastRide: 'rides', coach: 'rides',
     workoutCount: 'strength', exercisePrs: 'strength', lastTime: 'strength', strengthBadges: 'strength',
     monthlyWorkouts: 'strength', strengthDays: 'strengthDay', upNext: 'strengthDay', workoutsFilter: 'workouts',

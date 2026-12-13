@@ -704,8 +704,7 @@ achievements(record, previousRecords, settings, { rule })   // ride PRs vs rides
                                                             //   any other kind: its week and streak ones only
 ```
 Also rides only, the other kinds ignored: `coach.rideIsHard` and the coach's bike rules (its form and week catch-up
-count every kind and the weekly minutes), `challenge.monthDistances` / `monthChallenge` / `rideChallenge` (the first
-month is the first ride's), `ghost.canBeGhost` / `recentGhosts` / `raceDistances` / `bestOverDistance` / `armedRace`,
+count every kind and the weekly minutes), `ghost.canBeGhost` / `recentGhosts` / `raceDistances` / `bestOverDistance` / `armedRace`,
 `plans.rideSession` (so `planStatus` and `planAfterRide`), `race.js` (`'ride-saved'` of another kind keeps
 `goals.race`; `raceRecordFor` → null), `training-plan.planRideSaved` (→ false), `metrics.recomputeRide` (any other kind
 comes back unchanged, the same objects), `cleanRideGripHr` / `cleanSavedGripRides` (skipped). `badges.badgeBoard` /
@@ -850,37 +849,39 @@ COACH_RULES, HARD_ROTATION, STEADY_ROTATION    // the numbers of UX §7.27; the 
 was tapped on — per device, not a setting, never in a backup (like `'recapClosed'` and `'backupLaterAt'`, D16).
 
 ### 5.6 `js/core/challenge.js` (NEW 1.4, ARCHITECTURE §10 D25, UX §7.29)
-Pure; reads saved rides (`source`, `startedAt`, `summary.distanceM`) and returns numbers and level codes — **nothing is
-stored** (no setting, no ride, database or backup field changes). Distances are in the rider's unit (km, or mi for
-`units: 'imperial'`); a level is `'bronze' | 'silver' | 'gold'`, no medal is `null`.
+Pure; reads saved records (4.0.2: every kind, through `activity.goalSec`) and returns numbers and level codes —
+**nothing is stored** (no setting, no record, database or backup field changes). Amounts are in **minutes** (until 4.0.1
+in km or mi); a level is `'bronze' | 'silver' | 'gold'`, no medal is `null`.
 ```js
 CHALLENGE_RULES = { months: 3, factor: 1.25, silver: 0.75, bronze: 0.5, roundTo: 5,
-  steps: [{ upTo: 100, step: 10 }, { upTo: 500, step: 25 }, { upTo: Infinity, step: 50 }], minGold: 20, history: 6,
-  fallback: { metric: { bronze: 50, silver: 100, gold: 150 }, imperial: { bronze: 30, silver: 60, gold: 90 } } }
+  steps: [{ upTo: 100, step: 10 }, { upTo: 500, step: 25 }, { upTo: Infinity, step: 50 }], minGold: 60, history: 6,
+  fallback: { bronze: 200, silver: 400, gold: 600 } }
 LEVELS = ['bronze', 'silver', 'gold']
 monthStart(ms, n = 0) → epoch ms   // local 1st 00:00, moved n months; monthKey(ms) → 'YYYY-MM' | null
 daysLeft(now) → int                // today included: 1 on the last day
-toUnit(m, units) → km | mi;  roundGold(raw) → int;  roundTo5(x) → int;  levelOf(distance, targets) → level | null
+roundGold(raw) → int;  roundTo5(x) → int;  levelOf(value, targets) → level | null
 nextLevel(level) → level | null    // null → 'bronze' … 'gold' → null
-challengeTargets(base, units) → { bronze, silver, gold, fallback: boolean }   // base null / 0 → the starter levels
-monthDistances(rides) → { byMonth: Map<'YYYY-MM', metres>, firstMonth: epoch ms | null }   // non-demo only
-monthChallenge(rides, monthMs, { units, totals }) →   // whole months only: not the first ride's month nor earlier
-  { start, end, key, units, months /* months averaged, 0–3 */, base /* km | mi | null */,
-    targets: { bronze, silver, gold, fallback }, distanceM, distance, level }
-challengeOverview(rides, { now, units, history = 6 }) →
-  { current: monthChallenge() + { daysLeft }, past: monthChallenge()[] /* oldest first, from the first ride's month */ }
-rideChallenge(ride, rides, { units }) →
-  { start, key, units, targets, before, after /* the month's distance without / with this ride */, from: level | null,
-    to: level, crossed: level[] /* e.g. ['bronze', 'silver'] */ } | null   // null: demo, no distance, no new level
+challengeTargets(base) → { bronze, silver, gold, fallback: boolean }   // base null / 0 → the starter levels
+monthSeconds(records) → { byMonth: Map<'YYYY-MM', seconds>, firstMonth: epoch ms | null }   // goalSec, non-demo only
+monthChallenge(records, monthMs, { totals }) →   // whole months only: not the first activity's month nor earlier
+  { start, end, key, months /* months averaged, 0–3 */, base /* minutes | null */,
+    targets: { bronze, silver, gold, fallback }, minutes, level }
+challengeOverview(records, { now, history = 6 }) →
+  { current: monthChallenge() + { daysLeft }, past: monthChallenge()[] /* oldest first, from the first month on */ }
+activityChallenge(record, records) →   // any kind
+  { start, key, targets, before, after /* the month's minutes without / with this record */, from: level | null,
+    to: level, crossed: level[] /* e.g. ['bronze', 'silver'] */ } | null   // null: demo, no minutes, no new level
 ```
-`js/ui/challenge.js` (UI, pure models + one DOM builder): `challengeCardModel(rides, { now, units })` → the Progress
-card's strings and numbers (`title`, `sub`, `value`, `p` (0–1), `bar`, `level`, `next`, `levels[]` with `pos` (0–1)
-and `reached`, `history[]` with `short`, `level`, `word`, `sr`); `challengeCard(ctx, rides, settings, now)` →
-`<section class="card chal">`; `challengeCelebration(rideChallenge())` → `{ level: 'challenge', icon: 'route', over,
-title, est: false, line }` (the summary header, `detail.celebrationModel()`'s shape; `level` gains the value
-`'challenge'` there only — `insights.celebration()` is unchanged); `challengeHeader(cel, ride, rides, units)` (that
-header in place of a streak or plain one); `challengeAchievement(rideChallenge())` → `{ type: 'challenge', icon, k, v,
-est, d }` and `withChallengeCard(cards, ride, rides, units)` (the strip card after PR, goal and week cards).
+`js/ui/challenge.js` (UI, pure models + small DOM builders): `challengeCardModel(records, { now })` → the Progress
+card's strings and numbers (`title`, `sub`, `value`, `p` (0–1), `bar`, `level`, `next`, `levels[]` with `amount`, `pos`
+(0–1) and `reached`, `history[]` with `short`, `level`, `word`, `sr`); `challengeCard(ctx, records, now)` →
+`<section class="card chal">`; `challengeRows(records, { now })` → Create's rows (`id` 'minutes' | 'workouts');
+`challengeCelebration(activityChallenge())` → `{ level: 'challenge', icon: 'clock', over, title, est: false, line }`
+(a ride's summary header, `detail.celebrationModel()`'s shape; `level` gains the value `'challenge'` there only —
+`insights.celebration()` is unchanged); `challengeHeader(cel, ride, records)` (that header in place of a streak or plain
+one); `challengeAchievement(activityChallenge())` → `{ type: 'challenge', icon, k, v, est, d }`,
+`withChallengeCard(cards, record, records)` (the strip card after PR, goal and the week's goals) and
+`challengeStrip(ctx, record, records)` → `<div class="ach">` | null (a page with no other achievements).
 
 ### 5.7 `js/ride/badges.js` (NEW 1.4, ARCHITECTURE §10 D26, UX §7.30) — pure, nothing stored
 ```js
@@ -988,11 +989,11 @@ streakDayKeys(records, { minSec = 600, rule, now }) → days with ≥ 600 s of g
 strengthDayKeys(records, { minSets = 3, now, patternOf }) → days with ≥ 3 done sets of strength exercises
 ```
 The policy, number by number (the build plan §3.10 has the owner of every `db.rides.list()` caller): weekly minutes,
-the day streak and the goal streak → 'goal' (rides' moving time + workouts' work time; a counted workout keeps the day
-streak); training load, time, calories, the History list, calendar and month card, the backup reminder, the install
+the day streak, the goal streak and the monthly challenge (4.0.2) → 'goal' (rides' moving time + workouts' work time; a
+counted workout keeps the day streak); training load, time, calories, the History list, calendar and month card, the backup reminder, the install
 card → 'all' (unknown kinds through `summary.movingSec`, `kcal`, `load`); ride counts, distance, speed, power, FTP,
-the Records card and ride PRs, live bests, the 3-ride gates, the zone colours of Minutes per week, the monthly km
-challenge, races, the ride badges, the ride picture, TCX / CSV, recalculation, the grip clean-up, bike plans and Ride
+the Records card and ride PRs, live bests, the 3-ride gates, the zone colours of Minutes per week, races, the ride
+badges, the ride picture, TCX / CSV, recalculation, the grip clean-up, bike plans and Ride
 home's last-ride line → 'rides'; the Workouts count, sets, reps, volume, exercise PRs, "last time", strength badges and
 the monthly workouts challenge → 'strength'; strength days and Up next → 'strengthDay'; the History / Progress
 "Workouts" filter → 'workouts'. Demo records never count anywhere.
@@ -2092,10 +2093,11 @@ and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2
   context rule) in `tests/ghost.test.mjs`.
 - Monthly challenge (D25, `tests/challenge.test.mjs`, time zone pinned to Berlin): local month boundaries around
   midnight and the DST changes, `daysLeft`, `roundGold` steps and boundaries (no float bump), the targets (silver /
-  bronze rounding, distinct levels for every base, the starter levels in km and mi), imperial, months before the first
-  ride, demo rides, past months, a ride crossing one or two levels (and later rides, other months and demo rides never
-  counting before it), the Progress card's copy, the numbers as shown (rounded down, never a level early), the summary
-  header's priority and the strip order, the copy in UX §9 and the hooks.
+  bronze rounding, distinct levels for every base, the starter levels), 4.0.2: every kind's minutes, the same as the
+  weekly goal's, months before the first activity, demos, past months, an activity crossing one or two levels (and later
+  ones, other months and demos never counting before it), the Progress card's copy, the numbers as shown (rounded down,
+  never a level early), the summary header's priority, the strip's order and every kind's page, the copy in UX §9 and
+  the hooks.
 - Badges (D26, `tests/badges.test.mjs`): the thresholds; the ride that crossed each badge and its date (rides,
   distance metric and imperial, time, longest ride with several badges at once, streak days with rides summed and the
   DST change); the streak runs against `metrics.streak()` / `records()` on random histories; demo rides, no rides and

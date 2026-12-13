@@ -18,7 +18,7 @@ import { STRINGS, t } from '../strings.js';
 import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 2.4.2 Sessions (UX §7.47); 3.14 (D57)
 import { amrapScores, applyNext, nextTimes } from '../../train/strength-progress.js';   // 2.5.0, 2.6.1 (UX §7.48–7.49)
 import { strengthBadgeCards } from '../badges.js';   // 2.7.0 strength rewards (UX §7.50)
-import { workoutChallengeAchievement } from '../challenge.js';   // 2.7.0 monthly workouts (UX §7.50)
+import { withChallengeCard, workoutChallengeAchievement } from '../challenge.js';   // monthly challenges (UX §7.29, §7.50)
 import {
   HR_CARD_MIN_SEC, NAME_MAX, RPE_VALUES, cleanRideName, dateTimeLabel, deviceText, hrSeconds, hrStats, rpeWord,
   timeSpanLabel,
@@ -1020,7 +1020,9 @@ class StrengthPage {
 
   achStrip() {
     const { h, icon } = this;
-    const cards = strengthAchCards(this.record, this.units, { strengthGoal: this.strengthGoal });
+    // 4.0.2: every activity's minutes fill the monthly challenge, so this one can reach its next level
+    const cards = withChallengeCard(strengthAchCards(this.record, this.units, { strengthGoal: this.strengthGoal }),
+      this.record, this.records);
     if (this.strength) {   // 2.7.0 (UX §7.50): the workouts challenge's level and the badges this workout earned
       const chal = workoutChallengeAchievement(this.record, this.records);
       if (chal) cards.push(chal);

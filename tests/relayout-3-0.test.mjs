@@ -49,15 +49,14 @@ test('your own workouts join their kind, yours first; the counts are yours and t
   assert.equal(Object.values(base).reduce((a, b) => a + b, 0), STRENGTH_LIBRARY.length);
 });
 
-test('Train\'s challenge rows: the km one with the bike (or a ride), the workouts one as Progress showed it', () => {
-  const withBike = challengeRows([ride(3, 25), ride(5, 24)], {}, { now: NOW });
-  assert.deepEqual(withBike.map((r) => r.id), ['km']);
-  assert.match(withBike[0].title, /150/);
-  assert.ok(withBike[0].p > 0.3 && withBike[0].p < 0.34, String(withBike[0].p));
-  const noBike = challengeRows([], { activities: { bike: false } }, { now: NOW });
-  assert.deepEqual(noBike.map((r) => r.id), ['workouts'], 'without a bike: the workouts challenge only');
-  const noBikeRides = challengeRows([ride(3)], { activities: { bike: false } }, { now: NOW });
-  assert.deepEqual(noBikeRides.map((r) => r.id), ['km', 'workouts'], 'a ride brings the km challenge back');
+test('the challenge rows (3.5: on Create): the minutes one for everyone (4.0.2), the workouts one as Progress shows it', () => {
+  const two = challengeRows([ride(3, 25), ride(5, 24)], { now: NOW });
+  assert.deepEqual(two.map((r) => r.id), ['minutes']);
+  assert.match(two[0].title, /600/);
+  assert.equal(two[0].p, 120 / 600, 'two rides of an hour');
+  assert.deepEqual(challengeRows([], { now: NOW }).map((r) => r.id), ['minutes'], 'nothing done yet');
+  const lift = { id: 'w1', kind: 'strength', startedAt: NOW - 1000, summary: { movingSec: 1200, workSec: 600 } };
+  assert.deepEqual(challengeRows([lift], { now: NOW }).map((r) => r.id), ['minutes', 'workouts']);
 });
 
 test('Progress: its filters, its links to the stats pages, and the cards of each page', () => {

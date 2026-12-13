@@ -3,7 +3,7 @@
 // strength workouts (counted ones and a two-set one), timed cardio, a newer app's kind, demo records and sessions —
 // with DST weeks real (time zone pinned to Paris before the modules load). Weekly minutes = rides' moving time +
 // workouts' work time (R2 = c); a counted workout keeps the day streak; time, calories and load count every kind; ride
-// counts, distance, power, records, races, plans, the km challenge, exports and recalculation count rides only; demo
+// counts, distance, power, records, races, plans, exports and recalculation count rides only; demo
 // records count nowhere; an unknown kind only in the all-kinds rows. Run: npm test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -473,16 +473,18 @@ test('ride numbers count rides only: records, eFTP, live bests and their 3-ride 
   assert.deepEqual(M.achievements(long, [r1, r2], { goals: { weeklyMinutes: 150 } }).filter((a) => a.type === 'pr'), []);
 });
 
-test('the km challenge (and its first month), races and the bike plans count rides only', () => {
+test('the monthly challenge (and its first month) counts every known kind (4.0.2); races and the bike plans rides only', () => {
   const list = [workout(at(2026, 8, 3)), rowing(at(2026, 9, 3), { km: 80 }), ride(at(2026, 10, 3), { km: 30 }),
-    ride(at(2026, 11, 3), { km: 40 }), workout(at(2026, 11, 4))];
-  const md = CH.monthDistances(list);
-  assert.equal(md.firstMonth, at(2026, 10, 1, 0), 'the first ride\'s month, not the first workout\'s');
-  assert.equal(md.byMonth.get('2026-09') ?? 0, 0, 'the newer kind\'s 80 km is not riding');
+    ride(at(2026, 11, 3), { km: 40, min: 25 }), workout(at(2026, 11, 4))];
+  const ms = CH.monthSeconds(list);
+  assert.equal(ms.firstMonth, at(2026, 8, 1, 0), 'the first workout\'s month');
+  assert.equal(ms.byMonth.get('2026-08'), 8 * 60, 'a workout\'s work time, never its rests');
+  assert.equal(ms.byMonth.get('2026-09') ?? 0, 0, 'a newer app\'s kind adds nothing');
   const nov = CH.monthChallenge(list, at(2026, 11, 20));
-  assert.equal(nov.months, 0, 'October is the first month: a partial month, left out');
-  assert.equal(CH.rideChallenge(list[4], list), null, 'a workout never crosses a level');
-  assert.equal(CH.rideChallenge({ ...list[1], summary: { ...list[1].summary } }, list), null);
+  assert.deepEqual([nov.months, nov.base, nov.minutes], [2, 15, 33], 'October\'s ride over two whole months; 25 + 8 so far');
+  assert.equal(CH.activityChallenge(list[3], list), null, '25 of bronze\'s 30 minutes');
+  assert.equal(CH.activityChallenge(list[4], list)?.to, 'bronze', 'the workout\'s 8 more: 33');
+  assert.equal(CH.activityChallenge({ ...list[1], summary: { ...list[1].summary } }, list), null);
   // races: only a ride can be a ghost
   assert.equal(G.canBeGhost(list[1]), false, 'a newer kind with distance and moving time');
   assert.equal(G.canBeGhost({ ...list[0], summary: { ...list[0].summary, distanceM: 5000 } }), false);

@@ -479,7 +479,7 @@ class WorkoutsView {
         : t('wt.count.plans', { n: listedPlans(ctx.settings?.activities?.bike !== false).length }),
       onClick: () => this.openPlans() }));
     if (this.records) {
-      for (const c of challengeRows(this.records, ctx.settings, { now: Date.now() })) rows.push(this.challengeRow(c));
+      for (const c of challengeRows(this.records, { now: Date.now() })) rows.push(this.challengeRow(c));
     }
     rows.push(...friendChallengeRows(ctx));
     return h('section', { class: 'wt-sec', 'aria-labelledby': 'wt-plans' },
