@@ -924,6 +924,7 @@ export const STRINGS = Object.freeze({
   'restore.done': 'Restored: {added} added, {skipped} already here.',
   'restore.doneSettings': 'Restored: {added} added, {skipped} already here. Your profile and settings are back too.',
   'restore.doneKept': "Restored: {added} added, {skipped} already here. This phone's profile and settings were kept.",
+  'restore.doneHealth': 'Your health logs are in too.',
   'restore.bad': "This file isn't a Momentum backup.",
   'backup.ready.title': 'Your backup is ready',
   'backup.ready.body': 'Share it to Drive or another app, or save it to Downloads.',

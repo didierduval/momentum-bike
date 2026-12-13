@@ -561,12 +561,26 @@ export function restoreToastKey({ restored, hadSettings }) {
   return restored ? 'restore.doneSettings' : 'restore.doneKept';
 }
 
+/** Whether a backup brings health logs (4.0): toBackup() leaves out the ones without an entry. */
+const bringsHealth = (backup) => Boolean(backup?.health || backup?.weights);
+
 /**
  * What "Replace" deletes first, in words: the health logs too when the file brings its own (4.0: one from before them
  * leaves this phone's as they are). Shared by Settings and History › Restore.
  * @param {{ health?: object|null, weights?: object|null }} backup parseBackup()'s
  */
-export const replaceWarnKey = (backup) => (backup?.health || backup?.weights ? 'restore.replaceWarn.health' : 'restore.replaceWarn');
+export const replaceWarnKey = (backup) => (bringsHealth(backup) ? 'restore.replaceWarn.health' : 'restore.replaceWarn');
+
+/**
+ * The whole "Restored: …" toast; it names the health logs when the file brought some. Shared the same way.
+ * @param {{ added: number, skipped: number, settings?: object|null, health?: object|null, weights?: object|null }} res
+ *   importBackup()'s result
+ * @param {boolean} restored the backup's profile and settings came back too
+ */
+export function restoreToast(res, restored) {
+  const said = t(restoreToastKey({ restored, hadSettings: !!res.settings }), { added: res.added, skipped: res.skipped });
+  return bringsHealth(res) ? `${said} ${t('restore.doneHealth')}` : said;
+}
 
 /**
  * Settings to apply after a restore that brings settings back (shouldRestoreSettings): the backup's settings,
@@ -1931,8 +1945,7 @@ function createSettings(root, ctx, params, deps) {
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });
         closeSheet?.();
-        const key = restoreToastKey({ restored: !!next, hadSettings: !!res.settings });
-        ctx.ui.toast(t(key, { added: res.added, skipped: res.skipped }));
+        ctx.ui.toast(restoreToast(res, !!next));
         if (!state.disposed) reloadRides();
       } catch (err) {
         go.classList.remove('is-busy');

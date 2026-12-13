@@ -922,6 +922,7 @@ export const STRINGS = Object.freeze({
   'restore.done': 'Restauré : {added} ajoutées, {skipped} déjà présentes.',
   'restore.doneSettings': 'Restauré : {added} ajoutées, {skipped} déjà présentes. Ton profil et tes réglages sont de retour aussi.',
   'restore.doneKept': 'Restauré : {added} ajoutées, {skipped} déjà présentes. Le profil et les réglages de ce téléphone ont été gardés.',
+  'restore.doneHealth': 'Tes suivis santé sont là aussi.',
   'restore.bad': 'Ce fichier n’est pas une sauvegarde Momentum.',
   'backup.ready.title': 'Ta sauvegarde est prête',
   'backup.ready.body': 'Partage-la vers Drive ou une autre appli, ou enregistre-la dans Téléchargements.',
