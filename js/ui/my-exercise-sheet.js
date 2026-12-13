@@ -9,7 +9,8 @@
 // 4.4 "Film it" (ARCHITECTURE §10 D67, UX_SPEC §7.77): the sheet above this one (js/ui/film-sheet.js, loaded when it is
 // opened) makes a moving figure from a video of the rider. It stands on top of the form, "Movement" takes the place of
 // "Looks like", the pace can be changed, and the other fields start from the catalogue's nearest exercise, except the
-// ones the rider chose already (filmedForm). `fig` stays that nearest one: older versions of the app draw it.
+// ones the rider chose already (filmedForm). `fig` stays that nearest one: older versions of the app draw it. With their
+// own AI key a tap more asks it for a name, areas, a dose and tips (js/ui/film-ai.js, wordedForm).
 // Copy: `myex.*` (the H5 block of js/i18n/en.js), `film.*` (4.4), the dose's words `sed.dose.*`; styles css/editor.css.
 // The pure rules are exported for tests/editor-ui.test.mjs and tests/film-ui.test.mjs.
 
@@ -163,6 +164,22 @@ export function filmedForm(form, found, { kept = new Set(), tips = [] } = {}) {
   };
 }
 
+/**
+ * The form with the AI's words (4.4): they take the place of what the film had started, never of what the rider chose or
+ * typed. What the film measured stays (the movement, its pace, reps or seconds, each side).
+ * @param {ReturnType<typeof formOf>} form @param {object} words js/core/ai-exercise.js cleanExercise()
+ * @param {{ kept?: Set<string> }} [o] @returns {ReturnType<typeof formOf>}
+ */
+export function wordedForm(form, words, { kept = new Set() } = {}) {
+  const start = (field, value) => (kept.has(field) ? form[field] : value);
+  return {
+    ...form, name: form.name.trim() ? form.name : words.name,
+    pattern: start('pattern', words.pattern), equip: start('equip', words.equip), area: start('area', words.area.slice()),
+    dose: start('dose', { ...form.dose, ...words.dose }),
+    tips: start('tips', Array.from({ length: MYEX_LIMITS.tips }, (_, i) => words.tips[i] ?? '')),
+  };
+}
+
 /** A line cut at a word when it is longer than the field. */
 function shorter(line, max) {
   if (line.length <= max) return line;
@@ -273,6 +290,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   const kept = new Set(prev ? ['equip', 'mode', 'dose', ...(prev.area.length ? ['area'] : []),
     ...(prev.tips.some(Boolean) ? ['tips'] : []), ...(prev.move ? ['pattern'] : [])] : []);
   let found = null;      // what the video of this visit showed
+  let worded = null;     // who filled in the words, once the rider asked their AI
   let more = !options.some((o) => o.fig === form.fig) && !!form.fig;   // "Looks like": every catalogue figure
   let open = true;
   const live = { fig: null, playing: true, steppers: [], pace: [] };   // what has to be let go before it is drawn again
@@ -337,6 +355,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     films.openFilmSheet(ctx, { onFound: (seen) => {
       if (!open) return;
       found = seen;
+      worded = null;
       form = filmedForm(form, seen, { kept, tips: [1, 2, 3].map((i) => t(`ex.${seen.like[0].id}.cue.${i}`)) });
       more = false;
       live.playing = true;
@@ -344,6 +363,32 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
       body.querySelector('.myex-found')?.focus({ preventScroll: true });
     } });
+  };
+  const openAi = async () => {
+    for (const s of live.steppers) s.commit();
+    const { strip } = found;
+    let sheet;
+    try {
+      sheet = await import('./film-ai.js');
+    } catch (err) {
+      console.warn('[film] ai', err);
+      ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
+      return;
+    }
+    if (!open || found?.strip !== strip) return;
+    sheet.openFilmAi(ctx, { strip, lines: sheet.measuredLines(found, form), timed: form.mode === 'time', onAnswer: (words) => {
+      if (!open) return;
+      worded = t(`ai.who.${ctx.ai.info().provider}`);
+      form = wordedForm(form, words, { kept });
+      recolour();
+      draw();
+      body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
+      body.querySelector('.myex-found')?.focus({ preventScroll: true });
+    } });
+  };
+  /** The parts of the filmed figure in colour follow the areas. */
+  const recolour = () => {
+    form.move = checkMove({ ...form.move, fo: focusFor(form.area, form.move.sd ?? null) }) ?? form.move;
   };
   const filmRow = () => h('div', { class: 'list' }, h('button', { class: 'list-row', type: 'button', dataset: { fk: 'myex-film' }, onClick: openFilm },
     h('span', { class: 'list-row__ic', 'aria-hidden': 'true' }, icon('camera')),
@@ -354,16 +399,20 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     const sec = form.tempo ? form.tempo.down + form.tempo.up + form.tempo.hold : 0;
     return h('div', { class: 'myex-found', tabindex: '-1' },
       h('p', null, found.held ? t('film.found.hold') : t('film.found.reps', { n: found.reps, sec: fmtDec(sec, sec % 1 ? 1 : 0) }), ' ',
-        t(found.close ? 'film.found.close' : 'film.found.far', { name: text(exerciseName(found.like[0].id)) })),
+        worded ? t('film.ai.done', { who: worded })
+          : t(found.close ? 'film.found.close' : 'film.found.far', { name: text(exerciseName(found.like[0].id)) })),
       h('p', { class: 'dq' }, icon('info'), h('span', null, t('film.copies'))));
   };
   const filmBox = () => h('div', { class: 'myex-film' }, h('div', { class: 'exs-stage myex-stage' }, figEl, pause),
     found && foundWords(),
+    found?.strip && ctx.ai?.ready?.() === true && h('button', { class: 'btn btn--block', type: 'button', dataset: { fk: 'myex-ai' }, onClick: openAi },
+      icon('sparkle'), h('span', null, t('film.ai.title'))),
     h('div', { class: 'myex-film__acts' },
       h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'myex-film' }, onClick: openFilm }, icon('camera'), h('span', null, t('film.again'))),
       h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'myex-unfilm' }, onClick: () => {
         form = { ...form, move: null, tempo: null };
         found = null;
+        worded = null;
         draw();
         body.querySelector('[data-fk="myex-film"]')?.focus({ preventScroll: true });
       } }, t('film.remove'))));
@@ -490,7 +539,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       form.area = form.area.includes(a) ? form.area.filter((x) => x !== a) : [...form.area, a];
       kept.add('area');
       if (!form.move) return;
-      form.move = checkMove({ ...form.move, fo: focusFor(form.area, form.move.sd ?? null) }) ?? form.move;   // the parts in colour
+      recolour();
       mountFig();
     }));
   const tipsField = () => field(ids.tips, t('myex.tips'),

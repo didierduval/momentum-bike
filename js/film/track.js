@@ -42,6 +42,24 @@ export function smooth(v, sigma) {
   return out;
 }
 
+/**
+ * How many of the picture's pixels a metre is where the body stands: the points in the picture against the same ones in metres.
+ * @param {{ points: object[], world: object[] }} f a frame of a film @param {number} W @param {number} H
+ * @returns {number} NaN when it cannot be told
+ */
+export function pixelsPerMetre(f, W, H) {
+  let a = 0;
+  let b = 0;
+  const hx = (f.points[23].x + f.points[24].x) / 2;
+  const hy = (f.points[23].y + f.points[24].y) / 2;
+  for (let i = 11; i < POINTS; i += 1) {
+    if ((f.points[i].v ?? 1) < TRACK.sure) continue;
+    a += (f.points[i].x - hx) * W * f.world[i].x + (f.points[i].y - hy) * H * f.world[i].y;
+    b += f.world[i].x ** 2 + f.world[i].y ** 2;
+  }
+  return b > 0 && a > 0 ? a / b : NaN;
+}
+
 /** Left and right points that a model may take for each other, limb by limb. */
 const LIMBS = Object.freeze([[[25, 26], [27, 28], [29, 30], [31, 32]], [[13, 14], [15, 16], [17, 18], [19, 20], [21, 22]]]);
 
@@ -51,9 +69,10 @@ const LIMBS = Object.freeze([[[25, 26], [27, 28], [29, 30], [31, 32]], [[13, 14]
  *   points?: { x: number, y: number, v?: number }[]|null, world?: { x: number, y: number, z: number }[]|null }[] }} film
  *   t in ms, ascending; points: 0–1 of the picture, y down; world: metres from the middle of the hips, y down, z smaller
  *   when nearer to the camera
- * @returns {{ ok: true, fps: number, n: number, P: Float64Array, V: Float32Array, inside: Uint8Array, noise: number,
- *   tall: number }|{ ok: false, why: 'nobody'|'two'|'dark'|'short' }}
- *   P: n × 33 × [x right, y up, z toward the camera], figure units; V: how sure, n × 33; inside: per frame, bit 1 the feet
+ * @returns {{ ok: true, fps: number, t0: number, n: number, P: Float64Array, V: Float32Array, inside: Uint8Array,
+ *   noise: number, tall: number }|{ ok: false, why: 'nobody'|'two'|'dark'|'short' }}
+ *   t0: the film's time of the first frame, ms; P: n × 33 × [x right, y up, z toward the camera], figure units; V: how
+ *   sure, n × 33; inside: per frame, bit 1 the feet
  *   and bit 2 the head are in the picture; noise: the points' trembling that was taken out (figure units); tall: the
  *   body's height as a share of the picture's
  */
@@ -68,21 +87,7 @@ export function cleanTrack(film) {
   if (seen.filter((f) => f.people > 1).length > seen.length * 0.3) return { ok: false, why: 'two' };
 
   // metres → picture: how many pixels a metre is, per picture, steadied over a second
-  const scales = seen.map((f) => {
-    let a = 0;
-    let b = 0;
-    const hx = (f.points[23].x + f.points[24].x) / 2;
-    const hy = (f.points[23].y + f.points[24].y) / 2;
-    for (let i = 11; i < POINTS; i += 1) {
-      const v = f.points[i].v ?? 1;
-      if (v < TRACK.sure) continue;
-      const px = (f.points[i].x - hx) * W;
-      const py = (f.points[i].y - hy) * H;
-      a += px * f.world[i].x + py * f.world[i].y;
-      b += f.world[i].x ** 2 + f.world[i].y ** 2;
-    }
-    return b > 0 && a > 0 ? a / b : NaN;
-  });
+  const scales = seen.map((f) => pixelsPerMetre(f, W, H));
   const usual = median(scales);
   if (!(usual > 0)) return { ok: false, why: 'nobody' };
   const scaleAt = scales.map((_, i) => median(scales.slice(Math.max(0, i - 12), i + 13)) || usual);
@@ -171,7 +176,7 @@ export function cleanTrack(film) {
   const body = bone([[11, 23], [12, 24]]) + bone([[23, 25], [24, 26]]) + bone([[25, 27], [26, 28]]);
   const unit = 78 / body;
   for (let i = 0; i < P.length; i += 1) P[i] *= unit;
-  return { ok: true, fps: TRACK.fps, n, P, V, inside, noise: Math.sqrt(rough / Math.max(1, count)) * unit,
+  return { ok: true, fps: TRACK.fps, t0, n, P, V, inside, noise: Math.sqrt(rough / Math.max(1, count)) * unit,
     tall: ((TRACK.height / unit) * usual) / H };
 }
 

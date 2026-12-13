@@ -10,7 +10,7 @@ import { cleanTrack } from '../js/film/track.js';
 import { checkMove, MOVE_RULES } from '../js/core/moves.js';
 import { figureOf, figureOfMove, focusFor, moveFigure, moveId, moveSide } from '../js/figure/move.js';
 import { figureById, figureIds } from '../js/figure/poses.js';
-import { keyPhases, outline } from '../js/figure/rig.js';
+import { define, keyPhases, outline } from '../js/figure/rig.js';
 import { CATALOGUE, exerciseById } from '../js/core/exercises.js';
 import { DRAWN_SIDES } from '../js/ui/strength-live.js';
 
@@ -141,6 +141,23 @@ test('right and left in turn are one loop with both sides', () => {
   const fig = moveFigure(figureOfMove(r.move));
   const high = (s) => Math.max(...Array.from({ length: 24 }, (_, k) => fig.solve(k / 24).P[`knee${s}`][1]));
   assert.ok(Math.abs(high('N') - high('F')) < 4, 'both knees come up');
+});
+
+test('an arm that goes all the way round does so in the figure; one that points at the camera does not spin', () => {
+  const base = { x: 0, y: 51.2, shN: 0, shF: 0, el: 10, hipN: 0, kneeN: 6, hipF: 0, kneeF: 6 };
+  for (const r of [12, 30]) {
+    const round = Array.from({ length: 8 }, (_, i) => [r * Math.sin((i * Math.PI) / 4), 81.2 - r * Math.cos((i * Math.PI) / 4)]);
+    define({ id: `mv-round-${r}`, dur: 2400, focus: [], props: [{ type: 'floor' }], keys: round.map((at, i) => [i / 8, { ...base, ik: { armN: at, armF: at } }]) });
+    const found = understand(filmOf(`mv-round-${r}`, { pause: 0, tempo: { down: 1.2, up: 1.2, hold: 0 } }));
+    assert.ok(found.ok, found.why);
+    const fig = moveFigure(figureOfMove(found.move));
+    const way = Array.from({ length: 49 }, (_, k) => { const { wristN: w, shoN: s } = fig.solve((k % 48) / 48).P; return Math.atan2(w[1] - s[1], w[0] - s[0]) * (180 / Math.PI); });
+    const turned = way.slice(1).reduce((sum, a, i) => sum + (((a - way[i] + 540) % 360) - 180), 0);
+    assert.equal(Math.round(Math.abs(turned)), 360, `a circle of ${r}`);
+  }
+  // lying with the arms out to the sides, filmed side on: the forearms point at the camera and away from it
+  const rough = understand(filmOf('lying-spinal-twist', { seed: 3, noise: 1.2, missing: 0.06 }));
+  assert.ok(rough.ok, rough.why);
 });
 
 test('a steady track: units of the figure, gaps closed', () => {

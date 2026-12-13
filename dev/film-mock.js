@@ -101,6 +101,44 @@ function standing(phase = null) {
 }
 
 /**
+ * A made-up film's pictures: the body drawn plainly, as a person in a room (js/film/camera.js videoPictures()'s shape).
+ * @param {ReturnType<typeof filmOf>} film @param {{ w?: number, h?: number }} [o]
+ */
+export function filmPictures(film, { w = 960, h = 540 } = {}) {
+  const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const g = canvas.getContext('2d');
+  const draw = (ms) => {
+    const f = film.frames.reduce((a, b) => (Math.abs(b.t - ms) < Math.abs(a.t - ms) ? b : a));
+    g.fillStyle = '#b9c2cc';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#7a6a58';
+    g.fillRect(0, h * 0.86, w, h * 0.14);
+    const P = (i) => [f.points[i].x * w, f.points[i].y * h];
+    const line = (a, b, wide, colour) => {
+      g.strokeStyle = colour;
+      g.lineWidth = wide * (h / 360);
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(...P(a));
+      g.lineTo(...P(b));
+      g.stroke();
+    };
+    for (const [a, b, wide, colour] of [[23, 25, 26, '#2d3748'], [25, 27, 20, '#2d3748'], [24, 26, 26, '#2d3748'], [26, 28, 20, '#2d3748'],
+      [27, 31, 12, '#111'], [28, 32, 12, '#111'], [11, 23, 40, '#2b6cb0'], [12, 24, 40, '#2b6cb0'], [11, 13, 18, '#2b6cb0'],
+      [13, 15, 14, '#d9a679'], [12, 14, 18, '#2b6cb0'], [14, 16, 14, '#d9a679']]) line(a, b, wide, colour);
+    g.fillStyle = '#d9a679';
+    g.beginPath();
+    g.arc((P(7)[0] + P(8)[0]) / 2, (P(7)[1] + P(8)[1]) / 2, 22 * (h / 360), 0, 7);
+    g.fill();
+    g.fillStyle = '#c53030';   // a face, so that an uncovered one is seen at once
+    g.beginPath();
+    g.arc(...P(0), 5 * (h / 360), 0, 7);
+    g.fill();
+  };
+  return { async at(ms) { draw(ms); return canvas; }, draw, canvas, close() { canvas.width = 1; } };
+}
+
+/**
  * A film of a catalogue figure.
  * @param {string} id an exercise of the catalogue
  * @param {{ reps?: number, yaw?: number, flip?: boolean, distance?: number, height?: number, fps?: number, noise?: number,

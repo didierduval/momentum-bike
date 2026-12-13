@@ -43,6 +43,7 @@ export const TYPICAL = Object.freeze({
   chat: Object.freeze({ input: 2000, output: 700 }),
   review: Object.freeze({ input: 1800, output: 1100 }),
   workout: Object.freeze({ input: 5500, output: 2500 }),
+  exercise: Object.freeze({ input: 2600, output: 900 }),
 });
 
 /** @param {AiModel} model @param {keyof typeof TYPICAL} what @returns {number} cents (US) */

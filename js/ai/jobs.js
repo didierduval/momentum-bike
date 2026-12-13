@@ -1,8 +1,9 @@
 // What the app asks an AI for (4.0, docs/health/coach.md): a meal, a label, an answer of the coach, the weekly review, a
-// workout, and the key's test. Each is one question with its instructions, its answer's shape and how hard the model
+// workout, an exercise from a film (4.4), and the key's test. Each is one question with its instructions, its answer's shape and how hard the model
 // should think; js/ai/index.js loads this file when the first one is asked.
 
 import { turnsFor } from '../core/ai-chat.js';
+import { EXERCISE_SCHEMA, cleanExercise } from '../core/ai-exercise.js';
 import { FOOD_LABEL_SCHEMA, MEAL_SCHEMA, REVIEW_SCHEMA, SUPPLEMENT_LABEL_SCHEMA, cleanFoodLabel, cleanMeal, cleanReview,
   cleanSupplementLabel } from '../core/ai-schemas.js';
 import { askedMinutes, exerciseLines, workoutFrom, workoutSchema } from '../core/ai-workout.js';
@@ -78,6 +79,20 @@ export async function workout({ wish, list, noJumps, id, fallbackName, defaults,
     turns: [{ role: 'user', text: prompts.workoutTurn(words) }], schema: workoutSchema(list), effort: 'medium', maxTokens: 16000 },
   { ...env.asker, signal, clean: (v) => workoutFrom(v, { list, id, lang: env.lang, fallbackName, minutes, defaults }) })
     .catch(noPhoto('workout'));
+  return data;
+}
+
+/**
+ * A name, areas, equipment, a dose and tips for an exercise the rider filmed (4.4). @param {{ image: Blob, lines: string[],
+ *   timed: boolean, signal?: AbortSignal }} o image: js/film/stills.js, the face covered; lines: what the film measured, as
+ *   the sheet showed it; timed: it is counted in seconds @param {Env} env
+ * @returns {Promise<ReturnType<typeof cleanExercise>>}
+ */
+export async function exercise({ image, lines, timed, signal }, env) {
+  const picture = await photo(image, env);
+  const { data } = await ask({ system: prompts.exerciseSystem(env.lang), image: picture, schema: EXERCISE_SCHEMA, effort: 'medium',
+    maxTokens: 8000, turns: [{ role: 'user', text: prompts.exerciseTurn(lines) }] },
+  { ...env.asker, signal, clean: (v) => cleanExercise(v, { timed }) });
   return data;
 }
 

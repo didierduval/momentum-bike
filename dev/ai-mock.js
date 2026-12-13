@@ -11,6 +11,8 @@ const MEAL = { items: [
 ], note: 'The oil in the sauce cannot be seen, so the fat may be higher.' };
 const FOOD = { found: true, name: 'Oat flakes', unit: 'g', n: { kcal: 372, protein: 13.5, carbs: 58.7, fat: 7, fiber: 10, sugar: 0.7, salt: 0.02 } };
 const PILL = { found: true, name: 'Vitamin D3 1000 IU', dose: 1, unit: 'tablet' };
+const EXERCISE = { possible: true, name: 'Standing knee raise with reach', movement: 'core', equipment: 'none', areas: ['core', 'legs', 'shoulders'],
+  sets: 3, amount: 12, restSec: 45, tips: ['Stand tall on one leg.', 'Lift the knee to hip height.', 'Reach up as the knee rises.'] };
 const REVIEW = { good: ['You trained on three days this week.', 'You drank 1.9 litres a day on average.'],
   try: 'Put one short leg workout on a day without a ride. Ten minutes is enough to start.' };
 const CHAT = 'You have had **64 g** of protein so far today. With your weight, about 100 g is a good aim on a training day.\n\n'
@@ -29,7 +31,7 @@ function workout(schema) {
 
 function answerFor(schema) {
   const p = schema.properties;
-  return JSON.stringify(p.items ? MEAL : p.good ? REVIEW : p.blocks ? workout(schema) : p.dose ? PILL : FOOD);
+  return JSON.stringify(p.movement ? EXERCISE : p.items ? MEAL : p.good ? REVIEW : p.blocks ? workout(schema) : p.dose ? PILL : FOOD);
 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

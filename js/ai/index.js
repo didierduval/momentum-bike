@@ -10,7 +10,7 @@
 // image: a Blob (a photo; made smaller before it is sent). A refusal rejects with err.code: 'off' | 'key' | 'quota' |
 // 'network' | 'busy' | 'refused' | 'unreadable' | 'aborted'.
 // The coach's own pages also use: info(), saveKey(), removeKey(), setAdult(), test(), chat(), review(), workout(),
-// memory() and remember() (docs/health/coach.md).
+// memory() and remember() (docs/health/coach.md); "Film it" uses exercise() (4.4, js/ui/film-ai.js).
 // Two records of this device's kv, in no backup, no cloud and no log: 'ai' { v, keys: { claude, gemini }, adult } and
 // 'aiCoach' { v, chat, reviews, use } (js/core/ai-chat.js). The key leaves this module only into a request's header.
 
@@ -138,6 +138,7 @@ export function createAi({ getSettings, kv, emit, fetch = (...a) => globalThis.f
     chat: job('chat'),
     review: job('review'),
     workout: job('workout'),
+    exercise: job('exercise'),
     memory: () => ({ chat: coach.chat, reviews: coach.reviews }),
     /** Change what the coach keeps on this device. @param {(m: { chat: object[], reviews: object[] }) => object} change */
     async remember(change) {

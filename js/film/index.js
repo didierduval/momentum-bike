@@ -30,9 +30,11 @@ const no = (why) => ({ ok: false, why });
  * @param {{ drawn?: Record<string, 'L'|'R'> }} [o] drawn: the side the catalogue's each-side figures work (strength-live.js
  *   DRAWN_SIDES; not listed: the right one)
  * @returns {{ ok: true, move: object, held: boolean, mode: 'reps'|'time', tempo: { down: number, up: number, hold: number },
- *   perSide: boolean, reps: number, close: boolean, like: { id: string, d: number, swap: boolean }[] }|{ ok: false, why: string }}
+ *   perSide: boolean, reps: number, close: boolean, like: { id: string, d: number, swap: boolean }[], at: number[] }
+ *   |{ ok: false, why: string }}
  *   move: the checked movement (js/core/moves.js); reps: how many the film shows (0: a hold); like: the nearest three of
- *   the catalogue; close: whether the first one really looks like it
+ *   the catalogue; close: whether the first one really looks like it; at: the film's times, ms, that show it best: the
+ *   start, half way and the far end of one rep, or the middle of a hold (js/film/stills.js)
  */
 export function understand(film, { drawn = {} } = {}) {
   const track = cleanTrack(film);
@@ -55,13 +57,20 @@ export function understand(film, { drawn = {} } = {}) {
   let held = found.kind === 'hold';
   let rep = held ? { R: heldPose(track, found.from, found.to), K: 0, ms: 3000 } : cleanRep(track, found.reps);
   let pace = null;
+  let parts = [0.5];   // of one rep or of the hold: what shows it best
   if (!held) {
-    if (found.turns) rep = fromFarEnd(rep);
-    else {
+    if (found.turns) {
+      rep = fromFarEnd(rep);
+      parts = [0, 0.25, 0.5].map((p) => (rep.from + p) % 1);
+    } else {
       pace = paceOf(rep, apartOf(found.reps, track));
-      if (pace.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; }
+      const end = (pace.end[0] + pace.end[1]) / 2 / rep.K;
+      parts = [0, pace.half / rep.K, end];
+      if (pace.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; parts = [end]; }
     }
   }
+  const [a, b] = found.kind === 'reps' ? found.reps[(found.reps.length - 1) >> 1] : [from, to];
+  const at = parts.map((p) => Math.round(track.t0 + ((a + p * (b - a)) * 1000) / track.fps));
   const v = viewOf(rep.R, rep.K);
   const frames = bodyFrames(rep.R, rep.K, v);
   const like = nearest(frames, { view: v.view, held });
@@ -82,7 +91,7 @@ export function understand(film, { drawn = {} } = {}) {
   const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms);
   const loop = (tempo.down + tempo.up + tempo.hold) * 1000;
   const mode = held ? 'time' : close ? first.mode : loop <= FILM.quickMs ? 'time' : 'reps';
-  return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like };
+  return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like, at };
 }
 
 /** The length of the trunk seen straight: what it is in most of the film (a bent or turned one looks shorter). */
@@ -138,7 +147,8 @@ const LITTLE = 12;
  * The pace of a clean rep, seconds: out to the far end, the wait there, and back. A movement sets off and arrives
  * slowly, so its ends are hard to see: the time from a fifth to four fifths of the way says how long it takes.
  * @param {{ R: Float64Array, K: number, ms: number }} rep @param {number} apart seconds from one rep to the next
- * @returns {{ out: number, hold: number, back: number, end: [number, number] }} end: the phases at the far end
+ * @returns {{ out: number, hold: number, back: number, half: number, end: [number, number] }} half: the phase half way
+ *   there; end: the phases at the far end
  */
 function paceOf(rep, apart) {
   let d = turnOf(rep);
@@ -157,7 +167,7 @@ function paceOf(rep, apart) {
   const most = Math.max(rep.ms / 1000, Math.min(apart, 1.25 * (rep.ms / 1000)));
   // a quick movement has no rest to speak of: one follows the other, so its reps last as long as they are apart
   if (all > most || (most < 1.5 && all > 0)) [out, back, hold] = [out, back, hold].map((v) => (v * most) / all);
-  return { out, hold, back, end: [Math.ceil(up(0.93)), Math.floor(down(0.93))] };
+  return { out, hold, back, half: up(0.5), end: [Math.ceil(up(0.93)), Math.floor(down(0.93))] };
 }
 
 /** Seconds as somebody would say them: halves, tenths for what is quicker than a second. */
@@ -196,7 +206,7 @@ function fromFarEnd(rep) {
   const size = POINTS * 3;
   const out = new Float64Array(R.length);
   for (let k = 0; k <= K; k += 1) out.set(R.subarray(((k + top) % K) * size, (((k + top) % K) + 1) * size), k * size);
-  return { ...rep, R: out };
+  return { ...rep, R: out, from: top / K };
 }
 
 /** Which of the figure's sides works, 'R' the near one: as the nearest exercise draws it, else the one that moves more. */

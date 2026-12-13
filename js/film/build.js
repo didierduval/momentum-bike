@@ -42,6 +42,19 @@ function unroll(list) {
   const winds = Math.round((out[out.length - 1] + wrap(list[0] - out[out.length - 1]) - out[0]) / 360);
   return { out, winds };
 }
+/** Directions over a loop in which the ones that are not clear lie between the clear ones around them, the short way. */
+function across(list, clear) {
+  const n = list.length;
+  return list.map((v, k) => {
+    if (clear[k]) return v;
+    let a = 1;
+    let b = 1;
+    while (!clear[(k - a + n) % n]) a += 1;
+    while (!clear[(k + b) % n]) b += 1;
+    const from = list[(k - a + n) % n];
+    return from + (wrap(list[(k + b) % n] - from) * a) / (a + b);
+  });
+}
 
 // ── what the film shows ─────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -55,7 +68,13 @@ function measure(frames, front, trunkLen) {
     const flat = v[0].map((x, k) => Math.hypot(x, v[1][k]));
     // a limb that points at the viewer has no clear direction in the picture: its neighbours tell it
     const pick = (d, k) => (size && n > 4 && flat[k] < 0.35 * size ? far : v)[d][k];
-    const { out, winds } = unroll(flat.map((_, k) => Math.atan2(pick(1, k), pick(0, k)) / RAD));
+    let { out, winds } = unroll(flat.map((_, k) => Math.atan2(pick(1, k), pick(0, k)) / RAD));
+    // a whole turn (a big arm circle) is seen all the way round: a limb that points at the viewer spins with every tremble
+    if (winds && Math.min(...flat) < 0.12 * size) {
+      const clear = flat.map((f) => f > 0.45 * size);
+      const one = Math.atan2(mean(v[1]), mean(v[0])) / RAD;
+      ({ out, winds } = unroll(clear.includes(true) ? across(out, clear) : flat.map(() => one)));
+    }
     return { a: out, flat, z: v[2], winds, long: flat.map((f, k) => Math.hypot(f, 0.7 * v[2][k])) };
   };
   const m = { trunk: dir((f) => f.hip, (f) => f.sho), head: dir((f) => f.sho, (f) => f.ear), hips: dir((f) => f.N.hip, (f) => f.F.hip),
@@ -596,6 +615,7 @@ export function fewPoses(f, { ms, rest = 0.05, wait = 0.06, most = 12, fine = 1.
   const bare = { view, focus: [] };
   const gap = (a, b) => Math.max(...JOINTS.map((j) => Math.hypot(a.P[j][0] - b.P[j][0], a.P[j][1] - b.P[j][1])));
   const all = () => Array.from({ length: n }, (_, k) => solveAt((name) => c[name][k]));
+  const under = (sol) => Math.max(0, ...outline(sol, bare).map(([, y, r]) => ground + r - y));
   let want = all();
   // the far end: one moment, or a pose that is kept for a while and then is one pose
   let end = null;
@@ -614,7 +634,6 @@ export function fewPoses(f, { ms, rest = 0.05, wait = 0.06, most = 12, fine = 1.
       }
     }
   }
-  const under = (sol) => Math.max(0, ...outline(sol, bare).map(([, y, r]) => ground + r - y));
   const deep = want.map(under);
   const result = (idx, step = 1) => {
     const t = idx.map((k) => k / n);

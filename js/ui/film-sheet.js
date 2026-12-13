@@ -4,13 +4,16 @@
 // and what to do next, above the same help, and "Looks like" still works by hand. Opened `over` the form, so Back returns
 // to it with everything that was typed. Loaded when it is first opened (js/ui/my-exercise-sheet.js), and with it the maths
 // of js/film/; the part that finds a body in a picture comes only with the first video (js/film/tracker.js).
-// The video stays on the device: it is read from the file the rider chose and let go when the sheet closes.
+// The video stays on the device: it is read from the file the rider chose and let go when the sheet closes. With the
+// rider's own AI key set up, one picture of a few moments is made from it, the face covered (js/film/stills.js), for the
+// form to offer; it goes nowhere before the rider has seen it and sends it (js/ui/film-ai.js).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DRAWN_SIDES } from './strength-live.js';
-import { FilmError, filmPoints } from '../film/camera.js';
+import { FilmError, filmPoints, videoPictures } from '../film/camera.js';
 import { understand } from '../film/index.js';
+import { stillStrip } from '../film/stills.js';
 
 const TIPS = Object.freeze(['alone', 'phone', 'side', 'reps', 'light']);
 
@@ -38,6 +41,20 @@ async function pretend({ id, o }, { signal, onStep }) {
   return filmOf(id, o);
 }
 
+/** The picture of a few moments for the rider's AI, or null: the exercise is complete without it. */
+async function strip(found, film, { file, made, signal }) {
+  let pictures = null;
+  try {
+    pictures = made ? (await import('../../dev/film-mock.js')).filmPictures(film) : await videoPictures(file, { signal });
+    return await stillStrip(pictures, film, found.at);
+  } catch (err) {
+    if (!signal.aborted) console.warn('[film] no picture', err);
+    return null;
+  } finally {
+    pictures?.close();
+  }
+}
+
 /** Two pictures later what was just written is on the screen: the maths after it takes a moment. */
 const shown = () => new Promise((done) => {
   if (globalThis.document?.hidden) done();
@@ -46,8 +63,8 @@ const shown = () => new Promise((done) => {
 
 /**
  * @param {object} ctx app context
- * @param {{ onFound: (found: object) => void }} o onFound: what the video showed (js/film/index.js understand()), once the
- *   sheet has closed
+ * @param {{ onFound: (found: object) => void }} o onFound: what the video showed (js/film/index.js understand(), and `strip`:
+ *   a picture of a few moments for the rider's AI, or null), once the sheet has closed
  * @returns {() => void} close
  */
 export function openFilmSheet(ctx, { onFound }) {
@@ -55,6 +72,7 @@ export function openFilmSheet(ctx, { onFound }) {
   // the camera opens from a phone's browser, and from the Android app once it can (1.7.0); a computer has a file
   const camera = (!ctx.native || ctx.phone?.canFilm?.() === true)
     && globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+  const ai = () => ctx.ai?.ready?.() === true;
   const box = h('div', { class: 'film' });
   let run = null;   // the video being read
   let close = () => {};
@@ -92,7 +110,8 @@ export function openFilmSheet(ctx, { onFound }) {
         h('div', null, h('p', null, t(`film.no.${why}`)), h('p', { class: 'film-no__hand' }, t('film.no.hand')))),
       !why && h('p', { class: 'film-lead' }, t('film.lead')),
       h('ul', { class: 'film-tips' }, TIPS.map((k) => h('li', null, icon('check', 'ic--sm'), h('span', null, t(`film.tip.${k}`))))),
-      h('p', { class: 'dq' }, icon('lock'), h('span', null, t('film.private'), camera && ` ${t('film.gallery')}`)),
+      h('p', { class: 'dq' }, icon('lock'), h('span', null, t('film.private'), camera && ` ${t('film.gallery')}`,
+        ai() && ` ${t('film.private.ai')}`)),
     ].filter(Boolean));
     footer(...helpButtons());
     if (why) {
@@ -137,8 +156,10 @@ export function openFilmSheet(ctx, { onFound }) {
         help(found.why);
         return;
       }
+      const picture = ai() ? await strip(found, film, { file, made, signal }) : null;
+      if (signal.aborted) return;
       close('found');
-      onFound(found);
+      onFound({ ...found, strip: picture });
     } catch (err) {
       if (signal.aborted) return;
       console.warn('[film]', err);

@@ -125,6 +125,34 @@ export async function filmPoints(file, { signal, onStep, stage, open = null }) {
   }
 }
 
+/**
+ * Single pictures of a video, by their time (js/film/stills.js).
+ * @param {Blob} file @param {{ signal: AbortSignal }} o
+ * @returns {Promise<{ at: (ms: number) => Promise<HTMLVideoElement>, close: () => void }>} at: the video, stopped there
+ */
+export async function videoPictures(file, { signal }) {
+  const url = URL.createObjectURL(file);
+  const video = document.createElement('video');
+  const close = () => {
+    video.removeAttribute('src');
+    video.load();
+    URL.revokeObjectURL(url);
+  };
+  try {
+    Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: url });
+    await once(video, ['loadeddata'], { signal, ms: READ.openMs });
+  } catch (err) {
+    close();
+    throw err;
+  }
+  return { close, async at(ms) {
+    const there = once(video, ['seeked'], { signal, ms: READ.openMs });
+    video.currentTime = ms / 1000;
+    await there;
+    return video;
+  } };
+}
+
 /** The part that finds a body in a picture comes with the first video. */
 async function theTracker() {
   try {

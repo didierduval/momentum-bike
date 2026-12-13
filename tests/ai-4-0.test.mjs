@@ -19,6 +19,7 @@ import { FOOD_LABEL_SCHEMA, MEAL_SCHEMA, REVIEW_SCHEMA, SUPPLEMENT_LABEL_SCHEMA,
   cleanSupplementLabel, parseAnswer, plainLine } from '../js/core/ai-schemas.js';
 import { AI_DEFAULTS, AI_PARTS, validateAiSettings } from '../js/core/ai-settings.js';
 import { hasLog, summarize } from '../js/core/ai-summary.js';
+import { EXERCISE_SCHEMA } from '../js/core/ai-exercise.js';
 import { JUMPING, askedMinutes, pickable, wantsNoJumps, workoutFrom, workoutSchema } from '../js/core/ai-workout.js';
 import { dayKey, shiftDay } from '../js/core/day.js';
 import { CATALOGUE, exerciseById, styleOf } from '../js/core/exercises.js';
@@ -452,7 +453,7 @@ test('the schemas fit both services: closed objects, all required, anyOf alone, 
     } else if (s.type === 'array') walk(s.items, `${path}[]`, seen);
     else assert.ok(['string', 'number', 'integer', 'boolean', 'null'].includes(s.type), path);
   };
-  for (const s of [MEAL_SCHEMA, FOOD_LABEL_SCHEMA, SUPPLEMENT_LABEL_SCHEMA, REVIEW_SCHEMA, workoutSchema(pickable())]) {
+  for (const s of [MEAL_SCHEMA, FOOD_LABEL_SCHEMA, SUPPLEMENT_LABEL_SCHEMA, REVIEW_SCHEMA, workoutSchema(pickable()), EXERCISE_SCHEMA]) {
     const seen = { unions: 0 };
     walk(s, '$', seen);
     assert.ok(seen.unions <= 16);

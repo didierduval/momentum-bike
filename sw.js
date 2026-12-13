@@ -240,6 +240,7 @@ const PRECACHE = [
   './js/core/my-plans.js',
   './js/core/moves.js',            // 4.4 Film it (D67): the movement's rules, then film → figure
   './js/ui/film-sheet.js',
+  './js/ui/film-ai.js',
   './js/film/index.js',
   './js/film/track.js',
   './js/film/reps.js',
@@ -248,6 +249,7 @@ const PRECACHE = [
   './js/film/build.js',
   './js/film/match.js',
   './js/film/camera.js',
+  './js/film/stills.js',
   './js/core/ready-plans.js',
   './js/ui/up-next.js',
   './js/ui/views/my-plan.js',
@@ -358,6 +360,7 @@ const PRECACHE = [
   './js/core/ai-settings.js',
   './js/core/ai-summary.js',
   './js/core/ai-workout.js',
+  './js/core/ai-exercise.js',
   './js/ai/claude.js',
   './js/ai/client.js',
   './js/ai/gemini.js',
