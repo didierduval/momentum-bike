@@ -907,8 +907,7 @@ export const STRINGS = Object.freeze({
   'hist.dayRides': 'Fahrten am {day}',
   'hist.empty.title': 'Noch keine Fahrten oder Workouts',
   'hist.empty.body': 'Sie erscheinen hier und bleiben auf diesem Handy.',
-  'hist.empty.start': 'Fahrt starten',
-  'hist.empty.demo': 'Demo-Fahrt ausprobieren',
+  'hist.empty.start': 'Zum Training',
   'hist.demoOnly': 'Demo-Fahrten werden gelistet, zählen aber nicht zu deinem Fortschritt.',
   'backup.saved': 'Sicherung in Downloads gespeichert.',
   'backup.file': 'momentum-sicherung-{date}.json',
@@ -1050,7 +1049,7 @@ export const STRINGS = Object.freeze({
   'year.chart.readout': '{month} · {distance} · {rides}',
   'year.chart.aria': 'Distanz pro Monat {year}, bester Monat {month} mit {distance}',
   'year.chart.empty': 'Keine Distanz in {year} aufgezeichnet.',
-  'year.empty': 'Dein Jahr füllt sich mit jeder Fahrt.',
+  'year.empty': 'Dein Jahr füllt sich mit jedem Training.',
   'year.demo': 'Demo-Fahrten zählen nicht zu deinem Jahr.',
 
   // §9.10 Settings — §5.7 rows as set.<group>.<row>, .help, .<option>, then the additional strings
@@ -1448,13 +1447,13 @@ export const STRINGS = Object.freeze({
 
   // §9.11 Onboarding
   'onb.skip': 'Überspringen',
-  'onb.1.point1': 'Workouts zu Hause, Gehen und Laufen draußen, dein Bike',
+  'onb.1.lead': 'Training und Gesundheit an einem Ort.',
+  'onb.1.point1': 'Workouts zu Hause, Gehen und Laufen draußen, Fitnessgeräte',
   'onb.1.point2': 'Essen, Wasser, Fasten, Vitamine, Gewicht und Größe',
   'onb.1.point3': 'Kein Konto nötig — alles bleibt auf diesem Handy',
   'onb.1.start': 'Los geht’s',
-  'onb.1.demo': 'Demo-Fahrt ausprobieren',
   'onb.2.title': 'Ein bisschen über dich',
-  'onb.2.lead': 'Damit Kalorien, Zonen und Leistung zu dir passen. Jederzeit in den Einstellungen änderbar.',
+  'onb.2.lead': 'Damit Kalorien und Herzfrequenzzonen zu dir passen. Jederzeit in den Einstellungen änderbar.',
   'onb.2.units': 'Einheiten',
   'onb.2.weight': 'Gewicht',
   'onb.2.age': 'Alter (optional)',
@@ -1462,11 +1461,7 @@ export const STRINGS = Object.freeze({
   'onb.2.maxhrEst': 'Geschätzte max. Herzfrequenz: {n} bpm ·',
   'onb.2.maxhrKnow': 'Ich kenne meine',
   'onb.2.maxhr': 'Maximale Herzfrequenz',
-  'onb.2.ftp': 'FTP — die Leistung, die du etwa eine Stunde halten könntest',
-  'onb.2.ftpKnow': 'Ich kenne meine FTP',
   'onb.2.ftpKnowSub': 'In Watt eingeben',
-  'onb.2.ftpAuto': 'Nicht sicher — berechne sie für mich',
-  'onb.2.ftpAutoSub': 'Wir schlagen einen Wert vor, nach einer Fahrt mit 20 kräftigen Minuten.',
   'onb.2.continue': 'Weiter',
   'onb.3.title': 'Dein Wochenziel',
   'onb.3.lead': 'Wie viele Minuten pro Woche?',
@@ -1474,9 +1469,7 @@ export const STRINGS = Object.freeze({
   'onb.3.custom': 'Eigenes',
   'onb.3.install': 'Installiere Momentum — Vollbild, funktioniert offline.',
   'onb.3.installBtn': 'Installieren',
-  'onb.3.connect': 'Bike verbinden',
-  'onb.3.later': 'Später',
-  'onb.3.unsupported': 'Öffne Momentum in Chrome auf Android, um dein Bike zu verbinden.',
+  'onb.3.done': 'Fertig',
 
   // §9.12 Install, update, recovery, data, errors
   'install.title': 'Momentum installieren',
@@ -2609,7 +2602,6 @@ export const STRINGS = Object.freeze({
   // History (views/history.js): the filter chips, the month card's cells, the calendar legend, the mixed week header.
   'hist.type.aria': 'Zeigen',
   'hist.type.all': 'Alle',
-  'hist.type.rides': 'Bike',
   'hist.type.workouts': 'Workouts',
   'hist.type.outdoor': 'Draußen',
   'hist.month.activities': 'Aktivitäten',
@@ -3145,7 +3137,6 @@ export const STRINGS = Object.freeze({
   'fch.res.bad': 'Dieses Ergebnis ist beschädigt. Frag noch einmal danach.',
   // ── end 2.3 · H2 ──
   // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
-  'nobike.onb': 'Ich habe kein Bike',
   'set.nobike.row': 'Ich trainiere mit einem Bike',
   'set.nobike.row.help': 'Aus: keine Bike-Seiten. Alles andere bleibt.',
   'set.rel.row': 'Neuigkeiten',
@@ -4183,8 +4174,6 @@ export const STRINGS = Object.freeze({
   // control, the live screen, the activity page, History's names, the Train tile, the Activities switch, the live
   // notification (UX §7.69, §9.63; ARCHITECTURE §10 D55)
   'mach.title': 'Geräte',
-  'mach.lead': 'Laufband, Rudergerät oder Crosstrainer: Verbinde es per Bluetooth, und Momentum zeichnet dein Training auf.',
-  'mach.type.label': 'Gerät',
   'mach.type.treadmill': 'Laufband',
   'mach.type.rower': 'Rudergerät',
   'mach.type.crosstrainer': 'Crosstrainer',
@@ -4212,7 +4201,7 @@ export const STRINGS = Object.freeze({
   'mach.err.found.treadmill': 'Es scheint ein Laufband zu sein: Wähle oben „Laufband“.',
   'mach.err.found.rower': 'Es scheint ein Rudergerät zu sein: Wähle oben „Rudergerät“.',
   'mach.err.found.crosstrainer': 'Es scheint ein Crosstrainer zu sein: Wähle oben „Crosstrainer“.',
-  'mach.err.found.bike': 'Es scheint ein Heimtrainer zu sein: Verbinde ihn auf der Bike-Seite.',
+  'mach.err.found.bike': 'Es scheint ein Heimtrainer zu sein: Wähle oben „Bike“.',
   'mach.err.btOff': 'Bluetooth ist aus. Schalte es ein und tippe dann auf „Verbinden“.',
   'mach.err.gatt': 'Verbinden ging nicht. Weck das Gerät auf (drück eine seiner Tasten) und sorg dafür, dass kein anderes Handy, keine Uhr und keine App damit verbunden ist: Es spricht nur mit einem Gerät gleichzeitig. Dann versuch es noch einmal.',
   'mach.err.timeout': 'Das Gerät hat nicht geantwortet. Weck es auf, trenne es von jedem anderen Handy, jeder Uhr und jeder App und versuch es noch einmal.',
@@ -5066,6 +5055,9 @@ export const STRINGS = Object.freeze({
   'unit.ml': 'ml',
   'unit.h': 'h',
   'unit.cm': 'cm',
+  'rel.r401.1': 'Der erste Start dreht sich um deinen ganzen Tag: keine Demo-Fahrt und keine Fragen zum Bike mehr.',
+  'rel.r401.2': 'Bike und Geräte sind jetzt eins: Die Kachel Geräte unter Training öffnet das zuletzt benutzte Gerät, und eine Reihe oben wechselt zwischen Bike, Laufband, Rudergerät und Crosstrainer. Einstellungen und Fortschritt ziehen mit.',
+  'rel.r401.3': 'Fortschritt › Draußen zählt jetzt deine Kilometer zusammen, und die App vergisst eine neue Sprache beim nächsten Start nicht mehr.',
   'rel.r400.1': 'Neue Startseite: Heute zeigt deinen Tag auf einen Blick und öffnet jeden Teil der App mit ein- oder zweimal Tippen. Die Einstellungen sind jetzt oben rechts, und Erstellen ist unter Training.',
   'rel.r400.2': 'Neue Tracker: Essen und Kalorien, Wasser, Intervallfasten, Vitamine und Nahrungsergänzung unter Ernährung; die Größe mit Wachstumskurven neben dem Gewicht unter Körper.',
   'rel.r400.3': 'Neu: ein KI-Coach, der Fragen zu deinem Tag beantwortet und eine Mahlzeit auf einem Foto erkennt, mit deinem eigenen Claude- oder Gemini-Schlüssel.',

@@ -7,7 +7,8 @@
 // exist), the month card by filter, a drawn square on workout days (a legend of both marks), the week header with
 // both counts, workout rows (tests/strength-log.test.mjs), rides-only exports, and a restore that brings the library.
 // 3.0 (ARCHITECTURE §10 D46, UX §7.59): this is the Progress tab (#/progress; #/history redirects here) — History and
-// Progress on one page. Under its chips (All · Bike · Outside · Workouts, the kinds the history holds) the top of the
+// Progress on one page. Under its chips (All · Machines · Outside · Workouts, the kinds the history holds; 4.0.1, D63:
+// a ride and a session on a treadmill, a rower or a cross-trainer are one kind, "Bike" until then) the top of the
 // old Progress page (./progress.js mountProgressCards: the FTP suggestion, the weekly goal, the streaks), a row of
 // links to the detailed stats (#/stats?only=…, #/badges, #/year), then the month card and the weeks as before.
 
@@ -22,12 +23,13 @@ import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data
 import { writeRestoredWeights } from '../../data/weight-store.js';
 import { settingsButton } from '../page-head.js';   // 4.0 (D61)
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
-import { t } from '../strings.js';
+import { t, totalsParts } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
 import { replaceWarnKey, restoreToast, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
+import { machinesTitle } from '../machine-tabs.js';   // 4.0.1 (D63) the filter's name
 import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
 import { createHubCards } from '../hub-cards.js';   // 3.5 (D51): last week's recap, Train's until 3.4
 import { createHealthWeek } from '../health-week.js';   // 4.0 (D61): the trackers' week
@@ -50,25 +52,30 @@ const FAM_STYLE_ICON = Object.freeze({ strength: 'dumbbell', stretch: 'stretch',
 
 /**
  * The History filters (2.0, `?type=`): every record, rides, every other kind ("Workouts"). 3.0 (D46): rides are
- * "Bike", and outdoor walks, runs and rides have a chip of their own ("Outside"), out of "Workouts".
+ * "Bike", and outdoor walks, runs and rides have a chip of their own ("Outside"), out of "Workouts". 4.0.1 (D63):
+ * `rides` is "Machines", the rides and the sessions on a treadmill, a rower or a cross-trainer.
  */
 export const HISTORY_TYPES = Object.freeze(['all', 'rides', 'outdoor', 'workouts']);
 
-/** 3.0: a record of the "Workouts" filter — any kind but a ride and an outdoor activity. */
-const isOtherWorkout = (r) => isWorkout(r) && !isOutdoor(r);
+/** 4.0.1: a record of the "Machines" filter — a ride or a machine session. */
+const onMachine = (r) => isRide(r) || isMachine(r);
+
+/** 3.0: a record of the "Workouts" filter — any kind but a ride, a machine session and an outdoor activity. */
+const isOtherWorkout = (r) => isWorkout(r) && !isOutdoor(r) && !isMachine(r);
 
 /**
- * Which kinds a history holds: rides, outdoor activities (3.0) and records of any other kind (workouts; a newer app's
- * kinds too); `both` once it holds two of them (the chips show then).
+ * Which kinds a history holds: rides (4.0.1: or sessions on another machine, `machines`), outdoor activities (3.0) and
+ * records of any other kind (workouts; a newer app's kinds too); `both` once it holds two of them (the chips show then).
  * @param {object[]} records
- * @returns {{ rides: boolean, outdoor: boolean, workouts: boolean, both: boolean }}
+ * @returns {{ rides: boolean, machines: boolean, outdoor: boolean, workouts: boolean, both: boolean }}
  */
 export function kindsPresent(records) {
   const list = Array.isArray(records) ? records : [];
-  const rides = list.some((r) => isRide(r));
+  const machines = list.some((r) => isMachine(r));
+  const rides = machines || list.some((r) => isRide(r));
   const outdoor = list.some((r) => isOutdoor(r));
   const workouts = list.some((r) => isOtherWorkout(r));
-  return { rides, outdoor, workouts, both: [rides, outdoor, workouts].filter(Boolean).length >= 2 };
+  return { rides, machines, outdoor, workouts, both: [rides, outdoor, workouts].filter(Boolean).length >= 2 };
 }
 
 /**
@@ -84,13 +91,14 @@ export function historyType(type, records) {
 }
 
 /**
- * The records a filter lists: all, rides only, outdoor activities only (3.0), or every other kind.
+ * The records a filter lists: all, the machines' only (rides, 4.0.1: and the other machines' sessions), outdoor
+ * activities only (3.0), or every other kind.
  * @param {object[]} records
  * @param {'all'|'rides'|'outdoor'|'workouts'} type
  */
 export function filterByType(records, type) {
   const list = Array.isArray(records) ? records : [];
-  if (type === 'rides') return list.filter((r) => isRide(r));
+  if (type === 'rides') return list.filter(onMachine);
   if (type === 'outdoor') return list.filter((r) => isOutdoor(r));
   if (type === 'workouts') return list.filter((r) => isOtherWorkout(r));
   return list;
@@ -132,16 +140,19 @@ export function recordName(record) {
 
 /**
  * The month card's four cells by filter (UX §5.5, PLAN §4.8): All → ACTIVITIES · TIME · KM · KCAL once the history
- * holds another kind than rides (a session counts once), else the 1.x RIDES; Rides → RIDES · TIME · KM · KCAL;
- * Workouts → WORKOUTS · TIME · REPS · KCAL. TIME and KCAL are every listed kind's; the view draws TIME and KM.
+ * holds another kind than rides (a session counts once), else the 1.x RIDES; Rides → RIDES · TIME · KM · KCAL (4.0.1:
+ * Machines → ACTIVITIES once it holds another machine's session); Outside → ACTIVITIES · TIME · KM · KCAL; Workouts →
+ * WORKOUTS · TIME · REPS · KCAL. TIME, KM (4.0.1: distanceAll, a month of walks said "0.0 KM" until then) and KCAL are
+ * every listed kind's; the view draws TIME and KM.
  * @param {ReturnType<typeof rideTotals>} cur the month's rideTotals() of the listed records
- * @param {'all'|'rides'|'workouts'} type
- * @param {{ mixed?: boolean, rides?: boolean }} [opts] mixed: the history holds a record that is not a ride; rides:
- *   it holds a ride (a history of workouts only shows the Workouts cells: no "0.0 KM")
+ * @param {'all'|'rides'|'outdoor'|'workouts'} type
+ * @param {{ mixed?: boolean, rides?: boolean, machines?: boolean }} [opts] mixed: the history holds a record that is
+ *   not a ride; rides: it holds one with a distance, a ride, a walk, a machine session (a history of workouts only
+ *   shows the Workouts cells: no "0.0 KM"); machines: it holds a machine session
  * @returns {{ count: { value: string, label: string }, third: 'distance'|'reps', reps: string }}
  */
-export function monthCells(cur, type, { mixed = false, rides = true } = {}) {
-  if (type === 'outdoor') {   // 3.0: outdoor activities, with their distance
+export function monthCells(cur, type, { mixed = false, rides = true, machines = false } = {}) {
+  if (type === 'outdoor' || (type === 'rides' && machines)) {   // 3.0: outdoor activities, with their distance
     return { count: { value: fmtInt(cur?.activities ?? 0), label: t('hist.month.activities') }, third: 'distance', reps: '' };
   }
   if (type === 'workouts' || (type === 'all' && mixed && !rides)) {
@@ -155,8 +166,9 @@ export function monthCells(cur, type, { mixed = false, rides = true } = {}) {
 }
 
 /**
- * The week header's totals (UX §5.5): a week of rides only as in 1.x ("3 rides · 1 h 38 min · 32.5 km"); a week
- * with another kind "2 rides · 1 workout · 1 h 38 min · 32.5 km" — zero counts left out, the distance only with a ride.
+ * The week header's totals (UX §5.5): a week of rides only as in 1.x ("3 rides · 1 h 38 min · 32.5 km"); with workouts
+ * "2 rides · 1 workout · 1 h 38 min · 32.5 km" — zero counts left out, the distance only when one of them has one; with a
+ * walk, a run or a machine session "4 activities · …" and every kind's kilometres (4.0.1; the rides' alone until then).
  * @param {ReturnType<typeof weekSummary>} w
  * @param {'metric'|'imperial'} [units]
  * @returns {string}
@@ -165,9 +177,7 @@ export function weekTotalsText(w, units = 'metric') {
   const time = fmtMinutes(w?.seconds);
   if (!w?.mixed) return t('hist.week.totals', { n: w?.rides, time, distance: distanceText(w?.distance, units, true) });
   return t('hist.week.totalsMixed', {
-    rides: w.rides > 0 ? t('unit.rides', { n: w.rides }) : null,
-    workouts: w.workouts > 0 ? t('hist.count.workouts', { n: w.workouts }) : null,
-    time, distance: w.rides > 0 ? distanceText(w.distance, units, true) : null,
+    ...totalsParts(w), time, distance: w.rides > 0 || w.distance > 0 ? distanceText(w.distance, units, true) : null,
   });
 }
 
@@ -408,8 +418,9 @@ export function weekSummary(weekRides, monday, weeklyMinutes, now = Date.now(), 
     share: Math.min(1, goal.minutes / goal.goal),
     rides: totals.rides,
     seconds: totals.seconds,
-    distance: totals.distance,
+    distance: totals.distanceAll,
     workouts: totals.workouts,
+    others: totals.others,
     activities: totals.activities,
     mixed: (Array.isArray(weekRides) ? weekRides : []).some((r) => r && !isRide(r) && !isDemo(r)),
     days: wp.days.map((d) => ({ date: d.date, minutes: d.minutes, h: Math.min(1, d.minutes / top),
@@ -704,7 +715,7 @@ class HistoryView {
 
   /**
    * 2.0: All · Rides · Workouts (`?type=`), only once the history holds both kinds; the route keeps the choice. 3.0:
-   * All · Bike · Outside · Workouts, the kinds it holds, once it holds two of them.
+   * All · Bike (4.0.1: Machines) · Outside · Workouts, the kinds it holds, once it holds two of them.
    */
   typeChips() {
     const kinds = kindsPresent(this.rides);
@@ -717,7 +728,8 @@ class HistoryView {
     return h('div', { class: 'chips hist-types', role: 'group', 'aria-label': t('hist.type.aria') },
       HISTORY_TYPES.filter((type) => type === 'all' || kinds[type]).map((type) => h('button', { class: 'chip',
         type: 'button', dataset: { type }, aria: { pressed: String(type === this.type) }, onClick: () => pick(type) },
-      t(`hist.type.${type}`))));
+      // 4.0.1 (D63): the rides' chip is the category's name ("Bike" while the bike is the only machine)
+      type === 'rides' ? (kinds.machines ? t('mach.title') : machinesTitle(this.ctx.settings)) : t(`hist.type.${type}`))));
   }
 
   /** 3.0 (D46): the top of the 2.x Progress page — the FTP suggestion, the weekly goal, the streaks — in a slot. */
@@ -747,23 +759,14 @@ class HistoryView {
 
   emptyState(body, actions) {
     const { h } = this;
-    const ctx = this.ctx;
-    const start = () => ctx.router.go('#/ride');
-    const demo = () => {
-      try {
-        ctx.startDemo?.({ autoPedal: true });   // inside the tap: it also unlocks audio
-      } catch (err) {
-        console.warn('[history] demo', err);
-      }
-      ctx.router.go('#/ride');
-    };
     return h('div', { class: 'empty' },
       h('div', { class: 'empty__art' }, this.icon('history', 'ic--lg')),
       h('h2', { class: 'empty__title' }, t('hist.empty.title')),
       h('p', { class: 'empty__body' }, body),
       actions && h('div', { class: 'empty__actions' },
-        h('button', { class: 'btn btn--primary btn--xl', type: 'button', onClick: start }, t('hist.empty.start')),
-        h('button', { class: 'btn btn--ghost', type: 'button', onClick: demo }, this.icon('play-circle'), t('hist.empty.demo'))));
+        // 4.0.1 (D63): Train, where every kind starts (until then "Start a ride" and "Try a demo ride")
+        h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'empty-train' },
+          onClick: () => this.ctx.router.go('#/workouts') }, t('hist.empty.start'))));
   }
 
   monthCard() {
@@ -783,10 +786,11 @@ class HistoryView {
       h('div', { class: 'stat__label' }, label));
     const time = durationParts(cur.seconds).flatMap((p, i) => [i ? ' ' : null, p.value,
       p.unit && h('span', { class: 'stat__unit' }, p.unit)]);
-    const dist = shortDistance(cur.distance, units);
+    const dist = shortDistance(cur.distanceAll, units);
     // 2.0: the cells follow the filter (ACTIVITIES · TIME · KM · KCAL, RIDES …, WORKOUTS · TIME · REPS · KCAL)
     const kinds = kindsPresent(this.rides);
-    const cells = monthCells(cur, this.type, { mixed: kinds.workouts, rides: kinds.rides });
+    const cells = monthCells(cur, this.type, { mixed: kinds.workouts || kinds.outdoor || kinds.machines,
+      rides: kinds.rides || kinds.outdoor, machines: kinds.machines });
     const third = cells.third === 'reps' ? stat(cells.reps, t('hist.month.reps')) : stat(dist.value, t(`unit.${dist.unit}`));
     const navBtn = (dir, ok, target, ic) => h('button', {
       class: 'icon-btn', type: 'button', disabled: !ok, dataset: { dir },

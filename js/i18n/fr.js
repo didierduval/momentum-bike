@@ -907,8 +907,7 @@ export const STRINGS = Object.freeze({
   'hist.dayRides': 'Sorties du {day}',
   'hist.empty.title': 'Aucune sortie ni séance pour l’instant',
   'hist.empty.body': 'Elles apparaîtront ici et resteront sur ce téléphone.',
-  'hist.empty.start': 'Démarrer une sortie',
-  'hist.empty.demo': 'Essayer une sortie démo',
+  'hist.empty.start': 'Aller dans Sport',
   'hist.demoOnly': 'Les sorties démo sont listées mais ne comptent pas dans tes progrès.',
   'backup.saved': 'Sauvegarde enregistrée dans Téléchargements.',
   'backup.file': 'momentum-sauvegarde-{date}.json',
@@ -1050,7 +1049,7 @@ export const STRINGS = Object.freeze({
   'year.chart.readout': '{month} · {distance} · {rides}',
   'year.chart.aria': 'Distance par mois en {year}, meilleur mois {month} avec {distance}',
   'year.chart.empty': 'Aucune distance enregistrée en {year}.',
-  'year.empty': 'Ton année se remplit au fil de tes sorties.',
+  'year.empty': 'Ton année se remplit au fil de tes séances.',
   'year.demo': 'Les sorties démo ne comptent pas dans ton année.',
 
   // §9.10 Settings — §5.7 rows as set.<group>.<row>, .help, .<option>, then the additional strings
@@ -1448,13 +1447,13 @@ export const STRINGS = Object.freeze({
 
   // §9.11 Onboarding
   'onb.skip': 'Passer',
-  'onb.1.point1': 'Séances à la maison, marche et course dehors, ton vélo',
+  'onb.1.lead': 'Ton sport et ta santé, au même endroit.',
+  'onb.1.point1': 'Séances à la maison, marche et course dehors, machines de sport',
   'onb.1.point2': 'Repas, eau, jeûne, vitamines, poids et taille',
   'onb.1.point3': 'Pas besoin de compte — tout reste sur ce téléphone',
   'onb.1.start': 'Commencer',
-  'onb.1.demo': 'Essayer une sortie démo',
   'onb.2.title': 'Un peu sur toi',
-  'onb.2.lead': 'Pour que calories, zones et puissance te correspondent. Modifiable à tout moment dans Réglages.',
+  'onb.2.lead': 'Pour que calories et zones cardiaques te correspondent. Modifiable à tout moment dans Réglages.',
   'onb.2.units': 'Unités',
   'onb.2.weight': 'Poids',
   'onb.2.age': 'Âge (facultatif)',
@@ -1462,11 +1461,7 @@ export const STRINGS = Object.freeze({
   'onb.2.maxhrEst': 'Fréquence cardiaque max estimée : {n} bpm ·',
   'onb.2.maxhrKnow': 'Je connais la mienne',
   'onb.2.maxhr': 'Fréquence cardiaque max',
-  'onb.2.ftp': 'FTP — la puissance que tu pourrais tenir environ une heure',
-  'onb.2.ftpKnow': 'Je connais ma FTP',
   'onb.2.ftpKnowSub': 'Saisis-la en watts',
-  'onb.2.ftpAuto': 'Pas sûr — calcule-la pour moi',
-  'onb.2.ftpAutoSub': 'On t’en proposera une après une sortie avec 20 minutes soutenues.',
   'onb.2.continue': 'Continuer',
   'onb.3.title': 'Ton objectif de la semaine',
   'onb.3.lead': 'Combien de minutes par semaine ?',
@@ -1474,9 +1469,7 @@ export const STRINGS = Object.freeze({
   'onb.3.custom': 'Perso',
   'onb.3.install': 'Installe Momentum — en plein écran, fonctionne hors ligne.',
   'onb.3.installBtn': 'Installer',
-  'onb.3.connect': 'Connecter le vélo',
-  'onb.3.later': 'Plus tard',
-  'onb.3.unsupported': 'Ouvre Momentum dans Chrome sur Android pour connecter ton vélo.',
+  'onb.3.done': 'Terminé',
 
   // §9.12 Install, update, recovery, data, errors
   'install.title': 'Installer Momentum',
@@ -2609,7 +2602,6 @@ export const STRINGS = Object.freeze({
   // History (views/history.js): the filter chips, the month card's cells, the calendar legend, the mixed week header.
   'hist.type.aria': 'Afficher',
   'hist.type.all': 'Tout',
-  'hist.type.rides': 'Vélo',
   'hist.type.workouts': 'Séances',
   'hist.type.outdoor': 'Dehors',
   'hist.month.activities': 'Activités',
@@ -3145,7 +3137,6 @@ export const STRINGS = Object.freeze({
   'fch.res.bad': 'Ce résultat est abîmé. Redemande-le.',
   // ── end 2.3 · H2 ──
   // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
-  'nobike.onb': 'Je n’ai pas de vélo d’appartement',
   'set.nobike.row': 'J’utilise un vélo d’appartement',
   'set.nobike.row.help': 'Désactivé\u00A0: pas de pages Vélo. Tout le reste est là.',
   'set.rel.row': 'Nouveautés',
@@ -4183,8 +4174,6 @@ export const STRINGS = Object.freeze({
   // control, the live screen, the activity page, History's names, the Train tile, the Activities switch, the live
   // notification (UX §7.69, §9.63; ARCHITECTURE §10 D55)
   'mach.title': 'Machines',
-  'mach.lead': 'Tapis de course, rameur ou vélo elliptique : connecte-le en Bluetooth et Momentum enregistre ta séance.',
-  'mach.type.label': 'Machine',
   'mach.type.treadmill': 'Tapis',
   'mach.type.rower': 'Rameur',
   'mach.type.crosstrainer': 'Elliptique',
@@ -4212,7 +4201,7 @@ export const STRINGS = Object.freeze({
   'mach.err.found.treadmill': 'On dirait un tapis : choisis Tapis plus haut.',
   'mach.err.found.rower': 'On dirait un rameur : choisis Rameur plus haut.',
   'mach.err.found.crosstrainer': 'On dirait un elliptique : choisis Elliptique plus haut.',
-  'mach.err.found.bike': 'On dirait un vélo d’appartement : connecte-le depuis la page Vélo.',
+  'mach.err.found.bike': 'On dirait un vélo d’appartement : choisis Vélo plus haut.',
   'mach.err.btOff': 'Le Bluetooth est désactivé. Active-le, puis touche Connecter.',
   'mach.err.gatt': 'Connexion impossible. Réveille la machine (appuie sur un de ses boutons) et vérifie qu’aucun autre téléphone, montre ou appli n’y est connecté : elle ne parle qu’à un appareil à la fois. Puis réessaie.',
   'mach.err.timeout': 'La machine n’a pas répondu. Réveille-la, déconnecte-la de tout autre téléphone, montre ou appli, puis réessaie.',
@@ -4586,8 +4575,8 @@ export const STRINGS = Object.freeze({
   'rs.rs-run-yoga.name': 'Course tranquille et yoga',
   'rs.rs-strength-stretch.name': 'Corps entier et étirements',
   'set.activities': 'Activités',
-  'set.activities.help': 'Ce que tu pratiques : les autres quittent Entraînement et les listes',
-  'act.lead': 'Désactive ce que tu ne pratiques pas. Sa tuile et ses séances quittent Entraînement et les listes ; ton historique garde tout.',
+  'set.activities.help': 'Ce que tu pratiques : les autres quittent Sport et les listes',
+  'act.lead': 'Désactive ce que tu ne pratiques pas. Sa tuile et ses séances quittent Sport et les listes ; ton historique garde tout.',
   'act.bike': 'Vélo',
   'act.outdoor': 'Dehors',
   'act.strength': 'Renforcement',
@@ -5066,6 +5055,9 @@ export const STRINGS = Object.freeze({
   'unit.ml': 'ml',
   'unit.h': 'h',
   'unit.cm': 'cm',
+  'rel.r401.1': 'Le premier démarrage parle de toute ta journée : plus de sortie démo ni de questions sur un vélo.',
+  'rel.r401.2': 'Vélo et Machines ne font plus qu’un : dans Sport, la tuile Machines ouvre la dernière machine utilisée, et une rangée en haut passe du vélo au tapis, au rameur ou à l’elliptique. Réglages et Progrès suivent.',
+  'rel.r401.3': 'Progrès › Dehors additionne maintenant tes kilomètres, et l’appli n’oublie plus une nouvelle langue au démarrage suivant.',
   'rel.r400.1': 'Nouvelle page d’accueil : Aujourd’hui montre ta journée d’un coup d’œil et ouvre chaque partie de l’appli en une ou deux touches. Les réglages sont maintenant en haut à droite, et Créer est sous Sport.',
   'rel.r400.2': 'Nouveaux suivis : repas et calories, eau, jeûne intermittent, vitamines et compléments sous Nutrition ; la taille avec ses courbes de croissance à côté du poids sous Corps.',
   'rel.r400.3': 'Nouveau : un coach IA qui répond à tes questions sur ta journée et lit un repas sur une photo, avec ta propre clé Claude ou Gemini.',

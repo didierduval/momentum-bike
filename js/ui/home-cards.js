@@ -5,13 +5,13 @@
 // Weeks are Progress's (§7.14): ISO weeks in local time, moving minutes of non-demo rides started that week, measured
 // against the current weekly goal.
 // 2.0 (PLAN §3.10, UX §7.38): every kind of record counts as the aggregators count it — the recap's minutes are the
-// weekly minutes (rides' moving time, workouts' work time), its time and heart rate every kind's, its ride count and
-// distance rides only, with the week's counted workouts beside them; a backup is due after workouts too.
+// weekly minutes (rides' moving time, workouts' work time), its time, heart rate and (4.0.1) distance every kind's, its
+// counts as Progress's week header writes them (strings.totalsParts); a backup is due after workouts too.
 
 import { DATE_LOCALE, distance, fmtInt, fmtMinutes, isNum, weekRangeLabel } from '../core/format.js';
 import { counted as countedRecord, countsIn, isRide } from '../core/activity.js';
 import { isoWeekStart, localDayKey, rideTotals, weekProgress } from '../ride/metrics.js';
-import { t } from './strings.js';
+import { t, totalsParts } from './strings.js';
 
 /** kv keys: the Monday ('YYYY-MM-DD') of the week whose recap was closed, and when "Later" was tapped (epoch ms). */
 export const CARD_KV = Object.freeze({ recapClosed: 'recapClosed', backupLaterAt: 'backupLaterAt' });
@@ -109,8 +109,9 @@ export function lastWeekRecap(rides, { now = Date.now(), weeklyMinutes = 150 } =
   const before = weekProgress(list, weeklyMinutes, noonOf(addDays(monday, -7)));
   const first = !list.some((r) => r.startedAt < monday);
   return {
-    week: localDayKey(monday), monday, rides: totals.rides, workouts: totals.workouts, movingSec: totals.seconds,
-    distanceM: totals.distance, avgHr: weightedHr(week), minutes: last.minutes, goal: last.goal, met: last.met,
+    week: localDayKey(monday), monday, rides: totals.rides, workouts: totals.workouts, others: totals.others,
+    activities: totals.activities, movingSec: totals.seconds,
+    distanceM: totals.distanceAll, avgHr: weightedHr(week), minutes: last.minutes, goal: last.goal, met: last.met,
     prevMinutes: before.minutes, ...recapTrend(last.minutes, before.minutes, first),
   };
 }
@@ -137,8 +138,8 @@ function compactDistance(m, units) {
  * The recap card's words (UX §7.20, §9.2): "Last week · 16–22 Nov" (DATE_LOCALE), the goal line, History's week
  * totals plus the average heart rate ("3 rides · 2 h 40 min · 32.5 km · avg 142 bpm", the rider's units) and the
  * coach line. 2.0 (PLAN §9, H10): a week with counted workouts reads as History's mixed week header ("3 rides · 2
- * workouts · 3 h 10 min · 32.5 km", `hist.week.totalsMixed`; workouts only: "2 workouts · 45 min"); a week of other
- * time only, its time alone.
+ * workouts · 3 h 10 min · 32.5 km", `hist.week.totalsMixed`; workouts only: "2 workouts · 45 min"); a week with a walk,
+ * a run or a machine session "4 activities · …" with every kind's kilometres (4.0.1), as on Progress.
  * @param {ReturnType<typeof lastWeekRecap>} recap
  * @param {{ units?: 'metric'|'imperial' }} [opts]
  * @returns {{ title: string, goal: string, met: boolean, totals: string, coach: string } | null}
@@ -146,14 +147,10 @@ function compactDistance(m, units) {
 export function recapCopy(recap, { units = 'metric' } = {}) {
   if (!recap) return null;
   const time = fmtMinutes(recap.movingSec);
-  let totals = time;
-  if (recap.workouts > 0) {
-    totals = t('hist.week.totalsMixed', { rides: recap.rides > 0 ? t('unit.rides', { n: recap.rides }) : null,
-      workouts: t('hist.count.workouts', { n: recap.workouts }), time,
-      distance: recap.rides > 0 ? compactDistance(recap.distanceM, units) : null });
-  } else if (recap.rides > 0) {
-    totals = t('hist.week.totals', { n: recap.rides, time, distance: compactDistance(recap.distanceM, units) });
-  }
+  const distance = recap.rides > 0 || recap.distanceM > 0 ? compactDistance(recap.distanceM, units) : null;
+  const totals = recap.rides > 0 && !(recap.workouts > 0) && !(recap.others > 0)
+    ? t('hist.week.totals', { n: recap.rides, time, distance })
+    : t('hist.week.totalsMixed', { ...totalsParts(recap), time, distance });
   return {
     title: t('recap.title', { range: weekRangeLabel(recap.monday, DATE_LOCALE) }),
     goal: t(recap.met ? 'recap.goalMet' : 'recap.goal', { value: recap.minutes, goal: recap.goal }),

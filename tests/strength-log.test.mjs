@@ -343,8 +343,9 @@ test('applySetEdits: reps, seconds, weight and band; statuses follow; summary an
 
 test('History filters: chips only with both kinds; Rides and Workouts lists; the route type checked', () => {
   // 3.0 (D46): outdoor activities have a chip of their own (none in this history)
-  assert.deepEqual(H.kindsPresent(HISTORY), { rides: true, outdoor: false, workouts: true, both: true });
-  assert.deepEqual(H.kindsPresent([R1, R2]), { rides: true, outdoor: false, workouts: false, both: false });
+  const kinds = { rides: false, machines: false, outdoor: false, workouts: false, both: false };
+  assert.deepEqual(H.kindsPresent(HISTORY), { ...kinds, rides: true, workouts: true, both: true });
+  assert.deepEqual(H.kindsPresent([R1, R2]), { ...kinds, rides: true });
   assert.equal(H.historyType('outdoor', HISTORY), 'all', 'a kind the history does not hold: everything');
   assert.equal(H.historyType('workouts', HISTORY), 'workouts');
   assert.equal(H.historyType('workouts', [R1]), 'all', 'no chips: everything');
@@ -355,10 +356,17 @@ test('History filters: chips only with both kinds; Rides and Workouts lists; the
   assert.equal(H.filterByType(HISTORY, 'all').length, HISTORY.length);
   assert.deepEqual(H.HISTORY_TYPES, ['all', 'rides', 'outdoor', 'workouts']);
   const walk = { id: 'o1', kind: 'outdoor', startedAt: R1.startedAt + 1, summary: {} };
-  assert.deepEqual(H.kindsPresent([R1, walk]), { rides: true, outdoor: true, workouts: false, both: true });
+  assert.deepEqual(H.kindsPresent([R1, walk]), { ...kinds, rides: true, outdoor: true, both: true });
   assert.deepEqual(H.filterByType([R1, walk, ...HISTORY], 'outdoor').map((r) => r.id), ['o1']);
   assert.ok(!H.filterByType([walk, ...HISTORY], 'workouts').includes(walk), 'Workouts leaves the outdoor ones out');
   assert.equal(H.historyType('outdoor', [R1, walk]), 'outdoor');
+  // 4.0.1 (D63): a session on a treadmill, a rower or a cross-trainer is listed with the rides ("Machines"; the address
+  // keeps ?type=rides)
+  const tread = { id: 'm1', kind: 'machine', startedAt: R1.startedAt + 2, summary: {}, machine: { type: 'treadmill' } };
+  assert.deepEqual(H.kindsPresent([R1, tread]), { ...kinds, rides: true, machines: true }, 'one kind: no chips');
+  assert.deepEqual(H.kindsPresent([tread, walk]), { ...kinds, rides: true, machines: true, outdoor: true, both: true });
+  assert.deepEqual(H.filterByType([walk, tread, core.rec, R1], 'rides').map((r) => r.id), ['m1', R1.id]);
+  assert.deepEqual(H.filterByType([walk, tread, core.rec, R1], 'workouts').map((r) => r.id), [core.rec.id]);
   assert.equal(H.recordName(R1), 'Morning ride');
   assert.equal(H.recordName(fb1.rec), 'Full body circuit');
 });
@@ -379,6 +387,36 @@ test('History month card: ACTIVITIES · TIME · KM · KCAL, RIDES …, WORKOUTS 
   assert.equal(wk.reps, band.rec.summary.reps + fb1.rec.summary.reps + fb2.rec.summary.reps + core.rec.summary.reps);
   const onlyWorkouts = H.monthCells(wk, 'all', { mixed: true, rides: false });
   assert.deepEqual([onlyWorkouts.count.label, onlyWorkouts.third], ['Workouts', 'reps'], 'no ride yet: no "0.0 KM"');
+});
+
+test('4.0.1 month card: the kilometres of everything listed; a machine session makes it ACTIVITIES', () => {
+  const from = at(2026, 11, 1, 0);
+  const to = at(2026, 12, 1, 0);
+  const rec = (id, kind, km, extra = {}) => ({ id, kind, source: 'ble', startedAt: at(2026, 11, 12), endedAt: at(2026, 11, 12, 11),
+    summary: { movingSec: 1800, distanceM: km * 1000 }, ...extra });
+  const walk = rec('o1', 'outdoor', 3);
+  const tread = rec('m1', 'machine', 4, { machine: { type: 'treadmill' } });
+  const pedal = rec('r1', 'ride', 12);
+  const list = [pedal, walk, tread, core.rec];
+  const metres = (records) => M.rideTotals(records, { from, to }).distanceAll;
+  assert.equal(metres(list), 19000);
+  assert.equal(metres(H.filterByType(list, 'outdoor')), 3000, 'said "0.0 KM" until 4.0.1');
+  assert.equal(metres(H.filterByType(list, 'rides')), 16000);
+  assert.equal(metres([{ ...pedal, source: 'sim' }, { ...walk, startedAt: to }]), 0, 'no demo record, no other month');
+  assert.equal(M.rideTotals(list, { from, to }).distance, 12000, 'the rides\' own, for the ride stats');
+  // the week's line and Monday's recap add up the same
+  const week = (records) => H.weekTotalsText(H.weekSummary(records, at(2026, 11, 9, 0), 150, at(2026, 11, 13)));
+  assert.equal(week(list), '3 activities · 1 h 30 min · 19.0 km', 'counts all it adds up, as the month card (core is another week\'s)');
+  assert.equal(week([walk]), '1 activity · 30 min · 3.0 km');
+  assert.equal(week([pedal]), '1 ride · 30 min · 12.0 km', 'rides only: as ever');
+  const recap = (records) => HC.recapCopy(HC.lastWeekRecap(records, { now: at(2026, 11, 16, 8) })).totals;
+  assert.equal(recap([walk]), '1 activity · 30 min · 3.0 km');
+  assert.equal(recap([pedal, tread]), '2 activities · 1 h · 16.0 km');
+  const cells = (type, opts) => H.monthCells(M.rideTotals(H.filterByType(list, type), { from, to }), type, opts);
+  assert.deepEqual(cells('rides', { mixed: true, machines: true }).count, { value: '2', label: 'Activities' });
+  assert.deepEqual(cells('rides', { mixed: true }).count.label, 'Rides', 'the bike alone, as before');
+  assert.deepEqual(cells('outdoor', { mixed: true }).count, { value: '1', label: 'Activities' });
+  assert.deepEqual(cells('workouts', { mixed: true, machines: true }).count, { value: '1', label: 'Workouts' });
 });
 
 test('History calendar: a ride\'s disc, a workout\'s square, demo-only days; the labels count each kind', () => {
@@ -530,9 +568,8 @@ test('Ride home: "Last ride" counts rides only; "Ride or work out today"; the da
   assert.deepEqual(m.days.map((d) => d.workout), [false, false, true, false, true, false, false],
     'Wed 25 and Fri 27: counted workouts (the demo one on Thu 26 never)');
   assert.equal(m.value, M.weekProgress(HISTORY, 150, NOW).minutes);
-  const src = read('js/ui/views/ride-home.js');
-  assert.match(src, /d\.workout && 'has-workout'/, 'drawn: a class the stylesheet marks');
-  assert.match(src, /coach\.render\(s\.rides\);/, 'the coach card gets every record (it applies the policy inside)');
+  assert.match(read('js/ui/hub-cards.js'), /d\.workout && 'has-workout'/, 'drawn: a class the stylesheet marks');
+  assert.match(read('js/ui/views/ride-home.js'), /coach\.render\(s\.rides\);/, 'the coach card gets every record (it applies the policy inside)');
 });
 
 test('the Monday recap reads History\'s mixed line: "2 rides · 2 workouts · …"; workouts only "1 workout · …"', () => {
@@ -589,7 +626,7 @@ test('copy: every key the log screens use exists; the H10 block matches UX §9.2
     'js/ui/strength-cards.js', 'js/ui/charts.js', 'js/ui/home-cards.js', 'js/ui/views/ride-home.js', 'js/ui/views/detail.js'];
   const keys = new Set();
   for (const f of files) for (const m of read(f).matchAll(/\bt(?:Parts|List)?\(\s*'([A-Za-z0-9_.-]+)'/g)) keys.add(m[1]);
-  for (const k of ['ssum.deleteOtherConfirm', 'ssum.deleteOther', 'ssum.deletedOther', 'hist.type.all', 'hist.type.rides',
+  for (const k of ['ssum.deleteOtherConfirm', 'ssum.deleteOther', 'ssum.deletedOther', 'hist.type.all', 'mach.title', 'bikep.title',
     'hist.type.workouts', 'ssum.sets.side.L', 'ssum.sets.side.R', 'ssum.sets.reps', 'ssum.sets.sec', 'ssum.sets.kg',
     'ssum.sets.band', 'str.autoName.morning', 'str.autoName.lunch', 'str.autoName.afternoon', 'str.autoName.evening',
     'str.autoName.night', 'ssum.renameOther', 'str.kind.strength', 'str.kind.other']) keys.add(k);

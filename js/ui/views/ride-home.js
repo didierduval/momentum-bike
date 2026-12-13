@@ -1,17 +1,19 @@
-// Ride home (#/ride while no ride is active, UX_SPEC §5.1): greeting, week card (weekly ring, streak, day strip),
-// Today's ride card (goal chips + goal sheet), install card, and the bike card in every state — unsupported, never
-// paired, known bike, connecting (steps), ready (live readings, knob level, Start ride), asleep / reconnecting
-// (retry countdown), inline connect errors, the line after Momentum let go of an unused bike (D13) — plus the
-// heart-rate strap and demo entry points. Mounted by views/ride.js. Parts are rebuilt only when their structure
-// changes; live numbers update text at ≤ 4 Hz.
+// Ride home (#/ride while no ride is active, UX_SPEC §5.1), the bike's page in Machines: Today's ride card (goal chips +
+// goal sheet) and the bike card in every state — unsupported, never paired, known bike, connecting (steps), ready (live
+// readings, knob level, Start ride), asleep / reconnecting (retry countdown), inline connect errors, the line after
+// Momentum let go of an unused bike (D13) — plus the heart-rate strap and demo entry points. Mounted by views/ride.js.
+// Parts are rebuilt only when their structure changes; live numbers update text at ≤ 4 Hz.
 // 1.1: last week's recap and the backup reminder under the greeting (UX §7.20, D16; their rules: ../home-cards.js).
 // 1.3: the coach pick card after them, placed by the same rule (UX §7.27, D23; ../coach-card.js).
 // 1.5: the Today card's "Video…" chip, last in its row (UX §5.1.5, D30; built by ../scenic.js).
 // 2.0: a slot for the what's-new card at the end of those cards (UX §9.27, PLAN §4.10; filled by ../whats-new.js).
 // 3.0 (D46, UX §7.59): Ride home is the Bike page — reached from Train's Bike tile, with a top bar (Back · Bike). The
 // app-wide cards went to Train with the start page (../hub-cards.js: what's new, last week's recap, the backup
-// reminder, the install card; ../up-next.js Today): the greeting too. Here stay the week card, Today's ride, the
-// training plan's card, the coach pick, the bike card and a "Bike workouts" row (#/workouts?section=bike).
+// reminder, the install card; ../up-next.js Today): the greeting too. Here stay Today's ride, the training plan's
+// card, the coach pick, the bike card and a "Bike workouts" row (#/workouts?section=bike).
+// 4.0.1 (D63, UX §7.73): the bike is one of the Machines — the top bar says so, with the row of machines under it (Bike ·
+// Treadmill · Rower · Cross-trainer, ../machine-tabs.js). The week card left: Today and Train show the week (weekModel
+// and ringEl below are theirs, ../hub-cards.js).
 
 import { h, icon, banner, longPress, announce, tapGuard } from '../dom.js';
 import { t, ERROR_KEYS } from '../strings.js';
@@ -29,10 +31,10 @@ import { openRaceSheet, raceToday } from '../race.js';   // 1.4 race your past s
 import { videoChip, videoChipKey } from '../scenic.js';   // 1.5 scenic video rides: the "Video…" chip (UX §5.1.5)
 import { isRide } from '../../core/activity.js';   // 2.0 (PLAN §3.10): "Last ride" counts rides only
 import { strengthDaysThisWeek, strengthGoalShown } from '../../train/strength-week.js';   // 2.1 strength days (D38)
+import { machineTabs, machinesOf, machinesTitle, rememberMachine } from '../machine-tabs.js';   // 4.0.1 (D63) one of the machines
 import { baseLapRule, nextLapRule, sameLapRule } from '../../core/lap-rule.js';   // 2.14.1 this ride's laps
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { library as bikeLibraryOf } from '../../core/workouts.js';   // 3.0: the "Bike workouts" row's count
-import { plannedWeek } from '../up-next.js';   // 3.2 (E2): the week strip's planned days
 import { autoStartPlan } from '../../core/settings.js';   // 3.14.1 (D56): the Ready line per Settings › Bike rides
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
@@ -46,7 +48,6 @@ const NO_DATA_SEC = 15;
 const NO_DATA_LONG_SEC = 30;
 const INSTALL_SNOOZE_MS = 30 * 86_400_000;   // UX §5.10
 const STRAP_FRESH_MS = 5000;
-const SHORT_VIEWPORT = '(max-height: 799px)';
 const BUSY = new Set(['requesting', 'connecting']);
 const COMPACT_KINDS = new Set(['connecting', 'ready', 'asleep']);
 
@@ -408,17 +409,16 @@ function swapEl(oldEl, newEl) {
   target.focus({ preventScroll: true });
 }
 
-/** The week card's ring (3.0: Train's week card draws it too, ../hub-cards.js). */
-export function ringEl(m, compact) {
+/** The ring of Train's and Today's week cards (../hub-cards.js; the Bike page had one until 4.0). */
+export function ringEl(m) {
   return h('div', {
-    class: ['ring', compact ? 'ring--64' : 'ring--120', 'week__ring', m.done && 'ring--done'],
+    class: ['ring', 'ring--64', 'week__ring', m.done && 'ring--done'],
     style: { '--p': m.pct.toFixed(3) }, dataset: { metric: 'weeklyGoal' }, 'aria-hidden': 'true',
   },
   h('svg', { class: 'ring__svg', viewBox: '0 0 100 100', 'aria-hidden': 'true', focusable: 'false' },
     h('circle', { class: 'ring__track', cx: '50', cy: '50', r: '45' }),
     h('circle', { class: 'ring__val', cx: '50', cy: '50', r: '45' })),
-  h('div', { class: 'ring__center' }, h('b', null, String(m.value)),
-    !compact && h('span', null, t('week.ringCentre', { goal: m.goal }))));
+  h('div', { class: 'ring__center' }, h('b', null, String(m.value))));
 }
 
 function createHome(root, ctx, params) {
@@ -442,32 +442,32 @@ function createHome(root, ctx, params) {
     strap: { bpm: null, at: 0 },
     kind: null,
     card: { el: null, key: '', refs: {}, disposers: [] },
-    weekKey: '',
+    tabsKey: null,
     todayKey: '',
     install: null,
     idbBanner: null,
-    mq: globalThis.matchMedia?.(SHORT_VIEWPORT) ?? null,
     // 1.1 (UX §7.20): the dismissals from kv, and the recap / backup cards on screen
     cards: { memory: null, recap: null, recapKey: '', recapWeek: null, backup: null, backupKey: '', busy: false },
   };
 
   const page = h('div', { class: 'page bikep' });
   const body = h('div', { class: 'page__body home' });
-  // 3.0 (D46): the Bike page's top bar (Back · Bike, a demo bike's badge); the greeting is Train's now. greetEl stays
-  // as the place the cards go after (hidden: it takes no room)
+  // 3.0 (D46): the Bike page's top bar (Back, the title — 4.0.1: "Machines" —, a demo bike's badge); the greeting is
+  // Train's now. greetEl stays as the place the cards go after (hidden: it takes no room)
   const greetTitle = h('h1', { class: 'topbar__title', tabindex: '-1' });
   const topbar = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), dataset: { fk: 'back' },
       onClick: () => ctx.router?.back?.() }, icon('arrow-left')),
     greetTitle, h('div', { class: 'topbar__actions' }));
   const greetEl = h('div', { class: 'home__anchor', hidden: true });
-  let weekEl = h('section', { class: 'card week' });
   let todayEl = h('section', { class: 'card today' });
   s.card.el = h('section', { class: 'card bikecard' });
   const comboCard = createComboCard(ctx, { where: 'home' });   // 2.4.2: the running session's next step, first
   // 3.0: your bike workouts and the ready-made ones, a row before the bike card (which keeps its place at the bottom)
   let workoutsEl = h('div', { class: 'list bikep-workouts' });
-  body.append(comboCard.el, greetEl, weekEl, todayEl, workoutsEl, s.card.el);
+  body.append(comboCard.el, greetEl, todayEl, workoutsEl, s.card.el);
+  rememberMachine('bike');   // 4.0.1 (D63): Train's Machines tile opens the bike next time
+  let tabsEl = null;
   page.append(topbar, body);
   root.replaceChildren(page);
 
@@ -544,9 +544,9 @@ function createHome(root, ctx, params) {
   const currentGoal = () => ctx.recorder?.goal ?? ctx.settings?.goals?.ride ?? null;
   const appUrl = () => String(globalThis.location?.href ?? '').split('#')[0];
 
-  // ---- the top bar's title (3.0: "Bike"; 2.x the greeting, now Train's) ----------------------------------------------
+  // ---- the top bar's title (3.0: "Bike", 4.0.1: "Machines"; 2.x the greeting, now Train's) ---------------------------
   const renderGreet = () => {
-    const text = t('bikep.title');
+    const text = machinesTitle(ctx.settings);
     const demo = bike.isSim === true;
     if (greetTitle.firstChild?.textContent !== text || !!greetTitle.querySelector('.badge') !== demo) {
       greetTitle.replaceChildren(text);
@@ -554,38 +554,15 @@ function createHome(root, ctx, params) {
     }
   };
 
-  // ---- week card --------------------------------------------------------------------------------------------------
-  const isCompact = () => s.mq?.matches === true || COMPACT_KINDS.has(s.kind);
-  const renderWeek = () => {
-    const m = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
-      strengthDays: ctx.settings?.goals?.strengthDays, planned: plannedWeek(ctx) });
-    const compact = isCompact();
-    const key = JSON.stringify([m, compact]);
-    if (key === s.weekKey) return;
-    s.weekKey = key;
-    const go = () => ctx.router?.go('#/progress');
-    const streakEl = h('div', { class: 'streak-line', dataset: { metric: 'streak' } },
-      h('span', { class: 'streak-line__ic', 'aria-hidden': 'true' }, icon('flame')),
-      h('div', null, h('b', null, m.streak.title), m.streak.sub && h('span', null, m.streak.sub)));
-    // 2.1 (D38, UX §9.25.1): the strength-days line under the week's own lines; a long-press: How workouts count
-    const strengthEl = m.strength && h('span', { class: 'week__sub', dataset: { metric: 'counting' } }, m.strength.text);
-    const text = compact
-      ? h('div', null, h('span', { class: 'week__big' }, m.compact), strengthEl, streakEl)
-      : h('div', null, h('span', { class: 'overline' }, t('week.title')), h('span', { class: 'week__big' }, m.big),
-        h('span', { class: 'week__sub' }, m.sub), strengthEl, streakEl);
-    const el = h('section', {
-      class: ['card', 'week', compact && 'week--compact'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
-      onClick: go,
-      onKeydown: (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        go();
-      },
-    }, ringEl(m, compact), text, !compact && h('div', { class: 'daystrip', 'aria-hidden': 'true' },
-      m.days.map((d) => h('span', { class: ['daystrip__day', d.done && 'is-done', d.today && 'is-today',
-        d.workout && 'has-workout', d.planned && 'is-planned'] }, d.letter))));
-    swapEl(weekEl, el);
-    weekEl = el;
+  // ---- 4.0.1: the row of machines, again when the activities in Settings changed (the sync brought another phone's) ---
+  const renderTabs = () => {
+    const key = machinesOf(ctx.settings).join();
+    if (key === s.tabsKey) return;
+    s.tabsKey = key;
+    const el = machineTabs(ctx, 'bike');
+    tabsEl?.remove();
+    if (el) topbar.after(el);
+    tabsEl = el;
   };
 
   // ---- today card -------------------------------------------------------------------------------------------------
@@ -658,7 +635,7 @@ function createHome(root, ctx, params) {
   // ---- 1.3 Today's plan and the coach pick, placed under the top (3.0: the recap and the backup reminder are Train's) --
   const cards = s.cards;
   const rideActive = () => ['riding', 'paused'].includes(ctx.recorder?.state);
-  // A card that goes away hands keyboard focus to the next card (else the week card), never the page.
+  // A card that goes away hands keyboard focus to the next card (else the bike card), never the page.
   const dropCard = (el) => {
     const active = globalThis.document?.activeElement;
     const had = !!(active && el.contains(active));
@@ -666,7 +643,7 @@ function createHome(root, ctx, params) {
     el.remove();
     if (!had) return;
     const target = next?.matches?.('[tabindex="0"]') ? next : next?.querySelector?.('button, a[href], [tabindex="0"]');
-    (target ?? weekEl).focus?.({ preventScroll: true });
+    (target ?? s.card.el.querySelector('button, [tabindex="0"]'))?.focus?.({ preventScroll: true });
   };
   const placeCard = (slot, el, after) => {
     const old = cards[slot];
@@ -675,8 +652,8 @@ function createHome(root, ctx, params) {
     else if (old) dropCard(old);
     else if (el) after.after(el);
   };
-  // While the bike is connecting, connected or asleep (the states that shrink the week card, §5.1.1) the cards go
-  // after the bike card, so they never push Start ride and the knob-level row off the screen; else at the top.
+  // While the bike is connecting, connected or asleep (§5.1.1) the cards go after the bike card, so they never push
+  // Start ride and the knob-level row off the screen; else at the top.
   const cardsAnchor = () => (COMPACT_KINDS.has(s.kind) ? s.card.el : greetEl);
   const moveCards = () => {
     let after = cardsAnchor();
@@ -814,10 +791,7 @@ function createHome(root, ctx, params) {
       s.card = { el: built.el, key: m.key, refs: built.refs, disposers: built.disposers };
     }
     updateCard(m);
-    if (kindChanged) {
-      renderWeek();
-      moveCards();
-    }
+    if (kindChanged) moveCards();
   };
 
   const devRow = (m, { iconName, pill, second, opener = null }) => {
@@ -1030,16 +1004,6 @@ function createHome(root, ctx, params) {
       case 'heartRate': return { value: fmtInt(st.heartRate), unit: t('unit.bpm') };
       case 'power': return { value: fmtInt(st.power3s), unit: t('unit.w') };
       case 'level': return { value: fmtInt(levelNow()), unit: `/${levelCount()}` };
-      case 'weeklyGoal': {
-        const week = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes });
-        return { value: fmtInt(week.value), unit: t('unit.min') };
-      }
-      // 2.1 (D38): "How workouts count" from the strength line shows the week's strength days ("1" "of 2 strength days")
-      case 'counting': {
-        const sw = weekModel(s.rides, { weeklyMinutes: ctx.settings?.goals?.weeklyMinutes,
-          strengthDays: ctx.settings?.goals?.strengthDays }).strength;
-        return sw ? { value: fmtInt(sw.days), unit: t('week.strength.unit', { n: fmtInt(sw.goal) }) } : null;
-      }
       default: return null;
     }
   };
@@ -1071,7 +1035,6 @@ function createHome(root, ctx, params) {
       if (err?.code === 'unavailable') idbDown();
       else console.error('[home] rides', err);
     }
-    renderWeek();
     renderToday();   // 1.4: the race line names a ride of the list
     renderCards();
     renderBike();
@@ -1133,7 +1096,7 @@ function createHome(root, ctx, params) {
   if (ev) {
     s.offs.push(ev.on('settings', () => {
       renderGreet();
-      renderWeek();
+      renderTabs();
       renderToday();
       renderWorkouts();
       renderBike();
@@ -1141,9 +1104,6 @@ function createHome(root, ctx, params) {
     for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) s.offs.push(ev.on(type, loadRides));
     s.offs.push(ev.on('settings', renderCards));   // units, a new goal, the training plan
   }
-  const onViewport = () => renderWeek();
-  s.mq?.addEventListener?.('change', onViewport);
-  s.offs.push(() => s.mq?.removeEventListener?.('change', onViewport));
 
   const bt = globalThis.navigator?.bluetooth;
   if (bt && s.env.secure && !s.env.android && typeof bt.getAvailability === 'function') {
@@ -1163,15 +1123,14 @@ function createHome(root, ctx, params) {
   const tick = setInterval(() => renderBike(), TICK_MS);
   const clock = setInterval(() => {
     renderGreet();
-    renderWeek();
-    renderCards();   // a new week (Monday 00:00), a new day for the plan's card
+    renderCards();   // a new day for the plan's card
   }, CLOCK_MS);
   s.offs.push(() => clearInterval(tick), () => clearInterval(clock));
 
   // ---- first paint --------------------------------------------------------------------------------------------------
   renderGreet();
+  renderTabs();
   renderBike();
-  renderWeek();
   renderToday();
   renderWorkouts();
   loadRides();

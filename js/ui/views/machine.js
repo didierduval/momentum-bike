@@ -1,6 +1,7 @@
 // #/machine (3.13, UX §7.69, ARCHITECTURE §10 D55): a treadmill, a rowing machine or a cross-trainer over
-// Bluetooth (FTMS; a running footpod for a treadmill without FTMS). Without a session: the start page — Treadmill ·
-// Rower · Cross-trainer, the machine's card (its line, what it says now: "8.0 km/h · 1.0 %", Try the demo or
+// Bluetooth (FTMS; a running footpod for a treadmill without FTMS). Without a session: the start page — the row of
+// machines (4.0.1, D63: Bike · Treadmill · Rower · Cross-trainer, ../machine-tabs.js; Bike is the Bike page, #/ride),
+// the machine's card (its line, what it says now: "8.0 km/h · 1.0 %", Try the demo or
 // Disconnect), the heart-rate strap, a treadmill's Belt control card (off until switched on, with the top speed), then
 // Connect or Start. A session also starts by itself when the machine starts moving while this page is open. With a
 // session (../machine-run.js keeps it): the live screen — the distance big, the time, the type's tiles (a treadmill's
@@ -17,6 +18,7 @@ import {
   resumeMachine, saveType, savedType, setBeltSettings, startMachine,
 } from '../machine-run.js';
 import { MACHINE_ICON, machineDistance, pace500Text } from '../machine-format.js';
+import { machineTabs, rememberMachine } from '../machine-tabs.js';   // 4.0.1 (D63)
 import { paceText, paceUnit } from '../outdoor-format.js';
 
 const TYPES = Object.freeze(['treadmill', 'rower', 'crosstrainer']);
@@ -141,9 +143,7 @@ class MachineView {
 
   buildStart() {
     const { h } = this;
-    this.typeBtns = TYPES.map((ty) => h('button', { class: 'od-sport', type: 'button', 'aria-pressed': 'false',
-      dataset: { fk: `type-${ty}`, type: ty }, onClick: () => this.pickType(ty) },
-    this.icon(MACHINE_ICON[ty], 'od-sport__ic'), h('span', { class: 'od-sport__label' }, t(`mach.type.${ty}`))));
+    rememberMachine(this.type);
     this.machLine = h('p', { class: 'od-line', role: 'status', dataset: { fk: 'machine-line' } });
     this.readLine = h('p', { class: 'mc-read u-num', dataset: { fk: 'reading' }, hidden: true });
     this.machBtns = h('div', { class: 'mc-btns' });
@@ -156,9 +156,8 @@ class MachineView {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'topbar__title', tabindex: '-1' }, t('mach.title'))),
+      machineTabs(this.ctx, this.type, (machine) => this.pickType(machine)),
       h('div', { class: 'page__body od-body' },
-        h('p', { class: 'od-lead' }, t('mach.lead')),
-        h('div', { class: 'od-sports', role: 'group', 'aria-label': t('mach.type.label') }, this.typeBtns),
         h('div', { class: 'card od-card' },
           h('div', { class: 'od-row' }, this.icon('bluetooth', 'od-row__ic'), this.machLine),
           this.readLine,
@@ -169,17 +168,16 @@ class MachineView {
         this.mainBtn));
   }
 
+  /** A tap on the row: another type on this page; the bike has its own (false: the row opens it). */
   pickType(ty) {
-    if (!TYPES.includes(ty) || ty === this.type) return;
+    if (!TYPES.includes(ty)) return false;
     this.type = ty;
-    saveType(ty);
-    this.beltKey = null;
     this.updateStart();
+    return true;
   }
 
   updateStart() {
-    if (!this.typeBtns) return;
-    for (const b of this.typeBtns) b.setAttribute('aria-pressed', String(b.dataset.type === this.type));
+    if (!this.mainBtn) return;
     const { h } = this;
     const c = this.conn();
     const st = c?.state ?? 'idle';

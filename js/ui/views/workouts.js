@@ -27,6 +27,7 @@
 // Strength) — and the row of every exercise (`?section=exercises`). `?section=bike` lists the bike workouts (yours,
 // then the ready-made ones). [+] is Create: a plan, a challenge, a session, a workout, a bike workout, an exercise.
 // The 2.x sub-lists (`mine`, `library`, `exercises`, `plans`) still open from old links.
+// 4.0.1 (D63): the Bike tile is now Machines' (the bike, the treadmill, the rower, the cross-trainer; ../machine-tabs.js).
 // 3.5 (ARCHITECTURE §10 D51, UX §7.64): one view, two modes. Train (#/workouts, mode 'do') holds what you start: the
 // date, one notice at a time (../hub-cards.js), the week card, Today (the plan's item with its Start), Start (a tile a
 // kind you do), your sessions (▶ chips) and Do it again (▶ chips; not on a day with something planned). Create
@@ -52,6 +53,7 @@ import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { friendChallengeRows, openCreateSheet as openChallengeSheet } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
 import { pageHead } from '../page-head.js';   // 4.0 (D61)
+import { machinesOf, machinesPlace } from '../machine-tabs.js';   // 4.0.1 (D63) the bike is one of the machines
 import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
   bikeRow, catalogueAreas, catalogueKinds, catalogueStyles, equipmentAnswered, exerciseFits, exerciseName, exerciseOf, exerciseTiles,
@@ -505,23 +507,26 @@ class WorkoutsView {
 
   /**
    * 3.5 (D51): a tile a kind you do (Settings › General › Activities) — one word under its icon, in its family's
-   * colours: Train's Start (the Bike page, Outside, a kind's page to start from) or Create's workouts (a kind's page in
-   * Create). The name never breaks inside a word (3.4's "Renforceme/nt"): css/workouts.css hyphenates it.
+   * colours: Train's Start (Machines, Outside, a kind's page to start from) or Create's workouts (a kind's page in
+   * Create). The name never breaks inside a word (3.4's "Renforceme/nt"): css/workouts.css hyphenates it. 4.0.1 (D63):
+   * the bike is one of the machines — one tile, opening the machine shown last; Create keeps "Bike", its workouts.
    * @param {'do'|'make'} mode
    */
   kindTiles(mode) {
     const { h } = this;
     const ctx = this.ctx;
     const make = mode === 'make';
-    const tile = (k, iconName, href, family) => h('button', { class: ['tr-tile', `tr-tile--${family}`], type: 'button',
+    const tile = (k, iconName, href, family, name = t(`train.kind.${k}`)) => h('button', {
+      class: ['tr-tile', `tr-tile--${family}`], type: 'button',
       dataset: { fk: `${make ? 'make' : 'kind'}-${k}` }, onClick: () => ctx.router.go(href) },
     h('span', { class: 'tr-tile__ic', 'aria-hidden': 'true' }, this.icon(iconName)),
-    h('span', { class: 'tr-tile__label' }, t(`train.kind.${k}`)));
+    h('span', { class: 'tr-tile__label' }, name));
+    const mach = machinesPlace(ctx.settings);
     return [
-      activityOn(ctx.settings, 'bike') && tile('bike', 'bike', make ? '#/create?section=bike' : '#/ride', 'cardio'),
+      make ? activityOn(ctx.settings, 'bike') && tile('bike', 'bike', '#/create?section=bike', 'cardio')
+        : machinesOf(ctx.settings).length > 0 && tile('machines', mach.icon, mach.href, 'cardio', mach.name),
       activityOn(ctx.settings, 'outdoor')
         && tile('outdoor', 'route', make ? '#/create?section=outdoor' : '#/outdoor', 'cardio'),
-      !make && activityOn(ctx.settings, 'machines') && tile('machines', 'treadmill', '#/machine', 'cardio'),   // 3.13 (D55)
       ...BODY_KINDS.filter((k) => activityOn(ctx.settings, k)).map((k) => tile(k, KIND_ICONS[k],
         `${make ? '#/create' : '#/workouts'}?section=${k}`, 'body')),
     ].filter(Boolean);

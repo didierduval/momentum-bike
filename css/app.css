@@ -652,6 +652,7 @@ html[data-route="edit"] .tabbar { display: none; }
 .topbar__title { min-width: 0; font-size: 15px; font-weight: var(--fw-medium); line-height: 1.3; text-align: center; color: var(--c-text-2);
                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar__title .ic { width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; color: var(--c-ok); }   /* "Ride saved" check */
+.topbar__title .badge { margin-left: 8px; }   /* DEMO beside "Machines" */
 .topbar__actions { display: flex; align-items: center; gap: 4px; }
 .topbar__actions .btn--text { margin-right: 8px; }
 
@@ -920,7 +921,6 @@ textarea.input { min-height: 96px; padding: 12px 14px; line-height: var(--lh-bod
 @keyframes ring-sweep { from { stroke-dashoffset: 282.743; } }
 .ring--52 { --ring-sw: 11.54; width: 52px; height: 52px; }
 .ring--64 { --ring-sw: 10.94; width: 64px; height: 64px; }
-.ring--120 { --ring-sw: 8.333; width: 120px; height: 120px; }
 .ring--128 { --ring-sw: 7.813; width: 128px; height: 128px; }
 .ring--132 { --ring-sw: 8.333; width: 132px; height: 132px; }
 .ring__center { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0;
@@ -1836,22 +1836,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
                 line-height: 1.15; letter-spacing: var(--ls-title); }
 .week { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px 16px; cursor: pointer; }
 .week > :not(.week__ring, .daystrip) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.week__big { font-size: 21px; font-weight: var(--fw-heavy); line-height: 1.2; letter-spacing: var(--ls-title); }
-.week__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
 .week > .daystrip { grid-column: 1 / -1; }
-.week--compact { gap: 0 14px; padding-block: 12px; }
-.week--compact .week__ring.ring, .week--compact .week__ring .ring { --ring-sw: 10.94; width: 64px; height: 64px; }
-.week--compact .ring__center b { font-size: 16px; }
-.week--compact .ring__center span, .week--compact > .daystrip { display: none; }
-.week--compact .week__big { font-size: 16px; font-weight: var(--fw-bold); }
-.week--compact .streak-line { margin-top: 2px; }
-.week--compact .streak-line__ic { display: none; }
-.streak-line { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 8px; }
-.streak-line__ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
-                   background: var(--c-flame-soft); color: var(--c-flame); }
-.streak-line__ic .ic { width: 18px; height: 18px; }
-.streak-line > :not(.streak-line__ic) { display: flex; flex-direction: column; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--c-text-2); }
-.streak-line b { font-size: var(--fs-sm); color: var(--c-text-1); }
 
 .today__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: 10px; }
 .today__head .btn--text { margin: -12px -8px -12px 0; }

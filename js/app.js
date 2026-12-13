@@ -76,7 +76,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '4.0.1';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -177,7 +177,7 @@ const TAB_OF = Object.freeze({
   myplan: '#/workouts',   // 2.4.1 a plan of your own
   combo: '#/workouts',   // 2.4.2 a session
   outdoor: null,   // 2.13.0 outdoor recording: no tab (the bar is hidden there)
-  machine: null,   // 3.13 machines: no tab (the bar is hidden there)
+  machine: '#/workouts',   // 3.13 machines; 4.0.1 (D63): Train's, as the Bike page (the bar is hidden in a session)
   create: '#/workouts',   // 3.5 (D51) Create and its pages; 4.0: under Train
   today: '#/today', coach: '#/today',   // 4.0 (D61)
   food: '#/food', water: '#/food', fasting: '#/food', supplements: '#/food',   // Nutrition
@@ -1442,7 +1442,7 @@ async function useHello({ early = false } = {}) {
   const action = helloAction(lang, { setting: ctx.settings?.language, current: format.LANG });
   if (action === 'set') {
     pendingHello = null;
-    await ctx.saveSettings({ language: lang });   // applyLanguage() reloads in it when it is another one
+    await ctx.saveSettings({ language: lang });   // saveSettings() reloads in it when it is another one
     return;
   }
   if (action !== 'offer') {
@@ -1813,6 +1813,12 @@ function saveSettings(patch) {
     .then(() => (dead || settingsUnread ? undefined : ctx.db.kv.set('settings', next)))
     .catch((err) => console.warn('[app] settings not saved', err));
   settingsChain = write;
+  // 2.2 (UX §7.41): a change to another language than this launch's starts the app again in it (Settings refuses it during
+  // an activity) — 4.0.1: once every save asked for so far is written; the reload used to overtake the write, and the
+  // choice was gone at the next start
+  if (prev.language !== next.language && langOf(next.language) !== format.LANG) {
+    write.then(() => settingsChain).then(() => location.reload());
+  }
   return write.then(() => next);
 }
 
@@ -1821,7 +1827,7 @@ function applySettings(next, prev) {
   html.style.setProperty('--num-scale', String(numScale(next.display)));
   html.dataset.numSize = next.display?.numberSize ?? 'm';
   if (!prev || prev.display?.theme !== next.display?.theme) applyTheme(next.display?.theme ?? 'dark');
-  if (!prev || prev.language !== next.language) applyLanguage(next.language ?? 'auto', Boolean(prev));
+  if (!prev || prev.language !== next.language) mirrorLanguage(next.language ?? 'auto');   // the reload: saveSettings()
   applyAccent(next.display?.accent);   // 3.7 (UX §7.66, ARCHITECTURE §10 D53): <html data-accent> and its mirror
   // 1.5 zone colours (UX §7.35, ARCHITECTURE §10 D31): <html data-zones> picks the zone palette; set only on a change,
   // because charts.js redraws every live chart when it changes (as for data-theme)
@@ -1845,21 +1851,21 @@ const PREFERS_LIGHT = '(prefers-color-scheme: light)';
 /** settings.display.theme being painted; until the settings load, the one index.html's inline script painted. */
 let themeSetting = 'dark';
 
-/** Boot: take over from index.html's inline script (its setting, the mirror); Match phone follows the phone live. */
-/**
- * Settings loaded or changed (2.2, UX §7.41): keep the `momentum.lang` mirror the next launch reads before any string
- * is drawn; a change to another language than this launch's reloads in place (Settings refuses it during an activity).
- */
-function applyLanguage(choice, changed) {
+/** The language a choice ('auto' | 'en' | 'fr' | 'de') stands for on this phone. */
+function langOf(choice) {
+  return resolveLang(choice ?? 'auto', globalThis.navigator?.languages ?? []);
+}
+
+/** Settings loaded or changed (2.2, UX §7.41): the `momentum.lang` mirror the next launch reads before any string is drawn. */
+function mirrorLanguage(choice) {
   try {
     if (localStorage.getItem(LANG_KEY) !== choice) localStorage.setItem(LANG_KEY, choice);
   } catch {
     // storage blocked: every launch starts in the phone's language, then follows this one after a change
   }
-  const lang = resolveLang(choice, globalThis.navigator?.languages ?? []);
-  if (changed && lang !== format.LANG) location.reload();
 }
 
+/** Boot: take over from index.html's inline script (its setting, the mirror); Match phone follows the phone live. */
 function startTheme() {
   try {
     rootEl().lang = format.LANG;

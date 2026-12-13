@@ -909,8 +909,7 @@ export const STRINGS = Object.freeze({
   'hist.dayRides': 'Rides on {day}',
   'hist.empty.title': 'No rides or workouts yet',
   'hist.empty.body': "They'll show up here and stay on this phone.",
-  'hist.empty.start': 'Start a ride',
-  'hist.empty.demo': 'Try a demo ride',
+  'hist.empty.start': 'Go to Train',
   'hist.demoOnly': "Demo rides are listed but don't count toward your progress.",
   'backup.saved': 'Backup saved to Downloads.',
   'backup.file': 'momentum-backup-{date}.json',
@@ -1052,7 +1051,7 @@ export const STRINGS = Object.freeze({
   'year.chart.readout': '{month} · {distance} · {rides}',
   'year.chart.aria': 'Distance per month in {year}, best month {month} with {distance}',
   'year.chart.empty': 'No distance recorded in {year}.',
-  'year.empty': 'Your year fills in as you ride.',
+  'year.empty': 'Your year fills in as you train.',
   'year.demo': "Demo rides don't count toward your year.",
 
   // §9.10 Settings — §5.7 rows as set.<group>.<row>, .help, .<option>, then the additional strings
@@ -1450,13 +1449,13 @@ export const STRINGS = Object.freeze({
 
   // §9.11 Onboarding
   'onb.skip': 'Skip',
-  'onb.1.point1': 'Workouts at home, walks and runs outside, your bike',
+  'onb.1.lead': 'Training and health, all in one place.',
+  'onb.1.point1': 'Workouts at home, walks and runs outside, fitness machines',
   'onb.1.point2': 'Food, water, fasting, vitamins, weight and height',
   'onb.1.point3': 'No account needed — everything stays on this phone',
   'onb.1.start': 'Get started',
-  'onb.1.demo': 'Try a demo ride',
   'onb.2.title': 'A little about you',
-  'onb.2.lead': 'So calories, zones and power fit you. Change it any time in Settings.',
+  'onb.2.lead': 'So calories and heart-rate zones fit you. Change it any time in Settings.',
   'onb.2.units': 'Units',
   'onb.2.weight': 'Weight',
   'onb.2.age': 'Age (optional)',
@@ -1464,11 +1463,7 @@ export const STRINGS = Object.freeze({
   'onb.2.maxhrEst': 'Estimated max heart rate: {n} bpm ·',
   'onb.2.maxhrKnow': 'I know mine',
   'onb.2.maxhr': 'Max heart rate',
-  'onb.2.ftp': 'FTP — the power you could hold for about an hour',
-  'onb.2.ftpKnow': 'I know my FTP',
   'onb.2.ftpKnowSub': 'Enter it in watts',
-  'onb.2.ftpAuto': 'Not sure — work it out for me',
-  'onb.2.ftpAutoSub': "We'll suggest one after a ride with 20 solid minutes.",
   'onb.2.continue': 'Continue',
   'onb.3.title': 'Your weekly goal',
   'onb.3.lead': 'How many minutes a week?',
@@ -1476,9 +1471,7 @@ export const STRINGS = Object.freeze({
   'onb.3.custom': 'Custom',
   'onb.3.install': 'Install Momentum — opens full screen, works offline.',
   'onb.3.installBtn': 'Install',
-  'onb.3.connect': 'Connect bike',
-  'onb.3.later': 'Later',
-  'onb.3.unsupported': 'Open Momentum in Chrome on Android to connect your bike.',
+  'onb.3.done': 'Done',
 
   // §9.12 Install, update, recovery, data, errors
   'install.title': 'Install Momentum',
@@ -2611,7 +2604,6 @@ export const STRINGS = Object.freeze({
   // History (views/history.js): the filter chips, the month card's cells, the calendar legend, the mixed week header.
   'hist.type.aria': 'Show',
   'hist.type.all': 'All',
-  'hist.type.rides': 'Bike',
   'hist.type.workouts': 'Workouts',
   'hist.type.outdoor': 'Outside',
   'hist.month.activities': 'Activities',
@@ -3147,7 +3139,6 @@ export const STRINGS = Object.freeze({
   'fch.res.bad': 'This result is damaged. Ask for it again.',
   // ── end 2.3 · H2 ──
   // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
-  'nobike.onb': "I don't have an exercise bike",
   'set.nobike.row': 'I use an exercise bike',
   'set.nobike.row.help': 'Off: no bike pages. Everything else stays.',
   'set.rel.row': "What's new",
@@ -4185,8 +4176,6 @@ export const STRINGS = Object.freeze({
   // control, the live screen, the activity page, History's names, the Train tile, the Activities switch, the live
   // notification's name (UX §7.69, §9.63; ARCHITECTURE §10 D55)
   'mach.title': 'Machines',
-  'mach.lead': 'Treadmill, rowing machine or cross-trainer: connect it over Bluetooth and Momentum records your session.',
-  'mach.type.label': 'Machine',
   'mach.type.treadmill': 'Treadmill',
   'mach.type.rower': 'Rower',
   'mach.type.crosstrainer': 'Cross-trainer',
@@ -4214,7 +4203,7 @@ export const STRINGS = Object.freeze({
   'mach.err.found.treadmill': 'It looks like a treadmill: pick Treadmill above.',
   'mach.err.found.rower': 'It looks like a rower: pick Rower above.',
   'mach.err.found.crosstrainer': 'It looks like a cross-trainer: pick Cross-trainer above.',
-  'mach.err.found.bike': 'It looks like an exercise bike: connect it on the Bike page.',
+  'mach.err.found.bike': 'It looks like an exercise bike: pick Bike above.',
   'mach.err.btOff': 'Bluetooth is off. Turn it on, then tap Connect.',
   'mach.err.gatt': "Couldn't connect. Wake the machine (press a button on it) and make sure no other phone, watch or app is connected to it: it talks to one at a time. Then try again.",
   'mach.err.timeout': "The machine didn't answer. Wake it, disconnect it from any other phone, watch or app, then try again.",
@@ -5069,6 +5058,9 @@ export const STRINGS = Object.freeze({
   'unit.ml': 'ml',
   'unit.h': 'h',
   'unit.cm': 'cm',
+  'rel.r401.1': 'The first start is about your whole day: no demo ride and no questions about a bike any more.',
+  'rel.r401.2': 'Bike and Machines are one place now: the Machines tile on Train opens the machine you used last, and a row at the top switches between bike, treadmill, rower and cross-trainer. Settings and Progress follow.',
+  'rel.r401.3': 'Progress › Outside now adds up your kilometres, and the app no longer forgets a new language at the next start.',
   'rel.r400.1': 'New start page: Today shows your day at a glance and opens every part of the app in one or two taps. Settings is now at the top right, and Create is under Train.',
   'rel.r400.2': 'New trackers: food and calories, water, intermittent fasting, vitamins and supplements under Nutrition; height with growth curves beside your weight under Body.',
   'rel.r400.3': 'New: an AI coach that answers questions about your day and reads a meal from a photo, with your own Claude or Gemini key.',

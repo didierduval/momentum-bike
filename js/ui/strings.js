@@ -526,6 +526,19 @@ function effortParts(ins, summary) {
   return parts.length ? [...parts, { text: ` ${rec}`, bold: false }] : [{ text: rec, bold: false }];
 }
 
+/**
+ * What a week's totals count (Progress's week headers, Monday's recap): "2 rides · 1 workout" as ever; with a walk, a run
+ * or a machine session in the week (4.0.1: their kilometres are in the line) everything is an activity, "4 activities",
+ * the number the month card shows.
+ * @param {{ rides?: number, workouts?: number, others?: number, activities?: number }} totals as rideTotals()
+ * @returns {{ rides: string|null, workouts: string|null }} the first two parts of `hist.week.totalsMixed`
+ */
+export function totalsParts({ rides = 0, workouts = 0, others = 0, activities = 0 } = {}) {
+  if (others > 0) return { rides: t('hist.count.activities', { n: activities }), workouts: null };
+  return { rides: rides > 0 ? t('unit.rides', { n: rides }) : null,
+    workouts: workouts > 0 ? t('hist.count.workouts', { n: workouts }) : null };
+}
+
 function weekLine(ins) {
   if (ins.title === 'demo') return t('ins.week.demo');
   const w = ins.week;
