@@ -5080,6 +5080,8 @@ export const STRINGS = Object.freeze({
   'rel.r420.1': 'Dans l’appli Android (1.5.0) : Momentum te rappelle aussi lui-même de te peser (Poids › Rappel de pesée) et, tous les 3 mois, de mesurer qui grandit (Taille › Me le rappeler tous les 3 mois).',
   'rel.r430.1': 'Dans l’appli Android (1.6.0) : Santé Connect peut aussi recevoir ce que tu bois et manges, et ta propre taille va dans les deux sens. S’il est déjà activé, touche « Partager aussi » dans Réglages › Général.',
   'rel.r431.1': 'Des mises à jour plus sûres : quand une nouvelle version n’arrive pas complète, Momentum garde la tienne et réessaie plus tard.',
+  'rel.r432.1': 'Mises à jour avec une connexion faible : Momentum redemande tout de suite un fichier perdu, au lieu de tout recommencer plus tard.',
+  'rel.r432.2': '« Rechercher une mise à jour » ne dit plus que tu as la dernière version quand une plus récente n’est pas arrivée complète.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',

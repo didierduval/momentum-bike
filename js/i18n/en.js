@@ -5083,6 +5083,8 @@ export const STRINGS = Object.freeze({
   'rel.r420.1': 'In the Android app (1.5.0): Momentum also reminds you itself to weigh in (Weight › Weigh-in reminder) and, every 3 months, to measure who is growing (Height › Remind me every 3 months).',
   'rel.r430.1': 'In the Android app (1.6.0): Health Connect can also get what you drink and eat, and your own height goes both ways. If it is on already, tap “Also share” in Settings › General.',
   'rel.r431.1': 'Safer updates: when a new version doesn’t arrive complete, Momentum keeps the one you have and tries again later.',
+  'rel.r432.1': 'Updates on a weak connection: Momentum fetches a lost file again right away, instead of starting over later.',
+  'rel.r432.2': '“Check for updates” no longer says you have the latest version when a newer one didn’t arrive complete.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',

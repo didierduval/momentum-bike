@@ -5080,6 +5080,8 @@ export const STRINGS = Object.freeze({
   'rel.r420.1': 'In der Android-App (1.5.0): Momentum erinnert dich auch selbst ans Wiegen (Gewicht › Wiege-Erinnerung) und alle 3 Monate daran, zu messen, wer noch wächst (Größe › Alle 3 Monate erinnern).',
   'rel.r430.1': 'In der Android-App (1.6.0): Health Connect kann auch bekommen, was du trinkst und isst, und deine eigene Größe geht in beide Richtungen. Ist es schon an, tippe in Optionen › Allgemein auf „Auch teilen“.',
   'rel.r431.1': 'Sicherere Updates: Kommt eine neue Version nicht vollständig an, behält Momentum deine und versucht es später noch einmal.',
+  'rel.r432.1': 'Updates bei schwacher Verbindung: Momentum holt eine verlorene Datei sofort noch einmal, statt später von vorn zu beginnen.',
+  'rel.r432.2': '„Nach Updates suchen“ sagt nicht mehr, dass du die neueste Version hast, wenn eine neuere nicht vollständig angekommen ist.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',

@@ -2047,7 +2047,10 @@ the manifest is static and only paints the installed splash; the page sets its o
 install (1.0.1) fetches each precached file as `<file>?v=<VERSION>` with `cache: 'reload'` and stores it under the
 plain URL (lookups ignore the query), so `VERSION` must change with every deploy; since 1.2 it reads each download
 to the end as it arrives (a `clone()` drained with `arrayBuffer()`), because unread bodies held their connections
-and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2 hid it); the `activate` step deletes
+and the install hung over HTTP/1.1 (6 connections per host; GitHub Pages' HTTP/2 hid it); an empty body is a failed
+download, also with "200 OK" (4.3.1), and a file that did not arrive whole is asked for again, that file alone, after 1,
+4 and 10 s as `<file>?v=<VERSION>&again=<n>` (4.3.2; a CDN keeps a bad answer per URL) before the install fails and the
+version that is there stays; the `activate` step deletes
 **only** caches whose name starts with `momentum-shell-` and is not the current version (on a shared origin such as
 `<user>.github.io` other apps' caches live next to ours).
 
