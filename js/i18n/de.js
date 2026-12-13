@@ -5079,6 +5079,7 @@ export const STRINGS = Object.freeze({
   'rel.r410.2': 'Auch in der App: Scanne den Strichcode eines Lebensmittels, und nimm das Foto einer Mahlzeit oder eines Etiketts für die KI auf.',
   'rel.r420.1': 'In der Android-App (1.5.0): Momentum erinnert dich auch selbst ans Wiegen (Gewicht › Wiege-Erinnerung) und alle 3 Monate daran, zu messen, wer noch wächst (Größe › Alle 3 Monate erinnern).',
   'rel.r430.1': 'In der Android-App (1.6.0): Health Connect kann auch bekommen, was du trinkst und isst, und deine eigene Größe geht in beide Richtungen. Ist es schon an, tippe in Optionen › Allgemein auf „Auch teilen“.',
+  'rel.r431.1': 'Sicherere Updates: Kommt eine neue Version nicht vollständig an, behält Momentum deine und versucht es später noch einmal.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',

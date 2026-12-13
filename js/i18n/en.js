@@ -5082,6 +5082,7 @@ export const STRINGS = Object.freeze({
   'rel.r410.2': 'Also in the app: scan a food’s barcode, and take the photo of a meal or a label for the AI.',
   'rel.r420.1': 'In the Android app (1.5.0): Momentum also reminds you itself to weigh in (Weight › Weigh-in reminder) and, every 3 months, to measure who is growing (Height › Remind me every 3 months).',
   'rel.r430.1': 'In the Android app (1.6.0): Health Connect can also get what you drink and eat, and your own height goes both ways. If it is on already, tap “Also share” in Settings › General.',
+  'rel.r431.1': 'Safer updates: when a new version doesn’t arrive complete, Momentum keeps the one you have and tries again later.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
