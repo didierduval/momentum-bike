@@ -21,8 +21,11 @@ function filesUnder(dir, ext, skip = []) {
   return out;
 }
 
-/** Source without whole-line comments, so a mention in a comment neither needs a row nor keeps a stale one alive. */
-const code = (rel) => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+/**
+ * Source without whole-line comments, so a mention in a comment neither needs a row nor keeps a stale one alive. A file
+ * type's slash and star ('image/…', any file) start no comment: they would hide the code after them.
+ */
+const code = (rel) => read(rel).replace(/(?<![\w*])\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
 // The doc's rows (first column of the table in §11.6).
 const ROW = Object.freeze({
@@ -46,6 +49,9 @@ const ROW = Object.freeze({
   floating: 'Floating numbers',
   accounts: 'Accounts and sync',   // 3.10 (§12)
   reminders: 'Reminders when the app is closed',
+  trackers: 'Reminders for water, vitamins and fasting (4.0)',   // 4.1 (app 1.5.0)
+  barcode: 'Barcode on packaged food (4.0)',
+  photo: 'A photo for the AI (4.0)',
   health: 'Health Connect',
   widget: 'Home-screen widget',
   buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
@@ -61,7 +67,7 @@ const NAVIGATOR = Object.freeze({
   permissions: ROW.alerts,
   geolocation: ROW.location,
   vibrate: ROW.rest, serviceWorker: ROW.rest, onLine: ROW.rest, languages: ROW.rest, language: ROW.rest,
-  mediaDevices: ROW.rest,   // 4.0 food: the barcode camera (the app's camera is off: there the number is typed)
+  mediaDevices: ROW.barcode,   // 4.0 food: the barcode camera (the app gives no page a camera: Google's scanner there)
   userAgent: ROW.rest, userAgentData: ROW.rest, userActivation: ROW.rest, locks: ROW.rest, standalone: ROW.rest,
 });
 
@@ -80,7 +86,8 @@ const GLOBALS = Object.freeze({
   BroadcastChannel: [/\bBroadcastChannel\b/, ROW.rest],
   indexedDB: [/\bindexedDB\b/, ROW.rest],
   caches: [/\bcaches\./, ROW.rest],
-  getUserMedia: [/\bgetUserMedia\b/, ROW.rest],   // 4.0 food: reading a barcode (js/ui/food-scan.js)
+  getUserMedia: [/\bgetUserMedia\b/, ROW.barcode],   // 4.0 food: reading a barcode (js/ui/food-scan.js)
+  'input capture': [/\bcapture: camera\b/, ROW.photo],   // 4.0: an input that opens the camera (js/ui/tracker-parts.js)
   'input type=file': [/type: ?'file'|type="file"/, ROW.rest],
   'Sign in with Google': [/accounts\.google\.com\/gsi\/client/, ROW.accounts],   // 3.10: Chrome's way; the app's is auth.google
 });
@@ -112,6 +119,8 @@ const NATIVE = Object.freeze({
   'auth.google': ROW.accounts,
   'pip.enter': ROW.floating, 'pip.exit': ROW.floating, 'pip.change': ROW.floating,
   'remind.get': ROW.reminders, 'remind.set': ROW.reminders,
+  'remind.list': ROW.trackers, 'remind.put': ROW.trackers, 'remind.exact': ROW.trackers,
+  'scan.code': ROW.barcode,
   'health.status': ROW.health, 'health.enable': ROW.health, 'health.disable': ROW.health, 'health.install': ROW.health,
   'health.writeSession': ROW.health, 'health.deleteSession': ROW.health, 'health.read': ROW.health,
   'health.write': ROW.health, 'health.remove': ROW.health,

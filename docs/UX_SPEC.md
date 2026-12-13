@@ -6610,6 +6610,40 @@ start, and Bike and Machines should be one category.
   address keeps `?type=rides`. The month card, the week headers and Monday's recap add up the kilometres of everything
   listed (`rideTotals().distanceAll`), not the rides' alone, and the line counts what it adds up: "4 activities".
 
+### 7.74 The app reminds you itself, reads barcodes and takes photos (4.1, app 1.5.0, ARCHITECTURE §10 D64)
+
+4.0 left three things to the app's next version. Everything here needs the Android app 1.5.0; an older app works as it did.
+
+- **Reminders on this phone.** In the app the Reminders sheets of Water and Vitamins begin with a switch, **Remind me on
+  this phone** (`remind.here`). Fasting's settings have two under Reminders: **When a fast reaches its goal** and **When the
+  next fast starts**. The lead says what it does (`*.remind.lead.app`).
+  - On, the phone reminds with Momentum closed, and the calendar's buttons go: one way at a time. The row on the page says
+    "On this phone" (Vitamins, Fasting) or the times (Water). Other times, another list or a longer fast need no Save: the
+    reminder moves with them.
+  - Vitamins with nothing in the list: the switch waits, off.
+  - Android asks once whether Momentum may notify, at the first tap on a switch, never by itself. Refused, the switch stays
+    on and `remind.here.blocked` says where to allow it.
+  - While Android does not let the app ring to the minute: `trk.remind.late`, with **Send them on time**, which opens
+    Android's page for it. Allowed, both go.
+- **The notification** pops up with one line: "Time for a glass of water", "Time for your vitamins", "You can eat again
+  (16:8)", "The fast starts (16:8)". Never the name of what you take: a lock screen is read by others. A tap opens Water,
+  Vitamins, the sheet that ends the fast or the one that starts it, and a ride that is recording goes on. Once it has come,
+  each kind has its own switch in Android's settings: Water · Vitamins · When a fast reaches its goal · When the next fast
+  starts. A new one takes the place of the last of its kind.
+- **Every reminder speaks the app's language**, the workouts' one too: after a change of language the app, starting again in
+  it, sends them anew.
+- **Quiet when there is nothing to do**: water until tomorrow once the day's goal is reached (a workout afterwards raises the
+  goal, so it can ring again); a time of the vitamins when nothing is open at it; the next start while a fast still runs.
+- **Chrome** cannot remind with Momentum closed: its sheets keep the calendar, and `trk.remind.calendar` says what the app
+  can do. The app offers the calendar too, while the switch is off.
+- **Scan a barcode** (Food's barcode button). In the app the sheet opens Google's scanner at once, over everything. A
+  barcode read there goes on as a typed one does. Back, and the sheet is there with **Scan the barcode** to try again and
+  the number's field. While the phone still fetches the scanner (once): `food.scan.loading`; when it does not work:
+  `food.scan.noCamera`. Small print under it, in the app only: `food.scan.google`.
+- **A photo for the AI**: in the app the two buttons of Chrome on a phone, one that opens the camera and a small one for
+  the photos that are there already. Back from the camera without a photo keeps the one before.
+- Settings › Delete all data stops this phone's reminders as well.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -9717,6 +9751,29 @@ Keys `scr.*` (§7.72: the ride screen's pages, the floating numbers, the notific
 | `rel.r3150.1` | Settings › Bike rides › Ride screen: choose what each page shows, hide a page or a tile, put the numbers in your order, and pick the mode each tile starts a ride on (a tap still changes it, for that ride). |
 | `rel.r3150.2` | Choose the floating numbers and how many (Settings › Bike rides › Floating numbers) and the numbers your notifications say (Settings › General › Notification numbers). Workout reminders can say your own words. |
 | `rel.r3150.3` | In the Android app (1.4.0): choose what the home-screen widget shows — this week, strength days, your streak, up next, your last activity, Start ride. Touch and hold the widget to change it. A ride’s alerts now also reach the phone notification while the app is off screen, and they vibrate, like workout cues, even with the phone’s touch feedback off. |
+
+### 9.66 4.1: the app's own reminders, barcodes, photos
+Keys `trk.remind.*` (any tracker's reminders), `*.remind.lead.app` (the lead of each sheet in the app), `fast.remind.end` /
+`.start`, `food.scan.*` and `rel.r410.*` (§7.74). `supp.remind.sub` changes (it was "Through your calendar"). Gone:
+`water.remind.note` and `fast.remind.app`, which promised the app's next version. FR *tu*, DE *du*.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `trk.remind.here` | On this phone | Sur ce téléphone | Auf diesem Handy |
+| `trk.remind.late` | Android may send them a few minutes late, or up to an hour late while the phone lies unused. | Android peut les envoyer avec quelques minutes de retard, ou jusqu’à une heure quand le téléphone reste posé. | Android schickt sie manchmal ein paar Minuten später, oder bis zu einer Stunde später, wenn das Handy unbenutzt daliegt. |
+| `trk.remind.exact` | Send them on time | Les envoyer à l’heure | Pünktlich schicken |
+| `trk.remind.calendar` | Your calendar sends these reminders. The Android app can send them itself, from version 1.5.0 on. | C’est ton agenda qui envoie ces rappels. L’appli Android peut les envoyer elle-même, à partir de la version 1.5.0. | Dein Kalender schickt diese Erinnerungen. Die Android-App kann sie ab Version 1.5.0 selbst schicken. |
+| `water.remind.lead.app` | This phone reminds you to drink, even with Momentum closed. Once you reach the day’s goal, it stays quiet until tomorrow. | Ce téléphone te rappelle de boire, même quand Momentum est fermé. Une fois l’objectif du jour atteint, il ne sonne plus jusqu’au lendemain. | Dieses Handy erinnert dich ans Trinken, auch wenn Momentum geschlossen ist. Hast du das Tagesziel erreicht, bleibt es bis morgen still. |
+| `supp.remind.sub` | At the times of your list | Aux heures de ta liste | Zu den Uhrzeiten deiner Liste |
+| `supp.remind.lead.app` | This phone reminds you at the times of your list, even with Momentum closed. What you have already taken or skipped does not ring, and no name is shown. | Ce téléphone te prévient aux heures de ta liste, même quand Momentum est fermé. Ce que tu as déjà pris ou passé ne sonne pas, et aucun nom n’est affiché. | Dieses Handy erinnert dich zu den Uhrzeiten deiner Liste, auch wenn Momentum geschlossen ist. Was du schon genommen oder ausgelassen hast, klingelt nicht, und kein Name wird angezeigt. |
+| `fast.remind.lead.app` | This phone can remind you, even with Momentum closed. | Ce téléphone peut te prévenir, même quand Momentum est fermé. | Dieses Handy kann dich erinnern, auch wenn Momentum geschlossen ist. |
+| `fast.remind.end` | When a fast reaches its goal | Quand un jeûne atteint son objectif | Wenn ein Fasten sein Ziel erreicht |
+| `fast.remind.start` | When the next fast starts | Quand le prochain jeûne commence | Wenn das nächste Fasten beginnt |
+| `food.scan.open` | Scan the barcode | Scanner le code-barres | Strichcode scannen |
+| `food.scan.loading` | Your phone is still fetching the scanner. Type the number for now, or try again in a minute. | Ton téléphone est encore en train de récupérer le scanner. Tape le numéro pour l’instant, ou réessaie dans une minute. | Dein Handy lädt den Scanner noch. Tipp die Nummer erst einmal ein, oder versuch es in einer Minute noch einmal. |
+| `food.scan.google` | Google’s scanner reads the barcode on your phone. Google gets neither the picture nor the number, only technical data about the scanner’s use. | Le scanner de Google lit le code-barres sur ton téléphone. Google ne reçoit ni l’image ni le numéro, seulement des données techniques sur l’utilisation du scanner. | Der Scanner von Google liest den Strichcode auf deinem Handy. Google bekommt weder das Bild noch die Nummer, nur technische Daten zur Nutzung des Scanners. |
+| `rel.r410.1` | In the Android app (1.5.0): Momentum reminds you itself, even when it’s closed — to drink, to take your vitamins, when a fast reaches its goal and when the next one starts. Switch it on under Reminders on each of these pages. | Dans l’appli Android (1.5.0) : Momentum te prévient tout seul, même quand il est fermé — pour boire, pour tes vitamines, quand un jeûne atteint son objectif et quand le prochain commence. À activer sous Rappels, sur chacune de ces pages. | In der Android-App (1.5.0): Momentum erinnert dich selbst, auch wenn es geschlossen ist — ans Trinken, an deine Vitamine, wenn ein Fasten sein Ziel erreicht und wenn das nächste beginnt. Schalte es auf jeder dieser Seiten unter Erinnerungen ein. |
+| `rel.r410.2` | Also in the app: scan a food’s barcode, and take the photo of a meal or a label for the AI. | Dans l’appli aussi : scanne le code-barres d’un aliment, et prends la photo d’un repas ou d’une étiquette pour l’IA. | Auch in der App: Scanne den Strichcode eines Lebensmittels, und nimm das Foto einer Mahlzeit oder eines Etiketts für die KI auf. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

@@ -9,7 +9,8 @@ You log what you eat; Momentum shows the day's calories against your goal, with 
   sum for its nutrients. An empty meal offers the last one in one tap ("Yesterday again, 336 kcal").
 - **Add food**: what you eat often comes first. Type to search your own foods, the foods you logged before and 336
   everyday foods that are in the app. The "+" adds the usual amount at once; a tap on the name lets you set it.
-- **Packaged food**: by its barcode, or with "Search packaged food" (Open Food Facts).
+- **Packaged food**: by its barcode, or with "Search packaged food" (Open Food Facts). Chrome on Android reads the barcode with
+  the camera, the Android app (1.5.0) with Google's scanner; elsewhere you type the number.
 - **Quick calories**: only a number, for when that is all you know.
 - **My foods**: foods you create, and whole meals kept as one food.
 - **Photo or words** and **Read a label**: only once AI is set up. You see the guess and can change it before it is saved.
@@ -81,6 +82,12 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
     at most 12 products and 8 searches a minute (allowed: 15 and 10).
 20. **Only the barcode or the words you typed leave the phone**: no cookie, no name of you or of the app. Open Food Facts
     likes apps to name themselves in a header; a web page cannot set it, and an address with the app's name was left out.
+    *In the Android app* Google's scanner reads the barcode, on the phone: Google gets neither the picture nor the number.
+    But its library sends Google technical data, to find faults and to count use: the phone's maker, model and Android
+    version, Momentum's name and version, an id for this installation, how long reading took, the scanner's settings, the
+    size (not the content) of what went in and came out, and error codes. It goes encrypted, and Google says it passes it
+    to nobody (sources: Google's scanner). The sheet says so in small print, as Google's terms ask. Zooming by itself is
+    left off: it would send more. *Else*: a reader of our own, with the camera permission and a bigger app.
 21. **Products already looked up stay on the phone** (300 products, 40 searches) and work offline. They are not synced.
 22. **A barcode looks in your own foods first**, then in kept products, then online; unknown ones open "New food" with the
     barcode filled in. A 12-digit American barcode is the 13-digit one with a zero in front, so both find the same product.
@@ -101,6 +108,7 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 | Foods | CIQUAL 2025, ANSES, CC BY 4.0, [doi 10.5281/zenodo.17550133](https://zenodo.org/records/17550133) |
 | Foods | Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, CC BY 4.0, DOI 10.25826/Data20251217-134202-0, [blsdb.de](https://www.blsdb.de/download) |
 | Packaged food and its limits | [Open Food Facts API](https://openfoodfacts.github.io/openfoodfacts-server/api/), data under the ODbL |
+| Google's scanner: what it sends | [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure), [terms](https://developers.google.com/ml-kit/terms) and [code scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), read on 13 December 2026 |
 | Energy at rest, everyday life, safe pace | the weight page (`js/core/weight.js`): Mifflin–St Jeor |
 | 500–750 kcal a day less; 1,200–1,500 kcal for women, 1,500–1,800 for men | [AHA/ACC/TOS guideline, table 4](https://pmc.ncbi.nlm.nih.gov/articles/PMC5819889/) |
 | Protein 1.4–2 g per kg for people who train | [ISSN position stand](https://pubmed.ncbi.nlm.nih.gov/28642676/) |
@@ -130,14 +138,14 @@ search and barcode.
 Checked on a Pixel in Chrome, with made-up data: the page, adding food by search and by hand, a real Open Food Facts search, the
 keyboard, Back, a meal estimate by a stand-in for the AI, and both photo buttons as far as the camera and the photo chooser.
 
-**Not checked:** a barcode in front of the live camera, a real photo, real AI answers. (The rider looked at 4.0 in the Android app
-on 13 December: good.)
+Checked for 4.1 in the browser, on a page that stood in for the app 1.5.0: the barcode sheet with a barcode read, gone back,
+still fetching the scanner, not working, a wrong number and an unknown product; both photo buttons.
+
+**Not checked:** a barcode in front of the live camera or Google's scanner, a real photo, real AI answers, and the
+sheet in app 1.5.0 on a phone. (The rider looked at 4.0 in the Android app, then 1.4.0, on 13 December: good.)
 
 ## 7. Left for later
 
-- **The barcode camera in the Android app.** Its web view cannot read barcodes and the app refuses the camera, so there you
-  type the number, and its field is ready at once. It needs native code and a new APK. In Chrome on Android the live camera
-  should work.
 - Keeping each day's goal, so that earlier days do not change with your settings.
 - More foods: add a line to `tools/food-picks.txt` and run the tool.
 - Other nutrients (iron, calcium, alcohol).

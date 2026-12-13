@@ -62,7 +62,7 @@ class NativeBridge(private val activity: MainActivity) : WebViewCompat.WebMessag
     val platform = Platform(activity, this)
     val live = Live(activity, this)
     val auth = Auth(activity)   // 3.10: Google sign-in for the account (Auth.kt)
-    val phone = PhoneExtras(activity, this)   // health.*, pip.*, widget.*, remind.* (§11.7)
+    val phone = PhoneExtras(activity, this)   // health.*, pip.*, widget.*, remind.*, scan.* (§11.7)
 
     fun attach(webView: WebView) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {

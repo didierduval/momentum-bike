@@ -2,8 +2,9 @@
 // Health Connect when it is on and redraws the home-screen widget; a deleted one leaves Health Connect (one deleted on
 // another device too, when a sync takes it away: 3.13); a changed
 // goal, language, accent, widget choice or plan redraws the widget; changed reminder days or time move the phone's own reminders, when
-// they are on; 3.15 (app 1.4.0) cues, alerts and events buzz as the app's own vibration (feedback.js setBuzzer).
-// ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
+// they are on; 3.15 (app 1.4.0) cues, alerts and events buzz as the app's own vibration (feedback.js setBuzzer);
+// 4.1 (app 1.5.0) the trackers' own reminders follow their logs and settings (phone-reminders.js), and the app scans a
+// barcode and opens the camera for a photo. ctx.phone is what Settings and the sheets use; null in a browser.
 
 import { createHealth } from '../native/health.js';
 import { linkWeights } from '../native/health-weights.js';
@@ -11,10 +12,11 @@ import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
 import { t } from './strings.js';
 import { setBuzzer } from './feedback.js';
 import { isDemo } from '../core/activity.js';
-import { DATE_LOCALE } from '../core/format.js';
+import { DATE_LOCALE, LANG } from '../core/format.js';
 import { validateWidget } from '../core/screen-config.js';
 
 const WIDGET_DELAY_MS = 600;   // a burst of saves and settings redraws the widget once
+const REMIND_LANG = 'momentum.remindLang';   // localStorage: the language the app has the workouts' reminder's words in (4.1)
 
 /**
  * @param {object} ctx the app context (events, db, settings)
@@ -75,11 +77,18 @@ export function startPhoneExtras(ctx, bridge) {
       phone.widget(widgetWeek(records, ctx.settings, { now, t, accent: accent(), next, last: last ?? '' }));
     }, WIDGET_DELAY_MS);
   };
-  const syncReminders = () => phone.remind(reminderAlarm(ctx.settings?.goals?.reminders, remindOn, t,
-    ctx.settings?.goals?.remindText)).then((s) => {
-    if (s) remindOn = s.on === true;
-    return s;
-  });
+  /** The workouts' reminder goes to the app, which says its words as they came: their language is noted (see the start). */
+  const sendReminder = (choice) => {
+    try { globalThis.localStorage?.setItem(REMIND_LANG, LANG); } catch { /* private mode */ }
+    return phone.remind(reminderAlarm(choice, remindOn, t, ctx.settings?.goals?.remindText)).then((s) => {
+      if (s) remindOn = s.on === true;
+      return s;
+    });
+  };
+  /** It follows Settings while it is on; not settings that could not be read: without days it would go off. */
+  const syncReminders = () => {
+    if (remindOn && !ctx.dbError) sendReminder(ctx.settings?.goals?.reminders);
+  };
   const toHealth = async (record) => {
     if (!record?.id || health.status?.on !== true) return;
     const streams = await Promise.resolve(ctx.db?.streams?.get?.(record.id)).catch(() => null);
@@ -97,23 +106,29 @@ export function startPhoneExtras(ctx, bridge) {
   };
 
   const ev = ctx.events;
+  const remindAgain = () => extras.reminders?.refresh();   // 4.1: what a tracker's reminder follows has changed
   ev.on('ride-saved', (p) => {
     drawWidget();
     toHealth(p?.ride);
+    remindAgain();   // a workout raises the day's water
   });
   ev.on('ride-updated', (p) => {
     drawWidget();
+    remindAgain();
     if (!p?.all) toHealth(p?.ride);   // renamed, notes, a cleaned heart rate: the new copy replaces the old one
     else if (p.reason === 'sync') goneFromHealth(p.ids);   // 3.13: deleted on another device
   });
   ev.on('ride-deleted', (p) => {
     drawWidget();
+    remindAgain();
     if (typeof p?.id === 'string') health.deleted(p.id);
   });
   ev.on('settings', () => {
     drawWidget();
-    if (remindOn) syncReminders();
+    syncReminders();
+    remindAgain();
   });
+  for (const log of ['water', 'supplements', 'doses', 'fasts']) ev.on(log, remindAgain);
   ev.on('library', drawWidget);   // 3.15: a plan changed, so may the widget's Up next
 
   health.check().then(() => weighIns?.pull());   // other apps' weigh-ins (a scale's) come into the log
@@ -121,13 +136,32 @@ export function startPhoneExtras(ctx, bridge) {
     if (globalThis.document.visibilityState === 'visible') weighIns?.pull();
   });
   drawWidget();
-  phone.remindState().then((s) => { remindOn = s?.on === true; });
+  phone.remindState().then((s) => {
+    remindOn = s?.on === true;
+    let words = null;
+    try { words = globalThis.localStorage?.getItem(REMIND_LANG) ?? null; } catch { /* private mode */ }
+    if (words && words !== LANG) syncReminders();   // 4.1: the first start after a change of language
+  });
   // 3.15 (app 1.4.0): Android drops the page's own vibration when the phone has touch feedback off (the rider's
   // Pixel), so cues, alerts and events buzz as the app's own; a tap's stays the page's (feedback.js tapBuzz)
   phone.ready.then(() => { if (phone.has('vibrate')) setBuzzer((pattern) => phone.buzz(pattern)); });
+  // 4.1 (app 1.5.0): the trackers' reminders, each by its name; their code is only loaded where the app keeps them
+  phone.ready.then(async () => {
+    if (!phone.has('reminders') || !ctx.health) return;
+    const { linkReminders } = await import('./phone-reminders.js');
+    extras.reminders = linkReminders(ctx, phone);
+  }).catch((err) => console.warn('[phone] reminders not loaded', err));
 
-  return {
+  const extras = {
     health,
+    /** 4.1: the trackers' reminders this phone posts itself (linkReminders); null in an app before 1.5.0. */
+    reminders: null,
+    /** 4.1: Google's barcode scanner opens over the app (1.5.0 on, with Google Play services). */
+    canScan: () => phone.has('scan'),
+    /** @returns {Promise<{ code: string|null, loading: boolean }|null>} code null: gone back; null: it did not work */
+    scan: () => phone.scan(),
+    /** 4.1: a photo can be taken, not only chosen (app 1.5.0 on). */
+    canPhoto: () => phone.has('camera'),
     /** The app can post reminders itself (an app from before has no 'remind' feature). */
     canRemind: () => phone.has('remind'),
     /** 3.15 (D58): the app's widget shows the parts the rider chooses (app 1.4.0 on: 'widgetParts'). */
@@ -140,10 +174,14 @@ export function startPhoneExtras(ctx, bridge) {
      */
     remindHere(choice) {
       remindOn = true;
-      return phone.remind(reminderAlarm(choice, true, t, ctx.settings?.goals?.remindText)).then((s) => {
-        if (s) remindOn = s.on === true;
-        return s;
-      });
+      return sendReminder(choice);
+    },
+    /** 4.1, Settings › Delete all data: the reminders this phone posts go with it, the workouts' and the trackers'. */
+    async stopReminders() {
+      if (remindOn) await phone.remind(reminderAlarm(null, false, t));
+      remindOn = false;
+      await extras.reminders?.clear();
     },
   };
+  return extras;
 }

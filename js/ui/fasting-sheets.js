@@ -1,6 +1,6 @@
 // Fasting's words, actions and sheets (4.0, docs/health/fasting.md): start and end a fast with Undo, the sheets to pick
-// another time, to add or change a past fast, the plan and its eating window (days and calendar reminders with it), and
-// the safety notes, shown once before the first plan and then under "Good to know". Rules: js/core/fasting.js.
+// another time, to add or change a past fast, the plan and its eating window (days and reminders with it), and the
+// safety notes, shown once before the first plan and then under "Good to know". Rules: js/core/fasting.js.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -15,6 +15,7 @@ import { choiceGroup, debounced, fieldError, numStepper } from './controls.js';
 import { dayName, note, of18, putWithUndo, quickButton, quickRow, removeWithUndo, saveFailed, whenField } from './tracker-parts.js';
 import { clockValue, isoDay } from './weight-sheets.js';
 import { reminderDays, reminderDaysText } from './reminders.js';
+import { phoneSwitches } from './tracker-reminders.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -412,6 +413,12 @@ export const sentIsOld = (s, plan) => s.sent !== null
 /** The reminders row's value: "20:00 · 12:00", or Off. */
 export const sentText = (s) => (s.sent ? `${clockText(s.sent.fast)} · ${clockText(s.sent.eat)}` : t('common.off'));
 
+const byPhone = (ctx) => ['fast-end', 'fast-start'].some((name) => ctx.phone?.reminders?.on(name));
+
+/** The reminders row's value: that this phone does it (4.1), that the calendar has old times, its times, or Off. */
+export const remindText = (ctx, plan) => (byPhone(ctx) ? t('trk.remind.here')
+  : sentIsOld(S(ctx), plan) ? t('fast.remind.old') : sentText(S(ctx)));
+
 /** The days row's value: "Every day", "Mon–Fri". */
 export const daysText = (s) => reminderDaysText(s.days);
 
@@ -456,7 +463,9 @@ export function openFastingSettings(ctx, { focus = 'plan' } = {}) {
     } }, d.short));
   const dayNote = h('p', { class: 'field__hint' });
 
-  // the reminders
+  // the reminders: 4.1 by this phone (the Android app, from 1.5.0), else, and while it does none, through a calendar
+  const here = phoneSwitches(ctx, [{ name: 'fast-end', label: t('fast.remind.end') }, { name: 'fast-start', label: t('fast.remind.start') }],
+    () => update());
   const sent = () => save({ sent: { fast: planNow().until, eat: planNow().from, days: [...S(ctx).days] } });
   const events = () => fastReminders(S(ctx), planNow(), globalThis.location?.href);
   const google = (id) => h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: `fast-google-${id}` }, onClick: () => {
@@ -493,7 +502,8 @@ export function openFastingSettings(ctx, { focus = 'plan' } = {}) {
     dayNote.textContent = t(startsDayBefore(p) ? 'fast.days.before' : 'fast.days.same', { time: clockText(p.until) });
     gFast.replaceChildren(icon('calendar'), h('span', null, t('fast.remind.fast', { time: clockText(p.until) })));
     gEat.replaceChildren(icon('calendar'), h('span', null, t('fast.remind.eat', { time: clockText(p.from) })));
-    old.hidden = s.sent === null;
+    for (const b of [gFast, gEat, ics]) b.hidden = byPhone(ctx);
+    old.hidden = s.sent === null || (byPhone(ctx) && !sentIsOld(s, p));
     oldText.textContent = t(sentIsOld(s, p) ? 'fast.remind.old' : 'remind.change');
   }
   const content = h('div', { class: 'fast-set fam-fasting' },
@@ -505,8 +515,8 @@ export function openFastingSettings(ctx, { focus = 'plan' } = {}) {
         shift(-30, t('fast.window.earlier'), 'fast-earlier'), shift(30, t('fast.window.later'), 'fast-later')),
       h('p', { class: 'field__hint' }, t('fast.window.hint'))),
     part('days', t('fast.days'), h('div', { class: 'fast-days', role: 'group', 'aria-labelledby': 'fast-part-days' }, chips), dayErr.el, dayNote),
-    part('remind', t('fast.remind'), h('p', { class: 'field__hint' }, t('fast.remind.lead')), gFast, gEat, ics, old,
-      note(t('fast.remind.app'))));
+    part('remind', t('fast.remind'), h('p', { class: 'field__hint' }, t(here ? 'fast.remind.lead.app' : 'fast.remind.lead')), here?.el,
+      gFast, gEat, ics, old, !here && note(t('trk.remind.calendar'))));
   update();
   const close = ctx.ui.sheet(content, { title: t('fast.settings') });
   const at = focus === 'own' ? cards.el.lastElementChild : focus === 'plan' ? null : content.querySelector(`[data-part="${focus}"]`);

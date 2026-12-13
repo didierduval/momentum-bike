@@ -11,8 +11,8 @@ import { isMinor } from '../../core/health-age.js';
 import { aboveUpper, byPart, countDay, dosesOn, lowStock, regularity, stockDays, stockLeft } from '../../core/supplements.js';
 import { segControl } from '../controls.js';
 import { headButton } from '../page-head.js';
-import { aboveText, efsaLinks, openDoseSheet, openPackSheet, openSupplementReminders, openSupplementSheet, openSupplementsSettings }
-  from '../supplements-sheets.js';
+import { aboveText, efsaLinks, openDoseSheet, openPackSheet, openSupplementReminders, openSupplementSheet, openSupplementsSettings,
+  suppRemindText } from '../supplements-sheets.js';
 import { answerDose, doseText, packText, planText, takeAll } from '../supplements-words.js';
 import { timeText } from '../tracker-reminders.js';
 import { bigRing, dayBars, dayNav, note, removeWithUndo, section } from '../tracker-parts.js';
@@ -108,7 +108,7 @@ export default trackerView({
   id: 'supplements',
   group: 'eat',
   title: () => t('today.feat.supplements'),
-  events: ['supplements', 'doses', 'ai'],
+  events: ['supplements', 'doses', 'ai', 'reminders'],
   cls: 'supplements fam-supplements',
   clockMs: 60_000,   // a new day
   actions: (view) => [headButton('plus', t('supp.form.add'), () => openSupplementSheet(view.ctx), 'supp-add')],
@@ -133,7 +133,7 @@ export default trackerView({
           icon('plus'), t('supp.add')) }),
       off.length > 0 && section(t('supp.aside'), rows(ctx, m, off)),
       regular(view, m),
-      h('div', { class: 'list' }, settingRow('clock', t('supp.remind.title'), t('supp.remind.sub'), 'supp-remind', () => openSupplementReminders(ctx)),
+      h('div', { class: 'list' }, settingRow('clock', t('supp.remind.title'), suppRemindText(ctx), 'supp-remind', () => openSupplementReminders(ctx)),
         settingRow('settings', t('supp.set.title'), t('supp.set.sub'), 'supp-settings', () => openSupplementsSettings(ctx))),
       info(ctx, m),
     ];

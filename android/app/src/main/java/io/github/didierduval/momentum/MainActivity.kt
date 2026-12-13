@@ -4,13 +4,15 @@
 // the app and, on its first page, sends Momentum to the background instead of closing it (a ride keeps running).
 // 3.10 (app 1.2.0): the page's full screen (the ride screen's Full screen setting), and the app icon's Start ride
 // shortcut (res/xml/shortcuts.xml), as in Chrome. App 1.3.1: Android's font size zooms the whole page, text and layout
-// together, like Chrome's page zoom (PageZoom.kt), and follows a change at once.
+// together, like Chrome's page zoom (PageZoom.kt), and follows a change at once. App 1.5.0: "Take a photo" opens the
+// camera app, as in Chrome.
 package io.github.didierduval.momentum
 
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -18,6 +20,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -51,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var bridge: NativeBridge
     private var offline: View? = null
     private var mainFrameFailed = false
+    private var pageThere = false                                        // the page has loaded: a route can be set by its hash
     private var barColor = Color.parseColor("#0A0C10")
     private var fullView: View? = null                                   // the page in full screen (onShowCustomView)
     private var fullDone: WebChromeClient.CustomViewCallback? = null
@@ -71,7 +75,9 @@ class MainActivity : Activity() {
         bridge.attach(webView)
         watchBack()
         applyPageZoom()   // before the first page, so it is laid out at its zoom straight away
-        webView.loadUrl(startUrl(intent))
+        // A saved state: Android had ended the app in the background and starts it over, with the intent that first opened
+        // it. That one was answered then (a reminder tapped hours ago, say); a new tap comes to onNewIntent right after.
+        webView.loadUrl(startUrl(if (savedInstanceState == null) intent else null))
     }
 
     /**
@@ -94,9 +100,11 @@ class MainActivity : Activity() {
         val route = if (intent.action == ACTION_RIDE) "#/ride?go=1"
             else bridge.phone.urlFor(intent, webView.url)?.let { "#" + it.substringAfter('#') }
         if (route != null) {
-            // the Start ride shortcut, the widget's Start ride or its setup (§11.7) while the app runs: the page goes
-            // there by its hash, never a page load, which would stop a ride or workout that is live (it stays pinned)
-            webView.evaluateJavascript("location.hash = ${JSONObject.quote(route)}", null)
+            // the Start ride shortcut, the widget's Start ride or its setup, a reminder's page (§11.7) while the app runs:
+            // the page goes there by its hash, never a page load, which would stop a ride or workout that is live (it
+            // stays pinned). Started over for this very tap (onCreate), there is no page yet to take the hash: it loads there
+            if (pageThere) webView.evaluateJavascript("location.hash = ${JSONObject.quote(route)}", null)
+            else webView.loadUrl(BuildConfig.HOME_URL.substringBefore('#') + route)
             return
         }
         val url = intent.dataString
@@ -190,12 +198,15 @@ class MainActivity : Activity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            if (!mainFrameFailed) hideOffline()
+            if (mainFrameFailed) return
+            pageThere = true
+            hideOffline()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             mainFrameFailed = true
+            pageThere = false
             showOffline()
         }
 
@@ -213,18 +224,31 @@ class MainActivity : Activity() {
         override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
             files?.onReceiveValue(null)
             files = callback
-            // every file type: phones label JSON backups and TCX files inconsistently; the app checks what it opens
-            val pick = Intent(Intent.ACTION_GET_CONTENT).apply {
+            val wanted = params.acceptTypes.filter { it.isNotBlank() }
+            val images = wanted.isNotEmpty() && wanted.all { it.startsWith("image/") }
+            // 1.5.0: an input with `capture` takes a photo, as in Chrome: the phone's camera app fills a file of
+            // Momentum's own (no camera permission: the manifest must never name CAMERA, or Android would ask for it)
+            val photo = if (images && params.isCaptureEnabled) bridge.platform.newPhoto() else null
+            // otherwise every file type: phones label JSON backups and TCX files inconsistently, and the app checks what
+            // it opens; only a photo's input (1.5.0) shows photos alone
+            val ask = if (photo != null) takePhoto(photo) else Intent(Intent.ACTION_GET_CONTENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                type = "*/*"
+                type = if (images) "image/*" else "*/*"
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
             }
-            startForResult(pick) { code, data ->
+            startForResult(ask) { code, data ->
                 val chosen = files
                 files = null
-                chosen?.onReceiveValue(FileChooserParams.parseResult(code, data))
+                chosen?.onReceiveValue(if (photo == null) FileChooserParams.parseResult(code, data)
+                    else bridge.platform.photoTaken(photo, code == RESULT_OK))
             }
             return true
+        }
+
+        private fun takePhoto(into: Uri) = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+            putExtra(MediaStore.EXTRA_OUTPUT, into)
+            clipData = ClipData.newRawUri("", into)
+            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 
         override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {

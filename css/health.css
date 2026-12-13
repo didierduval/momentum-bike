@@ -220,6 +220,14 @@
 .hweek__legend { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 4px 0 0; font-size: 12px; line-height: 1.2; color: var(--c-text-2); }
 .hweek__legend .is-some { margin-left: 10px; }
 
+/* 4.1, the Android app: the reminders this phone posts itself (a switch each, and what Android says about them), then the
+   calendar's way while they are off. */
+.trk-here, .trk-cal, .trk-here__late { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.trk-here__row { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; }
+.trk-here__row p { margin: 0; }
+.trk-here__late { align-items: flex-start; }
+.trk-here .dq, .trk-cal .dq { margin: 0; }
+
 /* A photo for the AI: the camera's button and, on a phone, a small one for the photos that are there already. */
 .photo-pick { display: flex; gap: 8px; min-width: 0; }
 .photo-pick > .btn:first-child { flex: 1 1 auto; min-width: 0; }

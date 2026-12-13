@@ -348,7 +348,7 @@ test('the widget in the app 1.4.0: its parts, what its size fits, the lines that
   }
   const phone = read('android/app/src/main/java/io/github/didierduval/momentum/Phone.kt');
   assert.match(phone, /WeekWidget\.ACTION_SETUP -> "#\/settings\?open=widget"/);
-  assert.match(phone, /fun features\(\) = listOf\("health", "widget", "widgetParts", "remind"\)/);
+  assert.match(phone, /fun features\(\) = listOf\("health", "widget", "widgetParts", "remind", "reminders", "camera"\)/);   // 1.5.0: two more
   assert.match(read('android/app/src/main/java/io/github/didierduval/momentum/MainActivity.kt'),
     /bridge\.phone\.urlFor\(intent, webView\.url\)/);
   // the web half: the Settings row only in an app that draws the parts (1.4.0)

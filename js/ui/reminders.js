@@ -195,7 +195,8 @@ export function openRemindersSheet(ctx, { openSheet, save, download = downloadFi
     t('remind.google'));
   const file = h('button', { class: 'btn btn--ghost', type: 'button' }, icon('download'), t('remind.ics'));
   // the Android app (ARCHITECTURE §11.7): this phone reminds you itself, even with Momentum closed — first there.
-  // Workout reminders only: the phone keeps one reminder, so a weigh-in reminder (D54) goes to a calendar, as in Chrome.
+  // Workout reminders only: this is the app's one reminder without a name (the trackers' have theirs, 4.1), so a weigh-in
+  // reminder (D54) goes to a calendar, as in Chrome.
   const phone = spec.key === RIDE_REMINDERS.key && ctx.phone?.canRemind?.() ? ctx.phone : null;
   const here = phone ? h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, icon('clock'), t('remind.here')) : null;
   if (here) google.className = 'btn btn--ghost';

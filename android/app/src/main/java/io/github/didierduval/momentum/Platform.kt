@@ -49,6 +49,7 @@ private const val SILENT_GROUP = "momentum-silent"   // 1.4.0: an alert that mus
 private const val MAX_PATTERN = 99          // 1.4.0 app.vibrate: a pattern's length, as navigator.vibrate allows
 private const val MAX_PULSE_MS = 10_000L    // and each step's
 private const val STAGE_DIR = "shared"   // res/xml/file_paths.xml hands this folder to other apps
+private const val PHOTO_DIR = "photo"    // 1.5.0, inside it: the one photo being taken (newPhoto)
 
 class Platform(private val activity: MainActivity, private val bridge: NativeBridge) {
     private val io = Executors.newSingleThreadExecutor()
@@ -100,6 +101,7 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
     fun reset() {
         tts?.stop()
         activity.keepScreenOn(false)
+        photos().deleteRecursively()   // the page before may have left one
     }
 
     fun dispose() {
@@ -220,6 +222,23 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
     }
 
     private fun uriOf(file: File): Uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
+
+    private fun photos() = File(activity.cacheDir, "$STAGE_DIR/$PHOTO_DIR")
+
+    /** 1.5.0: an empty photo for the camera app to fill (MainActivity.onShowFileChooser). */
+    fun newPhoto(): Uri = uriOf(File(photos().apply { mkdirs() }, "photo-${System.currentTimeMillis()}.jpg"))
+
+    /**
+     * The camera app is done: what the page gets, or null when no photo was taken. Only then does the photo before it
+     * go: the page reads a photo when it sends it, so going back from a second one leaves it the first. The last one
+     * goes when a page starts (reset).
+     */
+    fun photoTaken(photo: Uri, ok: Boolean): Array<Uri>? {
+        val all = photos().listFiles().orEmpty()
+        val taken = ok && all.any { it.name == photo.lastPathSegment && it.length() > 0 }
+        for (file in all) if ((file.name == photo.lastPathSegment) != taken) file.delete()
+        return if (taken) arrayOf(photo) else null
+    }
 
     /** A calendar file (.ics): straight into the calendar app; saved to Downloads when no app opens it. */
     private fun openFile(token: String, call: Call) {

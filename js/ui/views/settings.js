@@ -1999,6 +1999,7 @@ function createSettings(root, ctx, params, deps) {
       go.classList.add('is-busy');
       try {
         await ctx.db.clearAll();
+        await ctx.phone?.stopReminders?.();   // 4.1: the Android app's own reminders
         try {
           globalThis.localStorage?.removeItem('momentum.ui');
           globalThis.localStorage?.removeItem(THEME_KEY);   // the theme mirror: the reload paints the default (dark)

@@ -45,14 +45,14 @@ export function bigRing({ share = null, value, unit = '', line = null, label, ov
 
 /**
  * The way to a photo for the AI. Android's browser opens either the camera or the photos that are there already, never
- * both, so on a phone the labelled button takes one and a small button beside it chooses one. A computer has the one
- * button, and so has the Android app, which can only choose a file so far.
+ * both, so on a phone the labelled button takes one and a small button beside it chooses one; the Android app does the
+ * same from 1.5.0. A computer has the one button, and so has an older app, which can only choose a file.
  * @param {object} ctx
  * @param {{ fk: string, label: string, take?: string, onPhoto: (image: File) => void }} o take: the label where it opens the camera
  * @returns {{ el: HTMLElement, say: (label: string|null) => void, busy: (on: boolean) => void }} say: another label (null: the first one)
  */
 export function photoButtons(ctx, { fk, label, take = label, onPhoto }) {
-  const phone = !ctx.native && globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+  const phone = (!ctx.native || ctx.phone?.canPhoto?.() === true) && globalThis.matchMedia?.('(pointer: coarse)').matches === true;
   const first = phone ? take : label;
   const text = h('span', null, first);
   const opens = (camera) => {

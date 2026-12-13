@@ -1,7 +1,6 @@
 // 3.15.0: your screens your way (ARCHITECTURE §10 D58; UX §7.72, §5.7): the ride screen's pages and tiles, the
 // floating numbers, the notification numbers, the reminder's words and, in the Android app 1.4.0, the home-screen
-// widget's parts. The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION and the APK's number (move them
-// on at the next release, as they moved here from autostart-release-3-14-1.test.mjs and native-text-size.test.mjs).
+// widget's parts. The newest release's pins moved on to app-release-4-1-0.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -24,6 +23,4 @@ test('3.15.0: the release, its three lines in three languages', () => {
   for (const file of ['./js/core/screen-config.js', './js/ui/screen-sheets.js']) {
     assert.ok(read('sw.js').includes(`'${file}',`), file);
   }
-  // the Android app 1.4.0: the widget's parts and its setup screen (§11.7)
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 6\n\s+versionName = "1\.4\.0"/);
 });
