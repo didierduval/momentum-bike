@@ -68,7 +68,7 @@ js/cloud/               3.10: accounts and cloud sync, plain fetch to Supabase: 
 supabase/schema.sql     3.10: the cloud's one table, its row-level security, the newest-write trigger, account deletion (§12)
 js/ui/account.js        3.10: Settings › Account's sign-in sheet and the texts of its rows (§12, UX §7.67)
 js/core/calendar.js     ride reminders: next start, Google Calendar link, .ics file (pure, §10 D17)
-js/core/challenge.js    monthly challenge: each month's bronze / silver / gold from the ride history (pure, §10 D25)
+js/core/challenge.js    monthly challenge: each month's bronze / silver / gold from the history, every activity's minutes (pure, §10 D25)
 js/core/emitter.js      tiny event emitter
 js/core/format.js       number/time/unit formatting (pure)
 js/core/weight.js       weight control: the log's record, BMI, the trend and pace, the goal, energy, the waist (pure, §10 D54)
@@ -156,7 +156,7 @@ js/ui/training-plan.js  training plans: the plan sheet and the value of Workouts
                         Ride home's "Today's plan" card (§10 D22)
 js/ui/coach-card.js     Ride home's coach pick card: words, kv memory, placement (§10 D23)
 js/ui/race.js           race your past self: the ride's ghost, lead lines, result, home chip / sheet, live chip (§10 D24)
-js/ui/challenge.js      monthly challenge: the Progress card, the summary header and strip card (§10 D25)
+js/ui/challenge.js      monthly challenge: the Progress card, Create's row, the summary header and the strip cards (§10 D25)
 js/ui/ride-picture-layout.js  ride picture: what goes on it, text fitting, layout as draw items (pure, §10 D28)
 js/ui/ride-picture.js   ride picture: draws the PNG on a canvas, shares or downloads it (§10 D28)
 js/ui/scenic.js         scenic video rides: the Today card's chip, the video sheet, the live Video page (§10 D30)
@@ -910,28 +910,30 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `kv 'raceSplits'`, `{ v: 1, rides: { [id]: { d, n, s } } }` (summary distance and moving time as the fingerprint,
   split seconds by whole metres), pruned to the rides that exist; not a setting, never in a backup. No new browser
   API. UX §5.1.5, §5.2.4, §5.4.2–5.4.3, §7.28, §8, §9.3.1; CONTRACT_CHANGES §1.1–1.2, §6.1–6.2.
-- **D25 Monthly challenge (1.4).** The rider wants a distance goal per month with bronze, silver and gold ("December:
-  200 km"). **Nothing is stored and there is no setting:** every month's challenge is a pure function of the ride
-  history and the rider's units, so backups, restores, deletions and the ride detail need nothing new, and no shape of
-  the ride, the settings or the database changes. **New module boundary: `js/core/challenge.js`** (pure: no DOM, no
-  clock, no copy; tests/challenge.test.mjs; precached) — `monthStart()` / `monthKey()` / `daysLeft()` (local months
-  built from dates, DST-safe), `toUnit()`, `roundGold()` (average × 1.25 rounded up to 10 / 25 / 50 while ≤ 100 /
-  ≤ 500 / above, at least 20), `roundTo5()`, `challengeTargets(base, units)` (silver 75 %, bronze 50 % of gold; no base
-  → the 50 / 100 / 150 km or 30 / 60 / 90 mi starter), `levelOf()`, `nextLevel()`, `monthDistances(rides)` (non-demo
-  metres per local month and the month of the first non-demo ride), `monthChallenge(rides, monthMs, { units })` (the
-  three months before, whole months with Momentum only: the first ride's month is partial and is left out with the
-  ones before it), `challengeOverview(rides, { now, units })` (this month and the six before it, from the first
-  ride's month on) and `rideChallenge(ride, rides, { units })` (the levels one ride crossed, from the rides of its
-  month that started before it — the same answer at any later time). Like calendar.js it imports only core: its demo
-  rule is metrics.isDemoRide's `source === 'sim'`, which the tests hold equal.
-  **`js/ui/challenge.js`** writes the words and the DOM: `challengeCardModel()` and `challengeCard(ctx, rides,
-  settings, now)` for Progress (one line in `progress.js`'s card list, right after the weekly goal; the long-press
-  explanation comes from the view's own `[data-metric]` handler), `challengeCelebration()` / `challengeHeader()` (the
-  summary header in `celebrationModel()`'s shape; it replaces only a streak or plain header — PR › goal › weekly goal ›
-  challenge › streak › plain — while `insights.celebration()` and the stored `ride.achievements` stay as they are) and
-  `challengeAchievement()` / `withChallengeCard()` (the strip card after PR, goal and weekly goal); `detail.js` calls
-  them in one line each. The medal colours reuse the zone fills Z5 / Z1 / Z4 (no new token). No new browser API. UX
-  §5.4.1, §5.4.2, §5.6, §7.29; CONTRACT_CHANGES §5.6.
+- **D25 Monthly challenge (1.4).** The rider wants a goal per month with bronze, silver and gold ("December: 200 km").
+  **4.0.2: it counts the active minutes of every activity** (the rider's yes, 13 Dec 2026), not the kilometres of rides:
+  the one measure every kind has, by the weekly goal's rule (`activity.goalSec`, D38), so there is one answer to "what
+  counts". **Nothing is stored and there is no setting:** every month's challenge is a pure function of the history, so
+  backups, restores, deletions and the pages need nothing new, no shape of a record, the settings or the database
+  changes — and past months are worked out in minutes as well, so an earlier medal can change. **Module boundary:
+  `js/core/challenge.js`** (pure: no DOM, no clock, no copy; tests/challenge.test.mjs; precached) — `monthStart()` /
+  `monthKey()` / `daysLeft()` (local months built from dates, DST-safe), `roundGold()` (average × 1.25 rounded up to 10 /
+  25 / 50 while ≤ 100 / ≤ 500 / above, at least 60), `roundTo5()`, `challengeTargets(base)` (silver 75 %, bronze 50 % of
+  gold; no base → the 200 / 400 / 600 min starter), `levelOf()`, `nextLevel()`, `monthSeconds(records)` (goal seconds per
+  local month and the month of the first record that has any), `monthChallenge(records, monthMs)` (the three months
+  before, whole months with Momentum only: the first activity's month is partial and is left out with the ones before
+  it; each adds its whole minutes, as shown), `challengeOverview(records, { now })` (this month and the six before it, from the first activity's month on) and
+  `activityChallenge(record, records)` (the levels one activity crossed, from the activities of its month that started
+  before it — the same answer at any later time). It imports only core.
+  **`js/ui/challenge.js`** writes the words and the DOM: `challengeCardModel()` and `challengeCard(ctx, records, now)`
+  for Progress (one line in `progress.js`'s card list, right after the weekly goal; the long-press explanation comes from
+  the view's own `[data-metric]` handler), `challengeRows()` (Create's rows), `challengeCelebration()` /
+  `challengeHeader()` (a ride's summary header in `celebrationModel()`'s shape; it replaces only a streak or plain header
+  — PR › goal › weekly goal › challenge › streak › plain — while `insights.celebration()` and the stored
+  `ride.achievements` stay as they are), `challengeAchievement()` / `withChallengeCard()` (the strip card after PR, goal
+  and weekly goals: `detail.js`, `strength-detail.js`) and `challengeStrip()` (the strip of a walk, a run or a machine
+  session: `outdoor-detail.js`, `machine-detail.js`). The medal colours reuse the zone fills Z5 / Z1 / Z4 (no new token).
+  No new browser API. UX §5.4.1, §5.4.2, §5.6, §7.29; CONTRACT_CHANGES §5.6.
 - **D26 Badges (1.4).** The rider wants "milestones you've earned and the next one to aim for, such as 10, 50 or 100
   rides, 100, 500 or 1,000 km, hours ridden, and streaks". **Nothing is stored:** badges are a pure function of the ride
   history, worked out each time Progress, the Badges page or a summary / ride detail renders, so a deleted, restored,
@@ -1300,8 +1302,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   record with ≥ 3 done sets, any pattern), and the goal streak, the longest streak (Records, the year page) and the
   streak badges follow the same days; training load and form (with their 28-day baseline), time and calories count
   every kind; ride counts, distance, power, eFTP, live bests and their 3-ride gate, the Records card and ride PRs, the
-  km challenge (its first month from the first ride), races, bike plans, the non-streak badges, TCX and CSV and every
-  recalculation count rides only; demo records never count and an unknown kind only in the all-kinds rows (through
+  races, bike plans, the non-streak badges, TCX and CSV and every recalculation count rides only (until 4.0.1 the monthly
+  challenge too: it counted km; since 4.0.2 it adds up the weekly minutes' time, D25); demo records never count and an unknown kind only in the all-kinds rows (through
   `summary.movingSec`, `kcal`, `load`) — the table of the build plan §3.10, UX §7.38. The rules are applied inside the
   pure aggregators (`insights` weekProgress, streak, records, achievements, dailyLoad / recordLoad, rideTotals /
   periodTotals; `badges`, `year-review`, `coach`, `ghost`, `challenge`, `plans`, `home-cards`), which take every
@@ -1820,6 +1822,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   older app reads the same settings; ACTIVITY_ROWS (js/ui/views/settings.js) puts both behind one switch. In the feature
   map they are one entry. `rideTotals()` gains `distanceAll`, every kind's metres, for what adds up a list of all kinds
   (Progress's month and weeks, Monday's recap); `distance` stays the rides' for the ride stats, the year and the badges.
+  4.0.2 takes the same step for the monthly challenge, which was the bike's: every activity's minutes (D25).
 
 ## 11. The Android app (3.8.0, 3.9.0)
 

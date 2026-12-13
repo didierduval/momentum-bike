@@ -794,12 +794,12 @@ class DetailView {
     if (ride.kind === 'outdoor') {   // 2.13.0: an outdoor activity's page is views/outdoor-detail.js's (D43)
       if (typeof this.offKind === 'function') this.offKind();
       this.offKind = renderOutdoorPage(this.root, ride, this.ctx,
-        { summary: this.isSummary, streams: sampleCount(streams) > 0 ? streams : null });
+        { summary: this.isSummary, streams: sampleCount(streams) > 0 ? streams : null, records: rides });
       return;
     }
     if (ride.kind === 'machine') {   // 3.13: a machine session's page is views/machine-detail.js's (D55)
       if (typeof this.offKind === 'function') this.offKind();
-      this.offKind = renderMachinePage(this.root, ride, this.ctx, { summary: this.isSummary });
+      this.offKind = renderMachinePage(this.root, ride, this.ctx, { summary: this.isSummary, records: rides });
       return;
     }
     if (!isRide(ride)) {   // 2.0: a workout's summary or detail is views/strength-detail.js's (H10)
@@ -843,7 +843,7 @@ class DetailView {
     this.insight = insightModel(ride, this.rides, this.ctx.settings);
     this.cel = celebrationModel(ride, { units: this.units, plainTitle: this.insight.title });
     // 1.4: a monthly-challenge level reached on this ride outranks a streak or plain header (js/ui/challenge.js)
-    this.cel = challengeHeader(this.cel, ride, this.rides, this.units);
+    this.cel = challengeHeader(this.cel, ride, this.rides);
     // 1.4 badges (UX §5.4.1, §7.30): the badges this ride earned — achievement cards, and the summary's header when
     // nothing else celebrates (worked out from the history, never stored)
     this.badgeWins = rideBadgeWins(ride, this.rides, this.ctx.settings);
@@ -1021,7 +1021,7 @@ class DetailView {
   achStrip() {
     const { h, icon } = this;
     // 1.4: plus the monthly-challenge card, after PR, goal and weekly goal (js/ui/challenge.js), then the badges
-    const cards = [...withChallengeCard(achievementCards(this.ride, this.units), this.ride, this.rides, this.units),
+    const cards = [...withChallengeCard(achievementCards(this.ride, this.units), this.ride, this.rides),
       ...badgeAchCards(this.badgeWins)];
     if (!cards.length) return null;
     return h('div', { class: 'ach', role: 'list' }, cards.map((c) => h('article',

@@ -434,7 +434,7 @@ test('hooks: one card on Progress after the streaks; the summary\'s Badge header
   assert.match(detail, /this\.badgeWins = rideBadgeWins\(ride, this\.rides, this\.ctx\.settings\);/);
   assert.match(detail, /if \(this\.isSummary && this\.cel\.level === 'plain'\) this\.cel = badgeCelebration\(this\.badgeWins\) \?\? this\.cel;\n\s+const plain = this\.cel\.level === 'plain';/);
   // 1.4 merge: after the monthly challenge's card (withChallengeCard wraps the achievement cards)
-  assert.match(detail, /achievementCards\(this\.ride, this\.units\), this\.ride, this\.rides, this\.units\),\n\s+\.\.\.badgeAchCards\(this\.badgeWins\)/);
+  assert.match(detail, /achievementCards\(this\.ride, this\.units\), this\.ride, this\.rides\),\n\s+\.\.\.badgeAchCards\(this\.badgeWins\)/);
 });
 
 test('precache, icons and the CSS block: every new module cached, every icon in the sprite, tokens only', () => {

@@ -314,7 +314,7 @@ test('Progress: the goal card\'s line says the same; focusable, its long-press e
   assert.ok(card.indexOf("t('prog.goal.sub'") < card.indexOf('sl && h(') && card.indexOf('sl && h(') < card.indexOf("t('pg.streaks'"),
     'under the sub-line, before the streaks');
   assert.ok(card.indexOf("t('prog.goal.edit')") < card.indexOf("t('prog.goal.sub'"), '3.5.1: the pencil on the top line');
-  assert.match(src, /goal: \(\) => this\.goalCard\(rides, settings, now\),\n {6}challenge: \(\) => challengeCard\(this\.ctx, rides, settings, now\),/, 'its place is kept');
+  assert.match(src, /goal: \(\) => this\.goalCard\(rides, settings, now\),\n {6}challenge: \(\) => challengeCard\(this\.ctx, rides, now\),/, 'its place is kept');
   assert.match(src, /export const SUMMARY_CARDS = Object\.freeze\(\['ftpSuggest', 'goal'\]\);/,
     '3.0: on the Progress tab, at the top (3.5.1: the streaks are the goal card\'s line)');
 });
@@ -389,7 +389,8 @@ test('"How workouts count": the explain sheet\'s three texts; WHO is cited for s
   // the words of UX §0.1: rests never count, a workout of 3 sets keeps the day streak, stretches and cardio no strength day
   for (const fact of ["rests don't count", 'at least 3 sets keeps your day streak', 'at least 3 sets of strength exercises',
     "stretches and cardio don't count"]) assert.ok(e.text.includes(fact), fact);
-  for (const fact of ['Monday to Sunday', "demo workouts don't count", 'rides only']) assert.ok(e.how.includes(fact), fact);
+  for (const fact of ['Monday to Sunday', "demo workouts don't count", 'Workouts add no distance or power',
+    'The monthly challenge counts the same minutes']) assert.ok(e.how.includes(fact), fact);   // 4.0.2
   // sets add up across a day's workouts for a strength day only: the day streak needs one workout of 3 sets
   // (activity.strengthDayKeys sums a day, streakDayKeys asks for a counted workout), so the sentence names it
   const adds = e.how.split(/(?<=\.) /).filter((s) => /add(s)? up/.test(s));

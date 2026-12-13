@@ -44,6 +44,7 @@ export const SCOPES = Object.freeze({
   weeklyMinutes: 'goal',
   dayStreak: 'goal',          // streakDayKeys: goal time ≥ 600 s, or a counted workout (R2 a / c)
   goalStreak: 'goal',
+  monthlyMinutes: 'goal',     // the monthly challenge (4.0.2; until 4.0.1 the kilometres of rides), its first month included
   // training load, fitness, fatigue, form, the 28-day baseline
   load: 'all',
   // time and calorie totals (History month card, week totals, Progress Totals, year page, recap)
@@ -63,7 +64,6 @@ export const SCOPES = Object.freeze({
   records: 'rides',           // the Records card, ride PRs, live bests
   rideGates: 'rides',         // the "Ride 3 times" gates
   zoneMinutes: 'rides',       // the Minutes-per-week zone colours (strength is its own hatched segment)
-  monthKm: 'rides',           // the monthly km challenge, its first month included
   race: 'rides',
   rideBadges: 'rides',        // the 24 non-streak ride badges (30 less the 6 streak badges)
   ridePicture: 'rides',

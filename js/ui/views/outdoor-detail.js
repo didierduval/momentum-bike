@@ -11,6 +11,7 @@ import { GPX_MIME, TCX_MIME, outdoorFileName, toGPX, toOutdoorTCX } from '../../
 import { SPORT_ICON, outdoorName, paceText, paceUnit } from '../outdoor-format.js';
 import { createRouteMap } from '../route-map.js';
 import { createComboCard, sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
+import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
 import { effortLabel, stepLength, stepTarget } from '../outdoor-workout-words.js';   // 3.1 a workout's steps
 
 const NAME_MAX = 60;
@@ -32,11 +33,12 @@ function download(text, name, mime) {
 }
 
 class OutdoorPage {
-  constructor(root, record, ctx, { summary = false, streams = null } = {}) {
+  constructor(root, record, ctx, { summary = false, streams = null, records = [] } = {}) {
     this.root = root;
     this.record = record;
     this.ctx = ctx;
     this.streams = streams;
+    this.records = records;
     this.isSummary = summary;
     this.alive = true;
     this.closers = new Set();
@@ -68,6 +70,7 @@ class OutdoorPage {
         h('h1', { class: 'topbar__title' }, this.nameEl),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('out.menu'), 'aria-haspopup': 'dialog',
           onClick: () => this.openMenu() }, this.icon('more')));
+    const medal = challengeStrip(this.ctx, r, this.records);   // 4.0.2: the news right after it, later under the numbers
     const body = h('div', { class: 'page__body od-detail' },
       h('div', { class: 'od-head' },
         h('span', { class: 'od-head__ic' }, this.icon(SPORT_ICON[sport])),
@@ -75,8 +78,10 @@ class OutdoorPage {
           this.isSummary ? h('h1', { class: 'od-head__name' }, this.nameEl) : null,
           h('p', { class: 'od-head__when' }, `${fmtDate(r.startedAt, 'long')} · ${fmtClock(r.startedAt)}`))),
       this.comboSlot(),
+      this.isSummary ? medal : null,
       this.routeCard(),
       this.statsGrid(s, sport, units),
+      this.isSummary ? null : medal,
       this.stepsCard(sport, units),   // 3.1: the workout's steps, each one's time, distance and pace
       this.splitsCard(units),
       this.gapsNote(),
@@ -355,7 +360,7 @@ class OutdoorPage {
 /**
  * Draw an outdoor record's page into `el` (views/detail.js). Returns its dispose function.
  * @param {HTMLElement} el @param {object} record @param {object} ctx
- * @param {{ summary?: boolean, streams?: object|null }} [data]
+ * @param {{ summary?: boolean, streams?: object|null, records?: object[] }} [data] records: the history, every kind
  */
 export function renderOutdoorPage(el, record, ctx, data = {}) {
   const page = new OutdoorPage(el, record, ctx, data);
