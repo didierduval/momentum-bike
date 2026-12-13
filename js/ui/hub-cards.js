@@ -31,7 +31,8 @@ function activityOf(ctx) {
 
 /**
  * @param {object} ctx app context
- * @param {{ place?: 'train'|'progress' }} [opts] 3.5 (D51): Train's notice and week card, or Progress's recap
+ * @param {{ place?: 'train'|'progress'|'today' }} [opts] 3.5 (D51): Train's notice and week card, or Progress's recap;
+ *   4.0 (D61): Today's — the notice and the week in one row
  * @returns {{ cards: HTMLElement, week: HTMLElement, update: (records: object[]) => void, tick: () => void,
  *   destroy: () => void }}
  */
@@ -180,9 +181,10 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     st.weekKey = key;
     const go = () => ctx.router?.go('#/progress');
     const had = week.contains(globalThis.document?.activeElement);
+    const slim = place === 'today';   // 4.0 (D61): one row on Today — the ring, the numbers, the days as dots
     const said = [t('train.week'), m.compact, m.strength?.text, m.streak.title].filter(Boolean).join(' · ');
     week.replaceChildren(h('section', {
-      class: ['card', 'week', 'hub-week', 'tr-week'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
+      class: slim ? ['dtile', 'week', 'dweek'] : ['card', 'week', 'hub-week', 'tr-week'], role: 'link', tabindex: '0', dataset: { fk: 'week' },
       'aria-label': said,
       onClick: go,
       onKeydown: (e) => {

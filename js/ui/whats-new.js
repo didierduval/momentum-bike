@@ -16,10 +16,11 @@
 // whose tap opens Create and whose ✕ closes it; both remember it.
 
 import { t } from './strings.js';
+import { openReleaseLog } from './release-log.js';
 
-/** The release whose card this module shows (3.5: the Create tab; 3.0's told of the new layout, 2.1's of your own
- * workouts). */
-export const WHATS_NEW_RELEASE = '3.5';
+/** The release whose card this module shows (4.0: Today and the health trackers, its tap opens What's new; 3.5's told
+ * of the Create tab, 3.0's of the new layout, 2.1's of your own workouts). */
+export const WHATS_NEW_RELEASE = '4.0';
 
 /** Per-device UI memory (the key of ride-home.js UI_KEY; merged, never replaced). */
 const UI_KEY = 'momentum.ui';
@@ -136,13 +137,13 @@ export function mountWhatsNew(el, ctx, { onDone = null } = {}) {
     markWhatsNewSeen();
     hide();
   };
-  // 3.5: one line — its words open Create (the page it tells of), its ✕ closes it; both remember it
+  // 3.5: one line — its words open what it tells of (4.0: What's new), its ✕ closes it; both remember it
   el.replaceChildren(h('section', { class: 'card notice whatsnew', dataset: { fk: 'notice-news' } },
     h('span', { class: 'notice__ic', 'aria-hidden': 'true' }, icon('sparkle')),
     h('button', { class: 'notice__text notice__link', type: 'button', dataset: { fk: 'whatsnew-open' }, onClick: () => {
       close();
-      ctx.router?.go?.('#/create');
-    } }, t('tr.news')),
+      openReleaseLog(ctx);
+    } }, t('today.news')),
     h('button', { class: 'icon-btn notice__close whatsnew__close', type: 'button', 'aria-label': t('common.close'),
       dataset: { fk: 'whatsnew-close' }, onClick: close }, icon('close'))));
   return () => {};

@@ -1365,6 +1365,8 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
          max-height: 88dvh; min-height: 0; padding-bottom: env(safe-area-inset-bottom); outline: none;
          border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--c-surface-1); border-top: 1px solid var(--c-line-strong);
          box-shadow: var(--e-3); animation: sheet-up var(--t-sheet) var(--ease-out) both; }
+/* Chrome's keyboard covers the page instead of shrinking it: the sheet moves up, above the keys (js/ui/dom.js keyboardRoom). */
+html[data-keyboard] .sheet { bottom: var(--kb-lift); max-height: calc(var(--kb-room) - 12px); min-height: 0; }
 .sheet.is-closing { animation: sheet-down var(--t-base) var(--ease-in) both; }
 .sheet.is-dragging { animation: none; transform: translateY(var(--drag-y, 0px)); }
 .sheet__grab { position: relative; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--c-outline); }
@@ -1376,6 +1378,7 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
 .sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
                padding: 16px calc(16px + env(safe-area-inset-right)) 20px calc(16px + env(safe-area-inset-left)); }
 .sheet__head + .sheet__body { padding-top: 4px; }
+.sheet__body :is(input, select, textarea) { scroll-margin-block: 12px; }
 .sheet__actions { flex: none; display: flex; flex-direction: column; gap: 12px;
                   padding: 4px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left)); background: var(--c-surface-1); }
 .sheet__body:has(+ .sheet__actions) { padding-bottom: 12px; }

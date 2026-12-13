@@ -5,7 +5,7 @@
 // Pure: no DOM, no storage, no clock of its own (callers pass `now`). Weights are kg, heights and waists cm
 // (ARCHITECTURE §2); the rider's units are js/ui's business.
 
-import { LIMITS, ageOn, parseIsoDate } from './settings.js';
+import { LIMITS, ageOn, knownHeight, parseIsoDate } from './settings.js';
 import { isDemo } from './activity.js';
 
 /** The kv key of the weight log. */
@@ -219,6 +219,7 @@ export function healthyRange(heightCm) {
  */
 export function adultBmi(profile, now) {
   const age = ageOn(profile, now);
+  if (age === ADULT_AGE && !parseIsoDate(profile?.birthDate)) return false;   // from the year alone: may still be 17
   return age === null || age >= ADULT_AGE;
 }
 
@@ -382,13 +383,13 @@ export function weekWorkoutKcal(records, now) {
 /**
  * The daily energy estimate (D54): the resting rate (BMR), everyday life on top of it (BMR × the lifestyle factor),
  * the week's counted workouts spread over 7 days, and their sum. Null when the resting rate cannot be worked out (no
- * age: the date of birth or the year is missing).
+ * age: the date of birth or the year is missing; no height: nobody gave one).
  * @param {{ profile: object, kg: number|null, now: number, weekKcal?: number }} p
  * @returns {{ bmr: number, everyday: number, factor: number, workouts: number, total: number }|null}
  */
 export function energyEstimate({ profile, kg, now, weekKcal = 0 }) {
   const p = isObj(profile) ? profile : {};
-  const rest = bmr({ kg, heightCm: p.heightCm, age: ageOn(p, now), sex: p.sex ?? null });
+  const rest = bmr({ kg, heightCm: knownHeight(p), age: ageOn(p, now), sex: p.sex ?? null });
   if (rest === null) return null;
   const factor = LIFESTYLE_FACTOR[p.lifestyle] ?? LIFESTYLE_FACTOR.sit;
   const everyday = rest * factor;

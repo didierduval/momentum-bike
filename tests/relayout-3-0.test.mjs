@@ -81,18 +81,18 @@ test('Progress: its filters, its links to the stats pages, and the cards of each
   assert.equal(new Set(ALL_CARDS).size, ALL_CARDS.length);
 });
 
-test('routes: Train is the start page, the kind pages and the stats pages; History lands on Progress', () => {
+test('routes: the kind pages and the stats pages; History lands on Progress', () => {
   assert.deepEqual(SECTIONS.slice(-6), ['bike', 'outdoor', 'strength', 'stretch', 'yoga', 'pilates'], '3.5: outdoor (Create)');
   assert.equal(workoutsRoute({ section: 'pilates', tab: 'exercises' }).tab, 'exercises');
   assert.equal(workoutsRoute({ section: 'pilates', tab: 'x' }).tab, 'workouts');
   const p = app.parseRoute;
-  assert.equal(app.routeHash(p('')), '#/workouts');
+  assert.equal(app.routeHash(p('')), '#/today', '4.0 (D61): Today is the start page');
   assert.equal(app.redirectFor(p('#/history?type=outdoor')), '#/progress?type=outdoor');
   assert.equal(app.redirectFor(p('#/history'), { pin: '#/train' }), '#/train', 'a live workout still pins first');
   assert.equal(app.tabFor('ride'), '#/workouts');
   assert.equal(app.tabFor('stats'), '#/progress');
   assert.equal(app.parentHash(p('#/workouts?section=yoga')), '#/workouts');
-  assert.match(read('index.html'), /<html lang="en" data-ride="idle" data-route="workouts"/);
+  assert.match(read('index.html'), /<html lang="en" data-ride="idle" data-route="today"/);
   assert.match(read('sw.js'), /'\.\/js\/ui\/hub-cards\.js'/);
 });
 

@@ -258,7 +258,6 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
    Progress tab's top cards and its links to the stats pages. */
 .hub-head { position: relative; min-height: calc(var(--page-head-h) + 12px); padding-top: 8px; padding-bottom: 4px; }   /* not sticky: the greeting is two lines */
 .hub-head__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.hub-head__date { margin: 0; }
 .hub-head__title { flex: none; }
 .hub-cards { display: contents; }
 .hub-slot:empty { display: none; }
@@ -326,15 +325,19 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
    a quiet line for a later day (js/ui/up-next.js); START, a tile a kind: one word under its icon, hyphenated, never
    cut inside a word (3.4's "Renforceme/nt"); your sessions and Do it again as ▶ chips. Create's head: its title,
    + New and ⋯; its workouts use the same tiles. */
-.tr-head { min-height: 0; padding-top: 14px; padding-bottom: 0; }
 .notice { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 12px; }
 .notice__ic { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-pill);
   background: var(--c-brand-soft); color: var(--c-brand-text); }
 .notice__ic .ic { width: 18px; height: 18px; }
 .notice__text { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); line-height: 1.3; }
-button.notice__text { align-self: stretch; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+button.notice__text { align-self: stretch; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit;
   font-size: var(--fs-sm); font-weight: var(--fw-medium); text-align: left; cursor: pointer; }
 .notice__act, .notice__close { flex: none; }
+@media (max-width: 379px) {   /* a narrow phone: the button under the words, not the words one under the other */
+  .notice { flex-wrap: wrap; row-gap: 0; }
+  .notice__text { flex-basis: calc(100% - 110px); }
+  .notice__act { order: 1; margin: 0 0 8px 42px; }
+}
 .week.tr-week { display: flex; flex-direction: column; align-items: stretch; gap: 14px; padding-block: 14px; }
 .week.tr-week > .tr-week__top { display: flex; flex-direction: row; align-items: center; gap: 14px; }
 .tr-week__nums { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

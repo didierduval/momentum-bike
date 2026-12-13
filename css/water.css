@@ -1,0 +1,36 @@
+/* Momentum — water (4.0, docs/health/water.md): the rules of this tracker's page and sheets. Linked from index.html after
+   css/health.css (shared: the head, sub-tabs, tiles, the big card, quick buttons); tokens only. */
+
+/* The big card: a ring small enough that the one-tap amounts stay above the tab bar on a 320 × 648 page. */
+.water-hero { gap: 10px; }
+.water-hero .trk-hero__ring { width: min(172px, 52vw); }
+.water-hero .trk-hero__num { font-size: 36px; }
+.water-hero > .dq { text-align: start; }
+.water-hero > p { margin: 0; }
+.water-line { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: var(--fw-bold); line-height: 1.3; }
+.water-line .ic { width: 20px; height: 20px; color: var(--c-ok); }
+.water-extra { display: flex; align-items: center; gap: 6px; font-size: 13px; line-height: 1.35; color: var(--c-text-2); text-align: start; }
+.water-extra .ic { flex: none; width: 16px; height: 16px; color: var(--fam); }
+.water-hero .trk-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+.water-hero .trk-quick__btn { padding-inline: 8px; }
+/* The rider's own glass stands out: the common tap. */
+.water-hero .trk-quick__btn:first-child { border-color: var(--fam); }
+
+/* The days: the range, the bars, three numbers. */
+.water-days { display: flex; flex-direction: column; gap: 14px; }
+.water-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.water-facts .stat__val { font-size: 20px; }
+.water-facts .stat__label { overflow-wrap: anywhere; hyphens: auto; letter-spacing: 0; text-transform: none; font-size: 12px; font-weight: var(--fw-medium); color: var(--c-text-2); }
+
+/* What the goal means, and its source. */
+.water-notes { display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45; color: var(--c-text-2); }
+.water-notes p { margin: 0; }
+.water-notes p:first-child { color: var(--c-text-1); }
+.water-src { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; color: var(--c-brand-text); font-weight: var(--fw-medium); }
+.water-src .ic { flex: none; width: 18px; height: 18px; }
+
+/* The sheets. */
+.water-sheet { display: flex; flex-direction: column; gap: 18px; }
+.water-switch { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.water-switch p { margin: 0; }
+.water-switch .field__hint { margin-top: 4px; }

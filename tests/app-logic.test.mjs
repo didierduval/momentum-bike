@@ -21,10 +21,11 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 test('parseRoute: every route of UX §3.2', () => {
   const cases = [
-    // 3.0 (D46): the bare address opens Train (#/workouts); #/ride is the Bike page
-    ['', { route: 'workouts', view: 'workouts', id: null, query: {}, unknown: false }],
-    ['#', { route: 'workouts', view: 'workouts', id: null, query: {}, unknown: false }],
-    ['#/', { route: 'workouts', view: 'workouts', id: null, query: {}, unknown: false }],
+    // 4.0 (D61): the bare address opens Today (3.0: Train, #/workouts); #/ride is the Bike page
+    ['', { route: 'today', view: 'today', id: null, query: {}, unknown: false }],
+    ['#', { route: 'today', view: 'today', id: null, query: {}, unknown: false }],
+    ['#/', { route: 'today', view: 'today', id: null, query: {}, unknown: false }],
+    ['#/water?add=1', { route: 'water', view: 'water', id: null, query: { add: '1' }, unknown: false }],
     ['#/ride', { route: 'ride', view: 'ride', id: null, query: {}, unknown: false }],
     ['#/ride?go=1', { route: 'ride', view: 'ride', id: null, query: { go: '1' }, unknown: false }],
     ['#/ride/r1700000000000', { route: 'detail', view: 'detail', id: 'r1700000000000', query: {}, unknown: false }],
@@ -44,7 +45,7 @@ test('parseRoute: every route of UX §3.2', () => {
 test('parseRoute: unknown hashes, encoded ids and hostile query keys', () => {
   for (const hash of ['#/nope', '#/history/extra', '#/ride/a/b', '#/ride/%E0%A4%A']) {
     const r = app.parseRoute(hash);
-    assert.equal(r.route, 'workouts', hash);   // 3.0: unknown → Train
+    assert.equal(r.route, 'today', hash);   // 4.0: unknown → Today
     assert.equal(r.unknown, true, hash);
     assert.deepEqual(r.query, {}, hash);
   }
@@ -52,18 +53,19 @@ test('parseRoute: unknown hashes, encoded ids and hostile query keys', () => {
   const r = app.parseRoute('#/ride?__proto__=x&go=1&go=2');
   assert.deepEqual(r.query, { go: '1' });
   assert.equal(Object.getPrototypeOf(r.query), Object.prototype);
-  assert.equal(app.parseRoute(null).route, 'workouts');
+  assert.equal(app.parseRoute(null).route, 'today');
 });
 
 test('routeHash: canonical round trip', () => {
   for (const hash of ['#/ride', '#/ride?go=1', '#/ride/r17', '#/ride/r17?new=1', '#/history', '#/progress',
-    '#/settings', '#/diagnostics', '#/workouts', '#/stats', '#/stats?only=fitness']) {
+    '#/settings', '#/diagnostics', '#/workouts', '#/stats', '#/stats?only=fitness', '#/today', '#/food', '#/water?add=1',
+    '#/fasting', '#/supplements', '#/height', '#/coach']) {
     assert.equal(app.routeHash(app.parseRoute(hash)), hash);
   }
-  assert.equal(app.routeHash(app.parseRoute('')), '#/workouts');   // 3.0 (D46): Train
-  assert.equal(app.routeHash(app.parseRoute('#/nope?x=1')), '#/workouts');
+  assert.equal(app.routeHash(app.parseRoute('')), '#/today');   // 4.0 (D61): Today
+  assert.equal(app.routeHash(app.parseRoute('#/nope?x=1')), '#/today');
   assert.equal(app.routeHash(app.parseRoute('#/ride/a%20b')), '#/ride/a%20b');
-  assert.equal(app.routeHash(null), '#/workouts');
+  assert.equal(app.routeHash(null), '#/today');
 });
 
 test('sameRoute compares view, id and query (order-insensitive)', () => {
@@ -94,8 +96,8 @@ test('redirectFor: an active ride pins every route except the ride and diagnosti
   assert.equal(app.redirectFor(p('#/ride?go=1'), { pin: '#/train' }), '#/train');
   assert.equal(app.redirectFor(p('#/ride?go=1'), { rideActive: false }), null, 'nothing live: the ride home');
   assert.equal(app.redirectFor(p('#/diagnostics'), { rideActive: true }), null);
-  assert.equal(app.redirectFor(p('#/what'), { rideActive: false }), '#/workouts');
-  assert.equal(app.redirectFor(null), '#/workouts');
+  assert.equal(app.redirectFor(p('#/what'), { rideActive: false }), '#/today');
+  assert.equal(app.redirectFor(null), '#/today');
 });
 
 test('tabFor and parentHash', () => {
@@ -103,7 +105,10 @@ test('tabFor and parentHash', () => {
   assert.equal(app.tabFor('detail'), '#/progress', '3.0: a ride belongs to Progress');
   assert.equal(app.tabFor('stats'), '#/progress');
   assert.equal(app.tabFor('history'), '#/progress');
-  assert.equal(app.tabFor('diagnostics'), '#/settings');
+  assert.equal(app.tabFor('diagnostics'), null, '4.0: Settings is the gear, no tab');
+  for (const r of ['food', 'water', 'fasting', 'supplements']) assert.equal(app.tabFor(r), '#/food', r);
+  for (const r of ['weight', 'height']) assert.equal(app.tabFor(r), '#/weight', r);
+  for (const r of ['today', 'coach']) assert.equal(app.tabFor(r), '#/today', r);
   assert.equal(app.tabFor('summary'), null);
   assert.equal(app.tabFor('toString'), null);
   const p = app.parseRoute;
@@ -114,6 +119,8 @@ test('tabFor and parentHash', () => {
   assert.equal(app.parentHash(p('#/ride/r1?new=1')), '#/ride', 'a summary goes back to the Bike page');
   assert.equal(app.parentHash(p('#/ride')), '#/workouts', '3.0: the Bike page goes back to Train');
   assert.equal(app.parentHash(null), '#/workouts');
+  assert.equal(app.parentHash(p('#/water?add=1')), '#/water', '4.0: a tracker\'s sheet goes back to its page');
+  for (const hash of ['#/water', '#/weight', '#/height', '#/coach', '#/settings']) assert.equal(app.parentHash(p(hash)), '#/today', hash);
 });
 
 // ---- 2.0 routes and tabs (UX §3.2, §3.5, PLAN §3.11, §4.1, ARCHITECTURE §10 D36, D39) ---------------------------------
@@ -174,27 +181,28 @@ test('2.0 pins: pinRoute, activityKind, and redirectFor / parentHash with a pin 
   assert.equal(app.parentHash(p('#/diagnostics'), { pin: '#/train' }), '#/train');
 });
 
-test('3.5 tabs: Train · Create · Progress · Settings — TABS, tabsFor, index.html, labels and icons', () => {
-  assert.deepEqual(app.TABS.map((x) => x.href), ['#/workouts', '#/create', '#/progress', '#/settings']);
-  assert.deepEqual(app.TABS.map((x) => x.label), ['tab.train', 'tab.create', 'tab.progress', 'tab.settings']);
+test('4.0 tabs: Today · Train · Nutrition · Body · Progress — TABS, tabsFor, index.html, labels and icons', () => {
+  assert.deepEqual(app.TABS.map((x) => x.href), ['#/today', '#/workouts', '#/food', '#/weight', '#/progress']);
+  assert.deepEqual(app.TABS.map((x) => x.label), ['today.tab.today', 'today.tab.train', 'today.tab.nutrition', 'today.tab.body',
+    'tab.progress']);
   assert.equal(app.tabsFor({}), app.TABS, '3.0: the same tabs with or without the bike');
   assert.equal(app.tabsFor(null), app.TABS);
   assert.deepEqual(app.tabsFor({ activities: { bike: false } }), app.TABS);
-  assert.equal(app.defaultRoute({}), '#/workouts');
-  assert.equal(app.defaultRoute({ activities: { bike: false } }), '#/workouts');
+  assert.equal(app.defaultRoute({}), '#/today');
+  assert.equal(app.defaultRoute({ activities: { bike: false } }), '#/today');
   assert.ok(Object.isFrozen(app.TABS) && app.TABS.every(Object.isFrozen));
   const index = readFileSync(join(ROOT, 'index.html'), 'utf8');
   const nav = index.slice(index.indexOf('<nav id="tabs"'), index.indexOf('</nav>'));
   const links = [...nav.matchAll(/<a class="tab" href="(#\/[a-z]+)"[^>]*>\s*<span class="tab__ic"><svg class="ic" aria-hidden="true"><use href="#i-([a-z-]+)"\/><\/svg><\/span>\s*<span class="tab__label">([^<]+)<\/span><\/a>/g)];
-  assert.deepEqual(links.map((m) => m[1]), app.TABS.map((x) => x.href), 'index.html holds the four links in order');
+  assert.deepEqual(links.map((m) => m[1]), app.TABS.map((x) => x.href), 'index.html holds the five links in order');
   assert.deepEqual(links.map((m) => m[2]), app.TABS.map((x) => x.icon));
   assert.deepEqual(links.map((m) => m[3]), app.TABS.map((x) => t(x.label)), 'first paint = the tab.* copy');
   for (const name of ['dumbbell', 'kettlebell', 'band', 'stretch', 'skip-forward', 'skip-back', 'search', ...app.TABS.map((x) => x.icon)]) {
     assert.match(index, new RegExp(`<symbol id="i-${name}" viewBox="0 0 24 24">`), name);
   }
-  // 3.5: each 90 px cell at 360 px holds its label: ≤ 86 px of 12 px bold text, about 12 characters (UX §3.5, §7.64)
+  // 4.0: each 64 px cell at 320 px holds its label: 11 px text, about 11 characters (css/health.css)
   for (const dict of [EN_DICT, FR_DICT, DE_DICT]) {
-    for (const tab of app.TABS) assert.ok(dict[tab.label].length <= 12, `${tab.label}: ${dict[tab.label]}`);
+    for (const tab of app.TABS) assert.ok(dict[tab.label].length <= 11, `${tab.label}: ${dict[tab.label]}`);
   }
 });
 
@@ -233,11 +241,10 @@ test('2.1 Settings hub routes: every page\'s parent is the hub, #/diagnostics go
     const r = p(`#/settings?section=${key}`);
     assert.equal(r.route, 'settings', key);
     assert.equal(app.parentHash(r), '#/settings', key);
-    assert.equal(app.tabFor(r.route), '#/settings');
-    assert.equal(app.tabTap(r, '#/settings'), 'go', `${key}: a tap on Settings returns to the hub`);
+    assert.equal(app.tabFor(r.route), null, '4.0: no tab');
   }
   assert.equal(app.parentHash(p('#/settings?open=ftp')), '#/settings', 'a deep link\'s page too');
-  assert.equal(app.parentHash(p('#/settings')), '#/workouts', 'the hub itself: a tab root goes to the start page');
+  assert.equal(app.parentHash(p('#/settings')), '#/today', 'the hub itself goes to the start page');
   assert.equal(app.tabTap(p('#/settings'), '#/settings'), 'scroll');
   assert.equal(app.parentHash(p('#/diagnostics')), '#/settings?section=devices');
   assert.equal(app.parentHash(p('#/settings?section=goals'), { pin: '#/ride' }), '#/ride', 'a live ride pins');
@@ -821,7 +828,7 @@ test('manifest.webmanifest is exactly CONTRACT_CHANGES §10 and its icons exist'
     id: 'momentum',
     name: 'Momentum',
     short_name: 'Momentum',
-    description: 'Live stats, goals and a ride log for your exercise bike.',
+    description: 'Your health in one app: rides and workouts, food, water, fasting, vitamins, weight and height.',
     start_url: './',
     scope: './',
     display: 'standalone',

@@ -404,10 +404,10 @@ test('the weigh-in reminder: the reminder sheet with its own key, words and file
   for (const k of [WEIGH_IN.title, WEIGH_IN.lead, WEIGH_IN.file]) assert.equal(typeof EN[k], 'string', k);
 });
 
-test('route: #/weight is a Progress sub-page; the grid links it; Settings opens height, age and weight', () => {
+test('route: #/weight is the Body tab (4.0); the grid links it; Settings opens height, age and weight', () => {
   assert.ok(ROUTES.includes('weight'));
-  assert.equal(tabFor('weight'), '#/progress');
-  assert.equal(parentHash({ route: 'weight' }), '#/progress');
+  assert.equal(tabFor('weight'), '#/weight');
+  assert.equal(parentHash({ route: 'weight' }), '#/today');
   assert.equal(statLinks([]).at(-1).href, '#/weight');
   assert.equal(OPEN_PAGES.height, 'profile');
   assert.deepEqual(settingsRoute({ open: 'height' }), { page: 'profile', open: 'height', redirect: null });

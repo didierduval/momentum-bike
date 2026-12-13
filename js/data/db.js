@@ -17,6 +17,8 @@ import { BACKUP_APP, BACKUP_SCHEMA, buildBackup } from './export.js';
 import { kindOf } from '../core/activity.js';
 import { LIBRARY_KV, LIBRARY_VERSION, mergeLibrary, validateLibrary } from '../core/library.js';
 import { WEIGHT_KV } from '../core/weight.js';   // D54: the weight log travels in backups (js/data/weight-store.js)
+import { HEALTH_LOGS } from '../core/health-logs.js';   // 4.0 (D59): the health trackers' logs, too
+import { logKey } from './log-store.js';
 
 export const DB_NAME = 'momentum-bike';
 export const DB_VERSION = 1;
@@ -200,6 +202,7 @@ export function validateBackup(obj) {
     invalid: obj.rides.length - rides.length,
     library: isObj(obj.library) ? obj.library : null,
     weights: isObj(obj.weights) ? obj.weights : null,   // D54: checked by the caller (weight-store.js)
+    health: isObj(obj.health) ? obj.health : null,   // 4.0 (D59): checked by each log (health-stores.js)
   };
 }
 
@@ -849,11 +852,13 @@ export function createDb(opts = {}) {
       req(tx.objectStore('kv').get('settings')),
       req(tx.objectStore('kv').get(LIBRARY_KV)),
       req(tx.objectStore('kv').get(WEIGHT_KV)),
+      ...HEALTH_LOGS.map((log) => req(tx.objectStore('kv').get(logKey(log.name)))),
     ]));
-    const [rideList, ids, values, settings, library, weights] = parts;
+    const [rideList, ids, values, settings, library, weights, ...logs] = parts;
     const map = new Map(ids.map((id, i) => [id, values[i]]));
     return buildBackup({ settings: settings ?? null, rides: rideList, streams: map, exportedAt: now,
-      library: library ?? null, weights: weights ?? null });
+      library: library ?? null, weights: weights ?? null,
+      health: Object.fromEntries(HEALTH_LOGS.map((log, i) => [log.name, logs[i] ?? null])) });
   }
 
   /**
@@ -868,7 +873,8 @@ export function createDb(opts = {}) {
    * @param {{ mode?: 'merge'|'replace' }} [opts]
    * @returns {Promise<{ added: number, skipped: number, invalid: number, settings: object|null,
    *   exportedAt: number|null, library: object|null, weights: object|null }>} weights (D54): the file's weight log,
-   *   written by the caller too (weight-store.js writeRestoredWeights)
+   *   written by the caller too (weight-store.js writeRestoredWeights); `health` (4.0, D59): the health trackers' logs,
+   *   the same way (ctx.health.restore)
    * @throws {DbError} 'not-a-backup' before anything is written; 'quota' when storage is full
    */
   async function importBackup(input, { mode = 'merge' } = {}) {
@@ -892,7 +898,8 @@ export function createDb(opts = {}) {
       await noteChanged(tx, [...new Set([...replaced, ...plan.rides.map((r) => rideKey(r.id)),
         ...plan.streams.map(([id]) => streamsKey(id))])]);
       return { added: plan.added, skipped: plan.skipped, invalid: backup.invalid, settings: backup.settings,
-        exportedAt: backup.exportedAt ?? null, library: backup.library ?? null, weights: backup.weights ?? null };
+        exportedAt: backup.exportedAt ?? null, library: backup.library ?? null, weights: backup.weights ?? null,
+        health: backup.health ?? null };
     });
   }
 

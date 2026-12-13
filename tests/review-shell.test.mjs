@@ -95,6 +95,12 @@ test('data-2: Merge restores settings on a phone without real rides; Replace alw
   assert.equal(S.restoreToastKey({ restored: false, hadSettings: true }), 'restore.doneKept');
   assert.equal(S.restoreToastKey({ restored: false, hadSettings: false }), 'restore.done');
   assert.match(t('restore.doneSettings', { added: 3, skipped: 0 }), /^Restored: 3 added, 0 already here\. .*settings/);
+  // 4.0: the toast names the health logs when the file brought some, whatever happened to the settings
+  const res = { added: 3, skipped: 0, settings: {}, weights: null, health: null };
+  assert.equal(S.restoreToast(res, true), t('restore.doneSettings', { added: 3, skipped: 0 }));
+  assert.equal(S.restoreToast({ ...res, health: { water: {} } }, false),
+    "Restored: 3 added, 0 already here. This phone's profile and settings were kept. Your health logs are in too.");
+  assert.match(S.restoreToast({ ...res, settings: null, weights: {} }, false), /already here\. Your health logs are in too\.$/);
 });
 
 test('data-2: restoredSettings keeps this phone\'s devices, demo switch and last backup; rejects arrays', () => {

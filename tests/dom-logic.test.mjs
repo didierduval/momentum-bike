@@ -3,6 +3,7 @@
 // sound table, speech queue, voice choice) plus h(), idleTimer, longPress and swallowWhenLocked on light fakes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as dom from '../js/ui/dom.js';
 import * as fb from '../js/ui/feedback.js';
 
@@ -590,4 +591,26 @@ test('feedback: configure() gates vibrate by settings; force bypasses; hidden pa
     fb.configure({});
     Object.defineProperty(globalThis, 'navigator', desc);
   }
+});
+
+// ---- sheets above Chrome's keyboard (4.0) -------------------------------------------------------------------
+
+test('keyboardRoom lifts a sheet by what the keyboard covers, and only for a keyboard', () => {
+  const none = { lift: 0, room: null };
+  assert.deepEqual(dom.keyboardRoom({ page: 660, seen: 400 }), { lift: 260, room: 400 }, 'a phone held upright');
+  assert.deepEqual(dom.keyboardRoom({ page: 660, seen: 400, top: 90 }), { lift: 170, room: 400 }, 'Chrome moved the view down itself');
+  assert.deepEqual(dom.keyboardRoom({ page: 660, seen: 400, top: 260 }), { lift: 0, room: 400 }, 'down to the bottom: nothing to lift');
+  assert.deepEqual(dom.keyboardRoom({ page: 660, seen: 660 }), none, 'no keyboard');
+  assert.deepEqual(dom.keyboardRoom({ page: 400, seen: 400 }), none, 'the Android app shrinks its page itself');
+  assert.deepEqual(dom.keyboardRoom({ page: 660, seen: 604 }), none, 'an address bar');
+  assert.deepEqual(dom.keyboardRoom({ page: 660, seen: 400, scale: 1.65 }), none, 'zoomed in by hand');
+  assert.deepEqual(dom.keyboardRoom({ page: 340, seen: 140 }), none, 'a phone on its side: no room for a sheet above the keys');
+  assert.deepEqual(dom.keyboardRoom({ page: undefined, seen: 400 }), none);
+});
+
+test('a sheet moves up and gets no taller than the room above the keys while the keyboard is open', () => {
+  const css = readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  assert.match(css, /html\[data-keyboard\] \.sheet \{ bottom: var\(--kb-lift\); max-height: calc\(var\(--kb-room\) - 12px\); min-height: 0; \}/);
+  const js = readFileSync(new URL('../js/ui/dom.js', import.meta.url), 'utf8');
+  assert.match(js, /visualViewport\?\.addEventListener\?\.\(type, onVisibleArea\)/);
 });

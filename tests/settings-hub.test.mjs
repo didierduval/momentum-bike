@@ -149,21 +149,19 @@ test('settingsRoute: a page\'s key, the 1.x aliases, the open sheets, ?open=work
   assert.equal(S.pageHash('devices'), '#/settings?section=devices');
 });
 
-test('app.js: every page and alias parses to #/settings, goes back to the hub, keeps the tab; diagnostics → devices', () => {
+test('app.js: every page and alias parses to #/settings, goes back to the hub, no tab (4.0); diagnostics → devices', () => {
   const p = app.parseRoute;
   for (const key of [...S.PAGE_KEYS, ...Object.keys(S.SECTION_ALIASES)]) {
     const r = p(S.pageHash(key));
     assert.equal(r.route, 'settings', key);
     assert.equal(app.parentHash(r), '#/settings', key);
-    assert.equal(app.tabFor(r.route), '#/settings', key);
-    assert.equal(app.tabTap(r, '#/settings'), 'go', `${key}: a tap on the Settings tab returns to the hub`);
+    assert.equal(app.tabFor(r.route), null, key);
     assert.equal(app.routeHash(r), S.pageHash(key));
   }
   for (const open of ['ftp', 'weight', 'age', 'weekly', 'workouts']) {
     assert.equal(app.parentHash(p(`#/settings?open=${open}`)), '#/settings', open);
   }
   assert.equal(app.parentHash(p('#/diagnostics')), S.pageHash('devices'));
-  assert.equal(app.tabTap(p('#/settings'), '#/settings'), 'scroll', 'the hub itself: a tab root');
 });
 
 test('the code\'s links into Settings still land on a page (sheets.js, detail.js)', () => {
@@ -370,8 +368,8 @@ test('the H6 block holds exactly the keys of UX §9.26, word for word; every key
   for (const [k, v] of Object.entries({ 'set.group.sound': 'Sound, voice & alerts', 'set.group.data': 'Backup & data',
     'set.group.alerts': 'Ride alerts', 'set.app.help': 'Bike not listed?',
     'set.riding.keepAwake.help': 'Keeps the screen awake while the bike is connected or a ride runs. Workouts always keep it on.',
-    'set.privacy': 'No account needed. Your data stays on this phone unless you sync it.',
-    'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it.',
+    'set.privacy': 'No account needed. Your data stays on this phone unless you sync it or use the AI.',
+    'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it or use the AI.',
     'laps.autoNote': 'Auto lap: every {every} · change in Settings › Bike rides',
     'persist.toast': 'Rides are stored on this phone. Back them up in Settings › Backup & data.',
     'run.persist.toast': 'Workouts are stored on this phone. Back them up in Settings › Backup & data.' })) {
@@ -736,9 +734,6 @@ test('view: the conditional rows — Strength days by the injected rule, Speak e
         deps: { strengthGoalShown: () => answer } });
       assert.equal(!rowById(m, 'strengthDays').hidden, answer, `rule says ${answer}`);
       assert.equal(m.rows().length, answer ? 3 : 2);
-      assert.ok(m.root.querySelector('.hub-moved'), 'the "moved to Workouts" note');
-      m.root.querySelector('.hub-moved').querySelector('.btn').click();
-      assert.deepEqual(m.gone.at(-1), ['#/workouts', null]);
       m.unmount();
     }
     const off = await mount({ section: 'goals' }, { settings: { goals: { strengthDays: 0 } },

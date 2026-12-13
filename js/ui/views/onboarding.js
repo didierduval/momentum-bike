@@ -175,7 +175,7 @@ function createOnboarding(ctx, resolve) {
   };
 
   function stepWelcome() {
-    const points = [['bluetooth', 'onb.1.point1'], ['target', 'onb.1.point2'], ['shield', 'onb.1.point3']];
+    const points = [['activity', 'onb.1.point1'], ['apple', 'onb.1.point2'], ['shield', 'onb.1.point3']];
     return {
       content: [
         h('img', { class: 'onb__icon', src: 'assets/icons/icon-192.png', alt: '', width: '96', height: '96' }),
@@ -346,14 +346,14 @@ function createOnboarding(ctx, resolve) {
           ctx.feedback?.unlock?.();
           finish({ weekly: true, route: '#/ride' });
         }, 'bluetooth'),
-        button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/ride' })),
-        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/workouts' })),
+        button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/today' })),
+        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/today' })),
       ]
       : [
         h('p', { class: 'field__hint' }, t('onb.3.unsupported')),
         button('btn btn--ghost', t('onb.1.demo'), () => finish({ weekly: true, demo: true, route: '#/ride' }), 'play-circle'),
-        button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/ride' })),
-        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/workouts' })),
+        button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/today' })),
+        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/today' })),
       ];
     return { content, actions, teardown: () => custom.destroy() };
   }

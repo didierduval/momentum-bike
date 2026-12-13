@@ -1,0 +1,142 @@
+# Food and calories (4.0)
+
+## 1. What it does
+
+You log what you eat; Momentum shows the day's calories against your goal, with protein, carbs and fat.
+
+- **The day page**: what you ate, what is left, the three macros, then Breakfast, Lunch, Dinner and Snacks. Each meal has
+  its sum, its foods and a "+". Tap a food to change its amount, meal or time, or to delete it (with Undo). Tap a meal's
+  sum for its nutrients. An empty meal offers the last one in one tap ("Yesterday again, 336 kcal").
+- **Add food**: what you eat often comes first. Type to search your own foods, the foods you logged before and 336
+  everyday foods that are in the app. The "+" adds the usual amount at once; a tap on the name lets you set it.
+- **Packaged food**: by its barcode, or with "Search packaged food" (Open Food Facts).
+- **Quick calories**: only a number, for when that is all you know.
+- **My foods**: foods you create, and whole meals kept as one food.
+- **Photo or words** and **Read a label**: only once AI is set up. You see the guess and can change it before it is saved.
+- **The goal**: worked out for you, or a number of your own.
+- **Looking back**: the last 7 days, your 30-day average, and a link to your weight trend.
+
+## 2. How to reach it
+
+| To do this | Taps |
+| --- | --- |
+| Open the food page | Today › the Food tile: **1** (from anywhere: Nutrition: **1**) |
+| Add a food you eat often | Today › the tile's "+" › "+" on the food: **2** |
+| Repeat yesterday's breakfast | Nutrition › "Yesterday again": **2** |
+| Scan or type a barcode | Today › "+" › the barcode button: **2** |
+| Change the goal | Nutrition › the goal (or the target at the top): **2** |
+
+Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
+
+## 3. Decisions
+
+**The goal**
+
+1. **Goal = rest × everyday life, less or more for your weight goal, plus the day's workouts**, rounded to 10 kcal.
+   Why: it uses what the weight page already knows, and a training day gives more to eat. Both last parts have a switch.
+   *Also possible:* one activity factor that includes training; it would count the workouts Momentum measures twice.
+2. **A gentle deficit only**: at most 1 % of body weight a week (the weight page's safe pace) and at most 750 kcal a day;
+   a surplus of at most 500. The goal sheet says so when it takes less off than your weight goal asks.
+3. **Nothing is taken off when the goal weight is under a healthy weight** (BMI 18.5) or when its date has passed. A goal
+   that was passed is reached: at 70 kg with a goal of 72, nothing is added to gain the 2 kg back.
+4. **Never under 1,200 kcal (women) or 1,500 (men, and when the sex is not given)**, also for a number of your own.
+   Workouts come on top of that floor. *Also possible:* a warning only; a limit is safer.
+5. **Your own number gets no workouts added.** Why: you chose a number, so it stays that number.
+6. **Under 18 there is no calorie goal**, not worked out and not a number of one's own: no ring to fill, no "left", no
+   aims for protein, carbs and fat; the page still adds up what was eaten and says why. No AI either. Why: the formula for
+   rest is made for adults and asks too little of a body that grows (about 1,560 kcal for a 14-year-old who mostly sits),
+   and a target to stay under is the last thing a teenager needs. *Also possible:* a formula for children with a growth
+   allowance; it would still turn every meal into a number to hit. The weight page's energy card follows the same rule.
+   With only a year of birth, the year someone turns 18 still counts as under 18, and a line offers to give the date.
+7. **No age or no height, no goal**: the page still counts, and the goal sheet asks for exactly what is missing. Nothing is
+   guessed: the 175 cm the app starts with count only once you have typed or saved them.
+8. **Protein 1.4 g per kg, 1.6 while losing weight; fat 30 % of the energy; carbs the rest.** All editable.
+   Protein counts body weight up to a BMI of 30 and stops at 35 % of the energy, so the target stays reachable.
+9. **Calories over the goal are said plainly** ("171 kcal over"), never in red and without a comment.
+
+**Logging**
+
+10. **"+" adds the usual amount, the name opens it.** Why: most meals repeat. Undo is always there.
+11. **The sheet stays open after a food** and its button says the meal's sum ("Done · Lunch 818 kcal"), because a meal is
+    often several foods.
+12. **One sheet at a time, and Back returns to the one before**, with your search as you left it. This is how the app's
+    sheets work; the food sheets open the one they came from again, and so does a question asked in another page's sheet
+    (the goal that still needs your height or date of birth).
+13. **The meal follows the clock**: breakfast 4:00–10:30, lunch 11–15, dinner 18–23, else a snack. A food added to another
+    meal or day gets that meal's usual hour, never later than now. Both can be changed.
+14. **A copied meal** comes from the last 7 days, keeps its times, and is never later than now.
+15. **While a fast runs**, adding food shows one line, "You are fasting. End the fast now?". It ends the fast at the time of
+    the food and never blocks. A timer over 36 hours old was forgotten: the fasting page then asks when you ate.
+16. **Grams, millilitres and kcal for everyone**, also with imperial units: food labels here use them.
+    The list of what you eat often does not move while the sheet is open, so a second "+" adds what you see.
+
+**Where the numbers come from**
+
+17. **336 foods in the app, from two official tables** (French CIQUAL and German BLS). Both may be reused when they are
+    named. They work without a network and load only when you add food. *Also possible:* a USA table; its foods and names
+    fit less well here.
+18. **Usual portions are ours** (an apple is about 180 g): the tables only have 100 g. Four Portuguese dishes are worked out
+    from ingredients of the two tables with recipe shares we assumed; they say "est.".
+19. **Packaged food is searched only when you ask**, not on every letter, because Open Food Facts forbids that. Momentum asks
+    at most 12 products and 8 searches a minute (allowed: 15 and 10).
+20. **Only the barcode or the words you typed leave the phone**: no cookie, no name of you or of the app. Open Food Facts
+    likes apps to name themselves in a header; a web page cannot set it, and an address with the app's name was left out.
+21. **Products already looked up stay on the phone** (300 products, 40 searches) and work offline. They are not synced.
+22. **A barcode looks in your own foods first**, then in kept products, then online; unknown ones open "New food" with the
+    barcode filled in. A 12-digit American barcode is the 13-digit one with a zero in front, so both find the same product.
+23. **A nutrient nobody gave stays unknown**, not 0, and the page says when a sum may be a little low. A meal kept as one
+    food only has a nutrient when it is known for at least 90 % of the meal's calories.
+24. **An AI guess is never saved by itself**, and it keeps the source "an AI's guess".
+
+**Looking back**
+
+25. **The line in the 7 days is your goal without workouts**; a bar has its full colour within 10 % of that day's own goal.
+    Earlier days use today's goal settings: the app does not keep old goals.
+26. **The average uses only days with food**, and not today. A day without food was most likely not logged.
+
+## 4. Sources
+
+| What | Source |
+| --- | --- |
+| Foods | CIQUAL 2025, ANSES, CC BY 4.0, [doi 10.5281/zenodo.17550133](https://zenodo.org/records/17550133) |
+| Foods | Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, CC BY 4.0, DOI 10.25826/Data20251217-134202-0, [blsdb.de](https://www.blsdb.de/download) |
+| Packaged food and its limits | [Open Food Facts API](https://openfoodfacts.github.io/openfoodfacts-server/api/), data under the ODbL |
+| Energy at rest, everyday life, safe pace | the weight page (`js/core/weight.js`): Mifflin–St Jeor |
+| 500–750 kcal a day less; 1,200–1,500 kcal for women, 1,500–1,800 for men | [AHA/ACC/TOS guideline, table 4](https://pmc.ncbi.nlm.nih.gov/articles/PMC5819889/) |
+| Protein 1.4–2 g per kg for people who train | [ISSN position stand](https://pubmed.ncbi.nlm.nih.gov/28642676/) |
+| Carbs 45–60 %, fat 20–35 % of the energy, fibre 25 g a day | [EFSA 2010](https://www.efsa.europa.eu/en/press/news/nda100326) |
+| Salt under 5 g a day | [WHO, healthy diet](https://www.who.int/news-room/fact-sheets/detail/healthy-diet) |
+
+**Our own choices, without a source:** protein 1.6 g per kg while losing weight (inside the ISSN range), no goal
+under 18, the surplus of at most 500 kcal, the usual portions, the recipe shares and the hours of the meals. The fat choice
+of 40 % is above EFSA's range; it is there for people who eat that way on purpose.
+
+## 5. For developers
+
+- Data: `ctx.health.food` (entries) and `ctx.health.myfoods` (own foods, new field `parts`); settings `health.food`;
+  kv `foodfacts` (products looked up, this device only).
+- Pure: `js/core/food.js` (entries, amounts, meals), `food-goal.js`, `food-search.js`, `food-off.js`, `food-list.js`.
+- Screens: `js/ui/views/food.js` (page), `food-sheets.js` (add, amount, quick, meal, day), `food-mine.js`, `food-scan.js`,
+  `food-ai.js`, `food-goal-sheet.js`, `food-words.js` (shared words and rows), `food-online.js` (the only network door).
+- `food-list.js` is made by `tools/make-food-list.mjs` from `tools/food-picks.txt`; do not edit it by hand.
+- Tests: `tests/food-4-0.test.mjs`.
+
+## 6. Checked, and not checked
+
+Checked in the browser with made-up food: the whole flow at 320×648 in English, the page and main sheets in French and
+German; dark, and light at 360×780; empty log, no age, under 18; a failed connection (simulated); a real Open Food Facts
+search and barcode.
+
+Checked on a Pixel in Chrome, with made-up data: the page, adding food by search and by hand, a real Open Food Facts search, the
+keyboard, Back, a meal estimate by a stand-in for the AI, and both photo buttons as far as the camera and the photo chooser.
+
+**Not checked:** a barcode in front of the live camera, a real photo, real AI answers, and Food inside the Android app.
+
+## 7. Left for later
+
+- **The barcode camera in the Android app.** Its web view cannot read barcodes and the app refuses the camera, so there you
+  type the number, and its field is ready at once. It needs native code and a new APK. In Chrome on Android the live camera
+  should work.
+- Keeping each day's goal, so that earlier days do not change with your settings.
+- More foods: add a line to `tools/food-picks.txt` and run the tool.
+- Other nutrients (iron, calcium, alcohol).

@@ -1,0 +1,226 @@
+/* Momentum — the health side of the app (4.0, ARCHITECTURE §10 D61): the Today page (tiles, All features), the head and
+   the sub-tabs of the tabs' first pages, and what the trackers' pages share (the big card with a ring, quick buttons,
+   the day strip, the log). Each tracker's own rules are in its own file (css/water.css, food.css, …). Linked from
+   index.html after css/machines.css; tokens only, plus the trackers' colours below. */
+
+/* The trackers' colours: --fam (icon, bar, ring) and --fam-bg (behind an icon). An element takes them from .fam-<id>. */
+:root { --t-food: #FFB25C; --t-food-bg: rgb(255 178 92 / .14); --t-water: #5CC8FF; --t-water-bg: rgb(92 200 255 / .14);
+        --t-fast: #C79BFF; --t-fast-bg: rgb(199 155 255 / .14); --t-supp: #7EE0A8; --t-supp-bg: rgb(126 224 168 / .14);
+        --t-weight: #FF9AA8; --t-weight-bg: rgb(255 154 168 / .14); --t-height: #9DB6FF; --t-height-bg: rgb(157 182 255 / .14); }
+:root[data-theme="light"] { --t-food: #A85400; --t-food-bg: rgb(168 84 0 / .10); --t-water: #0A679E; --t-water-bg: rgb(10 103 158 / .10);
+        --t-fast: #7338B8; --t-fast-bg: rgb(115 56 184 / .10); --t-supp: #14703F; --t-supp-bg: rgb(20 112 63 / .10);
+        --t-weight: #AE3347; --t-weight-bg: rgb(174 51 71 / .10); --t-height: #2F53BF; --t-height-bg: rgb(47 83 191 / .10); }
+[class*="fam-"] { --fam: var(--c-text-1); --fam-bg: var(--c-surface-2); }
+.fam-food { --fam: var(--t-food); --fam-bg: var(--t-food-bg); }
+.fam-water { --fam: var(--t-water); --fam-bg: var(--t-water-bg); }
+.fam-fasting { --fam: var(--t-fast); --fam-bg: var(--t-fast-bg); }
+.fam-supplements { --fam: var(--t-supp); --fam-bg: var(--t-supp-bg); }
+.fam-weight { --fam: var(--t-weight); --fam-bg: var(--t-weight-bg); }
+.fam-height { --fam: var(--t-height); --fam-bg: var(--t-height-bg); }
+.fam-coach { --fam: var(--c-brand-text); --fam-bg: var(--c-brand-soft); }
+:is(.fam-bike, .fam-outdoor, .fam-machines) { --fam: var(--fam-cardio); --fam-bg: var(--fam-cardio-bg); }
+:is(.fam-strength, .fam-stretch, .fam-yoga, .fam-pilates) { --fam: var(--fam-body); --fam-bg: var(--fam-body-bg); }
+
+/* The head of a tab's first page: an optional small line over the title, the page's buttons, the gear. */
+.health-head { min-height: calc(var(--page-head-h) + 4px); }
+.health-head__text { flex: 1; min-width: 0; }
+.health-head__over { font-size: var(--fs-xs); color: var(--c-text-2); line-height: 1.3; }
+.health-head .page__title { font-size: 26px; }
+
+/* The five tabs on a narrow page: the longest names stay whole. */
+@media (max-width: 400px) { .tab__label { font-size: 11px; letter-spacing: -.01em; } .tab__ic { width: 50px; } }
+
+/* Sub-tabs: the pages of Nutrition and Body side by side, under the head. */
+.subtabs { position: sticky; top: calc(var(--page-head-h) + 4px); z-index: 2; display: flex; gap: 6px;
+           padding: 2px calc(var(--gutter) + env(safe-area-inset-right)) 10px calc(var(--gutter) + env(safe-area-inset-left));
+           background: var(--c-bg); }
+.subtab { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0;
+          min-height: 54px; padding: 5px 2px; border-radius: var(--r-3); color: var(--c-text-2); text-decoration: none;
+          -webkit-tap-highlight-color: transparent; }
+.subtab__ic .ic { width: 21px; height: 21px; }
+.subtab__label { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px;
+                 font-weight: var(--fw-medium); line-height: 1.2; letter-spacing: -.01em; }
+.subtab:active { background: var(--c-surface-1); }
+.subtab[aria-current="page"] { background: var(--fam-bg); color: var(--c-text-1); }
+.subtab[aria-current="page"] .subtab__ic { color: var(--fam); }
+.subtab[aria-current="page"] .subtab__label { font-weight: var(--fw-bold); }
+
+/* Today: the groups and their tiles. */
+.dayp__group { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.dayp__title { margin: 10px 2px 0; }
+.dayp__group:first-of-type .dayp__title { margin-top: 2px; }
+.dtiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.dtile { position: relative; min-width: 0; border-radius: var(--r-4); background: var(--c-surface-1);
+        border: 1px solid var(--c-line); box-shadow: var(--e-1); }
+.dtile:only-child, .dtile--wide { grid-column: 1 / -1; }
+.dtile__open { display: flex; flex-direction: column; gap: 5px; height: 100%; min-height: 136px; padding: 12px; border-radius: inherit;
+              color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.dtile__open:active { background: var(--c-surface-2); }
+.dtile__head { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.dtile__ic { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r-pill);
+            background: var(--fam-bg); color: var(--fam); }
+.dtile__ic > .ic { width: 20px; height: 20px; }
+.dtile__tick { position: absolute; right: -5px; bottom: -4px; display: grid; place-items: center; width: 18px; height: 18px;
+              border-radius: var(--r-pill); background: var(--c-ok); color: var(--c-bg); border: 2px solid var(--c-surface-1); }
+.dtile__tick .ic { width: 12px; height: 12px; stroke-width: 3; }
+.dtile__title { min-width: 0; font-size: 13px; font-weight: var(--fw-bold); line-height: 1.25; color: var(--c-text-2);
+               overflow-wrap: anywhere; hyphens: auto; }
+.dtile__value { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 4px; min-width: 0; }
+.dtile__num { font-size: 24px; font-weight: var(--fw-heavy); line-height: 1.1; overflow-wrap: anywhere; }
+.dtile__unit { font-size: 13px; color: var(--c-text-2); }
+.dtile__foot { display: flex; flex-direction: column; gap: 7px; margin-top: auto; min-width: 0; }
+.dtile__sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px;
+             line-height: 1.3; color: var(--c-text-2); }
+.dtile__bar { display: block; height: 5px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
+.dtile__fill { display: block; width: calc(var(--p, 0) * 100%); height: 100%; border-radius: inherit; background: var(--fam);
+              transition: width var(--t-base) ease; }
+.dtile__go { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 46px; height: 46px; padding: 0;
+            border: 0; border-radius: var(--r-pill); background: transparent; color: var(--c-text-1);
+            -webkit-tap-highlight-color: transparent; }
+.dtile__go::before { content: ''; position: absolute; inset: 4px; border-radius: inherit; background: var(--c-surface-3); }
+.dtile__go .ic { position: relative; width: 21px; height: 21px; }
+.dtile__go:active::before { background: var(--fam-bg); }
+/* A tile alone in its group, or a wide one (the coach): one row — the icon, the words, the button at the end. */
+:is(.dtile--wide, .dtile:only-child) .dtile__open { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center;
+                align-items: center; gap: 2px 12px; min-height: 76px; padding-right: 66px; }
+:is(.dtile--wide, .dtile:only-child) .dtile__head { display: contents; }
+:is(.dtile--wide, .dtile:only-child) .dtile__ic { grid-row: 1 / span 3; width: 40px; height: 40px; }
+:is(.dtile--wide, .dtile:only-child) :is(.dtile__title, .dtile__value, .dtile__foot) { grid-column: 2; margin: 0; }
+:is(.dtile--wide, .dtile:only-child) .dtile__go { top: 50%; right: 10px; margin-top: -23px; }
+.dtile--wide .dtile__open { padding-right: 12px; }
+.dtile--wide .dtile__title { display: none; }
+.dtile--wide .dtile__num { font-size: 17px; }
+
+/* Move: Up next as a row with a round Start, the week as a row — the ring, the numbers, the days as dots. */
+.dnext { display: flex; align-items: center; gap: 4px; padding-right: 10px; }
+.dnext__open { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 76px; padding: 12px; border: 0;
+               border-radius: inherit; background: none; color: inherit; font: inherit; text-align: start;
+               -webkit-tap-highlight-color: transparent; }
+.dnext__open:active { background: var(--c-surface-2); }
+.dnext .dtile__ic { flex: none; width: 40px; height: 40px; }
+.dnext__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dnext__when { margin: 0; color: var(--c-brand-text); }
+.dnext__name { font-size: 17px; font-weight: var(--fw-heavy); line-height: 1.2; overflow-wrap: anywhere; }
+.dnext__go { flex: none; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--r-pill);
+             background: var(--g-brand); color: var(--c-on-brand); -webkit-tap-highlight-color: transparent; }
+.dnext__go:active { transform: scale(.95); }
+.dnext__go .ic { width: 24px; height: 24px; }
+.dweek { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 64px; padding: 10px 12px; cursor: pointer; }
+.dweek:active { background: var(--c-surface-2); }
+.dweek .tr-week__top { display: flex; flex-direction: row; align-items: center; gap: 10px; min-width: 0; }
+.dweek .ring { width: 42px; height: 42px; --ring-sw: 11.5; }
+.dweek .ring--done .ring__center::after { width: 20px; height: 20px; }
+.dweek .tr-week__nums { gap: 3px; }
+.dweek .tr-week__big { gap: 3px; font-size: 14px; }
+.dweek .tr-week__big b { font-size: 20px; }
+.dweek .tr-week__stats { gap: 2px 12px; font-size: 12px; }
+.dweek .tr-week__stat .ic { width: 15px; height: 15px; }
+.dweek .daystrip { flex: 1 0 98px; display: grid; grid-template-columns: repeat(7, minmax(14px, 1fr)); gap: 0; margin: 0; }
+.dweek .daystrip__day { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 5px; width: auto;
+                        height: auto; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none; outline: 0;
+                        font-size: 10.5px; line-height: 1; color: var(--c-text-2); }
+.dweek .daystrip__day::after { content: ''; position: static; width: 9px; height: 9px; border-radius: var(--r-pill);
+                               background: var(--c-surface-3); border: 0; }
+.dweek .daystrip__day.is-today { color: var(--c-text-1); font-weight: var(--fw-bold); }
+.dweek .daystrip__day.is-today::after { box-shadow: 0 0 0 2px var(--c-surface-1), 0 0 0 3.5px var(--c-brand); }
+.dweek .daystrip__day.is-done::after { background: var(--c-brand); }
+.dweek .daystrip__day.has-workout::after { background: var(--fam-body); }
+.dweek .daystrip__day.is-planned:not(.is-done)::after { background: none; border: 1.5px dashed var(--c-text-3); }
+
+/* All features: every place by group, as icons with a name. */
+.launch__card { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px; }
+.launch__name { margin: 0 6px 8px; font-size: 12px; font-weight: var(--fw-bold); color: var(--c-text-2); }
+.launch__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 10px 2px; }
+.launch__item { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 4px 1px;
+                border-radius: var(--r-3); color: var(--c-text-1); text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.launch__item:active { background: var(--c-surface-2); }
+.launch__ic { display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--r-pill);
+              background: var(--fam-bg); color: var(--fam); }
+.launch__ic .ic { width: 22px; height: 22px; }
+.launch__label { max-width: 100%; font-size: 11.5px; font-weight: var(--fw-medium); line-height: 1.2; text-align: center;
+                 overflow-wrap: anywhere; hyphens: auto; }
+
+/* The trackers' pages (js/ui/tracker-parts.js): the big card (a ring with the day's number), quick buttons, the day
+   switcher, the days as bars, the sections and their lists. */
+.tracker { display: flex; flex-direction: column; gap: 14px; padding-bottom: 32px; }
+.tracker > * { margin-block: 0; }
+.trk-hero { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.trk-hero__ring { position: relative; display: grid; place-items: center; width: min(212px, 64vw); aspect-ratio: 1; }
+.trk-hero__ring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.trk-hero__track { fill: none; stroke: var(--c-surface-3); stroke-width: 8.5; }
+.trk-hero__arc { fill: none; stroke: var(--fam, var(--c-brand)); stroke-width: 8.5; stroke-linecap: round; }
+.trk-hero__ring.is-over .trk-hero__arc { stroke: var(--c-warn); }
+.trk-hero__mid { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 74%; }
+.trk-hero__num { font-size: 40px; font-weight: var(--fw-heavy); line-height: 1; letter-spacing: var(--ls-num); }
+.trk-hero__unit { font-size: 14px; line-height: 1.25; color: var(--c-text-2); }
+.trk-hero__line { font-size: 13px; line-height: 1.3; color: var(--c-text-2); text-wrap: balance; }
+.trk-quick { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.trk-quick__btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 8px 16px;
+              border: 1px solid transparent; border-radius: var(--r-pill); background: var(--fam-bg, var(--c-surface-2)); color: var(--c-text-1);
+              font: inherit; font-size: 15px; font-weight: var(--fw-bold); -webkit-tap-highlight-color: transparent; }
+.trk-quick__btn .ic { width: 20px; height: 20px; color: var(--fam, currentColor); }
+.trk-quick__btn:active { border-color: var(--fam, var(--c-line)); }
+.trk-day { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: -4px -8px; }
+.trk-day__name { flex: 1; min-width: 0; margin: 0; font-size: 17px; font-weight: var(--fw-bold); text-align: center; }
+.trk-day .icon-btn:disabled { opacity: .3; }
+.trk-bars { margin: 0; }
+.trk-bars__plot { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 6px; }
+.trk-bars--thin .trk-bars__plot { gap: 2px; }
+.trk-bars__day { display: flex; flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; padding: 0; border: 0; background: none;
+              color: var(--c-text-2); font: inherit; -webkit-tap-highlight-color: transparent; }
+.trk-bars__col { display: flex; align-items: flex-end; justify-content: center; height: 92px; border-radius: 7px; background: var(--c-surface-2); overflow: hidden; }
+.trk-bars--thin .trk-bars__col { border-radius: 3px; }
+.trk-bars__bar { width: 100%; height: calc(var(--h, 0) * 100%); border-radius: inherit; background: var(--fam, var(--c-brand)); opacity: .55; }
+.trk-bars__day.is-met .trk-bars__bar { opacity: 1; }
+.trk-bars__day.is-on .trk-bars__col { box-shadow: inset 0 0 0 2px var(--fam, var(--c-brand)); }
+.trk-bars__label { font-size: 12px; line-height: 1.2; text-align: center; }
+.trk-bars__day.is-on .trk-bars__label { color: var(--c-text-1); font-weight: var(--fw-bold); }
+.trk-bars__goal { position: absolute; left: 0; right: 0; top: calc(92px * (1 - var(--g))); height: 0; border-top: 1.5px dashed var(--c-text-3); pointer-events: none; }
+.trk-bars__ends { display: flex; justify-content: space-between; margin-top: 5px; font-size: 12px; color: var(--c-text-2); }
+.trk-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.trk-sec__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; padding: 0 2px; }
+.trk-sec__head .overline { margin: 0; }
+@media (prefers-reduced-motion: reduce) { .dtile__fill { transition: none; } }
+
+/* Landscape phones and wide screens: the pages' centred column, a group's tiles in one row (a wide tile keeps its own). */
+@media (min-width: 600px) {
+  .dtiles:not(:has(.dtile--wide)) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  .subtabs { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }
+}
+
+/* Progress: the week's health, a row per tracker with its seven days (js/ui/health-week.js). */
+.hweek { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 12px; }
+.hweek[hidden] { display: none; }
+.hweek__head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+.hweek__head .overline { flex: none; margin: 0; }
+.hweek__nav { display: flex; align-items: center; min-width: 0; margin-right: -10px; }
+.hweek__nav .icon-btn { width: 44px; }
+.hweek__nav .icon-btn:disabled { opacity: .3; }
+.hweek__week { min-width: 0; font-size: 13px; font-weight: var(--fw-bold); line-height: 1.2; text-align: center; }
+.hweek__letters, .hweek__days { display: grid; grid-template-columns: repeat(7, 15px); justify-content: end; gap: 3px; }
+.hweek__letters { font-size: 12px; line-height: 1.2; color: var(--c-text-2); text-align: center; }
+.hweek__letters .is-today { color: var(--c-text-1); font-weight: var(--fw-bold); }
+.hweek__row { display: flex; align-items: center; gap: 10px; min-height: 48px; color: inherit; text-decoration: none;
+              -webkit-tap-highlight-color: transparent; }
+.hweek__row:active { opacity: .7; }
+.hweek__ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-pill); background: var(--fam-bg); color: var(--fam); }
+.hweek__ic .ic { width: 18px; height: 18px; }
+.hweek__text { flex: 1; display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.hweek__name { font-size: 14px; font-weight: var(--fw-bold); overflow-wrap: anywhere; }
+.hweek__count { font-size: 12px; color: var(--c-text-2); }
+.hweek__days { flex: none; }
+.hweek__dot { display: inline-block; justify-self: center; width: 11px; height: 11px; border-radius: var(--r-pill);
+              border: 1.5px solid transparent; background: var(--c-surface-3); }
+.hweek__dot.is-met { background: var(--fam, var(--c-text-2)); }
+.hweek__dot.is-some { border-color: var(--fam, var(--c-text-2)); background: none; }
+.hweek__dot.is-off, .hweek__dot.is-ahead { background: none; border-color: var(--c-line); opacity: .7; }
+.hweek__none { margin: 6px 0; font-size: 14px; color: var(--c-text-2); }
+.hweek__legend { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 4px 0 0; font-size: 12px; line-height: 1.2; color: var(--c-text-2); }
+.hweek__legend .is-some { margin-left: 10px; }
+
+/* A photo for the AI: the camera's button and, on a phone, a small one for the photos that are there already. */
+.photo-pick { display: flex; gap: 8px; min-width: 0; }
+.photo-pick > .btn:first-child { flex: 1 1 auto; min-width: 0; }
+.photo-pick__other { flex: none; width: 56px; padding: 0; }

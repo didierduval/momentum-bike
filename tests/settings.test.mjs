@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../js/core/settings.js';
+import { HEALTH_DEFAULTS } from '../js/core/health-settings.js';
 
 const { DEFAULT_SETTINGS, mergeSettings, validateRideGoal } = S;
 const NOW_YEAR = 2026;
@@ -36,6 +37,7 @@ const V2_DEFAULTS = {
     name: '', weightKg: 75, heightCm: 175, birthYear: null, sex: null,
     ftp: null, ftpSource: null, ftpSetAt: null, maxHr: null, restHr: null, hrZoneMethod: 'max',
     birthDate: null, lifestyle: 'sit',   // weight control (D54): the date of birth, everyday life
+    heightSet: false,   // 4.0 (D60): the rider gave the height
   },
   goals: {
     weeklyMinutes: 150, ride: { type: 'free', value: null, zone: null }, reminders: { days: [], time: '18:00' },
@@ -72,6 +74,7 @@ const V2_DEFAULTS = {
   scenic: { videoId: null, recent: [], refKmh: 25 },   // 1.5 scenic video rides (D30; tests/scenic.test.mjs validates it)
   strength: { prepSec: 10, autoNext: true, repSets: 'tap', restSetSec: 60, restMoveSec: 90, weightStep: 1, switchSec: 5,
     adjustSec: 15 },   // 2.0; 3.4 switchSec; 3.6 adjustSec
+  health: HEALTH_DEFAULTS,   // 4.0 (D59; tests/health-base-4-0.test.mjs and each tracker's test)
 };
 
 // ---- defaults -------------------------------------------------------------------------------
@@ -109,6 +112,7 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       name: 'Alex', weightKg: 78.5, heightCm: 181, birthYear: 1981, sex: 'female', ftp: 175,
       ftpSource: 'suggested', ftpSetAt: 1_764_000_000_000, maxHr: 182, restHr: 52, hrZoneMethod: 'hrr',
       birthDate: '1981-03-14', lifestyle: 'mixed',   // weight control (D54)
+      heightSet: true,   // 4.0 (D60)
     },
     goals: {
       weeklyMinutes: 200, ride: { type: 'zone', value: 2700, zone: 3 },
@@ -141,6 +145,16 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
     },
     hrm: { lastId: 'c3RyYXA=', lastName: 'HRM-Pro' },
     data: { lastBackupAt: 1_763_000_000_000, ftpDismissedW: 186 },
+    // 4.0 (D59): every tracker's settings away from their defaults
+    health: {
+      tiles: { order: ['water', 'food'], off: ['coach'] },
+      water: { ...HEALTH_DEFAULTS.water, goalMl: 2400, glassMl: 300 },
+      food: { ...HEALTH_DEFAULTS.food, goalKcal: 2150 },
+      fasting: { ...HEALTH_DEFAULTS.fasting, plan: '16:8' },
+      supplements: { ...HEALTH_DEFAULTS.supplements, lowStock: false },
+      height: { ...HEALTH_DEFAULTS.height },
+      ai: { ...HEALTH_DEFAULTS.ai, provider: 'gemini' },
+    },
     training: {   // 1.3 (D20): your own workouts and the plan you follow
       custom: [{ id: 'my-sam1', name: "Sam's hills", note: '', intensity: 'hard', source: 'custom',
         steps: [{ kind: 'warmup', sec: 300, level: 6, offset: null, cadence: [80, 90] },

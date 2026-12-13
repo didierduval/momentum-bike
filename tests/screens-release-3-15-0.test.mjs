@@ -12,8 +12,8 @@ import { STRINGS as DE } from '../js/i18n/de.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
-test('3.15.0: the release, its three lines in three languages, the versions', () => {
-  assert.deepEqual(RELEASES[0], { v: '3.15.0', day: '2026-12-11', lines: 3 });
+test('3.15.0: the release, its three lines in three languages', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '3.15.0'), { v: '3.15.0', day: '2026-12-11', lines: 3 });
   for (const d of [EN, FR, DE]) {
     assert.ok(d['rel.r3150.1'].startsWith(`${d['tab.settings']} › ${d['set.group.ride']} › ${d['set.riding.layout']}`),
       'the setting by its own words');
@@ -21,8 +21,6 @@ test('3.15.0: the release, its three lines in three languages, the versions', ()
     assert.ok(d['rel.r3150.3'].includes('1.4.0'), 'the widget needs the new app');
     assert.equal(d['rel.r3150.4'], undefined);
   }
-  assert.match(read('js/app.js'), /export const APP_VERSION = '3\.15\.0';/);
-  assert.match(read('sw.js'), /const VERSION = '3\.15\.0';/);
   for (const file of ['./js/core/screen-config.js', './js/ui/screen-sheets.js']) {
     assert.ok(read('sw.js').includes(`'${file}',`), file);
   }

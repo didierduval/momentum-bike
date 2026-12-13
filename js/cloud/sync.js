@@ -26,6 +26,10 @@ export const LOCAL_SETTINGS = Object.freeze(['version', 'language', 'hrm']);
 export const LOCAL_SETTINGS_FIELDS = Object.freeze({ bike: Object.freeze(['lastId', 'lastName', 'demo']),
   data: Object.freeze(['lastBackupAt']) });
 
+/** What 3.15 and older versions took from the account (learn()): the weight log and these settings sections. */
+const WORDS_3_15 = Object.freeze(['weight', ...['onboarded', 'profileSkipped', 'units', 'activities', 'profile', 'goals',
+  'ride', 'feedback', 'alerts', 'display', 'bike', 'data', 'training', 'scenic', 'strength'].map((s) => `settings:${s}`)]);
+
 /** Tuning (ms unless said otherwise). */
 export const SYNC_TIMING = Object.freeze({
   afterChange: 4000,       // a local change is pushed this long after it (more changes meanwhile join it)
@@ -61,6 +65,20 @@ export function canonical(v) {
   if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
   const keys = Object.keys(v).filter((k) => v[k] !== undefined && typeof v[k] !== 'function').sort();
   return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(',')}}`;
+}
+
+/** Fingerprints of the health logs' entries (frozen through and through by js/data/log-store.js, so they never change). */
+const entryHashes = new WeakMap();
+
+/** hashOf() of a doc, kept for a frozen entry: thousands of them are compared in every round. @param {unknown} v */
+export function docHash(v) {
+  if (!isObj(v) || !Object.isFrozen(v)) return hashOf(v);
+  let hash = entryHashes.get(v);
+  if (hash === undefined) {
+    hash = hashOf(v);
+    entryHashes.set(v, hash);
+  }
+  return hash;
 }
 
 /** A short fingerprint of a value (53-bit cyrb53 of its canonical JSON, with its length). @param {unknown} v */
@@ -282,6 +300,7 @@ export function applyLibraryRows(draft, rows) {
 export function changedKeys(before, after) {
   const out = [];
   for (const [key, value] of after) {
+    if (before.has(key) && before.get(key) === value) continue;   // 4.0: a health log keeps the entries that did not change
     if (!before.has(key) || hashOf(before.get(key)) !== hashOf(value)) out.push(key);
   }
   for (const key of before.keys()) if (!after.has(key)) out.push(key);
@@ -298,6 +317,7 @@ export function changedKeys(before, after) {
  * @property {string} name its change event too (unless `event`), emitted as { [name]: next, prev }
  * @property {string} [event]
  * @property {(kind: string, id: string) => boolean} owns whether a key is one of its docs
+ * @property {string[]} [kinds] its kinds, so a device that just learnt them (an update) fetches what the others wrote
  * @property {(value: unknown) => Map<string, unknown>} docs its value as docs
  * @property {() => unknown} get its value now
  * @property {(rows: object[]) => Promise<unknown>} apply writes remote rows that won (deletions too: `deleted`, no
@@ -530,6 +550,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
       if (rec.user !== user.id) rec = await join(user.id);
       await noteUnseen(rec);
       const changedRides = new Set();
+      await learn(user.id, changedRides);
       await push(user.id, changedRides);
       await pull(user.id, changedRides);
       await retryHeld(changedRides);
@@ -583,7 +604,7 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     const dirty = isObj(rec.dirty) ? rec.dirty : {};
     const unseen = [];
     for (const [key, value] of docs) {
-      if (Object.hasOwn(dirty, key) || base[key] === hashOf(value)) continue;
+      if (Object.hasOwn(dirty, key) || base[key] === docHash(value)) continue;
       if (!Object.hasOwn(base, key) && atDefault(key, value)) continue;
       unseen.push(key);
     }
@@ -755,15 +776,42 @@ export function createSync({ db, auth, library = null, settings = null, sources 
     }
   }
 
-  /** Pull the other devices' changes since the last pull (with an overlap), page by page. */
+  /**
+   * 4.0 (§12.3): what this Momentum takes that the one before it did not — a health log's kind, a new settings section.
+   * An older version skips such rows and its cursor goes past them, so after an update they are fetched once from the
+   * start. The record keeps what is known (`words`); a device without a cursor gets everything in its first pull.
+   */
+  async function learn(userId, changedRides) {
+    const rec = await record();
+    const words = [...docSources.flatMap((src) => src.kinds ?? []),
+      ...(settings ? Object.keys(DEFAULT_SETTINGS).filter(isSyncedSection).map((s) => `settings:${s}`) : [])];
+    const known = Array.isArray(rec.words) ? rec.words : WORDS_3_15;
+    const fresh = words.filter((w) => !known.includes(w));
+    if (!fresh.length && Array.isArray(rec.words)) return;
+    if (rec.cursor && fresh.length) {
+      const kinds = fresh.filter((w) => !w.startsWith('settings:'));
+      if (kinds.length) await pages(userId, rec.device, { filter: `&kind=in.${encodeURIComponent(inList(kinds))}` }, changedRides);
+      for (const w of fresh.filter((x) => x.startsWith('settings:'))) {
+        await pages(userId, rec.device, { filter: `&kind=eq.settings&id=like.${encodeURIComponent(`${w.slice(9)}.*`)}` }, changedRides);
+      }
+    }
+    await db.sync.update((cur) => ({ ...cur, words: [...new Set([...known, ...words])] }));
+  }
+
+  /** Pull the other devices' changes since the last pull (with an overlap). */
   async function pull(userId, changedRides) {
     const rec = await record();
-    let since = rec.cursor ? before(rec.cursor, SYNC_TIMING.overlap) : null;
-    let newest = rec.cursor ?? null;
+    const newest = await pages(userId, rec.device,
+      { since: rec.cursor ? before(rec.cursor, SYNC_TIMING.overlap) : null, newest: rec.cursor ?? null }, changedRides);
+    if (newest !== rec.cursor) await db.sync.update((cur) => ({ ...cur, cursor: newest }));
+  }
+
+  /** Take the other devices' rows, page by page, oldest change first; the newest change's server time comes back. */
+  async function pages(userId, device, { since = null, newest = null, filter = '' }, changedRides) {
     const seen = new Set();
     for (;;) {
       const query = `/rest/v1/items?select=${SELECT}&user_id=eq.${encodeURIComponent(userId)}`
-        + `&device=neq.${encodeURIComponent(rec.device)}${since ? `&changed_at=gte.${encodeURIComponent(since)}` : ''}`
+        + `&device=neq.${encodeURIComponent(device)}${filter}${since ? `&changed_at=gte.${encodeURIComponent(since)}` : ''}`
         + `&order=changed_at.asc,kind.asc,id.asc&limit=${PAGE_ROWS}`;
       const page = await auth.request(query, { method: 'GET' });
       const rows = (Array.isArray(page) ? page : []).filter((r) => {
@@ -777,10 +825,9 @@ export function createSync({ db, auth, library = null, settings = null, sources 
         const t = stampMicros(r.changed_at);
         if (Number.isFinite(t) && !(stampMicros(newest) >= t)) newest = r.changed_at;
       }
-      if (!Array.isArray(page) || page.length < PAGE_ROWS || !rows.length) break;
+      if (!Array.isArray(page) || page.length < PAGE_ROWS || !rows.length) return newest;
       since = page[page.length - 1].changed_at;
     }
-    if (newest !== rec.cursor) await db.sync.update((cur) => ({ ...cur, cursor: newest }));
   }
 
   /** Remote record rows that differ from what is stored here (a pull's overlap reads rows already taken again). */

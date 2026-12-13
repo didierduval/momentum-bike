@@ -27,7 +27,7 @@ import { DASH, LANG, isNum, fmtDuration, fmtInt, fmtDayLabel, fmtLoad, kgToLb, l
 import { isRide, isWorkout } from '../../core/activity.js';   // 2.0: "Recalculate all rides" touches rides only (D32)
 import {
   ACCENT_KEY, AUTO_START_MODES, LIMITS, OPTIONS, THEME_KEY, autoStartPlan, effectiveFtp, effectiveHrZoneMethod,
-  effectiveMaxHr, maxHrSource, ageOn, mergeSettings,
+  effectiveMaxHr, knownHeight, maxHrSource, ageOn, mergeSettings,
 } from '../../core/settings.js';
 import { autoStartLine } from '../auto-start.js';   // 3.14.1 (D56): Bike rides › Start automatically when I pedal
 import { alertDistanceCount, alertDistanceFromView, alertDistanceView } from '../../ride/alerts.js';
@@ -559,6 +559,27 @@ export function shouldRestoreSettings(mode, ridesBefore) {
 export function restoreToastKey({ restored, hadSettings }) {
   if (!hadSettings) return 'restore.done';
   return restored ? 'restore.doneSettings' : 'restore.doneKept';
+}
+
+/** Whether a backup brings health logs (4.0): toBackup() leaves out the ones without an entry. */
+const bringsHealth = (backup) => Boolean(backup?.health || backup?.weights);
+
+/**
+ * What "Replace" deletes first, in words: the health logs too when the file brings its own (4.0: one from before them
+ * leaves this phone's as they are). Shared by Settings and History › Restore.
+ * @param {{ health?: object|null, weights?: object|null }} backup parseBackup()'s
+ */
+export const replaceWarnKey = (backup) => (bringsHealth(backup) ? 'restore.replaceWarn.health' : 'restore.replaceWarn');
+
+/**
+ * The whole "Restored: …" toast; it names the health logs when the file brought some. Shared the same way.
+ * @param {{ added: number, skipped: number, settings?: object|null, health?: object|null, weights?: object|null }} res
+ *   importBackup()'s result
+ * @param {boolean} restored the backup's profile and settings came back too
+ */
+export function restoreToast(res, restored) {
+  const said = t(restoreToastKey({ restored, hadSettings: !!res.settings }), { added: res.added, skipped: res.skipped });
+  return bringsHealth(res) ? `${said} ${t('restore.doneHealth')}` : said;
 }
 
 /**
@@ -1108,7 +1129,12 @@ function createSettings(root, ctx, params, deps) {
       saver.cancel();
       spec.clear.onClear();
       closeSheet?.();
-    } }, spec.clear.label) : null;
+    } }, spec.clear.label) : spec.confirm ? h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'stepper-save' },
+      onClick: () => {
+        stepper.commit();
+        saver.push(stepper.value);   // saved when the sheet closes, also unchanged
+        closeSheet?.();
+      } }, icon('check'), t('common.save')) : null;
     openSheet(content, {
       title: spec.title, actions, initialFocus: stepper.valueEl,
       onClose: () => {
@@ -1173,7 +1199,8 @@ function createSettings(root, ctx, params, deps) {
       : {};
     openStepperSheet({
       title: t('set.you.height'), lead: t('set.you.height.help'), ...v, ...feet,
-      onSave: (val) => save({ profile: { heightCm: heightFromView(val, units) } }),
+      onSave: (val) => save({ profile: { heightCm: heightFromView(val, units), heightSet: true } }),
+      confirm: knownHeight(S().profile) === null,   // 4.0: nobody gave it yet — the height shown may well be right
     });
   };
 
@@ -1896,7 +1923,7 @@ function createSettings(root, ctx, params, deps) {
   const openRestoreSheet = (text, checked) => {
     const n = checked.rides.length;
     let mode = 'merge';
-    const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'), t('restore.replaceWarn'));
+    const warn = h('p', { class: 'field__error', hidden: true }, icon('warning'), t(replaceWarnKey(checked)));
     const seg = segControl({ label: t('hist.restore'), value: mode,
       options: [{ value: 'merge', label: t('restore.merge') }, { value: 'replace', label: t('restore.replace') }],
       onPick: (v) => {
@@ -1913,12 +1940,12 @@ function createSettings(root, ctx, params, deps) {
         const res = await ctx.db.importBackup(text, { mode });
         await restoreLibrary(ctx, res, mode);   // 2.0: importBackup returns the file's library and never writes it
         await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, the same way
+        await ctx.health?.restore?.(res.health, mode);   // 4.0 (D59): the health trackers' logs
         const next = shouldRestoreSettings(mode, before) ? restoredSettings(S(), res.settings, res.exportedAt) : null;
         if (next) await save(next);
         ctx.events?.emit?.('ride-updated', { ids: null, reason: 'restore' });
         closeSheet?.();
-        const key = restoreToastKey({ restored: !!next, hadSettings: !!res.settings });
-        ctx.ui.toast(t(key, { added: res.added, skipped: res.skipped }));
+        ctx.ui.toast(restoreToast(res, !!next));
         if (!state.disposed) reloadRides();
       } catch (err) {
         go.classList.remove('is-busy');
@@ -2306,7 +2333,7 @@ function createSettings(root, ctx, params, deps) {
     weight: () => navRow({ onClick: openWeightSheet, render: () => ({ title: t('set.you.weight'),
       sub: t('set.you.weight.help'), value: weightText(S().profile.weightKg, units()) }) }),
     height: () => navRow({ onClick: openHeightSheet, render: () => ({ title: t('set.you.height'),
-      sub: t('set.you.height.help'), value: heightText(S().profile.heightCm, units()) }) }),
+      sub: t('set.you.height.help'), value: knownHeight(S().profile) === null ? t('common.notSet') : heightText(S().profile.heightCm, units()) }) }),
     age: () => navRow({ onClick: openAgeSheet, render: () => {   // D54: the date of birth, its age in the note
       const age = ageOn(S().profile, Date.now());
       return { title: t('set.you.born'), sub: t('set.you.born.help'), value: birthValueText(S().profile),
@@ -2643,7 +2670,10 @@ function createSettings(root, ctx, params, deps) {
     });
     const titleId = uid('hub');
     return h('div', { class: 'page hub' },
-      h('header', { class: 'page__head' }, h('h1', { class: 'page__title', id: titleId }, t('set.title'))),
+      // 4.0 (D61): Settings left the tab bar: a page with a way back
+      h('header', { class: 'page__head hub-head--back' }, h('button', { class: 'icon-btn', type: 'button',
+        'aria-label': t('common.back'), onClick: () => ctx.router.back() }, icon('arrow-left')),
+      h('h1', { class: 'page__title', id: titleId }, t('set.title'))),
       h('div', { class: 'page__body' }, banner,
         h('section', { class: 'hub__rows', 'aria-labelledby': titleId },
           h('div', { class: 'list hub__list' }, made.map((r) => r.el)))));
@@ -2673,13 +2703,6 @@ function createSettings(root, ctx, params, deps) {
     if (key === 'data') {
       groups.data.querySelector('.list').before(reminder.slot);   // the backup reminder sits above the rows
       body.append(filePicker);
-    }
-    if (key === 'goals') {
-      // 2.1 (PLAN §5): My workouts and Training plan left Settings; say where they went, for two releases
-      body.append(h('div', { class: 'hub-moved' },
-        h('p', { class: 'dq' }, icon('info'), h('span', null, t('set.moved.workouts'))),
-        h('button', { class: 'btn btn--text', type: 'button', onClick: () => ctx.router.go('#/workouts') },
-          t('set.moved.open'))));
     }
     return h('div', { class: ['page', 'hub-page', `hub-page--${key}`] }, head, body);
   };

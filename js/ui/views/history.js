@@ -20,15 +20,17 @@ import { groupSessions } from '../../core/combo.js';   // 2.4.2 a session's part
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session, take out of it (D57)
 import { parseBackup as parseBackupText, writeRestoredLibrary } from '../../data/db.js';
 import { writeRestoredWeights } from '../../data/weight-store.js';
+import { settingsButton } from '../page-head.js';   // 4.0 (D61)
 import { insights, isDemoRide, isoWeekStart, localDayKey, rideTotals, weekProgress } from '../../ride/metrics.js';
 import { t } from '../strings.js';
 import { NAME_MAX, cleanRideName, dayLabel, displayName, rideBadges, rideEstimates } from './detail.js';
-import { restoreToastKey, restoredSettings, shouldRestoreSettings } from './settings.js';
+import { replaceWarnKey, restoreToast, restoredSettings, shouldRestoreSettings } from './settings.js';
 import { strengthBadges, strengthName } from './strength-detail.js';
 import { outdoorName, outdoorRowModel } from '../outdoor-format.js';   // 2.13.0 outdoor walks, runs and rides (D43)
 import { machineName, machineRowModel } from '../machine-format.js';   // 3.13 treadmill, rower, cross-trainer (D55)
 import { mountProgressCards } from './progress.js';   // 3.0 (D46): Progress's top cards on this page
 import { createHubCards } from '../hub-cards.js';   // 3.5 (D51): last week's recap, Train's until 3.4
+import { createHealthWeek } from '../health-week.js';   // 4.0 (D61): the trackers' week
 
 // One restore rule for Settings and History (data-2): the helpers live in settings.js.
 export { restoredSettings, shouldRestoreSettings };
@@ -608,6 +610,7 @@ class HistoryView {
     this.picker = null;
     this.offTop = null;   // 3.0: the Progress cards at the top (./progress.js)
     this.recap = createHubCards(ctx, { place: 'progress' });   // 3.5 (D51): last week's recap, at the top
+    this.healthWeek = createHealthWeek(ctx);   // 4.0 (D61): the trackers' week, hidden until something is logged
     const fresh = Date.now() - memory.at < MEMORY_MS;
     this.monthMs = fresh && isNum(memory.monthMs) ? memory.monthMs : monthStart(Date.now());
     this.wantChunks = fresh ? Math.max(2, memory.chunks) : 2;
@@ -635,7 +638,7 @@ class HistoryView {
     // 3.0 (D46): the Progress tab — its title is Progress, its menu still backs up and restores
     this.page = h('div', { class: 'page' },
       h('header', { class: 'page__head' }, h('h1', { class: 'page__title', tabindex: '-1' }, t('prog.title')),
-        h('div', { class: 'page__actions' }, this.menuBtn)),
+        h('div', { class: 'page__actions' }, this.menuBtn, settingsButton(this.ctx))),   // 4.0 (D61): the gear
       this.body);
     this.ctx.dom.clear(this.root);
     this.root.append(this.page);
@@ -657,6 +660,7 @@ class HistoryView {
     this.list = filterByType(this.rides, this.type);
     this.loaded = true;
     this.recap?.update(this.rides);
+    this.healthWeek?.update(this.rides);
     this.render();
     if (first && this.restoreTop) this.page.scrollTop = this.restoreTop;
   }
@@ -675,7 +679,8 @@ class HistoryView {
     this.body.append(this.recap.cards);   // 3.5 (D51): last week's recap (an empty slot takes no room)
     const chips = this.rides.length ? this.typeChips() : null;
     if (chips) this.body.append(chips);
-    this.body.append(this.topCards(), this.statsRow());   // 3.0: Progress's top cards and the stats links
+    // 3.0: Progress's top cards and the stats links; 4.0 (D61): the week's health between them
+    this.body.append(this.topCards(), this.healthWeek.el, this.statsRow());
     if (!this.rides.length) {
       this.body.append(this.emptyState(t('hist.empty.body'), true));
       return;
@@ -1281,7 +1286,7 @@ class HistoryView {
     const n = backup.rides.length;
     const buttons = ['merge', 'replace'].map((m) => h('button', { class: 'seg__btn', type: 'button',
       'aria-pressed': String(m === mode), onClick: () => { mode = m; sync(); } }, t(`restore.${m}`)));
-    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'), t('restore.replaceWarn'));
+    const warn = h('p', { class: 'field__error', hidden: true }, this.icon('warning'), t(replaceWarnKey(backup)));
     const go = h('button', { class: 'btn btn--primary btn--xl', type: 'button' }, t('restore.go'));
     const sync = () => {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(['merge', 'replace'][i] === mode)));
@@ -1321,9 +1326,9 @@ class HistoryView {
     }
     await restoreLibrary(ctx, res.library, mode);
     await writeRestoredWeights(ctx.weights, res.weights, mode);   // D54: the weight log, written like the library
+    await ctx.health?.restore?.(res.health, mode);   // 4.0 (D59): the health trackers' logs
     ctx.events?.emit('ride-updated', { all: true, restored: true, count: res.added });
-    const key = restoreToastKey({ restored: !!patch, hadSettings: !!res.settings });
-    ctx.ui.toast(t(key, { added: res.added, skipped: res.skipped }));
+    ctx.ui.toast(restoreToast(res, !!patch));
   }
 
   // ---- plumbing ---------------------------------------------------------------------------------------------
@@ -1366,6 +1371,7 @@ class HistoryView {
     try { this.offTop?.(); } catch { /* gone */ }
     this.offTop = null;
     this.recap?.destroy();
+    this.healthWeek?.destroy();
     for (const off of this.offs.splice(0)) {
       try { off?.(); } catch { /* already gone */ }
     }

@@ -1,0 +1,56 @@
+/* Momentum — height (4.0, docs/health/height.md): the rules of this tracker's page and sheets. Linked from index.html after
+   css/health.css (shared: the head, sub-tabs, tiles, the big card, quick buttons); tokens only. */
+
+/* The big card: the latest height, when, the changes as small pills, where it stands, Add. */
+.hgt-hero { display: flex; flex-direction: column; gap: 10px; }
+.hgt-hero > *, .hgt-hero ul, .hgt-text > * { margin-block: 0; }
+.hgt-hero__num { font-size: 40px; font-weight: var(--fw-heavy); line-height: 1.05; letter-spacing: var(--ls-num); overflow-wrap: anywhere; }
+.hgt-hero__when { margin-top: -4px; color: var(--c-text-2); line-height: 1.35; }
+.hgt-hero__lead { margin: 0; line-height: 1.45; color: var(--c-text-2); }
+.hgt-hero__rank { line-height: 1.4; font-weight: var(--fw-medium); }
+.hgt-hero__act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.hgt-hero__lead + .hgt-hero__act { margin-top: 12px; }
+.hgt-hero > .hgt-hero__lead + .hgt-hero__act { margin-top: 2px; }
+.hgt-hero__act .btn { flex: 1 1 auto; }
+.hgt-facts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.hgt-facts li { padding: 6px 11px; border-radius: var(--r-pill); background: var(--fam-bg); font-size: 13px; font-weight: var(--fw-medium);
+                line-height: 1.3; font-variant-numeric: tabular-nums lining-nums; }
+
+/* The growth chart, and the height picked in words between its two arrows. */
+.hgt-chart { display: flex; flex-direction: column; gap: 10px; }
+.hgt-chart .card__head { margin-bottom: 0; }
+.hgt-chart .seg__btn { font-size: 13.5px; }
+.chart[data-chart="height"] .chart__canvas { height: 290px; cursor: pointer; }
+.hgt-read { display: flex; align-items: center; gap: 2px; margin-inline: -10px; }
+.hgt-read .icon-btn { flex: none; }
+.hgt-read .icon-btn:disabled { opacity: .3; }
+.hgt-read__text { flex: 1; min-width: 0; min-height: 5.4em; margin: 0; display: flow-root; font-size: 13.5px; line-height: 1.4; text-align: center;
+                  color: var(--c-text-2); text-wrap: balance; }
+.hgt-read__text b { color: var(--c-text-1); font-size: 15px; }
+.hgt-read__age { display: block; }
+.hgt-read__rank { display: block; color: var(--c-text-1); }
+
+/* Year by year: the age, the height, the change. */
+.hgt-years table { width: 100%; border-collapse: collapse; font-size: 14.5px; font-variant-numeric: tabular-nums lining-nums; }
+.hgt-years :is(th, td) { padding: 11px 6px; text-align: end; font-weight: var(--fw-medium); vertical-align: baseline; }
+.hgt-years :is(th, td):first-child { padding-left: 16px; text-align: start; }
+.hgt-years :is(th, td):last-child { padding-right: 16px; }
+.hgt-years thead th { padding-block: 9px 7px; font-size: 12px; font-weight: var(--fw-bold); color: var(--c-text-2); }
+.hgt-years tbody tr { border-top: 1px solid var(--c-line); }
+.hgt-years tbody td:last-child { color: var(--c-text-2); }
+.hgt-years__span { display: block; font-size: 12px; color: var(--c-text-3); }
+
+/* Short texts in a card (the BMI, the estimate) and the notes at the end. */
+.hgt-text { display: flex; flex-direction: column; gap: 8px; line-height: 1.45; }
+.hgt-notes { display: flex; flex-direction: column; gap: 8px; }
+.hgt-notes .dq, .hgt-text .dq { margin: 0; }
+.height .trk-sec > .btn--text { align-self: center; }
+
+/* The sheets: feet and inches side by side, the question asked back, how to measure. */
+.hgt-ftin { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.hgt-ftin .field__label { color: var(--c-text-2); }
+.hgt-ask { margin: 0; padding: 12px; border-radius: var(--r-3); background: var(--c-warn-soft); font-size: 14.5px; }
+.hgt-ask[hidden] { display: none; }
+.hgt-how { margin-top: 0; }
+.hgt-how ul { margin: 0; padding: 0 0 8px 20px; }
+.hgt-how li + li { margin-top: 6px; }

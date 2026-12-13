@@ -23,8 +23,8 @@ put an `<svg class="ic">` next to the text.
 ## 0. Product
 
 **Name:** Momentum. **Tagline:** "Keep the wheel turning." Manifest `name` "Momentum", `short_name` "Momentum".
-**Promise (onboarding, About):** "Rides and workouts with live guidance · Goals that keep you going · Your data stays on
-this phone." (2.0; 1.x: "Live stats for your bike · … · Your rides stay on this phone.")
+**Promise (About):** "Workouts with live guidance · Food, water, fasting, vitamins, weight and height · Free, and it works
+offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone."; 1.x: "Live stats for your bike · … · Your rides stay on this phone.")
 
 ### 0.1 Tone of voice — a good coach beside you
 - **Warm, brief, specific, honest.** Numbers before adjectives: "+9 W on your 20-min best", never "Amazing!!!".
@@ -718,6 +718,10 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   close. Stacking: the paused sheet is opened with `base: true` and stays as a base layer — one more sheet (ride
   menu, knob picker, explain, goal, strap, connection, demo) may open above it; elsewhere a new sheet replaces the open
   one; a dialog may open on top of any sheet.
+- Keyboard (4.0): Chrome on Android keeps the page its size and lays the keyboard over it, so while one types the sheet
+  moves up above the keys and is no taller than the room left there (`html[data-keyboard]`, `keyboardRoom` in
+  js/ui/dom.js); the field stays in view and the Save button can be tapped without closing the keyboard. The Android app
+  shrinks its page itself. A phone on its side has too little room above the keys: nothing moves there.
 - `.sheet__actions` is a sticky footer inside the sheet (it never scrolls away): on the paused sheet Resume /
   Reconnect / Connect and Hold to finish stay visible on a 640 px-tall phone and in the 390 px-tall landscape side
   sheet, while the rest of the content scrolls in `.sheet__body`.
@@ -2547,7 +2551,7 @@ The Settings tab stays current.
 
 | Group | Row | Control | Range / options | Default | Help text (`.list-row__sub` or sheet text) |
 |---|---|---|---|---|---|
-| Account | Sign in | the sign-in sheet (§7.67): Google, then a code by email once Supabase sends codes; signed in, the row's title is the email | — | signed out | "Your activities, workouts and settings on all your devices." Signed in: "Your activities, workouts and settings sync on every device where you sign in." |
+| Account | Sign in | the sign-in sheet (§7.67): Google, then a code by email once Supabase sends codes; signed in, the row's title is the email | — | signed out | "Your activities, workouts, health logs and settings on all your devices." Signed in: "Your activities, workouts, health logs and settings sync on every device where you sign in." |
 | | Sync | static row, text action "Sync now"; only signed in | — | — | "Syncing…" · "Last synced at {when}" · "Offline: it syncs when you're back online." · "Couldn't sync. It tries again soon." |
 | | Sign out | confirm "Sign out on this device?"; only signed in | — | — | "This device keeps its activities." |
 | | Delete account | danger confirm "Delete your account?"; only signed in | — | — | "Deletes your account and everything kept in the cloud." |
@@ -2602,7 +2606,7 @@ The Settings tab stays current.
 | | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound, voice & alerts." |
 | | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
 | | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
-| Bike & heart-rate strap | I use an exercise bike | switch (2.3.1) | | on | "Off: Momentum is for workouts only, with no Ride tab." |
+| Bike & heart-rate strap | I use an exercise bike | switch (2.3.1) | | on | "Off: no bike pages. Everything else stays." |
 | | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
 | | Knob levels | `.num-stepper` sheet | 4–32 | 16 | "How many clicks your resistance knob has." |
 | | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better." |
@@ -2613,22 +2617,21 @@ The Settings tab stays current.
 | | Bike not listed? | row (`i-help`) → the help sheet (1.x: App › Help) | | | — |
 | | Diagnostics | nav row → `#/diagnostics`, whose Back returns to this page | | | "Connection details, live data and a log for troubleshooting." |
 | | {strap name} or "Add a strap" | under the sub-heading "Heart-rate strap": row (`i-heart`) → strap sheet | | | "Connected" / "Not connected"; without a strap "Shows your heart rate in rides and workouts." |
-| Backup & data | Back up everything | button row (`i-download`) | | | the records by kind (2.1, `set.data.backup.counts`), then "Rides, workouts and settings. Last backup: never" / "Rides, workouts and settings. Last backup: 12 Nov" (2.0) |
+| Backup & data | Back up everything | button row (`i-download`) | | | the records by kind (2.1, `set.data.backup.counts`), then "Rides, workouts, health logs and settings. Last backup: never" / "Rides, workouts, health logs and settings. Last backup: 12 Nov" (2.0) |
 | | Restore a backup | button row → file picker → Merge / Replace sheet | | | — |
 | | Storage | status row | | | "2.4 MB · protected" (+ `i-check` in `--c-ok`) or "2.4 MB · not protected" + `.btn--text` "Protect" (`storage.persist()`) |
 | | Recalculate all rides | button row → confirm | | | "Updates power, zones and training load of every ride with your current settings." |
 | | Delete demo rides | `--danger` row (only when demo rides exist) | confirm | | — |
-| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout and setting on this phone." |
+| | Delete all data | `--danger` row | confirm, then type DELETE | | "Deletes every ride, workout, health log and setting on this phone." |
 | Help & about | Install Momentum | button row; "Installed" (+ `i-check`) static row when standalone; manual steps sheet when the prompt is unavailable | | | "Opens full screen and works offline." |
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
 | | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
 | | Share Momentum | row (`i-share`, 2.10.2) → sheet: the friend's language, Share or QR code (§9.44) | | | "Send the app to a friend, in their language" |
-| | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it." (3.10: an account is optional) |
+| | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it or use the AI." (3.10: an account is optional) |
 
 **Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
-Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. For two releases (until 2.3) a `.dq` (`i-info`)
-at the bottom of the Goals page says `set.moved.workouts` with a `.btn--text` `set.moved.open`, which opens
-`#/workouts`.
+Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. (The line at the bottom of the Goals page that said
+so left with 4.0.)
 
 **The Strength page** (2.1): Rest between sets is the rest a new exercise of a Sets block starts with in the editor
 (§5.15, §7.36.1) — after each set, the last one included, so it is also the rest before the next exercise: an
@@ -2743,9 +2746,9 @@ While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
 Three steps; `.onb__dots` shows progress; at first launch the onboarding title takes focus for screen readers,
 without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
 (`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge).
-1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: bluetooth
-   "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · target
-   "Goals and streaks that keep you going" · shield "No account
+1. **Welcome**: app icon (96 px) · "Momentum" · "Keep the wheel turning." · three `.onb__point`s: activity
+   "Workouts at home, walks and runs outside, your bike" (3.2; 2.x "Connects to your bike over Bluetooth") · apple
+   "Food, water, fasting, vitamins, weight and height" (4.0; before, "Goals and streaks that keep you going") · shield "No account
    needed — everything stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started" · ghost "Try a demo ride" (closes onboarding, starts the
    demo bike, `profileSkipped = true`).
 2. **A little about you** ("So calories, zones and power fit you. Change it any time in Settings."):
@@ -2761,9 +2764,10 @@ without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and
    with "150 minutes a week is the WHO recommendation for moderate activity." · install card (when
    `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · the hint "Tip:
    pedal a few strokes to wake the console first." (`bike.tip`, 13 px text-2) · primary "Connect bike" (the tap opens
-   the Chrome chooser; success or failure closes onboarding and lands on home, where the bike card shows the result
-   or the inline error of §5.1.3) · ghost "Later" (→ home). Unsupported browser: primary replaced by the line "Open
-   Momentum in Chrome on Android to connect your bike." + ghost "Try a demo ride".
+   the Chrome chooser; success or failure closes onboarding and lands on the Bike page, where the bike card shows the
+   result or the inline error of §5.1.3) · ghost "Later" and text button "I don't have an exercise bike" (both → Today,
+   4.0). Unsupported browser: primary replaced by the line "Open Momentum in Chrome on Android to connect your bike." +
+   ghost "Try a demo ride" (→ the Bike page).
 Validation: out-of-range values show the inline message "That looks high — check it?" / "That looks low — check it?"
 and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
 
@@ -6330,9 +6334,9 @@ html[data-theme="light"][data-accent="ocean"] { --fam-body: #5729C2; --fam-body-
 Settings gets an eleventh page, first in the hub: **Account** (`set.group.account`, `i-cloud`). Its hub line is the
 signed-in email (a warning while sync keeps failing) or "Not signed in".
 
-- **Signed out**, one row: **Sign in**, "Your activities, workouts and settings on all your devices." A tap opens the
+- **Signed out**, one row: **Sign in**, "Your activities, workouts, health logs and settings on all your devices." A tap opens the
   sign-in sheet.
-- **Signed in**, four rows: the **email** ("Your activities, workouts and settings sync on every device where you sign
+- **Signed in**, four rows: the **email** ("Your activities, workouts, health logs and settings sync on every device where you sign
   in."); **Sync**, its state ("Syncing…", "Last synced at 14:05" or "Last synced Mon 7 Dec", "Not synced yet",
   "Offline: it syncs when you're back online.", "Couldn't sync. It tries again soon.", "The cloud isn't answering. It
   tries again soon.", or, signed in with another account than the one this device synced with, "This device holds
@@ -6343,7 +6347,7 @@ signed-in email (a warning while sync keeps failing) or "Not signed in".
   "Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each
   device keeps its own copy." Toasts: "Signed out", "Account deleted".
 
-**The sign-in sheet**, "Sign in to sync": the lead ("Your activities, workouts and settings stay the same on every
+**The sign-in sheet**, "Sign in to sync": the lead ("Your activities, workouts, health logs and settings stay the same on every
 device where you sign in. What is on this device is added to your account."), then Google: in Chrome Google's own
 "Continue with Google" button (Google draws it: a pill, dark or light with the theme, in the app's language; "Loading
 Google sign-in…" until it is there, "Google sign-in didn't load. Check your connection, then open this again." if it
@@ -6390,7 +6394,7 @@ height in feet and inches) with the decimal sign of the language.
   sitting × 1.2 · Some walking × 1.375 · On your feet × 1.55, `profile.lifestyle`), the workouts Momentum counted in
   the last 7 days (their own estimates, demo rides left out) spread over the days, and the total a day; with a goal,
   what its pace means a day (7 700 kcal per kg). Needs the date of birth, the height and a weight
-  (`wgt.energy.need` → Settings › Profile).
+  (`wgt.energy.need` → Settings › Profile). 4.0: under 18 only `wgt.energy.young`, no numbers (ARCHITECTURE §10 D60).
 - **Waist**: the latest measurement, its waist-to-height ratio and band (under 0.5 no raised risk, 0.5–0.59 raised,
   0.6 and over high: NICE), how to measure; **Add a waist measurement** opens the weigh-in sheet on the waist, the weight
   left empty.
@@ -6654,7 +6658,7 @@ unit word). A `·` is a middle dot with spaces; `—` an em dash with spaces; `�
 | Key | Text |
 |---|---|
 | `app.name` / `app.tagline` | Momentum / Keep the wheel turning. |
-| `app.promise` | Rides and workouts with live guidance · Goals that keep you going · Your data stays on this phone unless you sync it. |
+| `app.promise` | Workouts with live guidance · Food, water, fasting, vitamins, weight and height · Free, and it works offline. |
 | `tab.ride` / `tab.workouts` / `tab.history` / `tab.progress` / `tab.settings` | Ride / Workouts / History / Progress / Settings |
 | `common.done` / `common.cancel` / `common.close` / `common.back` / `common.save` / `common.undo` | Done / Cancel / Close / Back / Save / Undo |
 | `common.gotIt` / `common.later` / `common.notNow` / `common.tryAgain` / `common.change` / `common.edit` | Got it / Later / Not now / Try again / Change / Edit |
@@ -7168,11 +7172,11 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.backup.last` / `set.backup.never` | Last backup: {date} / Last backup: never |
 | `set.recalc` / `set.recalcConfirm` / `set.recalcDone` (`.one`) | Recalculate all rides / This updates power, zones and training load of every ride with your current settings. / Updated {n} rides. (`.one`: Updated 1 ride.) |
 | `set.demoDelete` / `set.demoDeleteConfirm` (`.one`) | Delete demo rides / Delete {n} demo rides? (`.one`: Delete 1 demo ride?) |
-| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride, workout and setting on this phone? / Type DELETE to confirm. / DELETE |
+| `set.deleteAll` / `set.deleteAll1` / `set.deleteAll2` / `set.deleteAllType` | Delete all data / Delete every ride, workout, health log and setting on this phone? / Type DELETE to confirm. / DELETE |
 | `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
-| `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it. |
+| `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it or use the AI. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
 | `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |
@@ -7184,7 +7188,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Goals and streaks that keep you going / No account needed — everything stays on this phone |
+| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, your bike / Food, water, fasting, vitamins, weight and height / No account needed — everything stays on this phone |
 | `onb.1.start` / `onb.1.demo` | Get started / Try a demo ride |
 | `onb.2.title` / `onb.2.lead` | A little about you / So calories, zones and power fit you. Change it any time in Settings. |
 | `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
@@ -8422,7 +8426,6 @@ keep their place, in §9.10 and beside their siblings: `set.group.sound` / `.dat
 | `set.riding.beat` / `set.riding.beat.help` | Pedalling beat / A tick for each pedal turn in bike workouts with a cadence target. |
 | `set.general.fullscreen` / `set.general.fullscreen.help` | Full screen / Hides Android's bars during rides and workouts. |
 | `set.sound.sounds.help` / `set.strap.help` | Tones for rides and workouts. / Shows your heart rate in rides and workouts. |
-| `set.moved.workouts` / `.open` | Your workouts and training plans are now in the Workouts tab. / Open Workouts |
 | `set.strength.restSet` / `set.strength.restSet.help` | Rest between sets / For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it. |
 | `set.strength.rest.typed` / `set.strength.rest.step` | Tap the time to type it: {clock}, or {seconds} for seconds. / Rests go in steps of {step}. |
 | `set.strength.weightStep` / `set.strength.weightStep.help` / `set.strength.equipment` | Weight steps / How much − and + change a weight. / My equipment |
@@ -9267,8 +9270,8 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.sum.off` | Not signed in |
 | `acc.you` | You |
 | `acc.row.signIn` | Sign in |
-| `acc.row.signIn.help` | Your activities, workouts and settings on all your devices. |
-| `acc.row.signedIn` | Your activities, workouts and settings sync on every device where you sign in. |
+| `acc.row.signIn.help` | Your activities, workouts, health logs and settings on all your devices. |
+| `acc.row.signedIn` | Your activities, workouts, health logs and settings sync on every device where you sign in. |
 | `acc.sync` | Sync |
 | `acc.sync.now` | Sync now |
 | `acc.sync.busy` | Syncing… |
@@ -9289,11 +9292,11 @@ Keys `set.group.account` and `acc.*` (the 3.10 group at the end of `js/i18n/en.j
 | `acc.delete` | Delete account |
 | `acc.delete.help` | Deletes your account and everything kept in the cloud. |
 | `acc.delete.title` | Delete your account? |
-| `acc.delete.body` | Your account and everything kept in it (activities, workouts, settings) are deleted from the cloud for good. Each device keeps its own copy. |
+| `acc.delete.body` | Your account and everything kept in it (activities, workouts, health logs, settings) are deleted from the cloud for good. Each device keeps its own copy. |
 | `acc.deleted` | Account deleted |
 | `acc.welcome` | Signed in as {email} |
 | `acc.sheet.title` | Sign in to sync |
-| `acc.sheet.lead` | Your activities, workouts and settings stay the same on every device where you sign in. What is on this device is added to your account. |
+| `acc.sheet.lead` | Your activities, workouts, health logs and settings stay the same on every device where you sign in. What is on this device is added to your account. |
 | `acc.google` | Continue with Google |
 | `acc.google.loading` | Loading Google sign-in… |
 | `acc.google.failed` | Google sign-in didn't load. Check your connection, then open this again. |
@@ -9401,6 +9404,7 @@ Keys `wgt.*` and `set.you.born*` (the D54 group at the end of `js/i18n/en.js`). 
 | `wgt.bmi.note` | BMI can't tell muscle from fat, nor where the fat sits: muscular people can read as overweight. Your waist says more about health. |
 | `wgt.energy.title` | Energy |
 | `wgt.energy.need` | Add your date of birth, your height and a weight to see your daily energy estimate. |
+| `wgt.energy.young` | Under 18, Momentum gives no daily estimate: the formula is made for adults, and a body that grows needs more. |
 | `wgt.energy.profile` | Open your profile |
 | `wgt.energy.rest` | Resting (BMR) |
 | `wgt.energy.everyday` | With everyday life |
