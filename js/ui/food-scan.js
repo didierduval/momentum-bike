@@ -15,6 +15,8 @@ import { offCredit } from './food-sheets.js';
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a'];
 const LOOK_MS = 250;
+/** The thin lines need a sharp picture: at the size a camera gives unasked (640 × 480) a barcode a hand away is a blur. */
+const CAMERA = Object.freeze({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
 
 /** Whether this browser can read a barcode from the camera. */
 export const canScan = () => typeof globalThis.BarcodeDetector === 'function' && typeof navigator.mediaDevices?.getUserMedia === 'function';
@@ -88,7 +90,7 @@ export function openScanSheet(ctx, { onFood, back = null }) {
   const camera = async () => {
     try {
       const detector = new globalThis.BarcodeDetector({ formats: FORMATS });
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      stream = await navigator.mediaDevices.getUserMedia(CAMERA);
       if (stop.signal.aborted) {
         off();
         return;
@@ -119,15 +121,16 @@ export function openScanSheet(ctx, { onFood, back = null }) {
       say(t('food.scan.noCamera'));
     }
   };
+  const find = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'scan-look' }, onClick: typed }, icon('search'),
+    h('span', null, t('food.scan.look')));
   const close = foodSheet(ctx, h('div', { class: 'food-form fam-food' }, box,
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, t('food.scan.number')), input), err.el, status, unknown, offCredit()),
-  { title: t('food.scan'), initialFocus: canScan() ? undefined : input,
+  { title: t('food.scan'), initialFocus: canScan() ? find : input,   // the keyboard would cover the camera's picture
     onClose: () => {
       stop.abort();
       off();
     },
-    actions: h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'scan-look' }, onClick: typed }, icon('search'),
-      h('span', null, t('food.scan.look'))) }, back);
+    actions: find }, back);
   if (canScan()) camera();
   return close;
 }
