@@ -423,7 +423,7 @@ class YearView {
         h('p', { class: 'empty__body' }, t('year.empty')),
         demo,
         h('div', { class: 'empty__actions' }, h('button', { class: 'btn btn--primary btn--xl', type: 'button',
-          onClick: () => this.ctx.router.go('#/ride') }, t('hist.empty.start')))));
+          onClick: () => this.ctx.router.go('#/workouts') }, t('hist.empty.start')))));
       this.page.scrollTop = top;
       return;
     }

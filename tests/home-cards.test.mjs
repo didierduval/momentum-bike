@@ -337,7 +337,8 @@ test('merge: with the bike connecting, connected or asleep the cards go after th
   // 3.0 (D46): the recap and the backup reminder are Train's now (js/ui/hub-cards.js); the Bike page places Today's plan
   assert.match(home, /placeCard\('plan', m && buildPlanCard\(ctx, m, \{ track \}\), cardsAnchor\(\)\);/);
   assert.doesNotMatch(home, /buildRecap|buildBackup|lastWeekRecap|backupReminder/);
-  assert.match(home, /if \(kindChanged\) \{\n {6}renderWeek\(\);\n {6}moveCards\(\);\n {4}\}/, 'a state change moves them');
+  assert.match(home, /if \(kindChanged\) moveCards\(\);/, 'a state change moves them');
+  assert.doesNotMatch(home, /renderWeek|case 'weeklyGoal'/, '4.0.1: the week is Today\'s, Train\'s and Progress\'s');
   const hub = read('js/ui/hub-cards.js');
   assert.match(hub, /lastWeekRecap\(st\.records, \{ weeklyMinutes: ctx\.settings\?\.goals\?\.weeklyMinutes \}\)/);
   assert.match(hub, /backupReminder\(\{ rides: st\.records, lastBackupAt: ctx\.settings\?\.data\?\.lastBackupAt \?\? null,/);

@@ -453,7 +453,9 @@ export function createUpNext(ctx, { where = 'workouts', now = Date.now, onPick =
     const when = kind === 'today' ? t('day.today') : kind === 'next' ? dayWord(pick.key, today) : t('upnext.title');
     const line = [kind === 'today' && pick.more > 0 ? t('upnext.alsoToday', { n: pick.more }) : '',
       kind === 'next' && pick.doneToday ? t('upnext.doneToday') : '', metaOf(item)].filter(Boolean).join(' · ');
-    const place = featureById(item.type === 'strength' ? styleOfWorkout(item.workout) : item.type === 'outdoor' ? 'outdoor' : 'bike');
+    // a bike workout has no place of its own (4.0.1, D63: the bike is one of the machines): the bike's icon, as below
+    const place = item.type === 'strength' ? featureById(styleOfWorkout(item.workout))
+      : item.type === 'outdoor' ? featureById('outdoor') : null;
     return h('section', { class: ['dtile', 'dnext', `fam-${item.type === 'session' ? 'strength' : place?.id ?? 'bike'}`],
       dataset: { kind } },
     h('button', { class: 'dnext__open', type: 'button', dataset: { fk: 'upnext-open-today' },

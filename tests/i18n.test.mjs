@@ -11,7 +11,7 @@ import { STRINGS as DE } from '../js/i18n/de.js';
 import { STRINGS, isOneIn, loadDictionary, pickStrings, t } from '../js/ui/strings.js';
 import { LANG, DATE_LOCALE, UI_LOCALE } from '../js/core/format.js';
 import { LANGS, LANG_KEY, LOCALE_TAG, bootLang, phoneLang, resolveLang } from '../js/i18n/locale.js';
-import { OPTIONS, mergeSettings } from '../js/core/settings.js';
+import { OPTIONS, mergeSettings, patchSettings } from '../js/core/settings.js';
 
 const DICTS = { fr: FR, de: DE };
 const ph = (s) => [...s.matchAll(/\{([A-Za-z0-9_]+)\}/g)].map((m) => m[1]).sort().join(',');
@@ -148,6 +148,52 @@ test('the language choice: the phone\'s first language when French or German, el
   assert.equal(mergeSettings({}).language, 'auto');
   assert.equal(mergeSettings({ language: 'fr' }).language, 'fr');
   assert.equal(mergeSettings({ language: 'it' }).language, 'auto');
+});
+
+test('4.0.1 another language starts the app again only once the choice is written (the reload used to overtake it)', async () => {
+  const src = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const body = /\nfunction saveSettings\(patch\) \{\n[\s\S]*?\n\}\n/.exec(src)?.[0];
+  assert.ok(body, 'saveSettings() in js/app.js');
+  assert.equal((src.match(/langOf\([^)]*\) !== format\.LANG/g) ?? []).length, 1, 'the one place that reloads for a language');
+  const settle = async () => { for (let i = 0; i < 12; i += 1) await null; };
+  /** app.js's own saveSettings() on an English phone, with a disk whose writes end when the test says so. */
+  const bench = (settings) => {
+    const log = [];
+    const disk = [];
+    const ctx = { settings: mergeSettings(settings), events: { emit() {} }, db: { kv: { set: (key, v) => new Promise((ok, no) => {
+      disk.push({ ok: () => { log.push(`written ${v.language} ${v.display.theme}`); ok(); }, no });
+    }) } } };
+    const save = new Function('ctx', 'patchSettings', 'applySettings', 'idleGoalFollows', 'rideActive', 'langOf', 'format', 'location',
+      `let settingsChain = Promise.resolve(); const dead = false; const settingsUnread = false; ${body} return saveSettings;`)(
+      ctx, patchSettings, () => {}, () => false, () => false, (choice) => resolveLang(choice, ['en-GB']), { LANG: 'en' }, { reload: () => log.push('reload') });
+    const next = async (end = 'ok') => { await settle(); disk.shift()?.[end](new Error('full')); await settle(); };
+    return { save, log, next };
+  };
+  const a = bench({});
+  a.save({ language: 'de' });
+  a.save({ display: { theme: 'light' } });   // asked for before the first one is on the disk: it is written too
+  await settle();
+  assert.deepEqual(a.log, [], 'nothing written yet: no reload');
+  await a.next();
+  assert.deepEqual(a.log, ['written de dark']);
+  await a.next();
+  assert.deepEqual(a.log, ['written de dark', 'written de light', 'reload']);
+  // the language this launch is in already, under another name: written, no reload
+  const b = bench({});
+  b.save({ language: 'en' });
+  await b.next();
+  assert.deepEqual(b.log, ['written en dark']);
+  // a full disk: the mirror holds the choice, so the app still starts again in it
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const c = bench({});
+    c.save({ language: 'fr' });
+    await c.next('no');
+    assert.deepEqual(c.log, ['reload']);
+  } finally {
+    console.warn = warn;
+  }
 });
 
 test('sw.js precaches both dictionaries and locale.js; index.html sets <html lang> from the mirror', () => {

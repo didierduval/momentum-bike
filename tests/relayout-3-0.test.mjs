@@ -90,6 +90,7 @@ test('routes: the kind pages and the stats pages; History lands on Progress', ()
   assert.equal(app.redirectFor(p('#/history?type=outdoor')), '#/progress?type=outdoor');
   assert.equal(app.redirectFor(p('#/history'), { pin: '#/train' }), '#/train', 'a live workout still pins first');
   assert.equal(app.tabFor('ride'), '#/workouts');
+  assert.equal(app.tabFor('machine'), '#/workouts', '4.0.1 (D63): the other machines too');
   assert.equal(app.tabFor('stats'), '#/progress');
   assert.equal(app.parentHash(p('#/workouts?section=yoga')), '#/workouts');
   assert.match(read('index.html'), /<html lang="en" data-ride="idle" data-route="today"/);
@@ -112,5 +113,5 @@ test('copy: §9.53 lists the 3.0 keys word for word; French and German have ever
   }
   assert.equal(FR['tab.train'], 'Entraînement');
   assert.equal(DE['tab.train'], 'Training');
-  assert.equal(EN['hist.type.rides'], 'Bike');
+  assert.equal(EN['hist.type.rides'], undefined, '4.0.1 (D63): the chip is the category\'s name, "Machines" or "Bike"');
 });

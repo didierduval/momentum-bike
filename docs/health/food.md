@@ -130,7 +130,8 @@ search and barcode.
 Checked on a Pixel in Chrome, with made-up data: the page, adding food by search and by hand, a real Open Food Facts search, the
 keyboard, Back, a meal estimate by a stand-in for the AI, and both photo buttons as far as the camera and the photo chooser.
 
-**Not checked:** a barcode in front of the live camera, a real photo, real AI answers, and Food inside the Android app.
+**Not checked:** a barcode in front of the live camera, a real photo, real AI answers. (The rider looked at 4.0 in the Android app
+on 13 December: good.)
 
 ## 7. Left for later
 

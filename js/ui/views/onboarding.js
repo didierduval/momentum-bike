@@ -1,17 +1,17 @@
 // Onboarding overlay (UX_SPEC §5.9; first launch, not a route): Welcome → A little about you → Your weekly goal,
 // with progress dots, Skip on steps 2–3, a focus trap, the page behind made inert, and Back = previous step (one
-// history entry while past step 1). Saves through ctx.saveSettings — "Not sure" keeps profile.ftp unset so the D1
-// provisional FTP applies — and sets onboarded / profileSkipped. Exits: Connect bike (chooser inside the tap), Try a
-// demo ride, Later, Skip. open(ctx) → Promise<void> that settles once the overlay has closed.
+// history entry while past step 1). Saves through ctx.saveSettings and sets onboarded / profileSkipped. 4.0.1 (D63): the
+// app is for the whole day, so the first start asks nothing about a bike any more — no demo ride, no Connect bike, no
+// "I don't have an exercise bike" and no FTP (Settings › Bike rides has it; unset, the D1 provisional FTP applies). It
+// ends on Today. Exits: Done, Skip. open(ctx) → Promise<void> that settles once the overlay has closed.
 
 import { h, icon, trapFocus } from '../dom.js';
 import { t } from '../strings.js';
 import { isNum } from '../../core/format.js';
 import { LIMITS, ageFromBirthYear, effectiveMaxHr, mergeSettings } from '../../core/settings.js';
-import { BikeConnection } from '../../ble/bike.js';
 import {
   localeUnits, weightView, weightFromView, convertAutoLapKm, parseNumberText,
-  numStepper, segControl, choiceGroup, numberField, fieldError, uid,
+  numStepper, segControl, numberField, fieldError, uid,
 } from './settings.js';
 
 /** Weekly-goal chips of step 3 (UX §5.9); anything else is "Custom". */
@@ -29,7 +29,7 @@ const LEAVE_MS = 400;              // exit animation fallback
  * @param {string|null} [lang] navigator.language
  * @param {number} [nowYear]
  * @returns {{ units: 'metric'|'imperial', weightKg: number, age: number|null, knowMaxHr: boolean,
- *   maxHr: number|null, ftpMode: 'know'|'auto', ftp: number|null, weeklyMinutes: number }}
+ *   maxHr: number|null, weeklyMinutes: number }}
  */
 export function initialForm(settings, lang = null, nowYear = new Date().getFullYear()) {
   const s = mergeSettings(settings, { nowYear });
@@ -40,50 +40,39 @@ export function initialForm(settings, lang = null, nowYear = new Date().getFullY
     age: ageFromBirthYear(p.birthYear, nowYear),
     knowMaxHr: p.maxHr !== null,
     maxHr: p.maxHr,
-    ftpMode: p.ftp !== null ? 'know' : 'auto',
-    ftp: p.ftp,
     weeklyMinutes: s.goals.weeklyMinutes,
   };
 }
 
 /**
  * Settings patch of step 2, clamped to the hard ranges of CONTRACT_CHANGES §1.2 (UX §5.9: out-of-range values are
- * clamped on save). "Not sure" (ftpMode 'auto') leaves profile.ftp null: the D1 provisional FTP applies.
+ * clamped on save). The FTP is not asked here (4.0.1) and keeps the value it has.
  * @param {ReturnType<typeof initialForm>} form
- * @param {{ nowYear?: number, now?: number, autoLapKm?: number }} [opts] autoLapKm: current ride.autoLapKm
+ * @param {{ nowYear?: number, autoLapKm?: number }} [opts] autoLapKm: current ride.autoLapKm
  * @returns {object}
  */
-export function profilePatch(form, { nowYear = new Date().getFullYear(), now = Date.now(), autoLapKm = 0 } = {}) {
+export function profilePatch(form, { nowYear = new Date().getFullYear(), autoLapKm = 0 } = {}) {
   const units = form?.units === 'imperial' ? 'imperial' : 'metric';
   const age = isNum(form?.age) ? clamp(Math.round(form.age), LIMITS.age.min, LIMITS.age.max) : null;
   const maxHr = form?.knowMaxHr && isNum(form.maxHr) ? clamp(Math.round(form.maxHr), LIMITS.maxHr.min, LIMITS.maxHr.max) : null;
-  const ftp = form?.ftpMode === 'know' && isNum(form.ftp) ? clamp(Math.round(form.ftp), LIMITS.ftp.min, LIMITS.ftp.max) : null;
   const weightKg = isNum(form?.weightKg) ? clamp(form.weightKg, LIMITS.weightKg.min, LIMITS.weightKg.max) : 75;
   return {
     units,
     ride: { autoLapKm: convertAutoLapKm(autoLapKm, units) },
-    profile: {
-      weightKg,
-      birthYear: age === null ? null : nowYear - age,
-      maxHr,
-      ftp,
-      ftpSource: ftp === null ? null : 'user',
-      ftpSetAt: ftp === null ? null : now,
-    },
+    profile: { weightKg, birthYear: age === null ? null : nowYear - age, maxHr },
   };
 }
 
 /**
- * Patch written when onboarding closes. profileSkipped is true unless step 2 was completed (UX §5.9: Skip and
- * "Try a demo ride" keep the defaults; the first summary then shows the profile nudge).
- * @param {{ profileDone: boolean, weeklyMinutes?: number|null }} s weeklyMinutes: the chosen goal (Later /
- *   Connect / demo on step 3), or null to keep the current one (Skip)
+ * Patch written when onboarding closes. profileSkipped is true unless step 2 was completed (UX §5.9: Skip keeps the
+ * defaults; the first summary then shows the profile nudge).
+ * @param {{ profileDone: boolean, weeklyMinutes?: number|null }} s weeklyMinutes: the chosen goal (Done on step 3), or
+ *   null to keep the current one (Skip)
  * @returns {object}
  */
-export function finishPatch({ profileDone, weeklyMinutes = null, noBike = false }) {
+export function finishPatch({ profileDone, weeklyMinutes = null }) {
   const patch = { onboarded: true, profileSkipped: !profileDone };
   if (isNum(weeklyMinutes)) patch.goals = { weeklyMinutes };
-  if (noBike) patch.activities = { bike: false };   // 2.3.1: "I don't have an exercise bike" (workouts only)
   return patch;
 }
 
@@ -123,9 +112,6 @@ function createOnboarding(ctx, resolve) {
   const st = { step: 1, profileDone: false, closing: false, guard: false, ignorePops: 0, popWaiter: null };
   const cleanups = [];
   const titleId = uid('onb-title');
-  const supported = (() => {
-    try { return BikeConnection.isSupported(); } catch { return false; }
-  })();
 
   const save = (patch) => Promise.resolve()
     .then(() => ctx.saveSettings(patch))
@@ -180,7 +166,7 @@ function createOnboarding(ctx, resolve) {
       content: [
         h('img', { class: 'onb__icon', src: 'assets/icons/icon-192.png', alt: '', width: '96', height: '96' }),
         title('app.name'),
-        h('p', { class: 'onb__lead' }, t('app.tagline')),
+        h('p', { class: 'onb__lead' }, t('onb.1.lead')),
         h('ul', { class: 'onb__points' }, points.map(([ic, key]) => h('li', { class: 'onb__point' }, icon(ic),
           h('span', null, t(key))))),
       ],
@@ -189,7 +175,6 @@ function createOnboarding(ctx, resolve) {
           ctx.feedback?.unlock?.();
           renderStep(2);
         }),
-        button('btn btn--ghost', t('onb.1.demo'), () => finish({ demo: true, route: '#/ride' }), 'play-circle'),
       ],
     };
   }
@@ -250,25 +235,11 @@ function createOnboarding(ctx, resolve) {
       maxField.focus();
     });
     syncAge(false);
-    // FTP
-    const ftpLabel = uid('onb-ftp');
-    const ftpField = numberField({ label: t('set.you.ftp'), value: form.ftp, limits: LIMITS.ftp, placeholder: '200',
-      onValid: (v) => { form.ftp = v; } });
-    const ftp = choiceGroup({ labelledBy: ftpLabel, value: form.ftpMode,
-      options: [
-        { value: 'know', title: t('onb.2.ftpKnow'), sub: t('onb.2.ftpKnowSub'), field: ftpField.el },
-        { value: 'auto', title: t('onb.2.ftpAuto'), sub: t('onb.2.ftpAutoSub') },
-      ],
-      onPick: (mode) => {
-        form.ftpMode = mode;
-        if (mode === 'know') ftpField.focus();
-      } });
     const next = button('btn btn--primary btn--xl', t('onb.2.continue'), async () => {
       if (next.classList.contains('is-busy')) return;
       weight.commit();
       syncAge(true);
       if (form.knowMaxHr) maxField.commit();
-      if (form.ftpMode === 'know') ftpField.commit();
       next.classList.add('is-busy');
       const ok = await save(profilePatch(form, { nowYear, autoLapKm: ctx.settings?.ride?.autoLapKm }));
       next.classList.remove('is-busy');
@@ -286,7 +257,6 @@ function createOnboarding(ctx, resolve) {
         h('div', { class: 'field' }, h('label', { class: 'field__label', for: ageId }, t('onb.2.age')),
           ageInput, ageErr.el, hint),
         maxField.el,
-        h('div', { class: 'field' }, h('span', { class: 'field__label', id: ftpLabel }, t('onb.2.ftp')), ftp.el),
       ],
       actions: [next],
       teardown: () => weight.destroy(),
@@ -336,25 +306,10 @@ function createOnboarding(ctx, resolve) {
       }));
       content.push(card);
     }
-    const actions = supported
-      ? [
-        h('p', { class: 'field__hint' }, t('bike.tip')),
-        button('btn btn--primary btn--xl', t('onb.3.connect'), () => {
-          // connectBike() first and synchronously: requestDevice() needs this tap's user activation
-          const p = ctx.connectBike();
-          p?.catch?.((err) => console.error('[onboarding] connect', err));
-          ctx.feedback?.unlock?.();
-          finish({ weekly: true, route: '#/ride' });
-        }, 'bluetooth'),
-        button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/today' })),
-        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/today' })),
-      ]
-      : [
-        h('p', { class: 'field__hint' }, t('onb.3.unsupported')),
-        button('btn btn--ghost', t('onb.1.demo'), () => finish({ weekly: true, demo: true, route: '#/ride' }), 'play-circle'),
-        button('btn btn--ghost', t('onb.3.later'), () => finish({ weekly: true, route: '#/today' })),
-        button('btn btn--text', t('nobike.onb'), () => finish({ weekly: true, noBike: true, route: '#/today' })),
-      ];
+    const actions = [button('btn btn--primary btn--xl', t('onb.3.done'), () => {
+      ctx.feedback?.unlock?.();
+      finish({ weekly: true, route: '#/today' });
+    })];
     return { content, actions, teardown: () => custom.destroy() };
   }
 
@@ -423,11 +378,10 @@ function createOnboarding(ctx, resolve) {
   cleanups.push(releaseFocus);
   renderStep(1);
 
-  async function finish({ weekly = false, demo = false, route = null, noBike = false }) {
+  async function finish({ weekly = false, route = null }) {
     if (st.closing) return;
     st.closing = true;
-    const saved = save(finishPatch({ profileDone: st.profileDone, weeklyMinutes: weekly ? form.weeklyMinutes : null,
-      noBike }));
+    const saved = save(finishPatch({ profileDone: st.profileDone, weeklyMinutes: weekly ? form.weeklyMinutes : null }));
     teardownStep();
     for (const fn of cleanups.splice(0).reverse()) {
       try { fn(); } catch (err) { console.error('[onboarding] cleanup', err); }
@@ -436,9 +390,6 @@ function createOnboarding(ctx, resolve) {
     await dropGuard();
     globalThis.removeEventListener('popstate', onPop);
     await saved;
-    if (demo) {
-      try { ctx.startDemo({ autoPedal: true }); } catch (err) { console.error('[onboarding] demo', err); }
-    }
     if (route && ctx.router?.current?.route !== route.replace(/^#\//, '')) ctx.router?.go?.(route);
     resolve();
   }

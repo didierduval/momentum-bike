@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.0.0';
+const VERSION = '4.0.1';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -254,6 +254,7 @@ const PRECACHE = [
   './js/machine/machine-recorder.js',
   './js/ui/machine-format.js',
   './js/ui/machine-run.js',
+  './js/ui/machine-tabs.js',        // 4.0.1 the bike is one of the Machines (D63)
   './js/ui/views/machine.js',
   './js/ui/views/machine-detail.js',
   './js/core/combo.js',

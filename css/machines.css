@@ -1,12 +1,21 @@
 /* ==========================================================================================================
    Machines (3.13, UX §7.69, ARCHITECTURE §10 D55): #/machine — a treadmill, a rowing machine or a cross-trainer.
-   The page borrows the outdoor page's layout (css/outdoor.css: the type buttons, the card and its rows, the live
-   hero, tiles and actions, the activity page). Its own: no tab bar, the machine's buttons and reading line, the Belt
-   control card (switch, top speed, safety line), the belt panel (speed and incline − / +, Start belt) and the big
-   Stop belt button, filled red and as wide as the screen so a thumb finds it mid-stride.
+   The page borrows the outdoor page's layout (css/outdoor.css: the card and its rows, the live hero, tiles and
+   actions, the activity page). Its own: the row of machines (4.0.1, D63; the Bike page has it too, ../js/ui/
+   machine-tabs.js, the sub-tabs of css/health.css), no tab bar during a session, the machine's buttons and reading
+   line, the Belt control card (switch, top speed, safety line), the belt panel (speed and incline − / +, Start belt)
+   and the big Stop belt button, filled red and as wide as the screen so a thumb finds it mid-stride.
    ========================================================================================================== */
 
-html[data-route="machine"] .tabbar { display: none; }
+html[data-route="machine"]:has(.mc--live) .tabbar { display: none; }
+
+/* 4.0.1 (D63): the machines' row stands under a top bar, not under a page's head; the session that waits for its ride
+   keeps the rider on the Bike page, so there is nothing to switch to. */
+.topbar + .subtabs { top: var(--topbar-h); padding-top: 4px; }
+.bikep:has(.combo-card[data-phase="part"]) .subtabs { display: none; }
+/* the Bike page's card stays at the foot of the first screen, whatever stands above it */
+.bikep { display: flex; flex-direction: column; }
+.bikep > .page__body.home { flex: 1 0 auto; width: 100%; min-height: 0; }
 
 /* Start page: the machine card's reading line and buttons, the Belt control card. */
 .mc-read { margin: 0; font-size: var(--fs-h3); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
