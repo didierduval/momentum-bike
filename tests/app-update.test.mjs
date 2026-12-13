@@ -29,6 +29,8 @@ test('the version row: Check for updates, Checking…, its answers, Update now (
   assert.deepEqual(at({ ready: false, check: 'latest' }).sub, { key: 'upd.latest', params: { v: '2.3.5' } });
   assert.equal(at({ ready: false, check: 'offline' }).sub.key, 'upd.offline');
   assert.equal(at({ ready: false, check: 'error' }).sub.key, 'upd.error');
+  assert.deepEqual(at({ ready: false, check: 'error' }).value, { text: '2.3.5' }, '4.3.2: no "Up to date" it does not know');
+  for (const check of ['idle', 'checking', 'latest', 'offline']) assert.equal(at({ ready: false, check }).value.key, 'set.app.version.upToDate');
   const ready = at({ ready: true, newVersion: '2.3.6' });
   assert.deepEqual(ready.action, { key: 'upd.now', params: { v: '2.3.6' }, disabled: false });
   assert.equal(ready.value.key, 'set.app.version.updateReady');
@@ -53,8 +55,10 @@ test('wiring: the button checks with reg.update() and updates the update message
   assert.match(check, /await reg\.update\(\);/);
   assert.match(check, /return offline\(\) \? 'offline' : 'error';/);
   assert.match(check, /onUpdateWaiting\(\);/);
+  assert.match(check, /return reg\.installing \|\| worker\?\.state === 'redundant' \? 'error' : 'latest';/, '4.3.2: refused is not the latest');
   assert.match(app, /if \(activityActive\(\) \|\| dead\) return false;/, 'applyUpdate refuses mid-activity');
   const settings = read('js/ui/views/settings.js');
+  assert.match(settings, /value: m\.value\.text \?\? t\(m\.value\.key, m\.value\.params\),/);
   assert.match(settings, /if \(ctx\.activity\?\.\(\) != null \|\| state\.updateCheck === 'checking'\) return;/);
   assert.match(settings, /ctx\.update\?\.apply\?\.\(\);/);
   assert.match(read('sw.js'), /if \(data === 'SKIP_WAITING' \|\| \(data && data\.type === 'SKIP_WAITING'\)\) self\.skipWaiting\(\);/);

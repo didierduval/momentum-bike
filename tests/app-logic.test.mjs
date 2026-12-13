@@ -516,6 +516,7 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
   const stores = new Map(cacheNames.map((name) => [name, new Map()]));
   const deleted = [];
   const fetched = [];
+  const waits = [];   // 4.3.2: the pauses before the install asks again (they pass at once here)
   let puts = 0;
   let open = 0;
   const waiting = [];
@@ -564,6 +565,8 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
     if (!online) throw new TypeError('Failed to fetch');
     await connection();
     const custom = serve ? serve(url) : undefined;
+    if (custom === null) { release(); throw new TypeError('Failed to fetch'); }   // 4.3.2: the connection is lost
+    if (typeof custom === 'number') return response('busy', { status: custom, drained: release });
     if (typeof custom === 'string') return response(custom, { drained: release });
     const rel = url.pathname.replace(/^\/app\//, '');
     return Object.hasOwn(files, rel) ? response(files[rel], { drained: release })
@@ -575,10 +578,11 @@ function loadSw({ files = {}, cacheNames = [], online = true, serve = null, fail
     skipWaiting() { self.skipped = (self.skipped ?? 0) + 1; },
     clients: { claim: async () => { self.claimed = true; } },
   };
-  const context = vm.createContext({ self, caches, fetch, Request: FakeRequest, URL, console: { warn() {}, log() {} } });
+  const pause = (fn, ms) => { waits.push(ms); setImmediate(fn); };
+  const context = vm.createContext({ self, caches, fetch, Request: FakeRequest, URL, setTimeout: pause, console: { warn() {}, log() {} } });
   vm.runInContext(SW_SOURCE, context, { filename: 'sw.js' });
   const get = (name) => vm.runInContext(name, context);
-  return { listeners, stores, deleted, fetched, self, get };
+  return { listeners, stores, deleted, fetched, waits, self, get };
 }
 
 /** Dispatch a fake event; resolves with what waitUntil / respondWith received. */
@@ -716,6 +720,43 @@ test('sw.js (4.3.1): an empty file with "200 OK" fails the install, so the versi
   }
   const none = PRECACHE.filter((p) => p !== './' && !readFileSync(join(ROOT, p.slice(2))).length);
   assert.deepEqual(none, [], 'no shell file is empty by itself, or no update would ever install');
+});
+
+test('sw.js (4.3.2): files that did not arrive whole are asked for again, those alone, each time at a URL of their own', async () => {
+  // what the first tries give: null = the connection is lost, a number = that status, '' = "200 OK" with nothing in it
+  const first = { 'js/core/food.js': [null], 'index.html': ['', null, ''], 'css/app.css': [503, ''], 'assets/icons/icon-192.png': [null] };
+  const left = structuredClone(first);
+  for (const sockets of [Infinity, 6]) {
+    const s = loadSw({ files: SHELL_FILES(), sockets, serve: (url) => left[url.pathname.slice('/app/'.length)]?.shift() });
+    assert.equal((await dispatch(s, 'install')).waited, 'ok');
+    assert.deepEqual(s.waits, [1000, 4000, 10_000]);
+    const asked = (rel) => s.fetched.filter((f) => new URL(f.url).pathname === `/app/${rel}`);
+    for (const [rel, bad] of Object.entries(first)) {
+      assert.deepEqual(asked(rel).map((f) => new URL(f.url).search),
+        ['', '&again=1', '&again=2', '&again=3'].slice(0, bad.length + 1).map((x) => `?v=${app.APP_VERSION}${x}`), rel);
+      assert.ok(asked(rel).every((f) => f.cache === 'reload'), rel);
+    }
+    assert.equal(s.fetched.length, PRECACHE.length + 7, 'the other files are asked for once');
+    const cache = s.stores.get(`momentum-shell-${app.APP_VERSION}`);
+    assert.equal(cache.size, PRECACHE.length);
+    assert.ok([...cache.keys()].every((k) => new URL(k).search === ''), 'stored under the plain URLs');
+    for (const rel of Object.keys(first)) assert.equal(cache.get(`https://example.test/app/${rel}`).body, `body of ./${rel}`);
+    Object.assign(left, structuredClone(first));
+  }
+  const well = loadSw({ files: SHELL_FILES() });
+  await dispatch(well, 'install');
+  assert.deepEqual(well.waits, [], 'nothing missing, nothing waited for');
+});
+
+test('sw.js (4.3.2): a file still missing after the third new try fails the install; the version that is there stays', async () => {
+  const old = 'momentum-shell-4.3.1';
+  for (const bad of [null, 404, '']) {
+    const s = loadSw({ files: SHELL_FILES(), cacheNames: [old], serve: (url) => (url.pathname === '/app/js/core/day.js' ? bad : undefined) });
+    const { waited } = await dispatch(s, 'install');
+    assert.equal(waited?.message, '[sw] app shell incomplete: ./js/core/day.js');
+    assert.equal(s.fetched.length, PRECACHE.length + 3);
+    assert.deepEqual([...s.stores.keys()], [old]);
+  }
 });
 
 test('sw.js (4.3.1): an empty file the page asks for is passed on, never kept', async () => {

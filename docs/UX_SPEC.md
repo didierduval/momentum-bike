@@ -2782,7 +2782,8 @@ and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
   ready." with action "Reload" (10 s). If ignored, the Settings hub shows the update banner and Help & about › Version
   reads "2.1.0 · Update ready" (§5.7). During a ride the offer
   waits until the ride is saved. Reload = `postMessage('SKIP_WAITING')` → page reloads once. The new version
-  downloads as `<file>?v=<version>` and is stored under the plain URL.
+  downloads as `<file>?v=<version>` and is stored under the plain URL. Files that did not arrive whole are asked for
+  again after 1, 4 and 10 s (4.3.2); one still missing then, and the version that is there stays until the next check.
 
 ### 5.11 Crash-recovery dialog (on launch with `kv 'activeRide'`)
 Not dismissible (`.sheet--recovery`, or a dialog with three stacked buttons):
@@ -8597,7 +8598,8 @@ made by a newer Momentum is kept in the tab and opens after the update ("Update 
 
 ### 9.34 Check for updates (2.3.5)
 Keys `upd.*`: the version row of Settings › Help & about gets a button. Check for updates (Checking… while it asks for
-a newer sw.js) → "You have the latest version (2.3.5)." · "You're offline…" · "Couldn't check…"; a newer version that
+a newer sw.js) → "You have the latest version (2.3.5)." · "You're offline…" · "Couldn't check…" (4.3.2: also when a newer
+version did not arrive complete; the value is the number alone then, without "Up to date"); a newer version that
 waits or arrives turns it into Update now (2.3.6), the update message's way (the new version takes over, the page
 reloads). During a ride or a workout the button is off and says "Finish the ride or workout first."
 
@@ -9840,6 +9842,8 @@ The words of §7.76. FR *tu*, DE *du*. The privacy text Android shows (`health_r
 | `height.note.health` | Your own heights also go to Health Connect (Settings › General), for the apps you allow there. Nobody else’s do. | Tes propres tailles vont aussi dans Santé Connect (Réglages › Général), pour les applis que tu y autorises. Jamais celles des autres. | Deine eigenen Größen gehen auch an Health Connect (Optionen › Allgemein), für die Apps, denen du es dort erlaubst. Die von anderen nie. |
 | `rel.r430.1` | In the Android app (1.6.0): Health Connect can also get what you drink and eat, and your own height goes both ways. If it is on already, tap “Also share” in Settings › General. | Dans l’appli Android (1.6.0) : Santé Connect peut aussi recevoir ce que tu bois et manges, et ta propre taille va dans les deux sens. S’il est déjà activé, touche « Partager aussi » dans Réglages › Général. | In der Android-App (1.6.0): Health Connect kann auch bekommen, was du trinkst und isst, und deine eigene Größe geht in beide Richtungen. Ist es schon an, tippe in Optionen › Allgemein auf „Auch teilen“. |
 | `rel.r431.1` | Safer updates: when a new version doesn’t arrive complete, Momentum keeps the one you have and tries again later. | Des mises à jour plus sûres : quand une nouvelle version n’arrive pas complète, Momentum garde la tienne et réessaie plus tard. | Sicherere Updates: Kommt eine neue Version nicht vollständig an, behält Momentum deine und versucht es später noch einmal. |
+| `rel.r432.1` | Updates on a weak connection: Momentum fetches a lost file again right away, instead of starting over later. | Mises à jour avec une connexion faible : Momentum redemande tout de suite un fichier perdu, au lieu de tout recommencer plus tard. | Updates bei schwacher Verbindung: Momentum holt eine verlorene Datei sofort noch einmal, statt später von vorn zu beginnen. |
+| `rel.r432.2` | “Check for updates” no longer says you have the latest version when a newer one didn’t arrive complete. | « Rechercher une mise à jour » ne dit plus que tu as la dernière version quand une plus récente n’est pas arrivée complète. | „Nach Updates suchen“ sagt nicht mehr, dass du die neueste Version hast, wenn eine neuere nicht vollständig angekommen ist. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

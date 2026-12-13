@@ -76,7 +76,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.3.1';
+export const APP_VERSION = '4.3.2';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -3935,7 +3935,8 @@ async function checkForUpdate() {
     update.version ??= await waitingVersion();
     return 'ready';
   }
-  return reg.installing ? 'error' : 'latest';
+  // 4.3.2: a newer version that did not arrive whole is refused (redundant); this one is not the latest then
+  return reg.installing || worker?.state === 'redundant' ? 'error' : 'latest';
 }
 
 /** Activate the waiting worker; the page reloads once it takes control. Never mid-activity. @returns {boolean} */
