@@ -165,9 +165,11 @@ const WAY = 2.35;
 const REST = 1.2;
 /** Limbs that turn less than this (units: the angle times the length) say too little: then the points' way counts. */
 const LITTLE = 12;
-/** A pose this far from the one at the far end (a share of the whole way) is another one, and once so much of the time out
- * there goes by in other ones, the movement has several parts. */
-const OTHER = 0.4;
+/** A pose this far from the one at the far end is another one (a share of the whole way, and at least so many units: a
+ * small movement in a shaky film trembles that much), and once so much of the time out there goes by in other ones, the
+ * movement has several parts. */
+const OTHER = 0.5;
+const APART = 30;
 const PARTLY = 0.3;
 
 /**
@@ -186,7 +188,7 @@ function paceOf(rep, apart) {
   const up = (q) => { const k = d.findIndex((v) => v >= q * top); return k < 1 ? 0 : k - (d[k] - q * top) / Math.max(1e-6, d[k] - d[k - 1]); };
   const down = (q) => { let k = rep.K; while (k > 0 && d[k] < q * top) k -= 1; return k >= rep.K ? rep.K : k + (d[k] - q * top) / Math.max(1e-6, d[k] - d[k + 1]); };
   const there = far(rep, d.indexOf(top)).slice(Math.ceil(up(0.8)), Math.floor(down(0.8)) + 1);
-  if (there.filter((v) => v > OTHER * top).length > PARTLY * there.length) return null;
+  if (there.filter((v) => v > Math.max(OTHER * top, APART)).length > PARTLY * there.length) return null;
   const sec = rep.ms / 1000 / rep.K;
   let out = WAY * (up(0.8) - up(0.2)) * sec;
   let back = WAY * (down(0.2) - down(0.8)) * sec;

@@ -184,6 +184,11 @@ test('a movement of several parts is one rep, all of it, and keeps the time of i
   // a burpee goes down, out, in and up: what lies between is no wait at the far end
   const t = understand(filmOf('burpee', { seed: 3 })).tempo;
   assert.ok(t.hold === 0 && Math.abs(t.down - 1) <= 0.2 && Math.abs(t.up - 2) <= 0.5, JSON.stringify(t));
+  // a small movement in a shaky film keeps its wait: trembling is no other pose
+  for (const id of ['superman', 'russian-twist']) {
+    const { tempo } = understand(filmOf(id, { seed: 5, noise: 1.2, depth: 4 }));
+    assert.ok(Math.abs(tempo.hold - exerciseById(id).tempo.hold) <= 0.5, `${id}: ${JSON.stringify(tempo)}`);
+  }
 });
 
 test('a hand that would dip into the floor between two poses lifts the body a little; the film is not refused', () => {
