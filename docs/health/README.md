@@ -128,7 +128,7 @@ while it is off. An app before 1.5.0 has the calendar only. Neither an event nor
 What the app says, when it rings and which page a tap opens is worked out in `js/ui/phone-reminders.js`, and nothing rings for
 what is done already. A tracker that wants a reminder adds it there, with the logs it follows, and passes `phone: { name, lead }`
 to the sheet (or puts `phoneSwitches()` into its own, as Fasting does): the app itself needs no change. The rules and the
-alarms: docs/ARCHITECTURE.md §10 D63 and §11.7.
+alarms: docs/ARCHITECTURE.md §10 D64 and §11.7.
 
 ## 8. Rules of the house
 

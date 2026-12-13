@@ -6577,7 +6577,7 @@ changes a ride in progress (they apply when the screen is next drawn).
   would break, Up next after its day, strength days after their week) until the app draws it again — dates in full,
   so they stay true. Android offers the widget's setup when it is placed and on a long press: it opens this sheet.
 
-### 7.73 The app reminds you itself, reads barcodes and takes photos (4.1, app 1.5.0, ARCHITECTURE §10 D63)
+### 7.74 The app reminds you itself, reads barcodes and takes photos (4.1, app 1.5.0, ARCHITECTURE §10 D64)
 
 4.0 left three things to the app's next version. Everything here needs the Android app 1.5.0; an older app works as it did.
 
@@ -9720,7 +9720,7 @@ Keys `scr.*` (§7.72: the ride screen's pages, the floating numbers, the notific
 
 ### 9.66 4.1: the app's own reminders, barcodes, photos
 Keys `trk.remind.*` (any tracker's reminders), `*.remind.lead.app` (the lead of each sheet in the app), `fast.remind.end` /
-`.start`, `food.scan.*` and `rel.r410.*` (§7.73). `supp.remind.sub` changes (it was "Through your calendar"). Gone:
+`.start`, `food.scan.*` and `rel.r410.*` (§7.74). `supp.remind.sub` changes (it was "Through your calendar"). Gone:
 `water.remind.note` and `fast.remind.app`, which promised the app's next version. FR *tu*, DE *du*.
 
 | Key | English | French | German |

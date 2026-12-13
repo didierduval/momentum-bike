@@ -82,7 +82,7 @@ js/core/food-{goal,list,search,off}.js  4.0: the day's calorie goal; the foods i
 js/core/growth-tables.js  4.0: the CDC growth curves, 2 to 20 years (data, docs/health/height.md)
 js/core/tracker-calendar.js, js/ui/tracker-reminders.js  4.0: a tracker's reminders as calendar events, one sheet for all;
                         4.1: in the Android app the switch for its own comes first
-js/ui/phone-reminders.js  4.1: the trackers' reminders the Android app posts itself: what each says and when (§10 D63)
+js/ui/phone-reminders.js  4.1: the trackers' reminders the Android app posts itself: what each says and when (§10 D64)
 js/core/feature-map.js  4.0: every place of the app, by group, with its address (pure, §10 D61)
 js/data/log-store.js    4.0: one health log's store and its cloud sync source (§10 D59)
 js/data/health-stores.js  4.0: ctx.health, all of them
@@ -1808,7 +1808,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   (js/core/ai-workout.js). Adults only, a monthly limit from our own estimate of the cost, no medical advice. On localhost
   `?ai=mock` answers without a key (dev/ai-mock.js, not in the released app's list). docs/health/coach.md: every
   decision, the terms and prices read, what is not checked yet.
-- **D63 The app reminds by itself, reads barcodes and takes photos (4.1, app 1.5.0).** Three things 4.0 needed and app 1.4.0
+- **D64 The app reminds by itself, reads barcodes and takes photos (4.1, app 1.5.0).** Three things 4.0 needed and app 1.4.0
   could not do (§11.6). Chrome keeps its way for each; an app before 1.5.0 keeps working as it did, as its hello lists none
   of the features `reminders`, `scan` and `camera`.
   **Reminders by name.** The app held one reminder, the workouts'. Now it keeps any number, each by the page's own name for it:
@@ -1842,7 +1842,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
 strap reconnect by themselves. Stage 2 (3.9.0, §11.5): a ride keeps recording with the screen off or the app in the
 background, with a live notification. Stage 4 (3.12.0, §11.7): Health Connect, floating numbers, a home-screen widget and
-reminders with the app closed. App 1.5.0 (4.1, D63): the trackers' reminders, barcodes and photos. Not yet: the Play Store,
+reminders with the app closed. App 1.5.0 (4.1, D64): the trackers' reminders, barcodes and photos. Not yet: the Play Store,
 iOS.
 
 ### 11.1 Shape
@@ -2056,7 +2056,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
-| Food, water and height with Health Connect (4.0) | no | gap | a browser has no way in; the app writes rides and weight today (§11.7). Left out of 1.5.0 (D63): water and food need new permissions, asked for again where Health Connect is on, and new words on its screen. An app version of its own, when the rider wants it |
+| Food, water and height with Health Connect (4.0) | no | gap | a browser has no way in; the app writes rides and weight today (§11.7). Left out of 1.5.0 (D64): water and food need new permissions, asked for again where Health Connect is on, and new words on its screen. An app version of its own, when the rider wants it |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
 
 ### 11.7 Phone extras (3.12.0)
@@ -2136,8 +2136,8 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   a new time or time zone set it again (`ReminderReceiver`). Changed days or time move it; no days turn it off. The
   notification permission is asked when it goes on (Android 13+); refused, a toast says so. A plan's day reminders
   stay with the calendar.
-- **The trackers' reminders, each by its name (1.5.0, 4.1, D63).** Water and Vitamins have one switch, "Remind me on this
-  phone", Fasting has two, for a fast's goal and for the next start (UX §7.73).
+- **The trackers' reminders, each by its name (1.5.0, 4.1, D64).** Water and Vitamins have one switch, "Remind me on this
+  phone", Fasting has two, for a fast's goal and for the next start (UX §7.74).
   `remind.put { name, on, ask, channel, title, text, hash, at, slots: [{ time, days, until, quiet }] }`
   keeps one whole, or takes it away (`on: false`, its notification too); the answer, also of `remind.list`, is
   `{ exact, notify, items: [{ name, next }] }`: what Android allows and the reminders that are on. `slots` ring on their
@@ -2159,7 +2159,7 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   not posted late.
   The workouts' reminder has no name; its storage, its alarm (request code 30, no data) and its notification are 1.4.0's.
   Delete all data stops every one.
-- **Barcodes (1.5.0, 4.1, D63).** `scan.code` → `{ code, loading }`: Google's code scanner (`play-services-code-scanner`) for
+- **Barcodes (1.5.0, 4.1, D64).** `scan.code` → `{ code, loading }`: Google's code scanner (`play-services-code-scanner`) for
   EAN-13, EAN-8 and UPC-A. The barcode sheet opens it at once, and again with its button; `code` null: the rider went
   back. Play services fetches the scanner once; until it is there the answer is `loading: true`, and the sheet says to type
   the number meanwhile. The picture is read on the phone, and Google gets neither it nor the number; its library does send

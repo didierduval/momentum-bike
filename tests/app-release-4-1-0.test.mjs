@@ -1,4 +1,4 @@
-// 4.1.0 with the Android app 1.5.0 (ARCHITECTURE §10 D63, §11.7; docs/health/README.md §7): the trackers' reminders the
+// 4.1.0 with the Android app 1.5.0 (ARCHITECTURE §10 D64, §11.7; docs/health/README.md §7): the trackers' reminders the
 // phone posts itself, each by its name — when they ring, when they are sent again, what an older app and a browser get —
 // the barcode scanner, a photo from the camera, and what the Kotlin side must keep so the workouts' reminder survives the
 // update. Invented data only. The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION and the APK's number (move
