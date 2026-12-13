@@ -1,6 +1,6 @@
 // The water tracker's sheets (4.0, docs/health/water.md): a drink (any amount, what it was, when; add, change, delete),
 // the settings (the goal worked out or the rider's own, the glass, two more quick amounts, workouts count or not) and
-// the reminders for a calendar. Amounts are typed in the rider's unit (js/ui/water-words.js).
+// the reminders, for a calendar or by the Android app itself. Amounts are typed in the rider's unit (js/ui/water-words.js).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -130,7 +130,7 @@ export function remindText(remind) {
 }
 const everyText = (min) => (min < 60 || min % 60 ? `${min} ${t('unit.min')}` : `${min / 60} ${t('unit.h')}`);
 
-/** The reminders: from, to and how often, as calendar events. @param {object} ctx */
+/** The reminders: from, to and how often, as calendar events or (4.1) by this phone. @param {object} ctx */
 export function openWaterReminders(ctx) {
   const draft = { ...(ctx.settings.health.water.remind ?? REMIND_START) };
   const time = (key, label) => {
@@ -146,9 +146,11 @@ export function openWaterReminders(ctx) {
   };
   const every = chipPick({ label: t('water.remind.every'), fk: 'water-every', value: draft.every,
     options: REMIND_EVERY.map((m) => ({ value: m, label: everyText(m) })), onPick: (v) => { draft.every = v; sheet.refresh(); } });
+  const keep = (remind) => ctx.saveSettings({ health: { water: { ...ctx.settings.health.water, remind } } });
   const sheet = openTrackerReminders(ctx, { title: t('water.remind.title'), lead: t('water.remind.lead'), hash: '#/water',
     event: t('water.remind.event'), file: t('water.remind.file'), slots: () => remindTimes(draft).map((x) => ({ time: x })),
     fields: [h('div', { class: 'weigh-sheet__when' }, time('from', t('water.remind.from')), time('to', t('water.remind.to'))), every.el],
-    sent: () => ctx.saveSettings({ health: { water: { ...ctx.settings.health.water, remind: { ...draft } } } }) });
+    sent: () => keep({ ...draft }),
+    phone: { name: 'water', lead: t('water.remind.lead.app'), keep: (on) => keep(on ? { ...draft } : null) } });
   return sheet.close;
 }

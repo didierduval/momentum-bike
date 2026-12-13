@@ -15,7 +15,7 @@ import { headButton } from '../page-head.js';
 import { bigRing, dayBars, dayName, logRow, note, of18, quickButton, quickRow, section } from '../tracker-parts.js';
 import { trackerView } from '../tracker-view.js';
 import { clockText, daysText, endFast, hoursClock, hoursText, momentText, openEndSheet, openFastSheet, openFastingSettings,
-  openSafetySheet, openStartSheet, pickPlan, planCards, planName, sentIsOld, sentText, spanText, startFast } from '../fasting-sheets.js';
+  openSafetySheet, openStartSheet, pickPlan, planCards, planName, remindText, spanText, startFast } from '../fasting-sheets.js';
 
 const HOUR = 3_600_000;
 const TICK_MS = 1000;
@@ -179,7 +179,7 @@ function settingsRows(ctx, plan) {
     row('fasting', t('fast.plan.title'), `${planName(plan)} · ${t('fast.plan.hours', { h: plan.hours, e: plan.eat })}`, 'fast-row-plan', open('plan')),
     row('food', t('fast.window'), t('fast.plan.eat', { from: clockText(plan.from), until: clockText(plan.until) }), 'fast-row-window', open('window')),
     row('calendar', t('fast.days'), daysText(s), 'fast-row-days', open('days')),
-    row('clock', t('fast.remind'), sentIsOld(s, plan) ? t('fast.remind.old') : sentText(s), 'fast-row-remind', open('remind')),
+    row('clock', t('fast.remind'), remindText(ctx, plan), 'fast-row-remind', open('remind')),
     row('info', t('fast.safe.title'), t('fast.safe.sub'), 'fast-row-safe', () => openSafetySheet(ctx))));
 }
 
@@ -219,7 +219,7 @@ export default trackerView({
   id: 'fasting',
   group: 'eat',
   title: () => t('today.feat.fasting'),
-  events: ['fasts', 'food'],
+  events: ['fasts', 'food', 'reminders'],
   cls: 'fasting fam-fasting',
   draw(view) {
     const { ctx, state } = view;

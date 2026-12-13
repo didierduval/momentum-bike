@@ -2,8 +2,9 @@
 // Health Connect when it is on and redraws the home-screen widget; a deleted one leaves Health Connect (one deleted on
 // another device too, when a sync takes it away: 3.13); a changed
 // goal, language, accent, widget choice or plan redraws the widget; changed reminder days or time move the phone's own reminders, when
-// they are on; 3.15 (app 1.4.0) cues, alerts and events buzz as the app's own vibration (feedback.js setBuzzer).
-// ctx.phone is what Settings and the Workout reminders sheet use; null in a browser.
+// they are on; 3.15 (app 1.4.0) cues, alerts and events buzz as the app's own vibration (feedback.js setBuzzer);
+// 4.1 (app 1.5.0) the trackers' own reminders follow their logs and settings (phone-reminders.js), and the app scans a
+// barcode and opens the camera for a photo. ctx.phone is what Settings and the sheets use; null in a browser.
 
 import { createHealth } from '../native/health.js';
 import { linkWeights } from '../native/health-weights.js';
@@ -97,23 +98,29 @@ export function startPhoneExtras(ctx, bridge) {
   };
 
   const ev = ctx.events;
+  const remindAgain = () => extras.reminders?.refresh();   // 4.1: what a tracker's reminder follows has changed
   ev.on('ride-saved', (p) => {
     drawWidget();
     toHealth(p?.ride);
+    remindAgain();   // a workout raises the day's water
   });
   ev.on('ride-updated', (p) => {
     drawWidget();
+    remindAgain();
     if (!p?.all) toHealth(p?.ride);   // renamed, notes, a cleaned heart rate: the new copy replaces the old one
     else if (p.reason === 'sync') goneFromHealth(p.ids);   // 3.13: deleted on another device
   });
   ev.on('ride-deleted', (p) => {
     drawWidget();
+    remindAgain();
     if (typeof p?.id === 'string') health.deleted(p.id);
   });
   ev.on('settings', () => {
     drawWidget();
     if (remindOn) syncReminders();
+    remindAgain();
   });
+  for (const log of ['water', 'supplements', 'doses', 'fasts']) ev.on(log, remindAgain);
   ev.on('library', drawWidget);   // 3.15: a plan changed, so may the widget's Up next
 
   health.check().then(() => weighIns?.pull());   // other apps' weigh-ins (a scale's) come into the log
@@ -125,9 +132,23 @@ export function startPhoneExtras(ctx, bridge) {
   // 3.15 (app 1.4.0): Android drops the page's own vibration when the phone has touch feedback off (the rider's
   // Pixel), so cues, alerts and events buzz as the app's own; a tap's stays the page's (feedback.js tapBuzz)
   phone.ready.then(() => { if (phone.has('vibrate')) setBuzzer((pattern) => phone.buzz(pattern)); });
+  // 4.1 (app 1.5.0): the trackers' reminders, each by its name; their code is only loaded where the app keeps them
+  phone.ready.then(async () => {
+    if (!phone.has('reminders') || !ctx.health) return;
+    const { linkReminders } = await import('./phone-reminders.js');
+    extras.reminders = linkReminders(ctx, phone);
+  }).catch((err) => console.warn('[phone] reminders not loaded', err));
 
-  return {
+  const extras = {
     health,
+    /** 4.1: the trackers' reminders this phone posts itself (linkReminders); null in an app before 1.5.0. */
+    reminders: null,
+    /** 4.1: Google's barcode scanner opens over the app (1.5.0 on, with Google Play services). */
+    canScan: () => phone.has('scan'),
+    /** @returns {Promise<{ code: string|null, loading: boolean }|null>} code null: gone back; null: it did not work */
+    scan: () => phone.scan(),
+    /** 4.1: a photo can be taken, not only chosen (app 1.5.0 on). */
+    canPhoto: () => phone.has('camera'),
     /** The app can post reminders itself (an app from before has no 'remind' feature). */
     canRemind: () => phone.has('remind'),
     /** 3.15 (D58): the app's widget shows the parts the rider chooses (app 1.4.0 on: 'widgetParts'). */
@@ -145,5 +166,12 @@ export function startPhoneExtras(ctx, bridge) {
         return s;
       });
     },
+    /** 4.1, Settings › Delete all data: the reminders this phone posts go with it, the workouts' and the trackers'. */
+    async stopReminders() {
+      if (remindOn) await phone.remind(reminderAlarm(null, false, t));
+      remindOn = false;
+      await extras.reminders?.clear();
+    },
   };
+  return extras;
 }

@@ -295,14 +295,18 @@ export function openSupplementsSettings(ctx) {
     h('div', { class: 'supp-switch' }, h('p', { class: 'field__label' }, t('supp.set.low')), low.el), daysField,
     h('div', { class: 'list' }, h('button', { class: 'list-row', type: 'button', dataset: { fk: 'supp-set-remind' }, onClick: () => openSupplementReminders(ctx) },
       icon('clock', 'list-row__ic'), h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, t('supp.remind.title')),
-        h('span', { class: 'list-row__sub' }, t('supp.remind.sub'))), icon('chevron-right', 'list-row__chev')))),
+        h('span', { class: 'list-row__sub' }, suppRemindText(ctx))), icon('chevron-right', 'list-row__chev')))),
   { title: t('supp.set.title') });
 }
 
-/** The reminders: an event per time of the list (its names stay out of the calendar). @param {object} ctx */
+/** The reminders row's value: at the list's times, or (4.1) that this phone does it. @param {object} ctx */
+export const suppRemindText = (ctx) => t(ctx.phone?.reminders?.on('supplements') ? 'trk.remind.here' : 'supp.remind.sub');
+
+/** The reminders: one per time of the list (its names stay out of the calendar and the notification). @param {object} ctx */
 export function openSupplementReminders(ctx) {
   return openTrackerReminders(ctx, { title: t('supp.remind.title'), lead: t('supp.remind.lead'), hash: '#/supplements', event: t('supp.remind.event'),
-    file: t('supp.remind.file'), empty: t('supp.remind.empty'), slots: () => reminderSlots(ctx.health.supplements.entries(), dayKey(Date.now())) }).close;
+    file: t('supp.remind.file'), empty: t('supp.remind.empty'), slots: () => reminderSlots(ctx.health.supplements.entries(), dayKey(Date.now())),
+    phone: { name: 'supplements', lead: t('supp.remind.lead.app') } }).close;
 }
 
 /** The links to EFSA's tables. */

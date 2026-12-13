@@ -36,8 +36,7 @@
     <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_HEIGHT" />
     <uses-permission android:name="android.permission.health.WRITE_HEIGHT" />
-    <!-- workout reminders that fire with the app closed: on time when Android allows exact alarms, and again after a
-         restart -->
+    <!-- reminders that fire with the app closed: on time when Android allows exact alarms, and again after a restart -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -150,7 +149,12 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_week" />
         </receiver>
-        <!-- workout reminders: the alarm, and setting it again after a restart, an update or a clock change -->
+        <!-- 1.5.0: the barcode scanner's screen (Scanner.kt): Play services fetches it with an app from the Play Store;
+             installed by hand, Scanner.kt asks for it the first time -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+        <!-- reminders: their alarms, and setting them again after a restart, an update or a clock change -->
         <receiver
             android:name=".ReminderReceiver"
             android:exported="false">

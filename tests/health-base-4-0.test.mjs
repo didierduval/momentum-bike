@@ -498,7 +498,7 @@ class El {
   all(tag) { return this.children.flatMap((c) => (c instanceof El ? [...(c.tag === tag ? [c] : []), ...c.all(tag)] : [])); }
 }
 
-test('photoButtons: a phone takes a photo or chooses one, a computer and the Android app only choose', () => {
+test('photoButtons: a phone and the Android app (1.5.0) take a photo or choose one, a computer and an older app only choose', () => {
   const before = { document: globalThis.document, matchMedia: globalThis.matchMedia };
   const build = (phone, ctx = {}) => {
     globalThis.document = { createElement: (tag) => new El(tag), createElementNS: (ns, tag) => new El(tag),
@@ -526,7 +526,9 @@ test('photoButtons: a phone takes a photo or chooses one, a computer and the And
     assert.equal(phone.buttons[0].textContent, 'Take a photo');
     phone.p.busy(true);
     assert.ok(phone.buttons.every((b) => b.disabled));
-    for (const { buttons, inputs } of [build(false), build(true, { native: {} })]) {
+    const app = build(true, { native: {}, phone: { canPhoto: () => true } });
+    assert.deepEqual(app.inputs.map((i) => i.attrs.capture ?? null), ['environment', null]);
+    for (const { buttons, inputs } of [build(false), build(true, { native: {} }), build(true, { native: {}, phone: { canPhoto: () => false } })]) {
       assert.deepEqual(buttons.map((b) => b.textContent), ['Add a photo']);
       assert.deepEqual(inputs.map((i) => i.attrs.capture ?? null), [null]);
     }

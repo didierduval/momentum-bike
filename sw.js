@@ -10,7 +10,7 @@
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.0.0';
+const VERSION = '4.1.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -64,6 +64,7 @@ const PRECACHE = [
   './js/native/pip.js',            // floating numbers in Android's picture-in-picture
   './js/native/health-weights.js', // the weight log and Health Connect (3.12)
   './js/ui/phone-extras.js',
+  './js/ui/phone-reminders.js',   // 4.1: the trackers' reminders the Android app posts itself
   './js/ble/base.js',
   './js/ble/bike.js',
   './js/ble/gatt-queue.js',

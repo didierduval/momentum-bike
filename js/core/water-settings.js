@@ -18,7 +18,7 @@ export const WATER_DEFAULTS = Object.freeze({
   glassMl: 250,     // what one tap on + adds (50–1500 ml)
   quickMl: null,    // the two other quick amounts [ml, ml]; null: a small glass and a bottle (js/ui/water-words.js)
   workouts: true,   // a day's workouts raise its goal
-  remind: null,     // the reminders sent to a calendar last: { from, to, every }; null: none yet
+  remind: null,     // the reminders handed to a calendar last, or (4.1) kept by the phone: { from, to, every }; null: none
 });
 
 function remindOf(v) {

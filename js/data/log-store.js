@@ -124,6 +124,8 @@ export function createLogStore(spec, { kv, emit = () => {}, now = Date.now } = {
     get: () => rec,
     /** The entries, oldest first (frozen). */
     entries: () => rec.entries,
+    /** 4.1: whether these are the stored entries: false before load(), and when they could not be read. */
+    loaded: () => isRead,
     /** One entry, or null. @param {string} id */
     find,
     /** Read the stored record (at start-up, after a restore or Delete all). */

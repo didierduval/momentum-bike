@@ -1,9 +1,11 @@
-// The Android app's home-screen widget and its workout reminders, web half (ARCHITECTURE §11.7). The widget shows this
+// The Android app's home-screen widget and its reminders, web half (ARCHITECTURE §11.7). The widget shows this
 // week's minutes against the weekly goal — the Train page's own numbers (weekProgress), sent to the app whenever they
 // may change — and a Start ride button; from 3.15 (D58) the parts the rider chose (Settings › General › Home-screen
 // widget): the week, strength days, the streak, the next planned workout, the last activity and Start. The reminders are Settings › Goals › Workout reminders: Chrome hands them to a
 // calendar (js/core/calendar.js); the app can also post them itself, with the app closed, on the same days and at the
-// same time. Pure payload builders first; createPhone() talks to the app (a no-op in a browser or an older app).
+// same time. 4.1 (app 1.5.0): the trackers' reminders too, each by its name (js/ui/phone-reminders.js says what they are),
+// and the barcode scanner. Pure payload builders first; createPhone() talks to the app (a no-op in a browser or an
+// older app).
 
 import { streak, weekProgress } from '../ride/insights.js';
 import { validateReminders } from '../core/settings.js';
@@ -86,6 +88,8 @@ export function reminderAlarm(reminders, on, t, words = '') {
  * @param {{ call: Function, ready: Promise<object> }|null} bridge
  * @returns {{ ready: Promise<void>, has: (feature: string) => boolean, widget: (week: object) => Promise<any>,
  *   remindState: () => Promise<object|null>, remind: (alarm: object) => Promise<object|null>,
+ *   reminders: () => Promise<object|null>, putReminder: (reminder: object) => Promise<object|null>,
+ *   exactTimes: () => Promise<any>, scan: () => Promise<{ code: string|null, loading: boolean }|null>,
  *   buzz: (pattern: number[]) => Promise<any> }}
  */
 export function createPhone(bridge) {
@@ -116,6 +120,34 @@ export function createPhone(bridge) {
       await ready;
       if (!features.has('remind')) return null;
       return bridge.call('remind.set', alarm).catch(quiet('remind.set'));
+    },
+    /** 4.1 (app 1.5.0): the reminders it keeps by name: { exact, notify, items: [{ name, next }] }. */
+    async reminders() {
+      await ready;
+      if (!features.has('reminders')) return null;
+      return bridge.call('remind.list').catch(quiet('remind.list'));
+    },
+    /**
+     * Keep one reminder by its name, whole, or take it away (`on: false`). @returns reminders()'s answer, null: not done
+     * @param {{ name: string, on: boolean, ask?: boolean, channel?: string, title?: string, text?: string, hash?: string,
+     *   at?: number|null, slots?: { time: string, days: string[], until: string|null, quiet: number }[] }} reminder
+     */
+    async putReminder(reminder) {
+      await ready;
+      if (!features.has('reminders')) return null;
+      return bridge.call('remind.put', reminder).catch(quiet('remind.put'));
+    },
+    /** Android's page where the rider lets Momentum's reminders come to the minute. */
+    async exactTimes() {
+      await ready;
+      if (!features.has('reminders')) return null;
+      return bridge.call('remind.exact').catch(quiet('remind.exact'));
+    },
+    /** 4.1 (app 1.5.0): Google's barcode scanner over the app. code null: the rider went back; null: it did not work. */
+    async scan() {
+      await ready;
+      if (!features.has('scan')) return null;
+      return bridge.call('scan.code').catch(quiet('scan.code'));
     },
     /**
      * 3.15 (app 1.4.0): buzz as the app's own vibration (app.vibrate), which Android counts as a notification's, not

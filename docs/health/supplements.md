@@ -14,7 +14,7 @@ What is due today, what you took, how regular you are and when a pack runs out. 
 - **Put aside**: off the list, its history stays. **Delete** removes it and its days.
 - **Good to know**: EFSA's reference intakes and upper levels with links; a calm note when your list passes a level.
 - **Read the label** fills in the form from a photo, only while the AI is set up.
-- **Reminders** through your calendar, at each time of your list.
+- **Reminders** at each time of your list: by the Android app itself (1.5.0), or through your calendar.
 
 ## How to reach it
 
@@ -45,8 +45,9 @@ What is due today, what you took, how regular you are and when a pack runs out. 
    others the level includes food, which Momentum does not add here: a note can come late, never too early.
    Niacin is left out: its two forms have very different levels and names rarely say which.
 9. **Under 18 there are no numbers**, only "ask a doctor or pharmacist". Creatine and protein are not suggested.
-10. **The calendar event does not name what you take.** Calendars are shared and show on a locked screen. As the events
-    all say the same, a time that another event already covers gets no second one.
+10. **A reminder does not name what you take**, in the calendar and in the app's notification. Calendars are shared, and both
+    show on a locked screen. As they all say the same, a time that another one already covers gets no second one. The app's
+    own (1.5.0) are quiet at a time when everything is taken or skipped; a calendar cannot know that.
 11. **An exact time on a new supplement takes the place of the form's own "Morning"**, unless you chose a part yourself.
 12. **The tile's check never takes the wrong dose.** It takes the latest dose whose time has come; a missed one before it
     stays missed, so one tap cannot double. A day's first dose can be taken up to 3 hours early, the next one an hour
@@ -100,7 +101,7 @@ Read on 12 December 2026, in the documents themselves.
 
 ## Left for later
 
-- Reminders of the phone app itself, with "Taken" in the notification.
+- "Taken" in the app's notification itself, without opening the page.
 - Every other day, or three weeks on and one off.
 - The nutrients of a multivitamin, read from its label.
 - Adding what food brings.

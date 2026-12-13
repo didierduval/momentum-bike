@@ -1,6 +1,7 @@
 // A packaged food by its barcode (4.0, docs/health/food.md): read by the camera where the browser can (Chrome on
-// Android), else typed in. Looked up in the rider's own foods, then in what was found before, then in Open Food Facts;
-// a food nobody knows becomes an own food with that barcode. The picture never leaves the phone and is not kept.
+// Android), by Google's scanner over the Android app (4.1, app 1.5.0: ctx.phone.scan), else typed in. Looked up in the
+// rider's own foods, then in what was found before, then in Open Food Facts; a food nobody knows becomes an own food with
+// that barcode. The picture never leaves the phone and is not kept.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -18,7 +19,7 @@ const LOOK_MS = 250;
 /** The thin lines need a sharp picture: at the size a camera gives unasked (640 × 480) a barcode a hand away is a blur. */
 const CAMERA = Object.freeze({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
 
-/** Whether a barcode can be read from the camera here: the browser has a reader, and the Android app gives no page the camera. @param {object} ctx */
+/** Whether the page itself can read a barcode: the browser has a reader, and the Android app gives no page the camera. @param {object} ctx */
 export const canScan = (ctx) => !ctx.native && typeof globalThis.BarcodeDetector === 'function'
   && typeof globalThis.navigator?.mediaDevices?.getUserMedia === 'function';
 
@@ -122,17 +123,39 @@ export function openScanSheet(ctx, { onFood, back = null }) {
       say(t('food.scan.noCamera'));
     }
   };
+  // 4.1, the Android app: Google's scanner opens over the sheet at once, and again with the button; the number is typed
+  // when the rider goes back, when it does not work, and while the phone still fetches it (once)
+  let scanning = false;
+  const scanHere = async () => {
+    if (busy || scanning) return;
+    scanning = true;
+    err.show(null);
+    say('');
+    const seen = await ctx.phone.scan();
+    scanning = false;
+    if (stop.signal.aborted) return;
+    const code = barcodeOf(seen?.code ?? '');
+    if (code) look(code);
+    else if (seen?.code) err.show('food.scan.bad');
+    else if (!seen) say(t('food.scan.noCamera'));
+    else if (seen.loading) say(t('food.scan.loading'));
+  };
+  const app = ctx.phone?.canScan?.() === true;
+  const again = app ? h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'scan-again' }, onClick: scanHere },
+    icon('camera'), h('span', null, t('food.scan.open'))) : null;
   const scans = canScan(ctx);
   const find = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'scan-look' }, onClick: typed }, icon('search'),
     h('span', null, t('food.scan.look')));
-  const close = foodSheet(ctx, h('div', { class: 'food-form fam-food' }, box,
-    h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, t('food.scan.number')), input), err.el, status, unknown, offCredit()),
-  { title: t('food.scan'), initialFocus: scans ? find : input,   // the keyboard would cover the camera's picture
+  const close = foodSheet(ctx, h('div', { class: 'food-form fam-food' }, box, again,
+    h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, t('food.scan.number')), input), err.el, status, unknown, offCredit(),
+    app && h('p', { class: 'food-credit' }, t('food.scan.google'))),   // Google asks that people are told (docs/health/food.md)
+  { title: t('food.scan'), initialFocus: again ?? (scans ? find : input),   // the keyboard would cover the camera's picture
     onClose: () => {
       stop.abort();
       off();
     },
     actions: find }, back);
   if (scans) camera();
+  else if (app) scanHere();
   return close;
 }

@@ -9,8 +9,9 @@ reminders with the app closed (§11.7); (1.3.1) Android's font size zooms the wh
 like Chrome's zoom, and a change applies at once (§11.1); (1.4.0, web 3.15.0) the home-screen widget shows the parts
 you choose, as many as its size fits at your font size, and a touch and hold opens its settings (§11.7); a ride's
 alerts also reach the notification while Momentum is off screen (§11.5); cues, alerts and events vibrate as the app's
-own buzz, also with the phone's touch feedback off (§11.6). How it works:
-docs/ARCHITECTURE.md §11 and §12.
+own buzz, also with the phone's touch feedback off (§11.6); (1.5.0, web 4.1.0) reminders to drink, for vitamins and for
+fasting with the app closed, Google's barcode scanner and the camera for a photo, both without a camera permission
+(§11.3, §11.7). How it works: docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
 
@@ -19,6 +20,7 @@ JDK 17 and the Android SDK (`local.properties`: `sdk.dir=…`). In this folder:
 ```
 gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk (opens the PC's dev server, http://localhost:5173/?sw=1, from its icon too)
+gradlew testDebugUnitTest   # when a reminder rings next (RemindTimes.kt), without a phone
 ```
 
 Every build is signed with the key in `~/.momentum-android/` (`momentum-release.jks` and `signing.properties`). Keep a

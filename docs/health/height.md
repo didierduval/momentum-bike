@@ -92,4 +92,5 @@ the CDC's printed curves is 0.002 cm for height and 0.003 for BMI.
 - Curves from birth to 2 years (length lying down, head size). Heights before 2 are kept and listed, without curves.
 - A BMI for family members: the weight log is the rider's own.
 - Sharing a growth chart as a picture or a PDF for the doctor.
-- Being reminded by the app itself: today your calendar does it.
+- Being reminded by the app itself: today your calendar does it. From 1.5.0 the app keeps reminders by name, so it only needs its
+  rule in `js/ui/phone-reminders.js` (README §7).

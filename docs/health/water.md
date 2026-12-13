@@ -11,7 +11,8 @@ What you drank today against a goal that fits you, one tap per glass.
 - **Your days**: bars for the last 7 or 30 days with the goal as a line, the average, your streak, the days at your goal.
 - **Your goal**: in plain words where the number comes from, with the source.
 - **Settings**: your own goal or the one worked out, your glass, the two other amounts, workouts on or off.
-- **Reminders** through your calendar: from, to and how often.
+- **Reminders**: from, to and how often. The Android app (1.5.0) reminds you itself and is quiet once the goal is reached;
+  in Chrome they go through your calendar.
 
 ## How to reach it
 
@@ -49,8 +50,10 @@ What you drank today against a goal that fits you, one tap per glass.
 8. **Drinks do not go into Food.** Juice, milk and soft drinks have calories, but a link would need a portion and a food
    per drink and could count twice. Left out on purpose.
 9. **Ounces start with round ounces** (8, 6, 16 fl oz), not with converted millilitres.
-10. **Reminders are calendar events**: one file holds all times; Google Calendar takes one event per link, so there is a
-    button per time. The sheet says that the phone app's own reminders come with its next version.
+10. **Reminders come from the app itself, or from a calendar.** In the Android app (1.5.0) one switch: quiet from the day's
+    goal until midnight, unless a workout raises it. The switch belongs to the phone; off also clears the times, so the page
+    says "Off". In Chrome, which cannot remind when it is closed, they are calendar events: one file holds all times;
+    Google Calendar takes one event per link, so there is a button per time.
 11. **A goal is reached within 20 ml.** *Why*: amounts in ounces are rounded, so 64 of 64 oz could miss it by a few ml.
     The ring, the bars, the streak, the week in Progress and the coach all use this one rule.
 12. **A drink cannot be logged for a day to come.** Add one to an earlier day as often as you like.
@@ -77,10 +80,10 @@ Read on 12 December 2026.
   `js/ui/water-words.js` (amounts in words), `js/ui/tiles/water-tile.js`, `css/water.css`.
 - Entry: `{ id, at, ml, drink }`. Settings: `{ goalMl, glassMl, quickMl, workouts, remind }`.
 - `waterGoal(settings, { now, sec })`: give `now`, or a minor gets an adult's goal; `sec` is the day's workout time.
-- `js/ui/tracker-reminders.js` with `js/core/tracker-calendar.js` is the reminder sheet for any tracker.
+- `js/ui/tracker-reminders.js` with `js/core/tracker-calendar.js` is the reminder sheet for any tracker;
+  `js/ui/phone-reminders.js` says when the app rings.
 
 ## Left for later
 
-- Reminders of the phone app itself, which could stay quiet once the goal is reached.
 - A warm-day extra from the weather.
 - A goal per day in the history (decision 6).

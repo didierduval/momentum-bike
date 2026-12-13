@@ -15,7 +15,7 @@ you eat again; Momentum shows the time, the goal and what you did before.
   and the longest. Every fast can be changed or deleted; a past one can be added.
 - **What usually happens**: the hours of a fast in three or four steps, only what the sources below support.
 - **Your days**: every day, or the days you choose.
-- **Reminders** as calendar events: the fast starts, you can eat again.
+- **Reminders**: a fast reaches its goal, the next one starts. By the Android app itself (1.5.0), or as calendar events.
 - **Good to know**: who should not fast, and when to stop.
 
 ## How to reach it
@@ -32,7 +32,8 @@ Links: `#/fasting`, `?start=1` (start sheet), `?end=1` (end sheet), `?add=1` (a 
 ## Files and data
 
 `js/core/fasting.js` (rules), `js/core/fasting-settings.js`, `js/ui/fasting-sheets.js` (words, actions, sheets),
-`js/ui/views/fasting.js`, `js/ui/tiles/fasting-tile.js`, `css/fasting.css`, `tests/fasting-4-0.test.mjs`.
+`js/ui/views/fasting.js`, `js/ui/tiles/fasting-tile.js`, `css/fasting.css`, `tests/fasting-4-0.test.mjs`. When the app
+reminds: `js/ui/phone-reminders.js`.
 
 - A fast in `ctx.health.fasts`: `{ id, at, end, goalH }` — start and end in ms (`end: null` while it runs), the goal in hours.
 - `settings.health.fasting`: `{ plan, ownHours, eatUntil, days, noted, sent }`. `noted`: the safety notes were read;
@@ -75,9 +76,12 @@ Links: `#/fasting`, `?start=1` (start sheet), `?end=1` (end sheet), `?add=1` (a 
     it waits in the list for its end, and it never makes "already running" or "forgotten" show up later.
 16. **The steps of a fast never go beyond your goal.** Why: showing "18 h" to someone on 14:10 is a push to go on.
 17. **Nothing about autophagy, "detox", hormones or longer life.** The evidence is mostly from animals or too thin.
-18. **Reminders are calendar events**: one Google link each, or both in one .ics file. After a change of times, a line says
-    that the calendar still has the old ones (Momentum cannot change them).
-19. **One quiet message at the goal**, only while the Fasting page is open. No sound, no vibration.
+18. **Reminders come from the app itself, or from a calendar.** The app (1.5.0) has a switch for each. The one for the goal
+    follows the fast that runs, so it comes when that one reaches its goal, not at the plan's usual hour; the one for the next
+    start is quiet while a fast runs. In a calendar: one Google link each, or both in one .ics file. After a change of times, a
+    line says that the calendar still has the old ones (Momentum cannot change them).
+19. **One quiet message at the goal**, only while the Fasting page is open. No sound, no vibration. With the page closed the
+    app's reminder says it, if it is on.
 20. **The big button takes one tap**: a double tap does not start a fast and end it again.
 
 ## Sources
@@ -98,5 +102,4 @@ hours on, 5 kcal, 12:12 as "a night". No doctor has checked these texts.
 
 ## Later
 
-- Reminders of the Android app itself (its next version), and the goal's message while the page is closed.
 - Keeping the plan of earlier days, so that a changed plan does not judge them anew.
