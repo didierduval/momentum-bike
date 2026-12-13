@@ -54,6 +54,7 @@ class MainActivity : Activity() {
     private lateinit var bridge: NativeBridge
     private var offline: View? = null
     private var mainFrameFailed = false
+    private var pageThere = false                                        // the page has loaded: a route can be set by its hash
     private var barColor = Color.parseColor("#0A0C10")
     private var fullView: View? = null                                   // the page in full screen (onShowCustomView)
     private var fullDone: WebChromeClient.CustomViewCallback? = null
@@ -74,7 +75,9 @@ class MainActivity : Activity() {
         bridge.attach(webView)
         watchBack()
         applyPageZoom()   // before the first page, so it is laid out at its zoom straight away
-        webView.loadUrl(startUrl(intent))
+        // A saved state: Android had ended the app in the background and starts it over, with the intent that first opened
+        // it. That one was answered then (a reminder tapped hours ago, say); a new tap comes to onNewIntent right after.
+        webView.loadUrl(startUrl(if (savedInstanceState == null) intent else null))
     }
 
     /**
@@ -99,8 +102,9 @@ class MainActivity : Activity() {
         if (route != null) {
             // the Start ride shortcut, the widget's Start ride or its setup, a reminder's page (§11.7) while the app runs:
             // the page goes there by its hash, never a page load, which would stop a ride or workout that is live (it
-            // stays pinned)
-            webView.evaluateJavascript("location.hash = ${JSONObject.quote(route)}", null)
+            // stays pinned). Started over for this very tap (onCreate), there is no page yet to take the hash: it loads there
+            if (pageThere) webView.evaluateJavascript("location.hash = ${JSONObject.quote(route)}", null)
+            else webView.loadUrl(BuildConfig.HOME_URL.substringBefore('#') + route)
             return
         }
         val url = intent.dataString
@@ -194,12 +198,15 @@ class MainActivity : Activity() {
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
-            if (!mainFrameFailed) hideOffline()
+            if (mainFrameFailed) return
+            pageThere = true
+            hideOffline()
         }
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (!request.isForMainFrame) return
             mainFrameFailed = true
+            pageThere = false
             showOffline()
         }
 

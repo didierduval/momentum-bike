@@ -57,7 +57,7 @@ test('1.3.1: the zoom rule, its limits and the documented examples', () => {
 test('1.3.1: MainActivity zooms the page by the font size, at start and on every change, never by text zoom', () => {
   const main = read(`${KT}/MainActivity.kt`);
   assert.match(main, /^\s+textZoom = 100$/m, 'WebView\'s text zoom stays off');
-  assert.match(main, /applyPageZoom\(\)[^\n]*\n\s+webView\.loadUrl\(startUrl\(intent\)\)/, 'zoomed before the first page');
+  assert.match(main, /applyPageZoom\(\)[^\n]*\n(?:\s+\/\/[^\n]*\n)*\s+webView\.loadUrl\(startUrl\(/, 'zoomed before the first page');
   assert.match(main, /override fun onConfigurationChanged\(newConfig: Configuration\) \{[^}]*applyPageZoom\(\)/);
   assert.match(main, /PageZoom\.zoom\(fontScale, w, h\)/);
   assert.match(main, /webView\.setInitialScale\(percent\)/);

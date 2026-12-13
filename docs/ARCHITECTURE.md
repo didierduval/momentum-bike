@@ -2167,7 +2167,10 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   a channel of its own, `reminder-<name>`, named in the app's language, so Android's settings can silence one; and one
   notification, the newest. It says no more than that it is time: no name of a supplement on the lock screen. A tap
   opens the page it came with (`hash`, checked against Momentum's routes) as the widget does, by the hash when the app is
-  open, so a live ride goes on.
+  open, so a live ride goes on (the ride's own guard asks, as for Back). When Android had ended the app in the background but
+  kept its place among the recent apps, it starts over with its first intent and the tap follows before the page is there:
+  then the page loads at the tapped address, and the first intent is not answered a second time (`MainActivity`, `pageThere`;
+  1.5.0, also for Start ride and the widget's setup, which opened Today then).
   `RemindTimes.next` finds the next moment (14 days ahead, on the phone's clock; an hour the clocks skip moves on).
   **On time**: with exact alarms allowed, one alarm. Without, two: `setWindow` within 10 minutes, which Android holds back
   while the phone lies still (Doze), and `setAndAllowWhileIdle`, which comes then too. The moment they stand for is kept, the
@@ -2181,7 +2184,8 @@ none of them, and the page then offers nothing of this. Tests: tests/native-phon
   Delete all data stops every one.
 - **Barcodes (1.5.0, 4.1, D64).** `scan.code` → `{ code, loading }`: Google's code scanner (`play-services-code-scanner`) for
   EAN-13, EAN-8 and UPC-A. The barcode sheet opens it at once, and again with its button; `code` null: the rider went
-  back. Play services fetches the scanner once; until it is there the answer is `loading: true`, and the sheet says to type
+  back (Android's Back reaches the app as the library's error `INTERNAL`, 13; a camera that does not work has its own
+  numbers). Play services fetches the scanner once; until it is there the answer is `loading: true`, and the sheet says to type
   the number meanwhile. The picture is read on the phone, and Google gets neither it nor the number; its library does send
   usage data (docs/health/food.md), which the sheet says, as Google's terms ask.
 

@@ -12,6 +12,7 @@ import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -48,7 +49,15 @@ class Scanner(private val activity: MainActivity) {
         scanner.startScan()
             .addOnSuccessListener { answer(call, it.rawValue) }
             .addOnCanceledListener { answer(call, null) }
-            .addOnFailureListener { failed(call, it) }
+            .addOnFailureListener {
+                when ((it as? MlKitException)?.errorCode) {
+                    // Android's Back ends Google's screen without a word, and its library then gives its default error;
+                    // a camera or a scanner that does not work has numbers of its own (202 to 207)
+                    MlKitException.INTERNAL -> answer(call, null)
+                    MlKitException.CODE_SCANNER_UNAVAILABLE -> answer(call, null, true)   // Play services still fetches it
+                    else -> failed(call, it)
+                }
+            }
     }
 
     private fun answer(call: Call, code: String?, loading: Boolean = false) =

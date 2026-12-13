@@ -301,6 +301,24 @@ test('Kotlin: a photo needs no camera permission as long as the manifest does no
   assert.match(read(`${KOTLIN}Platform.kt`), /if \(\(file\.name == photo\.lastPathSegment\) != taken\) file\.delete\(\)/);
 });
 
+test('Kotlin: a tap finds its page also when Android had ended the app in the background', () => {
+  // found on the phone: Android starts the app over with its first intent, and the tap (a reminder, Start ride) comes before
+  // the page does, so a hash set then went down with the blank page, and an old tap came back when the app was opened later
+  const main = read(`${KOTLIN}MainActivity.kt`);
+  assert.match(main, /startUrl\(if \(savedInstanceState == null\) intent else null\)/, 'started over: not the first tap again');
+  assert.match(main, /if \(pageThere\) webView\.evaluateJavascript\([^\n]+\n\s+else webView\.loadUrl\(BuildConfig\.HOME_URL\.substringBefore\('#'\) \+ route\)/,
+    'no page yet: it loads at the tapped address');
+  assert.match(main, /if \(mainFrameFailed\) return\n\s+pageThere = true/, 'the page is there once it has loaded');
+});
+
+test('Kotlin: Back out of Google’s scanner is no broken camera', () => {
+  // found on the phone: its library gives INTERNAL when its screen ends without an answer, and other numbers for real trouble
+  const kt = read(`${KOTLIN}Scanner.kt`);
+  assert.match(kt, /MlKitException\.INTERNAL -> answer\(call, null\)/, 'went back: the sheet says nothing');
+  assert.match(kt, /MlKitException\.CODE_SCANNER_UNAVAILABLE -> answer\(call, null, true\)/, 'still being fetched: it says so');
+  assert.match(kt, /else -> failed\(call, it\)/, 'anything else: "The camera is not available"');
+});
+
 // ---- the release ---------------------------------------------------------------------------------------------------------
 
 test('4.1.0: the newest release, its lines, the new file offline, and the app’s number', () => {
