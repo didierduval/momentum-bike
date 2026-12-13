@@ -1943,10 +1943,11 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   estimate and sets that end on their own. The page calls it There, Hold and Back: which way is down depends on the movement.
   A movement of several parts (a burpee: down, out, in, up) has no one far end to wait at: it keeps the time its parts have.
   **Who decides what.** Measured: the movement, its pace, reps or seconds, each side. From the nearest exercise, when it is
-  really alike (the joints 10 cm apart or less on average): movement, areas, dose, equipment, tips. When it is not: movement,
-  areas and dose only, marked as not the same. What the rider chose already is never overwritten, the name is always typed
-  or the AI's, and only Save stores anything. Right and left in turn are one loop with both sides; one side alone is an
-  exercise for each side, drawn from the side that works.
+  really alike (the joints 10 cm apart or less on average): name, movement, areas, dose, equipment, tips. When it is not:
+  movement, areas and dose only, marked as not the same, and the movement's word as a name. What the rider chose already is
+  never overwritten, and only Save stores anything. The name gets a number ("Push-up 2"), because the app has that exercise
+  already. *Else*: the same name twice in every list, or an empty field the rider has to fill before they can save. Right and
+  left in turn are one loop with both sides; one side alone is an exercise for each side, drawn from the side that works.
   **The app copies, it does not judge.** It never says whether a movement is done well or is safe; the page says that too.
   **The body tracker is Google's** MediaPipe Pose Landmarker, the only code in the app that others wrote; the rider said yes
   to it on 13 December 2026. It finds 33 points of a body in each picture, on the device. *Else*: one of our own is out of

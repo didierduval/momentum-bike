@@ -10,8 +10,8 @@ import { STRINGS, t } from '../js/ui/strings.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
-import { PATTERNS, exerciseById, validateOwnExercise } from '../js/core/exercises.js';
-import { PACE, equipChoiceOf, exerciseFromForm, filmedForm, formOf, LOOKS_LIKE, paceStep } from '../js/ui/my-exercise-sheet.js';
+import { CATALOGUE, PATTERNS, exerciseById, validateOwnExercise } from '../js/core/exercises.js';
+import { PACE, equipChoiceOf, exerciseFromForm, filmedForm, formOf, LOOKS_LIKE, MYEX_LIMITS, namesake, paceStep } from '../js/ui/my-exercise-sheet.js';
 import { madeUpFilm } from '../js/ui/film-sheet.js';
 import { FilmError, paceFor, pacer, READ, smallSize } from '../js/film/camera.js';
 import { understand, WHY } from '../js/film/index.js';
@@ -45,7 +45,7 @@ test('a video fills the form: the movement and its pace, and the nearest exercis
   assert.equal(form.equip, equipChoiceOf(like));
   assert.deepEqual(form.dose, { sets: like.dose.sets, reps: like.dose.reps, sec: 30, restSec: like.dose.restSec });
   assert.deepEqual(form.tips, tipsOf(found), 'three tips, as the catalogue has them');
-  assert.equal(form.name, '', 'the name is the rider\'s');
+  assert.equal(form.name, 'Reverse lunge 2', 'the app has a Reverse lunge already');
   const x = exerciseFromForm({ ...form, name: 'Step back' }, { id: 'cx-film' });
   assert.deepEqual(x.move, found.move);
   assert.deepEqual(x.tempo, found.tempo);
@@ -58,17 +58,38 @@ test('what the rider chose already stays, whatever the video looks like', () => 
   const found = seen('reverse-lunge');
   const mine = { ...formOf(null), name: 'Knee down', area: ['core'], equip: 'kettlebell', props: [], tips: ['Slowly', '', ''],
     dose: { sets: 5, reps: 6, sec: 30, restSec: 90 } };
-  const kept = new Set(['area', 'equip', 'tips', 'dose']);
+  const kept = new Set(['name', 'area', 'equip', 'tips', 'dose']);
   const form = filmedForm(mine, found, { kept, tips: tipsOf(found) });
   for (const k of ['name', 'area', 'equip', 'props', 'tips', 'dose']) assert.deepEqual(form[k], mine[k], k);
   assert.deepEqual([form.pattern, form.perSide], ['lunge', true], 'the rest comes from the video');
   assert.deepEqual(form.move, found.move);
 });
 
+test('a name to start from: numbered, as the app has that exercise; a long one is cut at a word; typed ones stay', () => {
+  const found = seen('reverse-lunge');
+  const nameOf = (names, o = {}) => filmedForm({ ...formOf(null), name: o.name ?? '' }, found, { names, kept: new Set(o.kept) }).name;
+  assert.equal(nameOf(['reverse lunge 2', 'Reverse lunge 3']), 'Reverse lunge 4', 'two of the rider\'s own are there');
+  assert.equal(nameOf([], { name: 'Squat 2' }), 'Reverse lunge 2', 'filmed again: the first suggestion goes');
+  assert.equal(nameOf([], { name: 'Mine', kept: ['name'] }), 'Mine');
+  for (const [lang, dict] of Object.entries({ EN, FR, DE })) {
+    const all = CATALOGUE.map((x) => dict[`ex.${x.id}.name`]);
+    for (const n of all) {
+      const s = namesake(n, all);
+      assert.ok(s.length <= MYEX_LIMITS.name && s.endsWith(' 2'), `${lang}: ${s}`);
+      const words = s.slice(0, -2);
+      assert.ok(n === words || (n.startsWith(words) && /^\s/.test(n.slice(words.length))), `${lang}: ${n} is cut at a word: ${s}`);
+    }
+  }
+  assert.equal(namesake('A very long exercise name with (words in brackets)'), 'A very long exercise name with 2');
+});
+
 test('a movement the catalogue does not have: no equipment and no tips are borrowed, and its areas are a start', () => {
   const found = kneeUp();
   assert.equal(found.close, false);
   const form = filmedForm(formOf(null), found, { tips: tipsOf(found) });
+  const movement = (p) => t(LOOKS_LIKE.includes(p) ? `myex.pattern.${p}` : `film.pattern.${p}`);
+  assert.equal(form.name, movement(form.pattern), 'no other exercise\'s name: only the movement\'s');
+  assert.equal(filmedForm({ ...formOf(null), pattern: 'stretch' }, found, { kept: new Set(['pattern']) }).name, 'Stretch', 'the movement the rider chose');
   assert.deepEqual([form.equip, form.props, form.tips], ['none', [], ['', '', '']]);
   assert.equal(form.perSide, true, 'one leg works: each side');
   assert.ok(form.area.length > 0);

@@ -10,7 +10,7 @@
 // opened) makes a moving figure from a video of the rider. It stands on top of the form, "Movement" takes the place of
 // "Looks like", the pace can be changed, and the other fields start from the catalogue's nearest exercise, except the
 // ones the rider chose already (filmedForm). `fig` stays that nearest one: older versions of the app draw it. With their
-// own AI key a tap more asks it for a name, areas, a dose and tips (js/ui/film-ai.js, wordedForm).
+// own AI key a tap more asks it for a better name, areas, a dose and tips (js/ui/film-ai.js, wordedForm).
 // Copy: `myex.*` (the H5 block of js/i18n/en.js), `film.*` (4.4), the dose's words `sed.dose.*`; styles css/editor.css.
 // The pure rules are exported for tests/editor-ui.test.mjs and tests/film-ui.test.mjs.
 
@@ -22,6 +22,7 @@ import { fmtDec } from '../core/format.js';
 import { LIBRARY_LIMITS } from '../core/library.js';
 import { checkMove } from '../core/moves.js';
 import { STRENGTH_LIMITS } from '../core/strength.js';
+import { uniqueName } from '../core/strength-draft.js';
 import { figureInfo, isHoldTempo, mountFigure, stillFigure } from './figure.js';
 import { figureOf, figureOfMove, focusFor } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { countStepper, timeStepper, valueStepper } from './strength-editor.js';
@@ -140,19 +141,21 @@ export function formOf(x, { looksLike = looksLikeOptions() } = {}) {
 
 /**
  * The form after a video (4.4). The movement, its pace, its measure and whether it goes by sides are the video's; the
- * nearest catalogue exercise starts the rest. Whatever the rider chose already stays (`kept`); equipment and tips come
- * along only when the video really looks like that exercise.
+ * nearest catalogue exercise starts the rest. Whatever the rider chose already stays (`kept`); its name, equipment and tips
+ * come along only when the video really looks like that exercise.
  * @param {ReturnType<typeof formOf>} form
  * @param {{ move: object, tempo: object, held: boolean, mode: 'reps'|'time', perSide: boolean, close: boolean,
  *   like: { id: string }[] }} found js/film/index.js understand()
- * @param {{ kept?: Set<string>, tips?: string[] }} [o] kept: fields of the form; tips: the nearest one's, in the app's language
+ * @param {{ kept?: Set<string>, tips?: string[], names?: string[] }} [o] kept: fields of the form; tips: the nearest one's,
+ *   in the app's language; names: the rider's own exercises' names
  * @returns {ReturnType<typeof formOf>}
  */
-export function filmedForm(form, found, { kept = new Set(), tips = [] } = {}) {
+export function filmedForm(form, found, { kept = new Set(), tips = [], names = [] } = {}) {
   const like = CATALOGUE.find((x) => x.id === found.like[0].id);
   const start = (field, value, by = field) => (kept.has(by) ? form[field] : value);
   return {
     ...form, move: found.move, tempo: found.tempo, fig: like.fig,
+    name: kept.has('name') ? form.name : startName(found, start('pattern', like.pattern) ?? like.pattern, names),
     pattern: start('pattern', like.pattern),
     mode: found.held ? 'time' : start('mode', found.mode),
     perSide: start('perSide', found.perSide),
@@ -168,16 +171,40 @@ export function filmedForm(form, found, { kept = new Set(), tips = [] } = {}) {
  * The form with the AI's words (4.4): they take the place of what the film had started, never of what the rider chose or
  * typed. What the film measured stays (the movement, its pace, reps or seconds, each side).
  * @param {ReturnType<typeof formOf>} form @param {object} words js/core/ai-exercise.js cleanExercise()
- * @param {{ kept?: Set<string> }} [o] @returns {ReturnType<typeof formOf>}
+ * @param {{ kept?: Set<string>, names?: string[] }} [o] as for filmedForm() @returns {ReturnType<typeof formOf>}
  */
-export function wordedForm(form, words, { kept = new Set() } = {}) {
+export function wordedForm(form, words, { kept = new Set(), names = [] } = {}) {
   const start = (field, value) => (kept.has(field) ? form[field] : value);
   return {
-    ...form, name: form.name.trim() ? form.name : words.name,
+    ...form, name: start('name', uniqueName(words.name, takenNames(names))),
     pattern: start('pattern', words.pattern), equip: start('equip', words.equip), area: start('area', words.area.slice()),
     dose: start('dose', { ...form.dose, ...words.dose }),
     tips: start('tips', Array.from({ length: MYEX_LIMITS.tips }, (_, i) => words.tips[i] ?? '')),
   };
+}
+
+/** What a movement is called: in Looks like, on the chips after a video, in a name to start from. */
+const movementKey = (p) => (LOOKS_LIKE.includes(p) ? `myex.pattern.${p}` : `film.pattern.${p}`);
+
+/**
+ * The name for one more of an exercise the app has: with a number ("Push-up 2"), a long one cut at a word to have room for it.
+ * @param {string} name @param {string[]} [taken] @returns {string}
+ */
+export function namesake(name, taken = []) {
+  const room = MYEX_LIMITS.name - 2;
+  let s = name;
+  if (s.length > room) s = s.replace(/\s*\([^)]*\)$/, '');
+  if (s.length > room) s = s.slice(0, room + 1).replace(/\s+\S*$/, '').replace(/(\s+\S{1,3})+$/, '');
+  return uniqueName(s, [s, ...taken]);
+}
+
+/** The names that are there already: the catalogue's, in the app's language, and the rider's own. */
+const takenNames = (names) => [...CATALOGUE.map((x) => text(exerciseName(x.id))), ...names];
+
+/** A name to start from: after the exercise the video looks like, or only the movement when it is not the same. */
+function startName(found, pattern, names) {
+  const taken = takenNames(names);
+  return found.close ? namesake(text(exerciseName(found.like[0].id)), taken) : uniqueName(t(movementKey(pattern)), taken);
 }
 
 /** A line cut at a word when it is longer than the field. */
@@ -287,8 +314,9 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   const options = looksLikeOptions();
   let form = formOf(prev, { looksLike: options });
   // what the rider chose, here or when they made it: a video fills in only the rest (4.4)
-  const kept = new Set(prev ? ['equip', 'mode', 'dose', ...(prev.area.length ? ['area'] : []),
+  const kept = new Set(prev ? ['name', 'equip', 'mode', 'dose', ...(prev.area.length ? ['area'] : []),
     ...(prev.tips.some(Boolean) ? ['tips'] : []), ...(prev.move ? ['pattern'] : [])] : []);
+  const otherNames = () => ownExerciseList(lib()).filter((x) => x.id !== id).map((x) => x.name);
   let found = null;      // what the video of this visit showed
   let worded = null;     // who filled in the words, once the rider asked their AI
   let more = !options.some((o) => o.fig === form.fig) && !!form.fig;   // "Looks like": every catalogue figure
@@ -308,8 +336,11 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     'aria-describedby': `${ids.name}-hint ${ids.name}-err` });
   nameInput.addEventListener('input', () => {
     form.name = nameInput.value;
+    kept[form.name.trim() ? 'add' : 'delete']('name');
     if (form.name.trim()) showErr(null);
   });
+  // a name the video or the AI suggested is marked, so typing takes its place
+  nameInput.addEventListener('focus', () => { if (!kept.has('name')) nameInput.select(); });
   const field = (labelId, label, ...content) => h('div', { class: 'field' }, h('span', { class: 'field__label', id: labelId }, label), content);
   const chips = (labelledBy, values, isOn, onTap, cls = '') => {
     const buttons = values.map((v) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(isOn(v.id)),
@@ -356,7 +387,8 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       if (!open) return;
       found = seen;
       worded = null;
-      form = filmedForm(form, seen, { kept, tips: [1, 2, 3].map((i) => t(`ex.${seen.like[0].id}.cue.${i}`)) });
+      form = filmedForm(form, seen, { kept, tips: [1, 2, 3].map((i) => t(`ex.${seen.like[0].id}.cue.${i}`)),
+        names: otherNames() });
       more = false;
       live.playing = true;
       draw();
@@ -379,7 +411,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     sheet.openFilmAi(ctx, { strip, lines: sheet.measuredLines(found, form), timed: form.mode === 'time', onAnswer: (words) => {
       if (!open) return;
       worded = t(`ai.who.${ctx.ai.info().provider}`);
-      form = wordedForm(form, words, { kept });
+      form = wordedForm(form, words, { kept, names: otherNames() });
       recolour();
       draw();
       body.closest('.sheet__body')?.scrollTo?.({ top: 0 });
@@ -528,7 +560,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
     next.click();
   });
   const movementField = () => field(ids.like, t('film.movement'),
-    chips(ids.like, PATTERNS.map((p) => ({ id: p, label: LOOKS_LIKE.includes(p) ? `myex.pattern.${p}` : `film.pattern.${p}` })),
+    chips(ids.like, PATTERNS.map((p) => ({ id: p, label: movementKey(p) })),
       (p) => form.pattern === p, (p) => {
         form.pattern = p;
         kept.add('pattern');
@@ -557,6 +589,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   const body = h('div', { class: 'myex' });
   const draw = () => {
     nameInput.value = form.name;
+    if (form.name.trim()) showErr(null);
     body.replaceChildren(...[
       form.move ? filmBox() : filmRow(),
       h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids.name }, t('myex.name')), nameInput,

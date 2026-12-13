@@ -162,9 +162,10 @@ test('the answer fills what the film had started; what the rider chose or typed 
   const form = filmedForm(formOf(null), found, { tips: ['a', 'b', 'c'] });
   const open = wordedForm(form, words);
   assert.deepEqual([open.name, open.pattern, open.equip, open.area, open.tips], ['Step back lunge', 'lunge', 'dumbbell', ['glutes', 'legs'], ANSWER.tips]);
+  assert.equal(wordedForm(form, words, { names: ['Step back lunge'] }).name, 'Step back lunge 2', 'one of the rider\'s own has it');
   assert.deepEqual(open.dose, { sets: 3, reps: 12, sec: 30, restSec: 60 });
   for (const k of ['move', 'tempo', 'mode', 'perSide', 'fig']) assert.deepEqual(open[k], form[k], `${k}: the film's`);
-  const kept = new Set(['area', 'tips', 'dose', 'equip', 'pattern']);
+  const kept = new Set(['name', 'area', 'tips', 'dose', 'equip', 'pattern']);
   const mine = { ...form, name: 'Mine', area: ['core'], tips: ['x', '', ''] };
   assert.deepEqual(wordedForm(mine, words, { kept }), mine, 'nothing of it was left open');
   const x = exerciseFromForm(open, { id: 'cx-ai' });

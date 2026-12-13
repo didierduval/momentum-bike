@@ -6706,6 +6706,8 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
   takes, or that it is a pose one holds, and which exercise it looks like. Under that: the figure copies what the camera saw,
   and the app cannot tell whether a movement is done well or is safe. **Film again** and **Remove the figure** (Looks like is
   back then).
+- **Name** then starts as that exercise's with a number ("Push-up 2"; the app has the plain one), or as the movement ("Squat")
+  when it is not the same. A tap on it marks it, so typing takes its place; a name the rider typed stays.
 - **The form then** has Movement (chips) in place of Looks like, and **Pace**: There, Hold, Back, in halves of a second, tenths
   below one; the figure follows at once. Equipment says that the app cannot see what one holds. Areas change the parts in
   colour. What the rider had chosen or typed stays as it was; nothing is stored before Save.
