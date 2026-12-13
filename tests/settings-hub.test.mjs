@@ -66,13 +66,14 @@ test('eleven pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 77 in all, no row twice (4 · 8 · 3 · 10 · 9 · 7 · 3 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 3, 10, 9, 7, 3, 11, 11, 6, 5]);
+test('at most 11 rows a page, 78 in all, no row twice (4 · 8 · 3 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 3, 10, 9, 8, 3, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 77);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 78);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
   // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
-  // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget
+  // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget; 4.3 (D66) the app's
+  // General › Also share
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -96,12 +97,12 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
     'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
-    'widget'].sort(),
+    'widget', 'healthMore'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
     + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect); '
-    + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 17);
+    + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 18);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -586,7 +587,7 @@ function emitter() {
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
 /** Mount the view on the fake DOM: { root, ctx, sheets, gone, saves, deps calls, rows(), unmount }. */
-async function mount(query, { settings = {}, records = [], deps = {}, library = null, kv = null, cloud = undefined } = {}) {
+async function mount(query, { settings = {}, records = [], deps = {}, library = null, kv = null, cloud = undefined, phone = null } = {}) {
   const doc = { createElement: (tag) => new FakeEl(tag), createElementNS: (ns, tag) => new FakeEl(tag),
     createTextNode: (s) => new FakeText(s), activeElement: null, body: new FakeEl('body') };
   globalThis.document = doc;
@@ -616,7 +617,7 @@ async function mount(query, { settings = {}, records = [], deps = {}, library = 
     db: { rides: { list: async () => records }, estimate: async () => ({ usage: 1_200_000, persisted: false }),
       kv: kv ?? { get: async () => null, set: async () => {} } },
     events, library: library ? { get: () => library } : null, bike: null, hrm: null, recorder: { state: 'idle' },
-    version: '2.1.0', update: null, cloud,
+    version: '2.1.0', update: null, cloud, phone,
   };
   S.default.mount(root, ctx, { id: null, query }, deps);
   await tick();
@@ -686,6 +687,36 @@ test('view: every page shows its rows (≤ 11), each 1.5 row once across the pag
       assert.ok(seen.includes(title), title);
     }
     assert.ok(!seen.includes('Rest between exercises'), 'no row that changes nothing (2.1 fix C-settings)');
+  } finally {
+    globalThis.document = keep;
+  }
+});
+
+test('view: General in the Android app — what Health Connect gets, and what it could get too (4.3, D66)', async () => {
+  const keep = globalThis.document;
+  try {
+    const asks = ['sessions', 'weightWrite', 'heightWrite', 'waterWrite', 'foodWrite'];
+    const asked = [];
+    const health = { status: { available: 'ready', on: true, granted: asks.slice(0, 3), asks }, check: async () => health.status,
+      toggle: async (on) => { asked.push(on); return health.status; } };
+    const m = await mount({ section: 'general' }, { phone: { health } });
+    const subOf = (id) => rowById(m, id).querySelector('.list-row__sub');
+    assert.deepEqual(m.rows().map((r) => r.dataset.row).slice(-2), ['health', 'healthMore']);
+    assert.equal(subOf('health').textContent, 'Shared with Health Connect: rides and workouts, weight, height.');
+    assert.equal(titleOf(rowById(m, 'healthMore')), 'Also share: water, food');
+    assert.equal(subOf('healthMore').textContent, t('health.more.sub'));
+    rowById(m, 'healthMore').click();
+    assert.equal(rowById(m, 'healthMore').disabled, true, 'while Android asks');
+    await tick();
+    assert.deepEqual(asked, [true]);
+    assert.equal(subOf('healthMore').textContent, t('health.blocked'), 'not allowed: where Android keeps it');
+    assert.ok(subOf('healthMore').classList.contains('is-warn') && !rowById(m, 'healthMore').disabled);
+    health.status = { ...health.status, granted: asks };   // allowed there meanwhile: the app is back in front
+    m.events.emit('health-connect', health.status);
+    assert.equal(rowById(m, 'healthMore').hidden, true);
+    assert.equal(subOf('health').textContent, 'Shared with Health Connect: rides and workouts, weight, height, water, food.');
+    m.unmount();
+    assert.equal(m.events.count(), 0);
   } finally {
     globalThis.document = keep;
   }

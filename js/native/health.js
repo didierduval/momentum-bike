@@ -2,8 +2,9 @@
 // Settings › General, the only place that asks for its permissions (Health Connect's own screen, where the
 // rider picks what to share). Then each finished ride or workout goes to Health Connect as an exercise session with
 // its heart rate, power, active calories and distance (healthSession() says what, HealthConnect.kt writes it); a
-// ride deleted in Momentum leaves it again. Weight and height go both ways (read / write / remove) for the weight log. Demo
-// rides never go. Pure helpers first; createHealth() talks to the app (a no-op in a browser).
+// ride deleted in Momentum leaves it again. Weight and height go both ways (read / write / remove) for the weight and the
+// height log, drinks and foods go there only (writeLog, app 1.6.0: health-logs.js). Demo rides never go. Pure helpers
+// first; createHealth() talks to the app (a no-op in a browser).
 
 import { isNum } from '../core/format.js';
 
@@ -15,6 +16,14 @@ const MACHINE = Object.freeze({ treadmill: 'treadmill', rower: 'rower', crosstra
 
 /** Kinds of measurement health.read / health.write know, with their unit. */
 export const BODY_TYPES = Object.freeze({ weight: 'kg', height: 'cm' });
+/** 4.3: the logs health.writeLog knows (app 1.6.0). */
+export const LOG_TYPES = Object.freeze(['water', 'food']);
+
+/** What goes to Health Connect, by the permission it needs (the app's names for them) → the words for it, `health.part.*`. */
+const PARTS = Object.freeze({ sessions: 'sessions', weightWrite: 'weight', heightWrite: 'height', waterWrite: 'water', foodWrite: 'food' });
+const partsOf = (rights) => Object.keys(PARTS).filter((right) => rights.includes(right)).map((right) => PARTS[right]);
+/** What an app before 1.6.0 asks for, as it does not say so (status.asks). */
+const asksOf = (status) => (Array.isArray(status.asks) ? status.asks : ['sessions', 'weightWrite', 'heightWrite']);
 
 const num = (v) => (isNum(v) && Number.isFinite(v) ? v : null);
 
@@ -78,18 +87,29 @@ export function healthSession(record, streams, { version = 0 } = {}) {
 
 /**
  * The Settings row (General › Health Connect) for the app's last status; hidden without one (Chrome).
- * @param {{ available?: string, on?: boolean }|null} status health.status
- * @param {boolean} busy the switch was just tapped
- * @returns {{ hidden: boolean, checked: boolean, sub: string, warn: boolean, disabled: boolean }} sub: strings key
+ * @param {{ available?: string, on?: boolean, granted?: string[], asks?: string[] }|null} status health.status
+ * @param {{ busy?: boolean, refused?: boolean }} [o] busy: the switch was just tapped; refused: Android did not allow it
+ * @returns {{ hidden: boolean, checked: boolean, sub: string, what: string[], warn: boolean, disabled: boolean }} sub:
+ *   strings key; what (4.3): the parts it names (`health.part.*`), those shared now, or those it would share
  */
-export function healthRow(status, busy = false) {
-  if (!status || typeof status !== 'object') return { hidden: true, checked: false, sub: '', warn: false, disabled: true };
-  if (status.available === 'no') return { hidden: false, checked: false, sub: 'health.na', warn: false, disabled: true };
-  if (status.available === 'install') {
-    return { hidden: false, checked: false, sub: 'health.install', warn: true, disabled: busy };
-  }
-  return { hidden: false, checked: status.on === true, sub: status.on === true ? 'health.on' : 'health.off',
-    warn: false, disabled: busy };
+export function healthRow(status, { busy = false, refused = false } = {}) {
+  const row = (sub, more = {}) => ({ hidden: false, checked: false, sub, what: [], warn: false, disabled: busy, ...more });
+  if (!status || typeof status !== 'object') return row('', { hidden: true, disabled: true });
+  if (status.available === 'no') return row('health.na', { disabled: true });
+  if (status.available === 'install') return row('health.install', { warn: true });
+  if (status.on === true) return row('health.on', { checked: true, what: partsOf(['sessions', ...(status.granted ?? [])]) });
+  // refused, then allowed in Android's settings: off still, and one more tap switches it on
+  if (refused && !(status.granted ?? []).includes('sessions')) return row('health.blocked', { warn: true });
+  return row('health.off', { what: partsOf(asksOf(status)) });
+}
+
+/**
+ * 4.3: what could go to Health Connect too while it is on: the parts this app can ask for and does not have yet (after an
+ * update to 1.6.0 water and food; an app before it has none to ask for). @param {object|null} status @returns {string[]}
+ */
+export function healthMore(status) {
+  if (status?.on !== true || !Array.isArray(status.asks)) return [];
+  return partsOf(status.asks.filter((right) => !(status.granted ?? []).includes(right)));
 }
 
 /**
@@ -118,6 +138,8 @@ export function createHealth(bridge) {
     get supported() { return supported; },
     /** The last status the app gave, or null. */
     get status() { return status; },
+    /** 4.3: on, and the rider allows this part: an app's name for a permission ('waterWrite', 'heightRead'…). */
+    can: (right) => status?.on === true && (status.granted ?? []).includes(right),
     /** Ask the app again. */
     async check() {
       await ready;
@@ -173,13 +195,22 @@ export function createHealth(bridge) {
       return bridge.call('health.write', { type, value, time, id: String(id ?? ''), version });
     },
     /**
-     * Measurements that left the log leave Health Connect too, by the log's ids they were written with (3.13).
-     * @param {'weight'|'height'} type
+     * 4.3 (app 1.6.0): drinks or foods of the log (health-logs.js says what goes of each); the same id again replaces.
+     * @param {'water'|'food'} type @param {{ id: string, at: number, version: number }[]} entries
+     */
+    async writeLog(type, entries) {
+      await ready;
+      if (!supported || status?.on !== true || !LOG_TYPES.includes(type) || !entries.length) return null;
+      return bridge.call('health.writeLog', { type, entries }).catch(quiet('health.writeLog'));
+    },
+    /**
+     * Entries that left their log leave Health Connect too, by the log's ids they were written with (3.13).
+     * @param {'weight'|'height'|'water'|'food'} type
      * @param {string[]} ids
      */
     async remove(type, ids) {
       await ready;
-      if (!supported || status?.on !== true || !Object.hasOwn(BODY_TYPES, type)) return null;
+      if (!supported || status?.on !== true || !(Object.hasOwn(BODY_TYPES, type) || LOG_TYPES.includes(type))) return null;
       const list = (Array.isArray(ids) ? ids : []).filter((id) => typeof id === 'string' && id);
       if (!list.length) return null;
       return bridge.call('health.remove', { type, ids: list }).catch(quiet('health.remove'));

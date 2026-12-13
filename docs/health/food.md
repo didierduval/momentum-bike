@@ -101,6 +101,15 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
     Earlier days use today's goal settings: the app does not keep old goals.
 26. **The average uses only days with food**, and not today. A day without food was most likely not logged.
 
+**Your other health apps**
+
+27. **Each food goes to Health Connect by itself** (4.3, the Android app 1.6.0, once you allow it), with its name, its meal,
+    the calories and the nutrients; changed or deleted here, it changes there. A nutrient nobody gave stays unknown there
+    too, and salt goes as sodium (salt ÷ 2.5). *Also possible:* one record per meal; a food changed later would then
+    mean working the meal out again.
+28. **Nothing that other apps log comes into Momentum.** Why: the same lunch logged in two apps would count twice, and nothing
+    in the data says that it is the same one.
+
 ## 4. Sources
 
 | What | Source |
@@ -109,6 +118,7 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 | Foods | Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0, CC BY 4.0, DOI 10.25826/Data20251217-134202-0, [blsdb.de](https://www.blsdb.de/download) |
 | Packaged food and its limits | [Open Food Facts API](https://openfoodfacts.github.io/openfoodfacts-server/api/), data under the ODbL |
 | Google's scanner: what it sends | [ML Kit data disclosure](https://developers.google.com/ml-kit/android-data-disclosure), [terms](https://developers.google.com/ml-kit/terms) and [code scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner), read on 13 December 2026 |
+| Salt = sodium × 2.5 | Regulation (EU) No 1169/2011, [annex I, point 11](https://www.legislation.gov.uk/eur/2011/1169/annex/I) (the copy on the United Kingdom's site), read on 13 December 2026 |
 | Energy at rest, everyday life, safe pace | the weight page (`js/core/weight.js`): Mifflin–St Jeor |
 | 500–750 kcal a day less; 1,200–1,500 kcal for women, 1,500–1,800 for men | [AHA/ACC/TOS guideline, table 4](https://pmc.ncbi.nlm.nih.gov/articles/PMC5819889/) |
 | Protein 1.4–2 g per kg for people who train | [ISSN position stand](https://pubmed.ncbi.nlm.nih.gov/28642676/) |
@@ -127,7 +137,8 @@ of 40 % is above EFSA's range; it is there for people who eat that way on purpos
 - Screens: `js/ui/views/food.js` (page), `food-sheets.js` (add, amount, quick, meal, day), `food-mine.js`, `food-scan.js`,
   `food-ai.js`, `food-goal-sheet.js`, `food-words.js` (shared words and rows), `food-online.js` (the only network door).
 - `food-list.js` is made by `tools/make-food-list.mjs` from `tools/food-picks.txt`; do not edit it by hand.
-- Tests: `tests/food-4-0.test.mjs`.
+- `js/native/health-logs.js` sends the foods to Health Connect (the Android app).
+- Tests: `tests/food-4-0.test.mjs`; Health Connect's in `tests/app-release-4-3-0.test.mjs`.
 
 ## 6. Checked, and not checked
 

@@ -15,7 +15,7 @@ import { notifyPermission, requestNotifyPermission, tryAlert } from '../ride-ale
 import { t } from '../strings.js';
 import { phoneLang } from '../../i18n/locale.js';
 import { openRemindersSheet, remindersValueText } from '../reminders.js';
-import { healthRow } from '../../native/health.js';   // the Android app's Health Connect row (§11.7)
+import { healthMore, healthRow } from '../../native/health.js';   // the Android app's Health Connect rows (§11.7)
 import { WORKOUTS_MINE } from '../workout-picker.js';
 import { workoutOptionPatch, workoutOptionSpecs } from '../workout-options-sheet.js';   // 2.0 H7's rows (UX §5.16.10)
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';   // 2.1 H5: My equipment
@@ -124,7 +124,7 @@ export const OPEN_PAGES = Object.freeze({ ftp: 'ride', weight: 'profile', age: '
   widget: 'general' });   // 3.15 (D58): the Android widget's configure screen opens General › Home-screen widget
 
 /** Rows only the Android app shows (ARCHITECTURE §11.7): hidden in a browser. */
-export const APP_ONLY_ROWS = Object.freeze(['health', 'widget']);   // 3.15: the home-screen widget
+export const APP_ONLY_ROWS = Object.freeze(['health', 'healthMore', 'widget']);   // 3.15: the home-screen widget
 
 /** At most this many rows on a page (PLAN §5). */
 export const MAX_PAGE_ROWS = 11;
@@ -146,8 +146,9 @@ export const PAGE_LISTS = Object.freeze({
     'keepAwake']]],
   strength: [[null, ['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext', 'repSets', 'weightStep', 'figures',
     'equipment']]],   // 3.6 adjustSec: − and + buttons
-  // 3.2 (E8) Activities; health: the app (§11.7); 3.15 (D58): Notifications, and the app's Home-screen widget
-  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'widget', 'health']]],
+  // 3.2 (E8) Activities; health: the app (§11.7), healthMore (4.3, D66): what it could share too; 3.15 (D58):
+  // Notifications, and the app's Home-screen widget
+  general: [[null, ['language', 'units', 'fullscreen', 'activities', 'notices', 'widget', 'health', 'healthMore']]],
   appearance: [[null, ['theme', 'accent', 'zoneColors']]],   // 3.7 (D53): Theme and Zone colours came from General
   sound: [[null, ['sounds', 'haptics', 'voice', 'voiceEvery', 'test']],
     ['set.group.alerts', ['alertTime', 'alertDistance', 'alertHr', 'alertWith', 'alertTry', 'notify']]],
@@ -2151,6 +2152,19 @@ function createSettings(root, ctx, params, deps) {
       else refresh();
     });
   };
+  // Health Connect (the app, §11.7): what its two rows share — busy: the app is asking; refused: it asked, and Android
+  // still does not allow it (after two refusals Android opens no screen any more)
+  const hc = { busy: false, refused: false };
+  const healthParts = (what) => what.map((k) => t(`health.part.${k}`)).join(', ');
+  /** @param {boolean} on @param {() => boolean} missing afterwards: whether what was asked for is still not allowed */
+  const askHealth = (on, missing) => {
+    Object.assign(hc, { busy: true, refused: false });
+    refresh();
+    Promise.resolve(ctx.phone?.health?.toggle(on)).finally(() => {
+      Object.assign(hc, { busy: false, refused: on && missing() });
+      refresh();
+    });
+  };
   const tryAlertNow = () => {
     let plan = null;
     try { plan = tryAlert(ctx); } catch (err) { console.error('[settings] try alert', err); }
@@ -2546,21 +2560,20 @@ function createSettings(root, ctx, params, deps) {
     // Backup & data
     // the Android app only (ARCHITECTURE §11.7): Health Connect, whose permissions are asked for here and only here
     health: () => {
-      let busy = false;
-      ctx.phone?.health?.check().then(() => { if (!state.disposed) refresh(); });
+      ctx.phone?.health?.check().then(refresh);
       return switchRow({ ic: 'heart', render: () => {
-        const r = healthRow(ctx.phone?.health?.status ?? null, busy);
-        return { hidden: r.hidden, title: t('set.data.health'), sub: r.sub ? t(r.sub) : '', warn: r.warn,
-          checked: r.checked, disabled: r.disabled };
-      }, onToggle: (on) => {
-        busy = true;
-        refresh();
-        Promise.resolve(ctx.phone?.health?.toggle(on)).finally(() => {
-          busy = false;
-          if (!state.disposed) refresh();
-        });
-      } });
+        const r = healthRow(ctx.phone?.health?.status ?? null, hc);
+        return { hidden: r.hidden, title: t('set.data.health'), sub: r.sub ? t(r.sub, { what: healthParts(r.what) }) : '',
+          warn: r.warn, checked: r.checked, disabled: r.disabled };
+      }, onToggle: (on) => askHealth(on, () => ctx.phone.health.status?.on !== true) });
     },
+    // 4.3: what Health Connect could get too while it is on: drinks and foods, after the update to app 1.6.0
+    healthMore: () => navRow({ ic: 'plus', chevron: false,
+      onClick: () => askHealth(true, () => healthMore(ctx.phone.health.status).length > 0), render: () => {
+        const what = healthMore(ctx.phone?.health?.status ?? null);
+        return { hidden: !what.length, title: t('health.more', { what: healthParts(what) }), warn: hc.refused,
+          sub: t(hc.refused ? 'health.blocked' : 'health.more.sub'), disabled: hc.busy };
+      } }),
     backup: () => navRow({ ic: 'download', chevron: false, onClick: backup, render: () => {
       const at = S().data.lastBackupAt;
       return { title: t('set.data.backup'), sub: backupCountsText(state.rides),
@@ -2725,7 +2738,8 @@ function createSettings(root, ctx, params, deps) {
     if (typeof emitter?.on === 'function') offs.push(emitter.on(type, fn));
   };
   const needsRides = page === null || page === 'goals' || page === 'data';
-  for (const type of ['settings', 'installed', 'install-available', 'lock', 'library', 'cloud']) on(ctx.events, type, refresh);
+  for (const type of ['settings', 'installed', 'install-available', 'lock', 'library', 'cloud',
+    'health-connect']) on(ctx.events, type, refresh);   // 4.3: back from Android's settings
   for (const type of ['ride-saved', 'ride-deleted', 'ride-updated', 'ride-resumed']) {
     on(ctx.events, type, () => { if (needsRides) reloadRides(); else state.rides = null; });
   }

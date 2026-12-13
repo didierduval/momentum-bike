@@ -11,7 +11,7 @@ you choose, as many as its size fits at your font size, and a touch and hold ope
 alerts also reach the notification while Momentum is off screen (§11.5); cues, alerts and events vibrate as the app's
 own buzz, also with the phone's touch feedback off (§11.6); (1.5.0, web 4.1.0) reminders to drink, for vitamins and for
 fasting with the app closed, Google's barcode scanner and the camera for a photo, both without a camera permission
-(§11.3, §11.7). How it works: docs/ARCHITECTURE.md §11 and §12.
+(§11.3, §11.7); (1.6.0, web 4.3.0) what you drink and eat goes to Health Connect too, once you allow it (§11.7). How it works: docs/ARCHITECTURE.md §11 and §12.
 
 ## Build
 
@@ -20,7 +20,7 @@ JDK 17 and the Android SDK (`local.properties`: `sdk.dir=…`). In this folder:
 ```
 gradlew assembleRelease     # app/build/outputs/apk/release/app-release.apk
 gradlew assembleDebug       # app/build/outputs/apk/debug/app-debug.apk (opens the PC's dev server, http://localhost:5173/?sw=1, from its icon too)
-gradlew testDebugUnitTest   # when a reminder rings next (RemindTimes.kt), without a phone
+gradlew testDebugUnitTest   # when a reminder rings next, and what a drink and a food become in Health Connect, without a phone
 ```
 
 Every build is signed with the key in `~/.momentum-android/` (`momentum-release.jks` and `signing.properties`). Keep a

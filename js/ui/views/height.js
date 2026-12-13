@@ -241,6 +241,7 @@ export default trackerView({
         m.growing === true && note(t('height.note.growing', { v: lenText(6, m.units) })),
         m.growing !== true && person.me && note(t('height.note.adult', { v: lenText(1, m.units) })),
         note(t('height.note.privacy')),
+        person.me && ctx.phone?.health?.can('heightWrite') && note(t('height.note.health')),   // 4.3, the Android app
         view.chart && note(t('height.note.source'))),
     ];
   },

@@ -1386,9 +1386,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash unchanged; the
   router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by id, in
   order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view builds a page from it, so the tests
-  check the structure the rider sees: 77 rows, at most 11 a page (the Android app's General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
+  check the structure the rider sees: 78 rows, at most 11 a page (the Android app's General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2 Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from
   General; 3.10 the Account page, first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General ›
-  Notification numbers and, in the app, Home-screen widget, D58), every row of 1.5 on exactly one page except My
+  Notification numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66), every row of 1.5 on exactly one page except My
   workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two releases), plus Height,
   Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays reachable), Pedalling
   beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout options sheet's Get ready,
@@ -1852,7 +1852,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   number. *Why*: no camera permission, hardly any size, and the app never sees a picture. *Else*: the camera for the page, but
   Android's WebView has no barcode reader; or a reader of our own with the camera permission. The number can always be typed.
   **Photos**: the phone's camera app, opened by the page's own file field; no permission either.
-  **Left out**: Health Connect for water, food and height (§11.6). Water and food need permissions that phones with Health
+  **Left out** (until 4.3, D66): Health Connect for water, food and height. Water and food need permissions that phones with Health
   Connect on would have to be asked for again, and new words on that screen in three languages: no small addition.
 - **D65 The app reminds of the weigh-in and of measuring a height (4.2, web only).** D64's door, used for the first time without
   an APK: app 1.5.0 takes any name, so `weigh-in` and `height` are two more rules in js/ui/phone-reminders.js, and a switch in
@@ -1867,14 +1867,38 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   a rider who does not open Momentum for 3 months after one has rung gets no second. *Else*: a rhythm in the app, with an APK;
   a tracker opened by nobody for 3 months is not worth it.
   The notification says whose turn it is as little as the calendar event does: no name.
+- **D66 Drinks, foods and the rider's height in Health Connect (4.3, app 1.6.0).** The weight log's link (§11.7) for three more
+  logs, in js/native/health-logs.js: each change of a log is compared with the log before it, and what is new, changed or gone
+  goes after it. *Why a file of its own*: these logs are one kind of store (D59), so one function serves all three; the
+  weigh-ins keep theirs, with its rules for scales.
+  **Drinks and foods go there only.** Reading would count twice: a glass logged in Momentum and in a watch's app is one
+  glass, two glasses logged minutes apart are two, and nothing in the data tells these cases apart. A weigh-in does not have this
+  problem, as the same weight twice changes nothing. *Else*: read what one chosen app writes; a setting hardly anyone
+  would find, for an app the rider could simply go on using.
+  **A food is one record**, with its name and its meal, not one record per meal. *Why*: its id makes a change and a deletion
+  simple, and other apps add up a meal by themselves. A nutrient nobody gave stays out (null), as 0 would say there is
+  none. Salt goes as sodium (salt ÷ 2.5).
+  **The height goes both ways, the rider's own only.** Another person's height never goes: Health Connect holds one
+  person's data. One that turns out to be a child's is taken out again. From other apps only the newest one of the last 30
+  days is looked at, and taken in two cases: Momentum knows no height yet, or the rider still grows (under 20) and it is
+  later than the last one here and at least 0.5 cm different. *Why so strict*: apps mostly share the height typed into
+  their profile once, often rounded, and BMI and calories hang on it. *Else*: the newest always wins; then a rounded 180
+  would replace a measured 178.4.
+  **Asked again, and nothing lost.** Where Health Connect was on before the update, the switch stays on and sends what it did.
+  A row under it, *Also share: water, food*, opens Android's question for what is missing; a no takes nothing away. The app
+  says what it can ask for (`asks` in `health.status`), so the page offers nothing to an older app and the next kind of
+  data needs no new row. *Else*: ask by itself at the first start; a question nobody expects gets a no, and after two
+  Android does not show it any more. When that has happened the row says where to allow it.
+  **From then on.** What was logged before is not sent, as with rides; changed, it is. Delete all data leaves Health Connect as
+  it is, as for rides and weigh-ins. A height typed in Settings › Profile is no measurement with a day, so it is not sent.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
 strap reconnect by themselves. Stage 2 (3.9.0, §11.5): a ride keeps recording with the screen off or the app in the
 background, with a live notification. Stage 4 (3.12.0, §11.7): Health Connect, floating numbers, a home-screen widget and
-reminders with the app closed. App 1.5.0 (4.1, D64): the trackers' reminders, barcodes and photos. Not yet: the Play Store,
-iOS.
+reminders with the app closed. App 1.5.0 (4.1, D64): the trackers' reminders, barcodes and photos. App 1.6.0 (4.3, D66):
+drinks and foods to Health Connect. Not yet: the Play Store, iOS.
 
 ### 11.1 Shape
 
@@ -2081,14 +2105,13 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Which floating numbers, how many (3.15) | yes | yes | the page draws the window, so `display.float` reaches both; Chrome's Document picture-in-picture (any page in the window) is desktop-only (Chrome 116+), not on a phone: not worth it (D58) |
 | Notification numbers (3.15) | an alert's notification | the live notification and an alert's | `display.notify`: the app's live notification line (live.js `noteValues`, no native change) and, on both sides, an alert notification's "Now …" line; Chrome has no live notification (row above) |
 | Reminders when the app is closed | no | yes | the workouts': Chrome cannot schedule a notification, so its reminders go through a calendar (the app offers that too); the app posts them itself with Android alarms (remind.get, remind.set, §11.7) |
-| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, and the weight log's weigh-ins both ways (health.*, §11.7) |
+| Health Connect | no | yes | a browser has no way into Android's health data; the app writes rides and workouts as exercise sessions, the weight log's weigh-ins and the rider's own height both ways, and (4.3 with app 1.6.0) drinks and foods, written only (health.*, §11.7, D66). An older app has all but drinks and foods, and the page offers it only what it can do |
 | Home-screen widget | no | yes | a web app cannot put a widget on Android's home screen; the app's shows the week's minutes against the goal and Start ride (widget.update, §11.7); 1.4.0: the parts the rider chooses (Settings › General, the row only in the app), with a setup screen (D58) |
 | Food, water, fasting, vitamins, height, Today, the AI coach (4.0) | yes | same | the page's own on both sides: the logs in IndexedDB and the cloud (D59), the pages (D61), plain `fetch` to Open Food Facts and the AI provider (D62) |
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
-| Food, water and height with Health Connect (4.0) | no | gap | a browser has no way in; the app writes rides and weight today (§11.7). Left out of 1.5.0 (D64): water and food need new permissions, asked for again where Health Connect is on, and new words on its screen. An app version of its own, when the rider wants it |
 | Text size | Chrome's page zoom (⋮ › Zoom, Settings › Accessibility) | Android's font size as the page's zoom | both zoom the whole page, so fitted numbers stay in their boxes; the app's is setInitialScale with textZoom = 100, up to where the page keeps 320 × 360 CSS px, and 100 % in the page's full screen (§11.1, app 1.3.1) |
 
 ### 11.7 Phone extras (3.12.0)
@@ -2102,13 +2125,13 @@ page's: `js/native/health.js`, `js/native/pip.js`, `js/native/phone.js` (pure pa
 `features` lists `health`, `widget`, `remind` (1.4.0 also `widgetParts`, 1.5.0 also `reminders` and `camera`) and, when the
 phone has picture-in-picture, `pip`, with Google Play services (1.5.0) `scan`; an app from before has
 none of them, and the page then offers nothing of this. Tests: tests/native-phone.test.mjs, tests/app-release-4-1-0.test.mjs,
-tests/app-release-4-2-0.test.mjs.
+tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
 
 - **Health Connect.** Settings › General › Health Connect, a switch shown in the app only (`APP_ONLY_ROWS`), is the
   only place that asks for its permissions (Health Connect's own screen: on Android 14 and later through Android's
   runtime permission request, as AndroidX's contract intent needs an ActivityResultRegistry the plain MainActivity
   lacks; on 13 and earlier through Health Connect's contract): write exercise, heart rate, power, active
-  calories, distance; read and write weight and height. On sticks only with exercise granted; off stops sending and
+  calories, distance; read and write weight and height; 1.6.0: write hydration and nutrition. On sticks only with exercise granted; off stops sending and
   leaves the permissions (Health Connect's settings take them back). Without Health Connect (Android 8–13 without its
   app) the row offers the Play Store. Each saved ride or workout, not a demo, is `health.writeSession { id, version,
   sport, start, end, title, notes, hr, power, kcal, distanceM }`: an exercise session (a bike ride is stationary
@@ -2127,8 +2150,22 @@ tests/app-release-4-2-0.test.mjs.
   0.05 kg of a log entry (its copy of one) is skipped and kept out the same way (3.13). `health.remove { type, ids }`
   takes the log's own weigh-ins out again when they leave the log: deleted here, on another device (sync) or by a
   Replace restore (3.13; Delete all leaves Health Connect alone, as for rides). The store's load writes nothing (its
-  event says `loaded`); a restore or a first sync writes its newest 50. Height, water and food are not linked yet (§11.6). `HealthRationaleActivity` is the privacy text Health Connect links to. The
+  event says `loaded`); a restore or a first sync writes its newest 50. `HealthRationaleActivity` is the privacy text Health
+  Connect links to: whatever Momentum asks for must be named in it, in three languages (a test looks). The
   client is connect-client 1.1.0-beta01: 1.1.0 wants compileSdk 36 and a newer AGP.
+- **Heights, drinks and foods in Health Connect (4.3, D66; js/native/health-logs.js).** The same rules, for three logs of
+  `ctx.health`: `logChanges(next, prev)` compares two states of a log (the same object: unchanged), one change is sent after
+  the other, and right after the start the app is asked first what is allowed. The rider's own heights go through
+  `health.write`, so an app from 1.3.0 on has them; one height comes in at the start, when the app comes back to the front and
+  once the log is read (`heightFromHealth()`; its id is kept in localStorage `momentum.health.heights`). Drinks and foods
+  need app 1.6.0: `health.writeLog { type: 'water'|'food', entries }` → `{ written }`, an entry of `{ id, version, at, ml }`
+  or `{ id, version, at, name, meal, kcal, protein, carbs, fat, fiber, sugar, sodium }` (g, null: not known), and
+  `health.remove` for both. `HealthRecords.kt` makes the library's records: intervals of one second, as Health Connect wants
+  an end after the start, and never later than now. One it does not accept is left out alone.
+  `health.status` also has `asks`, what this app can ask for, beside `granted`; `healthMore()` is the difference, and
+  `health.enable` asks for it. After each look at the status phone-extras.js emits `health-connect`, so Settings follows
+  what was changed in Android's settings. Tests: tests/app-release-4-3-0.test.mjs, and on the computer
+  `HealthRecordsTest.kt` with the library's own limits.
 - **Floating numbers.** js/ui/floating-pip.js runs unchanged: js/native/pip.js gives the WebView the video
   picture-in-picture API it lacks (`document.pictureInPictureEnabled` once hello lists `pip`,
   `requestPictureInPicture()`, `exitPictureInPicture()`, `pictureInPictureElement`, the enter and leave events).

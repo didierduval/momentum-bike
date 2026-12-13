@@ -15,7 +15,8 @@ A rider who is still growing (under 20) gets the same page for themself, first i
 their age when there is a weigh-in from about the same time. An adult gets a simple list without curves.
 
 **Where the data is kept:** on this phone, and in your own cloud copy when you are signed in. No link you share contains a
-height, a name or a date of birth. The page says so too.
+height, a name or a date of birth. In the Android app your own heights, nobody else's, also go to Health Connect once you
+allow it (4.3). The page says so too.
 
 Momentum is not a medical device. It never names a condition; it only says when a measurement is worth showing to a doctor.
 
@@ -72,6 +73,11 @@ The tile shows when you are under 21, or as soon as there is a person or a heigh
     wander, and the first day you chose would mean nothing.
 18. **The next reminder is worked out when Momentum opens** (4.2). If you do not open it for 3 months after one has come, the
     next does not come either. The calendar has no such limit.
+19. **Only your own height goes to Health Connect** (4.3), because it holds one person's data. Give one to your child
+    afterwards and it leaves Health Connect again.
+20. **A height from another app is taken only when Momentum knows none, or while you are growing** (under 20) and it is newer
+    and at least half a centimetre different. Why: other apps mostly share a height typed in once, often rounded, and your
+    BMI and calories depend on it. *Also possible:* the newest always wins. Deleted here, it does not come back.
 
 ## Where the numbers come from
 

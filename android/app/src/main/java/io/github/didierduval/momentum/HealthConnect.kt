@@ -2,8 +2,9 @@
 // the only place that asks for its permissions. Each finished ride or workout is written as an exercise
 // session with its heart rate, power, active calories and distance (health.writeSession); its id makes the write an
 // update when it comes again, and health.deleteSession removes it with the ride. Weight and height go both ways
-// (health.read, health.write, health.remove) for the weight log. Health Connect's calls are suspend functions: they run on a main-
-// thread coroutine scope (the library does its own I/O) and every call is answered exactly once.
+// (health.read, health.write, health.remove) for the weight and the height log; 1.6.0: drinks and foods go there only
+// (health.writeLog, HealthRecords.kt). Health Connect's calls are suspend functions: they run on a main-thread coroutine
+// scope (the library does its own I/O) and every call is answered exactly once.
 package io.github.didierduval.momentum
 
 import android.app.Activity
@@ -28,6 +29,8 @@ import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.HydrationRecord
+import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.PowerRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.WeightRecord
@@ -71,6 +74,7 @@ class Health(private val activity: MainActivity) {
             "health.deleteSession" -> launch(call) { deleteSession(args.getString("id")) }
             "health.read" -> launch(call) { read(args) }
             "health.write" -> launch(call) { write(args) }
+            "health.writeLog" -> launch(call) { writeLog(args) }
             "health.remove" -> launch(call) { remove(args) }
             else -> call.fail("NotSupportedError", "Unknown operation $op")
         }
@@ -106,7 +110,8 @@ class Health(private val activity: MainActivity) {
 
     /**
      * { available: 'ready' | 'install' (Health Connect must be installed or updated first: Android 8–13) | 'no',
-     *   on: switched on in Momentum and allowed to write sessions, granted: the parts allowed (see NAMES) }.
+     *   on: switched on in Momentum and allowed to write sessions, granted: the parts allowed (see NAMES),
+     *   asks: the parts this app can ask for (1.6.0) }.
      */
     private suspend fun status(): JSONObject {
         val sdk = sdk()
@@ -120,9 +125,13 @@ class Health(private val activity: MainActivity) {
             .put("available", available)
             .put("on", prefs.getBoolean(ON, false) && WRITE_SESSION in granted)
             .put("granted", JSONArray(NAMES.filterKeys { it in granted }.values.toList()))
+            .put("asks", JSONArray(NAMES.values.toList()))
     }
 
-    /** Health Connect's own permission screen (the rider picks what to share), then on when sessions may be written. */
+    /**
+     * Health Connect's own permission screen (the rider picks what to share), then on when sessions may be written. It asks
+     * for what is missing only, also when it is on already (1.6.0: drinks and foods); a no takes nothing away.
+     */
     private fun enable(call: Call) {
         if (sdk() != HealthConnectClient.SDK_AVAILABLE) return launch(call) { status() }   // the page says why
         launch(call) {
@@ -315,8 +324,39 @@ class Health(private val activity: MainActivity) {
     }
 
     /**
-     * { type: 'weight' | 'height', ids: [the web app's ids] } → { removed }: measurements that left the weight log
-     * leave Health Connect too, by the client ids health.write gave them; other apps' records are never touched (3.13).
+     * 1.6.0: { type: 'water' | 'food', entries: [{ id, version, at (epoch ms), ml } or { id, version, at, name, meal, kcal,
+     *   protein, carbs, fat, fiber, sugar, sodium (g, null: not known) }] } → { written }: drinks and foods as they were
+     * logged. The same id written again replaces the earlier copy. One that Health Connect does not accept is left out.
+     */
+    private suspend fun writeLog(a: JSONObject): JSONObject {
+        requireOn()
+        val type = a.getString("type")
+        val list = a.getJSONArray("entries")
+        val now = Instant.now()
+        val zone = ZoneId.systemDefault()
+        val records: List<Record> = (0 until list.length()).mapNotNull { i ->
+            val e = list.getJSONObject(i)
+            val key = "$type-${e.getString("id")}"
+            val version = e.optLong("version", 0)
+            try {
+                when (type) {
+                    "water" -> HealthRecords.drink(key, version, e.getLong("at"), e.getDouble("ml"), now, zone)
+                    "food" -> HealthRecords.food(key, version, e.getLong("at"), e.optString("name"), e.optString("meal"),
+                        e.getDouble("kcal"), now, zone) { n -> if (e.isNull(n)) null else e.getDouble(n) }
+                    else -> throw HealthFail("TypeError", "Unknown type $type.")
+                }
+            } catch (err: IllegalArgumentException) {
+                Log.w(MainActivity.TAG, "Health Connect does not accept an entry of $type: ${err.message}")
+                null
+            }
+        }
+        if (records.isNotEmpty()) client().insertRecords(records)
+        return JSONObject().put("written", records.size)
+    }
+
+    /**
+     * { type: 'weight' | 'height' | 'water' | 'food', ids: [the web app's ids] } → { removed }: entries that left their log
+     * leave Health Connect too, by the client ids they were written with; other apps' records are never touched (3.13).
      */
     private suspend fun remove(a: JSONObject): JSONObject {
         requireOn()
@@ -324,6 +364,8 @@ class Health(private val activity: MainActivity) {
         val kind: KClass<out Record> = when (type) {
             "weight" -> WeightRecord::class
             "height" -> HeightRecord::class
+            "water" -> HydrationRecord::class
+            "food" -> NutritionRecord::class
             else -> throw HealthFail("TypeError", "Unknown type $type.")
         }
         val list = a.optJSONArray("ids") ?: JSONArray()
@@ -354,6 +396,8 @@ class Health(private val activity: MainActivity) {
             HealthPermission.getWritePermission(WeightRecord::class) to "weightWrite",
             HealthPermission.getReadPermission(HeightRecord::class) to "heightRead",
             HealthPermission.getWritePermission(HeightRecord::class) to "heightWrite",
+            HealthPermission.getWritePermission(HydrationRecord::class) to "waterWrite",   // 1.6.0
+            HealthPermission.getWritePermission(NutritionRecord::class) to "foodWrite",
         )
 
         private val ALL: Set<String> = NAMES.keys

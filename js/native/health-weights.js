@@ -76,6 +76,31 @@ export function weighInsFromHealth(rows, log, seen) {
 }
 
 /**
+ * The ids of other apps' records this phone has taken in or left out, kept in localStorage under `key`, so they stay
+ * out once deleted here (4.3: the heights' too, health-logs.js).
+ * @param {Storage|null} storage @param {string} key
+ */
+export function seenIds(storage, key) {
+  return {
+    read: () => {
+      try {
+        const list = JSON.parse(storage?.getItem(key) ?? '[]');
+        return new Set(Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []);
+      } catch {
+        return new Set();
+      }
+    },
+    write: (seen) => {
+      try {
+        storage?.setItem(key, JSON.stringify([...seen].slice(-SEEN_MAX)));
+      } catch {
+        // full or blocked: one deleted here may come back once
+      }
+    },
+  };
+}
+
+/**
  * Link the weight log to Health Connect. Writes follow the log's change event (onWeights: the caller subscribes to
  * 'weights', an app event, not the bridge's); pull() takes Health Connect's in.
  * @param {{ health: { status: object|null, read: Function, write: Function, remove: Function }, weights: { get(): object,
@@ -85,21 +110,7 @@ export function weighInsFromHealth(rows, log, seen) {
  */
 export function linkWeights({ health, weights, onWeights, storage = globalThis.localStorage ?? null, now = Date.now }) {
   const on = () => health?.status?.on === true;
-  const readSeen = () => {
-    try {
-      const list = JSON.parse(storage?.getItem(SEEN_KEY) ?? '[]');
-      return new Set(Array.isArray(list) ? list.filter((x) => typeof x === 'string') : []);
-    } catch {
-      return new Set();
-    }
-  };
-  const writeSeen = (seen) => {
-    try {
-      storage?.setItem(SEEN_KEY, JSON.stringify([...seen].slice(-SEEN_MAX)));
-    } catch {
-      // full or blocked: a weigh-in deleted here may come back once
-    }
-  };
+  const taken = seenIds(storage, SEEN_KEY);
 
   onWeights((p) => {
     if (p?.loaded || !on()) return;
@@ -123,12 +134,12 @@ export function linkWeights({ health, weights, onWeights, storage = globalThis.l
     busy ??= (async () => {
       const at = now();
       const rows = await health.read('weight', { since: at - IMPORT_DAYS * DAY_MS, until: at + 60_000 });
-      const seen = readSeen();
+      const seen = taken.read();
       const size = seen.size;
       const add = weighInsFromHealth(rows, weights.get(), seen);
       if (add.length) await weights.update((rec) => add.reduce((r, e) => withEntry(r, e), rec));
       for (const e of add) seen.add(e.id);
-      if (seen.size !== size) writeSeen(seen);
+      if (seen.size !== size) taken.write(seen);
       return add.length;
     })().catch((err) => {
       console.warn('[health] weigh-ins were not read', err);

@@ -4908,10 +4908,18 @@ export const STRINGS = Object.freeze({
   'wgt.ftIn': '{ft} ft {in} in',
   // Android app, phone extras (ARCHITECTURE §11.7): Health Connect, the home-screen widget, reminders on this phone
   'set.data.health': 'Health Connect',
-  'health.on': 'Deine Fahrten und Workouts gehen an Health Connect, mit Herzfrequenz, Leistung, Kalorien und Distanz.',
-  'health.off': 'Schick deine Fahrten und Workouts an Health Connect und teile dein Gewicht mit deinen anderen Gesundheits-Apps.',
+  'health.on': 'Mit Health Connect geteilt: {what}.',
+  'health.off': 'Mit deinen anderen Gesundheits-Apps teilen: {what}.',
   'health.install': 'Installiere zuerst Health Connect: Tippe, um es im Play Store zu öffnen.',
   'health.na': 'Dieses Handy kann Health Connect nicht nutzen.',
+  'health.part.sessions': 'Fahrten und Workouts',
+  'health.part.weight': 'Gewicht',
+  'health.part.height': 'Größe',
+  'health.part.water': 'Wasser',
+  'health.part.food': 'Essen',
+  'health.more': 'Auch teilen: {what}',
+  'health.more.sub': 'Health Connect fragt dich zuerst und bekommt dann, was du ab jetzt einträgst.',
+  'health.blocked': 'Noch nicht erlaubt. Wenn sich nichts geöffnet hat, such in den Android-Einstellungen nach Health Connect und erlaube es dort für Momentum.',
   'widget.goal': 'von {goal} min',
   'remind.here': 'Auf diesem Handy erinnern',
   'remind.here.done': 'Momentum erinnert dich auf diesem Handy: {when}.',
@@ -5070,6 +5078,7 @@ export const STRINGS = Object.freeze({
   'rel.r410.1': 'In der Android-App (1.5.0): Momentum erinnert dich selbst, auch wenn es geschlossen ist — ans Trinken, an deine Vitamine, wenn ein Fasten sein Ziel erreicht und wenn das nächste beginnt. Schalte es auf jeder dieser Seiten unter Erinnerungen ein.',
   'rel.r410.2': 'Auch in der App: Scanne den Strichcode eines Lebensmittels, und nimm das Foto einer Mahlzeit oder eines Etiketts für die KI auf.',
   'rel.r420.1': 'In der Android-App (1.5.0): Momentum erinnert dich auch selbst ans Wiegen (Gewicht › Wiege-Erinnerung) und alle 3 Monate daran, zu messen, wer noch wächst (Größe › Alle 3 Monate erinnern).',
+  'rel.r430.1': 'In der Android-App (1.6.0): Health Connect kann auch bekommen, was du trinkst und isst, und deine eigene Größe geht in beide Richtungen. Ist es schon an, tippe in Optionen › Allgemein auf „Auch teilen“.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5724,6 +5733,7 @@ export const STRINGS = Object.freeze({
   'height.note.growing': 'Zwischen 2 Jahren und der Pubertät wachsen Kinder etwa {v} im Jahr, danach eine Zeit lang schneller: Der Schub kommt bei Mädchen etwa 2 Jahre früher als bei Jungen.',
   'height.note.adult': 'Ab 40 verliert man meist etwa {v} in 10 Jahren.',
   'height.note.privacy': 'Größen sind Gesundheitsdaten: Sie bleiben auf diesem Handy und in deiner eigenen Cloud-Kopie, wenn du angemeldet bist. Kein Link teilt sie.',
+  'height.note.health': 'Deine eigenen Größen gehen auch an Health Connect (Optionen › Allgemein), für die Apps, denen du es dort erlaubst. Die von anderen nie.',
   'height.note.source': 'Kurven: CDC 2000 (USA, gemeinfrei). Momentum ist kein Medizinprodukt.',
   // ---- end 4.0 height ----
   // ---- 4.0 coach: ai. ----

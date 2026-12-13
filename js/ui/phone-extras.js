@@ -7,6 +7,7 @@
 // barcode and opens the camera for a photo. ctx.phone is what Settings and the sheets use; null in a browser.
 
 import { createHealth } from '../native/health.js';
+import { linkLogs } from '../native/health-logs.js';
 import { linkWeights } from '../native/health-weights.js';
 import { createPhone, reminderAlarm, widgetWeek } from '../native/phone.js';
 import { t } from './strings.js';
@@ -29,6 +30,9 @@ export function startPhoneExtras(ctx, bridge) {
   // 3.12: the weight log (D54) and Health Connect, both ways (js/native/health-weights.js)
   const weighIns = ctx.weights ? linkWeights({ health, weights: ctx.weights,
     onWeights: (fn) => ctx.events.on('weights', fn) }) : null;
+  // 4.3: the rider's own heights both ways, drinks and foods there only (js/native/health-logs.js)
+  const logs = ctx.health ? linkLogs({ health, stores: ctx.health, settings: () => ctx.settings,
+    onLog: (log, fn) => ctx.events.on(log, fn) }) : null;
   const phone = createPhone(bridge);
   let remindOn = false;
   let timer = 0;
@@ -131,9 +135,16 @@ export function startPhoneExtras(ctx, bridge) {
   for (const log of ['water', 'supplements', 'doses', 'fasts', 'weights', 'people', 'heights']) ev.on(log, remindAgain);
   ev.on('library', drawWidget);   // 3.15: a plan changed, so may the widget's Up next
 
-  health.check().then(() => weighIns?.pull());   // other apps' weigh-ins (a scale's) come into the log
+  // other apps' weigh-ins (a scale's) and heights come into the logs; 4.3: asked first, as Android's settings may have
+  // given or taken a permission meanwhile
+  const fromHealth = () => health.check().then(() => {
+    ev.emit('health-connect', health.status);   // Settings shows it
+    weighIns?.pull();
+    logs?.pull();
+  });
+  fromHealth();
   globalThis.document?.addEventListener?.('visibilitychange', () => {
-    if (globalThis.document.visibilityState === 'visible') weighIns?.pull();
+    if (globalThis.document.visibilityState === 'visible') fromHealth();
   });
   drawWidget();
   phone.remindState().then((s) => {

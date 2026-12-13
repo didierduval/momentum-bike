@@ -1,7 +1,6 @@
 // 4.2.0 (ARCHITECTURE §10 D65, UX §7.75): the Android app (1.5.0) also posts the weigh-in and the 3-month height reminder
 // itself — when each rings, what makes it wait, when it is sent again; Chrome keeps the calendar. Invented data only; the
-// rider and the app are tests/fakes/fake-phone.mjs. The newest release's pins: RELEASES[0], APP_VERSION, sw.js VERSION and
-// the APK's number (move them on at the next release, as they moved here from app-release-4-1-0.test.mjs).
+// rider and the app are tests/fakes/fake-phone.mjs. The newest release's pins are in app-release-4-3-0.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -125,11 +124,8 @@ test('the height’s first day and time: real ones, else none', () => {
 
 // ---- the release ---------------------------------------------------------------------------------------------------------
 
-test('4.2.0: the newest release, its line, and the app’s number', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.2.0', day: '2026-12-13', lines: 1 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.2\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.2\.0'/);
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 7\n\s+versionName = "1\.5\.0"/);
+test('4.2.0: its line', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.2.0'), { v: '4.2.0', day: '2026-12-13', lines: 1 });
   for (const d of [EN, FR, DE]) {
     for (const row of ['wgt.remind.title', 'height.remind.title']) assert.ok(d['rel.r420.1'].includes(d[row]), 'the row by its own name');
     assert.equal(d['rel.r420.2'], undefined);

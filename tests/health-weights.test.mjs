@@ -120,8 +120,8 @@ test('linkWeights: writes follow the log (not its load), pull takes Health Conne
 test('wiring: the phone extras link the log, pull at start and back in front; the store marks its load', () => {
   const src = readFileSync(new URL('../js/ui/phone-extras.js', import.meta.url), 'utf8');
   assert.match(src, /linkWeights\(\{ health, weights: ctx\.weights,\s+onWeights: \(fn\) => ctx\.events\.on\('weights', fn\) \}\)/);
-  assert.match(src, /health\.check\(\)\.then\(\(\) => weighIns\?\.pull\(\)\)/);
-  assert.match(src, /visibilitychange/);
+  assert.match(src, /const fromHealth = \(\) => health\.check\(\)\.then\(\(\) => \{[^}]*weighIns\?\.pull\(\);\s+logs\?\.pull\(\);/);
+  assert.match(src, /\n {2}fromHealth\(\);\n[^\n]*'visibilitychange'[^}]*fromHealth\(\);/);
   const store = readFileSync(new URL('../js/data/weight-store.js', import.meta.url), 'utf8');
   assert.match(store, /emit\('weights', \{ weights: next, prev, loaded: true \}\)/);
   assert.match(readFileSync(new URL('../sw.js', import.meta.url), 'utf8'), /'\.\/js\/native\/health-weights\.js'/);

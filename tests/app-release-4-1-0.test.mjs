@@ -2,7 +2,7 @@
 // phone posts itself, each by its name — when they ring, when they are sent again, what an older app and a browser get —
 // the barcode scanner, a photo from the camera, and what the Kotlin side must keep so the workouts' reminder survives the
 // update. Invented data only; the rider and the app are tests/fakes/fake-phone.mjs. The newest release's pins are in
-// app-release-4-2-0.test.mjs.
+// app-release-4-3-0.test.mjs.
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

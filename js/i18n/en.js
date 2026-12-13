@@ -4911,10 +4911,18 @@ export const STRINGS = Object.freeze({
   'wgt.ftIn': '{ft} ft {in} in',
   // Android app, phone extras (ARCHITECTURE §11.7): Health Connect, the home-screen widget, reminders on this phone
   'set.data.health': 'Health Connect',
-  'health.on': 'Your rides and workouts go to Health Connect, with heart rate, power, calories and distance.',
-  'health.off': 'Send your rides and workouts to Health Connect, and share your weight with your other health apps.',
+  'health.on': 'Shared with Health Connect: {what}.',
+  'health.off': 'Share with your other health apps: {what}.',
   'health.install': 'Install Health Connect first: tap to open it in the Play Store.',
   'health.na': "This phone can't use Health Connect.",
+  'health.part.sessions': 'rides and workouts',
+  'health.part.weight': 'weight',
+  'health.part.height': 'height',
+  'health.part.water': 'water',
+  'health.part.food': 'food',
+  'health.more': 'Also share: {what}',
+  'health.more.sub': 'Health Connect asks you first, then gets what you log from now on.',
+  'health.blocked': 'Not allowed yet. If no screen opened, search for Health Connect in Android’s settings and allow it for Momentum there.',
   'widget.goal': 'of {goal} min',
   'remind.here': 'Remind me on this phone',
   'remind.here.done': 'Momentum will remind you on this phone: {when}.',
@@ -5073,6 +5081,7 @@ export const STRINGS = Object.freeze({
   'rel.r410.1': 'In the Android app (1.5.0): Momentum reminds you itself, even when it’s closed — to drink, to take your vitamins, when a fast reaches its goal and when the next one starts. Switch it on under Reminders on each of these pages.',
   'rel.r410.2': 'Also in the app: scan a food’s barcode, and take the photo of a meal or a label for the AI.',
   'rel.r420.1': 'In the Android app (1.5.0): Momentum also reminds you itself to weigh in (Weight › Weigh-in reminder) and, every 3 months, to measure who is growing (Height › Remind me every 3 months).',
+  'rel.r430.1': 'In the Android app (1.6.0): Health Connect can also get what you drink and eat, and your own height goes both ways. If it is on already, tap “Also share” in Settings › General.',
   // ---- end 4.0 base ----
   // ---- 4.0 food: food. ----
   'food.g': 'g',
@@ -5727,6 +5736,7 @@ export const STRINGS = Object.freeze({
   'height.note.growing': 'Between 2 years and puberty, children grow about {v} a year, then faster for a while: the spurt comes about 2 years earlier in girls than in boys.',
   'height.note.adult': 'After 40, people usually lose about {v} every 10 years.',
   'height.note.privacy': 'Heights are health data: they stay on this phone, and in your own cloud copy when you are signed in. No link ever shares them.',
+  'height.note.health': 'Your own heights also go to Health Connect (Settings › General), for the apps you allow there. Nobody else’s do.',
   'height.note.source': 'Curves: CDC growth charts 2000 (USA, public domain). Momentum is no medical device.',
   // ---- end 4.0 height ----
   // ---- 4.0 coach: ai. ----
