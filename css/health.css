@@ -182,8 +182,10 @@
 .trk-sec__head .overline { margin: 0; }
 @media (prefers-reduced-motion: reduce) { .dtile__fill { transition: none; } }
 
-/* Landscape phones and wide screens: the pages' centred column, three tiles a row. */
-@media (min-width: 600px) { .dtiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Landscape phones and wide screens: the pages' centred column, a group's tiles in one row (a wide tile keeps its own). */
+@media (min-width: 600px) {
+  .dtiles:not(:has(.dtile--wide)) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+}
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
   .subtabs { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }
 }
