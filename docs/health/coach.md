@@ -20,6 +20,7 @@ A Claude or Claude Code login cannot be used: Anthropic does not allow other app
 
 **But a plan may pay for the key.** Claude Max includes $100 of API credits a month, Ultra $200, Team $20–100 per seat.
 They are claimed once on claude.ai (Settings › Billing › API credits) by linking a Console organization; no card is needed.
+They end with each billing cycle; when they are used up, requests stop and nothing is charged. A plan must be 7 days old.
 Pro and Free have none ([API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers)).
 Without such a plan, the smallest purchase is $5 ([pricing](https://platform.claude.com/docs/en/about-claude/pricing)).
 
