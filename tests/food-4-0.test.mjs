@@ -377,6 +377,23 @@ test('a search answer, new or old: usable foods, each barcode once', () => {
   assert.deepEqual(parseSearch(null), []);
 });
 
+test('a search shows one product once, and an energy that cannot be right comes last', () => {
+  const jar = (code, kcal, more = {}) => ({ code, product_name: 'Nut spread', nutriments: { 'energy-kcal_100g': kcal, proteins_100g: 6, carbohydrates_100g: 57, fat_100g: 31, ...more } });
+  const found = parseSearch({ hits: [
+    jar('10000001', 37),                                                                            // a slip: 531 from its parts
+    jar('10000002', 540),
+    jar('10000003', 541),                                                                           // the same spread, another jar
+    { ...jar('10000004', 541), brands: 'Musterkorn' },
+    { ...jar('10000005', 0, { proteins_100g: 0, carbohydrates_100g: 0, fat_100g: 0 }) },              // not filled in
+    { ...jar('10000006', 400), product_name: 'Oat spread', serving_quantity: 100 },
+  ] });
+  assert.deepEqual(found.map((f) => [f.name, f.brand, f.n.kcal]), [['Nut spread', '', 540], ['Nut spread', 'Musterkorn', 541], ['Oat spread', '', 400],
+    ['Nut spread', '', 0], ['Nut spread', '', 37]]);
+  assert.deepEqual(found[2].usual, { amount: 100, unit: 'g' }, 'a portion of 100 g is 100 g');
+  // water has no energy and no doubt about it
+  assert.equal(parseSearch({ hits: [{ code: '20000001', product_name: 'Still water', quantity: '1 l', nutriments: { 'energy-kcal_100g': 0 } }] }).length, 1);
+});
+
 function facts(answer, { online = true } = {}) {
   const box = new Map();
   const calls = [];

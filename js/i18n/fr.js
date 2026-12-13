@@ -5050,6 +5050,8 @@ export const STRINGS = Object.freeze({
   'trk.readonly': 'Cette liste a été enregistrée par une version plus récente de Momentum. Mets l’appli à jour pour la modifier.',
   'trk.unread': 'Tes entrées n’ont pas pu être lues à l’instant, rien n’a donc été changé. Ferme Momentum et rouvre-le.',
   'trk.future': 'Ce jour n’est pas encore arrivé : choisis aujourd’hui ou un jour d’avant.',
+  'trk.photo.take': 'Prendre une photo',
+  'trk.photo.pick': 'Choisir une photo',
   'health.soon': 'Cette page arrive bientôt.',
   'health.week.title': 'Santé',
   'health.week.before': 'La semaine d’avant',

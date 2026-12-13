@@ -68,7 +68,7 @@ export function foodOfProduct(p, lang = 'en') {
   if (!n) return null;
   const unit = /\d\s*(?:ml|cl|dl|l|litres?|liter)\b/i.test(textOf(p.quantity)) ? 'ml' : 'g';
   const serving = numberOf(p.serving_quantity);
-  const each = serving && serving >= 2 && serving <= 2000 ? { unit: 'portion', amount: Math.round(serving * 10) / 10 } : null;
+  const each = serving && serving >= 2 && serving <= 2000 && serving !== 100 ? { unit: 'portion', amount: Math.round(serving * 10) / 10 } : null;
   const brand = brandOf(p.brands).slice(0, 40);
   // the brand is said next to the name, unless the name already has it
   return { src: 'off', ref: code, code, name: name.slice(0, 80), brand: name.toLowerCase().includes(brand.toLowerCase()) ? '' : brand, per: 100, unit, n, each,
@@ -81,13 +81,28 @@ export function parseProduct(json, lang = 'en') {
     ? foodOfProduct({ code: json.code, ...json.product }, lang) : null;
 }
 
-/** The foods of a search answer (`hits` of the search, `products` of the older one), each barcode once. @param {unknown} json */
+/**
+ * How far an entry's energy can be trusted, the database being filled in by anyone: 0 fine, 1 none at all (water, or
+ * not filled in), 2 not even half of what its protein, carbohydrates and fat make.
+ */
+function doubt({ n }) {
+  const made = 4 * (n.protein ?? 0) + 4 * (n.carbs ?? 0) + 9 * (n.fat ?? 0);
+  return made > 2 * n.kcal + 40 ? 2 : n.kcal === 0 ? 1 : 0;
+}
+
+/**
+ * The foods of a search answer (`hits` of the search, `products` of the older one), each product once (by its barcode,
+ * or its name, brand and energy: one spread has many jars), those with an energy that cannot be right last.
+ * @param {unknown} json @param {string} [lang]
+ */
 export function parseSearch(json, lang = 'en') {
   const list = isObj(json) ? json.hits ?? json.products : null;
   const seen = new Set();
   return (Array.isArray(list) ? list : []).map((p) => foodOfProduct(p, lang)).filter((f) => {
-    if (!f || (f.ref && seen.has(f.ref))) return false;
-    seen.add(f.ref);
+    if (!f) return false;
+    const keys = [f.ref, `${f.name}|${f.brand}|${f.unit}|${Math.round(f.n.kcal / 5)}`.toLowerCase()];
+    if (keys.some((k) => k && seen.has(k))) return false;
+    for (const k of keys) seen.add(k);
     return true;
-  });
+  }).sort((a, b) => doubt(a) - doubt(b));
 }

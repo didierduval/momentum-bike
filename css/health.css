@@ -219,3 +219,8 @@
 .hweek__none { margin: 6px 0; font-size: 14px; color: var(--c-text-2); }
 .hweek__legend { display: flex; align-items: center; justify-content: flex-end; gap: 5px; margin: 4px 0 0; font-size: 12px; line-height: 1.2; color: var(--c-text-2); }
 .hweek__legend .is-some { margin-left: 10px; }
+
+/* A photo for the AI: the camera's button and, on a phone, a small one for the photos that are there already. */
+.photo-pick { display: flex; gap: 8px; min-width: 0; }
+.photo-pick > .btn:first-child { flex: 1 1 auto; min-width: 0; }
+.photo-pick__other { flex: none; width: 56px; padding: 0; }

@@ -29,6 +29,8 @@ const HOLD_SLIDE_PX = 16;        // the finger may drift this far outside a hold
 const RELEASE_SWALLOW_MS = 800;  // after a completed hold / long-press, the release's click is swallowed this long
 const LOCK_TOAST_MS = 3000;      // UX §7.10: locked-touch toast at most every 3 s
 const FIT_RATIO = 0.58;          // UX §4.6 fit rule: average numeral width / font size
+const KEYBOARD_MIN_PX = 120;     // what the view loses to a keyboard; an address bar takes less
+const KEYBOARD_ROOM_PX = 240;    // the least a sheet's head, one field and its buttons need
 const FOCUSABLE = 'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
 const CAPTURE = Object.freeze({ capture: true });   // option objects: Node's EventTarget ignores a bare `true`
 const BUBBLE = Object.freeze({ capture: false });   // in removeEventListener
@@ -502,6 +504,46 @@ function restoreFocusAfter(o) {
   else if (top) focusInto(top);
 }
 
+/**
+ * Where a sheet goes while the on-screen keyboard is open (UX §3.8): Chrome on Android leaves the page its size and
+ * only shrinks the part that is seen, so a bottom sheet's Save button lay behind the keys. `lift` is how far from the
+ * page's bottom the keys reach, `room` the height left above them (null: no keyboard). The Android app shrinks its
+ * page instead, a page zoomed by hand has no keyboard, and a phone on its side has too little room: all three stay
+ * as they are.
+ * @param {{ page: number, seen: number, top?: number, scale?: number }} view heights, offset and zoom of the view
+ * @returns {{ lift: number, room: number|null }}
+ */
+export function keyboardRoom({ page, seen, top = 0, scale = 1 }) {
+  const taken = page - seen;
+  if (!(taken >= KEYBOARD_MIN_PX) || !(seen >= KEYBOARD_ROOM_PX) || scale > 1.05) return { lift: 0, room: null };
+  return { lift: Math.max(0, Math.round(taken - top)), room: Math.round(seen) };
+}
+
+/** Tells css/app.css about the keyboard (data-keyboard, --kb-lift, --kb-room); the field one types in stays in view. */
+function onVisibleArea() {
+  const view = window.visualViewport;
+  const { lift, room } = keyboardRoom({ page: window.innerHeight, seen: view.height, top: view.offsetTop, scale: view.scale });
+  const root = document.documentElement;
+  if (room === null) {
+    delete root.dataset.keyboard;
+    return;
+  }
+  const opens = !('keyboard' in root.dataset);
+  const was = root.style.getPropertyValue('--kb-room');
+  root.style.setProperty('--kb-lift', `${lift}px`);
+  root.style.setProperty('--kb-room', `${room}px`);
+  root.dataset.keyboard = '';
+  const field = document.activeElement;
+  // a search field goes to the top, for what it finds
+  if (opens) keepInView(field, field?.type === 'search' ? 'start' : 'nearest');
+  else if (was !== `${room}px`) keepInView(field);
+}
+
+/** With the keyboard open a sheet's form is low: the field one types in is not left half behind its buttons. */
+function keepInView(field, block = 'nearest') {
+  if ('keyboard' in document.documentElement.dataset && field?.closest?.('.sheet__body')) field.scrollIntoView({ block });
+}
+
 function isSideSheet() {
   // the landscape-phone query of css/app.css section 14 (short narrow windows keep bottom sheets, UX §3.14)
   const query = '(orientation: landscape) and (max-height: 520px) and (min-width: 700px)';
@@ -689,6 +731,7 @@ function ensureGlobalListeners() {
   window.addEventListener('popstate', onPopState, CAPTURE);
   document.addEventListener('keydown', onKeyDown, CAPTURE);
   document.addEventListener('focusin', onFocusIn, CAPTURE);
+  for (const type of ['resize', 'scroll']) window.visualViewport?.addEventListener?.(type, onVisibleArea);
 }
 
 ensureGlobalListeners();
@@ -722,6 +765,7 @@ function onKeyDown(e) {
 function onFocusIn(e) {
   const scope = activeScope();
   const target = e.target;
+  globalThis.requestAnimationFrame?.(() => keepInView(target));
   if (!scope || !target || scope.contains(target) || byId('toast-root')?.contains(target)) return;
   focusEl(focusables(scope)[0] ?? scope);
 }

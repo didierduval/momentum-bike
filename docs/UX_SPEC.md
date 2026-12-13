@@ -718,6 +718,10 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
   close. Stacking: the paused sheet is opened with `base: true` and stays as a base layer — one more sheet (ride
   menu, knob picker, explain, goal, strap, connection, demo) may open above it; elsewhere a new sheet replaces the open
   one; a dialog may open on top of any sheet.
+- Keyboard (4.0): Chrome on Android keeps the page its size and lays the keyboard over it, so while one types the sheet
+  moves up above the keys and is no taller than the room left there (`html[data-keyboard]`, `keyboardRoom` in
+  js/ui/dom.js); the field stays in view and the Save button can be tapped without closing the keyboard. The Android app
+  shrinks its page itself. A phone on its side has too little room above the keys: nothing moves there.
 - `.sheet__actions` is a sticky footer inside the sheet (it never scrolls away): on the paused sheet Resume /
   Reconnect / Connect and Hold to finish stay visible on a 640 px-tall phone and in the 390 px-tall landscape side
   sheet, while the rest of the content scrolls in `.sheet__body`.
@@ -2760,9 +2764,10 @@ without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and
    with "150 minutes a week is the WHO recommendation for moderate activity." · install card (when
    `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · the hint "Tip:
    pedal a few strokes to wake the console first." (`bike.tip`, 13 px text-2) · primary "Connect bike" (the tap opens
-   the Chrome chooser; success or failure closes onboarding and lands on home, where the bike card shows the result
-   or the inline error of §5.1.3) · ghost "Later" (→ home). Unsupported browser: primary replaced by the line "Open
-   Momentum in Chrome on Android to connect your bike." + ghost "Try a demo ride".
+   the Chrome chooser; success or failure closes onboarding and lands on the Bike page, where the bike card shows the
+   result or the inline error of §5.1.3) · ghost "Later" and text button "I don't have an exercise bike" (both → Today,
+   4.0). Unsupported browser: primary replaced by the line "Open Momentum in Chrome on Android to connect your bike." +
+   ghost "Try a demo ride" (→ the Bike page).
 Validation: out-of-range values show the inline message "That looks high — check it?" / "That looks low — check it?"
 and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
 

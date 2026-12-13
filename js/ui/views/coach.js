@@ -85,7 +85,13 @@ function toAnswer() {
 }
 
 const setInput = (view, text) => { view.state.input.value = text; fit(view.state.input); };
-const fit = (el) => { el.style.height = 'auto'; el.style.height = `${Math.min(el.scrollHeight + 2, 132)}px`; };
+/** The question's field grows with its lines, up to 132 px: from there on it scrolls (and only then shows a scroll bar). */
+const fit = (el) => {
+  el.style.height = 'auto';
+  const height = el.scrollHeight + 3;
+  el.style.height = `${Math.min(height, 132)}px`;
+  el.style.overflowY = height > 132 ? 'auto' : 'hidden';
+};
 
 /** The field and its button: made once, so a redraw never takes what is being typed. */
 function composer(view) {

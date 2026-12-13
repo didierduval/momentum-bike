@@ -24,7 +24,7 @@ const { isMinor, maybeAdult } = await import('../js/core/health-age.js');
 const { profileHeightFromLog } = await import('../js/core/height.js');
 const { FEATURES, FEATURE_GROUPS, featureById, featuresOf } = await import('../js/core/feature-map.js');
 const { TILES } = await import('../js/ui/tiles/index.js');
-const { andBack } = await import('../js/ui/tracker-parts.js');
+const { andBack, photoButtons } = await import('../js/ui/tracker-parts.js');
 const { todayGroups } = await import('../js/ui/views/today.js');
 const { HEALTH_WEEK_ROWS, firstHealthWeek, healthWeek, mondayOf } = await import('../js/core/health-week.js');
 const { weekName } = await import('../js/ui/health-week.js');
@@ -483,4 +483,54 @@ test("the week's health: every row is a place of the app, on the Progress page, 
   for (const id of HEALTH_WEEK_ROWS) assert.ok(featureById(id)?.href, id);
   assert.match(read('js/ui/views/history.js'), /this\.topCards\(\), this\.healthWeek\.el, this\.statsRow\(\)/);
   for (const file of ['js/core/health-week.js', 'js/ui/health-week.js']) assert.ok(read('sw.js').includes(`'./${file}'`), file);
+});
+
+/** Just enough of a page for h(): elements that keep their attributes, children and listeners. */
+class El {
+  constructor(tag) { Object.assign(this, { tag, nodeType: 1, attrs: {}, dataset: {}, children: [], on: {}, value: '', disabled: false, clicks: 0 }); }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  append(...els) { this.children.push(...els); }
+  appendChild(el) { this.children.push(el); return el; }
+  addEventListener(type, fn) { this.on[type] = fn; }
+  click() { this.clicks += 1; this.on.click?.(); }
+  set textContent(v) { this.children = [v]; }
+  get textContent() { return this.children.map((c) => c.textContent ?? c).join(''); }
+  all(tag) { return this.children.flatMap((c) => (c instanceof El ? [...(c.tag === tag ? [c] : []), ...c.all(tag)] : [])); }
+}
+
+test('photoButtons: a phone takes a photo or chooses one, a computer and the Android app only choose', () => {
+  const before = { document: globalThis.document, matchMedia: globalThis.matchMedia };
+  const build = (phone, ctx = {}) => {
+    globalThis.document = { createElement: (tag) => new El(tag), createElementNS: (ns, tag) => new El(tag),
+      createTextNode: (text) => Object.assign(new El('#text'), { nodeType: 3, children: [text] }) };
+    globalThis.matchMedia = () => ({ matches: phone });
+    const got = [];
+    const p = photoButtons(ctx, { fk: 'x', label: 'Add a photo', take: 'Take a photo', onPhoto: (file) => got.push(file) });
+    return { p, got, buttons: p.el.all('button'), inputs: p.el.all('input') };
+  };
+  try {
+    const phone = build(true);
+    assert.deepEqual(phone.buttons.map((b) => b.textContent), ['Take a photo', '']);
+    assert.equal(phone.buttons[1].attrs['aria-label'], EN['trk.photo.pick'], 'the small button has only its icon: it needs a name');
+    assert.deepEqual(phone.inputs.map((i) => i.attrs.capture ?? null), ['environment', null], 'the camera, then the gallery');
+    phone.buttons[1].click();
+    assert.deepEqual(phone.inputs.map((i) => i.clicks), [0, 1], 'each button opens its own');
+    phone.inputs[0].on.change();   // the camera was left without a photo
+    assert.deepEqual(phone.got, []);
+    Object.assign(phone.inputs[0], { files: ['shot.jpg'], value: 'shot.jpg' }).on.change();
+    assert.deepEqual(phone.got, ['shot.jpg']);
+    assert.equal(phone.inputs[0].value, '', 'the same photo can be chosen again');
+    phone.p.say('Another photo');
+    assert.equal(phone.buttons[0].textContent, 'Another photo');
+    phone.p.say(null);
+    assert.equal(phone.buttons[0].textContent, 'Take a photo');
+    phone.p.busy(true);
+    assert.ok(phone.buttons.every((b) => b.disabled));
+    for (const { buttons, inputs } of [build(false), build(true, { native: {} })]) {
+      assert.deepEqual(buttons.map((b) => b.textContent), ['Add a photo']);
+      assert.deepEqual(inputs.map((i) => i.attrs.capture ?? null), [null]);
+    }
+  } finally {
+    Object.assign(globalThis, before);
+  }
 });

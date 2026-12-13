@@ -369,7 +369,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     results.replaceChildren(...[
       found.length ? rows(found, 'hit') : !online?.items.length && h('p', { class: 'food-none' }, t('food.none', { q })),
       q.length >= 2 && (online === null || online.state === 'error') && h('button', { class: 'btn btn--ghost btn--block', type: 'button',
-        dataset: { fk: 'food-online' }, onClick: askOnline }, icon('search'), t('food.online')),
+        dataset: { fk: 'food-online' }, onClick: () => askOnline() }, icon('search'), t('food.online')),
       online?.state === 'busy' && h('p', { class: 'food-none', role: 'status' }, t('food.online.busy')),
       online?.state === 'error' && h('p', { class: 'field__error', role: 'status' }, icon('warning'), h('span', null, online.said)),
       ...(online?.state === 'done' ? [h('h3', { class: 'overline' }, t('food.online.title')),
@@ -379,7 +379,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
         onClick: () => createOwn(q) }, icon('plus'), t('food.create', { q })),
     ].filter(Boolean));
   };
-  const askOnline = async () => {
+  const askOnline = async ({ show = false } = {}) => {
     const words = query.trim();
     if (words.length < 2) return;
     stop?.abort();
@@ -396,6 +396,7 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
     if (asked !== stop || asked.signal.aborted) return;
     online = next;
     draw();
+    if (show) [...results.querySelectorAll('.overline')].at(-1)?.scrollIntoView({ block: 'start' });
   };
   /** Open this sheet again after another one: where it was, or ready for the next food when one was added. */
   const back = (added = null) => openAddSheet(ctx, added ? { day: theDay(), meal: dayKey(added.at) === theDay() ? added.meal : m, lastAt: added.at }
@@ -423,7 +424,8 @@ export function openAddSheet(ctx, { day = dayKey(Date.now()), meal = null, query
   search.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter') return;
     e.preventDefault();
-    if (online === null) askOnline();
+    if (globalThis.matchMedia?.('(pointer: coarse)').matches) search.blur();   // the phone's keyboard goes: room for what is found
+    if (online === null) askOnline({ show: true });   // which comes below the foods found here
   });
   const tool = (ic, label, fk, onClick) => h('button', { class: 'food-tool', type: 'button', dataset: { fk }, onClick }, icon(ic), h('span', null, label));
   const tools = h('div', { class: 'food-tools' },

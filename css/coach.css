@@ -43,7 +43,7 @@
           padding: 10px var(--gutter) 8px; background: var(--c-bg); border-top: 1px solid var(--c-line); }
 .ai-ask__row { display: flex; align-items: flex-end; gap: 8px; }
 .ai-ask textarea.ai-ask__input, textarea.ai-area { resize: none; padding-block: 13px; line-height: 1.4; }
-.ai-ask textarea.ai-ask__input { flex: 1; min-width: 0; min-height: 52px; height: 52px; max-height: 132px; }
+.ai-ask textarea.ai-ask__input { flex: 1; min-width: 0; min-height: 52px; height: 52px; max-height: 132px; overflow-y: hidden; }
 .ai-ask__go { flex: none; display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: var(--r-pill);
               background: var(--g-brand); color: var(--c-on-brand); -webkit-tap-highlight-color: transparent; }
 .ai-ask__go:active { transform: scale(.95); }

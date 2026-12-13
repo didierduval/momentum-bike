@@ -53,6 +53,7 @@
 
 /* The sheets. */
 .food-sheet--tall { min-height: min(86dvh, 640px); }
+html[data-keyboard] .food-sheet--tall .sheet__actions { display: none; }   /* while one types, the room is for what is found */
 .food-add, .food-form { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .food-add { gap: 10px; }
 .food-sheet .seg__btn { padding: 4px 3px; font-size: 13px; }
@@ -68,7 +69,7 @@
 .food-tool .ic { flex: none; width: 18px; height: 18px; color: var(--fam); }
 .food-tool:active { background: var(--c-surface-3); }
 .food-results { display: flex; flex-direction: column; gap: 10px; }
-.food-results .overline { margin: 4px 0 -6px; }
+.food-results .overline { margin: 4px 0 -6px; scroll-margin-top: 64px; }   /* under the search field, which stays on top */
 .food-row { display: flex; align-items: center; gap: 2px; min-height: 56px; }
 .food-row + .food-row { border-top: 1px solid var(--c-line); }
 .food-row__open { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 0; min-height: 56px; padding: 8px 4px 8px 0;

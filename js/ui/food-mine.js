@@ -9,7 +9,7 @@ import { FOOD_LIMITS, foodOfMine } from '../core/food.js';
 import { barcodeOf } from '../core/food-off.js';
 import { searchFoods } from '../core/food-search.js';
 import { fieldError, numberField, parseNumberText, uid } from './controls.js';
-import { note, putWithUndo, removeWithUndo } from './tracker-parts.js';
+import { note, photoButtons, putWithUndo, removeWithUndo } from './tracker-parts.js';
 import { foodRow, foodSheet } from './food-words.js';
 
 /** What the numbers of an own food can be for. */
@@ -106,13 +106,8 @@ function labelReader(ctx, found) {
     state.hidden = !text;
     state.textContent = text;
   };
-  const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, tabindex: '-1' });
-  const button = h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'my-label' }, onClick: () => pick.click() },
-    icon('camera'), t('food.ai.label'));
-  pick.addEventListener('change', async () => {
-    const image = pick.files?.[0];
-    if (!image || button.disabled) return;
-    button.disabled = true;
+  const photo = photoButtons(ctx, { fk: 'my-label', label: t('food.ai.label'), onPhoto: async (image) => {
+    photo.busy(true);
     say(t('food.ai.busy'));
     try {
       const x = await ctx.ai.label({ kind: 'food', image, signal: abort.signal });
@@ -124,10 +119,9 @@ function labelReader(ctx, found) {
       console.warn('[food] label', err);
       say(ctx.ai.errorText(err));
     }
-    pick.value = '';
-    button.disabled = false;
-  });
-  return { el: h('div', { class: 'food-form' }, button, pick, state), stop: () => abort.abort() };
+    photo.busy(false);
+  } });
+  return { el: h('div', { class: 'food-form' }, photo.el, state), stop: () => abort.abort() };
 }
 
 /**

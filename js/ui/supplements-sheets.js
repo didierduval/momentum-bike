@@ -11,7 +11,7 @@ import { DAY_PARTS, DOSE_UNITS, SUPP_LIMITS, readDose, reminderSlots, stockDays,
 import { LOW_DAYS } from '../core/supplements-settings.js';
 import { EN_DASH } from '../core/format.js';
 import { fieldError, numberField, parseNumberText, segControl, switchControl, uid } from './controls.js';
-import { putWithUndo, removeWithUndo } from './tracker-parts.js';
+import { photoButtons, putWithUndo, removeWithUndo } from './tracker-parts.js';
 import { reminderDays } from './reminders.js';
 import { openTrackerReminders, timeText } from './tracker-reminders.js';
 import { answerDose, amountText, doseText, numText, packText, planText } from './supplements-words.js';
@@ -52,7 +52,7 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
   const minor = isMinor(ctx.settings, now);
   const today = dayKey(now);
   const left = sup ? stockLeft(sup, ctx.health.doses.entries()) : null;
-  const draft = { unit: sup?.unit ?? 'tablet', times: new Set(sup?.times ?? [DAY_PARTS[0].time]), days: new Set(sup?.days ?? []),
+  const draft = { unit: sup?.unit ?? 'tablet', unitChosen: Boolean(sup), times: new Set(sup?.times ?? [DAY_PARTS[0].time]), days: new Set(sup?.days ?? []),
     some: sup ? sup.days !== null : false, food: sup?.food ?? null };
   const ids = { name: uid('sname'), unit: uid('sunit'), time: uid('stime'), note: uid('snote'), until: uid('suntil') };
   const err = fieldError();
@@ -74,6 +74,9 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     } })));
     sugs.hidden = !fit.length;
     const id = nutrientOf(name.value);
+    // a typed "Zinc" is counted in mg like the tapped one, until the rider chose a unit
+    const usual = all.find((s) => fold(s.label) === typed)?.unit ?? (id ? NUTRIENTS[id].unit : null);
+    if (usual && !draft.unitChosen) setUnit(usual);
     info.textContent = minor ? t('supp.young') : id ? efsaLine(id, ctx.settings.profile?.sex ?? null) : '';
     info.hidden = !info.textContent;
   };
@@ -84,7 +87,10 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
     const n = readDose(dose.input.value);
     if (typeof n === 'number') dose.set(n);
   });
-  const unit = h('select', { class: 'input', id: ids.unit, dataset: { fk: 'supp-unit' }, onChange: () => { draft.unit = unit.value; } },
+  const unit = h('select', { class: 'input', id: ids.unit, dataset: { fk: 'supp-unit' }, onChange: () => {
+    draft.unit = unit.value;
+    draft.unitChosen = true;
+  } },
     DOSE_UNITS.map((u) => h('option', { value: u, selected: u === draft.unit }, t(`supp.unitName.${u}`))));
   const setUnit = (u) => {
     draft.unit = u;
@@ -150,29 +156,26 @@ export function openSupplementSheet(ctx, { sup = null, now = Date.now() } = {}) 
   let close = null;
   const abort = new AbortController();
   const readLabel = () => {
-    const input = h('input', { type: 'file', accept: 'image/*', hidden: true });
-    const btn = h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'supp-label' }, onClick: () => input.click() },
-      icon('camera'), h('span', null, t('supp.label.read')));
-    input.addEventListener('change', async () => {
-      const image = input.files?.[0];
-      input.value = '';
-      if (!image) return;
-      btn.disabled = true;
-      btn.lastChild.textContent = t('supp.label.reading');
+    const photo = photoButtons(ctx, { fk: 'supp-label', label: t('supp.label.read'), onPhoto: async (image) => {
+      photo.busy(true);
+      photo.say(t('supp.label.reading'));
       try {
         const r = await ctx.ai.label({ kind: 'supplement', image, signal: abort.signal });
         if (r?.name) name.value = String(r.name).slice(0, 60);
         if (typeof r?.dose === 'number' && r.dose > 0) dose.set(r.dose);
-        if (DOSE_UNITS.includes(r?.unit)) setUnit(r.unit);
+        if (DOSE_UNITS.includes(r?.unit)) {
+          setUnit(r.unit);
+          draft.unitChosen = true;
+        }
         drawName();
         ctx.ui.toast(t('supp.label.check'), { icon: 'info' });
       } catch (e) {
         if (e?.code !== 'aborted') ctx.ui.toast(ctx.ai.errorText(e), { kind: 'error' });
       }
-      btn.disabled = false;
-      btn.lastChild.textContent = t('supp.label.read');
-    });
-    return h('div', null, btn, input);
+      photo.busy(false);
+      photo.say(null);
+    } });
+    return photo.el;
   };
 
   // ---- save, put aside, delete

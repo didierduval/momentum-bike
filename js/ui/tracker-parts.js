@@ -44,6 +44,36 @@ export function bigRing({ share = null, value, unit = '', line = null, label, ov
 }
 
 /**
+ * The way to a photo for the AI. Android's browser opens either the camera or the photos that are there already, never
+ * both, so on a phone the labelled button takes one and a small button beside it chooses one. A computer has the one
+ * button, and so has the Android app, which can only choose a file so far.
+ * @param {object} ctx
+ * @param {{ fk: string, label: string, take?: string, onPhoto: (image: File) => void }} o take: the label where it opens the camera
+ * @returns {{ el: HTMLElement, say: (label: string|null) => void, busy: (on: boolean) => void }} say: another label (null: the first one)
+ */
+export function photoButtons(ctx, { fk, label, take = label, onPhoto }) {
+  const phone = !ctx.native && globalThis.matchMedia?.('(pointer: coarse)').matches === true;
+  const first = phone ? take : label;
+  const text = h('span', null, first);
+  const opens = (camera) => {
+    const input = h('input', { type: 'file', accept: 'image/*', capture: camera ? 'environment' : null, hidden: true, tabindex: '-1' });
+    input.addEventListener('change', () => {
+      const image = input.files?.[0];
+      input.value = '';   // so the same photo can be chosen again
+      if (image) onPhoto(image);
+    });
+    return input;
+  };
+  const main = opens(phone);
+  const other = phone ? opens(false) : null;
+  const buttons = [h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk }, onClick: () => main.click() }, icon('camera'), text),
+    other && h('button', { class: 'btn btn--ghost photo-pick__other', type: 'button', dataset: { fk: `${fk}-pick` }, 'aria-label': t('trk.photo.pick'),
+      onClick: () => other.click() }, icon('image'))].filter(Boolean);
+  return { el: h('div', { class: 'photo-pick' }, buttons, main, other), say: (s) => { text.textContent = s ?? first; },
+    busy: (on) => { for (const b of buttons) b.disabled = on; } };
+}
+
+/**
  * The day switcher: ‹ Today ›. @param {{ day: string, now: number, onPick: (key: string) => void, min?: string|null }} o
  * min: the first day it goes back to (default: none)
  */

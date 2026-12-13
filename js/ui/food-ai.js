@@ -5,7 +5,7 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { cleanNutrition, sumFood } from '../core/food.js';
 import { uid } from './controls.js';
-import { note } from './tracker-parts.js';
+import { note, photoButtons } from './tracker-parts.js';
 import { amountText, foodSheet, kcalText, mealName } from './food-words.js';
 import { openAmountSheet, putFoods } from './food-sheets.js';
 
@@ -36,25 +36,21 @@ export function openAiMealSheet(ctx, { meal, at, back = null, was = null }) {
   let close = null;
   const words = h('textarea', { class: 'input', id, rows: '3', placeholder: t('food.ai.example'), dataset: { fk: 'ai-words' } });
   words.value = was?.text ?? '';
-  const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, tabindex: '-1' });
-  const photoText = h('span', null, t('food.ai.photo'));
   const status = h('p', { class: 'food-none', role: 'status', hidden: true });
   const say = (text) => {
     status.textContent = text;
     status.hidden = !text;
   };
+  const photo = photoButtons(ctx, { fk: 'ai-photo', label: t('food.ai.photo'), take: t('trk.photo.take'), onPhoto: (file) => {
+    image = file;
+    photo.say(t('food.ai.photoOther'));
+    say(t('food.ai.photoReady'));
+  } });
   const form = h('div', { class: 'food-form' },
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, t('food.ai.words')), words),
-    h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'ai-photo' }, onClick: () => pick.click() },
-      icon('camera'), photoText), pick, note(t('food.ai.privacy')));
+    photo.el, note(t('food.ai.privacy')));
   const found = h('div', { class: 'food-form', hidden: true });
   const main = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'ai-go' } });
-  pick.addEventListener('change', () => {
-    image = pick.files?.[0] ?? null;
-    photoText.textContent = t(image ? 'food.ai.photoOther' : 'food.ai.photo');
-    say(image ? t('food.ai.photoReady') : '');
-  });
-
   const here = (next) => openAiMealSheet(ctx, { meal, at, back, was: { items: next, text: words.value, image } });
   const row = (x, i) => h('div', { class: 'food-row' },
     h('button', { class: 'food-row__open', type: 'button', dataset: { fk: `ai-${i}` }, onClick: () => openAmountSheet(ctx, {
@@ -78,9 +74,8 @@ export function openAiMealSheet(ctx, { meal, at, back = null, was = null }) {
     found.replaceChildren(h('div', { class: 'food-list' }, items.map(row)), note(t('food.ai.check')),
       h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'ai-again' }, onClick: () => {
         items = null;
-        image = null;   // the words stay to be changed; a photo has no trace here, so it is chosen again
-        pick.value = '';
-        photoText.textContent = t('food.ai.photo');
+        image = null;   // the words stay to be changed; a photo has no trace here, so it is taken again
+        photo.say(null);
         say('');
         draw();
       } }, icon('refresh'), t('food.ai.again')));
