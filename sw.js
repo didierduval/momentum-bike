@@ -8,9 +8,10 @@
 // deploy can never mix old files into the new cache. VERSION must therefore change with every deploy.
 // 1.1: a tap on an interval-alert notification focuses the open Momentum window, or opens one (notificationclick).
 // 1.2: each download is read to the end as it arrives, so the install also completes over HTTP/1.1 (see precache).
+// 4.3.1: an empty file is a failed download, also with "200 OK": GitHub Pages sent some on 13 Dec 2026 (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.3.0';
+const VERSION = '4.3.1';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -418,7 +419,9 @@ self.addEventListener('install', (event) => {
  * Install: download every shell file (<path>?v=<VERSION>, cache: 'reload' so the browser's HTTP cache is skipped
  * too), then cache them under their plain URLs. Any failure (one dropped download on a weak signal) fails the
  * install, so the old, complete worker and cache stay; the next update check retries. A partial cache would
- * activate later and leave an offline launch with a module graph that cannot load (a blank screen). A cache this
+ * activate later and leave an offline launch with a module graph that cannot load (a blank screen). No shell file is
+ * empty, so an empty answer is a failure too (4.3.1): a stored empty index.html is a blank page until the next version,
+ * with no boot watchdog in it to repair anything. A cache this
  * install created is deleted again when storing fails part-way (never one that was already there).
  */
 async function precache() {
@@ -430,7 +433,8 @@ async function precache() {
       // 1.2: read a copy of the body to the end now (the response keeps it buffered for cache.put), so each download
       // finishes at once. Unread, every body held its connection until all were in: over HTTP/1.1 (6 connections
       // per host) the other downloads then never started and the install hung.
-      await response.clone().arrayBuffer();
+      const body = await response.clone().arrayBuffer();
+      if (!body.byteLength) throw new Error('empty');
       return [shellUrl(path), response];
     } catch (err) {
       failed.push(path);
@@ -532,7 +536,9 @@ async function cacheFirst(request, rel) {
   const response = await fetch(request);
   if (response && response.ok && response.type === 'basic' && RUNTIME_DIRS.some((dir) => rel.startsWith(dir))) {
     const copy = response.clone();
-    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+    copy.clone().arrayBuffer().then(async (body) => {
+      if (body.byteLength) await (await caches.open(CACHE_NAME)).put(request, copy);   // 4.3.1: never an empty one
+    }).catch(() => {});
   }
   return response;
 }

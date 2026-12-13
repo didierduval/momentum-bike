@@ -414,7 +414,7 @@ class HealthRationaleActivity : Activity() {
         val pad = (24 * resources.displayMetrics.density).toInt()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad * 2, pad, pad)
+            setPadding(pad, pad, pad, pad)
             addView(TextView(context).apply {
                 setText(R.string.health_title)
                 textSize = 22f
@@ -433,6 +433,7 @@ class HealthRationaleActivity : Activity() {
             }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.END })
         }
         setContentView(ScrollView(this).apply {
+            fitsSystemWindows = true   // Android 15 on draws behind the status bar: half the title was under it (the 1.6.0 phone check)
             setBackgroundColor(Color.parseColor("#0A0C10"))
             addView(column, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         })

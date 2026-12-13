@@ -2151,8 +2151,9 @@ tests/app-release-4-2-0.test.mjs, tests/app-release-4-3-0.test.mjs.
   takes the log's own weigh-ins out again when they leave the log: deleted here, on another device (sync) or by a
   Replace restore (3.13; Delete all leaves Health Connect alone, as for rides). The store's load writes nothing (its
   event says `loaded`); a restore or a first sync writes its newest 50. `HealthRationaleActivity` is the privacy text Health
-  Connect links to: whatever Momentum asks for must be named in it, in three languages (a test looks). The
-  client is connect-client 1.1.0-beta01: 1.1.0 wants compileSdk 36 and a newer AGP.
+  Connect links to: whatever Momentum asks for must be named in it, in three languages (a test looks). It keeps clear of the
+  status bar by itself (`fitsSystemWindows`): from Android 15 on a window draws behind it, and until app 1.6.0 half the title
+  was covered. The client is connect-client 1.1.0-beta01: 1.1.0 wants compileSdk 36 and a newer AGP.
 - **Heights, drinks and foods in Health Connect (4.3, D66; js/native/health-logs.js).** The same rules, for three logs of
   `ctx.health`: `logChanges(next, prev)` compares two states of a log (the same object: unchanged), one change is sent after
   the other, and right after the start the app is asked first what is allowed. The rider's own heights go through
