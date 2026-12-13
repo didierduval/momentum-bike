@@ -45,9 +45,10 @@ class PhoneExtras(private val activity: MainActivity, bridge: NativeBridge) {
     /**
      * What hello adds to its features: 1.4.0 'widgetParts', the widget draws the parts the rider chose (3.15); 1.5.0
      * (4.1) 'reminders', reminders by name beside the workouts' one, and 'camera', an input that asks for the camera
-     * opens it (MainActivity); picture-in-picture and the barcode scanner only where the phone has them.
+     * opens it (MainActivity); 1.7.0 (4.4) 'film', also for a film; picture-in-picture and the barcode scanner only where
+     * the phone has them.
      */
-    fun features() = listOf("health", "widget", "widgetParts", "remind", "reminders", "camera") +
+    fun features() = listOf("health", "widget", "widgetParts", "remind", "reminders", "camera", "film") +
         (if (pip.supported()) listOf("pip") else emptyList()) +
         (if (scanner.supported()) listOf("scan") else emptyList())
 

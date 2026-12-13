@@ -170,7 +170,11 @@ export function openFilmSheet(ctx, { onFound }) {
   }
 
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)([box, taken, chosen], {
-    title: t('film.it'), cls: 'sheet--film', over: true, actions: helpButtons(), onClose: () => run?.abort(),
+    title: t('film.it'), cls: 'sheet--film', over: true, actions: helpButtons(),
+    onClose: () => {
+      run?.abort();
+      ctx.phone?.filmDone?.();   // the Android app's camera left the film in the app's own folder: it goes now
+    },
   });
   help();
   return close;

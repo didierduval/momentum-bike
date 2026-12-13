@@ -21,8 +21,8 @@ android {
         applicationId = "io.github.didierduval.momentum"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.6.0"   // drinks and foods to Health Connect (1.5.0: the trackers' own reminders, the scanner, photos)
+        versionCode = 9
+        versionName = "1.7.0"   // a film of an exercise from the camera (1.6.0: drinks and foods to Health Connect)
         buildConfigField("String", "START_URL", "\"https://didierduval.github.io/momentum-bike/\"")
     }
 
