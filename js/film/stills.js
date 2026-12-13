@@ -2,7 +2,8 @@
 // side, the body with a little room around it and a grey disc over the face. It is made while the video is at hand, and
 // only when the rider's own AI key is set up; it stays in memory, is shown before anything is sent (js/ui/film-ai.js) and
 // is never stored. The disc is larger than a head and lies where the tracker found the face, so the rider looks first.
-// When somebody else was seen in the film, also far behind, there is no such picture: that face would show.
+// When somebody else was seen in the film there is no such picture: that face would show. The tracker does not see somebody
+// more than about twice as far away, so the sheet asks to look for that as well.
 
 import { median, pixelsPerMetre, POINTS } from './track.js';
 
@@ -69,8 +70,8 @@ export function bodyBox(film, at) {
 }
 
 /**
- * Whether nobody else is in these pictures, also far behind: only the face of the body that was followed is covered. One
- * wrong find somewhere else in the film is no person.
+ * Whether nobody else was seen around these moments: only the face of the body that was followed is covered. One wrong find
+ * somewhere else in the film is no person.
  * @param {{ frames: { t: number, others?: number }[] }} film @param {number[]} at ms
  */
 export function isAlone(film, at) {

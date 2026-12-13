@@ -5977,7 +5977,7 @@ export const STRINGS = Object.freeze({
   'film.ai.line.side': 'Es arbeitet immer nur eine Seite',
   'film.ai.line.near': 'Ähnlichste Übungen in der App: {a}, {b}, {c}',
   'film.ai.only': 'Gesendet werden nur dieses Bild und diese Zeilen: nicht das Video, nicht dein Name, nicht dein Tagebuch.',
-  'film.ai.face': 'Schau zuerst, ob dein Gesicht verdeckt ist.',
+  'film.ai.face': 'Schau zuerst, ob dein Gesicht verdeckt und sonst niemand auf dem Bild ist.',
   'film.ai.cost': 'Kosten: {cents}, du zahlst direkt an den Dienst.',
   'film.ai.send': 'An {who} senden',
   'film.ai.busy': '{who} schaut sich das Bild an…',

@@ -6712,9 +6712,9 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
 - **Every exercise of one's own** now also has its usual sets, reps or seconds, and rest (until 4.3 always 3 × 10 and 60 s).
 - **Name and tips from AI**, a button under the figure, only with a key, for adults, and when nobody else was seen in the
   video (docs/health/coach.md). Its sheet shows the one picture (up to three moments of a rep, the face under a grey disc) and
-  the lines that go with it, word for word, what does not go, "Look first that your face is covered", and the cost. **Send to
-  Claude** sends it. The answer fills in what the rider had left open, the line on top says so, and the film's own measures
-  stay.
+  the lines that go with it, word for word, what does not go, "Look first that your face is covered and nobody else is in the
+  picture", and the cost. **Send to Claude** sends it. The answer fills in what the rider had left open, the line on top says
+  so, and the film's own measures stay.
 - **From then on** the exercise moves in the player and stands still in lists and pictures like one of the catalogue's, also in
   workouts, links, backups and past sessions. Filmed again, it changes everywhere at once. With figures set to still, or
   reduced motion, it stands still in the form too.
@@ -9954,7 +9954,7 @@ table against the code.
 | `film.ai.line.side` | One side works at a time | Un seul côté travaille à la fois | Es arbeitet immer nur eine Seite |
 | `film.ai.line.near` | Nearest exercises in the app: {a}, {b}, {c} | Exercices les plus proches dans l’appli : {a}, {b}, {c} | Ähnlichste Übungen in der App: {a}, {b}, {c} |
 | `film.ai.only` | Only this picture and these lines are sent: not the video, not your name, not your log. | Seules cette image et ces lignes sont envoyées : ni la vidéo, ni ton nom, ni ton journal. | Gesendet werden nur dieses Bild und diese Zeilen: nicht das Video, nicht dein Name, nicht dein Tagebuch. |
-| `film.ai.face` | Look first that your face is covered. | Vérifie d’abord que ton visage est couvert. | Schau zuerst, ob dein Gesicht verdeckt ist. |
+| `film.ai.face` | Look first that your face is covered and nobody else is in the picture. | Vérifie d’abord que ton visage est couvert et que personne d’autre n’est sur l’image. | Schau zuerst, ob dein Gesicht verdeckt und sonst niemand auf dem Bild ist. |
 | `film.ai.cost` | Cost: {cents}, paid by you to the service. | Coût : {cents}, que tu paies au service. | Kosten: {cents}, du zahlst direkt an den Dienst. |
 | `film.ai.send` | Send to {who} | Envoyer à {who} | An {who} senden |
 | `film.ai.busy` | {who} is looking at it… | {who} regarde l’image… | {who} schaut sich das Bild an… |

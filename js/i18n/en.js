@@ -5980,7 +5980,7 @@ export const STRINGS = Object.freeze({
   'film.ai.line.side': 'One side works at a time',
   'film.ai.line.near': 'Nearest exercises in the app: {a}, {b}, {c}',
   'film.ai.only': 'Only this picture and these lines are sent: not the video, not your name, not your log.',
-  'film.ai.face': 'Look first that your face is covered.',
+  'film.ai.face': 'Look first that your face is covered and nobody else is in the picture.',
   'film.ai.cost': 'Cost: {cents}, paid by you to the service.',
   'film.ai.send': 'Send to {who}',
   'film.ai.busy': '{who} is looking at it…',

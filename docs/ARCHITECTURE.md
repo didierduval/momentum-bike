@@ -1965,7 +1965,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **It looks for two bodies, though one is filmed.** Then it says when somebody else is there, and gives every picture as it
   sees it: asked for one it evens its points out, and its mistakes with them, so that they cannot be put right any more.
   Followed is the largest body, later the one nearest to where it was; somebody who looks less than 60 % as tall is farther
-  back and does not count. But then there is no picture for the AI: only the followed face would be covered.
+  back and does not count. But then there is no picture for the AI: only the followed face would be covered. Somebody more
+  than about twice as far away as the one who films is not seen at all, not even in the cut-out picture itself; that is why
+  the rider sees it first, and the words there say what to look for.
   **What it gets wrong, the maths puts right**, fitted to what it saw of the 88 figures drawn as a clothed person. How far a
   point is from the phone is often 10 to 20 cm off: that direction counts a quarter. A limb behind the body is a guess, a
   fair one: it is used, but it does not say where the floor is or that a hand is planted, and counts less where both sides
