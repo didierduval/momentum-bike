@@ -136,7 +136,8 @@ The tokens of a typical request (`TYPICAL` in `js/core/ai-models.js`) are our ow
 - **No real answer from either service.** There is no key. Requests and answers follow the official pages and are tested
   against stand-ins. First thing to do with a key: one test, one meal photo, one question, and compare the cost.
 - How good the estimates, the advice and the workouts are, above all in French and German.
-- The Android app and a real camera photo.
+- The Android app and a real camera photo. On a Pixel in Chrome the coach, the workout maker and the meal estimate work with the
+  stand-in.
 
 ## Ideas for later
 

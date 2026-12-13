@@ -18,8 +18,9 @@ const LOOK_MS = 250;
 /** The thin lines need a sharp picture: at the size a camera gives unasked (640 × 480) a barcode a hand away is a blur. */
 const CAMERA = Object.freeze({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
 
-/** Whether this browser can read a barcode from the camera. */
-export const canScan = () => typeof globalThis.BarcodeDetector === 'function' && typeof navigator.mediaDevices?.getUserMedia === 'function';
+/** Whether a barcode can be read from the camera here: the browser has a reader, and the Android app gives no page the camera. @param {object} ctx */
+export const canScan = (ctx) => !ctx.native && typeof globalThis.BarcodeDetector === 'function'
+  && typeof globalThis.navigator?.mediaDevices?.getUserMedia === 'function';
 
 /** @param {object} ctx @param {{ onFood: (food: object) => void, back?: () => void }} o */
 export function openScanSheet(ctx, { onFood, back = null }) {
@@ -121,16 +122,17 @@ export function openScanSheet(ctx, { onFood, back = null }) {
       say(t('food.scan.noCamera'));
     }
   };
+  const scans = canScan(ctx);
   const find = h('button', { class: 'btn btn--primary btn--xl', type: 'button', dataset: { fk: 'scan-look' }, onClick: typed }, icon('search'),
     h('span', null, t('food.scan.look')));
   const close = foodSheet(ctx, h('div', { class: 'food-form fam-food' }, box,
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: id }, t('food.scan.number')), input), err.el, status, unknown, offCredit()),
-  { title: t('food.scan'), initialFocus: canScan() ? find : input,   // the keyboard would cover the camera's picture
+  { title: t('food.scan'), initialFocus: scans ? find : input,   // the keyboard would cover the camera's picture
     onClose: () => {
       stop.abort();
       off();
     },
     actions: find }, back);
-  if (canScan()) camera();
+  if (scans) camera();
   return close;
 }

@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS } from '../js/core/settings.js';
 import { FOOD_LIST } from '../js/core/food-list.js';
 import { FACTS_KV, PER_MINUTE, createFoodFacts } from '../js/ui/food-online.js';
 import { aiFoods } from '../js/ui/food-ai.js';
+import { canScan } from '../js/ui/food-scan.js';
 
 const at = (d, h, m = 0) => new Date(2031, 4, d, h, m).getTime();   // May 2031, local time
 const day = (d) => `2031-05-${String(d).padStart(2, '0')}`;
@@ -458,4 +459,24 @@ test('an AI’s answer: usable foods only, an amount it does not know is one por
   assert.deepEqual(foods.map((f) => [f.name, f.per, f.unit, f.src]), [['Soup', 250, 'ml', 'ai'], ['Bread', 1, 'portion', 'ai']]);
   assert.equal(nutritionOf(foods[0], 125, 'ml').kcal, 60);
   assert.deepEqual(aiFoods('sorry'), []);
+});
+
+// ---- the barcode camera ----------------------------------------------------------------------------------------------
+
+test('the barcode camera: only with a reader and a camera, and never in the Android app, which gives a page none', () => {
+  const was = { reader: Object.getOwnPropertyDescriptor(globalThis, 'BarcodeDetector'), nav: Object.getOwnPropertyDescriptor(globalThis, 'navigator') };
+  const put = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const back = (name, d) => (d ? Object.defineProperty(globalThis, name, d) : delete globalThis[name]);
+  try {
+    put('navigator', { mediaDevices: { getUserMedia() {} } });
+    assert.equal(canScan({ native: null }), false, 'a camera, but nothing that reads a barcode: a computer');
+    put('BarcodeDetector', class {});
+    assert.equal(canScan({ native: null }), true, 'Chrome on Android');
+    assert.equal(canScan({ native: {} }), false, 'the Android app: the number is typed, its field is ready at once');
+    put('navigator', {});
+    assert.equal(canScan({ native: null }), false, 'no camera');
+  } finally {
+    back('BarcodeDetector', was.reader);
+    back('navigator', was.nav);
+  }
 });

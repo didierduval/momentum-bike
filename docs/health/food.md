@@ -127,13 +127,16 @@ Checked in the browser with made-up food: the whole flow at 320×648 in English,
 German; dark, and light at 360×780; empty log, no age, under 18; a failed connection (simulated); a real Open Food Facts
 search and barcode.
 
-**Not checked:** the live barcode camera (no camera here) and real AI answers (a stand-in was used). Neither was tried on a
-phone.
+Checked on a Pixel in Chrome, with made-up data: the page, adding food by search and by hand, a real Open Food Facts search, the
+keyboard, Back, a meal estimate by a stand-in for the AI, and both photo buttons as far as the camera and the photo chooser.
+
+**Not checked:** a barcode in front of the live camera, a real photo, real AI answers, and Food inside the Android app.
 
 ## 7. Left for later
 
 - **The barcode camera in the Android app.** Its web view cannot read barcodes and the app refuses the camera, so there you
-  type the number. It needs native code and a new APK. In Chrome on Android the live camera should work.
+  type the number, and its field is ready at once. It needs native code and a new APK. In Chrome on Android the live camera
+  should work.
 - Keeping each day's goal, so that earlier days do not change with your settings.
 - More foods: add a line to `tools/food-picks.txt` and run the tool.
 - Other nutrients (iron, calcium, alcohol).
