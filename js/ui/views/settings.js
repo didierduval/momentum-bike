@@ -2691,13 +2691,6 @@ function createSettings(root, ctx, params, deps) {
       groups.data.querySelector('.list').before(reminder.slot);   // the backup reminder sits above the rows
       body.append(filePicker);
     }
-    if (key === 'goals') {
-      // 2.1 (PLAN §5): My workouts and Training plan left Settings; say where they went, for two releases
-      body.append(h('div', { class: 'hub-moved' },
-        h('p', { class: 'dq' }, icon('info'), h('span', null, t('set.moved.workouts'))),
-        h('button', { class: 'btn btn--text', type: 'button', onClick: () => ctx.router.go('#/workouts') },
-          t('set.moved.open'))));
-    }
     return h('div', { class: ['page', 'hub-page', `hub-page--${key}`] }, head, body);
   };
 

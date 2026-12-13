@@ -734,9 +734,6 @@ test('view: the conditional rows — Strength days by the injected rule, Speak e
         deps: { strengthGoalShown: () => answer } });
       assert.equal(!rowById(m, 'strengthDays').hidden, answer, `rule says ${answer}`);
       assert.equal(m.rows().length, answer ? 3 : 2);
-      assert.ok(m.root.querySelector('.hub-moved'), 'the "moved to Workouts" note');
-      m.root.querySelector('.hub-moved').querySelector('.btn').click();
-      assert.deepEqual(m.gone.at(-1), ['#/workouts', null]);
       m.unmount();
     }
     const off = await mount({ section: 'goals' }, { settings: { goals: { strengthDays: 0 } },

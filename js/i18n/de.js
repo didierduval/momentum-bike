@@ -409,7 +409,7 @@ export const STRINGS = Object.freeze({
   'graph.zonesHr': 'Herzfrequenz',
   'laps.card': 'Runde {n}',
   'laps.started': 'gestartet um {time}',
-  'laps.autoNote': 'Auto-Runde: alle {every} · ändern unter Optionen › Radfahrten',
+  'laps.autoNote': 'Auto-Runde: alle {every} · ändern unter Einstellungen › Radfahrten',
   'laps.manualNote': 'Tippe auf „Runde“, um deine Fahrt zu teilen.',
   'laps.col': '# · Zeit · km · W · U/min · bpm',
   'lock.toast': 'Gesperrt — halte das Schloss 1 Sekunde',
@@ -530,7 +530,7 @@ export const STRINGS = Object.freeze({
   'discard.toast': 'Fahrt verworfen',
   'autoFinish.banner': 'Nach 60 Minuten Pause gespeichert.',
   'autoFinish.short': 'Kurze Fahrt nach 60 Minuten Pause verworfen.',
-  'persist.toast': 'Fahrten werden auf diesem Handy gespeichert. Sichere sie unter Optionen › Sicherung & Daten.',
+  'persist.toast': 'Fahrten werden auf diesem Handy gespeichert. Sichere sie unter Einstellungen › Sicherung & Daten.',
   'persist.denied': 'Das entscheidet Chrome. Installiere Momentum und tippe dann erneut auf „Schützen“. Sichere bis dahin deine Fahrten.',
   'persist.deniedInstalled': 'Das entscheidet Chrome, und es hat es noch nicht erlaubt. Sichere deine Aktivitäten ab und zu.',
 
@@ -1711,7 +1711,7 @@ export const STRINGS = Object.freeze({
   'lapRule.title': 'Runden dieser Fahrt',
   'lapRule.lead': 'Nur für diese Fahrt: Die nächste nimmt wieder deine Einstellung.',
   'lapRule.leadLive': 'Nur für diese Fahrt, ab der nächsten Marke.',
-  'lapRule.setting': 'Deine Einstellung für alle Fahrten (Optionen › Radfahrten): {what}.',
+  'lapRule.setting': 'Deine Einstellung für alle Fahrten (Einstellungen › Radfahrten): {what}.',
   'lapRule.off': 'Aus',
   'lapRule.dist': 'Strecke',
   'lapRule.time': 'Zeit',
@@ -1753,7 +1753,7 @@ export const STRINGS = Object.freeze({
   'lapRule.settingWorkout': 'Runden dieses Workouts: {what}.',
   'lapRule.useWorkout': 'Runden des Workouts nehmen',
   'lapRule.titleWorkout': 'Runden dieses Workouts',
-  'lapRule.leadWorkout': 'Jede Fahrt mit diesem Workout nutzt sie, außer du gibst einer Fahrt auf der Bike-Startseite eigene Runden.',
+  'lapRule.leadWorkout': 'Jede Fahrt mit diesem Workout nutzt sie, außer du gibst einer Fahrt auf der Bike-Seite eigene Runden.',
   'lapRule.editorLabel': 'Runden',
   'lapRule.yours': 'deine Einstellung',
   // 2.14.0 averages on tap, the lap page
@@ -2264,7 +2264,7 @@ export const STRINGS = Object.freeze({
   'run.saveErr.title': 'Wir konnten dieses Workout nicht speichern',
   'run.saveErr.body': 'Der Speicher deines Handys ist voll. Mach etwas Platz frei und versuch es erneut. Das Workout ist bis dahin sicher.',
   'run.saveErr.bodyUnsafe': 'Es ist noch nicht auf diesem Handy gespeichert. Lass Momentum offen, mach Platz frei und versuch es erneut.',
-  'run.persist.toast': 'Workouts werden auf diesem Handy gespeichert. Sichere sie unter Optionen › Sicherung & Daten.',
+  'run.persist.toast': 'Workouts werden auf diesem Handy gespeichert. Sichere sie unter Einstellungen › Sicherung & Daten.',
   'run.update.later': 'Die neue Version wird dir nach deinem Workout erneut angeboten.',
   'run.recover.failed': 'Dieses Workout konnte nicht fortgesetzt werden. Deine gespeicherten Fahrten und Workouts sind sicher.',
   // ── end H5 ──
@@ -3001,8 +3001,6 @@ export const STRINGS = Object.freeze({
   'set.general.fullscreen.help': 'Blendet die Android-Leisten bei Fahrten und Workouts aus.',
   'set.sound.sounds.help': 'Töne für Fahrten und Workouts.',
   'set.strap.help': 'Zeigt deine Herzfrequenz bei Fahrten und Workouts.',
-  'set.moved.workouts': 'Deine Workouts und Trainingspläne sind jetzt im Tab „Workouts“.',
-  'set.moved.open': 'Workouts öffnen',
   // The Strength page; its Get ready, Move on by itself, Rep sets and Moving pictures rows are the Workout options
   // sheet's (wopt.*, 2.0 H8's block). Its one rest (an exercise has one rest); the rest sheet's hint and the line said
   // when a typed time had to move onto its 15 s grid ({clock} a typed value, {seconds} a number, {step} a duration).
@@ -3148,7 +3146,7 @@ export const STRINGS = Object.freeze({
   // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
   'nobike.onb': 'Ich habe kein Bike',
   'set.nobike.row': 'Ich trainiere mit einem Bike',
-  'set.nobike.row.help': 'Aus: Momentum nur für Workouts, ohne den Tab Bike.',
+  'set.nobike.row.help': 'Aus: keine Bike-Seiten. Alles andere bleibt.',
   'set.rel.row': 'Neuigkeiten',
   'set.rel.row.help': 'Jede Version und was sie gebracht hat',
   'rel.title': 'Neuigkeiten',
@@ -3485,7 +3483,7 @@ export const STRINGS = Object.freeze({
   'combo.start': 'Kombi-Training starten',
   'combo.why.tooFew': 'Ein Kombi-Training hat mindestens 2 Teile. Für eins starte direkt das Workout.',
   'combo.why.gone': 'Ein Workout in diesem Kombi-Training gibt es nicht mehr. Entfern seinen Teil, um zu starten.',
-  'combo.why.needsBike': 'Dieses Kombi-Training hat Bike-Teile. Um es zu starten, schalte „Ich trainiere mit einem Bike“ in den Optionen ein.',
+  'combo.why.needsBike': 'Dieses Kombi-Training hat Bike-Teile. Um es zu starten, schalte „Ich trainiere mit einem Bike“ in den Einstellungen ein.',
   'combo.why.tooLong': 'Ein Kombi-Training dauert höchstens 4 Stunden.',
   'combo.why.running': 'Ein Kombi-Training läuft. Schließ es zuerst ab oder beende es.',
   'combo.running': 'Ein Kombi-Training läuft. Schließ es zuerst ab oder beende es.',
@@ -3798,7 +3796,7 @@ export const STRINGS = Object.freeze({
   'rplan.title': 'Aus deinen Plänen',
   'rplan.entries': '{n} Einträge',
   'rplan.entries.one': '1 Eintrag',
-  'rplan.none': 'Mach einen Plan unter Workouts › Pläne, dann trag seine Tage hier in deinen Kalender ein.',
+  'rplan.none': 'Mach einen Plan unter Training › Erstellen und planen, dann trag seine Tage hier in deinen Kalender ein.',
   'pcal.action': 'In den Kalender',
   'pcal.title': 'In den Kalender',
   'pcal.lead': 'Jedes Workout von „{name}“ kommt als wiederkehrender Termin in deinen Kalender, zur Uhrzeit, die du wählst.',
@@ -3837,7 +3835,7 @@ export const STRINGS = Object.freeze({
   'share.file.exAdded.one': 'Zu deinen Workouts hinzugefügt, mit 1 Übung in Eigene Übungen.',
   'share.file.tooBig': 'Diese Datei ist zu groß für eine Momentum-Datei.',
   'share.file.unreadable': 'Diese Datei lässt sich nicht lesen. Lass sie dir noch mal schicken.',
-  'share.file.backup': 'Das ist eine Sicherung. Stell sie unter Optionen › Sicherung & Daten wieder her.',
+  'share.file.backup': 'Das ist eine Sicherung. Stell sie unter Einstellungen › Sicherung & Daten wieder her.',
   'share.file.none': 'Kein Momentum-Link in dieser Datei.',
   'share.file.notBackup': 'Das ist ein geteiltes Workout, keine Sicherung.',
   // ── end 2.9 · H2 ──

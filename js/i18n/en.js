@@ -1755,7 +1755,7 @@ export const STRINGS = Object.freeze({
   'lapRule.settingWorkout': 'This workout’s laps: {what}.',
   'lapRule.useWorkout': 'Use the workout’s laps',
   'lapRule.titleWorkout': 'Laps of this workout',
-  'lapRule.leadWorkout': 'Every ride of this workout uses them, unless you give one ride its own on Ride home.',
+  'lapRule.leadWorkout': 'Every ride of this workout uses them, unless you give one ride its own on the Bike page.',
   'lapRule.editorLabel': 'Laps',
   'lapRule.yours': 'your setting',
   // 2.14.0 averages on tap, the lap page
@@ -3003,8 +3003,6 @@ export const STRINGS = Object.freeze({
   'set.general.fullscreen.help': "Hides Android's bars during rides and workouts.",
   'set.sound.sounds.help': 'Tones for rides and workouts.',
   'set.strap.help': 'Shows your heart rate in rides and workouts.',
-  'set.moved.workouts': 'Your workouts and training plans are now in the Workouts tab.',
-  'set.moved.open': 'Open Workouts',
   // The Strength page; its Get ready, Move on by itself, Rep sets and Moving pictures rows are the Workout options
   // sheet's (wopt.*, 2.0 H8's block). Its one rest (an exercise has one rest); the rest sheet's hint and the line said
   // when a typed time had to move onto its 15 s grid ({clock} a typed value, {seconds} a number, {step} a duration).
@@ -3150,7 +3148,7 @@ export const STRINGS = Object.freeze({
   // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
   'nobike.onb': "I don't have an exercise bike",
   'set.nobike.row': 'I use an exercise bike',
-  'set.nobike.row.help': 'Off: Momentum is for workouts only, with no Ride tab.',
+  'set.nobike.row.help': 'Off: no bike pages. Everything else stays.',
   'set.rel.row': "What's new",
   'set.rel.row.help': 'Every version and what it brought',
   'rel.title': "What's new",
@@ -3800,7 +3798,7 @@ export const STRINGS = Object.freeze({
   'rplan.title': 'From your plans',
   'rplan.entries': '{n} entries',
   'rplan.entries.one': '1 entry',
-  'rplan.none': 'Make a plan in Workouts › Plans, then put its days in your calendar here.',
+  'rplan.none': 'Make a plan in Train › Create and plan, then put its days in your calendar here.',
   'pcal.action': 'Add to calendar',
   'pcal.title': 'Add to calendar',
   'pcal.lead': 'Each workout of “{name}” goes into your calendar as a repeating event, at the time you choose.',

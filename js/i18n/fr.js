@@ -1753,7 +1753,7 @@ export const STRINGS = Object.freeze({
   'lapRule.settingWorkout': 'Les tours de cette séance : {what}.',
   'lapRule.useWorkout': 'Reprendre les tours de la séance',
   'lapRule.titleWorkout': 'Tours de cette séance',
-  'lapRule.leadWorkout': 'Chaque sortie avec cette séance les utilise, sauf si tu donnes à une sortie ses propres tours sur l’accueil Vélo.',
+  'lapRule.leadWorkout': 'Chaque sortie avec cette séance les utilise, sauf si tu donnes à une sortie ses propres tours sur la page Vélo.',
   'lapRule.editorLabel': 'Tours',
   'lapRule.yours': 'ton réglage',
   // 2.14.0 averages on tap, the lap page
@@ -3001,8 +3001,6 @@ export const STRINGS = Object.freeze({
   'set.general.fullscreen.help': 'Masque les barres d’Android pendant les sorties et les séances.',
   'set.sound.sounds.help': 'Des sons pour les sorties et les séances.',
   'set.strap.help': 'Affiche ta fréquence cardiaque pendant les sorties et les séances.',
-  'set.moved.workouts': 'Tes séances et plans d’entraînement sont maintenant dans l’onglet Séances.',
-  'set.moved.open': 'Ouvrir Séances',
   // The Strength page; its Get ready, Move on by itself, Rep sets and Moving pictures rows are the Workout options
   // sheet's (wopt.*, 2.0 H8's block). Its one rest (an exercise has one rest); the rest sheet's hint and the line said
   // when a typed time had to move onto its 15 s grid ({clock} a typed value, {seconds} a number, {step} a duration).
@@ -3148,7 +3146,7 @@ export const STRINGS = Object.freeze({
   // ── 2.3 · H3 Workouts only, release log (UX §9.31) ──
   'nobike.onb': 'Je n’ai pas de vélo d’appartement',
   'set.nobike.row': 'J’utilise un vélo d’appartement',
-  'set.nobike.row.help': 'Désactivé\u00A0: Momentum sert seulement aux séances, sans l’onglet Vélo.',
+  'set.nobike.row.help': 'Désactivé\u00A0: pas de pages Vélo. Tout le reste est là.',
   'set.rel.row': 'Nouveautés',
   'set.rel.row.help': 'Chaque version et ce qu’elle a apporté',
   'rel.title': 'Nouveautés',
@@ -3798,7 +3796,7 @@ export const STRINGS = Object.freeze({
   'rplan.title': 'Depuis tes plans',
   'rplan.entries': '{n} éléments',
   'rplan.entries.one': '{n} élément',
-  'rplan.none': 'Crée un plan dans Séances › Plans, puis mets ses jours dans ton agenda ici.',
+  'rplan.none': 'Crée un plan dans Sport › Créer et planifier, puis mets ses jours dans ton agenda ici.',
   'pcal.action': 'Ajouter à l’agenda',
   'pcal.title': 'Ajouter à l’agenda',
   'pcal.lead': 'Chaque séance de « {name} » va dans ton agenda comme un événement répété, à l’heure que tu choisis.',

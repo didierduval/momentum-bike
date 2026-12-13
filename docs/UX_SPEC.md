@@ -2602,7 +2602,7 @@ The Settings tab stays current.
 | | Alert with | sheet: four `.switch` rows — On screen · Sound · Voice · Vibration | | on · on · off · on | Sub-line: the ways that are on, joined by · (none on: Off); sheet text "Just for these alerts: they play even when Sounds, Spoken updates or Vibration are off under Sound, voice & alerts." |
 | | Try the alert | button row (`i-volume`) | | | Plays the alert as configured (§7.19); nothing switched on → toast "Nothing to play — turn on a choice under Alert with." |
 | | Phone notification | switch; turning it on asks for the notification permission from that tap | | off | "Also notifies you when Momentum is behind another app, for example while you watch a video." Refused or dismissed: the switch stays off; blocked: "Notifications are blocked. Allow them in Android Settings › Apps › Momentum › Notifications, or for this site in Chrome › Settings › Site settings › Notifications." (warn colour); no Notifications API: "This browser can't show notifications." (disabled) |
-| Bike & heart-rate strap | I use an exercise bike | switch (2.3.1) | | on | "Off: Momentum is for workouts only, with no Ride tab." |
+| Bike & heart-rate strap | I use an exercise bike | switch (2.3.1) | | on | "Off: no bike pages. Everything else stays." |
 | | {bike name} | status row → sheet: Reconnect · Forget this bike · Bike not listed? | | | "Connected" / "Not connected" / "No bike yet" |
 | | Knob levels | `.num-stepper` sheet | 4–32 | 16 | "How many clicks your resistance knob has." |
 | | Power | `.seg` | Auto · Estimate · Bike | Auto | "Your bike can't measure power. Estimate uses your cadence and knob level. Auto picks Estimate on bikes with a manual knob and the bike's own figure on bikes Momentum controls." With Bike chosen on a manual-knob bike: warn line "Your bike's own figure is simply twice your cadence and ignores the knob. Use Estimate unless you know better." |
@@ -2626,9 +2626,8 @@ The Settings tab stays current.
 | | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it." (3.10: an account is optional) |
 
 **Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
-Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. For two releases (until 2.3) a `.dq` (`i-info`)
-at the bottom of the Goals page says `set.moved.workouts` with a `.btn--text` `set.moved.open`, which opens
-`#/workouts`.
+Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. (The line at the bottom of the Goals page that said
+so left with 4.0.)
 
 **The Strength page** (2.1): Rest between sets is the rest a new exercise of a Sets block starts with in the editor
 (§5.15, §7.36.1) — after each set, the last one included, so it is also the rest before the next exercise: an
@@ -8422,7 +8421,6 @@ keep their place, in §9.10 and beside their siblings: `set.group.sound` / `.dat
 | `set.riding.beat` / `set.riding.beat.help` | Pedalling beat / A tick for each pedal turn in bike workouts with a cadence target. |
 | `set.general.fullscreen` / `set.general.fullscreen.help` | Full screen / Hides Android's bars during rides and workouts. |
 | `set.sound.sounds.help` / `set.strap.help` | Tones for rides and workouts. / Shows your heart rate in rides and workouts. |
-| `set.moved.workouts` / `.open` | Your workouts and training plans are now in the Workouts tab. / Open Workouts |
 | `set.strength.restSet` / `set.strength.restSet.help` | Rest between sets / For new exercises in Sets workouts: after each set and before the next exercise. Each workout can change it. |
 | `set.strength.rest.typed` / `set.strength.rest.step` | Tap the time to type it: {clock}, or {seconds} for seconds. / Rests go in steps of {step}. |
 | `set.strength.weightStep` / `set.strength.weightStep.help` / `set.strength.equipment` | Weight steps / How much − and + change a weight. / My equipment |
