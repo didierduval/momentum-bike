@@ -671,7 +671,7 @@ test('pure data modules: no import, no DOM, no copy, no Intl object made at impo
   for (const path of ['js/core/exercises.js', 'js/core/strength-library.js', 'js/core/moves.js']) {
     const src = read(path);
     const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l)).join('\n');
-    assert.deepEqual(code.match(/^\s*import\b.*$/gm) ?? [], allowed[path] ?? [], path);
+    assert.deepEqual((code.match(/^\s*import\b.*$/gm) ?? []).map((l) => l.trim()), allowed[path] ?? [], path);
     assert.doesNotMatch(code, /\b(document|window|navigator|localStorage|indexedDB|fetch)\b/, path);
     assert.deepEqual(code.split('\n').filter((l) => /^\S/.test(l) && /\bIntl\b/.test(l)), [], `${path}: Intl only in calls`);
     assert.doesNotMatch(code, /\bt\(|STRINGS/, `${path}: names are keys, never text`);
