@@ -374,10 +374,11 @@ test('UX §9.71 holds every word of it, in the code\'s order and in three langua
   assert.match(read('docs/ARCHITECTURE.md'), /^- \*\*D70 Body measurements, and body fat estimated from them \(4\.7\)\.\*\*/m);
 });
 
-test('4.7.0, the newest release: its lines and the version in two places', () => {
+test('4.7.0, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
   assert.deepEqual(RELEASES[0], { v: '4.7.0', day: '2026-12-14', lines: 3 });
   assert.match(read('js/app.js'), /APP_VERSION = '4\.7\.0'/);
   assert.match(read('sw.js'), /const VERSION = '4\.7\.0'/);
+  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const D of [EN, FR, DE]) {
     assert.ok(D['rel.r470.1'].includes(D['today.feat.measures'].replaceAll('\u00AD', '')), 'the page by its own name');
     assert.equal(D['rel.r470.4'], undefined);

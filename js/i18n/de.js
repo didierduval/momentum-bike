@@ -6007,6 +6007,37 @@ export const STRINGS = Object.freeze({
   'film.ai.none': 'Die KI konnte nicht sagen, welche Übung das ist. Füll die Seite selbst aus.',
   'film.ai.done': '{who} hat diese Seite ausgefüllt, außer was du hier selbst geändert hast. KI kann sich irren: Prüfe es und ändere, was du möchtest.',
   // ---- end 4.4 film it ----
+
+  // ---- 4.6 search (js/ui/search.js, js/ui/search-index.js, js/ui/page-head.js, views/settings.js; UX_SPEC §9.70) ----
+  'find.title': 'Momentum durchsuchen',
+  'find.field': 'Suchen',
+  'find.empty': 'Suche löschen',
+  'find.lead': 'Seiten, Übungen und Einstellungen: Ein, zwei Wörter reichen.',
+  'find.try': 'Zum Beispiel',
+  'find.try.1': 'Beine',
+  'find.try.2': 'Wasser',
+  'find.try.3': 'Dunkelmodus',
+  'find.keys': 'Tasten: / oder Strg+K',
+  'find.last': 'Zuletzt geöffnet',
+  'find.forget': 'Löschen',
+  'find.group.place': 'Seiten',
+  'find.group.exercise': 'Übungen',
+  'find.group.setting': 'Einstellungen',
+  'find.group.workout': 'Workouts und Pläne',
+  'find.all': 'Alle zeigen ({n})',
+  'find.count': '{n} Treffer',
+  'find.count.one': '{n} Treffer',
+  'find.none': 'Nichts gefunden für „{query}“.',
+  'find.none.tip': 'Versuch ein anderes oder kürzeres Wort.',
+  'find.off': 'Aus. Einschalten unter {name}.',
+  'find.needs': 'Schalte zuerst „{name}“ ein.',
+  'find.settings': 'Einstellungen suchen',
+  'find.everywhere': 'In ganz Momentum suchen',
+  'rel.r460.1': 'Suche: Die Lupe oben auf jeder Seite findet Seiten, Übungen und Einstellungen und bringt dich direkt hin.',
+  'rel.r460.2': 'Sie kennt die Wörter, die man so benutzt, und verzeiht einen Tippfehler: „Dunkelmodus“ findet Design, „Kniebeugge“ findet die Kniebeugen.',
+  'rel.r460.3': 'Einstellungen und Übungsseiten haben oben ein Suchfeld.',
+  // ---- end 4.6 search ----
+
   // ---- 4.7 measures (js/ui/views/measures.js, js/ui/measures-sheets.js; UX_SPEC §9.71): msr. ----
   'msr.add': 'Maße eintragen',
   'msr.edit': 'Maße ändern',

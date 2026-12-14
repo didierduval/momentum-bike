@@ -1,0 +1,65 @@
+/* Momentum — the search of the whole app (4.6, ARCHITECTURE §10 D69, UX_SPEC §7.78): the field, the rows of what is found
+   (js/ui/search.js; Settings shows both too, the exercise pages the field) and the sheet. Linked from index.html after the
+   trackers' stylesheets; tokens only. */
+
+/* The field: a magnifier, what is typed, a button that empties it. */
+.find-field { position: relative; display: flex; flex: 1; min-width: 0; }
+.find-field__ic { position: absolute; left: 14px; top: 50%; width: 22px; height: 22px; transform: translateY(-50%); pointer-events: none;
+                  color: var(--c-text-2); }
+.find-field__input { padding: 0 48px 0 44px; text-overflow: ellipsis; }
+.find-field__input::-webkit-search-cancel-button { display: none; }   /* Chrome's own ✕ is too small for a thumb */
+.find-field__clear { position: absolute; right: 2px; top: 50%; margin-top: calc(var(--tap-min) / -2); color: var(--c-text-2); }
+.find-field__clear .ic { width: 20px; height: 20px; }
+
+/* A result: its picture or icon, its name, where it lives. */
+.find-row { min-height: 60px; padding-block: 8px; }
+.find-row + .find-row::after { left: 68px; }
+.find-row__ic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-2);
+                background: var(--fam-bg, var(--c-surface-2)); color: var(--fam, var(--c-text-1)); }
+.find-row__ic > .ic { width: 22px; height: 22px; }
+.find-row__ic--fig > svg.fig { width: 100%; height: 100%; }
+.find-none { grid-column: 1 / -1; padding: 20px 4px; color: var(--c-text-2); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.find-none__title { margin-bottom: 4px; color: var(--c-text-1); font-size: 17px; font-weight: var(--fw-bold); }
+
+/* The sheet keeps its height while one types: nothing jumps as the list gets longer or shorter. */
+.sheet--find { height: 88dvh; }
+html[data-keyboard] .sheet--find { height: calc(var(--kb-room) - 12px); }
+.sheet--find > .sheet__body { padding-top: 0; }
+.find { display: flex; flex-direction: column; min-width: 0; min-height: 100%; }
+.find__head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 4px; margin-inline: -12px 0; padding-block: 12px 8px;
+              background: var(--c-surface-1); }
+.find__out { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
+.find__group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.find__list { margin-inline: -4px; }
+.find__more { align-self: flex-start; margin-top: -4px; }
+.find__lead { color: var(--c-text-2); font-size: 15px; line-height: 1.45; }
+.find__try { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 8px; }
+.find__try-label { color: var(--c-text-2); font-size: var(--fs-sm); }
+.find__last { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap-min); margin-bottom: -8px; }
+.find__keys { display: none; color: var(--c-text-2); font-size: 13px; }
+@media (hover: hover) and (pointer: fine) { .find__keys { display: block; } }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) { .sheet--find { height: auto; } }
+
+/* The magnifier takes 48 px of every head. On a narrow page (a phone with large text) the buttons stand side by side and a title
+   keeps its share of the width, or the long ones break inside the word: "Aujourd’hui", "Einstellungen", "Erstellen". */
+@media (max-width: 379px) {
+  .page__head { gap: 4px; }
+  .page__actions, .cr-head .page__actions { gap: 0; }
+  .page__head .page__title { font-size: 6.8vw; }
+  .cr-head .page__title { font-size: 5.8vw; }   /* four buttons */
+  .health-head .greet__date { font-size: min(var(--fs-2xs), 3.6vw); letter-spacing: 0; white-space: nowrap; }   /* ends in the empty edge of the first button */
+  .topbar__actions .diag-copy { max-width: 96px; margin-right: 0; padding-inline: 4px 8px; line-height: 1.2; text-align: right; white-space: normal; }
+}
+
+/* The pages with exercises (views/workouts.js): the field right under the head, as wide as the page's body. */
+.wt-find { display: flex; padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) 10px calc(var(--gutter) + env(safe-area-inset-left)); }
+.topbar + .wt-find { padding-top: 8px; }
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
+  .wt-find { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }
+}
+
+/* Settings (views/settings.js): the field on top of the hub, what it finds in the place of the pages; and the one setting the
+   search led to, marked for a moment. */
+.hub-find, .hub-find__out { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hub-page .list-row { transition: background-color .6s var(--ease), box-shadow .6s var(--ease); }
+.hub-page .list-row.is-found { background-color: var(--c-brand-soft); box-shadow: inset 3px 0 0 var(--c-brand); transition: none; }

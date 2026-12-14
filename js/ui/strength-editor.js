@@ -23,6 +23,8 @@ import { EDITOR_LIMITS, defaultPair, parseTime, timeStep, weightStep } from '../
 import { stillFigure } from './figure.js';
 import { figureOf } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { openExerciseSheet } from './exercise-sheet.js';
+import { exerciseWords } from './exercise-words.js';   // 4.6: "legs", "band" (D69)
+import { findField, nothingFound } from './find-field.js';
 import { openMyExerciseSheet } from './my-exercise-sheet.js';
 import {
   AREA_ORDER, catalogueAreas, catalogueKinds, catalogueStyles, dayValue, exerciseFits, exerciseName, exerciseTiles, fitsBasis,
@@ -618,7 +620,8 @@ function switchRowEl(titleKey, subKey, checked, onToggle) {
  * equipSheet.noneFits, as the Library does).
  * @param {readonly object[]} exercises the catalogue and your own exercises
  * @param {{ mine?: boolean, equipment?: object|null, query?: string, styles?: string[], equip?: string[], areas?: string[],
- *   nameOf?: (x: object) => string, locale?: string }} [opts] mine: the switch; the rest: workouts-model.exerciseTiles'
+ *   nameOf?: (x: object) => string, locale?: string, wordsOf?: (x: object) => object }} [opts] mine: the switch; the
+ *   rest: workouts-model.exerciseTiles'
  * @returns {{ tiles: ReturnType<typeof exerciseTiles>, hidden: boolean }}
  */
 export function pickerRows(exercises, { mine = false, equipment = null, ...opts } = {}) {
@@ -655,9 +658,10 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
     try { onPick?.(id, x); } catch (err) { console.error('[editor] pick', err); }
   };
 
-  const input = h('input', { class: 'input wt-search__input', type: 'search', placeholder: t('exc.search'),
-    'aria-label': t('exc.search'), autocomplete: 'off', enterkeyhint: 'search', spellcheck: 'false',
-    dataset: { fk: 'picker-search' } });
+  const field = findField({ label: t('exc.search'), fk: 'picker-search', onInput: (words) => {
+    st.search = words;
+    draw();
+  }, onEnter: () => rows.querySelector('.picker-row__main')?.click() });
   const count = h('p', { class: 'exc-count', 'aria-live': 'polite' });
   // "Only what I have" hides every match: say so (the switch is right above)
   const none = h('p', { class: 'dq picker-none', hidden: true }, icon('info'),
@@ -679,10 +683,24 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
     draw();
   });
 
+  const filters = [
+    { set: st.styles, el: styles.length > 1 && chipRow('exc.style.label', styles, st.styles, (k) => `exc.style.${k}`) },
+    { set: st.equip, el: kinds.length > 1 && chipRow('exc.filter.equip', kinds, st.equip, (k) => `equip.${k}`) },
+    { set: st.areas, el: areas.length > 1 && chipRow('exc.filter.area', areas, st.areas, (a) => `exc.area.${a}`) },
+  ].filter(({ el }) => el);
+  const missed = h('div', { hidden: true });   // 4.6: the words fit nothing
+
   const draw = () => {
-    const { tiles, hidden } = pickerRows(all, { mine: st.mine, equipment, query: st.search, styles: [...st.styles],
+    // 4.6 (D69): words look through every exercise (each row names what it needs), and only the chips that are set stay
+    // above the rows: what is found is in sight above the keyboard
+    const typed = st.search.trim() !== '';
+    for (const { set, el } of filters) el.hidden = typed && !set.size;
+    mineRow.el.hidden = typed;
+    const { tiles, hidden } = pickerRows(all, { mine: st.mine && !typed, equipment, query: st.search, styles: [...st.styles],
       equip: [...st.equip],
-      areas: [...st.areas], nameOf, locale: ctx.lang?.locale ?? 'en' });
+      areas: [...st.areas], nameOf, locale: ctx.lang?.locale ?? 'en', wordsOf: exerciseWords });
+    missed.hidden = !typed || tiles.length > 0;
+    if (!missed.hidden) missed.replaceChildren(nothingFound(st.search));
     const line = t('wt.count.exercises', { n: tiles.length });
     if (count.textContent !== line) count.textContent = line;
     none.hidden = !hidden;
@@ -714,20 +732,15 @@ export function openPicker(ctx, { format = 'circuit', onPick, exercises = [], eq
     } }, icon('plus', 'list-row__ic'), h('span', { class: 'list-row__main' },
       h('span', { class: 'list-row__title' }, t('picker.own')), h('span', { class: 'list-row__sub' }, t('picker.ownSub')))));
   };
-  input.addEventListener('input', () => {
-    st.search = input.value;
-    draw();
-  });
   draw();
   close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'picker' },
-    h('div', { class: 'wt-search' }, icon('search', 'wt-search__ic'), input),
-    styles.length > 1 && chipRow('exc.style.label', styles, st.styles, (k) => `exc.style.${k}`),
-    kinds.length > 1 && chipRow('exc.filter.equip', kinds, st.equip, (k) => `equip.${k}`),
-    areas.length > 1 && chipRow('exc.filter.area', areas, st.areas, (a) => `exc.area.${a}`),
+    field.el,
+    filters.map(({ el }) => el),
     mineRow.el,
     count,
     none,
-    rows), { title: title ?? t('picker.title'), cls: 'sheet--picker', base: true, initialFocus: input });
+    missed,
+    rows), { title: title ?? t('picker.title'), cls: 'sheet--picker', base: true, initialFocus: field.input });
   return close;
 }
 

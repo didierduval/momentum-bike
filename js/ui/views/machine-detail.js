@@ -10,6 +10,7 @@ import { MACHINE_ICON, machineDistance, machineName, machineTypeOf, pace500Text 
 import { paceText, paceUnit } from '../outdoor-format.js';
 import { sessionMenuItem } from '../combo-run.js';   // 3.14 add to a session (D57)
 import { challengeStrip } from '../challenge.js';   // 4.0.2 the monthly challenge counts every activity (UX §7.29)
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 const NAME_MAX = 60;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -84,8 +85,8 @@ class MachinePage {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'topbar__title' }, this.nameEl),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('out.menu'), 'aria-haspopup': 'dialog',
-          onClick: () => this.openMenu() }, this.icon('more')));
+        barActions(this.ctx, h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('out.menu'), 'aria-haspopup': 'dialog',
+          onClick: () => this.openMenu() }, this.icon('more'))));
     const stats = h('div', { class: 'od-stats', dataset: { fk: 'stats' } }, machineStatRows(r, units).map(([k, v, u]) =>
       h('div', { class: 'od-stat' }, h('span', { class: 'od-stat__k' }, k), h('span', { class: 'od-stat__v u-num' }, v,
         u ? h('span', { class: 'od-stat__u' }, ` ${u}`) : null))));

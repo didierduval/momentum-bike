@@ -644,7 +644,7 @@ html[data-route="edit"] .tabbar { display: none; }
               padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) 24px calc(var(--gutter) + env(safe-area-inset-left)); }
 .page__body:first-child { padding-top: 16px; }
 .topbar { position: sticky; top: 0; z-index: 3; display: grid; align-items: center; column-gap: 4px;
-          grid-template-columns: minmax(48px, 1fr) minmax(0, auto) minmax(48px, 1fr); min-height: var(--topbar-h);
+          grid-template-columns: minmax(48px, 1fr) minmax(0, auto) minmax(max-content, 1fr); min-height: var(--topbar-h);
           padding: 4px calc(var(--gutter) - 12px + env(safe-area-inset-right)) 4px calc(var(--gutter) - 12px + env(safe-area-inset-left));
           background: var(--c-bg); }
 .topbar > :first-child { justify-self: start; }

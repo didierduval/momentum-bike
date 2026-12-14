@@ -27,6 +27,9 @@ Five tabs at the bottom, and **Settings** behind the button at the top right of 
 
 Everything is at most three taps away. The pencil on Today chooses the tiles and their order.
 
+**Looking for something?** The magnifier at the top of every page finds any page, exercise or setting and takes you straight
+there. It knows everyday words ("dark mode", "legs") and forgives a wrong letter. On a computer, press `/` or Ctrl+K.
+
 ## Eat, drink, fast
 
 - **Food:** log a meal from 336 everyday foods that work offline, your own foods and meals, a barcode, or only a number (**Quick calories**). The ring shows what is left of your day's goal, with protein, carbs and fat. The goal is worked out from your profile, your weight goal and the day's workouts, or is a number of your own. Packaged food is looked up in [Open Food Facts](https://world.openfoodfacts.org/) only when you ask.

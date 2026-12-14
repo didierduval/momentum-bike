@@ -36,6 +36,7 @@ import { baseLapRule, nextLapRule, sameLapRule } from '../../core/lap-rule.js'; 
 import { lapRuleText, openLapRuleSheet } from '../lap-rule-sheet.js';
 import { library as bikeLibraryOf } from '../../core/workouts.js';   // 3.0: the "Bike workouts" row's count
 import { autoStartPlan } from '../../core/settings.js';   // 3.14.1 (D56): the Ready line per Settings › Bike rides
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 /** Per-device UI memory (CONTRACT_CHANGES §1.6, lead decision D3). */
 export const UI_KEY = 'momentum.ui';
@@ -360,7 +361,8 @@ export default {
   /**
    * @param {HTMLElement} root
    * @param {object} ctx view context (js/app.js)
-   * @param {{ id?: string|null, query?: object }} [params] query.go = '1' focuses the bike card's main button
+   * @param {{ id?: string|null, query?: object }} [params] query.go = '1' focuses the bike card's main button;
+   *   query.open = 'race' | 'video' opens the sheet of that chip (4.6, the search)
    */
   mount(root, ctx, params) {
     current?.destroy();
@@ -458,7 +460,7 @@ function createHome(root, ctx, params) {
   const topbar = h('header', { class: 'topbar' },
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'), dataset: { fk: 'back' },
       onClick: () => ctx.router?.back?.() }, icon('arrow-left')),
-    greetTitle, h('div', { class: 'topbar__actions' }));
+    greetTitle, barActions(ctx));
   const greetEl = h('div', { class: 'home__anchor', hidden: true });
   let todayEl = h('section', { class: 'card today' });
   s.card.el = h('section', { class: 'card bikecard' });
@@ -1133,7 +1135,10 @@ function createHome(root, ctx, params) {
   renderBike();
   renderToday();
   renderWorkouts();
-  loadRides();
+  const read = loadRides();
+  // 4.6 (D69): the search opens the sheet of the "Race…" or the "Video…" chip, as a tap on it does (the races are the rides)
+  const open = queryFlag(params, 'open');
+  if (open === 'race' || open === 'video') read.then(() => { if (s.alive) todayEl.querySelector(`[data-fk="chip-${open}"]`)?.click(); });
   if (queryFlag(params, 'go') === '1') {
     // After the router's own focus on #view (it runs right after mount): the shortcut lands on Connect / Start ride.
     const focusTimer = setTimeout(() => { if (s.alive) s.card.el.querySelector('[data-primary]')?.focus(); }, 0);

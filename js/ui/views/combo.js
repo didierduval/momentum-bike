@@ -32,6 +32,7 @@ import { combosOf, estimateText, partIcon, partKind, partMeta, partName, statusO
 import { outdoorWorkoutList, outdoorWorkoutTotals } from '../../core/outdoor-workouts.js';   // 3.1 outdoor workouts
 import { activityOn } from '../../core/settings.js';   // 3.2 (E8) the activities you do
 import { outdoorWorkoutName } from '../outdoor-workout-words.js';
+import { barActions } from '../page-head.js';   // 4.6 (D69): the magnifier
 
 let current = null;
 
@@ -98,7 +99,7 @@ class ComboView {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         this.title,
-        h('div', { class: 'topbar__actions' }, this.menuBtn)),
+        barActions(this.ctx, this.menuBtn)),
       this.body);
     this.root.replaceChildren(this.page);
   }

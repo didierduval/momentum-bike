@@ -44,16 +44,19 @@ import { isFull } from '../../core/strength-draft.js';
 import { stillFigure } from '../figure.js';
 import { figureOf } from '../../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { dotParts, openExerciseSheet } from '../exercise-sheet.js';
+import { exerciseWords } from '../exercise-words.js';   // 4.6 (D69) "legs", "band"
+import { findField, nothingFound } from '../find-field.js';
 import { dismissKitToast, readUiMemory, writeUiMemory } from '../whats-new.js';
 import { equipmentRowValue, openEquipmentSheet } from '../equipment-sheet.js';
 import { openMyExerciseSheet, openMyExercises } from '../my-exercise-sheet.js';
 import { openWorkoutsSheet } from '../workout-picker.js';
+import { NEW_STRENGTH, newStrength, openAddTo } from '../add-to-workout.js';   // 4.6: the search's too
 import { openMyWorkouts } from '../workout-editor.js';
 import { listedPlans, openPlanSheet, planRowValue } from '../training-plan.js';
 import { openWorkoutOptions } from '../workout-options-sheet.js';
 import { friendChallengeRows, openCreateSheet as openChallengeSheet } from '../friend-challenge.js';
 import { createPlan, createUpNext, planSub } from '../up-next.js';
-import { pageHead } from '../page-head.js';   // 4.0 (D61)
+import { barActions, pageHead, searchButton } from '../page-head.js';   // 4.0 (D61), 4.6 (D69)
 import { machinesOf, machinesPlace } from '../machine-tabs.js';   // 4.0.1 (D63) the bike is one of the machines
 import { combosOf, comboSub, createCombo, createComboCard } from '../combo-run.js';   // 2.4.2 Sessions
 import {
@@ -74,8 +77,7 @@ import { createDoAgain, STYLE_ICON } from '../do-again.js';   // 3.2 (E7) Do it 
 import { readySessions } from '../../core/ready-sessions.js';   // 3.2 (E6) ready-made sessions
 import { putCombo, newCombo } from '../../core/combo.js';
 
-/** The editor's address for a new strength workout (UX §5.15). */
-export const NEW_STRENGTH = '#/edit/new?kind=strength';
+export { NEW_STRENGTH };
 
 /**
  * Whether "Only what I have" is on: the rider's choice on this phone, else on once he has said what he has.
@@ -142,6 +144,57 @@ export function workoutsHash(query, drop = [], base = '#/workouts') {
 const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {}) : '');
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * 3.2 (E6): the ready-made sessions — ▶ starts one, + makes it yours (then its page opens). 4.6: the search opens it too.
+ * @param {object} ctx app context
+ * @returns {(reason?: string) => void} close
+ */
+export function openReadySessions(ctx) {
+  const { h, icon } = ctx.dom;
+  let close = () => {};
+  const list = readySessions({ bikeOn: activityOn(ctx.settings, 'bike') }).map((s) => ({ ...s, name: t(s.name),
+    parts: s.parts.map((p) => ({ ...p })) }));
+  const start = (s) => {
+    if (activityOf(ctx) && ctx.combo?.active !== true) {
+      ctx.ui?.toast?.(t('wt.busy'), { kind: 'warn' });
+      return;
+    }
+    close('done');
+    ctx.combo?.start?.(s);
+  };
+  const copy = async (s) => {
+    let made = null;
+    try {
+      await ctx.library.update((l) => {
+        const own = l.combos ?? [];
+        made = newCombo({ now: Date.now(), name: s.name, parts: s.parts, taken: own.map((c) => c?.id),
+          names: own.map((c) => c?.name).filter((n) => typeof n === 'string') });
+        const r = made ? putCombo(own, made) : { saved: false };
+        if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
+        l.combos = r.list;
+      });
+    } catch (err) {
+      console.warn('[train] ready session not copied', err);
+      ctx.ui?.toast?.(t(err?.code === 'full' ? 'combo.full' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    close('done');
+    ctx.ui?.toast?.(t('rs.copied', { name: made.name }), { icon: 'check' });
+    ctx.router.go(`#/combo/${encodeURIComponent(made.id)}`);
+  };
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list rs-list' }, list.map((s) => h('div', {
+    class: 'list-row wt-row', dataset: { id: s.id } },
+  h('div', { class: 'wt-row__main rs-row__main' }, h('span', { class: 'wt-thumb wt-thumb--icon', 'aria-hidden': 'true' }, icon('route')),
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title wt-row__title' }, s.name),
+      h('span', { class: 'list-row__sub wt-row__meta' }, comboSub(ctx, s)))),
+  h('button', { class: 'icon-btn icon-btn--soft', type: 'button', 'aria-label': t('rs.copyAria', { name: s.name }),
+    dataset: { fk: `rs-copy-${s.id}` }, onClick: () => copy(s) }, icon('plus')),
+  h('button', { class: 'icon-btn icon-btn--soft wt-row__play', type: 'button', 'aria-label': t('train.startSession',
+    { name: s.name }), dataset: { fk: `rs-play-${s.id}` }, onClick: () => start(s) }, icon('play', 'ic--fill'))))),
+  { title: t('rs.title'), cls: 'sheet--wt-menu' });
+  return close;
+}
 
 let current = null;
 
@@ -217,7 +270,7 @@ class WorkoutsView {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('common.back'),
           onClick: () => this.ctx.router.back() }, this.icon('arrow-left')),
         h('h1', { class: 'topbar__title', tabindex: '-1' }, t(SECTION_TITLES[section])),
-        h('div', { class: 'topbar__actions' },
+        barActions(this.ctx,
           // 2.1: the catalogue's ⋯ — My equipment, Your own exercises (3.0: on a kind's page too)
           (section === 'exercises' || body) && h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'),
             'aria-haspopup': 'dialog', dataset: { fk: 'exc-menu' }, onClick: () => this.openCatalogueMenu() },
@@ -236,13 +289,20 @@ class WorkoutsView {
         h('h1', { class: 'page__title', tabindex: '-1' }, t('train.create')),
         h('div', { class: 'page__actions' },
           h('button', { class: 'btn btn--primary btn--sm cr-new', type: 'button', 'aria-haspopup': 'dialog',
-            dataset: { fk: 'new' }, onClick: () => this.openNew() }, this.icon('plus'), t('cr.new')),
+            dataset: { fk: 'new' }, onClick: () => this.openNew() }, this.icon('plus'),
+            h('span', { class: 'cr-new__label' }, t('cr.new'))),
+          searchButton(this.ctx),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': t('wt.menu'), 'aria-haspopup': 'dialog',
             dataset: { fk: 'menu' }, onClick: () => this.openMenu() }, this.icon('more'))));
     } else {
       head = pageHead(this.ctx, { title: t('today.tab.train') });   // 4.0 (D61): as every tab; the date is Today's
     }
-    this.page = h('div', { class: ['page', 'wt', make && 'wt--make', section && `wt--${section}`] }, head, this.body);
+    // 4.6 (D69, UX §7.78): the pages with exercises (Train, Create, a kind's page, the catalogue) have the field right under
+    // their head. It is never drawn again, so the keyboard stays while what it finds changes.
+    this.find = this.atRoot || section === 'exercises' || this.fixedStyle ? findField({ dom: this.ctx.dom, label: t('exc.search'),
+      fk: 'search', onInput: (words) => this.type(words), onEnter: () => this.list?.grid.querySelector('[data-ex]')?.click() }) : null;
+    this.page = h('div', { class: ['page', 'wt', make && 'wt--make', section && `wt--${section}`] }, head,
+      this.find && h('div', { class: 'wt-find' }, this.find.el), this.body);
     this.root.replaceChildren(this.page);
   }
 
@@ -261,13 +321,26 @@ class WorkoutsView {
 
   render() {
     const section = this.route.section;
-    if (section === 'mine') this.renderMine();
+    if (this.typed) this.renderExercises();   // 4.6: what the words find, in the place of the page
+    else if (section === 'mine') this.renderMine();
     else if (section === 'library') this.renderLibrary();
     else if (section === 'exercises') this.renderExercises();
     else if (section === 'bike') this.renderBikeWorkouts();
     else if (section === 'outdoor') this.renderOutdoorWorkouts();   // 3.5 (D51)
     else if (BODY_KINDS.includes(section)) this.renderKind(section);
     else this.renderRoot();
+  }
+
+  /** 4.6: whether the field has something in it. */
+  get typed() { return this.st.search.trim() !== ''; }
+
+  /** 4.6: another letter in the field. The page comes back as it was when the field is empty again. */
+  type(words) {
+    const before = this.typed;
+    this.st.search = words;
+    if (before && this.typed) this.renderGrid();
+    else this.render();
+    this.page.scrollTop = 0;
   }
 
   /** Draw again where the rider is: the page's scroll place and each chip row's (2.1). A drawing builds the chip rows
@@ -601,54 +674,7 @@ class WorkoutsView {
       // 3.2 (E6): the ready-made sessions, started at once or copied into yours
       h('div', { class: 'list' }, this.navRow({ fk: 'ready-sessions', lead: this.thumb([], 'route'),
         title: t('rs.row'), sub: t('rs.rowSub', { n: readySessions({ bikeOn: activityOn(this.ctx.settings, 'bike') }).length }),
-        onClick: () => this.openReadySessions() })));
-  }
-
-  /** 3.2 (E6): the ready-made sessions — ▶ starts one, + makes it yours (then its page opens). */
-  openReadySessions() {
-    const { h } = this;
-    const ctx = this.ctx;
-    let close = () => {};
-    const list = readySessions({ bikeOn: activityOn(ctx.settings, 'bike') }).map((s) => ({ ...s, name: t(s.name),
-      parts: s.parts.map((p) => ({ ...p })) }));
-    const start = (s) => {
-      if (activityOf(ctx) && ctx.combo?.active !== true) {
-        ctx.ui?.toast?.(t('wt.busy'), { kind: 'warn' });
-        return;
-      }
-      close('done');
-      ctx.combo?.start?.(s);
-    };
-    const copy = async (s) => {
-      let made = null;
-      try {
-        await ctx.library.update((l) => {
-          const own = l.combos ?? [];
-          made = newCombo({ now: Date.now(), name: s.name, parts: s.parts, taken: own.map((c) => c?.id),
-            names: own.map((c) => c?.name).filter((n) => typeof n === 'string') });
-          const r = made ? putCombo(own, made) : { saved: false };
-          if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
-          l.combos = r.list;
-        });
-      } catch (err) {
-        console.warn('[train] ready session not copied', err);
-        ctx.ui?.toast?.(t(err?.code === 'full' ? 'combo.full' : 'err.generic'), { kind: 'error' });
-        return;
-      }
-      close('done');
-      ctx.ui?.toast?.(t('rs.copied', { name: made.name }), { icon: 'check' });
-      ctx.router.go(`#/combo/${encodeURIComponent(made.id)}`);
-    };
-    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list rs-list' }, list.map((s) => h('div', {
-      class: 'list-row wt-row', dataset: { id: s.id } },
-    h('div', { class: 'wt-row__main rs-row__main' }, this.thumb([], 'route'),
-      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title wt-row__title' }, s.name),
-        h('span', { class: 'list-row__sub wt-row__meta' }, comboSub(ctx, s)))),
-    h('button', { class: 'icon-btn icon-btn--soft', type: 'button', 'aria-label': t('rs.copyAria', { name: s.name }),
-      dataset: { fk: `rs-copy-${s.id}` }, onClick: () => copy(s) }, this.icon('plus')),
-    h('button', { class: 'icon-btn icon-btn--soft wt-row__play', type: 'button', 'aria-label': t('train.startSession',
-      { name: s.name }), dataset: { fk: `rs-play-${s.id}` }, onClick: () => start(s) }, this.icon('play', 'ic--fill'))))),
-    { title: t('rs.title'), cls: 'sheet--wt-menu' }));
+        onClick: () => this.track(openReadySessions(this.ctx)) })));
   }
 
   // ---- 3.0: a kind's page (Strength, Stretch, Yoga, Pilates) ----
@@ -906,71 +932,90 @@ class WorkoutsView {
 
   // ---- Exercises (the catalogue) ----
 
-  /** @param {HTMLElement[]} [head] 3.0: a kind's page puts its chips and switch first (its style is fixed) */
+  /**
+   * 4.6 (D69): while one types, what is found stands in rows, not tiles, and only the chips that are set stay above it:
+   * so several are in sight above the keyboard. The way to the search of the whole app stands below them.
+   * @param {HTMLElement[]} [head] 3.0: a kind's page puts its chips and switch first (its style is fixed)
+   */
   renderExercises(head = []) {
-    const { h } = this;
+    const { h, typed } = this;
     const fixed = this.fixedStyle;
     const all = this.catalogue().filter((x) => !fixed || styleOf(x) === fixed);   // 2.1: your own exercises too
     const styles = fixed ? [] : catalogueStyles(all);
     const kinds = catalogueKinds(all);
     const areas = catalogueAreas(all);
-    const input = h('input', { class: 'input wt-search__input', type: 'search', value: this.st.search,
-      placeholder: t('exc.search'), 'aria-label': t('exc.search'), autocomplete: 'off', enterkeyhint: 'search',
-      spellcheck: 'false', dataset: { fk: 'search' } });
     const count = h('p', { class: 'exc-count', 'aria-live': 'polite' });
     const grid = h('div', { class: 'exc-grid' });
-    const chipRow = (label, values, set, keyOf, fk) => h('div', { class: 'chips exc-chips', role: 'group',
-      'aria-label': t(label) }, values.map((v) => h('button', { class: 'chip', type: 'button',
+    const chipRow = (label, values, set, keyOf, fk) => values.length > 1 && (!typed || set.size > 0) && h('div', {
+      class: 'chips exc-chips', role: 'group', 'aria-label': t(label) }, values.map((v) => h('button', { class: 'chip', type: 'button',
       'aria-pressed': String(set.has(v)), dataset: { fk: `${fk}-${v}`, value: v }, onClick: (e) => {
       if (set.has(v)) set.delete(v); else set.add(v);
       e.currentTarget.setAttribute('aria-pressed', String(set.has(v)));
-      this.renderGrid(grid, count);
+      this.renderGrid();
     } }, t(keyOf(v)))));
-    input.addEventListener('input', () => {
-      this.st.search = input.value;
-      this.renderGrid(grid, count);
-    });
+    this.list = { grid, count };
     this.body.replaceChildren(...[
       ...head,
-      h('div', { class: 'wt-search' }, this.icon('search', 'wt-search__ic'), input),
-      styles.length > 1 && chipRow('exc.style.label', styles, this.st.styles, (k) => `exc.style.${k}`, 'style'),
-      kinds.length > 1 && chipRow('exc.filter.equip', kinds, this.st.equip, (k) => `equip.${k}`, 'equip'),
-      this.onlyMineRow(),
-      areas.length > 1 && chipRow('exc.filter.area', areas, this.st.areas, (a) => `exc.area.${a}`, 'area'),
+      chipRow('exc.style.label', styles, this.st.styles, (k) => `exc.style.${k}`, 'style'),
+      chipRow('exc.filter.equip', kinds, this.st.equip, (k) => `equip.${k}`, 'equip'),
+      !typed && this.onlyMineRow(),
+      chipRow('exc.filter.area', areas, this.st.areas, (a) => `exc.area.${a}`, 'area'),
       count,
-      grid].filter(Boolean));
-    this.renderGrid(grid, count);
+      grid,
+      typed && h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'search-everywhere' },
+        onClick: () => this.ctx.ui.search({ text: this.st.search }) }, this.icon('search'), t('find.everywhere'))].filter(Boolean));
+    this.renderGrid();
   }
 
   /** The catalogue's exercises as the filters leave them: "Only what I have" (2.1; body weight only before My
-   * equipment says anything), then the chips and the search. */
+   * equipment says anything; 4.6: not while one types, as each tile names what it needs), then the chips and the search. */
   shownExercises() {
     const all = this.catalogue();
     const basis = fitsBasis(this.lib()?.equipment ?? null);
-    return this.onlyMine() ? all.filter((x) => exerciseFits(x, basis)) : all;
+    return this.onlyMine() && !this.typed ? all.filter((x) => exerciseFits(x, basis)) : all;
   }
 
-  renderGrid(grid, count) {
-    const { h } = this;
+  /** The tiles: on a kind's page that kind's; 4.6: words look through every kind, the page's own first. */
+  tiles() {
     const own = ownExerciseList(this.lib());
-    const tiles = exerciseTiles(this.shownExercises(), { query: this.st.search, styles: [...this.st.styles],
-      equip: [...this.st.equip],
-      areas: [...this.st.areas], nameOf: (x) => text(exerciseName(x.id, { exercises: own })),
-      locale: this.ctx.lang?.locale ?? 'en' });
-    const text1 = t('wt.count.exercises', { n: tiles.length });
-    if (count.textContent !== text1) count.textContent = text1;
+    const every = this.typed && this.fixedStyle;
+    const tiles = exerciseTiles(this.shownExercises(), { query: this.st.search, styles: every ? [] : [...this.st.styles],
+      equip: [...this.st.equip], areas: [...this.st.areas], nameOf: (x) => text(exerciseName(x.id, { exercises: own })),
+      locale: this.ctx.lang?.locale ?? 'en', wordsOf: exerciseWords });
+    if (!every) return tiles;
+    const here = new Set(this.catalogue().filter((x) => styleOf(x) === this.fixedStyle).map((x) => x.id));
+    return [...tiles.filter((x) => here.has(x.id)), ...tiles.filter((x) => !here.has(x.id))];
+  }
+
+  renderGrid() {
+    const { h } = this;
+    const { grid, count } = this.list;
+    const tiles = this.tiles();
+    const line = t('wt.count.exercises', { n: tiles.length });
+    if (count.textContent !== line) count.textContent = line;
+    grid.className = this.typed && tiles.length ? 'list' : 'exc-grid';
     if (!tiles.length) {
-      grid.replaceChildren(h('div', { class: 'exc-none' }, h('p', null, t('exc.none')),
-        h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'clear' }, onClick: () => {
-          this.st.search = '';
-          this.st.styles.clear();
-          if (this.fixedStyle) this.st.styles.add(this.fixedStyle);   // 3.0: a kind's page keeps its kind
-          this.st.equip.clear();
-          this.st.areas.clear();
-          if (this.onlyMine()) writeUiMemory({ onlyMine: false });   // 2.1: every filter, "Only what I have" too
-          this.render();
-          this.page.querySelector('[data-fk="search"]')?.focus?.({ preventScroll: true });
-        } }, t('exc.clear'))));
+      const set = this.st.equip.size + this.st.areas.size + (this.fixedStyle ? 0 : this.st.styles.size);
+      grid.replaceChildren(this.typed && !set ? nothingFound(this.st.search, this.ctx.dom)
+        : h('div', { class: 'exc-none' }, h('p', null, t('exc.none')),
+          h('button', { class: 'btn btn--text', type: 'button', dataset: { fk: 'clear' }, onClick: () => {
+            this.st.styles.clear();
+            if (this.fixedStyle) this.st.styles.add(this.fixedStyle);   // 3.0: a kind's page keeps its kind
+            this.st.equip.clear();
+            this.st.areas.clear();
+            if (!this.typed && this.onlyMine()) writeUiMemory({ onlyMine: false });   // 2.1: every filter, "Only what I have" too
+            this.render();
+            this.find.input.focus({ preventScroll: true });
+          } }, t('exc.clear'))));
+      return;
+    }
+    if (this.typed) {
+      grid.replaceChildren(...tiles.map((tile) => {
+        const row = this.navRow({ fk: `ex-${tile.id}`, lead: this.thumb([tile.fig]), title: tile.name,
+          sub: [text(tile.meta), tile.own && t('myex.tag')].filter(Boolean).join(' · '), onClick: () => this.openExercise(tile.id) });
+        row.dataset.ex = tile.id;
+        return row;
+      }));
       return;
     }
     grid.replaceChildren(...tiles.map((tile) => {
@@ -1012,43 +1057,11 @@ class WorkoutsView {
     this.track(close);
   }
 
-  /**
-   * "Add to a workout…" (2.1): a new strength workout, or one of yours — the editor opens with the exercise at the end
-   * of its last main block.
-   * @param {string} exId
-   * @param {{ onDismiss?: (() => void)|null }} [opts] onDismiss: the sheet went away without a choice
-   */
-  openAddTo(exId, { onDismiss = null } = {}) {
-    const { h } = this;
-    const ctx = this.ctx;
-    const mine = this.lib()?.workouts ?? [];
-    const add = encodeURIComponent(exId);
-    let close = () => {};
-    const row = (fk, lead, title, sub, hash) => h('button', { class: 'list-row', type: 'button', dataset: { fk },
-      onClick: () => {
-        close('done');
-        ctx.router.go(hash);
-      } }, lead, h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, title),
-      sub && h('span', { class: 'list-row__sub' }, sub)), this.icon('chevron-right', 'list-row__chev'));
-    const rows = mine.map((w) => strengthRow(w, { defaults: ctx.settings?.strength })).filter(Boolean)
-      .map((r) => row(`add-to-${r.id}`, this.thumb(r.figs), text(r.name), text(r.meta),
-        `#/edit/${encodeURIComponent(r.id)}?add=${add}`));
-    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list' },
-      !isFull(mine) && row('add-to-new', this.icon('plus', 'list-row__ic'), t('sed.addTo.new'), null,
-        `${NEW_STRENGTH}&add=${add}`),
-      rows), { title: t('picker.addTo'), cls: 'sheet--wt-add-to', onClose: (reason) => {
-      if (reason !== 'done') onDismiss?.();
-    } }));
-  }
+  /** "Add to a workout…" (2.1, ../add-to-workout.js). @param {{ onDismiss?: (() => void)|null }} [opts] */
+  openAddTo(exId, opts) { return this.track(openAddTo(this.ctx, exId, opts)); }
 
   /** 3.0 (D46): a new strength, stretch, yoga or Pilates workout — the editor asks how it should run. */
-  newStrength() {
-    if (isFull(this.lib()?.workouts ?? [])) {
-      this.ctx.ui?.toast?.(t('sed.full'), { kind: 'warn' });
-      return;
-    }
-    this.ctx.router.go(NEW_STRENGTH);
-  }
+  newStrength() { newStrength(this.ctx); }
 
   /**
    * [+] Create (3.0, D46; 2.1's New): everything you can make, in the order of the page — a plan, a challenge, a

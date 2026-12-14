@@ -68,6 +68,7 @@ import { createComboRunner } from './ui/combo-run.js';   // 2.4.2 Sessions, ctx.
 import { wireAutoStart } from './ui/auto-start.js';   // 3.14 pedalling asks what to start (D56)
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
+import { isFindKey } from './ui/find-key.js';   // 4.6 the search of the whole app (D69)
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
@@ -155,6 +156,7 @@ const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
   onboarding: './ui/views/onboarding.js',
+  search: './ui/search.js',   // 4.6 (D69): ready before the first tap, so the keyboard opens with it
 });
 const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diagnostics',
   'badges', 'year',   // 1.4 badges, year in review (#/year)
@@ -1615,6 +1617,7 @@ async function start() {
     build(db, settings);
     wire();
     startLive();
+    wireFind();   // 4.6 (D69)
     if (flags.dev) globalThis.__momentum = ctx;
     applySettings(ctx.settings, null);
     registerServiceWorker();
@@ -1718,6 +1721,7 @@ function build(db, settings) {
       holdButton: dom.holdButton,
       explain: (metricKey, opts = {}) => lazyOverlay('liveSheets', (m) => m.openExplain?.(ctx, metricKey, opts)),
       knobPicker: (opts = {}) => lazyOverlay('liveSheets', (m) => m.openKnobPicker?.(ctx, opts)),
+      search: (opts = {}) => openFind(opts),   // 4.6 (D69): the search of the whole app
       lock: {
         get on() { return lockState.engaged; },
         set: (on) => setLock(on),
@@ -2852,6 +2856,7 @@ async function render() {
     renderSeq += 1;                   // and drop a render for another route still loading its module
     return;
   }
+  closeFind?.('done');                // 4.6: the search, and what it opened, go with the page they stand on
   const seq = ++renderSeq;
   const mod = await loadView(r.view);
   if (seq !== renderSeq || dead || !routerOn) return;
@@ -3022,6 +3027,36 @@ function lazyOverlay(name, open) {
     closed = true;
     if (close) safe(() => close(...args), `${name} close`);
   };
+}
+
+// ---- 4.6 the search of the whole app (ARCHITECTURE §10 D69, UX §7.78) ---------------------------------------------
+
+/** Pages without the search: the player, the editor with what is not saved yet, the page right after an activity. */
+const NO_FIND = new Set(['train', 'edit', 'summary']);
+let closeFind = null;
+
+/** Whether the search may open: never over anything that runs, nor before the welcome pages are done. */
+const canFind = () => routerOn && !dead && shareReady && !livePin() && !NO_FIND.has(current?.route);
+
+function openFind(opts) {
+  if (!canFind()) return () => {};
+  closeFind = lazyOverlay('search', (m) => m.openSearch(ctx, opts));
+  return closeFind;
+}
+
+/** "/" and Ctrl+K open it on a computer (not from a sheet: that may hold something not saved), and whatever starts by
+ * itself meanwhile — a ride as one pedals, a treadmill — has the screen: the search goes, and what was opened from it. */
+function wireFind() {
+  window.addEventListener('keydown', (e) => {
+    if (!isFindKey(e) || !canFind() || document.querySelector('#overlay-root > *')) return;
+    e.preventDefault();
+    openFind();
+  });
+  const yieldToLive = () => { if (closeFind && livePin()) closeFind('done'); };
+  recorder.on('state', yieldToLive);
+  strength.on('state', yieldToLive);
+  onOutdoor(yieldToLive);
+  onMachine(yieldToLive);
 }
 
 // ---- connections and the demo bike (CONTRACT_CHANGES §2.2, UX §7.16) ---------------------------------------------

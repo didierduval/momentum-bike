@@ -81,7 +81,7 @@ test('switch sides: Workout options and Settings › Strength have the row; the 
   assert.deepEqual(workoutOptionPatch('switchSec', 10), { strength: { switchSec: 10 } });
   assert.equal(engineOptionsFor('switchSec', { strength: { switchSec: 10 } }).switchSec, 10);
   const settings = read('js/ui/views/settings.js');
-  assert.match(settings, /strength: \[\[null, \['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext'/);
+  assert.match(read('js/ui/settings-map.js'), /strength: \[\[null, \['restSet', 'prepSec', 'switchSec', 'adjustSec', 'autoNext'/);   // 4.6: its home
   assert.match(settings, /switchSec: \(\) => optionSegRow\('switchSec'\)/);
 });
 

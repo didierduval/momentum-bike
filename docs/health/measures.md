@@ -93,7 +93,8 @@ Its words, from the whole number on the page:
 11. **Numbers that do not fit together give no estimate.** Under 3 % or over 65 % the waist, the weight or the height is most
     likely wrong. The page names the three it used.
 12. **Under 18 there is no body fat at all**, only the sentence why. The equation is made for adults. Everything else on the page
-    works, and a waist from before the 18th birthday gives no estimate later either.
+    works, and a waist from before the 18th birthday gives no estimate later either. The search finds the page by "waist" and
+    "tape measure" at any age, by "body fat" only for adults.
 13. **Waists live in two logs and are read as one** (`waistsOf()` in `js/core/measures.js`): those of the weigh-ins stay in the
     weight log, new ones are in `measures`. Nothing was moved or copied, so an older Momentum on another device keeps its
     waists. A waist of a weigh-in is changed in the weigh-in sheet.

@@ -1,7 +1,8 @@
 // Every place of the app in one list (4.0, ARCHITECTURE §10 D61): its group, its name, its icon and its address. Today's
-// "All features", the sub-tabs of Nutrition and Body and the three-tap rule's test (tests/health-base-4-0.test.mjs) read
-// it. Pure.
+// "All features", the sub-tabs of Nutrition and Body, the search (4.6, js/ui/search-index.js) and the three-tap rule's test
+// (tests/health-base-4-0.test.mjs) read it. And the links of the Progress page. Pure.
 
+import { isDemo, isOutdoor, isRide, isStrength } from './activity.js';
 import { activityOn } from './settings.js';
 
 /** The groups, in the order "All features" shows them; each name is the copy key `today.group.<id>`. */
@@ -53,3 +54,30 @@ export const featuresOf = (group, settings = null) => FEATURES.filter((f) => f.g
 
 /** One place. @param {string} id @returns {Feature|null} */
 export const featureById = (id) => FEATURES.find((f) => f.id === id) ?? null;
+
+/**
+ * 3.0 (D46): the links under the Progress tab's top cards — each stats page (#/stats?only=…), the badges, the
+ * year and (D54) the weight page — with what each needs: a counted record for Records, a ride for Fitness and Heart rate, a strength workout
+ * for Strength.
+ * @param {object[]} records
+ * @returns {{ id: string, href: string, label: string }[]}
+ */
+export function statLinks(records) {
+  const list = (Array.isArray(records) ? records : []).filter((r) => !isDemo(r));
+  const rides = list.some((r) => isRide(r));
+  const strength = list.some((r) => isStrength(r));
+  const outdoor = list.some((r) => isOutdoor(r));   // 3.1 Outside records
+  return [
+    // 3.5.1 (G1): each with its icon and its one word for the grid (`label` stays its name)
+    list.length > 0 && { id: 'records', href: '#/stats?only=records', label: 'stats.records', icon: 'trophy', short: 'pg.records' },
+    rides && { id: 'fitness', href: '#/stats?only=fitness', label: 'stats.fitness', icon: 'activity', short: 'pg.fitness' },
+    rides && { id: 'heart', href: '#/stats?only=heart', label: 'stats.heart', icon: 'heart', short: 'pg.heart' },
+    strength && { id: 'strength', href: '#/stats?only=strength', label: 'stats.strength', icon: 'dumbbell', short: 'pg.strength' },
+    outdoor && { id: 'outdoor', href: '#/stats?only=outdoor', label: 'stats.outdoor', icon: 'route', short: 'pg.outdoor' },
+    { id: 'challenges', href: '#/stats?only=challenges', label: 'stats.challenges', icon: 'flag', short: 'pg.challenges' },
+    { id: 'badges', href: '#/badges', label: 'stats.badges', icon: 'medal', short: 'pg.badges' },
+    { id: 'year', href: '#/year', label: 'stats.year', icon: 'calendar', short: 'pg.year' },
+    // D54 weight control: always there (a weigh-in needs no ride)
+    { id: 'weight', href: '#/weight', label: 'wgt.link', icon: 'weight', short: 'wgt.short' },
+  ].filter(Boolean);
+}
