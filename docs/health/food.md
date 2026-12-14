@@ -110,6 +110,12 @@ Addresses: `#/food`, `#/food?add=1`, `#/food?add=1&meal=lunch`.
 28. **Nothing that other apps log comes into Momentum.** Why: the same lunch logged in two apps would count twice, and nothing
     in the data says that it is the same one.
 
+**Without a goal**
+
+29. **No goal is a choice too** (4.9, `settings.health.food.goalOff`): the third choice in the goal sheet, and what a plan of the
+    setup sets when it is switched off there, or for who is pregnant or has or had an eating disorder (`setup.md`). The page
+    then adds up what is eaten, with no ring to fill and no "left".
+
 ## 4. Sources
 
 | What | Source |

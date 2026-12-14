@@ -90,7 +90,7 @@ export const showPerson = (ctx, id) => saveOwn(ctx, { person: id === ME ? null :
  * @param {{ label: string, cm?: number|null, units: string, limits: { min: number, max: number }, last?: number|null,
  *   fk: string, onInput?: () => void }} o last: shown pale in the empty field
  */
-function heightField({ label, cm = null, units, limits, last = null, fk, onInput = () => {} }) {
+export function heightField({ label, cm = null, units, limits, last = null, fk, onInput = () => {} }) {
   const guard = rangeGuard();
   const one = (o) => {
     const f = numberField({ decimals: 1, ...o, onMessage: guard.watch(o.label) });

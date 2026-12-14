@@ -40,7 +40,7 @@ export const PAGE_KEYS = Object.freeze(HUB_PAGES.map((p) => p.key));
 export const PAGE_LISTS = Object.freeze({
   account: [[null, ['account', 'syncNow', 'signOut', 'deleteAccount']]],   // 3.10 accounts and sync (UX §7.67)
   profile: [[null, ['name', 'weight', 'height', 'age', 'sex', 'maxHr', 'restHr', 'hrZones']]],
-  goals: [[null, ['weekly', 'strengthDays', 'reminders']]],
+  goals: [[null, ['setup', 'weekly', 'strengthDays', 'reminders']]],   // 4.9 (D72): Set up my goals
   // 3.15 (D58): Floating numbers, under Ride screen
   ride: [[null, ['ftp', 'autoStart', 'autoPause', 'autoLap', 'layout', 'float', 'numberSize', 'autoLock', 'beat',
     'keepAwake']]],
@@ -107,7 +107,7 @@ export const ROW_TITLES = Object.freeze({
   account: 'acc.row.signIn', syncNow: 'acc.sync', signOut: 'acc.signOut', deleteAccount: 'acc.delete',
   name: 'set.you.name', weight: 'set.you.weight', height: 'set.you.height', age: 'set.you.born', sex: 'set.you.sex',
   maxHr: 'set.you.maxHr', restHr: 'set.you.restHr', hrZones: 'set.you.hrZones',
-  weekly: 'set.goals.weekly', strengthDays: 'set.goals.strengthDays', reminders: 'set.goals.reminders',
+  setup: 'setup.again', weekly: 'set.goals.weekly', strengthDays: 'set.goals.strengthDays', reminders: 'set.goals.reminders',
   ftp: 'set.you.ftp', autoStart: 'set.riding.autoStart', autoPause: 'set.riding.autoPause', autoLap: 'set.riding.autoLap',
   layout: 'set.riding.layout', float: 'scr.float.title', numberSize: 'set.riding.numberSize', autoLock: 'set.riding.autoLock',
   beat: 'set.riding.beat', keepAwake: 'set.riding.keepAwake',

@@ -57,11 +57,11 @@ export function weightGap(settings, weights, now) {
 /**
  * The calorie goal of a day.
  * kind: 'own' (the rider's number), 'worked' (worked out) or 'none' (kcal null: `missing` says what the rider has not
- * told yet — 'born', 'height' —, or `minor`).
+ * told yet — 'born', 'height' —, or `minor`, or 4.9 `off`: the rider wants none).
  * @param {{ settings: object, weights?: object|null, records?: object[], now: number, day?: string }} o
  * @returns {{ kind: 'own'|'worked'|'none', kcal: number|null, base: number|null, rest: number|null, everyday: number|null,
  *   workouts: number, gap: { kcal: number, dir: string|null, why: string|null }, floor: number, floored: boolean,
- *   kg: number|null, minor: boolean, losing: boolean, missing: ('born'|'height')[] }} base: the goal without the day's
+ *   kg: number|null, minor: boolean, losing: boolean, off: boolean, missing: ('born'|'height')[] }} base: the goal without the day's
  *   workouts
  */
 export function dayGoal({ settings, weights = null, records = [], now, day = dayKey(now) }) {
@@ -75,9 +75,10 @@ export function dayGoal({ settings, weights = null, records = [], now, day = day
   const everyday = est ? Math.round(est.everyday) : null;
   const gap = food.weightGoal === false ? { kcal: 0, dir: null, why: null } : weightGap(settings, weights, now);
   const out = { kind: 'none', kcal: null, base: null, rest, everyday, workouts: 0, gap, floor, floored: false, kg, minor,
-    losing: gap.dir === 'lose' && gap.kcal < 0,
+    losing: gap.dir === 'lose' && gap.kcal < 0, off: food.goalOff === true && !minor,
     missing: [ageOn(profile, now) === null && 'born', knownHeight(profile) === null && 'height'].filter(Boolean) };
   if (minor) return { ...out, rest: null, everyday: null, gap: { kcal: 0, dir: null, why: null }, losing: false };
+  if (out.off) return { ...out, missing: [] };
   if (isNum(food.goalKcal)) {
     const kcal = Math.max(floor, food.goalKcal);
     return { ...out, kind: 'own', kcal, base: kcal, floored: kcal > food.goalKcal };

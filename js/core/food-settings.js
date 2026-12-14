@@ -9,6 +9,7 @@ export const PROTEIN_CHOICES = Object.freeze([0.8, 1, 1.2, 1.4, 1.6, 2]);
 export const FAT_CHOICES = Object.freeze([25, 30, 35, 40]);
 
 export const FOOD_DEFAULTS = Object.freeze({
+  goalOff: false,       // 4.9 (D72): no calorie goal at all, only what was eaten
   goalKcal: null,       // a goal of the rider's own (1000–6000 kcal a day); null: worked out from the profile
   addWorkouts: true,    // worked out: the day's workouts are added
   weightGoal: true,     // worked out: less or more for the weight goal
@@ -20,6 +21,7 @@ export const FOOD_DEFAULTS = Object.freeze({
 export function validateFoodSettings(raw) {
   const s = isObj(raw) ? raw : {};
   return {
+    goalOff: s.goalOff === true,
     goalKcal: inRange(s.goalKcal, 1000, 6000) ? Math.round(s.goalKcal) : null,
     addWorkouts: s.addWorkouts !== false,
     weightGoal: s.weightGoal !== false,

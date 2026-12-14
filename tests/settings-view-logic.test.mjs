@@ -1,15 +1,11 @@
-// Unit tests for the pure helpers of the Settings, Diagnostics and Onboarding views (run: npm test).
+// Unit tests for the pure helpers of the Settings and Diagnostics views (run: npm test).
 // Settings: steppers, typed numbers, units, auto lap, row values, FTP suggestion, restore, recalculation.
 // Diagnostics: UUIDs, log lines and capture, rates, silence, "used as", data-quality checks, report text.
-// Onboarding: initial form (locale units), the step-2 patch (hard-range clamping, D1 provisional FTP), finish patch.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../js/ui/views/settings.js';
 import * as D from '../js/ui/views/diagnostics.js';
-import * as O from '../js/ui/views/onboarding.js';
-import { readFileSync } from 'node:fs';
-import { DEFAULT_SETTINGS, mergeSettings, patchSettings } from '../js/core/settings.js';
-import { STRINGS } from '../js/i18n/en.js';
+import { DEFAULT_SETTINGS, mergeSettings } from '../js/core/settings.js';
 
 const NOW_YEAR = 2026;
 const SIG = (hex) => `0000${hex}-0000-1000-8000-00805f9b34fb`;
@@ -18,7 +14,7 @@ const local = (h, m, s, ms = 0) => new Date(2026, 10, 26, h, m, s, ms).getTime()
 // ---- settings.js ------------------------------------------------------------------------------------------------
 
 test('no view keeps its own copy table any more: the pending strings live in js/ui/strings.js (D10, ux-22)', () => {
-  for (const mod of [S, D, O]) {
+  for (const mod of [S, D]) {
     assert.equal('PENDING_STRINGS' in mod, false);
     assert.equal('tr' in mod, false);
   }
@@ -363,57 +359,4 @@ test('reportText and logCaptureText', () => {
   assert.equal(cap[1], '# Demo bike · demo');
   assert.equal(cap[2], '# 2026-11-26T00:00:00.000Z');
   assert.match(cap[3], /^2026-11-2\d 18:12:04\.005 rx 2AD2 x · FF$/);
-});
-
-// ---- onboarding.js ------------------------------------------------------------------------------------------------
-
-test('initialForm: units from the locale on a first launch, the saved profile otherwise', () => {
-  const first = O.initialForm(DEFAULT_SETTINGS, 'en-US', NOW_YEAR);
-  assert.deepEqual(first, { units: 'imperial', weightKg: 75, age: null, knowMaxHr: false, maxHr: null,
-    weeklyMinutes: 150 }, '4.0.1 (D63): no FTP question, the app is no longer about the bike first');
-  assert.equal(O.initialForm(DEFAULT_SETTINGS, 'en-GB', NOW_YEAR).units, 'metric');
-  const saved = O.initialForm({ version: 2, onboarded: true, units: 'metric', profile: { birthYear: 1981, maxHr: 185,
-    ftp: 210 }, goals: { weeklyMinutes: 200 } }, 'en-US', NOW_YEAR);
-  assert.equal(saved.units, 'metric');
-  assert.equal(saved.age, 45);
-  assert.equal(saved.knowMaxHr, true);
-  assert.equal(saved.weeklyMinutes, 200);
-});
-
-test('profilePatch: clamps to the hard ranges; a rider who meets the welcome again keeps the FTP (4.0.1)', () => {
-  const p = O.profilePatch({ units: 'imperial', weightKg: 75.3, age: 7, knowMaxHr: true, maxHr: 250 },
-    { nowYear: NOW_YEAR, autoLapKm: 5 });
-  assert.deepEqual(p, { units: 'imperial', ride: { autoLapKm: 8.04672 },
-    profile: { weightKg: 75.3, birthYear: 2016, maxHr: 230 } });
-  const blank = O.profilePatch({ units: 'metric', weightKg: 300, age: null, knowMaxHr: false, maxHr: 190 },
-    { nowYear: NOW_YEAR });
-  assert.deepEqual(blank.profile, { weightKg: 250, birthYear: null, maxHr: null });
-  assert.equal(blank.units, 'metric');
-  // the patch survives settings validation unchanged, and the FTP set in Settings stays
-  const before = mergeSettings({ version: 2, profile: { ftp: 210, ftpSource: 'user', ftpSetAt: 42 } }, { nowYear: NOW_YEAR });
-  const merged = patchSettings(before, p);
-  assert.equal(merged.profile.birthYear, 2016);
-  assert.equal(merged.profile.maxHr, 230);
-  assert.deepEqual([merged.profile.ftp, merged.profile.ftpSource, merged.profile.ftpSetAt], [210, 'user', 42]);
-});
-
-test('the welcome is about the whole day: no demo ride, no bike to connect, no FTP (4.0.1, UX §7.73)', () => {
-  const src = readFileSync(new URL('../js/ui/views/onboarding.js', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /startDemo|BikeConnection|connection\.connect|noBike|ftp:/i);
-  assert.doesNotMatch(src, /#\/ride/, 'it leads to Today, whatever the choice');
-  for (const key of ['onb.1.demo', 'onb.2.ftp', 'onb.3.connect', 'onb.3.later', 'nobike.onb', 'hist.empty.demo']) {
-    assert.equal(STRINGS[key], undefined, key);
-  }
-  assert.doesNotMatch(['onb.1.lead', 'onb.1.point1', 'onb.1.point2', 'onb.1.point3', 'onb.2.lead'].map((k) => STRINGS[k])
-    .join(' '), /\b(bike|ride|watts?)\b/i);
-});
-
-test('finishPatch and weeklyChoice', () => {
-  assert.deepEqual(O.finishPatch({ profileDone: false }), { onboarded: true, profileSkipped: true });
-  assert.deepEqual(O.finishPatch({ profileDone: true, weeklyMinutes: 170 }),
-    { onboarded: true, profileSkipped: false, goals: { weeklyMinutes: 170 } });
-  assert.deepEqual(O.finishPatch({ profileDone: true, weeklyMinutes: null }), { onboarded: true, profileSkipped: false });
-  assert.equal(O.weeklyChoice(150), 150);
-  assert.equal(O.weeklyChoice(170), 'custom');
-  assert.deepEqual(O.WEEKLY_CHOICES, [60, 90, 150, 200]);
 });

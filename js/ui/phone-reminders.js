@@ -157,9 +157,10 @@ export function linkReminders(ctx, phone) {
     android: () => android,
     /**
      * The rider's switch; the first time Android asks whether Momentum may notify.
-     * @param {string} name @param {boolean} on @returns {Promise<object|null>} null: the app did not take it
+     * @param {string} name @param {boolean} on @param {{ ask?: boolean }} [o] ask: 4.9, false: the setup has asked already
+     * @returns {Promise<object|null>} null: the app did not take it
      */
-    set: (name, on) => queue(async () => (on ? put(name, { ask: true }) : heard(await phone.putReminder({ name, on: false })))),
+    set: (name, on, { ask = true } = {}) => queue(async () => (on ? put(name, { ask }) : heard(await phone.putReminder({ name, on: false })))),
     /** Something they follow has changed. */
     refresh,
     /** Android's page for reminders to the minute. */

@@ -2321,6 +2321,7 @@ function createSettings(root, ctx, params, deps) {
         disabled: S().profile.restHr === null ? ['hrr'] : [] }),
       onPick: (v) => save({ profile: { hrZoneMethod: v } }) }),
     // Goals
+    setup: () => navRow({ onClick: () => ctx.openSetup?.(), render: () => ({ title: t('setup.again'), sub: t('setup.again.help') }) }),   // 4.9 (D72)
     weekly: () => navRow({ onClick: openWeeklySheet, render: () => ({ title: t('set.goals.weekly'),
       sub: t('set.goals.weekly.help'), value: `${fmtInt(S().goals.weeklyMinutes)} ${t('unit.min')}` }) }),
     // 2.1 (D38): shown once a strength workout exists, whatever the goal, so Off stays reachable

@@ -1,5 +1,5 @@
 // The calorie goal (4.0, docs/health/food.md): worked out — each part on its own line, the workouts and the weight goal
-// with a switch — or the rider's own number, and the protein and fat that split it. Every change is saved at once. What it
+// with a switch —, the rider's own number, or none (4.9), and the protein and fat that split it. Every change is saved at once. What it
 // still needs to know (a date of birth, a height) is asked here, in the sheets of their own pages, which lead back to this
 // one. Maths: js/core/food-goal.js.
 
@@ -22,7 +22,7 @@ const signed = (v) => `${v < 0 ? MINUS : '+'}${kcalText(Math.abs(v))}`;
 /** @param {object} ctx @param {{ records?: object[] }} [o] the rides and workouts, for the day's workouts */
 export function openFoodGoalSheet(ctx, { records = [] } = {}) {
   const body = h('div', { class: 'food-form fam-food' });
-  let own = isNum(ctx.settings.health.food.goalKcal);
+  let how = ctx.settings.health.food.goalOff ? 'off' : isNum(ctx.settings.health.food.goalKcal) ? 'own' : 'worked';
   const again = () => openFoodGoalSheet(ctx, { records });
   const save = (patch) => ctx.saveSettings({ health: { food: { ...ctx.settings.health.food, ...patch } } });
   const change = async (patch) => {
@@ -30,12 +30,14 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
     draw();
   };
   const goalNow = () => dayGoal({ settings: ctx.settings, weights: ctx.weights?.get?.(), records, now: Date.now() });
-  const seg = segControl({ label: t('food.goal.how'), value: own ? 'own' : 'worked',
-    options: [{ value: 'worked', label: t('food.goal.worked') }, { value: 'own', label: t('food.goal.own') }],
-    onPick: (v) => {
-      own = v === 'own';
+  const seg = segControl({ label: t('food.goal.how'), value: how,
+    options: [{ value: 'worked', label: t('food.goal.worked') }, { value: 'own', label: t('food.goal.own') }, { value: 'off', label: t('food.goal.off') }],
+    onPick: async (v) => {
+      how = v;
+      if (v === 'off') return change({ goalOff: true });
+      await save({ goalOff: false });
       // the goal without today's workouts: they are not added to a number of one's own
-      change({ goalKcal: own ? Math.max(1000, Math.min(6000, goalNow().base ?? 2000)) : null });
+      return change({ goalKcal: v === 'own' ? Math.max(1000, Math.min(6000, goalNow().base ?? 2000)) : null });
     } });
 
   const line = (title, value, { sub = null, control = null, total = false } = {}) => h('div',
@@ -119,7 +121,8 @@ export function openFoodGoalSheet(ctx, { records = [] } = {}) {
       return;
     }
     const fk = body.contains(document.activeElement) ? document.activeElement.dataset.fk : null;
-    body.replaceChildren(seg.el, ...(own ? ownPart(goal) : worked(goal)), split, note(t('food.goal.note')), note(t('food.doctor')));
+    body.replaceChildren(...[seg.el, ...(goal.off ? [h('p', { class: 'sheet__lead' }, t('food.goal.off.text'))] : how === 'own' ? ownPart(goal) : worked(goal)), split,
+      !goal.off && note(t('food.goal.note')), note(t('food.doctor'))].filter(Boolean));
     drawSplit();
     if (fk) body.querySelector(`[data-fk="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true });
   }

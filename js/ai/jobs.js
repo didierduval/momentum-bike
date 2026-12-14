@@ -1,11 +1,12 @@
 // What the app asks an AI for (4.0, docs/health/coach.md): a meal, a label, an answer of the coach, the weekly review, a
-// workout, an exercise from a film (4.4), and the key's test. Each is one question with its instructions, its answer's shape and how hard the model
+// workout, an exercise from a film (4.4), a training week for the setup (4.9), and the key's test. Each is one question with its instructions, its answer's shape and how hard the model
 // should think; js/ai/index.js loads this file when the first one is asked.
 
 import { turnsFor } from '../core/ai-chat.js';
 import { EXERCISE_SCHEMA, NOTE_LENGTH, cleanExercise } from '../core/ai-exercise.js';
 import { FOOD_LABEL_SCHEMA, MEAL_SCHEMA, REVIEW_SCHEMA, SUPPLEMENT_LABEL_SCHEMA, cleanFoodLabel, cleanMeal, cleanReview,
   cleanSupplementLabel } from '../core/ai-schemas.js';
+import { weekSchema } from '../core/ai-week.js';
 import { askedMinutes, exerciseLines, workoutFrom, workoutSchema } from '../core/ai-workout.js';
 import { ask } from './client.js';
 import { AiError } from './http.js';
@@ -93,6 +94,18 @@ export async function exercise({ image, lines, note = '', timed, signal }, env) 
   const { data } = await ask({ system: prompts.exerciseSystem(env.lang), image: picture, schema: EXERCISE_SCHEMA, effort: 'medium',
     maxTokens: 8000, turns: [{ role: 'user', text: prompts.exerciseTurn(lines, String(note ?? '').trim().slice(0, NOTE_LENGTH)) }] },
   { ...env.asker, signal, clean: (v) => cleanExercise(v, { timed }) });
+  return data;
+}
+
+/**
+ * A training week for the setup (4.9). @param {{ lines: string[], exercises: object[], days: string[], kinds: string[], minutes: number,
+ *   check: (answer: unknown) => object|null, signal?: AbortSignal }} o js/core/setup.js weekQuestion(); lines: as the sheet showed them
+ * @param {Env} env @returns {Promise<object>} the answer as it came: the setup checks it again with every answer that changes
+ */
+export async function week({ lines, exercises, days, kinds, minutes, check, signal }, env) {
+  const { data } = await ask({ system: prompts.weekSystem(env.lang, { lines: exerciseLines(exercises), minutes }),
+    turns: [{ role: 'user', text: prompts.weekTurn(lines) }], schema: weekSchema(exercises, { days, kinds }), effort: 'medium', maxTokens: 16000 },
+  { ...env.asker, signal, clean: (v) => (check(v) ? v : null) }).catch(noPhoto('week'));
   return data;
 }
 

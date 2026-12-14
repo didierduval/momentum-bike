@@ -7,6 +7,7 @@
 
 import { LIMITS, ageOn, knownHeight, parseIsoDate } from './settings.js';
 import { isDemo } from './activity.js';
+import { lbToKg } from './format.js';
 
 /** The kv key of the weight log. */
 export const WEIGHT_KV = 'weights';
@@ -29,6 +30,8 @@ export const PACE_STALE_DAYS = 21;
 export const PROJECT_MAX_DAYS = 3 * 365;
 /** A safe pace: about 1 % of body weight a week (gentle warning above it). */
 export const SAFE_WEEKLY = 0.01;
+/** The paces offered for a goal, kg a week: round numbers in the rider's units (0.5, 1, 1.5 and 2 lb). */
+export const PACES = Object.freeze({ metric: Object.freeze([0.25, 0.5, 0.75, 1]), imperial: Object.freeze([0.5, 1, 1.5, 2].map((lb) => lbToKg(lb))) });
 /** About 7 700 kcal of energy per kg of body weight (the usual rule of thumb). */
 export const KCAL_PER_KG = 7700;
 /** Everyday life on top of the resting rate (profile.lifestyle): mostly sitting, some walking, on your feet. */

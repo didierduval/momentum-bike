@@ -476,11 +476,11 @@ function zToken(name, fallback) {
   return Number.isFinite(v) ? v : fallback;
 }
 
-/** While any overlay is open the page behind it (#view, #tabs) is inert; toasts stay usable. */
+/** While any overlay is open the page behind it (#view, #tabs, the setup) is inert; toasts stay usable. */
 function syncPageInert() {
   const anyOpen = overlays.length > 0;
   if (anyOpen && !pageInert) pageInert = new Map();
-  for (const id of ['view', 'tabs']) {
+  for (const id of ['view', 'tabs', 'setup']) {   // 4.9: the setup lies over the page, and its sheets over it
     const el = byId(id);
     if (!el || !pageInert) continue;
     if (anyOpen) {

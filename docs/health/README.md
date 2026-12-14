@@ -3,8 +3,8 @@
 Since 4.0 Momentum holds more than workouts: food, water, fasting, vitamins and supplements, weight, body measurements (4.7),
 height and an AI coach. This page says how the parts fit together and what a tracker may rely on. Each tracker has its own
 page here (`food.md`, `water.md`, `fasting.md`, `supplements.md`, `measures.md`, `height.md`, `coach.md`) with what it does,
-its decisions and its sources. The lead decisions are in `docs/ARCHITECTURE.md` §10: **D59** data, **D60** under 18, **D61** the
-pages, **D62** AI.
+its decisions and its sources; `setup.md` is the first start, which sets the goals of all of them (4.9). The lead decisions
+are in `docs/ARCHITECTURE.md` §10: **D59** data, **D60** under 18, **D61** the pages, **D62** AI, **D72** the setup.
 
 ## 1. Where everything is
 
@@ -39,7 +39,7 @@ Every new file is listed in `sw.js` `PRECACHE` under its tracker's `// 4.0 <f>` 
 ## 3. Data (D59)
 
 **Logs.** A tracker's entries live in a log: `ctx.health.<log>` — `water`, `food`, `myfoods`, `fasts`, `supplements`,
-`doses`, `people`, `heights`, `measures` (`js/core/health-logs.js`). One kv record per log, oldest first, entries frozen.
+`doses`, `people`, `heights`, `measures`, `labs` (`js/core/health-logs.js`). One kv record per log, oldest first, entries frozen.
 
 - `entries()`, `find(id)`, `get()` read at once; `put(entry)` adds (no id) or replaces (its id) and returns the entry as
   stored; `remove(id)` returns the removed entry (put it back to undo); `update(fn)` for many at once.
@@ -66,7 +66,12 @@ privacy text.
 `ctx.saveSettings({ health: { water: { ...ctx.settings.health.water, goalMl: 2500 } } })`.
 
 **On this device only**: the AI key (kv `ai`), the coach's chat and reviews (kv `aiCoach`) and what Open Food Facts answered
-(kv `foodfacts`): never in settings, in the cloud, in a backup or in a log.
+(kv `foodfacts`): never in settings, in the cloud, in a backup or in a log. So are the answers of a setup that is not finished
+(kv `setup`, 4.9), until its plan is saved. What somebody takes care of is never kept at all: `settings.health.setup` only
+holds two yes or no, `gentle` and `leftOut` (exercises were left out).
+
+**A goal of a tracker that the setup can set** needs its place there: the row of "Your plan" (`js/core/setup.js` `makePlan()`,
+`js/ui/setup-plan.js`), what saving writes (`setupChanges()`), and the rules under 18 and for a gentle plan.
 
 **Fields beyond an entry's `id` and `at`:** a food of the rider's own keeps its recipe in `parts`; a supplement has `food` (with
 a meal), `note`, `until`, `stock` (what is left, and when to say so) and `past` (its earlier plans, so an old day keeps
@@ -125,7 +130,7 @@ the AI found for the rider to check and confirm — nothing is saved from an AI 
 - A rejection has `err.code`: `off`, `key`, `quota`, `network`, `busy`, `refused`, `unreadable`, `aborted`.
 - Where it is not set up, a tracker shows at most one quiet row that leads to `#/coach?open=settings`.
 - The coach's own pages also use `info`, `saveKey`, `removeKey`, `setAdult`, `test`, `chat`, `review`, `workout`, `memory` and
-  `remember` (`coach.md`).
+  `remember` (`coach.md`), the setup `week` (`setup.md`).
 
 ## 7. Reminders
 

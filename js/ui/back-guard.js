@@ -3,8 +3,8 @@
 // Chrome's history-manipulation intervention) open the screen's own "Leave?" sheet instead of leaving.
 // isActivationEvent, gestureTracker and trackHistoryGestures moved here from js/ui/views/ride-live.js, which
 // re-exports them (tests/review-ride-ui.test.mjs imports them from there) and keeps its own guard steps for the live
-// ride; createBackGuard() is the same guard as one object, for the player (#/train, views/train.js). Nothing runs at
-// import time; the page-wide tracker starts on first use (js/ui/train-controller.js starts it when the app builds).
+// ride; createBackGuard() is the same guard as one object, for the player (#/train, views/train.js); createStepGuard()
+// goes back through a row of questions (4.9, the setup). Nothing runs at import time; the page-wide tracker starts on first use (js/ui/train-controller.js starts it when the app builds).
 
 // ---- Back and history gestures (UX §7.11) -------------------------------------------------------------------
 // Chrome's history-manipulation intervention: when a page pushes a history entry without a user activation that came
@@ -85,6 +85,39 @@ export function trackHistoryGestures() {
   return gestures;
 }
 
+/**
+ * Android's system Back as a CloseWatcher, again and again: a new one is made inside each close event, which keeps
+ * working without a user activation. @param {object} win @param {() => void} onClose @returns {() => void} stop
+ */
+function watchCloses(win, onClose) {
+  let on = true;
+  let watcher = null;
+  const watch = () => {
+    const Watcher = win?.CloseWatcher;
+    if (!on || typeof Watcher !== 'function') return;
+    let w;
+    try {
+      w = new Watcher();
+    } catch {
+      return;
+    }
+    watcher = w;
+    w.addEventListener('close', () => {
+      if (watcher === w) watcher = null;
+      if (!on) return;
+      watch();
+      onClose();
+    });
+  };
+  watch();
+  return () => {
+    on = false;
+    const w = watcher;
+    watcher = null;
+    try { w?.destroy?.(); } catch { /* already gone */ }
+  };
+}
+
 // ---- one guard as an object (the player) -------------------------------------------------------------------
 
 /**
@@ -107,7 +140,7 @@ export function createBackGuard({ href = null, onBack, key = TRAIN_GUARD_KEY, wi
   let armed = false;
   let guard = null;          // the token of our entry (ours, or adopted on a remount)
   let guardDue = false;      // an entry is wanted and not pushed yet
-  let watcher = null;
+  let unwatch = () => {};
   let offs = [];
   const hist = () => win?.history ?? null;
   const fire = () => {
@@ -139,31 +172,12 @@ export function createBackGuard({ href = null, onBack, key = TRAIN_GUARD_KEY, wi
       // stays due
     }
   };
-  const watchBack = () => {
-    const Watcher = win?.CloseWatcher;
-    if (!armed || typeof Watcher !== 'function') return;
-    let w;
-    try {
-      w = new Watcher();
-    } catch {
-      return;
-    }
-    watcher = w;
-    w.addEventListener('close', () => {
-      if (watcher === w) watcher = null;
-      if (!armed) return;
-      watchBack();
-      fire();
-    });
-  };
   const disarm = () => {
     armed = false;
     for (const off of offs.splice(0)) {
       try { off(); } catch { /* gone */ }
     }
-    const w = watcher;
-    watcher = null;
-    try { w?.destroy?.(); } catch { /* already gone */ }
+    unwatch();
   };
   return {
     get armed() { return armed; },
@@ -187,7 +201,7 @@ export function createBackGuard({ href = null, onBack, key = TRAIN_GUARD_KEY, wi
         guardDue = true;                                          // re-armed for the next tap, not pushed here
         fire();
       });
-      watchBack();
+      unwatch = watchCloses(win, fire);
     },
     release() {
       disarm();
@@ -203,6 +217,78 @@ export function createBackGuard({ href = null, onBack, key = TRAIN_GUARD_KEY, wi
     },
     dispose() {
       disarm();
+    },
+  };
+}
+
+// ---- a guard for a row of questions (4.9, the setup) --------------------------------------------------------
+
+/** The history-state key of the setup's entries ({ setupGuard: n }: the n-th of them). */
+export const SETUP_GUARD_KEY = 'setupGuard';
+
+/**
+ * Back through a row of questions: as many history entries as there are Backs from the one shown, so that several in a
+ * row work — the browser's Back and the Android app's know nothing but the history; Chrome's system Back comes as a
+ * CloseWatcher and leaves the entries alone. Pushed under the rules above: only after an activation that came after the
+ * last Back, else at the next tap, and never over an open overlay's entry. Too many entries do no harm: each Back runs
+ * onBack. The ones of an earlier page life (a reload in the middle) are adopted.
+ * @param {{ onBack: () => void, key?: string, win?: object, tracker?: { pushAllowed(): boolean }|null }} opts
+ * @returns {{ hold(n: number): void, release(): void, readonly held: number }} hold: so many Backs lead on from here;
+ *   release: disarm and take every entry off again
+ */
+export function createStepGuard({ onBack, key = SETUP_GUARD_KEY, win = globalThis, tracker = trackHistoryGestures() }) {
+  let want = 0;
+  let at = 0;                // our entries up to the top one, when it was looked at last
+  let armed = false;
+  let offs = [];
+  const numberOf = (state) => (Number.isInteger(state?.[key]) && state[key] > 0 ? state[key] : 0);
+  const listen = (type, fn) => {
+    win.addEventListener(type, fn, { capture: true });
+    offs.push(() => win.removeEventListener(type, fn, { capture: true }));
+  };
+  const push = () => {
+    const { history: h } = win;
+    if (h.state?.overlay) return;   // never bury an open overlay's entry; the next tap tries again
+    at = numberOf(h.state);
+    try {
+      for (; at < want; at += 1) h.pushState({ [key]: at + 1 }, '', win.location?.href);
+    } catch { /* stays due */ }
+  };
+  const arm = () => {
+    armed = true;
+    at = numberOf(win.history.state);
+    const onGesture = (ev) => { if (at < want && isActivationEvent(ev)) push(); };
+    listen('pointerup', onGesture);
+    listen('keydown', onGesture);
+    listen('popstate', (ev) => {
+      if (ev?.state?.overlay) return;   // an overlay's entry: dom.js's business
+      const n = numberOf(ev?.state);
+      const forward = n > 0 && n >= at;
+      at = n;
+      if (!forward) onBack();
+    });
+    offs.push(watchCloses(win, onBack));
+  };
+  return {
+    get held() { return at; },
+    hold(n) {
+      want = n;
+      if (!armed) arm();
+      if (at < want && tracker?.pushAllowed?.() === true) push();
+    },
+    release() {
+      armed = false;
+      want = 0;
+      for (const off of offs.splice(0)) off();
+      let gone = false;
+      const pop = () => {   // again a moment later: a closing dialog's own history.back() may still be on its way
+        const n = numberOf(win.history.state);
+        if (gone || armed || !n) return;
+        gone = true;
+        win.history.go(-n);
+      };
+      pop();
+      win.setTimeout(pop, POP_AGAIN_MS);
     },
   };
 }

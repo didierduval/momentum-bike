@@ -1,7 +1,7 @@
 // Momentum bootstrap and wiring (ARCHITECTURE §9, CONTRACT_CHANGES §8.1–8.2 and §9 steps 0–12, lead decisions D3,
 // D5, D8): the shared ctx, the hash router (lazy views with a friendly placeholder, active-ride pin, overlay-aware
 // Back, <html data-route / data-ride / data-lock>), BLE → recorder → cue wiring, 250 ms ticks, wake lock, crash-safety
-// snapshots, the finish / discard / resume pipelines, crash recovery, onboarding, the one-window Web Lock, the
+// snapshots, the finish / discard / resume pipelines, crash recovery, the first start, the one-window Web Lock, the
 // service-worker update flow, install capture, the theme (1.2, D18: <html data-theme>, the status-bar colour and the
 // localStorage mirror index.html paints from) and D13 (letting go of the bike in the background or on an unused
 // computer, so another phone or computer can connect). Pure helpers are exported for tests (app-logic, release);
@@ -57,6 +57,7 @@ import * as feedback from './ui/feedback.js';
 import { initRace, raceRecordFor, raceRecoveryDiscarded } from './ui/race.js';   // 1.4 race your past self (D24)
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
+import { SETUP_GUARD_KEY } from './ui/back-guard.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { setOwnPlanSources } from './core/plans.js';   // 3.3 your own training plans (D49)
@@ -78,7 +79,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.7.0';
+export const APP_VERSION = '4.9.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -155,7 +156,7 @@ const VIEW_MODULES = Object.freeze({
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
-  onboarding: './ui/views/onboarding.js',
+  setup: './ui/views/setup.js',   // 4.9 (D72): the first start, and "Set up my goals"
   search: './ui/search.js',   // 4.6 (D69): ready before the first tap, so the keyboard opens with it
 });
 const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diagnostics',
@@ -1407,7 +1408,7 @@ async function boot() {
 let pendingShare = null;   // { code, v } taken from the address bar, until its add sheet opens
 let pendingHello = null;   // 2.10.2: the language of a "Share Momentum" link ('en' | 'fr' | 'de'), until it is used
 let shareWaiting = false;  // a link waits (here or in this tab's sessionStorage)
-let shareReady = false;    // recovery and onboarding are done: an add sheet may open
+let shareReady = false;    // recovery and the first start are done: an add sheet may open
 let lockBusy = false;      // 2.3.3: another window holds the lock (this one shows "Use here" or "Sent to Momentum")
 let lastShare = null;      // 2.3.3: { code, at } of the last code taken, so one tap seen twice opens one sheet
 let shareChannel = null;   // 2.3.3: the lock holder's BroadcastChannel('momentum-share')
@@ -1440,7 +1441,7 @@ function captureHello(fallback) {
 
 /**
  * 2.10.2: use a "Share Momentum" link's language. A phone that never chose one ("Phone language") takes it at once
- * (`early`: before onboarding, so the welcome is already in it; the app reloads in it); one that chose another is
+ * (`early`: before the first start, so the welcome is already in it; the app reloads in it); one that chose another is
  * asked once the app is ready — never during a ride or a workout (the link is dropped then), never switched by itself.
  * @param {{ early?: boolean }} [opts]
  */
@@ -1567,7 +1568,7 @@ function takeShare() {
 }
 
 /**
- * Open the add sheet of a waiting link — never during recovery, onboarding, a ride or a workout (it waits, and the
+ * Open the add sheet of a waiting link — never during recovery, the first start, a ride or a workout (it waits, and the
  * next route change after them opens it).
  */
 async function openPendingShare() {
@@ -1621,7 +1622,7 @@ async function start() {
     if (flags.dev) globalThis.__momentum = ctx;
     applySettings(ctx.settings, null);
     registerServiceWorker();
-    for (const name of Object.keys(LAZY_MODULES)) loadModule(name);
+    for (const name of Object.keys(LAZY_MODULES)) if (name !== 'setup' || !settings.onboarded) loadModule(name);
     await loadLastFinished();
     await ctx.library.load();   // 2.0 (D33): kv 'library' before the router (the Workouts tab, the player's equipment)
     await ctx.weights.load();   // D54: the weight log (its event sets the profile weight from the latest weigh-in)
@@ -1637,7 +1638,7 @@ async function start() {
     await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
     await runCrashRecovery();
     await useHello({ early: true });   // 2.10.2: a phone without a language takes the link's before the welcome
-    await runOnboarding();
+    await runFirstStart();
     shareReady = true;
     useHello();   // 2.10.2: one with another language is asked
     openPendingShare();   // 2.3: a link that opened the app (also on a phone that has just been through welcome)
@@ -1771,6 +1772,7 @@ function build(db, settings) {
     health,   // 4.0 (D59): ctx.health.water, .food, .myfoods, .fasts, .supplements, .doses, .people, .heights, .measures
     ai: createAi({ getSettings, kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) }),   // 4.0 (D62)
     activity: () => liveKind(),
+    openSetup,   // 4.9 (D72): "Set up my goals"
   };
   // 3.3 (D49): planById() and the plan rides find your own training plans and bike workouts, always the current lists
   setOwnPlanSources({ plans: () => ctx?.library?.get()?.rideplans, workouts: () => ctx?.settings?.training?.custom });
@@ -2748,7 +2750,10 @@ const retryNext = new Set();      // keys whose next import bypasses the failed 
 function startRouter() {
   const st = history.state;
   depth = isNum(st?.mDepth) ? st.mDepth : 0;
-  history.replaceState({ mDepth: depth }, '', routeHash(parseRoute(location.hash)));
+  // 4.9: a reload in the middle of the setup: a first start goes on with its history entries, else they go
+  const steps = isNum(st?.[SETUP_GUARD_KEY]) ? st[SETUP_GUARD_KEY] : 0;
+  history.replaceState({ mDepth: depth, ...(steps ? { [SETUP_GUARD_KEY]: steps } : {}) }, '', routeHash(parseRoute(location.hash)));
+  if (steps && ctx.settings.onboarded) history.go(-steps);
   routerOn = true;
   window.addEventListener('hashchange', onHashChange);
   tabsEl()?.addEventListener('click', onTabClick);
@@ -2869,7 +2874,7 @@ function loadView(view) {
   return importModule(`view:${view}`, path, (m) => typeof m?.default?.mount === 'function');
 }
 
-/** Lazy modules (sheets, live sheets, onboarding); a failure resolves to null. */
+/** Lazy modules (sheets, live sheets, the setup); a failure resolves to null. */
 function loadModule(name) {
   return importModule(name, LAZY_MODULES[name], (m) => !!m);
 }
@@ -3173,7 +3178,7 @@ function stopDemo({ force = false } = {}) {
 
 /**
  * Launch: silent reconnects (getDevices, when available), or the demo bike (?demo=1, or remembered). Leaves alone a
- * demo already started by onboarding or by a restored demo ride.
+ * demo already started by a restored demo ride.
  */
 function connectOnLaunch() {
   if (dead) return;
@@ -3183,7 +3188,7 @@ function connectOnLaunch() {
     return;
   }
   if (sim) {
-    // the demo already runs (onboarding "Try a demo ride", a restored demo ride)
+    // the demo already runs (a restored demo ride)
   } else if (rideActive()) {
     reconnectKnownBike();
   } else if (flags.demo) {
@@ -3595,10 +3600,10 @@ function downloadTcx(ride, streams) {
   }
 }
 
-// ---- crash recovery and onboarding (CONTRACT_CHANGES §9 steps 4, 8; UX §5.9, §5.11) --------------------------------
+// ---- crash recovery and the first start (CONTRACT_CHANGES §9 steps 4, 8; UX §5.9, §5.11, §7.81) ---------------------
 
 /**
- * Crash recovery, before onboarding (PLAN §3.11): the chain ride → strength (→ a session, 2.4). An unfinished ride
+ * Crash recovery, before the first start (PLAN §3.11): the chain ride → strength (→ a session, 2.4). An unfinished ride
  * (kv 'activeRide') gets today's sheet; else — or once that ride is saved or discarded — an unfinished workout (kv
  * 'activeStrength') gets "Pick up where you left off?". Unusable snapshots go without a word; auto-start waits
  * (reason 'recovery') while a sheet is open.
@@ -3721,18 +3726,30 @@ function fallbackRecovery(snap) {
   });
 }
 
-async function runOnboarding() {
-  if (dead || ctx.settings.onboarded) return;
-  const mod = await loadModule('onboarding');
-  if (typeof mod?.open !== 'function') return;
-  recorder.suppressAutoStart('onboarding', true);
-  try {
-    await mod.open(ctx);
-  } catch (err) {
-    console.error('[app] onboarding failed', err);
-  } finally {
-    recorder.suppressAutoStart('onboarding', false);
+/**
+ * 4.9 (D72): the setup — the first start, and later "Set up my goals" (Settings, Today, the search), never over something
+ * live. @param {{ first?: boolean }} [opts] @returns {Promise<string|null>} how it closed; null: it did not open
+ */
+async function openSetup({ first = false } = {}) {
+  if (dead || (!first && (liveKind() != null || outdoorLive()))) return null;
+  const mod = await loadModule('setup');
+  if (typeof mod?.open !== 'function') {
+    if (!first) dom.toast(t('err.generic'), { kind: 'error' });
+    return null;
   }
+  recorder.suppressAutoStart('setup', true);
+  try {
+    return await mod.open(ctx, { first });
+  } catch (err) {
+    console.error('[app] setup failed', err);
+    return null;
+  } finally {
+    recorder.suppressAutoStart('setup', false);
+  }
+}
+
+async function runFirstStart() {
+  if (!dead && !ctx.settings.onboarded) await openSetup({ first: true });
 }
 
 // ---- records and the resume window (CONTRACT_CHANGES §8.2, §9 step 10) --------------------------------------------
@@ -4078,7 +4095,7 @@ async function onLockLost(err) {
   pendingSwap = null;
   if (mounted) safe(() => mounted.view.unmount?.(), 'view unmount');
   mounted = null;
-  // overlays outside dom.js's stack (onboarding) and toasts go too, so "Use here" is reachable
+  // overlays outside dom.js's stack (the setup) and toasts go too, so "Use here" is reachable
   for (const id of ['overlay-root', 'toast-root']) dom.clear(document.getElementById(id));
   for (const el of [viewEl(), tabsEl()]) if (el) el.inert = false;
   renderWindowState(true);

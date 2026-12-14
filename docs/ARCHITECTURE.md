@@ -87,6 +87,13 @@ js/core/measures.js, body-fat.js  4.7: body measurements, the waists of two logs
                         waist, the weight, the height and the age (pure, §10 D70, docs/health/measures.md)
 js/ui/measures-sheets.js, tape-figure.js  4.7: the sheet that takes the measurements, with the figure rig's person who shows
                         where the tape goes; body fat in words for every page (§10 D70)
+js/core/setup.js, setup-week.js, setup-settings.js  4.9: the setup's rules — answers, person, plan, what saving writes; the
+                        training week; what is kept (pure, §10 D72, docs/health/setup.md)
+js/ui/views/setup.js, js/ui/setup-*.js  4.9: its frame, the questions, "Your plan", saving, the AI's week, shared parts and words
+                        (css/setup.css, UX §7.81, §10 D72)
+js/core/ai-week.js      4.9: a training week from an AI: the question's schema, the answer's check (pure, §10 D72)
+js/core/labs.js, js/ui/labs-sheets.js  4.9: blood results: the log's record; their sheet and their place on the Vitamins page
+                        (§10 D72)
 js/core/tracker-calendar.js, js/ui/tracker-reminders.js  4.0: a tracker's reminders as calendar events, one sheet for all;
                         4.1: in the Android app the switch for its own comes first
 js/ui/phone-reminders.js  4.1: the trackers' reminders the Android app posts itself: what each says and when (§10 D64);
@@ -193,7 +200,7 @@ js/ui/weight-chart.js   the weight page's graph (weight or BMI, trend, goal, hea
                         one place or body fat over time, for the Measurements page (D70)
 js/ui/weight-sheets.js  the weigh-in, goal and date-of-birth sheets and the weight page's unit words (§10 D54)
 js/ui/views/weight.js   the weight page, #/weight, a Progress sub-page; css/weight.css (§10 D54)
-js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27);
+js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, setup (4.9, §10 D72); 1.4: year (#/year, §10 D27);
                         2.0: workouts, workout, train, strength-detail (§10 D36, D38, D39); 2.1: edit (§10 D34)
 js/ui/controls.js       2.1: the form controls — stepper, segments, switch, choices, number field (views/settings.js
                         re-exports them, §10 D39)
@@ -501,7 +508,7 @@ export default {
 5. On start: unfinished `activeRide` → dialog *Resume / Save / Discard*. Previously paired bike
    → try `reconnectKnown` silently.
 6. On finish: save ride + streams, clear `activeRide`, route to `#/ride/<id>?new=1`.
-7. First launch (`!settings.onboarded`) → onboarding overlay.
+7. First launch (`!settings.onboarded`) → the setup over the app (4.9, §10 D72; `ctx.openSetup()` opens it again later).
 8. 2.0: a strength workout runs on the same plumbing — `ctx.strength` ticked beside the recorder, the page's
    visibility told to it (the away rule), `kv 'activeStrength'` snapshots, the recovery chain ride → strength,
    `persistStrength`, `ctx.train` / `ctx.library` / `ctx.activity()` (§10 D35, D36).
@@ -723,8 +730,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   theme change and, with Match phone, on the media query's `change` event. **Styles:** `css/app.css` section 1b (UX
   §2.1.1) — `:root[data-theme="light"]` redefines every colour, elevation and wash token and sets `color-scheme: light`,
   then six rules a token swap cannot say (the toast keeps its dark surface and text, the switch's on thumb is white,
-  the rings' `#g-ring` stops, the landscape goal badge's white check, `data-zone="none"`, the onboarding icon's
-  shadow). Five new tokens name colours that rules
+  the rings' `#g-ring` stops, the landscape goal badge's white check, `data-zone="none"`; the setup icon's shadow is in
+  css/setup.css). Five new tokens name colours that rules
   used to write out — `--c-tint-rgb`, `--g-accent`, `--c-flame` / `--c-flame-soft`, `--c-danger-rgb`, `--e-3-side` —
   with the old values, so the dark theme does not change. Light zone fills sit at luminance .23–.25, so
   `--c-on-zone` (#0A0C10) stays the text on every fill in both themes. Charts read the token colours at every draw;
@@ -1409,7 +1416,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 78 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 79 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
@@ -1434,7 +1441,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   its tests never depend on their answers (UX §5.7, §7.40). **New module boundary (2.1):** `js/ui/controls.js` holds the
   form controls — the number stepper (with a `format` and a `parse` for the m:ss rest and a 0 that reads Off), the
   segmented control, the switch, choice cards, the number field, the debounced save and their pure number helpers, plus
-  `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x names for onboarding.js, diagnostics.js and
+  `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x names for diagnostics.js and
   the tests, and new code imports them from controls.js. The editor's route `#/edit/<id>` (no tab, the bar hidden, Back
   to its workout page) is in place since the scaffold; the editor itself is D34's.
 - **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
@@ -1839,9 +1846,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `?ai=mock` answers without a key (dev/ai-mock.js, not in the released app's list). docs/health/coach.md: every
   decision, the terms and prices read, what is not checked yet.
 - **D63 The bike is one machine among others (4.0.1).** The rider: the app began as a bike's, its scope is bigger now.
-  Two things follow. **The first start** (js/ui/views/onboarding.js, UX §5.9) asks nothing about a bike: no demo ride, no
-  Connect bike, no "I don't have an exercise bike" (every kind is on, Settings switches it off), no FTP; `profilePatch()`
-  leaves a stored FTP alone. **Machines is one category** (js/ui/machine-tabs.js, UX §7.73): the two pages stay two routes
+  Two things follow. **The first start** (UX §5.9; a longer one since 4.9, D72) asks nothing about a bike: no demo ride, no
+  Connect bike, no "I don't have an exercise bike" (every kind is on, Settings switches it off), no FTP; a
+  stored one is left alone. **Machines is one category** (js/ui/machine-tabs.js, UX §7.73): the two pages stay two routes
   and two views — `#/ride` with everything a ride needs, `#/machine` —, because links, the router's pins, plans and
   sessions name them; what the rider sees as one is the tile, the title, the row, the Activities switch and Progress's
   filter. `machinesOf(settings)` is the list, `machinesPlace(settings)` where the tile goes, `machineTabs()` the row (it
@@ -2114,6 +2121,55 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   number is what stays in the mind.
   **In the search** (D69) the tape and the waist lead here, no longer to Weight; the words for body fat stand in `ADULT_WORDS`.
   A part of the body alone ("chest", "arm") keeps its exercises first: that is what is asked for more often.
+- **D72 The setup: from a few answers to a plan that is ready (4.9).** The rider: "most of the information/goals must be asked for
+  new users … after the first screens, all the goals and setting should be ready to go". The user's view, the review of the old
+  first start, the table of every goal and the question that fills it, the rules and their sources: docs/health/setup.md; the
+  screens: UX §7.81.
+  **Answers → person → plan → changes, all pure** (js/core/setup.js). `cleanAnswers()` is the only shape of the answers,
+  `personFrom()` works out what they mean (age, level, limits, what is missing), `makePlan()` gives a row for everything that
+  would be set, each with `now`, `next`, `on` and a reason, and `setupChanges()` says what saving writes. The pages only show
+  the rows. *Why*: the last screen is always worked out anew from the answers, so going back and changing one can never leave an
+  old value behind, and a made-up person is a test of three lines. What is only suggested is therefore no answer: `target` has null
+  for a goal weight or a pace that nobody tapped, and `targetOf()` fills it in, for its page and for the plan alike. The page comes
+  after "Your day", because the pace needs to know how much somebody moves (`paceEats()`).
+  **The week** (js/core/setup-week.js) comes from tables: a mix per main goal and number of days, two whole-body workouts whose
+  slots take the first exercise allowed, outdoor workouts in steps. What hurts, pregnancy, a gentle plan, age and equipment only
+  shorten the lists. `ROUNDS_MAX` caps rounds and sets by level (3 · 4 · 5, two in a gentle plan and for a beginner's first two
+  weeks), an AI's workouts included; `strengthWorkout()` fills the time left with more exercises. The result is what the app has
+  anyway: own workouts, outdoor workouts and a plan in My plans (js/core/my-plans.js), each through its own check; a workout that is
+  there already is used again. *Else*: a kind of "program" of its own, which would need its own editor, its own Up next and its own
+  sync.
+  **Saving** (js/ui/setup-save.js): the library first, in one update that is taken whole or not at all; then all settings in one
+  save; then the logs, each on its own; then the reminders. If the settings cannot be saved the library goes back. An update that
+  fills a list of the library to its end changes nothing and the plan says so.
+  **What is kept**: `settings.health.setup` (js/core/setup-settings.js; D59's one value per tracker, so synced and in the
+  backup) has what no other setting has — the goals in their order, how often, how well known, days, minutes, likes, work, sleep,
+  diet, the plan it made (null once a new one was turned down), the weekly goal it worked out (`weekly`, null while the rider's own
+  stands), and two yes or no: `gentle`, and `leftOut`, that exercises were left out. Never why, nor which. The draft is the kv
+  record `setup`: no sync, no backup; a first start goes on with it for ever, one begun again for 24 hours.
+  **The frame** (js/ui/views/setup.js) lies over the app like the old first start and loads only when it is needed: at launch
+  for somebody who has not been through it, else on the tap. Back is the browser's: `createStepGuard()` (js/ui/back-guard.js)
+  keeps as many entries in the history as there are questions behind. *Why not one entry*: Chrome takes an entry that a page adds
+  without a tap for a trap and skips it, so the second Back in a row would leave the app; and the Android app knows nothing but
+  the history. The router leaves these entries alone through a reload (`startRouter()`).
+  **Who is new**: `settings.onboarded`, as before. It is synced, so a sign-in on the first screen closes the setup by itself when
+  the account's copy comes. "Look around first" sets it too, with the basics (`saveBasics()`), so that D60 holds from the start.
+  **Existing users** are never asked by themselves: a row in Settings › Goals, the search, one card on Today until it is closed.
+  Their row starts off where it would replace something of their own (a weekly goal, active plans, a goal weight); it starts on
+  where it protects (no deficit and no fasting in a gentle plan). A weekly goal that still equals `weekly` is the setup's own: it
+  goes along with a new week.
+  **The second time** `startAnswers()` gives the answers anew from what the app knows, and `weekChanged()` compares with them: the same,
+  and the setup's own plan is active → the week row has `stays` and is off. `leftOut` without an answer to the care question makes the
+  person `unsure`: no new week by itself, `weekQuestion()` gives null, the card asks. *Why not keep the places that hurt*: they are
+  health data in the cloud copy and in every backup for a question of two taps. `planSpares()` checks the running plan against what is
+  said now, so a week that strains it does not go on unseen.
+  **The AI's week** is one more job behind D62's door (`ctx.ai.week`): `weekQuestion()` makes the lines that are shown and sent,
+  js/core/ai-week.js the schema and the check. Only its accepted answer goes into the answers, raw, and is checked again at every
+  change, so a day or a limit changed later holds for it too.
+  **Blood results** are a tenth log, `labs` (js/core/labs.js; D59), shown on the Vitamins page. Nothing else reads it: no summary
+  for the AI, no link, no picture. tests/setup-4-9.test.mjs holds that.
+  **New in the trackers**: `settings.health.food.goalOff`, no calorie goal (`dayGoal().off`).
+  *Not done*: reading a report from a photo; machines in a plan, which plans cannot hold yet.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2341,6 +2397,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | A film of an exercise (4.4) | on a phone two buttons: film now, or choose a video | the same (1.7.0) | a file field on both, as for a photo (§11.3). The app's camera fills a file in the app's own folder, deleted as soon as the page is done with it (app.filmDone); Chrome's may leave the video in the gallery, and the page says so. An app before 1.7.0 has the button that chooses. Following the body, the figure and the words are the page's own on both (D67) |
+| The setup, blood results (4.9) | yes | same | the page's own on both sides (D72). Its reminders go the way of each side: the app posts them and asks once for the permission, Chrome gets one calendar file at the end. Back goes one question back on both: the questions are entries in the history, the only thing the app's Back knows |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |

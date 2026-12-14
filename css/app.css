@@ -2,7 +2,7 @@
    every component of §4, HTML-drawn charts (§10) and the live-ride portrait / landscape templates (§5.2). Plain CSS,
    no build step.
    State lives in .is-* classes and ARIA; JS sets only --p, --pos, --h (plus --num-scale on <html>, fitNumber's font-size).
-   Overlays (.scrim, .sheet, .dialog, .toast, .onb) animate in on insertion; add .is-closing to animate them
+   Overlays (.scrim, .sheet, .dialog, .toast, the setup) animate in on insertion; add .is-closing to animate them
    out and remove the node on 'animationend'. Reference page: dev/kitchen-sink.html.
    2.x: each feature has its own stylesheet (css/workouts.css, player.css, figure.css, strength-log.css …; merge
    rule 3), linked from index.html after this one; only the scaffold edits this file (tokens, the tab bar). */
@@ -94,7 +94,7 @@
   --fs-clock-l: 32px;                    /* moving time inside the landscape ring; also landscape distance */
   --fs-stat: 22px;                       /* All numbers values, paused "so far", summary stats           */
   --fs-big3: 29px;                       /* summary headline trio                                        */
-  --fs-display: 28px;                    /* celebration headline, onboarding titles                      */
+  --fs-display: 28px;                    /* celebration headline, the setup's titles                     */
   --fs-h1: 30px;                         /* page titles                                                  */
   --fs-h2: 22px; --fs-h3: 18px; --fs-body: 16px; --fs-sm: 14px; --fs-xs: 12px; --fs-2xs: 11px;
   --fw-regular: 400; --fw-medium: 600; --fw-bold: 700; --fw-heavy: 800;
@@ -136,7 +136,7 @@
   --rhead-h: 62px; --page-head-h: 64px; --topbar-h: 56px; --tabbar-h: 64px; --rail-w: 80px; --pager-h: 28px;
 
   /* ── Layers ───────────────────────────────────────────────────────────── */
-  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 60;
+  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 28;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -272,8 +272,6 @@ body { font: var(--fw-regular) var(--fs-body)/var(--lh-body) var(--font); -webki
 }
 /* "No zone" (the PAUSED pill, a .ztag without zone) tints with the light surface-3. */
 :root[data-theme="light"] [data-zone="none"] { --zone-rgb: 225 229 235; }
-/* The onboarding app icon floats on a lighter shadow. */
-:root[data-theme="light"] .onb__icon { box-shadow: 0 10px 28px rgb(17 20 27 / .18); }
 
 /* ==========================================================================================================
    1c. ZONE COLOURS (1.5) — UX_SPEC §7.35, pasted verbatim (do not edit here; change the spec first)
@@ -739,12 +737,12 @@ html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom:
          -webkit-mask-image: linear-gradient(to right, #000 calc(100% - max(var(--bleed), var(--chips-fade))), transparent);
          mask-image: linear-gradient(to right, #000 calc(100% - max(var(--bleed), var(--chips-fade))), transparent); }
 .chips::-webkit-scrollbar { display: none; }
-:is(.card, .list, .sheet__body, .onb__step) .chips { --bleed: 16px; }
+:is(.card, .list, .sheet__body) .chips { --bleed: 16px; }
 @supports (animation-timeline: scroll()) {
-  :is(.card, .list, .sheet__body, .onb__step) .chips { animation: chips-fade linear both; animation-timeline: scroll(self inline); }
+  :is(.card, .list, .sheet__body) .chips { animation: chips-fade linear both; animation-timeline: scroll(self inline); }
 }
 @keyframes chips-fade { 0%, 90% { --chips-fade: 40px; } 100% { --chips-fade: 0px; } }
-/* A short set of choices that must all stay visible (onboarding weekly goal): wrap instead of scrolling. */
+/* A short set of choices that must all stay visible (a weekly goal): wrap instead of scrolling. */
 .chips--wrap { flex-wrap: wrap; overflow: visible; margin-right: 0; padding-right: 0; -webkit-mask-image: none; mask-image: none; }
 .chip { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
         height: var(--chip-h); padding: 0 14px; border-radius: var(--r-2); background: var(--c-surface-2); border: 1px solid var(--c-line);
@@ -883,7 +881,7 @@ textarea.input { min-height: 96px; padding: 12px 14px; line-height: var(--lh-bod
 .range:focus-visible { outline: none; }
 .range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-brand); }
 
-/* Number stepper (forms, onboarding): − · value button · + */
+/* Number stepper (forms, the setup): − · value button · + */
 .num-stepper { display: grid; grid-template-columns: 56px minmax(0, 1fr) 56px; align-items: center; gap: 12px; }
 .num-stepper__btn { display: grid; place-items: center; width: 56px; height: 56px; border-radius: var(--r-3); background: var(--c-surface-3);
                     color: var(--c-text-1); transition: transform var(--t-fast) var(--ease); }
@@ -1824,7 +1822,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .chart__empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; font-size: var(--fs-sm); text-align: center; color: var(--c-text-3); }
 
 /* ==========================================================================================================
-   13. SCREEN BLOCKS (§4.10): home, summary / detail, history, progress, onboarding, diagnostics, empty states
+   13. SCREEN BLOCKS (§4.10): home, summary / detail, history, progress, diagnostics, empty states
    ========================================================================================================== */
 /* Home (#/ride idle) — the bike card sits at the bottom, just above the tab bar. */
 .home { min-height: 100%; }
@@ -2172,33 +2170,6 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .year__totals .stat__val .tag { margin-left: 6px; }
 .chart[data-chart="months"] .chart__canvas, .chart__canvas[data-chart="months"] { height: 160px; }
 
-/* Onboarding overlay */
-.onb { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
-       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-       animation: fade-in var(--t-base) var(--ease-out) both; }
-.onb.is-closing { animation: fade-out var(--t-base) var(--ease-in) both; }
-.onb__top { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; max-width: 560px; min-height: 56px;
-            margin-inline: auto; padding: 4px 12px 4px 20px; }
-.onb__dots { display: flex; align-items: center; gap: 6px; }
-.onb__dot { width: 8px; height: 8px; border-radius: var(--r-pill); background: var(--c-outline); transition: width var(--t-base) var(--ease); }
-.onb__dot:is(.is-current, [aria-current="step"], [aria-current="true"]) { width: 24px; background: var(--c-text-1); }
-.onb__step { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 560px;
-             margin-inline: auto; padding: 8px 20px 24px; }
-.onb__step > * { flex-shrink: 0; }   /* a short (landscape) screen scrolls the step instead of squashing its chip rows */
-/* Scroll cue: content still below fades out over the 24 px bottom padding; at the end nothing is faded (ux-19). */
-.onb__step:not(:has(> .onb__actions)) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent);
-                                        mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
-.onb__icon { width: 96px; height: 96px; margin-top: 16px; border-radius: 24px; box-shadow: 0 10px 28px rgb(0 0 0 / .45); }
-.onb__title { font-size: var(--fs-display); font-weight: var(--fw-heavy); line-height: 1.15; letter-spacing: var(--ls-title); }
-.onb__title:focus { outline: none; }   /* focused by script for screen readers (tabindex -1), never a ring */
-.onb__lead { margin-top: -12px; font-size: var(--fs-body); line-height: 1.45; color: var(--c-text-2); }
-.onb__points { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 0; padding: 0; list-style: none; }
-.onb__point { display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.4; }
-.onb__point .ic { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--c-surface-2); color: var(--c-brand); }
-.onb__actions { position: sticky; bottom: 0; flex: none; display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 560px;
-                margin-inline: auto; padding: 12px 20px 20px; background: linear-gradient(to bottom, rgb(10 12 16 / 0), var(--c-bg) 16px); }
-.onb__step > .onb__actions { margin-top: auto; padding-inline: 0; }
-
 /* Diagnostics */
 .diag__kv { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: var(--fs-sm); line-height: 1.35; }
 .diag__kv > :nth-child(odd) { color: var(--c-text-2); }
@@ -2348,15 +2319,6 @@ button.cal__day:active::before { filter: brightness(1.06); }
   :is(.sheet__head, .sheet__body, .sheet__actions) { padding-right: 16px; }
   .knob { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .knob__btn { height: 52px; }
-  /* Onboarding: two columns — the step scrolls on the left with the whole height (smaller icon), its actions sit on
-     the right, so the three promises and the install card are not hidden under the actions (ux-19). */
-  .onb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 36%); grid-template-rows: auto minmax(0, 1fr); }
-  .onb__top { grid-column: 1 / -1; min-height: 44px; max-width: none; }
-  .onb__step { grid-column: 1; grid-row: 2; gap: 16px; padding-top: 4px; }
-  .onb__icon { width: 64px; height: 64px; margin-top: 0; border-radius: 16px; }
-  .onb__actions { grid-column: 2; grid-row: 2; align-self: end; position: static; max-width: none; gap: 10px;
-                  padding: 8px 20px 16px 4px; background: none; }
-  .onb__actions > .btn { min-width: 0; min-height: 52px; }
   /* Summary: the resume link and Done share one row (Done at 52 px, a short fade), so the summary keeps the height (ux-9) */
   .sticky-cta { flex-direction: row; align-items: center; gap: 12px; padding-top: 16px;
                 background: linear-gradient(to bottom, rgb(10 12 16 / 0), var(--c-bg) 16px); }

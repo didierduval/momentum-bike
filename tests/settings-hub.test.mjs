@@ -66,14 +66,14 @@ test('eleven pages in the hub\'s order, each with its key, icon (in the sprite) 
 });
 
 // PLAN §5's table less Rest between exercises, which changed nothing (2.1 fix C-settings)
-test('at most 11 rows a page, 78 in all, no row twice (4 · 8 · 3 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5)', () => {
-  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 3, 10, 9, 8, 3, 11, 11, 6, 5]);
+test('at most 11 rows a page, 79 in all, no row twice (4 · 8 · 4 · 10 · 9 · 8 · 3 · 11 · 11 · 6 · 5)', () => {
+  assert.deepEqual(S.PAGE_KEYS.map((p) => S.pageRows(p).length), [4, 8, 4, 10, 9, 8, 3, 11, 11, 6, 5]);
   const all = S.PAGE_KEYS.flatMap((p) => S.pageRows(p));
-  assert.equal(all.length, 78);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
+  assert.equal(all.length, 79);   // the Android app's General › Health Connect (§11.7); 2.2: General › Language; 2.3.1: I use an exercise bike, What's new; 2.10.2 Share;
   // 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and + buttons;
   // 3.7 Appearance › Accent colour; 3.10 the Account page (Sign in, Sync, Sign out, Delete account); 3.15 (D58) Bike
   // rides › Floating numbers, General › Notification numbers and the app's Home-screen widget; 4.3 (D66) the app's
-  // General › Also share
+  // General › Also share; 4.9 (D72) Goals › Set up my goals
   assert.equal(new Set(all).size, all.length, 'a row lives on one page, once');
   for (const p of S.PAGE_KEYS) assert.ok(S.pageRows(p).length <= S.MAX_PAGE_ROWS, p);
   assert.equal(S.MAX_PAGE_ROWS, 11);
@@ -97,12 +97,13 @@ test('every row of 1.5 is on exactly one page, except My workouts and Training p
   const added = placed.filter((id) => !rows15.includes(id));
   assert.deepEqual(added.sort(), [...NEW_IN_2_1, 'language', 'useBike', 'releases', 'shareApp', 'alertHr', 'activities',
     'switchSec', 'adjustSec', 'accent', 'account', 'syncNow', 'signOut', 'deleteAccount', 'health', 'float', 'notices',
-    'widget', 'healthMore'].sort(),
+    'widget', 'healthMore', 'setup'].sort(),
     '2.1 adds Height, Strength days, Pedalling beat, the Strength page; 2.2 the Language row; 2.3.1 two rows; 2.10.2 one; '
     + '2.11.0 one; 3.2 one (General › Activities); 3.4 one (Strength › Switch sides); 3.6 one (− and + buttons); '
     + '3.7 one (Appearance › Accent colour); 3.10 four (the Account page); the Android app one (General › Health Connect); '
-    + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share)');
-  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 18);
+    + '3.15 three (Floating numbers, Notification numbers, the app\'s Home-screen widget); 4.3 one (the app\'s Also share); '
+    + '4.9 one (Goals › Set up my goals)');
+  assert.equal(placed.length, 52 - MOVED_TO_WORKOUTS.length + NEW_IN_2_1.length + 19);
 });
 
 test('a row lives on the page of the activity it is about (PLAN §5)', () => {
@@ -324,8 +325,7 @@ test('controls.js holds the form controls; views/settings.js re-exports the 13 u
   assert.doesNotMatch(src, /S0 STUB/);
   assert.doesNotMatch(SRC, /^export function (numStepper|segControl|switchControl|choiceGroup|numberField)\b/m,
     'the code lives in one place');
-  // onboarding and diagnostics keep their imports from the view
-  assert.match(read('js/ui/views/onboarding.js'), /\} from '\.\/settings\.js';/);
+  // diagnostics keeps its import from the view
   assert.match(read('js/ui/views/diagnostics.js'), /import \{ switchControl, downloadText, formatBytes \} from '\.\/settings\.js';/);
 });
 
@@ -764,7 +764,7 @@ test('view: the conditional rows — Strength days by the injected rule, Speak e
       const m = await mount({ section: 'goals' }, { records: [{ kind: 'strength', startedAt: 1 }],
         deps: { strengthGoalShown: () => answer } });
       assert.equal(!rowById(m, 'strengthDays').hidden, answer, `rule says ${answer}`);
-      assert.equal(m.rows().length, answer ? 3 : 2);
+      assert.equal(m.rows().length, answer ? 4 : 3);
       m.unmount();
     }
     const off = await mount({ section: 'goals' }, { settings: { goals: { strengthDays: 0 } },

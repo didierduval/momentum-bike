@@ -135,10 +135,10 @@ test('power warning copy (UX §9)', () => {
   assert.equal(t('set.power.bikeWarn'), copy);
 });
 
-test('CSS: landscape paused sheet puts the knob row first; quiet onboarding title focus; narrow History rows wrap', () => {
+test('CSS: landscape paused sheet puts the knob row first; quiet title focus in the setup; narrow History rows wrap', () => {
   const css = read('css/app.css');
   assert.match(css, /@media \(orientation: landscape\) and \(max-height: 520px\) \{\n {2}\.sheet--pause \.pause__level \{ order: 1; \}\n {2}\.sheet--pause :is\(\.sofar, \.goalbar, \.pause__nudge, \.pause__still, \.pause__hint\) \{ order: 2; \}/);
-  assert.match(css, /\.onb__title:focus \{ outline: none; \}/);
+  assert.match(read('css/setup.css'), /\.setup__title:focus \{ outline: none; \}/);
   assert.match(css, /\.ride-row \{ container-type: inline-size; \}\n@container \(max-width: 340px\) \{\n {2}\.ride-row__meta \{ white-space: normal; text-overflow: clip; \}/);
 });
 

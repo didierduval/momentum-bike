@@ -99,6 +99,7 @@ export const TRACKER_SETTINGS = Object.freeze([
   { id: 'fastingPlan', of: 'fasting', label: 'fast.settings', icon: 'calendar', href: '#/fasting?open=settings' },
   { id: 'suppSettings', of: 'supplements', label: 'supp.set.title', icon: 'settings', href: '#/supplements?open=settings' },
   { id: 'suppRemind', of: 'supplements', label: 'supp.remind.title', icon: 'clock', href: '#/supplements?open=reminders' },
+  { id: 'labs', of: 'supplements', label: 'labs.title', icon: 'drop', href: '#/supplements?open=labs', adult: true },
   { id: 'weightGoal', of: 'weight', label: 'wgt.goal.title', icon: 'target', href: '#/weight?open=goal' },
   { id: 'weightRemind', of: 'weight', label: 'wgt.remind.title', icon: 'clock', href: '#/weight?open=reminder' },
   { id: 'heightRemind', of: 'height', label: 'height.remind.title', icon: 'clock', href: '#/height?open=reminder' },

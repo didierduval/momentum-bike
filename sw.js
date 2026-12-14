@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.7.0';
+const VERSION = '4.9.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -43,6 +43,7 @@ const PRECACHE = [
   './css/height.css',
   './css/coach.css',
   './css/search.css',              // 4.6 the search (D69)
+  './css/setup.css',               // 4.9 the setup (D72)
   './js/app.js',
   './js/core/calendar.js',
   './js/core/challenge.js',
@@ -156,7 +157,6 @@ const PRECACHE = [
   './js/ui/views/progress.js',
   './js/ui/views/settings.js',
   './js/ui/views/diagnostics.js',
-  './js/ui/views/onboarding.js',
   './js/ui/views/badges.js',
   // 2.0 First home workouts (PLAN §3.13): the dictionary, the counting policy, the strength model and engine, the
   // figures, the player, the Workouts tab and the log screens (dev/pseudo-locale.js is dev-only, never cached)
@@ -348,6 +348,20 @@ const PRECACHE = [
   './js/ui/supplements-words.js',
   './js/ui/tiles/supplements-tile.js',
   './js/ui/views/supplements.js',
+  // 4.9 the setup (D72) and blood results
+  './js/core/setup.js',
+  './js/core/setup-week.js',
+  './js/core/setup-settings.js',
+  './js/core/ai-week.js',
+  './js/core/labs.js',
+  './js/ui/views/setup.js',
+  './js/ui/setup-steps.js',
+  './js/ui/setup-plan.js',
+  './js/ui/setup-parts.js',
+  './js/ui/setup-words.js',
+  './js/ui/setup-ai.js',
+  './js/ui/setup-save.js',
+  './js/ui/labs-sheets.js',
   // 4.7 measures
   './js/core/measures.js',
   './js/core/body-fat.js',

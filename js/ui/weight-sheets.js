@@ -7,7 +7,7 @@ import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DASH, MINUS, decimal, fmtDate, isNum, kgToLb, lbToKg } from '../core/format.js';
 import { LIMITS, OPTIONS, ageOn, parseIsoDate } from '../core/settings.js';
-import { adultBmi, entryId, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
+import { PACES, adultBmi, entryId, goalStatus, latestWeighIn, withEntry } from '../core/weight.js';
 import { waistsOf } from '../core/measures.js';   // 4.7 (D70): a waist lives in two logs
 import { fieldError, numberField, parseNumberText, segControl, uid } from './controls.js';
 
@@ -161,9 +161,7 @@ export function birthRange(now) {
 }
 
 /** The pace choices of the goal sheet, kg a week: 0.25 · 0.5 · 0.75 · 1 kg, or 0.5 · 1 · 1.5 · 2 lb. */
-export function paceChoices(units) {
-  return imperial(units) ? [0.5, 1, 1.5, 2].map((lb) => lbToKg(lb)) : [0.25, 0.5, 0.75, 1];
-}
+export const paceChoices = (units) => [...PACES[imperial(units) ? 'imperial' : 'metric']];
 
 /** A pace: "0.5 kg a week", "1 lb a week" (whole numbers shown whole). */
 export function paceText(kg, units) {

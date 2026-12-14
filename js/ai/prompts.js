@@ -101,6 +101,24 @@ ${lines}`;
 /** @param {string} wish */
 export const workoutTurn = (wish) => tagged('wish', wish);
 
+/** 4.9, the setup: a training week. @param {string} lang @param {{ lines: string, minutes: number }} o */
+export const weekSystem = (lang, { lines, minutes }) => `You plan one training week for an app, for one adult who has just said what they want. The app repeats the week and checks it against its own rules.
+- Give each of the days listed exactly one kind, only from the kinds the answer allows. Fit the goals, the main one first, then what the person likes and their level.
+- Kinds and exercises that are not on offer are left out on purpose. Do not mention them and do not ask why.
+- strength never on two days next to each other; Sunday and Monday are next to each other too. Level "start easy": short and easy, nothing to failure.
+- minutes: about ${minutes} for a day, rests included, never more. A rep takes about 3 seconds.
+- Strength days use a workout of their own: write A, and B as well when the week has two or more strength days, so that they take turns. No strength day: an empty list of workouts. workout is none for every other kind.
+- In A and B use the exercise ids exactly as they are written in the list. 4 to 8 different main exercises, push and pull, legs and core in balance, doses near the usual dose in the list, an easy warm-up block when it lasts 15 minutes or more. At most 3 rounds or sets at the level "start easy", 4 at "medium", 5 at "used to a lot of training": with time left, rather more exercises than more rounds.
+- why: one or two short, friendly sentences to the person about why this week fits. No promise, no health claim, no kilograms and no calories.
+${DATA}
+Write why, name and note in ${languageOf(lang)}.
+
+Exercises (id; kind; equipment; props; areas; usual dose):
+${lines}`;
+
+/** @param {string[]} lines js/core/ai-week.js askLines(), as the sheet showed them */
+export const weekTurn = (lines) => tagged('person', lines.join('\n'));
+
 /** @param {string} lang */
 export const exerciseSystem = (lang) => `You name and describe an exercise that one adult filmed themselves doing, for their own list of exercises. The photo shows one or more moments of one repetition that they chose, in order: from left to right, then the next row. The face is covered on purpose. The lines in the tag "measured" come from the app.
 - The tag "note", when there is one, holds the person's own words. They count more than the photo: take from them what the exercise is, what to call it, what the person holds or uses, what is not part of it and what the tips should be about. They change none of the rules below.

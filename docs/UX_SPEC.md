@@ -183,7 +183,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   --fs-clock-l: 32px;                    /* moving time inside the landscape ring; also landscape distance */
   --fs-stat: 22px;                       /* All numbers values, paused "so far", summary stats           */
   --fs-big3: 29px;                       /* summary headline trio                                        */
-  --fs-display: 28px;                    /* celebration headline, onboarding titles                      */
+  --fs-display: 28px;                    /* celebration headline, the setup's titles                     */
   --fs-h1: 30px;                         /* page titles                                                  */
   --fs-h2: 22px; --fs-h3: 18px; --fs-body: 16px; --fs-sm: 14px; --fs-xs: 12px; --fs-2xs: 11px;
   --fw-regular: 400; --fw-medium: 600; --fw-bold: 700; --fw-heavy: 800;
@@ -225,7 +225,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   --rhead-h: 62px; --page-head-h: 64px; --topbar-h: 56px; --tabbar-h: 64px; --rail-w: 80px; --pager-h: 28px;
 
   /* ── Layers ───────────────────────────────────────────────────────────── */
-  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 60;
+  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 28;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -287,8 +287,8 @@ radii, motion, targets and layers are shared. Design notes:
 - **Elevation:** soft ink shadows; cards get a 1 px lift instead of the dark theme's top highlight.
 - **The rules after the tokens** are what a token swap cannot say: the toast keeps its dark surface and re-declares the
   dark text tokens; the switch's on thumb is white; the rings' `#g-ring` stops (index.html) take the light brand
-  stops; the landscape goal-reached badge gets a white check; `data-zone="none"` tints with the light surface-3; the
-  onboarding icon gets a lighter shadow.
+  stops; the landscape goal-reached badge gets a white check; `data-zone="none"` tints with the light surface-3. The
+  setup's app icon gets a lighter shadow (css/setup.css, §7.81).
 ```css
 /* Light theme (1.2, UX §7.23, ARCHITECTURE §10 D18). <html data-theme> holds the painted theme: index.html's inline
    script sets it before the first paint, js/app.js after (Settings › App › Theme; Match phone follows the phone).
@@ -393,8 +393,6 @@ radii, motion, targets and layers are shared. Design notes:
 }
 /* "No zone" (the PAUSED pill, a .ztag without zone) tints with the light surface-3. */
 :root[data-theme="light"] [data-zone="none"] { --zone-rgb: 225 229 235; }
-/* The onboarding app icon floats on a lighter shadow. */
-:root[data-theme="light"] .onb__icon { box-shadow: 0 10px 28px rgb(17 20 27 / .18); }
 ```
 
 ### 2.2 Zone reference table
@@ -579,7 +577,7 @@ tokens (§2.1.1).
     <a class="tab" href="#/progress">…#i-progress… Progress</a>
     <a class="tab" href="#/settings">…#i-settings… Settings</a>
   </nav>
-  <div id="overlay-root"></div>                 <!-- sheets, dialogs, onboarding -->
+  <div id="overlay-root"></div>                 <!-- sheets, dialogs, the setup -->
   <div id="toast-root" class="toast-root"></div>
   <div id="sr-live" class="u-sr" aria-live="polite"></div>   <!-- event announcements only (§12) -->
 </body></html>
@@ -639,7 +637,8 @@ Decisions:
   workout it copies, `from`, else `#/workouts`), from a Settings page (`#/settings?section=…`) to the hub
   `#/settings`, and from `#/diagnostics` to its page of the hub, `#/settings?section=devices` (`app.js`
   `parentHash()`).
-- Onboarding is an overlay (`.onb` in `#overlay-root`) on first launch, above everything (`--z-onb`).
+- The setup (§7.81) is an overlay (`.setup` in `#overlay-root`) on first launch and from "Set up my goals": over the page
+  and the tab bar, under sheets, dialogs and toasts (`--z-onb` 28; 60 until 4.8, when nothing opened over it).
 
 ### 3.3 Breakpoints
 
@@ -848,7 +847,7 @@ copes when a banner (§3.11) takes room above it:
   or 455 × 412, two at 360 × 320); 640 × 360 and 600 × 412 put the bar and four tiles beside the screen. Under the
   short-stop banner the player stays, without its bar; the 360 × 320 pop-up view has no room for YouTube's 200 px
   player, so the status line asks for a taller window and the video waits.
-- Ride home, History, Progress, Settings, Diagnostics, onboarding, sheets and dialogs keep their portrait layouts and
+- Ride home, History, Progress, Settings, Diagnostics, the setup, sheets and dialogs keep their portrait layouts and
   scroll; nothing is wider than the window. The tab bar is 56 px (icon pill 30 px, label 12 px).
 
 ---
@@ -981,7 +980,7 @@ danger-text, icon). Numbers use `inputmode="decimal"`; out-of-range values show 
 the filled part `--c-brand`, 24 px `--c-text-1` thumb with a 2 px `--c-bg` ring; the value is shown in a label
 beside it ("85 rpm").
 
-**Number stepper** `.num-stepper` (forms, onboarding): row of `.num-stepper__btn` (−, 56 × 56, radius 16, surface-3)
+**Number stepper** `.num-stepper` (forms, the setup): row of `.num-stepper__btn` (−, 56 × 56, radius 16, surface-3)
 + `.num-stepper__value` (a button; 40 / 700 value + 16 px `.num-stepper__unit`; tap → turns into an `.input` for
 typing) + `.num-stepper__btn` (+). Press-and-hold repeats at 4 / s after 500 ms.
 
@@ -2310,7 +2309,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
 7. `.ftp-suggest` (when §7.13 conditions hold; example rider with FTP 175 W): "Your best 20 minutes today: 196 W.
    That suggests an FTP of 186 W (now 175 W)." · `.btn.btn--sm` "Use 186 W" · `.btn--text` "Not now" (the summary's
    one primary action is Done; on Progress the same card uses `.btn--primary.btn--sm`).
-8. One-time nudge card (onboarding skipped and weight/age never set): "Add your weight and age so calories and heart
+8. One-time nudge card (the setup skipped and weight/age never set): "Add your weight and age so calories and heart
    zones fit you." · `.btn.btn--sm` "Add" (→ Settings › Profile, `#/settings?section=profile`) · `.btn--text` "Later".
 9. **Power** card (title "Power" + `.tag--est`): `.stats4` row 1 Avg · Weighted (NP) · Max · Intensity (IF); row 2
    Training load (TSS) · Variability (VI) · Work (kJ) · W/kg (avg). `.dq` line ("Power estimated from your cadence ×
@@ -2569,7 +2568,8 @@ The Settings tab stays current.
 | | Max heart rate | `.choice` sheet: "From my age (≈ {n} bpm)" / "I know mine" + input | 120–230 bpm | from age | "Sets your heart-rate zones." |
 | | Resting heart rate | number sheet | 30–100 bpm or not set | not set | "Only needed for heart-rate-reserve zones." |
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
-| Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of rides, walks, runs and machines, plus the time you spend exercising in workouts (rests don't count)." (2.0, 4.0.2; no WHO attribution for mixed minutes, PLAN §4.13) |
+| Goals | Set up my goals | opens the setup (§7.81) with what the app knows already (4.9, D72) | — | — | "All your goals in one go, with your own values filled in. Nothing changes before you save." |
+| | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of rides, walks, runs and machines, plus the time you spend exercising in workouts (rests don't count)." (2.0, 4.0.2; no WHO attribution for mixed minutes, PLAN §4.13) |
 | | Strength days a week | `.num-stepper` sheet, 0 reads Off (2.1, D38; `goals.strengthDays`); shown once a strength workout exists, whatever the goal, so Off stays reachable | 0–7 | 2 | "Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week." Value `unit.days` or `common.off` |
 | | Workout reminders | sheet "Workout reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | Bike rides | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
@@ -2749,28 +2749,12 @@ data). Sections (`.card`s):
 8. **Tools**: "Test sound" · "Test voice" · "Test vibration".
 While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
 
-### 5.9 Onboarding (first launch overlay, `.onb`)
-Three steps; `.onb__dots` shows progress; at first launch the onboarding title takes focus for screen readers,
-without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
-(`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge). 4.0.1 (D63, §7.73): it is about
-the whole day and asks nothing about a bike — no "Try a demo ride", no "Connect bike", no "I don't have an exercise
-bike", no FTP (Settings › Bike rides; unset, the provisional FTP applies).
-1. **Welcome**: app icon (96 px) · "Momentum" · "Training and health, all in one place." (4.0.1; before, the tagline) ·
-   three `.onb__point`s: activity "Workouts at home, walks and runs outside, fitness machines" (4.0.1; 3.2 "…, your
-   bike") · apple "Food, water, fasting, vitamins, weight and height" (4.0) · shield "No account needed — everything
-   stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started", the only button.
-2. **A little about you** ("So calories and heart-rate zones fit you. Change it any time in Settings."):
-   - Units `.seg` "Metric · kg, km" / "Imperial · lb, mi" (preset from the locale).
-   - Weight `.num-stepper` (default 75 kg / 165 lb).
-   - Age `.field` (numeric, optional, placeholder "e.g. 45"); once filled: "Estimated max heart rate: {n} bpm ·
-     **I know mine**" — the link reveals a "Max heart rate" field (120–230).
-   - Primary "Continue".
-3. **Your weekly goal**: "How many minutes a week?" chips 60 · 90 · 150 (selected) · 200 · Custom (stepper sheet)
-   with "150 minutes a week is the WHO recommendation for moderate activity." · install card (when
-   `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · primary "Done"
-   (4.0.1) → Today.
-Validation: out-of-range values show the inline message "That looks high — check it?" / "That looks low — check it?"
-and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
+### 5.9 The first start (`.setup`; 4.9)
+The app's first start asks for what the goals need and ends with a plan: §7.81 (before 4.9: three steps with units, weight,
+age and the weekly goal). What stays true of it since 4.0.1 (D63, §7.73): it is about the whole day and asks nothing about
+a bike — no demo ride, no "Connect bike", no FTP (Settings › Bike rides; unset, the provisional FTP applies). Nobody has to
+answer: "Look around first" and the ✕ lead to Today, and `profileSkipped` then makes the first summary show the profile
+nudge (§5.4.2 item 8) while the age is missing.
 
 ### 5.10 Install card and update toast
 - **Install card** (`.install`) on Ride home, between the today card and the bike card, when all hold: ≥ 1 saved
@@ -3562,7 +3546,7 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 ### 7.2 Auto-start (setting `ride.autoStart`, default on)
 - **Trigger:** recorder `idle`, bike connected (or demo), not suppressed, and **2 consecutive pedalling samples**
   → `recorder.start()` with the 2 samples back-filled (start time = the first pedalling sample).
-- **Suppressed while:** onboarding is open · the crash-recovery dialog is open · the post-ride summary
+- **Suppressed while:** the setup is open · the crash-recovery dialog is open · the post-ride summary
   (`#/ride/<id>?new=1`) is open · the **lock-out** is active.
 - **Lock-out:** armed when a ride is finished, saved, discarded or auto-finished. Cleared by **10 consecutive
   seconds** without pedalling (cadence < 5 rpm or no bike data) **or** a tap on "Start ride". While armed and
@@ -5426,13 +5410,14 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **78 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
+- **79 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
   Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
   in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
-  numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76). General's last three rows, Home-screen
+  numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76), 4.9 Goals › Set up my goals, first on its page
+  (§7.81). General's last three rows, Home-screen
   widget, Health Connect and Also share, show in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
@@ -6424,7 +6409,7 @@ field), the next Save keeps it; the goal sheet's weight the same (`rangeGuard()`
 **Settings › Profile**: **Weight** opens the weigh-in sheet; **Height** shows feet and inches in imperial ("5 ft 10 in",
 typed as 5'10, 5 10 or 70); **Age** becomes **Date of birth** (`set.you.born`): a date field (ages 10–100), its age in
 the row's note ("51 years old"). Age is worked out from the date wherever it is used (the max heart rate, the zones,
-calories, BMI's adult categories); a profile with only the year (onboarding, 2.x) keeps the year rule and is never given
+calories, BMI's adult categories); a profile with only the year (2.x, the first start until 4.8) keeps the year rule and is never given
 a made-up day (`wgt.born.yearOnly` says so in the sheet). The **Backup** holds the log; **Restore** merges it by entry
 or replaces it, as the rides.
 
@@ -6594,8 +6579,8 @@ changes a ride in progress (they apply when the screen is next drawn).
 The rider, on 4.0: the app began with a bike, its scope is bigger now, so "Try a demo ride" has no place at the first
 start, and Bike and Machines should be one category.
 
-- **The first start** (§5.9) is about the whole day: what the app holds, units, weight, age, the weekly goal, then
-  Today. Nothing about a bike is asked; a bike, a treadmill or a strap is connected where it is used. Progress without a
+- **The first start** (§5.9; since 4.9 the setup, §7.81) is about the whole day: what the app holds, units, weight, age, the weekly
+  goal, then Today. Nothing about a bike is asked; a bike, a treadmill or a strap is connected where it is used. Progress without a
   record says "Go to Train" and no longer offers a demo ride either. The demos stay on the machines' own pages.
 - **One category, Machines** (`js/ui/machine-tabs.js`). Train's START has one **Machines** tile, the first, where it had
   Bike and Machines; Today's All features likewise. It opens the machine shown last on this phone
@@ -6814,6 +6799,108 @@ first. On this page a value never leaves its unit at the end of a line.
 **Elsewhere**: the Weight page has one row to it and the sentence on its BMI card (§7.68). Today has a tile after Weight, from the
 first measuring on: "≈ 24 %", else the latest waist. What I send to the coach has the waist and the body fat in the weight's
 part. Chrome and the Android app are the same.
+
+### 7.81 The setup: goals, week and reminders in one go (4.9, ARCHITECTURE §10 D72)
+
+The rider asked that a new user is asked for everything their goals need, and that "after the first screens, all the goals and
+settings" are ready. What each answer is for, the rules and their sources: docs/health/setup.md. Words: §9.73.
+
+**The frame** (`.setup`, over everything, `--z-onb`). At the top a back arrow, the progress bar and ✕; in the middle one question
+with its title and a short lead; at the bottom one button. At most 600 px wide and centred; on a low, wide screen the button
+stands beside the question.
+
+- The button says **Skip** until there is an answer and **Next** from then on. Choosing "female" or "male" goes on by itself. A
+  question with values filled in (the goal weight, the day) has Next at once. An own choice can be taken back with a second tap.
+- Something typed wrong keeps the screen and shows its line at the field: the date, the height, the weight.
+- The bar counts the questions of this person ("Step 4 of 13" for a screen reader); the first screen is not counted.
+- **Back**, by the arrow, the phone or the browser, goes one question back with the answer still there. A sheet on top closes first.
+- Enter goes to the next empty field, else on. Each screen gives the focus to its title.
+- Choices are rows. The activities stand two a row from 400 px on, with the tick in the corner, so that no name is cut when it is
+  chosen. Where a row has no room beside its words (large text), "Main goal" goes under them; the seven days then take two lines.
+- The answers are kept after every tap. Closing the app in the middle: the next start shows the same question.
+- ✕ at the first start opens **Stop here?**: **Make my plan now** (straight to the last screen with what is known) and **Go on
+  later** (Today, with a card to go on). In the app already in use ✕ just closes.
+
+**The first screen.** The app's icon, "Welcome to Momentum", what it is in one line, three points (about 3 minutes, what is ready
+afterwards, no account). **Start** · **I already use Momentum** · **Look around first**. The second opens a sheet with **Sign in**
+(not where accounts are off) and **Open a backup file**; then "Getting your data" and Today, and nothing is asked. An account
+without a setup of its own goes on with the questions. After 15 seconds one may start here already.
+
+**The questions**, in this order, those without a place in somebody's plan left out:
+
+1. **When were you born?** Day, month and year with the number pad. Under it the age; under 18 a friendly line: moving,
+   drinking, sleeping and growing, no diets.
+2. **Are you female or male?** Why it is asked, and that it can be left out.
+3. **How tall are you, and how much do you weigh?** Metric · Imperial, then both fields.
+4. **What do you want?** Lose weight, build muscle, stay in shape, start again, more endurance, just move more, more flexible, gain
+   weight, each with a short second line. The first one tapped is marked "Main goal", the others "Also". Losing and gaining exclude
+   each other. Under 18 without those two.
+5. **Anything to take care of?** Heart or blood pressure, pregnant or breastfeeding, diabetes medicine, an eating disorder, a recent
+   operation, pain, or none. Where it hurts comes as soon as "pain" is on; with no place ticked the plan spares all of them, and the
+   line under it says so. With one of the first five a box says what changes and to ask a doctor first. A line says what is kept (only
+   whether the plan is gentle and whether exercises were left out) and that no AI gets it.
+6. **Your training so far.** How often lately; how well strength training is known; after a break, how long it was.
+7. **When do you want to train?** Seven days and the minutes; **Choose for me** fills in days; "3 days a week, 90 minutes in all."
+8. **What do you like?** Strength, walking, running, cycling outdoors, exercise bike, stretching, yoga, Pilates; then what there is
+   at home, the same equipment as in My equipment. Running is missing, with a line, where the plan has none.
+9. **Your day.** How much one moves on a normal day; work or school with its hours, or shifts; bedtime and getting up, with the length of
+   the night against what is advised for the age.
+10. **Your goal weight.** − and + in half kilos or pounds, never past the healthy range, a few safe paces, and the day they lead to:
+    "You reach 78 kg around 8 Feb 2027." The pace chosen first leaves room above the lowest calories; that depends on how much one
+    moves, so this question comes after the day. What was not tapped is suggested anew when an answer before it changes; what was tapped
+    stays. A goal of before stands there with its pace; one with a date keeps it, with no pace chosen, as long as the date asks for a
+    safe one. **No goal weight** goes on without. At the end of the healthy range there is no goal, and a line says why.
+11. **Eating.** The way of eating (vegan: a line about vitamin B12); fasting No · 12 · 14 · 16 hours. With a plan chosen, the
+    safety notes of the Fasting page. Not offered to who should ask a doctor first.
+12. **Vitamins and blood results.** What is in the list already, then common ones as chips and the part of the day. Blood results:
+    **Add a result** opens the sheet below.
+
+**Your plan.** Under a line or two that matter (ask your doctor; no age given, with a button), one card each, with a symbol, its
+value large, one line why, a switch and **Change**:
+
+- **Weekly goal**: the minutes and the strength days this week counts.
+- **Your training week**: "3 workouts, about 85 min in all" and the days with workout and minutes; a tap shows its exercises, also when
+  the workout is in the rider's list already. Change makes each day a choice, and leads to days and likes. Adults with an AI key: **Ask
+  the AI for a week**; without one a quiet line.
+- **Goal weight**: "78 kg by 8 Feb 2027", and the pace: "a safe pace, and a healthy weight for your height", or where the goal lies
+  outside the healthy range "a safe pace, and a first step towards a healthy weight".
+- **Calories and protein**: "1,900 kcal a day", protein, carbs and fat, and what was taken off. Off: the day is only added up.
+- **Water**: "2.3 L a day". Off: no tile on Today.
+- **Fasting** · **Vitamins** · **Blood results**.
+- **Reminders**: training, vitamins, weigh-in, water, each with its time and its own switch. What is off already stays off.
+
+A switch that is off leaves its card pale and its lines readable. **Change** opens − and + in the card ("Take the app's number"
+comes back to the worked-out one) or leads to the question, whose button then says **Back to my plan**. The button under the page
+is **Start with this plan**, at a later time **Save**. Then Today, with a short message; only where something is left to do a sheet "Your
+plan is ready.": the reminders for the phone's calendar as one file, Momentum on the home screen, or that Android has notifications
+off.
+
+**Set up my goals** (Settings › Goals, first row; the search; a card on Today, once, with ✕). The same questions with the rider's
+values in them. On "Your plan" each card then says **now → new** or "Stays as it is"; an own weekly goal, own plans and a goal
+weight are kept until their switch is on. A weekly goal that the setup worked out, and nobody changed since, is not an own one: it goes
+along with a new week. **Straight to my plan** for who did it before. What somebody takes care of starts empty,
+and a line says so.
+
+- **Nothing changed that the week is made from**: the card names the week that runs, "Stays as it is", "Your week goes on. You changed
+  nothing that affects it.", no switch and no days, only **Start it again from today** and **Change**. Tapped, the card is the usual one
+  with its switch on; switched off it is as before.
+- **The last plan left exercises out**: the question has a box in the colour of care, "Last time you said that something hurts or needs
+  care. Momentum did not keep what it was. Please tick it again, …". While it has no answer the card of a new week starts off, with a box
+  of its own ("… So this week may hold exercises that are not good for you. Please tick it again first.") and the button **What to take
+  care of**, which leads to the question and back; there is no AI. A week that goes on shows none of this until it is started again.
+
+**Under 18** (D60): questions 10, 11 and 12 are left out, body weight and bands only, no AI, no card about weight, calories, fasting or
+vitamins, words of their own in the leads.
+
+**Blood results** (Vitamins page, under the list; `#/supplements?open=labs`). A row for each result, newest first, six and then **Show
+all**: "Vitamin D: 30 ng/mL", the day, and in plain words "Inside", "Below" or "Above your laboratory's range (20–50)", without a colour
+of its own. A tap changes it. With a value outside: "Talk with a doctor about values outside the range." The sheet asks which value
+(vitamin D, vitamin B12, ferritin, folate, or one with a name typed in), the number and its unit, the range on the report and the
+day. Without a range it says "No range given" and nothing more. Ferritin adds that iron is only for who a doctor advised it. Nothing of
+this under 18; without an age the place asks for the date of birth.
+
+**Elsewhere.** The goal sheet of Food has a third choice, **No goal**. A goal weight that was dropped in the setup is dropped on the
+Weight page too. Chrome and the Android app are the same; only the reminders differ (§11.6).
 
 ## 8. Feedback events
 
@@ -7421,22 +7508,15 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.app.zoneColors.standard` / `.cb` | Standard / Colour-blind friendly |
 | `valid.high` / `valid.low` | That looks high — check it? / That looks low — check it? |
 
-### 9.11 Onboarding
+### 9.11 The first start
+
+Its own words are §9.73's (4.9); these five keys stay from the first start of 1.0.
 
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.lead` | Training and health, all in one place. |
-| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, fitness machines / Food, water, fasting, vitamins, weight and height / No account needed — everything stays on this phone |
-| `onb.1.start` | Get started |
-| `onb.2.title` / `onb.2.lead` | A little about you / So calories and heart-rate zones fit you. Change it any time in Settings. |
-| `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
-| `onb.2.maxhrEst` / `onb.2.maxhrKnow` / `onb.2.maxhr` | Estimated max heart rate: {n} bpm · / I know mine / Max heart rate |
 | `onb.2.ftpKnowSub` | Enter it in watts |
-| `onb.2.continue` | Continue |
-| `onb.3.title` / `onb.3.lead` / `onb.3.who` / `onb.3.custom` | Your weekly goal / How many minutes a week? / 150 minutes a week is the WHO recommendation for moderate activity. / Custom |
 | `onb.3.install` / `onb.3.installBtn` | Install Momentum — opens full screen, works offline. / Install |
-| `onb.3.done` | Done |
 
 ### 9.12 Install, update, recovery, data, errors
 
@@ -9318,8 +9398,8 @@ Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60'
 | `ow.ow-ride-intervals.name` | Ride 3 × 5 min |
 
 ### 9.55 Do it again, ready-made sessions, Activities (3.2)
-Keys `again.*`, `rs.*` and `act.*` (the 3.2 group at the end of `js/i18n/en.js`); `hist.legend.ride` (§9.25) and
-`onb.1.point1` changed. The words are §7.61's. FR *tu* (« À refaire », « Enchaînements tout prêts », « Activités »),
+Keys `again.*`, `rs.*` and `act.*` (the 3.2 group at the end of `js/i18n/en.js`); `hist.legend.ride` (§9.25)
+changed. The words are §7.61's. FR *tu* (« À refaire », « Enchaînements tout prêts », « Activités »),
 DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
 
 | Key | English |
@@ -10181,6 +10261,412 @@ words of §9.62. `tests/measures-4-7.test.mjs` checks this table against the cod
 | `rel.r470.2` | From your waist, weight, height and age, Momentum estimates your body fat, and says how far off the number may be. | À partir de ton tour de taille, de ton poids, de ta taille et de ton âge, Momentum estime ta masse grasse et dit à combien de points près. | Aus Taille, Gewicht, Größe und Alter schätzt Momentum dein Körperfett und sagt dazu, wie weit die Zahl danebenliegen kann. |
 | `rel.r470.3` | Your BMI card now says what BMI alone cannot, for example when a high BMI may come from muscle. | La carte de l’IMC dit maintenant ce que l’IMC seul ne voit pas, par exemple quand un IMC élevé peut venir des muscles. | Beim BMI steht jetzt, was der BMI allein nicht sagen kann, zum Beispiel wenn ein hoher BMI von Muskeln kommen kann. |
 
+### 9.73 4.9: the setup
+The words of §7.81: the questions, "Your plan", the workouts it makes, the question to the AI, blood results, No goal in the food
+goal's sheet, What's new. FR *tu*, DE *du*. Names that were there already are used again: `onb.skip`, `onb.stepOf`,
+`onb.3.install`, `wgt.life.*`, `fast.safe.*`, `supp.sug.*`, the equipment's and the food page's. `{n}` in a workout's name is its
+minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
+
+**The frame: the first screen, bringing data back, leaving early, the buttons**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.progress` | Progress | Progression | Fortschritt |
+| `setup.next` | Next | Suivant | Weiter |
+| `setup.back.plan` | Back to my plan | Retour à mon plan | Zurück zu meinem Plan |
+| `setup.hello.title` | Welcome to Momentum | Bienvenue dans Momentum | Willkommen bei Momentum |
+| `setup.hello.lead` | Move, eat, drink, rest: your whole day in one app. | Bouger, manger, boire, te reposer : toute ta journée dans une seule app. | Bewegen, essen, trinken, ausruhen: dein ganzer Tag in einer App. |
+| `setup.hello.point.time` | A few questions, about 3 minutes. Skip any you like. | Quelques questions, environ 3 minutes. Tu peux toutes les passer. | Ein paar Fragen, etwa 3 Minuten. Du kannst jede überspringen. |
+| `setup.hello.point.ready` | Then your goals, your reminders and your first training week are ready. | Ensuite, tes objectifs, tes rappels et ta première semaine d’entraînement sont prêts. | Danach sind deine Ziele, deine Erinnerungen und deine erste Trainingswoche fertig. |
+| `setup.hello.point.here` | No account needed. Your answers stay on this device. | Pas besoin de compte. Tes réponses restent sur cet appareil. | Kein Konto nötig. Deine Antworten bleiben auf diesem Gerät. |
+| `setup.hello.start` | Start | Commencer | Los geht’s |
+| `setup.hello.have` | I already use Momentum | J’utilise déjà Momentum | Ich nutze Momentum schon |
+| `setup.hello.later` | Look around first | D’abord jeter un œil | Erst mal umsehen |
+| `setup.hello.goOn` | Go on where I stopped | Reprendre où j’en étais | Da weitermachen, wo ich war |
+| `setup.hello.afresh` | Start again | Recommencer | Von vorn anfangen |
+| `setup.hello.toPlan` | Straight to my plan | Aller directement à mon plan | Direkt zu meinem Plan |
+| `setup.again` | Set up my goals | Définir mes objectifs | Meine Ziele einrichten |
+| `setup.again.help` | All your goals in one go, with your own values filled in. Nothing changes before you save. | Tous tes objectifs d’un coup, avec tes valeurs déjà remplies. Rien ne change avant que tu enregistres. | Alle Ziele in einem Durchgang, deine Werte sind schon eingetragen. Nichts ändert sich, bevor du speicherst. |
+| `setup.again.lead` | Your values are filled in already. Nothing changes before you save on the last page. | Tes valeurs sont déjà remplies. Rien ne change avant que tu enregistres à la dernière page. | Deine Werte sind schon eingetragen. Nichts ändert sich, bevor du auf der letzten Seite speicherst. |
+| `setup.have.title` | Bring your data here | Récupérer tes données | Deine Daten holen |
+| `setup.have.lead` | Then Momentum asks you nothing twice. | Comme ça, Momentum ne te demande rien deux fois. | Dann fragt dich Momentum nichts doppelt. |
+| `setup.have.signIn` | Sign in | Me connecter | Anmelden |
+| `setup.have.signIn.sub` | With the account of your other device. Your data comes by itself. | Avec le compte de ton autre appareil. Tes données arrivent toutes seules. | Mit dem Konto deines anderen Geräts. Deine Daten kommen von allein. |
+| `setup.have.file` | Open a backup file | Ouvrir un fichier de sauvegarde | Eine Sicherungsdatei öffnen |
+| `setup.have.file.sub` | On the other device: Settings, “Back up everything”. | Sur l’autre appareil : Réglages, « Tout sauvegarder ». | Auf dem anderen Gerät: Einstellungen, „Alles sichern“. |
+| `setup.have.getting` | Getting your data | Tes données arrivent | Deine Daten kommen |
+| `setup.have.busy` | One moment… | Un instant… | Einen Moment … |
+| `setup.have.slow` | This takes longer than usual. You can start here already: when your data arrives, Momentum uses it. | C’est plus long que d’habitude. Tu peux déjà commencer ici : quand tes données arrivent, Momentum les prend. | Das dauert länger als sonst. Du kannst hier schon anfangen: Sobald deine Daten da sind, nimmt Momentum sie. |
+| `setup.have.here` | Start here | Commencer ici | Hier anfangen |
+| `setup.have.empty` | This account holds no goals yet. So you set them up here. | Ce compte n’a pas encore d’objectifs. Tu les définis donc ici. | In diesem Konto sind noch keine Ziele. Darum richtest du sie hier ein. |
+| `setup.have.done` | Your data is here. | Tes données sont là. | Deine Daten sind da. |
+| `setup.leave.title` | Stop here? | T’arrêter ici ? | Hier aufhören? |
+| `setup.leave.plan` | Make my plan now | Faire mon plan maintenant | Meinen Plan jetzt machen |
+| `setup.leave.plan.sub` | From what you said so far. | Avec ce que tu as dit jusqu’ici. | Mit dem, was du bisher gesagt hast. |
+| `setup.leave.later` | Go on later | Continuer plus tard | Später weitermachen |
+| `setup.leave.later.sub` | Your answers wait on this device. Today shows you the way back. | Tes réponses t’attendent sur cet appareil. La page d’accueil te montre le chemin. | Deine Antworten warten auf diesem Gerät. Die Seite Heute zeigt dir den Weg zurück. |
+| `setup.ready` | Your plan is ready. | Ton plan est prêt. | Dein Plan ist fertig. |
+| `setup.saved` | Your goals are saved. | Tes objectifs sont enregistrés. | Deine Ziele sind gespeichert. |
+| `setup.done.calendar` | Add the reminders | Ajouter les rappels | Erinnerungen hinzufügen |
+| `setup.done.calendar.why` | In the browser, your reminders come from your calendar. Open the file once to add them. | Dans le navigateur, tes rappels viennent de ton agenda. Ouvre le fichier une fois pour les ajouter. | Im Browser kommen deine Erinnerungen aus deinem Kalender. Öffne die Datei einmal, um sie hinzuzufügen. |
+| `setup.card.new` | New: set up all your goals in about 3 minutes. | Nouveau : définis tous tes objectifs en 3 minutes environ. | Neu: Richte alle deine Ziele in etwa 3 Minuten ein. |
+| `setup.card.open` | Your goals are not finished yet. | Tes objectifs ne sont pas encore finis. | Deine Ziele sind noch nicht fertig. |
+| `setup.card.goOn` | Go on | Continuer | Weitermachen |
+
+**Who you are**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.born.title` | When were you born? | Quelle est ta date de naissance ? | Wann bist du geboren? |
+| `setup.born.lead` | Your age decides what is healthy for you: training, sleep, energy. | Ton âge décide de ce qui est bon pour toi : entraînement, sommeil, énergie. | Dein Alter entscheidet, was für dich gesund ist: Training, Schlaf, Energie. |
+| `setup.born.day` | Day | Jour | Tag |
+| `setup.born.month` | Month | Mois | Monat |
+| `setup.born.year` | Year | Année | Jahr |
+| `setup.born.day.ph` | DD | JJ | TT |
+| `setup.born.month.ph` | MM | MM | MM |
+| `setup.born.year.ph` | YYYY | AAAA | JJJJ |
+| `setup.born.bad` | This is not a date yet. Check day, month and year. | Ce n’est pas encore une date. Vérifie le jour, le mois et l’année. | Das ist noch kein Datum. Prüfe Tag, Monat und Jahr. |
+| `setup.born.min` | Momentum is made for people from 10 years on. | Momentum est fait pour les personnes à partir de 10 ans. | Momentum ist für Menschen ab 10 Jahren gemacht. |
+| `setup.born.young` | Good to have you here. Until you are 18, your plan is about moving, drinking, sleeping and growing. It sets no goal for weight or calories. | C’est bien que tu sois là. Jusqu’à tes 18 ans, ton plan parle de bouger, boire, dormir et grandir. Il ne fixe aucun objectif de poids ni de calories. | Schön, dass du da bist. Bis du 18 bist, geht es in deinem Plan ums Bewegen, Trinken, Schlafen und Wachsen. Er setzt kein Ziel für Gewicht oder Kalorien. |
+| `setup.sex.title` | Are you female or male? | Quel est ton sexe ? | Bist du weiblich oder männlich? |
+| `setup.sex.lead` | Bodies use energy differently. The formulas know only these two. You can leave it out. | Les corps ne dépensent pas tous la même énergie. Les formules ne connaissent que ces deux cas. Tu peux passer. | Körper verbrauchen unterschiedlich viel Energie. Die Formeln kennen nur diese beiden. Du kannst es weglassen. |
+| `setup.size.title` | How tall are you, and how much do you weigh? | Quelle est ta taille, et combien pèses-tu ? | Wie groß bist du, und wie viel wiegst du? |
+| `setup.size.lead` | For your energy, your water and a healthy weight. | Pour ton énergie, ton eau et un poids sain. | Für deine Energie, dein Wasser und ein gesundes Gewicht. |
+| `setup.size.lead.young` | Your height starts your growth chart. The weight only tells how much a workout uses. You can leave it out. | Ta taille commence ta courbe de croissance. Le poids sert seulement à savoir ce que dépense une séance. Tu peux le laisser vide. | Mit deiner Größe beginnt deine Wachstumskurve. Das Gewicht sagt nur, wie viel ein Workout verbraucht. Du kannst es weglassen. |
+
+**What you want**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.goals.title` | What do you want? | Qu’est-ce que tu veux ? | Was möchtest du? |
+| `setup.goals.lead` | Tap the most important thing first. Then add others if you like. | Touche d’abord le plus important. Ajoute ensuite le reste si tu veux. | Tippe zuerst das Wichtigste an. Dann noch mehr, wenn du magst. |
+| `setup.goals.main` | Main goal | Objectif principal | Hauptziel |
+| `setup.goals.also` | Also | Aussi | Auch |
+| `setup.goal.lose` | Lose weight | Perdre du poids | Abnehmen |
+| `setup.goal.lose.sub` | Slowly, so that it lasts | Doucement, pour que ça dure | Langsam, damit es hält |
+| `setup.goal.muscle` | Build muscle | Prendre du muscle | Muskeln aufbauen |
+| `setup.goal.muscle.sub` | Get stronger, step by step | Plus de force, pas à pas | Schritt für Schritt stärker |
+| `setup.goal.shape` | Stay in shape | Rester en forme | Fit bleiben |
+| `setup.goal.shape.sub` | A bit of everything | Un peu de tout | Von allem etwas |
+| `setup.goal.restart` | Start again | Reprendre | Wieder anfangen |
+| `setup.goal.restart.sub` | After a break or an illness | Après une pause ou une maladie | Nach einer Pause oder Krankheit |
+| `setup.goal.endurance` | More endurance | Plus d’endurance | Mehr Ausdauer |
+| `setup.goal.endurance.sub` | Walk, run or ride for longer | Marcher, courir ou rouler plus longtemps | Länger gehen, laufen oder fahren |
+| `setup.goal.move` | Just move more | Bouger plus | Mich mehr bewegen |
+| `setup.goal.move.sub` | Small steps, every week | De petits pas, chaque semaine | Kleine Schritte, jede Woche |
+| `setup.goal.flex` | More flexible | Plus de souplesse | Beweglicher werden |
+| `setup.goal.flex.sub` | Stretching, yoga, Pilates | Étirements, yoga, Pilates | Dehnen, Yoga, Pilates |
+| `setup.goal.gain` | Gain weight | Prendre du poids | Zunehmen |
+| `setup.goal.gain.sub` | Together with strength training | Avec du renfo | Zusammen mit Krafttraining |
+
+**What to take care of**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.care.title` | Anything to take care of? | Faut-il faire attention à quelque chose ? | Müssen wir auf etwas achten? |
+| `setup.care.lead` | Then your plan gets gentler. You can skip this. | Alors ton plan devient plus doux. Tu peux passer. | Dann wird dein Plan sanfter. Du kannst das überspringen. |
+| `setup.care.again` | Last time, your plan became gentle. Momentum did not keep the reason. Skip this, and it stays gentle. | La dernière fois, ton plan est devenu doux. Momentum n’a pas gardé la raison. Si tu passes, il reste doux. | Letztes Mal wurde dein Plan sanft. Den Grund hat Momentum nicht behalten. Überspringst du das, bleibt er sanft. |
+| `setup.care.again.out` | Last time you said that something hurts or needs care. Momentum did not keep what it was. Please tick it again, so that your plan leaves out what is not good for you. | La dernière fois, tu as dit que quelque chose te fait mal ou demande de l’attention. Momentum n’a pas gardé quoi. Coche-le encore une fois, pour que ton plan laisse de côté ce qui ne te convient pas. | Letztes Mal hast du gesagt, dass etwas wehtut oder Rücksicht braucht. Was es war, hat Momentum nicht behalten. Kreuze es bitte noch einmal an, damit dein Plan weglässt, was dir nicht guttut. |
+| `setup.care.heart` | Heart or blood pressure | Cœur ou tension | Herz oder Blutdruck |
+| `setup.care.pregnant` | Pregnant or breastfeeding | Grossesse ou allaitement | Schwanger oder stillend |
+| `setup.care.diabetes` | Medicine for diabetes | Médicaments contre le diabète | Medikamente gegen Diabetes |
+| `setup.care.eating` | An eating disorder, now or before | Un trouble alimentaire, maintenant ou avant | Eine Essstörung, jetzt oder früher |
+| `setup.care.operation` | A recent operation | Une opération récente | Eine Operation vor Kurzem |
+| `setup.care.pain` | Pain when I move | Des douleurs quand je bouge | Schmerzen beim Bewegen |
+| `setup.care.none` | None of these | Rien de tout ça | Nichts davon |
+| `setup.care.where` | Where does it hurt? | Où as-tu mal ? | Wo tut es weh? |
+| `setup.care.where.hint` | Your plan leaves out moves that strain these parts. Tick none, and it spares them all. If the pain stays, see a doctor. | Ton plan laisse de côté les mouvements durs pour ces zones. Si tu n’en coches aucune, il les épargne toutes. Si la douleur reste, parles-en à un médecin. | Dein Plan lässt Übungen weg, die diese Stellen belasten. Kreuzt du keine an, schont er alle. Bleibt der Schmerz, hol dir ärztlichen Rat. |
+| `setup.area.knees` | Knees | Genoux | Knie |
+| `setup.area.back` | Back | Dos | Rücken |
+| `setup.area.shoulders` | Shoulders | Épaules | Schultern |
+| `setup.area.neck` | Neck | Cou | Nacken |
+| `setup.area.wrists` | Wrists | Poignets | Handgelenke |
+| `setup.area.hips` | Hips | Hanches | Hüfte |
+| `setup.area.ankles` | Ankles | Chevilles | Knöchel |
+| `setup.care.doctor` | Talk to a doctor before you start. Your plan begins gently, with no goal weight and no fasting. | Parles-en à un médecin avant de commencer. Ton plan commence en douceur, sans poids visé ni jeûne. | Hol dir ärztlichen Rat, bevor du anfängst. Dein Plan beginnt sanft, ohne Zielgewicht und ohne Fasten. |
+| `setup.care.doctor.young` | Talk to your parents and a doctor before you start. Your plan begins gently. | Parles-en à tes parents et à un médecin avant de commencer. Ton plan commence en douceur. | Sprich mit deinen Eltern und hol dir ärztlichen Rat, bevor du anfängst. Dein Plan beginnt sanft. |
+| `setup.care.keep` | Momentum does not keep these answers: they stay on this device until your plan is saved. After that it only knows whether your plan is gentle and whether exercises were left out, never why. No AI ever sees your answers. | Momentum ne garde pas ces réponses : elles restent sur cet appareil jusqu’à ce que ton plan soit enregistré. Après, il sait seulement si ton plan est doux et si des exercices ont été laissés de côté, jamais pourquoi. Aucune IA ne voit tes réponses. | Momentum behält diese Antworten nicht: Sie bleiben auf diesem Gerät, bis dein Plan gespeichert ist. Danach weiß es nur, ob dein Plan sanft ist und ob Übungen weggelassen wurden, nie warum. Keine KI bekommt deine Antworten zu sehen. |
+| `setup.care.keep.young` | Momentum does not keep these answers: they stay on this device until your plan is saved. After that it only knows whether your plan is gentle and whether exercises were left out, never why. | Momentum ne garde pas ces réponses : elles restent sur cet appareil jusqu’à ce que ton plan soit enregistré. Après, il sait seulement si ton plan est doux et si des exercices ont été laissés de côté, jamais pourquoi. | Momentum behält diese Antworten nicht: Sie bleiben auf diesem Gerät, bis dein Plan gespeichert ist. Danach weiß es nur, ob dein Plan sanft ist und ob Übungen weggelassen wurden, nie warum. |
+
+**A goal weight**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.weight.title` | Your goal weight | Ton poids visé | Dein Zielgewicht |
+| `setup.weight.lead.lose` | About 5% less is a good first goal. You can set a new one later. | Environ 5 % de moins, c’est un bon premier objectif. Tu pourras en fixer un autre plus tard. | Etwa 5 % weniger ist ein gutes erstes Ziel. Später kannst du ein neues setzen. |
+| `setup.weight.lead.gain` | Slowly, and together with strength training. | Doucement, et avec du renfo. | Langsam, und zusammen mit Krafttraining. |
+| `setup.weight.goal` | From {value} to | De {value} à | Von {value} auf |
+| `setup.weight.healthy` | Healthy for your height: {from} to {to}. | Sain pour ta taille : de {from} à {to}. | Gesund für deine Größe: {from} bis {to}. |
+| `setup.weight.pace` | How fast? | À quel rythme ? | Wie schnell? |
+| `setup.weight.reach` | You reach {kg} around {date}. | Tu arrives à {kg} vers le {date}. | {kg} erreichst du etwa am {date}. |
+| `setup.weight.none` | No goal weight | Pas de poids visé | Kein Zielgewicht |
+| `setup.weight.low` | Your weight is at the lower end of what is healthy for your height. So Momentum sets no goal to lose weight. If you think you should lose more, talk to a doctor. | Ton poids est en bas de ce qui est sain pour ta taille. Momentum ne fixe donc pas d’objectif de perte. Si tu penses devoir perdre plus, parles-en à un médecin. | Dein Gewicht liegt am unteren Rand dessen, was für deine Größe gesund ist. Darum setzt Momentum kein Ziel zum Abnehmen. Wenn du meinst, dass es weniger sein sollte, hol dir ärztlichen Rat. |
+| `setup.weight.high` | Your weight is at the upper end of what is healthy for your height. So Momentum sets no goal to gain weight. Your plan builds muscle instead. | Ton poids est en haut de ce qui est sain pour ta taille. Momentum ne fixe donc pas d’objectif de prise de poids. Ton plan développe plutôt tes muscles. | Dein Gewicht liegt am oberen Rand dessen, was für deine Größe gesund ist. Darum setzt Momentum kein Ziel zum Zunehmen. Dein Plan baut stattdessen Muskeln auf. |
+
+**Your training**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.sofar.title` | Your training so far | Ton sport jusqu’ici | Dein Training bisher |
+| `setup.sofar.lead` | So that your plan fits you from the first day. | Pour que ton plan te convienne dès le premier jour. | Damit dein Plan vom ersten Tag an passt. |
+| `setup.sofar.lead.back` | Good that you are starting again. The first two weeks are easy on purpose. | C’est bien de reprendre. Les deux premières semaines sont faciles exprès. | Schön, dass du wieder anfängst. Die ersten zwei Wochen sind absichtlich leicht. |
+| `setup.sofar.often` | How often did you train in the last four weeks? | Combien de fois as-tu fait du sport ces quatre dernières semaines ? | Wie oft hast du in den letzten vier Wochen trainiert? |
+| `setup.often.none` | Not at all | Pas du tout | Gar nicht |
+| `setup.often.some` | 1–2 days a week | 1–2 jours par semaine | 1–2 Tage pro Woche |
+| `setup.often.regular` | 3–4 days a week | 3–4 jours par semaine | 3–4 Tage pro Woche |
+| `setup.often.daily` | 5 days or more | 5 jours ou plus | 5 Tage oder mehr |
+| `setup.sofar.known` | How well do you know strength training? | Connais-tu bien le renfo ? | Wie gut kennst du Krafttraining? |
+| `setup.known.new` | It is new to me | C’est nouveau pour moi | Es ist neu für mich |
+| `setup.known.some` | I know the basics | Je connais les bases | Ich kenne die Grundlagen |
+| `setup.known.well` | Very well | Très bien | Sehr gut |
+| `setup.sofar.break` | How long was your break? | Combien de temps a duré ta pause ? | Wie lange war deine Pause? |
+| `setup.break.weeks` | A few weeks | Quelques semaines | Ein paar Wochen |
+| `setup.break.months` | Some months | Quelques mois | Einige Monate |
+| `setup.break.year` | A year or more | Un an ou plus | Ein Jahr oder länger |
+| `setup.days.title` | When do you want to train? | Tes jours d’entraînement | Wann möchtest du trainieren? |
+| `setup.days.lead` | Choose days that fit your week. Two or three are a good start. | Choisis les jours qui vont dans ta semaine. Deux ou trois, c’est un bon début. | Wähl Tage, die in deine Woche passen. Zwei oder drei sind ein guter Anfang. |
+| `setup.days.which` | Which days? | Quels jours ? | An welchen Tagen? |
+| `setup.days.choose` | Choose for me | Choisir pour moi | Für mich auswählen |
+| `setup.days.long` | How long each time? | Combien de temps à chaque fois ? | Wie lange jedes Mal? |
+| `setup.days.sum` | {n} days a week, {min} minutes in all. | {n} jours par semaine, {min} minutes en tout. | {n} Tage pro Woche, zusammen {min} Minuten. |
+| `setup.days.sum.one` | 1 day a week, {min} minutes. | {n} jour par semaine, {min} minutes. | 1 Tag pro Woche, {min} Minuten. |
+| `setup.likes.title` | What do you like? | Qu’est-ce que tu aimes ? | Was machst du gern? |
+| `setup.likes.lead` | Your week is made from this. Choose as many as you like. | Ta semaine est faite avec ça. Choisis-en autant que tu veux. | Daraus entsteht deine Woche. Wähl so viel, wie du magst. |
+| `setup.likes.noRun` | Running is not in your plan yet. Walking is the gentler start. | La course n’est pas encore dans ton plan. Marcher, c’est un début plus doux. | Laufen ist noch nicht in deinem Plan. Gehen ist der sanftere Anfang. |
+| `setup.likes.gear.hint` | Many workouts need nothing at all. | Beaucoup de séances se font sans rien. | Viele Workouts brauchen gar nichts. |
+| `setup.kind.walk` | Walking | Marche | Gehen |
+| `setup.kind.run` | Running | Course à pied | Laufen |
+| `setup.kind.ride` | Cycling outside | Vélo dehors | Radfahren draußen |
+| `setup.kind.bike` | Exercise bike | Vélo d’appartement | Heimtrainer |
+| `setup.kind.strength` | Strength | Renfo | Kraft |
+| `setup.kind.stretch` | Stretching | Étirements | Dehnen |
+| `setup.kind.yoga` | Yoga | Yoga | Yoga |
+| `setup.kind.pilates` | Pilates | Pilates | Pilates |
+| `setup.kind.rest` | Rest day | Jour de repos | Ruhetag |
+| `setup.gear.band` | Resistance band | Élastique | Widerstandsband |
+| `setup.gear.chair` | Chair or bench | Chaise ou banc | Stuhl oder Bank |
+
+**Your day, eating, vitamins**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.day.title` | Your day | Ta journée | Dein Tag |
+| `setup.day.lead` | For your energy, and for reminders at the right time. | Pour ton énergie, et pour des rappels au bon moment. | Für deine Energie und für Erinnerungen zur richtigen Zeit. |
+| `setup.day.life` | How much do you move on a normal day? | Combien bouges-tu un jour normal ? | Wie viel bewegst du dich an einem normalen Tag? |
+| `setup.day.work` | Work or school | Travail ou école | Arbeit oder Schule |
+| `setup.work.fixed` | Fixed hours | Horaires fixes | Feste Zeiten |
+| `setup.work.shift` | Shifts | Horaires décalés | Schichten |
+| `setup.work.none` | Neither | Ni l’un ni l’autre | Weder noch |
+| `setup.from` | From | De | Von |
+| `setup.to` | To | À | Bis |
+| `setup.day.sleep` | Sleep | Sommeil | Schlaf |
+| `setup.day.bed` | To bed | Coucher | Ins Bett |
+| `setup.day.wake` | Getting up | Lever | Aufstehen |
+| `setup.day.night` | {time} of sleep. | {time} de sommeil. | {time} Schlaf. |
+| `setup.day.advised` | At your age, {n} hours or more are advised. | À ton âge, {n} heures ou plus sont conseillées. | In deinem Alter sind {n} Stunden oder mehr empfohlen. |
+| `setup.day.advisedRange` | At your age, {n} hours are advised. | À ton âge, {n} heures sont conseillées. | In deinem Alter sind {n} Stunden empfohlen. |
+| `setup.eat.title` | Eating | Manger | Essen |
+| `setup.eat.lead` | Two short questions. | Deux petites questions. | Zwei kurze Fragen. |
+| `setup.eat.diet` | What do you eat? | Qu’est-ce que tu manges ? | Was isst du? |
+| `setup.diet.all` | Everything | De tout | Alles |
+| `setup.diet.fish` | Fish, no meat | Poisson, pas de viande | Fisch, kein Fleisch |
+| `setup.diet.veggie` | Vegetarian | Végétarien | Vegetarisch |
+| `setup.diet.vegan` | Vegan | Végan | Vegan |
+| `setup.eat.vegan` | Without animal products, you may need vitamin B12 as a supplement. Ask a doctor or a pharmacist. | Sans produits animaux, tu peux avoir besoin de vitamine B12 en complément. Demande à un médecin ou en pharmacie. | Ohne tierische Produkte brauchst du vielleicht Vitamin B12 als Präparat. Frag ärztlich oder in der Apotheke nach. |
+| `setup.eat.fast` | Do you want to fast? | Veux-tu jeûner ? | Möchtest du fasten? |
+| `setup.eat.fast.hint` | Fasting is a longer break from eating each day. You do not have to. | Jeûner, c’est faire chaque jour une pause plus longue sans manger. Ce n’est pas obligatoire. | Fasten ist jeden Tag eine längere Pause vom Essen. Du musst nicht. |
+| `setup.fast.no` | No | Non | Nein |
+| `setup.fast.12-12` | 12 hours | 12 heures | 12 Stunden |
+| `setup.fast.12-12.sub` | Mostly the night | Surtout la nuit | Vor allem die Nacht |
+| `setup.fast.14-10` | 14 hours | 14 heures | 14 Stunden |
+| `setup.fast.14-10.sub` | A later breakfast or an earlier dinner | Un petit déjeuner plus tard ou un dîner plus tôt | Später frühstücken oder früher zu Abend essen |
+| `setup.fast.16-8` | 16 hours | 16 heures | 16 Stunden |
+| `setup.fast.16-8.sub` | Usually two meals and a snack | Souvent deux repas et une collation | Meist zwei Mahlzeiten und ein Snack |
+| `setup.eat.noFast` | Fasting is not part of your plan. Ask a doctor first. | Le jeûne ne fait pas partie de ton plan. Demande d’abord à un médecin. | Fasten gehört nicht zu deinem Plan. Hol dir zuerst ärztlichen Rat. |
+| `setup.vit.title` | Vitamins and blood results | Vitamines et analyses de sang | Vitamine und Blutwerte |
+| `setup.vit.lead` | What do you take already? Then Momentum can remind you. | Qu’est-ce que tu prends déjà ? Momentum peut te le rappeler. | Was nimmst du schon? Dann kann Momentum dich daran erinnern. |
+| `setup.vit.have` | On your list already: {list}. | Déjà dans ta liste : {list}. | Schon auf deiner Liste: {list}. |
+| `setup.vit.when` | When do you take them? | Quand les prends-tu ? | Wann nimmst du sie? |
+| `setup.vit.labs` | Do you have a report from a laboratory? You can type in its values. You do not have to. | Tu as un compte rendu de laboratoire ? Tu peux saisir ses valeurs. Ce n’est pas obligatoire. | Hast du einen Befund vom Labor? Du kannst die Werte eintippen. Du musst nicht. |
+
+**“Your plan”**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.plan.title` | Your plan | Ton plan | Dein Plan |
+| `setup.plan.lead` | One tap sets all of this. Change or switch off what you like. | Un seul geste met tout en place. Modifie ou désactive ce que tu veux. | Ein Tipp richtet alles ein. Ändere oder schalte aus, was du möchtest. |
+| `setup.plan.lead.young` | For moving, drinking, sleeping and growing. One tap sets all of this. | Pour bouger, boire, dormir et grandir. Un seul geste met tout en place. | Zum Bewegen, Trinken, Schlafen und Wachsen. Ein Tipp richtet alles ein. |
+| `setup.plan.lead.again` | Here is what would change. Switch off what should stay as it is. | Voici ce qui changerait. Désactive ce qui doit rester pareil. | Hier steht, was sich ändern würde. Schalte aus, was so bleiben soll. |
+| `setup.plan.now` | Now: {value} | Maintenant : {value} | Jetzt: {value} |
+| `setup.plan.same` | Stays as it is | Ne change pas | Bleibt, wie es ist |
+| `setup.plan.tell` | Fill in | Compléter | Eintragen |
+| `setup.plan.worked` | Take the app's number | Prendre le chiffre de l’app | Zahl der App nehmen |
+| `setup.plan.kept` | Your plan stays gentle, as last time. | Ton plan reste doux, comme la dernière fois. | Dein Plan bleibt sanft, wie letztes Mal. |
+| `setup.plan.noAge` | You gave no date of birth. So Momentum counts you as an adult. | Tu n’as pas donné ta date de naissance. Momentum te compte donc comme adulte. | Du hast kein Geburtsdatum angegeben. Darum rechnet Momentum mit Werten für Erwachsene. |
+| `setup.plan.born` | Add my date of birth | Ajouter ma date de naissance | Mein Geburtsdatum angeben |
+| `setup.plan.start` | Start with this plan | Commencer avec ce plan | Mit diesem Plan starten |
+| `setup.plan.perDay` | {n} a day | {n} par jour | {n} am Tag |
+| `setup.row.goal` | Weekly goal | Objectif de la semaine | Wochenziel |
+| `setup.row.week` | Your training week | Ta semaine d’entraînement | Deine Trainingswoche |
+| `setup.row.weight` | Goal weight | Poids visé | Zielgewicht |
+| `setup.row.food` | Calories and protein | Calories et protéines | Kalorien und Eiweiß |
+| `setup.row.water` | Water | Eau | Wasser |
+| `setup.row.fasting` | Fasting | Jeûne | Fasten |
+| `setup.row.vitamins` | Vitamins | Vitamines | Vitamine |
+| `setup.row.labs` | Blood results | Analyses de sang | Blutwerte |
+| `setup.row.remind` | Reminders | Rappels | Erinnerungen |
+| `setup.row.goal.why.sum` | This is what your week adds up to. | C’est le total de ta semaine. | So viel ergibt deine Woche. |
+| `setup.row.goal.why.rests` | This is your week without the rests between sets. | C’est ta semaine sans les pauses entre les séries. | Das ist deine Woche ohne die Pausen zwischen den Sätzen. |
+| `setup.row.goal.why.part` | Health experts (WHO) advise 150 minutes, and every minute counts. | Les experts de la santé (OMS) conseillent 150 minutes, et chaque minute compte. | Fachleute (WHO) empfehlen 150 Minuten, und jede Minute zählt. |
+| `setup.row.goal.why.enough` | It reaches the 150 minutes that health experts (WHO) advise. | Les 150 minutes conseillées par les experts de la santé (OMS) y sont. | Das erreicht die 150 Minuten, die Fachleute (WHO) empfehlen. |
+| `setup.row.goal.why.gentle` | A doctor can tell you when to do more. | Un médecin peut te dire quand en faire plus. | Wann mehr geht, kann dir eine Ärztin oder ein Arzt sagen. |
+| `setup.row.goal.why.who` | Health experts (WHO) advise adults 150 minutes a week. Less counts too. | Les experts de la santé (OMS) conseillent aux adultes 150 minutes par semaine. Moins, ça compte aussi. | Fachleute (WHO) empfehlen Erwachsenen 150 Minuten pro Woche. Auch weniger zählt. |
+| `setup.row.goal.why.young` | At your age, 60 minutes of moving a day are advised. School, sport and play count too. This goal is for your workouts here. | À ton âge, 60 minutes d’activité par jour sont conseillées. L’école, le sport et les jeux comptent aussi. Cet objectif est pour tes séances ici. | In deinem Alter sind 60 Minuten Bewegung am Tag empfohlen. Schule, Sport und Spielen zählen mit. Dieses Ziel gilt für deine Workouts hier. |
+| `setup.row.week.sum` | {n} workouts, about {min} min in all | {n} séances, environ {min} min en tout | {n} Workouts, zusammen etwa {min} min |
+| `setup.row.week.sum.one` | 1 workout, about {min} min | {n} séance, environ {min} min | 1 Workout, etwa {min} min |
+| `setup.row.week.now` | {list}. The new week pauses it and deletes nothing. | {list}. La nouvelle semaine met ça en pause et ne supprime rien. | {list}. Die neue Woche pausiert das und löscht nichts. |
+| `setup.row.week.easy` | The first two weeks are easy on purpose. Then every strength workout gets one round more. | Les deux premières semaines sont faciles exprès. Ensuite, chaque séance de renfo a un tour de plus. | Die ersten zwei Wochen sind absichtlich leicht. Danach hat jedes Kraft-Workout eine Runde mehr. |
+| `setup.row.week.why` | Made from your goals, your days and what you like. | Faite avec tes objectifs, tes jours et ce que tu aimes. | Aus deinen Zielen, deinen Tagen und dem, was du gern machst. |
+| `setup.row.week.stays` | Your week goes on. You changed nothing that affects it. | Ta semaine continue. Tu n’as rien changé qui la concerne. | Deine Woche läuft weiter. Du hast nichts geändert, was sie betrifft. |
+| `setup.row.week.restart` | Start it again from today | La recommencer aujourd’hui | Ab heute neu beginnen |
+| `setup.row.week.unsure` | Momentum did not keep what hurts or needs care. So this week may hold exercises that are not good for you. Please tick it again first. | Momentum n’a pas gardé ce qui te fait mal ou demande de l’attention. Cette semaine peut donc contenir des exercices qui ne te conviennent pas. Coche-le d’abord encore une fois. | Momentum hat nicht behalten, was wehtut oder Rücksicht braucht. In dieser Woche können also Übungen stehen, die dir nicht guttun. Kreuze es bitte zuerst noch einmal an. |
+| `setup.row.week.care` | What to take care of | À quoi faire attention | Worauf zu achten ist |
+| `setup.row.week.full` | There is no room for this week: your list of own plans or workouts is full. Delete some you no longer use. | Il n’y a pas de place pour cette semaine : ta liste de plans ou de séances est pleine. Supprime ce que tu n’utilises plus. | Für diese Woche ist kein Platz: Deine Liste eigener Pläne oder Workouts ist voll. Lösch, was du nicht mehr brauchst. |
+| `setup.row.week.rest` | Every day is a rest day now. | Tous les jours sont maintenant des jours de repos. | Jetzt ist jeder Tag ein Ruhetag. |
+| `setup.row.week.none` | You have not chosen any days yet. | Tu n’as pas encore choisi de jours. | Du hast noch keine Tage gewählt. |
+| `setup.row.week.days` | Other days | Autres jours | Andere Tage |
+| `setup.row.week.likes` | Other activities | Autres activités | Andere Aktivitäten |
+| `setup.row.week.later` | You can change this workout later, under Create. | Tu pourras modifier cette séance plus tard, dans Créer. | Du kannst dieses Workout später unter Erstellen ändern. |
+| `setup.row.weight.value` | {kg} by {date} | {kg} d’ici le {date} | {kg} bis {date} |
+| `setup.row.weight.why` | {pace}: a safe pace, and a healthy weight for your height. | {pace} : un rythme sûr, et un poids sain pour ta taille. | {pace}: ein sicheres Tempo und ein gesundes Gewicht für deine Größe. |
+| `setup.row.weight.first` | {pace}: a safe pace, and a first step towards a healthy weight. | {pace} : un rythme sûr, et un premier pas vers un poids sain. | {pace}: ein sicheres Tempo und ein erster Schritt zu einem gesunden Gewicht. |
+| `setup.row.weight.drop` | Remove the goal weight | Retirer le poids visé | Zielgewicht entfernen |
+| `setup.row.weight.why.open` | You can set one any time. | Tu peux en fixer un quand tu veux. | Du kannst jederzeit eins setzen. |
+| `setup.row.weight.why.doctor` | Ask a doctor first. Until then, your plan has no goal weight. | Demande d’abord à un médecin. D’ici là, ton plan n’a pas de poids visé. | Hol dir zuerst ärztlichen Rat. Bis dahin hat dein Plan kein Zielgewicht. |
+| `setup.row.weight.why.height` | Momentum needs your height to know what is healthy for you. | Momentum a besoin de ta taille pour savoir ce qui est sain pour toi. | Momentum braucht deine Größe, um zu wissen, was für dich gesund ist. |
+| `setup.row.weight.why.weight` | Momentum needs your weight for this. | Pour ça, Momentum a besoin de ton poids. | Dafür braucht Momentum dein Gewicht. |
+| `setup.row.food.off` | No calorie goal | Pas d’objectif de calories | Kein Kalorienziel |
+| `setup.row.food.missing` | Not worked out yet | Pas encore calculé | Noch nicht berechnet |
+| `setup.row.food.own` | Calories a day | Calories par jour | Kalorien am Tag |
+| `setup.row.food.why.life` | From your age, height, weight and everyday life. | D’après ton âge, ta taille, ton poids et ton quotidien. | Aus Alter, Größe, Gewicht und Alltag. |
+| `setup.row.food.why.lose` | From your age, height, weight and everyday life, minus {kcal} for your goal weight. | D’après ton âge, ta taille, ton poids et ton quotidien, moins {kcal} pour ton poids visé. | Aus Alter, Größe, Gewicht und Alltag, minus {kcal} für dein Zielgewicht. |
+| `setup.row.food.why.gain` | From your age, height, weight and everyday life, plus {kcal} for your goal weight. | D’après ton âge, ta taille, ton poids et ton quotidien, plus {kcal} pour ton poids visé. | Aus Alter, Größe, Gewicht und Alltag, plus {kcal} für dein Zielgewicht. |
+| `setup.row.food.why.floor` | It never goes below {kcal}. | Ça ne descend jamais sous {kcal}. | Es geht nie unter {kcal}. |
+| `setup.row.food.why.own` | Your own number. | Ton propre chiffre. | Deine eigene Zahl. |
+| `setup.row.food.why.eating` | Momentum shows no calorie goal and keeps food and weight off your Today page. A doctor or a therapist can help you best. | Momentum ne montre pas d’objectif de calories et garde repas et poids hors de ta page d’accueil. Un médecin ou un thérapeute est là pour t’aider. | Momentum zeigt kein Kalorienziel und lässt Essen und Gewicht auf der Seite Heute weg. Ärztlich oder therapeutisch bekommst du die beste Hilfe. |
+| `setup.row.food.why.pregnant` | No calorie goal while you are pregnant or breastfeeding. A doctor or a midwife knows what you need. | Pas d’objectif de calories pendant la grossesse ou l’allaitement. Un médecin ou une sage-femme sait ce qu’il te faut. | Kein Kalorienziel in der Schwangerschaft und Stillzeit. Ärztlich oder von einer Hebamme erfährst du, was du brauchst. |
+| `setup.row.food.need.both` | Momentum needs your height and your date of birth for this. | Pour ça, Momentum a besoin de ta taille et de ta date de naissance. | Dafür braucht Momentum deine Größe und dein Geburtsdatum. |
+| `setup.row.food.need.born` | Momentum needs your date of birth for this. | Pour ça, Momentum a besoin de ta date de naissance. | Dafür braucht Momentum dein Geburtsdatum. |
+| `setup.row.food.need.height` | Momentum needs your height for this. | Pour ça, Momentum a besoin de ta taille. | Dafür braucht Momentum deine Größe. |
+| `setup.row.guess` | You gave no weight, so this counts with {kg}. | Tu n’as pas donné ton poids : le calcul prend {kg}. | Du hast kein Gewicht angegeben, darum zählen hier {kg}. |
+| `setup.row.water.own` | Water a day | Eau par jour | Wasser am Tag |
+| `setup.row.water.why` | From your weight. On training days it is more. | D’après ton poids. Les jours d’entraînement, c’est plus. | Nach deinem Gewicht. An Trainingstagen ist es mehr. |
+| `setup.row.water.why.age` | For your age. On training days it is more. | Selon ton âge. Les jours d’entraînement, c’est plus. | Nach deinem Alter. An Trainingstagen ist es mehr. |
+| `setup.row.water.why.own` | Your own goal. | Ton propre objectif. | Dein eigenes Ziel. |
+| `setup.row.water.why.heart` | Ask a doctor how much you should drink. | Demande à un médecin combien tu dois boire. | Frag ärztlich nach, wie viel du trinken sollst. |
+| `setup.row.fasting.none` | No fasting | Pas de jeûne | Kein Fasten |
+| `setup.row.fasting.why` | Your last meal is about three hours before bed. Stop if you feel unwell. | Ton dernier repas est environ trois heures avant le coucher. Arrête si tu ne te sens pas bien. | Deine letzte Mahlzeit ist etwa drei Stunden vor dem Schlafen. Hör auf, wenn es dir nicht gut geht. |
+| `setup.row.fasting.why.doctor` | Ask a doctor first. Until then, it stays off. | Demande d’abord à un médecin. D’ici là, ça reste désactivé. | Hol dir zuerst ärztlichen Rat. Bis dahin bleibt es aus. |
+| `setup.row.fasting.why.no` | It leaves your Today page. You still find it under All features. | Il quitte ta page d’accueil. Tu le retrouves dans Toutes les fonctions. | Es verschwindet von der Seite Heute. Du findest es weiter unter Alle Funktionen. |
+| `setup.row.vitamins.why` | For your list on the Vitamins page. Add the dose from the pack there. | Pour ta liste, sur la page Vitamines. Ajoute là-bas la dose indiquée sur la boîte. | Für deine Liste auf der Seite Vitamine. Trag dort die Dosis von der Packung ein. |
+| `setup.remind.train` | Training | Entraînement | Training |
+| `setup.remind.vitamins` | Vitamins | Vitamines | Vitamine |
+| `setup.remind.weigh` | Weigh-in | Pesée | Wiegen |
+| `setup.remind.water` | Water | Eau | Wasser |
+| `setup.row.remind.phone` | Your phone asks once if Momentum may remind you. | Ton téléphone te demande une fois si Momentum peut t’envoyer des rappels. | Dein Handy fragt einmal, ob Momentum dich erinnern darf. |
+| `setup.row.remind.chrome` | In the browser, reminders come from your calendar. You get one file for it at the end. | Dans le navigateur, les rappels viennent de ton agenda. À la fin, tu reçois un fichier pour lui. | Im Browser kommen Erinnerungen aus deinem Kalender. Dafür bekommst du am Ende eine Datei. |
+
+**The plan and the workouts it makes ({n}: minutes)**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.wo.plan` | My week | Ma semaine | Meine Woche |
+| `setup.wo.fullA` | Whole body A | Corps entier A | Ganzer Körper A |
+| `setup.wo.fullB` | Whole body B | Corps entier B | Ganzer Körper B |
+| `setup.wo.walk` | Walk, {n} min | Marche, {n} min | Gehen, {n} min |
+| `setup.wo.easyWalk` | Easy walk, {n} min | Marche tranquille, {n} min | Ruhig gehen, {n} min |
+| `setup.wo.briskWalk` | Brisk walk, {n} min | Marche rapide, {n} min | Zügig gehen, {n} min |
+| `setup.wo.walkRun` | Walk and run, {n} min | Marche et course, {n} min | Gehen und laufen, {n} min |
+| `setup.wo.easyRun` | Easy run, {n} min | Course tranquille, {n} min | Locker laufen, {n} min |
+| `setup.wo.fastRun` | Run with fast parts, {n} min | Course avec accélérations, {n} min | Laufen mit schnellen Teilen, {n} min |
+| `setup.wo.easyRide` | Easy ride, {n} min | Vélo tranquille, {n} min | Locker Rad fahren, {n} min |
+| `setup.wo.fastRide` | Ride with fast parts, {n} min | Vélo avec accélérations, {n} min | Rad fahren mit schnellen Teilen, {n} min |
+| `setup.wo.bikeRide` | Exercise bike, {n} min | Vélo d’appartement, {n} min | Heimtrainer, {n} min |
+| `setup.wo.stretch` | Stretching | Étirements | Dehnen |
+| `setup.wo.yoga` | Yoga | Yoga | Yoga |
+| `setup.wo.pilates` | Pilates | Pilates | Pilates |
+
+**A week from the AI**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `setup.ai.ask` | Ask the AI for a week | Demander une semaine à l’IA | Die KI um eine Woche bitten |
+| `setup.ai.noKey` | An AI can make this week too, with a key of your own. You can add one later: AI coach › Coach settings. | Une IA peut aussi faire cette semaine, avec ta propre clé. Tu peux en ajouter une plus tard : Coach IA › Réglages du coach. | Auch eine KI kann diese Woche machen, mit einem eigenen Schlüssel. Den kannst du später eintragen: KI-Coach › Coach-Einstellungen. |
+| `setup.ai.taken` | The AI made this week, with exercises from the app. | L’IA a fait cette semaine, avec des exercices de l’app. | Die KI hat diese Woche gemacht, mit Übungen aus der App. |
+| `setup.ai.drop` | Back to the app's week | Revenir à la semaine de l’app | Zurück zur Woche der App |
+| `setup.ai.title` | A week from the AI | Une semaine de l’IA | Eine Woche von der KI |
+| `setup.ai.lead` | This goes to {who}, and nothing else about you: | Voici ce qui part chez {who}, et rien d’autre sur toi : | Das geht an {who}, und sonst nichts über dich: |
+| `setup.ai.list` | With it goes a list of {n} exercises from the app that fit you. | S’y ajoute une liste de {n} exercices de l’app qui te conviennent. | Dazu kommt eine Liste mit {n} Übungen der App, die zu dir passen. |
+| `setup.ai.never` | Never sent: what you take care of, your weight, your blood results. | Jamais envoyés : tes réponses sur ta santé, ton poids, tes analyses de sang. | Nie gesendet: worauf du achten musst, dein Gewicht, deine Blutwerte. |
+| `setup.ai.cost` | Costs {cents}, paid with your own key. | Coûte {cents}, payés avec ta propre clé. | Kostet {cents}, bezahlt mit deinem eigenen Schlüssel. |
+| `setup.ai.send` | Ask now | Demander maintenant | Jetzt fragen |
+| `setup.ai.busy` | The AI is making your week… | L’IA prépare ta semaine… | Die KI macht deine Woche … |
+| `setup.ai.take` | Take this week | Prendre cette semaine | Diese Woche nehmen |
+| `setup.ai.leave` | Keep the app's week | Garder la semaine de l’app | Woche der App behalten |
+| `ai.err.unreadable.week` | The answer held no week that fits you. Try again. | La réponse ne contenait pas de semaine qui te convient. Réessaie. | In der Antwort war keine Woche, die zu dir passt. Versuch es noch einmal. |
+
+**Blood results**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `labs.title` | Blood results | Analyses de sang | Blutwerte |
+| `labs.lead` | Keep the values from your laboratory here, each with the range from your report. | Garde ici les valeurs de ton laboratoire, chacune avec la plage de ton compte rendu. | Hier stehen die Werte aus deinem Labor, jeder mit dem Bereich von deinem Befund. |
+| `labs.add` | Add a result | Ajouter un résultat | Wert hinzufügen |
+| `labs.edit.title` | Blood result | Résultat d’analyse | Blutwert |
+| `labs.age` | Blood results are for adults. For them, Momentum needs your date of birth. | Les analyses de sang sont pour les adultes. Pour elles, Momentum a besoin de ta date de naissance. | Blutwerte sind für Erwachsene gedacht. Dafür braucht Momentum dein Geburtsdatum. |
+| `labs.doctor` | Talk with a doctor about values outside the range. | Parle à un médecin des valeurs hors de la plage. | Besprich Werte außerhalb des Bereichs mit einer Ärztin oder einem Arzt. |
+| `labs.where` | Your results are kept with your other health data: on this device, in your backup, and in your account if you sign in. They are never in shared links or pictures, and no AI gets them. | Tes résultats sont gardés avec tes autres données de santé : sur cet appareil, dans ta sauvegarde, et dans ton compte si tu te connectes. Ils ne sont jamais dans un lien ou une image que tu partages, et aucune IA ne les reçoit. | Deine Werte liegen bei deinen anderen Gesundheitsdaten: auf diesem Gerät, in deiner Sicherung und in deinem Konto, wenn du dich anmeldest. In geteilten Links oder Bildern sind sie nie, und keine KI bekommt sie. |
+| `labs.test` | Which value? | Quelle valeur ? | Welcher Wert? |
+| `labs.test.ferritin` | Ferritin (iron stores) | Ferritine (réserves de fer) | Ferritin (Eisenspeicher) |
+| `labs.test.folate` | Folate | Folates | Folat |
+| `labs.test.own` | Another value | Une autre valeur | Ein anderer Wert |
+| `labs.name` | Name on the report | Nom sur le compte rendu | Name auf dem Befund |
+| `labs.value` | Value | Valeur | Wert |
+| `labs.unit` | Unit | Unité | Einheit |
+| `labs.range` | Range on the report | Plage sur le compte rendu | Bereich auf dem Befund |
+| `labs.note` | Copy the range from your own report: every laboratory has its own. | Recopie la plage de ton compte rendu : chaque laboratoire a la sienne. | Nimm den Bereich von deinem Befund: Jedes Labor hat seinen eigenen. |
+| `labs.day` | Day of the blood test | Jour de la prise de sang | Tag der Blutabnahme |
+| `labs.iron` | Take iron only if a doctor advised it: too much of it can harm you. | Prends du fer seulement si un médecin te l’a conseillé : trop de fer peut te nuire. | Nimm Eisen nur auf ärztlichen Rat: Zu viel davon kann dir schaden. |
+| `labs.row` | {name}: {value} | {name} : {value} | {name}: {value} |
+| `labs.from` | from {n} | à partir de {n} | ab {n} |
+| `labs.upTo` | up to {n} | jusqu’à {n} | bis {n} |
+| `labs.state.below` | Below your laboratory's range ({range}) | Sous la plage de ton laboratoire ({range}) | Unter dem Bereich deines Labors ({range}) |
+| `labs.state.inside` | Inside your laboratory's range ({range}) | Dans la plage de ton laboratoire ({range}) | Im Bereich deines Labors ({range}) |
+| `labs.state.above` | Above your laboratory's range ({range}) | Au-dessus de la plage de ton laboratoire ({range}) | Über dem Bereich deines Labors ({range}) |
+| `labs.state.none` | No range given | Pas de plage indiquée | Kein Bereich angegeben |
+| `labs.need.name` | Type in the name of the value. | Saisis le nom de la valeur. | Gib den Namen des Werts ein. |
+| `labs.need.value` | Type in the number from your report. | Saisis le nombre de ton compte rendu. | Gib die Zahl von deinem Befund ein. |
+| `labs.need.range` | The range starts with the smaller number. | La plage commence par le plus petit nombre. | Der Bereich beginnt mit der kleineren Zahl. |
+| `labs.toast.added` | Result added. | Résultat ajouté. | Wert hinzugefügt. |
+| `labs.toast.saved` | Result saved. | Résultat enregistré. | Wert gespeichert. |
+| `labs.toast.deleted` | Result deleted. | Résultat supprimé. | Wert gelöscht. |
+
+**Food without a goal (js/ui/food-goal-sheet.js, js/ui/views/food.js)**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `food.goal.off` | No goal | Sans objectif | Kein Ziel |
+| `food.goal.off.tap` | Tap to set one | Touche pour en fixer un | Tippe, um eins zu setzen |
+| `food.goal.off.text` | Momentum just adds up what you eat, without a goal. | Momentum additionne juste ce que tu manges, sans objectif. | Momentum zählt einfach zusammen, was du isst, ohne Ziel. |
+
+**The release**
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r490.1` | New start: a few questions, and your goals, your reminders and your first training week are ready. “Set up my goals” under Settings › Goals does the same for you. | Nouveau départ : quelques questions, et tes objectifs, tes rappels et ta première semaine de sport sont prêts. « Définir mes objectifs » sous Réglages › Objectifs fait pareil pour toi. | Neuer Start: ein paar Fragen, und deine Ziele, deine Erinnerungen und deine erste Trainingswoche stehen bereit. „Meine Ziele einrichten“ unter Einstellungen › Ziele macht das auch für dich. |
+| `rel.r490.2` | Your plan shows everything on one page, says why, and lets you change or switch off each part before you save. | Ton plan montre tout sur une page, dit pourquoi, et te laisse changer ou désactiver chaque partie avant d’enregistrer. | Dein Plan zeigt alles auf einer Seite, sagt warum, und du kannst jeden Teil ändern oder ausschalten, bevor du speicherst. |
+| `rel.r490.3` | New under Vitamins: blood results. Type in your values, and Momentum says whether they are inside your laboratory's range. | Nouveau sous Vitamines : analyses de sang. Saisis tes valeurs, et Momentum te dit si elles sont dans la plage de ton laboratoire. | Neu unter Vitamine: Blutwerte. Trag deine Werte ein, und Momentum sagt dir, ob sie im Bereich deines Labors liegen. |
+
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
 `js/i18n/en.js`, follow §9.20's rules: a name (PLAN §8.4's), three tips of at most 70 characters, each one sentence with
@@ -10454,7 +10940,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows; the Video page's Sound chip (1.5) |
 | `i-fullscreen` | four corner brackets | full-screen row |
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
-| `i-weight` | bathroom scale | onboarding weight label |
+| `i-weight` | bathroom scale | weight rows |
 | `i-tape` (4.7) | a tape measure: the roll and its end, pulled out | Measurements: the sub-tab, Today's tile, the log (§7.79) |
 | `i-calendar` | month grid | History month card header |
 | `i-workout` (1.3) | a stepped profile over a baseline | Today's ride workout option, the summary's workout card (§7.24) |

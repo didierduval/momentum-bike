@@ -772,6 +772,52 @@ test('Android\'s Back (CloseWatcher): onBack, and a new watcher made inside the 
   assert.equal(g2.armed, true);
 });
 
+test('a row of questions (4.9): several Backs in a row go through them; all entries go at the end', () => {
+  const win = fakeWindow();
+  win.history.go = (n) => {
+    for (let i = n; i < 0; i += 1) win.history.back();
+  };
+  const track = { ok: true, pushAllowed: () => track.ok };
+  let backs = 0;
+  const g = guardMod.createStepGuard({ onBack: () => { backs += 1; }, win, tracker: track });
+  for (const n of [1, 2, 3]) g.hold(n);   // three questions, a tap each
+  assert.deepEqual(win.entries.slice(1).map((e) => e.state), [{ setupGuard: 1 }, { setupGuard: 2 }, { setupGuard: 3 }]);
+  track.ok = false;   // from the first Back on nothing may be pushed before the next tap
+  win.userBack(); g.hold(2);
+  win.userBack(); g.hold(1);
+  assert.deepEqual([backs, win.index, g.held], [2, 1, 1]);
+  win.dispatch('pointerup', {});
+  assert.equal(win.index, 1, 'nothing is missing: nothing is pushed');
+  win.userBack(); g.hold(1);   // a Back the screen did not follow (it was saving)
+  assert.deepEqual([backs, win.index], [3, 0]);
+  win.dispatch('pointerup', {});
+  assert.deepEqual([win.index, win.history.state], [1, { setupGuard: 1 }], 'the next tap makes up for it');
+  win.dispatch('popstate', { state: { overlay: 'ov-1' } });
+  assert.equal(backs, 3, 'an overlay\'s entry is dom.js\'s business');
+  win.watchers.at(-1).close();
+  assert.equal(backs, 4, 'Chrome\'s system Back comes as a CloseWatcher');
+  track.ok = true;
+  g.hold(4);
+  assert.equal(win.index, 4);
+  g.release();
+  win.land();
+  assert.equal(win.index, 0, 'the setup is closed: its entries are gone');
+  for (const fn of win.timers.splice(0)) fn();
+  win.land();
+  assert.deepEqual([win.index, backs], [0, 4], 'once');
+  assert.equal(win.count('popstate') + win.count('pointerup') + win.count('keydown'), 0);
+  // a reload in the middle: app.js keeps the number in the state, and the entries below are still there
+  const late = fakeWindow({ top: { mDepth: 0, setupGuard: 2 } });
+  let again = 0;
+  const g2 = guardMod.createStepGuard({ onBack: () => { again += 1; }, win: late, tracker: track });
+  g2.hold(2);
+  assert.deepEqual([late.entries.length, g2.held], [1, 2], 'adopted, nothing pushed');
+  late.dispatch('popstate', { state: { setupGuard: 1 } });
+  assert.deepEqual([again, g2.held], [1, 1]);
+  late.dispatch('popstate', { state: { setupGuard: 2 } });
+  assert.deepEqual([again, g2.held], [1, 2], 'Forward changes nothing');
+});
+
 test('release() when the workout ends on the player takes the guard entry off (once); dispose() leaves history', () => {
   const win = fakeWindow();
   let backs = 0;

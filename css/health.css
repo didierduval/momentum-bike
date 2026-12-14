@@ -129,6 +129,7 @@
 .dweek .daystrip__day.is-done::after { background: var(--c-brand); }
 .dweek .daystrip__day.has-workout::after { background: var(--fam-body); }
 .dweek .daystrip__day.is-planned:not(.is-done)::after { background: none; border: 1.5px dashed var(--c-text-3); }
+.dweek .daystrip__day.is-planned:not(.is-today) { outline: 0; }   /* 4.9: its dot says it; Train's frame lay over the letter */
 
 /* All features: every place by group, as icons with a name. */
 .launch__card { display: flex; flex-direction: column; gap: 14px; padding: 14px 10px; }

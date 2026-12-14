@@ -1,0 +1,150 @@
+/* The setup (4.9, UX §7.81): the app's first start and "Set up my goals" over the whole page — a bar on top, one question
+   in the middle that scrolls, its button at the bottom — the choices as rows, chips and days, "Your plan" with a card for
+   each goal, and the sheet of a blood result. Markup: js/ui/views/setup.js, setup-parts.js, setup-plan.js, labs-sheets.js.
+   It lies under sheets, dialogs and toasts (--z-onb 28), so that a question can open one. */
+
+.setup { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+         animation: fade-in var(--t-base) var(--ease-out) both; }
+.setup.is-closing { animation: fade-out var(--t-base) var(--ease-in) both; }
+.setup__top { flex: none; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 12px; width: 100%; max-width: 600px;
+              min-height: 60px; margin-inline: auto; padding: 4px 8px; }
+.setup__back { grid-column: 1; }
+.setup__bar { grid-column: 2; height: 6px; border-radius: var(--r-pill); background: var(--c-surface-3); overflow: hidden; }
+.setup__fill { display: block; height: 100%; border-radius: inherit; background: var(--c-brand); transition: width var(--t-base) var(--ease); }
+.setup__close { grid-column: 3; }
+.setup__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.setup__page { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 600px; margin-inline: auto; padding: 8px 20px 24px; }
+.setup__page > *, .setup__page .stack > * { flex-shrink: 0; }
+.setup__icon { width: 88px; height: 88px; margin-top: 12px; border-radius: 22px; box-shadow: 0 10px 28px rgb(0 0 0 / .45); }
+.setup__title { font-size: var(--fs-display); font-weight: var(--fw-heavy); line-height: 1.15; letter-spacing: var(--ls-title); overflow-wrap: anywhere; text-wrap: balance; }
+.setup__title:focus { outline: none; }   /* focused by script for screen readers (tabindex -1), never a ring */
+.setup__lead { margin-top: -12px; font-size: var(--fs-body); line-height: 1.45; color: var(--c-text-2); }
+.setup__foot { flex: none; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 600px; margin-inline: auto; padding: 12px 20px 16px;
+               border-top: 1px solid var(--c-line); }
+.setup__foot > .btn { width: 100%; }
+.setup__skip { background: var(--c-surface-2); color: var(--c-text-1); }
+.setup-points { display: flex; flex-direction: column; gap: 14px; margin: 4px 0 0; padding: 0; list-style: none; }
+.setup-points li { display: flex; align-items: center; gap: 14px; font-size: 15px; line-height: 1.4; }
+.setup-points .ic { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--c-surface-2); color: var(--c-brand); }
+
+/* A question, the small line after it, and a note */
+.setup-q { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.setup-q[hidden] { display: none; }
+.setup-q__title { font-size: 17px; font-weight: var(--fw-bold); line-height: 1.35; }
+.setup-say { margin: 0; font-size: 15px; line-height: 1.45; font-weight: var(--fw-medium); }
+.setup-say:empty { display: none; }
+.setup-note { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 14px; line-height: 1.45; color: var(--c-text-2); }
+.setup-note[hidden] { display: none; }
+.setup-note .ic { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.setup-note--care { padding: 12px 14px; border-radius: var(--r-3); background: var(--c-warn-soft); color: var(--c-text-1); }
+.setup-note--care .ic { color: var(--c-warn); }
+
+/* Choices as rows */
+.picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 56px; min-width: 0; padding: 10px 14px; border: 1.5px solid var(--c-line-strong); border-radius: var(--r-3);
+        background: var(--c-surface-1); color: var(--c-text-1); text-align: start; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.pick:active { background: var(--c-surface-2); }
+.pick[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); }
+.pick__ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--c-surface-2); }
+.pick__ic .ic { width: 20px; height: 20px; }
+.pick[aria-pressed="true"] .pick__ic { background: none; color: var(--c-brand-text); }
+.pick__text { flex: 1 1 120px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pick__title { font-size: 16px; font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; }
+.pick__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.pick__mark { flex: none; display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; font-weight: var(--fw-bold); color: var(--c-brand-text); }
+.pick__mark .ic { width: 18px; height: 18px; }
+.pick__mark:empty { display: none; }
+@media (min-width: 400px) {   /* two a row: the tick stands in the corner, so that the name keeps its width */
+  .picks--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picks--2 .pick { position: relative; flex-wrap: nowrap; gap: 10px; padding-inline: 12px; }
+  .picks--2 .pick__title { font-size: 15px; }
+  .picks--2 .pick__mark { position: absolute; top: 5px; right: 6px; }
+  .picks--2 .pick__mark .ic { width: 16px; height: 16px; }
+}
+
+/* The seven days, a field or two side by side */
+.setup-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.setup-day { min-width: 0; min-height: 48px; padding: 0; border: 1.5px solid var(--c-line-strong); border-radius: 12px; background: var(--c-surface-1); color: var(--c-text-1);
+             font-size: 14px; font-weight: var(--fw-bold); text-align: center; }
+.setup-day[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); }
+.setup-choose { align-self: flex-start; min-height: 42px; }   /* its border eats 2 px of the 48 px hit area */
+.setup-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.setup-two[hidden] { display: none; }
+.setup-two .input { width: 100%; min-width: 0; }
+.setup-birth { display: flex; flex-direction: column; gap: 8px; }
+.setup-birth__row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+.setup-birth__row .input { width: 100%; min-width: 0; text-align: center; font-size: 22px; font-weight: var(--fw-bold); font-variant-numeric: tabular-nums lining-nums; }
+.setup-birth__row .input::placeholder { font-weight: var(--fw-regular); }
+.setup-none { align-self: flex-start; }
+
+/* "Your plan" */
+.splan { display: flex; flex-direction: column; gap: 14px; }
+.splan__card { display: flex; flex-direction: column; gap: 10px; }
+.splan__head { display: flex; align-items: center; gap: 10px; min-height: 36px; }
+.splan__ic { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--c-surface-2); color: var(--c-brand-text); }
+.splan__ic .ic { width: 18px; height: 18px; }
+.splan__title { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; }
+.splan__says { display: flex; flex-direction: column; gap: 4px; }
+.splan__says p, .splan__why { margin: 0; text-wrap: pretty; }
+.splan__value { font-size: 20px; font-weight: var(--fw-heavy); line-height: 1.25; overflow-wrap: anywhere; font-variant-numeric: tabular-nums lining-nums; }
+.splan__more { font-size: 14px; line-height: 1.4; }
+.splan__now { font-size: 14px; line-height: 1.4; color: var(--c-text-2); }
+.splan__why { font-size: 14px; line-height: 1.45; color: var(--c-text-2); }
+.splan__card.is-off :is(.splan__value, .splan__more, .splan-week) { opacity: .5; text-decoration: line-through; text-decoration-color: var(--c-text-3); }
+.splan__change { align-self: flex-start; margin-left: -12px; }
+.splan__edit { display: flex; flex-direction: column; gap: 14px; padding-top: 4px; }
+.splan__num { display: flex; flex-direction: column; gap: 8px; }
+.splan__btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.splan .btn--ghost.btn--sm { min-height: 42px; }   /* as .setup-choose: 48 px to tap */
+.splan-week, .splan-rems { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.splan-day { display: grid; grid-template-columns: 24px minmax(0, auto) minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 48px; padding: 6px 0;
+             border-top: 1px solid var(--c-line); }
+.splan-day:first-child, .splan-rem:first-child { border-top: 0; }
+.splan-day__ic .ic { width: 20px; height: 20px; color: var(--c-text-2); }
+.splan-day__name { grid-column: 2; font-size: 14px; color: var(--c-text-2); }
+.splan-day__what { grid-column: 2 / 4; grid-row: 2; font-size: 15px; font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; text-align: start; }
+.splan-day__what:is(button) { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; color: inherit; background: none; border: 0;
+                              text-decoration: underline; text-decoration-color: var(--c-outline); text-underline-offset: 3px; }
+.splan-day__what:is(button)::before { content: ""; position: absolute; inset: -8px 0; }   /* 48 px hit area */
+.splan-day__ic { grid-row: 1 / 3; }
+.splan-day__min { grid-column: 4; grid-row: 1 / 3; font-size: 14px; color: var(--c-text-2); white-space: nowrap; }
+.splan-day__pick { grid-column: 2 / 5; grid-row: 2; width: 100%; }
+.splan-day:has(.splan-day__pick) .splan-day__min { grid-row: 1; }
+.splan-day.is-rest .splan-day__what { font-weight: var(--fw-regular); color: var(--c-text-2); }
+.splan-ai { align-self: flex-start; margin: 0; }
+div.splan-ai { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.splan-rem { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 12px; min-height: 60px; padding: 8px 0; border-top: 1px solid var(--c-line); }
+.splan-rem__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.splan-rem__name { font-size: 15px; font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; }
+.splan-rem__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
+.splan-rem__time { width: 108px; min-width: 0; padding-inline: 10px; }
+.splan-rem > .switch { grid-column: -2; }
+.splan-rem.is-off :is(.splan-rem__text, .splan-rem__time) { opacity: .6; }
+.setup-sent { display: flex; flex-direction: column; gap: 6px; margin: 0; border-radius: var(--r-3); background: var(--c-surface-2); list-style: none; }
+.sheet .setup-sent { padding: 12px 14px; }   /* not .sheet ul's indent */
+.sheet .setup-sent li { padding: 0; font-size: 14px; line-height: 1.4; }
+.sheet .splan-week { padding: 0; }
+.lab-sheet .input { width: 100%; min-width: 0; }
+
+:root[data-theme="light"] .setup__icon { box-shadow: 0 10px 28px rgb(17 20 27 / .18); }
+
+/* Big text (a page zoom of 1.4 leaves about 290 px): a reminder's time goes under its name, the days take two lines */
+@media (max-width: 339px) {
+  .setup__page { padding-inline: 14px; }
+  .setup__foot { padding-inline: 14px; }
+  .setup__title { font-size: 24px; }
+  .setup-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .splan-rem { grid-template-columns: minmax(0, 1fr) auto; }
+  .splan-rem__time { grid-column: 1; grid-row: 2; width: 130px; }
+}
+
+/* A short, wide screen: the question scrolls on the left with the whole height, its buttons stand on the right */
+@media (orientation: landscape) and (max-height: 520px) {
+  .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 34%); grid-template-rows: auto minmax(0, 1fr); }
+  .setup__top { grid-column: 1 / -1; max-width: none; min-height: 48px; }
+  .setup__scroll { grid-column: 1; grid-row: 2; }
+  .setup__icon { width: 60px; height: 60px; margin-top: 0; border-radius: 15px; }
+  .setup__foot { grid-column: 2; grid-row: 2; align-self: end; border-top: 0; padding-left: 4px; }
+  .setup__foot > .btn { min-height: 52px; }
+}

@@ -62,6 +62,7 @@ const SAMPLES = Object.freeze({
   people: { name: 'Alex', sex: 'f', birthDate: '2013-05-04' },
   heights: { who: 'me', cm: 171.4 },
   measures: { waistCm: 84.5 },
+  labs: { test: 'vitD', value: 30, unit: 'ng/mL', low: 20, high: 50 },
 });
 
 // ---- entries and stores ---------------------------------------------------------------------------------------------

@@ -1,6 +1,6 @@
 // 4.6.0, the search (ARCHITECTURE §10 D69; UX §7.78, §9.70): its lines in What's new say what is true, the docs have the
 // words of the app. The newest release's pins (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number) moved on to
-// measures-4-7.test.mjs. The search itself is tested in search-4-6, search-index-4-6, search-settings-4-6 and
+// setup-4-9.test.mjs. The search itself is tested in search-4-6, search-index-4-6, search-settings-4-6 and
 // search-ui-4-6.test.mjs. Run: node --test tests/app-release-4-6-0.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

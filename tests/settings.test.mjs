@@ -154,6 +154,8 @@ test('mergeSettings: a valid v2 object round-trips unchanged', () => {
       supplements: { ...HEALTH_DEFAULTS.supplements, lowStock: false },
       height: { ...HEALTH_DEFAULTS.height },
       ai: { ...HEALTH_DEFAULTS.ai, provider: 'gemini' },
+      setup: { ...HEALTH_DEFAULTS.setup, at: 1_764_000_000_000, goals: ['muscle', 'move'], days: ['MO', 'TH'], minutes: 30,
+        likes: ['strength', 'walk'], work: { kind: 'fixed', from: '08:00', to: '16:30' }, card: false },   // 4.9 (D72)
     },
     training: {   // 1.3 (D20): your own workouts and the plan you follow
       custom: [{ id: 'my-sam1', name: "Sam's hills", note: '', intensity: 'hard', source: 'custom',
