@@ -108,7 +108,7 @@ export function createServer({ auth, config, fetch: doFetch = (...a) => globalTh
     async leave() {
       const me = auth.user()?.id;
       const res = await storage('object/list/social', { body: JSON.stringify({ prefix: me, limit: 200 }) }).catch(() => null);
-      const files = res ? (await res.json()).map((f) => `${me}/${f.name}`) : [];
+      const files = res ? ((await res.json()) ?? []).map((f) => `${me}/${f.name}`) : [];
       if (files.length) await storage('object/social', { method: 'DELETE', body: JSON.stringify({ prefixes: files }) }).catch(() => {});
       await api.leaveAll();
     },

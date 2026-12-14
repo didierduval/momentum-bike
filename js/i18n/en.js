@@ -1207,7 +1207,7 @@ export const STRINGS = Object.freeze({
   'set.app.version.updateReady': '{v} · Update ready',
   'set.app.help': 'Bike not listed?',   // 2.1 (H6): its row moved to Bike & heart-rate strap
   'set.app.about': 'About & privacy',
-  'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it or use the AI.',
+  'set.app.about.help': 'No account needed. Your data stays on this phone unless you sync it, share it or use the AI.',
   'set.units.metric': 'Metric · kg, km',
   'set.units.imperial': 'Imperial · lb, mi',
   'set.maxhr.age': 'From my age (≈ {n} bpm)',
@@ -1283,7 +1283,7 @@ export const STRINGS = Object.freeze({
   'set.updateReady': 'Update ready',
   'set.reload': 'Reload',
   'set.about': 'About & privacy',
-  'set.privacy': 'No account needed. Your data stays on this phone unless you sync it or use the AI.',   // 2.1 (H6, PLAN §4.13)
+  'set.privacy': 'No account needed. Your data stays on this phone unless you sync it, share it or use the AI.',   // 2.1 (H6, PLAN §4.13)
   'valid.high': 'That looks high — check it?',
   'valid.low': 'That looks low — check it?',
 
@@ -6665,7 +6665,7 @@ export const STRINGS = Object.freeze({
   'soc.err.link': 'No web addresses, please.',
   'soc.err.long': 'That is too long.',
   'soc.err.empty': 'Write something first.',
-  'soc.err.limit': 'That is a lot for one day. Go on tomorrow.',
+  'soc.err.limit': 'That is a lot at once. Try again later.',
   'soc.err.minor': 'From 18.',
   'soc.err.gone': 'It is no longer there.',
   'soc.err.full': 'It is full.',

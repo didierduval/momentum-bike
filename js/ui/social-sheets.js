@@ -607,7 +607,8 @@ let waiting = null;
  */
 export async function openInvite(ctx, inv) {
   const soc = S(ctx);
-  if (!soc?.shown) return;
+  if (!soc) return;
+  if (!soc.shown) { ctx.ui.toast(t('soc.err.age')); return; }
   if (soc.mode !== 'real') {
     if (soc.mode === 'demo' && await soc.there()) await soc.endDemo();   // a real friend asks: the made-up ones go
     const door = soc.mode === 'demo' ? 'soon' : await soc.door().catch(() => 'soon');

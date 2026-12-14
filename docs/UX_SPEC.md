@@ -2644,7 +2644,7 @@ The Settings tab stays current.
 | | Version | static row | | | "1.0.0 · Up to date" / "1.0.0 · Update ready" (the "Update ready" `.banner--info` with "Reload" then sits at the top of the hub, §3.11; never offered during a ride) |
 | | What's new | row (`i-sparkle`, 2.3.1) → sheet: every version, newest first (§9.31) | | | "Every version and what it brought" |
 | | Share Momentum | row (`i-share`, 2.10.2) → sheet: the friend's language, Share or QR code (§9.44) | | | "Send the app to a friend, in their language" |
-| | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it or use the AI." (3.10: an account is optional) |
+| | About & privacy | row → sheet | | | "No account needed. Your data stays on this phone unless you sync it, share it or use the AI." (3.10: an account is optional) |
 
 **Moved to the Workouts tab** (2.1): My workouts (1.3, §7.25) is Workouts › My workouts and Training plan (§7.26)
 Workouts › Plans; `?open=workouts` opens `#/workouts?section=mine`. (The line at the bottom of the Goals page that said
@@ -6912,6 +6912,54 @@ this under 18; without an age the place asks for the date of birth.
 **Elsewhere.** The goal sheet of Food has a third choice, **No goal**. A goal weight that was dropped in the setup is dropped on the
 Weight page too. Chrome and the Android app are the same; only the reminders differ (§11.6).
 
+### 7.84 Friends (4.12, ARCHITECTURE §10 D76)
+
+`#/friends`, not a tab: two taps from Today (All features › Friends), from the search, and for who takes part by the tile
+**Friends** on Today. The bar has a back arrow, **Friends** and one button on the right, + or a person with a +. Under it four pages
+side by side: **Feed · People · Challenges · Groups** (`?tab=people|challenges|groups`). Words: §9.77.
+
+**Nobody took part yet.** A row of animal faces, 🔒 "Only you decide who sees what.", **Try it** "With made-up friends, only on
+this device.", and 🕐 "Real friends: soon". Once the server has its part, the big button is **Sign in for real friends** or
+**Join**, and Try it stands below. In the demo a strip above the page says "Made-up friends", with **End demo**: everything of it
+goes, the choices too. Joining asks for a face, a name, a name to be found by, the date of birth when the profile has none, and the rule with a tick.
+
+**A person is a face**: one of 16 animals on one of 8 colours, and a name. No photos of people. A red ring with a dot: trains now.
+
+**Feed.** On top me, the number of asks, and each friend who trains now with the kind's icon and the minutes; a tap opens the cheers.
+Then **My people | Everybody** (not under 18). A share is a card: face, name, how long ago, for my own the audience's icon
+(a tap changes it), the kind's icon with its few numbers, words, the picture, video or drawing of the route; below 👏 to react
+(six pictures), the reactions with their numbers, 💬 with the number. ⋯: who sees it and delete for mine; report and block for another's.
+
+**Who sees it** is always the same five icons: 🔒 Only me · Chosen people · Friends · Followers · 🌐 Everybody; chosen people opens
+the friends and the groups. At 16 and 17 the last two are not there.
+
+**Sharing.** **Share with friends** stands under a finished activity, a ride, a workout (only for who takes part), and + in the feed
+offers the last activities, the newest badges and the weekly goal. The sheet: the card as others see it, "A few words", Picture,
+Video, **Shape of the route** "Without a map, its start or its end" (off), who sees it, **Share**. A video longer than 15 s: "The first 15 s are
+shared."
+
+**By itself.** My profile › Share by itself: Sessions, Badges, Goals reached, each with its own audience, all at **Only me**. When
+one is shared so, a note says "Shared: Friends" with **Undo**.
+
+**Cheers.** While a workout or a ride runs, a bubble under the header shows the face, the picture and one word ("Go!") for 5 s, with the
+app's own tone and buzz (Settings › Sound); it takes no taps, and several wait for each other. My profile: **See when I train** "Friends, never where", **Cheers during my training**.
+
+**People.** The asks first with ✓ and ✕, then me and my friends (who trains now has 📣), then asked, followers and following, folded when
+they are many. A person's sheet: Be friends or Follow, their last three shares, then remove, report, block. **Add a friend**: my QR
+code, **Send a link**, Find by name.
+
+**Groups.** An icon, a name, the faces. The sheet: the people, **Invite** (QR code and link), New challenge, report, leave or delete.
+
+**Challenges.** Invited 🔒, Group, Everybody 🌐; Minutes, Sessions, Distance or Days in a row; 7, 14 or 30 days; a goal together if
+wanted. The card: the name, how long it still goes, the bar of time, **Together** against the goal, the first three. The table has
+medals for three places and no rank below: the one behind reads "{by} to {name}" with who is just ahead. My number comes
+from the history; nobody types it. **By link, without an account** keeps those of 2.3.2.
+
+**Under 16** nothing of this is shown anywhere, and an invitation says "Friends are open from 16."
+
+**Sizes.** One column of at most 640 px. At 320 px the sub-tabs scroll, the audience shows its icons
+with the chosen one's word. Tap areas are 48 px.
+
 ## 8. Feedback events
 
 Sounds: Web Audio sine tones, gain 0.15, 10 ms attack, 120 ms release unless stated, following the media volume.
@@ -7511,7 +7559,7 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.install` / `set.installed` / `set.installManual` | Install Momentum / Installed (+ `i-check`) / In Chrome's ⋮ menu, tap ‘Install app’ (or ‘Add to Home screen’). |
 | `set.lock.help` | Locks after 10 seconds without a touch while you ride. Hold the lock for 1 second to unlock. |
 | `set.version` / `set.upToDate` / `set.updateReady` / `set.reload` | Version / {v} · Up to date / Update ready / Reload |
-| `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it or use the AI. |
+| `set.about` / `set.privacy` | About & privacy / No account needed. Your data stays on this phone unless you sync it, share it or use the AI. |
 | `set.app.theme` / `set.app.theme.help` | Theme / Light is easier to read in a bright room. Match phone follows your phone's dark theme setting. |
 | `set.app.theme.dark` / `.light` / `.system` | Dark / Light / Match phone |
 | `set.app.zoneColors` / `set.app.zoneColors.help` | Zone colours / Colour-blind friendly keeps neighbouring zones easy to tell apart with red–green or blue–yellow colour blindness. |
@@ -10684,6 +10732,255 @@ One line of What's new, about the Android app alone (§3.4, ARCHITECTURE §10 D7
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r491.1` | Fixed in the Android app: the empty bands above and below every page are gone, so more fits on your screen. | Corrigé dans l’appli Android : les bandes vides en haut et en bas de chaque page ont disparu, il y a donc plus de place à l’écran. | Behoben in der Android-App: Die leeren Streifen über und unter jeder Seite sind weg, es passt also mehr auf den Bildschirm. |
+
+### 9.77 4.12: friends
+
+The words of §7.84 and the three lines of What's new. An icon says it wherever it can; its word is then only for who hears the
+page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against the code.
+
+| Key | English | French | German |
+|---|---|---|---|
+| `soc.title` | Friends | Amis | Freunde |
+| `today.group.friends` | Friends | Amis | Freunde |
+| `soc.tab.feed` | Feed | Fil | Feed |
+| `soc.tab.people` | People | Personnes | Personen |
+| `soc.tab.challenges` | Challenges | Défis | Challenges |
+| `soc.tab.groups` | Groups | Groupes | Gruppen |
+| `soc.find.media` | Share a photo or video | Partager une photo ou une vidéo | Foto oder Video teilen |
+| `soc.tile.none` | Say hello! | Dis bonjour ! | Sag Hallo! |
+| `soc.me` | You | Toi | Du |
+| `soc.somebody` | Somebody | Quelqu’un | Jemand |
+| `soc.now` | now | à l’instant | jetzt |
+| `soc.more` | Older | Plus anciens | Ältere |
+| `soc.menu` | More | Plus | Mehr |
+| `soc.yes` | Yes | Oui | Ja |
+| `soc.no` | No | Non | Nein |
+| `soc.delete` | Delete | Supprimer | Löschen |
+| `soc.delete.body` | It disappears for everybody. | Plus personne ne le verra. | Es verschwindet für alle. |
+| `soc.off.lead` | Only you decide who sees what. | C’est toi qui décides qui voit quoi. | Nur du entscheidest, wer was sieht. |
+| `soc.demo.try` | Try it | Essayer | Ausprobieren |
+| `soc.demo.sub` | With made-up friends, only on this device. | Avec des amis inventés, seulement sur cet appareil. | Mit erfundenen Freunden, nur auf diesem Gerät. |
+| `soc.demo.tag` | Made-up friends | Amis inventés | Erfundene Freunde |
+| `soc.demo.end` | End demo | Quitter la démo | Demo beenden |
+| `soc.demo.qr` | With real friends, your QR code and your link stand here. | Avec de vrais amis, ton QR code et ton lien sont ici. | Mit echten Freunden stehen hier dein QR-Code und dein Link. |
+| `soc.door.soon` | Real friends: soon | Les vrais amis : bientôt | Echte Freunde: bald |
+| `soc.door.signin` | Sign in for real friends | Te connecter pour de vrais amis | Anmelden für echte Freunde |
+| `soc.door.join` | Join | Participer | Mitmachen |
+| `soc.aud.title` | Who sees it? | Qui le voit ? | Wer sieht es? |
+| `soc.aud.me` | Only me | Moi seulement | Nur ich |
+| `soc.aud.chosen` | Chosen people | Personnes choisies | Ausgewählte Personen |
+| `soc.aud.friends` | Friends | Amis | Freunde |
+| `soc.aud.followers` | Followers | Abonnés | Follower |
+| `soc.aud.all` | Everybody | Tout le monde | Alle |
+| `soc.kind.session` | Session | Séance | Training |
+| `soc.kind.badge` | Badge | Badge | Abzeichen |
+| `soc.kind.challenge` | Challenge | Défi | Challenge |
+| `soc.goal.week` | Weekly goal | Objectif de la semaine | Wochenziel |
+| `soc.goal.days` | Training days | Jours d’entraînement | Trainingstage |
+| `soc.goal.month` | Monthly goal | Objectif du mois | Monatsziel |
+| `soc.goal.plan` | Training plan | Plan d’entraînement | Trainingsplan |
+| `soc.goal.challenge` | Challenge | Défi | Challenge |
+| `soc.sets` | {n} sets | {n} séries | {n} Sätze |
+| `soc.sets.one` | 1 set | {n} série | 1 Satz |
+| `soc.times` | {n}× | {n}× | {n}× |
+| `soc.share.title` | Share | Partager | Teilen |
+| `soc.share.btn` | Share | Partager | Teilen |
+| `soc.share.row` | Share with friends | Partager avec tes amis | Mit Freunden teilen |
+| `soc.share.pick` | What do you want to share? | Que veux-tu partager ? | Was möchtest du teilen? |
+| `soc.share.none` | Finish an activity first. | Termine d’abord une activité. | Beende zuerst eine Aktivität. |
+| `soc.share.text` | A few words | Quelques mots | Ein paar Worte |
+| `soc.share.picture` | Picture | Photo | Bild |
+| `soc.share.video` | Video | Vidéo | Video |
+| `soc.share.drop` | Remove | Retirer | Entfernen |
+| `soc.share.cut` | The first {n} s are shared. | Les {n} premières secondes sont partagées. | Die ersten {n} s werden geteilt. |
+| `soc.share.mine` | Only you see it. | Personne d’autre ne le voit. | Nur du siehst es. |
+| `soc.share.route` | Shape of the route | Tracé du parcours | Form der Strecke |
+| `soc.share.route.sub` | Without a map, its start or its end | Sans carte, ni départ ni arrivée | Ohne Karte, Start und Ziel |
+| `soc.react` | React | Réagir | Reagieren |
+| `soc.react.clap` | Well done | Bravo | Bravo |
+| `soc.react.strong` | Strong | Costaud | Stark |
+| `soc.react.fire` | On fire | En feu | Feuer |
+| `soc.react.heart` | Love it | J’adore | Liebe ich |
+| `soc.react.party` | Party | Fête | Feiern |
+| `soc.react.wow` | Wow | Waouh | Wow |
+| `soc.comments` | Comments | Commentaires | Kommentare |
+| `soc.comments.none` | No comment yet. | Pas encore de commentaire. | Noch kein Kommentar. |
+| `soc.comment.ph` | Write something kind | Écris un mot gentil | Schreib etwas Nettes |
+| `soc.comment.send` | Send | Envoyer | Senden |
+| `soc.comment.drop` | Delete comment | Supprimer le commentaire | Kommentar löschen |
+| `soc.feed.from` | Whose shares | Partages de qui | Wessen Beiträge |
+| `soc.feed.people` | My people | Mon cercle | Meine Leute |
+| `soc.feed.none` | Nothing here yet. | Rien ici pour l’instant. | Hier ist noch nichts. |
+| `soc.live` | training now | s’entraînent en ce moment | trainieren gerade |
+| `soc.asks` | Asks | Demandes | Anfragen |
+| `soc.asks.n` | {n} requests | {n} demandes | {n} Anfragen |
+| `soc.asks.n.one` | 1 request | {n} demande | 1 Anfrage |
+| `soc.asks.friend` | wants to be your friend | voudrait devenir amis | möchte mit dir befreundet sein |
+| `soc.asks.follow` | wants to follow you | veut te suivre | möchte dir folgen |
+| `soc.asked` | Asked | Demandé | Angefragt |
+| `soc.friend.ask` | Be friends | Devenir amis | Freunde werden |
+| `soc.friends.none` | No friends yet. | Pas encore d’amis. | Noch keine Freunde. |
+| `soc.remove` | Remove friend | Retirer de mes amis | Aus Freunden entfernen |
+| `soc.follow` | Follow | Suivre | Folgen |
+| `soc.following` | Following | Suivis | Folge ich |
+| `soc.followers` | Followers | Abonnés | Follower |
+| `soc.follower.drop` | Remove follower | Retirer cet abonné | Follower entfernen |
+| `soc.add` | Add a friend | Ajouter un ami | Freund hinzufügen |
+| `soc.add.link` | Send a link | Envoyer un lien | Link senden |
+| `soc.add.find` | Find by name | Chercher par nom | Nach Namen suchen |
+| `soc.add.none` | Nobody found. | Personne trouvé. | Niemand gefunden. |
+| `soc.inv.msg.p` | Be friends with {name} on Momentum: | {name} t’invite parmi ses amis sur Momentum : | Werde mit {name} auf Momentum befreundet: |
+| `soc.inv.msg.g` | Join the group “{name}” on Momentum: | Rejoins le groupe « {name} » sur Momentum : | Komm in die Gruppe „{name}“ auf Momentum: |
+| `soc.inv.msg.c` | Join the challenge “{name}” on Momentum: | Participe au défi « {name} » sur Momentum : | Mach mit bei der Challenge „{name}“ auf Momentum: |
+| `soc.inv.door.soon` | Real friends come soon. Open the link again then. | Les vrais amis arrivent bientôt. Rouvre le lien à ce moment-là. | Echte Freunde kommen bald. Öffne den Link dann noch einmal. |
+| `soc.inv.door.signin` | Sign in first, then you see {name}. | Connecte-toi d’abord, puis tu verras {name}. | Melde dich zuerst an, dann siehst du {name}. |
+| `soc.inv.door.join` | Join first, then you see {name}. | Participe d’abord, puis tu verras {name}. | Mach zuerst mit, dann siehst du {name}. |
+| `soc.report` | Report | Signaler | Melden |
+| `soc.report.title` | What is wrong? | Qu’est-ce qui ne va pas ? | Was stimmt nicht? |
+| `soc.report.done` | Thank you. You no longer see it. | Merci. Tu ne le vois plus. | Danke. Du siehst es nicht mehr. |
+| `soc.reason.spam` | Advertising | Publicité | Werbung |
+| `soc.reason.mean` | Mean or hateful | Méchant ou haineux | Gemein oder hasserfüllt |
+| `soc.reason.sex` | Nudity | Nudité | Nacktheit |
+| `soc.reason.danger` | Dangerous | Dangereux | Gefährlich |
+| `soc.reason.other` | Something else | Autre chose | Etwas anderes |
+| `soc.block` | Block {name} | Bloquer {name} | {name} blockieren |
+| `soc.block.body` | You no longer see each other. Nobody is told. | Vous ne vous voyez plus. Personne n’est prévenu. | Ihr seht euch nicht mehr. Niemand erfährt davon. |
+| `soc.block.ok` | Block | Bloquer | Blockieren |
+| `soc.blocked` | Blocked people | Personnes bloquées | Blockierte Personen |
+| `soc.blocked.none` | Nobody is blocked. | Personne n’est bloqué. | Niemand ist blockiert. |
+| `soc.unblock` | Unblock | Débloquer | Freigeben |
+| `soc.cheer.title` | Cheer {name} on | Encourager {name} | {name} anfeuern |
+| `soc.cheer.sent` | {name} gets it now. | {name} le reçoit maintenant. | {name} bekommt es jetzt. |
+| `soc.cheer.go` | Go! | Allez ! | Los! |
+| `soc.cheer.strong` | Strong! | Costaud ! | Stark! |
+| `soc.cheer.fire` | On fire! | En feu ! | Feuer! |
+| `soc.cheer.heart` | With you | Avec toi | Bei dir |
+| `soc.cheer.almost` | Almost! | Presque ! | Fast! |
+| `soc.cheer.wow` | Wow! | Waouh ! | Wow! |
+| `soc.me.title` | My profile | Mon profil | Mein Profil |
+| `soc.me.name` | Name | Nom | Name |
+| `soc.me.face` | Picture | Image | Bild |
+| `soc.me.colour` | Colour | Couleur | Farbe |
+| `soc.me.others` | What others can do | Ce que les autres peuvent faire | Was andere dürfen |
+| `soc.me.live` | See when I train | Voir quand je m’entraîne | Sehen, wann ich trainiere |
+| `soc.me.live.sub` | Friends, never where | Les amis, jamais où | Freunde, nie wo |
+| `soc.me.cheers` | Cheers during my training | Encouragements pendant ma séance | Anfeuern während meines Trainings |
+| `soc.me.find` | Find me by name | Me trouver par mon nom | Mich nach Namen finden |
+| `soc.me.follow` | Follow me | Me suivre | Mir folgen |
+| `soc.me.follow.no` | Nobody | Personne | Niemand |
+| `soc.me.follow.ask` | I decide | Je décide | Ich entscheide |
+| `soc.auto.title` | Share by itself | Partager tout seul | Von selbst teilen |
+| `soc.auto.session` | Sessions | Séances | Trainings |
+| `soc.auto.achievement` | Badges | Badges | Abzeichen |
+| `soc.auto.goal` | Goals reached | Objectifs atteints | Erreichte Ziele |
+| `soc.auto.done` | Shared: {audience} | Partagé : {audience} | Geteilt: {audience} |
+| `soc.leave` | Leave | Quitter | Verlassen |
+| `soc.leave.body` | Everything you shared here is deleted from the server: posts, pictures, comments, friends. Your training stays. | Tout ce que tu as partagé ici est supprimé du serveur : publications, photos, commentaires, amis. Tes entraînements restent. | Alles, was du hier geteilt hast, wird vom Server gelöscht: Beiträge, Bilder, Kommentare, Freunde. Deine Trainings bleiben. |
+| `soc.join.title` | Join | Participer | Mitmachen |
+| `soc.join.name.sub` | As others see you. No surname needed. | Comme les autres te voient. Pas besoin de nom de famille. | So sehen dich andere. Ohne Nachnamen. |
+| `soc.join.born` | Date of birth | Date de naissance | Geburtsdatum |
+| `soc.join.born.sub` | From 16. Nobody sees it. | Dès 16 ans. Personne ne la voit. | Ab 16. Niemand sieht es. |
+| `soc.join.rules` | I am kind, share only what is mine, and nobody naked or hurt. | Je reste sympa et ne partage que ce qui est à moi, sans nudité ni violence. | Ich bin nett und teile nur, was mir gehört, nichts Nacktes, keine Gewalt. |
+| `soc.groups.none` | No group yet. | Pas encore de groupe. | Noch keine Gruppe. |
+| `soc.group.new` | New group | Nouveau groupe | Neue Gruppe |
+| `soc.group.name` | Name of the group | Nom du groupe | Name der Gruppe |
+| `soc.group.create` | Create | Créer | Erstellen |
+| `soc.group.invite` | Invite | Inviter | Einladen |
+| `soc.group.drop` | Remove {name} | Retirer {name} | {name} entfernen |
+| `soc.group.leave` | Leave group | Quitter le groupe | Gruppe verlassen |
+| `soc.group.end` | Delete group | Supprimer le groupe | Gruppe löschen |
+| `soc.group.n` | {n} people | {n} personnes | {n} Personen |
+| `soc.group.n.one` | 1 person | {n} personne | 1 Person |
+| `soc.ch.new` | New challenge | Nouveau défi | Neue Challenge |
+| `soc.ch.none` | No challenge yet. | Pas encore de défi. | Noch keine Challenge. |
+| `soc.ch.metric.min` | Minutes | Minutes | Minuten |
+| `soc.ch.metric.sessions` | Sessions | Séances | Trainings |
+| `soc.ch.metric.km` | Distance | Distance | Distanz |
+| `soc.ch.metric.days` | Days in a row | Jours de suite | Tage in Folge |
+| `soc.ch.length` | How long | Durée | Wie lange |
+| `soc.ch.reach.private` | Invited | Sur invitation | Eingeladene |
+| `soc.ch.reach.group` | Group | Groupe | Gruppe |
+| `soc.ch.reach.public` | Everybody | Tout le monde | Alle |
+| `soc.ch.name` | Name | Nom | Name |
+| `soc.ch.goal` | Goal together | Objectif commun | Gemeinsames Ziel |
+| `soc.ch.start` | Start | Commencer | Starten |
+| `soc.ch.join` | Join | Participer | Mitmachen |
+| `soc.ch.leave` | Leave challenge | Quitter le défi | Challenge verlassen |
+| `soc.ch.end` | Delete challenge | Supprimer le défi | Challenge löschen |
+| `soc.ch.asked` | {name} invites you | {name} t’invite | {name} lädt dich ein |
+| `soc.ch.left` | {n} days left | encore {n} jours | noch {n} Tage |
+| `soc.ch.left.one` | 1 day left | encore {n} jour | noch 1 Tag |
+| `soc.ch.lastDay` | Last day | Dernier jour | Letzter Tag |
+| `soc.ch.soon` | Starts in {n} days | Commence dans {n} jours | Beginnt in {n} Tagen |
+| `soc.ch.soon.one` | Starts tomorrow | Commence dans {n} jour | Beginnt morgen |
+| `soc.ch.over` | Finished | Terminé | Beendet |
+| `soc.ch.next` | {by} to {name} | {by} pour rejoindre {name} | {by} bis {name} |
+| `soc.ch.lead` | {by} ahead | {by} d’avance | {by} Vorsprung |
+| `soc.ch.together` | Together | Ensemble | Zusammen |
+| `soc.ch.medal` | Place {n} | Place {n} | Platz {n} |
+| `soc.ch.links` | By link, without an account | Par lien, sans compte | Per Link, ohne Konto |
+| `soc.face.fox` | Fox | Renard | Fuchs |
+| `soc.face.bear` | Bear | Ours | Bär |
+| `soc.face.panda` | Panda | Panda | Panda |
+| `soc.face.koala` | Koala | Koala | Koala |
+| `soc.face.tiger` | Tiger | Tigre | Tiger |
+| `soc.face.lion` | Lion | Lion | Löwe |
+| `soc.face.frog` | Frog | Grenouille | Frosch |
+| `soc.face.owl` | Owl | Hibou | Eule |
+| `soc.face.rabbit` | Rabbit | Lapin | Hase |
+| `soc.face.cat` | Cat | Chat | Katze |
+| `soc.face.dog` | Dog | Chien | Hund |
+| `soc.face.penguin` | Penguin | Pingouin | Pinguin |
+| `soc.face.whale` | Whale | Baleine | Wal |
+| `soc.face.turtle` | Turtle | Tortue | Schildkröte |
+| `soc.face.bee` | Bee | Abeille | Biene |
+| `soc.face.unicorn` | Unicorn | Licorne | Einhorn |
+| `soc.gicon.team` | Team | Équipe | Team |
+| `soc.gicon.bike` | Bike | Vélo | Rad |
+| `soc.gicon.run` | Running | Course | Laufen |
+| `soc.gicon.strong` | Strength | Renfo | Kraft |
+| `soc.gicon.home` | Home | Maison | Zuhause |
+| `soc.gicon.hill` | Mountain | Montagne | Berg |
+| `soc.gicon.sun` | Sun | Soleil | Sonne |
+| `soc.gicon.star` | Star | Étoile | Stern |
+| `soc.demo.group` | Sunday walkers | Marcheurs du dimanche | Sonntagsläufer |
+| `soc.demo.p1` | Fresh air before breakfast! | Un bol d’air avant le petit-déjeuner ! | Frische Luft vor dem Frühstück! |
+| `soc.demo.p4` | Done, and it is only Friday. | C’est fait, et on n’est que vendredi. | Geschafft, und es ist erst Freitag. |
+| `soc.demo.c1` | What a view! | Quelle vue ! | Was für eine Aussicht! |
+| `soc.demo.c2` | Well done, keep going! | Bravo, continue ! | Super, weiter so! |
+| `soc.demo.c3` | I am in next time. | Je viens la prochaine fois. | Nächstes Mal bin ich dabei. |
+| `soc.demo.x1` | 300 minutes together | 300 minutes ensemble | 300 Minuten zusammen |
+| `soc.demo.x2` | A little every day | Un peu chaque jour | Jeden Tag ein bisschen |
+| `soc.demo.x3` | 1,000 km for December | 1 000 km pour décembre | 1.000 km im Dezember |
+| `soc.err.failed` | That did not work. Try again. | Ça n’a pas marché. Réessaie. | Das hat nicht geklappt. Versuch es noch einmal. |
+| `soc.err.offline` | No connection. | Pas de connexion. | Keine Verbindung. |
+| `soc.err.signed-out` | Sign in again. | Reconnecte-toi. | Melde dich wieder an. |
+| `soc.err.not-joined` | Join first. | Inscris-toi d’abord. | Mach zuerst mit. |
+| `soc.err.age` | Friends are open from 16. | Les amis sont ouverts dès 16 ans. | Freunde gibt es ab 16. |
+| `soc.err.born` | Your date of birth is missing. | Il manque ta date de naissance. | Dein Geburtsdatum fehlt. |
+| `soc.err.name` | A name is missing. | Il manque un nom. | Es fehlt ein Name. |
+| `soc.err.handle` | 3 to 20 letters, digits or _. | 3 à 20 lettres, chiffres ou _. | 3 bis 20 Buchstaben, Ziffern oder _. |
+| `soc.err.taken` | Somebody has that name already. | Quelqu’un a déjà ce nom. | Diesen Namen gibt es schon. |
+| `soc.err.link` | No web addresses, please. | Pas d’adresses web, s’il te plaît. | Bitte keine Web-Adressen. |
+| `soc.err.long` | That is too long. | C’est trop long. | Das ist zu lang. |
+| `soc.err.empty` | Write something first. | Écris d’abord quelque chose. | Schreib zuerst etwas. |
+| `soc.err.limit` | That is a lot at once. Try again later. | Ça fait beaucoup d’un coup. Réessaie plus tard. | Das ist viel auf einmal. Versuch es später noch einmal. |
+| `soc.err.minor` | From 18. | Dès 18 ans. | Ab 18. |
+| `soc.err.gone` | It is no longer there. | Ça n’existe plus. | Das gibt es nicht mehr. |
+| `soc.err.full` | It is full. | C’est complet. | Es ist voll. |
+| `soc.err.no-followers` | Nobody can follow here. | On ne peut pas suivre cette personne. | Hier kann man nicht folgen. |
+| `soc.err.nobody` | Choose somebody first. | Choisis d’abord quelqu’un. | Wähle zuerst jemanden aus. |
+| `soc.err.not-live` | The training is over. | La séance est finie. | Das Training ist vorbei. |
+| `soc.err.over` | The challenge is over. | Le défi est fini. | Die Challenge ist vorbei. |
+| `soc.err.out` | This account was closed after reports. | Ce compte a été fermé après des signalements. | Dieses Konto wurde nach Meldungen gesperrt. |
+| `soc.err.picture` | This picture cannot be read. | Cette photo est illisible. | Dieses Bild lässt sich nicht lesen. |
+| `soc.err.video` | This video cannot be read. | Cette vidéo est illisible. | Dieses Video lässt sich nicht lesen. |
+| `soc.err.long-video` | At most 15 seconds, please. | 15 secondes au plus, s’il te plaît. | Bitte höchstens 15 Sekunden. |
+| `soc.err.big` | The file is too large. | Le fichier est trop gros. | Die Datei ist zu groß. |
+| `soc.err.room` | No room left for more files. | Plus de place pour d’autres fichiers. | Kein Platz mehr für weitere Dateien. |
+| `rel.r4120.1` | New: Friends. Share a session, a badge or a goal, and choose who sees it: only you, chosen people, friends, followers or everybody. | Nouveau : Amis. Partage une séance, un badge ou un objectif, et choisis qui le voit : toi, des personnes choisies, tes amis, tes abonnés ou tout le monde. | Neu: Freunde. Teile ein Training, ein Abzeichen oder ein Ziel und wähle, wer es sieht: nur du, ausgewählte Personen, Freunde, Follower oder alle. |
+| `rel.r4120.2` | Cheer friends on while they train, join groups and challenges, add a picture or a short video. | Encourage tes amis pendant leur séance, rejoins des groupes et des défis, ajoute une photo ou une courte vidéo. | Feuere Freunde beim Training an, mach bei Gruppen und Challenges mit, füge ein Bild oder ein kurzes Video hinzu. |
+| `rel.r4120.3` | Try it now with made-up friends under Today › All features. Nothing is shared before you choose it. | Essaie maintenant avec des amis inventés, sous Aujourd’hui › Toutes les fonctions. Rien n’est partagé sans ton choix. | Probier es jetzt mit erfundenen Freunden aus, unter Heute › Alle Funktionen. Nichts wird geteilt, bevor du es wählst. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of
