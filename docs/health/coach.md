@@ -127,8 +127,9 @@ app's file list.
     button is not there. Somebody more than about twice as far away as the rider goes unseen, so the sheet asks to look for
     that too. The rules forbid any word about the person and any judgement of how well or how safely they move. The
     answer is a name, the kind of movement, equipment, areas, a usual dose and three tips, only in values the form has
-    (`js/core/ai-exercise.js`). It fills what the rider had left open and never what the film measured. Other way: the whole
-    video; more to look at, but a face, a home and a voice would go out for a name. ARCHITECTURE §10 D67.
+    (`js/core/ai-exercise.js`). It fills in the page, never what the rider changed on it or what the film measured; in an
+    exercise that was saved already it takes the place of the saved words (4.5.1), and the sheet says so first. Other way:
+    the whole video; more to look at, but a face, a home and a voice would go out for a name. ARCHITECTURE §10 D67.
 
 ## Where the facts come from
 

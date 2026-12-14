@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.5.0';
+const VERSION = '4.5.1';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
