@@ -189,7 +189,7 @@ All read on 14 December 2026.
 | Ask a doctor first after a long time without exercise or with an illness; strength on two days | NHS, [Adults aged 19 to 64](https://www.nhs.uk/live-well/exercise/physical-activity-guidelines-for-adults-aged-19-to-64/) (22 May 2024) |
 | Pregnancy: not flat on the back for long, nothing with a risk of falling, no new hard training such as running | NHS, [Exercise in pregnancy](https://www.nhs.uk/pregnancy/keeping-well/exercise/) (24 September 2026) |
 | Diabetes: talk first; some medicines can make blood sugar fall | NIDDK, [Healthy living with diabetes](https://www.niddk.nih.gov/health-information/diabetes/overview/healthy-living-with-diabetes) (October 2023) |
-| BMI from 25 and from 30 | WHO, Obesity and overweight (7 October 2026) |
+| BMI from 25 and from 30 | WHO, [Obesity and overweight](https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight) (7 October 2026) |
 | A first goal of 5 %; one or two pounds a week | CDC, [Steps for losing weight](https://www.cdc.gov/healthy-weight-growth/losing-weight/index.html) (17 January 2025) |
 | Hours of sleep by age | CDC, [About sleep](https://www.cdc.gov/sleep/about/index.html) (15 May 2024) |
 | Vegan: vitamin B12 may be needed as a supplement | NHS, [The vegan diet](https://www.nhs.uk/live-well/eat-well/how-to-eat-a-balanced-diet/the-vegan-diet/) (5 June 2026) |
