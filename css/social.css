@@ -249,7 +249,7 @@
 .srow > .ic { flex: none; width: 20px; height: 20px; color: var(--c-text-3); }
 
 /* A cheer in the running workout: at the top, five seconds, never in the way of a tap. */
-.scheer { position: fixed; z-index: 60; top: calc(var(--safe-top) + 10px); left: 50%; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 8px 16px 8px 8px; border-radius: var(--r-pill);
+.scheer { position: fixed; z-index: 60; top: calc(var(--safe-top) + 80px); left: 50%; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 24px); padding: 8px 16px 8px 8px; border-radius: var(--r-pill);
           background: var(--c-surface-3); color: var(--c-text-1); box-shadow: var(--e-2); font-size: 16px; white-space: nowrap; pointer-events: none; transform: translateX(-50%);
           animation: s-cheer 5s var(--ease) both; }
 .scheer__name { overflow: hidden; text-overflow: ellipsis; }

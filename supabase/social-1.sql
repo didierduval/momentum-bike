@@ -811,7 +811,7 @@ declare
   made uuid;
   day timestamptz := coalesce((p ->> 'happened')::timestamptz, now());
 begin
-  if not social.card_ok(p ->> 'kind', p -> 'card') then raise exception 'soc:card' using errcode = 'P0001'; end if;
+  if social.card_ok(p ->> 'kind', p -> 'card') is not true then raise exception 'soc:card' using errcode = 'P0001'; end if;
   perform social.clean(p -> 'card' ->> 'n', 60);
   if day > now() + interval '1 day' then day := now(); end if;
   if p ->> 'media' is not null and split_part(p ->> 'media', '/', 1) <> me::text then
@@ -1068,7 +1068,7 @@ declare
   c public.soc_challenges;
 begin
   select * into c from public.soc_challenges where id = p_id;
-  if c.id is null or c.held or social.blocked(me, c.owner) or not (social.sees_challenge(me, c) or c.code = p_code) then
+  if c.id is null or c.held or social.blocked(me, c.owner) or not (social.sees_challenge(me, c) or coalesce(c.code = p_code, false)) then
     raise exception 'soc:gone' using errcode = 'P0001';
   end if;
   if social.minor(me) and (c.reach = 'public' or not social.ages_ok(me, c.owner)) then raise exception 'soc:minor' using errcode = 'P0001'; end if;
