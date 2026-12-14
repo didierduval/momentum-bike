@@ -6915,15 +6915,15 @@ Weight page too. Chrome and the Android app are the same; only the reminders dif
 ### 7.84 Friends (4.12, ARCHITECTURE §10 D76)
 
 `#/friends`, not a tab: two taps from Today (All features › Friends), from the search, and for who takes part by the tile
-**Friends** on Today. The bar has a back arrow, **Friends** and one button on the right, + or a person with a +. Under it four pages
+**Feed** on Today (who trains now, else the newest share, and the asks). The bar has a back arrow, **Friends** and one button on the right, + or a person with a +. Under it four pages
 side by side: **Feed · People · Challenges · Groups** (`?tab=people|challenges|groups`). Words: §9.77.
 
 **Nobody took part yet.** A row of animal faces, 🔒 "Only you decide who sees what.", **Try it** "With made-up friends, only on
 this device.", and 🕐 "Real friends: soon". Once the server has its part, the big button is **Sign in for real friends** or
 **Join**, and Try it stands below. In the demo a strip above the page says "Made-up friends", with **End demo**: everything of it
-goes, the choices too. Joining asks for a face, a name, a name to be found by, the date of birth when the profile has none, and the rule with a tick.
+goes, the choices too. Joining asks for a face, a name, the date of birth when the profile has none, and the rule with a tick.
 
-**A person is a face**: one of 16 animals on one of 8 colours, and a name. No photos of people. A red ring with a dot: trains now.
+**A person is a face**: one of 16 animals on one of 8 colours, and a name. No photos of people. A green ring: trains now.
 
 **Feed.** On top me, the number of asks, and each friend who trains now with the kind's icon and the minutes; a tap opens the cheers.
 Then **My people | Everybody** (not under 18). A share is a card: face, name, how long ago, for my own the audience's icon
@@ -6955,7 +6955,7 @@ wanted. The card: the name, how long it still goes, the bar of time, **Together*
 medals for three places and no rank below: the one behind reads "{by} to {name}" with who is just ahead. My number comes
 from the history; nobody types it. **By link, without an account** keeps those of 2.3.2.
 
-**Under 16** nothing of this is shown anywhere, and an invitation says "Friends are open from 16."
+**Under 16** nothing of this is shown anywhere, and an invitation says "From 16 years on."
 
 **Sizes.** One column of at most 640 px. At 320 px the sub-tabs scroll, the audience shows its icons
 with the chosen one's word. Tap areas are 48 px.
@@ -10815,7 +10815,7 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `soc.asks` | Asks | Demandes | Anfragen |
 | `soc.asks.n` | {n} requests | {n} demandes | {n} Anfragen |
 | `soc.asks.n.one` | 1 request | {n} demande | 1 Anfrage |
-| `soc.asks.friend` | wants to be your friend | voudrait devenir amis | möchte mit dir befreundet sein |
+| `soc.asks.friend` | wants to be your friend | te demande en ami | möchte mit dir befreundet sein |
 | `soc.asks.follow` | wants to follow you | veut te suivre | möchte dir folgen |
 | `soc.asked` | Asked | Demandé | Angefragt |
 | `soc.friend.ask` | Be friends | Devenir amis | Freunde werden |
@@ -10828,7 +10828,7 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `soc.add` | Add a friend | Ajouter un ami | Freund hinzufügen |
 | `soc.add.link` | Send a link | Envoyer un lien | Link senden |
 | `soc.add.find` | Find by name | Chercher par nom | Nach Namen suchen |
-| `soc.add.none` | Nobody found. | Personne trouvé. | Niemand gefunden. |
+| `soc.add.none` | Nobody found. | Aucun résultat. | Niemand gefunden. |
 | `soc.inv.msg.p` | Be friends with {name} on Momentum: | {name} t’invite parmi ses amis sur Momentum : | Werde mit {name} auf Momentum befreundet: |
 | `soc.inv.msg.g` | Join the group “{name}” on Momentum: | Rejoins le groupe « {name} » sur Momentum : | Komm in die Gruppe „{name}“ auf Momentum: |
 | `soc.inv.msg.c` | Join the challenge “{name}” on Momentum: | Participe au défi « {name} » sur Momentum : | Mach mit bei der Challenge „{name}“ auf Momentum: |
@@ -10956,7 +10956,7 @@ page. FR *tu*, DE *du*. `tests/social-4-12.test.mjs` checks the table against th
 | `soc.err.offline` | No connection. | Pas de connexion. | Keine Verbindung. |
 | `soc.err.signed-out` | Sign in again. | Reconnecte-toi. | Melde dich wieder an. |
 | `soc.err.not-joined` | Join first. | Inscris-toi d’abord. | Mach zuerst mit. |
-| `soc.err.age` | Friends are open from 16. | Les amis sont ouverts dès 16 ans. | Freunde gibt es ab 16. |
+| `soc.err.age` | From 16 years on. | À partir de 16 ans. | Erst ab 16 Jahren. |
 | `soc.err.born` | Your date of birth is missing. | Il manque ta date de naissance. | Dein Geburtsdatum fehlt. |
 | `soc.err.name` | A name is missing. | Il manque un nom. | Es fehlt ein Name. |
 | `soc.err.handle` | 3 to 20 letters, digits or _. | 3 à 20 lettres, chiffres ou _. | 3 bis 20 Buchstaben, Ziffern oder _. |

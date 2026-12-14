@@ -10,13 +10,13 @@ import { subTabs } from '../sub-tabs.js';
 import { segControl } from '../controls.js';
 import { openSignInSheet } from '../account.js';
 import { friendChallengeRows } from '../friend-challenge.js';
-import { KIND_ICON, METRIC_ICON, REACH_ICON, challengeTime, challengeValue, faceEmoji } from '../../core/social.js';
+import { KIND_ICON, METRIC_ICON, REACH_ICON, challengeTime, faceEmoji } from '../../core/social.js';
 import { act, face, faces, failed, groupIcon, kindWord, nameOf, shareView, tableView, togetherView } from '../social-parts.js';
 import {
   openAddFriend, openAudienceSheet, openChallengeSheet, openCheerSheet, openCommentsSheet, openGroupSheet, openJoinSheet, openMeSheet,
   openNewChallenge, openNewGroup, openPersonSheet, openPickSheet, openShareMenu, personRow, whenWords, yesNo,
 } from '../social-sheets.js';
-import { shareable } from '../social-share.js';
+import { sendValues, shareable } from '../social-share.js';
 
 const TABS = Object.freeze({ feed: 'feed', people: 'friends', challenges: 'public-challenges', groups: 'groups' });
 /** While the page is open the server is asked again this often; the demo answers more often (its people react in seconds). */
@@ -94,22 +94,8 @@ class FriendsView {
     if (this.tab === 'people') return this.soc.circle();
     if (this.tab === 'groups') return this.soc.groups();
     const list = await this.soc.challenges();
-    await this.send(list);
+    await sendValues(this.ctx, list).catch((err) => console.warn('[social] value', err));
     return list;
-  }
-
-  /** My own numbers, worked out here, told to the challenges that run. */
-  async send(list) {
-    const records = await this.ctx.db.rides.list().catch(() => []);
-    for (const c of list) {
-      if (c.state !== 'in' || challengeTime(c, Date.now()).state !== 'on') continue;
-      const v = challengeValue(c, records, Date.now());
-      const mine = c.rows.find((r) => r.me);
-      if (!mine || Math.abs(mine.v - v) < 0.05) continue;
-      c.sum += v - mine.v;
-      mine.v = v;
-      await this.soc.challengeValue(c.id, v).catch((err) => console.warn('[social] value', err));
-    }
   }
 
   wrong(err) {
@@ -141,6 +127,10 @@ class FriendsView {
 
   async welcome() {
     const { ctx, soc } = this;
+    if (!soc.shown) {   // under 16: no link leads here, only a typed address
+      this.body.replaceChildren(h('section', { class: 'swelcome' }, h('p', { class: 'swelcome__lead' }, icon('lock'), h('span', null, t('soc.err.age')))));
+      return;
+    }
     const crowd = ['fox-1', 'panda-2', 'lion-3', 'penguin-4', 'rabbit-5', 'unicorn-6', 'turtle-7'].map((f) => h('span', { class: 'sface sface--l', dataset: { c: f.split('-')[1] } }, faceEmoji(f)));
     const demo = (first) => [h('button', { class: `btn ${first ? 'btn--primary btn--xl' : 'btn--ghost btn--block'}`, type: 'button', dataset: { fk: 'demo-start' },
       onClick: (e) => act(ctx, e.currentTarget, () => soc.startDemo()) }, icon('play'), t('soc.demo.try')), h('p', { class: 'swelcome__sub' }, t('soc.demo.sub'))];

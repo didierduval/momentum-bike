@@ -8,7 +8,7 @@ import { ago, cardWords } from '../social-parts.js';
 
 /** @type {import('../tile.js').TileSpec} */
 export default {
-  id: 'friends', group: 'friends', icon: 'users', title: 'soc.title', href: '#/friends', events: ['social', 'settings'],
+  id: 'friends', group: 'friends', icon: 'users', title: 'soc.tab.feed', href: '#/friends', events: ['social', 'settings'],
   shown: (ctx) => Boolean(ctx.social?.shown) && ctx.social.mode !== 'off',
   data: (ctx, { now }) => {
     const { live, last } = ctx.social?.glance() ?? { live: [], last: null };

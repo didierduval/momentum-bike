@@ -5,7 +5,7 @@
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { counted, dayKeyOf, goalSec, isDemo } from '../core/activity.js';
-import { AUDIENCE_ICON, sessionCard } from '../core/social.js';
+import { AUDIENCE_ICON, challengeTime, challengeValue, sessionCard } from '../core/social.js';
 import { activityOn } from '../core/settings.js';
 import { badgeBoard, badgesOfRide } from '../ride/badges.js';
 import { failed } from './social-parts.js';
@@ -61,10 +61,30 @@ export function friendsRow(ctx, record) {
   return el;
 }
 
+/**
+ * My own numbers in the challenges that run, worked out here from the history and told to the others; `list` is brought up to
+ * date as well. After each activity, and when the challenges are looked at.
+ * @param {object} ctx @param {object[]} [list] the challenges, when they are at hand already
+ */
+export async function sendValues(ctx, list = null, now = Date.now()) {
+  const mine = (list ?? await ctx.social.challenges()).filter((c) => c.state === 'in' && challengeTime(c, now).state === 'on');
+  if (!mine.length) return;
+  const records = await ctx.db.rides.list();
+  for (const c of mine) {
+    const v = challengeValue(c, records, now);
+    const row = c.rows.find((r) => r.me);
+    if (!row || Math.abs(row.v - v) < 0.05) continue;
+    c.sum += v - row.v;
+    row.v = v;
+    await ctx.social.challengeValue(c.id, v);
+  }
+}
+
 /** After an activity: what its owner chose to share by itself, with one toast that can take it back. */
 export async function shareByItself(ctx, record) {
   const soc = ctx.social;
   if (!soc || soc.mode === 'off' || isDemo(record)) return;
+  sendValues(ctx).catch((err) => console.warn('[social] value', err));
   const prefs = soc.prefs();
   const done = [];
   const put = async (what, audience) => {

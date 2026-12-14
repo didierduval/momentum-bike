@@ -78,6 +78,6 @@ export function startCheers(ctx, { what, now = Date.now, doc = globalThis.docume
   }
 
   const timer = setInterval(step, STEP_MS);
-  const offs = [ctx.events.on('ride-saved', (p) => { if (p?.ride) shareByItself(ctx, p.ride); })];
+  const offs = [ctx.events.on('ride-saved', (p) => { if (p?.ride && !p.restored) shareByItself(ctx, p.ride); })];
   return { show, step, stop() { clearInterval(timer); for (const off of offs) off(); el?.remove(); } };
 }

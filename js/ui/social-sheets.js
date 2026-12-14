@@ -297,7 +297,8 @@ export async function openPersonSheet(ctx, who, { code = null } = {}) {
   return close;
 }
 
-const inviteLink = (ctx, what, code, name) => encodeShare(socialEnvelope({ what, code, name }, { appVersion: ctx.version, lang: uiLang(ctx) })).then((c) => shareLink(appUrl(), c));
+/** The link of an invitation: the app's own address and the code (js/core/share-code.js). */
+export const inviteLink = async (ctx, what, code, name) => shareLink(await encodeShare(socialEnvelope({ what, code, name }, { appVersion: ctx.version, lang: uiLang(ctx) })), appUrl());
 
 /** An invitation as a QR code to scan and a link to send: to be friends, into a group, into a challenge. */
 async function inviteParts(ctx, what, code, name) {

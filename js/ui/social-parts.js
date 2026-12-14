@@ -153,7 +153,7 @@ export function shareMedia(ctx, s) {
 export function shareView(ctx, s, on) {
   const picker = h('div', { class: 'sreact__all', role: 'group', 'aria-label': t('soc.react'), hidden: true },
     Object.entries(REACTIONS).map(([k, e]) => h('button', { class: 'sreact__btn', type: 'button', 'aria-label': t(`soc.react.${k}`), 'aria-pressed': String(s.my === k),
-      dataset: { k }, onClick: () => on.onReact(s.my === k ? null : k) }, e)));
+      dataset: { k }, onClick: () => { picker.hidden = true; on.onReact(s.my === k ? null : k); } }, e)));
   const open = h('button', { class: ['schip', s.my && 'is-mine'], type: 'button', 'aria-label': t('soc.react'), 'aria-expanded': 'false', dataset: { fk: `react-${s.id}` },
     onClick: () => { picker.hidden = !picker.hidden; open.setAttribute('aria-expanded', String(!picker.hidden)); } },
   h('span', { 'aria-hidden': 'true' }, s.my ? REACTIONS[s.my] : '🙂'), !s.my && icon('plus'));

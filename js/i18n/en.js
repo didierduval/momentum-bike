@@ -6657,7 +6657,7 @@ export const STRINGS = Object.freeze({
   'soc.err.offline': 'No connection.',
   'soc.err.signed-out': 'Sign in again.',
   'soc.err.not-joined': 'Join first.',
-  'soc.err.age': 'Friends are open from 16.',
+  'soc.err.age': 'From 16 years on.',
   'soc.err.born': 'Your date of birth is missing.',
   'soc.err.name': 'A name is missing.',
   'soc.err.handle': '3 to 20 letters, digits or _.',

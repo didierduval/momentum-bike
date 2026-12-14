@@ -16,7 +16,10 @@ import { createDemo, DEMO_FILES_KV, DEMO_KV } from '../js/social/demo.js';
 import { createSocial, SOCIAL_KV, socialCloud } from '../js/social/index.js';
 import { createServer, errorOf } from '../js/social/server.js';
 import { cleanMp4, fitSize, videoType } from '../js/social/media.js';
-import { goalShare } from '../js/ui/social-share.js';
+import { decodeShare } from '../js/core/share-code.js';
+import { goalShare, sendValues } from '../js/ui/social-share.js';
+import { startCheers } from '../js/ui/social-cheer.js';
+import { inviteLink } from '../js/ui/social-sheets.js';
 import { RELEASES } from '../js/ui/release-log.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
@@ -334,6 +337,50 @@ test('the table gives the last one an aim, not a rank', () => {
   assert.equal(challengeTable([{ who: {}, v: 30, me: true }, { who: {}, v: 20 }]).lead, 10);
 });
 
+test('my number goes out after an activity, only where I take part and it runs', async () => {
+  const now = new Date(2026, 11, 15, 12).getTime();
+  const told = [];
+  const c = (id, more) => ({ id, metric: 'min', state: 'in', first: '2026-12-14', last: '2026-12-20', sum: 50, rows: [{ who: {}, v: 50 }, { who: {}, v: 0, me: true }], ...more });
+  const list = [c('runs'), c('asked', { state: 'asked' }), c('over', { first: '2026-12-01', last: '2026-12-07' }), c('same', { rows: [{ me: true, v: 30 }] })];
+  const ctx = { db: { rides: { list: async () => [run('r1', now - 3_600_000)] } }, social: { challenges: async () => list, challengeValue: async (...a) => { told.push(a); } } };
+  await sendValues(ctx, null, now);
+  assert.deepEqual(told, [['runs', 30]]);
+  assert.deepEqual([list[0].sum, list[0].rows[1].v], [80, 30], 'the page shows it at once');
+});
+
+test('cheers: asked for only while something runs and only by who takes part; an undone delete shares nothing again', async (tc) => {
+  tc.mock.timers.enable({ apis: ['setInterval'] });
+  let now = T0;
+  let live = null;
+  const calls = [];
+  const events = new Emitter();
+  const social = { mode: 'off', me: { live: true }, lastCheer: 0, prefs: () => ({ cheers: true, session: 'all', achievement: 'me', goal: 'me' }), sawCheer() {},
+    liveSet: async (w) => { calls.push(['live', w]); }, cheers: async () => { calls.push(['cheers']); return []; },
+    finished: async (r) => { calls.push(['finished', r.id]); return null; }, challenges: async () => [] };
+  const { step, stop } = startCheers({ events, social }, { what: () => live, now: () => now, doc: {} });
+  const run1 = async (sec) => { for (let i = 0; i < sec; i++) { now += 1000; await step(); } };
+  live = { what: 'bike', sec: 10 };
+  await run1(90);
+  assert.deepEqual(calls, [], 'nobody took part');
+  social.mode = 'real';
+  await run1(61);
+  assert.equal(calls.filter(([k]) => k === 'live').length, 2, 'once a minute');
+  assert.equal(calls.filter(([k]) => k === 'cheers').length, 3, 'every 20 seconds');
+  live = null;
+  await run1(30);
+  assert.deepEqual(calls.at(-1), ['live', null], 'the end is told once, then silence');
+  calls.length = 0;
+  social.me.live = false;   // friends may not see me train: nothing is told and nothing asked
+  live = { what: 'run', sec: 10 };
+  await run1(61);
+  assert.deepEqual(calls, []);
+  events.emit('ride-saved', { ride: run('r1'), restored: true });
+  events.emit('ride-saved', { ride: run('r2') });
+  await null;
+  assert.deepEqual(calls, [['finished', 'r2']]);
+  stop();
+});
+
 // ---- the server's client -----------------------------------------------------------------------------------------------------------
 
 test('the real side: offered only when the tables are there, then signed in, then joined', async () => {
@@ -386,11 +433,17 @@ test('the server’s words become the page’s; files go into one’s own folder
   assert.deepEqual(calls.map((c) => c[0]), ['POST', 'DELETE'], 'the files first');
 });
 
-test('an invitation by link or QR code holds a code and a name only', () => {
+test('an invitation by link or QR code holds a code and a name only', async () => {
   const env = socialEnvelope({ what: 'p', code: 'a1b2c3d4e5f6a7b8c9d0', name: 'Robin' }, { appVersion: '4.12.0', lang: 'en' });
   assert.deepEqual(env.d, { t: 'p', k: 'a1b2c3d4e5f6a7b8c9d0', n: 'Robin' });
   assert.deepEqual(readEnvelope(env).invite, { what: 'p', code: 'a1b2c3d4e5f6a7b8c9d0', name: 'Robin' });
   assert.throws(() => socialEnvelope({ what: 'p', code: 'demo-me-0000', name: 'Robin' }), 'the demo’s code goes nowhere');
+  // the link a QR code holds leads back to the same invitation, and fits a code that a phone reads
+  const link = await inviteLink({ version: '4.12.0', settings: {} }, 'g', 'a1b2c3d4e5f6a7b8c9d0', 'Sunday team');
+  const z = /#\/add\?z=([\w-]+)&v=1$/.exec(link)?.[1];
+  assert.ok(z, link);
+  assert.deepEqual(readEnvelope(await decodeShare(z)).invite, { what: 'g', code: 'a1b2c3d4e5f6a7b8c9d0', name: 'Sunday team' });
+  assert.ok(link.length < 300);
 });
 
 // ---- places, texts, numbers --------------------------------------------------------------------------------------------------------

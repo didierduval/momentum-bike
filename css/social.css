@@ -50,6 +50,7 @@
 .sdemo { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 0 calc(var(--gutter) + var(--safe-right)) 10px calc(var(--gutter) + var(--safe-left)); padding: 0 4px 0 12px;
          border-radius: var(--r-2); background: var(--c-info-soft); font-size: 14px; }
 .sdemo > span { flex: 1; min-width: 0; }
+.sdemo > .btn { min-height: 48px; }
 .sdemo > .ic { flex: none; width: 20px; height: 20px; color: var(--c-info); }
 
 /* Me, who asks, who trains now. */
@@ -163,7 +164,7 @@
 .sfold > summary::-webkit-details-marker { display: none; }
 .ssec { display: flex; flex-direction: column; gap: 10px; }
 .ssec .sauto:first-of-type { border-top: 0; padding-top: 0; }
-.scheer__go { min-width: 52px; font-size: 20px; }
+.scheer__go { min-width: 52px; min-height: 48px; font-size: 20px; }
 
 /* The sheets. */
 .sheet--social .sheet__body > * + * { margin-top: 14px; }
@@ -231,7 +232,7 @@
 .sinvite-more > summary { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 1px solid var(--c-line-strong); border-radius: var(--r-3); font-weight: var(--fw-medium); cursor: pointer; list-style: none; }
 .sinvite-more > summary::-webkit-details-marker { display: none; }
 .sinvite-more[open] > summary { margin-bottom: 12px; }
-.stiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.stiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(62px, 1fr)); gap: 8px; }
 .stile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 68px; padding: 6px 4px; border: 1.5px solid transparent; border-radius: var(--r-2);
          background: var(--c-surface-2); color: var(--c-text-1); font: inherit; font-size: 13px; line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .stile .ic { width: 24px; height: 24px; color: var(--c-text-2); }
