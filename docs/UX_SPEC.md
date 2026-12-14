@@ -6689,8 +6689,9 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
 
 - **Film it** is the form's first row, with a camera. Without it the form works as before.
 - **The filming sheet** opens over the form (§3.8), so Back returns to it with everything that was typed. It says what the app
-  does, five tips (alone and whole in the picture; the phone stands still, 2 to 4 metres away; side on; 4 to 6 reps, or a
-  pose held for 10 seconds; light) and what happens to the video: looked at on this device only, not kept, sent nowhere.
+  does, five tips (alone and whole in the picture; the phone stands still at about hip height, 2 to 4 metres away; side on; 4
+  to 6 reps, or a pose held for 10 seconds; light) and what happens to the video: looked at on this device only, not kept,
+  sent nowhere.
   Where the camera opens it adds that the video may stay in the phone's gallery, and with an AI key what the AI would get.
   On a device that has not got it yet it says that the first video also loads the part that follows the body: 25 MB, once.
 - **Film now** opens the phone's camera (Chrome on a phone, the Android app from 1.7.0 on), **Choose a video** the videos that
@@ -6712,11 +6713,18 @@ Exercise, the picker's Your own exercise, or the list Your own exercises.
   below one; the figure follows at once. Equipment says that the app cannot see what one holds. Areas change the parts in
   colour. What the rider had chosen or typed stays as it was; nothing is stored before Save.
 - **Every exercise of one's own** now also has its usual sets, reps or seconds, and rest (until 4.3 always 3 × 10 and 60 s).
+- **The figure copies what the eye sees** (4.5): straight arms stay straight, also while they point at the phone and look short,
+  and where the arms cross the one that goes over in the video goes over in the figure. When they take turns, the figure
+  does one rep with the right arm over and the next one with the left arm over.
 - **Name and tips from AI**, a button under the figure, only with a key, for adults, and when nobody else was seen in the
-  video (docs/health/coach.md). Its sheet shows the one picture (up to three moments of a rep, the face under a grey disc) and
-  the lines that go with it, word for word, what does not go, "Look first that your face is covered and nobody else is in the
-  picture", and the cost. **Send to Claude** sends it. The answer fills in what the rider had left open, the line on top says
-  so, and the film's own measures stay.
+  video (docs/health/coach.md). 4.5: the rider chooses what goes. Its sheet asks **Which pictures should be sent?** and shows
+  up to nine pictures of one rep in their order (of a hold up to three), in rows of three (a body that lies: of two), the face
+  under a grey disc. The ones that show the movement best, up to three, of a hold one, have a tick and a coloured frame; a tap
+  adds a picture or leaves it out, and the line below counts them. With none chosen it says so and Send waits. **Your
+  instructions (optional)** is a field for up to 300 characters, with an example. Then the lines that go along, word for word,
+  what does not go, and the cost. **Send to Claude** sends it; while it is on its way nothing can be changed, and Stop calls
+  it off. Pictures and words stay for another try as long as the form is open. The answer fills in what the rider had left
+  open, the line on top says so, and the film's own measures stay.
 - **From then on** the exercise moves in the player and stands still in lists and pictures like one of the catalogue's, also in
   workouts, links, backups and past sessions. Filmed again, it changes everywhere at once. With figures set to still, or
   reduced motion, it stands still in the form too.
@@ -9887,26 +9895,29 @@ The words of §7.76. FR *tu*, DE *du*. The privacy text Android shows (`health_r
 | `rel.r432.2` | “Check for updates” no longer says you have the latest version when a newer one didn’t arrive complete. | « Rechercher une mise à jour » ne dit plus que tu as la dernière version quand une plus récente n’est pas arrivée complète. | „Nach Updates suchen“ sagt nicht mehr, dass du die neueste Version hast, wenn eine neuere nicht vollständig angekommen ist. |
 
 ### 9.69 4.4: film it
-The words of §7.77, the lines of What's new, and the coach's line on what is sent, which now names the picture of a filmed
-exercise. FR *tu*, DE *du*. French and German leave out the feet of the distance tips. `tests/film-ui.test.mjs` checks this
-table against the code.
+The words of §7.77 as they are now (4.5 changed those for the AI's pictures), the lines of What's new of 4.4 and 4.5, and the
+coach's line on what is sent, which names the pictures of a filmed exercise. FR *tu*, DE *du*. French and German leave out the
+feet of the distance tips. `tests/film-ui.test.mjs` checks this table against the code.
 
 | Key | English | French | German |
 |---|---|---|---|
 | `rel.r440.1` | Film it: do a move of your own in front of your phone. The app makes a moving figure of it and fills in the exercise, for you to check and save. Under Train › Create › New › Exercise. | Filmer l’exercice : fais un mouvement à toi devant ton téléphone. L’appli en crée une figure animée et remplit l’exercice, à toi de vérifier et d’enregistrer. Dans Sport › Créer › Nouveau › Exercice. | Übung filmen: Mach eine eigene Bewegung vor deinem Handy. Die App macht daraus eine bewegte Figur und füllt die Übung aus, du prüfst und speicherst sie. Unter Training › Erstellen › Neu › Übung. |
 | `rel.r440.2` | The video stays on your phone, and the app does not keep it. With your own AI key, the AI can add a name and tips from one picture with your face covered. | La vidéo reste sur ton téléphone, et l’appli ne la garde pas. Avec ta propre clé IA, l’IA peut ajouter un nom et des conseils à partir d’une image où ton visage est couvert. | Das Video bleibt auf deinem Handy, und die App behält es nicht. Mit deinem eigenen KI-Schlüssel kann die KI aus einem Bild mit verdecktem Gesicht einen Namen und Tipps ergänzen. |
 | `rel.r440.3` | In the Android app the camera opens from version 1.7.0 on. Before that, choose a video you already have. | Dans l’appli Android, la caméra s’ouvre à partir de la version 1.7.0. Avant, choisis une vidéo que tu as déjà. | In der Android-App öffnet sich die Kamera ab Version 1.7.0. Vorher kannst du ein Video auswählen, das du schon hast. |
+| `rel.r450.1` | Film it: you choose which pictures of your movement go to your AI, and you can add instructions, such as what you hold. | Filmer l’exercice : tu choisis quelles images de ton mouvement vont à ton IA, et tu peux ajouter des consignes, par exemple ce que tu tiens. | Übung filmen: Du wählst aus, welche Bilder deiner Bewegung an deine KI gehen, und kannst Hinweise dazuschreiben, zum Beispiel, was du hältst. |
+| `rel.r450.2` | The figure copies you better: straight arms stay straight, crossing arms switch which one goes on top when you do, and quick moves keep their pace. | La figure t’imite mieux : les bras tendus restent tendus, le bras qui passe au-dessus change quand tu en changes, et les mouvements rapides gardent leur rythme. | Die Figur macht es dir besser nach: Gestreckte Arme bleiben gestreckt, bei gekreuzten Armen wechselt der obere, wenn du wechselst, und schnelle Bewegungen behalten ihr Tempo. |
+| `rel.r450.3` | Fixed: on some phones the AI got a picture from the start of the video, before the movement. | Corrigé : sur certains téléphones, l’IA recevait une image du début de la vidéo, avant le mouvement. | Behoben: Auf manchen Handys bekam die KI ein Bild vom Anfang des Videos, vor der Bewegung. |
 | `film.it` | Film it | Filmer l’exercice | Übung filmen |
 | `film.itSub` | Do it in front of your phone: the app makes the moving figure and fills in this page. | Fais-le devant ton téléphone : l’appli crée la figure animée et remplit cette page. | Mach sie vor deinem Handy: Die App erstellt die bewegte Figur und füllt diese Seite aus. |
 | `film.lead` | The app follows your body in a short video and makes its own figure move the same way. | L’appli suit ton corps dans une courte vidéo et fait bouger sa propre figure de la même façon. | Die App folgt deinem Körper in einem kurzen Video und bewegt ihre eigene Figur genauso. |
 | `film.tip.alone` | Be alone in the picture, from head to feet, all the time. | Personne d’autre dans l’image, et toi visible de la tête aux pieds, tout le temps. | Sei allein im Bild, von Kopf bis Fuß, die ganze Zeit. |
-| `film.tip.phone` | Stand the phone up, 2 to 4 metres (7 to 13 feet) away. It must not move. | Cale le téléphone debout, à une distance de 2 à 4 mètres. Il ne doit pas bouger. | Stell das Handy aufrecht hin, 2 bis 4 Meter entfernt. Es darf sich nicht bewegen. |
+| `film.tip.phone` | Stand the phone up at about hip height, 2 to 4 metres (7 to 13 feet) away. It must not move. | Cale le téléphone debout, à peu près à hauteur de hanches, à une distance de 2 à 4 mètres. Il ne doit pas bouger. | Stell das Handy aufrecht etwa auf Hüfthöhe, 2 bis 4 Meter entfernt. Es darf sich nicht bewegen. |
 | `film.tip.side` | Stand sideways to it. Face it only for a movement to the side, like a jumping jack. | Mets-toi de profil. Fais-lui face seulement pour un mouvement sur le côté, comme un jumping jack. | Stell dich seitlich zum Handy. Schau nur bei einer Bewegung zur Seite hinein, wie beim Hampelmann. |
 | `film.tip.reps` | Do 4 to 6 reps at your usual pace. For a pose, hold still for 10 seconds. | Fais 4 à 6 répétitions à ton rythme habituel. Pour une posture, reste immobile 10 secondes. | Mach 4 bis 6 Wiederholungen in deinem üblichen Tempo. Für eine Haltung: 10 Sekunden still halten. |
 | `film.tip.light` | Good light helps, and clothes that show how your arms and legs move. | Une bonne lumière aide, et des vêtements qui laissent voir tes bras et tes jambes bouger. | Gutes Licht hilft, und Kleidung, bei der man sieht, wie sich Arme und Beine bewegen. |
 | `film.private` | The app looks at the video on this device only. It does not keep it and sends it nowhere. | L’appli regarde la vidéo sur cet appareil seulement. Elle ne la garde pas et ne l’envoie nulle part. | Die App schaut sich das Video nur auf diesem Gerät an. Sie behält es nicht und sendet es nirgendwohin. |
 | `film.gallery` | A video you take here may stay in your phone’s gallery. | Une vidéo prise ici peut rester dans la galerie de ton téléphone. | Ein Video, das du hier aufnimmst, kann in der Galerie deines Handys bleiben. |
-| `film.private.ai` | Ask the AI for a name afterwards, and it gets one picture with your face covered. You see it first. | Si tu demandes ensuite un nom à l’IA, elle reçoit une image où ton visage est couvert. Tu la vois d’abord. | Fragst du danach die KI nach einem Namen, bekommt sie ein Bild mit verdecktem Gesicht. Du siehst es vorher. |
+| `film.private.ai` | Ask the AI for a name afterwards, and it gets the pictures you choose, with your face covered, never the video. | Si tu demandes ensuite un nom à l’IA, elle reçoit les images que tu choisis, avec ton visage couvert, jamais la vidéo. | Fragst du danach die KI nach einem Namen, bekommt sie die Bilder, die du auswählst, mit verdecktem Gesicht, nie das Video. |
 | `film.first` | The first time, the app also loads the part that follows your body: {size} MB, only once. Best on Wi-Fi. | La première fois, l’appli télécharge aussi ce qui suit ton corps : {size} Mo, une seule fois. De préférence en Wi-Fi. | Beim ersten Mal lädt die App auch den Teil, der deinem Körper folgt: {size} MB, nur dieses eine Mal. Am besten im WLAN. |
 | `film.take` | Film now | Filmer maintenant | Jetzt filmen |
 | `film.pick` | Choose a video | Choisir une vidéo | Video auswählen |
@@ -9946,23 +9957,30 @@ table against the code.
 | `film.pace.back` | Back | Retour | Zurück |
 | `film.pace.sec` | {sec} s | {sec} s | {sec} s |
 | `film.ai.title` | Name and tips from AI | Nom et conseils par l’IA | Name und Tipps von der KI |
-| `film.ai.lead` | {who} looks at this picture and suggests a name, the movement, equipment, areas, how much to do and three tips. They go into the page for you to check. | {who} regarde cette image et propose un nom, le mouvement, le matériel, les zones, combien en faire et trois conseils. Tout arrive dans la page, à toi de vérifier. | {who} schaut sich dieses Bild an und schlägt einen Namen, die Bewegung, die Ausrüstung, Bereiche, den Umfang und drei Tipps vor. Alles kommt auf die Seite, und du prüfst es. |
-| `film.ai.alt` | The picture that is sent: moments of your movement, with your face covered | L’image qui est envoyée : des moments de ton mouvement, ton visage couvert | Das Bild, das gesendet wird: Momente deiner Bewegung, dein Gesicht verdeckt |
+| `film.ai.lead` | {who} looks at the pictures you choose and suggests a name, movement, equipment, areas, sets and tips. You check them all afterwards. | {who} regarde les images que tu choisis et propose un nom, le mouvement, le matériel, les zones, les séries et des conseils. Ensuite, tu vérifies tout. | {who} schaut sich die Bilder an, die du auswählst, und schlägt Name, Bewegung, Ausrüstung, Bereiche, Sätze und Tipps vor. Danach prüfst du alles. |
+| `film.ai.pics` | Which pictures should be sent? | Quelles images envoyer ? | Welche Bilder sollen gesendet werden? |
+| `film.ai.pic` | Picture {i} of {n} | Image {i} sur {n} | Bild {i} von {n} |
+| `film.ai.count` | Chosen: {k} of {n}. Tap a picture to add it or leave it out. | Images choisies : {k} sur {n}. Touche une image pour l’ajouter ou l’enlever. | Ausgewählt: {k} von {n}. Tippe ein Bild an, um es dazuzunehmen oder wegzulassen. |
+| `film.ai.need` | Choose at least one picture. | Choisis au moins une image. | Wähle mindestens ein Bild aus. |
+| `film.ai.note` | Your instructions (optional) | Tes consignes (facultatif) | Deine Hinweise (optional) |
+| `film.ai.example` | For example: I hold a light band. Tips for my shoulders, please. | Par exemple : je tiens un élastique léger. Donne des conseils pour mes épaules. | Zum Beispiel: Ich halte ein leichtes Band. Bitte Tipps für meine Schultern. |
+| `film.ai.also` | Also sent, measured in your video: | Envoyé aussi, mesuré dans ta vidéo : | Geht auch mit, in deinem Video gemessen: |
 | `film.ai.line.reps` | One rep takes {sec} s | Une répétition dure {sec} s | Eine Wiederholung dauert {sec} s |
 | `film.ai.line.held` | One rep takes {sec} s, {hold} s of it held still | Une répétition dure {sec} s, dont {hold} s sans bouger | Eine Wiederholung dauert {sec} s, davon {hold} s gehalten |
 | `film.ai.line.hold` | A pose that is held | Une posture que l’on tient | Eine Haltung, die gehalten wird |
 | `film.ai.line.count` | Counted in reps | Compté en répétitions | Gezählt in Wiederholungen |
 | `film.ai.line.sec` | Counted in seconds | Compté en secondes | Gezählt in Sekunden |
 | `film.ai.line.side` | One side works at a time | Un seul côté travaille à la fois | Es arbeitet immer nur eine Seite |
+| `film.ai.line.turns` | The arms cross in front of the body, and the one on top changes with every rep | Les bras se croisent devant le corps, et celui du dessus change à chaque répétition | Die Arme kreuzen sich vor dem Körper, und der obere wechselt mit jeder Wiederholung |
 | `film.ai.line.near` | Nearest exercises in the app: {a}, {b}, {c} | Exercices les plus proches dans l’appli : {a}, {b}, {c} | Ähnlichste Übungen in der App: {a}, {b}, {c} |
-| `film.ai.only` | Only this picture and these lines are sent: not the video, not your name, not your log. | Seules cette image et ces lignes sont envoyées : ni la vidéo, ni ton nom, ni ton journal. | Gesendet werden nur dieses Bild und diese Zeilen: nicht das Video, nicht dein Name, nicht dein Tagebuch. |
-| `film.ai.face` | Look first that your face is covered and nobody else is in the picture. | Vérifie d’abord que ton visage est couvert et que personne d’autre n’est sur l’image. | Schau zuerst, ob dein Gesicht verdeckt und sonst niemand auf dem Bild ist. |
+| `film.ai.only` | Only the pictures you chose, your instructions and these lines are sent: not the video, not your name, not your log. | Seules les images choisies, tes consignes et ces lignes sont envoyées : ni la vidéo, ni ton nom, ni ton journal. | Gesendet werden nur die ausgewählten Bilder, deine Hinweise und diese Zeilen: nicht das Video, nicht dein Name, nicht dein Tagebuch. |
+| `film.ai.face` | Look first that your face is covered and nobody else is in the pictures you send. | Vérifie d’abord que ton visage est couvert et que personne d’autre n’est sur les images envoyées. | Schau zuerst, ob auf den gesendeten Bildern dein Gesicht verdeckt und sonst niemand zu sehen ist. |
 | `film.ai.cost` | Cost: {cents}, paid by you to the service. | Coût : {cents}, que tu paies au service. | Kosten: {cents}, du zahlst direkt an den Dienst. |
 | `film.ai.send` | Send to {who} | Envoyer à {who} | An {who} senden |
-| `film.ai.busy` | {who} is looking at it… | {who} regarde l’image… | {who} schaut sich das Bild an… |
+| `film.ai.busy` | {who} is looking at it… | {who} regarde tes images… | {who} schaut sich deine Bilder an… |
 | `film.ai.none` | The AI could not tell which exercise this is. Fill in the page yourself. | L’IA n’a pas pu dire quel exercice c’est. Remplis la page toi-même. | Die KI konnte nicht sagen, welche Übung das ist. Füll die Seite selbst aus. |
 | `film.ai.done` | {who} filled in what you had left open. AI can be wrong: check it and change what you like. | {who} a rempli ce que tu avais laissé ouvert. L’IA peut se tromper : vérifie et change ce que tu veux. | {who} hat ausgefüllt, was du offen gelassen hattest. KI kann sich irren: Prüfe es und ändere, was du möchtest. |
-| `ai.know.sent` | Sent only when you tap: your question with a short summary of your log, the photo you chose, made smaller and without its place, or a picture of an exercise you filmed, your face covered. | Envoyé seulement quand tu appuies : ta question avec un court résumé de ton journal, la photo choisie, réduite et sans son lieu, ou une image d’un exercice que tu as filmé, ton visage couvert. | Gesendet wird nur, wenn du tippst: deine Frage mit einer kurzen Übersicht aus deinem Tagebuch, das gewählte Foto, verkleinert und ohne Ort, oder ein Bild einer Übung, die du gefilmt hast, dein Gesicht verdeckt. |
+| `ai.know.sent` | Sent only when you tap: your question with a short summary of your log, the photo you chose, made smaller and without its place, or the pictures you chose of an exercise you filmed, your face covered. | Envoyé seulement quand tu appuies : ta question avec un court résumé de ton journal, la photo choisie, réduite et sans son lieu, ou les images que tu as choisies d’un exercice filmé, ton visage couvert. | Gesendet wird nur, wenn du tippst: deine Frage mit einer kurzen Übersicht aus deinem Tagebuch, das gewählte Foto, verkleinert und ohne Ort, oder die Bilder, die du von einer gefilmten Übung ausgewählt hast, dein Gesicht verdeckt. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

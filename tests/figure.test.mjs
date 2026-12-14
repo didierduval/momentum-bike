@@ -327,6 +327,54 @@ test('repTimeline: one cycle per rep at the tempo — down 2 s, up 1 s, the hold
   for (let w = 0; w < 1; w += 0.01) { const u = sq.uAt(w); assert.ok(u >= 0 && u < 1, `u ${u}`); }
 });
 
+// 4.5: a loop of two reps, the second with the arms exchanged (a filmed movement whose arms take turns)
+const inTurn = (more = {}) => def({ view: 'front', dur: 2000, reps: 2, higherOver: true, props: [{ type: 'floor' }], ...more,
+  keys: [[0, {}], [0.05, {}], [0.25, { shN: 90, shF: 20 }], [0.5, {}], [0.55, {}], [0.75, { shN: 20, shF: 90 }]] });
+
+test('a loop of two reps: the phases are the first one’s, and every other rep is the second one', () => {
+  const f = inTurn(), ph = keyPhases(f), one = { down: 1, up: 1, hold: 0 };
+  assert.deepEqual([ph.s0, ph.s1, ph.e0, ph.e1, ph.hold], [0, 0.05, 0.25, 0.25, false]);
+  for (const [tempo, ms] of [[null, 2000], [one, 2000], [{ down: 2, up: 1, hold: 1 }, 4000]]) {
+    const tl = repTimeline(f, tempo);
+    assert.deepEqual([tl.reps, tl.periodMs], [2, ms], 'the time is one rep’s');
+    for (let w = 0; w < 1; w += 0.05) {
+      const [a, b, c] = [w, w + 1, w + 2].map((v) => tl.uAt(v));
+      assert.ok([a, b].every((u) => u >= 0 && u < 1));
+      assert.ok(close((b - a + 1) % 1, 0.5), `the second rep half a loop later: ${a} ${b}`);
+      assert.ok(close(a, c), 'the third is the first again');
+    }
+    assert.ok(close(tl.uAt(0), 0.05) && close(tl.uAt(1), 0.55));
+  }
+  assert.equal(repTimeline(figureById('bodyweight-squat')).reps, 1);
+  // the clock goes on into the second rep; another tempo in the middle of it stays in that rep
+  const c = fakeFrames(60), draws = [], loop = createFigureLoop({ timeline: repTimeline(f, one), draw: (u) => draws.push(u), now: c.now, raf: c.raf, caf: c.caf });
+  loop.setPhase(0);
+  loop.set('playing', true);
+  c.run(1000);
+  assert.ok(draws[draws.length - 1] < 0.5);
+  c.run(2000);
+  const u = draws[draws.length - 1];
+  assert.ok(u > 0.6 && u < 0.95, `half way through the second rep: ${u}`);
+  loop.setTimeline(repTimeline(f, { down: 2, up: 2, hold: 0 }));
+  assert.ok(close(draws[draws.length - 1], u, 0.03), 'no jump into the other rep');
+  loop.setPhase(0);
+  assert.ok(close(draws[draws.length - 1], 0.05), 'a new set starts with the first one');
+  loop.stop();
+});
+
+test('of two arms that cross, the one with the higher hand is drawn over the other, where the figure says so', () => {
+  const layers = (fig, u) => {   // the arms as they are drawn, the upper one last
+    const els = frame(fig, u, 'x', fit(fig)), n = els.length;
+    return [els.slice(n - 6, n - 3), els.slice(n - 3)].map((l) => l.map((e) => e.a.d).join('|'));
+  };
+  const f = inTurn(), plain = inTurn({ higherOver: false });
+  assert.deepEqual(layers(f, 0), layers(plain, 0), 'level: as ever');
+  assert.deepEqual(layers(f, 0.25), layers(plain, 0.25), 'the near one is higher and is the upper one anyway');
+  assert.deepEqual(layers(f, 0.75), layers(plain, 0.75).reverse(), 'the far one is higher: it goes over');
+  assert.equal(frame(f, 0, 'x', fit(f)).length, frame(f, 0.75, 'x', fit(f)).length, 'the same elements, for a player that changes them in place');
+  for (const d of POSE_DEFS) assert.ok(!('higherOver' in d) && !('reps' in d), `${d.id}: the catalogue's figures need neither`);
+});
+
 // ---- the frame clock -------------------------------------------------------------------------------------------
 
 function fakeFrames(hz, jitter = 0) {

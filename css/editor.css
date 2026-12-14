@@ -197,9 +197,22 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 .film-screen[hidden] { display: none; }
 /* the video and, over it, the body that was found: one size for both (js/film/camera.js, READ.side) */
 .film-screen > :is(video, canvas) { grid-area: 1 / 1; max-width: min(100%, 720px); max-height: min(46vh, 720px); border-radius: var(--r-4); }
-/* what would go to the rider's AI: the picture, then the lines that go with it */
-.film-ai { display: grid; gap: 14px; }
-.film-ai__strip { display: block; width: 100%; height: auto; border-radius: var(--r-4); border: 1px solid var(--c-line); }
+/* what would go to the rider's AI: the pictures of one rep to choose from (4.5), their own words, and the lines that go along */
+.film-ai { display: grid; gap: 16px; }
+.film-ai__what { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.film-ai__what:disabled { opacity: .6; }
+.film-ai__pics { display: grid; grid-template-columns: repeat(var(--across, 3), minmax(0, 1fr)); gap: 10px; }
+.film-ai__pic { position: relative; display: block; min-width: 0; min-height: var(--tap-min); padding: 0; border: 0; border-radius: var(--r-3);
+  background: var(--c-surface-2); }
+.film-ai__pic > canvas { display: block; width: 100%; height: auto; border-radius: inherit; opacity: .4; }
+.film-ai__pic[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--c-brand); }
+.film-ai__pic[aria-pressed="true"] > canvas { opacity: 1; }
+.film-ai__pic:focus-visible { outline-offset: 4px; }
+.film-ai__tick { position: absolute; right: 6px; bottom: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--c-outline); background: var(--c-surface-1); color: var(--c-brand-text); }
+.film-ai__tick > .ic { visibility: hidden; stroke-width: 3; }
+[aria-pressed="true"] > .film-ai__tick { border-color: var(--c-brand); }
+[aria-pressed="true"] > .film-ai__tick > .ic { visibility: visible; }
 .film-ai__lines { margin: 0; padding-left: 20px; color: var(--c-text-2); }
 .film-ai__lines > li + li { margin-top: 4px; }
 .film-bar { position: relative; height: 10px; overflow: hidden; border-radius: 5px; background: var(--c-surface-2); }

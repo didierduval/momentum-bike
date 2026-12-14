@@ -11,17 +11,19 @@ import { keyPhases } from '../figure/rig.js';
 import { exerciseById } from '../core/exercises.js';
 import { at3, cleanTrack, median, POINTS } from './track.js';
 import { cleanRep, findReps, heldPose } from './reps.js';
-import { bodyFrames, viewOf } from './body.js';
+import { armsOf, bodyFrames, overOf, viewOf } from './body.js';
 import { fewPoses, fitBody } from './build.js';
-import { MATCH, nearest, sidesOf } from './match.js';
+import { elbowOf, MATCH, nearest, sidesOf } from './match.js';
 
 /** Why a film gives no exercise; each has its own words on the page (copy keys film.no.<why>). */
 export const WHY = Object.freeze(['nobody', 'two', 'dark', 'short', 'feet', 'head', 'far', 'norep', 'figure']);
 
 /** inside: the share of the pictures feet and head must be in; far: a body smaller than this share of the picture's height
  * says too little; holdSec: a rep that waits this long at its far end is a held pose; quickMs: faster ones go by time;
- * lift: the most a body is put higher so that no hand dips into the floor (units). */
-export const FILM = Object.freeze({ inside: 0.7, far: 0.28, dark: 0.16, holdSec: 8, quickMs: 1200, apart: 17.5, later: 15, lift: 3 });
+ * lift: the most a body is put higher so that no hand dips into the floor (units); straight, bent: an exercise whose elbows
+ * bend less, or more, than this has straight arms, or bent ones (degrees). */
+export const FILM = Object.freeze({ inside: 0.7, far: 0.28, dark: 0.16, holdSec: 8, quickMs: 1200, apart: 17.5, later: 15, lift: 3,
+  straight: 20, bent: 40 });
 
 const no = (why) => ({ ok: false, why });
 
@@ -31,12 +33,12 @@ const no = (why) => ({ ok: false, why });
  * @param {{ drawn?: Record<string, 'L'|'R'> }} [o] drawn: the side the catalogue's each-side figures work (strength-live.js
  *   DRAWN_SIDES; not listed: the right one)
  * @returns {{ ok: true, move: object, held: boolean, mode: 'reps'|'time', tempo: { down: number, up: number, hold: number },
- *   perSide: boolean, reps: number, close: boolean, like: { id: string, d: number, swap: boolean }[], at: number[] }
- *   |{ ok: false, why: string }}
+ *   perSide: boolean, reps: number, close: boolean, like: { id: string, d: number, swap: boolean }[], at: number[],
+ *   span: [number, number] }|{ ok: false, why: string }}
  *   move: the checked movement (js/core/moves.js); reps: how many the film shows (0: a hold); like: the nearest three of
  *   the catalogue; close: whether the first one really looks like it; at: the film's times, ms, that show it best: the
- *   start, half way and the far end of one rep, three parts of a movement that has several, or the middle of a hold
- *   (js/film/stills.js)
+ *   start, half way and the far end of one rep, three parts of a movement that has several, or the middle of a hold; span:
+ *   from when to when that rep, or the still part of that hold, goes (both for js/film/stills.js)
  */
 export function understand(film, { drawn = {} } = {}) {
   const track = cleanTrack(film);
@@ -60,6 +62,7 @@ export function understand(film, { drawn = {} } = {}) {
   let rep = held ? { R: heldPose(track, found.from, found.to), K: 0, ms: 3000 } : cleanRep(track, found.reps);
   let pace = null;
   let parts = [0.5];   // of one rep or of the hold: what shows it best
+  let all = held ? [0.25, 0.75] : [0, 1];   // and the part of it there are pictures of: a hold's without its ends
   if (!held) {
     if (found.turns) {
       rep = fromFarEnd(rep);
@@ -71,11 +74,16 @@ export function understand(film, { drawn = {} } = {}) {
       if (!pace) rep.ms = (rep.ms + Math.max(rep.ms, Math.min(apart * 1000, 1.25 * rep.ms))) / 2;
       const end = pace ? (pace.end[0] + pace.end[1]) / 2 / rep.K : 0;
       parts = pace ? [0, pace.half / rep.K, end] : momentsOf(rep);
-      if (pace?.hold >= FILM.holdSec) { rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 }; held = true; parts = [end]; }
+      if (pace?.hold >= FILM.holdSec) {
+        all = pace.end.map((k) => k / rep.K);
+        rep = { R: middleOf(rep.R, ...pace.end), K: 0, ms: 3000 };
+        held = true;
+        parts = [end];
+      }
     }
   }
   const [a, b] = found.kind === 'reps' ? found.reps[(found.reps.length - 1) >> 1] : [from, to];
-  const at = parts.map((p) => Math.round(track.t0 + ((a + p * (b - a)) * 1000) / track.fps));
+  const when = (p) => Math.round(track.t0 + ((a + p * (b - a)) * 1000) / track.fps);
   const v = viewOf(rep.R, rep.K);
   const frames = bodyFrames(rep.R, rep.K, v, sureOf(track, from, to));
   const like = nearest(frames, { view: v.view, held });
@@ -88,7 +96,10 @@ export function understand(film, { drawn = {} } = {}) {
   const perSide = !both && (close ? first.perSide : sides.now > FILM.apart);
   const side = perSide ? sideOf(frames, like[0], close, drawn) : null;
 
-  const fit = fitBody(held ? frames : frames.slice(0, rep.K), { view: v.view, trunkLen: trunkOf(track) });
+  const cross = v.view === 'front' && !held && !found.turns && !perSide ? overOf(track, found, rep, frames) : null;
+  const elbow = elbowOf(like[0].id);
+  const fit = fitBody(held ? frames : frames.slice(0, rep.K), { view: v.view, trunkLen: trunkOf(track), arms: armsOf(rep.R, rep.K, v, track.away),
+    likely: like[0].d <= MATCH.kin && elbow < FILM.straight ? 'straight' : close && elbow > FILM.bent ? 'bent' : null, cross });
   const { move: raw } = fewPoses(fit, { ms: rep.ms, ...(found.turns ? { rest: 0 } : {}) });
   const focus = close ? focusLike(first, like[0].swap) : focusFor(first.area, side);
   // a hand that dips into the floor on its way from one pose to the next: the body goes up a little, or the hand is no
@@ -101,7 +112,7 @@ export function understand(film, { drawn = {} } = {}) {
   const tempo = held ? { down: 0, up: 0, hold: 3 } : tempoOf(move, pace, rep.ms, found.turns === true);
   const loop = (tempo.down + tempo.up + tempo.hold) * 1000;
   const mode = held ? 'time' : close ? first.mode : loop <= FILM.quickMs ? 'time' : 'reps';
-  return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like, at };
+  return { ok: true, move, held, mode, tempo, perSide, reps: held ? 0 : found.reps.length, close, like, at: parts.map(when), span: all.map(when) };
 }
 
 /** How well each point was seen over a part of the film. */
@@ -179,6 +190,8 @@ const WAY = 2.35;
 const REST = 1.2;
 /** A shorter wait at the far end, seconds, is the turn itself: the tracker stops a moment before the body does. */
 const TURN = 0.75;
+/** Reps that follow each other in less than this, seconds, are a quick movement without a rest to speak of. */
+const QUICK = 2;
 /** Limbs that turn less than this (units: the angle times the length) say too little: then the points' way counts. */
 const LITTLE = 12;
 /** A pose this far from the one at the far end is another one (a share of the whole way, and at least so many units: a
@@ -214,8 +227,8 @@ function paceOf(rep, apart) {
   back *= REST;
   const all = out + back + hold;
   const most = Math.max(rep.ms / 1000, Math.min(apart, 1.25 * (rep.ms / 1000)));
-  // a quick movement has no rest to speak of: one follows the other, so its reps last as long as they are apart
-  if (all > most || (most < 1.5 && all > 0)) [out, back, hold] = [out, back, hold].map((v) => (v * most) / all);
+  // a quick movement: one rep follows the other, so they last as long as they are apart
+  if (all > most || (most < QUICK && all > 0)) [out, back, hold] = [out, back, hold].map((v) => (v * most) / all);
   return { out, hold, back, half: up(0.5), end: [Math.ceil(up(0.93)), Math.floor(down(0.93))] };
 }
 
@@ -225,8 +238,10 @@ const tidy = (s) => (s < 0.95 ? Math.max(0.3, Math.round(s * 10) / 10) : Math.mi
 /** The pace as a tempo: which way is down and which is up, the figure says; without a pace its own far end divides the loop.
  * @param {object} move @param {ReturnType<typeof paceOf>} pace @param {number} ms the loop @param {boolean} turns right and left in turn */
 function tempoOf(move, pace, ms, turns) {
-  const ph = keyPhases(moveFigure(figureOfMove(move)));
-  let [a, b, hold] = pace ? [pace.out, pace.back, pace.hold] : [(ph.e0 - ph.s1) * (ms / 1000), (1 - ph.e0 + ph.s1) * (ms / 1000), 0];
+  const fig = moveFigure(figureOfMove(move));
+  const ph = keyPhases(fig);
+  const out = (ph.e0 - ph.s1) * (fig.reps ?? 1);   // the share of a rep
+  let [a, b, hold] = pace ? [pace.out, pace.back, pace.hold] : [out * (ms / 1000), (1 - out) * (ms / 1000), 0];
   if (turns && Math.abs(a - b) < 0.35 * (a + b)) a = b = (a + b) / 2;   // the same for each side
   [a, b] = [tidy(a), tidy(b)];
   hold = hold ? Math.round(hold * 2) / 2 : 0;

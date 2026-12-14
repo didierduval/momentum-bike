@@ -311,8 +311,9 @@ function edges(D, row, m, [x, y], size, before, after) {
 /**
  * The clean rep: the reps laid over one another, the middle of them point by point, closed to a loop.
  * @param {object} track @param {[number, number][]} reps
- * @returns {{ R: Float64Array, K: number, ms: number, spread: number }} R: K + 1 phases × 33 × 3, the last one the first
- *   again; ms: how long one takes; spread: how far the reps lie apart (units)
+ * @returns {{ R: Float64Array, K: number, ms: number, spread: number, each: { rep: [number, number], at: Float64Array }[] }}
+ *   R: K + 1 phases × 33 × 3, the last one the first again; ms: how long one takes; spread: how far the reps lie apart
+ *   (units); each: the reps it was made from, and the film's frame (with its fraction) for every phase
  */
 export function cleanRep(track, reps) {
   const { F, dim } = features(track, 1);
@@ -361,6 +362,7 @@ export function cleanRep(track, reps) {
   }
   const K = REPS.phases;
   const R = new Float64Array((K + 1) * POINTS * 3);
+  const each = order.map((r) => ({ rep: r, at: new Float64Array(K + 1) }));
   let j = 0;
   for (let k = 0; k <= K; k += 1) {
     const want = phase[0] + ((phase[n - 1] - phase[0]) * k) / K;
@@ -369,6 +371,7 @@ export function cleanRep(track, reps) {
     for (let i = 0; i < POINTS; i += 1) {
       for (let d = 0; d < 3; d += 1) R[at3(k, i, d)] = mid[at3(j, i, d)] + (mid[at3(j + 1, i, d)] - mid[at3(j, i, d)]) * s;
     }
+    maps.forEach((mp, r) => { each[r].at[k] = mp.c + mp.at[j] + (mp.at[j + 1] - mp.at[j]) * s; });
   }
   // the loop closes: what start and end still differ by is spread over the rep
   for (let i = 0; i < POINTS; i += 1) {
@@ -377,7 +380,7 @@ export function cleanRep(track, reps) {
       for (let k = 0; k <= K; k += 1) R[at3(k, i, d)] -= miss * (k / K - 0.5);
     }
   }
-  return { R, K, ms: (median(lens) * 1000) / track.fps, spread: spread / (n * 22 * 2) };
+  return { R, K, ms: (median(lens) * 1000) / track.fps, spread: spread / (n * 22 * 2), each };
 }
 
 /** The held pose: the middle of every point over the still time. @returns {Float64Array} 33 × 3 */

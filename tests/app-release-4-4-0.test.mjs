@@ -54,10 +54,10 @@ test('Kotlin: the camera app fills a file of Momentum’s own, as long as the pa
 
 // ---- the release -------------------------------------------------------------------------------------------------------------
 
-test('4.4.0, the newest release: its lines, and the app’s number', () => {
-  assert.deepEqual(RELEASES.slice(0, 2), [{ v: '4.4.0', day: '2026-12-14', lines: 3 }, { v: '4.3.2', day: '2026-12-13', lines: 2 }]);
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.4\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.4\.0'/);
+test('4.5.0, the newest release, and 4.4.0: their lines, and the app’s number', () => {
+  assert.deepEqual(RELEASES.slice(0, 2), [{ v: '4.5.0', day: '2026-12-14', lines: 3 }, { v: '4.4.0', day: '2026-12-14', lines: 3 }]);
+  assert.match(read('js/app.js'), /APP_VERSION = '4\.5\.0'/);
+  assert.match(read('sw.js'), /const VERSION = '4\.5\.0'/);
   assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
   for (const d of [EN, FR, DE]) {
     const way = ['today.tab.train', 'train.create', 'cr.new', 'train.create.exercise'].map((k) => d[k]).join(' › ');
@@ -65,5 +65,7 @@ test('4.4.0, the newest release: its lines, and the app’s number', () => {
     assert.ok(d['rel.r440.1'].includes(way), `the way there by its own names: ${way}`);
     assert.ok(d['rel.r440.3'].includes('1.7.0'), 'the camera needs the new app');
     assert.equal(d['rel.r440.4'], undefined);
+    assert.ok(d['rel.r450.1'].startsWith(d['film.it']), '4.5 names the button as well');
+    assert.equal(d['rel.r450.4'], undefined);
   }
 });
