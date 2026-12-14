@@ -41,6 +41,14 @@ export const SETUP_DEFAULTS = Object.freeze({
   card: true,                  // the card on Today that offers the setup; false: closed by the rider, or done
 });
 
+/** The kv record of a setup that is not finished: on this device only, gone when it is done. */
+export const SETUP_KV = 'setup';
+/** A setup begun again from Settings is offered again for this long; the first one waits for as long as it takes. */
+export const DRAFT_HOURS = 24;
+/** Whether that record still waits to be gone on with. @param {unknown} raw @param {number} now */
+export const draftWaits = (raw, now) => isObj(raw) && typeof raw.at === 'number' && typeof raw.step === 'string'
+  && (raw.again !== true || now - raw.at <= DRAFT_HOURS * 3_600_000);
+
 const listOf = (v, all) => [...new Set((Array.isArray(v) ? v : []).filter((x) => all.includes(x)))];
 
 /** Work as stored, or null. @param {unknown} v */

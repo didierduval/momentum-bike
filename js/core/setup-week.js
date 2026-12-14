@@ -85,6 +85,9 @@ export function allowedExercises({ kinds = [], limits, minor = false }) {
   return CATALOGUE.filter((x) => !limits.out.has(x.id) && [x.equip, ...x.equipAlt].some((k) => own.has(k)));
 }
 
+/** Of these, the ones whose chair, bench or door is there; a floor does where a mat is missing. @param {object[]} exercises @param {string[]|null} props */
+export const withProps = (exercises, props) => exercises.filter((x) => x.props.every((p) => p === 'mat' || p === 'wall' || list(props).includes(p)));
+
 // ---- which kind on which day ----------------------------------------------------------------------------------------
 
 /** A week by main goal and number of days: S strength, C walking, running or riding, M stretching, yoga or Pilates. */
@@ -112,8 +115,8 @@ function mostApart(days) {
   return best;
 }
 
-/** How many of each a week gets: the goal's mix, then the other goals, what the rider likes, and their limits. */
-function countsFor({ goals, n, likes, limits, apart, strengthOk, older }) {
+/** How many of each a week gets: the goal's mix, then the other goals, what the rider likes, their age and their limits. */
+function countsFor({ goals, n, likes, limits, apart, strengthOk, older, minor }) {
   const mix = (MIX[goals[0]] ?? MIX.shape)[n - 1];
   const c = { S: 0, C: 0, M: 0 };
   for (const k of mix) c[k] += 1;
@@ -126,10 +129,11 @@ function countsFor({ goals, n, likes, limits, apart, strengthOk, older }) {
     if ((g === 'muscle' || g === 'gain') && c.S < 3 && c.C > 1) move('C', 'S');
     if (g === 'shape' && c.S < 2 && c.C > 1) move('C', 'S');
     if ((g === 'endurance' || g === 'lose') && c.C < 2 && c.M > 0) move('M', 'C');
-    if ((g === 'endurance' || g === 'lose') && c.C === 0 && c.S > 1) move('S', 'C');
+    if (['endurance', 'lose', 'move', 'shape'].includes(g) && c.C === 0 && c.S > 1) move('S', 'C');
     if (g === 'flex' && c.M === 0 && c.C > 1) move('C', 'M');
   }
   if (older && n >= 3 && c.S < 2 && c.C > 1) move('C', 'S');   // strength on two days or more (CDC, older adults)
+  if (minor && c.C === 0 && c.S > 1) move('S', 'C');   // under 18 most of the moving is for the heart (WHO, CDC)
   if (likes.length) {
     const cardio = likes.some((x) => CARDIO.includes(x));
     const calm = likes.some((x) => CALM.includes(x));
@@ -139,6 +143,7 @@ function countsFor({ goals, n, likes, limits, apart, strengthOk, older }) {
     if (!cardio && !calm && c.C > 1) move('C', 'S', c.C - 1);   // strength alone: as much of it as its rest days allow
     if (!calm && n < 6) move('M', 'C', c.M);
     if (calm && c.M === 0 && c.C > 1) move('C', 'M');
+    if (cardio && c.C === 0 && c.S > 2) move('S', 'C');   // what they like has its day where two are left for strength
   }
   if (limits.gentle && c.S > 2) move('S', 'C', c.S - 2);
   if (c.S > apart) move('S', 'C', c.S - apart);
@@ -183,14 +188,14 @@ function arrange(days, counts, first) {
 /**
  * The kind of workout of each chosen day.
  * @param {{ goals: string[], days: string[], likes?: string[], limits: ReturnType<typeof limitsOf>, level: 1|2|3,
- *   today: string, strengthOk?: boolean, older?: boolean }} o goals: the main one first; days: DAY_CODES; today: 'YYYY-MM-DD'
+ *   today: string, strengthOk?: boolean, older?: boolean, minor?: boolean }} o goals: the main one first; days: DAY_CODES; today: 'YYYY-MM-DD'
  * @returns {Record<string, string>} by day code, WEEK_KINDS
  */
-export function weekKinds({ goals, days, likes = [], limits, level, today, strengthOk = true, older = false }) {
+export function weekKinds({ goals, days, likes = [], limits, level, today, strengthOk = true, older = false, minor = false }) {
   const codes = DAY_CODES.filter((d) => days.includes(d));
   if (!codes.length) return {};
   const nums = codes.map((d) => DAY_CODES.indexOf(d));
-  const counts = countsFor({ goals: goals.length ? goals : ['shape'], n: codes.length, likes, limits, apart: mostApart(nums), strengthOk, older });
+  const counts = countsFor({ goals: goals.length ? goals : ['shape'], n: codes.length, likes, limits, apart: mostApart(nums), strengthOk, older, minor });
   const start = weekdayOfKey(today) ?? 0;
   const first = nums.map((d) => (d - start + 7) % 7).reduce((best, d, i, all) => (d < all[best] ? i : best), 0);
   const order = arrange(nums, counts, first);
@@ -376,8 +381,9 @@ export const EASY_WEEKS = 2;
  *   own?: { A?: object, B?: object }|null, minutesOf?: Record<string, number>|null }} o kinds: weekKinds() or the rider's own choice;
  *   progress: start with one round less; own: strength workouts an AI made, already checked; minutesOf: its minutes by day
  * @returns {{ days: { day: string, kind: string, key: string|null, id: string|null, name: string|null, sec: number, what: object }[],
- *   plan: object|null, workouts: object[], outdoor: object[], goalMinutes: number, strengthDays: number, easyStart: boolean }}
- *   key: the copy key of a workout without a name of its own; goalMinutes: what the week counts for the weekly goal
+ *   plan: object|null, workouts: object[], outdoor: object[], goalMinutes: number, rests: boolean, strengthDays: number, easyStart: boolean }}
+ *   key: the copy key of a workout without a name of its own; goalMinutes: what the week counts for the weekly goal; rests: less
+ *   than the workouts take, because a strength workout counts without its rests
  */
 export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, minor = false, older = false, progress = false, now, lang,
   planName, nameOf, library = null, defaults = {}, own = null, minutesOf = null }) {
@@ -456,7 +462,7 @@ export function buildWeek({ kinds, minutes, level, goals, limits, gear = {}, min
   // rounded down: who does the whole week reaches its goal
   const goalMinutes = Math.min(1200, Math.max(30, Math.floor(days.reduce((s, d) => s + d.count, 0) / 600) * 10));
   return { days: days.map(({ count, ...d }) => d), plan: layOut(days, { now, name: planName, plans: list(library?.plans), easyStart }),
-    workouts, outdoor, goalMinutes, strengthDays: days.filter((d) => d.kind === 'strength' && d.what.type === 'strength').length, easyStart };
+    workouts, outdoor, goalMinutes, rests: days.some((d) => d.count < d.sec), strengthDays: days.filter((d) => d.kind === 'strength' && d.what.type === 'strength').length, easyStart };
 }
 
 /** The week as a plan from today on: one weekly entry per workout; after the easy weeks the strength ones get a round more. */

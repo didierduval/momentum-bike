@@ -227,8 +227,8 @@ test('ux-4: resumeCarry keeps the rating (alone too) and applyCarry puts it back
 
 // ---- ux-22: copy keys -------------------------------------------------------------------------------------------------
 
-test('ux-22: every literal string key of the shell, Settings, Diagnostics, Onboarding, History and Progress exists', () => {
-  const files = ['js/app.js', 'js/ui/views/settings.js', 'js/ui/views/diagnostics.js', 'js/ui/views/onboarding.js',
+test('ux-22: every literal string key of the shell, Settings, Diagnostics, the setup, History and Progress exists', () => {
+  const files = ['js/app.js', 'js/ui/views/settings.js', 'js/ui/views/diagnostics.js', 'js/ui/views/setup.js',
     'js/ui/views/history.js', 'js/ui/views/progress.js', 'js/ui/dom.js'];
   const keys = new Set();
   for (const f of files) {

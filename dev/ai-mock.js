@@ -29,9 +29,21 @@ function workout(schema) {
     { kind: 'cooldown', format: 'circuit', rounds: 1, roundRestSec: 0, items: has('hamstring-stretch', 'standing-quad-stretch').map((x) => item(x, 'time', 30, 1, 5)) }] };
 }
 
+function week(schema) {
+  const p = schema.properties;
+  const { day, kind } = p.days.items.properties;
+  const want = ['strength', 'walk', 'strength', 'ride', 'yoga', 'walk', 'stretch'];
+  const days = day.enum.map((d, i) => {
+    const k = kind.enum.includes(want[i]) ? want[i] : kind.enum[0];
+    return { day: d, kind: k, minutes: 20, workout: k === 'strength' ? (i % 4 ? 'B' : 'A') : 'none' };
+  });
+  const { possible, ...made } = workout({ properties: p.workouts.items.properties });
+  return { why: 'Two strength days with a walk between them: a calm start you can keep up.', days, workouts: [{ key: 'A', ...made }, { key: 'B', ...made }] };
+}
+
 function answerFor(schema) {
   const p = schema.properties;
-  return JSON.stringify(p.movement ? EXERCISE : p.items ? MEAL : p.good ? REVIEW : p.blocks ? workout(schema) : p.dose ? PILL : FOOD);
+  return JSON.stringify(p.days ? week(schema) : p.movement ? EXERCISE : p.items ? MEAL : p.good ? REVIEW : p.blocks ? workout(schema) : p.dose ? PILL : FOOD);
 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

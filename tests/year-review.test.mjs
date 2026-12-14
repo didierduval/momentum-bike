@@ -636,7 +636,7 @@ test('UX_SPEC §7.31 and ARCHITECTURE D27 describe the feature; the CSS block us
   assert.match(ux, /\n### 7\.31 Year in review \(1\.4/);
   assert.match(read('docs/ARCHITECTURE.md'), /\n- \*\*D27 Year in review \(1\.4\)\.\*\*/);
   const css = read('css/app.css');
-  const block = css.slice(css.indexOf('/* 1.4 Year in review'), css.indexOf('/* Onboarding overlay */'));
+  const block = css.slice(css.indexOf('/* 1.4 Year in review'), css.indexOf('/* Diagnostics */'));
   assert.ok(block.length > 200, 'one commented block');
   assert.doesNotMatch(block, /#[0-9A-Fa-f]{3,8}\b|rgb\(\s*\d/, 'no literal colours: both themes come from the tokens');
 });

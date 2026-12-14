@@ -491,7 +491,7 @@ class RideRecorder extends Emitter {
   setGoal(goal)                    // allowed idle or paused; moving time / distance / kcal so far count toward the
                                    // new goal; a new or changed zone resets targetState and counts onTargetSec from
                                    // now (earlier on-target seconds of another zone are dropped)
-  suppressAutoStart(reason, on)    // reason: 'onboarding' | 'recovery' | 'summary'
+  suppressAutoStart(reason, on)    // reason: 'setup' (4.9; 'onboarding' before) | 'recovery' | 'summary' | 'strength'
   setRecords(bests)                // { 60, 300, 1200, 3600 } previous all-time bests in W, or null when the rider
                                    // has < 3 earlier non-demo rides (live PRs off)
   finish() → { ride, streams, snapshot }   // CHANGED snapshot = pre-finish snapshot (Resume ride)
@@ -1863,7 +1863,7 @@ hidden; drops speech queued > 5 s).
 | `ui/controls.js` (2.1) | the form controls: number stepper (`format`, `parse` with the stepper's limits and step, `inputmode`, `describedBy`; a parse message may carry params), segmented control, switch, choice cards, number field, field error (`show(key, params)`), `uid`, `debounced`, and the pure number helpers with `parseClockText()` (m:ss) | §4.4, §5.7 |
 | `views/edit.js` (2.1) | `#/edit/<id>`: the strength editor (the page, Save, the leave question); its sheets in `ui/strength-editor.js`, My equipment in `ui/equipment-sheet.js`, your own exercises in `ui/my-exercise-sheet.js` (§8.8) | §5.15, §7.36.1 |
 | `views/diagnostics.js` | diagnostics | §5.8 |
-| `views/onboarding.js` | onboarding overlay (`open(ctx)`, not a route) | §5.9 |
+| `views/setup.js` (4.9; `views/onboarding.js` before) | the setup over the app (`open(ctx, { first })`, not a route; `ctx.openSetup()`) | §5.9, §7.81 |
 | `ui/sheets.js` | shared sheets: goal, knob picker, explain, HR strap, bike not listed, connection, demo, ride menu, crash recovery | §5.1.6, §5.2.9, §5.11 |
 | `ui/training-plan.js` | 1.3 (D22): the plan sheet and its row value (2.1: Workouts › Plans; 1.3–2.0: Settings › Goals › Training plan), Ride home's "Today's plan" card, the 'ride-saved' / 'ride-resumed' plan hooks | §5.1.1, §5.13, §7.26 |
 | `ui/floating-pip.js` (1.5, D29) | the floating window: `floatSupported(win)`, `isFloating()`, `floatState()` → `{ active, starting, lastStop }`, `onFloatChange(fn)` → off, `startFloating(ctx, { win })` → Promise<bool> (inside a tap), `stopFloating(reason)` → bool, `floatingRow(ctx, { close })` → `{ row, sync, dispose }` (the ride menu's row) | §5.2.9, §7.33 |
@@ -1980,14 +1980,14 @@ Stored: nothing beyond kv `'library'` (workouts, exercises, equipment; §5.12) a
 3. Recorder `'autostart'` → `router.go('#/ride')`; CueEngine fed from recorder `'sample'` and events, plus
    `cues.onTick(recorder.stats())` from the same 1 Hz timer that calls `recorder.tick()`; cues → toast +
    `feedback.handleCue` + `dom.announce`. On restore / Resume ride → `cues.restore(snapshot.cues)`.
-4. Suppress auto-start while onboarding, crash recovery or the summary route is open
+4. Suppress auto-start while the setup, crash recovery or the summary route is open
    (`recorder.suppressAutoStart`).
 5. Snapshots: every 10 s while active, and on pause, lap, level change, `visibilitychange` → hidden, `freeze`;
    stored as `{ ...recorder.snapshot(), cues: cues.state() }` (§3.5).
 6. `'long-pause'` 60 → auto-finish (short-ride rule applied silently, UX §7.5).
 7. Finish pipeline: `finish()` → `metrics.achievements` → save ride + streams → `kv 'lastFinished'` (300 s) → clear
    `activeRide` → `ctx.records` refresh → route `#/ride/<id>?new=1`; first save ever → `storage.persist()`.
-8. On launch: crash-recovery dialog (before onboarding) → onboarding if `!onboarded` → silent `reconnectKnown`
+8. On launch: crash-recovery dialog (before the setup) → the setup if `!onboarded` → silent `reconnectKnown`
    (getDevices, when available).
 9. SW update offers are deferred while a ride is active (UX §5.10).
 10. Records cache → `recorder.setRecords(bests)` at each ride start (null when fewer than 3 earlier non-demo rides).

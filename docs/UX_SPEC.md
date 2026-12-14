@@ -183,7 +183,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   --fs-clock-l: 32px;                    /* moving time inside the landscape ring; also landscape distance */
   --fs-stat: 22px;                       /* All numbers values, paused "so far", summary stats           */
   --fs-big3: 29px;                       /* summary headline trio                                        */
-  --fs-display: 28px;                    /* celebration headline, onboarding titles                      */
+  --fs-display: 28px;                    /* celebration headline, the setup's titles                     */
   --fs-h1: 30px;                         /* page titles                                                  */
   --fs-h2: 22px; --fs-h3: 18px; --fs-body: 16px; --fs-sm: 14px; --fs-xs: 12px; --fs-2xs: 11px;
   --fw-regular: 400; --fw-medium: 600; --fw-bold: 700; --fw-heavy: 800;
@@ -225,7 +225,7 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   --rhead-h: 62px; --page-head-h: 64px; --topbar-h: 56px; --tabbar-h: 64px; --rail-w: 80px; --pager-h: 28px;
 
   /* ── Layers ───────────────────────────────────────────────────────────── */
-  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 60;
+  --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 28;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -287,8 +287,8 @@ radii, motion, targets and layers are shared. Design notes:
 - **Elevation:** soft ink shadows; cards get a 1 px lift instead of the dark theme's top highlight.
 - **The rules after the tokens** are what a token swap cannot say: the toast keeps its dark surface and re-declares the
   dark text tokens; the switch's on thumb is white; the rings' `#g-ring` stops (index.html) take the light brand
-  stops; the landscape goal-reached badge gets a white check; `data-zone="none"` tints with the light surface-3; the
-  onboarding icon gets a lighter shadow.
+  stops; the landscape goal-reached badge gets a white check; `data-zone="none"` tints with the light surface-3. The
+  setup's app icon gets a lighter shadow (css/setup.css, §7.81).
 ```css
 /* Light theme (1.2, UX §7.23, ARCHITECTURE §10 D18). <html data-theme> holds the painted theme: index.html's inline
    script sets it before the first paint, js/app.js after (Settings › App › Theme; Match phone follows the phone).
@@ -393,8 +393,6 @@ radii, motion, targets and layers are shared. Design notes:
 }
 /* "No zone" (the PAUSED pill, a .ztag without zone) tints with the light surface-3. */
 :root[data-theme="light"] [data-zone="none"] { --zone-rgb: 225 229 235; }
-/* The onboarding app icon floats on a lighter shadow. */
-:root[data-theme="light"] .onb__icon { box-shadow: 0 10px 28px rgb(17 20 27 / .18); }
 ```
 
 ### 2.2 Zone reference table
@@ -579,7 +577,7 @@ tokens (§2.1.1).
     <a class="tab" href="#/progress">…#i-progress… Progress</a>
     <a class="tab" href="#/settings">…#i-settings… Settings</a>
   </nav>
-  <div id="overlay-root"></div>                 <!-- sheets, dialogs, onboarding -->
+  <div id="overlay-root"></div>                 <!-- sheets, dialogs, the setup -->
   <div id="toast-root" class="toast-root"></div>
   <div id="sr-live" class="u-sr" aria-live="polite"></div>   <!-- event announcements only (§12) -->
 </body></html>
@@ -639,7 +637,8 @@ Decisions:
   workout it copies, `from`, else `#/workouts`), from a Settings page (`#/settings?section=…`) to the hub
   `#/settings`, and from `#/diagnostics` to its page of the hub, `#/settings?section=devices` (`app.js`
   `parentHash()`).
-- Onboarding is an overlay (`.onb` in `#overlay-root`) on first launch, above everything (`--z-onb`).
+- The setup (§7.81) is an overlay (`.setup` in `#overlay-root`) on first launch and from "Set up my goals": over the page
+  and the tab bar, under sheets, dialogs and toasts (`--z-onb` 28; 60 until 4.8, when nothing opened over it).
 
 ### 3.3 Breakpoints
 
@@ -848,7 +847,7 @@ copes when a banner (§3.11) takes room above it:
   or 455 × 412, two at 360 × 320); 640 × 360 and 600 × 412 put the bar and four tiles beside the screen. Under the
   short-stop banner the player stays, without its bar; the 360 × 320 pop-up view has no room for YouTube's 200 px
   player, so the status line asks for a taller window and the video waits.
-- Ride home, History, Progress, Settings, Diagnostics, onboarding, sheets and dialogs keep their portrait layouts and
+- Ride home, History, Progress, Settings, Diagnostics, the setup, sheets and dialogs keep their portrait layouts and
   scroll; nothing is wider than the window. The tab bar is 56 px (icon pill 30 px, label 12 px).
 
 ---
@@ -981,7 +980,7 @@ danger-text, icon). Numbers use `inputmode="decimal"`; out-of-range values show 
 the filled part `--c-brand`, 24 px `--c-text-1` thumb with a 2 px `--c-bg` ring; the value is shown in a label
 beside it ("85 rpm").
 
-**Number stepper** `.num-stepper` (forms, onboarding): row of `.num-stepper__btn` (−, 56 × 56, radius 16, surface-3)
+**Number stepper** `.num-stepper` (forms, the setup): row of `.num-stepper__btn` (−, 56 × 56, radius 16, surface-3)
 + `.num-stepper__value` (a button; 40 / 700 value + 16 px `.num-stepper__unit`; tap → turns into an `.input` for
 typing) + `.num-stepper__btn` (+). Press-and-hold repeats at 4 / s after 500 ms.
 
@@ -2310,7 +2309,7 @@ Portrait 390 × 844                                    Landscape 844 × 390 (coc
 7. `.ftp-suggest` (when §7.13 conditions hold; example rider with FTP 175 W): "Your best 20 minutes today: 196 W.
    That suggests an FTP of 186 W (now 175 W)." · `.btn.btn--sm` "Use 186 W" · `.btn--text` "Not now" (the summary's
    one primary action is Done; on Progress the same card uses `.btn--primary.btn--sm`).
-8. One-time nudge card (onboarding skipped and weight/age never set): "Add your weight and age so calories and heart
+8. One-time nudge card (the setup skipped and weight/age never set): "Add your weight and age so calories and heart
    zones fit you." · `.btn.btn--sm` "Add" (→ Settings › Profile, `#/settings?section=profile`) · `.btn--text` "Later".
 9. **Power** card (title "Power" + `.tag--est`): `.stats4` row 1 Avg · Weighted (NP) · Max · Intensity (IF); row 2
    Training load (TSS) · Variability (VI) · Work (kJ) · W/kg (avg). `.dq` line ("Power estimated from your cadence ×
@@ -2569,7 +2568,8 @@ The Settings tab stays current.
 | | Max heart rate | `.choice` sheet: "From my age (≈ {n} bpm)" / "I know mine" + input | 120–230 bpm | from age | "Sets your heart-rate zones." |
 | | Resting heart rate | number sheet | 30–100 bpm or not set | not set | "Only needed for heart-rate-reserve zones." |
 | | Heart-rate zones | `.seg` | % of max · Heart-rate reserve (disabled until resting HR is set) | % of max | "Heart-rate reserve uses your resting heart rate too." |
-| Goals | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of rides, walks, runs and machines, plus the time you spend exercising in workouts (rests don't count)." (2.0, 4.0.2; no WHO attribution for mixed minutes, PLAN §4.13) |
+| Goals | Set up my goals | opens the setup (§7.81) with what the app knows already (4.9, D72) | — | — | "All your goals in one go, with your own values filled in. Nothing changes before you save." |
+| | Weekly goal | `.num-stepper` sheet, step 10 | 30–1200 min | 150 | "Minutes of rides, walks, runs and machines, plus the time you spend exercising in workouts (rests don't count)." (2.0, 4.0.2; no WHO attribution for mixed minutes, PLAN §4.13) |
 | | Strength days a week | `.num-stepper` sheet, 0 reads Off (2.1, D38; `goals.strengthDays`); shown once a strength workout exists, whatever the goal, so Off stays reachable | 0–7 | 2 | "Days with at least 3 sets of strength exercises. WHO advises strength exercises on 2 or more days a week." Value `unit.days` or `common.off` |
 | | Workout reminders | sheet "Workout reminders" (§5.7.2) | any of Mon–Sun · a time 00:00–23:59 | Off (no day) · 18:00 | "Your calendar reminds you on the days you choose." Value: `set.goals.reminders.value` (days and time, §7.21) or `set.goals.reminders.off` |
 | Bike rides | FTP | sheet: `.choice` "I know my FTP" (+ input 50–600 W) / "Not sure — work it out for me"; shows the latest suggestion with "Use {w} W" | 50–600 W or not set | not set | "The power you could hold for about an hour. It sets your power zones and training load." After a change: toast "FTP updated" with action "Apply to earlier rides" (recalculate, §5.4.3) |
@@ -2749,28 +2749,12 @@ data). Sections (`.card`s):
 8. **Tools**: "Test sound" · "Test voice" · "Test vibration".
 While a ride is active the top bar shows `.btn--primary.btn--sm` "Back to ride".
 
-### 5.9 Onboarding (first launch overlay, `.onb`)
-Three steps; `.onb__dots` shows progress; at first launch the onboarding title takes focus for screen readers,
-without a visible focus ring; "Skip" (top-right, steps 2–3) keeps defaults and closes onboarding
-(`onboarded = true`, `profileSkipped = true` → the first summary shows the profile nudge). 4.0.1 (D63, §7.73): it is about
-the whole day and asks nothing about a bike — no "Try a demo ride", no "Connect bike", no "I don't have an exercise
-bike", no FTP (Settings › Bike rides; unset, the provisional FTP applies).
-1. **Welcome**: app icon (96 px) · "Momentum" · "Training and health, all in one place." (4.0.1; before, the tagline) ·
-   three `.onb__point`s: activity "Workouts at home, walks and runs outside, fitness machines" (4.0.1; 3.2 "…, your
-   bike") · apple "Food, water, fasting, vitamins, weight and height" (4.0) · shield "No account needed — everything
-   stays on this phone" (3.10: an account is optional, §7.67) · primary "Get started", the only button.
-2. **A little about you** ("So calories and heart-rate zones fit you. Change it any time in Settings."):
-   - Units `.seg` "Metric · kg, km" / "Imperial · lb, mi" (preset from the locale).
-   - Weight `.num-stepper` (default 75 kg / 165 lb).
-   - Age `.field` (numeric, optional, placeholder "e.g. 45"); once filled: "Estimated max heart rate: {n} bpm ·
-     **I know mine**" — the link reveals a "Max heart rate" field (120–230).
-   - Primary "Continue".
-3. **Your weekly goal**: "How many minutes a week?" chips 60 · 90 · 150 (selected) · 200 · Custom (stepper sheet)
-   with "150 minutes a week is the WHO recommendation for moderate activity." · install card (when
-   `beforeinstallprompt` fired) "Install Momentum — opens full screen, works offline." + "Install" · primary "Done"
-   (4.0.1) → Today.
-Validation: out-of-range values show the inline message "That looks high — check it?" / "That looks low — check it?"
-and are clamped to the hard ranges of CONTRACT_CHANGES §1 on save.
+### 5.9 The first start (`.setup`; 4.9)
+The app's first start asks for what the goals need and ends with a plan: §7.81 (before 4.9: three steps with units, weight,
+age and the weekly goal). What stays true of it since 4.0.1 (D63, §7.73): it is about the whole day and asks nothing about
+a bike — no demo ride, no "Connect bike", no FTP (Settings › Bike rides; unset, the provisional FTP applies). Nobody has to
+answer: "Look around first" and the ✕ lead to Today, and `profileSkipped` then makes the first summary show the profile
+nudge (§5.4.2 item 8) while the age is missing.
 
 ### 5.10 Install card and update toast
 - **Install card** (`.install`) on Ride home, between the today card and the bike card, when all hold: ≥ 1 saved
@@ -3562,7 +3546,7 @@ assert them. "Sample" = one recorder tick (1 Hz, wall-clock aligned, contract §
 ### 7.2 Auto-start (setting `ride.autoStart`, default on)
 - **Trigger:** recorder `idle`, bike connected (or demo), not suppressed, and **2 consecutive pedalling samples**
   → `recorder.start()` with the 2 samples back-filled (start time = the first pedalling sample).
-- **Suppressed while:** onboarding is open · the crash-recovery dialog is open · the post-ride summary
+- **Suppressed while:** the setup is open · the crash-recovery dialog is open · the post-ride summary
   (`#/ride/<id>?new=1`) is open · the **lock-out** is active.
 - **Lock-out:** armed when a ride is finished, saved, discarded or auto-finished. Cleared by **10 consecutive
   seconds** without pedalling (cadence < 5 rpm or no bike data) **or** a tap on "Start ride". While armed and
@@ -5426,13 +5410,14 @@ The build plan §5 as built (`js/ui/views/settings.js`, layout §5.7, copy §9.2
   row right under its switch, destructive rows last. **A row lives on the page of the activity it is about**: Keep
   screen on and Pedalling beat on Bike rides, Moving pictures (the Exercise pictures of §7.39) on Strength; General
   holds only what applies to everything.
-- **78 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 3 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
+- **79 rows, at most 11 a page:** Account 4 · Profile 8 · Goals 4 · Bike rides 10 · Strength 9 · General 8 · Appearance 3 · Sound, voice & alerts
   11 · Bike & heart-rate strap 11 · Backup & data 6 · Help & about 5 — the 52 rows of 1.5, less My workouts and
   Training plan (the Workouts tab, §5.13), plus Height, Strength days a week, Pedalling beat and the seven rows of
   Strength (3.4 adds its eighth, Switch sides; 3.6 its ninth, − and + buttons). 3.7 adds a tenth page, Appearance:
   Theme and Zone colours from General, and the new Accent colour (§7.66). 3.10 adds an eleventh, first, Account: Sign
   in, Sync, Sign out and Delete account (§7.67). 3.15 adds Bike rides › Floating numbers and General › Notification
-  numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76). General's last three rows, Home-screen
+  numbers and Home-screen widget (§7.72). 4.3 adds General › Also share (§7.76), 4.9 Goals › Set up my goals, first on its page
+  (§7.81). General's last three rows, Home-screen
   widget, Health Connect and Also share, show in the Android app only (ARCHITECTURE §11.7). Strength has one rest row, Rest between sets: an exercise has one rest, after each set and before the next
   exercise (§7.36), so a Rest between exercises (`strength.restMoveSec`) would change nothing and has no row (the
   2.1 integration; the setting stays). Every settings path and every row's string key of 1.5 is unchanged (some texts
@@ -6424,7 +6409,7 @@ field), the next Save keeps it; the goal sheet's weight the same (`rangeGuard()`
 **Settings › Profile**: **Weight** opens the weigh-in sheet; **Height** shows feet and inches in imperial ("5 ft 10 in",
 typed as 5'10, 5 10 or 70); **Age** becomes **Date of birth** (`set.you.born`): a date field (ages 10–100), its age in
 the row's note ("51 years old"). Age is worked out from the date wherever it is used (the max heart rate, the zones,
-calories, BMI's adult categories); a profile with only the year (onboarding, 2.x) keeps the year rule and is never given
+calories, BMI's adult categories); a profile with only the year (2.x, the first start until 4.8) keeps the year rule and is never given
 a made-up day (`wgt.born.yearOnly` says so in the sheet). The **Backup** holds the log; **Restore** merges it by entry
 or replaces it, as the rides.
 
@@ -7421,22 +7406,15 @@ Row titles, option labels and help texts are the strings of the §5.7 table; sto
 | `set.app.zoneColors.standard` / `.cb` | Standard / Colour-blind friendly |
 | `valid.high` / `valid.low` | That looks high — check it? / That looks low — check it? |
 
-### 9.11 Onboarding
+### 9.11 The first start
+
+Its own words are §9.73's (4.9); these five keys stay from the first start of 1.0.
 
 | Key | Text |
 |---|---|
 | `onb.skip` | Skip |
-| `onb.1.lead` | Training and health, all in one place. |
-| `onb.1.point1` / `.point2` / `.point3` | Workouts at home, walks and runs outside, fitness machines / Food, water, fasting, vitamins, weight and height / No account needed — everything stays on this phone |
-| `onb.1.start` | Get started |
-| `onb.2.title` / `onb.2.lead` | A little about you / So calories and heart-rate zones fit you. Change it any time in Settings. |
-| `onb.2.units` / `onb.2.weight` / `onb.2.age` / `onb.2.agePh` | Units / Weight / Age (optional) / e.g. 45 |
-| `onb.2.maxhrEst` / `onb.2.maxhrKnow` / `onb.2.maxhr` | Estimated max heart rate: {n} bpm · / I know mine / Max heart rate |
 | `onb.2.ftpKnowSub` | Enter it in watts |
-| `onb.2.continue` | Continue |
-| `onb.3.title` / `onb.3.lead` / `onb.3.who` / `onb.3.custom` | Your weekly goal / How many minutes a week? / 150 minutes a week is the WHO recommendation for moderate activity. / Custom |
 | `onb.3.install` / `onb.3.installBtn` | Install Momentum — opens full screen, works offline. / Install |
-| `onb.3.done` | Done |
 
 ### 9.12 Install, update, recovery, data, errors
 
@@ -9318,8 +9296,8 @@ Keys `ow.*` (the 3.1 group at the end of `js/i18n/en.js`). The words are §7.60'
 | `ow.ow-ride-intervals.name` | Ride 3 × 5 min |
 
 ### 9.55 Do it again, ready-made sessions, Activities (3.2)
-Keys `again.*`, `rs.*` and `act.*` (the 3.2 group at the end of `js/i18n/en.js`); `hist.legend.ride` (§9.25) and
-`onb.1.point1` changed. The words are §7.61's. FR *tu* (« À refaire », « Enchaînements tout prêts », « Activités »),
+Keys `again.*`, `rs.*` and `act.*` (the 3.2 group at the end of `js/i18n/en.js`); `hist.legend.ride` (§9.25)
+changed. The words are §7.61's. FR *tu* (« À refaire », « Enchaînements tout prêts », « Activités »),
 DE *du* („Nochmal“, „Fertige Kombi-Trainings“, „Aktivitäten“).
 
 | Key | English |
@@ -10454,7 +10432,7 @@ fill). Symbols are named `i-<name>`; the sprite also holds `<linearGradient id="
 | `i-volume` / `i-voice` / `i-vibrate` | speaker / speech bubble / phone with motion marks | sounds, spoken updates, vibration rows; the Video page's Sound chip (1.5) |
 | `i-fullscreen` | four corner brackets | full-screen row |
 | `i-diagnostics` | pulse line in a box | diagnostics rows |
-| `i-weight` | bathroom scale | onboarding weight label |
+| `i-weight` | bathroom scale | weight rows |
 | `i-tape` (4.7) | a tape measure: the roll and its end, pulled out | Measurements: the sub-tab, Today's tile, the log (§7.79) |
 | `i-calendar` | month grid | History month card header |
 | `i-workout` (1.3) | a stepped profile over a baseline | Today's ride workout option, the summary's workout card (§7.24) |

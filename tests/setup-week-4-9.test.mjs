@@ -228,12 +228,14 @@ test('what the AI is asked: the schema names only what may be used, the lines sa
   assert.deepEqual(s.properties.workouts.items.properties.blocks.items.properties.items.items.properties.exercise.enum, exercises.map((x) => x.id));
   assert.ok(!('possible' in s.properties.workouts.items.properties));
   const lines = askLines({ person: { age: 47, goals: ['lose', 'move'], level: 1, gentle: true, kg: 91.3, care: ['heart'], profile: { name: 'Zebulon', birthDate: '1979-03-02' } },
-    answers: { often: 'none', known: 'new', days: ['MO', 'WE'], minutes: 20, likes: ['walk'], areas: ['knees'], labs: [{ test: 'b12', value: 231 }] }, gear: ['resistance band'] });
+    answers: { often: 'none', known: 'new', days: ['MO', 'WE'], minutes: 20, likes: ['walk'], gear: ['band', 'chair'], areas: ['knees'], labs: [{ test: 'b12', value: 231 }] } });
+  assert.match(lines.find((l) => l.id === 'gear').text, /^At home: resistance band, chair or bench$/);
   assert.deepEqual(lines.map((l) => l.id), ASK_PARTS);
   const text = lines.map((l) => l.text).join('\n');
   assert.match(text, /Goals, the main one first: lose weight, move more in everyday life/);
   assert.match(text, /Age: 40s/);
-  assert.match(text, /keep everything gentle/);
+  assert.match(text, /^Level: start easy$/m);
+  assert.doesNotMatch(text, /gentle|doctor|pain|pregnan|heart|diabet|disorder|operation/i, 'nothing that comes from a health answer');
   for (const secret of ['Zebulon', '1979', '91', 'heart', 'knee', '231', 'b12']) assert.ok(!text.includes(secret), secret);
-  assert.deepEqual(askLines({ person: { age: null, goals: [], level: 2, gentle: false }, answers: { days: [], likes: [] }, gear: [] }).map((l) => l.id), ['level']);
+  assert.deepEqual(askLines({ person: { age: null, goals: [], level: 2, gentle: false }, answers: { days: [], likes: [], gear: [] } }).map((l) => l.id), ['level']);
 });

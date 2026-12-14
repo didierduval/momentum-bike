@@ -1,7 +1,7 @@
 // Vitamins and supplements (#/supplements, 4.0, docs/health/supplements.md): the day's doses by the part of the day, each
 // with a big check (Undo), "Take all" where a part has several, a dose's menu on its name; packs that run low; how regular
-// over 7 or 30 days; the rider's list (put aside: kept below); what the list adds up to against EFSA's upper levels.
-// Rules: js/core/supplements.js, js/core/nutrients.js; sheets: js/ui/supplements-sheets.js.
+// over 7 or 30 days; the rider's list (put aside: kept below); what the list adds up to against EFSA's upper levels; 4.9
+// blood results (js/ui/labs-sheets.js). Rules: js/core/supplements.js, js/core/nutrients.js; sheets: js/ui/supplements-sheets.js.
 
 import { h, icon } from '../dom.js';
 import { t } from '../strings.js';
@@ -10,6 +10,7 @@ import { fmtClock, fmtPct } from '../../core/format.js';
 import { isMinor } from '../../core/health-age.js';
 import { aboveUpper, byPart, countDay, dosesOn, lowStock, regularity, stockDays, stockLeft } from '../../core/supplements.js';
 import { segControl } from '../controls.js';
+import { labsSection } from '../labs-sheets.js';
 import { headButton } from '../page-head.js';
 import { aboveText, efsaLinks, openDoseSheet, openPackSheet, openSupplementReminders, openSupplementSheet, openSupplementsSettings,
   suppRemindText } from '../supplements-sheets.js';
@@ -101,6 +102,12 @@ function info(ctx, m) {
     minor ? h('p', null, t('supp.young')) : [h('p', null, t('supp.info.efsa')), efsaLinks()], h('p', null, t('supp.info.ask'))));
 }
 
+/** Blood results (4.9): nothing under 18. */
+const labs = (view) => labsSection(view.ctx, { all: view.state.allLabs === true, onAll: () => {
+  view.state.allLabs = true;
+  view.refresh();
+} });
+
 const settingRow = (ic, title, sub, fk, onClick) => h('button', { class: 'list-row', type: 'button', dataset: { fk }, onClick }, icon(ic, 'list-row__ic'),
   h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, title), h('span', { class: 'list-row__sub' }, sub)), icon('chevron-right', 'list-row__chev'));
 
@@ -108,7 +115,7 @@ export default trackerView({
   id: 'supplements',
   group: 'eat',
   title: () => t('today.feat.supplements'),
-  events: ['supplements', 'doses', 'ai', 'reminders'],
+  events: ['supplements', 'doses', 'labs', 'ai', 'reminders'],
   cls: 'supplements fam-supplements',
   clockMs: 60_000,   // a new day
   actions: (view) => [headButton('plus', t('supp.form.add'), () => openSupplementSheet(view.ctx), 'supp-add')],
@@ -120,7 +127,7 @@ export default trackerView({
     const doses = ctx.health.doses.entries();
     const m = { now, today: dayKey(now), day, list, doses, due: dosesOn(list, doses, day) };
     const lock = (ctx.health.supplements.get().readOnly || ctx.health.doses.get().readOnly) && note(t('trk.readonly'));
-    if (!list.length) return [lock, empty(ctx), info(ctx, m)];
+    if (!list.length) return [lock, empty(ctx), labs(view), info(ctx, m)];
     const on = list.filter((s) => !s.off);
     const off = list.filter((s) => s.off);
     return [
@@ -135,6 +142,7 @@ export default trackerView({
       regular(view, m),
       h('div', { class: 'list' }, settingRow('clock', t('supp.remind.title'), suppRemindText(ctx), 'supp-remind', () => openSupplementReminders(ctx)),
         settingRow('settings', t('supp.set.title'), t('supp.set.sub'), 'supp-settings', () => openSupplementsSettings(ctx))),
+      labs(view),
       info(ctx, m),
     ];
   },
@@ -142,5 +150,6 @@ export default trackerView({
     if (view.query.add) openSupplementSheet(view.ctx);
     else if (view.query.open === 'settings') openSupplementsSettings(view.ctx);
     else if (view.query.open === 'reminders') openSupplementReminders(view.ctx);
+    else if (view.query.open === 'labs') view.page.querySelector('[data-fk="lab-add"], [data-fk="lab-born"]')?.closest('section')?.scrollIntoView({ block: 'start' });
   },
 });

@@ -10,6 +10,8 @@
 // due, else what's new (whats-new.js), else install — and the week card in numbers (ring, minutes of the goal, strength
 // days, the streak; no sentence: its label says it whole). Last week's recap moved to the top of Progress
 // (`place: 'progress'`: views/history.js).
+// 4.9 (D72): Today's notices also offer the setup — once to who used Momentum before it was there, and to who left it in
+// the middle —, after what's new and before install; its ✕ closes it for good (settings.health.setup.card).
 
 import { t } from './strings.js';
 import { fmtInt } from '../core/format.js';
@@ -19,6 +21,7 @@ import {
 import { WHATS_NEW_RELEASE, mountWhatsNew, readUiMemory, whatsNewDue } from './whats-new.js';
 import { installEligible, readUi, ringEl, weekModel, writeUi } from './views/ride-home.js';
 import { plannedWeek } from './up-next.js';   // 3.2 (E2): the planned days of the week
+import { SETUP_KV, draftWaits } from '../core/setup-settings.js';   // 4.9 (D72): "Set up my goals"
 
 /** The live activity's kind (ctx.activity()), or null. */
 function activityOf(ctx) {
@@ -40,7 +43,7 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
   const { h, icon } = ctx.dom;
   const train = place !== 'progress';
   const st = { alive: true, records: null, memory: null, recapKey: '', recapWeek: null, noticeKey: '', weekKey: '',
-    busy: false, ui: readUi(), offs: [] };
+    busy: false, ui: readUi(), draft: false, offs: [] };
   const noticeSlot = h('div', { class: 'hub-slot' });
   const recapSlot = h('div', { class: 'hub-slot' });
   const cards = h('div', { class: 'hub-cards' }, train ? noticeSlot : recapSlot);
@@ -138,14 +141,24 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     if (st.alive) renderNotice();
   };
 
-  /** The backup reminder when it is due, else what's new, else install; nothing while an activity is live. */
+  /** 4.9: the setup on Today while it was never finished and its card not closed. @returns {''|'new'|'open'} open: its draft waits */
+  const setupDue = () => {
+    const { at, card } = ctx.settings?.health?.setup ?? {};
+    if (place !== 'today' || !ctx.openSetup || at !== null || card !== true || live()) return '';
+    return st.draft ? 'open' : 'new';
+  };
+  const closeSetup = () => Promise.resolve(ctx.saveSettings({ health: { setup: { ...ctx.settings.health.setup, card: false } } }))
+    .catch((err) => console.warn('[today] closing the setup card', err));   // the 'settings' event takes it away
+
+  /** The backup reminder when it is due, else what's new, the setup (Today), install; nothing while an activity is live. */
   const renderNotice = () => {
     if (!train || !st.memory || !st.records) return;
     const backup = backupCopy(backupReminder({ rides: st.records, lastBackupAt: ctx.settings?.data?.lastBackupAt ?? null,
       laterAt: st.memory.backupLaterAt, rideActive: live() }));
     const news = !backup && whatsNewDue({ ui: readUiMemory(), release: WHATS_NEW_RELEASE, active: live() });
-    const inst = !backup && !news && installShown();
-    const key = backup ? `backup:${backup.title}` : news ? `news:${WHATS_NEW_RELEASE}` : inst ? 'install' : '';
+    const setup = backup || news ? '' : setupDue();
+    const inst = !backup && !news && !setup && installShown();
+    const key = backup ? `backup:${backup.title}` : news ? `news:${WHATS_NEW_RELEASE}` : setup ? `setup:${setup}` : inst ? 'install' : '';
     if (key === st.noticeKey) return;
     st.noticeKey = key;
     if (!key) {
@@ -157,6 +170,12 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
         st.noticeKey = '';
         renderNotice();
       } });
+      return;
+    }
+    if (setup) {
+      noticeSlot.replaceChildren(noticeEl({ fk: 'setup', ic: 'target', text: t(`setup.card.${setup}`),
+        action: { fk: 'setup-go', label: t(setup === 'open' ? 'setup.card.goOn' : 'setup.hello.start'), run: () => ctx.openSetup().then(readDraft) },
+        close: { fk: 'setup-card-close', label: t('common.close'), run: closeSetup } }));
       return;
     }
     noticeSlot.replaceChildren(backup
@@ -220,9 +239,21 @@ export function createHubCards(ctx, { place = 'train' } = {}) {
     st.memory = memory;
     renderAll();
   }, (err) => console.warn('[train] card memory', err));
+  /** 4.9: whether a setup waits that was left in the middle (kv, this device only). */
+  const readDraft = async () => {
+    if (place !== 'today' || ctx.settings?.health?.setup?.at !== null) return;
+    const raw = await Promise.resolve(ctx.db?.kv?.get(SETUP_KV, null)).catch(() => null);
+    if (!st.alive) return;
+    st.draft = draftWaits(raw, Date.now());
+    renderNotice();
+  };
+  readDraft();
   const ev = ctx.events;
   if (typeof ev?.on === 'function') {
-    st.offs.push(ev.on('settings', () => renderAll()));   // units, the goals, a backup just made
+    st.offs.push(ev.on('settings', () => {   // units, the goals, a backup just made; 4.9: the setup left or finished
+      renderAll();
+      readDraft();
+    }));
     if (train) {
       for (const type of ['install-available', 'installed']) st.offs.push(ev.on(type, () => renderNotice()));
     }

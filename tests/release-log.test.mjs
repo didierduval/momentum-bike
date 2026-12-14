@@ -8,7 +8,7 @@ import { STRINGS as EN } from '../js/i18n/en.js';
 import { STRINGS as FR } from '../js/i18n/fr.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
 import { mergeSettings } from '../js/core/settings.js';
-import { finishPatch } from '../js/ui/views/onboarding.js';
+import { SETUP_STEPS } from '../js/core/setup.js';
 import * as app from '../js/app.js';
 
 test('the release log: newest first, this version on top, every line in every language', () => {
@@ -37,6 +37,5 @@ test('without the bike: the setting, the same tabs (4.0 five), Today first; the 
   assert.equal(app.defaultRoute(off), '#/today');
   assert.equal(app.defaultRoute(null), '#/today', '4.0 (D61): Today is the start page with the bike too');
   assert.equal(app.usesBike(undefined), true);
-  assert.deepEqual(finishPatch({ profileDone: false, weeklyMinutes: 90 }),
-    { onboarded: true, profileSkipped: true, goals: { weeklyMinutes: 90 } }, '4.0.1 (D63): every kind stays on');
+  assert.ok(!SETUP_STEPS.some((s) => /bike|connect|demo/.test(s)), '4.0.1 (D63), 4.9 (D72): no screen about a bike');
 });

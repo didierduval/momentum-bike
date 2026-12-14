@@ -137,9 +137,11 @@ test('a weight goal: never under the healthy range, to gain never over it, never
 test('a target that does not fit any more is not taken: too low, too fast, or the weight typed again', () => {
   const weight = (a) => row(makePlan({ ...ADULT, ...a }, env()), 'weight');
   assert.deepEqual([weight({}).next.kg, weight({}).next.rateKg, weight({}).on], [78, 0.5, true]);
-  assert.equal(weight({ target: { kg: 50, rateKg: 0.5 } }), null, 'under the healthy range');
-  assert.equal(weight({ target: { kg: 78, rateKg: 1 } }), null, 'faster than 1 % a week');
-  assert.equal(weight({ kg: 77 }), null, 'already there');
+  const none = (a, msg) => assert.deepEqual([weight(a).next, weight(a).why, weight(a).on, weight(a).asks], [null, 'open', false, true], msg);
+  none({ target: { kg: 50, rateKg: 0.5 } }, 'under the healthy range');
+  none({ target: { kg: 78, rateKg: 1 } }, 'faster than 1 % a week');
+  none({ kg: 77 }, 'already there');
+  none({ target: null }, 'no goal weight wanted: the row still shows the way to one');
   assert.equal(weight({ kg: 52, target: null }).why, 'low', 'at the low end already: it says so');
   assert.equal(weight({ heightCm: null }).why, 'height');
 });
@@ -198,7 +200,7 @@ test('back after a long break: starts easy whatever they knew, no weight goal no
   assert.ok(!row(plan, 'week').next.some((d) => d.kind === 'run'));
   assert.equal(row(plan, 'weight'), null);
   assert.deepEqual([settings.health.fasting.plan, settings.health.fasting.eatUntil, off(settings).includes('fasting')], ['14:10', '19:30', false]);
-  assert.equal(settings.health.fasting.noted, false, 'the safety notes still come before the first fast');
+  assert.equal(settings.health.fasting.noted, true, 'its question showed who should not fast: the fasting page need not ask for the plan again');
 });
 
 test('a 15-year-old: moving, drinking, growing — no weight goal, no calories, no fasting, no vitamins, no blood, nothing heavy', () => {
@@ -311,7 +313,7 @@ const USED = () => {
 
 test('done again: nothing of the rider\'s own is replaced unless they say so; every row says now and new', () => {
   const used = USED();
-  const start = startAnswers({ settings: used.settings, weights: used.weights, library: used.library });
+  const start = startAnswers({ settings: used.settings, weights: used.weights, library: used.library, now: NOW });
   assert.deepEqual([start.birthDate, start.sex, start.heightCm, start.kg, start.care, start.labs], ['1980-02-02', 'male', 180, 84, [], []], 'filled in, but for health answers');
   const a = { ...start, goals: ['lose'], target: { kg: 80, rateKg: 0.5 }, days: ['MO', 'TH'], minutes: 20, often: 'some', known: 'some' };
   const { plan, changes, settings, library } = after(a, { ...used, again: true });
@@ -324,9 +326,24 @@ test('done again: nothing of the rider\'s own is replaced unless they say so; ev
   assert.deepEqual(off(settings), [], 'no tile goes away');
 });
 
+test('what can be told from the settings of somebody who never went through it is filled in', () => {
+  const used = USED();
+  const at = (days) => ({ startedAt: NOW - days * 86_400_000, type: 'strength', summary: { activeSec: 900 } });
+  const start = (over, records = []) => startAnswers({ settings: patchSettings(used.settings, over), weights: used.weights, library: used.library, records, now: NOW });
+  const none = start({});
+  assert.deepEqual([none.days, none.often, none.life, none.fast, none.goals], [['TU', 'SA'], null, 'mixed', null, []], 'the days of the training reminder; nothing is made up');
+  const goal = (kg) => ({ goals: { weight: { kg, by: 'date', date: '2027-06-01', rateKg: null, fromKg: 86, fromAt: NOW } } });
+  assert.deepEqual([start(goal(78)).goals, start(goal(90)).goals, start(goal(84)).goals], [['lose'], ['gain'], []]);
+  assert.equal(start({ profile: { lifestyle: 'sit' } }).life, null, 'what the app starts with is no answer');
+  assert.equal(start({ health: { fasting: { ...EMPTY.health.fasting, plan: '16:8', noted: true } } }).fast, '16:8');
+  assert.equal(start({ health: { tiles: { order: [], off: ['fasting'] } } }).fast, 'no');
+  assert.deepEqual([[0], [0, 3, 7, 10], Array.from({ length: 12 }, (_, i) => i * 2), Array.from({ length: 20 }, (_, i) => i)].map((days) => start({}, days.map(at)).often),
+    [null, 'some', 'regular', 'daily'], 'less than one a week says nothing: they may train without the app');
+});
+
 test('done again, the new week taken: the old plan is switched off, not deleted; the setup\'s own plan gives way by itself', () => {
   const used = USED();
-  const a = { ...startAnswers(used), goals: ['shape'], days: ['MO', 'TH'], minutes: 20, pick: { week: true, goal: true } };
+  const a = { ...startAnswers({ ...used, now: NOW }), goals: ['shape'], days: ['MO', 'TH'], minutes: 20, pick: { week: true, goal: true } };
   const first = after(a, { ...used, again: true });
   assert.deepEqual(first.library.plans.map((p) => [p.name, p.paused]), [['My week', false], ['Mine', true]]);
   assert.equal(first.settings.goals.reminders.time, '07:00', 'the time they chose stays');

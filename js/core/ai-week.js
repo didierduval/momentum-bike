@@ -1,8 +1,8 @@
 // A training week from an AI (4.9, ARCHITECTURE §10 D72, docs/health/setup.md): what the question holds, the shape of the
 // answer, and how the answer becomes a week that js/core/setup-week.js can lay out — only the rider's own days, only
 // kinds and exercises this person's plan may hold, strength days never next to each other, no more minutes than asked.
-// The rules' own week stays underneath: what the answer gets wrong is taken from there. The question says nothing of the
-// reasons: pain, pregnancy or an illness only ever shorten the lists. Pure.
+// The rules' own week stays underneath: what the answer gets wrong is taken from there. The question says nothing about
+// health: pain, pregnancy or an illness only ever shorten the lists and make the level "start easy". Pure.
 
 import { closed, plainLine } from './ai-schemas.js';
 import { workoutFrom, workoutSchema } from './ai-workout.js';
@@ -78,16 +78,19 @@ const OFTEN_WORDS = Object.freeze({ none: 'hardly any training lately', some: 't
 const KNOWN_WORDS = Object.freeze({ new: 'new to training', some: 'knows the basics', well: 'knows training well' });
 const LEVEL_WORDS = Object.freeze({ 1: 'start easy', 2: 'medium', 3: 'used to a lot of training' });
 
+const GEAR_WORDS = Object.freeze({ band: 'resistance band', miniband: 'mini band', dumbbell: 'dumbbells', kettlebell: 'kettlebell', mat: 'mat', chair: 'chair or bench',
+  door: 'door that holds a band', none: 'no equipment' });
+
 /** The parts of the question, each a line the rider can read before it goes: they and nothing else are sent. */
 export const ASK_PARTS = Object.freeze(['goals', 'age', 'sofar', 'days', 'likes', 'gear', 'level']);
 
 /**
  * What is sent, line by line, in plain English (the model's instructions are in English too). Never a name, a date of birth,
  * a weight, a health answer or a blood result; an age only in steps of ten years.
- * @param {{ person: object, answers: object, gear: string[] }} o
+ * @param {{ person: object, answers: object }} o js/core/setup.js personFrom() and its answers
  * @returns {{ id: string, text: string }[]}
  */
-export function askLines({ person, answers, gear }) {
+export function askLines({ person, answers }) {
   const age = person.age === null ? null : person.age < 30 ? 'under 30' : person.age >= 70 ? '70 or older' : `${Math.floor(person.age / 10) * 10}s`;
   const all = {
     goals: person.goals.length > 0 && `Goals, the main one first: ${person.goals.map((g) => GOAL_WORDS[g]).join(', ')}`,
@@ -95,8 +98,8 @@ export function askLines({ person, answers, gear }) {
     sofar: (answers.often || answers.known) && `So far: ${[OFTEN_WORDS[answers.often], KNOWN_WORDS[answers.known]].filter(Boolean).join(', ')}`,
     days: answers.days.length > 0 && `Days: ${answers.days.map((d) => DAY_NAMES[d]).join(', ')}, about ${answers.minutes ?? 20} minutes each`,
     likes: answers.likes.length > 0 && `Likes: ${answers.likes.join(', ')}`,
-    gear: gear.length > 0 && `At home: ${gear.join(', ')}`,
-    level: `Level: ${LEVEL_WORDS[person.level]}${person.gentle ? ', keep everything gentle' : ''}`,
+    gear: answers.gear.length > 0 && `At home: ${answers.gear.map((g) => GEAR_WORDS[g]).join(', ')}`,
+    level: `Level: ${LEVEL_WORDS[person.level]}`,
   };
   return ASK_PARTS.filter((id) => all[id]).map((id) => ({ id, text: all[id] }));
 }

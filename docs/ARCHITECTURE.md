@@ -193,7 +193,7 @@ js/ui/weight-chart.js   the weight page's graph (weight or BMI, trend, goal, hea
                         one place or body fat over time, for the Measurements page (D70)
 js/ui/weight-sheets.js  the weigh-in, goal and date-of-birth sheets and the weight page's unit words (§10 D54)
 js/ui/views/weight.js   the weight page, #/weight, a Progress sub-page; css/weight.css (§10 D54)
-js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, onboarding; 1.4: year (#/year, §10 D27);
+js/ui/views/*.js        ride, history, detail, progress, settings, diagnostics, setup (4.9, §10 D72); 1.4: year (#/year, §10 D27);
                         2.0: workouts, workout, train, strength-detail (§10 D36, D38, D39); 2.1: edit (§10 D34)
 js/ui/controls.js       2.1: the form controls — stepper, segments, switch, choices, number field (views/settings.js
                         re-exports them, §10 D39)
@@ -501,7 +501,7 @@ export default {
 5. On start: unfinished `activeRide` → dialog *Resume / Save / Discard*. Previously paired bike
    → try `reconnectKnown` silently.
 6. On finish: save ride + streams, clear `activeRide`, route to `#/ride/<id>?new=1`.
-7. First launch (`!settings.onboarded`) → onboarding overlay.
+7. First launch (`!settings.onboarded`) → the setup over the app (4.9, §10 D72; `ctx.openSetup()` opens it again later).
 8. 2.0: a strength workout runs on the same plumbing — `ctx.strength` ticked beside the recorder, the page's
    visibility told to it (the away rule), `kv 'activeStrength'` snapshots, the recovery chain ride → strength,
    `persistStrength`, `ctx.train` / `ctx.library` / `ctx.activity()` (§10 D35, D36).
@@ -723,8 +723,8 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   theme change and, with Match phone, on the media query's `change` event. **Styles:** `css/app.css` section 1b (UX
   §2.1.1) — `:root[data-theme="light"]` redefines every colour, elevation and wash token and sets `color-scheme: light`,
   then six rules a token swap cannot say (the toast keeps its dark surface and text, the switch's on thumb is white,
-  the rings' `#g-ring` stops, the landscape goal badge's white check, `data-zone="none"`, the onboarding icon's
-  shadow). Five new tokens name colours that rules
+  the rings' `#g-ring` stops, the landscape goal badge's white check, `data-zone="none"`; the setup icon's shadow is in
+  css/setup.css). Five new tokens name colours that rules
   used to write out — `--c-tint-rgb`, `--g-accent`, `--c-flame` / `--c-flame-soft`, `--c-danger-rgb`, `--e-3-side` —
   with the old values, so the dark theme does not change. Light zone fills sit at luminance .23–.25, so
   `--c-on-zone` (#0A0C10) stays the text on every fill in both themes. Charts read the token colours at every draw;
@@ -1409,7 +1409,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 78 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 79 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
@@ -1434,7 +1434,7 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   its tests never depend on their answers (UX §5.7, §7.40). **New module boundary (2.1):** `js/ui/controls.js` holds the
   form controls — the number stepper (with a `format` and a `parse` for the m:ss rest and a 0 that reads Off), the
   segmented control, the switch, choice cards, the number field, the debounced save and their pure number helpers, plus
-  `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x names for onboarding.js, diagnostics.js and
+  `parseClockText()`; `views/settings.js` re-exports the 13 under their 1.x names for diagnostics.js and
   the tests, and new code imports them from controls.js. The editor's route `#/edit/<id>` (no tab, the bar hidden, Back
   to its workout page) is in place since the scaffold; the editor itself is D34's.
 - **D40 Copy as data (2.0).** The English dictionary moves verbatim to `js/i18n/en.js`; `js/ui/strings.js` becomes the
@@ -1839,9 +1839,9 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   `?ai=mock` answers without a key (dev/ai-mock.js, not in the released app's list). docs/health/coach.md: every
   decision, the terms and prices read, what is not checked yet.
 - **D63 The bike is one machine among others (4.0.1).** The rider: the app began as a bike's, its scope is bigger now.
-  Two things follow. **The first start** (js/ui/views/onboarding.js, UX §5.9) asks nothing about a bike: no demo ride, no
-  Connect bike, no "I don't have an exercise bike" (every kind is on, Settings switches it off), no FTP; `profilePatch()`
-  leaves a stored FTP alone. **Machines is one category** (js/ui/machine-tabs.js, UX §7.73): the two pages stay two routes
+  Two things follow. **The first start** (UX §5.9; a longer one since 4.9, D72) asks nothing about a bike: no demo ride, no
+  Connect bike, no "I don't have an exercise bike" (every kind is on, Settings switches it off), no FTP; a
+  stored one is left alone. **Machines is one category** (js/ui/machine-tabs.js, UX §7.73): the two pages stay two routes
   and two views — `#/ride` with everything a ride needs, `#/machine` —, because links, the router's pins, plans and
   sessions name them; what the rider sees as one is the tile, the title, the row, the Activities switch and Progress's
   filter. `machinesOf(settings)` is the list, `machinesPlace(settings)` where the tile goes, `machineTabs()` the row (it
