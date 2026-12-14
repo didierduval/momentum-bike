@@ -8,8 +8,9 @@ import { B, FRONT, keyPhases } from '../figure/rig.js';
 import { figureById } from '../figure/poses.js';
 import { CATALOGUE } from '../core/exercises.js';
 
-/** Poses of a loop that are compared; a distance is the joints' mean in the figure's units (1 is 1.8 cm). */
-export const MATCH = Object.freeze({ phases: 24, close: 5.5, twin: 1 });
+/** Poses of a loop that are compared; a distance is the joints' mean in the figure's units (1 is 1.8 cm); close: it looks
+ * like that exercise; kin: it has something of it. */
+export const MATCH = Object.freeze({ phases: 24, close: 5.5, kin: 9, twin: 1 });
 
 const JOINTS = Object.freeze(['sho', 'elbow', 'wrist', 'knee', 'ankle']);
 const DEEP = 0.25;   // the tracker guesses how far something is from the phone, often 10 to 20 cm off: that direction counts a quarter
@@ -63,6 +64,20 @@ function catalogueRows() {
     return { x, held, rows };
   }).filter(Boolean);
   return known;
+}
+
+/**
+ * The most an elbow bends in an exercise of the catalogue, degrees: 0 is an arm that stays straight.
+ * @param {string} id @returns {number}
+ */
+export function elbowOf(id) {
+  const of = (r) => [0, 1].map((side) => {
+    const at = (j) => r.slice((side * JOINTS.length + JOINTS.indexOf(j)) * 3).slice(0, 3);
+    const [a, b, c] = ['sho', 'elbow', 'wrist'].map(at);
+    const [u, v] = [b.map((x, i) => x - a[i]), c.map((x, i) => x - b[i])];
+    return Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v))))) / RAD;
+  });
+  return Math.max(...(catalogueRows().find((c) => c.x.id === id)?.rows ?? []).flatMap(of), 0);
 }
 
 /** Left and right exchanged. */

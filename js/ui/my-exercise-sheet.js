@@ -398,7 +398,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   };
   const openAi = async () => {
     for (const s of live.steppers) s.commit();
-    const { strip } = found;
+    const { stills } = found;
     let sheet;
     try {
       sheet = await import('./film-ai.js');
@@ -407,8 +407,8 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
       ctx.ui?.toast?.(t('err.generic'), { kind: 'error' });
       return;
     }
-    if (!open || found?.strip !== strip) return;
-    sheet.openFilmAi(ctx, { strip, lines: sheet.measuredLines(found, form), timed: form.mode === 'time', onAnswer: (words) => {
+    if (!open || found?.stills !== stills) return;
+    sheet.openFilmAi(ctx, { stills, lines: sheet.measuredLines(found, form), timed: form.mode === 'time', onAnswer: (words) => {
       if (!open) return;
       worded = t(`ai.who.${ctx.ai.info().provider}`);
       form = wordedForm(form, words, { kept, names: otherNames() });
@@ -437,7 +437,7 @@ export function openMyExerciseSheet(ctx, { id = null, onSaved } = {}) {
   };
   const filmBox = () => h('div', { class: 'myex-film' }, h('div', { class: 'exs-stage myex-stage' }, figEl, pause),
     found && foundWords(),
-    found?.strip && ctx.ai?.ready?.() === true && h('button', { class: 'btn btn--block', type: 'button', dataset: { fk: 'myex-ai' }, onClick: openAi },
+    found?.stills && ctx.ai?.ready?.() === true && h('button', { class: 'btn btn--block', type: 'button', dataset: { fk: 'myex-ai' }, onClick: openAi },
       icon('sparkle'), h('span', null, t('film.ai.title'))),
     h('div', { class: 'myex-film__acts' },
       h('button', { class: 'btn btn--ghost', type: 'button', dataset: { fk: 'myex-film' }, onClick: openFilm }, icon('camera'), h('span', null, t('film.again'))),

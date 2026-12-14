@@ -117,13 +117,15 @@ app's file list.
     5 to 120. With none named, the AI chooses. An answer that is no workout says so in its own words.
 13. **One retry** after 429 or a server error, with a pause; a wait above 8 seconds is told to the rider instead. Once words
     of the answer are on the screen there is no retry, so nothing is paid twice behind the rider's back.
-14. **An exercise the rider filmed (4.4) goes as one picture and a few lines.** The video never goes. The picture shows up to
-    three moments of one rep with a grey disc over the face; the lines are what the film measured (how long a rep takes,
-    reps or seconds, one side or both, the nearest exercises of the app). The sheet shows exactly both before anything is
-    sent and asks the rider to look whether the face is covered: the disc lies where the app found the head, and that can be
-    wrong. Only one face is covered, so when somebody else was seen in the video there is no picture, and the button is
-    not there. Somebody more than about twice as far away as the rider goes unseen, so the sheet asks to look for that too.
-    The instructions forbid any word about the person and any judgement of how well or how safely they move. The
+14. **An exercise the rider filmed (4.4) goes as a few pictures and a few lines.** The video never goes. The rider chooses the
+    pictures (4.5) among up to nine of one rep, each with a grey disc over the face; they go side by side as one. They may
+    add instructions of up to 300 characters, which count more than what the pictures seem to show and go in a tag of their
+    own: they change none of the rules. The lines are what the film measured (how long a rep takes, reps or seconds, one
+    side or both, arms that cross in turn, the nearest exercises of the app). The sheet shows exactly all of that before
+    anything is sent and asks the rider to look whether the face is covered: the disc lies where the app found the head, and
+    that can be wrong. Only one face is covered, so when somebody else was seen in the video there are no pictures, and the
+    button is not there. Somebody more than about twice as far away as the rider goes unseen, so the sheet asks to look for
+    that too. The rules forbid any word about the person and any judgement of how well or how safely they move. The
     answer is a name, the kind of movement, equipment, areas, a usual dose and three tips, only in values the form has
     (`js/core/ai-exercise.js`). It fills what the rider had left open and never what the film measured. Other way: the whole
     video; more to look at, but a face, a home and a voice would go out for a name. ARCHITECTURE §10 D67.

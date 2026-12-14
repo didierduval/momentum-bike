@@ -5,16 +5,16 @@
 // to it with everything that was typed. Loaded when it is first opened (js/ui/my-exercise-sheet.js), and with it the maths
 // of js/film/; the part that finds a body in a picture comes only with the first video (js/film/tracker.js).
 // The video stays on the device: it is read from the file the rider chose and let go when the sheet closes. With the
-// rider's own AI key set up, one picture of a few moments is made from it, the face covered (js/film/stills.js), for the
-// form to offer; it goes nowhere before the rider has seen it and sends it (js/ui/film-ai.js).
+// rider's own AI key set up, a few pictures of one rep are kept from it, the face covered (js/film/stills.js), for the form
+// to offer; none goes anywhere before the rider has seen them, chosen some and sent them (js/ui/film-ai.js).
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
 import { DRAWN_SIDES } from './strength-live.js';
-import { FilmError, filmPoints, videoPictures } from '../film/camera.js';
+import { FilmError, filmPoints } from '../film/camera.js';
 import { SIZE_MB, trackerIsHere } from '../film/tracker.js';
 import { understand } from '../film/index.js';
-import { stillStrip } from '../film/stills.js';
+import { stillsOf } from '../film/stills.js';
 
 const TIPS = Object.freeze(['alone', 'phone', 'side', 'reps', 'light']);
 
@@ -34,27 +34,19 @@ export function madeUpFilm(loc = globalThis.location) {
 }
 
 async function pretend({ id, o }, { signal, onStep }) {
-  const { filmOf } = await import('../../dev/film-mock.js');
+  const { filmOf, withStills } = await import('../../dev/film-mock.js');
   for (let i = 0; i <= 20 && !signal.aborted; i += 1) {
     onStep('read', i / 20);
     await new Promise((done) => { setTimeout(done, o.wait ?? 40); });
   }
-  return filmOf(id, o);
+  return withStills(filmOf(id, o));
 }
 
-/** The picture of a few moments for the rider's AI, or null: the exercise is complete without it. */
-async function strip(found, film, { file, made, signal }) {
-  let pictures = null;
-  try {
-    pictures = made ? (await import('../../dev/film-mock.js')).filmPictures(film) : await videoPictures(file, { signal });
-    return await stillStrip(pictures, film, found.at);
-  } catch (err) {
-    if (!signal.aborted) console.warn('[film] no picture', err);
-    return null;
-  } finally {
-    pictures?.close();
-  }
-}
+/** The pictures of one rep for the rider's AI, or null: the exercise is complete without them. */
+const picturesOf = (film, found) => stillsOf(film, found).catch((err) => {
+  console.warn('[film] no pictures', err);
+  return null;
+});
 
 /** Two pictures later what was just written is on the screen: the maths after it takes a moment. */
 const shown = () => new Promise((done) => {
@@ -64,8 +56,8 @@ const shown = () => new Promise((done) => {
 
 /**
  * @param {object} ctx app context
- * @param {{ onFound: (found: object) => void }} o onFound: what the video showed (js/film/index.js understand(), and `strip`:
- *   a picture of a few moments for the rider's AI, or null), once the sheet has closed
+ * @param {{ onFound: (found: object) => void }} o onFound: what the video showed (js/film/index.js understand(), and `stills`:
+ *   js/film/stills.js stillsOf(), pictures for the rider's AI, or null), once the sheet has closed
  * @returns {() => void} close
  */
 export function openFilmSheet(ctx, { onFound }) {
@@ -150,7 +142,7 @@ export function openFilmSheet(ctx, { onFound }) {
     stop.focus({ preventScroll: true });
     onStep('open');
     try {
-      const film = await (made ? pretend(made, { signal, onStep }) : filmPoints(file, { signal, onStep, stage }));
+      const film = await (made ? pretend(made, { signal, onStep }) : filmPoints(file, { signal, onStep, stage, keep: ai() }));
       if (signal.aborted) return;
       onStep('make');
       await shown();
@@ -160,10 +152,10 @@ export function openFilmSheet(ctx, { onFound }) {
         help(found.why);
         return;
       }
-      const picture = ai() ? await strip(found, film, { file, made, signal }) : null;
+      const stills = ai() ? await picturesOf(film, found) : null;
       if (signal.aborted) return;
       close('found');
-      onFound({ ...found, strip: picture });
+      onFound({ ...found, stills });
     } catch (err) {
       if (signal.aborted) return;
       console.warn('[film]', err);

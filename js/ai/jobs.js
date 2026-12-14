@@ -3,7 +3,7 @@
 // should think; js/ai/index.js loads this file when the first one is asked.
 
 import { turnsFor } from '../core/ai-chat.js';
-import { EXERCISE_SCHEMA, cleanExercise } from '../core/ai-exercise.js';
+import { EXERCISE_SCHEMA, NOTE_LENGTH, cleanExercise } from '../core/ai-exercise.js';
 import { FOOD_LABEL_SCHEMA, MEAL_SCHEMA, REVIEW_SCHEMA, SUPPLEMENT_LABEL_SCHEMA, cleanFoodLabel, cleanMeal, cleanReview,
   cleanSupplementLabel } from '../core/ai-schemas.js';
 import { askedMinutes, exerciseLines, workoutFrom, workoutSchema } from '../core/ai-workout.js';
@@ -84,14 +84,14 @@ export async function workout({ wish, list, noJumps, id, fallbackName, defaults,
 
 /**
  * A name, areas, equipment, a dose and tips for an exercise the rider filmed (4.4). @param {{ image: Blob, lines: string[],
- *   timed: boolean, signal?: AbortSignal }} o image: js/film/stills.js, the face covered; lines: what the film measured, as
- *   the sheet showed it; timed: it is counted in seconds @param {Env} env
- * @returns {Promise<ReturnType<typeof cleanExercise>>}
+ *   note?: string, timed: boolean, signal?: AbortSignal }} o image: js/film/stills.js stripOf(), the face covered; lines: what
+ *   the film measured, as the sheet showed it; note: what the rider adds in their own words; timed: it is counted in seconds
+ * @param {Env} env @returns {Promise<ReturnType<typeof cleanExercise>>}
  */
-export async function exercise({ image, lines, timed, signal }, env) {
+export async function exercise({ image, lines, note = '', timed, signal }, env) {
   const picture = await photo(image, env);
   const { data } = await ask({ system: prompts.exerciseSystem(env.lang), image: picture, schema: EXERCISE_SCHEMA, effort: 'medium',
-    maxTokens: 8000, turns: [{ role: 'user', text: prompts.exerciseTurn(lines) }] },
+    maxTokens: 8000, turns: [{ role: 'user', text: prompts.exerciseTurn(lines, String(note ?? '').trim().slice(0, NOTE_LENGTH)) }] },
   { ...env.asker, signal, clean: (v) => cleanExercise(v, { timed }) });
   return data;
 }

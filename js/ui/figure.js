@@ -58,19 +58,22 @@ export function isHoldTempo(tempo) {
  * authored timing plays over the definition's `dur`. A figure with one pose has no timeline (`hold`). 2.13.4: a hold's
  * tempo (no down, no up: a timed stretch or pose) with a figure that moves into its pose gets into it once — the
  * authored move from the start to the end pose, over its share of `dur` — then holds it for the rest of the set
- * (`once`); the exercise sheet passes no tempo for those, so it loops in, hold, out.
+ * (`once`); the exercise sheet passes no tempo for those, so it loops in, hold, out. 4.5: a figure whose loop is two reps
+ * (the arms take turns) does the second one at w in [1, 2), and so on.
  * @param {object} fig a compiled figure (figureById)
  * @param {{ down: number, up: number, hold?: number }|null} [tempo]
- * @returns {{ hold: boolean, once?: boolean, periodMs: number, uAt: (w: number) => number }}
+ * @returns {{ hold: boolean, once?: boolean, reps: number, periodMs: number, uAt: (w: number) => number }} reps: in the
+ *   figure's loop; periodMs: one rep's
  */
 export function repTimeline(fig, tempo = null) {
   const ph = info(fig).phases;
-  if (ph.hold) return { hold: true, periodMs: 0, uAt: () => 0 };
-  const { s0, s1, e0, e1 } = ph, fS = s1 - s0, fE = e1 - e0;
+  if (ph.hold) return { hold: true, reps: 1, periodMs: 0, uAt: () => 0 };
+  const reps = fig.reps || 1;
+  const [s0, s1, e0, e1] = [ph.s0, ph.s1, ph.e0, ph.e1].map((v) => v * reps), fS = s1 - s0, fE = e1 - e0;   // in parts of a rep
   if (isHoldTempo(tempo)) {
     const span = mod1(e0 - s1) || 1, end = mod1((e0 + e1) / 2);
-    return { hold: false, once: true, periodMs: span * (fig.dur > 0 ? fig.dur : FIGURE_RULES.defaultMs),
-      uAt: (w) => (w >= 1 ? end : mod1(s1 + span * Math.max(0, w))) };
+    return { hold: false, once: true, reps, periodMs: span * (fig.dur > 0 ? fig.dur : FIGURE_RULES.defaultMs),
+      uAt: (w) => (w >= 1 ? end : mod1(s1 + span * Math.max(0, w))) / reps };
   }
   const hold = tempo && Number.isFinite(tempo.hold) && tempo.hold > 0 ? tempo.hold : 0;
   const ok = tempo && [tempo.down, tempo.up].every((v) => Number.isFinite(v) && v >= 0) && tempo.down + tempo.up > 0;
@@ -85,15 +88,15 @@ export function repTimeline(fig, tempo = null) {
     segs = [[e0 - s1, s1, e0], [fE, e0, e1], [s0 + 1 - e1, e1, s0 + 1], [fS, s0 + 1, s1 + 1]];
     periodMs = fig.dur > 0 ? fig.dur : FIGURE_RULES.defaultMs;
   }
-  const uAt = (w) => {
+  const inRep = (w) => {
     let r = mod1(w);
     for (const [d, x, y] of segs) {
-      if (r < d) return mod1(x + ((y - x) * r) / d);
+      if (r < d) return x + ((y - x) * r) / d;
       r -= d;
     }
-    return mod1(s1);
+    return s1;
   };
-  return { hold: false, periodMs, uAt };
+  return { hold: false, reps, periodMs, uAt: reps > 1 ? (w) => mod1((Math.floor(w) + inRep(w)) / reps) : (w) => mod1(inRep(w)) };
 }
 
 /**
@@ -154,11 +157,11 @@ export function createFigureLoop({ timeline, draw, now = () => globalThis.perfor
       t0 = now();
       paint(t0);
     },
-    /** A new timeline (tempo), keeping the rep phase. */
+    /** A new timeline (tempo), keeping the rep phase, and which of the loop's reps it is. */
     setTimeline(next) {
       const p = at(now());
       tl = next;
-      w = mod1(p);
+      w = mod1(p) + (tl.reps > 1 ? Math.floor(p) % tl.reps : 0);
       t0 = now();
       paint(t0);
       sync();

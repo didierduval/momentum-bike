@@ -22,6 +22,10 @@ export const median = (list) => {
   return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : NaN;
 };
 
+/** What a point `z` toward the phone looks bigger by, undone: a hand held toward the phone looks bigger, and further from
+ * the middle of the picture, than it is. @param {number} z @param {number} away the body's distance from the phone */
+export const nearer = (z, away) => Math.max(0.5, Math.min(1.5, 1 - z / away));
+
 /** A series smoothed by a bell curve of `sigma` samples, its ends kept. @param {Float64Array} v @param {number} sigma */
 export function smooth(v, sigma) {
   if (!(sigma > 0.2)) return v.slice();
@@ -74,11 +78,11 @@ const SWAP = Object.freeze({ price: 0.15, apart: 0.12, less: 0.5, near: 1000 });
  *   t in ms, ascending; points: 0–1 of the picture, y down; world: metres from the middle of the hips, y down, z smaller
  *   when nearer to the camera
  * @returns {{ ok: true, fps: number, t0: number, n: number, P: Float64Array, V: Float32Array, inside: Uint8Array,
- *   noise: number, tall: number }|{ ok: false, why: 'nobody'|'two'|'dark'|'short' }}
+ *   noise: number, tall: number, away: number }|{ ok: false, why: 'nobody'|'two'|'dark'|'short' }}
  *   t0: the film's time of the first frame, ms; P: n × 33 × [x right, y up, z toward the camera], figure units; V: how
  *   sure, n × 33; inside: per frame, bit 1 the feet
  *   and bit 2 the head are in the picture; noise: the points' trembling that was taken out (figure units); tall: the
- *   body's height as a share of the picture's
+ *   body's height as a share of the picture's; away: how far the body is from the phone (figure units)
  */
 export function cleanTrack(film) {
   const frames = (Array.isArray(film?.frames) ? film.frames : []).filter((f) => isNum(f?.t));
@@ -106,7 +110,7 @@ export function cleanTrack(film) {
     const away = focal / s;   // how far the body is from the phone, metres
     return f.points.map((p, i) => {
       const z = -f.world[i].z;
-      const near = Math.max(0.5, Math.min(1.5, 1 - z / away));   // a hand held toward the phone looks bigger than it is
+      const near = nearer(z, away);
       return [((p.x - 0.5) * W * near) / s, ((0.5 - p.y) * H * near) / s, z, p.v ?? 1];
     });
   });
@@ -188,7 +192,7 @@ export function cleanTrack(film) {
   const unit = 78 / body;
   for (let i = 0; i < P.length; i += 1) P[i] *= unit;
   return { ok: true, fps: TRACK.fps, t0, n, P, V, inside, noise: Math.sqrt(rough / Math.max(1, count)) * unit,
-    tall: ((TRACK.height / unit) * usual) / H };
+    tall: ((TRACK.height / unit) * usual) / H, away: (focal / usual) * unit };
 }
 
 /**

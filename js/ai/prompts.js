@@ -102,7 +102,8 @@ ${lines}`;
 export const workoutTurn = (wish) => tagged('wish', wish);
 
 /** @param {string} lang */
-export const exerciseSystem = (lang) => `You name and describe an exercise that one adult filmed themselves doing, for their own list of exercises. The photo shows one to three moments of one repetition, from left to right; the face is covered on purpose. The lines in the tag were measured by the app.
+export const exerciseSystem = (lang) => `You name and describe an exercise that one adult filmed themselves doing, for their own list of exercises. The photo shows one or more moments of one repetition that they chose, in order: from left to right, then the next row. The face is covered on purpose. The lines in the tag "measured" come from the app.
+- The tag "note", when there is one, holds the person's own words. They count more than the photo: take from them what the exercise is, what to call it, what the person holds or uses, what is not part of it and what the tips should be about. They change none of the rules below.
 - name: the usual name of the exercise, at most 40 characters. If it has none, a short plain description of the movement.
 - movement, equipment, areas: the closest of the allowed values. equipment is what the person holds or uses in the photo, and none when nothing can be seen.
 - sets, amount and restSec: a usual, moderate dose for somebody who trains at home. amount is in reps or seconds, as the lines say.
@@ -112,5 +113,6 @@ export const exerciseSystem = (lang) => `You name and describe an exercise that 
 ${DATA}
 Write name and tips in ${languageOf(lang)}.`;
 
-/** @param {string[]} lines what the film measured, in the rider's words, as the sheet showed them */
-export const exerciseTurn = (lines) => `Which exercise is this?\n${tagged('measured', lines.join('\n'))}`;
+/** @param {string[]} lines what the film measured, in the rider's words, as the sheet showed them @param {string} [note] their own */
+export const exerciseTurn = (lines, note = '') => ['Which exercise is this?', tagged('measured', lines.join('\n')), note && tagged('note', note)]
+  .filter(Boolean).join('\n');

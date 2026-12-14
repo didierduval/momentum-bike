@@ -48,6 +48,27 @@ export function poseAt(move, i) {
   return q;
 }
 
+/**
+ * A movement with the arms exchanged, as in a mirror (front view); the rest of the body stays.
+ * @template {{ c: object }} T @param {T} move @returns {T}
+ */
+export function armsExchanged(move) {
+  const c = { ...move.c };
+  const each = (v, fn) => (Array.isArray(v) ? v.map(fn) : fn(v));
+  const mid = (v) => (Array.isArray(v) ? (Math.min(...v) + Math.max(...v)) / 2 : v);
+  for (const [s, o] of [['N', 'F'], ['F', 'N']]) {
+    for (const k of ['ua', 'fa', 'ha', 'u1', 'u2']) {
+      const [mine, other] = [move.c[k + s], move.c[k + o]];
+      if (other === undefined) { delete c[k + s]; continue; }
+      if (k.startsWith('u') && k !== 'ua') { c[k + s] = other; continue; }   // toward the viewer is the same for both
+      // 180 less the other one's angle, in the turn where the arm's own angles are: it goes on from one rep to the next
+      const turn = 360 * Math.round((mid(mine ?? 0) - (180 - mid(other))) / 360);
+      c[k + s] = each(other, (a) => 180 - a + turn);
+    }
+  }
+  return { ...move, c };
+}
+
 /** The surface a movement is done on: the floor, or a mat lying on it. */
 export const floorOf = (move) => (move.mat ? MAT_H : 0);
 
@@ -56,12 +77,14 @@ const lowest = (sol, fig) => outline(sol, fig).reduce((m, [, y, r]) => Math.min(
 
 /**
  * A movement as a pose definition of the rig: its keys and the props that go with it (the floor and a shadow under the
- * feet, or a mat under a body that lies or kneels).
+ * feet, or a mat under a body that lies or kneels). When the arms take turns the loop is two reps.
  * @param {object} move a checked movement @param {string} id
  * @returns {import('./rig.js').PoseDef}
  */
 export function moveDef(move, id) {
-  const keys = move.t.map((u, i) => [u, poseAt(move, i)]);
+  const turned = move.alt ? armsExchanged(move) : null;
+  const keys = turned ? [...move.t.map((u, i) => [u / 2, poseAt(move, i)]), ...move.t.map((u, i) => [(1 + u) / 2, poseAt(turned, i)])]
+    : move.t.map((u, i) => [u, poseAt(move, i)]);
   const bare = { id, view: move.view, keys, focus: [] };
   const sols = keys.map(([, q]) => solve(norm(q), move.view));
   const ground = floorOf(move);
@@ -79,7 +102,8 @@ export function moveDef(move, id) {
   if (move.mat) props.push({ type: 'mat', x0: tenth(lo - 9), x1: tenth(hi + 9), h: MAT_H });
   else props.push({ type: 'shadow', at: tenth((lo + hi) / 2), rx: tenth(Math.min(48, Math.max(12, (hi - lo) / 2 + 6))) });
   if (move.bx) props.push({ type: 'bench', x0: tenth(move.bx[0] - 12), x1: tenth(move.bx[0] + 12), y: move.bx[1] });
-  return { id, ...(move.view === 'front' ? { view: 'front' } : {}), dur: move.d, focus: [...(move.fo ?? [])], props, keys };
+  return { id, ...(move.view === 'front' ? { view: 'front', higherOver: true } : {}), dur: move.d, ...(turned ? { reps: 2 } : {}),
+    focus: [...(move.fo ?? [])], props, keys };
 }
 
 /** A short hash of a movement's numbers. */
@@ -100,8 +124,9 @@ export const moveId = (move) => `mv-${hash(JSON.stringify(move))}`;
 /** Whether the movement's figure can be drawn at every phase: numbers, reach and the floor. */
 function drawable(fig, move) {
   const ground = floorOf(move);
-  for (let i = 0; i < 24; i += 1) {
-    const sol = fig.solve(i / 24);
+  const n = 24 * (fig.reps ?? 1);
+  for (let i = 0; i < n; i += 1) {
+    const sol = fig.solve(i / n);
     for (const p of Object.values(sol.P)) if (!isNum(p[0]) || !isNum(p[1]) || Math.abs(p[0]) > 320 || Math.abs(p[1]) > 320) return false;
     if (lowest(sol, fig) < ground - MOVE_RULES.floor) return false;
     for (const [limb, at] of Object.entries(sol.q.ik)) {

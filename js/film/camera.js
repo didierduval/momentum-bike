@@ -12,6 +12,10 @@
 export const READ = Object.freeze({ fps: 15, maxSec: 90, side: 720, openMs: 20000, stallMs: 4000, lightEvery: 5,
   slowest: 0.25, fastest: 2 });
 
+/** The pictures kept for the rider's AI while the video is read (4.5, js/film/stills.js), in memory only. side: the longer
+ * side, px; every: one of so many that are looked at; waiting: while so many are still being packed, the next ones are left out. */
+export const KEEP = Object.freeze({ side: 1080, every: 2, waiting: 6, quality: 0.9 });
+
 /** Why a video gives no points: 'open' (not one this device can play), 'load' (the tracker's files did not come), 'device'
  * (the tracker does not run here) or 'again' (it gave up in the middle: filmPoints() starts the video over, once). */
 export class FilmError extends Error {
@@ -102,11 +106,12 @@ function drawBody(g, points, colour) {
 
 /**
  * @param {Blob} file a video @param {{ signal: AbortSignal, onStep: (step: string, part?: number|null, p?: object) => void,
- *   stage: HTMLElement, open?: (o: object) => Promise<object> }} o stage: where the video runs; open: another tracker (the
- *   tests)
- * @returns {Promise<{ width: number, height: number, frames: object[] }>} a film as js/film/track.js reads it
+ *   stage: HTMLElement, keep?: boolean, open?: (o: object) => Promise<object> }} o stage: where the video runs; keep: some
+ *   pictures too, for the rider's AI (KEEP); open: another tracker (the tests)
+ * @returns {Promise<{ width: number, height: number, frames: object[] }>} a film as js/film/track.js reads it; a kept
+ *   picture is its frame's `still`, a function that unpacks it: () => Promise<ImageBitmap>
  */
-export async function filmPoints(file, { signal, onStep, stage, open = null }) {
+export async function filmPoints(file, { signal, onStep, stage, keep = false, open = null }) {
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
   let tracker = null;
@@ -120,7 +125,7 @@ export async function filmPoints(file, { signal, onStep, stage, open = null }) {
       tracker = await start({ signal, onStep });
       if (signal.aborted) throw new FilmError('open', 'stopped');
       try {
-        return await follow(video, tracker, { signal, onStep, stage });
+        return await follow(video, tracker, { signal, onStep, stage, keep });
       } catch (err) {
         if (err?.why !== 'again') throw err;
         if (second) throw new FilmError('device', err);
@@ -140,31 +145,23 @@ export async function filmPoints(file, { signal, onStep, stage, open = null }) {
 }
 
 /**
- * Single pictures of a video, by their time (js/film/stills.js).
- * @param {Blob} file @param {{ signal: AbortSignal }} o
- * @returns {Promise<{ at: (ms: number) => Promise<HTMLVideoElement>, close: () => void }>} at: the video, stopped there
+ * Keeps pictures of a canvas, packed small. The canvas is copied at once; packing it takes a moment longer.
+ * @param {HTMLCanvasElement} canvas @returns {() => (() => Promise<ImageBitmap>)|null} keep what it shows now; null: too
+ *   many are being packed
  */
-export async function videoPictures(file, { signal }) {
-  const url = URL.createObjectURL(file);
-  const video = document.createElement('video');
-  const close = () => {
-    video.removeAttribute('src');
-    video.load();
-    URL.revokeObjectURL(url);
+function keeper(canvas) {
+  let waiting = 0;
+  return () => {
+    if (waiting >= KEEP.waiting) return null;
+    waiting += 1;
+    const packed = new Promise((resolve) => {
+      canvas.toBlob((blob) => {
+        waiting -= 1;
+        resolve(blob);
+      }, 'image/jpeg', KEEP.quality);
+    });
+    return async () => createImageBitmap(await packed);
   };
-  try {
-    Object.assign(video, { muted: true, playsInline: true, preload: 'auto', src: url });
-    await once(video, ['loadeddata'], { signal, ms: READ.openMs });
-  } catch (err) {
-    close();
-    throw err;
-  }
-  return { close, async at(ms) {
-    const there = once(video, ['seeked'], { signal, ms: READ.openMs });
-    video.currentTime = ms / 1000;
-    await there;
-    return video;
-  } };
 }
 
 /** The part that finds a body in a picture, which loads what it needs with the first video. */
@@ -176,10 +173,14 @@ async function theTracker() {
   }
 }
 
-async function follow(video, tracker, { signal, onStep, stage }) {
+async function follow(video, tracker, { signal, onStep, stage, keep }) {
   const [width, height] = smallSize(video.videoWidth, video.videoHeight);
-  const paper = () => Object.assign(document.createElement('canvas'), { width, height });
+  const paper = (w = width, high = height) => Object.assign(document.createElement('canvas'), { width: w, height: high });
   const canvas = paper();
+  // A kept picture is the very one the tracker looks at: both come from this one look at the video. Asked for a picture
+  // again later, by its time, a phone said "there" and handed over another one (4.4.0): the disc lay beside the face
+  const sharp = keep ? paper(...smallSize(video.videoWidth, video.videoHeight, KEEP.side)).getContext('2d') : null;
+  const kept = sharp && keeper(sharp.canvas);
   const g = canvas.getContext('2d');
   const lines = paper().getContext('2d');
   const dim = Object.assign(document.createElement('canvas'), { width: 32, height: 18 }).getContext('2d', { willReadFrequently: true });
@@ -198,14 +199,17 @@ async function follow(video, tracker, { signal, onStep, stage }) {
   const look = (sec) => {
     if (sec <= last + 0.55 / READ.fps || sec > until) return;
     const t0 = performance.now();
-    g.drawImage(video, 0, 0, width, height);
+    if (sharp) sharp.drawImage(video, 0, 0, sharp.canvas.width, sharp.canvas.height);
+    g.drawImage(sharp ? sharp.canvas : video, 0, 0, width, height);
     if (frames.length % READ.lightEvery === 0) light = brightness(dim, canvas);
     const ms = Math.round(sec * 1000);
     const seen = tracker.find(canvas, ms);
+    // without points there is no telling where the face is, and somebody else's would show
+    const still = kept && seen.points && !seen.others && frames.length % KEEP.every === 0 ? kept() : null;
     drawBody(lines, seen.points, colour);
     if (frames.length) rate = faster(performance.now() - t0, sec - last);   // the first one also wakes the model
     last = sec;
-    frames.push({ t: ms, light, people: seen.people, others: seen.others, points: seen.points, world: seen.world });
+    frames.push({ t: ms, light, people: seen.people, others: seen.others, points: seen.points, world: seen.world, ...(still && { still }) });
     onStep('read', Number.isFinite(video.duration) ? sec / until : null);
   };
 

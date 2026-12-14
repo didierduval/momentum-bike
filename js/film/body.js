@@ -1,9 +1,12 @@
 // From the clean rep's points to a body the figure rig understands (4.4, ARCHITECTURE §10 D67): which way the body is turned
 // to the phone, the side or the front view, the film turned until the body stands exactly side on or front on, and every
 // point under the rig's names: N the side nearer to the viewer, F the one behind it (front view: N its right). A film taken
-// from the other side is mirrored, so a figure always faces right, like the catalogue's. Pure maths.
+// from the other side is mirrored, so a figure always faces right, like the catalogue's. And how the arms point as a whole
+// (4.5): an arm that points at the phone looks short, its hand looks big and far up or down, and a little bend of the
+// elbow looks like a lot. And which arm goes over where they cross (4.5). Pure maths.
 
-import { POINT, at3 } from './track.js';
+import { B } from '../figure/rig.js';
+import { POINT, at3, nearer } from './track.js';
 
 const RAD = Math.PI / 180;
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -99,4 +102,131 @@ export function bodyFrames(R, K, v, sure) {
     out.push({ hip: half(N.hip, F.hip), sho: half(N.sho, F.sho), ear: half(p('earL'), p('earR')), nose: p('nose'), N, F });
   }
   return out;
+}
+
+// ── the arms as a whole ─────────────────────────────────────────────────────────────────────────────────────────────
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const quantile = (list, q) => [...list].sort((a, b) => a - b)[Math.round((list.length - 1) * q)];
+/** The angle between two directions, degrees. */
+const angle = (a, b) => Math.acos(clamp((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (len(a) * len(b) || 1), -1, 1)) / RAD;
+
+/**
+ * Where a bone of a known length ends: the tracker's guess of the depth is far too small for a hand that points at the
+ * phone, but the hand is somewhere on the line from the phone through its place in the picture, and as far from the
+ * shoulder as the arm is long.
+ * @param {number[]} a where the bone starts @param {number[]} p its end, as track.js placed it @param {number} size
+ * @param {number} away the body's distance from the phone @returns {number[][]} the two places: toward the phone, away from it
+ */
+function onSight(a, p, size, away) {
+  const n = nearer(p[2], away);
+  const x = p[0] / n / away;
+  const y = p[1] / n / away;   // the line: (x u, y u, away - u)
+  const deep = away - a[2];
+  const A = x * x + y * y + 1;
+  const half = (x * a[0] + y * a[1] + deep) / A;
+  const open = Math.sqrt(Math.max(0, half * half - (a[0] ** 2 + a[1] ** 2 + deep * deep - size * size) / A));
+  return [half - open, half + open].map((u) => [x * u, y * u, away - u]);
+}
+
+/**
+ * How the arms point in every phase, from the shoulder to the hand, and how straight they are.
+ * @param {Float64Array} R the clean rep @param {number} K its last phase (0: one held pose)
+ * @param {{ turn: number, mirror: boolean }} v viewOf() @param {number} away cleanTrack().away
+ * @returns {Record<'N'|'F', { way: number[][], bend: number, most: number, lean: number }>} way: directions of length 1 in
+ *   the rig's view, one for each phase; bend: how far the elbow is bent on the whole (degrees; what is seen clearly counts
+ *   more), most: in nine tenths of the loop; lean: how far the arm points out of the picture in a seventh of it
+ */
+export function armsOf(R, K, v, away) {
+  const P = (k, name) => [0, 1, 2].map((d) => R[at3(k, POINT[name], d)]);
+  const phases = Array.from({ length: K + 1 }, (_, k) => k);
+  const size = (a, b, rig) => clamp(quantile(['L', 'R'].flatMap((s) => phases.map((k) => {
+    const d = sub(P(k, b + s), P(k, a + s));
+    return Math.hypot(d[0], d[1], 0.7 * d[2]);
+  })), 0.9), 0.82 * rig, 1.15 * rig);
+  const [upper, fore, whole] = [size('sho', 'elbow', B.uarm), size('elbow', 'wrist', B.farm), size('sho', 'wrist', B.uarm + B.farm)];
+  const c = Math.cos(v.turn * RAD);
+  const s = Math.sin(v.turn * RAD);
+  const one = (S) => {
+    const bends = [];
+    const seen = [];
+    const leans = [];
+    const way = phases.map((k) => {
+      const [a, e, w] = ['sho', 'elbow', 'wrist'].map((n) => P(k, n + S));
+      // the elbow: of the places it can be in, the ones that go with the tracker's depth and bend the arm the least
+      let best = [Infinity, 0];
+      for (const p of onSight(a, e, upper, away)) {
+        for (const q of onSight(p, w, fore, away)) {
+          const bend = angle(sub(p, a), sub(q, p));
+          const price = bend + 2 * (Math.max(0, Math.abs(p[2] - e[2]) - 4) + Math.max(0, Math.abs(q[2] - w[2]) - 4));
+          if (price < best[0]) best = [price, bend];
+        }
+      }
+      // the whole arm: how short it looks says how far it points out of the picture, as long as the tracker sees at least
+      // some of it (a quick arm looks short too); where it hardly points out at all, the tracker's depth helps
+      const guess = Math.asin(clamp((w[2] - a[2]) / whole, -1, 1)) / RAD;
+      const at = onSight(a, w, whole, away)[guess < 0 ? 1 : 0];
+      const short = Math.min(Math.asin(clamp(Math.abs(at[2] - a[2]) / whole, 0, 1)) / RAD, 8 + 2.6 * Math.abs(guess));
+      const sure = clamp((short - 25) / 20, 0, 1);
+      const lean = (guess < 0 ? -1 : 1) * (sure * short + (1 - sure) * Math.min(short, Math.abs(guess)));
+      const z = a[2] + whole * Math.sin(lean * RAD);
+      const n = (away - z) / away / nearer(w[2], away);
+      const [x, y] = [w[0] * n - a[0], w[1] * n - a[1]];
+      const flat = Math.cos(lean * RAD) / (Math.hypot(x, y) || 1);
+      bends.push(best[1]);
+      seen.push(Math.max(0.2, Math.cos(lean * RAD)));
+      leans.push(Math.abs(lean));
+      const d = [x * flat, y * flat, Math.sin(lean * RAD)];
+      return [(d[0] * c - d[2] * s) * (v.mirror ? -1 : 1), d[1], d[0] * s + d[2] * c];
+    });
+    const sum = seen.reduce((q, x) => q + x, 0);
+    return { way, bend: bends.reduce((q, b, i) => q + b * seen[i], 0) / sum, most: quantile(bends, 0.9), lean: quantile(leans, 0.85) };
+  };
+  const [N, F] = v.mirror ? ['L', 'R'] : ['R', 'L'];
+  return { N: one(N), F: one(F) };
+}
+
+/** Arms cross when the hands are so far past each other (units). The hand that goes over is higher: by at least so many
+ * units above the middle of both, by so many times the film's trembling, and by so many times what is the same in every
+ * rep (or, for an arm that always goes over, what is not). */
+const CROSS = Object.freeze({ past: 4, least: 1.3, noise: 2.5, clear: 1.5 });
+
+/**
+ * Which arm goes over where the arms cross in front of the body, in the front view, and whether they take turns: the right
+ * one over the left one, in the next rep the left one over the right one. The clean rep cannot tell: the middle of reps
+ * that take turns has both arms level. Nor can the tracker's depth; but two arms cannot be in one place, so the one that
+ * goes over has its hand higher.
+ * @param {object} track cleanTrack() @param {{ reps: [number, number][], all: [number, number][] }} found findReps()
+ * @param {ReturnType<typeof import('./reps.js').cleanRep>} rep @param {object[]} frames bodyFrames() of that clean rep
+ * @returns {{ lift: number[], turns: boolean }|null} lift: how far the near arm's hand is above the middle of both, phase by
+ *   phase (units; the far one's is as far below it); turns: the next rep is the other way round
+ */
+export function overOf(track, found, rep, frames) {
+  const crossed = frames.map((f) => f.N.wrist[0] - f.F.wrist[0]);
+  if (!(Math.max(...crossed) > CROSS.past)) return null;
+  const height = (name, f) => {
+    const lo = Math.min(track.n - 1, Math.floor(f));
+    const hi = Math.min(track.n - 1, lo + 1);
+    return track.P[at3(lo, POINT[name], 1)] + (track.P[at3(hi, POINT[name], 1)] - track.P[at3(lo, POINT[name], 1)]) * (f - lo);
+  };
+  const turn = (r) => found.all.findIndex((x) => x[0] === r[0] && x[1] === r[1]) % 2;
+  const mid = (odd) => {
+    const some = rep.each.filter((x) => turn(x.rep) === odd);
+    return some.length ? crossed.map((_, k) => some.reduce((s, x) => s + (height('wristR', x.at[k]) - height('wristL', x.at[k])) / 2, 0) / some.length) : null;
+  };
+  // what every rep does alike, and what goes the other way in every other one (a rep with a long wait in it is not used)
+  const [one, two] = [0, 1].map((i) => mid((turn(found.reps[0]) + i) % 2));
+  const own = one ?? two;
+  const next = one && two;
+  const same = own.map((v, k) => (next ? (v + next[k]) / 2 : v));
+  const other = own.map((v, k) => (next ? (v - next[k]) / 2 : 0));
+  const size = (list) => list.reduce((s, v, k) => s + (crossed[k] > 0 ? Math.abs(v) : 0), 0) / crossed.filter((c) => c > 0).length;
+  const enough = (a, b) => size(a) > Math.max(CROSS.least, CROSS.noise * track.noise) && size(a) > CROSS.clear * size(b);
+  const turns = enough(other, same);
+  if (!turns && !enough(same, other)) return null;
+  // the loop closes: the next rep starts as this one ends, with the arms exchanged when they take turns
+  const K = frames.length - 1;
+  const lift = turns ? other : same;
+  const miss = lift[K] + (turns ? lift[0] : -lift[0]);
+  return { lift: lift.map((v, k) => v - miss * (turns ? 0.5 : k / K - 0.5)), turns };
 }

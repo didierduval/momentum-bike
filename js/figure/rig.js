@@ -5,7 +5,8 @@
 // CSS custom properties, so one drawing serves both themes. S0 copied it from the prototype (figure-proto/rig.js);
 // F4 added the front view, the torso twist, the chair, wall and bench props and keyPhases() — side-view figures
 // without a twist draw exactly as before; 2.1 added a dumbbell seen end-on (grip 'end') and band ends part-way along
-// or across a limb — without them a figure draws as before. Pure: no DOM, no timers — it builds path data and markup.
+// or across a limb — without them a figure draws as before; 4.5 added loops of two reps (`reps`) and arms that cross
+// (`higherOver`), both for filmed movements. Pure: no DOM, no timers — it builds path data and markup.
 // World: y up, floor y = 0, standing figure about 99 tall. Angles in degrees. SIDE VIEW (default): the figure faces
 // +x; joint signs: + is flexion (hip / shoulder: limb forward, knee: shin back, elbow: forearm forward, ankle: toes
 // up, spine / neck: bend forward); N = the near side, F = the far side (drawn lighter and shifted, a slight 3/4 view).
@@ -38,7 +39,10 @@
  * @typedef {{
  *   id: string,                             // the figure id (the catalogue's `fig`)
  *   view?: 'side'|'front',                  // the projection: 'side' (default) or 'front'
- *   dur?: number,                           // ms per loop at the reference tempo (the player re-times it)
+ *   dur?: number,                           // ms per rep at the reference tempo (the player re-times it)
+ *   reps?: 2,                               // the loop is two reps, the second like the first with the arms exchanged:
+ *                                           //   as many keys in its second half, each 0.5 later (js/figure/move.js)
+ *   higherOver?: boolean,                   // front view: of two arms that cross the one with the higher hand is on top
  *   base?: Pose,                            // what every key starts from (defaults for every channel the keys move)
  *   keys: [number, Pose][],                 // [u in [0, 1), partial pose], u ascending; key 0 is the start pose
  *   focus?: string[],                       // segments in the brand gradient: 'thigh', 'shinN', 'chest', 'head' …
@@ -54,8 +58,8 @@
  */
 
 /** The fields a pose definition may have (PoseDef). */
-export const POSE_FIELDS = Object.freeze(['id', 'view', 'dur', 'base', 'keys', 'focus', 'far', 'farArm', 'props',
-  'order', 'minH', 'box', 'mass']);
+export const POSE_FIELDS = Object.freeze(['id', 'view', 'dur', 'reps', 'higherOver', 'base', 'keys', 'focus', 'far', 'farArm',
+  'props', 'order', 'minH', 'box', 'mass']);
 
 /** Layers, back to front, when a definition has no `order`. */
 export const DEFAULT_ORDER = Object.freeze(['back', 'farArm', 'farLeg', 'torso', 'head', 'nearLeg', 'mid', 'nearArm',
@@ -382,15 +386,17 @@ export function checkPoseDef(def) {
  * (the pose farthest from it, the middle of its plateau), `clear` (a thumbnail's pose: the end, or the hold),
  * `hold` (every key the same pose: a still figure), the plateaus [s0, s1] (s0 ≤ 0 ≤ s1) and [e0, e1], and `first`,
  * the tempo phase of the move from start to end ('up' when a band stretches or the body and hands rise, else 'down').
+ * Of a loop of two reps the first one counts: its phases lie between 0 and 0.5.
  * @param {object} fig a defined figure
  * @returns {{ start: number, end: number, clear: number, hold: boolean, s0: number, s1: number, e0: number,
  *   e1: number, first: 'down'|'up' }}
  */
 export function keyPhases(fig) {
-  const ts = fig.keys.map(([t]) => t), n = ts.length, S = ts.map((t) => fig.solve(t));
+  const part = 1 / (fig.reps || 1);
+  const ts = fig.keys.map(([t]) => t).filter((t) => t < part), n = ts.length, S = ts.map((t) => fig.solve(t));
   const gap = (a, b) => Math.max(...Object.keys(a.P).map((k) => dist(a.P[k], b.P[k])));
   const same = (i, j) => gap(S[((i % n) + n) % n], S[((j % n) + n) % n]) < 0.05;
-  const T = (i) => ts[((i % n) + n) % n] + Math.floor(i / n);
+  const T = (i) => ts[((i % n) + n) % n] + Math.floor(i / n) * part;
   const far = S.map((s) => gap(s, S[0])), top = Math.max(...far);
   if (top < 0.05) return { start: 0, end: 0, clear: 0, hold: true, s0: 0, s1: 0, e0: 0, e1: 0, first: 'down' };
   let a = 0, b = 0;
@@ -590,6 +596,7 @@ export function fit(fig) {
  */
 export function frame(fig, u, uid, vb) {
   const sol = fig.solve(u), L = bodyLayers(sol, fig), slots = {};
+  if (fig.higherOver && sol.view === 'front' && sol.P.wristF[1] > sol.P.wristN[1] + 0.5) [L.nearArm, L.farArm] = [L.farArm, L.nearArm];
   for (const pr of fig.props || []) (slots[pr.z || 'back'] ||= []).push(...PROPS[pr.type](pr, sol, fig, vb, uid));
   const out = [];
   for (const name of fig.order) out.push(...(L[name] ? layerEls(name, L[name], fig, uid) : slots[name] || []));
