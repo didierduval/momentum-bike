@@ -389,7 +389,7 @@ test('the magnifier is in the head of every page; the pages without one are name
     }
   }
   const head = read('js/ui/page-head.js');
-  assert.match(head, /class: 'page__actions' \}, actions, searchButton\(ctx\), settingsButton\(ctx\)\)/);
+  assert.match(head, /class: 'page__actions' \}, actions, searchButton\(ctx\), tourButton\(ctx\), settingsButton\(ctx\)\)/);
 });
 
 test('app.js: never over a ride, a workout or a session that runs, nor on what is not saved yet; whatever starts closes it', () => {

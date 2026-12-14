@@ -225,6 +225,8 @@ export function createBackGuard({ href = null, onBack, key = TRAIN_GUARD_KEY, wi
 
 /** The history-state key of the setup's entries ({ setupGuard: n }: the n-th of them). */
 export const SETUP_GUARD_KEY = 'setupGuard';
+/** The walkthrough's (4.10, js/ui/tour.js). */
+export const TOUR_GUARD_KEY = 'tourGuard';
 
 /**
  * Back through a row of questions: as many history entries as there are Backs from the one shown, so that several in a

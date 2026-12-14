@@ -127,6 +127,11 @@ dev/film-mock.js        4.4: made-up films of the catalogue's figures, for the t
 js/core/search.js, search-words.js  4.6: the rules of every search of the app, and the words people use for its things in
                         three languages (pure, §10 D69)
 js/ui/search.js, search-index.js  4.6: the sheet of the search (css/search.css), and everything it can find (§10 D69)
+config/plans.json       4.11: the plans: levels, prices, features, trial, promotions, partners (§10 D75)
+js/core/levels.js       4.11: its rules, pure: checkPlans(), allows(), offerFor(), standing(); the training plans are js/core/plans.js
+js/shop/                4.11: the shop's interface and the mock-up behind it (§13)
+js/ui/levels.js, level-*.js, views/plan.js  4.11: ctx.levels, the test, the gate, the sheet, the page #/plan (css/levels.css)
+admin/                  4.11: the page that sets up the plans; not part of the app's shell
 js/ui/settings-map.js   4.6: Settings as data — its pages, their rows, each one's name and when it shows (§10 D39, D69)
 js/ui/find-field.js, find-key.js  4.6: the one search field; the keys that open the search (§10 D69)
 js/ui/exercise-words.js, add-to-workout.js  4.6: what an exercise is found by; "Add to a workout…", for the catalogue and
@@ -1416,12 +1421,12 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   due) — and each page is `#/settings?section=<key>` of the same view, `views/settings.js` (parseRoute and routeHash
   unchanged; the router mounts the view again for each page). The pages are data: `PAGE_LISTS` holds each page's rows by
   id, in order, with the sub-headings Ride alerts (Interval alerts before 2.11.0) and Heart-rate strap, and the view
-  builds a page from it, so the tests check the structure the rider sees: 79 rows, at most 11 a page (the Android app's
+  builds a page from it, so the tests check the structure the rider sees: 84 rows, at most 11 a page (the Android app's
   General › Health Connect, §11.7; 2.2 adds General › Language; 2.3.1 I use an exercise bike and What's new; 2.10.2
   Share Momentum; 2.11.0 Heart-rate alert; 3.2 General › Activities; 3.4 Strength › Switch sides; 3.6 Strength › − and +
   buttons; 3.7 the Appearance page: Accent colour, with Theme and Zone colours from General; 3.10 the Account page,
   first: Sign in, Sync, Sign out, Delete account, §12; 3.15 Bike rides › Floating numbers, General › Notification
-  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66), every row of 1.5 on
+  numbers and, in the app, Home-screen widget, D58; 4.3 in the app General › Also share, D66; 4.9 Goals › Set up my goals, D72; 4.10 the Walkthrough page, D74), every row of 1.5 on
   exactly one page except My workouts and Training plan, which moved to the Workouts tab (the Goals page says so for two
   releases), plus Height, Strength days a week (shown once a strength workout exists, whatever the goal, so Off stays
   reachable), Pedalling beat and the Strength page: Rest between sets, Weight steps, My equipment and the Workout
@@ -2183,6 +2188,52 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   that does not know. The keyboard was not counted twice: measured in 4.9.0, the page ends where the keyboard begins.
   tests/app-strips-4-9-1.test.mjs holds both sides.
 
+- **D74 The walkthrough: one table, one overlay, on the real page (4.10).** The rider: after the first start a tour of the most
+  important features, "callable at any time" from a button left of Settings on each page, there "a bit more intensive", a hint
+  to tap it, and settings for it. *One table*, js/core/tours.js (pure): fifteen pages in the order of the whole tour, each with
+  its steps (`id`, `icon`, `at`), and `FIRST_TOUR`, seven steps over three pages. A step is a line there and two texts,
+  `tour.<page>.<id>` and `.s`. *One engine*, js/ui/tour.js (loaded when asked for): it shows the real page, scrolls the step's
+  element into sight, lights it and puts a bubble beside it (`placeBubble`, pure: right or left where the screen is wide, else
+  below, else above). *Why the real page and no pictures*: it is always the app as this person has it, in their colours and
+  language, with nothing to redraw when a page changes. **What is not there is skipped**: an element that does not come within
+  a moment (nothing logged yet, a tile switched off, an activity off) is left out and the bar counts only the rest; `instead`
+  names the step one stands in for. Under 18 the steps marked `adult` and the coach's page are out (D60). **It never traps**:
+  Back, ✕ and Esc; every step has a history entry of its own (`createStepGuard`, as the setup), so Back goes one step back and
+  from the first one closes. Changing pages replaces that entry's address, so that after the tour Back goes where it went
+  before. The page behind is `inert`, the focus is on the bubble's title. A ride, a workout or a page that comes by itself
+  closes it, and `canFind()` (D69) says where it may open. **Who sees what**: the first tour starts by itself only after
+  the setup has closed in this version (`tour.first: 'due'`, kept, so that a closed app shows it at the next start; `'done'`
+  once seen or left). Whoever has the app already gets only the soft glow of the [?], until the first tap and for seven days at
+  most (`tour.seen`, `tour.hintFrom`). All of it is `settings.tour` (js/core/tour-settings.js), synced field by field (§12), so
+  a second device does not begin again. The [?] stands on the pages that have steps and nowhere else: `tourButton(ctx)` in
+  js/ui/page-head.js asks the table. tests/tour-4-10.test.mjs holds pages, words, elements and places.
+- **D75 The plans: one file, one gate, a test on this device (4.11).** The rider asked for subscription levels whose features can be
+  set, with promotions, partners and codes, and for now without paying: "just a mockup so i can test the app for different plans".
+  **The one truth** is config/plans.json: the levels with rank, price and people, every feature with its group, symbol, names and the
+  lowest level that has it, `limit` (how many below that level), `always` (never behind a level), `adult` (D60: not shown under 18),
+  `soon` (not in the app yet), the trial, the promotions, the partners. js/core/levels.js (pure) reads it for the app, admin/ and the
+  website alike: `checkPlans()` says what is wrong in words, `allows()`, `offerFor()` (the lowest price of a promotion and a partner, never
+  both), `standing()`, `stepDown()`. An id the file does not have is open, so a new feature is never shut by accident.
+  *Why not js/core/plans.js*: those are the training plans.
+  **Never behind a level**: own data with its export, import and deletion, safety and the health notes, whatever is running,
+  accessibility, privacy. `always` marks them, and checkPlans() refuses a file that moves one.
+  **Nobody loses anything.** Without a test `ctx.levels.on` is false, `allows()` says yes to everything, and neither the file nor the
+  gate is loaded. After a step down what was made stays and works, also more workouts than Free may have; only new ones wait.
+  **The gate** (js/ui/level-gate.js) is one table and one listener, not a question in every view: TARGETS names, for each feature, the
+  `data-fk` its buttons have anyway; a click in the capture phase that hits one opens the sheet, a generated stylesheet draws the crowns,
+  so whatever a view draws later has them, and `ctx.router.go` covers the addresses that make something new. A new page says it
+  itself with `data-feat="friends.videos"`. *Why*: no view knows about levels, so none can forget them, and a level changed in the file needs no
+  code. *What it is not*: a lock. It is a page's own script in the reader's hands; real ones are checked on a server (§13).
+  **The test** is in localStorage (`momentum.level`), never in the settings, a backup or the cloud: another device is not in a test because
+  this one is. `momentum.plans.try` is the whole file admin/ gave this browser; a `storage` event lets an open Momentum follow at once.
+  **The shop** (js/shop/index.js) is an interface of five functions, whoever takes the money; today `mock`. The order shows what stores
+  and law ask for beside the button: plan, full price, period, renewal, how to end it.
+  **admin/** is a page of its own: plain, public, without a secret, because it can change nothing but its own browser and a file that is
+  saved by hand and goes through the repository like any other. English only: it is the owner's. `admin/` and `site/` are not the app's:
+  sw.js leaves them to the browser, and fetches `config/` from the network first (3 s, then the shell's copy).
+  **Links** `#/plan?code=…&ref=…` (`planLink()`, js/core/qr.js draws them) bring a code and a partner's id, kept on the device; nothing
+  counts them yet, because that takes a server. UX §7.83, §9.76. tests/plans-4-11, plans-gate-4-11, plans-admin-4-11.
+
 ## 11. The Android app (3.8.0, 3.9.0)
 
 Stage 1 of the native apps (the rider's evaluation of 2026-12-09): today's app as a real Android app whose bike and
@@ -2412,7 +2463,9 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Barcode on packaged food (4.0) | the camera reads it, where the browser has BarcodeDetector; else the number typed | Google's scanner (scan.code, 1.5.0); else the number typed | the WebView has no barcode reader and the app gives no page the camera, so Google's own scanner opens over the app and hands back the number: no camera permission (§11.7). An app before 1.5.0 or a phone without Google Play services: the number, its field ready at once |
 | A photo for the AI (4.0) | on a phone two buttons: take one, or choose one | the same (1.5.0) | a file field on both (§11.3). Chrome on Android opens the camera or the gallery, never both, hence two buttons (`photoButtons`, js/ui/tracker-parts.js), and the app does the same; an app before 1.5.0 has the one that chooses. The AI's answer comes by plain `fetch` (D62) |
 | A film of an exercise (4.4) | on a phone two buttons: film now, or choose a video | the same (1.7.0) | a file field on both, as for a photo (§11.3). The app's camera fills a file in the app's own folder, deleted as soon as the page is done with it (app.filmDone); Chrome's may leave the video in the gallery, and the page says so. An app before 1.7.0 has the button that chooses. Following the body, the figure and the words are the page's own on both (D67) |
+| The walkthrough (4.10) | yes | same | the page's own on both sides (D74): Back closes it or goes one step back on both, and no browser feature is needed that Safari lacks |
 | The setup, blood results (4.9) | yes | same | the page's own on both sides (D72). Its reminders go the way of each side: the app posts them and asks once for the permission, Chrome gets one calendar file at the end. Back goes one question back on both: the questions are entries in the history, the only thing the app's Back knows |
+| The plans and admin/ (4.11) | yes | same | the page's own on both sides (D75): the test is in localStorage, which admin/ shares with the app. A file is saved by a download in a browser and copied as text in the app, whose bridge belongs to the app's page. Real buying will differ: each store wants its own (§13) |
 | The search (4.6) | yes | same | the page's own on both sides. "/" and Ctrl+K need a keyboard. What only the app has (the widget, Health Connect) is found only there (D69) |
 | Reminders for the weigh-in (D54) and the height (4.0) | a calendar | its own (4.2 with app 1.5.0), or a calendar | as in the next row: by name, so the web release alone brought them (D65) |
 | Reminders for water, vitamins and fasting (4.0) | a calendar | its own (1.5.0), or a calendar | Chrome cannot schedule a notification, so it keeps the calendar and its sheets say what the app can do; the app keeps each reminder by its name and posts it with Momentum closed (remind.list, remind.put, remind.exact, §11.7). An app before 1.5.0: the calendar |
@@ -2668,3 +2721,40 @@ works offline as before and syncs when it can.
   (the newer time wins). Derived changes are kept from this; two people editing one ride offline are not.
 - Two narrow races are left: a local edit made while a round takes the same key can be overwritten, and a token
   refresh in flight during Sign out can sign the device back in.
+
+## 13. Selling the plans: what comes next (4.11)
+
+Nothing is sold yet (D75). This is what the interface in js/shop/ was made for, as of December 2026. Not legal advice; the rules
+change, so each is read again before a shop is built.
+
+### 13.1 The stores
+
+- **App Store.** What unlocks something in an iPhone or iPad app is sold as an in-app purchase (review guideline 3.1.1), and own codes may not
+  unlock it: there the field Code goes away (`ownCodes: false`) and Apple's offer codes take its place. What was bought on the web may be
+  used in the app when the app sells it too (3.1.3(b)). Links out to a web shop are allowed in some countries only, with Apple's
+  permission. A button to restore purchases is needed, a trial is one offer per customer and group, an account made in the app can be
+  deleted in it, and an app that is only a website is refused (4.2).
+- **Google Play.** Play's billing for what is used in the app; other ways depend on the country and on signing up for them. A trial lasts 3
+  days or more, promo codes are Play's own, and the settings need a way to manage and cancel. A subscription is not shared through
+  Google's family group: a Family plan needs own accounts and invitations, on both stores the same.
+- **Both** want beside the button: the plan, the full price as the largest one, the period, that it renews, what a trial costs afterwards,
+  how to cancel, the terms and the privacy policy.
+- **The web, in the EU.** A seller's name and address, terms, 14 days to withdraw with a button for it, and for customers in Germany a
+  button to cancel that needs no sign-in (§ 312k BGB). A payment provider that is the seller of record takes care of the taxes.
+
+Product ids are the same everywhere: `momentum.<level>.<month|year>` (`productId()`).
+
+### 13.2 When it is real
+
+1. **Who has what is decided on the server.** Each shop tells the server about a purchase, a renewal, an end; a table `entitlements` (one row a
+   person: level, until, shop) is written by the server alone and read by its owner. The app keeps the last answer for a few days
+   offline. js/ui/levels.js takes it in place of `momentum.level`; the gate stays as it is, for the eyes.
+2. **admin/ becomes a real admin page** with a table `plans` in the database: everybody may read it, and only the owner's account may write it
+   (a row-level rule on the account's id, as D50's tables have). The page then needs the sign-in that the app has, **Save the file**
+   becomes **Publish**, and the app reads the table first and config/plans.json when it cannot. The page itself stays public: the rule in the database
+   protects it, never a hidden address or a password in the page.
+3. **Partners** are counted by the server: `ref` goes with a purchase, once. On the stores that is their own offers or campaign links.
+4. **The AI.** Today each person uses their own key, so it costs Momentum nothing, and a plan asks for the comfort around it. With a key of
+   Momentum's own every question costs money: it goes through a server that holds the key, knows the level and counts, with a fair number a month and
+   person (also in a Family), said before it is bought; who has an own key may go on using it.
+5. **Under 18** (D60): no offer aimed at them, a parent buys, and what is for adults is not in their comparison.

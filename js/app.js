@@ -57,7 +57,7 @@ import * as feedback from './ui/feedback.js';
 import { initRace, raceRecordFor, raceRecoveryDiscarded } from './ui/race.js';   // 1.4 race your past self (D24)
 import * as rideAlert from './ui/ride-alert.js';
 import * as strings from './ui/strings.js';
-import { SETUP_GUARD_KEY } from './ui/back-guard.js';
+import { SETUP_GUARD_KEY, TOUR_GUARD_KEY } from './ui/back-guard.js';
 import { startWorkoutFeedback } from './ui/workout-audio.js';   // 1.3 guided workouts (UX §7.24)
 import { planRideResumed, planRideSaved } from './ui/training-plan.js';   // 1.3 training plans (UX §7.26, D22)
 import { setOwnPlanSources } from './core/plans.js';   // 3.3 your own training plans (D49)
@@ -70,6 +70,7 @@ import { wireAutoStart } from './ui/auto-start.js';   // 3.14 pedalling asks wha
 import { LANG_KEY, resolveLang } from './i18n/locale.js';   // 2.2 the UI language's mirror (UX §7.41)
 import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   // 2.3 share links (D42); 2.10.2 hello
 import { isFindKey } from './ui/find-key.js';   // 4.6 the search of the whole app (D69)
+import { wireLevels } from './ui/level-test.js';   // 4.11 the plans: Free, Plus, Pro, Family (D75)
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
@@ -79,7 +80,7 @@ import { handoffChannelName, isRepeat, keptShare, launchRide, launchShare, liste
 // ---- constants ---------------------------------------------------------------------------------------------------
 
 /** App version shown in Settings; sw.js VERSION must be the same string (tests assert it). */
-export const APP_VERSION = '4.9.1';
+export const APP_VERSION = '4.11.0';
 
 /** Web Lock that keeps Momentum to one live window (UX §3.1, D3). */
 export const LOCK_NAME = 'momentum-main';
@@ -119,7 +120,8 @@ export const ROUTES = Object.freeze(['ride', 'history', 'detail', 'summary', 'pr
   'create',   // 3.5 (D51): the Create tab, #/create — everything you make or change
   'weight',   // D54 weight control, #/weight (UX §7.68); 4.0: the Body tab's first page
   // 4.0 the health app (D61): the start page; Nutrition's pages; Body's (4.7: the measurements, D70); the AI coach
-  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach']);
+  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach',
+  'plan']);   // 4.11 (D75): the plan somebody has, #/plan (UX §7.83)
 
 const VIEW_MODULES = Object.freeze({
   ride: './ui/views/ride.js',
@@ -152,12 +154,14 @@ const VIEW_MODULES = Object.freeze({
   measures: './ui/views/measures.js',   // 4.7 body measurements and body fat (D70)
   height: './ui/views/height.js',
   coach: './ui/views/coach.js',
+  plan: './ui/views/plan.js',   // 4.11 the plans (D75)
 });
 const LAZY_MODULES = Object.freeze({
   sheets: './ui/sheets.js',
   liveSheets: './ui/live-sheets.js',
   setup: './ui/views/setup.js',   // 4.9 (D72): the first start, and "Set up my goals"
   search: './ui/search.js',   // 4.6 (D69): ready before the first tap, so the keyboard opens with it
+  tour: './ui/tour.js',   // 4.10 (D74): the walkthrough
 });
 const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diagnostics',
   'badges', 'year',   // 1.4 badges, year in review (#/year)
@@ -166,10 +170,12 @@ const SIMPLE_ROUTES = new Set(['history', 'progress', 'stats', 'settings', 'diag
   'machine',   // 3.13 machines (D55)
   'create',   // 3.5 (D51) the Create tab
   'weight',   // D54 weight control (#/weight)
-  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach']);   // 4.0 (D61)
+  'today', 'food', 'water', 'fasting', 'supplements', 'measures', 'height', 'coach',   // 4.0 (D61)
+  'plan']);   // 4.11 (D75)
 const TAB_OF = Object.freeze({
   // 3.0 (D46): the Bike page (#/ride) belongs to Train; a ride's page and the stats pages to Progress
   ride: '#/workouts', history: '#/progress', detail: '#/progress', progress: '#/progress',
+  plan: null,   // 4.11 (D75): a page of Settings
   settings: null, diagnostics: null,   // 4.0 (D61): Settings left the bar (the gear on every tab's first page)
   stats: '#/progress', summary: null,
   badges: '#/progress',   // 1.4 badges: the Progress tab stays current on its sub-page
@@ -403,6 +409,7 @@ export function parentHash(r, { rideActive = false, pin = null } = {}) {
   if (at) return at;
   if (r?.route === 'detail' || r?.route === 'stats' || r?.route === 'history') return '#/progress';   // 3.0 (D46)
   if (r?.route === 'outdoor' || r?.route === 'machine') return '#/workouts';   // 2.13.0 (D43), 3.13 (D55)
+  if (r?.route === 'plan') return '#/settings';   // 4.11 (D75)
   if (r?.route === 'diagnostics') return '#/settings?section=devices';   // 2.1: its page of the hub (D39)
   if (r?.route === 'badges') return '#/progress';   // 1.4 badges: its back button without history goes to Progress
   if (r?.route === 'year') return '#/progress';   // 1.4 year in review
@@ -1619,6 +1626,7 @@ async function start() {
     wire();
     startLive();
     wireFind();   // 4.6 (D69)
+    wireLevels(ctx, { live: () => activityActive() || outdoorLive(), tabs: tabsEl });   // 4.11 (D75): before the first view
     if (flags.dev) globalThis.__momentum = ctx;
     applySettings(ctx.settings, null);
     registerServiceWorker();
@@ -1638,11 +1646,12 @@ async function start() {
     await ctx.combo?.load?.();   // 2.4.2: before crash recovery, so a recovered part is still the session's
     await runCrashRecovery();
     await useHello({ early: true });   // 2.10.2: a phone without a language takes the link's before the welcome
-    await runFirstStart();
+    const setup = await runFirstStart();
     shareReady = true;
     useHello();   // 2.10.2: one with another language is asked
     openPendingShare();   // 2.3: a link that opened the app (also on a phone that has just been through welcome)
     connectOnLaunch();
+    beginTour(setup);   // 4.10 (D74): the first tour, right after the setup
     // Installed (standalone) launch: ask again for storage protection. Chromium grants or declines it silently (other
     // browsers may prompt, so only there); requestPersistence() returns at once when it is already granted.
     if (persistOnLaunch({ installed: install.installed, chromium: !!globalThis.navigator?.userAgentData, dbError })) {
@@ -1773,6 +1782,7 @@ function build(db, settings) {
     ai: createAi({ getSettings, kv: db.kv, emit: (type, payload) => ctx?.events.emit(type, payload) }),   // 4.0 (D62)
     activity: () => liveKind(),
     openSetup,   // 4.9 (D72): "Set up my goals"
+    tour: { open: openTour, can: canFind, show: showTourPage },   // 4.10 (D74): the walkthrough
   };
   // 3.3 (D49): planById() and the plan rides find your own training plans and bike workouts, always the current lists
   setOwnPlanSources({ plans: () => ctx?.library?.get()?.rideplans, workouts: () => ctx?.settings?.training?.custom });
@@ -2754,6 +2764,7 @@ function startRouter() {
   const steps = isNum(st?.[SETUP_GUARD_KEY]) ? st[SETUP_GUARD_KEY] : 0;
   history.replaceState({ mDepth: depth, ...(steps ? { [SETUP_GUARD_KEY]: steps } : {}) }, '', routeHash(parseRoute(location.hash)));
   if (steps && ctx.settings.onboarded) history.go(-steps);
+  if (isNum(st?.[TOUR_GUARD_KEY])) history.go(-st[TOUR_GUARD_KEY]);   // 4.10: a reload in the middle of a walkthrough ends it
   routerOn = true;
   window.addEventListener('hashchange', onHashChange);
   tabsEl()?.addEventListener('click', onTabClick);
@@ -3749,7 +3760,63 @@ async function openSetup({ first = false } = {}) {
 }
 
 async function runFirstStart() {
-  if (!dead && !ctx.settings.onboarded) await openSetup({ first: true });
+  return !dead && !ctx.settings.onboarded ? openSetup({ first: true }) : null;
+}
+
+// ---- 4.10 the walkthrough (ARCHITECTURE §10 D74, UX §7.82) --------------------------------------------------------
+
+const FIRST_TOUR_MS = 450;       // Today is seen for a moment first
+const FIRST_TOUR_TRIES = 40;     // a sheet in front of it may be read for so many half seconds
+let tourOn = false;
+
+/** @param {{ first?: boolean, page?: string }} [o] the first tour, or a page's (the [?]; with 'today' the whole app's) */
+function openTour({ first = false, page = 'today' } = {}) {
+  if (tourOn || !canFind()) return;
+  const save = (patch) => ctx.saveSettings({ tour: patch }).catch((err) => console.warn('[app] walkthrough not kept', err));
+  if (!first && ctx.settings.tour.seen === null) save({ seen: Date.now() });
+  lazyOverlay('tour', (m) => {
+    tourOn = true;
+    recorder.suppressAutoStart('tour', true);
+    return m.open(ctx, { first, page, onClose: () => {
+      tourOn = false;
+      recorder.suppressAutoStart('tour', false);
+      if (first) save({ first: 'done', hintFrom: ctx.settings.tour.hintFrom ?? Date.now() });
+    } });
+  });
+}
+
+/** The walkthrough goes to another page: it takes the place of its own history entry, so Back keeps its steps. */
+function showTourPage(hash) {
+  if (!isNum(history.state?.[TOUR_GUARD_KEY])) {
+    go(hash);
+    return;
+  }
+  history.replaceState(history.state, '', hash);
+  render();
+}
+
+/**
+ * Once at launch: who comes from the setup gets the first tour, as soon as Today stands there alone; left out by a share or a
+ * tap, it comes with the next start. Who had the app already only sees the [?] glow, from now on for a week.
+ * @param {string|null} setup how the setup closed
+ */
+async function beginTour(setup) {
+  const { tour } = ctx.settings;
+  try {
+    if (setup === 'saved' || setup === 'later') await ctx.saveSettings({ tour: { first: 'due' } });
+    else if (tour.first !== 'due' && tour.hintFrom === null && ctx.settings.onboarded) await ctx.saveSettings({ tour: { hintFrom: Date.now() } });
+  } catch (err) {
+    console.warn('[app] walkthrough not kept', err);
+  }
+  if (ctx.settings.tour.first !== 'due') return;
+  await new Promise((resolve) => { setTimeout(resolve, FIRST_TOUR_MS); });
+  for (let i = 0; i < FIRST_TOUR_TRIES && !dead && current?.route === 'today'; i += 1) {
+    if (canFind() && !shareWaiting && !document.querySelector('#overlay-root > *')) {
+      openTour({ first: true });
+      return;
+    }
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+  }
 }
 
 // ---- records and the resume window (CONTRACT_CHANGES §8.2, §9 step 10) --------------------------------------------
