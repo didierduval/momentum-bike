@@ -20,7 +20,8 @@ for (const k of ['code', 'ref']) {
 }
 if (keep.size) {
   for (const a of document.querySelectorAll('[data-keep]')) a.search = keep;
-  for (const a of document.querySelectorAll('[data-app]')) a.hash = `#/plan?${keep}`;
+  // a code opens the app's plans with it; a name alone (a flyer's) is only carried along here
+  if (keep.has('code')) for (const a of document.querySelectorAll('[data-app]')) a.hash = `#/plan?${keep}`;
 }
 
 // ---- the app's icons: the few the plans need, from the app's own page -------------------------------------------------
@@ -79,7 +80,7 @@ function drawPlans(box, plans) {
   };
   const startLink = (words) => {
     const a = el('a', { class: 'btn btn--brand btn--sm', href: new URL(`#/hi?l=${lang}`, base) }, words);
-    if (keep.size) a.hash = `#/plan?${keep}`;
+    if (keep.has('code')) a.hash = `#/plan?${keep}`;
     return a;
   };
   draw();

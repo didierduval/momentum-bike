@@ -26,6 +26,7 @@ const press = (page, sel) => page.run(`document.querySelector(${JSON.stringify(s
 /** A workout under way: the first exercise of the full body circuit, its figure moving. */
 export async function startPlayer(page, id = 'st-full-body') {
   await page.show(`#/workout/${id}`);
+  await page.until('document.querySelector(".wp-start")');
   await press(page, '.wp-start');
   await page.until('location.hash === "#/train" && document.querySelector(".sp-ctl__btn")');
   await page.run('__speed(8)');
