@@ -6815,6 +6815,8 @@ stands beside the question.
 - The bar counts the questions of this person ("Step 4 of 13" for a screen reader); the first screen is not counted.
 - **Back**, by the arrow, the phone or the browser, goes one question back with the answer still there. A sheet on top closes first.
 - Enter goes to the next empty field, else on. Each screen gives the focus to its title.
+- Choices are rows. The activities stand two a row from 400 px on, with the tick in the corner, so that no name is cut when it is
+  chosen. Where a row has no room beside its words (large text), "Main goal" goes under them; the seven days then take two lines.
 - The answers are kept after every tap. Closing the app in the middle: the next start shows the same question.
 - ✕ at the first start opens **Stop here?**: **Make my plan now** (straight to the last screen with what is known) and **Go on
   later** (Today, with a card to go on). In the app already in use ✕ just closes.
@@ -10406,7 +10408,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `setup.break.weeks` | A few weeks | Quelques semaines | Ein paar Wochen |
 | `setup.break.months` | Some months | Quelques mois | Einige Monate |
 | `setup.break.year` | A year or more | Un an ou plus | Ein Jahr oder länger |
-| `setup.days.title` | When do you want to train? | Quand veux-tu t’entraîner ? | Wann möchtest du trainieren? |
+| `setup.days.title` | When do you want to train? | Tes jours d’entraînement | Wann möchtest du trainieren? |
 | `setup.days.lead` | Choose days that fit your week. Two or three are a good start. | Choisis les jours qui vont dans ta semaine. Deux ou trois, c’est un bon début. | Wähl Tage, die in deine Woche passen. Zwei oder drei sind ein guter Anfang. |
 | `setup.days.which` | Which days? | Quels jours ? | An welchen Tagen? |
 | `setup.days.choose` | Choose for me | Choisir pour moi | Für mich auswählen |
@@ -10580,7 +10582,7 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 |---|---|---|---|
 | `setup.ai.ask` | Ask the AI for a week | Demander une semaine à l’IA | Die KI um eine Woche bitten |
 | `setup.ai.noKey` | An AI can make this week too, with a key of your own. You can add one later: AI coach › Coach settings. | Une IA peut aussi faire cette semaine, avec ta propre clé. Tu peux en ajouter une plus tard : Coach IA › Réglages du coach. | Auch eine KI kann diese Woche machen, mit einem eigenen Schlüssel. Den kannst du später eintragen: KI-Coach › Coach-Einstellungen. |
-| `setup.ai.taken` | The AI made this week, with workouts from the app. | L’IA a fait cette semaine, avec des exercices de l’app. | Die KI hat diese Woche gemacht, mit Übungen aus der App. |
+| `setup.ai.taken` | The AI made this week, with exercises from the app. | L’IA a fait cette semaine, avec des exercices de l’app. | Die KI hat diese Woche gemacht, mit Übungen aus der App. |
 | `setup.ai.drop` | Back to the app's week | Revenir à la semaine de l’app | Zurück zur Woche der App |
 | `setup.ai.title` | A week from the AI | Une semaine de l’IA | Eine Woche von der KI |
 | `setup.ai.lead` | This goes to {who}, and nothing else about you: | Voici ce qui part chez {who}, et rien d’autre sur toi : | Das geht an {who}, und sonst nichts über dich: |

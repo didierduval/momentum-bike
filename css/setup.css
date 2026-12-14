@@ -42,20 +42,25 @@
 
 /* Choices as rows */
 .picks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
-.pick { display: flex; align-items: center; gap: 12px; min-height: 56px; min-width: 0; padding: 10px 14px; border: 1.5px solid var(--c-line-strong); border-radius: var(--r-3);
+.pick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 56px; min-width: 0; padding: 10px 14px; border: 1.5px solid var(--c-line-strong); border-radius: var(--r-3);
         background: var(--c-surface-1); color: var(--c-text-1); text-align: start; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
 .pick:active { background: var(--c-surface-2); }
 .pick[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); }
 .pick__ic { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--c-surface-2); }
 .pick__ic .ic { width: 20px; height: 20px; }
 .pick[aria-pressed="true"] .pick__ic { background: none; color: var(--c-brand-text); }
-.pick__text { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pick__text { flex: 1 1 120px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pick__title { font-size: 16px; font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; }
 .pick__sub { font-size: 13px; line-height: 1.35; color: var(--c-text-2); }
-.pick__mark { flex: none; display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: var(--fw-bold); color: var(--c-brand-text); }
+.pick__mark { flex: none; display: flex; align-items: center; gap: 4px; margin-left: auto; font-size: 12px; font-weight: var(--fw-bold); color: var(--c-brand-text); }
 .pick__mark .ic { width: 18px; height: 18px; }
-@media (min-width: 380px) {
+.pick__mark:empty { display: none; }
+@media (min-width: 400px) {   /* two a row: the tick stands in the corner, so that the name keeps its width */
   .picks--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .picks--2 .pick { position: relative; flex-wrap: nowrap; gap: 10px; padding-inline: 12px; }
+  .picks--2 .pick__title { font-size: 15px; }
+  .picks--2 .pick__mark { position: absolute; top: 5px; right: 6px; }
+  .picks--2 .pick__mark .ic { width: 16px; height: 16px; }
 }
 
 /* The seven days, a field or two side by side */
@@ -63,7 +68,7 @@
 .setup-day { min-width: 0; min-height: 48px; padding: 0; border: 1.5px solid var(--c-line-strong); border-radius: 12px; background: var(--c-surface-1); color: var(--c-text-1);
              font-size: 14px; font-weight: var(--fw-bold); text-align: center; }
 .setup-day[aria-pressed="true"] { border-color: var(--c-brand); background: var(--c-brand-soft); }
-.setup-choose { align-self: flex-start; }
+.setup-choose { align-self: flex-start; min-height: 42px; }   /* its border eats 2 px of the 48 px hit area */
 .setup-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .setup-two[hidden] { display: none; }
 .setup-two .input { width: 100%; min-width: 0; }
@@ -98,8 +103,9 @@
 .splan-day__ic .ic { width: 20px; height: 20px; color: var(--c-text-2); }
 .splan-day__name { grid-column: 2; font-size: 14px; color: var(--c-text-2); }
 .splan-day__what { grid-column: 2 / 4; grid-row: 2; font-size: 15px; font-weight: var(--fw-bold); line-height: 1.3; overflow-wrap: anywhere; text-align: start; }
-.splan-day__what:is(button) { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; color: inherit; background: none; border: 0; text-decoration: underline;
-                              text-decoration-color: var(--c-outline); text-underline-offset: 3px; }
+.splan-day__what:is(button) { position: relative; display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; color: inherit; background: none; border: 0;
+                              text-decoration: underline; text-decoration-color: var(--c-outline); text-underline-offset: 3px; }
+.splan-day__what:is(button)::before { content: ""; position: absolute; inset: -8px 0; }   /* 48 px hit area */
 .splan-day__ic { grid-row: 1 / 3; }
 .splan-day__min { grid-column: 4; grid-row: 1 / 3; font-size: 14px; color: var(--c-text-2); white-space: nowrap; }
 .splan-day__pick { grid-column: 2 / 5; grid-row: 2; width: 100%; }

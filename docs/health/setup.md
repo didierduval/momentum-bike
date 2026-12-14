@@ -29,7 +29,7 @@ Momentum is not a medical device. The plan is a careful start, not a treatment.
 | Straight to the plan | ✕ › Make my plan now | 2 |
 | Blood results | Nutrition › Vitamins › Blood results | 2 |
 
-## Before: the first start until 4.8
+## Before: the first start until 4.7
 
 Walked through on 14 December 2026 as made-up people. It had three steps (units, weight, age, maximum heart rate; minutes a week).
 
@@ -206,7 +206,8 @@ a BMI from 30.
 - Nobody but made-up people has gone through it. Whether three minutes are right, real people will show.
 - The lists of exercises for pain were made by us. No physiotherapist has read them.
 - A real AI has not been asked: a pretend one stands in for it.
-- Signing in on the first screen was tried up to the sign-in itself, not with a real account.
+- Signing in on the first screen was tried up to the sign-in itself, then with a pretend account, not with a real one.
+- The Android app on a phone: tried with a pretend app in the browser only (four reminders handed on, one question).
 
 ## Left for later
 

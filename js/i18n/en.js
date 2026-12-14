@@ -6377,7 +6377,7 @@ export const STRINGS = Object.freeze({
   // a week from the AI
   'setup.ai.ask': 'Ask the AI for a week',
   'setup.ai.noKey': 'An AI can make this week too, with a key of your own. You can add one later: AI coach › Coach settings.',
-  'setup.ai.taken': 'The AI made this week, with workouts from the app.',
+  'setup.ai.taken': 'The AI made this week, with exercises from the app.',
   'setup.ai.drop': "Back to the app's week",
   'setup.ai.title': 'A week from the AI',
   'setup.ai.lead': 'This goes to {who}, and nothing else about you:',

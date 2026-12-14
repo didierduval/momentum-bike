@@ -6216,7 +6216,7 @@ export const STRINGS = Object.freeze({
   'setup.break.weeks': 'Quelques semaines',
   'setup.break.months': 'Quelques mois',
   'setup.break.year': 'Un an ou plus',
-  'setup.days.title': 'Quand veux-tu t’entraîner ?',
+  'setup.days.title': 'Tes jours d’entraînement',
   'setup.days.lead': 'Choisis les jours qui vont dans ta semaine. Deux ou trois, c’est un bon début.',
   'setup.days.which': 'Quels jours ?',
   'setup.days.choose': 'Choisir pour moi',
