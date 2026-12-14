@@ -2,7 +2,8 @@
 // shows exactly what would be sent — the pictures of one rep the rider chooses, their faces covered, what they add in their
 // own words, and the lines the film measured — and sends it only with a tap. The choice and the words stay for another try
 // while the form is open. The answer fills the form (js/ui/my-exercise-sheet.js wordedForm()), which the rider checks and
-// saves. Offered only while ctx.ai.ready(): a key on this device and an adult. Loaded when it is first opened.
+// saves; in an exercise that is saved already it takes the place of the words there, and the sheet says so (4.5.1). Offered
+// only while ctx.ai.ready(): a key on this device and an adult. Loaded when it is first opened.
 
 import { h, icon } from './dom.js';
 import { t } from './strings.js';
@@ -37,12 +38,12 @@ export function measuredLines(found, form) {
 /**
  * @param {object} ctx app context
  * @param {{ stills: { cells: { canvas: HTMLCanvasElement, on: boolean }[], across: number, note: string }, lines: string[],
- *   timed: boolean, onAnswer: (words: object) => void }} o stills: js/film/stills.js stillsOf(), which keeps the rider's
- *   choice and note; lines: measuredLines(); timed: it is counted in seconds; onAnswer: js/core/ai-exercise.js
- *   cleanExercise(), once closed
+ *   timed: boolean, saved?: boolean, onAnswer: (words: object) => void }} o stills: js/film/stills.js stillsOf(), which
+ *   keeps the rider's choice and note; lines: measuredLines(); timed: it is counted in seconds; saved: the exercise is
+ *   there already, with words of its own; onAnswer: js/core/ai-exercise.js cleanExercise(), once closed
  * @returns {() => void} close
  */
-export function openFilmAi(ctx, { stills, lines, timed, onAnswer }) {
+export function openFilmAi(ctx, { stills, lines, timed, saved = false, onAnswer }) {
   const { cells } = stills;
   const info = ctx.ai.info();
   const who = t(`ai.who.${info.provider}`);
@@ -77,7 +78,7 @@ export function openFilmAi(ctx, { stills, lines, timed, onAnswer }) {
       h('p', { class: 'field__hint' }, t('film.ai.face'))),
     h('div', { class: 'field' }, h('label', { class: 'field__label', for: ids.note }, t('film.ai.note')), words));
   const body = h('div', { class: 'film-ai' },
-    h('p', { class: 'film-lead' }, t('film.ai.lead', { who })), what,
+    h('p', { class: 'film-lead' }, t(saved ? 'film.ai.leadSaved' : 'film.ai.lead', { who })), what,
     h('div', { class: 'field' }, h('span', { class: 'field__label', id: ids.also }, t('film.ai.also')),
       h('ul', { class: 'film-ai__lines', 'aria-labelledby': ids.also }, lines.map((l) => h('li', null, l)))),
     h('p', { class: 'dq' }, icon('lock'), h('span', null, t('film.ai.only'))),

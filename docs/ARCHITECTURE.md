@@ -1962,7 +1962,10 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   **Who decides what.** Measured: the movement, its pace, reps or seconds, each side. From the nearest exercise, when it is
   really alike (the joints 10 cm apart or less on average): name, movement, areas, dose, equipment, tips. When it is not:
   movement, areas and dose only, marked as not the same, and the movement's word as a name. What the rider chose already is
-  never overwritten, and only Save stores anything. The name gets a number ("Push-up 2"), because the app has that exercise
+  never overwritten, and only Save stores anything. An exercise that is saved already brings its words along: a new film
+  changes the figure, its pace and the sides and leaves them alone, while the AI, asked for a name and tips, takes their
+  place, all but what the rider changed on this visit (4.5.1). *Else*: what was saved counts as chosen for good, as until
+  4.5.0; the rider paid for an answer that changed nothing. The name gets a number ("Push-up 2"), because the app has that exercise
   already. *Else*: the same name twice in every list, or an empty field the rider has to fill before they can save. Right and
   left in turn are one loop with both sides; one side alone is an exercise for each side, drawn from the side that works.
   **The app copies, it does not judge.** It never says whether a movement is done well or is safe; the page says that too.

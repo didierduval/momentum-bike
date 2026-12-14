@@ -1940,7 +1940,7 @@ WEIGHT_CHIPS · BAND_LABEL_MAX (20) · chipKg · weightChips · toggleWeight · 
 openMyExerciseSheet(ctx, { id, onSaved }) → close · openMyExercises(ctx) → close   // the list: a base sheet
 LOOKS_LIKE · EQUIP_CHOICES · MYEX_LIMITS { exercises: 50, name: 40, tip: 80, tips: 3 } · looksLikeOptions
   · equipChoiceOf · newOwnId(now, taken) /* 'cx-…' */ · formOf · exerciseFromForm · workoutsUsing · namesValue
-  · refreshCopies · filmedForm(form, found, { kept, tips }) · wordedForm(form, words, { kept }) · paceStep   // pure rules; 4.4
+  · refreshCopies · filmedForm(form, found, { kept, tips }) · savedFields(x) · wordedForm(form, words, { kept }) · paceStep   // pure rules; 4.4
 ```
 **2.0 modules that 2.1 changes:**
 - `js/ui/workouts-model.js` (pure): `workoutEquipment(workout)` also returns `needs`, each exercise's choices —

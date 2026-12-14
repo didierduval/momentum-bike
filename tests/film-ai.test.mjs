@@ -16,7 +16,7 @@ import { STRENGTH_LIMITS } from '../js/core/strength.js';
 import { bodyBox, CHOICE, choiceOf, faceDisc, isAlone, STRIP, stillsOf } from '../js/film/stills.js';
 import { understand } from '../js/film/index.js';
 import { measuredLines } from '../js/ui/film-ai.js';
-import { EQUIP_CHOICES, exerciseFromForm, filmedForm, formOf, MYEX_LIMITS, wordedForm } from '../js/ui/my-exercise-sheet.js';
+import { EQUIP_CHOICES, exerciseFromForm, filmedForm, formOf, MYEX_LIMITS, savedFields, wordedForm } from '../js/ui/my-exercise-sheet.js';
 import { filmOf } from '../dev/film-mock.js';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -218,6 +218,38 @@ test('the answer fills what the film had started; what the rider chose or typed 
   assert.deepEqual(wordedForm(mine, words, { kept }), mine, 'nothing of it was left open');
   const x = exerciseFromForm(open, { id: 'cx-ai' });
   assert.deepEqual(validateOwnExercise(JSON.parse(JSON.stringify(x))), x);
+});
+
+test('an exercise that is saved already (4.5.1): a new film leaves its words alone, the AI takes their place, all but what is changed now', () => {
+  const words = cleanExercise(ANSWER);
+  const first = filmedForm(formOf(null), understand(filmOf('band-pull-apart'), {}), { tips: ['a', 'b', 'c'] });
+  const x = exerciseFromForm({ ...first, name: 'Old name', tips: ['Old tip', '', ''], dose: { sets: 5, reps: 20, sec: 30, restSec: 90 } }, { id: 'cx-old' });
+  const fields = ['name', 'pattern', 'equip', 'area', 'dose', 'tips'];
+  assert.deepEqual([...savedFields(x)].sort(), [...fields, 'mode'].sort());
+  const opened = formOf(x);
+  const again = filmedForm(opened, understand(filmOf('reverse-lunge'), {}), { kept: savedFields(x), tips: ['d', 'e', 'f'] });
+  for (const k of [...fields, 'mode']) assert.deepEqual(again[k], opened[k], `filmed again: ${k} stays`);
+  assert.notDeepEqual(again.move, opened.move, 'and the figure is the new one');
+  const asked = wordedForm(again, words, { kept: new Set() });
+  assert.deepEqual([asked.name, asked.pattern, asked.equip, asked.area, asked.tips], [words.name, words.pattern, words.equip, words.area, ANSWER.tips]);
+  assert.deepEqual([asked.dose.sets, asked.dose.reps, asked.dose.restSec], [3, 12, 60]);
+  assert.deepEqual(asked.move, again.move);
+  const typed = wordedForm({ ...again, name: 'Typed now' }, words, { kept: new Set(['name']) });
+  assert.deepEqual([typed.name, typed.tips], ['Typed now', ANSWER.tips], 'changed on this visit: it stays');
+  const stored = exerciseFromForm(asked, { id: 'cx-old', prev: x });
+  assert.deepEqual([stored.id, stored.name, stored.equip, stored.tips], ['cx-old', words.name, 'dumbbell', ANSWER.tips]);
+  // one made by hand, with nothing but a name: the film fills in what was never said
+  const byHand = exerciseFromForm({ ...formOf(null), name: 'By hand' }, { id: 'cx-hand' });
+  assert.deepEqual([...savedFields(byHand)].sort(), ['dose', 'equip', 'mode', 'name']);
+  assert.equal(savedFields(null).size, 0, 'a new one has none');
+  // the sheet: both sets for a film, only this visit's for the AI, and a sentence of its own in both places
+  const form = read('js/ui/my-exercise-sheet.js');
+  assert.match(form, /const saved = savedFields\(prev\);\n  const kept = new Set\(\);/);
+  assert.match(form, /filmedForm\(form, seen, \{ kept: new Set\(\[\.\.\.saved, \.\.\.kept\]\)/);
+  assert.match(form, /wordedForm\(form, words, \{ kept, names: otherNames\(\) \}\)/);
+  assert.match(form, /saved: prev !== null, onAnswer/);
+  assert.match(form, /: prev \? t\('film\.found\.saved'\)/);
+  assert.match(read('js/ui/film-ai.js'), /t\(saved \? 'film\.ai\.leadSaved' : 'film\.ai\.lead', \{ who \}\)/);
 });
 
 test('the lines the sheet shows are the ones that are sent, and the offer needs a key and an adult', () => {

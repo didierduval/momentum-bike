@@ -207,7 +207,7 @@ test('UX §9.69 holds every word of it, in the code\'s order and in three langua
   const ux = read('docs/UX_SPEC.md');
   const part = ux.slice(ux.indexOf('### 9.69 '), ux.indexOf('### 9.40 '));
   const rows = [...part.matchAll(/^\| `([\w.]+)` \| (.+?) \| (.+?) \| (.+?) \|$/gm)].map((m) => m.slice(1));
-  const keys = Object.keys(STRINGS).filter((k) => k.startsWith('film.') || /^rel\.r4[45]0\./.test(k));
+  const keys = Object.keys(STRINGS).filter((k) => k.startsWith('film.') || /^rel\.r4(40|50|51)\./.test(k));
   assert.deepEqual(rows.map((r) => r[0]), [...keys, 'ai.know.sent']);
   for (const [k, en, fr, de] of rows) assert.deepEqual([en, fr, de], [EN[k], FR[k], DE[k]], k);
   assert.match(ux, /^### 7\.77 Film it \(4\.4, ARCHITECTURE §10 D67\)$/m);
