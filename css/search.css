@@ -52,7 +52,7 @@ html[data-keyboard] .sheet--find { height: calc(var(--kb-room) - 12px); }
 }
 
 /* The pages with exercises (views/workouts.js): the field right under the head, as wide as the page's body. */
-.wt-find { display: flex; padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) 10px calc(var(--gutter) + env(safe-area-inset-left)); }
+.wt-find { display: flex; padding: 0 calc(var(--gutter) + var(--safe-right)) 10px calc(var(--gutter) + var(--safe-left)); }
 .topbar + .wt-find { padding-top: 8px; }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
   .wt-find { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }

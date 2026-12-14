@@ -4,7 +4,7 @@
    It lies under sheets, dialogs and toasts (--z-onb 28), so that a question can open one. */
 
 .setup { position: fixed; inset: 0; z-index: var(--z-onb); display: flex; flex-direction: column; background: var(--c-bg); color: var(--c-text-1);
-         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+         padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
          animation: fade-in var(--t-base) var(--ease-out) both; }
 .setup.is-closing { animation: fade-out var(--t-base) var(--ease-in) both; }
 .setup__top { flex: none; display: grid; grid-template-columns: 48px minmax(0, 1fr) 48px; align-items: center; gap: 12px; width: 100%; max-width: 600px;

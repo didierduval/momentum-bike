@@ -120,12 +120,12 @@
 .shared__did { color: var(--c-brand-text); }
 .wp-adjbar__text { flex: 1 1 120px; min-width: 0; font-size: var(--fs-sm); color: var(--c-text-2); }
 .wp-rest { padding: 0 4px; }
-.wp-foot { position: sticky; bottom: 0; z-index: 2; padding: 16px calc(var(--gutter) + env(safe-area-inset-right)) 16px
-           calc(var(--gutter) + env(safe-area-inset-left)); background: linear-gradient(to bottom, transparent, var(--c-bg) 16px); }
+.wp-foot { position: sticky; bottom: 0; z-index: 2; padding: 16px calc(var(--gutter) + var(--safe-right)) 16px
+           calc(var(--gutter) + var(--safe-left)); background: linear-gradient(to bottom, transparent, var(--c-bg) 16px); }
 .wp-foot:empty { display: none; }
 .wp-missing { min-height: 60dvh; }
 /* Toasts (an Undo after a discarded workout lands here) sit above the sticky Start bar, never over it. */
-html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 100px); }
+html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 100px); }
 
 /* ---- the exercise sheet (.sheet--exercise) ------------------------------------------------------------------- */
 .sheet--exercise .sheet__body { padding-top: 12px; }
@@ -180,13 +180,13 @@ html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe
 @media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {
   .wp-foot { padding-block: 8px; }
   .wp-start { min-height: 52px; }
-  html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 76px); }
+  html[data-route="workout"] .toast-root { bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 76px); }
 }
 
 /* ---- landscape phone (the rail): the sticky Start bar keeps to the page's centred column -------------------- */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
   .wp-foot { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter); }
-  html[data-route="workout"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 100px); }
+  html[data-route="workout"] .toast-root { bottom: calc(var(--safe-bottom) + 100px); }
 }
 
 /* ---- 2.3 Share a workout (H1; UX §9.29): the add sheet, the paste box, the copy-by-hand sheet ---- */
@@ -367,7 +367,7 @@ button.tr-today--next:active { background: var(--c-surface-2); }
 .tr-tile--body .tr-tile__ic { background: var(--fam-body-bg); color: var(--fam-body); }
 .tr-tile__label { max-width: 100%; font-size: 13px; font-weight: var(--fw-bold); line-height: 1.2; text-align: center;
   overflow-wrap: normal; word-break: normal; -webkit-hyphens: auto; hyphens: auto; }
-.tr-chips { --bleed: calc(var(--gutter) + env(safe-area-inset-right));
+.tr-chips { --bleed: calc(var(--gutter) + var(--safe-right));
   display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
   margin: -4px calc(-1 * var(--bleed)) -4px 0; padding: 4px var(--bleed) 4px 0; }
 .tr-chips::-webkit-scrollbar { display: none; }

@@ -6433,4 +6433,7 @@ export const STRINGS = Object.freeze({
   'rel.r490.2': 'Ton plan montre tout sur une page, dit pourquoi, et te laisse changer ou désactiver chaque partie avant d’enregistrer.',
   'rel.r490.3': 'Nouveau sous Vitamines : analyses de sang. Saisis tes valeurs, et Momentum te dit si elles sont dans la plage de ton laboratoire.',
   // ---- end 4.9 the setup ----
+
+  // ---- 4.9.1 the app's empty bands (UX §9.74) ----
+  'rel.r491.1': 'Corrigé dans l’appli Android : les bandes vides en haut et en bas de chaque page ont disparu, il y a donc plus de place à l’écran.',
 });

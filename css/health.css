@@ -35,7 +35,7 @@
 
 /* Sub-tabs: the pages of Nutrition and Body side by side, under the head. */
 .subtabs { position: sticky; top: calc(var(--page-head-h) + 4px); z-index: 2; display: flex; gap: 6px;
-           padding: 2px calc(var(--gutter) + env(safe-area-inset-right)) 10px calc(var(--gutter) + env(safe-area-inset-left));
+           padding: 2px calc(var(--gutter) + var(--safe-right)) 10px calc(var(--gutter) + var(--safe-left));
            background: var(--c-bg); }
 .subtab { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0;
           min-height: 54px; padding: 5px 2px; border-radius: var(--r-3); color: var(--c-text-2); text-decoration: none;

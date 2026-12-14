@@ -17,6 +17,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -365,7 +366,12 @@ class MainActivity : Activity() {
 
     // ---- system bars, back, screen ---------------------------------------------------------------------------------
 
-    /** Draw behind the status and navigation bars; the root's padding keeps the page between them (and the keyboard). */
+    /**
+     * Draw behind the status and navigation bars; the root's padding keeps the page between them (and the keyboard). What the
+     * padding took is handed on as zero: newer WebViews tell the page about it too (env(safe-area-inset-*), and the keyboard's
+     * height), and the page would leave the same room a second time (4.9.1). Zero, not consumed: a consumed one would leave the
+     * WebView with the numbers it had before.
+     */
     @Suppress("DEPRECATION")
     private fun goEdgeToEdge() {
         if (Build.VERSION.SDK_INT >= 30) {
@@ -380,11 +386,15 @@ class MainActivity : Activity() {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
                 val ime = insets.getInsets(WindowInsets.Type.ime())
                 v.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
+                WindowInsets.Builder(insets)
+                    .setInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime(), Insets.NONE)
+                    .setDisplayCutout(null)
+                    .build()
             } else {
                 v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
                     insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+                insets.replaceSystemWindowInsets(0, 0, 0, 0)
             }
-            insets
         }
         setBars(barColor)
     }

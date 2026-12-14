@@ -81,8 +81,8 @@ textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertica
 .sed-ex__moves .icon-btn[aria-disabled="true"] { opacity: .38; }
 
 /* the sticky footer: the estimate (aria-live) and Save */
-.sed-foot { position: sticky; bottom: 0; z-index: 2; padding: 12px calc(var(--gutter) + env(safe-area-inset-right))
-            calc(12px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+.sed-foot { position: sticky; bottom: 0; z-index: 2; padding: 12px calc(var(--gutter) + var(--safe-right))
+            calc(12px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
             background: linear-gradient(to bottom, transparent, var(--c-bg) 12px); }
 .sed-foot:empty { display: none; }
 /* one row while the estimate fits beside Save; a long line (a language that runs longer) takes its own row and Save
@@ -93,7 +93,7 @@ textarea.input.sed-note { min-height: 72px; padding-block: 12px; resize: vertica
 .btn.sed-save { flex: 1 0 auto; min-width: 0; min-height: var(--btn-h); padding-inline: 20px; border-radius: var(--r-3); }
 .sed-foot > .btn--xl { width: 100%; }
 /* Toasts (Remove's Undo) sit above the sticky footer, never over Save; the tab bar is hidden here. */
-html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 104px); }
+html[data-route="edit"] .toast-root { bottom: calc(var(--safe-bottom) + 104px); }
 
 /* "Discard your changes?" (no history entry: it may open from a Back) */
 .sed-leave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -243,10 +243,10 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 
 /* ---- short windows (split screen, pop-up view; css/app.css 14b): a slimmer sticky footer --------------------- */
 @media (max-height: 609px) and (not ((orientation: landscape) and (max-height: 520px) and (min-width: 700px))) {
-  .sed-foot { padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
+  .sed-foot { padding-block: 6px calc(6px + var(--safe-bottom)); }
   .sed-foot__in { padding-block: 6px; }
   .btn.sed-save { min-height: 48px; }
-  html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 80px); }
+  html[data-route="edit"] .toast-root { bottom: calc(var(--safe-bottom) + 80px); }
 }
 
 /* ---- landscape phone: the editor keeps to the page's centred column (the rail is hidden here) ---------------- */
@@ -254,9 +254,9 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
   /* the picker is a side sheet like the others here: top to bottom, not 88 % of the height */
   .sheet.sheet--picker { height: auto; }
   .sed-foot { width: 100%; max-width: calc(640px + 2 * var(--gutter)); margin-inline: auto; padding-left: var(--gutter);
-              padding-block: 6px calc(6px + env(safe-area-inset-bottom)); }
+              padding-block: 6px calc(6px + var(--safe-bottom)); }
   .sed-foot__in { padding-block: 6px; }
   .btn.sed-save { min-height: 48px; }
-  html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 80px);
-                                        padding-left: calc(var(--gutter) + env(safe-area-inset-left)); }
+  html[data-route="edit"] .toast-root { bottom: calc(var(--safe-bottom) + 80px);
+                                        padding-left: calc(var(--gutter) + var(--safe-left)); }
 }
