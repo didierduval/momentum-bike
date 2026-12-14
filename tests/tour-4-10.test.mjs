@@ -9,6 +9,7 @@ import { FIRST_TOUR, TOUR_PAGES, pageAfter, pageOfRoute, stepKeys, stepsOf, tour
 import { HINT_DAYS, TOUR_DEFAULTS, hintOn, validateTour } from '../js/core/tour-settings.js';
 import { mergeSettings, patchSettings } from '../js/core/settings.js';
 import { placeBubble } from '../js/ui/tour.js';
+import { greetDateShort } from '../js/ui/views/ride-home.js';
 import { RELEASES } from '../js/ui/release-log.js';
 import { STRINGS as DE } from '../js/i18n/de.js';
 import { STRINGS as EN } from '../js/i18n/en.js';
@@ -143,6 +144,12 @@ test('the glow: until the first tap, seven days at most, never without the butto
   assert.equal(hintOn({ ...TOUR_DEFAULTS, seen: NOW }, NOW), false);
   assert.equal(hintOn({ ...TOUR_DEFAULTS, hint: false }, NOW), false);
   assert.equal(hintOn({ ...TOUR_DEFAULTS, button: false }, NOW), false);
+});
+
+test('four buttons in Today\'s head: the date above it has a short form', () => {
+  assert.equal(greetDateShort(new Date(2026, 11, 24, 18).getTime(), 'en-GB').replace(',', ''), 'Thu 24 Dec');
+  assert.match(read('js/ui/views/today.js'), /dataset: \{ short: greetDateShort\(/);
+  assert.match(read('css/tour.css'), /content: attr\(data-short\)/);
 });
 
 test('reduced motion: nothing moves, a dot stands for the glow', () => {

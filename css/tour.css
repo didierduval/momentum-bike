@@ -62,3 +62,7 @@
   .page__head:has(.head-tour) { gap: 0; }
   .cr-head:has(.head-tour) .page__title { font-size: 5.4vw; }
 }
+@media (max-width: 449px) {   /* and the date above it goes short: "Wed 25 Nov" */
+  .health-head:has(.head-tour) .greet__date { font-size: 0; white-space: nowrap; }
+  .health-head:has(.head-tour) .greet__date::before { content: attr(data-short); font-size: min(var(--fs-2xs), 3.6vw); letter-spacing: 0; }
+}

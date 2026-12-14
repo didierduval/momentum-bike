@@ -6939,7 +6939,8 @@ workout, and on no page of a single thing (a workout, a settings page).
 - Someone who has the app already gets the glow and nothing else.
 - What a person does not have is not shown: nothing logged yet, a switched-off activity, under 18 the coach, calories, a goal
   weight, body fat and blood results.
-- Below 380 px the titles of the heads are a little smaller, so that up to four buttons fit on one line with them.
+- Below 380 px the titles of the heads are a little smaller, so that up to four buttons fit on one line with them; below 450 px
+  the date above Today is short ("Tue 15 Dec").
 
 **Settings › Walkthrough** (`i-help`; Help & about has `i-info` now): start the whole tour, start the first tour, short or
 thorough, the ? button, the soft glow (only with the button). Turning the glow on again starts its seven days again. The search
