@@ -102,14 +102,17 @@ test('stepDown: what waits after Pro is everything between the two levels, never
 test('offerFor: the lowest of promotion and partner, never both added up; codes count only when typed', () => {
   const before = { now: at('2026-12-20') };
   const during = { now: at('2026-12-26', '00:00') };
+  assert.deepEqual(L.offerFor(PLANS, 'pro', 'year', during).deal, null, 'nothing can be bought yet, so the published file offers nothing to everybody');
+  const sale = copy();
+  sale.promotions.find((x) => x.id === 'newyear').on = true;
   assert.deepEqual(L.offerFor(PLANS, 'pro', 'year', before), { price: 59.99, was: null, percent: 0, deal: null });
-  assert.equal(L.offerFor(PLANS, 'pro', 'year', during).price, 41.99);
-  assert.equal(L.offerFor(PLANS, 'pro', 'year', { now: at('2027-01-31', '23:59') }).price, 41.99, 'the last day too');
-  assert.equal(L.offerFor(PLANS, 'pro', 'year', { now: at('2027-02-01', '00:00') }).price, 59.99);
-  assert.equal(L.offerFor(PLANS, 'pro', 'month', during).price, 7.99, 'years only');
+  assert.equal(L.offerFor(sale, 'pro', 'year', during).price, 41.99);
+  assert.equal(L.offerFor(sale, 'pro', 'year', { now: at('2027-01-31', '23:59') }).price, 41.99, 'the last day too');
+  assert.equal(L.offerFor(sale, 'pro', 'year', { now: at('2027-02-01', '00:00') }).price, 59.99);
+  assert.equal(L.offerFor(sale, 'pro', 'month', during).price, 7.99, 'years only');
   const club = L.offerFor(PLANS, 'plus', 'year', { ...before, code: 'demo club' });
   assert.deepEqual([club.price, club.was, club.deal], [23.99, 29.99, { kind: 'partner', id: 'demo-club' }]);
-  assert.deepEqual(L.offerFor(PLANS, 'plus', 'year', { ...during, code: 'DEMOCLUB' }).deal, { kind: 'promotion', id: 'newyear' });
+  assert.deepEqual(L.offerFor(sale, 'plus', 'year', { ...during, code: 'DEMOCLUB' }).deal, { kind: 'promotion', id: 'newyear' });
   assert.equal(L.offerFor(PLANS, 'plus', 'year', { ...before, code: 'NOPE' }).deal, null);
   assert.equal(L.offerFor(PLANS, 'team', 'year', before), null);
   const p = copy();

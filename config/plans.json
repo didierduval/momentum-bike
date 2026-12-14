@@ -90,7 +90,7 @@
     { "id": "privacy", "group": "care", "icon": "lock", "level": "free", "always": true, "name": { "en": "Privacy", "fr": "Vie privée", "de": "Datenschutz" } }
   ],
   "promotions": [
-    { "id": "newyear", "on": true, "code": null, "levels": ["plus", "pro", "family"], "periods": ["year"], "percent": 30, "from": "2026-12-26", "to": "2027-01-31", "banner": { "en": "New year: 30% off", "fr": "Nouvelle année : −30 %", "de": "Neues Jahr: 30 % weniger" } },
+    { "id": "newyear", "on": false, "code": null, "levels": ["plus", "pro", "family"], "periods": ["year"], "percent": 30, "from": "2026-12-26", "to": "2027-01-31", "banner": { "en": "New year: 30% off", "fr": "Nouvelle année : −30 %", "de": "Neues Jahr: 30 % weniger" } },
     { "id": "spring", "on": false, "code": "SPRING", "levels": ["plus"], "periods": ["month", "year"], "price": { "month": 2.99, "year": 19.99 }, "from": "2027-03-20", "to": "2027-04-20", "banner": { "en": "Spring start", "fr": "C’est le printemps", "de": "Frühlingsstart" } }
   ],
   "partners": [

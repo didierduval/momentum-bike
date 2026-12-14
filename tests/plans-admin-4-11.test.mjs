@@ -34,7 +34,7 @@ test('what changed, a line each', () => {
   d.levels.find((l) => l.id === 'plus').price.month = 4.99;
   d.levels.find((l) => l.id === 'family').people = 5;
   d.trial.days = 7;
-  d.promotions[0].on = false;
+  d.promotions[0].on = !d.promotions[0].on;
   d.partners = [d.partners[0], { ...d.partners[1], id: 'other' }];
   assert.deepEqual(changesOf(PLANS, d, (v) => `€${v}`), ['Plus, month: €3.99 → €4.99', 'Family: 6 → 5 people', 'Your own workouts: 3 → 5 before plus',
     'Fasting: plus → free', 'Trial: 7 days of pro', 'Promotion newyear', 'Partner other: new', 'Partner demo-studio: removed']);
