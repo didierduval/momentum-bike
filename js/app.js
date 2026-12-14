@@ -72,7 +72,7 @@ import { helloAction, helloInHash, shareInHash } from './core/share-code.js';   
 import { isFindKey } from './ui/find-key.js';   // 4.6 the search of the whole app (D69)
 import { newerVersion } from './core/app-update.js';   // 2.3.5: Check for updates
 import { onOutdoor, outdoorState, outdoorStats, pauseOutdoor, recoverOutdoor, resumeOutdoor } from './ui/outdoor-run.js';   // 2.13.0 outdoor recording (D43)
-import { createSocial } from './social/index.js';   // 4.12 (D76)
+import { createSocial, socialCloud } from './social/index.js';   // 4.12 (D76)
 import { styleOfWorkout } from './core/exercises.js';
 import { startCheers } from './ui/social-cheer.js';
 import { machineState, machineStats, machineType, onMachine, pauseMachine, recoverMachine, resumeMachine } from './ui/machine-run.js';   // 3.13 machines (D55)
@@ -1801,7 +1801,9 @@ function build(db, settings) {
   });
   ctx.combo = createComboRunner(ctx);   // 2.4.2 Sessions: the cursor in kv 'activeCombo' (D45)
   // 3.10 (ARCHITECTURE §12): the account of this device and the sync of its data; Settings › Account shows both
-  const auth = createAuth({ config: CLOUD, kv: db.kv, onChange: (user) => {
+  // 4.12 (D76): a stand-in on this computer takes the place of both while its page is tried out
+  const friendsCloud = socialCloud(CLOUD, { dev: flags.dev, search: location.search });
+  const auth = createAuth({ config: friendsCloud.url ? friendsCloud : CLOUD, kv: db.kv, onChange: (user) => {
     if (!ctx?.cloud) return;
     ctx.cloud.sync.signedIn(user);
     ctx.social?.signedIn(user);   // 4.12 (D76)
@@ -1812,7 +1814,7 @@ function build(db, settings) {
     sources: [weightSource(weights), ...health.sources()] });   // 3.11 the weight log (D54), 4.0 the health logs (D59)
   ctx.cloud = { auth, sync, config: CLOUD, ready: cloudReady(CLOUD) };
   // 4.12 (D76): friends, shares, cheers and challenges — made-up friends on this device, or the server's
-  ctx.social = createSocial({ kv: db.kv, auth, config: CLOUD, events: ctx.events, t, getSettings: () => ctx.settings,
+  ctx.social = createSocial({ kv: db.kv, auth, config: friendsCloud, events: ctx.events, t, getSettings: () => ctx.settings,
     saveSettings: (patch) => saveSettings(patch) });
   ctx.native = nativeApp;   // the Android app's bridge (null in a browser): its native Google sign-in
 }

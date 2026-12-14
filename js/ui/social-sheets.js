@@ -36,14 +36,15 @@ const switchRow = (label, sub, checked, onToggle) => h('div', { class: 'list-row
 /**
  * Share one thing: its card as others see it, who sees it, a few words, a picture or a short video, the drawing of a route.
  * @param {object} ctx
- * @param {{ kind: string, card: object, ref: string, happened?: number, route?: () => Promise<number[]|null>, ready?: string }} what
- *   route: the drawing of an outdoor activity, only when it has one; ready: an audience to start with
+ * @param {{ kind: string, card: object, ref: string, happened?: number, route?: () => Promise<number[]|null> }} what
+ *   route: the drawing of an outdoor activity, only when it has one
  */
 export async function openShareSheet(ctx, what) {
   const soc = S(ctx);
   const minor = soc.me?.minor === true;
   const known = soc.shareOf(what.ref);
-  let audience = known?.audience ?? what.ready ?? 'friends';
+  const usual = soc.prefs()[what.kind];
+  let audience = known?.audience ?? (usual !== 'me' ? usual : 'friends');
   const people = new Set();
   const groups = new Set();
   let card = { ...what.card };
@@ -330,7 +331,7 @@ export async function openAddFriend(ctx) {
 /** A person as a row. @param {{ onClick?: Function, end?: Node|Node[]|null, sub?: string|null, live?: boolean }} o */
 export const personRow = (ctx, w, { onClick = null, end = null, sub = null, live = false } = {}) => h('div', { class: 'sprow' },
   h('button', { class: 'sprow__open', type: 'button', disabled: !w.id, dataset: { fk: `p-${w.id ?? 'x'}` }, onClick: onClick ?? (() => openPersonSheet(ctx, w)) }, face(w, { live }),
-    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, nameOf(w)), sub && h('span', { class: 'list-row__sub' }, sub))), end);
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, w.id && w.id === S(ctx).me?.id ? t('soc.me') : nameOf(w)), sub && h('span', { class: 'list-row__sub' }, sub))), end);
 
 /** Yes and no, as a check and a cross. */
 export const yesNo = (yes, no) => h('span', { class: 'syesno' },
@@ -354,10 +355,14 @@ export function openCheerSheet(ctx, live) {
 
 // ---- me ---------------------------------------------------------------------------------------------------------------------
 
-/** Faces and colours. */
-function facePicker(value, onPick) {
+/** Faces and colours; shut: only the face, and a tap on it shows the others. */
+function facePicker(value, onPick, { shut = false } = {}) {
   let [animal, colour] = [value.split('-')[0], faceColor(value)];
   const big = h('span', null, face({ id: 1, face: value }, { size: 'l' }));
+  const open = shut && h('button', { class: 'sfacepick__open', type: 'button', 'aria-label': t('soc.me.face'), 'aria-expanded': 'false', dataset: { fk: 'face' }, onClick: () => {
+    for (const r of el.querySelectorAll('.sfacepick__row')) r.hidden = !r.hidden;
+    open.setAttribute('aria-expanded', String(open.getAttribute('aria-expanded') !== 'true'));
+  } }, big, h('span', { class: 'sfacepick__edit', 'aria-hidden': 'true' }, icon('edit')));
   const show = () => {
     const v = `${animal}-${colour}`;
     big.replaceChildren(face({ id: 1, face: v }, { size: 'l' }));
@@ -365,10 +370,10 @@ function facePicker(value, onPick) {
     for (const b of el.querySelectorAll('[data-colour]')) b.setAttribute('aria-pressed', String(Number(b.dataset.colour) === colour));
     onPick(v);
   };
-  const el = h('div', { class: 'sfacepick' }, big,
-    h('div', { class: 'sfacepick__row', role: 'group', 'aria-label': t('soc.me.face') }, Object.entries(FACES).map(([a, e]) => h('button', { type: 'button', dataset: { animal: a }, 'aria-label': t(`soc.face.${a}`),
+  const el = h('div', { class: 'sfacepick' }, open || big,
+    h('div', { class: 'sfacepick__row', role: 'group', 'aria-label': t('soc.me.face'), hidden: shut }, Object.entries(FACES).map(([a, e]) => h('button', { type: 'button', dataset: { animal: a }, 'aria-label': t(`soc.face.${a}`),
       'aria-pressed': String(a === animal), onClick: () => { animal = a; show(); } }, e))),
-    h('div', { class: 'sfacepick__row sfacepick__row--c', role: 'group', 'aria-label': t('soc.me.colour') }, [1, 2, 3, 4, 5, 6, 7, 8].map((c) => h('button', { type: 'button', dataset: { colour: String(c), c: String(c) },
+    h('div', { class: 'sfacepick__row sfacepick__row--c', role: 'group', 'aria-label': t('soc.me.colour'), hidden: shut }, [1, 2, 3, 4, 5, 6, 7, 8].map((c) => h('button', { type: 'button', dataset: { colour: String(c), c: String(c) },
       'aria-label': `${t('soc.me.colour')} ${c}`, 'aria-pressed': String(c === colour), onClick: () => { colour = c; show(); } }))));
   return el;
 }
@@ -388,11 +393,13 @@ export function openMeSheet(ctx) {
   } });
   let wait = 0;
   const list = audiencesFor(me.minor, DEFAULT_AUDIENCES);
-  const auto = (kind, ic) => h('div', { class: 'sauto' }, h('span', { class: 'sauto__name' }, icon(ic), h('span', null, t(`soc.auto.${kind}`))),
-    audiencePicker({ value: prefs[kind], list, label: t(`soc.auto.${kind}`), fk: `auto-${kind}`, onPick: (a) => act(ctx, null, () => soc.setPrefs({ [kind]: a })) }).el);
+  const auto = (kind, ic) => {
+    const p = audiencePicker({ value: prefs[kind], list, label: t(`soc.auto.${kind}`), fk: `auto-${kind}`, beside: true, onPick: (a) => act(ctx, null, () => soc.setPrefs({ [kind]: a })) });
+    return h('div', { class: 'sauto' }, h('span', { class: 'sauto__name' }, icon(ic), h('span', null, t(`soc.auto.${kind}`)), p.said), p.el);
+  };
   const asks = [['no', 'soc.me.follow.no'], ['ask', 'soc.me.follow.ask'], ['all', 'soc.aud.all']];
   close = ctx.ui.sheet([
-    facePicker(me.face, (v) => { clearTimeout(wait); wait = setTimeout(() => set({ face: v }), 500); }),
+    facePicker(me.face, (v) => { clearTimeout(wait); wait = setTimeout(() => set({ face: v }), 500); }, { shut: true }),
     field(t('soc.me.name'), name), field('@', handle),
     h('section', { class: 'ssec' }, h('h3', { class: 'overline' }, t('soc.auto.title')), auto('session', 'activity'), auto('achievement', 'medal'), auto('goal', 'target')),
     h('section', { class: 'ssec' }, h('h3', { class: 'overline' }, t('soc.me.others')),

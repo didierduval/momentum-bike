@@ -16,6 +16,18 @@ export { SocialError };
 export const SOCIAL_KV = 'social';
 
 /**
+ * The project the friends' page talks to: the live one for everybody. A copy of the app on a developer's own computer asks
+ * nobody, unless the address names a stand-in there (?cloud=http://localhost:<port>, tools/social-server.mjs), so trying
+ * things out never reaches the live server.
+ * @param {{ url: string, key: string }} live @param {{ dev: boolean, search: string }} page
+ */
+export function socialCloud(live, { dev, search }) {
+  if (!dev) return live;
+  const at = new URLSearchParams(search ?? '').get('cloud') ?? '';
+  return /^http:\/\/localhost:\d{2,5}$/.test(at) ? { ...live, url: at, key: 'stand-in' } : { ...live, url: '' };
+}
+
+/**
  * @param {{ kv: object, auth: object, config: object, events: { emit: Function }, t: Function, now?: () => number,
  *   getSettings: () => object, saveSettings: (patch: object) => Promise<any>, fetch?: typeof fetch }} deps
  */

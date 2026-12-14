@@ -53,7 +53,7 @@ export function demoState(now, { name, face = 'fox-1', minor = false, born = nul
       post('p5', 'jonas', 'session', { t: 'strength', sec: 1500, sets: 14 }, 'chosen', 30 * HOUR, { groups: ['g1'] }),
     ],
     challenges: [
-      { id: 'x1', owner: 'mira', name: { k: 'soc.demo.x1' }, metric: 'min', goal: 150, first: addDays(today, -3), last: addDays(today, 3), reach: 'private',
+      { id: 'x1', owner: 'mira', name: { k: 'soc.demo.x1' }, metric: 'min', goal: 300, first: addDays(today, -3), last: addDays(today, 3), reach: 'private',
         group: null, code: 'demo-chal-01', people: [['mira', 96, true], ['jonas', 74, true], [ME, 0, false]] },
       { id: 'x2', owner: 'jonas', name: { k: 'soc.demo.x2' }, metric: 'days', goal: null, first: addDays(today, -5), last: addDays(today, 8), reach: 'group',
         group: 'g1', code: 'demo-chal-02', people: [['jonas', 5, true], ['mira', 4, true], [ME, 0, true]] },
@@ -140,7 +140,7 @@ export function createDemo({ kv, t, now = Date.now }) {
     const n = rows.length + (c.reach === 'public' ? 37 : 0);
     return { id: c.id, name: words(c.name), metric: c.metric, goal: c.goal, first: c.first, last: c.last, reach: c.reach, group: c.group,
       mine: c.owner === ME, owner: who(c.owner), code: mine?.[2] ? c.code : null, state: !mine ? 'out' : mine[2] ? 'in' : 'asked', n,
-      sum: rows.reduce((s, r) => s + r.v, 0) + (c.reach === 'public' ? 612 : 0), rows: rows.sort((a, b) => b.v - a.v) };
+      sum: rows.reduce((s, r) => s + r.v, 0) + (c.reach === 'public' ? 214 : 0), rows: rows.sort((a, b) => b.v - a.v) };
   };
   const setAudience = (s, { audience, people = [], groups = [] }) => {
     if (!audiencesFor(d.me.minor).includes(audience)) fail(d.me.minor ? 'minor' : 'audience');

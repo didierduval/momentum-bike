@@ -71,7 +71,8 @@
 .saud-tag .ic { flex: none; width: 17px; height: 17px; }
 .sauto { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--c-line); }
 .sauto__name { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--fw-medium); }
-.sauto__name .ic { width: 20px; height: 20px; color: var(--c-text-2); }
+.sauto__name .ic { flex: none; width: 20px; height: 20px; color: var(--c-text-2); }
+.sauto__name .saud__said { margin-left: auto; text-align: right; }
 
 /* The card of a share: its kind is its colour. */
 .scard { --sc: var(--fam-cardio, #FF9A52); --sc-bg: var(--fam-cardio-bg, var(--c-flame-soft)); position: relative; display: flex; align-items: center; gap: 14px; min-height: 84px; padding: 14px; overflow: hidden;
@@ -185,8 +186,11 @@
 .spickcard__when { position: absolute; top: 10px; right: 12px; font-size: 12px; color: var(--c-text-2); }
 .spickcard .scard__over { padding-right: 76px; }
 .sfacepick { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.sfacepick__row { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; }
-.sfacepick__row > button { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; font-size: 26px; line-height: 1; }
+.sfacepick__open { position: relative; padding: 0 8px; border: 0; background: none; color: inherit; }
+.sfacepick__edit { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c-surface-3); }
+.sfacepick__edit .ic { width: 15px; height: 15px; }
+.sfacepick__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 4px 0; width: 100%; }
+.sfacepick__row > button { display: grid; place-items: center; justify-self: center; width: 48px; height: 48px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: none; font-size: 26px; line-height: 1; }
 .sfacepick__row > button[aria-pressed="true"] { border-color: var(--c-brand-text); background: var(--c-surface-2); }
 .sfacepick__row--c > button { width: 48px; }
 .sfacepick__row--c > button::before { content: ""; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--c-line-strong); }
@@ -257,5 +261,4 @@
   .saud__row { grid-auto-columns: minmax(44px, 1fr); gap: 4px; }
   .sperson__do { grid-auto-flow: row; }
 }
-@media (min-width: 720px) { .sauto { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: start; } }
 @media (prefers-reduced-motion: reduce) { .sface.is-live, .sreact__all { animation: none; } .scheer { animation: none; } .stable__bar > span { transition: none; } }

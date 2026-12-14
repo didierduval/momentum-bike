@@ -7,7 +7,7 @@ import { t } from './strings.js';
 import {
   AUDIENCE_ICON, GROUP_ICONS, KIND_ICON, REACTIONS, challengeTable, faceColor, faceEmoji,
 } from '../core/social.js';
-import { decimal, distance, fmtDayLabel, fmtDuration } from '../core/format.js';
+import { decimal, distance, fmtDayLabel, fmtDuration, fmtInt } from '../core/format.js';
 import { badgeLabel, BADGE_ICONS } from './badges.js';
 
 /** Each kind's word, the app's own. */
@@ -72,10 +72,11 @@ export function ago(at, now = Date.now()) {
 export const audienceTag = (a) => h('span', { class: 'saud-tag', dataset: { a } }, icon(AUDIENCE_ICON[a]), h('span', null, t(`soc.aud.${a}`)));
 
 /**
- * Who sees it: one picture each, from a lock to the globe, the word of the chosen one below all.
- * @param {{ value: string, list: string[], label: string, onPick: (a: string) => void, fk?: string }} o
+ * Who sees it: one picture each, from a lock to the globe, the word of the chosen one below all (beside: the caller puts
+ * `said` next to its own title).
+ * @param {{ value: string, list: string[], label: string, onPick: (a: string) => void, fk?: string, beside?: boolean }} o
  */
-export function audiencePicker({ value, list, label, onPick, fk = 'aud' }) {
+export function audiencePicker({ value, list, label, onPick, fk = 'aud', beside = false }) {
   let now = value;
   const said = h('span', { class: 'saud__said', 'aria-hidden': 'true' }, t(`soc.aud.${value}`));
   const buttons = list.map((a) => h('button', { class: 'saud__btn', type: 'button', dataset: { a, fk: `${fk}-${a}` }, 'aria-label': t(`soc.aud.${a}`),
@@ -85,7 +86,8 @@ export function audiencePicker({ value, list, label, onPick, fk = 'aud' }) {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.a === a));
     said.textContent = t(`soc.aud.${a}`);
   }
-  return { el: h('div', { class: 'saud', role: 'group', 'aria-label': label }, h('div', { class: 'saud__row' }, buttons), said), set, get value() { return now; } };
+  const row = h('div', { class: 'saud__row' }, buttons);
+  return { el: h('div', { class: 'saud', role: 'group', 'aria-label': label }, row, beside ? null : said), said, set, get value() { return now; } };
 }
 
 /** A route as its drawing. @param {number[]} pts */
@@ -179,8 +181,8 @@ export function shareView(ctx, s, on) {
 
 /** A value in a challenge: "96 min", "3×", "12.4 km", "5 days". Kilometres stay kilometres: everybody reads the same table. */
 export function valueWords(metric, v) {
-  if (metric === 'min') return `${Math.round(v)} ${t('unit.min')}`;
-  if (metric === 'km') return `${decimal(String(Math.round(v * 10) / 10))} ${t('unit.km')}`;
+  if (metric === 'min') return `${fmtInt(Math.round(v))} ${t('unit.min')}`;
+  if (metric === 'km') return `${v >= 100 ? fmtInt(Math.round(v)) : decimal(String(Math.round(v * 10) / 10))} ${t('unit.km')}`;
   if (metric === 'days') return t('unit.days', { n: Math.round(v) });
   return t('soc.times', { n: Math.round(v) });
 }

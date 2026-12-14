@@ -11,7 +11,7 @@ import { segControl } from '../controls.js';
 import { openSignInSheet } from '../account.js';
 import { friendChallengeRows } from '../friend-challenge.js';
 import { KIND_ICON, METRIC_ICON, REACH_ICON, challengeTime, challengeValue, faceEmoji } from '../../core/social.js';
-import { act, face, faces, failed, groupIcon, nameOf, shareView, tableView, togetherView } from '../social-parts.js';
+import { act, face, faces, failed, groupIcon, kindWord, nameOf, shareView, tableView, togetherView } from '../social-parts.js';
 import {
   openAddFriend, openAudienceSheet, openChallengeSheet, openCheerSheet, openCommentsSheet, openGroupSheet, openJoinSheet, openMeSheet,
   openNewChallenge, openNewGroup, openPersonSheet, openPickSheet, openShareMenu, personRow, whenWords, yesNo,
@@ -206,24 +206,27 @@ class FriendsView {
     const say = async (fn) => { if (await act(ctx, null, fn)) { this.told = ''; this.load(false); } };
     const fold = (key, list, end = null) => list.length > 0 && h('details', { class: 'sfold', open: list.length < 6 }, h('summary', null, h('span', null, t(key)), h('span', { class: 'u-num' }, String(list.length))),
       h('div', { class: 'list' }, list.map((w) => personRow(ctx, w, { sub: w.wait ? t('soc.asked') : null, end: end?.(w) }))));
-    return [this.strip(),
-      (c.asks.length > 0 || c.followAsks.length > 0) && h('div', { class: 'list sasks' },
-        c.asks.map((w) => personRow(ctx, w, { sub: t('soc.asks.friend'), end: yesNo(() => say(() => soc.friend(w.id, 'yes')), () => say(() => soc.friend(w.id, 'no'))) })),
-        c.followAsks.map((w) => personRow(ctx, w, { sub: t('soc.asks.follow'), end: yesNo(() => say(() => soc.follow(w.id, 'yes')), () => say(() => soc.follow(w.id, 'drop'))) }))),
-      c.friends.length ? h('div', { class: 'list' }, c.friends.map((w) => {
-        const l = live.get(w.id);
-        return personRow(ctx, w, { live: Boolean(l), end: l && h('button', { class: 'btn btn--ghost btn--sm scheer__go', type: 'button', 'aria-label': t('soc.cheer.title', { name: w.name }), onClick: () => openCheerSheet(ctx, l), dataset: { feat: 'friends.cheers' } }, h('span', { 'aria-hidden': 'true' }, '📣')) });
-      })) : h('div', { class: 'empty' }, h('p', null, t('soc.friends.none'))),
-      h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'add-friend' }, onClick: () => openAddFriend(ctx) }, icon('user-plus'), t('soc.add')),
-      fold('soc.asked', c.asked), fold('soc.followers', c.followers), fold('soc.following', c.following)];
+    const me = personRow(ctx, soc.me, { onClick: () => openMeSheet(ctx), end: icon('chevron-right', 'list-row__chev') });
+    const add = () => h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'add-friend' }, onClick: () => openAddFriend(ctx) }, icon('user-plus'), t('soc.add'));
+    return [(c.asks.length > 0 || c.followAsks.length > 0) && h('div', { class: 'list sasks' },
+      c.asks.map((w) => personRow(ctx, w, { sub: t('soc.asks.friend'), end: yesNo(() => say(() => soc.friend(w.id, 'yes')), () => say(() => soc.friend(w.id, 'no'))) })),
+      c.followAsks.map((w) => personRow(ctx, w, { sub: t('soc.asks.follow'), end: yesNo(() => say(() => soc.follow(w.id, 'yes')), () => say(() => soc.follow(w.id, 'drop'))) }))),
+    h('div', { class: 'list' }, me, c.friends.map((w) => {
+      const l = live.get(w.id);
+      return personRow(ctx, w, { live: Boolean(l), sub: l ? `${kindWord(l.what)}, ${l.min} ${t('unit.min')}` : null,
+        end: l && h('button', { class: 'btn btn--ghost btn--sm scheer__go', type: 'button', 'aria-label': t('soc.cheer.title', { name: w.name }), dataset: { feat: 'friends.cheers' },
+          onClick: () => openCheerSheet(ctx, l) }, h('span', { 'aria-hidden': 'true' }, '📣')) });
+    })),
+    !c.friends.length && h('div', { class: 'empty' }, h('p', null, t('soc.friends.none')), add()),
+    fold('soc.asked', c.asked), fold('soc.followers', c.followers), fold('soc.following', c.following)];
   }
 
   groups() {
     const { ctx } = this;
     const list = this.data.main;
     return [list.length ? h('div', { class: 'list' }, list.map((g) => h('button', { class: 'list-row', type: 'button', dataset: { fk: `g-${g.id}` }, onClick: () => openGroupSheet(ctx, g) }, groupIcon(g.icon),
-      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, g.name)), faces(g.people, 4), icon('chevron-right', 'list-row__chev')))) : h('div', { class: 'empty' }, h('p', null, t('soc.groups.none'))),
-    h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'new-group', feat: 'friends.groups.create' }, onClick: () => openNewGroup(ctx) }, icon('plus'), t('soc.group.new'))];
+      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title' }, g.name)), faces(g.people, 4), icon('chevron-right', 'list-row__chev')))) : h('div', { class: 'empty' }, h('p', null, t('soc.groups.none')),
+      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'new-group', feat: 'friends.groups.create' }, onClick: () => openNewGroup(ctx) }, icon('plus'), t('soc.group.new')))];
   }
 
   challenges() {
@@ -244,8 +247,8 @@ class FriendsView {
         c.state === 'out' && time.state !== 'over' && h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: `join-${c.id}`, feat: 'friends.challenges' }, onClick: () => say(() => soc.challengeJoin(c.id)) }, icon('plus'), t('soc.ch.join')));
     };
     const links = friendChallengeRows(ctx);   // 2.3.2: those made by link stay what they were
-    return [list.map(card), !list.length && h('div', { class: 'empty' }, h('p', null, t('soc.ch.none'))),
-      h('button', { class: 'btn btn--ghost btn--block', type: 'button', dataset: { fk: 'new-challenge', feat: 'friends.challenges.create' }, onClick: () => openNewChallenge(ctx) }, icon('plus'), t('soc.ch.new')),
+    return [list.map(card), !list.length && h('div', { class: 'empty' }, h('p', null, t('soc.ch.none')),
+      h('button', { class: 'btn btn--primary', type: 'button', dataset: { fk: 'new-challenge', feat: 'friends.challenges.create' }, onClick: () => openNewChallenge(ctx) }, icon('plus'), t('soc.ch.new'))),
       links.length > 0 && h('section', { class: 'ssec' }, h('h2', { class: 'overline' }, t('soc.ch.links')), h('div', { class: 'list' }, links))];
   }
 
