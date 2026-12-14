@@ -20,6 +20,9 @@
     // unknown or unreadable → dark) and sets <html data-theme>, the status-bar colour (each theme's --c-bg) and the
     // color-scheme. js/app.js takes over once it runs: settings changes, and Match phone following the phone.
     (function () {
+      // 4.9.1: inside the Android app (it puts MomentumNative into the page before any script runs) the phone's strips are
+      // the app's business: css/app.css sets --safe-* to 0 there
+      if (window.MomentumNative) document.documentElement.setAttribute('data-shell', 'android');
       // 2.2 (UX §7.41): <html lang> from js/app.js's mirror 'momentum.lang' ('auto' → the phone's French or German)
       try {
         var c = localStorage.getItem('momentum.lang') || 'auto';

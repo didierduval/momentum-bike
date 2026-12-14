@@ -37,7 +37,7 @@ html[data-route="outdoor"] .tabbar { display: none; }
 /* Live screen: a column that fills the window — chips, the distance hero with the moving time, a 2-column tile grid
    (the split spans both), the gap line, Pause and Finish side by side, Pocket screen under them. */
 .od--live { min-height: 100%; display: flex; flex-direction: column; gap: var(--sp-3);
-  padding: calc(env(safe-area-inset-top) + var(--sp-3)) var(--sp-4) calc(env(safe-area-inset-bottom) + var(--sp-4)); }
+  padding: calc(var(--safe-top) + var(--sp-3)) var(--sp-4) calc(var(--safe-bottom) + var(--sp-4)); }
 .od-top { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 .od-top__sport { display: inline-flex; align-items: center; gap: var(--sp-2); margin-right: auto; font-weight: 600; }
 .od-top__sport .ic { width: 24px; height: 24px; }

@@ -194,6 +194,10 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 32px; --sp-8: 40px;
   --gutter: 16px;                        /* page side padding (plus safe-area insets)                    */
   --gap-ride: 12px;                      /* minimum gap between ride controls                            */
+  /* the phone's own strips: status bar, camera cut-out, navigation bar. Every stylesheet takes them from these four
+     names, never from env() itself (4.9.1) */
+  --safe-top: env(safe-area-inset-top, 0px);       --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 
   /* ── Radii ────────────────────────────────────────────────────────────── */
   --r-1: 8px;  /* tags, badges, small swatches */   --r-2: 12px; /* chips, inputs, stepper buttons */
@@ -227,6 +231,10 @@ offline." (4.0; 2.0: "Rides and workouts with live guidance · Goals that keep y
   /* ── Layers ───────────────────────────────────────────────────────────── */
   --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 28;
 }
+/* The Android app keeps the page between those strips itself (MainActivity.goEdgeToEdge), and newer WebViews tell the page
+   about them as well: counted twice, they left an empty band above and below every page (4.9.1, ARCHITECTURE §10 D73).
+   index.html sets data-shell before the first paint. */
+:root[data-shell="android"] { --safe-top: 0px; --safe-right: 0px; --safe-bottom: 0px; --safe-left: 0px; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --t-fast: 1ms; --t-base: 1ms; --t-sheet: 1ms; --t-slow: 1ms; --t-ring: 1ms; --t-celebrate: 1ms; }
@@ -655,7 +663,9 @@ that must stay identical: `css/app.css` (§14), `ride-live.js` (`LANDSCAPE_MQ`: 
 `dom.js` (the side sheet's drag direction).
 
 ### 3.4 Safe areas, standalone, viewport
-- `viewport-fit=cover`; heights use `100dvh`. Padding adds `env(safe-area-inset-*)`: tab bar bottom, ride controls
+- `viewport-fit=cover`; heights use `100dvh`. Padding adds the phone's strips, `--safe-top`, `--safe-right`, `--safe-bottom` and
+  `--safe-left` (css/app.css: `env(safe-area-inset-*)`; 0 in the Android app, which keeps the page clear of them itself, 4.9.1,
+  ARCHITECTURE §10 D73; no other stylesheet names env()): tab bar bottom, ride controls
   bottom, rail left, landscape ride left **and** right (camera cut-out can be on either side), sheets bottom.
 - Same layout in a browser tab and installed (`display-mode: standalone`); only install UI is hidden when
   `matchMedia('(display-mode: standalone)').matches`.
@@ -1775,7 +1785,7 @@ menu's "Scenic video" during a ride, §5.2.9; rules §7.34), top to bottom:
 `.ride` is a grid filling `100dvh`, side padding `16px + inset`:
 ```
 grid-template-columns: 52px 1fr auto;  column-gap: 12px;
-grid-template-rows: var(--rhead-h) auto 1fr var(--pager-h) calc(var(--rc-h) + env(safe-area-inset-bottom));
+grid-template-rows: var(--rhead-h) auto 1fr var(--pager-h) calc(var(--rc-h) + var(--safe-bottom));
 grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages" "pager pager pager" "rc rc rc";
 ```
 ```
@@ -1829,7 +1839,7 @@ grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages
 grid-template-columns: 216px minmax(0, 1fr);  column-gap: 12px;  row-gap: 8px;
 grid-template-rows: 44px minmax(0, 1fr) auto auto var(--pager-h);
 grid-template-areas: "chips pages" "goal pages" "dist pages" "rc pages" "rc pager";
-padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+padding: 14px max(16px, var(--safe-right)) max(14px, var(--safe-bottom)) max(16px, var(--safe-left));
 ```
 ```
 ┌───────────────────────────────────────────────────────────────────────── 844 ┐
@@ -10666,6 +10676,14 @@ minutes. `tests/setup-4-9.test.mjs` checks these tables against the code.
 | `rel.r490.1` | New start: a few questions, and your goals, your reminders and your first training week are ready. “Set up my goals” under Settings › Goals does the same for you. | Nouveau départ : quelques questions, et tes objectifs, tes rappels et ta première semaine de sport sont prêts. « Définir mes objectifs » sous Réglages › Objectifs fait pareil pour toi. | Neuer Start: ein paar Fragen, und deine Ziele, deine Erinnerungen und deine erste Trainingswoche stehen bereit. „Meine Ziele einrichten“ unter Einstellungen › Ziele macht das auch für dich. |
 | `rel.r490.2` | Your plan shows everything on one page, says why, and lets you change or switch off each part before you save. | Ton plan montre tout sur une page, dit pourquoi, et te laisse changer ou désactiver chaque partie avant d’enregistrer. | Dein Plan zeigt alles auf einer Seite, sagt warum, und du kannst jeden Teil ändern oder ausschalten, bevor du speicherst. |
 | `rel.r490.3` | New under Vitamins: blood results. Type in your values, and Momentum says whether they are inside your laboratory's range. | Nouveau sous Vitamines : analyses de sang. Saisis tes valeurs, et Momentum te dit si elles sont dans la plage de ton laboratoire. | Neu unter Vitamine: Blutwerte. Trag deine Werte ein, und Momentum sagt dir, ob sie im Bereich deines Labors liegen. |
+
+### 9.74 4.9.1: the app's empty bands
+
+One line of What's new, about the Android app alone (§3.4, ARCHITECTURE §10 D73).
+
+| Key | English | French | German |
+|---|---|---|---|
+| `rel.r491.1` | Fixed in the Android app: the empty bands above and below every page are gone, so more fits on your screen. | Corrigé dans l’appli Android : les bandes vides en haut et en bas de chaque page ont disparu, il y a donc plus de place à l’écran. | Behoben in der Android-App: Die leeren Streifen über und unter jeder Seite sind weg, es passt also mehr auf den Bildschirm. |
 
 ### 9.40 More exercises (2.8)
 The 22 exercises of 2.8 (PLAN §8.4 #37–#58; 2.8.0 brought the first 12, 2.8.1 the last 10), in the 2.8 H1 block of

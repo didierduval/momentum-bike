@@ -2170,6 +2170,18 @@ These override `CONTRACT_CHANGES.md` and `UX_SPEC.md` wherever they conflict.
   for the AI, no link, no picture. tests/setup-4-9.test.mjs holds that.
   **New in the trackers**: `settings.health.food.goalOff`, no calorie goal (`dayGoal().off`).
   *Not done*: reading a report from a photo; machines in a plan, which plans cannot hold yet.
+- **D73 The phone's strips: four names, and nothing inside the Android app (4.9.1).** The phone check of 4.9.0: in the app every
+  page had an empty band above and below, 91 of 648 CSS px together on the rider's Pixel. *Cause*: the app keeps the page
+  between the status and navigation bars by its root's padding (§11.1), and from version 136 on the WebView hands the same
+  numbers to the page, as `env(safe-area-inset-*)`, which the page's layout adds. *Fixed on both sides.* **The page**:
+  css/app.css names the strips (`--safe-top`, `--safe-right`, `--safe-bottom`, `--safe-left`), every stylesheet takes them from
+  there and none from env() itself, and `:root[data-shell="android"]` sets them to 0; index.html sets `data-shell` before the
+  first paint when `MomentumNative` is there. So every app that is installed already is right with the web release, without a
+  new APK. **The app**, from its next APK on: `goEdgeToEdge()` hands on as zero what its padding took. *Why zero and not
+  consumed* (Android's guide on insets in a WebView says the same): consumed ones do not reach the WebView, which then keeps
+  the numbers it had. *Why both*: either is enough, but the page's covers the apps that are out there, and the app's any page
+  that does not know. The keyboard was not counted twice: measured in 4.9.0, the page ends where the keyboard begins.
+  tests/app-strips-4-9-1.test.mjs holds both sides.
 
 ## 11. The Android app (3.8.0, 3.9.0)
 
@@ -2185,7 +2197,9 @@ iOS.
 - `android/` is a Gradle project (AGP 8.7.3, Kotlin 2.0.21, compileSdk and targetSdk 35, minSdk 26 = Android 8;
   libraries: androidx.webkit and androidx.core; Health Connect's client, Kotlin coroutines and, 1.5.0, Google's code scanner
   for §11.7). One activity, `MainActivity`, shows the live site
-  `https://didierduval.github.io/momentum-bike/` in a WebView, edge to edge, zoomed by Android's font size (below): a web release reaches the app at once and
+  `https://didierduval.github.io/momentum-bike/` in a WebView, edge to edge (the root's padding keeps the page clear of
+  the system bars, the camera and the keyboard, so the page adds nothing for them: D73), zoomed by Android's font size (below):
+  a web release reaches the app at once and
   the service worker keeps it working offline (a first launch without internet shows a native Try again). Links to
   other sites open the browser; Back goes back in the page and, on its first page, sends the app to the background
   (a ride keeps going). Momentum links open the app once Android has verified them: that needs
@@ -2377,6 +2391,7 @@ either side is tried on both: Chrome on the phone and the app's debug build (and
 | Screen stays on | wake lock | bridge | FLAG_KEEP_SCREEN_ON (app.screenOn) |
 | Storage kept | persist() | bridge | an app's storage is never evicted |
 | Installed look | installed app | bridge | display-mode standalone, the theme colour behind the system bars, no Install card |
+| Clear of the status bar, the camera and the gesture bar | the page leaves the room (`--safe-*`) | the app does, the page adds none (4.9.1) | both at once left an empty band above and below every page (D73) |
 | Other sites and mail links | a new tab | bridge | the browser or the mail app (app.open) |
 | Location for outdoor activities | yes | same | the app asks Android for location |
 | Vibration, sounds, offline, updates and the rest | yes | same | the WebView's own: a tap's vibration, audio, service worker, IndexedDB, languages, the file picker |

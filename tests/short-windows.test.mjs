@@ -223,7 +223,7 @@ test('crash recovery in a short window: Save beside Discard under Resume keeps e
   assert.ok(btn >= 48, 'buttons keep 48 px targets');
   // the not-dismissible sheet (no grab handle) in the 360 × 320 pop-up view: 1 px top border, head, body padding
   const maxH = (px(/\.sheet \{[^}]*max-height: (\d+)dvh/) / 100) * 320;
-  const inset = String.raw`calc\(16px \+ env\(safe-area-inset-right\)\)`;
+  const inset = String.raw`calc\(16px \+ var\(--safe-right\)\)`;
   const head = CSS.match(new RegExp(String.raw`\.sheet__head \{[^}]*padding: (\d+)px ${inset} (\d+)px`));
   const title = CSS.match(/\.sheet__title \{[^}]*font-size: (\d+)px;[^}]*line-height: ([\d.]+);/);
   const headH = Number(head[1]) + Number(head[2]) + Number(title[1]) * Number(title[2]);

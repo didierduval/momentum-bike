@@ -1763,7 +1763,8 @@ fmtLoad(kg, units, { pair } = {}) → '8 kg' | '17.6 lb' | '2 × 8 kg' | '--'   
   set before the first paint by the inline `<script id="theme-boot">` — the first script of the `<head>`, right after
   the theme-color and color-scheme metas it updates — from the `momentum.theme` mirror (§1.6), then by `app.js`.
   1.5 (D31): `<html data-zones="standard|cb">` (the zone colours, UX §7.35), set by `app.js` when the settings load or
-  change (no mirror: nothing shows a zone colour before the settings load).
+  change (no mirror: nothing shows a zone colour before the settings load). 4.9.1 (D73): `<html data-shell="android">`, set by
+  the same inline script when `window.MomentumNative` is there, and never in a browser: css/app.css sets `--safe-*` to 0 for it.
 - Boot watchdog (1.0.1): an inline script in the `<head>` of `index.html`, before the stylesheet and the entry
   module, shows "Momentum couldn't start" with Reload (it first unregisters this app's service worker and deletes only
   its `momentum-shell-*` caches; offline it only reloads; UX §5.12) when `js/app.js` or a module it imports

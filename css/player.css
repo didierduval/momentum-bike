@@ -12,8 +12,8 @@
 .view > .sp { flex: 1 1 auto; min-height: 0; }
 .sp { --sp-head-h: 56px; --sp-done-h: 144px; --sp-ctl-h: 64px; --sp-ring: 200px; --sp-gap: 12px;
       position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; overflow: hidden;
-      padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
-        calc(var(--gutter) + env(safe-area-inset-left));
+      padding: 0 calc(var(--gutter) + var(--safe-right)) calc(8px + var(--safe-bottom))
+        calc(var(--gutter) + var(--safe-left));
       background: var(--c-bg); color: var(--c-text-1); -webkit-tap-highlight-color: transparent; }
 .sp[data-tall="0"] { --sp-done-h: 120px; --sp-ring: 180px; }
 .sp-side { display: contents; }
@@ -226,14 +226,14 @@ button.sp-next__fig:active { transform: scale(.96); }
 .sp-load .num-stepper { margin-top: 4px; }
 
 /* ---- toasts: under the header while the player is up (the Done block and the controls stay clear) ------------- */
-html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px); bottom: auto; }
+html[data-route="train"] .toast-root { top: calc(var(--safe-top) + 64px); bottom: auto; }
 /* short windows: over the header, clear of its ⋯; landscape: over the stage, clear of the right column */
 @media (max-height: 559.98px) {
-  html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 4px);
-    padding-right: calc(var(--gutter) + 64px + env(safe-area-inset-right)); }
+  html[data-route="train"] .toast-root { top: calc(var(--safe-top) + 4px);
+    padding-right: calc(var(--gutter) + 64px + var(--safe-right)); }
 }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
-  html[data-route="train"] .toast-root { top: 24px; padding-left: calc(max(16px, env(safe-area-inset-left)) + 12px);
+  html[data-route="train"] .toast-root { top: 24px; padding-left: calc(max(16px, var(--safe-left)) + 12px);
     padding-right: calc(54% + 12px); }
 }
 
@@ -245,9 +245,9 @@ html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px
    ========================================================================================================== */
 .sp[data-layout="landscape"] { --sp-head-h: 48px; --sp-done-h: 112px; --sp-ctl-h: 56px; --sp-ring: 150px; --sp-gap: 8px;
   display: grid; column-gap: 16px;
-  grid-template-columns: min(46%, calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom))) minmax(0, 1fr);
+  grid-template-columns: min(46%, calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom))) minmax(0, 1fr);
   grid-template-rows: minmax(var(--sp-head-h), auto) auto auto auto auto auto auto minmax(0, 1fr) auto auto;
-  padding: 12px max(16px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  padding: 12px max(16px, var(--safe-right)) max(12px, var(--safe-bottom)) max(16px, var(--safe-left)); }
 .sp[data-layout="landscape"] .sp-stage { grid-column: 1; grid-row: 1 / -1; align-self: center; width: 100%; height: auto;
   aspect-ratio: 1; max-height: 100%; margin: 0; }
 .sp[data-layout="landscape"] :is(.sp-head, .sp-bar, .sp-card, .sp-links, .sp-rest, .sp-fix, .sp-did, .sp-act, .sp-ctl) { grid-column: 2; }
@@ -361,7 +361,7 @@ html[data-route="train"] .toast-root { top: calc(env(safe-area-inset-top) + 64px
 
 /* the pop-up view: no still, the card across, the fix row behind its chip (it then takes the ring's place) */
 .sp[data-layout="popup"] { --sp-done-h: 88px; --sp-ring: 112px; --sp-gap: 6px; grid-template-columns: minmax(0, 1fr) auto;
-  padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  padding-bottom: calc(6px + var(--safe-bottom)); }
 .sp[data-layout="popup"] .sp-stage { display: none; }
 .sp[data-layout="popup"] .sp-card { grid-column: 1 / -1; }
 .sp[data-layout="popup"] :is(.sp-notes, .sp-links, .sp-meta) { display: none; }

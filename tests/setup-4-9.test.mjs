@@ -647,11 +647,9 @@ test('every file of it is there offline; the three-step start, its demo and its 
   assert.deepEqual(cleanAnswers(NO_ANSWERS), { ...NO_ANSWERS });
 });
 
-test('4.9.0, the newest release: its lines, and the numbers; the Android app stays 1.7.0', () => {
-  assert.deepEqual(RELEASES[0], { v: '4.9.0', day: '2026-12-14', lines: 3 });
-  assert.match(read('js/app.js'), /APP_VERSION = '4\.9\.0'/);
-  assert.match(read('sw.js'), /const VERSION = '4\.9\.0'/);
-  assert.match(read('android/app/build.gradle.kts'), /versionCode = 9\n\s+versionName = "1\.7\.0"/);
+// the newest release's pins (RELEASES[0], APP_VERSION, sw.js VERSION, the APK's number) moved on to app-strips-4-9-1.test.mjs
+test('4.9.0: the lines of What\'s new', () => {
+  assert.deepEqual(RELEASES.find((r) => r.v === '4.9.0'), { v: '4.9.0', day: '2026-12-14', lines: 3 });
   const plain = (s) => s.replaceAll('­', '');
   for (const D of [EN, FR, DE]) {
     assert.ok(D['rel.r490.1'].includes(D['setup.again']), 'the row by its own name');

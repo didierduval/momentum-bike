@@ -6436,4 +6436,7 @@ export const STRINGS = Object.freeze({
   'rel.r490.2': 'Your plan shows everything on one page, says why, and lets you change or switch off each part before you save.',
   'rel.r490.3': "New under Vitamins: blood results. Type in your values, and Momentum says whether they are inside your laboratory's range.",
   // ---- end 4.9 the setup ----
+
+  // ---- 4.9.1 the app's empty bands (UX §9.74) ----
+  'rel.r491.1': 'Fixed in the Android app: the empty bands above and below every page are gone, so more fits on your screen.',
 });

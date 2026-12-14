@@ -105,6 +105,10 @@
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px; --sp-7: 32px; --sp-8: 40px;
   --gutter: 16px;                        /* page side padding (plus safe-area insets)                    */
   --gap-ride: 12px;                      /* minimum gap between ride controls                            */
+  /* the phone's own strips: status bar, camera cut-out, navigation bar. Every stylesheet takes them from these four
+     names, never from env() itself (4.9.1) */
+  --safe-top: env(safe-area-inset-top, 0px);       --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px); --safe-left: env(safe-area-inset-left, 0px);
 
   /* ── Radii ────────────────────────────────────────────────────────────── */
   --r-1: 8px;  /* tags, badges, small swatches */   --r-2: 12px; /* chips, inputs, stepper buttons */
@@ -138,6 +142,10 @@
   /* ── Layers ───────────────────────────────────────────────────────────── */
   --z-tabbar: 10; --z-banner: 20; --z-scrim: 29; --z-sheet: 30; --z-dialog: 40; --z-toast: 50; --z-onb: 28;
 }
+/* The Android app keeps the page between those strips itself (MainActivity.goEdgeToEdge), and newer WebViews tell the page
+   about them as well: counted twice, they left an empty band above and below every page (4.9.1, ARCHITECTURE §10 D73).
+   index.html sets data-shell before the first paint. */
+:root[data-shell="android"] { --safe-top: 0px; --safe-right: 0px; --safe-bottom: 0px; --safe-left: 0px; }
 
 @media (prefers-reduced-motion: reduce) {
   :root { --t-fast: 1ms; --t-base: 1ms; --t-sheet: 1ms; --t-slow: 1ms; --t-ring: 1ms; --t-celebrate: 1ms; }
@@ -528,7 +536,7 @@ svg.u-hidden { display: block !important; position: absolute; width: 0; height: 
 /* ==========================================================================================================
    4. APP SHELL (§3.1–3.6) — <body class="app">: #view outlet + .tabbar; overlay roots float above
    ========================================================================================================== */
-body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; padding-top: env(safe-area-inset-top); }
+body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; padding-top: var(--safe-top); }
 .view { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; min-height: 0; overflow: hidden; }
 .view:focus { outline: none; }
 .view > :is(.page, .ride, .empty) { flex: 1 1 auto; min-height: 0; }
@@ -538,8 +546,8 @@ body.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidd
    --tabs (5: Ride · Workouts · History · Progress · Settings; js/app.js sets it from tabsFor(), 2.3 has 4). */
 .tabbar { --tabs: 5;
           flex: none; z-index: var(--z-tabbar); display: grid; grid-template-columns: repeat(var(--tabs), minmax(0, 1fr));
-          height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-          padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+          height: calc(var(--tabbar-h) + var(--safe-bottom));
+          padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
           background: var(--c-bar); border-top: 1px solid var(--c-line); }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0;
        color: var(--c-text-2); -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -633,17 +641,17 @@ html[data-route="edit"] .tabbar { display: none; }
 .page { height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain;
         scroll-padding-top: var(--page-head-h); }
 .page__head { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; min-height: var(--page-head-h);
-              padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) 0 calc(var(--gutter) + env(safe-area-inset-left));
+              padding: 0 calc(var(--gutter) + var(--safe-right)) 0 calc(var(--gutter) + var(--safe-left));
               background: var(--c-bg); }
 .page__title { flex: 1; min-width: 0; font-size: var(--fs-h1); font-weight: var(--fw-heavy); line-height: var(--lh-tight);
                letter-spacing: var(--ls-title); overflow-wrap: anywhere; }
 .page__actions { display: flex; align-items: center; gap: 4px; margin-right: -12px; }
 .page__body { display: flex; flex-direction: column; gap: 12px; min-width: 0;
-              padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) 24px calc(var(--gutter) + env(safe-area-inset-left)); }
+              padding: 0 calc(var(--gutter) + var(--safe-right)) 24px calc(var(--gutter) + var(--safe-left)); }
 .page__body:first-child { padding-top: 16px; }
 .topbar { position: sticky; top: 0; z-index: 3; display: grid; align-items: center; column-gap: 4px;
           grid-template-columns: minmax(48px, 1fr) minmax(0, auto) minmax(max-content, 1fr); min-height: var(--topbar-h);
-          padding: 4px calc(var(--gutter) - 12px + env(safe-area-inset-right)) 4px calc(var(--gutter) - 12px + env(safe-area-inset-left));
+          padding: 4px calc(var(--gutter) - 12px + var(--safe-right)) 4px calc(var(--gutter) - 12px + var(--safe-left));
           background: var(--c-bg); }
 .topbar > :first-child { justify-self: start; }
 .topbar > :last-child { justify-self: end; }
@@ -655,16 +663,16 @@ html[data-route="edit"] .tabbar { display: none; }
 .topbar__actions .btn--text { margin-right: 8px; }
 
 /* Toast root: bottom above the tab bar; top under the ride header (or banner) in the live ride (§3.10). */
-.toast-root { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+.toast-root { position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 12px);
               z-index: var(--z-toast); display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
-              padding: 0 calc(var(--gutter) + env(safe-area-inset-right)) 0 calc(var(--gutter) + env(safe-area-inset-left)); }
-html:is([data-ride="riding"], [data-ride="paused"]) .toast-root { bottom: calc(env(safe-area-inset-bottom) + 12px); }
+              padding: 0 calc(var(--gutter) + var(--safe-right)) 0 calc(var(--gutter) + var(--safe-left)); }
+html:is([data-ride="riding"], [data-ride="paused"]) .toast-root { bottom: calc(var(--safe-bottom) + 12px); }
 html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"] .toast-root {
-  top: calc(env(safe-area-inset-top) + var(--rhead-h) + 8px); bottom: auto; }
+  top: calc(var(--safe-top) + var(--rhead-h) + 8px); bottom: auto; }
 html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride__banner:not([hidden])) .toast-root {
-  top: calc(env(safe-area-inset-top) + var(--rhead-h) + 64px); }
-html[data-route="summary"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 100px); }
-html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(env(safe-area-inset-bottom) + 148px); }
+  top: calc(var(--safe-top) + var(--rhead-h) + 64px); }
+html[data-route="summary"] .toast-root { bottom: calc(var(--safe-bottom) + 100px); }
+html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(var(--safe-bottom) + 148px); }
 
 /* ==========================================================================================================
    5. BUTTONS (§4.2) — :active scales to .98 and lightens one surface step; disabled = opacity .4 (§2)
@@ -731,7 +739,7 @@ html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom:
    "45 mi" (ux-13): across the bleed at least, and in cards 40 px while the row can still scroll (a scroll-driven
    --chips-fade, 0 when the row fits or has reached its end, where the last chip stops at the bleed). */
 @property --chips-fade { syntax: '<length>'; inherits: false; initial-value: 0px; }
-.chips { --bleed: calc(var(--gutter) + env(safe-area-inset-right));
+.chips { --bleed: calc(var(--gutter) + var(--safe-right));
          display: flex; gap: 8px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
          margin: -4px calc(-1 * var(--bleed)) -4px 0; padding: 4px var(--bleed) 4px 0;
          -webkit-mask-image: linear-gradient(to right, #000 calc(100% - max(var(--bleed), var(--chips-fade))), transparent);
@@ -945,9 +953,9 @@ textarea.input { min-height: 96px; padding: 12px 14px; line-height: var(--lh-bod
    ========================================================================================================== */
 .ride { display: grid; height: 100%; min-height: 0; overflow: hidden;
         grid-template-columns: 52px minmax(0, 1fr) auto; column-gap: 12px;
-        grid-template-rows: var(--rhead-h) auto minmax(0, 1fr) var(--pager-h) calc(var(--rc-h) + env(safe-area-inset-bottom));
+        grid-template-rows: var(--rhead-h) auto minmax(0, 1fr) var(--pager-h) calc(var(--rc-h) + var(--safe-bottom));
         grid-template-areas: "goal time chips" "banner banner banner" "pages pages pages" "pager pager pager" "rc rc rc";
-        padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
+        padding: 0 calc(16px + var(--safe-right)) 0 calc(16px + var(--safe-left));
         -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
 /* Ride header: goal ring · moving time + sub-line · chips (bike, heart rate, ⋯) */
@@ -1202,7 +1210,7 @@ html[data-lock="on"] .ride :is(.rc, .rhead__chips .chip-ic:not(.chip-ic--lock)) 
                      transition: width var(--t-base) var(--ease), background-color var(--t-base) var(--ease); }
 .pager__dot[aria-current="true"]::after { width: 20px; background: var(--c-text-1); }
 .pager__dot:focus-visible { outline-offset: -4px; border-radius: 10px; }
-.rc { grid-area: rc; display: grid; grid-template-columns: 1fr 2fr; gap: 12px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+.rc { grid-area: rc; display: grid; grid-template-columns: 1fr 2fr; gap: 12px; padding-bottom: calc(8px + var(--safe-bottom)); }
 .rc__lap, .rc__pause { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; height: var(--ride-ctl-h);
                        border-radius: 22px; transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease); }
 .rc__lap { flex-direction: column; gap: 4px; background: var(--c-surface-2); color: var(--c-text-1); font-size: var(--fs-2xs);
@@ -1360,7 +1368,7 @@ span.lappage__trig { font-size: var(--fs-sm); color: var(--c-text-2); }
 
 /* Sheet: bottom sheet (portrait), side sheet (landscape phone), centred 560 px bottom sheet (wide). */
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet); display: flex; flex-direction: column;
-         max-height: 88dvh; min-height: 0; padding-bottom: env(safe-area-inset-bottom); outline: none;
+         max-height: 88dvh; min-height: 0; padding-bottom: var(--safe-bottom); outline: none;
          border-radius: var(--r-sheet) var(--r-sheet) 0 0; background: var(--c-surface-1); border-top: 1px solid var(--c-line-strong);
          box-shadow: var(--e-3); animation: sheet-up var(--t-sheet) var(--ease-out) both; }
 /* Chrome's keyboard covers the page instead of shrinking it: the sheet moves up, above the keys (js/ui/dom.js keyboardRoom). */
@@ -1370,15 +1378,15 @@ html[data-keyboard] .sheet { bottom: var(--kb-lift); max-height: calc(var(--kb-r
 .sheet__grab { position: relative; flex: none; width: 40px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--c-outline); }
 .sheet__grab::before { content: ""; position: absolute; inset: -12px -40px; }
 .sheet__head { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
-               padding: 16px calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left)); }
+               padding: 16px calc(16px + var(--safe-right)) 12px calc(16px + var(--safe-left)); }
 .sheet__title { min-width: 0; font-size: 20px; font-weight: var(--fw-bold); line-height: 1.25; }
 .sheet__sub { flex: none; font-size: var(--fs-sm); color: var(--c-text-2); text-align: right; font-variant-numeric: tabular-nums; }
 .sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-               padding: 16px calc(16px + env(safe-area-inset-right)) 20px calc(16px + env(safe-area-inset-left)); }
+               padding: 16px calc(16px + var(--safe-right)) 20px calc(16px + var(--safe-left)); }
 .sheet__head + .sheet__body { padding-top: 4px; }
 .sheet__body :is(input, select, textarea) { scroll-margin-block: 12px; }
 .sheet__actions { flex: none; display: flex; flex-direction: column; gap: 12px;
-                  padding: 4px calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left)); background: var(--c-surface-1); }
+                  padding: 4px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left)); background: var(--c-surface-1); }
 .sheet__body:has(+ .sheet__actions) { padding-bottom: 12px; }
 /* A word longer than the sheet's line (a German compound, the pseudo-locale's filler) breaks inside the lead and the
    steps instead of running past the screen's edge (2.1: ?lang=qps at 360 px). */
@@ -1455,7 +1463,7 @@ html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"] .toast.is
                       letter-spacing: var(--ls-title); font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere; }
 .alert-banner__sub { font-size: 15px; line-height: 1.3; color: var(--c-text-2); font-variant-numeric: tabular-nums lining-nums; }
 html:not(:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]) .toast-root:has(> .alert-banner) {
-  top: calc(env(safe-area-inset-top) + 8px); bottom: auto; }
+  top: calc(var(--safe-top) + 8px); bottom: auto; }
 /* Landscape ride (the landscape layout, ≥ 700 px wide, §3.14): like the short-stop banner (§5.2.2) it stops short of
    the level tile's column, so − / + stay usable (the live ride's #toast-root spans exactly the pages area there). */
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
@@ -1971,7 +1979,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
   linear-gradient(-60deg, transparent 38%, var(--pz2) 38% 62%, transparent 62%) calc(50% + 142px) 104px / 11px 11px no-repeat,
   radial-gradient(circle, var(--pz4) 0 2px, transparent 2.5px) calc(50% + 112px) 2px / 5px 5px no-repeat,
   linear-gradient(var(--c-brand-a), var(--c-brand-a)) calc(50% + 40px) 4px / 5px 5px no-repeat; }
-.ach { --bleed: calc(var(--gutter) + env(safe-area-inset-right)); display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none;
+.ach { --bleed: calc(var(--gutter) + var(--safe-right)); display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none;
        margin-right: calc(-1 * var(--bleed)); padding-right: var(--bleed); overscroll-behavior-x: contain; }
 .ach::-webkit-scrollbar { display: none; }
 .ach__card { flex: none; display: flex; flex-direction: column; gap: 3px; width: 146px; padding: 14px; }
@@ -1992,7 +2000,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
 .ftp-suggest > p { font-size: 15px; line-height: 1.45; }
 .notes { min-height: 96px; }
 .sticky-cta { position: sticky; bottom: 0; z-index: 4; display: flex; flex-direction: column; gap: 4px; pointer-events: none;
-              padding: 28px calc(var(--gutter) + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(var(--gutter) + env(safe-area-inset-left));
+              padding: 28px calc(var(--gutter) + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(var(--gutter) + var(--safe-left));
               background: linear-gradient(to bottom, rgb(10 12 16 / 0), var(--c-bg) 28px); }
 .sticky-cta > * { pointer-events: auto; }
 .resume-link { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; border-radius: var(--r-2);
@@ -2289,7 +2297,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
   body.app { flex-direction: row; }
   .tabbar { order: -1; display: flex; flex-direction: column; justify-content: center; gap: 8px; height: auto;
-            width: calc(var(--rail-w) + env(safe-area-inset-left)); padding: 8px 0 calc(8px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+            width: calc(var(--rail-w) + var(--safe-left)); padding: 8px 0 calc(8px + var(--safe-bottom)) var(--safe-left);
             border-top: 0; border-right: 1px solid var(--c-line); }
   .tab { flex: none; height: 60px; }
   /* Pages: a centred 640 px column; the rail already holds the left inset. */
@@ -2301,16 +2309,16 @@ button.cal__day:active::before { filter: brightness(1.06); }
   .home > * { grid-column: 1; }
   .home > :is(.bikecard, .unsupported) { grid-column: 2; grid-row: 1 / span 5; align-self: start; position: sticky; top: 16px; margin-top: 0; }
 
-  .toast-root { bottom: calc(env(safe-area-inset-bottom) + 12px); padding-left: calc(var(--rail-w) + env(safe-area-inset-left) + var(--gutter)); }
+  .toast-root { bottom: calc(var(--safe-bottom) + 12px); padding-left: calc(var(--rail-w) + var(--safe-left) + var(--gutter)); }
   html:is([data-ride="riding"], [data-ride="paused"]) .toast-root, html[data-route="summary"] .toast-root {
-    padding-left: calc(var(--gutter) + env(safe-area-inset-left)); }
+    padding-left: calc(var(--gutter) + var(--safe-left)); }
   html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"] .toast-root {
-    top: 14px; bottom: auto; padding-left: calc(max(16px, env(safe-area-inset-left)) + 228px); padding-right: max(16px, env(safe-area-inset-right)); }
+    top: 14px; bottom: auto; padding-left: calc(max(16px, var(--safe-left)) + 228px); padding-right: max(16px, var(--safe-right)); }
   html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride__banner:not([hidden])) .toast-root { top: 70px; }
-  html[data-route="summary"] .toast-root { bottom: calc(env(safe-area-inset-bottom) + 92px); }
+  html[data-route="summary"] .toast-root { bottom: calc(var(--safe-bottom) + 92px); }
 
   /* Side sheet from the right */
-  .sheet { top: 0; bottom: 0; left: auto; right: 0; width: min(420px, 62vw); max-height: none; padding-right: env(safe-area-inset-right);
+  .sheet { top: 0; bottom: 0; left: auto; right: 0; width: min(420px, 62vw); max-height: none; padding-right: var(--safe-right);
            border-radius: var(--r-sheet) 0 0 var(--r-sheet); border-top: 0; border-left: 1px solid var(--c-line-strong);
            box-shadow: var(--e-3-side); animation-name: sheet-left; }
   .sheet.is-closing { animation-name: sheet-right; }
@@ -2325,13 +2333,13 @@ button.cal__day:active::before { filter: brightness(1.06); }
   .sticky-cta > .btn--xl { flex: 1 1 0; width: auto; min-width: 0; min-height: 52px; }
   .sticky-cta > .resume-link { flex: 1 1 auto; justify-content: flex-start; min-width: 0; min-height: 48px; padding-inline: 4px; text-align: left; }
   .sticky-cta > .resume-link:not([hidden]) + .btn--xl { flex: 0 1 240px; }
-  html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(env(safe-area-inset-bottom) + 92px); }
+  html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root { bottom: calc(var(--safe-bottom) + 92px); }
 
   /* Live ride cockpit (§5.2.2) */
   .ride { grid-template-columns: 216px minmax(0, 1fr); column-gap: 12px; row-gap: 8px;
           grid-template-rows: 44px minmax(0, 1fr) auto auto var(--pager-h);
           grid-template-areas: "chips pages" "goal pages" "dist pages" "rc pages" "rc pager";
-          padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+          padding: 14px max(16px, var(--safe-right)) max(14px, var(--safe-bottom)) max(16px, var(--safe-left)); }
   .rhead__chips > :last-child { margin-left: auto; }
   .rhead__goal { justify-self: center; align-self: center; width: auto; height: 100%; max-height: 128px; aspect-ratio: 1; }
   .rhead__goal.ring, .rhead__goal .ring { --ring-sw: 7.813; width: auto; height: 100%; max-height: 128px; aspect-ratio: 1; }
@@ -2448,7 +2456,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
                                min-width: 0; min-height: 48px; padding-inline: 4px; text-align: left; }
   .sticky-cta > .resume-link:not([hidden]) + .btn--xl { flex: 0 1 132px; }
   html[data-route="summary"] .toast-root, html[data-route="summary"]:has(.resume-link:not([hidden])) .toast-root {
-    bottom: calc(env(safe-area-inset-bottom) + 92px); }
+    bottom: calc(var(--safe-bottom) + 92px); }
   /* Crash recovery (§5.11): Save ride beside Discard under Resume ride, all 56 px, so a 320 px pop-up view keeps
      every button on screen and the lines that say which ride it is (three stacked 64 px buttons left them 16 px). */
   .sheet--recovery .sheet__actions { flex-flow: row wrap; gap: 10px; }
@@ -2585,7 +2593,7 @@ button.cal__day:active::before { filter: brightness(1.06); }
   :root { --wo-h: 78px; }
 }
 .ride.ride--workout {
-  grid-template-rows: var(--rhead-h) auto auto minmax(0, 1fr) var(--pager-h) calc(var(--rc-h) + env(safe-area-inset-bottom));
+  grid-template-rows: var(--rhead-h) auto auto minmax(0, 1fr) var(--pager-h) calc(var(--rc-h) + var(--safe-bottom));
   grid-template-areas: "goal time chips" "banner banner banner" "wo wo wo" "pages pages pages" "pager pager pager" "rc rc rc";
 }
 .wo { grid-area: wo; display: grid; align-content: center; min-width: 0; height: var(--wo-h); margin-bottom: 8px;
@@ -2650,9 +2658,9 @@ button.cal__day:active::before { filter: brightness(1.06); }
 html[data-lock="on"] .ride .wo__beat { opacity: .4; }
 /* Toasts and the interval alert sit under the panel (§3.10), and under the short-stop banner too. */
 html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride--workout) .toast-root {
-  top: calc(env(safe-area-inset-top) + var(--rhead-h) + var(--wo-h) + 16px); }
+  top: calc(var(--safe-top) + var(--rhead-h) + var(--wo-h) + 16px); }
 html:is([data-ride="riding"], [data-ride="paused"])[data-route="ride"]:has(.ride--workout):has(.ride__banner:not([hidden])) .toast-root {
-  top: calc(env(safe-area-inset-top) + var(--rhead-h) + var(--wo-h) + 72px); }
+  top: calc(var(--safe-top) + var(--rhead-h) + var(--wo-h) + 72px); }
 /* Under the panel a split-screen Main page can turn more than twice as wide as tall while still narrow (455 × 412: a
    190 px page 423 px wide): the hero-beside-tiles columns of §3.14 would leave 100 px medium and 65 px small tiles, so
    below 560 px of width a workout ride keeps the stacked short rows (the small tiles one swipe away under 234 px). */
@@ -2911,10 +2919,10 @@ html[data-lock="on"] .scenic__frame { pointer-events: none; }        /* the touc
 /* Toasts and the interval alert stay off the playing video (YouTube's embedded-player rules): at the bottom, above
    the pager, over the tiles or the bar — while the Video page shows, the ride runs and no sheet is open. */
 html[data-ride="riding"][data-route="ride"]:has(.ride .pager__dot:first-child[aria-current="true"]):has(.ride__page.scenic):not(:has(#overlay-root > .sheet)) .toast-root {
-  top: auto; bottom: calc(var(--rc-h) + var(--pager-h) + env(safe-area-inset-bottom) + 8px); }
+  top: auto; bottom: calc(var(--rc-h) + var(--pager-h) + var(--safe-bottom) + 8px); }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) {
   html[data-ride="riding"][data-route="ride"]:has(.ride .pager__dot:first-child[aria-current="true"]):has(.ride__page.scenic):not(:has(#overlay-root > .sheet)) .toast-root {
-    bottom: calc(max(14px, env(safe-area-inset-bottom)) + var(--pager-h) + 8px); }
+    bottom: calc(max(14px, var(--safe-bottom)) + var(--pager-h) + 8px); }
 }
 /* The video sheet (.sheet--video): the recent videos, the chosen one checked (bold title), each with Remove. */
 .sheet--video .sheet__lead { margin-bottom: 0; }

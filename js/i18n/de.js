@@ -6433,4 +6433,7 @@ export const STRINGS = Object.freeze({
   'rel.r490.2': 'Dein Plan zeigt alles auf einer Seite, sagt warum, und du kannst jeden Teil ändern oder ausschalten, bevor du speicherst.',
   'rel.r490.3': 'Neu unter Vitamine: Blutwerte. Trag deine Werte ein, und Momentum sagt dir, ob sie im Bereich deines Labors liegen.',
   // ---- end 4.9 the setup ----
+
+  // ---- 4.9.1 the app's empty bands (UX §9.74) ----
+  'rel.r491.1': 'Behoben in der Android-App: Die leeren Streifen über und unter jeder Seite sind weg, es passt also mehr auf den Bildschirm.',
 });
