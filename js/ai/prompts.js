@@ -100,3 +100,17 @@ ${lines}`;
 
 /** @param {string} wish */
 export const workoutTurn = (wish) => tagged('wish', wish);
+
+/** @param {string} lang */
+export const exerciseSystem = (lang) => `You name and describe an exercise that one adult filmed themselves doing, for their own list of exercises. The photo shows one to three moments of one repetition, from left to right; the face is covered on purpose. The lines in the tag were measured by the app.
+- name: the usual name of the exercise, at most 40 characters. If it has none, a short plain description of the movement.
+- movement, equipment, areas: the closest of the allowed values. equipment is what the person holds or uses in the photo, and none when nothing can be seen.
+- sets, amount and restSec: a usual, moderate dose for somebody who trains at home. amount is in reps or seconds, as the lines say.
+- tips: exactly three short tips on how this exercise is done in general, each at most 80 characters and without a full sentence of reasons.
+- Say nothing about the person, their body or their age, and do not judge how well or how safely they do it. No kilograms, no warnings, no advice on health.
+- possible is false when nobody is seen doing an exercise or holding a pose; then give empty texts and lists and the number 1 where a number is needed.
+${DATA}
+Write name and tips in ${languageOf(lang)}.`;
+
+/** @param {string[]} lines what the film measured, in the rider's words, as the sheet showed them */
+export const exerciseTurn = (lines) => `Which exercise is this?\n${tagged('measured', lines.join('\n'))}`;

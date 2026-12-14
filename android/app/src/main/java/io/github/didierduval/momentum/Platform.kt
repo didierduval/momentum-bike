@@ -49,7 +49,8 @@ private const val SILENT_GROUP = "momentum-silent"   // 1.4.0: an alert that mus
 private const val MAX_PATTERN = 99          // 1.4.0 app.vibrate: a pattern's length, as navigator.vibrate allows
 private const val MAX_PULSE_MS = 10_000L    // and each step's
 private const val STAGE_DIR = "shared"   // res/xml/file_paths.xml hands this folder to other apps
-private const val PHOTO_DIR = "photo"    // 1.5.0, inside it: the one photo being taken (newPhoto)
+private const val PHOTO_DIR = "photo"    // 1.5.0, inside it: the one photo being taken (newPhoto), or the one film (1.7.0)
+private const val FILM = "film-"
 
 class Platform(private val activity: MainActivity, private val bridge: NativeBridge) {
     private val io = Executors.newSingleThreadExecutor()
@@ -90,6 +91,10 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
             "app.notifications" -> call.ok(manager().activeNotifications.count { it.tag == tagOf(args) })
             "app.closeNotifications" -> { manager().cancel(tagOf(args), NOTIFY_ID); call.ok() }
             "app.vibrate" -> call.ok(vibrate(args))
+            "app.filmDone" -> background(call) {
+                photos().listFiles { file -> file.name.startsWith(FILM) }?.forEach { it.delete() }
+                call.ok()
+            }
             "tts.voices" -> withSpeech(call) { call.ok(voices()) }
             "tts.speak" -> withSpeech(call) { speak(args); call.ok() }
             "tts.cancel" -> { tts?.stop(); call.ok() }
@@ -228,8 +233,11 @@ class Platform(private val activity: MainActivity, private val bridge: NativeBri
     /** 1.5.0: an empty photo for the camera app to fill (MainActivity.onShowFileChooser). */
     fun newPhoto(): Uri = uriOf(File(photos().apply { mkdirs() }, "photo-${System.currentTimeMillis()}.jpg"))
 
+    /** 1.7.0: the same for a film of an exercise. It goes as soon as the page is done with it (app.filmDone). */
+    fun newFilm(): Uri = uriOf(File(photos().apply { mkdirs() }, "$FILM${System.currentTimeMillis()}.mp4"))
+
     /**
-     * The camera app is done: what the page gets, or null when no photo was taken. Only then does the photo before it
+     * The camera app is done: what the page gets, or null when no photo (or film) was taken. Only then does the one before it
      * go: the page reads a photo when it sends it, so going back from a second one leaves it the first. The last one
      * goes when a page starts (reset).
      */

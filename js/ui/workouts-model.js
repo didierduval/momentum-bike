@@ -14,6 +14,7 @@ import {
   estimateMinutes, estimateSec, itemTarget, validateStrengthWorkout, workoutTotals,
 } from '../core/strength.js';
 import { STRENGTH_LIBRARY } from '../core/strength-library.js';
+import { figureOf } from '../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { workoutRange, workoutSec } from '../core/workouts.js';
 import { DATE_LOCALE, EN_DASH, fmtDuration, fmtLoad, isNum } from '../core/format.js';
 import { DONE_STATUSES, counted, isStrength } from '../core/activity.js';
@@ -195,7 +196,7 @@ export function exerciseTiles(exercises, opts = {}) {
     && (!ar.size || list(x.area).some((a) => ar.has(a))));
   return searchExercises(String(query ?? ''), { exercises: filtered, nameOf, locale }).map((x) => ({
     id: x.id,
-    fig: typeof x.fig === 'string' ? x.fig : null,
+    fig: figureOf(x),
     name: String(nameOf(x) ?? x.id),
     perSide: x.perSide === true,
     own: x.id.startsWith('cx-'),
@@ -423,7 +424,7 @@ export function ownExerciseList(library) {
  * drawn yet, else the dumbbell icon). */
 function thumbFig(w) {
   const items = list(w.blocks).filter((b) => b.kind === 'main').flatMap((b) => b.items);
-  return items.map((it) => exerciseOf(it.ex, w)?.fig).filter((f) => typeof f === 'string' && f);
+  return items.map((it) => figureOf(exerciseOf(it.ex, w))).filter(Boolean);
 }
 
 /** A library workout's name and note are copy keys; an own workout's are typed. */
@@ -511,7 +512,7 @@ export function workoutsModel(input = {}) {
     { id: 'mine', rows: mine.slice(0, MINE_SHOWN), total: mine.length },
     { id: 'library', rows: strength, bikeCount: bike.length },
     { id: 'exercises', count: list(exercises).length,
-      figs: list(exercises).map((x) => x?.fig).filter((f) => typeof f === 'string').slice(0, 6),
+      figs: list(exercises).slice(0, 12).map((x) => figureOf(x)).filter(Boolean).slice(0, 6),
       kinds: kinds.map((k) => `wt.kinds.${k}`) },
     { id: 'plans', following: typeof settings?.training?.plan?.id === 'string' },
   ];
@@ -714,7 +715,7 @@ export function workoutPage(workout, { equipment = null, defaults = {}, units = 
         i, kind: b.kind, format: b.format, line: blockLine(b, w),
         rest: shared ? { key: 'wp.restBetween', params: { time: { sec: shared } } } : null,
         items: b.items.map((it, k) => ({
-          i: k, ex: it.ex, fig: exerciseOf(it.ex, w)?.fig ?? null, name: exerciseName(it.ex, w),
+          i: k, ex: it.ex, fig: figureOf(exerciseOf(it.ex, w)), name: exerciseName(it.ex, w),
           dose: itemDose(it, b, { equipment, workout: w, units, perItemRest: b.format !== 'sets' && !shared
             && k < b.items.length - 1 }),
         })),

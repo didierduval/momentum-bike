@@ -5,7 +5,7 @@
 // 3.10 (app 1.2.0): the page's full screen (the ride screen's Full screen setting), and the app icon's Start ride
 // shortcut (res/xml/shortcuts.xml), as in Chrome. App 1.3.1: Android's font size zooms the whole page, text and layout
 // together, like Chrome's page zoom (PageZoom.kt), and follows a change at once. App 1.5.0: "Take a photo" opens the
-// camera app, as in Chrome.
+// camera app, as in Chrome; 1.7.0: "Film now" too, for a film of an exercise.
 package io.github.didierduval.momentum
 
 import android.Manifest
@@ -226,26 +226,37 @@ class MainActivity : Activity() {
             files = callback
             val wanted = params.acceptTypes.filter { it.isNotBlank() }
             val images = wanted.isNotEmpty() && wanted.all { it.startsWith("image/") }
+            val films = wanted.isNotEmpty() && wanted.all { it.startsWith("video/") }
             // 1.5.0: an input with `capture` takes a photo, as in Chrome: the phone's camera app fills a file of
             // Momentum's own (no camera permission: the manifest must never name CAMERA, or Android would ask for it)
             val photo = if (images && params.isCaptureEnabled) bridge.platform.newPhoto() else null
+            // 1.7.0 ("Film it"): the same for a film of an exercise, and the same rule for the permission
+            val film = if (films && params.isCaptureEnabled) bridge.platform.newFilm() else null
             // otherwise every file type: phones label JSON backups and TCX files inconsistently, and the app checks what
-            // it opens; only a photo's input (1.5.0) shows photos alone
-            val ask = if (photo != null) takePhoto(photo) else Intent(Intent.ACTION_GET_CONTENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = if (images) "image/*" else "*/*"
-                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+            // it opens; only a photo's input (1.5.0) shows photos alone, and a film's (1.7.0) films
+            val ask = when {
+                photo != null -> take(MediaStore.ACTION_IMAGE_CAPTURE, photo)
+                film != null -> take(MediaStore.ACTION_VIDEO_CAPTURE, film).putExtra(MediaStore.EXTRA_DURATION_LIMIT, FILM_SECONDS)
+                else -> Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = if (images) "image/*" else if (films) "video/*" else "*/*"
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
             }
             startForResult(ask) { code, data ->
                 val chosen = files
                 files = null
-                chosen?.onReceiveValue(if (photo == null) FileChooserParams.parseResult(code, data)
-                    else bridge.platform.photoTaken(photo, code == RESULT_OK))
+                chosen?.onReceiveValue(when {
+                    photo != null -> bridge.platform.photoTaken(photo, code == RESULT_OK)
+                    // a camera app may keep a film where it wants and only say where: then that one
+                    film != null -> bridge.platform.photoTaken(film, code == RESULT_OK) ?: FileChooserParams.parseResult(code, data)
+                    else -> FileChooserParams.parseResult(code, data)
+                })
             }
             return true
         }
 
-        private fun takePhoto(into: Uri) = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+        private fun take(action: String, into: Uri) = Intent(action).apply {
             putExtra(MediaStore.EXTRA_OUTPUT, into)
             clipData = ClipData.newRawUri("", into)
             addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -503,6 +514,7 @@ class MainActivity : Activity() {
 
     companion object {
         const val TAG = "Momentum"
+        private const val FILM_SECONDS = 90   // what the page looks at: js/film/camera.js READ.maxSec
         const val ACTION_RIDE = "io.github.didierduval.momentum.RIDE"   // res/xml/shortcuts.xml
     }
 }

@@ -4,7 +4,8 @@
 // goal, language, accent, widget choice or plan redraws the widget; changed reminder days or time move the phone's own reminders, when
 // they are on; 3.15 (app 1.4.0) cues, alerts and events buzz as the app's own vibration (feedback.js setBuzzer);
 // 4.1 (app 1.5.0) the trackers' own reminders follow their logs and settings (phone-reminders.js), and the app scans a
-// barcode and opens the camera for a photo. ctx.phone is what Settings and the sheets use; null in a browser.
+// barcode and opens the camera for a photo, 4.4 (app 1.7.0) for a film. ctx.phone is what Settings and the sheets use;
+// null in a browser.
 
 import { createHealth } from '../native/health.js';
 import { linkLogs } from '../native/health-logs.js';
@@ -173,6 +174,9 @@ export function startPhoneExtras(ctx, bridge) {
     scan: () => phone.scan(),
     /** 4.1: a photo can be taken, not only chosen (app 1.5.0 on). */
     canPhoto: () => phone.has('camera'),
+    /** 4.4 "Film it": the same for a film (app 1.7.0 on), which the app deletes once the sheet is done with it. */
+    canFilm: () => phone.has('film'),
+    filmDone: () => phone.filmDone(),
     /** The app can post reminders itself (an app from before has no 'remind' feature). */
     canRemind: () => phone.has('remind'),
     /** 3.15 (D58): the app's widget shows the parts the rider chooses (app 1.4.0 on: 'widgetParts'). */

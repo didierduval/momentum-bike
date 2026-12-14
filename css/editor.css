@@ -172,6 +172,41 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 .myex-more { align-self: flex-start; margin-left: -8px; }
 .myex-row { gap: 12px; padding-right: 4px; }
 .myex-row__name { font-weight: var(--fw-medium); hyphens: auto; }
+.myex-num { gap: 12px; }
+.myex-num .list-row__title { hyphens: auto; }
+.myex-num .num-stepper { flex: none; }
+
+/* 4.4 "Film it": the filmed figure on top of the form, and the sheet over it that films (.sheet--film) */
+.myex-film { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.exs-stage.myex-stage { height: 240px; }
+.myex-found { display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
+.myex-found:focus { outline: none; }
+.myex-film__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.film { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.film-lead { font-size: 15px; line-height: 1.45; }
+.sheet .film-tips { display: flex; flex-direction: column; gap: 10px; padding: 0; list-style: none; }
+.sheet .film-tips > li { display: flex; align-items: flex-start; gap: 10px; padding: 0; }
+.film-tips .ic { flex: none; margin-top: 3px; color: var(--c-brand); }
+.film-no { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: var(--r-3); background: var(--c-surface-2);
+           font-size: 15px; line-height: 1.45; }
+.film-no > .ic { flex: none; color: var(--c-warn); }
+.film-no__hand { margin-top: 6px; color: var(--c-text-2); }
+.film-busy { display: flex; flex-direction: column; gap: 14px; padding-block: 8px; }
+.film-busy__text { font-size: 15px; line-height: 1.45; color: var(--c-text-2); }
+.film-screen { display: grid; place-items: center; }
+.film-screen[hidden] { display: none; }
+/* the video and, over it, the body that was found: one size for both (js/film/camera.js, READ.side) */
+.film-screen > :is(video, canvas) { grid-area: 1 / 1; max-width: min(100%, 720px); max-height: min(46vh, 720px); border-radius: var(--r-4); }
+/* what would go to the rider's AI: the picture, then the lines that go with it */
+.film-ai { display: grid; gap: 14px; }
+.film-ai__strip { display: block; width: 100%; height: auto; border-radius: var(--r-4); border: 1px solid var(--c-line); }
+.film-ai__lines { margin: 0; padding-left: 20px; color: var(--c-text-2); }
+.film-ai__lines > li + li { margin-top: 4px; }
+.film-bar { position: relative; height: 10px; overflow: hidden; border-radius: 5px; background: var(--c-surface-2); }
+.film-bar__fill { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--c-brand); transition: width .2s linear; }
+.film-bar.is-open > .film-bar__fill { width: 30%; animation: film-wait 1.4s ease-in-out infinite alternate; }
+@keyframes film-wait { from { transform: translateX(0); } to { transform: translateX(233%); } }
+@media (prefers-reduced-motion: reduce) { .film-bar.is-open > .film-bar__fill { width: 100%; opacity: .4; animation: none; } }
 
 /* ---- the Workouts tab (2.1): "+ New workout", "Only what I have", the rows' tags ----------------------------- */
 .wt-new { margin-top: 4px; }
@@ -186,10 +221,11 @@ html[data-route="edit"] .toast-root { bottom: calc(env(safe-area-inset-bottom) +
 
 /* ---- short windows and the landscape side sheet: the sheets' primary at 48 px, so their content keeps the room -- */
 @media (max-height: 609px) {
-  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--eqs-band, .sheet--eqs-other)
+  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--film, .sheet--eqs-band, .sheet--eqs-other)
     .sheet__actions { gap: 8px; padding-bottom: 10px; }
-  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--eqs-band, .sheet--eqs-other)
+  :is(.sheet--sed-dose, .sheet--sed-format, .sheet--myex, .sheet--myex-list, .sheet--film, .sheet--eqs-band, .sheet--eqs-other)
     .sheet__actions > .btn--xl { min-height: 48px; font-size: var(--fs-body); }
+  .exs-stage.myex-stage { height: 200px; }
   .sed-dose__acts > .btn { min-height: 40px; }
 }
 

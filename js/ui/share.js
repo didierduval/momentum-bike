@@ -17,9 +17,9 @@
 import { STRINGS, t } from './strings.js';
 import { DATE_LOCALE, LANG, distance as fmtDistance, fmtDuration } from '../core/format.js';
 import { choiceGroup } from './controls.js';   // 2.10.2 Share Momentum: the friend's language
-import { APP_LANGS, ShareError, decodeShare, encodeShare, findShareCodes, helloLink, shareLink, LINK_VERSION, SHARE_CAPS,
+import { APP_LANGS, ShareError, decodeShare, findShareCodes, helloLink, shareLink, LINK_VERSION, SHARE_CAPS,
   readShareFile, shareFileName, shareFileText } from '../core/share-code.js';
-import { addSharedBikeWorkout, addSharedWorkout, adoptOwnExercises, bikeEnvelope, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
+import { addSharedBikeWorkout, addSharedWorkout, adoptOwnExercises, bikeEnvelope, codeOf, comboEnvelope, myPlanEnvelope, planEnvelope, readEnvelope,
   sharedBikeWorkout, sharedCombo, sharedMyPlan, sharedWorkout, withoutWeights, workoutEnvelope, doneDay, withDone,
   addSharedOutdoorWorkout, outdoorEnvelope, sharedOutdoorWorkout, ridePlanEnvelope, sharedRidePlan,
 } from '../core/share-model.js';
@@ -111,7 +111,7 @@ async function workoutLink(ctx, workout) {
   try {
     const env = workoutEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx),
       equipment: ctx?.library?.get?.()?.equipment ?? null });
-    return { name: workoutName(workout), link: shareLink(await encodeShare(env), appUrl()) };
+    return { name: workoutName(workout), link: shareLink(await codeOf(env), appUrl()) };
   } catch (err) {
     console.warn('[share] not encoded', err);
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
@@ -219,7 +219,7 @@ export async function shareDoneWorkout(ctx, record, { name, line, rows, hr = fal
     }
     // 2.10.4: the link also carries what was done, so the friend sees it before (and without) adding anything
     const { doneResult } = await import('./views/strength-detail.js');
-    link = shareLink(await encodeShare(withDone(withoutWeights(env), doneResult(record, { hr, day: doneDay }))), appUrl());
+    link = shareLink(await codeOf(withDone(withoutWeights(env), doneResult(record, { hr, day: doneDay }))), appUrl());
   } catch (err) {
     console.warn('[share] result link not made', err);   // the picture still goes, with its own words
     message = t('done.msg.plain', { name });
@@ -268,11 +268,11 @@ async function rideResultLink(ctx, ride, { hr = false } = {}) {
       const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, outdoor: lk.outdoor, appVersion: ctx?.version ?? '',
         lang: uiLang(ctx), equipment: lib?.equipment ?? null, base });
       return { message: t('done.msg.session', { name: combo.name }),
-        link: shareLink(await encodeShare(withDone(withoutWeights(env), done)), appUrl()) };
+        link: shareLink(await codeOf(withDone(withoutWeights(env), done)), appUrl()) };
     }
     if (workout) {
       const env = bikeEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx), base });
-      return { message: t('done.msg.workout', { name }), link: shareLink(await encodeShare(withDone(env, done)), appUrl()) };
+      return { message: t('done.msg.workout', { name }), link: shareLink(await codeOf(withDone(env, done)), appUrl()) };
     }
   } catch (err) {
     console.warn('[share] ride result link not made', err);
@@ -308,7 +308,7 @@ export async function shareDoneSession(ctx, records) {
       const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, outdoor: lk.outdoor, appVersion: ctx?.version ?? '',
         lang: uiLang(ctx), equipment: lib?.equipment ?? null, base: (await knobOf(ctx)).base });
       const done = { k: 'ses', t: doneDay(m.startedAt ?? Date.now()), ms: m.ms, ...(m.kc > 0 ? { kc: m.kc } : {}), ps: m.parts };
-      link = shareLink(await encodeShare(withDone(withoutWeights(env), done)), appUrl());
+      link = shareLink(await codeOf(withDone(withoutWeights(env), done)), appUrl());
       message = t('done.msg.session', { name: m.name });
     } catch (err) {
       console.warn('[share] session result link not made', err);   // the picture still goes, with its own words
@@ -356,7 +356,7 @@ export async function shareDonePlan(ctx, { planId, name, line, rows, done = null
   let link = null;
   try {
     const env = await anyPlanEnvelope(ctx, planId);   // 3.3.1 a plan of yours too
-    link = shareLink(await encodeShare(done ? withDone(env, { k: 'plan', t: doneDay(Date.now()), ...done }) : env), appUrl());
+    link = shareLink(await codeOf(done ? withDone(env, { k: 'plan', t: doneDay(Date.now()), ...done }) : env), appUrl());
   } catch (err) {
     console.warn('[share] plan link not made', err);
   }
@@ -779,7 +779,7 @@ async function bikeLink(ctx, workout) {
   try {
     const env = bikeEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx),
       base: (await knobOf(ctx)).base });
-    return { name: workout.name, link: shareLink(await encodeShare(env), appUrl()) };
+    return { name: workout.name, link: shareLink(await codeOf(env), appUrl()) };
   } catch (err) {
     console.warn('[share] bike workout not encoded', err);
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
@@ -805,7 +805,7 @@ async function planLink(ctx, planId) {
   try {
     const env = await anyPlanEnvelope(ctx, planId);
     const name = isOwnPlanId(planId) ? planById(planId)?.name || t('tp.untitled') : t(`plan.${planId}.name`);
-    return { name, link: shareLink(await encodeShare(env), appUrl()) };
+    return { name, link: shareLink(await codeOf(env), appUrl()) };
   } catch (err) {
     console.warn('[share] plan not encoded', err);
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });
@@ -1014,7 +1014,7 @@ export async function shareMyPlan(ctx, plan, { qr = false, file = false } = {}) 
     const env = myPlanEnvelope(plan, { strength: lk.strength, bike: lk.bike, session: lk.session, outdoor: lk.outdoor,
       appVersion: ctx?.version ?? '',
       lang: uiLang(ctx), equipment: ctx?.library?.get?.()?.equipment ?? null, base: (await knobOf(ctx)).base });
-    made = { name: plan.name, link: shareLink(await encodeShare(env), appUrl()) };
+    made = { name: plan.name, link: shareLink(await codeOf(env), appUrl()) };
   } catch (err) {
     console.warn('[share] plan not encoded', err);
     ctx?.ui?.toast?.(t(err?.reason === 'invalid' ? 'mshare.empty' : 'err.generic'), { kind: 'error' });
@@ -1133,7 +1133,7 @@ export async function shareCombo(ctx, combo, { qr = false, file = false } = {}) 
     const lk = planLookups(ctx);
     const env = comboEnvelope(combo, { strength: lk.strength, bike: lk.bike, outdoor: lk.outdoor, appVersion: ctx?.version ?? '',
       lang: uiLang(ctx), equipment: ctx?.library?.get?.()?.equipment ?? null, base: (await knobOf(ctx)).base });
-    made = { name: combo.name, link: shareLink(await encodeShare(env), appUrl()) };
+    made = { name: combo.name, link: shareLink(await codeOf(env), appUrl()) };
   } catch (err) {
     console.warn('[share] session not encoded', err);
     ctx?.ui?.toast?.(t(err?.reason === 'invalid' ? 'combo.share.empty' : 'err.generic'), { kind: 'error' });
@@ -1268,7 +1268,7 @@ export async function shareOutdoor(ctx, workout) {
   let made;
   try {
     const env = outdoorEnvelope(workout, { appVersion: ctx?.version ?? '', lang: uiLang(ctx) });
-    made = { name: outdoorWorkoutName(workout), link: shareLink(await encodeShare(env), appUrl()) };
+    made = { name: outdoorWorkoutName(workout), link: shareLink(await codeOf(env), appUrl()) };
   } catch (err) {
     console.warn('[share] outdoor workout not encoded', err);
     ctx?.ui?.toast?.(t('err.generic'), { kind: 'error' });

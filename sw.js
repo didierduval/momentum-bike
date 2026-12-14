@@ -12,7 +12,7 @@
 // 4.3.2: a file that did not arrive whole is asked for again, that file alone, before the install gives up (see precache).
 // VERSION must equal APP_VERSION in js/app.js and PRECACHE must list every shell file (tests/app-logic.test.mjs).
 
-const VERSION = '4.3.2';
+const VERSION = '4.4.0';
 const CACHE_PREFIX = 'momentum-shell-';
 const CACHE_NAME = `${CACHE_PREFIX}${VERSION}`;
 
@@ -173,6 +173,7 @@ const PRECACHE = [
   './js/train/strength-cues.js',
   './js/train/run-cursor.js',
   './js/figure/rig.js',
+  './js/figure/move.js',           // 4.4 a movement the rider filmed, as a figure (D67)
   './js/figure/poses.js',
   './js/figure/poses-proto.js',
   './js/figure/poses-floor.js',
@@ -238,6 +239,19 @@ const PRECACHE = [
   './js/core/app-update.js',
   // 2.4.0 Up next, 2.4.1 My plans
   './js/core/my-plans.js',
+  './js/core/moves.js',            // 4.4 Film it (D67): the movement's rules, then film → figure
+  './js/ui/film-sheet.js',
+  './js/ui/film-ai.js',
+  './js/film/index.js',
+  './js/film/track.js',
+  './js/film/reps.js',
+  './js/film/body.js',
+  './js/film/solve.js',
+  './js/film/build.js',
+  './js/film/match.js',
+  './js/film/camera.js',
+  './js/film/tracker.js',
+  './js/film/stills.js',
   './js/core/ready-plans.js',
   './js/ui/up-next.js',
   './js/ui/views/my-plan.js',
@@ -348,6 +362,7 @@ const PRECACHE = [
   './js/core/ai-settings.js',
   './js/core/ai-summary.js',
   './js/core/ai-workout.js',
+  './js/core/ai-exercise.js',
   './js/ai/claude.js',
   './js/ai/client.js',
   './js/ai/gemini.js',

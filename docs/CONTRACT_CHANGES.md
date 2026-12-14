@@ -1141,7 +1141,9 @@ validateOwnExercise(raw) → OwnExercise | null   // 2.1 (own exercises; PLAN §
   from EQUIPMENT, else 'none', and load follows it; props and area known values once; pattern, else the "Looks like"
   figure's, else 'core'; mode 'reps' | 'time'; dose { sets 1–10 (3), reps 1–100 (10) | sec 5–600 (30), the other null,
   restSec 0–600 (60) }; fig a catalogue figure, else the pattern's first, else 'bodyweight-squat'; tips three lines of
-  ≤ 80; note ≤ 200 (line breaks kept); unknown fields dropped
+  ≤ 80; note ≤ 200 (line breaks kept); unknown fields dropped. 4.4 (ARCHITECTURE §10 D67), both optional: tempo { down,
+  up 0–10 s, hold 0–60 s, tenths, a whole rep ≥ 0.4 s }; move, the filmed movement as core/moves.js checkMove() lets it
+  pass, or null (its film was taken away); anything else is no key at all, so another device keeps the one it has
 // js/core/strength-library.js
 STRENGTH_LIBRARY   // frozen: StrengthWorkout { id: 'st-…', name: null, note: '', lang: 'en', source: 'library',
                    //   intensity, blocks: [one main block; Kettlebell 15 has two, intervals then sets], exercises: [] } — every
@@ -1934,7 +1936,7 @@ WEIGHT_CHIPS · BAND_LABEL_MAX (20) · chipKg · weightChips · toggleWeight · 
 openMyExerciseSheet(ctx, { id, onSaved }) → close · openMyExercises(ctx) → close   // the list: a base sheet
 LOOKS_LIKE · EQUIP_CHOICES · MYEX_LIMITS { exercises: 50, name: 40, tip: 80, tips: 3 } · looksLikeOptions
   · equipChoiceOf · newOwnId(now, taken) /* 'cx-…' */ · formOf · exerciseFromForm · workoutsUsing · namesValue
-  · refreshCopies                                               // pure rules
+  · refreshCopies · filmedForm(form, found, { kept, tips }) · wordedForm(form, words, { kept }) · paceStep   // pure rules; 4.4
 ```
 **2.0 modules that 2.1 changes:**
 - `js/ui/workouts-model.js` (pure): `workoutEquipment(workout)` also returns `needs`, each exercise's choices —

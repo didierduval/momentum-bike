@@ -278,12 +278,15 @@ let pageInert = null;            // Map(element → its inert value before the f
 /**
  * Which open sheets a new sheet replaces (CONTRACT_CHANGES §8.2): a normal sheet replaces the other normal sheets
  * and stays above a base sheet; a base sheet (the paused sheet) replaces every open sheet.
+ * 4.4: a sheet opened `over` another one leaves them all open, as a dialog does: a step of the form below it (film
+ * yourself for your own exercise), where Back has to find the form as it was.
  * @param {{ id: string, base?: boolean }[]} open open sheets, bottom → top
  * @param {boolean} base whether the new sheet is a base sheet
+ * @param {boolean} [over] whether the new sheet is a step of the one below it
  * @returns {{ replace: string[] }} ids, bottom → top
  */
-export function planSheetOpen(open, base) {
-  return { replace: open.filter((s) => base || !s.base).map((s) => s.id) };
+export function planSheetOpen(open, base, over = false) {
+  return { replace: over ? [] : open.filter((s) => base || !s.base).map((s) => s.id) };
 }
 
 /**
@@ -293,16 +296,16 @@ export function planSheetOpen(open, base) {
  * `.sheet__actions` footer), `label` (aria-label when there is no title; otherwise the first heading inside
  * labels it), `initialFocus` (element or selector; default the first focusable element), `history: false` (no
  * history entry: for a sheet opened without a tap, e.g. by Back, where Chrome would make the entry below skippable;
- * Back then reaches it through closeTopOverlay()).
+ * Back then reaches it through closeTopOverlay()), `over` (4.4: the open sheets stay open below it).
  * `onClose(reason)` gets 'close' | 'scrim' | 'escape' | 'back' | 'drag' | 'replaced'.
  * @param {Node|string|Array} contentEl content of `.sheet__body`
  * @param {{ title?: string, sub?: string|Node, dismissible?: boolean, base?: boolean, onClose?: Function,
  *           cls?: string, actions?: Node|Array, label?: string, initialFocus?: Element|string,
- *           history?: boolean }} [opts]
+ *           history?: boolean, over?: boolean }} [opts]
  * @returns {(reason?: string) => void} close
  */
 export function sheet(contentEl, opts = {}) {
-  const { title, sub, dismissible = true, base = false, onClose, cls, actions, label, initialFocus,
+  const { title, sub, dismissible = true, base = false, over = false, onClose, cls, actions, label, initialFocus,
     history: withHistory = true } = opts;
   const id = nextOverlayId();
   const hasTitle = title !== null && title !== undefined && title !== '';
@@ -318,7 +321,7 @@ export function sheet(contentEl, opts = {}) {
   actions !== null && actions !== undefined && h('footer', { class: 'sheet__actions' }, actions));
   if (!hasTitle && !label) labelByHeading(panel, id);
   const scrim = h('div', { class: 'scrim', 'aria-hidden': 'true' });
-  return openOverlay({ id, kind: 'sheet', panel, scrim, base, dismissible, onClose, initialFocus,
+  return openOverlay({ id, kind: 'sheet', panel, scrim, base, over, dismissible, onClose, initialFocus,
     handles: [grab, head], history: withHistory !== false });
 }
 
@@ -405,7 +408,7 @@ function openOverlay(spec) {
 
 function replaceSheetsFor(o) {
   const open = overlays.filter((x) => x.kind === 'sheet');
-  const { replace } = planSheetOpen(open, o.base);
+  const { replace } = planSheetOpen(open, o.base, o.over);
   for (const id of replace.reverse()) {     // top first, so its history entry can pass to the new sheet
     const old = registry.get(id);
     if (!old) continue;

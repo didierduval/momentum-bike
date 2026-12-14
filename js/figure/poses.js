@@ -2,9 +2,12 @@
 // definitions compiled once by the rig (js/figure/rig.js define()) and looked up by figure id — the catalogue's `fig`
 // (a figure's id is its exercise's id). One pose file per figure helper, each exporting `POSES`, a frozen array of
 // PoseDef (rig.js), so helpers never share a file; their form checks are tests/figure-checks-<pack>.mjs. Pure: the
-// first lookup compiles; nothing touches the DOM. A new pose file is imported here and added to POSE_DEFS.
+// first lookup compiles; nothing touches the DOM. A new pose file is imported here and added to POSE_DEFS. 4.4: a figure
+// the rider filmed (id 'mv-…', js/figure/move.js) is found here too, so whatever draws by id draws it; figureIds() stays
+// the catalogue's.
 
 import { define } from './rig.js';
+import { moveFigure } from './move.js';
 import { POSES as PROTO } from './poses-proto.js';
 import { POSES as FLOOR } from './poses-floor.js';
 import { POSES as MOVING } from './poses-moving.js';
@@ -48,10 +51,10 @@ export function figureIds() {
 }
 
 /**
- * The compiled figure of an id (rig.define()), or null.
+ * The compiled figure of an id (rig.define()): the catalogue's, else one the rider filmed, else null.
  * @param {unknown} id
  * @returns {object|null}
  */
 export function figureById(id) {
-  return all().get(id) ?? null;
+  return all().get(id) ?? moveFigure(id);
 }

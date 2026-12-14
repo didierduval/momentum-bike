@@ -250,6 +250,7 @@ test('dom.planSheetOpen: CONTRACT_CHANGES §8.2 stacking rule', () => {
   assert.deepEqual(dom.planSheetOpen([menu], false), { replace: ['menu'] });
   assert.deepEqual(dom.planSheetOpen([menu], true), { replace: ['menu'] });       // paused sheet shows at once
   assert.deepEqual(dom.planSheetOpen([pause, menu], true), { replace: ['pause', 'menu'] });
+  assert.deepEqual(dom.planSheetOpen([pause, menu], false, true), { replace: [] }, '4.4: a step of the sheet below it');
 });
 
 test('dom.poppedOverlays: which overlay entries a Back removed', () => {

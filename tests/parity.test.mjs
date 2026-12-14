@@ -52,6 +52,7 @@ const ROW = Object.freeze({
   trackers: 'Reminders for water, vitamins and fasting (4.0)',   // 4.1 (app 1.5.0)
   barcode: 'Barcode on packaged food (4.0)',
   photo: 'A photo for the AI (4.0)',
+  film: 'A film of an exercise (4.4)',   // app 1.7.0
   health: 'Health Connect',
   widget: 'Home-screen widget',
   buzz: 'Vibration for cues and alerts',   // 3.15 (app 1.4.0)
@@ -88,6 +89,7 @@ const GLOBALS = Object.freeze({
   caches: [/\bcaches\./, ROW.rest],
   getUserMedia: [/\bgetUserMedia\b/, ROW.barcode],   // 4.0 food: reading a barcode (js/ui/food-scan.js)
   'input capture': [/\bcapture: camera\b/, ROW.photo],   // 4.0: an input that opens the camera (js/ui/tracker-parts.js)
+  'input capture of a film': [/accept: 'video\/\*', capture:/, ROW.film],   // 4.4: "Film it" (js/ui/film-sheet.js)
   'input type=file': [/type: ?'file'|type="file"/, ROW.rest],
   'Sign in with Google': [/accounts\.google\.com\/gsi\/client/, ROW.accounts],   // 3.10: Chrome's way; the app's is auth.google
 });
@@ -126,6 +128,7 @@ const NATIVE = Object.freeze({
   'health.write': ROW.health, 'health.writeLog': ROW.health, 'health.remove': ROW.health,
   'widget.update': ROW.widget,
   'app.vibrate': ROW.buzz,
+  'app.filmDone': ROW.film,
 });
 /** The bridge's own handshake: no feature of its own. */
 const INTERNAL = Object.freeze(['hello']);

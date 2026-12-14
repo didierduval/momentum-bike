@@ -158,5 +158,10 @@ export function createPhone(bridge) {
       if (!features.has('vibrate')) return Promise.resolve(null);
       return bridge.call('app.vibrate', { pattern }).catch(quiet('app.vibrate'));
     },
+    /** 4.4 (app 1.7.0): the film the camera app took for "Film it" was looked at: the app deletes it. */
+    filmDone() {
+      if (!features.has('film')) return Promise.resolve(null);
+      return bridge.call('app.filmDone', {}).catch(quiet('app.filmDone'));
+    },
   };
 }

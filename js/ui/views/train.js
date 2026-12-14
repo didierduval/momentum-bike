@@ -475,10 +475,10 @@ function createPlayer(root, ctx) {
     if (reset) altFlip = false;
   }
 
-  function startAlternation(step, sideR) {
+  function startAlternation(step, sideR, pace = null) {
     stopAlternation(false);
     if (!fig?.ok || fig.hold || !isAlternating(step) || stillMode()) return;
-    const tempo = exerciseById(step.ex)?.tempo;
+    const tempo = isObj(pace) ? pace : exerciseById(step.ex)?.tempo;
     const periodMs = tempo ? (Number(tempo.down) + Number(tempo.up) + Number(tempo.hold)) * 1000 : 0;
     if (!(periodMs >= 500)) return;
     const loop = () => {
@@ -527,7 +527,7 @@ function createPlayer(root, ctx) {
         call(() => fig.handle.play(), 'figure play');
         figApplied = 'play';
         figKey = key;
-        startAlternation(st?.step, sideR);
+        startAlternation(st?.step, sideR, s.tempo);   // 4.4: your own exercise's pace too
       }
     } else if (mode === 'freeze') {
       if (figApplied !== 'freeze') {

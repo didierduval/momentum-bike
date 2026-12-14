@@ -27,6 +27,7 @@ import { t } from '../strings.js';
 import { announce } from '../dom.js';
 import { createBackGuard } from '../back-guard.js';
 import { stillFigure } from '../figure.js';
+import { figureOf } from '../../figure/move.js';   // 4.4 your own exercise as you filmed it (D67)
 import { dotParts } from '../exercise-sheet.js';
 import { BLOCK_FORMATS, STRENGTH_ID_RE, STRENGTH_LIMITS } from '../../core/strength.js';
 import { exerciseById } from '../../core/exercises.js';
@@ -599,7 +600,8 @@ class EditView {
     const { h } = this;
     const x = exerciseOf(it.ex, this.asWorkout());
     const name = text(exerciseName(it.ex, this.asWorkout()));
-    const fig = x?.fig ? stillFigure(x.fig, { pose: 'clear' }) : null;
+    const figId = figureOf(x);
+    const fig = figId ? stillFigure(figId, { pose: 'clear' }) : null;
     const dose = itemDose(it, b, { equipment: this.library()?.equipment ?? null, workout: this.asWorkout(),
       units: this.units, perItemRest: b.format === 'sets' });
     const n = b.items.length;

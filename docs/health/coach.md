@@ -1,7 +1,8 @@
 # The AI coach
 
-Questions about your own log, a weekly review, a workout from a wish, and reading meals and labels from a photo. It works
-with the rider's own key for Claude or Gemini. Without a key nothing is ever sent, and everything else in Momentum works.
+Questions about your own log, a weekly review, a workout from a wish, reading meals and labels from a photo, and (4.4) a name
+and tips for an exercise you filmed. It works with the rider's own key for Claude or Gemini. Without a key nothing is ever
+sent, and everything else in Momentum works.
 
 Official pages below were read on 12 and 13 December 2026. Prices and terms change: check them before relying on them.
 
@@ -26,12 +27,12 @@ Without such a plan, the smallest purchase is $5 ([pricing](https://platform.cla
 
 **What does it cost?** Our estimates in US cents, not measured: no real answer has been paid for yet.
 
-| | A meal photo | A question | A review | A workout |
-| --- | --- | --- | --- | --- |
-| Claude Opus 5.5 (our default) | 2.8 | 2.2 | 2.9 | 7.2 |
-| Claude Sonnet 5.5 | 1.4 | 1.1 | 1.5 | 3.6 |
-| Claude Haiku 5.5 | under 0.1 | under 0.1 | under 0.1 | 0.2 |
-| Gemini 4 Hydrogen | 1.0 | 0.8 | 1.1 | 2.7 |
+| | A meal photo | A question | A review | A workout | A filmed exercise |
+| --- | --- | --- | --- | --- | --- |
+| Claude Opus 5.5 (our default) | 2.8 | 2.2 | 2.9 | 7.2 | 2.8 |
+| Claude Sonnet 5.5 | 1.4 | 1.1 | 1.5 | 3.6 | 1.4 |
+| Claude Haiku 5.5 | under 0.1 | under 0.1 | under 0.1 | 0.2 | under 0.1 |
+| Gemini 4 Hydrogen | 1.0 | 0.8 | 1.1 | 2.7 | 1.1 |
 
 Three photos and one question a day for a month are about $3.10 with Opus 5.5 and under $0.10 with Haiku 5.5.
 
@@ -49,6 +50,7 @@ permission, and a Max plan's credits would cover it many times over. Start with 
 | What is sent | AI coach › What I send (a switch per part) |
 | Weekly review | AI coach › Weekly review; on Mondays a card offers it |
 | A workout from a wish | AI coach › Make a workout › Make it › Save to my workouts |
+| A name and tips for a filmed exercise | Create › New › Exercise › Film it, then Name and tips from AI › Send to Claude |
 
 **First time:** choose Claude, get a key at platform.claude.com, paste it, *Save and test*. Set a spending limit in the
 Console too.
@@ -61,7 +63,7 @@ Errors carry a `code`: off, key, quota, network, busy, refused, unreadable, abor
 shows it, the rider changes it and saves it.
 
 Also there, for the coach's own pages: `info()`, `saveKey`, `removeKey`, `setAdult`, `test`, `chat`, `review`, `workout`,
-`memory`, `remember`.
+`memory`, `remember`; and for the form of your own exercise (4.4) `exercise({ image, lines, timed, signal })`.
 
 **Files.** `js/core/ai-*.js` the rules (no browser); `js/ai/` the door (`index.js`), one client for both services
 (`client.js`, `http.js`, `claude.js`, `gemini.js`), the instructions (`prompts.js`), the photo (`image.js`);
@@ -115,6 +117,16 @@ app's file list.
     5 to 120. With none named, the AI chooses. An answer that is no workout says so in its own words.
 13. **One retry** after 429 or a server error, with a pause; a wait above 8 seconds is told to the rider instead. Once words
     of the answer are on the screen there is no retry, so nothing is paid twice behind the rider's back.
+14. **An exercise the rider filmed (4.4) goes as one picture and a few lines.** The video never goes. The picture shows up to
+    three moments of one rep with a grey disc over the face; the lines are what the film measured (how long a rep takes,
+    reps or seconds, one side or both, the nearest exercises of the app). The sheet shows exactly both before anything is
+    sent and asks the rider to look whether the face is covered: the disc lies where the app found the head, and that can be
+    wrong. Only one face is covered, so when somebody else was seen in the video there is no picture, and the button is
+    not there. Somebody more than about twice as far away as the rider goes unseen, so the sheet asks to look for that too.
+    The instructions forbid any word about the person and any judgement of how well or how safely they move. The
+    answer is a name, the kind of movement, equipment, areas, a usual dose and three tips, only in values the form has
+    (`js/core/ai-exercise.js`). It fills what the rider had left open and never what the film measured. Other way: the whole
+    video; more to look at, but a face, a home and a voice would go out for a name. ARCHITECTURE §10 D67.
 
 ## Where the facts come from
 
@@ -136,6 +148,7 @@ The tokens of a typical request (`TYPICAL` in `js/core/ai-models.js`) are our ow
 - **No real answer from either service.** There is no key. Requests and answers follow the official pages and are tested
   against stand-ins. First thing to do with a key: one test, one meal photo, one question, and compare the cost.
 - How good the estimates, the advice and the workouts are, above all in French and German.
+- A real answer for a filmed exercise: whether the name fits and the tips are good, above all for moves without a name.
 - The Android app (it takes photos from 1.5.0 on) and a real camera photo. On a Pixel in Chrome the coach, the workout maker and
   the meal estimate work with the stand-in.
 
