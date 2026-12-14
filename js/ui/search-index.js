@@ -14,6 +14,7 @@ import { FEATURES, featureById, statLinks } from '../core/feature-map.js';
 import { LANG } from '../core/format.js';
 import { isMinor } from '../core/health-age.js';
 import { outdoorWorkoutList } from '../core/outdoor-workouts.js';
+import { readySessions } from '../core/ready-sessions.js';
 import { ready, search } from '../core/search.js';
 import {
   ADULT_WORDS, FEATURE_WORDS, MACHINE_WORDS, MAKE_WORDS, PLACE_WORDS, SETTINGS_PAGE_WORDS, SETTING_WORDS, TRACKER_WORDS, wordsOf,
@@ -62,7 +63,8 @@ export const tabOfFeature = (f) => (f.id === 'coach' ? 'today' : TAB_OF_GROUP[f.
 const bike = (settings) => activityOn(settings, 'bike');
 const BODY_KINDS = Object.freeze(['strength', 'stretch', 'yoga', 'pilates']);
 
-/** The pages and lists that are no place of feature-map.js. `run`: a sheet of its own, opened over the present page. */
+/** The pages and lists that are no place of feature-map.js. `run`: a sheet of its own, opened over the present page; `on`: the
+ * page or the section of the tab it stands on. */
 export const PLACES = Object.freeze([
   { id: 'today', tab: null, icon: 'home', label: 'today.tab.today', href: '#/today' },
   { id: 'train', tab: null, icon: 'activity', label: 'today.tab.train', href: '#/workouts' },
@@ -70,6 +72,9 @@ export const PLACES = Object.freeze([
   { id: 'ownExercises', tab: 'train', icon: 'edit', label: 'myex.menu', run: 'ownExercises' },
   { id: 'bikeWorkouts', tab: 'train', icon: 'workout', label: 'wt.lib.bike', href: '#/workouts?section=bike', shown: bike },
   { id: 'trainingPlans', tab: 'train', icon: 'calendar', label: 'wt.plans.title', href: '#/workouts?section=plans' },
+  { id: 'readySessions', tab: 'train', on: 'combo.sec', icon: 'route', label: 'rs.title', run: 'readySessions' },
+  { id: 'race', tab: 'train', on: 'train.kind.bike', icon: 'flag', label: 'race.title', href: '#/ride?open=race', shown: bike },
+  { id: 'video', tab: 'train', on: 'train.kind.bike', icon: 'play-circle', label: 'video.title', href: '#/ride?open=video', shown: bike },
   { id: 'tiles', tab: 'today', icon: 'edit', label: 'today.edit', run: 'tiles' },
 ].map(Object.freeze));
 
@@ -180,7 +185,7 @@ function places(ctx, records, minor) {
   }
   for (const p of PLACES) {
     if (typeof p.shown === 'function' && !p.shown(settings)) continue;
-    const path = p.tab ? t(TAB_PAGES[p.tab].label) : '';
+    const path = p.tab ? join(t(TAB_PAGES[p.tab].label), p.on && t(p.on)) : '';
     out.push(found({ id: `place:${p.id}`, kind: 'place', name: t(p.label), icon: p.icon, path, hash: p.href ?? '', run: p.run ?? '',
       boost: PLACE_BOOST, text: textsOf({ name: t(p.label), label: p.label, words: [[PLACE_WORDS, p.id]], about: [path] }) }));
   }
@@ -269,23 +274,24 @@ function workouts(ctx) {
   const lib = ctx.library?.get?.() ?? {};
   const train = t(TAB_PAGES.train.label);
   const out = [];
-  const add = (id, name, icon, where, way, { fam = null, label = '', words = [] } = {}) => {
+  const add = (id, name, icon, where, way, { fam = null, label = '' } = {}) => {
     if (!name) return;
     const path = join(train, where);
-    out.push(found({ id, kind: 'workout', name, icon, fam, path, ...way, text: textsOf({ name, label, words, about: [path, t('wt.mine')] }) }));
+    out.push(found({ id, kind: 'workout', name, icon, fam, path, ...way, text: textsOf({ name, label, about: [path, t('wt.mine')] }) }));
   };
   for (const c of list(lib.combos)) add(`combo:${c.id}`, c.name, 'route', t('combo.sec'), { hash: `#/combo/${encodeURIComponent(c.id)}` });
   for (const p of list(lib.plans)) add(`plan:${p.id}`, p.name, 'calendar', t('today.feat.plans'), { hash: `#/myplan/${encodeURIComponent(p.id)}` });
   for (const c of list(lib.challenges)) {
     if (c?.def) add(`challenge:${c.def.id}`, c.def.n, 'trophy', t('today.feat.challenges'), { hash: `#/challenge/${encodeURIComponent(c.def.id)}` });
   }
+  for (const s of readySessions({ bikeOn: bike(settings) })) add(`session:${s.id}`, t(s.name), 'route', t('combo.sec'), { run: 'readySessions' }, { label: s.name });
   for (const w of [...list(lib.workouts), ...STRENGTH_LIBRARY]) {
     const style = styleOfWorkout(w);
     const f = featureById(style);
     if (!f || !activityOn(settings, style)) continue;
     const name = strengthRow(w)?.name;
     add(`workout:${w.id}`, text(name), f.icon, t(f.label), { hash: `#/workout/${encodeURIComponent(w.id)}` },
-      { fam: f.id, label: name?.key ?? '', words: [[FEATURE_WORDS, style]] });
+      { fam: f.id, label: name?.key ?? '' });
   }
   if (bike(settings)) {
     for (const w of [...list(settings?.training?.custom), ...bikeLibraryOf(t)]) {

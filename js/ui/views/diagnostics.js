@@ -377,7 +377,7 @@ function createDiagnostics(root, ctx) {
 
   // ---- top bar ----
   const leftSlot = h('div');
-  const copyBtn = btn('btn btn--text', t('diag.copy'), () => shareReport());
+  const copyBtn = btn('btn btn--text diag-copy', t('diag.copy'), () => shareReport());
   const topbar = h('header', { class: 'topbar' }, leftSlot, h('h1', { class: 'topbar__title' }, t('diag.title')),
     barActions(ctx, copyBtn));
   const renderTopbar = () => {

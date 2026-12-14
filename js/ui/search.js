@@ -34,6 +34,7 @@ export const RUN = Object.freeze({
   exercise: { open: (ctx, id) => openExerciseSheet(ctx, id, { over: true, onAddTo: (exId) => openAddTo(ctx, exId) }) },
   ownExercises: { open: (ctx) => import('./my-exercise-sheet.js').then((m) => m.openMyExercises(ctx)) },
   tiles: { open: (ctx) => import('./views/today.js').then((m) => m.openTilesSheet(ctx)) },
+  readySessions: { open: (ctx) => import('./views/workouts.js').then((m) => m.openReadySessions(ctx)) },
   newPlan: { page: true, open: (ctx) => import('./up-next.js').then((m) => m.createPlan(ctx)) },
   newChallenge: { open: (ctx) => import('./friend-challenge.js').then((m) => m.openCreateSheet(ctx)) },
   newSession: { page: true, open: (ctx) => import('./combo-run.js').then((m) => m.createCombo(ctx)) },
@@ -198,9 +199,9 @@ export function openSearch(ctx, { text = '' } = {}) {
     onClick: () => close() }, icon('arrow-left'));
   const content = h('div', { class: 'find' }, h('div', { class: 'find__head' }, back, field.el), said, out);
 
-  // the arrow keys walk through the results, Ctrl+K goes back to the field
+  // the arrow keys walk through the results, "/" and Ctrl+K go back to the field
   content.addEventListener('keydown', (e) => {
-    if (isFindKey(e) && e.key !== '/') {
+    if (isFindKey(e)) {
       e.preventDefault();
       field.input.focus();
       field.input.select();

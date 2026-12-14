@@ -145,6 +145,57 @@ const text = (v) => (typeof v === 'string' ? v : v?.key ? t(v.key, v.params ?? {
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/**
+ * 3.2 (E6): the ready-made sessions — ▶ starts one, + makes it yours (then its page opens). 4.6: the search opens it too.
+ * @param {object} ctx app context
+ * @returns {(reason?: string) => void} close
+ */
+export function openReadySessions(ctx) {
+  const { h, icon } = ctx.dom;
+  let close = () => {};
+  const list = readySessions({ bikeOn: activityOn(ctx.settings, 'bike') }).map((s) => ({ ...s, name: t(s.name),
+    parts: s.parts.map((p) => ({ ...p })) }));
+  const start = (s) => {
+    if (activityOf(ctx) && ctx.combo?.active !== true) {
+      ctx.ui?.toast?.(t('wt.busy'), { kind: 'warn' });
+      return;
+    }
+    close('done');
+    ctx.combo?.start?.(s);
+  };
+  const copy = async (s) => {
+    let made = null;
+    try {
+      await ctx.library.update((l) => {
+        const own = l.combos ?? [];
+        made = newCombo({ now: Date.now(), name: s.name, parts: s.parts, taken: own.map((c) => c?.id),
+          names: own.map((c) => c?.name).filter((n) => typeof n === 'string') });
+        const r = made ? putCombo(own, made) : { saved: false };
+        if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
+        l.combos = r.list;
+      });
+    } catch (err) {
+      console.warn('[train] ready session not copied', err);
+      ctx.ui?.toast?.(t(err?.code === 'full' ? 'combo.full' : 'err.generic'), { kind: 'error' });
+      return;
+    }
+    close('done');
+    ctx.ui?.toast?.(t('rs.copied', { name: made.name }), { icon: 'check' });
+    ctx.router.go(`#/combo/${encodeURIComponent(made.id)}`);
+  };
+  close = (ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list rs-list' }, list.map((s) => h('div', {
+    class: 'list-row wt-row', dataset: { id: s.id } },
+  h('div', { class: 'wt-row__main rs-row__main' }, h('span', { class: 'wt-thumb wt-thumb--icon', 'aria-hidden': 'true' }, icon('route')),
+    h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title wt-row__title' }, s.name),
+      h('span', { class: 'list-row__sub wt-row__meta' }, comboSub(ctx, s)))),
+  h('button', { class: 'icon-btn icon-btn--soft', type: 'button', 'aria-label': t('rs.copyAria', { name: s.name }),
+    dataset: { fk: `rs-copy-${s.id}` }, onClick: () => copy(s) }, icon('plus')),
+  h('button', { class: 'icon-btn icon-btn--soft wt-row__play', type: 'button', 'aria-label': t('train.startSession',
+    { name: s.name }), dataset: { fk: `rs-play-${s.id}` }, onClick: () => start(s) }, icon('play', 'ic--fill'))))),
+  { title: t('rs.title'), cls: 'sheet--wt-menu' });
+  return close;
+}
+
 let current = null;
 
 class WorkoutsView {
@@ -623,54 +674,7 @@ class WorkoutsView {
       // 3.2 (E6): the ready-made sessions, started at once or copied into yours
       h('div', { class: 'list' }, this.navRow({ fk: 'ready-sessions', lead: this.thumb([], 'route'),
         title: t('rs.row'), sub: t('rs.rowSub', { n: readySessions({ bikeOn: activityOn(this.ctx.settings, 'bike') }).length }),
-        onClick: () => this.openReadySessions() })));
-  }
-
-  /** 3.2 (E6): the ready-made sessions — ▶ starts one, + makes it yours (then its page opens). */
-  openReadySessions() {
-    const { h } = this;
-    const ctx = this.ctx;
-    let close = () => {};
-    const list = readySessions({ bikeOn: activityOn(ctx.settings, 'bike') }).map((s) => ({ ...s, name: t(s.name),
-      parts: s.parts.map((p) => ({ ...p })) }));
-    const start = (s) => {
-      if (activityOf(ctx) && ctx.combo?.active !== true) {
-        ctx.ui?.toast?.(t('wt.busy'), { kind: 'warn' });
-        return;
-      }
-      close('done');
-      ctx.combo?.start?.(s);
-    };
-    const copy = async (s) => {
-      let made = null;
-      try {
-        await ctx.library.update((l) => {
-          const own = l.combos ?? [];
-          made = newCombo({ now: Date.now(), name: s.name, parts: s.parts, taken: own.map((c) => c?.id),
-            names: own.map((c) => c?.name).filter((n) => typeof n === 'string') });
-          const r = made ? putCombo(own, made) : { saved: false };
-          if (!r.saved) throw Object.assign(new Error('full'), { code: 'full' });
-          l.combos = r.list;
-        });
-      } catch (err) {
-        console.warn('[train] ready session not copied', err);
-        ctx.ui?.toast?.(t(err?.code === 'full' ? 'combo.full' : 'err.generic'), { kind: 'error' });
-        return;
-      }
-      close('done');
-      ctx.ui?.toast?.(t('rs.copied', { name: made.name }), { icon: 'check' });
-      ctx.router.go(`#/combo/${encodeURIComponent(made.id)}`);
-    };
-    close = this.track((ctx.ui?.sheet ?? ctx.dom.sheet)(h('div', { class: 'list rs-list' }, list.map((s) => h('div', {
-      class: 'list-row wt-row', dataset: { id: s.id } },
-    h('div', { class: 'wt-row__main rs-row__main' }, this.thumb([], 'route'),
-      h('span', { class: 'list-row__main' }, h('span', { class: 'list-row__title wt-row__title' }, s.name),
-        h('span', { class: 'list-row__sub wt-row__meta' }, comboSub(ctx, s)))),
-    h('button', { class: 'icon-btn icon-btn--soft', type: 'button', 'aria-label': t('rs.copyAria', { name: s.name }),
-      dataset: { fk: `rs-copy-${s.id}` }, onClick: () => copy(s) }, this.icon('plus')),
-    h('button', { class: 'icon-btn icon-btn--soft wt-row__play', type: 'button', 'aria-label': t('train.startSession',
-      { name: s.name }), dataset: { fk: `rs-play-${s.id}` }, onClick: () => start(s) }, this.icon('play', 'ic--fill'))))),
-    { title: t('rs.title'), cls: 'sheet--wt-menu' }));
+        onClick: () => this.track(openReadySessions(this.ctx)) })));
   }
 
   // ---- 3.0: a kind's page (Strength, Stretch, Yoga, Pilates) ----

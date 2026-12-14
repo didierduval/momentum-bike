@@ -14,6 +14,7 @@ import * as app from '../js/app.js';
 import { CATALOGUE, styleOf } from '../js/core/exercises.js';
 import { FEATURES, featureById, statLinks } from '../js/core/feature-map.js';
 import { outdoorWorkoutList } from '../js/core/outdoor-workouts.js';
+import { readySessions } from '../js/core/ready-sessions.js';
 import { fold } from '../js/core/search.js';
 import { ADULT_WORDS } from '../js/core/search-words.js';
 import { DEFAULT_SETTINGS } from '../js/core/settings.js';
@@ -122,6 +123,7 @@ test('every result has one way to open it, and it exists: the route, its section
     machine: (q) => machineList(DEFAULT_SETTINGS).some((m) => m.id === q.show),
     outdoor: (q) => outdoor.has(q.w),
   };
+  const file = (route) => (route === 'ride' ? 'ride-home' : route);
   for (const x of ALL) {
     assert.ok(FOUND_KINDS.includes(x.kind) && x.name && typeof x.path === 'string', x.id);
     assert.notEqual(x.hash === '', x.run === '', `${x.id}: an address or a sheet`);
@@ -132,7 +134,7 @@ test('every result has one way to open it, and it exists: the route, its section
     const r = app.parseRoute(x.hash);
     assert.equal(r.unknown, false, x.hash);
     const asks = Object.keys(r.query);
-    if (asks.includes('open')) assert.ok(read(`js/ui/views/${r.route}.js`).includes(`open === '${r.query.open}'`), x.hash);
+    if (asks.includes('open')) assert.ok(read(`js/ui/views/${file(r.route)}.js`).includes(`open === '${r.query.open}'`), x.hash);
     else if (asks.length) assert.ok(check[r.route]?.(r.query), x.hash);
     if (r.route === 'workout') assert.ok(workouts.has(r.id), x.hash);
   }
@@ -166,15 +168,22 @@ const EVERYDAY = {
   en: { 'dark mode': 'set:theme', BMI: 'feature:weight', calories: 'feature:food', barcode: 'feature:food', drink: 'feature:water', run: 'feature:outdoor',
     treadmill: 'machine:treadmill', language: 'set:language', backup: 'set:backup', miles: 'set:units', birthday: 'set:age', password: 'feature:account',
     friend: 'feature:challenges', stats: 'feature:history', records: 'stats:records', mute: 'set:sounds', 'press-up': 'ex:push-up', gobelt: 'ex:goblet-squat',
-    'turn off the sounds': 'set:sounds', 'my exercises': 'place:ownExercises', 'all exercises': 'place:exercises', 'calorie goal': 'set:foodGoal', 'water reminder': 'set:waterRemind', water: 'feature:water' },
+    'turn off the sounds': 'set:sounds', 'my exercises': 'place:ownExercises', 'all exercises': 'place:exercises', 'calorie goal': 'set:foodGoal', 'water reminder': 'set:waterRemind', water: 'feature:water',
+    sync: 'feature:account', 'sign out': 'feature:account', streak: 'feature:history', strava: 'feature:history', steps: 'feature:outdoor', 'run 5 km': 'feature:outdoor',
+    youtube: 'place:video', 'race myself': 'place:race', session: 'place:readySessions', kettlebell: 'ex:kettlebell-swing', 'zone 2': 'set:hrZones', 'warm up': 'feature:stretch',
+    trophy: 'feature:badges', gemini: 'feature:coach', 'report a problem': 'set:diagnostics', sugar: 'feature:food' },
   fr: { 'mode sombre': 'set:theme', IMC: 'feature:weight', calories: 'feature:food', 'code-barres': 'feature:food', boire: 'feature:water', courir: 'feature:outdoor',
     'tapis de course': 'machine:treadmill', langue: 'set:language', sauvegarde: 'set:backup', anniversaire: 'set:age', 'mot de passe': 'feature:account',
     ami: 'feature:challenges', stats: 'feature:history', pompe: 'ex:push-up', 'mes exercices': 'place:ownExercises', epaule: 'ex:band-overhead-press', 'changer la langue': 'set:language', treadmill: 'machine:treadmill',
-    eau: 'feature:water', rapels: 'set:reminders' },
+    eau: 'feature:water', rapels: 'set:reminders', synchroniser: 'feature:account', 'jours d’affilée': 'feature:history', pas: 'feature:outdoor', 'courir 5 km': 'feature:outdoor',
+    youtube: 'place:video', 'contre moi-même': 'place:race', enchaînement: 'place:readySessions', kettlebell: 'ex:kettlebell-swing', gainage: 'ex:plank', 'échauffement': 'feature:stretch',
+    'trophée': 'feature:badges', 'signaler un problème': 'set:diagnostics', sucre: 'feature:food' },
   de: { Dunkelmodus: 'set:theme', BMI: 'feature:weight', Kalorien: 'feature:food', Strichcode: 'feature:food', trinken: 'feature:water', laufen: 'feature:outdoor',
     Laufband: 'machine:treadmill', Sprache: 'set:language', Sicherung: 'page:data', Geburtstag: 'set:age', Passwort: 'feature:account',
     Freund: 'feature:challenges', Statistik: 'feature:history', Kniebeugge: 'ex:bodyweight-squat', 'Liegestütz': 'ex:push-up', 'meine Übungen': 'place:ownExercises', treadmill: 'machine:treadmill',
-    Wasser: 'feature:water' },
+    Wasser: 'feature:water', synchronisieren: 'feature:account', abmelden: 'feature:account', 'Tage in Folge': 'feature:history', Schritte: 'feature:outdoor', 'laufen 5 km': 'feature:outdoor',
+    YouTube: 'place:video', 'gegen mich selbst': 'place:race', Kombi: 'place:readySessions', Kettlebell: 'ex:kettlebell-swing', 'Aufwärmen': 'feature:stretch', Pokal: 'feature:badges',
+    'Problem melden': 'set:diagnostics', Zucker: 'feature:food' },
 };
 
 /** Runs in a process of its own, in the language asked for (it is fixed when the app loads): prints what went wrong. */
@@ -246,7 +255,8 @@ test('an activity switched off: its page says so and leads to the switch, its wo
   const bodies = indexOf({ off: ['strength', 'stretch', 'yoga', 'pilates'] });
   assert.ok(!bodies.some((x) => x.id === 'make:workout' || x.id === 'workout:ws-1'));
   const noBike = indexOf({ off: ['bike'] });
-  for (const id of ['machine:bike', 'place:bikeWorkouts', 'make:bikeWorkout']) assert.ok(byId.has(id) && !noBike.some((x) => x.id === id), id);
+  for (const id of ['machine:bike', 'place:bikeWorkouts', 'place:race', 'place:video', 'make:bikeWorkout']) assert.ok(byId.has(id) && !noBike.some((x) => x.id === id), id);
+  assert.deepEqual(noBike.filter((x) => x.id.startsWith('session:')).map((x) => x.id.slice(8)), readySessions({ bikeOn: false }).map((s) => s.id), 'and only the sessions without a ride');
   assert.ok(!noBike.some((x) => x.id.startsWith('bikeworkout:')));
   assert.ok(!indexOf({ off: ['outdoor'] }).some((x) => x.id.startsWith('outdoor:') || x.id === 'make:outdoorWorkout'));
 });

@@ -40,11 +40,15 @@ html[data-keyboard] .sheet--find { height: calc(var(--kb-room) - 12px); }
 @media (hover: hover) and (pointer: fine) { .find__keys { display: block; } }
 @media (orientation: landscape) and (max-height: 520px) and (min-width: 700px) { .sheet--find { height: auto; } }
 
-/* The magnifier takes 48 px of every head: on a 320 px phone a long title ("Einstellungen") and Today's date stay on one line. */
-@media (max-width: 359px) {
-  .page__head > .page__title { font-size: 26px; }
-  .cr-head > .page__title { font-size: 22px; }
-  .health-head .greet__date { letter-spacing: 0; white-space: nowrap; }   /* the longest ends in the empty edge of the first button */
+/* The magnifier takes 48 px of every head. On a narrow page (a phone with large text) the buttons stand side by side and a title
+   keeps its share of the width, or the long ones break inside the word: "Aujourd’hui", "Einstellungen", "Erstellen". */
+@media (max-width: 379px) {
+  .page__head { gap: 4px; }
+  .page__actions, .cr-head .page__actions { gap: 0; }
+  .page__head .page__title { font-size: 6.8vw; }
+  .cr-head .page__title { font-size: 5.8vw; }   /* four buttons */
+  .health-head .greet__date { font-size: min(var(--fs-2xs), 3.6vw); letter-spacing: 0; white-space: nowrap; }   /* ends in the empty edge of the first button */
+  .topbar__actions .diag-copy { max-width: 96px; margin-right: 0; padding-inline: 4px 8px; line-height: 1.2; text-align: right; white-space: normal; }
 }
 
 /* The pages with exercises (views/workouts.js): the field right under the head, as wide as the page's body. */

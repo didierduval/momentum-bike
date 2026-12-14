@@ -83,6 +83,10 @@ test('one wrong letter is forgiven, and only where nothing fits as typed', () =>
   assert.deepEqual(find('art', near), []);
   assert.deepEqual(find('13', near), []);
   assert.equal(fitScore('level 13', near[1].text, { joined: true, typos: new Map() }), 0);
+  // a letter too many only in front of a longer beginning: "musi" + "c" is no "musc(les)"
+  const long = things({ name: 'Muscles' }, { name: 'Stretching' });
+  assert.deepEqual(find('music', long), []);
+  assert.deepEqual(find('streetch', long), ['Stretching']);
 });
 
 test('a wrong letter that happens to fit the inside of another word, or the next one, is forgiven all the same', () => {
@@ -100,6 +104,15 @@ test('up to three letters only begin a word; more may be inside one of its name,
   assert.deepEqual(find('aison', items), ['Maison']);
   assert.deepEqual(find('stütz', items), ['Liegestütz']);
   assert.deepEqual(find('ulter', items), []);
+});
+
+test('where nothing fits with its numbers, what fits without them and their unit', () => {
+  const items = things({ name: 'Run 6 × 1 min' }, { name: 'Outside', alias: ['run'] }, { name: 'Pedalling beat', alias: ['1/min'] }, { name: 'Core 10' });
+  assert.deepEqual(find('core 10', items), ['Core 10']);
+  assert.deepEqual(find('core 20', items), ['Core 10']);
+  assert.deepEqual(find('run 5 km', items), ['Outside', 'Run 6 × 1 min']);
+  assert.deepEqual(find('run 30min', items), ['Outside', 'Run 6 × 1 min'], 'written together, too');
+  assert.deepEqual(find('20 min', items), [], 'numbers alone: nothing');
 });
 
 test('where nothing has all the words, what has the most of them', () => {
@@ -122,6 +135,7 @@ test('a plural finds the singular, not every word that begins like it', () => {
   assert.deepEqual(find('Rücken', de), ['Dehnung des oberen Rückens']);
   const fr = things({ name: 'Pompe' }, { name: 'Pompe sur les genoux' });
   assert.deepEqual(find('pompes', fr), ['Pompe', 'Pompe sur les genoux']);
+  assert.deepEqual(find('water', things({ name: 'Power', alias: ['watts'] }, { name: 'Water' })), ['Water'], 'not every ending: "wat" is in "watts" too');
   assert.deepEqual(find('push ups', LIST), ['Push-up', 'Knee push-up']);
 });
 

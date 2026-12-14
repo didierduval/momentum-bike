@@ -31,11 +31,11 @@ function wordFit(q, text) {
   return q.length >= 2 && `${text} `.includes(`${q} `) ? 1.5 : q.length >= 3 ? 1 : 0;
 }
 
-/** A word without its ending fits one that is it, or has another ending ("jambes": "jambe"; not "Rücken": "rückwärts"):
- * 3 the text's first word, 2 a later one. Three letters lose an "s" only where the rest is a whole word ("ups": "up"). */
+/** A word without its ending fits one that is it, or has another ending ("jambes": "jambe"; not "water": "watts"): 3 the
+ * text's first word, 2 a later one. Two letters are a whole word ("eier": "ei"; "ups": "up"). */
 function stemFit(stem, text) {
-  const spare = stem.length > 2 ? 2 : 0;
-  const at = text.split(' ').findIndex((w) => w.startsWith(stem) && w.length - stem.length <= spare);
+  const at = text.split(' ').findIndex((w) => w.startsWith(stem)
+    && (w.length === stem.length || (stem.length > 2 && ENDINGS.includes(w.slice(stem.length)))));
   return at < 0 ? 0 : at === 0 ? 3 : 2;
 }
 
@@ -77,7 +77,7 @@ export function wrongLetters(a, b, max = 2) {
 }
 
 const TWO_WRONG_FROM = 9;    // a long word ("Nahrungsergänzung") may hold two
-const START_FROM = 5;        // from five letters on, the beginning of a longer word may hold one
+const START_FROM = 5;        // from five letters on, the beginning of a longer word may hold one, from six one too many
 
 /** One typed form against one word of a text: 1.4 the word with a wrong letter, 0.9 the beginning of a longer one, 0 neither. */
 function typoWord(q, w) {
@@ -89,7 +89,7 @@ function typoWord(q, w) {
   const max = q.length >= TWO_WRONG_FROM ? 2 : 1;
   if (wrongLetters(q, w, max) <= max) return 1.4;
   return q.length >= START_FROM && w.length > q.length && q[0] === w[0]
-    && [-1, 0, 1].some((d) => wrongLetters(q, w.slice(0, q.length + d), 1) <= 1) ? 0.9 : 0;
+    && (q.length > START_FROM ? [-1, 0, 1] : [0, 1]).some((d) => wrongLetters(q, w.slice(0, q.length + d), 1) <= 1) ? 0.9 : 0;   // "music": no "muscles"
 }
 
 /**
@@ -220,6 +220,9 @@ const FILLERS = new Set(('a an the of to in on off my me i for with and or how d
   + 'der die das den dem ein eine einen einem und oder im am an auf aus zu zum zur mit fur mein meine meinen ich wie kann ist wo '
   + 'was andern einstellen einschalten ausschalten abschalten finden zeigen offnen').split(' '));
 
+/** A number, with its unit behind it. */
+const NUMBERS = /(^| )\d\S*(?: (?:km|mi|m|min|sec|s|h|kg|g|lbs?|ml|cl|l|w))?(?= |$)/g;
+
 /** What fits without them comes after what has every word ("my exercises": the rider's own before all of them). */
 const WITHOUT_SMALL = 0.75;
 
@@ -232,7 +235,8 @@ export function withoutFillers(query) {
 /**
  * What a typed text finds, best first; of equals, the order they came in. The small words of a question may be missing;
  * where nothing fits, the other languages are asked, then one wrong letter is forgiven; what only its explanation speaks
- * of comes last. Where nothing has all the words, what has the most of them ("delete my account": the account's page).
+ * of comes last. Where nothing has all the words, what fits without the numbers ("run 5 km": running), else what has the
+ * most of them ("delete my account": the account's page).
  * @template T
  * @param {string} query as typed @param {readonly T[]} items
  * @param {{ textOf?: (item: T) => SearchText, boostOf?: (item: T) => number, limit?: number }} [opts] textOf: folded texts
@@ -255,6 +259,8 @@ export function search(query, items, { textOf = (x) => x.text, boostOf = (x) => 
   const told = items.map((item, i) => ({ i, score: found.has(i) ? 0 : fitScore(short, textOf(item), { joined: true, help: true }) }))
     .filter((x) => x.score > 0);
   if (!found.size && !told.length) {
+    const plain = short.replace(NUMBERS, '').trim();
+    if (plain && plain !== short) return search(plain, items, { textOf, boostOf, limit });
     const words = [...new Set(short.split(' '))].filter((w) => w.length >= PART_MIN);
     const best = words.length > 1 ? mostWords(words, items, textOf) : [];
     for (const [i, score] of best) found.set(i, score);
